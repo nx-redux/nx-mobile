@@ -786,7 +786,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // itself while the console's Local Wireless option is on ([N3dsOptions.LOCAL_WIRELESS]); the link's variables
             // go either way, so the option can be switched in the game.
             val isPsp = coreId == "ppsspp"
-            if (coreId == "azahar" || coreId == "melondsds" || isPsp) playerName = PlayerName.resolve(settings.playerName, AndroidDeviceInfo.deviceName(activity))
+            if (coreId == "azahar" || coreId == "melondsds" || isPsp || coreId == "cemu") playerName = PlayerName.resolve(settings.playerName, AndroidDeviceInfo.deviceName(activity))
             val n3dsRoomName = if (coreId != "azahar" && coreId != "melondsds") null else NetplayLinkOptions.n3dsRoomName(playerName, kotlin.random.Random.nextInt(10000))
             dsLinkCore = coreId.takeIf { n3dsRoomName != null }
             dsLocalWireless = n3dsRoomName != null &&
@@ -873,6 +873,9 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // Bios/<TAG>/ lands in the core's BIOS folder: the system dir, or a subfolder of it (flycast's <system>/dc/).
             val biosDir = BiosFolders.subdir(cfg.tag).let { if (it.isEmpty()) systemDir else File(systemDir, it) }
             withContext(Dispatchers.IO) { BiosImport.sync(host.activity, cfg.home, BiosFolders.forTag(cfg.tag), biosDir, biosNames) }
+            if (cfg.descriptor?.id == "cemu") {
+                withContext(Dispatchers.IO) { GraphicPacksImport.sync(File(biosDir, "customGraphicPacks")) }
+            }
             // An archive is unpacked into the cache first; the core gets the inner file by real path, and everything keyed by
             // romFileName (config, cheats, thumbnails; saves and states unless Use extracted file name is on) keeps the archive
             // name, as on the Brick; unless the tag's core loads the archive as is (fbneo's romsets and flycast's known sets:
@@ -1196,8 +1199,9 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                         videoViews = gameCoreId in VIDEO_VIEW_CORES
                         // gpsp: never unload the core between games, so its recompiler cache stays mapped near it.
                         keepCoreLoaded = cfg.descriptor?.keepLoaded == true
-                        // 3DS: the console's profile name is the player's (Settings → System → Player name).
-                        if (gameCoreId == "azahar" || gameCoreId == "melondsds" || gameCoreId == "ppsspp") username = playerName
+                        // 3DS, DS, PSP and Wii U: the console's profile name is the player's (Settings → System → Player name);
+                        // Cemu gives it to the account the game runs as, and its Mii
+                        if (gameCoreId == "azahar" || gameCoreId == "melondsds" || gameCoreId == "ppsspp" || gameCoreId == "cemu") username = playerName
                         shader = renderer.shaderFor(cfg.frontend)
                         saveRAMState = prepared.sram
                         rtcState = prepared.rtc   // the clock file, applied after the battery save
