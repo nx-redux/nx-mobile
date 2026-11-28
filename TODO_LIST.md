@@ -271,7 +271,7 @@ Automated: `tools/device-tests/netplay_pads.py` (Fold host, Nova client, then AY
 Device checks owed:
 - [ ] Wind Waker HD name screen: the Keyboard box opens; touch typing + OK names the file; A sends the account's name; B then "Type" brings the box back; START still answers.
 - [ ] Fold: Performance 2x on Mario Kart 8 draws right; fold/unfold and a second display mid-game keep the launch scale.
-- [ ] Fold inner portrait and half-folded skin (round 13 layout); phone landscape with a skin starts Stacked.
+- [ ] Fold inner portrait and half-folded skin (round 13 layout); phone landscape with a skin starts Single screen (the TV alone).
 - [ ] In-game menu after SWAP hides the lower-glass screen (DS, 3DS, Wii U).
 - [ ] Core message toasts: no noisy core floods (a long shader compile, the FDS disk swap, Azahar wireless on a second display).
 - [ ] AYANEO (Mali, 2 GB): the RAM warning shows once; whether a light game starts.
@@ -284,6 +284,9 @@ Follow-ups:
 - [ ] Bindable SWAP shortcut; the swapped-screen backdrop under the menu.
 - [ ] Docs: Wii U page (keys.txt in Bios/WIIU, .wua with updates inside, Vulkan-only, 4 GB RAM advice, Native by default) and release text.
 - [ ] Deferred simplifications: WiiuLayout pip/centred shared with NdsLayout; the strip's even-share maths in one place; one layout-tip getter.
+- [ ] Mii names and faces in games (parked 2026-11-29): the player name reaches the account and a generated Mii (version 3, valid CRC, name and creator set; cores/patches/cemu/0005), and with the Mii resources in the MLC (FFLResHigh/Middle.dat via Bios/WIIU) Mario Kart 8 still shows the friend headless and nameless: FFL rejects the generated Mii on a field rule the published format does not give. Next: generate from a real console Mii as the template (only the name and ids changed), or find FFL's validity rules.
+- [ ] Missing letters in game text (e.g. "oin ?" for "Join ?" in Mario Kart 8): not the fonts (the real console fonts and Cemu's Noto stand-ins both loaded show it), and which letters go differs run to run: likely Cemu missing some of the game's updates to its glyph cache texture. Its own task in the core's texture cache.
+- [ ] Docs: Bios page, the Wii U system files Import BIOS takes (Mii resources FFLRes*.dat, the Cafe*.ttf shared fonts), dumped from the player's own console.
 
 ## Merged features: checks owed
 
