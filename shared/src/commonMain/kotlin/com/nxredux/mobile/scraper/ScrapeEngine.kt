@@ -642,6 +642,7 @@ class ScrapeEngine(
         suspend fun firstWritten(all: List<ArtHit>, over: Boolean = replace): ArtSlot? {
             val hits = pickedSince(all)
             for (hit in hits) {
+                if (hit.optionOnly) continue
                 val image = hit.bytes?.takeIf { it.isNotEmpty() } ?: run { flush(); download(hit.url) } ?: continue
                 val fitted = fitFor(hit.slot, image) ?: continue
                 attempted = true
