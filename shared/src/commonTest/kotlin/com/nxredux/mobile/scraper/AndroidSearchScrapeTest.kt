@@ -93,6 +93,7 @@ class AndroidSearchScrapeTest {
     private class StoreRig(
         val store: FakeArtStore = FakeArtStore(), extras: ArtExtras = ArtExtras(),
         val src: FakeSource = FakeSource("FAKE", setOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.WHEEL)),
+        val pixels: FakePixels? = null,
     ) {
         val tree = Scrape.homeTree()
         val arts = mutableListOf<Pair<String, ArtRefs>>()
@@ -100,7 +101,7 @@ class AndroidSearchScrapeTest {
         var refreshed = 0
         val engine = ScrapeEngine(
             HttpOk, FakeFitter(), tree, Scrape.home, listOf(src), { p, a -> arts += p to a }, { written += it },
-            androidArt = store, onAndroidArt = { refreshed++ }, extras = { extras },
+            androidArt = store, onAndroidArt = { refreshed++ }, extras = { extras }, pixels = pixels,
         )
         suspend fun run(game: LibraryGameRef, replace: Boolean = false) =
             engine.run(ScrapeState(items = listOf(Scrape.item(game))), { p -> game.takeIf { it.gamePath == p } }, replace) {}
@@ -201,5 +202,39 @@ class AndroidSearchScrapeTest {
         assertTrue(api.single().contains("romnom=Chain+App.apk&systemeid=63&"), api.single())
         assertTrue(rig.http.calls.none { it.startsWith(Sgdb.API) || it.startsWith(Libretro.BASE) || it.contains("/Games/ByGameName") }, "${rig.http.calls}")
         assertTrue(app.fileName in rig.store.files)
+    }
+
+    @Test fun aSteamGridDbHeroIsStoredAsAHero() = runTest {
+        val rig = StoreRig(src = FakeSource(SourceId.SGDB, setOf(ArtSlot.GRID, ArtSlot.HERO))).apply {
+            src.offer("Astral Chain", ArtSlot.GRID, "https://m/grid.png"); src.offer("Astral Chain", ArtSlot.HERO, "https://m/hero.png")
+        }
+        rig.run(searched())
+        assertTrue(app.fileName in rig.store.files)
+        assertTrue(app.fileName in rig.store.heroes)
+        assertTrue((app.fileName to ArtSlot.BOX_2D) in rig.store.others)   // the grid as the 2D box
+    }
+
+    @Test fun aFetchedMixIsStoredAsFetchedAndNeverRebuilt() = runTest {
+        val store = FakeArtStore()
+        val pixels = FakePixels()
+        val first = StoreRig(
+            store, ArtExtras(mix = true), FakeSource("FAKE", setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.MIX)), pixels,
+        ).apply {
+            src.offer("Astral Chain", ArtSlot.BOX_2D, "https://m/2d.png"); src.offer("Astral Chain", ArtSlot.SCREENSHOT, "https://m/ss.png")
+            src.offer("Astral Chain", ArtSlot.MIX, "https://m/mix.png")
+        }
+        assertEquals(ItemStatus.DONE, first.run(searched()).items.single().status)
+        assertTrue(app.fileName in store.fetchedMixes)
+        val mix = store.others.getValue(app.fileName to ArtSlot.MIX)
+        val encodes = pixels.encoded.size
+
+        // A new screenshot under Replace, from a source without mixes: the fetched mix is not the app's to rebuild.
+        val again = StoreRig(store, ArtExtras(mix = true), FakeSource("FAKE", setOf(ArtSlot.SCREENSHOT)), pixels).apply {
+            src.offer("Astral Chain", ArtSlot.SCREENSHOT, "https://m/ss2.png")
+        }
+        again.run(searched(), replace = true)
+        assertEquals(encodes, pixels.encoded.size)
+        assertTrue(mix.contentEquals(store.others.getValue(app.fileName to ArtSlot.MIX)))
+        assertTrue(app.fileName in store.fetchedMixes)
     }
 }

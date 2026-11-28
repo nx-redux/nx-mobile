@@ -31,8 +31,9 @@ import kotlin.time.TimeSource
  * An Android game ([LibraryGameRef.android]) has its own flow ([scrapeAndroid]), ScreenScraper only: looked up by
  * label (or its saved search's name on Android), its `ss` screenshot only written to [androidArt] (app-private, never
  * the home tree or the index), then [onAndroidArt]; its other pictures come only from Change art picks. One with a
- * saved search on another platform ([searchLookup]) is fetched as a ROM of that platform, into [androidArt] ([StoreSink]). While Mix is on, its mix is built from those
- * pictures ([makeAndroidMix]) and stored beside them. Without [androidArt] or ScreenScraper, Android games are skipped.
+ * saved search on another platform ([searchLookup]) is fetched as a ROM of that platform, into [androidArt]
+ * ([StoreSink]). While Mix is on, its mix is built from those pictures ([makeAndroidMix]) and stored beside them.
+ * Without [androidArt] or ScreenScraper, Android games are skipped.
  */
 class ScrapeEngine(
     private val http: ScraperHttp, private val fitter: ImageFitter,
@@ -245,10 +246,18 @@ class ScrapeEngine(
                 val target = if (ref.android) null else ArtPaths.targetOrNull(ref)
                 val result = when {
                     // No onInfo: the lookup is the search's, not this app's, and the app has no game info.
-                    lookup != null -> scrape(
-                        ref.copy(have = storeHave(ref) ?: ArtHave()), known, stopped, replace, wide, downloading, stop, found, flush,
-                        lookup = lookup, sink = StoreSink(ref, checkNotNull(androidArt)),
-                    )
+                    lookup != null -> {
+                        val sink = StoreSink(ref, checkNotNull(androidArt))
+                        // The console is rebuilt outside the lock the sink's report runs under, as after a pick.
+                        try {
+                            scrape(
+                                ref.copy(have = storeHave(ref) ?: ArtHave()), known, stopped, replace, wide, downloading, stop, found, flush,
+                                lookup = lookup, sink = sink,
+                            )
+                        } finally {
+                            if (sink.refreshDue) withContext(NonCancellable) { onAndroidArt() }
+                        }
+                    }
                     ref.android -> scrapeAndroid(ref, stopped, replace, wide, downloading, stop, found, flush)
                     target == null -> ItemStatus.ERROR to "No place for its art"
                     else -> scrape(ref, known, stopped, replace, wide, downloading, stop, found, flush, onInfo, sink = TreeSink(ref, target, listings))
@@ -508,10 +517,13 @@ class ScrapeEngine(
     /**
      * [ref]'s (an Android game's) art in [store], as a ROM's in the home tree: every file is the app's own (fetched or
      * picked), so a stale higher box is always removed unless picked. A failed write is this game's error, not a pause
-     * (app-private storage: the next game may store fine).
+     * (app-private storage: the next game may store fine). [report] only marks the console for a rebuild ([refreshDue]):
+     * it runs under [pickWrites], and the rebuild is the caller's once the game is done.
      */
     private inner class StoreSink(private val ref: LibraryGameRef, private val store: AndroidArtStore) : ArtSink {
         private val id get() = ref.fileName
+        var refreshDue = false
+            private set
         override val pausesOnFailure = false
         override suspend fun before(): ArtRefs = guard {
             ArtRefs(
@@ -532,7 +544,7 @@ class ScrapeEngine(
         override suspend fun appMix(): Boolean = guard { store.art(id, ArtSlot.MIX) != null && !store.fetchedMix(id) } == true
         // The fresh images are already in the store: the mix is made from what it holds now.
         override suspend fun makeMix(before: ArtRefs, fresh: Map<ArtSlot, ByteArray>): Boolean = makeAndroidMix(ref, store)
-        override suspend fun report(before: ArtRefs, picksAtStart: Set<ArtSlot>, skipped: Boolean) { if (!skipped) onAndroidArt() }
+        override suspend fun report(before: ArtRefs, picksAtStart: Set<ArtSlot>, skipped: Boolean) { if (!skipped) refreshDue = true }
     }
 
     /**
