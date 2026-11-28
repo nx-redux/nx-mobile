@@ -16,7 +16,7 @@ interface AndroidArtStore {
         /** The slots an Android game's pictures are fetched, offered and picked in (no mix). */
         val SLOTS: Set<ArtSlot> = setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL)
 
-        /** The slots the store holds a picture in: [SLOTS] and the app-built mix (never offered or picked). */
+        /** The slots the store holds a picture in: [SLOTS] and the mix (never offered; built, or fetched or picked: [fetchedMix]). */
         val STORED: Set<ArtSlot> = SLOTS + ArtSlot.MIX
     }
 

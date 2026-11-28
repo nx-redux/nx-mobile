@@ -29,8 +29,9 @@ import kotlin.time.TimeSource
  * sources have all stopped stays WAITING and the run ends PAUSED ([ALL_STOPPED]) so Resume retries it.
  *
  * An Android game ([LibraryGameRef.android]) has its own flow ([scrapeAndroid]), ScreenScraper only: looked up by
- * label, its `ss` screenshot only written to [androidArt] (app-private, never the home tree or the index), then
- * [onAndroidArt]; its other pictures come only from Change art picks. While Mix is on, its mix is built from those
+ * label (or its saved search's name on Android), its `ss` screenshot only written to [androidArt] (app-private, never
+ * the home tree or the index), then [onAndroidArt]; its other pictures come only from Change art picks. One with a
+ * saved search on another platform ([searchLookup]) is fetched as a ROM of that platform, into [androidArt] ([StoreSink]). While Mix is on, its mix is built from those
  * pictures ([makeAndroidMix]) and stored beside them. Without [androidArt] or ScreenScraper, Android games are skipped.
  */
 class ScrapeEngine(
@@ -165,10 +166,11 @@ class ScrapeEngine(
 
     /**
      * The enabled sources that know [ref] (an Unassigned game, with no tag, or an excluded tag: none; an Android game:
-     * ScreenScraper, with an art store). Every fetch path asks this, so no source ever sees an Unassigned game.
+     * ScreenScraper, with an art store, or those that know its saved search's platform, [searchLookup]). Every fetch
+     * path asks this, so no source ever sees an Unassigned game.
      */
     fun sourcesFor(ref: LibraryGameRef): List<ArtSource> = when {
-        ref.android -> listOfNotNull(ss?.takeIf { it.enabled && androidArt != null })
+        ref.android -> searchLookup(ref, wide = false)?.let(::sourcesFor) ?: listOfNotNull(ss?.takeIf { it.enabled && androidArt != null })
         ref.tag.isBlank() -> emptyList()
         ref.tag.trim().uppercase() in ScraperSystems.EXCLUDED_TAGS -> emptyList()
         else -> sources.filter { it.enabled && it.knows(ref) }
@@ -222,9 +224,10 @@ class ScrapeEngine(
                 if (items[i].status != ItemStatus.WAITING) continue
                 val ref = games(items[i].gamePath)
                 if (ref == null) { set(i, ItemStatus.SKIPPED, "Not in the library"); continue }
+                val lookup = searchLookup(ref, wide)
                 // An Android game lacking only its mix is made one from its stored pictures (no request), ScreenScraper
                 // stopped, or not there at all.
-                if (ref.android && androidArt != null && !replace && !wide && androidMixOnly(ref)) {
+                if (lookup == null && ref.android && androidArt != null && !replace && !wide && androidMixOnly(ref)) {
                     if (ensureAndroidMix(ref)) set(i, ItemStatus.DONE) else set(i, ItemStatus.NOT_FOUND, NO_MIX)
                     continue
                 }
@@ -241,6 +244,11 @@ class ScrapeEngine(
                 val onInfo: (InfoResult) -> Unit = { if (artInfo !is InfoResult.Found) artInfo = it }
                 val target = if (ref.android) null else ArtPaths.targetOrNull(ref)
                 val result = when {
+                    // No onInfo: the lookup is the search's, not this app's, and the app has no game info.
+                    lookup != null -> scrape(
+                        ref.copy(have = storeHave(ref) ?: ArtHave()), known, stopped, replace, wide, downloading, stop, found, flush,
+                        lookup = lookup, sink = StoreSink(ref, checkNotNull(androidArt)),
+                    )
                     ref.android -> scrapeAndroid(ref, stopped, replace, wide, downloading, stop, found, flush)
                     target == null -> ItemStatus.ERROR to "No place for its art"
                     else -> scrape(ref, known, stopped, replace, wide, downloading, stop, found, flush, onInfo, sink = TreeSink(ref, target, listings))
@@ -495,6 +503,36 @@ class ScrapeEngine(
             val art = indexArt(ref, before, artOnDisk(target, if (now != picksAtStart) Listings() else ls), picked = now - picksAtStart)
             onArt(ref.gamePath, art)
         }
+    }
+
+    /**
+     * [ref]'s (an Android game's) art in [store], as a ROM's in the home tree: every file is the app's own (fetched or
+     * picked), so a stale higher box is always removed unless picked. A failed write is this game's error, not a pause
+     * (app-private storage: the next game may store fine).
+     */
+    private inner class StoreSink(private val ref: LibraryGameRef, private val store: AndroidArtStore) : ArtSink {
+        private val id get() = ref.fileName
+        override val pausesOnFailure = false
+        override suspend fun before(): ArtRefs = guard {
+            ArtRefs(
+                boxart = store.art(id, ArtSlot.BOX_3D)?.value, box2d = store.art(id, ArtSlot.BOX_2D)?.value,
+                screenshot = store.art(id, ArtSlot.SCREENSHOT)?.value, wheel = store.art(id, ArtSlot.WHEEL)?.value,
+                mix = store.art(id, ArtSlot.MIX)?.value, heroShot = store.heroShot(id),
+            )
+        } ?: ArtRefs()
+        override suspend fun write(kind: ArtSlot, img: FittedImage, origin: ArtOrigin, replace: Boolean): Boolean {
+            val slot = kind.fileSlot
+            if (slot !in AndroidArtStore.STORED) return false
+            if (!replace && guard { store.art(id, slot) } != null) return true
+            return guard { store.write(id, slot, img.bytes, hero = kind == ArtSlot.HERO, fetched = slot == ArtSlot.MIX) } != null
+        }
+        override suspend fun removeStaleHigherBoxes(slot: ArtSlot, wrote: Set<ArtSlot>, picked: Set<ArtSlot>) {
+            for (higher in BOX_CHAIN.takeWhile { it != slot }) if (higher !in wrote && higher !in picked) guard { store.delete(id, higher) }
+        }
+        override suspend fun appMix(): Boolean = guard { store.art(id, ArtSlot.MIX) != null && !store.fetchedMix(id) } == true
+        // The fresh images are already in the store: the mix is made from what it holds now.
+        override suspend fun makeMix(before: ArtRefs, fresh: Map<ArtSlot, ByteArray>): Boolean = makeAndroidMix(ref, store)
+        override suspend fun report(before: ArtRefs, picksAtStart: Set<ArtSlot>, skipped: Boolean) { if (!skipped) onAndroidArt() }
     }
 
     /**
@@ -902,9 +940,31 @@ class ScrapeEngine(
      * A ROM's art as the host saw it ([ArtHave.complete], the mix needed when Mix is on and a mix can be made); an
      * Android game's as the store has it ([androidHave]: a screenshot, and its mix when one is needed and can be made).
      */
-    private fun hasArt(ref: LibraryGameRef): Boolean =
-        if (ref.android) androidHave(ref)?.complete == true
-        else ref.have.copy(needMix = mixMade()).complete
+    private fun hasArt(ref: LibraryGameRef): Boolean = when {
+        searchLookup(ref, wide = false) != null -> storeHave(ref)?.complete == true
+        ref.android -> androidHave(ref)?.complete == true
+        else -> ref.have.copy(needMix = mixMade()).complete
+    }
+
+    /**
+     * The ROM-style lookup of [ref] (an Android game with a saved search on a platform other than Android, and an art
+     * store), or null: named by the search, on the search's platform, with nothing had (the store's art is the game's,
+     * [storeHave]). Not an Android game, so every source that knows the platform is asked; [wide] (Change art) is loose.
+     */
+    private fun searchLookup(ref: LibraryGameRef, wide: Boolean): LibraryGameRef? {
+        val search = ref.search ?: return null
+        if (!ref.android || androidArt == null || search.platform.equals(ArtPlatforms.ANDROID, ignoreCase = true)) return null
+        return ref.copy(
+            tag = search.platform, name = search.name, fileName = search.name, datTitle = search.name, relativeDir = "",
+            have = ArtHave(), android = false, search = search.copy(strict = !wide),
+        )
+    }
+
+    /**
+     * [ref]'s (an Android game's) pictures in [androidArt] by the ROM rule: a box (3D or 2D) and a screenshot, the mix
+     * needed when [mixMade]; null without a store or when it cannot be read.
+     */
+    private fun storeHave(ref: LibraryGameRef): ArtHave? = androidHave(ref)?.let { it.copy(box = it.boxart || it.box2d) }
 
     /** Mix is on and the app can make one (a [pixels] codec). */
     private fun mixMade(): Boolean = extras().mix && pixels != null
@@ -974,11 +1034,12 @@ class ScrapeEngine(
         !ref.android && ref.have.box && ref.have.screenshot && !hasArt(ref) && known.none { ArtSlot.MIX in it.slots }
 
     /**
-     * An Android game: ScreenScraper's lookup ([ScreenScraperSource.androidScreenshot]), its `ss` screenshot fitted to
+     * An Android game: ScreenScraper's lookup ([ScreenScraperSource.androidScreenshot]) by its label, or its saved search's
+     * name (a search on Android), its `ss` screenshot fitted to
      * the screenshot cap, stored by app id, then the console refreshed; written only when the store has no screenshot
      * (or under [replace]) and the user has not picked one. While Mix is on, a Done game gets its mix: built again
      * after the screenshot's write, or built when none is stored. The same lookup's screenshots, 2D boxes and wheels are its
-     * options ([onOptions]); [wide] also asks SteamGridDB by the app's label for its grids, heroes and logos (only
+     * options ([onOptions]); [wide] also asks SteamGridDB by that name for its grids, heroes and logos (only
      * recorded; never in a bulk fetch: [SteamGridDbSource.knows] leaves Android out). A failed store write is this
      * game's error (app-private storage: not the home tree's pause). Null when ScreenScraper stopped ([stop]).
      */
@@ -997,7 +1058,8 @@ class ScrapeEngine(
         suspend fun record(hits: List<ArtHit>) { if (recordOptions(hits, options)) found(ref.gamePath, options.toList()) }
         try {
             flush()
-            val hit = try { ss.androidScreenshot(ref.name) } catch (e: SourceStop) { stop(ss, e); return null }
+            val name = ref.search?.name ?: ref.name
+            val hit = try { ss.androidScreenshot(name) } catch (e: SourceStop) { stop(ss, e); return null }
             when (hit) {
                 is AndroidHit.Screenshot -> record(ss.androidHits(hit.medias, hit.gameId))
                 is AndroidHit.NoScreenshot -> record(ss.androidHits(hit.medias, hit.gameId))
@@ -1008,7 +1070,7 @@ class ScrapeEngine(
                 wideDone = when {
                     sg == null -> true
                     sg.id in stopped -> false
-                    else -> try { flush(); record(sg.find(ref, sg.slots)); true } catch (e: SourceStop) { stop(sg, e); false }
+                    else -> try { flush(); record(sg.find(ref.copy(name = name), sg.slots)); true } catch (e: SourceStop) { stop(sg, e); false }
                 }
             }
             val picked = ArtSlot.SCREENSHOT in picked(ref.gamePath)
