@@ -874,7 +874,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             val biosDir = BiosFolders.subdir(cfg.tag).let { if (it.isEmpty()) systemDir else File(systemDir, it) }
             withContext(Dispatchers.IO) { BiosImport.sync(host.activity, cfg.home, BiosFolders.forTag(cfg.tag), biosDir, biosNames) }
             if (cfg.descriptor?.id == "cemu") {
-                withContext(Dispatchers.IO) { GraphicPacksImport.sync(host.activity, cfg.home, cfg.tag, File(biosDir, "customGraphicPacks")) }
+                withContext(Dispatchers.IO) { GraphicPacksImport.sync(File(biosDir, "customGraphicPacks")) }
             }
             // An archive is unpacked into the cache first; the core gets the inner file by real path, and everything keyed by
             // romFileName (config, cheats, thumbnails; saves and states unless Use extracted file name is on) keeps the archive
