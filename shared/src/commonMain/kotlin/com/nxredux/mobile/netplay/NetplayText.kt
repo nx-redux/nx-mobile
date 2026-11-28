@@ -127,6 +127,14 @@ object NetplayText {
     fun waiting(seconds: Int) = "Waiting for the other player... ($seconds s)"
     fun peerPaused(seconds: Int) = "Other player paused ($seconds s)"
     fun usingCopy(coreName: String) = "Using $coreName for this match - progress won't be saved."
+    // Wii / GameCube: the Dolphin core's own lines (cores/patches/dolphin/0004), the same text both sides.
+    const val DOLPHIN_WAITING = "Waiting for player 2..."
+    const val DOLPHIN_COPY_HOST = "Player 2 has a different copy of this game."
+    const val DOLPHIN_COPY_JOINER = "The host has a different copy of this game."
+    const val DOLPHIN_DESYNC = "Out of sync. Leave and start the match again."
+    /** The end dialog's detail after the Dolphin core ended the session; [lastCoreText] is its last on-screen line. */
+    fun dolphinEndDetail(lastCoreText: String?): String =
+        lastCoreText?.takeIf { it == DOLPHIN_COPY_HOST || it == DOLPHIN_COPY_JOINER } ?: ENDED_DETAIL
     const val SAVES_NOT_COPIED = "Saves not copied - playing on empty saves."
     /** The host runs another emulator (the handheld's wording); [tag] is the host's folder, null when it sent none. */
     fun coreMismatch(name: String, tag: String?): String =

@@ -102,6 +102,21 @@ class NetplayLinkOptionsTest {
         )
     }
 
+    @Test fun dolphin_session_options() {
+        assertEquals(
+            mapOf("nx_dolphin_netplay" to "host", "nx_dolphin_netplay_port" to "2626", "nx_dolphin_netplay_name" to "Player 1"),
+            NetplayLinkOptions.forSession(session(NetplayRole.HOST, "dolphin"), null),
+        )
+        assertEquals(
+            mapOf(
+                "nx_dolphin_netplay" to "join", "nx_dolphin_netplay_port" to "2626", "nx_dolphin_netplay_name" to "Player 2",
+                "nx_dolphin_netplay_ip" to "192.168.1.7",
+            ),
+            NetplayLinkOptions.forSession(session(NetplayRole.CLIENT, "dolphin", peer = "192.168.1.7"), null),
+        )
+        assertEquals("Syu", NetplayLinkOptions.forSession(session(NetplayRole.HOST, "dolphin"), null, "Syu")["nx_dolphin_netplay_name"])
+    }
+
     @Test fun a_3ds_room_name_is_the_player_name_in_room_characters_and_a_number() {
         assertEquals("KotakNova-0042", NetplayLinkOptions.n3dsRoomName("KotakNova", 42))
         assertEquals("Syus-1234", NetplayLinkOptions.n3dsRoomName("Syu's", 1234))
