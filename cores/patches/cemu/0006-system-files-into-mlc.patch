@@ -1,0 +1,42 @@
+diff --git a/src/libretro/CemuLibretro.cpp b/src/libretro/CemuLibretro.cpp
+--- a/src/libretro/CemuLibretro.cpp
++++ b/src/libretro/CemuLibretro.cpp
+@@ -5430,9 +5430,38 @@
+ 	s_gate_cv.notify_all();
+ }
+ 
++// Console system files the player dumped and placed in Bios/WIIU/ (the frontend copies them into the user data path):
++// the Mii resources (title 0005001b-10056000), which Wii U games draw Miis with, and the shared fonts
++// (0005001b-10042400). They are read from the MLC, so each is copied there when missing or of another size.
++static void libretro_take_system_files()
++{
++	static const struct { const char* name; const char* title; } files[] = {
++		{"FFLResHigh.dat", "10056000"}, {"FFLResHighLG.dat", "10056000"},
++		{"FFLResMiddle.dat", "10056000"}, {"FFLResMiddleLG.dat", "10056000"},
++		{"CafeStd.ttf", "10042400"}, {"CafeCn.ttf", "10042400"}, {"CafeKr.ttf", "10042400"}, {"CafeTw.ttf", "10042400"},
++	};
++	for (const auto& f : files)
++	{
++		std::error_code ec;
++		const fs::path from = ActiveSettings::GetUserDataPath(f.name);
++		if (!fs::is_regular_file(from, ec))
++			continue;
++		const fs::path to = ActiveSettings::GetMlcPath(fmt::format("sys/title/0005001b/{}/content/{}", f.title, f.name));
++		if (fs::is_regular_file(to, ec) && fs::file_size(to, ec) == fs::file_size(from, ec))
++			continue;
++		fs::create_directories(to.parent_path(), ec);
++		fs::copy_file(from, to, fs::copy_options::overwrite_existing, ec);
++		if (ec)
++			libretro_log(RETRO_LOG_WARN, "could not copy %s into the MLC: %s\n", f.name, ec.message().c_str());
++		else
++			libretro_log(RETRO_LOG_INFO, "%s taken into the MLC (title 0005001b-%s)\n", f.name, f.title);
++	}
++}
++
+ static void libretro_prepare_and_launch_title()
+ {
+ 	libretro_frame_gate_rearm();
++	libretro_take_system_files();
+ 	// The account comes in here, on a reset as on a start. act read the
+ 	// accounts once per process before, at the first title's first request,
+ 	// so a reset - and on Windows, where the library stays loaded, every later
