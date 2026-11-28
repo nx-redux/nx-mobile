@@ -1186,6 +1186,25 @@ class ArtworkScreensTest {
         assertEquals(4, r.missing())   // Zelda's own art stays
     }
 
+    @Test fun resetAndroidKeepsSearchesAndNames() = runTest {
+        val store = FakeArtStore()
+        val pgo = InstalledApp("com.nianticlabs.pokemongo/com.unity.Main", "Pokémon GO", game = true)
+        val r = rig(apps = listOf(pgo), artStore = store, consoleApps = listOf(pgo.id))
+        val names = mapOf(pgo.id to "Poke")
+        val searches = mapOf(pgo.id to com.nxredux.mobile.scraper.ArtSearch("Pokemon Go", "android"))
+        r.settings.androidNames = names; r.settings.androidSearches = searches
+        for (scope in listOf("Android", "All")) {
+            store.files[pgo.id] = byteArrayOf(1)
+            r.state.openArtwork(); r.state.pick(ArtworkAction.SETTINGS); r.state.openReset()
+            r.state.pickRow(scope, assertIs<Screen.ArtworkReset>(r.state.screen.value).scopes.map { it.label })
+            r.state.onButton(NxButton.A)
+            advanceUntilIdle()
+            assertTrue(store.files.isEmpty(), scope)
+            assertEquals(names, r.settings.androidNames, scope)
+            assertEquals(searches, r.settings.androidSearches, scope)
+        }
+    }
+
     @Test fun an_android_game_gets_fetch_art_and_change_art_with_every_section() = runTest {
         val store = FakeArtStore()
         val tetris = InstalledApp("com.tetris.app/.Main", "Tetris", game = true)
