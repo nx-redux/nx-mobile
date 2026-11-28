@@ -44,12 +44,20 @@ object Tgdb {
         57 to "10", 58 to "11", 61 to "13", 64 to "4911", 65 to "4914", 66 to "40", 70 to "4956", 73 to "4945", 76 to "4913", 79 to "4931",
         80 to "4928", 90 to "4948", 99 to "5007", 102 to "4939", 104 to "4927", 106 to "4936", 109 to "4949", 113 to "4929",
         116 to "4929", 115 to "32", 123 to "1", 135 to "1", 142 to "24", 207 to "4959", 211 to "4957", 240 to "5008",
+        // Art-search ports and Android: no ROM folder tag maps to these ids.
+        225 to "4971", 138 to "1", 33 to "15", 32 to "14", 59 to "12", 60 to "4919", 62 to "39", 146 to "37", 63 to "4916",
     )
 
     /** The `filter[platform]` list for a game (comma separated), or null when TheGamesDB has none (not asked). */
     fun platforms(tag: String, fileName: String): String? {
         if (tag.trim().uppercase() in ScraperSystems.EXCLUDED_TAGS) return null
         return ScraperSystems.systemIdFor(tag, fileName)?.let { byId[it] }
+    }
+
+    /** The platforms for a game: its search's platform when it carries one, else its folder tag and file name. */
+    fun platformsFor(ref: LibraryGameRef): String? {
+        val search = ref.search ?: return if (ref.android) null else platforms(ref.tag, ref.fileName)
+        return ArtPlatforms.systemId(search.platform)?.let { byId[it] }
     }
 
     fun byName(key: String, name: String, platforms: String): String =
@@ -182,7 +190,7 @@ class TheGamesDbSource(
     override val enabled: Boolean get() = key().isNotEmpty()
     override val slots: Set<ArtSlot> = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.WHEEL)
     override val wheelLast: Boolean get() = true
-    override fun knows(ref: LibraryGameRef): Boolean = !ref.android && Tgdb.platforms(ref.tag, ref.fileName) != null
+    override fun knows(ref: LibraryGameRef): Boolean = Tgdb.platformsFor(ref) != null
 
     private val pacer = Pacer(RATE_MS, now, sleep)
     private val calls = PacedGet(pacer, http, sleep, TRIES, BACKOFF, BUSY_WAIT_MS)
@@ -237,7 +245,7 @@ class TheGamesDbSource(
     override suspend fun find(ref: LibraryGameRef, wanted: Set<ArtSlot>): List<ArtHit> {
         val k = key().ifEmpty { return emptyList() }
         pendingStop.throwIfHeld()
-        val platforms = Tgdb.platforms(ref.tag, ref.fileName) ?: return emptyList()
+        val platforms = Tgdb.platformsFor(ref) ?: return emptyList()
         if (wanted == setOf(ArtSlot.WHEEL)) {
             val known = lock.withLock { last?.takeIf { it.key == k && it.gamePath == ref.gamePath } }
             if (known != null) {

@@ -64,6 +64,13 @@ class TheGamesDbTest {
         val src = TheGamesDbSource(http, { key }, { clock }) { clock += it }
     }
 
+    @Test fun portPlatformsMap() {
+        fun ref(platform: String) = Scrape.homeGame("x.bin").copy(search = ArtSearch("x", platform))
+        assertEquals("4971", Tgdb.platformsFor(ref("SWITCH"))); assertEquals("4919", Tgdb.platformsFor(ref("PS4")))
+        assertEquals("4916", Tgdb.platformsFor(ref("ANDROID")))
+        assertNull(Tgdb.platformsFor(ref("XONE")))
+    }
+
     @Test fun urlsHaveKeyNameAndPlatform() {
         assertEquals(
             "https://api.thegamesdb.net/v1/Games/ByGameName?apikey=K&name=Sonic+the+Hedgehog&filter%5Bplatform%5D=18,36&include=boxart",

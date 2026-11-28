@@ -14,6 +14,12 @@ class LibretroThumbnailsTest {
     private fun folderGame(folder: String, sheet: String, tag: String = "PS") =
         Scrape.homeGame(sheet, tag, dir = "Roms/$tag/$folder").copy(folderGame = true)
 
+    @Test fun portSetsMap() {
+        fun ref(platform: String) = game("x.bin").copy(search = ArtSearch("x", platform))
+        assertEquals(listOf("Microsoft - Xbox 360"), Libretro.systems(ref("X360")))
+        assertEquals(emptyList(), Libretro.systems(ref("SWITCH")))
+    }
+
     @Test fun encodesLikeRetroArch() {
         fun enc(s: String) = Libretro.pathEncode(Libretro.clean(s))
         assertEquals("Tom%20_%20Jerry_%20Fists%20of%20Furry%20%28USA%29", enc("Tom & Jerry: Fists of Furry (USA)"))
