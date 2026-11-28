@@ -1,7 +1,8 @@
 diff --git a/src/libretro/CemuLibretro.cpp b/src/libretro/CemuLibretro.cpp
+index 1bc2ab5..a5a736d 100644
 --- a/src/libretro/CemuLibretro.cpp
 +++ b/src/libretro/CemuLibretro.cpp
-@@ -5430,9 +5430,38 @@
+@@ -5430,9 +5430,38 @@ static void libretro_frame_gate_rearm()
  	s_gate_cv.notify_all();
  }
  

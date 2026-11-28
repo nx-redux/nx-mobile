@@ -284,11 +284,11 @@ Follow-ups:
 - [ ] Bindable SWAP shortcut; the swapped-screen backdrop under the menu.
 - [ ] Docs: Wii U page (keys.txt in Bios/WIIU, .wua with updates inside, Vulkan-only, 4 GB RAM advice, Native by default) and release text.
 - [ ] Deferred simplifications: WiiuLayout pip/centred shared with NdsLayout; the strip's even-share maths in one place; one layout-tip getter.
-- [ ] Mii names and faces in games (parked 2026-11-29): the player name reaches the account and a generated Mii (version 3, valid CRC, name and creator set; cores/patches/cemu/0005), and with the Mii resources in the MLC (FFLResHigh/Middle.dat via Bios/WIIU) Mario Kart 8 still shows the friend headless and nameless: FFL rejects the generated Mii on a field rule the published format does not give. Next: generate from a real console Mii as the template (only the name and ids changed), or find FFL's validity rules.
+- [ ] Mii names and faces in games: the player name reaches the account, and its Mii only when that is a valid one (cores/patches/cemu/0005); Cemu's placeholder Mii is not, so games draw it headless and nameless. A generated Mii (version 3, valid CRC, name and creator set) was tried and dropped: with the Mii resources in the MLC (FFLResHigh/Middle.dat via Bios/WIIU) Mario Kart 8 still drew it headless, FFL rejecting it on a field rule the published format does not give. Next: a real console Mii as the template (only the name and ids changed), or FFL's validity rules.
 - [ ] Missing letters in game text (e.g. "oin ?" for "Join ?" in Mario Kart 8): not the fonts (the real console fonts and Cemu's Noto stand-ins both loaded show it), and which letters go differs run to run: likely Cemu missing some of the game's updates to its glyph cache texture. Its own task in the core's texture cache.
-- [ ] Docs: Wii U graphic packs: the bundled community packs under Emulator → Graphic Packs in the in-game menu (per game, at the next start); own or newer packs, folders or the release zip, in Bios/WIIU/customGraphicPacks/ replace a bundled pack at the same path.
 - [ ] Game Settings (outside a game) does not list a game's graphic packs: the core declares them only once the game is loaded.
-- [ ] Docs: Bios page, the Wii U system files Import BIOS takes (Mii resources FFLRes*.dat, the Cafe*.ttf shared fonts), dumped from the player's own console.
+- [x] Docs: Wii U graphic packs: the bundled community packs under Emulator → Graphic Packs in the in-game menu (per game, at the next start); own or newer packs, folders or the release zip, in Bios/WIIU/customGraphicPacks/ replace a bundled pack at the same path (nx-redux-docs #98).
+- [x] Docs: Bios page, the Wii U system files Import BIOS takes (Mii resources FFLRes*.dat, the Cafe*.ttf shared fonts), dumped from the player's own console (nx-redux-docs #98).
 
 ## Merged features: checks owed
 

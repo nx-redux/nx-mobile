@@ -22,7 +22,8 @@ object GraphicPacksImport {
                 val stamp = "${zip.length()} ${zip.lastModified()}"
                 val files = if (old.firstOrNull() == stamp) old.drop(1) else unpack(zip, packs) ?: continue
                 if (old.firstOrNull() != stamp) {
-                    old.drop(1).filter { it !in files }.forEach { File(packs, it).delete() }
+                    val now = files.toSet()
+                    old.drop(1).filter { it !in now }.forEach { File(packs, it).delete() }
                     records.mkdirs()
                     record.writeText((listOf(stamp) + files).joinToString("\n"))
                 }
