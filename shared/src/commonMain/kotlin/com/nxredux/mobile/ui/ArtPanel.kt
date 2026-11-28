@@ -460,10 +460,8 @@ class ArtPanelController(
         val id = p.appId ?: return
         val clean = search.copy(name = search.name.trim().ifEmpty { return })
         settings.androidSearches = settings.androidSearches + (id to clean)
-        val typing = p.searchPrompt?.editing != null
         val now = p.copy(searchStart = clean, searchPrompt = null)
         _panel.value = now
-        if (typing) onTextEntry()
         searchAgain(now, replace = false)
     }
 

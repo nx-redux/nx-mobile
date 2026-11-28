@@ -9,14 +9,15 @@ const val ANDROID_CONSOLE_TAG = "ANDROID"
  * The Android games console's pictures, per app ([com.nxredux.mobile.launcher.InstalledApp.id]): a screenshot, a 2D and
  * a 3D box and a wheel ([SLOTS]), and the mix while Mix is on ([STORED]), kept in app-private storage (never the home
  * tree: they are not ROM data). The screenshot is fetched from ScreenScraper by Tools -> Artwork; every slot of [SLOTS]
- * can be picked in Change art; the mix is built from the others, unless a fetched or picked one is stored ([fetchedMix]).
+ * can be picked in Change art; the mix is built from the others, unless a fetched or picked one is stored ([fetchedMix]):
+ * a searched app on a console platform is offered mixes, and the one picked is stored as fetched.
  */
 interface AndroidArtStore {
     companion object {
         /** The slots an Android game's pictures are fetched, offered and picked in (no mix). */
         val SLOTS: Set<ArtSlot> = setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL)
 
-        /** The slots the store holds a picture in: [SLOTS] and the mix (never offered; built, or fetched or picked: [fetchedMix]). */
+        /** The slots the store holds a picture in: [SLOTS] and the mix (offered only for a searched app on a console platform; otherwise built, a fetched or picked one stored as it came: [fetchedMix]). */
         val STORED: Set<ArtSlot> = SLOTS + ArtSlot.MIX
     }
 

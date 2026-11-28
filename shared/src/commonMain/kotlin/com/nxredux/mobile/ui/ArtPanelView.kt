@@ -310,9 +310,10 @@ fun ArtSearchOverlay(
     }
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    // The footer's words answer by their own button: Search runs from any row, Cancel (and the scrim) closes.
+    // The footer's words answer by their own button: Search runs from any row, Cancel closes. The scrim is inert: a second
+    // tap where the NX keyboard's OK key was would otherwise land on it and lose the typed name.
     NxModal(
-        caption = ArtSearchPrompt.TITLE, kind = ModalKind.PROMPT, confirmLabel = ArtSearchPrompt.BUTTON,
+        caption = ArtSearchPrompt.TITLE, kind = ModalKind.PROMPT, confirmLabel = ArtSearchPrompt.BUTTON, scrimDismisses = false,
         onButton = { onRow(if (it == NxButton.B) ArtSearchPrompt.CANCEL else ArtSearchPrompt.SEARCH) },
         buttonFocus = if (s.focus >= ArtSearchPrompt.SEARCH) s.focus - ArtSearchPrompt.SEARCH else -1,
     ) {

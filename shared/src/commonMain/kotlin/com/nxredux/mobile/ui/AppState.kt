@@ -3574,7 +3574,7 @@ class AppState(
 
     /**
      * The Android games console's games for the scraper: by app id and shown name, with its saved search, "has art" when a
-     * screenshot is stored (a fetch never wants a box) and, while Mix is on, its mix when it has an input, with the store's pictures as their
+     * screenshot is stored (a plain fetch never wants a box; a searched app on a console platform does, for its mix options) and, while Mix is on, its mix when it has an input, with the store's pictures as their
      * art. The game path is the entry's own ([path]), as the game menu's art panel names the game by it.
      */
     private fun androidArtworkGames(): List<LibraryGameRef> = shownAndroidConsole()?.games.orEmpty().map { g ->
