@@ -9,6 +9,8 @@ import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.scraper.ArtOption
 import com.nxredux.mobile.scraper.ArtOptionsPort
 import com.nxredux.mobile.scraper.ArtOptionsResult
+import com.nxredux.mobile.scraper.ArtPlatforms
+import com.nxredux.mobile.scraper.ArtSearch
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.fileSlot
 import com.nxredux.mobile.scraper.FetchResult
@@ -29,6 +31,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -50,6 +53,8 @@ class ArtPanelTest {
      */
     private class FakePort(var options: List<ArtOption>, var currentKey: String? = null, var currentKeys: Map<ArtSlot, String>? = null) : ArtOptionsPort {
         val calls = mutableListOf<String>()
+        /** Each artOptions call's replaceExisting, in order. */
+        val replaces = mutableListOf<Boolean>()
         var fetchGate: CompletableDeferred<Unit>? = null
         var searchGate: CompletableDeferred<Unit>? = null
         var pickGate: CompletableDeferred<Unit>? = null
@@ -65,6 +70,7 @@ class ArtPanelTest {
         }
         override suspend fun artOptions(gamePath: String, replaceExisting: Boolean, searchAgain: Boolean, autoSearch: Boolean, found: suspend (List<ArtOption>) -> Unit): ArtOptionsResult {
             calls += "options searchAgain=$searchAgain" + (if (autoSearch) "" else " autoSearch=false")
+            replaces += replaceExisting
             if (searchAgain || autoSearch) { early.forEach { found(it) }; searchGate?.await() }
             return ArtOptionsResult(options, currentKeys ?: currentKey?.let { k -> options.firstOrNull { it.key == k }?.let { mapOf(it.slot.fileSlot to k) } }.orEmpty())
         }
@@ -529,5 +535,143 @@ class ArtPanelTest {
         advanceUntilIdle()
         c.onButton(NxButton.B)
         assertNull(c.panel.value)
+    }
+    private val app: Listed = run {
+        val g = GameEntry(ContentRef("app:com.game.x"), "com.game.x", "Game X", folder = ContentRef("app:"), sourceId = ANDROID_SOURCE, relativeDir = "")
+        Listed(SystemFolder("Android", ANDROID_TAG, null, listOf(g), android = true), g)
+    }
+
+    private fun TestScope.openedApp(port: ArtOptionsPort, settings: Settings = Settings()): ArtPanelController =
+        ArtPanelController(this, port, settings, onPicked = {}).also { it.open(app, fetchFirst = false); advanceUntilIdle() }
+
+    @Test fun searchPillAfterSearchAgainForAndroid() = runTest {
+        val c = openedApp(FakePort(mixed))
+        val p = c.panel.value!!
+        assertTrue(p.canSearch)
+        val again = p.tiles.size
+        repeat(6) { c.onButton(NxButton.DOWN) }
+        assertTrue(c.panel.value!!.onSearchAgain)
+        c.onButton(NxButton.RIGHT)
+        assertEquals(again + 1, c.panel.value!!.focus)
+        assertTrue(c.panel.value!!.onSearchPill)
+        c.onButton(NxButton.LEFT)
+        assertTrue(c.panel.value!!.onSearchAgain)
+        c.onButton(NxButton.RIGHT)
+        c.onButton(NxButton.UP)
+        assertEquals(again - 1, c.panel.value!!.focus)   // the last tile
+        c.onButton(NxButton.DOWN); c.onButton(NxButton.RIGHT); c.onButton(NxButton.A)
+        assertNotNull(c.panel.value!!.searchPrompt)
+
+        // A ROM game: no pill, RIGHT on Search again stays.
+        val rom = opened(FakePort(mixed))
+        assertFalse(rom.panel.value!!.canSearch)
+        repeat(6) { rom.onButton(NxButton.DOWN) }
+        rom.onButton(NxButton.RIGHT)
+        assertTrue(rom.panel.value!!.onSearchAgain)
+        rom.tap(mixed.size + 1)
+        assertNull(rom.panel.value!!.searchPrompt)
+    }
+
+    @Test fun searchPromptStartsFromTheSavedSearchElseTheShownName() = runTest {
+        val c = openedApp(FakePort(mixed))
+        c.tap(c.panel.value!!.tiles.size + 1)
+        assertEquals(ArtSearchPrompt("Game X", ArtPlatforms.ANDROID), c.panel.value!!.searchPrompt)
+        val settings = Settings().apply { androidSearches = mapOf("com.game.x" to ArtSearch("Zelda", "SWITCH")) }
+        val saved = openedApp(FakePort(mixed), settings)
+        saved.tap(saved.panel.value!!.tiles.size + 1)
+        assertEquals(ArtSearchPrompt("Zelda", "SWITCH"), saved.panel.value!!.searchPrompt)
+    }
+
+    @Test fun searchSavesThenReloadsWide() = runTest {
+        val port = FakePort(mixed)
+        val settings = Settings().apply { artReplaceExisting = true }
+        val c = openedApp(port, settings)
+        port.options = mixed.take(1)
+        c.searchWith(app.game.path, ArtSearch("Zelda", "SWITCH"))
+        assertEquals(mapOf("com.game.x" to ArtSearch("Zelda", "SWITCH")), settings.androidSearches)
+        assertEquals(ArtPanelPhase.LOADING, c.panel.value!!.phase)
+        advanceUntilIdle()
+        assertEquals("options searchAgain=true", port.calls.last())
+        assertEquals(false, port.replaces.last())   // the pictures on file stay until one is picked
+        assertEquals(1, c.panel.value!!.tiles.size)
+        // The prompt's Search button runs it too, and opens next time on it.
+        c.tap(c.panel.value!!.tiles.size + 1)
+        repeat(2) { c.onButton(NxButton.DOWN) }
+        c.onButton(NxButton.A)
+        assertNull(c.panel.value!!.searchPrompt)
+        advanceUntilIdle()
+        assertEquals(3, port.calls.size)
+        c.tap(c.panel.value!!.tiles.size + 1)
+        assertEquals(ArtSearchPrompt("Zelda", "SWITCH"), c.panel.value!!.searchPrompt)
+    }
+
+    @Test fun searchNameNeverRenames() = runTest {
+        val settings = Settings().apply { androidNames = mapOf("com.game.x" to "My X") }
+        val c = openedApp(FakePort(mixed), settings)
+        c.tap(c.panel.value!!.tiles.size + 1)
+        c.onButton(NxButton.A)   // Name: typing starts
+        assertEquals("Game X", c.panel.value!!.searchPrompt!!.editing)
+        c.searchDraft("Other")
+        c.onButton(NxButton.A)
+        assertEquals(ArtSearchPrompt("Other", ArtPlatforms.ANDROID), c.panel.value!!.searchPrompt)
+        c.searchPromptTap(ArtSearchPrompt.SEARCH)
+        advanceUntilIdle()
+        assertEquals(mapOf("com.game.x" to "My X"), settings.androidNames)
+        assertEquals("Game X", c.panel.value!!.title)
+        assertEquals(ArtSearch("Other", ArtPlatforms.ANDROID), settings.androidSearches["com.game.x"])
+        // B while typing keeps the name it had; a blank one too.
+        c.tap(c.panel.value!!.tiles.size + 1)
+        c.onButton(NxButton.A); c.searchDraft("Typo"); c.onButton(NxButton.B)
+        assertEquals("Other", c.panel.value!!.searchPrompt!!.name)
+        c.onButton(NxButton.A); c.searchDraft("  "); c.onButton(NxButton.A)
+        assertEquals("Other", c.panel.value!!.searchPrompt!!.name)
+        c.onButton(NxButton.B)   // B closes the prompt, not the panel
+        assertNull(c.panel.value!!.searchPrompt)
+        assertNotNull(c.panel.value)
+    }
+
+    @Test fun platformRowChangesOnlyAfterA() = runTest {
+        val c = openedApp(FakePort(mixed))
+        c.tap(c.panel.value!!.tiles.size + 1)
+        c.onButton(NxButton.DOWN)
+        assertEquals(ArtSearchPrompt.PLATFORM, c.panel.value!!.searchPrompt!!.focus)
+        c.onButton(NxButton.RIGHT); c.onButton(NxButton.LEFT); c.onButton(NxButton.RIGHT)
+        assertEquals(ArtSearchPrompt("Game X", ArtPlatforms.ANDROID, focus = ArtSearchPrompt.PLATFORM), c.panel.value!!.searchPrompt)
+        c.onButton(NxButton.A)
+        assertEquals(0, c.panel.value!!.searchPrompt!!.list)   // the list, on the platform set
+        c.onButton(NxButton.DOWN); c.onButton(NxButton.DOWN); c.onButton(NxButton.UP)
+        c.onButton(NxButton.A)
+        val s = c.panel.value!!.searchPrompt!!
+        assertNull(s.list)
+        assertEquals(ArtPlatforms.all[1].key, s.platform)
+        // B in the list leaves the platform as it was.
+        c.onButton(NxButton.A); c.onButton(NxButton.DOWN); c.onButton(NxButton.B)
+        assertEquals(ArtPlatforms.all[1].key, c.panel.value!!.searchPrompt!!.platform)
+        assertNull(c.panel.value!!.searchPrompt!!.list)
+    }
+
+    @Test fun touchOpensPlatformList() = runTest {
+        val c = openedApp(FakePort(mixed))
+        c.tap(c.panel.value!!.tiles.size + 1)
+        c.searchPromptTap(ArtSearchPrompt.PLATFORM)
+        assertEquals(0, c.panel.value!!.searchPrompt!!.list)
+        val ps = ArtPlatforms.all.indexOfFirst { it.key == "PS" }
+        c.pickPlatform(ps)
+        assertEquals(ArtSearchPrompt("Game X", "PS", focus = ArtSearchPrompt.PLATFORM), c.panel.value!!.searchPrompt)
+        // The list's Scroll word: a page down, then back to the top from the last row.
+        c.searchPromptTap(ArtSearchPrompt.PLATFORM)
+        c.platformListPage()
+        assertEquals(ps + ArtSearchPrompt.LIST_ROWS, c.panel.value!!.searchPrompt!!.list)
+        while (c.panel.value!!.searchPrompt!!.list!! < ArtPlatforms.all.lastIndex - ArtSearchPrompt.LIST_ROWS) c.platformListPage()
+        c.platformListPage()   // a part page stops on the last row
+        assertEquals(ArtPlatforms.all.lastIndex, c.panel.value!!.searchPrompt!!.list)
+        c.platformListPage()
+        assertEquals(0, c.panel.value!!.searchPrompt!!.list)
+        c.onButton(NxButton.B)
+        c.searchPromptTap(ArtSearchPrompt.NAME)
+        assertEquals("Game X", c.panel.value!!.searchPrompt!!.editing)
+        c.onButton(NxButton.B)
+        c.searchPromptTap(ArtSearchPrompt.CANCEL)
+        assertNull(c.panel.value!!.searchPrompt)
     }
 }

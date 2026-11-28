@@ -3682,7 +3682,10 @@ class AppState(
      * the flush after it writes anything still batched.
      */
     private val artPanels: ArtPanelController? = artworkController?.let { c ->
-        ArtPanelController(scope, c, deps.settings, onPicked = { scope.launch { libraryIndex.flushArt() } }, onLayoutSwitched = ::syncArtLayout)
+        ArtPanelController(
+            scope, c, deps.settings, onPicked = { scope.launch { libraryIndex.flushArt() } }, onLayoutSwitched = ::syncArtLayout,
+            onTextEntry = { keyboard.sync() },
+        )
     }
     private val noArtPanel = MutableStateFlow<ArtPanel?>(null)
     private val _artLayout = MutableStateFlow(ArtLayout(deps.settings.backdropArt, deps.settings.gameListArt))
@@ -3719,6 +3722,14 @@ class AppState(
     fun artPanelAnswer(switch: Boolean) { artPanels?.answer(switch) }
     /** Closes the art panel (a tap beside it). */
     fun closeArtPanel() { artPanels?.close() }
+    /** A tap on the art search prompt's row or button ([ArtSearchPrompt.NAME] to [ArtSearchPrompt.CANCEL]): as A on it. */
+    fun artSearchTap(row: Int) { artPanels?.searchPromptTap(row) }
+    /** The art search's Name as typed (the composable or the keyboard reports every change). */
+    fun artSearchDraft(text: String) { artPanels?.searchDraft(text) }
+    /** A tap on the platform list's row [index]: that platform. */
+    fun artSearchPlatform(index: Int) { artPanels?.pickPlatform(index) }
+    /** The platform list's Scroll word: a page down. */
+    fun artSearchScroll() { artPanels?.platformListPage() }
 
     /** The Artwork sign-in modal's live username / password (the composable reports every change). */
     fun artworkDraftUser(text: String) { artworkScreens?.draftUser(text) }
@@ -4200,7 +4211,7 @@ class AppState(
      * key prompt, a search prompt, the picker's New folder): the platform lets the field see the d-pad first (LEFT/RIGHT
      * move its cursor) instead of routing it straight to [onButton].
      */
-    val textEntryOpen: Boolean get() = textEntryOpen(_screen.value)
+    val textEntryOpen: Boolean get() = textEntryOpen(_screen.value) || artPanel.value?.searchPrompt?.editing != null
 
     /** The NX keyboard types the open prompt: the platform draws it, and Android's isn't chosen or can't open there. */
     val nxKeyboard: Boolean get() = deps.ownKeyboard && (!deps.settings.androidKeyboard || deps.promptOnSecondDisplay())
@@ -4250,6 +4261,8 @@ class AppState(
         fun signIn(id: Any, user: String, password: String, setUser: (String) -> Unit, setPassword: (String) -> Unit) =
             PromptSpec(id, listOf(EntryField("Username", user), EntryField("Password", password, password = true)), listOf(setUser, setPassword), "Sign in")
         fun one(id: Any, label: String, value: String, set: (String) -> Unit, confirm: String = "OK") = PromptSpec(id, listOf(EntryField(label, value)), listOf(set), confirm)
+        // The art panel's search over a game list: its Name row while typed.
+        artPanel.value?.searchPrompt?.editing?.let { return one("art-search-name", ArtSearchPrompt.NAME_LABEL, it, ::artSearchDraft) }
         return when (val s = _screen.value) {
             is Screen.RaSettings -> if (s.signingIn) signIn("ra", s.draftUser, s.draftPassword, ::raDraftUser, ::raDraftPassword) else null
             is Screen.Onboarding -> when {
