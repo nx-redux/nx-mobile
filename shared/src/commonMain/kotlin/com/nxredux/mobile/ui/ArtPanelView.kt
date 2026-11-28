@@ -86,7 +86,7 @@ private const val ART_GRID_COLUMNS = 6
  * on the one in use in its section; Search again below them, the panel's message above. A message instead while the
  * art is fetched or the list read. After a box or wheel pick Layouts does not show, the question card over the
  * pictures ([backdropArt] and [listArt] are Layouts' values now; [onAnswer] with Switch or Keep). A tap on the scrim
- * closes it ([onDismiss]); a tap on a tile, Search again or an Android game's Search... beside it picks it ([onTap]).
+ * closes it ([onDismiss]); a tap on a tile, Search again or an Android game's Search… beside it picks it ([onTap]).
  */
 @Composable
 fun ArtPanelOverlay(
@@ -199,7 +199,7 @@ private fun ArtGrid(p: ArtPanel, modifier: Modifier, onTap: (Int) -> Unit) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "search-again") {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(ART_TILE_GAP)) {
                 ArtPanelPill("Search again", p.onSearchAgain, Modifier.weight(1f), tileCount) { onTap(tileCount) }
-                if (p.canSearch) ArtPanelPill("Search...", p.onSearchPill, Modifier.weight(1f), tileCount + 1) { onTap(tileCount + 1) }
+                if (p.canSearch) ArtPanelPill("Search…", p.onSearchPill, Modifier.weight(1f), tileCount + 1) { onTap(tileCount + 1) }
             }
         }
     }
@@ -291,7 +291,7 @@ private fun ArtPanelMessage(text: String) {
 }
 
 /**
- * The Search... prompt ([ArtSearchPrompt]) over the whole screen: the Name and Platform rows, then Search and Cancel.
+ * The Search… prompt ([ArtSearchPrompt]) over the whole screen: the Name and Platform rows, then Search and Cancel.
  * While the Name is typed, the one-line text prompt (the NX keyboard's or the platform's) takes its place; while the
  * platform list is open, the list does ([onPlatform] a tapped row, [onScroll] its Scroll word). A tap on a row or
  * button acts as A on it ([onRow]); [onButton] is the pad's.

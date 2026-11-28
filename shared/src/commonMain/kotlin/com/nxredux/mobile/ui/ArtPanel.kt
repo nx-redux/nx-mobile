@@ -124,7 +124,7 @@ fun layoutQuestionText(q: LayoutQuestion, backdrop: BackdropArt, listArt: GameLi
 }
 
 /**
- * The d-pad over [sections] from the flat [focus] (a tile, Search again at the tiles' count, Search... after it when
+ * The d-pad over [sections] from the flat [focus] (a tile, Search again at the tiles' count, Search… after it when
  * [canSearch]): LEFT / RIGHT within a row and between the two pills; DOWN to the tile below in the section (the next
  * row's last when it is shorter), else the next section's first row at the nearest column, else Search again; UP
  * mirrors it (the section above's last row), and from a pill goes to the last tile.
@@ -189,14 +189,14 @@ data class ArtPanel(
     val searching: Boolean = false,
     /** An Android game's app id: the key its search is saved by. */
     val appId: String? = null,
-    /** Where the Search... prompt starts: the saved search, else the shown name on Android; null for a ROM game. */
+    /** Where the Search… prompt starts: the saved search, else the shown name on Android; null for a ROM game. */
     val searchStart: ArtSearch? = null,
     val searchPrompt: ArtSearchPrompt? = null,
 ) {
     /** Every tile, section by section: the flat order [focus] counts in. */
     val tiles: List<ArtTile> get() = sections.flatMap { it.tiles }
     val onSearchAgain: Boolean get() = focus == sections.sumOf { it.tiles.size }
-    /** The game's art can be searched by a name and a platform (Search... beside Search again): an Android game's. */
+    /** The game's art can be searched by a name and a platform (Search… beside Search again): an Android game's. */
     val canSearch: Boolean get() = appId != null && searchStart != null
     val onSearchPill: Boolean get() = canSearch && focus == sections.sumOf { it.tiles.size } + 1
     /** [t] is the picture in use in its section. */
@@ -204,7 +204,7 @@ data class ArtPanel(
 }
 
 /**
- * The Search... prompt over the panel: the [name] and [platform] (an [ArtPlatforms] key) to search with, the pad's
+ * The Search… prompt over the panel: the [name] and [platform] (an [ArtPlatforms] key) to search with, the pad's
  * [focus] (a row, or the Search and Cancel buttons), [editing] the name as typed while its row is open, [list] the
  * platform list's cursor while it is open.
  */
@@ -351,7 +351,7 @@ class ArtPanelController(
     }
 
     /**
-     * A tap on tile [index] (Search again at the tiles' count, Search... after it): focuses it and acts as A; nothing
+     * A tap on tile [index] (Search again at the tiles' count, Search… after it): focuses it and acts as A; nothing
      * while the question or the search prompt shows.
      */
     fun tap(index: Int) {
