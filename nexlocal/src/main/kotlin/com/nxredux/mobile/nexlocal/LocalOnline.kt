@@ -7,9 +7,12 @@ import java.net.InetSocketAddress
 import java.net.SocketTimeoutException
 import kotlin.random.Random
 
-/** A device serving the local network, as it announces itself: its address, since when, how many play on it, its id. */
-data class HostAnnounce(val address: String, val startedAt: Long, val players: Int, val id: Long) {
-    fun encode(): ByteArray = "$MAGIC $address $startedAt $players $id".toByteArray()
+/**
+ * A device serving the local network, as it announces itself: its address, for how long it has served (a duration, as
+ * the devices' clocks differ), how many play on it, its id.
+ */
+data class HostAnnounce(val address: String, val servingMs: Long, val players: Int, val id: Long) {
+    fun encode(): ByteArray = "$MAGIC $address $servingMs $players $id".toByteArray()
 
     companion object {
         const val MAGIC = "NXWIIU1"
@@ -30,7 +33,8 @@ data class HostAnnounce(val address: String, val startedAt: Long, val players: I
 object HostElection {
     fun better(a: HostAnnounce, b: HostAnnounce): Boolean = when {
         a.players != b.players -> a.players > b.players
-        a.startedAt != b.startedAt -> a.startedAt < b.startedAt
+        // a second's difference is within an announcement's age: closer than that, the id decides
+        kotlin.math.abs(a.servingMs - b.servingMs) > LocalOnline.ANNOUNCE_MS -> a.servingMs > b.servingMs
         else -> a.id > b.id
     }
 
@@ -113,7 +117,7 @@ class LocalOnline(
         while (running) {
             receive()
             val t = now()
-            val mine = serving?.let { HostAnnounce(self, startedAt, it.players(), id) }
+            val mine = serving?.let { HostAnnounce(self, t - startedAt, it.players(), id) }
             if (mine != null && t - lastAnnounce >= ANNOUNCE_MS) {
                 lastAnnounce = t
                 val bytes = mine.encode()
@@ -136,11 +140,11 @@ class LocalOnline(
         }
     }
 
-    /** The best device heard serving lately, this one left out. */
+    /** The best device heard serving lately, this one left out, its serving time brought up to now. */
     private fun alive(): HostAnnounce? {
         val t = now()
         heard.values.removeAll { t - it.second > LOST_MS }
-        return HostElection.best(heard.values.map { it.first })
+        return HostElection.best(heard.values.map { (a, seen) -> a.copy(servingMs = a.servingMs + (t - seen)) })
     }
 
     private fun receive() {

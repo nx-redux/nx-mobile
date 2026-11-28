@@ -18,11 +18,12 @@ class LocalOnlineTest {
     }
 
     @Test fun electionPrefersPlayersThenAgeThenId() {
-        val old = HostAnnounce("a", 100, 0, 1)
-        val young = HostAnnounce("b", 200, 0, 2)
+        val old = HostAnnounce("a", 60_000, 0, 1)
+        val young = HostAnnounce("b", 5_000, 0, 2)
         assertTrue(HostElection.better(old, young))
         assertTrue(HostElection.better(young.copy(players = 1), old), "players come first")
         assertTrue(HostElection.better(old.copy(id = 5), old), "the higher id on a tie")
+        assertTrue(HostElection.better(old.copy(servingMs = 60_500, id = 1), old.copy(id = 2)).not(), "within a second: the id")
         assertEquals("a", HostElection.best(listOf(young, old))?.address)
     }
 
@@ -49,7 +50,7 @@ class LocalOnlineTest {
     }
 
     @Test fun twoServingDevicesSettleOnOne() {
-        // Both serve at once (neither heard the other while listening); the younger one then follows the older.
+        // Both serve at once (neither heard the other while listening); they settle on one of them.
         val s1 = ArrayList<FakeServer>(); val h1 = ArrayList<String>()
         val s2 = ArrayList<FakeServer>(); val h2 = ArrayList<String>()
         val first = device("10.0.0.1", 1, 61198, 61199, s1, h1)

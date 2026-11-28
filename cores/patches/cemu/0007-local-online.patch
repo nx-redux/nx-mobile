@@ -248,10 +248,10 @@ index 92b0c85..1deded3 100644
  	}
 diff --git a/src/Cemu/napi/NxLocalOnline.h b/src/Cemu/napi/NxLocalOnline.h
 new file mode 100644
-index 0000000..0130fab
+index 0000000..b11ce79
 --- /dev/null
 +++ b/src/Cemu/napi/NxLocalOnline.h
-@@ -0,0 +1,266 @@
+@@ -0,0 +1,294 @@
 +#pragma once
 +
 +#include "config/ActiveSettings.h"
@@ -267,7 +267,8 @@ index 0000000..0130fab
 +//   host=192.168.43.1   the game server's address
 +//   port=60000          its authentication server port
 +//   pid=1001            this player's principal id, unique per device
-+// The NEX password is fixed: the local server accepts every player.
++// The NEX password is fixed: the local server accepts every player. The app rewrites the file when another device on the
++// Wi-Fi takes over serving, so it is read again whenever it changed (looked at once a second at most).
 +struct NxLocalOnline
 +{
 +	static constexpr const char* kPassword = "nxredux-local";
@@ -280,9 +281,29 @@ index 0000000..0130fab
 +	uint16 port = 60000;
 +	uint32 pid = 0;
 +
-+	static const NxLocalOnline& Get()
++	static NxLocalOnline Get()
 +	{
-+		static const NxLocalOnline s_config = Load();
++		static std::mutex s_lock;
++		static NxLocalOnline s_config;
++		static bool s_loaded = false;
++		static std::chrono::steady_clock::time_point s_checked;
++		static fs::file_time_type s_stamp;
++		std::lock_guard lock(s_lock);
++		const auto now = std::chrono::steady_clock::now();
++		if (!s_loaded || now - s_checked >= std::chrono::seconds(1))
++		{
++			s_checked = now;
++			std::error_code ec;
++			fs::file_time_type stamp = fs::last_write_time(ActiveSettings::GetUserDataPath("nx_local_online.txt"), ec);
++			if (ec)
++				stamp = {};
++			if (!s_loaded || stamp != s_stamp)
++			{
++				s_loaded = true;
++				s_stamp = stamp;
++				s_config = Load();
++			}
++		}
 +		return s_config;
 +	}
 +
@@ -302,7 +323,14 @@ index 0000000..0130fab
 +		const bool nintendo = n.ends_with("nintendo.net") || n.ends_with("nintendowifi.net");
 +		const bool nncs2 = nintendo && n.starts_with("nncs2");
 +		cemuLog_log(LogType::Force, "NX local online: resolve {}{}", n, nncs2 ? " -> nncs2 address" : nintendo ? " -> local server" : "");
-+		return nncs2 ? kNncs2Address : nintendo ? Get().host.c_str() : name;
++		if (!nintendo)
++			return name;
++		if (nncs2)
++			return kNncs2Address;
++		// the caller keeps the pointer: a copy of this thread's own, which a reload doesn't free
++		thread_local std::string s_host;
++		s_host = Get().host;
++		return s_host.c_str();
 +	}
 +
 +	// A host sockaddr the game sends to: nncs2's address becomes the server's, on its port + kNncs2PortOffset.
@@ -546,6 +574,36 @@ index 80f5d7b..b106ea1 100644
  		// check cache
  		g_nexTokenCacheMtx.lock();
  		for (auto& itr : g_nexTokenCache)
+diff --git a/src/Cemu/nex/nexFriends.cpp b/src/Cemu/nex/nexFriends.cpp
+index a74a775..d0e95b7 100644
+--- a/src/Cemu/nex/nexFriends.cpp
++++ b/src/Cemu/nex/nexFriends.cpp
+@@ -4,6 +4,7 @@
+ #include "nexFriends.h"
+ #include "Cafe/CafeSystem.h"
+ #include "util/helpers/StringHelpers.h"
++#include "Cemu/napi/NxLocalOnline.h"
+ 
+ static const int NOTIFICATION_SRV_FRIEND_OFFLINE = 0x0A; // the opposite event (friend online) is notified via _PRESENCE_CHANGE
+ static const int NOTIFICATION_SRV_FRIEND_PRESENCE_CHANGE = 0x18;
+@@ -255,6 +256,17 @@ void NexFriends::initiateLogin()
+ 	std::unique_lock loginLock(mtx_login);
+ 	this->lastLoginAttemptTime = prudpGetMSTimestamp();
+ 	this->loginInProcess = true;
++	// local online: another device on the Wi-Fi may serve now than when the session was made
++	if (NxLocalOnline::Enabled())
++	{
++		const NxLocalOnline local = NxLocalOnline::Get();
++		uint32 a, b, c, d;
++		if (sscanf(local.host.c_str(), "%u.%u.%u.%u", &a, &b, &c, &d) == 4)
++		{
++			auth.serverIp = a | (b << 8) | (c << 16) | (d << 24); // in network order, as sin_addr holds it
++			auth.port = local.port + NxLocalOnline::kFriendsPortOffset;
++		}
++	}
+ 	// reset all data
+ 	std::unique_lock listLock(mtx_lists);
+ 	list_friends.resize(0);
 diff --git a/src/config/ActiveSettings.cpp b/src/config/ActiveSettings.cpp
 index 5ba3650..933c747 100644
 --- a/src/config/ActiveSettings.cpp
