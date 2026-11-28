@@ -14285,7 +14285,9 @@ class AppStateTest {
                 else -> null
             }
             override fun heroShot(appId: String): Boolean = appId == "a/A"
-            override suspend fun write(appId: String, slot: ArtSlot, bytes: ByteArray, hero: Boolean): ContentRef? = null
+            override fun fetchedMix(appId: String): Boolean = false
+            override suspend fun write(appId: String, slot: ArtSlot, bytes: ByteArray, hero: Boolean, fetched: Boolean): ContentRef? = null
+            override suspend fun delete(appId: String, slot: ArtSlot): Boolean = true
             override suspend fun read(appId: String, slot: ArtSlot): ByteArray? = null
             override suspend fun deleteAll(): Int = 0
         }
@@ -14308,7 +14310,9 @@ class AppStateTest {
         val art = object : AndroidArtStore {
             override fun art(appId: String, slot: ArtSlot): ContentRef? = ref.takeIf { appId == "a/A" && slot == ArtSlot.SCREENSHOT }
             override fun heroShot(appId: String): Boolean = false
-            override suspend fun write(appId: String, slot: ArtSlot, bytes: ByteArray, hero: Boolean): ContentRef? = null
+            override fun fetchedMix(appId: String): Boolean = false
+            override suspend fun write(appId: String, slot: ArtSlot, bytes: ByteArray, hero: Boolean, fetched: Boolean): ContentRef? = null
+            override suspend fun delete(appId: String, slot: ArtSlot): Boolean = true
             override suspend fun read(appId: String, slot: ArtSlot): ByteArray? = null
             override suspend fun deleteAll(): Int = 0
         }

@@ -191,8 +191,8 @@ class ScreenScraperSource(
     }
 
     /**
-     * An Android game's options from its lookup's [medias] ([androidScreenshot]): every screenshot, 2D box and wheel
-     * (no 3D box: an Android game has none), as [find] gives them (each with its thumbnail link and origin).
+     * An Android game's options from its lookup's [medias] ([androidScreenshot]): every screenshot, 2D and 3D box and
+     * wheel, as [find] gives them (each with its thumbnail link and origin).
      */
     internal fun androidHits(medias: List<SsMedia>, gameId: String?): List<ArtHit> {
         val offered = ScraperMedia.alternates(medias)

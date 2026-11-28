@@ -829,19 +829,21 @@ class ScrapeEngine(
     /**
      * An Android game's pick: [image] fitted to the hit kind's cap, stored in [slot] of [androidArt] (a SteamGridDB
      * screenshot marked a hero), its mix built again while Mix is on ([makeAndroidMix], under the same lock), then the
-     * console rebuilt ([onAndroidArt]). An empty [ArtRefs] (the console reads the
-     * store, not the index); null for a slot the store has none of (the 3D box), or when the image cannot be read or
-     * stored.
+     * console rebuilt ([onAndroidArt]). A mix pick is stored as fetched ([AndroidArtStore.fetchedMix]) and a fetched mix is
+     * never built again. An empty [ArtRefs] (the console reads the store, not the index); null for a slot the store has
+     * none of, or when the image cannot be read or stored.
      */
     private suspend fun writeAndroidPick(ref: LibraryGameRef, slot: ArtSlot, image: ByteArray, option: ArtOption): ArtRefs? {
         val store = androidArt ?: return null
-        if (slot !in AndroidArtStore.SLOTS) return null
+        if (slot !in AndroidArtStore.STORED) return null
         val fitted = fitFor(option.slot, image) ?: return null
         val hero = slot == ArtSlot.SCREENSHOT && option.source == SourceId.SGDB
         pickWrites.withLock {
-            guard { store.write(ref.fileName, slot, fitted.bytes, hero) } ?: return null
-            // Every pickable slot is a mix input: the mix is built again from what the game has now.
-            if (androidHave(ref)?.let { it.needMix && it.mixInput } == true) makeAndroidMix(ref, store)
+            guard { store.write(ref.fileName, slot, fitted.bytes, hero, fetched = slot == ArtSlot.MIX) } ?: return null
+            // Every other slot is a mix input: an app-built mix is built again from what the game has now.
+            if (slot != ArtSlot.MIX && guard { store.fetchedMix(ref.fileName) } == false &&
+                androidHave(ref)?.let { it.needMix && it.mixInput } == true
+            ) makeAndroidMix(ref, store)
         }
         withContext(NonCancellable) { onAndroidArt() }
         return ArtRefs()
@@ -907,14 +909,14 @@ class ScrapeEngine(
     private fun mixMade(): Boolean = extras().mix && pixels != null
 
     /**
-     * [ref]'s (an Android game's) pictures as [androidArt] has them: a box always (it never wants one, and no 3D box:
-     * so its mix input is a screenshot that is not a hero, or a 2D box), the mix needed when [mixMade]; null without a store
-     * or when it cannot be read.
+     * [ref]'s (an Android game's) pictures as [androidArt] has them: a box always (it never wants one: so its mix input is
+     * a screenshot that is not a hero, or a box), the mix needed when [mixMade]; null without a store or when it cannot
+     * be read.
      */
     private fun androidHave(ref: LibraryGameRef): ArtHave? = androidArt?.let { store ->
         guard {
             ArtHave(
-                box = true, boxart = false, screenshot = store.art(ref.fileName, ArtSlot.SCREENSHOT) != null,
+                box = true, boxart = store.art(ref.fileName, ArtSlot.BOX_3D) != null, screenshot = store.art(ref.fileName, ArtSlot.SCREENSHOT) != null,
                 box2d = store.art(ref.fileName, ArtSlot.BOX_2D) != null, wheel = store.art(ref.fileName, ArtSlot.WHEEL) != null,
                 mix = store.art(ref.fileName, ArtSlot.MIX) != null, needMix = mixMade(), heroShot = store.heroShot(ref.fileName),
             )
@@ -940,7 +942,7 @@ class ScrapeEngine(
 
     /**
      * Makes and stores [ref]'s (an Android game's) mix ([MixCompositor]) from its stored screenshot (never a hero:
-     * [AndroidArtStore.heroShot]), 2D box and wheel ([AndroidArtStore.read]), a missing one left out and one that cannot
+     * [AndroidArtStore.heroShot]), box (3D, else 2D) and wheel ([AndroidArtStore.read]), a missing one left out and one that cannot
      * be decoded (out of memory included) left out with a [warn]. As [makeMix], none without a screenshot or a box.
      * Only while Mix is on ([mixMade]). False, with a [warn] (no paths), when it could not be made or stored. The caller
      * holds [pickWrites] and rebuilds the console after ([onAndroidArt]).
@@ -954,7 +956,7 @@ class ScrapeEngine(
                 ?: run { warn("mix: could not decode the ${slot.folder} of an Android game"); warned = true; null }
         }
         val shot = if (guard { store.heroShot(ref.fileName) } != false) null else image(ArtSlot.SCREENSHOT)
-        val box = image(ArtSlot.BOX_2D)
+        val box = image(ArtSlot.BOX_3D) ?: image(ArtSlot.BOX_2D)
         if (shot == null && box == null) { if (!warned) warn("mix: no screenshot or box for an Android game"); return false }
         val wheel = image(ArtSlot.WHEEL)
         val png = lenient { MixCompositor.create(shot, box, wheel)?.let { codec.encodePng(it) } }

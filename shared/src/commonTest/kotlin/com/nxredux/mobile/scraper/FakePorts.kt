@@ -141,24 +141,36 @@ class FakeArtStore(var fail: Boolean = false) : AndroidArtStore {
     val files = mutableMapOf<String, ByteArray>()
     val others = mutableMapOf<Pair<String, ArtSlot>, ByteArray>()
     val heroes = mutableSetOf<String>()
+    val fetchedMixes = mutableSetOf<String>()
     private fun has(appId: String, slot: ArtSlot) = if (slot == ArtSlot.SCREENSHOT) appId in files else (appId to slot) in others
     override fun art(appId: String, slot: ArtSlot): ContentRef? {
         if (!has(appId, slot)) return null
-        val suffix = when (slot) { ArtSlot.BOX_2D -> ".box2d"; ArtSlot.WHEEL -> ".wheel"; ArtSlot.MIX -> ".mix"; else -> "" }
+        val suffix = when (slot) { ArtSlot.BOX_2D -> ".box2d"; ArtSlot.BOX_3D -> ".box3d"; ArtSlot.WHEEL -> ".wheel"; ArtSlot.MIX -> ".mix"; else -> "" }
         return ContentRef("file:///art/${appId.substringBefore('/')}$suffix.png")
     }
     override fun heroShot(appId: String): Boolean = appId in heroes
-    override suspend fun write(appId: String, slot: ArtSlot, bytes: ByteArray, hero: Boolean): ContentRef? {
+    override fun fetchedMix(appId: String): Boolean = appId in fetchedMixes
+    override suspend fun write(appId: String, slot: ArtSlot, bytes: ByteArray, hero: Boolean, fetched: Boolean): ContentRef? {
         if (fail) return null
         when (slot) {
             ArtSlot.SCREENSHOT -> { files[appId] = bytes; if (hero) heroes += appId else heroes -= appId }
-            ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX -> others[appId to slot] = bytes
+            ArtSlot.MIX -> { others[appId to slot] = bytes; if (fetched) fetchedMixes += appId else fetchedMixes -= appId }
+            ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL -> others[appId to slot] = bytes
             else -> return null
         }
         return art(appId, slot)
     }
+    override suspend fun delete(appId: String, slot: ArtSlot): Boolean {
+        if (fail) return false
+        when (slot) {
+            ArtSlot.SCREENSHOT -> { files -= appId; heroes -= appId }
+            ArtSlot.MIX -> { others -= appId to slot; fetchedMixes -= appId }
+            else -> others -= appId to slot
+        }
+        return true
+    }
     override suspend fun read(appId: String, slot: ArtSlot): ByteArray? = if (slot == ArtSlot.SCREENSHOT) files[appId] else others[appId to slot]
-    override suspend fun deleteAll(): Int = (files.size + others.size).also { files.clear(); others.clear(); heroes.clear() }
+    override suspend fun deleteAll(): Int = (files.size + others.size).also { files.clear(); others.clear(); heroes.clear(); fetchedMixes.clear() }
 }
 
 class FakeRunner : ScrapeRunner {

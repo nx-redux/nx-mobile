@@ -205,7 +205,7 @@ class AndroidScrapeTest {
         val (path, options, wide) = rig.options.single()
         assertEquals(pgo.gamePath, path)
         assertEquals(false, wide)
-        assertEquals(setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.WHEEL), options.map { it.slot }.toSet())   // no 3D box
+        assertEquals(setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL), options.map { it.slot }.toSet())
         assertTrue(options.all { it.source == SourceId.SS && it.gameId == "42" && it.thumb != null })
         assertEquals("https://m/pgo-box.png", options.single { it.slot == ArtSlot.BOX_2D }.url)
     }
@@ -282,7 +282,59 @@ class AndroidScrapeTest {
         val shot = ArtOption(ArtSlot.SCREENSHOT, "https://m/pgo-ss.png", SourceId.SS, "42")
         assertNotNull(rig.engine.writePick(pgo, ArtSlot.SCREENSHOT, OK_PNG.body!!, shot))
         assertFalse(rig.store.heroShot(pgo.fileName))
-        assertNull(rig.engine.writePick(pgo, ArtSlot.BOX_3D, OK_PNG.body!!, ArtOption(ArtSlot.BOX_3D, "https://m/3d.png", SourceId.SS)))
+    }
+
+    @Test fun androidPickBox3d() = runTest {
+        val rig = Rig(this)
+        assertEquals(ArtRefs(), rig.engine.writePick(pgo, ArtSlot.BOX_3D, OK_PNG.body!!, ArtOption(ArtSlot.BOX_3D, "https://m/3d.png", SourceId.SS)))
+        assertNotNull(rig.store!!.art(pgo.fileName, ArtSlot.BOX_3D))
+        assertNull(rig.store.art(pgo.fileName, ArtSlot.BOX_2D))
+        assertEquals(1, rig.refreshed)
+    }
+
+    @Test fun androidMixPrefers3dBox() = runTest {
+        val rig = Rig(this, mix = true)
+        rig.files[pgo.fileName] = byteArrayOf(7)
+        rig.others[pgo.fileName to ArtSlot.BOX_2D] = byteArrayOf(2)
+        rig.others[pgo.fileName to ArtSlot.BOX_3D] = byteArrayOf(3)
+        assertEquals(ItemStatus.DONE, rig.run(listOf(pgo)).items.single().status)
+        assertContentEquals(FakePixels.MIX_PNG, rig.others[pgo.fileName to ArtSlot.MIX])
+        assertEquals(listOf(listOf<Byte>(7), listOf<Byte>(3)), rig.pixels.decoded.map { it.toList() })   // the 3D box, not the 2D one
+    }
+
+    @Test fun androidFetchedMixIsNeverRebuilt() = runTest {
+        val rig = Rig(this, mix = true)
+        rig.files[pgo.fileName] = byteArrayOf(7)
+        val mix = ArtOption(ArtSlot.MIX, "https://m/pgo-mix.png", SourceId.SS, "42")
+        assertNotNull(rig.engine.writePick(pgo, ArtSlot.MIX, OK_PNG.body!!, mix))
+        assertTrue(rig.store!!.fetchedMix(pgo.fileName))
+        val stored = rig.others[pgo.fileName to ArtSlot.MIX]!!.toList()
+        val decodedByPick = rig.pixels.decoded.size                                                // the pick's own fit
+        val shot = ArtOption(ArtSlot.SCREENSHOT, "https://m/pgo-ss.png", SourceId.SS, "42")
+        assertNotNull(rig.engine.writePick(pgo, ArtSlot.SCREENSHOT, OK_PNG.body!!, shot))
+        assertEquals(stored, rig.others[pgo.fileName to ArtSlot.MIX]!!.toList())
+        assertEquals(decodedByPick, rig.pixels.decoded.size)
+        assertEquals(ItemStatus.SKIPPED, rig.run(listOf(pgo)).items.single().status)
+    }
+
+    @Test fun androidOldMixStillRebuilt() = runTest {
+        val rig = Rig(this, mix = true)
+        rig.files[pgo.fileName] = byteArrayOf(7)
+        rig.others[pgo.fileName to ArtSlot.MIX] = byteArrayOf(9)                                  // stored without the mark
+        assertFalse(rig.store!!.fetchedMix(pgo.fileName))
+        val option = ArtOption(ArtSlot.GRID, "https://cdn2.steamgriddb.com/grid/10.png", SourceId.SGDB, "5247", "10")
+        assertNotNull(rig.engine.writePick(pgo, ArtSlot.BOX_2D, OK_PNG.body!!, option))
+        assertContentEquals(FakePixels.MIX_PNG, rig.others[pgo.fileName to ArtSlot.MIX])
+        assertFalse(rig.store.fetchedMix(pgo.fileName))
+    }
+
+    @Test fun androidOptionsIncludeA3dBoxWhenOffered() = runTest {
+        val rig = Rig(this)
+        rig.http.on("jeuInfos", found("ss" to "https://m/pgo-ss.png", "box-3D" to "https://m/pgo-3d.png"))
+        rig.http.on("https://m/", OK_PNG)
+        rig.run(listOf(pgo))
+        assertEquals("https://m/pgo-3d.png", rig.options.single().second.single { it.slot == ArtSlot.BOX_3D }.url)
+        assertTrue(rig.http.calls.none { it.contains("pgo-3d") })                                  // offered, not downloaded
     }
 
     @Test fun androidPickedShotNotRefetched() = runTest {
