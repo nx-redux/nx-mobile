@@ -183,10 +183,19 @@ class ContextMenusTest {
     @Test fun android_games_offer_pin_or_unpin_and_the_art_item() {
         val s = SystemFolder("Android", ANDROID_TAG, null, emptyList(), android = true)
         val e = Listed(s, GameEntry(ContentRef("app:a/A"), "a/A", "Alpha", folder = ContentRef("app:"), sourceId = "android", relativeDir = ""))
-        assertEquals(listOf(ContextKind.PIN), kinds(ListSource.Console(s), e))
-        assertEquals(listOf(ContextKind.UNPIN), kinds(ListSource.Console(s), e, pinned = true))
-        assertEquals(listOf(ContextKind.PIN, ContextKind.FETCH_ART), ContextMenus.itemsFor(ListSource.Console(s), e, pinned = false, art = ArtMenuItem.FETCH).map { it.kind })
-        assertEquals(listOf(ContextKind.UNPIN, ContextKind.CHANGE_ART), ContextMenus.itemsFor(ListSource.Console(s), e, pinned = true, art = ArtMenuItem.CHANGE).map { it.kind })
+        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME), kinds(ListSource.Console(s), e))
+        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME), kinds(ListSource.Console(s), e, pinned = true))
+        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME, ContextKind.FETCH_ART), ContextMenus.itemsFor(ListSource.Console(s), e, pinned = false, art = ArtMenuItem.FETCH).map { it.kind })
+        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME, ContextKind.CHANGE_ART), ContextMenus.itemsFor(ListSource.Console(s), e, pinned = true, art = ArtMenuItem.CHANGE).map { it.kind })
+    }
+
+    @Test fun androidMenuHasRename() {
+        val s = SystemFolder("Android", ANDROID_TAG, null, emptyList(), android = true)
+        val e = Listed(s, GameEntry(ContentRef("app:a/A"), "a/A", "Alpha", folder = ContentRef("app:"), sourceId = "android", relativeDir = ""))
+        assertEquals(
+            listOf("Pin Item", "Rename", "Change art"),
+            ContextMenus.itemsFor(ListSource.Console(s), e, pinned = false, art = ArtMenuItem.CHANGE).map { it.label },
+        )
     }
 
     @Test fun allGamesOffersSearchItemsForRomsAndAndroidItemsForApps() {

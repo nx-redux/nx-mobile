@@ -1200,7 +1200,7 @@ class ArtworkScreensTest {
         r.state.openSystem(console())
         r.state.onButton(NxButton.MENU)
         val kinds = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
-        assertEquals(listOf(ContextKind.PIN, ContextKind.FETCH_ART), kinds)
+        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME, ContextKind.FETCH_ART), kinds)
         repeat(kinds.indexOf(ContextKind.FETCH_ART)) { r.state.onButton(NxButton.DOWN) }
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
@@ -1215,6 +1215,28 @@ class ArtworkScreensTest {
         advanceUntilIdle()
         assertNotNull(store.art(tetris.id, ArtSlot.BOX_2D))
         assertEquals(ContentRef("file:///art/com.tetris.app.box2d.png"), assertNotNull(r.state.androidConsole).games.single().box2dRef)
+    }
+
+    @Test fun androidRefCarriesSavedSearch() = runTest {
+        var host: com.nxredux.mobile.scraper.ArtworkHost? = null
+        val a = InstalledApp("a/A", "Alpha", game = true)
+        val b = InstalledApp("b/B", "Beta", game = true)
+        val r = rig(apps = listOf(a, b), artStore = FakeArtStore(), consoleApps = listOf(a.id, b.id), onHost = { host = it })
+        r.settings.androidSearches = mapOf(a.id to com.nxredux.mobile.scraper.ArtSearch("Alpha Quest", "SWITCH"))
+        val games = assertNotNull(host).libraryGames().filter { it.android }.associateBy { it.fileName }
+        assertEquals(com.nxredux.mobile.scraper.ArtSearch("Alpha Quest", "SWITCH"), games.getValue("a/A").search)
+        assertNull(games.getValue("b/B").search)
+    }
+
+    @Test fun androidTileUses3dBox() = runTest {
+        var host: com.nxredux.mobile.scraper.ArtworkHost? = null
+        val a = InstalledApp("a/A", "Alpha", game = true)
+        val store = FakeArtStore().apply { others[a.id to ArtSlot.BOX_3D] = byteArrayOf(1) }
+        val r = rig(apps = listOf(a), artStore = store, consoleApps = listOf(a.id), onHost = { host = it })
+        assertEquals(ContentRef("file:///art/a.box3d.png"), assertNotNull(r.state.androidConsole).games.single().boxartRef)
+        val ref = assertNotNull(host).libraryGames().single { it.android }
+        assertEquals("file:///art/a.box3d.png", ref.art.boxart)
+        assertTrue(ref.have.boxart)
     }
 
     @Test fun android_mix_shows_as_the_consoles_mix_and_counts_as_missing_until_built() = runTest {

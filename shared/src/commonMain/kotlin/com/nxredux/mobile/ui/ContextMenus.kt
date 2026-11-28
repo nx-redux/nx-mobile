@@ -71,6 +71,7 @@ object ContextMenus {
     private val unpin = ContextItem(ContextKind.UNPIN, "Unpin Item")
     private val hide = ContextItem(ContextKind.HIDE, "Hide Game")
     private val rename = ContextItem(ContextKind.RENAME, "Rename Rom")
+    private val renameApp = ContextItem(ContextKind.RENAME, "Rename")
     private val addToCollection = ContextItem(ContextKind.ADD_TO_COLLECTION, "Add to Collection")
     private val gameSettings = ContextItem(ContextKind.GAME_SETTINGS, "Game Settings")
     private val fetchArt = ContextItem(ContextKind.FETCH_ART, "Fetch art")
@@ -87,7 +88,7 @@ object ContextMenus {
      * Settings (a game with a core), then Emulator (multi-emulator consoles) or Console (Unassigned: no pin, no collection,
      * no Game Settings, since the game cannot launch). Recently Played: Remove only, after the lead items. A collection:
      * the console items plus Remove from Collection. A search list: a collection's items without Remove from Collection.
-     * Hidden: none (A unhides). The Android games console: Pin or Unpin, then the art item (Settings › Library › Android
+     * Hidden: none (A unhides). The Android games console: Pin or Unpin, Rename, then the art item (Settings › Library › Android
      * games is the only way out of the console; [pinned]: in the Android pins).
      * [netplay]: the platform has Wi-Fi netplay, so Netplay follows Game Settings for a game whose tag has it.
      * [art]: an enabled art source knows the game, so Fetch art (no art yet) or Change art (it has art) follows them
@@ -106,7 +107,7 @@ object ContextMenus {
         val below = netplay && !netplayLeads && hasNetplay(entry)
         return when (source) {
         is ListSource.Console -> when {
-            source.system.android -> listOfNotNull(if (pinned) unpin else pin, artItem(art))
+            source.system.android -> listOfNotNull(if (pinned) unpin else pin, renameApp, artItem(art))
             source.system.unassigned -> listOf(hide, rename, ContextItem(ContextKind.CONSOLE, "Console"))
             // The game's own tag (a merged console mixes them).
             (CoreRegistry.consoleOf(entry.system.tag)?.tags?.size ?: 0) > 1 ->
@@ -120,7 +121,7 @@ object ContextMenus {
         is ListSource.Filtered -> itemsFor(source.parent, entry, pinned, art, netplay, canResume, netplayLeads, aResumes)   // its list's own
         // Every console's games: a ROM's items are a search's, an Android game's those of the Android console's list.
         ListSource.AllGames ->
-            if (entry.system.android) listOfNotNull(if (pinned) unpin else pin, artItem(art))
+            if (entry.system.android) listOfNotNull(if (pinned) unpin else pin, renameApp, artItem(art))
             else itemsFor(ListSource.Search(""), entry, pinned, art, netplay, canResume, netplayLeads, aResumes)
         ListSource.Hidden -> emptyList()   // A unhides directly
         }

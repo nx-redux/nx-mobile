@@ -23,6 +23,8 @@ open class FakeAppSettings(
     override var toolApps: List<String> = emptyList()
     override var androidConsoleApps: List<String> = emptyList()
     override var androidPins: List<String> = emptyList()
+    override var androidNames: Map<String, String> = emptyMap()
+    override var androidSearches: Map<String, com.nxredux.mobile.scraper.ArtSearch> = emptyMap()
     override var raEnabled = false
     override var raUsername = ""
     override var raToken: String? = null

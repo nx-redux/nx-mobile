@@ -224,20 +224,21 @@ internal const val ANDROID_SOURCE = "android"
 
 /**
  * The Android games console for [apps] (the console's members, [androidConsoleMembers]): a synthetic [SystemFolder] with no core,
- * each app a [GameEntry] whose file name is the app id and whose shown name is its label, its screenshot, 2D box,
- * wheel and app-built mix from [store] ([AndroidArtStore.art]; a hero screenshot marked); no 3D box. Null with no app: the console is
- * hidden.
+ * each app a [GameEntry] whose file name is the app id and whose shown name is its rename in [names] (by app id), else its
+ * label; sorted by shown name. Its screenshot, 2D and 3D box, wheel and app-built mix come from [store]
+ * ([AndroidArtStore.art]; a hero screenshot marked). Null with no app: the console is hidden.
  */
-internal fun androidConsoleOf(apps: List<InstalledApp>, store: AndroidArtStore?): SystemFolder? {
+internal fun androidConsoleOf(apps: List<InstalledApp>, store: AndroidArtStore?, names: Map<String, String> = emptyMap()): SystemFolder? {
     if (apps.isEmpty()) return null
     val games = apps.map { a ->
         GameEntry(
-            ref = ContentRef("app:${a.id}"), fileName = a.id, shownName = a.label,
+            ref = ContentRef("app:${a.id}"), fileName = a.id, shownName = names[a.id] ?: a.label,
             screenshotRef = store?.art(a.id, ArtSlot.SCREENSHOT), box2dRef = store?.art(a.id, ArtSlot.BOX_2D),
+            boxartRef = store?.art(a.id, ArtSlot.BOX_3D),
             wheelRef = store?.art(a.id, ArtSlot.WHEEL), mixRef = store?.art(a.id, ArtSlot.MIX), heroShot = store?.heroShot(a.id) == true,
             folder = ContentRef("app:"), sourceId = ANDROID_SOURCE, relativeDir = "",
         )
-    }
+    }.sortedBy { it.shownName.lowercase() }
     return SystemFolder("Android", ANDROID_TAG, null, games, android = true)
 }
 
