@@ -50,9 +50,11 @@ object NexNames {
     fun protocol(id: Int) = protocols[id] ?: "Protocol$id"
 }
 
-class Log(private val verbose: Boolean = true) {
+/** The server's log: to stdout with the seconds since start, or to [sink] (level, tag, message), as the app's log. */
+class Log(private val verbose: Boolean = true, private val sink: ((String, String, String) -> Unit)? = null) {
     private val start = System.currentTimeMillis()
     private fun line(level: String, tag: String, msg: String) {
+        sink?.let { return it(level, tag, msg) }
         val t = (System.currentTimeMillis() - start) / 1000.0
         println("%8.3f %s %-8s %s".format(t, level, tag, msg))
     }

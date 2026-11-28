@@ -46,6 +46,9 @@ class GameServer(private val config: GameServerConfig, private val log: Log) {
     fun start() { auth.start(); secure.start() }
     fun stop() { auth.stop(); secure.stop() }
 
+    /** The players logged in to the secure server. */
+    fun players(): Int = synchronized(lock) { secure.connections().count { it.connected } }
+
     // ---- Authentication server (protocol 10) -------------------------------------------------------------------
 
     private fun authMessage(c: PrudpConnection, message: ByteArray) {

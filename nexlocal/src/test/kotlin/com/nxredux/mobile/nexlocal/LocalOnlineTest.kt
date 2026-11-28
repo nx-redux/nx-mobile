@@ -1,0 +1,67 @@
+package com.nxredux.mobile.nexlocal
+
+import java.net.InetAddress
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class LocalOnlineTest {
+    private val running = ArrayList<LocalOnline>()
+    @AfterTest fun stop() = running.forEach { it.stop() }
+
+    @Test fun announceRoundTrips() {
+        val a = HostAnnounce("192.168.1.13", 1234L, 2, 99L)
+        assertEquals(a, HostAnnounce.decode(a.encode()))
+        assertNull(HostAnnounce.decode("hello".toByteArray()))
+    }
+
+    @Test fun electionPrefersPlayersThenAgeThenId() {
+        val old = HostAnnounce("a", 100, 0, 1)
+        val young = HostAnnounce("b", 200, 0, 2)
+        assertTrue(HostElection.better(old, young))
+        assertTrue(HostElection.better(young.copy(players = 1), old), "players come first")
+        assertTrue(HostElection.better(old.copy(id = 5), old), "the higher id on a tie")
+        assertEquals("a", HostElection.best(listOf(young, old))?.address)
+    }
+
+    private class FakeServer : LocalOnline.Serving {
+        @Volatile var stopped = false
+        override fun players() = 0
+        override fun stop() { stopped = true }
+    }
+
+    // Both on one machine: distinct addresses as names, each on its own port announcing to the other's over the loopback.
+    private fun device(name: String, id: Long, port: Int, other: Int, servers: MutableList<FakeServer>, hosts: MutableList<String>) =
+        LocalOnline(name, InetAddress.getLoopbackAddress(), id, Log(verbose = false), { synchronized(hosts) { hosts += it } },
+            server = { FakeServer().also { servers += it } }, port = port, announcePort = other, listenMs = 300).also { running += it }
+
+    @Test fun secondDeviceFollowsTheFirst() {
+        val s1 = ArrayList<FakeServer>(); val h1 = ArrayList<String>()
+        val s2 = ArrayList<FakeServer>(); val h2 = ArrayList<String>()
+        val first = device("10.0.0.1", 1, 61098, 61099, s1, h1)
+        assertEquals("10.0.0.1", first.start(), "alone: serves")
+        Thread.sleep(1200)   // an announcement goes out
+        val second = device("10.0.0.2", 2, 61099, 61098, s2, h2)
+        assertEquals("10.0.0.1", second.start(), "follows the serving device")
+        assertTrue(s2.isEmpty(), "the second never served")
+    }
+
+    @Test fun twoServingDevicesSettleOnOne() {
+        // Both serve at once (neither heard the other while listening); the younger one then follows the older.
+        val s1 = ArrayList<FakeServer>(); val h1 = ArrayList<String>()
+        val s2 = ArrayList<FakeServer>(); val h2 = ArrayList<String>()
+        val first = device("10.0.0.1", 1, 61198, 61199, s1, h1)
+        val second = device("10.0.0.2", 2, 61199, 61198, s2, h2)
+        val t1 = Thread { first.start() }.apply { start() }
+        Thread.sleep(150)   // the second starts serving a little later
+        val t2 = Thread { second.start() }.apply { start() }
+        t1.join(); t2.join()
+        val deadline = System.currentTimeMillis() + 5000
+        while (System.currentTimeMillis() < deadline && first.host != second.host) Thread.sleep(100)
+        assertEquals(first.host, second.host, "one device serves both")
+        val loser = if (first.host == "10.0.0.1") s2 else s1
+        assertTrue(loser.all { it.stopped }, "the other stopped its server")
+    }
+}
