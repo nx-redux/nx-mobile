@@ -23,15 +23,14 @@ object WiiuOptions {
 
     fun appliesTo(tag: String): Boolean = tag.trim().uppercase() == "WIIU"
 
-    /** Before a pick, the skin's sideways glass (the 3DS's size): the TV across its width, the GamePad under it. */
-    val SKIN_LANDSCAPE_DEFAULT = NdsLayoutChoice.STACKED
+    /** Before a pick, the skin's sideways glass: the TV alone, as everywhere ([defaultLayout]). */
+    val SKIN_LANDSCAPE_DEFAULT = NdsLayoutChoice.SINGLE
 
     /**
-     * Before a pick: the TV big over a small GamePad in landscape, the two stacked full width in portrait; in landscape
-     * where a shown pad skin takes the row ([skinLandscape]: a regular phone), [SKIN_LANDSCAPE_DEFAULT].
+     * Before a pick, on one display: the big screen (the TV) alone, in every orientation, since most games show little
+     * or nothing on the GamePad. With a second display the rows are not used: the TV and the GamePad get one each.
      */
-    fun defaultLayout(landscape: Boolean, skinLandscape: Boolean = false): NdsLayoutChoice =
-        if (!landscape) NdsLayoutChoice.STACKED else if (skinLandscape) SKIN_LANDSCAPE_DEFAULT else NdsLayoutChoice.LARGE
+    fun defaultLayout(landscape: Boolean, skinLandscape: Boolean = false): NdsLayoutChoice = NdsLayoutChoice.SINGLE
 
     /** Whether a shown pad skin takes the landscape row, from the rows it locks ([lockedLayoutRows]): portrait only. */
     fun skinTakesLandscape(locked: Set<String>): Boolean = LAYOUT_PORTRAIT in locked && LAYOUT_LANDSCAPE !in locked
@@ -109,8 +108,8 @@ object WiiuOptions {
 
     /**
      * The layout the app draws under a pad skin: on a regular phone in [landscape] (as the DS's) the row in use's in the
-     * skin's one glass, before a pick [SKIN_LANDSCAPE_DEFAULT] (Stacked there: the TV across, the GamePad under it,
-     * [WiiuLayout.skinRegions]); null elsewhere (the Fold, a tablet, portrait), where the skin's own TV over GamePad stays.
+     * skin's one glass, before a pick [SKIN_LANDSCAPE_DEFAULT] ([WiiuLayout.skinRegions]); null elsewhere (the Fold, a
+     * tablet, portrait), where the skin's own TV over GamePad stays.
      */
     fun skinLayout(values: Map<String, String>, landscape: Boolean, screen: ScreenClass): NdsLayoutChoice? =
         if (!landscape || screen.isFoldShaped || screen.isTablet) null
