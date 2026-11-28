@@ -6,6 +6,7 @@ fun main(args: Array<String>) {
     val log = Log(verbose = "-q" !in args)
     GameServer(GameServerConfig.marioKart8(host), log).start()
     NatCheck(host, log).start()
+    FriendsServer(host, log).start()
     log.i("main", "Mario Kart 8 local server on $host; Cemu's nx_local_online.txt: host=$host port=60000 pid=<unique per device>")
     Thread.currentThread().join()
 }

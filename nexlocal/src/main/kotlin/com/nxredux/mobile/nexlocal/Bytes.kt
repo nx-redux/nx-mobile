@@ -59,6 +59,7 @@ class NexReader(private val data: ByteArray, private var pos: Int = 0, private v
     fun u64(): Long = u32L() or (u32L() shl 32)
     fun bytes(n: Int): ByteArray { need(n); return data.copyOfRange(pos, pos + n).also { pos += n } }
     fun rest(): ByteArray = bytes(remaining)
+    fun copyRange(from: Int, to: Int): ByteArray = data.copyOfRange(from, to)
 
     fun string(): String {
         val n = u16()

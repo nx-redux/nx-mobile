@@ -96,6 +96,7 @@ class PrudpConnection(val address: InetSocketAddress, val clientPort: Int, val s
     internal var rc4Out: Rc4? = null
     internal var expectedSeq = 1
     internal val early = HashMap<Int, PrudpPacket>()
+    internal val earlyV0 = HashMap<Int, Pair<Int, ByteArray>>()
     internal val fragments = java.io.ByteArrayOutputStream()
     internal var nextSeq = 1
     internal val unacked = LinkedHashMap<Int, Outgoing>()

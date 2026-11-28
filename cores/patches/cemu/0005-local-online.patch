@@ -54,37 +54,6 @@ index bd09d64..0d52d50 100644
  			NAPI::AuthInfo authInfo;
  			NAPI::NAPI_MakeAuthInfoFromCurrentAccount(authInfo);
  			account.Release();
-diff --git a/src/Cafe/IOSU/legacy/iosu_fpd.cpp b/src/Cafe/IOSU/legacy/iosu_fpd.cpp
-index 754b6c2..68cc03b 100644
---- a/src/Cafe/IOSU/legacy/iosu_fpd.cpp
-+++ b/src/Cafe/IOSU/legacy/iosu_fpd.cpp
-@@ -1,3 +1,4 @@
-+#include "Cemu/napi/NxLocalOnline.h"
- #include "iosu_act.h"
- #include "iosu_fpd.h"
- #include "Cemu/nex/nex.h"
-@@ -592,6 +593,12 @@ namespace iosu
- 			{
- 				if(numVecIn != 0 || numVecOut != 0)
- 					return FPResult_InvalidIPCParam;
-+				if (NxLocalOnline::Enabled())
-+				{
-+					// no friends server on the local network: logged in with an empty friend list
-+					fpdClient->hasLoggedIn = true;
-+					return FPResult_Ok;
-+				}
- 				if (!ActiveSettings::IsOnlineEnabled())
- 				{
- 					// not online, fail immediately
-@@ -615,7 +622,7 @@ namespace iosu
- 			{
- 				if(numVecIn != 0 || numVecOut != 1)
- 					return FPResult_InvalidIPCParam;
--				bool isOnline = g_fpd.nexFriendSession ? g_fpd.nexFriendSession->isOnline() : false;
-+				bool isOnline = NxLocalOnline::Enabled() || (g_fpd.nexFriendSession ? g_fpd.nexFriendSession->isOnline() : false);
- 				return WriteValueOutput<uint32be>(vecOut, isOnline?1:0);
- 			}
- 
 diff --git a/src/Cafe/OS/libs/nn_ac/nn_ac.cpp b/src/Cafe/OS/libs/nn_ac/nn_ac.cpp
 index ab67660..4ca106e 100644
 --- a/src/Cafe/OS/libs/nn_ac/nn_ac.cpp
@@ -122,6 +91,27 @@ index ab67660..4ca106e 100644
  	for (const struct ifaddrs* ifa = ifaddr; ifa != nullptr; ifa = ifa->ifa_next)
  	{
  		if (ifa->ifa_addr == nullptr || ifa->ifa_addr->sa_family != AF_INET)
+diff --git a/src/Cafe/OS/libs/nn_fp/nn_fp.cpp b/src/Cafe/OS/libs/nn_fp/nn_fp.cpp
+index c291319..0a5ce7a 100644
+--- a/src/Cafe/OS/libs/nn_fp/nn_fp.cpp
++++ b/src/Cafe/OS/libs/nn_fp/nn_fp.cpp
+@@ -593,11 +593,13 @@ namespace nn
+ 			if (joinFlagMask == 2)
+ 			{
+ 				// check relationship
+-				uint8 relationship[1] = { 0 };
++				// the IPC output has to be guest memory, like the pid list
++				StackAllocator<uint8, 1> relationship;
++				relationship.GetPointer()[0] = 0;
+ 				StackAllocator<uint32be, 1> pidList;
+ 				pidList = presence->gameMode.hostPid;
+-				GetFriendRelationship(relationship, &pidList, 1);
+-				if(relationship[0] == iosu::fpd::RELATIONSHIP_FRIEND)
++				GetFriendRelationship(relationship.GetPointer(), &pidList, 1);
++				if(relationship.GetPointer()[0] == iosu::fpd::RELATIONSHIP_FRIEND)
+ 					return 1;
+ 				return 0;
+ 			}
 diff --git a/src/Cafe/OS/libs/nsysnet/nsysnet.cpp b/src/Cafe/OS/libs/nsysnet/nsysnet.cpp
 index 92b0c85..1deded3 100644
 --- a/src/Cafe/OS/libs/nsysnet/nsysnet.cpp
@@ -258,10 +248,10 @@ index 92b0c85..1deded3 100644
  	}
 diff --git a/src/Cemu/napi/NxLocalOnline.h b/src/Cemu/napi/NxLocalOnline.h
 new file mode 100644
-index 0000000..14d426f
+index 0000000..0130fab
 --- /dev/null
 +++ b/src/Cemu/napi/NxLocalOnline.h
-@@ -0,0 +1,263 @@
+@@ -0,0 +1,266 @@
 +#pragma once
 +
 +#include "config/ActiveSettings.h"
@@ -281,6 +271,9 @@ index 0000000..14d426f
 +struct NxLocalOnline
 +{
 +	static constexpr const char* kPassword = "nxredux-local";
++	// the friends server (game server id 0x3200) answers next to the game's, on port + kFriendsPortOffset
++	static constexpr uint32 kFriendsServerId = 0x3200;
++	static constexpr uint16 kFriendsPortOffset = 100;
 +
 +	bool enabled = false;
 +	std::string host;
@@ -525,6 +518,34 @@ index 0000000..14d426f
 +		return config;
 +	}
 +};
+diff --git a/src/Cemu/napi/napi_act.cpp b/src/Cemu/napi/napi_act.cpp
+index 80f5d7b..b106ea1 100644
+--- a/src/Cemu/napi/napi_act.cpp
++++ b/src/Cemu/napi/napi_act.cpp
+@@ -1,3 +1,4 @@
++#include "Cemu/napi/NxLocalOnline.h"
+ #include "Common/precompiled.h"
+ #include "Cafe/Account/Account.h"
+ #include "Cemu/ncrypto/ncrypto.h"
+@@ -277,6 +278,18 @@ namespace NAPI
+ 	ACTGetNexTokenResult ACT_GetNexToken_WithCache(AuthInfo& authInfo, uint64 titleId, uint16 titleVersion, uint32 serverId)
+ 	{
+ 		ACTGetNexTokenResult result{};
++		if (NxLocalOnline::Enabled())
++		{
++			// the local server, no account server: a game's server on the configured port, the friends server beside it
++			const NxLocalOnline& local = NxLocalOnline::Get();
++			strncpy(result.nexToken.token, "nxlocal", sizeof(result.nexToken.token) - 1);
++			strncpy(result.nexToken.nexPassword, NxLocalOnline::kPassword, sizeof(result.nexToken.nexPassword) - 1);
++			strncpy(result.nexToken.host, local.host.c_str(), sizeof(result.nexToken.host) - 1);
++			result.nexToken.port = serverId == NxLocalOnline::kFriendsServerId ? local.port + NxLocalOnline::kFriendsPortOffset : local.port;
++			result.apiError = NAPI_RESULT::SUCCESS;
++			cemuLog_log(LogType::Force, "NX local online: NEX token for server {:08x} -> {}:{}", serverId, local.host, (uint16)result.nexToken.port);
++			return result;
++		}
+ 		// check cache
+ 		g_nexTokenCacheMtx.lock();
+ 		for (auto& itr : g_nexTokenCache)
 diff --git a/src/config/ActiveSettings.cpp b/src/config/ActiveSettings.cpp
 index 5ba3650..933c747 100644
 --- a/src/config/ActiveSettings.cpp

@@ -135,4 +135,7 @@ class Matchmaking(private val log: Log, private val notify: (toPid: Int, type: I
     fun leaveAll(pid: Int) = sessions.values.filter { pid in it.participants }.map { it.id }.forEach { leave(it, pid, true) }
 
     fun remove(gid: Int) { sessions.remove(gid) }
+
+    /** The session [pid] plays in, if any (a friend's, for joining it). */
+    fun sessionOf(pid: Int): MatchmakeSession? = sessions.values.lastOrNull { pid in it.participants }
 }

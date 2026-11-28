@@ -60,7 +60,8 @@ online() { # main menu (Single Player) to the VS Race lobby
   local d=$1
   select_online_one "$d"
   press "$d" BUTTON_A 14   # Online - One Player: connects
-  press "$d" BUTTON_A 6    # Worldwide
+  for _ in $(seq 1 ${MODE:-0}); do press "$d" DPAD_DOWN 0.8; done   # MODE: 0 Worldwide, 1 Regional
+  press "$d" BUTTON_A 6    # the mode
   press "$d" BUTTON_A 6    # VS Race
   press "$d" BUTTON_A 3    # character
   press "$d" BUTTON_A 1.5; press "$d" BUTTON_A 1.5; press "$d" BUTTON_A 1.5   # kart, wheels, glider
@@ -80,6 +81,8 @@ launch $NOVA "$NOVA_GAME"; launch $FOLD "$FOLD_GAME"
 to_menu $NOVA; to_menu $FOLD
 shot $NOVA nova-menu; shot $FOLD fold-menu
 online $NOVA; shot $NOVA nova-lobby
+# SKIP_JOINER=1: the joiner is left on the main menu (a new mode's menus are driven by hand first)
+[ -n "${SKIP_JOINER:-}" ] && { echo "host in its lobby; joiner on the main menu"; exit 0; }
 wait_s 5
 online $FOLD
 wait_s 30

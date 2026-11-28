@@ -261,7 +261,18 @@ class GameServer(private val config: GameServerConfig, private val log: Log) {
             }
             34 -> log.i("match", "$c progress score gid=${r.u32()} score=${r.u8()}")
             8, 9, 11, 12, 23 -> {} // attribute, notification data, application buffer, privacy updates
-            10, 13, 16, 24, 31 -> w.u32(0) // friend notification data, playing sessions, block list: none
+            10, 13, 24 -> w.u32(0) // friend notification data, block list: none
+            16 -> { // GetPlayingSession: the sessions these players (friends) are in
+                val found = r.list { pid() }.mapNotNull { p -> matchmaking.sessionOf(p)?.let { p to it } }
+                log.i("match", "playing sessions: ${found.map { "${it.first}->${it.second.id}" }}")
+                w.list(found) { (p, s) -> struct { pid(p); bytes(s.encodeAny(h)) } }
+            }
+            31 -> { // GetSimplePlayingSession
+                val pids = r.list { pid() }
+                val found = pids.mapNotNull { p -> matchmaking.sessionOf(p)?.let { p to it } }
+                log.i("match", "simple playing sessions of $pids: ${found.map { "${it.first}->${it.second.id}" }}")
+                w.list(found) { (p, s) -> struct { pid(p); u32(s.id); u32(s.gameMode); u32(s.attribs.firstOrNull() ?: 0) } }
+            }
             14 -> { // UpdateMatchmakeSession
                 val g = gathering(); val s = matchmaking[g.id]
                 if (s != null) {
@@ -279,6 +290,11 @@ class GameServer(private val config: GameServerConfig, private val log: Log) {
                 val gids = r.list { u32() }; val g = gathering(); val message = r.string()
                 val s = gids.firstNotNullOfOrNull { matchmaking[it] }
                 w.bytes((if (s != null) s.also { matchmaking.join(it, c.pid, message) } else matchmaking.autoMatchmake(c.pid, g, message)).encodeAny(h))
+            }
+            40 -> { // Mario Kart 8's JoinMatchmakeSessionWithExtraParticipants: joining a friend's session
+                val gid = r.u32(); val message = r.string(); r.bool(); r.u16(); r.u32()
+                val s = matchmaking[gid] ?: throw NexDecodeException("no such gathering $gid")
+                matchmaking.join(s, c.pid, message); w.buffer(s.sessionKey)
             }
             41 -> { val s = matchmaking[r.u32()] ?: throw NexDecodeException("no such gathering"); s.encode(w) } // FindMatchmakeSessionByGatheringIdDetail
             else -> return null
