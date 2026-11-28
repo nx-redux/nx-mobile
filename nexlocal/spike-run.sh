@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 APP=com.nxredux.mobile.dev
 APK=androidApp/build/outputs/apk/github/debug/androidApp-github-debug.apk
 # the host and the joiner; JOINER defaults to the second Nova (a Fold serial switches to its gamepad keys and cover screen)
-NOVA=${HOST:-c2c658b2}; FOLD=${JOINER:-612e7118}
+NOVA=${HOST:-c2c658b2}; FOLD=${JOINER:-8c3bc57b}
 NOVA_GAME='/storage/3933-6330/Roms/Nintendo Wii U/MARIO KART 8 (US) (v81).wua'
 FOLD_GAME=${JOINER_GAME:-'/storage/emulated/0/NXReduxDev/Roms/Nintendo Wii U (WIIU)/MARIO KART 8 (US).wua'}
 FOLD_COVER=4630947123231501204
@@ -27,7 +27,9 @@ shot() { if is_fold "$1"; then adb -s "$1" exec-out "screencap -p -d $FOLD_COVER
 is_title() {
   shot "$1" probe-$1
   sips -s format bmp "$OUT/probe-$1.png" --out "$OUT/probe-$1.bmp" >/dev/null 2>&1
-  read -r r g b < <(python3 -I nexlocal/pixel.py "$OUT/probe-$1.bmp" 0.12 0.12)
+  # the Novas show the TV alone (Single screen: a 16:9 band from 12.5% to 87.5%); the Fold its skin's TV over GamePad
+  if is_fold "$1"; then fx=0.12 fy=0.12; else fx=0.07 fy=0.26; fi
+  read -r r g b < <(python3 -I nexlocal/pixel.py "$OUT/probe-$1.bmp" $fx $fy)
   [ "$r" -gt 235 ] && [ "$g" -gt 235 ] && [ "$b" -gt 235 ]
 }
 # the main menu's selected row is yellow; rows as fractions of each phone's screenshot
@@ -35,10 +37,10 @@ yellow_at() { # <device> <fx> <fy>
   shot "$1" probe-$1
   sips -s format bmp "$OUT/probe-$1.png" --out "$OUT/probe-$1.bmp" >/dev/null 2>&1
   read -r r g b < <(python3 -I nexlocal/pixel.py "$OUT/probe-$1.bmp" "$2" "$3")
-  [ "$r" -gt 220 ] && [ "$g" -gt 190 ] && [ "$b" -lt 120 ]
+  [ $((r - b)) -gt 80 ] && [ $((g - b)) -gt 60 ]
 }
-row_one() { if ! is_fold "$1"; then yellow_at "$1" 0.14 0.245; else yellow_at "$1" 0.11 0.146; fi; }
-row_two() { if ! is_fold "$1"; then yellow_at "$1" 0.14 0.318; else yellow_at "$1" 0.11 0.183; fi; }
+row_one() { if ! is_fold "$1"; then yellow_at "$1" 0.15 0.40; else yellow_at "$1" 0.11 0.146; fi; }
+row_two() { if ! is_fold "$1"; then yellow_at "$1" 0.15 0.486; else yellow_at "$1" 0.11 0.183; fi; }
 select_online_one() { # moves the main menu cursor to Online - One Player, correcting a missed or repeated press
   local d=$1 i
   for i in $(seq 1 10); do

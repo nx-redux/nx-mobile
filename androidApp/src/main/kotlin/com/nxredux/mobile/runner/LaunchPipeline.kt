@@ -786,7 +786,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // itself while the console's Local Wireless option is on ([N3dsOptions.LOCAL_WIRELESS]); the link's variables
             // go either way, so the option can be switched in the game.
             val isPsp = coreId == "ppsspp"
-            if (coreId == "azahar" || coreId == "melondsds" || isPsp) playerName = PlayerName.resolve(settings.playerName, AndroidDeviceInfo.deviceName(activity))
+            if (coreId == "azahar" || coreId == "melondsds" || isPsp || coreId == "cemu") playerName = PlayerName.resolve(settings.playerName, AndroidDeviceInfo.deviceName(activity))
             val n3dsRoomName = if (coreId != "azahar" && coreId != "melondsds") null else NetplayLinkOptions.n3dsRoomName(playerName, kotlin.random.Random.nextInt(10000))
             dsLinkCore = coreId.takeIf { n3dsRoomName != null }
             dsLocalWireless = n3dsRoomName != null &&
@@ -1196,8 +1196,9 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                         videoViews = gameCoreId in VIDEO_VIEW_CORES
                         // gpsp: never unload the core between games, so its recompiler cache stays mapped near it.
                         keepCoreLoaded = cfg.descriptor?.keepLoaded == true
-                        // 3DS: the console's profile name is the player's (Settings → System → Player name).
-                        if (gameCoreId == "azahar" || gameCoreId == "melondsds" || gameCoreId == "ppsspp") username = playerName
+                        // 3DS, DS, PSP and Wii U: the console's profile name is the player's (Settings → System → Player name);
+                        // Cemu gives it to the account the game runs as, and its Mii
+                        if (gameCoreId == "azahar" || gameCoreId == "melondsds" || gameCoreId == "ppsspp" || gameCoreId == "cemu") username = playerName
                         shader = renderer.shaderFor(cfg.frontend)
                         saveRAMState = prepared.sram
                         rtcState = prepared.rtc   // the clock file, applied after the battery save

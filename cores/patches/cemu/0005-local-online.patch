@@ -1,3 +1,152 @@
+diff --git a/src/Cafe/Account/Account.cpp b/src/Cafe/Account/Account.cpp
+index 6f576ae..7138376 100644
+--- a/src/Cafe/Account/Account.cpp
++++ b/src/Cafe/Account/Account.cpp
+@@ -76,40 +76,7 @@ Account::Account(uint32 persistent_id, std::wstring_view mii_name)
+ 	m_transferable_id_base |= ((uint64)m_uuid[12] << 24) | ((uint64)m_uuid[13] << 16) | ((uint64)m_uuid[14] << 8) | (uint64)m_uuid[15];
+ 	
+ 	SetMiiName(mii_name);
+-
+-	// todo: generate mii data
+-	// iosuAct_generateDefaultMii
+-	// void* pMiiData = &_actAccountData[accountIndex].miiData;
+-	uint8* fflByteDataBE = m_mii_data.data();
+-
+-	uint16* fflDataBE = (uint16*)m_mii_data.data();
+-	// FFLCreateId is derived from the words at location: 0x7 - 0xb (5 words, so it's a 80 bit id)
+-	for (sint32 i = 0; i < 96 / 2; i++)
+-		fflDataBE[i] = _swapEndianU16(1);
+-
+-	*(uint16*)(fflByteDataBE + 0x3A) = _swapEndianU16(1 | (3 << 9));
+-	*(uint16*)(fflByteDataBE + 0x2) = _swapEndianU16(1 | (1 << 12));
+-
+-	//*(uint32*)(fflByteDataBE + 4) = 0; // transferable id high ?
+-	*(uint32*)(fflByteDataBE + 8) = _swapEndianU32(0x33333 + 0 + 1); // mii id low
+-
+-	// swap endian (apparently it's stored little-endian)
+-	for (sint32 i = 0; i < 96 / 2; i++)
+-		fflDataBE[i] = _swapEndianU16(fflDataBE[i]);
+-
+-	// set default name
+-	FFLData_t* fflData = (FFLData_t*)m_mii_data.data();
+-	const auto tmp_name = GetMiiName();
+-	memset(fflData->miiName, 0, sizeof(fflData->miiName));
+-	std::copy(tmp_name.begin(), tmp_name.end(), fflData->miiName);
+-
+-	// calculate checksum
+-	uint32 crcCounter = 0;
+-	while (FFLCalculateCRC16(m_mii_data.data(), 96) != 0)
+-	{
+-		*(uint32*)(fflDataBE + 2) = _swapEndianU32(crcCounter);
+-		crcCounter++;
+-	}
++	GenerateMii();
+ 
+ 	const auto error = CheckValid();
+ 	if (error)
+@@ -296,6 +263,79 @@ void Account::SetMiiName(std::wstring_view name)
+ {
+ 	m_mii_name = {};
+ 	std::copy(name.data(), name.data() + std::min(name.size(), m_mii_name.size() - 1), m_mii_name.begin());
++	// the Mii carries the name too, which is what games show; a valid Mii's checksum follows it
++	if (HasValidMii())
++	{
++		WriteMiiString(0x1A, GetMiiName());
++		FinishMii();
++	}
++}
++
++// FFLStoreData (the Wii U's Mii, the 3DS's format: little endian), 96 bytes: a 0x48-byte core, the creator name at
++// 0x48, a big-endian CRC-16/CCITT of the rest at 0x5E.
++bool Account::HasValidMii() const
++{
++	std::array<uint8, 96> copy = m_mii_data;
++	return (copy[0] & 0xFF) == 3 && FFLCalculateCRC16(copy.data(), 96) == 0;
++}
++
++void Account::WriteMiiString(size_t offset, std::wstring_view text)
++{
++	for (size_t i = 0; i < 10; i++)
++	{
++		const uint16 c = i < text.size() ? (uint16)text[i] : 0;
++		m_mii_data[offset + i * 2] = (uint8)c;
++		m_mii_data[offset + i * 2 + 1] = (uint8)(c >> 8);
++	}
++}
++
++void Account::FinishMii()
++{
++	uint16 crc = 0;
++	for (size_t i = 0; i < 0x5E; i++)
++	{
++		crc ^= (uint16)(m_mii_data[i] << 8);
++		for (int b = 0; b < 8; b++)
++			crc = (crc & 0x8000) ? (uint16)((crc << 1) ^ 0x1021) : (uint16)(crc << 1);
++	}
++	m_mii_data[0x5E] = (uint8)(crc >> 8);
++	m_mii_data[0x5F] = (uint8)crc;
++}
++
++// A default Mii (Mii Maker's standard face) named after the account, made on a Wii U, with random author and create
++// ids so that two consoles' Miis tell apart.
++void Account::GenerateMii()
++{
++	static std::random_device s_device;
++	static std::mt19937 s_random(s_device());
++	m_mii_data = {};
++	uint8* d = m_mii_data.data();
++	const auto u16 = [d](size_t offset, uint32 value) { d[offset] = (uint8)value; d[offset + 1] = (uint8)(value >> 8); };
++	const uint32 head = (4u << 28) | (1u << 8) | 3; // birth platform Wii U, copyable, version 3
++	u16(0x00, head & 0xFFFF); u16(0x02, head >> 16);
++	for (size_t i = 0x04; i < 0x0C; i++)
++		d[i] = (uint8)s_random(); // author id
++	d[0x0C] = 0x80 | (uint8)(s_random() & 0x0F); // create id: a normal (not special) Mii
++	for (size_t i = 0x0D; i < 0x16; i++)
++		d[i] = (uint8)s_random();
++	u16(0x18, 4u << 10); // male, no birthday, favourite colour blue
++	WriteMiiString(0x1A, GetMiiName());
++	d[0x2E] = 64; d[0x2F] = 64; // height, build
++	u16(0x30, 0); // face
++	u16(0x32, (1u << 8) | 33); // hair
++	u16(0x34, (3u << 13) | (4u << 9) | 2); // eyes
++	u16(0x36, (12u << 9) | (2u << 5) | 4);
++	u16(0x38, (3u << 12) | (4u << 8) | (1u << 5) | 6); // eyebrows
++	u16(0x3A, (10u << 9) | (2u << 5) | 6);
++	u16(0x3C, (9u << 9) | (4u << 5) | 1); // nose
++	u16(0x3E, (3u << 13) | (4u << 9) | 23); // mouth
++	u16(0x40, 13);
++	u16(0x42, (10u << 10) | (4u << 6)); // no beard or mustache
++	u16(0x44, (10u << 11) | (4u << 7)); // no glasses
++	u16(0x46, (20u << 10) | (2u << 5) | (4u << 1)); // no mole
++	WriteMiiString(0x48, GetMiiName()); // creator
++	FinishMii();
++	cemu_assert_debug(HasValidMii());
+ }
+ 
+ const std::vector<Account>& Account::RefreshAccounts()
+diff --git a/src/Cafe/Account/Account.h b/src/Cafe/Account/Account.h
+index c9abd39..1f57ce0 100644
+--- a/src/Cafe/Account/Account.h
++++ b/src/Cafe/Account/Account.h
+@@ -82,6 +82,9 @@ public:
+ 	[[nodiscard]] std::string_view GetStorageValue(std::string_view key) const;
+ 
+ 	void SetMiiName(std::wstring_view name);
++	// a valid default Mii (named after the account), in place of a missing or broken one
++	void GenerateMii();
++	[[nodiscard]] bool HasValidMii() const;
+ 	void SetBirthYear(uint16 birth_year) { m_birth_year = birth_year; }
+ 	void SetBirthMonth(uint8 birth_month) { m_birth_month = birth_month; }
+ 	void SetBirthDay(uint8 birth_day) { m_birth_day = birth_day; }
+@@ -111,6 +114,8 @@ private:
+ 	uint32 m_persistent_id = 0;
+ 	uint64 m_transferable_id_base = 0;
+ 	std::array<uint8, 16> m_uuid {};
++	void WriteMiiString(size_t offset, std::wstring_view text);
++	void FinishMii();
+ 	std::array<uint8, 96> m_mii_data{};
+ 	std::array<wchar_t, 11> m_mii_name{};
+ 	std::string m_account_id;
 diff --git a/src/Cafe/IOSU/legacy/iosu_act.cpp b/src/Cafe/IOSU/legacy/iosu_act.cpp
 index bd09d64..0d52d50 100644
 --- a/src/Cafe/IOSU/legacy/iosu_act.cpp
@@ -568,3 +717,46 @@ index 5ba3650..933c747 100644
  	if(!Account::GetAccount(GetPersistentId()).IsValidOnlineAccount())
  		return false;
  	if(!HasRequiredOnlineFiles())
+diff --git a/src/libretro/CemuLibretro.cpp b/src/libretro/CemuLibretro.cpp
+--- a/src/libretro/CemuLibretro.cpp
++++ b/src/libretro/CemuLibretro.cpp
+@@ -5440,6 +5440,39 @@
+ 	if (s_pending_account)
+ 		GetConfig().account.m_persistent_id = s_pending_account;
+ 	libretro_apply_account_name_file(true);
++	// The frontend's player name (RETRO_ENVIRONMENT_GET_USERNAME) names the account the title runs as, Mii included;
++	// an account whose Mii is missing or broken (Cemu's old placeholder) gets a valid default one, which games show
++	{
++		Account account = Account::GetAccount(GetConfig().account.m_persistent_id);
++		bool changed = false;
++		const char* username = nullptr;
++		if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_USERNAME, &username) && username && *username)
++		{
++			std::wstring name = boost::nowide::widen(username);
++			if (name.size() > 10)
++				name.resize(10);
++			if (account.GetMiiName() != name)
++			{
++				account.SetMiiName(name);
++				changed = true;
++			}
++		}
++		if (!account.HasValidMii())
++		{
++			account.GenerateMii();
++			changed = true;
++		}
++		if (changed)
++		{
++			if (const std::error_code ec = account.Save())
++				libretro_log(RETRO_LOG_WARN, "could not save account %08x: %s\n", account.GetPersistentId(), ec.message().c_str());
++			else
++			{
++				Account::RefreshAccounts();
++				libretro_apply_account_name_file(false);
++			}
++		}
++	}
+ 	iosuAct_forgetAccounts();
+ 	fs::path gamePath = _utf8ToPath(s_game_path);
+ 	CafeSystem::PREPARE_STATUS_CODE status;
