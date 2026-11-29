@@ -103,7 +103,7 @@ fun NxNotifications(
                 // a toast with buttons (the layout tip): its words wrapping, Close and its button on a row under them
                 Column(Modifier.background(colors.scrimNotice, NotificationShape).then(padding)) {
                     Text(toast.text, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = text)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NoticeButton(NOTICE_CLOSE, text) { onDismiss(toast.id) }
                         NoticeButton(toast.action, text) { onAction(toast.id) }
