@@ -396,6 +396,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     @Volatile private var launchedOnVulkan = false
     /** The custom GPU driver this launch loads ([GpuDriverChoice]); null: the system driver (or not on Vulkan). */
     @Volatile private var launchedDriver: GpuDriver? = null
+    @Volatile private var launchedAutoForDriver = false
     /** This launch's custom-driver crash marker ([GpuDriverCrash]): written by the launch, cleared by this screen. */
     private val driverMarker = GpuDriverMarkerGuard { settings.gpuDriverMarker = it }
     /** Clears the marker once the game has presented frames for [GpuDriverCrash.CLEAR_AFTER_MS]. */
@@ -2665,6 +2666,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         override var ndsFellBack by game::ndsFellBack
         override var launchedOnVulkan by game::launchedOnVulkan
         override var launchedDriver by game::launchedDriver
+        override var launchedAutoForDriver by game::launchedAutoForDriver
         override var launchEnv by game::launchEnv
         override var graphicsForcedOptions by game::graphicsForcedOptions
         override var frontendValues by game::frontendValues
