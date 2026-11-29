@@ -22,6 +22,7 @@ class NetplayCoresTest {
             "N64" to listOf("mupen64plus_next"),
             "GB" to listOf("gambatte"), "GBC" to listOf("gambatte"), "GBA" to listOf("gpsp", "mgba"), "MGBA" to listOf("mgba", "gpsp"),
             "3DS" to listOf("azahar"), "NDS" to listOf("melondsds"), "PSP" to listOf("ppsspp"), "DC" to listOf("flycast"),
+            "WII" to listOf("dolphin"), "GC" to listOf("dolphin"),
         )
         want.forEach { (tag, cores) ->
             assertEquals(cores, NetplayCores.offered(tag), tag)
@@ -43,9 +44,15 @@ class NetplayCoresTest {
     }
 
     @Test fun every_offered_core_is_registered() {
-        listOf("FC", "SFC", "SUPA", "MD", "GG", "GPGX", "32X", "PS", "PSX", "FBN", "N64", "GB", "GBC", "GBA", "MGBA", "3DS", "NDS", "PSP").flatMap(NetplayCores::offered).forEach {
+        listOf("FC", "SFC", "SUPA", "MD", "GG", "GPGX", "32X", "PS", "PSX", "FBN", "N64", "GB", "GBC", "GBA", "MGBA", "3DS", "NDS", "PSP", "WII", "GC").flatMap(NetplayCores::offered).forEach {
             assertTrue(CoreRegistry.forId(it) != null, it)
         }
+    }
+
+    @Test fun wii_and_gc_offer_dolphin_as_a_link_core() {
+        assertEquals(listOf("dolphin"), NetplayCores.offered("WII"))
+        assertEquals(listOf("dolphin"), NetplayCores.offered("GC"))
+        assertEquals(NetplayLinkKind.DOLPHINLINK, NetplayCores.link("dolphin"))
     }
 
     @Test fun link_cores_and_the_usb_only_tag() {

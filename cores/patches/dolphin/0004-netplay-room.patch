@@ -1,0 +1,810 @@
+diff --git a/Source/Core/Core/NetPlayClient.cpp b/Source/Core/Core/NetPlayClient.cpp
+index df54510..3548761 100644
+--- a/Source/Core/Core/NetPlayClient.cpp
++++ b/Source/Core/Core/NetPlayClient.cpp
+@@ -158,7 +158,12 @@ NetPlayClient::NetPlayClient(const std::string& address, const u16 port, NetPlay
+     enet_peer_timeout(m_server, 0, PEER_TIMEOUT.count(), PEER_TIMEOUT.count());
+ 
+     ENetEvent netEvent;
++#ifdef __LIBRETRO__
++    // The frontend retries a joiner that is early: short attempts, so leaving while it knocks returns at once.
++    int net = enet_host_service(m_client, &netEvent, 1000);
++#else
+     int net = enet_host_service(m_client, &netEvent, 5000);
++#endif
+     if (net > 0 && netEvent.type == ENET_EVENT_TYPE_CONNECT)
+     {
+       if (Connect())
+@@ -169,6 +174,11 @@ NetPlayClient::NetPlayClient(const std::string& address, const u16 port, NetPlay
+     }
+     else
+     {
++#ifdef __LIBRETRO__
++      // Never connected: nothing to say goodbye to, so the destructor's Disconnect() need not wait for an answer.
++      enet_peer_reset(m_server);
++      m_server = nullptr;
++#endif
+       m_dialog->OnConnectionError(_trans("Could not communicate with host."));
+     }
+   }
+@@ -915,6 +925,11 @@ void NetPlayClient::OnStartGame(sf::Packet& packet)
+     packet >> m_net_settings.savedata_load;
+     packet >> m_net_settings.savedata_write;
+     packet >> m_net_settings.savedata_sync_all_wii;
++#ifdef __LIBRETRO__
++    // A joiner plays on the host's save: its own stays as it was.
++    if (!m_dialog->IsHosting())
++      m_net_settings.savedata_write = false;
++#endif
+     if (!m_net_settings.savedata_load)
+     {
+       m_net_settings.savedata_write = false;
+diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
+index 383bd0d..6044926 100644
+--- a/Source/Core/DolphinLibretro/Boot.cpp
++++ b/Source/Core/DolphinLibretro/Boot.cpp
+@@ -28,6 +28,7 @@
+ #include "DolphinLibretro/Audio.h"
+ #include "DolphinLibretro/Input.h"
+ #include "DolphinLibretro/Log.h"
++#include "DolphinLibretro/NetPlayRoom.h"
+ #include "DolphinLibretro/Common/VFile.h"
+ #include "DolphinLibretro/Common/Globals.h"
+ #include "DolphinLibretro/Common/Options.h"
+@@ -206,6 +207,21 @@ static void SetRegionFreeFallback(const BootParameters& boot_params)
+   Config::SetCurrent(Config::MAIN_FALLBACK_REGION, region);
+ }
+ 
++
++bool BootNetPlayGame(const std::vector<std::string>& paths, std::unique_ptr<BootSessionData> session)
++{
++  std::unique_ptr<BootParameters> boot_params = BootParameters::GenerateFromFile(paths, std::move(*session));
++  if (!boot_params)
++    return false;
++  SetRegionFreeFallback(*boot_params);
++  WindowSystemInfo wsi(WindowSystemType::Libretro, nullptr, nullptr, nullptr);
++  if (!BootManager::BootCore(Core::System::GetInstance(), std::move(boot_params), wsi))
++    return false;
++  Libretro::Input::InitStage2();
++  Libretro::Input::ReapplyPorts();
++  return true;
++}
++
+ } // namespace Libretro
+ 
+ bool retro_load_game(const struct retro_game_info* game)
+@@ -774,6 +790,18 @@ bool retro_load_game(const struct retro_game_info* game)
+       Libretro::GetOption<bool>(sysconf::WII_LOGI_MICROPHONE_ENABLE, /*def=*/false));
+   }
+ 
++  // A NetPlay match boots later, when NetPlay hands over the session (Libretro::NetPlayRoom::Pump).
++  if (Libretro::NetPlayRoom::Configured())
++  {
++    if (!Libretro::NetPlayRoom::Start(normalized_game_paths))
++    {
++      ERROR_LOG_FMT(BOOT, "Could not open the NetPlay room for {}", game->path);
++      Libretro::NetPlayRoom::Stop();
++      return false;
++    }
++    return true;
++  }
++
+   const bool disc_based_games_boot_to_wii_menu = Libretro::GetOption<bool>(Libretro::Options::core::DISC_BASED_GAMES_BOOT_TO_WII_MENU, false);
+   std::unique_ptr<BootParameters> boot_params = BootParameters::GenerateFromFile(normalized_game_paths);
+ 
+@@ -866,6 +894,7 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
+ void retro_unload_game(void)
+ {
+   auto& system = Core::System::GetInstance();
++  Libretro::NetPlayRoom::StopMatch();
+ 
+   if (Core::IsRunning(system))
+   {
+@@ -891,7 +920,9 @@ void retro_unload_game(void)
+   UICommon::ShutdownControllers();
+   UICommon::Shutdown();
+ 
+-  if (!system.IsDualCoreMode())
++  // A NetPlay room that ends before its boot never ran the core: nothing of a single-core run to tear down (its
++  // exception handler was never installed, and freeing it aborts).
++  if (!system.IsDualCoreMode() && Libretro::g_emuthread_launched)
+   {
+     Core::SingleCorePostRunShutdown();
+ 
+@@ -902,6 +933,7 @@ void retro_unload_game(void)
+   Core::UndeclareAsCPUThread();
+   Core::UndeclareAsGPUThread();
+   Libretro::ResetDiskControlState();
++  Libretro::NetPlayRoom::Stop();
+ }
+ 
+ namespace Libretro
+diff --git a/Source/Core/DolphinLibretro/CMakeLists.txt b/Source/Core/DolphinLibretro/CMakeLists.txt
+index a64e183..f871888 100644
+--- a/Source/Core/DolphinLibretro/CMakeLists.txt
++++ b/Source/Core/DolphinLibretro/CMakeLists.txt
+@@ -6,6 +6,7 @@ add_library(dolphin_libretro SHARED
+   Input.cpp
+   Log.cpp
+   Main.cpp
++  NetPlayRoom.cpp
+   NxDisc.cpp
+   Video.cpp
+   VR.cpp
+diff --git a/Source/Core/DolphinLibretro/Input.cpp b/Source/Core/DolphinLibretro/Input.cpp
+index 4ced7bf..c6fb849 100644
+--- a/Source/Core/DolphinLibretro/Input.cpp
++++ b/Source/Core/DolphinLibretro/Input.cpp
+@@ -11,6 +11,7 @@
+ #include "Common/FileUtil.h"
+ #include "Common/IniFile.h"
+ #include "Common/Logging/Log.h"
++#include "Core/NetPlayProto.h"
+ #include "Core/Config/MainSettings.h"
+ #include "Core/Config/WiimoteSettings.h"
+ #include "Core/ConfigManager.h"
+@@ -569,6 +570,12 @@ void Init(const WindowSystemInfo& wsi)
+   Wiimote::Initialize(Wiimote::InitializeMode::DO_NOT_WAIT_FOR_WIIMOTES);
+ }
+ 
++void ReapplyPorts()
++{
++  for (unsigned port = 0; port < 8; port++)
++    retro_set_controller_port_device(port, frontend_types[port]);
++}
++
+ void InitStage2()
+ {
+   static const struct retro_controller_description gcpad_desc[] = {
+@@ -1250,6 +1257,24 @@ static unsigned wii_port_device(unsigned device, bool altGCPorts)
+   return device;
+ }
+ 
++// Under NetPlay the session's config layer says which ports hold a controller, alike on every device; a port change
++// here would override it on this device only (SetBaseOrCurrent writes above that layer), so the ports stay as booted.
++static void SetSIDevice(int port, SerialInterface::SIDevices device)
++{
++  if (NetPlay::IsNetPlayRunning())
++    return;
++  Config::SetBaseOrCurrent(Config::GetInfoForSIDevice(port), device);
++  Core::System::GetInstance().GetSerialInterface().ChangeDevice(Config::Get(Config::GetInfoForSIDevice(port)), port);
++}
++
++static void SetWiimoteSource(int port, WiimoteSource source)
++{
++  if (NetPlay::IsNetPlayRunning())
++    return;
++  Config::SetBaseOrCurrent(Config::GetInfoForWiimoteSource(port), source);
++  WiimoteCommon::OnSourceChanged(port, source);
++}
++
+ void retro_set_controller_port_device(unsigned port, unsigned device)
+ {
+   auto& system = Core::System::GetInstance();
+@@ -1270,19 +1295,16 @@ void retro_set_controller_port_device(unsigned port, unsigned device)
+   {
+     if (system.IsWii() && port < 4)
+     {
+-      Config::SetBaseOrCurrent(Config::GetInfoForWiimoteSource(port), WiimoteSource::None);
+-      WiimoteCommon::OnSourceChanged(port, WiimoteSource::None);
++      SetWiimoteSource(port, WiimoteSource::None);
+     }
+ 
+     if (!system.IsWii() || !altGCPorts)
+     {
+-      Config::SetBaseOrCurrent(Config::GetInfoForSIDevice(port), SerialInterface::SIDEVICE_NONE);
+-      si.ChangeDevice(Config::Get(Config::GetInfoForSIDevice(port)), port);
++      SetSIDevice(port, SerialInterface::SIDEVICE_NONE);
+     }
+     else if (port > 3)
+     {
+-      Config::SetBaseOrCurrent(Config::GetInfoForSIDevice(port - 4), SerialInterface::SIDEVICE_NONE);
+-      si.ChangeDevice(Config::Get(Config::GetInfoForSIDevice(port - 4)), port - 4);
++      SetSIDevice(port - 4, SerialInterface::SIDEVICE_NONE);
+     }
+   }
+   else if (!system.IsWii() || device == RETRO_DEVICE_GC_ON_WII || port > 3)
+@@ -1475,13 +1497,12 @@ void retro_set_controller_port_device_gc(unsigned port, unsigned device)
+   auto& si = Core::System::GetInstance().GetSerialInterface();
+ 
+   if (device == RETRO_DEVICE_GC_ON_WII) // Disconnect Wii device if we're using GC controller as device type to avoid conflict
+-    WiimoteCommon::OnSourceChanged(port, WiimoteSource::None);
++    SetWiimoteSource(port, WiimoteSource::None);
+ 
+   Core::System& system = Core::System::GetInstance();
+ 
+-  Config::SetBaseOrCurrent(Config::GetInfoForSIDevice(port > 3 ? port - 4 : port),
++  SetSIDevice(port > 3 ? port - 4 : port,
+     system.IsTriforce() ? SerialInterface::SIDEVICE_AM_BASEBOARD : SerialInterface::SIDEVICE_GC_CONTROLLER);
+-  si.ChangeDevice(Config::Get(Config::GetInfoForSIDevice(port > 3 ? port - 4 : port)), port > 3 ? port - 4 : port);
+ 
+   GCPad* gcPad = (GCPad*)Pad::GetConfig()->GetController(port > 3 ? port - 4 : port);
+   // load an empty inifile section, clears everything
+@@ -1577,8 +1598,7 @@ void retro_set_controller_port_device_wii(unsigned port, unsigned device)
+   bool altGCPorts = Libretro::Options::GetCached<bool>(Libretro::Options::sysconf::ALT_GC_PORTS_ON_WII);
+   if (!altGCPorts) // Disconnect GC controller to avoid conflict with Wii device
+   {
+-    Config::SetBaseOrCurrent(Config::GetInfoForSIDevice(port), SerialInterface::SIDEVICE_NONE);
+-    si.ChangeDevice(Config::Get(Config::GetInfoForSIDevice(port)), port);
++    SetSIDevice(port, SerialInterface::SIDEVICE_NONE);
+   }
+ 
+   WiimoteEmu::Wiimote* wm = load_saved_controller_config(port, device);
+@@ -1911,34 +1931,29 @@ void retro_set_controller_port_device_wii(unsigned port, unsigned device)
+   {
+   case RETRO_DEVICE_WIIMOTE:
+     wmExtension->SetSelectedAttachment(ExtensionNumber::NONE);
+-    Config::SetBaseOrCurrent(Config::GetInfoForWiimoteSource(port), WiimoteSource::Emulated);
+-    WiimoteCommon::OnSourceChanged(port, WiimoteSource::Emulated);
++    SetWiimoteSource(port, WiimoteSource::Emulated);
+     break;
+ 
+   case RETRO_DEVICE_WIIMOTE_SW:
+     wmExtension->SetSelectedAttachment(ExtensionNumber::NONE);
+     static_cast<ControllerEmu::NumericSetting<bool>*>(wmOptions->numeric_settings[3].get())
+       ->SetValue(true);  // Sideways Wiimote
+-    Config::SetBaseOrCurrent(Config::GetInfoForWiimoteSource(port), WiimoteSource::Emulated);
+-    WiimoteCommon::OnSourceChanged(port, WiimoteSource::Emulated);
++    SetWiimoteSource(port, WiimoteSource::Emulated);
+     break;
+ 
+   case RETRO_DEVICE_WIIMOTE_NC:
+     wmExtension->SetSelectedAttachment(ExtensionNumber::NUNCHUK);
+-    Config::SetBaseOrCurrent(Config::GetInfoForWiimoteSource(port), WiimoteSource::Emulated);
+-    WiimoteCommon::OnSourceChanged(port, WiimoteSource::Emulated);
++    SetWiimoteSource(port, WiimoteSource::Emulated);
+     break;
+ 
+   case RETRO_DEVICE_WIIMOTE_CC:
+   case RETRO_DEVICE_WIIMOTE_CC_PRO:
+     wmExtension->SetSelectedAttachment(ExtensionNumber::CLASSIC);
+-    Config::SetBaseOrCurrent(Config::GetInfoForWiimoteSource(port), WiimoteSource::Emulated);
+-    WiimoteCommon::OnSourceChanged(port, WiimoteSource::Emulated);
++    SetWiimoteSource(port, WiimoteSource::Emulated);
+     break;
+ 
+   case RETRO_DEVICE_REAL_WIIMOTE:
+-    Config::SetBaseOrCurrent(Config::GetInfoForWiimoteSource(port), WiimoteSource::Real);
+-    WiimoteCommon::OnSourceChanged(port, WiimoteSource::Real);
++    SetWiimoteSource(port, WiimoteSource::Real);
+     break;
+   }
+ 
+diff --git a/Source/Core/DolphinLibretro/Input.h b/Source/Core/DolphinLibretro/Input.h
+index ec40f3c..5868db7 100644
+--- a/Source/Core/DolphinLibretro/Input.h
++++ b/Source/Core/DolphinLibretro/Input.h
+@@ -49,6 +49,9 @@ static retro_sensor_interface sensor_interface = {0};
+ 
+ void Init(const WindowSystemInfo& wsi);
+ void InitStage2();
++// Sends each port's frontend device again: a NetPlay boot comes after the frontend set them, before the core knew the
++// game was a Wii one.
++void ReapplyPorts();
+ void InitSensors();
+ // VR: player 1's Wiimote takes its motion and pointing from the right VR controller.
+ bool UsesVRMotion(unsigned port);
+diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
+index 06271e3..9de5e06 100644
+--- a/Source/Core/DolphinLibretro/Main.cpp
++++ b/Source/Core/DolphinLibretro/Main.cpp
+@@ -37,6 +37,7 @@
+ #include "Core/PatchEngine.h"
+ #include "Core/State.h"
+ #include "Core/System.h"
++#include "DolphinLibretro/NetPlayRoom.h"
+ #include "DolphinLibretro/Audio.h"
+ #include "DolphinLibretro/Input.h"
+ #include "DolphinLibretro/Common/Options.h"
+@@ -248,6 +249,12 @@ void retro_reset(void)
+ 
+ void retro_run(void)
+ {
++  if (Libretro::NetPlayRoom::Active())
++  {
++    Libretro::NetPlayRoom::Pump();
++    if (!Libretro::NetPlayRoom::Booted())
++      return;
++  }
+   Libretro::Input::InitSensors();
+   Libretro::Options::CheckForUpdatedVariables();
+   Libretro::FrameTiming::CheckForFastForwarding();
+diff --git a/Source/Core/DolphinLibretro/NetPlayRoom.cpp b/Source/Core/DolphinLibretro/NetPlayRoom.cpp
+new file mode 100644
+index 0000000..b28323f
+--- /dev/null
++++ b/Source/Core/DolphinLibretro/NetPlayRoom.cpp
+@@ -0,0 +1,454 @@
++#include "DolphinLibretro/NetPlayRoom.h"
++
++#include <algorithm>
++#include <atomic>
++#include <chrono>
++#include <cstdlib>
++#include <cstring>
++#include <mutex>
++#include <string>
++#include <thread>
++
++#include <libretro.h>
++
++#include "Common/Config/Config.h"
++#include "Common/Logging/Log.h"
++#include "Core/Boot/Boot.h"
++#include "Core/Config/GraphicsSettings.h"
++#include "Core/Config/NetplaySettings.h"
++#include "Core/IOS/FS/FileSystem.h"
++#include "Core/NetPlayClient.h"
++#include "Core/NetPlayServer.h"
++#include "DiscIO/Enums.h"
++#include "DolphinLibretro/Common/Globals.h"
++#include "DolphinLibretro/Common/Options.h"
++#include "DolphinLibretro/Log.h"
++#include "DolphinLibretro/Video.h"
++#include "UICommon/GameFile.h"
++
++namespace Libretro
++{
++extern retro_environment_t environ_cb;
++}
++
++namespace Libretro::NetPlayRoom
++{
++namespace
++{
++// The frontend shows these as they are, and keys its end dialog on the two "different copy" lines.
++constexpr char MSG_WAITING[] = "Waiting for player 2...";
++constexpr char MSG_COPY_HOST[] = "Player 2 has a different copy of this game.";
++constexpr char MSG_COPY_JOINER[] = "The host has a different copy of this game.";
++constexpr char MSG_DESYNC[] = "Out of sync. Leave and start the match again.";
++
++// The joiner's internal resolution, sent as a chat line once it is in: the match runs at the lower of the two scales.
++constexpr char SCALE_TAG[] = "nx-scale:";
++
++constexpr u16 DEFAULT_PORT = 2626;
++// The other side's core may still be loading: a phone that just quit a game takes a while to open its room.
++constexpr auto JOIN_FOR = std::chrono::seconds(45);
++// A host whose joiner never arrives (its core gave up or crashed) ends rather than waiting for good.
++constexpr auto HOST_WAIT_FOR = std::chrono::seconds(60);
++constexpr auto WAITING_EVERY = std::chrono::seconds(3);
++constexpr unsigned WAITING_MS = 3500;
++constexpr unsigned DESYNC_MS = 10000;
++constexpr unsigned END_MS = 6000;
++
++std::string Option(const char* key)
++{
++  return Libretro::GetOption<std::string>(key, std::string());
++}
++
++void Notify(const char* text, unsigned ms)
++{
++  Libretro::Log::DoLogFrontEnd(RETRO_LOG_INFO, text, ms);
++}
++
++std::vector<std::string> s_paths;
++std::shared_ptr<const UICommon::GameFile> s_game;
++bool s_hosting = false;
++std::string s_name;
++std::string s_ip;
++u16 s_port = DEFAULT_PORT;
++
++std::unique_ptr<NetPlay::NetPlayServer> s_server;
++std::mutex s_client_lock;
++std::unique_ptr<NetPlay::NetPlayClient> s_client;
++std::thread s_joiner;
++std::atomic<bool> s_joining{false};
++std::atomic<bool> s_leaving{false};
++
++// Set by NetPlay's threads, acted on by Pump on the frontend's thread.
++std::atomic<bool> s_start_wanted{false};
++std::atomic<bool> s_desync{false};
++int s_own_scale = 1;
++std::atomic<int> s_peer_scale{0};
++bool s_scale_sent = false;
++std::mutex s_end_lock;
++bool s_end = false;
++std::string s_end_message;
++
++std::unique_ptr<BootSessionData> s_boot_session;
++bool s_start_requested = false;
++bool s_booted = false;
++bool s_end_sent = false;
++std::chrono::steady_clock::time_point s_last_waiting{};
++std::chrono::steady_clock::time_point s_started{};
++
++void End(std::string message = {})
++{
++  std::lock_guard lk(s_end_lock);
++  if (s_end)
++    return;
++  s_end = true;
++  s_end_message = std::move(message);
++}
++
++NetPlay::NetPlayClient* Client()
++{
++  std::lock_guard lk(s_client_lock);
++  return s_client.get();
++}
++
++class RoomUI final : public NetPlay::NetPlayUI
++{
++public:
++  void BootGame(const std::string&, std::unique_ptr<BootSessionData> boot_session_data) override
++  {
++    // Called from Pump through NetPlayClient::StartGame, so on the frontend's thread.
++    s_boot_session = std::move(boot_session_data);
++  }
++  void StopGame() override { End(); }
++  bool IsHosting() const override { return s_hosting; }
++
++  void Update() override {}
++  void AppendChat(const std::string& msg) override
++  {
++    const size_t at = msg.find(SCALE_TAG);
++    if (s_hosting && at != std::string::npos)
++      s_peer_scale = std::max(1, std::atoi(msg.c_str() + at + std::strlen(SCALE_TAG)));
++  }
++
++  void OnMsgChangeGame(const NetPlay::SyncIdentifier& sync_identifier, const std::string&) override
++  {
++    if (!s_hosting && s_game->CompareSyncIdentifier(sync_identifier) != NetPlay::SyncIdentifierComparison::SameGame)
++      End(MSG_COPY_JOINER);
++  }
++  void OnMsgChangeGBARom(int, const NetPlay::GBAConfig&) override {}
++  void OnMsgStartGame() override { s_start_wanted = true; }
++  void OnMsgStopGame() override { End(); }
++  void OnMsgPowerButton() override {}
++  void OnPlayerConnect(const std::string&) override {}
++  void OnPlayerDisconnect(const std::string&) override { End(); }
++  void OnPadBufferChanged(u32) override {}
++  void OnHostInputAuthorityChanged(bool) override {}
++  void OnDesync(u32, const std::string&) override { s_desync = true; }
++  void OnConnectionLost() override { End(); }
++  void OnConnectionError(const std::string& message) override
++  {
++    // A failed attempt while the joiner still retries is not the end.
++    if (s_joining)
++      return;
++    WARN_LOG_FMT(NETPLAY, "NetPlay room: {}", message);
++    End();
++  }
++  void OnTraversalError(Common::TraversalClient::FailureReason) override {}
++  void OnTraversalStateChanged(Common::TraversalClient::State) override {}
++  void OnGameStartAborted() override { End(); }
++  void OnGolferChanged(bool, const std::string&) override {}
++  void OnTtlDetermined(u8) override {}
++
++  bool IsRecording() override { return false; }
++  std::shared_ptr<const UICommon::GameFile>
++  FindGameFile(const NetPlay::SyncIdentifier& sync_identifier,
++               NetPlay::SyncIdentifierComparison* found) override
++  {
++    const auto comparison = s_game->CompareSyncIdentifier(sync_identifier);
++    if (found)
++      *found = comparison;
++    return comparison == NetPlay::SyncIdentifierComparison::SameGame ? s_game : nullptr;
++  }
++  std::string FindGBARomPath(const std::array<u8, 20>&, std::string_view, int) override { return {}; }
++  void ShowGameDigestDialog(const std::string&) override {}
++  void SetGameDigestProgress(int, int) override {}
++  void SetGameDigestResult(int, const std::string&) override {}
++  void AbortGameDigest() override {}
++
++  void OnIndexAdded(bool, std::string) override {}
++  void OnIndexRefreshFailed(std::string) override {}
++
++  void ShowChunkedProgressDialog(const std::string&, u64, std::span<const int>) override {}
++  void HideChunkedProgressDialog() override {}
++  void SetChunkedProgress(int, u64) override {}
++
++  void SetHostWiiSyncData(std::vector<u64> titles, std::string redirect_folder) override
++  {
++    if (auto* client = Client())
++      client->SetWiiSyncData(nullptr, std::move(titles), std::move(redirect_folder));
++  }
++};
++
++std::unique_ptr<RoomUI> s_ui;
++
++NetPlay::NetTraversalConfig NoTraversal()
++{
++  return NetPlay::NetTraversalConfig{false, "", 0};
++}
++
++std::unique_ptr<NetPlay::NetPlayClient> Connect(const std::string& ip)
++{
++  auto client = std::make_unique<NetPlay::NetPlayClient>(ip, s_port, s_ui.get(), s_name, NoTraversal());
++  return client->IsConnected() ? std::move(client) : nullptr;
++}
++
++// The host's session: its save travels to the joiner and comes back to the host only; no codes. Strict sync sends the
++// host's graphics settings too, internal resolution included: two devices rendering at different scales read back
++// different pixels (EFB peeks) and drift apart.
++void SetHostSettings()
++{
++  Config::SetCurrent(Config::NETPLAY_SAVEDATA_LOAD, true);
++  Config::SetCurrent(Config::NETPLAY_SAVEDATA_WRITE, true);
++  Config::SetCurrent(Config::NETPLAY_SAVEDATA_SYNC_ALL_WII, false);
++  Config::SetCurrent(Config::NETPLAY_SYNC_CODES, false);
++  Config::SetCurrent(Config::NETPLAY_STRICT_SETTINGS_SYNC, true);
++  Config::SetCurrent(Config::NETPLAY_RECORD_INPUTS, false);
++  Config::SetCurrent(Config::NETPLAY_NETWORK_MODE, std::string("fixeddelay"));
++}
++
++// Host: each player's own controller becomes the next in-game slot, Wiimotes for a Wii game, GC pads otherwise.
++void MapPlayers(const std::vector<const NetPlay::Player*>& players)
++{
++  NetPlay::PadMappingArray map{};
++  size_t slot = 0;
++  map[slot++] = 1;
++  for (const auto* player : players)
++  {
++    if (!player->IsHost() && slot < map.size())
++      map[slot++] = player->pid;
++  }
++  const bool wii = s_game->GetPlatform() == DiscIO::Platform::WiiDisc ||
++                   s_game->GetPlatform() == DiscIO::Platform::WiiWAD;
++  s_server->SetPadMapping(wii ? NetPlay::PadMappingArray{} : map);
++  s_server->SetWiimoteMapping(wii ? map : NetPlay::PadMappingArray{});
++}
++
++// Host: start as soon as the other player is in and has the same game; a different copy ends the room.
++void HostCheckStart()
++{
++  auto* client = Client();
++  if (!client || !s_server)
++    return;
++  const auto players = client->GetPlayers();
++  if (players.size() < 2)
++    return;
++  for (const auto* player : players)
++  {
++    if (player->IsHost())
++      continue;
++    if (player->game_status == NetPlay::SyncIdentifierComparison::Unknown)
++      return;
++    if (player->game_status != NetPlay::SyncIdentifierComparison::SameGame)
++    {
++      End(MSG_COPY_HOST);
++      return;
++    }
++  }
++  if (s_peer_scale == 0)
++    return;
++  Config::SetCurrent(Config::GFX_EFB_SCALE, std::min(s_own_scale, s_peer_scale.load()));
++  MapPlayers(players);
++  SetHostSettings();
++  s_server->AdjustPadBufferSize(Config::Get(Config::NETPLAY_BUFFER_SIZE));
++  s_start_requested = true;
++  if (!s_server->RequestStartGame())
++    End();
++}
++
++// A frame keeps the frontend's screen up (and its pause handling live) while nothing has booted.
++void DupeFrame()
++{
++  Libretro::Video::video_cb(nullptr, Libretro::Video::GetAdjustedBaseWidth(),
++                            Libretro::Video::GetAdjustedBaseHeight(), 0);
++}
++
++void SendWaitingFrame()
++{
++  const auto now = std::chrono::steady_clock::now();
++  if (now - s_last_waiting >= WAITING_EVERY)
++  {
++    s_last_waiting = now;
++    Notify(MSG_WAITING, WAITING_MS);
++  }
++  DupeFrame();
++}
++}  // namespace
++
++bool Configured()
++{
++  const std::string mode = Option("nx_dolphin_netplay");
++  return mode == "host" || mode == "join";
++}
++
++bool Start(const std::vector<std::string>& paths)
++{
++  if (paths.empty())
++    return false;
++  s_paths = paths;
++  s_game = std::make_shared<UICommon::GameFile>(paths.front());
++  if (!s_game->IsValid())
++    return false;
++  s_hosting = Option("nx_dolphin_netplay") == "host";
++  s_name = Option("nx_dolphin_netplay_name");
++  if (s_name.empty())
++    s_name = s_hosting ? "Player 1" : "Player 2";
++  s_ip = Option("nx_dolphin_netplay_ip");
++  const std::string port = Option("nx_dolphin_netplay_port");
++  const long parsed = std::strtol(port.c_str(), nullptr, 10);
++  s_port = parsed > 0 && parsed <= 65535 ? static_cast<u16>(parsed) : DEFAULT_PORT;
++  s_ui = std::make_unique<RoomUI>();
++  s_own_scale = std::max(1, Config::Get(Config::GFX_EFB_SCALE));
++  s_started = std::chrono::steady_clock::now();
++
++  if (s_hosting)
++  {
++    s_server = std::make_unique<NetPlay::NetPlayServer>(s_port, false, s_ui.get(), NoTraversal());
++    if (!s_server->is_connected)
++      return false;
++    s_server->ChangeGame(s_game->GetSyncIdentifier(), s_game->GetInternalName());
++    auto client = Connect("127.0.0.1");
++    if (!client)
++      return false;
++    std::lock_guard lk(s_client_lock);
++    s_client = std::move(client);
++    return true;
++  }
++
++  if (s_ip.empty())
++    return false;
++  // The host may still be loading its game: keep knocking, off the frontend's thread.
++  s_joining = true;
++  s_joiner = std::thread([] {
++    const auto until = std::chrono::steady_clock::now() + JOIN_FOR;
++    while (!s_leaving && std::chrono::steady_clock::now() < until)
++    {
++      if (auto client = Connect(s_ip))
++      {
++        std::lock_guard lk(s_client_lock);
++        s_client = std::move(client);
++        break;
++      }
++      std::this_thread::sleep_for(std::chrono::milliseconds(500));
++    }
++    s_joining = false;
++    if (!Client() && !s_leaving)
++      End();
++  });
++  return true;
++}
++
++void Pump()
++{
++  {
++    std::lock_guard lk(s_end_lock);
++    if (s_end && !s_end_sent)
++    {
++      s_end_sent = true;
++      if (!s_end_message.empty())
++        Notify(s_end_message.c_str(), END_MS);
++      Libretro::environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, nullptr);
++    }
++    if (s_end)
++    {
++      if (!s_booted)
++        DupeFrame();
++      return;
++    }
++  }
++
++  if (s_desync.exchange(false))
++    Notify(MSG_DESYNC, DESYNC_MS);
++
++  if (s_booted)
++    return;
++
++  if (!s_hosting && !s_scale_sent)
++  {
++    if (auto* client = Client())
++    {
++      client->SendChatMessage(SCALE_TAG + std::to_string(s_own_scale));
++      s_scale_sent = true;
++    }
++  }
++
++  if (s_hosting && !s_start_requested)
++  {
++    if (std::chrono::steady_clock::now() - s_started > HOST_WAIT_FOR)
++    {
++      End();
++      return;
++    }
++    HostCheckStart();
++  }
++
++  if (s_start_wanted.exchange(false))
++  {
++    if (auto* client = Client())
++      client->StartGame(s_paths.front());
++  }
++
++  if (s_boot_session)
++  {
++    s_booted = true;
++    if (!Libretro::BootNetPlayGame(s_paths, std::move(s_boot_session)))
++      End();
++    return;
++  }
++
++  SendWaitingFrame();
++}
++
++bool Active()
++{
++  return s_ui != nullptr;
++}
++
++bool Booted()
++{
++  return s_booted;
++}
++
++void StopMatch()
++{
++  if (auto* client = Client())
++    client->Stop();
++}
++
++void Stop()
++{
++  s_leaving = true;
++  if (s_joiner.joinable())
++    s_joiner.join();
++  {
++    std::lock_guard lk(s_client_lock);
++    s_client.reset();
++  }
++  s_server.reset();
++  s_ui.reset();
++  s_game.reset();
++  s_paths.clear();
++  s_boot_session.reset();
++  s_start_wanted = false;
++  s_desync = false;
++  s_peer_scale = 0;
++  s_scale_sent = false;
++  s_joining = false;
++  s_leaving = false;
++  s_start_requested = false;
++  s_booted = false;
++  s_end_sent = false;
++  s_last_waiting = {};
++  std::lock_guard lk(s_end_lock);
++  s_end = false;
++  s_end_message.clear();
++}
++}  // namespace Libretro::NetPlayRoom
+diff --git a/Source/Core/DolphinLibretro/NetPlayRoom.h b/Source/Core/DolphinLibretro/NetPlayRoom.h
+new file mode 100644
+index 0000000..6d3544e
+--- /dev/null
++++ b/Source/Core/DolphinLibretro/NetPlayRoom.h
+@@ -0,0 +1,33 @@
++#pragma once
++
++#include <memory>
++#include <string>
++#include <vector>
++
++class BootSessionData;
++
++// A local NetPlay session started by the frontend's launch options (nx_dolphin_netplay*): the frontend has already
++// paired the two devices, so there is no lobby here. NetPlay boots the game itself once both sides have it, so the
++// load only connects; the boot happens later from Pump(), on the frontend's thread.
++namespace Libretro::NetPlayRoom
++{
++// nx_dolphin_netplay is host or join.
++bool Configured();
++// A room was started for this load.
++bool Active();
++// Connects (host: opens the server too) for the game at paths.front(). False when the room cannot even start.
++bool Start(const std::vector<std::string>& paths);
++// Every retro_run: starts the match, boots it, and passes on its messages and its end.
++void Pump();
++bool Booted();
++// Before the core stops: wakes a CPU thread that waits for the other side's input.
++void StopMatch();
++// After the core stopped: leaves the room, so the other side sees this one go.
++void Stop();
++}  // namespace Libretro::NetPlayRoom
++
++namespace Libretro
++{
++// Boot.cpp: boots paths with the session NetPlay hands over.
++bool BootNetPlayGame(const std::vector<std::string>& paths, std::unique_ptr<BootSessionData> session);
++}  // namespace Libretro

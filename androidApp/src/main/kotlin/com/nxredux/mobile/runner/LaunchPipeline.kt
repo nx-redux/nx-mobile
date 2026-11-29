@@ -865,6 +865,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     NetplayLinkOptions.forSession(np, mode)
                 }
                 NetplayLinkKind.PSPLINK -> emptyMap()   // pspOptions
+                NetplayLinkKind.DOLPHINLINK -> NetplayLinkOptions.forSession(np, null)
             }) + pspOptions
             val frontend = FrontendSettings.parse(frontendValues)
             return LaunchConfig(
@@ -1431,9 +1432,9 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // without a resume state, since the game has stopped itself by then. The resume point is HOME's ([WiiDolphinController.pressHome]).
             lifecycleScope.launch {
                 view.getShutdownRequests().first()
-                // A Dreamcast session's core stops itself when the other device is gone: the session is over. After this
-                // side's Leave the quit is under way already.
-                if (cfg.np?.ggpo == true) { gameNetplay.ggpoEnded(); return@launch }
+                // A Dreamcast or Wii / GameCube session's core stops itself when the other device is gone: the session is
+                // over (a Wii game's own Wii Menu included). After this side's Leave the quit is under way already.
+                if (coreShutdownEndsSession(cfg.np)) { gameNetplay.coreSessionEnded(); return@launch }
                 wii.endedByCore = true   // before the drop suspends: no slot 9 may queue behind it
                 // Left without HOME this session (a game's own "Wii Menu", a channel launch): the resume point on disk is an
                 // older session's, behind the game's own save on the NAND. Dropped, so the next launch boots fresh.

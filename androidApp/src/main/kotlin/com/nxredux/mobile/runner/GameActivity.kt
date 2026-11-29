@@ -2274,6 +2274,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
      * also on the picture when that is on the second display ([CoreMessages.alsoOnPicture]), where the player looks.
      */
     fun showCoreMessage(m: GLRetroView.CoreMessage) {
+        gameNetplay.lastCoreText = m.text.trim()
         val t = coreToasts.show(notifications, gameCoreId, m.text, m.durationMs, m.status, SystemClock.elapsedRealtime(), menuOpen) ?: return
         publishNotifications()
         if (CoreMessages.alsoOnPicture(gameCoreId) && dual.pictureOnSecond()) dual.pictureToast(t.text)

@@ -94,6 +94,20 @@ Device checks still owed:
 - [ ] An owned overlay button stays put after a later skin edit. (AYANEO 2026-11-22: not reachable, overlay and skin are different layouts there.)
 - [ ] A shoulder shrunk before the upgrade keeps its size. (AYANEO 2026-11-22: no pre-upgrade tweaks there.)
 
+## Wii / GameCube netplay (Dolphin NetPlay, phone to phone)
+
+Passed on the Fold (host) and the Nova (joiner): Double Dash and Mario Kart Wii races in sync with player 2 on the
+joiner (Classic Controller on Wii), the lower of the two internal resolutions, leave mid-race both ways, the background
+grace, the host's 60 s limit with no joiner, a quit while the joiner is still connecting, the host's save written back
+and the joiner's untouched, the Netplay sheet, a phone hotspot. Still owed:
+
+- [ ] A dump of another revision or region with the same file name: "different copy" on both sides, then the end dialog.
+- [ ] Two phones of other GPU families (Adreno against Mali or Xclipse): sync held only across two Adreno phones.
+- [ ] A Nunchuk or MotionPlus Wii game over netplay (motion goes in the synced Wiimote state, untested).
+- [ ] 3 and 4 players (the core maps players in order; the sheet and handshake are 2-player).
+- [ ] From review, not changed: a variable update mid-match would write above NetPlay's settings (the app locks options
+  in a session); a failed NetPlay boot falls into the normal run loop; the host map assumes the host is player 1.
+
 ## Dolphin (GameCube / Wii) multiplayer: untested
 
 GameCube and Wii pass with 2 controllers (Double Dash, NSMB Wii sideways). Still untested:

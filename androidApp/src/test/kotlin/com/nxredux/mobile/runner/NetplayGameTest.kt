@@ -108,6 +108,13 @@ class NetplayGameTest {
         assertEquals(emptyList<String>(), netplayFirstFrameNotices(joiner, "Snes9x", ownCopyFailed = false))
     }
 
+    @Test fun a_dolphin_joiner_is_told_its_progress_is_not_kept() {
+        val joiner = NetplaySession(NetplayRole.CLIENT, "10.0.0.1", "dolphin", "dolphin")
+        assertEquals(listOf(NetplayText.usingCopy("Dolphin")), netplayFirstFrameNotices(joiner, "Dolphin", ownCopyFailed = false))
+        val host = NetplaySession(NetplayRole.HOST, "10.0.0.2", "dolphin", "dolphin")
+        assertEquals(emptyList<String>(), netplayFirstFrameNotices(host, "Dolphin", ownCopyFailed = false))
+    }
+
     /** Records every engine call in order; [state] and [reason] are what status reports. */
     private class FakeEngine(var state: Int = LibretroNetplay.STATE_RUNNING, var reason: Int = LibretroNetplay.REASON_NONE) : LockstepEngine {
         val calls: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
