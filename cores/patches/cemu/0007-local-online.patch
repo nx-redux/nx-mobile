@@ -1,5 +1,5 @@
 diff --git a/src/Cafe/IOSU/legacy/iosu_act.cpp b/src/Cafe/IOSU/legacy/iosu_act.cpp
-index bd09d64..3fc3533 100644
+index bd09d64..6aa61ca 100644
 --- a/src/Cafe/IOSU/legacy/iosu_act.cpp
 +++ b/src/Cafe/IOSU/legacy/iosu_act.cpp
 @@ -1,3 +1,4 @@
@@ -22,7 +22,7 @@ index bd09d64..3fc3533 100644
  }
  
  void iosuAct_loadAccounts()
-@@ -558,6 +567,21 @@ namespace iosu
+@@ -558,6 +567,23 @@ namespace iosu
  			cemu_assert_debug(ActiveSettings::IsOnlineEnabled());
  			if (tokenLen != sizeof(NexToken))
  				return ACTResult_OutOfRange;
@@ -30,6 +30,8 @@ index bd09d64..3fc3533 100644
 +			{
 +				// the game going online: the first moment a server is needed
 +				const std::string host = NxLocalOnline::RequestHost();
++				if (host.empty()) // no server: the game fails its login at once instead of waiting out its own timeout
++					return nnResultStatus(NN_RESULT_MODULE_NN_ACT, NN_ERROR_CODE::ACT_UNKNOWN_SERVER_ERROR);
 +				const NxLocalOnline& local = NxLocalOnline::Get();
 +				NAPI::ACTNexToken token{};
 +				strncpy(token.token, "nxlocal", sizeof(token.token) - 1);
@@ -44,7 +46,7 @@ index bd09d64..3fc3533 100644
  
  			NAPI::AuthInfo authInfo;
  			NAPI::NAPI_MakeAuthInfoFromCurrentAccount(authInfo);
-@@ -589,6 +613,12 @@ namespace iosu
+@@ -589,6 +615,12 @@ namespace iosu
  			cemu_assert_debug(ActiveSettings::IsOnlineEnabled());
  			if (tokenLen < IndependentTokenMaxLength)
  				return ACTResult_OutOfRange;
@@ -199,10 +201,10 @@ index 92b0c85..007f3b2 100644
  	if (requestIsNonBlocking == false)
 diff --git a/src/Cemu/napi/NxLocalOnline.h b/src/Cemu/napi/NxLocalOnline.h
 new file mode 100644
-index 0000000..a24bf9b
+index 0000000..3d21b52
 --- /dev/null
 +++ b/src/Cemu/napi/NxLocalOnline.h
-@@ -0,0 +1,220 @@
+@@ -0,0 +1,233 @@
 +#pragma once
 +
 +#include "config/ActiveSettings.h"
@@ -217,7 +219,7 @@ index 0000000..a24bf9b
 +//   host=192.168.43.1   the game server's address, once known
 +//   port=60000          its authentication server port
 +//   pid=1001            this player's principal id, unique per device
-+//   noserver=1          the app has no server for this game: the game is told so at once
++//   noserver=1          the app has no server for this game now: the game is told so at once, and asked again later
 +// The NEX password is fixed: the local server accepts every player. The app writes the file without a host at launch:
 +// only when the game itself goes online (its game server's token, a lookup of a Nintendo host) does Cemu ask for one,
 +// with nx_local_online.want (also, without waiting, when the game brings its connection up: nn::ac Connect, since some
@@ -268,18 +270,26 @@ index 0000000..a24bf9b
 +	// Asks the app for a server when there is none yet, without waiting for it (the game brings its connection up).
 +	static void WantHost()
 +	{
-+		if (!Enabled() || !Get().host.empty() || Get().noServer)
++		if (!Enabled() || !Get().host.empty())
 +			return;
 +		cemuLog_log(LogType::Force, "NX local online: the game connects, asking for a server");
 +		Want();
 +	}
 +
-+	// The request: the game's title id, by which the app picks the server for it.
++	// The request: the game's title id, by which the app picks the server for it; renamed into place written whole.
 +	static void Want()
 +	{
-+		std::unique_ptr<FileStream> want(FileStream::createFile2(ActiveSettings::GetUserDataPath("nx_local_online.want")));
-+		if (want)
++		const fs::path path = ActiveSettings::GetUserDataPath("nx_local_online.want");
++		fs::path staged = path;
++		staged += ".tmp";
++		{
++			std::unique_ptr<FileStream> want(FileStream::createFile2(staged));
++			if (!want)
++				return;
 +			want->writeString(fmt::format("{:016x}\n", CafeSystem::GetForegroundTitleId()).c_str());
++		}
++		std::error_code ec;
++		fs::rename(staged, path, ec);
 +	}
 +
 +	// The server's address, asking the app for one when there is none yet (the game is going online): blocks until the
@@ -287,8 +297,13 @@ index 0000000..a24bf9b
 +	static std::string RequestHost()
 +	{
 +		std::string host = Get().host;
-+		if (!host.empty() || !Enabled() || Get().noServer)
++		if (!host.empty() || !Enabled())
 +			return host;
++		if (Get().noServer)
++		{
++			Want(); // asked again, without waiting: the network may be back, and the app answers either way
++			return host;
++		}
 +		static std::mutex s_request;
 +		std::lock_guard lock(s_request);
 +		cemuLog_log(LogType::Force, "NX local online: the game goes online, asking for a server");

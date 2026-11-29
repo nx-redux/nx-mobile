@@ -114,6 +114,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
@@ -880,7 +881,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             if (cfg.descriptor?.id == "cemu") {
                 withContext(Dispatchers.IO) { GraphicPacksImport.sync(File(biosDir, "customGraphicPacks")) }
                 // Before the core starts: the file Cemu reads, and the watch for the game going online.
-                val online = withContext(Dispatchers.IO) { WiiuLocalOnline.prepare(host.activity, biosDir, WiiuOptions.localOnline(frontendValues)) }
+                // not cancellable: a back-out mid-prepare still gets the watcher back to stop
+                val online = withContext(Dispatchers.IO + NonCancellable) { WiiuLocalOnline.prepare(host.activity, biosDir, WiiuOptions.localOnline(frontendValues)) }
                 if (destroyed) online?.stop() else wiiuOnline = online
             }
             // An archive is unpacked into the cache first; the core gets the inner file by real path, and everything keyed by

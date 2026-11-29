@@ -148,11 +148,11 @@ class PrudpServer(
             val dp = DatagramPacket(buf, buf.size)
             try { socket.receive(dp) } catch (e: Exception) { if (running) log.e(name, "receive: $e"); continue }
             val from = InetSocketAddress(dp.address, dp.port)
-            val packets = try { PrudpPacket.decodeAll(dp.data, dp.length) } catch (e: Exception) {
+            val packets = try { PrudpPacket.decodeAll(dp.data, dp.length) } catch (e: Throwable) {
                 log.w(name, "undecodable datagram from $from (${dp.length} bytes): $e"); continue
             }
             synchronized(lock) {
-                for (p in packets) try { handle(from, p) } catch (e: Exception) { log.e(name, "handling $p from $from: $e\n${e.stackTraceToString()}") }
+                for (p in packets) try { handle(from, p) } catch (e: Throwable) { log.e(name, "handling $p from $from: $e\n${e.stackTraceToString()}") }
             }
         }
     }
@@ -232,6 +232,7 @@ class PrudpServer(
             val next = c.early.remove(c.expectedSeq) ?: break
             c.expectedSeq = (c.expectedSeq + 1) and 0xFFFF
             c.fragments.write(c.rc4In!!.crypt(next.payload))
+            if (c.fragments.size() > MAX_MESSAGE) { c.fragments.reset(); throw IllegalStateException("message over $MAX_MESSAGE bytes") }
             if ((next.fragmentId ?: 0) == 0) {
                 val message = c.fragments.toByteArray()
                 c.fragments.reset()
@@ -297,3 +298,6 @@ class PrudpServer(
 
     fun connections(): Collection<PrudpConnection> = connections.values
 }
+
+/** The largest RMC message a client may send in fragments: a game's are a few kilobytes; more is a broken or hostile peer. */
+internal const val MAX_MESSAGE = 256 * 1024

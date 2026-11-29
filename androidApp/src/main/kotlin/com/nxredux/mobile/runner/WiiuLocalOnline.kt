@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
 import com.nxredux.mobile.lowLatencyWifiLock
 import com.nxredux.mobile.nexlocal.GameServerConfig
+import com.nxredux.mobile.netplay.OwnNetworks
 import com.nxredux.mobile.netplay.WifiNetworks
 import com.nxredux.mobile.nexlocal.LocalOnline
 import com.nxredux.mobile.nexlocal.Log
@@ -41,7 +42,10 @@ internal class WiiuLocalOnline private constructor(private val context: Context,
     private fun watch() {
         while (running) {
             if (want.exists()) {
-                val title = runCatching { want.readText().trim().toULong(16).toLong() }.getOrNull()
+                val text = runCatching { want.readText().trim() }.getOrDefault("")
+                // Cemu renames it into place written, but a half-written one waits for the next look
+                if (text.isEmpty()) { try { Thread.sleep(POLL_MS) } catch (_: InterruptedException) { return }; continue }
+                val title = text.toULongOrNull(16)?.toLong()
                 want.delete()
                 when {
                     online != null -> {}
@@ -56,30 +60,46 @@ internal class WiiuLocalOnline private constructor(private val context: Context,
         }
     }
 
-    /** The game [title] asked for a server: follow the one serving on the Wi-Fi, or serve its own. Blocks for the election. */
+    /**
+     * The game [title] asked for a server: follow the one serving on the Wi-Fi, or serve its own; "no server" when there is
+     * no network or nothing could serve, so the game is told at once. Blocks for the election.
+     */
     private fun elect(title: Long) {
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val link = WifiNetworks.address(cm)
-        val self = link?.address?.hostAddress
-        val broadcast = WifiNetworks.broadcast(link)
-        if (self == null || broadcast == null) return NxLog.i(TAG, "the game went online without Wi-Fi: no server")
+        // a phone running its own hotspot is on no Wi-Fi network: it serves the hotspot's
+        val own = if (link == null) OwnNetworks.address(cm) else null
+        val self = link?.address?.hostAddress ?: own?.first?.hostAddress
+        val broadcast = WifiNetworks.broadcast(link) ?: own?.second
+        if (self == null || broadcast == null) {
+            NxLog.i(TAG, "the game went online with no Wi-Fi or hotspot: no server")
+            return write(null, noServer = true)
+        }
         val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
         lock = runCatching { wifi?.createMulticastLock("nx-wiiu-online")?.apply { setReferenceCounted(false); acquire() } }.getOrNull()
         wifiLock = runCatching { lowLatencyWifiLock(context, "nx-wiiu-online")?.apply { setReferenceCounted(false); acquire() } }.getOrNull()
-        runCatching {
-            online = LocalOnline(self, broadcast, pid.toLong(), log, onHost = { write(it) }, onIdle = ::idle,
-                server = { host -> LocalOnline.Serving.of(GameServerConfig.forTitle(title, host)!!, log) }).also { it.start() }
-        }.onFailure {
-            NxLog.w(TAG, "local online did not start", it)
-            releaseLock()
+        val started = runCatching {
+            val o = LocalOnline(self, broadcast, pid.toLong(), log, onHost = { write(it) }, onIdle = ::idle,
+                server = { host -> LocalOnline.Serving.of(GameServerConfig.forTitle(title, host)!!, log) })
+            online = o
+            o.start()
+        }.onFailure { NxLog.w(TAG, "local online did not start", it) }.getOrNull()
+        when {
+            !running -> stop()   // the game ended during the election
+            started == null -> {
+                online?.let { runCatching { it.stop() } }
+                online = null
+                releaseLock()
+                write(null, noServer = true)
+            }
         }
     }
 
     /** The server stopped unused: back to waiting for the game to ask, with no host. */
     private fun idle() {
-        online = null
         releaseLock()
         write(null)
+        online = null   // last: a new request may elect once this is null
     }
 
     fun stop() {

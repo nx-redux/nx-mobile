@@ -3,7 +3,8 @@
 # cover screen): install the dev APK (md5-checked), restart Mario Kart 8 on both, drive each into Online - One Player >
 # (MODE: 0 Worldwide, 1 Regional) (host first), wait, then save screenshots and both Cemu logs. Local Online must be on
 # in both phones' Wii U settings; one of them serves (the app's election). Mario Kart 8 keeps the last online row it
-# was on, so MODE counts from there.
+# was on, so MODE counts from there. The screen probes read the TV: Big Screen = TV for the game on both phones (SWAP
+# once in the game; until picked, one display shows the GamePad).
 #   wiiu_local_online.sh <out dir> [--no-install]
 set -euo pipefail
 OUT=${1:?out dir}; shift || true

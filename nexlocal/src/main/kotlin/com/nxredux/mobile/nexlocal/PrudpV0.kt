@@ -104,7 +104,7 @@ class PrudpV0Server(
             val from = InetSocketAddress(dp.address, dp.port)
             val p = decode(dp.data, dp.length) ?: run { log.w(name, "bad V0 packet from $from (${dp.length} bytes)"); continue }
             synchronized(lock) {
-                try { handle(from, p) } catch (e: Exception) { log.e(name, "handling from $from: $e\n${e.stackTraceToString()}") }
+                try { handle(from, p) } catch (e: Throwable) { log.e(name, "handling from $from: $e\n${e.stackTraceToString()}") }
             }
         }
     }
@@ -181,6 +181,7 @@ class PrudpV0Server(
             val (frag, payload) = c.earlyV0.remove(c.expectedSeq) ?: break
             c.expectedSeq = (c.expectedSeq + 1) and 0xFFFF
             c.fragments.write(c.rc4In!!.crypt(payload))
+            if (c.fragments.size() > MAX_MESSAGE) { c.fragments.reset(); throw IllegalStateException("message over $MAX_MESSAGE bytes") }
             if (frag == 0) {
                 val message = c.fragments.toByteArray()
                 c.fragments.reset()

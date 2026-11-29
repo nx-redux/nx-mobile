@@ -73,7 +73,12 @@ class NexReader(private val data: ByteArray, private var pos: Int = 0, private v
     fun qbuffer(): ByteArray = bytes(u16())
     fun pid(): Int = u32()
 
-    fun <T> list(each: NexReader.() -> T): List<T> = List(u32()) { each() }
+    /** A count the message cannot hold (every item takes a byte at least) is refused before anything is allocated. */
+    fun <T> list(each: NexReader.() -> T): List<T> {
+        val n = u32()
+        require(n in 0..remaining) { "list of $n items in $remaining bytes" }
+        return List(n) { each() }
+    }
 
     /** A structure: [body] reads its fields from a reader bounded by its length; fields it leaves unread are skipped. */
     fun <T> struct(body: NexReader.(version: Int) -> T): T {

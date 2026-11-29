@@ -116,6 +116,15 @@ class WiiuOptionsTest {
         assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(mapOf(NdsOptions.BIG_SCREEN to "top")).big)
     }
 
+    @Test fun big_screen_unpicked_is_left_out_so_a_second_display_gets_the_tv() {
+        // as the app resolves a game's values: an unpicked Big Screen is not filled in with the row's default
+        val resolved = FrontendOptions.fromConfig(emptyMap(), "WIIU")
+        assertFalse(BIG_SCREEN in resolved)
+        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(resolved).big)
+        assertEquals(NdsScreen.TOP, WiiuOptions.settings(resolved, secondDisplay = true).big)
+        assertEquals("top", FrontendOptions.fromConfig(mapOf(BIG_SCREEN to "top"), "WIIU")[BIG_SCREEN])
+    }
+
     @Test fun swap_flips_the_big_screen() {
         assertEquals(BIG_SCREEN to "top", WiiuOptions.swapBigScreen(emptyMap()))
         assertEquals(BIG_SCREEN to "bottom", WiiuOptions.swapBigScreen(emptyMap(), secondDisplay = true))

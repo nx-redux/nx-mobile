@@ -34,9 +34,10 @@ class LocalOnlineTest {
     }
 
     // Both on one machine: distinct addresses as names, each on its own port announcing to the other's over the loopback.
-    private fun device(name: String, id: Long, port: Int, other: Int, servers: MutableList<FakeServer>, hosts: MutableList<String>) =
+    private fun device(name: String, id: Long, port: Int, other: Int, servers: MutableList<FakeServer>, hosts: MutableList<String>, listenMs: Long = 300) =
         LocalOnline(name, InetAddress.getLoopbackAddress(), id, Log(verbose = false), { synchronized(hosts) { hosts += it } },
-            server = { FakeServer().also { servers += it } }, port = port, announcePort = other, listenMs = 300).also { running += it }
+            server = { FakeServer().also { synchronized(servers) { servers += it } } }, port = port, announcePort = other,
+            listenMs = listenMs, listenJitterMs = 0).also { running += it }
 
     @Test fun secondDeviceFollowsTheFirst() {
         val s1 = ArrayList<FakeServer>(); val h1 = ArrayList<String>()
@@ -53,17 +54,16 @@ class LocalOnlineTest {
         // Both serve at once (neither heard the other while listening); they settle on one of them.
         val s1 = ArrayList<FakeServer>(); val h1 = ArrayList<String>()
         val s2 = ArrayList<FakeServer>(); val h2 = ArrayList<String>()
-        val first = device("10.0.0.1", 1, 61198, 61199, s1, h1)
-        val second = device("10.0.0.2", 2, 61199, 61198, s2, h2)
-        val t1 = Thread { first.start() }.apply { start() }
-        Thread.sleep(150)   // the second starts serving a little later
-        val t2 = Thread { second.start() }.apply { start() }
-        t1.join(); t2.join()
+        // no listening at all: both serve before either can hear the other
+        val first = device("10.0.0.1", 1, 61198, 61199, s1, h1, listenMs = 0)
+        val second = device("10.0.0.2", 2, 61199, 61198, s2, h2, listenMs = 0)
+        first.start(); second.start()
+        assertEquals(1, s1.size); assertEquals(1, s2.size)
         val deadline = System.currentTimeMillis() + 5000
         while (System.currentTimeMillis() < deadline && first.host != second.host) Thread.sleep(100)
         assertEquals(first.host, second.host, "one device serves both")
         val loser = if (first.host == "10.0.0.1") s2 else s1
-        assertTrue(loser.all { it.stopped }, "the other stopped its server")
+        assertTrue(loser.isNotEmpty() && loser.all { it.stopped }, "the other stopped its server")
     }
 
     @Test fun idleServerStops() {
@@ -85,5 +85,24 @@ class LocalOnlineTest {
         assertTrue(GameServerConfig.supports(0x000500001010EB00L), "Mario Kart 8 (Japan)")
         assertTrue(!GameServerConfig.supports(0x0005000010101C00L), "another game")
         assertEquals("25dbf96a", GameServerConfig.forTitle(0x000500001010EC00L, "1.2.3.4")?.accessKey)
+    }
+
+    @Test fun aServerThatCannotStartIsNotReportedAsServing() {
+        val hosts = ArrayList<String>()
+        val o = LocalOnline("10.0.0.1", InetAddress.getLoopbackAddress(), 1, Log(verbose = false), { hosts += it },
+            server = { throw java.net.BindException("taken") }, port = 61398, announcePort = 61399, listenMs = 0, listenJitterMs = 0)
+            .also { running += it }
+        assertNull(o.start(), "no server, none heard")
+        assertTrue(hosts.isEmpty(), "the game is not pointed at it")
+    }
+
+    @Test fun stoppedWhileListeningServesNothing() {
+        val servers = ArrayList<FakeServer>()
+        val o = LocalOnline("10.0.0.1", InetAddress.getLoopbackAddress(), 1, Log(verbose = false), {},
+            server = { FakeServer().also { servers += it } }, port = 61498, announcePort = 61499, listenMs = 2000, listenJitterMs = 0)
+        val t = Thread { o.start() }.apply { start() }
+        Thread.sleep(200)
+        o.stop(); t.join(3000)
+        assertTrue(servers.isEmpty(), "no server after the stop")
     }
 }

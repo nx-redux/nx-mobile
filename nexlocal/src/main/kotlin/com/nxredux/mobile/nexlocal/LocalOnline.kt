@@ -60,9 +60,12 @@ class LocalOnline(
     /** Where announcements go: [port] on the broadcast address, another port only in tests (two on one machine). */
     private val announcePort: Int = port,
     private val listenMs: Long = 2000,
+    /** Up to this much more listening, at random: two devices starting together rarely both serve. */
+    private val listenJitterMs: Long = 1000,
     private val idleMs: Long = 2 * 60_000L,
     private val onIdle: () -> Unit = {},
-    private val now: () -> Long = System::currentTimeMillis,
+    /** A steady clock: a wall-clock change (network time) must not end a server's idle time or skew the election. */
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     /** A running server: [players] for the announcement, [stop] when another device takes over. */
     interface Serving {
@@ -76,8 +79,8 @@ class LocalOnline(
             fun of(config: GameServerConfig, log: Log): Serving {
                 val host = config.host
                 val game = GameServer(config, log)
-                val nat = NatCheck(host, log)
-                val friends = FriendsServer(host, log)
+                val nat = runCatching { NatCheck(host, log) }.onFailure { game.stop() }.getOrThrow()
+                val friends = runCatching { FriendsServer(host, log) }.onFailure { game.stop(); nat.stop() }.getOrThrow()
                 game.start(); nat.start(); friends.start()
                 return object : Serving {
                     // logged in to either: a game in the friends server only still uses this one
@@ -98,27 +101,33 @@ class LocalOnline(
     private var serving: Serving? = null
     private var startedAt = 0L
     private var lastBusy = 0L
+    /** When serving last failed (a port taken): tried again only after [RETRY_MS]. */
+    private var serveFailedAt = Long.MIN_VALUE / 2
     @Volatile private var running = true
     @Volatile var host: String? = null
         private set
     private var thread: Thread? = null
 
-    /** Listens, then follows the best serving device or serves; returns the address the game is to reach. Blocking. */
-    fun start(): String {
-        val until = now() + listenMs + Random.nextLong(1000)
-        while (now() < until) receive()
+    /**
+     * Listens, then follows the best serving device or serves; the address the game is to reach, or null when this
+     * device could not serve and none other does (or [stop] came meanwhile). Blocking.
+     */
+    fun start(): String? {
+        val until = now() + listenMs + (if (listenJitterMs > 0) Random.nextLong(listenJitterMs) else 0)
+        while (running && now() < until) receive()
+        if (!running) return null
         val found = alive()
         if (found != null) follow(found.address) else serve()
         thread = Thread({ loop() }, "nexlocal-election").apply { isDaemon = true; start() }
-        return host!!
+        return host
     }
 
     fun stop() {
         running = false
+        socket.close()   // ends a receive in progress
         thread?.join(1000)
         serving?.stop()
         serving = null
-        socket.close()
     }
 
     private fun loop() {
@@ -149,10 +158,11 @@ class LocalOnline(
                     serving?.stop(); serving = null
                     follow(best.address)
                 }
-                mine == null && best == null -> {
+                mine == null && best == null && host != null -> {
                     log.i("online", "$host stopped serving: serving here")
                     serve()
                 }
+                mine == null && best == null && t - serveFailedAt >= RETRY_MS -> serve()
                 mine == null && best != null && best.address != host -> follow(best.address)
             }
         }
@@ -174,6 +184,7 @@ class LocalOnline(
             return
         } catch (e: Exception) {
             if (running) log.w("online", "listening failed: ${e.message}")
+            if (running) Thread.sleep(250)   // a socket that keeps failing must not spin
             return
         }
         val a = HostAnnounce.decode(p.data, p.length) ?: return
@@ -188,9 +199,16 @@ class LocalOnline(
     }
 
     private fun serve() {
+        if (!running) return
         startedAt = now()
         lastBusy = startedAt
         serving = runCatching { server(self) }.onFailure { log.e("online", "the server did not start: ${it.message}") }.getOrNull()
+        if (serving == null) {
+            serveFailedAt = startedAt
+            if (host == self) host = null
+            return
+        }
+        if (!running) { serving?.stop(); serving = null; return }   // a stop came while it started
         log.i("online", "serving at $self")
         host = self
         onHost(self)
@@ -201,5 +219,6 @@ class LocalOnline(
         const val ANNOUNCE_MS = 1000L
         /** Silence after which a serving device counts as gone: announcements get lost on a busy or power-saving Wi-Fi. */
         const val LOST_MS = 10_000L
+        const val RETRY_MS = 5_000L
     }
 }

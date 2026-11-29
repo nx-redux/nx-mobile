@@ -21,6 +21,9 @@ object WiiuOptions {
 
     val LAYOUT_KEYS: Set<String> = setOf(LAYOUT_PORTRAIT, LAYOUT_PORTRAIT_CONTROLLER, LAYOUT_LANDSCAPE)
 
+    /** The rows left out until picked ([FrontendOptions.NO_PICK_KEYS]): the layouts, and Big Screen, whose default depends on a second display ([settings]). */
+    val NO_PICK_KEYS: Set<String> = LAYOUT_KEYS + BIG_SCREEN
+
     fun appliesTo(tag: String): Boolean = tag.trim().uppercase() == "WIIU"
 
     /** Before a pick, the skin's sideways glass: the TV alone, as everywhere ([defaultLayout]). */

@@ -28,6 +28,22 @@ internal object OwnNetworks {
             .distinct().take(MAX).toList()
     }
 
+    /** This phone's own address on the first network it serves (its hotspot) and that network's broadcast; null: none. */
+    @Suppress("DEPRECATION")
+    fun address(cm: ConnectivityManager?): Pair<Inet4Address, java.net.InetAddress>? {
+        cm ?: return null
+        val onNetworks = cm.allNetworks.mapNotNull { runCatching { cm.getLinkProperties(it)?.interfaceName }.getOrNull() }.toSet()
+        val interfaces = runCatching { NetworkInterface.getNetworkInterfaces()?.toList() }.getOrNull() ?: return null
+        return interfaces.asSequence()
+            .filter { it.name !in onNetworks && runCatching { it.isUp && !it.isLoopback && !it.isPointToPoint }.getOrDefault(false) }
+            .flatMap { it.interfaceAddresses.asSequence() }
+            .firstNotNullOfOrNull { a ->
+                val ip = a.address as? Inet4Address ?: return@firstNotNullOfOrNull null
+                val broadcast = a.broadcast ?: return@firstNotNullOfOrNull null
+                if (subnet(ip.address, a.networkPrefixLength.toInt()) == null) null else ip to broadcast
+            }
+    }
+
     /** [address]'s network as broadcast address and mask, host order; null for a prefix no hotspot hands out. */
     fun subnet(address: ByteArray, prefix: Int): Subnet? {
         if (address.size != 4 || prefix !in 8..30) return null
