@@ -192,4 +192,12 @@ class WiiuOptionsTest {
         for (screen in listOf(ScreenClass.STUBBY_PHONE, ScreenClass.WIDE_TABLET, ScreenClass.NEAR_SQUARE_TABLET))
             assertEquals(setOf(LAYOUT_PORTRAIT, LAYOUT_LANDSCAPE), WiiuOptions.lockedLayoutRows(true, screen), "$screen")
     }
+
+    @Test fun localOnlineIsOffUntilTurnedOnAndListedUnderMultiplayer() {
+        assertEquals("off", WiiuOptions.localOnlineRow.default)
+        assertEquals(false, WiiuOptions.localOnline(emptyMap()))
+        assertEquals(true, WiiuOptions.localOnline(mapOf(WiiuOptions.LOCAL_ONLINE to "on")))
+        assertTrue(WiiuOptions.localOnlineRow in ConsoleSettings.tableFor("WIIU"))
+        assertEquals(OptionGroup.MULTIPLAYER, OptionGroup.of(WiiuOptions.LOCAL_ONLINE))
+    }
 }

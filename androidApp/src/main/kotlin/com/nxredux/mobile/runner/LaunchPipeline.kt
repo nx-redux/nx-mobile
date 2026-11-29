@@ -879,8 +879,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             withContext(Dispatchers.IO) { BiosImport.sync(host.activity, cfg.home, BiosFolders.forTag(cfg.tag), biosDir, biosNames) }
             if (cfg.descriptor?.id == "cemu") {
                 withContext(Dispatchers.IO) { GraphicPacksImport.sync(File(biosDir, "customGraphicPacks")) }
-                // Before the core starts: Cemu takes the server address from the file the election writes.
-                val online = withContext(Dispatchers.IO) { WiiuLocalOnline.start(host.activity, biosDir) }
+                // Before the core starts: the file Cemu reads, and the watch for the game going online.
+                val online = withContext(Dispatchers.IO) { WiiuLocalOnline.prepare(host.activity, biosDir, WiiuOptions.localOnline(frontendValues)) }
                 if (destroyed) online?.stop() else wiiuOnline = online
             }
             // An archive is unpacked into the cache first; the core gets the inner file by real path, and everything keyed by

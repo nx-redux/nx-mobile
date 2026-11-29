@@ -65,4 +65,17 @@ class LocalOnlineTest {
         val loser = if (first.host == "10.0.0.1") s2 else s1
         assertTrue(loser.all { it.stopped }, "the other stopped its server")
     }
+
+    @Test fun idleServerStops() {
+        val servers = ArrayList<FakeServer>()
+        val idle = java.util.concurrent.atomic.AtomicBoolean(false)
+        val o = LocalOnline("10.0.0.1", InetAddress.getLoopbackAddress(), 1, Log(verbose = false), {},
+            server = { FakeServer().also { servers += it } }, port = 61298, announcePort = 61299, listenMs = 100,
+            idleMs = 500, onIdle = { idle.set(true) }).also { running += it }
+        o.start()
+        val deadline = System.currentTimeMillis() + 3000
+        while (System.currentTimeMillis() < deadline && !idle.get()) Thread.sleep(50)
+        assertTrue(idle.get(), "told")
+        assertTrue(servers.single().stopped, "the server stopped")
+    }
 }

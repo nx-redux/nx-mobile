@@ -66,6 +66,25 @@ object WiiuOptions {
         ),
     )
 
+    /**
+     * Local Online (default off): a game's online mode plays with other NX Redux devices on the same Wi-Fi, on a server
+     * one of them runs. Nothing starts until the game goes online. Applies from the next start.
+     */
+    const val LOCAL_ONLINE = "nx_wiiu_local_online"
+    const val LOCAL_ONLINE_ON = "on"
+    const val LOCAL_ONLINE_OFF = "off"
+
+    val localOnlineRow = FrontendOption(
+        LOCAL_ONLINE, "Local Online", listOf(LOCAL_ONLINE_ON, LOCAL_ONLINE_OFF), LOCAL_ONLINE_OFF,
+        "A game's online mode plays with other NX Redux\ndevices on the same Wi-Fi: start the game on each\ndevice and go online in it. The first device to go\n" +
+            "online runs the server for the others.\nNothing is sent until the game goes online.\nApplies the next time you start the game.\n" +
+            "Turn it off on a network you share with people\nyou don't want to play with.",
+        brief = "Online play with nearby devices",
+        visual = false, valueLabels = listOf("On", "Off"),
+    )
+
+    fun localOnline(values: Map<String, String>): Boolean = values[LOCAL_ONLINE] == LOCAL_ONLINE_ON
+
     val motionRow = FrontendOption(
         MOTION, "Motion Controls", listOf(MOTION_ON, MOTION_OFF), MOTION_ON,
         "Tilt and turn the phone to move the GamePad,\nfor games that steer or aim with its gyroscope.",

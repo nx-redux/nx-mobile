@@ -1,5 +1,5 @@
 diff --git a/src/Cafe/IOSU/legacy/iosu_act.cpp b/src/Cafe/IOSU/legacy/iosu_act.cpp
-index bd09d64..0d52d50 100644
+index bd09d64..8855627 100644
 --- a/src/Cafe/IOSU/legacy/iosu_act.cpp
 +++ b/src/Cafe/IOSU/legacy/iosu_act.cpp
 @@ -1,3 +1,4 @@
@@ -22,26 +22,28 @@ index bd09d64..0d52d50 100644
  }
  
  void iosuAct_loadAccounts()
-@@ -558,6 +567,18 @@ namespace iosu
+@@ -558,6 +567,20 @@ namespace iosu
  			cemu_assert_debug(ActiveSettings::IsOnlineEnabled());
  			if (tokenLen != sizeof(NexToken))
  				return ACTResult_OutOfRange;
 +			if (NxLocalOnline::Enabled())
 +			{
++				// the game going online: the first moment a server is needed
++				const std::string host = NxLocalOnline::RequestHost();
 +				const NxLocalOnline& local = NxLocalOnline::Get();
 +				NAPI::ACTNexToken token{};
 +				strncpy(token.token, "nxlocal", sizeof(token.token) - 1);
 +				strncpy(token.nexPassword, NxLocalOnline::kPassword, sizeof(token.nexPassword) - 1);
-+				strncpy(token.host, local.host.c_str(), sizeof(token.host) - 1);
++				strncpy(token.host, host.c_str(), sizeof(token.host) - 1);
 +				token.port = local.port;
 +				memcpy(tokenOut, &token, sizeof(NexToken));
-+				cemuLog_log(LogType::Force, "NX local online: NEX token for game server {:08x} -> {}:{}", serverId, local.host, local.port);
++				cemuLog_log(LogType::Force, "NX local online: NEX token for game server {:08x} -> {}:{}", serverId, host, local.port);
 +				return ACTResult_Ok;
 +			}
  
  			NAPI::AuthInfo authInfo;
  			NAPI::NAPI_MakeAuthInfoFromCurrentAccount(authInfo);
-@@ -589,6 +610,12 @@ namespace iosu
+@@ -589,6 +612,12 @@ namespace iosu
  			cemu_assert_debug(ActiveSettings::IsOnlineEnabled());
  			if (tokenLen < IndependentTokenMaxLength)
  				return ACTResult_OutOfRange;
@@ -248,10 +250,10 @@ index 92b0c85..1deded3 100644
  	}
 diff --git a/src/Cemu/napi/NxLocalOnline.h b/src/Cemu/napi/NxLocalOnline.h
 new file mode 100644
-index 0000000..b11ce79
+index 0000000..bba655f
 --- /dev/null
 +++ b/src/Cemu/napi/NxLocalOnline.h
-@@ -0,0 +1,294 @@
+@@ -0,0 +1,322 @@
 +#pragma once
 +
 +#include "config/ActiveSettings.h"
@@ -264,11 +266,13 @@ index 0000000..b11ce79
 +// Online play against a game server on the local network (a phone running NX Redux),
 +// in place of an account server, console files and a friends server. Turned on by
 +// <user data>/nx_local_online.txt, lines of key=value:
-+//   host=192.168.43.1   the game server's address
++//   host=192.168.43.1   the game server's address, once known
 +//   port=60000          its authentication server port
 +//   pid=1001            this player's principal id, unique per device
-+// The NEX password is fixed: the local server accepts every player. The app rewrites the file when another device on the
-+// Wi-Fi takes over serving, so it is read again whenever it changed (looked at once a second at most).
++// The NEX password is fixed: the local server accepts every player. The app writes the file without a host at launch:
++// only when the game itself goes online (its game server's token, a lookup of a Nintendo host) does Cemu ask for one,
++// with nx_local_online.want, and the app finds or starts a server and writes it in. The app rewrites the file when
++// another device on the Wi-Fi takes over serving, so it is read again whenever it changed.
 +struct NxLocalOnline
 +{
 +	static constexpr const char* kPassword = "nxredux-local";
@@ -281,7 +285,7 @@ index 0000000..b11ce79
 +	uint16 port = 60000;
 +	uint32 pid = 0;
 +
-+	static NxLocalOnline Get()
++	static NxLocalOnline Get(bool force = false)
 +	{
 +		static std::mutex s_lock;
 +		static NxLocalOnline s_config;
@@ -290,7 +294,7 @@ index 0000000..b11ce79
 +		static fs::file_time_type s_stamp;
 +		std::lock_guard lock(s_lock);
 +		const auto now = std::chrono::steady_clock::now();
-+		if (!s_loaded || now - s_checked >= std::chrono::seconds(1))
++		if (!s_loaded || force || now - s_checked >= std::chrono::seconds(1))
 +		{
 +			s_checked = now;
 +			std::error_code ec;
@@ -308,6 +312,28 @@ index 0000000..b11ce79
 +	}
 +
 +	static bool Enabled() { return Get().enabled; }
++
++	// The server's address, asking the app for one when there is none yet (the game is going online): blocks until the
++	// app has found or started a server, a few seconds at most; empty when there is none (no Wi-Fi).
++	static std::string RequestHost()
++	{
++		std::string host = Get().host;
++		if (!host.empty() || !Enabled())
++			return host;
++		static std::mutex s_request;
++		std::lock_guard lock(s_request);
++		cemuLog_log(LogType::Force, "NX local online: the game goes online, asking for a server");
++		std::unique_ptr<FileStream> want(FileStream::createFile2(ActiveSettings::GetUserDataPath("nx_local_online.want")));
++		want.reset();
++		for (int i = 0; i < 50 && host.empty(); i++)
++		{
++			std::this_thread::sleep_for(std::chrono::milliseconds(200));
++			host = Get(true).host;
++		}
++		if (host.empty())
++			cemuLog_log(LogType::Force, "NX local online: no server");
++		return host;
++	}
 +
 +	// Nintendo's hosts answer from the local game server. The NAT check needs its two servers (nncs1, nncs2) at two
 +	// different addresses, so nncs2 gets a made-up one that the sockets below send to the server on other ports.
@@ -329,7 +355,7 @@ index 0000000..b11ce79
 +			return kNncs2Address;
 +		// the caller keeps the pointer: a copy of this thread's own, which a reload doesn't free
 +		thread_local std::string s_host;
-+		s_host = Get().host;
++		s_host = RequestHost();
 +		return s_host.c_str();
 +	}
 +
@@ -362,16 +388,20 @@ index 0000000..b11ce79
 +
 +	static const uint8* HostIp()
 +	{
-+		static uint8 ip[4] = {};
-+		static bool parsed = false;
-+		if (!parsed)
++		// the server's address as bytes, parsed again when it changes (another device took over)
++		thread_local uint8 ip[4] = {};
++		thread_local std::string parsedHost;
++		const std::string host = Get().host;
++		if (host != parsedHost)
 +		{
++			parsedHost = host;
 +			unsigned a = 0, b = 0, c = 0, d = 0;
-+			if (sscanf(Get().host.c_str(), "%u.%u.%u.%u", &a, &b, &c, &d) == 4)
++			if (sscanf(host.c_str(), "%u.%u.%u.%u", &a, &b, &c, &d) == 4)
 +			{
 +				ip[0] = (uint8)a; ip[1] = (uint8)b; ip[2] = (uint8)c; ip[3] = (uint8)d;
 +			}
-+			parsed = true;
++			else
++				memset(ip, 0, sizeof(ip));
 +		}
 +		return ip;
 +	}
@@ -541,13 +571,13 @@ index 0000000..b11ce79
 +			else if (key == "pid")
 +				config.pid = (uint32)std::strtoul(value.c_str(), nullptr, 10);
 +		}
-+		config.enabled = !config.host.empty() && config.host.size() < 16 && config.pid != 0;
++		config.enabled = config.pid != 0 && config.host.size() < 16;
 +		cemuLog_log(LogType::Force, "NX local online: {} (host {}:{}, pid {})", config.enabled ? "on" : "off", config.host, config.port, config.pid);
 +		return config;
 +	}
 +};
 diff --git a/src/Cemu/napi/napi_act.cpp b/src/Cemu/napi/napi_act.cpp
-index 80f5d7b..b106ea1 100644
+index 80f5d7b..9f07436 100644
 --- a/src/Cemu/napi/napi_act.cpp
 +++ b/src/Cemu/napi/napi_act.cpp
 @@ -1,3 +1,4 @@
@@ -555,7 +585,7 @@ index 80f5d7b..b106ea1 100644
  #include "Common/precompiled.h"
  #include "Cafe/Account/Account.h"
  #include "Cemu/ncrypto/ncrypto.h"
-@@ -277,6 +278,18 @@ namespace NAPI
+@@ -277,6 +278,19 @@ namespace NAPI
  	ACTGetNexTokenResult ACT_GetNexToken_WithCache(AuthInfo& authInfo, uint64 titleId, uint16 titleVersion, uint32 serverId)
  	{
  		ACTGetNexTokenResult result{};
@@ -565,7 +595,8 @@ index 80f5d7b..b106ea1 100644
 +			const NxLocalOnline& local = NxLocalOnline::Get();
 +			strncpy(result.nexToken.token, "nxlocal", sizeof(result.nexToken.token) - 1);
 +			strncpy(result.nexToken.nexPassword, NxLocalOnline::kPassword, sizeof(result.nexToken.nexPassword) - 1);
-+			strncpy(result.nexToken.host, local.host.c_str(), sizeof(result.nexToken.host) - 1);
++			// at boot there is no server yet: the friends client logs in once there is one (nexFriends.cpp)
++			strncpy(result.nexToken.host, local.host.empty() ? "127.0.0.1" : local.host.c_str(), sizeof(result.nexToken.host) - 1);
 +			result.nexToken.port = serverId == NxLocalOnline::kFriendsServerId ? local.port + NxLocalOnline::kFriendsPortOffset : local.port;
 +			result.apiError = NAPI_RESULT::SUCCESS;
 +			cemuLog_log(LogType::Force, "NX local online: NEX token for server {:08x} -> {}:{}", serverId, local.host, (uint16)result.nexToken.port);
@@ -575,7 +606,7 @@ index 80f5d7b..b106ea1 100644
  		g_nexTokenCacheMtx.lock();
  		for (auto& itr : g_nexTokenCache)
 diff --git a/src/Cemu/nex/nexFriends.cpp b/src/Cemu/nex/nexFriends.cpp
-index a74a775..d0e95b7 100644
+index a74a775..be5f9b9 100644
 --- a/src/Cemu/nex/nexFriends.cpp
 +++ b/src/Cemu/nex/nexFriends.cpp
 @@ -4,6 +4,7 @@
@@ -586,14 +617,20 @@ index a74a775..d0e95b7 100644
  
  static const int NOTIFICATION_SRV_FRIEND_OFFLINE = 0x0A; // the opposite event (friend online) is notified via _PRESENCE_CHANGE
  static const int NOTIFICATION_SRV_FRIEND_PRESENCE_CHANGE = 0x18;
-@@ -255,6 +256,17 @@ void NexFriends::initiateLogin()
+@@ -255,6 +256,23 @@ void NexFriends::initiateLogin()
  	std::unique_lock loginLock(mtx_login);
  	this->lastLoginAttemptTime = prudpGetMSTimestamp();
  	this->loginInProcess = true;
-+	// local online: another device on the Wi-Fi may serve now than when the session was made
++	// local online: no attempt until the game went online and a server is known (none counts as failed); then the device
++	// serving now, which may be another than when the session was made
 +	if (NxLocalOnline::Enabled())
 +	{
 +		const NxLocalOnline local = NxLocalOnline::Get();
++		if (local.host.empty())
++		{
++			this->loginInProcess = false;
++			return;
++		}
 +		uint32 a, b, c, d;
 +		if (sscanf(local.host.c_str(), "%u.%u.%u.%u", &a, &b, &c, &d) == 4)
 +		{

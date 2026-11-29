@@ -46,7 +46,8 @@ object HostElection {
  * listens for a serving device for [listenMs] (plus a random part, so two devices starting together rarely both serve);
  * hearing one, it follows it, else it serves itself, announcing on [broadcast]. While running it keeps watching: a
  * serving device that hears a better one ([HostElection]) stops and follows it, and a follower whose server is gone
- * looks again. [onHost] gets the address the game is to reach (also on every change); the server is [server]'s.
+ * looks again. [onHost] gets the address the game is to reach (also on every change); the server is [server]'s. A server
+ * nobody has been logged in to for [idleMs] (its own device's game left online too) stops, and [onIdle] is told.
  */
 class LocalOnline(
     private val self: String,
@@ -59,6 +60,8 @@ class LocalOnline(
     /** Where announcements go: [port] on the broadcast address, another port only in tests (two on one machine). */
     private val announcePort: Int = port,
     private val listenMs: Long = 2000,
+    private val idleMs: Long = 2 * 60_000L,
+    private val onIdle: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     /** A running server: [players] for the announcement, [stop] when another device takes over. */
@@ -73,7 +76,8 @@ class LocalOnline(
                 val friends = FriendsServer(host, log)
                 game.start(); nat.start(); friends.start()
                 return object : Serving {
-                    override fun players() = game.players()
+                    // logged in to either: a game in the friends server only still uses this one
+                    override fun players() = game.players() + friends.players()
                     override fun stop() { game.stop(); nat.stop(); friends.stop() }
                 }
             }
@@ -89,6 +93,7 @@ class LocalOnline(
     private val heard = HashMap<String, Pair<HostAnnounce, Long>>()
     private var serving: Serving? = null
     private var startedAt = 0L
+    private var lastBusy = 0L
     @Volatile private var running = true
     @Volatile var host: String? = null
         private set
@@ -118,6 +123,15 @@ class LocalOnline(
             receive()
             val t = now()
             val mine = serving?.let { HostAnnounce(self, t - startedAt, it.players(), id) }
+            if (mine != null && mine.players > 0) lastBusy = t
+            if (mine != null && t - lastBusy > idleMs) {
+                log.i("online", "nobody logged in for ${idleMs / 1000} s: the server stops")
+                serving?.stop(); serving = null
+                running = false
+                socket.close()
+                onIdle()
+                return
+            }
             if (mine != null && t - lastAnnounce >= ANNOUNCE_MS) {
                 lastAnnounce = t
                 val bytes = mine.encode()
@@ -171,6 +185,7 @@ class LocalOnline(
 
     private fun serve() {
         startedAt = now()
+        lastBusy = startedAt
         serving = runCatching { server(self) }.onFailure { log.e("online", "the server did not start: ${it.message}") }.getOrNull()
         log.i("online", "serving at $self")
         host = self

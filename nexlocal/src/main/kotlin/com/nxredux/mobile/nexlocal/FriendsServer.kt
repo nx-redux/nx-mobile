@@ -27,6 +27,9 @@ class FriendsServer(private val host: String, private val log: Log, val authPort
     fun start() { auth.start(); secure.start() }
     fun stop() { auth.stop(); secure.stop() }
 
+    /** The players logged in (a game logs in to friends at boot, before its own server). */
+    fun players(): Int = synchronized(lock) { players.size }
+
     // ---- Authentication ----------------------------------------------------------------------------------------
 
     private fun authMessage(c: PrudpConnection, message: ByteArray) {
