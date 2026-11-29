@@ -312,7 +312,7 @@ Device checks owed:
 - [ ] Core message toasts: no noisy core floods (a long shader compile, the FDS disk swap, Azahar wireless on a second display).
 - [ ] AYANEO (Mali, 2 GB): the RAM warning shows once; whether a light game starts.
 - [ ] Release build: the Cemu core from CI loads (no local jniLibs).
-- [ ] Extra controllers as Pro Controllers: two-player Mario Kart 8 and Smash (Donkey Kong Country: Tropical Freeze passed on the Nova); a pad joining mid-game; a slot set to Empty on the Players page unplugs its Pro Controller.
+- [ ] Extra controllers as Pro Controllers: two-player Smash; a slot set to Empty on the Players page unplugs its Pro Controller. Passed on the Nova: Donkey Kong Country: Tropical Freeze and Mario Kart 8 two-player, and an 8BitDo joining at Mario Kart 8's menu. An 8BitDo Ultimate 2 in Switch mode reports its bottom button as B, so its A and B land swapped.
 
 Follow-ups:
 - [ ] Install a game's update and DLC separately (today the update must be inside the .wua).
