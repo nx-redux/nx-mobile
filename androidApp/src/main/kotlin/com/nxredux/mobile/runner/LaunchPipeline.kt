@@ -10,6 +10,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.nxredux.mobile.BuildConfig
 import com.nxredux.mobile.DsDownloadPlayFiles
 import com.nxredux.mobile.N3dsDownloadPlayFiles
@@ -1571,9 +1572,11 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 // The core lists the patches once the game's own code starts (seconds after a cold boot's BIOS, minutes
                 // on a slow disc) and lists them again for another disc; the second-screen panel shows the tab all along.
                 lifecycleScope.launch {
-                    while (true) {
-                        refreshPatchList()
-                        delay(Ps2Patches.pollDelayMs(listed = patchSet.groups != null))
+                    host.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        while (true) {
+                            refreshPatchList()
+                            delay(Ps2Patches.pollDelayMs(listed = patchSet.groups != null))
+                        }
                     }
                 }
             }

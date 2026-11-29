@@ -587,7 +587,10 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         private set
     override var patchSet: Ps2PatchSet = Ps2PatchSet.EMPTY   // toggles live here until Save Changes
     private var patchListPath: String? = null   // the core's list of the game's patch groups (Ps2Patches.listPath)
-    private var patchListStamp = 0L   // that file's last-modified time when it was last read (main thread)
+    // That file's text when it was last read; reads take turns, so an older one never lands after a newer one. By
+    // content, not timestamp: a FAT32 card's 2-second steps can hide a rewrite (a loader's list, then the game's).
+    private var patchListText: String? = null
+    private val patchListReads = Mutex()
 
     // ---- netplay (Wi-Fi lockstep, see the "netplay" block) ----
     private val gameNetplay = GameNetplay(this)
@@ -1989,13 +1992,14 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
 
     override suspend fun refreshPatchList() {
         val path = patchListPath ?: return
-        val (stamp, list) = withContext(Dispatchers.IO) {
-            val file = File(path)
-            val stamp = if (file.isFile) file.lastModified() else 0L
-            stamp to if (stamp == 0L || stamp == patchListStamp) null else runCatching { file.readText() }.getOrNull()?.let(Ps2Patches::parseList)
-        }
-        if (list == null) return
-        patchListStamp = stamp
+        patchListReads.withLock { readPatchList(path) }
+    }
+
+    private suspend fun readPatchList(path: String) {
+        val text = withContext(Dispatchers.IO) { runCatching { File(path).takeIf { it.isFile }?.readText() }.getOrNull() }
+        if (text == null || text == patchListText) return
+        val list = Ps2Patches.parseList(text) ?: return
+        patchListText = text
         val before = patchSet
         patchSet = patchSet.withList(list)
         publishPatches()
