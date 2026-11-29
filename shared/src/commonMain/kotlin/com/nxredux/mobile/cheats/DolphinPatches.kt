@@ -1,6 +1,9 @@
 package com.nxredux.mobile.cheats
 
-/** Dolphin's Patches tab: the built-in cheat codes that move the frame rate or the aspect, listed by the core beside its cheats file. */
+/**
+ * Dolphin's Patches tab: the game's `[OnFrame]` patches, which the core lists beside its cheats file, and the built-in
+ * `.cht` codes that move the frame rate or the aspect.
+ */
 object DolphinPatches {
     const val FRESH_START_NOTE = "Takes effect when the game starts fresh"
     private const val LIST_SUFFIX = ".nx-patches.txt"

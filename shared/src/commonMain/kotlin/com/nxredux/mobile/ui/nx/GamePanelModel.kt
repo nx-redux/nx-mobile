@@ -72,7 +72,7 @@ data class GamePanelHeader(
  */
 data class CheatRow(val name: String, val source: String, val on: Boolean, val index: Int = -1)
 
-/** One PS2 Patches tab row: the patch group's [name], its switch ([on]) and what a change still needs ([note]: blank when none). */
+/** One Patches tab row: the patch's [name], its switch ([on]) and what a change still needs ([note]: blank when none). */
 data class PatchRow(val name: String, val note: String, val on: Boolean)
 
 /** One row of the Settings tab ([GamePanelState.quick]): what a player changes mid-game, applied as it is touched. */

@@ -585,11 +585,11 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override var cheatsFolder = ""                     // the folder the empty Cheats tab names (CheatFolders.primary), set at start
         private set
 
-    // ---- PS2 patches ----
+    // ---- PS2 and GameCube / Wii patches ----
     override var patchesSupported = false   // the panels' Patches tab; set at launch
         private set
     override var patchSet: Ps2PatchSet = Ps2PatchSet.EMPTY   // toggles live here until Save Changes
-    private var patchListPath: String? = null   // the core's list of the game's patch groups (Ps2Patches.listPath)
+    private var patchListPath: String? = null   // the core's list of the game's patches (Ps2Patches.listPath, DolphinPatches.listPath)
     // That file's text when it was last read; reads take turns, so an older one never lands after a newer one. By
     // content, not timestamp: a FAT32 card's 2-second steps can hide a rewrite (a loader's list, then the game's).
     private var patchListText: String? = null

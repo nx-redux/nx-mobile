@@ -623,7 +623,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     var cheatsAvailable: Boolean = false
         set(value) { field = value; fixPanel() }
 
-    /** True for a PS2 game (the host sets it as the menu opens): the panel's Patches tab. */
+    /** True for a PS2, GameCube or Wii game (the host sets it as the menu opens): the panel's Patches tab. */
     var patchesAvailable: Boolean = false
         set(value) { field = value; fixPanel() }
 
