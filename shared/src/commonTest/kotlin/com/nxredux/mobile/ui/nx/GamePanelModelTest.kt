@@ -78,7 +78,7 @@ class GamePanelModelTest {
             .toggle("60 FPS", true).toggle("Widescreen 16:9", false)
         assertEquals(
             listOf(PatchRow("60 FPS", "Takes effect after Reset", true), PatchRow("Widescreen 16:9", "Fully off after Reset", false)),
-            GamePanelModel.patchRows(set, emptyList()),
+            GamePanelModel.patchTabRows(set, emptyList(), dolphin = false, launch = null),
         )
     }
 
@@ -107,10 +107,9 @@ class GamePanelModelTest {
 
     @Test fun the_patches_tab_lists_dolphin_patches_then_codes() {
         val set = Ps2PatchSet.start(setOf("Fix")).withGroups(listOf(Ps2PatchGroup("Fix", bootOnly = false)))
-        val rows = GamePanelModel.patchRows(set, listOf(fps.copy(enabled = true)), wiiFreshNote = { "fresh" })
+        val rows = GamePanelModel.patchTabRows(set, listOf(health, fps.copy(enabled = true)), dolphin = true, launch = null)
         assertEquals(listOf("Fix", "60FPS"), rows.map { it.name })
         assertEquals(listOf(true, true), rows.map { it.on })
-        assertEquals("fresh", rows[1].note)
     }
 
     @Test fun the_cheats_tab_rows_name_their_cheat() {
@@ -134,14 +133,25 @@ class GamePanelModelTest {
         val wide = CheatEntry("Widescreen", "3", "Built-in: Widescreen", enabled = true)
         val set = Ps2PatchSet.start(emptySet()).withGroups(listOf(Ps2PatchGroup("16:9 Fix", bootOnly = false), Ps2PatchGroup("Bloom", bootOnly = false)))
         val shape = DolphinPatches.WiiLaunchShape(settingWide = false, patchWide = false)
-        val rows = GamePanelModel.patchTabRows(set, listOf(health, fps, wide), dolphin = true, wii = shape)
+        val rows = GamePanelModel.patchTabRows(set, listOf(health, fps, wide), dolphin = true, launch = shape)
         assertEquals(listOf("16:9 Fix", "Bloom", "60FPS", "Widescreen"), rows.map { it.name })
         assertEquals(listOf(DolphinPatches.FRESH_START_NOTE, "", "", DolphinPatches.FRESH_START_NOTE), rows.map { it.note })
-        assertEquals(listOf("", "", "", ""), GamePanelModel.patchTabRows(set, listOf(health, fps, wide), dolphin = true, wii = null).map { it.note })
+        assertEquals(listOf("", "", "", ""), GamePanelModel.patchTabRows(set, listOf(health, fps, wide), dolphin = true, launch = null).map { it.note })
+    }
+
+    @Test fun gamecube_widescreen_rows_switched_this_session_wait_for_the_next_area() {
+        val wide = CheatEntry("Widescreen", "3", "Built-in: Widescreen", enabled = true)
+        val set = Ps2PatchSet.start(setOf("16:9 Fix")).withGroups(listOf(Ps2PatchGroup("16:9 Fix", bootOnly = false), Ps2PatchGroup("Aspect Ratio Fix", bootOnly = false)))
+            .copy(resetNotes = false)
+        val switched = DolphinPatches.GameCubeSwitches().group("16:9 Fix", wasOn = false).code(1, "60FPS", wasOn = true).code(2, "Widescreen", wasOn = false)
+        val rows = GamePanelModel.patchTabRows(set, listOf(health, fps, wide), dolphin = true, launch = switched)
+        assertEquals(listOf("16:9 Fix", "Aspect Ratio Fix", "60FPS", "Widescreen"), rows.map { it.name })
+        // the unswitched widescreen row and the 60 FPS one say nothing
+        assertEquals(listOf(DolphinPatches.NEXT_AREA_NOTE, "", "", DolphinPatches.NEXT_AREA_NOTE), rows.map { it.note })
     }
 
     @Test fun codes_show_before_the_list_arrives() {
-        val rows = GamePanelModel.patchRows(Ps2PatchSet.EMPTY, listOf(fps))
+        val rows = GamePanelModel.patchTabRows(Ps2PatchSet.EMPTY, listOf(fps), dolphin = true, launch = null)
         assertEquals(listOf("60FPS"), rows.map { it.name })
         assertNull(GamePanelModel.patchesText(Ps2PatchSet.EMPTY, listOf(fps), dolphin = true))
     }

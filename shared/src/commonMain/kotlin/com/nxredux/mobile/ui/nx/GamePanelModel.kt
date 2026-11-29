@@ -396,12 +396,18 @@ object GamePanelModel {
         return patchCodes(entries, dolphin).getOrNull(index - groups.size)?.let { PatchTarget.Code(it.index) }
     }
 
-    /** The Patches tab's rows (the menu's and the second screen's); a Wii game's ([wii]) widescreen rows say when they wait for a fresh start. */
-    fun patchTabRows(set: Ps2PatchSet, entries: List<CheatEntry>, dolphin: Boolean, wii: DolphinPatches.WiiLaunchShape?): List<PatchRow> {
-        val codes = patchCodes(entries, dolphin).map { it.value }
-        if (wii == null) return patchRows(set, codes)
-        val nowWide = DolphinPatches.wantsWide(set, codes)
-        return patchRows(set, codes) { wii.note(it, nowWide) }
+    /**
+     * The Patches tab's rows (the menu's and the second screen's): the set's groups in the core's list order (a row's
+     * index is the group's), then a Dolphin game's patch codes. A row without a note of its own takes [launch]'s: when
+     * a GameCube / Wii widescreen switch shows.
+     */
+    fun patchTabRows(set: Ps2PatchSet, entries: List<CheatEntry>, dolphin: Boolean, launch: DolphinPatches.LaunchNotes?): List<PatchRow> {
+        val codes = patchCodes(entries, dolphin)
+        val nowWide = launch != null && DolphinPatches.wantsWide(set, codes.map { it.value })
+        return set.groups.orEmpty().map { g ->
+            val on = set.isOn(g.name)
+            PatchRow(g.name, set.note(g.name).ifEmpty { launch?.groupNote(g.name, on, nowWide).orEmpty() }, on)
+        } + codes.map { (i, e) -> PatchRow(e.desc, launch?.codeNote(i, e.desc, e.enabled, nowWide).orEmpty(), e.enabled) }
     }
 
     /**
@@ -412,14 +418,6 @@ object GamePanelModel {
     fun noCheatsText(folder: String, expected: String): String =
         if (expected.isBlank() || folder.isBlank()) "$NO_CHEATS\n$ADD_CHEATS a RetroArch .cht file to the Cheats folder."
         else "$NO_CHEATS\n$ADD_CHEATS a RetroArch .cht file as $folder/$expected."
-
-    /**
-     * The Patches tab's rows: the set's groups in the core's list order (a row's index is the group's), then the
-     * [codes] (a Dolphin game's patch codes); a row without a note of its own takes [wiiFreshNote]'s for its name.
-     */
-    fun patchRows(set: Ps2PatchSet, codes: List<CheatEntry>, wiiFreshNote: (String) -> String = { "" }): List<PatchRow> =
-        set.groups.orEmpty().map { PatchRow(it.name, set.note(it.name).ifEmpty { wiiFreshNote(it.name) }, set.isOn(it.name)) } +
-            codes.map { PatchRow(it.desc, wiiFreshNote(it.desc), it.enabled) }
 
     /** What the Patches tab says instead of rows: null while it has any; the list still coming only counts when no code is shown. */
     fun patchesText(set: Ps2PatchSet, codes: List<CheatEntry>, dolphin: Boolean): String? = when {

@@ -130,7 +130,7 @@ internal interface DualScreenHost : GameScreenHost {
     val patchSet: Ps2PatchSet
     /** A GameCube / Wii game's 60 FPS and widescreen codes are in the Patches tab, not Cheats ([InGameMenuHost.dolphinPatchCodes]). */
     val dolphinPatchCodes: Boolean
-    val wiiLaunchShape: DolphinPatches.WiiLaunchShape?
+    val launchNotes: DolphinPatches.LaunchNotes?
     /** The in-game menu's view while it is open (the panel on main takes its place). */
     val menuView: ComposeView?
     fun layoutTag(): String
@@ -920,7 +920,7 @@ internal class DualScreenController(
             playerPads = players?.second.orEmpty(),
             cheats = GamePanelModel.cheatTabRows(cheats.entries, owner.dolphinPatchCodes),
             noCheatsText = GamePanelModel.noCheatsText(owner.cheatsFolder, cheats.expected),
-            patches = GamePanelModel.patchTabRows(owner.patchSet, cheats.entries, owner.dolphinPatchCodes, owner.wiiLaunchShape),
+            patches = GamePanelModel.patchTabRows(owner.patchSet, cheats.entries, owner.dolphinPatchCodes, owner.launchNotes),
             patchesText = GamePanelModel.patchesText(
                 owner.patchSet, GamePanelModel.patchCodes(cheats.entries, owner.dolphinPatchCodes).map { it.value }, owner.dolphinPatchCodes,
             ).orEmpty(),

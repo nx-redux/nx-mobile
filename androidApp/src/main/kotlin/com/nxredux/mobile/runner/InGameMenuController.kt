@@ -137,8 +137,10 @@ internal interface InGameMenuHost : GameScreenHost {
     val patchesSupported: Boolean
     /** A GameCube / Wii game with the Patches tab: its 60 FPS and widescreen codes are there, not in Cheats. */
     val dolphinPatchCodes: Boolean
-    /** A Wii game's launch shape: its widescreen rows say when they wait for a fresh start. */
-    val wiiLaunchShape: DolphinPatches.WiiLaunchShape?
+    /** When a GameCube / Wii game's widescreen switches show: a Wii game's launch shape, or [gameCubeSwitches]. */
+    val launchNotes: DolphinPatches.LaunchNotes?
+    /** A GameCube game's widescreen rows before their first switch this session, recorded by the panels' switches. */
+    var gameCubeSwitches: DolphinPatches.GameCubeSwitches
     var patchSet: Ps2PatchSet
     /** Sends the wanted patch states to the core (the emulation thread): PS2 replaces the last set, Dolphin switches each listed patch. */
     fun applyPatches(view: GLRetroView)
@@ -271,7 +273,7 @@ internal class InGameMenuController(
             initialSlot = (host.lastSlotCache ?: host.saveStates?.lastSlot()?.also { host.lastSlotCache = it } ?: 1) - 1,
         ).also {
             it.setStatus(host.configSource); it.cheatsAvailable = host.cheatsSupported; it.patchesAvailable = host.patchesSupported
-            it.dolphinPatchCodes = host.dolphinPatchCodes; it.wiiLaunchShape = host.wiiLaunchShape
+            it.dolphinPatchCodes = host.dolphinPatchCodes; it.launchNotes = host.launchNotes
             it.saveOnQuit = host.settings.saveOnQuit; it.saveStates = host.canSaveStates; it.refresh()
             it.screen = activity.screenClass()   // the DS / 3DS layout rows: this window's values and defaults
             it.displayMax3d = host.nds3dDisplayMax   // the DS / 3DS 3D Resolution rows' scales
@@ -613,17 +615,19 @@ internal class InGameMenuController(
             is MenuEffect.SetShader -> renderer.applyShader(renderer.shaderValues + (effect.key to effect.value))
             is MenuEffect.SetShaders -> renderer.applyShader(renderer.shaderValues + effect.entries)
             is MenuEffect.SetCheat -> {
+                host.cheatSet.entries.getOrNull(effect.index)?.let { host.gameCubeSwitches = host.gameCubeSwitches.code(effect.index, it.desc, it.enabled) }
                 host.cheatSet = host.cheatSet.toggle(effect.index, effect.enabled)
                 // A toggle during load must not reach retro_cheat_reset before retro_load_game; the first-frame block re-applies the full set.
                 if (host.gameReady) host.retroView?.let(host::applyCheats)
                 // The set is the one owner: the open menu's panel (a toggle from the dual-screen panel) and that panel follow it.
-                menuModel?.let { it.setCheats(host.cheatSet.entries, host.cheatsFolder, host.cheatSet.expected); menuState.value = it.state }
+                menuModel?.let { it.launchNotes = host.launchNotes; it.setCheats(host.cheatSet.entries, host.cheatsFolder, host.cheatSet.expected); menuState.value = it.state }
                 dual.refreshDualPanel()
             }
             is MenuEffect.SetPatch -> {
+                host.gameCubeSwitches = host.gameCubeSwitches.group(effect.name, host.patchSet.isOn(effect.name))
                 host.patchSet = host.patchSet.toggle(effect.name, effect.on)
                 if (host.gameReady) host.retroView?.let { host.applyPatch(it, effect.name, effect.on) }
-                menuModel?.let { it.setPatches(host.patchSet); menuState.value = it.state }
+                menuModel?.let { it.launchNotes = host.launchNotes; it.setPatches(host.patchSet); menuState.value = it.state }
                 dual.refreshDualPanel()
             }
             is MenuEffect.ChangeDisc -> host.retroView?.let { view ->

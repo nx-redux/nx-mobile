@@ -4,6 +4,7 @@ import com.nxredux.mobile.achievements.RaAchievement
 import com.nxredux.mobile.achievements.RaAchievementState
 import com.nxredux.mobile.achievements.RaSortOrder
 import com.nxredux.mobile.cheats.CheatEntry
+import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.cheats.Ps2PatchGroup
 import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.layout.ScreenClass
@@ -1019,6 +1020,15 @@ class InGameMenuModelTest {
         assertTrue(m.panelState().cheats.none { it.name == "60FPS" })
         assertEquals(MenuEffect.SetCheat(1, false), m.panelEvent(GamePanelEvent.SetPatch(1, on = false)))
         assertEquals(MenuEffect.SetPatch("Fix", true), m.panelEvent(GamePanelEvent.SetPatch(0, on = true)))
+    }
+
+    @Test fun the_hosts_launch_notes_reach_the_patches_tab() {
+        val m = dolphinModel(GamePanelTab.PATCHES, listOf(Ps2PatchGroup("Widescreen", bootOnly = false)), dHealth)
+        m.press(NxButton.DOWN)
+        assertEquals(MenuEffect.SetPatch("Widescreen", true), m.press(NxButton.A))
+        assertEquals("", m.panelState().patches[0].note)
+        m.launchNotes = DolphinPatches.GameCubeSwitches().group("Widescreen", wasOn = false)
+        assertEquals(DolphinPatches.NEXT_AREA_NOTE, m.panelState().patches[0].note)
     }
 
     @Test fun dolphin_has_no_reset_row_and_says_no_patches() {

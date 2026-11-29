@@ -634,8 +634,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     var dolphinPatchCodes: Boolean = false
         set(value) { field = value; fixPanel() }
 
-    /** A Wii game's shape at launch (the host sets it with [dolphinPatchCodes]): its widescreen rows say when they wait for a fresh start. */
-    var wiiLaunchShape: DolphinPatches.WiiLaunchShape? = null
+    /** When a GameCube / Wii game's widescreen switches show (the host's, set with [dolphinPatchCodes] and after each switch). */
+    var launchNotes: DolphinPatches.LaunchNotes? = null
         set(value) { field = value; fixPanel() }
 
     /** The game's patch switches ([setPatches]): the panel's Patches tab. */
@@ -1259,7 +1259,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         val key = listOf(
             state.panelTab, state.panelFocus, panelHeader, achievements, achievementsAvailable, achievementSummary, achievementOrder,
             badges, playerSlots, playerPads, sessionLocked, frontendTag, cheats, cheatsAvailable, cheatsFolder, cheatsExpected,
-            patches, patchesAvailable, dolphinPatchCodes, wiiLaunchShape,
+            patches, patchesAvailable, dolphinPatchCodes, launchNotes,
         )
         panelCache?.takeIf { it.first == key }?.let { return it.second }
         return buildPanelState().also { panelCache = key to it }
@@ -1369,7 +1369,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     private fun patchCodeEntries(): List<CheatEntry> = GamePanelModel.patchCodes(cheats, dolphinPatchCodes).map { it.value }
 
-    private fun panelPatches(): List<PatchRow> = GamePanelModel.patchTabRows(patches, cheats, dolphinPatchCodes, wiiLaunchShape)
+    private fun panelPatches(): List<PatchRow> = GamePanelModel.patchTabRows(patches, cheats, dolphinPatchCodes, launchNotes)
 
     /** The Patches tab's items: its rows, then the Reset game button while a row waits for a reset. */
     private fun patchItemCount(): Int = panelPatches().size + if (patches.needsReset()) 1 else 0

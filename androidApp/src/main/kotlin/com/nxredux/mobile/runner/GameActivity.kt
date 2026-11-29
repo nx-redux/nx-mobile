@@ -151,7 +151,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.nxredux.mobile.ui.skinlayout.SkinEditorState
 import com.nxredux.mobile.ui.skinlayout.SkinLayoutEdit
 import com.nxredux.mobile.ui.skinlayout.SkinLayoutEditor
-import com.nxredux.mobile.ui.nx.GamePanelModel
 import com.nxredux.mobile.ui.nx.InGameMenuModel
 import com.nxredux.mobile.ui.nx.InputRouter
 import com.nxredux.mobile.ui.nx.MenuEffect
@@ -594,10 +593,13 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     // content, not timestamp: a FAT32 card's 2-second steps can hide a rewrite (a loader's list, then the game's).
     private var patchListText: String? = null
     private val patchListReads = Mutex()
-    /** GameCube: Aspect Ratio is Force Wide for a widescreen row ([syncDolphinAspect]). */
-    private var dolphinAspectForced = false
+    override var gameCubeSwitches = DolphinPatches.GameCubeSwitches()
     override val dolphinPatchCodes: Boolean get() = patchesSupported && isDolphin
-    override val wiiLaunchShape: DolphinPatches.WiiLaunchShape? get() = wii.launchShape.takeIf { patchesSupported && isWii }
+    override val launchNotes: DolphinPatches.LaunchNotes? get() = when {
+        !dolphinPatchCodes -> null
+        isWii -> wii.launchShape
+        else -> gameCubeSwitches
+    }
 
     // ---- netplay (Wi-Fi lockstep, see the "netplay" block) ----
     private val gameNetplay = GameNetplay(this)
@@ -2007,7 +2009,6 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
                     states.forEachIndexed { i, (name, on) -> view.setCheat(i, on, Ps2Patches.code(name), useEmulationThread = false) }
                 }.onFailure { NxLog.w(TAG_LOG, "applying patches failed", it) }
             }
-            syncDolphinAspect()
             return
         }
         val codes = patchSet.codes()
@@ -2017,21 +2018,6 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
                 codes.forEachIndexed { i, code -> view.setCheat(i, true, code, useEmulationThread = false) }
             }.onFailure { NxLog.w(TAG_LOG, "applying patches failed", it) }
         }
-    }
-
-    /**
-     * GameCube: while a widescreen row is on, Aspect Ratio is Force Wide, or the code draws 16:9 into a 4:3 picture; the
-     * last one off gives the stored value back. Forced for the session only, so Save Changes keeps the stored line.
-     * Wii: its shape is Wii Screen's, read at boot ([WiiDolphinController.screenOption]).
-     */
-    private fun syncDolphinAspect() {
-        if (!patchesSupported || !isDolphin || isWii) return
-        val wide = DolphinPatches.wantsWide(patchSet, GamePanelModel.patchCodes(cheatSet.entries, dolphin = true).map { it.value })
-        if (wide == dolphinAspectForced) return
-        dolphinAspectForced = wide
-        val key = DolphinPatches.ASPECT_KEY
-        graphicsForcedOptions = if (wide) graphicsForcedOptions + key else graphicsForcedOptions - key
-        applyOptions(listOf(Variable(key, DolphinPatches.aspectValue(wide, storedValues[key]))))
     }
 
     override suspend fun refreshPatchList() {
@@ -2049,7 +2035,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         publishPatches()
         if (!gameReady) return
         val resend = if (isDolphin) DolphinPatches.resendAfterList(patchSet) else Ps2PatchSet.resendAfterList(before, patchSet)
-        if (resend) retroView?.let(::applyPatches) else syncDolphinAspect()   // a default-on widescreen patch listed
+        if (resend) retroView?.let(::applyPatches)
     }
 
     private fun publishPatches() {
@@ -2062,7 +2048,6 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         view.queueEvent {
             runCatching { view.setCheat(0, on, code, useEmulationThread = false) }.onFailure { NxLog.w(TAG_LOG, "applying a patch failed", it) }
         }
-        syncDolphinAspect()
     }
 
     override fun onStateLoaded() {
@@ -2086,7 +2071,6 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
                 LibretroDroid.setMemoryCheats(patches)
             }.onFailure { NxLog.w(TAG_LOG, "applying cheats failed", it) }
         }
-        syncDolphinAspect()   // a widescreen patch code switched
     }
 
     /**

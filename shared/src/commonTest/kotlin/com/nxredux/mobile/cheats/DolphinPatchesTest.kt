@@ -37,11 +37,19 @@ class DolphinPatchesTest {
         assertFalse(DolphinPatches.wantsWide(set, listOf(CheatEntry("Widescreen", "1", "Built-in: Widescreen", enabled = false))))
     }
 
-    @Test fun gamecube_aspect_is_force_wide_then_the_stored_value() {
-        assertEquals("1", DolphinPatches.aspectValue(wide = true, stored = "0"))
-        assertEquals("0", DolphinPatches.aspectValue(wide = false, stored = "0"))
-        assertEquals("3", DolphinPatches.aspectValue(wide = false, stored = null))   // the core's default, Stretch
-        assertEquals("dolphin_aspect_ratio", DolphinPatches.ASPECT_KEY)
+    @Test fun a_gamecube_widescreen_row_switched_this_session_waits_for_the_next_area() {
+        val launch = DolphinPatches.GameCubeSwitches()
+        assertEquals("", launch.groupNote("Widescreen", on = true, nowWide = true))
+        val s = launch.group("Widescreen", wasOn = false).code(4, "16:9 Widescreen", wasOn = true).group("60 FPS", wasOn = false)
+        assertEquals(DolphinPatches.NEXT_AREA_NOTE, s.groupNote("Widescreen", on = true, nowWide = true))
+        assertEquals(DolphinPatches.NEXT_AREA_NOTE, s.codeNote(4, "16:9 Widescreen", on = false, nowWide = true))
+        // switched back: as at launch
+        assertEquals("", s.groupNote("Widescreen", on = false, nowWide = false))
+        assertEquals("", s.groupNote("60 FPS", on = true, nowWide = false))
+        // the state before the first switch is the launch's
+        assertEquals(s, s.group("Widescreen", wasOn = true))
+        // a code named like a switched group is its own row
+        assertEquals("", s.codeNote(0, "Widescreen", on = true, nowWide = true))
     }
 
     @Test fun the_launch_shape_comes_from_the_saved_rows() {
