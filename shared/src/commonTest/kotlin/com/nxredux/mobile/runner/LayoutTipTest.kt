@@ -27,7 +27,7 @@ class LayoutTipTest {
     }
 
     @Test fun thePspTipNamesOnlyItsLocalWireless() {
-        assertEquals("Play with nearby devices: Options → Multiplayer → Local Wireless", LayoutTip.PSP_TEXT)
+        assertEquals("Play with nearby devices: Game Settings → Multiplayer → Local Wireless", LayoutTip.PSP_TEXT)
     }
 
     @Test fun theWiiuTipNamesItsChordsWithoutL3() {
