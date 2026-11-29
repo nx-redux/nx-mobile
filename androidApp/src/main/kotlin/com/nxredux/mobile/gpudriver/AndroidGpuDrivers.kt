@@ -97,7 +97,8 @@ class AndroidGpuDrivers(private val root: File, private val sdkInt: Int) {
                 }
                 entries[e.name] = size
                 heads[e.name] = head.toByteArray()
-                if (metaBytes != null) meta = metaBytes.toString(Charsets.UTF_8)
+                // Not ByteArrayOutputStream.toString(Charset): that is Android 13+.
+                if (metaBytes != null) meta = metaBytes.toByteArray().toString(Charsets.UTF_8)
             }
             // Trailing bytes count toward the hash. Not OutputStream.nullOutputStream(): that is Android 13+.
             while (hashed.read(buf) >= 0) Unit
