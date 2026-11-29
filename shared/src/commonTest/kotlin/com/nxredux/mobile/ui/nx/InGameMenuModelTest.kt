@@ -952,6 +952,13 @@ class InGameMenuModelTest {
         assertEquals(listOf(GamePanelTab.SHORTCUTS), m.panelState().tabs)
     }
 
+    @Test fun turning_patches_off_moves_the_panel_off_the_patches_tab() {
+        val m = patchesModel(wide)
+        assertEquals(GamePanelTab.PATCHES, m.state.panelTab)
+        m.patchesAvailable = false
+        assertEquals(GamePanelTab.SHORTCUTS, m.state.panelTab)
+    }
+
     @Test fun a_patch_tap_emits_set_patch_by_name() {
         val m = patchesModel(wide, bootFps)
         m.press(NxButton.DOWN); m.press(NxButton.DOWN)                // the second row
