@@ -57,7 +57,7 @@ index bd09d64..8855627 100644
  			NAPI::NAPI_MakeAuthInfoFromCurrentAccount(authInfo);
  			account.Release();
 diff --git a/src/Cafe/OS/libs/nn_ac/nn_ac.cpp b/src/Cafe/OS/libs/nn_ac/nn_ac.cpp
-index ab67660..4ca106e 100644
+index ab67660..17f7d81 100644
 --- a/src/Cafe/OS/libs/nn_ac/nn_ac.cpp
 +++ b/src/Cafe/OS/libs/nn_ac/nn_ac.cpp
 @@ -1,3 +1,4 @@
@@ -93,6 +93,22 @@ index ab67660..4ca106e 100644
  	for (const struct ifaddrs* ifa = ifaddr; ifa != nullptr; ifa = ifa->ifa_next)
  	{
  		if (ifa->ifa_addr == nullptr || ifa->ifa_addr->sa_family != AF_INET)
+@@ -203,6 +225,7 @@ namespace nn_ac
+ 
+ 	nnResult ConnectAsync()
+ 	{
++		NxLocalOnline::WantHost();
+ 		return BUILD_NN_RESULT(NN_RESULT_LEVEL_SUCCESS, NN_RESULT_MODULE_NN_AC, 0);
+ 	}
+ 
+@@ -215,6 +238,7 @@ namespace nn_ac
+ 
+ 	uint32 Connect()
+ 	{
++		NxLocalOnline::WantHost();
+ 		// Terraria expects this (or GetLastErrorCode) to return 0 on success
+ 		// investigate on the actual console
+ 		// maybe all success codes are always 0 and dont have any of the other fields set?
 diff --git a/src/Cafe/OS/libs/nn_fp/nn_fp.cpp b/src/Cafe/OS/libs/nn_fp/nn_fp.cpp
 index c291319..0a5ce7a 100644
 --- a/src/Cafe/OS/libs/nn_fp/nn_fp.cpp
@@ -250,10 +266,10 @@ index 92b0c85..1deded3 100644
  	}
 diff --git a/src/Cemu/napi/NxLocalOnline.h b/src/Cemu/napi/NxLocalOnline.h
 new file mode 100644
-index 0000000..bba655f
+index 0000000..1341460
 --- /dev/null
 +++ b/src/Cemu/napi/NxLocalOnline.h
-@@ -0,0 +1,322 @@
+@@ -0,0 +1,333 @@
 +#pragma once
 +
 +#include "config/ActiveSettings.h"
@@ -271,7 +287,9 @@ index 0000000..bba655f
 +//   pid=1001            this player's principal id, unique per device
 +// The NEX password is fixed: the local server accepts every player. The app writes the file without a host at launch:
 +// only when the game itself goes online (its game server's token, a lookup of a Nintendo host) does Cemu ask for one,
-+// with nx_local_online.want, and the app finds or starts a server and writes it in. The app rewrites the file when
++// with nx_local_online.want (also, without waiting, when the game brings its connection up: nn::ac Connect, since some
++// games log in to the friends server, which needs the address too, before their own), and the app finds or starts a
++// server and writes it in. The app rewrites the file when
 +// another device on the Wi-Fi takes over serving, so it is read again whenever it changed.
 +struct NxLocalOnline
 +{
@@ -312,6 +330,15 @@ index 0000000..bba655f
 +	}
 +
 +	static bool Enabled() { return Get().enabled; }
++
++	// Asks the app for a server when there is none yet, without waiting for it (the game brings its connection up).
++	static void WantHost()
++	{
++		if (!Enabled() || !Get().host.empty())
++			return;
++		cemuLog_log(LogType::Force, "NX local online: the game connects, asking for a server");
++		std::unique_ptr<FileStream> want(FileStream::createFile2(ActiveSettings::GetUserDataPath("nx_local_online.want")));
++	}
 +
 +	// The server's address, asking the app for one when there is none yet (the game is going online): blocks until the
 +	// app has found or started a server, a few seconds at most; empty when there is none (no Wi-Fi).
