@@ -129,7 +129,6 @@ import com.nxredux.mobile.ui.nx.HomeToolMode
 import com.nxredux.mobile.ui.nx.HomeTopKind
 import com.nxredux.mobile.ui.nx.HomeShelf
 import com.nxredux.mobile.ui.nx.homeBoard
-import com.nxredux.mobile.ui.nx.homeCarouselShownRow
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.LauncherChrome
 import com.nxredux.mobile.ui.nx.ListSelection
@@ -4425,7 +4424,6 @@ class AppStateTest {
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         assertIs<MainRow.Continue>(rows[0])
         assertIs<MainRow.Pin>(rows[1])
-        assertTrue(rows.none { it is MainRow.MoreTools })
         assertEquals(state.toolPins.size, rows.takeLastWhile { it is MainRow.PinnedTool }.size)
     }
 
@@ -4434,7 +4432,7 @@ class AppStateTest {
         val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.MINIMAL) })
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         assertIs<MainRow.Continue>(rows[0])
-        assertTrue(rows.none { it is MainRow.MoreTools })   // every tool a row, as List
+        assertEquals(state.toolPins.size, rows.count { it is MainRow.PinnedTool })   // every tool a row, as List
         state.select(rows.size - 1)
         state.onButton(NxButton.DOWN, repeat = true)
         assertEquals(rows.size - 1, state.selection.value.index)   // held: stops on the last
@@ -4905,7 +4903,7 @@ class AppStateTest {
     @Test fun carousel_home_starts_on_continue_and_left_reaches_pinned_tools() = runTest {
         val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.CAROUSEL) })
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
-        assertTrue(rows.none { it is MainRow.MoreTools })
+        assertEquals(state.toolPins.size, rows.count { it is MainRow.PinnedTool })
         val contIdx = rows.indexOfFirst { it is MainRow.Continue }
         assertTrue(contIdx > 0, "expected pinned tools left of Continue: $rows")
         assertEquals(contIdx, state.selection.value.index)
@@ -6337,13 +6335,12 @@ class AppStateTest {
     }
 
     // Home reports its frame with Extra info hidden: the strip's room goes to the top section and all 12 pinned tools
-    // remain in their band (no "+N"). The rows match the board the screen draws.
+    // remain in their band. The rows match the board the screen draws.
     @Test fun hidden_extra_info_gives_home_the_strips_room() = runTest {
         val state = b2Home(games = 0, tools = 12); state.load(); advanceUntilIdle()
         state.onHomeLayout(PORT); advanceUntilIdle()
         val lines = assertNotNull(state.homeView.value.lines)
         assertTrue(lines > 0)
-        assertTrue(state.screen.value.homeRows.none { it is MainRow.MoreTools })
         assertEquals(12, state.screen.value.homeRows.count { it is MainRow.PinnedTool })
         val shown = homeBoard(PORT, lines, 12, 0)
         val hidden = PORT.copy(statsHidden = true)
@@ -6351,8 +6348,7 @@ class AppStateTest {
         val view = state.homeView.value
         assertEquals(hidden, view.frame)
         val b = homeBoard(view.frame!!, view.lines!!, view.tools, view.games, view.shelves)
-        assertEquals(0, b.stripLines); assertEquals(Int.MAX_VALUE, b.slots); assertEquals(shown.toolH, b.toolH); assertTrue(b.topY < shown.topY)
-        assertTrue(state.screen.value.homeRows.none { it is MainRow.MoreTools })
+        assertEquals(0, b.stripLines); assertEquals(shown.toolH, b.toolH); assertTrue(b.topY < shown.topY)
         assertEquals(12, state.screen.value.homeRows.count { it is MainRow.PinnedTool })
         assertEquals(view.topCount, b.top.size)
     }
@@ -6525,9 +6521,8 @@ class AppStateTest {
         assertIs<Screen.GameTime>(state.screen.value)
     }
 
-    // A Tools tab tool (and any MoreTools row) opens on one tap.
-    @Test fun home_more_tools_and_a_tools_tab_tool_open_on_one_tap() = runTest {
-        assertFalse(mainRowTakesTwoTaps(MainRow.MoreTools(5)))
+    // A Tools tab tool opens on one tap.
+    @Test fun a_tools_tab_tool_opens_on_one_tap() = runTest {
         val state = b2Home(games = 6, tools = 7); state.load(); advanceUntilIdle()
         state.onHomeLayout(TALL); advanceUntilIdle()
         assertEquals(7, state.screen.value.homeRows.count { it is MainRow.PinnedTool })
@@ -10824,7 +10819,7 @@ class AppStateTest {
         override suspend fun playedPaths(sinceMs: Long, nowMs: Long): Set<String> = paths
     }
 
-    /** Home's body frames: a 960 × 344 landscape phone (the wide face: 6 slots, 3 games a row, 1–2 inline) and a 475 × 291 portrait one (the portrait type: 2 rows of 4 tool tiles under Continue, 2 games a row). */
+    /** Home's body frames: a 960 × 344 landscape phone (the wide face: 3 games a row, 1–2 inline) and a 475 × 291 portrait one (the portrait type: 2 games a row). */
     private val LAND = HomeFrame(960f, 344f, false, 960f / 432f)
     private val PORT = HomeFrame(475f, 291f, true)
     /** A tall window without the pad (UNDER, one row of 3 tool tiles); the portrait type shows 8. */
@@ -13302,8 +13297,8 @@ class AppStateTest {
 
     /**
      * Home on six GBA games: [games] of them pinned (G1 first), [tools] of Cheats & Patches, Settings, Alpha, Beta,
-     * Gamma, Delta, Epsilon pinned in that order (past 7, apps Extra 1, Extra 2… after them, so a board's slots can
-     * run out), Continue on [recent] (null: Pick a game).
+     * Gamma, Delta, Epsilon pinned in that order (past 7, apps Extra 1, Extra 2… after them),
+     * Continue on [recent] (null: Pick a game).
      */
     private fun TestScope.b2Home(
         games: Int, tools: Int, recent: Int? = null, runner: RecordingRunner = RecordingRunner(), hidden: Set<MenuCategory> = emptySet(),
@@ -13409,7 +13404,7 @@ class AppStateTest {
         state.onButton(NxButton.UP); assertEquals(1, state.selection.value.index)
     }
 
-    // A tall window (UNDER) shows all 7 pinned tools in their band after the pinned game, without "+N".
+    // A tall window (UNDER) shows all 7 pinned tools in their band after the pinned game.
     @Test fun tall_window_shows_all_pinned_tools_after_pinned_games() = runTest {
         val state = b2Home(games = 1, tools = 7); state.load(); advanceUntilIdle()
         state.onHomeLayout(TALL); advanceUntilIdle()
@@ -13417,7 +13412,6 @@ class AppStateTest {
         assertEquals(MainRow.PickAGame, rows[0])
         assertIs<MainRow.Pin>(rows[1])
         assertEquals(7, rows.drop(2).take(7).count { it is MainRow.PinnedTool })
-        assertTrue(rows.none { it is MainRow.MoreTools })
     }
 
     // The view names the frame and strip lines its rows were built for (none before the first report), so HomeScreen
@@ -13516,7 +13510,7 @@ class AppStateTest {
         state.onButton(NxButton.UP); assertEquals(6, state.selection.value.index)                       // back to G6
     }
 
-    // All 12 pinned tools show on every layout without "+N"; focus on a pinned tool stays on that tool across rotations.
+    // All 12 pinned tools show on every layout; focus on a pinned tool stays on that tool across rotations.
     @Test fun a_rotation_keeps_focus_on_the_same_tool() = runTest {
         val state = b2Home(games = 6, tools = 12); state.load(); advanceUntilIdle()
         state.onHomeLayout(PORT); advanceUntilIdle()
@@ -13543,7 +13537,6 @@ class AppStateTest {
         val hidden = PORT.copy(h = PORT.h + 44f, titleHidden = true)
         state.onHomeLayout(hidden); advanceUntilIdle()
         assertEquals(hidden, state.homeView.value.frame)
-        assertTrue(state.screen.value.homeRows.none { it is MainRow.MoreTools })
         assertEquals(12, state.screen.value.homeRows.count { it is MainRow.PinnedTool })
         assertEquals("Epsilon", assertIs<MainRow.PinnedTool>(state.homeFocus()).row.label)
     }

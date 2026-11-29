@@ -28,7 +28,7 @@ class HomeLargeBoardTest {
     @Test fun topSectionIsContinueAndInlineGamesWithToolsInTheirBand() {
         val b = homeBoard(fold, 1, tools = 6, games = 7, shelves = three)
         val th = 114.61f
-        assertEquals(HomeToolMode.LARGE, b.mode); assertEquals(Int.MAX_VALUE, b.slots); assertEquals(0, b.more)
+        assertEquals(HomeToolMode.LARGE, b.mode)
         near(28f, b.topY, "topY"); near(264.67f, b.topH, "topH"); near(203.75f, b.toolW, "toolW"); near(th, b.toolH, "toolH")
         val c = tiles(b, HomeTopKind.CONTINUE).single().rect
         near(38f, c.x, "continue x"); near(505.8f, c.w, "continue w"); near(264.67f, c.h, "continue h")
@@ -50,10 +50,10 @@ class HomeLargeBoardTest {
             assertEquals(tools, b.toolTiles.size, "tool tiles ($tools tools)")
         }
     }
-    // All tools fit in rows of 4 without "+N" overflow.
+    // All tools fit in rows of 4.
     @Test fun thirteenToolsWrapIntoFourRowsWithoutMore() {
         val b = homeBoard(fold, 1, tools = 13, games = 0)
-        assertEquals(Int.MAX_VALUE, b.slots); assertEquals(0, b.more); assertEquals(13, b.toolTiles.size)
+        assertEquals(13, b.toolTiles.size)
         near(38f, b.toolTiles.last().x, "13th tool starts row 4")
         near(28f + 264.67f + 14f + 3 * (b.toolH + 14f), b.toolTiles.last().y, "row 4 y")
     }

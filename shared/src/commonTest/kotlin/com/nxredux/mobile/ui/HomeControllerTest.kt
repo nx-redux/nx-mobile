@@ -20,29 +20,18 @@ class HomeControllerTest {
 
     @Test fun aRowStillThereIsItself() {
         val rows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.PinnedTool(t1), MainRow.Pin(g2))
-        assertEquals(2, homeRowIn(MainRow.Pin(g2), rows, listOf(t1)))
-        assertNull(homeRowIn(null, rows, listOf(t1)))
+        assertEquals(2, homeRowIn(MainRow.Pin(g2), rows))
+        assertNull(homeRowIn(null, rows))
     }
 
-    // A pinned tool the slots now hide lands on "+N" while still pinned; unpinned it is gone.
-    @Test fun aHiddenPinnedToolLandsOnMore() {
-        val rows = listOf(MainRow.PinnedTool(t1), MainRow.MoreTools(1))
-        assertEquals(1, homeRowIn(MainRow.PinnedTool(t2), rows, listOf(t1, t2)))
-        assertNull(homeRowIn(MainRow.PinnedTool(t2), rows, listOf(t1)))
-        assertNull(homeRowIn(MainRow.PinnedTool(t2), rows, null))
-    }
-
-    // "+N" with a new count is "+N"; with every tool fitting now, the last tool square.
-    @Test fun moreFollowsTheSlots() {
-        assertEquals(1, homeRowIn(MainRow.MoreTools(3), listOf(MainRow.PinnedTool(t1), MainRow.MoreTools(2)), listOf(t1)))
-        assertEquals(1, homeRowIn(MainRow.MoreTools(1), listOf(MainRow.PinnedTool(t1), MainRow.PinnedTool(t2)), listOf(t1, t2)))
-    }
+    // An unpinned tool is gone.
+    @Test fun anUnpinnedToolIsGone() = assertNull(homeRowIn(MainRow.PinnedTool(t2), listOf(MainRow.PinnedTool(t1))))
 
     // A shelf game just pinned follows itself onto its pin.
     @Test fun aShelfGameFollowsItsPin() {
         val rows = listOf(MainRow.PinnedTool(t1), MainRow.Pin(g1))
-        assertEquals(1, homeRowIn(MainRow.Shelf(g1, shelf), rows, listOf(t1)))
-        assertNull(homeRowIn(MainRow.Shelf(g2, shelf), rows, listOf(t1)))
+        assertEquals(1, homeRowIn(MainRow.Shelf(g1, shelf), rows))
+        assertNull(homeRowIn(MainRow.Shelf(g2, shelf), rows))
     }
 
     // A launched pin or shelf game left the rows for Continue: the focus follows it to row 0.

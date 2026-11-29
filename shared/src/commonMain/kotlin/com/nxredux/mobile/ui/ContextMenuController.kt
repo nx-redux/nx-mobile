@@ -205,7 +205,7 @@ internal class ContextMenuController(
                 if (s.menu?.busy == true || s.layoutMenu != null) return
                 val i = index ?: _selection.value.index
                 val row = s.rows.getOrNull(i)
-                // The hidden tabs after the item's own items; a row without a menu (a console, Pick a game, "+N", an empty
+                // The hidden tabs after the item's own items; a row without a menu (a console, Pick a game, an empty
                 // tab) gets one holding just these. A pushed tab never offers them again.
                 val tabs = mainMenuItems(s.pushed)
                 fun show(fromStart: Boolean) {
@@ -301,7 +301,7 @@ internal class ContextMenuController(
     private fun forKids(m: ContextMenu): ContextMenu? =
         if (!host.kidsRestricted) m else ContextMenus.kidsPlayItems(m.items).takeIf { it.isNotEmpty() }?.let { m.copy(items = it) }
 
-    /** A main-menu row's menu on [category]'s tab; null for a row without one (a console, Pick a game, "+N", Kids Mode's Apps). */
+    /** A main-menu row's menu on [category]'s tab; null for a row without one (a console, Pick a game, Kids Mode's Apps). */
     private fun rowMenu(row: MainRow?, fromStart: Boolean, category: MenuCategory?): ContextMenu? = when (row) {
         is MainRow.Collection -> ContextMenu(null, ContextMenus.collectionItems(), collection = row.name)
         is MainRow.Pin -> ContextMenu(row.entry, ContextMenus.pinRowItems(netplay = homeNetplay(row.entry), fromStart = fromStart, aResumes = host.aResumes))

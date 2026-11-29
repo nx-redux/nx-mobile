@@ -100,7 +100,7 @@ fun MainMenuScreen(
     onTabSwipe: (Int) -> Unit = {},                 // a List or Minimal page swiped sideways: the next (1) or previous (−1) tab
     onSwipeSelect: ((Int) -> Unit)? = null,         // Minimal's swipe release: moves the highlight only, never the tap's open (default: onSelect)
     onHint: ((NxButton) -> Unit)? = null, onLongPress: ((Int) -> Unit)? = null,
-    rowInfo: (Int) -> List<InfoLine> = { emptyList() },   // Carousel Home: any row's full info by index (its caption stays on the last row item while the dock has focus)
+    rowInfo: (Int) -> List<InfoLine> = { emptyList() },   // Carousel Home: any row's full info by index
     style: MenuStyle = MenuStyle.LIST,    // the tab's style
     orientation: MenuOrientation = MenuOrientation.HORIZONTAL,   // the tab's orientation (Carousel only: Vertical is the stack)
     onGridLayout: (Int) -> Unit = {},   // a Grid reports its column count
@@ -108,7 +108,6 @@ fun MainMenuScreen(
     layoutKey: Any? = null,               // the tab laid out (its category): a Grid re-reports its columns, a Carousel row snaps, for each
     onHomeLayout: (HomeFrame) -> Unit = {},   // Home reports its body's frame here (its size, portrait type, menu area ratio)
     homeView: HomeView = HomeView(null, 1, 0, 0),   // Home: the strip, the top section's size, the pinned counts
-    homeRowLast: () -> Int = { 0 },       // Carousel Home: AppState's row item last on (shown while the dock has the focus)
     continueInfo: () -> List<InfoLine> = { emptyList() },   // Home: Continue's game info (full)
     raSignedIn: Boolean = false,          // Home: false drops achievement data from Continue and the pinned games
     controllerArt: Boolean = false,       // a List or Carousel Consoles tab: Layouts → Consoles background is Controller
@@ -182,7 +181,7 @@ fun MainMenuScreen(
             // One tab: no tab to switch to, so NX Redux's title stands in the row's place (same height: the page below keeps its place).
             val title = mainMenuTitle(screen)
             val titleRoom = if (chrome.tabRow) 0.dp else MENU_TAB_ROW_HEIGHT
-            // One tap opens a console, collection, Tools tab tool or "+N"; a game (Continue, a pin) and a Home pinned tool
+            // One tap opens a console, collection or Tools tab tool; a game (Continue, a pin) and a Home pinned tool
             // take two ([mainRowTakesTwoTaps]).
             val tapOpens = remember(rows) { { i: Int -> !mainRowTakesTwoTaps(rows.getOrNull(i)) } }
             CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
@@ -199,7 +198,7 @@ fun MainMenuScreen(
                         hideHints = chrome.emptyBarRoom, keepBarRoom = keepBarRoom,
                     )
                 }
-                // Home: List, the Grid dashboard or Carousel with its tool dock, by Home's own style (Layouts → Home; never
+                // Home: List, the Grid dashboard or Carousel, by Home's own style (Layouts → Home; never
                 // Backdrop, which the arm below names only to stay exhaustive).
                 if (home) {
                     when (style) {
@@ -213,7 +212,7 @@ fun MainMenuScreen(
                                 HomeCarouselScreen(
                                     rows, selection, homeView.strip, captionInfo = rowInfo, onSelect = onSelect, onOpen = onOpen,
                                     onLongPress = onLongPress, onLayout = onHomeLayout, modifier = m, layoutKey = layoutKey,
-                                    rowLast = homeRowLast, known = homeView.frame != null, tabMenu = tabMenu, iconsWidth = iconsWidth,
+                                    known = homeView.frame != null, tabMenu = tabMenu, iconsWidth = iconsWidth,
                                 )
                             }
                             // No hint bar on the main pages and no room kept for one: the body runs down to the tab row.
@@ -466,7 +465,7 @@ private fun mainRowName(r: MainRow): String = when (r) {
     is MainRow.Collection -> r.name
     is MainRow.Tool -> r.row.label
     is MainRow.PinnedTool -> r.row.label
-    is MainRow.Continue, is MainRow.MoreTools, MainRow.PickAGame -> homeOnly(r)
+    is MainRow.Continue, MainRow.PickAGame -> homeOnly(r)
 }
 
 /** Whether [row] on [category] opens a context menu of its own (matching [ContextMenuController.rowMenu]). */
@@ -503,7 +502,7 @@ internal fun mainRowLaunchesGame(row: MainRow?): Boolean = row is MainRow.Contin
 /**
  * Whether [row] takes two taps, a tap to highlight and a tap on the highlighted one to open ([LocalNxTapOpens]): what
  * launches a game ([mainRowLaunchesGame]) and a tool pinned on Home ([MainRow.PinnedTool], only ever on Home). Every
- * other main menu item opens on one tap: a console, a collection, a Tools tab tool ([MainRow.Tool]), Home's "+N".
+ * other main menu item opens on one tap: a console, a collection, a Tools tab tool ([MainRow.Tool]).
  */
 internal fun mainRowTakesTwoTaps(row: MainRow?): Boolean = mainRowLaunchesGame(row) || row is MainRow.PinnedTool
 

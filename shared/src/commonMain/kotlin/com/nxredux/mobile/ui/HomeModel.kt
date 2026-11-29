@@ -5,12 +5,7 @@ import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.ui.nx.HomeFrame
 import com.nxredux.mobile.ui.nx.HomeShelf
-import com.nxredux.mobile.ui.nx.homePortraitTopH
-import com.nxredux.mobile.ui.nx.homePortraitTwin
-import kotlin.math.max
 import kotlin.random.Random
-import com.nxredux.mobile.ui.nx.homeInsetEnd
-import com.nxredux.mobile.ui.nx.homeInsetStart
 
 /**
  * What Home's stats strip ([homeStrip]) shows. [playedMs], [unlocks] and [top] cover the calendar month so far;
@@ -39,44 +34,17 @@ data class HomeView(
     val shelves: List<Pair<HomeShelf, Int>> = emptyList(),
 )
 
-internal const val HOME_DOCK_GAP = 12f
-/** The smallest a dock square gets, on a body too small for its share of the top section. */
-private const val HOME_DOCK_MIN_SIDE = 32f
-/** The dock square's share of the portrait top section: a fifth of it less four half gaps, a column of five icons' room. */
-private const val HOME_DOCK_SHARE = 5
-private const val HOME_DOCK_SHARE_GAP = 6f
-
-/**
- * The Carousel Home's dock squares' side on [f]: a fifth of the portrait type's top section ([homePortraitTopH], with
- * the strip's [stripLines]) less four [HOME_DOCK_SHARE_GAP]s, in landscape too ([homePortraitTwin]), so the dock looks
- * the same either way; at least [HOME_DOCK_MIN_SIDE]. Its own size, not Grid Home's tool tiles: an icon-only row keeps
- * the carousel's card large. AppState fits the dock with it ([homeDockFit]) and the screen draws it, so the two agree.
- */
-internal fun homeDockSide(f: HomeFrame, stripLines: Int): Float {
-    val top = homePortraitTopH(if (f.portrait) f else homePortraitTwin(f), stripLines)
-    return max(HOME_DOCK_MIN_SIDE, (top - (HOME_DOCK_SHARE - 1) * HOME_DOCK_SHARE_GAP) / HOME_DOCK_SHARE)
-}
-
-/** The Carousel Home's dock squares of [side] dp that fit [f]'s width inside its page insets: at least one. */
-internal fun homeDockFit(f: HomeFrame, side: Float): Int =
-    ((f.w - homeInsetStart(f) - homeInsetEnd(f) + HOME_DOCK_GAP) / (side + HOME_DOCK_GAP)).toInt().coerceAtLeast(1)
-
-/** The Carousel Home's row items in [rows] ([homeTabRows]): every row but the pinned tools and "+N", which make the dock. */
-internal fun homeCarouselRowCount(rows: List<MainRow>): Int = rows.count { it !is MainRow.PinnedTool && it !is MainRow.MoreTools }
-
 internal const val NO_PLAY_YET = "No play yet"
 internal const val STAT_PENDING = "\u2026"         // a stats value not computed yet
 
 /**
- * Home from the last game ([last]), the pins in their order and the stats, for a top section of [slots] tool tiles (the
- * board's, [com.nxredux.mobile.ui.nx.homeBoard]). Continue's own game is never a pin. The first [inline] pinned games
- * (the board's [com.nxredux.mobile.ui.nx.HomeBoard.inlineGames], on every landscape face) go in [Home.top] right
- * after Continue, before the tools; [Home.pins] holds the rest. More tools than slots: the first slots − 1 and a
- * [MainRow.MoreTools] for the rest. [shelves] ([homeShelves]) follow the row games, a fresh install's too (a library
- * with nothing played still gets Not started).
+ * Home from the last game ([last]), the pins in their order and the stats. Continue's own game is never a pin. The
+ * first [inline] pinned games (the board's [com.nxredux.mobile.ui.nx.HomeBoard.inlineGames], on every landscape face)
+ * go in [Home.top] right after Continue; [Home.pins] holds the rest, and [Home.tools] every pinned tool. [shelves]
+ * ([homeShelves]) follow the row games, a fresh install's too (a library with nothing played still gets Not started).
  */
 internal fun buildHome(
-    last: MainRow.Continue?, pinnedGames: List<Listed>, pinnedTools: List<ToolRow>, stats: HomeStats, slots: Int,
+    last: MainRow.Continue?, pinnedGames: List<Listed>, pinnedTools: List<ToolRow>, stats: HomeStats,
     shelves: List<Pair<HomeShelf, List<Listed>>> = emptyList(), inline: Int = 0,
     tag: (HomeShelf, Listed) -> String? = { _, _ -> null },
     shot: (Listed) -> String? = { null },   // a game's hidden save state's frame ([HomeShot])
@@ -84,17 +52,15 @@ internal fun buildHome(
     val rows = shelves.flatMap { (k, games) -> games.map { MainRow.Shelf(it, k, tag(k, it), shot(it)) } }
     if (last == null && pinnedGames.isEmpty() && pinnedTools.isEmpty()) return Home(listOf(MainRow.PickAGame), emptyList(), strip = null, freshInstall = true, shelves = rows)
     val games = pinnedGames.filterNot { it.game.path == last?.entry?.game?.path }.map { MainRow.Pin(it, shot(it)) }
-    // MoreTools carries the tools it hides: every tool past the first slots − 1 (5 tools, 4 slots: +2).
-    val tools = if (pinnedTools.size > slots) pinnedTools.take(slots - 1).map { MainRow.PinnedTool(it) } + MainRow.MoreTools(pinnedTools.size - (slots - 1))
-        else pinnedTools.map { MainRow.PinnedTool(it) }
+    val tools = pinnedTools.map { MainRow.PinnedTool(it) }
     val n = inline.coerceIn(0, games.size)
     return Home(listOf(last ?: MainRow.PickAGame) + games.take(n), games.drop(n), homeStrip(stats), freshInstall = false, shelves = rows, tools = tools)
 }
 
-/** Every pinned tool is a tile or hidden behind "+N"; [HomeView.games] counts every pinned game, inline ones too. */
+/** [HomeView.games] counts every pinned game, inline ones too. */
 internal fun homeView(home: Home, rows: List<MainRow>): HomeView = HomeView(
-    home.strip, home.top.count { it !is MainRow.PinnedTool && it !is MainRow.MoreTools },
-    tools = rows.count { it is MainRow.PinnedTool } + (rows.firstNotNullOfOrNull { it as? MainRow.MoreTools }?.count ?: 0),
+    home.strip, home.top.count { it !is MainRow.PinnedTool },
+    tools = rows.count { it is MainRow.PinnedTool },
     games = rows.count { it is MainRow.Pin },
     shelves = shelfBands(rows),
 )
