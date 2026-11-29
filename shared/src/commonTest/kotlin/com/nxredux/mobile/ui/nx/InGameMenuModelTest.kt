@@ -1612,34 +1612,44 @@ class InGameMenuModelTest {
                 "Display" to PICTURE_ROWS,
                 "Controls" to listOf("Pad Opacity (landscape)", "Button Mapping"),
                 "Gameplay" to SPEED_ROWS,
-                "Audio" to listOf("Audio Resampling Quality", "Fill Audio Gaps"),   // Audio Buffer is read at launch
+                "Audio" to listOf("Audio Resampling Quality", "Audio Buffer", "Fill Audio Gaps"),
             ),
             inGameGroups("GBA"),
         )
     }
 
-    // A row read only when the game starts (FrontendOption.atLaunch) is set in Game Settings or Emulator
-    // Settings, not in the running game's menu.
-    @Test fun rows_read_only_at_launch_stay_out_of_the_in_game_groups() {
-        assertEquals(listOf("3D Resolution", "Max Scale") + PICTURE_ROWS, inGameGroups("N64").getValue("Display"))   // no Graphics API
-        val gc = inGameGroups("GC")
-        // 3D Resolution and its Auto sub-row (Max Scale) apply while the game runs; Scale shows under Performance only.
-        assertEquals(listOf("3D Resolution", "Max Scale") + PICTURE_ROWS, gc.getValue("Display"))
-        assertEquals(SPEED_ROWS + "Frame Skip", gc.getValue("Gameplay"))
-        val wii = inGameGroups("WII")
-        assertEquals(listOf("3D Resolution", "Max Scale") + PICTURE_ROWS, wii.getValue("Display"))   // no Wii Screen
-        assertEquals(listOf("Wii Controller", "Motion Controls", "Pad Opacity (landscape)", "Button Mapping"), wii.getValue("Controls"))
-        assertEquals(SPEED_ROWS + "Frame Skip", wii.getValue("Gameplay"))
-    }
-
-    // PSP's Local Wireless is read when the game starts, so Multiplayer (its only row) has no page in its running game;
-    // the DS's and 3DS's switch in the game.
-    @Test fun multiplayer_has_an_in_game_page_where_local_wireless_switches_live() {
-        for ((tag, shown) in listOf("NDS" to true, "3DS" to true, "PSP" to false)) {
+    // A row read only when the game starts (FrontendOption.atLaunch) is set in Game Settings or Emulator Settings: the
+    // running game's menu shows it dimmed with its value and where to change it, and no press changes it.
+    @Test fun rows_read_only_at_launch_show_dimmed_and_take_no_change() {
+        for ((tag, group, label) in listOf(Triple("N64", "Display", "Graphics API"), Triple("WII", "Display", "Wii Screen"),
+            Triple("GBA", "Audio", "Audio Buffer"), Triple("PSP", "Multiplayer", "Local Wireless"), Triple("WIIU", "Multiplayer", "Local Online"))) {
             val m = model()
             m.setFrontend(FrontendOptions.defaults(tag), emptyList(), emptySet(), tag)
             m.select(4); m.activate(4)
-            assertEquals(shown, "Multiplayer" in m.state.page.rows.map { it.label }, tag)
+            assertNull(m.activate(m.optionsRow(group)), tag)
+            val i = m.state.page.rows.indexOfFirst { it.label == label }
+            assertTrue(i >= 0, "$tag $label")
+            m.select(i)
+            val row = m.optionRow(i)
+            assertFalse(row.enabled, tag)
+            assertEquals(InGameMenuModel.AT_LAUNCH_LINE, row.info, tag)
+            assertEquals(InGameMenuModel.AT_LAUNCH_INFO, row.detail, tag)
+            assertTrue(row.valueLabel.isNotEmpty(), tag)
+            assertTrue(row.choices.isEmpty(), tag)
+            assertNull(m.press(NxButton.RIGHT), tag)
+            assertNull(m.press(NxButton.LEFT), tag)
+            assertNull(m.press(NxButton.A), tag)
+            assertEquals(row, m.optionRow(i), tag)
+        }
+    }
+
+    // The DS's and 3DS's Local Wireless switch in the game (PSP's, read at launch, shows dimmed).
+    @Test fun multiplayer_has_an_in_game_page_where_local_wireless_switches_live() {
+        for (tag in listOf("NDS", "3DS", "PSP")) {
+            val m = model()
+            m.setFrontend(FrontendOptions.defaults(tag), emptyList(), emptySet(), tag)
+            m.select(4); m.activate(4)
+            assertTrue("Multiplayer" in m.state.page.rows.map { it.label }, tag)
         }
         val m = model()
         m.setFrontend(FrontendOptions.defaults("3DS"), emptyList(), emptySet(), "3DS")

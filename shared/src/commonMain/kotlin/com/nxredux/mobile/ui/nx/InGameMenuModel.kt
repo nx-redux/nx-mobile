@@ -1621,6 +1621,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         }
         if (key in layoutLocked) return null
         if (softwareLocked(key)) return null
+        if (optionFor(key)?.atLaunch == true) return null
         // An unset DS layout row (no stored value) cycles from its shown default, like frontendRow shows it.
         val option = optionFor(key)
         val current = ConsoleSettings.fitted(option ?: return null, frontend[key] ?: option.default).second
@@ -1902,11 +1903,11 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     }
 
     /**
-     * This console's own rows, locked ones and the ones read only at launch ([FrontendOption.atLaunch]: set in
-     * Game Settings / Emulator Settings) left out, and Bottom screen while no second display is [secondConnected].
+     * This console's own rows, locked ones left out, and Bottom screen while no second display is [secondConnected]. The
+     * ones read only at launch ([FrontendOption.atLaunch]) are shown dimmed ([frontendRow]): set in Game Settings.
      */
     private fun consoleRows() = ConsoleSettings.tableFor(frontendTag, screen, displayMax3d, wiiuSkinLandscape = WiiuOptions.skinTakesLandscape(layoutLocked)).filter {
-        it.key !in frontendLocked && !it.atLaunch && (secondConnected || it.key != BottomScreenOptions.KEY)
+        it.key !in frontendLocked && (secondConnected || it.key != BottomScreenOptions.KEY)
     }.shownFor(frontend).let { rows ->
         val view = ndsView
         when {
@@ -2009,6 +2010,11 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         } else if (softwareLocked(o.key)) {
             val value = ConsoleSettings.fitted(o, frontend[o.key] ?: o.default).second
             MenuRow.Option(o.label, o.key, o.labelOf(value), NdsOptions.SOFTWARE_NOTE)
+        } else if (o.atLaunch) {
+            // A change would do nothing until the next start, and is lost then unless saved: changed in Game Settings. Its
+            // description stays there too: some depend on the phone (Graphics API's Auto), which this menu doesn't know.
+            val value = ConsoleSettings.fitted(o, frontend[o.key] ?: o.default).second
+            MenuRow.Option(o.label, o.key, o.labelOf(value), AT_LAUNCH_LINE, detail = AT_LAUNCH_INFO, enabled = false)
         } else {
             val value = ConsoleSettings.fitted(o, frontend[o.key] ?: o.default).second
             val values = if (o.key == FrontendOptions.OVERLAY) FrontendOptions.choices(o.key, overlays) else o.values
@@ -2358,6 +2364,9 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         const val ACH_KEY_PREFIX = "ach:"
         /** A layout row the pad skin ignores ([layoutLocked]): its line and its info. */
         const val LAYOUT_SKIN_LINE = "The pad skin places the screens"
+        const val AT_LAUNCH_LINE = "Change in Game Settings: applies the next time the game starts"
+        const val AT_LAUNCH_INFO = "The game reads this when it starts, so it can't change here. Set it for this game in " +
+            "Game Settings (MENU on the game in the list), or for the console in Emulator Settings."
         const val LAYOUT_SKIN_INFO = "The pad skin lays the two screens out here.\nTurn Pad skin off to use this layout."
         private const val RESET_TEXT = "Progress since your last save will be lost."
         private const val QUIT_TEXT = "Save & Quit keeps your place for next time. Quit keeps the last resume point."

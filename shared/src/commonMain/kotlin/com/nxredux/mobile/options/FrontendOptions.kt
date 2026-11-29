@@ -15,7 +15,7 @@ data class FrontendOption(
     val valueLabels: List<String> = emptyList(),
     /**
      * Read only when the game starts (Graphics API, Wii Screen, the pointer rows): set in Game Settings or
-     * Emulator Settings, and left out of the running game's Console Settings, where a change would do nothing.
+     * Emulator Settings; the running game's menu shows it dimmed, where a change would do nothing.
      */
     val atLaunch: Boolean = false,
     /**

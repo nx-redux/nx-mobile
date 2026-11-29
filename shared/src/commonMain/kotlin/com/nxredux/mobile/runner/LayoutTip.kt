@@ -13,9 +13,12 @@ object LayoutTip {
         "Play with nearby devices: Options → Multiplayer → Local Wireless"
     /** The Wii U's: L3 is a GamePad button there, so only the SELECT chord swaps; its multiplayer row is Local Online. */
     const val WIIU_TEXT = "SELECT + Left / Right changes the screen layout\nSELECT + L swaps the screens\n" +
-        "Play online with nearby devices: Options → Multiplayer → Local Online"
-    /** The PSP's, which has no screen layouts: only where its Local Wireless is turned on. */
-    const val PSP_TEXT = "Play with nearby devices: Options → Multiplayer → Local Wireless"
+        "Play online with nearby devices: Game Settings → Multiplayer → Local Online"
+    /**
+     * The PSP's, which has no screen layouts: only where its Local Wireless is turned on (read at launch, as the Wii U's
+     * Local Online: Game Settings, not the running game's menu).
+     */
+    const val PSP_TEXT = "Play with nearby devices: Game Settings → Multiplayer → Local Wireless"
     const val ACTION = "Don't show again"
 
     fun text(wiiu: Boolean): String = if (wiiu) WIIU_TEXT else TEXT
