@@ -77,17 +77,50 @@ class GamePanelModelTest {
             .toggle("60 FPS", true).toggle("Widescreen 16:9", false)
         assertEquals(
             listOf(PatchRow("60 FPS", "Takes effect after Reset", true), PatchRow("Widescreen 16:9", "Fully off after Reset", false)),
-            GamePanelModel.patchRows(set),
+            GamePanelModel.patchRows(set, emptyList()),
         )
     }
 
     @Test fun patches_text_loading_then_none() {
-        assertEquals("Loading the game's patches…", GamePanelModel.patchesText(Ps2PatchSet.EMPTY))
+        assertEquals("Loading the game's patches…", GamePanelModel.patchesText(Ps2PatchSet.EMPTY, emptyList(), dolphin = false))
         assertEquals(
             "No patches for this game.\nDownload them with Tools → Cheats & Patches.",
-            GamePanelModel.patchesText(Ps2PatchSet.EMPTY.withGroups(emptyList())),
+            GamePanelModel.patchesText(Ps2PatchSet.EMPTY.withGroups(emptyList()), emptyList(), dolphin = false),
         )
-        assertEquals("", GamePanelModel.patchesText(Ps2PatchSet.EMPTY.withGroups(listOf(Ps2PatchGroup("60 FPS", false)))))
+        assertNull(GamePanelModel.patchesText(Ps2PatchSet.EMPTY.withGroups(listOf(Ps2PatchGroup("60 FPS", false))), emptyList(), dolphin = false))
+    }
+
+    private val health = CheatEntry("Infinite health", "1", "Built-in: Infinite health", enabled = false)
+    private val fps = CheatEntry("60FPS", "2", "Built-in: 60FPS", enabled = false)
+
+    @Test fun dolphin_patch_codes_leave_the_cheats_tab() {
+        val e = listOf(health, fps)
+        assertEquals(listOf(1), GamePanelModel.patchCodes(e, dolphin = true).map { it.index })
+        assertEquals(listOf("Infinite health"), GamePanelModel.cheatRows(GamePanelModel.cheatsWithoutPatchCodes(e, dolphin = true)).map { it.name })
+        assertEquals(emptyList(), GamePanelModel.patchCodes(e, dolphin = false))
+        assertEquals(e, GamePanelModel.cheatsWithoutPatchCodes(e, dolphin = false))
+        // a user cheat named like a patch stays a cheat
+        val own = CheatEntry("60FPS", "3", "(GameShark) 60FPS", enabled = false)
+        assertEquals(emptyList(), GamePanelModel.patchCodes(listOf(own), dolphin = true))
+    }
+
+    @Test fun the_patches_tab_lists_dolphin_patches_then_codes() {
+        val set = Ps2PatchSet.start(setOf("Fix")).withGroups(listOf(Ps2PatchGroup("Fix", bootOnly = false)))
+        val rows = GamePanelModel.patchRows(set, listOf(fps.copy(enabled = true)), wiiFreshNote = { "fresh" })
+        assertEquals(listOf("Fix", "60FPS"), rows.map { it.name })
+        assertEquals(listOf(true, true), rows.map { it.on })
+        assertEquals("fresh", rows[1].note)
+    }
+
+    @Test fun codes_show_before_the_list_arrives() {
+        val rows = GamePanelModel.patchRows(Ps2PatchSet.EMPTY, listOf(fps))
+        assertEquals(listOf("60FPS"), rows.map { it.name })
+        assertNull(GamePanelModel.patchesText(Ps2PatchSet.EMPTY, listOf(fps), dolphin = true))
+    }
+
+    @Test fun dolphin_says_no_patches_in_its_own_words() {
+        assertEquals(GamePanelModel.NO_PATCHES_DOLPHIN, GamePanelModel.patchesText(Ps2PatchSet.EMPTY.withGroups(emptyList()), emptyList(), dolphin = true))
+        assertEquals("Loading the game's patches…", GamePanelModel.patchesText(Ps2PatchSet.EMPTY, emptyList(), dolphin = true))
     }
 
     @Test fun a_patch_tap_flips_its_switch() {

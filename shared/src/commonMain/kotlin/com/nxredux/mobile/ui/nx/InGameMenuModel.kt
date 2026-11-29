@@ -624,6 +624,12 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     /** True for a PS2 game (the host sets it as the menu opens): the panel's Patches tab. */
     var patchesAvailable: Boolean = false
+
+    /**
+     * True for a GameCube or Wii game (the host sets it with [patchesAvailable]): its 60 FPS and widescreen codes
+     * move from the Cheats tab to the Patches tab.
+     */
+    var dolphinPatchCodes: Boolean = false
         set(value) { field = value; fixPanel() }
 
     /** The game's patch switches ([setPatches]): the panel's Patches tab. */
@@ -1247,7 +1253,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         val key = listOf(
             state.panelTab, state.panelFocus, panelHeader, achievements, achievementsAvailable, achievementSummary, achievementOrder,
             badges, playerSlots, playerPads, sessionLocked, frontendTag, cheats, cheatsAvailable, cheatsFolder, cheatsExpected,
-            patches, patchesAvailable,
+            patches, patchesAvailable, dolphinPatchCodes,
         )
         panelCache?.takeIf { it.first == key }?.let { return it.second }
         return buildPanelState().also { panelCache = key to it }
@@ -1266,7 +1272,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             emptyList(), panelAchievements(),
             badges, playerSlots, playerPads, panelCheats(),
             GamePanelModel.noCheatsText(cheatsFolder, cheatsExpected),
-            patches = panelPatches(), patchesText = GamePanelModel.patchesText(patches), patchesReset = patches.needsReset(),
+            patches = panelPatches(), patchesText = GamePanelModel.patchesText(patches, patchCodeEntries(), dolphinPatchCodes).orEmpty(), patchesReset = patches.needsReset(),
             focus = state.panelFocus,
         )
     }
@@ -1350,9 +1356,18 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     private fun panelAchievements(): List<RaAchievement> = achievements.orEmpty().sortedBy(achievementOrder)
 
-    private fun panelCheats(): List<CheatRow> = GamePanelModel.cheatRows(cheats)
+    private fun panelCheats(): List<CheatRow> {
+        val at = cheatSetIndices()
+        return GamePanelModel.cheatRows(GamePanelModel.cheatsWithoutPatchCodes(cheats, dolphinPatchCodes))
+            .mapIndexed { i, r -> if (at[i] == i) r else r.copy(index = at[i]) }
+    }
 
-    private fun panelPatches(): List<PatchRow> = GamePanelModel.patchRows(patches)
+    /** The Cheats tab's rows' places in the cheat list: a toggle names the cheat, not the row. */
+    private fun cheatSetIndices(): List<Int> = GamePanelModel.cheatSetIndices(cheats, dolphinPatchCodes)
+
+    private fun patchCodeEntries(): List<CheatEntry> = GamePanelModel.patchCodes(cheats, dolphinPatchCodes).map { it.value }
+
+    private fun panelPatches(): List<PatchRow> = GamePanelModel.patchRows(patches, patchCodeEntries())
 
     /** The Patches tab's items: its rows, then the Reset game button while a row waits for a reset. */
     private fun patchItemCount(): Int = panelPatches().size + if (patches.needsReset()) 1 else 0
@@ -1363,7 +1378,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         GamePanelTab.SHORTCUTS -> 0   // the Menu tab: its words, no items
         GamePanelTab.SETTINGS -> 0    // the second-screen panel's only
         GamePanelTab.ACHIEVEMENTS -> achievements.orEmpty().size
-        GamePanelTab.CHEATS -> cheats.size
+        GamePanelTab.CHEATS -> panelCheats().size
         GamePanelTab.PATCHES -> patchItemCount()
         GamePanelTab.PLAYERS -> playerSlots.size
     }
@@ -1437,8 +1452,14 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private fun panelItemIndex(event: GamePanelEvent): Int? = when (panelTab()) {
         GamePanelTab.SHORTCUTS, GamePanelTab.SETTINGS -> null   // no items
         GamePanelTab.ACHIEVEMENTS -> null   // its rows ask for nothing
-        GamePanelTab.CHEATS -> (event as? GamePanelEvent.SetCheat)?.index
-        GamePanelTab.PATCHES -> (event as? GamePanelEvent.SetPatch)?.index ?: if (event == GamePanelEvent.Reset) panelPatches().size else null
+        GamePanelTab.CHEATS -> (event as? GamePanelEvent.SetCheat)?.let { cheatSetIndices().indexOf(it.index) }
+        GamePanelTab.PATCHES -> when (event) {
+            is GamePanelEvent.SetPatch -> event.index
+            is GamePanelEvent.SetCheat -> GamePanelModel.patchCodes(cheats, dolphinPatchCodes).indexOfFirst { it.index == event.index }
+                .takeIf { it >= 0 }?.let { (patches.groups?.size ?: 0) + it }
+            GamePanelEvent.Reset -> panelPatches().size
+            else -> null
+        }
         GamePanelTab.PLAYERS -> (event as? GamePanelEvent.SetPlayer)?.slot
     }?.takeIf { it >= 0 }
 
@@ -1637,8 +1658,13 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     /** The Players page's values for a slot: Empty, then every connected pad ([GamePanelModel.cyclePlayer]'s order). */
     private fun playerCandidates(): List<String?> = listOf<String?>(null) + playerPads.map { it.key }
 
-    /** The panel's patch switch: group [index] [on] or off now (the host sends the enabled set); null when it already is. */
+    /** The panel's patch switch: row [index] [on] or off now (a group, or past them a patch code, switched as a cheat); null when it already is. */
     private fun setPatch(index: Int, on: Boolean): MenuEffect? {
+        val groups = patches.groups?.size ?: 0
+        if (index >= groups) {
+            val code = GamePanelModel.patchCodes(cheats, dolphinPatchCodes).getOrNull(index - groups) ?: return null
+            return setCheat(code.index, on)
+        }
         val name = patches.groups?.getOrNull(index)?.name ?: return null
         if (patches.isOn(name) == on) return null
         patches = patches.toggle(name, on)

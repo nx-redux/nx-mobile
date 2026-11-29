@@ -973,6 +973,57 @@ class InGameMenuModelTest {
         assertEquals(PageKind.ResetGame, m.state.page.kind)
     }
 
+    private val dHealth = CheatEntry("Infinite health", "1", "Built-in: Infinite health", enabled = false)
+    private val dFps = CheatEntry("60FPS", "2", "Built-in: 60FPS", enabled = false)
+    private val dMoon = CheatEntry("Moon jump", "3", "Built-in: Moon jump", enabled = false)
+
+    /** A Dolphin game with [groups] listed and [entries] as its cheats; the panel on [tab], the focus on its tab row. */
+    private fun dolphinModel(tab: GamePanelTab, groups: List<Ps2PatchGroup>, vararg entries: CheatEntry): InGameMenuModel = model().apply {
+        dolphinPatchCodes = true
+        cheatsAvailable = true
+        patchesAvailable = true
+        setPatches(Ps2PatchSet.start(emptySet()).withGroups(groups).copy(resetNotes = false))
+        setCheats(entries.toList(), "Cheats/GC", "x.cht")
+        press(NxButton.UP)
+        toTab(tab)
+    }
+
+    @Test fun a_cheats_tab_toggle_carries_the_cheat_set_index() {
+        // the hidden code sits before the visible "Moon jump" (set index 2) and "Infinite health" (0) sits before it
+        val m = dolphinModel(GamePanelTab.CHEATS, emptyList(), dHealth, dFps, dMoon)
+        assertEquals(listOf("Infinite health", "Moon jump"), m.panelState().cheats.map { it.name })
+        m.press(NxButton.DOWN); m.press(NxButton.DOWN)
+        assertEquals(PanelFocus.Item(1), m.state.panelFocus)
+        assertEquals(MenuEffect.SetCheat(2, true), m.press(NxButton.A))
+        assertEquals(listOf(false, true), m.panelState().cheats.map { it.on })
+        // a tap on the row asks the same, and the focus follows it
+        val tap = GamePanelModel.cheatEvent(0, m.panelState().cheats)
+        assertEquals(GamePanelEvent.SetCheat(0, on = true), tap)
+        assertEquals(MenuEffect.SetCheat(0, true), m.panelEvent(tap!!))
+        assertEquals(PanelFocus.Item(0), m.state.panelFocus)
+    }
+
+    @Test fun a_patches_tab_code_row_toggles_the_cheat() {
+        val m = dolphinModel(GamePanelTab.PATCHES, listOf(Ps2PatchGroup("Fix", bootOnly = false)), dHealth, dFps, dMoon)
+        assertEquals(listOf("Fix", "60FPS"), m.panelState().patches.map { it.name })
+        m.press(NxButton.DOWN); m.press(NxButton.DOWN)
+        assertEquals(MenuEffect.SetCheat(1, true), m.press(NxButton.A))
+        assertTrue(m.panelState().patches[1].on)
+        assertTrue(m.panelState().cheats.none { it.name == "60FPS" })
+        assertEquals(MenuEffect.SetCheat(1, false), m.panelEvent(GamePanelEvent.SetPatch(1, on = false)))
+        assertEquals(MenuEffect.SetPatch("Fix", true), m.panelEvent(GamePanelEvent.SetPatch(0, on = true)))
+    }
+
+    @Test fun dolphin_has_no_reset_row_and_says_no_patches() {
+        val m = dolphinModel(GamePanelTab.PATCHES, emptyList(), dHealth)
+        assertEquals(GamePanelModel.NO_PATCHES_DOLPHIN, m.panelState().patchesText)
+        assertFalse(m.panelState().patchesReset)
+        val n = dolphinModel(GamePanelTab.PATCHES, listOf(Ps2PatchGroup("Fix", bootOnly = false)), dHealth)
+        n.press(NxButton.DOWN)
+        assertEquals(MenuEffect.SetPatch("Fix", true), n.press(NxButton.A))
+        assertFalse(n.panelState().patchesReset)
+    }
+
     private val lives = CheatEntry("Infinite Lives", "01", "Infinite Lives", enabled = false)
     private val score = CheatEntry("Max Score", "02", "(GameShark) Max Score", enabled = true)
 

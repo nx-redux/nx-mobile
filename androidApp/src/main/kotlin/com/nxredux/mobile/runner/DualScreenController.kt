@@ -916,8 +916,8 @@ internal class DualScreenController(
             playerPads = players?.second.orEmpty(),
             cheats = GamePanelModel.cheatRows(cheats.entries),
             noCheatsText = GamePanelModel.noCheatsText(owner.cheatsFolder, cheats.expected),
-            patches = GamePanelModel.patchRows(owner.patchSet),
-            patchesText = GamePanelModel.patchesText(owner.patchSet),
+            patches = GamePanelModel.patchRows(owner.patchSet, emptyList()),
+            patchesText = GamePanelModel.patchesText(owner.patchSet, emptyList(), dolphin = false).orEmpty(),
             patchesReset = owner.patchSet.needsReset(),
             showGamePill = dualMode == DualMode.PANEL_UP,
             gamePillCorner = padLayout.cornerShown.value,   // the Panel pill was the corner buttons' (a controller attached)
