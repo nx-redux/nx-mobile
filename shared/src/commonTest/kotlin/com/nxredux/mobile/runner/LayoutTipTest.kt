@@ -26,6 +26,10 @@ class LayoutTipTest {
         assertTrue("Multiplayer → Local Wireless" in LayoutTip.TEXT)
     }
 
+    @Test fun thePspTipNamesOnlyItsLocalWireless() {
+        assertEquals("Play with nearby devices: Options → Multiplayer → Local Wireless", LayoutTip.PSP_TEXT)
+    }
+
     @Test fun theWiiuTipNamesItsChordsWithoutL3() {
         assertTrue(LayoutTip.WIIU_TEXT.startsWith("SELECT + Left / Right changes the screen layout\nSELECT + L swaps the screens\n"))
         assertTrue("Multiplayer → Local Online" in LayoutTip.WIIU_TEXT)
