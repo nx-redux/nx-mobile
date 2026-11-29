@@ -137,7 +137,9 @@ internal interface InGameMenuHost : GameScreenHost {
     var patchSet: Ps2PatchSet
     /** Sends the enabled patch groups to the core (the emulation thread), replacing the last set. */
     fun applyPatches(view: GLRetroView)
-    /** Reads the core's list of the game's patch groups while it is not known yet; publishes it once read. */
+    /** Turns one patch group on or off in the core, the others left as they are. */
+    fun applyPatch(view: GLRetroView, name: String, on: Boolean)
+    /** Reads the core's list of the game's patch groups when its file changed; publishes it once read. */
     suspend fun refreshPatchList()
     /** The game's button mapping ([MenuEffect.SetButtonMap] changes it while the menu is open). */
     var buttonMap: ButtonMap
@@ -319,8 +321,8 @@ internal class InGameMenuController(
         model.setShaders(renderer.shaderValues, renderer.presetNames, renderer.shaderParams)
         model.setCheats(host.cheatSet.entries, host.cheatsFolder, host.cheatSet.expected)
         model.setPatches(host.patchSet)
-        // The core lists the patches once the game itself has booted, after the BIOS: an early menu asks again.
-        if (host.patchesSupported && host.patchSet.groups == null) lifecycleScope.launch { host.refreshPatchList() }
+        // The core lists the patches once the game itself has booted, after the BIOS, and again for another disc.
+        if (host.patchesSupported) lifecycleScope.launch { host.refreshPatchList() }
         host.publishShortcuts(model)
         publishButtonMap(model)
         model.setPadDrawn(padDrawn())   // Adjust buttons: only over a drawn skin or its bare buttons
@@ -614,7 +616,7 @@ internal class InGameMenuController(
             }
             is MenuEffect.SetPatch -> {
                 host.patchSet = host.patchSet.toggle(effect.name, effect.on)
-                if (host.gameReady) host.retroView?.let(host::applyPatches)
+                if (host.gameReady) host.retroView?.let { host.applyPatch(it, effect.name, effect.on) }
                 menuModel?.let { it.setPatches(host.patchSet); menuState.value = it.state }
                 dual.refreshDualPanel()
             }

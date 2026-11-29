@@ -35,13 +35,22 @@ data class VulkanSwitch(
      */
     val autoOnXclipse: Boolean = false,
     /**
+     * Graphics API "Auto" is Vulkan on an Adreno GPU with a custom GPU driver in use, OpenGL ES without one. PS2 on
+     * Turnip holds full speed where the Adreno's OpenGL ES falls behind (Need for Speed Underground 2's races at about
+     * 40 of 60 frames a second on a Retroid Pocket Nova); the stock Vulkan driver is no better than its OpenGL ES.
+     */
+    val adrenoAutoWithCustomDriver: Boolean = false,
+    /**
      * The core has no OpenGL ES renderer (Cemu): no Graphics API row, a phone without Vulkan is refused before the core
      * loads, and a Vulkan start failure ends the launch instead of relaunching on OpenGL ES or recording the core.
      */
     val vulkanOnly: Boolean = false,
 ) {
     /** Auto depends on the GPU: [autoIsVulkan][com.nxredux.mobile.options.GraphicsApiOptions.autoIsVulkan] needs its name. */
-    val followsGpu: Boolean get() = autoOnMali || autoOnXclipse
+    val followsGpu: Boolean get() = autoOnMali || autoOnXclipse || adrenoAutoWithCustomDriver
+
+    /** A custom GPU driver can turn Auto into Vulkan on some GPU ([maliNeedsCustomDriver], [adrenoAutoWithCustomDriver]). */
+    val customDriverDecidesAuto: Boolean get() = maliNeedsCustomDriver || adrenoAutoWithCustomDriver
 }
 
 data class CoreDescriptor(

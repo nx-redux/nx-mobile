@@ -111,6 +111,40 @@ class Ps2PatchesTest {
         assertEquals(listOf("armsx2_upscale" to "2x"), Ps2Patches.withoutRetired(running))
     }
 
+    @Test fun parse_list_keeps_the_crc() {
+        val list = Ps2Patches.parseList("crc=ABCD1234\nlive\t60 FPS\n")!!
+        assertEquals("ABCD1234", list.crc)
+        assertEquals(listOf(Ps2PatchGroup("60 FPS", bootOnly = false)), list.groups)
+        assertNull(Ps2Patches.parseList("live\t60 FPS\n"))
+    }
+
+    @Test fun one_switch_sends_one_code() {
+        assertEquals("patch:60 FPS", Ps2Patches.code("60 FPS"))
+    }
+
+    @Test fun the_same_game_listed_again_keeps_the_notes() {
+        val first = Ps2PatchList("AAAA0001", listOf(Ps2PatchGroup("A", bootOnly = true), Ps2PatchGroup("B", bootOnly = false)))
+        val set = Ps2PatchSet.start(emptySet()).withList(first).toggle("A", true)
+        assertEquals(Ps2PatchSet.TAKES_EFFECT, set.withList(first).note("A"))
+    }
+
+    @Test fun another_disc_lists_its_own_groups_and_starts_the_notes_over() {
+        val disc1 = Ps2PatchList("AAAA0001", listOf(Ps2PatchGroup("A", bootOnly = true), Ps2PatchGroup("60 FPS", bootOnly = false)))
+        val disc2 = Ps2PatchList("BBBB0002", listOf(Ps2PatchGroup("60 FPS", bootOnly = false), Ps2PatchGroup("C", bootOnly = false)))
+        val set = Ps2PatchSet.start(setOf("60 FPS")).withList(disc1).toggle("A", true).withList(disc2)
+        assertEquals(listOf("60 FPS", "C"), set.groups!!.map { it.name })
+        assertEquals("BBBB0002", set.crc)
+        // The new disc booted with what is on: nothing waits for a Reset, and names it shares stay on.
+        assertFalse(set.needsReset())
+        assertTrue(set.isOn("60 FPS"))
+        assertTrue(set.isOn("A"))
+    }
+
+    @Test fun the_list_is_watched_all_session() {
+        assertEquals(2_000L, Ps2Patches.pollDelayMs(listed = false))
+        assertEquals(5_000L, Ps2Patches.pollDelayMs(listed = true))
+    }
+
     @Test fun list_path_sits_in_the_game_save_folder() {
         assertEquals("/s/PS2/Ico (USA)/nx-patches.txt", Ps2Patches.listPath("/s/PS2", "Ico (USA).chd"))
     }

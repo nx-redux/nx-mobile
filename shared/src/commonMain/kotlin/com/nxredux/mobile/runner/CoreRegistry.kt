@@ -239,7 +239,8 @@ object CoreRegistry {
         ),
         // Widescreen / No-Interlacing: rows of the Patches tab now, never the core's own name-matching (Ps2Patches).
         lockedOptions = setOf("armsx2_renderer", "armsx2_bios", "armsx2_upscale", "armsx2_sw_threads") + Ps2Patches.RETIRED_OPTIONS,
-        vulkan = VulkanSwitch(gles = mapOf("armsx2_renderer" to "OpenGL"), vulkan = mapOf("armsx2_renderer" to "Vulkan"), autoOnMali = true, autoOnXclipse = true),
+        vulkan = VulkanSwitch(gles = mapOf("armsx2_renderer" to "OpenGL"), vulkan = mapOf("armsx2_renderer" to "Vulkan"), autoOnMali = true, autoOnXclipse = true,
+            adrenoAutoWithCustomDriver = true),
         // The PS2's two controller ports, both DualShock2 (cores/patches/armsx2/0006); no multitap. Saves stay on card 1.
         players = 2,
         name = "ARMSX2",

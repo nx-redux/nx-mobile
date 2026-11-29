@@ -10,6 +10,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.nxredux.mobile.BuildConfig
 import com.nxredux.mobile.DsDownloadPlayFiles
 import com.nxredux.mobile.N3dsDownloadPlayFiles
@@ -181,6 +182,8 @@ internal interface LaunchHost : GameScreenHost {
     var launchedOnVulkan: Boolean
     /** The custom GPU driver this launch loads; null: the system driver, or not on Vulkan. */
     var launchedDriver: GpuDriver?
+    /** Auto is Vulkan for this launch's custom driver alone ([GraphicsApiOptions.autoForDriver]): its failure goes to OpenGL ES. */
+    var launchedAutoForDriver: Boolean
     var launchEnv: Map<String, String?>
     var graphicsForcedOptions: Set<String>
     var frontendValues: Map<String, String>
@@ -248,6 +251,7 @@ internal interface LaunchHost : GameScreenHost {
     fun publishCheats()
     fun applyCheats(view: GLRetroView)
     fun applyPatches(view: GLRetroView)
+    fun applyPatch(view: GLRetroView, name: String, on: Boolean)
     suspend fun refreshPatchList()
     suspend fun readDolphinBuiltIn(): String?
     suspend fun refreshDolphinCheats()
@@ -514,9 +518,6 @@ internal class LaunchPipeline(private val host: LaunchHost) {
         broadcasts = runCatching { wifi?.createMulticastLock("nx-3ds-wireless")?.apply { setReferenceCounted(false); acquire() } }.getOrNull()
     }
     companion object {
-        /** The core's patch list: looked for every 2 s for 2 minutes after the first frame (a slow disc boot included). */
-        private const val PATCH_LIST_POLL_MS = 2_000L
-        private const val PATCH_LIST_TRIES = 60
         /** Cores that send a video view map (our core patches add it). */
         private val VIDEO_VIEW_CORES = setOf("melondsds", "azahar")
         private const val KEY_FCEUMM_TURBO_SINCE = "fceumm_turbo_since"
@@ -1129,8 +1130,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     val gamePath = activity.intent.getStringExtra(EXTRA_GAME_PATH)
                     // No library path, no crash record to keep: such a launch stays on the system driver.
                     val driversAvailable = gamePath != null && AndroidGpuDrivers.unavailableReason(Build.VERSION.SDK_INT) == null
-                    // A core whose Auto wants Vulkan on Mali only with a custom driver (Dolphin) asks which one the game would load.
-                    val customDriver = driversAvailable && cfg.descriptor?.vulkan?.maliNeedsCustomDriver == true &&
+                    // A core whose Auto follows a custom driver (Dolphin on Mali, PS2 on Adreno) asks which one the game would load.
+                    val customDriver = driversAvailable && cfg.descriptor?.vulkan?.customDriverDecidesAuto == true &&
                         GpuDriverChoice.resolve(
                             frontendValues[GpuDriverOptions.KEY], settings.gpuDriver,
                             AndroidGpuDrivers(AndroidGpuDrivers.root(activity.filesDir), Build.VERSION.SDK_INT).installed().mapTo(HashSet()) { it.id },
@@ -1146,7 +1147,11 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     // The driver's frames go through a swapchain on an image reader: what its preflight found it can do.
                     var driverReader = false
                     // A Vulkan-only core's recorded failure is ignored: it has no OpenGL ES to go to.
-                    val coreFailedOnSystem = GraphicsApiOptions.recordedFailure(cfg.descriptor?.vulkan, cfg.descriptor?.id in settings.vulkanFailedCores)
+                    // Auto chose Vulkan for the custom driver alone: without that driver, OpenGL ES, never the system Vulkan driver.
+                    val autoForDriver = customDriver &&
+                        GraphicsApiOptions.autoForDriver(frontendValues[GraphicsApiOptions.KEY], cfg.descriptor?.vulkan, AndroidDeviceInfo.gpu(), customDriver = true)
+                    val coreFailedOnSystem = GraphicsApiOptions.recordedFailure(cfg.descriptor?.vulkan, cfg.descriptor?.id in settings.vulkanFailedCores) ||
+                        autoForDriver
                     var launch = GpuDriverChoice.launch(
                         apiValue, frontendValues[GpuDriverOptions.KEY], settings.gpuDriver, drivers.mapTo(HashSet()) { it.id },
                         GpuDriverCrash.crashed(settings.gpuDriverCrashes, gamePath.orEmpty()), available = driversAvailable,
@@ -1180,6 +1185,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                         preflightNotice = after.notice
                     }
                     launchedOnVulkan = graphics.preferVulkan
+                    launchedAutoForDriver = autoForDriver
                     launchedDriver = driver
                     val launchGpu = if (graphics.preferVulkan) AndroidDeviceInfo.gpu() else null
                     // Overwritten by every launch: a crash's notice then speaks of the game that ended.
@@ -1575,13 +1581,14 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             refreshDolphinCheats()
             if (cheatSet.hasEnabled()) applyCheats(view)
             if (patchesSupported) {
-                // The core lists the patches once the game's own code starts, seconds after a cold boot's BIOS; the
-                // second-screen panel shows the tab all along, so it is not left waiting for the menu to open.
+                // The core lists the patches once the game's own code starts (seconds after a cold boot's BIOS, minutes
+                // on a slow disc) and lists them again for another disc; the second-screen panel shows the tab all along.
                 lifecycleScope.launch {
-                    repeat(PATCH_LIST_TRIES) {
-                        refreshPatchList()
-                        if (patchSet.groups != null) return@launch
-                        delay(PATCH_LIST_POLL_MS)
+                    host.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        while (true) {
+                            refreshPatchList()
+                            delay(Ps2Patches.pollDelayMs(listed = patchSet.groups != null))
+                        }
                     }
                 }
             }
@@ -1679,7 +1686,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     val driver = host.launchedDriver
                     val switch = CoreRegistry.forId(host.gameCoreId)?.vulkan
                     val next = GpuDriverChoice.afterStartFailure(
-                        host.launchedOnVulkan, driver?.id, GraphicsApiOptions.recordedFailure(switch, host.gameCoreId in host.settings.vulkanFailedCores),
+                        host.launchedOnVulkan, driver?.id,
+                        GraphicsApiOptions.recordedFailure(switch, host.gameCoreId in host.settings.vulkanFailedCores) || host.launchedAutoForDriver,
                         netplaySession, vulkanOnly = switch?.vulkanOnly == true,
                     )
                     when (next) {

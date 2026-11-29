@@ -397,6 +397,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     @Volatile private var launchedOnVulkan = false
     /** The custom GPU driver this launch loads ([GpuDriverChoice]); null: the system driver (or not on Vulkan). */
     @Volatile private var launchedDriver: GpuDriver? = null
+    @Volatile private var launchedAutoForDriver = false
     /** This launch's custom-driver crash marker ([GpuDriverCrash]): written by the launch, cleared by this screen. */
     private val driverMarker = GpuDriverMarkerGuard { settings.gpuDriverMarker = it }
     /** Clears the marker once the game has presented frames for [GpuDriverCrash.CLEAR_AFTER_MS]. */
@@ -587,6 +588,10 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         private set
     override var patchSet: Ps2PatchSet = Ps2PatchSet.EMPTY   // toggles live here until Save Changes
     private var patchListPath: String? = null   // the core's list of the game's patch groups (Ps2Patches.listPath)
+    // That file's text when it was last read; reads take turns, so an older one never lands after a newer one. By
+    // content, not timestamp: a FAT32 card's 2-second steps can hide a rewrite (a loader's list, then the game's).
+    private var patchListText: String? = null
+    private val patchListReads = Mutex()
 
     // ---- netplay (Wi-Fi lockstep, see the "netplay" block) ----
     private val gameNetplay = GameNetplay(this)
@@ -1994,13 +1999,17 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     }
 
     override suspend fun refreshPatchList() {
-        if (patchSet.groups != null) return
         val path = patchListPath ?: return
-        val groups = withContext(Dispatchers.IO) {
-            runCatching { File(path).takeIf { it.isFile }?.readText() }.getOrNull()?.let(Ps2Patches::parse)
-        } ?: return
+        patchListReads.withLock { readPatchList(path) }
+    }
+
+    private suspend fun readPatchList(path: String) {
+        val text = withContext(Dispatchers.IO) { runCatching { File(path).takeIf { it.isFile }?.readText() }.getOrNull() }
+        if (text == null || text == patchListText) return
+        val list = Ps2Patches.parseList(text) ?: return
+        patchListText = text
         val before = patchSet
-        patchSet = patchSet.withGroups(groups)
+        patchSet = patchSet.withList(list)
         publishPatches()
         if (gameReady && Ps2PatchSet.resendAfterList(before, patchSet)) retroView?.let(::applyPatches)
     }
@@ -2008,6 +2017,13 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     private fun publishPatches() {
         withMenu { it.setPatches(patchSet) }
         dual.refreshDualPanel()
+    }
+
+    override fun applyPatch(view: GLRetroView, name: String, on: Boolean) {
+        val code = Ps2Patches.code(name)
+        view.queueEvent {
+            runCatching { view.setCheat(0, on, code, useEmulationThread = false) }.onFailure { NxLog.w(TAG_LOG, "applying a patch failed", it) }
+        }
     }
 
     override fun onStateLoaded() {
@@ -2673,6 +2689,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         override var ndsFellBack by game::ndsFellBack
         override var launchedOnVulkan by game::launchedOnVulkan
         override var launchedDriver by game::launchedDriver
+        override var launchedAutoForDriver by game::launchedAutoForDriver
         override var launchEnv by game::launchEnv
         override var graphicsForcedOptions by game::graphicsForcedOptions
         override var frontendValues by game::frontendValues
@@ -2735,6 +2752,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         override fun publishCheats() = game.publishCheats()
         override fun applyCheats(view: GLRetroView) = game.applyCheats(view)
         override fun applyPatches(view: GLRetroView) = game.applyPatches(view)
+        override fun applyPatch(view: GLRetroView, name: String, on: Boolean) = game.applyPatch(view, name, on)
         override suspend fun refreshPatchList() = game.refreshPatchList()
         override suspend fun readDolphinBuiltIn() = game.readDolphinBuiltIn()
         override suspend fun refreshDolphinCheats() = game.refreshDolphinCheats()

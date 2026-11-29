@@ -421,7 +421,7 @@ internal class EmulatorSettingsController(
             biosFiles = if (Ps2Options.appliesTo(tag)) ps2BiosFiles() else emptyList(),
             gpuDrivers = drivers, gpuDriverResolved = resolved, gpuDriverCrashNote = crashNote,
             autoVulkan = GraphicsApiOptions.autoIsVulkan(d.vulkan, gpu, customDriver(d, game, files, drivers)),
-            mali = DeviceTraits.isMali(gpu),
+            mali = DeviceTraits.isMali(gpu), adreno = DeviceTraits.isAdreno(gpu),
         )
         val first = page()
         // The GPU driver row shows only on Vulkan, so its presence says the page's Graphics API is Vulkan and what it shows is what the launch reads.
@@ -437,7 +437,7 @@ internal class EmulatorSettingsController(
 
     /** Whether the game (or, with no [game], the console's games) would load a custom GPU driver: the stored pick, else app-wide. */
     private fun customDriver(d: CoreDescriptor, game: Listed?, files: Pair<ConfigFile?, ConfigFile?>, drivers: List<GpuDriver>?): Boolean {
-        if (drivers == null || d.vulkan?.maliNeedsCustomDriver != true) return false
+        if (drivers == null || d.vulkan?.customDriverDecidesAuto != true) return false
         val stored = (if (game != null) files.second ?: files.first else files.first)?.values?.get(GpuDriverOptions.KEY)
         val crashed = game?.let { gpuDriverCrashed(it.game.path) }.orEmpty()
         return GpuDriverChoice.resolve(stored, gpuDriverAppWide(), drivers.mapTo(HashSet()) { it.id }, crashed) != null
