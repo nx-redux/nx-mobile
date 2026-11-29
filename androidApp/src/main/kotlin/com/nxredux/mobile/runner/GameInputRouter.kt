@@ -394,7 +394,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
     }
 
     /** The Wii U's SWAP: the other screen big (split: on the picture display), saved to the game's config as the DS's is. */
-    fun swapWiiuScreens() = setNdsKey(WiiuOptions.swapBigScreen(host.frontendValues))
+    fun swapWiiuScreens() = setNdsKey(WiiuOptions.swapBigScreen(host.frontendValues, secondDisplay = host.presentation != null))
 
     /**
      * A hotkey's layout change: applied now, shown as [label] (the new value's by default), and saved to the game's config.

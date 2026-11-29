@@ -20,7 +20,7 @@ class WiiuOptionsTest {
         assertEquals("nx_wiiu_big_screen", BIG_SCREEN)
         assertEquals(listOf(LAYOUT_PORTRAIT, LAYOUT_PORTRAIT_CONTROLLER, LAYOUT_LANDSCAPE, BIG_SCREEN), WiiuOptions.table.map { it.key })
         assertEquals(
-            mapOf(LAYOUT_PORTRAIT to "single", LAYOUT_PORTRAIT_CONTROLLER to "single", LAYOUT_LANDSCAPE to "single", BIG_SCREEN to "top"),
+            mapOf(LAYOUT_PORTRAIT to "single", LAYOUT_PORTRAIT_CONTROLLER to "single", LAYOUT_LANDSCAPE to "single", BIG_SCREEN to "bottom"),
             WiiuOptions.table.associate { it.key to it.default },
         )
         val layouts = listOf("large", "stacked", "single", "pip", "side-by-side")
@@ -107,14 +107,18 @@ class WiiuOptionsTest {
     }
 
     @Test fun settings_read_the_big_screen() {
-        assertEquals(NdsScreen.TOP, WiiuOptions.settings(emptyMap()).big)
-        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(mapOf(BIG_SCREEN to "bottom")).big)
+        // until picked: the GamePad on one display (it takes touches), the TV with a second display
+        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(emptyMap()).big)
+        assertEquals(NdsScreen.TOP, WiiuOptions.settings(emptyMap(), secondDisplay = true).big)
+        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(mapOf(BIG_SCREEN to "bottom"), secondDisplay = true).big)
+        assertEquals(NdsScreen.TOP, WiiuOptions.settings(mapOf(BIG_SCREEN to "top")).big)
         // the DS keys are not the Wii U's
-        assertEquals(NdsScreen.TOP, WiiuOptions.settings(mapOf(NdsOptions.BIG_SCREEN to "bottom")).big)
+        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(mapOf(NdsOptions.BIG_SCREEN to "top")).big)
     }
 
     @Test fun swap_flips_the_big_screen() {
-        assertEquals(BIG_SCREEN to "bottom", WiiuOptions.swapBigScreen(emptyMap()))
+        assertEquals(BIG_SCREEN to "top", WiiuOptions.swapBigScreen(emptyMap()))
+        assertEquals(BIG_SCREEN to "bottom", WiiuOptions.swapBigScreen(emptyMap(), secondDisplay = true))
         assertEquals(BIG_SCREEN to "top", WiiuOptions.swapBigScreen(mapOf(BIG_SCREEN to "bottom")))
         assertEquals("GamePad", NdsOptions.valueLabel(BIG_SCREEN, "bottom"))
     }

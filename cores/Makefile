@@ -564,7 +564,7 @@ armsx2_FLAGS = -DCMAKE_PREFIX_PATH=$(ARMSX2_DEPS)/prefix -DCMAKE_FIND_ROOT_PATH=
 # shows its own text box and types the answer through the keyboard callback.
 # patches/cemu/0005: the account a title runs as named after the frontend's player name (RETRO_ENVIRONMENT_GET_USERNAME),
 # its Mii too when that is a valid one. patches/cemu/0006: the Wii U system files the player put
-# in Bios/WIIU/ (the Mii resources, the shared fonts) copied into the MLC at a title start.
+# in Bios/WIIU/ (the shared fonts) copied into the MLC at a title start.
 # patches/cemu/0007: local online, with <system>/Cemu/nx_local_online.txt: the NEX token and the friends server from a
 # server on the local network, no account files; nncs2 at a second address; the Wi-Fi interface's address; nn::fp's
 # IsJoinable writing its IPC output to guest memory.
