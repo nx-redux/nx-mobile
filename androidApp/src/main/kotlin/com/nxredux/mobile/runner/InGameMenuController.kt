@@ -165,7 +165,7 @@ internal interface InGameMenuHost : GameScreenHost {
     fun leaveNetplay()
     /** The menu's Disconnect: this phone leaves the DS room; the game runs on and the menu stays open. */
     fun disconnectDs()
-    fun connectDolphinPorts()
+    fun connectClaimedPorts()
     fun onInputDevicesChanged()
     /** The game holds under the opening menu: core, sound, rumble, motion; the battery save is written. */
     fun pauseForMenu()
@@ -649,7 +649,7 @@ internal class InGameMenuController(
                     val id = (s.slots()[port] as? SlotView.Playing)?.key?.let { k -> input.keysById.entries.firstOrNull { it.value == k }?.key }
                     host.rumbles.getOrNull(port)?.useDevice(id)
                 }
-                host.connectDolphinPorts()   // a slot filled here is connected; one emptied stays so (no unplug prompt)
+                host.connectClaimedPorts()   // a slot filled here is connected; one emptied stays so (no unplug prompt)
                 if (s.outOfPlay != benchedBefore) {
                     // Empty benched the pad that was there (for this session only), or a benched pad was chosen: the
                     // layout again as on a connect or disconnect (a benched pad does not hide the on-screen pad,

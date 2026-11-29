@@ -83,7 +83,7 @@ internal interface GameInputHost : LifecycleOwner {
     fun pressWiiHome()
     fun recenterWiiMotion()
     fun onN3dsSwapPressed(down: Boolean): Boolean
-    fun connectDolphinPorts()
+    fun connectClaimedPorts()
     fun onInputDevicesChanged()
     /** A pad took or came back to a player slot: the Players rows shown (the open menu's, the second-screen panel's) are stale. */
     fun onPlayersChanged()
@@ -1051,7 +1051,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
         }
         if (!claim) return s.portOf(key)
         val c = s.claim(key) ?: return null
-        if (c.joined) { onPlayerJoined(c.port, device); host.connectDolphinPorts() }
+        if (c.joined) { onPlayerJoined(c.port, device); host.connectClaimedPorts() }
         return c.port
     }
 

@@ -312,9 +312,12 @@ Device checks owed:
 - [ ] Core message toasts: no noisy core floods (a long shader compile, the FDS disk swap, Azahar wireless on a second display).
 - [ ] AYANEO (Mali, 2 GB): the RAM warning shows once; whether a light game starts.
 - [ ] Release build: the Cemu core from CI loads (no local jniLibs).
+- [ ] Extra controllers as Pro Controllers: two-player Mario Kart 8 and Smash (Donkey Kong Country: Tropical Freeze passed on the Nova); a pad joining mid-game; a slot set to Empty on the Players page unplugs its Pro Controller.
 
 Follow-ups:
 - [ ] Install a game's update and DLC separately (today the update must be inside the .wua).
+- [ ] Players 2-4 as Wii Remotes for titles without Pro Controller support (Nintendo Land, Mario Party 10, Wii Party U): a per-game controller choice. Cemu numbers WPAD channels over the connected ports only, so a pad alone in slot 3 is player 2 until slot 2 fills.
+- [ ] Docs: Wii U page, local multiplayer (the GamePad plus up to three Pro Controllers, Players page) and release text.
 - [ ] Load Cemu's shader/pipeline cache without blocking the first frame (the start watchdog waits 120 s).
 - [ ] Refine the Wii U skin layouts per device, with DS/3DS SWAP moved into the touch strip (Save · SWAP · Load).
 - [ ] Bindable SWAP shortcut; the swapped-screen backdrop under the menu.
