@@ -59,16 +59,153 @@ index bd09d64..6aa61ca 100644
  			NAPI::AuthInfo authInfo;
  			NAPI::NAPI_MakeAuthInfoFromCurrentAccount(authInfo);
  			account.Release();
+diff --git a/src/Cafe/IOSU/legacy/iosu_fpd.cpp b/src/Cafe/IOSU/legacy/iosu_fpd.cpp
+index 754b6c2..8ffa82b 100644
+--- a/src/Cafe/IOSU/legacy/iosu_fpd.cpp
++++ b/src/Cafe/IOSU/legacy/iosu_fpd.cpp
+@@ -335,6 +335,8 @@ namespace iosu
+ 		static const auto FPResult_InvalidIPCParam = BUILD_NN_RESULT(NN_RESULT_LEVEL_LVL6, NN_RESULT_MODULE_NN_FP, 0x680);
+ 		static const auto FPResult_RequestFailed = BUILD_NN_RESULT(NN_RESULT_LEVEL_FATAL, NN_RESULT_MODULE_NN_FP, 0); // figure out proper error code
+ 		static const auto FPResult_Aborted = BUILD_NN_RESULT(NN_RESULT_LEVEL_STATUS, NN_RESULT_MODULE_NN_FP, 0x3480);
++		// a login that found no network, as a game expects one to end: an ordinary (not fatal) failure
++		static const auto FPResult_NoNetwork = BUILD_NN_RESULT(NN_RESULT_LEVEL_LVL6, NN_RESULT_MODULE_NN_FP, 0);
+ 
+ 		class FPDService : public iosu::nn::IPCSimpleService
+ 		{
+@@ -362,6 +364,8 @@ namespace iosu
+ 
+ 			// storage for async IPC requests
+ 			std::vector<IPCCommandBody*> m_asyncLoginRequests;
++			// logins without online: answered with a failure after a while, as an attempt that found no network
++			std::vector<std::pair<IPCCommandBody*, std::chrono::steady_clock::time_point>> m_offlineLoginRequests;
+ 			std::vector<FPDClient*> m_clients;
+ 
+ 		  public:
+@@ -380,6 +384,7 @@ namespace iosu
+ 			void StopService() override
+ 			{
+ 				m_asyncLoginRequests.clear();
++				m_offlineLoginRequests.clear();
+ 				for(auto& it : m_clients)
+ 					delete it;
+ 				m_clients.clear();
+@@ -429,6 +434,13 @@ namespace iosu
+ 			void TimerUpdate() override
+ 			{
+ 				// called once a second while service is running
++				const auto now = std::chrono::steady_clock::now();
++				while (!m_offlineLoginRequests.empty() && now - m_offlineLoginRequests.front().second >= std::chrono::seconds(15))
++				{
++					cemuLog_log(LogType::Force, "IOSU_FPD: no online: the login failed");
++					ServiceCallAsyncRespond(m_offlineLoginRequests.front().first, FPResult_NoNetwork);
++					m_offlineLoginRequests.erase(m_offlineLoginRequests.begin());
++				}
+ 				std::unique_lock _l(g_fpd.mtxFriendSession);
+ 				if (!g_fpd.nexFriendSession)
+ 					return;
+@@ -594,8 +606,11 @@ namespace iosu
+ 					return FPResult_InvalidIPCParam;
+ 				if (!ActiveSettings::IsOnlineEnabled())
+ 				{
+-					// not online, fail immediately
+-					return FPResult_Ok; // Splatoon expects this to always return success otherwise it will softlock. This should be FPResult_Aborted?
++					// Not online: the request is taken (Splatoon softlocks when it is refused) and its callback gets a failure
++					// a few seconds later, as from a console that found no network. Never answering it left Mario Kart 8
++					// waiting on "Connecting to Nintendo Network" for good.
++					m_offlineLoginRequests.emplace_back(ServiceCallDelayCurrentResponse(), std::chrono::steady_clock::now());
++					return FPResult_Ok;
+ 				}
+ 				StartFriendSession();
+ 				fpdClient->hasLoggedIn = true;
+diff --git a/src/Cafe/OS/libs/erreula/erreula.cpp b/src/Cafe/OS/libs/erreula/erreula.cpp
+index d9f6ae9..e76c9ce 100644
+--- a/src/Cafe/OS/libs/erreula/erreula.cpp
++++ b/src/Cafe/OS/libs/erreula/erreula.cpp
+@@ -347,15 +347,44 @@ namespace erreula
+ 		osLib_returnFromFunction(hCPU, 0);
+ 	}
+ 
++	static void (*s_frontendHandler)(const std::string& text) = nullptr;
++
++	void setFrontendHandler(void (*handler)(const std::string& text))
++	{
++		s_frontendHandler = handler;
++	}
++
++	// The dialog's words as the imgui one shows them: the error code, then the game's text when it gave one.
++	static std::string DialogText(const AppearError& appearArg)
++	{
++		std::string text;
++		const uint32 errorCode = (uint32)appearArg.errorCode;
++		if (errorCode != 0)
++			text = fmt::format("Error-Code: {:03}-{:04}", errorCode / 10000, errorCode % 10000);
++		if (appearArg.text)
++		{
++			const std::string body = boost::nowide::narrow(GetText(appearArg.text.GetPtr()));
++			if (!body.empty())
++				text += (text.empty() ? "" : "\n") + body;
++		}
++		return text.empty() ? std::string("Error") : text;
++	}
++
+ 	void ErrEulaCalc(ControllerInfo_t* controllerInfo)
+ 	{
+-		if(g_errEula.errEulaInstance)
+-			g_errEula.errEulaInstance->DoCalc();
++		if(!g_errEula.errEulaInstance)
++			return;
++		g_errEula.errEulaInstance->DoCalc();
++		if (s_frontendHandler && g_errEula.errEulaInstance->GetState() == ErrEulaState::Visible && !g_errEula.errEulaInstance->IsDecideSelectButtonError())
++		{
++			s_frontendHandler(DialogText(g_errEula.currentDialog));
++			g_errEula.errEulaInstance->SetButtonSelection(ErrEulaInstance::BUTTON_SELECTION::LEFT);
++		}
+ 	}
+ 
+ 	bool hasVisibleDialog()
+ 	{
+-		if (!g_errEula.errEulaInstance)
++		if (!g_errEula.errEulaInstance || s_frontendHandler)
+ 			return false;
+ 		const ErrEulaState state = g_errEula.errEulaInstance->GetState();
+ 		return state == ErrEulaState::Visible || state == ErrEulaState::Appearing || state == ErrEulaState::Disappearing;
+diff --git a/src/Cafe/OS/libs/erreula/erreula.h b/src/Cafe/OS/libs/erreula/erreula.h
+index e1d86d3..aa8a1e1 100644
+--- a/src/Cafe/OS/libs/erreula/erreula.h
++++ b/src/Cafe/OS/libs/erreula/erreula.h
+@@ -6,6 +6,9 @@ namespace nn
+ 	namespace erreula
+ 	{
+ 		void render(bool mainWindow);
++		// A frontend that draws no imgui (libretro): a dialog that becomes visible is handed to [handler] as text and
++		// answered with its first button, as a player pressing OK would; it is never drawn.
++		void setFrontendHandler(void (*handler)(const std::string& text));
+ 		// Whether render() would draw anything, asked before the present path
+ 		// sets up an imgui frame for it.
+ 		bool hasVisibleDialog();
 diff --git a/src/Cafe/OS/libs/nn_ac/nn_ac.cpp b/src/Cafe/OS/libs/nn_ac/nn_ac.cpp
-index ab67660..196807c 100644
+index ab67660..5061d34 100644
 --- a/src/Cafe/OS/libs/nn_ac/nn_ac.cpp
 +++ b/src/Cafe/OS/libs/nn_ac/nn_ac.cpp
-@@ -1,3 +1,4 @@
+@@ -1,6 +1,9 @@
 +#include "Cemu/napi/NxLocalOnline.h"
  #include "Cafe/OS/common/OSCommon.h"
  #include "Cafe/OS/libs/nn_common.h"
  #include "nn_ac.h"
-@@ -95,6 +96,26 @@ void _GetLocalIPAndSubnetMask(uint32& localIp, uint32& subnetMask)
++#include "Cafe/OS/libs/coreinit/coreinit_Thread.h"
++#include "Cafe/OS/libs/coreinit/coreinit_Time.h"
+ #include "Common/socket.h"
+ 
+ #if BOOST_OS_WINDOWS
+@@ -16,6 +19,7 @@ enum class AC_STATUS : uint32
+ {
+ 	FAILED = (uint32)-1,
+ 	OK = 0,
++	PROCESSING = 1,
+ };
+ 
+ static_assert(TRUE == 1, "TRUE not 1");
+@@ -95,6 +99,26 @@ void _GetLocalIPAndSubnetMask(uint32& localIp, uint32& subnetMask)
  	}
  	stdx::scope_exit _ifa([&]{ freeifaddrs(ifaddr); });
  
@@ -95,22 +232,107 @@ index ab67660..196807c 100644
  	for (const struct ifaddrs* ifa = ifaddr; ifa != nullptr; ifa = ifa->ifa_next)
  	{
  		if (ifa->ifa_addr == nullptr || ifa->ifa_addr->sa_family != AF_INET)
-@@ -203,6 +224,7 @@ namespace nn_ac
- 
- 	nnResult ConnectAsync()
- 	{
-+		NxLocalOnline::WantHost();
+@@ -201,20 +225,70 @@ namespace nn_ac
  		return BUILD_NN_RESULT(NN_RESULT_LEVEL_SUCCESS, NN_RESULT_MODULE_NN_AC, 0);
  	}
  
-@@ -215,6 +237,7 @@ namespace nn_ac
++	// Without online (no account files, Local Online off) a connection attempt fails as on a console that finds no
++	// network: it tries for a while, then games show their own connection error. Reporting it as up made Mario Kart 8
++	// wait on "Connecting to Nintendo Network" for good.
++	static constexpr auto kOfflineTry = std::chrono::seconds(15);
++	static std::chrono::steady_clock::time_point s_offlineTryStart;
++	static bool s_offlineTrying = false;
++	static bool s_offlineFailed = false;
++
++	static bool Offline()
++	{
++		return !ActiveSettings::IsOnlineEnabled();
++	}
++
++	static nnResult NotConnected()
++	{
++		return BUILD_NN_RESULT(NN_RESULT_LEVEL_STATUS, NN_RESULT_MODULE_NN_AC, 1);
++	}
++
++	static void StartOfflineTry()
++	{
++		if (s_offlineTrying)
++			return;
++		s_offlineTrying = true;
++		s_offlineTryStart = std::chrono::steady_clock::now();
++		cemuLog_log(LogType::Force, "nn_ac: no online: the connection fails after {} s", (int)kOfflineTry.count());
++	}
++
++	// Whether the attempt is still "connecting"; once it has failed, the next attempt tries again.
++	static bool OfflineTrying()
++	{
++		if (s_offlineTrying && std::chrono::steady_clock::now() - s_offlineTryStart >= kOfflineTry)
++		{
++			s_offlineTrying = false;
++			s_offlineFailed = true;
++		}
++		return s_offlineTrying;
++	}
++
+ 	nnResult ConnectAsync()
+ 	{
+-		return BUILD_NN_RESULT(NN_RESULT_LEVEL_SUCCESS, NN_RESULT_MODULE_NN_AC, 0);
++		if (Offline())
++			StartOfflineTry();
++		NxLocalOnline::WantHost();
++		return BUILD_NN_RESULT(NN_RESULT_LEVEL_SUCCESS, NN_RESULT_MODULE_NN_AC, 0); // started: the outcome comes from GetConnectStatus/Result
+ 	}
+ 
+ 	nnResult IsApplicationConnected(uint8be* connected)
+ 	{
+ 		if (connected)
+-			*connected = TRUE;
++			*connected = Offline() ? FALSE : TRUE;
+ 		return BUILD_NN_RESULT(NN_RESULT_LEVEL_SUCCESS, NN_RESULT_MODULE_NN_AC, 0);
+ 	}
  
  	uint32 Connect()
  	{
++		if (Offline())
++		{
++			// blocks like a real attempt, sleeping the calling thread so the others run on
++			StartOfflineTry();
++			while (OfflineTrying())
++				coreinit::OSSleepTicks(coreinit::EspressoTime::GetTimerClock() / 10);
++			return NotConnected();
++		}
 +		NxLocalOnline::WantHost();
  		// Terraria expects this (or GetLastErrorCode) to return 0 on success
  		// investigate on the actual console
  		// maybe all success codes are always 0 and dont have any of the other fields set?
+@@ -225,7 +299,7 @@ namespace nn_ac
+ 	nnResult GetConnectStatus(betype<AC_STATUS>* status)
+ 	{
+ 		if (status)
+-			*status = AC_STATUS::OK;
++			*status = !Offline() ? AC_STATUS::OK : OfflineTrying() ? AC_STATUS::PROCESSING : AC_STATUS::FAILED;
+ 		return BUILD_NN_RESULT(NN_RESULT_LEVEL_SUCCESS, NN_RESULT_MODULE_NN_AC, 0);
+ 	}
+ 
+@@ -236,14 +310,16 @@ namespace nn_ac
+ 
+ 	nnResult GetLastErrorCode(uint32be* errorCode)
+ 	{
++		// after a failed attempt without online, a "cannot connect to the internet" code (103-1101): the game shows it,
++		// and waits for one before it gives up connecting
+ 		if (errorCode)
+-			*errorCode = 0;
++			*errorCode = Offline() && !OfflineTrying() && s_offlineFailed ? 1031101 : 0;
+ 		return BUILD_NN_RESULT(NN_RESULT_LEVEL_SUCCESS, NN_RESULT_MODULE_NN_AC, 0);
+ 	}
+ 
+ 	nnResult GetConnectResult(uint32be* connectResult)
+ 	{
+-		const uint32 nnResultCode = BUILD_NN_RESULT(NN_RESULT_LEVEL_SUCCESS, NN_RESULT_MODULE_NN_AC, 0);
++		const uint32 nnResultCode = Offline() && !OfflineTrying() ? NotConnected() : BUILD_NN_RESULT(NN_RESULT_LEVEL_SUCCESS, NN_RESULT_MODULE_NN_AC, 0);
+ 		if (connectResult)
+ 			*connectResult = nnResultCode;
+ 		return nnResultCode;
 diff --git a/src/Cafe/OS/libs/nn_fp/nn_fp.cpp b/src/Cafe/OS/libs/nn_fp/nn_fp.cpp
 index c291319..0a5ce7a 100644
 --- a/src/Cafe/OS/libs/nn_fp/nn_fp.cpp
@@ -525,3 +747,26 @@ index 5ba3650..933c747 100644
  	if(!Account::GetAccount(GetPersistentId()).IsValidOnlineAccount())
  		return false;
  	if(!HasRequiredOnlineFiles())
+diff --git a/src/libretro/CemuLibretro.cpp b/src/libretro/CemuLibretro.cpp
+index 001cf1c..585f91c 100644
+--- a/src/libretro/CemuLibretro.cpp
++++ b/src/libretro/CemuLibretro.cpp
+@@ -16,6 +16,7 @@
+ #include "config/CemuConfig.h"
+ #include "Cafe/Account/Account.h"
+ #include "Cafe/OS/libs/swkbd/swkbd.h"
++#include "Cafe/OS/libs/erreula/erreula.h"
+ #include <openssl/crypto.h>
+ #include <boost/nowide/convert.hpp>
+ #include "config/ActiveSettings.h"
+@@ -4091,6 +4092,10 @@ RETRO_API void retro_init()
+ 	if (s_initialized)
+ 		return;
+ 
++	// The game's error dialogs (no network, a lost connection) as frontend messages, answered OK: the imgui dialog is
++	// not drawn here, and a game waiting on its OK button looked frozen.
++	nn::erreula::setFrontendHandler([](const std::string& text) { libretro_show_message(RETRO_LOG_WARN, 8000, text); });
++
+ 	// Breadcrumbs through the frontend's log rather than Cemu's. Cemu's log.txt
+ 	// does not exist until the paths below are set up, so a core that dies in
+ 	// here leaves nothing behind at all - which is exactly what jacklavin saw
