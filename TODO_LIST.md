@@ -1,5 +1,20 @@
 # TODO list
 
+## GameCube / Wii Patches tab: device checks owed
+
+Passed on the Nova (Super Mario Sunshine, Kirby's Return to Dream Land): the core's list, the Patches tab with the
+60 FPS / widescreen codes (gone from Cheats), Save for game (codes in `nx_cheats`, no deviations, no aspect line) and a
+relaunch, the GameCube "Takes effect at the next area or a fresh start" note, Dolphin's own patch row (Kirby).
+
+- [ ] The 60 FPS code actually doubles the frame rate (Dolphin logs no frame rate here: needs a visual or OSD check).
+- [ ] A game with a patch Dolphin turns on by default: shows on; switched off + saved stays off after a relaunch
+  (none on the Nova).
+- [ ] The Wii notes ("Takes effect after Save for game and a fresh start" / "…when the game starts fresh") on a Wii
+  game with a widescreen code (3 Wii games ship one).
+- [ ] A cheat toggle with a patch code on leaves the code applied.
+- Known limit: a Wii widescreen patch Dolphin turns on by default would show a "starts fresh" note that never clears
+  (none ship); fixing it needs the core to mark defaults in its list.
+
 ## PS2 Patches tab: device checks owed
 
 Passed on the AYANEO (God of War II; DBZ BT3 zipped under another name; scripted with the GAME_PATCH / GAME_SAVE_OPTIONS hooks):
