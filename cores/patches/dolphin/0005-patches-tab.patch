@@ -1,5 +1,5 @@
 diff --git a/Source/Core/Core/PatchEngine.h b/Source/Core/Core/PatchEngine.h
-index 7acff86..786f146 100644
+index 7acff86..42bdb72 100644
 --- a/Source/Core/Core/PatchEngine.h
 +++ b/Source/Core/Core/PatchEngine.h
 @@ -3,9 +3,12 @@
@@ -15,25 +15,27 @@ index 7acff86..786f146 100644
  #include <vector>
  
  #include "Common/CommonTypes.h"
-@@ -57,6 +60,16 @@ void LoadPatchSection(const std::string& section, std::vector<Patch>* patches,
+@@ -57,6 +60,18 @@ void LoadPatchSection(const std::string& section, std::vector<Patch>* patches,
  void SavePatchSection(Common::IniFile* local_ini, std::span<const Patch> patches);
  void LoadPatches();
  
-+// Called after every LoadPatches with "<game ID>-<revision>" and each [OnFrame] patch name (first
-+// of each name) with whether it is enabled, frontend states included.
++// Called after every LoadPatches with the game ID (empty for a title without one), its revision and
++// each [OnFrame] patch name (first of each name) with whether it is enabled, frontend states
++// included. An empty callback stops the calls.
 +void SetPatchesLoadedCallback(
-+    std::function<void(const std::string& id,
++    std::function<void(const std::string& game_id, u16 revision,
 +                       const std::vector<std::pair<std::string, bool>>& patches)>
 +        callback);
 +// The frontend's on/off choice per [OnFrame] patch name. They are applied at once and again after
-+// every LoadPatches, so a reload never puts a patch back to its default. CPU thread only.
++// every LoadPatches, so a reload never puts a patch back to its default. CPU thread, or while the
++// core is not running.
 +void SetFrontendPatchStates(std::map<std::string, bool> states);
 +
  void AddMemoryPatch(std::size_t index);
  void RemoveMemoryPatch(std::size_t index);
  
 diff --git a/Source/Core/Core/PatchEngine.cpp b/Source/Core/Core/PatchEngine.cpp
-index e162b6e..a328286 100644
+index e162b6e..966045c 100644
 --- a/Source/Core/Core/PatchEngine.cpp
 +++ b/Source/Core/Core/PatchEngine.cpp
 @@ -9,11 +9,14 @@
@@ -51,17 +53,18 @@ index e162b6e..a328286 100644
  #include <vector>
  
  #include <fmt/format.h>
-@@ -48,6 +51,9 @@ constexpr std::array<const char*, 3> s_patch_type_strings{{
+@@ -48,6 +51,10 @@ constexpr std::array<const char*, 3> s_patch_type_strings{{
  static std::vector<Patch> s_on_frame;
  static std::vector<std::size_t> s_on_frame_memory;
  static std::mutex s_on_frame_memory_mutex;
 +static std::map<std::string, bool> s_frontend_patch_states;
-+static std::function<void(const std::string&, const std::vector<std::pair<std::string, bool>>&)>
++static std::function<void(const std::string&, u16,
++                          const std::vector<std::pair<std::string, bool>>&)>
 +    s_patches_loaded;
  
  const char* PatchTypeAsString(PatchType type)
  {
-@@ -174,6 +180,32 @@ void SavePatchSection(Common::IniFile* local_ini, std::span<const Patch> patches
+@@ -174,6 +181,32 @@ void SavePatchSection(Common::IniFile* local_ini, std::span<const Patch> patches
    local_ini->SetLines("OnFrame", lines);
  }
  
@@ -78,7 +81,7 @@ index e162b6e..a328286 100644
 +}
 +
 +void SetPatchesLoadedCallback(
-+    std::function<void(const std::string& id,
++    std::function<void(const std::string& game_id, u16 revision,
 +                       const std::vector<std::pair<std::string, bool>>& patches)>
 +        callback)
 +{
@@ -94,7 +97,7 @@ index e162b6e..a328286 100644
  void LoadPatches()
  {
    const auto& sconfig = SConfig::GetInstance();
-@@ -182,12 +214,24 @@ void LoadPatches()
+@@ -182,12 +215,24 @@ void LoadPatches()
    Common::IniFile localIni = sconfig.LoadLocalGameIni();
  
    LoadPatchSection("OnFrame", &s_on_frame, globalIni, localIni);
@@ -113,22 +116,23 @@ index e162b6e..a328286 100644
 +      if (std::ranges::none_of(patches, [&patch](const auto& p) { return p.first == patch.name; }))
 +        patches.emplace_back(patch.name, patch.enabled);
 +    }
-+    s_patches_loaded(fmt::format("{}-{}", sconfig.GetGameID(), sconfig.GetRevision()), patches);
++    s_patches_loaded(sconfig.GetGameID(), sconfig.GetRevision(), patches);
 +  }
 +
    // Check if I'm syncing Codes
    if (Config::Get(Config::SESSION_CODE_SYNC_OVERRIDE))
    {
 diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
-index 6044926..4c5c819 100644
+index 6044926..e654974 100644
 --- a/Source/Core/DolphinLibretro/Boot.cpp
 +++ b/Source/Core/DolphinLibretro/Boot.cpp
-@@ -72,6 +72,25 @@ static bool GBPlayer_active;
+@@ -72,6 +72,26 @@ static bool GBPlayer_active;
  // silence forward declaration warnings
  void reload_cheats_from_ini();
  void generate_cht_from_ini(std::string fileName);
 +std::string cheat_file_stem(const std::string& fileName);
-+void begin_patch_list(const std::string& list_path);
++void begin_patch_list(const std::string& list_path, const std::string& file_stem);
++void end_patch_list();
 +
 +// <system dir's parent>/cheats/dolphin-emu/<fileName>, where the cheat and patch lists go; empty
 +// without a system directory.
@@ -149,7 +153,7 @@ index 6044926..4c5c819 100644
  
  void reload_cheats_from_ini()
  {
-@@ -89,19 +108,12 @@ void reload_cheats_from_ini()
+@@ -89,19 +109,12 @@ void reload_cheats_from_ini()
  
  void generate_cht_from_ini(std::string fileName)
  {
@@ -172,17 +176,25 @@ index 6044926..4c5c819 100644
  
    if (File::Exists(cheatFile))
    {
-@@ -747,6 +759,8 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -747,6 +760,8 @@ bool retro_load_game(const struct retro_game_info* game)
    SplitPath(normalized_game_paths.front(), &folder_path_str, &filename_str, &extension);
    fs::path folder_path(folder_path_str);
    fs::path filename(filename_str);
 +  if (const std::string stem = Libretro::cheat_file_stem(filename_str); !stem.empty())
-+    Libretro::begin_patch_list(stem + ".nx-patches.txt");
++    Libretro::begin_patch_list(stem + ".nx-patches.txt", filename_str);
    std::transform(extension.begin(), extension.end(), extension.begin(),
                  [](unsigned char c){ return std::tolower(c); });
  
+@@ -905,6 +920,7 @@ void retro_unload_game(void)
+ 
+     Core::Shutdown(system);
+   }
++  Libretro::end_patch_list();
+ 
+   if (!g_context_status.IsDestroyed() && g_video_backend)
+     g_video_backend->Shutdown();
 diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
-index 9de5e06..579ef4a 100644
+index 9de5e06..e4a2bb2 100644
 --- a/Source/Core/DolphinLibretro/Main.cpp
 +++ b/Source/Core/DolphinLibretro/Main.cpp
 @@ -3,7 +3,9 @@
@@ -195,40 +207,52 @@ index 9de5e06..579ef4a 100644
  #include <thread>
  
  #include <fstream>
-@@ -93,6 +95,32 @@ static bool s_refresh_rate_settled = false;
+@@ -93,6 +95,44 @@ static bool s_refresh_rate_settled = false;
  extern void reload_cheats_from_ini();
  extern unsigned msg_interface_version;
  
 +// The frontend's "patch:<name>" choices, frontend thread; the CPU thread gets copies.
 +static std::map<std::string, bool> s_frontend_patch_states;
-+void begin_patch_list(const std::string& list_path);
++void begin_patch_list(const std::string& list_path, const std::string& file_stem);
++void end_patch_list();
 +
 +// The frontend lists the game's [OnFrame] patches from list_path and waits for it to appear, so a
-+// stale list from the last game is removed before this one boots.
-+void begin_patch_list(const std::string& list_path)
++// stale list from the last game is removed before this one boots. A title without a game ID
++// (homebrew) is keyed by its file_stem, so two of them still read as different games.
++void begin_patch_list(const std::string& list_path, const std::string& file_stem)
 +{
 +  s_frontend_patch_states.clear();
 +  PatchEngine::SetFrontendPatchStates({});
 +  File::Delete(list_path, File::IfAbsentBehavior::NoConsoleWarning);
 +  PatchEngine::SetPatchesLoadedCallback(
-+      [list_path](const std::string& id,
-+                  const std::vector<std::pair<std::string, bool>>& patches) {
-+        std::string text = "crc=" + id + "\n";
++      [list_path, file_stem](const std::string& game_id, u16 revision,
++                             const std::vector<std::pair<std::string, bool>>& patches) {
++        const std::string key = game_id.empty() ? "file:" + file_stem : game_id;
++        std::string text = fmt::format("crc={}-{}\n", key, revision);
 +        for (const auto& [name, enabled] : patches)
 +          text += (enabled ? "live,on\t" : "live\t") + name + "\n";
 +        const std::string temp = list_path + ".tmp";
 +        if (!File::CreateFullPath(list_path) || !File::WriteStringToFile(temp, text) ||
 +            !File::Rename(temp, list_path))
 +        {
++          File::Delete(temp, File::IfAbsentBehavior::NoConsoleWarning);
 +          ERROR_LOG_FMT(BOOT, "Cannot write {}", list_path);
 +        }
 +      });
 +}
 +
++// After the core has stopped: a later load must not write this game's list or keep its choices.
++void end_patch_list()
++{
++  PatchEngine::SetPatchesLoadedCallback({});
++  s_frontend_patch_states.clear();
++  PatchEngine::SetFrontendPatchStates({});
++}
++
  // Dolphin stretches its picture over the frame and the frontend gets the
  // Aspect Ratio mode's ratio, so the picture is not scaled twice; Stretch and
  // VR give 4:3 or 16:9 by whether the game runs widescreen.
-@@ -829,8 +857,10 @@ void retro_cheat_reset(void)
+@@ -829,8 +869,10 @@ void retro_cheat_reset(void)
    if (!Config::AreCheatsEnabled() || !importCheats)
      return;
  
@@ -240,7 +264,7 @@ index 9de5e06..579ef4a 100644
    }, true);
  
    Libretro::reload_cheats_from_ini();
-@@ -839,6 +869,19 @@ void retro_cheat_reset(void)
+@@ -839,6 +881,19 @@ void retro_cheat_reset(void)
  // Enable/disable a cheat
  void retro_cheat_set(unsigned index, bool enabled, const char *code)
  {
