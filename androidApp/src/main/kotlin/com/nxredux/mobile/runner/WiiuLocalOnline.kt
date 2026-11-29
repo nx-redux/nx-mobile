@@ -3,6 +3,7 @@ package com.nxredux.mobile.runner
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
+import com.nxredux.mobile.lowLatencyWifiLock
 import com.nxredux.mobile.netplay.WifiNetworks
 import com.nxredux.mobile.nexlocal.LocalOnline
 import com.nxredux.mobile.nexlocal.Log
@@ -25,6 +26,8 @@ internal class WiiuLocalOnline private constructor(private val context: Context,
     @Volatile private var running = true
     @Volatile private var online: LocalOnline? = null
     private var lock: WifiManager.MulticastLock? = null
+    /** The radio kept out of power save while online: it would drop the announcements and delay the game's packets. */
+    private var wifiLock: WifiManager.WifiLock? = null
     private val log = Log(verbose = false) { level, tag, msg ->
         when (level) {
             "E" -> NxLog.e(TAG, "$tag: $msg")
@@ -53,6 +56,7 @@ internal class WiiuLocalOnline private constructor(private val context: Context,
         if (self == null || broadcast == null) return NxLog.i(TAG, "the game went online without Wi-Fi: no server")
         val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
         lock = runCatching { wifi?.createMulticastLock("nx-wiiu-online")?.apply { setReferenceCounted(false); acquire() } }.getOrNull()
+        wifiLock = runCatching { lowLatencyWifiLock(context, "nx-wiiu-online")?.apply { setReferenceCounted(false); acquire() } }.getOrNull()
         runCatching {
             online = LocalOnline(self, broadcast, pid.toLong(), log, onHost = { write(it) }, onIdle = ::idle).also { it.start() }
         }.onFailure {
@@ -79,6 +83,8 @@ internal class WiiuLocalOnline private constructor(private val context: Context,
     private fun releaseLock() {
         lock?.let { runCatching { if (it.isHeld) it.release() } }
         lock = null
+        wifiLock?.let { runCatching { if (it.isHeld) it.release() } }
+        wifiLock = null
     }
 
     private fun write(host: String?) {

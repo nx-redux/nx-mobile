@@ -195,7 +195,7 @@ class LocalOnline(
     companion object {
         const val PORT = 60098
         const val ANNOUNCE_MS = 1000L
-        /** Silence after which a serving device counts as gone. */
-        const val LOST_MS = 4000L
+        /** Silence after which a serving device counts as gone: announcements get lost on a busy or power-saving Wi-Fi. */
+        const val LOST_MS = 10_000L
     }
 }

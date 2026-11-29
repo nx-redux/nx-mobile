@@ -1,5 +1,5 @@
 diff --git a/src/Cafe/IOSU/legacy/iosu_act.cpp b/src/Cafe/IOSU/legacy/iosu_act.cpp
-index bd09d64..8855627 100644
+index bd09d64..3fc3533 100644
 --- a/src/Cafe/IOSU/legacy/iosu_act.cpp
 +++ b/src/Cafe/IOSU/legacy/iosu_act.cpp
 @@ -1,3 +1,4 @@
@@ -22,7 +22,7 @@ index bd09d64..8855627 100644
  }
  
  void iosuAct_loadAccounts()
-@@ -558,6 +567,20 @@ namespace iosu
+@@ -558,6 +567,21 @@ namespace iosu
  			cemu_assert_debug(ActiveSettings::IsOnlineEnabled());
  			if (tokenLen != sizeof(NexToken))
  				return ACTResult_OutOfRange;
@@ -34,7 +34,8 @@ index bd09d64..8855627 100644
 +				NAPI::ACTNexToken token{};
 +				strncpy(token.token, "nxlocal", sizeof(token.token) - 1);
 +				strncpy(token.nexPassword, NxLocalOnline::kPassword, sizeof(token.nexPassword) - 1);
-+				strncpy(token.host, host.c_str(), sizeof(token.host) - 1);
++				// the made-up address: the game keeps it, and it reaches whichever device serves
++				strncpy(token.host, NxLocalOnline::kServerAddress, sizeof(token.host) - 1);
 +				token.port = local.port;
 +				memcpy(tokenOut, &token, sizeof(NexToken));
 +				cemuLog_log(LogType::Force, "NX local online: NEX token for game server {:08x} -> {}:{}", serverId, host, local.port);
@@ -43,7 +44,7 @@ index bd09d64..8855627 100644
  
  			NAPI::AuthInfo authInfo;
  			NAPI::NAPI_MakeAuthInfoFromCurrentAccount(authInfo);
-@@ -589,6 +612,12 @@ namespace iosu
+@@ -589,6 +613,12 @@ namespace iosu
  			cemu_assert_debug(ActiveSettings::IsOnlineEnabled());
  			if (tokenLen < IndependentTokenMaxLength)
  				return ACTResult_OutOfRange;
@@ -266,10 +267,10 @@ index 92b0c85..1deded3 100644
  	}
 diff --git a/src/Cemu/napi/NxLocalOnline.h b/src/Cemu/napi/NxLocalOnline.h
 new file mode 100644
-index 0000000..1341460
+index 0000000..7e1cd74
 --- /dev/null
 +++ b/src/Cemu/napi/NxLocalOnline.h
-@@ -0,0 +1,333 @@
+@@ -0,0 +1,348 @@
 +#pragma once
 +
 +#include "config/ActiveSettings.h"
@@ -364,6 +365,10 @@ index 0000000..1341460
 +
 +	// Nintendo's hosts answer from the local game server. The NAT check needs its two servers (nncs1, nncs2) at two
 +	// different addresses, so nncs2 gets a made-up one that the sockets below send to the server on other ports.
++	// The game knows the server by a made-up address that stays the same when another device takes over serving (a game
++	// keeps the address of its login server): the sockets below send to whichever device serves now.
++	static constexpr const char* kServerAddress = "10.254.0.1";
++	static constexpr uint8 kServerIp[4] = {10, 254, 0, 1};
 +	static constexpr const char* kNncs2Address = "10.254.0.2";
 +	static constexpr uint8 kNncs2Ip[4] = {10, 254, 0, 2};
 +	static constexpr uint16 kNncs2PortOffset = 10000;
@@ -380,18 +385,22 @@ index 0000000..1341460
 +			return name;
 +		if (nncs2)
 +			return kNncs2Address;
-+		// the caller keeps the pointer: a copy of this thread's own, which a reload doesn't free
-+		thread_local std::string s_host;
-+		s_host = RequestHost();
-+		return s_host.c_str();
++		RequestHost(); // a server found or started before the game sends to it
++		return kServerAddress;
 +	}
 +
-+	// A host sockaddr the game sends to: nncs2's address becomes the server's, on its port + kNncs2PortOffset.
++	// A host sockaddr the game sends to: the server's made-up address becomes the device serving now; nncs2's address
++	// becomes that device too, on its port + kNncs2PortOffset.
 +	static void Outbound(void* hostAddr)
 +	{
 +		if (!Enabled() || !hostAddr)
 +			return;
 +		uint8* sa = (uint8*)hostAddr + 2;
++		if (memcmp(sa + 2, kServerIp, 4) == 0)
++		{
++			memcpy(sa + 2, HostIp(), 4);
++			return;
++		}
 +		if (memcmp(sa + 2, kNncs2Ip, 4) != 0)
 +			return;
 +		const uint16 port = (uint16)(((sa[0] << 8) | sa[1]) + kNncs2PortOffset);
@@ -399,13 +408,20 @@ index 0000000..1341460
 +		memcpy(sa + 2, HostIp(), 4);
 +	}
 +
-+	// A host sockaddr the game receives from: the server on a shifted port is nncs2 again.
++	// A host sockaddr the game receives from: the device serving, on the ports the game reached by the made-up address
++	// (the login server, nncs1), is that address again; on a shifted port it is nncs2. The secure server's address comes
++	// from the login itself, so it is the device's own.
 +	static void Inbound(void* hostAddr)
 +	{
 +		if (!Enabled() || !hostAddr)
 +			return;
 +		uint8* sa = (uint8*)hostAddr + 2;
 +		const uint16 port = (uint16)((sa[0] << 8) | sa[1]);
++		if ((port == Get().port || (port >= 10000 && port < 11000)) && memcmp(sa + 2, HostIp(), 4) == 0)
++		{
++			memcpy(sa + 2, kServerIp, 4);
++			return;
++		}
 +		if (port < 10000 + kNncs2PortOffset || port >= 11000 + kNncs2PortOffset || memcmp(sa + 2, HostIp(), 4) != 0)
 +			return;
 +		const uint16 original = (uint16)(port - kNncs2PortOffset);
