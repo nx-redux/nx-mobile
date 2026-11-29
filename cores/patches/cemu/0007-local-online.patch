@@ -58,7 +58,7 @@ index bd09d64..3fc3533 100644
  			NAPI::NAPI_MakeAuthInfoFromCurrentAccount(authInfo);
  			account.Release();
 diff --git a/src/Cafe/OS/libs/nn_ac/nn_ac.cpp b/src/Cafe/OS/libs/nn_ac/nn_ac.cpp
-index ab67660..17f7d81 100644
+index ab67660..196807c 100644
 --- a/src/Cafe/OS/libs/nn_ac/nn_ac.cpp
 +++ b/src/Cafe/OS/libs/nn_ac/nn_ac.cpp
 @@ -1,3 +1,4 @@
@@ -66,7 +66,7 @@ index ab67660..17f7d81 100644
  #include "Cafe/OS/common/OSCommon.h"
  #include "Cafe/OS/libs/nn_common.h"
  #include "nn_ac.h"
-@@ -95,6 +96,27 @@ void _GetLocalIPAndSubnetMask(uint32& localIp, uint32& subnetMask)
+@@ -95,6 +96,26 @@ void _GetLocalIPAndSubnetMask(uint32& localIp, uint32& subnetMask)
  	}
  	stdx::scope_exit _ifa([&]{ freeifaddrs(ifaddr); });
  
@@ -85,7 +85,6 @@ index ab67660..17f7d81 100644
 +			{
 +				localIp = ip;
 +				subnetMask = mask;
-+				cemuLog_log(LogType::Force, "NX local online: local address from {}", ifa->ifa_name);
 +				return;
 +			}
 +		}
@@ -94,7 +93,7 @@ index ab67660..17f7d81 100644
  	for (const struct ifaddrs* ifa = ifaddr; ifa != nullptr; ifa = ifa->ifa_next)
  	{
  		if (ifa->ifa_addr == nullptr || ifa->ifa_addr->sa_family != AF_INET)
-@@ -203,6 +225,7 @@ namespace nn_ac
+@@ -203,6 +224,7 @@ namespace nn_ac
  
  	nnResult ConnectAsync()
  	{
@@ -102,7 +101,7 @@ index ab67660..17f7d81 100644
  		return BUILD_NN_RESULT(NN_RESULT_LEVEL_SUCCESS, NN_RESULT_MODULE_NN_AC, 0);
  	}
  
-@@ -215,6 +238,7 @@ namespace nn_ac
+@@ -215,6 +237,7 @@ namespace nn_ac
  
  	uint32 Connect()
  	{
@@ -132,7 +131,7 @@ index c291319..0a5ce7a 100644
  				return 0;
  			}
 diff --git a/src/Cafe/OS/libs/nsysnet/nsysnet.cpp b/src/Cafe/OS/libs/nsysnet/nsysnet.cpp
-index 92b0c85..1deded3 100644
+index 92b0c85..007f3b2 100644
 --- a/src/Cafe/OS/libs/nsysnet/nsysnet.cpp
 +++ b/src/Cafe/OS/libs/nsysnet/nsysnet.cpp
 @@ -1,3 +1,4 @@
@@ -140,48 +139,7 @@ index 92b0c85..1deded3 100644
  #include "Cafe/OS/common/OSCommon.h"
  #include "nsysnet.h"
  #include "Cafe/OS/libs/coreinit/coreinit_Thread.h"
-@@ -403,6 +404,12 @@ void nsysnetExport_socket(PPCInterpreter_t* hCPU)
- 
- 	WUSOCKET s = nsysnet_createVirtualSocket(family, type, protocol);
- 	cemuLog_log(LogType::Socket, "Created socket handle {}", s);
-+	if (NxLocalOnline::Enabled())
-+	{
-+		cemuLog_log(LogType::Force, "NX local online: socket {} created", s);
-+		// spike: the title's own messages (OSReport), where its network library says why it drops a session
-+		cemuLog_setActiveLoggingFlags(s_loggingFlagMask | cemuLog_getFlag(LogType::CoreinitLogging));
-+	}
- 	osLib_returnFromFunction(hCPU, s);
- }
- 
-@@ -453,6 +460,8 @@ void nsysnetExport_shutdown(PPCInterpreter_t* hCPU)
- void nsysnetExport_socketclose(PPCInterpreter_t* hCPU)
- {
- 	cemuLog_log(LogType::Socket, "socketclose({})", hCPU->gpr[3]);
-+	if (NxLocalOnline::Enabled())
-+		cemuLog_log(LogType::Force, "NX local online: socket {} closed", hCPU->gpr[3]);
- 	ppcDefineParamS32(s, 0);
- 
- 	virtualSocket_t* vs = nsysnet_getVirtualSocketObject(s);
-@@ -866,7 +875,17 @@ void nsysnetExport_bind(PPCInterpreter_t* hCPU)
- 		hostAddr.sa_family = _swapEndianU16(addr->sa_family);
- 		memcpy(hostAddr.sa_data, addr->sa_data, 14);
- 		sint32 hr = bind(vs->s, &hostAddr, sizeof(sockaddr));
--		r = _translateError(hr, GETLASTERR);
-+		const int bindErr = GETLASTERR;
-+		r = _translateError(hr, bindErr);
-+		if (NxLocalOnline::Enabled())
-+		{
-+			sockaddr bound{};
-+			socklen_t boundLen = sizeof(bound);
-+			getsockname(vs->s, &bound, &boundLen);
-+			cemuLog_log(LogType::Force, "NX local online: bind socket {} asked {}.{}.{}.{}:{} -> {} (errno {}), bound port {}", s,
-+				(uint8)addr->sa_data[2], (uint8)addr->sa_data[3], (uint8)addr->sa_data[4], (uint8)addr->sa_data[5],
-+				_swapEndianU16(*(uint16*)addr->sa_data), hr, hr < 0 ? bindErr : 0, _swapEndianU16(*(uint16*)bound.sa_data));
-+		}
- 
- 
- 		cemuLog_log(LogType::Socket, "bind address: {}.{}.{}.{}:{} result: {}", addr->sa_data[2], addr->sa_data[3], addr->sa_data[4], addr->sa_data[5], _swapEndianU16(*(uint16*)addr->sa_data), hr);
-@@ -986,6 +1005,7 @@ void nsysnetExport_connect(PPCInterpreter_t* hCPU)
+@@ -986,6 +987,7 @@ void nsysnetExport_connect(PPCInterpreter_t* hCPU)
  	sockaddr hostAddr;
  	hostAddr.sa_family = _swapEndianU16(addr->sa_family);
  	memcpy(hostAddr.sa_data, addr->sa_data, 14);
@@ -189,7 +147,7 @@ index 92b0c85..1deded3 100644
  	sint32 hr = connect(vs->s, &hostAddr, sizeof(sockaddr));
  	cemuLog_log(LogType::Force, "Attempt connect to {}.{}.{}.{}:{}", (sint32)(uint8)hostAddr.sa_data[2], (sint32)(uint8)hostAddr.sa_data[3], (sint32)(uint8)hostAddr.sa_data[4], (sint32)(uint8)hostAddr.sa_data[5], _swapEndianU16(*(uint16*)hostAddr.sa_data+0));
  
-@@ -1375,7 +1395,7 @@ void nsysnetExport_gethostbyname(PPCInterpreter_t* hCPU)
+@@ -1375,7 +1377,7 @@ void nsysnetExport_gethostbyname(PPCInterpreter_t* hCPU)
  
  	cemuLog_log(LogType::Socket, "gethostbyname(\"{}\")", name);
  
@@ -198,7 +156,7 @@ index 92b0c85..1deded3 100644
  	if (he == NULL)
  	{
  		osLib_returnFromFunction(hCPU, MPTR_NULL);
-@@ -1502,7 +1522,7 @@ void nsysnetExport_getaddrinfo(PPCInterpreter_t* hCPU)
+@@ -1502,7 +1504,7 @@ void nsysnetExport_getaddrinfo(PPCInterpreter_t* hCPU)
  		hint.ai_protocol = 0;
  	}
  	struct addrinfo* result;
@@ -207,25 +165,23 @@ index 92b0c85..1deded3 100644
  	if (hr != 0)
  	{
  		cemuLog_log(LogType::Socket, "getaddrinfo failed with error {}", hr);
-@@ -1661,6 +1681,8 @@ void nsysnetExport_recvfrom(PPCInterpreter_t* hCPU)
+@@ -1661,6 +1663,7 @@ void nsysnetExport_recvfrom(PPCInterpreter_t* hCPU)
  				if (r < 0)
  					cemu_assert_debug(false);
  				cemuLog_logDebug(LogType::Force, "recvfrom returned {} bytes", r);
 +				NxLocalOnline::Inbound(&fromAddrHost);
-+				NxLocalOnline::TraceDatagram("recvfrom", s, &fromAddrHost, msg, r);
  
  				// fromAddr and fromLen can be NULL
  				if (fromAddr && fromLen) {
-@@ -1813,6 +1835,8 @@ void nsysnetExport_recvfrom_ex(PPCInterpreter_t* hCPU)
+@@ -1813,6 +1816,7 @@ void nsysnetExport_recvfrom_ex(PPCInterpreter_t* hCPU)
  				// data available
  				r = recvfrom(vs->s, msg, len, hostFlags, &fromAddrHost, &fromLenHost);
  				wsaError = GETLASTERR;
 +				NxLocalOnline::Inbound(&fromAddrHost);
-+				NxLocalOnline::TraceDatagram("recvfrom_ex", s, &fromAddrHost, msg, r);
  				if (r < 0)
  				{
  					cemu_assert_debug(false);
-@@ -1849,6 +1873,7 @@ void _convertSockaddrToHostFormat(wu_sockaddr* sockaddru, sockaddr* sockaddrHost
+@@ -1849,6 +1853,7 @@ void _convertSockaddrToHostFormat(wu_sockaddr* sockaddru, sockaddr* sockaddrHost
  {
  	sockaddrHost->sa_family = _swapEndianU16(sockaddru->sa_family);
  	memcpy(sockaddrHost->sa_data, sockaddru->sa_data, 14);
@@ -233,7 +189,7 @@ index 92b0c85..1deded3 100644
  }
  
  
-@@ -1885,6 +1910,7 @@ void nsysnetExport_sendto(PPCInterpreter_t* hCPU)
+@@ -1885,6 +1890,7 @@ void nsysnetExport_sendto(PPCInterpreter_t* hCPU)
  	sockaddr toAddrHost;
  	toAddrHost.sa_family = _swapEndianU16(toAddr->sa_family);
  	memcpy(toAddrHost.sa_data, toAddr->sa_data, 14);
@@ -241,43 +197,18 @@ index 92b0c85..1deded3 100644
  
  	sint32 wsaError = 0;
  	if (requestIsNonBlocking == false)
-@@ -1894,6 +1920,7 @@ void nsysnetExport_sendto(PPCInterpreter_t* hCPU)
- 		while (true)
- 		{
- 			r = sendto(vs->s, msg, len, hostFlags, &toAddrHost, toLen);
-+			NxLocalOnline::TraceDatagram("sendto", s, &toAddrHost, msg, r);
- 			wsaError = GETLASTERR;
- 			if (r < 0)
- 			{
-@@ -1912,6 +1939,7 @@ void nsysnetExport_sendto(PPCInterpreter_t* hCPU)
- 		// non blocking
- 		_setSocketSendRecvNonBlockingMode(vs->s, true);
- 		r = sendto(vs->s, msg, len, hostFlags, &toAddrHost, toLen);
-+			NxLocalOnline::TraceDatagram("sendto", s, &toAddrHost, msg, r);
- 		wsaError = GETLASTERR;
- 		_setSocketSendRecvNonBlockingMode(vs->s, vs->isNonBlocking);
- 	}
-@@ -1949,6 +1977,7 @@ void nsysnetExport_sendto_multi(PPCInterpreter_t* hCPU)
- 		sockaddr destinationHost;
- 		_convertSockaddrToHostFormat(&destinationArray[i], &destinationHost);
- 		sint32 r = sendto(vs->s, (char*)data, (int)dataLen, 0, &destinationHost, sizeof(sockaddr));
-+		NxLocalOnline::TraceDatagram("sendto_multi", s, &destinationHost, data, r);
- 		if (r < dataLen)
- 			assert_dbg(); // todo
- 	}
 diff --git a/src/Cemu/napi/NxLocalOnline.h b/src/Cemu/napi/NxLocalOnline.h
 new file mode 100644
-index 0000000..7e1cd74
+index 0000000..a24bf9b
 --- /dev/null
 +++ b/src/Cemu/napi/NxLocalOnline.h
-@@ -0,0 +1,348 @@
+@@ -0,0 +1,220 @@
 +#pragma once
 +
 +#include "config/ActiveSettings.h"
 +#include "Common/FileStream.h"
-+#include <atomic>
++#include "Cafe/CafeSystem.h"
 +#include <chrono>
-+#include <map>
 +#include <mutex>
 +
 +// Online play against a game server on the local network (a phone running NX Redux),
@@ -286,6 +217,7 @@ index 0000000..7e1cd74
 +//   host=192.168.43.1   the game server's address, once known
 +//   port=60000          its authentication server port
 +//   pid=1001            this player's principal id, unique per device
++//   noserver=1          the app has no server for this game: the game is told so at once
 +// The NEX password is fixed: the local server accepts every player. The app writes the file without a host at launch:
 +// only when the game itself goes online (its game server's token, a lookup of a Nintendo host) does Cemu ask for one,
 +// with nx_local_online.want (also, without waiting, when the game brings its connection up: nn::ac Connect, since some
@@ -300,6 +232,7 @@ index 0000000..7e1cd74
 +	static constexpr uint16 kFriendsPortOffset = 100;
 +
 +	bool enabled = false;
++	bool noServer = false;
 +	std::string host;
 +	uint16 port = 60000;
 +	uint32 pid = 0;
@@ -335,10 +268,18 @@ index 0000000..7e1cd74
 +	// Asks the app for a server when there is none yet, without waiting for it (the game brings its connection up).
 +	static void WantHost()
 +	{
-+		if (!Enabled() || !Get().host.empty())
++		if (!Enabled() || !Get().host.empty() || Get().noServer)
 +			return;
 +		cemuLog_log(LogType::Force, "NX local online: the game connects, asking for a server");
++		Want();
++	}
++
++	// The request: the game's title id, by which the app picks the server for it.
++	static void Want()
++	{
 +		std::unique_ptr<FileStream> want(FileStream::createFile2(ActiveSettings::GetUserDataPath("nx_local_online.want")));
++		if (want)
++			want->writeString(fmt::format("{:016x}\n", CafeSystem::GetForegroundTitleId()).c_str());
 +	}
 +
 +	// The server's address, asking the app for one when there is none yet (the game is going online): blocks until the
@@ -346,17 +287,19 @@ index 0000000..7e1cd74
 +	static std::string RequestHost()
 +	{
 +		std::string host = Get().host;
-+		if (!host.empty() || !Enabled())
++		if (!host.empty() || !Enabled() || Get().noServer)
 +			return host;
 +		static std::mutex s_request;
 +		std::lock_guard lock(s_request);
 +		cemuLog_log(LogType::Force, "NX local online: the game goes online, asking for a server");
-+		std::unique_ptr<FileStream> want(FileStream::createFile2(ActiveSettings::GetUserDataPath("nx_local_online.want")));
-+		want.reset();
++		Want();
 +		for (int i = 0; i < 50 && host.empty(); i++)
 +		{
 +			std::this_thread::sleep_for(std::chrono::milliseconds(200));
-+			host = Get(true).host;
++			const NxLocalOnline now = Get(true);
++			if (now.noServer)
++				break;
++			host = now.host;
 +		}
 +		if (host.empty())
 +			cemuLog_log(LogType::Force, "NX local online: no server");
@@ -449,147 +392,6 @@ index 0000000..7e1cd74
 +		return ip;
 +	}
 +
-+	// Spike trace: datagrams to or from the NAT check ports, as the game sees them.
-+	static void TraceDatagram(const char* what, int socket, const void* hostAddr, const void* data, sint32 len)
-+	{
-+		if (!Enabled() || !hostAddr || len <= 0)
-+			return;
-+		const uint8* sa = (const uint8*)hostAddr + 2; // sa_data: port (big endian), then the IPv4 address
-+		const uint16 port = (uint16)((sa[0] << 8) | sa[1]);
-+		const uint16 base = port >= 20000 && port < 21000 ? port - kNncs2PortOffset : port;
-+		const bool natCheck = base == 10025 || base == 10125 || base == 10200 || port == 33334 || port == 33335;
-+		const bool server = memcmp(sa + 2, HostIp(), 4) == 0 || memcmp(sa + 2, kNncs2Ip, 4) == 0;
-+		// peer-to-peer traffic (another console): the first datagrams each way, enough to see whether they connect
-+		static std::atomic<int> s_peerSends{0}, s_peerReceives{0};
-+		if (!natCheck)
-+		{
-+			if (server || sa[2] == 127)
-+				return;
-+			const bool out = what[0] == 's';
-+			const uint8* p = (const uint8*)data;
-+			PeerSummary(out, len, len > 4 && (p[4] & 0x7F) == 2);
-+			// Pia (up to 5.4): a 12-byte header, then messages of a 20-byte header and a payload padded to 4 bytes;
-+			// listed as protocol:port:size, with the session clock's payload (0x0210) in full
-+			std::string list;
-+			std::vector<std::string> dumps; // payloads of mesh (0x0200) and station (0x0100) messages, 200 bytes a line
-+			bool clock = false, control = false;
-+			if (len >= 12 && p[0] == 0x32 && p[1] == 0xab && p[2] == 0x98 && p[3] == 0x64)
-+			{
-+				for (sint32 off = 12; off + 20 <= len;)
-+				{
-+					const uint16 size = (uint16)((p[off + 2] << 8) | p[off + 3]);
-+					const uint16 proto = (uint16)((p[off + 12] << 8) | p[off + 13]);
-+					const uint16 pport = (uint16)((p[off + 14] << 8) | p[off + 15]);
-+					list += fmt::format(" {:04x}:{}:{}", proto, pport, size);
-+					control |= proto != 0x2000;
-+					if (proto == 0x0210)
-+					{
-+						clock = true;
-+						list += fmt::format("[dest {:02x}{:02x}{:02x}{:02x} src {:02x} ", p[off + 4], p[off + 5], p[off + 6], p[off + 7], p[off + 1]);
-+						for (sint32 i = off + 20; i < std::min<sint32>(len, off + 20 + size); i++)
-+							list += fmt::format("{:02x}", p[i]);
-+						list += "]";
-+					}
-+					if (proto == 0x2000)
-+						EnlRecords(what[0] == 's', p + off + 20, std::min<sint32>(len, off + 20 + size) - (off + 20));
-+					if (proto == 0x0200 || proto == 0x0100)
-+					{
-+						const sint32 end = std::min<sint32>(len, off + 20 + size);
-+						for (sint32 chunk = off + 20; chunk < end; chunk += 200)
-+						{
-+							std::string h;
-+							for (sint32 i = chunk; i < std::min<sint32>(end, chunk + 200); i++)
-+								h += fmt::format("{:02x}", p[i]);
-+							dumps.emplace_back(fmt::format("{:04x}:{} +{} {}", proto, pport, chunk - off - 20, h));
-+						}
-+					}
-+					off += 20 + ((size + 3) & ~3);
-+				}
-+			}
-+			std::atomic<int>& count = out ? s_peerSends : s_peerReceives;
-+			// past the first datagrams, only those carrying anything besides the game's own data (0x2000)
-+			if (count.fetch_add(1) >= 400 && !control)
-+				return;
-+			cemuLog_log(LogType::Force, "NX local online: peer {} {}.{}.{}.{}:{} {} B{}", what, sa[2], sa[3], sa[4], sa[5], port, len, list);
-+			for (const auto& d : dumps)
-+				cemuLog_log(LogType::Force, "NX local online: peer {} payload {}", what, d);
-+			return;
-+		}
-+		std::string hex;
-+		const uint8* d = (const uint8*)data;
-+		for (sint32 i = 0; i < std::min<sint32>(len, natCheck ? 64 : 1500); i++)
-+			hex += fmt::format("{:02x}", d[i]);
-+		cemuLog_log(LogType::Force, "NX local online: {} socket {} {}.{}.{}.{}:{} {} bytes {}", what, socket, sa[2], sa[3], sa[4], sa[5], port, len, hex);
-+	}
-+
-+	// Spike trace: ENL records in a Pia unreliable message (type u8, size u16 big endian, data; type 255 ends it).
-+	// Per second and way: how many of each record type; and each new value of the system records (253 request mask,
-+	// 254 connected/disconnected/CPU/received bitmaps), which are ENL's own view of who it hears.
-+	static void EnlRecords(bool out, const uint8* d, sint32 n)
-+	{
-+		static std::mutex s_mutex;
-+		static uint64 s_second = 0;
-+		static std::map<int, uint32> s_counts[2];
-+		static std::string s_last[2][2];
-+		std::lock_guard _l(s_mutex);
-+		const uint64 now = (uint64)std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-+		if (now != s_second)
-+		{
-+			if (s_second != 0)
-+			{
-+				std::string line;
-+				for (int w = 1; w >= 0; w--)
-+				{
-+					line += w ? " out" : " | in";
-+					for (auto& [t, c] : s_counts[w])
-+						line += fmt::format(" {}x{}", t, c);
-+				}
-+				cemuLog_log(LogType::Force, "NX local online: enl/s{}", line);
-+			}
-+			s_second = now;
-+			s_counts[0].clear(); s_counts[1].clear();
-+		}
-+		for (sint32 off = 0; off + 3 <= n;)
-+		{
-+			const uint8 type = d[off];
-+			const uint16 size = (uint16)((d[off + 1] << 8) | d[off + 2]);
-+			if (type == 255)
-+				break;
-+			s_counts[out][type]++;
-+			if ((type == 253 || type == 254) && off + 3 + size <= n)
-+			{
-+				std::string h;
-+				for (sint32 i = off + 3; i < off + 3 + std::min<sint32>(size, 24); i++)
-+					h += fmt::format("{:02x}", d[i]);
-+				std::string& last = s_last[out][type - 253];
-+				if (h != last)
-+				{
-+					last = h;
-+					cemuLog_log(LogType::Force, "NX local online: enl {} record {} {}", out ? "out" : "in", type, h);
-+				}
-+			}
-+			off += 3 + size;
-+		}
-+	}
-+
-+	// Spike trace: peer traffic per second, each way (packets, bytes, encrypted), past the detailed first datagrams.
-+	static void PeerSummary(bool out, sint32 len, bool encrypted)
-+	{
-+		static std::mutex s_mutex;
-+		static uint64 s_second = 0;
-+		static uint32 s_n[2] = {}, s_bytes[2] = {}, s_enc[2] = {};
-+		std::lock_guard _l(s_mutex);
-+		const uint64 now = (uint64)std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-+		if (now != s_second)
-+		{
-+			if (s_second != 0 && (s_n[0] || s_n[1]))
-+				cemuLog_log(LogType::Force, "NX local online: peer/s out {} pkts {} B {} enc, in {} pkts {} B {} enc", s_n[1], s_bytes[1], s_enc[1], s_n[0], s_bytes[0], s_enc[0]);
-+			s_second = now;
-+			s_n[0] = s_n[1] = s_bytes[0] = s_bytes[1] = s_enc[0] = s_enc[1] = 0;
-+		}
-+		s_n[out]++; s_bytes[out] += (uint32)len; s_enc[out] += encrypted ? 1 : 0;
-+	}
-+
 +  private:
 +	static NxLocalOnline Load()
 +	{
@@ -613,6 +415,8 @@ index 0000000..7e1cd74
 +				config.port = (uint16)std::strtoul(value.c_str(), nullptr, 10);
 +			else if (key == "pid")
 +				config.pid = (uint32)std::strtoul(value.c_str(), nullptr, 10);
++			else if (key == "noserver")
++				config.noServer = value == "1";
 +		}
 +		config.enabled = config.pid != 0 && config.host.size() < 16;
 +		cemuLog_log(LogType::Force, "NX local online: {} (host {}:{}, pid {})", config.enabled ? "on" : "off", config.host, config.port, config.pid);

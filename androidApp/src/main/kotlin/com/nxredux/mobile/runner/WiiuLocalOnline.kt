@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
 import com.nxredux.mobile.lowLatencyWifiLock
+import com.nxredux.mobile.nexlocal.GameServerConfig
 import com.nxredux.mobile.netplay.WifiNetworks
 import com.nxredux.mobile.nexlocal.LocalOnline
 import com.nxredux.mobile.nexlocal.Log
@@ -40,15 +41,23 @@ internal class WiiuLocalOnline private constructor(private val context: Context,
     private fun watch() {
         while (running) {
             if (want.exists()) {
+                val title = runCatching { want.readText().trim().toULong(16).toLong() }.getOrNull()
                 want.delete()
-                if (online == null) elect()
+                when {
+                    online != null -> {}
+                    title == null || !GameServerConfig.supports(title) -> {
+                        NxLog.i(TAG, "no local server for title ${title?.toULong()?.toString(16)?.padStart(16, '0') ?: "?"}")
+                        write(null, noServer = true)
+                    }
+                    else -> elect(title)
+                }
             }
             try { Thread.sleep(POLL_MS) } catch (_: InterruptedException) { return }
         }
     }
 
-    /** The game asked for a server: follow the one serving on the Wi-Fi, or serve. Blocks for the election. */
-    private fun elect() {
+    /** The game [title] asked for a server: follow the one serving on the Wi-Fi, or serve its own. Blocks for the election. */
+    private fun elect(title: Long) {
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val link = WifiNetworks.address(cm)
         val self = link?.address?.hostAddress
@@ -58,7 +67,8 @@ internal class WiiuLocalOnline private constructor(private val context: Context,
         lock = runCatching { wifi?.createMulticastLock("nx-wiiu-online")?.apply { setReferenceCounted(false); acquire() } }.getOrNull()
         wifiLock = runCatching { lowLatencyWifiLock(context, "nx-wiiu-online")?.apply { setReferenceCounted(false); acquire() } }.getOrNull()
         runCatching {
-            online = LocalOnline(self, broadcast, pid.toLong(), log, onHost = { write(it) }, onIdle = ::idle).also { it.start() }
+            online = LocalOnline(self, broadcast, pid.toLong(), log, onHost = { write(it) }, onIdle = ::idle,
+                server = { host -> LocalOnline.Serving.of(GameServerConfig.forTitle(title, host)!!, log) }).also { it.start() }
         }.onFailure {
             NxLog.w(TAG, "local online did not start", it)
             releaseLock()
@@ -87,10 +97,11 @@ internal class WiiuLocalOnline private constructor(private val context: Context,
         wifiLock = null
     }
 
-    private fun write(host: String?) {
+    private fun write(host: String?, noServer: Boolean = false) {
         runCatching {
             config.parentFile?.mkdirs()
-            config.writeAtomically(((host?.let { "host=$it\n" } ?: "") + "port=60000\npid=$pid\n").encodeToByteArray())
+            val lines = (host?.let { "host=$it\n" } ?: "") + "port=60000\npid=$pid\n" + (if (noServer) "noserver=1\n" else "")
+            config.writeAtomically(lines.encodeToByteArray())
         }.onFailure { NxLog.w(TAG, "writing $CONFIG failed", it) }
     }
 

@@ -70,8 +70,12 @@ class LocalOnline(
         fun stop()
 
         companion object {
-            fun marioKart8(host: String, log: Log): Serving {
-                val game = GameServer(GameServerConfig.marioKart8(host), log)
+            fun marioKart8(host: String, log: Log): Serving = of(GameServerConfig.marioKart8(host), log)
+
+            /** A game's server ([config]), the NAT check and the friends server, all at the config's host. */
+            fun of(config: GameServerConfig, log: Log): Serving {
+                val host = config.host
+                val game = GameServer(config, log)
                 val nat = NatCheck(host, log)
                 val friends = FriendsServer(host, log)
                 game.start(); nat.start(); friends.start()

@@ -17,6 +17,14 @@ class GameServerConfig(
 ) {
     companion object {
         fun marioKart8(host: String) = GameServerConfig(host, "25dbf96a", "branch:origin/project/wup-amk build:3_5_16_2011_0")
+
+        /** Mario Kart 8 (Japan, USA, Europe): its game server's access key is the same in every region. */
+        private val MARIO_KART_8 = setOf(0x000500001010EB00L, 0x000500001010EC00L, 0x000500001010ED00L)
+
+        /** The server for the game [titleId] at [host]; null for a game this server does not answer. */
+        fun forTitle(titleId: Long, host: String): GameServerConfig? = if (titleId in MARIO_KART_8) marioKart8(host) else null
+
+        fun supports(titleId: Long): Boolean = forTitle(titleId, "") != null
     }
 }
 

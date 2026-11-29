@@ -78,4 +78,12 @@ class LocalOnlineTest {
         assertTrue(idle.get(), "told")
         assertTrue(servers.single().stopped, "the server stopped")
     }
+
+    @Test fun aServerOnlyForTheGamesItAnswers() {
+        assertTrue(GameServerConfig.supports(0x000500001010EC00L), "Mario Kart 8 (USA)")
+        assertTrue(GameServerConfig.supports(0x000500001010ED00L), "Mario Kart 8 (Europe)")
+        assertTrue(GameServerConfig.supports(0x000500001010EB00L), "Mario Kart 8 (Japan)")
+        assertTrue(!GameServerConfig.supports(0x0005000010101C00L), "another game")
+        assertEquals("25dbf96a", GameServerConfig.forTitle(0x000500001010EC00L, "1.2.3.4")?.accessKey)
+    }
 }

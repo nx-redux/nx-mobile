@@ -1,13 +1,15 @@
 #!/bin/bash
-# One automated round of the Wii U local online spike on the Nova (host) and the Fold (joiner):
-# install the dev APK (md5-checked), restart Mario Kart 8 on both, drive each into Online - One Player > Worldwide >
-# VS Race (Nova first), wait, then save screenshots and both Cemu logs. The server must already be running on the Mac.
-#   spike-run.sh <out dir> [--no-install]
+# One automated round of Wii U Local Online on two phones (HOST, JOINER; a Fold serial switches to its gamepad keys and
+# cover screen): install the dev APK (md5-checked), restart Mario Kart 8 on both, drive each into Online - One Player >
+# (MODE: 0 Worldwide, 1 Regional) (host first), wait, then save screenshots and both Cemu logs. Local Online must be on
+# in both phones' Wii U settings; one of them serves (the app's election). Mario Kart 8 keeps the last online row it
+# was on, so MODE counts from there.
+#   wiiu_local_online.sh <out dir> [--no-install]
 set -euo pipefail
 OUT=${1:?out dir}; shift || true
 INSTALL=1; [ "${1:-}" = "--no-install" ] && INSTALL=0
 mkdir -p "$OUT"
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 APP=com.nxredux.mobile.dev
 APK=androidApp/build/outputs/apk/github/debug/androidApp-github-debug.apk
 # the host and the joiner; JOINER defaults to the second Nova (a Fold serial switches to its gamepad keys and cover screen)
@@ -29,14 +31,14 @@ is_title() {
   sips -s format bmp "$OUT/probe-$1.png" --out "$OUT/probe-$1.bmp" >/dev/null 2>&1
   # the Novas show the TV alone (Single screen: a 16:9 band from 12.5% to 87.5%); the Fold its skin's TV over GamePad
   if is_fold "$1"; then fx=0.12 fy=0.12; else fx=0.07 fy=0.26; fi
-  read -r r g b < <(python3 -I nexlocal/pixel.py "$OUT/probe-$1.bmp" $fx $fy)
+  read -r r g b < <(python3 -I tools/device-tests/wiiu_pixel.py "$OUT/probe-$1.bmp" $fx $fy)
   [ "$r" -gt 235 ] && [ "$g" -gt 235 ] && [ "$b" -gt 235 ]
 }
 # the main menu's selected row is yellow; rows as fractions of each phone's screenshot
 yellow_at() { # <device> <fx> <fy>
   shot "$1" probe-$1
   sips -s format bmp "$OUT/probe-$1.png" --out "$OUT/probe-$1.bmp" >/dev/null 2>&1
-  read -r r g b < <(python3 -I nexlocal/pixel.py "$OUT/probe-$1.bmp" "$2" "$3")
+  read -r r g b < <(python3 -I tools/device-tests/wiiu_pixel.py "$OUT/probe-$1.bmp" "$2" "$3")
   [ $((r - b)) -gt 80 ] && [ $((g - b)) -gt 60 ]
 }
 row_one() { if ! is_fold "$1"; then yellow_at "$1" 0.15 0.40; else yellow_at "$1" 0.11 0.146; fi; }
