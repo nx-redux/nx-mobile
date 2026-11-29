@@ -21,7 +21,7 @@ class SyncAreasRsyncTest {
             "N64-mupen64plus/x", "music-player/list.m3u", "GB-gambatte/._T.st0", "GB-gambatte/.DS_Store", "minuisettings.txt",
         )
         val src = tmp.newFolder("src")
-        paths.forEach { File(src, it).apply { parentFile.mkdirs(); writeText(it) } }
+        paths.forEach { File(src, it).apply { parentFile!!.mkdirs(); writeText(it) } }
         val dst = tmp.newFolder("dst")
         val code = ProcessBuilder(listOf(bin!!, "-rt") + SyncAreas.sharedFilterArgs() + listOf(src.path + "/", dst.path + "/"))
             .redirectErrorStream(true).start().waitFor()

@@ -262,7 +262,7 @@ static const psl_peer* best_server(const psl* s, int64_t now_ms) {
 }
 
 psl_choice psl_step(psl* s, int64_t now_ms) {
-    psl_choice c = {0, 0, 0, 0, 0, 0, 0};
+    psl_choice c = {0};
     follow_cable(s, now_ms);
     if (s->holding && now_ms >= s->hold_until_ms) {
         /* No cable came: the Wi-Fi election starts over from here. */

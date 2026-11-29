@@ -1161,7 +1161,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     // A Vulkan-only core's recorded failure is ignored: it has no OpenGL ES to go to.
                     // Auto chose Vulkan for the custom driver alone: without that driver, OpenGL ES, never the system Vulkan driver.
                     val autoForDriver = customDriver &&
-                        GraphicsApiOptions.autoForDriver(frontendValues[GraphicsApiOptions.KEY], cfg.descriptor?.vulkan, AndroidDeviceInfo.gpu(), customDriver = true)
+                        GraphicsApiOptions.autoForDriver(frontendValues[GraphicsApiOptions.KEY], cfg.descriptor.vulkan, AndroidDeviceInfo.gpu(), customDriver = true)
                     val coreFailedOnSystem = GraphicsApiOptions.recordedFailure(cfg.descriptor?.vulkan, cfg.descriptor?.id in settings.vulkanFailedCores) ||
                         autoForDriver
                     var launch = GpuDriverChoice.launch(

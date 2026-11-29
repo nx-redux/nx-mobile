@@ -112,7 +112,7 @@ class ArtLogStore(private val host: ArtworkHost, private val name: String) : Log
     private suspend fun load(): WrittenArtLog = log ?: run {
         val text = host.readPrivate(name)   // a throw: not cached
         val torn = text != null && text.isNotEmpty() && !text.endsWith("\n")
-        val kept = if (torn) text!!.substringBeforeLast('\n', "") else text
+        val kept = if (torn) text.substringBeforeLast('\n', "") else text
         rewrite = torn
         WrittenArtLog.decode(kept).also { l ->
             // Earlier sessions' appends are still in the file: they count toward the next compaction.

@@ -13,7 +13,7 @@ class TreeImportFilesTest {
     private val t0 = 1_700_000_000_000L
 
     private fun file(root: File, path: String, text: String) =
-        File(root, path).apply { parentFile.mkdirs(); writeText(text); setLastModified(t0) }
+        File(root, path).apply { parentFile!!.mkdirs(); writeText(text); setLastModified(t0) }
 
     @Test fun a_file_tree_in_the_card_layout_imports_and_nothing_is_deleted() {
         val card = tmp.newFolder("card"); val sd = tmp.newFolder("sd")

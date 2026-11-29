@@ -145,6 +145,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -379,6 +380,7 @@ enum class NavMotion {
 data class NavStep(val seq: Int = 0, val motion: NavMotion = NavMotion.NONE)
 
 /** [flow] whose every `value` write is reported to [onSet] after it lands ([AppState]'s screen: leaving the Shortcuts page). */
+@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
 private class WatchedStateFlow<T>(private val flow: MutableStateFlow<T>, private val onSet: (T) -> Unit) : MutableStateFlow<T> by flow {
     override var value: T
         get() = flow.value
@@ -2257,7 +2259,7 @@ class AppState(
         // same when the home itself changed with the access (the saved one back, or the media one in its place).
         if (_screen.value is Screen.Loading) return
         scope.launch {
-            val converted = deps.allFilesAccess?.granted() == true && convertToFiles()
+            val converted = deps.allFilesAccess.granted() && convertToFiles()
             val switched = libraryIndex.snapshot?.let { it.home != home()?.value } == true
             if (!converted && !switched) return@launch
             val now = _screen.value
@@ -3234,7 +3236,7 @@ class AppState(
         // Ready (the tool and setup's sync step alike): the d-pad goes Sync ROMs (where available) → cable → Wi-Fi (→ Skip
         // in setup) and round; A, LEFT or RIGHT on Sync ROMs flips it; A on Skip goes on.
         val focus = _syncSetup.value?.focus ?: SyncFocus.LINK
-        if (page is DeviceSyncPage.Ready && sync != null) {
+        if (page is DeviceSyncPage.Ready) {
             val rows = syncSetupRows(page, skip = onboardingUi.onboardingSync)
             if (button == NxButton.UP || button == NxButton.DOWN) {
                 val at = syncSetupIndex(page, focus, skip = onboardingUi.onboardingSync)

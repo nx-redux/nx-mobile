@@ -106,6 +106,8 @@ class SecondScreenPresentation(private val activity: ComponentActivity, display:
             setContent {
                 // A big monitor would lay out thousands of dp wide: scale up so its short side is 720 dp (handhelds unchanged).
                 // The presentation is re-created when the display's metrics change, so this is read once per window.
+                // Deprecated for app windows; this is another display's whole size, which nothing else gives on API 26-29.
+                @Suppress("DEPRECATION")
                 val size = Point().also { this@SecondScreenPresentation.display.getRealSize(it) }
                 val scaled = SecondScreenScale.density(size.x, size.y, context.resources.displayMetrics.density)
                 val current = LocalDensity.current

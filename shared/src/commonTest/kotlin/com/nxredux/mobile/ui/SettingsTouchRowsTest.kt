@@ -102,7 +102,7 @@ class SettingsTouchRowsTest {
             val row = settingsTouchRow(SettingsRow(g.opener!!, g.label, "List"), null, SettingsSection.MAIN_MENU)
             assertEquals("", row.info, "$g"); assertEquals("", row.detail, "$g")
             assertFalse(nxShowsInfo(row, null), "$g")
-            assertEquals(listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Select")), settingsHints(listOf(SettingsRow(g.opener!!, g.label)), 0, row, info = false))
+            assertEquals(listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Select")), settingsHints(listOf(SettingsRow(g.opener, g.label)), 0, row, info = false))
         }
     }
 

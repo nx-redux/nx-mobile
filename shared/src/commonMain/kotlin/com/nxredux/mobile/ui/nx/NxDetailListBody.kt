@@ -233,7 +233,7 @@ fun NxDetailListBody(
                     SubcomposeLayout(Modifier.weight(1f).fillMaxWidth()) { c ->
                         val head = subcompose("head") { Column { titleView(); left(null) } }.map { it.measure(c.copy(minHeight = 0)) }
                         val headH = head.sumOf { it.height }
-                        val y = minOf((c.maxHeight * fromLine!!).toInt(), c.maxHeight - headH - listNeed).coerceAtLeast(0)
+                        val y = minOf((c.maxHeight * fromLine).toInt(), c.maxHeight - headH - listNeed).coerceAtLeast(0)
                         val listH = (c.maxHeight - y - headH).coerceAtLeast(0)
                         val list = subcompose("list") { listArea(Modifier.fillMaxWidth().height(with(density) { listH.toDp() })) }
                             .map { it.measure(c.copy(minHeight = 0, maxHeight = listH)) }

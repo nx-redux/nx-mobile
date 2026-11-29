@@ -260,7 +260,7 @@ private fun InGameMenuContent(
     val selectedRow = page.rows.getOrNull(page.selected)
     // Not over the Options page drawn whole (no panes): it is a page deeper, as any other.
     val tabsAbove = beside != null && menuTabsShown(state) && (state.stack.size == 1 || split != null)
-    val offMenuTab = tabsAbove && beside != null && GamePanelModel.resolveTab(beside.state.tab, beside.state.tabs) != GamePanelTab.SHORTCUTS
+    val offMenuTab = tabsAbove && GamePanelModel.resolveTab(beside.state.tab, beside.state.tabs) != GamePanelTab.SHORTCUTS
     Column(
         Modifier
             .fillMaxSize()
@@ -282,9 +282,9 @@ private fun InGameMenuContent(
         } else NxPageTitle(page.title)
         // The tab row across the menu on the root: the Menu tab is the words (beside the slot card or the Options
         // preview); another tab takes the whole width.
-        if (tabsAbove && beside != null) MenuTabs(beside, focused = state.panelFocus == PanelFocus.Tabs)
+        if (tabsAbove) MenuTabs(beside, focused = state.panelFocus == PanelFocus.Tabs)
         CompositionLocalProvider(LocalMenuTabsAbove provides tabsAbove, LocalMenuEditing provides state.editing) {
-            if (offMenuTab && beside != null) {
+            if (offMenuTab) {
                 MenuGamePanel(beside, Modifier.weight(1f).fillMaxWidth())
             } else if (split?.wide == true) {
                 SplitBody(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, detail, onInfoTruncated, onOption, Modifier.weight(1f))

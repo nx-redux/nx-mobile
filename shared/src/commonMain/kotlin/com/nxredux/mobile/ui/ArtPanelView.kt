@@ -153,7 +153,7 @@ private fun ArtGrid(p: ArtPanel, modifier: Modifier, onTap: (Int) -> Unit) {
         when {
             // The message and the first heading too when on the first tile; a section's heading with its first row.
             item == null || head == null -> grid.animateScrollToItem(topItem)
-            (head ?: item).offset.y < top -> grid.animateScrollBy(((head ?: item).offset.y - top).toFloat())
+            head.offset.y < top -> grid.animateScrollBy((head.offset.y - top).toFloat())
             item.offset.y + item.size.height > end -> grid.animateScrollBy((item.offset.y + item.size.height - end).toFloat())
         }
     }

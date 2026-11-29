@@ -16,7 +16,7 @@ class SaveStatesUnlinkAutoTest {
 
     @After fun cleanUp() { root.deleteRecursively() }
 
-    private fun put(path: String, text: String) = File(root, path).apply { parentFile.mkdirs(); writeText(text) }
+    private fun put(path: String, text: String) = File(root, path).apply { parentFile!!.mkdirs(); writeText(text) }
 
     @Test fun a_pointer_on_the_hidden_slot_is_dropped_with_its_frame_and_the_state_stays() {
         val pointer = put(paths.lastSlot, "9")

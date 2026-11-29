@@ -253,7 +253,7 @@ class AndroidUsbCable(context: Context) : UsbCable {
         // back is Lost, which stays until stop() (the run waits for its cancel, so start() still sees it and tears down).
         var current = events
         while (true) {
-            while (current.receive() != UsbLinkEngine.Event.DOWN) Unit
+            while (current.receive() != UsbLinkEngine.Event.DOWN) {}
             _drops.value++
             // Android took the VPN away meanwhile (onRevoked posted Lost): nothing to carry the link back on.
             if (_state.value is UsbLinkState.Lost) break

@@ -217,7 +217,7 @@ fun HandheldShell(
                 }
                 if (topGlass != null && top != null) {
                     val topPx = topGlass.roundedPx()
-                    Box(Modifier.atGlass(topPx).clip(corner(topPlaced?.corner ?: 0f))) {
+                    Box(Modifier.atGlass(topPx).clip(corner(topPlaced.corner))) {
                         val cutoutPad = with(density) { (above - topGlass.y).coerceAtLeast(0f).toDp() }
                         CompositionLocalProvider(LocalPortrait provides (topPx.height > topPx.width), LocalWindowSize provides window, LocalInSkin provides true) {
                             Box(Modifier.fillMaxSize().padding(top = cutoutPad, bottom = pastBottom(topGlass.y, topGlass.height))) { top(Modifier.fillMaxSize()) }

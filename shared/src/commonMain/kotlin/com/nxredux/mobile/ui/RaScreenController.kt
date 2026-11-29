@@ -559,8 +559,8 @@ internal class RaScreenController(
                 // A value row as on Settings: a picker row (many or long values) opens its picker, the others step
                 // forward with wrap-around.
                 RaSettingKind.ENABLED, RaSettingKind.NOTIFICATIONS, RaSettingKind.NOTIFICATION_SECONDS, RaSettingKind.PROGRESS_SECONDS,
-                RaSettingKind.UNLOCK_SOUND, RaSettingKind.UNLOCK_SCREENSHOT, RaSettingKind.SORT_ORDER -> raSettingValue(row?.kind)?.let { v ->
-                    if (row != null && raSettingsTouchRow(row).control == NxSettingControl.PICKER) openRaPicker(row) else v.change(1)
+                RaSettingKind.UNLOCK_SOUND, RaSettingKind.UNLOCK_SCREENSHOT, RaSettingKind.SORT_ORDER -> raSettingValue(row.kind)?.let { v ->
+                    if (raSettingsTouchRow(row).control == NxSettingControl.PICKER) openRaPicker(row) else v.change(1)
                 }
                 RaSettingKind.SIGN_IN ->
                     if (c.busy) error.value = RA_BUSY   // a sign-in (or other job) is still running

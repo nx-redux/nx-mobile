@@ -280,9 +280,9 @@ class AndroidScrapeTest {
         assertEquals(ArtRefs(), rig.engine.writePick(pgo, ArtSlot.SCREENSHOT, OK_PNG.body!!, hero))
         assertTrue(rig.store!!.heroShot(pgo.fileName))
         val shot = ArtOption(ArtSlot.SCREENSHOT, "https://m/pgo-ss.png", SourceId.SS, "42")
-        assertNotNull(rig.engine.writePick(pgo, ArtSlot.SCREENSHOT, OK_PNG.body!!, shot))
+        assertNotNull(rig.engine.writePick(pgo, ArtSlot.SCREENSHOT, OK_PNG.body, shot))
         assertFalse(rig.store.heroShot(pgo.fileName))
-        assertNull(rig.engine.writePick(pgo, ArtSlot.BOX_3D, OK_PNG.body!!, ArtOption(ArtSlot.BOX_3D, "https://m/3d.png", SourceId.SS)))
+        assertNull(rig.engine.writePick(pgo, ArtSlot.BOX_3D, OK_PNG.body, ArtOption(ArtSlot.BOX_3D, "https://m/3d.png", SourceId.SS)))
     }
 
     @Test fun androidPickedShotNotRefetched() = runTest {
@@ -389,12 +389,12 @@ class AndroidScrapeTest {
         val option = ArtOption(ArtSlot.GRID, "https://cdn2.steamgriddb.com/grid/10.png", SourceId.SGDB, "5247", "10")
         assertEquals(ArtRefs(), rig.engine.writePick(pgo, ArtSlot.BOX_2D, OK_PNG.body!!, option))
         assertContentEquals(FakePixels.MIX_PNG, rig.others[pgo.fileName to ArtSlot.MIX])        // built again
-        assertEquals(listOf(listOf<Byte>(7), OK_PNG.body!!.toList()), rig.pixels.decoded.map { it.toList() })   // the screenshot and the new box
+        assertEquals(listOf(listOf<Byte>(7), OK_PNG.body.toList()), rig.pixels.decoded.map { it.toList() })   // the screenshot and the new box
         assertEquals(1, rig.refreshed)
 
         rig.mix = false
         rig.others[pgo.fileName to ArtSlot.MIX] = byteArrayOf(9)
-        assertNotNull(rig.engine.writePick(pgo, ArtSlot.BOX_2D, OK_PNG.body!!, option))
+        assertNotNull(rig.engine.writePick(pgo, ArtSlot.BOX_2D, OK_PNG.body, option))
         assertContentEquals(byteArrayOf(9), rig.others[pgo.fileName to ArtSlot.MIX])          // Mix off: left as it is
     }
 

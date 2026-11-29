@@ -81,7 +81,7 @@ internal fun landscapeBackdropScale(imgW: Float, imgH: Float, areaW: Float, area
  */
 internal fun backdropFit(imgW: Float?, imgH: Float?, areaW: Float, areaH: Float, fade: Boolean, centred: Boolean): BackdropFit {
     val known = imgW != null && imgH != null && imgW > 0f && imgH > 0f
-    val aspect = if (known) imgW!! / imgH!! else 2f
+    val aspect = if (known) imgW / imgH else 2f
     val tall = fade && aspect < 1.0f
     return when {
         centred -> BackdropFit(ContentScale.Crop, Alignment.Center, 0f)
@@ -89,7 +89,7 @@ internal fun backdropFit(imgW: Float?, imgH: Float?, areaW: Float, areaH: Float,
         tall -> BackdropFit(ContentScale.Crop, Alignment.TopCenter, 0.20f)
         !fade -> BackdropFit(ContentScale.FillHeight, Alignment.CenterEnd, 0f)   // console background: right-aligned, no shift
         areaW > areaH -> BackdropFit(
-            if (known) FixedScale(landscapeBackdropScale(imgW!!, imgH!!, areaW, areaH)) else ContentScale.FillHeight, Alignment.CenterEnd, 0f,
+            if (known) FixedScale(landscapeBackdropScale(imgW, imgH, areaW, areaH)) else ContentScale.FillHeight, Alignment.CenterEnd, 0f,
         )
         // A portrait (or square) area: art at least as wide as tall covers it at full height; pushed 20% so its middle shows.
         else -> BackdropFit(ContentScale.FillHeight, Alignment.CenterEnd, 0.20f)

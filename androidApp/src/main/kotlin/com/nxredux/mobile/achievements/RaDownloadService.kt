@@ -17,7 +17,7 @@ internal object RaDownloadNotificationText {
     /** "3/40 · Sonic the Hedgehog", or "Starting…" before the total is known. */
     fun body(state: RaState.Prefetching?): String {
         val (done, total) = progressOf(state) ?: return "Starting…"
-        return if (state?.title.isNullOrBlank()) "$done/$total" else "$done/$total · ${state?.title}"
+        return if (state?.title.isNullOrBlank()) "$done/$total" else "$done/$total · ${state.title}"
     }
 }
 
