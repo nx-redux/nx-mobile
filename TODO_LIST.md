@@ -290,6 +290,21 @@ Follow-ups:
 - [x] Docs: Wii U graphic packs: the bundled community packs under Emulator → Graphic Packs in the in-game menu (per game, at the next start); own or newer packs, folders or the release zip, in Bios/WIIU/customGraphicPacks/ replace a bundled pack at the same path (nx-redux-docs #98).
 - [x] Docs: Bios page, the Wii U system files Import BIOS takes (Mii resources FFLRes*.dat, the Cafe*.ttf shared fonts), dumped from the player's own console (nx-redux-docs #98).
 
+## Wii U Local Online (nexlocal, cores/patches/cemu/0007)
+
+Checked on two Retroid Pocket Novas: Mario Kart 8 Worldwide, Regional and Friends rooms and races, the election (staggered and simultaneous starts, a host quitting mid-session), the game reconnecting to a new host without a restart, Local Online off by default (nothing runs), another game told "no server".
+
+Device checks owed:
+- [ ] A full race again on the phone-hosted server (the races so far ran on the Mac-hosted spike server).
+- [ ] Three or more phones; a phone on the host's hotspot; the Fold as one of them.
+- [ ] The Wi-Fi lost or changed mid-session (the host's address changes).
+
+Follow-ups:
+- [ ] Mario Kart 8's idle kick: a player making no progress round the course for about 20 s is dropped (the game's own rule; holding A into a wall still counts as idle, so fake input would have to drive). A fix would be a Cemu patch pack lengthening the game's timeout.
+- [ ] Tournaments (MK8's community search and its store); Worldwide and Regional players kept in separate rooms (matched on the session's attributes); DataStore.12 answered.
+- [ ] More games: each needs its game server's access key in GameServerConfig.forTitle and any calls of its own the server does not answer yet; the docs' compatibility table lists them.
+- [ ] The cascade when a server gives way: the phones on it briefly each serve before they settle; could follow the winner directly.
+
 ## Merged features: checks owed
 
 Change art (#71):
