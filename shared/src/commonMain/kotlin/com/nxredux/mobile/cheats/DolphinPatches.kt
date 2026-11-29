@@ -6,6 +6,7 @@ package com.nxredux.mobile.cheats
  */
 object DolphinPatches {
     const val FRESH_START_NOTE = "Takes effect when the game starts fresh"
+    const val SAVE_THEN_FRESH_NOTE = "Takes effect after Save for game and a fresh start"
     const val NEXT_AREA_NOTE = "Takes effect at the next area or a fresh start"
     private const val LIST_SUFFIX = ".nx-patches.txt"
 
@@ -32,6 +33,13 @@ object DolphinPatches {
         savedPatches.any(::isWidescreen) || savedCheats.orEmpty().any { it.startsWith(DolphinCheats.BUILT_IN) && isWidescreen(it.removePrefix(DolphinCheats.BUILT_IN)) }
 
     /**
+     * [launchWide] of the saved lines as a fresh start reads them: [savedPatches] as [Ps2PatchSet.savedKeys] writes them
+     * (a saved "off" never widens), [savedCheats] as [CheatSet.savedFrom] gives them.
+     */
+    fun savedWide(savedPatches: List<String>?, savedCheats: List<String>?): Boolean =
+        launchWide(Ps2PatchSet.dolphin(savedPatches).enabled, savedCheats)
+
+    /**
      * The core's list says each patch's state as the core has it, so it needs an answer only where the wanted state
      * differs (a saved "off" for a default-on fix included). Sent only on a changed list, so it cannot loop.
      */
@@ -40,10 +48,17 @@ object DolphinPatches {
     /**
      * A Wii game's shape at launch: what Wii Screen chose ([settingWide]) and whether a saved widescreen row added 16:9
      * ([patchWide]). The game reads it only at boot, so a widescreen row that would change the next start's shape says so.
+     * A fresh start reads only the saved rows ([savedWide]: theirs as last saved), so a switch not saved yet says it
+     * needs a save first.
      */
-    data class WiiLaunchShape(val settingWide: Boolean, val patchWide: Boolean) : LaunchNotes {
-        fun note(name: String, nowWide: Boolean): String =
-            if (isWidescreen(name) && !settingWide && nowWide != patchWide) FRESH_START_NOTE else ""
+    data class WiiLaunchShape(val settingWide: Boolean, val patchWide: Boolean, val savedWide: Boolean = patchWide) : LaunchNotes {
+        fun note(name: String, nowWide: Boolean): String = when {
+            !isWidescreen(name) || settingWide || nowWide == patchWide -> ""
+            nowWide == savedWide -> FRESH_START_NOTE
+            else -> SAVE_THEN_FRESH_NOTE
+        }
+
+        fun saved(wide: Boolean): WiiLaunchShape = copy(savedWide = wide)
 
         override fun groupNote(name: String, on: Boolean, nowWide: Boolean): String = note(name, nowWide)
         override fun codeNote(index: Int, desc: String, on: Boolean, nowWide: Boolean): String = note(desc, nowWide)

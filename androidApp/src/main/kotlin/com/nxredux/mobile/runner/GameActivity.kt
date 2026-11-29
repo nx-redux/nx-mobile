@@ -594,6 +594,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     private var patchListText: String? = null
     private val patchListReads = Mutex()
     override var gameCubeSwitches = DolphinPatches.GameCubeSwitches()
+    override fun patchRowsSaved(savedPatches: List<String>?, savedCheats: List<String>?) = wii.rowsSaved(DolphinPatches.savedWide(savedPatches, savedCheats))
     override val dolphinPatchCodes: Boolean get() = patchesSupported && isDolphin
     override val launchNotes: DolphinPatches.LaunchNotes? get() = when {
         !dolphinPatchCodes -> null

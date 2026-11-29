@@ -135,7 +135,14 @@ class GamePanelModelTest {
         val shape = DolphinPatches.WiiLaunchShape(settingWide = false, patchWide = false)
         val rows = GamePanelModel.patchTabRows(set, listOf(health, fps, wide), dolphin = true, launch = shape)
         assertEquals(listOf("16:9 Fix", "Bloom", "60FPS", "Widescreen"), rows.map { it.name })
-        assertEquals(listOf(DolphinPatches.FRESH_START_NOTE, "", "", DolphinPatches.FRESH_START_NOTE), rows.map { it.note })
+        val save = DolphinPatches.SAVE_THEN_FRESH_NOTE
+        assertEquals(listOf(save, "", "", save), rows.map { it.note })
+        // Saved for game: the fresh start now applies it.
+        val saved = GamePanelModel.patchTabRows(set, listOf(health, fps, wide), dolphin = true, launch = shape.saved(wide = true))
+        assertEquals(listOf(DolphinPatches.FRESH_START_NOTE, "", "", DolphinPatches.FRESH_START_NOTE), saved.map { it.note })
+        // Switched back to the launch shape: no note.
+        val back = GamePanelModel.patchTabRows(set, listOf(health, fps, wide.copy(enabled = false)), dolphin = true, launch = shape)
+        assertEquals(listOf("", "", "", ""), back.map { it.note })
         assertEquals(listOf("", "", "", ""), GamePanelModel.patchTabRows(set, listOf(health, fps, wide), dolphin = true, launch = null).map { it.note })
     }
 

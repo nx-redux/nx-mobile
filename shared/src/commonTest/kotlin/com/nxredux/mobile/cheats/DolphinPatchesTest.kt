@@ -52,6 +52,14 @@ class DolphinPatchesTest {
         assertEquals("", s.codeNote(0, "Widescreen", on = true, nowWide = true))
     }
 
+    @Test fun the_saved_wide_shape_reads_the_saved_lines_as_a_fresh_start_does() {
+        assertTrue(DolphinPatches.savedWide(listOf("widescreen [gamemasterplc]"), null))
+        assertTrue(DolphinPatches.savedWide(null, listOf("Built-in: 16:9 Widescreen#2")))
+        // a saved "off" for a default-on widescreen fix does not widen the start
+        assertFalse(DolphinPatches.savedWide(listOf("!Widescreen", "60 FPS"), listOf("Built-in: 60FPS")))
+        assertFalse(DolphinPatches.savedWide(null, null))
+    }
+
     @Test fun the_launch_shape_comes_from_the_saved_rows() {
         assertTrue(DolphinPatches.launchWide(setOf("widescreen [gamemasterplc]"), null))
         assertTrue(DolphinPatches.launchWide(emptySet(), listOf("Built-in: 16:9 Widescreen#2")))
@@ -59,12 +67,16 @@ class DolphinPatchesTest {
     }
 
     @Test fun a_wii_widescreen_row_says_when_it_waits_for_a_fresh_start() {
+        // A fresh start reads only the saved rows: an unsaved switch needs a save first.
         val fourThree = DolphinPatches.WiiLaunchShape(settingWide = false, patchWide = false)
-        assertEquals(DolphinPatches.FRESH_START_NOTE, fourThree.note("Widescreen", nowWide = true))
+        assertEquals(DolphinPatches.SAVE_THEN_FRESH_NOTE, fourThree.note("Widescreen", nowWide = true))
+        assertEquals(DolphinPatches.FRESH_START_NOTE, fourThree.saved(wide = true).note("Widescreen", nowWide = true))
         assertEquals("", fourThree.note("60 FPS", nowWide = true))
         assertEquals("", fourThree.note("Widescreen", nowWide = false))
+        assertEquals("", fourThree.saved(wide = true).note("Widescreen", nowWide = false))
         val patched = DolphinPatches.WiiLaunchShape(settingWide = false, patchWide = true)
-        assertEquals(DolphinPatches.FRESH_START_NOTE, patched.note("Widescreen", nowWide = false))
+        assertEquals(DolphinPatches.SAVE_THEN_FRESH_NOTE, patched.note("Widescreen", nowWide = false))
+        assertEquals(DolphinPatches.FRESH_START_NOTE, patched.saved(wide = false).note("Widescreen", nowWide = false))
         // Wii Screen already 16:9: the next start is wide either way.
         assertEquals("", DolphinPatches.WiiLaunchShape(settingWide = true, patchWide = false).note("Widescreen", nowWide = true))
     }

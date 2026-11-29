@@ -99,6 +99,12 @@ internal class WiiDolphinController(
     /** What chose that shape ([screenOption]): the Patches tab's widescreen rows say when they would change it. */
     var launchShape: DolphinPatches.WiiLaunchShape? = null
         private set
+
+    /** The saved rows now want 16:9 ([wide]) or not: what the next fresh start gets. */
+    fun rowsSaved(wide: Boolean) {
+        launchShape = launchShape?.saved(wide)
+    }
+
     /** The shape the pointer geometry is set for: the launch's, then the game's own ([followShape]). */
     private var pointerWide: Boolean? = null
     /** [WiiScreen.keptShapeNote] is said once per launch. */

@@ -141,6 +141,8 @@ internal interface InGameMenuHost : GameScreenHost {
     val launchNotes: DolphinPatches.LaunchNotes?
     /** A GameCube game's widescreen rows before their first switch this session, recorded by the panels' switches. */
     var gameCubeSwitches: DolphinPatches.GameCubeSwitches
+    /** A Save Changes or restore changed the saved patch and cheat lines a fresh start reads (null: none). */
+    fun patchRowsSaved(savedPatches: List<String>?, savedCheats: List<String>?)
     var patchSet: Ps2PatchSet
     /** Sends the wanted patch states to the core (the emulation thread): PS2 replaces the last set, Dolphin switches each listed patch. */
     fun applyPatches(view: GLRetroView)
@@ -615,7 +617,9 @@ internal class InGameMenuController(
             is MenuEffect.SetShader -> renderer.applyShader(renderer.shaderValues + (effect.key to effect.value))
             is MenuEffect.SetShaders -> renderer.applyShader(renderer.shaderValues + effect.entries)
             is MenuEffect.SetCheat -> {
-                host.cheatSet.entries.getOrNull(effect.index)?.let { host.gameCubeSwitches = host.gameCubeSwitches.code(effect.index, it.desc, it.enabled) }
+                if (host.launchNotes is DolphinPatches.GameCubeSwitches) {
+                    host.cheatSet.entries.getOrNull(effect.index)?.let { host.gameCubeSwitches = host.gameCubeSwitches.code(effect.index, it.desc, it.enabled) }
+                }
                 host.cheatSet = host.cheatSet.toggle(effect.index, effect.enabled)
                 // A toggle during load must not reach retro_cheat_reset before retro_load_game; the first-frame block re-applies the full set.
                 if (host.gameReady) host.retroView?.let(host::applyCheats)
@@ -624,7 +628,7 @@ internal class InGameMenuController(
                 dual.refreshDualPanel()
             }
             is MenuEffect.SetPatch -> {
-                host.gameCubeSwitches = host.gameCubeSwitches.group(effect.name, host.patchSet.isOn(effect.name))
+                if (host.launchNotes is DolphinPatches.GameCubeSwitches) host.gameCubeSwitches = host.gameCubeSwitches.group(effect.name, host.patchSet.isOn(effect.name))
                 host.patchSet = host.patchSet.toggle(effect.name, effect.on)
                 if (host.gameReady) host.retroView?.let { host.applyPatch(it, effect.name, effect.on) }
                 menuModel?.let { it.launchNotes = host.launchNotes; it.setPatches(host.patchSet); menuState.value = it.state }
@@ -707,6 +711,7 @@ internal class InGameMenuController(
                 if (game) host.cheatsLoad?.join()
                 // Under the hotkey saves' lock, and with the frontend values read once it is held: a hotkey pressed
                 // meanwhile has already applied its value, so this write keeps it instead of bringing back the old one.
+                var savedRows: Pair<List<String>?, List<String>?> = null to null
                 val written = host.configWrites.withLock {
                     // A key Graphics API forced for this launch keeps its stored value: the running one is the session's only.
                     // Shortcuts: only the rows overridden here (overrides inherit), never a full snapshot of what
@@ -722,6 +727,8 @@ internal class InGameMenuController(
                         if (game) listOf(FrontendOptions.CHEATS to CheatSet.encode(host.cheatSet.enabledKeys())) else emptyList()
                     // Null while Dolphin's list is not read yet: the stored line stays.
                     val patchValues = host.patchSet.savedKeys()?.takeIf { game && host.patchesSupported }?.let { listOf(FrontendOptions.PATCHES to CheatSet.encode(it)) }.orEmpty()
+                    // What a fresh start will read; before Dolphin's list the stored line stays, and the set's names are still that line's.
+                    savedRows = if (game) (host.patchSet.savedKeys() ?: host.patchSet.enabled.toList()) to host.cheatSet.enabledKeys() else null to null
                     val dropShortcuts = Shortcuts.droppedOnSave(overrides)
                     withContext(Dispatchers.IO) {
                         runCatching {
@@ -739,6 +746,7 @@ internal class InGameMenuController(
                 if (written == null) host.toast("Could not save options") else {
                     host.configSource = if (game) ConfigSource.GAME else ConfigSource.CONSOLE
                     host.lockedOptions = written.locked + host.forcedOptions
+                    if (host.dolphinPatchCodes) rowsSaved(savedRows)
                 }
                 val model = menuModel ?: return@launch
                 if (written != null) {
@@ -795,6 +803,7 @@ internal class InGameMenuController(
                     renderer.applyShader(ShaderOptions.fromConfig(next.values))
                     host.applyShortcuts(Shortcuts.fromConfig(next.values))   // the layer fallen back to's, none for defaults
                     host.buttonMap = restored.second
+                    if (host.dolphinPatchCodes) rowsSaved(Ps2Patches.savedFrom(next.values, next.source) to CheatSet.savedFrom(next.values, next.source))
                 }
                 val model = menuModel ?: return@launch
                 host.publishShortcuts(model)   // the model dropped its overrides; a failed restore puts the ones in effect back
@@ -808,6 +817,13 @@ internal class InGameMenuController(
                 menuState.value = model.state
             }
         }
+    }
+
+    /** The Patches tab's notes follow what a fresh start will read, in the menu's panel and the dual-screen one. */
+    private fun rowsSaved(saved: Pair<List<String>?, List<String>?>) {
+        host.patchRowsSaved(saved.first, saved.second)
+        menuModel?.let { it.launchNotes = host.launchNotes; it.setPatches(host.patchSet) }
+        dual.refreshDualPanel()
     }
 
     private fun republishEdits(model: InGameMenuModel) {
