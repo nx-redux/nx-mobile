@@ -333,7 +333,7 @@ Checked on two Retroid Pocket Novas: Mario Kart 8 Worldwide, Regional and Friend
 Device checks owed:
 - [ ] Three or more phones; a phone on the host's hotspot; the Fold as one of them.
 - [ ] The Wi-Fi lost or changed mid-session (the host's address changes).
-- [ ] Without online (Local Online off): Mario Kart 8 shows Error-Code 103-1101 after the 15 s attempt and is back at its menu (Nova, checked). Owed: Splatoon single player (Cemu notes it may freeze when nn::ac Connect fails) and another online-capable game.
+- [ ] Without online (Local Online off): Mario Kart 8 shows Error-Code 103-1101 after the 15 s attempt and is back at its menu (Nova, checked). Splatoon (EU v288) on both Novas: single player in the plaza fine, online shows the error notice and the game carries on, with Local Online off and on (no server for it) (2026-11-29). Owed: another online-capable game.
 - [ ] Error dialogs answered OK by the frontend: a two-button dialog always gets its first button (the player cannot pick the other).
 
 Follow-ups:

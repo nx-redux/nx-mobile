@@ -11,7 +11,7 @@ import android.hardware.SensorManager
  * Dolphin's Wiimote frame ([WiimoteFrame]) and handed to [onValues] in g and rad/s. Listens only between [start] and
  * [stop] (GameActivity stops it for pause, the menu and the background). [recenter] takes the next gravity reading as level.
  * [startN3ds] listens for a 3DS game instead: the console's frame ([N3dsFrame]), with no level; [startGamePad] for a
- * Wii U game: the GamePad's ([GamePadFrame]), with no level either.
+ * Wii U game: the GamePad's ([GamePadFrame]), its forward tilt at the first reading (and at [recenter]) read as upright.
  */
 class MotionSensors(context: Context, private val onValues: (accelG: Vec3, gyro: Vec3) -> Unit) : SensorEventListener {
     private val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -27,6 +27,8 @@ class MotionSensors(context: Context, private val onValues: (accelG: Vec3, gyro:
     /** A frame read straight from the phone's axes, with no level ([startN3ds], [startGamePad]); null: the Wiimote's. */
     private var unleveled: ((accelG: Vec3, gyro: Vec3, rotation: Int) -> Pair<Vec3, Vec3>)? = null
     private var level = WiimoteFrame.Level.NONE
+    /** Wii U: the GamePad's level ([GamePadFrame.Pitch]); null for the 3DS, which reads its attitude as it is. */
+    private var pitch: GamePadFrame.Pitch? = null
     private var recenterPending = true
     private var lastAccel = Vec3(0f, 1f, 0f)   // display frame, g
     private var lastGyro = Vec3(0f, 0f, 0f)    // display frame, rad/s
@@ -45,6 +47,7 @@ class MotionSensors(context: Context, private val onValues: (accelG: Vec3, gyro:
         if (running || !hasAccel) return
         this.rotation = rotation
         unleveled = { a, g, r -> N3dsFrame.accel(a, r) to N3dsFrame.gyro(g, r) }
+        pitch = null
         listen()
     }
 
@@ -53,12 +56,14 @@ class MotionSensors(context: Context, private val onValues: (accelG: Vec3, gyro:
         if (running || !hasSensors) return
         this.rotation = rotation
         unleveled = { a, g, r -> GamePadFrame.accel(a, r) to GamePadFrame.gyro(g, r) }
+        pitch = GamePadFrame.Pitch.NONE
         listen()
     }
 
     private fun listen() {
         running = true
         recenterPending = true
+        lastGyro = Vec3(0f, 0f, 0f)   // a turn from before the pause must not be sent with the first new reading
         manager.registerListener(this, accel, SensorManager.SENSOR_DELAY_GAME)
         if (gyro != null) manager.registerListener(this, gyro, SensorManager.SENSOR_DELAY_GAME)
     }
@@ -87,7 +92,10 @@ class MotionSensors(context: Context, private val onValues: (accelG: Vec3, gyro:
         onValues(WiimoteFrame.forPad(level.apply(lastAccel), p), WiimoteFrame.forPad(level.apply(lastGyro), p))
     }
 
-    /** 3DS and Wii U: straight from the phone's axes; lastAccel/lastGyro hold them in the phone's frame here. */
+    /**
+     * 3DS and Wii U: from the phone's axes (the Wii U's levelled by [pitch]); lastAccel/lastGyro hold them in the phone's
+     * frame here.
+     */
     private fun onUnleveled(type: Int, raw: Vec3, frame: (Vec3, Vec3, Int) -> Pair<Vec3, Vec3>) {
         when (type) {
             Sensor.TYPE_ACCELEROMETER -> lastAccel = Vec3(raw.x / SensorManager.GRAVITY_EARTH, raw.y / SensorManager.GRAVITY_EARTH, raw.z / SensorManager.GRAVITY_EARTH)
@@ -95,7 +103,14 @@ class MotionSensors(context: Context, private val onValues: (accelG: Vec3, gyro:
             else -> return
         }
         val (a, g) = frame(lastAccel, lastGyro, rotation())
-        onValues(a, g)
+        if (pitch == null) return onValues(a, g)
+        if (recenterPending) {
+            if (type != Sensor.TYPE_ACCELEROMETER) return   // no gravity yet to level by
+            pitch = GamePadFrame.Pitch.capture(a)
+            recenterPending = false
+        }
+        val level = pitch ?: return
+        onValues(level.apply(a), level.apply(g))
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

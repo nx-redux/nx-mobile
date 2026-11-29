@@ -1638,6 +1638,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         if (isN3ds) renderer.forgetN3dsPictureSpace()
         padLayout.applyLayout(newConfig.orientation)   // also re-sizes the menu and the notifications to the game area; syncs the 3DS core
         wii.onConfigurationChanged()
+        wiiuMotion.onConfigurationChanged()
         if (retroView != null) {
             // The overlay set follows the orientation (768p portrait, 720p landscape); the size change re-lays out.
             renderer.updateOverlay(FrontendSettings.parse(frontendValues))
