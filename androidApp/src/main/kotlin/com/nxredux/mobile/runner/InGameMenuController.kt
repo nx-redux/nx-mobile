@@ -140,7 +140,7 @@ internal interface InGameMenuHost : GameScreenHost {
     /** A Wii game's launch shape: its widescreen rows say when they wait for a fresh start. */
     val wiiLaunchShape: DolphinPatches.WiiLaunchShape?
     var patchSet: Ps2PatchSet
-    /** Sends the enabled patch groups to the core (the emulation thread), replacing the last set. */
+    /** Sends the wanted patch states to the core (the emulation thread): PS2 replaces the last set, Dolphin switches each listed patch. */
     fun applyPatches(view: GLRetroView)
     /** Turns one patch group on or off in the core, the others left as they are. */
     fun applyPatch(view: GLRetroView, name: String, on: Boolean)
@@ -716,7 +716,8 @@ internal class InGameMenuController(
                     val values = CoreConfig.valuesToSave(running, host.storedValues, host.graphicsForcedOptions + dualForcedOptions()) + host.frontendValuesToSave().toList() +
                         ShaderOptions.activeParamEntries(renderer.shaderValues, renderer.shaderParams) + Shortcuts.toConfig(overrides) +
                         if (game) listOf(FrontendOptions.CHEATS to CheatSet.encode(host.cheatSet.enabledKeys())) else emptyList()
-                    val patchValues = if (game && host.patchesSupported) listOf(FrontendOptions.PATCHES to CheatSet.encode(host.patchSet.savedKeys())) else emptyList()
+                    // Null while Dolphin's list is not read yet: the stored line stays.
+                    val patchValues = host.patchSet.savedKeys()?.takeIf { game && host.patchesSupported }?.let { listOf(FrontendOptions.PATCHES to CheatSet.encode(it)) }.orEmpty()
                     val dropShortcuts = Shortcuts.droppedOnSave(overrides)
                     withContext(Dispatchers.IO) {
                         runCatching {

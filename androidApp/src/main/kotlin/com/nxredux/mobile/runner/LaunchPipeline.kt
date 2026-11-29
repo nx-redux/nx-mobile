@@ -706,9 +706,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 val raw = withContext(Dispatchers.IO) { store.read() }.let { (console, perGame) -> Ps2Patches.layered(console?.values, perGame?.values) }
                 patchSet = Ps2PatchSet.start(Ps2Patches.initialEnabled(Ps2Patches.savedFrom(resolved.values, resolved.source), raw))
             } else if (patchesSupported) {
-                // Dolphin applies its patches live: no Reset notes. Without a saved choice the list's own on/off decides.
-                patchSet = Ps2Patches.savedFrom(resolved.values, resolved.source)
-                    ?.let { Ps2PatchSet.start(it.toSet()).copy(resetNotes = false) } ?: Ps2PatchSet.fromDefaults(resetNotes = false)
+                patchSet = Ps2PatchSet.dolphin(Ps2Patches.savedFrom(resolved.values, resolved.source))
             }
             val dolphinContent = CompletableDeferred<String>()
             // Off the critical path: the menu shows the set once it lands, the first-frame apply waits for it.

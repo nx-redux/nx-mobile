@@ -3,6 +3,7 @@ package com.nxredux.mobile.cheats
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DolphinPatchesTest {
@@ -24,7 +25,7 @@ class DolphinPatchesTest {
     }
 
     @Test fun a_widescreen_row_on_wants_16_9() {
-        val set = Ps2PatchSet.fromDefaults(false).withList(Ps2PatchList("G-0", listOf(Ps2PatchGroup("Widescreen", false))))
+        val set = Ps2PatchSet.dolphin(null).withList(Ps2PatchList("G-0", listOf(Ps2PatchGroup("Widescreen", false))))
         assertFalse(DolphinPatches.wantsWide(set, emptyList()))
         assertTrue(DolphinPatches.wantsWide(set.toggle("Widescreen", true), emptyList()))
         assertTrue(DolphinPatches.wantsWide(set, listOf(CheatEntry("16:9 Widescreen", "1", "Built-in: 16:9 Widescreen", enabled = true))))
@@ -62,10 +63,58 @@ class DolphinPatchesTest {
 
     @Test fun the_list_is_answered_when_a_wanted_state_differs_from_the_core() {
         val list = Ps2PatchList("G-0", listOf(Ps2PatchGroup("Fix", false, defaultOn = true), Ps2PatchGroup("60 FPS", false)))
-        assertFalse(DolphinPatches.resendAfterList(Ps2PatchSet.fromDefaults(false).withList(list)))
+        assertFalse(DolphinPatches.resendAfterList(Ps2PatchSet.dolphin(null).withList(list)))
         // a saved "off" for a default-on fix
-        assertTrue(DolphinPatches.resendAfterList(Ps2PatchSet.start(emptySet()).withList(list)))
+        assertTrue(DolphinPatches.resendAfterList(Ps2PatchSet.dolphin(listOf("!Fix")).withList(list)))
         assertTrue(DolphinPatches.resendAfterList(Ps2PatchSet.start(setOf("Fix", "60 FPS")).withList(list)))
         assertFalse(DolphinPatches.resendAfterList(Ps2PatchSet.start(setOf("Fix")).withList(list)))
+    }
+
+    private val fixAnd60 = Ps2PatchList("G-0", listOf(Ps2PatchGroup("Fix black screen effects", false, defaultOn = true), Ps2PatchGroup("60 FPS", false)))
+
+    @Test fun a_dolphin_save_writes_only_the_changes_from_the_defaults() {
+        val set = Ps2PatchSet.dolphin(null).withList(fixAnd60)
+        assertEquals(emptyList(), set.savedKeys())
+        assertEquals(listOf("60 FPS", "!Fix black screen effects"), set.toggle("60 FPS", true).toggle("Fix black screen effects", false).savedKeys())
+    }
+
+    @Test fun a_default_on_fix_added_later_comes_on_despite_a_saved_line() {
+        val set = Ps2PatchSet.dolphin(listOf("60 FPS")).withList(fixAnd60)
+        assertTrue(set.isOn("Fix black screen effects")); assertTrue(set.isOn("60 FPS"))
+    }
+
+    @Test fun a_saved_off_stays_off() {
+        val set = Ps2PatchSet.dolphin(listOf("!Fix black screen effects")).withList(fixAnd60)
+        assertFalse(set.isOn("Fix black screen effects"))
+        assertEquals(listOf("!Fix black screen effects"), set.savedKeys())
+        assertTrue(DolphinPatches.resendAfterList(set))
+    }
+
+    @Test fun before_the_list_only_the_saved_on_names_go_and_nothing_is_saved() {
+        val set = Ps2PatchSet.dolphin(listOf("60 FPS", "!Fix black screen effects"))
+        assertEquals(setOf("60 FPS"), set.enabled)
+        assertNull(set.savedKeys())
+    }
+
+    @Test fun an_empty_saved_value_is_the_defaults() {
+        val set = Ps2PatchSet.dolphin(CheatSet.decode("")).withList(fixAnd60)
+        assertTrue(set.isOn("Fix black screen effects")); assertFalse(set.isOn("60 FPS"))
+    }
+
+    @Test fun the_first_list_holds_the_defaults() {
+        // A later list shows what the app sent, not Dolphin's defaults.
+        val first = Ps2PatchSet.dolphin(null).withList(fixAnd60).toggle("Fix black screen effects", false)
+        val echoed = first.withList(Ps2PatchList("G-0", listOf(Ps2PatchGroup("Fix black screen effects", false), Ps2PatchGroup("60 FPS", false))))
+        assertEquals(listOf("!Fix black screen effects"), echoed.savedKeys())
+    }
+
+    @Test fun a_name_sent_before_the_list_stays_saved_when_the_list_shows_it_on() {
+        val shown = Ps2PatchList("G-0", listOf(Ps2PatchGroup("Fix black screen effects", false, defaultOn = true), Ps2PatchGroup("60 FPS", false, defaultOn = true)))
+        assertEquals(listOf("60 FPS"), Ps2PatchSet.dolphin(listOf("60 FPS")).withList(shown).savedKeys())
+    }
+
+    @Test fun an_unlisted_saved_name_stays_saved() {
+        val set = Ps2PatchSet.dolphin(listOf("Gone", "!Old fix")).withList(fixAnd60)
+        assertEquals(listOf("Gone", "!Old fix"), set.savedKeys())
     }
 }
