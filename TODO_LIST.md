@@ -1,5 +1,27 @@
 # TODO list
 
+## PS2 Patches tab: device checks owed
+
+Passed on the AYANEO (God of War II; DBZ BT3 zipped under another name; scripted with the GAME_PATCH / GAME_SAVE_OPTIONS hooks):
+the list (live and boot-only groups), Widescreen on from the old console option (also under a game file without that line),
+Widescreen off live back to 4:3, the Reset note and Reset applying a boot-only group, Save Changes → For game (`nx_patches`)
+coming back on the next launch, no carry-over to a second game, a zipped disc's list under its unpacked name, and a
+console save keeping the old Widescreen line, and a resume with Widescreen on reaching 16:9 before the resume cover
+fades (three runs).
+
+Passed on the Nova (Ace Combat 5, God of War II): the list, both switches by controller in the tab (applied as the
+game resumes), a switch off live, and Widescreen on live over a resume.
+
+60 FPS passed on the Nova (2026-11-29): Need for Speed Underground 2's `60 FPS` group, switched in the tab, ran the
+race at 58-60 FPS on Vulkan with Stable Turnip v2, 1x and EE 180% (the patch's own note asks for the overclock). On
+OpenGL at 2x / EE 100% the race stayed at 30 either way: the emulator already ran at ~40 of 60 frames a second.
+
+Fixed in this branch (patches/armsx2/0013), checked on the Nova: on OpenGL a widescreen picture was letterboxed inside
+the core's fixed 640x448 frame, about 7% too tall. The canvas now follows the aspect as on Vulkan (1593x896 shown at
+1280x720, at the internal resolution; GoW2 58 fps), back to 4:3 when turned off, and a resume settles at 16:9.
+
+Fixed after the merge: a switch sends its one group; the list file is watched all session (another disc, a slow boot).
+
 ## PSP ad hoc over the USB cable
 
 To fix (both reproduce with `tools/device-tests/psp_cable.py`, checks `late` and `replug`):
@@ -22,6 +44,18 @@ Still owed:
 - [ ] Flip cover screen sideways (near square, no crease): one-screen games keep the landscape shell, not the dual-screen board.
 - [ ] Phone, tablet, Fold cover, Flip inner, each way up: a console of each kind looks as on its review sheet (nx-skins `renders/review/`).
 - [ ] Known limit: a non-folding tablet upright of 1.33–1.4 aspect gets the inner screen's 12 dp lift.
+
+## Per-console Button Mapping (Controller Layout removed): device checks owed
+
+- [x] Nova in Nintendo ABXY mode, Marvel Super Heroes (PS1): ○ on the bottom key by default, ✕ after binding it in Default Settings; the refused key keeps the wait; the list re-reads on open.
+- [x] In-game Button Mapping: bind, swap, Reset to default; Save for game writes the game cfg, Save for console the console cfg and drops the game cfg (Nova).
+- [x] Game Settings → Button Mapping (Tetris): binds into the game cfg only; bound back, the game has no lines (Nova).
+- [x] DS: L2 swaps screens, R2 stylus, SELECT+Right layout; dimmed rows and combos; L2 refused while binding (Nova).
+- [x] Dreamcast: L/R dimmed and refused; with A on Y, L2 alone doesn't press a face button (Soulcalibur). GameCube (Luigi's Mansion): L/R dimmed (Nova).
+- [x] A saved Nintendo Controller Layout on SFC shows as the A↔B, X↔Y swap (Nova).
+- [x] Dreamcast rows read L / R; Settings has no top-right mark; a Game Settings file holding only the mapping goes when bound back, one with other values stays (Nova).
+- [x] Docs: nx-redux-docs PR #96 (pages, retaken screenshots, Button Mapping shots).
+- [ ] Docs release notes entry when this ships.
 
 ## Review round 3: device checks owed
 
@@ -273,7 +307,7 @@ Automated: `tools/device-tests/netplay_pads.py` (Fold host, Nova client, then AY
 Device checks owed:
 - [ ] Wind Waker HD name screen: the Keyboard box opens; touch typing + OK names the file; A sends the account's name; B then "Type" brings the box back; START still answers.
 - [ ] Fold: Performance 2x on Mario Kart 8 draws right; fold/unfold and a second display mid-game keep the launch scale.
-- [ ] Fold inner portrait and half-folded skin (round 13 layout); phone landscape with a skin starts Stacked.
+- [ ] Fold inner portrait and half-folded skin (round 13 layout); phone landscape with a skin starts Single screen (the TV alone).
 - [ ] In-game menu after SWAP hides the lower-glass screen (DS, 3DS, Wii U).
 - [ ] Core message toasts: no noisy core floods (a long shader compile, the FDS disk swap, Azahar wireless on a second display).
 - [ ] AYANEO (Mali, 2 GB): the RAM warning shows once; whether a light game starts.
@@ -286,6 +320,28 @@ Follow-ups:
 - [ ] Bindable SWAP shortcut; the swapped-screen backdrop under the menu.
 - [ ] Docs: Wii U page (keys.txt in Bios/WIIU, .wua with updates inside, Vulkan-only, 4 GB RAM advice, Native by default) and release text.
 - [ ] Deferred simplifications: WiiuLayout pip/centred shared with NdsLayout; the strip's even-share maths in one place; one layout-tip getter.
+- [ ] Mii names and faces in games: the player name reaches the account, and its Mii only when that is a valid one (cores/patches/cemu/0005); Cemu's placeholder Mii is not, so games draw it headless and nameless. A generated Mii (version 3, valid CRC, name and creator set) was tried and dropped: with the Mii resources in the MLC (FFLResHigh/Middle.dat via Bios/WIIU) Mario Kart 8 still drew it headless, FFL rejecting it on a field rule the published format does not give. Next: a real console Mii as the template (only the name and ids changed), or FFL's validity rules. With the Mii resources in the MLC, Mario Kart 8 draws a filled red square around the player's own kart in races (both phones, gone without them): Import BIOS and Cemu no longer take FFLRes*.dat until Miis draw properly.
+- [ ] Missing letters in game text (e.g. "oin ?" for "Join ?" in Mario Kart 8): not the fonts (the real console fonts and Cemu's Noto stand-ins both loaded show it), and which letters go differs run to run, and phone to phone (one Nova of two in the same online race): likely Cemu missing some of the game's updates to its glyph cache texture. Its own task in the core's texture cache.
+- [ ] Game Settings (outside a game) does not list a game's graphic packs: the core declares them only once the game is loaded.
+- [x] Docs: Wii U graphic packs: the bundled community packs under Emulator → Graphic Packs in the in-game menu (per game, at the next start); own or newer packs, folders or the release zip, in Bios/WIIU/customGraphicPacks/ replace a bundled pack at the same path (nx-redux-docs #98).
+- [x] Docs: Bios page, the Wii U system files Import BIOS takes (the Cafe*.ttf shared fonts; the Mii resources were dropped again), dumped from the player's own console (nx-redux-docs #98).
+
+## Wii U Local Online (nexlocal, cores/patches/cemu/0007)
+
+Checked on two Retroid Pocket Novas: Mario Kart 8 Worldwide, Regional and Friends rooms and races, a full Worldwide race on the phone-hosted server, the election (staggered and simultaneous starts, a host quitting mid-session), the game reconnecting to a new host without a restart, Local Online off by default (nothing runs), another game told "no server". Big Screen on a Nova with a DisplayPort screen: unpicked, the TV on the DP screen and the GamePad on the built-in one; SWAP swaps and saves.
+
+Device checks owed:
+- [ ] Three or more phones; a phone on the host's hotspot; the Fold as one of them.
+- [ ] The Wi-Fi lost or changed mid-session (the host's address changes).
+- [ ] Without online (Local Online off): Mario Kart 8 shows Error-Code 103-1101 after the 15 s attempt and is back at its menu (Nova, checked). Owed: Splatoon single player (Cemu notes it may freeze when nn::ac Connect fails) and another online-capable game.
+- [ ] Error dialogs answered OK by the frontend: a two-button dialog always gets its first button (the player cannot pick the other).
+
+Follow-ups:
+- [ ] Mario Kart 8's idle kick: a player making no progress round the course for about 20 s is dropped (the game's own rule; holding A into a wall still counts as idle, so fake input would have to drive). A fix would be a Cemu patch pack lengthening the game's timeout.
+- [ ] Tournaments (MK8's community search and its store); Worldwide and Regional players kept in separate rooms (matched on the session's attributes); DataStore.12 answered.
+- [ ] More games: each needs its game server's access key in GameServerConfig.forTitle and any calls of its own the server does not answer yet; the docs' compatibility table lists them.
+- [ ] The cascade when a server gives way: the phones on it briefly each serve before they settle; could follow the winner directly.
+- [ ] Two phones moved from one to the other with Android's device transfer keep the same player id (files/wiiu-online-id): they ignore each other's announcements and share a pid. A new id when the install's Android id changes would fix it.
 
 ## Merged features: checks owed
 

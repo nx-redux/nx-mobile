@@ -1,0 +1,101 @@
+diff --git a/src/Cafe/Account/Account.cpp b/src/Cafe/Account/Account.cpp
+index 6f576ae..add04b6 100644
+--- a/src/Cafe/Account/Account.cpp
++++ b/src/Cafe/Account/Account.cpp
+@@ -296,6 +296,43 @@ void Account::SetMiiName(std::wstring_view name)
+ {
+ 	m_mii_name = {};
+ 	std::copy(name.data(), name.data() + std::min(name.size(), m_mii_name.size() - 1), m_mii_name.begin());
++	// the Mii carries the name too, which is what games show; a valid Mii's checksum follows it
++	if (HasValidMii())
++	{
++		WriteMiiString(0x1A, GetMiiName());
++		FinishMii();
++	}
++}
++
++// FFLStoreData (the Wii U's Mii: little endian), 96 bytes: a 0x48-byte core, the creator name at 0x48, a big-endian
++// CRC-16/CCITT of the rest at 0x5E.
++bool Account::HasValidMii() const
++{
++	std::array<uint8, 96> copy = m_mii_data;
++	return (copy[0] & 0xFF) == 3 && FFLCalculateCRC16(copy.data(), 96) == 0;
++}
++
++void Account::WriteMiiString(size_t offset, std::wstring_view text)
++{
++	for (size_t i = 0; i < 10; i++)
++	{
++		const uint16 c = i < text.size() ? (uint16)text[i] : 0;
++		m_mii_data[offset + i * 2] = (uint8)c;
++		m_mii_data[offset + i * 2 + 1] = (uint8)(c >> 8);
++	}
++}
++
++void Account::FinishMii()
++{
++	uint16 crc = 0;
++	for (size_t i = 0; i < 0x5E; i++)
++	{
++		crc ^= (uint16)(m_mii_data[i] << 8);
++		for (int b = 0; b < 8; b++)
++			crc = (crc & 0x8000) ? (uint16)((crc << 1) ^ 0x1021) : (uint16)(crc << 1);
++	}
++	m_mii_data[0x5E] = (uint8)(crc >> 8);
++	m_mii_data[0x5F] = (uint8)crc;
+ }
+ 
+ const std::vector<Account>& Account::RefreshAccounts()
+diff --git a/src/Cafe/Account/Account.h b/src/Cafe/Account/Account.h
+index c9abd39..ec8f469 100644
+--- a/src/Cafe/Account/Account.h
++++ b/src/Cafe/Account/Account.h
+@@ -111,6 +111,9 @@ private:
+ 	uint32 m_persistent_id = 0;
+ 	uint64 m_transferable_id_base = 0;
+ 	std::array<uint8, 16> m_uuid {};
++	[[nodiscard]] bool HasValidMii() const;
++	void WriteMiiString(size_t offset, std::wstring_view text);
++	void FinishMii();
+ 	std::array<uint8, 96> m_mii_data{};
+ 	std::array<wchar_t, 11> m_mii_name{};
+ 	std::string m_account_id;
+diff --git a/src/libretro/CemuLibretro.cpp b/src/libretro/CemuLibretro.cpp
+index d1f8042..1bc2ab5 100644
+--- a/src/libretro/CemuLibretro.cpp
++++ b/src/libretro/CemuLibretro.cpp
+@@ -5440,6 +5440,34 @@ static void libretro_prepare_and_launch_title()
+ 	if (s_pending_account)
+ 		GetConfig().account.m_persistent_id = s_pending_account;
+ 	libretro_apply_account_name_file(true);
++	// The frontend's player name (RETRO_ENVIRONMENT_GET_USERNAME) names the account the title runs as, and its Mii
++	// when that is a valid one
++	{
++		Account account = Account::GetAccount(GetConfig().account.m_persistent_id);
++		bool changed = false;
++		const char* username = nullptr;
++		if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_USERNAME, &username) && username && *username)
++		{
++			std::wstring name = boost::nowide::widen(username);
++			if (name.size() > 10)
++				name.resize(10);
++			if (account.GetMiiName() != name)
++			{
++				account.SetMiiName(name);
++				changed = true;
++			}
++		}
++		if (changed)
++		{
++			if (const std::error_code ec = account.Save())
++				libretro_log(RETRO_LOG_WARN, "could not save account %08x: %s\n", account.GetPersistentId(), ec.message().c_str());
++			else
++			{
++				Account::RefreshAccounts();
++				libretro_apply_account_name_file(false);
++			}
++		}
++	}
+ 	iosuAct_forgetAccounts();
+ 	fs::path gamePath = _utf8ToPath(s_game_path);
+ 	CafeSystem::PREPARE_STATUS_CODE status;

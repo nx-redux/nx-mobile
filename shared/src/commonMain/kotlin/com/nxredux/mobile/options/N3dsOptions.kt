@@ -33,7 +33,7 @@ object N3dsOptions {
     )
 
     /**
-     * Local Wireless (default on): a game's local multiplayer finds other NX Redux devices on the same network, through
+     * Local Wireless (default off): a game's local multiplayer finds other NX Redux devices on the same network, through
      * Azahar's own room, once the game turns its wireless on. Switched in the game too: off leaves the room at once.
      */
     const val LOCAL_WIRELESS = "nx_3ds_local_wireless"
@@ -42,7 +42,7 @@ object N3dsOptions {
 
     val localWirelessRow = NdsOptions.localWirelessRowFor(LOCAL_WIRELESS)
 
-    fun localWireless(values: Map<String, String>): Boolean = values[LOCAL_WIRELESS] != LOCAL_WIRELESS_OFF
+    fun localWireless(values: Map<String, String>): Boolean = values[LOCAL_WIRELESS] == LOCAL_WIRELESS_ON
 
     fun appliesTo(tag: String): Boolean = tag.trim().uppercase() == "3DS"
 

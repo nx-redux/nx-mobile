@@ -81,6 +81,8 @@ import com.nxredux.mobile.achievements.RaLaunchHash
 import com.nxredux.mobile.achievements.RaLaunchTarget
 import com.nxredux.mobile.cheats.CheatSet
 import com.nxredux.mobile.cheats.DolphinCheats
+import com.nxredux.mobile.cheats.Ps2PatchSet
+import com.nxredux.mobile.cheats.Ps2Patches
 import com.nxredux.mobile.gametime.GameTimeRecorder
 import com.nxredux.mobile.gametime.GameTimeService
 import com.nxredux.mobile.gametime.GameTimeStore
@@ -106,6 +108,7 @@ import com.nxredux.mobile.options.FrontendSettings
 import com.nxredux.mobile.options.N3dsOptions
 import com.nxredux.mobile.options.WiiOptions
 import com.nxredux.mobile.options.WiiuOptions
+import com.nxredux.mobile.options.PspOptions
 import com.nxredux.mobile.options.NdsOptions
 import com.nxredux.mobile.options.NdsScreen
 import com.nxredux.mobile.options.NdsView
@@ -302,6 +305,22 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
             return true
         }
 
+        /** Debug builds only (the adb GAME_PATCH hook): the Patches tab's switch for [name], as the panel sets it. Main thread. */
+        internal fun debugPatch(name: String, on: Boolean): Boolean {
+            if (!BuildConfig.DEBUG) return false
+            val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
+            game.handleMenuEffect(MenuEffect.SetPatch(name, on))
+            return true
+        }
+
+        /** Debug builds only (the adb GAME_SAVE_OPTIONS hook): Save Changes for the game or the console, as the menu does. Main thread. */
+        internal fun debugSaveOptions(game: Boolean): Boolean {
+            if (!BuildConfig.DEBUG) return false
+            val screen = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
+            screen.handleMenuEffect(if (game) MenuEffect.SaveForGame else MenuEffect.SaveForConsole)
+            return true
+        }
+
         /** Debug builds only (the adb GAME_SLOT hook): saves to or loads [slot], as the menu does. Main thread. */
         internal fun debugSlot(slot: Int, save: Boolean): Boolean {
             if (!BuildConfig.DEBUG) return false
@@ -358,6 +377,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     /** The pad table for this game (Sega pad type resolved at launch and on a Controller Type change; [PadMap.IDENTITY] for DC). */
     override var padMap: PadMap = PadMap.IDENTITY
         private set
+    override var buttonMap: ButtonMap = ButtonMap.DEFAULT
     /** The resolved Sega pad (Sega pad tags only; null = unknown or another console). */
     private var segaPad: SegaPad? = null
     /** The cart header's pad type read at launch (null = none read), kept so Auto can be resolved again mid-game. */
@@ -377,6 +397,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     @Volatile private var launchedOnVulkan = false
     /** The custom GPU driver this launch loads ([GpuDriverChoice]); null: the system driver (or not on Vulkan). */
     @Volatile private var launchedDriver: GpuDriver? = null
+    @Volatile private var launchedAutoForDriver = false
     /** This launch's custom-driver crash marker ([GpuDriverCrash]): written by the launch, cleared by this screen. */
     private val driverMarker = GpuDriverMarkerGuard { settings.gpuDriverMarker = it }
     /** Clears the marker once the game has presented frames for [GpuDriverCrash.CLEAR_AFTER_MS]. */
@@ -561,6 +582,16 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         private set
     override var cheatsFolder = ""                     // the folder the empty Cheats tab names (CheatFolders.primary), set at start
         private set
+
+    // ---- PS2 patches ----
+    override var patchesSupported = false   // the panels' Patches tab; set at launch
+        private set
+    override var patchSet: Ps2PatchSet = Ps2PatchSet.EMPTY   // toggles live here until Save Changes
+    private var patchListPath: String? = null   // the core's list of the game's patch groups (Ps2Patches.listPath)
+    // That file's text when it was last read; reads take turns, so an older one never lands after a newer one. By
+    // content, not timestamp: a FAT32 card's 2-second steps can hide a rewrite (a loader's list, then the game's).
+    private var patchListText: String? = null
+    private val patchListReads = Mutex()
 
     // ---- netplay (Wi-Fi lockstep, see the "netplay" block) ----
     private val gameNetplay = GameNetplay(this)
@@ -1416,8 +1447,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
 
     /**
      * The custom GPU driver ([launchedDriver]) could not start: as [relaunchOnGles], but the new screen runs Vulkan on the
-     * system driver ([EXTRA_FORCE_SYSTEM_DRIVER]); nothing is recorded, and the driver is not blamed for a crash. If that
-     * fails too, the relaunch after it goes to OpenGL ES ([GpuDriverChoice.afterStartFailure]).
+     * system driver ([EXTRA_FORCE_SYSTEM_DRIVER]). The caller has recorded the driver for the game, except on a Vulkan-only
+     * core ([GpuDriverChoice.blamesDriver]); the core is not recorded. If that fails too, the relaunch after it goes to
+     * OpenGL ES ([GpuDriverChoice.afterStartFailure]).
      */
     private fun relaunchOnSystemDriver() {
         if (isFinishing || relaunching || failShown) return
@@ -1692,6 +1724,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
 
     /** On a DS, 3DS or Wii U game where SELECT + Left / Right changes the layout: the tip saying so, until hidden from its button ([LayoutTip]). */
     private fun offerLayoutTip() {
+        if (PspOptions.appliesTo(gameTag)) return offerPspTip()
         val wiiu = WiiuOptions.appliesTo(gameTag)
         val tipConsole = if (wiiu) DsKind.WIIU else if (isN3ds) DsKind.N3DS else DsKind.DS
         if (!LayoutTip.due((isN3ds || isNds || wiiu) && !netplayLocks, padLayout.skinShown, input.skinLayouts, LayoutTip.hidden(tipConsole, settings.layoutTipHidden, settings.layoutTipHidden3ds, settings.layoutTipHiddenWiiu))) return
@@ -1704,6 +1737,12 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
             }
         }
     }
+    /** On a PSP game: where its Local Wireless is turned on, until hidden from its button. */
+    private fun offerPspTip() {
+        if (netplayLocks || settings.multiplayerTipHiddenPsp) return
+        input.showNotice(LayoutTip.PSP_TEXT, NotificationQueue.UNTIL_CLOSED, LayoutTip.ACTION) { settings.multiplayerTipHiddenPsp = true }
+    }
+
     override val n3dsStackPinned: Boolean get() = !netplayLocks
 
     /**
@@ -1945,6 +1984,51 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     private fun publishCheats() {
         withMenu { it.setCheats(cheatSet.entries, cheatsFolder, cheatSet.expected) }
         dual.refreshDualPanel()
+    }
+
+    /** The enabled patch groups to the core in one job, after a reset that drops the last set ([applyCheats]'s calls). */
+    // The reset clears the core's whole list: safe because the PS2 core takes no code cheats (its descriptor's
+    // cheats = false), so applyCheats never resets it after this.
+    override fun applyPatches(view: GLRetroView) {
+        val codes = patchSet.codes()
+        view.queueEvent {
+            runCatching {
+                LibretroDroid.resetCheat()
+                codes.forEachIndexed { i, code -> view.setCheat(i, true, code, useEmulationThread = false) }
+            }.onFailure { NxLog.w(TAG_LOG, "applying patches failed", it) }
+        }
+    }
+
+    override suspend fun refreshPatchList() {
+        val path = patchListPath ?: return
+        patchListReads.withLock { readPatchList(path) }
+    }
+
+    private suspend fun readPatchList(path: String) {
+        val text = withContext(Dispatchers.IO) { runCatching { File(path).takeIf { it.isFile }?.readText() }.getOrNull() }
+        if (text == null || text == patchListText) return
+        val list = Ps2Patches.parseList(text) ?: return
+        patchListText = text
+        val before = patchSet
+        patchSet = patchSet.withList(list)
+        publishPatches()
+        if (gameReady && Ps2PatchSet.resendAfterList(before, patchSet)) retroView?.let(::applyPatches)
+    }
+
+    private fun publishPatches() {
+        withMenu { it.setPatches(patchSet) }
+        dual.refreshDualPanel()
+    }
+
+    override fun applyPatch(view: GLRetroView, name: String, on: Boolean) {
+        val code = Ps2Patches.code(name)
+        view.queueEvent {
+            runCatching { view.setCheat(0, on, code, useEmulationThread = false) }.onFailure { NxLog.w(TAG_LOG, "applying a patch failed", it) }
+        }
+    }
+
+    override fun onStateLoaded() {
+        if (patchesSupported) retroView?.let(::applyPatches)
     }
 
     /**
@@ -2375,6 +2459,11 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
             // (only switching Local Wireless on would bring it back otherwise).
             withContext(Dispatchers.Main) { if (launchPipeline.dsAutoRoute && localWirelessShownOn()) LibretroNetplay.dsRejoin() }
         }
+        if (patchesSupported) {
+            patchSet = patchSet.afterReset()
+            publishPatches()
+            applyPatches(view)
+        }
     }
 
     /** The Adjust buttons editor over the paused game ([adjustButtons]) and its state; null while it isn't up. */
@@ -2503,6 +2592,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
             it.setFrontend(frontendValues, renderer.overlayNames(), menuLocked(), gameTag, overlayAvailable = !renderer.ndsSplit)
         }
     }
+    override fun publishMenuButtonMap() = withMenu(menu::publishButtonMap)
     override val gameContainer: FrameLayout get() = findViewById(R.id.gameContainer)
 
     override fun careInput() = care.input()
@@ -2589,6 +2679,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         override var canRewind by game::canRewind
         override var canSaveStates by game::canSaveStates
         override var padMap by game::padMap
+        override var buttonMap by game::buttonMap
         override var segaPad by game::segaPad
         override var segaHeader by game::segaHeader
         override var launchedSegaSetting by game::launchedSegaSetting
@@ -2600,6 +2691,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         override var ndsFellBack by game::ndsFellBack
         override var launchedOnVulkan by game::launchedOnVulkan
         override var launchedDriver by game::launchedDriver
+        override var launchedAutoForDriver by game::launchedAutoForDriver
         override var launchEnv by game::launchEnv
         override var graphicsForcedOptions by game::graphicsForcedOptions
         override var frontendValues by game::frontendValues
@@ -2619,6 +2711,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         override var dolphinPlayerCheats by game::dolphinPlayerCheats
         override var dolphinSavedCheats by game::dolphinSavedCheats
         override var dolphinBuiltInPath by game::dolphinBuiltInPath
+        override var patchesSupported by game::patchesSupported
+        override var patchSet by game::patchSet
+        override var patchListPath by game::patchListPath
 
         override fun onViewCreated(view: GLRetroView) { game.retroView = view }
         override fun onGameReady() { game.gameReady = true }
@@ -2658,6 +2753,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         override fun publishNds3d(model: InGameMenuModel) = game.publishNds3d(model)
         override fun publishCheats() = game.publishCheats()
         override fun applyCheats(view: GLRetroView) = game.applyCheats(view)
+        override fun applyPatches(view: GLRetroView) = game.applyPatches(view)
+        override fun applyPatch(view: GLRetroView, name: String, on: Boolean) = game.applyPatch(view, name, on)
+        override suspend fun refreshPatchList() = game.refreshPatchList()
         override suspend fun readDolphinBuiltIn() = game.readDolphinBuiltIn()
         override suspend fun refreshDolphinCheats() = game.refreshDolphinCheats()
         override fun prepareAchievements(tag: String, romFileName: String, content: ContentRef, inner: File?) =

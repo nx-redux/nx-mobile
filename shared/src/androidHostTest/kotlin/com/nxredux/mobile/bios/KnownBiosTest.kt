@@ -63,8 +63,23 @@ class KnownBiosTest {
 
     @Test
     fun assetRowsHaveSizeUnlessArchive() {
-        val bad = asset.entries.filter { it.sizes.isEmpty() && !it.name.endsWith(".zip") && !it.name.endsWith(".7z") }
+        // set archives, and the Wii U system files matched by name alone (tools/bios-list NAMED_ONLY)
+        val namedOnly = setOf("CafeStd.ttf", "CafeCn.ttf", "CafeKr.ttf", "CafeTw.ttf")
+        val bad = asset.entries.filter {
+            it.sizes.isEmpty() && !it.name.endsWith(".zip") && !it.name.endsWith(".7z") && !(it.console == "WIIU" && it.name in namedOnly)
+        }
         assertEquals(emptyList(), bad.map { it.name })
+    }
+
+    @Test
+    fun wiiuSystemFilesAreTakenByName() {
+        for (name in listOf("CafeStd.ttf", "cafestd.ttf", "CafeTw.ttf")) {
+            val hits = asset.byName(name).filter { it.console == "WIIU" }
+            assertEquals(1, hits.size, name)
+            assertTrue(asset.shouldRead(123_456L, name), name)
+        }
+        // the Mii resources are not taken: with them games draw the player's Mii as a red square
+        assertTrue(asset.byName("FFLResHigh.dat").none { it.console == "WIIU" })
     }
 
     @Test

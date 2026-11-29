@@ -133,6 +133,15 @@ class BuildBiosListTest(unittest.TestCase):
         self.assertEqual(1, len(hits), (name, console, rows))
         return hits[0]
 
+    def test_wiiu_system_files_by_name_alone(self):
+        rows = self.build()
+        for name in ("CafeStd.ttf", "CafeTw.ttf"):
+            r = self.row(rows, name, "WIIU")
+            self.assertEqual((set(), set(), False), (r.sizes, r.md5s, r.required))
+        line = [l for l in build_bios_list.to_tsv(rows).splitlines() if l.startswith("CafeStd.ttf\t")]
+        self.assertEqual(["CafeStd.ttf\t\tWIIU\t\t\t0\t0"], line)
+        self.assertFalse(any(r.name.startswith("FFLRes") for r in rows), "no Mii resources")
+
     def test_profile_md5_used(self):
         self.assertEqual({"32fbbd84168d3482956eb3c5051637f5"}, self.row(self.build(), "gb_bios.bin", "GB").md5s)
 

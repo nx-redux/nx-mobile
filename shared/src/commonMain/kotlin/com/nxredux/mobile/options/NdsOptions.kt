@@ -197,7 +197,7 @@ object NdsOptions {
     fun foldNote(canHalfFold: Boolean): String = if (canHalfFold) "\n$FOLD_NOTE" else ""
 
     /**
-     * Local Wireless (default on): a game's local multiplayer finds other NX Redux devices on the same network, through the
+     * Local Wireless (default off): a game's local multiplayer finds other NX Redux devices on the same network, through the
      * core's own room. Switched in the game too: off leaves the room at once.
      */
     const val LOCAL_WIRELESS = "nx_nds_local_wireless"
@@ -208,7 +208,7 @@ object NdsOptions {
 
     /** The DS and 3DS Local Wireless row, stored under [key]. */
     internal fun localWirelessRowFor(key: String): FrontendOption = FrontendOption(
-        key, "Local Wireless", listOf(LOCAL_WIRELESS_ON, LOCAL_WIRELESS_OFF), LOCAL_WIRELESS_ON,
+        key, "Local Wireless", listOf(LOCAL_WIRELESS_ON, LOCAL_WIRELESS_OFF), LOCAL_WIRELESS_OFF,
         "A game's local multiplayer finds other NX Redux\ndevices on the same Wi-Fi: start the game on each\ndevice and use its local play menu.\n" +
             "Nothing is sent until a game turns its wireless on.\nA save state can't be loaded while another device\nis linked. Switched off in a game, it leaves at once\n(Disconnect switches it off); switched on, it joins again.\n" +
             "Turn it off on a network you share with people\nyou don't want to play with.",
@@ -216,7 +216,7 @@ object NdsOptions {
         visual = false, valueLabels = listOf("On", "Off"),
     )
 
-    fun localWireless(values: Map<String, String>): Boolean = values[LOCAL_WIRELESS] != LOCAL_WIRELESS_OFF
+    fun localWireless(values: Map<String, String>): Boolean = values[LOCAL_WIRELESS] == LOCAL_WIRELESS_ON
 
     fun appliesTo(tag: String): Boolean = tag.trim().uppercase() == "NDS"
 

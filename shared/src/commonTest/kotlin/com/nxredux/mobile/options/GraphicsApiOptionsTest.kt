@@ -170,6 +170,43 @@ class GraphicsApiOptionsTest {
         assertEquals(GraphicsApiOptions.AUTO, GraphicsApiOptions.effective(GraphicsApiOptions.AUTO, null) { error("asked") })
     }
 
+    @Test fun on_adreno_ps2_auto_is_vulkan_only_with_a_custom_driver() {
+        val ps2 = CoreRegistry.forTag("PS2")!!.vulkan
+        val adreno = "Adreno (TM) 740"
+        assertEquals(GraphicsApiOptions.AUTO, GraphicsApiOptions.effective(GraphicsApiOptions.AUTO, ps2) { adreno })
+        assertEquals(GraphicsApiOptions.VULKAN, GraphicsApiOptions.effective(GraphicsApiOptions.AUTO, ps2, customDriver = true) { adreno })
+        assertEquals(GraphicsApiOptions.VULKAN, GraphicsApiOptions.effective(null, ps2, customDriver = true) { adreno })
+        assertEquals(GraphicsApiOptions.GLES, GraphicsApiOptions.effective(GraphicsApiOptions.GLES, ps2, customDriver = true) { adreno })
+        assertEquals(setOf("armsx2"), CoreRegistry.all.filter { it.vulkan?.adrenoAutoWithCustomDriver == true }.map { it.id }.toSet())
+        // Other cores stay as they were on Adreno, custom driver or not.
+        assertEquals(GraphicsApiOptions.AUTO, GraphicsApiOptions.effective(GraphicsApiOptions.AUTO, CoreRegistry.forTag("PSP")!!.vulkan, customDriver = true) { adreno })
+    }
+
+    @Test fun auto_picked_vulkan_for_the_driver_alone() {
+        val ps2 = CoreRegistry.forTag("PS2")!!.vulkan
+        val n3ds = CoreRegistry.forTag("3DS")!!.vulkan
+        val adreno = "Adreno (TM) 740"
+        val mali = "Mali-G76 MC4"
+        assertTrue(GraphicsApiOptions.autoForDriver(GraphicsApiOptions.AUTO, ps2, adreno, customDriver = true))
+        assertTrue(GraphicsApiOptions.autoForDriver(null, ps2, adreno, customDriver = true))
+        assertTrue(GraphicsApiOptions.autoForDriver(GraphicsApiOptions.AUTO, n3ds, mali, customDriver = true))
+        // Vulkan picked by the player, or Auto that is Vulkan anyway (PS2 on Mali), is not the driver's doing.
+        assertFalse(GraphicsApiOptions.autoForDriver(GraphicsApiOptions.VULKAN, ps2, adreno, customDriver = true))
+        assertFalse(GraphicsApiOptions.autoForDriver(GraphicsApiOptions.AUTO, ps2, mali, customDriver = true))
+        assertFalse(GraphicsApiOptions.autoForDriver(GraphicsApiOptions.AUTO, ps2, adreno, customDriver = false))
+    }
+
+    @Test fun on_adreno_the_ps2_gpu_driver_row_stays_on_auto_and_the_info_says_why() {
+        val drivers = listOf(com.nxredux.mobile.gpudriver.GpuDriver("d", "Driver", "1", "a", "d", "libvulkan_d.so", 28))
+        val auto = emptyMap<String, String>()
+        val ps2 = ConsoleSettings.tableFor("PS2", gpuDrivers = drivers, adreno = true)
+        assertTrue(ps2.shownFor(auto).any { it.key == GpuDriverOptions.KEY })
+        assertTrue(GraphicsApiOptions.ADRENO_DRIVER_NOTE in ps2.single { it.key == GraphicsApiOptions.KEY }.info)
+        assertTrue(ConsoleSettings.tableFor("PSP", gpuDrivers = drivers, adreno = true).shownFor(auto).none { it.key == GpuDriverOptions.KEY })
+        // Without custom drivers there is nothing to pick, so nothing to say.
+        assertFalse(GraphicsApiOptions.ADRENO_DRIVER_NOTE in ConsoleSettings.tableFor("PS2", gpuDrivers = null, adreno = true).single { it.key == GraphicsApiOptions.KEY }.info)
+    }
+
     @Test fun where_auto_is_vulkan_the_rows_say_so_and_the_gpu_driver_row_shows_on_auto() {
         val drivers = listOf(com.nxredux.mobile.gpudriver.GpuDriver("d", "Driver", "1", "a", "d", "libvulkan_d.so", 28))
         val plain = ConsoleSettings.tableFor("PS2", gpuDrivers = drivers)

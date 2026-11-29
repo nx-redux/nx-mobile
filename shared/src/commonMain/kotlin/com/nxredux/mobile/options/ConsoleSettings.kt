@@ -16,10 +16,11 @@ object ConsoleSettings {
      * [tag]'s rows; [screen] (null: unknown) shapes the DS and 3DS layout rows (the Wii U's by [wiiuSkinLandscape]), [displayMax] (null: unknown) the DS and 3DS
      * 3D Resolution scales, [biosFiles] (the ".bin" names in the PS2 BIOS folder) the PS2 BIOS row's choices, [gpuDrivers] (null: the feature is unavailable, no row) the GPU driver row's choices.
      * [autoVulkan]: Graphics API's Auto is Vulkan for this console on this phone ([GraphicsApiOptions.autoIsVulkan]).
-     * [mali]: the phone's GPU is a Mali, which the Graphics API row's info speaks to ([GraphicsApiOptions.rowFor]).
+     * [mali]: the phone's GPU is a Mali, which the Graphics API row's info speaks to ([GraphicsApiOptions.rowFor]); [adreno]
+     * likewise an Adreno, where a custom driver decides PS2's Auto.
      * [wiiuSkinLandscape]: a shown pad skin takes the Wii U's landscape row ([WiiuOptions.skinTakesLandscape]), its default then the skin's.
      */
-    fun tableFor(tag: String, screen: ScreenClass? = null, displayMax: Int? = null, biosFiles: List<String> = emptyList(), gpuDrivers: List<GpuDriver>? = null, autoVulkan: Boolean = false, mali: Boolean = false, wiiuSkinLandscape: Boolean = false): List<FrontendOption> = when {
+    fun tableFor(tag: String, screen: ScreenClass? = null, displayMax: Int? = null, biosFiles: List<String> = emptyList(), gpuDrivers: List<GpuDriver>? = null, autoVulkan: Boolean = false, mali: Boolean = false, wiiuSkinLandscape: Boolean = false, adreno: Boolean = false): List<FrontendOption> = when {
         NdsOptions.appliesTo(tag) -> NdsOptions.tableFor(screen, displayMax = displayMax) + NdsOptions.shaderScreensRow + NdsOptions.localWirelessRow
         N3dsOptions.appliesTo(tag) -> N3dsOptions.layoutRowsFor(screen) + N3dsOptions.resolutionRows(displayMax) + NdsOptions.shaderScreensRow + N3dsOptions.newControlsRow + N3dsOptions.localWirelessRow
         PspOptions.appliesTo(tag) -> PspOptions.resolutionRows(displayMax) + PspOptions.localWirelessRow
@@ -29,10 +30,10 @@ object ConsoleSettings {
         DcOptions.appliesTo(tag) -> DcOptions.resolutionRows(displayMax)
         N64Options.appliesTo(tag) -> N64Options.resolutionRows(displayMax)
         SaturnOptions.appliesTo(tag) -> SaturnOptions.resolutionRows(displayMax)
-        WiiuOptions.appliesTo(tag) -> WiiuOptions.tableFor(wiiuSkinLandscape) + WiiuOptions.motionRow + resolutionRows(Res3dConsole.CEMU, displayMax)
+        WiiuOptions.appliesTo(tag) -> WiiuOptions.tableFor(wiiuSkinLandscape) + WiiuOptions.motionRow + resolutionRows(Res3dConsole.CEMU, displayMax) + WiiuOptions.localOnlineRow
         Ps2Options.appliesTo(tag) -> Ps2Options.rowsFor(biosFiles) + Ps2Options.resolutionRows(displayMax)
         else -> emptyList()
-    } + graphicsRows(tag, gpuDrivers, autoVulkan, mali) + BottomScreenOptions.row + PadOptions.tableFor(tag) + SpeedOptions.table + AudioOptions.rows + FrameSkipOptions.rowsFor(tag)
+    } + graphicsRows(tag, gpuDrivers, autoVulkan, mali, adreno) + BottomScreenOptions.row + PadOptions.tableFor(tag) + SpeedOptions.table + AudioOptions.rows + FrameSkipOptions.rowsFor(tag)
 
     /**
      * The row and the value it shows for [value] (stored, else the row default). Only the 3D Resolution scales differ: a
@@ -50,18 +51,19 @@ object ConsoleSettings {
     private val MODE_KEYS = Res3dConsole.entries.map { it.modeKey }.toSet()
     private val SCALE_KEYS = Res3dConsole.entries.flatMap { listOf(it.maxScaleKey, it.scaleKey) }.toSet()
 
-    private fun graphicsRows(tag: String, gpuDrivers: List<GpuDriver>?, autoVulkan: Boolean, mali: Boolean): List<FrontendOption> {
+    private fun graphicsRows(tag: String, gpuDrivers: List<GpuDriver>?, autoVulkan: Boolean, mali: Boolean, adreno: Boolean): List<FrontendOption> {
         val switch = CoreRegistry.forTag(tag)?.vulkan ?: return emptyList()
         val drivers = GpuDriverOptions.appliesTo(tag, gpuDrivers != null)
         if (switch.vulkanOnly) return if (drivers) listOf(GpuDriverOptions.row(gpuDrivers.orEmpty(), vulkanOnly = true)) else emptyList()
-        // On a Mali GPU the driver picked here decides what Auto is for some cores: the row stays on Auto, or picking the
-        // system driver would hide the row needed to pick a custom one again.
-        val driverDecidesAuto = mali && switch.autoOnMali && switch.maliNeedsCustomDriver
-        return listOf(GraphicsApiOptions.rowFor(autoVulkan, mali, drivers, n64 = CoreRegistry.consoleOf(tag)?.id == "n64")) +
+        // On a Mali (or, for PS2, an Adreno) GPU the driver picked here decides what Auto is: the row stays on Auto, or
+        // picking the system driver would hide the row needed to pick a custom one again.
+        val adrenoDriver = adreno && switch.adrenoAutoWithCustomDriver
+        val driverDecidesAuto = mali && switch.autoOnMali && switch.maliNeedsCustomDriver || adrenoDriver
+        return listOf(GraphicsApiOptions.rowFor(autoVulkan, mali, drivers, n64 = CoreRegistry.consoleOf(tag)?.id == "n64", adrenoDriver = adrenoDriver)) +
             (if (drivers) listOf(GpuDriverOptions.row(gpuDrivers.orEmpty(), autoVulkan || driverDecidesAuto)) else emptyList())
     }
 
     /** Every console's rows (keys are unique across them); built when read, as [NdsOptions.table]. */
     val all: List<FrontendOption> get() =
-        NdsOptions.table + NdsOptions.localWirelessRow + N3dsOptions.layoutRows + N3dsOptions.resolutionRows(null) + N3dsOptions.newControlsRow + N3dsOptions.localWirelessRow + PspOptions.localWirelessRow + WiiOptions.table + DolphinOptions.resolutionRows(null) + Ps1Options.allResolutionRows + DcOptions.resolutionRows(null) + N64Options.resolutionRows(null) + SaturnOptions.resolutionRows(null) + WiiuOptions.table + WiiuOptions.motionRow + resolutionRows(Res3dConsole.CEMU, null) + Ps2Options.biosRow(emptyList()) + Ps2Options.resolutionRows(null) + GraphicsApiOptions.row + GpuDriverOptions.row(emptyList()) + BottomScreenOptions.row + PadOptions.all + SpeedOptions.table + AudioOptions.rows + FrameSkipOptions.row
+        NdsOptions.table + NdsOptions.localWirelessRow + N3dsOptions.layoutRows + N3dsOptions.resolutionRows(null) + N3dsOptions.newControlsRow + N3dsOptions.localWirelessRow + PspOptions.localWirelessRow + WiiOptions.table + DolphinOptions.resolutionRows(null) + Ps1Options.allResolutionRows + DcOptions.resolutionRows(null) + N64Options.resolutionRows(null) + SaturnOptions.resolutionRows(null) + WiiuOptions.table + WiiuOptions.motionRow + resolutionRows(Res3dConsole.CEMU, null) + WiiuOptions.localOnlineRow + Ps2Options.biosRow(emptyList()) + Ps2Options.resolutionRows(null) + GraphicsApiOptions.row + GpuDriverOptions.row(emptyList()) + BottomScreenOptions.row + PadOptions.all + SpeedOptions.table + AudioOptions.rows + FrameSkipOptions.row
 }

@@ -510,6 +510,10 @@ dolphin_FLAGS = -DLIBRETRO=ON -DENABLE_LTO=ON -DANDROID_STL=c++_static
 # HasValidVM does not count); skipped, the IOP thread ran on in the memory CPUThreadShutdown releases (SIGSEGV on a quit).
 # patches/armsx2/0011: the EE's 32 MB main RAM as RETRO_MEMORY_SYSTEM_RAM, which RetroAchievements reads (upstream returned
 # none, so no PS2 achievement could ever trigger).
+# patches/armsx2/0012: the game's named patch groups are written to nx-patches.txt beside its memory card, and
+# retro_cheat_set takes "patch:<name>" to turn one on or off, live; the app's in-game Patches tab is built on both.
+# patches/armsx2/0013: on OpenGL the output canvas follows the game's aspect and the frontend gets SET_GEOMETRY, as on
+# Vulkan; left at the fixed 640x448 window, a widescreen picture was letterboxed inside a 4:3 frame, too tall.
 # ARMSX2_EMBED_PATCHES=OFF: upstream fetches a patches.zip at configure time and compiles it in; that collection has no
 # licence, so it stays out of the .so. The app's Cheats & Patches tool downloads PCSX2's patches.zip at runtime and
 # extracts it into Cheats/PS2/Patches/, which patches/armsx2/0005 points the core at (cheats from Cheats/PS2/).
@@ -564,6 +568,14 @@ armsx2_FLAGS = -DCMAKE_PREFIX_PATH=$(ARMSX2_DEPS)/prefix -DCMAKE_FIND_ROOT_PATH=
 # frame that brings only one screen leaves the other as it was instead of blank; cleared only when new or a screen moves.
 # patches/cemu/0004: the software keyboard's opening and closing told to the app (NX_ENVIRONMENT_SET_TEXT_INPUT), which
 # shows its own text box and types the answer through the keyboard callback.
+# patches/cemu/0005: the account a title runs as named after the frontend's player name (RETRO_ENVIRONMENT_GET_USERNAME),
+# its Mii too when that is a valid one. patches/cemu/0006: the Wii U system files the player put
+# in Bios/WIIU/ (the shared fonts) copied into the MLC at a title start.
+# patches/cemu/0007: local online, with <system>/Cemu/nx_local_online.txt: the NEX token and the friends server from a
+# server on the local network, no account files; nncs2 at a second address; the Wi-Fi interface's address; nn::fp's
+# IsJoinable writing its IPC output to guest memory. Without online (or with no local server for the game), connecting
+# fails after 15 s as on a console that finds no network, and the game's error dialogs reach the frontend as messages,
+# answered OK.
 # notices/cemu-deps.txt holds the copyright files of the vcpkg packages linked in
 # (build/cemu/vcpkg_installed/arm64-android/share/*/copyright, the boost libraries' shared one once) and the licences of
 # the submodules compiled in (xbyak_aarch64, imgui, ZArchive, ih264d, Vulkan-Headers, the embedded graphic packs);
