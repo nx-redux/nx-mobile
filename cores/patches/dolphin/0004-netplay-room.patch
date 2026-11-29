@@ -1,8 +1,33 @@
 diff --git a/Source/Core/Core/NetPlayClient.cpp b/Source/Core/Core/NetPlayClient.cpp
-index df54510..bb9b28b 100644
+index df54510..3548761 100644
 --- a/Source/Core/Core/NetPlayClient.cpp
 +++ b/Source/Core/Core/NetPlayClient.cpp
-@@ -915,6 +915,11 @@ void NetPlayClient::OnStartGame(sf::Packet& packet)
+@@ -158,7 +158,12 @@ NetPlayClient::NetPlayClient(const std::string& address, const u16 port, NetPlay
+     enet_peer_timeout(m_server, 0, PEER_TIMEOUT.count(), PEER_TIMEOUT.count());
+ 
+     ENetEvent netEvent;
++#ifdef __LIBRETRO__
++    // The frontend retries a joiner that is early: short attempts, so leaving while it knocks returns at once.
++    int net = enet_host_service(m_client, &netEvent, 1000);
++#else
+     int net = enet_host_service(m_client, &netEvent, 5000);
++#endif
+     if (net > 0 && netEvent.type == ENET_EVENT_TYPE_CONNECT)
+     {
+       if (Connect())
+@@ -169,6 +174,11 @@ NetPlayClient::NetPlayClient(const std::string& address, const u16 port, NetPlay
+     }
+     else
+     {
++#ifdef __LIBRETRO__
++      // Never connected: nothing to say goodbye to, so the destructor's Disconnect() need not wait for an answer.
++      enet_peer_reset(m_server);
++      m_server = nullptr;
++#endif
+       m_dialog->OnConnectionError(_trans("Could not communicate with host."));
+     }
+   }
+@@ -915,6 +925,11 @@ void NetPlayClient::OnStartGame(sf::Packet& packet)
      packet >> m_net_settings.savedata_load;
      packet >> m_net_settings.savedata_write;
      packet >> m_net_settings.savedata_sync_all_wii;
@@ -15,7 +40,7 @@ index df54510..bb9b28b 100644
      {
        m_net_settings.savedata_write = false;
 diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
-index 383bd0d..e09dcef 100644
+index 383bd0d..6044926 100644
 --- a/Source/Core/DolphinLibretro/Boot.cpp
 +++ b/Source/Core/DolphinLibretro/Boot.cpp
 @@ -28,6 +28,7 @@
@@ -26,7 +51,7 @@ index 383bd0d..e09dcef 100644
  #include "DolphinLibretro/Common/VFile.h"
  #include "DolphinLibretro/Common/Globals.h"
  #include "DolphinLibretro/Common/Options.h"
-@@ -206,6 +207,20 @@ static void SetRegionFreeFallback(const BootParameters& boot_params)
+@@ -206,6 +207,21 @@ static void SetRegionFreeFallback(const BootParameters& boot_params)
    Config::SetCurrent(Config::MAIN_FALLBACK_REGION, region);
  }
  
@@ -41,13 +66,14 @@ index 383bd0d..e09dcef 100644
 +  if (!BootManager::BootCore(Core::System::GetInstance(), std::move(boot_params), wsi))
 +    return false;
 +  Libretro::Input::InitStage2();
++  Libretro::Input::ReapplyPorts();
 +  return true;
 +}
 +
  } // namespace Libretro
  
  bool retro_load_game(const struct retro_game_info* game)
-@@ -774,6 +789,18 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -774,6 +790,18 @@ bool retro_load_game(const struct retro_game_info* game)
        Libretro::GetOption<bool>(sysconf::WII_LOGI_MICROPHONE_ENABLE, /*def=*/false));
    }
  
@@ -66,7 +92,7 @@ index 383bd0d..e09dcef 100644
    const bool disc_based_games_boot_to_wii_menu = Libretro::GetOption<bool>(Libretro::Options::core::DISC_BASED_GAMES_BOOT_TO_WII_MENU, false);
    std::unique_ptr<BootParameters> boot_params = BootParameters::GenerateFromFile(normalized_game_paths);
  
-@@ -866,6 +893,7 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
+@@ -866,6 +894,7 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
  void retro_unload_game(void)
  {
    auto& system = Core::System::GetInstance();
@@ -74,7 +100,18 @@ index 383bd0d..e09dcef 100644
  
    if (Core::IsRunning(system))
    {
-@@ -902,6 +930,7 @@ void retro_unload_game(void)
+@@ -891,7 +920,9 @@ void retro_unload_game(void)
+   UICommon::ShutdownControllers();
+   UICommon::Shutdown();
+ 
+-  if (!system.IsDualCoreMode())
++  // A NetPlay room that ends before its boot never ran the core: nothing of a single-core run to tear down (its
++  // exception handler was never installed, and freeing it aborts).
++  if (!system.IsDualCoreMode() && Libretro::g_emuthread_launched)
+   {
+     Core::SingleCorePostRunShutdown();
+ 
+@@ -902,6 +933,7 @@ void retro_unload_game(void)
    Core::UndeclareAsCPUThread();
    Core::UndeclareAsGPUThread();
    Libretro::ResetDiskControlState();
@@ -95,7 +132,7 @@ index a64e183..f871888 100644
    Video.cpp
    VR.cpp
 diff --git a/Source/Core/DolphinLibretro/Input.cpp b/Source/Core/DolphinLibretro/Input.cpp
-index 4ced7bf..db4c03b 100644
+index 4ced7bf..c6fb849 100644
 --- a/Source/Core/DolphinLibretro/Input.cpp
 +++ b/Source/Core/DolphinLibretro/Input.cpp
 @@ -11,6 +11,7 @@
@@ -106,7 +143,20 @@ index 4ced7bf..db4c03b 100644
  #include "Core/Config/MainSettings.h"
  #include "Core/Config/WiimoteSettings.h"
  #include "Core/ConfigManager.h"
-@@ -1250,6 +1251,24 @@ static unsigned wii_port_device(unsigned device, bool altGCPorts)
+@@ -569,6 +570,12 @@ void Init(const WindowSystemInfo& wsi)
+   Wiimote::Initialize(Wiimote::InitializeMode::DO_NOT_WAIT_FOR_WIIMOTES);
+ }
+ 
++void ReapplyPorts()
++{
++  for (unsigned port = 0; port < 8; port++)
++    retro_set_controller_port_device(port, frontend_types[port]);
++}
++
+ void InitStage2()
+ {
+   static const struct retro_controller_description gcpad_desc[] = {
+@@ -1250,6 +1257,24 @@ static unsigned wii_port_device(unsigned device, bool altGCPorts)
    return device;
  }
  
@@ -131,7 +181,7 @@ index 4ced7bf..db4c03b 100644
  void retro_set_controller_port_device(unsigned port, unsigned device)
  {
    auto& system = Core::System::GetInstance();
-@@ -1270,19 +1289,16 @@ void retro_set_controller_port_device(unsigned port, unsigned device)
+@@ -1270,19 +1295,16 @@ void retro_set_controller_port_device(unsigned port, unsigned device)
    {
      if (system.IsWii() && port < 4)
      {
@@ -154,7 +204,7 @@ index 4ced7bf..db4c03b 100644
      }
    }
    else if (!system.IsWii() || device == RETRO_DEVICE_GC_ON_WII || port > 3)
-@@ -1475,13 +1491,12 @@ void retro_set_controller_port_device_gc(unsigned port, unsigned device)
+@@ -1475,13 +1497,12 @@ void retro_set_controller_port_device_gc(unsigned port, unsigned device)
    auto& si = Core::System::GetInstance().GetSerialInterface();
  
    if (device == RETRO_DEVICE_GC_ON_WII) // Disconnect Wii device if we're using GC controller as device type to avoid conflict
@@ -170,7 +220,7 @@ index 4ced7bf..db4c03b 100644
  
    GCPad* gcPad = (GCPad*)Pad::GetConfig()->GetController(port > 3 ? port - 4 : port);
    // load an empty inifile section, clears everything
-@@ -1577,8 +1592,7 @@ void retro_set_controller_port_device_wii(unsigned port, unsigned device)
+@@ -1577,8 +1598,7 @@ void retro_set_controller_port_device_wii(unsigned port, unsigned device)
    bool altGCPorts = Libretro::Options::GetCached<bool>(Libretro::Options::sysconf::ALT_GC_PORTS_ON_WII);
    if (!altGCPorts) // Disconnect GC controller to avoid conflict with Wii device
    {
@@ -180,7 +230,7 @@ index 4ced7bf..db4c03b 100644
    }
  
    WiimoteEmu::Wiimote* wm = load_saved_controller_config(port, device);
-@@ -1911,34 +1925,29 @@ void retro_set_controller_port_device_wii(unsigned port, unsigned device)
+@@ -1911,34 +1931,29 @@ void retro_set_controller_port_device_wii(unsigned port, unsigned device)
    {
    case RETRO_DEVICE_WIIMOTE:
      wmExtension->SetSelectedAttachment(ExtensionNumber::NONE);
@@ -220,6 +270,20 @@ index 4ced7bf..db4c03b 100644
      break;
    }
  
+diff --git a/Source/Core/DolphinLibretro/Input.h b/Source/Core/DolphinLibretro/Input.h
+index ec40f3c..5868db7 100644
+--- a/Source/Core/DolphinLibretro/Input.h
++++ b/Source/Core/DolphinLibretro/Input.h
+@@ -49,6 +49,9 @@ static retro_sensor_interface sensor_interface = {0};
+ 
+ void Init(const WindowSystemInfo& wsi);
+ void InitStage2();
++// Sends each port's frontend device again: a NetPlay boot comes after the frontend set them, before the core knew the
++// game was a Wii one.
++void ReapplyPorts();
+ void InitSensors();
+ // VR: player 1's Wiimote takes its motion and pointing from the right VR controller.
+ bool UsesVRMotion(unsigned port);
 diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
 index 06271e3..9de5e06 100644
 --- a/Source/Core/DolphinLibretro/Main.cpp
@@ -247,10 +311,10 @@ index 06271e3..9de5e06 100644
    Libretro::FrameTiming::CheckForFastForwarding();
 diff --git a/Source/Core/DolphinLibretro/NetPlayRoom.cpp b/Source/Core/DolphinLibretro/NetPlayRoom.cpp
 new file mode 100644
-index 0000000..e2434bc
+index 0000000..b28323f
 --- /dev/null
 +++ b/Source/Core/DolphinLibretro/NetPlayRoom.cpp
-@@ -0,0 +1,453 @@
+@@ -0,0 +1,454 @@
 +#include "DolphinLibretro/NetPlayRoom.h"
 +
 +#include <algorithm>
@@ -556,7 +620,8 @@ index 0000000..e2434bc
 +    s_name = s_hosting ? "Player 1" : "Player 2";
 +  s_ip = Option("nx_dolphin_netplay_ip");
 +  const std::string port = Option("nx_dolphin_netplay_port");
-+  s_port = port.empty() ? DEFAULT_PORT : static_cast<u16>(std::stoi(port));
++  const long parsed = std::strtol(port.c_str(), nullptr, 10);
++  s_port = parsed > 0 && parsed <= 65535 ? static_cast<u16>(parsed) : DEFAULT_PORT;
 +  s_ui = std::make_unique<RoomUI>();
 +  s_own_scale = std::max(1, Config::Get(Config::GFX_EFB_SCALE));
 +  s_started = std::chrono::steady_clock::now();

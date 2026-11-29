@@ -122,10 +122,10 @@ internal class GameNetplay(private val host: GameNetplayHost) {
     /** Cable Link, GL thread: sees the engine's end at the first step after it. */
     private val pairEnd = EngineEndWatch()
 
-    /** onCreate: the session this launch plays (a session launches cold: no saved or requested resume slot). */
     /** The core's latest on-screen line ([GameActivity.showCoreMessage]): a Dolphin session's end says why with it. */
     var lastCoreText: String? = null
 
+    /** onCreate: the session this launch plays (a session launches cold: no saved or requested resume slot). */
     fun onCreate(intent: Intent, savedInstanceState: Bundle?) {
         val launchSession = netplaySessionFrom(
             intent.getStringExtra(GameActivity.EXTRA_NETPLAY_ROLE), intent.getStringExtra(GameActivity.EXTRA_NETPLAY_PEER),
@@ -187,6 +187,8 @@ internal class GameNetplay(private val host: GameNetplayHost) {
         withContext(Dispatchers.IO) {
             runCatching {
                 when {
+                    // The joiner's own save is never written (the host's plays), so its resume point stays valid.
+                    np.keepsOwnResume -> Unit
                     !np.onCopy -> {
                         SaveSession.awaitAutoWrites()   // a Home write of this game's auto state may still be landing
                         val marker = File(dataRoot, NxPaths(tag, np.folderCoreId, romFileName).lastSlot).takeIf { it.exists() }?.readText()

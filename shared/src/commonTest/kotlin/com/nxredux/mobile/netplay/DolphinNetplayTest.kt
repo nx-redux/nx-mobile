@@ -22,6 +22,13 @@ class DolphinNetplayTest {
         assertTrue(session(NetplayRole.HOST, "melondsds").endsAsLocalGame)
     }
 
+    @Test fun only_a_dolphin_joiner_keeps_its_own_resume_point() {
+        assertTrue(session(NetplayRole.CLIENT, "dolphin").keepsOwnResume)
+        assertFalse(session(NetplayRole.HOST, "dolphin").keepsOwnResume)
+        assertFalse(session(NetplayRole.CLIENT, "melondsds").keepsOwnResume)
+        assertFalse(session(NetplayRole.CLIENT, "flycast").keepsOwnResume)
+    }
+
     @Test fun end_detail() {
         assertEquals(NetplayText.DOLPHIN_COPY_HOST, NetplayText.dolphinEndDetail(NetplayText.DOLPHIN_COPY_HOST))
         assertEquals(NetplayText.DOLPHIN_COPY_JOINER, NetplayText.dolphinEndDetail(NetplayText.DOLPHIN_COPY_JOINER))

@@ -22,11 +22,6 @@ object NetplayLinkOptions {
 
     fun gbIpKey(digit: Int) = "gambatte_gb_link_network_server_ip_$digit"
 
-    /**
-     * Azahar's room link: host, join, auto, standby or off; the core reads these at load, and the mode again on a variable
-     * update (off leaves the room; auto in a session leaves its room and starts the automatic route, reading them all
-     * again; auto and standby switch the automatic route on and off).
-     */
     /** Dolphin's NetPlay match (cores/patches/dolphin/0004): host or join, read once at load. */
     const val DOLPHIN_MODE = "nx_dolphin_netplay"
     const val DOLPHIN_IP = "nx_dolphin_netplay_ip"
@@ -34,6 +29,11 @@ object NetplayLinkOptions {
     const val DOLPHIN_NAME = "nx_dolphin_netplay_name"
     const val DOLPHIN_PORT = 2626
 
+    /**
+     * Azahar's room link: host, join, auto, standby or off; the core reads these at load, and the mode again on a variable
+     * update (off leaves the room; auto in a session leaves its room and starts the automatic route, reading them all
+     * again; auto and standby switch the automatic route on and off).
+     */
     const val N3DS_MODE = "nx_3ds_link"
     const val N3DS_IP = "nx_3ds_link_ip"
     const val N3DS_PORT_KEY = "nx_3ds_link_port"
