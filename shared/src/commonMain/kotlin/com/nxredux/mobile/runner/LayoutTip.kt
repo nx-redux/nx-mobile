@@ -4,13 +4,16 @@ import com.nxredux.mobile.layout.DsKind
 
 /**
  * The tip that SELECT + Left / Right changes the DS / 3DS / Wii U screen layout (first-time players do not know the
- * chord), on each launch until the player hides it for good from its button ([ACTION]).
+ * chord), and where multiplayer with nearby devices is turned on (off by default), on each launch until the player hides
+ * it for good from its button ([ACTION]).
  */
 object LayoutTip {
-    /** The layout chord and the swap of the screens, the same on the DS and the 3DS. */
-    const val TEXT = "SELECT + Left / Right changes the screen layout\nL3 or SELECT + L swaps the screens"
-    /** The Wii U's: L3 is a GamePad button there, so only the SELECT chord swaps. */
-    const val WIIU_TEXT = "SELECT + Left / Right changes the screen layout\nSELECT + L swaps the screens"
+    /** The layout chord, the swap of the screens and Local Wireless, the same on the DS and the 3DS. */
+    const val TEXT = "SELECT + Left / Right changes the screen layout\nL3 or SELECT + L swaps the screens\n" +
+        "Play with nearby devices: Options → Multiplayer → Local Wireless"
+    /** The Wii U's: L3 is a GamePad button there, so only the SELECT chord swaps; its multiplayer row is Local Online. */
+    const val WIIU_TEXT = "SELECT + Left / Right changes the screen layout\nSELECT + L swaps the screens\n" +
+        "Play online with nearby devices: Options → Multiplayer → Local Online"
     const val ACTION = "Don't show again"
 
     fun text(wiiu: Boolean): String = if (wiiu) WIIU_TEXT else TEXT
