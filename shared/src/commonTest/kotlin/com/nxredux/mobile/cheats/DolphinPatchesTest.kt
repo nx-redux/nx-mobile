@@ -73,10 +73,13 @@ class DolphinPatchesTest {
         assertEquals(DolphinPatches.FRESH_START_NOTE, fourThree.saved(wide = true).note("Widescreen", nowWide = true))
         assertEquals("", fourThree.note("60 FPS", nowWide = true))
         assertEquals("", fourThree.note("Widescreen", nowWide = false))
-        assertEquals("", fourThree.saved(wide = true).note("Widescreen", nowWide = false))
+        // saved wide, then switched back unsaved: the fresh start would still be wide
+        assertEquals(DolphinPatches.SAVE_THEN_FRESH_NOTE, fourThree.saved(wide = true).note("Widescreen", nowWide = false))
         val patched = DolphinPatches.WiiLaunchShape(settingWide = false, patchWide = true)
         assertEquals(DolphinPatches.SAVE_THEN_FRESH_NOTE, patched.note("Widescreen", nowWide = false))
         assertEquals(DolphinPatches.FRESH_START_NOTE, patched.saved(wide = false).note("Widescreen", nowWide = false))
+        assertEquals("", patched.note("Widescreen", nowWide = true))
+        assertEquals(DolphinPatches.SAVE_THEN_FRESH_NOTE, patched.saved(wide = false).note("Widescreen", nowWide = true))
         // Wii Screen already 16:9: the next start is wide either way.
         assertEquals("", DolphinPatches.WiiLaunchShape(settingWide = true, patchWide = false).note("Widescreen", nowWide = true))
     }

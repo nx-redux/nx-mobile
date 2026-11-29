@@ -48,14 +48,15 @@ object DolphinPatches {
     /**
      * A Wii game's shape at launch: what Wii Screen chose ([settingWide]) and whether a saved widescreen row added 16:9
      * ([patchWide]). The game reads it only at boot, so a widescreen row that would change the next start's shape says so.
-     * A fresh start reads only the saved rows ([savedWide]: theirs as last saved), so a switch not saved yet says it
-     * needs a save first.
+     * A fresh start reads only the saved rows ([savedWide]: theirs as last saved), so rows that differ from them say a
+     * save is needed first, a switched-back row included.
      */
     data class WiiLaunchShape(val settingWide: Boolean, val patchWide: Boolean, val savedWide: Boolean = patchWide) : LaunchNotes {
         fun note(name: String, nowWide: Boolean): String = when {
-            !isWidescreen(name) || settingWide || nowWide == patchWide -> ""
-            nowWide == savedWide -> FRESH_START_NOTE
-            else -> SAVE_THEN_FRESH_NOTE
+            !isWidescreen(name) || settingWide -> ""
+            nowWide != savedWide -> SAVE_THEN_FRESH_NOTE
+            nowWide != patchWide -> FRESH_START_NOTE
+            else -> ""
         }
 
         fun saved(wide: Boolean): WiiLaunchShape = copy(savedWide = wide)
