@@ -247,10 +247,10 @@ index 06271e3..9de5e06 100644
    Libretro::FrameTiming::CheckForFastForwarding();
 diff --git a/Source/Core/DolphinLibretro/NetPlayRoom.cpp b/Source/Core/DolphinLibretro/NetPlayRoom.cpp
 new file mode 100644
-index 0000000..1b82e17
+index 0000000..e2434bc
 --- /dev/null
 +++ b/Source/Core/DolphinLibretro/NetPlayRoom.cpp
-@@ -0,0 +1,441 @@
+@@ -0,0 +1,453 @@
 +#include "DolphinLibretro/NetPlayRoom.h"
 +
 +#include <algorithm>
@@ -298,7 +298,10 @@ index 0000000..1b82e17
 +constexpr char SCALE_TAG[] = "nx-scale:";
 +
 +constexpr u16 DEFAULT_PORT = 2626;
-+constexpr auto JOIN_FOR = std::chrono::seconds(20);
++// The other side's core may still be loading: a phone that just quit a game takes a while to open its room.
++constexpr auto JOIN_FOR = std::chrono::seconds(45);
++// A host whose joiner never arrives (its core gave up or crashed) ends rather than waiting for good.
++constexpr auto HOST_WAIT_FOR = std::chrono::seconds(60);
 +constexpr auto WAITING_EVERY = std::chrono::seconds(3);
 +constexpr unsigned WAITING_MS = 3500;
 +constexpr unsigned DESYNC_MS = 10000;
@@ -343,6 +346,7 @@ index 0000000..1b82e17
 +bool s_booted = false;
 +bool s_end_sent = false;
 +std::chrono::steady_clock::time_point s_last_waiting{};
++std::chrono::steady_clock::time_point s_started{};
 +
 +void End(std::string message = {})
 +{
@@ -555,6 +559,7 @@ index 0000000..1b82e17
 +  s_port = port.empty() ? DEFAULT_PORT : static_cast<u16>(std::stoi(port));
 +  s_ui = std::make_unique<RoomUI>();
 +  s_own_scale = std::max(1, Config::Get(Config::GFX_EFB_SCALE));
++  s_started = std::chrono::steady_clock::now();
 +
 +  if (s_hosting)
 +  {
@@ -628,7 +633,14 @@ index 0000000..1b82e17
 +  }
 +
 +  if (s_hosting && !s_start_requested)
++  {
++    if (std::chrono::steady_clock::now() - s_started > HOST_WAIT_FOR)
++    {
++      End();
++      return;
++    }
 +    HostCheckStart();
++  }
 +
 +  if (s_start_wanted.exchange(false))
 +  {
