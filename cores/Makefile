@@ -464,7 +464,8 @@ azahar_FLAGS = -DENABLE_LIBRETRO=ON -DENABLE_VULKAN=ON -DENABLE_OPENGL=ON -DENAB
 # decoders for every format but XFB (AArch64 used the generic ones); drop it once the pin includes it.
 # patches/dolphin/0003: an Internal Resolution change mid-game sticks (the config layer gets it too) and, on Vulkan,
 # resizes the libretro swapchain (it kept the launch size). patches/dolphin/0004: Dolphin's NetPlay started from the
-# launch's nx_dolphin_netplay* options (the app pairs the two devices); the boot waits for NetPlay's session. Sys/ is staged to system/dolphin-emu/Sys, where the core looks, minus Themes/ (Qt GUI icons, useless to
+# launch's nx_dolphin_netplay* options (the app pairs the two devices); the boot waits for NetPlay's session, the
+# match runs at the lower of the two internal resolutions, and port devices stay as NetPlay set them. Sys/ is staged to system/dolphin-emu/Sys, where the core looks, minus Themes/ (Qt GUI icons, useless to
 # libretro). dolphin_LICENSE ships the notice of every statically linked external (and the GC font licences) in licenses/dolphin.txt.
 # libiconv/libcharset (LGPL-2.1+) vendor no licence text; libusb's COPYING is the same FSF LGPL-2.1 text, from the pinned
 # checkout. KissFFT's BSD notice lives only in its source header, so notices/dolphin-kissfft.txt carries it.

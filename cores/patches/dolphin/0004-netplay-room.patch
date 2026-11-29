@@ -94,6 +94,132 @@ index a64e183..f871888 100644
    NxDisc.cpp
    Video.cpp
    VR.cpp
+diff --git a/Source/Core/DolphinLibretro/Input.cpp b/Source/Core/DolphinLibretro/Input.cpp
+index 4ced7bf..db4c03b 100644
+--- a/Source/Core/DolphinLibretro/Input.cpp
++++ b/Source/Core/DolphinLibretro/Input.cpp
+@@ -11,6 +11,7 @@
+ #include "Common/FileUtil.h"
+ #include "Common/IniFile.h"
+ #include "Common/Logging/Log.h"
++#include "Core/NetPlayProto.h"
+ #include "Core/Config/MainSettings.h"
+ #include "Core/Config/WiimoteSettings.h"
+ #include "Core/ConfigManager.h"
+@@ -1250,6 +1251,24 @@ static unsigned wii_port_device(unsigned device, bool altGCPorts)
+   return device;
+ }
+ 
++// Under NetPlay the session's config layer says which ports hold a controller, alike on every device; a port change
++// here would override it on this device only (SetBaseOrCurrent writes above that layer), so the ports stay as booted.
++static void SetSIDevice(int port, SerialInterface::SIDevices device)
++{
++  if (NetPlay::IsNetPlayRunning())
++    return;
++  Config::SetBaseOrCurrent(Config::GetInfoForSIDevice(port), device);
++  Core::System::GetInstance().GetSerialInterface().ChangeDevice(Config::Get(Config::GetInfoForSIDevice(port)), port);
++}
++
++static void SetWiimoteSource(int port, WiimoteSource source)
++{
++  if (NetPlay::IsNetPlayRunning())
++    return;
++  Config::SetBaseOrCurrent(Config::GetInfoForWiimoteSource(port), source);
++  WiimoteCommon::OnSourceChanged(port, source);
++}
++
+ void retro_set_controller_port_device(unsigned port, unsigned device)
+ {
+   auto& system = Core::System::GetInstance();
+@@ -1270,19 +1289,16 @@ void retro_set_controller_port_device(unsigned port, unsigned device)
+   {
+     if (system.IsWii() && port < 4)
+     {
+-      Config::SetBaseOrCurrent(Config::GetInfoForWiimoteSource(port), WiimoteSource::None);
+-      WiimoteCommon::OnSourceChanged(port, WiimoteSource::None);
++      SetWiimoteSource(port, WiimoteSource::None);
+     }
+ 
+     if (!system.IsWii() || !altGCPorts)
+     {
+-      Config::SetBaseOrCurrent(Config::GetInfoForSIDevice(port), SerialInterface::SIDEVICE_NONE);
+-      si.ChangeDevice(Config::Get(Config::GetInfoForSIDevice(port)), port);
++      SetSIDevice(port, SerialInterface::SIDEVICE_NONE);
+     }
+     else if (port > 3)
+     {
+-      Config::SetBaseOrCurrent(Config::GetInfoForSIDevice(port - 4), SerialInterface::SIDEVICE_NONE);
+-      si.ChangeDevice(Config::Get(Config::GetInfoForSIDevice(port - 4)), port - 4);
++      SetSIDevice(port - 4, SerialInterface::SIDEVICE_NONE);
+     }
+   }
+   else if (!system.IsWii() || device == RETRO_DEVICE_GC_ON_WII || port > 3)
+@@ -1475,13 +1491,12 @@ void retro_set_controller_port_device_gc(unsigned port, unsigned device)
+   auto& si = Core::System::GetInstance().GetSerialInterface();
+ 
+   if (device == RETRO_DEVICE_GC_ON_WII) // Disconnect Wii device if we're using GC controller as device type to avoid conflict
+-    WiimoteCommon::OnSourceChanged(port, WiimoteSource::None);
++    SetWiimoteSource(port, WiimoteSource::None);
+ 
+   Core::System& system = Core::System::GetInstance();
+ 
+-  Config::SetBaseOrCurrent(Config::GetInfoForSIDevice(port > 3 ? port - 4 : port),
++  SetSIDevice(port > 3 ? port - 4 : port,
+     system.IsTriforce() ? SerialInterface::SIDEVICE_AM_BASEBOARD : SerialInterface::SIDEVICE_GC_CONTROLLER);
+-  si.ChangeDevice(Config::Get(Config::GetInfoForSIDevice(port > 3 ? port - 4 : port)), port > 3 ? port - 4 : port);
+ 
+   GCPad* gcPad = (GCPad*)Pad::GetConfig()->GetController(port > 3 ? port - 4 : port);
+   // load an empty inifile section, clears everything
+@@ -1577,8 +1592,7 @@ void retro_set_controller_port_device_wii(unsigned port, unsigned device)
+   bool altGCPorts = Libretro::Options::GetCached<bool>(Libretro::Options::sysconf::ALT_GC_PORTS_ON_WII);
+   if (!altGCPorts) // Disconnect GC controller to avoid conflict with Wii device
+   {
+-    Config::SetBaseOrCurrent(Config::GetInfoForSIDevice(port), SerialInterface::SIDEVICE_NONE);
+-    si.ChangeDevice(Config::Get(Config::GetInfoForSIDevice(port)), port);
++    SetSIDevice(port, SerialInterface::SIDEVICE_NONE);
+   }
+ 
+   WiimoteEmu::Wiimote* wm = load_saved_controller_config(port, device);
+@@ -1911,34 +1925,29 @@ void retro_set_controller_port_device_wii(unsigned port, unsigned device)
+   {
+   case RETRO_DEVICE_WIIMOTE:
+     wmExtension->SetSelectedAttachment(ExtensionNumber::NONE);
+-    Config::SetBaseOrCurrent(Config::GetInfoForWiimoteSource(port), WiimoteSource::Emulated);
+-    WiimoteCommon::OnSourceChanged(port, WiimoteSource::Emulated);
++    SetWiimoteSource(port, WiimoteSource::Emulated);
+     break;
+ 
+   case RETRO_DEVICE_WIIMOTE_SW:
+     wmExtension->SetSelectedAttachment(ExtensionNumber::NONE);
+     static_cast<ControllerEmu::NumericSetting<bool>*>(wmOptions->numeric_settings[3].get())
+       ->SetValue(true);  // Sideways Wiimote
+-    Config::SetBaseOrCurrent(Config::GetInfoForWiimoteSource(port), WiimoteSource::Emulated);
+-    WiimoteCommon::OnSourceChanged(port, WiimoteSource::Emulated);
++    SetWiimoteSource(port, WiimoteSource::Emulated);
+     break;
+ 
+   case RETRO_DEVICE_WIIMOTE_NC:
+     wmExtension->SetSelectedAttachment(ExtensionNumber::NUNCHUK);
+-    Config::SetBaseOrCurrent(Config::GetInfoForWiimoteSource(port), WiimoteSource::Emulated);
+-    WiimoteCommon::OnSourceChanged(port, WiimoteSource::Emulated);
++    SetWiimoteSource(port, WiimoteSource::Emulated);
+     break;
+ 
+   case RETRO_DEVICE_WIIMOTE_CC:
+   case RETRO_DEVICE_WIIMOTE_CC_PRO:
+     wmExtension->SetSelectedAttachment(ExtensionNumber::CLASSIC);
+-    Config::SetBaseOrCurrent(Config::GetInfoForWiimoteSource(port), WiimoteSource::Emulated);
+-    WiimoteCommon::OnSourceChanged(port, WiimoteSource::Emulated);
++    SetWiimoteSource(port, WiimoteSource::Emulated);
+     break;
+ 
+   case RETRO_DEVICE_REAL_WIIMOTE:
+-    Config::SetBaseOrCurrent(Config::GetInfoForWiimoteSource(port), WiimoteSource::Real);
+-    WiimoteCommon::OnSourceChanged(port, WiimoteSource::Real);
++    SetWiimoteSource(port, WiimoteSource::Real);
+     break;
+   }
+ 
 diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
 index 06271e3..9de5e06 100644
 --- a/Source/Core/DolphinLibretro/Main.cpp
@@ -121,14 +247,16 @@ index 06271e3..9de5e06 100644
    Libretro::FrameTiming::CheckForFastForwarding();
 diff --git a/Source/Core/DolphinLibretro/NetPlayRoom.cpp b/Source/Core/DolphinLibretro/NetPlayRoom.cpp
 new file mode 100644
-index 0000000..5299421
+index 0000000..1b82e17
 --- /dev/null
 +++ b/Source/Core/DolphinLibretro/NetPlayRoom.cpp
-@@ -0,0 +1,411 @@
+@@ -0,0 +1,441 @@
 +#include "DolphinLibretro/NetPlayRoom.h"
 +
++#include <algorithm>
 +#include <atomic>
 +#include <chrono>
++#include <cstdlib>
 +#include <cstring>
 +#include <mutex>
 +#include <string>
@@ -139,6 +267,7 @@ index 0000000..5299421
 +#include "Common/Config/Config.h"
 +#include "Common/Logging/Log.h"
 +#include "Core/Boot/Boot.h"
++#include "Core/Config/GraphicsSettings.h"
 +#include "Core/Config/NetplaySettings.h"
 +#include "Core/IOS/FS/FileSystem.h"
 +#include "Core/NetPlayClient.h"
@@ -164,6 +293,9 @@ index 0000000..5299421
 +constexpr char MSG_COPY_HOST[] = "Player 2 has a different copy of this game.";
 +constexpr char MSG_COPY_JOINER[] = "The host has a different copy of this game.";
 +constexpr char MSG_DESYNC[] = "Out of sync. Leave and start the match again.";
++
++// The joiner's internal resolution, sent as a chat line once it is in: the match runs at the lower of the two scales.
++constexpr char SCALE_TAG[] = "nx-scale:";
 +
 +constexpr u16 DEFAULT_PORT = 2626;
 +constexpr auto JOIN_FOR = std::chrono::seconds(20);
@@ -199,6 +331,9 @@ index 0000000..5299421
 +// Set by NetPlay's threads, acted on by Pump on the frontend's thread.
 +std::atomic<bool> s_start_wanted{false};
 +std::atomic<bool> s_desync{false};
++int s_own_scale = 1;
++std::atomic<int> s_peer_scale{0};
++bool s_scale_sent = false;
 +std::mutex s_end_lock;
 +bool s_end = false;
 +std::string s_end_message;
@@ -236,7 +371,12 @@ index 0000000..5299421
 +  bool IsHosting() const override { return s_hosting; }
 +
 +  void Update() override {}
-+  void AppendChat(const std::string&) override {}
++  void AppendChat(const std::string& msg) override
++  {
++    const size_t at = msg.find(SCALE_TAG);
++    if (s_hosting && at != std::string::npos)
++      s_peer_scale = std::max(1, std::atoi(msg.c_str() + at + std::strlen(SCALE_TAG)));
++  }
 +
 +  void OnMsgChangeGame(const NetPlay::SyncIdentifier& sync_identifier, const std::string&) override
 +  {
@@ -310,15 +450,16 @@ index 0000000..5299421
 +  return client->IsConnected() ? std::move(client) : nullptr;
 +}
 +
-+// The host's session: its save travels to the joiner and comes back to the host only; no codes, no strict sync (it
-+// would push the host's resolution to the joiner).
++// The host's session: its save travels to the joiner and comes back to the host only; no codes. Strict sync sends the
++// host's graphics settings too, internal resolution included: two devices rendering at different scales read back
++// different pixels (EFB peeks) and drift apart.
 +void SetHostSettings()
 +{
 +  Config::SetCurrent(Config::NETPLAY_SAVEDATA_LOAD, true);
 +  Config::SetCurrent(Config::NETPLAY_SAVEDATA_WRITE, true);
 +  Config::SetCurrent(Config::NETPLAY_SAVEDATA_SYNC_ALL_WII, false);
 +  Config::SetCurrent(Config::NETPLAY_SYNC_CODES, false);
-+  Config::SetCurrent(Config::NETPLAY_STRICT_SETTINGS_SYNC, false);
++  Config::SetCurrent(Config::NETPLAY_STRICT_SETTINGS_SYNC, true);
 +  Config::SetCurrent(Config::NETPLAY_RECORD_INPUTS, false);
 +  Config::SetCurrent(Config::NETPLAY_NETWORK_MODE, std::string("fixeddelay"));
 +}
@@ -361,6 +502,9 @@ index 0000000..5299421
 +      return;
 +    }
 +  }
++  if (s_peer_scale == 0)
++    return;
++  Config::SetCurrent(Config::GFX_EFB_SCALE, std::min(s_own_scale, s_peer_scale.load()));
 +  MapPlayers(players);
 +  SetHostSettings();
 +  s_server->AdjustPadBufferSize(Config::Get(Config::NETPLAY_BUFFER_SIZE));
@@ -410,6 +554,7 @@ index 0000000..5299421
 +  const std::string port = Option("nx_dolphin_netplay_port");
 +  s_port = port.empty() ? DEFAULT_PORT : static_cast<u16>(std::stoi(port));
 +  s_ui = std::make_unique<RoomUI>();
++  s_own_scale = std::max(1, Config::Get(Config::GFX_EFB_SCALE));
 +
 +  if (s_hosting)
 +  {
@@ -473,6 +618,15 @@ index 0000000..5299421
 +  if (s_booted)
 +    return;
 +
++  if (!s_hosting && !s_scale_sent)
++  {
++    if (auto* client = Client())
++    {
++      client->SendChatMessage(SCALE_TAG + std::to_string(s_own_scale));
++      s_scale_sent = true;
++    }
++  }
++
 +  if (s_hosting && !s_start_requested)
 +    HostCheckStart();
 +
@@ -525,6 +679,8 @@ index 0000000..5299421
 +  s_boot_session.reset();
 +  s_start_wanted = false;
 +  s_desync = false;
++  s_peer_scale = 0;
++  s_scale_sent = false;
 +  s_joining = false;
 +  s_leaving = false;
 +  s_start_requested = false;
