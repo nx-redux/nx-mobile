@@ -776,6 +776,14 @@ endef
 
 $(foreach CORE,$(CORES),$(eval $(call TEMPLATE,$(CORE))))
 
+# "<kind> <name> <url> <sha>" per pinned source, read by scripts/mirror-sources.py.
+.PHONY: print-sources
+print-sources:
+	@$(foreach CORE,$(CORES),echo 'core $(CORE) $($(CORE)_REPO) $($(CORE)_HASH)';)
+	@for dep in $(MELONDSDS_DEPS); do \
+	  name=$${dep%%@*}; rest=$${dep#*@}; echo "dep $$name $${rest%@*} $${rest##*@}"; \
+	done
+
 # mGBA pair mode's host checks (cores/pair_harness): two host builds of the core (with and without
 # patches/mgba/004-pair-cable.patch) run on your own GBA ROMs, never committed: PAIR_ROM_A and PAIR_ROM_B (the same
 # file twice is fine), PAIR_BIOS (a gba_bios.bin) for the BIOS check, PAIR_TRANSFERS=1 to count link transfers.
