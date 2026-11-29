@@ -1,5 +1,20 @@
 # TODO list
 
+## GameCube / Wii Patches tab: device checks owed
+
+Passed on the Nova (Super Mario Sunshine, Kirby's Return to Dream Land): the core's list, the Patches tab with the
+60 FPS / widescreen codes (gone from Cheats), Save for game (codes in `nx_cheats`, no deviations, no aspect line) and a
+relaunch, the GameCube "Takes effect at the next area or a fresh start" note, Dolphin's own patch row (Kirby).
+
+- [ ] The 60 FPS code actually doubles the frame rate (Dolphin logs no frame rate here: needs a visual or OSD check).
+- [ ] A game with a patch Dolphin turns on by default: shows on; switched off + saved stays off after a relaunch
+  (none on the Nova).
+- [ ] The Wii notes ("Takes effect after Save for game and a fresh start" / "…when the game starts fresh") on a Wii
+  game with a widescreen code (3 Wii games ship one).
+- [ ] A cheat toggle with a patch code on leaves the code applied.
+- Known limit: a Wii widescreen patch Dolphin turns on by default would show a "starts fresh" note that never clears
+  (none ship); fixing it needs the core to mark defaults in its list.
+
 ## PS2 Patches tab: device checks owed
 
 Passed on the AYANEO (God of War II; DBZ BT3 zipped under another name; scripted with the GAME_PATCH / GAME_SAVE_OPTIONS hooks):
@@ -312,9 +327,12 @@ Device checks owed:
 - [ ] Core message toasts: no noisy core floods (a long shader compile, the FDS disk swap, Azahar wireless on a second display).
 - [ ] AYANEO (Mali, 2 GB): the RAM warning shows once; whether a light game starts.
 - [ ] Release build: the Cemu core from CI loads (no local jniLibs).
+- [ ] Extra controllers as Pro Controllers: two-player Smash; a slot set to Empty on the Players page unplugs its Pro Controller. Passed on the Nova: Donkey Kong Country: Tropical Freeze and Mario Kart 8 two-player, and an 8BitDo joining at Mario Kart 8's menu. An 8BitDo Ultimate 2 in Switch mode reports its bottom button as B, so its A and B land swapped.
 
 Follow-ups:
 - [ ] Install a game's update and DLC separately (today the update must be inside the .wua).
+- [ ] Players 2-4 as Wii Remotes for titles without Pro Controller support (Nintendo Land, Mario Party 10, Wii Party U): a per-game controller choice. Cemu numbers WPAD channels over the connected ports only, so a pad alone in slot 3 is player 2 until slot 2 fills.
+- [ ] Docs: Wii U page, local multiplayer (the GamePad plus up to three Pro Controllers, Players page) and release text.
 - [ ] Load Cemu's shader/pipeline cache without blocking the first frame (the start watchdog waits 120 s).
 - [ ] Refine the Wii U skin layouts per device, with DS/3DS SWAP moved into the touch strip (Save · SWAP · Load).
 - [ ] Bindable SWAP shortcut; the swapped-screen backdrop under the menu.

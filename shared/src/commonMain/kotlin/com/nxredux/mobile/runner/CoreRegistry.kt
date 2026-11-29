@@ -245,7 +245,7 @@ object CoreRegistry {
         players = 2,
         name = "ARMSX2",
         cheats = false,
-        patchesTab = true,   // cores/patches/armsx2/0012
+        patches = PatchSource.PS2_CARD,   // cores/patches/armsx2/0012
         rewind = false,
     )
     private val race = CoreDescriptor(
@@ -565,6 +565,7 @@ object CoreRegistry {
         controllerPort0 = CoreDescriptor.WIIMOTE_SIDEWAYS,
         players = 4,
         cheats = true,   // Dolphin's built-in codes plus the player's own .cht (DolphinCheats)
+        patches = PatchSource.DOLPHIN_CHEATS,   // cores/patches/dolphin/0005
         name = "Dolphin",
         rewind = false,   // dolphinGc copies it
     )
@@ -611,7 +612,8 @@ object CoreRegistry {
         // installed titles need none.
         biosSubdir = "Cemu",
         biosFiles = listOf("keys.txt"),
-        players = 1,
+        // The GamePad and up to three Pro Controllers (wiiuPorts).
+        players = 4,
         cheats = false,
         name = "Cemu",
         rewind = false,

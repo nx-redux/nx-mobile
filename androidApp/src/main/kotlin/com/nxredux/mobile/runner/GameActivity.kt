@@ -81,6 +81,7 @@ import com.nxredux.mobile.achievements.RaLaunchHash
 import com.nxredux.mobile.achievements.RaLaunchTarget
 import com.nxredux.mobile.cheats.CheatSet
 import com.nxredux.mobile.cheats.DolphinCheats
+import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.cheats.Ps2Patches
 import com.nxredux.mobile.gametime.GameTimeRecorder
@@ -583,15 +584,23 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override var cheatsFolder = ""                     // the folder the empty Cheats tab names (CheatFolders.primary), set at start
         private set
 
-    // ---- PS2 patches ----
+    // ---- PS2 and GameCube / Wii patches ----
     override var patchesSupported = false   // the panels' Patches tab; set at launch
         private set
     override var patchSet: Ps2PatchSet = Ps2PatchSet.EMPTY   // toggles live here until Save Changes
-    private var patchListPath: String? = null   // the core's list of the game's patch groups (Ps2Patches.listPath)
+    private var patchListPath: String? = null   // the core's list of the game's patches (Ps2Patches.listPath, DolphinPatches.listPath)
     // That file's text when it was last read; reads take turns, so an older one never lands after a newer one. By
     // content, not timestamp: a FAT32 card's 2-second steps can hide a rewrite (a loader's list, then the game's).
     private var patchListText: String? = null
     private val patchListReads = Mutex()
+    override var gameCubeSwitches = DolphinPatches.GameCubeSwitches()
+    override fun patchRowsSaved(savedPatches: List<String>?, savedCheats: List<String>?) = wii.rowsSaved(DolphinPatches.SavedRows(savedPatches, savedCheats))
+    override val dolphinPatchCodes: Boolean get() = patchesSupported && isDolphin
+    override val launchNotes: DolphinPatches.LaunchNotes? get() = when {
+        !dolphinPatchCodes -> null
+        isWii -> wii.launchShape
+        else -> gameCubeSwitches
+    }
 
     // ---- netplay (Wi-Fi lockstep, see the "netplay" block) ----
     private val gameNetplay = GameNetplay(this)
@@ -1882,7 +1891,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         relayoutPadAfterPress()
     }
 
-    override fun connectDolphinPorts() = wii.connectDolphinPorts()
+    override fun connectClaimedPorts() = wii.connectClaimedPorts()
 
     override fun recenterWiiMotion() = wii.recenterMotion()
 
@@ -1987,10 +1996,23 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         dual.refreshDualPanel()
     }
 
-    /** The enabled patch groups to the core in one job, after a reset that drops the last set ([applyCheats]'s calls). */
-    // The reset clears the core's whole list: safe because the PS2 core takes no code cheats (its descriptor's
+    /**
+     * PS2: the enabled patch groups to the core in one job, after a reset that drops the last set ([applyCheats]'s calls).
+     * Dolphin: every listed patch's wanted state (so a default-on one can be switched off), never a reset, which would
+     * drop the player's cheats; before the list, the enabled names.
+     */
+    // The PS2 reset clears the core's whole list: safe because the PS2 core takes no code cheats (its descriptor's
     // cheats = false), so applyCheats never resets it after this.
     override fun applyPatches(view: GLRetroView) {
+        if (isDolphin) {
+            val states = patchSet.states().ifEmpty { patchSet.enabled.sorted().map { it to true } }
+            view.queueEvent {
+                runCatching {
+                    states.forEachIndexed { i, (name, on) -> view.setCheat(i, on, Ps2Patches.code(name), useEmulationThread = false) }
+                }.onFailure { NxLog.w(TAG_LOG, "applying patches failed", it) }
+            }
+            return
+        }
         val codes = patchSet.codes()
         view.queueEvent {
             runCatching {
@@ -2013,7 +2035,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         val before = patchSet
         patchSet = patchSet.withList(list)
         publishPatches()
-        if (gameReady && Ps2PatchSet.resendAfterList(before, patchSet)) retroView?.let(::applyPatches)
+        if (!gameReady) return
+        val resend = if (isDolphin) DolphinPatches.resendAfterList(patchSet) else Ps2PatchSet.resendAfterList(before, patchSet)
+        if (resend) retroView?.let(::applyPatches)
     }
 
     private fun publishPatches() {

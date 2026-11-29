@@ -125,4 +125,9 @@ class WiiOptionsTest {
             DeviceTraits.gpu = null
         }
     }
+
+    @Test fun a_wii_widescreen_patch_starts_the_game_wide() {
+        assertTrue(WiiScreen.widescreen(WiiScreen.FOUR_THREE, portrait = false, screenAspect = 4f / 3f, patchWide = true))
+        assertFalse(WiiScreen.widescreen(WiiScreen.FOUR_THREE, portrait = false, screenAspect = 4f / 3f))
+    }
 }

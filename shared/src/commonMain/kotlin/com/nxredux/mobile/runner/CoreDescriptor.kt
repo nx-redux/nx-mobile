@@ -103,8 +103,8 @@ data class CoreDescriptor(
      * to the core's system RAM, so its Cheats row lists those and Cheats & Patches installs its folder.
      */
     val ramCheats: Boolean = false,
-    /** The in-game panel's Patches tab: the core lists the game's patch groups and takes `patch:<name>` codes (ARMSX2). */
-    val patchesTab: Boolean = false,
+    /** The in-game panel's Patches tab: the core lists the game's patch groups and takes `patch:<name>` codes. Null = no tab. */
+    val patches: PatchSource? = null,
     /** The system-dir subfolder the core reads its BIOS from (flycast's `<system>/dc/`); empty = the system dir itself. */
     val biosSubdir: String = "",
     /**
@@ -175,7 +175,17 @@ data class CoreDescriptor(
         const val JOYPAD = 1
         /** Dolphin's `RETRO_DEVICE_WIIMOTE_SW` (`(2 << 8) | RETRO_DEVICE_JOYPAD`, DolphinLibretro/Input.cpp): a sideways Wiimote. */
         const val WIIMOTE_SIDEWAYS = (2 shl 8) or JOYPAD
+        /** Cemu's `RETRO_DEVICE_PRO` (`RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_JOYPAD, 1)`, CemuLibretro.cpp): a Wii U Pro Controller. */
+        const val WIIU_PRO = (2 shl 8) or JOYPAD
         /** `RETRO_DEVICE_NONE`: nothing plugged in. */
         const val NONE = 0
     }
+}
+
+/** Where a core's patch list comes from. */
+enum class PatchSource {
+    /** ARMSX2: the list beside the game's memory card. */
+    PS2_CARD,
+    /** Dolphin: the list beside the built-in cheats file. */
+    DOLPHIN_CHEATS,
 }
