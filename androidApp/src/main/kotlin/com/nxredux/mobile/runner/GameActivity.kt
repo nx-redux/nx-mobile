@@ -1891,7 +1891,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         relayoutPadAfterPress()
     }
 
-    override fun connectDolphinPorts() = wii.connectDolphinPorts()
+    override fun connectClaimedPorts() = wii.connectClaimedPorts()
 
     override fun recenterWiiMotion() = wii.recenterMotion()
 

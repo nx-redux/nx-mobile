@@ -6,6 +6,7 @@ import androidx.lifecycle.lifecycleScope
 import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.options.WiiOptions
 import com.nxredux.mobile.options.WiiScreen
+import com.nxredux.mobile.options.WiiuOptions
 import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.ui.nx.PadMotion
 import com.nxredux.mobile.ui.nx.PadProfile
@@ -149,13 +150,19 @@ internal class WiiDolphinController(
     /**
      * Dolphin: port 0 and the slots a pad already holds get the game's device (Wii: the resolved controller, Dolphin's
      * Wiimote + Nunchuk, Classic, MotionPlus); the other ports stay unplugged until a pad claims them
-     * ([connectDolphinPorts]), or Dolphin connects Wiimotes 2-4 and the game shows a co-star cursor.
+     * ([connectClaimedPorts]), or Dolphin connects Wiimotes 2-4 and the game shows a co-star cursor.
      */
-    fun launchPorts(players: Int): Map<Int, Int> = dolphinPorts(dolphinDevice(), claimedPorts(), players)
+    fun launchPorts(players: Int): Map<Int, Int> = ports(players)
+
+    /** Cemu (Wii U): the GamePad on port 0 and a Pro Controller on each claimed port ([wiiuPorts]). */
+    private val isCemu: Boolean get() = WiiuOptions.appliesTo(host.gameTag)
+
+    private fun ports(players: Int): Map<Int, Int> =
+        if (isCemu) wiiuPorts(claimedPorts(), players) else dolphinPorts(dolphinDevice(), claimedPorts(), players)
 
     /** The first frame: the devices and sensors again, as the core may not have been loaded when they were first set. */
     fun onFirstFrame(view: GLRetroView) {
-        if (host.isDolphin && !host.isWii) sendDevice()   // GameCube: a slot claimed while the game loaded
+        if ((host.isDolphin && !host.isWii) || isCemu) sendDevice()   // GameCube, Wii U: a slot claimed while the game loaded
         if (host.isWii) {
             view.stickyPointer = true   // the right stick moves the IR pointer, which stays where it was left
             // Always, not only on a change made during load: a previous game's core unload (its onDestroy can run
@@ -227,22 +234,23 @@ internal class WiiDolphinController(
 
     /**
      * Sends the device to port 0 and every claimed port on the emulation thread. Never plugs in an unclaimed port, and a
-     * pad that unplugs keeps its port (its slot is held), so the game is not asked to reconnect a remote.
+     * pad that unplugs keeps its port (its slot is held), so the game is not asked to reconnect a remote. Dolphin keeps an
+     * emptied slot's remote connected; Cemu unplugs it, as a title counts every connected controller as a player.
      */
     private fun sendDevice() {
-        if (!host.isDolphin) return
+        if (!host.isDolphin && !isCemu) return
         val view = host.retroView ?: return
-        val ports = dolphinPorts(dolphinDevice(), claimedPorts(), host.playerCount).filterValues { it != CoreDescriptor.NONE }
+        val ports = ports(host.playerCount).let { all -> if (isCemu) all else all.filterValues { it != CoreDescriptor.NONE } }
         view.queueEvent {
             for ((p, device) in ports) {
-                runCatching { view.setControllerType(p, device) }.onFailure { NxLog.w(TAG_LOG, "setting the Dolphin controller failed", it) }
+                runCatching { view.setControllerType(p, device) }.onFailure { NxLog.w(TAG_LOG, "setting the controller failed", it) }
             }
         }
     }
 
-    /** A pad took player slot N on Dolphin: that port is connected now (before this, it was unplugged). */
-    fun connectDolphinPorts() {
-        if (host.isDolphin && host.gameReady) sendDevice()
+    /** A pad took player slot N on Dolphin or Cemu: that port is connected now (before this, it was unplugged). */
+    fun connectClaimedPorts() {
+        if ((host.isDolphin || isCemu) && host.gameReady) sendDevice()
     }
 
     /** What the phone's sensors feed for this game: the Wiimote while Motion Controls is on, a 3DS with an accelerometer. */

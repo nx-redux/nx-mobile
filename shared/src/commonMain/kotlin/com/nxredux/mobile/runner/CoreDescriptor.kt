@@ -175,6 +175,8 @@ data class CoreDescriptor(
         const val JOYPAD = 1
         /** Dolphin's `RETRO_DEVICE_WIIMOTE_SW` (`(2 << 8) | RETRO_DEVICE_JOYPAD`, DolphinLibretro/Input.cpp): a sideways Wiimote. */
         const val WIIMOTE_SIDEWAYS = (2 shl 8) or JOYPAD
+        /** Cemu's `RETRO_DEVICE_PRO` (`RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_JOYPAD, 1)`, CemuLibretro.cpp): a Wii U Pro Controller. */
+        const val WIIU_PRO = (2 shl 8) or JOYPAD
         /** `RETRO_DEVICE_NONE`: nothing plugged in. */
         const val NONE = 0
     }

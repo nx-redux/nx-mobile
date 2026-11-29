@@ -1262,7 +1262,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                         // its unused ports set to none, which completes its device setup (the VMU in slot 1). Player 2+
                         // ports get the same device, as does a forced genesis_plus_gx Controller Type.
                         cfg.descriptor?.let { controllerPorts = it.controllerPortsFor(cfg.players) }
-                        if (cfg.descriptor?.id == WiiDolphinController.DOLPHIN_ID) controllerPorts = wii.launchPorts(cfg.players)
+                        if (cfg.descriptor?.id == WiiDolphinController.DOLPHIN_ID || cfg.descriptor?.id == "cemu") controllerPorts = wii.launchPorts(cfg.players)
                         if (cfg.descriptor?.id == SegaPadType.GPGX) SegaPadType.gpgxPorts(launchSega, cfg.players)?.let { controllerPorts = it }
                         if (cfg.descriptor?.id == SegaPadType.PICODRIVE && launchSega != null) controllerPorts = SegaPadType.picodrivePorts(launchSega, launchSegaPad, cfg.players)
                         cfg.netplayPad?.ports?.takeIf { it.isNotEmpty() }?.let { controllerPorts = controllerPorts + it }   // netplay: the pak's ports 0-1
