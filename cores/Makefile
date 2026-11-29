@@ -567,8 +567,9 @@ armsx2_FLAGS = -DCMAKE_PREFIX_PATH=$(ARMSX2_DEPS)/prefix -DCMAKE_FIND_ROOT_PATH=
 # in Bios/WIIU/ (the shared fonts) copied into the MLC at a title start.
 # patches/cemu/0007: local online, with <system>/Cemu/nx_local_online.txt: the NEX token and the friends server from a
 # server on the local network, no account files; nncs2 at a second address; the Wi-Fi interface's address; nn::fp's
-# IsJoinable writing its IPC output to guest memory. Without online, connecting and the friends login fail after 15 s as
-# on a console that finds no network, and the game's error dialogs reach the frontend as messages, answered OK.
+# IsJoinable writing its IPC output to guest memory. Without online (or with no local server for the game), connecting
+# fails after 15 s as on a console that finds no network, and the game's error dialogs reach the frontend as messages,
+# answered OK.
 # notices/cemu-deps.txt holds the copyright files of the vcpkg packages linked in
 # (build/cemu/vcpkg_installed/arm64-android/share/*/copyright, the boost libraries' shared one once) and the licences of
 # the submodules compiled in (xbyak_aarch64, imgui, ZArchive, ih264d, Vulkan-Headers, the embedded graphic packs);

@@ -881,9 +881,12 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             if (cfg.descriptor?.id == "cemu") {
                 withContext(Dispatchers.IO) { GraphicPacksImport.sync(File(biosDir, "customGraphicPacks")) }
                 // Before the core starts: the file Cemu reads, and the watch for the game going online.
-                // not cancellable: a back-out mid-prepare still gets the watcher back to stop
-                val online = withContext(Dispatchers.IO + NonCancellable) { WiiuLocalOnline.prepare(host.activity, biosDir, WiiuOptions.localOnline(frontendValues)) }
-                if (destroyed) online?.stop() else wiiuOnline = online
+                // Not cancellable as a whole: an inner withContext that changes dispatcher drops its result on a
+                // cancellation, so a back-out mid-prepare would lose the watcher it started.
+                withContext(NonCancellable) {
+                    val online = withContext(Dispatchers.IO) { WiiuLocalOnline.prepare(host.activity, biosDir, WiiuOptions.localOnline(frontendValues)) }
+                    if (destroyed) online?.stop() else wiiuOnline = online
+                }
             }
             // An archive is unpacked into the cache first; the core gets the inner file by real path, and everything keyed by
             // romFileName (config, cheats, thumbnails; saves and states unless Use extracted file name is on) keeps the archive

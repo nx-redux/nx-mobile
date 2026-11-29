@@ -105,4 +105,22 @@ class LocalOnlineTest {
         o.stop(); t.join(3000)
         assertTrue(servers.isEmpty(), "no server after the stop")
     }
+
+    @Test fun aFollowerThatCannotServeWhenItsHostLeavesBacksOffAndSaysSo() {
+        // the first serves; the second follows it and cannot start a server of its own
+        val s1 = ArrayList<FakeServer>(); val h1 = ArrayList<String>()
+        val first = device("10.0.0.1", 1, 61598, 61599, s1, h1)
+        first.start()
+        Thread.sleep(1200)
+        val attempts = java.util.concurrent.atomic.AtomicInteger()
+        val lost = java.util.concurrent.atomic.AtomicBoolean(false)
+        val second = LocalOnline("10.0.0.2", InetAddress.getLoopbackAddress(), 2, Log(verbose = false), {},
+            server = { attempts.incrementAndGet(); throw java.net.BindException("taken") }, port = 61599, announcePort = 61598,
+            listenMs = 300, listenJitterMs = 0, onNoServer = { lost.set(true) }).also { running += it }
+        assertEquals("10.0.0.1", second.start())
+        first.stop()
+        Thread.sleep(LocalOnline.LOST_MS + 3000)
+        assertTrue(lost.get(), "told there is no server")
+        assertTrue(attempts.get() <= 2, "retries backed off: ${attempts.get()} attempts")
+    }
 }

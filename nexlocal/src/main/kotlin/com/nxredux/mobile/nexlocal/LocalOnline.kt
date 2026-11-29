@@ -64,6 +64,8 @@ class LocalOnline(
     private val listenJitterMs: Long = 1000,
     private val idleMs: Long = 2 * 60_000L,
     private val onIdle: () -> Unit = {},
+    /** Serving failed (a port taken) with no other device serving: the game has no server until a retry works. */
+    private val onNoServer: () -> Unit = {},
     /** A steady clock: a wall-clock change (network time) must not end a server's idle time or skew the election. */
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
@@ -158,11 +160,10 @@ class LocalOnline(
                     serving?.stop(); serving = null
                     follow(best.address)
                 }
-                mine == null && best == null && host != null -> {
-                    log.i("online", "$host stopped serving: serving here")
+                mine == null && best == null && t - serveFailedAt >= RETRY_MS -> {
+                    if (host != null) log.i("online", "$host stopped serving: serving here")
                     serve()
                 }
-                mine == null && best == null && t - serveFailedAt >= RETRY_MS -> serve()
                 mine == null && best != null && best.address != host -> follow(best.address)
             }
         }
@@ -205,7 +206,7 @@ class LocalOnline(
         serving = runCatching { server(self) }.onFailure { log.e("online", "the server did not start: ${it.message}") }.getOrNull()
         if (serving == null) {
             serveFailedAt = startedAt
-            if (host == self) host = null
+            if (host != null) { host = null; onNoServer() }
             return
         }
         if (!running) { serving?.stop(); serving = null; return }   // a stop came while it started

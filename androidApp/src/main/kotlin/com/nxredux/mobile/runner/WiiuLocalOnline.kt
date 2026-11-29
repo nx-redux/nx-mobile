@@ -79,7 +79,7 @@ internal class WiiuLocalOnline private constructor(private val context: Context,
         lock = runCatching { wifi?.createMulticastLock("nx-wiiu-online")?.apply { setReferenceCounted(false); acquire() } }.getOrNull()
         wifiLock = runCatching { lowLatencyWifiLock(context, "nx-wiiu-online")?.apply { setReferenceCounted(false); acquire() } }.getOrNull()
         val started = runCatching {
-            val o = LocalOnline(self, broadcast, pid.toLong(), log, onHost = { write(it) }, onIdle = ::idle,
+            val o = LocalOnline(self, broadcast, pid.toLong(), log, onHost = { write(it) }, onIdle = ::idle, onNoServer = { write(null, noServer = true) },
                 server = { host -> LocalOnline.Serving.of(GameServerConfig.forTitle(title, host)!!, log) })
             online = o
             o.start()
