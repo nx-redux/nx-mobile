@@ -1691,7 +1691,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                         netplaySession, vulkanOnly = switch?.vulkanOnly == true,
                     )
                     val gamePath = host.activity.intent.getStringExtra(EXTRA_GAME_PATH)
-                    if (driver != null && gamePath != null && GpuDriverChoice.blamesDriver(next, driver.id)) {
+                    if (gamePath != null && driver != null && GpuDriverChoice.blamesDriver(next, driver.id, vulkanOnly = switch?.vulkanOnly == true)) {
                         host.settings.gpuDriverCrashes = GpuDriverCrash.record(host.settings.gpuDriverCrashes, gamePath, driver.id)
                     }
                     when (next) {

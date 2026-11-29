@@ -132,5 +132,7 @@ class GpuDriverChoiceTest {
         assertFalse(GpuDriverChoice.blamesDriver(GpuDriverChoice.Next.GLES_RECORD, null))
         assertFalse(GpuDriverChoice.blamesDriver(GpuDriverChoice.Next.FAIL_MESSAGE, "d1"))
         assertFalse(GpuDriverChoice.blamesDriver(GpuDriverChoice.Next.SHOW_ERROR, "d1"))
+        // A Vulkan-only core (Wii U) may have no other way to run the game: one failure does not take its driver away.
+        assertFalse(GpuDriverChoice.blamesDriver(GpuDriverChoice.Next.SYSTEM_DRIVER, "d1", vulkanOnly = true))
     }
 }

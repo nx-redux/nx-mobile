@@ -1447,8 +1447,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
 
     /**
      * The custom GPU driver ([launchedDriver]) could not start: as [relaunchOnGles], but the new screen runs Vulkan on the
-     * system driver ([EXTRA_FORCE_SYSTEM_DRIVER]); nothing is recorded, and the driver is not blamed for a crash. If that
-     * fails too, the relaunch after it goes to OpenGL ES ([GpuDriverChoice.afterStartFailure]).
+     * system driver ([EXTRA_FORCE_SYSTEM_DRIVER]). The caller has recorded the driver for the game, except on a Vulkan-only
+     * core ([GpuDriverChoice.blamesDriver]); the core is not recorded. If that fails too, the relaunch after it goes to
+     * OpenGL ES ([GpuDriverChoice.afterStartFailure]).
      */
     private fun relaunchOnSystemDriver() {
         if (isFinishing || relaunching || failShown) return
