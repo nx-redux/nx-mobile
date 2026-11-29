@@ -249,6 +249,7 @@ internal interface LaunchHost : GameScreenHost {
     fun publishCheats()
     fun applyCheats(view: GLRetroView)
     fun applyPatches(view: GLRetroView)
+    fun applyPatch(view: GLRetroView, name: String, on: Boolean)
     suspend fun refreshPatchList()
     suspend fun readDolphinBuiltIn(): String?
     suspend fun refreshDolphinCheats()
@@ -511,9 +512,6 @@ internal class LaunchPipeline(private val host: LaunchHost) {
         broadcasts = runCatching { wifi?.createMulticastLock("nx-3ds-wireless")?.apply { setReferenceCounted(false); acquire() } }.getOrNull()
     }
     companion object {
-        /** The core's patch list: looked for every 2 s for 2 minutes after the first frame (a slow disc boot included). */
-        private const val PATCH_LIST_POLL_MS = 2_000L
-        private const val PATCH_LIST_TRIES = 60
         /** Cores that send a video view map (our core patches add it). */
         private val VIDEO_VIEW_CORES = setOf("melondsds", "azahar")
         private const val KEY_FCEUMM_TURBO_SINCE = "fceumm_turbo_since"
@@ -1570,13 +1568,12 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             refreshDolphinCheats()
             if (cheatSet.hasEnabled()) applyCheats(view)
             if (patchesSupported) {
-                // The core lists the patches once the game's own code starts, seconds after a cold boot's BIOS; the
-                // second-screen panel shows the tab all along, so it is not left waiting for the menu to open.
+                // The core lists the patches once the game's own code starts (seconds after a cold boot's BIOS, minutes
+                // on a slow disc) and lists them again for another disc; the second-screen panel shows the tab all along.
                 lifecycleScope.launch {
-                    repeat(PATCH_LIST_TRIES) {
+                    while (true) {
                         refreshPatchList()
-                        if (patchSet.groups != null) return@launch
-                        delay(PATCH_LIST_POLL_MS)
+                        delay(Ps2Patches.pollDelayMs(listed = patchSet.groups != null))
                     }
                 }
             }

@@ -587,6 +587,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         private set
     override var patchSet: Ps2PatchSet = Ps2PatchSet.EMPTY   // toggles live here until Save Changes
     private var patchListPath: String? = null   // the core's list of the game's patch groups (Ps2Patches.listPath)
+    private var patchListStamp = 0L   // that file's last-modified time when it was last read (main thread)
 
     // ---- netplay (Wi-Fi lockstep, see the "netplay" block) ----
     private val gameNetplay = GameNetplay(this)
@@ -1987,13 +1988,16 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     }
 
     override suspend fun refreshPatchList() {
-        if (patchSet.groups != null) return
         val path = patchListPath ?: return
-        val groups = withContext(Dispatchers.IO) {
-            runCatching { File(path).takeIf { it.isFile }?.readText() }.getOrNull()?.let(Ps2Patches::parse)
-        } ?: return
+        val (stamp, list) = withContext(Dispatchers.IO) {
+            val file = File(path)
+            val stamp = if (file.isFile) file.lastModified() else 0L
+            stamp to if (stamp == 0L || stamp == patchListStamp) null else runCatching { file.readText() }.getOrNull()?.let(Ps2Patches::parseList)
+        }
+        if (list == null) return
+        patchListStamp = stamp
         val before = patchSet
-        patchSet = patchSet.withGroups(groups)
+        patchSet = patchSet.withList(list)
         publishPatches()
         if (gameReady && Ps2PatchSet.resendAfterList(before, patchSet)) retroView?.let(::applyPatches)
     }
@@ -2001,6 +2005,13 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     private fun publishPatches() {
         withMenu { it.setPatches(patchSet) }
         dual.refreshDualPanel()
+    }
+
+    override fun applyPatch(view: GLRetroView, name: String, on: Boolean) {
+        val code = Ps2Patches.code(name)
+        view.queueEvent {
+            runCatching { view.setCheat(0, on, code, useEmulationThread = false) }.onFailure { NxLog.w(TAG_LOG, "applying a patch failed", it) }
+        }
     }
 
     override fun onStateLoaded() {
@@ -2729,6 +2740,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         override fun publishCheats() = game.publishCheats()
         override fun applyCheats(view: GLRetroView) = game.applyCheats(view)
         override fun applyPatches(view: GLRetroView) = game.applyPatches(view)
+        override fun applyPatch(view: GLRetroView, name: String, on: Boolean) = game.applyPatch(view, name, on)
         override suspend fun refreshPatchList() = game.refreshPatchList()
         override suspend fun readDolphinBuiltIn() = game.readDolphinBuiltIn()
         override suspend fun refreshDolphinCheats() = game.refreshDolphinCheats()

@@ -20,7 +20,7 @@ Fixed in this branch (patches/armsx2/0013), checked on the Nova: on OpenGL a wid
 the core's fixed 640x448 frame, about 7% too tall. The canvas now follows the aspect as on Vulkan (1593x896 shown at
 1280x720, at the internal resolution; GoW2 58 fps), back to 4:3 when turned off, and a resume settles at 16:9.
 
-Known limits: every switch sends the whole set again (once-on-enable lines of the other groups rerun); the list is read once a launch (an `.m3u` disc change keeps the first disc's list); a boot over 2 minutes leaves the dual-screen panel on "Loading" until the menu opens.
+Fixed after the merge: a switch sends its one group; the list file is watched all session (another disc, a slow boot).
 
 ## PSP ad hoc over the USB cable
 

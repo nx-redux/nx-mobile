@@ -6,6 +6,9 @@ import com.nxredux.mobile.options.FrontendOptions
 /** A named group in the running PS2 game's patch files. [bootOnly]: some of its lines only apply when the game boots. */
 data class Ps2PatchGroup(val name: String, val bootOnly: Boolean)
 
+/** The core's list file: the running game's [crc] and its [groups]. */
+data class Ps2PatchList(val crc: String, val groups: List<Ps2PatchGroup>)
+
 /**
  * The PS2 Patches tab's data. The core lists the game's named patch groups in [LIST_FILE] beside the game's memory card
  * once it knows the game's CRC (cores/patches/armsx2/0012) and takes `patch:<name>` codes through the cheat calls.
@@ -27,17 +30,29 @@ object Ps2Patches {
     /** A save's running values without the retired options: their stored lines stay as written ([initialEnabled]'s default). */
     fun withoutRetired(running: List<Pair<String, String>>): List<Pair<String, String>> = running.filter { it.first !in RETIRED_OPTIONS }
 
-    /** The groups in a list file, or null when it is not one (the core writes the `crc=` line first, groups or not). */
-    fun parse(text: String): List<Ps2PatchGroup>? {
+    /** A list file, or null when it is not one (the core writes the `crc=` line first, groups or not). */
+    fun parseList(text: String): Ps2PatchList? {
         val lines = text.lines()
-        if (lines.firstOrNull()?.startsWith("crc=") != true) return null
-        return lines.drop(1).mapNotNull { line ->
+        val crc = lines.firstOrNull()?.takeIf { it.startsWith("crc=") }?.removePrefix("crc=")?.trim() ?: return null
+        return Ps2PatchList(crc, lines.drop(1).mapNotNull { line ->
             val tab = line.indexOf('\t')
             if (tab < 0) return@mapNotNull null
             val name = line.substring(tab + 1)
             if (name.isEmpty()) null else Ps2PatchGroup(name, bootOnly = line.substring(0, tab) == "boot")
-        }
+        })
     }
+
+    /** The groups in a list file ([parseList]). */
+    fun parse(text: String): List<Ps2PatchGroup>? = parseList(text)?.groups
+
+    /** What turns one group on or off in the core: the switch sends this alone, so no other group's lines run again. */
+    fun code(name: String): String = CODE_PREFIX + name
+
+    /**
+     * How long until the list file is looked at again. It is watched all session: the first list comes once the game's
+     * own code starts (minutes on a slow disc boot), and a disc change or a second program rewrites it.
+     */
+    fun pollDelayMs(listed: Boolean): Long = if (listed) 5_000L else 2_000L
 
     /**
      * The game's saved choice; without one, the retired Widescreen / No-Interlacing options' stored values
@@ -65,14 +80,25 @@ object Ps2Patches {
 
 /**
  * The running game's patch switches. [groups]: null until the core has listed them. [sessionOn]: on at some point since
- * the last boot, so its writes may still be in memory. [bootPending]: boot-only groups turned on since then.
+ * the last boot, so its writes may still be in memory. [bootPending]: boot-only groups turned on since then. [crc]: the
+ * listed game's.
  */
 data class Ps2PatchSet(
     val groups: List<Ps2PatchGroup>?,
     val enabled: Set<String>,
     val sessionOn: Set<String>,
     val bootPending: Set<String>,
+    val crc: String? = null,
 ) {
+    /**
+     * The core's [list]. Another game than the one listed (a disc change, a second program) booted with what is on: its
+     * notes start over, and the names it shares stay on.
+     */
+    fun withList(list: Ps2PatchList): Ps2PatchSet {
+        val booted = groups != null && crc != null && list.crc != crc
+        return (if (booted) copy(sessionOn = enabled, bootPending = emptySet()) else this).withGroups(list.groups).copy(crc = list.crc)
+    }
+
     /** Saved names come back normalised ([CheatSet.normalise]): they are matched to the listed names that way. */
     fun withGroups(groups: List<Ps2PatchGroup>): Ps2PatchSet {
         val listed = groups.associateBy { CheatSet.normalise(it.name) }
@@ -103,7 +129,7 @@ data class Ps2PatchSet(
     /** What the core receives; before the list is known, every enabled name (the core ignores names it does not have). */
     fun codes(): List<String> {
         val listed = groups?.map { it.name }?.toSet()
-        return enabled.filter { listed == null || it in listed }.sorted().map { Ps2Patches.CODE_PREFIX + it }
+        return enabled.filter { listed == null || it in listed }.sorted().map(Ps2Patches::code)
     }
 
     fun savedKeys(): List<String> = enabled.map(CheatSet::normalise).sorted()
