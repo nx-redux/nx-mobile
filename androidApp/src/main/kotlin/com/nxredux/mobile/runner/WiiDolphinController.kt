@@ -100,9 +100,9 @@ internal class WiiDolphinController(
     var launchShape: DolphinPatches.WiiLaunchShape? = null
         private set
 
-    /** The saved rows now want 16:9 ([wide]) or not: what the next fresh start gets. */
-    fun rowsSaved(wide: Boolean) {
-        launchShape = launchShape?.saved(wide)
+    /** The saved rows changed: what the next fresh start reads. */
+    fun rowsSaved(rows: DolphinPatches.SavedRows) {
+        launchShape = launchShape?.saved(rows)
     }
 
     /** The shape the pointer geometry is set for: the launch's, then the game's own ([followShape]). */
@@ -281,16 +281,17 @@ internal class WiiDolphinController(
     /**
      * Display → Wii Screen for a Wii game: Dolphin's widescreen system setting, chosen from the orientation the
      * game starts in and the screen's shape (games read it once at boot), and the touch pointer's geometry for that
-     * shape. Empty for any other console. [patchWide]: a saved widescreen patch wants 16:9 whatever Wii Screen says.
+     * shape. Empty for any other console. [saved]: a saved widescreen row wants 16:9 whatever Wii Screen says.
      */
-    fun screenOption(patchWide: Boolean): Map<String, String> {
+    fun screenOption(saved: DolphinPatches.SavedRows): Map<String, String> {
         if (!WiiOptions.appliesTo(host.gameTag) || gameCube) return emptyMap()
         val portrait = host.activity.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
         val m = host.activity.resources.displayMetrics
         val screenAspect = maxOf(m.widthPixels, m.heightPixels).toFloat() / minOf(m.widthPixels, m.heightPixels).coerceAtLeast(1)
+        val patchWide = DolphinPatches.savedWide(saved.patches, saved.cheats)
         val settingWide = WiiScreen.settingWide(host.frontendValues[WiiOptions.SCREEN], portrait, screenAspect)
         val wide = WiiScreen.widescreen(host.frontendValues[WiiOptions.SCREEN], portrait, screenAspect, patchWide)
-        launchShape = DolphinPatches.WiiLaunchShape(settingWide, patchWide)
+        launchShape = DolphinPatches.WiiLaunchShape(settingWide, patchWide, saved)
         launchWide = wide
         pointerWide = wide
         return mapOf(WiiScreen.CORE_KEY to WiiScreen.coreValue(wide)) + pointerOptions(wide)

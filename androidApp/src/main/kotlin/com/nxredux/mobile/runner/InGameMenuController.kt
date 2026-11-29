@@ -727,8 +727,9 @@ internal class InGameMenuController(
                         if (game) listOf(FrontendOptions.CHEATS to CheatSet.encode(host.cheatSet.enabledKeys())) else emptyList()
                     // Null while Dolphin's list is not read yet: the stored line stays.
                     val patchValues = host.patchSet.savedKeys()?.takeIf { game && host.patchesSupported }?.let { listOf(FrontendOptions.PATCHES to CheatSet.encode(it)) }.orEmpty()
-                    // What a fresh start will read; before Dolphin's list the stored line stays, and the set's names are still that line's.
-                    savedRows = if (game) (host.patchSet.savedKeys() ?: host.patchSet.enabled.toList()) to host.cheatSet.enabledKeys() else null to null
+                    // What a fresh start will read; before Dolphin's list the stored line stays, and the set still holds that line's names.
+                    val patchLine = host.patchSet.savedKeys() ?: (host.patchSet.enabled.toList() + host.patchSet.savedOff.map { Ps2PatchSet.OFF_PREFIX + it })
+                    savedRows = if (game) patchLine to host.cheatSet.enabledKeys() else null to null
                     val dropShortcuts = Shortcuts.droppedOnSave(overrides)
                     withContext(Dispatchers.IO) {
                         runCatching {
@@ -822,7 +823,7 @@ internal class InGameMenuController(
     /** The Patches tab's notes follow what a fresh start will read, in the menu's panel and the dual-screen one. */
     private fun rowsSaved(saved: Pair<List<String>?, List<String>?>) {
         host.patchRowsSaved(saved.first, saved.second)
-        menuModel?.let { it.launchNotes = host.launchNotes; it.setPatches(host.patchSet) }
+        menuModel?.let { it.launchNotes = host.launchNotes; it.setPatches(host.patchSet); menuState.value = it.state }
         dual.refreshDualPanel()
     }
 

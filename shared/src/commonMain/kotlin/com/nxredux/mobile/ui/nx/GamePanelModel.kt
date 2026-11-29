@@ -403,11 +403,12 @@ object GamePanelModel {
      */
     fun patchTabRows(set: Ps2PatchSet, entries: List<CheatEntry>, dolphin: Boolean, launch: DolphinPatches.LaunchNotes?): List<PatchRow> {
         val codes = patchCodes(entries, dolphin)
-        val nowWide = launch != null && DolphinPatches.wantsWide(set, codes.map { it.value })
+        val notes = (launch as? DolphinPatches.WiiLaunchShape)?.withDefaults(set.defaults) ?: launch
+        val nowWide = notes != null && DolphinPatches.wantsWide(set, codes.map { it.value })
         return set.groups.orEmpty().map { g ->
             val on = set.isOn(g.name)
-            PatchRow(g.name, set.note(g.name).ifEmpty { launch?.groupNote(g.name, on, nowWide).orEmpty() }, on)
-        } + codes.map { (i, e) -> PatchRow(e.desc, launch?.codeNote(i, e.desc, e.enabled, nowWide).orEmpty(), e.enabled) }
+            PatchRow(g.name, set.note(g.name).ifEmpty { notes?.groupNote(g.name, on, nowWide).orEmpty() }, on)
+        } + codes.map { (i, e) -> PatchRow(e.desc, notes?.codeNote(i, e.desc, e.enabled, nowWide).orEmpty(), e.enabled) }
     }
 
     /**

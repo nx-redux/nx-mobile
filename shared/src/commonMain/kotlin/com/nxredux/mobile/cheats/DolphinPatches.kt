@@ -34,10 +34,17 @@ object DolphinPatches {
 
     /**
      * [launchWide] of the saved lines as a fresh start reads them: [savedPatches] as [Ps2PatchSet.savedKeys] writes them
-     * (a saved "off" never widens), [savedCheats] as [CheatSet.savedFrom] gives them.
+     * (a saved "off" never widens), [savedCheats] as [CheatSet.savedFrom] gives them. Those lines are changes from the
+     * list's [defaults], which the core turns on by itself, so a default-on patch counts unless saved off.
      */
-    fun savedWide(savedPatches: List<String>?, savedCheats: List<String>?): Boolean =
-        launchWide(Ps2PatchSet.dolphin(savedPatches).enabled, savedCheats)
+    fun savedWide(savedPatches: List<String>?, savedCheats: List<String>?, defaults: Set<String> = emptySet()): Boolean {
+        val saved = Ps2PatchSet.dolphin(savedPatches)
+        val off = saved.savedOff.map(CheatSet::normalise).toSet()
+        return launchWide(saved.enabled + defaults.filter { CheatSet.normalise(it) !in off }, savedCheats)
+    }
+
+    /** The saved patch and cheat lines a fresh start reads ([savedWide]); null where none is saved. */
+    data class SavedRows(val patches: List<String>? = null, val cheats: List<String>? = null)
 
     /**
      * The core's list says each patch's state as the core has it, so it needs an answer only where the wanted state
@@ -48,10 +55,17 @@ object DolphinPatches {
     /**
      * A Wii game's shape at launch: what Wii Screen chose ([settingWide]) and whether a saved widescreen row added 16:9
      * ([patchWide]). The game reads it only at boot, so a widescreen row that would change the next start's shape says so.
-     * A fresh start reads only the saved rows ([savedWide]: theirs as last saved), so rows that differ from them say a
+     * A fresh start reads only the [saved] rows, on top of the list's [defaults], so rows that differ from them say a
      * save is needed first, a switched-back row included.
      */
-    data class WiiLaunchShape(val settingWide: Boolean, val patchWide: Boolean, val savedWide: Boolean = patchWide) : LaunchNotes {
+    data class WiiLaunchShape(
+        val settingWide: Boolean,
+        val patchWide: Boolean,
+        val saved: SavedRows = SavedRows(),
+        val defaults: Set<String> = emptySet(),
+    ) : LaunchNotes {
+        private val savedWide: Boolean get() = savedWide(saved.patches, saved.cheats, defaults)
+
         fun note(name: String, nowWide: Boolean): String = when {
             !isWidescreen(name) || settingWide -> ""
             nowWide != savedWide -> SAVE_THEN_FRESH_NOTE
@@ -59,7 +73,10 @@ object DolphinPatches {
             else -> ""
         }
 
-        fun saved(wide: Boolean): WiiLaunchShape = copy(savedWide = wide)
+        fun saved(rows: SavedRows): WiiLaunchShape = copy(saved = rows)
+
+        /** The list's default-on names ([Ps2PatchSet.defaults]), known once the core has listed them. */
+        fun withDefaults(defaults: Set<String>?): WiiLaunchShape = copy(defaults = defaults.orEmpty())
 
         override fun groupNote(name: String, on: Boolean, nowWide: Boolean): String = note(name, nowWide)
         override fun codeNote(index: Int, desc: String, on: Boolean, nowWide: Boolean): String = note(desc, nowWide)

@@ -1090,9 +1090,13 @@ internal class LaunchPipeline(private val host: LaunchHost) {
         }
     }
 
-    /** A saved widescreen row starts a Wii game 16:9: the game reads its shape only at boot. */
-    private fun wiiPatchWide(): Boolean = host.patchesSupported &&
-        DolphinPatches.launchWide(host.patchSet.enabled, CheatSet.savedFrom(host.storedValues, host.configSource))
+    /**
+     * The saved rows, whose widescreen ones start a Wii game 16:9: the game reads its shape only at boot. Dolphin's
+     * default-on patches are not known before its list, which comes after the boot.
+     */
+    private fun wiiSavedRows(): DolphinPatches.SavedRows =
+        if (!host.patchesSupported) DolphinPatches.SavedRows()
+        else DolphinPatches.SavedRows(Ps2Patches.savedFrom(host.storedValues, host.configSource), CheatSet.savedFrom(host.storedValues, host.configSource))
 
     /**
      * A Dreamcast session copy's system folder, `<copy>/system/`, whose `dc/` already holds the host's console settings
@@ -1225,7 +1229,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                             NxLog.i(TAG_LOG, "N64 hi-res VRAM limit: $limit MB (device ${total / (1024 * 1024)} MB)")
                             mapOf(N64HiresPack.VRAM_KEY to limit)
                         } else emptyMap()
-                        val forced = cfg.netplayPad?.options.orEmpty() + cfg.linkOptions + wii.screenOption(wiiPatchWide()) + nds3dLaunch + res3dAlso + ps2BiosOption + n64Vram + prepared.hleOptions + graphics.forcedOptions +
+                        val forced = cfg.netplayPad?.options.orEmpty() + cfg.linkOptions + wii.screenOption(wiiSavedRows()) + nds3dLaunch + res3dAlso + ps2BiosOption + n64Vram + prepared.hleOptions + graphics.forcedOptions +
                             (if (cfg.dsMenu) DsMenu.FORCED_OPTIONS else emptyMap()) +
                             (if (cfg.n3dsDownloadPlay) N3dsDownloadPlay.FORCED_OPTIONS else emptyMap())
                         variables = withForced(cfg.options, forced).toTypedArray()

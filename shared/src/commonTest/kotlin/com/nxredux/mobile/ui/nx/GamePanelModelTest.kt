@@ -5,6 +5,7 @@ import com.nxredux.mobile.achievements.RaAchievementState
 import com.nxredux.mobile.cheats.CheatEntry
 import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.cheats.Ps2PatchGroup
+import com.nxredux.mobile.cheats.Ps2PatchList
 import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.netplay.NetplayRole
 import com.nxredux.mobile.netplay.NetplaySession
@@ -138,12 +139,19 @@ class GamePanelModelTest {
         val save = DolphinPatches.SAVE_THEN_FRESH_NOTE
         assertEquals(listOf(save, "", "", save), rows.map { it.note })
         // Saved for game: the fresh start now applies it.
-        val saved = GamePanelModel.patchTabRows(set, listOf(health, fps, wide), dolphin = true, launch = shape.saved(wide = true))
+        val saved = GamePanelModel.patchTabRows(set, listOf(health, fps, wide), dolphin = true, launch = shape.saved(DolphinPatches.SavedRows(patches = listOf("Widescreen"))))
         assertEquals(listOf(DolphinPatches.FRESH_START_NOTE, "", "", DolphinPatches.FRESH_START_NOTE), saved.map { it.note })
         // Switched back to the launch shape: no note.
         val back = GamePanelModel.patchTabRows(set, listOf(health, fps, wide.copy(enabled = false)), dolphin = true, launch = shape)
         assertEquals(listOf("", "", "", ""), back.map { it.note })
         assertEquals(listOf("", "", "", ""), GamePanelModel.patchTabRows(set, listOf(health, fps, wide), dolphin = true, launch = null).map { it.note })
+    }
+
+    @Test fun a_wii_default_on_widescreen_patch_left_on_says_nothing() {
+        val list = Ps2PatchList("R-0", listOf(Ps2PatchGroup("16:9 Fix", bootOnly = false, defaultOn = true)))
+        val set = Ps2PatchSet.dolphin(null).withList(list)
+        val shape = DolphinPatches.WiiLaunchShape(settingWide = false, patchWide = true)
+        assertEquals(listOf(""), GamePanelModel.patchTabRows(set, emptyList(), dolphin = true, launch = shape).map { it.note })
     }
 
     @Test fun gamecube_widescreen_rows_switched_this_session_wait_for_the_next_area() {
