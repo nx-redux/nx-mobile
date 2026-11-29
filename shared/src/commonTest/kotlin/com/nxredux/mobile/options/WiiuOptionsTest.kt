@@ -20,7 +20,7 @@ class WiiuOptionsTest {
         assertEquals("nx_wiiu_big_screen", BIG_SCREEN)
         assertEquals(listOf(LAYOUT_PORTRAIT, LAYOUT_PORTRAIT_CONTROLLER, LAYOUT_LANDSCAPE, BIG_SCREEN), WiiuOptions.table.map { it.key })
         assertEquals(
-            mapOf(LAYOUT_PORTRAIT to "single", LAYOUT_PORTRAIT_CONTROLLER to "single", LAYOUT_LANDSCAPE to "single", BIG_SCREEN to "top"),
+            mapOf(LAYOUT_PORTRAIT to "single", LAYOUT_PORTRAIT_CONTROLLER to "single", LAYOUT_LANDSCAPE to "single", BIG_SCREEN to "bottom"),
             WiiuOptions.table.associate { it.key to it.default },
         )
         val layouts = listOf("large", "stacked", "single", "pip", "side-by-side")
@@ -107,14 +107,27 @@ class WiiuOptionsTest {
     }
 
     @Test fun settings_read_the_big_screen() {
-        assertEquals(NdsScreen.TOP, WiiuOptions.settings(emptyMap()).big)
-        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(mapOf(BIG_SCREEN to "bottom")).big)
+        // until picked: the GamePad on one display (it takes touches), the TV with a second display
+        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(emptyMap()).big)
+        assertEquals(NdsScreen.TOP, WiiuOptions.settings(emptyMap(), secondDisplay = true).big)
+        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(mapOf(BIG_SCREEN to "bottom"), secondDisplay = true).big)
+        assertEquals(NdsScreen.TOP, WiiuOptions.settings(mapOf(BIG_SCREEN to "top")).big)
         // the DS keys are not the Wii U's
-        assertEquals(NdsScreen.TOP, WiiuOptions.settings(mapOf(NdsOptions.BIG_SCREEN to "bottom")).big)
+        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(mapOf(NdsOptions.BIG_SCREEN to "top")).big)
+    }
+
+    @Test fun big_screen_unpicked_is_left_out_so_a_second_display_gets_the_tv() {
+        // as the app resolves a game's values: an unpicked Big Screen is not filled in with the row's default
+        val resolved = FrontendOptions.fromConfig(emptyMap(), "WIIU")
+        assertFalse(BIG_SCREEN in resolved)
+        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(resolved).big)
+        assertEquals(NdsScreen.TOP, WiiuOptions.settings(resolved, secondDisplay = true).big)
+        assertEquals("top", FrontendOptions.fromConfig(mapOf(BIG_SCREEN to "top"), "WIIU")[BIG_SCREEN])
     }
 
     @Test fun swap_flips_the_big_screen() {
-        assertEquals(BIG_SCREEN to "bottom", WiiuOptions.swapBigScreen(emptyMap()))
+        assertEquals(BIG_SCREEN to "top", WiiuOptions.swapBigScreen(emptyMap()))
+        assertEquals(BIG_SCREEN to "bottom", WiiuOptions.swapBigScreen(emptyMap(), secondDisplay = true))
         assertEquals(BIG_SCREEN to "top", WiiuOptions.swapBigScreen(mapOf(BIG_SCREEN to "bottom")))
         assertEquals("GamePad", NdsOptions.valueLabel(BIG_SCREEN, "bottom"))
     }
@@ -191,5 +204,13 @@ class WiiuOptionsTest {
         assertEquals(setOf(LAYOUT_PORTRAIT), WiiuOptions.lockedLayoutRows(true, ScreenClass.REGULAR_PHONE))
         for (screen in listOf(ScreenClass.STUBBY_PHONE, ScreenClass.WIDE_TABLET, ScreenClass.NEAR_SQUARE_TABLET))
             assertEquals(setOf(LAYOUT_PORTRAIT, LAYOUT_LANDSCAPE), WiiuOptions.lockedLayoutRows(true, screen), "$screen")
+    }
+
+    @Test fun localOnlineIsOffUntilTurnedOnAndListedUnderMultiplayer() {
+        assertEquals("off", WiiuOptions.localOnlineRow.default)
+        assertEquals(false, WiiuOptions.localOnline(emptyMap()))
+        assertEquals(true, WiiuOptions.localOnline(mapOf(WiiuOptions.LOCAL_ONLINE to "on")))
+        assertTrue(WiiuOptions.localOnlineRow in ConsoleSettings.tableFor("WIIU"))
+        assertEquals(OptionGroup.MULTIPLAYER, OptionGroup.of(WiiuOptions.LOCAL_ONLINE))
     }
 }

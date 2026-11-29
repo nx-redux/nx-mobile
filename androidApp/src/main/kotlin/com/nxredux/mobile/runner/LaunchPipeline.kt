@@ -116,6 +116,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
@@ -274,6 +275,10 @@ internal class LaunchPipeline(private val host: LaunchHost) {
      * route from launch, a DS or 3DS game on the automatic route only while its wireless is on ([dsWirelessChanged]).
      */
     private var broadcasts: WifiManager.MulticastLock? = null
+    /** A Wii U game's local online (the server, or the device it plays on), for the session. */
+    private var wiiuOnline: WiiuLocalOnline? = null
+    /** Set by onDestroy: a Wii U election that ends after it stops at once. */
+    private var destroyed = false
     /** Held while a DS, 3DS or PSP game is in a room outside a session ([dsRoomChanged]; a session's is [GameNetplay]'s). */
     private var dsWifi: WifiManager.WifiLock? = null
     /**
@@ -891,6 +896,13 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             withContext(Dispatchers.IO) { BiosImport.sync(host.activity, cfg.home, BiosFolders.forTag(cfg.tag), biosDir, biosNames) }
             if (cfg.descriptor?.id == "cemu") {
                 withContext(Dispatchers.IO) { GraphicPacksImport.sync(File(biosDir, "customGraphicPacks")) }
+                // Before the core starts: the file Cemu reads, and the watch for the game going online.
+                // Not cancellable as a whole: an inner withContext that changes dispatcher drops its result on a
+                // cancellation, so a back-out mid-prepare would lose the watcher it started.
+                withContext(NonCancellable) {
+                    val online = withContext(Dispatchers.IO) { WiiuLocalOnline.prepare(host.activity, biosDir, WiiuOptions.localOnline(frontendValues)) }
+                    if (destroyed) online?.stop() else wiiuOnline = online
+                }
             }
             // An archive is unpacked into the cache first; the core gets the inner file by real path, and everything keyed by
             // romFileName (config, cheats, thumbnails; saves and states unless Use extracted file name is on) keeps the archive
@@ -1691,6 +1703,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
 
     /** onDestroy: the RomCache holds this game took go, and one taken later (an unpack or copy that outlived the screen) at once. */
     fun onDestroy() {
+        destroyed = true
+        wiiuOnline?.let { o -> wiiuOnline = null; Thread { o.stop() }.start() }
         resumeCover?.remove()   // a quit before the resumed frame: nothing of it stays on either display
         resumeCover = null
         unwatchWifi()

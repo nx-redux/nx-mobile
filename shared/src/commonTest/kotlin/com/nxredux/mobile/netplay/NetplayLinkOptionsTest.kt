@@ -122,7 +122,8 @@ class NetplayLinkOptionsTest {
             mapOf("nx_3ds_link" to "standby", "nx_3ds_link_name" to "KotakNova-0042", "nx_3ds_link_port" to "24872"),
             NetplayLinkOptions.forSolo("azahar", "KotakNova-0042", localWireless = false),
         )
-        assertEquals(true, com.nxredux.mobile.options.N3dsOptions.localWireless(emptyMap()))
+        assertEquals(false, com.nxredux.mobile.options.N3dsOptions.localWireless(emptyMap()), "off until turned on")
+        assertEquals(true, com.nxredux.mobile.options.N3dsOptions.localWireless(mapOf("nx_3ds_local_wireless" to "on")))
         assertEquals(false, com.nxredux.mobile.options.N3dsOptions.localWireless(mapOf("nx_3ds_local_wireless" to "off")))
         assertEquals(mapOf("mgba_link_mode" to "cable"), NetplayLinkOptions.forSolo("mgba", "x"))
     }
@@ -168,11 +169,12 @@ class NetplayLinkOptionsTest {
         assertFalse(NetplaySession(NetplayRole.HOST, "1.2.3.4", "melondsds", "melondsds").locksOptions)
     }
 
-    @Test fun the_ds_local_wireless_row_defaults_on() {
+    @Test fun the_ds_local_wireless_row_defaults_off() {
         val row = com.nxredux.mobile.options.NdsOptions.localWirelessRow
         assertEquals("nx_nds_local_wireless", row.key)
-        assertEquals("on", row.default)
-        assertEquals(true, com.nxredux.mobile.options.NdsOptions.localWireless(emptyMap()))
+        assertEquals("off", row.default)
+        assertEquals(false, com.nxredux.mobile.options.NdsOptions.localWireless(emptyMap()))
+        assertEquals(true, com.nxredux.mobile.options.NdsOptions.localWireless(mapOf(com.nxredux.mobile.options.NdsOptions.LOCAL_WIRELESS to "on")))
         assertEquals(false, com.nxredux.mobile.options.NdsOptions.localWireless(mapOf(com.nxredux.mobile.options.NdsOptions.LOCAL_WIRELESS to "off")))
         assertTrue(row in com.nxredux.mobile.options.ConsoleSettings.tableFor("NDS"))
     }

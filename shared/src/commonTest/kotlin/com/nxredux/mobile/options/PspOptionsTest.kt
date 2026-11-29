@@ -6,8 +6,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PspOptionsTest {
-    @Test fun local_wireless_is_on_unless_turned_off() {
-        assertTrue(PspOptions.localWireless(emptyMap()))
+    @Test fun local_wireless_is_off_until_turned_on() {
+        assertEquals("off", PspOptions.localWirelessRow.default)
+        assertFalse(PspOptions.localWireless(emptyMap()))
         assertTrue(PspOptions.localWireless(mapOf(PspOptions.LOCAL_WIRELESS to "on")))
         assertFalse(PspOptions.localWireless(mapOf(PspOptions.LOCAL_WIRELESS to "off")))
     }

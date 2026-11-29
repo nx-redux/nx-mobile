@@ -2,18 +2,16 @@ diff --git a/src/libretro/CemuLibretro.cpp b/src/libretro/CemuLibretro.cpp
 index 1bc2ab5..a5a736d 100644
 --- a/src/libretro/CemuLibretro.cpp
 +++ b/src/libretro/CemuLibretro.cpp
-@@ -5430,9 +5430,38 @@ static void libretro_frame_gate_rearm()
+@@ -5430,9 +5430,36 @@ static void libretro_frame_gate_rearm()
  	s_gate_cv.notify_all();
  }
  
 +// Console system files the player dumped and placed in Bios/WIIU/ (the frontend copies them into the user data path):
-+// the Mii resources (title 0005001b-10056000), which Wii U games draw Miis with, and the shared fonts
-+// (0005001b-10042400). They are read from the MLC, so each is copied there when missing or of another size.
++// the shared fonts (title 0005001b-10042400). They are read from the MLC, so each is copied there when missing or of
++// another size. Not the Mii resources (0005001b-10056000): with them games draw the player's Mii as a red square.
 +static void libretro_take_system_files()
 +{
 +	static const struct { const char* name; const char* title; } files[] = {
-+		{"FFLResHigh.dat", "10056000"}, {"FFLResHighLG.dat", "10056000"},
-+		{"FFLResMiddle.dat", "10056000"}, {"FFLResMiddleLG.dat", "10056000"},
 +		{"CafeStd.ttf", "10042400"}, {"CafeCn.ttf", "10042400"}, {"CafeKr.ttf", "10042400"}, {"CafeTw.ttf", "10042400"},
 +	};
 +	for (const auto& f : files)

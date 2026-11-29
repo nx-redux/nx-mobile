@@ -108,6 +108,7 @@ import com.nxredux.mobile.options.FrontendSettings
 import com.nxredux.mobile.options.N3dsOptions
 import com.nxredux.mobile.options.WiiOptions
 import com.nxredux.mobile.options.WiiuOptions
+import com.nxredux.mobile.options.PspOptions
 import com.nxredux.mobile.options.NdsOptions
 import com.nxredux.mobile.options.NdsScreen
 import com.nxredux.mobile.options.NdsView
@@ -1717,6 +1718,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
 
     /** On a DS, 3DS or Wii U game where SELECT + Left / Right changes the layout: the tip saying so, until hidden from its button ([LayoutTip]). */
     private fun offerLayoutTip() {
+        if (PspOptions.appliesTo(gameTag)) return offerPspTip()
         val wiiu = WiiuOptions.appliesTo(gameTag)
         val tipConsole = if (wiiu) DsKind.WIIU else if (isN3ds) DsKind.N3DS else DsKind.DS
         if (!LayoutTip.due((isN3ds || isNds || wiiu) && !netplayLocks, padLayout.skinShown, input.skinLayouts, LayoutTip.hidden(tipConsole, settings.layoutTipHidden, settings.layoutTipHidden3ds, settings.layoutTipHiddenWiiu))) return
@@ -1729,6 +1731,12 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
             }
         }
     }
+    /** On a PSP game: where its Local Wireless is turned on, until hidden from its button. */
+    private fun offerPspTip() {
+        if (netplayLocks || settings.multiplayerTipHiddenPsp) return
+        input.showNotice(LayoutTip.PSP_TEXT, NotificationQueue.UNTIL_CLOSED, LayoutTip.ACTION) { settings.multiplayerTipHiddenPsp = true }
+    }
+
     override val n3dsStackPinned: Boolean get() = !netplayLocks
 
     /**

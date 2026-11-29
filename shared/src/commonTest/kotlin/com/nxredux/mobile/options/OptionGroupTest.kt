@@ -17,7 +17,7 @@ class OptionGroupTest {
         )
         assertEquals(setOf("Max FF Speed", "Fast Forward Audio", "Rewind", "Rewind Audio", "Frame Skip", "PS2 BIOS"), labelsIn(OptionGroup.GAMEPLAY))
         assertEquals(setOf("Audio Resampling Quality", "Audio Buffer", "Fill Audio Gaps"), labelsIn(OptionGroup.AUDIO))
-        assertEquals(setOf("Local Wireless"), labelsIn(OptionGroup.MULTIPLAYER))
+        assertEquals(setOf("Local Wireless", "Local Online"), labelsIn(OptionGroup.MULTIPLAYER))
         // The rest is the picture: a new row lands here unless it is put in a group above.
         val display = labelsIn(OptionGroup.DISPLAY)
         for (label in listOf("Screen Scaling", "Overlay", "Debug HUD", "Wii Screen", "Graphics API", "Bottom screen", "3D Resolution", "Layout (portrait)")) {

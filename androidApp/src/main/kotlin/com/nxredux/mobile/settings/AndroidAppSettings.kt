@@ -101,6 +101,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         get() = prefs.booleanOrFallback(KEY_LAYOUT_TIP_HIDDEN_3DS, KEY_LAYOUT_TIP_HIDDEN)
         set(value) = prefs.edit { putBoolean(KEY_LAYOUT_TIP_HIDDEN_3DS, value) }
     override var layoutTipHiddenWiiu: Boolean by bool(KEY_LAYOUT_TIP_HIDDEN_WIIU, false)
+    override var multiplayerTipHiddenPsp: Boolean by bool(KEY_MULTIPLAYER_TIP_HIDDEN_PSP, false)
 
     override var allFilesAsked: Boolean by bool(KEY_ALL_FILES_ASKED, false)
 
@@ -360,9 +361,11 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_ALL_FILES_ASKED = "all_files_asked"
         private const val KEY_MIC_ASKED = "mic_asked"
         private const val KEY_MIC_BUTTON_SHOWN = "mic_button_shown"
-        private const val KEY_LAYOUT_TIP_HIDDEN = "layout_tip_hidden"
-        private const val KEY_LAYOUT_TIP_HIDDEN_3DS = "layout_tip_hidden_3ds"
-        private const val KEY_LAYOUT_TIP_HIDDEN_WIIU = "layout_tip_hidden_wiiu"
+        // New names when the tips gained the multiplayer line: shown once more to players who had hidden them.
+        private const val KEY_LAYOUT_TIP_HIDDEN = "layout_tip_hidden_2"
+        private const val KEY_LAYOUT_TIP_HIDDEN_3DS = "layout_tip_hidden_3ds_2"
+        private const val KEY_LAYOUT_TIP_HIDDEN_WIIU = "layout_tip_hidden_wiiu_2"
+        private const val KEY_MULTIPLAYER_TIP_HIDDEN_PSP = "multiplayer_tip_hidden_psp"
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_ONBOARDING_STEP = "onboarding_step"
         private const val KEY_ANDROID_PINS = "android_pins"

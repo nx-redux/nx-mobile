@@ -353,7 +353,7 @@ internal class DualScreenController(
             dualMode == DualMode.SPLIT && owner.isNds -> if (!dsFrame) emptyList() else splitScreen(sw, sh).withMap(map)
             dualMode == DualMode.SPLIT && owner.isN3ds -> splitScreen(sw, sh).withMap(map)
             dualMode == DualMode.SPLIT && isWiiu -> if (!wiiuFrame) emptyList() else splitScreen(sw, sh)
-            dualMode == DualMode.PANEL_UP && wiiuFrame -> DualScreen.wiiuScreen(sw, sh, WiiuOptions.settings(owner.frontendValues).big)
+            dualMode == DualMode.PANEL_UP && wiiuFrame -> DualScreen.wiiuScreen(sw, sh, WiiuOptions.settings(owner.frontendValues, secondDisplay = true).big)
             dualMode == DualMode.PANEL_UP && dsFrame -> DualScreen.ndsPanelUp(sw, sh, NdsSettings.parse(owner.frontendValues)).withMap(map)
             else -> null
         }
@@ -364,7 +364,7 @@ internal class DualScreenController(
     /** Split: the screen the picture display shows (the DS's or Wii U's big screen, the 3DS's picture screen). */
     private fun splitPicture(): NdsScreen = when {
         owner.isN3ds -> n3dsPicture
-        isWiiu -> WiiuOptions.settings(owner.frontendValues).big
+        isWiiu -> WiiuOptions.settings(owner.frontendValues, secondDisplay = true).big
         else -> NdsSettings.parse(owner.frontendValues).big
     }
 

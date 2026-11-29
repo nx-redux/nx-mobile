@@ -1156,7 +1156,7 @@ internal class FrontendRenderer(
      */
     private fun wiiuLayout(w: Float, h: Float, g: FloatArray, space: PxRect, room: PadRoom, overlayH: Float): List<NdsRegion>? {
         if (!isWiiu || !WiiuLayout.isWiiuFrame(g[0].roundToInt(), g[1].roundToInt())) return null
-        val settings = WiiuOptions.settings(host.frontendValues)
+        val settings = WiiuOptions.settings(host.frontendValues, secondDisplay = host.dualMode == DualMode.SPLIT || host.dualMode == DualMode.PANEL_UP)
         if (host.dualMode == DualMode.SPLIT) {
             val main = DualScreen.splitMain(settings.big, host.pictureOn)
             val glass = SkinDual.splitGlass(padLayout.skinPlacement()?.takeIf { padLayout.skinShown }, main)
