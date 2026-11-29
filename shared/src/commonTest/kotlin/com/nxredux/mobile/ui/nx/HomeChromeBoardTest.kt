@@ -19,7 +19,7 @@ class HomeChromeBoardTest {
 
     // The Fold cover (475 × 291 between the bars), the portrait strip 14 / 18: topY 2 + 2 · 18 + 2 + 8 = 48, the top
     // section capped at 235; title hidden: the body 335, the top 279 (the cap + 44). Pinned tools sit in their own band
-    // after the row pinned games (2 a row, all tools shown, no "+N").
+    // after the row pinned games (2 a row, all tools shown).
     @Test fun foldCoverWithAndWithoutTheTabRow() {
         val cover = HomeFrame(475f, 291f, true)
         for (title in listOf(true, false)) {
@@ -30,7 +30,6 @@ class HomeChromeBoardTest {
                 val contH = if (title) 235f else 279f
                 assertEquals(HomeToolMode.COLUMN, b.mode, what); near(48f, b.topY, "$what: topY")
                 near(contH, b.topH, "$what: topH"); near(b.pinH, b.toolH, "$what: toolH")
-                assertEquals(Int.MAX_VALUE, b.slots, "$what: slots"); assertEquals(0, b.more, "$what: more")
                 assertEquals(tools, b.toolTiles.size, "$what: tool tiles")
                 near(contH, continueOf(b).h, "$what: continue h"); near(415f, continueOf(b).w, "$what: continue w")
                 near(48f + b.topH + 12f, b.tilesY, "$what: pins under Continue")
@@ -66,7 +65,7 @@ class HomeChromeBoardTest {
         val hidden = homeBoard(chrome(inner, title = false), 2, tools = 3, games = 6)
         near(235f, continueOf(shown).h, "shown: Continue at cap"); near(235f, shown.topH, "shown: topH")
         near(279f, continueOf(hidden).h, "hidden: Continue at cap + 44"); near(279f, hidden.topH, "hidden: topH")
-        assertEquals(Int.MAX_VALUE, hidden.slots); near(shown.toolH, hidden.toolH, "the tile's size either way")
+        near(shown.toolH, hidden.toolH, "the tile's size either way")
     }
 
     // SPS3 (a 16:9 phone in landscape, 800 × 340): Continue takes the 44 dp, the whole body 384 − 28 − 8 = 348 (304
@@ -74,10 +73,10 @@ class HomeChromeBoardTest {
     @Test fun sps3ContinueTakesTheTabRowsRoom() {
         val land = HomeFrame(800f, 340f, false, 800f / 428f)
         val shown = homeBoard(land, 1, tools = 7, games = 4)
-        assertEquals(HomeToolMode.SPS3, shown.mode); assertEquals(Int.MAX_VALUE, shown.slots); assertEquals(0, shown.more)
+        assertEquals(HomeToolMode.SPS3, shown.mode)
         near(304f, continueOf(shown).h, "shown: continue h")
         val b = homeBoard(chrome(land, title = false), 1, tools = 7, games = 4)
-        assertEquals(HomeToolMode.SPS3, b.mode); assertEquals(Int.MAX_VALUE, b.slots); assertEquals(0, b.more)
+        assertEquals(HomeToolMode.SPS3, b.mode)
         near(b.pinW, b.toolW, "toolW"); near(109f, b.toolH, "toolH"); near(348f, b.topH, "topH")
         near(109f, b.pinH, "pinH"); near(348f, continueOf(b).h, "continue h: the whole body")
         assertEquals(7, b.toolTiles.size)
@@ -97,7 +96,6 @@ class HomeChromeBoardTest {
             val what = "title $title"
             val b = homeBoard(f, 1, tools = 12, games = 2)
             assertEquals(HomeToolMode.WIDE, b.mode, what); near(body, b.topH, "$what: topH")
-            assertEquals(Int.MAX_VALUE, b.slots, "$what: slots"); assertEquals(0, b.more, "$what: more")
             near(body, continueOf(b).h, "$what: continue h")
             assertEquals(12, b.toolTiles.size, what)
             for ((i, r) in b.toolTiles.withIndex()) near(28f + body + 14f + (i / 3) * (b.toolH + 14f), r.y, "$what: tile $i y")
@@ -121,7 +119,6 @@ class HomeChromeBoardTest {
             val what = "title $title"
             val b = homeBoard(f, 1, tools = 9, games = 6, shelves = listOf(HomeShelf.NEW to 6))
             assertEquals(HomeToolMode.LARGE, b.mode, what); near(contH, b.topH, "$what: topH")
-            assertEquals(Int.MAX_VALUE, b.slots, "$what: slots"); assertEquals(0, b.more, "$what: more")
             near(contH, continueOf(b).h, "$what: continue h")
             assertEquals(9, b.toolTiles.size, what)
             val drop = contH - 264.67f
@@ -135,7 +132,7 @@ class HomeChromeBoardTest {
     @Test fun underTakesTheHeightOnly() {
         val tall = HomeFrame(360f, 423f, false)
         val b = homeBoard(chrome(tall, title = false), 2, tools = 7, games = 4)
-        assertEquals(HomeToolMode.UNDER, b.mode); assertEquals(Int.MAX_VALUE, b.slots); near(135f, b.toolW, "toolW"); near(101.25f, b.toolH, "toolH")
+        assertEquals(HomeToolMode.UNDER, b.mode); near(135f, b.toolW, "toolW"); near(101.25f, b.toolH, "toolH")
         near(233.33f, b.topH, "topH"); near(233.33f, continueOf(b).h, "continue h")
         assertEquals(7, b.toolTiles.size)
     }

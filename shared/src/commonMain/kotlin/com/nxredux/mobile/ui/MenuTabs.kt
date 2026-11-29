@@ -40,8 +40,8 @@ internal fun buildMenuTabs(
  * initial focus starts on Continue / Pick a game ([homeInitialIndex]).
  */
 internal fun homeTabRows(home: Home, style: MenuStyle = MenuStyle.GRID): List<MainRow> {
-    val topTools = home.top.drop(1).filter { it is MainRow.PinnedTool || it is MainRow.MoreTools }
-    val top = home.top.filterNot { it is MainRow.PinnedTool || it is MainRow.MoreTools }
+    val topTools = home.top.drop(1).filter { it is MainRow.PinnedTool }
+    val top = home.top.filterNot { it is MainRow.PinnedTool }
     val tools = home.tools + topTools
     return when (style) {
         MenuStyle.GRID -> top + home.pins + tools + home.shelves
@@ -55,7 +55,7 @@ internal fun homeTabRows(home: Home, style: MenuStyle = MenuStyle.GRID): List<Ma
  * Continue / Pick a game with pinned tools immediately to its left. Zero when empty or every row is a tool.
  */
 internal fun homeInitialIndex(rows: List<MainRow>): Int =
-    rows.indexOfFirst { it !is MainRow.PinnedTool && it !is MainRow.MoreTools }.coerceAtLeast(0)
+    rows.indexOfFirst { it !is MainRow.PinnedTool }.coerceAtLeast(0)
 
 /**
  * The tabs the main menu shows: [tabs] ([buildMenuTabs]: Home and Tools always, Consoles and Collections when they have

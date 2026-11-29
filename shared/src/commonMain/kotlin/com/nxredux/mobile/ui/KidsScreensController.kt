@@ -86,7 +86,7 @@ internal class KidsScreensController(
     /** The mode [onKidsMode] last saw; null before its first value. */
     private var kidsModeSeen: KidsMode? = null
 
-    /** Home's pinned tools and apps (and "+N") go while Kids Mode is on, a parent's full menu too: Home is built without them. */
+    /** Home's pinned tools and apps go while Kids Mode is on, a parent's full menu too: Home is built without them. */
     fun kidsHomeInputs(inputs: HomeInputs): HomeInputs = if (kidsMode == KidsMode.Off) inputs else inputs.copy(tools = emptyList())
 
     /**
