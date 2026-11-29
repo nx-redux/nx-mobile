@@ -377,6 +377,33 @@ object GamePanelModel {
         return entries.indices.filter { it !in hidden }
     }
 
+    /** The Cheats tab's rows (the menu's and the second screen's), each naming its cheat's place in [entries]. */
+    fun cheatTabRows(entries: List<CheatEntry>, dolphin: Boolean): List<CheatRow> {
+        val at = cheatSetIndices(entries, dolphin)
+        return cheatRows(cheatsWithoutPatchCodes(entries, dolphin)).mapIndexed { i, r -> if (at[i] == i) r else r.copy(index = at[i]) }
+    }
+
+    /** What a Patches tab row switches: a listed patch by name, or a patch code by its place in the cheats. */
+    sealed interface PatchTarget {
+        data class Group(val name: String) : PatchTarget
+        data class Code(val index: Int) : PatchTarget
+    }
+
+    /** Patches tab row [index] ([patchTabRows]' order): the groups, then the patch codes; null past them. */
+    fun patchTarget(index: Int, set: Ps2PatchSet, entries: List<CheatEntry>, dolphin: Boolean): PatchTarget? {
+        val groups = set.groups.orEmpty()
+        groups.getOrNull(index)?.let { return PatchTarget.Group(it.name) }
+        return patchCodes(entries, dolphin).getOrNull(index - groups.size)?.let { PatchTarget.Code(it.index) }
+    }
+
+    /** The Patches tab's rows (the menu's and the second screen's); a Wii game's ([wii]) widescreen rows say when they wait for a fresh start. */
+    fun patchTabRows(set: Ps2PatchSet, entries: List<CheatEntry>, dolphin: Boolean, wii: DolphinPatches.WiiLaunchShape?): List<PatchRow> {
+        val codes = patchCodes(entries, dolphin).map { it.value }
+        if (wii == null) return patchRows(set, codes)
+        val nowWide = DolphinPatches.wantsWide(set, codes)
+        return patchRows(set, codes) { wii.note(it, nowWide) }
+    }
+
     /**
      * The Cheats tab without any: [NO_CHEATS] and how to add some, the Cheats & Patches tool or a RetroArch `.cht` file in
      * the game's [folder] (`Cheats/<TAG>` in the home folder), named as the first file looked for ([expected]) once the
@@ -388,11 +415,11 @@ object GamePanelModel {
 
     /**
      * The Patches tab's rows: the set's groups in the core's list order (a row's index is the group's), then the
-     * [codes] (a Dolphin game's patch codes, each noted by [wiiFreshNote]).
+     * [codes] (a Dolphin game's patch codes); a row without a note of its own takes [wiiFreshNote]'s for its name.
      */
-    fun patchRows(set: Ps2PatchSet, codes: List<CheatEntry>, wiiFreshNote: (CheatEntry) -> String = { "" }): List<PatchRow> =
-        set.groups.orEmpty().map { PatchRow(it.name, set.note(it.name), set.isOn(it.name)) } +
-            codes.map { PatchRow(it.desc, wiiFreshNote(it), it.enabled) }
+    fun patchRows(set: Ps2PatchSet, codes: List<CheatEntry>, wiiFreshNote: (String) -> String = { "" }): List<PatchRow> =
+        set.groups.orEmpty().map { PatchRow(it.name, set.note(it.name).ifEmpty { wiiFreshNote(it.name) }, set.isOn(it.name)) } +
+            codes.map { PatchRow(it.desc, wiiFreshNote(it.desc), it.enabled) }
 
     /** What the Patches tab says instead of rows: null while it has any; the list still coming only counts when no code is shown. */
     fun patchesText(set: Ps2PatchSet, codes: List<CheatEntry>, dolphin: Boolean): String? = when {

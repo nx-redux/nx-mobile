@@ -81,6 +81,7 @@ import com.nxredux.mobile.achievements.RaLaunchHash
 import com.nxredux.mobile.achievements.RaLaunchTarget
 import com.nxredux.mobile.cheats.CheatSet
 import com.nxredux.mobile.cheats.DolphinCheats
+import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.cheats.Ps2Patches
 import com.nxredux.mobile.gametime.GameTimeRecorder
@@ -150,6 +151,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.nxredux.mobile.ui.skinlayout.SkinEditorState
 import com.nxredux.mobile.ui.skinlayout.SkinLayoutEdit
 import com.nxredux.mobile.ui.skinlayout.SkinLayoutEditor
+import com.nxredux.mobile.ui.nx.GamePanelModel
 import com.nxredux.mobile.ui.nx.InGameMenuModel
 import com.nxredux.mobile.ui.nx.InputRouter
 import com.nxredux.mobile.ui.nx.MenuEffect
@@ -592,6 +594,10 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     // content, not timestamp: a FAT32 card's 2-second steps can hide a rewrite (a loader's list, then the game's).
     private var patchListText: String? = null
     private val patchListReads = Mutex()
+    /** GameCube: Aspect Ratio is Force Wide for a widescreen row ([syncDolphinAspect]). */
+    private var dolphinAspectForced = false
+    override val dolphinPatchCodes: Boolean get() = patchesSupported && isDolphin
+    override val wiiLaunchShape: DolphinPatches.WiiLaunchShape? get() = wii.launchShape.takeIf { patchesSupported && isWii }
 
     // ---- netplay (Wi-Fi lockstep, see the "netplay" block) ----
     private val gameNetplay = GameNetplay(this)
@@ -1986,10 +1992,24 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         dual.refreshDualPanel()
     }
 
-    /** The enabled patch groups to the core in one job, after a reset that drops the last set ([applyCheats]'s calls). */
-    // The reset clears the core's whole list: safe because the PS2 core takes no code cheats (its descriptor's
+    /**
+     * PS2: the enabled patch groups to the core in one job, after a reset that drops the last set ([applyCheats]'s calls).
+     * Dolphin: every listed patch's wanted state (so a default-on one can be switched off), never a reset, which would
+     * drop the player's cheats; before the list, the enabled names.
+     */
+    // The PS2 reset clears the core's whole list: safe because the PS2 core takes no code cheats (its descriptor's
     // cheats = false), so applyCheats never resets it after this.
     override fun applyPatches(view: GLRetroView) {
+        if (isDolphin) {
+            val states = patchSet.states().ifEmpty { patchSet.enabled.sorted().map { it to true } }
+            view.queueEvent {
+                runCatching {
+                    states.forEachIndexed { i, (name, on) -> view.setCheat(i, on, Ps2Patches.code(name), useEmulationThread = false) }
+                }.onFailure { NxLog.w(TAG_LOG, "applying patches failed", it) }
+            }
+            syncDolphinAspect()
+            return
+        }
         val codes = patchSet.codes()
         view.queueEvent {
             runCatching {
@@ -1997,6 +2017,21 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
                 codes.forEachIndexed { i, code -> view.setCheat(i, true, code, useEmulationThread = false) }
             }.onFailure { NxLog.w(TAG_LOG, "applying patches failed", it) }
         }
+    }
+
+    /**
+     * GameCube: while a widescreen row is on, Aspect Ratio is Force Wide, or the code draws 16:9 into a 4:3 picture; the
+     * last one off gives the stored value back. Forced for the session only, so Save Changes keeps the stored line.
+     * Wii: its shape is Wii Screen's, read at boot ([WiiDolphinController.screenOption]).
+     */
+    private fun syncDolphinAspect() {
+        if (!patchesSupported || !isDolphin || isWii) return
+        val wide = DolphinPatches.wantsWide(patchSet, GamePanelModel.patchCodes(cheatSet.entries, dolphin = true).map { it.value })
+        if (wide == dolphinAspectForced) return
+        dolphinAspectForced = wide
+        val key = DolphinPatches.ASPECT_KEY
+        graphicsForcedOptions = if (wide) graphicsForcedOptions + key else graphicsForcedOptions - key
+        applyOptions(listOf(Variable(key, DolphinPatches.aspectValue(wide, storedValues[key]))))
     }
 
     override suspend fun refreshPatchList() {
@@ -2012,7 +2047,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         val before = patchSet
         patchSet = patchSet.withList(list)
         publishPatches()
-        if (gameReady && Ps2PatchSet.resendAfterList(before, patchSet)) retroView?.let(::applyPatches)
+        if (!gameReady) return
+        val resend = if (isDolphin) DolphinPatches.resendAfterList(patchSet) else Ps2PatchSet.resendAfterList(before, patchSet)
+        if (resend) retroView?.let(::applyPatches) else syncDolphinAspect()   // a default-on widescreen patch listed
     }
 
     private fun publishPatches() {
@@ -2025,6 +2062,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         view.queueEvent {
             runCatching { view.setCheat(0, on, code, useEmulationThread = false) }.onFailure { NxLog.w(TAG_LOG, "applying a patch failed", it) }
         }
+        syncDolphinAspect()
     }
 
     override fun onStateLoaded() {
@@ -2048,6 +2086,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
                 LibretroDroid.setMemoryCheats(patches)
             }.onFailure { NxLog.w(TAG_LOG, "applying cheats failed", it) }
         }
+        syncDolphinAspect()   // a widescreen patch code switched
     }
 
     /**

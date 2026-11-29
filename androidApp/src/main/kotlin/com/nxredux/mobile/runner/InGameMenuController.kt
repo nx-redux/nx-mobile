@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.nxredux.mobile.R
 import com.nxredux.mobile.cheats.CheatSet
+import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.cheats.Ps2Patches
 import com.nxredux.mobile.netplay.NetplaySession
@@ -132,8 +133,12 @@ internal interface InGameMenuHost : GameScreenHost {
     var cheatSet: CheatSet
     val cheatsFolder: String
     val cheatsLoad: Job?
-    // PS2 patches
+    // PS2 and Dolphin patches
     val patchesSupported: Boolean
+    /** A GameCube / Wii game with the Patches tab: its 60 FPS and widescreen codes are there, not in Cheats. */
+    val dolphinPatchCodes: Boolean
+    /** A Wii game's launch shape: its widescreen rows say when they wait for a fresh start. */
+    val wiiLaunchShape: DolphinPatches.WiiLaunchShape?
     var patchSet: Ps2PatchSet
     /** Sends the enabled patch groups to the core (the emulation thread), replacing the last set. */
     fun applyPatches(view: GLRetroView)
@@ -266,6 +271,7 @@ internal class InGameMenuController(
             initialSlot = (host.lastSlotCache ?: host.saveStates?.lastSlot()?.also { host.lastSlotCache = it } ?: 1) - 1,
         ).also {
             it.setStatus(host.configSource); it.cheatsAvailable = host.cheatsSupported; it.patchesAvailable = host.patchesSupported
+            it.dolphinPatchCodes = host.dolphinPatchCodes; it.wiiLaunchShape = host.wiiLaunchShape
             it.saveOnQuit = host.settings.saveOnQuit; it.saveStates = host.canSaveStates; it.refresh()
             it.screen = activity.screenClass()   // the DS / 3DS layout rows: this window's values and defaults
             it.displayMax3d = host.nds3dDisplayMax   // the DS / 3DS 3D Resolution rows' scales

@@ -22,4 +22,50 @@ class DolphinPatchesTest {
     @Test fun the_list_sits_beside_the_built_in_cheats() {
         assertEquals("/f/cheats/dolphin-emu/Sunshine.nx-patches.txt", DolphinPatches.listPath("/f", "Sunshine.ciso"))
     }
+
+    @Test fun a_widescreen_row_on_wants_16_9() {
+        val set = Ps2PatchSet.fromDefaults(false).withList(Ps2PatchList("G-0", listOf(Ps2PatchGroup("Widescreen", false))))
+        assertFalse(DolphinPatches.wantsWide(set, emptyList()))
+        assertTrue(DolphinPatches.wantsWide(set.toggle("Widescreen", true), emptyList()))
+        assertTrue(DolphinPatches.wantsWide(set, listOf(CheatEntry("16:9 Widescreen", "1", "Built-in: 16:9 Widescreen", enabled = true))))
+    }
+
+    @Test fun an_unlisted_saved_name_does_not_want_16_9() {
+        val set = Ps2PatchSet.start(setOf("Widescreen")).withList(Ps2PatchList("G-0", listOf(Ps2PatchGroup("60 FPS", false))))
+        assertFalse(DolphinPatches.wantsWide(set, emptyList()))
+        assertFalse(DolphinPatches.wantsWide(set, listOf(CheatEntry("Widescreen", "1", "Built-in: Widescreen", enabled = false))))
+    }
+
+    @Test fun gamecube_aspect_is_force_wide_then_the_stored_value() {
+        assertEquals("1", DolphinPatches.aspectValue(wide = true, stored = "0"))
+        assertEquals("0", DolphinPatches.aspectValue(wide = false, stored = "0"))
+        assertEquals("3", DolphinPatches.aspectValue(wide = false, stored = null))   // the core's default, Stretch
+        assertEquals("dolphin_aspect_ratio", DolphinPatches.ASPECT_KEY)
+    }
+
+    @Test fun the_launch_shape_comes_from_the_saved_rows() {
+        assertTrue(DolphinPatches.launchWide(setOf("widescreen [gamemasterplc]"), null))
+        assertTrue(DolphinPatches.launchWide(emptySet(), listOf("Built-in: 16:9 Widescreen#2")))
+        assertFalse(DolphinPatches.launchWide(setOf("60 FPS"), listOf("Built-in: 60FPS", "(GameShark) Widescreen")))
+    }
+
+    @Test fun a_wii_widescreen_row_says_when_it_waits_for_a_fresh_start() {
+        val fourThree = DolphinPatches.WiiLaunchShape(settingWide = false, patchWide = false)
+        assertEquals(DolphinPatches.FRESH_START_NOTE, fourThree.note("Widescreen", nowWide = true))
+        assertEquals("", fourThree.note("60 FPS", nowWide = true))
+        assertEquals("", fourThree.note("Widescreen", nowWide = false))
+        val patched = DolphinPatches.WiiLaunchShape(settingWide = false, patchWide = true)
+        assertEquals(DolphinPatches.FRESH_START_NOTE, patched.note("Widescreen", nowWide = false))
+        // Wii Screen already 16:9: the next start is wide either way.
+        assertEquals("", DolphinPatches.WiiLaunchShape(settingWide = true, patchWide = false).note("Widescreen", nowWide = true))
+    }
+
+    @Test fun the_list_is_answered_when_a_wanted_state_differs_from_the_core() {
+        val list = Ps2PatchList("G-0", listOf(Ps2PatchGroup("Fix", false, defaultOn = true), Ps2PatchGroup("60 FPS", false)))
+        assertFalse(DolphinPatches.resendAfterList(Ps2PatchSet.fromDefaults(false).withList(list)))
+        // a saved "off" for a default-on fix
+        assertTrue(DolphinPatches.resendAfterList(Ps2PatchSet.start(emptySet()).withList(list)))
+        assertTrue(DolphinPatches.resendAfterList(Ps2PatchSet.start(setOf("Fix", "60 FPS")).withList(list)))
+        assertFalse(DolphinPatches.resendAfterList(Ps2PatchSet.start(setOf("Fix")).withList(list)))
+    }
 }

@@ -17,6 +17,10 @@ class CoreRegistryDolphinTest {
         assertEquals(1, CoreRegistry.all.count { it.id == "dolphin" })
         assertEquals(listOf("WII", "GC"), CoreRegistry.tagsSharingCore("GC"))
     }
+    @Test fun both_consoles_get_the_patches_tab() {
+        assertEquals(PatchSource.DOLPHIN_CHEATS, wii.patches)
+        assertEquals(PatchSource.DOLPHIN_CHEATS, gc.patches)
+    }
     @Test fun each_console_plugs_in_its_controller() {
         assertEquals(513, CoreDescriptor.WIIMOTE_SIDEWAYS)
         assertEquals(CoreDescriptor.WIIMOTE_SIDEWAYS, wii.controllerPort0)

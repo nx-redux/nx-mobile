@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui.nx
 import com.nxredux.mobile.achievements.RaAchievement
 import com.nxredux.mobile.achievements.RaAchievementState
 import com.nxredux.mobile.cheats.CheatEntry
+import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.cheats.Ps2PatchGroup
 import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.netplay.NetplayRole
@@ -110,6 +111,33 @@ class GamePanelModelTest {
         assertEquals(listOf("Fix", "60FPS"), rows.map { it.name })
         assertEquals(listOf(true, true), rows.map { it.on })
         assertEquals("fresh", rows[1].note)
+    }
+
+    @Test fun the_cheats_tab_rows_name_their_cheat() {
+        val rows = GamePanelModel.cheatTabRows(listOf(fps, health), dolphin = true)
+        assertEquals(listOf("Infinite health"), rows.map { it.name })
+        assertEquals(1, rows.single().index)
+        assertEquals(GamePanelEvent.SetCheat(1, on = true), GamePanelModel.cheatEvent(0, rows))
+        assertEquals(listOf(-1, -1), GamePanelModel.cheatTabRows(listOf(health, fps), dolphin = false).map { it.index })
+    }
+
+    @Test fun a_patches_tab_row_is_a_group_or_a_code() {
+        val set = Ps2PatchSet.start(emptySet()).withGroups(listOf(Ps2PatchGroup("Fix", bootOnly = false)))
+        val entries = listOf(health, fps)
+        assertEquals(GamePanelModel.PatchTarget.Group("Fix"), GamePanelModel.patchTarget(0, set, entries, dolphin = true))
+        assertEquals(GamePanelModel.PatchTarget.Code(1), GamePanelModel.patchTarget(1, set, entries, dolphin = true))
+        assertNull(GamePanelModel.patchTarget(2, set, entries, dolphin = true))
+        assertNull(GamePanelModel.patchTarget(1, set, entries, dolphin = false))
+    }
+
+    @Test fun wii_widescreen_rows_say_when_they_wait_for_a_fresh_start() {
+        val wide = CheatEntry("Widescreen", "3", "Built-in: Widescreen", enabled = true)
+        val set = Ps2PatchSet.start(emptySet()).withGroups(listOf(Ps2PatchGroup("16:9 Fix", bootOnly = false), Ps2PatchGroup("Bloom", bootOnly = false)))
+        val shape = DolphinPatches.WiiLaunchShape(settingWide = false, patchWide = false)
+        val rows = GamePanelModel.patchTabRows(set, listOf(health, fps, wide), dolphin = true, wii = shape)
+        assertEquals(listOf("16:9 Fix", "Bloom", "60FPS", "Widescreen"), rows.map { it.name })
+        assertEquals(listOf(DolphinPatches.FRESH_START_NOTE, "", "", DolphinPatches.FRESH_START_NOTE), rows.map { it.note })
+        assertEquals(listOf("", "", "", ""), GamePanelModel.patchTabRows(set, listOf(health, fps, wide), dolphin = true, wii = null).map { it.note })
     }
 
     @Test fun codes_show_before_the_list_arrives() {

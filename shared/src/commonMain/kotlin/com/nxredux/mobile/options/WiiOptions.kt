@@ -87,11 +87,15 @@ object WiiScreen {
      */
     const val WIDE_FROM = 1.55f
 
+    /** 16:9 at launch: what Wii Screen chooses ([settingWide]), or a saved widescreen patch ([patchWide]). */
+    fun widescreen(value: String?, portrait: Boolean, screenAspect: Float = 16f / 9f, patchWide: Boolean = false): Boolean =
+        patchWide || settingWide(value, portrait, screenAspect)
+
     /**
      * 16:9 for [value] when the game starts in [portrait] or not on a screen of [screenAspect] (long side over short):
      * Auto (or unknown) is 16:9 in landscape on a wide screen, 4:3 in portrait or on a squarer screen.
      */
-    fun widescreen(value: String?, portrait: Boolean, screenAspect: Float = 16f / 9f): Boolean = when (value) {
+    fun settingWide(value: String?, portrait: Boolean, screenAspect: Float = 16f / 9f): Boolean = when (value) {
         FOUR_THREE -> false
         WIDE -> true
         else -> !portrait && screenAspect >= WIDE_FROM

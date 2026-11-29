@@ -20,6 +20,7 @@ import com.nxredux.mobile.lowLatencyWifiLock
 import com.nxredux.mobile.cheats.CheatFolders
 import com.nxredux.mobile.cheats.CheatSet
 import com.nxredux.mobile.cheats.DolphinCheats
+import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.cheats.Ps2Patches
 import com.nxredux.mobile.gametime.GameTimeRecorder
@@ -700,10 +701,14 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             ndsRenderMode = resolved.values[NdsRenderer.RENDER_MODE]
             input.n3dsCoreValues(resolved.values)
             val savedCheats = CheatSet.savedFrom(resolved.values, resolved.source)
-            if (patchesSupported) {
+            if (descriptor?.patches == PatchSource.PS2_CARD && patchesSupported) {
                 // The retired Widescreen / No-Interlacing options' stored values: the resolve drops locked keys.
                 val raw = withContext(Dispatchers.IO) { store.read() }.let { (console, perGame) -> Ps2Patches.layered(console?.values, perGame?.values) }
                 patchSet = Ps2PatchSet.start(Ps2Patches.initialEnabled(Ps2Patches.savedFrom(resolved.values, resolved.source), raw))
+            } else if (patchesSupported) {
+                // Dolphin applies its patches live: no Reset notes. Without a saved choice the list's own on/off decides.
+                patchSet = Ps2Patches.savedFrom(resolved.values, resolved.source)
+                    ?.let { Ps2PatchSet.start(it.toSet()).copy(resetNotes = false) } ?: Ps2PatchSet.fromDefaults(resetNotes = false)
             }
             val dolphinContent = CompletableDeferred<String>()
             // Off the critical path: the menu shows the set once it lands, the first-frame apply waits for it.
@@ -1087,6 +1092,10 @@ internal class LaunchPipeline(private val host: LaunchHost) {
         }
     }
 
+    /** A saved widescreen row starts a Wii game 16:9: the game reads its shape only at boot. */
+    private fun wiiPatchWide(): Boolean = host.patchesSupported &&
+        DolphinPatches.launchWide(host.patchSet.enabled, CheatSet.savedFrom(host.storedValues, host.configSource))
+
     /**
      * A Dreamcast session copy's system folder, `<copy>/system/`, whose `dc/` already holds the host's console settings
      * (the sink put them there): this device's arcade BIOS sets and, unless the session boots the HLE BIOS ([hle]), its
@@ -1199,8 +1208,12 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     // netplay link: the link options are this launch's too (a session's port, mode and peer; a solo mGBA's cable): never saved.
                     graphicsForcedOptions = graphics.forcedOptions.keys + cfg.linkOptions.keys + prepared.hleOptions.keys +
                         DownloadPlayScreen.unsavedOptions(cfg.dsMenu, cfg.n3dsDownloadPlay)
-                    // The core's card folder is named after the file it opens (/rom/<name>).
-                    if (patchesSupported) patchListPath = Ps2Patches.listPath(prepared.savesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.romFileName), prepared.inner?.name)
+                    // The core's card folder is named after the file it opens (/rom/<name>); Dolphin's list sits beside its built-in cheats.
+                    if (patchesSupported) patchListPath = when (cfg.descriptor?.patches) {
+                        PatchSource.DOLPHIN_CHEATS ->
+                            DolphinPatches.listPath(host.activity.filesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.dolphinContent.await()))
+                        else -> Ps2Patches.listPath(prepared.savesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.romFileName), prepared.inner?.name)
+                    }
                     GLRetroViewData(host.activity).apply {
                         coreFilePath = cfg.coreFile
                         systemDirectory = prepared.systemDir.absolutePath
@@ -1214,7 +1227,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                             NxLog.i(TAG_LOG, "N64 hi-res VRAM limit: $limit MB (device ${total / (1024 * 1024)} MB)")
                             mapOf(N64HiresPack.VRAM_KEY to limit)
                         } else emptyMap()
-                        val forced = cfg.netplayPad?.options.orEmpty() + cfg.linkOptions + wii.screenOption() + nds3dLaunch + res3dAlso + ps2BiosOption + n64Vram + prepared.hleOptions + graphics.forcedOptions +
+                        val forced = cfg.netplayPad?.options.orEmpty() + cfg.linkOptions + wii.screenOption(wiiPatchWide()) + nds3dLaunch + res3dAlso + ps2BiosOption + n64Vram + prepared.hleOptions + graphics.forcedOptions +
                             (if (cfg.dsMenu) DsMenu.FORCED_OPTIONS else emptyMap()) +
                             (if (cfg.n3dsDownloadPlay) N3dsDownloadPlay.FORCED_OPTIONS else emptyMap())
                         variables = withForced(cfg.options, forced).toTypedArray()

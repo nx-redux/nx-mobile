@@ -35,6 +35,7 @@ import androidx.lifecycle.lifecycleScope
 import com.nxredux.mobile.R
 import com.nxredux.mobile.achievements.sortedBy
 import com.nxredux.mobile.cheats.CheatSet
+import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.gametime.GameTimeService
 import com.nxredux.mobile.netplay.NetplaySession
@@ -124,9 +125,12 @@ internal interface DualScreenHost : GameScreenHost {
     val cheatsSupported: Boolean
     val cheatSet: CheatSet
     val cheatsFolder: String
-    /** The PS2 game's patch switches (toggled through [handleMenuEffect]) and whether it has the Patches tab. */
+    /** The game's patch switches (toggled through [handleMenuEffect]) and whether it has the Patches tab. */
     val patchesSupported: Boolean
     val patchSet: Ps2PatchSet
+    /** A GameCube / Wii game's 60 FPS and widescreen codes are in the Patches tab, not Cheats ([InGameMenuHost.dolphinPatchCodes]). */
+    val dolphinPatchCodes: Boolean
+    val wiiLaunchShape: DolphinPatches.WiiLaunchShape?
     /** The in-game menu's view while it is open (the panel on main takes its place). */
     val menuView: ComposeView?
     fun layoutTag(): String
@@ -914,10 +918,12 @@ internal class DualScreenController(
             badges = b?.badges.orEmpty(),
             players = players?.first.orEmpty(),
             playerPads = players?.second.orEmpty(),
-            cheats = GamePanelModel.cheatRows(cheats.entries),
+            cheats = GamePanelModel.cheatTabRows(cheats.entries, owner.dolphinPatchCodes),
             noCheatsText = GamePanelModel.noCheatsText(owner.cheatsFolder, cheats.expected),
-            patches = GamePanelModel.patchRows(owner.patchSet, emptyList()),
-            patchesText = GamePanelModel.patchesText(owner.patchSet, emptyList(), dolphin = false).orEmpty(),
+            patches = GamePanelModel.patchTabRows(owner.patchSet, cheats.entries, owner.dolphinPatchCodes, owner.wiiLaunchShape),
+            patchesText = GamePanelModel.patchesText(
+                owner.patchSet, GamePanelModel.patchCodes(cheats.entries, owner.dolphinPatchCodes).map { it.value }, owner.dolphinPatchCodes,
+            ).orEmpty(),
             patchesReset = owner.patchSet.needsReset(),
             showGamePill = dualMode == DualMode.PANEL_UP,
             gamePillCorner = padLayout.cornerShown.value,   // the Panel pill was the corner buttons' (a controller attached)
@@ -1016,7 +1022,11 @@ internal class DualScreenController(
             is GamePanelEvent.SelectTab -> { dualPanelTab = e.tab; refreshDualPanel() }
             is GamePanelEvent.SetPlayer -> owner.handleMenuEffect(MenuEffect.SetPlayer(e.slot, e.key))
             is GamePanelEvent.SetCheat -> owner.handleMenuEffect(MenuEffect.SetCheat(e.index, e.on))
-            is GamePanelEvent.SetPatch -> owner.patchSet.groups?.getOrNull(e.index)?.let { owner.handleMenuEffect(MenuEffect.SetPatch(it.name, e.on)) }
+            is GamePanelEvent.SetPatch -> when (val t = GamePanelModel.patchTarget(e.index, owner.patchSet, owner.cheatSet.entries, owner.dolphinPatchCodes)) {
+                is GamePanelModel.PatchTarget.Group -> owner.handleMenuEffect(MenuEffect.SetPatch(t.name, e.on))
+                is GamePanelModel.PatchTarget.Code -> owner.handleMenuEffect(MenuEffect.SetCheat(t.index, e.on))
+                null -> Unit
+            }
             GamePanelEvent.ShowGame -> flipPanelDown()
             // Hidden in netplay; a stale tap there does nothing. The tiles follow through the speed's onTiles.
             is GamePanelEvent.SetFastForward, is GamePanelEvent.SetRewind -> GamePanelModel.speedEffect(e)?.takeIf { !owner.sessionLocked }?.let {

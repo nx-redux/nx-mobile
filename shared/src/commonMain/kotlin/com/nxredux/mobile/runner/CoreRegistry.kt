@@ -565,6 +565,7 @@ object CoreRegistry {
         controllerPort0 = CoreDescriptor.WIIMOTE_SIDEWAYS,
         players = 4,
         cheats = true,   // Dolphin's built-in codes plus the player's own .cht (DolphinCheats)
+        patches = PatchSource.DOLPHIN_CHEATS,   // cores/patches/dolphin/0005
         name = "Dolphin",
         rewind = false,   // dolphinGc copies it
     )

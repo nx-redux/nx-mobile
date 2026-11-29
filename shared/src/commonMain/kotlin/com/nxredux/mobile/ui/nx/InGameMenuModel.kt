@@ -6,6 +6,7 @@ import com.nxredux.mobile.achievements.RaBadgeFolders
 import com.nxredux.mobile.achievements.RaSortOrder
 import com.nxredux.mobile.achievements.sortedBy
 import com.nxredux.mobile.cheats.CheatEntry
+import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.layout.ScreenClass
 import com.nxredux.mobile.netplay.NetplayText
@@ -633,6 +634,10 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     var dolphinPatchCodes: Boolean = false
         set(value) { field = value; fixPanel() }
 
+    /** A Wii game's shape at launch (the host sets it with [dolphinPatchCodes]): its widescreen rows say when they wait for a fresh start. */
+    var wiiLaunchShape: DolphinPatches.WiiLaunchShape? = null
+        set(value) { field = value; fixPanel() }
+
     /** The game's patch switches ([setPatches]): the panel's Patches tab. */
     private var patches: Ps2PatchSet = Ps2PatchSet.EMPTY
 
@@ -1254,7 +1259,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         val key = listOf(
             state.panelTab, state.panelFocus, panelHeader, achievements, achievementsAvailable, achievementSummary, achievementOrder,
             badges, playerSlots, playerPads, sessionLocked, frontendTag, cheats, cheatsAvailable, cheatsFolder, cheatsExpected,
-            patches, patchesAvailable, dolphinPatchCodes,
+            patches, patchesAvailable, dolphinPatchCodes, wiiLaunchShape,
         )
         panelCache?.takeIf { it.first == key }?.let { return it.second }
         return buildPanelState().also { panelCache = key to it }
@@ -1357,18 +1362,14 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     private fun panelAchievements(): List<RaAchievement> = achievements.orEmpty().sortedBy(achievementOrder)
 
-    private fun panelCheats(): List<CheatRow> {
-        val at = cheatSetIndices()
-        return GamePanelModel.cheatRows(GamePanelModel.cheatsWithoutPatchCodes(cheats, dolphinPatchCodes))
-            .mapIndexed { i, r -> if (at[i] == i) r else r.copy(index = at[i]) }
-    }
+    private fun panelCheats(): List<CheatRow> = GamePanelModel.cheatTabRows(cheats, dolphinPatchCodes)
 
     /** The Cheats tab's rows' places in the cheat list: a toggle names the cheat, not the row. */
     private fun cheatSetIndices(): List<Int> = GamePanelModel.cheatSetIndices(cheats, dolphinPatchCodes)
 
     private fun patchCodeEntries(): List<CheatEntry> = GamePanelModel.patchCodes(cheats, dolphinPatchCodes).map { it.value }
 
-    private fun panelPatches(): List<PatchRow> = GamePanelModel.patchRows(patches, patchCodeEntries())
+    private fun panelPatches(): List<PatchRow> = GamePanelModel.patchTabRows(patches, cheats, dolphinPatchCodes, wiiLaunchShape)
 
     /** The Patches tab's items: its rows, then the Reset game button while a row waits for a reset. */
     private fun patchItemCount(): Int = panelPatches().size + if (patches.needsReset()) 1 else 0
@@ -1661,12 +1662,11 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     /** The panel's patch switch: row [index] [on] or off now (a group, or past them a patch code, switched as a cheat); null when it already is. */
     private fun setPatch(index: Int, on: Boolean): MenuEffect? {
-        val groups = patches.groups?.size ?: 0
-        if (index >= groups) {
-            val code = GamePanelModel.patchCodes(cheats, dolphinPatchCodes).getOrNull(index - groups) ?: return null
-            return setCheat(code.index, on)
+        val name = when (val target = GamePanelModel.patchTarget(index, patches, cheats, dolphinPatchCodes)) {
+            null -> return null
+            is GamePanelModel.PatchTarget.Code -> return setCheat(target.index, on)
+            is GamePanelModel.PatchTarget.Group -> target.name
         }
-        val name = patches.groups?.getOrNull(index)?.name ?: return null
         if (patches.isOn(name) == on) return null
         patches = patches.toggle(name, on)
         fixPanel()
