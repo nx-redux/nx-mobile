@@ -3,6 +3,8 @@ package com.nxredux.mobile.gpudriver
 import com.nxredux.mobile.options.GraphicsApiOptions
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.assertFalse
 
 class GpuDriverChoiceTest {
     private val installed = setOf("d1", "d2")
@@ -120,5 +122,15 @@ class GpuDriverChoiceTest {
         assertEquals(GpuDriverChoice.Next.SYSTEM_DRIVER, after("d1", coreFailed = true))
         assertEquals(GpuDriverChoice.Next.FAIL_MESSAGE, after("d1", coreFailed = false, netplay = true))
         assertEquals(GpuDriverChoice.Next.SHOW_ERROR, GpuDriverChoice.afterStartFailure(false, null, false, false, vulkanOnly = true))
+    }
+
+    @Test fun a_driver_that_fails_at_start_is_blamed_for_that_game() {
+        // Its relaunch went without it: record it like a crash, so later launches skip it instead of failing again.
+        assertTrue(GpuDriverChoice.blamesDriver(GpuDriverChoice.Next.SYSTEM_DRIVER, "d1"))
+        assertTrue(GpuDriverChoice.blamesDriver(GpuDriverChoice.Next.GLES_NO_RECORD, "d1"))
+        // The system driver failed (the core is recorded instead), netplay ends, or there was no driver.
+        assertFalse(GpuDriverChoice.blamesDriver(GpuDriverChoice.Next.GLES_RECORD, null))
+        assertFalse(GpuDriverChoice.blamesDriver(GpuDriverChoice.Next.FAIL_MESSAGE, "d1"))
+        assertFalse(GpuDriverChoice.blamesDriver(GpuDriverChoice.Next.SHOW_ERROR, "d1"))
     }
 }

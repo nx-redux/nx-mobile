@@ -99,6 +99,14 @@ object GpuDriverChoice {
      * on the system driver (its own failure is never recorded, so [coreFailedOnSystem] does not apply), the system
      * driver's ends the launch with a message.
      */
+    /**
+     * The failed start is the custom driver's ([driverId]) when [next] relaunches without it: recorded for the game like a
+     * crash ([GpuDriverCrash.record]), so later launches skip it instead of failing and relaunching each time, until the
+     * game's driver is picked again or the driver is updated (a new package is a new id).
+     */
+    fun blamesDriver(next: Next, driverId: String?): Boolean =
+        driverId != null && (next == Next.SYSTEM_DRIVER || next == Next.GLES_NO_RECORD)
+
     fun afterStartFailure(launchedOnVulkan: Boolean, driverId: String?, coreFailedOnSystem: Boolean, netplaySession: Boolean, vulkanOnly: Boolean = false): Next = when {
         !launchedOnVulkan -> Next.SHOW_ERROR
         netplaySession -> Next.FAIL_MESSAGE
