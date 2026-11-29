@@ -44,7 +44,7 @@ class CoreRegistryPs2Test {
         assertEquals(setOf("armsx2_widescreen_patches", "armsx2_no_interlacing_patches"), Ps2Patches.RETIRED_OPTIONS)
         assertEquals("disabled", core.defaultOptions["armsx2_cheats"])
         assertFalse("armsx2_cheats" in core.lockedOptions)
-        assertTrue(core.patchesTab)
+        assertEquals(PatchSource.PS2_CARD, core.patches)
     }
 
     @Test fun a_save_never_overwrites_a_retired_patch_option() {   // its stored value stays the new-game default

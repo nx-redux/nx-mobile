@@ -631,7 +631,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // A core that ignores codes still takes RAM patches (ramCheats).
             val cheatsOk = descriptor?.let { it.cheats || it.ramCheats } ?: true
             cheatsSupported = np == null && cheatsOk   // netplay: cheats would desync the other device
-            patchesSupported = np == null && descriptor?.patchesTab == true
+            patchesSupported = np == null && descriptor?.patches != null
             // A SAF document URI, or a file ref with All files access: opened only through [refs], never Uri.parse.
             val content = ContentRef(activity.intent.getStringExtra(EXTRA_CONTENT_URI) ?: return refuse("No content given"))
             val romFileName = activity.intent.getStringExtra(EXTRA_FILE_NAME)
