@@ -9,7 +9,6 @@ import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.ui.nx.NxButton
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 
@@ -23,6 +22,6 @@ internal class NetplayLaunches { val all = ArrayList<Pair<Listed, NetplaySession
 
 internal fun TestScope.netplayController(platform: FakeNetplayPlatform, launches: NetplayLaunches = NetplayLaunches()): NetplayController =
     // The handshakes' own context is a second dispatcher on the same scheduler: a real hop, still on virtual time.
-    NetplayController(backgroundScope as CoroutineScope, platform, { e, s -> launches.all += e to s }, work = StandardTestDispatcher(testScheduler))
+    NetplayController(backgroundScope, platform, { e, s -> launches.all += e to s }, work = StandardTestDispatcher(testScheduler))
 
 internal fun NetplayController.press(vararg buttons: NxButton) = buttons.forEach(::onButton)

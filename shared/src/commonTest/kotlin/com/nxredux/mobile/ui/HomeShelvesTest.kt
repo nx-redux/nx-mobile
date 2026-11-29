@@ -133,7 +133,7 @@ class HomeShelvesTest {
         assertEquals(null, homeShelfBadge(MainRow.Shelf(g("A"), HomeShelf.PICK_UP)))
         assertEquals(listOf(HomeShelf.NEW, HomeShelf.NOT_STARTED, HomeShelf.MOST_PLAYED), HomeShelf.entries.filter(::homeShelfCaptioned))
         val home = buildHome(null, emptyList(), emptyList(), HomeStats(null, null, false, null, false), 4, listOf(HomeShelf.MOST_PLAYED to listOf(g("A"))), tag = { _, _ -> "1h" })
-        assertEquals("1h", (home.shelves.single() as MainRow.Shelf).tag)
+        assertEquals("1h", home.shelves.single().tag)
     }
 
     @Test fun theShelfCacheComputesOncePerInputs() {

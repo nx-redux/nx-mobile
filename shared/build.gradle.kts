@@ -33,6 +33,9 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
         }
+        // runTest's scheduler controls (advanceUntilIdle, StandardTestDispatcher) are experimental API. On every test set:
+        // the host test compiles commonTest with its own set's settings.
+        matching { it.name.endsWith("Test") }.configureEach { languageSettings.optIn("kotlinx.coroutines.ExperimentalCoroutinesApi") }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)

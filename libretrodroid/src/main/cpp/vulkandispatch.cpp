@@ -38,12 +38,12 @@ namespace libretrodroid {
 
 namespace {
 
+#ifdef LIBRETRODROID_ADRENOTOOLS
 // libadrenotools joins its directory arguments to file names with no separator.
 std::string withSlash(const std::string& dir) {
     return (!dir.empty() && dir.back() != '/') ? dir + "/" : dir;
 }
 
-#ifdef LIBRETRODROID_ADRENOTOOLS
 // Handles from adrenotools_open_libvulkan, keyed by driver directory (with slash) + library, never dlclosed: the next
 // launch of the same driver in this process reuses its handle, a different driver gets its own (the old one stays
 // loaded). The game process ends after each game, so this holds at most the drivers one process has tried.

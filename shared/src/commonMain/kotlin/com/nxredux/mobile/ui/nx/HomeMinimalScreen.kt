@@ -37,7 +37,7 @@ internal fun HomeMinimalScreen(
     val inkTop = homeListStripInkTop(homeUnderlineAbove(frame), inkH, null)
     val names = remember(rows) { homeListRows(rows) }
     val top = when {
-        header != null -> header.height.toFloat()
+        header != null -> header.height
         pageStrip != null -> max(0f, inkTop + inkH + 4f)
         else -> iconsRoom.value
     }

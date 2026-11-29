@@ -18,6 +18,8 @@ object MediaHome {
     @Volatile private var ensured: String? = null
 
     /** `externalMediaDirs.first()`; its usual path while shared storage is not mounted (the entry is null then). */
+    // Deprecated for app-specific storage, but the only folder of our own that a file manager can still reach.
+    @Suppress("DEPRECATION")
     fun dir(context: Context): File =
         context.externalMediaDirs.firstOrNull()
             ?: File(Environment.getExternalStorageDirectory(), "Android/media/${context.packageName}")

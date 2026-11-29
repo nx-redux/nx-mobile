@@ -927,7 +927,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
         // The rumble follows the pad in use, on its own port (a one-player core: port 0); a pad with no slot yet claims below.
         // One lookup per event: this is the hot path.
         val joystick = event != null && event.isFromSource(InputDevice.SOURCE_JOYSTICK)
-        val padPort = if (joystick) portFor(event?.device, claim = false)?.also { noteRumbleDevice(event?.device, it) } else null
+        val padPort = if (joystick) portFor(event.device, claim = false)?.also { noteRumbleDevice(event.device, it) } else null
         if (host.menuOpen) { event?.let { routeMenuMotion(it) }; return true }
         val view = host.retroView ?: return host.superGenericMotionEvent(event)
         if (event != null && host.isN3ds) {

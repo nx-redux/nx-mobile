@@ -109,7 +109,7 @@ class AndroidRaStoreLockTest {
 
     /** A JVM that locks [file], prints "locked" and lets go when it reads a line. */
     private fun holdLock(file: File): Process {
-        file.parentFile.mkdirs()
+        file.parentFile!!.mkdirs()
         val src = File(tmp.newFolder(), "Locker.java")
         src.writeText(
             """

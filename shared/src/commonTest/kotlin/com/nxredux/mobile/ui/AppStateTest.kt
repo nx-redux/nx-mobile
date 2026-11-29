@@ -696,9 +696,9 @@ class AppStateTest {
         )
         val stuck = kotlinx.coroutines.CompletableDeferred<Unit>()
         val src = object : RomsSource by base {
-            override suspend fun moveFile(from: ContentRef, name: String, to: ContentRef): Boolean {
+            override suspend fun moveFile(fromDir: ContentRef, name: String, toDir: ContentRef): Boolean {
                 if (name == "L.gba") stuck.await()                            // the second game never finishes moving
-                return base.moveFile(from, name, to)
+                return base.moveFile(fromDir, name, toDir)
             }
         }
         val old = "/Roms/Game Boy Advance (MGBA)/K.gba"
@@ -1079,7 +1079,7 @@ class AppStateTest {
         assertEquals("Games tab" to "Show", page.rows[i].let { it.label to it.secondary })
         assertEquals("Continue", page.rows.last().label)
         assertEquals("Games tab", page.touchRows!![i].label)
-        assertEquals("Continue", page.touchRows!!.last().label)
+        assertEquals("Continue", page.touchRows.last().label)
         state.select(i); state.padStep(NxButton.RIGHT)
         assertFalse(settings.showGamesTab)
         assertEquals("Hide", assertIs<Screen.Onboarding>(state.screen.value).rows[i].secondary)
@@ -8855,7 +8855,7 @@ class AppStateTest {
         val settings = assertIs<Screen.Settings>(state.screen.value)
         assertEquals(SettingsSection.LIBRARY, settings.section)
         assertTrue(settings.rows.none { it.kind == SettingsKind.HIDDEN })
-        while (state.screen.value !is Screen.Systems && state.back()) Unit
+        while (state.screen.value !is Screen.Systems && state.back()) {}
         assertTrue("GBA" in rowKinds(state))
     }
 
@@ -10039,7 +10039,7 @@ class AppStateTest {
         state.onButton(NxButton.START); state.searchDraft("tetris"); state.onButton(NxButton.A)   // a list off the tab, the tab remembered
         assertEquals(ListSource.Search("tetris"), assertIs<Screen.Games>(state.screen.value).source)
         choose(state, ContextKind.HIDE); advanceUntilIdle()                  // the library's last game
-        while (state.screen.value !is Screen.Systems && state.back()) Unit
+        while (state.screen.value !is Screen.Systems && state.back()) {}
         val s = assertIs<Screen.Systems>(state.screen.value)                 // never an empty Games tab
         assertTrue(s.tabs.none { it.category == MenuCategory.GAMES }, s.tabs.map { it.category }.toString())
         assertEquals(MenuCategory.TOOLS, s.category)
@@ -10309,7 +10309,7 @@ class AppStateTest {
         val state = hiddenTabsState(MenuCategory.HOME, settings = settings, data = FakeUserData(recents = listOf(Recent(tetris))))
         val opened = state.gamesTab()
         assertEquals(0, assertNotNull(opened.tabBar).index)                  // the first visible tab
-        assertEquals(listOf(MenuCategory.GAMES, MenuCategory.CONSOLES, MenuCategory.TOOLS), opened.tabBar?.categories)
+        assertEquals(listOf(MenuCategory.GAMES, MenuCategory.CONSOLES, MenuCategory.TOOLS), opened.tabBar.categories)
         state.select(1)
         val game = state.highlighted()
         state.onHomeLayout(LAND); advanceUntilIdle()                          // a Home frame: Home rebuilt, not shown

@@ -100,7 +100,7 @@ class AndroidGpuDrivers(private val root: File, private val sdkInt: Int) {
                 if (metaBytes != null) meta = metaBytes.toString(Charsets.UTF_8)
             }
             // Trailing bytes count toward the hash. Not OutputStream.nullOutputStream(): that is Android 13+.
-            while (hashed.read(buf) >= 0) Unit
+            while (hashed.read(buf) >= 0) {}
         }
         if (count == 0) return null
         val id = digest.digest().joinToString("") { "%02x".format(it) }.take(ID_LENGTH)

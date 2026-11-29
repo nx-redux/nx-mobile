@@ -318,7 +318,7 @@ class SyncRomsRsyncTest {
         val home = tmp.newFolder("Roms")
         val gba = "Game Boy Advance (GBA)"; val mgba = "Game Boy Advance (MGBA)"
         File(home, gba).mkdirs()
-        fun put(path: String, text: String, time: Long) = File(s.roms, path).apply { parentFile.mkdirs(); writeText(text); setLastModified(time) }
+        fun put(path: String, text: String, time: Long) = File(s.roms, path).apply { parentFile!!.mkdirs(); writeText(text); setLastModified(time) }
         // Same time, other size: rsync's --update would take each in turn. Other times: the newer would win.
         put("$gba/Ruby.gba", "ruby-gba", t); put("$mgba/Ruby.gba", "ruby-mgba!!", t)
         put("$gba/Sapphire.gba", "sapphire-old", t); put("$mgba/sapphire.gba", "sapphire-newer", t + 86_400_000)

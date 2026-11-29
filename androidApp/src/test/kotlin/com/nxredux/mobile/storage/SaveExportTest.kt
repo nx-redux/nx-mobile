@@ -16,7 +16,7 @@ class SaveExportTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private fun file(root: File, path: String, text: String, mtime: Long = 1_700_000_000_000) =
-        File(root, path).apply { parentFile.mkdirs(); writeText(text); setLastModified(mtime) }
+        File(root, path).apply { parentFile!!.mkdirs(); writeText(text); setLastModified(mtime) }
 
     @Test fun writes_the_three_areas_with_times_and_nothing_else() {
         val root = tmp.newFolder("sd")

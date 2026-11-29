@@ -24,6 +24,6 @@ object AndroidRomsSources {
         val volume = storage?.getStorageVolume(file)
         val state = volume?.state
         (state == Environment.MEDIA_MOUNTED || state == Environment.MEDIA_MOUNTED_READ_ONLY) &&
-            (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || volume?.directory?.canRead() == true)
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || volume.directory?.canRead() == true)
     }
 }

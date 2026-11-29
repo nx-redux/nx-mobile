@@ -11,7 +11,7 @@ class NxStorageSweepTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private fun file(root: File, path: String, age: Long) =
-        File(root, path).apply { parentFile.mkdirs(); writeText("x"); setLastModified(System.currentTimeMillis() - age) }
+        File(root, path).apply { parentFile!!.mkdirs(); writeText("x"); setLastModified(System.currentTimeMillis() - age) }
 
     @Test fun sweeps_only_old_write_temps() {
         val root = tmp.newFolder("sd")

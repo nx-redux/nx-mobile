@@ -2353,7 +2353,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
                     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow().round() }) {
                         // the landscape pad's system rows only; in portrait the whole width (less the margins)
                         val maxW = if (onPicture) androidx.compose.ui.unit.Dp.Infinity else nxTopCentreMaxWidth(maxWidth.value, maxHeight.value, inset).dp
-                        val underPicture = if (onPicture && picture != null) with(density) { (constraints.maxHeight - (picture.bottom - origin.y)).coerceAtLeast(0).toDp() } else 0.dp
+                        val underPicture = if (onPicture) with(density) { (constraints.maxHeight - (picture.bottom - origin.y)).coerceAtLeast(0).toDp() } else 0.dp
                         NxNotifications(
                             toasts, pill, modifier = Modifier.padding(bottom = underPicture),
                             safeSides = if (underPicture > 0.dp) WindowInsetsSides.Horizontal + WindowInsetsSides.Top else sides,

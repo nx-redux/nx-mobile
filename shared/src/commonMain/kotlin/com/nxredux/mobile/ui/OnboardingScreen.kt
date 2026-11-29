@@ -195,7 +195,7 @@ internal fun SetupBlockPage(
                         }
                     }
                 }
-                if (side && picture != null) BoxWithConstraints(
+                if (side) BoxWithConstraints(
                     Modifier.weight(1f).fillMaxHeight().padding(top = SETTINGS_ROWS_TOP, bottom = settingsBlockBottom(), end = gutter),
                     contentAlignment = Alignment.Center,
                 ) { FramedPictureFit(picture, LAYOUT_PICTURE_AR, maxWidth, maxHeight) }

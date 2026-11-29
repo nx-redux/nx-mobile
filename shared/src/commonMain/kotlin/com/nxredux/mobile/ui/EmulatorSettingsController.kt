@@ -578,7 +578,7 @@ internal class EmulatorSettingsController(
                         } else {
                             val text = EmulatorSettings.gameWrite(page, files.first, files.second, key, value)
                             configs.writeGame(tag, d.id, rom, text)
-                            if (key == GpuDriverOptions.KEY) game?.let { clearGpuDriverCrash(it.game.path) }
+                            if (key == GpuDriverOptions.KEY) clearGpuDriverCrash(game.game.path)
                             build(tag, d, game, files.first to CoreConfig.parse(text))
                         }
                     }

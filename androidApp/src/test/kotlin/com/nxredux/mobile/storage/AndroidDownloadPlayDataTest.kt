@@ -8,7 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 
 class AndroidDownloadPlayDataTest {
-    private fun put(f: File, bytes: Int) = f.apply { parentFile.mkdirs(); writeBytes(ByteArray(bytes)) }
+    private fun put(f: File, bytes: Int) = f.apply { parentFile!!.mkdirs(); writeBytes(ByteArray(bytes)) }
 
     @Test fun both_consoles_kept_games_are_sized_and_cleared() {
         val files = Files.createTempDirectory("files").toFile()
