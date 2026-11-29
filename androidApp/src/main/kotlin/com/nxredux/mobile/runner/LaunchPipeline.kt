@@ -1690,6 +1690,10 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                         GraphicsApiOptions.recordedFailure(switch, host.gameCoreId in host.settings.vulkanFailedCores) || host.launchedAutoForDriver,
                         netplaySession, vulkanOnly = switch?.vulkanOnly == true,
                     )
+                    val gamePath = host.activity.intent.getStringExtra(EXTRA_GAME_PATH)
+                    if (gamePath != null && driver != null && GpuDriverChoice.blamesDriver(next, driver.id, vulkanOnly = switch?.vulkanOnly == true)) {
+                        host.settings.gpuDriverCrashes = GpuDriverCrash.record(host.settings.gpuDriverCrashes, gamePath, driver.id)
+                    }
                     when (next) {
                         GpuDriverChoice.Next.SYSTEM_DRIVER -> host.relaunchOnSystemDriver()
                         GpuDriverChoice.Next.GLES_NO_RECORD ->

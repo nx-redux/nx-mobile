@@ -4,7 +4,8 @@ package com.nxredux.mobile.gpudriver
  * Pure rules for a custom driver that kills the game in its first seconds. Before a custom-driver launch the app writes a
  * [Marker] (which process, game and driver); it is cleared once the game has been presenting frames for
  * [CLEAR_AFTER_MS]. A marker whose process is gone means the launch died: the game then records the driver as crashed
- * (one `gamePath<TAB>driverId` per line) and uses the system driver, and the user is told ([notice]).
+ * (one `gamePath<TAB>driverId` per line) and goes without it, and the user is told ([notice]). A driver that fails at
+ * start is recorded the same way ([GpuDriverChoice.blamesDriver]).
  *
  * Both are stored as text in platform settings; this object only reads and writes those strings.
  */
@@ -65,7 +66,7 @@ object GpuDriverCrash {
 
     /** What the user is told when the game is relaunched on the system driver. */
     fun notice(m: Marker): String =
-        m.driverName + " crashed in " + m.gameName + ", so it now uses the system driver. Change this in Game Settings."
+        m.driverName + " crashed in " + m.gameName + ", so that game no longer uses it. Change this in Game Settings."
 
     private fun clean(s: String): String = s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
 

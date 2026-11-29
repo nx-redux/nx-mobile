@@ -22,10 +22,6 @@ the core's fixed 640x448 frame, about 7% too tall. The canvas now follows the as
 
 Fixed after the merge: a switch sends its one group; the list file is watched all session (another disc, a slow boot).
 
-- [ ] A custom GPU driver that passes its preflight but fails at start goes to OpenGL ES with a relaunch and a toast on
-  every launch: GLES_NO_RECORD records nothing (GpuDriverChoice.afterStartFailure), and Settings still shows Auto as
-  Vulkan. Older than PS2's Adreno Auto, which now makes it PS2's default path there: record it per game and driver.
-
 ## PSP ad hoc over the USB cable
 
 To fix (both reproduce with `tools/device-tests/psp_cable.py`, checks `late` and `replug`):
