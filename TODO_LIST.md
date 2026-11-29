@@ -12,12 +12,9 @@ fades (three runs).
 Passed on the Nova (Ace Combat 5, God of War II): the list, both switches by controller in the tab (applied as the
 game resumes), a switch off live, and Widescreen on live over a resume.
 
-- [ ] A 60 FPS patch, on and off live: none of the test games has one. PCSX2's patches have one for 625 games, among
-  them (US releases): ICO, Kingdom Hearts and Kingdom Hearts II, Metal Gear Solid 2 Substance and 3 Subsistence,
-  Silent Hill 2 and 3, Prince of Persia (Sands of Time, Warrior Within, The Two Thrones), Ratchet & Clank Up Your
-  Arsenal and Deadlocked, GTA III, Vice City, San Andreas, Liberty City and Vice City Stories, Burnout 3, Revenge and
-  Dominator, Need for Speed Underground 1 and 2, Spider-Man 2, Star Wars Battlefront I and II. Put one on the Nova
-  (SD `Roms/Playstation 2`) and check its `60 FPS` group.
+60 FPS passed on the Nova (2026-11-29): Need for Speed Underground 2's `60 FPS` group, switched in the tab, ran the
+race at 58-60 FPS on Vulkan with Stable Turnip v2, 1x and EE 180% (the patch's own note asks for the overclock). On
+OpenGL at 2x / EE 100% the race stayed at 30 either way: the emulator already ran at ~40 of 60 frames a second.
 
 Fixed in this branch (patches/armsx2/0013), checked on the Nova: on OpenGL a widescreen picture was letterboxed inside
 the core's fixed 640x448 frame, about 7% too tall. The canvas now follows the aspect as on Vulkan (1593x896 shown at
