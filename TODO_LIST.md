@@ -319,6 +319,8 @@ Checked on two Retroid Pocket Novas: Mario Kart 8 Worldwide, Regional and Friend
 Device checks owed:
 - [ ] Three or more phones; a phone on the host's hotspot; the Fold as one of them.
 - [ ] The Wi-Fi lost or changed mid-session (the host's address changes).
+- [ ] Without online (Local Online off): Mario Kart 8 shows Error-Code 103-1101 after the 15 s attempt and is back at its menu (Nova, checked). Owed: Splatoon single player (Cemu notes it may freeze when nn::ac Connect fails) and another online-capable game.
+- [ ] Error dialogs answered OK by the frontend: a two-button dialog always gets its first button (the player cannot pick the other).
 
 Follow-ups:
 - [ ] Mario Kart 8's idle kick: a player making no progress round the course for about 20 s is dropped (the game's own rule; holding A into a wall still counts as idle, so fake input would have to drive). A fix would be a Cemu patch pack lengthening the game's timeout.
