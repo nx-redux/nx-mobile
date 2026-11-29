@@ -63,6 +63,7 @@ class MotionSensors(context: Context, private val onValues: (accelG: Vec3, gyro:
     private fun listen() {
         running = true
         recenterPending = true
+        lastGyro = Vec3(0f, 0f, 0f)   // a turn from before the pause must not be sent with the first new reading
         manager.registerListener(this, accel, SensorManager.SENSOR_DELAY_GAME)
         if (gyro != null) manager.registerListener(this, gyro, SensorManager.SENSOR_DELAY_GAME)
     }
