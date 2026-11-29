@@ -292,10 +292,9 @@ Follow-ups:
 
 ## Wii U Local Online (nexlocal, cores/patches/cemu/0007)
 
-Checked on two Retroid Pocket Novas: Mario Kart 8 Worldwide, Regional and Friends rooms and races, the election (staggered and simultaneous starts, a host quitting mid-session), the game reconnecting to a new host without a restart, Local Online off by default (nothing runs), another game told "no server".
+Checked on two Retroid Pocket Novas: Mario Kart 8 Worldwide, Regional and Friends rooms and races, a full Worldwide race on the phone-hosted server, the election (staggered and simultaneous starts, a host quitting mid-session), the game reconnecting to a new host without a restart, Local Online off by default (nothing runs), another game told "no server". Big Screen on a Nova with a DisplayPort screen: unpicked, the TV on the DP screen and the GamePad on the built-in one; SWAP swaps and saves.
 
 Device checks owed:
-- [ ] A full race again on the phone-hosted server (the races so far ran on the Mac-hosted spike server).
 - [ ] Three or more phones; a phone on the host's hotspot; the Fold as one of them.
 - [ ] The Wi-Fi lost or changed mid-session (the host's address changes).
 
@@ -304,6 +303,7 @@ Follow-ups:
 - [ ] Tournaments (MK8's community search and its store); Worldwide and Regional players kept in separate rooms (matched on the session's attributes); DataStore.12 answered.
 - [ ] More games: each needs its game server's access key in GameServerConfig.forTitle and any calls of its own the server does not answer yet; the docs' compatibility table lists them.
 - [ ] The cascade when a server gives way: the phones on it briefly each serve before they settle; could follow the winner directly.
+- [ ] Two phones moved from one to the other with Android's device transfer keep the same player id (files/wiiu-online-id): they ignore each other's announcements and share a pid. A new id when the install's Android id changes would fix it.
 
 ## Merged features: checks owed
 
