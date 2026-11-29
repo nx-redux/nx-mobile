@@ -84,7 +84,7 @@ object WiiuOptions {
             "online runs the server for the others.\nNothing is sent until the game goes online.\nApplies the next time you start the game.\n" +
             "Turn it off on a network you share with people\nyou don't want to play with.",
         brief = "Online play with nearby devices",
-        visual = false, valueLabels = listOf("On", "Off"),
+        visual = false, valueLabels = listOf("On", "Off"), atLaunch = true,
     )
 
     fun localOnline(values: Map<String, String>): Boolean = values[LOCAL_ONLINE] == LOCAL_ONLINE_ON
