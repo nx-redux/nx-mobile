@@ -1633,6 +1633,7 @@ class InGameMenuModelTest {
             val row = m.optionRow(i)
             assertFalse(row.enabled, tag)
             assertEquals(InGameMenuModel.AT_LAUNCH_LINE, row.info, tag)
+            assertEquals(InGameMenuModel.AT_LAUNCH_INFO, row.detail, tag)
             assertTrue(row.valueLabel.isNotEmpty(), tag)
             assertTrue(row.choices.isEmpty(), tag)
             assertNull(m.press(NxButton.RIGHT), tag)
