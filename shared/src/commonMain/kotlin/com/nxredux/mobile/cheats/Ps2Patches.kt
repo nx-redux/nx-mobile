@@ -3,14 +3,17 @@ package com.nxredux.mobile.cheats
 import com.nxredux.mobile.options.ConfigSource
 import com.nxredux.mobile.options.FrontendOptions
 
-/** A named group in the running PS2 game's patch files. [bootOnly]: some of its lines only apply when the game boots. */
-data class Ps2PatchGroup(val name: String, val bootOnly: Boolean)
+/**
+ * A named group in the running game's patch files (PS2 groups, Dolphin's `[OnFrame]` patches). [bootOnly]: some of its lines only
+ * apply when the game boots. [defaultOn]: the core lists it as on until the player chooses.
+ */
+data class Ps2PatchGroup(val name: String, val bootOnly: Boolean, val defaultOn: Boolean = false)
 
 /** The core's list file: the running game's [crc] and its [groups]. */
 data class Ps2PatchList(val crc: String, val groups: List<Ps2PatchGroup>)
 
 /**
- * The PS2 Patches tab's data. The core lists the game's named patch groups in [LIST_FILE] beside the game's memory card
+ * The Patches tab's data (PS2; Dolphin lists its `[OnFrame]` patches the same way, [DolphinPatches]). The core lists the game's named patch groups in [LIST_FILE] beside the game's memory card
  * once it knows the game's CRC (cores/patches/armsx2/0012) and takes `patch:<name>` codes through the cheat calls.
  */
 object Ps2Patches {
@@ -38,7 +41,9 @@ object Ps2Patches {
             val tab = line.indexOf('\t')
             if (tab < 0) return@mapNotNull null
             val name = line.substring(tab + 1)
-            if (name.isEmpty()) null else Ps2PatchGroup(name, bootOnly = line.substring(0, tab) == "boot")
+            if (name.isEmpty()) return@mapNotNull null
+            val flags = line.substring(0, tab).split(',')
+            Ps2PatchGroup(name, bootOnly = "boot" in flags, defaultOn = "on" in flags)
         })
     }
 
@@ -81,7 +86,14 @@ object Ps2Patches {
 /**
  * The running game's patch switches. [groups]: null until the core has listed them. [sessionOn]: on at some point since
  * the last boot, so its writes may still be in memory. [bootPending]: boot-only groups turned on since then. [crc]: the
- * listed game's.
+ * listed game's. [explicit]: the choice is the player's (or saved); when false, the list's [Ps2PatchGroup.defaultOn]s
+ * decide, with Dolphin's saved changes on top. [resetNotes]: whether rows say a Reset is needed (a core that applies them
+ * live has none).
+ *
+ * Dolphin ([savesChanges]) saves only the player's changes from its [defaults], so a default-on fix a later Dolphin adds
+ * or renames still comes on: the names turned on, and the default-on ones turned off ([savedOff], saved with
+ * [OFF_PREFIX]). [defaults] are the session's first list: the core starts with none of the app's states, while later
+ * lists show what the app sent.
  */
 data class Ps2PatchSet(
     val groups: List<Ps2PatchGroup>?,
@@ -89,6 +101,11 @@ data class Ps2PatchSet(
     val sessionOn: Set<String>,
     val bootPending: Set<String>,
     val crc: String? = null,
+    val explicit: Boolean = true,
+    val resetNotes: Boolean = true,
+    val savesChanges: Boolean = false,
+    val defaults: Set<String>? = null,
+    val savedOff: Set<String> = emptySet(),
 ) {
     /**
      * The core's [list]. Another game than the one listed (a disc change, a second program) booted with what is on: its
@@ -96,14 +113,20 @@ data class Ps2PatchSet(
      */
     fun withList(list: Ps2PatchList): Ps2PatchSet {
         val booted = groups != null && crc != null && list.crc != crc
-        return (if (booted) copy(sessionOn = enabled, bootPending = emptySet()) else this).withGroups(list.groups).copy(crc = list.crc)
+        val listDefaults = list.groups.filter { it.defaultOn }.map { it.name }.toSet()
+        val listed = (if (booted) copy(sessionOn = enabled, bootPending = emptySet()) else this).withGroups(list.groups)
+        // A name sent before the list may already show as on, so it is not taken as a default: it stays saved as on.
+        val next = listed.copy(crc = list.crc, defaults = defaults ?: (listDefaults - listed.enabled).takeIf { savesChanges })
+        if (explicit) return next
+        val wanted = listDefaults + next.enabled - next.savedOff
+        return next.copy(enabled = wanted, sessionOn = wanted, explicit = true)
     }
 
     /** Saved names come back normalised ([CheatSet.normalise]): they are matched to the listed names that way. */
     fun withGroups(groups: List<Ps2PatchGroup>): Ps2PatchSet {
         val listed = groups.associateBy { CheatSet.normalise(it.name) }
         fun canon(names: Set<String>) = names.map { listed[CheatSet.normalise(it)]?.name ?: it }.toSet()
-        return copy(groups = groups, enabled = canon(enabled), sessionOn = canon(sessionOn))
+        return copy(groups = groups, enabled = canon(enabled), sessionOn = canon(sessionOn), savedOff = canon(savedOff))
     }
 
     fun isOn(name: String): Boolean = name in enabled
@@ -111,14 +134,15 @@ data class Ps2PatchSet(
     fun toggle(name: String, on: Boolean): Ps2PatchSet =
         if (on) {
             val boot = groups?.any { it.name == name && it.bootOnly } == true
-            copy(enabled = enabled + name, sessionOn = sessionOn + name, bootPending = if (boot) bootPending + name else bootPending)
+            copy(enabled = enabled + name, sessionOn = sessionOn + name, bootPending = if (boot) bootPending + name else bootPending, explicit = true)
         } else {
-            copy(enabled = enabled - name, bootPending = bootPending - name)
+            copy(enabled = enabled - name, bootPending = bootPending - name, explicit = true)
         }
 
     fun afterReset(): Ps2PatchSet = copy(sessionOn = enabled, bootPending = emptySet())
 
     fun note(name: String): String = when {
+        !resetNotes -> ""
         name in bootPending -> TAKES_EFFECT
         name !in enabled && name in sessionOn -> FULLY_OFF
         else -> ""
@@ -132,14 +156,38 @@ data class Ps2PatchSet(
         return enabled.filter { listed == null || it in listed }.sorted().map(Ps2Patches::code)
     }
 
-    fun savedKeys(): List<String> = enabled.map(CheatSet::normalise).sorted()
+    /** Every listed group with its wanted state (Dolphin gets them all, so a default-on patch can be switched off); empty before the list. */
+    fun states(): List<Pair<String, Boolean>> = groups.orEmpty().map { it.name to isOn(it.name) }
+
+    /**
+     * What Save Changes writes. Dolphin: its changes from [defaults], and null before the list, when they are not known
+     * yet, so the stored line stays. A saved name today's list lacks stays saved: a later Dolphin may bring it back.
+     */
+    fun savedKeys(): List<String>? {
+        if (!savesChanges) return enabled.map(CheatSet::normalise).sorted()
+        val defaults = defaults ?: return null
+        val listed = groups.orEmpty().map { it.name }.toSet()
+        val off = defaults - enabled + savedOff.filter { it !in listed }
+        return (enabled - defaults).map(CheatSet::normalise).sorted() + off.map { OFF_PREFIX + CheatSet.normalise(it) }.sorted()
+    }
 
     companion object {
         const val TAKES_EFFECT = "Takes effect after Reset"
         const val FULLY_OFF = "Fully off after Reset"
+        const val OFF_PREFIX = "!"
         val EMPTY = Ps2PatchSet(null, emptySet(), emptySet(), emptySet())
 
         fun start(enabled: Set<String>): Ps2PatchSet = Ps2PatchSet(null, enabled, enabled, emptySet())
+
+        /**
+         * Dolphin's set from its saved changes ([savedKeys]); none saved means its defaults. Until the list arrives only
+         * the saved "on" names are enabled: the core already has its defaults on. No Reset notes: it applies them live.
+         */
+        fun dolphin(saved: List<String>?): Ps2PatchSet {
+            val (off, on) = saved.orEmpty().partition { it.startsWith(OFF_PREFIX) }
+            return Ps2PatchSet(null, on.toSet(), on.toSet(), emptySet(), explicit = false, resetNotes = false, savesChanges = true,
+                savedOff = off.map { it.removePrefix(OFF_PREFIX) }.toSet())
+        }
 
         /** The core's list arrived: the codes change when it renamed a saved name (normalised), so they go again. */
         fun resendAfterList(before: Ps2PatchSet, after: Ps2PatchSet): Boolean = before.codes() != after.codes()

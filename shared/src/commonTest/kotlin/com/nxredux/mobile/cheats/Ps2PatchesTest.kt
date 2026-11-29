@@ -89,7 +89,7 @@ class Ps2PatchesTest {
 
     @Test fun a_saved_name_with_the_separator_comes_back_on() {
         val groups = listOf(Ps2PatchGroup("A|B", false))
-        val saved = CheatSet.decode(CheatSet.encode(Ps2PatchSet.start(setOf("A|B")).withGroups(groups).savedKeys()))
+        val saved = CheatSet.decode(CheatSet.encode(Ps2PatchSet.start(setOf("A|B")).withGroups(groups).savedKeys()!!))
         val restored = Ps2PatchSet.start(Ps2Patches.initialEnabled(saved, null)).withGroups(groups)
         assertTrue(restored.isOn("A|B"))
     }
@@ -147,5 +147,26 @@ class Ps2PatchesTest {
 
     @Test fun list_path_sits_in_the_game_save_folder() {
         assertEquals("/s/PS2/Ico (USA)/nx-patches.txt", Ps2Patches.listPath("/s/PS2", "Ico (USA).chd"))
+    }
+
+    @Test fun parse_reads_the_default_on_flag() {
+        val list = Ps2Patches.parseList("crc=GMSE01-0\nlive,on\tFix black screen\nlive\t60 FPS\n")!!
+        assertEquals(listOf(Ps2PatchGroup("Fix black screen", false, defaultOn = true), Ps2PatchGroup("60 FPS", false)), list.groups)
+    }
+
+    @Test fun without_a_saved_set_the_list_defaults_are_on() {
+        val set = Ps2PatchSet.dolphin(null).withList(Ps2PatchList("G-0", listOf(Ps2PatchGroup("Fix", false, true), Ps2PatchGroup("60 FPS", false))))
+        assertTrue(set.isOn("Fix")); assertFalse(set.isOn("60 FPS"))
+    }
+
+    @Test fun a_saved_off_beats_a_default_on() {
+        val set = Ps2PatchSet.dolphin(listOf("!Fix")).withList(Ps2PatchList("G-0", listOf(Ps2PatchGroup("Fix", false, true))))
+        assertFalse(set.isOn("Fix"))
+        assertEquals(listOf("Fix" to false), set.states())
+    }
+
+    @Test fun dolphin_rows_have_no_reset_notes() {
+        val set = Ps2PatchSet.dolphin(null).withList(Ps2PatchList("G-0", listOf(Ps2PatchGroup("Fix", false, true)))).toggle("Fix", false)
+        assertEquals("", set.note("Fix")); assertFalse(set.needsReset())
     }
 }

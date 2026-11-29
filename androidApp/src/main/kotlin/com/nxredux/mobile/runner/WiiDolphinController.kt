@@ -3,6 +3,7 @@ package com.nxredux.mobile.runner
 import android.content.res.Configuration
 import android.view.KeyEvent
 import androidx.lifecycle.lifecycleScope
+import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.options.WiiOptions
 import com.nxredux.mobile.options.WiiScreen
 import com.nxredux.mobile.settings.AndroidAppSettings
@@ -95,6 +96,15 @@ internal class WiiDolphinController(
     var endedByCore = false
     /** The Wii shape chosen at launch ([screenOption]); null for any other console. */
     private var launchWide: Boolean? = null
+    /** What chose that shape ([screenOption]): the Patches tab's widescreen rows say when they would change it. */
+    var launchShape: DolphinPatches.WiiLaunchShape? = null
+        private set
+
+    /** The saved rows changed: what the next fresh start reads. */
+    fun rowsSaved(rows: DolphinPatches.SavedRows) {
+        launchShape = launchShape?.saved(rows)
+    }
+
     /** The shape the pointer geometry is set for: the launch's, then the game's own ([followShape]). */
     private var pointerWide: Boolean? = null
     /** [WiiScreen.keptShapeNote] is said once per launch. */
@@ -271,14 +281,17 @@ internal class WiiDolphinController(
     /**
      * Display → Wii Screen for a Wii game: Dolphin's widescreen system setting, chosen from the orientation the
      * game starts in and the screen's shape (games read it once at boot), and the touch pointer's geometry for that
-     * shape. Empty for any other console.
+     * shape. Empty for any other console. [saved]: a saved widescreen row wants 16:9 whatever Wii Screen says.
      */
-    fun screenOption(): Map<String, String> {
+    fun screenOption(saved: DolphinPatches.SavedRows): Map<String, String> {
         if (!WiiOptions.appliesTo(host.gameTag) || gameCube) return emptyMap()
         val portrait = host.activity.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
         val m = host.activity.resources.displayMetrics
         val screenAspect = maxOf(m.widthPixels, m.heightPixels).toFloat() / minOf(m.widthPixels, m.heightPixels).coerceAtLeast(1)
-        val wide = WiiScreen.widescreen(host.frontendValues[WiiOptions.SCREEN], portrait, screenAspect)
+        val patchWide = DolphinPatches.savedWide(saved.patches, saved.cheats)
+        val settingWide = WiiScreen.settingWide(host.frontendValues[WiiOptions.SCREEN], portrait, screenAspect)
+        val wide = WiiScreen.widescreen(host.frontendValues[WiiOptions.SCREEN], portrait, screenAspect, patchWide)
+        launchShape = DolphinPatches.WiiLaunchShape(settingWide, patchWide, saved)
         launchWide = wide
         pointerWide = wide
         return mapOf(WiiScreen.CORE_KEY to WiiScreen.coreValue(wide)) + pointerOptions(wide)
