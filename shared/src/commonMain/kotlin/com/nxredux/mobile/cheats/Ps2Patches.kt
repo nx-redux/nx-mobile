@@ -43,7 +43,7 @@ object Ps2Patches {
             val name = line.substring(tab + 1)
             if (name.isEmpty()) return@mapNotNull null
             val flags = line.substring(0, tab).split(',')
-            Ps2PatchGroup(name, bootOnly = flags.first() == "boot", defaultOn = "on" in flags)
+            Ps2PatchGroup(name, bootOnly = "boot" in flags, defaultOn = "on" in flags)
         })
     }
 

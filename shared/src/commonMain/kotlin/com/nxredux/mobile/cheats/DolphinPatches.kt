@@ -5,8 +5,8 @@ object DolphinPatches {
     const val FRESH_START_NOTE = "Takes effect when the game starts fresh"
     private const val LIST_SUFFIX = ".nx-patches.txt"
 
-    private val WIDESCREEN = Regex("""widescreen|\b16\s*:\s*(9|10)\b""", RegexOption.IGNORE_CASE)
-    private val FRAME_RATE = Regex("""\b60\s*(fps|hz)\b|unlock\w*\s+(the\s+)?(frame\s*rate|fps)""", RegexOption.IGNORE_CASE)
+    private val WIDESCREEN = Regex("""widescreen|16\s*:\s*(9|10)|aspect\s*ratio""", RegexOption.IGNORE_CASE)
+    private val FRAME_RATE = Regex("""60\s*fps|60\s*hz|frame\s*rate""", RegexOption.IGNORE_CASE)
 
     /** Only 60 FPS and widescreen codes belong here; the rest stay with Cheats. */
     fun isPatchCode(desc: String): Boolean = isWidescreen(desc) || FRAME_RATE.containsMatchIn(desc)
