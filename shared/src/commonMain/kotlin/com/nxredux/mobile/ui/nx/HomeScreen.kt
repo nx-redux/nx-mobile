@@ -92,7 +92,6 @@ import com.nxredux.mobile.ui.toolAbstractArtUrl
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.max
-import kotlin.math.min
 
 private const val SCROLL_MS = 320           // the page's eased move to keep the selected pin in view
 private const val PICTURE_BIAS = -0.2f      // Continue's picture framed at 40% from the top (Crop)
@@ -104,7 +103,7 @@ private const val MOST_PLAYED = "Most played"
 /**
  * The Home tab in its Grid layout (List and Carousel Home are [HomeListScreen] and [HomeCarouselScreen]), for a body
  * between the tab row and the hint bar: the stats strip ([HomeStripLines]) over the top section (Continue or Pick a game,
- * the inline games, the pinned tools' tiles, "+N") over the row games and shelves, every tile on its [homeBoard] rect. The page
+ * the inline games) over the row games, pinned tools and shelves, every tile on its [homeBoard] rect. The page
  * scrolls to keep the selected row tile in view ([homeScrollTo], eased 0.32 s), and sits at the top while the top
  * section is selected. With the tab row hidden the body starts at the screen's top and the strip moves into a header
  * there ([homeStatsHeader]).
@@ -115,7 +114,7 @@ private const val MOST_PLAYED = "Most played"
  * the counts, and the frame and strip lines they were built for; the board comes from those, so rows built for an older
  * frame stay on their own board until the rebuild arrives. Navigation and focus memory live in AppState: this draws the
  * selection and the scroll. A tap opens an item ([nxTap]; a game or pinned tool takes a tap to select and one more to
- * open). A long press on a game or tool calls [onLongPress], and on Pick a game and "+N" too when [tabMenu] (a hidden
+ * open). A long press on a game or tool calls [onLongPress], and on Pick a game too when [tabMenu] (a hidden
  * tab offered from MENU). A vertical drag scrolls the page without selecting and flings on when let go.
  * [continueInfo]: Continue's game info. [pinInfo]: a row game's, by row index, read lazily where the caption shows.
  * Both show their TIME segment only ([timeOnly]); [signedIn] false drops achievement data.
@@ -225,7 +224,6 @@ internal fun HomeScreen(
                         is MainRow.PinnedTool -> (topTiles.getOrNull(i) as? GridTile.Tool)?.let { t ->
                             val m = Modifier.at(at).taps(i, menu = true); HomeLit(i, selection) { lit -> MenuMarkCell(t, lit, at.w, at.h, m) }
                         }
-                        is MainRow.MoreTools -> { val m = Modifier.at(at).taps(i, menu = tabMenu); HomeLit(i, selection) { lit -> HomeMoreTile(row.count, lit, at.w, m) } }
                         // An inline game (every landscape face) is a pinned game's tile at its rect, taps and all.
                         is MainRow.Pin -> topTiles.getOrNull(i)?.let { t ->
                             val m = Modifier.at(at).taps(i, menu = true)
@@ -244,10 +242,6 @@ internal fun HomeScreen(
                         is MainRow.PinnedTool -> {
                             val m = Modifier.at(rect).taps(i, menu = true)
                             HomeLit(i, selection) { lit -> HomeToolTile(row.row, lit, rect.h, m) }
-                        }
-                        is MainRow.MoreTools -> {
-                            val m = Modifier.at(rect).taps(i, menu = tabMenu)
-                            HomeLit(i, selection) { lit -> HomeMoreTile(row.count, lit, rect.w, m) }
                         }
                         else -> {
                             val lines = if (row is MainRow.Shelf) 2 else null
@@ -441,50 +435,6 @@ private fun HomeToolTile(tool: ToolRow, lit: Boolean, cardH: Float, modifier: Mo
             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
             shadow = titleShadow(),
         )
-    }
-}
-
-/**
- * "+N" as a tool tile ([ToolTileCell], the pinned tools' size [w]): the count large in the icon's place, over "More".
- * The count is held to the icon's box whatever the font scale, as the icon is.
- */
-@Composable
-internal fun HomeMoreTile(count: Int, lit: Boolean, w: Float, modifier: Modifier) =
-    ToolTileCell(HOME_MORE_NAME, lit, w, modifier) { m, ink ->
-        BoxWithConstraints(m, contentAlignment = Alignment.Center) {
-            val sp = maxHeight.value * HOME_MORE_COUNT_SHARE / LocalDensity.current.fontScale
-            if (sp > 0f) HomeText("+$count", ink, sp, sp * 1.2f, maxLines = 1, align = TextAlign.Center)
-        }
-    }
-
-/** "+N"'s name under its count ([HomeMoreTile]). */
-private const val HOME_MORE_NAME = "More"
-/** "+N"'s count, as a share of the icon box's side (sp per dp). */
-private const val HOME_MORE_COUNT_SHARE = 0.5f
-
-/**
- * A pinned tool's square in the Carousel Home's dock ([homeDockSide]): the tool's glyph alone, centred, min(46, 55% of
- * the side) dp, in the ink at full opacity selected and dimmed ([nxDimInk]) not, eased as the selection moves; no plate,
- * no ring. An Android app's own icon shows in its colours ([ToolIcon]), dimmed the same.
- */
-@Composable
-internal fun HomeDockToolSquare(tile: GridTile.Tool, lit: Boolean, side: Float, modifier: Modifier) {
-    val colors = LocalNxColors.current
-    val icon = max(0f, min(46f, side * 0.55f))
-    val litness = nxLitness(lit)
-    Box(modifier, contentAlignment = Alignment.Center) {
-        ToolIcon(tile.icon, tile.appId, colors.listText, Modifier.size(icon.dp).graphicsLayer { alpha = nxDimInk(litness()) })
-    }
-}
-
-/** The dock's "+N": the tools that don't fit, min(20, 36% of the side) sp in the ink, dimmed ([nxDimInk]) unless selected; no plate. */
-@Composable
-internal fun HomeDockMoreSquare(count: Int, lit: Boolean, side: Float, modifier: Modifier) {
-    val colors = LocalNxColors.current
-    val sp = max(0f, min(20f, side * 0.36f))
-    val litness = nxLitness(lit)
-    Box(modifier.graphicsLayer { alpha = nxDimInk(litness()) }, contentAlignment = Alignment.Center) {
-        if (sp > 0f) HomeText("+$count", colors.listText, sp, sp * 1.2f, maxLines = 1, align = TextAlign.Center)
     }
 }
 

@@ -20,7 +20,7 @@ class HomeWideBoardTest {
     // pinH = 91.2, toolH = max(91.2 · 0.58, 56) = 56) from 28 + 225 + 14 = 267.
     @Test fun twoGamesStackInOneDoubleWideColumn() {
         val b = homeBoard(flip, 1, tools = 6, games = 2)
-        assertEquals(HomeToolMode.WIDE, b.mode); assertEquals(Int.MAX_VALUE, b.slots); assertEquals(0, b.more)
+        assertEquals(HomeToolMode.WIDE, b.mode)
         assertEquals(2, b.inlineGames); assertEquals(0, b.rowGames)
         val th = 91.2f
         near(28f, b.topY, "topY"); near(225f, b.topH, "topH"); near(233.33f, b.toolW, "toolW"); near(th, b.toolH, "toolH")
@@ -67,7 +67,7 @@ class HomeWideBoardTest {
     // A tiny window still splits the page 60 : 40 and keeps every tile on the page; all 15 tools show in rows of perRow.
     @Test fun aTinyWindowKeepsContinueAndItsTilesOnThePage() {
         val b = homeBoard(HomeFrame(300f, 160f, false, 4f), 1, tools = 15, games = 2)
-        assertEquals(HomeToolMode.WIDE, b.mode); assertEquals(Int.MAX_VALUE, b.slots); assertEquals(0, b.more)
+        assertEquals(HomeToolMode.WIDE, b.mode)
         assertEquals(15, b.toolTiles.size)
         near(b.pinW, b.toolW, "toolW"); near(b.pinH, b.toolH, "toolH")
         tiles(b, HomeTopKind.CONTINUE).single().let { near(126f, it.w, "continue w"); near(124f, it.h, "continue h: the body") }
@@ -82,10 +82,9 @@ class HomeWideBoardTest {
         val c = tiles(b, HomeTopKind.CONTINUE).single()
         near(728f, c.w, "continue w"); near(225f, c.h, "continue h"); assertEquals(1, b.top.size)
     }
-    // Every pinned tool wraps into rows of perRow (no "+N" overflow).
+    // Every pinned tool wraps into rows of perRow (every one shown).
     @Test fun allToolsWrapIntoBandRowsWithoutMore() {
         val b = homeBoard(flip, 1, tools = 18, games = 2)
-        assertEquals(Int.MAX_VALUE, b.slots); assertEquals(0, b.more)
         assertEquals(18, b.toolTiles.size)
         b.toolTiles.last().let {
             near(38f + 2 * (b.pinW + 14f), it.x, "last tool x")

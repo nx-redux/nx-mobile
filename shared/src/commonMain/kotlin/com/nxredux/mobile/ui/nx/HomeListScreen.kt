@@ -28,7 +28,7 @@ private const val CONTINUE_TAG = "Continue"
 /**
  * List Home's rows for Home's [rows] (built in the List order: Continue or Pick a game, the pinned games, the shelves'
  * games, the pinned tools): a game wears why it is on Home as its [NxRow.tag], Continue, New or Not started (a game on
- * Pick up again, a pinned game or a tool, its name alone). List Home has no "+N".
+ * Pick up again, a pinned game or a tool, its name alone).
  */
 internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { r ->
     when (r) {
@@ -37,7 +37,7 @@ internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { 
         is MainRow.Pin -> NxRow(r.entry.game.shownName)
         is MainRow.Shelf -> NxRow(r.entry.game.shownName, tag = r.tag ?: r.shelf.label.takeIf { r.shelf != HomeShelf.PICK_UP })
         is MainRow.PinnedTool -> NxRow(r.row.label)
-        is MainRow.MoreTools, is MainRow.System, is MainRow.Collection, is MainRow.Tool -> null
+        is MainRow.System, is MainRow.Collection, is MainRow.Tool -> null
     }
 }
 

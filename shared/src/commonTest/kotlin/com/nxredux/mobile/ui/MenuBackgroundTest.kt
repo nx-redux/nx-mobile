@@ -27,7 +27,7 @@ class MenuBackgroundTest {
 
     // Grid and Carousel Home are plain black, whatever is selected: no backdrop art or tint behind the dashboard.
     @Test fun gridAndCarouselHomeArePlainBlack() {
-        for (style in listOf(MenuStyle.GRID, MenuStyle.CAROUSEL)) for (row in listOf(cont, MainRow.Pin(Listed(md, game)), tool, MainRow.MoreTools(2))) {
+        for (style in listOf(MenuStyle.GRID, MenuStyle.CAROUSEL)) for (row in listOf(cont, MainRow.Pin(Listed(md, game)), tool)) {
             assertEquals(MenuBackground.Plain, menuBackground(style, MenuCategory.HOME, row), "$style $row")
         }
     }

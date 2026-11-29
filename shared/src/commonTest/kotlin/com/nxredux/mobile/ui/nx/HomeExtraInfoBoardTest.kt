@@ -34,7 +34,7 @@ class HomeExtraInfoBoardTest {
             val what = "tools $tools"
             assertEquals(HomeToolMode.COLUMN, b.mode, what)
             assertEquals(0, b.stripLines, what); near(8f, b.topY, "$what: topY"); near(48f, shown.topY, "$what: shown topY")
-            assertEquals(shown.slots, b.slots, "$what: the same slots"); near(shown.pinH, b.pinH, "$what: pinH")
+            near(shown.pinH, b.pinH, "$what: pinH")
             near(415f, continueOf(b).w, "$what: continue the full width")
             near(235f, shown.topH, "$what: shown topH"); near(275f, b.topH, "$what: topH"); near(275f, continueOf(b).h, "$what: continue h")
             near(shown.tilesY, b.tilesY, "$what: the pins start where they did"); near(295f, b.tilesY, "$what: tilesY")
@@ -50,7 +50,7 @@ class HomeExtraInfoBoardTest {
         val b = homeBoard(hide(f), 2, tools = 3, games = 4)
         near(279f, shown.topH, "shown topH"); near(279f, continueOf(shown).h, "shown continue h")
         near(8f, b.topY, "topY"); near(319f, b.topH, "topH"); near(319f, continueOf(b).h, "continue h")
-        assertEquals(Int.MAX_VALUE, b.slots); near(339f, b.tilesY, "tilesY"); near(shown.tilesY, b.tilesY, "the pins start where they did")
+        near(339f, b.tilesY, "tilesY"); near(shown.tilesY, b.tilesY, "the pins start where they did")
         assertEquals(shown.toolTiles, b.toolTiles)
     }
 
@@ -72,8 +72,8 @@ class HomeExtraInfoBoardTest {
         near(174f, homeBoard(f, 2, tools = 0, games = 2).topH, "no tools, shown"); near(214f, homeBoard(hide(f), 2, tools = 0, games = 2).topH, "no tools, hidden")
         val shown = homeBoard(f, 2, tools = 8, games = 2)
         val b = homeBoard(hide(f), 2, tools = 8, games = 2)
-        near(174f, shown.topH, "shown topH"); assertEquals(Int.MAX_VALUE, shown.slots)
-        near(214f, b.topH, "topH"); assertEquals(Int.MAX_VALUE, b.slots); near(214f, continueOf(b).h, "continue h")
+        near(174f, shown.topH, "shown topH")
+        near(214f, b.topH, "topH"); near(214f, continueOf(b).h, "continue h")
         assertEquals(8, b.toolTiles.size)
     }
 
@@ -83,7 +83,7 @@ class HomeExtraInfoBoardTest {
         val f = HomeFrame(800f, 340f, false, 800f / 428f)
         val shown = homeBoard(f, 1, tools = 3, games = 4)
         val b = homeBoard(hide(f), 1, tools = 3, games = 4)
-        assertEquals(HomeToolMode.SPS3, b.mode); assertEquals(Int.MAX_VALUE, b.slots); assertEquals(0, b.stripLines)
+        assertEquals(HomeToolMode.SPS3, b.mode); assertEquals(0, b.stripLines)
         near(28f, shown.topY, "shown topY"); near(8f, b.topY, "topY")
         near(shown.topH + 20f, b.topH, "topH"); near(shown.toolH, b.toolH, "toolH")
         near(346f, shown.tilesY, "shown tilesY"); near(shown.tilesY, b.tilesY, "tilesY"); near(shown.pinH, b.pinH, "pinH")
@@ -96,7 +96,7 @@ class HomeExtraInfoBoardTest {
         val f = HomeFrame(360f, 423f, false)
         val shown = homeBoard(f, 2, tools = 5, games = 4)
         val b = homeBoard(hide(f), 2, tools = 5, games = 4)
-        assertEquals(HomeToolMode.UNDER, b.mode); assertEquals(Int.MAX_VALUE, b.slots)
+        assertEquals(HomeToolMode.UNDER, b.mode)
         near(shown.toolH, b.toolH, "toolH"); near(continueOf(shown).h + 40f, continueOf(b).h, "continue h")
         near(shown.tilesY, b.tilesY, "tilesY"); assertEquals(shown.toolTiles, b.toolTiles)
     }
@@ -107,14 +107,14 @@ class HomeExtraInfoBoardTest {
         val f = HomeFrame(960f, 344f, false, 960f / 432f)
         val shown = homeBoard(f, 1, tools = 7, games = 6)
         val b = homeBoard(hide(f), 1, tools = 7, games = 6)
-        assertEquals(HomeToolMode.WIDE, b.mode); assertEquals(Int.MAX_VALUE, b.slots); assertEquals(0, b.more)
+        assertEquals(HomeToolMode.WIDE, b.mode)
         near(8f, b.topY, "topY"); near(shown.topH + 20f, b.topH, "topH"); near(shown.toolH, b.toolH, "toolH")
         near(shown.tilesY, b.tilesY, "tilesY"); near(continueOf(shown).w, continueOf(b).w, "continue w")
         near(308f, continueOf(shown).h, "shown continue h"); near(328f, continueOf(b).h, "continue h")
         assertEquals(shown.toolTiles, b.toolTiles, "tools where they are with the strip")
         val t = f.copy(h = 388f, titleHidden = true)
         val tb = homeBoard(hide(t), 1, tools = 7, games = 6)
-        assertEquals(Int.MAX_VALUE, tb.slots); assertEquals(0, tb.more); near(homeBoard(t, 1, tools = 7, games = 6).topH + 20f, tb.topH, "title hidden topH")
+        near(homeBoard(t, 1, tools = 7, games = 6).topH + 20f, tb.topH, "title hidden topH")
         near(372f, continueOf(tb).h, "title hidden: continue h")
     }
 
@@ -126,7 +126,6 @@ class HomeExtraInfoBoardTest {
         near(24f, continueOf(shown).h, "shown continue h"); near(44f, continueOf(b).h, "continue h")
         near(24f, shown.topH, "shown topH"); near(44f, b.topH, "topH")
         for ((what, board) in listOf("shown" to shown, "hidden" to b)) {
-            assertEquals(Int.MAX_VALUE, board.slots, what); assertEquals(0, board.more, what)
             near(board.pinW, board.toolW, "$what: toolW"); near(board.pinH, board.toolH, "$what: toolH")
             near(66f, board.toolTiles.first().y, "$what: tools a gap under Continue")
         }
@@ -138,14 +137,14 @@ class HomeExtraInfoBoardTest {
         val shelves = listOf(HomeShelf.NEW to 6, HomeShelf.NOT_STARTED to 3)
         val shown = homeBoard(f, 1, tools = 5, games = 6, shelves = shelves)
         val b = homeBoard(hide(f), 1, tools = 5, games = 6, shelves = shelves)
-        assertEquals(HomeToolMode.LARGE, b.mode); assertEquals(Int.MAX_VALUE, b.slots); assertEquals(0, b.more); assertEquals(0, b.stripLines)
+        assertEquals(HomeToolMode.LARGE, b.mode); assertEquals(0, b.stripLines)
         near(264.67f, shown.topH, "shown topH"); near(264.67f, continueOf(shown).h, "shown continue h")
         near(8f, b.topY, "topY"); near(284.67f, b.topH, "topH"); near(284.67f, continueOf(b).h, "continue h")
         near(shown.toolH, b.toolH, "toolH")
         assertEquals(shown.toolTiles, b.toolTiles); assertEquals(shown.shelfTiles, b.shelfTiles); near(shown.tilesY, b.tilesY, "tilesY")
         val t = f.copy(h = 660f, titleHidden = true)
         val tb = homeBoard(hide(t), 1, tools = 5, games = 6, shelves = shelves)
-        assertEquals(Int.MAX_VALUE, tb.slots); near(328.67f, tb.topH, "title hidden topH"); near(328.67f, continueOf(tb).h, "title hidden continue h")
+        near(328.67f, tb.topH, "title hidden topH"); near(328.67f, continueOf(tb).h, "title hidden continue h")
     }
 
     // A face without a strip (nothing on Home: the Pick card, 0 lines) frees nothing: the board is the shown one's.

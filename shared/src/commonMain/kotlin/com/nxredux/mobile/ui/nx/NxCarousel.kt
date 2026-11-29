@@ -61,7 +61,7 @@ internal const val CAPTION_SPARE_MARGIN = 8f
  * its tile. Orientation Vertical (game lists): [NxCarouselStack].
  * [titleRoom]: a hidden page title's room at the top of this box: sized without it, centred with it.
  * [badge]: an item's [HomeBadge] (the Carousel Home's "Continue" and shelf names), top-left on its tile.
- * [lit]: false draws no tile lit (the Carousel Home while its dock has the focus); the row's place and dimming stay.
+ * [lit]: false draws no tile lit; the row's place and dimming stay.
  * [cardInfo] (the Carousel Home): the caption goes inside the cards instead ([NxMenuTile]'s homeCaption), and the row
  * keeps no caption room, so the cards take it. Null (game lists): the caption under the row.
  */

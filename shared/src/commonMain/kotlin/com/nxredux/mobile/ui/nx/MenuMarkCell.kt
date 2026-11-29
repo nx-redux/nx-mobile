@@ -120,7 +120,7 @@ internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Flo
 /**
  * The app drawer's tile, [cellW] dp wide: [mark] (drawn in the modifier and ink it is given) at a fixed spot from the
  * top over [name]'s two reserved lines, in the mark tiles' faint edge; the ink eases to the accent as it is [lit]. The
- * Tools grid's tools and Grid Home's pinned tools and "+N" ([HomeMoreTile]).
+ * Tools grid's tools and Grid Home's pinned tools.
  */
 /** Horizontal padding for a tool tile's name, tighter than [MARK_NAME_INSET] so narrow grid tiles fit longer names cleanly. */
 private val TOOL_TILE_NAME_INSET = 6.dp

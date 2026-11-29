@@ -579,8 +579,6 @@ class AppState(
     )
     /** What Home draws beside its rows (the strip, the top section's size, the pinned counts), for the rows on screen. */
     val homeView: StateFlow<HomeView> get() = homeTab.homeView
-    /** The Carousel Home's row item last on ([HomeController.homeCarouselRowLast]). */
-    val homeCarouselRowLast: StateFlow<Int> get() = homeTab.homeCarouselRowLast
 
     /** The Android apps picker and app launches; it reaches back into this state only through [AppsHost]. */
     private val androidApps = AppsController(
@@ -1297,7 +1295,7 @@ class AppState(
     }
 
     /**
-     * Home's body as laid out: a new frame rebuilds the Home tab (its slots, strip lines and moves follow it;
+     * Home's body as laid out: a new frame rebuilds the Home tab (its board, strip lines and moves follow it;
      * the focus stays on its row, [swapMainRows]). A re-report of the same frame swaps in tabs a menu held back
      * ([swapMainRows] waits while one is open); closing the menu does that too ([ContextMenuHost.menuClosed]).
      */
@@ -1513,8 +1511,8 @@ class AppState(
     /**
      * The row to keep when the main menu [from] is rebuilt as [to]: the same index on the same tab, -1 (the remembered
      * row) on another. Home with a new shape (a pin gone, other columns) clamps it into its section ([homeClamp]); a
-     * shelf game follows itself, or its pin when it was just pinned ([homeFind]). The Carousel Home keeps a row item in
-     * the row (a gone last card lands on the one before it, never on the dock's first square).
+     * shelf game follows itself, or its pin when it was just pinned ([homeFind]). The Carousel Home keeps the index in
+     * the row (a gone last card lands on the one before it).
      */
     private fun keptIndex(from: Screen.Systems, to: Screen.Systems): Int {
         if (to.category != from.category) return -1
@@ -3296,8 +3294,7 @@ class AppState(
             // Its save is read again now: one made since the row was built resumes, one deleted since plays.
             is MainRow.Continue -> { rememberMenuSelection(); return launches.resumeFromSave(row.entry, orPlay = true) }
             is MainRow.PinnedTool -> { rememberMenuSelection(); openTool(row.row) }
-            // Home's "+N" and Pick a game: the Tools / Consoles tab, pushed over Home while Layouts hides it.
-            is MainRow.MoreTools -> if (kidsUi.kidsToolsAllowed) showTab(MenuCategory.TOOLS)
+            // Pick a game: the Consoles tab, pushed over Home while Layouts hides it.
             MainRow.PickAGame -> showTab(MenuCategory.CONSOLES)
             null -> Unit
         }

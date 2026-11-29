@@ -72,7 +72,7 @@ class HomeNavTest {
         assertEquals(3, homeStep(2, s, m, NxButton.DOWN))
     }
     // The Fold cover with 7 tools and 4 games: Continue 0 across the page, then pins 1 2 / 3 4 (2 a row), then all 7
-    // tools 5 6 / 7 8 / 9 10 / 11 (2 a row, no "+N").
+    // tools 5 6 / 7 8 / 9 10 / 11 (2 a row).
     @Test fun portraitToolsBandSitsAfterPinnedGames() {
         val s = homeShape(homeBoard(HomeFrame(475f, 291f, true), 2, tools = 7, games = 4))
         assertEquals(1, s.topCount)
@@ -87,11 +87,11 @@ class HomeNavTest {
         assertEquals(11, homeStep(11, s, m, NxButton.DOWN))
         assertTrue(homeAtTop(0, s, m)); assertTrue(!homeAtTop(1, s, m))
     }
-    // All tools fit in their band (no "+N" overflow): 10 tools produce 5 rows of 2 on the Fold cover.
+    // All tools fit in their band: 10 tools produce 5 rows of 2 on the Fold cover.
     @Test fun portraitShowsAllToolsWithoutMoreOverflow() {
         val b = homeBoard(HomeFrame(475f, 291f, true), 2, tools = 10, games = 4)
         val s = homeShape(b)
-        assertEquals(1, s.topCount); assertEquals(0, b.more); assertEquals(10, b.toolTiles.size)
+        assertEquals(1, s.topCount); assertEquals(10, b.toolTiles.size)
         assertEquals(listOf(HomeBand(0, 4, 2), HomeBand(4, 10, 2)), s.bands)
     }
     @Test fun clampKeepsTheSection() {
