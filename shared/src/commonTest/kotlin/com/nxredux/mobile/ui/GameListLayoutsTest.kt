@@ -7,6 +7,7 @@ import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.nx.LayoutGlyphSide
 import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.NxColors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -102,5 +103,14 @@ class GameListLayoutsTest {
         assertEquals(6, layoutMenuMove(3, 7, 3, NxButton.DOWN))
         assertEquals(4, layoutMenuMove(4, 7, 3, NxButton.DOWN))
         assertEquals(6, layoutMenuMove(6, 7, 3, NxButton.RIGHT))
+    }
+
+    @Test fun theLayoutInUseIsTheBrightGlyph() {
+        val c = NxColors()
+        assertEquals(c.listText, layoutGlyphInk(c, lit = false, inUse = true))
+        assertEquals(c.inkDim, layoutGlyphInk(c, lit = false, inUse = false))
+        // The pad's cell is on the accent pill, in use or not.
+        assertEquals(c.onAccent, layoutGlyphInk(c, lit = true, inUse = true))
+        assertEquals(c.onAccent, layoutGlyphInk(c, lit = true, inUse = false))
     }
 }

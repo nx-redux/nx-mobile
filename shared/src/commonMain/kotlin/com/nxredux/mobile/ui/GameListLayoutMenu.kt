@@ -36,6 +36,7 @@ import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.NxColors
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.nxModalButton
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -46,9 +47,12 @@ private val CELL = 44.dp
 /** The glyph inside its cell. */
 private val GLYPH = 24.dp
 
-/** The mark under the layout in use. */
-private val CURRENT_MARK_W = 16.dp
-private val CURRENT_MARK_H = 2.dp
+/** A layout glyph's ink: on the accent pill where the pad is ([lit]), else bright for the layout [inUse] and dim for the rest. */
+internal fun layoutGlyphInk(colors: NxColors, lit: Boolean, inUse: Boolean): Color = when {
+    lit -> colors.onAccent
+    inUse -> colors.listText
+    else -> colors.inkDim
+}
 
 /** The least room the layout menu keeps from each side of the screen. */
 private val MENU_SIDE_MARGIN = 16.dp
@@ -73,8 +77,8 @@ internal fun layoutMenuMove(index: Int, count: Int, columns: Int, button: NxButt
 
 /**
  * The Layout icon's dropdown, under the title row's icons at the page's top right: the [choices]
- * ([GameListLayouts.choices]) as glyphs in a grid ([layoutMenuColumns] wide), [current] (the one in use) marked under its
- * glyph, [highlighted] (the d-pad's) on the accent pill and named in the one caption line under the grid. A tap picks a
+ * ([GameListLayouts.choices]) as glyphs in a grid ([layoutMenuColumns] wide), [current] (the one in use) the bright glyph
+ * ([layoutGlyphInk]), [highlighted] (the d-pad's) on the accent pill and named in the one caption line under the grid. A tap picks a
  * choice ([onPick]); a tap anywhere else closes it ([onDismiss]), as B does.
  */
 @Composable
@@ -100,7 +104,6 @@ fun GameListLayoutMenu(choices: List<GameListLayout>, current: Int, highlighted:
                 Row {
                     row.forEach { i ->
                         val lit = i == highlighted
-                        val ink = if (lit) colors.onAccent else colors.listText
                         Box(
                             Modifier.size(CELL)
                                 .semantics { contentDescription = choices[i].label; role = Role.Button; selected = i == current }
@@ -109,14 +112,7 @@ fun GameListLayoutMenu(choices: List<GameListLayout>, current: Int, highlighted:
                                 .background(if (lit) colors.accent else Color.Transparent, RoundedCornerShape(50)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            LayoutGlyph(choices[i].glyph, ink, GLYPH)
-                            if (i == current) {
-                                Box(
-                                    Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp)
-                                        .size(CURRENT_MARK_W, CURRENT_MARK_H)
-                                        .background(if (lit) colors.onAccent else colors.accent, RoundedCornerShape(50)),
-                                )
-                            }
+                            LayoutGlyph(choices[i].glyph, layoutGlyphInk(colors, lit, inUse = i == current), GLYPH)
                         }
                     }
                 }
