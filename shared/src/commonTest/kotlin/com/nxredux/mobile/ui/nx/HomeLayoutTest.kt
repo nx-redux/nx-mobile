@@ -54,23 +54,27 @@ class HomeLayoutTest {
         assertEquals(1, row1.distinct().size, "$row1")
     }
 
-    // Held to the page's ends: a row near the top rests at 0, one near the end at the end. One row game (3 pinned,
-    // 2 inline, the tools under it) at 350: centred, 240.2.
+    // Held to the page's ends: a row near the top rests at 0, one near the end at the end.
     @Test fun theScrollIsHeldToThePagesEnds() {
         assertEquals(0f, homeScrollTo(HomeRect(0f, 40f, 100f, 100f), 1000f, 344f))
         assertEquals(656f, homeScrollTo(HomeRect(0f, 880f, 100f, 100f), 1000f, 344f))
         assertEquals(0f, homeScrollTo(HomeRect(0f, 120f, 100f, 100f), 300f, 344f))   // a page that fits: no scroll
+    }
+
+    // One row game (3 pinned, 2 inline, the tools under it) at 350: centred, 240.2.
+    @Test fun aSingleRowOfGamesIsCentred() {
         val one = homeBoard(HomeFrame(960f, 344f, false, 960f / 432f), stripLines = 1, tools = 3, games = 3)
         assertEquals(240.2f, homeScrollTo(homeBoardPin(one, 0), one.pageH, 344f), 0.02f)
     }
 
-    // A body too short to centre a row with its ring room (a phone on its side): the row's top, ring room and 5 dp
-    // clear, at the body's top, so the tile is never cut at both ends.
+    // A body at least the tile's height centres it, however little room is left; a shorter one (a phone on its side)
+    // puts the tile's top at its top.
     @Test fun aShortBodyPutsTheRowsTopAtItsTop() {
-        val clear = NX_TILE_RING + 5f
-        assertEquals(500f - clear, homeScrollTo(HomeRect(0f, 500f, 100f, 150f), 2000f, 100f), 0.01f)   // taller than the body
-        assertEquals(500f - clear, homeScrollTo(HomeRect(0f, 500f, 100f, 150f), 2000f, 155f), 0.01f)   // no room for its ring
-        assertEquals(500f - 25f, homeScrollTo(HomeRect(0f, 500f, 100f, 150f), 2000f, 200f), 0.01f)     // room: centred
+        val tile = HomeRect(0f, 500f, 100f, 150f)
+        assertEquals(500f, homeScrollTo(tile, 2000f, 100f), 0.01f)         // shorter than the tile
+        assertEquals(500f, homeScrollTo(tile, 2000f, 150f), 0.01f)         // just the tile's height
+        assertEquals(497.5f, homeScrollTo(tile, 2000f, 155f), 0.01f)       // under its ring room: still centred, whole
+        assertEquals(475f, homeScrollTo(tile, 2000f, 200f), 0.01f)
     }
 
     // A selected top tile that shows whole on the first screen leaves the page at the top: Continue and the inline
@@ -104,6 +108,13 @@ class HomeLayoutTest {
         assertEquals(HomeScrollMove.SNAP, homeScrollStep(150f, land, port, row1, row1, pageH, 291f).move)                       // a rotation
         val morePins = homeBoard(HomeFrame(960f, 344f, false, 960f / 432f), stripLines = 1, tools = 3, games = 10)
         assertEquals(HomeScrollMove.SNAP, homeScrollStep(150f, land, morePins, row1, row1, morePins.pageH, 344f).move)        // the pins changed
+    }
+
+    // A new selection centres its row whatever made it, a tap or the pad: row 1 (488.4 … 612.8) shows whole with the
+    // page at 300, and still eases to the middle, 378.6, so a tile tapped anywhere slides to the centre.
+    @Test fun aNewSelectionIsCentredWhateverMadeIt() {
+        val row1 = homeBoardPin(land, 3)
+        assertEquals(HomeScrollStep(HomeScrollMove.EASE, 378.6f), homeScrollStep(300f, land, land, homeBoardPin(land, 6), row1, land.pageH, 344f).round())
     }
 
     private fun HomeScrollStep.round() = copy(to = kotlin.math.round(to * 100f) / 100f)

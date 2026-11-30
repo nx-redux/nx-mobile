@@ -578,15 +578,14 @@ private const val HOME_SCROLL_CLEAR = NX_TILE_RING + 5f
 internal fun homeTopScrollRect(r: HomeRect, bodyH: Float): HomeRect? = r.takeIf { it.y + it.h + HOME_SCROLL_CLEAR > bodyH }
 
 /**
- * How far the page is scrolled up in a body [bodyH] tall with [selected] (the selected pin's tile; null: the top section,
- * which sits at the top): the tile's row in the body's middle, clear of the fades at both ends, within 0 and the page's
- * end ([pageH]). A body too short for that (a phone on its side) keeps the tile's top, ring room 5 dp clear
- * ([HOME_SCROLL_CLEAR]), at its top, so the tile is cut at its bottom at most.
+ * How far the page is scrolled up in a body [bodyH] tall with [selected] (the selected pin's tile, however chosen;
+ * null: the top section, which sits at the top): the tile's row in the body's middle, within 0 and the page's end
+ * ([pageH]). A body shorter than the tile (a phone on its side) puts the tile's top at its top.
  */
 internal fun homeScrollTo(selected: HomeRect?, pageH: Float, bodyH: Float): Float {
     if (selected == null) return 0f
-    val centred = selected.y - (bodyH - selected.h) / 2f
-    return min(centred, selected.y - HOME_SCROLL_CLEAR).coerceIn(0f, max(0f, pageH - bodyH))
+    val y = if (selected.h > bodyH) selected.y else selected.y - (bodyH - selected.h) / 2f
+    return y.coerceIn(0f, max(0f, pageH - bodyH))
 }
 
 /** How the scroll answers a recomposition ([homeScrollStep]): stay, ease to a new offset, or jump to it. */
