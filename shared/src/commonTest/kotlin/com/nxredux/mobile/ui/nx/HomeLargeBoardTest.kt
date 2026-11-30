@@ -77,7 +77,7 @@ class HomeLargeBoardTest {
         near(28f, g[0].y, "game 0 y"); near(167.33f, g[1].y, "game 1 y")
         for (r in g) { near(557.8f, r.x, "game x"); near(337.2f, r.w, "game w"); near(125.33f, r.h, "game h") }
         val lastTool = b.toolTiles.last()
-        near(lastTool.y + lastTool.h + 3f + 8f, b.pageH, "pageH ends under tools")
+        near(lastTool.y + lastTool.h + 12f, b.pageH, "pageH ends under tools")
     }
     // No tools: the column 0.4 · (857 − 14) = 337.2 wide, flush right (38 + 857 − 337.2 = 557.8), Continue 505.8.
     @Test fun oneGameNoTools() {
@@ -97,7 +97,7 @@ class HomeLargeBoardTest {
             near(38f + (games - 3) * (203.75f + 14f), homeBoardPin(b, games - 3).x, "$games: the last row game")
             near(306.67f + 171.91f + 14f, b.toolTiles.first().y, "$games: tools under row games")
             val lastTool = b.toolTiles.last()
-            near(lastTool.y + lastTool.h + 3f + 8f, b.pageH, "$games: pageH ends under tools")
+            near(lastTool.y + lastTool.h + 12f, b.pageH, "$games: pageH ends under tools")
         }
     }
     // The pins a gap under the top section at 28 + 264.67 + 14 = 306.67: 4 a row, 203.75 × 171.91.
@@ -125,7 +125,7 @@ class HomeLargeBoardTest {
         }
         near(203.75f, homeBoardTile(b, 5 + 6 + 7).w, "Pick up again: the same width")
         val last = homeBoardTile(b, 5 + 6 + 10)
-        near(last.y + last.h + 3f + 8f, b.pageH, "pageH")
+        near(last.y + last.h + 12f, b.pageH, "pageH")
     }
     // More than 4 offered to a shelf (Not started, New) draw 4: the large face's row of 4.
     @Test fun notStartedHoldsFour() {
@@ -142,7 +142,7 @@ class HomeLargeBoardTest {
     }
     @Test fun nothingBelowTheTop() {
         val b = homeBoard(fold, 1, tools = 0, games = 0)
-        assertEquals(0, b.shelfTiles.size); near(28f + 264.67f + 8f, b.pageH, "pageH")
+        assertEquals(0, b.shelfTiles.size); near(28f + 264.67f + 12f, b.pageH, "pageH")
     }
     // The wide face shows the shelves too, in the pins' grid: the pins' columns and tile size, 3 a
     // shelf on its row of 3 ([homeShelfCap]).

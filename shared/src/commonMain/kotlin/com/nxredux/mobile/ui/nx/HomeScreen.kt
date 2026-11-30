@@ -142,10 +142,9 @@ internal fun HomeScreen(
         // the body under it, laid out as under a tab row with the strip hidden.
         val header = homeStatsHeader(whole, homeStripLines(view.strip))
         // Laid out above the fixed gap over the tab row ([GRID_TAB_GAP]): the board, Continue's card included, ends there,
-        // where a Grid tab's last row does. The board keeps its own [HOME_PAGE_MARGIN] under its top section, so its frame
-        // reaches that much past the gap and the margin lands on it.
-        val frame = (header?.body ?: whole).let { it.copy(h = it.h - GRID_TAB_GAP + HOME_PAGE_MARGIN) }
-        val h = frame.h - HOME_PAGE_MARGIN   // the page shows down to the fixed gap over the tab row
+        // where a Grid tab's last row does ([homeBoardFrame]); the page shows in the band a Grid tab's rows do ([homeBandH]).
+        val frame = homeBoardFrame(header?.body ?: whole)
+        val h = homeBandH(frame)
         // Again for each new [onLayout]: it takes a frame only for the screen showing, and one sent while the screen is
         // swapped for another (unfolding) is dropped; the new screen's reporter sends it once more.
         LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
@@ -211,7 +210,7 @@ internal fun HomeScreen(
         }
 
         fun Modifier.at(r: HomeRect): Modifier = offset(r.x.dp, r.y.dp).size(r.w.dp, r.h.dp)
-        Box(Modifier.padding(top = (header?.height ?: 0f).dp, bottom = GRID_TAB_GAP.dp).fillMaxSize().clipToBounds().then(drag)) {
+        Box(Modifier.padding(top = (header?.height ?: 0f).dp, bottom = HOME_BAND_UNDER.dp).fillMaxSize().clipToBounds().then(drag)) {
             // The page moves with the scroll, the strip with it; a drag that starts on a tile scrolls too.
             if (known) Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.dp.toPx() }) {
                 // None while Home stats is off (the board's lines 0, its room the top section's).
@@ -265,16 +264,17 @@ internal fun HomeScreen(
             }
         }
 
-        // While more is below, the page fades to the ground over its bottom [NX_SCROLL_FADE], over the fixed gap above the
-        // tab row ([GRID_TAB_GAP]): no tile ends on a hard edge. At the end, none: the last row shows whole. Where Continue
-        // reaches into that strip at rest (landscape, or upright with the pad: its caption is there), only once scrolled.
+        // While more is below, the page fades to the ground over its bottom [NX_SCROLL_FADE], at the band's bottom
+        // ([HOME_BAND_UNDER] over the tab row, as a Grid tab's): no tile ends on a hard edge. At the end, none: the last
+        // row shows whole. Where Continue reaches into that strip at rest (landscape, or upright with the pad: its caption
+        // is there), only once scrolled.
         val contBottom = b.top.firstOrNull { it.kind == HomeTopKind.CONTINUE }?.rect?.let { it.y + it.h } ?: 0f
         val coversContinue = contBottom > h - NX_SCROLL_FADE.value
         val moreBelow by remember(scroll, coversContinue) { derivedStateOf { scroll.value < maxScroll - 0.5f && (!coversContinue || scrolled) } }
         val below = remember(layoutKey) { Animatable(if (moreBelow) 1f else 0f) }
         LaunchedEffect(below, moreBelow) { below.animateTo(if (moreBelow) 1f else 0f, tween(SCROLL_MS, easing = NxMenuEasing)) }
         Box(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = GRID_TAB_GAP.dp).fillMaxWidth().height(NX_SCROLL_FADE)
+            Modifier.align(Alignment.BottomCenter).padding(bottom = HOME_BAND_UNDER.dp).fillMaxWidth().height(NX_SCROLL_FADE)
                 .graphicsLayer { alpha = below.value }.background(Brush.verticalGradient(*smoothFadeStops(colors.background))),
         )
         // The tab row's eased top band, continued over the body's top, only while the page is scrolled (at rest it

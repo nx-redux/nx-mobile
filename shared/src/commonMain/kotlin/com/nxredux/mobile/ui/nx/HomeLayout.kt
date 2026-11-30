@@ -362,8 +362,8 @@ private class HomeBands(
 /**
  * The bands under a top section ending at [above]: the [rowGames] pins ([perRow] a row, [pinH] tall, a gap apart),
  * then the [tools] pinned tool banners ([perRow] a row, [pinW] × [toolH], a gap apart), then each of [shelves] a gap
- * under them, in its [shape] (an empty shelf is dropped); no headers. The page ends under the last tile (its ring room
- * and the margin), else under the top section.
+ * under them, in its [shape] (an empty shelf is dropped); no headers. The page ends [HOME_END_ROOM] under the last tile,
+ * else under the top section.
  */
 private fun homeBands(
     above: Float, gutter: Float, gap: Float, rowGames: Int, perRow: Int, pinW: Float, pinH: Float,
@@ -402,7 +402,7 @@ private fun homeBands(
         y = ty + rows * sh.h + (rows - 1) * gap
         any = true
     }
-    val pageH = if (any) y + RING_ROOM + HOME_PAGE_MARGIN else above + HOME_PAGE_MARGIN
+    val pageH = (if (any) y else above) + HOME_END_ROOM
     return HomeBands(tilesY, toolTiles, tiles, sizes, cols, pageH)
 }
 
@@ -599,6 +599,24 @@ internal fun homeScrollTo(selected: HomeRect?, pageH: Float, bodyH: Float): Floa
     val y = if (selected.h > bodyH) selected.y else selected.y - (bodyH - selected.h) / 2f
     return y.coerceIn(0f, max(0f, pageH - bodyH))
 }
+
+/**
+ * The room the page keeps under its last row inside the band: a Grid tab's last row's own gap ([GRID_GAP]), so at the
+ * page's end its tiles end [GRID_TAB_GAP] over the box's bottom, as a Grid tab's do.
+ */
+private const val HOME_END_ROOM = GRID_GAP
+
+/** How far over the box's bottom Home's band (its clip and bottom fade) ends: where a Grid tab's rows do ([gridBandUnder]). */
+internal val HOME_BAND_UNDER = gridBandUnder(HOME_END_ROOM)
+
+/**
+ * The frame Home's board is laid out on for a [box] (the body under the tab row or the header): its top section ends
+ * [GRID_TAB_GAP] over the box's bottom, where a Grid tab's last row does, the board's own [HOME_PAGE_MARGIN] under it.
+ */
+internal fun homeBoardFrame(box: HomeFrame): HomeFrame = box.copy(h = box.h - GRID_TAB_GAP + HOME_PAGE_MARGIN)
+
+/** The band the page shows in on board frame [f] ([homeBoardFrame]): from the box's top to [HOME_BAND_UNDER] over its bottom. */
+internal fun homeBandH(f: HomeFrame): Float = f.h - HOME_PAGE_MARGIN + HOME_END_ROOM
 
 /** How the scroll answers a recomposition ([homeScrollStep]): stay, ease to a new offset, or jump to it. */
 enum class HomeScrollMove { KEEP, EASE, SNAP }

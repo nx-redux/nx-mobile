@@ -36,8 +36,8 @@ class HomeBoardTest {
             near(f.h - HOME_PAGE_MARGIN - 2 * NX_TILE_RING, b.pinH, "$f pinH capped")
             near(b.pinH, b.toolH, "$f toolH capped")
             val row = homeBoardPin(b, 0)
-            val y = homeScrollTo(row, b.pageH, f.h - HOME_PAGE_MARGIN)
-            assertTrue(row.y - NX_TILE_RING >= y - 0.01f && row.y + row.h + NX_TILE_RING <= y + f.h - HOME_PAGE_MARGIN + 0.01f, "$f row whole")
+            val y = homeScrollTo(row, b.pageH, homeBandH(f))
+            assertTrue(row.y - NX_TILE_RING >= y - 0.01f && row.y + row.h + NX_TILE_RING <= y + homeBandH(f) + 0.01f, "$f row whole")
         }
     }
 
@@ -199,7 +199,7 @@ class HomeBoardTest {
         near(144f, b.toolW, "toolW"); near(155.25f, b.toolH, "toolH"); near(155.25f, b.pinH, "pinH"); near(144f, b.pinW, "pinW"); assertEquals(2, b.perRow)
         near(295f, b.tilesY, "tilesY"); near(235f, tiles(b, HomeTopKind.CONTINUE).single().rect.h, "continue h")
         val lastTool = b.toolTiles.last()
-        near(lastTool.y + lastTool.h + 3f + 8f, b.pageH, "pageH: ends under tools")
+        near(lastTool.y + lastTool.h + 12f, b.pageH, "pageH: ends under tools")
         assertTrue(b.tilesY + b.pinH + 3f <= 640f - 8f, "the first row on the first screen")
         near(235f, homeBoard(HomeFrame(360f, 640f, true), 2, tools = 0, games = 6).topH, "no tools: the Fold cover's cap")
         near(260f - 48f - 8f, homeBoard(HomeFrame(475f, 260f, true), 2, tools = 0, games = 2).topH, "short: the body")
@@ -273,10 +273,10 @@ class HomeBoardTest {
         val b = homeBoard(HomeFrame(960f, 344f, false, 960f / 432f), 1, tools = 2, games = 0)
         val th = b.pinH
         assertEquals(0, b.rowGames); near(b.pinW, b.toolW, "toolW"); near(th, b.toolH, "toolH"); near(308f, b.topH, "topH")
-        near(28f + 308f + 14f + th + 3f + 8f, b.pageH, "page")
+        near(28f + 308f + 14f + th + 12f, b.pageH, "page")
         tiles(b, HomeTopKind.CONTINUE).single().rect.let { near(884f, it.w, "continue w"); near(308f, it.h, "continue h: the body") }
         val none = homeBoard(HomeFrame(960f, 344f, false, 960f / 432f), 1, tools = 0, games = 0)
-        near(344f - 28f - 8f, none.topH, "body (topY 28)"); near(344f, none.pageH, "page")
+        near(344f - 28f - 8f, none.topH, "body (topY 28)"); near(348f, none.pageH, "page")
     }
     @Test fun pinRects() {
         val b = homeBoard(HomeFrame(475f, 291f, true), 2, tools = 0, games = 3)
@@ -379,7 +379,7 @@ class HomeBoardTest {
         near(b.tilesY + b.pinH + b.gap, p1.y, "second pin row")
         near(p1.y + b.pinH + b.gap, b.toolTiles.first().y, "tools start after second pin row")
         val lastTool = b.toolTiles.last()
-        near(lastTool.y + lastTool.h + 3f + 8f, b.pageH, "pageH")
+        near(lastTool.y + lastTool.h + 12f, b.pageH, "pageH")
     }
 
     // The wide face and UNDER keep their row heights; with no tools the top section is Continue alone.

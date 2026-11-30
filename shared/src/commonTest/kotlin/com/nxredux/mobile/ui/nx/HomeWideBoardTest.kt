@@ -36,7 +36,7 @@ class HomeWideBoardTest {
             near(267f + (i / 3) * (th + 14f), r.y, "tile $i y")
             near(233.33f, r.w, "tile w"); near(th, r.h, "tile h")
         }
-        near(267f + 2 * th + 14f + 3f + 8f, b.pageH, "pageH")
+        near(267f + 2 * th + 14f + 12f, b.pageH, "pageH")
     }
     // 1 game, 6 tools: one card 285.6 wide, the body's full height (225), at 38 + 428.4 + 14.
     @Test fun oneGameIsOneInlineCard() {
@@ -111,7 +111,7 @@ class HomeWideBoardTest {
         near(225f, b.topH, "topH"); near(267f, b.tilesY, "tilesY")
         near(38f + 233.33f + 14f, homeBoardPin(b, 1).x, "the second row game beside the first")
         val lastTool = b.toolTiles.last()
-        near(lastTool.y + lastTool.h + 3f + 8f, b.pageH, "pageH ends under tools")
+        near(lastTool.y + lastTool.h + 12f, b.pageH, "pageH ends under tools")
     }
     // The top section never depends on the row games or tools.
     @Test fun aThirdGameKeepsTheTop() {

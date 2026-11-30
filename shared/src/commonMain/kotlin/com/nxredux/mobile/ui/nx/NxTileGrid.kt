@@ -104,7 +104,7 @@ fun NxTileGrid(
         val gapPx = with(density) { g.gap.dp.roundToPx() }
         val topPx = if (topGap) gapPx else 0
         // A gap under the box's top; at its bottom the fixed [GRID_TAB_GAP], the last row's own gap part of it.
-        val tabGapPx = with(density) { (GRID_TAB_GAP - g.gap).dp.roundToPx() }
+        val tabGapPx = with(density) { gridBandUnder(g.gap).dp.roundToPx() }
         val band = (constraints.maxHeight - topPx - tabGapPx).coerceAtLeast(g.rows)
         // A row's px: the band's share (the rows fill it), or a fixed-height tile's own when that is less (the pad case).
         val pitchPx = minOf(band / g.rows, with(density) { (g.tileH + g.gap).dp.roundToPx() })

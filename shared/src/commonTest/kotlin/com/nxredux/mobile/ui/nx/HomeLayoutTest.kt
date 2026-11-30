@@ -16,6 +16,9 @@ class HomeLayoutTest {
     private val land = homeBoard(HomeFrame(960f, 344f, false, 960f / 432f), stripLines = 1, tools = 3, games = 11)
     /** The Fold cover (COLUMN, two strip lines): Continue and a row of 3 tools, then 10 games in 5 rows of 2, all below the first screen. */
     private val port = homeBoard(HomeFrame(475f, 291f, true), stripLines = 2, tools = 3, games = 10)
+    /** The bands the two show their pages in ([homeBandH]): 348 and 295. */
+    private val landBand = homeBandH(HomeFrame(960f, 344f, false, 960f / 432f))
+    private val portBand = homeBandH(HomeFrame(475f, 291f, true))
 
     /** The scroll for each move through [rows] (a row's first game; -1 the top section). */
     private fun walk(b: HomeBoard, h: Float, rows: List<Int>): List<Float> =
@@ -32,28 +35,28 @@ class HomeLayoutTest {
     // The selected game's row sits in the middle of the body, the scroll held to the page's ends; the top section
     // scrolls to the top (DOWN through the rows, then UP).
     // Landscape (the wide face: tilesY = 350, pinH 186.6, rows 200.6 apart; then 3 tools in 1 row below them):
-    // row 0 350 + 93.3 - 172 = 271.3, row 1 471.9, row 2 672.5 unless the page ends sooner.
+    // row 0 350 + 93.3 - 174 = 269.3 in the 348 band, row 1 469.9, row 2 670.5 unless the page ends sooner.
     // Fold cover (topH = 235, tilesY = 295, pinH = 159.890625, rows 171.890625 apart; then 3 tools in 2 rows below).
     @Test fun theSelectedRowSitsInTheMiddle() {
         assertEquals(3, land.rowGames / land.perRow)
-        val ends = land.pageH - 344f
-        assertScrolls(listOf(271.3f, 471.9f, minOf(672.5f, ends), 471.9f, 271.3f, 0f), walk(land, 344f, listOf(0, 1, 2, 1, 0, -1)), "landscape")
+        val ends = land.pageH - landBand
+        assertScrolls(listOf(269.3f, 469.9f, minOf(670.5f, ends), 469.9f, 269.3f, 0f), walk(land, landBand, listOf(0, 1, 2, 1, 0, -1)), "landscape")
         val pins = (0 until port.rowGames / port.perRow).map { homeBoardPin(port, it * port.perRow) }
-        assertScrolls(pins.map { centred(port, it, 291f) } + 0f, walk(port, 291f, pins.indices.toList() + -1), "portrait")
+        assertScrolls(pins.map { centred(port, it, portBand) } + 0f, walk(port, portBand, pins.indices.toList() + -1), "portrait")
         // The middle rows exactly centred, nothing held.
         val mid = homeBoardPin(port, 2 * port.perRow)
-        assertEquals(291f / 2f, mid.y + mid.h / 2f - homeScrollTo(mid, port.pageH, 291f), 0.01f)
+        assertEquals(portBand / 2f, mid.y + mid.h / 2f - homeScrollTo(mid, port.pageH, portBand), 0.01f)
         // Every selected pin and tool fully in the 291 dp body with its ring room 5 dp clear.
         for (k in 0 until port.rowGames + port.toolTiles.size) {
             val p = homeBoardTile(port, k)
-            val y = homeScrollTo(p, port.pageH, 291f)
-            assertTrue(p.y - (NX_TILE_RING + 5f) >= y - 0.01f && p.y + p.h + NX_TILE_RING + 5f <= y + 291f + 0.01f, "tile $k in view")
+            val y = homeScrollTo(p, port.pageH, portBand)
+            assertTrue(p.y - (NX_TILE_RING + 5f) >= y - 0.01f && p.y + p.h + NX_TILE_RING + 5f <= y + portBand + 0.01f, "tile $k in view")
         }
     }
 
     // LEFT and RIGHT along a row leave the scroll where it is: every tile of a row has the same target.
     @Test fun aRowsTilesShareTheirScroll() {
-        val row1 = (3 until 6).map { homeScrollTo(homeBoardPin(land, it), land.pageH, 344f) }
+        val row1 = (3 until 6).map { homeScrollTo(homeBoardPin(land, it), land.pageH, landBand) }
         assertEquals(1, row1.distinct().size, "$row1")
     }
 
@@ -64,10 +67,10 @@ class HomeLayoutTest {
         assertEquals(0f, homeScrollTo(HomeRect(0f, 120f, 100f, 100f), 300f, 344f))   // a page that fits: no scroll
     }
 
-    // One row game (3 pinned, 2 inline, the tools under it) at 350: centred, 271.3.
+    // One row game (3 pinned, 2 inline, the tools under it) at 350: centred, 269.3.
     @Test fun aSingleRowOfGamesIsCentred() {
         val one = homeBoard(HomeFrame(960f, 344f, false, 960f / 432f), stripLines = 1, tools = 3, games = 3)
-        assertEquals(271.3f, homeScrollTo(homeBoardPin(one, 0), one.pageH, 344f), 0.02f)
+        assertEquals(269.3f, homeScrollTo(homeBoardPin(one, 0), one.pageH, landBand), 0.02f)
     }
 
     // A body at least the tile's height centres it, however little room is left; a shorter one (a phone on its side)
@@ -85,11 +88,11 @@ class HomeLayoutTest {
     // follows the row games and scrolls into view cleanly as a row tile.
     @Test fun aSelectedToolScrollsIntoView() {
         val top = land.top
-        for (t in top) assertEquals(null, homeTopScrollRect(t.rect, 344f), "${t.kind}: on the first screen")
+        for (t in top) assertEquals(null, homeTopScrollRect(t.rect, landBand), "${t.kind}: on the first screen")
         val tool = land.toolTiles.first()
-        val y = homeScrollTo(tool, land.pageH, 344f)
-        assertTrue(tool.y - (NX_TILE_RING + 5f) >= y - 0.01f && tool.y + tool.h + NX_TILE_RING + 5f <= y + 344f + 0.01f, "the tool in view")
-        assertEquals(0f, homeScrollTo(homeTopScrollRect(top[0].rect, 344f), land.pageH, 344f), "back on Continue: the top")
+        val y = homeScrollTo(tool, land.pageH, landBand)
+        assertTrue(tool.y - (NX_TILE_RING + 5f) >= y - 0.01f && tool.y + tool.h + NX_TILE_RING + 5f <= y + landBand + 0.01f, "the tool in view")
+        assertEquals(0f, homeScrollTo(homeTopScrollRect(top[0].rect, landBand), land.pageH, landBand), "back on Continue: the top")
         val under = homeBoard(HomeFrame(360f, 423f, false), 2, tools = 5, games = 4)
         under.top.forEach { assertEquals(null, homeTopScrollRect(it.rect, 423f), "UNDER ${it.kind}") }
     }
@@ -97,30 +100,52 @@ class HomeLayoutTest {
     // The scroll across recompositions: a new board snaps (to show the selection), a new selection eases to it from
     // wherever the page is (a drag's left offset included), and anything else (a rows swap on the same board: stats,
     // recents) keeps the offset, a drag's included, only clamped into a page that got shorter.
-    // Row 1 at 471.9, as in theSelectedRowSitsInTheMiddle.
+    // Row 1 at 469.9, as in theSelectedRowSitsInTheMiddle.
     @Test fun aRowsSwapKeepsTheScrollAndOnlyASelectionOrBoardChangeMovesIt() {
         val pageH = land.pageH
         val row1 = homeBoardPin(land, 3)
         val row2 = homeBoardPin(land, 6)
-        assertEquals(HomeScrollStep(HomeScrollMove.SNAP, 471.9f), homeScrollStep(0f, null, land, null, row1, pageH, 344f).round())   // first layout
-        assertEquals(HomeScrollStep(HomeScrollMove.KEEP, 200f), homeScrollStep(200f, land, land, null, null, pageH, 344f))   // Continue selected, rows swapped
-        assertEquals(HomeScrollStep(HomeScrollMove.KEEP, 150f), homeScrollStep(150f, land, land, row1, row1, pageH, 344f))   // the same game: a drag kept
-        assertEquals(HomeScrollStep(HomeScrollMove.KEEP, 138.4f), homeScrollStep(200f, land, land, row1, row1, 482.4f, 344f).round())   // a shorter page: clamped
-        assertEquals(HomeScrollStep(HomeScrollMove.EASE, homeScrollTo(row2, pageH, 344f)), homeScrollStep(20f, land, land, row1, row2, pageH, 344f))   // a new selection
-        assertEquals(HomeScrollStep(HomeScrollMove.EASE, 0f), homeScrollStep(150f, land, land, row1, null, pageH, 344f))             // to the top section
-        assertEquals(HomeScrollMove.SNAP, homeScrollStep(150f, land, port, row1, row1, pageH, 291f).move)                       // a rotation
+        assertEquals(HomeScrollStep(HomeScrollMove.SNAP, 469.9f), homeScrollStep(0f, null, land, null, row1, pageH, landBand).round())   // first layout
+        assertEquals(HomeScrollStep(HomeScrollMove.KEEP, 200f), homeScrollStep(200f, land, land, null, null, pageH, landBand))   // Continue selected, rows swapped
+        assertEquals(HomeScrollStep(HomeScrollMove.KEEP, 150f), homeScrollStep(150f, land, land, row1, row1, pageH, landBand))   // the same game: a drag kept
+        assertEquals(HomeScrollStep(HomeScrollMove.KEEP, 134.4f), homeScrollStep(200f, land, land, row1, row1, 482.4f, landBand).round())   // a shorter page: clamped
+        assertEquals(HomeScrollStep(HomeScrollMove.EASE, homeScrollTo(row2, pageH, landBand)), homeScrollStep(20f, land, land, row1, row2, pageH, landBand))   // a new selection
+        assertEquals(HomeScrollStep(HomeScrollMove.EASE, 0f), homeScrollStep(150f, land, land, row1, null, pageH, landBand))             // to the top section
+        assertEquals(HomeScrollMove.SNAP, homeScrollStep(150f, land, port, row1, row1, pageH, portBand).move)                       // a rotation
         val morePins = homeBoard(HomeFrame(960f, 344f, false, 960f / 432f), stripLines = 1, tools = 3, games = 10)
-        assertEquals(HomeScrollMove.SNAP, homeScrollStep(150f, land, morePins, row1, row1, morePins.pageH, 344f).move)        // the pins changed
+        assertEquals(HomeScrollMove.SNAP, homeScrollStep(150f, land, morePins, row1, row1, morePins.pageH, landBand).move)        // the pins changed
     }
 
     // A new selection centres its row whatever made it, a tap or the pad: row 1 (550.6 … 737.2) shows whole with the
-    // page at 400, and still eases to the middle, 471.9, so a tile tapped anywhere slides to the centre.
+    // page at 400, and still eases to the middle, 469.9, so a tile tapped anywhere slides to the centre.
     @Test fun aNewSelectionIsCentredWhateverMadeIt() {
         val row1 = homeBoardPin(land, 3)
-        assertEquals(HomeScrollStep(HomeScrollMove.EASE, 471.9f), homeScrollStep(400f, land, land, homeBoardPin(land, 6), row1, land.pageH, 344f).round())
+        assertEquals(HomeScrollStep(HomeScrollMove.EASE, 469.9f), homeScrollStep(400f, land, land, homeBoardPin(land, 6), row1, land.pageH, landBand).round())
     }
 
     private fun HomeScrollStep.round() = copy(to = kotlin.math.round(to * 100f) / 100f)
+
+    // Home's page ends where a Grid tab's does, on the Nova's body (512 × 335 between the tab row and the top): the band
+    // stops [gridBandUnder] over the box's bottom, as a Grid tab's rows do (the ring's room), and at the page's end
+    // the last row's tiles end [GRID_TAB_GAP] over it, as a Grid tab's last row; Continue ends there on the first screen.
+    @Test fun theGridEndsWhereTheOtherGridTabsEnd() {
+        val box = HomeFrame(512f, 335f, false, 512f / 408f)
+        val f = homeBoardFrame(box)
+        val b = homeBoard(f, 1, tools = 4, games = 9, shelves = listOf(HomeShelf.NEW to 4))
+        val band = homeBandH(f)
+        assertEquals(gridBandUnder(GRID_GAP), HOME_BAND_UNDER, "the band ends where a Grid tab's does")
+        assertEquals(box.h - gridBandUnder(GRID_GAP), band, 0.01f, "the band from the box's top")
+        val last = b.shelfTiles.last()
+        val end = homeScrollTo(last, b.pageH, band)
+        assertEquals(b.pageH - band, end, 0.01f, "the last row: the page's end")
+        assertEquals(box.h - GRID_TAB_GAP, last.y + last.h - end, 0.01f, "the last row ends where a Grid tab's does")
+        val cont = b.top.first { it.kind == HomeTopKind.CONTINUE }.rect
+        assertEquals(box.h - GRID_TAB_GAP, cont.y + cont.h, 0.01f, "Continue ends there too")
+        assertEquals(null, homeTopScrollRect(cont, band), "Continue on the first screen: no scroll")
+        // Nothing past the tabs' gap: a page without rows does not scroll.
+        val none = homeBoard(f, 1, tools = 0, games = 2)
+        assertTrue(none.pageH <= band + 0.01f, "no rows: ${none.pageH} within $band")
+    }
 
     // A Home badge's pill over a picture is solid: its translucent black laid on the ground it shows on the plain ground,
     // so it looks the same there and hides the art under it; its word in the ink reads at least 4.5:1 on it.

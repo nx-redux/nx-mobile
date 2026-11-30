@@ -54,7 +54,7 @@ class HomePortraitShelvesBoardTest {
         val p0y = ns0y + 2 * b.pinH + 2 * 12f
         val p = (15..16).map { homeBoardTile(b, it) }
         assertEquals(listOf(30f, 243.5f), p.map { it.x }); for (r in p) near(p0y, r.y, "Pick up y")
-        near(p0y + b.pinH + 3f + 8f, b.pageH, "pageH")
+        near(p0y + b.pinH + 12f, b.pageH, "pageH")
     }
 
     // No pins: tools sit a gap under the top (295), and the first shelf starts a gap under the tools.
