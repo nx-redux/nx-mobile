@@ -30,7 +30,7 @@ import com.nxredux.mobile.ui.keyboard.LocalPromptKeyboard
 import com.nxredux.mobile.ui.keyboard.NxEntryField
 
 /**
- * NX-styled one-line text prompt (Rename Rom, New Collection): a text field in the shared modal frame that takes focus
+ * NX-styled one-line text prompt (Rename, New collection): a text field in the shared modal frame that takes focus
  * and the soft keyboard on open. Done on the keyboard or A confirms [value] as the host holds it; B or the scrim cancels.
  * [buttonFocus]: the button the host's pad focus is on (0 OK, 1 Cancel), lit; -1 the field, none lit.
  */

@@ -91,7 +91,7 @@ class ContextMenusTest {
             val none = ContextMenus.itemsFor(src, gb, false, art = ArtMenuItem.NONE).map { it.label }
             assertTrue("Fetch art" !in none && "Change art" !in none, "$src $none")
         }
-        // In Fetch art's place: after Game Settings, before Remove from Collection.
+        // In Fetch art's place: after Game Settings, before Remove from collection.
         assertEquals(ContextKind.CHANGE_ART, ContextMenus.itemsFor(ListSource.Collection("RPGs"), gb, false, art = ArtMenuItem.CHANGE)[5].kind)
     }
 
@@ -328,6 +328,21 @@ class ContextMenusTest {
             listOf(ContextKind.PLAY_FROM_START, ContextKind.NETPLAY, ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.CHANGE_ART),
             items.map { it.kind },
         )
+    }
+
+    @Test fun achievements_join_the_set_up_rows_before_the_source_row() {
+        val gb = entry("GB", file = "Tetris.gb")
+        val recent = ContextMenus.withAchievements(ContextMenus.itemsFor(ListSource.Recent, gb, false))
+        assertEquals(listOf(ContextKind.ACHIEVEMENTS, ContextKind.REMOVE_RECENT), recent.map { it.kind })
+        assertEquals(setOf(1), dividerBefore(recent))
+        val collection = ContextMenus.withAchievements(ContextMenus.itemsFor(ListSource.Collection("RPGs"), gb, false))
+        assertEquals(
+            listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.ACHIEVEMENTS, ContextKind.REMOVE_FROM_COLLECTION),
+            collection.map { it.kind },
+        )
+        assertEquals(setOf(4, 6), dividerBefore(collection))
+        // No source row: last.
+        assertEquals(ContextKind.ACHIEVEMENTS, ContextMenus.withAchievements(ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false)).last().kind)
     }
 
     @Test fun dividers_sit_between_groups_only() {

@@ -35,7 +35,7 @@ internal fun dividerBefore(items: List<ContextItem>): Set<Int> =
 data class SubMenu(val title: String, val labels: List<String>, val values: List<String>, val index: Int, val current: Int? = null)
 
 sealed interface MenuPrompt {
-    /** Rename Rom: [initial] is the current shown name; [draft] the text as typed. */
+    /** Rename: [initial] is the current shown name; [draft] the text as typed. */
     data class Rename(val initial: String, val draft: String = initial) : MenuPrompt
     data class NewCollection(val draft: String = "") : MenuPrompt
     /** Rename on a Collections-tab row: [initial] is the collection's name; [draft] the text as typed. */
@@ -96,6 +96,12 @@ object ContextMenus {
     private val netplayItem = ContextItem(ContextKind.NETPLAY, "Netplay")
     private val fromStartItem = ContextItem(ContextKind.PLAY_FROM_START, "Play from start")
     private val resumeItem = ContextItem(ContextKind.RESUME, "Resume")
+
+    /** [items] with the achievements panel's row among the set-up rows: before the list's own source row, which stays last. */
+    fun withAchievements(items: List<ContextItem>): List<ContextItem> {
+        val source = items.indexOfFirst { it.kind.group == ContextGroup.SOURCE }.takeIf { it >= 0 } ?: items.size
+        return items.take(source) + ContextItem(ContextKind.ACHIEVEMENTS, "Achievements") + items.drop(source)
+    }
 
     /** A game with a save state leads its menu with what A does not: Play from start, or Resume while A starts fresh. */
     private fun saveItem(aResumes: Boolean) = if (aResumes) fromStartItem else resumeItem

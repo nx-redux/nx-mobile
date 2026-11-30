@@ -29,14 +29,14 @@ class SwitcherInfoRowTest {
             InfoLine(InfoKind.NEXT, "Next: Dry Bones Drafting"),
         )
         assertEquals(
-            "Today 22m 50s · [trophy]⁠0 of 132 · Next: Dry Bones Drafting",
+            "Today\u00A022m\u00A050s\u00A0· [trophy]\u20600\u00A0of\u00A0132\u00A0· Next:\u00A0Dry\u00A0Bones\u00A0Drafting",
             infoAnnotatedString(wholeSegments(lines), INFO_SEPARATOR_KEPT).text,
         )
     }
 
     @Test fun aReleaseBreaksOnlyBetweenItsYearAndPublisher() {
         val release = listOf(InfoLine(InfoKind.RELEASE, "1998 · Nintendo EAD"))
-        assertEquals("1998 · Nintendo EAD", wholeSegments(release).single().text)
+        assertEquals("1998\u00A0· Nintendo\u00A0EAD", wholeSegments(release).single().text)
     }
 
     @Test fun genresAreLeftAsPills() {

@@ -288,7 +288,7 @@ internal class ContextMenuController(
         ContextMenus.hiddenTabItems(host.hiddenTabs()).let { if (host.kidsRestricted) ContextMenus.kidsPlayItems(it) else it }
 
     /**
-     * Kids Mode began limiting the menu: a submenu (Emulator, Console, Add to Collection) or text prompt a parent left open
+     * Kids Mode began limiting the menu: a submenu (Emulator, Console, Add to collection) or text prompt a parent left open
      * closes, since none of them is a kid's. A top-level menu stays; [act] refuses its library items.
      */
     fun onKidsRestricted() {
@@ -302,8 +302,8 @@ internal class ContextMenuController(
             s.source, e, pinned = pinned(e), art = host.artMenu(e), netplay = host.netplayOffered(e),
             canResume = canResume, netplayLeads = host.netplayInMenu, aResumes = host.aResumes,
         )
-        // The achievements panel, last, while Layouts hides its icon and hint.
-        val own = (if (host.achievementsInMenu(e)) items + ContextItem(ContextKind.ACHIEVEMENTS, "Achievements") else items)
+        // The achievements panel while Layouts hides its icon and hint.
+        val own = (if (host.achievementsInMenu(e)) ContextMenus.withAchievements(items) else items)
             .let { if (host.kidsRestricted) ContextMenus.kidsPlayItems(it) else it }
         // The Games tab is the main menu: the hidden tabs after the game's items, as a main menu row's ([mainMenuItems]).
         val all = if (s.isTab) own + mainMenuItems(pushed = s.tabBar?.pushed == true) else own
@@ -406,7 +406,7 @@ internal class ContextMenuController(
         }
     }
 
-    /** A on a menu item. Emulator, Console and Add to Collection open their submenus; Rename opens the text prompt. */
+    /** A on a menu item. Emulator, Console and Add to collection open their submenus; Rename opens the text prompt. */
     private fun act(m: ContextMenu, kind: ContextKind) {
         // A menu a parent opened stays up when Parent mode ends under it: its library items no longer act.
         if (host.kidsRestricted && !ContextMenus.kidsMayPick(kind)) { closeContextMenu(); return }
@@ -547,7 +547,7 @@ internal class ContextMenuController(
         done("Removed from $name")   // the collection's count on the Collections tab
     }
 
-    /** Rename Rom: a blank, invalid or unchanged name closes the menu with no write. */
+    /** Rename: a blank, invalid or unchanged name closes the menu with no write. */
     private fun confirmRename(m: ContextMenu, draft: String) {
         val g = m.game.game
         val name = Names.validAlias(draft)
@@ -567,7 +567,7 @@ internal class ContextMenuController(
         }
     }
 
-    /** Add to Collection: loads the names, then shows the picker. */
+    /** Add to collection: loads the names, then shows the picker. */
     private fun openCollectionPicker(m: ContextMenu) = menuAction(m) {
         setMenu(m.copy(busy = false, sub = ContextMenus.collectionMenu(collections.names())))
     }

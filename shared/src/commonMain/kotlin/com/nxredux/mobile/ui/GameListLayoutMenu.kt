@@ -22,7 +22,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -100,7 +103,7 @@ fun GameListLayoutMenu(choices: List<GameListLayout>, current: Int, highlighted:
                         val ink = if (lit) colors.onAccent else colors.listText
                         Box(
                             Modifier.size(CELL)
-                                .semantics { contentDescription = choices[i].label }
+                                .semantics { contentDescription = choices[i].label; role = Role.Button; selected = i == current }
                                 .pointerInput(i) { detectTapGestures { onPick(i) } }
                                 .padding(2.dp)
                                 .background(if (lit) colors.accent else Color.Transparent, RoundedCornerShape(50)),

@@ -25,7 +25,7 @@ import com.nxredux.mobile.ui.nx.NxTextPrompt
 /**
  * NX Redux's context menu in the shared modal frame: the game's name (or the submenu's title) as caption, one row per action
  * (or per choice once a submenu is open), with no hints (A selects, B goes back). A prompt (Rename,
- * New Collection, a collection's Rename or Delete confirm) replaces it.
+ * New collection, a collection's Rename or Delete confirm) replaces it.
  */
 @Composable
 fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit, onOpen: () -> Unit, onDraft: (String) -> Unit, onColumns: (Int) -> Unit = {}) {
@@ -44,7 +44,12 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
         null -> Unit
     }
     val sub = menu.sub
-    val rows = sub?.labels?.mapIndexed { i, l -> NxRow(l, secondary = if (i == sub.current) "•" else null) } ?: dividerBefore(menu.items).let { dividers -> menu.items.mapIndexed { i, it -> NxRow(it.label, dividerAbove = i in dividers) } }
+    val rows = if (sub != null) {
+        sub.labels.mapIndexed { i, l -> NxRow(l, secondary = if (i == sub.current) "•" else null) }
+    } else {
+        val dividers = dividerBefore(menu.items)
+        menu.items.mapIndexed { i, item -> NxRow(item.label, dividerAbove = i in dividers) }
+    }
     val selected = sub?.index ?: menu.index
     val rowHeight = 28.dp * nxTextScale()   // the rows grow with their text (Appearance → Text size)
     BoxWithConstraints(Modifier.fillMaxSize()) {

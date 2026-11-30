@@ -3180,7 +3180,7 @@ class AppState(
         if (at >= 0) selectTab(at) else openHiddenTab(category)
     }
 
-    /** The tools this platform has and the user's Android apps, all by name; Settings last. */
+    /** The tools this platform has and the user's Android apps, in the Tools order ([orderToolRows]). */
     private fun toolRows(): List<ToolRow> = orderToolRows(listOfNotNull(
         deps.achievements?.let { ToolRow(ToolKind.RETRO_ACHIEVEMENTS, "RetroAchievements", null) },
         deps.gameTime?.let { ToolRow(ToolKind.GAME_TIME, "Game Tracker", null) },
@@ -3896,7 +3896,7 @@ class AppState(
         showNotice(if (hidden) "Hidden. Unhide in Tools › Settings › Library" else "Unhidden")
     }
 
-    /** Rename Rom's index step: renames [game] in memory and on disk, then the playable cache; false on a stale list (no change). */
+    /** Rename's index step: renames [game] in memory and on disk, then the playable cache; false on a stale list (no change). */
     private suspend fun renameInIndex(game: GameEntry, name: String): Boolean {
         return mutateIndex(IndexRefresh()) { current -> current?.rename(game, name) } != null
     }
@@ -4201,7 +4201,7 @@ class AppState(
             NxButton.SELECT -> switcher.openSwitcher()
             // A game list searches its own games; the main menu, the Games tab too, every game (START's global search).
             NxButton.START -> if (_screen.value.let { it is Screen.Games && !it.isTab }) openListSearch() else openSearch()
-            NxButton.X -> if (_screen.value is Screen.Games) ra.openRaPanel()   // the highlighted game's achievements
+            NxButton.X -> if (_screen.value is Screen.Games) ra.openRaPanel()   // the highlighted game's panel: its details and achievements
             NxButton.MENU -> openContextMenu()
             // L1 / R1: the main menu's tabs (on the Games tab a fresh press only, as LEFT / RIGHT); a console's list jumps by letter.
             NxButton.L1, NxButton.R1 -> when (val s = _screen.value) {

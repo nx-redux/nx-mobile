@@ -577,7 +577,7 @@ internal fun gameListTitleTop(
 internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChrome = if (dual) chrome.copy(extraInfo = false) else chrome
 
 /**
- * Whether a game list shows the trophy icon: where it is [available] (signed in, Achievements panel shown) and, on two
+ * Whether a game list shows the trophy icon: where it is [available] ([gameListTrophyAvailable]) and, on two
  * screens ([dual]), only while the highlighted game ([info]) has a set, as the top screen's achievements block.
  */
 internal fun gameListTrophy(available: Boolean, dual: Boolean, info: GameInfo?): Boolean = available && (!dual || hasRaSet(info))

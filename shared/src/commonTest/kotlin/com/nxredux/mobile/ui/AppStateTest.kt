@@ -14273,8 +14273,8 @@ class AppStateTest {
         assertEquals(listOf(false, false), assertIs<Screen.ToolApps>(state.screen.value).apps.map { it.shown })   // detected games are not Tools apps
     }
 
-    // Added Beta first, then Alpha: they sort by name among the tools, Settings last.
-    @Test fun tool_apps_sort_among_the_tools_by_name_and_launch() = runTest {
+    // Added Beta first, then Alpha: they sort by name after All Apps and before the other tools.
+    @Test fun tool_apps_sort_by_name_before_the_tools_and_launch() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { toolApps = listOf("b/B", "a/A") }
         val launcher = FakeLauncher(listOf(alpha, beta))
         val state = state(settings, launcher = launcher)
