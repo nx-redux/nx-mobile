@@ -2,24 +2,25 @@
 
 ## Menu polish pass: device checks owed
 
-Unit tests and the debug build only so far; nothing seen on a screen.
+Passed on the Nova (one screen, 2026-11-30): the options menu's labels and dividers on a console game; "Today 18s" and
+the trophy row in the Carousel; the Tools order with NX Settings last; "Game Boy Advance   2 / 73" and the Games tab's
+"Arcade   1 / 306"; every Settings page from the top (wide); the layout glyph grid by touch on Tools and Games and the
+button's glyph; the Game Switcher's row in landscape; the X panel with achievements then details, the synopsis
+stepping by pad to its end with the Scroll hint.
 
-- [ ] Options menu: the dividers between groups on a console game, a recent, an Android game and a tool; two columns.
-- [ ] Game info: "Today 18s" then the trophy count with the next goal, in Carousel and Backdrop (and vertical); a Grid
-  tile keeps one row.
-- [ ] Tools: All Apps, apps A–Z, tools A–Z, NX Settings last.
-- [ ] Game list title: "Game Boy   3 / 15" in every layout; a long console name beside it; the Minimal title lands
-  before the place shows; the Games tab counts the whole Games list.
-- [ ] Settings: every page starts from the top, wide and narrow; the narrow Layouts group and Android games picker
-  still fill their height.
+- [ ] Options menu in two columns: the Organise group splits across the columns ("Rename" alone above a divider at
+  the top of the second). Keep groups whole per column?
+- [ ] X panel, details after the rows: the highlighted last row sits partly under the bottom fade and the Scroll hint
+  until the next DOWN.
+- [ ] Options menu on a recent, an Android game and a tool.
+- [ ] Game info in Backdrop and the vertical layouts; a Grid tile keeps one row.
+- [ ] Game list title: a long console name beside the place; the Minimal title lands before the place shows.
+- [ ] Settings narrow form; the narrow Layouts group and Android games picker still fill their height.
 - [ ] Minimal: a cut title slides when selected, its tag still shown; no jump as the slide starts.
-- [ ] Layout menu: the glyphs read at their size (Backdrop vertical and Carousel vertical are the tightest); the row
-  order on Games (nine); d-pad and touch on Home, Tools and Games; the top-right button shows the layout in use.
-- [ ] Game Switcher: the info beside the hints in landscape, two lines in portrait, readable over a bright
-  screenshot; the title, info and trash icon on one edge.
-- [ ] X panel, one screen: details then achievements (and the other order); a long synopsis steps by pad both ways
-  with the Scroll hint; the highlight stays on its row; signed out with details; a game with neither. The X hint's
-  label while moving through a list (no flicker).
+- [ ] Layout menu by d-pad; Home (four); the vertical glyphs' size on a phone.
+- [ ] Game Switcher in portrait (two lines), over a bright screenshot.
+- [ ] X panel: details first (Layouts → Game info: Details); signed out with details; a game with neither; the X
+  hint's label while moving through a list (no flicker).
 - [ ] X panel, two screens: achievements only, "X Achievements", no row in the menu for a game without a set.
 - [ ] No touchscreen (TV build): no top-right icons, the Kids Parent icon kept, Recent and Search hints shown.
 - [ ] Known: with Achievements panel on Hide and signed out, the menu's row reads "Achievements" for a game that has
