@@ -54,7 +54,7 @@ fun SettingsRootScreen(
 ) {
     Column(modifier.fillMaxSize()) {
         // The block bottom-anchored (the lines at the top) while it fits; where it can't (a skin's small touch screen),
-        // the page scrolls under the thin fade, the current word kept in view ([SettingsWordBlock]).
+        // the page scrolls under the fade ([nxScrollFade]), the current word kept in view clear of it ([SettingsWordBlock]).
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val scroll = rememberScrollState()
             Column(

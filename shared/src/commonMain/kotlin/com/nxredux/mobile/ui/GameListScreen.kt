@@ -450,8 +450,8 @@ internal fun GameListFrame(
                         GameInfoPlacement(if (inRow) info else NoGameInfo, Modifier.weight(1f), textStart = textStart, ground = if (inRow) BandGround.SHADE_WITH_INFO else BandGround.BAR, shade = false) { scaffoldModifier, infoBand ->
                             // The band's room goes to the rows; only its line in the bar's row ([NxHintsBand.barInfo]) stays.
                             val band = NxHintsBand(reserve = 0.dp, overlap = 0.dp, barInfo = infoBand.barInfo) {}
-                            // The rows as the main menu's List draws them ([MainListBody]): the pill on the gutter, whole-row
-                            // fades, the selection free until the third row from an edge; under the page's icons with no title.
+                            // The rows as the main menu's List draws them ([MainListBody]): the pill on the gutter, edge
+                            // fades, the selection free until the second row from an edge; under the page's icons with no title.
                             NxScreenScaffold(
                                 rows = emptyList(), selectedIndex = 0, hints = barHints,
                                 onSelect = onSelect, onOpen = onOpen, modifier = scaffoldModifier, onHint = onHint,

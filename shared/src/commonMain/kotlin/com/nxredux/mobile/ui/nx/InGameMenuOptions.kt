@@ -61,8 +61,8 @@ internal fun OptionsBody(
         ) {
             val sizes = nxTouchRowSizes(itemHeight, maxWidth, DESC_OF_LABEL)
             val count = page.rows.size
-            // Rows differ in height (a bare row, segments under the text): kept clear of the fade in px.
-            NxKeepSelectedInView(listState, page.selected, count, edge = with(LocalDensity.current) { NX_SCROLL_FADE.roundToPx() })
+            // Rows differ in height (a bare row, segments under the text): kept clear of the fade, a neighbour whole, in px.
+            NxKeepSelectedInView(listState, page.selected, count, fade = with(LocalDensity.current) { NX_SCROLL_FADE.roundToPx() })
             Column(Modifier.fillMaxWidth()) {
                 // The rows as tall as they lay out ([NxTouchRowSizes.height]), the list no taller than them nor the room.
                 // The page's intro: plain text above the rows, as Settings' paragraphs; never selected or tapped.

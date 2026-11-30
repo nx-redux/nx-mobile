@@ -30,6 +30,8 @@ import com.nxredux.mobile.ui.nx.NxKeepSelectedInView
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.openedLabel
 import com.nxredux.mobile.ui.nx.nxScrollFade
+import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
+import com.nxredux.mobile.ui.nx.nxKeepRoom
 import com.nxredux.mobile.ui.nx.nxTap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +41,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.Alignment
@@ -196,9 +203,18 @@ fun SettingsWordBlock(
         )
         if (headline != null || description.isNotEmpty()) SettingsWordHead(headline, description)
         extra?.invoke()
-        // the current word kept in view where the page scrolls (a short screen); nothing to do where it all shows
+        // The current word kept in view where the page scrolls (a short screen), clear of the fade with the word past it
+        // in view ([nxKeepRoom]); nothing to do where it all shows.
         val inView = remember { BringIntoViewRequester() }
-        LaunchedEffect(current) { inView.bringIntoView() }
+        val wordSize = remember { mutableStateOf(IntSize.Zero) }
+        val fadePx = with(LocalDensity.current) { NX_SCROLL_FADE.roundToPx() }
+        LaunchedEffect(current, words.size, wordSize.value) {
+            val (w, h) = wordSize.value
+            if (h <= 0) return@LaunchedEffect
+            // Above the first word is the block's head, not a word: the fade alone.
+            val (b, a) = nxKeepRoom(h, if (current > 0) h else 0, if (current < words.lastIndex) h else null, fadePx, Int.MAX_VALUE)
+            inView.bringIntoView(Rect(0f, -b.toFloat(), w.toFloat(), (h + a).toFloat()))
+        }
         words.forEachIndexed { i, word ->
             val color = when {
                 i != current -> colors.inkDim
@@ -206,7 +222,7 @@ fun SettingsWordBlock(
                 else -> colors.accent
             }
             // The open word points at its page beside it ("Display ›"), as the in-game menu's open word.
-            SettingsWord(openedLabel(word, (rowsFocused && i == current) || markAll), color, wordStyle, if (i == current) Modifier.bringIntoViewRequester(inView) else Modifier) { onTap(i) }
+            SettingsWord(openedLabel(word, (rowsFocused && i == current) || markAll), color, wordStyle, if (i == current) Modifier.bringIntoViewRequester(inView).onSizeChanged { wordSize.value = it } else Modifier) { onTap(i) }
         }
     }
 }
@@ -458,8 +474,8 @@ const val SETTINGS_TAG_OF_ROW = 0.6f
  * A pill-list page's rows in the Settings rows block, drawn as the section block's words ([settingsWordStyle]): one per
  * pitch, the [selection] row in the accent and the rest inkDim, no pill. A row's tag after its name (an emulator's
  * consoles: 3DS, WII · GC) is at a Settings row's description size, medium weight, in its row's inkDim at
- * [SETTINGS_TAG_OF_ROW] (the selected row's in inkDim itself, never the accent), so the edge fade, applied to the whole row,
- * never leaves a tag brighter than its name. A tap selects, a tap on the selected row opens ([nxTap]); the selection is
+ * [SETTINGS_TAG_OF_ROW] (the selected row's in inkDim itself, never the accent), so a tag never reads brighter than its
+ * name. A tap selects, a tap on the selected row opens ([nxTap]); the selection is
  * kept in view and the edges fade like the other rows ([nxScrollFade]).
  */
 @Composable

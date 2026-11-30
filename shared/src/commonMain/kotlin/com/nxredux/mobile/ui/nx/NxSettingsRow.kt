@@ -189,23 +189,23 @@ internal enum class NxFooterKeep {
     ROW,
     /** The footer item: it fits under the row, so the whole picture comes into view. */
     FOOTER,
-    /** The row at the top, [edge][nxFooterKeep] clear: the footer is too tall to show whole with it, so as much as fits under it. */
+    /** The row at the top, its room above kept ([nxFooterKeep]'s above): the footer is too tall to show whole with it, so as much as fits under it. */
     ROW_AT_TOP,
 }
 
 /**
  * Keep-in-view for the selected row [selected] of [rows] with a footer [footerPx] tall ([footer] false: none): while
  * the last row that can be selected is selected, the footer item ([NxFooterKeep.FOOTER]) when it, the row
- * ([rowPx]) and the fade [edge] above and below fit the [viewportPx]; else the row at the top under its fade edge
- * ([NxFooterKeep.ROW_AT_TOP]), so the picture shows as far as fits and the selection never leaves the screen. Any other
+ * ([rowPx]), the room kept above the row ([above], [nxKeepRoom]) and the fade [edge] fit the [viewportPx]; else the row
+ * at the top under that room ([NxFooterKeep.ROW_AT_TOP]), so the picture shows as far as fits and the selection never leaves the screen. Any other
  * row: [NxFooterKeep.ROW]. The selection stays on the row.
  */
 internal fun nxFooterKeep(
-    rows: List<NxSettingRow>, selected: Int, footer: Boolean, footerPx: Int, rowPx: Int, edge: Int, viewportPx: Int,
+    rows: List<NxSettingRow>, selected: Int, footer: Boolean, footerPx: Int, rowPx: Int, edge: Int, viewportPx: Int, above: Int = edge,
 ): NxFooterKeep {
     val last = rows.indexOfLast { !it.section && !it.spacer && !it.paragraph }
     if (!footer || selected < 0 || selected != last) return NxFooterKeep.ROW
-    return if (footerPx + rowPx + edge * 2 <= viewportPx) NxFooterKeep.FOOTER else NxFooterKeep.ROW_AT_TOP
+    return if (footerPx + rowPx + above + edge <= viewportPx) NxFooterKeep.FOOTER else NxFooterKeep.ROW_AT_TOP
 }
 
 /** A description as a share of its name. */
@@ -301,7 +301,8 @@ fun NxSettingsList(
         val outEnd = maxOf(0.dp, footer?.bleedEnd ?: 0.dp)
         val footerWidth = listWidth + (footer?.bleedStart ?: 0.dp) + (footer?.bleedEnd ?: 0.dp)
         val footerHeight = footer?.height?.invoke(footerWidth) ?: 0.dp
-        // Rows differ in height (a bare row, a group label, segments under the text): kept clear of the fade in px.
+        // Rows differ in height (a bare row, a group label, segments under the text): kept clear of the fade, a neighbour
+        // whole, in px ([nxKeepRoom]).
         val edgePx = with(density) { NX_SCROLL_FADE.roundToPx() }
         // The selected row's and the list's laid-out heights (before the first layout, the most the row can take and the room).
         val footerPx = with(density) { footerHeight.roundToPx() }
@@ -311,6 +312,10 @@ fun NxSettingsList(
         // The selected row's last laid-out height: kept while a touch scroll takes it out of view, so the decision
         // doesn't flip to the two-line estimate and pull the list back.
         val lastRowPx = remember(selectedIndex) { arrayOfNulls<Int>(1) }
+        // The row before it, as last laid out (as [lastRowPx]), and the room kept above it ([nxKeepRoom]): the fade, or
+        // that row whole where it is taller.
+        val lastPrevPx = remember(selectedIndex) { arrayOfNulls<Int>(1) }
+        val abovePx = remember(selectedIndex) { IntArray(1) }
         val keep by remember(rows, selectedIndex, hasFooter, footerPx, estimatePx, edgePx, roomPx) {
             derivedStateOf {
                 val info = listState.layoutInfo
@@ -318,19 +323,23 @@ fun NxSettingsList(
                 if (measured != null) lastRowPx[0] = measured
                 val rowPx = nxKeepRowPx(measured, lastRowPx[0], estimatePx)
                 val viewport = info.viewportSize.height.takeIf { it > 0 } ?: roomPx
-                nxFooterKeep(rows, selectedIndex, hasFooter, footerPx, rowPx, edgePx, viewport)
+                val prevPx = info.visibleItemsInfo.firstOrNull { it.index == selectedIndex - 1 }?.size
+                if (prevPx != null) lastPrevPx[0] = prevPx
+                val prev = if (selectedIndex > 0) prevPx ?: lastPrevPx[0] ?: rowPx else null
+                abovePx[0] = nxKeepRoom(rowPx, prev, null, edgePx, viewport).first
+                nxFooterKeep(rows, selectedIndex, hasFooter, footerPx, rowPx, edgePx, viewport, above = abovePx[0])
             }
         }
         NxKeepSelectedInView(
             listState, nxKeepTarget(rows, selectedIndex, keep == NxFooterKeep.FOOTER), rows.size + (if (footer != null) 1 else 0),
-            edge = edgePx,
+            fade = edgePx,
         )
-        // A footer too tall to show whole under the last row: that row at the top under its fade edge, the picture
+        // A footer too tall to show whole under the last row: that row at the top with the room above it, the picture
         // below it as far as fits.
         if (keep == NxFooterKeep.ROW_AT_TOP) LaunchedEffect(selectedIndex) {
             snapshotFlow { listState.layoutInfo }.first { it.totalItemsCount > selectedIndex && it.visibleItemsInfo.isNotEmpty() }
             listState.animateScrollToItem(selectedIndex)
-            listState.animateScrollBy(-edgePx.toFloat())
+            listState.animateScrollBy(-abovePx[0].toFloat())
         }
         LazyColumn(
             // The edges fade by pixel, the next row peeking.

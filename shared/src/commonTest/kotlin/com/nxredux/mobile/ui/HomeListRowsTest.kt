@@ -51,8 +51,8 @@ class HomeListRowsTest {
         assertEquals(0.dp, homeListTopRoom(tabRow = true, header = null, pickAGame = false))
     }
 
-    // The selection moves freely; the list scrolls only when it reaches the third row from an edge.
-    @Test fun scrolls_only_at_the_third_row_from_an_edge() {
+    // The selection moves freely; with [margin] 2 rows past it the list scrolls only when it reaches the third row from an edge.
+    @Test fun scrolls_only_when_the_margin_rows_would_leave_the_view() {
         val h = List(20) { 10 }   // 20 rows of 10 px, a 60 px viewport (six rows)
         val all = { _: Int -> true }
         assertEquals(0, homeListScroll(h, all, selected = 3, viewport = 60, current = 0, margin = 2))   // rows 0-5 show: 3 is free

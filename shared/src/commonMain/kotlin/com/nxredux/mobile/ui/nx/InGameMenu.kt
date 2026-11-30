@@ -560,7 +560,7 @@ private fun RootList(page: MenuPage, pageRowHeight: Dp, onSelect: (Int) -> Unit,
                 NxRow(openedLabel(row.label, opened && i == page.selected), secondary = value?.let { if (i == page.selected) "<  $it  >" else it })
             },
             selected = page.selected, rowHeight = rowHeight,
-            // All its rows where they fit; a short glass (a 3DS top screen under a skin) clips it, and it scrolls under a thin fade.
+            // All its rows where they fit; a short glass (a 3DS top screen under a skin) clips it, and it scrolls under the fade.
             shown = page.rows.size,
             onSelect = onSelect, onActivate = onActivate, focused = focused,
             // Level with the panel's tab row: its first pill centred on the tab words.
@@ -571,7 +571,7 @@ private fun RootList(page: MenuPage, pageRowHeight: Dp, onSelect: (Int) -> Unit,
 }
 
 /**
- * A word list ([RootList], [RowsBody]): [rows] [rowHeight] apart in a box [shown] rows high, under the thin fade, the
+ * A word list ([RootList], [RowsBody]): [rows] [rowHeight] apart in a box [shown] rows high, under the fade, the
  * words at [menuWordSize], the rest in inkDim and the selected one's ink by [focused] ([menuWordInk]). [gestures]: after
  * the fade, on the list's box.
  */
@@ -743,7 +743,7 @@ private fun RowsBody(
             rows = page.rows.mapIndexed { i, row -> NxRow(openedLabel(row.label, opened && i == page.selected)) },
             selected = page.selected, rowHeight = itemHeight,
             // All its rows, as the root list beside it: the pane clips the box, so a row past its foot peeks under the
-            // thin fade (a box of whole rows only would end on a row's edge, the rest hidden with nothing to show it).
+            // fade (a box of whole rows only would end on a row's edge, the rest hidden with nothing to show it).
             shown = page.rows.size,
             onSelect = onSelect, onActivate = onActivate, focused = focused,
         )

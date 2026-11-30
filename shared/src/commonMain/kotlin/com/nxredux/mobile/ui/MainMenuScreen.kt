@@ -330,7 +330,7 @@ fun MainMenuScreen(
                             }
                         }
                         // As List Home's ([MainListBody]): the names on the page inset, the list under the icon row and on
-                        // the tab row, the selection free until the third row from an edge.
+                        // the tab row, the selection free until the second row from an edge.
                         MainListBody(
                             listRows, selection, topRoom.pad,
                             onSelect, onOpen, onLongPress, Modifier.weight(1f),

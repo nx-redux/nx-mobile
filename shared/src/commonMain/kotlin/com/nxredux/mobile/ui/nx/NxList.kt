@@ -391,19 +391,33 @@ internal fun nxKeepInViewMargin(
 }
 
 /**
- * [nxKeepInViewScroll] keeping [edge] px clear past row [selected] on both sides (its rows can differ in height, so a
- * row margin can't promise that): it never rests under a scroll fade [edge] tall. The list clamps a scroll past its
- * ends, where no fade shows. [edge] shrinks to what the viewport has room for around the row.
+ * The px kept in view above and below a selected row [itemSize] tall, under a scroll fade [fade] tall: on each side the
+ * neighbouring row's laid-out height ([before], [after]) where it is taller than the fade, else the fade. So the
+ * selection never rests under the fade and the next row that way shows whole (its far end under the fade). No
+ * neighbour (null): 0, the list's end, where no fade shows. When both don't fit the [viewport] around the row, the
+ * smaller side keeps its room up to half of what is free and the larger takes the rest.
+ */
+internal fun nxKeepRoom(itemSize: Int, before: Int?, after: Int?, fade: Int, viewport: Int): Pair<Int, Int> {
+    val b = before?.let { maxOf(fade, it) } ?: 0
+    val a = after?.let { maxOf(fade, it) } ?: 0
+    val free = (viewport - itemSize).coerceAtLeast(0)
+    if (b + a <= free) return b to a
+    val small = minOf(minOf(b, a), free / 2)
+    return if (b <= a) small to free - small else free - small to small
+}
+
+/**
+ * [nxKeepInViewScroll] keeping [before] px in view above row [selected] and [after] px below it ([nxKeepRoom]), for
+ * rows of differing heights, where a row margin can't promise that. The list clamps a scroll past its ends.
  */
 internal fun nxKeepInViewEdge(
-    selected: Int, itemOffset: Int?, itemSize: Int, edge: Int, viewportStart: Int, viewportEnd: Int, lastVisible: Int,
+    selected: Int, itemOffset: Int?, itemSize: Int, before: Int, after: Int, viewportStart: Int, viewportEnd: Int, lastVisible: Int,
 ): NxKeepInView {
-    val e = minOf(edge, (viewportEnd - viewportStart - itemSize) / 2).coerceAtLeast(0)
     if (itemOffset != null) return nxKeepInViewScroll(
-        selected, itemOffset - e, itemSize + 2 * e, viewportStart, viewportEnd, lastVisible, itemSize + 2 * e,
+        selected, itemOffset - before, itemSize + before + after, viewportStart, viewportEnd, lastVisible, itemSize + before + after,
     )
-    return if (selected > lastVisible) NxKeepInView.ToItem(selected, -(viewportEnd - viewportStart - itemSize - e))
-    else NxKeepInView.ToItem(selected, -e)
+    return if (selected > lastVisible) NxKeepInView.ToItem(selected, -(viewportEnd - viewportStart - itemSize - after))
+    else NxKeepInView.ToItem(selected, -before)
 }
 
 /** [NxKeepSelectedInView] reading [selectedIndex] in its own scope (only this recomposes on a selection step). */
@@ -416,13 +430,14 @@ internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: () -> Int
  * (landing it on the last line when moving down past the visible rows). Shared by [NxList] and [NxRichList]. It waits
  * for the list's first layout of its [count] rows (before that the layout info is empty and the row would land on the
  * top line); the first placement is instant, later moves animate. [margin]: rows kept in view past it on both sides
- * ([nxKeepInViewMargin]; none while the list shows under three rows). [edge]: instead, px kept clear past it on both
- * sides ([nxKeepInViewEdge]), for rows of differing heights under a fade that tall.
+ * ([nxKeepInViewMargin]; none while the list shows under three rows). [fade]: instead, for rows of differing heights
+ * under a fade that many px tall, the fade or the neighbouring row, whichever is taller, kept in view past it on both
+ * sides ([nxKeepRoom], [nxKeepInViewEdge]).
  */
 @Composable
-internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: Int, count: Int, margin: Int = 0, edge: Int = 0) {
+internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: Int, count: Int, margin: Int = 0, fade: Int = 0) {
     val placed = remember(state) { BooleanArray(1) }   // a plain flag: whether the first placement has happened
-    LaunchedEffect(selectedIndex, count, edge) {
+    LaunchedEffect(selectedIndex, count, fade) {
         if (count == 0 || selectedIndex < 0) return@LaunchedEffect   // nothing highlighted (an unfocused pane)
         val layoutInfo = snapshotFlow { state.layoutInfo }
             .first { it.totalItemsCount == count && it.viewportEndOffset > it.viewportStartOffset && it.visibleItemsInfo.isNotEmpty() }
@@ -430,10 +445,17 @@ internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: Int, coun
         // A row, not an options gap, nor a list's footer (a picture under the rows).
         val rowPx = layoutInfo.visibleItemsInfo.filter { it.key != NX_LIST_FOOTER_KEY }.maxOfOrNull { it.size } ?: layoutInfo.visibleItemsInfo.maxOf { it.size }
         val shown = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset) / maxOf(1, rowPx)
-        val scroll = if (edge > 0) nxKeepInViewEdge(
-            selectedIndex, item?.offset, item?.size ?: rowPx, edge,
-            layoutInfo.viewportStartOffset, layoutInfo.viewportEndOffset, layoutInfo.visibleItemsInfo.last().index,
-        ) else if (margin > 0 && shown >= 3) nxKeepInViewMargin(
+        val scroll = if (fade > 0) {
+            // A neighbour not laid out yet (off screen) is taken as the list's row.
+            fun size(i: Int): Int? = if (i in 0 until count) layoutInfo.visibleItemsInfo.firstOrNull { it.index == i }?.size ?: rowPx else null
+            val itemSize = item?.size ?: rowPx
+            val viewport = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
+            val (before, after) = nxKeepRoom(itemSize, size(selectedIndex - 1), size(selectedIndex + 1), fade, viewport)
+            nxKeepInViewEdge(
+                selectedIndex, item?.offset, itemSize, before, after,
+                layoutInfo.viewportStartOffset, layoutInfo.viewportEndOffset, layoutInfo.visibleItemsInfo.last().index,
+            )
+        } else if (margin > 0 && shown >= 3) nxKeepInViewMargin(
             selectedIndex, margin, count,
             offsetOf = { r -> layoutInfo.visibleItemsInfo.firstOrNull { it.index == r }?.offset },
             itemSize = rowPx, viewportStart = layoutInfo.viewportStartOffset, viewportEnd = layoutInfo.viewportEndOffset,

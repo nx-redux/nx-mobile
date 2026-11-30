@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Path
@@ -59,6 +60,8 @@ import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.ui.nx.nxModalSmall
 import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxScrollFade
+import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
+import com.nxredux.mobile.ui.nx.nxKeepRoom
 
 /** The room above the panel's header and under its grid (the Details panel's). */
 private val ART_PANEL_EDGE = 10.dp
@@ -143,7 +146,9 @@ private fun ArtGrid(p: ArtPanel, modifier: Modifier, onTap: (Int) -> Unit) {
     val focusItem = gridItemOf(p, p.focus)   // a tile's item, or Search again's after them
     val topItem = gridTopOf(p, p.focus)       // the item that must show above it: its heading in a section's first row
     val tileCount = p.sections.sumOf { it.tiles.size }
-    // A d-pad move past the viewport scrolls just far enough to show the focused item whole.
+    val fadePx = with(LocalDensity.current) { NX_SCROLL_FADE.roundToPx() }
+    // A d-pad move past the viewport scrolls just far enough to show the focused item whole, clear of the fade, with the
+    // row past it in view ([nxKeepRoom]; a neighbour not laid out yet taken as the focused row).
     LaunchedEffect(focusItem, tileCount) {
         val info = grid.layoutInfo
         val item = info.visibleItemsInfo.firstOrNull { it.index == focusItem }
@@ -153,8 +158,16 @@ private fun ArtGrid(p: ArtPanel, modifier: Modifier, onTap: (Int) -> Unit) {
         when {
             // The message and the first heading too when on the first tile; a section's heading with its first row.
             item == null || head == null -> grid.animateScrollToItem(topItem)
-            head.offset.y < top -> grid.animateScrollBy((head.offset.y - top).toFloat())
-            item.offset.y + item.size.height > end -> grid.animateScrollBy((item.offset.y + item.size.height - end).toFloat())
+            else -> {
+                val h = item.offset.y + item.size.height - head.offset.y   // the heading (if any) and the focused row
+                val above = if (topItem > 0) info.visibleItemsInfo.lastOrNull { it.offset.y + it.size.height <= head.offset.y }?.size?.height ?: item.size.height else null
+                val below = if (focusItem < info.totalItemsCount - 1) info.visibleItemsInfo.firstOrNull { it.offset.y >= item.offset.y + item.size.height }?.size?.height ?: item.size.height else null
+                val (b, a) = nxKeepRoom(h, above, below, fadePx, end - top)
+                when {
+                    head.offset.y - b < top -> grid.animateScrollBy((head.offset.y - b - top).toFloat())
+                    item.offset.y + item.size.height + a > end -> grid.animateScrollBy((item.offset.y + item.size.height + a - end).toFloat())
+                }
+            }
         }
     }
     LazyVerticalGrid(
