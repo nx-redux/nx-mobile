@@ -349,22 +349,6 @@ val LocalSettingsRowsBottom = compositionLocalOf { 0.dp }
 /** Set while a Settings page is drawn as the rows block ([SettingsBlockMode]); null everywhere else (a page draws whole). */
 val LocalSettingsBlock = compositionLocalOf<SettingsBlockMode?> { null }
 
-/**
- * The rows block's edge fade, by row ([nxRowFade]): how many rows in view are dimmed while there is more beyond, the
- * last ones in view below (the first ones above once scrolled), at [SETTINGS_ROWS_FADE_STEPS]. The selection stops
- * clear of them, on the last full-opacity row.
- */
-const val SETTINGS_ROWS_FADE_ROWS = 2
-
-/** The dimmed rows' opacities, from the inner one to the one at the edge ([SETTINGS_ROWS_FADE_ROWS] of them). */
-val SETTINGS_ROWS_FADE_STEPS = listOf(0.6f, 0.25f)
-
-/**
- * The rows block's lists' edge fade where more scrolls beyond: a fixed sliver, the lists filling their room so the next
- * row peeks under it (no whole-row slots, no row-by-row dimming).
- */
-val SETTINGS_ROWS_FADE = 24.dp
-
 /** The least room the rows block leaves above it when it fills the height (it then scrolls). */
 val SETTINGS_ROWS_TOP = 24.dp
 
@@ -432,7 +416,7 @@ private class SectionSizeSlot {
  * gutter in from both sides; wide: the fixed frame's width ([settingsFrameWidth]), its right edge the gutter in. Its
  * first line is [title] in hint at 13 sp (after [mode]'s crumb in inkDim), level with the row labels and 6 dp above the
  * first row; then [header] (a banner, a page's lines), then [rows], which take what is left and scroll there (each list
- * fades the edge it has more beyond over [SETTINGS_ROWS_FADE]). No pane header, nothing at the top. [listBottom]: [rows] is one
+ * fades the edge it has more beyond, [nxScrollFade]). No pane header, nothing at the top. [listBottom]: [rows] is one
  * list that ends its content with the bottom inset ([LocalSettingsRowsBottom]) instead of the block padding it.
  */
 @Composable
@@ -470,18 +454,13 @@ fun SettingsRowsBlock(
 /** An unselected word-list row's tag against the row's own inkDim (ink-38 × 0.6); the selected row's tag is inkDim. */
 const val SETTINGS_TAG_OF_ROW = 0.6f
 
-/** A list's edge fade: in the rows block its fixed [SETTINGS_ROWS_FADE] (whatever its row pitch), else the list's own [default]. */
-@Composable
-fun settingsRowsFade(default: Dp): Dp = if (LocalSettingsBlock.current != null) SETTINGS_ROWS_FADE else default
-
-
 /**
  * A pill-list page's rows in the Settings rows block, drawn as the section block's words ([settingsWordStyle]): one per
  * pitch, the [selection] row in the accent and the rest inkDim, no pill. A row's tag after its name (an emulator's
  * consoles: 3DS, WII · GC) is at a Settings row's description size, medium weight, in its row's inkDim at
  * [SETTINGS_TAG_OF_ROW] (the selected row's in inkDim itself, never the accent), so the edge fade, applied to the whole row,
  * never leaves a tag brighter than its name. A tap selects, a tap on the selected row opens ([nxTap]); the selection is
- * kept in view and the edges fade like the other rows ([SETTINGS_ROWS_FADE]).
+ * kept in view and the edges fade like the other rows ([nxScrollFade]).
  */
 @Composable
 internal fun SettingsWordList(
@@ -494,10 +473,10 @@ internal fun SettingsWordList(
     val tagSize = nxDescSize()   // a Settings row's description size
     val tagFont = LocalNxFontWeights.current
     NxKeepSelectedInView(listState, selection, rows.size, 1)   // the next row in view past the selection, under the fade
-    // Its own height, held to the room: past it the list scrolls, the next row peeking under the thin fade.
+    // Its own height, held to the room: past it the list scrolls, the next row peeking under the fade.
     Box(modifier) {
         LazyColumn(
-            Modifier.fillMaxWidth().nxScrollFade(listState, SETTINGS_ROWS_FADE, strong = true),
+            Modifier.fillMaxWidth().nxScrollFade(listState, strong = true),
             state = listState, flingBehavior = rememberNxRowSnapFling(listState),
             contentPadding = PaddingValues(bottom = LocalSettingsRowsBottom.current),
         ) {

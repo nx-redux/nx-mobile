@@ -36,8 +36,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.MainRow
-import com.nxredux.mobile.ui.SETTINGS_ROWS_FADE_ROWS
-import com.nxredux.mobile.ui.SETTINGS_ROWS_FADE_STEPS
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.AnnotatedString
@@ -62,8 +60,8 @@ import com.nxredux.mobile.ui.genreParts
  * pill's edge on the gutter. Unselected names are the ink at 70% ([NxColors.inkName]); the selected row is the only accent thing: the accent pill,
  * black text. A row's tag sits after its name (a Home game's reason, [homeListRows]: Continue, New or Not started; a
  * console's tag where two share a name). On Home the selected game's facts (Extra info) are a line under the stats
- * ([HomeFactsLine]). A list shorter than its band sits on the band's bottom; a longer one fills it, the selection moving freely until it reaches the third
- * row from an edge ([homeListScroll]), the edges fading by whole rows as Settings' do ([nxRowFade]).
+ * ([HomeFactsLine]). A list shorter than its band sits on the band's bottom; a longer one fills it, the selection moving freely until it reaches the second
+ * row from an edge ([homeListScroll]), the edges fading where more is that way ([nxScrollFade]).
  */
 
 /** The facts line's crossfade ([HomeFactsLine]). */
@@ -84,11 +82,12 @@ private const val HOME_LIST_TAG_FILL_ON_PILL = 0.14f   // role: List Home's tag 
 private const val HOME_LIST_TEXT_ON_PILL = 0.70f   // role: List Home's tag word on the accent
 
 /**
- * The scroll (px from the content's top) that keeps List Home's [margin] rows past item [selected] in view, from the
- * [current] scroll: unchanged while they show, else the least move that brings them in. [heights]: each item's px
- * (an item not [isRow] is skipped when counting rows); [viewport]: the list's px. Clamped to the content.
+ * The scroll (px from the content's top) that keeps List Home's [margin] rows past item [selected] in view, and at
+ * least [clear] px past it either way (rows can be shorter than a fade), from the [current] scroll: unchanged while
+ * they show, else the least move that brings them in. [heights]: each item's px (an item not [isRow] is skipped when
+ * counting rows); [viewport]: the list's px. Clamped to the content, where no fade shows.
  */
-internal fun homeListScroll(heights: List<Int>, isRow: (Int) -> Boolean, selected: Int, viewport: Int, current: Int, margin: Int): Int {
+internal fun homeListScroll(heights: List<Int>, isRow: (Int) -> Boolean, selected: Int, viewport: Int, current: Int, margin: Int, clear: Int = 0): Int {
     if (heights.isEmpty()) return 0
     val tops = heights.runningFold(0) { a, h -> a + h }
     val total = tops.last()
@@ -101,8 +100,8 @@ internal fun homeListScroll(heights: List<Int>, isRow: (Int) -> Boolean, selecte
     }
     val last = reach(1)
     val first = reach(-1)
-    val lo = tops[last + 1] - viewport   // the last kept row's bottom on the viewport's
-    val hi = tops[first]                 // the first kept row's top on the viewport's
+    val lo = maxOf(tops[last + 1], tops[selected + 1] + clear) - viewport   // the last kept row's bottom on the viewport's
+    val hi = minOf(tops[first], tops[selected] - clear)                     // the first kept row's top on the viewport's
     val s = if (lo <= hi) current.coerceIn(lo, hi) else tops[selected] - (viewport - heights[selected]) / 2
     return s.coerceIn(0, max)
 }
@@ -166,13 +165,14 @@ internal fun MainListBody(
             val whole = maxOf(1, band / maxOf(1, pitchPx))
             LaunchedEffect(whole) { report(whole) }
         }
-        // The selection kept clear of the fade: it moves freely until it reaches the third row from an edge.
+        // The selection kept clear of the fade, a row beyond it in view: it moves freely until the second row from an edge.
+        val clearPx = with(density) { NX_SCROLL_FADE.roundToPx() }
         val placed = remember(state) { BooleanArray(1) }
-        LaunchedEffect(sel, names.size, viewport) {
+        LaunchedEffect(sel, names.size, viewport, clearPx) {
             if (sel !in names.indices) return@LaunchedEffect
             snapshotFlow { state.layoutInfo }.first { it.totalItemsCount == names.size && it.visibleItemsInfo.isNotEmpty() }
             val current = state.firstVisibleItemIndex * pitchPx + state.firstVisibleItemScrollOffset
-            val target = homeListScroll(heights, { true }, sel, viewport, current, SETTINGS_ROWS_FADE_ROWS)
+            val target = homeListScroll(heights, { true }, sel, viewport, current, margin = 1, clear = clearPx)
             val (index, offset) = homeListAnchor(heights, target)
             val animate = placed[0]
             placed[0] = true
@@ -188,7 +188,7 @@ internal fun MainListBody(
         val pillStart = with(density) { inset.pillStart.toPx() }
         LazyColumn(
             Modifier.align(if (fits) Alignment.BottomStart else Alignment.TopStart).padding(top = if (fits) 0.dp else start, bottom = if (fits) bottom else 0.dp)
-                .fillMaxWidth().height(with(density) { (if (fits) total else viewport).toDp() }).nxRowEdgeMask(state)
+                .fillMaxWidth().height(with(density) { (if (fits) total else viewport).toDp() }).nxScrollFade(state, strong = true)
                 .nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart),
             state = state, verticalArrangement = Arrangement.Bottom, flingBehavior = rememberNxRowSnapFling(state),
         ) {
@@ -196,7 +196,7 @@ internal fun MainListBody(
                 val selected = r == sel
                 val lit by remember(glide, r) { derivedStateOf { r == glide.litIndex } }
                 Box(
-                    Modifier.fillMaxWidth().height(pitch).nxRowFade(state, r, SETTINGS_ROWS_FADE_STEPS)
+                    Modifier.fillMaxWidth().height(pitch)
                         .combinedClickable(
                             remember { MutableInteractionSource() }, indication = null,
                             onClick = { nxTap(r, selected, tapOpens(r), onSelect, onOpen) },

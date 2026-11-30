@@ -265,26 +265,26 @@ internal fun HomeScreen(
             }
         }
 
-        // While more is below, the page fades to the ground over its bottom [HOME_BOTTOM_FADE], over the fixed gap above the
+        // While more is below, the page fades to the ground over its bottom [NX_SCROLL_FADE], over the fixed gap above the
         // tab row ([GRID_TAB_GAP]): no tile ends on a hard edge. At the end, none: the last row shows whole. Where Continue
         // reaches into that strip at rest (landscape, or upright with the pad: its caption is there), only once scrolled.
         val contBottom = b.top.firstOrNull { it.kind == HomeTopKind.CONTINUE }?.rect?.let { it.y + it.h } ?: 0f
-        val coversContinue = contBottom > h - HOME_BOTTOM_FADE.value
+        val coversContinue = contBottom > h - NX_SCROLL_FADE.value
         val moreBelow by remember(scroll, coversContinue) { derivedStateOf { scroll.value < maxScroll - 0.5f && (!coversContinue || scrolled) } }
         val below = remember(layoutKey) { Animatable(if (moreBelow) 1f else 0f) }
         LaunchedEffect(below, moreBelow) { below.animateTo(if (moreBelow) 1f else 0f, tween(SCROLL_MS, easing = NxMenuEasing)) }
         Box(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = GRID_TAB_GAP.dp).fillMaxWidth().height(HOME_BOTTOM_FADE)
+            Modifier.align(Alignment.BottomCenter).padding(bottom = GRID_TAB_GAP.dp).fillMaxWidth().height(NX_SCROLL_FADE)
                 .graphicsLayer { alpha = below.value }.background(Brush.verticalGradient(*smoothFadeStops(colors.background))),
         )
         // The tab row's eased top band, continued over the body's top, only while the page is scrolled (at rest it
         // would grey the top of a white-filled card: Continue's, Pick a game's). No tab row, the header's the same way.
         val band = remember(layoutKey) { Animatable(if (scrolled) 1f else 0f) }
         LaunchedEffect(band, scrolled) { band.animateTo(if (scrolled) 1f else 0f, tween(SCROLL_MS, easing = NxMenuEasing)) }
-        // Scrolled, the page fades in from the ground over [HOME_BOTTOM_FADE] under its top (the stats), as it fades out
+        // Scrolled, the page fades in from the ground over [NX_SCROLL_FADE] under its top (the stats), as it fades out
         // at the bottom: more is above.
         Box(
-            Modifier.offset(y = (header?.height ?: 0f).dp).fillMaxWidth().height(HOME_BOTTOM_FADE).graphicsLayer { alpha = band.value }
+            Modifier.offset(y = (header?.height ?: 0f).dp).fillMaxWidth().height(NX_SCROLL_FADE).graphicsLayer { alpha = band.value }
                 .background(Brush.verticalGradient(*smoothFadeStops(colors.background).map { (y, c) -> (1f - y) to c }.reversed().toTypedArray())),
         )
         if (tabRow) {
@@ -636,9 +636,6 @@ internal fun homeBadgeFill(ground: Color): Color = Color.Black.copy(alpha = HOME
 
 /** Grid Home's hero name over the tiles' names, sp. */
 internal const val HOME_HERO_NAME_PLUS = 4f
-
-/** Grid Home's bottom fade while more is below, and its top fade while the page is scrolled: a vertical Carousel's edge fade, a hint of more and no taller. */
-private val HOME_BOTTOM_FADE = 20.dp
 
 /** A [HomeBadge]'s black, as the handheld's (158 of 255). */
 private const val HOME_BADGE_ALPHA = 0.62f

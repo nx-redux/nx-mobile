@@ -64,7 +64,7 @@ internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp 
     val small = NxTextSizes.secondary(label)
     val scroll = rememberScrollState()
     Column(
-        modifier.fillMaxSize().nxScrollFade(scroll, height = 40.dp, strong = true).verticalScroll(scroll)
+        modifier.fillMaxSize().nxScrollFade(scroll, strong = true).verticalScroll(scroll)
             // the content edge on the right, as the words on the left (not a highlight's, a list inset further out)
             .padding(start = start, end = nxPageInset().end, top = top, bottom = 28.dp),
     ) {

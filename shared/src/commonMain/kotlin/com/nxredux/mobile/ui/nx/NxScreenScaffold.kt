@@ -111,7 +111,6 @@ fun NxScreenScaffold(
                     nxListFit(maxHeight.roundToPx() - band.reserve.roundToPx(), density.density, bandPitch).second
                 }
                 else maxOf(2, nxRowCountFor(maxHeight, bandPitch)).let { maxHeight / it }
-                val gutters = band == null
                 // Under a title the leftover height (a title row can leave a part row) is split above and below, so the
                 // list sits centred between the title and the hints.
                 // A titled options list sits at the top instead, directly under the title.
@@ -139,9 +138,9 @@ fun NxScreenScaffold(
                         // In the rows' own rounded px, so the list rests on whole rows ([nxRowsSlotPx]).
                         val slot = if (fits) optionsHeight else with(density) { nxRowsSlotPx(rowHeight.roundToPx(), whole, gap.roundToPx()).toDp() }
                         val listWidth = maxWidth
-                        // An options list fades itself (its rows rest whole); a titled page's fade is half a row, the main menu's taller.
+                        // An options list fades itself (its rows rest whole).
                         val fade = rowKind != NxRowKind.OPTIONS
-                        Box(Modifier.fillMaxWidth().height(slot).then(if (fade) Modifier.nxScrollFade(listState, height = if (gutters) rowHeight / 2 else 56.dp, strong = true) else Modifier)) {
+                        Box(Modifier.fillMaxWidth().height(slot).then(if (fade) Modifier.nxScrollFade(listState, strong = true) else Modifier)) {
                             if (rowKind == NxRowKind.OPTIONS) {
                                 NxOptionsList(
                                     rows, selectedIndex, onSelect, onOpen, rowHeight = rowHeight, listText = NxTextSizes.listLabel(bandPitch),
@@ -241,7 +240,7 @@ internal fun NxTitledBody(title: String?, modifier: Modifier = Modifier, titleSu
 /**
  * A list page as the Settings rows block ([SettingsRowsBlock]): [title] its first line, [header] under it, the rows at
  * the list pitch (Appearance → Text size) taking only their own height, from the bottom; past the room they scroll under
- * the block's thin fade ([com.nxredux.mobile.ui.SETTINGS_ROWS_FADE]), the next row peeking, the selection kept a row clear of it. Pill-kind rows draw as the section block's words
+ * the fade ([nxScrollFade]), the next row peeking, the selection kept a row clear of it. Pill-kind rows draw as the section block's words
  * ([SettingsWordList], no pill), options rows as NX Redux's options row; the hint bar below, as the page's.
  */
 @Composable

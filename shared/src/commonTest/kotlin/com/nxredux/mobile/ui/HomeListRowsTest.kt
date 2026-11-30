@@ -64,6 +64,21 @@ class HomeListRowsTest {
         assertEquals(10, homeListScroll(List(8) { 10 }, { it != 4 }, selected = 3, viewport = 60, current = 0, margin = 2))
     }
 
+    // Past the selection the row beyond it shows, and at least [clear] px either way: a row shorter than the fade is not enough.
+    @Test fun keeps_a_row_and_the_fade_clear_past_the_selection() {
+        val all = { _: Int -> true }
+        val h = List(20) { 30 }   // 30 px rows, a 120 px viewport (four rows), a 20 px fade
+        assertEquals(0, homeListScroll(h, all, selected = 2, viewport = 120, current = 0, margin = 1, clear = 20))   // row 3 shows below it
+        assertEquals(30, homeListScroll(h, all, selected = 3, viewport = 120, current = 0, margin = 1, clear = 20))  // second from the bottom
+        assertEquals(60, homeListScroll(h, all, selected = 3, viewport = 120, current = 90, margin = 1, clear = 20)) // second from the top
+        val short = listOf(30, 30, 30, 10, 30, 30, 30, 30)   // the row past the selection is 10 px, shorter than the fade
+        assertEquals(10, homeListScroll(short, all, selected = 2, viewport = 100, current = 0, margin = 1, clear = 20))
+        assertEquals(0, homeListScroll(short, all, selected = 2, viewport = 100, current = 0, margin = 1))
+        // At the content's ends no fade shows: nothing to keep clear past them.
+        assertEquals(480, homeListScroll(h, all, selected = 19, viewport = 120, current = 0, margin = 1, clear = 20))
+        assertEquals(0, homeListScroll(h, all, selected = 0, viewport = 120, current = 0, margin = 1, clear = 20))
+    }
+
     // Whole rows at rest; the whole band while the list fits it.
     @Test fun the_viewport_holds_whole_rows() {
         assertEquals(6 * 8, homeListViewport(band = 52, total = 200, pitch = 8))

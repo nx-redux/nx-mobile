@@ -590,7 +590,7 @@ private fun MenuWordList(
     val listState = rememberLazyListState()
     NxList(
         rows = rows, selectedIndex = selected, onSelect = onSelect, onOpen = onActivate,
-        modifier = modifier.fillMaxWidth().height(wordListHeight(rowHeight, shown, LocalDensity.current)).nxScrollFade(listState, MENU_LIST_FADE).then(gestures),
+        modifier = modifier.fillMaxWidth().height(wordListHeight(rowHeight, shown, LocalDensity.current)).nxScrollFade(listState).then(gestures),
         listState = listState,
         rowHeightOverride = rowHeight, pillPaddingOverride = MenuPillPadding,
         textSizeOverride = menuWordSize(), restInk = LocalNxColors.current.inkDim, wordInk = menuWordInk(focused),
@@ -628,12 +628,6 @@ private fun menuWordPitch(base: Dp): Dp = maxOf(base, with(LocalDensity.current)
  */
 internal fun wordListHeight(rowHeight: Dp, rows: Int, density: Density): Dp =
     with(density) { (rowHeight.roundToPx() * rows.coerceAtLeast(1)).toDp() }
-
-/**
- * The menu word lists' "more this way" fade: a sliver, not a row, so a list in a short glass (a 3DS top screen
- * under a skin) keeps its rows readable while the cut edge still reads as continuing.
- */
-private val MENU_LIST_FADE = 14.dp
 
 /** A word list row's least pitch as a share of its word size. */
 private const val MENU_WORD_PITCH = 1.4f

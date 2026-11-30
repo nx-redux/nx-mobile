@@ -234,7 +234,7 @@ private fun ShortcutsTab(
         val columns = rememberGamePanelColumns(maxWidth, shortcuts)
         val scroll = rememberScrollState()
         Column(
-            Modifier.fillMaxSize().nxScrollFade(scroll, height = 56.dp, strong = true).verticalScroll(scroll)
+            Modifier.fillMaxSize().nxScrollFade(scroll, strong = true).verticalScroll(scroll)
                 .padding(top = 10.dp, bottom = bottom),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -429,7 +429,7 @@ private fun SettingsTab(rows: List<QuickSetting>, bottom: Dp, onEvent: (GamePane
         c.labels.maxOfOrNull { measurer.measure(it, TextStyle(fontFamily = font, fontSize = GP_SMALL_SIZE), maxLines = 1).size.width }?.toDp() ?: 0.dp
     }
     Column(
-        Modifier.fillMaxSize().nxScrollFade(scroll, height = 56.dp, strong = true).verticalScroll(scroll)
+        Modifier.fillMaxSize().nxScrollFade(scroll, strong = true).verticalScroll(scroll)
             .padding(start = GP_GUTTER, end = GP_GUTTER, top = 6.dp, bottom = bottom),
     ) {
         rows.forEach { row ->
@@ -702,7 +702,7 @@ internal fun PanelLazyList(
     content: LazyListScope.() -> Unit,
 ) {
     val state = rememberFocusedListState(focused, margin = 1)
-    LazyColumn(modifier.nxScrollFade(state, height = 56.dp, strong = true), state = state, contentPadding = contentPadding, content = content)
+    LazyColumn(modifier.nxScrollFade(state, strong = true), state = state, contentPadding = contentPadding, content = content)
 }
 
 /**

@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxHintBar
@@ -59,7 +58,7 @@ fun SettingsRootScreen(
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val scroll = rememberScrollState()
             Column(
-                Modifier.fillMaxWidth().nxScrollFade(scroll, SETTINGS_ROOT_FADE).verticalScroll(scroll)
+                Modifier.fillMaxWidth().nxScrollFade(scroll).verticalScroll(scroll)
                     .heightIn(min = maxHeight),
                 verticalArrangement = if (lines.isEmpty()) Arrangement.Bottom else Arrangement.SpaceBetween,
             ) {
@@ -80,6 +79,3 @@ fun SettingsRootScreen(
         if (hintBar) NxHintBar(hints, onHint = onHint)
     }
 }
-
-/** The root page's "more this way" fade where its block scrolls ([SettingsRootScreen]): a sliver, as the menu lists'. */
-private val SETTINGS_ROOT_FADE = 14.dp

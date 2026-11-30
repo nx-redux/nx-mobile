@@ -138,7 +138,7 @@ fun MenuTabRow(
         if (view <= 0) return@LaunchedEffect
         val inset = with(density) { TAB_PLATE_X.roundToPx() }   // the words sit this far into the scrolled box
         // Focused, the capsule reaches [TAB_PLATE_X] past the word: the fade's margin grows by that, so it stays clear too.
-        val margin = with(density) { TAB_EDGE_FADE.roundToPx() } + if (focused) inset else 0
+        val margin = with(density) { NX_SCROLL_FADE.roundToPx() } + if (focused) inset else 0
         val to = tabScrollTarget(tx + inset, tw, scroll.value, view, scroll.maxValue, margin) ?: return@LaunchedEffect
         scroll.animateScrollTo(to, tween(NX_MENU_GLIDE_MS, easing = NxMenuEasing))
     }
@@ -269,18 +269,16 @@ internal fun splitTitleLead(title: String): Pair<String, String> {
 
 private const val TITLE_SEPARATOR = " | "
 
-/** While [scroll] has more on a side, that edge of the viewport fades the content out over [TAB_EDGE_FADE]. */
+/** While [scroll] has more on a side, that edge of the viewport fades the content out over [NX_SCROLL_FADE]. */
 private fun Modifier.nxScrollEdgeFade(scroll: ScrollState): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        val fade = TAB_EDGE_FADE.toPx().coerceAtMost(size.width / 2)
+        val fade = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2)
         if (scroll.value > 0) drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = fade), blendMode = BlendMode.DstIn)
         if (scroll.value < scroll.maxValue) drawRect(
             Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - fade, endX = size.width), blendMode = BlendMode.DstIn,
         )
     }
-
-private val TAB_EDGE_FADE = 16.dp
 
 /** The focused tab's pill reaches this far past its word on each side, and above and below it. */
 private val TAB_PLATE_X = 10.dp

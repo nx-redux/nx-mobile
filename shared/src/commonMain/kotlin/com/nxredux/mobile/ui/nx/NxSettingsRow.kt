@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.LocalSettingsBlock
 import com.nxredux.mobile.ui.SettingsRowsBlock
-import com.nxredux.mobile.ui.settingsRowsFade
 import androidx.compose.ui.unit.TextUnit
 
 /*
@@ -303,8 +302,7 @@ fun NxSettingsList(
         val footerWidth = listWidth + (footer?.bleedStart ?: 0.dp) + (footer?.bleedEnd ?: 0.dp)
         val footerHeight = footer?.height?.invoke(footerWidth) ?: 0.dp
         // Rows differ in height (a bare row, a group label, segments under the text): kept clear of the fade in px.
-        val fade = settingsRowsFade(sizes.row / 2)   // the Settings rows block's thin fixed one
-        val edgePx = with(density) { fade.roundToPx() }
+        val edgePx = with(density) { NX_SCROLL_FADE.roundToPx() }
         // The selected row's and the list's laid-out heights (before the first layout, the most the row can take and the room).
         val footerPx = with(density) { footerHeight.roundToPx() }
         val estimatePx = with(density) { rows.getOrNull(selectedIndex)?.let { sizes.heightOf(it).roundToPx() } ?: 0 }
@@ -335,8 +333,8 @@ fun NxSettingsList(
             listState.animateScrollBy(-edgePx.toFloat())
         }
         LazyColumn(
-            // The edges fade by pixel: in the Settings rows block its thin fixed fade ([settingsRowsFade]), the next row peeking.
-            Modifier.nxBleed(outStart, outEnd).heightIn(max = maxHeight).nxScrollFade(listState, height = fade, strong = true),
+            // The edges fade by pixel, the next row peeking.
+            Modifier.nxBleed(outStart, outEnd).heightIn(max = maxHeight).nxScrollFade(listState, strong = true),
             contentPadding = PaddingValues(bottom = com.nxredux.mobile.ui.LocalSettingsRowsBottom.current), state = listState, flingBehavior = rememberNxRowSnapFling(listState),
         ) {
             itemsIndexed(rows) { i, row ->

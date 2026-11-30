@@ -66,9 +66,6 @@ private val PANEL_EDGE = 10.dp
 /** The panel's text inset from its sides: the game's name, the tab words and the details line up on it. */
 private val PANEL_GUTTER = 16.dp
 
-/** The panel's edge fade where more scrolls in. */
-private val PANEL_FADE = 56.dp
-
 /** How far one press scrolls the Details tab: three synopsis lines. */
 private val PANEL_SCROLL_STEP = 60.dp
 
@@ -140,7 +137,7 @@ private fun ColumnScope.RaPanelBody(
                 val listState = rememberLazyListState()
                 NxRichList(
                     rows, p.row, onSelect = onRow, onOpen = onRow, listState = listState, labelSize = label, edgeMargin = 1,
-                    modifier = Modifier.fillMaxSize().nxScrollFade(listState, height = PANEL_FADE, strong = true).padding(start = 8.dp),
+                    modifier = Modifier.fillMaxSize().nxScrollFade(listState, strong = true).padding(start = 8.dp),
                 )
             }
         }
@@ -189,7 +186,7 @@ private fun DetailsTab(d: PanelDetails, onButton: (NxButton) -> Unit, scroll: Fl
     val scale = nxTextScale()   // Appearance → Text size
     Column(Modifier.fillMaxSize()) {
         Column(
-            Modifier.weight(1f).fillMaxWidth().nxScrollFade(text, height = PANEL_FADE, strong = true).verticalScroll(text)
+            Modifier.weight(1f).fillMaxWidth().nxScrollFade(text, strong = true).verticalScroll(text)
                 .padding(start = PANEL_GUTTER, end = PANEL_GUTTER, top = 8.dp, bottom = 8.dp),
         ) {
             d.facts?.let { Text(it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.gameInfo * scale) }

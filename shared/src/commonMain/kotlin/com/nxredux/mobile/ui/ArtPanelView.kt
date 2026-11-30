@@ -158,7 +158,7 @@ private fun ArtGrid(p: ArtPanel, modifier: Modifier, onTap: (Int) -> Unit) {
         }
     }
     LazyVerticalGrid(
-        GridCells.Fixed(ART_GRID_COLUMNS), modifier.fillMaxSize().nxScrollFade(grid, height = 40.dp, strong = true), state = grid,
+        GridCells.Fixed(ART_GRID_COLUMNS), modifier.fillMaxSize().nxScrollFade(grid, strong = true), state = grid,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(ART_TILE_GAP), verticalArrangement = Arrangement.spacedBy(ART_TILE_GAP),
     ) {
