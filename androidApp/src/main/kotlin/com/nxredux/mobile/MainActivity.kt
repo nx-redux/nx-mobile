@@ -68,6 +68,7 @@ import com.nxredux.mobile.launcher.TopScreenHost
 import com.nxredux.mobile.launcher.TopScreenTaken
 import com.nxredux.mobile.launcher.currentDisplayId
 import com.nxredux.mobile.launcher.hideTaskFromRecents
+import com.nxredux.mobile.launcher.homeClearsTop
 import com.nxredux.mobile.launcher.topScreenDisplay
 import com.nxredux.mobile.layout.ScreenClass
 import com.nxredux.mobile.netplay.AndroidNetplay
@@ -712,7 +713,16 @@ class MainActivity : ComponentActivity(), FolderPicker {
         tracker.start()
     }
 
-    /** singleTask: Home (the HOME alias) while running brings the menu back to its first tab; a quitting game's doesn't. */
+    /**
+     * Stopped since it was last resumed: the menu was fully covered. An activity that is stopped is started again before
+     * it gets the Home intent, so [inFront] cannot tell; this is read in [onNewIntent] and cleared by [onResume].
+     */
+    private var stoppedSinceShown = false
+
+    /**
+     * singleTask: Home (the HOME alias) while running brings the menu back to its first tab; a quitting game's doesn't.
+     * The top screen's app is cleared by it only when the menu was not covered (see [homeClearsTop]).
+     */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (!intent.hasCategory(Intent.CATEGORY_HOME)) return
@@ -720,7 +730,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         closeOtherInstances()
         hideTaskFromRecents()
         if (intent.getBooleanExtra(EXTRA_KEEP_PLACE, false)) return
-        TopScreenHost.reclaim(this)
+        if (homeClearsTop(menuWasStopped = stoppedSinceShown)) TopScreenHost.reclaim(this)
         if (::state.isInitialized) state.goHome()
     }
 
@@ -790,6 +800,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
     /** Back in front: the screen-on rule ([applyKeepScreenOn]) is set again, the netplay pages or a sync may have changed meanwhile. */
     override fun onResume() {
         super.onResume()
+        stoppedSinceShown = false   // before the hand-over return: the menu is shown from here on
         if (handOverToHome()) return
         val app = applicationContext
         dataMoveStarter.execute { DataRoot.startIfDue(app) }   // a move held off by a game since killed (cheap once done)
@@ -866,6 +877,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
     }
 
     override fun onStop() {
+        stoppedSinceShown = true
         careTicker?.cancel(); careTicker = null
         if (::kids.isInitialized) AndroidKids.menuShown(this, this, shown = false)   // Locked with Usage access: the guard starts
         inFront = false

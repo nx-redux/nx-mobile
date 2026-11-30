@@ -82,4 +82,8 @@ class TopScreenTest {
     @Test fun aCoverOnAnUnknownDisplayStaysWhileThereIsATopScreen() = assertTrue(coverStays(secondScreen = true, second = 10, coverDisplay = null))
 
     @Test fun aCoverOnAnUnknownDisplayGoesOnceTheTopIsLetGoOf() = assertFalse(coverStays(secondScreen = false, second = 10, coverDisplay = null))
+
+    @Test fun homeOnTheShownMenuClearsTheTopScreen() = assertTrue(homeClearsTop(menuWasStopped = false))
+
+    @Test fun homeFromAnAppThatCoveredTheMenuKeepsTheTopApp() = assertFalse(homeClearsTop(menuWasStopped = true))
 }

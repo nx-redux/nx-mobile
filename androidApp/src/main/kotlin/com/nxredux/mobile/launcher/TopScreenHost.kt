@@ -325,6 +325,12 @@ internal fun launchRoute(top: Int?, own: Int, held: Boolean = false, isTopApp: B
     else -> if (held && !isTopApp) LaunchRoute.BOTTOM else LaunchRoute.HOST
 }
 
+/**
+ * [menuWasStopped]: an app (or Recents) fully covered the menu when Home was pressed. Then the top screen's app is left
+ * running; with the menu shown (or only paused under a dialog or a floating window) the press clears the top screen.
+ */
+internal fun homeClearsTop(menuWasStopped: Boolean): Boolean = !menuWasStopped
+
 /** The display [this] activity is on now. */
 fun Activity.currentDisplayId(): Int =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display?.displayId ?: Display.DEFAULT_DISPLAY
