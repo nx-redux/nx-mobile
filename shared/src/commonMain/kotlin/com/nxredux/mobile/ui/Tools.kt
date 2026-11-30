@@ -24,11 +24,19 @@ val ToolKind.toolName: String?
         ToolKind.ARTWORK -> "Artwork & Metadata"
         ToolKind.CHEAT_DB -> "Cheats & Patches"
         ToolKind.DEVICE_SYNC -> "Device Sync"
-        ToolKind.SETTINGS -> "App Settings"
+        ToolKind.SETTINGS -> "NX Settings"
         ToolKind.APPS -> "All Apps"
         ToolKind.APP -> null
         ToolKind.KIDS_LOCK -> "Lock Kids Mode"
     }
+
+/** The Tools order: a Kids Mode lock first, then the app drawer, the added apps A-Z, the other tools A-Z, and the settings tile last. */
+internal fun orderToolRows(rows: List<ToolRow>): List<ToolRow> {
+    fun group(kind: ToolKind) = rows.filter { it.kind == kind }
+    val tools = rows.filter { it.kind != ToolKind.KIDS_LOCK && it.kind != ToolKind.APPS && it.kind != ToolKind.APP && it.kind != ToolKind.SETTINGS }
+    return group(ToolKind.KIDS_LOCK) + group(ToolKind.APPS) + group(ToolKind.APP).sortedBy { it.label.lowercase() } +
+        tools.sortedBy { it.label.lowercase() } + group(ToolKind.SETTINGS)
+}
 
 /**
  * A page opened from inside a tool: the tool's name, then the page's ("RetroAchievements | Achievements"). The

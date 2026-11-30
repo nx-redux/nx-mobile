@@ -3171,14 +3171,14 @@ class AppState(
     }
 
     /** The tools this platform has and the user's Android apps, all by name; Settings last. */
-    private fun toolRows(): List<ToolRow> = (listOfNotNull(
+    private fun toolRows(): List<ToolRow> = orderToolRows(listOfNotNull(
         deps.achievements?.let { ToolRow(ToolKind.RETRO_ACHIEVEMENTS, "RetroAchievements", null) },
         deps.gameTime?.let { ToolRow(ToolKind.GAME_TIME, "Game Tracker", null) },
         artworkScreens?.let { ToolRow(ToolKind.ARTWORK, ToolKind.ARTWORK.toolName!!, null) },
         ToolRow(ToolKind.CHEAT_DB, "Cheats & Patches", null),
         deps.deviceSync?.let { ToolRow(ToolKind.DEVICE_SYNC, "Device Sync", null) },
         deps.launcher?.let { ToolRow(ToolKind.APPS, ToolKind.APPS.toolName!!, null) },
-    ) + appToolRows()).sortedBy { it.label.lowercase() } + ToolRow(ToolKind.SETTINGS, ToolKind.SETTINGS.toolName!!, null)
+    ) + appToolRows() + ToolRow(ToolKind.SETTINGS, ToolKind.SETTINGS.toolName!!, null))
 
     /**
      * The Android apps the user added; one not installed is skipped (and kept, for a reinstall), and so is
