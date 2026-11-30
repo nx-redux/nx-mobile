@@ -50,7 +50,6 @@ import com.nxredux.mobile.storage.AndroidStorageUpgrade
 import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.ui.FilePickMode
 import com.nxredux.mobile.ui.HOME_NOT_WRITABLE
-import com.nxredux.mobile.ui.TopScreenAction
 import com.nxredux.mobile.runner.PostureTracker
 import com.nxredux.mobile.runner.windowShape
 import com.nxredux.mobile.ui.nx.LocalPosture
@@ -548,7 +547,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         // Dual mode: apps open on the top screen; one there takes our window on that display down until it leaves.
         launcher.topDisplay = ::appTopDisplay
         TopScreenHost.onChange = topScreenChanged
-        state.topScreenAction = { if (it == TopScreenAction.CLOSE) TopScreenHost.reclaim(this); null }
+        state.topScreenAction = launcher::topScreenAction
         // Every screen change, Settings → Second screen and Bottom screen included (their rows change with them).
         scope.launch { state.screen.collect { syncSecondScreen() } }
     }
@@ -616,7 +615,10 @@ class MainActivity : ComponentActivity(), FolderPicker {
         if (TopScreenHost.active && inFront && (!settings.secondScreen || display?.displayId != TopScreenHost.heldDisplay)) TopScreenHost.release(this)
         if (inFront) TopScreenCover.letGo(this, settings.secondScreen, display?.displayId)
         val appOnTop = TopScreenHost.active
-        state.onScreenApps("the app".takeIf { appOnTop }, null)
+        state.onScreenApps(
+            top = (TopScreenHost.topApp?.let(launcher::label) ?: "the app").takeIf { appOnTop },
+            bottom = TopScreenHost.bottomApp?.let { launcher.label(it) ?: "the app" }.takeIf { appOnTop },
+        )
         if (::kids.isInitialized) AndroidKids.topScreenChanged(this)   // the menu stays shown under an app on top: the guard watches it
         // Kept through [launching] until the menu stops: with no window of ours there, Android mirrors the bottom screen on
         // the top one until the game's own window shows.

@@ -19,6 +19,7 @@ import android.util.DisplayMetrics
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.nxredux.mobile.ui.TopScreenAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -134,16 +135,46 @@ class AndroidAppLauncher(private val activity: ComponentActivity, private val re
      */
     override fun launch(id: String): Boolean {
         val c = component(id) ?: return false
-        val app = launcherIntent().setComponent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        val app = appIntent(c)
         val top = topDisplay()
         val own = activity.currentDisplayId()
         val route = launchRoute(top, own, held = TopScreenHost.active, isTopApp = id == TopScreenHost.topApp)
         if (route == LaunchRoute.HOST && pm.resolveActivity(app, 0) != null && TopScreenHost.start(activity, app, id, top!!, own)) return true
-        return try {
-            activity.startActivity(app, if (route == LaunchRoute.USUAL) null else ActivityOptions.makeBasic().setLaunchDisplayId(own).toBundle())
-            if (route == LaunchRoute.BOTTOM) TopScreenHost.noteBottomApp(id)
-            true
-        } catch (e: ActivityNotFoundException) { false } catch (e: SecurityException) { false }
+        if (!startOnOwn(app, usual = route == LaunchRoute.USUAL)) return false
+        if (route == LaunchRoute.BOTTOM) TopScreenHost.noteBottomApp(id)
+        return true
+    }
+
+    /** [app] on this activity's display (or wherever it opens, when [usual]); false when it cannot be started. */
+    private fun startOnOwn(app: Intent, usual: Boolean = false): Boolean = try {
+        activity.startActivity(app, if (usual) null else ActivityOptions.makeBasic().setLaunchDisplayId(activity.currentDisplayId()).toBundle())
+        true
+    } catch (e: ActivityNotFoundException) { false } catch (e: SecurityException) { false }
+
+    private fun appIntent(c: ComponentName) =
+        launcherIntent().setComponent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+
+    /**
+     * Carries out a main-menu [action] on the apps held on the two screens, in the order close, top, bottom. Returns the
+     * label of the app that could not be opened (the rest of the action is dropped), else null; nothing happens when its
+     * apps are no longer held.
+     */
+    fun topScreenAction(action: TopScreenAction): String? {
+        val plan = actionPlan(action, TopScreenHost.topApp, TopScreenHost.bottomApp) ?: return null
+        // Read before the close: it forgets both.
+        val heldDisplay = TopScreenHost.heldDisplay
+        val own = activity.currentDisplayId()
+        if (plan.close) TopScreenHost.reclaim(activity)
+        plan.toTop?.let { id ->
+            val app = component(id)?.let(::appIntent)
+            if (app == null || pm.resolveActivity(app, 0) == null || !TopScreenHost.start(activity, app, id, heldDisplay, own)) return label(id) ?: "the app"
+        }
+        plan.toBottom?.let { id ->
+            val app = component(id)?.let(::appIntent)
+            if (app == null || !startOnOwn(app)) return label(id) ?: "the app"
+            if (action == TopScreenAction.SWAP) TopScreenHost.noteBottomApp(id)
+        }
+        return null
     }
 
     override fun isHome(): Boolean =

@@ -1,5 +1,6 @@
 package com.nxredux.mobile.launcher
 
+import com.nxredux.mobile.ui.TopScreenAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -86,4 +87,22 @@ class TopScreenTest {
     @Test fun homeOnTheShownMenuClearsTheTopScreen() = assertTrue(homeClearsTop(menuWasStopped = false))
 
     @Test fun homeFromAnAppThatCoveredTheMenuKeepsTheTopApp() = assertFalse(homeClearsTop(menuWasStopped = true))
+
+    @Test fun swapSendsEachAppToTheOtherScreen() =
+        assertEquals(ActionPlan(toTop = "racer/a", toBottom = "video/a", close = false), actionPlan(TopScreenAction.SWAP, "video/a", "racer/a"))
+
+    @Test fun movingTheTopAppDownClosesTheTopThenOpensItBelow() =
+        assertEquals(ActionPlan(toTop = null, toBottom = "video/a", close = true), actionPlan(TopScreenAction.TOP_TO_BOTTOM, "video/a", null))
+
+    @Test fun movingTheBottomAppUpOnlyOpensItOnTop() =
+        assertEquals(ActionPlan(toTop = "racer/a", toBottom = null, close = false), actionPlan(TopScreenAction.BOTTOM_TO_TOP, "video/a", "racer/a"))
+
+    @Test fun closeOnlyClearsTheTop() =
+        assertEquals(ActionPlan(toTop = null, toBottom = null, close = true), actionPlan(TopScreenAction.CLOSE, "video/a", "racer/a"))
+
+    @Test fun anActionWhoseAppsAreGoneDoesNothing() {
+        assertNull(actionPlan(TopScreenAction.SWAP, "video/a", null))
+        assertNull(actionPlan(TopScreenAction.BOTTOM_TO_TOP, "video/a", null))
+        for (a in TopScreenAction.entries) assertNull(actionPlan(a, null, "racer/a"))
+    }
 }
