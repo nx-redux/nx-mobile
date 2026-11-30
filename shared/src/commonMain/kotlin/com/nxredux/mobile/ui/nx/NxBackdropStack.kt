@@ -78,7 +78,7 @@ fun NxBackdropStack(
                 item = { i, _, distance -> Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { backdropSaturation(distance()) }) { BoxArt(games[i]) } },
                 overlay = { StackCaption(
                     captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = true, nameSp = 18f * nxTextScale(),   // Appearance → Text size
-                    splitNext = stackPortraitFamily(screenW, screenH, portrait), alignment = alignment,
+                    alignment = alignment,
                     badge = captionBadge(),
                 ) },
             )

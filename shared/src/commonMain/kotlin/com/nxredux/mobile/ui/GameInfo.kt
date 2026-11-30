@@ -45,15 +45,21 @@ enum class InfoKind { TIME, ACHIEVEMENTS, NEXT, COUNT, GENRE, RELEASE }
 /** The segment a caption puts on a row of its own under the rest: the next goal, or the release in its place. */
 internal val InfoLine.ownRow: Boolean get() = kind == InfoKind.NEXT || kind == InfoKind.RELEASE
 
+/** Whether the segment is a game's play time or achievement progress (the next goal included), as against its details. */
+internal val InfoLine.isStat: Boolean get() = kind == InfoKind.TIME || kind == InfoKind.ACHIEVEMENTS || kind == InfoKind.NEXT
+
 /** Between the info line's segments: a middle dot, a space each side. */
 internal const val INFO_SEPARATOR = " · "
+
+/** Between the last-played label and the duration in the time segment ("Today 18s"). */
+internal const val TIME_SEPARATOR = " "
 
 /** One segment of the info line (the UI shows the segments on one line, in order); the trophy goes before an [InfoKind.ACHIEVEMENTS] one. */
 data class InfoLine(val kind: InfoKind, val text: String)
 
 /**
- * The selected game's info segments, each left out without data: "<when> - <duration>" (either alone), "n of m", then
- * "Next: <title>"; shown joined by [INFO_SEPARATOR], e.g. "Today - 1m 31s · 0 of 35 · Next: That Was Easy".
+ * The selected game's info segments, each left out without data: "<when> <duration>" (either alone), "n of m", then
+ * "Next: <title>"; shown joined by [INFO_SEPARATOR], e.g. "Today 1m 31s · 0 of 35 · Next: That Was Easy".
  * [full] false (a grid tile): the achievement count without the next goal. Where [full], a game with no achievements
  * to show (signed out, or no set), or any game with [metaAlways] (Layouts → Game info: Details, the default), has its stored
  * ScreenScraper facts ([meta]) in their place: its genre for the count ([noGenre] without one: [NO_GENRE] in the
@@ -62,7 +68,7 @@ data class InfoLine(val kind: InfoKind, val text: String)
 internal fun gameInfoLines(
     info: GameInfo?, now: Long, full: Boolean, meta: StoredGameInfo? = null, metaAlways: Boolean = false, noGenre: String? = null,
 ): List<InfoLine> = buildList {
-    val time = listOfNotNull(info?.lastPlayedAt?.let { whenText(now, it) }, info?.totalMs?.let(GameTimeFormat::duration)).joinToString(" - ")
+    val time = listOfNotNull(info?.lastPlayedAt?.let { whenText(now, it) }, info?.totalMs?.let(GameTimeFormat::duration)).joinToString(TIME_SEPARATOR)
     if (time.isNotEmpty()) add(InfoLine(InfoKind.TIME, time))
     val ra = info?.ra?.takeUnless { full && metaAlways }
     if (ra != null) {

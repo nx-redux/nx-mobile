@@ -168,20 +168,28 @@ class BackdropRowTest {
     }
 
     // A vertical stack's narrow caption: the time, the trophy count and the next goal each on a row of its own.
-    @Test fun a_vertical_stacks_caption_gives_every_segment_its_own_row() {
-        val time = InfoLine(InfoKind.TIME, "Today - 10m 14s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 12"); val next = InfoLine(InfoKind.NEXT, "Next: Seven Lucky Paddles")
-        assertEquals(listOf(listOf(time), listOf(ach), listOf(next)), stackCaptionRows(listOf(time, ach, next)))
+    @Test fun a_vertical_stacks_caption_gives_the_time_a_row_and_the_count_with_the_next_goal_one() {
+        val time = InfoLine(InfoKind.TIME, "Today 10m 14s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 12"); val next = InfoLine(InfoKind.NEXT, "Next: Seven Lucky Paddles")
+        assertEquals(listOf(listOf(time), listOf(ach, next)), stackCaptionRows(listOf(time, ach, next)))
         assertEquals(listOf(listOf(time)), stackCaptionRows(listOf(time)))
         assertEquals(emptyList(), stackCaptionRows(emptyList()))
     }
 
-    // The handheld's two lines: the time and the trophies, then the next goal alone.
+    @Test fun statRowsPutTheTimeAloneAndTheCountWithTheNextGoal() {
+        val time = InfoLine(InfoKind.TIME, "Today 18s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 27"); val next = InfoLine(InfoKind.NEXT, "Next: Midway")
+        assertEquals(listOf(listOf(time), listOf(ach, next)), statRows(listOf(time, ach, next)))
+        assertEquals(listOf(listOf(time)), statRows(listOf(time)))
+        assertEquals(listOf(listOf(ach, next)), statRows(listOf(ach, next)))
+        assertEquals(emptyList(), statRows(emptyList()))
+    }
+
+    // Two rows: the time, then the trophies with the next goal.
     @Test fun captionRowsAreTheTimeAndTheAchievementsThenTheNextGoal() {
-        val time = InfoLine(InfoKind.TIME, "Today - 1m 31s")
+        val time = InfoLine(InfoKind.TIME, "Today 1m 31s")
         val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35")
         val next = InfoLine(InfoKind.NEXT, "Next: That Was Easy")
-        assertEquals(listOf(listOf(time, ach), listOf(next)), backdropCaptionRows(listOf(time, ach, next)))
-        assertEquals(listOf(listOf(ach), listOf(next)), backdropCaptionRows(listOf(ach, next)))   // no time
+        assertEquals(listOf(listOf(time), listOf(ach, next)), backdropCaptionRows(listOf(time, ach, next)))
+        assertEquals(listOf(listOf(ach, next)), backdropCaptionRows(listOf(ach, next)))   // no time
         assertEquals(listOf(listOf(next)), backdropCaptionRows(listOf(next)))             // the next goal alone
         assertEquals(listOf(listOf(time)), backdropCaptionRows(listOf(time)))             // no achievements
         assertEquals(listOf(listOf(ach)), backdropCaptionRows(listOf(ach)))               // all unlocked: no next goal
@@ -195,11 +203,11 @@ class BackdropRowTest {
     // The next goal is no brighter than the line it is on: no span, the whole line in the Text's own colour (the title
     // above stays the brightest text in the caption).
     @Test fun nextGoalTakesTheLinesOwnColour() {
-        val time = InfoLine(InfoKind.TIME, "Today - 1m")
+        val time = InfoLine(InfoKind.TIME, "Today 1m")
         val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35")
         val next = InfoLine(InfoKind.NEXT, "Next: That Was Easy")
         val text = infoAnnotatedString(listOf(time, ach, next))
-        assertEquals("Today - 1m · [trophy]0 of 35 · Next: That Was Easy", text.text)
+        assertEquals("Today 1m · [trophy]0 of 35 · Next: That Was Easy", text.text)
         assertEquals(emptyList(), text.spanStyles)
     }
 

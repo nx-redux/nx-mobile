@@ -224,6 +224,13 @@ private fun BoxScope.CarouselItem(
 internal fun carouselCaptionRows(title: String?, info: List<InfoLine>, gameList: Boolean = false): List<List<InfoLine>> =
     if (title == null) emptyList() else if (gameList) stackCaptionRows(info) else backdropCaptionRows(info)
 
+/**
+ * The rows game [stats] stack on under or beside the art: the play time alone, then the achievement count with the
+ * next goal; a row without data is left out.
+ */
+internal fun statRows(stats: List<InfoLine>): List<List<InfoLine>> =
+    listOf(stats.filter { it.kind == InfoKind.TIME }, stats.filter { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.NEXT }).filter { it.isNotEmpty() }
+
 /** A game list Carousel's lines ([carouselGameLines]): those in the selected card's [picture], those [underTitle]. */
 internal data class CarouselGameLines(val picture: List<InfoLine>, val underTitle: List<InfoLine>)
 

@@ -21,10 +21,10 @@ class NxTileGridTest {
     }
 
     @Test fun infoTextJoinsTheSegmentsWithTheTrophyBeforeTheAchievements() {
-        val text = infoAnnotatedString(listOf(InfoLine(InfoKind.TIME, "Today - 1m"), InfoLine(InfoKind.ACHIEVEMENTS, "3 of 20")))
-        assertEquals("Today - 1m · [trophy]3 of 20", text.text)
+        val text = infoAnnotatedString(listOf(InfoLine(InfoKind.TIME, "Today 1m"), InfoLine(InfoKind.ACHIEVEMENTS, "3 of 20")))
+        assertEquals("Today 1m · [trophy]3 of 20", text.text)
         val trophy = text.getStringAnnotations(0, text.length).single()
-        assertEquals("Today - 1m · ".length, trophy.start)                 // the trophy leads the achievement segment
+        assertEquals("Today 1m · ".length, trophy.start)                 // the trophy leads the achievement segment
         assertEquals(TROPHY, trophy.item)
         assertEquals("", infoAnnotatedString(emptyList()).text)
     }

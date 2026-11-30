@@ -74,7 +74,7 @@ class HomeListRowsTest {
     // The facts line reads as the stats: values apart from their labels, the trophy before the count.
     @Test fun the_facts_split_values_from_labels() {
         val parts = homeCaptionParts(listOf(
-            InfoLine(InfoKind.TIME, "Today - 1h 17m"), InfoLine(InfoKind.ACHIEVEMENTS, "0 of 92"), InfoLine(InfoKind.NEXT, "Next: Class Dismissed!"),
+            InfoLine(InfoKind.TIME, "Today 1h 17m"), InfoLine(InfoKind.ACHIEVEMENTS, "0 of 92"), InfoLine(InfoKind.NEXT, "Next: Class Dismissed!"),
         ))
         assertEquals(listOf(
             CaptionPart("Today ", false), CaptionPart("1h 17m", true), CaptionPart(" · ", false),
@@ -83,5 +83,9 @@ class HomeListRowsTest {
         ), parts)
         assertEquals(listOf(CaptionPart("2m 5s", true)), homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "2m 5s"))))
         assertEquals(listOf(CaptionPart("3 days ago", false)), homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "3 days ago"))))
+        assertEquals(
+            listOf(CaptionPart("3 days ago ", false), CaptionPart("1h 17m", true)),
+            homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "3 days ago 1h 17m"))),   // the when-label holds spaces
+        )
     }
 }

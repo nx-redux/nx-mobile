@@ -86,7 +86,7 @@ fun NxCarouselStack(
             overlay = {
                 StackCaption(
                     captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = false, nameSp = nameSp,
-                    splitNext = stackPortraitFamily(screenW, screenH, portrait), alignment = alignment,
+                    alignment = alignment,
                     badge = captionBadge(),
                 )
             },

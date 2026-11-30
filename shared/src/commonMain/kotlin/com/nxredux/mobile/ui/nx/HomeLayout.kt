@@ -660,5 +660,5 @@ internal fun homeCaptionTitleLines(cardH: Float, titleLine: Float, below: Float,
 internal fun homeInfo(lines: List<InfoLine>, signedIn: Boolean): List<InfoLine> =
     if (signedIn) lines else lines.filter { it.kind != InfoKind.ACHIEVEMENTS && it.kind != InfoKind.NEXT }
 
-/** Only the TIME segment ("Yesterday - 1h 12m"): Home's captions (Continue, the pinned games) carry no achievements or next goal. */
+/** Only the TIME segment ("Yesterday 1h 12m"): Home's captions (Continue, the pinned games) carry no achievements or next goal. */
 internal fun timeOnly(info: List<InfoLine>): List<InfoLine> = info.filter { it.kind == InfoKind.TIME }
