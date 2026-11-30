@@ -3,10 +3,13 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.launcherTopActions
 import com.nxredux.mobile.ui.nx.visibleBarHints
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class GameListHintsTest {
     private fun hints(
@@ -58,6 +61,19 @@ class GameListHintsTest {
             listOf(Hint(NxButton.SELECT, "Recent"), Hint(NxButton.START, "Search")),
             mainMenuHints(MainRow.PickAGame, MenuCategory.HOME, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = false),
         )
+    }
+
+    @Test fun theKidsParentIconAloneWithoutATouchscreenKeepsRecentAndSearch() {
+        val parentOnly = launcherTopActions(onHint = {}, canSearch = false, recent = false, onKidsLock = {})
+        assertEquals(1, parentOnly.size)
+        assertFalse(topIconsCoverHints(touchscreen = false, topIcons = parentOnly))
+        assertEquals(
+            listOf(Hint(NxButton.SELECT, "Recent"), Hint(NxButton.START, "Search")),
+            mainMenuHints(MainRow.PickAGame, MenuCategory.HOME, tabMenu = false, netplay = false, canSearch = true,
+                hasTopIcons = topIconsCoverHints(touchscreen = false, topIcons = parentOnly)),
+        )
+        assertTrue(topIconsCoverHints(touchscreen = true, topIcons = launcherTopActions(onHint = {}, canSearch = true)))
+        assertFalse(topIconsCoverHints(touchscreen = true, topIcons = emptyList()))
     }
 
     @Test fun visibleBarHintsOmitsBBackOnly() {

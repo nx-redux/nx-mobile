@@ -39,6 +39,7 @@ import com.nxredux.mobile.ui.nx.NxTopIcons
 import com.nxredux.mobile.ui.nx.nxListTopCut
 import com.nxredux.mobile.ui.nx.rememberNxListTopCut
 import com.nxredux.mobile.ui.nx.launcherTopActions
+import com.nxredux.mobile.ui.nx.TopIconAction
 import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.FooterMode
@@ -341,7 +342,7 @@ fun MainMenuScreen(
             // The tabs at the bottom, in the hint bar's place: the selected word lit, no underline. A long press offers the
             // hidden tabs. One tab or a pushed tab: its title stands there instead.
             if (shown.tabRow) {
-                val hasTopIcons = topIcons.isNotEmpty()
+                val hasTopIcons = topIconsCoverHints(touchscreen, topIcons)
                 MenuBottomRow(
                     labels, screen.tab, onTab, title, onTabMenu, onHint, showHints = shown.buttonHints && !shown.noBar,
                     modifier = Modifier.onSizeChanged { tabRowPx.intValue = it.height },
@@ -489,6 +490,12 @@ internal fun mainRowHasMenu(row: MainRow?, category: MenuCategory?): Boolean = w
     is MainRow.Tool -> row.row.kind != ToolKind.KIDS_LOCK && category != MenuCategory.APPS
     else -> false
 }
+
+/**
+ * Whether the top icons already offer Recent and Search, so the bottom row leaves their hints out: only a touchscreen's
+ * do. Without one the Kids Parent icon can stand there alone.
+ */
+internal fun topIconsCoverHints(touchscreen: Boolean, topIcons: List<TopIconAction>): Boolean = touchscreen && topIcons.isNotEmpty()
 
 /**
  * The main menu's bottom-row hints beside the tabs: contextual actions for the highlighted [row] first (Options when
