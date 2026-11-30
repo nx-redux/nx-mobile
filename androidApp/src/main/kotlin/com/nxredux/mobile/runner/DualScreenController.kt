@@ -210,11 +210,11 @@ internal class DualScreenController(
 
     /**
      * Use top screen: the game takes the app's display after all, and the menu takes it back once the game ends. A cover
-     * in front of the app stops it under the game's picture.
+     * in front of the app stops it under the game's picture; the game keeps the front, or it would pause as unfocused.
      */
     fun useTakenScreen() {
         if (leave == Display.INVALID_DISPLAY) return
-        TopScreenCover.cover(activity, leave)
+        TopScreenCover.cover(activity, leave, front = activity)
         leave = Display.INVALID_DISPLAY
         TopScreenTaken.mark(activity)
         secondScreens.refresh()

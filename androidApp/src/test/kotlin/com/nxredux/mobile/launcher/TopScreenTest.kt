@@ -70,4 +70,16 @@ class TopScreenTest {
     @Test fun reopeningTheSameTopAppNeedsNoCover() = assertFalse(coverBeforeHost(held = true, sameApp = true))
 
     @Test fun aFreeTopNeedsNoCoverBeforeTheHost() = assertFalse(coverBeforeHost(held = false, sameApp = false))
+
+    @Test fun aCoverOnTheTopScreenStays() = assertTrue(coverStays(secondScreen = true, second = 10, coverDisplay = 10))
+
+    @Test fun secondScreenOffLetsEveryCoverGo() = assertFalse(coverStays(secondScreen = false, second = 10, coverDisplay = 10))
+
+    @Test fun noSecondDisplayLetsEveryCoverGo() = assertFalse(coverStays(secondScreen = true, second = null, coverDisplay = 10))
+
+    @Test fun aCoverOnAnotherDisplayGoes() = assertFalse(coverStays(secondScreen = true, second = 10, coverDisplay = 0))
+
+    @Test fun aCoverOnAnUnknownDisplayStaysWhileThereIsATopScreen() = assertTrue(coverStays(secondScreen = true, second = 10, coverDisplay = null))
+
+    @Test fun aCoverOnAnUnknownDisplayGoesOnceTheTopIsLetGoOf() = assertFalse(coverStays(secondScreen = false, second = 10, coverDisplay = null))
 }

@@ -15,7 +15,7 @@ import java.lang.ref.WeakReference
  * app but leaves it resumed (a video plays on, it shows again whenever that window goes down, and Recents could move it
  * to the other display without a new resume for Kids Mode's guard to see); this opaque activity in front of it on that
  * display stops it. A host started later goes above it, so an app that leaves by itself lands on the cover, not on the
- * one it displaced. One cover per display; they all stay until the top screen is let go of ([uncover]).
+ * one it displaced. One cover per display; they all stay until the top screen is let go of ([uncover], [letGo]).
  */
 class TopScreenCover : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,6 +25,7 @@ class TopScreenCover : Activity() {
         val display = currentDisplayId()
         covers.mapNotNull { it.get() }.filter { it !== this && it.currentDisplayId() == display }.forEach { it.finishAndRemoveTask() }
         covers += WeakReference(this)
+        unswept = true
     }
 
     override fun onDestroy() {
@@ -36,16 +37,45 @@ class TopScreenCover : Activity() {
         /** Main thread only. */
         private val covers = mutableListOf<WeakReference<TopScreenCover>>()
 
-        fun cover(context: Context, display: Int) {
+        /**
+         * A cover task may be there that [covers] does not list: one left by an earlier process, or one whose activity
+         * was destroyed and not yet recreated. Cleared by a sweep of this app's tasks, so that sweep runs once per process
+         * when nothing was covered since.
+         */
+        private var unswept = true
+
+        /**
+         * A cover on [display]. Starting it moves that display's task to the front, which takes the top resumed
+         * activity from [front] (a game pauses as unfocused, the menu loses the pad): [front]'s own task goes back to
+         * the front right after.
+         */
+        fun cover(context: Context, display: Int, front: Activity? = null) {
             val intent = Intent(context, TopScreenCover::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
             runCatching { context.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(display).toBundle()) }
-                .onFailure { NxLog.w("NXAPP", "top screen cover on display $display: ${it::class.java.simpleName}") }
+                .onFailure { NxLog.w("NXAPP", "top screen cover on display $display: ${it::class.java.simpleName}"); return }
+            if (front != null) runCatching { front.ownAppTask()?.moveToFront() }
+                .onFailure { NxLog.w("NXAPP", "front back after the top screen cover: ${it.message}") }
         }
 
-        fun uncover() {
-            covers.mapNotNull { it.get() }.forEach { it.finishAndRemoveTask() }
-            covers.clear()
+        /** The top screen is let go of: every cover goes. */
+        fun uncover(context: Context) = letGo(context, secondScreen = false, second = null)
+
+        /** The covers that do not stay ([coverStays]) with Second screen [secondScreen] and the second display [second]. */
+        fun letGo(context: Context, secondScreen: Boolean, second: Int?) {
+            covers.mapNotNull { it.get() }.filter { !coverStays(secondScreen, second, it.currentDisplayId()) }.forEach { it.finishAndRemoveTask() }
+            covers.removeAll { it.get()?.isFinishing != false }
+            // A cover task with no live activity has no display to read: it goes only when every cover does.
+            if (!unswept || coverStays(secondScreen, second, null)) return
+            unswept = false
+            context.appTasksOf(TopScreenCover::class.java).forEach { runCatching { it.finishAndRemoveTask() } }
         }
     }
 }
+
+/**
+ * A cover on [coverDisplay] (null: not known) stays while Second screen is on and [second] is the second display, and only
+ * on that display.
+ */
+internal fun coverStays(secondScreen: Boolean, second: Int?, coverDisplay: Int?): Boolean =
+    secondScreen && second != null && (coverDisplay == null || coverDisplay == second)

@@ -63,6 +63,7 @@ import com.nxredux.mobile.gametime.GameTimeService
 import com.nxredux.mobile.gametime.LazyGameTimeData
 import com.nxredux.mobile.launcher.AndroidAppLauncher
 import com.nxredux.mobile.launcher.EXTRA_KEEP_PLACE
+import com.nxredux.mobile.launcher.TopScreenCover
 import com.nxredux.mobile.launcher.TopScreenHost
 import com.nxredux.mobile.launcher.TopScreenTaken
 import com.nxredux.mobile.launcher.currentDisplayId
@@ -604,13 +605,15 @@ class MainActivity : ComponentActivity(), FolderPicker {
      * whole on this screen), kept through [launching] so the cross-fade stays, and through an app on top so the main menu
      * keeps its shape; any other screen then has dual mode off, so a game list keeps its achievements panel here (the
      * top screen's details would sit behind the app).
-     * That display gone or Second screen off lets go of the app on top ([TopScreenHost.release]).
+     * That display gone or Second screen off lets go of the app on top ([TopScreenHost.release]) and of every cover there
+     * ([TopScreenCover.letGo]), held app or not.
      */
     private fun syncMenuScreen() {
         if (!::state.isInitialized) return
         val display = secondScreens.current.value
         val active = inFront && settings.secondScreen && display != null && bottomScreenPrompt == null
         if (TopScreenHost.active && inFront && (!settings.secondScreen || display?.displayId != TopScreenHost.heldDisplay)) TopScreenHost.release(this)
+        if (inFront) TopScreenCover.letGo(this, settings.secondScreen, display?.displayId)
         val appOnTop = TopScreenHost.active
         state.onScreenApps("the app".takeIf { appOnTop }, null)
         if (::kids.isInitialized) AndroidKids.topScreenChanged(this)   // the menu stays shown under an app on top: the guard watches it
