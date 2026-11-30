@@ -3370,7 +3370,7 @@ class AppStateTest {
         state.onButton(NxButton.MENU)
         val menu = assertIs<Screen.Games>(state.screen.value).menu!!
         assertEquals("Mario", menu.entry!!.game.shownName)
-        assertEquals(listOf(ContextKind.PIN, ContextKind.HIDE, ContextKind.RENAME, ContextKind.ADD_TO_COLLECTION, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR), menu.items.map { it.kind })
+        assertEquals(listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR), menu.items.map { it.kind })
         state.onButton(NxButton.B)
         choose(state, ContextKind.EMULATOR)              // open the Emulator submenu
         assertEquals(listOf("GBA", "MGBA"), assertIs<Screen.Games>(state.screen.value).menu!!.sub!!.values)
@@ -9150,7 +9150,7 @@ class AppStateTest {
         choose(state, ContextKind.RENAME); assertTrue(state.textEntryOpen)
         state.onButton(NxButton.B); assertFalse(state.textEntryOpen)
         choose(state, ContextKind.ADD_TO_COLLECTION); assertFalse(state.textEntryOpen)   // the collection submenu
-        repeat(2) { state.onButton(NxButton.DOWN) }; state.onButton(NxButton.A)          // New Collection…
+        repeat(2) { state.onButton(NxButton.DOWN) }; state.onButton(NxButton.A)          // New collection…
         assertTrue(state.textEntryOpen)
         state.onButton(NxButton.B); assertFalse(state.textEntryOpen)
     }
@@ -9180,7 +9180,7 @@ class AppStateTest {
         state.select(0); state.onButton(NxButton.A)                      // GB list
         choose(state, ContextKind.ADD_TO_COLLECTION)
         val sub = assertIs<Screen.Games>(state.screen.value).menu!!.sub!!
-        assertEquals(listOf("Racing", "RPGs", "New Collection…"), sub.labels)
+        assertEquals(listOf("Racing", "RPGs", "New collection…"), sub.labels)
         state.onButton(NxButton.DOWN); state.onButton(NxButton.A)        // RPGs
         assertEquals("$mk\n/Roms/Game Boy (GB)/missing.gb\n$tetris\n", src.textAt("Home/Collections/RPGs.txt"))
         assertEquals("Added to RPGs", state.notice.value)
@@ -9189,7 +9189,7 @@ class AppStateTest {
         state.onButton(NxButton.DOWN); state.onButton(NxButton.A)        // RPGs again
         assertEquals("Already in RPGs", state.notice.value)
         choose(state, ContextKind.ADD_TO_COLLECTION)
-        repeat(2) { state.onButton(NxButton.DOWN) }; state.onButton(NxButton.A)   // New Collection…
+        repeat(2) { state.onButton(NxButton.DOWN) }; state.onButton(NxButton.A)   // New collection…
         assertIs<MenuPrompt.NewCollection>(assertIs<Screen.Games>(state.screen.value).menu!!.prompt)
         state.menuDraft("Puzzle"); state.onButton(NxButton.A)
         assertEquals("$tetris\n", src.textAt("Home/Collections/Puzzle.txt"))
@@ -9205,7 +9205,7 @@ class AppStateTest {
         state.onConsoles()
         state.onButton(NxButton.A)
         choose(state, ContextKind.ADD_TO_COLLECTION)
-        assertEquals(listOf("New Collection…"), assertIs<Screen.Games>(state.screen.value).menu!!.sub!!.labels)
+        assertEquals(listOf("New collection…"), assertIs<Screen.Games>(state.screen.value).menu!!.sub!!.labels)
         state.onButton(NxButton.A)
         state.menuDraft("a:b"); state.onButton(NxButton.A)
         assertEquals("Names cannot be empty, start with a dot or contain / \\ : * ? \" < > |", state.error.value)
@@ -9394,7 +9394,7 @@ class AppStateTest {
         state.onConsoles()
         assertEquals(listOf("games", "GB", "GBA", "NDS", "tools"), rowKinds(state))
         state.select(2); state.onButton(NxButton.A)                      // NDS list
-        choose(state, ContextKind.ADD_TO_COLLECTION); state.onButton(NxButton.A)   // New Collection…
+        choose(state, ContextKind.ADD_TO_COLLECTION); state.onButton(NxButton.A)   // New collection…
         state.menuDraft("Puzzle"); state.onButton(NxButton.A)
         assertTrue(state.back())
         assertEquals(listOf("games", "GB", "GBA", "NDS", "collections", "tools"), rowKinds(state))

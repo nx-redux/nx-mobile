@@ -26,12 +26,12 @@ class ContextMenusTest {
 
     @Test fun console_lists_offer_pin_hide_rename_collection_then_emulator_for_multi_tag_consoles() {
         val gba = entry("MGBA")
-        assertEquals(listOf(ContextKind.PIN, ContextKind.HIDE, ContextKind.RENAME, ContextKind.ADD_TO_COLLECTION, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR), kinds(ListSource.Console(gba.system), gba))
-        assertEquals(listOf(ContextKind.UNPIN, ContextKind.HIDE, ContextKind.RENAME, ContextKind.ADD_TO_COLLECTION, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR), kinds(ListSource.Console(gba.system), gba, pinned = true))
+        assertEquals(listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR), kinds(ListSource.Console(gba.system), gba))
+        assertEquals(listOf(ContextKind.UNPIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR), kinds(ListSource.Console(gba.system), gba, pinned = true))
         val gb = entry("GB", file = "Tetris.gb")
-        assertEquals(listOf(ContextKind.PIN, ContextKind.HIDE, ContextKind.RENAME, ContextKind.ADD_TO_COLLECTION, ContextKind.GAME_SETTINGS), kinds(ListSource.Console(gb.system), gb))
-        assertEquals(listOf("Pin Item", "Hide Game", "Rename Rom", "Add to Collection", "Game Settings"), ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false).map { it.label })
-        assertEquals("Unpin Item", ContextMenus.itemsFor(ListSource.Console(gb.system), gb, true)[0].label)
+        assertEquals(listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS), kinds(ListSource.Console(gb.system), gb))
+        assertEquals(listOf("Pin", "Add to collection", "Hide game", "Rename", "Game Settings"), ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false).map { it.label })
+        assertEquals("Unpin", ContextMenus.itemsFor(ListSource.Console(gb.system), gb, true)[0].label)
     }
 
     @Test fun unassigned_lists_offer_hide_rename_and_console_only() {
@@ -43,9 +43,9 @@ class ContextMenusTest {
     @Test fun recent_collection_hidden_and_pin_rows_have_their_own_tables() {
         val gba = entry("MGBA")
         assertEquals(listOf(ContextKind.REMOVE_RECENT), kinds(ListSource.Recent, gba))
-        assertEquals("Remove from Recently Played", ContextMenus.itemsFor(ListSource.Recent, gba, false)[0].label)
-        assertEquals(listOf(ContextKind.PIN, ContextKind.HIDE, ContextKind.RENAME, ContextKind.ADD_TO_COLLECTION, ContextKind.GAME_SETTINGS, ContextKind.REMOVE_FROM_COLLECTION), kinds(ListSource.Collection("RPGs"), gba))
-        assertEquals("Remove from Collection", ContextMenus.itemsFor(ListSource.Collection("RPGs"), gba, false).last().label)
+        assertEquals("Remove from recents", ContextMenus.itemsFor(ListSource.Recent, gba, false)[0].label)
+        assertEquals(listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.REMOVE_FROM_COLLECTION), kinds(ListSource.Collection("RPGs"), gba))
+        assertEquals("Remove from collection", ContextMenus.itemsFor(ListSource.Collection("RPGs"), gba, false).last().label)
         assertEquals(emptyList(), kinds(ListSource.Hidden, gba))            // Hidden: no menu, A unhides
         assertEquals(listOf(ContextItem(ContextKind.UNPIN, "Unpin")), ContextMenus.pinRowItems())
     }
@@ -73,7 +73,7 @@ class ContextMenusTest {
 
     @Test fun fetch_art_follows_game_settings_where_offered_and_never_in_unassigned() {
         val gb = entry("GB", file = "Tetris.gb")
-        assertEquals(listOf(ContextKind.PIN, ContextKind.HIDE, ContextKind.RENAME, ContextKind.ADD_TO_COLLECTION, ContextKind.GAME_SETTINGS, ContextKind.FETCH_ART),
+        assertEquals(listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.FETCH_ART),
             ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false, art = ArtMenuItem.FETCH).map { it.kind })
         assertEquals("Fetch art", ContextMenus.itemsFor(ListSource.Collection("RPGs"), gb, false, art = ArtMenuItem.FETCH)[5].label)
         val u = entry("", unassigned = true, file = "thing.chd")
@@ -107,7 +107,7 @@ class ContextMenusTest {
         assertEquals(listOf(ContextItem(ContextKind.NETPLAY, "Netplay")), netplay(sfc))
         assertEquals(listOf(ContextItem(ContextKind.NETPLAY, "Netplay")), netplay(sfc, ListSource.Collection("RPGs")))
         assertEquals(ContextKind.NETPLAY, ContextMenus.itemsFor(ListSource.Console(sfc.system), sfc, false, netplay = true)
-            .map { it.kind }.let { it[it.indexOf(ContextKind.GAME_SETTINGS) + 1] })   // right after Game Settings
+            .map { it.kind }.first())   // the first row, ahead of the library items
         assertEquals(listOf(ContextItem(ContextKind.NETPLAY, "Netplay")), netplay(gba))   // GBA link
         assertEquals(listOf(ContextItem(ContextKind.NETPLAY, "Netplay")), netplay(gg))   // GG lockstep, as the handheld's GG.pak
         assertEquals(listOf(ContextItem(ContextKind.NETPLAY, "Netplay")), netplay(nds))   // DS local wireless
@@ -121,12 +121,12 @@ class ContextMenusTest {
 
     @Test fun the_collection_picker_ends_with_new_collection() {
         val m = ContextMenus.collectionMenu(listOf("Racing", "RPGs"))
-        assertEquals("Add to Collection", m.title)
-        assertEquals(listOf("Racing", "RPGs", "New Collection…"), m.labels)
+        assertEquals("Add to collection", m.title)
+        assertEquals(listOf("Racing", "RPGs", "New collection…"), m.labels)
         assertEquals(listOf("Racing", "RPGs", ""), m.values)
         assertEquals(0, m.index)
         assertNull(m.current)
-        assertEquals(listOf("New Collection…"), ContextMenus.collectionMenu(emptyList()).labels)
+        assertEquals(listOf("New collection…"), ContextMenus.collectionMenu(emptyList()).labels)
     }
 
     @Test fun list_titles() {
@@ -224,9 +224,9 @@ class ContextMenusTest {
         val e = entry("SFC", file = "Kart.sfc")
         val src = ListSource.Console(e.system)
         val shown = ContextMenus.itemsFor(src, e, pinned = false, netplay = true, canResume = true)
-        assertEquals(listOf(ContextKind.PLAY_FROM_START, ContextKind.PIN, ContextKind.HIDE, ContextKind.RENAME, ContextKind.ADD_TO_COLLECTION, ContextKind.GAME_SETTINGS, ContextKind.NETPLAY, ContextKind.EMULATOR), shown.map { it.kind })
+        assertEquals(listOf(ContextKind.PLAY_FROM_START, ContextKind.NETPLAY, ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR), shown.map { it.kind })
         assertEquals("Play from start", shown[0].label)
-        assertEquals(ContextKind.PIN, ContextMenus.itemsFor(src, e, pinned = false, netplay = true).first().kind)   // no save: A plays from the start already
+        assertEquals(ContextKind.NETPLAY, ContextMenus.itemsFor(src, e, pinned = false, netplay = true).first().kind)   // no save: A plays from the start already
     }
 
     @Test fun a_hidden_netplay_hint_puts_netplay_after_play_from_start() {
@@ -305,5 +305,40 @@ class ContextMenusTest {
         assertEquals(listOf(ContextKind.RESUME, ContextKind.PIN), ContextMenus.homeGameItems(pinned = false, fromStart = true, aResumes = false).map { it.kind })
         assertEquals(listOf(ContextKind.RESUME, ContextKind.UNPIN), ContextMenus.pinRowItems(fromStart = true, aResumes = false).map { it.kind })
         assertTrue(ContextMenus.kidsMayPick(ContextKind.RESUME))
+    }
+
+    @Test fun labels_are_sentence_case() {
+        val allowed = setOf("Play from start", "Resume", "Netplay", "Pin", "Unpin", "Add to collection", "Hide game", "Rename", "Game Settings", "Change art", "Fetch art", "Emulator", "Console")
+        val gba = entry("MGBA")
+        val full = ContextMenus.itemsFor(ListSource.Console(gba.system), gba, false, art = ArtMenuItem.CHANGE, netplay = true, canResume = true, netplayLeads = true).map { it.label }
+        assertTrue(full.isNotEmpty() && allowed.containsAll(full), "$full")
+        assertEquals("Remove from recents", ContextMenus.itemsFor(ListSource.Recent, gba, false).last().label)
+        assertEquals("Remove from collection", ContextMenus.itemsFor(ListSource.Collection("RPGs"), gba, false).last().label)
+        val picker = ContextMenus.collectionMenu(listOf("RPG"))
+        assertEquals("Add to collection", picker.title)
+        assertEquals("New collection…", picker.labels.last())
+        assertEquals(listOf("Add to Tools", "Remove from Tools"), listOf(false, true).map { ContextMenus.drawerItems(it, pinned = false)[0].label })
+        assertEquals(listOf("Unpin from Home", "Pin to Home"), listOf(true, false).map { ContextMenus.drawerItems(false, pinned = it)[1].label })
+    }
+
+    @Test fun library_items_are_ordered_by_group() {
+        val sfc = entry("DC", file = "Daxter.cdi")
+        val items = ContextMenus.itemsFor(ListSource.Console(sfc.system), sfc, false, art = ArtMenuItem.CHANGE, netplay = true, canResume = true, netplayLeads = true)
+        assertEquals(
+            listOf(ContextKind.PLAY_FROM_START, ContextKind.NETPLAY, ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.CHANGE_ART),
+            items.map { it.kind },
+        )
+    }
+
+    @Test fun dividers_sit_between_groups_only() {
+        fun item(k: ContextKind) = ContextItem(k, k.name)
+        fun dividers(vararg k: ContextKind) = dividerBefore(k.map(::item))
+        val sfc = entry("DC", file = "Daxter.cdi")
+        val items = ContextMenus.itemsFor(ListSource.Console(sfc.system), sfc, false, art = ArtMenuItem.CHANGE, netplay = true, canResume = true, netplayLeads = true)
+        assertEquals(setOf(2, 6), dividerBefore(items))
+        assertEquals(setOf(1), dividers(ContextKind.PIN, ContextKind.CHANGE_ART))
+        assertEquals(setOf(2), dividers(ContextKind.HIDE, ContextKind.RENAME, ContextKind.CONSOLE))
+        assertEquals(emptySet(), dividers(ContextKind.OPEN_GAMES, ContextKind.OPEN_TOOLS))
+        assertEquals(emptySet(), dividers())
     }
 }

@@ -44,7 +44,7 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
         null -> Unit
     }
     val sub = menu.sub
-    val rows = sub?.labels?.mapIndexed { i, l -> NxRow(l, secondary = if (i == sub.current) "•" else null) } ?: menu.items.map { NxRow(it.label) }
+    val rows = sub?.labels?.mapIndexed { i, l -> NxRow(l, secondary = if (i == sub.current) "•" else null) } ?: dividerBefore(menu.items).let { dividers -> menu.items.mapIndexed { i, it -> NxRow(it.label, dividerAbove = i in dividers) } }
     val selected = sub?.index ?: menu.index
     val rowHeight = 28.dp * nxTextScale()   // the rows grow with their text (Appearance → Text size)
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -59,7 +59,8 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
                 // selection lights a row.
                 val perColumn = menuColumnRows(rows.size, columns)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MENU_COLUMN_GAP)) {
-                    rows.chunked(perColumn).forEachIndexed { c, part ->
+                    rows.chunked(perColumn).forEachIndexed { c, column ->
+                        val part = column.mapIndexed { i, r -> if (i == 0) r.copy(dividerAbove = false) else r }   // a column's top has no row above to divide from
                         val offset = c * perColumn
                         val local = (selected - offset).takeIf { it in part.indices } ?: -1
                         // keyed on focus: NxPillGlide would glide to/from -1 through visible rows; a fresh list puts the pill in place (none when unfocused).

@@ -9,9 +9,27 @@ import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.SystemRows
 import com.nxredux.mobile.settings.MenuCategory
 
+/** How an options-menu row is grouped; a divider sits wherever the group changes ([dividerBefore]). */
+enum class ContextGroup { PLAY, ORGANISE, SET_UP, SOURCE }
+
 enum class ContextKind { PIN, UNPIN, HIDE, RENAME, ADD_TO_COLLECTION, GAME_SETTINGS, REMOVE_FROM_COLLECTION, REMOVE_RECENT, EMULATOR, CONSOLE, FETCH_ART, CHANGE_ART, PIN_TOOL, UNPIN_TOOL, ADD_TO_TOOLS, REMOVE_FROM_TOOLS, RENAME_COLLECTION, DELETE_COLLECTION, NETPLAY, PLAY_FROM_START, RESUME, OPEN_GAMES, OPEN_CONSOLES, OPEN_COLLECTIONS, OPEN_TOOLS, ACHIEVEMENTS, SWAP_SCREENS, MOVE_TOP_APP_DOWN, MOVE_BOTTOM_APP_UP, CLOSE_TOP_APP }
 
+/** The group [this] row belongs to. */
+val ContextKind.group: ContextGroup
+    get() = when (this) {
+        ContextKind.PLAY_FROM_START, ContextKind.RESUME, ContextKind.NETPLAY -> ContextGroup.PLAY
+        ContextKind.PIN, ContextKind.UNPIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME,
+        ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS,
+        ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION -> ContextGroup.ORGANISE
+        ContextKind.REMOVE_RECENT, ContextKind.REMOVE_FROM_COLLECTION -> ContextGroup.SOURCE
+        else -> ContextGroup.SET_UP
+    }
+
 data class ContextItem(val kind: ContextKind, val label: String)
+
+/** The indices of [items] whose row starts a new group (never 0). */
+internal fun dividerBefore(items: List<ContextItem>): Set<Int> =
+    (1 until items.size).filterTo(mutableSetOf()) { items[it].kind.group != items[it - 1].kind.group }
 
 /** A list of choices under an item. [values] are tags (Emulator) or console ids (Console); [current] marks the one in effect. */
 data class SubMenu(val title: String, val labels: List<String>, val values: List<String>, val index: Int, val current: Int? = null)
@@ -67,11 +85,11 @@ data class ContextMenu(
 }
 
 object ContextMenus {
-    private val pin = ContextItem(ContextKind.PIN, "Pin Item")
-    private val unpin = ContextItem(ContextKind.UNPIN, "Unpin Item")
-    private val hide = ContextItem(ContextKind.HIDE, "Hide Game")
-    private val rename = ContextItem(ContextKind.RENAME, "Rename Rom")
-    private val addToCollection = ContextItem(ContextKind.ADD_TO_COLLECTION, "Add to Collection")
+    private val pin = ContextItem(ContextKind.PIN, "Pin")
+    private val unpin = ContextItem(ContextKind.UNPIN, "Unpin")
+    private val hide = ContextItem(ContextKind.HIDE, "Hide game")
+    private val rename = ContextItem(ContextKind.RENAME, "Rename")
+    private val addToCollection = ContextItem(ContextKind.ADD_TO_COLLECTION, "Add to collection")
     private val gameSettings = ContextItem(ContextKind.GAME_SETTINGS, "Game Settings")
     private val fetchArt = ContextItem(ContextKind.FETCH_ART, "Fetch art")
     private val changeArt = ContextItem(ContextKind.CHANGE_ART, "Change art")
@@ -83,14 +101,14 @@ object ContextMenus {
     private fun saveItem(aResumes: Boolean) = if (aResumes) fromStartItem else resumeItem
 
     /**
-     * The handheld's table. Console lists: Pin/Unpin (launchable games only), Hide, Rename, Add to Collection, Game
+     * The handheld's table. Console lists: Pin/Unpin (launchable games only), Add to collection, Hide, Rename, Game
      * Settings (a game with a core), then Emulator (multi-emulator consoles) or Console (Unassigned: no pin, no collection,
      * no Game Settings, since the game cannot launch). Recently Played: Remove only, after the lead items. A collection:
-     * the console items plus Remove from Collection. A search list: a collection's items without Remove from Collection.
+     * the console items plus Remove from collection. A search list: a collection's items without Remove from collection.
      * Hidden: none (A unhides). The Android games console: Pin or Unpin, then the art item (Settings › Library › Android
      * games is the only way out of the console; [pinned]: in the Android pins).
-     * [netplay]: the platform has Wi-Fi netplay, so Netplay follows Game Settings for a game whose tag has it.
-     * [art]: an enabled art source knows the game, so Fetch art (no art yet) or Change art (it has art) follows them
+     * [netplay]: the platform has Wi-Fi netplay, so Netplay follows the lead items for a game whose tag has it.
+     * [art]: an enabled art source knows the game, so Fetch art (no art yet) or Change art (it has art) follows Game Settings
      * (console, collection and search lists).
      * The lead items: [canResume] (the game has a save state, which A resumes) leads with Play from start;
      * [netplayLeads] (the Netplay hint hidden, alone or with the bar) puts Netplay next, and not again below. Hidden and
@@ -113,9 +131,9 @@ object ContextMenus {
                 libraryItems(lead, entry, pinned, below, art) + ContextItem(ContextKind.EMULATOR, "Emulator")
             else -> libraryItems(lead, entry, pinned, below, art)
         }
-        ListSource.Recent -> lead + ContextItem(ContextKind.REMOVE_RECENT, "Remove from Recently Played")
+        ListSource.Recent -> lead + ContextItem(ContextKind.REMOVE_RECENT, "Remove from recents")
         is ListSource.Collection ->
-            libraryItems(lead, entry, pinned, below, art) + ContextItem(ContextKind.REMOVE_FROM_COLLECTION, "Remove from Collection")
+            libraryItems(lead, entry, pinned, below, art) + ContextItem(ContextKind.REMOVE_FROM_COLLECTION, "Remove from collection")
         is ListSource.Search -> libraryItems(lead, entry, pinned, below, art)
         is ListSource.Filtered -> itemsFor(source.parent, entry, pinned, art, netplay, canResume, netplayLeads, aResumes)   // its list's own
         // Every console's games: a ROM's items are a search's, an Android game's those of the Android console's list.
@@ -131,9 +149,9 @@ object ContextMenus {
         lead: List<ContextItem>, entry: Listed, pinned: Boolean, below: Boolean, art: ArtMenuItem,
     ): List<ContextItem> = buildList {
         addAll(lead)
-        add(if (pinned) unpin else pin); add(hide); add(rename); add(addToCollection)
-        if (hasCore(entry)) add(gameSettings)
         if (below) add(netplayItem)
+        add(if (pinned) unpin else pin); add(addToCollection); add(hide); add(rename)
+        if (hasCore(entry)) add(gameSettings)
         artItem(art)?.let(::add)
     }
 
@@ -231,8 +249,8 @@ object ContextMenus {
     fun collectionItems(): List<ContextItem> =
         listOf(ContextItem(ContextKind.RENAME_COLLECTION, "Rename"), ContextItem(ContextKind.DELETE_COLLECTION, "Delete"))
 
-    /** The Add to Collection picker: the existing names, then "New Collection…" whose value is "". */
-    fun collectionMenu(names: List<String>): SubMenu = SubMenu("Add to Collection", names + "New Collection…", names + "", 0)
+    /** The Add to collection picker: the existing names, then "New collection…" whose value is "". */
+    fun collectionMenu(names: List<String>): SubMenu = SubMenu("Add to collection", names + "New collection…", names + "", 0)
 
     /**
      * The console's tags, "TAG (core id)" with the handheld's tag (GPGX_SMS shows as GPGX, [CoreRegistry.handheldTag]),

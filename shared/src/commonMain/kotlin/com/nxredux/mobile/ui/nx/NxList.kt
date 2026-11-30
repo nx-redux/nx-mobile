@@ -42,6 +42,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -73,6 +75,8 @@ data class NxRow(
     val spacer: Boolean = false, val section: Boolean = false, val tag: String? = null,
     /** A leading icon (a file list's folder), in the label's ink: dark on the pill, the list text off it. */
     val icon: DrawableResource? = null,
+    /** A 1 dp line on the row's top edge, inset to the label's start: where a menu's next group begins. */
+    val dividerAbove: Boolean = false,
 )
 
 /** Aim for ~this physical row height on any display; the row count follows from the list height. A rich row targets 1.5x this. */
@@ -221,7 +225,13 @@ private fun NxListRow(
                 onClick = { nxTap(i, selected, tapOpens(i), onSelect, onOpen) },
                 onLongClick = onLongPress?.let { lp -> { lp(i) } },
             )
-            .padding(end = endPad),   // flush to the left edge; keep the right margin for landscape (and the top icons clear)
+            .padding(end = endPad)   // flush to the left edge; keep the right margin for landscape (and the top icons clear)
+            .then(
+                if (!row.dividerAbove) Modifier else Modifier.drawBehind {
+                    // role: a menu group's divider
+                    drawLine(style.colors.inkDim.copy(alpha = NX_DIVIDER_ALPHA), Offset(style.pillPad.toPx(), 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
+                },
+            ),
         contentAlignment = Alignment.CenterStart,
     ) {
         // The pill itself is drawn once behind the list (nxPillGlide); the row reports its pill-content size.
@@ -269,6 +279,9 @@ private fun NxRowIcon(icon: DrawableResource, lit: Boolean, style: NxListRowStyl
         colorFilter = ColorFilter.tint(if (lit) style.colors.onAccent else style.rest),
     )
 }
+
+/** A [NxRow.dividerAbove] line's share of the dim ink. */
+private const val NX_DIVIDER_ALPHA = 0.3f
 
 /** A [NxRowTag]'s fill alpha, lit or not. */
 internal const val NX_TAG_FILL_ALPHA = 0.14f
