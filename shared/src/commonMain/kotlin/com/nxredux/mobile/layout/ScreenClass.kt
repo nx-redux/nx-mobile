@@ -19,6 +19,8 @@ object LayoutConstants {
     const val TABLET_MIN_DP = 600
     const val WIDE_TABLET_RATIO = 1.5f
     const val STUBBY_PHONE_RATIO = 1.8f
+    /** Just under 16:9, so a 16:9 window with a few pixels taken off still counts. */
+    const val WIDE_WINDOW_RATIO = 1.7f
     const val UNIT_MM = 11f
     const val BAND_CM = 5.8f
     const val BAND_MAX_SHARE = 0.6f
@@ -42,6 +44,15 @@ fun screenClass(widthPx: Int, heightPx: Int, smallestWidthDp: Int): ScreenClass 
     } else {
         if (ratio < LayoutConstants.STUBBY_PHONE_RATIO) ScreenClass.STUBBY_PHONE else ScreenClass.REGULAR_PHONE
     }
+}
+
+/**
+ * Whether a 16:9 picture about fills the window in landscape: its long side at least [LayoutConstants.WIDE_WINDOW_RATIO]
+ * times its short one (a regular phone, a 16:9 handheld; not the Fold's inner screen, a tablet or a 4:3 handheld).
+ */
+fun isWideWindow(widthPx: Int, heightPx: Int): Boolean {
+    val short = minOf(widthPx, heightPx)
+    return short > 0 && maxOf(widthPx, heightPx).toFloat() / short >= LayoutConstants.WIDE_WINDOW_RATIO
 }
 
 /** Pixels in one layout unit (11 mm); ydpi outside 40..1200 falls back to density x 160. */

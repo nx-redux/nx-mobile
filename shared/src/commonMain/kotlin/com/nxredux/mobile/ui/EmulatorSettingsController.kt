@@ -4,6 +4,7 @@ import com.nxredux.mobile.layout.DeviceTraits
 import com.nxredux.mobile.tryOrAny
 import com.nxredux.mobile.tryOrNull
 import com.nxredux.mobile.layout.ScreenClass
+import com.nxredux.mobile.layout.isWideWindow
 import com.nxredux.mobile.netplay.NetplayCores
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.options.ConfigFile
@@ -418,6 +419,7 @@ internal class EmulatorSettingsController(
         fun page(resolved: Boolean = false, crashNote: String? = null) = EmulatorSettings.page(
             tag, d, coreOptions.table(d.id), defaults(d), files.first, files.second, forGame = game != null, vulkanFailed = vulkanFailed(d.id),
             secondScreen = secondScreen(), screen = screen, displayMax = Res3dConsole.forTag(tag)?.displayMaxOf(windowPx(), screen),
+            wiiuWide = windowPx()?.let { (w, h) -> isWideWindow(w, h) } ?: true,
             biosFiles = if (Ps2Options.appliesTo(tag)) ps2BiosFiles() else emptyList(),
             gpuDrivers = drivers, gpuDriverResolved = resolved, gpuDriverCrashNote = crashNote,
             autoVulkan = GraphicsApiOptions.autoIsVulkan(d.vulkan, gpu, customDriver(d, game, files, drivers)),

@@ -94,10 +94,10 @@ internal interface GameInputHost : LifecycleOwner {
     fun ndsControllerMode(): Boolean
     /** The game window's screen class ([windowShape]): the DS and 3DS layout cycles skip what it does not offer. */
     fun screenClass(): ScreenClass
+    /** The game window is a wide one ([WindowShape.wide]): the Wii U's layout cycle starts from that window's default. */
+    fun wideWindow(): Boolean
     /** A second display places the DS / 3DS screens: the layout cycle does nothing, silently. */
     fun layoutSetByDual(): Boolean
-    /** The DS / 3DS / Wii U pad skin will show ([PadLayoutController.dsSkinWanted]): the Wii U's cycle starts from its default. */
-    fun padSkinWanted(): Boolean
     /** The activity's own handling (super) of an event the router leaves to the system. */
     fun superGenericMotionEvent(event: MotionEvent?): Boolean
     fun superKeyDown(keyCode: Int, event: KeyEvent): Boolean
@@ -394,7 +394,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
     }
 
     /** The Wii U's SWAP: the other screen big (split: on the picture display), saved to the game's config as the DS's is. */
-    fun swapWiiuScreens() = setNdsKey(WiiuOptions.swapBigScreen(host.frontendValues, secondDisplay = host.presentation != null))
+    fun swapWiiuScreens() = setNdsKey(WiiuOptions.swapBigScreen(host.frontendValues))
 
     /**
      * A hotkey's layout change: applied now, shown as [label] (the new value's by default), and saved to the game's config.
@@ -643,9 +643,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
         val decision = wiiuHotkeys.onButton(button, down)
         when (val action = decision.action) {
             is N3dsAction.CycleLayout -> if (!host.layoutSetByDual()) {
-                // from the layout drawn: under a shown pad skin that takes the landscape row, its default
-                val skinLandscape = WiiuOptions.skinTakesLandscape(WiiuOptions.lockedLayoutRows(host.padSkinWanted(), host.screenClass()))
-                setNdsKey(WiiuOptions.cycleLayout(host.frontendValues, host.isLandscape(), host.ndsControllerMode(), action.delta, skinLandscape))
+                setNdsKey(WiiuOptions.cycleLayout(host.frontendValues, host.isLandscape(), host.ndsControllerMode(), action.delta, host.wideWindow()))
             }
             N3dsAction.SwapScreens -> swapWiiuScreens()
             is N3dsAction.Stylus, null -> Unit

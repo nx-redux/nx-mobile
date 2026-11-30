@@ -385,6 +385,9 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      */
     var screen: ScreenClass? = null
 
+    /** The game window is a wide one ([com.nxredux.mobile.layout.isWideWindow]): the Wii U landscape row's default. Set with [screen]. */
+    var wideWindow: Boolean = true
+
     /**
      * The biggest DS or 3DS 3D scale this display reaches (null: unknown): the 3D Resolution rows offer scales up to it. Set before
      * the menu's pages are built; a change while open (a rotation, a fold) rebuilds open group/Adjust pages.
@@ -1906,7 +1909,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      * This console's own rows, locked ones left out, and Bottom screen while no second display is [secondConnected]. The
      * ones read only at launch ([FrontendOption.atLaunch]) are shown dimmed ([frontendRow]): set in Game Settings.
      */
-    private fun consoleRows() = ConsoleSettings.tableFor(frontendTag, screen, displayMax3d, wiiuSkinLandscape = WiiuOptions.skinTakesLandscape(layoutLocked)).filter {
+    private fun consoleRows() = ConsoleSettings.tableFor(frontendTag, screen, displayMax3d, wiiuWide = wideWindow).filter {
         it.key !in frontendLocked && (secondConnected || it.key != BottomScreenOptions.KEY)
     }.shownFor(frontend).let { rows ->
         val view = ndsView

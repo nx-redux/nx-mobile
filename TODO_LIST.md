@@ -327,6 +327,7 @@ Device checks owed:
 - [ ] Core message toasts: no noisy core floods (a long shader compile, the FDS disk swap, Azahar wireless on a second display).
 - [ ] AYANEO (Mali, 2 GB): the RAM warning shows once; whether a light game starts.
 - [ ] Release build: the Cemu core from CI loads (no local jniLibs).
+- [ ] Layout and Big Screen defaults with nothing picked: the TV is the big screen everywhere (a skin's top glass included); landscape is Single screen on a regular phone, the Flip, the Fold cover and the Nova, Large screen on the Fold inner screen, a tablet and the AYANEO; portrait is Large screen over the touch pad and Stacked with a controller; SWAP shows the GamePad; a picked layout or Big Screen is kept.
 - [ ] Extra controllers as Pro Controllers: two-player Smash; a slot set to Empty on the Players page unplugs its Pro Controller. Passed on the Nova: Donkey Kong Country: Tropical Freeze and Mario Kart 8 two-player, and an 8BitDo joining at Mario Kart 8's menu. An 8BitDo Ultimate 2 in Switch mode reports its bottom button as B, so its A and B land swapped.
 
 Follow-ups:
@@ -336,6 +337,7 @@ Follow-ups:
 - [ ] Load Cemu's shader/pipeline cache without blocking the first frame (the start watchdog waits 120 s).
 - [ ] Refine the Wii U skin layouts per device, with DS/3DS SWAP moved into the touch strip (Save · SWAP · Load).
 - [ ] Bindable SWAP shortcut; the swapped-screen backdrop under the menu.
+- [ ] Docs: Wii U page layout and Big Screen defaults (the TV first; Single screen, Large screen or Stacked by window and orientation).
 - [ ] Docs: Wii U page (keys.txt in Bios/WIIU, .wua with updates inside, Vulkan-only, 4 GB RAM advice, Native by default) and release text.
 - [ ] Deferred simplifications: WiiuLayout pip/centred shared with NdsLayout; the strip's even-share maths in one place; one layout-tip getter.
 - [ ] Mii names and faces in games: the player name reaches the account, and its Mii only when that is a valid one (cores/patches/cemu/0005); Cemu's placeholder Mii is not, so games draw it headless and nameless. A generated Mii (version 3, valid CRC, name and creator set) was tried and dropped: with the Mii resources in the MLC (FFLResHigh/Middle.dat via Bios/WIIU) Mario Kart 8 still drew it headless, FFL rejecting it on a field rule the published format does not give. Next: a real console Mii as the template (only the name and ids changed), or FFL's validity rules. With the Mii resources in the MLC, Mario Kart 8 draws a filled red square around the player's own kart in races (both phones, gone without them): Import BIOS and Cemu no longer take FFLRes*.dat until Miis draw properly.
