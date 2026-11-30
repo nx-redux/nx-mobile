@@ -33,4 +33,35 @@ class TopScreenTest {
         watch.covered()   // onStop without a resume: the app came up at once
         assertTrue(watch.resumed())
     }
+
+    @Test fun aHeldTopSendsAnotherAppToTheBottom() = assertEquals(LaunchRoute.BOTTOM, launchRoute(top = 10, own = 0, held = true, isTopApp = false))
+
+    @Test fun theAppAlreadyOnTopOpensThereAgain() = assertEquals(LaunchRoute.HOST, launchRoute(top = 10, own = 0, held = true, isTopApp = true))
+
+    @Test fun aFreeTopStillGoesThroughAHost() = assertEquals(LaunchRoute.HOST, launchRoute(top = 10, own = 0, held = false, isTopApp = false))
+
+    @Test fun theSwappedArrangementNeverUsesTheBottomRoute() = assertEquals(LaunchRoute.HERE, launchRoute(top = 0, own = 0, held = true, isTopApp = false))
+
+    @Test fun outsideDualModeAHeldFlagChangesNothing() = assertEquals(LaunchRoute.USUAL, launchRoute(top = null, own = 0, held = true, isTopApp = false))
+
+    @Test fun theBottomAppIsForgottenWhenTheTopFrees() {
+        val apps = HeldApps()
+        apps.topOpened("video/a"); apps.bottomOpened("racer/a")
+        assertEquals("video/a", apps.top); assertEquals("racer/a", apps.bottom)
+        apps.freed()
+        assertNull(apps.top); assertNull(apps.bottom)
+    }
+
+    @Test fun anAppMovedToTheTopIsNoLongerTheBottomApp() {
+        val apps = HeldApps()
+        apps.topOpened("video/a"); apps.bottomOpened("racer/a")
+        apps.topOpened("racer/a")
+        assertEquals("racer/a", apps.top); assertNull(apps.bottom)
+    }
+
+    @Test fun aSecondBottomAppReplacesTheFirst() {
+        val apps = HeldApps()
+        apps.topOpened("video/a"); apps.bottomOpened("racer/a"); apps.bottomOpened("chess/a")
+        assertEquals("chess/a", apps.bottom)
+    }
 }

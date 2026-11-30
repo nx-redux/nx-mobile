@@ -129,17 +129,19 @@ class AndroidAppLauncher(private val activity: ComponentActivity, private val re
     /**
      * In dual mode on the top screen ([launchRoute]): on this activity's display with the launch display named (an app
      * still on the other display moves here); on another display through a [TopScreenHost], falling back to the normal
-     * launch when that display takes no activity.
+     * launch when that display takes no activity. With another app already on the top screen, on this activity's display
+     * the same way, and remembered as the bottom app.
      */
     override fun launch(id: String): Boolean {
         val c = component(id) ?: return false
         val app = launcherIntent().setComponent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         val top = topDisplay()
         val own = activity.currentDisplayId()
-        val route = launchRoute(top, own)
-        if (route == LaunchRoute.HOST && pm.resolveActivity(app, 0) != null && TopScreenHost.start(activity, app, top!!, own)) return true
+        val route = launchRoute(top, own, held = TopScreenHost.active, isTopApp = id == TopScreenHost.topApp)
+        if (route == LaunchRoute.HOST && pm.resolveActivity(app, 0) != null && TopScreenHost.start(activity, app, id, top!!, own)) return true
         return try {
             activity.startActivity(app, if (route == LaunchRoute.USUAL) null else ActivityOptions.makeBasic().setLaunchDisplayId(own).toBundle())
+            if (route == LaunchRoute.BOTTOM) TopScreenHost.noteBottomApp(id)
             true
         } catch (e: ActivityNotFoundException) { false } catch (e: SecurityException) { false }
     }

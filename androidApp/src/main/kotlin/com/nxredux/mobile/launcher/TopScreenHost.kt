@@ -21,7 +21,8 @@ import java.lang.ref.WeakReference
  * display (a presentation) sits above every app window, so it goes down while the app runs, and Android tells no one
  * when another app's task leaves a display. This invisible activity, in a task of its own on that display, starts the
  * app over itself; when it shows again (the app finished, went to the back or crashed) the app has left the top screen:
- * [onChange] brings the menu's top screen back, and it closes. A newer host closes the older one. Something else covering
+ * [onChange] brings the menu's top screen back, and it closes. A newer host closes the older one, and it keeps which app is on
+ * top and which was last opened on the bottom ([topApp], [bottomApp]). Something else covering
  * the host (a home on that display) is not seen this way: [recheck], [release] and [reclaim] are the other ways back.
  *
  * The menu's window on that display goes down before the host starts ([start]): over it, the system never shows the
@@ -110,9 +111,29 @@ class TopScreenHost : Activity() {
          */
         private var direct = false
 
-        /** An app opened on the top screen is there: from [start] until its host shows again. Main thread only. */
+        private val held = HeldApps()
+
+        /**
+         * An app opened on the top screen is there: from [start] until its host shows again. Main thread only. Letting go
+         * of it also forgets [topApp] and [bottomApp], whichever way it happens.
+         */
         var active = false
-            private set
+            private set(value) {
+                field = value
+                if (!value) held.freed()
+            }
+
+        /** The app on the top screen while [active]: its id as [AndroidAppLauncher.launch] got it. */
+        val topApp: String? get() = held.top
+
+        /** The app last opened on the bottom while another holds the top screen. */
+        val bottomApp: String? get() = held.bottom
+
+        /** [id] was opened on the bottom screen: the menu hears of it ([onChange]). */
+        fun noteBottomApp(id: String) {
+            held.bottomOpened(id)
+            onChange()
+        }
 
         /** The display [active] holds. */
         var heldDisplay = Display.INVALID_DISPLAY
@@ -224,17 +245,18 @@ class TopScreenHost : Activity() {
         }
 
         /**
-         * Starts a host on [display] that opens [app] there; [fallback] is the display for the normal launch should the
+         * Starts a host on [display] that opens [app] (the app [id]) there; [fallback] is the display for the normal launch should the
          * host land elsewhere or the app refuse [display]. Earlier hosts go first; the menu's window on [display] goes
          * down before the host starts ([active], a frame of the empty display shows). False when [display] takes no
          * activity from this app (the caller then launches as usual, the window comes back).
          */
-        fun start(from: Activity, app: Intent, display: Int, fallback: Int): Boolean {
+        fun start(from: Activity, app: Intent, id: String, display: Int, fallback: Int): Boolean {
             TopScreenCover.uncover()
             stopWaiting()
             removeHostTasks(from)
             direct = false
             active = true
+            held.topOpened(id)
             heldDisplay = display
             onChange()
             val host = Intent(from, TopScreenHost::class.java)
@@ -286,12 +308,18 @@ internal enum class LaunchRoute {
     HERE,
     /** The top screen is another display: through a [TopScreenHost] there. */
     HOST,
+    /** The top is another display and another app holds it: the app opens on the menu's own display. */
+    BOTTOM,
 }
 
-internal fun launchRoute(top: Int?, own: Int): LaunchRoute = when (top) {
+/**
+ * [held]: an app is on the top screen; [isTopApp]: it is the one being opened, which opens there again rather than
+ * taking the bottom.
+ */
+internal fun launchRoute(top: Int?, own: Int, held: Boolean = false, isTopApp: Boolean = false): LaunchRoute = when (top) {
     null -> LaunchRoute.USUAL
     own -> LaunchRoute.HERE
-    else -> LaunchRoute.HOST
+    else -> if (held && !isTopApp) LaunchRoute.BOTTOM else LaunchRoute.HOST
 }
 
 /** The display [this] activity is on now. */
