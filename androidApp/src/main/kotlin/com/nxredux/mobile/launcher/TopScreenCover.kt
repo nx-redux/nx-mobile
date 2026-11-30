@@ -8,9 +8,21 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.view.Display
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Density
+import com.nxredux.mobile.runner.SecondScreenScale
+import com.nxredux.mobile.runner.goImmersive
+import com.nxredux.mobile.settings.AndroidAppSettings
+import com.nxredux.mobile.ui.IdleTopScreen
+import com.nxredux.mobile.ui.nx.nxColorsFor
 import com.swordfish.libretrodroid.NxLog
 import java.lang.ref.WeakReference
 
@@ -22,8 +34,10 @@ import java.lang.ref.WeakReference
  * display stops it. A host started later goes above it, so an app that leaves by itself lands on the cover, not on the
  * one it displaced. One cover per display; they all stay until the top screen is let go of ([uncover], [letGo]).
  * A cover found on another display than the one it was started for goes at once ([leaveIfMisplaced]).
+ * It shows what the menu's top screen shows with nothing to say ([IdleTopScreen]), in the Appearance accents, laid out
+ * as that window is on a second display: an empty top screen looks the same whichever window is in front.
  */
-class TopScreenCover : Activity() {
+class TopScreenCover : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The system has one focused display: the pad stays with the menu or the game on the other one.
@@ -33,6 +47,18 @@ class TopScreenCover : Activity() {
         covers.mapNotNull { it.get() }.filter { it !== this && it.currentDisplayId() == display }.forEach { it.finishAndRemoveTask() }
         covers += WeakReference(this)
         unswept = true
+        // Edge to edge with the bars hidden, as the menu's own window there: a desktop mode's taskbar must not sit over it.
+        window.goImmersive()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        val colors = AndroidAppSettings(this).let { nxColorsFor(it.accent, it.secondaryAccent) }
+        setContent {
+            val size = LocalWindowInfo.current.containerSize
+            val current = LocalDensity.current
+            val scaled = SecondScreenScale.density(size.width, size.height, current.density)
+            CompositionLocalProvider(LocalDensity provides Density(scaled, fontScale = current.fontScale)) { IdleTopScreen(colors) }
+        }
     }
 
     override fun onStart() {
