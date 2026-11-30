@@ -732,10 +732,13 @@ class AppState(
             override fun libraryIndex(): LibraryIndex? = this@AppState.libraryIndex.snapshot
             override fun openPicker(title: String, labels: List<String>, current: Int, apply: (Int) -> Unit) =
                 settingsUi.openPicker(title, labels, current, apply)
+            override fun storedGameInfo(path: String): StoredGameInfo? = this@AppState.gameMeta.value[path]
         },
     )
     /** The achievements panel over a game list; null while closed. */
     val raPanel: StateFlow<RaPanel?> = ra.raPanel
+    /** The open panel's presses that move its column ([RaScreenController.raPanelScroll]). */
+    val raPanelScroll: kotlinx.coroutines.flow.SharedFlow<PanelScroll> = ra.raPanelScroll
     /** The signed-in player's summary beside the RetroAchievements page ([RaScreenController.raProfile]). */
     val raProfile: StateFlow<com.nxredux.mobile.achievements.RaProfile?> = ra.raProfile
     /** The top screen's details and stats pages and the highlighted game's info. Before [init]: its collectors call it. */
@@ -974,6 +977,7 @@ class AppState(
         scope.launch { _selection.collect { ra.followRaPanel(); topScreen.followTopDetails(); topScreen.followTopStats(); topScreen.followGameMeta() } }
         // The top screen's details: new play time re-reads the shown game; its achievements land in place. Stats too.
         scope.launch { _gameInfo.collect { topScreen.followTopDetails(reread = true); topScreen.followTopStats() } }
+        scope.launch { gameMeta.collect { ra.followRaPanelDetails() } }   // the highlighted game's info read after the panel followed it
         scope.launch {
             ra.detailsRa.collect { r ->
                 topScreen.onDetailsRa(r)

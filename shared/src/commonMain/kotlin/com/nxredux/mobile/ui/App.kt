@@ -740,11 +740,22 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val meta = launcherGameMeta(storedMeta, remember(s) { !state.settings.menuInfoAchievements }, chrome.extraInfo)
     // Unfiltered by Extra info: whether the highlighted game has a set decides the dual trophy, not what the list shows.
     val allInfo by state.gameInfo.collectAsState()
-    val trophyAvailable = gameListTrophyAvailable(state.hasAchievements, state.settings.gameListAchievementsPanel)
+    val signedIn = state.hasAchievements
+    val panelShown = state.settings.gameListAchievementsPanel
+    // The panel's details lead where Layouts → Game info is Details.
+    val detailsFirst = remember(s) { !state.settings.menuInfoAchievements }
+    val hasDetails = { path: String? -> path != null && !panelDetails(storedMeta[path]).isEmpty }
     val icons = gameListIcons(s.source, s.isTab, state.canSearch, state.settings.gameListLayoutOptions)
     val layoutChoices = GameListLayouts.choices(dual)
     val layoutInUse = GameListLayouts.indexOf(state.settings.gameListStyle, state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual)
-    val trophy by remember(s, allInfo, dual, trophyAvailable) { derivedStateOf { gameListTrophy(trophyAvailable, dual, current()?.let { allInfo[it.game.path] }) } }
+    // The panel is offered for a game with details (from what the menus hold) or achievements to show.
+    val trophy by remember(s, allInfo, storedMeta, dual, signedIn, panelShown) {
+        derivedStateOf {
+            val path = current()?.game?.path
+            gameListTrophy(gameListTrophyAvailable(signedIn || hasDetails(path), panelShown), dual, path?.let { allInfo[it] })
+        }
+    }
+    val panelName: () -> String = { current()?.game?.path.let { panelLabel(detailsFirst, hasDetails(it), hasRaSet(it?.let { p -> allInfo[p] })) } }
     // The Games tab: the main menu's bottom row with the tab's hints at its right (as many as the main menu fits).
     val bar = s.tabBar
     val kidsOpen = state.kidsModeState.collectAsState().value is KidsMode.Open   // a Kids play window: the lock icon, as the menu's
@@ -785,13 +796,13 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             onLayout = state::toggleLayoutMenu.takeIf { icons.layout }, layoutOpen = s.layoutMenu != null,
             layoutGlyph = layoutChoices[layoutInUse].glyph.takeIf { icons.layout },
             // Layouts → Achievements panel Hide: no icon or hint (X and the game's menu still open it).
-            onAchievements = state::toggleRaPanel.takeIf { trophy }, achievementsOpen = raPanel != null,
+            onAchievements = state::toggleRaPanel.takeIf { trophy }, achievementsOpen = raPanel != null, panelLabel = panelName,
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
             jumpHint = s.isTab, tabRow = tabRow,
             onKidsLock = state::kidsParentPressed.takeIf { s.isTab && kidsOpen }, titleFor = titleFor,
         )
     }
-    RaPanelOverlay(raPanel.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton)
+    RaPanelOverlay(raPanel.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton, scroll = state.raPanelScroll)
     ArtPanelOverlay(
         artPanel.takeIf { state.screen.value === s }, artLayout.backdrop, artLayout.list,
         onTap = state::artPanelTap, onAnswer = state::artPanelAnswer, onDismiss = state::closeArtPanel,

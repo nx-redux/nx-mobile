@@ -144,8 +144,9 @@ fun GameListScreen(
     onLayout: (() -> Unit)? = null,       // the Layout icon (touchscreens), opening its dropdown
     layoutOpen: Boolean = false,          // the dropdown is open: its icon lit
     layoutGlyph: LayoutGlyphSpec? = null, // the layout in use, drawn as the Layout icon
-    onAchievements: (() -> Unit)? = null, // the trophy icon (touchscreens) and X's hint: the achievements panel
+    onAchievements: (() -> Unit)? = null, // the trophy icon (touchscreens) and X's hint: the game panel
     achievementsOpen: Boolean = false,    // the panel is open: its icon lit
+    panelLabel: () -> String = { gameInfoLabel(true) },   // X's hint and the icon: what the panel opens on for the selected game ([panelLabel])
     minimalOpening: MinimalOpening? = null,   // Minimal: this list's selected row opening as a folder: the others fade
     jumpHint: Boolean = false,            // the Games tab: L2 Jump leads the hints
     // The Games tab: the main menu's bottom row in the hint bar's place, given the hints ([GameListFrame]'s tabRow).
@@ -157,12 +158,13 @@ fun GameListScreen(
     val resume = rememberUpdatedState(canResume)
     val open = rememberUpdatedState(canOpen)
     val netplay = rememberUpdatedState(canNetplay)
+    val panelName = rememberUpdatedState(panelLabel)
     val netplayHint = LocalLauncherChrome.current.netplayHint   // Layouts → Netplay hint (hidden, the menu leads with Netplay)
     // Equal hints keep one list, so the hint bar recomposes only when they change (A Resume or Open, showing or not).
     val achievementsHint = onAchievements != null
     val hints = remember(menuAvailable, openLabel, netplayHint, achievementsHint, jumpHint) {
         derivedStateOf(structuralEqualityPolicy()) {
-            gameListHints(menuAvailable, achievementsHint, netplayHint && netplay.value(), open.value(), resume.value(), openLabel, jumpHint)
+            gameListHints(menuAvailable, achievementsHint, netplayHint && netplay.value(), open.value(), resume.value(), openLabel, jumpHint, panelName.value())
         }
     }
     // Every row launches a game (or, Hidden, unhides one): tap to highlight, tap again to act ([LocalNxTapOpens]) in
@@ -188,16 +190,17 @@ fun GameListScreen(
 
 /**
  * A game list's hints, in order: [jump] (the Games tab: L2 / R2 jump by letter, hinted on R2) first, then MENU Options ([menuAvailable]),
- * X Achievements ([achievements]), Y Netplay ([netplay]: the hint shown and the game has it), and A [openLabel] or
- * Resume ([resume]) when the highlighted game can be opened ([canOpen]).
+ * X and the game panel's [panelLabel] ([achievements]), Y Netplay ([netplay]: the hint shown and the game has it), and A
+ * [openLabel] or Resume ([resume]) when the highlighted game can be opened ([canOpen]).
  */
 internal fun gameListHints(
     menuAvailable: Boolean, achievements: Boolean, netplay: Boolean, canOpen: Boolean, resume: Boolean, openLabel: String, jump: Boolean,
+    panelLabel: String = gameInfoLabel(true),
 ): List<Hint> = buildList {
     if (jump) add(Hint(NxButton.R2, "Jump"))   // R2: a tap jumps to the next letter (L2's previous does nothing at the top)
     // No B Back: B still leaves, the bar keeps its room for what the game offers.
     if (menuAvailable) add(Hint(NxButton.MENU, "Options"))
-    if (achievements) add(Hint(NxButton.X, "Achievements"))   // the panel (no touch stand-in: the trophy icon is one)
+    if (achievements) add(Hint(NxButton.X, panelLabel))   // the panel (no touch stand-in: the trophy icon is one)
     if (netplay) add(Hint(NxButton.Y, "Netplay"))
     // A resumes a game's save state. An unassigned game has no emulator yet: Options is the only action.
     if (canOpen) add(Hint(NxButton.A, if (resume) "Resume" else openLabel))
@@ -254,7 +257,10 @@ internal fun GameListFrame(
     val titleOf = remember(title, titleFor) { titleFor ?: { title } }
     // The page's icons, built once for the title row's right or, with Page title Off, the page's top right.
     val touch = touchOnly()
-    val titleIcons = gameListTitleIcons(chrome, hints.value, onHint, recentIcon, touch, LocalHasTouchscreen.current, onSearch, onLayout, layoutOpen, onAchievements, achievementsOpen, onKidsLock, layoutGlyph)
+    val titleIcons = gameListTitleIcons(
+        chrome, hints.value, onHint, recentIcon, touch, LocalHasTouchscreen.current, onSearch, onLayout, layoutOpen, onAchievements, achievementsOpen, onKidsLock, layoutGlyph,
+        achievementsLabel = hints.value.firstOrNull { it.button == NxButton.X }?.label ?: gameInfoLabel(true),
+    )
     // The Games tab's top band, title header and icons stay put while the pages slide between tabs, as the main menu's.
     val fixed = if (tabbed) Modifier.pageFixed() else Modifier
     // The Games tab has no hint bar: its hints go to the bottom row, and the body runs down to it.
@@ -490,7 +496,7 @@ internal fun GameListFrame(
  * The icons a game list's page holds, at the title's right or, with Page title Off, the page's top right. None without
  * [onHint]. On a device with a touchscreen ([touchscreen]): Recent (unless [recentIcon] is false, as inside Recent
  * itself), Search ([onSearch]), Layout ([onLayout], lit while its dropdown is open, drawn as [layoutGlyph]) and the trophy ([onAchievements], lit
- * while its panel is open), whatever the bar shows; without one, the launcher's ([launcherTopActions]: Recent, always
+ * while its panel is open, named [achievementsLabel]), whatever the bar shows; without one, the launcher's ([launcherTopActions]: Recent, always
  * an icon), and Settings → Layouts, START and X stand in for the rest. Then, touch only ([touch]), the [hints]'
  * own ([HintTouch.Icon], the switcher's trash).
  */
@@ -500,13 +506,14 @@ internal fun gameListTitleIcons(
     onAchievements: (() -> Unit)? = null, achievementsOpen: Boolean = false,
     onKidsLock: (() -> Unit)? = null,   // the Games tab in a Kids play window: the main menu's lock, after the rest
     layoutGlyph: LayoutGlyphSpec? = null,
+    achievementsLabel: String = gameInfoLabel(true),   // the trophy's name, as X's hint names the panel
 ): List<TopIconAction> {
     if (onHint == null) return emptyList()
     val launcher = if (touchscreen) buildList {
         if (recentIcon) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { onHint(NxButton.SELECT) })
         onSearch?.let { add(TopIconAction(Res.drawable.nav_icon_search, "Search", onClick = it)) }
         onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
-        onAchievements?.let { add(TopIconAction(Res.drawable.menu_icon_achievements, "Achievements", lit = achievementsOpen, onClick = it)) }
+        onAchievements?.let { add(TopIconAction(Res.drawable.menu_icon_achievements, achievementsLabel, lit = achievementsOpen, onClick = it)) }
     }
     // Recent, always an icon; the page's own icons on touch only (a pad has the button).
     else launcherTopActions(onHint, canSearch = false, recent = recentIcon)

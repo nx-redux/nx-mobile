@@ -47,6 +47,9 @@ internal class StepScroll(val state: ScrollState, private val scope: CoroutineSc
     /** The Scroll hint's tap: a step down, or back to the top once at the end. */
     fun onScrollHint() = go(scrollHintTarget(target ?: state.value, step, state.maxValue))
 
+    /** A scroll to [to] px (within the scroll's range) that later presses step on from. */
+    fun goTo(to: Int) = go(to.coerceIn(0, state.maxValue.coerceAtLeast(0)))
+
     internal fun dropTarget() { target = null }
 
     private fun go(to: Int) {
