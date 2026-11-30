@@ -46,7 +46,6 @@ import com.nxredux.mobile.library.MergedLabels
 import com.nxredux.mobile.ui.nx.homeCoverTrim
 import coil3.compose.AsyncImagePainter
 import com.nxredux.mobile.ui.nx.BoxCover
-import com.nxredux.mobile.ui.nx.GameInfoBand
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.LocalPortrait
@@ -55,6 +54,8 @@ import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxScreenBackground
 import com.nxredux.mobile.ui.nx.NxTapNeverOpens
 import com.nxredux.mobile.ui.nx.SwitcherBarInfoLine
+import com.nxredux.mobile.ui.nx.SwitcherInfoRow
+import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxEasedFade
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.MenuStyle
@@ -187,7 +188,7 @@ private fun RemoveDialog(entry: SwitcherEntry, onButton: (NxButton) -> Unit) = N
 
 /**
  * nx-redux's Game Switcher: one recent game at a time — its resume screenshot (or box art) filling the
- * screen, the title on top (the system and n / N under it), the game's info above the hints, and
+ * screen, the title on top (the system and n / N under it), the game's info at the start of the hints' row, and
  * B Back · Y Remove · A Resume. LEFT/RIGHT (or a horizontal swipe) moves.
  * Y asks for confirmation first ([Screen.Switcher.confirmRemove]). The info line follows Extra info
  * (the caller's [info]), and with Button hints hidden (where they can be) it moves into the bar's row, over its scrim.
@@ -198,6 +199,7 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
     val hintsShown = !LocalLauncherChrome.current.emptyBarRoom
     val font = LocalNxFont.current
     val entry = screen.entries.getOrNull(screen.index)
+    val inset = nxPageInset()
     Box(
         modifier.fillMaxSize().background(Color.Black)
             .pointerInput(screen.entries.size) {
@@ -245,13 +247,13 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
                 else -> Text("No Preview", color = colors.hint, fontFamily = font, fontSize = 18.sp, modifier = Modifier.align(Alignment.Center))
             }
             // The title, and under it the game's system and its place among the recents, on a full-width fade mirroring the
-            // info band's: the switcher bar's alpha at the top edge, easing to clear [NX_EASED_FADE_REACH] below the
+            // bottom row's: the switcher bar's alpha at the top edge, easing to clear [NX_EASED_FADE_REACH] below the
             // subtitle, still dark across the two lines.
             Column(
                 Modifier.align(Alignment.TopStart).fillMaxWidth()
                     .nxTopBandFade(colors.background)
                     // On touch with the trash icon, the name stops short of its target.
-                    .padding(start = 20.dp, end = 20.dp + if (touchOnly() && switcherHints(entry).touchIcons(onButton).isNotEmpty()) MENU_TAB_ROW_HEIGHT else 0.dp, top = 10.dp, bottom = NX_EASED_FADE_REACH),
+                    .padding(start = inset.start, end = inset.end + if (touchOnly() && switcherHints(entry).touchIcons(onButton).isNotEmpty()) MENU_TAB_ROW_HEIGHT else 0.dp, top = 10.dp, bottom = NX_EASED_FADE_REACH),
             ) {
                 Text(
                     text = entry.game.shownName,
@@ -266,19 +268,19 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
             // Touch only, Remove is a trash icon at the top right, level with the game's name.
             if (touchOnly()) NxTopIcons(
                 switcherHints(entry).touchIcons(onButton),
-                Modifier.align(Alignment.TopEnd).padding(end = 20.dp - TOP_ICON_INSET),
+                Modifier.align(Alignment.TopEnd).padding(end = inset.end - TOP_ICON_INSET),
             )
         }
-        // The info band and the hints together at the bottom, so the band sits directly on the bar.
+        // The info and the hints at the bottom, darker than the menus' bar under an eased fade that stays dark across the
+        // text: a light screenshot would wash the info line out.
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
-            // Darker than the menus' bar, on an eased fade that stays dark across the text: a light screenshot would wash
-            // the info line out.
             val hints = switcherHints(entry)
             // Consume taps on the bar itself so a miss between hints never falls through to the preview's resume.
             val swallow = Modifier.pointerInput(Unit) { detectTapGestures { } }
             if (hintsShown) {
-                if (entry != null) GameInfoBand(info, edgeAlpha = NX_SWITCHER_BAR_ALPHA, fadeReach = NX_EASED_FADE_REACH)
-                NxHintBar(hints, modifier = swallow, onHint = onButton, scrim = colors.scrimSwitcher)
+                SwitcherInfoRow(if (entry != null) info else emptyList(), swallow) {
+                    NxHintBar(hints, onHint = onButton, scrim = Color.Transparent)   // the row lays the scrim, under the info too
+                }
             } else {
                 // Hidden: the bar's row keeps its room and its scrim, the info line centred in it under the same fade.
                 if (entry != null && info.isNotEmpty()) Box(Modifier.fillMaxWidth().height(NX_EASED_FADE_REACH).nxEasedFade(colors.background, NX_SWITCHER_BAR_ALPHA))
