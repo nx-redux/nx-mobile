@@ -74,6 +74,16 @@ internal fun panelSections(p: RaPanel): List<PanelSection> {
     }
 }
 
+/**
+ * Whether the panel says something of [p]'s achievements in place of rows. With details, only while they are on their
+ * way or just failed (Loading, Downloading, Failed): signed out, no set or an unknown file leave the details alone.
+ * Without details, every state but a list of rows.
+ */
+internal fun panelShowsNotice(p: RaPanel): Boolean = when (p.content) {
+    RaPanelContent.Loading, RaPanelContent.Downloading, is RaPanelContent.Failed -> true
+    else -> p.details?.isEmpty != false && p.visible.isEmpty()
+}
+
 /** The panel's name on X's hint and the trophy icon: what it opens on ([gameInfoLabel]), Details where they lead or there are no achievements. */
 internal fun panelLabel(detailsFirst: Boolean, hasDetails: Boolean, hasAchievements: Boolean): String =
     gameInfoLabel(hasAchievements && !(detailsFirst && hasDetails))

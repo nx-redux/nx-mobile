@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -132,11 +133,18 @@ fun NxRichList(
     edgeMargin: Int = 0,   // rows kept in view past the selection ([NxKeepSelectedInView]): 1 under a scroll fade
     rowPitch: Dp? = null,   // a fixed row height, the list filling what it is given (the next row peeks under a fade); null: rows tile it whole
     contentBottom: Dp = 0.dp,   // room after the last row, inside the list (the Settings rows block's bottom inset)
+    header: (@Composable () -> Unit)? = null,   // an item before the rows, scrolling with them, never highlighted
+    footer: (@Composable () -> Unit)? = null,   // likewise after the rows
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val tapOpens = LocalNxTapOpens.current
-    NxKeepSelectedInView(listState, selectedIndex, rows.size, edgeMargin)
+    // Opened on the first row under a header, the list stays at its top so the header shows.
+    val lead = if (header != null) 1 else 0
+    NxKeepSelectedInView(
+        listState, selectedIndex + lead, rows.size, edgeMargin, first = lead, items = rows.size + lead + (if (footer != null) 1 else 0),
+        skipFirst = header != null && selectedIndex == 0,
+    )
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
         val listPitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)   // Appearance → Text size
@@ -167,9 +175,12 @@ fun NxRichList(
         val glide = rememberNxPillGlide(identity, { selectedIndex }, rows.size, count)
         val pitch = with(density) { rowHeight.roundToPx() }
         LazyColumn(
-            state = listState, modifier = Modifier.fillMaxWidth().height(listHeight).nxPillGlide(glide, listState, pitch, nxHighlight()),
-            flingBehavior = rememberNxRowSnapFling(listState), contentPadding = PaddingValues(bottom = contentBottom),
+            state = listState, modifier = Modifier.fillMaxWidth().height(listHeight).nxPillGlide(glide, listState, pitch, nxHighlight(), header = header != null),
+            // A header or footer is not a row's height: a fling may rest anywhere in it.
+            flingBehavior = if (header == null && footer == null) rememberNxRowSnapFling(listState) else ScrollableDefaults.flingBehavior(),
+            contentPadding = PaddingValues(bottom = contentBottom),
         ) {
+            if (header != null) item(key = NX_LIST_HEADER_KEY) { header() }
             itemsIndexed(rows) { i, row ->
                 val selected = i == selectedIndex
                 val lit = i == glide.litIndex   // on-pill colours follow the gliding pill
@@ -246,6 +257,7 @@ fun NxRichList(
                     }
                 }
             }
+            if (footer != null) item(key = NX_LIST_FOOTER_KEY) { footer() }
         }
     }
 }

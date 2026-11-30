@@ -67,14 +67,40 @@ class RaPanelTest {
     }
 
     @Test
-    fun theColumnKeepsTheRowInViewARowClear() {
-        // A 500 px view, 50 px rows, a row's margin: row at 600 scrolls so its bottom and the margin end the view.
-        assertEquals(200, panelScrollFor(scroll = 0, viewport = 500, rowTop = 600, rowPx = 50, margin = 50))
-        // Already in view: no move.
-        assertEquals(100, panelScrollFor(scroll = 100, viewport = 500, rowTop = 300, rowPx = 50, margin = 50))
-        // Above the view: its top less the margin, never past the column's top.
-        assertEquals(150, panelScrollFor(scroll = 400, viewport = 500, rowTop = 200, rowPx = 50, margin = 50))
-        assertEquals(0, panelScrollFor(scroll = 400, viewport = 500, rowTop = 20, rowPx = 50, margin = 50))
+    fun underDetailsOnlyLoadingDownloadingAndFailedSaySomething() {
+        val states = listOf(
+            RaPanelContent.Loading, RaPanelContent.Downloading, RaPanelContent.Failed("no connection"),
+            RaPanelContent.SignedOut, RaPanelContent.NoData, RaPanelContent.Unrecognised("abc"), RaPanelContent.Unreadable,
+            RaPanelContent.Game("h", emptyList(), emptyMap()),
+        )
+        val withDetails = states.filter { panelShowsNotice(panel(it, details)) }
+        assertEquals(listOf(RaPanelContent.Loading, RaPanelContent.Downloading, RaPanelContent.Failed("no connection")), withDetails)
+        // Without details, every state says what it did before.
+        for (c in states) {
+            assertTrue(panelShowsNotice(panel(c, null)), "$c")
+            assertTrue(panelShowsNotice(panel(c, PanelDetails(null, null))), "$c")
+        }
+        // A list of rows needs no word, with details or without.
+        assertFalse(panelShowsNotice(panel(game, details)))
+        assertFalse(panelShowsNotice(panel(game, null)))
+    }
+
+    @Test
+    fun thePillFollowsRowsUnderAHeader() {
+        // The header (120 px) on screen, scrolled 30 px: row 2 of 50 px rows sits at 120 + 100 - 30.
+        assertEquals(190f, com.nxredux.mobile.ui.nx.nxPillRowTopUnderHeader(2f, firstIndex = 0, firstOffset = 30, pitch = 50, headerPx = 120))
+        // The header gone: the first item shown is row 3 (item 4), 10 px off the top, so row 5 sits two rows under it.
+        assertEquals(90f, com.nxredux.mobile.ui.nx.nxPillRowTopUnderHeader(5f, firstIndex = 4, firstOffset = 10, pitch = 50, headerPx = 0))
+    }
+
+    @Test
+    fun theRowMarginStopsAtTheHeader() {
+        // Row 0 is item 1 under a header: its margin above is not the header, so nothing scrolls up to it.
+        val keep = com.nxredux.mobile.ui.nx.nxKeepInViewMargin(
+            selected = 1, margin = 1, count = 5, offsetOf = { i -> if (i in 1..3) 300 + (i - 1) * 50 else null }, itemSize = 50,
+            viewportStart = 0, viewportEnd = 500, lastVisible = 4, rowHeight = 50, first = 1,
+        )
+        assertEquals(com.nxredux.mobile.ui.nx.NxKeepInView.None, keep)
     }
 
     @Test

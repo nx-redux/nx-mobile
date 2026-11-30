@@ -31,29 +31,22 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.LocalNxOptionText
 import com.nxredux.mobile.ui.nx.NxHintBar
-import com.nxredux.mobile.ui.nx.NxListPitch
-import com.nxredux.mobile.ui.nx.nxFitRowPx
-import com.nxredux.mobile.ui.nx.nxOptionsRowHeight
-import com.nxredux.mobile.ui.nx.nxRichRowCountFor
-import com.nxredux.mobile.ui.nx.rememberStepScroll
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import kotlin.math.roundToInt
 import com.nxredux.mobile.ui.nx.AchievementDetail
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
@@ -70,7 +63,7 @@ private val PANEL_EDGE = 10.dp
 /** The panel's edge fade where more scrolls in. */
 private val PANEL_FADE = 56.dp
 
-/** How far one press scrolls the details: about three synopsis lines. */
+/** How far one press scrolls the list: about three synopsis lines. */
 private val PANEL_SCROLL_STEP = 63.dp
 
 /** The synopsis' line height at its 16 sp, as the top screen's details. */
@@ -122,99 +115,66 @@ private fun ColumnScope.RaPanelBody(p: RaPanel, onRow: (Int) -> Unit, onButton: 
         when {
             p.detail && c is RaPanelContent.Game && a != null ->
                 AchievementDetail(a, raBadgeModel(c.badges, a), muted = false, modifier = Modifier.fillMaxSize(), textShare = 0.8f)
-            sections.isEmpty() -> ContentMessage(p, underDetails = false, onButton)
-            sections == listOf(PanelSection.ACHIEVEMENTS) && c is RaPanelContent.Game -> {
-                val rows = remember(c.achievements, c.badges) { c.achievements.map { r -> raAchievementRow(r, c.badges) } }
-                // The rows fade where more scrolls in (the lists' cue), the selection a row clear of the fades.
-                val listState = rememberLazyListState()
-                NxRichList(
-                    rows, p.row, onSelect = onRow, onOpen = onRow, listState = listState, labelSize = label, edgeMargin = 1,
-                    modifier = Modifier.fillMaxSize().nxScrollFade(listState, height = PANEL_FADE, strong = true).padding(start = 8.dp),
-                )
-            }
-            // A new game starts at the column's top.
-            else -> key(p.path) { PanelColumn(p, sections, label, maxHeight, onRow, onButton, scroll) }
+            sections.isEmpty() -> ContentMessage(p, onButton)
+            // A new game starts at the list's top.
+            else -> key(p.path) { PanelList(p, sections, label, onRow, onButton, scroll) }
         }
     }
 }
 
 /**
- * The details and the achievements in one scrolling column: the rows at the height they would tile the panel with,
- * all laid out, so the column scrolls them with the details. UP / DOWN move the highlighted row, which the column keeps
- * in view a row clear of its edges; past the first or last row onto the details, or with no rows at all, the pad's
- * presses ([scroll]) move the column itself.
+ * The panel's one lazy list: the achievement rows, and the details as an item before them (where they lead) or after
+ * them, never highlighted. UP / DOWN move the highlighted row as the list's; past the first or last row onto the
+ * details, or with no rows at all, the pad's presses ([scroll]) move the list itself.
  */
 @Composable
-private fun PanelColumn(
-    p: RaPanel, sections: List<PanelSection>, label: TextUnit, height: Dp,
+private fun PanelList(
+    p: RaPanel, sections: List<PanelSection>, label: TextUnit,
     onRow: (Int) -> Unit, onButton: (NxButton) -> Unit, scroll: Flow<PanelScroll>,
 ) {
-    val density = LocalDensity.current
-    val steps = rememberStepScroll(with(density) { PANEL_SCROLL_STEP.toPx() })
-    val state = steps.state
-    LaunchedEffect(steps, scroll) {
-        scroll.collect {
-            when (it) {
-                PanelScroll.UP -> steps.stepBy(-1)
-                PanelScroll.DOWN -> steps.stepBy(1)
-                PanelScroll.TOP -> steps.goTo(0)
-                PanelScroll.END -> steps.goTo(state.maxValue)
-            }
-        }
-    }
     val game = p.content as? RaPanelContent.Game
-    val viewport = with(density) { height.roundToPx() }
-    val rowPx = nxFitRowPx(viewport, nxRichRowCountFor(height, nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)))
-    var rowsTop by remember { mutableStateOf<Int?>(null) }   // the rows' top in the column, once laid out
-    val placed = remember { BooleanArray(1) }
-    LaunchedEffect(p.row, rowsTop != null) {
-        val top = rowsTop ?: return@LaunchedEffect
-        val margin = if (viewport >= rowPx * 3) rowPx else 0
-        val to = panelScrollFor(state.value, viewport, top + p.row * rowPx, rowPx, margin)
-        val first = !placed[0]
-        placed[0] = true
-        // Opened on the first row, the column stays at its top (the details first, where they lead).
-        if (first) { if (p.row > 0) state.scrollTo(to) } else if (to != state.value) steps.goTo(to)
-    }
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).fillMaxWidth().nxScrollFade(state, height = PANEL_FADE, strong = true).verticalScroll(state)) {
-            sections.forEachIndexed { i, section ->
-                if (i > 0) PanelDivider()
-                when (section) {
-                    PanelSection.DETAILS -> {
-                        p.details?.let { PanelDetailsBlock(it) }
-                        if (game == null || game.achievements.isEmpty()) ContentMessage(p, underDetails = true, onButton)
-                    }
-                    PanelSection.ACHIEVEMENTS -> if (game != null) {
-                        val rows = remember(game.achievements, game.badges) { game.achievements.map { r -> raAchievementRow(r, game.badges) } }
-                        val rowDp = with(density) { rowPx.toDp() }
-                        NxRichList(
-                            rows, p.row, onSelect = onRow, onOpen = onRow, labelSize = label, rowPitch = rowDp,
-                            modifier = Modifier.fillMaxWidth().height(rowDp * rows.size).onPlaced { rowsTop = it.positionInParent().y.roundToInt() }
-                                .padding(start = 8.dp),
-                        )
-                    }
-                }
+    val rows = remember(game) { game?.achievements?.map { r -> raAchievementRow(r, game.badges) }.orEmpty() }
+    val listState = rememberLazyListState()
+    val step = with(LocalDensity.current) { PANEL_SCROLL_STEP.toPx() }
+    val scope = rememberCoroutineScope()
+    var press by remember { mutableStateOf<Job?>(null) }
+    // Each press cuts the last one's glide short, so a held key never queues.
+    val move = { to: PanelScroll ->
+        press?.cancel()
+        press = scope.launch {
+            when (to) {
+                PanelScroll.UP -> listState.animateScrollBy(-step)
+                PanelScroll.DOWN -> listState.animateScrollBy(step)
+                PanelScroll.TOP -> listState.animateScrollToItem(0)
+                PanelScroll.END -> listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
             }
         }
-        // Only the details: the pad scrolls them, and says so.
-        if (PanelSection.ACHIEVEMENTS !in sections && state.maxValue > 0) {
-            NxHintBar(listOf(Hint(NxButton.DOWN, "Scroll")), onHint = { steps.onScrollHint() }, scrim = Color.Transparent)
-        }
     }
-}
-
-/**
- * The column's scroll that keeps a row ([rowTop], [rowPx] tall) in a [viewport] px view [margin] px clear of its
- * edges, the least move from [scroll]; [scroll] itself when it already is.
- */
-internal fun panelScrollFor(scroll: Int, viewport: Int, rowTop: Int, rowPx: Int, margin: Int): Int {
-    val up = rowTop - margin
-    val down = rowTop + rowPx + margin - viewport
-    return when {
-        up < scroll -> up.coerceAtLeast(0)
-        down > scroll -> down
-        else -> scroll
+    LaunchedEffect(listState, scroll) { scroll.collect { move(it) } }
+    val hasRows = PanelSection.ACHIEVEMENTS in sections
+    val detailsLead = sections.first() == PanelSection.DETAILS
+    val details: (@Composable () -> Unit)? = if (PanelSection.DETAILS !in sections) null else ({
+        Column(Modifier.fillMaxWidth()) {
+            if (!detailsLead) PanelDivider()
+            p.details?.let { PanelDetailsBlock(it) }
+            if (!hasRows && panelShowsNotice(p)) { PanelDivider(); ContentMessage(p, onButton) }
+            if (detailsLead && hasRows) PanelDivider()
+        }
+    })
+    Column(Modifier.fillMaxSize()) {
+        // The rows fade where more scrolls in (the lists' cue), the selection a row clear of the fades.
+        NxRichList(
+            rows, p.row, onSelect = onRow, onOpen = onRow, listState = listState, labelSize = label, edgeMargin = 1,
+            header = details.takeIf { detailsLead }, footer = details.takeUnless { detailsLead },
+            modifier = Modifier.weight(1f).fillMaxWidth().nxScrollFade(listState, height = PANEL_FADE, strong = true).padding(start = 8.dp),
+        )
+        // Only the details: the pad scrolls them, and says so.
+        if (!hasRows && (listState.canScrollForward || listState.canScrollBackward)) {
+            NxHintBar(
+                listOf(Hint(NxButton.DOWN, "Scroll")), scrim = Color.Transparent,
+                onHint = { move(if (listState.canScrollForward) PanelScroll.DOWN else PanelScroll.TOP) },
+            )
+        }
     }
 }
 
@@ -223,7 +183,8 @@ internal fun panelScrollFor(scroll: Int, viewport: Int, rowTop: Int, rowPx: Int,
 private fun PanelDetailsBlock(d: PanelDetails) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    // The list's 8 dp start inset and this make the header's 16 dp.
+    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
         d.facts?.let { Text(it, color = colors.listText, fontFamily = font, fontSize = 16.sp, lineHeight = SYNOPSIS_LINE_HEIGHT) }
         d.synopsis?.let {
             Text(
@@ -236,31 +197,25 @@ private fun PanelDetailsBlock(d: PanelDetails) {
 
 @Composable
 private fun PanelDivider() =
-    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(LocalNxColors.current.inkFaint))
+    Box(Modifier.padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp).fillMaxWidth().height(1.dp).background(LocalNxColors.current.inkFaint))
 
-/**
- * What the panel says of [p]'s achievements instead of listing them. [underDetails]: below the game's details, where a
- * game without achievements needs no word.
- */
+/** What the panel says of [p]'s achievements in place of their rows. */
 @Composable
-private fun ContentMessage(p: RaPanel, underDetails: Boolean, onButton: (NxButton) -> Unit) {
+private fun ContentMessage(p: RaPanel, onButton: (NxButton) -> Unit) {
     val noAchievements = if (p.path == null) "No game selected." else "This game has no achievements."
     val text = when (val c = p.content) {
-        RaPanelContent.Loading -> "Loading…".takeUnless { underDetails }   // a moment's read: no flash under the details
-        RaPanelContent.SignedOut -> {
-            if (underDetails) PanelDivider()
+        RaPanelContent.Loading -> "Loading…"
+        RaPanelContent.SignedOut ->
             return PanelMessage("Sign in to RetroAchievements to see this game's achievements.", action = "Sign in") { onButton(NxButton.A) }
-        }
-        RaPanelContent.NoData -> noAchievements.takeUnless { underDetails }
+        RaPanelContent.NoData -> noAchievements
         RaPanelContent.Downloading -> "Downloading this game's achievements…"
         is RaPanelContent.Failed -> "Couldn't download this game's achievements: ${c.reason}."
         is RaPanelContent.Unrecognised ->
             "RetroAchievements doesn't recognise this game's file" + (if (c.hash.isEmpty()) "." else " (hash ${c.hash}).") +
                 " It may be a different version, a hack or a bad dump."
         RaPanelContent.Unreadable -> "Couldn't read this game's file to identify it."
-        is RaPanelContent.Game -> noAchievements.takeUnless { underDetails }
-    } ?: return
-    if (underDetails) PanelDivider()
+        is RaPanelContent.Game -> noAchievements
+    }
     PanelMessage(text)
 }
 

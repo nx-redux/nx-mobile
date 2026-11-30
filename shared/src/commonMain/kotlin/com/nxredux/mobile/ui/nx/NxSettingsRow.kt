@@ -184,6 +184,9 @@ class NxListFooter(
 /** The footer item's key in a list ([NxListFooter]): not a row, so keep-in-view does not size rows by it. */
 internal const val NX_LIST_FOOTER_KEY = "footer"
 
+/** A header item's key in a list ([NxRichList]'s): not a row, as the footer. */
+internal const val NX_LIST_HEADER_KEY = "header"
+
 /** How keep-in-view treats a list's footer for the selected row ([nxFooterKeep]). */
 internal enum class NxFooterKeep {
     /** The row alone, as any list. */
