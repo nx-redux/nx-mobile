@@ -122,6 +122,8 @@ Found, not fixed:
 
 Device checks still owed (need hands on the device):
 
+- [ ] Sound after the last change (the top screen was detached when it was built): Move to bottom and Swap leave a
+  playing video playing; Close and Home on the shown menu still pause it.
 - [ ] Back out of the top app at its root (injected Back did not reach the video app or the music app on the top display): it
   neither plays nor shows again; the pad still drives the menu.
 - [ ] Detach the top screen (top cleared with a bottom app in front; the same with a game in front; menu in front with an
