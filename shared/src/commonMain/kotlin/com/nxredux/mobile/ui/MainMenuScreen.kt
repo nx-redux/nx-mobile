@@ -536,7 +536,7 @@ internal fun mainRowTakesTwoTaps(row: MainRow?): Boolean = mainRowLaunchesGame(r
 private const val GRID_TITLE_LINES = 2
 
 /** How much of the bottom tab row's empty top the page above takes: the gap over the tab words, less this. */
-private val TAB_ROW_PULL = 8.dp
+internal val TAB_ROW_PULL = 8.dp
 
 /** Floats over the main menu while there are actions on the apps on the two screens: a tap opens them. */
 @Composable

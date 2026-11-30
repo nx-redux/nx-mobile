@@ -456,6 +456,7 @@ internal fun GameListFrame(
                                 rows = emptyList(), selectedIndex = 0, hints = barHints,
                                 onSelect = onSelect, onOpen = onOpen, modifier = scaffoldModifier, onHint = onHint,
                                 band = band, hideHints = barHidden, hintShade = inRow, keepBarRoom = true,   // hidden hints keep the bar's row, empty unless the info is in it
+                                barPull = gameListBarPull(tabbed, touch),
                                 grid = { m ->
                                     BoxWithConstraints(m) {
                                         MainListBody(
@@ -556,6 +557,13 @@ internal fun gameListTopStats(style: MenuStyle, titleShown: Boolean, extraInfo: 
         MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.GRID -> true
         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> false
     }
+
+/**
+ * How much of a List game list's hint bar row the rows above take: the tab row's [TAB_ROW_PULL], as the bar stands in
+ * its place, so the rows end where the main menu's do. None on the Games tab ([tabbed]), whose own bottom row gives it,
+ * nor on a touch-only screen ([touch]), whose bar row is a glyph's height, not the tab row's.
+ */
+internal fun gameListBarPull(tabbed: Boolean, touch: Boolean): Dp = if (tabbed || touch) 0.dp else TAB_ROW_PULL
 
 /** A game list's header lines on [f], dp from the title's top to the last line's bottom: the facts', and the next goal's with [next]. */
 internal fun gameListHeaderBlock(f: HomeFrame, next: Boolean): Float = (if (next) 2 else 1) * homeStripPitch(f) + homeStripLineH(f)

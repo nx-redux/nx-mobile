@@ -33,6 +33,7 @@ import com.nxredux.mobile.ui.SettingsBlockMode
 import com.nxredux.mobile.ui.SettingsRowsBlock
 import com.nxredux.mobile.ui.SettingsWordList
 import com.nxredux.mobile.ui.listArtLabelEnd
+import com.nxredux.mobile.ui.pullUp
 
 /**
  * The selected item's info band on an [NxScreenScaffold] list, fixed just above the hint bar with its bottom [overlap]
@@ -62,6 +63,8 @@ class NxHintsBand(
  * [onPageRows]: told the whole rows the list shows, again when that changes (a game list pages LEFT / RIGHT by them).
  * [hideHints]: no hint bar is drawn but its room is kept, so nothing moves. [hintShade] keeps the bar's
  * [NxColors.scrimHints] shade there (with [NxHintsBand.barInfo] drawn on it).
+ * [barPull]: the top of the bar's row (shown or kept) given to the [grid] body, which draws over it there; the bar's
+ * hints stay put.
  */
 @Composable
 fun NxScreenScaffold(
@@ -81,6 +84,7 @@ fun NxScreenScaffold(
     keepBarRoom: Boolean = true,   // false: hidden hints leave no room either, the body runs to the bottom (a main menu Carousel, centred in what shows)
     header: (@Composable () -> Unit)? = null,   // under the title, above the rows (a page's banner); the rows fit what it leaves
     onPageRows: ((Int) -> Unit)? = null,   // the whole rows the list shows (a game list's LEFT / RIGHT page)
+    barPull: Dp = 0.dp,
 ) {
     val listSelection = selection ?: { selectedIndex }
     val listState = rememberLazyListState()
@@ -95,7 +99,7 @@ fun NxScreenScaffold(
     BoxWithConstraints(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             // The body ends at the hint bar's top edge. It draws above the bar, so a band can reach into the bar's top.
-            if (grid != null) Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (grid != null) Box(Modifier.weight(1f).fillMaxWidth().then(if (barPull > 0.dp) Modifier.zIndex(1f) else Modifier)) {
                 grid(Modifier.fillMaxSize())
             } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().zIndex(1f)) {
                 // No band: split the height into N rows and show the whole rows that fit.
@@ -165,8 +169,8 @@ fun NxScreenScaffold(
                 val noBarRow = touchOnly() && !hideHints
                 band?.let { b -> Box(Modifier.align(Alignment.BottomCenter).offset(y = if (noBarRow) 0.dp else b.overlap).fillMaxWidth()) { b.content() } }
             }
-            if (!hideHints) NxHintBar(hints, onHint = onHint)
-            else if (keepBarRoom) Box {
+            if (!hideHints) NxHintBar(hints, Modifier.pullUp(barPull), onHint = onHint)
+            else if (keepBarRoom) Box(Modifier.pullUp(barPull)) {
                 // The bar laid out unseen, so its room matches the shown bar's exactly; no taps (no onHint). Touch only
                 // the bar draws nothing, so the room is a plain row of its height ([NX_HINT_BAR_ROW_HEIGHT]).
                 if (touchOnly()) Spacer(Modifier.fillMaxWidth().height(NX_HINT_BAR_ROW_HEIGHT))
