@@ -268,9 +268,12 @@ object ContextMenus {
 /** What the main menu can do with the apps on the two screens; the platform runs it. */
 enum class TopScreenAction { SWAP, TOP_TO_BOTTOM, BOTTOM_TO_TOP, CLOSE }
 
-/** The actions on the app on the top screen ([top], none without one) and the app on the bottom screen ([bottom]), by label. */
+/**
+ * The actions on the app on the top screen ([top]) and the app on the bottom screen ([bottom]), by label. With the top
+ * free, only the bottom app's move up.
+ */
 internal fun topScreenItems(top: String?, bottom: String?): List<ContextItem> {
-    if (top == null) return emptyList()
+    if (top == null) return listOfNotNull(bottom?.let { ContextItem(ContextKind.MOVE_BOTTOM_APP_UP, "Move $it to top screen") })
     return listOfNotNull(
         ContextItem(ContextKind.SWAP_SCREENS, "Swap screens").takeIf { bottom != null },
         ContextItem(ContextKind.MOVE_TOP_APP_DOWN, "Move $top to bottom screen"),

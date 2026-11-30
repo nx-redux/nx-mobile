@@ -22,7 +22,8 @@ import java.lang.ref.WeakReference
  * one when another app's task leaves a display. This invisible activity, in a task of its own on that display, starts
  * the app over itself; when it shows again (the app finished, went to the back or crashed) the app has left the top
  * screen: [onChange] brings the menu's top screen back, and it closes. A newer host closes the older one. Which app
- * is on top and which was last opened on the bottom ([topApp], [bottomApp]) live in the companion, not in a host.
+ * is on top and which was last opened on the bottom ([topApp], [bottomApp]) live in the companion, not in a host; the
+ * bottom app is kept while the top is free, and forgotten only when the top screen itself goes ([release]).
  * Something else covering the host (a home on that display) is not seen this way: [recheck], [release] and [reclaim]
  * are the other ways back. An app the top screen has let go of (cleared by [reclaim], displaced by a newer [start],
  * gone to the back by itself) is never left in front there: a [TopScreenCover] goes in front of it, and a later host
@@ -139,18 +140,18 @@ class TopScreenHost : Activity() {
 
         /**
          * An app opened on the top screen is there: from [start] until its host shows again. Main thread only. Letting go
-         * of it also forgets [topApp] and [bottomApp], whichever way it happens.
+         * of it also forgets [topApp], whichever way it happens; [bottomApp] stays, so it can be moved up.
          */
         var active = false
             private set(value) {
                 field = value
-                if (!value) held.freed()
+                if (!value) held.topFreed()
             }
 
         /** The app on the top screen while [active]: its id as [AndroidAppLauncher.launch] got it. */
         val topApp: String? get() = held.top
 
-        /** The app last opened on the bottom while another holds the top screen. */
+        /** The app last opened on the bottom while another held the top screen, or moved down from it. */
         val bottomApp: String? get() = held.bottom
 
         /** [id] was opened on the bottom screen: the menu hears of it ([onChange]). */
@@ -183,10 +184,14 @@ class TopScreenHost : Activity() {
             onChange()
         }
 
-        /** The top screen's display went away, or dual mode was turned off: no host waits any more. The caller re-syncs. */
+        /**
+         * The top screen's display went away, or dual mode was turned off: no host waits any more, and [bottomApp] is
+         * forgotten with it. The caller re-syncs.
+         */
         fun release(context: Context) {
             TopScreenCover.uncover(context)
             letGo(context)
+            held.letGo()
         }
 
         /** [active] ends and every host goes, covers untouched. False when nothing held the top screen. */

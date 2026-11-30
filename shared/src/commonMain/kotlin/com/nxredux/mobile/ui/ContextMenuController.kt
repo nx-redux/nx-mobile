@@ -130,10 +130,10 @@ internal interface ContextMenuHost {
     /** The tabs Layouts hides that have content, for MENU's hidden-tab items; empty while a hidden tab is pushed. */
     fun hiddenTabs(): List<MenuCategory> = emptyList()
 
-    /** The label of the app on the top screen, if any: the main menu's menus end with its actions ([topScreenItems]). */
+    /** The label of the app on the top screen, if any: the main menu's menus end with the actions on it and [bottomApp] ([topScreenItems]). */
     val topApp: String? get() = null
 
-    /** The label of the app on the bottom screen, if any. */
+    /** The label of the app last opened on the bottom screen, if any; kept while the top is free. */
     val bottomApp: String? get() = null
 
     /** Runs [action] on the apps, telling the player of an app that could not be opened. */

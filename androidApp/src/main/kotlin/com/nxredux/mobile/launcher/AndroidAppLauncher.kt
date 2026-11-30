@@ -157,22 +157,23 @@ class AndroidAppLauncher(private val activity: ComponentActivity, private val re
     /**
      * Carries out a main-menu [action] on the apps held on the two screens, in the order close, top, bottom. Returns the
      * label of the app that could not be opened (the rest of the action is dropped), else null; nothing happens when the
-     * top screen has let go of its apps.
+     * apps it needs are no longer held. With the top free the bottom app opens on [topDisplay], and only when that is
+     * another display than this activity's. An app moved down or swapped down is remembered as the bottom app.
      */
     fun topScreenAction(action: TopScreenAction): String? {
         val plan = actionPlan(action, TopScreenHost.topApp, TopScreenHost.bottomApp) ?: return null
-        // Read before the close: it forgets both.
-        val heldDisplay = TopScreenHost.heldDisplay
         val own = activity.currentDisplayId()
+        // Read before the close: it lets go of the held display.
+        val display = if (TopScreenHost.active) TopScreenHost.heldDisplay else topDisplay()?.takeIf { it != own } ?: return null
         if (plan.close) TopScreenHost.reclaim(activity)
         plan.toTop?.let { id ->
             val app = component(id)?.let(::appIntent)
-            if (app == null || pm.resolveActivity(app, 0) == null || !TopScreenHost.start(activity, app, id, heldDisplay, own)) return label(id) ?: "the app"
+            if (app == null || pm.resolveActivity(app, 0) == null || !TopScreenHost.start(activity, app, id, display, own)) return label(id) ?: "the app"
         }
         plan.toBottom?.let { id ->
             val app = component(id)?.let(::appIntent)
             if (app == null || !startOnOwn(app)) return label(id) ?: "the app"
-            if (action == TopScreenAction.SWAP) TopScreenHost.noteBottomApp(id)
+            TopScreenHost.noteBottomApp(id)
         }
         return null
     }

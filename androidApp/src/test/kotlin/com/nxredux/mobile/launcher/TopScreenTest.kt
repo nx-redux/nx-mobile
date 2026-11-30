@@ -46,12 +46,26 @@ class TopScreenTest {
 
     @Test fun outsideDualModeAHeldFlagChangesNothing() = assertEquals(LaunchRoute.USUAL, launchRoute(top = null, own = 0, held = true, isTopApp = false))
 
-    @Test fun theBottomAppIsForgottenWhenTheTopFrees() {
+    @Test fun theBottomAppOutlivesAFreedTop() {
         val apps = HeldApps()
         apps.topOpened("video/a"); apps.bottomOpened("racer/a")
         assertEquals("video/a", apps.top); assertEquals("racer/a", apps.bottom)
-        apps.freed()
+        apps.topFreed()
+        assertNull(apps.top); assertEquals("racer/a", apps.bottom)
+    }
+
+    @Test fun lettingGoOfTheTopScreenForgetsBothApps() {
+        val apps = HeldApps()
+        apps.topOpened("video/a"); apps.bottomOpened("racer/a")
+        apps.letGo()
         assertNull(apps.top); assertNull(apps.bottom)
+    }
+
+    @Test fun aBottomAppMovedUpWhileTheTopIsFreeIsNoLongerTheBottomApp() {
+        val apps = HeldApps()
+        apps.bottomOpened("racer/a")
+        apps.topOpened("racer/a")
+        assertEquals("racer/a", apps.top); assertNull(apps.bottom)
     }
 
     @Test fun anAppMovedToTheTopIsNoLongerTheBottomApp() {
@@ -140,6 +154,11 @@ class TopScreenTest {
     @Test fun anActionWhoseAppsAreGoneDoesNothing() {
         assertNull(actionPlan(TopScreenAction.SWAP, "video/a", null))
         assertNull(actionPlan(TopScreenAction.BOTTOM_TO_TOP, "video/a", null))
-        for (a in TopScreenAction.entries) assertNull(actionPlan(a, null, "racer/a"))
+        for (a in TopScreenAction.entries) assertNull(actionPlan(a, null, null))
+    }
+
+    @Test fun withTheTopFreeOnlyTheBottomAppCanMove() {
+        assertEquals(ActionPlan(toTop = "racer/a", toBottom = null, close = false), actionPlan(TopScreenAction.BOTTOM_TO_TOP, null, "racer/a"))
+        for (a in listOf(TopScreenAction.SWAP, TopScreenAction.TOP_TO_BOTTOM, TopScreenAction.CLOSE)) assertNull(actionPlan(a, null, "racer/a"))
     }
 }

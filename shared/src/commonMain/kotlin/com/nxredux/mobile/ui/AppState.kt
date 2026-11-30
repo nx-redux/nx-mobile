@@ -645,8 +645,11 @@ class AppState(
     val skinDualMenu: StateFlow<Boolean> = _skinDualMenu.asStateFlow()
 
     private val _appOnTop = MutableStateFlow(false)
-    /** An app holds the top screen: the main menu shows the button that opens its actions ([openTopScreenMenu]). */
+    /** An app holds the top screen. */
     val appOnTop: StateFlow<Boolean> = _appOnTop.asStateFlow()
+    private val _topScreenActions = MutableStateFlow(false)
+    /** The main menu has actions on the apps on the two screens: it shows the button that opens them ([openTopScreenMenu]). */
+    val topScreenActions: StateFlow<Boolean> = _topScreenActions.asStateFlow()
     private var topApp: String? = null
     private var bottomApp: String? = null
 
@@ -655,6 +658,7 @@ class AppState(
         topApp = top
         bottomApp = bottom
         _appOnTop.value = top != null
+        _topScreenActions.value = topScreenItems(top, bottom).isNotEmpty()
     }
 
     /** Runs [TopScreenAction] on the apps; set by the platform, which returns the label of an app it could not open. */

@@ -10598,7 +10598,33 @@ class AppStateTest {
                 ContextItem(ContextKind.MOVE_BOTTOM_APP_UP, "Move Racer to top screen"), ContextItem(ContextKind.CLOSE_TOP_APP, "Close Video")),
             topScreenItems("Video", "Racer"),
         )
-        assertEquals(emptyList(), topScreenItems(null, "Racer"))
+        assertEquals(emptyList(), topScreenItems(null, null))
+    }
+
+    @Test fun a_bottom_app_with_the_top_free_offers_only_its_move_up() =
+        assertEquals(listOf(ContextItem(ContextKind.MOVE_BOTTOM_APP_UP, "Move Racer to top screen")), topScreenItems(null, "Racer"))
+
+    @Test fun the_touch_button_moves_the_bottom_app_up_while_the_top_is_free() = runTest {
+        val state = hiddenTabsState(MenuCategory.CONSOLES, data = FakeUserData(recents = listOf(Recent(tetris))))
+        val ran = mutableListOf<TopScreenAction>()
+        state.topScreenAction = { ran += it; null }
+        assertFalse(state.topScreenActions.value)
+        state.onScreenApps(null, "Racer")
+        assertTrue(state.topScreenActions.value)
+        assertFalse(state.appOnTop.value)
+        assertTrue(state.openTopScreenMenu())
+        assertEquals(listOf(ContextKind.MOVE_BOTTOM_APP_UP), menuKinds(state))
+        state.onButton(NxButton.A)
+        assertEquals(listOf(TopScreenAction.BOTTOM_TO_TOP), ran)
+        state.onScreenApps(null, null)
+        assertFalse(state.topScreenActions.value)
+    }
+
+    @Test fun a_bottom_app_with_the_top_free_ends_the_main_menus_menu() = runTest {
+        val state = hiddenTabsState(MenuCategory.CONSOLES, data = FakeUserData(recents = listOf(Recent(tetris))))
+        state.onScreenApps(null, "Racer")
+        state.select(0); state.onButton(NxButton.MENU)
+        assertEquals(listOf(ContextKind.PIN, ContextKind.OPEN_CONSOLES, ContextKind.MOVE_BOTTOM_APP_UP), menuKinds(state))
     }
 
     @Test fun each_action_kind_runs_its_action() = runTest {

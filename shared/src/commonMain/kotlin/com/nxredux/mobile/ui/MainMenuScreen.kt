@@ -112,7 +112,7 @@ fun MainMenuScreen(
     controllerArt: Boolean = false,       // a List or Carousel Consoles tab: Layouts → Consoles background is Controller
     canSearch: Boolean = false,           // the library has games: the Search icon
     onKidsLock: (() -> Unit)? = null,     // Kids Mode while games are open: the lock icon after Search (the PIN, for a parent)
-    onTopScreen: (() -> Unit)? = null,    // an app holds the top screen: the floating button that opens its actions
+    onTopScreen: (() -> Unit)? = null,    // there are actions on the apps on the two screens: the floating button that opens them
     canNetplay: () -> Boolean = { false },   // Home: the selected game has Netplay here (Y opens its sheet): its hint beside the tabs
     onTabMenu: (() -> Unit)? = null,      // a long press on the tab row or the single-tab title: the hidden-tab menu
     tabMenu: Boolean = false,             // a hidden tab can be opened from MENU: every row's MENU offers Options, every Home row takes a long press
@@ -521,7 +521,7 @@ private const val GRID_TITLE_LINES = 2
 /** How much of the bottom tab row's empty top the page above takes: the gap over the tab words, less this. */
 private val TAB_ROW_PULL = 8.dp
 
-/** Floats over the main menu while an app holds the top screen: a tap opens the actions on it. */
+/** Floats over the main menu while there are actions on the apps on the two screens: a tap opens them. */
 @Composable
 private fun TopScreenButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
