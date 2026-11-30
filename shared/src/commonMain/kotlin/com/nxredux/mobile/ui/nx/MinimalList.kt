@@ -6,6 +6,7 @@ import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -279,6 +280,7 @@ internal fun MinimalScreen(
                 val t = rise.value - MINIMAL_RISE_DELAY_MS - MINIMAL_RISE_STAGGER_MS * k.coerceIn(0, MINIMAL_RISE_STAGGERED)
                 EaseOutCubic.transform((t / MINIMAL_RISE_MS).coerceIn(0f, 1f))
             },
+            settled = { morph.value >= 1f && rise.value >= MINIMAL_RISE_END },
         )
     }
     // The body between [top] and the hint bar, in this box: the band the names show in (to the box's bottom: [toBoxBottom]).
@@ -317,7 +319,7 @@ internal fun MinimalScreen(
 }
 
 /** How the names show while a page opens or comes in: the others' and the selection's share of alpha, and name [rise]'s (k from the top) way in. */
-private class MinimalMotion(val others: () -> Float, val selection: () -> Float, val rise: (k: Int) -> Float)
+private class MinimalMotion(val others: () -> Float, val selection: () -> Float, val rise: (k: Int) -> Float, val settled: () -> Boolean)
 
 /**
  * The names' text at one row width and style, built only for the names that come into view (cached): a list of
@@ -391,6 +393,11 @@ private fun MinimalNames(
     val dragPos = remember(pos) { mutableFloatStateOf(Float.NaN) }
     val at = rememberShownPosition(pos, dragPos)
     val taps = rememberItemTaps(selection, count, onSelect, onOpen, onLongPress, onSwipeSelect)
+    // The selected name slides when it is cut, only once the page has come in and the list is still: a moving list or a
+    // morph's flight keeps the plain ellipsis.
+    val slides by remember(pos, dragPos, motion, page) {
+        derivedStateOf { motion.settled() && !pos.isRunning && dragPos.floatValue.isNaN() && page?.live?.value != false }
+    }
     // The solid fill and the tags blend by the shown position ([fill]) over the names it is between ([near]), so nothing
     // switches mid-move.
     val near by remember(count) { derivedStateOf { floor(at()).toInt().coerceIn(0, count - 1)..ceil(at()).toInt().coerceIn(0, count - 1) } }
@@ -512,7 +519,7 @@ private fun MinimalNames(
                 }.orEmpty()
                 // The outline, fading out as the solid name fades in over it.
                 Box(Modifier.graphicsLayer { alpha = 1f - fill(i); compositingStrategy = CompositingStrategy.ModulateAlpha }) {
-                    MinimalName(text, outline, nameW, badge)
+                    MinimalName(text, outline, nameW, badge, slide = false)
                 }
                 if (lit || i in near) {
                     // The selected name as drawn (its own box, at the text's left): where B's morph lands and where a folder's
@@ -524,7 +531,9 @@ private fun MinimalNames(
                                 if (page?.live?.value == true) morphPlace(c).let { (at, s) -> page.morph.name = MorphText(row.label, at, c.size.width.toFloat(), s, solid) }
                             } else Modifier),
                     ) {
-                        MinimalName(text, solid, nameW, badge)
+                        // Slid whole, the tag after the name's end: the cut text keeps its ellipsis only while still.
+                        val slide = lit && slides
+                        MinimalName(if (slide) minimalText(row.label, tag) else text, solid, nameW, badge, slide)
                     }
                 }
             }
@@ -553,13 +562,16 @@ private fun minimalText(label: String, tag: String?): AnnotatedString = buildAnn
     tag?.let { append(" "); appendInlineContent(MINIMAL_TAG_INLINE, it) }
 }
 
-/** One name (with its tag's [inline] content) on one line at most [width] wide, an ellipsis where it is cut. */
+/**
+ * One name (with its tag's [inline] content) on one line at most [width] wide, an ellipsis where it is cut; with [slide]
+ * the line is not cut but slides sideways in a loop, as a List's selected row does.
+ */
 @Composable
-private fun MinimalName(text: AnnotatedString, style: TextStyle, width: Dp, inline: Map<String, InlineTextContent>) {
+private fun MinimalName(text: AnnotatedString, style: TextStyle, width: Dp, inline: Map<String, InlineTextContent>, slide: Boolean) {
     // Unbounded: its line runs a little taller than the rows' pitch, and a height limit would clip it.
     Text(
-        text, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, inlineContent = inline,
-        modifier = Modifier.widthIn(max = width).wrapContentHeight(Alignment.Top, unbounded = true),
+        text, style = style, maxLines = 1, softWrap = !slide, overflow = if (slide) TextOverflow.Clip else TextOverflow.Ellipsis, inlineContent = inline,
+        modifier = Modifier.widthIn(max = width).wrapContentHeight(Alignment.Top, unbounded = true).let { if (slide) it.basicMarquee() else it },
     )
 }
 
