@@ -17,12 +17,12 @@ class HomeWideBoardTest {
     // w 728, topY 2 + 18 + 8 = 28. Continue and the games keep the body, 261 − 28 − 8 = 225: the games one inline
     // column 0.4 · (728 − 14) = 285.6 wide, stacked (225 − 14) / 2 = 105.5 tall; Continue the other 0.6, 428.4, the
     // column at 38 + 428.4 + 14 = 480.4. No row games, so the 6 tools sit in 2 rows of 3 (perRow = 3, pinW = 233.33,
-    // pinH = 91.2, toolH = max(91.2 · 0.58, 56) = 56) from 28 + 225 + 14 = 267.
+    // pinH = 136.8, toolH = max(136.8 · 0.58, 56) = 56) from 28 + 225 + 14 = 267.
     @Test fun twoGamesStackInOneDoubleWideColumn() {
         val b = homeBoard(flip, 1, tools = 6, games = 2)
         assertEquals(HomeToolMode.WIDE, b.mode)
         assertEquals(2, b.inlineGames); assertEquals(0, b.rowGames)
-        val th = 91.2f
+        val th = 136.8f
         near(28f, b.topY, "topY"); near(225f, b.topH, "topH"); near(233.33f, b.toolW, "toolW"); near(th, b.toolH, "toolH")
         assertEquals(listOf(HomeTopKind.CONTINUE, HomeTopKind.GAME, HomeTopKind.GAME), b.top.map { it.kind })
         val c = tiles(b, HomeTopKind.CONTINUE).single()
@@ -95,12 +95,12 @@ class HomeWideBoardTest {
     @Test fun threeGamesPutTwoInlineOneInRowsAndToolsAfter() {
         val b = homeBoard(flip, 1, tools = 6, games = 3)
         assertEquals(HomeToolMode.WIDE, b.mode); assertEquals(2, b.inlineGames); assertEquals(1, b.rowGames)
-        near(225f, b.topH, "topH"); near(91.2f, b.toolH, "toolH")
-        assertEquals(3, b.perRow); near(233.33f, b.pinW, "pinW"); near(91.2f, b.pinH, "pinH")
+        near(225f, b.topH, "topH"); near(136.8f, b.toolH, "toolH")
+        assertEquals(3, b.perRow); near(233.33f, b.pinW, "pinW"); near(136.8f, b.pinH, "pinH")
         near(267f, b.tilesY, "tilesY"); assertTrue(b.tilesY >= 261f, "a scroll away")
         val g = tiles(b, HomeTopKind.GAME)
         assertEquals(2, g.size); for (r in g) { near(285.6f, r.w, "game w"); near(105.5f, r.h, "game h") }
-        near(267f + 91.2f + 14f, b.toolTiles.first().y, "tools a gap under row games")
+        near(267f + 136.8f + 14f, b.toolTiles.first().y, "tools a gap under row games")
         near(38f, b.toolTiles.first().x, "tools left")
         near(428.4f, tiles(b, HomeTopKind.CONTINUE).single().w, "continue w")
     }

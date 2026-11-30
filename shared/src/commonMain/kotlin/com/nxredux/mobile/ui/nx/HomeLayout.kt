@@ -327,7 +327,7 @@ internal fun homeBoard(
     // Landscape SPS3 and COLUMN: up to 2 games inline in the top section, the rest row games.
     val inline = if (!f.portrait && mode != HomeToolMode.UNDER) min(games.coerceAtLeast(0), HOME_INLINE_MAX) else 0
     val rowGames = games.coerceAtLeast(0) - inline
-    val pinH = if (f.portrait) shapeH * HOME_PORTRAIT_PIN_TALL else shapeH
+    val pinH = homeRowH(f, if (f.portrait) shapeH * HOME_PORTRAIT_PIN_TALL else shapeH)
     // Every face's top section is the body (to its cap): row games, pinned tools and shelves start below it, on the next screen.
     val cap = (if (mode == HomeToolMode.UNDER) w / 1.5f else (w - gap) / 2 / HOME_HALF_SHAPE) + homeTitleRoom(f) + freed
     val topH = when {
@@ -413,6 +413,18 @@ private fun homeBands(
  */
 internal const val HOME_PORTRAIT_PIN_TALL = 1.5f
 
+/**
+ * The row tiles (row games, pinned tools, shelves) are this many times their shape tall: room over the badge, name and
+ * lines anchored at the tile's bottom for the art. The top section (Continue, the inline games) keeps its own height.
+ */
+private const val HOME_ROW_TALL = 1.5f
+
+/**
+ * A row tile's height on [f] for a [shape] that tall: [HOME_ROW_TALL] times it, at most the page's visible band (the
+ * body less its margin) less the ring room above and below, so a selected row always shows whole.
+ */
+private fun homeRowH(f: HomeFrame, shape: Float): Float = min(shape * HOME_ROW_TALL, max(0f, f.h - HOME_PAGE_MARGIN - 2 * RING_ROOM))
+
 /** The inline games' column's share of the page's width ([homeInlineColumn]); Continue takes the rest. */
 private const val HOME_INLINE_SHARE = 0.4f
 /** The most pinned games a landscape face draws in its top section (stacked); the rest are row games. */
@@ -456,7 +468,7 @@ private fun homeBoardWide(f: HomeFrame, stripLines: Int, freed: Float, tools: In
     val (tw, perRow, pinW) = homeColumnGrid(w, gap, 6)
     val shapeH = min(tw, max(tw * 3 / 4, (homeShownH(f) - pageFixed(gap)) * LAND_ROW_SHARE))
     val topH = max(0f, f.h - topY - HOME_PAGE_MARGIN)   // Continue's: the whole body, the row games, tools and shelves below it
-    val pinH = shapeH
+    val pinH = homeRowH(f, shapeH)
     val col = homeInlineColumn(inline, topH, w, gap)
     val top = homeTopTiles(gutter, topY, HomeRect(0f, 0f, col.contW, topH), col)
     val toolCount = tools.coerceAtLeast(0)
@@ -516,7 +528,7 @@ private fun homeBoardLarge(f: HomeFrame, stripLines: Int, freed: Float, tools: I
     val col = homeInlineColumn(inline, topH, w, gap)
     val top = homeTopTiles(gutter, topY, HomeRect(0f, 0f, col.contW, topH), col)
     val pinW = (w - (HOME_LARGE_PIN_COLS - 1) * gap) / HOME_LARGE_PIN_COLS
-    val pinH = pinW * 9 / 16
+    val pinH = homeRowH(f, pinW * 9 / 16)
     val rowGames = games.coerceAtLeast(0) - inline
     val toolCount = tools.coerceAtLeast(0)
     val toolW = max(0f, pinW)

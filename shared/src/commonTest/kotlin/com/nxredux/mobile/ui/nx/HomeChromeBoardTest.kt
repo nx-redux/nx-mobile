@@ -77,10 +77,10 @@ class HomeChromeBoardTest {
         near(304f, continueOf(shown).h, "shown: continue h")
         val b = homeBoard(chrome(land, title = false), 1, tools = 7, games = 4)
         assertEquals(HomeToolMode.SPS3, b.mode)
-        near(b.pinW, b.toolW, "toolW"); near(109f, b.toolH, "toolH"); near(348f, b.topH, "topH")
-        near(109f, b.pinH, "pinH"); near(348f, continueOf(b).h, "continue h: the whole body")
+        near(b.pinW, b.toolW, "toolW"); near(163.5f, b.toolH, "toolH"); near(348f, b.topH, "topH")
+        near(163.5f, b.pinH, "pinH"); near(348f, continueOf(b).h, "continue h: the whole body")
         assertEquals(7, b.toolTiles.size)
-        val toolsY = 28f + 348f + 14f + 109f + 14f
+        val toolsY = 28f + 348f + 14f + 163.5f + 14f
         b.toolTiles.forEachIndexed { i, r ->
             near(38f + (i % 3) * (b.pinW + 14f), r.x, "tile $i x")
             near(toolsY + (i / 3) * (b.toolH + 14f), r.y, "tile $i y")
@@ -132,7 +132,7 @@ class HomeChromeBoardTest {
     @Test fun underTakesTheHeightOnly() {
         val tall = HomeFrame(360f, 423f, false)
         val b = homeBoard(chrome(tall, title = false), 2, tools = 7, games = 4)
-        assertEquals(HomeToolMode.UNDER, b.mode); near(135f, b.toolW, "toolW"); near(101.25f, b.toolH, "toolH")
+        assertEquals(HomeToolMode.UNDER, b.mode); near(135f, b.toolW, "toolW"); near(151.88f, b.toolH, "toolH")
         near(233.33f, b.topH, "topH"); near(233.33f, continueOf(b).h, "continue h")
         assertEquals(7, b.toolTiles.size)
     }
