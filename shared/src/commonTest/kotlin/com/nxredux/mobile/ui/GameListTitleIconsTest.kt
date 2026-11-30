@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.shared.res.Res
+import com.nxredux.mobile.shared.res.menu_icon_achievements
+import com.nxredux.mobile.shared.res.nav_icon_info
 import com.nxredux.mobile.ui.nx.LauncherChrome
 import com.nxredux.mobile.ui.nx.NxButton
 import kotlin.test.Test
@@ -45,5 +48,17 @@ class GameListTitleIconsTest {
         assertEquals(listOf("Layout"), gameListTitleIcons(withBar, emptyList(), {}, recentIcon = false, touch = false, touchscreen = true, onLayout = {}).map { it.description })
         // No touchscreen: no icons (SELECT, START and Layouts stand in).
         assertEquals(emptyList(), gameListTitleIcons(withBar, emptyList(), {}, recentIcon = true, touch = false, touchscreen = false, onSearch = {}, onLayout = {}).map { it.description })
+    }
+
+    // The panel's icon is the info icon named Details on one screen, the trophy named Achievements on two.
+    @Test fun thePanelsIconFollowsItsName() {
+        for ((dual, art) in listOf(false to Res.drawable.nav_icon_info, true to Res.drawable.menu_icon_achievements)) {
+            val icon = gameListTitleIcons(
+                LauncherChrome(), emptyList(), {}, recentIcon = false, touch = false, touchscreen = true,
+                onAchievements = {}, panelLabel = panelLabel(dual),
+            ).single()
+            assertEquals(panelLabel(dual), icon.description)
+            assertEquals(art, icon.art)
+        }
     }
 }

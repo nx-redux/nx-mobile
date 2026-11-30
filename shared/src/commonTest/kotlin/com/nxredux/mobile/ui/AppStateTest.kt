@@ -5981,7 +5981,7 @@ class AppStateTest {
         assertEquals(listOf("Page title", "Button hints"), page(SettingsSection.LAYOUT_TITLE_HINTS))
         assertEquals(listOf("Layout"), page(SettingsSection.LAYOUT_SWITCHER))
         settings.gameListStyle = MenuStyle.LIST
-        assertEquals(listOf("List art", "Backdrop art", "Layout options", "Layout"), page(SettingsSection.LAYOUT_GAME_LISTS).filter { it != "Achievements panel" })
+        assertEquals(listOf("List art", "Backdrop art", "Layout options", "Layout"), page(SettingsSection.LAYOUT_GAME_LISTS).filter { it != "Details panel" })
         settings.gameListStyle = MenuStyle.BACKDROP
         assertEquals(
             listOf("Backdrop art", "Layout options", "Alignment", "Layout", "Orientation"),
@@ -6218,7 +6218,7 @@ class AppStateTest {
         settings.gameListStyle = MenuStyle.LIST
         state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
         val page = assertIs<Screen.Settings>(state.screen.value)
-        assertEquals(listOf("List art", "Backdrop art", "Layout options", "Layout"), page.rows.map { it.label }.filter { it != "Achievements panel" })
+        assertEquals(listOf("List art", "Backdrop art", "Layout options", "Layout"), page.rows.map { it.label }.filter { it != "Details panel" })
         assertEquals(LayoutShot.Games(MenuStyle.LIST), page.shot)
     }
 
@@ -7899,7 +7899,7 @@ class AppStateTest {
         val settings = f.state.settings
         f.state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
         val labels = assertIs<Screen.Settings>(f.state.screen.value).rows.map { it.label }
-        assertTrue("Layout options" in labels && "Achievements panel" in labels)
+        assertTrue("Layout options" in labels && "Details panel" in labels)
         f.state.selectLayoutsRow(SettingsKind.LAYOUT_OPTIONS); f.state.onButton(NxButton.A)
         assertFalse(settings.gameListLayoutOptions)
         f.state.selectLayoutsRow(SettingsKind.ACHIEVEMENTS_PANEL); f.state.padStep(NxButton.RIGHT)

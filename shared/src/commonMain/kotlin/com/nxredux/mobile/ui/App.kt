@@ -742,8 +742,6 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val allInfo by state.gameInfo.collectAsState()
     val signedIn = state.hasAchievements
     val panelShown = state.settings.gameListAchievementsPanel
-    // X's name follows Layouts → Game info ([panelLabel]).
-    val detailsFirst = remember(s) { !state.settings.menuInfoAchievements }
     val hasDetails = { path: String? -> path != null && panelDetailsShown(storedMeta[path], dual)?.isEmpty == false }
     val icons = gameListIcons(s.source, s.isTab, state.canSearch, state.settings.gameListLayoutOptions)
     val layoutChoices = GameListLayouts.choices(dual)
@@ -756,7 +754,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             gameListTrophy(gameListTrophyAvailable(panelOffered(signedIn, hasDetails(path), dual, current()?.system?.android == true, info), panelShown), dual, info)
         }
     }
-    val panelName: () -> String = { current()?.game?.path.let { panelLabel(detailsFirst, hasDetails(it), hasRaSet(it?.let { p -> allInfo[p] })) } }
+    val panelName: () -> String = { panelLabel(dual) }
     // The Games tab: the main menu's bottom row with the tab's hints at its right (as many as the main menu fits).
     val bar = s.tabBar
     val kidsOpen = state.kidsModeState.collectAsState().value is KidsMode.Open   // a Kids play window: the lock icon, as the menu's
@@ -796,7 +794,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             onSearch = (if (s.isTab) state::openSearch else state::openListSearch).takeIf { icons.search },
             onLayout = state::toggleLayoutMenu.takeIf { icons.layout }, layoutOpen = s.layoutMenu != null,
             layoutGlyph = layoutChoices[layoutInUse].glyph.takeIf { icons.layout },
-            // Layouts → Achievements panel Hide: no icon or hint (X and the game's menu still open it).
+            // Layouts → Details panel Hide: no icon or hint (X and the game's menu still open it).
             onAchievements = state::toggleRaPanel.takeIf { trophy }, achievementsOpen = raPanel != null, panelLabel = panelName,
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
             jumpHint = s.isTab, tabRow = tabRow,

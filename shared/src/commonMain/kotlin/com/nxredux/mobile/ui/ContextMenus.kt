@@ -97,10 +97,13 @@ object ContextMenus {
     private val fromStartItem = ContextItem(ContextKind.PLAY_FROM_START, "Play from start")
     private val resumeItem = ContextItem(ContextKind.RESUME, "Resume")
 
-    /** [items] with the achievements panel's row among the set-up rows: before the list's own source row, which stays last. */
-    fun withAchievements(items: List<ContextItem>): List<ContextItem> {
+    /**
+     * [items] with the Details panel's row, named [label] ([panelLabel]), among the set-up rows: before the list's own
+     * source row, which stays last.
+     */
+    fun withPanel(items: List<ContextItem>, label: String): List<ContextItem> {
         val source = items.indexOfFirst { it.kind.group == ContextGroup.SOURCE }.takeIf { it >= 0 } ?: items.size
-        return items.take(source) + ContextItem(ContextKind.ACHIEVEMENTS, "Achievements") + items.drop(source)
+        return items.take(source) + ContextItem(ContextKind.ACHIEVEMENTS, label) + items.drop(source)
     }
 
     /** A game with a save state leads its menu with what A does not: Play from start, or Resume while A starts fresh. */

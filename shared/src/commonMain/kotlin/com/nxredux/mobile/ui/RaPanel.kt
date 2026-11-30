@@ -98,12 +98,10 @@ internal fun panelShownTab(p: RaPanel): PanelTab {
 }
 
 /**
- * The panel's name on X's hint and the trophy icon: what it opens on ([gameInfoLabel]). Details where the game has them
- * and they lead or it has no achievements; else Achievements (a game without details opens on its achievements or
- * their message).
+ * The panel's name on X's hint, its top icon and the game's menu row: Details, or on two screens ([dual]), where it
+ * holds the achievements alone, Achievements.
  */
-internal fun panelLabel(detailsFirst: Boolean, hasDetails: Boolean, hasAchievements: Boolean): String =
-    gameInfoLabel(!(hasDetails && (detailsFirst || !hasAchievements)))
+internal fun panelLabel(dual: Boolean): String = gameInfoLabel(dual)
 
 /**
  * Whether a game list offers the panel on a game: never for an [android] game; else one screen, for achievements to

@@ -96,13 +96,11 @@ class RaPanelTest {
     }
 
     @Test
-    fun theHintNamesWhatLeads() {
-        assertEquals("Achievements", panelLabel(detailsFirst = false, hasDetails = true, hasAchievements = true))
-        assertEquals("Details", panelLabel(detailsFirst = true, hasDetails = true, hasAchievements = true))
-        assertEquals("Details", panelLabel(detailsFirst = false, hasDetails = true, hasAchievements = false))
-        assertEquals("Achievements", panelLabel(detailsFirst = true, hasDetails = false, hasAchievements = true))
-        assertEquals("Achievements", panelLabel(detailsFirst = true, hasDetails = false, hasAchievements = false))
-        assertEquals("Achievements", panelLabel(detailsFirst = false, hasDetails = false, hasAchievements = false))
+    fun theXHintAndIconNameThePanel() {
+        assertEquals("Details", panelLabel(dual = false))
+        assertEquals("Achievements", panelLabel(dual = true))
+        val hints = gameListHints(true, achievements = true, netplay = false, canOpen = true, resume = false, openLabel = "Open", jump = false, panelLabel = panelLabel(dual = false))
+        assertEquals("Details", hints.first { it.button == NxButton.X }.label)
     }
 
     private fun rows(n: Int) = RaPanelContent.Game("h", List(n) { game.achievements[0].copy(id = it) }, emptyMap())

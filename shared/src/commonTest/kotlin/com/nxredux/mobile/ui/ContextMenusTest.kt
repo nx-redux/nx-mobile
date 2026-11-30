@@ -330,19 +330,21 @@ class ContextMenusTest {
         )
     }
 
-    @Test fun achievements_join_the_set_up_rows_before_the_source_row() {
+    @Test fun the_panel_row_joins_the_set_up_rows_before_the_source_row() {
         val gb = entry("GB", file = "Tetris.gb")
-        val recent = ContextMenus.withAchievements(ContextMenus.itemsFor(ListSource.Recent, gb, false))
+        val recent = ContextMenus.withPanel(ContextMenus.itemsFor(ListSource.Recent, gb, false), "Details")
         assertEquals(listOf(ContextKind.ACHIEVEMENTS, ContextKind.REMOVE_RECENT), recent.map { it.kind })
+        assertEquals("Details", recent.first().label)
         assertEquals(setOf(1), dividerBefore(recent))
-        val collection = ContextMenus.withAchievements(ContextMenus.itemsFor(ListSource.Collection("RPGs"), gb, false))
+        val collection = ContextMenus.withPanel(ContextMenus.itemsFor(ListSource.Collection("RPGs"), gb, false), "Achievements")
         assertEquals(
             listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.ACHIEVEMENTS, ContextKind.REMOVE_FROM_COLLECTION),
             collection.map { it.kind },
         )
+        assertEquals("Achievements", collection[5].label)
         assertEquals(setOf(4, 6), dividerBefore(collection))
         // No source row: last.
-        assertEquals(ContextKind.ACHIEVEMENTS, ContextMenus.withAchievements(ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false)).last().kind)
+        assertEquals(ContextKind.ACHIEVEMENTS, ContextMenus.withPanel(ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false), "Details").last().kind)
     }
 
     @Test fun dividers_sit_between_groups_only() {

@@ -109,8 +109,11 @@ internal interface ContextMenuHost {
     /** Y Netplay is not in the hint bar (hidden alone or with the bar): a game's menu leads with Netplay. */
     val netplayInMenu: Boolean get() = false
 
-    /** Layouts hides the game lists' achievements panel icon and hint, and the panel opens on [entry]: its menu offers it. */
+    /** Layouts hides the game lists' Details panel icon and hint, and the panel opens on [entry]: its menu offers it. */
     fun achievementsInMenu(entry: Listed): Boolean = false
+
+    /** The panel's name on its menu row ([panelLabel]). */
+    val panelName: String get() = gameInfoLabel(true)
 
     /** Opens the achievements panel on the game list's highlighted game. */
     fun openAchievements() {}
@@ -302,8 +305,8 @@ internal class ContextMenuController(
             s.source, e, pinned = pinned(e), art = host.artMenu(e), netplay = host.netplayOffered(e),
             canResume = canResume, netplayLeads = host.netplayInMenu, aResumes = host.aResumes,
         )
-        // The achievements panel while Layouts hides its icon and hint.
-        val own = (if (host.achievementsInMenu(e)) ContextMenus.withAchievements(items) else items)
+        // The Details panel while Layouts hides its icon and hint.
+        val own = (if (host.achievementsInMenu(e)) ContextMenus.withPanel(items, host.panelName) else items)
             .let { if (host.kidsRestricted) ContextMenus.kidsPlayItems(it) else it }
         // The Games tab is the main menu: the hidden tabs after the game's items, as a main menu row's ([mainMenuItems]).
         val all = if (s.isTab) own + mainMenuItems(pushed = s.tabBar?.pushed == true) else own
