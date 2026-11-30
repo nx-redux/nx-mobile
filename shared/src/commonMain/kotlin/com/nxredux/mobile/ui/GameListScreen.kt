@@ -315,8 +315,8 @@ internal fun GameListFrame(
                     val lh = homeStripLineH(frame)
                     val pitch = homeStripPitch(frame)
                     val next = onAchievements != null
-                    val block = (if (next) 2 else 1) * pitch + lh
-                    val height = maxOf(MENU_TAB_ROW_HEIGHT.value, block + 2 * HOME_GRID_HEADER_PAD)
+                    val block = gameListHeaderBlock(frame, next)
+                    val height = gameListHeaderHeight(frame, next)
                     headerExtraTop = height - MENU_TAB_ROW_HEIGHT.value
                     val size = (HOME_STRIP_TYPE.sp * k).sp
                     val titleStyle = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = (HOME_STRIP_TYPE.lineH * k).sp, color = LocalNxColors.current.listText)
@@ -552,6 +552,13 @@ internal fun gameListTopStats(style: MenuStyle, titleShown: Boolean, extraInfo: 
         MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.GRID -> true
         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> false
     }
+
+/** A game list's header lines on [f], dp from the title's top to the last line's bottom: the facts', and the next goal's with [next]. */
+internal fun gameListHeaderBlock(f: HomeFrame, next: Boolean): Float = (if (next) 2 else 1) * homeStripPitch(f) + homeStripLineH(f)
+
+/** A game list's header's height on [f] ([gameListTopStats]): its lines ([gameListHeaderBlock]), never under the icons' row. */
+internal fun gameListHeaderHeight(f: HomeFrame, next: Boolean): Float =
+    maxOf(MENU_TAB_ROW_HEIGHT.value, gameListHeaderBlock(f, next) + 2 * HOME_GRID_HEADER_PAD)
 
 /**
  * The title's line box top, dp from the top of a game list's two-line header ([gameListTopStats]), [height] tall: the

@@ -213,6 +213,7 @@ fun MainMenuScreen(
                         MenuStyle.LIST -> HomeListScreen(
                             rows, selection, homeView.strip, onSelect, onOpen, onLongPress, onHint,
                             Modifier.weight(1f), tabMenu = tabMenu, iconsRoom = topRoom.pad, iconsWidth = iconsWidth,
+                            bottomRows = mainMenuListBottomRows(shown.tabRow),
                         )
                         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
                             val carousel = @Composable { m: Modifier ->
@@ -333,7 +334,7 @@ fun MainMenuScreen(
                         MainListBody(
                             listRows, selection, topRoom.pad,
                             onSelect, onOpen, onLongPress, Modifier.weight(1f),
-                            bottomRows = if (shown.tabRow) 0f else MENU_LIST_BOTTOM_ROWS,   // the tab row hidden: half a row off the bottom edge
+                            bottomRows = mainMenuListBottomRows(shown.tabRow),   // the tab row hidden: half a row off the bottom edge
                         )
                     }
                 }
@@ -417,6 +418,9 @@ private const val SMOOTH_FADE_STOPS = 20
 
 /** The room a main menu tab's List keeps under its last row while the tab row is hidden, in row pitches (as List Home's). */
 internal const val MENU_LIST_BOTTOM_ROWS = 0.5f
+
+/** The room a main menu List (Home's or another tab's) keeps under its last row, in row pitches: none over the [tabRow]. */
+internal fun mainMenuListBottomRows(tabRow: Boolean): Float = if (tabRow) 0f else MENU_LIST_BOTTOM_ROWS
 
 /**
  * How far a main menu Carousel's row moves down so it centres on its page ([pageHeightPx]) rather than its body
