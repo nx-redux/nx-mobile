@@ -98,6 +98,44 @@ Device checks still owed:
 - [ ] Fold cover display and the menu skin's two glasses (small top): details and stats fit without clipping; the stats shelf hides cleanly when too short. (AYANEO 2026-11-22: not offered, the built-in controller hides the menu skin; needs the Fold.)
 - [ ] Thor / Duo (both screens touch): top-screen taps act once, never move focus.
 
+## Dual screen: an app on each screen
+
+Passed on the Nova by adb (2026-11-30, hardware Home injected with sendevent): a second app opens on the bottom
+(a music app under a video app, a game app under another video app); Home from it keeps the top app and its video
+keeps playing; Home on the shown menu clears the top; Swap, Move to bottom, Move to top and Close; a cleared app is stopped under the cover, not
+in picture-in-picture, and its sound pauses; keys still drive the menu after a clear; the touch button lists the actions,
+waits while Search is open; sleep and wake keeps the top app, Home then clears it; an app moved to the bottom leaves
+the backdrop on top and can be moved back up from the button while the top is free. Games: a one-screen game (GB) runs on
+the bottom with the app kept on top; in-game Use top screen puts the picture on top with the app hidden under the cover
+and the game still focused; after Quit the app stays hidden; a DS game takes the top at launch and hides the app. By hand (2026-11-30): the
+video's sound stops when a DS game takes the top; Use top screen does not pause a game with pause when unfocused on.
+
+Decided (2026-11-30): the focus follows the app just opened, so Home does nothing while the top display has the
+focus (the system sends Home to the focused display, which has no home); touching the bottom screen gives it back.
+A secondary home cannot fix it: the Nova's top display takes none.
+
+Found, not fixed:
+
+- [ ] A game app quits when its task changes display (a second Swap lost it): the app's own doing; other apps moved fine.
+- [ ] NX updated or killed while an app is on top leaves that app live on top under the menu, with no Close action.
+  Opening and closing it again clears it.
+
+Device checks still owed (need hands on the device):
+
+- [ ] Sound after the last change (the top screen was detached when it was built): Move to bottom and Swap leave a
+  playing video playing; Close and Home on the shown menu still pause it.
+- [ ] Back out of the top app at its root (injected Back did not reach the video app or the music app on the top display): it
+  neither plays nor shows again; the pad still drives the menu.
+- [ ] Detach the top screen (top cleared with a bottom app in front; the same with a game in front; menu in front with an
+  app on top): no black screen on the bottom; re-attach works.
+- [ ] The top app picked from Recents moves to the bottom and the top frees; with the top cleared, an app opened from
+  Recents does not bring the cleared app back.
+- [ ] Second screen switched off with a cover and both apps open: nothing black left on top.
+- [ ] The touch button on a pushed hidden tab (opens the list); the actions from MENU on the controller.
+- [ ] Closing the top app pauses whichever app is playing, also one in the background on the bottom; an app displaced
+  from the top by another, or one that left by itself, is not paused.
+- [ ] Kids Mode Locked: a disallowed app is still sent back from either screen; the four actions as a kid.
+
 ## Controls editor: skin and overlay layouts
 
 Device checks still owed:

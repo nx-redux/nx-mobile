@@ -19,6 +19,7 @@ import android.util.DisplayMetrics
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.nxredux.mobile.ui.TopScreenAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -129,19 +130,54 @@ class AndroidAppLauncher(private val activity: ComponentActivity, private val re
     /**
      * In dual mode on the top screen ([launchRoute]): on this activity's display with the launch display named (an app
      * still on the other display moves here); on another display through a [TopScreenHost], falling back to the normal
-     * launch when that display takes no activity.
+     * launch when that display takes no activity. With another app already on the top screen, on this activity's display
+     * the same way, and remembered as the bottom app.
      */
     override fun launch(id: String): Boolean {
         val c = component(id) ?: return false
-        val app = launcherIntent().setComponent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        val app = appIntent(c)
         val top = topDisplay()
         val own = activity.currentDisplayId()
-        val route = launchRoute(top, own)
-        if (route == LaunchRoute.HOST && pm.resolveActivity(app, 0) != null && TopScreenHost.start(activity, app, top!!, own)) return true
-        return try {
-            activity.startActivity(app, if (route == LaunchRoute.USUAL) null else ActivityOptions.makeBasic().setLaunchDisplayId(own).toBundle())
-            true
-        } catch (e: ActivityNotFoundException) { false } catch (e: SecurityException) { false }
+        val route = launchRoute(top, own, held = TopScreenHost.active, isTopApp = id == TopScreenHost.topApp)
+        if (route == LaunchRoute.HOST && pm.resolveActivity(app, 0) != null && TopScreenHost.start(activity, app, id, top!!, own)) return true
+        if (!startOnOwn(app, usual = route == LaunchRoute.USUAL)) return false
+        if (route == LaunchRoute.BOTTOM) TopScreenHost.noteBottomApp(id)
+        return true
+    }
+
+    /** [app] on this activity's display (or wherever it opens, when [usual]); false when it cannot be started. */
+    private fun startOnOwn(app: Intent, usual: Boolean = false): Boolean = try {
+        activity.startActivity(app, if (usual) null else ActivityOptions.makeBasic().setLaunchDisplayId(activity.currentDisplayId()).toBundle())
+        true
+    } catch (e: ActivityNotFoundException) { false } catch (e: SecurityException) { false }
+
+    private fun appIntent(c: ComponentName) =
+        launcherIntent().setComponent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+
+    /**
+     * Carries out a main-menu [action] on the apps held on the two screens, in the order close, top, bottom. Returns the
+     * label of the app that could not be opened (the rest of the action is dropped), else null; nothing happens when the
+     * apps it needs are not held. With the top free the bottom app opens on [topDisplay] ([actionDisplay]); with no
+     * such display it could not be opened. An app moved down or swapped down is remembered as the bottom app; only a
+     * closed top app has its sound stopped ([ActionPlan.quiets]).
+     */
+    fun topScreenAction(action: TopScreenAction): String? {
+        val plan = actionPlan(action, TopScreenHost.topApp, TopScreenHost.bottomApp) ?: return null
+        val own = activity.currentDisplayId()
+        // Read before the close, which ends [TopScreenHost.active].
+        val display = actionDisplay(TopScreenHost.active, TopScreenHost.heldDisplay, topDisplay(), own)
+            ?: return plan.toTop?.let { label(it) ?: "the app" }
+        if (plan.close) TopScreenHost.reclaim(activity, quiet = plan.quiets)
+        plan.toTop?.let { id ->
+            val app = component(id)?.let(::appIntent)
+            if (app == null || pm.resolveActivity(app, 0) == null || !TopScreenHost.start(activity, app, id, display, own)) return label(id) ?: "the app"
+        }
+        plan.toBottom?.let { id ->
+            val app = component(id)?.let(::appIntent)
+            if (app == null || !startOnOwn(app)) return label(id) ?: "the app"
+            TopScreenHost.noteBottomApp(id)
+        }
+        return null
     }
 
     override fun isHome(): Boolean =

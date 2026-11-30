@@ -130,11 +130,14 @@ internal interface ContextMenuHost {
     /** The tabs Layouts hides that have content, for MENU's hidden-tab items; empty while a hidden tab is pushed. */
     fun hiddenTabs(): List<MenuCategory> = emptyList()
 
-    /** An app the player opened holds the top screen: the main menu's menus end with Use top screen ([takeTopScreen]). */
-    val appOnTop: Boolean get() = false
+    /** The label of the app on the top screen, if any: the main menu's menus end with the actions on it and [bottomApp] ([topScreenItems]). */
+    val topApp: String? get() = null
 
-    /** Takes the top screen back from the app there. */
-    fun takeTopScreen() {}
+    /** The label of the app last opened on the bottom screen, if any; kept while the top is free. */
+    val bottomApp: String? get() = null
+
+    /** Runs [action] on the apps, telling the player of an app that could not be opened. */
+    fun runTopScreenAction(action: TopScreenAction) {}
 
     /** Opens [category], a hidden tab, over the main menu. */
     fun openHiddenTab(category: MenuCategory) {}
@@ -258,9 +261,27 @@ internal class ContextMenuController(
         return true
     }
 
-    /** What every main menu menu ends with: the hidden tabs (none over a pushed tab), then Use top screen while an app holds it. */
+    /**
+     * Opens the actions on the apps alone, as the floating top-screen button does, over a pushed tab too; false with none,
+     * a menu already open, or search or the Layout dropdown open.
+     */
+    fun openTopScreenMenu(): Boolean {
+        val s = _screen.value
+        if (s.contextMenu != null) return false
+        when (s) {
+            is Screen.Systems -> if (s.search != null || s.layoutMenu != null) return false
+            is Screen.Games -> if (s.search != null || s.layoutMenu != null) return false
+            else -> Unit
+        }
+        val items = topScreenItems(host.topApp, host.bottomApp)
+        if (items.isEmpty()) return false
+        setMenu(ContextMenu(null, items, title = "Top screen"))
+        return true
+    }
+
+    /** What every main menu menu ends with: the hidden tabs (none over a pushed tab), then the actions on the apps holding the screens. */
     private fun mainMenuItems(pushed: Boolean): List<ContextItem> = (if (pushed) emptyList() else hiddenTabItems()) +
-        listOfNotNull(ContextItem(ContextKind.USE_TOP_SCREEN, USE_TOP_SCREEN_LABEL).takeIf { host.appOnTop })
+        topScreenItems(host.topApp, host.bottomApp)
 
     /** The hidden-tab items, only a kid's ([ContextMenus.kidsPlayItems]) while Kids Mode limits the menu. */
     private fun hiddenTabItems(): List<ContextItem> =
@@ -402,12 +423,22 @@ internal class ContextMenuController(
                 return
             }
             ContextKind.ACHIEVEMENTS -> { closeContextMenu(); host.openAchievements(); return }
-            ContextKind.USE_TOP_SCREEN -> { closeContextMenu(); host.takeTopScreen(); return }
+            ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP -> {
+                closeContextMenu()
+                host.runTopScreenAction(when (kind) {
+                    ContextKind.SWAP_SCREENS -> TopScreenAction.SWAP
+                    ContextKind.MOVE_TOP_APP_DOWN -> TopScreenAction.TOP_TO_BOTTOM
+                    ContextKind.MOVE_BOTTOM_APP_UP -> TopScreenAction.BOTTOM_TO_TOP
+                    else -> TopScreenAction.CLOSE
+                })
+                return
+            }
             else -> if (m.entry == null) { closeContextMenu(); return }
         }
         when (kind) {
             ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS,
-            ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION, ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_COLLECTIONS, ContextKind.OPEN_TOOLS, ContextKind.ACHIEVEMENTS, ContextKind.USE_TOP_SCREEN -> Unit   // handled above
+            ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION, ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_COLLECTIONS, ContextKind.OPEN_TOOLS, ContextKind.ACHIEVEMENTS,
+            ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP -> Unit   // handled above
             ContextKind.EMULATOR -> consoleOf(m)?.let { ContextMenus.emulatorMenu(it) }?.let { setMenu(m.copy(sub = it)) } ?: closeContextMenu()
             ContextKind.CONSOLE -> ContextMenus.consoleMenu(m.game.game.fileName)?.let { setMenu(m.copy(sub = it)) } ?: run {
                 closeContextMenu()
@@ -568,7 +599,8 @@ internal class ContextMenuController(
             ContextKind.REMOVE_FROM_COLLECTION, ContextKind.REMOVE_RECENT, ContextKind.GAME_SETTINGS, ContextKind.FETCH_ART, ContextKind.CHANGE_ART,
             ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS,
             ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION, ContextKind.NETPLAY, ContextKind.PLAY_FROM_START, ContextKind.RESUME,
-            ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_COLLECTIONS, ContextKind.OPEN_TOOLS, ContextKind.ACHIEVEMENTS, ContextKind.USE_TOP_SCREEN -> closeContextMenu()
+            ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_COLLECTIONS, ContextKind.OPEN_TOOLS, ContextKind.ACHIEVEMENTS,
+            ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP -> closeContextMenu()
         }
     }
 
@@ -622,9 +654,6 @@ internal class ContextMenuController(
         const val INVALID_NAME = "Names cannot be empty, start with a dot or contain / \\ : * ? \" < > |"
     }
 }
-
-/** The main menu's menu item (and the floating button's meaning) while an app holds the top screen. */
-internal const val USE_TOP_SCREEN_LABEL = "Use top screen"
 
 /** [menu] over the rebuilt [entries], on its game's fresh entry; dropped when that game left the list. */
 internal fun keptMenu(menu: ContextMenu?, entries: List<Listed>): ContextMenu? {

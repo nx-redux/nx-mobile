@@ -9,7 +9,7 @@ import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.SystemRows
 import com.nxredux.mobile.settings.MenuCategory
 
-enum class ContextKind { PIN, UNPIN, HIDE, RENAME, ADD_TO_COLLECTION, GAME_SETTINGS, REMOVE_FROM_COLLECTION, REMOVE_RECENT, EMULATOR, CONSOLE, FETCH_ART, CHANGE_ART, PIN_TOOL, UNPIN_TOOL, ADD_TO_TOOLS, REMOVE_FROM_TOOLS, RENAME_COLLECTION, DELETE_COLLECTION, NETPLAY, PLAY_FROM_START, RESUME, OPEN_GAMES, OPEN_CONSOLES, OPEN_COLLECTIONS, OPEN_TOOLS, ACHIEVEMENTS, USE_TOP_SCREEN }
+enum class ContextKind { PIN, UNPIN, HIDE, RENAME, ADD_TO_COLLECTION, GAME_SETTINGS, REMOVE_FROM_COLLECTION, REMOVE_RECENT, EMULATOR, CONSOLE, FETCH_ART, CHANGE_ART, PIN_TOOL, UNPIN_TOOL, ADD_TO_TOOLS, REMOVE_FROM_TOOLS, RENAME_COLLECTION, DELETE_COLLECTION, NETPLAY, PLAY_FROM_START, RESUME, OPEN_GAMES, OPEN_CONSOLES, OPEN_COLLECTIONS, OPEN_TOOLS, ACHIEVEMENTS, SWAP_SCREENS, MOVE_TOP_APP_DOWN, MOVE_BOTTOM_APP_UP, CLOSE_TOP_APP }
 
 data class ContextItem(val kind: ContextKind, val label: String)
 
@@ -144,7 +144,8 @@ object ContextMenus {
      */
     private val kidsPlayKinds: Set<ContextKind> = setOf(
         ContextKind.PLAY_FROM_START, ContextKind.RESUME, ContextKind.NETPLAY, ContextKind.PIN, ContextKind.UNPIN, ContextKind.REMOVE_RECENT,
-        ContextKind.ACHIEVEMENTS, ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_COLLECTIONS, ContextKind.USE_TOP_SCREEN,
+        ContextKind.ACHIEVEMENTS, ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_COLLECTIONS,
+        ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP,
     )
 
     /** [items] as a kid may see them ([kidsPlayKinds]). */
@@ -263,3 +264,17 @@ object ContextMenus {
         return SubMenu("Console", fits.map { it.displayName }, fits.map { it.id }, 0)
     }
 }
+
+/** What the main menu can do with the apps on the two screens; the platform runs it. */
+enum class TopScreenAction { SWAP, TOP_TO_BOTTOM, BOTTOM_TO_TOP, CLOSE }
+
+/**
+ * The actions on the app on the top screen ([top]) and the app on the bottom screen ([bottom]), by label. With the top
+ * free, only the bottom app's move up.
+ */
+internal fun topScreenItems(top: String?, bottom: String?): List<ContextItem> = listOfNotNull(
+    ContextItem(ContextKind.SWAP_SCREENS, "Swap screens").takeIf { top != null && bottom != null },
+    top?.let { ContextItem(ContextKind.MOVE_TOP_APP_DOWN, "Move $it to bottom screen") },
+    bottom?.let { ContextItem(ContextKind.MOVE_BOTTOM_APP_UP, "Move $it to top screen") },
+    top?.let { ContextItem(ContextKind.CLOSE_TOP_APP, "Close $it") },
+)

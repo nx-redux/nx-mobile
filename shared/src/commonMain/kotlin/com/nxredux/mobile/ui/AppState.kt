@@ -644,15 +644,21 @@ class AppState(
     /** The menu skin shows its two screens ([onSkinDualMenu]); the pad's visibility depends on it ([menuPadShown]). */
     val skinDualMenu: StateFlow<Boolean> = _skinDualMenu.asStateFlow()
 
-    private val _appOnTop = MutableStateFlow(false)
-    /** An app the player opened holds the top screen: the main menu shows the button that takes it back ([takeTopScreen]). */
-    val appOnTop: StateFlow<Boolean> = _appOnTop.asStateFlow()
+    private val _topScreenActions = MutableStateFlow(false)
+    /** The main menu has actions on the apps on the two screens: it shows the button that opens them ([openTopScreenMenu]). */
+    val topScreenActions: StateFlow<Boolean> = _topScreenActions.asStateFlow()
+    private var topApp: String? = null
+    private var bottomApp: String? = null
 
-    /** The platform tells an app holds the top screen ([on]) or let it go. */
-    fun onAppOnTop(on: Boolean) { _appOnTop.value = on }
+    /** The platform tells the labels of the app on the top screen and of the one on the bottom screen (null for none). */
+    fun onScreenApps(top: String?, bottom: String?) {
+        topApp = top
+        bottomApp = bottom
+        _topScreenActions.value = topScreenItems(top, bottom).isNotEmpty()
+    }
 
-    /** Takes the top screen back from the app there; set by the platform. */
-    var takeTopScreen: () -> Unit = {}
+    /** Runs [TopScreenAction] on the apps; set by the platform, which returns the label of an app it could not open. */
+    var topScreenAction: (TopScreenAction) -> String? = { null }
 
     /** The platform tells the menu is on the second display ([active]) or back on the main one. */
     fun onDualMenu(active: Boolean) {
@@ -3789,8 +3795,11 @@ class AppState(
             override fun resumeGame(entry: Listed) { launches.resumeGame(entry) }
             override fun hiddenTabs(): List<MenuCategory> = this@AppState.hiddenTabs()
             override fun openHiddenTab(category: MenuCategory) = this@AppState.openHiddenTab(category)
-            override val appOnTop: Boolean get() = _appOnTop.value
-            override fun takeTopScreen() = this@AppState.takeTopScreen()
+            override val topApp: String? get() = this@AppState.topApp
+            override val bottomApp: String? get() = this@AppState.bottomApp
+            override fun runTopScreenAction(action: TopScreenAction) {
+                this@AppState.topScreenAction(action)?.let { showNotice("Could not open $it") }
+            }
         },
     )
 
@@ -3822,6 +3831,9 @@ class AppState(
 
     /** A long press on the tab row or the single-tab title: the hidden-tab menu (not under the Games tab's panels). */
     fun openTabMenu() { if (!_panelOpen.value) contextMenus.openTabMenu() }
+
+    /** Opens the actions on the apps holding the screens, alone; false with none or a menu already open. */
+    fun openTopScreenMenu(): Boolean = !_panelOpen.value && contextMenus.openTopScreenMenu()
 
     fun closeContextMenu() = contextMenus.closeContextMenu()
 

@@ -23,6 +23,7 @@ import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.background
 import com.nxredux.mobile.shared.res.nx_logo
 import com.nxredux.mobile.ui.nx.LocalNxColors
+import com.nxredux.mobile.ui.nx.NxColors
 import com.nxredux.mobile.ui.nx.nxScreenInsets
 import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.LocalWindowSize
@@ -80,6 +81,19 @@ fun MenuTopScreen(state: AppState, inSkin: Boolean = false) {
 /** [DualMenu.top] while the menu is on the second display ([dual]); else the backdrop. */
 internal fun menuTop(dual: Boolean, screen: Screen, index: Int): TopContent =
     if (dual) DualMenu.top(screen, index) else TopContent.Backdrop
+
+/**
+ * What the menu's top screen shows with nothing to say ([Backdrop]), in [colors], for a window that is not the menu's:
+ * nothing in it takes a touch or a key.
+ */
+@Composable
+fun IdleTopScreen(colors: NxColors) {
+    NxTheme(colors = colors) {
+        Box(Modifier.fillMaxSize().background(LocalNxColors.current.background).windowInsetsPadding(nxScreenInsets()).clipToBounds()) {
+            Backdrop()
+        }
+    }
+}
 
 /** Every other page: the app backdrop, dimmed, with the NX logo in the middle. */
 @Composable

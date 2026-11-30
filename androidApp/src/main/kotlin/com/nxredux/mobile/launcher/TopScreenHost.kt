@@ -17,12 +17,18 @@ import com.swordfish.libretrodroid.NxLog
 import java.lang.ref.WeakReference
 
 /**
- * Dual mode's stand-in on the top screen while an app opened there runs ([AndroidAppLauncher.launch]). Our window on that
- * display (a presentation) sits above every app window, so it goes down while the app runs, and Android tells no one
- * when another app's task leaves a display. This invisible activity, in a task of its own on that display, starts the
- * app over itself; when it shows again (the app finished, went to the back or crashed) the app has left the top screen:
- * [onChange] brings the menu's top screen back, and it closes. A newer host closes the older one. Something else covering
- * the host (a home on that display) is not seen this way: [recheck], [release] and [reclaim] are the other ways back.
+ * Dual mode's stand-in on the top screen while an app opened there runs ([AndroidAppLauncher.launch]). Our window on
+ * that display (a presentation) sits above every app window, so it goes down while the app runs, and Android tells no
+ * one when another app's task leaves a display. This invisible activity, in a task of its own on that display, starts
+ * the app over itself; when it shows again (the app finished, went to the back or crashed) the app has left the top
+ * screen: [onChange] brings the menu's top screen back, and it closes. A newer host closes the older one. Which app
+ * is on top and which was last opened on the bottom ([topApp], [bottomApp]) live in the companion, not in a host; the
+ * bottom app outlives a freed top, and is forgotten when it moves up, when another app takes the bottom, or when the top
+ * screen itself goes ([release]).
+ * Something else covering the host (a home on that display) is not seen this way: [recheck], [release] and [reclaim]
+ * are the other ways back. An app the top screen has let go of (cleared by [reclaim], displaced by a newer [start],
+ * gone to the back by itself) is never left in front there: a [TopScreenCover] goes in front of it, and a later host
+ * goes above that cover.
  *
  * The menu's window on that display goes down before the host starts ([start]): over it, the system never shows the
  * translucent host (Samsung DeX left it invisible and never created). A host not created within [HOST_TIMEOUT_MS] is
@@ -34,7 +40,10 @@ class TopScreenHost : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {   // recreated behind the app: it was started already
-            if (!active || direct) return close()   // the top screen was let go of meanwhile
+            // The top screen was let go of meanwhile, or the process came back without it: the app over this host would be
+            // left in front, so it is covered. With [direct] the app opened without a host and is still held: no cover.
+            if (!active) coverStartedDisplay()
+            if (!active || direct) return close()
             current = WeakReference(this)
             watch.covered()
             return
@@ -62,7 +71,7 @@ class TopScreenHost : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (watch.resumed()) free()
+        if (watch.resumed()) free(appLeft = true)
     }
 
     override fun onPause() { watch.covered(); super.onPause() }
@@ -76,12 +85,30 @@ class TopScreenHost : Activity() {
         super.onDestroy()
     }
 
-    private fun free() {
+    /**
+     * [appLeft]: the app over this host is gone from in front of it. Back on a root activity sends its task to the back
+     * (Android 12+) rather than finishing it, so with this host closed the app could be the display's front task again,
+     * resumed: a cover goes there first.
+     */
+    private fun free(appLeft: Boolean = false) {
         if (current?.get() === this) {   // not a host that was let go of ([removeHostTasks]): a newer start may be on its way
             current = null
-            if (active) { active = false; onChange() }
+            if (active) {
+                if (appLeft) coverStartedDisplay()
+                active = false
+                onChange()
+            }
         }
         close()
+    }
+
+    /**
+     * A cover on the display this host was started for, while it is still there ([freedHostCover]). A detached display
+     * hands its tasks to the default display: a cover started there would stand over the menu with nothing to let it go.
+     */
+    private fun coverStartedDisplay() {
+        freedHostCover(intent.getIntExtra(EXTRA_DISPLAY, Display.INVALID_DISPLAY), currentDisplayId())
+            ?.let { TopScreenCover.cover(this, it) }
     }
 
     private fun close() {
@@ -110,9 +137,29 @@ class TopScreenHost : Activity() {
          */
         private var direct = false
 
-        /** An app opened on the top screen is there: from [start] until its host shows again. Main thread only. */
+        private val held = HeldApps()
+
+        /**
+         * An app opened on the top screen is there: from [start] until its host shows again. Main thread only. Letting go
+         * of it also forgets [topApp], whichever way it happens; [bottomApp] stays, so it can be moved up.
+         */
         var active = false
-            private set
+            private set(value) {
+                field = value
+                if (!value) held.topFreed()
+            }
+
+        /** The app on the top screen while [active]: its id as [AndroidAppLauncher.launch] got it. */
+        val topApp: String? get() = held.top
+
+        /** The app last opened on the bottom while another held the top screen, or moved down from it. */
+        val bottomApp: String? get() = held.bottom
+
+        /** [id] was opened on the bottom screen: the menu hears of it ([onChange]). */
+        fun noteBottomApp(id: String) {
+            held.bottomOpened(id)
+            onChange()
+        }
 
         /** The display [active] holds. */
         var heldDisplay = Display.INVALID_DISPLAY
@@ -124,48 +171,54 @@ class TopScreenHost : Activity() {
         /**
          * The menu is in front again: a host whose task is gone (closed without showing again: killed, cleared) frees the
          * top screen. Only this app's own tasks are visible ([ActivityManager.getAppTasks]): whether the app is still
-         * above a living host cannot be read, so a host covered by something else waits for [release].
+         * above a living host cannot be read, so a host covered by something else waits for [release]. The app may
+         * still be on that display (always so with [direct]): a cover goes in front of it, and an activity calling keeps
+         * the front, as with [reclaim].
          */
         fun recheck(context: Context) {
             if (!active || waiting != null) return   // a host still starting has its own timeout
             if (!direct && hostTasks(context).isNotEmpty()) return
+            val display = heldDisplay
             active = false
             direct = false
+            TopScreenCover.cover(context, display, front = context as? Activity)
             onChange()
         }
 
-        /** The top screen's display went away, or dual mode was turned off: no host waits any more. The caller re-syncs. */
+        /**
+         * The top screen's display went away, or dual mode was turned off: no host waits any more, and [bottomApp] is
+         * forgotten with it. The caller re-syncs.
+         */
         fun release(context: Context) {
-            TopScreenCover.uncover()
-            if (!active) return
+            TopScreenCover.uncover(context)
+            letGo(context)
+            held.letGo()
+        }
+
+        /** [active] ends and every host goes, covers untouched. False when nothing held the top screen. */
+        private fun letGo(context: Context): Boolean {
+            if (!active) return false
             active = false
             direct = false
             stopWaiting()
             current = null
             removeHostTasks(context)
-        }
-
-        /**
-         * Home was pressed while an app opened on the top screen was there: the menu's window comes back over it (the app
-         * stays behind, as under any home). Home only reaches the menu's display, so nothing else would ever free the top
-         * screen. False when nothing held it.
-         */
-        fun reclaim(context: Context): Boolean {
-            if (!active) return false
-            release(context)
-            onChange()
             return true
         }
 
         /**
-         * Kids Mode's guard sent an app back while an app opened on the top screen was there: the top screen is taken
-         * back, the menu's window over whatever is on that display now (a bounce to the menu covers only the menu's own
-         * display) and a [TopScreenCover] in front of it. False when nothing held the top screen.
+         * The menu takes the top screen back from the app there (Home, Close, Kids Mode's guard, a game taking the top):
+         * the menu's window comes back over it, and a [TopScreenCover] in front of the app stops it (under that window it
+         * would stay resumed). Home only reaches the menu's display, so nothing else would ever free the top screen.
+         * A cover already there stays until the new one replaces it, so the app is never in front between the two; an
+         * activity calling keeps the front ([TopScreenCover.cover]'s front). [quiet]: the app is closed, its sound stops
+         * too; an app about to open on the bottom keeps it. False when nothing held it.
          */
-        fun takeBack(context: Context): Boolean {
+        fun reclaim(context: Context, quiet: Boolean = true): Boolean {
             val display = heldDisplay
-            if (!reclaim(context)) return false
-            TopScreenCover.cover(context, display)
+            if (!letGo(context)) return false
+            TopScreenCover.cover(context, display, front = context as? Activity, quiet = quiet)
+            onChange()
             return true
         }
 
@@ -174,12 +227,7 @@ class TopScreenHost : Activity() {
             waiting = null
         }
 
-        /** This app's host tasks ([ActivityManager.getAppTasks] lists only this app's own). */
-        private fun hostTasks(context: Context): List<ActivityManager.AppTask> {
-            val tasks = runCatching { context.getSystemService(ActivityManager::class.java).appTasks }.getOrNull() ?: return emptyList()
-            val name = TopScreenHost::class.java.name
-            return tasks.filter { t -> runCatching { t.taskInfo?.let { it.baseActivity ?: it.baseIntent.component }?.className }.getOrNull() == name }
-        }
+        private fun hostTasks(context: Context): List<ActivityManager.AppTask> = context.appTasksOf(TopScreenHost::class.java)
 
         /** Every host task goes, without a word to the menu ([current] is cleared first, so no host frees on its way out). */
         private fun removeHostTasks(context: Context) {
@@ -224,19 +272,22 @@ class TopScreenHost : Activity() {
         }
 
         /**
-         * Starts a host on [display] that opens [app] there; [fallback] is the display for the normal launch should the
-         * host land elsewhere or the app refuse [display]. Earlier hosts go first; the menu's window on [display] goes
-         * down before the host starts ([active], a frame of the empty display shows). False when [display] takes no
-         * activity from this app (the caller then launches as usual, the window comes back).
+         * Starts a host on [display] that opens [app] (the app [id]) there; [fallback] is the display for the
+         * normal launch should the host land elsewhere or the app refuse [display]. Earlier hosts go first; the menu's
+         * window on [display] goes down before the host starts ([active], a frame of the empty display shows). Another
+         * app holding the top screen gets a [TopScreenCover] before the host ([coverBeforeHost]); covers already there
+         * stay, so an app that leaves by itself lands on one rather than on an app the top screen let go of. False when
+         * [display] takes no activity from this app (the caller then launches as usual, the window comes back).
          */
-        fun start(from: Activity, app: Intent, display: Int, fallback: Int): Boolean {
-            TopScreenCover.uncover()
+        fun start(from: Activity, app: Intent, id: String, display: Int, fallback: Int): Boolean {
+            val displaces = coverBeforeHost(active, id == topApp)
             stopWaiting()
             removeHostTasks(from)
             direct = false
             active = true
             heldDisplay = display
             onChange()
+            if (displaces) TopScreenCover.cover(from, display)   // first: the display reads displaced app, cover, host, new app
             val host = Intent(from, TopScreenHost::class.java)
                 .putExtra(EXTRA_APP, app).putExtra(EXTRA_DISPLAY, display).putExtra(EXTRA_FALLBACK, fallback).putExtra(EXTRA_TOKEN, ++token)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
@@ -249,6 +300,9 @@ class TopScreenHost : Activity() {
                 NxLog.w("NXAPP", "top screen display $display: ${e.message}"); false
             }
             if (!started) { active = false; onChange(); return false }
+            // Only now: a refused start leaves the app where it was, the bottom app still remembered.
+            held.topOpened(id)
+            onChange()
             val late = WeakReference(from).let { ref -> Runnable { hostLate(ref, app, display, fallback) } }
             waiting = late
             main.postDelayed(late, HOST_TIMEOUT_MS)
@@ -278,6 +332,12 @@ internal fun topScreenDisplay(dual: Boolean, menuOnSecond: Boolean, own: Int, se
     else -> second
 }
 
+/** The display a freeing host started for [startedFor] covers while it is [on] it; null when it is elsewhere or not known. */
+internal fun freedHostCover(startedFor: Int, on: Int): Int? = startedFor.takeIf { it != Display.INVALID_DISPLAY && it == on }
+
+/** [held]: an app is on the top screen; [sameApp]: it is the one being opened. Another app there is covered before the host. */
+internal fun coverBeforeHost(held: Boolean, sameApp: Boolean): Boolean = held && !sameApp
+
 /** How [AndroidAppLauncher.launch] starts an app. */
 internal enum class LaunchRoute {
     /** Not dual mode: as always. */
@@ -286,13 +346,25 @@ internal enum class LaunchRoute {
     HERE,
     /** The top screen is another display: through a [TopScreenHost] there. */
     HOST,
+    /** The top is another display and another app holds it: the app opens on the menu's own display. */
+    BOTTOM,
 }
 
-internal fun launchRoute(top: Int?, own: Int): LaunchRoute = when (top) {
+/**
+ * [held]: an app is on the top screen; [isTopApp]: it is the one being opened, which opens there again rather than
+ * taking the bottom.
+ */
+internal fun launchRoute(top: Int?, own: Int, held: Boolean = false, isTopApp: Boolean = false): LaunchRoute = when (top) {
     null -> LaunchRoute.USUAL
     own -> LaunchRoute.HERE
-    else -> LaunchRoute.HOST
+    else -> if (held && !isTopApp) LaunchRoute.BOTTOM else LaunchRoute.HOST
 }
+
+/**
+ * [menuWasStopped]: an app (or Recents) fully covered the menu when Home was pressed. Then the top screen's app is left
+ * running; with the menu shown (or only paused under a dialog or a floating window) the press clears the top screen.
+ */
+internal fun homeClearsTop(menuWasStopped: Boolean): Boolean = !menuWasStopped
 
 /** The display [this] activity is on now. */
 fun Activity.currentDisplayId(): Int =
