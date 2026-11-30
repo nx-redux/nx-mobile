@@ -15383,6 +15383,20 @@ class AppStateTest {
         assertTrue(assertNotNull(assertIs<Screen.Games>(f.state.screen.value).menu).items.any { it.kind == ContextKind.ACHIEVEMENTS })
     }
 
+    // Dual, Achievements panel Hide: a game without a set has no Achievements row, as X opens nothing for it there.
+    @Test fun the_dual_menu_offers_achievements_only_for_a_game_with_a_set() = runTest {
+        val f = raFixture()
+        f.state.settings.raUsername = "me"; f.state.settings.raToken = "t"
+        f.state.onForeground(); advanceUntilIdle()
+        f.state.onDualMenu(true)
+        f.state.settings.gameListAchievementsPanel = false
+        f.state.openConsole("GB")
+        f.state.onButton(NxButton.X); advanceUntilIdle()
+        assertNull(f.state.raPanel.value)
+        f.state.openContextMenu(0)
+        assertTrue(assertNotNull(assertIs<Screen.Games>(f.state.screen.value).menu).items.none { it.kind == ContextKind.ACHIEVEMENTS })
+    }
+
     // NX keyboard: every text prompt types through it while the app has its own keyboard (AppDeps.ownKeyboard).
     private fun TestScope.keyboardSearchState(settings: MemorySettings = MemorySettings(ContentRef("Home")), onSecond: () -> Boolean = { false }) =
         state(settings, src = searchSource(), ownKeyboard = true, onSecond = onSecond).also { it.load() }

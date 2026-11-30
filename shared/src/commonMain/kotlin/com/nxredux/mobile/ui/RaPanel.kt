@@ -60,6 +60,9 @@ internal fun panelDetails(info: StoredGameInfo?): PanelDetails = PanelDetails(
     synopsisOf(info),
 )
 
+/** The panel's details for [info]: none on two screens ([dual]), where the top screen is the details' place. */
+internal fun panelDetailsShown(info: StoredGameInfo?, dual: Boolean): PanelDetails? = if (dual) null else panelDetails(info)
+
 /** The parts of the panel's one scrolling column, in order. */
 enum class PanelSection { DETAILS, ACHIEVEMENTS }
 
@@ -105,7 +108,7 @@ internal sealed interface PanelPress {
     data object None : PanelPress
     /** The highlight moves to achievement [row]. */
     data class Row(val row: Int) : PanelPress
-    /** The list itself moves ([PanelScroll]). */
+    /** The list itself moves a step ([PanelScroll]). */
     data class Scroll(val to: PanelScroll) : PanelPress
     /** The highlighted achievement's details. */
     data object Detail : PanelPress
@@ -114,24 +117,48 @@ internal sealed interface PanelPress {
 }
 
 /**
- * [button] on [p] (not showing an achievement's details): UP / DOWN move over the rows, past the first or last onto
- * the details beside them, or with no rows scroll the details; A opens the highlighted achievement, or signs in from
- * the sign-in prompt where it shows ([panelShowsNotice]: not under details).
+ * Whether the panel's details reach past its list's ends: text [above] its top, or [below] its bottom, that the pad
+ * scrolls to before it moves the highlight ([panelPress]).
  */
-internal fun panelPress(p: RaPanel, button: NxButton): PanelPress {
+data class PanelBeyond(val above: Boolean, val below: Boolean) {
+    companion object { val NONE = PanelBeyond(above = false, below = false) }
+}
+
+/**
+ * Where the details item lies against the list's viewport ([viewportStart] to [viewportEnd]): [offset] and [size] as
+ * laid out, or null while it is scrolled out of view, which a leading one ([lead]) only is above the viewport and a
+ * trailing one only below.
+ */
+internal fun panelBeyond(lead: Boolean, offset: Int?, size: Int, viewportStart: Int, viewportEnd: Int): PanelBeyond =
+    if (offset == null) PanelBeyond(above = lead, below = !lead)
+    else PanelBeyond(above = offset < viewportStart, below = offset + size > viewportEnd)
+
+/**
+ * [button] on [p] (not showing an achievement's details): UP / DOWN move over the rows, but while the details have
+ * more text on the side pressed ([beyond]) they step the list through them first: leading details from the first row,
+ * trailing ones from the last, or with no rows at all. Past what there is, nothing moves. A opens the highlighted
+ * achievement, or signs in from the sign-in prompt where it shows ([panelShowsNotice]: not under details).
+ */
+internal fun panelPress(p: RaPanel, button: NxButton, beyond: PanelBeyond = PanelBeyond.NONE): PanelPress {
     if (p.detail) return PanelPress.None
     val sections = panelSections(p)
     val rows = PanelSection.ACHIEVEMENTS in sections
+    val lead = PanelSection.DETAILS in sections && sections.first() == PanelSection.DETAILS
+    val trail = PanelSection.DETAILS in sections && sections.last() == PanelSection.DETAILS
     val last = (p.visible.size - 1).coerceAtLeast(0)
+    val up = PanelPress.Scroll(PanelScroll.UP)
+    val down = PanelPress.Scroll(PanelScroll.DOWN)
     return when (button) {
         NxButton.UP -> when {
-            !rows -> PanelPress.Scroll(PanelScroll.UP)
-            p.row == 0 && sections.first() == PanelSection.DETAILS -> PanelPress.Scroll(PanelScroll.TOP)
+            !rows -> if (beyond.above) up else PanelPress.None
+            beyond.above && (trail || p.row == 0) -> up
+            p.row == 0 && lead -> PanelPress.None
             else -> PanelPress.Row((p.row - 1).coerceAtLeast(0))
         }
         NxButton.DOWN -> when {
-            !rows -> PanelPress.Scroll(PanelScroll.DOWN)
-            p.row == last && sections.last() == PanelSection.DETAILS -> PanelPress.Scroll(PanelScroll.END)
+            !rows -> if (beyond.below) down else PanelPress.None
+            beyond.below && (lead || p.row == last) -> down
+            p.row == last && trail -> PanelPress.None
             else -> PanelPress.Row((p.row + 1).coerceAtMost(last))
         }
         NxButton.A -> when {
@@ -143,5 +170,9 @@ internal fun panelPress(p: RaPanel, button: NxButton): PanelPress {
     }
 }
 
-/** A press on the panel that moves its column rather than a row: a step [UP] or [DOWN], or to its [TOP] or [END]. */
-enum class PanelScroll { UP, DOWN, TOP, END }
+/** Whether the pad's next UP or DOWN on [p] scrolls its details rather than moving a row: the panel's "Scroll" hint. */
+internal fun panelScrollHint(p: RaPanel, beyond: PanelBeyond): Boolean =
+    panelPress(p, NxButton.UP, beyond) is PanelPress.Scroll || panelPress(p, NxButton.DOWN, beyond) is PanelPress.Scroll
+
+/** A press on the panel that moves its list by a step rather than a row. */
+enum class PanelScroll { UP, DOWN }

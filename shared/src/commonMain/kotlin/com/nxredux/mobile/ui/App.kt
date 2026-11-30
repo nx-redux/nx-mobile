@@ -744,7 +744,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val panelShown = state.settings.gameListAchievementsPanel
     // The panel's details lead where Layouts → Game info is Details.
     val detailsFirst = remember(s) { !state.settings.menuInfoAchievements }
-    val hasDetails = { path: String? -> path != null && !panelDetails(storedMeta[path]).isEmpty }
+    val hasDetails = { path: String? -> path != null && panelDetailsShown(storedMeta[path], dual)?.isEmpty == false }
     val icons = gameListIcons(s.source, s.isTab, state.canSearch, state.settings.gameListLayoutOptions)
     val layoutChoices = GameListLayouts.choices(dual)
     val layoutInUse = GameListLayouts.indexOf(state.settings.gameListStyle, state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual)
@@ -803,7 +803,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             onKidsLock = state::kidsParentPressed.takeIf { s.isTab && kidsOpen }, titleFor = titleFor,
         )
     }
-    RaPanelOverlay(raPanel.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton, scroll = state.raPanelScroll)
+    RaPanelOverlay(raPanel.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton, scroll = state.raPanelScroll, onBeyond = state::onRaPanelBeyond)
     ArtPanelOverlay(
         artPanel.takeIf { state.screen.value === s }, artLayout.backdrop, artLayout.list,
         onTap = state::artPanelTap, onAnswer = state::artPanelAnswer, onDismiss = state::closeArtPanel,

@@ -186,8 +186,8 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     )
     SettingsKind.ACHIEVEMENTS_PANEL -> SettingText(
         "Trophy icon and X hint in game lists",
-        "Hide removes a game list's trophy icon and the X Achievements hint. X still opens the panel, and the game's " +
-            "MENU menu gains an Achievements item. They show only while signed in to RetroAchievements.",
+        "Hide removes a game list's trophy icon and X hint. X still opens the panel, and the game's MENU menu gains an " +
+            "Achievements item. Shown signed in or for a game with details; two screens need a set.",
     )
     SettingsKind.PAGE_TITLE -> SettingText(
         "Tab row and game list titles",

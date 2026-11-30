@@ -98,6 +98,8 @@ internal class RaScreenController(
     private val _raPanelScroll = MutableSharedFlow<PanelScroll>(extraBufferCapacity = 8)
     /** The open panel's presses that move its column, not a row ([onRaPanelButton]). */
     val raPanelScroll: SharedFlow<PanelScroll> = _raPanelScroll
+    /** Where the open panel's details reach past its list, as its view last laid them out: what UP / DOWN scroll first. */
+    private var raPanelBeyond = PanelBeyond.NONE
     private val _detailsRa = MutableStateFlow<RaPanel?>(null)
     /**
      * The top screen's game details' achievements ([followRaDetails]'s game, signed in): the panel's contents, without its
@@ -114,7 +116,10 @@ internal class RaScreenController(
     val hasAchievements: Boolean get() = achievements != null && host.raSignedIn()
 
     /** Whether [path]'s game has details for the panel, from what is already in memory. */
-    private fun hasDetails(path: String?): Boolean = path != null && !panelDetails(host.storedGameInfo(path)).isEmpty
+    private fun hasDetails(path: String?): Boolean = path != null && panelDetailsShown(host.storedGameInfo(path), host.dualMenu())?.isEmpty == false
+
+    /** Whether the panel opens on [path]'s game ([panelOffered]: on two screens only a game with a set). */
+    fun offersPanel(path: String?): Boolean = panelOffered(hasAchievements, hasDetails(path), host.dualMenu(), path?.let(host::gameInfo))
 
     /** The trophy icon: opens the panel on the highlighted game, or closes it. */
     fun toggleRaPanel() { if (_raPanel.value != null) closeRaPanel() else openRaPanel() }
@@ -128,7 +133,7 @@ internal class RaScreenController(
         val s = screen.value as? Screen.Games ?: return
         if (s.menu != null || s.search != null || s.layoutMenu != null) return
         val path = s.entries.getOrNull(selection.value.index)?.game?.path
-        if (!panelOffered(hasAchievements, hasDetails(path), host.dualMenu(), path?.let(host::gameInfo))) return
+        if (!offersPanel(path)) return
         raFetches.values.removeAll { it is RaGameFetch.Failed }   // opened again: a failed download is tried once more
         _raPanel.value = RaPanel(null, "", RaPanelContent.Loading)
         followRaPanel(force = true)
@@ -137,12 +142,16 @@ internal class RaScreenController(
     fun closeRaPanel() {
         raPanelJob?.cancel(); raPanelJob = null
         _raPanel.value = null
+        raPanelBeyond = PanelBeyond.NONE
     }
+
+    /** The panel's view laid its details out again ([raPanelBeyond]). */
+    fun onRaPanelBeyond(beyond: PanelBeyond) { raPanelBeyond = beyond }
 
     /** The menus' stored info changed: the open panel shows its game's details from it. */
     fun followRaPanelDetails() {
         val p = _raPanel.value ?: return
-        val details = p.path?.let { panelDetails(host.storedGameInfo(it)) }
+        val details = p.path?.let { panelDetailsShown(host.storedGameInfo(it), host.dualMenu()) }
         if (details != p.details) _raPanel.value = p.copy(details = details)
     }
 
@@ -188,8 +197,8 @@ internal class RaScreenController(
         }
         (if (details) raDetailJob else raPanelJob)?.cancel()
         val title = entry?.shown.orEmpty()
-        // The panel carries the game's details too (the top screen's page has its own).
-        val gameDetails = if (details || path == null) null else panelDetails(host.storedGameInfo(path))
+        // The panel carries the game's details too, but not on two screens: the top screen's page has them.
+        val gameDetails = if (details || path == null) null else panelDetailsShown(host.storedGameInfo(path), host.dualMenu())
         val keep = { content: RaPanelContent -> RaPanel(path, title, content, details = gameDetails, detailsFirst = !settings.menuInfoAchievements) }
         if (entry == null) { target.value = keep(RaPanelContent.NoData); return }
         val c = achievements ?: run { if (!details) target.value = keep(RaPanelContent.NoData); return }
@@ -261,13 +270,13 @@ internal class RaScreenController(
     }
 
     /**
-     * The open panel has the pad: UP / DOWN move over the achievements (past the first or last, to the details beside
-     * them; without achievements they scroll the details), LEFT / RIGHT to the previous / next game (the panel follows),
+     * The open panel has the pad: UP / DOWN move over the achievements, stepping first through the details where they
+     * have more text on that side ([panelPress]), LEFT / RIGHT to the previous / next game (the panel follows),
      * A opens one's details (signed out: the RetroAchievements page), B back from the details or closes, X closes.
      */
     fun onRaPanelButton(p: RaPanel, button: NxButton) {
         when (button) {
-            NxButton.UP, NxButton.DOWN, NxButton.A -> when (val press = panelPress(p, button)) {
+            NxButton.UP, NxButton.DOWN, NxButton.A -> when (val press = panelPress(p, button, raPanelBeyond)) {
                 PanelPress.None -> Unit
                 is PanelPress.Row -> _raPanel.value = p.copy(row = press.row)
                 is PanelPress.Scroll -> _raPanelScroll.tryEmit(press.to)

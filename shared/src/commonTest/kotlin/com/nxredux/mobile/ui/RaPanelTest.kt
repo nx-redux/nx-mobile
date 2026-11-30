@@ -125,26 +125,80 @@ class RaPanelTest {
         assertEquals(PanelPress.None, panelPress(panel(RaPanelContent.NoData, details), NxButton.A))
     }
 
+    private val above = PanelBeyond(above = true, below = false)
+    private val below = PanelBeyond(above = false, below = true)
+
     @Test
-    fun upAndDownWithoutRowsScrollTheDetails() {
-        assertEquals(PanelPress.Scroll(PanelScroll.UP), panelPress(panel(RaPanelContent.NoData, details), NxButton.UP))
-        assertEquals(PanelPress.Scroll(PanelScroll.DOWN), panelPress(panel(RaPanelContent.NoData, details), NxButton.DOWN))
+    fun upAndDownWithoutRowsScrollTheDetailsUntilTheirEnds() {
+        val alone = panel(RaPanelContent.NoData, details)
+        assertEquals(PanelPress.Scroll(PanelScroll.UP), panelPress(alone, NxButton.UP, above))
+        assertEquals(PanelPress.Scroll(PanelScroll.DOWN), panelPress(alone, NxButton.DOWN, below))
+        assertEquals(PanelPress.None, panelPress(alone, NxButton.UP, below))
+        assertEquals(PanelPress.None, panelPress(alone, NxButton.DOWN, above))
     }
 
     @Test
-    fun pastTheEndRowsTheListMovesToTheDetails() {
+    fun leadingDetailsStepDownBeforeTheSecondRowTakesTheHighlight() {
         val lead = panel(rows(3), details, detailsFirst = true)
-        assertEquals(PanelPress.Scroll(PanelScroll.TOP), panelPress(lead, NxButton.UP))
-        assertEquals(PanelPress.Row(1), panelPress(lead, NxButton.DOWN))
+        // Opened at the top on row 0, the synopsis running past the bottom: DOWN steps through it.
+        assertEquals(PanelPress.Scroll(PanelScroll.DOWN), panelPress(lead, NxButton.DOWN, below))
+        // Its end in view: DOWN moves the rows as before.
+        assertEquals(PanelPress.Row(1), panelPress(lead, NxButton.DOWN, above))
+        assertEquals(PanelPress.Row(1), panelPress(lead, NxButton.DOWN, PanelBeyond.NONE))
         assertEquals(PanelPress.Row(2), panelPress(lead.copy(row = 2), NxButton.DOWN))   // no details after: stays
+        // UP from row 0 steps up while there is more above, then stops.
+        assertEquals(PanelPress.Scroll(PanelScroll.UP), panelPress(lead, NxButton.UP, above))
+        assertEquals(PanelPress.None, panelPress(lead, NxButton.UP, PanelBeyond.NONE))
+        // Further down the rows, UP moves the highlight though the details lie above.
+        assertEquals(PanelPress.Row(1), panelPress(lead.copy(row = 2), NxButton.UP, above))
+    }
+
+    @Test
+    fun trailingDetailsStepDownPastTheLastRowUntilTheEndThenStop() {
         val trail = panel(rows(3), details, detailsFirst = false)
         assertEquals(PanelPress.Row(0), panelPress(trail, NxButton.UP))   // no details before: stays
-        assertEquals(PanelPress.Scroll(PanelScroll.END), panelPress(trail.copy(row = 2), NxButton.DOWN))
-        assertEquals(PanelPress.Row(1), panelPress(trail.copy(row = 2), NxButton.UP))
+        assertEquals(PanelPress.Row(2), panelPress(trail.copy(row = 1), NxButton.DOWN, below))   // the rows first
+        assertEquals(PanelPress.Scroll(PanelScroll.DOWN), panelPress(trail.copy(row = 2), NxButton.DOWN, below))
+        assertEquals(PanelPress.None, panelPress(trail.copy(row = 2), NxButton.DOWN, PanelBeyond.NONE))
+        // Scrolled into the details, UP steps back through them before the rows.
+        assertEquals(PanelPress.Scroll(PanelScroll.UP), panelPress(trail.copy(row = 2), NxButton.UP, above))
+        assertEquals(PanelPress.Row(1), panelPress(trail.copy(row = 2), NxButton.UP, below))
         // No details: the rows as before.
         assertEquals(PanelPress.Row(0), panelPress(panel(rows(3), null, detailsFirst = true), NxButton.UP))
         // An achievement's details open: UP / DOWN and A are the controller's (back with B).
-        assertEquals(PanelPress.None, panelPress(lead.copy(detail = true), NxButton.UP))
+        assertEquals(PanelPress.None, panelPress(trail.copy(detail = true), NxButton.DOWN, below))
+    }
+
+    @Test
+    fun theDetailsItemAgainstTheViewport() {
+        // Laid out: past the top, past the bottom, or inside.
+        assertEquals(PanelBeyond(above = true, below = true), panelBeyond(true, offset = -40, size = 600, viewportStart = 0, viewportEnd = 500))
+        assertEquals(PanelBeyond(above = false, below = true), panelBeyond(true, offset = 0, size = 600, viewportStart = 0, viewportEnd = 500))
+        assertEquals(PanelBeyond.NONE, panelBeyond(false, offset = 100, size = 400, viewportStart = 0, viewportEnd = 500))
+        // Out of view: a leading item lies above, a trailing one below.
+        assertEquals(above, panelBeyond(true, offset = null, size = 0, viewportStart = 0, viewportEnd = 500))
+        assertEquals(below, panelBeyond(false, offset = null, size = 0, viewportStart = 0, viewportEnd = 500))
+    }
+
+    @Test
+    fun theScrollHintShowsWheneverThePadWouldScroll() {
+        val lead = panel(rows(3), details, detailsFirst = true)
+        assertTrue(panelScrollHint(lead, below))
+        assertTrue(panelScrollHint(lead, above))
+        assertFalse(panelScrollHint(lead, PanelBeyond.NONE))
+        assertFalse(panelScrollHint(lead.copy(row = 1), above))   // UP moves to row 0 first
+        assertTrue(panelScrollHint(panel(RaPanelContent.NoData, details), below))
+        assertFalse(panelScrollHint(panel(RaPanelContent.NoData, details), PanelBeyond.NONE))
+    }
+
+    @Test
+    fun twoScreensKeepThePanelToAchievements() {
+        val stored = info(genre = "Shooter", synopsis = "Ships fly.")
+        assertNull(panelDetailsShown(stored, dual = true))
+        assertEquals(panelDetails(stored), panelDetailsShown(stored, dual = false))
+        val hasDetails = panelDetailsShown(stored, dual = true)?.isEmpty == false
+        assertEquals("Achievements", panelLabel(detailsFirst = true, hasDetails = hasDetails, hasAchievements = true))
+        assertEquals("Achievements", panelLabel(detailsFirst = false, hasDetails = hasDetails, hasAchievements = false))
     }
 
     @Test
