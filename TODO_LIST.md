@@ -1,5 +1,32 @@
 # TODO list
 
+## Menu polish pass: device checks owed
+
+Unit tests and the debug build only so far; nothing seen on a screen.
+
+- [ ] Options menu: the dividers between groups on a console game, a recent, an Android game and a tool; two columns.
+- [ ] Game info: "Today 18s" then the trophy count with the next goal, in Carousel and Backdrop (and vertical); a Grid
+  tile keeps one row.
+- [ ] Tools: All Apps, apps A–Z, tools A–Z, NX Settings last.
+- [ ] Game list title: "Game Boy   3 / 15" in every layout; a long console name beside it; the Minimal title lands
+  before the place shows; the Games tab counts the whole Games list.
+- [ ] Settings: every page starts from the top, wide and narrow; the narrow Layouts group and Android games picker
+  still fill their height.
+- [ ] Minimal: a cut title slides when selected, its tag still shown; no jump as the slide starts.
+- [ ] Layout menu: the glyphs read at their size (Backdrop vertical and Carousel vertical are the tightest); the row
+  order on Games (nine); d-pad and touch on Home, Tools and Games; the top-right button shows the layout in use.
+- [ ] Game Switcher: the info beside the hints in landscape, two lines in portrait, readable over a bright
+  screenshot; the title, info and trash icon on one edge.
+- [ ] X panel, one screen: details then achievements (and the other order); a long synopsis steps by pad both ways
+  with the Scroll hint; the highlight stays on its row; signed out with details; a game with neither. The X hint's
+  label while moving through a list (no flicker).
+- [ ] X panel, two screens: achievements only, "X Achievements", no row in the menu for a game without a set.
+- [ ] No touchscreen (TV build): no top-right icons, the Kids Parent icon kept, Recent and Search hints shown.
+- [ ] Known: with Achievements panel on Hide and signed out, the menu's row reads "Achievements" for a game that has
+  only details.
+- [ ] Docs (nx-redux-docs): App Settings → NX Settings, the options menu labels, the layout menu and switcher
+  screenshots, the X panel's details.
+
 ## GameCube / Wii Patches tab: device checks owed
 
 Passed on the Nova (Super Mario Sunshine, Kirby's Return to Dream Land): the core's list, the Patches tab with the
