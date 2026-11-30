@@ -12,22 +12,32 @@ internal fun menuColumns(count: Int, fitsTwo: Boolean): Int = if (fitsTwo && cou
 internal fun menuColumnRows(count: Int, columns: Int): Int = if (columns >= 2) (count + 1) / 2 else MODAL_ROWS
 
 /**
- * The index after [button] in a menu of [count] items drawn in [columns] columns, column-major, balanced
- * ([menuColumnRows]: the left column holds the extra one). UP/DOWN walk the items in that order as one loop: past a column's foot onto the next
- * column's top, past the last item round to the first (and back). RIGHT/LEFT keep the row, RIGHT landing on the right
+ * The rows in the first of two columns for an options menu of [items]: the group boundary ([dividerBefore]) that
+ * balances the columns best, so no group spans both (a tie keeps the first column the longer). Only boundaries that
+ * leave both columns within [MODAL_ROWS] count; without one the menu cuts in half ([menuColumnRows]).
+ */
+internal fun menuColumnBreak(items: List<ContextItem>): Int {
+    val count = items.size
+    return dividerBefore(items)
+        .filter { it <= MODAL_ROWS && count - it <= MODAL_ROWS }
+        .minWithOrNull(compareBy<Int> { kotlin.math.abs(2 * it - count) }.thenByDescending { it })
+        ?: menuColumnRows(count, 2)
+}
+
+/**
+ * The index after [button] in a menu of [count] items drawn in [columns] columns, column-major, the first column
+ * holding [firstColumn] items. UP/DOWN walk the items in that order as one loop: past a column's foot onto the next
+ * column's top, past the last item round to the first (and back). RIGHT/LEFT keep the row, landing on the other
  * column's last item when it is shorter. One column: UP/DOWN loop, LEFT/RIGHT do nothing.
  */
-internal fun menuStep(index: Int, count: Int, columns: Int, button: NxButton): Int {
+internal fun menuStep(index: Int, count: Int, columns: Int, button: NxButton, firstColumn: Int = menuColumnRows(count, columns)): Int {
     if (count <= 0) return index
     if (button == NxButton.UP) return (index - 1).mod(count)
     if (button == NxButton.DOWN) return (index + 1).mod(count)
-    if (columns < 2) return index
-    val rows = menuColumnRows(count, columns)
-    val row = index % rows
-    val col = index / rows
+    if (columns < 2 || firstColumn !in 1 until count) return index
     return when (button) {
-        NxButton.RIGHT -> if (col == 0 && count > rows) minOf(rows + row, count - 1) else index
-        NxButton.LEFT -> if (col == 1) row else index
+        NxButton.RIGHT -> if (index < firstColumn) minOf(firstColumn + index, count - 1) else index
+        NxButton.LEFT -> if (index >= firstColumn) minOf(index - firstColumn, firstColumn - 1) else index
         else -> index
     }
 }

@@ -60,13 +60,13 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
             if (columns == 1) {
                 NxList(rows, selected, onSelect = onSelect, onOpen = { onOpen() }, modifier = Modifier.height(rowHeight * minOf(rows.size, MODAL_ROWS)), rowHeightOverride = rowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText())
             } else {
-                // Column-major and balanced ([menuColumnRows]: the left holds the odd one); only the column holding the
-                // selection lights a row.
-                val perColumn = menuColumnRows(rows.size, columns)
+                // Column-major, the options menu breaking between groups ([menuColumnBreak]), a submenu in half; only the
+                // column holding the selection lights a row.
+                val first = if (sub != null) menuColumnRows(rows.size, columns) else menuColumnBreak(menu.items)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MENU_COLUMN_GAP)) {
-                    rows.chunked(perColumn).forEachIndexed { c, column ->
+                    listOf(rows.take(first), rows.drop(first)).forEachIndexed { c, column ->
                         val part = column.mapIndexed { i, r -> if (i == 0) r.copy(dividerAbove = false) else r }   // a column's top has no row above to divide from
-                        val offset = c * perColumn
+                        val offset = c * first
                         val local = (selected - offset).takeIf { it in part.indices } ?: -1
                         // keyed on focus: NxPillGlide would glide to/from -1 through visible rows; a fresh list puts the pill in place (none when unfocused).
                         key(local >= 0) {

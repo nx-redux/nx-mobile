@@ -52,4 +52,56 @@ class MenuColumnsTest {
         assertEquals(0, menuStep(8, 9, 2, NxButton.DOWN))
         assertEquals(7, menuStep(8, 9, 2, NxButton.UP))
     }
+
+    private fun items(vararg k: ContextKind) = k.map { ContextItem(it, it.name) }
+
+    /** Play (2) | Organise (4) | Set up (3): a console game's menu. */
+    private val consoleMenu = items(
+        ContextKind.PLAY_FROM_START, ContextKind.NETPLAY,
+        ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME,
+        ContextKind.GAME_SETTINGS, ContextKind.CHANGE_ART, ContextKind.EMULATOR,
+    )
+
+    @Test fun columnBreakFallsBetweenGroups() {
+        assertEquals(6, menuColumnBreak(consoleMenu))   // 6 and 3: Organise stays whole, not 5 and 4
+    }
+
+    @Test fun columnBreakTieGoesToTheLongerFirstColumn() {
+        // Play (1) | Organise (3) | Set up (1): boundaries at 1 and 4 split 1/4 and 4/1.
+        assertEquals(4, menuColumnBreak(items(ContextKind.PLAY_FROM_START, ContextKind.PIN, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS)))
+    }
+
+    @Test fun columnBreakWithOneGroupCutsInHalf() {
+        assertEquals(5, menuColumnBreak(items(ContextKind.PIN, ContextKind.UNPIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS)))
+        assertEquals(menuColumnRows(9, 2), menuColumnBreak(items(*Array(9) { ContextKind.GAME_SETTINGS })))
+    }
+
+    @Test fun columnBreakKeepsBothColumnsWithinAModal() {
+        // Play (1) | Set up (10): the only boundary leaves a column taller than a modal, so the half cut stands.
+        val lopsided = items(ContextKind.PLAY_FROM_START, *Array(10) { ContextKind.GAME_SETTINGS })
+        assertEquals(menuColumnRows(11, 2), menuColumnBreak(lopsided))
+    }
+
+    @Test fun unevenColumnsSixAndThree() {
+        fun step(i: Int, b: NxButton) = menuStep(i, 9, 2, b, firstColumn = 6)
+        assertEquals(6, step(0, NxButton.RIGHT))
+        assertEquals(8, step(2, NxButton.RIGHT))
+        assertEquals(8, step(3, NxButton.RIGHT))   // deeper than the right column: its last row
+        assertEquals(8, step(5, NxButton.RIGHT))
+        assertEquals(0, step(6, NxButton.LEFT))
+        assertEquals(2, step(8, NxButton.LEFT))
+        assertEquals(8, step(8, NxButton.RIGHT))
+        assertEquals(3, step(3, NxButton.LEFT))
+        assertEquals(6, step(5, NxButton.DOWN))   // the left column's foot: on to the right column's top
+        assertEquals(5, step(6, NxButton.UP))
+    }
+
+    @Test fun unevenColumnsThreeAndSix() {
+        fun step(i: Int, b: NxButton) = menuStep(i, 9, 2, b, firstColumn = 3)
+        assertEquals(5, step(2, NxButton.RIGHT))
+        assertEquals(0, step(3, NxButton.LEFT))
+        assertEquals(2, step(5, NxButton.LEFT))
+        assertEquals(2, step(8, NxButton.LEFT))    // deeper than the left column: its last row
+        assertEquals(8, step(8, NxButton.RIGHT))
+    }
 }

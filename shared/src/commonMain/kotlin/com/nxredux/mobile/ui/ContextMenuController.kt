@@ -369,7 +369,7 @@ internal class ContextMenuController(
         }
         when (button) {
             NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT ->
-                setMenu(m.copy(index = menuStep(m.index, m.items.size, menuColumns, button)))
+                setMenu(m.copy(index = menuStep(m.index, m.items.size, menuColumns, button, menuColumnBreak(m.items))))
             NxButton.A -> act(m, m.items[m.index].kind)
             NxButton.B, NxButton.MENU -> closeContextMenu()
             else -> Unit
