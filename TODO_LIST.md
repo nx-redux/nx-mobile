@@ -107,11 +107,12 @@ in picture-in-picture, and its sound pauses; keys still drive the menu after a c
 waits while Search is open; sleep and wake keeps the top app, Home then clears it; an app moved to the bottom leaves
 the backdrop on top and can be moved back up from the button while the top is free.
 
+Decided (2026-11-30): the focus follows the app just opened, so Home does nothing while the top display has the
+focus (the system sends Home to the focused display, which has no home); touching the bottom screen gives it back.
+A secondary home cannot fix it: the Nova's top display takes none.
+
 Found, not fixed:
 
-- [ ] Home does nothing while the top display has the focus (after opening an app on top, touching it, or a Swap):
-  the system sends Home to the focused display, which has no home. Touching the bottom screen brings it back.
-- [ ] After Swap the focus is on the top app: decide whether the bottom app should have the pad instead.
 - [ ] Minecraft quits when its task changes display (a second Swap lost it): the app's own doing; other apps moved fine.
 - [ ] NX updated or killed while an app is on top leaves that app live on top under the menu, with no Close action.
   Opening and closing it again clears it.
