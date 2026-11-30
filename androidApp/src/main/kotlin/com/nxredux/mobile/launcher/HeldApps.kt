@@ -42,14 +42,15 @@ internal fun actionPlan(action: TopScreenAction, top: String?, bottom: String?):
 
 /**
  * One held app's label, read through [read] (a package manager lookup) only when the app changes: the menu asks for it
- * on every screen change while an app holds the top screen.
+ * on every screen change while an app holds the top screen. A missing label is looked up again on the next ask, since a
+ * lookup fails while the app is being updated.
  */
 internal class LastLabel(private val read: (String) -> String?) {
     private var id: String? = null
     private var label: String? = null
 
     fun of(id: String): String? {
-        if (id != this.id) { this.id = id; label = read(id) }
+        if (id != this.id || label == null) { this.id = id; label = read(id) }
         return label
     }
 }

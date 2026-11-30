@@ -122,12 +122,20 @@ class TopScreenTest {
         assertEquals(listOf("video/a", "racer/a"), reads)
     }
 
-    @Test fun anAppWithNoLabelIsNotReadAgainEither() {
+    @Test fun aMissingLabelIsLookedUpAgain() {
         var reads = 0
-        val label = LastLabel { reads++; null }
-        assertNull(label.of("gone/a")); assertNull(label.of("gone/a"))
-        assertEquals(1, reads)
+        val label = LastLabel { reads++; if (reads == 1) null else "Video" }
+        assertNull(label.of("video/a"))
+        assertEquals("Video", label.of("video/a"))
+        assertEquals("Video", label.of("video/a"))
+        assertEquals(2, reads)
     }
+
+    @Test fun aFreedHostCoversTheDisplayItWasStartedFor() = assertEquals(10, freedHostCover(startedFor = 10, on = 10))
+
+    @Test fun aFreedHostMovedOffItsDisplayCoversNothing() = assertNull(freedHostCover(startedFor = 10, on = 0))
+
+    @Test fun aFreedHostWithNoDisplayAskedCoversNothing() = assertNull(freedHostCover(startedFor = Display.INVALID_DISPLAY, on = 0))
 
     @Test fun anActionWhoseAppsAreGoneDoesNothing() {
         assertNull(actionPlan(TopScreenAction.SWAP, "video/a", null))

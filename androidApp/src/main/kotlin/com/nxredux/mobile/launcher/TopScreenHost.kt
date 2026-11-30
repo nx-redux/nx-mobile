@@ -40,7 +40,7 @@ class TopScreenHost : Activity() {
         if (savedInstanceState != null) {   // recreated behind the app: it was started already
             // The top screen was let go of meanwhile, or the process came back without it: the app over this host would be
             // left in front, so it is covered. With [direct] the app opened without a host and is still held: no cover.
-            if (!active) TopScreenCover.cover(this, currentDisplayId())
+            if (!active) coverStartedDisplay()
             if (!active || direct) return close()
             current = WeakReference(this)
             watch.covered()
@@ -92,12 +92,21 @@ class TopScreenHost : Activity() {
         if (current?.get() === this) {   // not a host that was let go of ([removeHostTasks]): a newer start may be on its way
             current = null
             if (active) {
-                if (appLeft) TopScreenCover.cover(this, currentDisplayId())
+                if (appLeft) coverStartedDisplay()
                 active = false
                 onChange()
             }
         }
         close()
+    }
+
+    /**
+     * A cover on the display this host was started for, while it is still there ([freedHostCover]). A detached display
+     * hands its tasks to the default display: a cover started there would stand over the menu with nothing to let it go.
+     */
+    private fun coverStartedDisplay() {
+        freedHostCover(intent.getIntExtra(EXTRA_DISPLAY, Display.INVALID_DISPLAY), currentDisplayId())
+            ?.let { TopScreenCover.cover(this, it) }
     }
 
     private fun close() {
@@ -313,6 +322,9 @@ internal fun topScreenDisplay(dual: Boolean, menuOnSecond: Boolean, own: Int, se
     menuOnSecond -> own
     else -> second
 }
+
+/** The display a freeing host started for [startedFor] covers while it is [on] it; null when it is elsewhere or not known. */
+internal fun freedHostCover(startedFor: Int, on: Int): Int? = startedFor.takeIf { it != Display.INVALID_DISPLAY && it == on }
 
 /** [held]: an app is on the top screen; [sameApp]: it is the one being opened. Another app there is covered before the host. */
 internal fun coverBeforeHost(held: Boolean, sameApp: Boolean): Boolean = held && !sameApp
