@@ -161,7 +161,7 @@ class KidsGuardService : Service() {
         }
         NxLog.i(TAG, "guard: $pkg sent back")
         // The app may be on the top screen, where the menu below would not cover it.
-        if (TopScreenHost.takeBack(this)) NxLog.i(TAG, "guard: the top screen taken back")
+        if (TopScreenHost.reclaim(this)) NxLog.i(TAG, "guard: the top screen taken back")
         runCatching { startActivity(Intent(this, LaunchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .onFailure { NxLog.w(TAG, "guard: menu not brought forward (${it::class.java.simpleName})") }
     }

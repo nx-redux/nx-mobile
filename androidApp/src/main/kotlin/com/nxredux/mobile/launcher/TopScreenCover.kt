@@ -5,18 +5,25 @@ import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
 import com.swordfish.libretrodroid.NxLog
 import java.lang.ref.WeakReference
 
 /**
- * Kids Mode's cover over an app sent back from the top screen ([TopScreenHost.takeBack]). The menu's window there hides
- * the app but leaves it resumed, so Recents could move it to the other display without a new resume for the guard to
- * see; this opaque activity in front of it on that display stops it. It stays until the top screen hosts an app again
- * or is let go of ([uncover]).
+ * The cover in front of an app the top screen no longer holds: cleared ([TopScreenHost.reclaim]), displaced by another
+ * app ([TopScreenHost.start]) or under a game that took the top screen. The menu's or the game's window there hides the
+ * app but leaves it resumed (a video plays on, it shows again whenever that window goes down, and Recents could move it
+ * to the other display without a new resume for Kids Mode's guard to see); this opaque activity in front of it on that
+ * display stops it. A host started later goes above it, so an app that leaves by itself lands on the cover, not on the
+ * one it displaced. One cover per display; they all stay until the top screen is let go of ([uncover]).
  */
 class TopScreenCover : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The system has one focused display: the pad stays with the menu or the game on the other one.
+        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        val display = currentDisplayId()
+        covers.mapNotNull { it.get() }.filter { it !== this && it.currentDisplayId() == display }.forEach { it.finishAndRemoveTask() }
         covers += WeakReference(this)
     }
 
@@ -33,7 +40,7 @@ class TopScreenCover : Activity() {
             val intent = Intent(context, TopScreenCover::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
             runCatching { context.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(display).toBundle()) }
-                .onFailure { NxLog.w("NXKIDS", "top screen cover on display $display: ${it::class.java.simpleName}") }
+                .onFailure { NxLog.w("NXAPP", "top screen cover on display $display: ${it::class.java.simpleName}") }
         }
 
         fun uncover() {

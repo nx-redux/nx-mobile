@@ -64,4 +64,10 @@ class TopScreenTest {
         apps.topOpened("video/a"); apps.bottomOpened("racer/a"); apps.bottomOpened("chess/a")
         assertEquals("chess/a", apps.bottom)
     }
+
+    @Test fun aHostOverAnotherAppsTopScreenGetsACoverFirst() = assertTrue(coverBeforeHost(held = true, sameApp = false))
+
+    @Test fun reopeningTheSameTopAppNeedsNoCover() = assertFalse(coverBeforeHost(held = true, sameApp = true))
+
+    @Test fun aFreeTopNeedsNoCoverBeforeTheHost() = assertFalse(coverBeforeHost(held = false, sameApp = false))
 }

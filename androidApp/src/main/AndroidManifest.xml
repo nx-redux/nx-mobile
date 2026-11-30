@@ -158,7 +158,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <!-- Kids Mode: stops an app sent back from the top screen, in front of it there (TopScreenCover). Never in Recents. -->
+        <!-- Stops an app the top screen no longer holds, in front of it there (TopScreenCover). Never focusable, never in Recents. -->
         <activity
             android:name=".launcher.TopScreenCover"
             android:exported="false"

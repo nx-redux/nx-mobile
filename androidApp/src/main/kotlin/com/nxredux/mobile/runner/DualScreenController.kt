@@ -40,6 +40,7 @@ import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.gametime.GameTimeService
 import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.layout.CoreFrame
+import com.nxredux.mobile.launcher.TopScreenCover
 import com.nxredux.mobile.launcher.TopScreenTaken
 import com.nxredux.mobile.options.BottomScreenOptions
 import com.nxredux.mobile.options.FrontendSettings
@@ -207,9 +208,13 @@ internal class DualScreenController(
     fun screenTaken(): Boolean =
         leave != Display.INVALID_DISPLAY && activity.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(leave) != null
 
-    /** Use top screen: the game takes the app's display after all, and the menu takes it back once the game ends. */
+    /**
+     * Use top screen: the game takes the app's display after all, and the menu takes it back once the game ends. A cover
+     * in front of the app stops it under the game's picture.
+     */
     fun useTakenScreen() {
         if (leave == Display.INVALID_DISPLAY) return
+        TopScreenCover.cover(activity, leave)
         leave = Display.INVALID_DISPLAY
         TopScreenTaken.mark(activity)
         secondScreens.refresh()
