@@ -583,8 +583,11 @@ internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChro
  */
 internal fun gameListTrophy(available: Boolean, dual: Boolean, info: GameInfo?): Boolean = available && (!dual || hasRaSet(info))
 
-/** Where the trophy icon may show at all ([gameListTrophy]): [signedIn] to RetroAchievements and Layouts → Achievements panel [panelShown]. */
-internal fun gameListTrophyAvailable(signedIn: Boolean, panelShown: Boolean): Boolean = signedIn && panelShown
+/**
+ * Whether the trophy icon may show on the highlighted game ([gameListTrophy]): the panel is [offered] for it
+ * ([panelOffered]: achievements to show or its details) and Layouts → Achievements panel is [panelShown].
+ */
+internal fun gameListTrophyAvailable(offered: Boolean, panelShown: Boolean): Boolean = offered && panelShown
 
 /** Which of a game list's Search and Layout icons it offers ([gameListIcons]). */
 internal data class GameListIcons(val search: Boolean, val layout: Boolean)

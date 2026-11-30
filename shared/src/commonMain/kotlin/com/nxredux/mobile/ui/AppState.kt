@@ -733,6 +733,8 @@ class AppState(
             override fun openPicker(title: String, labels: List<String>, current: Int, apply: (Int) -> Unit) =
                 settingsUi.openPicker(title, labels, current, apply)
             override fun storedGameInfo(path: String): StoredGameInfo? = this@AppState.gameMeta.value[path]
+            override fun dualMenu(): Boolean = _dualMenu.value
+            override fun gameInfo(path: String): GameInfo? = _gameInfo.value[path]
         },
     )
     /** The achievements panel over a game list; null while closed. */

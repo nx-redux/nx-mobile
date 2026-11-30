@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.achievements.RaAchievement
 import com.nxredux.mobile.achievements.RaAchievementState
 import com.nxredux.mobile.scraper.StoredGameInfo
+import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.synopsisOf
 
 /** What the achievements panel shows for its game ([RaPanel]). */
@@ -84,9 +85,63 @@ internal fun panelShowsNotice(p: RaPanel): Boolean = when (p.content) {
     else -> p.details?.isEmpty != false && p.visible.isEmpty()
 }
 
-/** The panel's name on X's hint and the trophy icon: what it opens on ([gameInfoLabel]), Details where they lead or there are no achievements. */
+/**
+ * The panel's name on X's hint and the trophy icon: what it opens on ([gameInfoLabel]). Details where the game has them
+ * and they lead or it has no achievements; else Achievements (a game without details opens on its achievements or
+ * their message).
+ */
 internal fun panelLabel(detailsFirst: Boolean, hasDetails: Boolean, hasAchievements: Boolean): String =
-    gameInfoLabel(hasAchievements && !(detailsFirst && hasDetails))
+    gameInfoLabel(!(hasDetails && (detailsFirst || !hasAchievements)))
+
+/**
+ * Whether a game list offers the panel on a game: one screen, for achievements to show ([signedIn]) or its
+ * [details]; two screens ([dual]: the top screen has the details), only for a game with a set ([info]).
+ */
+internal fun panelOffered(signedIn: Boolean, details: Boolean, dual: Boolean, info: GameInfo?): Boolean =
+    if (dual) signedIn && hasRaSet(info) else signedIn || details
+
+/** What a press does on the open panel (UP, DOWN and A; the rest are the controller's own). */
+internal sealed interface PanelPress {
+    data object None : PanelPress
+    /** The highlight moves to achievement [row]. */
+    data class Row(val row: Int) : PanelPress
+    /** The list itself moves ([PanelScroll]). */
+    data class Scroll(val to: PanelScroll) : PanelPress
+    /** The highlighted achievement's details. */
+    data object Detail : PanelPress
+    /** The RetroAchievements page, from the sign-in prompt. */
+    data object SignIn : PanelPress
+}
+
+/**
+ * [button] on [p] (not showing an achievement's details): UP / DOWN move over the rows, past the first or last onto
+ * the details beside them, or with no rows scroll the details; A opens the highlighted achievement, or signs in from
+ * the sign-in prompt where it shows ([panelShowsNotice]: not under details).
+ */
+internal fun panelPress(p: RaPanel, button: NxButton): PanelPress {
+    if (p.detail) return PanelPress.None
+    val sections = panelSections(p)
+    val rows = PanelSection.ACHIEVEMENTS in sections
+    val last = (p.visible.size - 1).coerceAtLeast(0)
+    return when (button) {
+        NxButton.UP -> when {
+            !rows -> PanelPress.Scroll(PanelScroll.UP)
+            p.row == 0 && sections.first() == PanelSection.DETAILS -> PanelPress.Scroll(PanelScroll.TOP)
+            else -> PanelPress.Row((p.row - 1).coerceAtLeast(0))
+        }
+        NxButton.DOWN -> when {
+            !rows -> PanelPress.Scroll(PanelScroll.DOWN)
+            p.row == last && sections.last() == PanelSection.DETAILS -> PanelPress.Scroll(PanelScroll.END)
+            else -> PanelPress.Row((p.row + 1).coerceAtMost(last))
+        }
+        NxButton.A -> when {
+            p.content is RaPanelContent.SignedOut && panelShowsNotice(p) -> PanelPress.SignIn
+            p.visible.isNotEmpty() -> PanelPress.Detail
+            else -> PanelPress.None
+        }
+        else -> PanelPress.None
+    }
+}
 
 /** A press on the panel that moves its column rather than a row: a step [UP] or [DOWN], or to its [TOP] or [END]. */
 enum class PanelScroll { UP, DOWN, TOP, END }

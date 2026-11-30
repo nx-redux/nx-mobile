@@ -427,7 +427,7 @@ internal fun NxKeepSelectedInView(
     skipFirst: Boolean = false,   // the first placement leaves the list where it is (at its header)
 ) {
     val placed = remember(state) { BooleanArray(1) }   // a plain flag: whether the first placement has happened
-    LaunchedEffect(selectedIndex, count, edge) {
+    LaunchedEffect(selectedIndex, count, edge, first, items, skipFirst) {
         if (count == 0 || selectedIndex < 0) return@LaunchedEffect   // nothing highlighted (an unfocused pane)
         val layoutInfo = snapshotFlow { state.layoutInfo }
             .first { it.totalItemsCount == items && it.viewportEndOffset > it.viewportStartOffset && it.visibleItemsInfo.isNotEmpty() }

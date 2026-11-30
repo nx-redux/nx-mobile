@@ -55,9 +55,9 @@ class GamesTabTopTest {
         assertEquals(GameListIcons(search = true, layout = true), gameListIcons(ListSource.AllGames, tab = true, canSearch = true, layoutOptions = true))
         assertEquals(GameListIcons(search = false, layout = false), gameListIcons(ListSource.AllGames, tab = true, canSearch = false, layoutOptions = false))
         assertEquals(GameListIcons(search = false, layout = true), gameListIcons(ListSource.Hidden, tab = false, canSearch = true, layoutOptions = true))
-        assertTrue(gameListTrophy(gameListTrophyAvailable(signedIn = true, panelShown = true), dual = false, info = null))
-        assertFalse(gameListTrophy(gameListTrophyAvailable(signedIn = false, panelShown = true), dual = false, info = null))
-        assertFalse(gameListTrophy(gameListTrophyAvailable(signedIn = true, panelShown = false), dual = false, info = null))
+        assertTrue(gameListTrophy(gameListTrophyAvailable(offered = true, panelShown = true), dual = false, info = null))
+        assertFalse(gameListTrophy(gameListTrophyAvailable(offered = false, panelShown = true), dual = false, info = null))
+        assertFalse(gameListTrophy(gameListTrophyAvailable(offered = true, panelShown = false), dual = false, info = null))
     }
 
     // A List's info in the hint bar's row: the bar hidden, Extra info on, not already under the title.

@@ -59,6 +59,10 @@ internal interface RaScreenHost {
     fun openPicker(title: String, labels: List<String>, current: Int, apply: (Int) -> Unit)
     /** The game's stored ScreenScraper info as the menus hold it in memory ([AppState.gameMeta]); null when not read. */
     fun storedGameInfo(path: String): StoredGameInfo?
+    /** The menu is on the second screen: the top one shows the highlighted game's details. */
+    fun dualMenu(): Boolean
+    /** The game's play time and achievement progress, unfiltered by Layouts → Extra info ([AppState.gameInfo]). */
+    fun gameInfo(path: String): GameInfo?
 }
 
 /**
@@ -117,12 +121,14 @@ internal class RaScreenController(
 
     /**
      * X (or the trophy icon, or the top screen's achievements) on a game list: the panel on its highlighted game, where
-     * there are achievements to show (signed in) or the game has details. Not over its menu, search or Layout dropdown.
+     * it has something to show ([panelOffered]: on two screens only a game with a set). Not over its menu, search or
+     * Layout dropdown.
      */
     fun openRaPanel() {
         val s = screen.value as? Screen.Games ?: return
         if (s.menu != null || s.search != null || s.layoutMenu != null) return
-        if (!hasAchievements && !hasDetails(s.entries.getOrNull(selection.value.index)?.game?.path)) return
+        val path = s.entries.getOrNull(selection.value.index)?.game?.path
+        if (!panelOffered(hasAchievements, hasDetails(path), host.dualMenu(), path?.let(host::gameInfo))) return
         raFetches.values.removeAll { it is RaGameFetch.Failed }   // opened again: a failed download is tried once more
         _raPanel.value = RaPanel(null, "", RaPanelContent.Loading)
         followRaPanel(force = true)
@@ -260,26 +266,16 @@ internal class RaScreenController(
      * A opens one's details (signed out: the RetroAchievements page), B back from the details or closes, X closes.
      */
     fun onRaPanelButton(p: RaPanel, button: NxButton) {
-        val last = (p.visible.size - 1).coerceAtLeast(0)
-        val sections = panelSections(p)
-        val rows = PanelSection.ACHIEVEMENTS in sections
         when (button) {
-            NxButton.UP -> if (!p.detail) when {
-                !rows -> _raPanelScroll.tryEmit(PanelScroll.UP)
-                p.row == 0 && sections.first() == PanelSection.DETAILS -> _raPanelScroll.tryEmit(PanelScroll.TOP)
-                else -> _raPanel.value = p.copy(row = (p.row - 1).coerceAtLeast(0))
-            }
-            NxButton.DOWN -> if (!p.detail) when {
-                !rows -> _raPanelScroll.tryEmit(PanelScroll.DOWN)
-                p.row == last && sections.last() == PanelSection.DETAILS -> _raPanelScroll.tryEmit(PanelScroll.END)
-                else -> _raPanel.value = p.copy(row = (p.row + 1).coerceAtMost(last))
+            NxButton.UP, NxButton.DOWN, NxButton.A -> when (val press = panelPress(p, button)) {
+                PanelPress.None -> Unit
+                is PanelPress.Row -> _raPanel.value = p.copy(row = press.row)
+                is PanelPress.Scroll -> _raPanelScroll.tryEmit(press.to)
+                PanelPress.Detail -> _raPanel.value = p.copy(detail = true)
+                PanelPress.SignIn -> { closeRaPanel(); showRetroAchievements() }
             }
             NxButton.LEFT -> { selection.value = selection.value.up(wrap = false); host.refreshResume() }
             NxButton.RIGHT -> { selection.value = selection.value.down(wrap = false); host.refreshResume() }
-            NxButton.A -> when {
-                p.content is RaPanelContent.SignedOut -> { closeRaPanel(); showRetroAchievements() }
-                !p.detail && p.visible.isNotEmpty() -> _raPanel.value = p.copy(detail = true)
-            }
             NxButton.B -> if (p.detail) _raPanel.value = p.copy(detail = false) else closeRaPanel()
             NxButton.X -> closeRaPanel()
             else -> Unit

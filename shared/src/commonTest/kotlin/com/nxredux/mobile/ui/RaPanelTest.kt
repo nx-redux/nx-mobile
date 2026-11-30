@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.achievements.RaAchievement
 import com.nxredux.mobile.achievements.RaAchievementState
 import com.nxredux.mobile.scraper.StoredGameInfo
+import com.nxredux.mobile.ui.nx.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -64,6 +65,9 @@ class RaPanelTest {
         assertEquals("Details", panelLabel(detailsFirst = false, hasDetails = true, hasAchievements = false))
         // Details lead only when there are any: the panel opens on the achievements.
         assertEquals("Achievements", panelLabel(detailsFirst = true, hasDetails = false, hasAchievements = true))
+        // No details and no known set (or its set still downloading): the panel opens on its achievements' message.
+        assertEquals("Achievements", panelLabel(detailsFirst = true, hasDetails = false, hasAchievements = false))
+        assertEquals("Achievements", panelLabel(detailsFirst = false, hasDetails = false, hasAchievements = false))
     }
 
     @Test
@@ -106,6 +110,53 @@ class RaPanelTest {
     @Test
     fun theXHintNamesThePanel() {
         val hints = gameListHints(true, achievements = true, netplay = false, canOpen = true, resume = false, openLabel = "Open", jump = false, panelLabel = "Details")
-        assertEquals("Details", hints.first { it.button == com.nxredux.mobile.ui.nx.NxButton.X }.label)
+        assertEquals("Details", hints.first { it.button == NxButton.X }.label)
+    }
+
+    private fun rows(n: Int) = RaPanelContent.Game("h", List(n) { game.achievements[0].copy(id = it) }, emptyMap())
+
+    @Test
+    fun aSignsInOnlyWhereThePromptShows() {
+        assertEquals(PanelPress.SignIn, panelPress(panel(RaPanelContent.SignedOut, null), NxButton.A))
+        assertEquals(PanelPress.SignIn, panelPress(panel(RaPanelContent.SignedOut, PanelDetails(null, null)), NxButton.A))
+        // Under details the prompt is hidden: A does nothing.
+        assertEquals(PanelPress.None, panelPress(panel(RaPanelContent.SignedOut, details), NxButton.A))
+        assertEquals(PanelPress.Detail, panelPress(panel(game, details), NxButton.A))
+        assertEquals(PanelPress.None, panelPress(panel(RaPanelContent.NoData, details), NxButton.A))
+    }
+
+    @Test
+    fun upAndDownWithoutRowsScrollTheDetails() {
+        assertEquals(PanelPress.Scroll(PanelScroll.UP), panelPress(panel(RaPanelContent.NoData, details), NxButton.UP))
+        assertEquals(PanelPress.Scroll(PanelScroll.DOWN), panelPress(panel(RaPanelContent.NoData, details), NxButton.DOWN))
+    }
+
+    @Test
+    fun pastTheEndRowsTheListMovesToTheDetails() {
+        val lead = panel(rows(3), details, detailsFirst = true)
+        assertEquals(PanelPress.Scroll(PanelScroll.TOP), panelPress(lead, NxButton.UP))
+        assertEquals(PanelPress.Row(1), panelPress(lead, NxButton.DOWN))
+        assertEquals(PanelPress.Row(2), panelPress(lead.copy(row = 2), NxButton.DOWN))   // no details after: stays
+        val trail = panel(rows(3), details, detailsFirst = false)
+        assertEquals(PanelPress.Row(0), panelPress(trail, NxButton.UP))   // no details before: stays
+        assertEquals(PanelPress.Scroll(PanelScroll.END), panelPress(trail.copy(row = 2), NxButton.DOWN))
+        assertEquals(PanelPress.Row(1), panelPress(trail.copy(row = 2), NxButton.UP))
+        // No details: the rows as before.
+        assertEquals(PanelPress.Row(0), panelPress(panel(rows(3), null, detailsFirst = true), NxButton.UP))
+        // An achievement's details open: UP / DOWN and A are the controller's (back with B).
+        assertEquals(PanelPress.None, panelPress(lead.copy(detail = true), NxButton.UP))
+    }
+
+    @Test
+    fun twoScreensOfferThePanelOnlyForAGameWithASet() {
+        val set = GameInfo(null, null, com.nxredux.mobile.achievements.RaProgress(1, 10, null))
+        // One screen: achievements to show (signed in) or details.
+        assertTrue(panelOffered(signedIn = true, details = false, dual = false, info = null))
+        assertTrue(panelOffered(signedIn = false, details = true, dual = false, info = null))
+        assertFalse(panelOffered(signedIn = false, details = false, dual = false, info = null))
+        // Two screens: the top screen has the details, so only a set.
+        assertFalse(panelOffered(signedIn = false, details = true, dual = true, info = null))
+        assertFalse(panelOffered(signedIn = true, details = true, dual = true, info = null))
+        assertTrue(panelOffered(signedIn = true, details = false, dual = true, info = set))
     }
 }

@@ -752,7 +752,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val trophy by remember(s, allInfo, storedMeta, dual, signedIn, panelShown) {
         derivedStateOf {
             val path = current()?.game?.path
-            gameListTrophy(gameListTrophyAvailable(signedIn || hasDetails(path), panelShown), dual, path?.let { allInfo[it] })
+            val info = path?.let { allInfo[it] }
+            gameListTrophy(gameListTrophyAvailable(panelOffered(signedIn, hasDetails(path), dual, info), panelShown), dual, info)
         }
     }
     val panelName: () -> String = { current()?.game?.path.let { panelLabel(detailsFirst, hasDetails(it), hasRaSet(it?.let { p -> allInfo[p] })) } }
