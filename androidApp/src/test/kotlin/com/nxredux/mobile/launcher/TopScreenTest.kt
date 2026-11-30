@@ -161,4 +161,33 @@ class TopScreenTest {
         assertEquals(ActionPlan(toTop = "racer/a", toBottom = null, close = false), actionPlan(TopScreenAction.BOTTOM_TO_TOP, null, "racer/a"))
         for (a in listOf(TopScreenAction.SWAP, TopScreenAction.TOP_TO_BOTTOM, TopScreenAction.CLOSE)) assertNull(actionPlan(a, null, "racer/a"))
     }
+
+    @Test fun closingTheTopAppQuietsItsSound() = assertTrue(actionPlan(TopScreenAction.CLOSE, "video/a", "racer/a")!!.quiets)
+
+    @Test fun movingTheTopAppDownKeepsItsSound() = assertFalse(actionPlan(TopScreenAction.TOP_TO_BOTTOM, "video/a", null)!!.quiets)
+
+    @Test fun swappingOrMovingUpQuietsNothing() {
+        assertFalse(actionPlan(TopScreenAction.SWAP, "video/a", "racer/a")!!.quiets)
+        assertFalse(actionPlan(TopScreenAction.BOTTOM_TO_TOP, null, "racer/a")!!.quiets)
+    }
+
+    @Test fun aHeldTopIsWhereAnActionOpens() = assertEquals(10, actionDisplay(active = true, held = 10, top = 0, own = 0))
+
+    @Test fun withTheTopFreeAnActionOpensOnTheTopScreen() = assertEquals(10, actionDisplay(active = false, held = 7, top = 10, own = 0))
+
+    @Test fun withTheTopFreeAndNoTopScreenAnActionHasNowhereToOpen() = assertNull(actionDisplay(active = false, held = 10, top = null, own = 0))
+
+    @Test fun withTheTopFreeTheMenusOwnDisplayIsNowhereToOpen() = assertNull(actionDisplay(active = false, held = 10, top = 0, own = 0))
+
+    @Test fun secondScreenOffLetsTheTopGo() = assertTrue(releasesTop(known = true, secondScreen = false, second = 10, active = false, held = 10))
+
+    @Test fun noSecondDisplayLetsTheTopGo() = assertTrue(releasesTop(known = true, secondScreen = true, second = null, active = false, held = 10))
+
+    @Test fun aHeldDisplayOtherThanTheSecondLetsTheTopGo() = assertTrue(releasesTop(known = true, secondScreen = true, second = 11, active = true, held = 10))
+
+    @Test fun theHeldSecondDisplayKeepsTheTop() = assertFalse(releasesTop(known = true, secondScreen = true, second = 10, active = true, held = 10))
+
+    @Test fun aFreeTopWithASecondDisplayKeepsTheBottomApp() = assertFalse(releasesTop(known = true, secondScreen = true, second = 11, active = false, held = 10))
+
+    @Test fun anUnknownSecondDisplayLetsNothingGo() = assertFalse(releasesTop(known = false, secondScreen = false, second = null, active = true, held = 10))
 }

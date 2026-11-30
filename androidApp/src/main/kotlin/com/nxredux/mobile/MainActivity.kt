@@ -69,6 +69,7 @@ import com.nxredux.mobile.launcher.TopScreenTaken
 import com.nxredux.mobile.launcher.currentDisplayId
 import com.nxredux.mobile.launcher.hideTaskFromRecents
 import com.nxredux.mobile.launcher.homeClearsTop
+import com.nxredux.mobile.launcher.releasesTop
 import com.nxredux.mobile.launcher.secondScreenKnown
 import com.nxredux.mobile.launcher.topScreenDisplay
 import com.nxredux.mobile.layout.ScreenClass
@@ -612,17 +613,15 @@ class MainActivity : ComponentActivity(), FolderPicker {
      * keeps its shape; any other screen then has dual mode off, so a game list keeps its achievements panel here (the
      * top screen's details would sit behind the app).
      * That display gone or Second screen off lets go of the app on top and of the remembered bottom app
-     * ([TopScreenHost.release]) and of every cover there ([TopScreenCover.letGo]), held app or not; only as read while
-     * [secondScreens] watches ([secondScreenKnown]).
+     * ([TopScreenHost.release], [releasesTop]) and of every cover there ([TopScreenCover.letGo]), held app or not; only
+     * as read while [secondScreens] watches ([secondScreenKnown]).
      */
     private fun syncMenuScreen() {
         if (!::state.isInitialized) return
         val display = secondScreens.current.value
         val active = inFront && settings.secondScreen && display != null && bottomScreenPrompt == null
         val known = secondScreenKnown(inFront, secondScreens.watching)
-        val topGone = !settings.secondScreen || display == null
-        val heldGone = TopScreenHost.active && (topGone || display?.displayId != TopScreenHost.heldDisplay)
-        if (known && (heldGone || (TopScreenHost.bottomApp != null && topGone))) TopScreenHost.release(this)
+        if (releasesTop(known, settings.secondScreen, display?.displayId, TopScreenHost.active, TopScreenHost.heldDisplay)) TopScreenHost.release(this)
         if (known) TopScreenCover.letGo(this, settings.secondScreen, display?.displayId)
         val appOnTop = TopScreenHost.active
         state.onScreenApps(

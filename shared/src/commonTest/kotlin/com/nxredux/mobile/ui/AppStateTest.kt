@@ -10611,7 +10611,6 @@ class AppStateTest {
         assertFalse(state.topScreenActions.value)
         state.onScreenApps(null, "Racer")
         assertTrue(state.topScreenActions.value)
-        assertFalse(state.appOnTop.value)
         assertTrue(state.openTopScreenMenu())
         assertEquals(listOf(ContextKind.MOVE_BOTTOM_APP_UP), menuKinds(state))
         state.onButton(NxButton.A)

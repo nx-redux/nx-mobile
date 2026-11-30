@@ -272,12 +272,9 @@ enum class TopScreenAction { SWAP, TOP_TO_BOTTOM, BOTTOM_TO_TOP, CLOSE }
  * The actions on the app on the top screen ([top]) and the app on the bottom screen ([bottom]), by label. With the top
  * free, only the bottom app's move up.
  */
-internal fun topScreenItems(top: String?, bottom: String?): List<ContextItem> {
-    if (top == null) return listOfNotNull(bottom?.let { ContextItem(ContextKind.MOVE_BOTTOM_APP_UP, "Move $it to top screen") })
-    return listOfNotNull(
-        ContextItem(ContextKind.SWAP_SCREENS, "Swap screens").takeIf { bottom != null },
-        ContextItem(ContextKind.MOVE_TOP_APP_DOWN, "Move $top to bottom screen"),
-        bottom?.let { ContextItem(ContextKind.MOVE_BOTTOM_APP_UP, "Move $it to top screen") },
-        ContextItem(ContextKind.CLOSE_TOP_APP, "Close $top"),
-    )
-}
+internal fun topScreenItems(top: String?, bottom: String?): List<ContextItem> = listOfNotNull(
+    ContextItem(ContextKind.SWAP_SCREENS, "Swap screens").takeIf { top != null && bottom != null },
+    top?.let { ContextItem(ContextKind.MOVE_TOP_APP_DOWN, "Move $it to bottom screen") },
+    bottom?.let { ContextItem(ContextKind.MOVE_BOTTOM_APP_UP, "Move $it to top screen") },
+    top?.let { ContextItem(ContextKind.CLOSE_TOP_APP, "Close $it") },
+)

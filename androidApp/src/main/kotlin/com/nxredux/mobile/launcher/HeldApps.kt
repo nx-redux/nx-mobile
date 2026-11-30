@@ -32,20 +32,30 @@ internal class HeldApps {
 }
 
 /** What a menu action does to the two held apps: [close] clears the top first, then [toTop] opens on the top screen and [toBottom] on the bottom. */
-internal data class ActionPlan(val toTop: String?, val toBottom: String?, val close: Boolean)
+internal data class ActionPlan(val toTop: String?, val toBottom: String?, val close: Boolean) {
+    /** The top app is closed rather than moved down: its sound stops with it. */
+    val quiets: Boolean get() = close && toBottom == null
+}
 
 /**
  * [action]'s plan for the held [top] and [bottom] apps; null when an app it needs is not held (a menu left open while
- * the top freed itself). With the top free only the bottom app moves up.
+ * the top freed itself).
  */
-internal fun actionPlan(action: TopScreenAction, top: String?, bottom: String?): ActionPlan? {
-    if (top == null) return if (action == TopScreenAction.BOTTOM_TO_TOP) bottom?.let { ActionPlan(toTop = it, toBottom = null, close = false) } else null
-    return when (action) {
-        TopScreenAction.SWAP -> bottom?.let { ActionPlan(toTop = it, toBottom = top, close = false) }
-        TopScreenAction.TOP_TO_BOTTOM -> ActionPlan(toTop = null, toBottom = top, close = true)
-        TopScreenAction.BOTTOM_TO_TOP -> bottom?.let { ActionPlan(toTop = it, toBottom = null, close = false) }
-        TopScreenAction.CLOSE -> ActionPlan(toTop = null, toBottom = null, close = true)
-    }
+internal fun actionPlan(action: TopScreenAction, top: String?, bottom: String?): ActionPlan? = when (action) {
+    TopScreenAction.SWAP -> if (top != null && bottom != null) ActionPlan(toTop = bottom, toBottom = top, close = false) else null
+    TopScreenAction.TOP_TO_BOTTOM -> top?.let { ActionPlan(toTop = null, toBottom = it, close = true) }
+    TopScreenAction.BOTTOM_TO_TOP -> bottom?.let { ActionPlan(toTop = it, toBottom = null, close = false) }
+    TopScreenAction.CLOSE -> top?.let { ActionPlan(toTop = null, toBottom = null, close = true) }
+}
+
+/**
+ * Where a menu action opens an app on top: the display held while [active], else the top screen [top] unless there is
+ * none or it is the menu's [own] display (an app opened there would take the menu's place).
+ */
+internal fun actionDisplay(active: Boolean, held: Int, top: Int?, own: Int): Int? = when {
+    active -> held
+    top == null || top == own -> null
+    else -> top
 }
 
 /**

@@ -104,9 +104,10 @@ class TopScreenCover : ComponentActivity() {
          * A cover on [display]. Starting it moves that display's task to the front, which takes the top resumed
          * activity from [front] (a game pauses as unfocused, the menu loses the pad): [front]'s own task goes back to
          * the front right after. Started as no user action: a video app told its user is leaving goes to
-         * picture-in-picture instead of stopping, and plays on under the menu's window.
+         * picture-in-picture instead of stopping, and plays on under the menu's window. [quiet] when the app there is
+         * closed: its sound stops too ([quiet]).
          */
-        fun cover(context: Context, display: Int, front: Activity? = null) {
+        fun cover(context: Context, display: Int, front: Activity? = null, quiet: Boolean = false) {
             val intent = Intent(context, TopScreenCover::class.java).putExtra(EXTRA_DISPLAY, display)
                 .addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or
@@ -116,13 +117,14 @@ class TopScreenCover : ComponentActivity() {
                 .onFailure { NxLog.w("NXAPP", "top screen cover on display $display: ${it::class.java.simpleName}"); return }
             if (front != null) runCatching { front.ownAppTask()?.moveToFront() }
                 .onFailure { NxLog.w("NXAPP", "front back after the top screen cover: ${it.message}") }
-            quiet(context)
+            if (quiet) quiet(context)
         }
 
         /**
-         * The covered app's sound ends with it: a stopped activity does not stop a player that plays in the background.
-         * Audio focus taken and given back at once is a lasting loss to whoever held it, which pauses it; nothing in
-         * this app holds focus, so a running game plays on.
+         * The closed app's sound ends with it: a stopped activity does not stop a player that plays in the background.
+         * Audio focus taken and given back at once is a lasting loss to every app holding or waiting for focus, which
+         * pauses all of them, an app on the bottom screen too: so only a close does it, never a move. Nothing in this
+         * app holds focus, so a running game plays on.
          */
         private fun quiet(context: Context) {
             val audio = context.getSystemService(AudioManager::class.java) ?: return
@@ -163,3 +165,11 @@ internal fun coverMisplaced(meant: Int, on: Int): Boolean = meant != Display.INV
  * reading runs ([watching]). A stopped reading says no display, which is not a display gone.
  */
 internal fun secondScreenKnown(inFront: Boolean, watching: Boolean): Boolean = inFront && watching
+
+/**
+ * The top screen and the remembered bottom app go ([TopScreenHost.release]) once the second display is read ([known]):
+ * with Second screen off ([secondScreen]) or no second display ([second]), or while [active] holds a display ([held])
+ * other than the second one.
+ */
+internal fun releasesTop(known: Boolean, secondScreen: Boolean, second: Int?, active: Boolean, held: Int): Boolean =
+    known && (!secondScreen || second == null || (active && second != held))

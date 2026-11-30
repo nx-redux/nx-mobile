@@ -101,8 +101,8 @@ Device checks still owed:
 ## Dual screen: an app on each screen
 
 Passed on the Nova by adb (2026-11-30, hardware Home injected with sendevent): a second app opens on the bottom
-(YT Music under YouTube, Minecraft under Netflix); Home from it keeps the top app and its video keeps playing; Home on
-the shown menu clears the top; Swap, Move to bottom, Move to top and Close; a cleared app is stopped under the cover, not
+(a music app under a video app, a game app under another video app); Home from it keeps the top app and its video
+keeps playing; Home on the shown menu clears the top; Swap, Move to bottom, Move to top and Close; a cleared app is stopped under the cover, not
 in picture-in-picture, and its sound pauses; keys still drive the menu after a clear; the touch button lists the actions,
 waits while Search is open; sleep and wake keeps the top app, Home then clears it; an app moved to the bottom leaves
 the backdrop on top and can be moved back up from the button while the top is free. Games: a one-screen game (GB) runs on
@@ -116,13 +116,13 @@ A secondary home cannot fix it: the Nova's top display takes none.
 
 Found, not fixed:
 
-- [ ] Minecraft quits when its task changes display (a second Swap lost it): the app's own doing; other apps moved fine.
+- [ ] A game app quits when its task changes display (a second Swap lost it): the app's own doing; other apps moved fine.
 - [ ] NX updated or killed while an app is on top leaves that app live on top under the menu, with no Close action.
   Opening and closing it again clears it.
 
 Device checks still owed (need hands on the device):
 
-- [ ] Back out of the top app at its root (injected Back did not reach YouTube or YT Music on the top display): it
+- [ ] Back out of the top app at its root (injected Back did not reach the video app or the music app on the top display): it
   neither plays nor shows again; the pad still drives the menu.
 - [ ] Detach the top screen (top cleared with a bottom app in front; the same with a game in front; menu in front with an
   app on top): no black screen on the bottom; re-attach works.
@@ -130,7 +130,8 @@ Device checks still owed (need hands on the device):
   Recents does not bring the cleared app back.
 - [ ] Second screen switched off with a cover and both apps open: nothing black left on top.
 - [ ] The touch button on a pushed hidden tab (opens the list); the actions from MENU on the controller.
-- [ ] Music playing from a bottom app in the background while the top is closed: does pausing it too matter?
+- [ ] Closing the top app pauses whichever app is playing, also one in the background on the bottom; an app displaced
+  from the top by another, or one that left by itself, is not paused.
 - [ ] Kids Mode Locked: a disallowed app is still sent back from either screen; the four actions as a kid.
 
 ## Controls editor: skin and overlay layouts

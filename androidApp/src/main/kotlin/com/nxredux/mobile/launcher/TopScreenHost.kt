@@ -23,7 +23,8 @@ import java.lang.ref.WeakReference
  * the app over itself; when it shows again (the app finished, went to the back or crashed) the app has left the top
  * screen: [onChange] brings the menu's top screen back, and it closes. A newer host closes the older one. Which app
  * is on top and which was last opened on the bottom ([topApp], [bottomApp]) live in the companion, not in a host; the
- * bottom app is kept while the top is free, and forgotten only when the top screen itself goes ([release]).
+ * bottom app outlives a freed top, and is forgotten when it moves up, when another app takes the bottom, or when the top
+ * screen itself goes ([release]).
  * Something else covering the host (a home on that display) is not seen this way: [recheck], [release] and [reclaim]
  * are the other ways back. An app the top screen has let go of (cleared by [reclaim], displaced by a newer [start],
  * gone to the back by itself) is never left in front there: a [TopScreenCover] goes in front of it, and a later host
@@ -210,12 +211,13 @@ class TopScreenHost : Activity() {
          * the menu's window comes back over it, and a [TopScreenCover] in front of the app stops it (under that window it
          * would stay resumed). Home only reaches the menu's display, so nothing else would ever free the top screen.
          * A cover already there stays until the new one replaces it, so the app is never in front between the two; an
-         * activity calling keeps the front ([TopScreenCover.cover]'s front). False when nothing held it.
+         * activity calling keeps the front ([TopScreenCover.cover]'s front). [quiet]: the app is closed, its sound stops
+         * too; an app about to open on the bottom keeps it. False when nothing held it.
          */
-        fun reclaim(context: Context): Boolean {
+        fun reclaim(context: Context, quiet: Boolean = true): Boolean {
             val display = heldDisplay
             if (!letGo(context)) return false
-            TopScreenCover.cover(context, display, front = context as? Activity)
+            TopScreenCover.cover(context, display, front = context as? Activity, quiet = quiet)
             onChange()
             return true
         }
@@ -283,7 +285,6 @@ class TopScreenHost : Activity() {
             removeHostTasks(from)
             direct = false
             active = true
-            held.topOpened(id)
             heldDisplay = display
             onChange()
             if (displaces) TopScreenCover.cover(from, display)   // first: the display reads displaced app, cover, host, new app
@@ -299,6 +300,9 @@ class TopScreenHost : Activity() {
                 NxLog.w("NXAPP", "top screen display $display: ${e.message}"); false
             }
             if (!started) { active = false; onChange(); return false }
+            // Only now: a refused start leaves the app where it was, the bottom app still remembered.
+            held.topOpened(id)
+            onChange()
             val late = WeakReference(from).let { ref -> Runnable { hostLate(ref, app, display, fallback) } }
             waiting = late
             main.postDelayed(late, HOST_TIMEOUT_MS)

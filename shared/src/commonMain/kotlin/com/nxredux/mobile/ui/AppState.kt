@@ -644,9 +644,6 @@ class AppState(
     /** The menu skin shows its two screens ([onSkinDualMenu]); the pad's visibility depends on it ([menuPadShown]). */
     val skinDualMenu: StateFlow<Boolean> = _skinDualMenu.asStateFlow()
 
-    private val _appOnTop = MutableStateFlow(false)
-    /** An app holds the top screen. */
-    val appOnTop: StateFlow<Boolean> = _appOnTop.asStateFlow()
     private val _topScreenActions = MutableStateFlow(false)
     /** The main menu has actions on the apps on the two screens: it shows the button that opens them ([openTopScreenMenu]). */
     val topScreenActions: StateFlow<Boolean> = _topScreenActions.asStateFlow()
@@ -657,7 +654,6 @@ class AppState(
     fun onScreenApps(top: String?, bottom: String?) {
         topApp = top
         bottomApp = bottom
-        _appOnTop.value = top != null
         _topScreenActions.value = topScreenItems(top, bottom).isNotEmpty()
     }
 
