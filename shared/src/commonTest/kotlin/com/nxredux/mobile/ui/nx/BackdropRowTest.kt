@@ -175,6 +175,14 @@ class BackdropRowTest {
         assertEquals(emptyList(), stackCaptionRows(emptyList()))
     }
 
+    // A Grid tile has no next goal and little room: its time and count share one row.
+    @Test fun aGridTileKeepsOneStatRow() {
+        val time = InfoLine(InfoKind.TIME, "Today 18s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 27")
+        assertEquals(listOf(listOf(time, ach)), tileStatRows(listOf(time, ach)))
+        assertEquals(listOf(listOf(time)), tileStatRows(listOf(time)))
+        assertEquals(emptyList(), tileStatRows(emptyList()))
+    }
+
     @Test fun statRowsPutTheTimeAloneAndTheCountWithTheNextGoal() {
         val time = InfoLine(InfoKind.TIME, "Today 18s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 27"); val next = InfoLine(InfoKind.NEXT, "Next: Midway")
         assertEquals(listOf(listOf(time), listOf(ach, next)), statRows(listOf(time, ach, next)))

@@ -252,11 +252,10 @@ internal const val CAPTION_NEXT_LINES = 2
  * row too wide that ends in its next goal splits: the row less the goal on one line ("n of m" with its trophy), then
  * "Next: <name>" alone on up to [CAPTION_NEXT_LINES] lines, fewer if [spareLines] (the info lines of room left under the
  * caption's reserve) runs out. A row that is the next goal alone, too wide, likewise takes up to [CAPTION_NEXT_LINES]
- * lines, its first in the reserve. With no spare line a row stays one line and ellipsizes. [alwaysSplitNext] (the
- * vertical game-list stacks in the portrait family): a row with a next goal splits so even when it fits.
+ * lines, its first in the reserve. With no spare line a row stays one line and ellipsizes.
  */
 internal fun fitCaptionRows(
-    rows: List<List<InfoLine>>, widths: List<Float>, avail: Float, spareLines: Int, alwaysSplitNext: Boolean = false,
+    rows: List<List<InfoLine>>, widths: List<Float>, avail: Float, spareLines: Int,
 ): List<CaptionInfoRow> {
     var spare = spareLines
     return rows.flatMapIndexed { i, row ->
@@ -269,7 +268,7 @@ internal fun fitCaptionRows(
             spare -= more
             return@flatMapIndexed listOf(CaptionInfoRow(row, 1 + more))
         }
-        if ((width <= avail && !alwaysSplitNext) || next.isEmpty() || head.isEmpty() || spare <= 0) return@flatMapIndexed listOf(CaptionInfoRow(row))
+        if (width <= avail || next.isEmpty() || head.isEmpty() || spare <= 0) return@flatMapIndexed listOf(CaptionInfoRow(row))
         val lines = minOf(CAPTION_NEXT_LINES, spare)
         spare -= lines
         listOf(CaptionInfoRow(head), CaptionInfoRow(next, lines))
@@ -280,23 +279,23 @@ internal fun fitCaptionRows(
  * A game caption's info [rows], centred or as [style] aligns them, in grey with
  * the trophy inline ([infoText]), [fitCaptionRows]-fitted to [avail] (the caption's width):
  * a trophy row too long for it puts "Next: <name>" on a line of its own, using only the [spare] height left under the
- * caption's reserve, so the row above never moves; [alwaysSplitNext]: whether it fits or not ([fitCaptionRows]).
+ * caption's reserve, so the row above never moves.
  * Measured once per row text, width and style.
  */
 @Composable
-internal fun CaptionInfoRows(rows: List<List<InfoLine>>, style: TextStyle, icon: Dp, avail: Dp, spare: Dp, alwaysSplitNext: Boolean = false) =
-    CaptionFittedRows(rememberFittedCaptionRows(rows, style, icon, avail, spare, alwaysSplitNext), style, icon)
+internal fun CaptionInfoRows(rows: List<List<InfoLine>>, style: TextStyle, icon: Dp, avail: Dp, spare: Dp) =
+    CaptionFittedRows(rememberFittedCaptionRows(rows, style, icon, avail, spare), style, icon)
 
 /** [CaptionInfoRows]' rows as fitted ([fitCaptionRows]), for a caller that also measures them before drawing. */
 @Composable
 internal fun rememberFittedCaptionRows(
-    rows: List<List<InfoLine>>, style: TextStyle, icon: Dp, avail: Dp, spare: Dp, alwaysSplitNext: Boolean = false,
+    rows: List<List<InfoLine>>, style: TextStyle, icon: Dp, avail: Dp, spare: Dp,
 ): List<CaptionInfoRow> {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val merged = LocalTextStyle.current.merge(style)
     val font = LocalNxFont.current
-    return remember(rows, merged, icon, avail, spare, density, alwaysSplitNext, font) {
+    return remember(rows, merged, icon, avail, spare, density, font) {
         with(density) {
             val trophy = (icon + 6.dp).toPx()   // infoText's placeholder: the icon and the 6 dp after it
             val fontPx = (if (merged.fontSize.isSpecified) merged.fontSize else 14.sp).toPx()
@@ -322,7 +321,7 @@ internal fun rememberFittedCaptionRows(
                 (if (rest.isEmpty()) 0f else plain(rest + InfoLine(InfoKind.COUNT, ""))) + pills(genre.flatMap { genreParts(it.text) })
             }
             val lineH = measurer.measure("A", merged, maxLines = 1).size.height.coerceAtLeast(1)
-            fitCaptionRows(fitted, widths, avail.toPx(), (spare.toPx() / lineH).toInt(), alwaysSplitNext)
+            fitCaptionRows(fitted, widths, avail.toPx(), (spare.toPx() / lineH).toInt())
         }
     }
 }

@@ -14,18 +14,6 @@ class CaptionRowsTest {
         assertEquals(listOf(CaptionInfoRow(listOf(count, next))), fitCaptionRows(listOf(listOf(count, next)), listOf(300f), 328f, 5))
     }
 
-    // The vertical game-list stacks' portrait family: "Next: <name>" always on its own (up to two) lines, short or not.
-    @Test fun alwaysSplitPutsTheNextGoalOnItsOwnLinesEvenWhenItFits() {
-        val rows = listOf(listOf(time), listOf(count, next))
-        assertEquals(
-            listOf(CaptionInfoRow(listOf(time)), CaptionInfoRow(listOf(count)), CaptionInfoRow(listOf(next), CAPTION_NEXT_LINES)),
-            fitCaptionRows(rows, listOf(120f, 200f), 328f, 5, alwaysSplitNext = true),
-        )
-        // a row without a next goal, or a next goal alone, stays as it is
-        assertEquals(listOf(CaptionInfoRow(listOf(time)), CaptionInfoRow(listOf(count))), fitCaptionRows(listOf(listOf(time), listOf(count)), listOf(120f, 60f), 328f, 5, alwaysSplitNext = true))
-        assertEquals(listOf(CaptionInfoRow(listOf(next))), fitCaptionRows(listOf(listOf(next)), listOf(200f), 328f, 5, alwaysSplitNext = true))
-    }
-
     @Test fun aRowJustAtTheWidthFits() {
         assertEquals(listOf(CaptionInfoRow(listOf(count, next))), fitCaptionRows(listOf(listOf(count, next)), listOf(328f), 328f, 5))
     }

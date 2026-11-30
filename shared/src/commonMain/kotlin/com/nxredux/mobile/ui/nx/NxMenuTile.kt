@@ -97,6 +97,9 @@ internal fun gameFadeAlpha(fromBottom: Float, solid: Float, reach: Float): Float
     return GAME_FADE_EDGE * (1f - (3 * t * t - 2 * t * t * t))
 }
 
+/** A Grid tile's stats: its info segments on one row (the time, the count; a tile has no next goal), none without any. */
+internal fun tileStatRows(lines: List<InfoLine>): List<List<InfoLine>> = listOf(lines).filter { it.isNotEmpty() }
+
 /**
  * How many of a game list Grid tile's [details] rows ([rowH] dp each) it holds: whole rows while the caption's top room,
  * its name ([nameH] dp: its two lines), the rows, its [statRows] stats line and the bottom padding fit the tile ([tileH]
@@ -297,8 +300,8 @@ private fun GameTile(
         val layers = gameTileLayers(url != null || icon != null, lit, caption, homeCaption, gameFade, artLess)
             .let { l -> if (drained) l - GameTileLayer.EDGE else l }   // Grid Home: no edge, the colour is the selection
         val named = !statsOnly && GameTileLayer.TITLE !in layers   // the caption carries the name unless the centred title does
-        // Stats only: the info's rows (time and achievements, then the next goal), each a line of its own.
-        val statRows = if (statsOnly && caption && lit) backdropCaptionRows(info()) else emptyList()
+        // Stats only: the info on one row ([tileStatRows]).
+        val tileStats = if (statsOnly && caption && lit) tileStatRows(info()) else emptyList()
         // A game list Grid's tile ([gameFade], not stats only): its stats line, and over it its details ([carouselGameLines]:
         // the genre, the release), a row each, as many whole rows as the tile holds under its name's two lines.
         val gridLines = if (gameFade && !statsOnly && !homeCaption && caption) carouselGameLines(info()) else null
@@ -354,7 +357,7 @@ private fun GameTile(
             GameTileLayer.FADE -> if (gameFade) {
                 val infoDp = with(LocalDensity.current) { (statsSize * LINE_HEIGHT).toDp().value }
                 // Solid under every line drawn: the stat rows, or a Grid tile's stats line and the details over it.
-                val lines = if (gridLines != null) (if (gridLines.picture.isEmpty()) 0 else 1) + gridDetails.size else statRows.size
+                val lines = if (gridLines != null) (if (gridLines.picture.isEmpty()) 0 else 1) + gridDetails.size else tileStats.size
                 Box(Modifier.fillMaxSize().gameFade(colors.background, maxHeight.value, gameFadeSolid(infoDp * lines.coerceAtLeast(1))))
             } else if (homeCaption) Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(HOME_CAPTION_SHARE).homeCaptionFade(colors.background),
@@ -430,7 +433,7 @@ private fun GameTile(
                             )
                         }
                     }
-                    for (row in statRows) {
+                    for (row in tileStats) {
                         val text = infoText(row, sub, icon = minOf(14.dp, rowDp))
                         TileText(text.text, sub, statsSize, maxLines = 1, align = TextAlign.Start, inlineContent = text.inlineContent, lineHeight = LINE_HEIGHT)
                     }
