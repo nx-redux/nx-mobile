@@ -118,8 +118,11 @@ internal class RaScreenController(
     /** Whether [path]'s game has details for the panel, from what is already in memory. */
     private fun hasDetails(path: String?): Boolean = path != null && panelDetailsShown(host.storedGameInfo(path), host.dualMenu())?.isEmpty == false
 
-    /** Whether the panel opens on [path]'s game ([panelOffered]: on two screens only a game with a set). */
-    fun offersPanel(path: String?): Boolean = panelOffered(hasAchievements, hasDetails(path), host.dualMenu(), path?.let(host::gameInfo))
+    /** Whether the panel opens on [entry]'s game ([panelOffered]: never an Android game, on two screens only a game with a set). */
+    fun offersPanel(entry: Listed?): Boolean {
+        val path = entry?.game?.path
+        return panelOffered(hasAchievements, hasDetails(path), host.dualMenu(), entry?.system?.android == true, path?.let(host::gameInfo))
+    }
 
     /** The trophy icon: opens the panel on the highlighted game, or closes it. */
     fun toggleRaPanel() { if (_raPanel.value != null) closeRaPanel() else openRaPanel() }
@@ -132,8 +135,7 @@ internal class RaScreenController(
     fun openRaPanel() {
         val s = screen.value as? Screen.Games ?: return
         if (s.menu != null || s.search != null || s.layoutMenu != null) return
-        val path = s.entries.getOrNull(selection.value.index)?.game?.path
-        if (!offersPanel(path)) return
+        if (!offersPanel(s.entries.getOrNull(selection.value.index))) return
         raFetches.values.removeAll { it is RaGameFetch.Failed }   // opened again: a failed download is tried once more
         _raPanel.value = RaPanel(null, "", RaPanelContent.Loading)
         followRaPanel(force = true)
@@ -189,6 +191,7 @@ internal class RaScreenController(
         }
         val p = target.value ?: (if (details) RaPanel(null, "", RaPanelContent.Loading) else return)
         if (!details && s == null) return
+        if (!details && entry?.system?.android == true) { closeRaPanel(); return }   // the selection moved onto an Android game
         val path = entry?.game?.path
         if (!force && p.path == path) return
         if (details && !rested && path != null) {

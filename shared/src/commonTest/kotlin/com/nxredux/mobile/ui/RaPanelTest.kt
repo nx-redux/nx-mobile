@@ -197,12 +197,21 @@ class RaPanelTest {
     fun twoScreensOfferThePanelOnlyForAGameWithASet() {
         val set = GameInfo(null, null, com.nxredux.mobile.achievements.RaProgress(1, 10, null))
         // One screen: achievements to show (signed in) or details.
-        assertTrue(panelOffered(signedIn = true, details = false, dual = false, info = null))
-        assertTrue(panelOffered(signedIn = false, details = true, dual = false, info = null))
-        assertFalse(panelOffered(signedIn = false, details = false, dual = false, info = null))
+        assertTrue(panelOffered(signedIn = true, details = false, dual = false, android = false, info = null))
+        assertTrue(panelOffered(signedIn = false, details = true, dual = false, android = false, info = null))
+        assertFalse(panelOffered(signedIn = false, details = false, dual = false, android = false, info = null))
         // Two screens: the top screen has the details, so only a set.
-        assertFalse(panelOffered(signedIn = false, details = true, dual = true, info = null))
-        assertFalse(panelOffered(signedIn = true, details = true, dual = true, info = null))
-        assertTrue(panelOffered(signedIn = true, details = false, dual = true, info = set))
+        assertFalse(panelOffered(signedIn = false, details = true, dual = true, android = false, info = null))
+        assertFalse(panelOffered(signedIn = true, details = true, dual = true, android = false, info = null))
+        assertTrue(panelOffered(signedIn = true, details = false, dual = true, android = false, info = set))
+    }
+
+    @Test
+    fun anAndroidGameHasNoPanelWhateverItsDetailsSignInOrScreens() {
+        val set = GameInfo(null, null, com.nxredux.mobile.achievements.RaProgress(1, 10, null))
+        for (signedIn in listOf(true, false)) for (details in listOf(true, false)) for (dual in listOf(true, false)) {
+            assertFalse(panelOffered(signedIn, details, dual, android = true, info = set))
+            assertFalse(panelOffered(signedIn, details, dual, android = true, info = null))
+        }
     }
 }

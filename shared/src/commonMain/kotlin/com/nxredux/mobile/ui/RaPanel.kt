@@ -97,11 +97,12 @@ internal fun panelLabel(detailsFirst: Boolean, hasDetails: Boolean, hasAchieveme
     gameInfoLabel(!(hasDetails && (detailsFirst || !hasAchievements)))
 
 /**
- * Whether a game list offers the panel on a game: one screen, for achievements to show ([signedIn]) or its
- * [details]; two screens ([dual]: the top screen has the details), only for a game with a set ([info]).
+ * Whether a game list offers the panel on a game: never for an [android] game; else one screen, for achievements to
+ * show ([signedIn]) or its [details]; two screens ([dual]: the top screen has the details), only for a game with a set
+ * ([info]).
  */
-internal fun panelOffered(signedIn: Boolean, details: Boolean, dual: Boolean, info: GameInfo?): Boolean =
-    if (dual) signedIn && hasRaSet(info) else signedIn || details
+internal fun panelOffered(signedIn: Boolean, details: Boolean, dual: Boolean, android: Boolean, info: GameInfo?): Boolean =
+    !android && (if (dual) signedIn && hasRaSet(info) else signedIn || details)
 
 /** What a press does on the open panel (UP, DOWN and A; the rest are the controller's own). */
 internal sealed interface PanelPress {

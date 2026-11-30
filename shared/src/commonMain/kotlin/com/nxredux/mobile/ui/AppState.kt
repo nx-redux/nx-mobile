@@ -3797,7 +3797,7 @@ class AppState(
             override fun netplayOffered(entry: Listed): Boolean = this@AppState.netplay?.offers(entry) == true
             override fun openNetplay(entry: Listed) = this@AppState.openNetplay(entry)
             override val netplayInMenu: Boolean get() = !launcherChrome().netplayHint || _screen.value.isMainMenu   // the main menu (the Games tab too) has no hint bar
-            override fun achievementsInMenu(entry: Listed): Boolean = !deps.settings.gameListAchievementsPanel && ra.offersPanel(entry.game.path)
+            override fun achievementsInMenu(entry: Listed): Boolean = !deps.settings.gameListAchievementsPanel && ra.offersPanel(entry)
             override fun openAchievements() = ra.openRaPanel()
             override suspend fun canResume(entry: Listed): Boolean = deps.userData.resumeInfo(entry.system.tag, entry.game.fileName).canResume
             override fun playFromStart(entry: Listed) = launches.playFromStart(entry)
