@@ -71,7 +71,6 @@ import com.nxredux.mobile.ui.nx.NxBackdrop
 import com.nxredux.mobile.ui.nx.NxBackdropStack
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxRow
-import com.nxredux.mobile.ui.nx.NX_HINT_BAR_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.NxScreenScaffold
 import com.nxredux.mobile.ui.nx.NxTileGrid
 import com.nxredux.mobile.ui.nx.PrefetchPads
@@ -146,8 +145,9 @@ fun MainMenuScreen(
     // ([tabSwipe]); a horizontal Carousel (Home's always is) keeps it for its own row.
     val swipeable = style == MenuStyle.LIST || style == MenuStyle.MINIMAL || style == MenuStyle.GRID ||
         (style == MenuStyle.CAROUSEL && orientation == MenuOrientation.VERTICAL && !home)
+    val pageHeightPx = remember { mutableIntStateOf(0) }   // this page's height: a Carousel's row centres on it, not on its body
     val tabRowPx = remember { mutableIntStateOf(0) }   // the tab row's height as laid out (0: hidden): List Home's art ends on its top
-    Box(modifier.fillMaxSize().tabSwipe(swipeable && screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null, onTabSwipe)) {
+    Box(modifier.fillMaxSize().onSizeChanged { pageHeightPx.intValue = it.height }.tabSwipe(swipeable && screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null, onTabSwipe)) {
         // Behind the tab row, over the backdrop App draws: the switcher title's eased top band, so the dim labels read over
         // bright art. It reaches [NX_TOP_BAND_REACH] past the row, over the list's top (the rows draw on top of it).
         // List Home draws the selected game's picture behind the page (App's MenuBackground.Picture), as a game list does,
@@ -288,10 +288,12 @@ fun MainMenuScreen(
                     // composition: the row snaps instead of sliding. Vertical: the same items stood on end ([NxBackdropStack]).
                     MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
                         val tiles = remember(rows, controllerArt, dual) { gridTiles(rows, controllerArt, counts = !dual) }   // the controllers by Layouts → Consoles background
-                        // Centred on the screen, whatever shows: half a shown tab row up, half a shown hint bar down (a
-                        // hidden title's room is in the box already, [titleRoom]).
-                        val shift = mainMenuCarouselShift(chrome.tabRow, barShown = !chrome.emptyBarRoom && !chrome.noBar)
-                        slot(keepBarRoom = false) { m ->
+                        // Centred on the page, not the body: the bottom tabs take their room under it only. From the two
+                        // heights, which a sliding page keeps, so the row does not drift while it slides.
+                        val bodyHeightPx = remember { mutableIntStateOf(0) }
+                        val shift = mainMenuCarouselShift(pageHeightPx.intValue, bodyHeightPx.intValue, LocalDensity.current.density, titleRoom)
+                        slot(keepBarRoom = false) { body ->
+                            val m = body.onSizeChanged { bodyHeightPx.intValue = it.height }
                             if (orientation == MenuOrientation.VERTICAL) NxBackdropStack(
                                 null, tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 captionTitle = NoCaptionTitle, captionInfo = NoCaptionInfo, modifier = m, layoutKey = layoutKey, titleRoom = titleRoom,
@@ -409,9 +411,16 @@ private const val SMOOTH_FADE_STOPS = 20
 /** The room a main menu tab's List keeps under its last row while the tab row is hidden, in row pitches (as List Home's). */
 internal const val MENU_LIST_BOTTOM_ROWS = 0.5f
 
-/** How far a main menu Carousel's row moves down so it centres on the screen: half a hint bar, less half a tab row. */
-internal fun mainMenuCarouselShift(tabRow: Boolean, barShown: Boolean): Dp =
-    ((if (barShown) NX_HINT_BAR_ROW_HEIGHT else 0.dp) - (if (tabRow) MENU_TAB_ROW_HEIGHT else 0.dp)) / 2
+/**
+ * How far a main menu Carousel's row moves down so it centres on its page ([pageHeightPx]) rather than its body
+ * ([bodyHeightPx], from the page's top down to the bottom tabs; [density] px per dp): half what the tabs take. At most
+ * half the hidden title's [titleRoom]: the row is sized without that room, so that much stays free under it. Zero
+ * until both are measured.
+ */
+internal fun mainMenuCarouselShift(pageHeightPx: Int, bodyHeightPx: Int, density: Float, titleRoom: Dp): Dp {
+    if (pageHeightPx <= 0 || bodyHeightPx <= 0 || density <= 0f) return 0.dp
+    return ((pageHeightPx - bodyHeightPx) / 2f / density).coerceIn(0f, titleRoom.value / 2).dp
+}
 
 /** The main menu's rows have no caption block (a console's or collection's count is drawn by the row itself). */
 private val NoCaptionTitle: () -> String? = { null }
