@@ -44,8 +44,8 @@ class GamesTabTopTest {
         icons.forEach { it.onClick() }
         assertEquals(listOf(NxButton.SELECT), sent)
         assertEquals(listOf(1, 1, 1, 1), listOf(searched, layout, trophy, lock))
-        // No touchscreen: Recent, and the lock (the main menu's, a pad cannot reach it otherwise).
-        assertEquals(listOf("Recent", "Parent"), gameListTitleIcons(LauncherChrome(), emptyList(), {}, true, false, touchscreen = false, onSearch = {}, onLayout = {}, onKidsLock = {}).map { it.description })
+        // No touchscreen: none (Tools' Lock Kids Mode is the pad's lock).
+        assertEquals(emptyList(), gameListTitleIcons(LauncherChrome(), emptyList(), {}, true, false, touchscreen = false, onSearch = {}, onLayout = {}, onKidsLock = {}).map { it.description })
     }
 
     // Search: START's (any games to search); Layout: Layouts → Layout options; trophy: signed in, panel shown, dual's rule.

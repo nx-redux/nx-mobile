@@ -496,8 +496,8 @@ internal fun GameListFrame(
  * The icons a game list's page holds, at the title's right or, with Page title Off, the page's top right. None without
  * [onHint]. On a device with a touchscreen ([touchscreen]): Recent (unless [recentIcon] is false, as inside Recent
  * itself), Search ([onSearch]), Layout ([onLayout], lit while its dropdown is open, drawn as [layoutGlyph]) and the trophy ([onAchievements], lit
- * while its panel is open, named [achievementsLabel]), whatever the bar shows; without one, the launcher's ([launcherTopActions]: Recent, always
- * an icon), and Settings → Layouts, START and X stand in for the rest. Then, touch only ([touch]), the [hints]'
+ * while its panel is open, named [achievementsLabel]), whatever the bar shows, then the Kids lock ([onKidsLock]); without one none of these draw (SELECT, Settings → Layouts, START, X
+ * and Tools' Lock Kids Mode stand in). Then, touch only ([touch]), the [hints]'
  * own ([HintTouch.Icon], the switcher's trash).
  */
 internal fun gameListTitleIcons(
@@ -514,10 +514,9 @@ internal fun gameListTitleIcons(
         onSearch?.let { add(TopIconAction(Res.drawable.nav_icon_search, "Search", onClick = it)) }
         onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
         onAchievements?.let { add(TopIconAction(Res.drawable.menu_icon_achievements, achievementsLabel, lit = achievementsOpen, onClick = it)) }
-    }
-    // Recent, always an icon; the page's own icons on touch only (a pad has the button).
-    else launcherTopActions(onHint, canSearch = false, recent = recentIcon)
-    val lock = onKidsLock?.let { listOf(TopIconAction(Res.drawable.menu_icon_lock, "Parent", onClick = it)) }.orEmpty()
+    } else emptyList()
+    // Tools' Lock Kids Mode is the pad's way to the lock.
+    val lock = if (touchscreen) onKidsLock?.let { listOf(TopIconAction(Res.drawable.menu_icon_lock, "Parent", onClick = it)) }.orEmpty() else emptyList()
     return launcher + lock + if (touch) hints.touchIcons(onHint) else emptyList()
 }
 

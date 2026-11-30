@@ -20,10 +20,10 @@ class GameListTitleIconsTest {
         }
     }
 
-    // With the pad and Button hints hidden, a game list keeps Recent as an icon (no bar shows it).
+    // With the pad and Button hints hidden, a game list on a touchscreen keeps Recent as an icon (no bar shows it).
     @Test fun aGameListWithHintsHiddenKeepsRecentAsAnIcon() {
         val chrome = LauncherChrome(buttonHints = false, topIcons = true)
-        assertEquals(listOf("Recent"), gameListTitleIcons(chrome, emptyList(), {}, recentIcon = true, touch = false).map { it.description })
+        assertEquals(listOf("Recent"), gameListTitleIcons(chrome, emptyList(), {}, recentIcon = true, touch = false, touchscreen = true).map { it.description })
     }
 
     @Test fun noIconsOffTouchOrWithoutAnEntry() {
@@ -43,7 +43,7 @@ class GameListTitleIconsTest {
         assertEquals(1, searched); assertEquals(1, layout)
         // Inside Recent: no Recent icon; a list that cannot be searched: no Search.
         assertEquals(listOf("Layout"), gameListTitleIcons(withBar, emptyList(), {}, recentIcon = false, touch = false, touchscreen = true, onLayout = {}).map { it.description })
-        // No touchscreen: Recent alone, an icon even with the bar shown (START and Layouts stand in for the rest).
-        assertEquals(listOf("Recent"), gameListTitleIcons(withBar, emptyList(), {}, recentIcon = true, touch = false, touchscreen = false, onSearch = {}, onLayout = {}).map { it.description })
+        // No touchscreen: no icons (SELECT, START and Layouts stand in).
+        assertEquals(emptyList(), gameListTitleIcons(withBar, emptyList(), {}, recentIcon = true, touch = false, touchscreen = false, onSearch = {}, onLayout = {}).map { it.description })
     }
 }

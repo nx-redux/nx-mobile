@@ -158,7 +158,7 @@ fun MainMenuScreen(
         // still get the band: here, behind a List's rows as the tab row's is, so its reach never dims the first row; over
         // the other styles' pages (below).
         val layoutIcon = onLayout.takeIf { LocalHasTouchscreen.current }
-        val topIcons = if (chrome.tabRow) emptyList() else launcherTopActions(onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph)
+        val topIcons = if (chrome.tabRow || !LocalHasTouchscreen.current) emptyList() else launcherTopActions(onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph)
         val iconsWidth = topIcons.size * MENU_TAB_ROW_HEIGHT.value
         val topCut = rememberNxListTopCut()
         val iconBand = topIcons.isNotEmpty() && !(home && style != MenuStyle.LIST)
@@ -337,7 +337,7 @@ fun MainMenuScreen(
             // The tabs at the bottom, in the hint bar's place: the selected word lit, no underline. A long press offers the
             // hidden tabs. One tab or a pushed tab: its title stands there instead.
             if (shown.tabRow) {
-                val hasTopIcons = LocalHasTouchscreen.current && topIcons.isNotEmpty()
+                val hasTopIcons = topIcons.isNotEmpty()
                 MenuBottomRow(
                     labels, screen.tab, onTab, title, onTabMenu, onHint, showHints = shown.buttonHints && !shown.noBar,
                     modifier = Modifier.onSizeChanged { tabRowPx.intValue = it.height },
