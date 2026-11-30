@@ -4,6 +4,9 @@ import android.app.Activity
 import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.Display
@@ -74,15 +77,34 @@ class TopScreenCover : Activity() {
         /**
          * A cover on [display]. Starting it moves that display's task to the front, which takes the top resumed
          * activity from [front] (a game pauses as unfocused, the menu loses the pad): [front]'s own task goes back to
-         * the front right after.
+         * the front right after. Started as no user action: a video app told its user is leaving goes to
+         * picture-in-picture instead of stopping, and plays on under the menu's window.
          */
         fun cover(context: Context, display: Int, front: Activity? = null) {
             val intent = Intent(context, TopScreenCover::class.java).putExtra(EXTRA_DISPLAY, display)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or
+                        Intent.FLAG_ACTIVITY_NO_USER_ACTION,
+                )
             runCatching { context.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(display).toBundle()) }
                 .onFailure { NxLog.w("NXAPP", "top screen cover on display $display: ${it::class.java.simpleName}"); return }
             if (front != null) runCatching { front.ownAppTask()?.moveToFront() }
                 .onFailure { NxLog.w("NXAPP", "front back after the top screen cover: ${it.message}") }
+            quiet(context)
+        }
+
+        /**
+         * The covered app's sound ends with it: a stopped activity does not stop a player that plays in the background.
+         * Audio focus taken and given back at once is a lasting loss to whoever held it, which pauses it; nothing in
+         * this app holds focus, so a running game plays on.
+         */
+        private fun quiet(context: Context) {
+            val audio = context.getSystemService(AudioManager::class.java) ?: return
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                .build()
+            runCatching { audio.requestAudioFocus(request); audio.abandonAudioFocusRequest(request) }
+                .onFailure { NxLog.w("NXAPP", "quiet under the top screen cover: ${it.message}") }
         }
 
         /** The top screen is let go of: every cover goes. */
