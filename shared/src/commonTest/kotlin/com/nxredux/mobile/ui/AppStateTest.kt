@@ -10585,6 +10585,11 @@ class AppStateTest {
         state.onScreenApps(null, null)
         state.onButton(NxButton.MENU)
         assertEquals(listOf(ContextKind.PIN, ContextKind.OPEN_CONSOLES), menuKinds(state))
+        state.onButton(NxButton.B)
+        state.onScreenApps("Video", null)
+        state.selectTab(1); state.gamesTab()                                  // the Games tab: its game's menu ends with them too
+        state.onButton(NxButton.MENU)
+        assertEquals(listOf(ContextKind.MOVE_TOP_APP_DOWN, ContextKind.CLOSE_TOP_APP), menuKinds(state).takeLast(2), menuKinds(state).toString())
     }
 
     @Test fun an_app_on_each_screen_offers_swap_and_both_moves() {
@@ -10619,6 +10624,33 @@ class AppStateTest {
         state.onScreenApps("Video", null)
         assertTrue(state.openTopScreenMenu())
         assertEquals(listOf(ContextKind.MOVE_TOP_APP_DOWN, ContextKind.CLOSE_TOP_APP), menuKinds(state))
+    }
+
+    @Test fun the_touch_button_works_over_a_pushed_hidden_tab() = runTest {
+        val state = hiddenTabsState(MenuCategory.CONSOLES)
+        state.onScreenApps("Video", null)
+        state.openHiddenTab(MenuCategory.CONSOLES)
+        assertTrue(assertIs<Screen.Systems>(state.screen.value).pushed)
+        assertTrue(state.openTopScreenMenu())
+        assertEquals(listOf(ContextKind.MOVE_TOP_APP_DOWN, ContextKind.CLOSE_TOP_APP), menuKinds(state))
+    }
+
+    @Test fun the_touch_button_waits_while_search_is_open() = runTest {
+        val state = searchState()
+        state.onScreenApps("Video", null)
+        state.openSearch()
+        assertNotNull(assertIs<Screen.Systems>(state.screen.value).search)
+        assertFalse(state.openTopScreenMenu())
+        assertNull(state.screen.value.contextMenu)
+    }
+
+    @Test fun the_touch_button_waits_while_the_layout_dropdown_is_open() = runTest {
+        val state = searchState(MemorySettings(ContentRef("Home")).apply { gameListLayoutOptions = true })
+        state.onScreenApps("Video", null)
+        state.toggleLayoutMenu()
+        assertNotNull(assertIs<Screen.Systems>(state.screen.value).layoutMenu)
+        assertFalse(state.openTopScreenMenu())
+        assertNull(state.screen.value.contextMenu)
     }
 
     @Test fun a_long_press_on_pick_a_game_with_tools_hidden_offers_tools() = runTest {

@@ -261,10 +261,18 @@ internal class ContextMenuController(
         return true
     }
 
-    /** Opens the actions on the apps alone, as the floating top-screen button does; false with none or a menu already open. */
+    /**
+     * Opens the actions on the apps alone, as the floating top-screen button does, over a pushed tab too; false with none,
+     * a menu already open, or search or the Layout dropdown open.
+     */
     fun openTopScreenMenu(): Boolean {
         val s = _screen.value
-        if (s.contextMenu != null || s.menuPushed) return false
+        if (s.contextMenu != null) return false
+        when (s) {
+            is Screen.Systems -> if (s.search != null || s.layoutMenu != null) return false
+            is Screen.Games -> if (s.search != null || s.layoutMenu != null) return false
+            else -> Unit
+        }
         val items = topScreenItems(host.topApp, host.bottomApp)
         if (items.isEmpty()) return false
         setMenu(ContextMenu(null, items, title = "Top screen"))

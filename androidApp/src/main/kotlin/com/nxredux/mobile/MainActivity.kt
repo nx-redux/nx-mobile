@@ -62,6 +62,7 @@ import com.nxredux.mobile.gametime.GameTimeService
 import com.nxredux.mobile.gametime.LazyGameTimeData
 import com.nxredux.mobile.launcher.AndroidAppLauncher
 import com.nxredux.mobile.launcher.EXTRA_KEEP_PLACE
+import com.nxredux.mobile.launcher.LastLabel
 import com.nxredux.mobile.launcher.TopScreenCover
 import com.nxredux.mobile.launcher.TopScreenHost
 import com.nxredux.mobile.launcher.TopScreenTaken
@@ -596,6 +597,10 @@ class MainActivity : ComponentActivity(), FolderPicker {
             .onFailure { NxLog.w("NXAPP", "bottom screen prompt: ${it.message}") }
     }
 
+    /** The held apps' labels for [syncMenuScreen]'s menu actions. */
+    private val topLabel by lazy { LastLabel(launcher::label) }
+    private val bottomLabel by lazy { LastLabel(launcher::label) }
+
     /**
      * The main menu on both screens while the app is in front with Settings → Second screen on, a second display there and
      * no onboarding prompt on it ([AppState.onDualMenu]). The bottom screen (Settings → Bottom screen, else the shapes, as
@@ -618,8 +623,8 @@ class MainActivity : ComponentActivity(), FolderPicker {
         if (known) TopScreenCover.letGo(this, settings.secondScreen, display?.displayId)
         val appOnTop = TopScreenHost.active
         state.onScreenApps(
-            top = (TopScreenHost.topApp?.let(launcher::label) ?: "the app").takeIf { appOnTop },
-            bottom = TopScreenHost.bottomApp?.let { launcher.label(it) ?: "the app" }.takeIf { appOnTop },
+            top = (TopScreenHost.topApp?.let(topLabel::of) ?: "the app").takeIf { appOnTop },
+            bottom = TopScreenHost.bottomApp?.let { bottomLabel.of(it) ?: "the app" }.takeIf { appOnTop },
         )
         if (::kids.isInitialized) AndroidKids.topScreenChanged(this)   // the menu stays shown under an app on top: the guard watches it
         // Kept through [launching] until the menu stops: with no window of ours there, Android mirrors the bottom screen on

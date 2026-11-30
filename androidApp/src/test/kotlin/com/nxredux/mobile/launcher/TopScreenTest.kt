@@ -113,6 +113,22 @@ class TopScreenTest {
     @Test fun closeOnlyClearsTheTop() =
         assertEquals(ActionPlan(toTop = null, toBottom = null, close = true), actionPlan(TopScreenAction.CLOSE, "video/a", "racer/a"))
 
+    @Test fun anAppsLabelIsReadOnceUntilTheAppChanges() {
+        val reads = mutableListOf<String>()
+        val label = LastLabel { reads += it; it.substringBefore('/').uppercase() }
+        assertEquals("VIDEO", label.of("video/a"))
+        assertEquals("VIDEO", label.of("video/a"))
+        assertEquals("RACER", label.of("racer/a"))
+        assertEquals(listOf("video/a", "racer/a"), reads)
+    }
+
+    @Test fun anAppWithNoLabelIsNotReadAgainEither() {
+        var reads = 0
+        val label = LastLabel { reads++; null }
+        assertNull(label.of("gone/a")); assertNull(label.of("gone/a"))
+        assertEquals(1, reads)
+    }
+
     @Test fun anActionWhoseAppsAreGoneDoesNothing() {
         assertNull(actionPlan(TopScreenAction.SWAP, "video/a", null))
         assertNull(actionPlan(TopScreenAction.BOTTOM_TO_TOP, "video/a", null))
