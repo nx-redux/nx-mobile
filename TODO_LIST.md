@@ -105,7 +105,9 @@ Passed on the Nova by adb (2026-11-30, hardware Home injected with sendevent): a
 the shown menu clears the top; Swap, Move to bottom, Move to top and Close; a cleared app is stopped under the cover, not
 in picture-in-picture, and its sound pauses; keys still drive the menu after a clear; the touch button lists the actions,
 waits while Search is open; sleep and wake keeps the top app, Home then clears it; an app moved to the bottom leaves
-the backdrop on top and can be moved back up from the button while the top is free.
+the backdrop on top and can be moved back up from the button while the top is free. Games: a one-screen game (GB) runs on
+the bottom with the app kept on top; in-game Use top screen puts the picture on top with the app hidden under the cover
+and the game still focused; after Quit the app stays hidden; a DS game takes the top at launch and hides the app.
 
 Decided (2026-11-30): the focus follows the app just opened, so Home does nothing while the top display has the
 focus (the system sends Home to the focused display, which has no home); touching the bottom screen gives it back.
@@ -121,9 +123,8 @@ Device checks still owed (need hands on the device):
 
 - [ ] Back out of the top app at its root (injected Back did not reach YouTube or YT Music on the top display): it
   neither plays nor shows again; the pad still drives the menu.
-- [ ] A one-screen game with a top app; a DS game with a video on top (sound stops); in-game Use top screen, then quit:
-  the app stays silent and hidden, also after opening a bottom app. With "pause when unfocused" on, Use top screen does
-  not pause the game.
+- [ ] A DS game with a video playing on top: its sound stops (screens checked, sound not: the video would not restart).
+  With "pause when unfocused" on, Use top screen does not pause the game.
 - [ ] Detach the top screen (top cleared with a bottom app in front; the same with a game in front; menu in front with an
   app on top): no black screen on the bottom; re-attach works.
 - [ ] The top app picked from Recents moves to the bottom and the top frees; with the top cleared, an app opened from
