@@ -456,7 +456,7 @@ internal fun GameListFrame(
                                 rows = emptyList(), selectedIndex = 0, hints = barHints,
                                 onSelect = onSelect, onOpen = onOpen, modifier = scaffoldModifier, onHint = onHint,
                                 band = band, hideHints = barHidden, hintShade = inRow, keepBarRoom = true,   // hidden hints keep the bar's row, empty unless the info is in it
-                                barPull = gameListBarPull(tabbed, touch),
+                                barRoom = gameListBarRoom(tabbed),
                                 grid = { m ->
                                     BoxWithConstraints(m) {
                                         MainListBody(
@@ -541,11 +541,17 @@ private fun TitlePlace(placeOf: () -> String?, titleStyle: TextStyle, landed: ()
     )
 }
 
-/** Laid out [by] higher than it would sit, taking that much less room: drawn into the room above it (the title row's). */
-internal fun Modifier.pullUp(by: Dp): Modifier = layout { m, c ->
+/** The px a bottom row [rowPx] tall takes from the page above it: [roomPx], or its own height without one. */
+internal fun bottomRowRoomPx(rowPx: Int, roomPx: Int?): Int = roomPx ?: rowPx
+
+/**
+ * A bottom row laid out [room] tall ([bottomRowRoomPx]; null: its own height), held to the page's bottom: what stands
+ * higher draws into the page above, so its words stay put whatever the room.
+ */
+internal fun Modifier.bottomRowRoom(room: Dp?): Modifier = layout { m, c ->
     val p = m.measure(c)
-    val up = by.roundToPx().coerceAtMost(p.height)
-    layout(p.width, p.height - up) { p.place(0, -up) }
+    val h = bottomRowRoomPx(p.height, room?.roundToPx())
+    layout(p.width, h) { p.place(0, h - p.height) }
 }
 
 /**
@@ -559,11 +565,11 @@ internal fun gameListTopStats(style: MenuStyle, titleShown: Boolean, extraInfo: 
     }
 
 /**
- * How much of a List game list's hint bar row the rows above take: the tab row's [TAB_ROW_PULL], as the bar stands in
- * its place, so the rows end where the main menu's do. None on the Games tab ([tabbed]), whose own bottom row gives it,
- * nor on a touch-only screen ([touch]), whose bar row is a glyph's height, not the tab row's.
+ * The room a List game list's hint bar row (shown, kept empty, or touch only's info row) takes from the rows above: the
+ * main menu's bottom row's ([MENU_BOTTOM_ROW_ROOM]), as the bar stands in its place, so the rows end where the main
+ * menu's do on every screen. None on the Games tab ([tabbed]): its own bottom row is the main menu's.
  */
-internal fun gameListBarPull(tabbed: Boolean, touch: Boolean): Dp = if (tabbed || touch) 0.dp else TAB_ROW_PULL
+internal fun gameListBarRoom(tabbed: Boolean): Dp? = if (tabbed) null else MENU_BOTTOM_ROW_ROOM
 
 /** A game list's header lines on [f], dp from the title's top to the last line's bottom: the facts', and the next goal's with [next]. */
 internal fun gameListHeaderBlock(f: HomeFrame, next: Boolean): Float = (if (next) 2 else 1) * homeStripPitch(f) + homeStripLineH(f)

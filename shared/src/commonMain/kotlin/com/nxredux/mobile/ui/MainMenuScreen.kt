@@ -383,8 +383,8 @@ fun MainMenuScreen(
  * The main menu's bottom row, in the hint bar's place: the tabs ([labels], [selected] lit, no underline; a long press
  * [onTabMenu]), or the [title] standing there instead (one tab, a pushed tab). Still while the page slides between tabs;
  * it changes when a swipe commits ([pageFixed]). Its words on the page inset in every layout, as the names and tiles
- * ([nxPageInset]). Its top [TAB_ROW_PULL] is given to the page above ([pullUp]): the words stay put, every layout's
- * content ends that much nearer them. With Button hints on and buttons to press ([showHints]: the chrome in effect's, not
+ * ([nxPageInset]). It takes [MENU_BOTTOM_ROW_ROOM] from the page above ([bottomRowRoom]): the words stay put, every
+ * layout's content ends that much nearer them. With Button hints on and buttons to press ([showHints]: the chrome in effect's, not
  * the body's), a few of [hints] at the row's right (the main menu has no bar): one upright, two sideways, and only as
  * many as the words leave room for. The main menu's own and the Games tab's ([GameListScreen]'s tabRow).
  */
@@ -394,7 +394,7 @@ internal fun MenuBottomRow(
     showHints: Boolean, modifier: Modifier = Modifier, hints: @Composable () -> List<Hint> = { emptyList() },
 ) {
     val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
-    Box(Modifier.pullUp(TAB_ROW_PULL).pageFixed().then(modifier)) {
+    Box(Modifier.bottomRowRoom(MENU_BOTTOM_ROW_ROOM).pageFixed().then(modifier)) {
         val barHints = if (!showHints) null else {
             val all = hints()
             val portrait = LocalPortrait.current
@@ -536,7 +536,10 @@ internal fun mainRowTakesTwoTaps(row: MainRow?): Boolean = mainRowLaunchesGame(r
 private const val GRID_TITLE_LINES = 2
 
 /** How much of the bottom tab row's empty top the page above takes: the gap over the tab words, less this. */
-internal val TAB_ROW_PULL = 8.dp
+private val TAB_ROW_PULL = 8.dp
+
+/** The room the main menu's bottom row ([MenuBottomRow]) takes from the page above: the row less [TAB_ROW_PULL]. */
+internal val MENU_BOTTOM_ROW_ROOM: Dp = MENU_TAB_ROW_HEIGHT - TAB_ROW_PULL
 
 /** Floats over the main menu while there are actions on the apps on the two screens: a tap opens them. */
 @Composable
