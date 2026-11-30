@@ -4833,7 +4833,9 @@ class AppStateTest {
         state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
         state.toggleLayoutMenu()
         assertEquals(3, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // on the Backdrop the list is drawn as (across)
-        repeat(5) { state.onButton(NxButton.DOWN) }
+        state.onButton(NxButton.DOWN)
+        assertEquals(3, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // one row: DOWN stays
+        repeat(5) { state.onButton(NxButton.RIGHT) }
         assertEquals(4, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // Minimal, the last of five
         state.onButton(NxButton.A)
         assertEquals(MenuStyle.MINIMAL, settings.gameListStyle)
@@ -9852,7 +9854,7 @@ class AppStateTest {
         state.toggleLayoutMenu()
         assertEquals(0, state.gamesTab().layoutMenu)                         // on the layout in use
         // Open, the tab's keys are the dropdown's: no tab switch, jump, search, menu or panel.
-        for (b in listOf(NxButton.R1, NxButton.L1, NxButton.R2, NxButton.L2, NxButton.LEFT, NxButton.RIGHT, NxButton.START, NxButton.X, NxButton.Y, NxButton.MENU)) {
+        for (b in listOf(NxButton.R1, NxButton.L1, NxButton.R2, NxButton.L2, NxButton.LEFT, NxButton.START, NxButton.X, NxButton.Y, NxButton.MENU)) {
             state.onButton(b)
             val tab = state.gamesTab()
             assertEquals(0, tab.layoutMenu, "$b closed the dropdown")
@@ -9862,7 +9864,11 @@ class AppStateTest {
         assertNull(state.raPanel.value)
         state.swipeTab(1); state.selectTab(2)                                // nor a swipe or a tap on the tab row
         assertEquals(0, state.gamesTab().layoutMenu)
-        repeat(3) { state.onButton(NxButton.DOWN) }
+        state.onButton(NxButton.RIGHT)                                       // the grid's next cell, not the list's page
+        assertEquals(1, state.gamesTab().layoutMenu)
+        assertEquals(at, state.selection.value.index)
+        state.onButton(NxButton.LEFT)
+        state.onButton(NxButton.DOWN)                                        // three wide: the row below
         assertEquals(3, state.gamesTab().layoutMenu)
         state.onButton(NxButton.A)                                           // Carousel, vertical left
         assertNull(state.gamesTab().layoutMenu)
@@ -9893,7 +9899,7 @@ class AppStateTest {
         state.load(); advanceUntilIdle()
         state.selectTab(1)
         state.toggleLayoutMenu()
-        state.onButton(NxButton.DOWN)
+        state.onButton(NxButton.RIGHT)
         val before = state.gamesTab()
         settings.androidConsoleApps = listOf("a/A", "g/G")
         state.onForeground(); advanceUntilIdle()                             // a new Android console: the menu rebuilt
@@ -15046,7 +15052,7 @@ class AppStateTest {
         assertEquals(0, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // on the layout in use
         state.onButton(NxButton.UP)
         assertEquals(0, assertIs<Screen.Games>(state.screen.value).layoutMenu)
-        repeat(3) { state.onButton(NxButton.DOWN) }
+        state.onButton(NxButton.DOWN)   // three wide: the row below
         assertEquals(3, assertIs<Screen.Games>(state.screen.value).layoutMenu)
         state.onButton(NxButton.A)   // Carousel, vertical left
         assertNull(assertIs<Screen.Games>(state.screen.value).layoutMenu)
@@ -15084,7 +15090,9 @@ class AppStateTest {
         assertEquals(MenuCategory.HOME, assertIs<Screen.Systems>(state.screen.value).category)
         state.openSearch()            // search blocked while dropdown is open
         assertNull(assertIs<Screen.Systems>(state.screen.value).search)
-        state.onButton(NxButton.UP)
+        state.onButton(NxButton.UP)   // one row: UP stays
+        assertEquals(3, assertIs<Screen.Systems>(state.screen.value).layoutMenu)
+        state.onButton(NxButton.LEFT)
         assertEquals(2, assertIs<Screen.Systems>(state.screen.value).layoutMenu)
         state.onButton(NxButton.A)    // Carousel
         assertNull(assertIs<Screen.Systems>(state.screen.value).layoutMenu)
@@ -15099,7 +15107,7 @@ class AppStateTest {
         state.selectTab(consolesIdx)
         state.toggleLayoutMenu()
         assertEquals(2, assertIs<Screen.Systems>(state.screen.value).layoutMenu)   // default Carousel horizontal
-        state.onButton(NxButton.DOWN)
+        state.onButton(NxButton.RIGHT)
         assertEquals(3, assertIs<Screen.Systems>(state.screen.value).layoutMenu)   // Carousel, vertical
         state.onButton(NxButton.A)
         assertEquals(MenuStyle.CAROUSEL, settings.menuStyles[MenuCategory.CONSOLES])

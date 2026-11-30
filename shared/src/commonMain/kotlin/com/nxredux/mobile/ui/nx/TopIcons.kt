@@ -12,6 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.menu_icon_lock
@@ -33,8 +35,11 @@ private val TOP_ICON_SIZE = 22.dp
 /** How far the drawn icon sits inside its target's edge: the gutter takes this back so the icon ends on it. */
 internal val TOP_ICON_INSET = (TOP_ICON_TARGET - TOP_ICON_SIZE) / 2
 
-/** One icon at a title's right: [art], [description] (also its accessibility label), [lit] (a toggle that is on). */
-data class TopIconAction(val art: DrawableResource, val description: String, val lit: Boolean = false, val onClick: () -> Unit)
+/**
+ * One icon at a title's right: [art], [description] (also its accessibility label), [lit] (a toggle that is on);
+ * [glyph] drawn in [art]'s place (the Layout icon showing the layout in use).
+ */
+data class TopIconAction(val art: DrawableResource, val description: String, val lit: Boolean = false, val glyph: LayoutGlyphSpec? = null, val onClick: () -> Unit)
 
 /**
  * A touch-only screen's icons at the right of the tab row or a page title ([LauncherChrome.topIcons],
@@ -49,17 +54,22 @@ fun NxTopIcons(actions: List<TopIconAction>, modifier: Modifier = Modifier) {
 @Composable
 private fun TopIcon(action: TopIconAction) {
     Box(Modifier.size(TOP_ICON_TARGET).clip(CircleShape).clickable(onClick = action.onClick), contentAlignment = Alignment.Center) {
-        Image(
-            painterResource(action.art), contentDescription = action.description,
-            modifier = Modifier.size(TOP_ICON_SIZE),
-            colorFilter = ColorFilter.tint(LocalNxColors.current.let { if (action.lit) it.main else it.inkDim }),
-        )
+        val ink = LocalNxColors.current.let { if (action.lit) it.main else it.inkDim }
+        if (action.glyph != null) {
+            LayoutGlyph(action.glyph, ink, TOP_ICON_SIZE, Modifier.semantics { contentDescription = action.description })
+        } else {
+            Image(
+                painterResource(action.art), contentDescription = action.description,
+                modifier = Modifier.size(TOP_ICON_SIZE),
+                colorFilter = ColorFilter.tint(ink),
+            )
+        }
     }
 }
 
 /**
  * The launcher's Recent, Search (only with games to search, [canSearch]) and optional Layout ([onLayout], lit while its
- * dropdown is open, [layoutOpen]) icons; none without [onHint]. [recent] false: no Recent icon (inside Recent, the
+ * dropdown is open, [layoutOpen], drawn as [layoutGlyph] when given) icons; none without [onHint]. [recent] false: no Recent icon (inside Recent, the
  * switcher). They are always icons, never hints in a bar. [onKidsLock]: Kids Mode's lock last, the parent's way in
  * while games are open (the main menu's pages only).
  */
@@ -70,12 +80,13 @@ fun launcherTopActions(
     onKidsLock: (() -> Unit)? = null,
     onLayout: (() -> Unit)? = null,
     layoutOpen: Boolean = false,
+    layoutGlyph: LayoutGlyphSpec? = null,
 ): List<TopIconAction> {
     val hint = onHint ?: return emptyList()
     return buildList {
         if (recent) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { hint(NxButton.SELECT) })
         if (canSearch) add(TopIconAction(Res.drawable.nav_icon_search, "Search") { hint(NxButton.START) })
-        onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, onClick = it)) }
+        onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
         onKidsLock?.let { add(TopIconAction(Res.drawable.menu_icon_lock, "Parent", onClick = it)) }
     }
 }

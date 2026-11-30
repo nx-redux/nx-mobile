@@ -39,6 +39,7 @@ import com.nxredux.mobile.ui.nx.NxTopIcons
 import com.nxredux.mobile.ui.nx.nxListTopCut
 import com.nxredux.mobile.ui.nx.rememberNxListTopCut
 import com.nxredux.mobile.ui.nx.launcherTopActions
+import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.LocalFooterMode
@@ -120,6 +121,7 @@ fun MainMenuScreen(
     dual: Boolean = false,                // the menu is on two screens: the top one shows a console's or collection's name and count
     onLayout: (() -> Unit)? = null,       // the Layout icon (touchscreens), opening this tab's layout dropdown
     layoutOpen: Boolean = false,          // the dropdown is open: its icon lit
+    layoutGlyph: LayoutGlyphSpec? = null, // the tab's layout in use, drawn as the Layout icon
 ) {
     val rows = screen.rows
     val home = screen.category == MenuCategory.HOME   // the Home tab: [HomeListScreen], [HomeScreen] (Grid), [HomeCarouselScreen] or [HomeMinimalScreen] by its own style
@@ -156,7 +158,7 @@ fun MainMenuScreen(
         // still get the band: here, behind a List's rows as the tab row's is, so its reach never dims the first row; over
         // the other styles' pages (below).
         val layoutIcon = onLayout.takeIf { LocalHasTouchscreen.current }
-        val topIcons = if (chrome.tabRow) emptyList() else launcherTopActions(onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen)
+        val topIcons = if (chrome.tabRow) emptyList() else launcherTopActions(onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph)
         val iconsWidth = topIcons.size * MENU_TAB_ROW_HEIGHT.value
         val topCut = rememberNxListTopCut()
         val iconBand = topIcons.isNotEmpty() && !(home && style != MenuStyle.LIST)

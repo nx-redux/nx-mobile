@@ -583,6 +583,9 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                 val category = s.category
                 val layoutChoices = remember(category) { category?.let(MenuTabLayouts::choices).orEmpty() }
                 val canLayout = state.settings.gameListLayoutOptions && layoutChoices.isNotEmpty()
+                val layoutInUse = category?.takeIf { layoutChoices.isNotEmpty() }?.let {
+                    MenuTabLayouts.indexOf(it, MenuStyles.styleOf(state.settings.menuStyles, it), MenuStyles.orientationOf(state.settings.menuOrientations, it))
+                }
                 MainMenuScreen(
                     s, index, state::select, { state.openSelected() }, state::selectTab,
                     onSwipeSelect = state::select, onTabSwipe = state::swipeTab, onHint = state::onButton, onLongPress = { state.openContextMenu(it) },
@@ -607,16 +610,13 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     dual = state.dualMenu.collectAsState().value,
                     onLayout = state::toggleLayoutMenu.takeIf { canLayout },
                     layoutOpen = s.layoutMenu != null,
+                    layoutGlyph = layoutInUse?.takeIf { canLayout }?.let { layoutChoices[it].glyph },
                 )
                 s.layoutMenu?.let { at ->
-                    if (category != null && layoutChoices.isNotEmpty()) {
+                    if (layoutInUse != null) {
                         GameListLayoutMenu(
                             choices = layoutChoices,
-                            current = MenuTabLayouts.indexOf(
-                                category,
-                                MenuStyles.styleOf(state.settings.menuStyles, category),
-                                MenuStyles.orientationOf(state.settings.menuOrientations, category),
-                            ),
+                            current = layoutInUse,
                             highlighted = at,
                             onPick = state::pickLayout,
                             onDismiss = { state.onButton(NxButton.B) },
@@ -742,6 +742,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val allInfo by state.gameInfo.collectAsState()
     val trophyAvailable = gameListTrophyAvailable(state.hasAchievements, state.settings.gameListAchievementsPanel)
     val icons = gameListIcons(s.source, s.isTab, state.canSearch, state.settings.gameListLayoutOptions)
+    val layoutChoices = GameListLayouts.choices(dual)
+    val layoutInUse = GameListLayouts.indexOf(state.settings.gameListStyle, state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual)
     val trophy by remember(s, allInfo, dual, trophyAvailable) { derivedStateOf { gameListTrophy(trophyAvailable, dual, current()?.let { allInfo[it.game.path] }) } }
     // The Games tab: the main menu's bottom row with the tab's hints at its right (as many as the main menu fits).
     val bar = s.tabBar
@@ -781,6 +783,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             // The Games tab's Search icon is START's there: the global search.
             onSearch = (if (s.isTab) state::openSearch else state::openListSearch).takeIf { icons.search },
             onLayout = state::toggleLayoutMenu.takeIf { icons.layout }, layoutOpen = s.layoutMenu != null,
+            layoutGlyph = layoutChoices[layoutInUse].glyph.takeIf { icons.layout },
             // Layouts → Achievements panel Hide: no icon or hint (X and the game's menu still open it).
             onAchievements = state::toggleRaPanel.takeIf { trophy }, achievementsOpen = raPanel != null,
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
@@ -795,8 +798,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     )
     s.layoutMenu?.let { at ->
         GameListLayoutMenu(
-            choices = GameListLayouts.choices(dual),
-            current = GameListLayouts.indexOf(state.settings.gameListStyle, state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual), highlighted = at,
+            choices = layoutChoices, current = layoutInUse, highlighted = at,
             onPick = state::pickLayout, onDismiss = { state.onButton(NxButton.B) },
         )
     }

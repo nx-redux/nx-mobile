@@ -4,6 +4,9 @@ import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.VerticalListAlignment
+import com.nxredux.mobile.ui.nx.LayoutGlyphSide
+import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
+import com.nxredux.mobile.ui.nx.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -54,5 +57,50 @@ class GameListLayoutsTest {
         assertEquals(2, MenuTabLayouts.indexOf(MenuCategory.CONSOLES, MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL))
         assertEquals(3, MenuTabLayouts.indexOf(MenuCategory.CONSOLES, MenuStyle.CAROUSEL, MenuOrientation.VERTICAL))
         assertEquals(4, MenuTabLayouts.indexOf(MenuCategory.TOOLS, MenuStyle.MINIMAL, MenuOrientation.VERTICAL))
+    }
+    @Test fun every_tab_s_choices_have_distinct_glyphs() {
+        val tabs = listOf(GameListLayouts.choices(dual = false), GameListLayouts.choices(dual = true)) +
+            MenuCategory.entries.map(MenuTabLayouts::choices)
+        for (choices in tabs) assertEquals(choices.size, choices.map { it.glyph }.toSet().size, choices.map { it.label }.toString())
+    }
+
+    @Test fun a_vertical_choice_s_glyph_keeps_its_side() {
+        val byLabel = GameListLayouts.all.associateBy { it.label }
+        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.LEFT), byLabel.getValue("Carousel, vertical left").glyph)
+        assertEquals(LayoutGlyphSpec(MenuStyle.BACKDROP, true, LayoutGlyphSide.RIGHT), byLabel.getValue("Backdrop, vertical right").glyph)
+        assertEquals(LayoutGlyphSpec(MenuStyle.LIST, false, LayoutGlyphSide.NONE), byLabel.getValue("List").glyph)
+        val tab = MenuTabLayouts.choices(MenuCategory.TOOLS).single { it.label == "Carousel, vertical" }
+        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.NONE), tab.glyph)
+    }
+
+    @Test fun the_menu_is_three_wide_past_five_choices() {
+        assertEquals(3, layoutMenuColumns(9))
+        assertEquals(4, layoutMenuColumns(4))
+        assertEquals(5, layoutMenuColumns(5))
+    }
+
+    @Test fun the_pad_moves_in_the_grid_and_stops_at_its_edges() {
+        fun move(at: Int, b: NxButton, count: Int = 9) = layoutMenuMove(at, count, layoutMenuColumns(count), b)
+        assertEquals(5, move(4, NxButton.RIGHT))
+        assertEquals(3, move(4, NxButton.LEFT))
+        assertEquals(1, move(4, NxButton.UP))
+        assertEquals(7, move(4, NxButton.DOWN))
+        assertEquals(3, move(3, NxButton.LEFT))   // the row's first: no wrap to the row above
+        assertEquals(5, move(5, NxButton.RIGHT))   // the row's last: no wrap to the row below
+        assertEquals(2, move(2, NxButton.UP))
+        assertEquals(8, move(8, NxButton.DOWN))
+        assertEquals(4, move(4, NxButton.A))
+        // One row: UP and DOWN stay; LEFT and RIGHT stop at the ends.
+        assertEquals(2, move(2, NxButton.DOWN, count = 5))
+        assertEquals(0, move(0, NxButton.LEFT, count = 5))
+        assertEquals(4, move(4, NxButton.RIGHT, count = 5))
+        assertEquals(3, move(2, NxButton.RIGHT, count = 4))
+    }
+
+    @Test fun down_into_a_short_last_row_stays_put() {
+        // 7 choices, three wide: the last row holds only index 6.
+        assertEquals(6, layoutMenuMove(3, 7, 3, NxButton.DOWN))
+        assertEquals(4, layoutMenuMove(4, 7, 3, NxButton.DOWN))
+        assertEquals(6, layoutMenuMove(6, 7, 3, NxButton.RIGHT))
     }
 }

@@ -58,6 +58,7 @@ import com.nxredux.mobile.ui.nx.nxListTopCut
 import com.nxredux.mobile.ui.nx.rememberNxListTopCut
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.TopIconAction
+import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
 import com.nxredux.mobile.ui.nx.launcherTopActions
 import com.nxredux.mobile.ui.nx.LocalCaptionTap
 import com.nxredux.mobile.ui.nx.LocalHasTouchscreen
@@ -142,6 +143,7 @@ fun GameListScreen(
     onSearch: (() -> Unit)? = null,       // the list can be searched: the Search icon (touchscreens)
     onLayout: (() -> Unit)? = null,       // the Layout icon (touchscreens), opening its dropdown
     layoutOpen: Boolean = false,          // the dropdown is open: its icon lit
+    layoutGlyph: LayoutGlyphSpec? = null, // the layout in use, drawn as the Layout icon
     onAchievements: (() -> Unit)? = null, // the trophy icon (touchscreens) and X's hint: the achievements panel
     achievementsOpen: Boolean = false,    // the panel is open: its icon lit
     minimalOpening: MinimalOpening? = null,   // Minimal: this list's selected row opening as a folder: the others fade
@@ -176,7 +178,7 @@ fun GameListScreen(
             onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint, onLongPress = onLongPress,
             info = info, onGridLayout = onGridLayout, onPageRows = onPageRows, tileInfo = tileInfo, layoutKey = layoutKey,
             emptyText = emptyText.takeIf { entries.isEmpty() }, artBox = artBox,
-            onSearch = onSearch, onLayout = onLayout, layoutOpen = layoutOpen,
+            onSearch = onSearch, onLayout = onLayout, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
             onAchievements = onAchievements, achievementsOpen = achievementsOpen, minimalOpening = minimalOpening,
             tabRow = tabRow, onKidsLock = onKidsLock, titleFor = titleFor,
             placeOf = { placeLabel(index.value(), entries.size) },
@@ -237,6 +239,7 @@ internal fun GameListFrame(
     artBox: Boolean = false,   // List: a boxed List art on the right, the names stopping short of it
     recentIcon: Boolean = true,   // false inside Recent itself: no Recent icon on touch
     onSearch: (() -> Unit)? = null, onLayout: (() -> Unit)? = null, layoutOpen: Boolean = false,   // a game list's Search and Layout icons
+    layoutGlyph: LayoutGlyphSpec? = null,   // the layout in use, drawn as the Layout icon
     onAchievements: (() -> Unit)? = null, achievementsOpen: Boolean = false,   // and its trophy icon
     minimalOpening: MinimalOpening? = null,   // Minimal: this list's selected row opening as a folder: the others fade
     tabRow: (@Composable (hints: State<List<Hint>>) -> Unit)? = null,   // the Games tab: the main menu's bottom row, no hint bar
@@ -251,7 +254,7 @@ internal fun GameListFrame(
     val titleOf = remember(title, titleFor) { titleFor ?: { title } }
     // The page's icons, built once for the title row's right or, with Page title Off, the page's top right.
     val touch = touchOnly()
-    val titleIcons = gameListTitleIcons(chrome, hints.value, onHint, recentIcon, touch, LocalHasTouchscreen.current, onSearch, onLayout, layoutOpen, onAchievements, achievementsOpen, onKidsLock)
+    val titleIcons = gameListTitleIcons(chrome, hints.value, onHint, recentIcon, touch, LocalHasTouchscreen.current, onSearch, onLayout, layoutOpen, onAchievements, achievementsOpen, onKidsLock, layoutGlyph)
     // The Games tab's top band, title header and icons stay put while the pages slide between tabs, as the main menu's.
     val fixed = if (tabbed) Modifier.pageFixed() else Modifier
     // The Games tab has no hint bar: its hints go to the bottom row, and the body runs down to it.
@@ -486,7 +489,7 @@ internal fun GameListFrame(
 /**
  * The icons a game list's page holds, at the title's right or, with Page title Off, the page's top right. None without
  * [onHint]. On a device with a touchscreen ([touchscreen]): Recent (unless [recentIcon] is false, as inside Recent
- * itself), Search ([onSearch]), Layout ([onLayout], lit while its dropdown is open) and the trophy ([onAchievements], lit
+ * itself), Search ([onSearch]), Layout ([onLayout], lit while its dropdown is open, drawn as [layoutGlyph]) and the trophy ([onAchievements], lit
  * while its panel is open), whatever the bar shows; without one, the launcher's ([launcherTopActions]: Recent, always
  * an icon), and Settings → Layouts, START and X stand in for the rest. Then, touch only ([touch]), the [hints]'
  * own ([HintTouch.Icon], the switcher's trash).
@@ -496,12 +499,13 @@ internal fun gameListTitleIcons(
     touchscreen: Boolean = false, onSearch: (() -> Unit)? = null, onLayout: (() -> Unit)? = null, layoutOpen: Boolean = false,
     onAchievements: (() -> Unit)? = null, achievementsOpen: Boolean = false,
     onKidsLock: (() -> Unit)? = null,   // the Games tab in a Kids play window: the main menu's lock, after the rest
+    layoutGlyph: LayoutGlyphSpec? = null,
 ): List<TopIconAction> {
     if (onHint == null) return emptyList()
     val launcher = if (touchscreen) buildList {
         if (recentIcon) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { onHint(NxButton.SELECT) })
         onSearch?.let { add(TopIconAction(Res.drawable.nav_icon_search, "Search", onClick = it)) }
-        onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, onClick = it)) }
+        onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
         onAchievements?.let { add(TopIconAction(Res.drawable.menu_icon_achievements, "Achievements", lit = achievementsOpen, onClick = it)) }
     }
     // Recent, always an icon; the page's own icons on touch only (a pad has the button).

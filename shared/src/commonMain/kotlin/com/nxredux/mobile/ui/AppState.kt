@@ -2916,23 +2916,25 @@ class AppState(
         }
     }
 
-    /** The Layout dropdown has the buttons: UP / DOWN move, A picks, B closes. */
+    /** The Layout dropdown has the buttons: the d-pad moves in its grid ([layoutMenuMove]), A picks, B closes. */
     private fun onLayoutMenuButton(s: Screen.Games, at: Int, button: NxButton) {
         when (button) {
-            NxButton.UP -> _screen.value = s.copy(layoutMenu = (at - 1).coerceAtLeast(0))
-            NxButton.DOWN -> _screen.value = s.copy(layoutMenu = (at + 1).coerceAtMost(GameListLayouts.choices(_dualMenu.value).lastIndex))
+            NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT -> {
+                val count = GameListLayouts.choices(_dualMenu.value).size
+                _screen.value = s.copy(layoutMenu = layoutMenuMove(at, count, layoutMenuColumns(count), button))
+            }
             NxButton.A -> pickLayout(at)
             NxButton.B -> _screen.value = s.copy(layoutMenu = null)
             else -> Unit
         }
     }
 
-    /** The main menu tab's Layout dropdown has the buttons: UP / DOWN move, A picks, B closes. */
+    /** The main menu tab's Layout dropdown has the buttons: the d-pad moves in its grid ([layoutMenuMove]), A picks, B closes. */
     private fun onLayoutMenuButton(s: Screen.Systems, at: Int, button: NxButton) {
-        val last = (s.category?.let(MenuTabLayouts::choices)?.lastIndex ?: -1).coerceAtLeast(0)
+        val count = s.category?.let(MenuTabLayouts::choices)?.size ?: 0
         when (button) {
-            NxButton.UP -> _screen.value = s.copy(layoutMenu = (at - 1).coerceAtLeast(0))
-            NxButton.DOWN -> _screen.value = s.copy(layoutMenu = (at + 1).coerceAtMost(last))
+            NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT ->
+                if (count > 0) _screen.value = s.copy(layoutMenu = layoutMenuMove(at, count, layoutMenuColumns(count), button))
             NxButton.A -> pickLayout(at)
             NxButton.B -> _screen.value = s.copy(layoutMenu = null)
             else -> Unit
