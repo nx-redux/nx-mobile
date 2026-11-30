@@ -10569,25 +10569,56 @@ class AppStateTest {
         assertEquals("NX Redux", menu.caption)
     }
 
-    @Test fun an_app_on_the_top_screen_adds_use_top_screen_to_the_main_menus_menu() = runTest {
+    @Test fun an_app_on_the_top_screen_ends_the_main_menus_menu_with_its_actions() = runTest {
         val state = hiddenTabsState(MenuCategory.CONSOLES, data = FakeUserData(recents = listOf(Recent(tetris))))
-        var taken = 0
-        state.takeTopScreen = { taken++ }
-        state.onAppOnTop(true)
-        state.select(0); state.onButton(NxButton.MENU)                        // Continue: Pin, the hidden tab, then Use top screen
-        assertEquals(listOf(ContextKind.PIN, ContextKind.OPEN_CONSOLES, ContextKind.USE_TOP_SCREEN), menuKinds(state))
+        val ran = mutableListOf<TopScreenAction>()
+        state.topScreenAction = { ran += it; null }
+        state.onScreenApps("Video", null)
+        state.select(0); state.onButton(NxButton.MENU)
+        assertEquals(listOf(ContextKind.PIN, ContextKind.OPEN_CONSOLES, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.CLOSE_TOP_APP), menuKinds(state))
+        val menu = assertNotNull(assertIs<Screen.Systems>(state.screen.value).menu)
+        assertEquals(listOf("Move Video to bottom screen", "Close Video"), menu.items.takeLast(2).map { it.label })
         state.onButton(NxButton.B)
-        choose(state, ContextKind.USE_TOP_SCREEN)
-        assertEquals(1, taken)
+        choose(state, ContextKind.CLOSE_TOP_APP)
+        assertEquals(listOf(TopScreenAction.CLOSE), ran)
         assertNull(assertIs<Screen.Systems>(state.screen.value).menu)
-        state.onAppOnTop(false)
+        state.onScreenApps(null, null)
         state.onButton(NxButton.MENU)
         assertEquals(listOf(ContextKind.PIN, ContextKind.OPEN_CONSOLES), menuKinds(state))
-        state.onButton(NxButton.B)
-        state.onAppOnTop(true)
-        state.selectTab(1); state.gamesTab()                                  // the Games tab: its game's menu ends with it too
-        state.onButton(NxButton.MENU)
-        assertEquals(ContextKind.USE_TOP_SCREEN, menuKinds(state).last(), menuKinds(state).toString())
+    }
+
+    @Test fun an_app_on_each_screen_offers_swap_and_both_moves() {
+        assertEquals(
+            listOf(ContextItem(ContextKind.SWAP_SCREENS, "Swap screens"), ContextItem(ContextKind.MOVE_TOP_APP_DOWN, "Move Video to bottom screen"),
+                ContextItem(ContextKind.MOVE_BOTTOM_APP_UP, "Move Racer to top screen"), ContextItem(ContextKind.CLOSE_TOP_APP, "Close Video")),
+            topScreenItems("Video", "Racer"),
+        )
+        assertEquals(emptyList(), topScreenItems(null, "Racer"))
+    }
+
+    @Test fun each_action_kind_runs_its_action() = runTest {
+        val state = hiddenTabsState(MenuCategory.CONSOLES, data = FakeUserData(recents = listOf(Recent(tetris))))
+        val ran = mutableListOf<TopScreenAction>()
+        state.topScreenAction = { ran += it; null }
+        state.onScreenApps("Video", "Racer")
+        for (kind in listOf(ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP)) choose(state, kind)
+        assertEquals(listOf(TopScreenAction.SWAP, TopScreenAction.TOP_TO_BOTTOM, TopScreenAction.BOTTOM_TO_TOP, TopScreenAction.CLOSE), ran)
+    }
+
+    @Test fun an_action_whose_app_cannot_open_says_so() = runTest {
+        val state = hiddenTabsState(MenuCategory.CONSOLES, data = FakeUserData(recents = listOf(Recent(tetris))))
+        state.topScreenAction = { "Racer" }
+        state.onScreenApps("Video", "Racer")
+        choose(state, ContextKind.SWAP_SCREENS)
+        assertEquals("Could not open Racer", state.notice.value)
+    }
+
+    @Test fun the_touch_button_opens_the_top_screen_actions_alone() = runTest {
+        val state = hiddenTabsState(MenuCategory.CONSOLES, data = FakeUserData(recents = listOf(Recent(tetris))))
+        assertFalse(state.openTopScreenMenu())
+        state.onScreenApps("Video", null)
+        assertTrue(state.openTopScreenMenu())
+        assertEquals(listOf(ContextKind.MOVE_TOP_APP_DOWN, ContextKind.CLOSE_TOP_APP), menuKinds(state))
     }
 
     @Test fun a_long_press_on_pick_a_game_with_tools_hidden_offers_tools() = runTest {

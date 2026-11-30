@@ -645,14 +645,20 @@ class AppState(
     val skinDualMenu: StateFlow<Boolean> = _skinDualMenu.asStateFlow()
 
     private val _appOnTop = MutableStateFlow(false)
-    /** An app the player opened holds the top screen: the main menu shows the button that takes it back ([takeTopScreen]). */
+    /** An app holds the top screen: the main menu shows the button that opens its actions ([openTopScreenMenu]). */
     val appOnTop: StateFlow<Boolean> = _appOnTop.asStateFlow()
+    private var topApp: String? = null
+    private var bottomApp: String? = null
 
-    /** The platform tells an app holds the top screen ([on]) or let it go. */
-    fun onAppOnTop(on: Boolean) { _appOnTop.value = on }
+    /** The platform tells the labels of the app on the top screen and of the one on the bottom screen (null for none). */
+    fun onScreenApps(top: String?, bottom: String?) {
+        topApp = top
+        bottomApp = bottom
+        _appOnTop.value = top != null
+    }
 
-    /** Takes the top screen back from the app there; set by the platform. */
-    var takeTopScreen: () -> Unit = {}
+    /** Runs [TopScreenAction] on the apps; set by the platform, which returns the label of an app it could not open. */
+    var topScreenAction: (TopScreenAction) -> String? = { null }
 
     /** The platform tells the menu is on the second display ([active]) or back on the main one. */
     fun onDualMenu(active: Boolean) {
@@ -3789,8 +3795,11 @@ class AppState(
             override fun resumeGame(entry: Listed) { launches.resumeGame(entry) }
             override fun hiddenTabs(): List<MenuCategory> = this@AppState.hiddenTabs()
             override fun openHiddenTab(category: MenuCategory) = this@AppState.openHiddenTab(category)
-            override val appOnTop: Boolean get() = _appOnTop.value
-            override fun takeTopScreen() = this@AppState.takeTopScreen()
+            override val topApp: String? get() = this@AppState.topApp
+            override val bottomApp: String? get() = this@AppState.bottomApp
+            override fun runTopScreenAction(action: TopScreenAction) {
+                this@AppState.topScreenAction(action)?.let { showNotice("Could not open $it") }
+            }
         },
     )
 
@@ -3822,6 +3831,9 @@ class AppState(
 
     /** A long press on the tab row or the single-tab title: the hidden-tab menu (not under the Games tab's panels). */
     fun openTabMenu() { if (!_panelOpen.value) contextMenus.openTabMenu() }
+
+    /** Opens the actions on the apps holding the screens, alone; false with none or a menu already open. */
+    fun openTopScreenMenu(): Boolean = !_panelOpen.value && contextMenus.openTopScreenMenu()
 
     fun closeContextMenu() = contextMenus.closeContextMenu()
 
