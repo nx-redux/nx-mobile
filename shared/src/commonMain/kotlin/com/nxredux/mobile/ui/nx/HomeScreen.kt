@@ -54,6 +54,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -609,22 +610,29 @@ private const val HOME_CARD_INFO_LINE = 14f
 
 /**
  * A Home card's badge, top-left ("Continue", and a shelf game's reason, New or Not started; as the handheld's `drawContinueBadge`):
- * black at [HOME_BADGE_ALPHA] in a round pill, the word in the ink at 12 sp on a 16 sp line ([pinned]: never font-scaled),
- * padded 3 x 9 dp, its corner [inset] dp in from the card's. Not [lit] (an unselected Grid Home tile): dimmed with its tile.
+ * a solid round pill ([homeBadgeFill]), the word in the ink at 12 sp on a 16 sp line ([pinned]: never font-scaled),
+ * padded 3 x 9 dp, its corner [inset] dp in from the card's. Not [lit] (an unselected Grid Home tile): its word dimmed
+ * with its tile, the pill still solid so the art never shows through it.
  */
 @Composable
 internal fun HomeBadge(text: String, portrait: Boolean, modifier: Modifier = Modifier, lit: Boolean = true) {
     val inset = if (portrait) 8.dp else 10.dp   // three quarters of Continue's caption inset (10.2 / 13.6 dp)
     val litness = nxLitness(lit)   // Grid Home: an unselected tile's badge dims with it ([nxDimBadge])
+    val colors = LocalNxColors.current
+    val fill = homeBadgeFill(colors.background)
     Box(
-        modifier.padding(start = inset, top = inset).graphicsLayer { alpha = nxDimBadge(litness()) }
-            .background(Color.Black.copy(alpha = HOME_BADGE_ALPHA), RoundedCornerShape(50))   // role: a Home badge's pill, the handheld's black
-            .padding(horizontal = 9.dp, vertical = 3.dp),
+        modifier.padding(start = inset, top = inset).background(fill, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 3.dp),
     ) {
         val pin = LocalDensity.current.fontScale   // pinned: the sizes divided by the font scale draw at 12 and 16
-        HomeText(text, LocalNxColors.current.listText, 12f / pin, 16f / pin, maxLines = 1)
+        Box(Modifier.graphicsLayer { alpha = nxDimBadge(litness()) }) { HomeText(text, colors.listText, 12f / pin, 16f / pin, maxLines = 1) }
     }
 }
+
+/**
+ * A Home badge's pill: the handheld's translucent black ([HOME_BADGE_ALPHA]) laid on [ground], opaque, so over a picture
+ * it looks as it does on the plain ground and its word reads whatever the art.
+ */
+internal fun homeBadgeFill(ground: Color): Color = Color.Black.copy(alpha = HOME_BADGE_ALPHA).compositeOver(ground)   // role: a Home badge's pill, the handheld's black
 
 /** Grid Home's hero name over the tiles' names, sp. */
 internal const val HOME_HERO_NAME_PLUS = 4f

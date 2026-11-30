@@ -4,6 +4,9 @@ import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nx_mark
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -118,6 +121,20 @@ class HomeLayoutTest {
     }
 
     private fun HomeScrollStep.round() = copy(to = kotlin.math.round(to * 100f) / 100f)
+
+    // A Home badge's pill over a picture is solid: its translucent black laid on the ground it shows on the plain ground,
+    // so it looks the same there and hides the art under it; its word in the ink reads at least 4.5:1 on it.
+    @Test fun theBadgeFillIsTheTranslucentPillOnTheGround() {
+        val colors = NxColors()
+        val fill = homeBadgeFill(colors.background)
+        assertEquals(1f, fill.alpha)
+        assertEquals(Color.Black.copy(alpha = 0.62f).compositeOver(colors.background), fill)
+        val grey = Color(0xFF808080)
+        assertEquals(1f, homeBadgeFill(grey).alpha)
+        assertEquals(Color.Black.copy(alpha = 0.62f).compositeOver(grey), homeBadgeFill(grey))
+        val (hi, lo) = listOf(colors.listText.luminance(), fill.luminance()).sortedDescending()
+        assertTrue((hi + 0.05f) / (lo + 0.05f) >= 4.5f, "contrast ${(hi + 0.05f) / (lo + 0.05f)}")
+    }
 
     @Test fun signedOutDropsAchievementData() {
         val lines = listOf(InfoLine(InfoKind.TIME, "Today 1m 31s"), InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35"), InfoLine(InfoKind.NEXT, "Next: That Was Easy"))
