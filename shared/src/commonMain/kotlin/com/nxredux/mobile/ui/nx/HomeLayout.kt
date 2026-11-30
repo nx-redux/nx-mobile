@@ -579,16 +579,14 @@ internal fun homeTopScrollRect(r: HomeRect, bodyH: Float): HomeRect? = r.takeIf 
 
 /**
  * How far the page is scrolled up in a body [bodyH] tall with [selected] (the selected pin's tile; null: the top section,
- * which sits at the top): from [current] (the last target, or where a drag left it), as little as keeps the tile with
- * its ring room 5 dp clear of the body's top and bottom ([HOME_SCROLL_CLEAR]), within 0 and the page's end ([pageH]).
+ * which sits at the top): the tile's row in the body's middle, clear of the fades at both ends, within 0 and the page's
+ * end ([pageH]). A body too short for that (a phone on its side) keeps the tile's top, ring room 5 dp clear
+ * ([HOME_SCROLL_CLEAR]), at its top, so the tile is cut at its bottom at most.
  */
-internal fun homeScrollTo(current: Float, selected: HomeRect?, pageH: Float, bodyH: Float): Float {
+internal fun homeScrollTo(selected: HomeRect?, pageH: Float, bodyH: Float): Float {
     if (selected == null) return 0f
-    val max = max(0f, pageH - bodyH)
-    var y = current.coerceIn(0f, max)
-    if (selected.y + selected.h + HOME_SCROLL_CLEAR - y > bodyH) y = selected.y + selected.h + HOME_SCROLL_CLEAR - bodyH
-    if (selected.y - HOME_SCROLL_CLEAR < y) y = selected.y - HOME_SCROLL_CLEAR
-    return y.coerceIn(0f, max)
+    val centred = selected.y - (bodyH - selected.h) / 2f
+    return min(centred, selected.y - HOME_SCROLL_CLEAR).coerceIn(0f, max(0f, pageH - bodyH))
 }
 
 /** How the scroll answers a recomposition ([homeScrollStep]): stay, ease to a new offset, or jump to it. */
@@ -600,15 +598,15 @@ data class HomeScrollStep(val move: HomeScrollMove, val to: Float)
 /**
  * The scroll for Home drawn on board [b] with [selected] (the selected row game's tile, null: the top section), from
  * [current] (the offset now, a drag's included), after [prev] and [prevSelected]: a new board (the first layout, a
- * rotation, the pins changed) snaps to [homeScrollTo] from the top; a new selection eases there from [current];
+ * rotation, the pins changed) snaps to [homeScrollTo]; a new selection eases there from [current];
  * anything else (the rows rebuilt with the same board: stats, recents) keeps [current], clamped into a page that got
  * shorter ([pageH] in a body [bodyH] tall).
  */
 internal fun homeScrollStep(
     current: Float, prev: HomeBoard?, b: HomeBoard, prevSelected: HomeRect?, selected: HomeRect?, pageH: Float, bodyH: Float,
 ): HomeScrollStep = when {
-    prev != b -> HomeScrollStep(HomeScrollMove.SNAP, homeScrollTo(0f, selected, pageH, bodyH))
-    prevSelected != selected -> HomeScrollStep(HomeScrollMove.EASE, homeScrollTo(current, selected, pageH, bodyH))
+    prev != b -> HomeScrollStep(HomeScrollMove.SNAP, homeScrollTo(selected, pageH, bodyH))
+    prevSelected != selected -> HomeScrollStep(HomeScrollMove.EASE, homeScrollTo(selected, pageH, bodyH))
     else -> HomeScrollStep(HomeScrollMove.KEEP, current.coerceIn(0f, max(0f, pageH - bodyH)))
 }
 

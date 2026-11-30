@@ -104,7 +104,7 @@ private const val MOST_PLAYED = "Most played"
  * The Home tab in its Grid layout (List and Carousel Home are [HomeListScreen] and [HomeCarouselScreen]), for a body
  * between the tab row and the hint bar: the stats strip ([HomeStripLines]) over the top section (Continue or Pick a game,
  * the inline games) over the row games, pinned tools and shelves, every tile on its [homeBoard] rect. The page
- * scrolls to keep the selected row tile in view ([homeScrollTo], eased 0.32 s), and sits at the top while the top
+ * scrolls to keep the selected row tile's row in its middle ([homeScrollTo], eased 0.32 s), and sits at the top while the top
  * section is selected. With the tab row hidden the body starts at the screen's top and the strip moves into a header
  * there ([homeStatsHeader]).
  *
@@ -175,7 +175,7 @@ internal fun HomeScreen(
         }
 
         // The scroll: an offset only (read in the layers below, so a frame of it redraws, not recomposes). A new
-        // selection eases it as little as keeps the selected tile in view ([homeBoardTile]),
+        // selection eases it to the selected tile's row in the middle ([homeBoardTile]),
         // from where it is (a drag included); a new board snaps; a rows swap on the same board (stats, recents) keeps
         // it ([homeScrollStep]).
         val tiles = b.rowGames + b.toolTiles.size + b.shelfTiles.size   // the row tiles the board has rects for: pins, tools, then shelves
