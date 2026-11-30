@@ -621,7 +621,7 @@ internal class SettingsRows(
             SettingsRow(SettingsKind.BACKDROP_ART, "Backdrop art", s.backdropArt.label),
             // A game list's Layout icon (hidden: Layouts only), and its trophy icon and X hint (hidden: X and the game's menu).
             SettingsRow(SettingsKind.LAYOUT_OPTIONS, "Layout options", showHide(s.gameListLayoutOptions)),
-            SettingsRow(SettingsKind.ACHIEVEMENTS_PANEL, "Details panel", showHide(s.gameListAchievementsPanel)).takeIf { deps.achievements != null },
+            SettingsRow(SettingsKind.ACHIEVEMENTS_PANEL, "Details panel", showHide(s.gameListAchievementsPanel)),
             // A vertical list's alignment: with the layout rows, just above them.
             SettingsRow(SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT, "Alignment", verticalAlignmentLabel(s.gameListVerticalAlignment))
                 .takeIf { MenuStyles.effectiveOrientation(list, orientation) == MenuOrientation.VERTICAL },
