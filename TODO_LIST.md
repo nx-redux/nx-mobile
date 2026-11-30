@@ -104,7 +104,8 @@ Passed on the Nova by adb (2026-11-30, hardware Home injected with sendevent): a
 (YT Music under YouTube, Minecraft under Netflix); Home from it keeps the top app and its video keeps playing; Home on
 the shown menu clears the top; Swap, Move to bottom, Move to top and Close; a cleared app is stopped under the cover, not
 in picture-in-picture, and its sound pauses; keys still drive the menu after a clear; the touch button lists the actions,
-goes when the top is free and waits while Search is open; sleep and wake keeps the top app, Home then clears it.
+waits while Search is open; sleep and wake keeps the top app, Home then clears it; an app moved to the bottom leaves
+the backdrop on top and can be moved back up from the button while the top is free.
 
 Found, not fixed:
 
