@@ -145,8 +145,8 @@ fun GameListScreen(
     onLayout: (() -> Unit)? = null,       // the Layout icon (touchscreens), opening its dropdown
     layoutOpen: Boolean = false,          // the dropdown is open: its icon lit
     layoutGlyph: LayoutGlyphSpec? = null, // the layout in use, drawn as the Layout icon
-    onAchievements: (() -> Unit)? = null, // the panel's icon (touchscreens) and X's hint: the Details panel
-    achievementsOpen: Boolean = false,    // the panel is open: its icon lit
+    onPanel: (() -> Unit)? = null, // the panel's icon (touchscreens) and X's hint: the Details panel
+    panelOpen: Boolean = false,    // the panel is open: its icon lit
     panelDual: Boolean = false,           // two screens: the panel holds the achievements alone, its X hint and icon named so ([panelLabel])
     minimalOpening: MinimalOpening? = null,   // Minimal: this list's selected row opening as a folder: the others fade
     jumpHint: Boolean = false,            // the Games tab: L2 Jump leads the hints
@@ -161,10 +161,10 @@ fun GameListScreen(
     val netplay = rememberUpdatedState(canNetplay)
     val netplayHint = LocalLauncherChrome.current.netplayHint   // Layouts → Netplay hint (hidden, the menu leads with Netplay)
     // Equal hints keep one list, so the hint bar recomposes only when they change (A Resume or Open, showing or not).
-    val achievementsHint = onAchievements != null
-    val hints = remember(menuAvailable, openLabel, netplayHint, achievementsHint, jumpHint, panelDual) {
+    val panelHint = onPanel != null
+    val hints = remember(menuAvailable, openLabel, netplayHint, panelHint, jumpHint, panelDual) {
         derivedStateOf(structuralEqualityPolicy()) {
-            gameListHints(menuAvailable, achievementsHint, netplayHint && netplay.value(), open.value(), resume.value(), openLabel, jumpHint, panelLabel(panelDual))
+            gameListHints(menuAvailable, panelHint, netplayHint && netplay.value(), open.value(), resume.value(), openLabel, jumpHint, panelLabel(panelDual))
         }
     }
     // Every row launches a game (or, Hidden, unhides one): tap to highlight, tap again to act ([LocalNxTapOpens]) in
@@ -181,7 +181,7 @@ fun GameListScreen(
             info = info, onGridLayout = onGridLayout, onPageRows = onPageRows, tileInfo = tileInfo, layoutKey = layoutKey,
             emptyText = emptyText.takeIf { entries.isEmpty() }, artBox = artBox,
             onSearch = onSearch, onLayout = onLayout, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
-            onAchievements = onAchievements, achievementsOpen = achievementsOpen, minimalOpening = minimalOpening,
+            onPanel = onPanel, panelOpen = panelOpen, minimalOpening = minimalOpening,
             tabRow = tabRow, onKidsLock = onKidsLock, titleFor = titleFor, panelDual = panelDual,
             placeOf = { placeLabel(index.value(), entries.size) },
         )
@@ -243,7 +243,7 @@ internal fun GameListFrame(
     recentIcon: Boolean = true,   // false inside Recent itself: no Recent icon on touch
     onSearch: (() -> Unit)? = null, onLayout: (() -> Unit)? = null, layoutOpen: Boolean = false,   // a game list's Search and Layout icons
     layoutGlyph: LayoutGlyphSpec? = null,   // the layout in use, drawn as the Layout icon
-    onAchievements: (() -> Unit)? = null, achievementsOpen: Boolean = false,   // and its icon
+    onPanel: (() -> Unit)? = null, panelOpen: Boolean = false,   // and its icon
     minimalOpening: MinimalOpening? = null,   // Minimal: this list's selected row opening as a folder: the others fade
     tabRow: (@Composable (hints: State<List<Hint>>) -> Unit)? = null,   // the Games tab: the main menu's bottom row, no hint bar
     onKidsLock: (() -> Unit)? = null,   // the Games tab: the main menu's lock icon (a Kids play window)
@@ -259,7 +259,7 @@ internal fun GameListFrame(
     // The page's icons, built once for the title row's right or, with Page title Off, the page's top right.
     val touch = touchOnly()
     val titleIcons = gameListTitleIcons(
-        chrome, hints.value, onHint, recentIcon, touch, LocalHasTouchscreen.current, onSearch, onLayout, layoutOpen, onAchievements, achievementsOpen, onKidsLock, layoutGlyph,
+        chrome, hints.value, onHint, recentIcon, touch, LocalHasTouchscreen.current, onSearch, onLayout, layoutOpen, onPanel, panelOpen, onKidsLock, layoutGlyph,
         panelDual = panelDual,
     )
     // The Games tab's top band, title header and icons stay put while the pages slide between tabs, as the main menu's.
@@ -285,7 +285,7 @@ internal fun GameListFrame(
     // The hint bar as the main menu's tab row, in its place: on the page inset both sides ([LocalNxHintBarStart]), as the
     // title and the names, and the tab row's height ([LocalNxHintBarHeight]), its hints where the tab words sit.
     val inset = nxPageInset()
-    CompositionLocalProvider(LocalCaptionTap provides onAchievements, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT) {
+    CompositionLocalProvider(LocalCaptionTap provides onPanel, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT) {
         Box(modifier.fillMaxSize().onGloballyPositioned { pageBox[0] = it }) {
             // The main menu's top band behind the title, so the rows line up with the tabs' and the grey name reads over art.
             // Not over a Backdrop picture: its shade does this job, and the two would stack; nor over Minimal's names, which
@@ -305,8 +305,8 @@ internal fun GameListFrame(
                 // With the selected game's info shown under it ([gameListTopStats]: List, Minimal and Grid), the main menu's
                 // two-line header instead, as Consoles' name over its count ([GridTitleLines]): the name in Home's strip type
                 // on the first line, the facts on the second ([HomeFactsLine]), the block centred in the header as
-                // [homeStatsHeader] centres it, short of the icons at the right. With achievements (the trophy icon's rule,
-                // [onAchievements]) a third line is kept for the next goal ("Next: …"), whatever is selected, so the list
+                // [homeStatsHeader] centres it, short of the icons at the right. With the panel offered (its icon's rule,
+                // [onPanel]) a third line is kept for the next goal ("Next: …"), whatever is selected, so the list
                 // never moves; without, the header is two lines and the list has that room. A game with no lines to show:
                 // the title alone, on the icons' centre line, in the same header.
                 var headerExtraTop = 0f
@@ -315,7 +315,7 @@ internal fun GameListFrame(
                     val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = k)
                     val lh = homeStripLineH(frame)
                     val pitch = homeStripPitch(frame)
-                    val next = onAchievements != null
+                    val next = onPanel != null
                     val block = gameListHeaderBlock(frame, next)
                     val height = gameListHeaderHeight(frame, next)
                     headerExtraTop = height - MENU_TAB_ROW_HEIGHT.value
@@ -498,14 +498,14 @@ internal fun GameListFrame(
  * The icons a game list's page holds, at the title's right or, with Page title Off, the page's top right. None without
  * [onHint]. With a touchscreen ([touchscreen]): Recent (unless [recentIcon] is false, as inside Recent itself), Search
  * ([onSearch]), Layout ([onLayout], lit while its dropdown is open, drawn as [layoutGlyph]) and the panel's
- * ([onAchievements], lit while it is open: the info icon, or on two screens [panelDual] the trophy, named [panelLabel]), whatever
+ * ([onPanel], lit while it is open: the info icon, or on two screens [panelDual] the trophy, named [panelLabel]), whatever
  * the bar shows. Without one those hide: SELECT, START, X and Settings → Layouts stand in. The Kids Parent icon ([onKidsLock]) draws either way, as a
  * Kids play window's only way to the PIN. Last, touch only ([touch]), the [hints]' own ([HintTouch.Icon], the switcher's trash).
  */
 internal fun gameListTitleIcons(
     chrome: LauncherChrome, hints: List<Hint>, onHint: ((NxButton) -> Unit)?, recentIcon: Boolean, touch: Boolean,
     touchscreen: Boolean = false, onSearch: (() -> Unit)? = null, onLayout: (() -> Unit)? = null, layoutOpen: Boolean = false,
-    onAchievements: (() -> Unit)? = null, achievementsOpen: Boolean = false,
+    onPanel: (() -> Unit)? = null, panelOpen: Boolean = false,
     onKidsLock: (() -> Unit)? = null,   // the Games tab in a Kids play window: the Parent icon, after the rest
     layoutGlyph: LayoutGlyphSpec? = null,
     panelDual: Boolean = false,   // two screens: the panel holds the achievements alone
@@ -515,9 +515,9 @@ internal fun gameListTitleIcons(
         if (recentIcon) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { onHint(NxButton.SELECT) })
         onSearch?.let { add(TopIconAction(Res.drawable.nav_icon_search, "Search", onClick = it)) }
         onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
-        onAchievements?.let {
+        onPanel?.let {
             val art = if (panelDual) Res.drawable.menu_icon_achievements else Res.drawable.nav_icon_info
-            add(TopIconAction(art, panelLabel(panelDual), lit = achievementsOpen, onClick = it))
+            add(TopIconAction(art, panelLabel(panelDual), lit = panelOpen, onClick = it))
         }
     } else emptyList()
     val lock = onKidsLock?.let { listOf(TopIconAction(Res.drawable.menu_icon_lock, "Parent", onClick = it)) }.orEmpty()
@@ -596,16 +596,16 @@ internal fun gameListTitleTop(
 internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChrome = if (dual) chrome.copy(extraInfo = false) else chrome
 
 /**
- * Whether a game list shows the panel's icon: where it is [available] ([gameListTrophyAvailable]) and, on two
+ * Whether a game list shows the panel's icon: where it is [available] ([gameListPanelIconAvailable]) and, on two
  * screens ([dual]), only while the highlighted game ([info]) has a set, as the top screen's achievements block.
  */
-internal fun gameListTrophy(available: Boolean, dual: Boolean, info: GameInfo?): Boolean = available && (!dual || hasRaSet(info))
+internal fun gameListPanelIcon(available: Boolean, dual: Boolean, info: GameInfo?): Boolean = available && (!dual || hasRaSet(info))
 
 /**
- * Whether the panel's icon may show on the highlighted game ([gameListTrophy]): the panel is [offered] for it
+ * Whether the panel's icon may show on the highlighted game ([gameListPanelIcon]): the panel is [offered] for it
  * ([panelOffered]: achievements to show or its details) and Layouts → Details panel is [panelShown].
  */
-internal fun gameListTrophyAvailable(offered: Boolean, panelShown: Boolean): Boolean = offered && panelShown
+internal fun gameListPanelIconAvailable(offered: Boolean, panelShown: Boolean): Boolean = offered && panelShown
 
 /** Which of a game list's Search and Layout icons it offers ([gameListIcons]). */
 internal data class GameListIcons(val search: Boolean, val layout: Boolean)

@@ -709,7 +709,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
 }
 
 /**
- * A game list page ([Screen.Games]) with all its overlays: the list in the game list style, the achievements panel, the
+ * A game list page ([Screen.Games]) with all its overlays: the list in the game list style, the Details panel, the
  * Layout dropdown, the search prompt and the context menu (with its rename / new collection drafts). The single screen's
  * page, and the second display's top screen while the main menu is there ([MenuTopScreen]). [gameInfo]: the launcher's
  * ([launcherGameInfo]); [now]: [rememberNow]'s clock; [live]: the page is the one showing.
@@ -729,7 +729,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val onPageRows: (Int) -> Unit = remember(s, live) { { rows -> if (shows(state.screen.value)) state.onPageRows(rows) } }   // likewise LEFT / RIGHT's page
     val index = { selection.value.index }
     val minimalOpening = state.minimalOpening.collectAsState()   // a Minimal page's row being opened (its page draws the band)
-    val raPanel by state.raPanel.collectAsState()   // the achievements panel over the list
+    val raPanel by state.raPanel.collectAsState()   // the Details panel over the list
     val artPanel by state.artPanel.collectAsState()   // the Fetch art / Change art panel over the list
     val artLayout by state.artLayout.collectAsState()   // Layouts → Backdrop art / List art: the panel's Switch changes them here
     val dual by state.dualMenu.collectAsState()   // the menu is on the second display: the top screen has the game's details
@@ -747,11 +747,11 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val layoutChoices = GameListLayouts.choices(dual)
     val layoutInUse = GameListLayouts.indexOf(state.settings.gameListStyle, state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual)
     // The panel is offered for a game with details (from what the menus hold) or achievements to show.
-    val trophy by remember(s, allInfo, storedMeta, dual, signedIn, panelShown) {
+    val panelIcon by remember(s, allInfo, storedMeta, dual, signedIn, panelShown) {
         derivedStateOf {
             val path = current()?.game?.path
             val info = path?.let { allInfo[it] }
-            gameListTrophy(gameListTrophyAvailable(panelOffered(signedIn, hasDetails(path), dual, current()?.system?.android == true, info), panelShown), dual, info)
+            gameListPanelIcon(gameListPanelIconAvailable(panelOffered(signedIn, hasDetails(path), dual, current()?.system?.android == true, info), panelShown), dual, info)
         }
     }
     // The Games tab: the main menu's bottom row with the tab's hints at its right (as many as the main menu fits).
@@ -794,7 +794,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             onLayout = state::toggleLayoutMenu.takeIf { icons.layout }, layoutOpen = s.layoutMenu != null,
             layoutGlyph = layoutChoices[layoutInUse].glyph.takeIf { icons.layout },
             // Layouts → Details panel Hide: no icon or hint (X and the game's menu still open it).
-            onAchievements = state::toggleRaPanel.takeIf { trophy }, achievementsOpen = raPanel != null, panelDual = dual,
+            onPanel = state::toggleRaPanel.takeIf { panelIcon }, panelOpen = raPanel != null, panelDual = dual,
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
             jumpHint = s.isTab, tabRow = tabRow,
             onKidsLock = state::kidsParentPressed.takeIf { s.isTab && kidsOpen }, titleFor = titleFor,

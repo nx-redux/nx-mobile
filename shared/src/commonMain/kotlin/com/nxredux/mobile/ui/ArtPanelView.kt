@@ -60,7 +60,7 @@ import com.nxredux.mobile.ui.nx.nxModalSmall
 import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxScrollFade
 
-/** The room above the panel's header and under its grid (the achievements panel's). */
+/** The room above the panel's header and under its grid (the Details panel's). */
 private val ART_PANEL_EDGE = 10.dp
 private val ART_TILE_GAP = 10.dp
 /** The grid's common columns: a 2-column section's tile spans 3, a 3-column one's 2. */

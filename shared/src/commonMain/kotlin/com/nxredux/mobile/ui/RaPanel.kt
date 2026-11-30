@@ -6,7 +6,7 @@ import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.synopsisOf
 
-/** What the achievements panel shows for its game ([RaPanel]). */
+/** What the Details panel's Achievements tab shows for its game ([RaPanel]). */
 sealed interface RaPanelContent {
     /** The game's cached achievements are being read. */
     data object Loading : RaPanelContent

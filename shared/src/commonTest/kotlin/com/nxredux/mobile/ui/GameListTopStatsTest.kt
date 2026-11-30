@@ -28,16 +28,16 @@ class GameListTopStatsTest {
         assertEquals(chrome, gameListChrome(chrome, dual = false))
     }
 
-    // The trophy icon on two screens only for a highlighted game with a set; one screen keeps its rule.
+    // The panel's icon (the trophy) on two screens only for a highlighted game with a set; one screen keeps its rule.
     @Test fun the_dual_trophy_needs_a_set_on_the_highlighted_game() {
         val set = GameInfo(null, null, RaProgress(1, 5, "Next"))
         val none = GameInfo(null, null, RaProgress(0, 0, null))
-        assertTrue(gameListTrophy(available = true, dual = true, set))
-        assertFalse(gameListTrophy(available = true, dual = true, none))
-        assertFalse(gameListTrophy(available = true, dual = true, null))
-        assertFalse(gameListTrophy(available = false, dual = true, set))
-        assertTrue(gameListTrophy(available = true, dual = false, null))
-        assertFalse(gameListTrophy(available = false, dual = false, set))
+        assertTrue(gameListPanelIcon(available = true, dual = true, set))
+        assertFalse(gameListPanelIcon(available = true, dual = true, none))
+        assertFalse(gameListPanelIcon(available = true, dual = true, null))
+        assertFalse(gameListPanelIcon(available = false, dual = true, set))
+        assertTrue(gameListPanelIcon(available = true, dual = false, null))
+        assertFalse(gameListPanelIcon(available = false, dual = false, set))
     }
 
     // The title over the selected game's lines: its block centred in the header; alone (no lines to draw), on the

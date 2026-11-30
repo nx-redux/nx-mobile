@@ -65,7 +65,7 @@ import org.jetbrains.compose.resources.painterResource
 import kotlin.math.pow
 
 /**
- * A game list's achievements panel toggle ([com.nxredux.mobile.ui.GameListFrame]'s trophy action): a tap on the selected
+ * A game list's Details panel toggle ([com.nxredux.mobile.ui.GameListFrame]'s panel icon action): a tap on the selected
  * game's caption (its name and info, [captionTap]) opens or closes the panel too. Null elsewhere: no tap target.
  */
 internal val LocalCaptionTap = compositionLocalOf<(() -> Unit)?> { null }

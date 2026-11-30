@@ -66,7 +66,7 @@ internal interface RaScreenHost {
 }
 
 /**
- * RetroAchievements in the launcher: the achievements panel over a game list ([raPanel]), and the Tools pages (the main
+ * RetroAchievements in the launcher: the Details panel over a game list ([raPanel]), and the Tools pages (the main
  * page, the game data download, the games browser, a game's achievements, one achievement, and the settings page).
  * [achievements] null: a platform without it. [games] holds the browser's last read so Achievements opens at once;
  * [log] takes the refresh's timing.
@@ -92,7 +92,7 @@ internal class RaScreenController(
      */
     private val raFetches = HashMap<String, RaGameFetch?>()
     private val _raPanel = MutableStateFlow<RaPanel?>(null)
-    /** The achievements panel over a game list; null while closed. */
+    /** The Details panel over a game list; null while closed. */
     val raPanel: StateFlow<RaPanel?> = _raPanel.asStateFlow()
     private var raPanelJob: Job? = null
     private val _raPanelScroll = MutableSharedFlow<PanelScroll>(extraBufferCapacity = 8)
@@ -108,9 +108,9 @@ internal class RaScreenController(
     private var raDetailJob: Job? = null
     private var detailsEntry: Listed? = null
 
-    // --- The achievements panel over a game list ---
+    // --- The Details panel over a game list ---
 
-    /** The platform has RetroAchievements and the user is signed in: a game list offers the panel (the trophy icon, X, the game's menu). */
+    /** The platform has RetroAchievements and the user is signed in: the panel has achievements to show. */
     val hasAchievements: Boolean get() = achievements != null && host.raSignedIn()
 
     /** Whether [path]'s game has details for the panel, from what is already in memory. */
@@ -122,11 +122,11 @@ internal class RaScreenController(
         return panelOffered(hasAchievements, hasDetails(path), host.dualMenu(), entry?.system?.android == true, path?.let(host::gameInfo))
     }
 
-    /** The trophy icon: opens the panel on the highlighted game, or closes it. */
+    /** The panel's icon: opens the panel on the highlighted game, or closes it. */
     fun toggleRaPanel() { if (_raPanel.value != null) closeRaPanel() else openRaPanel() }
 
     /**
-     * X (or the trophy icon, or the top screen's achievements) on a game list: the panel on its highlighted game, where
+     * X (or the panel's icon, or the top screen's achievements) on a game list: the panel on its highlighted game, where
      * it has something to show ([panelOffered]: on two screens only a game with a set). Not over its menu, search or
      * Layout dropdown.
      */

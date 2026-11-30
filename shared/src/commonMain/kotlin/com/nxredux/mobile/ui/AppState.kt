@@ -522,7 +522,7 @@ class AppState(
     private val tipsShown = HashSet<FirstTip>()
     private var tipGuard: Job? = null   // as [androidAskGuard]: a button held from before the tip doesn't answer it
     /**
-     * A game list's panel is open (the achievements panel or the art panel): on the Games tab the menu is then not free
+     * A game list's panel is open (the Details panel or the art panel): on the Games tab the menu is then not free
      * ([menuFree]). Declared before its readers; it follows the panels from where they are built ([artPanel]).
      */
     private val _panelOpen = MutableStateFlow(false)
@@ -977,7 +977,7 @@ class AppState(
                 refreshGameInfo()   // a game was just played
             }
         }
-        // The achievements panel follows the game list's selection, and closes off the game list.
+        // The Details panel follows the game list's selection, and closes off the game list.
         scope.launch { _selection.collect { ra.followRaPanel(); topScreen.followTopDetails(); topScreen.followTopStats(); topScreen.followGameMeta() } }
         // The top screen's details: new play time re-reads the shown game; its achievements land in place. Stats too.
         scope.launch { _gameInfo.collect { topScreen.followTopDetails(reread = true); topScreen.followTopStats() } }
@@ -993,7 +993,7 @@ class AppState(
                 topScreen.followTopStats()
                 topScreen.followGameMeta()
                 if (it !is Screen.Games) { ra.closeRaPanel() } else { ra.followRaPanel() }
-                if (it !is Screen.Games) closeArtPanel()   // as the achievements panel: only over a game list
+                if (it !is Screen.Games) closeArtPanel()   // as the Details panel: only over a game list
             }
         }
         deps.achievements?.let { c ->
@@ -1462,7 +1462,7 @@ class AppState(
 
     /**
      * The main menu with nothing over it: no context menu, no START prompt (the Games tab: nor a Layout dropdown, the
-     * achievements panel or the art panel).
+     * Details panel or the art panel).
      */
     private fun menuFree(s: Screen): Boolean = s.isMainMenu && s.contextMenu == null && when (s) {
         is Screen.Systems -> s.search == null && s.layoutMenu == null
@@ -3153,11 +3153,11 @@ class AppState(
 
     // --- RetroAchievements: the panel and the Tools pages live in RaScreenController ---
 
-    /** The platform has RetroAchievements and the user is signed in: a game list offers the panel (the trophy icon, X, the game's menu). */
+    /** The platform has RetroAchievements and the user is signed in: the Details panel has achievements to show. */
     val hasAchievements: Boolean get() = ra.hasAchievements
-    /** The trophy icon: opens the panel on the highlighted game, or closes it. */
+    /** The panel's icon: opens the Details panel on the highlighted game, or closes it. */
     fun toggleRaPanel() = ra.toggleRaPanel()
-    /** X (or the trophy icon) on a game list: the panel on its highlighted game. */
+    /** X (or the panel's icon) on a game list: the Details panel on its highlighted game. */
     fun openRaPanel() = ra.openRaPanel()
     fun closeRaPanel() = ra.closeRaPanel()
     /** A tap on the panel's achievement [index] (of the shown rows): its details. */

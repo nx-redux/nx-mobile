@@ -115,7 +115,7 @@ internal interface ContextMenuHost {
     /** The panel's name on its menu row ([panelLabel]). */
     val panelName: String get() = gameInfoLabel(true)
 
-    /** Opens the achievements panel on the game list's highlighted game. */
+    /** Opens the Details panel on the game list's highlighted game. */
     fun openAchievements() {}
 
     /** [entry] has a save state to resume (what A does on it); read off the main thread. */
