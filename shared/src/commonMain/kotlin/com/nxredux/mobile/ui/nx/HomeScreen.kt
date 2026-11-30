@@ -637,8 +637,8 @@ internal fun homeBadgeFill(ground: Color): Color = Color.Black.copy(alpha = HOME
 /** Grid Home's hero name over the tiles' names, sp. */
 internal const val HOME_HERO_NAME_PLUS = 4f
 
-/** Grid Home's bottom fade while more is below, and its top fade while the page is scrolled. */
-private val HOME_BOTTOM_FADE = 48.dp
+/** Grid Home's bottom fade while more is below, and its top fade while the page is scrolled: a vertical Carousel's edge fade, a hint of more and no taller. */
+private val HOME_BOTTOM_FADE = 20.dp
 
 /** A [HomeBadge]'s black, as the handheld's (158 of 255). */
 private const val HOME_BADGE_ALPHA = 0.62f
