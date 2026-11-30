@@ -94,6 +94,13 @@ class GameInfoTextTest {
 
     @Test fun switcherSubtitleNamesTheSystemAndThePosition() {
         assertEquals("Super Nintendo ES   2 / 6", switcherSubtitle("Super Nintendo ES", 1, 6))
+        assertEquals("Nintendo DS   1 / 11", switcherSubtitle("Nintendo DS", 0, 11))
+    }
+
+    @Test fun placeLabelCountsFromOneAndHidesForNoRows() {
+        assertEquals("3 / 15", placeLabel(2, 15))
+        assertEquals("1 / 1", placeLabel(0, 1))
+        assertEquals(null, placeLabel(0, 0))
     }
 
     private fun system(tag: String, games: Int) = SystemFolder("Super Nintendo ES", tag, null,

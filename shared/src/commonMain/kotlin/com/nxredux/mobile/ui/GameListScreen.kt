@@ -22,6 +22,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -178,6 +179,7 @@ fun GameListScreen(
             onSearch = onSearch, onLayout = onLayout, layoutOpen = layoutOpen,
             onAchievements = onAchievements, achievementsOpen = achievementsOpen, minimalOpening = minimalOpening,
             tabRow = tabRow, onKidsLock = onKidsLock, titleFor = titleFor,
+            placeOf = { placeLabel(index.value(), entries.size) },
         )
     }
 }
@@ -240,6 +242,7 @@ internal fun GameListFrame(
     tabRow: (@Composable (hints: State<List<Hint>>) -> Unit)? = null,   // the Games tab: the main menu's bottom row, no hint bar
     onKidsLock: (() -> Unit)? = null,   // the Games tab: the main menu's lock icon (a Kids play window)
     titleFor: (() -> String)? = null,   // the Games tab: [title] as it is now, read only where it is drawn
+    placeOf: () -> String? = { null },   // the selected game's place in the list ([placeLabel]), after the title; read only where drawn
 ) {
     // Layouts → Page title and Button hints, in effect ([LocalLauncherChrome]): hidden, the hint bar keeps its room; the
     // title's goes to the body (a List gets more rows, the other styles centre in it). The Games tab's as a console list's.
@@ -319,10 +322,13 @@ internal fun GameListFrame(
                     Box(Modifier.fillMaxWidth().height(height.dp).then(fixed)) {
                         Column(Modifier.fillMaxWidth().padding(start = textStart, end = inset.end + iconsRoom, top = blockTop.dp)) {
                             Box(Modifier.offset(y = titleShift.dp).height(lh.dp), contentAlignment = Alignment.CenterStart) { WithTitle(titleOf) { title ->
-                                Text(
-                                    title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    modifier = titleModifier(title, titleStyle),
-                                )
+                                Row {
+                                    Text(
+                                        title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false).then(titleModifier(title, titleStyle)),
+                                    )
+                                    TitlePlace(placeOf, titleStyle) { flown.value >= 1f }
+                                }
                             } }
                             // Each line [pitch] under the last: the boxes may overlap, as the main menu's.
                             HomeFactsLine(if (next) facts.filter { !it.ownRow } else facts, size, Modifier.offset(y = (pitch - lh).dp).fillMaxWidth().height(lh.dp))
@@ -335,6 +341,7 @@ internal fun GameListFrame(
                     WithTitle(titleOf) { title -> MenuTitleRow(
                         title, modifier = fixed, overArt = style == MenuStyle.BACKDROP, textStart = textStart,
                         textModifier = titleModifier(title, titleStyle),
+                        place = { TitlePlace(placeOf, titleStyle) { flown.value >= 1f } },
                         trailing = { NxTopIcons(titleIcons) },
                     ) }
                 }
@@ -506,6 +513,19 @@ internal fun gameListTitleIcons(
 /** [content] given the title as it is now ([titleOf] read here), so a title that follows the selection recomposes only this. */
 @Composable
 private fun WithTitle(titleOf: () -> String, content: @Composable (String) -> Unit) = content(titleOf())
+
+/**
+ * The selected game's place after a game list's title ("   3 / 15", the hint grey), never cut. Read here, not by the page,
+ * so a selection move recomposes this text alone; hidden until a Minimal morph's title has [landed].
+ */
+@Composable
+private fun TitlePlace(placeOf: () -> String?, titleStyle: TextStyle, landed: () -> Boolean) {
+    val place = placeOf() ?: return
+    Text(
+        "   $place", style = titleStyle.copy(color = LocalNxColors.current.hint), maxLines = 1, softWrap = false,
+        modifier = Modifier.graphicsLayer { alpha = if (landed()) 1f else 0f },
+    )
+}
 
 /** Laid out [by] higher than it would sit, taking that much less room: drawn into the room above it (the title row's). */
 internal fun Modifier.pullUp(by: Dp): Modifier = layout { m, c ->

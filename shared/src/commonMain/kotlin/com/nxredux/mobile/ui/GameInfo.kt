@@ -134,8 +134,12 @@ internal fun consoleInfoLines(row: MainRow.System): List<InfoLine> {
 /** A collection row's info line: the games its list shows ("1 game", "N games"); none when its file would not read. */
 internal fun collectionInfoLines(row: MainRow.Collection): List<InfoLine> = row.count?.let { listOf(InfoLine(InfoKind.COUNT, gamesLabel(it))) }.orEmpty()
 
+/** A selection's place in the list it is in ("3 / 15"); none for an empty list. */
+internal fun placeLabel(index: Int, count: Int): String? = if (count <= 0) null else "${index + 1} / $count"
+
 /** The Game Switcher's line under the title: the game's system, then its place among the recents ("Super Nintendo ES   2 / 6"). */
-internal fun switcherSubtitle(systemName: String, index: Int, count: Int): String = "$systemName   ${index + 1} / $count"
+internal fun switcherSubtitle(systemName: String, index: Int, count: Int): String =
+    placeLabel(index, count)?.let { "$systemName   $it" } ?: systemName
 
 /**
  * The game info the launcher menus (the main menu, Home included, and the game lists) draw from: [gameInfo],
