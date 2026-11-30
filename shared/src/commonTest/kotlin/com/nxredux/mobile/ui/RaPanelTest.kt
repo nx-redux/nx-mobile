@@ -78,21 +78,77 @@ class RaPanelTest {
 
     @Test
     fun gameInfoPicksTheFirstTab() {
-        assertEquals(detailsTab, panelOpeningTab(both, gameInfoDetails = true, kept = null))
-        assertEquals(achievementsTab, panelOpeningTab(both, gameInfoDetails = false, kept = null))
+        assertEquals(detailsTab, panelOpeningTab(both, gameInfoDetails = true, chosen = null))
+        assertEquals(achievementsTab, panelOpeningTab(both, gameInfoDetails = false, chosen = null))
         // One tab: that one whatever Game info says.
-        assertEquals(detailsTab, panelOpeningTab(listOf(detailsTab), gameInfoDetails = false, kept = null))
-        assertEquals(achievementsTab, panelOpeningTab(listOf(achievementsTab), gameInfoDetails = true, kept = null))
-        assertNull(panelOpeningTab(emptyList(), gameInfoDetails = true, kept = null))
+        assertEquals(detailsTab, panelOpeningTab(listOf(detailsTab), gameInfoDetails = false, chosen = null))
+        assertEquals(achievementsTab, panelOpeningTab(listOf(achievementsTab), gameInfoDetails = true, chosen = null))
+        assertNull(panelOpeningTab(emptyList(), gameInfoDetails = true, chosen = null))
     }
 
     @Test
-    fun theNextGameKeepsTheTabWhereItHasIt() {
-        assertEquals(achievementsTab, panelOpeningTab(both, gameInfoDetails = true, kept = achievementsTab))
-        assertEquals(detailsTab, panelOpeningTab(both, gameInfoDetails = false, kept = detailsTab))
+    fun aChosenTabWinsWhereTheGameHasIt() {
+        assertEquals(achievementsTab, panelOpeningTab(both, gameInfoDetails = true, chosen = achievementsTab))
+        assertEquals(detailsTab, panelOpeningTab(both, gameInfoDetails = false, chosen = detailsTab))
         // Not there: the game's other tab.
-        assertEquals(detailsTab, panelOpeningTab(listOf(detailsTab), gameInfoDetails = false, kept = achievementsTab))
-        assertEquals(achievementsTab, panelOpeningTab(listOf(achievementsTab), gameInfoDetails = true, kept = detailsTab))
+        assertEquals(detailsTab, panelOpeningTab(listOf(detailsTab), gameInfoDetails = false, chosen = achievementsTab))
+        assertEquals(achievementsTab, panelOpeningTab(listOf(achievementsTab), gameInfoDetails = true, chosen = detailsTab))
+    }
+
+    // B: a game with both tabs; D: details alone; A: achievements alone.
+    private val bothTabs = panel(game, details)
+    private val detailsOnly = panel(RaPanelContent.NoData, details)
+    private val achievementsOnly = panel(game, null)
+
+    /** The panel following the list from [first] (on [chosen]) through [games], as the controller carries it. */
+    private fun follow(first: RaPanel, chosen: PanelTab?, gameInfoDetails: Boolean, vararg games: RaPanel): List<RaPanel> =
+        games.fold(listOf(panelOnTab(first, chosen, gameInfoDetails))) { seen, next -> seen + panelOnTab(next, seen.last().chosen, gameInfoDetails) }
+
+    @Test
+    fun aOneTabGameNeitherShowsNorForgetsTheChoice() {
+        for (gameInfoDetails in listOf(true, false)) {
+            for (chosen in listOf(null, detailsTab, achievementsTab)) {
+                val expected = chosen ?: if (gameInfoDetails) detailsTab else achievementsTab
+                for (middle in listOf(detailsOnly, achievementsOnly)) {
+                    val (b1, m, b2) = follow(bothTabs, chosen, gameInfoDetails, middle, bothTabs)
+                    val label = "Game info details=$gameInfoDetails, chosen=$chosen, through ${panelTabs(middle)}"
+                    assertEquals(expected, b1.tab, label)
+                    assertEquals(panelTabs(middle).single(), m.tab, label)
+                    assertEquals(chosen, m.chosen, label)
+                    assertEquals(expected, b2.tab, label)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun detailsReadLateRepickTheTab() {
+        for (gameInfoDetails in listOf(true, false)) {
+            val opened = panelOnTab(achievementsOnly, chosen = null, gameInfoDetails = gameInfoDetails)
+            assertEquals(achievementsTab, opened.tab)
+            val read = panelOnTab(opened.copy(details = details), opened.chosen, gameInfoDetails)
+            assertEquals(if (gameInfoDetails) detailsTab else achievementsTab, read.tab)
+        }
+        // A tab chosen meanwhile stays.
+        val chosen = panelOnTab(achievementsOnly, chosen = achievementsTab, gameInfoDetails = true)
+        assertEquals(achievementsTab, panelOnTab(chosen.copy(details = details), chosen.chosen, gameInfoDetails = true).tab)
+    }
+
+    @Test
+    fun withoutATabRowTheCountFollowsTheNameUnbracketed() {
+        val nb = "\u00A0"
+        assertEquals("${nb}${nb}0${nb}of${nb}1", panelHeadingCount(achievementsOnly))
+        assertNull(panelHeadingCount(bothTabs))   // the Achievements tab carries it
+        assertNull(panelHeadingCount(detailsOnly))
+        assertNull(panelHeadingCount(panel(RaPanelContent.Loading, null)))   // no count yet
+    }
+
+    @Test
+    fun theScrollHintWaitsForARealRange() {
+        assertFalse(panelTextScrolls(0))
+        assertFalse(panelTextScrolls(Int.MAX_VALUE))   // not measured yet
+        assertTrue(panelTextScrolls(1))
+        assertTrue(panelTextScrolls(400))
     }
 
     @Test

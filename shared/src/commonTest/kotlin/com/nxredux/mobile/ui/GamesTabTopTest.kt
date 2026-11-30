@@ -39,7 +39,7 @@ class GamesTabTopTest {
             onSearch = { searched++ }, onLayout = { layout++ }, layoutOpen = true, onAchievements = { trophy++ }, achievementsOpen = false,
             onKidsLock = { lock++ },
         )
-        assertEquals(listOf("Recent", "Search", "Layout", "Achievements", "Parent"), icons.map { it.description })
+        assertEquals(listOf("Recent", "Search", "Layout", "Details", "Parent"), icons.map { it.description })
         assertEquals(listOf(false, false, true, false, false), icons.map { it.lit })
         icons.forEach { it.onClick() }
         assertEquals(listOf(NxButton.SELECT), sent)

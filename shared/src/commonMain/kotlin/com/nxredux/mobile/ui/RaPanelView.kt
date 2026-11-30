@@ -115,11 +115,10 @@ private fun ColumnScope.RaPanelBody(
     // The header: the game, and its progress where the achievements are the panel's only tab (with a tab row the
     // Achievements tab carries it). B or the system back leave a details view; a tap beside the panel, B or X close it.
     Row(Modifier.fillMaxWidth().padding(start = PANEL_GUTTER, end = PANEL_GUTTER, top = PANEL_EDGE, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        // "Drill Dozer (3 of 56)": a long name wraps, the progress after it in the hint grey.
-        val progress = p.progress.takeIf { !tabRow && tab == PanelTab.ACHIEVEMENTS }
+        // "Alleyway  0 of 16": a long name wraps, the progress after it in the hint grey, kept with the last word.
         val heading = buildAnnotatedString {
             append(p.title)
-            progress?.let { withStyle(SpanStyle(color = colors.hint)) { append("\u00A0(" + it.replace(' ', '\u00A0') + ")") } }   // unbroken, kept with the last word
+            panelHeadingCount(p)?.let { withStyle(SpanStyle(color = colors.hint)) { append(it) } }
         }
         Text(heading, Modifier.weight(1f), color = colors.listText, fontFamily = font, fontSize = nxModalButton(), fontWeight = FontWeight.SemiBold)
     }
@@ -201,7 +200,7 @@ private fun DetailsTab(d: PanelDetails, onButton: (NxButton) -> Unit, scroll: Fl
                 )
             }
         }
-        if (text.maxValue > 0) {
+        if (panelTextScrolls(text.maxValue)) {
             NxHintBar(
                 listOf(Hint(NxButton.DOWN, "Scroll")), scrim = Color.Transparent,
                 onHint = { onButton(if (text.canScrollForward) NxButton.DOWN else NxButton.UP) },

@@ -754,7 +754,6 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             gameListTrophy(gameListTrophyAvailable(panelOffered(signedIn, hasDetails(path), dual, current()?.system?.android == true, info), panelShown), dual, info)
         }
     }
-    val panelName: () -> String = { panelLabel(dual) }
     // The Games tab: the main menu's bottom row with the tab's hints at its right (as many as the main menu fits).
     val bar = s.tabBar
     val kidsOpen = state.kidsModeState.collectAsState().value is KidsMode.Open   // a Kids play window: the lock icon, as the menu's
@@ -795,7 +794,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             onLayout = state::toggleLayoutMenu.takeIf { icons.layout }, layoutOpen = s.layoutMenu != null,
             layoutGlyph = layoutChoices[layoutInUse].glyph.takeIf { icons.layout },
             // Layouts → Details panel Hide: no icon or hint (X and the game's menu still open it).
-            onAchievements = state::toggleRaPanel.takeIf { trophy }, achievementsOpen = raPanel != null, panelLabel = panelName,
+            onAchievements = state::toggleRaPanel.takeIf { trophy }, achievementsOpen = raPanel != null, panelDual = dual,
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
             jumpHint = s.isTab, tabRow = tabRow,
             onKidsLock = state::kidsParentPressed.takeIf { s.isTab && kidsOpen }, titleFor = titleFor,

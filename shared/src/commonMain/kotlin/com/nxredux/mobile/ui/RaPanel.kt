@@ -30,13 +30,15 @@ sealed interface RaPanelContent {
  * The game panel over a game list (the info icon, or X): the highlighted game's details and achievements, each on its
  * tab ([panelTabs]), following the list's selection. [path] / [title]: the game shown (null: no game highlighted);
  * [row] the highlighted achievement among the [visible] ones; [detail] that one's details open in the panel.
- * [details]: its stored ScreenScraper facts, as the menus hold them. [tab]: the tab open ([panelShownTab]).
+ * [details]: its stored ScreenScraper facts, as the menus hold them. [tab]: the tab open ([panelShownTab]); [chosen]:
+ * the tab the player picked (L1 / R1 or a tap), carried from game to game ([panelOnTab]).
  */
 data class RaPanel(
     val path: String?, val title: String, val content: RaPanelContent,
     val row: Int = 0, val detail: Boolean = false,
     val details: PanelDetails? = null,
     val tab: PanelTab? = null,
+    val chosen: PanelTab? = null,
 ) {
     /** The rows the panel lists: every achievement of its game. */
     val visible: List<RaAchievement>
@@ -83,13 +85,30 @@ internal fun panelTabs(p: RaPanel): List<PanelTab> {
 }
 
 /**
- * The tab the panel shows among [tabs]: the [kept] one (the tab open before, on this game or the last) where it is
- * there, else the one Layouts → Game info leads with ([gameInfoDetails]: Details) where it is there, else the only one.
+ * The tab the panel shows among [tabs]: the [chosen] one where it is there, else the one Layouts → Game info leads with
+ * ([gameInfoDetails]: Details) where it is there, else the only one.
  */
-internal fun panelOpeningTab(tabs: List<PanelTab>, gameInfoDetails: Boolean, kept: PanelTab?): PanelTab? {
+internal fun panelOpeningTab(tabs: List<PanelTab>, gameInfoDetails: Boolean, chosen: PanelTab?): PanelTab? {
     val preferred = if (gameInfoDetails) PanelTab.DETAILS else PanelTab.ACHIEVEMENTS
-    return kept?.takeIf { it in tabs } ?: preferred.takeIf { it in tabs } ?: tabs.firstOrNull()
+    return chosen?.takeIf { it in tabs } ?: preferred.takeIf { it in tabs } ?: tabs.firstOrNull()
 }
+
+/**
+ * [p] on its tab ([panelOpeningTab]) with the player's [chosen] tab carried on. A one-tab game shows its only tab and
+ * keeps the choice for the next game with both.
+ */
+internal fun panelOnTab(p: RaPanel, chosen: PanelTab?, gameInfoDetails: Boolean): RaPanel =
+    p.copy(tab = panelOpeningTab(panelTabs(p), gameInfoDetails, chosen), chosen = chosen)
+
+/**
+ * What follows the game's name in the header: its progress ("  0 of 16", unbroken), where the achievements are the
+ * panel's only tab; with a tab row the Achievements tab carries it.
+ */
+internal fun panelHeadingCount(p: RaPanel): String? =
+    p.progress?.takeIf { panelTabs(p) == listOf(PanelTab.ACHIEVEMENTS) }?.let { "\u00A0\u00A0" + it.replace(' ', '\u00A0') }
+
+/** Whether the Details tab's text runs past the panel: a scroll range that has been measured ([maxValue] is the max until then). */
+internal fun panelTextScrolls(maxValue: Int): Boolean = maxValue in 1 until Int.MAX_VALUE
 
 /** The tab [p] shows: its [RaPanel.tab] where it has that tab, else its first. */
 internal fun panelShownTab(p: RaPanel): PanelTab {

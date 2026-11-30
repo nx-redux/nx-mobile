@@ -55,7 +55,7 @@ class GameListTitleIconsTest {
         for ((dual, art) in listOf(false to Res.drawable.nav_icon_info, true to Res.drawable.menu_icon_achievements)) {
             val icon = gameListTitleIcons(
                 LauncherChrome(), emptyList(), {}, recentIcon = false, touch = false, touchscreen = true,
-                onAchievements = {}, panelLabel = panelLabel(dual),
+                onAchievements = {}, panelDual = dual,
             ).single()
             assertEquals(panelLabel(dual), icon.description)
             assertEquals(art, icon.art)

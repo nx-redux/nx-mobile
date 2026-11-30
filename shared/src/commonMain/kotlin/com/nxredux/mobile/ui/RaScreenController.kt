@@ -144,15 +144,14 @@ internal class RaScreenController(
         _raPanel.value = null
     }
 
-    /** [p] on a tab it has: the one open before ([kept]) where it has that, else Layouts → Game info's ([panelOpeningTab]). */
-    private fun onTab(p: RaPanel, kept: PanelTab?): RaPanel =
-        p.copy(tab = panelOpeningTab(panelTabs(p), gameInfoDetails = !settings.menuInfoAchievements, kept = kept))
+    /** [p] on its tab, with the player's [chosen] one carried on ([panelOnTab]; else Layouts → Game info's). */
+    private fun withTab(p: RaPanel, chosen: PanelTab?): RaPanel = panelOnTab(p, chosen, gameInfoDetails = !settings.menuInfoAchievements)
 
     /** The menus' stored info changed: the open panel shows its game's details from it. */
     fun followRaPanelDetails() {
         val p = _raPanel.value ?: return
         val details = p.path?.let { panelDetailsShown(host.storedGameInfo(it), host.dualMenu()) }
-        if (details != p.details) _raPanel.value = onTab(p.copy(details = details), p.tab)
+        if (details != p.details) _raPanel.value = withTab(p.copy(details = details), p.chosen)
     }
 
     /**
@@ -200,8 +199,8 @@ internal class RaScreenController(
         val title = entry?.shown.orEmpty()
         // The panel carries the game's details too, but not on two screens: the top screen's page has them.
         val gameDetails = if (details || path == null) null else panelDetailsShown(host.storedGameInfo(path), host.dualMenu())
-        // The tab open stays where the game has it, as the panel follows the list.
-        val keep = { content: RaPanelContent -> onTab(RaPanel(path, title, content, details = gameDetails), p.tab) }
+        // The tab the player chose stays with the panel as it follows the list.
+        val keep = { content: RaPanelContent -> withTab(RaPanel(path, title, content, details = gameDetails), p.chosen) }
         if (entry == null) { target.value = keep(RaPanelContent.NoData); return }
         val c = achievements ?: run { if (!details) target.value = keep(RaPanelContent.NoData); return }
         if (settings.raUsername.isBlank()) { target.value = keep(RaPanelContent.SignedOut); return }
@@ -225,10 +224,10 @@ internal class RaScreenController(
             val now = target.value ?: return@launch
             if (now.path != path) return@launch   // the selection moved on meanwhile
             val content = RaPanelContent.Game(hash, list, badges)
-            target.value = onTab(
+            target.value = withTab(
                 if (same) now.copy(content = content).let { it.copy(row = it.row.coerceAtMost((it.visible.size - 1).coerceAtLeast(0))) }
                 else now.copy(content = content, row = 0, detail = false),
-                now.tab,
+                now.chosen,
             )
         }
         if (details) raDetailJob = job else raPanelJob = job
@@ -271,7 +270,7 @@ internal class RaScreenController(
     /** A tap on the panel's [tab] word: that tab, out of any achievement's details. */
     fun selectRaPanelTab(tab: PanelTab) {
         val p = _raPanel.value ?: return
-        if (tab in panelTabs(p)) _raPanel.value = p.copy(tab = tab, detail = false)
+        if (tab in panelTabs(p)) _raPanel.value = p.copy(tab = tab, chosen = tab, detail = false)
     }
 
     /** A tap on the panel's achievement [index] (of the shown rows): its details. */
@@ -293,7 +292,7 @@ internal class RaScreenController(
                 is PanelPress.Scroll -> _raPanelScroll.tryEmit(press.to)
                 PanelPress.Detail -> _raPanel.value = p.copy(detail = true)
                 PanelPress.SignIn -> { closeRaPanel(); showRetroAchievements() }
-                is PanelPress.Tab -> _raPanel.value = p.copy(tab = press.tab)
+                is PanelPress.Tab -> _raPanel.value = p.copy(tab = press.tab, chosen = press.tab)
             }
             NxButton.LEFT -> { selection.value = selection.value.up(wrap = false); host.refreshResume() }
             NxButton.RIGHT -> { selection.value = selection.value.down(wrap = false); host.refreshResume() }
