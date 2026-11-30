@@ -72,6 +72,9 @@ class SecondScreens(
     private val manager = app.getSystemService(DisplayManager::class.java)
     private val logged = HashSet<Int>()
     private var started = false
+
+    /** Between [start] and [stop]: [current] follows the displays (stopped, it reads null whatever is there). */
+    val watching: Boolean get() = started
     private val _current = MutableStateFlow<Display?>(null)
     val current: StateFlow<Display?> = _current
 

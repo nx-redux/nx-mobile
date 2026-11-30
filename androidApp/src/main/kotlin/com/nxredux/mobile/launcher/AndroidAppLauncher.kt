@@ -156,8 +156,8 @@ class AndroidAppLauncher(private val activity: ComponentActivity, private val re
 
     /**
      * Carries out a main-menu [action] on the apps held on the two screens, in the order close, top, bottom. Returns the
-     * label of the app that could not be opened (the rest of the action is dropped), else null; nothing happens when its
-     * apps are no longer held.
+     * label of the app that could not be opened (the rest of the action is dropped), else null; nothing happens when the
+     * top screen has let go of its apps.
      */
     fun topScreenAction(action: TopScreenAction): String? {
         val plan = actionPlan(action, TopScreenHost.topApp, TopScreenHost.bottomApp) ?: return null

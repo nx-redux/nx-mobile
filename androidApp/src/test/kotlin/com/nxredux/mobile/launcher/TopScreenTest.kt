@@ -1,5 +1,6 @@
 package com.nxredux.mobile.launcher
 
+import android.view.Display
 import com.nxredux.mobile.ui.TopScreenAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -83,6 +84,18 @@ class TopScreenTest {
     @Test fun aCoverOnAnUnknownDisplayStaysWhileThereIsATopScreen() = assertTrue(coverStays(secondScreen = true, second = 10, coverDisplay = null))
 
     @Test fun aCoverOnAnUnknownDisplayGoesOnceTheTopIsLetGoOf() = assertFalse(coverStays(secondScreen = false, second = 10, coverDisplay = null))
+
+    @Test fun theShownMenuWatchingItsDisplaysDecidesTheTopScreen() = assertTrue(secondScreenKnown(inFront = true, watching = true))
+
+    @Test fun aStoppedDisplayReadingIsNotARemoval() = assertFalse(secondScreenKnown(inFront = true, watching = false))
+
+    @Test fun aMenuNotInFrontDecidesNothing() = assertFalse(secondScreenKnown(inFront = false, watching = true))
+
+    @Test fun aCoverOnItsOwnDisplayIsInPlace() = assertFalse(coverMisplaced(meant = 10, on = 10))
+
+    @Test fun aCoverMovedToAnotherDisplayIsMisplaced() = assertTrue(coverMisplaced(meant = 10, on = 0))
+
+    @Test fun aCoverWithNoDisplayAskedIsLeftWhereItIs() = assertFalse(coverMisplaced(meant = Display.INVALID_DISPLAY, on = 0))
 
     @Test fun homeOnTheShownMenuClearsTheTopScreen() = assertTrue(homeClearsTop(menuWasStopped = false))
 
