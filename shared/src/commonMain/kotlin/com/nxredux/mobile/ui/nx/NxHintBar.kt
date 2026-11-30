@@ -228,6 +228,14 @@ val LocalNxHintBarKeepHeight = staticCompositionLocalOf { false }
  */
 val LocalNxHintBarAlignEnd = staticCompositionLocalOf { true }
 
+/**
+ * Whether a hint bar is drawn under [footer] and [hidden] ([LocalNxHintBarHidden]). One not drawn takes no room either,
+ * a kept height ([LocalNxHintBarKeepHeight]) included, so no pane keeps a row for it. Touch only ([FooterMode.BUTTONS])
+ * there is none: its hints are reached by touch. [always]: a bar that must show (Shortcuts' binding, a pop-up's).
+ */
+internal fun hintBarDrawn(footer: FooterMode, hidden: Boolean, always: Boolean): Boolean =
+    footer != FooterMode.BUTTONS && (always || !hidden)
+
 /** The hints shown in a bar: B Back is omitted (universal on a handheld), remaining hints in pad order. */
 internal fun visibleBarHints(hints: List<Hint>): List<Hint> =
     hints.filterNot { it.button == NxButton.B && it.label.equals("Back", ignoreCase = true) }.inPadOrder()
@@ -255,8 +263,7 @@ fun NxHintBar(
     val colors = LocalNxColors.current
     val pageInset = nxPageInset()
     // A touch-only screen has no hint bar: its hints are reached by touch ([Hint.touch], taps, long press, back).
-    if (LocalFooterMode.current == FooterMode.BUTTONS) return
-    if (LocalNxHintBarHidden.current && !always) return   // Settings: no bar unless Button hints shows it
+    if (!hintBarDrawn(LocalFooterMode.current, LocalNxHintBarHidden.current, always)) return
     val glyphs = LocalHintGlyphs.current
     // ~60% of the glyph height; fixed, not screen- or font-scaled, but scaled by Appearance → Text size with the glyph.
     val scale = nxTextScale()

@@ -536,7 +536,8 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
     val meta = launcherGameMeta(storedMeta, remember(page) { !state.settings.menuInfoAchievements }, LocalLauncherChrome.current.extraInfo)
     val frozen = remember(under) { under?.let { mutableStateOf(it.second) } }
     val selection: State<ListSelection> = frozen ?: pageSelection
-    Box(Modifier.fillMaxSize()) {
+    // One rule for every pane of a Settings or Tools page: Button hints hidden, no bar and no room kept for one.
+    CompositionLocalProvider(LocalNxHintBarHidden provides pageHintBarHidden(page, LocalLauncherChrome.current.buttonHints)) { Box(Modifier.fillMaxSize()) {
         state.dualMenu.collectAsState().value   // read so the page redraws in a game list's dual screen layout ([AppState.styleOf])
         val style = state.styleOf(s)   // this page's own: a page sliding out keeps its style while the next one's may differ
         val orientation = state.orientationOf(s)   // likewise its orientation
@@ -649,7 +650,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
             is Screen.CheatDb -> state.cheatDb?.let { c -> SettingsHintBar { WithIndex(selection) { CheatDbScreen(s, c, it, state::select, { state.openSelected() }, onHint = state::onButton) } } } ?: Box(Modifier.fillMaxSize())
             Screen.DeviceSync -> state.deviceSync?.let {
                 val setup by state.syncSetup.collectAsState()
-                // The Settings root's look: its hints start at the words' edge (shown always: Retry and the like are hints alone).
+                // The Settings root's look: its hints start at the words' edge.
                 CompositionLocalProvider(LocalNxHintBarStart provides settingsSectionStart(), LocalNxHintBarEnd provides nxPageInset().end) {
                     DeviceSyncScreen(it, onHint = state::onButton, setup = setup, onSetupTap = state::syncSetupTap)
                 }
@@ -705,7 +706,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                 GameSettingsModal(modal, it, state::select, { state.openSelected() }, onClose = state::closeGameSettings, onSetting = state::settingEvent, onTruncated = state::onSettingInfoTruncated, editing = rowEditIndex(modal, rowEditModal, it))
             }
         }
-    }
+    } }
 }
 
 /**
@@ -1042,13 +1043,12 @@ private fun MenuOverlay(state: AppState, menu: ContextMenu) = ContextMenuOverlay
 )
 
 /**
- * [content] under the Settings hint bar's rules: shown only while Layouts → Button hints is on, starting at the section
- * words' edge (Settings, the tools drawn as its root).
+ * [content] under the Settings hint bar's rules: starting at the section words' edge (Settings, the tools drawn as its
+ * root). Whether it shows is the page's ([pageHintBarHidden]).
  */
 @Composable
 private fun SettingsHintBar(content: @Composable () -> Unit) =
     CompositionLocalProvider(
-        LocalNxHintBarHidden provides !LocalLauncherChrome.current.buttonHints,
         LocalNxHintBarStart provides settingsSectionStart(),
         LocalNxHintBarEnd provides nxPageInset().end,
         content = content,

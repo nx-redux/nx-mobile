@@ -8,7 +8,8 @@ import androidx.compose.runtime.compositionLocalOf
  * touch-only landscape keeps only the tab row, [launcherChromeFor]), [buttonHints] their hint bar, [extraInfo] (Extra
  * info) the game stats (the play time, achievements and next goal on cards, tiles, captions and the List band),
  * [homeStats] (Home stats) Home's stats strip. Every other screen (Settings, the tool pages, the in-game menu, the
- * switcher) keeps all of it whatever the settings.
+ * switcher) keeps all of it whatever the settings, but Settings and the tool pages drop their hint bars with
+ * [buttonHints] ([com.nxredux.mobile.ui.pageHintBarHidden]).
  */
 data class LauncherChrome(
     val tabRow: Boolean = true, val listTitle: Boolean = true, val buttonHints: Boolean = true, val extraInfo: Boolean = true,

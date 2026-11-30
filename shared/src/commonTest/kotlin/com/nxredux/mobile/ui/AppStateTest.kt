@@ -6688,6 +6688,20 @@ class AppStateTest {
         assertIs<Screen.RaConsoles>(state.screen.value)
     }
 
+    // Layouts → Button hints Hide: RetroAchievements Settings beside its page draws no hint bar and keeps no row for one.
+    @Test fun ra_settings_follows_button_hints() = runTest {
+        val (state, _) = stateWithAchievements()
+        state.settings.menuButtonHints = false
+        state.onSettingsSplit(true)
+        openRaSettings(state)
+        assertIs<Screen.RaSettings>(state.screen.value)
+        val hidden = pageHintBarHidden(state.screen.value, state.launcherChrome().buttonHints)
+        assertTrue(hidden)
+        assertFalse(com.nxredux.mobile.ui.nx.hintBarDrawn(FooterMode.HINTS, hidden, always = false))
+        state.settings.menuButtonHints = true
+        assertFalse(pageHintBarHidden(state.screen.value, state.launcherChrome().buttonHints))
+    }
+
     private fun TestScope.splitSettings(): Pair<AppState, MemorySettings> {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)

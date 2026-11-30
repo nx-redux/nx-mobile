@@ -60,6 +60,28 @@ fun settingsSplitView(window: DpSize, screen: Screen): Boolean = settingsSplit(w
 fun gameSettingsModal(screen: Screen): Boolean = screen is Screen.EmulatorOptions && screen.game != null
 
 /**
+ * Whether [screen]'s hint bars follow Layouts → Button hints as Settings' do: Settings and every page reached from the
+ * Tools tab, in one pane or two. Every button there does what a console menu's does, so hidden, the hints go. The
+ * launcher screens have their own rule ([LauncherChrome]); a game's own Game Settings is a modal with its own footer.
+ */
+fun followsButtonHints(screen: Screen): Boolean = when (screen) {
+    is Screen.SettingsMenu, is Screen.Settings, is Screen.EmulatorList, is Screen.EmulatorConsoles, is Screen.ToolApps,
+    is Screen.CheatDb, Screen.DeviceSync,
+    Screen.RetroAchievements, is Screen.RaDownload, Screen.RaProfile, is Screen.RaConsoles, is Screen.RaGames, is Screen.RaGame,
+    is Screen.RaAchievement, is Screen.RaSettings,
+    is Screen.GameTime, is Screen.GameTimeSessions,
+    is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings, is Screen.ArtworkReset -> true
+    is Screen.EmulatorOptions -> !gameSettingsModal(screen)
+    else -> false
+}
+
+/**
+ * No hint bar on [screen], in any pane, and no room kept for one ([com.nxredux.mobile.ui.nx.LocalNxHintBarHidden]):
+ * [buttonHints] (Layouts → Button hints) hidden on a page that follows it ([followsButtonHints]).
+ */
+fun pageHintBarHidden(screen: Screen, buttonHints: Boolean): Boolean = !buttonHints && followsButtonHints(screen)
+
+/**
  * How far the NX-mark watermark moves right (the column browsers only; Settings has its own, [SettingsBackground]), as a share of the width: split, it centres on the right pane (the left
  * pane's share plus half the rest, less the middle); one page, it stays centred.
  */
