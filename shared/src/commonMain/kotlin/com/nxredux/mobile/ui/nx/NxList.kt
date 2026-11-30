@@ -375,18 +375,25 @@ internal fun nxKeepInViewScroll(
 /**
  * [nxKeepInViewScroll] with [margin] rows kept in view past row [selected] on both sides (clamped to the list's [count]
  * rows), so it never rests on the line under a scroll fade while more is that way: the row [margin] below is brought in
- * first, else the row [margin] above. [offsetOf]: a row's offset when it is on screen, null when not; [lastVisible]: the
- * last row on screen.
+ * first, else the row [margin] above. A header counts as more above, but only a row's height of it, its foot.
+ * [offsetOf]: an item's offset when it is on screen, null when not; [lastVisible]: the last item on screen.
  */
 internal fun nxKeepInViewMargin(
     selected: Int, margin: Int, count: Int, offsetOf: (Int) -> Int?, itemSize: Int, viewportStart: Int, viewportEnd: Int,
     lastVisible: Int, rowHeight: Int, first: Int = 0,   // the first row's item index (after a header item)
 ): NxKeepInView {
     val below = minOf(first + count - 1, selected + margin)
-    val above = maxOf(first, selected - margin)
     val down = nxKeepInViewScroll(below, offsetOf(below), itemSize, viewportStart, viewportEnd, lastVisible, rowHeight)
     if (down is NxKeepInView.By && down.px > 0 || down is NxKeepInView.ToItem && below > lastVisible) return down
-    val up = nxKeepInViewScroll(above, offsetOf(above), itemSize, viewportStart, viewportEnd, lastVisible, rowHeight)
+    val up = if (selected - margin < first && first > 0) {
+        // The header can be taller than the viewport: the row's height of it just above the first row, not its top.
+        val top = offsetOf(first)
+        if (top == null) NxKeepInView.ToItem(first, -rowHeight)
+        else nxKeepInViewScroll(first, top - rowHeight, itemSize, viewportStart, viewportEnd, lastVisible, rowHeight)
+    } else {
+        val above = maxOf(first, selected - margin)
+        nxKeepInViewScroll(above, offsetOf(above), itemSize, viewportStart, viewportEnd, lastVisible, rowHeight)
+    }
     return if (up is NxKeepInView.By && up.px < 0 || up is NxKeepInView.ToItem) up else NxKeepInView.None
 }
 

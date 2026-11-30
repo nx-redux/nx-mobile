@@ -134,7 +134,6 @@ fun NxRichList(
     rowPitch: Dp? = null,   // a fixed row height, the list filling what it is given (the next row peeks under a fade); null: rows tile it whole
     contentBottom: Dp = 0.dp,   // room after the last row, inside the list (the Settings rows block's bottom inset)
     header: (@Composable () -> Unit)? = null,   // an item before the rows, scrolling with them, never highlighted
-    footer: (@Composable () -> Unit)? = null,   // likewise after the rows
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -142,7 +141,7 @@ fun NxRichList(
     // Opened on the first row under a header, the list stays at its top so the header shows.
     val lead = if (header != null) 1 else 0
     NxKeepSelectedInView(
-        listState, selectedIndex + lead, rows.size, edgeMargin, first = lead, items = rows.size + lead + (if (footer != null) 1 else 0),
+        listState, selectedIndex + lead, rows.size, edgeMargin, first = lead, items = rows.size + lead,
         skipFirst = header != null && selectedIndex == 0,
     )
     BoxWithConstraints(modifier) {
@@ -176,8 +175,8 @@ fun NxRichList(
         val pitch = with(density) { rowHeight.roundToPx() }
         LazyColumn(
             state = listState, modifier = Modifier.fillMaxWidth().height(listHeight).nxPillGlide(glide, listState, pitch, nxHighlight(), header = header != null),
-            // A header or footer is not a row's height: a fling may rest anywhere in it.
-            flingBehavior = if (header == null && footer == null) rememberNxRowSnapFling(listState) else ScrollableDefaults.flingBehavior(),
+            // A header is not a row's height: a fling may rest anywhere in it.
+            flingBehavior = if (header == null) rememberNxRowSnapFling(listState) else ScrollableDefaults.flingBehavior(),
             contentPadding = PaddingValues(bottom = contentBottom),
         ) {
             if (header != null) item(key = NX_LIST_HEADER_KEY) { header() }
@@ -257,7 +256,6 @@ fun NxRichList(
                     }
                 }
             }
-            if (footer != null) item(key = NX_LIST_FOOTER_KEY) { footer() }
         }
     }
 }

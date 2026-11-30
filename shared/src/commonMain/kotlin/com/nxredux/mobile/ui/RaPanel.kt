@@ -30,12 +30,12 @@ sealed interface RaPanelContent {
  * The game panel over a game list (the trophy icon, or X): the highlighted game's details and achievements,
  * following the list's selection. [path] / [title]: the game shown (null: no game highlighted); [row] the highlighted
  * achievement among the [visible] ones; [detail] that one's details open in the panel. [details]: its stored
- * ScreenScraper facts, as the menus hold them; [detailsFirst]: Layouts → Game info is Details, so they lead.
+ * ScreenScraper facts, as the menus hold them.
  */
 data class RaPanel(
     val path: String?, val title: String, val content: RaPanelContent,
     val row: Int = 0, val detail: Boolean = false,
-    val details: PanelDetails? = null, val detailsFirst: Boolean = false,
+    val details: PanelDetails? = null,
 ) {
     /** The rows the panel lists: every achievement of its game. */
     val visible: List<RaAchievement>
@@ -66,12 +66,12 @@ internal fun panelDetailsShown(info: StoredGameInfo?, dual: Boolean): PanelDetai
 /** The parts of the panel's one scrolling column, in order. */
 enum class PanelSection { DETAILS, ACHIEVEMENTS }
 
-/** [p]'s sections: its details (when it has any) and its achievement rows (when it lists any), the one Game info names first. */
+/** [p]'s sections: its details (when it has any) and then its achievement rows (when it lists any). */
 internal fun panelSections(p: RaPanel): List<PanelSection> {
     val details = p.details?.isEmpty == false
     val rows = p.visible.isNotEmpty()
     return when {
-        details && rows -> if (p.detailsFirst) listOf(PanelSection.DETAILS, PanelSection.ACHIEVEMENTS) else listOf(PanelSection.ACHIEVEMENTS, PanelSection.DETAILS)
+        details && rows -> listOf(PanelSection.DETAILS, PanelSection.ACHIEVEMENTS)
         details -> listOf(PanelSection.DETAILS)
         rows -> listOf(PanelSection.ACHIEVEMENTS)
         else -> emptyList()
@@ -126,39 +126,36 @@ data class PanelBeyond(val above: Boolean, val below: Boolean) {
 
 /**
  * Where the details item lies against the list's viewport ([viewportStart] to [viewportEnd]): [offset] and [size] as
- * laid out, or null while it is scrolled out of view, which a leading one ([lead]) only is above the viewport and a
- * trailing one only below.
+ * laid out, or null while it is scrolled out of view, which, leading the list, it only is above the viewport.
  */
-internal fun panelBeyond(lead: Boolean, offset: Int?, size: Int, viewportStart: Int, viewportEnd: Int): PanelBeyond =
-    if (offset == null) PanelBeyond(above = lead, below = !lead)
+internal fun panelBeyond(offset: Int?, size: Int, viewportStart: Int, viewportEnd: Int): PanelBeyond =
+    if (offset == null) PanelBeyond(above = true, below = false)
     else PanelBeyond(above = offset < viewportStart, below = offset + size > viewportEnd)
 
 /**
  * [button] on [p] (not showing an achievement's details): UP / DOWN move over the rows, but while the details have
- * more text on the side pressed ([beyond]) they step the list through them first: leading details from the first row,
- * trailing ones from the last, or with no rows at all. Past what there is, nothing moves. A opens the highlighted
+ * more text on the side pressed ([beyond]) they step the list through them first: DOWN from any row, UP from the
+ * first, or either with no rows at all. Past what there is, nothing moves. A opens the highlighted
  * achievement, or signs in from the sign-in prompt where it shows ([panelShowsNotice]: not under details).
  */
 internal fun panelPress(p: RaPanel, button: NxButton, beyond: PanelBeyond = PanelBeyond.NONE): PanelPress {
     if (p.detail) return PanelPress.None
     val sections = panelSections(p)
     val rows = PanelSection.ACHIEVEMENTS in sections
-    val lead = PanelSection.DETAILS in sections && sections.first() == PanelSection.DETAILS
-    val trail = PanelSection.DETAILS in sections && sections.last() == PanelSection.DETAILS
+    val lead = PanelSection.DETAILS in sections
     val last = (p.visible.size - 1).coerceAtLeast(0)
     val up = PanelPress.Scroll(PanelScroll.UP)
     val down = PanelPress.Scroll(PanelScroll.DOWN)
     return when (button) {
         NxButton.UP -> when {
             !rows -> if (beyond.above) up else PanelPress.None
-            beyond.above && (trail || p.row == 0) -> up
+            beyond.above && p.row == 0 -> up
             p.row == 0 && lead -> PanelPress.None
             else -> PanelPress.Row((p.row - 1).coerceAtLeast(0))
         }
         NxButton.DOWN -> when {
             !rows -> if (beyond.below) down else PanelPress.None
-            beyond.below && (lead || p.row == last) -> down
-            p.row == last && trail -> PanelPress.None
+            beyond.below && lead -> down
             else -> PanelPress.Row((p.row + 1).coerceAtMost(last))
         }
         NxButton.A -> when {

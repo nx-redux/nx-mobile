@@ -742,7 +742,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val allInfo by state.gameInfo.collectAsState()
     val signedIn = state.hasAchievements
     val panelShown = state.settings.gameListAchievementsPanel
-    // The panel's details lead where Layouts → Game info is Details.
+    // X's name follows Layouts → Game info ([panelLabel]).
     val detailsFirst = remember(s) { !state.settings.menuInfoAchievements }
     val hasDetails = { path: String? -> path != null && panelDetailsShown(storedMeta[path], dual)?.isEmpty == false }
     val icons = gameListIcons(s.source, s.isTab, state.canSearch, state.settings.gameListLayoutOptions)

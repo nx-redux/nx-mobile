@@ -53,6 +53,32 @@ class KeepInViewTest {
         assertEquals(NxKeepInView.ToItem(1, 0), margin(2, top = 280))     // above: its margin row on the top line
     }
 
+    // [margin]'s viewport over [count] rows after [first] header items, every item 20 px.
+    private fun marginUnder(selected: Int, top: Int, first: Int, count: Int = 30): NxKeepInView {
+        val items = first + count
+        return nxKeepInViewMargin(
+            selected, margin = 1, count = count, offsetOf = { i -> (i * 20 - top).takeIf { i < items && it > -20 && it < 200 } },
+            itemSize = 20, viewportStart = 0, viewportEnd = 200, lastVisible = minOf(items - 1, (top + 199) / 20), rowHeight = 20,
+            first = first,
+        )
+    }
+
+    @Test fun theFirstRowKeepsAHeaderInView() {
+        assertEquals(NxKeepInView.By(-20), marginUnder(1, top = 20, first = 1))        // the header just off the top
+        assertEquals(NxKeepInView.By(-10), marginUnder(1, top = 10, first = 1))        // half the header shows
+        assertEquals(NxKeepInView.ToItem(1, -20), marginUnder(1, top = 400, first = 1))   // the row off screen: a row of header above it
+        assertEquals(NxKeepInView.None, marginUnder(0, top = 0, first = 0))            // no header: the list's top
+    }
+
+    @Test fun aTallHeaderShowsOnlyARowAboveTheFirstRow() {
+        // A 300 px header scrolled out of view, the first row (item 1) on the top line: only a row's worth of it comes back.
+        val keep = nxKeepInViewMargin(
+            selected = 1, margin = 1, count = 9, offsetOf = { i -> if (i in 1..9) (i - 1) * 20 else null }, itemSize = 20,
+            viewportStart = 0, viewportEnd = 200, lastVisible = 9, rowHeight = 20, first = 1,
+        )
+        assertEquals(NxKeepInView.By(-20), keep)
+    }
+
     // A 200 px viewport kept 15 px clear at both edges ([nxKeepInViewEdge]), for a row [size] tall at [offset].
     private fun edge(selected: Int, offset: Int?, size: Int = 20, lastVisible: Int = 9) =
         nxKeepInViewEdge(selected, offset, size, edge = 15, viewportStart = 0, viewportEnd = 200, lastVisible = lastVisible)

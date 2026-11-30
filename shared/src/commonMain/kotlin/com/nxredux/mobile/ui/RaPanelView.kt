@@ -53,7 +53,6 @@ import com.nxredux.mobile.ui.nx.AchievementDetail
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NX_LIST_FOOTER_KEY
 import com.nxredux.mobile.ui.nx.NX_LIST_HEADER_KEY
 import com.nxredux.mobile.ui.nx.NxRichList
 import com.nxredux.mobile.ui.nx.NxTextSizes
@@ -76,8 +75,8 @@ private val SYNOPSIS_LINE_HEIGHT = 21.sp
 /**
  * The game panel ([RaPanel]) sliding in from the right over a game list, its full height (the title row's
  * icons under it too). Its game's name and progress, then in one scrolling column its details and its achievements
- * as the RetroAchievements tool lists them (a step smaller than a page's list), in the order Layouts → Game info
- * gives ([panelSections]), or one achievement's details; a message while loading, signed out, or without cached data,
+ * as the RetroAchievements tool lists them (a step smaller than a page's list), the details first ([panelSections]),
+ * or one achievement's details; a message while loading, signed out, or without cached data,
  * under the details when there are any. No hint bar but a Scroll hint while the pad's next UP or DOWN scrolls the
  * details: the pad's other buttons are the list's; on touch the system back and a tap beside the panel stand in. Over
  * the modals' scrim, which closes it on a tap.
@@ -132,8 +131,7 @@ private fun ColumnScope.RaPanelBody(
 }
 
 /**
- * The panel's one lazy list: the achievement rows, and the details as an item before them (where they lead) or after
- * them, never highlighted. UP / DOWN move the highlighted row as the list's; while the details reach past the list on
+ * The panel's one lazy list: the details as an item before the achievement rows, never highlighted. UP / DOWN move the highlighted row as the list's; while the details reach past the list on
  * the side pressed, as this list reports them ([onBeyond]), the pad's presses ([scroll]) step the list itself.
  */
 @Composable
@@ -155,30 +153,28 @@ private fun PanelList(
         }
     }
     val hasRows = PanelSection.ACHIEVEMENTS in sections
-    val detailsLead = sections.first() == PanelSection.DETAILS
     val beyond by remember(listState, sections) {
         derivedStateOf {
             if (PanelSection.DETAILS !in sections) return@derivedStateOf PanelBeyond.NONE
             val info = listState.layoutInfo
-            val item = info.visibleItemsInfo.firstOrNull { it.key == (if (detailsLead) NX_LIST_HEADER_KEY else NX_LIST_FOOTER_KEY) }
-            panelBeyond(detailsLead, item?.offset, item?.size ?: 0, info.viewportStartOffset, info.viewportEndOffset)
+            val item = info.visibleItemsInfo.firstOrNull { it.key == NX_LIST_HEADER_KEY }
+            panelBeyond(item?.offset, item?.size ?: 0, info.viewportStartOffset, info.viewportEndOffset)
         }
     }
     LaunchedEffect(beyond) { onBeyond(beyond) }
     DisposableEffect(Unit) { onDispose { onBeyond(PanelBeyond.NONE) } }
     val details: (@Composable () -> Unit)? = if (PanelSection.DETAILS !in sections) null else ({
         Column(Modifier.fillMaxWidth()) {
-            if (!detailsLead) PanelDivider()
             p.details?.let { PanelDetailsBlock(it) }
             if (!hasRows && panelShowsNotice(p)) { PanelDivider(); ContentMessage(p, onButton) }
-            if (detailsLead && hasRows) PanelDivider()
+            if (hasRows) PanelDivider()
         }
     })
     Column(Modifier.fillMaxSize()) {
         // The rows fade where more scrolls in (the lists' cue), the selection a row clear of the fades.
         NxRichList(
             rows, p.row, onSelect = onRow, onOpen = onRow, listState = listState, labelSize = label, edgeMargin = 1,
-            header = details.takeIf { detailsLead }, footer = details.takeUnless { detailsLead },
+            header = details,
             modifier = Modifier.weight(1f).fillMaxWidth().nxScrollFade(listState, height = PANEL_FADE, strong = true).padding(start = 8.dp),
         )
         // While the pad scrolls the details rather than moving a row, it says so.
@@ -201,7 +197,7 @@ private fun PanelDetailsBlock(d: PanelDetails) {
         d.facts?.let { Text(it, color = colors.listText, fontFamily = font, fontSize = 16.sp, lineHeight = SYNOPSIS_LINE_HEIGHT) }
         d.synopsis?.let {
             Text(
-                it, color = colors.hint, fontFamily = font, fontSize = 16.sp, lineHeight = SYNOPSIS_LINE_HEIGHT,
+                it, color = colors.hint, fontFamily = font, fontSize = 16.sp, fontWeight = FontWeight.Normal, lineHeight = SYNOPSIS_LINE_HEIGHT,
                 modifier = Modifier.padding(top = if (d.facts != null) 8.dp else 0.dp),
             )
         }
