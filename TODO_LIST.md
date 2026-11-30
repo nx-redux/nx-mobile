@@ -100,30 +100,36 @@ Device checks still owed:
 
 ## Dual screen: an app on each screen
 
-Passed on the Nova by adb (2026-11-30): a second app opens on the bottom; Home from it keeps the top app; Home on the
-shown menu clears the top; Swap, Move to bottom, Move to top and Close; a cleared app is stopped under the cover; keys
-still drive the menu after a clear; the touch button lists the actions and goes when the top is free.
+Passed on the Nova by adb (2026-11-30, hardware Home injected with sendevent): a second app opens on the bottom
+(YT Music under YouTube, Minecraft under Netflix); Home from it keeps the top app and its video keeps playing; Home on
+the shown menu clears the top; Swap, Move to bottom, Move to top and Close; a cleared app is stopped under the cover, not
+in picture-in-picture, and its sound pauses; keys still drive the menu after a clear; the touch button lists the actions,
+goes when the top is free and waits while Search is open; sleep and wake keeps the top app, Home then clears it.
+
+Found, not fixed:
+
+- [ ] Home does nothing while the top display has the focus (after opening an app on top, touching it, or a Swap):
+  the system sends Home to the focused display, which has no home. Touching the bottom screen brings it back.
+- [ ] After Swap the focus is on the top app: decide whether the bottom app should have the pad instead.
+- [ ] Minecraft quits when its task changes display (a second Swap lost it): the app's own doing; other apps moved fine.
+- [ ] NX updated or killed while an app is on top leaves that app live on top under the menu, with no Close action.
+  Opening and closing it again clears it.
 
 Device checks still owed (need hands on the device):
 
-- [ ] The pad's own Home button while the top app has the focus (adb's Home went to the top display and did nothing).
-- [ ] Sound: a video on top stops on Close / Home-on-menu and keeps playing through Home from a bottom app.
-- [ ] After Swap the focus is on the top app: decide whether the bottom app should have the pad instead.
-- [ ] Back out of the top app at its root: it neither plays nor shows again; the pad still drives the menu.
+- [ ] Back out of the top app at its root (injected Back did not reach YouTube or YT Music on the top display): it
+  neither plays nor shows again; the pad still drives the menu.
 - [ ] A one-screen game with a top app; a DS game with a video on top (sound stops); in-game Use top screen, then quit:
-  the app stays silent and hidden, also after opening a bottom app.
-- [ ] With "pause when unfocused" on, Use top screen does not pause the game.
+  the app stays silent and hidden, also after opening a bottom app. With "pause when unfocused" on, Use top screen does
+  not pause the game.
 - [ ] Detach the top screen (top cleared with a bottom app in front; the same with a game in front; menu in front with an
   app on top): no black screen on the bottom; re-attach works.
 - [ ] The top app picked from Recents moves to the bottom and the top frees; with the top cleared, an app opened from
   Recents does not bring the cleared app back.
 - [ ] Second screen switched off with a cover and both apps open: nothing black left on top.
-- [ ] The touch button on a pushed hidden tab (opens the list) and with Search or the Layout dropdown open (waits);
-  the actions from MENU on the controller.
-- [ ] Sleep and wake with an app on top, then Home: the top clears.
+- [ ] The touch button on a pushed hidden tab (opens the list); the actions from MENU on the controller.
+- [ ] Music playing from a bottom app in the background while the top is closed: does pausing it too matter?
 - [ ] Kids Mode Locked: a disallowed app is still sent back from either screen; the four actions as a kid.
-- [ ] Known gap: NX updated or killed while an app is on top leaves that app live on top under the menu, with no Close
-  action (seen after an install: the app was still the visible task there). Opening and closing it again clears it.
 
 ## Controls editor: skin and overlay layouts
 
