@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.foundation.layout.heightIn
 import com.nxredux.mobile.ui.nx.PageInset
 import com.nxredux.mobile.ui.nx.LocalInSkin
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -170,7 +169,7 @@ internal fun settingsSizeClass(): SettingsSizeClass = splitWindow().let { settin
 fun SettingsSectionBlock(
     sections: List<SettingsSection>, current: Int, rowsFocused: Boolean,
     onTap: (Int) -> Unit, modifier: Modifier = Modifier,
-    markAll: Boolean = false,   // every word with its open mark: the size probe ([WithSettingsSectionSize]), so the block is as wide open
+    markAll: Boolean = false,   // every word with its open mark: the size probe ([WithSettingsWordBlockSize]), so the block is as wide open
 ) = SettingsWordBlock(SETTINGS_TITLE, sections.map { it.label }, current, rowsFocused, onTap, modifier, markAll = markAll)
 
 /**
@@ -300,14 +299,12 @@ internal fun SettingsBackground() {
 
 /**
  * A page drawn as the Settings rows block ([SettingsRowsBlock]) rather than as a whole page: its title the block's first
- * line, its rows anchored to the bottom. [crumb]: the words before the title ("Settings" on a narrow window, one level at
+ * line, its rows from the top. [crumb]: the words before the title ("Settings" on a narrow window, one level at
  * a time, as "Settings / Layouts", the block then the gutter in from both sides); null on the wide stage, where the
  * section block beside it already says Settings. [pictureWidth]: a Layouts group's picture under the rows at this width, right
  * edge at the gutter, wider than the pane ([settingsLayoutPictureWidth], a phone on its side); null: the rows' width.
- * [minHeight]: the least the block is, its first line, header and rows from the top (the section block's height, so a
- * short page's first line sits where "Settings" does); a longer page grows up from the bottom past it.
  */
-data class SettingsBlockMode(val crumb: String?, val pictureWidth: Dp? = null, val minHeight: Dp = 0.dp)
+data class SettingsBlockMode(val crumb: String?, val pictureWidth: Dp? = null)
 
 /** A setup page's title (its step's question), bold in ink, up to two lines, under Appearance → Text size. */
 internal val SETUP_TITLE_SIZE = 30.sp
@@ -391,15 +388,6 @@ fun settingsWideBlockPage(screen: Screen): Boolean =
     settingsBlockPage(screen) || (screen is Screen.Settings && screen.section.layoutGroup)
 
 /**
- * [content] given the section block's size ([SettingsSectionBlock] for [sections]), as [WithSettingsWordBlockSize]:
- * its widest line as drawn, so the wide frame keeps clear of it, and its height, the rows block's least
- * ([SettingsBlockMode.minHeight]).
- */
-@Composable
-internal fun WithSettingsSectionSize(sections: List<SettingsSection>, content: @Composable (DpSize) -> Unit) =
-    WithSettingsWordBlockSize(SETTINGS_TITLE, sections.map { it.label }, content = content)
-
-/**
  * [content] given a word block's size ([SettingsWordBlock] for [title] and [words], a tool's [headline] and
  * [description] too): its widest word, title or head line as drawn, open marks included, and its height; measured in
  * the same pass (no frame late).
@@ -439,8 +427,8 @@ private class SectionSizeSlot {
 }
 
 /**
- * The rows block: anchored to the bottom of what it is given, [settingsBlockBottom] up, so it sits on the section
- * block's baseline, and growing up as far as [SETTINGS_ROWS_TOP] under the top; past that its rows scroll. Narrow: the
+ * The rows block: its first line at [SETTINGS_ROWS_TOP] under the top whatever the page's length, its rows running down
+ * to [settingsBlockBottom] above the bottom; past that they scroll. Narrow: the
  * gutter in from both sides; wide: the fixed frame's width ([settingsFrameWidth]), its right edge the gutter in. Its
  * first line is [title] in hint at 13 sp (after [mode]'s crumb in inkDim), level with the row labels and 6 dp above the
  * first row; then [header] (a banner, a page's lines), then [rows], which take what is left and scroll there (each list
@@ -459,25 +447,22 @@ fun SettingsRowsBlock(
             start = if (mode.crumb != null) settingsPlateStart() else 0.dp,   // narrow: the plates' edge on both sides; wide: from the frame's left edge
             top = SETTINGS_ROWS_TOP, end = settingsPlateEnd(), bottom = if (listBottom) 0.dp else settingsBlockBottom(),
         ),
-        verticalArrangement = Arrangement.Bottom,
+        verticalArrangement = Arrangement.Top,
     ) {
-        // At least [SettingsBlockMode.minHeight], from the top: a short page's first line level with the section block's.
-        Column(Modifier.fillMaxWidth().heightIn(min = mode.minHeight)) {
-            val text = settingsBlockLine(mode.crumb, title)
-            val crumbEnd = if (mode.crumb != null && text.length > mode.crumb.length) mode.crumb.length + SETTINGS_CRUMB_SEPARATOR.length else mode.crumb?.length ?: 0
-            val line = buildAnnotatedString {
-                withStyle(SpanStyle(color = colors.inkDim)) { append(text.take(crumbEnd)) }   // "Settings /" in inkDim
-                append(text.drop(crumbEnd))   // the title in the hint grey
-            }
-            if (line.isNotEmpty()) Text(
-                line, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.menuInfo.pinned() * scale,
-                maxLines = 1, softWrap = false,
-                modifier = Modifier.fillMaxWidth().padding(start = nxListInset(), end = nxListInset(), bottom = SETTINGS_LABEL_GAP),
-            )
-            header?.invoke()
-            Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
-                CompositionLocalProvider(LocalSettingsRowsBottom provides if (listBottom) settingsBlockBottom() else 0.dp, content = rows)
-            }
+        val text = settingsBlockLine(mode.crumb, title)
+        val crumbEnd = if (mode.crumb != null && text.length > mode.crumb.length) mode.crumb.length + SETTINGS_CRUMB_SEPARATOR.length else mode.crumb?.length ?: 0
+        val line = buildAnnotatedString {
+            withStyle(SpanStyle(color = colors.inkDim)) { append(text.take(crumbEnd)) }   // "Settings /" in inkDim
+            append(text.drop(crumbEnd))   // the title in the hint grey
+        }
+        if (line.isNotEmpty()) Text(
+            line, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.menuInfo.pinned() * scale,
+            maxLines = 1, softWrap = false,
+            modifier = Modifier.fillMaxWidth().padding(start = nxListInset(), end = nxListInset(), bottom = SETTINGS_LABEL_GAP),
+        )
+        header?.invoke()
+        Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            CompositionLocalProvider(LocalSettingsRowsBottom provides if (listBottom) settingsBlockBottom() else 0.dp, content = rows)
         }
     }
 }

@@ -812,45 +812,32 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
  */
 @Composable
 private fun NarrowSettingsPage(state: AppState, s: Screen, selection: State<ListSelection>) {
-    // At least the section block's height, so a short page's first line sits where "Settings" does on the root.
-    WithSettingsSectionSize(state.settingsSections()) { size ->
-        val block = remember(size.height) { SettingsBlockMode(SETTINGS_TITLE, minHeight = size.height) }
-        CompositionLocalProvider(LocalSettingsBlock provides block.takeIf { settingsNarrowBlock(s) }) {
-            SettingsPage(state, s, selection, titled = false)
-        }
+    val block = remember { SettingsBlockMode(SETTINGS_TITLE) }
+    CompositionLocalProvider(LocalSettingsBlock provides block.takeIf { settingsNarrowBlock(s) }) {
+        SettingsPage(state, s, selection, titled = false)
     }
 }
 
 /**
  * An Artwork page below the root on a narrow window, as a narrow Settings page ([NarrowSettingsPage]): the rows block,
- * "Artwork / page" its first line, at least the root's word block high so that line sits where "Artwork" does.
+ * "Artwork / page" its first line.
  */
 @Composable
 private fun NarrowArtworkPage(state: AppState, s: Screen, selection: State<ListSelection>) {
-    val words = state.artworkStagePage(s).rows.map { it.label }
-    WithSettingsWordBlockSize(ARTWORK_TITLE, words) { size ->
-        val block = remember(size.height) { SettingsBlockMode(ARTWORK_TITLE, minHeight = size.height) }
-        CompositionLocalProvider(LocalSettingsBlock provides block) {
-            WithIndex(selection) { ArtworkScreen(s, state, it, state::select, { state.openSelected() }, onHint = state::onButton, split = true) }
-        }
+    val block = remember { SettingsBlockMode(ARTWORK_TITLE) }
+    CompositionLocalProvider(LocalSettingsBlock provides block) {
+        WithIndex(selection) { ArtworkScreen(s, state, it, state::select, { state.openSelected() }, onHint = state::onButton, split = true) }
     }
 }
 
 /**
  * A RetroAchievements level on a narrow window (its games, a game's achievements, its Settings), as a narrow Settings
- * page: the rows block, "RetroAchievements / page" its first line, at least the tool page's word block high so that line
- * sits where "RetroAchievements" does there; Settings' dialogs over it.
+ * page: the rows block, "RetroAchievements / page" its first line; Settings' dialogs over it.
  */
 @Composable
 private fun NarrowRaPage(state: AppState, s: Screen, selection: State<ListSelection>) {
-    val c = state.achievements
-    val ra = c?.state?.collectAsState()?.value
-    val download = c?.download?.collectAsState()?.value
-    val words = ra?.let { raPageWords(it, download) }.orEmpty()
-    WithSettingsWordBlockSize(RA_TITLE, words) { size ->
-        val block = remember(size.height) { SettingsBlockMode(RA_TITLE, minHeight = size.height) }
-        CompositionLocalProvider(LocalSettingsBlock provides block) { RaLevelPage(state, s, selection, split = true) }
-    }
+    val block = remember { SettingsBlockMode(RA_TITLE) }
+    CompositionLocalProvider(LocalSettingsBlock provides block) { RaLevelPage(state, s, selection, split = true) }
     if (s is Screen.RaSettings) RaSettingsDialogs(s, state, state::onButton)
 }
 
