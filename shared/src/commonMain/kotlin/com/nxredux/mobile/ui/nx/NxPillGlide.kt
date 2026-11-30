@@ -56,10 +56,6 @@ internal fun nxPillGlideStart(position: Float, from: Int, to: Int, count: Int, v
 internal fun nxPillRowTop(position: Float, firstIndex: Int, firstOffset: Int, pitch: Int): Float =
     (position - firstIndex) * pitch - firstOffset
 
-/** [nxPillRowTop] where the rows follow one header item, [headerPx] tall while it is on screen (the first item shown). */
-internal fun nxPillRowTopUnderHeader(position: Float, firstIndex: Int, firstOffset: Int, pitch: Int, headerPx: Int): Float =
-    if (firstIndex == 0) position * pitch + headerPx - firstOffset else nxPillRowTop(position, firstIndex - 1, firstOffset, pitch)
-
 /**
  * The one selection pill of an [NxList] or [NxRichList], drawn behind the rows. It glides between rows in row space (a
  * fractional row index), so a list scrolling under it keeps it on its row, and stretches from the old row's measured
@@ -146,14 +142,11 @@ private fun PillGlideFollow(glide: NxPillGlide, selectedIndex: () -> Int, count:
  * in, a list whose rows have a gutter), centred in its row. Clipped to the list, so a pill entering from beyond an edge
  * is revealed only through the edge row.
  */
-internal fun Modifier.nxPillGlide(glide: NxPillGlide, state: LazyListState, pitch: Int, color: Color, start: Float = 0f, header: Boolean = false): Modifier =
+internal fun Modifier.nxPillGlide(glide: NxPillGlide, state: LazyListState, pitch: Int, color: Color, start: Float = 0f): Modifier =
     clipToBounds().drawBehind {
         val size = glide.size() ?: return@drawBehind
-        val first = state.firstVisibleItemIndex
-        val offset = state.firstVisibleItemScrollOffset
-        val rowTop = if (!header) nxPillRowTop(glide.position, first, offset, pitch)
-            else nxPillRowTopUnderHeader(glide.position, first, offset, pitch, if (first == 0) state.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0 else 0)
-        val top = rowTop + (pitch - size.height) / 2f
+        val top = nxPillRowTop(glide.position, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, pitch) +
+            (pitch - size.height) / 2f
         val left = if (layoutDirection == LayoutDirection.Rtl) this.size.width - size.width - start else start
         val radius = minOf(size.width, size.height) / 2f
         drawRoundRect(color, Offset(left, top), size, CornerRadius(radius))

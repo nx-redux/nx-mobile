@@ -51,7 +51,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -94,7 +98,8 @@ internal const val NX_MENU_GLIDE_MS = 240
  * [TAB_PLATE_Y] round it) in place of the underline. [onLongPress]: a long press anywhere on the row opens the
  * hidden-tab menu. [underline] false: no pill under the current word (the main menu's bottom tabs; the lit word alone
  * marks it). [trailing]: drawn at the row's right end (the touch-only Recent and Search icons,
- * [launcherTopActions]); the words keep the rest of the row.
+ * [launcherTopActions]); the words keep the rest of the row. [notes]: a word's count after it ("0 of 72"), in the hint
+ * grey while its tab is current, else dim with its word.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -104,6 +109,7 @@ fun MenuTabRow(
     labelSize: TextUnit = NxTextSizes.pageTitle.pinned() * nxTextScale(),   // the words' size: the page title's, or (the bottom tabs) a hint's
     hints: (@Composable (room: Dp) -> Unit)? = null,   // at the row's right end, given the room the words leave ([TAB_HINTS_GAP] clear of them)
     gutter: Dp? = null,   // the first word's inset and the row's end, in place of the page's (a panel's own gutter)
+    notes: List<String?> = emptyList(),
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
@@ -167,8 +173,14 @@ fun MenuTabRow(
                         tween(NX_MENU_GLIDE_MS, easing = NxMenuEasing),
                         label = "tabColor",
                     )
+                    val note = notes.getOrNull(i)
                     Text(
-                        label, color = tabColor,
+                        if (note == null) AnnotatedString(label) else buildAnnotatedString {
+                            append(label)
+                            append("\u2002")
+                            if (i == selected && !lit) withStyle(SpanStyle(color = colors.hint)) { append(note) } else append(note)
+                        },
+                        color = tabColor,
                         fontFamily = LocalNxFont.current, fontSize = labelSize, maxLines = 1,
                         style = if (shadow == null || lit) LocalTextStyle.current else LocalTextStyle.current.copy(shadow = shadow),
                         // role: an unselected word over art, brighter than inkDim; the alpha fades its shadow with it

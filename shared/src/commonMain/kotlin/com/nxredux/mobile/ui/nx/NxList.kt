@@ -375,25 +375,18 @@ internal fun nxKeepInViewScroll(
 /**
  * [nxKeepInViewScroll] with [margin] rows kept in view past row [selected] on both sides (clamped to the list's [count]
  * rows), so it never rests on the line under a scroll fade while more is that way: the row [margin] below is brought in
- * first, else the row [margin] above. A header counts as more above, but only a row's height of it, its foot.
- * [offsetOf]: an item's offset when it is on screen, null when not; [lastVisible]: the last item on screen.
+ * first, else the row [margin] above. [offsetOf]: a row's offset when it is on screen, null when not; [lastVisible]: the
+ * last row on screen.
  */
 internal fun nxKeepInViewMargin(
     selected: Int, margin: Int, count: Int, offsetOf: (Int) -> Int?, itemSize: Int, viewportStart: Int, viewportEnd: Int,
-    lastVisible: Int, rowHeight: Int, first: Int = 0,   // the first row's item index (after a header item)
+    lastVisible: Int, rowHeight: Int,
 ): NxKeepInView {
-    val below = minOf(first + count - 1, selected + margin)
+    val below = minOf(count - 1, selected + margin)
+    val above = maxOf(0, selected - margin)
     val down = nxKeepInViewScroll(below, offsetOf(below), itemSize, viewportStart, viewportEnd, lastVisible, rowHeight)
     if (down is NxKeepInView.By && down.px > 0 || down is NxKeepInView.ToItem && below > lastVisible) return down
-    val up = if (selected - margin < first && first > 0) {
-        // The header can be taller than the viewport: the row's height of it just above the first row, not its top.
-        val top = offsetOf(first)
-        if (top == null) NxKeepInView.ToItem(first, -rowHeight)
-        else nxKeepInViewScroll(first, top - rowHeight, itemSize, viewportStart, viewportEnd, lastVisible, rowHeight)
-    } else {
-        val above = maxOf(first, selected - margin)
-        nxKeepInViewScroll(above, offsetOf(above), itemSize, viewportStart, viewportEnd, lastVisible, rowHeight)
-    }
+    val up = nxKeepInViewScroll(above, offsetOf(above), itemSize, viewportStart, viewportEnd, lastVisible, rowHeight)
     return if (up is NxKeepInView.By && up.px < 0 || up is NxKeepInView.ToItem) up else NxKeepInView.None
 }
 
@@ -427,21 +420,15 @@ internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: () -> Int
  * sides ([nxKeepInViewEdge]), for rows of differing heights under a fade that tall.
  */
 @Composable
-internal fun NxKeepSelectedInView(
-    state: LazyListState, selectedIndex: Int, count: Int, margin: Int = 0, edge: Int = 0,
-    first: Int = 0,   // the first row's item index: a header item before the rows
-    items: Int = count,   // every item the list lays out: its rows and any header or footer
-    skipFirst: Boolean = false,   // the first placement leaves the list where it is (at its header)
-) {
+internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: Int, count: Int, margin: Int = 0, edge: Int = 0) {
     val placed = remember(state) { BooleanArray(1) }   // a plain flag: whether the first placement has happened
-    LaunchedEffect(selectedIndex, count, edge, first, items, skipFirst) {
+    LaunchedEffect(selectedIndex, count, edge) {
         if (count == 0 || selectedIndex < 0) return@LaunchedEffect   // nothing highlighted (an unfocused pane)
         val layoutInfo = snapshotFlow { state.layoutInfo }
-            .first { it.totalItemsCount == items && it.viewportEndOffset > it.viewportStartOffset && it.visibleItemsInfo.isNotEmpty() }
-        if (skipFirst && !placed[0]) { placed[0] = true; return@LaunchedEffect }
+            .first { it.totalItemsCount == count && it.viewportEndOffset > it.viewportStartOffset && it.visibleItemsInfo.isNotEmpty() }
         val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == selectedIndex }
-        // A row, not an options gap, nor a list's header or footer (the details above, a picture under the rows).
-        val rowPx = layoutInfo.visibleItemsInfo.filter { it.key != NX_LIST_FOOTER_KEY && it.key != NX_LIST_HEADER_KEY }.maxOfOrNull { it.size } ?: layoutInfo.visibleItemsInfo.maxOf { it.size }
+        // A row, not an options gap, nor a list's footer (a picture under the rows).
+        val rowPx = layoutInfo.visibleItemsInfo.filter { it.key != NX_LIST_FOOTER_KEY }.maxOfOrNull { it.size } ?: layoutInfo.visibleItemsInfo.maxOf { it.size }
         val shown = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset) / maxOf(1, rowPx)
         val scroll = if (edge > 0) nxKeepInViewEdge(
             selectedIndex, item?.offset, item?.size ?: rowPx, edge,
@@ -450,7 +437,7 @@ internal fun NxKeepSelectedInView(
             selectedIndex, margin, count,
             offsetOf = { r -> layoutInfo.visibleItemsInfo.firstOrNull { it.index == r }?.offset },
             itemSize = rowPx, viewportStart = layoutInfo.viewportStartOffset, viewportEnd = layoutInfo.viewportEndOffset,
-            lastVisible = layoutInfo.visibleItemsInfo.last().index, rowHeight = rowPx, first = first,
+            lastVisible = layoutInfo.visibleItemsInfo.last().index, rowHeight = rowPx,
         ) else nxKeepInViewScroll(
             selected = selectedIndex,
             itemOffset = item?.offset, itemSize = item?.size ?: 0,

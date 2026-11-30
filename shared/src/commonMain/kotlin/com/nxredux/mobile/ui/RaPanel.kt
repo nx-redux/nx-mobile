@@ -27,15 +27,16 @@ sealed interface RaPanelContent {
 }
 
 /**
- * The game panel over a game list (the trophy icon, or X): the highlighted game's details and achievements,
- * following the list's selection. [path] / [title]: the game shown (null: no game highlighted); [row] the highlighted
- * achievement among the [visible] ones; [detail] that one's details open in the panel. [details]: its stored
- * ScreenScraper facts, as the menus hold them.
+ * The game panel over a game list (the info icon, or X): the highlighted game's details and achievements, each on its
+ * tab ([panelTabs]), following the list's selection. [path] / [title]: the game shown (null: no game highlighted);
+ * [row] the highlighted achievement among the [visible] ones; [detail] that one's details open in the panel.
+ * [details]: its stored ScreenScraper facts, as the menus hold them. [tab]: the tab open ([panelShownTab]).
  */
 data class RaPanel(
     val path: String?, val title: String, val content: RaPanelContent,
     val row: Int = 0, val detail: Boolean = false,
     val details: PanelDetails? = null,
+    val tab: PanelTab? = null,
 ) {
     /** The rows the panel lists: every achievement of its game. */
     val visible: List<RaAchievement>
@@ -63,29 +64,37 @@ internal fun panelDetails(info: StoredGameInfo?): PanelDetails = PanelDetails(
 /** The panel's details for [info]: none on two screens ([dual]), where the top screen is the details' place. */
 internal fun panelDetailsShown(info: StoredGameInfo?, dual: Boolean): PanelDetails? = if (dual) null else panelDetails(info)
 
-/** The parts of the panel's one scrolling column, in order. */
-enum class PanelSection { DETAILS, ACHIEVEMENTS }
+/** The panel's tabs, in the tab row's order. */
+enum class PanelTab { DETAILS, ACHIEVEMENTS }
 
-/** [p]'s sections: its details (when it has any) and then its achievement rows (when it lists any). */
-internal fun panelSections(p: RaPanel): List<PanelSection> {
-    val details = p.details?.isEmpty == false
-    val rows = p.visible.isNotEmpty()
-    return when {
-        details && rows -> listOf(PanelSection.DETAILS, PanelSection.ACHIEVEMENTS)
-        details -> listOf(PanelSection.DETAILS)
-        rows -> listOf(PanelSection.ACHIEVEMENTS)
-        else -> emptyList()
+/**
+ * [p]'s tabs: Details where it has details, Achievements where they have something to show (a set's rows, or its rows on
+ * their way or failing to come). Signed out, no set, an unknown or unreadable file leave the details alone; a game
+ * without details has the achievements alone, messages and all. One tab: no tab row.
+ */
+internal fun panelTabs(p: RaPanel): List<PanelTab> {
+    if (p.details?.isEmpty != false) return listOf(PanelTab.ACHIEVEMENTS)
+    val achievements = when (val c = p.content) {
+        RaPanelContent.Loading, RaPanelContent.Downloading, is RaPanelContent.Failed -> true
+        is RaPanelContent.Game -> c.achievements.isNotEmpty()
+        else -> false
     }
+    return if (achievements) listOf(PanelTab.DETAILS, PanelTab.ACHIEVEMENTS) else listOf(PanelTab.DETAILS)
 }
 
 /**
- * Whether the panel says something of [p]'s achievements in place of rows. With details, only while they are on their
- * way or just failed (Loading, Downloading, Failed): signed out, no set or an unknown file leave the details alone.
- * Without details, every state but a list of rows.
+ * The tab the panel shows among [tabs]: the [kept] one (the tab open before, on this game or the last) where it is
+ * there, else the one Layouts → Game info leads with ([gameInfoDetails]: Details) where it is there, else the only one.
  */
-internal fun panelShowsNotice(p: RaPanel): Boolean = when (p.content) {
-    RaPanelContent.Loading, RaPanelContent.Downloading, is RaPanelContent.Failed -> true
-    else -> p.details?.isEmpty != false && p.visible.isEmpty()
+internal fun panelOpeningTab(tabs: List<PanelTab>, gameInfoDetails: Boolean, kept: PanelTab?): PanelTab? {
+    val preferred = if (gameInfoDetails) PanelTab.DETAILS else PanelTab.ACHIEVEMENTS
+    return kept?.takeIf { it in tabs } ?: preferred.takeIf { it in tabs } ?: tabs.firstOrNull()
+}
+
+/** The tab [p] shows: its [RaPanel.tab] where it has that tab, else its first. */
+internal fun panelShownTab(p: RaPanel): PanelTab {
+    val tabs = panelTabs(p)
+    return p.tab?.takeIf { it in tabs } ?: tabs.first()
 }
 
 /**
@@ -104,73 +113,52 @@ internal fun panelLabel(detailsFirst: Boolean, hasDetails: Boolean, hasAchieveme
 internal fun panelOffered(signedIn: Boolean, details: Boolean, dual: Boolean, android: Boolean, info: GameInfo?): Boolean =
     !android && (if (dual) signedIn && hasRaSet(info) else signedIn || details)
 
-/** What a press does on the open panel (UP, DOWN and A; the rest are the controller's own). */
+/** What a press does on the open panel (UP, DOWN, A, L1 and R1; the rest are the controller's own). */
 internal sealed interface PanelPress {
     data object None : PanelPress
     /** The highlight moves to achievement [row]. */
     data class Row(val row: Int) : PanelPress
-    /** The list itself moves a step ([PanelScroll]). */
+    /** The Details tab's text moves a step ([PanelScroll]). */
     data class Scroll(val to: PanelScroll) : PanelPress
     /** The highlighted achievement's details. */
     data object Detail : PanelPress
     /** The RetroAchievements page, from the sign-in prompt. */
     data object SignIn : PanelPress
+    /** The tab row moves to [tab]. */
+    data class Tab(val tab: PanelTab) : PanelPress
 }
 
 /**
- * Whether the panel's details reach past its list's ends: text [above] its top, or [below] its bottom, that the pad
- * scrolls to before it moves the highlight ([panelPress]).
+ * [button] on [p]: L1 / R1 the previous / next tab (no wrap, nothing without a tab row). On the Details tab UP / DOWN
+ * scroll its text, which stops at its ends by itself. On the Achievements tab UP / DOWN move over the rows and A opens
+ * the highlighted one, or signs in from the sign-in prompt (shown only without details). Nothing while an
+ * achievement's details are open: B leaves them first.
  */
-data class PanelBeyond(val above: Boolean, val below: Boolean) {
-    companion object { val NONE = PanelBeyond(above = false, below = false) }
-}
-
-/**
- * Where the details item lies against the list's viewport ([viewportStart] to [viewportEnd]): [offset] and [size] as
- * laid out, or null while it is scrolled out of view, which, leading the list, it only is above the viewport.
- */
-internal fun panelBeyond(offset: Int?, size: Int, viewportStart: Int, viewportEnd: Int): PanelBeyond =
-    if (offset == null) PanelBeyond(above = true, below = false)
-    else PanelBeyond(above = offset < viewportStart, below = offset + size > viewportEnd)
-
-/**
- * [button] on [p] (not showing an achievement's details): UP / DOWN move over the rows, but while the details have
- * more text on the side pressed ([beyond]) they step the list through them first: DOWN from any row, UP from the
- * first, or either with no rows at all. Past what there is, nothing moves. A opens the highlighted
- * achievement, or signs in from the sign-in prompt where it shows ([panelShowsNotice]: not under details).
- */
-internal fun panelPress(p: RaPanel, button: NxButton, beyond: PanelBeyond = PanelBeyond.NONE): PanelPress {
+internal fun panelPress(p: RaPanel, button: NxButton): PanelPress {
     if (p.detail) return PanelPress.None
-    val sections = panelSections(p)
-    val rows = PanelSection.ACHIEVEMENTS in sections
-    val lead = PanelSection.DETAILS in sections
-    val last = (p.visible.size - 1).coerceAtLeast(0)
-    val up = PanelPress.Scroll(PanelScroll.UP)
-    val down = PanelPress.Scroll(PanelScroll.DOWN)
+    val tabs = panelTabs(p)
+    val tab = panelShownTab(p)
+    if (button == NxButton.L1 || button == NxButton.R1) {
+        val to = tabs.getOrNull(tabs.indexOf(tab) + if (button == NxButton.L1) -1 else 1)
+        return if (to == null) PanelPress.None else PanelPress.Tab(to)
+    }
+    if (tab == PanelTab.DETAILS) return when (button) {
+        NxButton.UP -> PanelPress.Scroll(PanelScroll.UP)
+        NxButton.DOWN -> PanelPress.Scroll(PanelScroll.DOWN)
+        else -> PanelPress.None
+    }
+    val last = p.visible.size - 1
     return when (button) {
-        NxButton.UP -> when {
-            !rows -> if (beyond.above) up else PanelPress.None
-            beyond.above && p.row == 0 -> up
-            p.row == 0 && lead -> PanelPress.None
-            else -> PanelPress.Row((p.row - 1).coerceAtLeast(0))
-        }
-        NxButton.DOWN -> when {
-            !rows -> if (beyond.below) down else PanelPress.None
-            beyond.below && lead -> down
-            else -> PanelPress.Row((p.row + 1).coerceAtMost(last))
-        }
+        NxButton.UP -> if (last < 0) PanelPress.None else PanelPress.Row((p.row - 1).coerceIn(0, last))
+        NxButton.DOWN -> if (last < 0) PanelPress.None else PanelPress.Row((p.row + 1).coerceIn(0, last))
         NxButton.A -> when {
-            p.content is RaPanelContent.SignedOut && panelShowsNotice(p) -> PanelPress.SignIn
-            p.visible.isNotEmpty() -> PanelPress.Detail
+            p.content is RaPanelContent.SignedOut -> PanelPress.SignIn
+            last >= 0 -> PanelPress.Detail
             else -> PanelPress.None
         }
         else -> PanelPress.None
     }
 }
 
-/** Whether the pad's next UP or DOWN on [p] scrolls its details rather than moving a row: the panel's "Scroll" hint. */
-internal fun panelScrollHint(p: RaPanel, beyond: PanelBeyond): Boolean =
-    panelPress(p, NxButton.UP, beyond) is PanelPress.Scroll || panelPress(p, NxButton.DOWN, beyond) is PanelPress.Scroll
-
-/** A press on the panel that moves its list by a step rather than a row. */
+/** A press on the Details tab that moves its text by a step. */
 enum class PanelScroll { UP, DOWN }

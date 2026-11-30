@@ -803,7 +803,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             onKidsLock = state::kidsParentPressed.takeIf { s.isTab && kidsOpen }, titleFor = titleFor,
         )
     }
-    RaPanelOverlay(raPanel.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton, scroll = state.raPanelScroll, onBeyond = state::onRaPanelBeyond)
+    RaPanelOverlay(raPanel.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton, onTab = state::selectRaPanelTab, scroll = state.raPanelScroll)
     ArtPanelOverlay(
         artPanel.takeIf { state.screen.value === s }, artLayout.backdrop, artLayout.list,
         onTap = state::artPanelTap, onAnswer = state::artPanelAnswer, onDismiss = state::closeArtPanel,

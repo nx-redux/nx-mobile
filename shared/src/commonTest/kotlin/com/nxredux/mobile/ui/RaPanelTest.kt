@@ -36,25 +36,63 @@ class RaPanelTest {
         assertNull(panelDetails(null).facts)
     }
 
-    @Test
-    fun theDetailsAlwaysLead() {
-        assertEquals(listOf(PanelSection.DETAILS, PanelSection.ACHIEVEMENTS), panelSections(panel(game, details)))
-    }
+    private val detailsTab = PanelTab.DETAILS
+    private val achievementsTab = PanelTab.ACHIEVEMENTS
+    private val both = listOf(PanelTab.DETAILS, PanelTab.ACHIEVEMENTS)
 
     @Test
-    fun withoutAchievementsTheDetailsStandAlone() {
-        for (c in listOf(RaPanelContent.NoData, RaPanelContent.SignedOut, RaPanelContent.Unrecognised("abc"))) {
-            assertEquals(listOf(PanelSection.DETAILS), panelSections(panel(c, details)))
+    fun withASetOnItsWayOrListedBothTabs() {
+        assertEquals(both, panelTabs(panel(game, details)))
+        for (c in listOf(RaPanelContent.Loading, RaPanelContent.Downloading, RaPanelContent.Failed("no connection"))) {
+            assertEquals(both, panelTabs(panel(c, details)), "$c")
         }
-        assertEquals(listOf(PanelSection.DETAILS), panelSections(panel(RaPanelContent.Game("h", emptyList(), emptyMap()), details)))
     }
 
     @Test
-    fun withoutDetailsOnlyTheAchievements() {
-        assertEquals(listOf(PanelSection.ACHIEVEMENTS), panelSections(panel(game, PanelDetails(null, null))))
-        assertEquals(listOf(PanelSection.ACHIEVEMENTS), panelSections(panel(game, null)))
-        assertEquals(emptyList(), panelSections(panel(RaPanelContent.NoData, PanelDetails(null, null))))
-        assertEquals(emptyList(), panelSections(panel(RaPanelContent.NoData, null)))
+    fun nothingToShowUnderAchievementsLeavesTheDetailsAlone() {
+        val none = listOf(
+            RaPanelContent.SignedOut, RaPanelContent.NoData, RaPanelContent.Unrecognised("abc"), RaPanelContent.Unreadable,
+            RaPanelContent.Game("h", emptyList(), emptyMap()),
+        )
+        for (c in none) assertEquals(listOf(PanelTab.DETAILS), panelTabs(panel(c, details)), "$c")
+    }
+
+    @Test
+    fun withoutDetailsTheAchievementsAlone() {
+        val all = listOf(
+            game, RaPanelContent.Loading, RaPanelContent.Downloading, RaPanelContent.Failed("no connection"),
+            RaPanelContent.SignedOut, RaPanelContent.NoData, RaPanelContent.Unrecognised("abc"), RaPanelContent.Unreadable,
+        )
+        for (c in all) {
+            assertEquals(listOf(PanelTab.ACHIEVEMENTS), panelTabs(panel(c, null)), "$c")
+            assertEquals(listOf(PanelTab.ACHIEVEMENTS), panelTabs(panel(c, PanelDetails(null, null))), "$c")
+        }
+    }
+
+    @Test
+    fun twoScreensHaveTheAchievementsAlone() {
+        val stored = info(genre = "Shooter", synopsis = "Ships fly.")
+        assertEquals(listOf(PanelTab.ACHIEVEMENTS), panelTabs(panel(game, panelDetailsShown(stored, dual = true))))
+        assertEquals(both, panelTabs(panel(game, panelDetailsShown(stored, dual = false))))
+    }
+
+    @Test
+    fun gameInfoPicksTheFirstTab() {
+        assertEquals(detailsTab, panelOpeningTab(both, gameInfoDetails = true, kept = null))
+        assertEquals(achievementsTab, panelOpeningTab(both, gameInfoDetails = false, kept = null))
+        // One tab: that one whatever Game info says.
+        assertEquals(detailsTab, panelOpeningTab(listOf(detailsTab), gameInfoDetails = false, kept = null))
+        assertEquals(achievementsTab, panelOpeningTab(listOf(achievementsTab), gameInfoDetails = true, kept = null))
+        assertNull(panelOpeningTab(emptyList(), gameInfoDetails = true, kept = null))
+    }
+
+    @Test
+    fun theNextGameKeepsTheTabWhereItHasIt() {
+        assertEquals(achievementsTab, panelOpeningTab(both, gameInfoDetails = true, kept = achievementsTab))
+        assertEquals(detailsTab, panelOpeningTab(both, gameInfoDetails = false, kept = detailsTab))
+        // Not there: the game's other tab.
+        assertEquals(detailsTab, panelOpeningTab(listOf(detailsTab), gameInfoDetails = false, kept = achievementsTab))
+        assertEquals(achievementsTab, panelOpeningTab(listOf(achievementsTab), gameInfoDetails = true, kept = detailsTab))
     }
 
     @Test
@@ -62,135 +100,79 @@ class RaPanelTest {
         assertEquals("Achievements", panelLabel(detailsFirst = false, hasDetails = true, hasAchievements = true))
         assertEquals("Details", panelLabel(detailsFirst = true, hasDetails = true, hasAchievements = true))
         assertEquals("Details", panelLabel(detailsFirst = false, hasDetails = true, hasAchievements = false))
-        // Details lead only when there are any: the panel opens on the achievements.
         assertEquals("Achievements", panelLabel(detailsFirst = true, hasDetails = false, hasAchievements = true))
-        // No details and no known set (or its set still downloading): the panel opens on its achievements' message.
         assertEquals("Achievements", panelLabel(detailsFirst = true, hasDetails = false, hasAchievements = false))
         assertEquals("Achievements", panelLabel(detailsFirst = false, hasDetails = false, hasAchievements = false))
     }
 
-    @Test
-    fun underDetailsOnlyLoadingDownloadingAndFailedSaySomething() {
-        val states = listOf(
-            RaPanelContent.Loading, RaPanelContent.Downloading, RaPanelContent.Failed("no connection"),
-            RaPanelContent.SignedOut, RaPanelContent.NoData, RaPanelContent.Unrecognised("abc"), RaPanelContent.Unreadable,
-            RaPanelContent.Game("h", emptyList(), emptyMap()),
-        )
-        val withDetails = states.filter { panelShowsNotice(panel(it, details)) }
-        assertEquals(listOf(RaPanelContent.Loading, RaPanelContent.Downloading, RaPanelContent.Failed("no connection")), withDetails)
-        // Without details, every state says what it did before.
-        for (c in states) {
-            assertTrue(panelShowsNotice(panel(c, null)), "$c")
-            assertTrue(panelShowsNotice(panel(c, PanelDetails(null, null))), "$c")
-        }
-        // A list of rows needs no word, with details or without.
-        assertFalse(panelShowsNotice(panel(game, details)))
-        assertFalse(panelShowsNotice(panel(game, null)))
-    }
-
-    @Test
-    fun thePillFollowsRowsUnderAHeader() {
-        // The header (120 px) on screen, scrolled 30 px: row 2 of 50 px rows sits at 120 + 100 - 30.
-        assertEquals(190f, com.nxredux.mobile.ui.nx.nxPillRowTopUnderHeader(2f, firstIndex = 0, firstOffset = 30, pitch = 50, headerPx = 120))
-        // The header gone: the first item shown is row 3 (item 4), 10 px off the top, so row 5 sits two rows under it.
-        assertEquals(90f, com.nxredux.mobile.ui.nx.nxPillRowTopUnderHeader(5f, firstIndex = 4, firstOffset = 10, pitch = 50, headerPx = 0))
-    }
-
-    @Test
-    fun theRowMarginTakesNoMoreOfTheHeaderThanARow() {
-        // Row 0 is item 1 under a 300 px header: the header's foot already shows above it, so nothing scrolls up to its top.
-        val keep = com.nxredux.mobile.ui.nx.nxKeepInViewMargin(
-            selected = 1, margin = 1, count = 5, offsetOf = { i -> if (i in 1..3) 300 + (i - 1) * 50 else null }, itemSize = 50,
-            viewportStart = 0, viewportEnd = 500, lastVisible = 4, rowHeight = 50, first = 1,
-        )
-        assertEquals(com.nxredux.mobile.ui.nx.NxKeepInView.None, keep)
-    }
-
-    @Test
-    fun theXHintNamesThePanel() {
-        val hints = gameListHints(true, achievements = true, netplay = false, canOpen = true, resume = false, openLabel = "Open", jump = false, panelLabel = "Details")
-        assertEquals("Details", hints.first { it.button == NxButton.X }.label)
-    }
-
     private fun rows(n: Int) = RaPanelContent.Game("h", List(n) { game.achievements[0].copy(id = it) }, emptyMap())
 
-    @Test
-    fun aSignsInOnlyWhereThePromptShows() {
-        assertEquals(PanelPress.SignIn, panelPress(panel(RaPanelContent.SignedOut, null), NxButton.A))
-        assertEquals(PanelPress.SignIn, panelPress(panel(RaPanelContent.SignedOut, PanelDetails(null, null)), NxButton.A))
-        // Under details the prompt is hidden: A does nothing.
-        assertEquals(PanelPress.None, panelPress(panel(RaPanelContent.SignedOut, details), NxButton.A))
-        assertEquals(PanelPress.Detail, panelPress(panel(game, details), NxButton.A))
-        assertEquals(PanelPress.None, panelPress(panel(RaPanelContent.NoData, details), NxButton.A))
-    }
-
-    private val above = PanelBeyond(above = true, below = false)
-    private val below = PanelBeyond(above = false, below = true)
+    private fun on(tab: PanelTab, content: RaPanelContent = rows(3), d: PanelDetails? = details) = panel(content, d).copy(tab = tab)
 
     @Test
-    fun upAndDownWithoutRowsScrollTheDetailsUntilTheirEnds() {
-        val alone = panel(RaPanelContent.NoData, details)
-        assertEquals(PanelPress.Scroll(PanelScroll.UP), panelPress(alone, NxButton.UP, above))
-        assertEquals(PanelPress.Scroll(PanelScroll.DOWN), panelPress(alone, NxButton.DOWN, below))
-        assertEquals(PanelPress.None, panelPress(alone, NxButton.UP, below))
-        assertEquals(PanelPress.None, panelPress(alone, NxButton.DOWN, above))
+    fun shouldersStepTheTabsWithoutWrapping() {
+        assertEquals(PanelPress.Tab(achievementsTab), panelPress(on(detailsTab), NxButton.R1))
+        assertEquals(PanelPress.None, panelPress(on(detailsTab), NxButton.L1))
+        assertEquals(PanelPress.Tab(detailsTab), panelPress(on(achievementsTab), NxButton.L1))
+        assertEquals(PanelPress.None, panelPress(on(achievementsTab), NxButton.R1))
     }
 
     @Test
-    fun leadingDetailsStepDownBeforeTheSecondRowTakesTheHighlight() {
-        val lead = panel(rows(3), details)
-        // Opened at the top on row 0, the synopsis running past the bottom: DOWN steps through it.
-        assertEquals(PanelPress.Scroll(PanelScroll.DOWN), panelPress(lead, NxButton.DOWN, below))
-        // Its end in view: DOWN moves the rows as before.
-        assertEquals(PanelPress.Row(1), panelPress(lead, NxButton.DOWN, above))
-        assertEquals(PanelPress.Row(1), panelPress(lead, NxButton.DOWN, PanelBeyond.NONE))
-        assertEquals(PanelPress.Row(2), panelPress(lead.copy(row = 2), NxButton.DOWN))   // no details after: stays
-        // UP from row 0 steps up while there is more above, then stops.
-        assertEquals(PanelPress.Scroll(PanelScroll.UP), panelPress(lead, NxButton.UP, above))
-        assertEquals(PanelPress.None, panelPress(lead, NxButton.UP, PanelBeyond.NONE))
-        // Further down the rows, UP moves the highlight though the details lie above.
-        assertEquals(PanelPress.Row(1), panelPress(lead.copy(row = 2), NxButton.UP, above))
+    fun shouldersDoNothingWithoutATabRowOrOverAnAchievement() {
+        // One tab: details alone, achievements alone.
+        assertEquals(PanelPress.None, panelPress(on(detailsTab, RaPanelContent.NoData), NxButton.R1))
+        assertEquals(PanelPress.None, panelPress(on(achievementsTab, d = null), NxButton.L1))
+        assertEquals(PanelPress.None, panelPress(on(achievementsTab, d = null), NxButton.R1))
+        // An achievement's details open: B goes back first.
+        assertEquals(PanelPress.None, panelPress(on(achievementsTab).copy(detail = true), NxButton.L1))
+        assertEquals(PanelPress.None, panelPress(on(detailsTab).copy(detail = true), NxButton.R1))
     }
 
     @Test
-    fun withoutDetailsTheRowsAlone() {
-        val bare = panel(rows(3), null)
-        assertEquals(PanelPress.Row(0), panelPress(bare, NxButton.UP))
-        assertEquals(PanelPress.Row(2), panelPress(bare.copy(row = 1), NxButton.DOWN))
-        assertEquals(PanelPress.Row(2), panelPress(bare.copy(row = 2), NxButton.DOWN))
-        // An achievement's details open: UP / DOWN and A are the controller's (back with B).
-        assertEquals(PanelPress.None, panelPress(panel(rows(3), details).copy(detail = true), NxButton.DOWN, below))
+    fun upAndDownScrollTheDetailsTab() {
+        for (p in listOf(on(detailsTab), on(detailsTab, RaPanelContent.NoData), on(detailsTab).copy(row = 2))) {
+            assertEquals(PanelPress.Scroll(PanelScroll.UP), panelPress(p, NxButton.UP))
+            assertEquals(PanelPress.Scroll(PanelScroll.DOWN), panelPress(p, NxButton.DOWN))
+        }
     }
 
     @Test
-    fun theDetailsItemAgainstTheViewport() {
-        // Laid out: past the top, past the bottom, or inside.
-        assertEquals(PanelBeyond(above = true, below = true), panelBeyond(offset = -40, size = 600, viewportStart = 0, viewportEnd = 500))
-        assertEquals(PanelBeyond(above = false, below = true), panelBeyond(offset = 0, size = 600, viewportStart = 0, viewportEnd = 500))
-        assertEquals(PanelBeyond.NONE, panelBeyond(offset = 0, size = 400, viewportStart = 0, viewportEnd = 500))
-        // Out of view: scrolled up past the top.
-        assertEquals(above, panelBeyond(offset = null, size = 0, viewportStart = 0, viewportEnd = 500))
+    fun upAndDownMoveTheAchievementsTabsRows() {
+        for (p in listOf(on(achievementsTab), on(achievementsTab, d = null))) {
+            assertEquals(PanelPress.Row(0), panelPress(p, NxButton.UP))
+            assertEquals(PanelPress.Row(1), panelPress(p, NxButton.DOWN))
+            assertEquals(PanelPress.Row(1), panelPress(p.copy(row = 2), NxButton.UP))
+            assertEquals(PanelPress.Row(2), panelPress(p.copy(row = 2), NxButton.DOWN))
+        }
+        // No rows (still loading): nothing to move.
+        assertEquals(PanelPress.None, panelPress(on(achievementsTab, RaPanelContent.Loading), NxButton.DOWN))
+        // An achievement's details open: UP / DOWN are its own.
+        assertEquals(PanelPress.None, panelPress(on(achievementsTab).copy(detail = true), NxButton.DOWN))
     }
 
     @Test
-    fun theScrollHintShowsWheneverThePadWouldScroll() {
-        val lead = panel(rows(3), details)
-        assertTrue(panelScrollHint(lead, below))
-        assertTrue(panelScrollHint(lead, above))
-        assertFalse(panelScrollHint(lead, PanelBeyond.NONE))
-        assertFalse(panelScrollHint(lead.copy(row = 1), above))   // UP moves to row 0 first
-        assertTrue(panelScrollHint(panel(RaPanelContent.NoData, details), below))
-        assertFalse(panelScrollHint(panel(RaPanelContent.NoData, details), PanelBeyond.NONE))
+    fun aOpensAnAchievementOnlyOnItsTab() {
+        assertEquals(PanelPress.Detail, panelPress(on(achievementsTab), NxButton.A))
+        assertEquals(PanelPress.Detail, panelPress(on(achievementsTab, d = null), NxButton.A))
+        assertEquals(PanelPress.None, panelPress(on(detailsTab), NxButton.A))
+        assertEquals(PanelPress.None, panelPress(on(detailsTab, RaPanelContent.NoData), NxButton.A))
+        assertEquals(PanelPress.None, panelPress(on(achievementsTab, RaPanelContent.Downloading), NxButton.A))
     }
 
     @Test
-    fun twoScreensKeepThePanelToAchievements() {
-        val stored = info(genre = "Shooter", synopsis = "Ships fly.")
-        assertNull(panelDetailsShown(stored, dual = true))
-        assertEquals(panelDetails(stored), panelDetailsShown(stored, dual = false))
-        val hasDetails = panelDetailsShown(stored, dual = true)?.isEmpty == false
-        assertEquals("Achievements", panelLabel(detailsFirst = true, hasDetails = hasDetails, hasAchievements = true))
-        assertEquals("Achievements", panelLabel(detailsFirst = false, hasDetails = hasDetails, hasAchievements = false))
+    fun aSignsInFromThePromptWithoutDetails() {
+        assertEquals(PanelPress.SignIn, panelPress(on(achievementsTab, RaPanelContent.SignedOut, d = null), NxButton.A))
+        assertEquals(PanelPress.SignIn, panelPress(on(achievementsTab, RaPanelContent.SignedOut, d = PanelDetails(null, null)), NxButton.A))
+        // With details there is no prompt: the details alone.
+        assertEquals(PanelPress.None, panelPress(on(detailsTab, RaPanelContent.SignedOut), NxButton.A))
+    }
+
+    @Test
+    fun theShownTabIsTheOnlyOneWithoutATabRow() {
+        assertEquals(detailsTab, panelShownTab(on(achievementsTab, RaPanelContent.NoData)))
+        assertEquals(achievementsTab, panelShownTab(on(detailsTab, d = null)))
+        assertEquals(achievementsTab, panelShownTab(on(achievementsTab)))
+        assertEquals(detailsTab, panelShownTab(panel(game, details)))
     }
 
     @Test

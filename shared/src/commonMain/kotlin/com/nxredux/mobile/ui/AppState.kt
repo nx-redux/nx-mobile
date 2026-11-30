@@ -737,12 +737,12 @@ class AppState(
             override fun gameInfo(path: String): GameInfo? = _gameInfo.value[path]
         },
     )
-    /** The achievements panel over a game list; null while closed. */
+    /** The Details panel over a game list; null while closed. */
     val raPanel: StateFlow<RaPanel?> = ra.raPanel
-    /** The open panel's presses that move its column ([RaScreenController.raPanelScroll]). */
+    /** The open panel's presses that scroll its Details tab ([RaScreenController.raPanelScroll]). */
     val raPanelScroll: kotlinx.coroutines.flow.SharedFlow<PanelScroll> = ra.raPanelScroll
-    /** The open panel's view laid its details out again ([RaScreenController.onRaPanelBeyond]). */
-    fun onRaPanelBeyond(beyond: PanelBeyond) = ra.onRaPanelBeyond(beyond)
+    /** A tap on the open panel's tab word ([RaScreenController.selectRaPanelTab]). */
+    fun selectRaPanelTab(tab: PanelTab) = ra.selectRaPanelTab(tab)
     /** The signed-in player's summary beside the RetroAchievements page ([RaScreenController.raProfile]). */
     val raProfile: StateFlow<com.nxredux.mobile.achievements.RaProfile?> = ra.raProfile
     /** The top screen's details and stats pages and the highlighted game's info. Before [init]: its collectors call it. */
