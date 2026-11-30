@@ -5,7 +5,7 @@ import com.nxredux.mobile.options.WiiuOptions.LAYOUT_LANDSCAPE
 import com.nxredux.mobile.options.WiiuOptions.LAYOUT_PORTRAIT
 import com.nxredux.mobile.options.WiiuOptions.LAYOUT_PORTRAIT_CONTROLLER
 import com.nxredux.mobile.layout.ScreenClass
-import com.nxredux.mobile.settings.stepFrom
+import com.nxredux.mobile.layout.isWideWindow
 import com.nxredux.mobile.runner.PadBandRule
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,7 +20,7 @@ class WiiuOptionsTest {
         assertEquals("nx_wiiu_big_screen", BIG_SCREEN)
         assertEquals(listOf(LAYOUT_PORTRAIT, LAYOUT_PORTRAIT_CONTROLLER, LAYOUT_LANDSCAPE, BIG_SCREEN), WiiuOptions.table.map { it.key })
         assertEquals(
-            mapOf(LAYOUT_PORTRAIT to "single", LAYOUT_PORTRAIT_CONTROLLER to "single", LAYOUT_LANDSCAPE to "single", BIG_SCREEN to "bottom"),
+            mapOf(LAYOUT_PORTRAIT to "large", LAYOUT_PORTRAIT_CONTROLLER to "stacked", LAYOUT_LANDSCAPE to "single", BIG_SCREEN to "top"),
             WiiuOptions.table.associate { it.key to it.default },
         )
         val layouts = listOf("large", "stacked", "single", "pip", "side-by-side")
@@ -83,51 +83,55 @@ class WiiuOptionsTest {
         assertFalse(WiiuOptions.appliesTo("NDS"))
     }
 
-    @Test fun the_layout_shown_is_the_pick_else_the_tv_alone() {
-        assertEquals(NdsLayoutChoice.SINGLE, WiiuOptions.layoutShown(emptyMap(), landscape = true, controllerMode = false))
-        assertEquals(NdsLayoutChoice.SINGLE, WiiuOptions.layoutShown(emptyMap(), landscape = false, controllerMode = false))
-        assertEquals(NdsLayoutChoice.SINGLE, WiiuOptions.layoutShown(emptyMap(), landscape = false, controllerMode = true))
-        val picked = mapOf(LAYOUT_PORTRAIT to "pip", LAYOUT_PORTRAIT_CONTROLLER to "single", LAYOUT_LANDSCAPE to "side-by-side")
-        assertEquals(NdsLayoutChoice.SIDE_BY_SIDE, WiiuOptions.layoutShown(picked, landscape = true, controllerMode = false))
-        assertEquals(NdsLayoutChoice.PIP, WiiuOptions.layoutShown(picked, landscape = false, controllerMode = false))
-        assertEquals(NdsLayoutChoice.SINGLE, WiiuOptions.layoutShown(picked, landscape = false, controllerMode = true))
-        assertEquals(NdsLayoutChoice.SINGLE, WiiuOptions.layoutShown(mapOf(LAYOUT_LANDSCAPE to "nonsense"), landscape = true, controllerMode = false))
+    @Test fun the_layout_shown_is_the_pick_else_the_windows_default() {
+        for (wide in listOf(true, false)) {
+            // landscape: the big screen alone where it fills the window, Large screen on a squarer one
+            assertEquals(if (wide) NdsLayoutChoice.SINGLE else NdsLayoutChoice.LARGE, WiiuOptions.layoutShown(emptyMap(), landscape = true, controllerMode = false, wide))
+            assertEquals(NdsLayoutChoice.LARGE, WiiuOptions.layoutShown(emptyMap(), landscape = false, controllerMode = false, wide))
+            assertEquals(NdsLayoutChoice.STACKED, WiiuOptions.layoutShown(emptyMap(), landscape = false, controllerMode = true, wide))
+            val picked = mapOf(LAYOUT_PORTRAIT to "pip", LAYOUT_PORTRAIT_CONTROLLER to "single", LAYOUT_LANDSCAPE to "side-by-side")
+            assertEquals(NdsLayoutChoice.SIDE_BY_SIDE, WiiuOptions.layoutShown(picked, landscape = true, controllerMode = false, wide))
+            assertEquals(NdsLayoutChoice.PIP, WiiuOptions.layoutShown(picked, landscape = false, controllerMode = false, wide))
+            assertEquals(NdsLayoutChoice.SINGLE, WiiuOptions.layoutShown(picked, landscape = false, controllerMode = true, wide))
+        }
+        assertEquals(NdsLayoutChoice.LARGE, WiiuOptions.layoutShown(mapOf(LAYOUT_LANDSCAPE to "nonsense"), landscape = true, controllerMode = false, wide = false))
+    }
+
+    @Test fun a_wide_window_is_16_9_or_longer() {
+        assertTrue(isWideWindow(2340, 1080))    // a regular phone
+        assertTrue(isWideWindow(1080, 2340))    // the class does not change on rotation
+        assertTrue(isWideWindow(1920, 1080))    // a 16:9 handheld
+        assertFalse(isWideWindow(2560, 1600))   // a 16:10 tablet
+        assertFalse(isWideWindow(1280, 960))    // a 4:3 handheld
+        assertFalse(isWideWindow(2184, 1968))   // the Fold's inner screen
+        assertFalse(isWideWindow(0, 0))
     }
 
     @Test fun the_layout_chord_steps_the_row_in_use_from_the_layout_shown() {
-        // from the default Single screen, both ways round the five, in either orientation
-        assertEquals(LAYOUT_LANDSCAPE to "pip", WiiuOptions.cycleLayout(emptyMap(), landscape = true, controllerMode = false, delta = 1))
-        assertEquals(LAYOUT_LANDSCAPE to "stacked", WiiuOptions.cycleLayout(emptyMap(), landscape = true, controllerMode = false, delta = -1))
-        assertEquals(LAYOUT_PORTRAIT to "pip", WiiuOptions.cycleLayout(emptyMap(), landscape = false, controllerMode = false, delta = 1))
-        assertEquals(LAYOUT_PORTRAIT to "stacked", WiiuOptions.cycleLayout(emptyMap(), landscape = false, controllerMode = false, delta = -1))
+        // from the window's default, both ways round the five
+        assertEquals(LAYOUT_LANDSCAPE to "pip", WiiuOptions.cycleLayout(emptyMap(), landscape = true, controllerMode = false, delta = 1, wide = true))
+        assertEquals(LAYOUT_LANDSCAPE to "stacked", WiiuOptions.cycleLayout(emptyMap(), landscape = true, controllerMode = false, delta = -1, wide = true))
+        assertEquals(LAYOUT_LANDSCAPE to "stacked", WiiuOptions.cycleLayout(emptyMap(), landscape = true, controllerMode = false, delta = 1, wide = false))
+        assertEquals(LAYOUT_PORTRAIT to "stacked", WiiuOptions.cycleLayout(emptyMap(), landscape = false, controllerMode = false, delta = 1, wide = true))
+        assertEquals(LAYOUT_PORTRAIT_CONTROLLER to "single", WiiuOptions.cycleLayout(emptyMap(), landscape = false, controllerMode = true, delta = 1, wide = true))
         // portrait with a controller: its own row, from its pick
         val picked = mapOf(LAYOUT_PORTRAIT_CONTROLLER to "side-by-side", LAYOUT_PORTRAIT to "pip")
-        assertEquals(LAYOUT_PORTRAIT_CONTROLLER to "large", WiiuOptions.cycleLayout(picked, landscape = false, controllerMode = true, delta = 1))
-        assertEquals(LAYOUT_PORTRAIT to "side-by-side", WiiuOptions.cycleLayout(picked, landscape = false, controllerMode = false, delta = 1))
+        assertEquals(LAYOUT_PORTRAIT_CONTROLLER to "large", WiiuOptions.cycleLayout(picked, landscape = false, controllerMode = true, delta = 1, wide = true))
+        assertEquals(LAYOUT_PORTRAIT to "side-by-side", WiiuOptions.cycleLayout(picked, landscape = false, controllerMode = false, delta = 1, wide = true))
     }
 
     @Test fun settings_read_the_big_screen() {
-        // until picked: the GamePad on one display (it takes touches), the TV with a second display
-        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(emptyMap()).big)
-        assertEquals(NdsScreen.TOP, WiiuOptions.settings(emptyMap(), secondDisplay = true).big)
-        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(mapOf(BIG_SCREEN to "bottom"), secondDisplay = true).big)
+        // until picked: the TV
+        assertEquals(NdsScreen.TOP, WiiuOptions.settings(emptyMap()).big)
+        assertEquals(NdsScreen.TOP, WiiuOptions.settings(FrontendOptions.fromConfig(emptyMap(), "WIIU")).big)
+        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(mapOf(BIG_SCREEN to "bottom")).big)
         assertEquals(NdsScreen.TOP, WiiuOptions.settings(mapOf(BIG_SCREEN to "top")).big)
         // the DS keys are not the Wii U's
-        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(mapOf(NdsOptions.BIG_SCREEN to "top")).big)
-    }
-
-    @Test fun big_screen_unpicked_is_left_out_so_a_second_display_gets_the_tv() {
-        // as the app resolves a game's values: an unpicked Big Screen is not filled in with the row's default
-        val resolved = FrontendOptions.fromConfig(emptyMap(), "WIIU")
-        assertFalse(BIG_SCREEN in resolved)
-        assertEquals(NdsScreen.BOTTOM, WiiuOptions.settings(resolved).big)
-        assertEquals(NdsScreen.TOP, WiiuOptions.settings(resolved, secondDisplay = true).big)
-        assertEquals("top", FrontendOptions.fromConfig(mapOf(BIG_SCREEN to "top"), "WIIU")[BIG_SCREEN])
+        assertEquals(NdsScreen.TOP, WiiuOptions.settings(mapOf(NdsOptions.BIG_SCREEN to "bottom")).big)
     }
 
     @Test fun swap_flips_the_big_screen() {
-        assertEquals(BIG_SCREEN to "top", WiiuOptions.swapBigScreen(emptyMap()))
-        assertEquals(BIG_SCREEN to "bottom", WiiuOptions.swapBigScreen(emptyMap(), secondDisplay = true))
+        assertEquals(BIG_SCREEN to "bottom", WiiuOptions.swapBigScreen(emptyMap()))
         assertEquals(BIG_SCREEN to "top", WiiuOptions.swapBigScreen(mapOf(BIG_SCREEN to "bottom")))
         assertEquals("GamePad", NdsOptions.valueLabel(BIG_SCREEN, "bottom"))
     }
@@ -161,30 +165,12 @@ class WiiuOptionsTest {
         for (screen in ScreenClass.entries) assertEquals(null, WiiuOptions.skinLayout(picked, landscape = false, screen), "$screen")
     }
 
-    @Test fun the_landscape_default_is_the_tv_alone_with_or_without_a_skin() {
-        // a regular phone with the skin shown: the row's default is what the skin's glass draws
-        val phoneSkin = WiiuOptions.lockedLayoutRows(true, ScreenClass.REGULAR_PHONE)
-        assertTrue(WiiuOptions.skinTakesLandscape(phoneSkin))
-        val row = { skin: Boolean -> WiiuOptions.tableFor(skin).single { it.key == LAYOUT_LANDSCAPE }.default }
+    @Test fun the_landscape_rows_default_follows_the_window() {
+        val row = { wide: Boolean -> WiiuOptions.tableFor(wide).single { it.key == LAYOUT_LANDSCAPE }.default }
+        // a regular phone, where a skin's glass draws the same before a pick
         assertEquals(NdsLayoutChoice.SINGLE.value, row(true))
         assertEquals(WiiuOptions.skinLayout(emptyMap(), landscape = true, ScreenClass.REGULAR_PHONE)?.value, row(true))
-        // and without a skin, on the Fold, on a tablet
-        assertEquals(NdsLayoutChoice.SINGLE.value, row(false))
-        for (locked in listOf(WiiuOptions.lockedLayoutRows(false, ScreenClass.REGULAR_PHONE), WiiuOptions.lockedLayoutRows(true, ScreenClass.STUBBY_PHONE),
-            WiiuOptions.lockedLayoutRows(true, ScreenClass.WIDE_TABLET))) assertFalse(WiiuOptions.skinTakesLandscape(locked), "$locked")
-        assertEquals(NdsLayoutChoice.SINGLE.value, WiiuOptions.table.single { it.key == LAYOUT_LANDSCAPE }.default)
-    }
-
-    @Test fun the_layout_cycle_starts_from_the_layout_drawn() {
-        // unset: from Single screen (as the row and a skin's glass show), with a skin taking the row or not, either way
-        val skin = WiiuOptions.skinTakesLandscape(WiiuOptions.lockedLayoutRows(true, ScreenClass.REGULAR_PHONE))
-        for (delta in listOf(1, -1)) for (skinLandscape in listOf(skin, false))
-            assertEquals(LAYOUT_LANDSCAPE to NdsLayoutChoice.entries.stepFrom(NdsLayoutChoice.SINGLE, delta).value,
-                WiiuOptions.cycleLayout(emptyMap(), landscape = true, controllerMode = false, delta = delta, skinLandscape = skinLandscape))
-        // a pick is the start wherever
-        val picked = mapOf(LAYOUT_LANDSCAPE to NdsLayoutChoice.SINGLE.value)
-        assertEquals(LAYOUT_LANDSCAPE to NdsLayoutChoice.entries.stepFrom(NdsLayoutChoice.SINGLE, 1).value,
-            WiiuOptions.cycleLayout(picked, landscape = true, controllerMode = false, delta = 1, skinLandscape = skin))
+        assertEquals(NdsLayoutChoice.LARGE.value, row(false))
     }
 
     @Test fun a_game_never_given_a_layout_leaves_it_to_the_screen_and_skin() {
@@ -192,9 +178,9 @@ class WiiuOptionsTest {
         for (key in WiiuOptions.LAYOUT_KEYS) assertFalse(key in values, key)
         assertFalse(WiiuOptions.LAYOUT_PORTRAIT in FrontendOptions.defaults("WIIU"))
         assertEquals(NdsLayoutChoice.SINGLE, WiiuOptions.skinLayout(values, landscape = true, ScreenClass.REGULAR_PHONE))
-        assertEquals(NdsLayoutChoice.SINGLE, WiiuOptions.layoutShown(values, landscape = true, controllerMode = false))
-        assertEquals(NdsLayoutChoice.SINGLE, WiiuOptions.layoutShown(values, landscape = false, controllerMode = false))
-        assertEquals(NdsLayoutChoice.SINGLE, WiiuOptions.layoutShown(values, landscape = false, controllerMode = true))
+        assertEquals(NdsLayoutChoice.SINGLE, WiiuOptions.layoutShown(values, landscape = true, controllerMode = false, wide = true))
+        assertEquals(NdsLayoutChoice.LARGE, WiiuOptions.layoutShown(values, landscape = false, controllerMode = false, wide = true))
+        assertEquals(NdsLayoutChoice.STACKED, WiiuOptions.layoutShown(values, landscape = false, controllerMode = true, wide = true))
         val picked = FrontendOptions.fromConfig(mapOf(WiiuOptions.LAYOUT_LANDSCAPE to "single"), "WIIU")
         assertEquals(NdsLayoutChoice.SINGLE, WiiuOptions.skinLayout(picked, landscape = true, ScreenClass.REGULAR_PHONE))
     }

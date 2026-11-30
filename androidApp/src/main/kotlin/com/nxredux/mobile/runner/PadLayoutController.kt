@@ -782,14 +782,14 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
     private var overlayPadLayout = false
 
     /**
-     * The game's top in portrait: below a top camera cutout ([cutoutTop]), except a DS / 3DS screen stack (Large screen,
+     * The game's top in portrait: below a top camera cutout ([cutoutTop]), except a DS / 3DS / Wii U screen stack (Large screen,
      * Stacked) under the overlay pad, which starts at the very top (under the cutout) for the height it needs. A
      * single screen, the other layouts and every other console have the height without it.
      */
     private fun portraitGameTop(): Int = if (overlayPadLayout && dsStackShown()) 0 else cutoutTop
 
     /**
-     * A DS or 3DS game whose portrait layout (no controller: the overlay pad) is a stack of its two screens, filling the
+     * A DS, 3DS or Wii U game whose portrait layout (no controller: the overlay pad) is a stack of its two screens, filling the
      * width (Screen Scaling other than Native: Native's whole-number stack is centred and keeps clear of the cutout).
      */
     private fun dsStackShown(): Boolean {
@@ -801,7 +801,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
                 setOf(NdsLayoutChoice.LARGE, NdsLayoutChoice.STACKED)
             N3dsOptions.appliesTo(tag) -> N3dsOptions.appLayoutFor(host.frontendValues, landscape = false, controllerMode = false, screen) in
                 setOf("large", "stacked")
-            WiiuOptions.appliesTo(tag) -> WiiuOptions.layoutShown(host.frontendValues, landscape = false, controllerMode = false) in
+            WiiuOptions.appliesTo(tag) -> WiiuOptions.layoutShown(host.frontendValues, landscape = false, controllerMode = false, wide = false) in
                 setOf(NdsLayoutChoice.LARGE, NdsLayoutChoice.STACKED)
             else -> false
         }
