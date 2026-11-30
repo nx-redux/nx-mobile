@@ -494,17 +494,17 @@ internal fun GameListFrame(
 
 /**
  * The icons a game list's page holds, at the title's right or, with Page title Off, the page's top right. None without
- * [onHint]. On a device with a touchscreen ([touchscreen]): Recent (unless [recentIcon] is false, as inside Recent
- * itself), Search ([onSearch]), Layout ([onLayout], lit while its dropdown is open, drawn as [layoutGlyph]) and the trophy ([onAchievements], lit
- * while its panel is open, named [achievementsLabel]), whatever the bar shows, then the Kids lock ([onKidsLock]); without one none of these draw (SELECT, Settings → Layouts, START, X
- * and Tools' Lock Kids Mode stand in). Then, touch only ([touch]), the [hints]'
- * own ([HintTouch.Icon], the switcher's trash).
+ * [onHint]. With a touchscreen ([touchscreen]): Recent (unless [recentIcon] is false, as inside Recent itself), Search
+ * ([onSearch]), Layout ([onLayout], lit while its dropdown is open, drawn as [layoutGlyph]) and the trophy
+ * ([onAchievements], lit while its panel is open, named [achievementsLabel]), whatever the bar shows. Without one those
+ * hide: SELECT, START, X and Settings → Layouts stand in. The Kids Parent icon ([onKidsLock]) draws either way, as a
+ * Kids play window's only way to the PIN. Last, touch only ([touch]), the [hints]' own ([HintTouch.Icon], the switcher's trash).
  */
 internal fun gameListTitleIcons(
     chrome: LauncherChrome, hints: List<Hint>, onHint: ((NxButton) -> Unit)?, recentIcon: Boolean, touch: Boolean,
     touchscreen: Boolean = false, onSearch: (() -> Unit)? = null, onLayout: (() -> Unit)? = null, layoutOpen: Boolean = false,
     onAchievements: (() -> Unit)? = null, achievementsOpen: Boolean = false,
-    onKidsLock: (() -> Unit)? = null,   // the Games tab in a Kids play window: the main menu's lock, after the rest
+    onKidsLock: (() -> Unit)? = null,   // the Games tab in a Kids play window: the Parent icon, after the rest
     layoutGlyph: LayoutGlyphSpec? = null,
     achievementsLabel: String = gameInfoLabel(true),   // the trophy's name, as X's hint names the panel
 ): List<TopIconAction> {
@@ -515,8 +515,7 @@ internal fun gameListTitleIcons(
         onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
         onAchievements?.let { add(TopIconAction(Res.drawable.menu_icon_achievements, achievementsLabel, lit = achievementsOpen, onClick = it)) }
     } else emptyList()
-    // Tools' Lock Kids Mode is the pad's way to the lock.
-    val lock = if (touchscreen) onKidsLock?.let { listOf(TopIconAction(Res.drawable.menu_icon_lock, "Parent", onClick = it)) }.orEmpty() else emptyList()
+    val lock = onKidsLock?.let { listOf(TopIconAction(Res.drawable.menu_icon_lock, "Parent", onClick = it)) }.orEmpty()
     return launcher + lock + if (touch) hints.touchIcons(onHint) else emptyList()
 }
 

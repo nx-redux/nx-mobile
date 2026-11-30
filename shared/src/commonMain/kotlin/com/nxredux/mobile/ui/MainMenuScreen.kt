@@ -158,7 +158,11 @@ fun MainMenuScreen(
         // still get the band: here, behind a List's rows as the tab row's is, so its reach never dims the first row; over
         // the other styles' pages (below).
         val layoutIcon = onLayout.takeIf { LocalHasTouchscreen.current }
-        val topIcons = if (chrome.tabRow || !LocalHasTouchscreen.current) emptyList() else launcherTopActions(onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph)
+        val touchscreen = LocalHasTouchscreen.current
+        // Without a touchscreen only the Kids Parent icon draws: a play window has no other way to the PIN.
+        val topIcons = if (chrome.tabRow) emptyList()
+            else if (touchscreen) launcherTopActions(onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph)
+            else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
         val iconsWidth = topIcons.size * MENU_TAB_ROW_HEIGHT.value
         val topCut = rememberNxListTopCut()
         val iconBand = topIcons.isNotEmpty() && !(home && style != MenuStyle.LIST)
