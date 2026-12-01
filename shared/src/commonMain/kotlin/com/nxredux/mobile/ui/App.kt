@@ -853,8 +853,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             onLongPress = { state.openContextMenu(it) }, modifier = swipe,
             showTag = s.source == ListSource.Hidden || s.source is ListSource.Search || s.source == ListSource.AllGames,   // a search, and every game, mix consoles
             emptyText = if (s.source is ListSource.Search || s.source is ListSource.Filtered) "No results" else null,
-            // A horizontal Carousel both its stats and its details, each in its own place ([gameListInfo]).
-            info = { gameListInfo(style, orientation, listInfo, now, current()?.game, meta()) },
+            // The selected game's info as Layouts → Game info picks it: the captions and the List's band.
+            info = { gameInfoFor(listInfo, now, current()?.game, full = true, meta()) },
             // The header's one line picks from both kinds, so Game info's choice falls back to the other kind.
             headerInfo = { current()?.game?.let { g -> gameListHeaderLine(gameInfoApart(listInfo, now, g, meta()), achievements = !metaAlways) }.orEmpty() },
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, tileInfo = remember(s.entries, listInfo, now) { entryTileInfo(s.entries, listInfo, now) }, layoutKey = s.source,

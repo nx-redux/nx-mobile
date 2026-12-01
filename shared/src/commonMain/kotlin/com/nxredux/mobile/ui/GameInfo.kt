@@ -5,8 +5,6 @@ import com.nxredux.mobile.gametime.GameTimeFormat
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.scraper.StoredGameInfo
-import com.nxredux.mobile.settings.MenuOrientation
-import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.ui.nx.carouselGameLines
 
 /** What the menu shows under a selected game: last played and total time (game time), and RetroAchievements progress. */
@@ -203,22 +201,13 @@ internal fun entryTileInfo(entries: List<Listed>, gameInfo: Map<String, GameInfo
     { i -> gameInfoFor(gameInfo, now, entries.getOrNull(i)?.game, full = false) }
 
 /**
- * [game]'s full info where its details have a place of their own (a game list's horizontal Carousel: the time and
- * achievements in the picture, the details under the name, [carouselGameLines]): both, whatever Layouts → Game info
- * says ([GameMeta.always] trades one for the other only where they share a place). Extra info off ([meta] not shown):
- * no details.
+ * [game]'s stats (the time, the achievements: [carouselGameLines]' picture half) and its details (the genre,
+ * "<year> · <publisher>": its other half), both whatever Layouts → Game info says, for a game list header's line to
+ * pick from ([com.nxredux.mobile.ui.gameListHeaderLine]), falling back to the kind Game info did not pick. Extra info
+ * off ([meta] not shown): no details.
  */
 internal fun gameInfoApart(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta): List<InfoLine> {
     val stats = carouselGameLines(gameInfoFor(gameInfo, now, game, full = true, meta.copy(always = false))).picture
     val details = if (!meta.shown) emptyList() else carouselGameLines(gameInfoFor(gameInfo, now, game, full = true, meta.copy(always = true))).underTitle
     return stats + details
 }
-
-/**
- * A game list's selected [game]'s info in [style] and [orientation]: where its stats and details have places of their
- * own (a Grid: the header's line, [gameListHeaderLine]) both, whatever Layouts → Game info
- * says ([gameInfoApart]); elsewhere (including Carousel) as Game info says ([gameInfoFor]).
- */
-internal fun gameListInfo(style: MenuStyle, orientation: MenuOrientation, gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta): List<InfoLine> =
-    if (style == MenuStyle.GRID) gameInfoApart(gameInfo, now, game, meta)
-    else gameInfoFor(gameInfo, now, game, full = true, meta)

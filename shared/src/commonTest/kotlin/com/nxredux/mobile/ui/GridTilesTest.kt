@@ -6,8 +6,6 @@ import com.nxredux.mobile.library.path
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.StoredGameInfo
-import com.nxredux.mobile.settings.MenuOrientation
-import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.ui.nx.consolePad
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -266,8 +264,8 @@ class GridTilesTest {
         assertEquals(emptyList(), entryTileInfo(listOf(zelda), emptyMap(), now)(0))   // Extra info off
     }
 
-    // Layouts → Game info preferring achievements: where the details have their own place (a horizontal Carousel's
-    // caption) they show for a game with achievements too; the achievements keep theirs.
+    // Layouts → Game info preferring achievements: for the game list header's line to fall back on ([gameInfoApart]),
+    // the details stay beside the achievements; every other place keeps the setting.
     @Test fun gameInfoDoesNotHideDetailsThatHaveTheirOwnPlace() {
         val zelda = listed("Zelda")
         val now = 10 * 86_400_000L
@@ -312,7 +310,7 @@ class GridTilesTest {
         for (always in listOf(false, true)) {
             val meta = GameMeta(stored, always = always, shown = true)
             fun header(i: Int) =
-                gameListHeaderLine(gameListInfo(MenuStyle.GRID, MenuOrientation.HORIZONTAL, info, now, games[i].game, meta), achievements = !always).map { it.kind }
+                gameListHeaderLine(gameInfoApart(info, now, games[i].game, meta), achievements = !always).map { it.kind }
             assertEquals(listOf(InfoKind.TIME), header(0), "always=$always")
             assertEquals(details, header(1), "always=$always")   // never played: its details either way, it has no set
             assertEquals(listOf(InfoKind.TIME), header(2), "always=$always")
@@ -325,12 +323,6 @@ class GridTilesTest {
         assertEquals(emptyList(), tile(3, topStats = false))
         // Extra info off: nothing in the tile.
         for (topStats in listOf(false, true)) assertEquals(emptyList(), gridTileInfo(topStats, entryTileInfo(games, emptyMap(), now))(2))
-        // Every non-Grid style follows Layouts → Game info (both horizontal and vertical Carousel included).
-        val meta = GameMeta(stored, always = true, shown = true)
-        for (style in listOf(MenuStyle.CAROUSEL, MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.BACKDROP)) {
-            assertEquals(gameInfoFor(info, now, both.game, full = true, meta), gameListInfo(style, MenuOrientation.HORIZONTAL, info, now, both.game, meta))
-        }
-        assertEquals(gameInfoFor(info, now, both.game, full = true, meta), gameListInfo(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, info, now, both.game, meta))
     }
 
     // The header's line from what a game list holds ([gameInfoApart]): both kinds whatever Game info says, so a game
