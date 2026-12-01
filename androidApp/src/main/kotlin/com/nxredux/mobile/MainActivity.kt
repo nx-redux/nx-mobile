@@ -54,6 +54,7 @@ import com.nxredux.mobile.runner.PostureTracker
 import com.nxredux.mobile.runner.windowShape
 import com.nxredux.mobile.ui.nx.LocalPosture
 import com.nxredux.mobile.ui.nx.LocalSkinPacks
+import com.nxredux.mobile.ui.nx.SkinPackSlot
 import com.nxredux.mobile.ui.nx.SkinPackSource
 import com.nxredux.mobile.runner.PadSkinPack
 import com.nxredux.mobile.ui.nx.LocalRestingBars
@@ -176,9 +177,9 @@ class MainActivity : ComponentActivity(), FolderPicker {
     // The top refresh rate while buttons (or, on Android 11-14, a finger) drive the menu; FrameRateBoost has the why.
     private val frameRateBoost by lazy { FrameRateBoost(this) }
 
-    /** The pad skin packs the menu draws (Pad theme NX Carbon), read from the assets once each. */
-    private val menuSkinPacks = HashMap<String, SkinPackSource?>()
-    private fun menuSkinPack(id: String): SkinPackSource? = menuSkinPacks.getOrPut(id) { PadSkinPack.builtIn(this, id)?.toSource() }
+    /** The pad skin pack the menu draws (Appearance → Pad skin), read from the assets; another pack replaces it. */
+    private val menuSkinPacks = SkinPackSlot { id -> PadSkinPack.builtIn(this, id)?.toSource() }
+    private fun menuSkinPack(id: String): SkinPackSource? = menuSkinPacks[id]
 
     /** Every pad event (keys, the hat and stick, the on-screen pad) on its way to the router. */
     private fun pad(event: PadEvent) {

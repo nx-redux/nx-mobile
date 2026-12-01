@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
@@ -162,6 +163,11 @@ fun HandheldShell(
                     }
                 }
             } else null
+            // The pack keeps only what this window draws: after a rotation or a fold the other board goes once the change is
+            // composed (until then the frame on screen still holds it). The pad hidden (a controller, Pad skin Off) keeps
+            // the last board, so showing it again draws at once rather than decoding on the main thread.
+            val drawn = skinPlaced?.first?.spec?.let { setOfNotNull(it.image, it.parts) }
+            SideEffect { if (drawn != null) skin?.keepOnly(drawn) }
             val twoUp = skinPlaced?.first?.glasses?.any { it.id == TOP_GLASS } == true && top != null
             val report by rememberUpdatedState(onTwoScreens)
             DisposableEffect(twoUp) {

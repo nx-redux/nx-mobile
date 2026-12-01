@@ -54,11 +54,54 @@ import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** A pad skin pack the menu can draw: its [manifest] and its pictures by file name, each decoded once ([load]: null if unreadable). */
-class SkinPackSource(val manifest: SkinPackManifest, private val load: (String) -> ImageBitmap?) {
-    private val pictures = HashMap<String, ImageBitmap?>()
-    fun picture(name: String): ImageBitmap? = pictures.getOrPut(name) { load(name) }
+/**
+ * A pad skin pack the menu can draw: its [manifest] and its pictures by file name ([load]: null if unreadable), each
+ * decoded once while kept. [keepOnly] keeps the pictures one window draws: a rotation or a fold lets the other board go.
+ */
+class SkinPackSource(val manifest: SkinPackManifest, load: (String) -> ImageBitmap?) {
+    private val pictures = SkinPictures(load)
+    fun picture(name: String): ImageBitmap? = pictures[name]
+    fun keepOnly(names: Set<String>) = pictures.keepOnly(names)
 }
+
+/**
+ * Pictures by name, each [load]ed once while kept (an unreadable one, null, too). Dropping one only lets go of the
+ * reference: a skin still drawing it keeps it until it draws another. Main thread only.
+ */
+internal class SkinPictures<P : Any>(private val load: (String) -> P?) {
+    private val kept = HashMap<String, P?>()
+
+    operator fun get(name: String): P? = if (name in kept) kept[name] else load(name).also { kept[name] = it }
+
+    fun keepOnly(names: Set<String>) {
+        kept.keys.retainAll(names)
+    }
+}
+
+/**
+ * The one pad skin pack the menu keeps, by id, [build] the first time it is asked for (an unreadable one, null, too):
+ * asking for another lets the kept one go, so stepping through Appearance → Pad skin holds a single pack, the one
+ * shown. Main thread only.
+ */
+class SkinPackSlot<T : Any>(private val build: (String) -> T?) {
+    private var id: String? = null
+    private var pack: T? = null
+
+    operator fun get(id: String): T? {
+        if (id != this.id) {
+            pack = build(id)
+            this.id = id
+        }
+        return pack
+    }
+}
+
+/** The most one pad skin picture may decode to: above the largest board a pack draws (22.4 MB), so a pack's oversized picture is refused, not decoded. */
+const val SKIN_PICTURE_MAX_BYTES = 32L shl 20
+
+/** Whether a [width] x [height] px picture (ARGB, 4 bytes a px) may be decoded; a size the header could not give never may. */
+fun skinPictureFits(width: Int, height: Int, maxBytes: Long = SKIN_PICTURE_MAX_BYTES): Boolean =
+    width > 0 && height > 0 && width <= maxBytes / 4 / height
 
 /** The platform's pad skin packs by id ([com.nxredux.mobile.settings.PadTheme.skin]); null where there are none. */
 val LocalSkinPacks = staticCompositionLocalOf<(String) -> SkinPackSource?> { { null } }

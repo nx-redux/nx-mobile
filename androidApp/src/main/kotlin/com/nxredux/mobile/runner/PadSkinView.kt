@@ -40,6 +40,7 @@ import com.nxredux.mobile.ui.nx.keypadKeyAt
 import com.nxredux.mobile.ui.nx.keypadKeys
 import com.nxredux.mobile.ui.nx.markInk
 import com.nxredux.mobile.ui.nx.SkinPackSource
+import com.nxredux.mobile.ui.nx.skinPictureFits
 import com.nxredux.mobile.ui.nx.SkinGlassPass
 import com.nxredux.mobile.ui.nx.SkinPadTouch
 import com.nxredux.mobile.ui.nx.SkinPressShape
@@ -69,8 +70,18 @@ internal class PadSkinPack(val manifest: SkinPackManifest, private val open: (St
             .onFailure { NxLog.w(TAG, "skin ${manifest.id}: can't read $name: ${it.message}") }.getOrNull()
     }
 
-    /** This pack for the menu's Compose skin ([SkinPackSource]), the same pictures. */
-    fun toSource(): SkinPackSource = SkinPackSource(manifest) { picture(it)?.asImageBitmap() }
+    /**
+     * This pack for the menu's Compose skin ([SkinPackSource]). Its pictures are decoded apart from [picture]'s, which
+     * keeps every one it decodes, so the menu holds only what it draws; one too large ([skinPictureFits]) reads as missing.
+     */
+    fun toSource(): SkinPackSource = SkinPackSource(manifest) { menuPicture(it)?.asImageBitmap() }
+
+    private fun menuPicture(name: String): Bitmap? = runCatching {
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open(name).use { BitmapFactory.decodeStream(it, null, size) }
+        check(skinPictureFits(size.outWidth, size.outHeight)) { "${size.outWidth}x${size.outHeight} px is past the cap" }
+        open(name).use { BitmapFactory.decodeStream(it) }
+    }.onFailure { NxLog.w(TAG, "skin ${manifest.id}: can't read $name: ${it.message}") }.getOrNull()
 
     companion object {
         private const val TAG = "PadSkin"
