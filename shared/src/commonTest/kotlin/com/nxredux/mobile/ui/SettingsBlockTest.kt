@@ -125,29 +125,4 @@ class SettingsBlockTest {
         assertEquals("Settings", settingsBlockLine("Settings", null))
         assertEquals("", settingsBlockLine(null, ""))
     }
-
-    // A word page's hints in one pane: beside the last word when they fit, else a row of their own; none takes no row.
-    @Test fun wordsHintsFit() {
-        // 100 + 24 + 200 = 324 within 360 - 30
-        assertEquals(WordsHintsPlace.BESIDE, wordsHintsPlace(true, hintsWidth = 200, wordEnd = 100, gap = 24, rowWidth = 360, barEnd = 30, scrolls = false))
-    }
-
-    @Test fun wordsHintsAtTheLimit() {
-        assertEquals(WordsHintsPlace.BESIDE, wordsHintsPlace(true, hintsWidth = 206, wordEnd = 100, gap = 24, rowWidth = 360, barEnd = 30, scrolls = false))
-        assertEquals(WordsHintsPlace.ROW, wordsHintsPlace(true, hintsWidth = 207, wordEnd = 100, gap = 24, rowWidth = 360, barEnd = 30, scrolls = false))
-    }
-
-    @Test fun wordsHintsDoNotFit() {
-        assertEquals(WordsHintsPlace.ROW, wordsHintsPlace(true, hintsWidth = 120, wordEnd = 260, gap = 24, rowWidth = 360, barEnd = 30, scrolls = false))
-    }
-
-    // Words that scroll could slide under hints beside the last one.
-    @Test fun wordsHintsScrolling() {
-        assertEquals(WordsHintsPlace.ROW, wordsHintsPlace(true, hintsWidth = 60, wordEnd = 100, gap = 24, rowWidth = 360, barEnd = 30, scrolls = true))
-    }
-
-    @Test fun wordsHintsNone() {
-        assertEquals(WordsHintsPlace.NONE, wordsHintsPlace(false, hintsWidth = 60, wordEnd = 100, gap = 24, rowWidth = 360, barEnd = 30, scrolls = false))
-        assertEquals(WordsHintsPlace.NONE, wordsHintsPlace(true, hintsWidth = 0, wordEnd = 100, gap = 24, rowWidth = 360, barEnd = 30, scrolls = true))
-    }
 }

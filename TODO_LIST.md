@@ -49,10 +49,7 @@ under the Search keyboard; Home's Grid ending level with the Games Grid; the Tit
 - [ ] Settings' section words rest on the bottom line (16 dp up) with hints shown and hidden, the root's hints
   beside them; under a pad skin; a short screen where the words scroll; the narrow form with its bar under the words.
 - [ ] RetroAchievements' words rest on the same line beside the profile (its hints at the profile's foot) and as the
-  dimmed left pane beside a level, with hints shown and hidden.
-- [ ] One pane (upright handheld, a phone in a pad skin, Cheats & Patches, Device Sync): the hints on the last word's
-  line at the right when they fit, no band under the words; a large Text size or long last word falls back to the row;
-  a skin's small screen where the words scroll keeps the row (watch for a one-frame jump as it opens).
+  dimmed left pane beside a level, with hints shown and hidden; the narrow page keeps its bar under the words.
 - [ ] Settings narrow form; the narrow Layouts group and Android games picker still fill their height.
 - [ ] Minimal: a cut title slides when selected, its tag still shown; no jump as the slide starts; its edges at the
   standard fade.
