@@ -26,4 +26,14 @@ class ColourRolesTest {
         assertEquals(Color(0xE6000000), c.scrimSwitcher)
         assertEquals(Color(0xD9000000), c.scrimBackdrop)
     }
+
+    // A genre tag is solid: the ink's fill, a black outline and word, on every accent.
+    @Test fun theGenreTagIsTheInkWithBlack() {
+        for (preset in com.nxredux.mobile.settings.AccentPreset.entries) {
+            val c = nxColorsFor(preset)
+            assertEquals(Color(0xFFD8D8D8), c.tagFill)
+            assertEquals(Color(0xFF000000), c.tagInk)
+        }
+        assertEquals(Color.Red, NxColors(main = Color.Red).tagFill)
+    }
 }

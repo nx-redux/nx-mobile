@@ -125,8 +125,24 @@ private fun pillEm(measurer: TextMeasurer, density: Density, font: FontFamily, w
     return w / with(density) { GENRE_MEASURE.toPx() } * text + 2 * pad
 }
 
-/** [genre] as an outlined pill, inline in the info text: sized in em ([widthEm]), so it follows the line's font size. */
-private fun genrePill(genre: String, widthEm: Float, tint: Color, font: FontFamily) = pill(genre, widthEm, GENRE_TEXT, GENRE_HEIGHT, tint, font)
+/** A genre tag's colours ([genreTagColors]): its [fill], its [outline] and its [word]. */
+internal data class GenreTagColors(val fill: Color, val outline: Color, val word: Color)
+
+/**
+ * A genre tag's colours in a line drawn in [tint]: solid ([NxColors.tagFill], its outline and word [NxColors.tagInk])
+ * whatever the line's grey or accent, at the line's own alpha, so a line drawn see-through (an unselected Grid tile's)
+ * fades its tag with it.
+ */
+internal fun genreTagColors(colors: NxColors, tint: Color): GenreTagColors {
+    val a = tint.alpha
+    if (a >= 1f) return GenreTagColors(colors.tagFill, colors.tagInk, colors.tagInk)
+    // role: a genre tag fading with its see-through line
+    return GenreTagColors(colors.tagFill.copy(alpha = colors.tagFill.alpha * a), colors.tagInk.copy(alpha = colors.tagInk.alpha * a), colors.tagInk.copy(alpha = colors.tagInk.alpha * a))
+}
+
+/** [genre] as a solid tag, inline in the info text: sized in em ([widthEm]), so it follows the line's font size. */
+private fun genrePill(genre: String, widthEm: Float, tag: GenreTagColors, font: FontFamily) =
+    pill(genre, widthEm, GENRE_TEXT, GENRE_HEIGHT, tag.word, font, outline = tag.outline, fill = tag.fill)
 
 // A caption name's badge ([com.nxredux.mobile.library.GameEntry.badge]) against the name's font size (em): smaller than a genre pill against its
 // line, so it reads as a mark on the name rather than a second word.
@@ -190,10 +206,19 @@ internal fun ellipsizedToFit(text: String, most: Int, fits: (String) -> Boolean)
     return text.take(lo).trimEnd() + "\u2026"
 }
 
-/** [word] as an outlined pill, inline in a text: [widthEm] by [heightEm] of its font size, the word at [textEm]. */
-private fun pill(word: String, widthEm: Float, textEm: Float, heightEm: Float, tint: Color, font: FontFamily) =
+/**
+ * [word] as a pill, inline in a text: [widthEm] by [heightEm] of its font size, the word at [textEm] in [tint], ringed
+ * in [outline] (by default a little under the word) over [fill] (none: outlined only).
+ */
+private fun pill(
+    word: String, widthEm: Float, textEm: Float, heightEm: Float, tint: Color, font: FontFamily,
+    outline: Color = tint.copy(alpha = 0.7f),   // role: the pill's outline, a little under the text
+    fill: Color? = null,
+) =
     InlineTextContent(Placeholder(widthEm.em, heightEm.em, PlaceholderVerticalAlign.TextCenter)) {
-        BoxWithConstraints(Modifier.fillMaxSize().border(1.dp, tint.copy(alpha = 0.7f), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {   // role: the pill's outline, a little under the text
+        val shape = RoundedCornerShape(50)
+        val ground = if (fill != null) Modifier.background(fill, shape) else Modifier
+        BoxWithConstraints(Modifier.fillMaxSize().then(ground).border(1.dp, outline, shape), contentAlignment = Alignment.Center) {
             val size = with(LocalDensity.current) { (maxHeight * (textEm / heightEm)).toSp() }
             // On its natural line box, which may be taller than the pill: the font's capitals sit at that box's middle, so
             // centring the box centres the word; a line squeezed to the pill's height would sit low.
@@ -241,7 +266,7 @@ internal class InfoText(val text: AnnotatedString, val inlineContent: Map<String
 /**
  * The info [lines] (gameInfoLines' segments in order) joined by [separator], the achievement segment led by the
  * trophy ([icon], [tint]) and the 6 dp after it, inline, the next goal in the line's own colour, as the rest: the title
- * above stays the brightest text ([infoAnnotatedString]), a genre as outlined pills ([genrePill]). One builder for the List's band, the switcher's, the Grid's
+ * above stays the brightest text ([infoAnnotatedString]), a genre as solid tags ([genrePill]). One builder for the List's band, the switcher's, the Grid's
  * selected tile and the Carousel and Backdrop captions.
  */
 @Composable
@@ -260,8 +285,9 @@ internal fun infoText(lines: List<InfoLine>, tint: Color, icon: Dp = ICON, separ
     val font = LocalNxFont.current
     val measurer = rememberTextMeasurer()
     val genres = remember(lines) { lines.filter { it.kind == InfoKind.GENRE }.flatMap { genreParts(it.text) } }
-    val pills = remember(genres, tint, font, density) {
-        genres.associate { g -> genreId(g) to genrePill(g, genrePillEm(measurer, density, font, g), tint, font) }
+    val tag = genreTagColors(LocalNxColors.current, tint)
+    val pills = remember(genres, tag, font, density) {
+        genres.associate { g -> genreId(g) to genrePill(g, genrePillEm(measurer, density, font, g), tag, font) }
     }
     return remember(lines, inline, pills, separator) { InfoText(infoAnnotatedString(lines, separator), inline + pills) }
 }

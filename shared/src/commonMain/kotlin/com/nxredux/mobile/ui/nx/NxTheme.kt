@@ -71,6 +71,10 @@ data class NxColors(
     val inkOpen: Color = main.copy(alpha = 0.55f)
     /** List Home's unselected names: the [main] ink at 70%. */
     val inkName: Color = main.copy(alpha = 0.70f)
+    /** A genre tag's solid fill: the [main] ink, whatever the accent, so the tag reads as a label, not as text. */
+    val tagFill: Color = main
+    /** A genre tag's outline and word on its [tagFill]: black, as text on the ink. */
+    val tagInk: Color = Color(0xFF000000)
     /** An unlit tag pill (Continue) and the unlit plate behind a word: the [main] ink at 14%. */
     val inkFaint: Color = main.copy(alpha = 0.14f)
     /**
