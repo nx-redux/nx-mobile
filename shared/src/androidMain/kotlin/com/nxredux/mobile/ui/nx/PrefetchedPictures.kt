@@ -9,9 +9,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  * A [SkinPictureStore] whose prefetched pictures [decode] on [background] (one thread, low priority: the menu's frames
  * come first). Each name has one decode, run by whichever comes first, the frame asking or the background turn: a
  * frame asking for a picture the background is decoding waits for that decode rather than starting its own, and one
- * asking before its turn decodes it there, the turn then doing nothing. Every picture decoded is kept.
+ * asking before its turn decodes it there, the turn then doing nothing. Every picture decoded is kept. While a frame
+ * waits on a background decode, [urgency] lifts the background thread to the frame's priority: a low-priority thread
+ * on a small core could otherwise take longer than decoding on the main thread would.
  */
-class PrefetchedPictures<P : Any>(private val decode: (String) -> P?, private val background: Executor) : SkinPictureStore<P> {
+class PrefetchedPictures<P : Any>(
+    private val decode: (String) -> P?,
+    private val background: Executor,
+    private val urgency: DecodeUrgency = DecodeUrgency.None,
+) : SkinPictureStore<P> {
     private class Decode<P : Any>(private val name: String, private val decode: (String) -> P?) {
         private val claimed = AtomicBoolean(false)
         private val done = CountDownLatch(1)
@@ -27,6 +33,8 @@ class PrefetchedPictures<P : Any>(private val decode: (String) -> P?, private va
         /** Takes it from the background turn before it starts: true when it had not. */
         fun cancel(): Boolean = claimed.compareAndSet(false, true).also { if (it) done.countDown() }
 
+        val finished: Boolean get() = done.count == 0L
+
         fun await(): P? { done.await(); return result }
     }
 
@@ -36,8 +44,13 @@ class PrefetchedPictures<P : Any>(private val decode: (String) -> P?, private va
 
     override fun picture(name: String): P? {
         val task = kept.getOrPut(name) { Decode(name, decode) }
-        task.run()
-        return task.await()
+        if (task.run() || task.finished) return task.await()
+        urgency.raise()
+        try {
+            return task.await()
+        } finally {
+            urgency.lower()
+        }
     }
 
     override fun prefetch(names: Set<String>) {
@@ -72,5 +85,16 @@ class PrefetchedPictures<P : Any>(private val decode: (String) -> P?, private va
     /** Drops the queued decodes of the names [drop] picks that have not started; the loaded and running ones stay. */
     private fun dropUnstarted(drop: (String) -> Boolean) {
         kept.entries.removeAll { (name, task) -> drop(name) && task.cancel() }
+    }
+}
+
+/** Lifts the background decoding thread while a frame waits on it ([raise]) and puts it back afterwards ([lower]). */
+interface DecodeUrgency {
+    fun raise()
+    fun lower()
+
+    object None : DecodeUrgency {
+        override fun raise() = Unit
+        override fun lower() = Unit
     }
 }

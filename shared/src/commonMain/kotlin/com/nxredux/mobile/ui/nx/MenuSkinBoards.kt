@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.layout.LayoutConstants
 import com.nxredux.mobile.skin.SkinChoice
 import com.nxredux.mobile.skin.SkinFamily
 import com.nxredux.mobile.skin.SkinPackManifest
@@ -18,14 +19,34 @@ enum class MenuSkinDevice {
 /**
  * The device from its hinge ([canHalfFold]: the hinge angle sensor, which an external display or a presentation never
  * adds), whether the window has a fold in it ([foldInWindow], the window manager's folding feature; null until it has
- * reported) and whether the window is tablet-class ([tabletWindow]). A fold in a phone-class window is a flip's main
- * screen; a fold in a tablet-class window, or a foldable's window with none (its cover), is a book's. Null: not known yet.
+ * reported), whether the window is tablet-class ([tabletWindow]) and its [windowW] x [windowH] px. A fold in a
+ * phone-class window is a flip's main screen, in a tablet-class one a book's inner screen. A window with no fold is a
+ * book's when tablet-class or as tall as a phone (a book's cover screen), a flip's when shorter (its near-square cover
+ * screen, or split screen on one side of its hinge). Null: not known yet.
  */
-fun menuSkinDevice(canHalfFold: Boolean, foldInWindow: Boolean?, tabletWindow: Boolean): MenuSkinDevice? = when {
+fun menuSkinDevice(canHalfFold: Boolean, foldInWindow: Boolean?, tabletWindow: Boolean, windowW: Int, windowH: Int): MenuSkinDevice? = when {
     !canHalfFold -> MenuSkinDevice.ONE_SCREEN
     foldInWindow == null -> null
-    foldInWindow && !tabletWindow -> MenuSkinDevice.FLIP
-    else -> MenuSkinDevice.BOOK
+    foldInWindow -> if (tabletWindow) MenuSkinDevice.BOOK else MenuSkinDevice.FLIP
+    tabletWindow -> MenuSkinDevice.BOOK
+    minOf(windowW, windowH) > 0 && maxOf(windowW, windowH).toFloat() / minOf(windowW, windowH) >= LayoutConstants.STUBBY_PHONE_RATIO -> MenuSkinDevice.BOOK
+    else -> MenuSkinDevice.FLIP
+}
+
+/** What a menu shell does with its pack's queue of boards to decode ahead ([menuSkinPrefetch]). */
+enum class MenuSkinPrefetch {
+    /** Queue the device's boards. */
+    LOAD,
+    /** Drop what is queued: the pad is not shown. */
+    STOP,
+    /** Neither: a shell that does not know its device (another display's, or before the fold has reported) shares the pack with one that may. */
+    LEAVE,
+}
+
+fun menuSkinPrefetch(shown: Boolean, device: MenuSkinDevice?): MenuSkinPrefetch = when {
+    device == null -> MenuSkinPrefetch.LEAVE
+    shown -> MenuSkinPrefetch.LOAD
+    else -> MenuSkinPrefetch.STOP
 }
 
 /**

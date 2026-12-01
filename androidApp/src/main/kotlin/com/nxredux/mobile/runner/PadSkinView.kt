@@ -42,6 +42,7 @@ import com.nxredux.mobile.ui.nx.markInk
 import com.nxredux.mobile.ui.nx.SkinPackSource
 import com.nxredux.mobile.ui.nx.skinPictureFits
 import com.nxredux.mobile.ui.nx.PrefetchedPictures
+import com.nxredux.mobile.ui.nx.DecodeUrgency
 import com.nxredux.mobile.ui.nx.SkinGlassPass
 import com.nxredux.mobile.ui.nx.SkinPadTouch
 import com.nxredux.mobile.ui.nx.SkinPressShape
@@ -73,11 +74,12 @@ internal class PadSkinPack(val manifest: SkinPackManifest, private val open: (St
     }
 
     /**
-     * This pack for the menu's Compose skin ([SkinPackSource]), the boards decoded ahead on [background]. Its pictures are
-     * decoded apart from [picture]'s, so they go with the pack; one too large ([skinPictureFits]) reads as missing.
+     * This pack for the menu's Compose skin ([SkinPackSource]), the boards decoded ahead on [background] ([urgency] while a
+     * frame waits on one). Its pictures are decoded apart from [picture]'s, so they go with the pack; one too large
+     * ([skinPictureFits]) reads as missing.
      */
-    fun toSource(background: Executor): SkinPackSource =
-        SkinPackSource(manifest, PrefetchedPictures({ menuPicture(it)?.asImageBitmap() }, background))
+    fun toSource(background: Executor, urgency: DecodeUrgency): SkinPackSource =
+        SkinPackSource(manifest, PrefetchedPictures({ menuPicture(it)?.asImageBitmap() }, background, urgency))
 
     private fun menuPicture(name: String): Bitmap? = runCatching {
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }

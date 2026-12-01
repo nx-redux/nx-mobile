@@ -15,24 +15,48 @@ class MenuSkinBoardsTest {
 
     @Test
     fun aDeviceWithNoHingeHasOneScreenWhateverItReports() {
-        assertEquals(MenuSkinDevice.ONE_SCREEN, menuSkinDevice(canHalfFold = false, foldInWindow = null, tabletWindow = false))
-        assertEquals(MenuSkinDevice.ONE_SCREEN, menuSkinDevice(canHalfFold = false, foldInWindow = true, tabletWindow = true))
+        assertEquals(MenuSkinDevice.ONE_SCREEN, menuSkinDevice(canHalfFold = false, foldInWindow = null, tabletWindow = false, 1080, 2400))
+        assertEquals(MenuSkinDevice.ONE_SCREEN, menuSkinDevice(canHalfFold = false, foldInWindow = true, tabletWindow = true, 1856, 2160))
     }
 
     @Test
     fun aFoldableWaitsForItsWindowsFold() {
-        assertNull(menuSkinDevice(canHalfFold = true, foldInWindow = null, tabletWindow = false))
+        assertNull(menuSkinDevice(canHalfFold = true, foldInWindow = null, tabletWindow = false, 1080, 2520))
     }
 
     @Test
-    fun aFoldInAPhoneWindowIsAFlip() {
-        assertEquals(MenuSkinDevice.FLIP, menuSkinDevice(canHalfFold = true, foldInWindow = true, tabletWindow = false))
+    fun aFoldInAPhoneWindowIsAFlipAndInATabletWindowABook() {
+        assertEquals(MenuSkinDevice.FLIP, menuSkinDevice(canHalfFold = true, foldInWindow = true, tabletWindow = false, 1080, 2640))
+        assertEquals(MenuSkinDevice.BOOK, menuSkinDevice(canHalfFold = true, foldInWindow = true, tabletWindow = true, 1856, 2160))
     }
 
     @Test
-    fun aFoldInATabletWindowOrNoneIsABook() {
-        assertEquals(MenuSkinDevice.BOOK, menuSkinDevice(canHalfFold = true, foldInWindow = true, tabletWindow = true))
-        assertEquals(MenuSkinDevice.BOOK, menuSkinDevice(canHalfFold = true, foldInWindow = false, tabletWindow = false))   // the cover screen
+    fun aPhoneTallWindowWithNoFoldIsABooksCover() {
+        assertEquals(MenuSkinDevice.BOOK, menuSkinDevice(canHalfFold = true, foldInWindow = false, tabletWindow = false, 1080, 2520))
+        assertEquals(MenuSkinDevice.BOOK, menuSkinDevice(canHalfFold = true, foldInWindow = false, tabletWindow = false, 2092, 1080))   // a 17.4:9 cover, sideways
+    }
+
+    @Test
+    fun aShorterWindowWithNoFoldIsAFlipsCoverOrHalf() {
+        assertEquals(MenuSkinDevice.FLIP, menuSkinDevice(canHalfFold = true, foldInWindow = false, tabletWindow = false, 948, 1048))   // the cover screen
+        assertEquals(MenuSkinDevice.FLIP, menuSkinDevice(canHalfFold = true, foldInWindow = false, tabletWindow = false, 1080, 1290))  // split screen above the hinge
+    }
+
+    @Test
+    fun aTabletWindowWithNoFoldIsABook() {
+        assertEquals(MenuSkinDevice.BOOK, menuSkinDevice(canHalfFold = true, foldInWindow = false, tabletWindow = true, 1856, 1000))
+    }
+
+    @Test
+    fun aShellThatKnowsItsDeviceLoadsWhileThePadShowsAndStopsWhileNot() {
+        assertEquals(MenuSkinPrefetch.LOAD, menuSkinPrefetch(shown = true, device = MenuSkinDevice.ONE_SCREEN))
+        assertEquals(MenuSkinPrefetch.STOP, menuSkinPrefetch(shown = false, device = MenuSkinDevice.BOOK))
+    }
+
+    @Test
+    fun aShellThatDoesNotKnowItsDeviceLeavesTheQueueAlone() {
+        assertEquals(MenuSkinPrefetch.LEAVE, menuSkinPrefetch(shown = true, device = null))
+        assertEquals(MenuSkinPrefetch.LEAVE, menuSkinPrefetch(shown = false, device = null))
     }
 
     @Test

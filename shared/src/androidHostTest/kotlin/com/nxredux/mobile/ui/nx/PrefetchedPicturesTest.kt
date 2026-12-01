@@ -54,8 +54,13 @@ class PrefetchedPicturesTest {
         val release = CountDownLatch(1)
         val count = java.util.concurrent.atomic.AtomicInteger()
         val worker = Executors.newSingleThreadExecutor()
+        val urgency = mutableListOf<String>()
         try {
-            val slow = PrefetchedPictures({ name: String -> count.incrementAndGet(); inDecode.countDown(); release.await(5, TimeUnit.SECONDS); "bitmap $name" }, worker)
+            val slow = PrefetchedPictures({ name: String -> count.incrementAndGet(); inDecode.countDown(); release.await(5, TimeUnit.SECONDS); "bitmap $name" }, worker,
+                object : DecodeUrgency {
+                    override fun raise() { synchronized(urgency) { urgency += "raise" } }
+                    override fun lower() { synchronized(urgency) { urgency += "lower" } }
+                })
             slow.prefetch(setOf("fold"))
             assertTrue(inDecode.await(5, TimeUnit.SECONDS))
             var got: String? = null
@@ -66,6 +71,48 @@ class PrefetchedPicturesTest {
             asker.join(5000)
             assertEquals("bitmap fold", got)
             assertEquals(1, count.get())
+            assertEquals(listOf("raise", "lower"), urgency)   // the decode waited on runs at the frame's priority, then back
+        } finally {
+            worker.shutdownNow()
+        }
+    }
+
+    @Test
+    fun noWaitNoUrgency() {
+        val urgency = mutableListOf<String>()
+        val p = PrefetchedPictures({ name: String -> name }, queue, object : DecodeUrgency {
+            override fun raise() { urgency += "raise" }
+            override fun lower() { urgency += "lower" }
+        })
+        p.prefetch(setOf("landscape"))
+        p.picture("landscape")   // before its turn: decoded here
+        queue.runAll()
+        p.picture("landscape")   // loaded
+        p.picture("portrait")    // never queued
+        assertEquals(emptyList(), urgency)
+    }
+
+    @Test
+    fun theWorkerGoesBackDownWhenTheDecodeWaitedOnFails() {
+        val urgency = mutableListOf<String>()
+        val inDecode = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val worker = Executors.newSingleThreadExecutor()
+        try {
+            val failing = PrefetchedPictures<String>({ inDecode.countDown(); release.await(5, TimeUnit.SECONDS); throw IllegalStateException("bad picture") }, worker,
+                object : DecodeUrgency {
+                    override fun raise() { synchronized(urgency) { urgency += "raise" } }
+                    override fun lower() { synchronized(urgency) { urgency += "lower" } }
+                })
+            failing.prefetch(setOf("fold"))
+            assertTrue(inDecode.await(5, TimeUnit.SECONDS))
+            var got: String? = "unset"
+            val asker = Thread { got = failing.picture("fold") }.apply { start() }
+            Thread.sleep(50)
+            release.countDown()
+            asker.join(5000)
+            assertEquals(null, got)
+            assertEquals(listOf("raise", "lower"), synchronized(urgency) { urgency.toList() })
         } finally {
             worker.shutdownNow()
         }

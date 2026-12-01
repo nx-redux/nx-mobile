@@ -171,19 +171,22 @@ fun HandheldShell(
             } else null
             // The other boards this device can draw ([menuSkinBoards]) decode behind the first frame that shows the pad, so
             // a rotation or a fold finds its board decoded; nothing is decoded ahead while the pad is not shown, and a pack
-            // left (another, or none while a controller is in) stops its queue.
+            // left (another, or none while a controller is in) stops its queue. A shell that does not know its device leaves
+            // the queue to the one that does ([menuSkinPrefetch]).
             val shown = skinPlaced != null
-            val device = menuSkinDevice(DeviceTraits.canHalfFold, LocalFoldInWindow.current, tablet)
             val areaW = constraints.maxWidth
             val areaH = constraints.maxHeight + (topInWindow ?: 0) + below
+            val device = menuSkinDevice(DeviceTraits.canHalfFold, LocalFoldInWindow.current, tablet, areaW, areaH)
             val areaDpi = (density.density * 160f).roundToInt()
             val twoAllowed = top != null && twoScreens
             val prefetching = remember { arrayOfNulls<SkinPackSource>(1) }
             LaunchedEffect(skin, shown, device, areaW, areaH, areaDpi, tablet, twoAllowed) {
+                val action = menuSkinPrefetch(shown, device)
+                if (action == MenuSkinPrefetch.LEAVE || device == null) return@LaunchedEffect
                 prefetching[0]?.takeIf { it !== skin }?.pictures?.prefetch(emptySet())
                 prefetching[0] = skin
                 val pack = skin ?: return@LaunchedEffect
-                if (!shown || device == null) { pack.pictures.prefetch(emptySet()); return@LaunchedEffect }
+                if (action == MenuSkinPrefetch.STOP) { pack.pictures.prefetch(emptySet()); return@LaunchedEffect }
                 withFrameNanos { }
                 val boards = withContext(Dispatchers.Default) { menuSkinBoards(pack.manifest, device, areaW, areaH, areaDpi, tablet, twoAllowed) }
                 pack.pictures.prefetch(boards)

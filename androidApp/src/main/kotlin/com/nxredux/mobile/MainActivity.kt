@@ -54,6 +54,7 @@ import com.nxredux.mobile.runner.PostureTracker
 import com.nxredux.mobile.runner.windowShape
 import com.nxredux.mobile.ui.nx.LocalPosture
 import com.nxredux.mobile.ui.nx.LocalFoldInWindow
+import com.nxredux.mobile.ui.nx.DecodeUrgency
 import com.nxredux.mobile.ui.nx.LocalSkinPacks
 import com.nxredux.mobile.ui.nx.SkinPackSlot
 import com.nxredux.mobile.ui.nx.SkinPackSource
@@ -183,12 +184,28 @@ class MainActivity : ComponentActivity(), FolderPicker {
      * frames come first and one board decodes at a time.
      */
     private val skinDecoderLazy = lazy {
-        Executors.newSingleThreadExecutor { r -> Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "menu-skin").apply { isDaemon = true } }
+        Executors.newSingleThreadExecutor { r ->
+            Thread({ skinDecoderTid = Process.myTid(); Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "menu-skin").apply { isDaemon = true }
+        }
     }
     private val skinDecoder by skinDecoderLazy
+    @Volatile private var skinDecoderTid = 0
+
+    /** A frame waiting on the decoder's board: the decoder runs at the display's priority until it is done. */
+    private val skinDecodeUrgency = object : DecodeUrgency {
+        override fun raise() = skinDecoderPriority(Process.THREAD_PRIORITY_DISPLAY)
+        override fun lower() = skinDecoderPriority(Process.THREAD_PRIORITY_BACKGROUND)
+    }
+
+    private fun skinDecoderPriority(priority: Int) {
+        val tid = skinDecoderTid
+        if (tid != 0) runCatching { Process.setThreadPriority(tid, priority) }
+    }
 
     /** The pad skin pack the menu draws (Appearance → Pad skin), read from the assets; another pack replaces it and its queue stops. */
-    private val menuSkinPacks = SkinPackSlot<SkinPackSource>(onDrop = { it.pictures.prefetch(emptySet()) }) { id -> PadSkinPack.builtIn(this, id)?.toSource(skinDecoder) }
+    private val menuSkinPacks = SkinPackSlot<SkinPackSource>(onDrop = { it.pictures.prefetch(emptySet()) }) { id ->
+        PadSkinPack.builtIn(this, id)?.toSource(skinDecoder, skinDecodeUrgency)
+    }
     private fun menuSkinPack(id: String): SkinPackSource? = menuSkinPacks[id]
 
     /** Whether the window has a fold in it, from the window manager (null until it reports): a flip's or a book's boards. */
