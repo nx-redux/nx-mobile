@@ -12,9 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
@@ -90,6 +94,9 @@ fun splitWindow(): DpSize = LocalScreenArea.current ?: LocalWindowSize.current
 /** The device posture in window px (a skin's hinge), supplied by the host; [Posture.Flat] where there is no fold (and on iOS). */
 val LocalPosture = compositionLocalOf<Posture> { Posture.Flat }
 
+/** Whether the window has a fold in it (the window manager's folding feature); null until that has reported, or where nothing does. */
+val LocalFoldInWindow = compositionLocalOf<Boolean?> { null }
+
 /**
  * Whether the main menu tries its skin ([HandheldShell]): a skin is picked ([skinPicked]) and the pad shown
  * ([showPad], [com.nxredux.mobile.ui.AppState.menuPadShown]), with no controller connected ([controllerConnected]: any
@@ -162,6 +169,28 @@ fun HandheldShell(
                     }
                 }
             } else null
+            // The other boards this device can draw ([menuSkinBoards]) decode behind the first frame that shows the pad, so
+            // a rotation or a fold finds its board decoded; nothing is decoded ahead while the pad is not shown, and a pack
+            // left (another, or none while a controller is in) stops its queue. A shell that does not know its device leaves
+            // the queue to the one that does ([menuSkinPrefetch]).
+            val shown = skinPlaced != null
+            val areaW = constraints.maxWidth
+            val areaH = constraints.maxHeight + (topInWindow ?: 0) + below
+            val device = menuSkinDevice(DeviceTraits.canHalfFold, LocalFoldInWindow.current, tablet, areaW, areaH)
+            val areaDpi = (density.density * 160f).roundToInt()
+            val twoAllowed = top != null && twoScreens
+            val prefetching = remember { arrayOfNulls<SkinPackSource>(1) }
+            LaunchedEffect(skin, shown, device, areaW, areaH, areaDpi, tablet, twoAllowed) {
+                val action = menuSkinPrefetch(shown, device)
+                if (action == MenuSkinPrefetch.LEAVE || device == null) return@LaunchedEffect
+                prefetching[0]?.takeIf { it !== skin }?.pictures?.prefetch(emptySet())
+                prefetching[0] = skin
+                val pack = skin ?: return@LaunchedEffect
+                if (action == MenuSkinPrefetch.STOP) { pack.pictures.prefetch(emptySet()); return@LaunchedEffect }
+                withFrameNanos { }
+                val boards = withContext(Dispatchers.Default) { menuSkinBoards(pack.manifest, device, areaW, areaH, areaDpi, tablet, twoAllowed) }
+                pack.pictures.prefetch(boards)
+            }
             val twoUp = skinPlaced?.first?.glasses?.any { it.id == TOP_GLASS } == true && top != null
             val report by rememberUpdatedState(onTwoScreens)
             DisposableEffect(twoUp) {

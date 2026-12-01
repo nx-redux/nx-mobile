@@ -6,8 +6,6 @@ import com.nxredux.mobile.library.path
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.StoredGameInfo
-import com.nxredux.mobile.settings.MenuOrientation
-import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.ui.nx.consolePad
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -250,42 +248,11 @@ class GridTilesTest {
         assertEquals(listOf(InfoLine(InfoKind.TIME, "Yesterday")), byRow(1))
         assertEquals(listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 35"), InfoLine(InfoKind.TIME, "Today")), byRow(2))   // no Next: not full; the count before the time
         assertEquals(emptyList(), byRow(3))
-        val byEntry = entryTileInfo(listOf(kirby, zelda, listed("Metroid")), info, now)
-        assertEquals(listOf(InfoLine(InfoKind.TIME, "Yesterday")), byEntry(1))
-        assertEquals(byRow(2), byEntry(0))
-        assertEquals(emptyList(), byEntry(2))                                               // no info yet
-        assertEquals(emptyList(), byEntry(-1))
     }
 
-    // A game list Grid's tile: its count-only stats, then its details (the ones a Carousel puts under its name).
-    @Test fun aGridTileHasItsStatsThenItsDetails() {
-        val time = InfoLine(InfoKind.TIME, "Today")
-        val ach = InfoLine(InfoKind.ACHIEVEMENTS, "3 of 35")
-        val genre = InfoLine(InfoKind.GENRE, "Platform")
-        val release = InfoLine(InfoKind.RELEASE, "1991 · Sega")
-        assertEquals(listOf(ach, time), gameTileLines(listOf(ach, time), listOf(ach, InfoLine(InfoKind.NEXT, "Next: X"), time)))   // stats only
-        assertEquals(listOf(genre, release), gameTileLines(emptyList(), listOf(genre, release)))                                   // details only
-        assertEquals(listOf(time, genre, release), gameTileLines(listOf(time), listOf(time, genre, release)))                     // both
-        assertEquals(emptyList(), gameTileLines(emptyList(), emptyList()))                                                         // none
-        assertEquals(listOf(time), gameTileLines(listOf(time), listOf(time, InfoLine(InfoKind.GENRE, NO_GENRE))))                  // the genre's stand-in is no detail
-    }
-
-    // The details read from the stored facts, lazily per tile, only while the menus show them (Extra info: [GameMeta.shown]).
-    @Test fun aGridTilesDetailsFollowTheStoredFacts() {
-        val zelda = listed("Zelda")
-        val kirby = listed("Kirby")
-        val now = 10 * 86_400_000L
-        val info = mapOf(zelda.game.path to GameInfo(now, null, null))
-        val stored = mapOf(zelda.game.path to StoredGameInfo(null, "Adventure", "1986", "Nintendo", null, null, 0L))
-        val tiles = entryTileInfo(listOf(zelda, kirby), info, now, GameMeta(stored, always = false, shown = true))
-        assertEquals(listOf(InfoKind.TIME, InfoKind.GENRE, InfoKind.RELEASE), tiles(0).map { it.kind })
-        assertEquals(emptyList(), tiles(1))                                                  // no stats, no facts: the stand-in alone
-        assertEquals(listOf(InfoKind.TIME), entryTileInfo(listOf(zelda), info, now, GameMeta.NONE)(0).map { it.kind })   // Extra info off
-    }
-
-    // Layouts → Game info preferring achievements: where the details have their own place (a horizontal Carousel's
-    // caption, a Grid tile's rows) they show for a game with achievements too; the achievements keep theirs.
-    @Test fun gameInfoDoesNotHideDetailsThatHaveTheirOwnPlace() {
+    // Layouts → Game info preferring achievements: for the game list header's line to fall back on ([gameInfoApart]),
+    // the details stay beside the achievements; every other place keeps the setting.
+    @Test fun theHeadersFactsHoldBothKindsWhateverGameInfoPicks() {
         val zelda = listed("Zelda")
         val now = 10 * 86_400_000L
         val info = mapOf(zelda.game.path to GameInfo(now, null, RaProgress(3, 35, next = "Next one")))
@@ -297,19 +264,16 @@ class GridTilesTest {
             val split = com.nxredux.mobile.ui.nx.carouselGameLines(apart)
             assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME), split.picture.map { it.kind })
             assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE), split.underTitle.map { it.kind })
-            assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME, InfoKind.GENRE, InfoKind.RELEASE), entryTileInfo(listOf(zelda), info, now, meta)(0).map { it.kind }, "always=$always")
         }
         // Every other place keeps the setting: achievements preferred, no facts; details preferred, no achievements.
         assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME), gameInfoFor(info, now, zelda.game, full = true, GameMeta(stored, always = false, shown = true)).map { it.kind })
         assertEquals(listOf(InfoKind.TIME, InfoKind.GENRE, InfoKind.RELEASE), gameInfoFor(info, now, zelda.game, full = true, GameMeta(stored, always = true, shown = true)).map { it.kind })
         // Extra info off: nothing.
         assertEquals(emptyList(), gameInfoApart(emptyMap(), now, zelda.game, GameMeta.NONE))
-        assertEquals(emptyList(), entryTileInfo(listOf(zelda), emptyMap(), now, GameMeta.NONE)(0))
     }
 
-    // A game list Grid with the stats line under its title ([gameListTopStats]): the stats there, the details in the
-    // selected tile, whatever Layouts → Game info says; without that line, the tile has its count-only stats then its details.
-    @Test fun aGridsDetailsGoInTheTileAndItsStatsInTheHeader() {
+    // The header's line ([gameListHeaderLine]) for games with stats, details, both or neither.
+    @Test fun theHeadersLineFollowsWhatEachGameHas() {
         val statsOnly = listed("Kirby")
         val detailsOnly = listed("Zelda")
         val both = listed("Sonic")
@@ -324,39 +288,79 @@ class GridTilesTest {
             detailsOnly.game.path to StoredGameInfo(null, "Adventure", "1986", "Nintendo", null, null, 0L),
             both.game.path to StoredGameInfo(null, "Platform", "1991", "Sega", null, null, 0L),
         )
-        val stats = listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME)
         val details = listOf(InfoKind.GENRE, InfoKind.RELEASE)
         for (always in listOf(false, true)) {
             val meta = GameMeta(stored, always = always, shown = true)
-            val tileInfo = entryTileInfo(games, info, now, meta)
-            fun header(i: Int, topStats: Boolean) =
-                gridHeaderInfo(topStats, gameListInfo(MenuStyle.GRID, MenuOrientation.HORIZONTAL, info, now, games[i].game, meta)).map { it.kind }
-            fun tile(i: Int, topStats: Boolean) = gridTileInfo(topStats, tileInfo)(i).map { it.kind }
-            // The stats line shown: the header the stats only, the tile the details only.
-            assertEquals(stats, header(0, true), "always=$always")
-            assertEquals(emptyList(), tile(0, true), "always=$always")
-            assertEquals(emptyList(), header(1, true), "always=$always")
-            assertEquals(details, tile(1, true), "always=$always")
-            assertEquals(stats, header(2, true), "always=$always")
-            assertEquals(details, tile(2, true), "always=$always")
-            assertEquals(emptyList(), header(3, true), "always=$always")
-            assertEquals(emptyList(), tile(3, true), "always=$always")
-            // No stats line (Page title hidden): the tile's count-only stats then its details.
-            assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME), tile(0, false), "always=$always")
-            assertEquals(details, tile(1, false), "always=$always")
-            assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME) + details, tile(2, false), "always=$always")
-            assertEquals(emptyList(), tile(3, false), "always=$always")
+            fun header(i: Int) =
+                gameListHeaderLine(gameInfoApart(info, now, games[i].game, meta), achievements = !always).map { it.kind }
+            assertEquals(listOf(InfoKind.TIME), header(0), "always=$always")
+            assertEquals(details, header(1), "always=$always")   // never played: its details either way, it has no set
+            assertEquals(listOf(InfoKind.TIME), header(2), "always=$always")
+            assertEquals(listOf(InfoKind.GENRE), header(3), "always=$always")   // nothing known: the stand-in tag
         }
-        // Extra info off: nothing in either place.
-        for (topStats in listOf(false, true)) {
-            assertEquals(emptyList(), gridTileInfo(topStats, entryTileInfo(games, emptyMap(), now, GameMeta.NONE))(2))
-            assertEquals(emptyList(), gridHeaderInfo(topStats, gameListInfo(MenuStyle.GRID, MenuOrientation.HORIZONTAL, emptyMap(), now, both.game, GameMeta.NONE)))
+    }
+
+    // The header's line from what a game list holds ([gameInfoApart]): both kinds whatever Game info says, so a game
+    // whose picked kind has nothing still shows the other.
+    @Test fun theHeaderLineReadsBothKindsWhateverGameInfoSays() {
+        val game = listed("Sonic")
+        val now = 10 * 86_400_000L
+        val stored = mapOf(game.game.path to StoredGameInfo(null, "Platform", "1991", "Sega", null, null, 0L))
+        val set = mapOf(game.game.path to GameInfo(null, null, RaProgress(0, 47, next = "Mechanical Missiles")))
+        val played = mapOf(game.game.path to GameInfo(now - 4 * 86_400_000L, 1_063_000L, RaProgress(0, 47, next = "Mechanical Missiles")))
+        fun line(info: Map<String, GameInfo>, achievements: Boolean) =
+            gameListHeaderLine(gameInfoApart(info, now, game.game, GameMeta(stored, always = !achievements, shown = true)), achievements).map { it.text }
+        assertEquals(listOf("4 days ago, 17m 43s total"), line(played, achievements = true))
+        assertEquals(listOf("4 days ago, 17m 43s total"), line(played, achievements = false))
+        assertEquals(listOf("0 of 47", "Next: Mechanical Missiles"), line(set, achievements = true))
+        assertEquals(listOf("Platform", "1991 · Sega"), line(set, achievements = false))
+        // Signed out (no progress read) with Achievements picked: the details.
+        assertEquals(listOf("Platform", "1991 · Sega"), line(emptyMap(), achievements = true))
+        // Unscraped, never played, no set: the stand-in genre tag alone.
+        for (achievements in listOf(true, false)) {
+            val bare = gameListHeaderLine(gameInfoApart(emptyMap(), now, game.game, GameMeta(emptyMap(), always = !achievements, shown = true)), achievements)
+            assertEquals(listOf(InfoLine(InfoKind.GENRE, NO_GENRE)), bare)
         }
-        // Every non-Grid style follows Layouts → Game info (both horizontal and vertical Carousel included).
-        val meta = GameMeta(stored, always = true, shown = true)
-        for (style in listOf(MenuStyle.CAROUSEL, MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.BACKDROP)) {
-            assertEquals(gameInfoFor(info, now, both.game, full = true, meta), gameListInfo(style, MenuOrientation.HORIZONTAL, info, now, both.game, meta))
+    }
+
+    // The Game Switcher's List takes a console list's header line ([gameListHeaderFor]): a played game with a set shows
+    // its play time alone, not the whole info line Full screen shows; no game, no line.
+    @Test fun theSwitchersListHeaderIsAConsoleListsLine() {
+        val game = listed("Sonic")
+        val now = 10 * 86_400_000L
+        val info = mapOf(game.game.path to GameInfo(now - 4 * 86_400_000L, 1_063_000L, RaProgress(3, 35, next = "Next one")))
+        val meta = GameMeta(emptyMap(), always = false, shown = true)
+        assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME), gameInfoFor(info, now, game.game, full = true, meta).map { it.kind })
+        assertEquals(listOf("4 days ago, 17m 43s total"), gameListHeaderFor(info, now, game.game, meta, achievements = true).map { it.text })
+        assertEquals(listOf("4 days ago, 17m 43s total"), gameListHeaderFor(info, now, game.game, meta, achievements = false).map { it.text })
+        assertEquals(emptyList(), gameListHeaderFor(info, now, null, meta, achievements = true))
+    }
+
+    // A game list row's selected card is placed by its caption as drawn with Extra info on and one screen
+    // ([captionLayoutInfo]), signed in or out as the player is and as Game info picks: so default settings place every
+    // card where it is drawn, and Extra info off or two screens never move it.
+    @Test fun aRowsCardIsPlacedByItsCaptionWithExtraInfoOnAndOneScreen() {
+        val game = listed("Sonic")
+        val now = 10 * 86_400_000L
+        val stored = mapOf(game.game.path to StoredGameInfo(null, "Platform", "1991", "Sega", null, null, 0L))
+        val unplayed = GameInfo(null, null, null)
+        val signedOut = mapOf(game.game.path to unplayed)
+        val signedIn = mapOf(game.game.path to unplayed.copy(ra = RaProgress(0, 47, next = "Mechanical Missiles")))
+        // What a game list draws under a chrome ([GamesPage]: [gameListChrome], [launcherGameInfo], [launcherGameMeta]).
+        fun drawn(info: Map<String, GameInfo>, always: Boolean, extraInfo: Boolean, dual: Boolean): List<InfoLine> {
+            val chrome = gameListChrome(com.nxredux.mobile.ui.nx.LauncherChrome(extraInfo = extraInfo), dual)
+            return gameInfoFor(launcherGameInfo(info, chrome.extraInfo), now, game.game, full = true, launcherGameMeta(stored, always, chrome.extraInfo))
         }
-        assertEquals(gameInfoFor(info, now, both.game, full = true, meta), gameListInfo(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, info, now, both.game, meta))
+        for (info in listOf(signedOut, signedIn)) for (always in listOf(false, true)) {
+            val laid = captionLayoutInfo(info, now, game.game, stored, always)
+            assertEquals(drawn(info, always, extraInfo = true, dual = false), laid, "always=$always")
+            // Extra info off and two screens draw no lines; the card is placed by the same lines.
+            assertEquals(emptyList(), drawn(info, always, extraInfo = false, dual = false))
+            assertEquals(emptyList(), drawn(info, always, extraInfo = true, dual = true))
+        }
+        // Signed in with a set, achievements picked: placed by the count and its next goal, as drawn.
+        assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT), captionLayoutInfo(signedIn, now, game.game, stored, always = false).map { it.kind })
+        assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE), captionLayoutInfo(signedOut, now, game.game, stored, always = false).map { it.kind })
+        assertEquals(emptyList(), captionLayoutInfo(signedOut, now, null, stored, always = false))
     }
 }

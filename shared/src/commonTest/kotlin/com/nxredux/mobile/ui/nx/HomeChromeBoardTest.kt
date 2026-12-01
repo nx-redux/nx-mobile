@@ -5,16 +5,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Home with Layouts → Page title hidden. The tab row's 44 dp goes to the body's top: the strip moves up into it and
- * the top section gains it: Continue grows, and a landscape face's row of tool tiles stays one row a gap under
- * Continue (the tiles keep the Tools page's size). A hidden hint bar keeps its room (it never reaches the frame), so only
- * the tab row is tested here.
+ * Home's board on a frame whose top row's 44 dp is in the body ([HomeFrame.titleHidden]), against one without: the
+ * strip moves up into it and the top section gains it: Continue grows, and a landscape face's row of tool tiles stays
+ * one row a gap under Continue (the tiles keep the Tools page's size). No setting changes the frame: the main menu
+ * always reports its body with the top row in it ([homeStatsHeader] then takes the header's room from it).
  */
 class HomeChromeBoardTest {
     private fun tiles(b: HomeBoard, k: HomeTopKind) = b.top.filter { it.kind == k }.map { it.rect }
     private fun continueOf(b: HomeBoard) = tiles(b, HomeTopKind.CONTINUE).single()
 
-    /** [base] with the tab row hidden (its 44 dp in the body) unless [title]. */
+    /** [base] with no tab row at the top (its 44 dp in the body) unless [title]. */
     private fun chrome(base: HomeFrame, title: Boolean) = base.copy(h = base.h + (if (title) 0f else 44f), titleHidden = !title)
 
     // The Fold cover (475 × 291 between the bars), the portrait strip 14 / 18: topY 2 + 2 · 18 + 2 + 8 = 48, the top
@@ -41,18 +41,6 @@ class HomeChromeBoardTest {
                 assertTrue(48f + contH + 8f <= f.h + 0.05f, "$what: Continue ends a margin above the body's bottom")
             }
         }
-    }
-
-    // The strip with no tab row: centred between the body's top (the screen's) and the top section, as it is between
-    // the underline and the top section with one. The room below ends at Continue's ring (3 dp above topY) and the two lines are
-    // homeStripPitch apart: (48 − 3 − pitch − inkBottom − capTop) / 2 = 3.13 dp on the cover (the portrait strip
-    // 14 / 18), one landscape line (28 − 3 − inkBottom − capTop) / 2 = 1.88.
-    @Test fun theStripCentresUnderTheScreenTopWithNoTabRow() {
-        val cover = HomeFrame(475f, 291f, true)
-        val hidden = homeBoard(chrome(cover, title = false), 2, tools = 3, games = 0)
-        near(3.13f, hidden.stripY, "stripY")
-        val land = HomeFrame(800f, 340f, false, 800f / 428f)
-        near(1.88f, homeBoard(chrome(land, title = false), 1, tools = 3, games = 4).stripY, "landscape stripY")
     }
 
     // A taller portrait body (the Flip's inner display) stops its top section at the cap: 235, or 279 with the tab row

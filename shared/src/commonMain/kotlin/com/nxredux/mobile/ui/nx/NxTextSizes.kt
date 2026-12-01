@@ -54,7 +54,7 @@ object NxTextSizes {
     val hint: TextUnit = (HINT_GLYPH_SIZE.value * HINT_OF_GLYPH).sp
     /** A pad label drawn as a badge on a disc [disc] across. */
     fun badge(disc: Dp): TextUnit = (disc.value * BADGE_OF_DISC).sp
-    /** The game info line (the List's band, the Game Switcher's). */
+    /** The game info line (the Game Switcher's, the captions'). */
     val gameInfo: TextUnit = 14.sp
     /** A modal's body text: a text field, a popup list's rows, the Game Settings title. */
     val modalText: TextUnit = 16.sp

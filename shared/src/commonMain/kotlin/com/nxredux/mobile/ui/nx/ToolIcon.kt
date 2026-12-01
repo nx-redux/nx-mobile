@@ -25,13 +25,14 @@ import org.jetbrains.compose.resources.painterResource
 val LocalAppIcons = staticCompositionLocalOf<AppIcons?> { null }
 
 /**
- * App [id]'s icon, full colour or its [mono] silhouette: the cached one at once, else loaded in the background; null
- * with no [id], no icons, or none loaded.
+ * App [id]'s icon, full colour or its [mono] silhouette: the cached one at once, else loaded in the background (only
+ * on a page in view); null with no [id], no icons, or none loaded.
  */
 @Composable
 internal fun rememberAppIcon(id: String?, mono: Boolean = false): ImageBitmap? {
     val icons = LocalAppIcons.current
     if (id == null || icons == null) return null
+    if (!pageInView()) return icons.cached(id, mono)   // a page out of view loads no icon; one already loaded costs nothing more
     val icon by produceState(icons.cached(id, mono), icons, id, mono) { value = icons.load(id, mono) }
     return icon
 }

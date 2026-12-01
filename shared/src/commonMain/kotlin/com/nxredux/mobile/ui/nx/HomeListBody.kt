@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,7 +63,7 @@ import com.nxredux.mobile.ui.genreParts
  * black text. A row's tag sits after its name (a Home game's reason, [homeListRows]: Continue, New or Not started; a
  * console's tag where two share a name). On Home the selected game's facts (Extra info) are a line under the stats
  * ([HomeFactsLine]). A list shorter than its band sits on the band's bottom; a longer one fills it, the selection moving freely until it reaches the second
- * row from an edge ([homeListScroll]), the edges fading where more is that way ([nxScrollFade]).
+ * row from an edge ([homeListScrollUniform]), the edges fading where more is that way ([nxScrollFade]).
  */
 
 /** The facts line's crossfade ([HomeFactsLine]). */
@@ -83,50 +84,36 @@ private const val HOME_LIST_TAG_FILL_ON_PILL = 0.14f   // role: List Home's tag 
 private const val HOME_LIST_TEXT_ON_PILL = 0.70f   // role: List Home's tag word on the accent
 
 /**
- * The scroll (px from the content's top) that keeps List Home's [margin] rows past item [selected] in view, and at
- * least [clear] px past it either way (rows can be shorter than a fade), from the [current] scroll: unchanged while
- * they show, else the least move that brings them in. [heights]: each item's px (an item not [isRow] is skipped when
- * counting rows); [viewport]: the list's px. Clamped to the content, where no fade shows.
+ * The scroll (px from the content's top) that keeps [margin] rows past row [selected] in view, and at least [clear] px
+ * past it either way (rows can be shorter than a fade), from the [current] scroll: unchanged while they show, else the
+ * least move that brings them in; centred when the [viewport] (the list's px) is too short for that. Over [count] rows
+ * all [pitch] px tall, by arithmetic. Clamped to the content, where no fade shows.
  */
-internal fun homeListScroll(heights: List<Int>, isRow: (Int) -> Boolean, selected: Int, viewport: Int, current: Int, margin: Int, clear: Int = 0): Int {
-    if (heights.isEmpty()) return 0
-    val tops = heights.runningFold(0) { a, h -> a + h }
-    val total = tops.last()
-    val max = (total - viewport).coerceAtLeast(0)
-    fun reach(step: Int): Int {
-        var i = selected
-        var left = margin
-        while (left > 0 && i + step in heights.indices) { i += step; if (isRow(i)) left-- }
-        return i
-    }
-    val last = reach(1)
-    val first = reach(-1)
-    val lo = maxOf(tops[last + 1], tops[selected + 1] + clear) - viewport   // the last kept row's bottom on the viewport's
-    val hi = minOf(tops[first], tops[selected] - clear)                     // the first kept row's top on the viewport's
-    val s = if (lo <= hi) current.coerceIn(lo, hi) else tops[selected] - (viewport - heights[selected]) / 2
+internal fun homeListScrollUniform(count: Int, pitch: Int, selected: Int, viewport: Int, current: Int, margin: Int, clear: Int = 0): Int {
+    if (count <= 0) return 0
+    val max = (count * pitch - viewport).coerceAtLeast(0)
+    val last = minOf(selected + maxOf(margin, 0), count - 1)
+    val first = maxOf(selected - maxOf(margin, 0), 0)
+    val lo = maxOf((last + 1) * pitch, (selected + 1) * pitch + clear) - viewport
+    val hi = minOf(first * pitch, selected * pitch - clear)
+    val s = if (lo <= hi) current.coerceIn(lo, hi) else selected * pitch - (viewport - pitch) / 2
     return s.coerceIn(0, max)
 }
 
-/** The item and px into it at scroll [s] over items [heights] tall. */
-internal fun homeListAnchor(heights: List<Int>, s: Int): Pair<Int, Int> {
-    var top = 0
-    heights.forEachIndexed { i, h ->
-        if (s < top + h || i == heights.lastIndex) return i to (s - top)
-        top += h
-    }
-    return 0 to 0
+/** The row and px into it at scroll [s] over [count] rows all [pitch] px tall. */
+internal fun homeListAnchorUniform(count: Int, pitch: Int, s: Int): Pair<Int, Int> {
+    if (count <= 0) return 0 to 0
+    val i = (s / maxOf(1, pitch)).coerceIn(0, count - 1)
+    return i to (s - i * pitch)
 }
-
 
 /** The list's px in a [band] px tall: the whole band while the content ([total]) fits it, else whole [pitch] rows, so none is cut at rest. */
 internal fun homeListViewport(band: Int, total: Int, pitch: Int): Int =
     if (total <= band) band else (band / maxOf(1, pitch)) * pitch
 
 /**
- * A main menu List's rows ([names]: labels and tags) from [top] (the stats' or the icon row's bottom; the fade parts
- * them) and [gapRows] row pitches of room under it (Home: half, under its stats; a game list: one) down to the box's bottom less
- * [bottomRows] row pitches (Home with the tab row hidden: the other half, off the screen's edge), the tab row's
- * top; the rows' text on the page inset ([nxPageInset]), the pill [nxListInset] outside it. Taps select, a tap on the
+ * A List's rows ([names]: labels and tags) from [top] and [gapRows] row pitches of room under it (half a row under
+ * the title's room: [titledListTop]; the fade parts them) down to the box's bottom; the rows' text on the page inset ([nxPageInset]), the pill [nxListInset] outside it. Taps select, a tap on the
  * selected row opens ([nxTap]).
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -135,7 +122,6 @@ internal fun MainListBody(
     names: List<NxRow>, selection: () -> Int, top: Dp,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, modifier: Modifier = Modifier,
     gapRows: Float = 0f,
-    bottomRows: Float = 0f,
     endRoom: Dp = 0.dp,   // room kept clear on the right (a game list's boxed List art): the names stop short of it
     onPageRows: ((Int) -> Unit)? = null,   // told the whole rows it shows (a game list pages LEFT / RIGHT by them)
 ) {
@@ -148,17 +134,14 @@ internal fun MainListBody(
     val basePitch = homeListPitch()
     val pill = basePitch * (1 - 2 * NX_PILL_PAD)   // the pill's height, whatever the rows stretch to
     val pitchPx = with(density) { basePitch.roundToPx() }
-    val sel = selection()
     val inset = nxPageInset()   // the names on it, the pill's edges outside it
     val state = rememberLazyListState()
-    val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, lineHeight = nameSize)
+    val nameStyle = remember(font, nameSize) { TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, lineHeight = nameSize) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val start = top + basePitch * gapRows
-        val bottom = basePitch * bottomRows
-        val band = (constraints.maxHeight - with(density) { (start + bottom).roundToPx() }).coerceAtLeast(pitchPx)
+        val band = (constraints.maxHeight - with(density) { start.roundToPx() }).coerceAtLeast(pitchPx)
         // Every row its own pitch: a list longer than the band shows the whole rows that fit, never stretched apart.
         val pitch = with(density) { pitchPx.toDp() }
-        val heights = List(names.size) { pitchPx }
         val total = names.size * pitchPx
         val viewport = homeListViewport(band, total, pitchPx)
         if (onPageRows != null) {
@@ -167,18 +150,7 @@ internal fun MainListBody(
             LaunchedEffect(whole) { report(whole) }
         }
         // The selection kept clear of the fade, a row beyond it in view: it moves freely until the second row from an edge.
-        val clearPx = with(density) { NX_SCROLL_FADE.roundToPx() }
-        val placed = remember(state) { BooleanArray(1) }
-        LaunchedEffect(sel, names.size, viewport, clearPx) {
-            if (sel !in names.indices) return@LaunchedEffect
-            snapshotFlow { state.layoutInfo }.first { it.totalItemsCount == names.size && it.visibleItemsInfo.isNotEmpty() }
-            val current = state.firstVisibleItemIndex * pitchPx + state.firstVisibleItemScrollOffset
-            val target = homeListScroll(heights, { true }, sel, viewport, current, margin = 1, clear = clearPx)
-            val (index, offset) = homeListAnchor(heights, target)
-            val animate = placed[0]
-            placed[0] = true
-            if (target != current) { if (animate) state.animateScrollToItem(index, offset) else state.scrollToItem(index, offset) }
-        }
+        MainListFollow(state, selection, names.size, pitchPx, viewport, with(density) { NX_SCROLL_FADE.roundToPx() })
         // A list that fits sits on the band's bottom, the list just its rows tall (the pill counts rows from the list's
         // top, so no empty room above them); a longer one fills it, from right under its top to the tab row.
         val fits = total <= band
@@ -187,14 +159,17 @@ internal fun MainListBody(
         val identity = remember(names) { nxPillListIdentity(names) }
         val glide = rememberNxPillGlide(identity, selection, names.size, maxOf(1, viewport / maxOf(1, pitchPx)))
         val pillStart = with(density) { inset.pillStart.toPx() }
+        // The rows read the selection through this State, each in its own scope: a step recomposes the row left and the
+        // row reached, not every row on screen.
+        val selectionState = rememberUpdatedState(selection)
         LazyColumn(
-            Modifier.align(if (fits) Alignment.BottomStart else Alignment.TopStart).padding(top = if (fits) 0.dp else start, bottom = if (fits) bottom else 0.dp)
+            Modifier.align(if (fits) Alignment.BottomStart else Alignment.TopStart).padding(top = if (fits) 0.dp else start)
                 .fillMaxWidth().height(with(density) { (if (fits) total else viewport).toDp() }).nxScrollFade(state, strong = true)
                 .nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart),
             state = state, verticalArrangement = Arrangement.Bottom, flingBehavior = rememberNxRowSnapFling(state),
         ) {
             itemsIndexed(names) { r, name ->
-                val selected = r == sel
+                val selected by remember(r) { derivedStateOf { r == selectionState.value() } }
                 val lit by remember(glide, r) { derivedStateOf { r == glide.litIndex } }
                 Box(
                     Modifier.fillMaxWidth().height(pitch)
@@ -230,6 +205,27 @@ internal fun MainListBody(
                 }
             }
         }
+    }
+}
+
+/**
+ * Keeps [MainListBody]'s selection clear of the fade, a row beyond it in view, scrolling [state] over [count] rows
+ * [pitchPx] tall in a [viewport] px window. Its own scope, so reading [selection] for the scroll recomposes this and
+ * not the list around it. The first placement is instant, later moves animate.
+ */
+@Composable
+private fun MainListFollow(state: LazyListState, selection: () -> Int, count: Int, pitchPx: Int, viewport: Int, clearPx: Int) {
+    val sel = selection()
+    val placed = remember(state) { BooleanArray(1) }
+    LaunchedEffect(sel, count, pitchPx, viewport, clearPx) {
+        if (sel !in 0 until count) return@LaunchedEffect
+        snapshotFlow { state.layoutInfo }.first { it.totalItemsCount == count && it.visibleItemsInfo.isNotEmpty() }
+        val current = state.firstVisibleItemIndex * pitchPx + state.firstVisibleItemScrollOffset
+        val target = homeListScrollUniform(count, pitchPx, sel, viewport, current, margin = 1, clear = clearPx)
+        val (index, offset) = homeListAnchorUniform(count, pitchPx, target)
+        val animate = placed[0]
+        placed[0] = true
+        if (target != current) { if (animate) state.animateScrollToItem(index, offset) else state.scrollToItem(index, offset) }
     }
 }
 

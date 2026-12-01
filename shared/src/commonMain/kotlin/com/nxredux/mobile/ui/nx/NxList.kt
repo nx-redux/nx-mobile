@@ -33,9 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -44,8 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
@@ -157,10 +152,7 @@ internal fun NxList(
     val state = listState
     val tapOpens = LocalNxTapOpens.current
     if (!scrollFade) NxKeepSelectedInView(state, selectedIndex, rows.size, edgeMargin)
-    // Under a page's top-right icons ([LocalNxListTopCut]): the list's box in root px, so a row level with them stops short.
-    val topCut = LocalNxListTopCut.current
-    var bounds by remember { mutableStateOf(Rect.Zero) }
-    val box = (if (topCut == null) modifier else modifier.onGloballyPositioned { bounds = it.boundsInRoot() }).let { if (scrollFade) it.nxScrollFade(state) else it }
+    val box = if (scrollFade) modifier.nxScrollFade(state) else modifier
     BoxWithConstraints(box) {
         val rowHeight = rowHeightOverride ?: (maxHeight / nxRowCountFor(maxHeight))
         val listFont = textSizeOverride ?: nxListLabel()   // a fixed size: the rows stretch to fill the height, the text does not
@@ -169,7 +161,7 @@ internal fun NxList(
         val density = LocalDensity.current
         val pitch = with(density) { rowHeight.roundToPx() }
         val headed = rememberNxHeadedLayout(rows, rowHeight)
-        // Whole rows the box shows, a px of float error forgiven: a band list's px rows fit it exactly ([nxListFit]).
+        // Whole rows the box shows, a px of float error forgiven.
         // With names, the rows whose line ends inside it.
         val identity = remember(rows) { nxPillListIdentity(rows) }
         val shown = headed?.let { h -> maxOf(1, h.rowTops.count { it + pitch <= constraints.maxHeight }) } ?: nxWholeRows(maxHeight, rowHeight, pxSlack = 1f / density.density)
@@ -195,21 +187,11 @@ internal fun NxList(
             itemsIndexed(rows) { i, row ->
                 val selected by remember(i) { derivedStateOf { i == selection.value() } }
                 val lit by remember(glide, i, wordInk) { derivedStateOf { wordInk == null && i == glide.litIndex } }   // on-pill colours follow the gliding pill (none without one)
-                val cutPx by remember(i, topCut, pitch, headed) {
-                    derivedStateOf {
-                        if (topCut == null) 0f else nxRowTopCutPx(
-                            headed?.let { bounds.top + it.pillRowTop(i.toFloat(), state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset) }
-                                ?: nxRowTopPx(i, bounds.top, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, pitch),
-                            topCut.left, topCut.bottom, bounds.right,
-                        )
-                    }
-                }
-                val endPad = if (cutPx > 0f) maxOf(sidePad, with(density) { cutPx.toDp() }) else sidePad
                 val header = row.header
-                if (header == null || headed == null) NxListRow(row, i, selected, lit, style, endPad, glide, tapOpens, onSelect, onOpen, onLongPress)
+                if (header == null || headed == null) NxListRow(row, i, selected, lit, style, sidePad, glide, tapOpens, onSelect, onOpen, onLongPress)
                 else Column {
-                    with(density) { NxRowHeader(header, headed.namePx.toDp(), headed.gapAbove(i).toDp(), style, endPad) }
-                    NxListRow(row, i, selected, lit, style, endPad, glide, tapOpens, onSelect, onOpen, onLongPress)
+                    with(density) { NxRowHeader(header, headed.namePx.toDp(), headed.gapAbove(i).toDp(), style, sidePad) }
+                    NxListRow(row, i, selected, lit, style, sidePad, glide, tapOpens, onSelect, onOpen, onLongPress)
                 }
             }
         }

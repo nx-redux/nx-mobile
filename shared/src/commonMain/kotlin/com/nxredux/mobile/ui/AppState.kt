@@ -413,6 +413,8 @@ class AppState(
     )
     /** The action a Shortcuts bind row is waiting on a press for; while set the platform hands raw keys to [captureKey] first. */
     val capturingShortcut: StateFlow<ShortcutAction?> get() = controlBindings.capturingShortcut
+    /** A picture holder whose release threw ([PictureHolderSet.release]): logged, as the memory callback logs its own. */
+    internal fun pictureReleaseFailed(name: String, error: Throwable) = deps.log("picture holder $name did not release: $error")
     /** A raw key from the platform, before it maps to an [NxButton]: true when press to bind (Button Mapping's, then Shortcuts') took it. */
     fun captureKey(keyCode: Int, down: Boolean): Boolean =
         emulatorSettings.captureKey(keyCode, down) || controlBindings.captureKey(keyCode, down)
@@ -696,7 +698,7 @@ class AppState(
 
     /**
      * The UI reports the footer mode ([footerModeFor]: a controller or the portrait pad, else touch only), which decides
-     * whether Layouts → Page title's Hide is in effect ([launcherChromeFor]).
+     * whether Layouts → Button hints' Hide is in effect and whether there is a hint bar at all ([launcherChromeFor]).
      */
     fun onFooterMode(mode: FooterMode) {
         footerMode = mode
@@ -3989,6 +3991,12 @@ class AppState(
     private fun gameListLayout(): Pair<MenuStyle, MenuOrientation> {
         val s = deps.settings
         return if (_dualMenu.value) MenuStyles.dualGameListLayout(s.gameListStyle, s.gameListOrientation) else s.gameListStyle to s.gameListOrientation
+    }
+
+    /** The kinds of picture every tab and the game lists draw in their layouts as set now ([menuPictures]). */
+    internal fun picturesDrawn(): Map<MenuCategory, Set<PictureKind>> {
+        val s = deps.settings
+        return menuPictures(s.menuStyles, gameListLayout().first, s.consoleArt, s.gameListArt)
     }
 
     /** Whether the game lists in [style] offer an orientation: not on two screens, where a Carousel only runs across. */

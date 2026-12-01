@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
 import com.nxredux.mobile.settings.VerticalListAlignment
+import com.nxredux.mobile.ui.GridTile
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -70,10 +71,9 @@ internal fun stackPortraitFamily(screenW: Float, screenH: Float, portrait: Boole
 internal fun stackCentreY(bodyH: Float, cap: Float): Float = bodyH / 2 - cap / 2
 
 /**
- * [this] stack, sized for the shown title's body ([titleRoomSizingBody]), re-centred in its whole box [boxH]
- * (a hidden page title's room included): only [StackGeometry.centreY] moves, so the selection, its caption and every
- * item move up by half the room together; the slots, scale, gaps and caption column stay. [boxH] the sizing body
- * itself (the title shown): unchanged.
+ * [this] stack, sized for a body less a taken-in room ([titleRoomSizingBody]), re-centred in its whole box [boxH]:
+ * only [StackGeometry.centreY] moves, the selection, its caption and every item together; the slots, scale, gaps and
+ * caption column stay. [boxH] the sizing body itself: unchanged.
  */
 internal fun StackGeometry.centredIn(boxH: Float): StackGeometry = copy(centreY = stackCentreY(boxH, cap))
 
@@ -124,7 +124,14 @@ internal fun StackReach.downAt(scale: Float): Float = down * scale + countRoom(s
 internal fun StackReach.upSelected(): Float = max(upAt(1f), padUp)
 internal fun StackReach.downSelected(): Float = max(downAt(1f), padDown)
 
-/** A console's reach: its logo drawn [drawnH] tall centred in the slot, its count [countLine] under it (0 when it has none). */
+/**
+ * The count line a main menu stack keeps room for ([mainMenuStackGeometry], [logoReach]): the [measured] line whenever
+ * it holds a console, its count drawn or not (two screens leave the counts to the top screen), so one or two screens
+ * never moves the stack; 0 without one.
+ */
+internal fun stackCountLine(tiles: List<GridTile>, measured: Float): Float = if (tiles.any { it is GridTile.Logo }) measured else 0f
+
+/** A console's reach: its logo drawn [drawnH] tall centred in the slot, the room for its count's [countLine] under it. */
 internal fun logoReach(drawnH: Float, countLine: Float): StackReach = StackReach(drawnH / 2, drawnH / 2, countLine)
 
 /**
@@ -179,8 +186,8 @@ internal fun stackStep(index: Int, count: Int, button: NxButton, fresh: Boolean)
  * console's footprint, so the 16 dp gap is the same under the selection and between side items. COLLECTION 400×100
  * s 0.5 g 14 cap 0 (the count is inside the slot); TOOL [TOOL_SLOT_W]×140 s 0.6 g 10 cap 0. Centred horizontally
  * (centreX = bodyW/2), centreY = stackCentreY (the selected logo and its count centred as one block). captionX /
- * captionRight unused (0). slotW held to bodyW − 2·gutter. [countLine]: the count's line at full size, dp (measured; 0:
- * no counts). BOX is not a main-menu slot (require).
+ * captionRight unused (0). slotW held to bodyW − 2·gutter. [countLine]: the count's line at full size, dp (measured,
+ * [stackCountLine]; 0: no consoles). BOX is not a main-menu slot (require).
  */
 internal fun mainMenuStackGeometry(
     slot: BackdropSlot, bodyW: Float, bodyH: Float, portrait: Boolean, gutter: Float, countLine: Float = COUNT_LINE_DEFAULT,

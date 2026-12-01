@@ -54,15 +54,20 @@ data class ArtCap(val maxW: Int, val maxH: Int, val force: ArtEncoding? = null, 
  * The per-slot caps. Pixel size never filters or ranks a pick; it only bounds what is written. The 2D box and the wheel
  * as NX Redux stores them (`scraper_compositor.h`: full-colour PNG within 480x576, never grown); the mix is made at
  * exactly its canvas size ([MixCompositor.create], or [MixCompositor.onCanvas] for a downloaded one), so its cap only names the encoding.
+ *
+ * The rest follow the largest place each is drawn sharp on a 1080-tall screen. A box (3D, or a grid written as the 2D
+ * box) is at most the List art's box, 70% of the screen's height: 756 px. A screenshot fills the Game Switcher, a 4:3
+ * handheld's whole 1280 x 960. A hero, written as the screenshot, is at most the Details banner's width (1080 px on a
+ * phone) where a resume frame is not drawn in its place; its wider uses are dimmed backgrounds.
  */
 object ArtCaps {
     fun of(slot: ArtSlot): ArtCap = when (slot) {
-        ArtSlot.BOX_3D -> ArtCap(900, 900, ArtEncoding.PNG)              // alpha cut-out
+        ArtSlot.BOX_3D -> ArtCap(768, 768, ArtEncoding.PNG)              // alpha cut-out
         ArtSlot.BOX_2D, ArtSlot.WHEEL -> ArtCap(480, 576, ArtEncoding.PNG)
         ArtSlot.MIX -> ArtCap(MixCompositor.W, MixCompositor.H, ArtEncoding.PNG)
         ArtSlot.SCREENSHOT -> ArtCap(1280, 960)                           // as the source: pixel art stays lossless
-        ArtSlot.GRID -> ArtCap(600, 900, ArtEncoding.JPEG, 85)
-        ArtSlot.HERO -> ArtCap(1920, 640, ArtEncoding.JPEG, 85)
+        ArtSlot.GRID -> ArtCap(512, 768, ArtEncoding.JPEG, 85)
+        ArtSlot.HERO -> ArtCap(1440, 480, ArtEncoding.JPEG, 85)
     }
 }
 

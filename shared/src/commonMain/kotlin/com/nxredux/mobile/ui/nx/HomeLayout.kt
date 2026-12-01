@@ -78,10 +78,12 @@ enum class HomeToolMode { COLUMN, SPS3, UNDER, LARGE, WIDE }
  * [textScale]: the system font scale the text is drawn at; the strip's line boxes grow with it ([homeStripLineH]).
  * [stripScale]: Appearance → Text size's scale of the strip's text ([nxTextScale]): its ink (and so its centring)
  * follows it; its line boxes, and so the top section, do not.
- * [titleHidden]: the tab row is hidden and its [MENU_TAB_ROW_HEIGHT] is in [h], at the top. The strip moves up into it
- * and the top section gains it; the face is still read as with the tab row shown ([homeShownH]).
- * [statsHidden]: Layouts → Home stats is off, so the stats strip is not drawn and its room goes to the top section
- * ([homeStatsRoom]). It is in the frame so AppState's board and HomeScreen's agree.
+ * [titleHidden]: no tab row at the body's top (the main menu's tabs are at the bottom), so its [MENU_TAB_ROW_HEIGHT] is
+ * in [h], at the top: the strip's header takes it and the top section gains it; the face is still read as with a tab
+ * row there ([homeShownH]).
+ * [statsHidden]: the stats strip is drawn elsewhere (in a header over this body, [homeStatsHeader]), so its room goes
+ * to the top section ([homeStatsRoom]). Home stats never sets it: off, the strip's room stays, empty. It is in the
+ * frame so AppState's board and HomeScreen's agree.
  * [insetStart] / [insetEnd]: the page's side insets, dp ([nxPageInset], the camera cutout counted); null: [pageInset].
  */
 data class HomeFrame(
@@ -90,18 +92,18 @@ data class HomeFrame(
     val insetStart: Float? = null, val insetEnd: Float? = null,
 )
 
-/** The tab row's room Home's body takes while it is hidden ([HomeFrame.titleHidden]). */
+/** The top tab row's room Home's body takes with none there ([HomeFrame.titleHidden]). */
 private val HOME_TITLE_ROOM = MENU_TAB_ROW_HEIGHT.value
 
 /**
- * Home with the tab row hidden (Grid, Carousel and List): the stats strip goes in a header in the tab row's place,
+ * Home with no tab row at its top (Grid, Carousel and List): the stats strip goes in a header in that row's place,
  * [height] dp tall (at least the tab row's, more when the strip's [lines] need it), its lines [stripTop] dp from its top,
  * centred. Grid's header stays put over its scrolling page. The page below is laid out in [body], as under a tab row
  * with the strip hidden.
  */
 internal data class HomeStatsHeader(val height: Float, val lines: Int, val stripTop: Float, val body: HomeFrame)
 
-/** [HomeStatsHeader] for Home's frame [f] and the strip's [stripLines] (0: none); null with the tab row shown. */
+/** [HomeStatsHeader] for Home's frame [f] and the strip's [stripLines] (0: none); null with a tab row at the top. */
 internal fun homeStatsHeader(f: HomeFrame, stripLines: Int): HomeStatsHeader? {
     if (!f.titleHidden) return null
     val lines = homeStripLinesShown(f, stripLines)
@@ -113,20 +115,20 @@ internal fun homeStatsHeader(f: HomeFrame, stripLines: Int): HomeStatsHeader? {
 /** The least room above and below the header's strip. */
 internal const val HOME_GRID_HEADER_PAD = 4f
 
-/** [f]'s body height as it would be with the tab row shown: what decides the face. */
+/** [f]'s body height as it would be with a tab row at the top: what decides the face. */
 internal fun homeShownH(f: HomeFrame): Float = f.h - homeTitleRoom(f)
 
 /**
- * The room the stats strip's [stripLines] take above the top section, which the top section takes while Home stats
- * is off ([HomeFrame.statsHidden]): 40 dp for two lines at a text scale of 1, 20 for one; 0 with the strip shown.
+ * The room the stats strip's [stripLines] take above the top section, which the top section takes while the strip is
+ * drawn elsewhere ([HomeFrame.statsHidden]): 40 dp for two lines at a text scale of 1, 20 for one; 0 with it here.
  */
 internal fun homeStatsRoom(f: HomeFrame, stripLines: Int): Float =
     if (f.statsHidden) homeTopY(f, stripLines) - homeTopY(f, 0) else 0f
 
-/** The strip lines drawn on [f]: none while Home stats is off ([HomeFrame.statsHidden]). */
+/** The strip lines laid out on [f]: none while the strip is drawn elsewhere ([HomeFrame.statsHidden]). */
 internal fun homeStripLinesShown(f: HomeFrame, stripLines: Int): Int = if (f.statsHidden) 0 else stripLines
 
-/** What a hidden tab row adds to a top section ([HOME_TITLE_ROOM]): a taller Continue, and room for another tool row where one fits. */
+/** What no tab row at the top adds to a top section ([HOME_TITLE_ROOM]): a taller Continue, and room for another tool row where one fits. */
 private fun homeTitleRoom(f: HomeFrame): Float = if (f.titleHidden) HOME_TITLE_ROOM else 0f
 
 /** A top section tile's kind. [GAME]: a pinned game in the top section ([HomeBoard.inlineGames], every landscape face). */
@@ -147,13 +149,13 @@ data class HomeBoard(
     val mode: HomeToolMode, val stripLines: Int, val topY: Float, val topH: Float,
     val top: List<HomeTopTile>,
     val gutter: Float, val gap: Float, val perRow: Int, val pinW: Float, val pinH: Float,
-    val tilesY: Float, val rowGames: Int, val pageH: Float, val toolW: Float, val toolH: Float, val stripY: Float = HOME_STRIP_TOP,
+    val tilesY: Float, val rowGames: Int, val pageH: Float, val toolW: Float, val toolH: Float,
     val shelfTiles: List<HomeRect> = emptyList(), val shelfSizes: List<Int> = emptyList(),
     val inlineGames: Int = 0, val shelfCols: List<Int> = emptyList(),
     val toolTiles: List<HomeRect> = emptyList(),
 )
 
-private const val HOME_STRIP_TOP = 2f        // the strip's room under the tab row in topY (its own offset is [homeStripTop])
+private const val HOME_STRIP_TOP = 2f        // the strip's room over its lines in topY
 private const val HOME_STRIP_LINE_GAP = 2f
 
 /** The stats strip's type: [sp] text on [lineH] dp line boxes. The composable and [homeBoard] both read it. */
@@ -182,7 +184,7 @@ private val HOME_FOLD_COVER = HomeFrame(475f, 291f, true)
  */
 private fun homePortraitTopCap(): Float = HOME_FOLD_COVER.h - homeTopY(HOME_FOLD_COVER, 2) - HOME_PAGE_MARGIN
 
-/** [f]'s cap: [homePortraitTopCap], plus the tab row's room while it is hidden (279 dp). */
+/** [f]'s cap: [homePortraitTopCap], plus the top tab row's room with none there (279 dp). */
 private fun homePortraitTopCap(f: HomeFrame): Float = homePortraitTopCap() + homeTitleRoom(f)
 
 /**
@@ -194,19 +196,15 @@ internal fun homePortraitTop(body: Float, cap: Float, pinH: Float): Float =
     if (body - cap < pinH / 2) body else cap
 
 /**
- * The bundled MiSans Latin SemiBold, per em: its line metrics (hhea ascent 1044, descent 282: a natural line is 1.326 em, the
- * baseline (ascent − descent) / 2 below a line box's centre) and its visible text: the cap-top (digits 769/1000,
- * capitals 755) above the baseline and the descent (g 239, y and p 225) below it.
+ * The bundled MiSans Latin SemiBold's visible text, per em: the cap-top (digits 769/1000, capitals 755) above the
+ * baseline and the descent (g 239, y and p 225) below it.
  */
-internal const val NX_FONT_ASCENT = 1.044f
-internal const val NX_FONT_DESCENT = 0.282f
-internal const val NX_FONT_LINE = NX_FONT_ASCENT + NX_FONT_DESCENT
 internal const val HOME_FONT_CAP = 0.77f
 internal const val HOME_FONT_DESC = 0.24f
 
 /**
  * The room round the two strip lines' ink, as a multiple of the room between them (the first line's descent to the
- * second's cap-top), so the two lines read as one block. Set for the tab row hidden, the tighter case; with it shown the
+ * second's cap-top), so the two lines read as one block. Set for no tab row at the top, the tighter case; with one there the
  * room above and below grows and the lines stay put. A ratio rather than an em size, so it holds at any text scale.
  */
 private const val HOME_STRIP_ROUND_TO_BETWEEN = 2f
@@ -216,7 +214,7 @@ private fun homeStripInkH(f: HomeFrame): Float = (HOME_FONT_CAP + HOME_FONT_DESC
 
 /**
  * From one strip line box's top to the next's, dp: the ink plus the room between the lines. The free room round two
- * lines with the tab row hidden (from the body's top to Continue's ring) is shared 2 : 1 : 2 above, between and below
+ * lines with no tab row at the top (from the body's top to Continue's ring) is shared 2 : 1 : 2 above, between and below
  * ([HOME_STRIP_ROUND_TO_BETWEEN]). The boxes may overlap; they draw no background. [HomeBoard.topY] still reserves
  * [HOME_STRIP_LINE_GAP] between the boxes, so the top section does not move; what the tighter lines save goes round the block.
  */
@@ -224,41 +222,6 @@ internal fun homeStripPitch(f: HomeFrame): Float {
     val ink = homeStripInkH(f)
     val free = homeTopY(f, 2) - NX_TILE_RING - 2 * ink
     return ink + free / (2 * HOME_STRIP_ROUND_TO_BETWEEN + 1)
-}
-
-/**
- * The strip's first line box, in dp from the body's top, placed so the strip's text sits centred between the selected
- * tab's underline ([homeUnderlineAbove]; the tab words are pinned, so it never moves) and the selected Continue's ring
- * ([NX_TILE_RING] above topY, Home's first focus): the underline to the first line's cap-top equals the last line's
- * descent to the ring. With the tab row hidden the body's top stands in for the underline. The [lines] are
- * [homeStripPitch] apart. Only the strip moves; topY does not.
- */
-internal fun homeStripTop(f: HomeFrame, lines: Int): Float {
-    val lh = homeStripLineH(f)
-    val sp = HOME_STRIP_TYPE.sp * f.textScale * f.stripScale
-    val baseline = lh / 2 + (NX_FONT_ASCENT - NX_FONT_DESCENT) / 2 * sp   // in a line box, from its top
-    val capTop = baseline - HOME_FONT_CAP * sp
-    val inkBottom = baseline + HOME_FONT_DESC * sp
-    val underline = homeUnderlineAbove(f)
-    val n = max(1, lines)
-    // above = underline + top + capTop; below = topY − ring − (top + (n − 1) · pitch + inkBottom).
-    return (homeTopY(f, n) - NX_TILE_RING - (n - 1) * homeStripPitch(f) - inkBottom - underline - capTop) / 2
-}
-
-/** How far the selected tab's underline sits above [f]'s body top ([menuTabUnderlineBottom]); 0 with the tab row hidden. */
-internal fun homeUnderlineAbove(f: HomeFrame): Float =
-    if (f.titleHidden) 0f else MENU_TAB_ROW_HEIGHT.value - menuTabUnderlineBottom()
-
-/**
- * The strip's visible text on [f] over [lines] lines ([homeStripPitch] apart): the first cap-top's depth in its line
- * box, and the ink's height from that cap-top down to the last line's descent. List and Carousel Home space their rows
- * by it, as Grid Home does with [homeStripTop].
- */
-internal fun homeStripInk(f: HomeFrame, lines: Int): Pair<Float, Float> {
-    val sp = HOME_STRIP_TYPE.sp * f.textScale * f.stripScale
-    val baseline = homeStripLineH(f) / 2 + (NX_FONT_ASCENT - NX_FONT_DESCENT) / 2 * sp
-    val capTop = baseline - HOME_FONT_CAP * sp
-    return capTop to ((max(1, lines) - 1) * homeStripPitch(f) + HOME_FONT_DESC * sp + HOME_FONT_CAP * sp)
 }
 
 internal fun homeIsWide(f: HomeFrame): Boolean = homeArrangement(f.w, homeShownH(f), f.menuRatio) == HomeArrangement.WIDE
@@ -297,9 +260,9 @@ internal fun homeShelfCap(portrait: Boolean, perRow: Int): Int =
  * body, at most the Fold cover's ([homePortraitTopCap]), never squeezed for a pin row; its pin rows are
  * [HOME_PORTRAIT_PIN_TALL] times their 4:3 shape and scroll.
  *
- * With the tab row hidden ([HomeFrame.titleHidden]) its 44 dp go to the top section (the caps too): Continue grows, and the
- * pin rows keep the shape they have with the tab row shown. With Home
- * stats off ([HomeFrame.statsHidden]), [stripLines] are the lines the strip would take; the board's lines are 0 and
+ * With no tab row at the top ([HomeFrame.titleHidden]) its 44 dp go to the top section (the caps too): Continue grows,
+ * and the pin rows keep the shape they have with one there. With the strip drawn elsewhere
+ * ([HomeFrame.statsHidden]), [stripLines] are the lines the strip would take; the board's lines are 0 and
  * their room ([homeStatsRoom]) goes to the top section the same way, and the caps rise by it (so the portrait type's
  * pins start where they did). A portrait body only a sliver past its cap goes to the top section ([homePortraitTop]).
  */
@@ -346,7 +309,7 @@ internal fun homeBoard(
     }
     return HomeBoard(
         mode, lines, topY, topH, top, gutter, gap, perRow, pinW, pinH, bands.tilesY, rowGames, bands.pageH,
-        if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH, homeStripTop(f, lines),
+        if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH,
         bands.tiles, bands.sizes, inlineGames = inline, shelfCols = bands.cols, toolTiles = bands.tools,
     )
 }
@@ -481,7 +444,7 @@ private fun homeBoardWide(f: HomeFrame, stripLines: Int, freed: Float, tools: In
     }
     return HomeBoard(
         HomeToolMode.WIDE, stripLines, topY, topH, top, gutter, gap, perRow, pinW, pinH, bands.tilesY, rowGames,
-        bands.pageH, if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH, homeStripTop(f, stripLines),
+        bands.pageH, if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH,
         bands.tiles, bands.sizes, inline, bands.cols, toolTiles = bands.tools,
     )
 }
@@ -514,8 +477,8 @@ internal fun homeBoardPin(b: HomeBoard, i: Int): HomeRect =
  * Home on the large face. Continue and beside it the first 1–2 [games] inline ([homeInlineColumn], two stacked, as on
  * the wide face) are 2 · S + gap / 2 tall, with S = (w / 2 − 3 · gap) / 3. Under it the [homeBands]: the rest of the
  * pins, 4 a row at (w − 3 · gap) / 4 wide and 16:9, then the pinned tools band (4 a row, [homeToolBandHeight] tall),
- * then each shelf at the pins' size, up to 4 tiles ([homeShelfCap]). With the tab row hidden the top section is 44 dp
- * taller, and [freed] (the hidden strip's room, [homeStatsRoom]) makes it that much taller again from the margin, so
+ * then each shelf at the pins' size, up to 4 tiles ([homeShelfCap]). With no tab row at the top the top section is
+ * 44 dp taller, and [freed] (the room of a strip drawn elsewhere, [homeStatsRoom]) makes it that much taller again from the margin, so
  * the bands below stay put.
  */
 private fun homeBoardLarge(f: HomeFrame, stripLines: Int, freed: Float, tools: Int, games: Int, shelves: List<Pair<HomeShelf, Int>>): HomeBoard {
@@ -541,7 +504,7 @@ private fun homeBoardLarge(f: HomeFrame, stripLines: Int, freed: Float, tools: I
     return HomeBoard(
         HomeToolMode.LARGE, stripLines, topY, topH, top, gutter, gap, HOME_LARGE_PIN_COLS, pinW, pinH,
         bands.tilesY, rowGames, bands.pageH, if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH,
-        homeStripTop(f, stripLines), bands.tiles, bands.sizes, inline, bands.cols, toolTiles = bands.tools,
+        bands.tiles, bands.sizes, inline, bands.cols, toolTiles = bands.tools,
     )
 }
 

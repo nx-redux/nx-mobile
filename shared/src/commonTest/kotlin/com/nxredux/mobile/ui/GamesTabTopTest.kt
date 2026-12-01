@@ -3,14 +3,13 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.ui.nx.LauncherChrome
 import com.nxredux.mobile.ui.nx.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The Games tab's top: its title (the highlighted game's console), its icons and its List's info, as a console list's. */
+/** The Games tab's top: its title (the highlighted game's console), and its icons, as a console list's. */
 class GamesTabTopTest {
     private fun game(system: SystemFolder, name: String) = Listed(
         system, GameEntry(ContentRef("Home/Roms/$name"), name, name, folder = ContentRef("Home/Roms"), sourceId = "home", relativeDir = "Roms"),
@@ -35,7 +34,7 @@ class GamesTabTopTest {
         val sent = mutableListOf<NxButton>()
         var searched = 0; var layout = 0; var panel = 0; var lock = 0
         val icons = gameListTitleIcons(
-            LauncherChrome(), emptyList(), { sent += it }, recentIcon = true, touch = false, touchscreen = true,
+            emptyList(), { sent += it }, recentIcon = true, touch = false, touchscreen = true,
             onSearch = { searched++ }, onLayout = { layout++ }, layoutOpen = true, onPanel = { panel++ }, panelOpen = false,
             onKidsLock = { lock++ },
         )
@@ -45,8 +44,8 @@ class GamesTabTopTest {
         assertEquals(listOf(NxButton.SELECT), sent)
         assertEquals(listOf(1, 1, 1, 1), listOf(searched, layout, panel, lock))
         // No touchscreen: the Parent icon alone (the PIN's only way), and nothing without it.
-        assertEquals(listOf("Parent"), gameListTitleIcons(LauncherChrome(), emptyList(), {}, true, false, touchscreen = false, onSearch = {}, onLayout = {}, onKidsLock = {}).map { it.description })
-        assertEquals(emptyList(), gameListTitleIcons(LauncherChrome(), emptyList(), {}, true, false, touchscreen = false, onSearch = {}, onLayout = {}).map { it.description })
+        assertEquals(listOf("Parent"), gameListTitleIcons(emptyList(), {}, true, false, touchscreen = false, onSearch = {}, onLayout = {}, onKidsLock = {}).map { it.description })
+        assertEquals(emptyList(), gameListTitleIcons(emptyList(), {}, true, false, touchscreen = false, onSearch = {}, onLayout = {}).map { it.description })
     }
 
     // Search: START's (any games to search); Layout: Layouts → Layout options; the panel's icon: offered, shown, dual's rule.
@@ -59,13 +58,5 @@ class GamesTabTopTest {
         assertTrue(gameListPanelIcon(gameListPanelIconAvailable(offered = true, panelShown = true), dual = false, info = null))
         assertFalse(gameListPanelIcon(gameListPanelIconAvailable(offered = false, panelShown = true), dual = false, info = null))
         assertFalse(gameListPanelIcon(gameListPanelIconAvailable(offered = true, panelShown = false), dual = false, info = null))
-    }
-
-    // A List's info in the hint bar's row: the bar hidden, Extra info on, not already under the title.
-    @Test fun theTabsListInfoIsAConsoleLists() {
-        for (barHidden in listOf(true, false)) for (extra in listOf(true, false)) for (top in listOf(true, false)) {
-            val console = barHidden && extra && !top
-            assertEquals(console, gameListInfoInRow(barHidden, extra, top))
-        }
     }
 }

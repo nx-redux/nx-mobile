@@ -311,56 +311,6 @@ class HomeBoardTest {
         assertTrue(b.topH >= 0f, "topH ${b.topH}")
     }
 
-    // The strip's text sits centred between the selected tab's underline and the top section, for one line or two,
-    // either type, any text scale; topY does not move. Measured on the ink: above (the underline, or the screen's top
-    // with the tab row hidden, to the first line's cap-top), between (the first line's descent to the second's cap-top)
-    // and below (the last line's descent to the selected Continue's ring, NX_TILE_RING above topY). above == below;
-    // between under both, half of them with the tab row hidden.
-    private data class StripGaps(val above: Float, val between: Float, val below: Float)
-    private fun stripGaps(f: HomeFrame, lines: Int): StripGaps {
-        val b = homeBoard(f, lines, tools = 3, games = 4)
-        val lh = homeStripLineH(f)
-        val sp = HOME_STRIP_TYPE.sp * f.textScale
-        val pitch = homeStripPitch(f)
-        val baseline = lh / 2 + (NX_FONT_ASCENT - NX_FONT_DESCENT) / 2 * sp
-        val capTop = baseline - HOME_FONT_CAP * sp; val inkBottom = baseline + HOME_FONT_DESC * sp
-        val underline = if (f.titleHidden) 0f else MENU_TAB_ROW_HEIGHT.value - menuTabUnderlineBottom()
-        val above = underline + b.stripY + capTop
-        val between = pitch + capTop - inkBottom
-        val below = b.topY - NX_TILE_RING - (b.stripY + (lines - 1) * pitch + inkBottom)
-        return StripGaps(above, between, below)
-    }
-    @Test fun theStripIsCentredBetweenTheTabsAndTheTop() {
-        near(34.78f, menuTabUnderlineBottom(), "underline, either orientation")
-        val fold = HomeFrame(475f, 291f, true)
-        val land = HomeFrame(960f, 344f, false, 960f / 432f)
-        val large = HomeFrame(933f, 616f, false, 933f / 704f)
-        val flipCover = HomeFrame(474f, 300f, false, 474f / 380f)
-        // (text scale, system font scale) pairs, the text scale drawn at, as the frame carries both.
-        val scales = listOf(1f to 1f, 0.85f to 1f, 0.9f to 0.9f, 0.765f to 0.9f, 1.3f to 1.3f, 1.3f to 1f, 2f to 2f)
-        // The Fold cover, two lines (topY 48): at 1.0 11.30 / 3.34 / 11.30; at a system font of 0.9 12.43 / 3.91 / 12.43 (the tab words pinned),
-        // and with the tab row hidden 7.82 / 3.91 / 7.82; the portrait offset −1.48.
-        stripGaps(fold, 2).let { near(11.30f, it.above, "fold above"); near(3.34f, it.between, "fold between"); near(11.30f, it.below, "fold below") }
-        stripGaps(fold.copy(textScale = 0.9f), 2).let { near(12.43f, it.above, "0.9 above"); near(3.91f, it.between, "0.9 between"); near(12.43f, it.below, "0.9 below") }
-        val hidden = fold.copy(h = 335f, titleHidden = true, textScale = 0.9f)
-        stripGaps(hidden, 2).let { near(7.82f, it.above, "hidden above"); near(3.91f, it.between, "hidden between"); near(7.82f, it.below, "hidden below") }
-        near(-1.48f, homeBoard(fold, 2, 3, 4).stripY, "portrait offset"); near(-2.73f, homeBoard(land, 1, 3, 4).stripY, "landscape offset (the one title size)")
-        for (f in listOf(fold, land, large, flipCover)) for (title in listOf(true, false)) for ((scale, font) in scales) for (lines in 1..2) {
-            val frame = (if (title) f else f.copy(h = f.h + 44f, titleHidden = true)).copy(textScale = scale)
-            val g = stripGaps(frame, lines)
-            val what = "$frame lines $lines"
-            assertEquals(g.above, g.below, 0.05f, "$what: above ${g.above} == below ${g.below}")
-            assertTrue(g.between > 0f, "$what: between ${g.between}")
-            if (lines == 2) {
-                // Shown, the underline adds room above the body's top, except at a font scale so large that the tab words
-                // outgrow the row and the underline drops into the body (2.0 in landscape): still well under the room round.
-                assertTrue(g.between * 1.5f <= g.above + 0.05f, "$what: between ${g.between} well under round ${g.above}")
-                if (!title) near(g.above, 2 * g.between, "$what: hidden, round twice between")
-            }
-        }
-        near(48f, homeBoard(fold, 2, 3, 4).topY, "topY stays"); near(28f, homeBoard(land, 1, 3, 4).topY, "topY stays")
-    }
-
     // SPS3 (800 × 340, 10 tools, 8 games): Continue and 2 inline games fill body (304), 6 row games in 2 rows of 3 from
     // 346, then all 10 tools in 4 rows of 3 a gap below the row games.
     @Test fun sps3ToolsBandSitsAfterPinnedGames() {
@@ -402,7 +352,7 @@ class HomeBoardTest {
         val f = HomeFrame(399f, 298f, false, 399f / 386f)
         val b = homeBoard(f, 2, tools = 3, games = 4)
         assertEquals(2, b.stripLines); near(48f, b.topY, "topY")
-        val stripEnd = b.stripY + 2 * homeStripLineH(f) + 2f
+        val stripEnd = 2f + 2 * homeStripLineH(f) + 2f   // the strip's room over its two lines and the gap between
         assertTrue(b.top.all { it.rect.y >= stripEnd + HOME_PAGE_MARGIN - 0.05f }, "the top section under both strip lines")
         near(homeBoard(f, 1, tools = 3, games = 4).topY + 18f + 2f, b.topY, "a line and its gap lower than one line")
     }

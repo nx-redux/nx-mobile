@@ -51,4 +51,63 @@ class TabSwipeTest {
         // Already at target: zero velocity.
         assertEquals(0f, tabSwipeSettleVelocity(0f, 0f, -500f, stiffness = 900f, commit = false))
     }
+
+    private fun views(count: Int, tab: Int, drag: Float, dragFrom: Int = tab) =
+        (0 until count).map { tabPageView(count, tab, it, drag, dragFrom) }
+
+    // At rest only the tab showing is in view: the pages laid out either side of it are hidden.
+    @Test fun at_rest_only_the_tab_showing_is_in_view() {
+        assertEquals(listOf(PageView.HIDDEN, PageView.HIDDEN, PageView.SHOWING, PageView.HIDDEN, PageView.HIDDEN), views(5, 2, 0f))
+    }
+
+    // A drag uncovers one page: the next tab's when the finger goes left, the previous tab's when it goes right.
+    @Test fun a_drag_brings_the_page_it_uncovers_into_view() {
+        assertEquals(listOf(PageView.HIDDEN, PageView.HIDDEN, PageView.SHOWING, PageView.PEEKING, PageView.HIDDEN), views(5, 2, -40f))
+        assertEquals(listOf(PageView.HIDDEN, PageView.PEEKING, PageView.SHOWING, PageView.HIDDEN, PageView.HIDDEN), views(5, 2, 40f))
+    }
+
+    // The drag wraps over the shown tabs as L1 / R1 do.
+    @Test fun a_drag_wraps_at_either_end() {
+        assertEquals(listOf(PageView.SHOWING, PageView.HIDDEN, PageView.HIDDEN, PageView.PEEKING), views(4, 0, 40f))
+        assertEquals(listOf(PageView.PEEKING, PageView.HIDDEN, PageView.HIDDEN, PageView.SHOWING), views(4, 3, -40f))
+    }
+
+    // With two tabs the other page sits on whichever side the drag uncovers.
+    @Test fun with_two_tabs_the_other_page_peeks_from_either_side() {
+        assertEquals(listOf(PageView.SHOWING, PageView.PEEKING), views(2, 0, -40f))
+        assertEquals(listOf(PageView.SHOWING, PageView.PEEKING), views(2, 0, 40f))
+        assertEquals(listOf(PageView.SHOWING, PageView.HIDDEN), views(2, 0, 0f))
+    }
+
+    // L1 / R1 or a tap on a tab, however far: the new tab alone, the one left hidden at once.
+    @Test fun a_tab_change_shows_the_new_tab_alone() {
+        assertEquals(listOf(PageView.HIDDEN, PageView.HIDDEN, PageView.HIDDEN, PageView.HIDDEN, PageView.SHOWING), views(5, 4, 0f, dragFrom = 1))
+        assertEquals(listOf(PageView.HIDDEN, PageView.SHOWING, PageView.HIDDEN), views(3, 1, 0f, dragFrom = 0))
+        // A tap on a far tab while a swipe's drag is still under way: the drag belongs to the old tab and uncovers nothing.
+        assertEquals(listOf(PageView.HIDDEN, PageView.HIDDEN, PageView.HIDDEN, PageView.HIDDEN, PageView.SHOWING), views(5, 4, -40f, dragFrom = 1))
+        assertEquals(listOf(PageView.HIDDEN, PageView.HIDDEN, PageView.HIDDEN, PageView.HIDDEN, PageView.SHOWING), views(5, 4, 40f, dragFrom = 1))
+    }
+
+    // A swipe released short of the commit settles back to exactly 0: the page it uncovered is hidden again.
+    @Test fun a_settle_back_to_rest_hides_the_page_again() {
+        assertEquals(PageView.PEEKING, tabPageView(5, 2, 3, -0.5f, dragFrom = 2))
+        assertEquals(PageView.HIDDEN, tabPageView(5, 2, 3, 0f, dragFrom = 2))
+    }
+
+    // A drag reversing across the centre swaps which page is uncovered, never both at once.
+    @Test fun a_drag_reversing_across_the_centre_swaps_the_page_uncovered() {
+        assertEquals(listOf(PageView.SHOWING, PageView.PEEKING, PageView.HIDDEN), views(3, 0, -30f))
+        assertEquals(listOf(PageView.SHOWING, PageView.HIDDEN, PageView.HIDDEN), views(3, 0, 0f))
+        assertEquals(listOf(PageView.SHOWING, PageView.HIDDEN, PageView.PEEKING), views(3, 0, 30f))
+    }
+
+    // A committed swipe's drag still at full width when the new tab first shows uncovers nothing beside it.
+    @Test fun a_drag_left_from_the_tab_before_uncovers_nothing() {
+        assertEquals(listOf(PageView.HIDDEN, PageView.HIDDEN, PageView.HIDDEN, PageView.SHOWING, PageView.HIDDEN), views(5, 3, -1000f, dragFrom = 2))
+    }
+
+    // A single tab (never paged, but the rule holds): it shows, a drag uncovers nothing else.
+    @Test fun a_single_tab_shows_alone() {
+        assertEquals(listOf(PageView.SHOWING), views(1, 0, -40f))
+    }
 }

@@ -106,8 +106,8 @@ private const val MOST_PLAYED = "Most played"
  * between the tab row and the hint bar: the stats strip ([HomeStripLines]) over the top section (Continue or Pick a game,
  * the inline games) over the row games, pinned tools and shelves, every tile on its [homeBoard] rect. The page
  * scrolls to keep the selected row tile's row in its middle ([homeScrollTo], eased 0.32 s), and sits at the top while the top
- * section is selected. With the tab row hidden the body starts at the screen's top and the strip moves into a header
- * there ([homeStatsHeader]).
+ * section is selected. The body starts at the screen's top (the tabs are at the bottom) and the strip sits in a header
+ * there ([homeHeaderFor]).
  *
  * [rows] are the Home tab's ([homeTabRows]) and [selection] indexes them, read only in small scopes (the scroll's
  * follow, each tile's lit state; RowItems' pattern), so a selection step recomposes the scroll and the two tiles whose
@@ -134,16 +134,17 @@ internal fun HomeScreen(
 ) {
     val colors = LocalNxColors.current
     val portrait = homeGridPortrait()
-    val tabRow = LocalLauncherChrome.current.tabRow
+    val chrome = LocalLauncherChrome.current
     BoxWithConstraints(modifier.fillMaxSize()) {
         val w = maxWidth.value
         val whole = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
-        // With the tab row hidden the stats strip sits in a fixed header in its place ([homeStatsHeader]); the page is
-        // the body under it, laid out as under a tab row with the strip hidden.
-        val header = homeStatsHeader(whole, homeStripLines(view.strip))
+        // The stats strip sits in a fixed header at the top ([homeHeaderFor]); the page is the body under it, laid out
+        // as under a tab row with the strip elsewhere.
+        val strip = homeHeaderFor(whole, view.strip, chrome)
+        val header = strip.room
         // Laid out above the fixed gap over the tab row ([GRID_TAB_GAP]): the board, Continue's card included, ends there,
         // where a Grid tab's last row does ([homeBoardFrame]); the page shows in the band a Grid tab's rows do ([homeBandH]).
-        val frame = homeBoardFrame(header?.body ?: whole)
+        val frame = homeBoardFrame(header.body)
         val h = homeBandH(frame)
         // Again for each new [onLayout]: it takes a frame only for the screen showing, and one sent while the screen is
         // swapped for another (unfolding) is dropped; the new screen's reporter sends it once more.
@@ -210,11 +211,9 @@ internal fun HomeScreen(
         }
 
         fun Modifier.at(r: HomeRect): Modifier = offset(r.x.dp, r.y.dp).size(r.w.dp, r.h.dp)
-        Box(Modifier.padding(top = (header?.height ?: 0f).dp, bottom = HOME_BAND_UNDER.dp).fillMaxSize().clipToBounds().then(drag)) {
+        Box(Modifier.padding(top = header.height.dp, bottom = HOME_BAND_UNDER.dp).fillMaxSize().clipToBounds().then(drag)) {
             // The page moves with the scroll, the strip with it; a drag that starts on a tile scrolls too.
             if (known) Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.dp.toPx() }) {
-                // None while Home stats is off (the board's lines 0, its room the top section's).
-                if (!built.statsHidden) view.strip?.let { HomeStripLines(it, b.stripLines, b.gutter, b.stripY, w - b.gutter - homeInsetEnd(built), homeStripLineH(built), homeStripPitch(built)) }
                 rows.take(topCount).forEachIndexed { i, row ->
                     val at = b.top.getOrNull(i)?.rect ?: return@forEachIndexed
                     when (row) {
@@ -277,30 +276,22 @@ internal fun HomeScreen(
             Modifier.align(Alignment.BottomCenter).padding(bottom = HOME_BAND_UNDER.dp).fillMaxWidth().height(NX_SCROLL_FADE)
                 .graphicsLayer { alpha = below.value }.background(Brush.verticalGradient(*smoothFadeStops(colors.background))),
         )
-        // The tab row's eased top band, continued over the body's top, only while the page is scrolled (at rest it
-        // would grey the top of a white-filled card: Continue's, Pick a game's). No tab row, the header's the same way.
+        // The header's eased top band, only while the page is scrolled (at rest it would grey the top of a white-filled
+        // card: Continue's, Pick a game's).
         val band = remember(layoutKey) { Animatable(if (scrolled) 1f else 0f) }
         LaunchedEffect(band, scrolled) { band.animateTo(if (scrolled) 1f else 0f, tween(SCROLL_MS, easing = NxMenuEasing)) }
         // Scrolled, the page fades in from the ground over [NX_SCROLL_FADE] under its top (the stats), as it fades out
         // at the bottom: more is above.
         Box(
-            Modifier.offset(y = (header?.height ?: 0f).dp).fillMaxWidth().height(NX_SCROLL_FADE).graphicsLayer { alpha = band.value }
+            Modifier.offset(y = header.height.dp).fillMaxWidth().height(NX_SCROLL_FADE).graphicsLayer { alpha = band.value }
                 .background(Brush.verticalGradient(*smoothFadeStops(colors.background).map { (y, c) -> (1f - y) to c }.reversed().toTypedArray())),
         )
-        if (tabRow) {
-            Box(
-                Modifier.offset(y = -MENU_TAB_ROW_HEIGHT).fillMaxWidth().height(MENU_TAB_ROW_HEIGHT + NX_TOP_BAND_REACH)
-                    .pageFixed().graphicsLayer { alpha = band.value }.nxTopBandFade(colors.background),
-            )
-        }
-        // The header: the tab row's eased band while the page is scrolled under it, and the strip on it at the gutter
+        // The header: the eased top band while the page is scrolled under it, and the strip on it at the gutter
         // (short of the Recent and Search icons MainMenuScreen draws at its right), still while the page slides between tabs.
-        header?.let { hd ->
-            Box(Modifier.fillMaxSize().pageFixed()) {
-                Box(Modifier.fillMaxWidth().height(hd.height.dp + NX_TOP_BAND_REACH).graphicsLayer { alpha = band.value }.nxTopBandFade(colors.background))
-                if (hd.lines > 0) view.strip?.let {
-                    HomeStripLines(it, hd.lines, b.gutter, hd.stripTop, w - b.gutter - homeInsetEnd(whole) - iconsWidth, homeStripLineH(whole), homeStripPitch(whole))
-                }
+        Box(Modifier.fillMaxSize().pageFixed()) {
+            Box(Modifier.fillMaxWidth().height(header.height.dp + NX_TOP_BAND_REACH).graphicsLayer { alpha = band.value }.nxTopBandFade(colors.background))
+            if (strip.drawn) view.strip?.let {
+                HomeStripLines(it, header.lines, b.gutter, header.stripTop, w - b.gutter - homeInsetEnd(whole) - iconsWidth, homeStripLineH(whole), homeStripPitch(whole))
             }
         }
     }
@@ -358,7 +349,7 @@ internal fun homeGridPortrait(): Boolean {
 /**
  * Home's [HomeFrame] for this box (null before it has a size): its size, the portrait type, the app area's aspect
  * (landscape only: the window inside the safe insets, not the body, decides the wide rule), the text scale (the system
- * font scale), whether the tab row is hidden, and whether the stats strip is hidden (Home stats off).
+ * font scale). No tab row stands at its top: the tabs are at the bottom.
  */
 @Composable
 internal fun BoxWithConstraintsScope.homeFrameHere(squareIsPortrait: Boolean = false): HomeFrame? {
@@ -366,15 +357,24 @@ internal fun BoxWithConstraintsScope.homeFrameHere(squareIsPortrait: Boolean = f
     val h = maxHeight.value
     if (w <= 0f || h <= 0f) return null
     val portrait = if (squareIsPortrait) homeGridPortrait() else LocalPortrait.current
-    val chrome = LocalLauncherChrome.current
     val window = LocalWindowSize.current
     val menuRatio = if (!portrait && window.height.value > 0f) window.width.value / window.height.value else null
     val fontScale = LocalDensity.current.fontScale
     val inset = nxPageInset()
-    return HomeFrame(
-        w, h, portrait, menuRatio, fontScale, titleHidden = !chrome.tabRow, statsHidden = !chrome.homeStats, stripScale = nxTextScale(),
-        insetStart = inset.start.value, insetEnd = inset.end.value,
-    )
+    // No tab row at the body's top (the tabs are at the bottom): its room is the stats header's.
+    return HomeFrame(w, h, portrait, menuRatio, fontScale, titleHidden = true, stripScale = nxTextScale(), insetStart = inset.start.value, insetEnd = inset.end.value)
+}
+
+/**
+ * Home's stats header on [f]: its [room] from the strip's data alone, so no setting moves what is under it, and
+ * whether its lines are [drawn]: a strip to draw, Home stats on, and Page title on (it hides what the title row shows).
+ */
+internal data class HomeHeader(val room: HomeStatsHeader, val drawn: Boolean)
+
+/** [HomeHeader] for [strip] on [f] under [chrome]: every Home layout's header and strip go by it. */
+internal fun homeHeaderFor(f: HomeFrame, strip: HomeStrip?, chrome: LauncherChrome): HomeHeader {
+    val lines = homeStripLines(strip)
+    return HomeHeader(homeStatsHeader(f.copy(titleHidden = true), lines)!!, drawn = lines > 0 && chrome.homeStats && chrome.listTitle)
 }
 
 /**
@@ -412,10 +412,12 @@ private fun HomeToolTile(tool: ToolRow, lit: Boolean, cardH: Float, modifier: Mo
     val nameColor = lerp(colors.listText.copy(alpha = DRAIN_NAME_ALPHA), colors.accent, litness())   // role: an unselected Grid tile's name
     val iconTint = lerp(colors.listText.copy(alpha = DRAIN_NAME_ALPHA), colors.listText, litness())   // role: an unselected Grid tile's name
     Box(modifier.homeCardFrame(colors)) {
-        AsyncImage(
-            model = url, contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().nxDrain(litness),
-        )
+        InView {
+            AsyncImage(
+                model = url, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().nxDrain(litness),
+            )
+        }
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(HOME_CAPTION_SHARE)
                 .homeCaptionFade(colors.background),
@@ -440,18 +442,17 @@ private fun HomeToolTile(tool: ToolRow, lit: Boolean, cardH: Float, modifier: Mo
 }
 
 /**
- * The stats strip, gutter to gutter ([width]), from [top] dp under the tab row ([HomeBoard.stripY] on Grid Home,
- * [homeStripTop]). [HOME_STRIP_TYPE] text on [lh] dp line boxes ([homeStripLineH]), [pitch] dp from box top to box top
+ * The stats strip, gutter to gutter ([width]), [top] dp down Home's stats header ([HomeStatsHeader.stripTop]).
+ * [HOME_STRIP_TYPE] text on [lh] dp line boxes ([homeStripLineH]), [pitch] dp from box top to box top
  * ([homeStripPitch]). The labels are grey, the values in the ink, the dot grey at 55%. [lines] 1 with a Most played
- * runs both parts on as one line, the dot padded 11 dp between. Each line starts at the left gutter, under the
- * left-aligned tab row ([MenuTabRow]); [centred] (Carousel Home, over its centred row) centres each line in [width].
+ * runs both parts on as one line, the dot padded 11 dp between. Each line starts at the left gutter.
  * Only Most played's title gives way: its `weight(1f, fill = false)` takes what is left after the fixed parts, so a
  * long line still fills the width and ellipsizes the title.
  */
 @Composable
-internal fun HomeStripLines(strip: HomeStrip, lines: Int, gutter: Float, top: Float, width: Float, lh: Float, pitch: Float, centred: Boolean = false) {
+internal fun HomeStripLines(strip: HomeStrip, lines: Int, gutter: Float, top: Float, width: Float, lh: Float, pitch: Float) {
     val most = strip.most
-    val across = if (centred) Arrangement.Center else Arrangement.Start
+    val across = Arrangement.Start
     val line = Modifier.fillMaxWidth().height(lh.dp)
     Box(Modifier.offset(gutter.dp, top.dp).width(width.coerceAtLeast(0f).dp)) {
         if (lines == 1 && most != null) {
@@ -552,16 +553,18 @@ private fun ContinueCard(row: MainRow.Continue, lit: Boolean, info: List<InfoLin
         // No ring: the subtle edge, over everything, keeps the card's rounded shape off a dark picture's ground.
         BoxWithConstraints(Modifier.fillMaxSize().homeCardFrame(colors)) {
             if (picture != null) {
-                AsyncImage(
-                    model = model, contentDescription = null, contentScale = ContentScale.Crop,
-                    alignment = BiasAlignment(0f, PICTURE_BIAS),
-                    // Zoomed about its crop point so a black screen border falls outside the card (which clips it).
-                    modifier = Modifier.fillMaxSize().nxDrain(litness).graphicsLayer {
-                        scaleX = HOME_CONTINUE_ZOOM; scaleY = HOME_CONTINUE_ZOOM
-                        transformOrigin = TransformOrigin(HOME_CONTINUE_PIVOT_X, HOME_CONTINUE_PIVOT_Y)
-                    },
-                    onError = { failed.intValue++ },
-                )
+                InView {
+                    AsyncImage(
+                        model = model, contentDescription = null, contentScale = ContentScale.Crop,
+                        alignment = BiasAlignment(0f, PICTURE_BIAS),
+                        // Zoomed about its crop point so a black screen border falls outside the card (which clips it).
+                        modifier = Modifier.fillMaxSize().nxDrain(litness).graphicsLayer {
+                            scaleX = HOME_CONTINUE_ZOOM; scaleY = HOME_CONTINUE_ZOOM
+                            transformOrigin = TransformOrigin(HOME_CONTINUE_PIVOT_X, HOME_CONTINUE_PIVOT_Y)
+                        },
+                        onError = { failed.intValue++ },
+                    )
+                }
                 // The pinned games' caption fade, over the card's bottom 80%; the text sits on it at the bottom.
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(HOME_CAPTION_SHARE).homeCaptionFade(colors.background))
                 // The time sits under the name a step smaller, as on the pinned games' cards ([nxCardTitleSize] the
@@ -667,7 +670,7 @@ internal fun PickCard(lit: Boolean, portrait: Boolean, cardH: Float, modifier: M
     val litness = nxLitness(lit)
     Box(modifier) {
         Box(Modifier.fillMaxSize().homeCardFrame(colors), contentAlignment = Alignment.Center) {
-            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().nxDrain(litness))
+            InView { AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().nxDrain(litness)) }
             Image(
                 painterResource(homePickMark), contentDescription = null, contentScale = ContentScale.Fit,
                 colorFilter = ColorFilter.tint(colors.listText.copy(alpha = HOME_MARK_ALPHA)),   // role: the Pick card's watermark mark

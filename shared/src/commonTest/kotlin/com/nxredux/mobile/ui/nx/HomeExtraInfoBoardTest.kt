@@ -4,8 +4,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Home with Layouts → Extra info hidden ([HomeFrame.statsHidden]). The stats strip is not drawn (the
- * board's lines 0, the top section from the 8 dp margin) and its room goes to the top section as the hidden tab row's
+ * Home's board with its stats strip drawn elsewhere ([HomeFrame.statsHidden]: a header over the body; Home stats never
+ * sets it). The strip is not in the board (its lines 0, the top section from the 8 dp margin) and its room goes to the
+ * top section as a missing top tab row's
  * does: Continue grows, the caps rise by it so the pins start where they did, and a landscape face's row of tool tiles
  * stays one row a gap under Continue (the tiles keep the Tools page's size). On the portrait type Continue already at
  * its floor for the tool rows stays there: the rows and the pins move up by the freed room.
@@ -42,9 +43,9 @@ class HomeExtraInfoBoardTest {
         }
     }
 
-    // The cover with the tab row hidden too (its 44 dp in the body) and 3 tools: shown, the top 279; hidden, 319 (the
-    // cap 279 + 40), so the pins and tools start where they did (339).
-    @Test fun foldCoverWithTheTabRowHiddenToo() {
+    // The cover with its top row's 44 dp in the body too ([HomeFrame.titleHidden]) and 3 tools: the strip in the board,
+    // the top 279; drawn elsewhere, 319 (the cap 279 + 40), so the pins and tools start where they did (339).
+    @Test fun foldCoverWithTheTopRowInTheBodyToo() {
         val f = cover.copy(h = 335f, titleHidden = true)
         val shown = homeBoard(f, 2, tools = 3, games = 4)
         val b = homeBoard(hide(f), 2, tools = 3, games = 4)
@@ -102,7 +103,7 @@ class HomeExtraInfoBoardTest {
     }
 
     // The wide face (960 × 344, one line): Continue (the body) 20 dp taller from 8 (308 → 328), keeping its width; the
-    // pins and tools stay where they are with the strip. With the tab row hidden too Continue is 388 − 8 − 8 = 372.
+    // pins and tools stay where they are with the strip. With no tab row at the top too Continue is 388 − 8 − 8 = 372.
     @Test fun wideFace() {
         val f = HomeFrame(960f, 344f, false, 960f / 432f)
         val shown = homeBoard(f, 1, tools = 7, games = 6)

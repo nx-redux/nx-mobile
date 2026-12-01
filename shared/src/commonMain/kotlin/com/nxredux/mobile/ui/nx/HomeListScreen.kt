@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.gestures.detectTapGestures
-import kotlin.math.max
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,9 +45,10 @@ internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { 
 internal const val HOME_LIST_GAP_ROWS = 0.5f
 
 /**
- * Home in the List style (Layouts → Home layout: List): the stats strip ([HomeStripLines] at the gutter, while Home
- * stats shows it; with the tab row hidden, in a header in its place, [homeStatsHeader]) over Home's [rows]
- * ([MainListBody], on the Games tab's rows under the header ([homeListUnderHeader]), or under the icon row ([iconsRoom]) with neither). App draws the selected game's picture behind ([com.nxredux.mobile.ui.menuBackground]).
+ * Home in the List style (Layouts → Home layout: List), in the main menu's body (the tab row is below it):
+ * the stats strip in a header at the top ([homeStatsHeader], while Home stats shows it) over Home's [rows]
+ * ([MainListBody]), which start where every List's do ([titledListTop]) with the strip or without. App draws the
+ * selected game's picture behind ([com.nxredux.mobile.ui.menuBackground]).
  * A fresh install's only row, Pick a game, is its card filling the body instead.
  * Navigation lives in AppState: this only draws [selection], and taps go to [onSelect] / [onOpen] as a main menu List's
  * do. A long press on any row calls [onLongPress], on the Pick a game card only when [tabMenu] (a hidden tab to offer
@@ -58,100 +58,59 @@ internal const val HOME_LIST_GAP_ROWS = 0.5f
 internal fun HomeListScreen(
     rows: List<MainRow>, selection: () -> Int, strip: HomeStrip?,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onHint: ((NxButton) -> Unit)?,
-    modifier: Modifier = Modifier, tabMenu: Boolean = false, iconsRoom: Dp = 0.dp, iconsWidth: Float = HOME_HEADER_ICONS_ROOM,
-    bottomRows: Float = 0f,   // row pitches kept under the last row ([com.nxredux.mobile.ui.mainMenuListBottomRows])
+    modifier: Modifier = Modifier, tabMenu: Boolean = false, iconsWidth: Float = HOME_HEADER_ICONS_ROOM,
 ) {
     val chrome = LocalLauncherChrome.current
     val portrait = LocalPortrait.current
     // The names and the strip on the page inset, as the tab words.
     val inset = nxPageInset()
-    val shownStrip = strip?.takeIf { chrome.homeStats }   // Layouts → Home stats hides it
     val fontScale = LocalDensity.current.fontScale
-    // Only the text scale and the orientation (the underline) shape the strip; the frame's size is not read.
+    // Only the text scale and the orientation shape the strip; the frame's size is not read.
     val frame = HomeFrame(0f, 0f, portrait = portrait, textScale = fontScale, titleHidden = false, stripScale = nxTextScale())
-    val stripLines = if (shownStrip?.most != null) 2 else 1
-    // With the tab row hidden the strip moves into its room as a header ([homeStatsHeader]), as on Grid and Carousel
-    // Home; with no strip the rows run up beside the Recent and Search icons ([homeListTopRoom]).
-    val statLines = if (shownStrip != null) stripLines else 0
-    val header = if (!chrome.tabRow && statLines > 0) homeStatsHeader(frame.copy(titleHidden = true), statLines) else null
+    // The strip as a header ([homeHeaderFor]), as on Grid and Carousel Home, inside every List's top room
+    // ([titledListTop]), which stays the same with no strip.
+    val head = homeHeaderFor(frame, strip, chrome)
+    val header = head.room.takeIf { strip != null }
     val pick = rows == listOf(MainRow.PickAGame)
-    val topRoom = homeListTopRoom(chrome.tabRow, header?.height?.dp, pickAGame = pick)
-    val pageStrip = shownStrip?.takeIf { header == null }   // the strip in the page, under the tab row
-    val (capTop, inkH) = homeStripInk(frame, stripLines)
-    val above = homeUnderlineAbove(frame)
-    // The strip's text the least gap under the tab underline ([homeListStripInkTop]).
-    val inkTop = if (pageStrip != null) homeListStripInkTop(above, inkH, null) else 0f
+    val rowsTop = titledListTop(frame)
+    // Pick a game (nothing played, so no strip): the card under the Recent and Search icons' row, spanning the width.
+    val topRoom = if (pick) MENU_TAB_ROW_HEIGHT else rowsTop.room.dp
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            if (topRoom > 0.dp) Spacer(Modifier.height(topRoom))
-            // The Pick a game card (its own 12 dp padding above it) the least gap under the strip's text.
-            if (pageStrip != null && pick) Spacer(Modifier.height((2 * HOME_LIST_STRIP_MIN_GAP + inkH - above - 12f).coerceAtLeast(0f).dp))
+            Spacer(Modifier.height(topRoom))
             if (pick) {
                 // Nothing played yet: the Pick a game card fills the body (the selection is always on it).
                 NxScreenScaffold(
                     rows = emptyList(), selectedIndex = 0, hints = emptyList(), onSelect = onSelect, onOpen = onOpen,
-                    modifier = Modifier.weight(1f), onHint = onHint, hideHints = chrome.emptyBarRoom || chrome.noBar,
+                    modifier = Modifier.weight(1f), onHint = onHint, hideHints = true,   // the main menu has no hint bar
                     grid = { m -> HomePickCard(selection, onSelect, onOpen, onLongPress?.takeIf { tabMenu }, portrait, m.padding(start = inset.start, end = inset.end, top = 12.dp, bottom = 12.dp).fillMaxSize()) },
                 )
                 return@Column
             }
             val names = remember(rows) { homeListRows(rows) }
-            // The rows on the Games tab's grid under the header (the stats), else under the icon row; the fade parts them.
-            val listTop = when {
-                header != null -> homeListUnderHeader(frame, header).dp
-                pageStrip != null -> (inkTop + inkH).coerceAtLeast(0f).dp
-                else -> iconsRoom
-            }
-            // Half a row's room between the stats and the first game, so Home's top does not crowd its list.
-            MainListBody(names, selection, listTop, onSelect, onOpen, onLongPress, Modifier.weight(1f), gapRows = if (header != null) HOME_LIST_GAP_ROWS else 0f,
-                bottomRows = bottomRows,
-            )
+            // Every List's rows ([titledListTop]); the fade parts them from the strip.
+            MainListBody(names, selection, rowsTop.top.dp, onSelect, onOpen, onLongPress, Modifier.weight(1f), gapRows = rowsTop.gapRows)
         }
-        HomeStripOverlay(shownStrip, pageStrip, header?.takeIf { shownStrip != null }, statLines, inkTop, capTop, frame, inset, iconsWidth)
+        HomeStripOverlay(strip, header?.takeIf { head.drawn }, frame, inset, iconsWidth)
     }
 }
 
 /**
- * List and Minimal Home's strip over their body, on the page [inset]: [pageStrip] in the page under
- * the tab row, its text's top at [inkTop] ([capTop] under its lines' top), or [strip] in the stats [header] (the tab row
- * hidden), short of the top icons MainMenuScreen draws at its right ([iconsWidth]).
+ * List and Minimal Home's [strip] in the stats [header], over their body on the page [inset], short of the top icons
+ * MainMenuScreen draws at its right ([iconsWidth]); still while the page slides between tabs ([pageFixed]).
  */
 @Composable
-internal fun HomeStripOverlay(
-    strip: HomeStrip?, pageStrip: HomeStrip?, header: HomeStatsHeader?, stripLines: Int, inkTop: Float, capTop: Float,
-    frame: HomeFrame, inset: PageInset, iconsWidth: Float = HOME_HEADER_ICONS_ROOM,
-) {
-    // Still while the page slides between tabs, as the tab row and the icons are ([pageFixed]). The layer spans the
-    // body: the strip's lines are offset down from the box's top, and one a line tall would cut the second (Most played).
-    if (pageStrip != null) {
-        BoxWithConstraints(Modifier.fillMaxSize().pageFixed()) {
-            HomeStripLines(
-                pageStrip, stripLines, inset.start.value, inkTop - capTop,
-                width = (maxWidth - inset.start - inset.end).value, lh = homeStripLineH(frame), pitch = homeStripPitch(frame),
-            )
-        }
-    }
-    if (header != null && strip != null) {
-        BoxWithConstraints(Modifier.fillMaxSize().pageFixed()) {
-            HomeStripLines(
-                strip, stripLines, inset.start.value, header.stripTop,
-                width = (maxWidth - inset.start - inset.end).value - iconsWidth, lh = homeStripLineH(frame), pitch = homeStripPitch(frame),
-            )
-        }
+internal fun HomeStripOverlay(strip: HomeStrip?, header: HomeStatsHeader?, frame: HomeFrame, inset: PageInset, iconsWidth: Float = HOME_HEADER_ICONS_ROOM) {
+    if (header == null || strip == null) return
+    // The layer spans the body: the strip's lines are offset down from the box's top, and one a line tall would cut
+    // the second (Most played).
+    BoxWithConstraints(Modifier.fillMaxSize().pageFixed()) {
+        HomeStripLines(
+            strip, header.lines, inset.start.value, header.stripTop,
+            width = (maxWidth - inset.start - inset.end).value - iconsWidth, lh = homeStripLineH(frame), pitch = homeStripPitch(frame),
+        )
     }
 }
-
-/** List Home's least gap from the tab underline to the strip's text and from the text to the first row's pill. */
-private const val HOME_LIST_STRIP_MIN_GAP = 12f
-
-/**
- * List Home's strip text's top, dp from the body's top: centred between the tab underline [above] dp over the
- * body's top and the first row's pill top [firstPill] (as the list reports it; null before, the least gap
- * [HOME_LIST_STRIP_MIN_GAP] then), the text [inkH] tall, so the room above it equals the room below.
- */
-internal fun homeListStripInkTop(above: Float, inkH: Float, firstPill: Float?): Float =
-    if (firstPill == null) HOME_LIST_STRIP_MIN_GAP - above
-    else -above + max(HOME_LIST_STRIP_MIN_GAP, (firstPill + above - inkH) / 2)
 
 /**
  * List and Carousel Home's Pick a game card, filling [modifier]'s box; a tap opens it (Consoles), as Home's. [onLongPress]
@@ -180,21 +139,15 @@ internal fun HomePickCard(
 }
 
 /**
- * The room between List Home's stats [header] and its list, dp: down to the Games tab's info header's bottom with the
- * next goal's line kept ([gameListHeaderHeight]), so the rows land on that tab's rows and show as many.
+ * Where a List's first row sits: [room] dp kept above its body (a header, a title, or empty), then [top] dp and
+ * [gapRows] row pitches into the body ([MainListBody]). Each part is laid out in whole px on its own, so Lists built
+ * from the same parts land on the same px.
  */
-internal fun homeListUnderHeader(f: HomeFrame, header: HomeStatsHeader): Float =
-    (gameListHeaderHeight(f, next = true) - header.height).coerceAtLeast(0f)
+internal data class ListTop(val room: Float, val top: Float, val gapRows: Float)
 
 /**
- * The room List Home keeps above its body: the stats header's ([header], the tab row hidden), none under the tab row, and
- * with the tab row hidden and no header, the tab row's room only for the Pick a game card (it spans the width, under
- * Recent and Search); a list runs up beside them, its rows level with them stopping short ([LocalNxListTopCut]), as a
- * main menu List's.
+ * A titled List's top (every main menu List tab, a game list with Page title on): the game list header's room
+ * ([gameListHeaderHeight]) whatever it shows (a missing line leaves it empty), then half a row. Stats, Extra info, two
+ * screens and Home stats never move the rows, so they stay put between tabs and as the settings change.
  */
-internal fun homeListTopRoom(tabRow: Boolean, header: Dp?, pickAGame: Boolean): Dp = when {
-    header != null -> header
-    tabRow -> 0.dp
-    pickAGame -> MENU_TAB_ROW_HEIGHT
-    else -> 0.dp
-}
+internal fun titledListTop(f: HomeFrame): ListTop = ListTop(gameListHeaderHeight(f), 0f, HOME_LIST_GAP_ROWS)

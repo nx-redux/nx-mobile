@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui.nx
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -36,22 +34,8 @@ import com.nxredux.mobile.ui.listArtLabelEnd
 import com.nxredux.mobile.ui.bottomRowRoom
 
 /**
- * The selected item's info band on an [NxScreenScaffold] list, fixed just above the hint bar with its bottom [overlap]
- * reaching into the bar's empty top. The list keeps [reserve] (the band's height less the overlap) clear above the hint
- * bar and fills the rest with whole rows ([nxListFit]). The fit is fixed per screen, so rows never move as the band's
- * text changes.
- */
-class NxHintsBand(
-    val reserve: Dp, val overlap: Dp,
-    /** Drawn in the hint bar's row while the bar is hidden ([NxScreenScaffold]'s hideHints), e.g. a List game list's info line. */
-    val barInfo: (@Composable () -> Unit)? = null,
-    val content: @Composable () -> Unit,
-)
-
-/**
  * A list or grid body over a hint bar: the shared shape of the main menu, Home, game lists, and the tool and settings
- * pages. Without a [band] the list shows the whole rows that fit. With one, the rows fill the slot above the band's
- * reserve. The rows fade at the edge they scroll on ([nxScrollFade]).
+ * pages. The list shows the whole rows that fit, fading at the edge they scroll on ([nxScrollFade]).
  *
  * [title]: a tool page's title row ([NxPageTitle]) above the list, the list centred by eye under it ([NxTitledBody]).
  * [showArt]: with art (drawn full-screen behind by App) the labels run over it up to [NX_LABEL_REACH] of the screen;
@@ -59,10 +43,9 @@ class NxHintsBand(
  * [rowKind] [NxRowKind.OPTIONS]: [NxOptionsList] rows (a list row's pitch) in place of the pill list, art unused, always
  * at the top. On a titled page a list that fits takes only its rows' height.
  * [grid]: a body in place of the list (Grid, Carousel and Backdrop pages, the tool apps grid), running down to the hint
- * bar; [rows], [title] and [band] are unused.
+ * bar; [rows] and [title] are unused.
  * [onPageRows]: told the whole rows the list shows, again when that changes (a game list pages LEFT / RIGHT by them).
- * [hideHints]: no hint bar is drawn but its room is kept, so nothing moves. [hintShade] keeps the bar's
- * [NxColors.scrimHints] shade there (with [NxHintsBand.barInfo] drawn on it).
+ * [hideHints]: no hint bar is drawn but its room is kept, so nothing moves.
  * [barRoom]: the room the bar's row (shown or kept) takes from the [grid] body, held to the bottom ([bottomRowRoom]);
  * the body draws over any of the row above it, and the bar's hints stay put.
  */
@@ -74,23 +57,22 @@ fun NxScreenScaffold(
     onLongPress: ((Int) -> Unit)? = null,
     title: String? = null,
     showArt: Boolean = true,
-    band: NxHintsBand? = null,
     grid: (@Composable (Modifier) -> Unit)? = null,
     rowKind: NxRowKind = NxRowKind.PILL,
     hideHints: Boolean = false,
-    hintShade: Boolean = false,
     selection: (() -> Int)? = null,   // read by the pill rows in place of selectedIndex, so a selection step recomposes only the rows that changed
     artBox: Boolean = false,   // boxed List art on the right: the labels stop short of it (listArtLabelEnd)
     keepBarRoom: Boolean = true,   // false: hidden hints leave no room either, the body runs to the bottom (a main menu Carousel, centred in what shows)
     header: (@Composable () -> Unit)? = null,   // under the title, above the rows (a page's banner); the rows fit what it leaves
     onPageRows: ((Int) -> Unit)? = null,   // the whole rows the list shows (a game list's LEFT / RIGHT page)
     barRoom: Dp? = null,
+    bodyOverBar: Boolean = barRoom != null,   // the [grid] body drawn over the bar's row ([barRoom]: a bar taller than its room)
 ) {
     val listSelection = selection ?: { selectedIndex }
     val listState = rememberLazyListState()
     // The Settings rows block ([LocalSettingsBlock]): a titled list page's rows from the bottom, under its title line.
     val block = LocalSettingsBlock.current
-    if (block != null && grid == null && band == null) {
+    if (block != null && grid == null) {
         NxRowsBlockPage(block, title, rows, listSelection, hints, onSelect, onOpen, modifier, onHint, onLongPress, rowKind, header, listState)
         return
     }
@@ -98,19 +80,14 @@ fun NxScreenScaffold(
     val bandPitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)
     BoxWithConstraints(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            // The body ends at the hint bar's top edge. It draws above the bar, so a band can reach into the bar's top.
-            if (grid != null) Box(Modifier.weight(1f).fillMaxWidth().then(if (barRoom != null) Modifier.zIndex(1f) else Modifier)) {
+            // The body ends at the hint bar's top edge.
+            if (grid != null) Box(Modifier.weight(1f).fillMaxWidth().then(if (bodyOverBar) Modifier.zIndex(1f) else Modifier)) {
                 grid(Modifier.fillMaxSize())
+            // Over the bar: a bar taller than its row's room ([com.nxredux.mobile.ui.bottomRowRoom]) reaches up into the body, under the rows' edge.
             } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().zIndex(1f)) {
-                // No band: split the height into N rows and show the whole rows that fit.
-                // With a band: the slot (the height less the band's reserve) holds exactly N whole rows.
+                // Split the height into N rows and show the whole rows that fit.
                 val density = LocalDensity.current
-                val bottomPad = band?.reserve ?: 0.dp
-                // A band's slot in whole px as the padded box below lays it out.
-                val rowHeight = if (band != null) with(density) {
-                    nxListFit(maxHeight.roundToPx() - band.reserve.roundToPx(), density.density, bandPitch).second
-                }
-                else maxOf(2, nxRowCountFor(maxHeight, bandPitch)).let { maxHeight / it }
+                val rowHeight = maxOf(2, nxRowCountFor(maxHeight, bandPitch)).let { maxHeight / it }
                 // Under a title the leftover height (a title row can leave a part row) is split above and below, so the
                 // list sits centred between the title and the hints.
                 // A titled options list sits at the top instead, directly under the title.
@@ -118,7 +95,7 @@ fun NxScreenScaffold(
                 NxTitledBody(title, Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize()) {
                     header?.invoke()
                     BoxWithConstraints(
-                        Modifier.weight(1f).fillMaxSize().padding(bottom = bottomPad),
+                        Modifier.weight(1f).fillMaxSize(),
                         contentAlignment = if (centred) Alignment.CenterStart else Alignment.TopStart,
                     ) {
                         // Untitled (the one-pane Settings pages), an options list fills the slot as the pill list does, so
@@ -162,11 +139,6 @@ fun NxScreenScaffold(
                         }
                     }
                 } }
-                // The band, over the list and art, its bottom [NxHintsBand.overlap] inside the hint bar. A plain Box takes
-                // no pointer input, so hint taps still reach the bar. Touch only there is no bar to reach into, so the band
-                // rests on the body's bottom, unless hideHints keeps the bar's row (a List's info line in it).
-                val noBarRow = touchOnly() && !hideHints
-                band?.let { b -> Box(Modifier.align(Alignment.BottomCenter).offset(y = if (noBarRow) 0.dp else b.overlap).fillMaxWidth()) { b.content() } }
             }
             if (!hideHints) NxHintBar(hints, Modifier.bottomRowRoom(barRoom), onHint = onHint)
             else if (keepBarRoom) Box(Modifier.bottomRowRoom(barRoom)) {
@@ -174,8 +146,6 @@ fun NxScreenScaffold(
                 // the bar draws nothing, so the room is a plain row of its height ([NX_HINT_BAR_ROW_HEIGHT]).
                 if (touchOnly()) Spacer(Modifier.fillMaxWidth().height(NX_HINT_BAR_ROW_HEIGHT))
                 else NxHintBar(hints, Modifier.alpha(0f))   // role: laid out unseen
-                if (hintShade) Box(Modifier.matchParentSize().background(LocalNxColors.current.scrimHints))
-                band?.barInfo?.let { info -> Box(Modifier.matchParentSize()) { info() } }
             }
         }
     }
@@ -185,15 +155,6 @@ fun NxScreenScaffold(
  * under half a pixel, so the slot can come out up to ~1.5 px short of an exact fit. [pxSlack] (2 px, in dp) absorbs that
  * so rounding never drops a row; a fraction-of-a-row epsilon is too small for large rows (0.82 px short of a 73 px row). */
 internal fun nxWholeRows(slot: Dp, row: Dp, pxSlack: Float): Int = maxOf(1, ((slot.value + pxSlack) / row.value).toInt())
-
-/** A band list's row count and row height: as many rows as fit [slotPx] at [pitch] ([NxListPitch]; at least 2),
- * stretched to fill it so no part row shows. Each row is a whole number of px ([density] px per dp): fractional rows
- * round per item and n of them could overrun the slot, clipping the last. The under-n px left over fall below the rows,
- * into the gap over the band. */
-internal fun nxListFit(slotPx: Int, density: Float, pitch: Dp = NxListPitch): Pair<Int, Dp> {
-    val n = maxOf(2, nxRowCountFor((slotPx / density).dp, pitch))
-    return n to ((slotPx / n) / density).dp
-}
 
 /** [NxList]'s pill padding above and below its label, as a share of the row pitch. */
 internal const val NX_PILL_PAD = 0.08f

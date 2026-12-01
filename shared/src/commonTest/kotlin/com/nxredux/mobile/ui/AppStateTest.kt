@@ -1706,7 +1706,6 @@ class AppStateTest {
         val state = ndsList(MemorySettings(ContentRef("Home")).apply { menuButtonHints = false }, RecordingRunner(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.onFooterMode(FooterMode.BUTTONS)                           // no controller, no pad
         assertFalse(state.launcherChrome().buttonHints)
-        assertTrue(state.launcherChrome().tabRow)                        // the tab row stays: the touch way to switch tabs
     }
 
     @Test fun a_home_game_with_a_save_offers_play_from_start() = runTest {
@@ -5166,17 +5165,19 @@ class AppStateTest {
         assertEquals(0, state.selection.value.index); assertEquals(MenuCategory.HOME, state.category())
     }
 
-    @Test fun page_title_hidden_on_touch_only_landscape_keeps_the_tab_row() = runTest {
+    // Page title off follows the footer mode: touch only, no bar and the icons at the top; a controller, its hints.
+    // UP on a Carousel's row stays either way.
+    @Test fun page_title_off_touch_only_then_with_a_controller() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply {
             menuPageTitle = false; menuButtonHints = true; menuStyles = LIST_TABS + mapOf(MenuCategory.CONSOLES to MenuStyle.CAROUSEL)
         }
         val state = stateWithTools(FakeCheatDbPlatform(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), settings = settings)
-        state.onFooterMode(FooterMode.BUTTONS)                           // no controller, no pad: the tab row stays
-        assertEquals(LauncherChrome(tabRow = true, listTitle = false, buttonHints = true, topIcons = true, noBar = true, netplayHint = false), state.launcherChrome())
+        state.onFooterMode(FooterMode.BUTTONS)                           // no controller, no pad: touch only
+        assertEquals(LauncherChrome(listTitle = false, buttonHints = true, noBar = true, netplayHint = false), state.launcherChrome())
         state.onConsoles()
         state.onButton(NxButton.UP); assertEquals(0, state.selection.value.index)   // a row's UP: stays
-        state.onFooterMode(FooterMode.HINTS)                             // a controller connects: the row hides
-        assertEquals(LauncherChrome(tabRow = false, listTitle = false, buttonHints = true), state.launcherChrome())
+        state.onFooterMode(FooterMode.HINTS)                             // a controller connects: the tabs stay, the hints beside them
+        assertEquals(LauncherChrome(listTitle = false, buttonHints = true), state.launcherChrome())
         state.onButton(NxButton.UP); assertEquals(0, state.selection.value.index)
     }
 
@@ -6410,9 +6411,9 @@ class AppStateTest {
         assertEquals(home, state.selection.value.index)
     }
 
-    // Home reports its frame with Extra info hidden: the strip's room goes to the top section and all 12 pinned tools
-    // remain in their band. The rows match the board the screen draws.
-    @Test fun hidden_extra_info_gives_home_the_strips_room() = runTest {
+    // Home reports a frame whose strip is drawn elsewhere (a header): the strip's room goes to the top section and all
+    // 12 pinned tools remain in their band. The rows match the board the screen draws.
+    @Test fun a_strip_drawn_elsewhere_gives_home_the_strips_room() = runTest {
         val state = b2Home(games = 0, tools = 12); state.load(); advanceUntilIdle()
         state.onHomeLayout(PORT); advanceUntilIdle()
         val lines = assertNotNull(state.homeView.value.lines)
@@ -13806,9 +13807,9 @@ class AppStateTest {
         assertEquals("Delta", assertIs<MainRow.PinnedTool>(state.homeFocus()).row.label)
     }
 
-    // Home reports its frame with the tab row hidden (its 44 dp in the body): Continue grows, all 12 tools stay in
-    // their band, and focus stays on the selected tool.
-    @Test fun a_hidden_tab_row_keeps_all_pinned_tools() = runTest {
+    // Home reports a frame 44 dp taller with its title hidden: all 12 tools stay in their band, and focus stays on the
+    // selected tool.
+    @Test fun a_taller_home_frame_keeps_all_pinned_tools_and_the_focus() = runTest {
         val state = b2Home(games = 6, tools = 12); state.load(); advanceUntilIdle()
         state.onHomeLayout(PORT); advanceUntilIdle()
         val target = state.screen.value.homeRows.indexOfFirst { (it as? MainRow.PinnedTool)?.row?.label == "Epsilon" }

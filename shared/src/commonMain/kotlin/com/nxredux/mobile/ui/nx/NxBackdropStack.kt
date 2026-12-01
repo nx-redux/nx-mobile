@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -29,8 +30,8 @@ import com.nxredux.mobile.ui.InfoLine
  * ([backdropStackGeometry]) over the selected game's screenshot (drawn by the caller, as [NxBackdrop]'s), with
  * [captionTitle] / [captionInfo] to its right ([StackCaption]: name, time row, trophy row, Backdrop's text shadow); no
  * edge fade. [alignment] RIGHT (game lists only; Layouts → Vertical alignment) mirrors the stack and the caption.
- * [titleRoom]: a hidden page title's room at the top of this box. Either stack is sized without it and centred with it
- * ([StackGeometry.centredIn]), moving up by half the room; the caller's picture doesn't move.
+ * [titleRoom]: the room at this box's top a main menu stack takes in (no tab row there). Either stack is sized without
+ * it and centred with it ([StackGeometry.centredIn]); the caller's picture doesn't move.
  */
 @Composable
 fun NxBackdropStack(
@@ -85,7 +86,7 @@ fun NxBackdropStack(
         if (count == 0) return@BoxWithConstraints
         val slot = backdropSlot(false, tiles)
         // A console's count is part of its footprint: measured, so the gaps hold at any UI and font scale.
-        val countLine = if (tiles.any { it is GridTile.Logo && it.count != null }) countLineDp() else 0f
+        val countLine = stackCountLine(tiles, countLineDp())
         val g = mainMenuStackGeometry(slot, maxWidth.value, titleRoomSizingBody(maxHeight.value, titleRoom.value), portrait, gutter, countLine)
             .centredIn(maxHeight.value)
         if (g.slotW <= 1f || g.slotH <= 1f) return@BoxWithConstraints
@@ -95,9 +96,14 @@ fun NxBackdropStack(
             val logo = t as? GridTile.Logo
             val res = logo?.res
             val base = if (res == null) StackReach(g.slotH / 2, g.slotH / 2)
-                else key(res) { logoReach(logoDrawnHeight(g.slotW, g.slotH, logoAspect(res)), if (logo.count != null) countLine else 0f) }
+                else key(res) { logoReach(logoDrawnHeight(g.slotW, g.slotH, logoAspect(res)), countLine) }
             val pad = logo?.pad
-            if (pad == null) base else base.withPad(stackPadBox(g.slotH, base), padAspect(pad.res))
+            if (pad == null) base else base.withPad(stackPadBox(g.slotH, base), padAspect(pad))
+        }
+        // Consoles with their controllers: the pads beside the selection decoded ahead, at the stack's pad box.
+        if (slot == BackdropSlot.LOGO) {
+            val pads = remember(tiles) { tiles.map { (it as? GridTile.Logo)?.pad } }
+            PrefetchPads(pads, selectedIndex, (g.slotH * PAD_W_K).dp, (g.slotH * PAD_H_K).dp, CAROUSEL_PAD_DECODE_SHARE)
         }
         val itemRow = g.asItemRow()
         val k = backdropContentScale(itemRow, slot, portrait && slot != BackdropSlot.LOGO)   // a console: the row's slot, so its scale

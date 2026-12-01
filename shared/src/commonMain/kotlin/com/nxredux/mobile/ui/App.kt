@@ -15,6 +15,10 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.compose.AsyncImagePainter
 import coil3.compose.setSingletonImageLoaderFactory
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import androidx.compose.runtime.withFrameNanos
+import com.nxredux.mobile.ui.nx.releasePads
 import coil3.request.addLastModifiedToFileCacheKey
 import com.nxredux.mobile.kids.KidsMode
 import com.nxredux.mobile.update.AppRelease
@@ -27,9 +31,12 @@ import com.nxredux.mobile.ui.nx.nxColorsFor
 import com.nxredux.mobile.ui.nx.abstractArtKeyer
 import androidx.compose.animation.AnimatedContent
 import com.nxredux.mobile.ui.nx.LocalPageSlide
+import com.nxredux.mobile.ui.nx.LocalPageView
+import com.nxredux.mobile.ui.nx.InView
 import com.nxredux.mobile.ui.nx.LocalTabSwipe
 import com.nxredux.mobile.ui.nx.PageSlide
 import com.nxredux.mobile.ui.nx.TabSwipe
+import com.nxredux.mobile.ui.nx.tabPageView
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.zIndex
 import androidx.compose.runtime.DisposableEffect
@@ -83,6 +90,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -92,6 +100,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.ColorMatrix
 import com.nxredux.mobile.ui.nx.padColorMatrix
 import com.nxredux.mobile.ui.nx.padPainter
+import com.nxredux.mobile.ui.nx.PrefetchPads
+import com.nxredux.mobile.ui.nx.LIST_PAD_DECODE_SHARE
+import com.nxredux.mobile.ui.nx.ConsolePad
+import com.nxredux.mobile.ui.nx.consolePad
 import com.nxredux.mobile.ui.nx.LIST_PAD_BRIGHTNESS
 import com.nxredux.mobile.ui.nx.LIST_PAD_ALPHA
 import androidx.compose.ui.layout.ContentScale
@@ -153,11 +165,19 @@ import com.nxredux.mobile.ui.nx.splitWindow
  * and key, and local files (ROM art, save-state screenshots) read by path: its mapper runs before Coil's String mapper,
  * which would parse '#' and '?'. A file's cache key holds its modified time (Coil 3's default leaves it out): the mapper
  * drops a ref's `?v=` version, so a screenshot rewritten under the same name would otherwise show from the memory cache.
+ * Art replaced in place by the scraper, Change art, the mix, a game or a file manager keeps its ref, so only that modified
+ * time makes it load again. The large bundled pictures load through it too ([BundledPictureFetcher]). Its memory cache
+ * is bounded ([pictureMemory]) and released with the other picture holders.
  */
 internal fun nxImageLoader(context: PlatformContext): ImageLoader =
-    ImageLoader.Builder(context).components { fileRefMapper()?.let { add(it) }; add(abstractArtFetcher()); abstractArtKeyer()?.let { add(it) } }
+    ImageLoader.Builder(context).components {
+        fileRefMapper()?.let { add(it) }; add(abstractArtFetcher()); abstractArtKeyer()?.let { add(it) }
+        add(BundledPictureFetcher); add(BundledPictureKeyer)
+    }
         .addLastModifiedToFileCacheKey(true)
+        .pictureMemory(context)
         .build()
+        .also { loader -> PictureHolders.register(IMAGE_LOADER_HOLDER) { loader.memoryCache?.clear() } }
 
 /** Root composable. The host creates AppState once (so a folder pick can reach setHome/addExtra) and passes it in. */
 @Composable
@@ -183,18 +203,20 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
     val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
     val tabletWindow = remember(windowSize) { state.tabletWindow() }   // read again when the window changes (fold, unfold)
     LaunchedEffect(Unit) { state.loadOnce() }   // App may be composed again on the other display (the main menu there)
+    ReleaseUndrawnPictures(state)
     // Settings are plain properties: every Pad theme change republishes the screen, so re-read it when the screen changes.
     val padTheme = remember(screen) { state.settings.padTheme }
     val padVibration = remember(screen) { state.settings.padVibration }   // Controls → Pad vibration, likewise
-    // A pad skin theme (NX Carbon): its pack, for the menu's skin layout (the screen fills the area where it has none).
-    val skinPacks = LocalSkinPacks.current
-    val skin = remember(padTheme, skinPacks) { padTheme.skin?.let(skinPacks) }
     // Appearance → Pad skin, likewise; hidden while first setup and onboarding have not asked yet, previewed on its step.
     // Keyed on what it reads, never the selection: a selection key would recompose this whole root on every step.
     // Any controller connected (a clip-on and built-in controls too): no skin, as in a game ([com.nxredux.mobile.ui.nx.menuSkinShown]).
     val controllerConnected = rememberControllerConnected()   // once, above the shell: survives rotation and pad/no-pad flips
     val skinDualMenu by state.skinDualMenu.collectAsState()
     val menuPad = remember(screen, skinDualMenu) { state.menuPadShown() } && !controllerConnected
+    // A pad skin theme (NX Carbon): its pack, for the menu's skin layout (the screen fills the area where it has none).
+    // Read only while the pad shows: a handheld's built-in controls never parse a pack or decode its pictures.
+    val skinPacks = LocalSkinPacks.current
+    val skin = remember(padTheme, skinPacks, menuPad) { if (menuPad) padTheme.skin?.let(skinPacks) else null }
     val look = rememberMenuLook(state, screen)   // the accents and the launcher chrome's settings, likewise
     LaunchedEffect(controllerConnected) { state.onControllerConnected(controllerConnected) }   // a Shortcuts bind row's line
     val touchscreen = rememberHasTouchscreen()   // for a game list's Recent, Search and Layout icons
@@ -213,7 +235,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
             screen = { m ->
                 NxTheme(colors = look.colors) {
                     val footer = footerModeFor(controllerConnected, LocalPadBelow.current)
-                    // AppState needs it too: the tab row's focus follows whether Page title's Hide is in effect.
+                    // AppState needs it too: its chrome ([AppState.launcherChrome]) follows whether Button hints' Hide is in effect.
                     LaunchedEffect(footer) { state.onFooterMode(footer) }
                     // Onboarding's customise pages follow the device: the pad is a choice only without a controller (a
                     // clip-on counts too: the menu shows no skin with one, so its page would preview nothing).
@@ -284,6 +306,34 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
         // full height for the prompt's box; a phone's screen above the pad is too short for both.
         if (keyboard && menuPad) Box(Modifier.align(Alignment.BottomCenter)) {
             NxTheme(colors = look.colors) { MenuLocals(state, look, footerModeFor(controllerConnected, false), touchscreen, controllerConnected) { NxKeyboardBar(state) } }
+        }
+    }
+}
+
+/**
+ * Lets go of the pictures a layout no longer draws ([pictureRelease]) when the player switches a tab or the game lists to
+ * a layout, or Consoles background or List art to a value, that draws fewer kinds ([AppState.picturesDrawn]). Settings
+ * are plain properties, re-read on every screen (a pick republishes it) and List art change; moving between pages and
+ * tabs changes no setting, so it never releases. Once the switch has been drawn: the new layout's painters then hold
+ * what it shows, and a painter keeps drawing its picture whatever the cache drops. Its own scope, so a screen change
+ * recomposes this alone.
+ */
+@Composable
+private fun ReleaseUndrawnPictures(state: AppState) {
+    val screen by state.screen.collectAsState()
+    val art by state.artLayout.collectAsState()
+    val drawn = remember(screen, art) { state.picturesDrawn() }
+    val settled = remember { arrayOf(drawn) }   // what the last settled layouts drew; a switch undone before it settles releases nothing
+    val loader = SingletonImageLoader.get(LocalPlatformContext.current)
+    LaunchedEffect(drawn) {
+        val release = pictureRelease(settled[0], drawn)
+        if (release != PictureRelease.NONE) withFrameNanos { }
+        settled[0] = drawn
+        when (release) {
+            PictureRelease.NONE -> Unit
+            PictureRelease.PADS -> releasePads(loader)
+            // The image cache alone: every holder is emptied only once the menu is hidden ([PictureHolderSet.onTrim]).
+            PictureRelease.ALL -> PictureHolders.release(IMAGE_LOADER_HOLDER, state::pictureReleaseFailed)
         }
     }
 }
@@ -406,7 +456,8 @@ internal fun pagedTabs(s: Screen): Pair<List<MenuCategory>, Int>? = when (s) {
  * The main menu's tabs side by side: the tab showing ([screen]'s) and the ones either side of it, each tab's page its
  * own composition (keyed by its tab), so the page a swipe uncovers is already built before the drag starts and stays
  * when it commits. The pages shift together by [swipe]'s drag, the next tab's just right of the showing one and the
- * previous one's just left; a page beside is drawn only while it is in view and takes no taps. Its fixed parts
+ * previous one's just left; a page beside is drawn only while it is in view and takes no taps, and loads its pictures
+ * only from the moment a drag starts uncovering it ([LocalPageView]), so the tabs out of view hold none. Its fixed parts
  * ([pageFixed]) show only on the tab showing. A swipe settles its incoming page to rest first, then commits
  * ([TabSwipe.pending]) so no neighbour page is built mid-slide and the fixed chrome swaps cleanly at the end; L1 / R1
  * and tab taps cancel any settle and switch at once.
@@ -454,6 +505,11 @@ private fun TabPager(
         for (i in shown) key(tabs[i]) {
             val current = i == tab
             val isCurrent = rememberUpdatedState(current)
+            val count = rememberUpdatedState(n)
+            val page = rememberUpdatedState(i)
+            val showing = rememberUpdatedState(tab)
+            // Hidden until it shows or a drag uncovers it ([tabPageView]); a commit's leftover drag (from [lastTab]) uncovers nothing.
+            val view by remember(swipe) { derivedStateOf { tabPageView(count.value, showing.value, page.value, swipe.drag, lastTab[0]) } }
             // Where it sits: the showing page at 0, the next one a page right, the previous a page left (with two tabs,
             // the other is both: on the side the drag uncovers).
             val side = rememberUpdatedState(if (current) 0 else if (i == (tab + 1).mod(n)) 1 else -1)
@@ -468,7 +524,7 @@ private fun TabPager(
             // A page beside: as AppState would show that tab, on its remembered row.
             val beside = if (current) null else remember(screen, i) { state.tabPage(i) }
             val pageSelection = if (beside == null) selection else remember(beside) { mutableStateOf(beside.second) }
-            CompositionLocalProvider(LocalPageSlide provides slide) {
+            CompositionLocalProvider(LocalPageSlide provides slide, LocalPageView provides view) {
                 Box(
                     Modifier.fillMaxSize().zIndex(if (current) 1f else 0f)
                         .graphicsLayer { translationX = slide.shift(size.width) }
@@ -520,7 +576,7 @@ internal fun BoxScope.PageOverlays(state: AppState, chooser: ValueChooser?, erro
 /**
  * A page's background and screen; the background slides with it, as NextUI slides the whole captured screen.
  * [selection] and [resume] are read only where they show (the background, and inside the screens: the selected tile,
- * the caption, the hints, the info band), so a selection change does not recompose the whole page. [live]: whether this
+ * the caption, the header, the hints), so a selection change does not recompose the whole page. [live]: whether this
  * is the page showing (false while it slides out).
  */
 @Composable
@@ -535,8 +591,11 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
     // from this map, so hidden, every layout's info lines are empty ([launcherGameInfo]); counts stay. Home's stats strip
     // follows Layouts → Home stats instead.
     val gameInfo = launcherGameInfo(allInfo, LocalLauncherChrome.current.extraInfo)
-    val storedMeta by state.gameMeta.collectAsState()
-    val meta = launcherGameMeta(storedMeta, remember(page) { !state.settings.menuInfoAchievements }, LocalLauncherChrome.current.extraInfo)
+    // The stored facts land as each game is first highlighted: read only where a caption shows them, not by the page.
+    val storedMeta = state.gameMeta.collectAsState()
+    val metaAlways = remember(page) { !state.settings.menuInfoAchievements }
+    val extraInfo = LocalLauncherChrome.current.extraInfo
+    val meta = { launcherGameMeta(storedMeta.value, metaAlways, extraInfo) }
     val frozen = remember(under) { under?.let { mutableStateOf(it.second) } }
     val selection: State<ListSelection> = frozen ?: pageSelection
     // One rule for every pane of a Settings or Tools page: Button hints hidden, no bar and no room kept for one.
@@ -595,7 +654,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     MainMenuScreen(
                         s, index, state::select, { state.openSelected() }, state::selectTab,
                         onSwipeSelect = state::select, onTabSwipe = state::swipeTab, onHint = state::onButton, onLongPress = { state.openContextMenu(it) },
-                        rowInfo = { i -> gameInfoFor(gameInfo, now, s.rows.getOrNull(i).game(), full = true, meta) },   // Carousel Home's caption, any row
+                        rowInfo = { i -> gameInfoFor(gameInfo, now, s.rows.getOrNull(i).game(), full = true, meta()) },   // Carousel Home's caption, any row
                         style = style, orientation = orientation, onGridLayout = onGridLayout,
                         tileInfo = remember(s.rows, gameInfo, now) { rowTileInfo(s.rows, gameInfo, now) }, layoutKey = s.category,
                         onHomeLayout = onHomeLayout, homeView = homeView.value,
@@ -633,11 +692,13 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     s.search?.let { NxTextPrompt("Search", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
                 }
                 is Screen.Games -> GamesPage(state, s, selection, resume, gameInfo, now, shows)
-                // Its info follows Extra info, as the menus'. List: a row tap selects, a second tap resumes.
+                // Its info follows Extra info, as the menus', read where it is drawn; the List's header takes a console
+                // list's line. List: a row tap selects, a second tap resumes.
                 is Screen.Switcher -> GameSwitcherScreen(
-                    s, state::onButton, info = gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, meta),
+                    s, state::onButton, info = { gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, meta()) },
+                    headerInfo = { gameListHeaderFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, meta(), achievements = !metaAlways) },
                     onSelect = state::selectSwitcherRow, onOpen = { state.selectSwitcherRow(it); state.openSelected() },
-                    backdropArt = state.artLayout.collectAsState().value.backdrop,
+                    backdropArt = state.artLayout.collectAsState().value.backdrop, dual = state.dualMenu.collectAsState().value,
                 )
                 // The other screens take the index as a value: [WithIndex] reads it, so only the screen recomposes.
                 // Settings: two panes on a wide landscape window (the root on the left, its pages on the right), else one page.
@@ -743,18 +804,23 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val current = { s.entries.getOrNull(selection.value.index) }
     val chrome = gameListChrome(LocalLauncherChrome.current, dual)
     val listInfo = launcherGameInfo(gameInfo, chrome.extraInfo)
-    val storedMeta by state.gameMeta.collectAsState()
-    val meta = launcherGameMeta(storedMeta, remember(s) { !state.settings.menuInfoAchievements }, chrome.extraInfo)
+    // The stored facts land as each game is first highlighted: read only where the header, caption, tile or panel's
+    // icon shows them, so a game's facts landing recomposes those, not this page.
+    val storedMeta = state.gameMeta.collectAsState()
+    val metaAlways = remember(s) { !state.settings.menuInfoAchievements }
+    val extraInfo = chrome.extraInfo
+    val meta = { launcherGameMeta(storedMeta.value, metaAlways, extraInfo) }
     // Unfiltered by Extra info: whether the highlighted game has a set decides the dual trophy, not what the list shows.
     val allInfo by state.gameInfo.collectAsState()
     val signedIn = state.hasAchievements
     val panelShown = state.settings.gameListAchievementsPanel
-    val hasDetails = { path: String? -> path != null && panelDetailsShown(storedMeta[path], dual)?.isEmpty == false }
+    val hasDetails = { path: String? -> path != null && panelDetailsShown(storedMeta.value[path], dual)?.isEmpty == false }
     val icons = gameListIcons(s.source, s.isTab, state.canSearch, state.settings.gameListLayoutOptions)
     val layoutChoices = GameListLayouts.choices(dual)
     val layoutInUse = GameListLayouts.indexOf(state.settings.gameListStyle, state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual)
-    // The panel is offered for a game with details (from what the menus hold) or achievements to show.
-    val panelIcon by remember(s, allInfo, storedMeta, dual, signedIn, panelShown) {
+    // The panel is offered for a game with details (from what the menus hold) or achievements to show. Read by the
+    // list where its icon, hint and caption tap show ([GameListScreen]'s panelOn), not here.
+    val panelIcon = remember(s, selection, allInfo, dual, signedIn, panelShown) {
         derivedStateOf {
             val path = current()?.game?.path
             val info = path?.let { allInfo[it] }
@@ -790,10 +856,13 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             onLongPress = { state.openContextMenu(it) }, modifier = swipe,
             showTag = s.source == ListSource.Hidden || s.source is ListSource.Search || s.source == ListSource.AllGames,   // a search, and every game, mix consoles
             emptyText = if (s.source is ListSource.Search || s.source is ListSource.Filtered) "No results" else null,
-            // A Grid and a horizontal Carousel both its stats and its details, each in its own place ([gameListInfo]); a
-            // Grid's header keeps the stats, its selected tile the details ([gridHeaderInfo], [gridTileInfo]).
-            info = { gameListInfo(style, orientation, listInfo, now, current()?.game, meta) },
-            style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, tileInfo = remember(s.entries, listInfo, now, meta) { entryTileInfo(s.entries, listInfo, now, meta) }, layoutKey = s.source,
+            // The selected game's info as Layouts → Game info picks it: the captions and the header's fallback.
+            info = { gameInfoFor(listInfo, now, current()?.game, full = true, meta()) },
+            // The header's one line picks from both kinds, so Game info's choice falls back to the other kind.
+            headerInfo = { gameListHeaderFor(listInfo, now, current()?.game, meta(), achievements = !metaAlways) },
+            // A row's card keeps the place Extra info on and one screen give it, whatever those settings are now.
+            captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value, metaAlways) },
+            style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
             artBox = artLayout.list.boxed,
             backdropArt = artLayout.backdrop,
             // The Games tab's Search icon is START's there: the global search.
@@ -801,8 +870,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             onLayout = state::toggleLayoutMenu.takeIf { icons.layout }, layoutOpen = s.layoutMenu != null,
             layoutGlyph = layoutChoices[layoutInUse].glyph.takeIf { icons.layout },
             // Layouts → Details panel Hide: no icon or hint (X and the game's menu still open it).
-            onPanel = state::toggleRaPanel.takeIf { panelIcon }, panelOpen = raPanel != null, panelDual = dual,
-            headerNext = gameListHeaderNext(signedIn, panelShown),
+            onPanel = state::toggleRaPanel, panelOn = { panelIcon.value }, panelOpen = raPanel != null, panelDual = dual,
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
             jumpHint = s.isTab, tabRow = tabRow,
             onKidsLock = state::kidsParentPressed.takeIf { s.isTab && kidsOpen }, titleFor = titleFor,
@@ -904,12 +972,17 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
             val bg by remember(s, style, consoleArt, portrait, selection) {
                 derivedStateOf(structuralEqualityPolicy()) { menuBackground(style, category, s.rows.getOrNull(selection.value.index), consoleArt, portrait) }
             }
+            // A List Consoles tab with its controllers: the rows' pads, the ones beside the selection decoded ahead.
+            val pads = if (style == MenuStyle.LIST && category != MenuCategory.HOME && consoleArt == ConsoleArt.CONTROLLER) {
+                remember(s.rows) { s.rows.map { r -> (r as? MainRow.System)?.systems?.firstNotNullOfOrNull { consolePad(it.tag) } } }
+            } else null
             // Grid and Carousel: plain, as menuBackground gives every non-List style (a Carousel Consoles tab on Background aside).
-            MainMenuBackground(bg, state.artLayout.collectAsState().value.list)
+            MainMenuBackground(bg, state.artLayout.collectAsState().value.list, pads) { selection.value.index }
         }
         is Screen.Games -> {
             // Grid and Carousel: plain black, as their tabs (the tiles carry the art). Minimal: the names alone, no art.
-            if (style == MenuStyle.GRID || style == MenuStyle.CAROUSEL || style == MenuStyle.MINIMAL) {
+            val back = gameListBack(style)
+            if (back == GameListBack.PLAIN) {
                 Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
                 return
             }
@@ -920,7 +993,7 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
             // List: Layouts → List art picks that picture, a boxed one on the right, or none ([listArtShown]).
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val portrait = maxHeight > maxWidth
-                if (style == MenuStyle.BACKDROP) {
+                if (back == GameListBack.BACKDROP) {
                     val url by remember(s, portrait, selection) {
                         derivedStateOf(structuralEqualityPolicy()) { s.entries.getOrNull(selection.value.index)?.let { gameBackground(it, portrait) } }
                     }
@@ -979,19 +1052,24 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
         is ListArtShown.Full ->
             if (shown.url == null) NxScreenBackground(url = null, fallback = Res.drawable.background, fade = false, modifier = Modifier.fillMaxSize(), centred = true)
             else Box(Modifier.fillMaxSize()) {
-                NxScreenBackground(url = shown.url, fallback = null, fade = true, modifier = Modifier.fillMaxSize())
+                NxScreenBackground(
+                    url = shown.url, fallback = null, fade = true, modifier = Modifier.fillMaxSize(),
+                    decodeShare = DIMMED_ART_DECODE_SHARE,
+                )
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = LIST_ART_DIM)))   // role: a List's game art dim
             }
         is ListArtShown.Boxed -> {
             var failed by remember(shown.url) { mutableStateOf(false) }
             if (failed) { ListArtBackground(ListArtShown.Full(shown.fallback), width, portrait); return }
             Box(Modifier.fillMaxSize().background(LocalNxColors.current.background)) {
-                AsyncImage(
-                    model = shown.url, contentDescription = null, contentScale = ContentScale.Fit, alpha = 1f - LIST_ART_DIM,   // role: a List's game art dim, over black
-                    onState = { if (it is AsyncImagePainter.State.Error) failed = true },
-                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = nxPageInset().end)   // on the page's end inset
-                        .width(width * LIST_ART_WIDTH_SHARE).fillMaxHeight(LIST_ART_HEIGHT_SHARE),
-                )
+                InView {
+                    AsyncImage(
+                        model = shown.url, contentDescription = null, contentScale = ContentScale.Fit, alpha = 1f - LIST_ART_DIM,   // role: a List's game art dim, over black
+                        onState = { if (it is AsyncImagePainter.State.Error) failed = true },
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = nxPageInset().end)   // on the page's end inset
+                            .width(width * LIST_ART_WIDTH_SHARE).fillMaxHeight(LIST_ART_HEIGHT_SHARE),
+                    )
+                }
             }
         }
     }
@@ -1002,7 +1080,13 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
  * or logo, List Home's game picture or tool logo, else plain (a Grid or Carousel tab: [MenuBackground.Plain]).
  */
 @Composable
-private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt) {
+private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: List<ConsolePad?>? = null, selected: () -> Int = { 0 }) {
+    // Whatever the selected row draws (a console without a controller shows its logo), so the next console's pad is
+    // decoded before it is stepped onto.
+    if (pads != null) BoxWithConstraints(Modifier.fillMaxSize()) {
+        val box = listPadBox(maxWidth, maxHeight, LocalPortrait.current)
+        PrefetchPads(pads, selected, box.width, box.height, LIST_PAD_DECODE_SHARE)
+    }
     when (bg) {
         // List Consoles on Background: as a game list's List background (shifted right of centre, the diagonal fade).
         is MenuBackground.Picture -> NxScreenBackground(url = bg.url, fallback = null, fade = true, modifier = Modifier.fillMaxSize())
@@ -1026,11 +1110,13 @@ private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt) {
         }
         is MenuBackground.Pad -> BoxWithConstraints(Modifier.fillMaxSize().background(LocalNxColors.current.background)) {
             // The selected console's controller alone (no logo): zoomed in, pushed past the right edge, turned −12°,
-            // at 35%; on the page layer, so only the screen's edges crop it and the tabs and hints sit over it.
+            // at [LIST_PAD_ALPHA]; on the page layer, so only the screen's edges crop it and the tabs and hints sit over it.
             val portrait = LocalPortrait.current
             val p = bg.pad
+            val box = listPadBox(maxWidth, maxHeight, portrait)   // the box below, for the decode size
+            // A pad not decoded yet is drawn as nothing and appears in place; never the console before it.
             Image(
-                padPainter(p.res), contentDescription = null, contentScale = ContentScale.Fit,
+                padPainter(p, box.width, box.height, LIST_PAD_DECODE_SHARE), contentDescription = null, contentScale = ContentScale.Fit,
                 colorFilter = ColorFilter.colorMatrix(ColorMatrix(padColorMatrix(LIST_PAD_BRIGHTNESS * p.brightness, 1f))),
                 modifier = Modifier.align(Alignment.CenterEnd)
                     .offset(x = maxWidth * (if (portrait) 0.22f else 0.16f), y = maxHeight * (if (portrait) 0f else 0.02f))
@@ -1041,6 +1127,10 @@ private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt) {
         MenuBackground.Plain -> Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
     }
 }
+
+/** A List console's controller box on a [maxW] × [maxH] page ([MenuBackground.Pad]), its decode size. */
+private fun listPadBox(maxW: Dp, maxH: Dp, portrait: Boolean): DpSize =
+    DpSize(maxW * (if (portrait) 0.82f else 0.74f), maxH * (if (portrait) 0.8f else 1f))
 
 /** The open context menu, its answers going to [state]. */
 @Composable

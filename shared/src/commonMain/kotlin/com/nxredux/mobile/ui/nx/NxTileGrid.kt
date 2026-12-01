@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -20,11 +22,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.GridTile
@@ -38,11 +43,14 @@ internal const val GRID_TILE_MIN_DP = 40f
 internal fun gridDrawable(widthDp: Float, heightDp: Float, g: GridGeometry): Boolean =
     widthDp > 0f && heightDp > 0f && g.tileW > 0f && g.tileH >= GRID_TILE_MIN_DP && g.columns > 0
 
+/** No tile info: every tile's caption is its name alone. */
+private val NoTileInfoAt: (Int) -> List<InfoLine> = { emptyList() }
+
 /**
  * The Grid style (main menu tabs, game lists), held either way: [tiles] row by row, scrolling up and down only
  * ([gridVertical]: columns from the width and the tiles' least width, at least 3 rows filling the box, a gap under its top). It rests on a
  * row; while more rows are beyond an edge it fades [NX_SCROLL_FADE], never a whole row; the selection stops on the second
- * row from an edge so it is never in it ([homeListScroll]). A grid that fits sits on the box's bottom, its last row a gap
+ * row from an edge so it is never in it ([homeListScrollUniform]). A grid that fits sits on the box's bottom, its last row a gap
  * over what is under it. Sideways swipes are the main menu's (they switch tabs); Carousels alone scroll sideways.
  * Reports its columns through [onColumns], so the d-pad steps by whole rows ([gridStep]).
  * A game is drawn in colour while selected, the rest grey ([NxMenuTile]'s drained); a console, collection or tool as its
@@ -56,7 +64,7 @@ fun NxTileGrid(
     tiles: List<GridTile>, selectedIndex: () -> Int,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     onColumns: (columns: Int) -> Unit,
-    tileInfo: (Int) -> List<InfoLine>,
+    tileInfo: (Int) -> List<InfoLine> = NoTileInfoAt,   // none: a game list's tiles show their names alone
     modifier: Modifier = Modifier,
     layoutKey: Any? = null,
     games: Boolean = false,
@@ -91,13 +99,14 @@ fun NxTileGrid(
         LaunchedEffect(layoutKey, tiles, columns, onColumns) { onColumns(columns) }   // again for a new reporter (the page now showing)
 
         val tapOpens = LocalNxTapOpens.current
-        val select by rememberUpdatedState(onSelect)
-        val open by rememberUpdatedState(onOpen)
-        val longPress by rememberUpdatedState(onLongPress)
+        // The cells and the scroll get the selection as this State and read it in their own scopes, so a step does not
+        // recompose the grid or its rows ([GridCell], [GridFollow]).
+        val select = rememberUpdatedState(onSelect)
+        val open = rememberUpdatedState(onOpen)
+        val longPress = rememberUpdatedState(onLongPress)
         val info = rememberUpdatedState(tileInfo)
         val selection = rememberUpdatedState(selectedIndex)
         val state = rememberLazyListState()
-        val sel = selectedIndex()
 
         // Whole px, from the band itself: [gridVertical]'s rows fill it exactly, so a row a fraction of a px too tall
         // (rounding its dp) would drop the last one from view.
@@ -109,33 +118,22 @@ fun NxTileGrid(
         // A row's px: the band's share (the rows fill it), or a fixed-height tile's own when that is less (the pad case).
         val pitchPx = minOf(band / g.rows, with(density) { (g.tileH + g.gap).dp.roundToPx() })
         val tileH = with(density) { (pitchPx - gapPx).toDp() }
-        val heights = List(rows) { pitchPx }
+        val tilePx = with(density) { g.tileW.dp.roundToPx() }
+        val rowPx = constraints.maxWidth - with(density) { g.gutter.dp.roundToPx() + g.gutterEnd.dp.roundToPx() }
         val fits = rows * pitchPx <= band
         val whole = homeListViewport(band, rows * pitchPx, pitchPx)
         // Fewer than three rows in view (the pad under the page, scrolling): the selected row centred in the whole band,
         // half a row showing either side, its outer edge faded where more is that way ([nxScrollFade]), never on it.
         val roomy = fits || whole / maxOf(1, pitchPx) >= GRID_MIN_ROWS
         val viewport = if (roomy) whole else band
-        val placed = remember(state) { BooleanArray(1) }
-        LaunchedEffect(sel / columns, rows, viewport, roomy) {
-            val row = sel / columns
-            if (row !in 0 until rows) return@LaunchedEffect
-            snapshotFlow { state.layoutInfo }.first { it.totalItemsCount == rows && it.visibleItemsInfo.isNotEmpty() }
-            val current = state.firstVisibleItemIndex * pitchPx + state.firstVisibleItemScrollOffset
-            // Roomy: the selection kept clear of the faded row, moving freely until the second row from an edge.
-            val target = if (roomy) homeListScroll(heights, { true }, row, viewport, current, margin = 1)
-                else gridCentredScroll(row, rows, pitchPx, viewport)
-            val (index, offset) = homeListAnchor(heights, target)
-            val animate = placed[0]
-            placed[0] = true
-            if (target != current) { if (animate) state.animateScrollToItem(index, offset) else state.scrollToItem(index, offset) }
-        }
+        GridFollow(state, selection, columns, rows, pitchPx, viewport, roomy)
+        val hasLongPress = onLongPress != null
         LazyColumn(
             // A grid that fits sits on the box's bottom; Tools' fixed tiles start at its top, as the app drawer's.
             Modifier.align(if (fits && !fixed) Alignment.BottomStart else Alignment.TopStart)
                 .padding(top = if (fits && !fixed) 0.dp else with(density) { topPx.toDp() }, bottom = if (fits && !fixed) with(density) { tabGapPx.toDp() } else 0.dp)
                 .fillMaxWidth().height(with(density) { viewport.toDp() })
-                .nxScrollFade(state, strong = roomy),
+                .nxScrollFade(state),
             // Tools that fit: centred in the box (a scrolling drawer starts at its top).
             state = state, verticalArrangement = if (fixed) (if (fits) Arrangement.Center else Arrangement.Top) else Arrangement.Bottom,
             flingBehavior = if (roomy) rememberNxRowSnapFling(state) else rememberSnapFlingBehavior(state, SnapPosition.Center),
@@ -151,28 +149,78 @@ fun NxTileGrid(
                     for (c in 0 until columns) {
                         val i = r * columns + c
                         val tile = tiles.getOrNull(i) ?: break
-                        Box(
-                            Modifier.size(g.tileW.dp, tileH).pointerInput(i, onLongPress != null) {
-                                detectTapGestures(
-                                    onTap = { nxTap(i, i == selection.value(), tapOpens(i), select, open) },
-                                    onLongPress = if (onLongPress != null) { _ -> longPress?.invoke(i) } else null,
-                                )
-                            },
-                        ) {
-                            // A game: its picture, grey unless selected ([NxMenuTile]'s drained); a console, collection
-                            // or tool: its mark in a faint edge ([MenuMarkCell]).
-                            if (tile is GridTile.Game) NxMenuTile(
-                                // Every tile's name, as Home's (dimmed unless selected); the stats only under the selected one.
-                                tile, lit = i == sel, caption = true, info = remember(i) { { if (i == selection.value()) info.value(i) else emptyList() } },
-                                logoInset = 0f to 0f, portrait = portrait, modifier = Modifier.fillMaxSize(), titleSize = 14.sp * nxTextScale(),
-                                gameFade = games, statsSize = 14.sp * nxTextScale() * 0.8f, drained = true, captionAlways = true,
-                            )
-                            else MenuMarkCell(tile, i == sel, g.tileW, tileH.value)
-                        }
+                        val tileW = with(density) { gridCellWidthPx(c, tilePx, gapPx, rowPx).toDp() }
+                        GridCell(tile, i, selection, info, select, open, longPress, hasLongPress, tapOpens, games, portrait, tileW, tileH)
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * The px width of the cell in [column] of a grid row [rowPx] wide inside its gutters: the tile's width in whole px
+ * ([tilePx]) unless less is left after the cells and [gapPx] gaps before it, as a Row gives its last child only what
+ * remains when the rounded cells and gaps overrun the row by a px or two. The cell is laid out at this width and its
+ * tile told the same, so a tile never draws for a px it does not have.
+ */
+internal fun gridCellWidthPx(column: Int, tilePx: Int, gapPx: Int, rowPx: Int): Int =
+    minOf(tilePx, rowPx - column * (tilePx + gapPx)).coerceAtLeast(0)
+
+/**
+ * [NxTileGrid]'s scroll: keeps the selected row clear of the faded row ([roomy]: moving freely until the second row from
+ * an edge) or centred in [viewport], over [rows] rows [pitchPx] tall. Its own scope, reading the selection's row through a
+ * derived state: a step within a row recomposes nothing here. The first placement is instant, later moves animate.
+ */
+@Composable
+private fun GridFollow(state: LazyListState, selection: State<() -> Int>, columns: Int, rows: Int, pitchPx: Int, viewport: Int, roomy: Boolean) {
+    val selectedRow by remember(selection, columns) { derivedStateOf { selection.value() / columns } }
+    val placed = remember(state) { BooleanArray(1) }
+    LaunchedEffect(selectedRow, rows, pitchPx, viewport, roomy) {
+        val row = selectedRow
+        if (row !in 0 until rows) return@LaunchedEffect
+        snapshotFlow { state.layoutInfo }.first { it.totalItemsCount == rows && it.visibleItemsInfo.isNotEmpty() }
+        val current = state.firstVisibleItemIndex * pitchPx + state.firstVisibleItemScrollOffset
+        val target = if (roomy) homeListScrollUniform(rows, pitchPx, row, viewport, current, margin = 1)
+            else gridCentredScroll(row, rows, pitchPx, viewport)
+        val (index, offset) = homeListAnchorUniform(rows, pitchPx, target)
+        val animate = placed[0]
+        placed[0] = true
+        if (target != current) { if (animate) state.animateScrollToItem(index, offset) else state.scrollToItem(index, offset) }
+    }
+}
+
+/**
+ * One [NxTileGrid] cell, tile [i], lit while it is the selection. In composition the cell and its tile read only that
+ * derived lit state (the info rows too, which every game tile asks for), so a step recomposes the cell left and the
+ * cell reached; the others' arguments stay the same instances, so they skip and their tap handlers keep running.
+ */
+@Composable
+private fun GridCell(
+    tile: GridTile, i: Int, selection: State<() -> Int>, info: State<(Int) -> List<InfoLine>>,
+    select: State<(Int) -> Unit>, open: State<(Int) -> Unit>, longPress: State<((Int) -> Unit)?>, hasLongPress: Boolean,
+    tapOpens: (Int) -> Boolean, games: Boolean, portrait: Boolean, tileW: Dp, tileH: Dp,
+) {
+    val litState = remember(i, selection) { derivedStateOf { i == selection.value() } }
+    val lit by litState
+    Box(
+        Modifier.size(tileW, tileH).pointerInput(i, hasLongPress) {
+            detectTapGestures(
+                onTap = { nxTap(i, i == selection.value(), tapOpens(i), select.value, open.value) },
+                onLongPress = if (hasLongPress) { _ -> longPress.value?.invoke(i) } else null,
+            )
+        },
+    ) {
+        // A game: its picture, grey unless selected ([NxMenuTile]'s drained); a console, collection or tool: its mark in
+        // a faint edge ([MenuMarkCell]).
+        if (tile is GridTile.Game) NxMenuTile(
+            // Every tile's name, as Home's (dimmed unless selected); [tileInfo] only under the selected one.
+            tile, lit = lit, caption = true, info = remember(litState, info) { { if (litState.value) info.value(i) else emptyList() } },
+            logoInset = 0f to 0f, portrait = portrait, modifier = Modifier.fillMaxSize(), titleSize = 14.sp * nxTextScale(),
+            gameFade = games, statsSize = 14.sp * nxTextScale() * 0.8f, drained = true, captionAlways = true,
+            tileSize = DpSize(tileW, tileH),
+        )
+        else MenuMarkCell(tile, lit, tileW.value, tileH.value)
     }
 }
 
