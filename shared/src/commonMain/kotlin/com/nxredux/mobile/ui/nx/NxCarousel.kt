@@ -52,7 +52,7 @@ internal const val CAPTION_SPARE_MARGIN = 8f
  * line, the console's or collection's game count) are centred under the centre tile.
  * The tile and the caption's room (kept on every tab, so the row sits at the same height on every tab) size the row
  * ([carouselRowPlace]), but the tiles are placed by what is drawn: a neighbour centred alone, the selection with its
- * caption as a game list places it ([captionLayoutInfo]: as default settings draw it), else as drawn
+ * caption as a game list places it ([captionLayoutInfo]: as drawn with Extra info on and one screen), else as drawn
  * ([rowSelectedTop]), gliding between the two with the slide ([rowItemTop]).
  * A tap on a side item selects it, a tap on the centre item opens it, a long press calls [onLongPress]; only items
  * [rowItem] shows take touches. A horizontal drag moves the row live ([rowSwipeDelta]) and, on release, selects the
@@ -213,7 +213,7 @@ private fun BoxScope.CarouselItem(
  * on the first row, the play time on the second ([backdropCaptionRows]), an empty row left out; a game list's ([gameList])
  * one line a row, as its vertical stack's caption ([stackCaptionRows]). With Layouts → Extra info hidden the info is
  * empty ([com.nxredux.mobile.ui.launcherGameInfo]), so the caption is the name alone; a game list's selection keeps the
- * place default settings give it ([com.nxredux.mobile.ui.captionLayoutInfo]).
+ * place Extra info on gives it ([com.nxredux.mobile.ui.captionLayoutInfo]).
  */
 internal fun carouselCaptionRows(title: String?, info: List<InfoLine>, gameList: Boolean = false): List<List<InfoLine>> =
     if (title == null) emptyList() else if (gameList) stackCaptionRows(info) else backdropCaptionRows(info)

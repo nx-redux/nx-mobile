@@ -860,8 +860,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             info = { gameInfoFor(listInfo, now, current()?.game, full = true, meta()) },
             // The header's one line picks from both kinds, so Game info's choice falls back to the other kind.
             headerInfo = { gameListHeaderFor(listInfo, now, current()?.game, meta(), achievements = !metaAlways) },
-            // A row's card keeps the place default settings give it, whatever Extra info, the screens or signing in do.
-            captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value) },
+            // A row's card keeps the place Extra info on and one screen give it, whatever those settings are now.
+            captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value, metaAlways) },
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
             artBox = artLayout.list.boxed,
             backdropArt = artLayout.backdrop,

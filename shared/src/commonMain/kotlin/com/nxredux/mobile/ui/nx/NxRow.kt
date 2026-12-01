@@ -131,8 +131,8 @@ internal fun Modifier.shownItemTaps(i: Int, taps: ItemTaps, hasLongPress: Boolea
  * is placed right on the first frame ([GlideCaptionHeight] glides [glide] to it); too long for the width, "Next: <name>"
  * takes the room under the reserve, down to the body's bottom less a margin ([spare]). Only the whole info rows that fit
  * in [maxDrawn] dp with the name show ([captionRowsWithin]), the last ones left out first. [layoutInfo]: the lines the
- * row is placed by instead of those drawn ([com.nxredux.mobile.ui.captionLayoutInfo]: a game list's at default
- * settings, so a setting never moves the selected item); past their height the caption draws only the rows that fit
+ * row is placed by instead of those drawn ([com.nxredux.mobile.ui.captionLayoutInfo]: a game list's with Extra info on
+ * and one screen, so those settings never move the selected item); past their height the caption draws only the rows that fit
  * the [roomUnder] the item placed for a caption that tall ([captionDrawLimit]). Reads the caption itself (the info only
  * under a title), so a selection step recomposes only this and the items.
  */

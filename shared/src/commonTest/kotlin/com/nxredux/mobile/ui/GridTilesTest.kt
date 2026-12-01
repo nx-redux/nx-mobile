@@ -336,23 +336,31 @@ class GridTilesTest {
         assertEquals(emptyList(), gameListHeaderFor(info, now, null, meta, achievements = true))
     }
 
-    // A game list row's selected card is placed by what its caption shows at default settings ([captionLayoutInfo]:
-    // Extra info on, one screen, signed out), so turning Extra info off, two screens or signing in never moves it.
-    @Test fun aRowsCardIsPlacedByItsCaptionAtDefaultSettings() {
+    // A game list row's selected card is placed by its caption as drawn with Extra info on and one screen
+    // ([captionLayoutInfo]), signed in or out as the player is and as Game info picks: so default settings place every
+    // card where it is drawn, and Extra info off or two screens never move it.
+    @Test fun aRowsCardIsPlacedByItsCaptionWithExtraInfoOnAndOneScreen() {
         val game = listed("Sonic")
         val now = 10 * 86_400_000L
         val stored = mapOf(game.game.path to StoredGameInfo(null, "Platform", "1991", "Sega", null, null, 0L))
-        val played = GameInfo(now - 4 * 86_400_000L, 1_063_000L, null)
-        val signedOut = mapOf(game.game.path to played)
-        val signedIn = mapOf(game.game.path to played.copy(ra = RaProgress(3, 35, next = "Next one")))
-        val laid = captionLayoutInfo(signedOut, now, game.game, stored)
-        // Default settings, signed out: the lines drawn, whatever Game info picks.
-        for (always in listOf(false, true))
-            assertEquals(gameInfoFor(launcherGameInfo(signedOut, true), now, game.game, full = true, launcherGameMeta(stored, always, true)), laid)
-        assertEquals(laid, captionLayoutInfo(signedIn, now, game.game, stored))
-        // Extra info off (two screens too: [gameListChrome]) draws no lines; the card keeps the default's place.
-        assertEquals(emptyList(), gameInfoFor(launcherGameInfo(signedIn, false), now, game.game, full = true, launcherGameMeta(stored, false, false)))
-        assertEquals(listOf(InfoKind.TIME, InfoKind.GENRE, InfoKind.RELEASE), laid.map { it.kind })
-        assertEquals(emptyList(), captionLayoutInfo(signedOut, now, null, stored))
+        val unplayed = GameInfo(null, null, null)
+        val signedOut = mapOf(game.game.path to unplayed)
+        val signedIn = mapOf(game.game.path to unplayed.copy(ra = RaProgress(0, 47, next = "Mechanical Missiles")))
+        // What a game list draws under a chrome ([GamesPage]: [gameListChrome], [launcherGameInfo], [launcherGameMeta]).
+        fun drawn(info: Map<String, GameInfo>, always: Boolean, extraInfo: Boolean, dual: Boolean): List<InfoLine> {
+            val chrome = gameListChrome(com.nxredux.mobile.ui.nx.LauncherChrome(extraInfo = extraInfo), dual)
+            return gameInfoFor(launcherGameInfo(info, chrome.extraInfo), now, game.game, full = true, launcherGameMeta(stored, always, chrome.extraInfo))
+        }
+        for (info in listOf(signedOut, signedIn)) for (always in listOf(false, true)) {
+            val laid = captionLayoutInfo(info, now, game.game, stored, always)
+            assertEquals(drawn(info, always, extraInfo = true, dual = false), laid, "always=$always")
+            // Extra info off and two screens draw no lines; the card is placed by the same lines.
+            assertEquals(emptyList(), drawn(info, always, extraInfo = false, dual = false))
+            assertEquals(emptyList(), drawn(info, always, extraInfo = true, dual = true))
+        }
+        // Signed in with a set, achievements picked: placed by the count and its next goal, as drawn.
+        assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT), captionLayoutInfo(signedIn, now, game.game, stored, always = false).map { it.kind })
+        assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE), captionLayoutInfo(signedOut, now, game.game, stored, always = false).map { it.kind })
+        assertEquals(emptyList(), captionLayoutInfo(signedOut, now, null, stored, always = false))
     }
 }
