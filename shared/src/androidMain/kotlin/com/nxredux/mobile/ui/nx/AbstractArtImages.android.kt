@@ -31,6 +31,7 @@ import com.nxredux.mobile.ui.ABSTRACT_H
 import com.nxredux.mobile.ui.ABSTRACT_SCHEME
 import com.nxredux.mobile.ui.ABSTRACT_W
 import com.nxredux.mobile.ui.AbstractPlan
+import com.nxredux.mobile.ui.ArtKeepQueue
 import com.nxredux.mobile.ui.Hsla
 import com.nxredux.mobile.ui.ICON_SHADOW_ALPHA
 import com.nxredux.mobile.ui.PICK_A_GAME_ART_KEY
@@ -47,7 +48,9 @@ import com.nxredux.mobile.ui.iconPlacement
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -71,11 +74,47 @@ private fun renderLockOf(file: File): Mutex = renderLocks[Math.floorMod(file.pat
 
 /**
  * Where a picture first asked for small is drawn at full size and kept, after the small one is shown: off the request,
- * so the tile is not held up, and one at a time, so a grid of new pictures (back from a game, the cache emptied) never
- * holds more than one full-size bitmap at once.
+ * so the tile is not held up, by one worker, so a grid of new pictures never holds more than one full-size bitmap at
+ * once, and only while the menu is in front ([keepQueue]): the work never competes with a game.
  */
 private val keepScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-private val keepGate = Mutex()
+
+/** About two screens of tiles: the ones on screen now are worth keeping, older ones draw small again if shown again. */
+private const val KEEP_PENDING_CAP = 24
+
+/** A picture waiting to be kept: [file] drawn by [draw]. */
+private class Keep(val file: File, val draw: (w: Int, h: Int) -> Bitmap)
+
+/** Guarded by itself. */
+private val keepQueue = ArtKeepQueue<String, Keep>(KEEP_PENDING_CAP)
+private val keepWake = Channel<Unit>(Channel.CONFLATED)
+
+/** The image loader the requests come through: its memory cache tells whether the menu is in front. */
+@Volatile private var keepLoader: ImageLoader? = null
+
+/**
+ * Whether one of the app's screens is started: the loader empties its memory cache to nothing while none is
+ * ([com.nxredux.mobile.ui.pictureMemory]) and gives it back when one starts, from the activities' lifecycle.
+ */
+private fun ImageLoader.inFront(): Boolean = (memoryCache?.maxSize ?: 0L) > 0L
+
+private val keepWorker: Job by lazy {
+    keepScope.launch {
+        for (wake in keepWake) while (true) {
+            val keep = synchronized(keepQueue) { keepQueue.take(keepLoader?.inFront() == true) } ?: break
+            val (w, h) = renderSize()
+            // A file that cannot be kept now (out of memory included) is drawn again by the next request that misses it.
+            try { keepArt(keep.file, w, h, keep.draw) } catch (e: Throwable) { if (e is CancellationException) throw e }
+        }
+    }
+}
+
+/** Queues [file] to be drawn by [draw] and kept, while [loader]'s menu is in front. */
+private fun queueKeep(file: File, loader: ImageLoader, draw: (w: Int, h: Int) -> Bitmap) {
+    keepLoader = loader
+    val queued = synchronized(keepQueue) { keepQueue.offer(file.path, Keep(file, draw), loader.inFront()) }
+    if (queued) { keepWorker; keepWake.trySend(Unit) }
+}
 
 /**
  * The cached pictures' encoding: JPEG at the scraper's default quality ([com.nxredux.mobile.scraper.ArtCap]), as they
@@ -97,10 +136,10 @@ private const val PALETTE_PX = 192
 private object AbstractArtFetcherFactory : Fetcher.Factory<Uri> {
     override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
         if (data.scheme != ABSTRACT_SCHEME) return null
-        abstractAppArtOf(data.toString())?.let { return AppArtFetcher(options, it.appId, it.icon) }
-        abstractAccentOf(data.toString())?.let { return AccentArtFetcher(options, it) }
+        abstractAppArtOf(data.toString())?.let { return AppArtFetcher(options, imageLoader, it.appId, it.icon) }
+        abstractAccentOf(data.toString())?.let { return AccentArtFetcher(options, imageLoader, it) }
         val seed = abstractSeedOf(data.toString()) ?: return null
-        return AbstractArtFetcher(options, seed)
+        return AbstractArtFetcher(options, imageLoader, seed)
     }
 }
 
@@ -125,10 +164,10 @@ private fun renderSize() = (ABSTRACT_W * RENDER_SCALE).toInt() to (ABSTRACT_H * 
  * [file]'s picture for the request: read from disk once drawn, so the loader decodes it at the size asked as a
  * hardware bitmap like any picture. Missing, a request that takes the full render ([abstractRenderSize] null) draws it
  * by [draw] at full size, keeps it and reads it back; a smaller request is drawn at its own size and shown at once
- * (never a full-size bitmap shrunk for a tile), and the full-size file is drawn and kept behind it ([keepScope]), so
+ * (never a full-size bitmap shrunk for a tile), and the full-size file is drawn and kept behind it ([queueKeep]), so
  * the drawing happens once per picture and later requests only decode. [draw] takes the size to draw at.
  */
-private suspend fun cachedArt(file: File, options: Options, draw: (w: Int, h: Int) -> Bitmap): FetchResult {
+private suspend fun cachedArt(file: File, options: Options, loader: ImageLoader, draw: (w: Int, h: Int) -> Bitmap): FetchResult {
     if (file.isFile) return fileResult(file)
     val (w, h) = renderSize()
     val m = DecodeUtils.computeSizeMultiplier(
@@ -137,10 +176,7 @@ private suspend fun cachedArt(file: File, options: Options, draw: (w: Int, h: In
     val small = abstractRenderSize(w, h, m)
     if (small == null) { keepArt(file, w, h, draw); return fileResult(file) }
     val result = smallResult(draw(small.first, small.second), options)
-    keepScope.launch {
-        // A file that cannot be kept now is drawn again by the next request that misses it.
-        try { keepGate.withLock { keepArt(file, w, h, draw) } } catch (e: Exception) { if (e is CancellationException) throw e }
-    }
+    queueKeep(file, loader, draw)
     return result
 }
 
@@ -170,26 +206,26 @@ private fun smallResult(drawn: Bitmap, options: Options): FetchResult {
 private fun fileResult(file: File): FetchResult =
     SourceFetchResult(ImageSource(file.toOkioPath(), FileSystem.SYSTEM), "image/jpeg", DataSource.DISK)
 
-private suspend fun plainArt(options: Options, seed: Int): FetchResult {
+private suspend fun plainArt(options: Options, loader: ImageLoader, seed: Int): FetchResult {
     val (w, h) = renderSize()
-    return cachedArt(File(options.context.cacheDir, "abstract/${hex(seed)}-${w}x$h.$ART_EXT"), options) { dw, dh -> renderAbstract(abstractPlan(seed, dw.toDouble(), dh.toDouble())) }
+    return cachedArt(File(options.context.cacheDir, "abstract/${hex(seed)}-${w}x$h.$ART_EXT"), options, loader) { dw, dh -> renderAbstract(abstractPlan(seed, dw.toDouble(), dh.toDouble())) }
 }
 
-private class AbstractArtFetcher(private val options: Options, private val seed: Int) : Fetcher {
-    override suspend fun fetch(): FetchResult = plainArt(options, seed)
+private class AbstractArtFetcher(private val options: Options, private val loader: ImageLoader, private val seed: Int) : Fetcher {
+    override suspend fun fetch(): FetchResult = plainArt(options, loader, seed)
 }
 
 /**
  * Home's "Pick a game" picture ([com.nxredux.mobile.ui.abstractAccentArtUrl]): the fixed seed's plan in [rgb]'s palette
  * ([accentArtPlan]: dark, the accent in its shapes), kept per colour (`accent-dark2-<seed>-<rrggbb>`).
  */
-private class AccentArtFetcher(private val options: Options, private val rgb: Int) : Fetcher {
+private class AccentArtFetcher(private val options: Options, private val loader: ImageLoader, private val rgb: Int) : Fetcher {
     override suspend fun fetch(): FetchResult {
         val seed = abstractSeed(PICK_A_GAME_ART_KEY)
         val (w, h) = renderSize()
         // "dark2": this darkness's files, so a cache drawn by an earlier, lighter one is never shown
         val file = File(options.context.cacheDir, "abstract/accent-dark2-${hex(seed)}-${hex(rgb).takeLast(6)}-${w}x$h.$ART_EXT")
-        return cachedArt(file, options) { dw, dh -> renderAbstract(accentArtPlan(seed, rgb, dw.toDouble(), dh.toDouble())) }
+        return cachedArt(file, options, loader) { dw, dh -> renderAbstract(accentArtPlan(seed, rgb, dw.toDouble(), dh.toDouble())) }
     }
 }
 
@@ -200,23 +236,24 @@ private class AccentArtFetcher(private val options: Options, private val rgb: In
  * background): the same palette and plan without the icon, kept apart as `appbg-<seed>-<id hash>-<version>`. The app
  * gone or its icon failing: the seed's plain picture, never an error.
  */
-private class AppArtFetcher(private val options: Options, private val appId: String, private val icon: Boolean) : Fetcher {
+private class AppArtFetcher(private val options: Options, private val loader: ImageLoader, private val appId: String, private val icon: Boolean) : Fetcher {
     override suspend fun fetch(): FetchResult {
         val context = options.context
         val seed = abstractAppSeed(appId)
-        val version = cachedAppVersion(context, packageOf(appId)) ?: return plainArt(options, seed)
-        val drawable = runCatching { appIcon(context, appId) }.getOrNull() ?: return plainArt(options, seed)
+        val version = cachedAppVersion(context, packageOf(appId)) ?: return plainArt(options, loader, seed)
+        val drawable = runCatching { appIcon(context, appId) }.getOrNull() ?: return plainArt(options, loader, seed)
         val (w, h) = renderSize()
         val prefix = (if (icon) "app-" else "appbg-") + "${hex(seed)}-${hex(abstractSeed(appId))}-"
         val file = File(context.cacheDir, "abstract/$prefix$version-${w}x$h.$ART_EXT")
         return try {
             val palette by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { appPalette(drawable) }   // read once, for the shown and the kept picture
-            cachedArt(file, options) { dw, dh -> renderAppArt(seed, drawable, palette, dw, dh, withIcon = icon) }.also {
-                file.parentFile?.listFiles { f -> f.name.startsWith(prefix) && f.name != file.name }?.forEach { it.delete() }
+            cachedArt(file, options, loader) { dw, dh -> renderAppArt(seed, drawable, palette, dw, dh, withIcon = icon) }.also {
+                // Older versions' pictures only: a temp file is a keep under way
+                file.parentFile?.listFiles { f -> f.name.startsWith(prefix) && f.name.endsWith(".$ART_EXT") && f.name != file.name }?.forEach { it.delete() }
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            plainArt(options, seed)
+            plainArt(options, loader, seed)
         }
     }
 }
