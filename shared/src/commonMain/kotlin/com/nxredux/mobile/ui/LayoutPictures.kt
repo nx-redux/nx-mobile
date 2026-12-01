@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,7 +90,11 @@ import com.nxredux.mobile.ui.nx.NxPageTitle
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListInset
 import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
+import com.nxredux.mobile.ui.nx.pageInView
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.compose.useExistingImageAsPlaceholder
+import coil3.request.ImageRequest
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 
@@ -199,13 +203,22 @@ internal fun chromePicture(title: Boolean, hints: Boolean): DrawableResource = w
 }
 
 
-/** [picture] ([aspect] its width over height) [width] wide in its black mat and grey ring. */
+/**
+ * [picture] ([aspect] its width over height) [width] wide in its black mat and grey ring, through the image loader at
+ * the size drawn ([BundledPictureFetcher]). A new value's picture replaces the one shown only once it has decoded, so
+ * stepping a row never shows an empty frame; the frame keeps its size while the first one decodes.
+ */
 @Composable
 private fun FramedPicture(picture: DrawableResource, aspect: Float, width: Dp) {
     val shape = RoundedCornerShape(12.dp)
+    val context = LocalPlatformContext.current
+    val inView = pageInView()
+    val model = remember(picture, inView, context) {
+        if (inView) ImageRequest.Builder(context).data(picture).useExistingImageAsPlaceholder(true).build() else null
+    }
     Box(Modifier.width(width).background(Color.Black, shape).border(PICTURE_BORDER, LocalNxColors.current.hint.copy(alpha = 0.6f), shape).padding(PICTURE_MAT)) {   // role: the picture's frame ring, the pictures' grey softened
-        Image(
-            painterResource(picture), contentDescription = null, contentScale = ContentScale.Fit,
+        AsyncImage(
+            model = model, contentDescription = null, contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxWidth().aspectRatio(aspect).clip(RoundedCornerShape(PICTURE_INNER_CORNER)),
         )
     }

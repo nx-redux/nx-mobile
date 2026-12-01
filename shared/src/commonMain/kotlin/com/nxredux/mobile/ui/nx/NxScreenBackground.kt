@@ -23,6 +23,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.useExistingImageAsPlaceholder
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
+import coil3.size.Precision
 import coil3.size.Scale
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -127,6 +128,7 @@ fun NxScreenBackground(
     val inView = pageInView()
     val shownUrl = url.takeIf { inView }
     val shownRequest = request.takeIf { inView }
+    val shownFallback = fallback.takeIf { inView }
     val colors = LocalNxColors.current
     val context = LocalPlatformContext.current
     BoxWithConstraints(modifier) {
@@ -144,6 +146,14 @@ fun NxScreenBackground(
                 .useExistingImageAsPlaceholder(requested.url == shownUrl).build()
         }
         SideEffect { requested.url = shownUrl.takeIf { shownRequest == null } }
+        // The bundled mark through the image loader ([com.nxredux.mobile.ui.BundledPictureFetcher]), never enlarged:
+        // the resource library would keep its full-size software decode for the life of the process. A new area keeps
+        // the mark shown while its new size decodes.
+        val mark = remember(shownFallback, sizable, screenW, screenH, context) {
+            if (shownFallback == null || !sizable) null
+            else ImageRequest.Builder(context).data(shownFallback).size(screenW, screenH).scale(Scale.FILL).precision(Precision.INEXACT)
+                .useExistingImageAsPlaceholder(true).build()
+        }
         val painter: Painter? = when {
             shownUrl != null -> rememberAsyncImagePainter(
                 model = shownRequest ?: sized ?: shownUrl,
@@ -152,7 +162,7 @@ fun NxScreenBackground(
                     if (it is AsyncImagePainter.State.Success) onLoaded?.invoke()
                 },
             )
-            fallback != null -> org.jetbrains.compose.resources.painterResource(fallback)
+            mark != null -> rememberAsyncImagePainter(mark)
             else -> null
         }
         if (painter != null) {

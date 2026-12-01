@@ -165,10 +165,14 @@ import com.nxredux.mobile.ui.nx.splitWindow
  * which would parse '#' and '?'. A file's cache key holds its modified time (Coil 3's default leaves it out): the mapper
  * drops a ref's `?v=` version, so a screenshot rewritten under the same name would otherwise show from the memory cache.
  * Art replaced in place by the scraper, Change art, the mix, a game or a file manager keeps its ref, so only that modified
- * time makes it load again. Its memory cache is bounded ([pictureMemory]) and released with the other picture holders.
+ * time makes it load again. The large bundled pictures load through it too ([BundledPictureFetcher]). Its memory cache
+ * is bounded ([pictureMemory]) and released with the other picture holders.
  */
 internal fun nxImageLoader(context: PlatformContext): ImageLoader =
-    ImageLoader.Builder(context).components { fileRefMapper()?.let { add(it) }; add(abstractArtFetcher()); abstractArtKeyer()?.let { add(it) } }
+    ImageLoader.Builder(context).components {
+        fileRefMapper()?.let { add(it) }; add(abstractArtFetcher()); abstractArtKeyer()?.let { add(it) }
+        add(BundledPictureFetcher); add(BundledPictureKeyer)
+    }
         .addLastModifiedToFileCacheKey(true)
         .pictureMemory(context)
         .build()
