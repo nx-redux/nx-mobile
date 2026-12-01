@@ -91,6 +91,7 @@ import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListInset
 import org.jetbrains.compose.resources.DrawableResource
 import com.nxredux.mobile.ui.nx.pageInView
+import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.compose.useExistingImageAsPlaceholder
@@ -208,6 +209,7 @@ internal fun chromePicture(title: Boolean, hints: Boolean): DrawableResource = w
  * the size drawn ([BundledPictureFetcher]). A new value's picture replaces the one shown only once it has decoded, so
  * stepping a row never shows an empty frame; the frame keeps its size while the first one decodes.
  */
+@OptIn(ExperimentalCoilApi::class)
 @Composable
 private fun FramedPicture(picture: DrawableResource, aspect: Float, width: Dp) {
     val shape = RoundedCornerShape(12.dp)

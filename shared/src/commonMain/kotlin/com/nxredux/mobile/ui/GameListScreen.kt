@@ -158,7 +158,7 @@ fun GameListScreen(
     val open = rememberUpdatedState(canOpen)
     val netplay = rememberUpdatedState(canNetplay)
     val panel = rememberUpdatedState(panelOn)
-    val panelNow = remember { { panel.value() } }
+    val panelLatest = remember { { panel.value() } }   // one lambda for every recomposition, reading the latest [panelOn]
     val netplayHint = LocalLauncherChrome.current.netplayHint   // Layouts → Netplay hint (hidden, the menu leads with Netplay)
     // Equal hints keep one list, so the hint bar recomposes only when they change (A Resume or Open, showing or not).
     val panelHint = onPanel != null
@@ -181,7 +181,7 @@ fun GameListScreen(
             info = info, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = layoutKey,
             emptyText = emptyText.takeIf { entries.isEmpty() }, artBox = artBox,
             onSearch = onSearch, onLayout = onLayout, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
-            onPanel = onPanel, panelOn = panelNow, panelOpen = panelOpen, minimalOpening = minimalOpening,
+            onPanel = onPanel, panelOn = panelLatest, panelOpen = panelOpen, minimalOpening = minimalOpening,
             tabRow = tabRow, onKidsLock = onKidsLock, titleFor = titleFor, panelDual = panelDual, headerInfo = headerInfo,
             placeOf = { placeLabel(index.value(), entries.size) },
         )

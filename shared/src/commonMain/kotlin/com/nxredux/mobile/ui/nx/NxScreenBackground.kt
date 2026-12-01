@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.FixedScale
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
+import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.useExistingImageAsPlaceholder
@@ -116,6 +117,7 @@ internal fun backdropFit(imgW: Float?, imgH: Float?, areaW: Float, areaH: Float,
  * background sets [fade] = false and is not shifted (those images are already dark on the list side). [centred] is for
  * the NX-mark default only: it is centre-cropped instead; [markShift] moves it off centre.
  */
+@OptIn(ExperimentalCoilApi::class)
 @Composable
 fun NxScreenBackground(
     url: String?,
@@ -152,11 +154,11 @@ fun NxScreenBackground(
         }
         SideEffect { requested.url = shownUrl.takeIf { shownRequest == null } }
         // The bundled mark through the image loader ([com.nxredux.mobile.ui.BundledPictureFetcher]): the resource
-        // library would keep its full-size software decode for the life of the process. Centred, it is drawn at
-        // [DEFAULT_MARK_ALPHA], so it decodes as a dimmed picture, enlarged by the draw. A new area keeps the mark shown
-        // while its new size decodes.
-        val mark = remember(shownFallback, screenW, screenH, centred, context) {
-            val size = backgroundRequestSize(screenW, screenH, if (centred) DIMMED_ART_DECODE_SHARE else 1f)
+        // library would keep its full-size software decode for the life of the process. Every caller of the mark draws
+        // it centred, at [DEFAULT_MARK_ALPHA], so it decodes as a dimmed picture, enlarged by the draw. A new area keeps
+        // the mark shown while its new size decodes.
+        val mark = remember(shownFallback, screenW, screenH, context) {
+            val size = backgroundRequestSize(screenW, screenH, DIMMED_ART_DECODE_SHARE)
             if (shownFallback == null || size == null) null
             else ImageRequest.Builder(context).data(shownFallback).size(size.width, size.height).scale(Scale.FILL).precision(Precision.INEXACT)
                 .useExistingImageAsPlaceholder(true).build()

@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
@@ -372,6 +373,7 @@ internal fun backdropPictureDelayMs(shown: String?, next: String?): Long =
  * screenshots crossfade; the dim and shade are drawn once above them, fading out with the picture when it goes plain,
  * and a new screenshot waits for the selection to settle ([backdropPictureDelayMs]).
  */
+@OptIn(ExperimentalCoilApi::class)
 @Composable
 fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier) {
     val ground = LocalNxColors.current.background
