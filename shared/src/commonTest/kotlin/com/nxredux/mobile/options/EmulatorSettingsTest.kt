@@ -317,4 +317,15 @@ class EmulatorSettingsTest {
         assertTrue(SpeedOptions.REWIND !in off && SpeedOptions.REWIND_AUDIO !in off)
         assertTrue(keys(gba.copy(rewind = true)).containsAll(listOf(SpeedOptions.MAX_FF, SpeedOptions.FF_AUDIO, SpeedOptions.REWIND, SpeedOptions.REWIND_AUDIO)))
     }
+
+    // One app row's value for a game, as its Game Settings page shows it: the game's own file, else the console's, else the default.
+    @Test fun a_games_value_reads_its_own_file_else_the_consoles_else_the_default() {
+        val ds = com.nxredux.mobile.runner.CoreRegistry.forTag("NDS")!!
+        fun value(console: String?, game: String?) =
+            EmulatorSettings.value("NDS", ds, ds.defaultOptions, console?.let(::cfg), game?.let(::cfg), NdsOptions.LOCAL_WIRELESS)
+        assertEquals(NdsOptions.LOCAL_WIRELESS_OFF, value(null, null))
+        assertEquals(NdsOptions.LOCAL_WIRELESS_ON, value("nx_nds_local_wireless = on\n", null))
+        assertEquals(NdsOptions.LOCAL_WIRELESS_ON, value(null, "nx_nds_local_wireless = on\n"))
+        assertEquals(NdsOptions.LOCAL_WIRELESS_OFF, value("nx_nds_local_wireless = on\n", "nx_nds_local_wireless = off\n"))
+    }
 }

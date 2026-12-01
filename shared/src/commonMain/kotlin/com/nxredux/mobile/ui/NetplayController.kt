@@ -8,6 +8,7 @@ import com.nxredux.mobile.netplay.CableLinkRefused
 import com.nxredux.mobile.netplay.FoundHost
 import com.nxredux.mobile.netplay.DcNetplaySaves
 import com.nxredux.mobile.netplay.GbaWifiLink
+import com.nxredux.mobile.netplay.LocalWirelessHint
 import com.nxredux.mobile.netplay.NetplayChannel
 import com.nxredux.mobile.netplay.NetplayCores
 import com.nxredux.mobile.netplay.NetplayLinkKind
@@ -53,13 +54,15 @@ sealed interface NetplayPage {
      * null for a tag with one netplay core) at [pick], Host Game and Join Game side by side, and with [needWifi] the
      * "Connect to Wi-Fi first" line and a Wi-Fi settings row. Over USB there is no Wi-Fi row; on Cable Link no Emulator
      * tabs (it always runs mGBA). [selected] indexes [rows], the pad's focus: Host and Join share a line. [pad]: the
-     * last input was a pad press, so the focus is drawn (a ring); a tap puts it away.
+     * last input was a pad press, so the focus is drawn (a ring); a tap puts it away. [hint]: the note under the title that
+     * the game's own multiplayer works too ([LocalWirelessHint]); null for a game without Local Wireless.
      */
     data class Role(
         val title: String, val emulators: List<String>?, val pick: Int, val selected: Int, val needWifi: Boolean,
         val connection: NetplayLink? = null,
         val connections: List<NetplayLink> = emptyList(),
         val pad: Boolean = true,
+        val hint: String? = null,
     ) : NetplayPage {
         val rows: List<NetplayRoleRow>
             get() = buildList {
@@ -110,6 +113,11 @@ class NetplayController(
     private val findLibraryRom: suspend (hash: String, sizeBytes: Long, tag: String) -> String? = { _, _, _ -> null },
     /** This player's name, traded with a side that trades names too; null offers none. */
     private val playerName: () -> String? = { null },
+    /**
+     * A game's effective value for an app row key, as its Game Settings shows it, read off the main thread
+     * ([EmulatorSettingsController.gameValue]). Unset, or answering null, the Local Wireless note takes the default, off.
+     */
+    private val localWirelessValue: (suspend (Listed, String) -> String?)? = null,
 ) {
     private val _page = MutableStateFlow<NetplayPage?>(null)
     val page: StateFlow<NetplayPage?> = _page.asStateFlow()
@@ -147,8 +155,19 @@ class NetplayController(
         if (!offers(entry)) return
         close()
         this.entry = entry
+        val wirelessKey = LocalWirelessHint.keyFor(entry.system.tag)
+        val read = localWirelessValue
+        if (wirelessKey != null && read != null) {
+            // Read before the page shows, so its note never arrives under a page already drawn.
+            probeJob = scope.launch {
+                val value = tryOrNull { read(entry, wirelessKey) }
+                if (this@NetplayController.entry !== entry) return@launch
+                showFirstRole(entry, LocalWirelessHint.text(entry.system.tag, value))
+            }
+            return
+        }
         if (NetplayCores.offered(entry.system.tag).none { NetplayCores.link(it) == NetplayLinkKind.NETPACKET }) {
-            showFirstRole(entry)
+            showFirstRole(entry, LocalWirelessHint.text(entry.system.tag, null))
             return
         }
         _page.value = NetplayPage.Progress(entry.shown, NetplayText.READING_GAME)
@@ -175,7 +194,7 @@ class NetplayController(
         if (platform.cableLinkAvailable && NetplayCores.cableLinkOffered(tag)) add(NetplayLink.CABLE_LINK_WIFI)
     }
 
-    private fun showFirstRole(entry: Listed) {
+    private fun showFirstRole(entry: Listed, hint: String? = null) {
         val offered = NetplayCores.offered(entry.system.tag)
         val emulators = if (offered.size > 1) listOf(NetplayText.AUTO) + offered.map(NetplayCores::name) else null
         val choices = connections(entry.system.tag)
@@ -184,7 +203,7 @@ class NetplayController(
             platform.lastLink in choices -> platform.lastLink
             else -> choices.firstOrNull()
         }
-        val r = NetplayPage.Role(entry.shown, emulators, pick = 0, selected = 0, needWifi = platform.wifi() == null, connection = connection, connections = if (connection != null) choices else emptyList())
+        val r = NetplayPage.Role(entry.shown, emulators, pick = 0, selected = 0, needWifi = platform.wifi() == null, connection = connection, connections = if (connection != null) choices else emptyList(), hint = hint)
         showRole(r.copy(selected = r.rows.indexOf(NetplayRoleRow.HOST)))   // Host Game highlighted, under the tabs
     }
 

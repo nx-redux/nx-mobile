@@ -110,6 +110,10 @@ object NetplayText {
     const val MENU_TO_DISCONNECT = "Press MENU to disconnect"
     const val MENU_TO_QUIT = "Press MENU to quit"
     const val LOCAL_WIRELESS = "Local wireless"
+    /** The Role page's note on a game with Local Wireless ([on]: switched on for it), which [where] turns on. */
+    fun localWirelessHint(where: String, on: Boolean): String =
+        if (on) "You can also play this without Netplay: use the game's own multiplayer."
+        else "You can also play this without Netplay: turn on Local Wireless in $where, then use the game's own multiplayer."
     const val ROLE_HOST = "Host"
     const val ROLE_GUEST = "Guest"
     fun player(n: Int) = "Player $n"
