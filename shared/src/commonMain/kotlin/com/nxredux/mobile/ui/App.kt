@@ -172,6 +172,7 @@ internal fun nxImageLoader(context: PlatformContext): ImageLoader =
     ImageLoader.Builder(context).components {
         fileRefMapper()?.let { add(it) }; add(abstractArtFetcher()); abstractArtKeyer()?.let { add(it) }
         add(BundledPictureFetcher); add(BundledPictureKeyer)
+        tileCropDecoder()?.let { add(it) }
     }
         .addLastModifiedToFileCacheKey(true)
         .pictureMemory(context)

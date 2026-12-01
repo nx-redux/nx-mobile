@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,7 +70,9 @@ import androidx.compose.animation.core.EaseOut
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.artLess
+import com.nxredux.mobile.ui.TileCropAnchor
 import com.nxredux.mobile.ui.TileFit
+import com.nxredux.mobile.ui.tileRequest
 import com.nxredux.mobile.ui.tileArt
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -280,6 +283,9 @@ private fun GameTile(
     val colors = LocalNxColors.current
     // Grid Home ([drained]): how lit the tile is, 0 to 1, eased as the selection comes and goes ([nxDrain]).
     val litness = nxLitness(lit)
+    // In whole px, as the cell's own size modifier rounds it, so the face sees what a measured box would.
+    val density = LocalDensity.current
+    val tilePx = tileSize?.let { with(density) { IntSize(it.width.roundToPx(), it.height.roundToPx()) } }
     // The tile's face at [tileW] × [tileH] dp. A cell of known size takes it as given: a box that measures first would
     // compose every tile in its own subcomposition at layout time, outside the lazy list's paced precomposition.
     val face: @Composable BoxScope.(tileW: Float, tileH: Float) -> Unit = { tileW, tileH ->
@@ -307,12 +313,15 @@ private fun GameTile(
                 )
             } else InView {
                 val drain = if (drained) Modifier.nxDrain(litness) else Modifier
+                // A cell of known size decodes only what the tile shows, at the scale it is drawn ([tileRequest]).
+                val anchor = if (art?.fit == TileFit.HERO) TileCropAnchor.END_HEIGHT else TileCropAnchor.CENTRE
+                val context = LocalPlatformContext.current
+                val shown: Any? = if (tilePx != null && url != null) remember(url, tilePx, anchor, context) { tileRequest(context, url, tilePx.width, tilePx.height, anchor) } else url
                 if (art?.fit == TileFit.HERO) AsyncImage(
-                    model = url, contentDescription = null, contentScale = ContentScale.FillHeight, alignment = Alignment.CenterEnd,
+                    model = shown, contentDescription = null, contentScale = ContentScale.FillHeight, alignment = Alignment.CenterEnd,
                     modifier = Modifier.fillMaxSize().then(drain),
                 ) else if (tile.resumeFrame) {
                     // Continue's resume frame, as Grid Home's card: its letterbox trimmed, zoomed so a screen border falls outside.
-                    val context = LocalPlatformContext.current
                     val model = remember(url, context) { ImageRequest.Builder(context).data(url).transformations(homeCoverTrim()).build() }
                     AsyncImage(
                         model = model, contentDescription = null, contentScale = ContentScale.Crop,
@@ -321,7 +330,7 @@ private fun GameTile(
                             transformOrigin = TransformOrigin(HOME_CONTINUE_PIVOT_X, HOME_CONTINUE_PIVOT_Y)
                         },
                     )
-                } else AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(drain))
+                } else AsyncImage(model = shown, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(drain))
             }
             // No screenshot: a plain title tile, so no hole in the grid; the ring still goes round it. On Home the name
             // takes the lines the tile holds, and lit with its info line it keeps clear of it (the bottom's caption room).
@@ -424,13 +433,8 @@ private fun GameTile(
     }
     // An opaque base: the glide's white must show only as the ring, never through a plain, loading or failed tile.
     val base = Modifier.fillMaxSize().background(colors.background)
-    if (tileSize != null) {
-        // In whole px, as the cell's own size modifier rounds it, so the face sees what a measured box would.
-        val density = LocalDensity.current
-        val w = with(density) { tileSize.width.roundToPx().toDp().value }
-        val h = with(density) { tileSize.height.roundToPx().toDp().value }
-        Box(base) { face(w, h) }
-    } else BoxWithConstraints(base) { face(maxWidth.value, maxHeight.value) }
+    if (tilePx != null) Box(base) { face(with(density) { tilePx.width.toDp().value }, with(density) { tilePx.height.toDp().value }) }
+    else BoxWithConstraints(base) { face(maxWidth.value, maxHeight.value) }
 }
 
 /** An unlit tile's ground: [ground] (black) with a 1 dp inset [edge] ([NxColors.inkEdge]), on the tile's rounded shape. */
