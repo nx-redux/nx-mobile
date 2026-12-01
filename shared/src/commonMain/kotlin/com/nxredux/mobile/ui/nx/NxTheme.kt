@@ -96,8 +96,8 @@ data class NxColors(
      * light. Its alpha is [NX_SWITCHER_BAR_ALPHA], where the switcher's info band and the tab row's top band fade from.
      */
     val scrimSwitcher: Color = Color(0xE6000000)
-    /** What dims a Backdrop game list's screenshot (NxBackdropPicture), under its shade: the picture at 25%. */
-    val scrimBackdrop: Color = Color(0xBF000000)
+    /** What dims a Backdrop game list's screenshot (NxBackdropPicture), under its shade: the picture at 15%, so the boxes in front stand clear of it. */
+    val scrimBackdrop: Color = Color(0xD9000000)
     /** A notice's backing: App's notice line and NxNotifications' toasts. */
     val scrimNotice: Color = Color(0xCC000000)
     /** The in-game menu's wash over the paused frame behind its pages (InGameMenu): the game shows only faintly. */
