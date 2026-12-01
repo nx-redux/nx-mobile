@@ -340,7 +340,7 @@ interface AppSettings {
      */
     var gameListLayoutOptions: Boolean
     /**
-     * Layouts → Achievements panel: a game list's trophy icon and X's hint (default on). Hidden, X still opens
+     * Layouts → Details panel: a game list's panel icon and X's hint (default on). Hidden, X still opens
      * the panel and a game's menu offers it.
      */
     var gameListAchievementsPanel: Boolean

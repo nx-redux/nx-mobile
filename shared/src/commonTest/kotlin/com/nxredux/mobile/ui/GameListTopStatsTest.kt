@@ -28,16 +28,41 @@ class GameListTopStatsTest {
         assertEquals(chrome, gameListChrome(chrome, dual = false))
     }
 
-    // The trophy icon on two screens only for a highlighted game with a set; one screen keeps its rule.
+    // The panel's icon on two screens (a trophy: the panel holds the achievements alone) only for a highlighted game
+    // with a set; one screen keeps its rule.
     @Test fun the_dual_trophy_needs_a_set_on_the_highlighted_game() {
         val set = GameInfo(null, null, RaProgress(1, 5, "Next"))
         val none = GameInfo(null, null, RaProgress(0, 0, null))
-        assertTrue(gameListTrophy(available = true, dual = true, set))
-        assertFalse(gameListTrophy(available = true, dual = true, none))
-        assertFalse(gameListTrophy(available = true, dual = true, null))
-        assertFalse(gameListTrophy(available = false, dual = true, set))
-        assertTrue(gameListTrophy(available = true, dual = false, null))
-        assertFalse(gameListTrophy(available = false, dual = false, set))
+        assertTrue(gameListPanelIcon(available = true, dual = true, set))
+        assertFalse(gameListPanelIcon(available = true, dual = true, none))
+        assertFalse(gameListPanelIcon(available = true, dual = true, null))
+        assertFalse(gameListPanelIcon(available = false, dual = true, set))
+        assertTrue(gameListPanelIcon(available = true, dual = false, null))
+        assertFalse(gameListPanelIcon(available = false, dual = false, set))
+    }
+
+    // The header's third row is the list's: whatever game is highlighted (details or none, an Android game), the
+    // header keeps one height, so the list under it never moves.
+    @Test fun the_headers_third_row_is_decided_for_the_whole_list() {
+        assertTrue(gameListHeaderNext(signedIn = true, panelShown = true))
+        assertFalse(gameListHeaderNext(signedIn = false, panelShown = true))   // signed out: only some games have a panel
+        assertFalse(gameListHeaderNext(signedIn = true, panelShown = false))
+    }
+
+    @Test fun the_next_goal_follows_its_count_and_the_play_time_goes_under() {
+        val time = InfoLine(InfoKind.TIME, "Today, 18s total")
+        val count = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 27")
+        val goal = InfoLine(InfoKind.NEXT, "Next: Midway")
+        val genre = InfoLine(InfoKind.GENRE, "Shooter")
+        val release = InfoLine(InfoKind.RELEASE, "1984 · Capcom")
+        assertEquals(listOf(count, goal) to listOf(time), gameListHeaderRows(listOf(count, goal, time), next = true))
+        assertEquals(listOf(count) to listOf(time), gameListHeaderRows(listOf(count, time), next = true))   // every achievement unlocked
+        assertEquals(listOf(count, goal) to emptyList(), gameListHeaderRows(listOf(count, goal), next = true))   // never played
+        // Without achievements to show: the facts, the release line under them.
+        assertEquals(listOf(time, genre) to listOf(release), gameListHeaderRows(listOf(time, genre, release), next = true))
+        // One row only: everything on it, in order.
+        assertEquals(listOf(count, goal, time) to emptyList(), gameListHeaderRows(listOf(count, goal, time), next = false))
+        assertEquals(emptyList<InfoLine>() to emptyList(), gameListHeaderRows(emptyList(), next = true))
     }
 
     // The title over the selected game's lines: its block centred in the header; alone (no lines to draw), on the

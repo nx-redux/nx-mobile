@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
+import com.nxredux.mobile.ui.nx.LocalInSkin
 import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.LocalPadBelow
 import com.nxredux.mobile.ui.nx.NxListFooter
@@ -162,7 +163,7 @@ internal fun SetupBlockPage(
                     // At most the Settings rows block's width ([SETTINGS_FRAME_MAX]), from the start gutter: the lines wrap in it and a
                     // row's control stays near its label; the button on the rows' left edge under it.
                     Column(
-                        Modifier.fillMaxHeight().padding(start = plateStart, end = gutter, top = SETTINGS_ROWS_TOP, bottom = settingsBlockBottom())
+                        Modifier.fillMaxHeight().padding(start = plateStart, end = gutter, top = SETTINGS_ROWS_TOP, bottom = setupBlockBottom())
                             .widthIn(max = SETTINGS_FRAME_MAX).fillMaxWidth(),
                     ) {
                         SetupGroupRoom(line, if (shown > 0) (-gap).coerceAtLeast(0.dp) else 0.dp, Modifier.weight(1f).fillMaxWidth()) {
@@ -184,7 +185,7 @@ internal fun SetupBlockPage(
                         }
                         if (shown > 0 && !scrollActions) {
                             Spacer(Modifier.height(gap.coerceAtLeast(0.dp)))
-                            // The word's line box on the block's bottom (SETTINGS_BLOCK_BOTTOM up, as Settings' section words),
+                            // The word's line box on the block's bottom ([SETUP_BLOCK_BOTTOM] up),
                             // its tap target's room below it hanging into that inset.
                             // The words on the rows' text edge ([nxListInset] in): their pill boxes start at the block's edge, an inset before them.
                             // On a narrow page edge (the Fold's panel between the pad's clusters) the pill and its pad ring would
@@ -196,7 +197,7 @@ internal fun SetupBlockPage(
                     }
                 }
                 if (side) BoxWithConstraints(
-                    Modifier.weight(1f).fillMaxHeight().padding(top = SETTINGS_ROWS_TOP, bottom = settingsBlockBottom(), end = gutter),
+                    Modifier.weight(1f).fillMaxHeight().padding(top = SETTINGS_ROWS_TOP, bottom = setupBlockBottom(), end = gutter),
                     contentAlignment = Alignment.Center,
                 ) { FramedPictureFit(picture, LAYOUT_PICTURE_AR, maxWidth, maxHeight) }
             }
@@ -300,3 +301,15 @@ internal fun setupButtons(rows: List<NxSettingRow>, button: Boolean): Int {
     return if (plain == 2 && (rows.size == 2 || rows[rows.size - 3].value != null)) 2 else 1
 }
 
+/**
+ * Setup's blocks' bottom inset inside the screen slot. App already pads the shell by the system bars (the gesture bar
+ * included) and HandheldShell puts the slot above the on-screen pad, so this is all that is added here.
+ */
+private val SETUP_BLOCK_BOTTOM = 32.dp
+
+/**
+ * The blocks' bottom inset here ([SETUP_BLOCK_BOTTOM]): half of it inside a pad skin's frame, as the side inset
+ * ([com.nxredux.mobile.ui.nx.PAGE_INSET_SKIN]), the frame and its bezel being a margin already.
+ */
+@Composable
+private fun setupBlockBottom(): Dp = if (LocalInSkin.current) SETUP_BLOCK_BOTTOM / 2 else SETUP_BLOCK_BOTTOM

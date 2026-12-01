@@ -36,20 +36,38 @@ class GameInfoTextTest {
 
     @Test fun timeUsesTheGameTrackerFormatSoShortSessionsShow() {
         // 1 min 31 s must not round to "0.0 h": the menu shows what Game Tracker shows.
-        assertEquals(listOf("Today - 1m 31s"), gameInfoLines(GameInfo(now, 91_000, null), now, full = true).map { it.text })
-        assertEquals(listOf("Today - 12h 24m"), gameInfoLines(GameInfo(now, (12.4 * 3_600_000).toLong(), null), now, full = true).map { it.text })
+        assertEquals(listOf("Today, 1m 31s total"), gameInfoLines(GameInfo(now, 91_000, null), now, full = true).map { it.text })
+        assertEquals(listOf("Today, 12h 24m total"), gameInfoLines(GameInfo(now, (12.4 * 3_600_000).toLong(), null), now, full = true).map { it.text })
+    }
+
+    // The duration is the game's whole play time, not the day's: "Today, 18s total" reads as last played today.
+    @Test fun theTimeReadsWhenThenTheTotal() {
+        val ra = RaProgress(0, 27, "Midway")
+        assertEquals(listOf("0 of 27", "Next: Midway", "Today, 18s total"), gameInfoLines(GameInfo(now, 18_000, ra), now, full = true).map { it.text })
+        assertEquals("Today, 18s total", gameInfoLines(GameInfo(now, 18_000, null), now, full = true).single().text)
+        assertEquals("Yesterday, 17h 11m total", gameInfoLines(GameInfo(now - day, (17 * 60 + 11) * 60_000L, null), now, full = true).single().text)
+        assertEquals("6 days ago, 26m 31s total", gameInfoLines(GameInfo(now - 6 * day, (26 * 60 + 31) * 1000L, null), now, full = true).single().text)
+        assertEquals("3h 16m total", gameInfoLines(GameInfo(null, (3 * 60 + 16) * 60_000L, null), now, full = true).single().text)   // no last played
+        assertEquals("Today", gameInfoLines(GameInfo(now, null, null), now, full = true).single().text)   // no play time
+    }
+
+    @Test fun playTimeTextLeavesOutWhatIsNotKnown() {
+        assertEquals("Today, 3h 16m total", playTimeText("Today", "3h 16m"))
+        assertEquals("3h 16m total", playTimeText(null, "3h 16m"))
+        assertEquals("Today", playTimeText("Today", null))
+        assertEquals(null, playTimeText(null, null))
     }
 
     @Test fun segmentsAreWhatIsKnownInOrder() {
         val ra = RaProgress(0, 35, "That Was Easy")
         val both = GameInfo(now, 91_000, ra)
-        // Shown as "Today - 1m 31s · 0 of 35 · Next: That Was Easy" (the trophy before "0 of 35").
+        // The achievements (the trophy drawn before "0 of 35"), their next goal, then the time.
         assertEquals(
-            listOf(InfoLine(InfoKind.TIME, "Today - 1m 31s"), InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35"), InfoLine(InfoKind.NEXT, "Next: That Was Easy")),
+            listOf(InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35"), InfoLine(InfoKind.NEXT, "Next: That Was Easy"), InfoLine(InfoKind.TIME, "Today, 1m 31s total")),
             gameInfoLines(both, now, full = true),
         )
-        assertEquals("Today - 1m 31s · 0 of 35 · Next: That Was Easy", gameInfoLines(both, now, full = true).joinToString(INFO_SEPARATOR) { it.text })
-        assertEquals(listOf("Today - 1m 31s", "0 of 35"), gameInfoLines(both, now, full = false).map { it.text })   // a grid tile: no next goal
+        assertEquals("0 of 35 · Next: That Was Easy · Today, 1m 31s total", gameInfoLines(both, now, full = true).joinToString(INFO_SEPARATOR) { it.text })
+        assertEquals(listOf("0 of 35", "Today, 1m 31s total"), gameInfoLines(both, now, full = false).map { it.text })   // a grid tile: no next goal
         assertEquals(listOf("0 of 35", "Next: That Was Easy"), gameInfoLines(GameInfo(null, null, ra), now, full = true).map { it.text })
         assertEquals(listOf("2 days ago"), gameInfoLines(GameInfo(now - 2 * day, null, null), now, full = true).map { it.text })
         assertEquals(listOf("39 of 39"), gameInfoLines(GameInfo(null, null, RaProgress(39, 39, null)), now, full = true).map { it.text })
@@ -66,7 +84,7 @@ class GameInfoTextTest {
         assertEquals(3, genresThatFit(listOf(60f, 50f, 40f), gap = 4f, room = 158f))
         assertEquals(1, genresThatFit(listOf(60f, 50f), gap = 4f, room = 10f))        // the first stays, cut short by the line
         assertEquals(0, genresThatFit(emptyList(), gap = 4f, room = 100f))
-        val time = InfoLine(InfoKind.TIME, "Today - 1m")
+        val time = InfoLine(InfoKind.TIME, "Today, 1m total")
         assertEquals(listOf(time, InfoLine(InfoKind.GENRE, "Sports")), firstGenre(listOf(time, InfoLine(InfoKind.GENRE, "Sports / Soccer"))))
     }
 
@@ -75,7 +93,7 @@ class GameInfoTextTest {
         val now = 1_000_000_000_000L
         val meta = com.nxredux.mobile.scraper.StoredGameInfo(synopsis = null, genre = "Action", year = "1989", publisher = "Nintendo", lang = null, ssId = null, fetchedAt = 0)
         val ra = RaProgress(0, 35, "That Was Easy")
-        assertEquals(listOf("Today - 1m 31s", "Action", "1989 · Nintendo"), gameInfoLines(GameInfo(now, 91_000, null), now, full = true, meta).map { it.text })
+        assertEquals(listOf("Today, 1m 31s total", "Action", "1989 · Nintendo"), gameInfoLines(GameInfo(now, 91_000, null), now, full = true, meta).map { it.text })
         assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE), gameInfoLines(null, now, full = true, meta).map { it.kind })   // never played
         assertEquals(listOf("Game", "1989"), gameInfoLines(null, now, full = true, meta.copy(genre = " ", publisher = null), noGenre = NO_GENRE).map { it.text })   // no genre: the fixed word
         assertEquals(listOf("0 of 35", "Next: That Was Easy"), gameInfoLines(GameInfo(null, null, ra), now, full = true, meta).map { it.text })
@@ -88,6 +106,13 @@ class GameInfoTextTest {
 
     @Test fun switcherSubtitleNamesTheSystemAndThePosition() {
         assertEquals("Super Nintendo ES   2 / 6", switcherSubtitle("Super Nintendo ES", 1, 6))
+        assertEquals("Nintendo DS   1 / 11", switcherSubtitle("Nintendo DS", 0, 11))
+    }
+
+    @Test fun placeLabelCountsFromOneAndHidesForNoRows() {
+        assertEquals("3 / 15", placeLabel(2, 15))
+        assertEquals("1 / 1", placeLabel(0, 1))
+        assertEquals(null, placeLabel(0, 0))
     }
 
     private fun system(tag: String, games: Int) = SystemFolder("Super Nintendo ES", tag, null,

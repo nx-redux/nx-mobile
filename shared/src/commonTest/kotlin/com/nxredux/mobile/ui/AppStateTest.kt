@@ -3370,7 +3370,7 @@ class AppStateTest {
         state.onButton(NxButton.MENU)
         val menu = assertIs<Screen.Games>(state.screen.value).menu!!
         assertEquals("Mario", menu.entry!!.game.shownName)
-        assertEquals(listOf(ContextKind.PIN, ContextKind.HIDE, ContextKind.RENAME, ContextKind.ADD_TO_COLLECTION, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR), menu.items.map { it.kind })
+        assertEquals(listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR), menu.items.map { it.kind })
         state.onButton(NxButton.B)
         choose(state, ContextKind.EMULATOR)              // open the Emulator submenu
         assertEquals(listOf("GBA", "MGBA"), assertIs<Screen.Games>(state.screen.value).menu!!.sub!!.values)
@@ -3858,6 +3858,79 @@ class AppStateTest {
         next.load()
         assertTrue("listChildren:Home/Roms" in counting.calls)
         assertTrue(assertIs<Screen.Systems>(next.screen.value).systems.first { it.tag == "MGBA" }.games.any { it.fileName == "Mario.gba" })
+    }
+
+    /** [twoConsoles] with Home's pin on Mario, loaded, on the Games tab with Mario highlighted. */
+    private fun TestScope.onGamesTabAtMario(src: FakeRomsSource, store: LibraryIndexStore = MemoryLibraryIndexStore()): AppState {
+        val st = state(MemorySettings(ContentRef("Home")), src = src, data = FakeUserData(pins = listOf(Shortcut(mario, "Mario"))), store = store)
+        st.load()
+        st.onButton(NxButton.R1)
+        st.select(st.gamesTab().entries.indexOfFirst { it.game.shownName == "Mario" })
+        return st
+    }
+
+    @Test fun an_emulator_pick_on_the_games_tab_keeps_the_tab_on_the_game_under_its_new_tag() = runTest {
+        val src = twoConsoles()
+        val store = MemoryLibraryIndexStore()
+        val st = onGamesTabAtMario(src, store)
+        choose(st, ContextKind.EMULATOR)
+        val sub = assertNotNull(st.screen.value.contextMenu?.sub)
+        assertEquals(listOf("GBA", "MGBA"), sub.values)
+        assertEquals(0, sub.current)                                    // GBA, the game's own tag, marked
+        st.onButton(NxButton.DOWN); st.onButton(NxButton.A)            // MGBA
+        assertEquals("Mario.gba\tMGBA\n", src.textAt("Home/Roms/Game Boy Advance (GBA)/systems.txt"))
+        val tab = st.gamesTab()
+        assertNull(tab.menu)
+        assertEquals("Mario", st.highlighted())
+        assertEquals("MGBA", tab.entries[st.selection.value.index].system.tag)
+        val saved = assertNotNull(store.text?.let(LibraryIndexCodec::decode))
+        assertEquals(listOf("Mario.gba"), saved.systems.first { it.tag == "MGBA" }.games.map { it.file })
+    }
+
+    @Test fun picking_the_emulator_in_use_on_the_games_tab_only_closes_the_menu() = runTest {
+        val src = twoConsoles()
+        val st = onGamesTabAtMario(src)
+        choose(st, ContextKind.EMULATOR); st.onButton(NxButton.A)       // GBA, already in use
+        assertNull(st.gamesTab().menu)
+        assertEquals("GBA", st.gamesTab().entries[st.selection.value.index].system.tag)
+        assertNull(src.textAt("Home/Roms/Game Boy Advance (GBA)/systems.txt"))
+    }
+
+    @Test fun an_emulator_pick_in_search_results_stays_in_them_on_the_game() = runTest {
+        val st = state(MemorySettings(ContentRef("Home")), src = twoConsoles()).also { it.load() }
+        st.showSearch("mario")
+        choose(st, ContextKind.EMULATOR); st.onButton(NxButton.DOWN); st.onButton(NxButton.A)
+        val list = assertIs<Screen.Games>(st.screen.value)
+        assertEquals(ListSource.Search("mario"), list.source)
+        assertNull(list.menu)
+        val game = list.entries[st.selection.value.index]
+        assertEquals("Mario", game.game.shownName)
+        assertEquals("MGBA", game.system.tag)
+    }
+
+    @Test fun an_emulator_pick_in_a_collection_stays_in_it_on_the_game() = runTest {
+        val src = FakeRomsSource(
+            dirs = mapOf(
+                "Home" to listOf("Roms", "Collections"),
+                "Home/Roms" to listOf("Game Boy (GB)", "Game Boy Advance (GBA)"),
+                "Home/Roms/Game Boy (GB)" to listOf("Tetris.gb"),
+                "Home/Roms/Game Boy Advance (GBA)" to listOf("Mario.gba"),
+                "Home/Collections" to listOf("Mix.txt"),
+            ),
+            texts = mapOf("Home/Collections/Mix.txt" to "$tetris\n$mario\n"),
+        )
+        val st = state(MemorySettings(ContentRef("Home")), src = src).also { it.load() }
+        assertEquals(listOf("Mix"), st.openCollectionsTab())
+        st.onButton(NxButton.A)
+        st.select(1)                                                    // Mario, after Tetris
+        choose(st, ContextKind.EMULATOR); st.onButton(NxButton.DOWN); st.onButton(NxButton.A)
+        assertEquals("Mario.gba\tMGBA\n", src.textAt("Home/Roms/Game Boy Advance (GBA)/systems.txt"))
+        val list = assertIs<Screen.Games>(st.screen.value)
+        assertEquals(ListSource.Collection("Mix"), list.source)
+        assertNull(list.menu)
+        assertEquals(1, st.selection.value.index)
+        assertEquals("MGBA", list.entries[1].system.tag)
+        assertEquals(listOf("Tetris", "Mario"), list.entries.map { it.game.shownName })
     }
 
     private fun gbHome(vararg files: String) = FakeRomsSource(
@@ -4575,7 +4648,7 @@ class AppStateTest {
         assertEquals(ToolKind.CHEAT_DB, state.screen.value.toolRows()[0].kind)
         state.onButton(NxButton.MENU)
         val menu = assertIs<Screen.Systems>(state.screen.value).menu!!
-        assertEquals(listOf(ContextItem(ContextKind.PIN_TOOL, "Pin")), menu.items)
+        assertEquals(listOf(ContextItem(ContextKind.PIN_TOOL, "Pin to Home")), menu.items)
         assertEquals("Cheats & Patches", menu.tool?.label)
         state.onButton(NxButton.A)                                       // Unconfined: the write and rebuild run now
         assertEquals("Pinned", state.notice.value)                      // before its auto-clear
@@ -4593,7 +4666,7 @@ class AppStateTest {
 
         state.select(0)
         assertEquals(listOf(ContextKind.UNPIN_TOOL), run { state.onButton(NxButton.MENU); menuKinds(state) })
-        assertEquals("Unpin", assertIs<Screen.Systems>(state.screen.value).menu!!.items[0].label)
+        assertEquals("Unpin from Home", assertIs<Screen.Systems>(state.screen.value).menu!!.items[0].label)
         state.onButton(NxButton.A); advanceUntilIdle()
         assertEquals(listOf("SETTINGS"), state.toolPins)
         assertEquals("SETTINGS", files.files[ToolPins.FILE])
@@ -4632,7 +4705,7 @@ class AppStateTest {
         state.onConsoles()
         assertEquals(main.systems.size, state.selection.value.count)   // the Consoles tab: one row per console
         state.onButton(NxButton.R1)
-        assertEquals(listOf(ToolRow(ToolKind.CHEAT_DB, "Cheats & Patches", null), ToolRow(ToolKind.SETTINGS, "App Settings", null)), state.screen.value.toolRows())
+        assertEquals(listOf(ToolRow(ToolKind.CHEAT_DB, "Cheats & Patches", null), ToolRow(ToolKind.SETTINGS, "NX Settings", null)), state.screen.value.toolRows())
         assertEquals(ListSelection(0, 2), state.selection.value)
         state.onButton(NxButton.R1)                                    // wraps back to Home
         assertEquals(MenuCategory.HOME, assertIs<Screen.Systems>(state.screen.value).category)
@@ -4833,7 +4906,9 @@ class AppStateTest {
         state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
         state.toggleLayoutMenu()
         assertEquals(3, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // on the Backdrop the list is drawn as (across)
-        repeat(5) { state.onButton(NxButton.DOWN) }
+        state.onButton(NxButton.DOWN)
+        assertEquals(3, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // one row: DOWN stays
+        repeat(5) { state.onButton(NxButton.RIGHT) }
         assertEquals(4, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // Minimal, the last of five
         state.onButton(NxButton.A)
         assertEquals(MenuStyle.MINIMAL, settings.gameListStyle)
@@ -5425,7 +5500,7 @@ class AppStateTest {
         val state = state(MemorySettings(ContentRef("Home")))
         state.load()
         state.openTools()
-        assertEquals(listOf("Cheats & Patches", "App Settings"), state.screen.value.toolRows().map { it.label })
+        assertEquals(listOf("Cheats & Patches", "NX Settings"), state.screen.value.toolRows().map { it.label })
         state.onButton(NxButton.DOWN); state.onButton(NxButton.A)
         val menu = assertIs<Screen.SettingsMenu>(state.screen.value)
         assertEquals(listOf(SettingsSection.LIBRARY, SettingsSection.EMULATORS, SettingsSection.APPEARANCE, SettingsSection.MAIN_MENU, SettingsSection.CONTROLS, SettingsSection.SYSTEM), menu.sections)
@@ -5972,18 +6047,19 @@ class AppStateTest {
         assertEquals(listOf("Visible", "Layout", "Orientation", "Background"), page(SettingsSection.LAYOUT_CONSOLES))
         assertEquals(listOf("Visible", "Layout", "Orientation"), page(SettingsSection.LAYOUT_COLLECTIONS))
         assertEquals(listOf("Visible", "Layout", "Orientation"), page(SettingsSection.LAYOUT_TOOLS))
+        // Details panel without RetroAchievements too: the details alone are a panel.
         assertEquals(
-            listOf("Backdrop art", "Layout options", "Alignment", "Layout", "Orientation"),   // the layout and its orientation last, over the picture
+            listOf("Backdrop art", "Layout options", "Details panel", "Alignment", "Layout", "Orientation"),   // the layout and its orientation last, over the picture
             page(SettingsSection.LAYOUT_GAME_LISTS),
         )
         assertEquals(listOf("Page title", "Button hints"), page(SettingsSection.LAYOUT_TITLE_HINTS))
         assertEquals(listOf("Layout"), page(SettingsSection.LAYOUT_SWITCHER))
         settings.gameListStyle = MenuStyle.LIST
-        assertEquals(listOf("List art", "Backdrop art", "Layout options", "Layout"), page(SettingsSection.LAYOUT_GAME_LISTS).filter { it != "Achievements panel" })
+        assertEquals(listOf("List art", "Backdrop art", "Layout options", "Details panel", "Layout"), page(SettingsSection.LAYOUT_GAME_LISTS))
         settings.gameListStyle = MenuStyle.BACKDROP
         assertEquals(
-            listOf("Backdrop art", "Layout options", "Alignment", "Layout", "Orientation"),
-            page(SettingsSection.LAYOUT_GAME_LISTS).take(5),
+            listOf("Backdrop art", "Layout options", "Details panel", "Alignment", "Layout", "Orientation"),
+            page(SettingsSection.LAYOUT_GAME_LISTS).take(6),
         )
     }
 
@@ -6216,7 +6292,7 @@ class AppStateTest {
         settings.gameListStyle = MenuStyle.LIST
         state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
         val page = assertIs<Screen.Settings>(state.screen.value)
-        assertEquals(listOf("List art", "Backdrop art", "Layout options", "Layout"), page.rows.map { it.label }.filter { it != "Achievements panel" })
+        assertEquals(listOf("List art", "Backdrop art", "Layout options", "Details panel", "Layout"), page.rows.map { it.label })
         assertEquals(LayoutShot.Games(MenuStyle.LIST), page.shot)
     }
 
@@ -6371,7 +6447,7 @@ class AppStateTest {
         assertEquals(listOf("Visible" to "Show", "Layout" to "List", "Background" to settings.consoleArt.label), group(SettingsSection.LAYOUT_CONSOLES))
         assertEquals(listOf("Visible" to "Show", "Layout" to "List"), group(SettingsSection.LAYOUT_COLLECTIONS))
         assertEquals(listOf("Visible" to "Show", "Layout" to "List"), group(SettingsSection.LAYOUT_TOOLS))
-        assertEquals(listOf("List art" to "Screenshot", "Backdrop art" to "3D box art", "Layout options" to "Show", "Layout" to "List"), group(SettingsSection.LAYOUT_GAME_LISTS))
+        assertEquals(listOf("List art" to "Screenshot", "Backdrop art" to "3D box art", "Layout options" to "Show", "Details panel" to "Show", "Layout" to "List"), group(SettingsSection.LAYOUT_GAME_LISTS))
         assertEquals(
             listOf("Page title" to "Show", "Button hints" to "Show"),
             group(SettingsSection.LAYOUT_TITLE_HINTS),
@@ -6683,6 +6759,20 @@ class AppStateTest {
         nxTap(RaAction.entries.indexOf(RaAction.ACHIEVEMENTS), selected = false, opens = true, tap, tap)   // Achievements on the dimmed left
         advanceUntilIdle()
         assertIs<Screen.RaConsoles>(state.screen.value)
+    }
+
+    // Layouts → Button hints Hide: RetroAchievements Settings beside its page draws no hint bar and keeps no row for one.
+    @Test fun ra_settings_follows_button_hints() = runTest {
+        val (state, _) = stateWithAchievements()
+        state.settings.menuButtonHints = false
+        state.onSettingsSplit(true)
+        openRaSettings(state)
+        assertIs<Screen.RaSettings>(state.screen.value)
+        val hidden = pageHintBarHidden(state.screen.value, state.launcherChrome().buttonHints)
+        assertTrue(hidden)
+        assertFalse(com.nxredux.mobile.ui.nx.hintBarDrawn(FooterMode.HINTS, hidden, always = false))
+        state.settings.menuButtonHints = true
+        assertFalse(pageHintBarHidden(state.screen.value, state.launcherChrome().buttonHints))
     }
 
     private fun TestScope.splitSettings(): Pair<AppState, MemorySettings> {
@@ -7335,7 +7425,7 @@ class AppStateTest {
     @Test fun tools_lists_retroachievements_by_name_and_opens_its_page() = runTest {
         val (state, _) = stateWithAchievements()
         state.openTools()
-        assertEquals(listOf("Cheats & Patches", "RetroAchievements", "App Settings"), state.screen.value.toolRows().map { it.label })
+        assertEquals(listOf("Cheats & Patches", "RetroAchievements", "NX Settings"), state.screen.value.toolRows().map { it.label })
         assertTrue(state.screen.value.toolRows().all { it.secondary == null })   // titles only
         state.select(1); state.openSelected()
         assertIs<Screen.RetroAchievements>(state.screen.value)
@@ -7624,25 +7714,27 @@ class AppStateTest {
         assertEquals(3, assertIs<Screen.RaConsoles>(state.screen.value).consoles.single().games.size)
     }
 
-    // Game data cached by a RetroAchievements job (Download all, here a sign-out's reset) shows in the menus'
-    // game info as the job ends, not only after a game is played.
+    // A RetroAchievements job (Download all, here a sign-out's reset) refreshes the menus' game info as it ends, not
+    // only after a game is played. Signed out (the name kept, the token gone), no game shows its progress.
     @Test fun a_finished_retroachievements_job_refreshes_the_game_info() = runTest {
         val f = raFixture()
-        f.state.settings.raUsername = "me"   // signed in once: the progress reads under the account's name
+        f.state.settings.raUsername = "me"; f.state.settings.raToken = "t"
         val hash = "a".repeat(32)
         f.store.putGame('a')
         RaGamePointers.write(f.store, hash, RaGamePointer("GB", "home", "Roms/Game Boy (GB)", "Tetris.gb", "Tetris"))
         val path = GamePath.of(GameRef("home", "Roms/Game Boy (GB)", "Tetris.gb"))
-        assertNull(f.state.gameInfo.value[path]?.ra)   // cached after the menu's last read
-        f.controller.signOut(); advanceUntilIdle()
+        f.state.onForeground(); advanceUntilIdle()
         assertEquals(RaProgress(0, 1, "First"), f.state.gameInfo.value[path]?.ra)
+        f.controller.signOut(); advanceUntilIdle()
+        assertEquals("me", f.state.settings.raUsername)
+        assertNull(f.state.gameInfo.value[path]?.ra)
     }
 
-    // --- The achievements panel over a game list (the trophy icon, X) ---
+    // --- The Details panel over a game list (its info icon, X) ---
 
     /** A fixture signed in as "me" with Tetris.gb's two achievements cached, the game info read. */
-    private fun TestScope.panelFixture(signedIn: Boolean = true, index: LibraryIndex? = null, hasher: FakeRaHasher = FakeRaHasher(), roms: FakeRomsSource = source, launcher: AppLauncher? = null): RaFixture {
-        val f = raFixture(index = index, hasher = hasher, roms = roms, launcher = launcher)
+    private fun TestScope.panelFixture(signedIn: Boolean = true, index: LibraryIndex? = null, hasher: FakeRaHasher = FakeRaHasher(), roms: FakeRomsSource = source, launcher: AppLauncher? = null, settings: MemorySettings = MemorySettings(ContentRef("Home"))): RaFixture {
+        val f = raFixture(index = index, hasher = hasher, roms = roms, launcher = launcher, settings = settings)
         if (signedIn) { f.state.settings.raUsername = "me"; f.state.settings.raToken = "t" }
         val hash = "a".repeat(32)
         f.store.put(RaPaths.sets(hash), setsJson(1, title = "Tetris", achievements = """{"ID":1,"Title":"First","Points":5,"BadgeName":"1"},{"ID":2,"Title":"Second","Points":10,"BadgeName":"2"}"""))
@@ -7670,12 +7762,85 @@ class AppStateTest {
         f.state.onButton(NxButton.B)   // closes the panel, not the list
         assertNull(f.state.raPanel.value)
         assertIs<Screen.Games>(f.state.screen.value)
-        f.state.toggleRaPanel(); advanceUntilIdle()   // the trophy icon
+        f.state.toggleRaPanel(); advanceUntilIdle()   // the info icon
         assertNotNull(f.state.raPanel.value)
         f.state.openRaPanelRow(1)   // a tap on an achievement: its details
         assertEquals(1 to true, f.state.raPanel.value?.let { it.row to it.detail })
         f.state.onButton(NxButton.X)
         assertNull(f.state.raPanel.value)
+    }
+
+    // An Android game has no Details panel: X leaves it closed, its menu has no row for it with the icon hidden, and the
+    // open panel closes when the selection moves onto it.
+    @Test fun an_android_game_has_no_details_panel() = runTest {
+        val f = panelFixture(launcher = FakeLauncher(listOf(gAlpha)), settings = androidSettings("a/A"))
+        f.state.selectTab(1)
+        val entries = f.state.gamesTab().entries
+        val alpha = entries.indexOfFirst { it.system.android }
+        val tetris = entries.indexOfFirst { it.game.shownName == "Tetris" }
+        assertTrue(alpha >= 0 && tetris >= 0, "$entries")
+        f.state.select(alpha)
+        f.state.onButton(NxButton.X); advanceUntilIdle()
+        assertNull(f.state.raPanel.value)
+        f.state.settings.gameListAchievementsPanel = false
+        f.state.openContextMenu(alpha)
+        assertTrue(assertNotNull(assertIs<Screen.Games>(f.state.screen.value).menu).items.none { it.kind == ContextKind.ACHIEVEMENTS })
+        f.state.closeContextMenu()
+        f.state.openContextMenu(tetris)   // the GB game beside it still offers it
+        assertTrue(assertNotNull(assertIs<Screen.Games>(f.state.screen.value).menu).items.any { it.kind == ContextKind.ACHIEVEMENTS })
+        f.state.closeContextMenu()
+        f.state.select(tetris)
+        f.state.onButton(NxButton.X); advanceUntilIdle()
+        assertNotNull(f.state.raPanel.value)
+        // The panel follows LEFT / RIGHT over the games between, then closes on Alpha.
+        val toward = if (alpha < tetris) NxButton.LEFT else NxButton.RIGHT
+        while (f.state.selection.value.index != alpha) {
+            assertNotNull(f.state.raPanel.value, "open on ${entries[f.state.selection.value.index].game.shownName}")
+            f.state.onButton(toward); advanceUntilIdle()
+        }
+        assertNull(f.state.raPanel.value)
+    }
+
+    // Signing out drops the token and keeps the name. Not signed in, the panel shows no achievements: the open panel
+    // closes as the selection lands on a game with no details (the panel is not offered for it), and X does not open it.
+    @Test fun signed_out_the_panel_closes_on_a_game_without_details() = runTest {
+        val f = panelFixture()
+        f.state.selectTab(1)
+        val entries = f.state.gamesTab().entries
+        val tetris = entries.indexOfFirst { it.game.shownName == "Tetris" }
+        f.state.select(tetris)
+        f.state.onButton(NxButton.X); advanceUntilIdle()
+        assertIs<RaPanelContent.Game>(f.state.raPanel.value?.content)
+        f.state.settings.raToken = null   // signed out, the name kept
+        f.state.select(if (tetris > 0) tetris - 1 else tetris + 1); advanceUntilIdle()
+        assertNull(f.state.raPanel.value)
+        f.state.select(tetris)
+        f.state.onButton(NxButton.X); advanceUntilIdle()
+        assertNull(f.state.raPanel.value)
+    }
+
+    // On two screens the panel is offered only for a game with a set: the open panel closes as the selection leaves
+    // for a game without one.
+    @Test fun the_dual_panel_closes_on_a_game_without_a_set() = runTest {
+        val f = panelFixture()
+        f.state.onDualMenu(true)
+        f.state.selectTab(1)
+        val entries = f.state.gamesTab().entries
+        val tetris = entries.indexOfFirst { it.game.shownName == "Tetris" }
+        f.state.select(tetris)
+        f.state.onButton(NxButton.X); advanceUntilIdle()
+        assertNotNull(f.state.raPanel.value)
+        f.state.select(if (tetris > 0) tetris - 1 else tetris + 1); advanceUntilIdle()
+        assertNull(f.state.raPanel.value)
+    }
+
+    // On two screens the top screen's achievements follow the same signed-in test: a kept name alone shows none.
+    @Test fun the_top_screen_shows_no_achievements_after_a_sign_out() = runTest {
+        val f = panelFixture()
+        f.state.settings.raToken = null   // signed out, the name kept
+        f.state.onDualMenu(true)
+        f.state.openConsole("GB"); runCurrent()
+        assertNull(topTitles(f.state))
     }
 
     // --- The menu on the second display ---
@@ -7877,8 +8042,9 @@ class AppStateTest {
         assertEquals(RaPanelContent.Unrecognised(MARIO_HASH), g.state.raPanel.value?.content)
     }
 
-    // Signed out there is no panel: no icon or X hint, X and the trophy do nothing, and a game's menu does not offer it.
-    @Test fun signed_out_a_game_list_has_no_achievements_panel() = runTest {
+    // Signed out, a game without details has no panel: no icon or X hint, X and the icon do nothing, and its menu does
+    // not offer it.
+    @Test fun signed_out_a_game_without_details_has_no_panel() = runTest {
         val f = panelFixture(signedIn = false)
         f.state.openConsole("GB")
         assertFalse(f.state.hasAchievements)
@@ -7888,16 +8054,17 @@ class AppStateTest {
         assertNull(f.state.raPanel.value)
         f.state.settings.gameListAchievementsPanel = false   // hidden from the list: still not in the menu signed out
         f.state.onButton(NxButton.MENU); advanceUntilIdle()
-        assertTrue(assertIs<Screen.Games>(f.state.screen.value).menu?.items.orEmpty().none { it.label == "Achievements" })
+        assertTrue(assertIs<Screen.Games>(f.state.screen.value).menu?.items.orEmpty().none { it.kind == ContextKind.ACHIEVEMENTS })
     }
 
-    // Layouts → Layout options and Achievements panel. Hidden, the Layout dropdown does not open from a game list; the panel's icon and hint go, but X still opens it and a game's menu offers it.
+    // Layouts → Layout options and Details panel. Hidden, the Layout dropdown does not open from a game list; the panel's icon and hint go, but X still opens it and a game's menu offers it.
     @Test fun layouts_hide_a_game_lists_layout_options_and_the_panels_icon() = runTest {
         val f = panelFixture()
         val settings = f.state.settings
         f.state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
         val labels = assertIs<Screen.Settings>(f.state.screen.value).rows.map { it.label }
-        assertTrue("Layout options" in labels && "Achievements panel" in labels)
+        assertTrue("Layout options" in labels)
+        assertTrue("Details panel" in labels)
         f.state.selectLayoutsRow(SettingsKind.LAYOUT_OPTIONS); f.state.onButton(NxButton.A)
         assertFalse(settings.gameListLayoutOptions)
         f.state.selectLayoutsRow(SettingsKind.ACHIEVEMENTS_PANEL); f.state.padStep(NxButton.RIGHT)
@@ -8705,6 +8872,26 @@ class AppStateTest {
         assertTrue(assertIs<Screen.Settings>(none.screen.value).rows.none { it.kind == SettingsKind.UNASSIGNED })
     }
 
+    // Home hidden in Layouts: a pin has nowhere to show, so neither a game's menu nor a tool's offers one.
+    @Test fun with_the_home_tab_hidden_no_menu_offers_a_pin() = runTest {
+        fun kindsOn(settings: MemorySettings, open: (AppState) -> Unit): List<ContextKind> {
+            val state = state(settings)
+            state.load()
+            open(state)
+            state.onButton(NxButton.MENU)
+            return menuKinds(state)
+        }
+        val gbList: (AppState) -> Unit = { it.onConsoles(); it.onButton(NxButton.A) }
+        val shown = MemorySettings(ContentRef("Home"))
+        val hidden = { MemorySettings(ContentRef("Home")).apply { showHomeTab = false } }
+        assertTrue(ContextKind.PIN in kindsOn(shown, gbList))
+        val game = kindsOn(hidden()) {}   // Home hidden: the menu opens on the Games tab, a game highlighted
+        assertTrue(game.isNotEmpty() && ContextKind.PIN !in game && ContextKind.UNPIN !in game, "$game")
+        assertTrue(ContextKind.PIN_TOOL in kindsOn(MemorySettings(ContentRef("Home"))) { it.openTools() })
+        val tool = kindsOn(hidden()) { it.openTools() }
+        assertTrue(ContextKind.PIN_TOOL !in tool && ContextKind.UNPIN_TOOL !in tool, "$tool")
+    }
+
     @Test fun pin_writes_shortcuts_and_the_row_appears_unpin_from_the_row_removes_it() = runTest {
         val data = FakeUserData()
         val state = state(MemorySettings(ContentRef("Home")), data = data)
@@ -9150,7 +9337,7 @@ class AppStateTest {
         choose(state, ContextKind.RENAME); assertTrue(state.textEntryOpen)
         state.onButton(NxButton.B); assertFalse(state.textEntryOpen)
         choose(state, ContextKind.ADD_TO_COLLECTION); assertFalse(state.textEntryOpen)   // the collection submenu
-        repeat(2) { state.onButton(NxButton.DOWN) }; state.onButton(NxButton.A)          // New Collection…
+        repeat(2) { state.onButton(NxButton.DOWN) }; state.onButton(NxButton.A)          // New collection…
         assertTrue(state.textEntryOpen)
         state.onButton(NxButton.B); assertFalse(state.textEntryOpen)
     }
@@ -9180,7 +9367,7 @@ class AppStateTest {
         state.select(0); state.onButton(NxButton.A)                      // GB list
         choose(state, ContextKind.ADD_TO_COLLECTION)
         val sub = assertIs<Screen.Games>(state.screen.value).menu!!.sub!!
-        assertEquals(listOf("Racing", "RPGs", "New Collection…"), sub.labels)
+        assertEquals(listOf("Racing", "RPGs", "New collection…"), sub.labels)
         state.onButton(NxButton.DOWN); state.onButton(NxButton.A)        // RPGs
         assertEquals("$mk\n/Roms/Game Boy (GB)/missing.gb\n$tetris\n", src.textAt("Home/Collections/RPGs.txt"))
         assertEquals("Added to RPGs", state.notice.value)
@@ -9189,7 +9376,7 @@ class AppStateTest {
         state.onButton(NxButton.DOWN); state.onButton(NxButton.A)        // RPGs again
         assertEquals("Already in RPGs", state.notice.value)
         choose(state, ContextKind.ADD_TO_COLLECTION)
-        repeat(2) { state.onButton(NxButton.DOWN) }; state.onButton(NxButton.A)   // New Collection…
+        repeat(2) { state.onButton(NxButton.DOWN) }; state.onButton(NxButton.A)   // New collection…
         assertIs<MenuPrompt.NewCollection>(assertIs<Screen.Games>(state.screen.value).menu!!.prompt)
         state.menuDraft("Puzzle"); state.onButton(NxButton.A)
         assertEquals("$tetris\n", src.textAt("Home/Collections/Puzzle.txt"))
@@ -9205,7 +9392,7 @@ class AppStateTest {
         state.onConsoles()
         state.onButton(NxButton.A)
         choose(state, ContextKind.ADD_TO_COLLECTION)
-        assertEquals(listOf("New Collection…"), assertIs<Screen.Games>(state.screen.value).menu!!.sub!!.labels)
+        assertEquals(listOf("New collection…"), assertIs<Screen.Games>(state.screen.value).menu!!.sub!!.labels)
         state.onButton(NxButton.A)
         state.menuDraft("a:b"); state.onButton(NxButton.A)
         assertEquals("Names cannot be empty, start with a dot or contain / \\ : * ? \" < > |", state.error.value)
@@ -9394,7 +9581,7 @@ class AppStateTest {
         state.onConsoles()
         assertEquals(listOf("games", "GB", "GBA", "NDS", "tools"), rowKinds(state))
         state.select(2); state.onButton(NxButton.A)                      // NDS list
-        choose(state, ContextKind.ADD_TO_COLLECTION); state.onButton(NxButton.A)   // New Collection…
+        choose(state, ContextKind.ADD_TO_COLLECTION); state.onButton(NxButton.A)   // New collection…
         state.menuDraft("Puzzle"); state.onButton(NxButton.A)
         assertTrue(state.back())
         assertEquals(listOf("games", "GB", "GBA", "NDS", "collections", "tools"), rowKinds(state))
@@ -9852,7 +10039,7 @@ class AppStateTest {
         state.toggleLayoutMenu()
         assertEquals(0, state.gamesTab().layoutMenu)                         // on the layout in use
         // Open, the tab's keys are the dropdown's: no tab switch, jump, search, menu or panel.
-        for (b in listOf(NxButton.R1, NxButton.L1, NxButton.R2, NxButton.L2, NxButton.LEFT, NxButton.RIGHT, NxButton.START, NxButton.X, NxButton.Y, NxButton.MENU)) {
+        for (b in listOf(NxButton.R1, NxButton.L1, NxButton.R2, NxButton.L2, NxButton.LEFT, NxButton.START, NxButton.X, NxButton.Y, NxButton.MENU)) {
             state.onButton(b)
             val tab = state.gamesTab()
             assertEquals(0, tab.layoutMenu, "$b closed the dropdown")
@@ -9862,7 +10049,11 @@ class AppStateTest {
         assertNull(state.raPanel.value)
         state.swipeTab(1); state.selectTab(2)                                // nor a swipe or a tap on the tab row
         assertEquals(0, state.gamesTab().layoutMenu)
-        repeat(3) { state.onButton(NxButton.DOWN) }
+        state.onButton(NxButton.RIGHT)                                       // the grid's next cell, not the list's page
+        assertEquals(1, state.gamesTab().layoutMenu)
+        assertEquals(at, state.selection.value.index)
+        state.onButton(NxButton.LEFT)
+        state.onButton(NxButton.DOWN)                                        // three wide: the row below
         assertEquals(3, state.gamesTab().layoutMenu)
         state.onButton(NxButton.A)                                           // Carousel, vertical left
         assertNull(state.gamesTab().layoutMenu)
@@ -9893,7 +10084,7 @@ class AppStateTest {
         state.load(); advanceUntilIdle()
         state.selectTab(1)
         state.toggleLayoutMenu()
-        state.onButton(NxButton.DOWN)
+        state.onButton(NxButton.RIGHT)
         val before = state.gamesTab()
         settings.androidConsoleApps = listOf("a/A", "g/G")
         state.onForeground(); advanceUntilIdle()                             // a new Android console: the menu rebuilt
@@ -11130,12 +11321,12 @@ class AppStateTest {
         val groups = listOf(SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB, SettingsSection.LAYOUT_CONSOLES, SettingsSection.LAYOUT_COLLECTIONS, SettingsSection.LAYOUT_TOOLS,
             SettingsSection.LAYOUT_GAME_LISTS, SettingsSection.LAYOUT_TITLE_HINTS, SettingsSection.LAYOUT_SWITCHER)
         val rows = groups.flatMap { g -> state.openLayoutsPage(g) }
-        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Stats", "Layout", "Visible", "Visible", "Layout", "Visible", "Layout", "Visible", "Layout", "List art", "Backdrop art", "Layout options", "Layout", "Page title", "Button hints", "Layout"), rows.map { it.label })
+        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Stats", "Layout", "Visible", "Visible", "Layout", "Visible", "Layout", "Visible", "Layout", "List art", "Backdrop art", "Layout options", "Details panel", "Layout", "Page title", "Button hints", "Layout"), rows.map { it.label })
         val styles = rows.filter { it.kind == SettingsKind.MENU_STYLE }
         assertEquals(listOf(MenuCategory.HOME, MenuCategory.CONSOLES, MenuCategory.COLLECTIONS, MenuCategory.TOOLS), styles.map { it.category })
         assertTrue(styles.all { it.enabled })
         assertEquals(1, rows.count { it.kind == SettingsKind.GAME_LIST_STYLE })
-        assertEquals(listOf("Show", "Show", "Show", "Show", "Show", "Minimal", "Show", "Show", "Grid", "Show", "Minimal", "Show", "Grid", "Screenshot", "3D box art", "Show", "List", "Show", "Show", "Full screen"), rows.map { it.secondary })
+        assertEquals(listOf("Show", "Show", "Show", "Show", "Show", "Minimal", "Show", "Show", "Grid", "Show", "Minimal", "Show", "Grid", "Screenshot", "3D box art", "Show", "Show", "List", "Show", "Show", "Full screen"), rows.map { it.secondary })
     }
 
     @Test fun the_games_tabs_layouts_page_has_only_visible() = runTest {
@@ -11187,7 +11378,7 @@ class AppStateTest {
         assertEquals(listOf("Visible", "Layout", "Orientation", "Background"), state.openLayoutsPage(SettingsSection.LAYOUT_CONSOLES).map { it.label })
         assertEquals(listOf("Visible", "Layout"), state.openLayoutsPage(SettingsSection.LAYOUT_COLLECTIONS).map { it.label })
         assertEquals(listOf("Visible", "Layout"), state.openLayoutsPage(SettingsSection.LAYOUT_TOOLS).map { it.label })
-        assertEquals(listOf("List art", "Backdrop art", "Layout options", "Layout"), state.openLayoutsPage(SettingsSection.LAYOUT_GAME_LISTS).map { it.label })
+        assertEquals(listOf("List art", "Backdrop art", "Layout options", "Details panel", "Layout"), state.openLayoutsPage(SettingsSection.LAYOUT_GAME_LISTS).map { it.label })
         // Layouts' group rows carry each layout: Tools' own default is Grid, Home's and Collections' Minimal; the fixture's game list is List.
         assertEquals(listOf("Minimal", "List", "Carousel", "Minimal", "Grid"), state.openLayoutsPage(SettingsSection.MAIN_MENU).take(5).map { it.secondary })
         state.selectLayoutsRow(SettingsKind.MENU_STYLE, MenuCategory.CONSOLES); state.padStep(NxButton.RIGHT)   // Consoles: Carousel to Minimal, no Backdrop
@@ -11225,10 +11416,10 @@ class AppStateTest {
         }
         val games = state.openLayoutsPage(SettingsSection.LAYOUT_GAME_LISTS)
         assertEquals(
-            listOf(SettingsKind.BACKDROP_ART, SettingsKind.LAYOUT_OPTIONS, SettingsKind.GAME_LIST_STYLE, SettingsKind.GAME_LIST_ORIENTATION),
+            listOf(SettingsKind.BACKDROP_ART, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL, SettingsKind.GAME_LIST_STYLE, SettingsKind.GAME_LIST_ORIENTATION),
             games.map { it.kind },
         )
-        assertEquals(listOf("Backdrop art", "Layout options", "Layout", "Orientation"), games.map { it.label })
+        assertEquals(listOf("Backdrop art", "Layout options", "Details panel", "Layout", "Orientation"), games.map { it.label })
         assertEquals(listOf("Horizontal", "Horizontal"), (consoles + games).filter { it.label == "Orientation" }.map { it.secondary })   // the default
     }
 
@@ -11476,7 +11667,7 @@ class AppStateTest {
         )
         assertEquals(listOf("Visible" to "Show", "Layout" to "Grid"), page(SettingsSection.LAYOUT_TOOLS))
         assertEquals(
-            listOf("Backdrop art" to "3D box art", "Layout options" to "Show", "Layout" to "Backdrop", "Orientation" to "Horizontal"),
+            listOf("Backdrop art" to "3D box art", "Layout options" to "Show", "Details panel" to "Show", "Layout" to "Backdrop", "Orientation" to "Horizontal"),
             page(SettingsSection.LAYOUT_GAME_LISTS),
         )
         assertEquals(
@@ -12913,9 +13104,9 @@ class AppStateTest {
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
         assertEquals("Vertical", rows()[at(SettingsKind.GAME_LIST_ORIENTATION)].secondary)
         state.select(at(SettingsKind.GAME_LIST_STYLE)); state.padStep(NxButton.RIGHT); state.padStep(NxButton.RIGHT)   // Backdrop, then Minimal: the rows go
-        assertEquals(listOf(SettingsKind.BACKDROP_ART, SettingsKind.LAYOUT_OPTIONS, SettingsKind.GAME_LIST_STYLE), rows().map { it.kind })   // Minimal: no List art, no orientation
+        assertEquals(listOf(SettingsKind.BACKDROP_ART, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL, SettingsKind.GAME_LIST_STYLE), rows().map { it.kind })   // Minimal: no List art, no orientation
         state.padStep(NxButton.RIGHT)                                   // List
-        assertEquals(listOf(SettingsKind.LIST_ART, SettingsKind.BACKDROP_ART, SettingsKind.LAYOUT_OPTIONS, SettingsKind.GAME_LIST_STYLE), rows().map { it.kind })
+        assertEquals(listOf(SettingsKind.LIST_ART, SettingsKind.BACKDROP_ART, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL, SettingsKind.GAME_LIST_STYLE), rows().map { it.kind })
         assertEquals(at(SettingsKind.GAME_LIST_STYLE), state.selection.value.index)
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
     }
@@ -13933,7 +14124,7 @@ class AppStateTest {
         launcher.missing = setOf("b/B")                                   // uninstalled since the menu was built
         state.onButton(NxButton.A)
         assertEquals("Could not open Beta", state.notice.value)
-        assertEquals(listOf("All Apps", "Cheats & Patches", "App Settings"), state.screen.value.toolRows().map { it.label })
+        assertEquals(listOf("All Apps", "Cheats & Patches", "NX Settings"), state.screen.value.toolRows().map { it.label })
     }
 
     @Test fun go_home_waits_out_first_setup() = runTest {
@@ -14060,7 +14251,7 @@ class AppStateTest {
         val state = state(settings, launcher = launcher)
         state.load()
         state.openTools()
-        assertEquals(listOf("All Apps", "Cheats & Patches", "App Settings"), state.screen.value.toolRows().map { it.label })
+        assertEquals(listOf("All Apps", "Cheats & Patches", "NX Settings"), state.screen.value.toolRows().map { it.label })
         openToolApps(state)
         val drawer = assertIs<Screen.ToolApps>(state.screen.value)
         assertEquals(AppPick.TOOLS, drawer.pick)
@@ -14082,7 +14273,7 @@ class AppStateTest {
         state.onButton(NxButton.B)                                        // back on the Apps tile
         assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(state.screen.value).category)
         assertEquals(ToolKind.APPS, state.screen.value.toolRows()[state.selection.value.index].kind)
-        assertEquals(listOf("All Apps", "Alpha", "Cheats & Patches", "App Settings"), state.screen.value.toolRows().map { it.label })
+        assertEquals(listOf("All Apps", "Alpha", "Cheats & Patches", "NX Settings"), state.screen.value.toolRows().map { it.label })
     }
 
     // Pin to Home from the drawer pins an app that is not in Tools; it opens from Home and unpins from the drawer again.
@@ -14123,14 +14314,14 @@ class AppStateTest {
         state.onButton(NxButton.B)
         state.select(1); choose(state, ContextKind.REMOVE_FROM_TOOLS); advanceUntilIdle()   // Alpha
         assertEquals(emptyList(), settings.toolApps)
-        assertEquals(listOf("All Apps", "Cheats & Patches", "App Settings"), state.screen.value.toolRows().map { it.label })
+        assertEquals(listOf("All Apps", "Cheats & Patches", "NX Settings"), state.screen.value.toolRows().map { it.label })
     }
 
     @Test fun no_launcher_no_apps_tool() = runTest {
         val state = state(MemorySettings(ContentRef("Home")))
         state.load()
         state.openTools()
-        assertEquals(listOf("Cheats & Patches", "App Settings"), state.screen.value.toolRows().map { it.label })
+        assertEquals(listOf("Cheats & Patches", "NX Settings"), state.screen.value.toolRows().map { it.label })
     }
 
     @Test fun tool_apps_picker_moves_as_a_grid() = runTest {
@@ -14267,15 +14458,15 @@ class AppStateTest {
         assertEquals(listOf(false, false), assertIs<Screen.ToolApps>(state.screen.value).apps.map { it.shown })   // detected games are not Tools apps
     }
 
-    // Added Beta first, then Alpha: they sort by name among the tools, Settings last.
-    @Test fun tool_apps_sort_among_the_tools_by_name_and_launch() = runTest {
+    // Added Beta first, then Alpha: they sort by name after All Apps and before the other tools.
+    @Test fun tool_apps_sort_by_name_before_the_tools_and_launch() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { toolApps = listOf("b/B", "a/A") }
         val launcher = FakeLauncher(listOf(alpha, beta))
         val state = state(settings, launcher = launcher)
         state.load()
         state.openTools()
         val tools = state.screen.value.toolRows()
-        assertEquals(listOf("All Apps", "Alpha", "Beta", "Cheats & Patches", "App Settings"), tools.map { it.label })
+        assertEquals(listOf("All Apps", "Alpha", "Beta", "Cheats & Patches", "NX Settings"), tools.map { it.label })
         assertEquals(ToolRow(ToolKind.APP, "Beta", null, appId = "b/B"), tools[2])
         state.select(2); state.onButton(NxButton.A)
         assertEquals(listOf("b/B"), launcher.launched)
@@ -14286,7 +14477,7 @@ class AppStateTest {
         val state = state(settings, launcher = FakeLauncher(listOf(alpha, beta)).apply { missing = setOf("a/A") })
         state.load()
         state.openTools()
-        assertEquals(listOf("All Apps", "Beta", "Cheats & Patches", "App Settings"), state.screen.value.toolRows().map { it.label })
+        assertEquals(listOf("All Apps", "Beta", "Cheats & Patches", "NX Settings"), state.screen.value.toolRows().map { it.label })
         assertEquals(listOf("a/A", "b/B"), settings.toolApps)
     }
 
@@ -14888,7 +15079,7 @@ class AppStateTest {
         state.load(); advanceUntilIdle()
         assertEquals(listOf("b/B"), state.screen.value.homeRows.filterIsInstance<MainRow.PinnedTool>().map { it.row.appId })
         state.openTools()
-        assertEquals(listOf("All Apps", "Beta", "Cheats & Patches", "App Settings"), state.screen.value.toolRows().map { it.label })
+        assertEquals(listOf("All Apps", "Beta", "Cheats & Patches", "NX Settings"), state.screen.value.toolRows().map { it.label })
         openToolApps(state)
         assertEquals(listOf("b/B"), assertIs<Screen.ToolApps>(state.screen.value).apps.map { it.id })
         state.onButton(NxButton.B)
@@ -14901,7 +15092,7 @@ class AppStateTest {
         state.goHome()
         assertEquals(listOf("a/A", "b/B"), state.screen.value.homeRows.filterIsInstance<MainRow.PinnedTool>().map { it.row.appId })
         state.openTools()
-        assertEquals(listOf("All Apps", "Alpha", "Beta", "Cheats & Patches", "App Settings"), state.screen.value.toolRows().map { it.label })
+        assertEquals(listOf("All Apps", "Alpha", "Beta", "Cheats & Patches", "NX Settings"), state.screen.value.toolRows().map { it.label })
     }
 
     private fun searchSource() = FakeRomsSource(
@@ -15046,7 +15237,7 @@ class AppStateTest {
         assertEquals(0, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // on the layout in use
         state.onButton(NxButton.UP)
         assertEquals(0, assertIs<Screen.Games>(state.screen.value).layoutMenu)
-        repeat(3) { state.onButton(NxButton.DOWN) }
+        state.onButton(NxButton.DOWN)   // three wide: the row below
         assertEquals(3, assertIs<Screen.Games>(state.screen.value).layoutMenu)
         state.onButton(NxButton.A)   // Carousel, vertical left
         assertNull(assertIs<Screen.Games>(state.screen.value).layoutMenu)
@@ -15084,7 +15275,9 @@ class AppStateTest {
         assertEquals(MenuCategory.HOME, assertIs<Screen.Systems>(state.screen.value).category)
         state.openSearch()            // search blocked while dropdown is open
         assertNull(assertIs<Screen.Systems>(state.screen.value).search)
-        state.onButton(NxButton.UP)
+        state.onButton(NxButton.UP)   // one row: UP stays
+        assertEquals(3, assertIs<Screen.Systems>(state.screen.value).layoutMenu)
+        state.onButton(NxButton.LEFT)
         assertEquals(2, assertIs<Screen.Systems>(state.screen.value).layoutMenu)
         state.onButton(NxButton.A)    // Carousel
         assertNull(assertIs<Screen.Systems>(state.screen.value).layoutMenu)
@@ -15099,7 +15292,7 @@ class AppStateTest {
         state.selectTab(consolesIdx)
         state.toggleLayoutMenu()
         assertEquals(2, assertIs<Screen.Systems>(state.screen.value).layoutMenu)   // default Carousel horizontal
-        state.onButton(NxButton.DOWN)
+        state.onButton(NxButton.RIGHT)
         assertEquals(3, assertIs<Screen.Systems>(state.screen.value).layoutMenu)   // Carousel, vertical
         state.onButton(NxButton.A)
         assertEquals(MenuStyle.CAROUSEL, settings.menuStyles[MenuCategory.CONSOLES])
@@ -15352,9 +15545,9 @@ class AppStateTest {
         }
     }
 
-    // Dual: the bottom screen's game list opens the panel as one screen does: the trophy icon, the top screen's tap, X,
-    // the game's menu (Achievements panel Hide); B closes it.
-    @Test fun the_dual_game_list_opens_the_achievements_panel() = runTest {
+    // Dual: the bottom screen's game list opens the panel as one screen does: its trophy icon, the top screen's tap, X,
+    // the game's menu (Details panel Hide); B closes it.
+    @Test fun the_dual_game_list_opens_the_panel() = runTest {
         val f = panelFixture()
         f.state.onDualMenu(true)
         f.state.openConsole("GB")
@@ -15373,6 +15566,20 @@ class AppStateTest {
         f.state.settings.gameListAchievementsPanel = false   // Hide: the game's menu carries Achievements
         f.state.openContextMenu(0)
         assertTrue(assertNotNull(assertIs<Screen.Games>(f.state.screen.value).menu).items.any { it.kind == ContextKind.ACHIEVEMENTS })
+    }
+
+    // Dual, Details panel Hide: a game without a set has no Achievements row, as X opens nothing for it there.
+    @Test fun the_dual_menu_offers_achievements_only_for_a_game_with_a_set() = runTest {
+        val f = raFixture()
+        f.state.settings.raUsername = "me"; f.state.settings.raToken = "t"
+        f.state.onForeground(); advanceUntilIdle()
+        f.state.onDualMenu(true)
+        f.state.settings.gameListAchievementsPanel = false
+        f.state.openConsole("GB")
+        f.state.onButton(NxButton.X); advanceUntilIdle()
+        assertNull(f.state.raPanel.value)
+        f.state.openContextMenu(0)
+        assertTrue(assertNotNull(assertIs<Screen.Games>(f.state.screen.value).menu).items.none { it.kind == ContextKind.ACHIEVEMENTS })
     }
 
     // NX keyboard: every text prompt types through it while the app has its own keyboard (AppDeps.ownKeyboard).

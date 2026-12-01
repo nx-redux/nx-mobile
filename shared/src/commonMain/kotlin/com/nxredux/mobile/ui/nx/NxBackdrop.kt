@@ -71,6 +71,7 @@ import coil3.compose.AsyncImagePainter
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.BoxShown
 import com.nxredux.mobile.ui.GridTile
+import com.nxredux.mobile.ui.isStat
 import com.nxredux.mobile.ui.ownRow
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.backdropBoxShown
@@ -141,7 +142,7 @@ private val SHADOW_BLUR = 8.dp          // the copy's blur (a no-op below Androi
 internal val BOX_SHADOW_REACH = SHADOW_DROP + SHADOW_BLUR * 2
 
 /** The box art's drop shadow layer: [SHADOW_DROP] down, blurred [SHADOW_BLUR] unbounded (nothing clips it), at [SHADOW_ALPHA]. */
-private fun Modifier.boxDropShadow(): Modifier =
+internal fun Modifier.boxDropShadow(): Modifier =
     offset(y = SHADOW_DROP).blur(SHADOW_BLUR, BlurredEdgeTreatment.Unbounded).graphicsLayer { alpha = SHADOW_ALPHA }
 
 /**
@@ -327,14 +328,18 @@ internal fun RowGeometry.grown(s: Float): RowGeometry = copy(itemW = itemW * s, 
 
 /**
  * A game caption's info rows (gameInfoLines' segments), the Backdrop's and the Carousel's ([carouselCaptionRows]) and
- * the vertical stacks', in the handheld's two lines (as the Brick's): the time and the achievement count
- * first, then the next goal on a row of its own; a row without data is left out. Any other segment (a game count) is
- * the first row. Each row is joined and drawn by [infoText]; a next goal too long for the caption wraps onto the room
- * under it ([fitCaptionRows]).
+ * the vertical stacks', in two lines ([statRows]): the achievement count with the next goal, then the play time; a
+ * row without data is left out. Any other segment joins the first row (or is it, with no stats), and one that keeps its
+ * own row ([InfoLine.ownRow]) goes on a row after them. Each row is joined and drawn by
+ * [infoText]; a next goal too long for the caption wraps onto the room under it ([fitCaptionRows]).
  */
 internal fun backdropCaptionRows(lines: List<InfoLine>): List<List<InfoLine>> {
-    val (next, rest) = lines.partition { it.ownRow }
-    return listOf(rest, next).filter { it.isNotEmpty() }
+    val (stats, other) = lines.partition { it.isStat }
+    val rows = statRows(stats).toMutableList()
+    val (own, beside) = other.partition { it.ownRow }
+    if (beside.isNotEmpty()) if (rows.isEmpty()) rows += beside else rows[0] = rows[0] + beside
+    if (own.isNotEmpty()) rows += own
+    return rows
 }
 
 /** The screenshot a Backdrop game list's picture shows: the selected game's [url] while its page is [live]; none (black) on the page sliding out. */
@@ -493,7 +498,7 @@ fun NxBackdrop(
             BackdropRowItem(i, games?.getOrNull(i), if (games == null) tiles.getOrNull(i) else null, at, rowLook, selTop, taps, hasLongPress)
         }
 
-        // The time and the achievements, then the next goal under the name's one line.
+        // The achievements with the next goal, then the time, under the name's one line.
         if (captioned) RowCaption(
             captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, spare, selTop, rowH + capGap, colors.accent,   // the name in the accent
             captionBadge = captionBadge,
@@ -762,7 +767,7 @@ internal fun SlotTile(tile: GridTile, k: Float, slotW: Float, scale: () -> Float
                     val top = underLogoTop(0f, maxHeight.value, logoDrawnHeight(maxWidth.value, maxHeight.value, logoAspect(res)), 8f)
                     // Unbounded: a count wider than a narrow slot keeps its line, centred on the logo.
                     Text(
-                        gamesLabel(count),
+                        tile.countLabel ?: gamesLabel(count),
                         Modifier.align(Alignment.TopCenter).offset { IntOffset(0, top.dp.roundToPx()) }.wrapContentWidth(unbounded = true)
                             .countGrowthLayer(scale),
                         color = colors.listText, maxLines = 1, softWrap = false,

@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
-import com.nxredux.mobile.ui.SETTINGS_ROWS_FADE
-import com.nxredux.mobile.ui.LocalSettingsRowsBottom
+import com.nxredux.mobile.ui.pageContentBottom
 import com.nxredux.mobile.ui.SettingsRowsBlock
 import com.nxredux.mobile.ui.LocalSettingsBlock
 import androidx.compose.foundation.layout.Box
@@ -19,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 
 /**
  * A tool page around an [NxRichList]: the grey title, the list centred below it, fading at an edge more rows scroll in
@@ -50,18 +48,17 @@ fun NxRichListBody(
                 icons != null -> ({ Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { icons() } })
                 else -> null
             }
-            SettingsRowsBlock(block, listOfNotNull(title.takeIf { it.isNotEmpty() }, titleSuffix).joinToString(" "), Modifier.weight(1f), header, listBottom = rows.isNotEmpty()) {   // no rows, no list to end with the inset: the block keeps it
+            SettingsRowsBlock(block, listOfNotNull(title.takeIf { it.isNotEmpty() }, titleSuffix).joinToString(" "), Modifier.weight(1f), header) {
                 if (rows.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val pitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)
                     // Rich rows at their own pitch (1.5 plain rows), as many as there are up to the room; past it the list
-                    // scrolls, the next row peeking under the block's thin fade.
+                    // scrolls, the next row peeking under the fade.
                     val rowPitch = pitch * RICH_ROW_OF_PITCH
-                    val bottom = LocalSettingsRowsBottom.current
-                    val height = minOf(maxHeight, rowPitch * rows.size + bottom)
+                    val height = minOf(maxHeight, rowPitch * rows.size)
                     NxRichList(
                         rows, selectedIndex, onSelect, onOpen,
-                        Modifier.fillMaxWidth().height(height).nxScrollFade(listState, height = SETTINGS_ROWS_FADE, strong = true),
-                        listState = listState, onLongPress = onLongPress, labelSize = nxListLabelSize(pitch), edgeMargin = 1, rowPitch = rowPitch, contentBottom = bottom,
+                        Modifier.fillMaxWidth().height(height).nxScrollFade(listState, strong = true),
+                        listState = listState, onLongPress = onLongPress, labelSize = nxListLabelSize(pitch), edgeMargin = 1, rowPitch = rowPitch,
                     )
                 }
             }
@@ -74,13 +71,12 @@ fun NxRichListBody(
         val label = nxListLabelSize(pitch)
         val inset = nxListInset()
         Column(Modifier.fillMaxSize()) {
-            // The body ends at the hint bar's top edge. Under the title row the list fades where more scrolls in, a
-            // quarter of a plain row clear above the hints, as the main menu's. The rich rows tile the slot whole
-            // (NxRichList sizes them to it), and [NxTitledBody] centres the block by eye between the title and the hints.
+            // The body ends at the hint bar's top edge, the list's end right on it ([pageContentBottom]), the title's
+            // balance given to it ([NxTitledBody]'s toFoot); under the title row the list fades where more scrolls in.
+            // The rich rows tile the slot whole (NxRichList sizes them to it).
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val n = maxOf(2, nxRowCountFor(maxHeight, pitch))
-                val bottomGap = maxHeight / n / 4
-                NxTitledBody(title, Modifier.fillMaxSize(), titleSuffix, trailing = icons) {
+                val bottomGap = pageContentBottom()
+                NxTitledBody(title, Modifier.fillMaxSize(), titleSuffix, trailing = icons, toFoot = true) {
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                             if (rows.isEmpty() && emptyText != null) {
@@ -90,7 +86,7 @@ fun NxRichListBody(
                                 // capsule keeps its padding around it, so its edge lies that padding left of the image.
                                 NxRichList(
                                     rows, selectedIndex, onSelect, onOpen,
-                                    Modifier.fillMaxSize().nxScrollFade(listState, height = RICH_LIST_FADE, strong = true).padding(start = inset - NxRichThumbGap),
+                                    Modifier.fillMaxSize().nxScrollFade(listState, strong = true).padding(start = inset - NxRichThumbGap),
                                     listState = listState, onLongPress = onLongPress, labelSize = label, edgeMargin = 1,
                                 )
                             }
@@ -103,9 +99,6 @@ fun NxRichListBody(
         }
     }
 }
-
-/** The list's edge fade: a short fixed hint that more rows are there, not rows' worth (tall art rows would leave a dark band). */
-private val RICH_LIST_FADE = 24.dp
 
 /** A rich row's height in plain rows. */
 internal const val RICH_ROW_OF_PITCH = 1.5f

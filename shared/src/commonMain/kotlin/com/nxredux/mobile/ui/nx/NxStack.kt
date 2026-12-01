@@ -34,16 +34,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.InfoLine
+import com.nxredux.mobile.ui.isStat
 
 private const val STACK_SLIDE_MS = 300   // the stack's slide and scale, as the horizontal row's
-/** The fade to transparent at the top and bottom of a stack's body ([NxStack]'s edgeFadeHeight). */
-private val STACK_EDGE_FADE = 20.dp
 
 /**
  * A vertical stack (Carousel / Backdrop, orientation Vertical): the horizontal row stood on end ([stackItem] on
@@ -53,7 +51,7 @@ private val STACK_EDGE_FADE = 20.dp
  * and, on release, settles on the item nearest where it would rest ([rowSwipeTarget]), the same as the row's on X.
  * A tap on a neighbour selects it, a tap on the selection opens it ([LocalNxTapOpens]), a long press calls [onLongPress].
  * The body is clipped (a hidden page title's room is part of the body, so the stack runs up into it; the caller centres
- * [g] in the whole body); its top and bottom fade out over [edgeFadeHeight] (the items alone: the picture
+ * [g] in the whole body); its top and bottom fade out over [NX_SCROLL_FADE] (the items alone: the picture
  * behind a Backdrop is the caller's, so it stays whole).
  * [item] draws item i in its slot ([StackGeometry.slotW] × [StackGeometry.slotH]; `distance` is i − the animated
  * position, read at draw time); [overlay] draws over the stack in body coordinates (a count, a caption), inside the clip
@@ -73,7 +71,6 @@ internal fun NxStack(
     marks: Boolean = false,
     reach: ((Int) -> StackReach)? = null,
     sideAlpha: ((distance: Float) -> Float)? = null,
-    edgeFadeHeight: Dp = STACK_EDGE_FADE,
     item: @Composable BoxScope.(i: Int, selected: Boolean, distance: () -> Float) -> Unit,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -92,7 +89,7 @@ internal fun NxStack(
 
     Box(
         modifier.fillMaxSize().clipToBounds()
-            .nxStackEdgeFade(edgeFadeHeight)
+            .nxStackEdgeFade()
             .axisSwipe(
                 vertical = true, key = pos, value = pos, live = dragPos, perDp = -1f / rowSwipeStep(row),
                 lo = 0f, hi = (count - 1).toFloat(), give = 0.5f, ms = STACK_SLIDE_MS,
@@ -159,11 +156,11 @@ private fun StackItem(
     }
 }
 
-/** The vertical stack's edge fade: the content fades to transparent over [fade] at the top and the bottom. */
-internal fun Modifier.nxStackEdgeFade(fade: Dp): Modifier =
+/** The vertical stack's edge fade: the content fades to transparent over [NX_SCROLL_FADE] at the top and the bottom. */
+private fun Modifier.nxStackEdgeFade(): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        val f = fade.toPx().coerceAtMost(size.height / 2)
+        val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.height / 2)
         drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = f), blendMode = BlendMode.DstIn)
         drawRect(
             Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - f, endY = size.height), blendMode = BlendMode.DstIn,
@@ -177,11 +174,14 @@ internal const val STACK_INFO_SHARE = 0.8f
 internal val STACK_CAPTION_GAP = 3.dp
 
 /**
- * A vertical stack's caption info rows: every segment on a row of its own (the time, the trophy count, the next goal).
- * The column beside the stack is narrow, so the time and the count together would cut the count short. A game list's
- * horizontal Carousel uses them too ([carouselCaptionRows]).
+ * A vertical stack's caption info rows: the trophy count with the next goal on a row, the play time on the next
+ * ([statRows]), any other segment on a row of its own. The column beside the stack is narrow, so the time and the count
+ * together would cut the count short. A game list's horizontal Carousel uses them too ([carouselCaptionRows]).
  */
-internal fun stackCaptionRows(lines: List<InfoLine>): List<List<InfoLine>> = lines.map { listOf(it) }
+internal fun stackCaptionRows(lines: List<InfoLine>): List<List<InfoLine>> {
+    val (stats, other) = lines.partition { it.isStat }
+    return statRows(stats) + other.map { listOf(it) }
+}
 
 /**
  * A game-list stack's caption (Backdrop-Vertical, Carousel-Vertical): Backdrop's three lines in the column from
@@ -189,16 +189,15 @@ internal fun stackCaptionRows(lines: List<InfoLine>): List<List<InfoLine>> = lin
  * the caption gap after the stack) or right-aligned (RIGHT, the mirror: it ends the gap before the stack, so it hugs the
  * stack rather than the screen edge), the block vertically centred on the selected item ([StackGeometry.centreY]). The
  * name ([title], [nameSp] SemiBold, up to three balanced lines, then an ellipsis), then
- * the time, the trophy count and "Next: <name>", a row each, at [STACK_INFO_SHARE] of the name's size in grey
+ * the trophy count with "Next: <name>", then the time, a row each, at [STACK_INFO_SHARE] of the name's size in grey
  * ([stackCaptionRows] via [CaptionInfoRows]: a
  * row without data is left out; a next goal too long takes up to two lines, the block growing round its centre), 3 dp
- * apart. [shadow]: Backdrop's text shadow (over a picture). [splitNext] (the portrait family): "Next: <name>"
- * always on its own lines, long or not.
+ * apart. [shadow]: Backdrop's text shadow (over a picture).
  */
 @Composable
 internal fun StackCaption(
     title: String?, info: List<InfoLine>, g: StackGeometry, bodyW: Float, bodyH: Float, shadow: Boolean, nameSp: Float = 18f,
-    splitNext: Boolean = false, alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
+    alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
     badge: String? = null,      // a pill after the name (the game's badge, [com.nxredux.mobile.library.GameEntry.badge])
 ) {
     if (title == null) return
@@ -224,7 +223,7 @@ internal fun StackCaption(
         // the selected game's name in the accent
         Text(badged.text, color = colors.accent, maxLines = 3, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
         // The centred block may grow: "Next: <name>" may take its two lines whatever the body's room.
-        CaptionInfoRows(stackCaptionRows(info), infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp, alwaysSplitNext = splitNext)
+        CaptionInfoRows(stackCaptionRows(info), infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp)
     }
 }
 

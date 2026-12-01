@@ -213,6 +213,9 @@ internal const val GRID_SKIN_MIN_SHAPE = 0.75f
 /** Every Grid's fixed room over the tab row (or the page's bottom), dp, on any screen: the tabs stand apart from the tiles. */
 internal const val GRID_TAB_GAP = 15f
 
+/** How far over the box's bottom a Grid's rows end: [GRID_TAB_GAP] less the last row's own [gap] (the ring's room). */
+internal fun gridBandUnder(gap: Float): Float = GRID_TAB_GAP - gap
+
 /** The fewest rows a Grid shows with the pad under it upright ([gridMatched]'s fixed-height tiles). */
 internal const val GRID_PAD_MIN_ROWS = 2
 

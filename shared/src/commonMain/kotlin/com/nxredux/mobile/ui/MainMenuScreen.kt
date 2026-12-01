@@ -39,6 +39,8 @@ import com.nxredux.mobile.ui.nx.NxTopIcons
 import com.nxredux.mobile.ui.nx.nxListTopCut
 import com.nxredux.mobile.ui.nx.rememberNxListTopCut
 import com.nxredux.mobile.ui.nx.launcherTopActions
+import com.nxredux.mobile.ui.nx.TopIconAction
+import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.LocalFooterMode
@@ -64,6 +66,8 @@ import com.nxredux.mobile.ui.nx.LocalNxTapOpens
 import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.inPadOrder
+import com.nxredux.mobile.ui.nx.NxPriorityHints
+import com.nxredux.mobile.ui.nx.hintBarShowsHints
 import com.nxredux.mobile.ui.nx.MenuTabRow
 import com.nxredux.mobile.ui.nx.MenuTitleRow
 import com.nxredux.mobile.ui.nx.NX_TOP_BAND_REACH
@@ -120,6 +124,7 @@ fun MainMenuScreen(
     dual: Boolean = false,                // the menu is on two screens: the top one shows a console's or collection's name and count
     onLayout: (() -> Unit)? = null,       // the Layout icon (touchscreens), opening this tab's layout dropdown
     layoutOpen: Boolean = false,          // the dropdown is open: its icon lit
+    layoutGlyph: LayoutGlyphSpec? = null, // the tab's layout in use, drawn as the Layout icon
 ) {
     val rows = screen.rows
     val home = screen.category == MenuCategory.HOME   // the Home tab: [HomeListScreen], [HomeScreen] (Grid), [HomeCarouselScreen] or [HomeMinimalScreen] by its own style
@@ -156,7 +161,11 @@ fun MainMenuScreen(
         // still get the band: here, behind a List's rows as the tab row's is, so its reach never dims the first row; over
         // the other styles' pages (below).
         val layoutIcon = onLayout.takeIf { LocalHasTouchscreen.current }
-        val topIcons = if (chrome.tabRow) emptyList() else launcherTopActions(onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen)
+        val touchscreen = LocalHasTouchscreen.current
+        // Without a touchscreen only the Kids Parent icon draws: a play window has no other way to the PIN.
+        val topIcons = if (chrome.tabRow) emptyList()
+            else if (touchscreen) launcherTopActions(onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph)
+            else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
         val iconsWidth = topIcons.size * MENU_TAB_ROW_HEIGHT.value
         val topCut = rememberNxListTopCut()
         val iconBand = topIcons.isNotEmpty() && !(home && style != MenuStyle.LIST)
@@ -206,6 +215,7 @@ fun MainMenuScreen(
                         MenuStyle.LIST -> HomeListScreen(
                             rows, selection, homeView.strip, onSelect, onOpen, onLongPress, onHint,
                             Modifier.weight(1f), tabMenu = tabMenu, iconsRoom = topRoom.pad, iconsWidth = iconsWidth,
+                            bottomRows = mainMenuListBottomRows(shown.tabRow),
                         )
                         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
                             val carousel = @Composable { m: Modifier ->
@@ -265,7 +275,7 @@ fun MainMenuScreen(
                                     val titleWidth = (maxWidth - inset.start - inset.end).value - iconsWidth
                                     Box(Modifier.fillMaxSize().pageFixed()) {
                                         GridTitleLines(
-                                            title.first, title.second, inset.start.value, header.stripTop, titleWidth,
+                                            title.name, title.count, title.label, inset.start.value, header.stripTop, titleWidth,
                                             homeStripLineH(whole), homeStripPitch(whole),
                                         )
                                     }
@@ -322,11 +332,11 @@ fun MainMenuScreen(
                             }
                         }
                         // As List Home's ([MainListBody]): the names on the page inset, the list under the icon row and on
-                        // the tab row, the selection free until the third row from an edge.
+                        // the tab row, the selection free until the second row from an edge.
                         MainListBody(
                             listRows, selection, topRoom.pad,
                             onSelect, onOpen, onLongPress, Modifier.weight(1f),
-                            bottomRows = if (shown.tabRow) 0f else MENU_LIST_BOTTOM_ROWS,   // the tab row hidden: half a row off the bottom edge
+                            bottomRows = mainMenuListBottomRows(shown.tabRow),   // the tab row hidden: half a row off the bottom edge
                         )
                     }
                 }
@@ -335,9 +345,9 @@ fun MainMenuScreen(
             // The tabs at the bottom, in the hint bar's place: the selected word lit, no underline. A long press offers the
             // hidden tabs. One tab or a pushed tab: its title stands there instead.
             if (shown.tabRow) {
-                val hasTopIcons = LocalHasTouchscreen.current && topIcons.isNotEmpty()
+                val hasTopIcons = topIconsCoverHints(touchscreen, topIcons)
                 MenuBottomRow(
-                    labels, screen.tab, onTab, title, onTabMenu, onHint, showHints = shown.buttonHints && !shown.noBar,
+                    labels, screen.tab, onTab, title, onTabMenu, onHint, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen),
                     modifier = Modifier.onSizeChanged { tabRowPx.intValue = it.height },
                 ) {
                     // Contextual actions for the highlighted row first; Recent and Search only without touchscreen top icons.
@@ -375,30 +385,40 @@ fun MainMenuScreen(
  * The main menu's bottom row, in the hint bar's place: the tabs ([labels], [selected] lit, no underline; a long press
  * [onTabMenu]), or the [title] standing there instead (one tab, a pushed tab). Still while the page slides between tabs;
  * it changes when a swipe commits ([pageFixed]). Its words on the page inset in every layout, as the names and tiles
- * ([nxPageInset]). Its top [TAB_ROW_PULL] is given to the page above ([pullUp]): the words stay put, every layout's
- * content ends that much nearer them. With Button hints on and buttons to press ([showHints]: the chrome in effect's, not
- * the body's), a few of [hints] at the row's right (the main menu has no bar): one upright, two sideways, and only as
- * many as the words leave room for. The main menu's own and the Games tab's ([GameListScreen]'s tabRow).
+ * ([nxPageInset]). It takes [MENU_BOTTOM_ROW_ROOM] from the page above ([bottomRowRoom]): the words stay put, every
+ * layout's content ends that much nearer them. With Button hints on and buttons to press ([showHints]: the chrome in effect's, not
+ * the body's, and no prompt typing on the page: [menuRowHintsShown]), a few of [hints] at the row's right (the main menu has no bar): one upright, two sideways, and only as
+ * many as the words leave room for. The main menu's own and the Games tab's ([GameListScreen]'s tabRow). The Games tab
+ * ([gamesTab]) offers its list's hints by priority instead ([gamesTabHintCandidates]): up to three, as many as fit.
  */
 @Composable
 internal fun MenuBottomRow(
     labels: List<String>, selected: Int, onTab: (Int) -> Unit, title: String?, onTabMenu: (() -> Unit)?, onHint: ((NxButton) -> Unit)?,
-    showHints: Boolean, modifier: Modifier = Modifier, hints: @Composable () -> List<Hint> = { emptyList() },
+    showHints: Boolean, modifier: Modifier = Modifier, gamesTab: Boolean = false, hints: @Composable () -> List<Hint> = { emptyList() },
 ) {
     val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
-    Box(Modifier.pullUp(TAB_ROW_PULL).pageFixed().then(modifier)) {
+    Box(Modifier.bottomRowRoom(MENU_BOTTOM_ROW_ROOM).pageFixed().then(modifier)) {
         val barHints = if (!showHints) null else {
             val all = hints()
             val portrait = LocalPortrait.current
-            remember(all, portrait) { all.take(if (portrait) 1 else 2).inPadOrder() }
+            remember(all, portrait, gamesTab) { if (gamesTab) gamesTabHintCandidates(all) else all.take(if (portrait) 1 else 2).inPadOrder() }
         }
         if (title == null) MenuTabRow(
             labels, selected, onTab, onLongPress = onTabMenu, underline = false, labelSize = nxHintLabelSize(),   // a hint's size, as the game lists' bar in its place
-            hints = barHints?.let { h -> { room -> NxFittedHints(h, room, onHint) } },
+            hints = barHints?.let { h -> { room -> if (gamesTab) NxPriorityHints(h, room, onHint) else NxFittedHints(h, room, onHint) } },
         )
         else MenuTitleRow(title, modifier = longPress, textStart = nxPageInset().start)
     }
 }
+
+/**
+ * Whether the main menu's bottom row ([MenuBottomRow]) shows hints on [page]: Button hints on ([buttonHints]), a bar's
+ * buttons to press (not [noBar]), and no typed prompt open on the page ([textEntryOpen]: a search, a rename), whose
+ * keyboard docks right under the row; the tab words stay either way. Read from the page's own screen, so the row
+ * follows the prompt in the same recomposition that draws it.
+ */
+internal fun menuRowHintsShown(buttonHints: Boolean, noBar: Boolean, page: Screen): Boolean =
+    buttonHints && !noBar && hintBarShowsHints(typing = textEntryOpen(page), always = false)
 
 /** [ground] from clear at the top to solid at the bottom on a smoothstep (zero slope at both ends): List Home's art fade. */
 internal fun smoothFadeStops(ground: Color): Array<Pair<Float, Color>> = Array(SMOOTH_FADE_STOPS) { i ->
@@ -410,6 +430,9 @@ private const val SMOOTH_FADE_STOPS = 20
 
 /** The room a main menu tab's List keeps under its last row while the tab row is hidden, in row pitches (as List Home's). */
 internal const val MENU_LIST_BOTTOM_ROWS = 0.5f
+
+/** The room a main menu List (Home's or another tab's) keeps under its last row, in row pitches: none over the [tabRow]. */
+internal fun mainMenuListBottomRows(tabRow: Boolean): Float = if (tabRow) 0f else MENU_LIST_BOTTOM_ROWS
 
 /**
  * How far a main menu Carousel's row moves down so it centres on its page ([pageHeightPx]) rather than its body
@@ -485,6 +508,12 @@ internal fun mainRowHasMenu(row: MainRow?, category: MenuCategory?): Boolean = w
 }
 
 /**
+ * Whether the top icons already offer Recent and Search, so the bottom row leaves their hints out: only a touchscreen's
+ * do. Without one the Kids Parent icon can stand there alone.
+ */
+internal fun topIconsCoverHints(touchscreen: Boolean, topIcons: List<TopIconAction>): Boolean = touchscreen && topIcons.isNotEmpty()
+
+/**
  * The main menu's bottom-row hints beside the tabs: contextual actions for the highlighted [row] first (Options when
  * the row or hidden tabs open a menu, Netplay on a Home netplay game), falling back to Recent and Search only when
  * touchscreen top icons aren't already showing them ([hasTopIcons] false).
@@ -520,6 +549,9 @@ private const val GRID_TITLE_LINES = 2
 
 /** How much of the bottom tab row's empty top the page above takes: the gap over the tab words, less this. */
 private val TAB_ROW_PULL = 8.dp
+
+/** The room the main menu's bottom row ([MenuBottomRow]) takes from the page above: the row less [TAB_ROW_PULL]. */
+internal val MENU_BOTTOM_ROW_ROOM: Dp = MENU_TAB_ROW_HEIGHT - TAB_ROW_PULL
 
 /** Floats over the main menu while there are actions on the apps on the two screens: a tap opens them. */
 @Composable

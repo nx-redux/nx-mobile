@@ -1,5 +1,71 @@
 # TODO list
 
+## Menu polish pass: device checks owed
+
+Passed on the Nova (one screen, 2026-12-01): the options menu's group names in one column (7 and 8 items) and two
+(9, the right column starting a group), nothing scrolling; the Details panel opening on Details, its screenshot with
+the 3D box on the corner, the facts beside it, both tabs' gutters, L1 / R1 in the tab row; the game list header
+("0 of 27 · Next: Midway", "Today, 18s total" under it); the Games tab's hints (Options, Netplay, Details) and none
+under the Search keyboard; Home's Grid ending level with the Games Grid; the Title and hints pictures in Settings.
+
+- [ ] Options menu long enough to scroll (the fade, the selection clear of it, a column keeping its place when the
+  selection leaves it); the pill wrapping round past the first group's name; a 360 dp-high phone; "This list" on a
+  recent and in a collection; the pad stepping past the names.
+- [ ] Options menu on an Android game and a tool.
+- [ ] Netplay sheet on a DS, 3DS and PSP game: the Local Wireless note under the name, two lines, on both
+  Connection tabs; none on other consoles; a 360 dp-high phone with Wi-Fi off (the card may scroll a little).
+- [ ] "Pin to Home" / "Unpin from Home" on a game, a tool and an app; none of them with the Home tab hidden
+  (Layouts → Home → Visible off).
+- [ ] Emulator from the Games tab, a search and a collection (a Game Boy Advance game): the list stays on the game,
+  no flicker, the choice holds after a restart; the eleven-row collection menu at a large Text size.
+- [ ] Details panel: a game with a wheel only, with a screenshot only, with no screenshot; a large Text size (the
+  facts wrapping beside the box); scrolling the Details tab; the box and wheel after a rotation or an unfold.
+- [ ] Details panel after a real sign-out: no Achievements tab, prompt or error; a game with details shows them
+  alone; with the panel open, stepping through games not visited yet keeps it open on those with details and closes
+  on one without; no achievement count or "Next:" in the captions.
+- [ ] Details panel: a game with neither (no panel); an Android game (no icon, hint or X).
+- [ ] Known: signed out, the X hint and the info icon come a moment after each newly highlighted game (its stored
+  details are read after the highlight lands), and X does nothing until then.
+- [ ] Known: the Games tab's hints draw one frame after the row (their room is measured first).
+- [ ] Known: signed out, X on the DS / 3DS Download Play row opens the Details panel and it closes at once.
+- [ ] Two screens, an empty DS or 3DS console: the top screen's stats line (may read "1 game").
+- [ ] Game list header signed out, in a list where only some games have details: the list stays put.
+- [ ] An empty DS or 3DS console (no games of its own): "DS Download Play" / "3DS Download Play" in the Grid's title
+  and under the Carousel's logo.
+- [ ] In-game menu on a short glass (a 3DS top screen under a skin): the selected word clear of the fade; a long
+  option description fading where it scrolls.
+- [ ] Details panel, two screens: achievements only, "X Achievements", no row in the menu for a game without a set.
+- [ ] Details panel's tab row: L / R badges under a pad skin with no controller; nothing on touch alone; a phone
+  upright and the Fold's cover screen, where the panel stays under 360 dp.
+- [ ] Games tab hints at a large Text size, upright and with long tab words (fewer than three); Jump taking a free
+  slot; Search on Home, Tools and a console's list, and Rename, with Button hints on.
+- [ ] Play time in narrow captions: the vertical Carousel and a Grid tile cut "…, 17m 43s total" short.
+- [ ] Game stats in Backdrop and the vertical layouts with a long next goal; the Game Switcher's row in portrait.
+- [ ] Home Grid: a tap centring its row; the taller tiles on a phone upright; the last row's ring unclipped.
+- [ ] Scroll fades (20 dp) in Settings, the in-game options and the side panels; rows of different heights.
+- [ ] Settings pages and the tools with Button hints hidden (no bar, no row kept for it); Device Sync and the
+  RetroAchievements download page then show no key cues: keep, or always show theirs?
+- [ ] Game list title: a long console name beside the place; the Minimal title lands before the place shows.
+- [ ] Tools' right sides and one-pane pages end right on the hint bar's row (16 dp up with hints hidden): Settings and
+  Emulation rows, a Layouts group's picture, RetroAchievements' lists, profile and settings, Game Tracker's list and
+  sessions, Artwork's pages; scrolled to the end the last row whole, mid-list a part row under the fade; no line
+  between the columns of RetroAchievements and Game Tracker.
+- [ ] Word blocks sit right on the hint bar's row (no gap) with hints shown and 16 dp up with them hidden: Settings and
+  Artwork wide and narrow, RetroAchievements beside the profile, as the dimmed pane beside a level and one pane, Cheats
+  & Patches, Device Sync (its message pages' last line on the row); under a pad skin; a short screen where they scroll.
+- [ ] Tools pages, right side and one pane: lists and rows end right on the hint bar's row (16 dp up with hints
+  hidden): RetroAchievements consoles / games / settings and the profile, Game Tracker, Settings sections, Artwork;
+  the first row under a title in its old place; DOWN to the last row and a fling end the same, no fade over it; no
+  line between the columns; the file picker and the first-run pages unchanged.
+- [ ] Settings narrow form; the narrow Layouts group and Android games picker still fill their height.
+- [ ] Minimal: a cut title slides when selected, its tag still shown; no jump as the slide starts; its edges at the
+  standard fade.
+- [ ] Layout menu by d-pad; Home (four); the vertical glyphs' size on a phone.
+- [ ] No touchscreen (TV build): no top-right icons, the Kids Parent icon kept, Recent and Search hints shown.
+- [ ] Layouts pictures: Collections (five) and Consoles with a background picture (three) still show the older look.
+- [ ] Docs (nx-redux-docs): App Settings → NX Settings, the options menu's labels and group names, the layout menu
+  and switcher screenshots, the Details panel, "Today, 3h 16m total", the Games tab's hints.
+
 ## GameCube / Wii Patches tab: device checks owed
 
 Passed on the Nova (Super Mario Sunshine, Kirby's Return to Dream Land): the core's list, the Patches tab with the

@@ -54,6 +54,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -104,7 +105,7 @@ private const val MOST_PLAYED = "Most played"
  * The Home tab in its Grid layout (List and Carousel Home are [HomeListScreen] and [HomeCarouselScreen]), for a body
  * between the tab row and the hint bar: the stats strip ([HomeStripLines]) over the top section (Continue or Pick a game,
  * the inline games) over the row games, pinned tools and shelves, every tile on its [homeBoard] rect. The page
- * scrolls to keep the selected row tile in view ([homeScrollTo], eased 0.32 s), and sits at the top while the top
+ * scrolls to keep the selected row tile's row in its middle ([homeScrollTo], eased 0.32 s), and sits at the top while the top
  * section is selected. With the tab row hidden the body starts at the screen's top and the strip moves into a header
  * there ([homeStatsHeader]).
  *
@@ -141,10 +142,9 @@ internal fun HomeScreen(
         // the body under it, laid out as under a tab row with the strip hidden.
         val header = homeStatsHeader(whole, homeStripLines(view.strip))
         // Laid out above the fixed gap over the tab row ([GRID_TAB_GAP]): the board, Continue's card included, ends there,
-        // where a Grid tab's last row does. The board keeps its own [HOME_PAGE_MARGIN] under its top section, so its frame
-        // reaches that much past the gap and the margin lands on it.
-        val frame = (header?.body ?: whole).let { it.copy(h = it.h - GRID_TAB_GAP + HOME_PAGE_MARGIN) }
-        val h = frame.h - HOME_PAGE_MARGIN   // the page shows down to the fixed gap over the tab row
+        // where a Grid tab's last row does ([homeBoardFrame]); the page shows in the band a Grid tab's rows do ([homeBandH]).
+        val frame = homeBoardFrame(header?.body ?: whole)
+        val h = homeBandH(frame)
         // Again for each new [onLayout]: it takes a frame only for the screen showing, and one sent while the screen is
         // swapped for another (unfolding) is dropped; the new screen's reporter sends it once more.
         LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
@@ -175,7 +175,7 @@ internal fun HomeScreen(
         }
 
         // The scroll: an offset only (read in the layers below, so a frame of it redraws, not recomposes). A new
-        // selection eases it as little as keeps the selected tile in view ([homeBoardTile]),
+        // selection eases it to the selected tile's row in the middle ([homeBoardTile]),
         // from where it is (a drag included); a new board snaps; a rows swap on the same board (stats, recents) keeps
         // it ([homeScrollStep]).
         val tiles = b.rowGames + b.toolTiles.size + b.shelfTiles.size   // the row tiles the board has rects for: pins, tools, then shelves
@@ -210,7 +210,7 @@ internal fun HomeScreen(
         }
 
         fun Modifier.at(r: HomeRect): Modifier = offset(r.x.dp, r.y.dp).size(r.w.dp, r.h.dp)
-        Box(Modifier.padding(top = (header?.height ?: 0f).dp, bottom = GRID_TAB_GAP.dp).fillMaxSize().clipToBounds().then(drag)) {
+        Box(Modifier.padding(top = (header?.height ?: 0f).dp, bottom = HOME_BAND_UNDER.dp).fillMaxSize().clipToBounds().then(drag)) {
             // The page moves with the scroll, the strip with it; a drag that starts on a tile scrolls too.
             if (known) Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.dp.toPx() }) {
                 // None while Home stats is off (the board's lines 0, its room the top section's).
@@ -264,26 +264,27 @@ internal fun HomeScreen(
             }
         }
 
-        // While more is below, the page fades to the ground over its bottom [HOME_BOTTOM_FADE], over the fixed gap above the
-        // tab row ([GRID_TAB_GAP]): no tile ends on a hard edge. At the end, none: the last row shows whole. Where Continue
-        // reaches into that strip at rest (landscape, or upright with the pad: its caption is there), only once scrolled.
+        // While more is below, the page fades to the ground over its bottom [NX_SCROLL_FADE], at the band's bottom
+        // ([HOME_BAND_UNDER] over the tab row, as a Grid tab's): no tile ends on a hard edge. At the end, none: the last
+        // row shows whole. Where Continue reaches into that strip at rest (landscape, or upright with the pad: its caption
+        // is there), only once scrolled.
         val contBottom = b.top.firstOrNull { it.kind == HomeTopKind.CONTINUE }?.rect?.let { it.y + it.h } ?: 0f
-        val coversContinue = contBottom > h - HOME_BOTTOM_FADE.value
+        val coversContinue = contBottom > h - NX_SCROLL_FADE.value
         val moreBelow by remember(scroll, coversContinue) { derivedStateOf { scroll.value < maxScroll - 0.5f && (!coversContinue || scrolled) } }
         val below = remember(layoutKey) { Animatable(if (moreBelow) 1f else 0f) }
         LaunchedEffect(below, moreBelow) { below.animateTo(if (moreBelow) 1f else 0f, tween(SCROLL_MS, easing = NxMenuEasing)) }
         Box(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = GRID_TAB_GAP.dp).fillMaxWidth().height(HOME_BOTTOM_FADE)
+            Modifier.align(Alignment.BottomCenter).padding(bottom = HOME_BAND_UNDER.dp).fillMaxWidth().height(NX_SCROLL_FADE)
                 .graphicsLayer { alpha = below.value }.background(Brush.verticalGradient(*smoothFadeStops(colors.background))),
         )
         // The tab row's eased top band, continued over the body's top, only while the page is scrolled (at rest it
         // would grey the top of a white-filled card: Continue's, Pick a game's). No tab row, the header's the same way.
         val band = remember(layoutKey) { Animatable(if (scrolled) 1f else 0f) }
         LaunchedEffect(band, scrolled) { band.animateTo(if (scrolled) 1f else 0f, tween(SCROLL_MS, easing = NxMenuEasing)) }
-        // Scrolled, the page fades in from the ground over [HOME_BOTTOM_FADE] under its top (the stats), as it fades out
+        // Scrolled, the page fades in from the ground over [NX_SCROLL_FADE] under its top (the stats), as it fades out
         // at the bottom: more is above.
         Box(
-            Modifier.offset(y = (header?.height ?: 0f).dp).fillMaxWidth().height(HOME_BOTTOM_FADE).graphicsLayer { alpha = band.value }
+            Modifier.offset(y = (header?.height ?: 0f).dp).fillMaxWidth().height(NX_SCROLL_FADE).graphicsLayer { alpha = band.value }
                 .background(Brush.verticalGradient(*smoothFadeStops(colors.background).map { (y, c) -> (1f - y) to c }.reversed().toTypedArray())),
         )
         if (tabRow) {
@@ -467,15 +468,16 @@ internal fun HomeStripLines(strip: HomeStrip, lines: Int, gutter: Float, top: Fl
 /**
  * A main menu Grid's title in Home's stats header ([HomeStripLines]' places and type): the selected console's or
  * collection's [name] on the first line, its game [count] on the second as Home's "5 achievements" (the number bright,
- * the word grey); the count's line empty while unknown.
+ * the word grey), or the [label] standing in its place, grey; the count's line empty while unknown.
  */
 @Composable
-internal fun GridTitleLines(name: String, count: Int?, gutter: Float, top: Float, width: Float, lh: Float, pitch: Float) {
+internal fun GridTitleLines(name: String, count: Int?, label: String?, gutter: Float, top: Float, width: Float, lh: Float, pitch: Float) {
     val colors = LocalNxColors.current
     val line = Modifier.fillMaxWidth().height(lh.dp)
     Box(Modifier.offset(gutter.dp, top.dp).width(width.coerceAtLeast(0f).dp)) {
         Row(line, Arrangement.Start, Alignment.CenterVertically) { StripText(name, colors.listText) }
-        if (count != null) Row(line.offset(y = pitch.dp), Arrangement.Start, Alignment.CenterVertically) {
+        if (label != null) Row(line.offset(y = pitch.dp), Arrangement.Start, Alignment.CenterVertically) { StripText(label, colors.hint) }
+        else if (count != null) Row(line.offset(y = pitch.dp), Arrangement.Start, Alignment.CenterVertically) {
             StripText("$count", colors.listText); StripText(gamesWord(count), colors.hint)
         }
     }
@@ -609,28 +611,32 @@ private const val HOME_CARD_INFO_LINE = 14f
 
 /**
  * A Home card's badge, top-left ("Continue", and a shelf game's reason, New or Not started; as the handheld's `drawContinueBadge`):
- * black at [HOME_BADGE_ALPHA] in a round pill, the word in the ink at 12 sp on a 16 sp line ([pinned]: never font-scaled),
- * padded 3 x 9 dp, its corner [inset] dp in from the card's. Not [lit] (an unselected Grid Home tile): dimmed with its tile.
+ * a solid round pill ([homeBadgeFill]), the word in the ink at 12 sp on a 16 sp line ([pinned]: never font-scaled),
+ * padded 3 x 9 dp, its corner [inset] dp in from the card's. Not [lit] (an unselected Grid Home tile): its word dimmed
+ * with its tile, the pill still solid so the art never shows through it.
  */
 @Composable
 internal fun HomeBadge(text: String, portrait: Boolean, modifier: Modifier = Modifier, lit: Boolean = true) {
     val inset = if (portrait) 8.dp else 10.dp   // three quarters of Continue's caption inset (10.2 / 13.6 dp)
     val litness = nxLitness(lit)   // Grid Home: an unselected tile's badge dims with it ([nxDimBadge])
+    val colors = LocalNxColors.current
+    val fill = homeBadgeFill(colors.background)
     Box(
-        modifier.padding(start = inset, top = inset).graphicsLayer { alpha = nxDimBadge(litness()) }
-            .background(Color.Black.copy(alpha = HOME_BADGE_ALPHA), RoundedCornerShape(50))   // role: a Home badge's pill, the handheld's black
-            .padding(horizontal = 9.dp, vertical = 3.dp),
+        modifier.padding(start = inset, top = inset).background(fill, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 3.dp),
     ) {
         val pin = LocalDensity.current.fontScale   // pinned: the sizes divided by the font scale draw at 12 and 16
-        HomeText(text, LocalNxColors.current.listText, 12f / pin, 16f / pin, maxLines = 1)
+        Box(Modifier.graphicsLayer { alpha = nxDimBadge(litness()) }) { HomeText(text, colors.listText, 12f / pin, 16f / pin, maxLines = 1) }
     }
 }
 
+/**
+ * A Home badge's pill: the handheld's translucent black ([HOME_BADGE_ALPHA]) laid on [ground], opaque, so over a picture
+ * it looks as it does on the plain ground and its word reads whatever the art.
+ */
+internal fun homeBadgeFill(ground: Color): Color = Color.Black.copy(alpha = HOME_BADGE_ALPHA).compositeOver(ground)   // role: a Home badge's pill, the handheld's black
+
 /** Grid Home's hero name over the tiles' names, sp. */
 internal const val HOME_HERO_NAME_PLUS = 4f
-
-/** Grid Home's bottom fade while more is below, and its top fade while the page is scrolled. */
-private val HOME_BOTTOM_FADE = 48.dp
 
 /** A [HomeBadge]'s black, as the handheld's (158 of 255). */
 private const val HOME_BADGE_ALPHA = 0.62f

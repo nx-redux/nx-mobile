@@ -51,7 +51,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -94,7 +98,8 @@ internal const val NX_MENU_GLIDE_MS = 240
  * [TAB_PLATE_Y] round it) in place of the underline. [onLongPress]: a long press anywhere on the row opens the
  * hidden-tab menu. [underline] false: no pill under the current word (the main menu's bottom tabs; the lit word alone
  * marks it). [trailing]: drawn at the row's right end (the touch-only Recent and Search icons,
- * [launcherTopActions]); the words keep the rest of the row.
+ * [launcherTopActions]); the words keep the rest of the row. [notes]: a word's count after it ("0 of 72"), in the hint
+ * grey while its tab is current, else dim with its word.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -104,6 +109,7 @@ fun MenuTabRow(
     labelSize: TextUnit = NxTextSizes.pageTitle.pinned() * nxTextScale(),   // the words' size: the page title's, or (the bottom tabs) a hint's
     hints: (@Composable (room: Dp) -> Unit)? = null,   // at the row's right end, given the room the words leave ([TAB_HINTS_GAP] clear of them)
     gutter: Dp? = null,   // the first word's inset and the row's end, in place of the page's (a panel's own gutter)
+    notes: List<String?> = emptyList(),
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
@@ -132,7 +138,7 @@ fun MenuTabRow(
         if (view <= 0) return@LaunchedEffect
         val inset = with(density) { TAB_PLATE_X.roundToPx() }   // the words sit this far into the scrolled box
         // Focused, the capsule reaches [TAB_PLATE_X] past the word: the fade's margin grows by that, so it stays clear too.
-        val margin = with(density) { TAB_EDGE_FADE.roundToPx() } + if (focused) inset else 0
+        val margin = with(density) { NX_SCROLL_FADE.roundToPx() } + if (focused) inset else 0
         val to = tabScrollTarget(tx + inset, tw, scroll.value, view, scroll.maxValue, margin) ?: return@LaunchedEffect
         scroll.animateScrollTo(to, tween(NX_MENU_GLIDE_MS, easing = NxMenuEasing))
     }
@@ -167,8 +173,14 @@ fun MenuTabRow(
                         tween(NX_MENU_GLIDE_MS, easing = NxMenuEasing),
                         label = "tabColor",
                     )
+                    val note = notes.getOrNull(i)
                     Text(
-                        label, color = tabColor,
+                        if (note == null) AnnotatedString(label) else buildAnnotatedString {
+                            append(label)
+                            append("\u2002")
+                            if (i == selected && !lit) withStyle(SpanStyle(color = colors.hint)) { append(note) } else append(note)
+                        },
+                        color = tabColor,
                         fontFamily = LocalNxFont.current, fontSize = labelSize, maxLines = 1,
                         style = if (shadow == null || lit) LocalTextStyle.current else LocalTextStyle.current.copy(shadow = shadow),
                         // role: an unselected word over art, brighter than inkDim; the alpha fades its shadow with it
@@ -211,17 +223,21 @@ fun MenuTabRow(
 @Composable
 fun MenuTitleRow(
     title: String, modifier: Modifier = Modifier, overArt: Boolean = false, textStart: Dp = nxListInset(), suffix: String? = null,
-    textModifier: Modifier = Modifier,   // on the title's text (a Minimal morph finds it, and hides it while it lands)
+    textModifier: Modifier = Modifier,   // on the title's text alone, not [place] (a Minimal morph finds it, and hides it while it lands)
+    place: (@Composable () -> Unit)? = null,   // after the title's text, never cut
     trailing: (@Composable () -> Unit)? = null,
     endInset: Dp = 0.dp,   // the trailing icons this much further in (a List: its names' inset, so both sides match)
 ) {
     val style = menuTitleStyle(overArt)
     val (lead, body) = splitTitleLead(title)
     BoxWithConstraints(modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT), contentAlignment = Alignment.CenterStart) {
-        Row(Modifier.padding(start = textStart).widthIn(max = maxWidth * NX_TITLE_MAX_SHARE).then(textModifier)) {
-            if (lead.isNotEmpty()) Text(lead, style = style, maxLines = 1, softWrap = false)
-            if (body.isNotEmpty()) Text(body, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Row(Modifier.padding(start = textStart).widthIn(max = maxWidth * NX_TITLE_MAX_SHARE)) {
+            Row(Modifier.weight(1f, fill = false).then(textModifier)) {
+                if (lead.isNotEmpty()) Text(lead, style = style, maxLines = 1, softWrap = false)
+                if (body.isNotEmpty()) Text(body, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            }
             if (!suffix.isNullOrEmpty()) Text(" $suffix", style = style, maxLines = 1, softWrap = false)
+            place?.invoke()
         }
         if (trailing != null) {
             Box(Modifier.align(Alignment.CenterEnd).padding(end = nxPageInset().end - TOP_ICON_INSET + endInset)) { trailing() }
@@ -253,18 +269,16 @@ internal fun splitTitleLead(title: String): Pair<String, String> {
 
 private const val TITLE_SEPARATOR = " | "
 
-/** While [scroll] has more on a side, that edge of the viewport fades the content out over [TAB_EDGE_FADE]. */
+/** While [scroll] has more on a side, that edge of the viewport fades the content out over [NX_SCROLL_FADE]. */
 private fun Modifier.nxScrollEdgeFade(scroll: ScrollState): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        val fade = TAB_EDGE_FADE.toPx().coerceAtMost(size.width / 2)
+        val fade = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2)
         if (scroll.value > 0) drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = fade), blendMode = BlendMode.DstIn)
         if (scroll.value < scroll.maxValue) drawRect(
             Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - fade, endX = size.width), blendMode = BlendMode.DstIn,
         )
     }
-
-private val TAB_EDGE_FADE = 16.dp
 
 /** The focused tab's pill reaches this far past its word on each side, and above and below it. */
 private val TAB_PLATE_X = 10.dp

@@ -57,6 +57,53 @@ internal fun nxPillRowTop(position: Float, firstIndex: Int, firstOffset: Int, pi
     (position - firstIndex) * pitch - firstOffset
 
 /**
+ * Where the items of a list with [NxRow.header] names sit, in px from the list's top: [itemTops] (one per item, then
+ * the list's [height]) and the [rowTops] of the rows under the names. A name shifts every row below it, so the pill
+ * finds its row here rather than at its index times the pitch.
+ */
+internal class NxHeadedLayout(val itemTops: IntArray, val rowTops: IntArray, val rowPx: Int, val namePx: Int) {
+    val height: Int get() = itemTops.last()
+
+    /** The px above row [i]'s name: the gap setting its group off (none on an unnamed row or the list's first). */
+    fun gapAbove(i: Int): Int = (rowTops[i] - itemTops[i] - namePx).coerceAtLeast(0)
+
+    /**
+     * The top of (possibly fractional) row [position] in the list scrolled to [firstIndex] + [firstOffset]: between two
+     * rows in proportion, so a glide crosses a name. Past either end a row's pitch beyond the list itself (above the
+     * first item's name, below the last row), so a wrap entering from one row off starts wholly outside the list.
+     */
+    fun pillRowTop(position: Float, firstIndex: Int, firstOffset: Int): Float {
+        val last = rowTops.size - 1
+        val above = itemTops[0] - rowPx.toFloat()
+        val y = when {
+            last < 0 -> position * rowPx
+            position <= -1f -> above + (position + 1) * rowPx
+            position < 0f -> above + (rowTops[0] - above) * (position + 1)
+            position >= last -> rowTops[last] + (position - last) * rowPx
+            else -> {
+                val i = position.toInt()
+                rowTops[i] + (rowTops[i + 1] - rowTops[i]) * (position - i)
+            }
+        }
+        return y - itemTops[firstIndex.coerceIn(0, itemTops.size - 1)] - firstOffset
+    }
+}
+
+/**
+ * The [NxHeadedLayout] of rows [rowPx] tall where those [headed] carry a name line [namePx] tall above them, with
+ * [gapPx] more above it unless the row is the list's first.
+ */
+internal fun nxHeadedLayout(headed: List<Boolean>, rowPx: Int, namePx: Int, gapPx: Int): NxHeadedLayout {
+    val itemTops = IntArray(headed.size + 1)
+    val rowTops = IntArray(headed.size)
+    headed.forEachIndexed { i, h ->
+        rowTops[i] = itemTops[i] + if (!h) 0 else namePx + if (i > 0) gapPx else 0
+        itemTops[i + 1] = rowTops[i] + rowPx
+    }
+    return NxHeadedLayout(itemTops, rowTops, rowPx, namePx)
+}
+
+/**
  * The one selection pill of an [NxList] or [NxRichList], drawn behind the rows. It glides between rows in row space (a
  * fractional row index), so a list scrolling under it keeps it on its row, and stretches from the old row's measured
  * pill size to the new one's. Rows report their pill-content size into [sizes] by index.
@@ -140,13 +187,14 @@ private fun PillGlideFollow(glide: NxPillGlide, selectedIndex: () -> Int, count:
 /**
  * Draws [glide]'s pill in [color] behind a lazy list of [pitch]-px rows: a capsule at the row's start edge ([start] px
  * in, a list whose rows have a gutter), centred in its row. Clipped to the list, so a pill entering from beyond an edge
- * is revealed only through the edge row.
+ * is revealed only through the edge row. [headed]: rows under names, placed by it rather than by [pitch] alone.
  */
-internal fun Modifier.nxPillGlide(glide: NxPillGlide, state: LazyListState, pitch: Int, color: Color, start: Float = 0f): Modifier =
+internal fun Modifier.nxPillGlide(glide: NxPillGlide, state: LazyListState, pitch: Int, color: Color, start: Float = 0f, headed: NxHeadedLayout? = null): Modifier =
     clipToBounds().drawBehind {
         val size = glide.size() ?: return@drawBehind
-        val top = nxPillRowTop(glide.position, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, pitch) +
-            (pitch - size.height) / 2f
+        val rowTop = headed?.pillRowTop(glide.position, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
+            ?: nxPillRowTop(glide.position, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, pitch)
+        val top = rowTop + (pitch - size.height) / 2f
         val left = if (layoutDirection == LayoutDirection.Rtl) this.size.width - size.width - start else start
         val radius = minOf(size.width, size.height) / 2f
         drawRoundRect(color, Offset(left, top), size, CornerRadius(radius))

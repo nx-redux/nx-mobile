@@ -23,11 +23,11 @@ class HomeLargeBoardTest {
     }
     // w 857 (933 − 2 · 38); a full square (857 / 2 − 14 − 28) / 3 = 128.83 sets Continue and the inline games,
     // 2 · 128.83 + 7 = 264.67 from topY 28: the 2 games 0.4 · (857 − 14) = 337.2 wide, Continue 505.8.
-    // Under the top section: 5 row games (2 rows of 4 at 203.75 × 114.61), then 6 pinned tools in 2 rows of 4
+    // Under the top section: 5 row games (2 rows of 4 at 203.75 × 171.91), then 6 pinned tools in 2 rows of 4
     // (203.75 × toolH), then the 3 shelves.
     @Test fun topSectionIsContinueAndInlineGamesWithToolsInTheirBand() {
         val b = homeBoard(fold, 1, tools = 6, games = 7, shelves = three)
-        val th = 114.61f
+        val th = 171.91f
         assertEquals(HomeToolMode.LARGE, b.mode)
         near(28f, b.topY, "topY"); near(264.67f, b.topH, "topH"); near(203.75f, b.toolW, "toolW"); near(th, b.toolH, "toolH")
         val c = tiles(b, HomeTopKind.CONTINUE).single().rect
@@ -77,7 +77,7 @@ class HomeLargeBoardTest {
         near(28f, g[0].y, "game 0 y"); near(167.33f, g[1].y, "game 1 y")
         for (r in g) { near(557.8f, r.x, "game x"); near(337.2f, r.w, "game w"); near(125.33f, r.h, "game h") }
         val lastTool = b.toolTiles.last()
-        near(lastTool.y + lastTool.h + 3f + 8f, b.pageH, "pageH ends under tools")
+        near(lastTool.y + lastTool.h + 12f, b.pageH, "pageH ends under tools")
     }
     // No tools: the column 0.4 · (857 − 14) = 337.2 wide, flush right (38 + 857 − 337.2 = 557.8), Continue 505.8.
     @Test fun oneGameNoTools() {
@@ -95,19 +95,19 @@ class HomeLargeBoardTest {
             assertEquals(2, g.size, "$games"); g.forEach { near(125.33f, it.h, "$games: game h") }
             near(306.67f, b.tilesY, "$games: tilesY")
             near(38f + (games - 3) * (203.75f + 14f), homeBoardPin(b, games - 3).x, "$games: the last row game")
-            near(306.67f + 114.61f + 14f, b.toolTiles.first().y, "$games: tools under row games")
+            near(306.67f + 171.91f + 14f, b.toolTiles.first().y, "$games: tools under row games")
             val lastTool = b.toolTiles.last()
-            near(lastTool.y + lastTool.h + 3f + 8f, b.pageH, "$games: pageH ends under tools")
+            near(lastTool.y + lastTool.h + 12f, b.pageH, "$games: pageH ends under tools")
         }
     }
-    // The pins a gap under the top section at 28 + 264.67 + 14 = 306.67: 4 a row, 203.75 × 114.61.
+    // The pins a gap under the top section at 28 + 264.67 + 14 = 306.67: 4 a row, 203.75 × 171.91.
     @Test fun pinsAreFourARowUnderTheTop() {
         val b = homeBoard(fold, 1, tools = 6, games = 7, shelves = three)
-        assertEquals(4, b.perRow); near(203.75f, b.pinW, "pinW"); near(114.61f, b.pinH, "pinH")
+        assertEquals(4, b.perRow); near(203.75f, b.pinW, "pinW"); near(171.91f, b.pinH, "pinH")
         assertEquals(3, b.shelfSizes.size)
         near(306.67f, b.tilesY, "tilesY")
         val fifth = homeBoardTile(b, 4)
-        near(38f, fifth.x, "second row x"); near(306.67f + 114.61f + 14f, fifth.y, "second row y")
+        near(38f, fifth.x, "second row x"); near(306.67f + 171.91f + 14f, fifth.y, "second row y")
     }
     // After two pin rows (5 pins) and two tool rows (6 tools): New's tiles a gap under the tools.
     @Test fun shelvesFollowPinsAndToolsInOrderEachOneRow() {
@@ -115,17 +115,17 @@ class HomeLargeBoardTest {
         assertEquals(listOf(4, 3, 4), b.shelfSizes); assertEquals(11, b.shelfTiles.size)
         val lastTool = b.toolTiles.last()
         val n0 = homeBoardTile(b, 5 + 6)
-        near(38f, n0.x, "New 0 x"); near(lastTool.y + lastTool.h + 14f, n0.y, "New 0 y"); near(203.75f, n0.w, "w"); near(114.61f, n0.h, "h")
+        near(38f, n0.x, "New 0 x"); near(lastTool.y + lastTool.h + 14f, n0.y, "New 0 y"); near(203.75f, n0.w, "w"); near(171.91f, n0.h, "h")
         near(38f + 3 * (203.75f + 14f), homeBoardTile(b, 5 + 6 + 3).x, "New 3 x"); near(n0.y, homeBoardTile(b, 5 + 6 + 3).y, "New 3 y: the same row")
         val ns0 = homeBoardTile(b, 5 + 6 + 4)
-        near(n0.y + 114.61f + 14f, ns0.y, "Not started 0 y")
+        near(n0.y + 171.91f + 14f, ns0.y, "Not started 0 y")
         for (k in 0..2) {
             val t = homeBoardTile(b, 5 + 6 + 4 + k)
-            near(38f + k * (203.75f + 14f), t.x, "Not started $k x"); near(203.75f, t.w, "Not started w"); near(114.61f, t.h, "Not started h")
+            near(38f + k * (203.75f + 14f), t.x, "Not started $k x"); near(203.75f, t.w, "Not started w"); near(171.91f, t.h, "Not started h")
         }
         near(203.75f, homeBoardTile(b, 5 + 6 + 7).w, "Pick up again: the same width")
         val last = homeBoardTile(b, 5 + 6 + 10)
-        near(last.y + last.h + 3f + 8f, b.pageH, "pageH")
+        near(last.y + last.h + 12f, b.pageH, "pageH")
     }
     // More than 4 offered to a shelf (Not started, New) draw 4: the large face's row of 4.
     @Test fun notStartedHoldsFour() {
@@ -142,7 +142,7 @@ class HomeLargeBoardTest {
     }
     @Test fun nothingBelowTheTop() {
         val b = homeBoard(fold, 1, tools = 0, games = 0)
-        assertEquals(0, b.shelfTiles.size); near(28f + 264.67f + 8f, b.pageH, "pageH")
+        assertEquals(0, b.shelfTiles.size); near(28f + 264.67f + 12f, b.pageH, "pageH")
     }
     // The wide face shows the shelves too, in the pins' grid: the pins' columns and tile size, 3 a
     // shelf on its row of 3 ([homeShelfCap]).

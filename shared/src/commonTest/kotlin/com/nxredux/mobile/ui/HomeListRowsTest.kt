@@ -51,8 +51,8 @@ class HomeListRowsTest {
         assertEquals(0.dp, homeListTopRoom(tabRow = true, header = null, pickAGame = false))
     }
 
-    // The selection moves freely; the list scrolls only when it reaches the third row from an edge.
-    @Test fun scrolls_only_at_the_third_row_from_an_edge() {
+    // The selection moves freely; with [margin] 2 rows past it the list scrolls only when it reaches the third row from an edge.
+    @Test fun scrolls_only_when_the_margin_rows_would_leave_the_view() {
         val h = List(20) { 10 }   // 20 rows of 10 px, a 60 px viewport (six rows)
         val all = { _: Int -> true }
         assertEquals(0, homeListScroll(h, all, selected = 3, viewport = 60, current = 0, margin = 2))   // rows 0-5 show: 3 is free
@@ -62,6 +62,21 @@ class HomeListRowsTest {
         assertEquals(0, homeListScroll(List(3) { 10 }, all, selected = 2, viewport = 60, current = 0, margin = 2)) // fits: never scrolls
         // The gap is not a row: two rows past the selection reach over it.
         assertEquals(10, homeListScroll(List(8) { 10 }, { it != 4 }, selected = 3, viewport = 60, current = 0, margin = 2))
+    }
+
+    // Past the selection the row beyond it shows, and at least [clear] px either way: a row shorter than the fade is not enough.
+    @Test fun keeps_a_row_and_the_fade_clear_past_the_selection() {
+        val all = { _: Int -> true }
+        val h = List(20) { 30 }   // 30 px rows, a 120 px viewport (four rows), a 20 px fade
+        assertEquals(0, homeListScroll(h, all, selected = 2, viewport = 120, current = 0, margin = 1, clear = 20))   // row 3 shows below it
+        assertEquals(30, homeListScroll(h, all, selected = 3, viewport = 120, current = 0, margin = 1, clear = 20))  // second from the bottom
+        assertEquals(60, homeListScroll(h, all, selected = 3, viewport = 120, current = 90, margin = 1, clear = 20)) // second from the top
+        val short = listOf(30, 30, 30, 10, 30, 30, 30, 30)   // the row past the selection is 10 px, shorter than the fade
+        assertEquals(10, homeListScroll(short, all, selected = 2, viewport = 100, current = 0, margin = 1, clear = 20))
+        assertEquals(0, homeListScroll(short, all, selected = 2, viewport = 100, current = 0, margin = 1))
+        // At the content's ends no fade shows: nothing to keep clear past them.
+        assertEquals(480, homeListScroll(h, all, selected = 19, viewport = 120, current = 0, margin = 1, clear = 20))
+        assertEquals(0, homeListScroll(h, all, selected = 0, viewport = 120, current = 0, margin = 1, clear = 20))
     }
 
     // Whole rows at rest; the whole band while the list fits it.
@@ -74,14 +89,21 @@ class HomeListRowsTest {
     // The facts line reads as the stats: values apart from their labels, the trophy before the count.
     @Test fun the_facts_split_values_from_labels() {
         val parts = homeCaptionParts(listOf(
-            InfoLine(InfoKind.TIME, "Today - 1h 17m"), InfoLine(InfoKind.ACHIEVEMENTS, "0 of 92"), InfoLine(InfoKind.NEXT, "Next: Class Dismissed!"),
+            InfoLine(InfoKind.ACHIEVEMENTS, "0 of 92"), InfoLine(InfoKind.NEXT, "Next: Class Dismissed!"), InfoLine(InfoKind.TIME, "Today, 1h 17m total"),
         ))
         assertEquals(listOf(
-            CaptionPart("Today ", false), CaptionPart("1h 17m", true), CaptionPart(" · ", false),
             CaptionPart("", false, trophy = true), CaptionPart("0 of 92", true), CaptionPart(" · ", false),
-            CaptionPart("Next: ", false), CaptionPart("Class Dismissed!", true),
+            CaptionPart("Next: ", false), CaptionPart("Class Dismissed!", true), CaptionPart(" · ", false),
+            CaptionPart("Today, ", false), CaptionPart("1h 17m", true), CaptionPart(" total", false),
         ), parts)
-        assertEquals(listOf(CaptionPart("2m 5s", true)), homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "2m 5s"))))
+        assertEquals(
+            listOf(CaptionPart("2m 5s", true), CaptionPart(" total", false)),
+            homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "2m 5s total"))),
+        )
         assertEquals(listOf(CaptionPart("3 days ago", false)), homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "3 days ago"))))
+        assertEquals(
+            listOf(CaptionPart("3 days ago, ", false), CaptionPart("1h 17m", true), CaptionPart(" total", false)),
+            homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "3 days ago, 1h 17m total"))),   // the when-label holds spaces
+        )
     }
 }

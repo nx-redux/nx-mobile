@@ -24,6 +24,21 @@ class ToolsTest {
         assertEquals(listOf(ToolKind.RETRO_ACHIEVEMENTS, ToolKind.GAME_TIME, ToolKind.ARTWORK, ToolKind.CHEAT_DB, ToolKind.DEVICE_SYNC, ToolKind.SETTINGS, ToolKind.APPS, ToolKind.APP, ToolKind.KIDS_LOCK), ToolKind.entries.toList())
     }
 
+    @Test fun the_settings_tile_is_nx_settings() {
+        assertEquals("NX Settings", ToolKind.SETTINGS.toolName)
+    }
+
+    @Test fun tools_order_apps_first_then_tools_then_settings() {
+        fun row(kind: ToolKind, label: String) = ToolRow(kind, label, null, appId = if (kind == ToolKind.APP) label else null)
+        val rows = listOf(
+            row(ToolKind.SETTINGS, "NX Settings"), row(ToolKind.CHEAT_DB, "Cheats & Patches"), row(ToolKind.APP, "YouTube"),
+            row(ToolKind.APPS, "All Apps"), row(ToolKind.APP, "Facebook"), row(ToolKind.ARTWORK, "Artwork & Metadata"), row(ToolKind.APP, "Settings"),
+        )
+        assertEquals(listOf("All Apps", "Facebook", "Settings", "YouTube", "Artwork & Metadata", "Cheats & Patches", "NX Settings"), orderToolRows(rows).map { it.label })
+        assertEquals(listOf("Artwork & Metadata", "Cheats & Patches", "NX Settings"), orderToolRows(rows.filter { it.kind != ToolKind.APPS && it.kind != ToolKind.APP }).map { it.label })
+        assertEquals(ToolKind.KIDS_LOCK, orderToolRows(rows + row(ToolKind.KIDS_LOCK, "Lock Kids Mode")).first().kind)
+    }
+
     @Test fun sub_pages_name_their_tool() {
         assertEquals("RetroAchievements | Achievements", subPageTitle(ToolKind.RETRO_ACHIEVEMENTS, "Achievements"))
         assertEquals("Artwork & Metadata | Progress", subPageTitle(ToolKind.ARTWORK, "Progress"))

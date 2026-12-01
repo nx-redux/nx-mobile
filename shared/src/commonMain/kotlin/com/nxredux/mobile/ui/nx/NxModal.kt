@@ -35,7 +35,9 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -109,18 +111,18 @@ fun NxModal(
         Column(
             // 24dp from every screen edge: a tall card (long notes in landscape) stops short of the top and bottom too.
             // Above a keyboard the space is short: 8dp there, so a prompt's field and buttons fit without scrolling.
-            Modifier.padding(horizontal = 24.dp, vertical = if (tight) 4.dp else if (covered > 0.dp) 8.dp else 24.dp).widthIn(max = maxWidth).fillMaxWidth().background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
+            Modifier.padding(horizontal = MODAL_MARGIN, vertical = if (tight) 4.dp else if (covered > 0.dp) 8.dp else MODAL_MARGIN).widthIn(max = maxWidth).fillMaxWidth().background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
                 .pointerInput(Unit) { detectTapGestures { } }   // taps inside stay inside
-                .padding(if (tight) 6.dp else 8.dp),
+                .padding(if (tight) 6.dp else MODAL_PANEL_PAD),
         ) {
             // The card: its text scrolls; the buttons under it on the panel stay pinned, so a landscape keyboard leaving
             // ~125dp still shows them.
-            Column(Modifier.weight(1f, fill = false).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LocalNxColors.current.modalCard).padding(if (tight) 10.dp else 16.dp)) {
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LocalNxColors.current.modalCard).padding(if (tight) 10.dp else MODAL_CARD_PAD)) {
                 Column(Modifier.weight(1f, fill = false).fillMaxWidth().nxScrollFade(scroll).verticalScroll(scroll)) {
                     if (caption != null && !tight) {
                         // The title, brighter than anything the card labels under it.
                         Text(caption, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(MODAL_CAPTION_GAP))
                     }
                     CompositionLocalProvider(LocalModalTight provides tight) { content() }
                 }
@@ -130,6 +132,31 @@ fun NxModal(
             if (below != null) below()
         }
     }
+}
+
+/** A modal's distance from every screen edge, away from a keyboard. */
+private val MODAL_MARGIN = 24.dp
+/** The panel's padding round the card. */
+private val MODAL_PANEL_PAD = 8.dp
+/** The card's padding round its content. */
+private val MODAL_CARD_PAD = 16.dp
+/** The space under the caption. */
+private val MODAL_CAPTION_GAP = 8.dp
+
+/**
+ * The height a footerless modal (a MENU) takes round its content, with no keyboard up: its margins, the panel's and
+ * the card's padding, the caption's [captionLine] and the space under it.
+ */
+internal fun nxMenuModalOverhead(captionLine: Dp): Dp =
+    (MODAL_MARGIN + MODAL_PANEL_PAD + MODAL_CARD_PAD) * 2 + captionLine + MODAL_CAPTION_GAP
+
+/** The height of [NxModal]'s one-line caption, measured in the style it is drawn in. */
+@Composable
+internal fun nxModalCaptionLine(): Dp {
+    val measurer = rememberTextMeasurer()
+    val style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalText())
+    val px = remember(measurer, style) { measurer.measure("Ag", style, maxLines = 1).size.height }
+    return with(LocalDensity.current) { px.toDp() }
 }
 
 /** The room over a keyboard under which a prompt's box no longer fits as it is: a one-field prompt's own height. */

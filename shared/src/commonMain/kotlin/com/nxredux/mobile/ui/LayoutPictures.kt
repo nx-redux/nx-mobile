@@ -94,7 +94,7 @@ import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 
-/** A layout picture's width over height: the menu's area of a Fold cover-screen capture above the pad (624 × 472). */
+/** A layout picture's width over height: a capture of the menu on a handheld's 4:3 screen, trimmed to 624 × 472. */
 internal const val LAYOUT_PICTURE_AR = 624f / 472f
 /** A preview picture's widest: a landscape page keeps it at a phone page's width. */
 private val PREVIEW_MAX_WIDTH = 420.dp
@@ -188,8 +188,8 @@ internal fun gamesPicture(style: MenuStyle, vertical: Boolean = false, right: Bo
 }
 
 /**
- * The page title and button hints page's picture: a game list on the Fold's cover screen with its title ([title]) and the
- * hint bar ([hints]) shown or hidden (the main menu has no hint bar), the app's area above the pad (624 × 472).
+ * The page title and button hints page's picture: a game list on a handheld's screen with its title ([title]) and the
+ * hint bar ([hints]) shown or hidden (624 × 472).
  */
 internal fun chromePicture(title: Boolean, hints: Boolean): DrawableResource = when {
     title && hints -> Res.drawable.onboarding_chrome_title_hints
@@ -305,9 +305,9 @@ internal fun LayoutPreviewPage(
                 if (wide) {
                     // Text and rows at the left, the picture at the right, each half the width.
                     Row(Modifier.weight(1f).fillMaxWidth()) {
-                        Column(Modifier.weight(1f).fillMaxHeight()) { text(Modifier, Dp.Infinity, null) }
+                        Column(Modifier.weight(1f).fillMaxHeight().padding(bottom = pageContentBottom())) { text(Modifier, Dp.Infinity, null) }   // the rows' end on the hints' row
                         BoxWithConstraints(
-                            Modifier.weight(1f).fillMaxHeight().padding(end = nxListInset(), bottom = 12.dp),
+                            Modifier.weight(1f).fillMaxHeight().padding(end = nxListInset(), bottom = pageContentBottom()),   // where it reaches the foot, right on the hints' row
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             framed(min(maxWidth, (maxHeight - PICTURE_MAT * 2) * aspect + PICTURE_MAT * 2))
@@ -318,13 +318,13 @@ internal fun LayoutPreviewPage(
                     // rows and scrolling with them, its aspect kept.
                     val picW = settingsLayoutPictureWidth(SettingsSizeClass.PHONE_UPRIGHT, pageW, 0.dp, gutter) ?: pageW
                     val bleed = (picW - (pageW - gutter * 2 - NxOptionsSidePad * 2)) / 2
-                    text(Modifier.weight(1f), Dp.Infinity, footerOf(bleed to bleed))
+                    text(Modifier.weight(1f).padding(bottom = pageContentBottom()), Dp.Infinity, footerOf(bleed to bleed))
                 } else {
                     // Landscape (the Fold's near-square pane): the rows at most [PREVIEW_ROWS_SHARE] of the height, the picture the rest.
                     text(if (portrait) Modifier else Modifier.fillMaxWidth(), if (portrait) Dp.Infinity else pageH * PREVIEW_ROWS_SHARE, null)
                     // The picture at the page's width (inset), smaller when the rows leave less height; the room left stays below.
                     BoxWithConstraints(
-                        Modifier.fillMaxWidth().weight(1f).padding(start = nxListInset(), end = nxListInset(), top = 16.dp, bottom = 12.dp),
+                        Modifier.fillMaxWidth().weight(1f).padding(start = nxListInset(), end = nxListInset(), top = 16.dp, bottom = pageContentBottom()),
                         contentAlignment = Alignment.TopStart,
                     ) {
                         framed(min(min(maxWidth, PREVIEW_MAX_WIDTH), ((maxHeight - PICTURE_MAT * 2) * aspect + PICTURE_MAT * 2).coerceAtLeast(0.dp)))

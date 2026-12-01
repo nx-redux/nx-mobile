@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.SubcomposeLayout
 import com.nxredux.mobile.ui.LocalSettingsBlock
+import com.nxredux.mobile.ui.pageContentBottom
 
 /**
  * A tool page in the nx-redux shape: grey title, a details block (headline + dim lines), the rows, the hint bar.
@@ -50,6 +51,7 @@ fun NxDetailListBody(
     landscapeSplit: Boolean = false,   // pill rows on a landscape body: details and pinned rows at the left, the rest a full-height list at the right
     quietRows: Boolean = false,   // pill rows: the unlit rows in inkName and the bottom-pinned actions in inkDim, the selected row on a grey pill (the accent the actions' alone): the folder picker
     fromLine: Float? = null,   // the title starts this share of the body down and the rows grow under it, the bottom-pinned rows staying at the bottom; a longer page moves up (the folder picker)
+    toRow: Boolean = false,   // a Tools page: rows that scroll run down to the hint bar's row ([pageContentBottom]) rather than rest on whole rows
 ) {
     require(!(actionsAtTop && titleActions > 0)) { "actionsAtTop and titleActions do not combine" }
     val colors = LocalNxColors.current
@@ -87,7 +89,7 @@ fun NxDetailListBody(
         val headlineSize = NxTextSizes.headline(detailLabel)
         val dimSize = NxTextSizes.secondary(detailLabel)
         // Rows at the body's pitch, not one fitted to what the details leave, so one detail line more or less never
-        // changes the pitch or text size. Only whole rows show; the rest scroll, fading at the edge more is that way
+        // changes the pitch or text size. Rows that fit show whole; more scroll, fading at the edge more is that way
         // ([nxScrollFade]). With details the list starts a fixed gap under them; without, it is centred in the space. An
         // options list that fits is only as tall as its rows.
         val listPitch = bodyHeight / nxRowCountFor(bodyHeight, pitch)   // options rows are list rows (Text size already in the pitch)
@@ -115,6 +117,7 @@ fun NxDetailListBody(
         val headHere = if (split) 0 else pinned   // the pinned rows the list area draws (split: the left column has them)
         val headHeight = with(LocalDensity.current) { nxRowsSlotPx(listPitch.roundToPx(), pinned).toDp() }
         val topActions = (if (actionsAtTop) body.takeLast(actions) else rows.takeLast(atTitle)).map { it.label }
+        val foot = if (toRow) pageContentBottom() else 0.dp
         val listArea: @Composable (Modifier) -> Unit = { area -> BoxWithConstraints(area, contentAlignment = listAlign) {
             val slack = 2f / LocalDensity.current.density
             val headHeight = if (split) 0.dp else headHeight
@@ -125,16 +128,22 @@ fun NxDetailListBody(
             val listHeight = maxHeight - headHeight - headGap - tailHeight - tailGap
             // Under details the list keeps a fixed gap from the last detail line.
             val gap = if (underDetails && !split) NxDetailListGap else 0.dp
-            val scrolls = if (rowKind == NxRowKind.OPTIONS) nxOptionsListHeight(options, listPitch).value > (listHeight - gap).value + slack   // its gaps are half rows
-                else rest.size > nxWholeRows(listHeight - gap, listPitch, pxSlack = slack)
-            val whole = nxWholeRows(listHeight - gap, listPitch, pxSlack = slack)
+            val room = listHeight - gap - foot
+            val scrolls = if (rowKind == NxRowKind.OPTIONS) nxOptionsListHeight(options, listPitch).value > room.value + slack   // its gaps are half rows
+                else rest.size > nxWholeRows(room, listPitch, pxSlack = slack)
+            val whole = nxWholeRows(room, listPitch, pxSlack = slack)
             // The rows' slot in whole px, the rows' own rounded px, so it rests on whole rows ([nxRowsSlotPx]); an
             // options list that fits takes only its own height.
             val rowsSlot = with(LocalDensity.current) { nxRowsSlotPx(listPitch.roundToPx(), whole).toDp() }
             val optionsHeight = if (rowKind == NxRowKind.OPTIONS && !scrolls) nxOptionsFitHeight(options, listPitch) else rowsSlot
+            // [toRow]: scrolling pill rows take the room down to the hint bar's row, a part row under the fade, so
+            // scrolled to its end the last row ends right on it instead of a part row's band above it; from the top, so
+            // a centred list does not stop half the bottom inset short.
+            val fills = toRow && scrolls && rowKind == NxRowKind.PILL && tail.isEmpty()
+            val scrollHeight = room.coerceAtLeast(0.dp)
             // Pinned actions sit on the body's bottom, just above the hints, and the scrolling rows take all the room down to
             // them (a part row under the fade) rather than leave a gap of what whole rows don't fill.
-            Column(Modifier.fillMaxWidth().then(if (tail.isNotEmpty()) Modifier.fillMaxHeight() else Modifier)) {
+            Column(Modifier.fillMaxWidth().then(if (tail.isNotEmpty()) Modifier.fillMaxHeight() else Modifier).then(if (fills) Modifier.align(Alignment.TopCenter) else Modifier)) {
                 if (gap > 0.dp) Spacer(Modifier.height(gap))
                 if (headHere > 0) {
                     // The pill leaves the pinned rows past their end and enters the rest from above (and back), so a
@@ -153,8 +162,8 @@ fun NxDetailListBody(
                 } else {
                     NxList(
                         rest, (listSelected - pinned).takeIf { listSelected >= 0 && it in rest.indices } ?: -1, { onSelect(it + pinned) }, { onOpen(it + pinned) },
-                        Modifier.fillMaxWidth().then(if (tail.isNotEmpty()) Modifier.weight(1f) else Modifier.height(rowsSlot))
-                            .nxScrollFade(listState, height = listPitch / 2, strong = true),
+                        Modifier.fillMaxWidth().then(if (tail.isNotEmpty()) Modifier.weight(1f) else Modifier.height(if (fills) scrollHeight else rowsSlot))
+                            .nxScrollFade(listState, strong = true),
                         listState = listState, rowHeightOverride = listPitch, textSizeOverride = rowText?.invoke(label) ?: label, edgeMargin = 1,
                         restInk = if (quietRows) colors.inkName else null, greyPill = quietRows,
                     )

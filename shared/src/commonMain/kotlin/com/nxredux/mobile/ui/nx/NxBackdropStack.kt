@@ -17,9 +17,6 @@ import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.InfoLine
 
 
-/** A game list's box stack fades over most of a half-shown box, so a box beyond an edge fades out rather than cuts. */
-private val BACKDROP_STACK_EDGE_FADE = 56.dp
-
 /**
  * The Backdrop items stood on end ([NxStack]): Carousel, orientation Vertical. The same arguments as [NxBackdrop], so a
  * call site switches on one word. [games] null: the main menu's stack of [tiles] on black, the very items the horizontal
@@ -73,12 +70,12 @@ fun NxBackdropStack(
             NxStack(
                 games.size, selectedIndex, g, RowStyle.BACKDROP,
                 onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
-                layoutKey = layoutKey, dataKey = games, edgeFadeHeight = BACKDROP_STACK_EDGE_FADE,
+                layoutKey = layoutKey, dataKey = games,
                 // The unselected boxes in greyscale, as the row's ([backdropSaturation]).
                 item = { i, _, distance -> Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { backdropSaturation(distance()) }) { BoxArt(games[i]) } },
                 overlay = { StackCaption(
                     captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = true, nameSp = 18f * nxTextScale(),   // Appearance → Text size
-                    splitNext = stackPortraitFamily(screenW, screenH, portrait), alignment = alignment,
+                    alignment = alignment,
                     badge = captionBadge(),
                 ) },
             )

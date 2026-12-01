@@ -158,13 +158,14 @@ fun GamePanelHeaderBar(h: GamePanelHeader) {
                 logo != null -> Image(painterResource(logo), contentDescription = null, modifier = Modifier.fillMaxSize().padding(4.dp), colorFilter = ColorFilter.tint(colors.listText))
             }
         }
-        // Centred on the art (the clock stays top-right); the achievement line only for a game with a set.
+        // Centred on the art (the clock stays top-right); the achievement line only for a game with a set, before the
+        // play time as everywhere a game's stats show.
         Column(Modifier.weight(1f).align(Alignment.CenterVertically), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(h.title, color = colors.listText, fontFamily = font, fontSize = GP_TITLE_SIZE, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(GamePanelModel.timeLine(h), color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 2, overflow = TextOverflow.Ellipsis)
             GamePanelModel.raLine(h)?.let {
                 Text(it, color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1)
             }
+            Text(GamePanelModel.timeLine(h), color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(h.clockText, color = colors.listText, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1)
@@ -234,7 +235,7 @@ private fun ShortcutsTab(
         val columns = rememberGamePanelColumns(maxWidth, shortcuts)
         val scroll = rememberScrollState()
         Column(
-            Modifier.fillMaxSize().nxScrollFade(scroll, height = 56.dp, strong = true).verticalScroll(scroll)
+            Modifier.fillMaxSize().nxScrollFade(scroll, strong = true).verticalScroll(scroll)
                 .padding(top = 10.dp, bottom = bottom),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -429,7 +430,7 @@ private fun SettingsTab(rows: List<QuickSetting>, bottom: Dp, onEvent: (GamePane
         c.labels.maxOfOrNull { measurer.measure(it, TextStyle(fontFamily = font, fontSize = GP_SMALL_SIZE), maxLines = 1).size.width }?.toDp() ?: 0.dp
     }
     Column(
-        Modifier.fillMaxSize().nxScrollFade(scroll, height = 56.dp, strong = true).verticalScroll(scroll)
+        Modifier.fillMaxSize().nxScrollFade(scroll, strong = true).verticalScroll(scroll)
             .padding(start = GP_GUTTER, end = GP_GUTTER, top = 6.dp, bottom = bottom),
     ) {
         rows.forEach { row ->
@@ -702,7 +703,7 @@ internal fun PanelLazyList(
     content: LazyListScope.() -> Unit,
 ) {
     val state = rememberFocusedListState(focused, margin = 1)
-    LazyColumn(modifier.nxScrollFade(state, height = 56.dp, strong = true), state = state, contentPadding = contentPadding, content = content)
+    LazyColumn(modifier.nxScrollFade(state, strong = true), state = state, contentPadding = contentPadding, content = content)
 }
 
 /**

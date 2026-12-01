@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +31,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
@@ -62,7 +65,7 @@ import org.jetbrains.compose.resources.painterResource
 import kotlin.math.pow
 
 /**
- * A game list's achievements panel toggle ([com.nxredux.mobile.ui.GameListFrame]'s trophy action): a tap on the selected
+ * A game list's Details panel toggle ([com.nxredux.mobile.ui.GameListFrame]'s panel icon action): a tap on the selected
  * game's caption (its name and info, [captionTap]) opens or closes the panel too. Null elsewhere: no tap target.
  */
 internal val LocalCaptionTap = compositionLocalOf<(() -> Unit)?> { null }
@@ -75,20 +78,23 @@ internal fun Modifier.captionTap(): Modifier {
 }
 
 /**
- * The selected item's info on one line (gameInfoLines' segments in order: the time, the achievements with the trophy,
- * the next goal), in grey, joined by [INFO_SEPARATOR], with a shadow so it reads over art (the band's fade,
- * [GameInfoBand], sits behind). One text, the trophy inline, so the whole line ellipsizes at its end: never wraps and no
- * segment overflows another. [alignEnd]: right-aligned (a List band's).
+ * The selected item's info on one line (gameInfoLines' segments in order: the achievements with the trophy, the next
+ * goal, the time), in grey, joined by [INFO_SEPARATOR], with a shadow so it reads over art (a fade sits behind). One
+ * text, the trophy inline, so the whole line ellipsizes at its end and no segment overflows another. [alignEnd]:
+ * right-aligned (a List band's). [maxLines] over 1: it wraps between whole segments ([wholeSegments]) before it
+ * ellipsizes.
  */
 @Composable
-private fun GameInfoBlock(lines: List<InfoLine>, alignEnd: Boolean, modifier: Modifier = Modifier, scale: Float = 1f) {
+private fun GameInfoBlock(lines: List<InfoLine>, alignEnd: Boolean, modifier: Modifier = Modifier, scale: Float = 1f, maxLines: Int = 1) {
     if (lines.isEmpty()) return
     val colors = LocalNxColors.current
     val base = infoStyle()
     val style = base.copy(color = colors.hint, shadow = Shadow(color = colors.background, blurRadius = 6f), fontSize = base.fontSize * scale)
-    val info = infoText(remember(lines) { firstGenre(lines) }, colors.hint, icon = ICON * scale)   // one line, not fitted: the first genre
+    val wraps = maxLines > 1
+    val shown = remember(lines, wraps) { firstGenre(lines).let { if (wraps) wholeSegments(it) else it } }   // not fitted: the first genre
+    val info = infoText(shown, colors.hint, icon = ICON * scale, separator = if (wraps) INFO_SEPARATOR_KEPT else INFO_SEPARATOR)
     Text(
-        info.text, modifier, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        info.text, modifier, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start, inlineContent = info.inlineContent,
     )
 }
@@ -195,12 +201,12 @@ private fun pill(word: String, widthEm: Float, textEm: Float, heightEm: Float, t
     }
 
 /**
- * [infoText]'s text: the segments joined by [INFO_SEPARATOR], the trophy's inline content ([TROPHY]) before the
+ * [infoText]'s text: the segments joined by [separator], the trophy's inline content ([TROPHY]) before the
  * achievements; every segment in the Text's own colour. A genre segment is its genres' pills ([genreId]), a space apart.
  */
-internal fun infoAnnotatedString(lines: List<InfoLine>): AnnotatedString = buildAnnotatedString {
+internal fun infoAnnotatedString(lines: List<InfoLine>, separator: String = INFO_SEPARATOR): AnnotatedString = buildAnnotatedString {
     lines.forEachIndexed { i, line ->
-        if (i > 0) append(INFO_SEPARATOR)
+        if (i > 0) append(separator)
         if (line.kind == InfoKind.ACHIEVEMENTS) appendInlineContent(TROPHY, "[trophy]")
         if (line.kind == InfoKind.GENRE) genreParts(line.text).forEachIndexed { j, genre ->
             if (j > 0) append(" ")
@@ -209,17 +215,33 @@ internal fun infoAnnotatedString(lines: List<InfoLine>): AnnotatedString = build
     }
 }
 
+/** [INFO_SEPARATOR] that breaks only after its dot: a wrapped line never starts with one. */
+internal const val INFO_SEPARATOR_KEPT = "\u00A0\u00B7 "
+
+/**
+ * [lines] for an info text that wraps: each segment's words held together (no-break spaces), the achievements' count
+ * joined to the trophy before it, so a line breaks only between segments (a release's year and publisher are two).
+ * Genres stay pills.
+ */
+internal fun wholeSegments(lines: List<InfoLine>): List<InfoLine> = lines.map { l ->
+    if (l.kind == InfoKind.GENRE) l
+    else {
+        val text = l.text.split(INFO_SEPARATOR).joinToString(INFO_SEPARATOR_KEPT) { it.replace(' ', '\u00A0') }
+        l.copy(text = if (l.kind == InfoKind.ACHIEVEMENTS) "\u2060$text" else text)   // a word joiner: no break after the trophy
+    }
+}
+
 /** An info line as one text: [text] with the trophy as inline content ([inlineContent]), for a Text to draw. */
 internal class InfoText(val text: AnnotatedString, val inlineContent: Map<String, InlineTextContent>)
 
 /**
- * The info [lines] (gameInfoLines' segments in order) joined by [INFO_SEPARATOR], the achievement segment led by the
+ * The info [lines] (gameInfoLines' segments in order) joined by [separator], the achievement segment led by the
  * trophy ([icon], [tint]) and the 6 dp after it, inline, the next goal in the line's own colour, as the rest: the title
  * above stays the brightest text ([infoAnnotatedString]), a genre as outlined pills ([genrePill]). One builder for the List's band, the switcher's, the Grid's
  * selected tile and the Carousel and Backdrop captions.
  */
 @Composable
-internal fun infoText(lines: List<InfoLine>, tint: Color, icon: Dp = ICON): InfoText {
+internal fun infoText(lines: List<InfoLine>, tint: Color, icon: Dp = ICON, separator: String = INFO_SEPARATOR): InfoText {
     val density = LocalDensity.current
     // Kept while the colours and sizes are the same (smooth scrolling at 120 Hz): the trophy's inline content is one
     // instance, so a new line re-lays the text out without recomposing the icon.
@@ -237,7 +259,7 @@ internal fun infoText(lines: List<InfoLine>, tint: Color, icon: Dp = ICON): Info
     val pills = remember(genres, tint, font, density) {
         genres.associate { g -> genreId(g) to genrePill(g, genrePillEm(measurer, density, font, g), tint, font) }
     }
-    return remember(lines, inline, pills) { InfoText(infoAnnotatedString(lines), inline + pills) }
+    return remember(lines, inline, pills, separator) { InfoText(infoAnnotatedString(lines, separator), inline + pills) }
 }
 
 /** A game caption's info row as drawn: its segments, and the most lines it may wrap to before it ellipsizes. */
@@ -252,11 +274,10 @@ internal const val CAPTION_NEXT_LINES = 2
  * row too wide that ends in its next goal splits: the row less the goal on one line ("n of m" with its trophy), then
  * "Next: <name>" alone on up to [CAPTION_NEXT_LINES] lines, fewer if [spareLines] (the info lines of room left under the
  * caption's reserve) runs out. A row that is the next goal alone, too wide, likewise takes up to [CAPTION_NEXT_LINES]
- * lines, its first in the reserve. With no spare line a row stays one line and ellipsizes. [alwaysSplitNext] (the
- * vertical game-list stacks in the portrait family): a row with a next goal splits so even when it fits.
+ * lines, its first in the reserve. With no spare line a row stays one line and ellipsizes.
  */
 internal fun fitCaptionRows(
-    rows: List<List<InfoLine>>, widths: List<Float>, avail: Float, spareLines: Int, alwaysSplitNext: Boolean = false,
+    rows: List<List<InfoLine>>, widths: List<Float>, avail: Float, spareLines: Int,
 ): List<CaptionInfoRow> {
     var spare = spareLines
     return rows.flatMapIndexed { i, row ->
@@ -269,7 +290,7 @@ internal fun fitCaptionRows(
             spare -= more
             return@flatMapIndexed listOf(CaptionInfoRow(row, 1 + more))
         }
-        if ((width <= avail && !alwaysSplitNext) || next.isEmpty() || head.isEmpty() || spare <= 0) return@flatMapIndexed listOf(CaptionInfoRow(row))
+        if (width <= avail || next.isEmpty() || head.isEmpty() || spare <= 0) return@flatMapIndexed listOf(CaptionInfoRow(row))
         val lines = minOf(CAPTION_NEXT_LINES, spare)
         spare -= lines
         listOf(CaptionInfoRow(head), CaptionInfoRow(next, lines))
@@ -280,23 +301,23 @@ internal fun fitCaptionRows(
  * A game caption's info [rows], centred or as [style] aligns them, in grey with
  * the trophy inline ([infoText]), [fitCaptionRows]-fitted to [avail] (the caption's width):
  * a trophy row too long for it puts "Next: <name>" on a line of its own, using only the [spare] height left under the
- * caption's reserve, so the row above never moves; [alwaysSplitNext]: whether it fits or not ([fitCaptionRows]).
+ * caption's reserve, so the row above never moves.
  * Measured once per row text, width and style.
  */
 @Composable
-internal fun CaptionInfoRows(rows: List<List<InfoLine>>, style: TextStyle, icon: Dp, avail: Dp, spare: Dp, alwaysSplitNext: Boolean = false) =
-    CaptionFittedRows(rememberFittedCaptionRows(rows, style, icon, avail, spare, alwaysSplitNext), style, icon)
+internal fun CaptionInfoRows(rows: List<List<InfoLine>>, style: TextStyle, icon: Dp, avail: Dp, spare: Dp) =
+    CaptionFittedRows(rememberFittedCaptionRows(rows, style, icon, avail, spare), style, icon)
 
 /** [CaptionInfoRows]' rows as fitted ([fitCaptionRows]), for a caller that also measures them before drawing. */
 @Composable
 internal fun rememberFittedCaptionRows(
-    rows: List<List<InfoLine>>, style: TextStyle, icon: Dp, avail: Dp, spare: Dp, alwaysSplitNext: Boolean = false,
+    rows: List<List<InfoLine>>, style: TextStyle, icon: Dp, avail: Dp, spare: Dp,
 ): List<CaptionInfoRow> {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val merged = LocalTextStyle.current.merge(style)
     val font = LocalNxFont.current
-    return remember(rows, merged, icon, avail, spare, density, alwaysSplitNext, font) {
+    return remember(rows, merged, icon, avail, spare, density, font) {
         with(density) {
             val trophy = (icon + 6.dp).toPx()   // infoText's placeholder: the icon and the 6 dp after it
             val fontPx = (if (merged.fontSize.isSpecified) merged.fontSize else 14.sp).toPx()
@@ -322,7 +343,7 @@ internal fun rememberFittedCaptionRows(
                 (if (rest.isEmpty()) 0f else plain(rest + InfoLine(InfoKind.COUNT, ""))) + pills(genre.flatMap { genreParts(it.text) })
             }
             val lineH = measurer.measure("A", merged, maxLines = 1).size.height.coerceAtLeast(1)
-            fitCaptionRows(fitted, widths, avail.toPx(), (spare.toPx() / lineH).toInt(), alwaysSplitNext)
+            fitCaptionRows(fitted, widths, avail.toPx(), (spare.toPx() / lineH).toInt())
         }
     }
 }
@@ -436,22 +457,62 @@ private fun infoLineHeight(): Dp {
     return maxOf(with(LocalDensity.current) { line.toDp() }, ICON)
 }
 
+/** The least room between the Game Switcher's info and its first hint ([SwitcherInfoRow]). */
+internal val SWITCHER_INFO_GAP = 24.dp
+
 /**
- * The selected game's [lines] on the switcher's band, the full width of the screen, sitting directly on its hint bar: an
- * eased fade ([nxEasedFade]) from [edgeAlpha] (the bar's alpha, so it reads as the bar continuing) at the bottom edge
- * to nothing at the top, with no solid stretch, over the text and [fadeReach] above it. One line tall, the text
- * left-aligned on the page inset ([nxPageInset]).
+ * How many lines the Game Switcher's info takes in its row ([SwitcherInfoRow]), px: 1 where its one-line [infoWidth]
+ * fits [rowWidth] less [hintsWidth] and the [gap] before them (no gap with no hints), else 2.
+ */
+internal fun switcherInfoLines(infoWidth: Float, hintsWidth: Float, rowWidth: Float, gap: Float): Int =
+    if (infoWidth <= rowWidth - if (hintsWidth > 0f) hintsWidth + gap else 0f) 1 else 2
+
+private const val SWITCHER_ROW_HINTS = "hints"
+private const val SWITCHER_ROW_INFO = "info"
+
+/**
+ * The Game Switcher's Full screen bottom row with Button hints shown: the selected game's [lines] on the page inset's
+ * start ([nxPageInset]), [hints] (a hint bar with no ground of its own) at the end, [SWITCHER_INFO_GAP] at least
+ * between, on the switcher's scrim. One line centred on the hints' line where it fits beside them
+ * ([switcherInfoLines]); else up to two lines in the room left of the hints, ellipsized after, the row growing to fit
+ * with the hints at its bottom. With info, an eased fade ([nxEasedFade]) from the scrim's alpha reaches
+ * [NX_EASED_FADE_REACH] above the row, so the text reads over a bright picture. [rowModifier]: the row's, not the fade's.
  */
 @Composable
-fun GameInfoBand(lines: List<InfoLine>, modifier: Modifier = Modifier, edgeAlpha: Float = NX_HINT_BAR_ALPHA, fadeReach: Dp = NX_EASED_FADE_REACH) {
-    if (lines.isEmpty()) return
+internal fun SwitcherInfoRow(lines: List<InfoLine>, rowModifier: Modifier, hints: @Composable () -> Unit) {
     val colors = LocalNxColors.current
     val inset = nxPageInset()
-    Box(
-        modifier.fillMaxWidth().nxEasedFade(colors.background, edgeAlpha).padding(top = fadeReach, bottom = 2.dp)
-            .padding(start = inset.start, end = inset.end).height(infoLineHeight()),
-        contentAlignment = Alignment.CenterStart,
-    ) { GameInfoBlock(lines, alignEnd = false) }
+    Column(Modifier.fillMaxWidth()) {
+        if (lines.isNotEmpty()) Box(Modifier.fillMaxWidth().height(NX_EASED_FADE_REACH).nxEasedFade(colors.background, NX_SWITCHER_BAR_ALPHA))
+        Layout(
+            content = {
+                Box(Modifier.layoutId(SWITCHER_ROW_HINTS)) { hints() }
+                if (lines.isNotEmpty()) Box(Modifier.layoutId(SWITCHER_ROW_INFO)) { GameInfoBlock(lines, alignEnd = false, maxLines = 2) }
+            },
+            modifier = rowModifier.fillMaxWidth().background(colors.scrimSwitcher),
+        ) { measurables, c ->
+            val width = c.maxWidth
+            val start = inset.start.roundToPx()
+            val row = (width - start - inset.end.roundToPx()).coerceAtLeast(0)
+            val barM = measurables.first { it.layoutId == SWITCHER_ROW_HINTS }
+            val infoM = measurables.firstOrNull { it.layoutId == SWITCHER_ROW_INFO }
+            // The bar's natural width is its hints' and its side padding (the page inset); touch only it is empty.
+            val hintsW = (barM.maxIntrinsicWidth(Constraints.Infinity) - (width - row)).coerceIn(0, row)
+            val gap = SWITCHER_INFO_GAP.roundToPx()
+            val bar = barM.measure(Constraints.fixedWidth(width))
+            val room = when {
+                infoM == null -> 0
+                switcherInfoLines(infoM.maxIntrinsicWidth(Constraints.Infinity).toFloat(), hintsW.toFloat(), row.toFloat(), gap.toFloat()) == 1 -> row
+                else -> (row - hintsW - if (hintsW > 0) gap else 0).coerceAtLeast(0)
+            }
+            val info = infoM?.measure(Constraints(maxWidth = room))
+            val height = maxOf(bar.height, info?.let { it.height + 2 * NX_HINT_BAR_PAD.roundToPx() } ?: 0)
+            layout(width, height) {
+                bar.placeRelative(0, height - bar.height)
+                info?.placeRelative(start, (height - info.height) / 2)
+            }
+        }
+    }
 }
 
 /**

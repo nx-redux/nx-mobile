@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.ui.HomeStrip
 import com.nxredux.mobile.ui.MainRow
+import com.nxredux.mobile.ui.gameListHeaderHeight
 
 /** List Home's Continue row tag, drawn after the game's name ([MainListBody]), as a shelf game's New or Not started. */
 private const val CONTINUE_TAG = "Continue"
@@ -41,16 +42,13 @@ internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { 
     }
 }
 
-/**
- * The room between List Home's header and its first game, and (the tab row hidden) under its last, in row pitches; a
- * List game list keeps it under its stats line too.
- */
+/** The room between List Home's header and its first game, in row pitches; a List game list keeps it under its stats line too. */
 internal const val HOME_LIST_GAP_ROWS = 0.5f
 
 /**
  * Home in the List style (Layouts → Home layout: List): the stats strip ([HomeStripLines] at the gutter, while Home
  * stats shows it; with the tab row hidden, in a header in its place, [homeStatsHeader]) over Home's [rows]
- * ([MainListBody], right under the header, or under the icon row ([iconsRoom]) with neither). App draws the selected game's picture behind ([com.nxredux.mobile.ui.menuBackground]).
+ * ([MainListBody], on the Games tab's rows under the header ([homeListUnderHeader]), or under the icon row ([iconsRoom]) with neither). App draws the selected game's picture behind ([com.nxredux.mobile.ui.menuBackground]).
  * A fresh install's only row, Pick a game, is its card filling the body instead.
  * Navigation lives in AppState: this only draws [selection], and taps go to [onSelect] / [onOpen] as a main menu List's
  * do. A long press on any row calls [onLongPress], on the Pick a game card only when [tabMenu] (a hidden tab to offer
@@ -61,6 +59,7 @@ internal fun HomeListScreen(
     rows: List<MainRow>, selection: () -> Int, strip: HomeStrip?,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onHint: ((NxButton) -> Unit)?,
     modifier: Modifier = Modifier, tabMenu: Boolean = false, iconsRoom: Dp = 0.dp, iconsWidth: Float = HOME_HEADER_ICONS_ROOM,
+    bottomRows: Float = 0f,   // row pitches kept under the last row ([com.nxredux.mobile.ui.mainMenuListBottomRows])
 ) {
     val chrome = LocalLauncherChrome.current
     val portrait = LocalPortrait.current
@@ -97,15 +96,15 @@ internal fun HomeListScreen(
                 return@Column
             }
             val names = remember(rows) { homeListRows(rows) }
-            // The rows right under the header (the stats), else under the icon row; the fade parts them.
+            // The rows on the Games tab's grid under the header (the stats), else under the icon row; the fade parts them.
             val listTop = when {
-                header != null -> 0.dp
+                header != null -> homeListUnderHeader(frame, header).dp
                 pageStrip != null -> (inkTop + inkH).coerceAtLeast(0f).dp
                 else -> iconsRoom
             }
             // Half a row's room between the stats and the first game, so Home's top does not crowd its list.
             MainListBody(names, selection, listTop, onSelect, onOpen, onLongPress, Modifier.weight(1f), gapRows = if (header != null) HOME_LIST_GAP_ROWS else 0f,
-                bottomRows = if (header != null) HOME_LIST_GAP_ROWS else 0f,   // the tab row hidden: the other half off the bottom edge
+                bottomRows = bottomRows,
             )
         }
         HomeStripOverlay(shownStrip, pageStrip, header?.takeIf { shownStrip != null }, statLines, inkTop, capTop, frame, inset, iconsWidth)
@@ -179,6 +178,13 @@ internal fun HomePickCard(
         )
     }
 }
+
+/**
+ * The room between List Home's stats [header] and its list, dp: down to the Games tab's info header's bottom with the
+ * next goal's line kept ([gameListHeaderHeight]), so the rows land on that tab's rows and show as many.
+ */
+internal fun homeListUnderHeader(f: HomeFrame, header: HomeStatsHeader): Float =
+    (gameListHeaderHeight(f, next = true) - header.height).coerceAtLeast(0f)
 
 /**
  * The room List Home keeps above its body: the stats header's ([header], the tab row hidden), none under the tab row, and

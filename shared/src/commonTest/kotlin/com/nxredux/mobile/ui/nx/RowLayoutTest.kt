@@ -269,7 +269,7 @@ class RowLayoutTest {
 
     // A game list's horizontal Carousel: the time and achievements in the picture, the game's details under its name.
     @Test fun aGameListCarouselSplitsItsLinesByKind() {
-        val time = InfoLine(InfoKind.TIME, "Today - 1h")
+        val time = InfoLine(InfoKind.TIME, "Today, 1h total")
         val ach = InfoLine(InfoKind.ACHIEVEMENTS, "3 of 10")
         val next = InfoLine(InfoKind.NEXT, "Next: First")
         val genre = InfoLine(InfoKind.GENRE, "Platform")
@@ -277,7 +277,7 @@ class RowLayoutTest {
         assertEquals(CarouselGameLines(listOf(time), emptyList()), carouselGameLines(listOf(time)))                 // stats only
         assertEquals(CarouselGameLines(listOf(ach, next), emptyList()), carouselGameLines(listOf(ach, next)))      // achievements only
         assertEquals(CarouselGameLines(emptyList(), listOf(genre, release)), carouselGameLines(listOf(genre, release)))   // details only
-        assertEquals(CarouselGameLines(listOf(time, ach), listOf(genre, release)), carouselGameLines(listOf(time, ach, genre, release)))
+        assertEquals(CarouselGameLines(listOf(ach, next, time), listOf(genre, release)), carouselGameLines(listOf(ach, next, time, genre, release)))
         assertEquals(CarouselGameLines(emptyList(), emptyList()), carouselGameLines(emptyList()))
         // No details stored: the genre pill's stand-in ([NO_GENRE]) is not a detail, nothing goes under the name.
         assertEquals(CarouselGameLines(listOf(time), emptyList()), carouselGameLines(listOf(time, InfoLine(InfoKind.GENRE, NO_GENRE))))
@@ -286,7 +286,7 @@ class RowLayoutTest {
 
     // A game list Carousel card: shaded with its stats block only while lit with stats to show; unlit, the lines unread.
     @Test fun aCarouselCardIsShadedOnlyWithStatsToShow() {
-        val time = InfoLine(InfoKind.TIME, "Today - 1h")
+        val time = InfoLine(InfoKind.TIME, "Today, 1h total")
         assertTrue(carouselCardShaded(lit = true) { listOf(time) })
         assertFalse(carouselCardShaded(lit = true) { emptyList() })                                        // never played
         assertFalse(carouselCardShaded(lit = true) { carouselGameLines(listOf(InfoLine(InfoKind.GENRE, "Sports"))).picture })   // details only
@@ -322,10 +322,10 @@ class RowLayoutTest {
     // tile sits half the info lines lower than with them, centred on what is drawn. Home's captions (Continue, a pin)
     // likewise keep no info room, so a name may take the second line.
     @Test fun noExtraInfoLeavesTheCaptionTheNameAlone() {
-        val info = listOf(InfoLine(InfoKind.TIME, "Today - 1h"), InfoLine(InfoKind.ACHIEVEMENTS, "3 of 10"), InfoLine(InfoKind.NEXT, "Next: First"))
-        // The time and trophies, then Next; an empty row left out.
+        val info = listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 10"), InfoLine(InfoKind.NEXT, "Next: First"), InfoLine(InfoKind.TIME, "Today, 1h total"))
+        // The trophies with Next, then the time; an empty row left out.
         assertEquals(listOf(info.take(2), info.drop(2)), carouselCaptionRows("Name", info))
-        assertEquals(listOf(info.take(1)), carouselCaptionRows("Name", info.take(1)))
+        assertEquals(listOf(info.take(2)), carouselCaptionRows("Name", info.take(2)))
         assertEquals(listOf(info.drop(2)), carouselCaptionRows("Name", info.drop(2)))
         assertEquals(emptyList(), carouselCaptionRows("Name", emptyList()))
         assertEquals(emptyList(), carouselCaptionRows(null, info))

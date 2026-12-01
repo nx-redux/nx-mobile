@@ -41,7 +41,7 @@ internal fun gridDrawable(widthDp: Float, heightDp: Float, g: GridGeometry): Boo
 /**
  * The Grid style (main menu tabs, game lists), held either way: [tiles] row by row, scrolling up and down only
  * ([gridVertical]: columns from the width and the tiles' least width, at least 3 rows filling the box, a gap under its top). It rests on a
- * row; while more rows are beyond an edge it fades a short fixed height ([TILE_GRID_FADE]), never a whole row; the selection stops on the second
+ * row; while more rows are beyond an edge it fades [NX_SCROLL_FADE], never a whole row; the selection stops on the second
  * row from an edge so it is never in it ([homeListScroll]). A grid that fits sits on the box's bottom, its last row a gap
  * over what is under it. Sideways swipes are the main menu's (they switch tabs); Carousels alone scroll sideways.
  * Reports its columns through [onColumns], so the d-pad steps by whole rows ([gridStep]).
@@ -82,8 +82,8 @@ fun NxTileGrid(
         // Sized above the fixed gap over the tab row ([GRID_TAB_GAP], the last row's own gap part of it). Tools: the app
         // drawer's fixed tiles whatever the screen ([gridFixedTools]).
         val fixed = kind == GridTileKind.ICON
-        val g = if (fixed) gridFixedTools(width, height - (GRID_TAB_GAP - TOOL_APPS_GAP), inset.start.value, inset.end.value, density.fontScale)
-            else gridMatched(width, height - (GRID_TAB_GAP - GRID_GAP), window.width.value, window.height.value, kind, portrait, inset.start.value, inset.end.value, skin = skin)
+        val g = if (fixed) gridFixedTools(width, height - gridBandUnder(TOOL_APPS_GAP), inset.start.value, inset.end.value, density.fontScale)
+            else gridMatched(width, height - gridBandUnder(GRID_GAP), window.width.value, window.height.value, kind, portrait, inset.start.value, inset.end.value, skin = skin)
         if (!gridDrawable(width, height, g)) return@BoxWithConstraints
         // Tools: the fewest columns that fill the rows in view, the block centred ([toolsColumns]); else every column that fits.
         val columns = if (fixed) toolsColumns(tiles.size, g.columns, g.rows) else g.columns
@@ -104,7 +104,7 @@ fun NxTileGrid(
         val gapPx = with(density) { g.gap.dp.roundToPx() }
         val topPx = if (topGap) gapPx else 0
         // A gap under the box's top; at its bottom the fixed [GRID_TAB_GAP], the last row's own gap part of it.
-        val tabGapPx = with(density) { (GRID_TAB_GAP - g.gap).dp.roundToPx() }
+        val tabGapPx = with(density) { gridBandUnder(g.gap).dp.roundToPx() }
         val band = (constraints.maxHeight - topPx - tabGapPx).coerceAtLeast(g.rows)
         // A row's px: the band's share (the rows fill it), or a fixed-height tile's own when that is less (the pad case).
         val pitchPx = minOf(band / g.rows, with(density) { (g.tileH + g.gap).dp.roundToPx() })
@@ -113,7 +113,7 @@ fun NxTileGrid(
         val fits = rows * pitchPx <= band
         val whole = homeListViewport(band, rows * pitchPx, pitchPx)
         // Fewer than three rows in view (the pad under the page, scrolling): the selected row centred in the whole band,
-        // half a row showing either side, its outer quarter faded where more is that way ([nxEdgeFade]), never on it.
+        // half a row showing either side, its outer edge faded where more is that way ([nxScrollFade]), never on it.
         val roomy = fits || whole / maxOf(1, pitchPx) >= GRID_MIN_ROWS
         val viewport = if (roomy) whole else band
         val placed = remember(state) { BooleanArray(1) }
@@ -135,8 +135,7 @@ fun NxTileGrid(
             Modifier.align(if (fits && !fixed) Alignment.BottomStart else Alignment.TopStart)
                 .padding(top = if (fits && !fixed) 0.dp else with(density) { topPx.toDp() }, bottom = if (fits && !fixed) with(density) { tabGapPx.toDp() } else 0.dp)
                 .fillMaxWidth().height(with(density) { viewport.toDp() })
-                // A short fixed fade: enough to show more tiles are there without dimming a whole row of them.
-                .nxEdgeFade({ state.canScrollBackward }, { state.canScrollForward }, TILE_GRID_FADE, strong = roomy),
+                .nxScrollFade(state, strong = roomy),
             // Tools that fit: centred in the box (a scrolling drawer starts at its top).
             state = state, verticalArrangement = if (fixed) (if (fits) Arrangement.Center else Arrangement.Top) else Arrangement.Bottom,
             flingBehavior = if (roomy) rememberNxRowSnapFling(state) else rememberSnapFlingBehavior(state, SnapPosition.Center),
@@ -183,5 +182,3 @@ fun NxTileGrid(
  */
 internal fun gridCentredScroll(row: Int, rows: Int, pitch: Int, viewport: Int): Int =
     (row * pitch - (viewport - pitch) / 2).coerceIn(0, (rows * pitch - viewport).coerceAtLeast(0))
-
-private val TILE_GRID_FADE = 24.dp

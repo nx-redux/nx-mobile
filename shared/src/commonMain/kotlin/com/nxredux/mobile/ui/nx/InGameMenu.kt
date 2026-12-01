@@ -560,7 +560,7 @@ private fun RootList(page: MenuPage, pageRowHeight: Dp, onSelect: (Int) -> Unit,
                 NxRow(openedLabel(row.label, opened && i == page.selected), secondary = value?.let { if (i == page.selected) "<  $it  >" else it })
             },
             selected = page.selected, rowHeight = rowHeight,
-            // All its rows where they fit; a short glass (a 3DS top screen under a skin) clips it, and it scrolls under a thin fade.
+            // All its rows where they fit; a short glass (a 3DS top screen under a skin) clips it, and it scrolls under the fade.
             shown = page.rows.size,
             onSelect = onSelect, onActivate = onActivate, focused = focused,
             // Level with the panel's tab row: its first pill centred on the tab words.
@@ -571,7 +571,7 @@ private fun RootList(page: MenuPage, pageRowHeight: Dp, onSelect: (Int) -> Unit,
 }
 
 /**
- * A word list ([RootList], [RowsBody]): [rows] [rowHeight] apart in a box [shown] rows high, under the thin fade, the
+ * A word list ([RootList], [RowsBody]): [rows] [rowHeight] apart in a box [shown] rows high, under the fade, the
  * words at [menuWordSize], the rest in inkDim and the selected one's ink by [focused] ([menuWordInk]). [gestures]: after
  * the fade, on the list's box.
  */
@@ -590,10 +590,11 @@ private fun MenuWordList(
     val listState = rememberLazyListState()
     NxList(
         rows = rows, selectedIndex = selected, onSelect = onSelect, onOpen = onActivate,
-        modifier = modifier.fillMaxWidth().height(wordListHeight(rowHeight, shown, LocalDensity.current)).nxScrollFade(listState, MENU_LIST_FADE).then(gestures),
+        modifier = modifier.fillMaxWidth().height(wordListHeight(rowHeight, shown, LocalDensity.current)).then(gestures),
         listState = listState,
         rowHeightOverride = rowHeight, pillPaddingOverride = MenuPillPadding,
         textSizeOverride = menuWordSize(), restInk = LocalNxColors.current.inkDim, wordInk = menuWordInk(focused),
+        scrollFade = true,   // the selected word kept clear of the fade
     )
 }
 
@@ -628,12 +629,6 @@ private fun menuWordPitch(base: Dp): Dp = maxOf(base, with(LocalDensity.current)
  */
 internal fun wordListHeight(rowHeight: Dp, rows: Int, density: Density): Dp =
     with(density) { (rowHeight.roundToPx() * rows.coerceAtLeast(1)).toDp() }
-
-/**
- * The menu word lists' "more this way" fade: a sliver, not a row, so a list in a short glass (a 3DS top screen
- * under a skin) keeps its rows readable while the cut edge still reads as continuing.
- */
-private val MENU_LIST_FADE = 14.dp
 
 /** A word list row's least pitch as a share of its word size. */
 private const val MENU_WORD_PITCH = 1.4f
@@ -673,9 +668,7 @@ private fun SplitBody(
         val wordsNeed = rememberWordListWidth(split.panes.left, menuWordSize(), opened = true) + (nxListInset() - MenuPillPadding) + 12.dp
         val grows = split.panes.left.kind == PageKind.Root
         SplitPanes(
-            // No divider: the list and the panel (or the page) are one surface.
             leftShare = if (grows) maxOf(SETTINGS_SPLIT_LEFT, wordsNeed / maxWidth).coerceAtMost(WORDS_PANE_MAX_SHARE) else SETTINGS_SPLIT_LEFT,
-            divider = false,
             left = {
                 val l = leftPane(state, split, onSelect, onActivate, onChange)
                 PaneBody(split.panes.left, rowHeight, l.onSelect, l.onActivate, l.onChange, detail, l.focused, l.opened)
@@ -749,7 +742,7 @@ private fun RowsBody(
             rows = page.rows.mapIndexed { i, row -> NxRow(openedLabel(row.label, opened && i == page.selected)) },
             selected = page.selected, rowHeight = itemHeight,
             // All its rows, as the root list beside it: the pane clips the box, so a row past its foot peeks under the
-            // thin fade (a box of whole rows only would end on a row's edge, the rest hidden with nothing to show it).
+            // fade (a box of whole rows only would end on a row's edge, the rest hidden with nothing to show it).
             shown = page.rows.size,
             onSelect = onSelect, onActivate = onActivate, focused = focused,
         )
@@ -808,7 +801,7 @@ private fun MessageBody(page: MenuPage, onDismiss: () -> Unit, modifier: Modifie
             lineHeight = NxTextSizes.menuMessageLine,
             textAlign = TextAlign.Center,
             // No line cap: an option's full description can outgrow the page, so it scrolls (centred when it fits).
-            modifier = Modifier.verticalScroll(scroll).padding(vertical = 8.dp),
+            modifier = Modifier.nxScrollFade(scroll).verticalScroll(scroll).padding(vertical = 8.dp),
         )
     }
 }

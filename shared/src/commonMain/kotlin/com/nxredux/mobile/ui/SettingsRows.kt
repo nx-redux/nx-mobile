@@ -609,7 +609,7 @@ internal class SettingsRows(
     }
 
     /**
-     * The game lists' group: the options their layout has, the Layout icon and the achievements panel, a vertical list's
+     * The game lists' group: the options their layout has, the Layout icon and the Details panel, a vertical list's
      * alignment, then the layout and its orientation last, right above the picture they change.
      */
     private fun layoutGameListRows(): List<SettingsRow> {
@@ -619,9 +619,9 @@ internal class SettingsRows(
             SettingsRow(SettingsKind.LIST_ART, "List art", s.gameListArt.label).takeIf { list == MenuStyle.LIST },
             // Every layout: it also picks the game panel's header and the Game Switcher's box.
             SettingsRow(SettingsKind.BACKDROP_ART, "Backdrop art", s.backdropArt.label),
-            // A game list's Layout icon (hidden: Layouts only), and its trophy icon and X hint (hidden: X and the game's menu).
+            // A game list's Layout icon (hidden: Layouts only), and its Details panel's icon and X hint (hidden: X and the game's menu).
             SettingsRow(SettingsKind.LAYOUT_OPTIONS, "Layout options", showHide(s.gameListLayoutOptions)),
-            SettingsRow(SettingsKind.ACHIEVEMENTS_PANEL, "Achievements panel", showHide(s.gameListAchievementsPanel)).takeIf { deps.achievements != null },
+            SettingsRow(SettingsKind.ACHIEVEMENTS_PANEL, "Details panel", showHide(s.gameListAchievementsPanel)),
             // A vertical list's alignment: with the layout rows, just above them.
             SettingsRow(SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT, "Alignment", verticalAlignmentLabel(s.gameListVerticalAlignment))
                 .takeIf { MenuStyles.effectiveOrientation(list, orientation) == MenuOrientation.VERTICAL },

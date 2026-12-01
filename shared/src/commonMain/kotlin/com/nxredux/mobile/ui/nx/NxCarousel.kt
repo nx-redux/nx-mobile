@@ -40,7 +40,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 internal const val CAPTION_GAP = 16f     // dp between the centre tile's bottom edge and the caption
-/** The Carousel caption's info rows ([carouselCaptionRows]): the time and trophies, then the next goal. */
+/** The Carousel caption's info rows ([carouselCaptionRows]): the trophies with the next goal, then the time. */
 private const val CAROUSEL_INFO_ROWS = 2
 /** The dp a game caption's extra lines ([CaptionInfoRows]) keep clear above the body's bottom (the hint bar). */
 internal const val CAPTION_SPARE_MARGIN = 8f
@@ -215,14 +215,22 @@ private fun BoxScope.CarouselItem(
 }
 
 /**
- * The Carousel caption's info rows under a [title], none without either. As on the handheld: the time and the
- * achievement count on the first row, the next goal on the second, an empty row left out; a game list's ([gameList])
+ * The Carousel caption's info rows under a [title], none without either: the achievement count with the next goal
+ * on the first row, the play time on the second ([backdropCaptionRows]), an empty row left out; a game list's ([gameList])
  * one line a row, as its vertical stack's caption ([stackCaptionRows]). With Layouts → Extra info hidden the info is
  * empty ([com.nxredux.mobile.ui.launcherGameInfo]), so the caption is the name alone and its drawn height
  * ([rememberCaptionHeights]) the name's, which [rowSelectedTop] centres on.
  */
 internal fun carouselCaptionRows(title: String?, info: List<InfoLine>, gameList: Boolean = false): List<List<InfoLine>> =
     if (title == null) emptyList() else if (gameList) stackCaptionRows(info) else backdropCaptionRows(info)
+
+/**
+ * The rows game [stats] stack on under or beside the art: the achievement count with the next goal, then the play time
+ * alone, as every place that shows a game's stats orders them ([com.nxredux.mobile.ui.gameInfoLines]); a row without
+ * data is left out.
+ */
+internal fun statRows(stats: List<InfoLine>): List<List<InfoLine>> =
+    listOf(stats.filter { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.NEXT }, stats.filter { it.kind == InfoKind.TIME }).filter { it.isNotEmpty() }
 
 /** A game list Carousel's lines ([carouselGameLines]): those in the selected card's [picture], those [underTitle]. */
 internal data class CarouselGameLines(val picture: List<InfoLine>, val underTitle: List<InfoLine>)

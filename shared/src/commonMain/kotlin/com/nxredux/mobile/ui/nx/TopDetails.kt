@@ -159,7 +159,8 @@ internal fun detailsMark(width: Dp, height: Dp): Boolean {
 
 /**
  * The top screen's game details, in the stats page's language: on the left, anchored to the bottom, the title, the
- * genre line, the play line and the achievements block (a count, a bar and the next goal); on the right, one picture
+ * genre line, the achievements block (a count, a bar and the next goal) and the play line, as every place orders a
+ * game's stats (the achievements first); on the right, one picture
  * at its own aspect ([detailsImage], [detailsPictureRatio]) captioned "Continue · <when>" when it is the resume save's.
  * The small NX mark sits at the top right where it costs nothing ([detailsMark]).
  * Nothing scrolls; the synopsis takes the lines the rest leaves ([synopsisLines]), and a small screen drops the picture, then
@@ -210,13 +211,9 @@ private fun DetailsText(details: TopDetails, now: Long, fit: DetailsFit, onAchie
                 )
             }
         }
-        // A Download Play row is a different game each session: a play line for the row itself would mean nothing.
-        if (!SystemRows.isRow(details.entry.game.ref.value)) Text(
-            playLine(details.info, now), color = colors.listText, fontFamily = font, fontSize = 18.sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 16.dp),
-        )
-        detailsAchievements(details.achievements, details.info?.ra)?.let { a ->
-            Column(Modifier.padding(top = 20.dp).fillMaxWidth().cleanTap(onAchievements)) {
+        val achievements = detailsAchievements(details.achievements, details.info?.ra)
+        achievements?.let { a ->
+            Column(Modifier.padding(top = 16.dp).fillMaxWidth().cleanTap(onAchievements)) {
                 Text(
                     "ACHIEVEMENTS$INFO_SEPARATOR${a.unlocked} OF ${a.total}", color = colors.hint, fontFamily = font, fontSize = 12.sp,
                     letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -236,6 +233,11 @@ private fun DetailsText(details: TopDetails, now: Long, fit: DetailsFit, onAchie
                 }
             }
         }
+        // A Download Play row is a different game each session: a play line for the row itself would mean nothing.
+        if (!SystemRows.isRow(details.entry.game.ref.value)) Text(
+            playLine(details.info, now), color = colors.listText, fontFamily = font, fontSize = 18.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = if (achievements != null) 20.dp else 16.dp),
+        )
     }
 }
 

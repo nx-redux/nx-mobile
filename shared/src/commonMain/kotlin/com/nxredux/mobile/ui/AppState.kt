@@ -522,7 +522,7 @@ class AppState(
     private val tipsShown = HashSet<FirstTip>()
     private var tipGuard: Job? = null   // as [androidAskGuard]: a button held from before the tip doesn't answer it
     /**
-     * A game list's panel is open (the achievements panel or the art panel): on the Games tab the menu is then not free
+     * A game list's panel is open (the Details panel or the art panel): on the Games tab the menu is then not free
      * ([menuFree]). Declared before its readers; it follows the panels from where they are built ([artPanel]).
      */
     private val _panelOpen = MutableStateFlow(false)
@@ -732,14 +732,22 @@ class AppState(
             override fun libraryIndex(): LibraryIndex? = this@AppState.libraryIndex.snapshot
             override fun openPicker(title: String, labels: List<String>, current: Int, apply: (Int) -> Unit) =
                 settingsUi.openPicker(title, labels, current, apply)
+            override fun storedGameInfo(path: String): StoredGameInfo? = this@AppState.gameMeta.value[path]
+            override suspend fun readStoredGameInfo(entry: Listed): StoredGameInfo? = topScreen.readGameMeta(entry)
+            override fun dualMenu(): Boolean = _dualMenu.value
+            override fun gameInfo(path: String): GameInfo? = _gameInfo.value[path]
         },
     )
-    /** The achievements panel over a game list; null while closed. */
+    /** The Details panel over a game list; null while closed. */
     val raPanel: StateFlow<RaPanel?> = ra.raPanel
+    /** The open panel's presses that scroll its Details tab ([RaScreenController.raPanelScroll]). */
+    val raPanelScroll: kotlinx.coroutines.flow.SharedFlow<PanelScroll> = ra.raPanelScroll
+    /** A tap on the open panel's tab word ([RaScreenController.selectRaPanelTab]). */
+    fun selectRaPanelTab(tab: PanelTab) = ra.selectRaPanelTab(tab)
     /** The signed-in player's summary beside the RetroAchievements page ([RaScreenController.raProfile]). */
     val raProfile: StateFlow<com.nxredux.mobile.achievements.RaProfile?> = ra.raProfile
     /** The top screen's details and stats pages and the highlighted game's info. Before [init]: its collectors call it. */
-    private val topScreen = TopScreenController(
+    private val topScreen: TopScreenController = TopScreenController(
         scope, _screen, _selection, _dualMenu, _gameInfo, deps, ra,
         host = object : TopScreenHost {
             override fun systems(): List<SystemFolder> = systemsCache
@@ -970,10 +978,11 @@ class AppState(
                 refreshGameInfo()   // a game was just played
             }
         }
-        // The achievements panel follows the game list's selection, and closes off the game list.
+        // The Details panel follows the game list's selection, and closes off the game list.
         scope.launch { _selection.collect { ra.followRaPanel(); topScreen.followTopDetails(); topScreen.followTopStats(); topScreen.followGameMeta() } }
         // The top screen's details: new play time re-reads the shown game; its achievements land in place. Stats too.
         scope.launch { _gameInfo.collect { topScreen.followTopDetails(reread = true); topScreen.followTopStats() } }
+        scope.launch { gameMeta.collect { ra.followRaPanelDetails() } }   // the highlighted game's info read after the panel followed it
         scope.launch {
             ra.detailsRa.collect { r ->
                 topScreen.onDetailsRa(r)
@@ -985,7 +994,7 @@ class AppState(
                 topScreen.followTopStats()
                 topScreen.followGameMeta()
                 if (it !is Screen.Games) { ra.closeRaPanel() } else { ra.followRaPanel() }
-                if (it !is Screen.Games) closeArtPanel()   // as the achievements panel: only over a game list
+                if (it !is Screen.Games) closeArtPanel()   // as the Details panel: only over a game list
             }
         }
         deps.achievements?.let { c ->
@@ -1454,7 +1463,7 @@ class AppState(
 
     /**
      * The main menu with nothing over it: no context menu, no START prompt (the Games tab: nor a Layout dropdown, the
-     * achievements panel or the art panel).
+     * Details panel or the art panel).
      */
     private fun menuFree(s: Screen): Boolean = s.isMainMenu && s.contextMenu == null && when (s) {
         is Screen.Systems -> s.search == null && s.layoutMenu == null
@@ -2916,23 +2925,25 @@ class AppState(
         }
     }
 
-    /** The Layout dropdown has the buttons: UP / DOWN move, A picks, B closes. */
+    /** The Layout dropdown has the buttons: the d-pad moves in its grid ([layoutMenuMove]), A picks, B closes. */
     private fun onLayoutMenuButton(s: Screen.Games, at: Int, button: NxButton) {
         when (button) {
-            NxButton.UP -> _screen.value = s.copy(layoutMenu = (at - 1).coerceAtLeast(0))
-            NxButton.DOWN -> _screen.value = s.copy(layoutMenu = (at + 1).coerceAtMost(GameListLayouts.choices(_dualMenu.value).lastIndex))
+            NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT -> {
+                val count = GameListLayouts.choices(_dualMenu.value).size
+                _screen.value = s.copy(layoutMenu = layoutMenuMove(at, count, layoutMenuColumns(count), button))
+            }
             NxButton.A -> pickLayout(at)
             NxButton.B -> _screen.value = s.copy(layoutMenu = null)
             else -> Unit
         }
     }
 
-    /** The main menu tab's Layout dropdown has the buttons: UP / DOWN move, A picks, B closes. */
+    /** The main menu tab's Layout dropdown has the buttons: the d-pad moves in its grid ([layoutMenuMove]), A picks, B closes. */
     private fun onLayoutMenuButton(s: Screen.Systems, at: Int, button: NxButton) {
-        val last = (s.category?.let(MenuTabLayouts::choices)?.lastIndex ?: -1).coerceAtLeast(0)
+        val count = s.category?.let(MenuTabLayouts::choices)?.size ?: 0
         when (button) {
-            NxButton.UP -> _screen.value = s.copy(layoutMenu = (at - 1).coerceAtLeast(0))
-            NxButton.DOWN -> _screen.value = s.copy(layoutMenu = (at + 1).coerceAtMost(last))
+            NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT ->
+                if (count > 0) _screen.value = s.copy(layoutMenu = layoutMenuMove(at, count, layoutMenuColumns(count), button))
             NxButton.A -> pickLayout(at)
             NxButton.B -> _screen.value = s.copy(layoutMenu = null)
             else -> Unit
@@ -3143,11 +3154,11 @@ class AppState(
 
     // --- RetroAchievements: the panel and the Tools pages live in RaScreenController ---
 
-    /** The platform has RetroAchievements and the user is signed in: a game list offers the panel (the trophy icon, X, the game's menu). */
+    /** The platform has RetroAchievements and the user is signed in: the Details panel has achievements to show. */
     val hasAchievements: Boolean get() = ra.hasAchievements
-    /** The trophy icon: opens the panel on the highlighted game, or closes it. */
+    /** The panel's icon: opens the Details panel on the highlighted game, or closes it. */
     fun toggleRaPanel() = ra.toggleRaPanel()
-    /** X (or the trophy icon) on a game list: the panel on its highlighted game. */
+    /** X (or the panel's icon) on a game list: the Details panel on its highlighted game. */
     fun openRaPanel() = ra.openRaPanel()
     fun closeRaPanel() = ra.closeRaPanel()
     /** A tap on the panel's achievement [index] (of the shown rows): its details. */
@@ -3170,15 +3181,15 @@ class AppState(
         if (at >= 0) selectTab(at) else openHiddenTab(category)
     }
 
-    /** The tools this platform has and the user's Android apps, all by name; Settings last. */
-    private fun toolRows(): List<ToolRow> = (listOfNotNull(
+    /** The tools this platform has and the user's Android apps, in the Tools order ([orderToolRows]). */
+    private fun toolRows(): List<ToolRow> = orderToolRows(listOfNotNull(
         deps.achievements?.let { ToolRow(ToolKind.RETRO_ACHIEVEMENTS, "RetroAchievements", null) },
         deps.gameTime?.let { ToolRow(ToolKind.GAME_TIME, "Game Tracker", null) },
         artworkScreens?.let { ToolRow(ToolKind.ARTWORK, ToolKind.ARTWORK.toolName!!, null) },
         ToolRow(ToolKind.CHEAT_DB, "Cheats & Patches", null),
         deps.deviceSync?.let { ToolRow(ToolKind.DEVICE_SYNC, "Device Sync", null) },
         deps.launcher?.let { ToolRow(ToolKind.APPS, ToolKind.APPS.toolName!!, null) },
-    ) + appToolRows()).sortedBy { it.label.lowercase() } + ToolRow(ToolKind.SETTINGS, ToolKind.SETTINGS.toolName!!, null)
+    ) + appToolRows() + ToolRow(ToolKind.SETTINGS, ToolKind.SETTINGS.toolName!!, null))
 
     /**
      * The Android apps the user added; one not installed is skipped (and kept, for a reinstall), and so is
@@ -3764,6 +3775,7 @@ class AppState(
             override val pins: List<Shortcut> get() = this@AppState.pins
             override val toolPins: List<String> get() = this@AppState.toolPins
             override val kidsOn: Boolean get() = kidsUi.kidsMode != KidsMode.Off
+            override val homeShown: Boolean get() = settingsContent.tabSetting(MenuCategory.HOME)
             override val kidsRestricted: Boolean get() = !kidsUi.kidsToolsAllowed
             override suspend fun writeToolPins(keys: List<String>): Boolean = this@AppState.writeToolPins(keys)
             override fun select(index: Int) = this@AppState.select(index)
@@ -3781,13 +3793,15 @@ class AppState(
             override suspend fun applyHidden(entry: Listed, hidden: Boolean, closeMenu: Boolean) = this@AppState.applyHidden(entry, hidden, closeMenu)
             override suspend fun renameInIndex(game: GameEntry, name: String): Boolean = this@AppState.renameInIndex(game, name)
             override fun finishSwitch(game: GameEntry, from: SystemFolder, tag: String) = this@AppState.finishSwitch(game, from, tag)
+            override suspend fun moveInIndex(game: GameEntry, from: SystemFolder, toTag: String): Boolean = this@AppState.moveInIndex(game, from, toTag)
             override fun openGameSettings(entry: Listed) = emulatorSettings.openGame(entry)
             override fun artMenu(entry: Listed): ArtMenuItem = artworkScreens?.artMenu(entry) ?: ArtMenuItem.NONE
             override fun openArtPanel(entry: Listed, fetchFirst: Boolean) = this@AppState.openArtPanel(entry, fetchFirst)
             override fun netplayOffered(entry: Listed): Boolean = this@AppState.netplay?.offers(entry) == true
             override fun openNetplay(entry: Listed) = this@AppState.openNetplay(entry)
             override val netplayInMenu: Boolean get() = !launcherChrome().netplayHint || _screen.value.isMainMenu   // the main menu (the Games tab too) has no hint bar
-            override val achievementsInMenu: Boolean get() = hasAchievements && !deps.settings.gameListAchievementsPanel
+            override fun achievementsInMenu(entry: Listed): Boolean = !deps.settings.gameListAchievementsPanel && ra.offersPanel(entry)
+            override val panelName: String get() = panelLabel(_dualMenu.value)
             override fun openAchievements() = ra.openRaPanel()
             override suspend fun canResume(entry: Listed): Boolean = deps.userData.resumeInfo(entry.system.tag, entry.game.fileName).canResume
             override fun playFromStart(entry: Listed) = launches.playFromStart(entry)
@@ -3886,7 +3900,7 @@ class AppState(
         showNotice(if (hidden) "Hidden. Unhide in Tools › Settings › Library" else "Unhidden")
     }
 
-    /** Rename Rom's index step: renames [game] in memory and on disk, then the playable cache; false on a stale list (no change). */
+    /** Rename's index step: renames [game] in memory and on disk, then the playable cache; false on a stale list (no change). */
     private suspend fun renameInIndex(game: GameEntry, name: String): Boolean {
         return mutateIndex(IndexRefresh()) { current -> current?.rename(game, name) } != null
     }
@@ -4191,7 +4205,7 @@ class AppState(
             NxButton.SELECT -> switcher.openSwitcher()
             // A game list searches its own games; the main menu, the Games tab too, every game (START's global search).
             NxButton.START -> if (_screen.value.let { it is Screen.Games && !it.isTab }) openListSearch() else openSearch()
-            NxButton.X -> if (_screen.value is Screen.Games) ra.openRaPanel()   // the highlighted game's achievements
+            NxButton.X -> if (_screen.value is Screen.Games) ra.openRaPanel()   // the highlighted game's panel: its details and achievements
             NxButton.MENU -> openContextMenu()
             // L1 / R1: the main menu's tabs (on the Games tab a fresh press only, as LEFT / RIGHT); a console's list jumps by letter.
             NxButton.L1, NxButton.R1 -> when (val s = _screen.value) {

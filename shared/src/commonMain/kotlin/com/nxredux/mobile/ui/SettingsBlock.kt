@@ -1,9 +1,10 @@
 package com.nxredux.mobile.ui
 
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.foundation.layout.heightIn
 import com.nxredux.mobile.ui.nx.PageInset
-import com.nxredux.mobile.ui.nx.LocalInSkin
+import com.nxredux.mobile.ui.nx.FooterMode
+import com.nxredux.mobile.ui.nx.LocalFooterMode
+import com.nxredux.mobile.ui.nx.LocalNxHintBarHidden
+import com.nxredux.mobile.ui.nx.hintBarDrawn
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.rememberNxRowSnapFling
 import com.nxredux.mobile.ui.nx.LocalNxFontWeights
@@ -31,15 +32,20 @@ import com.nxredux.mobile.ui.nx.NxKeepSelectedInView
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.openedLabel
 import com.nxredux.mobile.ui.nx.nxScrollFade
+import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
+import com.nxredux.mobile.ui.nx.nxKeepRoom
 import com.nxredux.mobile.ui.nx.nxTap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.Alignment
@@ -131,18 +137,29 @@ fun settingsFrameLeft(stageWidth: Dp, sectionRight: Dp, gutter: Dp): Dp =
     stageWidth - gutter - settingsFrameWidth(stageWidth, sectionRight, gutter)
 
 /**
- * The blocks' bottom inset inside the screen slot. App already pads the shell by the system bars (the gesture bar
- * included) and HandheldShell puts the slot above the on-screen pad, so this is all that is added here.
+ * A page's content's bottom inset with no hint bar row under it: its end (a word block's last word, a list's last row)
+ * rests on the line the main menu's tab words and a hint bar's words sit on (the middle of a
+ * [com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT] row), so no band of nothing is left under it.
  */
-val SETTINGS_BLOCK_BOTTOM = 32.dp
+internal val SETTINGS_CONTENT_BOTTOM = 16.dp
 
 /**
- * The blocks' bottom inset here ([SETTINGS_BLOCK_BOTTOM]): half of it inside a pad skin's frame, as the side inset
- * ([com.nxredux.mobile.ui.nx.PAGE_INSET_SKIN]), the frame and its bezel being a margin already (on a skin's small touch
- * screen the full one left a band of nothing between a scrolling list and the hints).
+ * Whether a page draws a hint bar's row at its foot: asked for ([hintBar]) and drawn under [footer] and [hidden]
+ * ([hintBarDrawn], the bar's own test); an empty bar keeps its row too (a pane whose hints the other pane shows).
  */
+internal fun settingsBarRow(hintBar: Boolean, footer: FooterMode, hidden: Boolean): Boolean =
+    hintBar && hintBarDrawn(footer, hidden, always = false)
+
+/**
+ * A page's content's bottom inset: none above a bar's row ([barRow]), whose own room is the gap, so the content ends
+ * right on it; else [SETTINGS_CONTENT_BOTTOM]. Inside a pad skin the same.
+ */
+internal fun settingsContentBottom(barRow: Boolean): Dp = if (barRow) 0.dp else SETTINGS_CONTENT_BOTTOM
+
+/** [settingsContentBottom] for content above the page's own hint bar ([settingsBarRow]). */
 @Composable
-internal fun settingsBlockBottom(): Dp = if (LocalInSkin.current) SETTINGS_BLOCK_BOTTOM / 2 else SETTINGS_BLOCK_BOTTOM
+internal fun pageContentBottom(): Dp =
+    settingsContentBottom(settingsBarRow(hintBar = true, LocalFooterMode.current, LocalNxHintBarHidden.current))
 
 
 /** The label line ("Settings") above the first section: [NxTextSizes.menuInfo], this far above it. */
@@ -170,7 +187,7 @@ internal fun settingsSizeClass(): SettingsSizeClass = splitWindow().let { settin
 fun SettingsSectionBlock(
     sections: List<SettingsSection>, current: Int, rowsFocused: Boolean,
     onTap: (Int) -> Unit, modifier: Modifier = Modifier,
-    markAll: Boolean = false,   // every word with its open mark: the size probe ([WithSettingsSectionSize]), so the block is as wide open
+    markAll: Boolean = false,   // every word with its open mark: the size probe ([WithSettingsWordBlockWidth]), so the block is as wide open
 ) = SettingsWordBlock(SETTINGS_TITLE, sections.map { it.label }, current, rowsFocused, onTap, modifier, markAll = markAll)
 
 /**
@@ -178,7 +195,7 @@ fun SettingsSectionBlock(
  * [SETTINGS_SECTION_SIZE], one per 1.2 line, the [current] one in the accent (while [rowsFocused], the
  * [inkOpen][com.nxredux.mobile.ui.nx.NxColors.inkOpen] ink and a "›" after it, [openedLabel]) and the rest inkDim. No Back
  * word: B (or the back gesture) goes back. No pill, no underline, no plate; it does not scroll itself. A tap on a word calls
- * [onTap] with its index. [markAll]: every word with its open mark (the size probe, [WithSettingsWordBlockSize], so the
+ * [onTap] with its index. [markAll]: every word with its open mark (the size probe, [WithSettingsWordBlockWidth], so the
  * block is as wide open). Where a page scrolls it ([SettingsRootScreen] on a short screen), the [current] word is kept in view. [headline] and [description]: a tool's head between the title and the words, as a setup
  * page's ([SettingsWordHead]); [extra] under it, above the words (Device Sync's Sync ROMs row).
  */
@@ -195,11 +212,21 @@ fun SettingsWordBlock(
             title, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = settingsSmallSize(),
             maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = SETTINGS_LABEL_GAP),
         )
-        if (headline != null || description.isNotEmpty()) SettingsWordHead(headline, description)
+        // Nothing under the head (a page that only says something): no gap left below its last line.
+        if (headline != null || description.isNotEmpty()) SettingsWordHead(headline, description, gap = words.isNotEmpty() || extra != null)
         extra?.invoke()
-        // the current word kept in view where the page scrolls (a short screen); nothing to do where it all shows
+        // The current word kept in view where the page scrolls (a short screen), clear of the fade with the word past it
+        // in view ([nxKeepRoom]); nothing to do where it all shows.
         val inView = remember { BringIntoViewRequester() }
-        LaunchedEffect(current) { inView.bringIntoView() }
+        val wordSize = remember { mutableStateOf(IntSize.Zero) }
+        val fadePx = with(LocalDensity.current) { NX_SCROLL_FADE.roundToPx() }
+        LaunchedEffect(current, words.size, wordSize.value) {
+            val (w, h) = wordSize.value
+            if (h <= 0) return@LaunchedEffect
+            // Above the first word is the block's head, not a word: the fade alone.
+            val (b, a) = nxKeepRoom(h, if (current > 0) h else 0, if (current < words.lastIndex) h else null, fadePx, Int.MAX_VALUE)
+            inView.bringIntoView(Rect(0f, -b.toFloat(), w.toFloat(), (h + a).toFloat()))
+        }
         words.forEachIndexed { i, word ->
             val color = when {
                 i != current -> colors.inkDim
@@ -207,7 +234,7 @@ fun SettingsWordBlock(
                 else -> colors.accent
             }
             // The open word points at its page beside it ("Display ›"), as the in-game menu's open word.
-            SettingsWord(openedLabel(word, (rowsFocused && i == current) || markAll), color, wordStyle, if (i == current) Modifier.bringIntoViewRequester(inView) else Modifier) { onTap(i) }
+            SettingsWord(openedLabel(word, (rowsFocused && i == current) || markAll), color, wordStyle, if (i == current) Modifier.bringIntoViewRequester(inView).onSizeChanged { wordSize.value = it } else Modifier) { onTap(i) }
         }
     }
 }
@@ -215,13 +242,13 @@ fun SettingsWordBlock(
 /**
  * A tool's head in its word block (RetroAchievements, Cheats & Patches): [headline] bold in ink at a setup page's title
  * size ([SETUP_TITLE_SIZE], up to two lines), then [description] one line each in the hint grey at a row description's
- * size, as a setup page's lines; [SETTINGS_HEAD_GAP] above the words.
+ * size, as a setup page's lines; [SETTINGS_HEAD_GAP] above the words ([gap]).
  */
 @Composable
-internal fun SettingsWordHead(headline: String?, description: List<String>) {
+internal fun SettingsWordHead(headline: String?, description: List<String>, gap: Boolean = true) {
     val colors = LocalNxColors.current
     val scale = nxTextScale()
-    Column(Modifier.padding(bottom = SETTINGS_HEAD_GAP)) {
+    Column(Modifier.padding(bottom = if (gap) SETTINGS_HEAD_GAP else 0.dp)) {
         if (!headline.isNullOrEmpty()) Text(
             headline, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Bold,
             fontSize = SETUP_TITLE_SIZE.pinned() * scale, lineHeight = SETUP_TITLE_SIZE.pinned() * scale * 1.15f, maxLines = 2,
@@ -300,14 +327,12 @@ internal fun SettingsBackground() {
 
 /**
  * A page drawn as the Settings rows block ([SettingsRowsBlock]) rather than as a whole page: its title the block's first
- * line, its rows anchored to the bottom. [crumb]: the words before the title ("Settings" on a narrow window, one level at
+ * line, its rows from the top. [crumb]: the words before the title ("Settings" on a narrow window, one level at
  * a time, as "Settings / Layouts", the block then the gutter in from both sides); null on the wide stage, where the
  * section block beside it already says Settings. [pictureWidth]: a Layouts group's picture under the rows at this width, right
  * edge at the gutter, wider than the pane ([settingsLayoutPictureWidth], a phone on its side); null: the rows' width.
- * [minHeight]: the least the block is, its first line, header and rows from the top (the section block's height, so a
- * short page's first line sits where "Settings" does); a longer page grows up from the bottom past it.
  */
-data class SettingsBlockMode(val crumb: String?, val pictureWidth: Dp? = null, val minHeight: Dp = 0.dp)
+data class SettingsBlockMode(val crumb: String?, val pictureWidth: Dp? = null)
 
 /** A setup page's title (its step's question), bold in ink, up to two lines, under Appearance → Text size. */
 internal val SETUP_TITLE_SIZE = 30.sp
@@ -343,30 +368,8 @@ fun settingsBlockLine(crumb: String?, title: String?): String =
 /** Between the crumb and the title in the rows block's first line. */
 private const val SETTINGS_CRUMB_SEPARATOR = " / "
 
-/**
- * The rows block's bottom inset handed to its list ([SettingsRowsBlock]'s listBottom): the list's content ends with it, so
- * the list itself reaches the hints and, scrolling, its next row peeks right above them, as the root page's does. 0 elsewhere.
- */
-val LocalSettingsRowsBottom = compositionLocalOf { 0.dp }
-
 /** Set while a Settings page is drawn as the rows block ([SettingsBlockMode]); null everywhere else (a page draws whole). */
 val LocalSettingsBlock = compositionLocalOf<SettingsBlockMode?> { null }
-
-/**
- * The rows block's edge fade, by row ([nxRowFade]): how many rows in view are dimmed while there is more beyond, the
- * last ones in view below (the first ones above once scrolled), at [SETTINGS_ROWS_FADE_STEPS]. The selection stops
- * clear of them, on the last full-opacity row.
- */
-const val SETTINGS_ROWS_FADE_ROWS = 2
-
-/** The dimmed rows' opacities, from the inner one to the one at the edge ([SETTINGS_ROWS_FADE_ROWS] of them). */
-val SETTINGS_ROWS_FADE_STEPS = listOf(0.6f, 0.25f)
-
-/**
- * The rows block's lists' edge fade where more scrolls beyond: a fixed sliver, the lists filling their room so the next
- * row peeks under it (no whole-row slots, no row-by-row dimming).
- */
-val SETTINGS_ROWS_FADE = 24.dp
 
 /** The least room the rows block leaves above it when it fills the height (it then scrolls). */
 val SETTINGS_ROWS_TOP = 24.dp
@@ -391,93 +394,81 @@ fun settingsWideBlockPage(screen: Screen): Boolean =
     settingsBlockPage(screen) || (screen is Screen.Settings && screen.section.layoutGroup)
 
 /**
- * [content] given the section block's size ([SettingsSectionBlock] for [sections]), as [WithSettingsWordBlockSize]:
- * its widest line as drawn, so the wide frame keeps clear of it, and its height, the rows block's least
- * ([SettingsBlockMode.minHeight]).
+ * [content] given a word block's width ([SettingsWordBlock] for [title] and [words], a tool's [headline] and
+ * [description] too): its widest word, title or head line as drawn, open marks included; measured in the same pass
+ * (no frame late).
  */
 @Composable
-internal fun WithSettingsSectionSize(sections: List<SettingsSection>, content: @Composable (DpSize) -> Unit) =
-    WithSettingsWordBlockSize(SETTINGS_TITLE, sections.map { it.label }, content = content)
-
-/**
- * [content] given a word block's size ([SettingsWordBlock] for [title] and [words], a tool's [headline] and
- * [description] too): its widest word, title or head line as drawn, open marks included, and its height; measured in
- * the same pass (no frame late).
- */
-@Composable
-internal fun WithSettingsWordBlockSize(
+internal fun WithSettingsWordBlockWidth(
     title: String, words: List<String>, headline: String? = null, description: List<String> = emptyList(),
-    content: @Composable (DpSize) -> Unit,
+    content: @Composable (Dp) -> Unit,
 ) {
-    // The content slot is kept while neither the size nor [content] changes, so a remeasure does not recompose the stage.
-    val slot = remember { SectionSizeSlot() }
+    // The content slot is kept while neither the width nor [content] changes, so a remeasure does not recompose the stage.
+    val slot = remember { SectionWidthSlot() }
     SubcomposeLayout { constraints ->
         val probe = subcompose("probe") {
             SettingsWordBlock(title, words, current = 0, rowsFocused = false, onTap = {}, markAll = true, headline = headline, description = description)
         }
         val width = probe.maxOfOrNull { it.maxIntrinsicWidth(constraints.maxHeight) } ?: 0
-        val height = probe.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0
-        val placeables = subcompose("content", slot.of(DpSize(width.toDp(), height.toDp()), content)).map { it.measure(constraints) }
+        val placeables = subcompose("content", slot.of(width.toDp(), content)).map { it.measure(constraints) }
         layout(constraints.maxWidth, constraints.maxHeight) { placeables.forEach { it.place(0, 0) } }
     }
 }
 
-/** [WithSettingsWordBlockSize]'s content slot: the same lambda for the same size and content. */
-private class SectionSizeSlot {
-    private var size: DpSize? = null
-    private var content: (@Composable (DpSize) -> Unit)? = null
+/** [WithSettingsWordBlockWidth]'s content slot: the same lambda for the same width and content. */
+private class SectionWidthSlot {
+    private var width: Dp? = null
+    private var content: (@Composable (Dp) -> Unit)? = null
     private var slot: @Composable () -> Unit = {}
 
-    fun of(size: DpSize, content: @Composable (DpSize) -> Unit): @Composable () -> Unit {
-        if (size != this.size || content !== this.content) {
-            this.size = size
+    fun of(width: Dp, content: @Composable (Dp) -> Unit): @Composable () -> Unit {
+        if (width != this.width || content !== this.content) {
+            this.width = width
             this.content = content
-            slot = { content(size) }
+            slot = { content(width) }
         }
         return slot
     }
 }
 
 /**
- * The rows block: anchored to the bottom of what it is given, [settingsBlockBottom] up, so it sits on the section
- * block's baseline, and growing up as far as [SETTINGS_ROWS_TOP] under the top; past that its rows scroll. Narrow: the
+ * The rows block: its first line at [SETTINGS_ROWS_TOP] under the top whatever the page's length, its rows running down
+ * to [pageContentBottom] above the bottom; past that they scroll. Narrow: the
  * gutter in from both sides; wide: the fixed frame's width ([settingsFrameWidth]), its right edge the gutter in. Its
  * first line is [title] in hint at 13 sp (after [mode]'s crumb in inkDim), level with the row labels and 6 dp above the
  * first row; then [header] (a banner, a page's lines), then [rows], which take what is left and scroll there (each list
- * fades the edge it has more beyond over [SETTINGS_ROWS_FADE]). No pane header, nothing at the top. [listBottom]: [rows] is one
- * list that ends its content with the bottom inset ([LocalSettingsRowsBottom]) instead of the block padding it.
+ * fades the edge it has more beyond, [nxScrollFade]). No pane header, nothing at the top. The bottom inset is a gap
+ * under the rows' viewport, not an end padding inside a list: the pad's keep-in-view and a fling then end at the same
+ * place, and a list's fade never lies over its selected last row.
  */
 @Composable
 fun SettingsRowsBlock(
     mode: SettingsBlockMode, title: String?, modifier: Modifier = Modifier,
-    header: (@Composable () -> Unit)? = null, listBottom: Boolean = false, rows: @Composable () -> Unit,
+    header: (@Composable () -> Unit)? = null, rows: @Composable () -> Unit,
 ) {
     val colors = LocalNxColors.current
     val scale = nxTextScale()
     Column(
         modifier.fillMaxSize().padding(
             start = if (mode.crumb != null) settingsPlateStart() else 0.dp,   // narrow: the plates' edge on both sides; wide: from the frame's left edge
-            top = SETTINGS_ROWS_TOP, end = settingsPlateEnd(), bottom = if (listBottom) 0.dp else settingsBlockBottom(),
+            top = SETTINGS_ROWS_TOP, end = settingsPlateEnd(), bottom = pageContentBottom(),
         ),
-        verticalArrangement = Arrangement.Bottom,
+        verticalArrangement = Arrangement.Top,
     ) {
-        // At least [SettingsBlockMode.minHeight], from the top: a short page's first line level with the section block's.
-        Column(Modifier.fillMaxWidth().heightIn(min = mode.minHeight)) {
-            val text = settingsBlockLine(mode.crumb, title)
-            val crumbEnd = if (mode.crumb != null && text.length > mode.crumb.length) mode.crumb.length + SETTINGS_CRUMB_SEPARATOR.length else mode.crumb?.length ?: 0
-            val line = buildAnnotatedString {
-                withStyle(SpanStyle(color = colors.inkDim)) { append(text.take(crumbEnd)) }   // "Settings /" in inkDim
-                append(text.drop(crumbEnd))   // the title in the hint grey
-            }
-            if (line.isNotEmpty()) Text(
-                line, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.menuInfo.pinned() * scale,
-                maxLines = 1, softWrap = false,
-                modifier = Modifier.fillMaxWidth().padding(start = nxListInset(), end = nxListInset(), bottom = SETTINGS_LABEL_GAP),
-            )
-            header?.invoke()
-            Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
-                CompositionLocalProvider(LocalSettingsRowsBottom provides if (listBottom) settingsBlockBottom() else 0.dp, content = rows)
-            }
+        val text = settingsBlockLine(mode.crumb, title)
+        val crumbEnd = if (mode.crumb != null && text.length > mode.crumb.length) mode.crumb.length + SETTINGS_CRUMB_SEPARATOR.length else mode.crumb?.length ?: 0
+        val line = buildAnnotatedString {
+            withStyle(SpanStyle(color = colors.inkDim)) { append(text.take(crumbEnd)) }   // "Settings /" in inkDim
+            append(text.drop(crumbEnd))   // the title in the hint grey
+        }
+        if (line.isNotEmpty()) Text(
+            line, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.menuInfo.pinned() * scale,
+            maxLines = 1, softWrap = false,
+            modifier = Modifier.fillMaxWidth().padding(start = nxListInset(), end = nxListInset(), bottom = SETTINGS_LABEL_GAP),
+        )
+        header?.invoke()
+        Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            rows()
         }
     }
 }
@@ -485,18 +476,13 @@ fun SettingsRowsBlock(
 /** An unselected word-list row's tag against the row's own inkDim (ink-38 × 0.6); the selected row's tag is inkDim. */
 const val SETTINGS_TAG_OF_ROW = 0.6f
 
-/** A list's edge fade: in the rows block its fixed [SETTINGS_ROWS_FADE] (whatever its row pitch), else the list's own [default]. */
-@Composable
-fun settingsRowsFade(default: Dp): Dp = if (LocalSettingsBlock.current != null) SETTINGS_ROWS_FADE else default
-
-
 /**
  * A pill-list page's rows in the Settings rows block, drawn as the section block's words ([settingsWordStyle]): one per
  * pitch, the [selection] row in the accent and the rest inkDim, no pill. A row's tag after its name (an emulator's
  * consoles: 3DS, WII · GC) is at a Settings row's description size, medium weight, in its row's inkDim at
- * [SETTINGS_TAG_OF_ROW] (the selected row's in inkDim itself, never the accent), so the edge fade, applied to the whole row,
- * never leaves a tag brighter than its name. A tap selects, a tap on the selected row opens ([nxTap]); the selection is
- * kept in view and the edges fade like the other rows ([SETTINGS_ROWS_FADE]).
+ * [SETTINGS_TAG_OF_ROW] (the selected row's in inkDim itself, never the accent), so a tag never reads brighter than its
+ * name. A tap selects, a tap on the selected row opens ([nxTap]); the selection is
+ * kept in view and the edges fade like the other rows ([nxScrollFade]).
  */
 @Composable
 internal fun SettingsWordList(
@@ -509,12 +495,11 @@ internal fun SettingsWordList(
     val tagSize = nxDescSize()   // a Settings row's description size
     val tagFont = LocalNxFontWeights.current
     NxKeepSelectedInView(listState, selection, rows.size, 1)   // the next row in view past the selection, under the fade
-    // Its own height, held to the room: past it the list scrolls, the next row peeking under the thin fade.
+    // Its own height, held to the room: past it the list scrolls, the next row peeking under the fade.
     Box(modifier) {
         LazyColumn(
-            Modifier.fillMaxWidth().nxScrollFade(listState, SETTINGS_ROWS_FADE, strong = true),
+            Modifier.fillMaxWidth().nxScrollFade(listState, strong = true),
             state = listState, flingBehavior = rememberNxRowSnapFling(listState),
-            contentPadding = PaddingValues(bottom = LocalSettingsRowsBottom.current),
         ) {
             itemsIndexed(rows) { i, row ->
                 val selected = i == selection()

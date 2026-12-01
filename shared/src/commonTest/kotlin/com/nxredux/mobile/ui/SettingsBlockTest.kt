@@ -2,7 +2,9 @@ package com.nxredux.mobile.ui
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.NxSettingRow
+import com.nxredux.mobile.ui.nx.hintBarDrawn
 import com.nxredux.mobile.ui.nx.NxFooterKeep
 import com.nxredux.mobile.ui.nx.nxFooterKeep
 import com.nxredux.mobile.ui.nx.nxKeepRowPx
@@ -103,6 +105,9 @@ class SettingsBlockTest {
         assertEquals(NxFooterKeep.ROW, nxFooterKeep(rows, 1, footer = true, footerPx = 400, rowPx = 100, edge = 60, viewportPx = 620))
         assertEquals(NxFooterKeep.ROW, nxFooterKeep(rows, 2, footer = false, footerPx = 0, rowPx = 100, edge = 60, viewportPx = 620))
         assertEquals(NxFooterKeep.ROW, nxFooterKeep(rows, -1, footer = true, footerPx = 400, rowPx = 100, edge = 60, viewportPx = 620))
+        // A row above taller than the fade is kept whole too, so it does not fit with the picture.
+        assertEquals(NxFooterKeep.FOOTER, nxFooterKeep(rows, 2, footer = true, footerPx = 400, rowPx = 100, edge = 60, viewportPx = 620, above = 60))
+        assertEquals(NxFooterKeep.ROW_AT_TOP, nxFooterKeep(rows, 2, footer = true, footerPx = 400, rowPx = 100, edge = 60, viewportPx = 620, above = 90))
     }
 
     @Test fun narrowBlockPages() {
@@ -121,5 +126,45 @@ class SettingsBlockTest {
         assertEquals("Library", settingsBlockLine(null, "Library"))
         assertEquals("Settings", settingsBlockLine("Settings", null))
         assertEquals("", settingsBlockLine(null, ""))
+    }
+
+    // Content (a word block, a list's end) sits on a drawn bar row with no inset and rests 16 dp up without one; a skin
+    // takes the same rule, there being no skin input.
+    @Test fun contentOnTheBarRow() {
+        assertTrue(settingsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = false))
+        assertEquals(0.dp, settingsContentBottom(barRow = true))
+        assertEquals(16.dp, settingsContentBottom(barRow = false))
+    }
+
+    // Button hints hidden, or a touch-only screen: no row, the content's end 16 dp above the foot.
+    @Test fun contentWithoutABarRow() {
+        assertFalse(settingsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = true))
+        assertFalse(settingsBarRow(hintBar = true, footer = FooterMode.BUTTONS, hidden = false))
+        assertFalse(settingsBarRow(hintBar = false, footer = FooterMode.HINTS, hidden = false))
+        assertEquals(16.dp, settingsContentBottom(settingsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = true)))
+    }
+
+    // Through the page's own inputs: Button hints shown keep a row on a Tools page (0 dp), hidden take it away (16 dp).
+    @Test fun contentFollowsButtonHints() {
+        fun bottom(buttonHints: Boolean) = settingsContentBottom(settingsBarRow(true, FooterMode.HINTS, pageHintBarHidden(Screen.RaProfile, buttonHints)))
+        assertEquals(0.dp, bottom(buttonHints = true))
+        assertEquals(16.dp, bottom(buttonHints = false))
+    }
+
+    // A list that ends on the row: its last row, selected, is brought to the viewport's end and no further, with the
+    // bottom inset a gap under the viewport (no end padding to scroll in, so the end fade is off over it).
+    @Test fun selectedLastRowEndsOnTheViewport() {
+        val viewportEnd = 400
+        val (_, after) = com.nxredux.mobile.ui.nx.nxKeepRoom(itemSize = 50, before = 50, after = null, fade = 24, viewport = viewportEnd)
+        assertEquals(0, after)
+        // The last row half under the viewport's end: scrolled by exactly what is under it.
+        assertEquals(com.nxredux.mobile.ui.nx.NxKeepInView.By(25), com.nxredux.mobile.ui.nx.nxKeepInViewScroll(9, itemOffset = 375, itemSize = 50, viewportStart = 0, viewportEnd = viewportEnd, lastVisible = 9, rowHeight = 50))
+    }
+
+    // A titled list that runs to the foot takes the title's balance too; others keep it under them.
+    @Test fun titledBodyToTheFoot() {
+        assertEquals(60 to 340, com.nxredux.mobile.ui.nx.nxTitledBodySlot(height = 400, headHeight = 60, shift = 8, toFoot = true))
+        assertEquals(60 to 332, com.nxredux.mobile.ui.nx.nxTitledBodySlot(height = 400, headHeight = 60, shift = 8, toFoot = false))
+        assertEquals(68 to 332, com.nxredux.mobile.ui.nx.nxTitledBodySlot(height = 400, headHeight = 60, shift = -8, toFoot = false))
     }
 }

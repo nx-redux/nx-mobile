@@ -248,7 +248,7 @@ class GridTilesTest {
         val byRow = rowTileInfo(rows, info, now)
         assertEquals(emptyList(), byRow(0))
         assertEquals(listOf(InfoLine(InfoKind.TIME, "Yesterday")), byRow(1))
-        assertEquals(listOf(InfoLine(InfoKind.TIME, "Today"), InfoLine(InfoKind.ACHIEVEMENTS, "3 of 35")), byRow(2))   // no Next: not full
+        assertEquals(listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 35"), InfoLine(InfoKind.TIME, "Today")), byRow(2))   // no Next: not full; the count before the time
         assertEquals(emptyList(), byRow(3))
         val byEntry = entryTileInfo(listOf(kirby, zelda, listed("Metroid")), info, now)
         assertEquals(listOf(InfoLine(InfoKind.TIME, "Yesterday")), byEntry(1))
@@ -263,7 +263,7 @@ class GridTilesTest {
         val ach = InfoLine(InfoKind.ACHIEVEMENTS, "3 of 35")
         val genre = InfoLine(InfoKind.GENRE, "Platform")
         val release = InfoLine(InfoKind.RELEASE, "1991 · Sega")
-        assertEquals(listOf(time, ach), gameTileLines(listOf(time, ach), listOf(time, ach, InfoLine(InfoKind.NEXT, "Next: X"))))   // stats only
+        assertEquals(listOf(ach, time), gameTileLines(listOf(ach, time), listOf(ach, InfoLine(InfoKind.NEXT, "Next: X"), time)))   // stats only
         assertEquals(listOf(genre, release), gameTileLines(emptyList(), listOf(genre, release)))                                   // details only
         assertEquals(listOf(time, genre, release), gameTileLines(listOf(time), listOf(time, genre, release)))                     // both
         assertEquals(emptyList(), gameTileLines(emptyList(), emptyList()))                                                         // none
@@ -293,14 +293,14 @@ class GridTilesTest {
         for (always in listOf(false, true)) {
             val meta = GameMeta(stored, always = always, shown = true)
             val apart = gameInfoApart(info, now, zelda.game, meta)
-            assertEquals(listOf(InfoKind.TIME, InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.GENRE, InfoKind.RELEASE), apart.map { it.kind }, "always=$always")
+            assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME, InfoKind.GENRE, InfoKind.RELEASE), apart.map { it.kind }, "always=$always")
             val split = com.nxredux.mobile.ui.nx.carouselGameLines(apart)
-            assertEquals(listOf(InfoKind.TIME, InfoKind.ACHIEVEMENTS, InfoKind.NEXT), split.picture.map { it.kind })
+            assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME), split.picture.map { it.kind })
             assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE), split.underTitle.map { it.kind })
-            assertEquals(listOf(InfoKind.TIME, InfoKind.ACHIEVEMENTS, InfoKind.GENRE, InfoKind.RELEASE), entryTileInfo(listOf(zelda), info, now, meta)(0).map { it.kind }, "always=$always")
+            assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME, InfoKind.GENRE, InfoKind.RELEASE), entryTileInfo(listOf(zelda), info, now, meta)(0).map { it.kind }, "always=$always")
         }
         // Every other place keeps the setting: achievements preferred, no facts; details preferred, no achievements.
-        assertEquals(listOf(InfoKind.TIME, InfoKind.ACHIEVEMENTS, InfoKind.NEXT), gameInfoFor(info, now, zelda.game, full = true, GameMeta(stored, always = false, shown = true)).map { it.kind })
+        assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME), gameInfoFor(info, now, zelda.game, full = true, GameMeta(stored, always = false, shown = true)).map { it.kind })
         assertEquals(listOf(InfoKind.TIME, InfoKind.GENRE, InfoKind.RELEASE), gameInfoFor(info, now, zelda.game, full = true, GameMeta(stored, always = true, shown = true)).map { it.kind })
         // Extra info off: nothing.
         assertEquals(emptyList(), gameInfoApart(emptyMap(), now, zelda.game, GameMeta.NONE))
@@ -324,7 +324,7 @@ class GridTilesTest {
             detailsOnly.game.path to StoredGameInfo(null, "Adventure", "1986", "Nintendo", null, null, 0L),
             both.game.path to StoredGameInfo(null, "Platform", "1991", "Sega", null, null, 0L),
         )
-        val stats = listOf(InfoKind.TIME, InfoKind.ACHIEVEMENTS, InfoKind.NEXT)
+        val stats = listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME)
         val details = listOf(InfoKind.GENRE, InfoKind.RELEASE)
         for (always in listOf(false, true)) {
             val meta = GameMeta(stored, always = always, shown = true)
@@ -342,9 +342,9 @@ class GridTilesTest {
             assertEquals(emptyList(), header(3, true), "always=$always")
             assertEquals(emptyList(), tile(3, true), "always=$always")
             // No stats line (Page title hidden): the tile's count-only stats then its details.
-            assertEquals(listOf(InfoKind.TIME, InfoKind.ACHIEVEMENTS), tile(0, false), "always=$always")
+            assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME), tile(0, false), "always=$always")
             assertEquals(details, tile(1, false), "always=$always")
-            assertEquals(listOf(InfoKind.TIME, InfoKind.ACHIEVEMENTS) + details, tile(2, false), "always=$always")
+            assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME) + details, tile(2, false), "always=$always")
             assertEquals(emptyList(), tile(3, false), "always=$always")
         }
         // Extra info off: nothing in either place.

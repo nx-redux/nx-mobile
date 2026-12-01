@@ -33,6 +33,7 @@ import com.nxredux.mobile.ui.SettingsBlockMode
 import com.nxredux.mobile.ui.SettingsRowsBlock
 import com.nxredux.mobile.ui.SettingsWordList
 import com.nxredux.mobile.ui.listArtLabelEnd
+import com.nxredux.mobile.ui.bottomRowRoom
 
 /**
  * The selected item's info band on an [NxScreenScaffold] list, fixed just above the hint bar with its bottom [overlap]
@@ -62,6 +63,8 @@ class NxHintsBand(
  * [onPageRows]: told the whole rows the list shows, again when that changes (a game list pages LEFT / RIGHT by them).
  * [hideHints]: no hint bar is drawn but its room is kept, so nothing moves. [hintShade] keeps the bar's
  * [NxColors.scrimHints] shade there (with [NxHintsBand.barInfo] drawn on it).
+ * [barRoom]: the room the bar's row (shown or kept) takes from the [grid] body, held to the bottom ([bottomRowRoom]);
+ * the body draws over any of the row above it, and the bar's hints stay put.
  */
 @Composable
 fun NxScreenScaffold(
@@ -81,6 +84,7 @@ fun NxScreenScaffold(
     keepBarRoom: Boolean = true,   // false: hidden hints leave no room either, the body runs to the bottom (a main menu Carousel, centred in what shows)
     header: (@Composable () -> Unit)? = null,   // under the title, above the rows (a page's banner); the rows fit what it leaves
     onPageRows: ((Int) -> Unit)? = null,   // the whole rows the list shows (a game list's LEFT / RIGHT page)
+    barRoom: Dp? = null,
 ) {
     val listSelection = selection ?: { selectedIndex }
     val listState = rememberLazyListState()
@@ -95,7 +99,7 @@ fun NxScreenScaffold(
     BoxWithConstraints(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             // The body ends at the hint bar's top edge. It draws above the bar, so a band can reach into the bar's top.
-            if (grid != null) Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (grid != null) Box(Modifier.weight(1f).fillMaxWidth().then(if (barRoom != null) Modifier.zIndex(1f) else Modifier)) {
                 grid(Modifier.fillMaxSize())
             } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().zIndex(1f)) {
                 // No band: split the height into N rows and show the whole rows that fit.
@@ -107,7 +111,6 @@ fun NxScreenScaffold(
                     nxListFit(maxHeight.roundToPx() - band.reserve.roundToPx(), density.density, bandPitch).second
                 }
                 else maxOf(2, nxRowCountFor(maxHeight, bandPitch)).let { maxHeight / it }
-                val gutters = band == null
                 // Under a title the leftover height (a title row can leave a part row) is split above and below, so the
                 // list sits centred between the title and the hints.
                 // A titled options list sits at the top instead, directly under the title.
@@ -135,9 +138,9 @@ fun NxScreenScaffold(
                         // In the rows' own rounded px, so the list rests on whole rows ([nxRowsSlotPx]).
                         val slot = if (fits) optionsHeight else with(density) { nxRowsSlotPx(rowHeight.roundToPx(), whole, gap.roundToPx()).toDp() }
                         val listWidth = maxWidth
-                        // An options list fades itself (its rows rest whole); a titled page's fade is half a row, the main menu's taller.
+                        // An options list fades itself (its rows rest whole).
                         val fade = rowKind != NxRowKind.OPTIONS
-                        Box(Modifier.fillMaxWidth().height(slot).then(if (fade) Modifier.nxScrollFade(listState, height = if (gutters) rowHeight / 2 else 56.dp, strong = true) else Modifier)) {
+                        Box(Modifier.fillMaxWidth().height(slot).then(if (fade) Modifier.nxScrollFade(listState, strong = true) else Modifier)) {
                             if (rowKind == NxRowKind.OPTIONS) {
                                 NxOptionsList(
                                     rows, selectedIndex, onSelect, onOpen, rowHeight = rowHeight, listText = NxTextSizes.listLabel(bandPitch),
@@ -165,8 +168,8 @@ fun NxScreenScaffold(
                 val noBarRow = touchOnly() && !hideHints
                 band?.let { b -> Box(Modifier.align(Alignment.BottomCenter).offset(y = if (noBarRow) 0.dp else b.overlap).fillMaxWidth()) { b.content() } }
             }
-            if (!hideHints) NxHintBar(hints, onHint = onHint)
-            else if (keepBarRoom) Box {
+            if (!hideHints) NxHintBar(hints, Modifier.bottomRowRoom(barRoom), onHint = onHint)
+            else if (keepBarRoom) Box(Modifier.bottomRowRoom(barRoom)) {
                 // The bar laid out unseen, so its room matches the shown bar's exactly; no taps (no onHint). Touch only
                 // the bar draws nothing, so the room is a plain row of its height ([NX_HINT_BAR_ROW_HEIGHT]).
                 if (touchOnly()) Spacer(Modifier.fillMaxWidth().height(NX_HINT_BAR_ROW_HEIGHT))
@@ -213,9 +216,11 @@ internal val NxHintInkTop = 6.dp + HINT_GLYPH_SIZE * NAV_ART_MARGIN
  * content centred in the plain gap reads as sitting low. The difference goes under the content (or over it, should the
  * title ever leave less), so the content's own centre sits midway between the title's letters and the hint glyphs.
  * Measured in the one layout pass from the title's first baseline, so it follows the title's font and size with no jump.
+ * [toFoot]: content that runs to the foot (a list that ends on the hint bar's row) takes all the height under the
+ * title instead, the balance given back to it ([nxTitledBodySlot]).
  */
 @Composable
-internal fun NxTitledBody(title: String?, modifier: Modifier = Modifier, titleSuffix: String? = null, trailing: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+internal fun NxTitledBody(title: String?, modifier: Modifier = Modifier, titleSuffix: String? = null, trailing: (@Composable () -> Unit)? = null, toFoot: Boolean = false, content: @Composable () -> Unit) {
     if (title == null) {
         Box(modifier) { content() }
         return
@@ -225,19 +230,28 @@ internal fun NxTitledBody(title: String?, modifier: Modifier = Modifier, titleSu
         val head = measurables[0].measure(loose)
         val baseline = head[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: head.height
         val shift = (head.height - baseline) - NxHintInkTop.roundToPx()   // > 0: the title leaves more; the extra goes below
-        val bodyHeight = (constraints.maxHeight - head.height - kotlin.math.abs(shift)).coerceAtLeast(0)
+        val (top, bodyHeight) = nxTitledBodySlot(constraints.maxHeight, head.height, shift, toFoot)
         val body = measurables[1].measure(Constraints.fixed(constraints.maxWidth, bodyHeight))
         layout(constraints.maxWidth, constraints.maxHeight) {
             head.place(0, 0)
-            body.place(0, head.height + maxOf(0, -shift))
+            body.place(0, top)
         }
     }
 }
 
 /**
+ * [NxTitledBody]'s content slot in px: its top and height in [height] under a title [headHeight] tall. The [shift]
+ * (the title's room under its letters less the hint bar's over its glyphs) goes under the content (above it where
+ * negative); [toFoot]: none, the content from the title down to the foot.
+ */
+internal fun nxTitledBodySlot(height: Int, headHeight: Int, shift: Int, toFoot: Boolean): Pair<Int, Int> =
+    if (toFoot) headHeight to (height - headHeight).coerceAtLeast(0)
+    else (headHeight + maxOf(0, -shift)) to (height - headHeight - kotlin.math.abs(shift)).coerceAtLeast(0)
+
+/**
  * A list page as the Settings rows block ([SettingsRowsBlock]): [title] its first line, [header] under it, the rows at
  * the list pitch (Appearance → Text size) taking only their own height, from the bottom; past the room they scroll under
- * the block's thin fade ([com.nxredux.mobile.ui.SETTINGS_ROWS_FADE]), the next row peeking, the selection kept a row clear of it. Pill-kind rows draw as the section block's words
+ * the fade ([nxScrollFade]), the next row peeking, the selection kept a row clear of it. Pill-kind rows draw as the section block's words
  * ([SettingsWordList], no pill), options rows as NX Redux's options row; the hint bar below, as the page's.
  */
 @Composable
@@ -249,11 +263,11 @@ internal fun NxRowsBlockPage(
 ) {
     val pitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)
     Column(modifier.fillMaxSize()) {
-        SettingsRowsBlock(block, title, Modifier.weight(1f), header, listBottom = true) {
+        SettingsRowsBlock(block, title, Modifier.weight(1f), header) {
             if (rowKind == NxRowKind.OPTIONS) {
                 NxOptionsList(
                     rows, selection(), onSelect, onOpen, rowHeight = pitch, listText = NxTextSizes.listLabel(pitch),
-                    modifier = Modifier.fillMaxWidth().height(nxOptionsFitHeight(rows, pitch) + com.nxredux.mobile.ui.LocalSettingsRowsBottom.current), listState = listState,
+                    modifier = Modifier.fillMaxWidth().height(nxOptionsFitHeight(rows, pitch)), listState = listState,
                     onLongPress = onLongPress,
                 )
             } else {

@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.BlendMode
@@ -59,6 +60,7 @@ import com.nxredux.mobile.shared.res.nav_trigger_r2
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.draw.alpha
 
 data class Hint(val button: NxButton, val label: String, val touch: HintTouch = HintTouch.None)
 
@@ -203,6 +205,12 @@ val NX_HINT_BAR_ALPHA: Float = NxDefaults.colors.scrimHints.alpha
 val LocalNxHintBarHidden = staticCompositionLocalOf { false }
 
 /**
+ * A typed prompt is open on the page below ([com.nxredux.mobile.ui.textEntryOpen] of its screen): its hint bars keep
+ * their room but show nothing ([hintBarShowsHints]), as the keyboard docks under them.
+ */
+val LocalNxPageTyping = compositionLocalOf { false }
+
+/**
  * The hint bars below's side padding: the page's text edge (Settings: its section words',
  * [com.nxredux.mobile.ui.settingsSectionStart]; a List game list: its names'), so the bar lines up with the text above
  * it, its first glyph's disc on that edge. Null: the page inset ([nxPageInset]).
@@ -219,7 +227,7 @@ val LocalNxHintBarEnd = staticCompositionLocalOf<Dp?> { null }
  */
 val LocalNxHintBarHeight = staticCompositionLocalOf<Dp?> { MENU_TAB_ROW_HEIGHT }
 
-/** Hint bars below keep their height when empty ([NxHintBar]'s keepHeight): provided by the two-pane Settings only. */
+/** Hint bars below keep their height when empty ([NxHintBar]'s keepHeight): provided by the two-pane screens ([com.nxredux.mobile.ui.SplitPanes], Settings' stage). */
 val LocalNxHintBarKeepHeight = staticCompositionLocalOf { false }
 
 /**
@@ -227,6 +235,21 @@ val LocalNxHintBarKeepHeight = staticCompositionLocalOf { false }
  * states opt out.
  */
 val LocalNxHintBarAlignEnd = staticCompositionLocalOf { true }
+
+/**
+ * Whether a hint bar is drawn under [footer] and [hidden] ([LocalNxHintBarHidden]). One not drawn takes no room either,
+ * a kept height ([LocalNxHintBarKeepHeight]) included, so no pane keeps a row for it. Touch only ([FooterMode.BUTTONS])
+ * there is none: its hints are reached by touch. [always]: a bar that must show (Shortcuts' binding, a pop-up's).
+ */
+internal fun hintBarDrawn(footer: FooterMode, hidden: Boolean, always: Boolean): Boolean =
+    footer != FooterMode.BUTTONS && (always || !hidden)
+
+/**
+ * Whether a drawn hint bar shows its hints: not while the keyboard types into a prompt over the page ([typing]), where
+ * the bar would sit dimmed between the prompt and the keys, unless it is a bar that must show ([always]: the keyboard's
+ * own). One that does not keeps its room, so the page above it never moves.
+ */
+internal fun hintBarShowsHints(typing: Boolean, always: Boolean): Boolean = !typing || always
 
 /** The hints shown in a bar: B Back is omitted (universal on a handheld), remaining hints in pad order. */
 internal fun visibleBarHints(hints: List<Hint>): List<Hint> =
@@ -244,7 +267,8 @@ val NX_HINT_BAR_PAD = 6.dp
  * text alone, still tappable, where the on-screen pad does not draw the button). On a touch-only screen
  * ([LocalFooterMode] BUTTONS: no controller, no on-screen pad) it draws nothing and takes no room. [scrim]: the bar's ground.
  * [keepHeight]: an empty bar keeps a glyph's height (the two-pane Settings, where only the focused pane has hints, so
- * both panes' rows stay level). Under [LocalNxHintBarHidden] (Settings) it draws nothing unless [always].
+ * both panes' rows stay level). Under [LocalNxHintBarHidden] (Settings) it draws nothing unless [always]. Under the
+ * typing keyboard it keeps its room but shows nothing ([hintBarShowsHints]).
  */
 @Composable
 fun NxHintBar(
@@ -255,8 +279,9 @@ fun NxHintBar(
     val colors = LocalNxColors.current
     val pageInset = nxPageInset()
     // A touch-only screen has no hint bar: its hints are reached by touch ([Hint.touch], taps, long press, back).
-    if (LocalFooterMode.current == FooterMode.BUTTONS) return
-    if (LocalNxHintBarHidden.current && !always) return   // Settings: no bar unless Button hints shows it
+    if (!hintBarDrawn(LocalFooterMode.current, LocalNxHintBarHidden.current, always)) return
+    val shows = hintBarShowsHints(LocalNxPageTyping.current, always)
+    val tap = onHint.takeIf { shows }
     val glyphs = LocalHintGlyphs.current
     // ~60% of the glyph height; fixed, not screen- or font-scaled, but scaled by Appearance → Text size with the glyph.
     val scale = nxTextScale()
@@ -270,13 +295,13 @@ fun NxHintBar(
     Layout(
         content = {
             ordered.map { it to glyphs.glyphFor(it.button) }.forEachIndexed { i, (hint, glyph) ->
-                val clickable = if (onHint != null) Modifier.clickable { onHint(hint.button) } else Modifier
+                val clickable = if (tap != null) Modifier.clickable { tap(hint.button) } else Modifier
                 // When left-aligned, the first glyph is pulled back by the art's transparent margin so its disc sits on the text edge.
                 val item = if (!alignEnd && i == 0 && glyph != HintGlyph.TextOnly) Modifier.offset(x = -(glyphSize * NAV_ART_MARGIN)).then(clickable) else clickable
                 NxHintItem(hint, glyph, glyphSize, labelSize, item)
             }
         },
-        modifier = modifier.fillMaxWidth().background(scrim)
+        modifier = modifier.then(if (shows) Modifier else Modifier.alpha(0f)).fillMaxWidth().background(scrim)   // role: a bar under the typing keyboard, its room kept
             .then(LocalNxHintBarHeight.current?.let { Modifier.heightIn(min = it) } ?: Modifier)
             .padding(
                 start = LocalNxHintBarStart.current ?: pageInset.start, end = LocalNxHintBarEnd.current ?: LocalNxHintBarStart.current ?: pageInset.end,
@@ -353,6 +378,53 @@ internal fun NxFittedHints(hints: List<Hint>, room: Dp, onHint: ((NxButton) -> U
         }
         val h = shown.maxOfOrNull { it.first.height } ?: 0
         layout(end, h) { shown.forEach { (p, x) -> p.place(x, (h - p.height) / 2) } }
+    }
+}
+
+/**
+ * How many of [widths] (px, most wanted first) fit [room] px with [gap] px between them: the first ones up to the one
+ * that would run past it, none when even the first does not fit.
+ */
+internal fun hintsThatFit(widths: List<Int>, gap: Int, room: Int): Int {
+    var end = 0
+    widths.forEachIndexed { i, w ->
+        end += w + if (i > 0) gap else 0
+        if (end > room) return i
+    }
+    return widths.size
+}
+
+/** The first [fit] of [hints] (most wanted first), in the bar's pad order. */
+internal fun prioritisedHints(hints: List<Hint>, fit: Int): List<Hint> = hints.take(fit.coerceAtLeast(0)).inPadOrder()
+
+/**
+ * [hints] (most wanted first) beside the main menu's tab words in [room]: as many as fit whole ([hintsThatFit]), the
+ * least wanted left out first, possibly all; those kept drawn in the bar's pad order ([prioritisedHints]), [HINT_GAP]
+ * apart. A tap sends its button to [onHint].
+ */
+@Composable
+internal fun NxPriorityHints(hints: List<Hint>, room: Dp, onHint: ((NxButton) -> Unit)?, modifier: Modifier = Modifier) {
+    if (hints.isEmpty()) return
+    val glyphs = LocalHintGlyphs.current
+    val glyphSize = HINT_GLYPH_SIZE * nxTextScale()
+    val labelSize = nxHintLabelSize()
+    Layout(
+        content = {
+            hints.forEach { hint ->
+                NxHintItem(hint, glyphs.glyphFor(hint.button), glyphSize, labelSize, if (onHint != null) Modifier.clickable { onHint(hint.button) } else Modifier)
+            }
+        },
+        modifier = modifier,
+    ) { measurables, c ->
+        val gap = HINT_GAP.roundToPx()
+        val all = measurables.map { it.measure(Constraints(maxHeight = c.maxHeight)) }
+        val shown = prioritisedHints(hints, hintsThatFit(all.map { it.width }, gap, room.roundToPx())).map { all[hints.indexOf(it)] }
+        val h = shown.maxOfOrNull { it.height } ?: 0
+        val w = shown.sumOf { it.width } + gap * (shown.size - 1).coerceAtLeast(0)
+        layout(w, h) {
+            var x = 0
+            shown.forEach { p -> p.place(x, (h - p.height) / 2); x += p.width + gap }
+        }
     }
 }
 

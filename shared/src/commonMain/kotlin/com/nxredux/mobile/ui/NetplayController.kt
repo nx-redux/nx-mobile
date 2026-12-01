@@ -8,6 +8,7 @@ import com.nxredux.mobile.netplay.CableLinkRefused
 import com.nxredux.mobile.netplay.FoundHost
 import com.nxredux.mobile.netplay.DcNetplaySaves
 import com.nxredux.mobile.netplay.GbaWifiLink
+import com.nxredux.mobile.netplay.LocalWirelessHint
 import com.nxredux.mobile.netplay.NetplayChannel
 import com.nxredux.mobile.netplay.NetplayCores
 import com.nxredux.mobile.netplay.NetplayLinkKind
@@ -53,13 +54,15 @@ sealed interface NetplayPage {
      * null for a tag with one netplay core) at [pick], Host Game and Join Game side by side, and with [needWifi] the
      * "Connect to Wi-Fi first" line and a Wi-Fi settings row. Over USB there is no Wi-Fi row; on Cable Link no Emulator
      * tabs (it always runs mGBA). [selected] indexes [rows], the pad's focus: Host and Join share a line. [pad]: the
-     * last input was a pad press, so the focus is drawn (a ring); a tap puts it away.
+     * last input was a pad press, so the focus is drawn (a ring); a tap puts it away. [hint]: the note under the title that
+     * the game's own multiplayer works too ([LocalWirelessHint]); null for a game without Local Wireless.
      */
     data class Role(
         val title: String, val emulators: List<String>?, val pick: Int, val selected: Int, val needWifi: Boolean,
         val connection: NetplayLink? = null,
         val connections: List<NetplayLink> = emptyList(),
         val pad: Boolean = true,
+        val hint: String? = null,
     ) : NetplayPage {
         val rows: List<NetplayRoleRow>
             get() = buildList {
@@ -184,7 +187,7 @@ class NetplayController(
             platform.lastLink in choices -> platform.lastLink
             else -> choices.firstOrNull()
         }
-        val r = NetplayPage.Role(entry.shown, emulators, pick = 0, selected = 0, needWifi = platform.wifi() == null, connection = connection, connections = if (connection != null) choices else emptyList())
+        val r = NetplayPage.Role(entry.shown, emulators, pick = 0, selected = 0, needWifi = platform.wifi() == null, connection = connection, connections = if (connection != null) choices else emptyList(), hint = LocalWirelessHint.text(entry.system.tag))
         showRole(r.copy(selected = r.rows.indexOf(NetplayRoleRow.HOST)))   // Host Game highlighted, under the tabs
     }
 

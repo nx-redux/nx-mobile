@@ -9,7 +9,7 @@ import org.jetbrains.compose.resources.DrawableResource
 
 /** What a Grid tile shows: a console's logo, a game's screenshot (or its abstract picture), a tool's icon and name, a collection's name. */
 sealed interface GridTile {
-    data class Logo(val res: DrawableResource?, val name: String, val count: Int? = null, val pad: ConsolePad? = null) : GridTile     // null res: the name as a title tile; count: its games; pad: its controller (Carousel only)
+    data class Logo(val res: DrawableResource?, val name: String, val count: Int? = null, val pad: ConsolePad? = null, val countLabel: String? = null) : GridTile     // null res: the name as a title tile; count: its games; pad: its controller (Carousel only); countLabel: the words in the count's place ([consoleDownloadPlay])
     /**
      * null urls: a plain title tile ([appId]: an Android game's, its app icon until the tile is measured); [heroShot]:
      * the screenshot is a SteamGridDB hero ([tileArt]: wide tiles only); [abstractUrl]: its generated picture
@@ -110,6 +110,7 @@ internal fun gridTiles(rows: List<MainRow>, controllerArt: Boolean = false, coun
         is MainRow.System -> GridTile.Logo(
             r.systems.firstNotNullOfOrNull { consoleLogo(it.tag) }, r.system.displayName, r.systems.sumOf { it.gameCount }.takeIf { counts },
             pad = if (controllerArt) r.systems.firstNotNullOfOrNull { consolePad(it.tag) } else null,
+            countLabel = consoleDownloadPlay(r).takeIf { counts },
         )
         // Home's pinned and shelf games: their hidden save state's frame (Save & Quit's) first, else their screenshot.
         is MainRow.Pin -> gameTile(r.entry, r.entry.game.shownName, r.shot)
@@ -127,7 +128,7 @@ internal fun gridTiles(rows: List<MainRow>, controllerArt: Boolean = false, coun
  */
 internal fun gridTileIdentity(tiles: List<GridTile>): List<GridTile> = tiles.map { t ->
     when (t) {
-        is GridTile.Logo -> if (t.count == null) t else t.copy(count = null)
+        is GridTile.Logo -> if (t.count == null) t else t.copy(count = null, countLabel = null)
         is GridTile.Collection -> if (t.count == null) t else t.copy(count = null)
         is GridTile.Game, is GridTile.Tool -> t
     }

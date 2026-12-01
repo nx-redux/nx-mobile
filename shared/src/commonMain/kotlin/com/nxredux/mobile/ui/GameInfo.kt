@@ -45,30 +45,52 @@ enum class InfoKind { TIME, ACHIEVEMENTS, NEXT, COUNT, GENRE, RELEASE }
 /** The segment a caption puts on a row of its own under the rest: the next goal, or the release in its place. */
 internal val InfoLine.ownRow: Boolean get() = kind == InfoKind.NEXT || kind == InfoKind.RELEASE
 
+/** Whether the segment is a game's play time or achievement progress (the next goal included), as against its details. */
+internal val InfoLine.isStat: Boolean get() = kind == InfoKind.TIME || kind == InfoKind.ACHIEVEMENTS || kind == InfoKind.NEXT
+
 /** Between the info line's segments: a middle dot, a space each side. */
 internal const val INFO_SEPARATOR = " · "
+
+/** Between the last-played label and the duration in the time segment ("Today, 18s total"). */
+internal const val TIME_SEPARATOR = ", "
+
+/** After the duration in the time segment: it is the game's whole play time, not the time played that day. */
+internal const val TIME_TOTAL_SUFFIX = " total"
+
+/**
+ * The time segment from the last-played label [whenLabel] ([whenText]) and the total play time [duration]:
+ * "Today, 3h 16m total", "3h 16m total" without a last play, "Today" without a play time; null with neither.
+ */
+internal fun playTimeText(whenLabel: String?, duration: String?): String? = when {
+    duration == null -> whenLabel
+    whenLabel == null -> duration + TIME_TOTAL_SUFFIX
+    else -> whenLabel + TIME_SEPARATOR + duration + TIME_TOTAL_SUFFIX
+}
 
 /** One segment of the info line (the UI shows the segments on one line, in order); the trophy goes before an [InfoKind.ACHIEVEMENTS] one. */
 data class InfoLine(val kind: InfoKind, val text: String)
 
 /**
- * The selected game's info segments, each left out without data: "<when> - <duration>" (either alone), "n of m", then
- * "Next: <title>"; shown joined by [INFO_SEPARATOR], e.g. "Today - 1m 31s · 0 of 35 · Next: That Was Easy".
+ * The selected game's info segments, each left out without data: "n of m", "Next: <title>", then the time
+ * ([playTimeText]); shown joined by [INFO_SEPARATOR], e.g. "0 of 35 · Next: That Was Easy · Today, 1m 31s total". Every place
+ * that shows a game's stats reads the achievements first, the play time after them.
  * [full] false (a grid tile): the achievement count without the next goal. Where [full], a game with no achievements
  * to show (signed out, or no set), or any game with [metaAlways] (Layouts → Game info: Details, the default), has its stored
- * ScreenScraper facts ([meta]) in their place: its genre for the count ([noGenre] without one: [NO_GENRE] in the
- * menus, so every caption keeps its pill), "<year> · <publisher>" for the next goal, left out without data.
+ * ScreenScraper facts ([meta]) in their place, after the play time: its genre ([noGenre] without one: [NO_GENRE] in the
+ * menus, so every caption keeps its pill), then "<year> · <publisher>", left out without data.
  */
 internal fun gameInfoLines(
     info: GameInfo?, now: Long, full: Boolean, meta: StoredGameInfo? = null, metaAlways: Boolean = false, noGenre: String? = null,
 ): List<InfoLine> = buildList {
-    val time = listOfNotNull(info?.lastPlayedAt?.let { whenText(now, it) }, info?.totalMs?.let(GameTimeFormat::duration)).joinToString(" - ")
-    if (time.isNotEmpty()) add(InfoLine(InfoKind.TIME, time))
+    val timeLine = playTimeText(info?.lastPlayedAt?.let { whenText(now, it) }, info?.totalMs?.let(GameTimeFormat::duration))?.let { InfoLine(InfoKind.TIME, it) }
     val ra = info?.ra?.takeUnless { full && metaAlways }
     if (ra != null) {
         add(InfoLine(InfoKind.ACHIEVEMENTS, "${ra.unlocked} of ${ra.total}"))
         if (full && ra.next != null) add(InfoLine(InfoKind.NEXT, "Next: ${ra.next}"))
-    } else if (full) {
+        if (timeLine != null) add(timeLine)
+    } else {
+        if (timeLine != null) add(timeLine)
+        if (!full) return@buildList
         (meta?.genre?.trim()?.ifEmpty { null } ?: noGenre)?.let { add(InfoLine(InfoKind.GENRE, it)) }
         val release = listOfNotNull(meta?.year?.trim()?.ifEmpty { null }, meta?.publisher?.trim()?.ifEmpty { null }).joinToString(INFO_SEPARATOR)
         if (release.isNotEmpty()) add(InfoLine(InfoKind.RELEASE, release))
@@ -114,22 +136,29 @@ internal fun gameInfoLabel(achievements: Boolean): String = if (achievements) "A
  * A console row's info line: its games over every tag it merges (SFC and SUPA are one row). The systems are the
  * playable ones with hidden games already dropped, so this is what opening the console lists.
  */
-internal fun consoleInfoLines(row: MainRow.System): List<InfoLine> {
-    val games = row.systems.sumOf { it.gameCount }
-    // The DS or 3DS console a library without its games gets: its one row is Download Play, not "0 games".
-    val label = when {
-        games == 0 && row.systems.any { it.tag == "NDS" } -> com.nxredux.mobile.runner.DsMenu.TITLE
-        games == 0 && row.systems.any { it.tag == "3DS" } -> com.nxredux.mobile.runner.N3dsDownloadPlay.TITLE
-        else -> gamesLabel(games)
-    }
-    return listOf(InfoLine(InfoKind.COUNT, label))
+internal fun consoleInfoLines(row: MainRow.System): List<InfoLine> =
+    listOf(InfoLine(InfoKind.COUNT, consoleDownloadPlay(row) ?: gamesLabel(row.systems.sumOf { it.gameCount })))
+
+/**
+ * What stands in place of a console's game count: the DS or 3DS console a library without its games gets has one row,
+ * Download Play, so it is named by that, not "0 games"; null for any other console.
+ */
+internal fun consoleDownloadPlay(row: MainRow.System): String? = when {
+    row.systems.sumOf { it.gameCount } != 0 -> null
+    row.systems.any { it.tag == "NDS" } -> com.nxredux.mobile.runner.DsMenu.TITLE
+    row.systems.any { it.tag == "3DS" } -> com.nxredux.mobile.runner.N3dsDownloadPlay.TITLE
+    else -> null
 }
 
 /** A collection row's info line: the games its list shows ("1 game", "N games"); none when its file would not read. */
 internal fun collectionInfoLines(row: MainRow.Collection): List<InfoLine> = row.count?.let { listOf(InfoLine(InfoKind.COUNT, gamesLabel(it))) }.orEmpty()
 
+/** A selection's place in the list it is in ("3 / 15"); none for an empty list. */
+internal fun placeLabel(index: Int, count: Int): String? = if (count <= 0) null else "${index + 1} / $count"
+
 /** The Game Switcher's line under the title: the game's system, then its place among the recents ("Super Nintendo ES   2 / 6"). */
-internal fun switcherSubtitle(systemName: String, index: Int, count: Int): String = "$systemName   ${index + 1} / $count"
+internal fun switcherSubtitle(systemName: String, index: Int, count: Int): String =
+    placeLabel(index, count)?.let { "$systemName   $it" } ?: systemName
 
 /**
  * The game info the launcher menus (the main menu, Home included, and the game lists) draw from: [gameInfo],

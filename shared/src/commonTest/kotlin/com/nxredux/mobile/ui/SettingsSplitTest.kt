@@ -158,10 +158,10 @@ class SettingsSplitTest {
         assertEquals(400.dp * SETTINGS_SPLIT_LEFT, raSplitLeftWidth(400.dp, sectionRight = 300.dp, gutter = 24.dp))
     }
 
-    @Test fun theRetroAchievementsLeftShareIsOfTheWidthLeftBesideTheDivider() {
-        // The panes share the width less the divider, so the left pane gets every dp of its width.
+    @Test fun theRetroAchievementsLeftShareIsOfTheWholeStage() {
+        // No line between the panes: the share of the whole stage gives the left pane every dp of its width.
         val share = raSplitLeftShare(640.dp, sectionRight = 260.dp, gutter = 24.dp)
-        assertEquals((260f + 24f) / (640f - SPLIT_DIVIDER.value), share, 1e-5f)
+        assertEquals((260f + 24f) / 640f, share, 1e-5f)
         assertEquals(SETTINGS_SPLIT_LEFT, raSplitLeftShare(0.dp, sectionRight = 260.dp, gutter = 24.dp))   // not measured yet
     }
 }

@@ -197,7 +197,7 @@ class RaController(
     private val oneGame = Mutex()
 
     /**
-     * The achievements panel's download of one game it has no data for, by its library [path]: what Download all fetches
+     * The Details panel's download of one game it has no data for, by its library [path]: what Download all fetches
      * for each game (its hash, game id, sets, unlocks and badges), one game at a time. A game already cached but without a
      * library pointer gets one, so the panel finds it.
      */
@@ -331,13 +331,13 @@ class RaController(
         withContext(work) { RaLibraryView.recentUnlocks(platform.store, journal, confirmed, settings.raUsername, limit) }
     suspend fun achievements(hash: String): List<RaAchievement> = withContext(work) { RaLibraryView.achievements(platform.store, journal, confirmed, hash, settings.raUsername) }
 
-    /** The menu's per-game progress; empty when signed out or the cache won't read. */
+    /** The menu's per-game progress; empty when signed out (the name outlives a sign-out: the token decides) or the cache won't read. */
     suspend fun progressByPath(): Map<String, RaProgress> = withContext(work) {
-        if (settings.raUsername.isBlank()) return@withContext emptyMap()
-        try { RaLibraryView.progressByPath(platform.store, journal, confirmed, settings.raUsername) } catch (e: RaStoreException) { emptyMap() }
+        val user = settings.raUsername.takeIf { settings.raToken != null && it.isNotBlank() } ?: return@withContext emptyMap()
+        try { RaLibraryView.progressByPath(platform.store, journal, confirmed, user) } catch (e: RaStoreException) { emptyMap() }
     }
 
-    /** The cached games' hashes by library path (a game list's achievements panel); empty when the cache won't read. */
+    /** The cached games' hashes by library path (a game list's Details panel); empty when the cache won't read. */
     suspend fun hashesByPath(): Map<String, String> = withContext(work) {
         try { RaLibraryView.hashesByPath(platform.store) } catch (e: RaStoreException) { emptyMap() }
     }

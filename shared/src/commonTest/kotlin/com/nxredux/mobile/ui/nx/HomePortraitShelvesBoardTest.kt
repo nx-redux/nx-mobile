@@ -25,13 +25,13 @@ class HomePortraitShelvesBoardTest {
     }
 
     // The Fold cover (475 × 291, 2 lines) with 4 tools: Continue fills the top (48 .. 283). The pins start a gap
-    // under it at 295, 2 a row, 201.5 × 106.59; then 4 tools in 2 rows of 2 below them; then the shelves.
+    // under it at 295, 2 a row, 201.5 × 159.89; then 4 tools in 2 rows of 2 below them; then the shelves.
     @Test fun pinsGoUnderTheTop() {
         val b = homeBoard(cover, 2, tools = 4, games = 5, shelves = three)
         assertEquals(HomeToolMode.COLUMN, b.mode)
         assertEquals(3, b.shelfSizes.size)
         near(295f, b.tilesY, "tilesY")
-        assertEquals(2, b.perRow); near(201.5f, b.pinW, "pinW"); near(106.59f, b.pinH, "pinH")
+        assertEquals(2, b.perRow); near(201.5f, b.pinW, "pinW"); near(159.89f, b.pinH, "pinH")
         assertEquals(4, b.toolTiles.size)
     }
 
@@ -44,17 +44,17 @@ class HomePortraitShelvesBoardTest {
         val n = (9..11).map { homeBoardTile(b, it) }
         assertEquals(listOf(30f, 243.5f, 30f), n.map { it.x }); near(n0y, n[0].y, "New 0 y"); near(n0y, n[1].y, "New 1 y")
         near(n0y + b.pinH + 12f, n[2].y, "New 2 y")
-        for (r in n) { near(201.5f, r.w, "New w"); near(106.59f, r.h, "New h") }
+        for (r in n) { near(201.5f, r.w, "New w"); near(159.89f, r.h, "New h") }
         val ns0y = n[2].y + b.pinH + 12f
         for (k in 0..2) {
             val t = homeBoardTile(b, 12 + k)
-            near(if (k == 1) 243.5f else 30f, t.x, "Not started $k x"); near(201.5f, t.w, "Not started $k w"); near(106.59f, t.h, "Not started $k h")
+            near(if (k == 1) 243.5f else 30f, t.x, "Not started $k x"); near(201.5f, t.w, "Not started $k w"); near(159.89f, t.h, "Not started $k h")
             near(ns0y + (k / 2) * (b.pinH + 12f), t.y, "Not started $k y")
         }
         val p0y = ns0y + 2 * b.pinH + 2 * 12f
         val p = (15..16).map { homeBoardTile(b, it) }
         assertEquals(listOf(30f, 243.5f), p.map { it.x }); for (r in p) near(p0y, r.y, "Pick up y")
-        near(p0y + b.pinH + 3f + 8f, b.pageH, "pageH")
+        near(p0y + b.pinH + 12f, b.pageH, "pageH")
     }
 
     // No pins: tools sit a gap under the top (295), and the first shelf starts a gap under the tools.

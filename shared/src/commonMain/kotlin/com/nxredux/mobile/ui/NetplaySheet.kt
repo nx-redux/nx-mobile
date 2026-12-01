@@ -36,6 +36,7 @@ import com.nxredux.mobile.netplay.NetplayText
 import com.nxredux.mobile.netplay.usb.NetplayLink
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
+import com.nxredux.mobile.ui.nx.LocalNxFontWeights
 import com.nxredux.mobile.ui.nx.ModalKind
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxDialog
@@ -54,9 +55,9 @@ private fun connectionLabel(link: NetplayLink?): String = when (link) {
 /**
  * The Netplay sheet in the shared modal frame, drawn over the game list while [NetplayController.page] is set. Every tap
  * goes through [onButton] (as a pad press would), [onSelect] (a row highlight; a tap on the highlighted row is A), or
- * a tab's own [onConnection] / [onEmulator]. Role is the Connection tabs, the Emulator tabs under them, then Host Game
- * and Join Game side by side; Select Host is a menu like the context menu; hosting and joining are wait pages whose
- * only action is B Cancel; Join anyway and errors are dialogs.
+ * a tab's own [onConnection] / [onEmulator]. Role is the game's name (with its Local Wireless note), the Connection tabs,
+ * the Emulator tabs under them, then Host Game and Join Game side by side; Select Host is a menu like the context menu;
+ * hosting and joining are wait pages whose only action is B Cancel; Join anyway and errors are dialogs.
  */
 @Composable
 fun NetplaySheet(
@@ -91,6 +92,11 @@ fun NetplaySheet(
                 // Everything keeps the ring's room at its sides, so it lines up with the tab tracks.
                 val inset = Modifier.padding(horizontal = NxPadRingRoom)
                 Text(page.title, inset, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxModalText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                page.hint?.let {
+                    Spacer(Modifier.height(4.dp))
+                    // A paragraph to read, so the lighter weight, unlike the Connection label beside the tabs.
+                    Text(it, inset, color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxModalSmall())
+                }
                 if (page.needWifi && page.connection != NetplayLink.USB) {
                     Spacer(Modifier.height(4.dp))
                     Text(NetplayText.NEED_WIFI, inset, color = colors.hint, fontFamily = font, fontSize = nxDialogBody())

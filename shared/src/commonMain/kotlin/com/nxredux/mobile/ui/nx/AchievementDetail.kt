@@ -48,16 +48,15 @@ internal fun achievementBadgeSize(available: Dp, textHeight: Dp): Dp =
  * muted, then its type as a small pill. Sizes are the shared roles of the list label of the space it
  * gets: the name a headline, the description and the info lines the secondary size. The text keeps its size and the
  * badge takes the height left (up to [AchievementBadgeMax]), so the page fits without scrolling; it only scrolls where
- * even the smallest badge does not fit. Shared by the game list's achievements panel and the Tools achievement browser
+ * even the smallest badge does not fit. Shared by the game list's Details panel and the Tools achievement browser
  * (page and pane).
  */
 @Composable
-fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Boolean, modifier: Modifier = Modifier, textShare: Float = 1f) {
+fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Boolean, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val bounded = maxHeight.value.isFinite()
-        // Appearance → Text size, times [textShare] (the achievements panel's narrower box reads a step smaller).
-        val label = nxListLabelSize() * (nxTextScale() * textShare)
+        val label = nxListLabelSize() * nxTextScale()   // Appearance → Text size
         val name = NxTextSizes.headline(label)
         val body = NxTextSizes.secondary(label)
         val padV = 8.dp
@@ -82,7 +81,7 @@ fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Boolean, modi
         }
         val scroll = rememberScrollState()
         // A long description fades where more scrolls in (the lists' cue).
-        Box(Modifier.fillMaxWidth().nxScrollFade(scroll, height = 56.dp, strong = true).verticalScroll(scroll).padding(horizontal = 28.dp, vertical = padV), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().nxScrollFade(scroll, strong = true).verticalScroll(scroll).padding(horizontal = 28.dp, vertical = padV), contentAlignment = Alignment.Center) {
             Layout(
                 content = {
                     NxBadge(badgePath, AchievementBadgeMax, corner = 12.dp)

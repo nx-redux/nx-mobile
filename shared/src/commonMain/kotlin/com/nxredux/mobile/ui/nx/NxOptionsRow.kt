@@ -1,8 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import com.nxredux.mobile.ui.LocalSettingsBlock
-import com.nxredux.mobile.ui.SETTINGS_ROWS_FADE
-import com.nxredux.mobile.ui.settingsRowsFade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -223,11 +221,11 @@ fun NxOptionsList(
         LazyColumn(
             state = listState,
             // Elsewhere a resting list draws down to its last whole row; in the Settings rows block it fills its room, the
-            // next row peeking under the block's thin fade ([SETTINGS_ROWS_FADE]).
+            // next row peeking under the fade.
             modifier = Modifier.fillMaxSize().then(if (block) Modifier else Modifier.nxOptionsWholeRows(listState, geometry))
-                .nxScrollFade(listState, height = if (block) SETTINGS_ROWS_FADE else rowDp / 2, strong = true),
-            // its end rest's pad, and in the Settings rows block its bottom inset ([com.nxredux.mobile.ui.LocalSettingsRowsBottom])
-            contentPadding = PaddingValues(bottom = with(density) { geometry.endPadPx.toDp() } + com.nxredux.mobile.ui.LocalSettingsRowsBottom.current),
+                .nxScrollFade(listState, strong = true),
+            // its end rest's pad
+            contentPadding = PaddingValues(bottom = with(density) { geometry.endPadPx.toDp() }),
             flingBehavior = rememberNxOptionsSnapFling(listState, geometry),
         ) {
             itemsIndexed(rows) { i, row ->

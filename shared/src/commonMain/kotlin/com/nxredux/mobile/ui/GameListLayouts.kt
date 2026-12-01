@@ -5,12 +5,25 @@ import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.settings.VerticalListAlignment
+import com.nxredux.mobile.ui.nx.LayoutGlyphSide
+import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
 
 /**
  * One choice of a game list's Layout dropdown: a game list style and, for Carousel and Backdrop, its orientation; a
  * vertical one, its [alignment] too (null: the choice leaves the stored alignment as it is).
  */
 data class GameListLayout(val style: MenuStyle, val orientation: MenuOrientation, val label: String, val alignment: VerticalListAlignment? = null)
+
+/** The choice's drawing in the Layout dropdown and on the Layout icon: a vertical one without an [GameListLayout.alignment] is centred. */
+val GameListLayout.glyph: LayoutGlyphSpec
+    get() = LayoutGlyphSpec(
+        style, orientation == MenuOrientation.VERTICAL,
+        when (alignment) {
+            VerticalListAlignment.LEFT -> LayoutGlyphSide.LEFT
+            VerticalListAlignment.RIGHT -> LayoutGlyphSide.RIGHT
+            null -> LayoutGlyphSide.NONE
+        },
+    )
 
 /**
  * The Layout dropdown at a game list's title (touchscreens only): every style, Carousel and Backdrop once per

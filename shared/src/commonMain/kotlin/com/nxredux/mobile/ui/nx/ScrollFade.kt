@@ -10,36 +10,34 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * The app's "more this way" cue for a vertical scroll: while [state] can scroll further down, the bottom [height] of what
- * this modifier wraps fades to transparent; while it can scroll back up, the top does too, so a cut-off line reads as
- * continuing. Place it after the container's background and before its `verticalScroll` (or on a lazy list), so only
+ * The height of every "more this way" fade at a scroll edge: a hint that more is there, short enough never to hide a
+ * row's worth of what is in view.
+ */
+val NX_SCROLL_FADE = 20.dp
+
+/**
+ * The app's "more this way" cue for a vertical scroll: while [state] can scroll further down, the bottom
+ * [NX_SCROLL_FADE] of what this modifier wraps fades to transparent; while it can scroll back up, the top does too, so
+ * a cut-off line reads as continuing. Place it after the container's background and before its `verticalScroll` (or on a lazy list), so only
  * the scrolled content fades, not the surface. [strong]: the fade eases in, so more of it is near-transparent (a list on
  * the page, where a linear fade reads too faint).
  */
-fun Modifier.nxScrollFade(state: ScrollableState, height: Dp = 32.dp, strong: Boolean = false): Modifier =
-    nxEdgeFade({ state.canScrollBackward }, { state.canScrollForward }, height, strong)
-
-/**
- * [nxScrollFade] for a list that pages rather than scrolls (a window of rows): the top fades while [above] (rows before
- * the window), the bottom while [below]. Both are read at draw time.
- */
-fun Modifier.nxEdgeFade(above: () -> Boolean, below: () -> Boolean, height: Dp = 32.dp, strong: Boolean = false): Modifier =
+fun Modifier.nxScrollFade(state: ScrollableState, strong: Boolean = false): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
-            val fade = height.toPx().coerceAtMost(size.height / 2)
-            if (above()) {
+            val fade = NX_SCROLL_FADE.toPx().coerceAtMost(size.height / 2)
+            if (state.canScrollBackward) {
                 drawRect(
                     brush = Brush.verticalGradient(*fadeStops(strong, toEdge = false), startY = 0f, endY = fade),
                     size = Size(size.width, fade),
                     blendMode = BlendMode.DstIn,
                 )
             }
-            if (below()) {
+            if (state.canScrollForward) {
                 drawRect(
                     brush = Brush.verticalGradient(*fadeStops(strong, toEdge = true), startY = size.height - fade, endY = size.height),
                     topLeft = Offset(0f, size.height - fade),

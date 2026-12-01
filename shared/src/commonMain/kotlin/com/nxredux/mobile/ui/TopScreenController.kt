@@ -199,6 +199,9 @@ internal class TopScreenController(
         scope.launch { host.gameInfoStore()?.read(ref)?.let { _gameMeta.value += path to it } }
     }
 
+    /** [entry]'s stored ScreenScraper info from the store (read through its own cache); null for none or no store. */
+    suspend fun readGameMeta(entry: Listed): StoredGameInfo? = infoRef(entry)?.let { host.gameInfoStore()?.read(it) }
+
     /** [entry] as the info fetch and store name it; null for an Android or Unassigned game (no ScreenScraper info). */
     private fun infoRef(entry: Listed): LibraryGameRef? =
         if (entry.system.android || entry.system.unassigned || SystemRows.isRow(entry.game.ref.value)) null else host.artworkRef(entry.system.tag, entry.game)

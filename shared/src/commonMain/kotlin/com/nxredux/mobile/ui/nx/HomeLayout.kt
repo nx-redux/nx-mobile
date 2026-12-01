@@ -327,7 +327,7 @@ internal fun homeBoard(
     // Landscape SPS3 and COLUMN: up to 2 games inline in the top section, the rest row games.
     val inline = if (!f.portrait && mode != HomeToolMode.UNDER) min(games.coerceAtLeast(0), HOME_INLINE_MAX) else 0
     val rowGames = games.coerceAtLeast(0) - inline
-    val pinH = if (f.portrait) shapeH * HOME_PORTRAIT_PIN_TALL else shapeH
+    val pinH = homeRowH(f, if (f.portrait) shapeH * HOME_PORTRAIT_PIN_TALL else shapeH)
     // Every face's top section is the body (to its cap): row games, pinned tools and shelves start below it, on the next screen.
     val cap = (if (mode == HomeToolMode.UNDER) w / 1.5f else (w - gap) / 2 / HOME_HALF_SHAPE) + homeTitleRoom(f) + freed
     val topH = when {
@@ -362,8 +362,8 @@ private class HomeBands(
 /**
  * The bands under a top section ending at [above]: the [rowGames] pins ([perRow] a row, [pinH] tall, a gap apart),
  * then the [tools] pinned tool banners ([perRow] a row, [pinW] × [toolH], a gap apart), then each of [shelves] a gap
- * under them, in its [shape] (an empty shelf is dropped); no headers. The page ends under the last tile (its ring room
- * and the margin), else under the top section.
+ * under them, in its [shape] (an empty shelf is dropped); no headers. The page ends [HOME_END_ROOM] under the last tile,
+ * else under the top section.
  */
 private fun homeBands(
     above: Float, gutter: Float, gap: Float, rowGames: Int, perRow: Int, pinW: Float, pinH: Float,
@@ -402,16 +402,29 @@ private fun homeBands(
         y = ty + rows * sh.h + (rows - 1) * gap
         any = true
     }
-    val pageH = if (any) y + RING_ROOM + HOME_PAGE_MARGIN else above + HOME_PAGE_MARGIN
+    val pageH = (if (any) y else above) + HOME_END_ROOM
     return HomeBands(tilesY, toolTiles, tiles, sizes, cols, pageH)
 }
 
 /**
- * The portrait type's pin rows are this many times their 4:3 half shape tall (tw · 3 / 4 of the 4-column grid): the same
- * width and per-row count, a taller tile, the art cropped to it; the rows scroll. On the Fold cover that is
- * 215.5 × 114.47 dp, close to the cover's landscape pins (225 × 119.5).
+ * The portrait type's pin rows are this many times their 4:3 half shape tall (tw · 3 / 4 of the 4-column grid), before
+ * every row tile's [HOME_ROW_TALL]: the same width and per-row count, a taller tile, the art cropped to it; the rows scroll.
  */
 internal const val HOME_PORTRAIT_PIN_TALL = 1.5f
+
+/**
+ * The row tiles (row games, pinned tools, shelves) are this many times their shape tall: room over the badge, name and
+ * lines anchored at the tile's bottom for the art. The top section's tiles (Continue, the inline games) are not
+ * stretched; only its portrait cap weighs a pin row at this height ([homePortraitTop]).
+ */
+private const val HOME_ROW_TALL = 1.5f
+
+/**
+ * A row tile's height on [f] for a [shape] that tall: [HOME_ROW_TALL] times it, at most the board frame less its margin
+ * and the ring room above and below (inside the band, [homeBandH], which runs [HOME_END_ROOM] further), so a selected
+ * row always shows whole.
+ */
+private fun homeRowH(f: HomeFrame, shape: Float): Float = min(shape * HOME_ROW_TALL, max(0f, f.h - HOME_PAGE_MARGIN - 2 * RING_ROOM))
 
 /** The inline games' column's share of the page's width ([homeInlineColumn]); Continue takes the rest. */
 private const val HOME_INLINE_SHARE = 0.4f
@@ -456,7 +469,7 @@ private fun homeBoardWide(f: HomeFrame, stripLines: Int, freed: Float, tools: In
     val (tw, perRow, pinW) = homeColumnGrid(w, gap, 6)
     val shapeH = min(tw, max(tw * 3 / 4, (homeShownH(f) - pageFixed(gap)) * LAND_ROW_SHARE))
     val topH = max(0f, f.h - topY - HOME_PAGE_MARGIN)   // Continue's: the whole body, the row games, tools and shelves below it
-    val pinH = shapeH
+    val pinH = homeRowH(f, shapeH)
     val col = homeInlineColumn(inline, topH, w, gap)
     val top = homeTopTiles(gutter, topY, HomeRect(0f, 0f, col.contW, topH), col)
     val toolCount = tools.coerceAtLeast(0)
@@ -516,7 +529,7 @@ private fun homeBoardLarge(f: HomeFrame, stripLines: Int, freed: Float, tools: I
     val col = homeInlineColumn(inline, topH, w, gap)
     val top = homeTopTiles(gutter, topY, HomeRect(0f, 0f, col.contW, topH), col)
     val pinW = (w - (HOME_LARGE_PIN_COLS - 1) * gap) / HOME_LARGE_PIN_COLS
-    val pinH = pinW * 9 / 16
+    val pinH = homeRowH(f, pinW * 9 / 16)
     val rowGames = games.coerceAtLeast(0) - inline
     val toolCount = tools.coerceAtLeast(0)
     val toolW = max(0f, pinW)
@@ -578,18 +591,33 @@ private const val HOME_SCROLL_CLEAR = NX_TILE_RING + 5f
 internal fun homeTopScrollRect(r: HomeRect, bodyH: Float): HomeRect? = r.takeIf { it.y + it.h + HOME_SCROLL_CLEAR > bodyH }
 
 /**
- * How far the page is scrolled up in a body [bodyH] tall with [selected] (the selected pin's tile; null: the top section,
- * which sits at the top): from [current] (the last target, or where a drag left it), as little as keeps the tile with
- * its ring room 5 dp clear of the body's top and bottom ([HOME_SCROLL_CLEAR]), within 0 and the page's end ([pageH]).
+ * How far the page is scrolled up in a body [bodyH] tall with [selected] (the selected pin's tile, however chosen;
+ * null: the top section, which sits at the top): the tile's row in the body's middle, within 0 and the page's end
+ * ([pageH]). A body shorter than the tile (a phone on its side) puts the tile's top at its top.
  */
-internal fun homeScrollTo(current: Float, selected: HomeRect?, pageH: Float, bodyH: Float): Float {
+internal fun homeScrollTo(selected: HomeRect?, pageH: Float, bodyH: Float): Float {
     if (selected == null) return 0f
-    val max = max(0f, pageH - bodyH)
-    var y = current.coerceIn(0f, max)
-    if (selected.y + selected.h + HOME_SCROLL_CLEAR - y > bodyH) y = selected.y + selected.h + HOME_SCROLL_CLEAR - bodyH
-    if (selected.y - HOME_SCROLL_CLEAR < y) y = selected.y - HOME_SCROLL_CLEAR
-    return y.coerceIn(0f, max)
+    val y = if (selected.h > bodyH) selected.y else selected.y - (bodyH - selected.h) / 2f
+    return y.coerceIn(0f, max(0f, pageH - bodyH))
 }
+
+/**
+ * The room the page keeps under its last row inside the band: a Grid tab's last row's own gap ([GRID_GAP]), so at the
+ * page's end its tiles end [GRID_TAB_GAP] over the box's bottom, as a Grid tab's do.
+ */
+private const val HOME_END_ROOM = GRID_GAP
+
+/** How far over the box's bottom Home's band (its clip and bottom fade) ends: where a Grid tab's rows do ([gridBandUnder]). */
+internal val HOME_BAND_UNDER = gridBandUnder(HOME_END_ROOM)
+
+/**
+ * The frame Home's board is laid out on for a [box] (the body under the tab row or the header): its top section ends
+ * [GRID_TAB_GAP] over the box's bottom, where a Grid tab's last row does, the board's own [HOME_PAGE_MARGIN] under it.
+ */
+internal fun homeBoardFrame(box: HomeFrame): HomeFrame = box.copy(h = box.h - GRID_TAB_GAP + HOME_PAGE_MARGIN)
+
+/** The band the page shows in on board frame [f] ([homeBoardFrame]): from the box's top to [HOME_BAND_UNDER] over its bottom. */
+internal fun homeBandH(f: HomeFrame): Float = f.h - HOME_PAGE_MARGIN + HOME_END_ROOM
 
 /** How the scroll answers a recomposition ([homeScrollStep]): stay, ease to a new offset, or jump to it. */
 enum class HomeScrollMove { KEEP, EASE, SNAP }
@@ -600,15 +628,15 @@ data class HomeScrollStep(val move: HomeScrollMove, val to: Float)
 /**
  * The scroll for Home drawn on board [b] with [selected] (the selected row game's tile, null: the top section), from
  * [current] (the offset now, a drag's included), after [prev] and [prevSelected]: a new board (the first layout, a
- * rotation, the pins changed) snaps to [homeScrollTo] from the top; a new selection eases there from [current];
+ * rotation, the pins changed) snaps to [homeScrollTo]; a new selection eases there from [current];
  * anything else (the rows rebuilt with the same board: stats, recents) keeps [current], clamped into a page that got
  * shorter ([pageH] in a body [bodyH] tall).
  */
 internal fun homeScrollStep(
     current: Float, prev: HomeBoard?, b: HomeBoard, prevSelected: HomeRect?, selected: HomeRect?, pageH: Float, bodyH: Float,
 ): HomeScrollStep = when {
-    prev != b -> HomeScrollStep(HomeScrollMove.SNAP, homeScrollTo(0f, selected, pageH, bodyH))
-    prevSelected != selected -> HomeScrollStep(HomeScrollMove.EASE, homeScrollTo(current, selected, pageH, bodyH))
+    prev != b -> HomeScrollStep(HomeScrollMove.SNAP, homeScrollTo(selected, pageH, bodyH))
+    prevSelected != selected -> HomeScrollStep(HomeScrollMove.EASE, homeScrollTo(selected, pageH, bodyH))
     else -> HomeScrollStep(HomeScrollMove.KEEP, current.coerceIn(0f, max(0f, pageH - bodyH)))
 }
 
@@ -660,5 +688,5 @@ internal fun homeCaptionTitleLines(cardH: Float, titleLine: Float, below: Float,
 internal fun homeInfo(lines: List<InfoLine>, signedIn: Boolean): List<InfoLine> =
     if (signedIn) lines else lines.filter { it.kind != InfoKind.ACHIEVEMENTS && it.kind != InfoKind.NEXT }
 
-/** Only the TIME segment ("Yesterday - 1h 12m"): Home's captions (Continue, the pinned games) carry no achievements or next goal. */
+/** Only the TIME segment ("Yesterday, 1h 12m total"): Home's captions (Continue, the pinned games) carry no achievements or next goal. */
 internal fun timeOnly(info: List<InfoLine>): List<InfoLine> = info.filter { it.kind == InfoKind.TIME }
