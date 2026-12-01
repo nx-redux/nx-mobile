@@ -55,48 +55,51 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * A pad skin pack the menu can draw: its [manifest] and its pictures by file name ([load]: null if unreadable), each
- * decoded once while kept. [keepOnly] keeps the pictures one window draws: a rotation or a fold lets the other board go.
+ * A pad skin pack the menu can draw: its [manifest] and its [pictures] by file name (null if unreadable), each decoded
+ * once and kept while the pack is: the board drawn now when it is asked for, the others the device can draw
+ * ([menuSkinBoards]) through [SkinPictureStore.prefetch], so a rotation or a fold finds its board decoded.
  */
-class SkinPackSource(val manifest: SkinPackManifest, load: (String) -> ImageBitmap?) {
-    private val pictures = SkinPictures(load)
-    fun picture(name: String): ImageBitmap? = pictures[name]
-    fun keepOnly(names: Set<String>) = pictures.keepOnly(names)
+class SkinPackSource(val manifest: SkinPackManifest, val pictures: SkinPictureStore<ImageBitmap>) {
+    fun picture(name: String): ImageBitmap? = pictures.picture(name)
 }
 
-/**
- * Pictures by name, each [load]ed once while kept (an unreadable one, null, too). Dropping one only lets go of the
- * reference: a skin still drawing it keeps it until it draws another. Main thread only.
- */
-internal class SkinPictures<P : Any>(private val load: (String) -> P?) {
-    private val kept = HashMap<String, P?>()
+/** A pack's pictures by name: decoded once each and kept. Main thread only, apart from the decodes [prefetch] queues. */
+interface SkinPictureStore<P : Any> {
+    /** [name]'s picture, decoded here unless it is loaded or a decode behind is under way (then that one is waited for). */
+    fun picture(name: String): P?
 
-    operator fun get(name: String): P? = if (name in kept) kept[name] else load(name).also { kept[name] = it }
+    /** Decodes [names] behind the frame, one at a time, those not loaded yet; a name no longer wanted and not started is dropped. */
+    fun prefetch(names: Set<String>)
 
-    fun keepOnly(names: Set<String>) {
-        kept.keys.retainAll(names)
-    }
+    /** Stops the decodes not started (the menu hidden); [resume] queues the wanted ones again. */
+    fun pause()
+
+    fun resume()
 }
 
 /**
  * The one pad skin pack the menu keeps, by id, [build] the first time it is asked for (an unreadable one, null, too):
- * asking for another lets the kept one go, so stepping through Appearance → Pad skin holds a single pack, the one
- * shown. Main thread only.
+ * asking for another hands the kept one to [onDrop] and lets it go, so stepping through Appearance → Pad skin holds a
+ * single pack, the one shown. Main thread only.
  */
-class SkinPackSlot<T : Any>(private val build: (String) -> T?) {
+class SkinPackSlot<T : Any>(private val onDrop: (T) -> Unit = {}, private val build: (String) -> T?) {
     private var id: String? = null
-    private var pack: T? = null
+
+    /** The pack kept now, if any. */
+    var kept: T? = null
+        private set
 
     operator fun get(id: String): T? {
         if (id != this.id) {
-            pack = build(id)
+            kept?.let(onDrop)
+            kept = build(id)
             this.id = id
         }
-        return pack
+        return kept
     }
 }
 
-/** The most one pad skin picture may decode to: above the largest board a pack draws (22.4 MB), so a pack's oversized picture is refused, not decoded. */
+/** The most one pad skin picture may decode to: above the largest board a shipped pack draws, so a pack's oversized picture is refused, not decoded. */
 const val SKIN_PICTURE_MAX_BYTES = 32L shl 20
 
 /** Whether a [width] x [height] px picture (ARGB, 4 bytes a px) may be decoded; a size the header could not give never may. */

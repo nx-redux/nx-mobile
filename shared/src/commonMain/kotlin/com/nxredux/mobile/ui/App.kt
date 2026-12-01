@@ -206,15 +206,16 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
     // Settings are plain properties: every Pad theme change republishes the screen, so re-read it when the screen changes.
     val padTheme = remember(screen) { state.settings.padTheme }
     val padVibration = remember(screen) { state.settings.padVibration }   // Controls → Pad vibration, likewise
-    // A pad skin theme (NX Carbon): its pack, for the menu's skin layout (the screen fills the area where it has none).
-    val skinPacks = LocalSkinPacks.current
-    val skin = remember(padTheme, skinPacks) { padTheme.skin?.let(skinPacks) }
     // Appearance → Pad skin, likewise; hidden while first setup and onboarding have not asked yet, previewed on its step.
     // Keyed on what it reads, never the selection: a selection key would recompose this whole root on every step.
     // Any controller connected (a clip-on and built-in controls too): no skin, as in a game ([com.nxredux.mobile.ui.nx.menuSkinShown]).
     val controllerConnected = rememberControllerConnected()   // once, above the shell: survives rotation and pad/no-pad flips
     val skinDualMenu by state.skinDualMenu.collectAsState()
     val menuPad = remember(screen, skinDualMenu) { state.menuPadShown() } && !controllerConnected
+    // A pad skin theme (NX Carbon): its pack, for the menu's skin layout (the screen fills the area where it has none).
+    // Read only while the pad shows: a handheld's built-in controls never parse a pack or decode its pictures.
+    val skinPacks = LocalSkinPacks.current
+    val skin = remember(padTheme, skinPacks, menuPad) { if (menuPad) padTheme.skin?.let(skinPacks) else null }
     val look = rememberMenuLook(state, screen)   // the accents and the launcher chrome's settings, likewise
     LaunchedEffect(controllerConnected) { state.onControllerConnected(controllerConnected) }   // a Shortcuts bind row's line
     val touchscreen = rememberHasTouchscreen()   // for a game list's Recent, Search and Layout icons

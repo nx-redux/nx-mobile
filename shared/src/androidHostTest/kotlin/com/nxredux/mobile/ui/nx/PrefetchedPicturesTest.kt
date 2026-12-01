@@ -1,0 +1,113 @@
+package com.nxredux.mobile.ui.nx
+
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The menu skin's boards: the drawn one decoded at once, the rest one at a time behind it, none decoded twice, all kept. */
+class PrefetchedPicturesTest {
+    /** Runs what it is handed only when the test says. */
+    private class Queue : Executor {
+        val pending = ArrayDeque<Runnable>()
+        override fun execute(command: Runnable) { pending.addLast(command) }
+        fun runAll() { while (pending.isNotEmpty()) pending.removeFirst().run() }
+    }
+
+    private val decoded = mutableListOf<String>()
+    private val queue = Queue()
+    private val pictures = PrefetchedPictures({ name: String -> synchronized(decoded) { decoded += name }; "bitmap $name" }, queue)
+
+    @Test
+    fun theDrawnBoardDecodesWhereItIsAsked() {
+        assertEquals("bitmap portrait", pictures.picture("portrait"))
+        assertEquals(listOf("portrait"), decoded)
+        assertTrue(queue.pending.isEmpty())
+    }
+
+    @Test
+    fun prefetchedBoardsDecodeBehindTheFrameEachOnce() {
+        pictures.picture("portrait")
+        pictures.prefetch(setOf("portrait", "landscape", "parts"))
+        assertEquals(listOf("portrait"), decoded)
+        assertEquals(2, queue.pending.size)   // one task a board, the drawn one not again
+        queue.runAll()
+        assertEquals(listOf("portrait", "landscape", "parts"), decoded)
+        assertEquals("bitmap landscape", pictures.picture("landscape"))
+        assertEquals(3, decoded.size)
+    }
+
+    @Test
+    fun aBoardAskedBeforeItsTurnDecodesThereAndItsTurnDoesNothing() {
+        pictures.prefetch(setOf("landscape"))
+        assertEquals("bitmap landscape", pictures.picture("landscape"))
+        queue.runAll()
+        assertEquals(listOf("landscape"), decoded)
+    }
+
+    @Test
+    fun aBoardAskedWhileItDecodesBehindWaitsForThatDecode() {
+        val inDecode = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val count = java.util.concurrent.atomic.AtomicInteger()
+        val worker = Executors.newSingleThreadExecutor()
+        try {
+            val slow = PrefetchedPictures({ name: String -> count.incrementAndGet(); inDecode.countDown(); release.await(5, TimeUnit.SECONDS); "bitmap $name" }, worker)
+            slow.prefetch(setOf("fold"))
+            assertTrue(inDecode.await(5, TimeUnit.SECONDS))
+            var got: String? = null
+            val asker = Thread { got = slow.picture("fold") }.apply { start() }
+            Thread.sleep(50)
+            assertTrue(asker.isAlive)   // waiting on the decode under way, not decoding its own
+            release.countDown()
+            asker.join(5000)
+            assertEquals("bitmap fold", got)
+            assertEquals(1, count.get())
+        } finally {
+            worker.shutdownNow()
+        }
+    }
+
+    @Test
+    fun loadedBoardsStayWhatEverIsPrefetchedNext() {
+        pictures.prefetch(setOf("portrait", "landscape"))
+        queue.runAll()
+        pictures.prefetch(emptySet())
+        pictures.picture("portrait"); pictures.picture("landscape")
+        assertEquals(listOf("portrait", "landscape"), decoded)
+    }
+
+    @Test
+    fun nothingWantedCancelsWhatHasNotStarted() {
+        pictures.prefetch(setOf("landscape", "fold"))
+        pictures.prefetch(emptySet())
+        queue.runAll()
+        assertEquals(emptyList(), decoded)
+        pictures.picture("fold")
+        assertEquals(listOf("fold"), decoded)
+    }
+
+    @Test
+    fun pausingCancelsWhatHasNotStartedAndResumingQueuesItAgain() {
+        pictures.prefetch(setOf("landscape", "fold"))
+        pictures.pause()
+        queue.runAll()
+        assertEquals(emptyList(), decoded)
+        pictures.prefetch(setOf("landscape", "fold"))   // asked again while hidden: still nothing queued
+        assertTrue(queue.pending.isEmpty())
+        pictures.resume()
+        queue.runAll()
+        assertEquals(listOf("landscape", "fold"), decoded)
+    }
+
+    @Test
+    fun aRefusedQueueLeavesTheBoardToItsFirstAsk() {
+        val refusing = PrefetchedPictures({ name: String -> decoded += name; name }, Executor { throw java.util.concurrent.RejectedExecutionException() })
+        refusing.prefetch(setOf("landscape"))
+        assertEquals("landscape", refusing.picture("landscape"))
+        assertEquals(listOf("landscape"), decoded)
+    }
+}

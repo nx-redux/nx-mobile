@@ -53,6 +53,7 @@ import com.nxredux.mobile.ui.HOME_NOT_WRITABLE
 import com.nxredux.mobile.runner.PostureTracker
 import com.nxredux.mobile.runner.windowShape
 import com.nxredux.mobile.ui.nx.LocalPosture
+import com.nxredux.mobile.ui.nx.LocalFoldInWindow
 import com.nxredux.mobile.ui.nx.LocalSkinPacks
 import com.nxredux.mobile.ui.nx.SkinPackSlot
 import com.nxredux.mobile.ui.nx.SkinPackSource
@@ -177,9 +178,21 @@ class MainActivity : ComponentActivity(), FolderPicker {
     // The top refresh rate while buttons (or, on Android 11-14, a finger) drive the menu; FrameRateBoost has the why.
     private val frameRateBoost by lazy { FrameRateBoost(this) }
 
-    /** The pad skin pack the menu draws (Appearance → Pad skin), read from the assets; another pack replaces it. */
-    private val menuSkinPacks = SkinPackSlot { id -> PadSkinPack.builtIn(this, id)?.toSource() }
+    /**
+     * The pad skin's boards decoded ahead of a rotation or a fold: one thread at background priority, so the menu's
+     * frames come first and one board decodes at a time.
+     */
+    private val skinDecoderLazy = lazy {
+        Executors.newSingleThreadExecutor { r -> Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "menu-skin").apply { isDaemon = true } }
+    }
+    private val skinDecoder by skinDecoderLazy
+
+    /** The pad skin pack the menu draws (Appearance → Pad skin), read from the assets; another pack replaces it and its queue stops. */
+    private val menuSkinPacks = SkinPackSlot<SkinPackSource>(onDrop = { it.pictures.prefetch(emptySet()) }) { id -> PadSkinPack.builtIn(this, id)?.toSource(skinDecoder) }
     private fun menuSkinPack(id: String): SkinPackSource? = menuSkinPacks[id]
+
+    /** Whether the window has a fold in it, from the window manager (null until it reports): a flip's or a book's boards. */
+    private val foldInWindow = mutableStateOf<Boolean?>(null)
 
     /** Every pad event (keys, the hat and stick, the on-screen pad) on its way to the router. */
     private fun pad(event: PadEvent) {
@@ -543,7 +556,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
             BackHandler(enabled = true) { if (!state.back() && !(asHome && launcher.isHome())) finish() }
             // One App at a time: with the menu on the second display ([syncMenuScreen]) this window has the top screen.
             // This window's root gets the insets unconsumed: the pages may pad for the bars at rest ([LocalRestingBars]).
-            CompositionLocalProvider(LocalPosture provides posture.value, LocalRestingBars provides true, LocalSkinPacks provides ::menuSkinPack) { if (menuOnSecond.value) MenuTopScreen(state) else App(state, ::pad, keyboard = true) }
+            CompositionLocalProvider(LocalPosture provides posture.value, LocalFoldInWindow provides foldInWindow.value, LocalRestingBars provides true, LocalSkinPacks provides ::menuSkinPack) { if (menuOnSecond.value) MenuTopScreen(state) else App(state, ::pad, keyboard = true) }
         }
         keepKeyFocus()
         mainCare = CareLayer(findViewById(android.R.id.content))
@@ -718,7 +731,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
     private fun collectPosture() {
         val tracker = PostureTracker(this, area = {
             WindowMetricsCalculator.getOrCreate().computeCurrentWindowMetrics(this).bounds.height().takeIf { it > 0 }?.let { 0 to it }
-        }) { next, angle ->
+        }, onFold = { foldInWindow.value = it }) { next, angle ->
             NxLog.i("NXAPP", "main posture: $next angle=$angle")
             posture.value = next
         }
@@ -772,6 +785,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
 
     override fun onStart() {
         super.onStart()
+        menuSkinPacks.kept?.pictures?.resume()   // the boards still to decode ahead, now the menu is in front again
         if (::kids.isInitialized) AndroidKids.menuShown(this, this, shown = true)   // the tiles are in front: the guard stops
         AppUpdates.onAppOpened(this)   // the "updated" notice, if a self-update left one
         if (handOverToHome()) return   // made home (role dialog, Android's settings) while this drawer instance ran
@@ -902,11 +916,13 @@ class MainActivity : ComponentActivity(), FolderPicker {
         contentResolver.unregisterContentObserver(rotationObserver)
         if (::router.isInitialized) { axes.release(); router.releaseAll() }
         frameRateBoost.reset()
+        menuSkinPacks.kept?.pictures?.pause()   // no board decodes ahead while a game or another app has the screen
         if (::state.isInitialized) state.onBackground()   // fetched art still waiting to be written goes out now
         super.onStop()
     }
 
     override fun onDestroy() {
+        if (skinDecoderLazy.isInitialized()) skinDecoder.shutdownNow()
         live.removeAll { it.get().let { a -> a == null || a === this } }
         if (ArtworkService.onNeedNotificationPermission === needNotificationPermission) ArtworkService.onNeedNotificationPermission = null
         if (AchievementsService.onNeedNotificationPermission === needNotificationPermission) AchievementsService.onNeedNotificationPermission = null

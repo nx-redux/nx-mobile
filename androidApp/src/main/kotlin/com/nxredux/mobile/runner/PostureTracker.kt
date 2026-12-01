@@ -35,6 +35,8 @@ import kotlinx.coroutines.launch
 class PostureTracker(
     private val activity: ComponentActivity,
     private val area: () -> Pair<Int, Int>?,
+    /** Each window layout report: whether a fold runs through the window (flat or not). */
+    private val onFold: (Boolean) -> Unit = {},
     private val onChange: (posture: Posture, angle: Float?) -> Unit,
 ) {
     var posture: Posture = Posture.Flat
@@ -89,6 +91,7 @@ class PostureTracker(
                     WindowInfoTracker.getOrCreate(activity).windowLayoutInfo(activity).collect { info ->
                         fold = info.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
                         fold?.let { NxLog.i(TAG_LOG, "fold: state=${it.state} orientation=${it.orientation} bounds=${it.bounds}") }
+                        onFold(fold != null)
                         listen(fold != null)
                         update()
                     }

@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
@@ -91,6 +94,9 @@ fun splitWindow(): DpSize = LocalScreenArea.current ?: LocalWindowSize.current
 /** The device posture in window px (a skin's hinge), supplied by the host; [Posture.Flat] where there is no fold (and on iOS). */
 val LocalPosture = compositionLocalOf<Posture> { Posture.Flat }
 
+/** Whether the window has a fold in it (the window manager's folding feature); null until that has reported, or where nothing does. */
+val LocalFoldInWindow = compositionLocalOf<Boolean?> { null }
+
 /**
  * Whether the main menu tries its skin ([HandheldShell]): a skin is picked ([skinPicked]) and the pad shown
  * ([showPad], [com.nxredux.mobile.ui.AppState.menuPadShown]), with no controller connected ([controllerConnected]: any
@@ -163,11 +169,25 @@ fun HandheldShell(
                     }
                 }
             } else null
-            // The pack keeps only what this window draws: after a rotation or a fold the other board goes once the change is
-            // composed (until then the frame on screen still holds it). The pad hidden (a controller, Pad skin Off) keeps
-            // the last board, so showing it again draws at once rather than decoding on the main thread.
-            val drawn = skinPlaced?.first?.spec?.let { setOfNotNull(it.image, it.parts) }
-            SideEffect { if (drawn != null) skin?.keepOnly(drawn) }
+            // The other boards this device can draw ([menuSkinBoards]) decode behind the first frame that shows the pad, so
+            // a rotation or a fold finds its board decoded; nothing is decoded ahead while the pad is not shown, and a pack
+            // left (another, or none while a controller is in) stops its queue.
+            val shown = skinPlaced != null
+            val device = menuSkinDevice(DeviceTraits.canHalfFold, LocalFoldInWindow.current, tablet)
+            val areaW = constraints.maxWidth
+            val areaH = constraints.maxHeight + (topInWindow ?: 0) + below
+            val areaDpi = (density.density * 160f).roundToInt()
+            val twoAllowed = top != null && twoScreens
+            val prefetching = remember { arrayOfNulls<SkinPackSource>(1) }
+            LaunchedEffect(skin, shown, device, areaW, areaH, areaDpi, tablet, twoAllowed) {
+                prefetching[0]?.takeIf { it !== skin }?.pictures?.prefetch(emptySet())
+                prefetching[0] = skin
+                val pack = skin ?: return@LaunchedEffect
+                if (!shown || device == null) { pack.pictures.prefetch(emptySet()); return@LaunchedEffect }
+                withFrameNanos { }
+                val boards = withContext(Dispatchers.Default) { menuSkinBoards(pack.manifest, device, areaW, areaH, areaDpi, tablet, twoAllowed) }
+                pack.pictures.prefetch(boards)
+            }
             val twoUp = skinPlaced?.first?.glasses?.any { it.id == TOP_GLASS } == true && top != null
             val report by rememberUpdatedState(onTwoScreens)
             DisposableEffect(twoUp) {

@@ -7,7 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The menu skin's memory rules: one pack kept, only the pictures one window draws, and no picture past the cap. */
+/** The menu skin's memory rules: one pack kept and no picture past the cap. */
 class SkinPicturesTest {
     @Test
     fun aPackAskedAgainIsNotBuiltAgain() {
@@ -35,43 +35,14 @@ class SkinPicturesTest {
     }
 
     @Test
-    fun aPictureIsDecodedOnceWhileKept() {
-        val loads = mutableListOf<String>()
-        val pictures = SkinPictures { name: String -> loads += name; "bitmap $name" }
-        assertEquals("bitmap parts", pictures["parts"])
-        assertEquals("bitmap parts", pictures["parts"])
-        assertEquals(listOf("parts"), loads)
-    }
-
-    @Test
-    fun keepingOneWindowsPicturesDropsTheOtherOrientation() {
-        val loads = mutableListOf<String>()
-        val pictures = SkinPictures { name: String -> loads += name; name }
-        pictures["portrait"]; pictures["parts"]
-        pictures["landscape"]; pictures["parts"]
-        pictures.keepOnly(setOf("landscape", "parts"))
-        pictures["landscape"]; pictures["parts"]
-        assertEquals(listOf("portrait", "parts", "landscape"), loads)
-        pictures["portrait"]
-        assertEquals(listOf("portrait", "parts", "landscape", "portrait"), loads)
-    }
-
-    @Test
-    fun keepingNothingDropsEveryPicture() {
-        val loads = mutableListOf<String>()
-        val pictures = SkinPictures { name: String -> loads += name; name }
-        pictures["portrait"]; pictures["parts"]
-        pictures.keepOnly(emptySet())
-        pictures["parts"]
-        assertEquals(listOf("portrait", "parts", "parts"), loads)
-    }
-
-    @Test
-    fun anUnreadablePictureIsAskedOnceWhileKept() {
-        var loads = 0
-        val pictures = SkinPictures { _: String -> loads++; null }
-        assertNull(pictures["missing"]); assertNull(pictures["missing"])
-        assertEquals(1, loads)
+    fun anotherPackHandsTheKeptOneToOnDrop() {
+        val dropped = mutableListOf<String>()
+        val slot = SkinPackSlot<String>(onDrop = { dropped += it }) { id -> "pack $id" }
+        slot["carbon"]; slot["carbon"]
+        assertEquals(emptyList(), dropped)
+        slot["onyx"]
+        assertEquals(listOf("pack carbon"), dropped)
+        assertEquals("pack onyx", slot.kept)
     }
 
     @Test

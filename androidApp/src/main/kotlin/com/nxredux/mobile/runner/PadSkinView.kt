@@ -41,6 +41,7 @@ import com.nxredux.mobile.ui.nx.keypadKeys
 import com.nxredux.mobile.ui.nx.markInk
 import com.nxredux.mobile.ui.nx.SkinPackSource
 import com.nxredux.mobile.ui.nx.skinPictureFits
+import com.nxredux.mobile.ui.nx.PrefetchedPictures
 import com.nxredux.mobile.ui.nx.SkinGlassPass
 import com.nxredux.mobile.ui.nx.SkinPadTouch
 import com.nxredux.mobile.ui.nx.SkinPressShape
@@ -53,6 +54,7 @@ import com.nxredux.mobile.ui.nx.SKIN_STRETCH_MAX
 import androidx.compose.ui.graphics.asImageBitmap
 import com.swordfish.libretrodroid.NxLog
 import java.io.InputStream
+import java.util.concurrent.Executor
 import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -71,10 +73,11 @@ internal class PadSkinPack(val manifest: SkinPackManifest, private val open: (St
     }
 
     /**
-     * This pack for the menu's Compose skin ([SkinPackSource]). Its pictures are decoded apart from [picture]'s, which
-     * keeps every one it decodes, so the menu holds only what it draws; one too large ([skinPictureFits]) reads as missing.
+     * This pack for the menu's Compose skin ([SkinPackSource]), the boards decoded ahead on [background]. Its pictures are
+     * decoded apart from [picture]'s, so they go with the pack; one too large ([skinPictureFits]) reads as missing.
      */
-    fun toSource(): SkinPackSource = SkinPackSource(manifest) { menuPicture(it)?.asImageBitmap() }
+    fun toSource(background: Executor): SkinPackSource =
+        SkinPackSource(manifest, PrefetchedPictures({ menuPicture(it)?.asImageBitmap() }, background))
 
     private fun menuPicture(name: String): Bitmap? = runCatching {
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
