@@ -733,6 +733,7 @@ class AppState(
             override fun openPicker(title: String, labels: List<String>, current: Int, apply: (Int) -> Unit) =
                 settingsUi.openPicker(title, labels, current, apply)
             override fun storedGameInfo(path: String): StoredGameInfo? = this@AppState.gameMeta.value[path]
+            override suspend fun readStoredGameInfo(entry: Listed): StoredGameInfo? = topScreen.readGameMeta(entry)
             override fun dualMenu(): Boolean = _dualMenu.value
             override fun gameInfo(path: String): GameInfo? = _gameInfo.value[path]
         },
@@ -746,7 +747,7 @@ class AppState(
     /** The signed-in player's summary beside the RetroAchievements page ([RaScreenController.raProfile]). */
     val raProfile: StateFlow<com.nxredux.mobile.achievements.RaProfile?> = ra.raProfile
     /** The top screen's details and stats pages and the highlighted game's info. Before [init]: its collectors call it. */
-    private val topScreen = TopScreenController(
+    private val topScreen: TopScreenController = TopScreenController(
         scope, _screen, _selection, _dualMenu, _gameInfo, deps, ra,
         host = object : TopScreenHost {
             override fun systems(): List<SystemFolder> = systemsCache

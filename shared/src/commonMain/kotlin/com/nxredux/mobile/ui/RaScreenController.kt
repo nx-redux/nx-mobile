@@ -59,6 +59,8 @@ internal interface RaScreenHost {
     fun openPicker(title: String, labels: List<String>, current: Int, apply: (Int) -> Unit)
     /** The game's stored ScreenScraper info as the menus hold it in memory ([AppState.gameMeta]); null when not read. */
     fun storedGameInfo(path: String): StoredGameInfo?
+    /** [entry]'s stored ScreenScraper info read from the info store, off the main thread; null when it has none. */
+    suspend fun readStoredGameInfo(entry: Listed): StoredGameInfo?
     /** The menu is on the second screen: the top one shows the highlighted game's details. */
     fun dualMenu(): Boolean
     /** The game's play time and achievement progress, unfiltered by Layouts → Extra info ([AppState.gameInfo]). */
@@ -188,7 +190,12 @@ internal class RaScreenController(
         }
         val p = target.value ?: (if (details) RaPanel(null, "", RaPanelContent.Loading) else return)
         if (!details && s == null) return
-        if (!details && !offersPanel(entry)) { closeRaPanel(); return }   // the selection moved onto a game the panel is not offered for
+        // The selection moved onto a game the panel is not offered for: it closes, unless that hangs on details not
+        // read yet (they are read after the highlight lands), which it reads first.
+        if (!details && !offersPanel(entry)) {
+            if (entry != null && detailsUnread(entry)) followUnreadDetails(entry) else closeRaPanel()
+            return
+        }
         val path = entry?.game?.path
         if (!force && p.path == path) return
         if (details && !rested && path != null) {
@@ -232,6 +239,31 @@ internal class RaScreenController(
             )
         }
         if (details) raDetailJob = job else raPanelJob = job
+    }
+
+    /**
+     * Whether the panel's offer on [entry] hangs on its stored details and the menus have not read them yet: one screen,
+     * no achievements to show, not an Android game.
+     */
+    private fun detailsUnread(entry: Listed): Boolean =
+        !host.dualMenu() && !hasAchievements && !entry.system.android && host.storedGameInfo(entry.game.path) == null
+
+    /**
+     * The open panel, as it is, while [entry]'s stored details are read; then the game on its Details tab, or closed
+     * when it has none. A read the selection has moved on from changes nothing.
+     */
+    private fun followUnreadDetails(entry: Listed) {
+        val path = entry.game.path
+        raPanelJob?.cancel()
+        raPanelJob = scope.launch {
+            val stored = host.readStoredGameInfo(entry)
+            val s = screen.value as? Screen.Games ?: return@launch
+            if (s.entries.getOrNull(selection.value.index)?.game?.path != path) return@launch
+            val p = _raPanel.value ?: return@launch
+            val details = panelDetailsShown(stored, dual = false)?.takeUnless { it.isEmpty }
+            if (details == null) { closeRaPanel(); return@launch }
+            _raPanel.value = withTab(RaPanel(path, entry.shown, RaPanelContent.NoData, details = details, art = detailsArt(entry.game)), p.chosen)
+        }
     }
 
     /**

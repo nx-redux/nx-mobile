@@ -62,6 +62,7 @@ class RaPanelTabsControllerTest {
                 override fun libraryIndex() = index
                 override fun openPicker(title: String, labels: List<String>, current: Int, apply: (Int) -> Unit) {}
                 override fun storedGameInfo(path: String) = info
+                override suspend fun readStoredGameInfo(entry: Listed) = info
                 override fun dualMenu() = false
                 override fun gameInfo(path: String): GameInfo? = null
             },
