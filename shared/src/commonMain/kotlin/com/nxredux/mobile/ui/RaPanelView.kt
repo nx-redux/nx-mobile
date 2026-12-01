@@ -80,10 +80,13 @@ import coil3.size.Size as CoilSize
 import com.nxredux.mobile.ui.nx.boxDropShadow
 
 /** The room above the panel's header and under its list. */
-private val PANEL_EDGE = 10.dp
+private val PANEL_EDGE = 20.dp
 
 /** The panel's text inset from its sides: the game's name, the tab words and the details line up on it. */
-private val PANEL_GUTTER = 16.dp
+private val PANEL_GUTTER = 24.dp
+
+/** How far the achievement rows' pill reaches out of the gutter, each side. */
+private val PANEL_ROW_REACH = 8.dp
 
 /** How far one press scrolls the Details tab: three synopsis lines. */
 private val PANEL_SCROLL_STEP = 60.dp
@@ -155,7 +158,7 @@ private fun ColumnScope.RaPanelBody(
                 val listState = rememberLazyListState()
                 NxRichList(
                     rows, p.row, onSelect = onRow, onOpen = onRow, listState = listState, labelSize = label, edgeMargin = 1,
-                    modifier = Modifier.fillMaxSize().nxScrollFade(listState, strong = true).padding(start = 8.dp),
+                    modifier = Modifier.fillMaxSize().nxScrollFade(listState, strong = true).padding(horizontal = PANEL_GUTTER - PANEL_ROW_REACH),
                 )
             }
         }
