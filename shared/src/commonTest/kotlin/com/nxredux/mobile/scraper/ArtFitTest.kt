@@ -14,13 +14,13 @@ class ArtFitTest {
     private val box2d = ArtCaps.of(ArtSlot.BOX_2D)
 
     @Test fun capsPerSlot() {
-        assertEquals(ArtCap(900, 900, ArtEncoding.PNG), box3d)
+        assertEquals(ArtCap(768, 768, ArtEncoding.PNG), box3d)
         assertEquals(ArtCap(480, 576, ArtEncoding.PNG), box2d)   // NX Redux's 2D box and wheel: full-colour PNG within 480x576
         assertEquals(ArtCap(480, 576, ArtEncoding.PNG), ArtCaps.of(ArtSlot.WHEEL))
         assertEquals(ArtCap(384, 288, ArtEncoding.PNG), ArtCaps.of(ArtSlot.MIX))
         assertEquals(ArtCap(1280, 960), shot)
-        assertEquals(ArtCap(600, 900, ArtEncoding.JPEG, 85), grid)
-        assertEquals(ArtCap(1920, 640, ArtEncoding.JPEG, 85), hero)
+        assertEquals(ArtCap(512, 768, ArtEncoding.JPEG, 85), grid)
+        assertEquals(ArtCap(1440, 480, ArtEncoding.JPEG, 85), hero)
     }
 
     @Test fun neverUpscales() {
@@ -29,15 +29,33 @@ class ArtFitTest {
         assertEquals(1 to 1, ArtFit.size(1, 1, hero))
     }
 
-    @Test fun fitsHeroCap() = assertEquals(1920 to 620, ArtFit.size(3840, 1240, hero))
+    @Test fun fitsHeroCap() {
+        assertEquals(1440 to 465, ArtFit.size(3840, 1240, hero))
+        assertEquals(1440 to 465, ArtFit.size(1920, 620, hero))   // SteamGridDB's own hero size is past the cap
+    }
 
-    @Test fun fitsGridCap() = assertEquals(579 to 900, ArtFit.size(920, 1430, grid))
+    @Test fun fitsGridCap() {
+        assertEquals(494 to 768, ArtFit.size(920, 1430, grid))
+        assertEquals(512 to 768, ArtFit.size(600, 900, grid))     // SteamGridDB's own grid size is past the cap
+    }
+
+    @Test fun box3dFitsWithinItsCap() {
+        assertEquals(576 to 768, ArtFit.size(1200, 1600, box3d))
+        assertEquals(768 to 768, ArtFit.size(900, 900, box3d))
+        assertEquals(600 to 700, ArtFit.size(600, 700, box3d))   // never grown
+    }
+
+    @Test fun screenshotKeepsTheHandheldsWholeScreen() {
+        assertEquals(1280 to 960, ArtFit.size(1280, 960, shot))
+        assertEquals(1280 to 720, ArtFit.size(1920, 1080, shot))
+        assertEquals(1280 to 720, ArtFit.size(1280, 720, shot))
+    }
 
     @Test fun fitKeepsAspectAndAtLeastOnePixel() {
-        assertEquals(900 to 450, ArtFit.size(2000, 1000, box3d))
-        assertEquals(450 to 900, ArtFit.size(1000, 2000, box3d))
-        assertEquals(1920 to 1, ArtFit.size(100_000, 10, hero))
-        assertEquals(1 to 640, ArtFit.size(10, 100_000, hero))
+        assertEquals(768 to 384, ArtFit.size(2000, 1000, box3d))
+        assertEquals(384 to 768, ArtFit.size(1000, 2000, box3d))
+        assertEquals(1440 to 1, ArtFit.size(100_000, 10, hero))
+        assertEquals(1 to 480, ArtFit.size(10, 100_000, hero))
     }
 
     @Test fun box3dAlwaysPng() {
@@ -69,8 +87,13 @@ class ArtFitTest {
 
     @Test fun passThroughOnlyWhenWithinCapAndSameEncoding() {
         assertTrue(ArtFit.passThrough(ImageType.PNG, 256, 224, hasAlpha = false, shot))
-        assertTrue(ArtFit.passThrough(ImageType.JPEG, 1920, 620, hasAlpha = false, hero))
-        assertTrue(ArtFit.passThrough(ImageType.PNG, 900, 900, hasAlpha = true, box3d))
+        assertTrue(ArtFit.passThrough(ImageType.JPEG, 1440, 465, hasAlpha = false, hero))
+        assertTrue(ArtFit.passThrough(ImageType.PNG, 768, 768, hasAlpha = true, box3d))
+        assertTrue(ArtFit.passThrough(ImageType.JPEG, 512, 768, hasAlpha = false, grid))
+        assertTrue(ArtFit.passThrough(ImageType.PNG, 1280, 720, hasAlpha = false, shot))
+        assertFalse(ArtFit.passThrough(ImageType.JPEG, 1920, 620, hasAlpha = false, hero))   // past the cap: scaled down
+        assertFalse(ArtFit.passThrough(ImageType.PNG, 900, 900, hasAlpha = true, box3d))
+        assertFalse(ArtFit.passThrough(ImageType.JPEG, 600, 900, hasAlpha = false, grid))
         assertFalse(ArtFit.passThrough(ImageType.PNG, 3840, 1240, hasAlpha = false, shot))   // too large
         assertFalse(ArtFit.passThrough(ImageType.PNG, 1920, 620, hasAlpha = false, hero))    // needs JPEG
         assertFalse(ArtFit.passThrough(ImageType.JPEG, 600, 600, hasAlpha = false, box3d))   // needs PNG
