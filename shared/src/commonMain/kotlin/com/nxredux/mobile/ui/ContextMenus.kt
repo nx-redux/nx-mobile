@@ -249,7 +249,7 @@ object ContextMenus {
     fun pinRowItems(netplay: Boolean = false, fromStart: Boolean = false, aResumes: Boolean = true): List<ContextItem> =
         homeLead(netplay, fromStart, aResumes) + unpin
 
-    /** MENU on Home's Continue card or a shelf game: a pinned game row's menu (Unpin), or Pin when its game is not pinned. */
+    /** MENU on Home's Continue card or a shelf game: a pinned game row's menu (Unpin from Home), or Pin to Home when its game is not pinned. */
     fun homeGameItems(pinned: Boolean, netplay: Boolean = false, fromStart: Boolean = false, aResumes: Boolean = true): List<ContextItem> =
         if (pinned) pinRowItems(netplay, fromStart, aResumes) else homeLead(netplay, fromStart, aResumes) + pin
 

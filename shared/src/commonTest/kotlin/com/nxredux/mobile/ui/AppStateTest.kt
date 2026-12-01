@@ -8872,6 +8872,26 @@ class AppStateTest {
         assertTrue(assertIs<Screen.Settings>(none.screen.value).rows.none { it.kind == SettingsKind.UNASSIGNED })
     }
 
+    // Home hidden in Layouts: a pin has nowhere to show, so neither a game's menu nor a tool's offers one.
+    @Test fun with_the_home_tab_hidden_no_menu_offers_a_pin() = runTest {
+        fun kindsOn(settings: MemorySettings, open: (AppState) -> Unit): List<ContextKind> {
+            val state = state(settings)
+            state.load()
+            open(state)
+            state.onButton(NxButton.MENU)
+            return menuKinds(state)
+        }
+        val gbList: (AppState) -> Unit = { it.onConsoles(); it.onButton(NxButton.A) }
+        val shown = MemorySettings(ContentRef("Home"))
+        val hidden = { MemorySettings(ContentRef("Home")).apply { showHomeTab = false } }
+        assertTrue(ContextKind.PIN in kindsOn(shown, gbList))
+        val game = kindsOn(hidden()) {}   // Home hidden: the menu opens on the Games tab, a game highlighted
+        assertTrue(game.isNotEmpty() && ContextKind.PIN !in game && ContextKind.UNPIN !in game, "$game")
+        assertTrue(ContextKind.PIN_TOOL in kindsOn(MemorySettings(ContentRef("Home"))) { it.openTools() })
+        val tool = kindsOn(hidden()) { it.openTools() }
+        assertTrue(ContextKind.PIN_TOOL !in tool && ContextKind.UNPIN_TOOL !in tool, "$tool")
+    }
+
     @Test fun pin_writes_shortcuts_and_the_row_appears_unpin_from_the_row_removes_it() = runTest {
         val data = FakeUserData()
         val state = state(MemorySettings(ContentRef("Home")), data = data)
