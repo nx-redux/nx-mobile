@@ -27,6 +27,13 @@ internal fun pictureCacheBytes(lowRam: Boolean, memoryClassMb: Int): Long {
  */
 internal expect fun ImageLoader.Builder.pictureMemory(context: PlatformContext): ImageLoader.Builder
 
+/**
+ * A full-screen background's decode under a dim or scrim, as a share of the screen in each direction: the dim hides
+ * the detail a full-size decode would add, at a quarter of the bytes. Pictures shown sharp keep their own decode, as
+ * a smaller copy in the image cache never stands in for a larger request.
+ */
+internal const val DIMMED_ART_DECODE_SHARE = 0.5f
+
 /** The loader's holder name in [PictureHolders]. */
 internal const val IMAGE_LOADER_HOLDER = "image-loader"
 

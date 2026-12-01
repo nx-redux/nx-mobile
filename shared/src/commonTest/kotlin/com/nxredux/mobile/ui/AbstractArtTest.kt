@@ -118,12 +118,4 @@ class AbstractArtTest {
         assertEquals(256 to 192, abstractRenderSize(1024, 768, 0.25))
         assertEquals(1 to 1, abstractRenderSize(1024, 768, 0.0001))
     }
-
-    // Only a generated picture behind a dim is decoded below the screen's size; a real screenshot keeps it.
-    @Test fun onlyGeneratedArtIsDecodedSmallBehindADim() {
-        assertTrue(dimmedBackgroundDecodeShare(abstractArtUrl("MD", "Ristar (USA, Europe).md")) < 1f)
-        assertTrue(dimmedBackgroundDecodeShare(abstractAppArtUrl("com.example/.Main", icon = false)) < 1f)
-        assertEquals(1f, dimmedBackgroundDecodeShare("/sdcard/Roms/MD/.media/Ristar.png"))
-        assertEquals(1f, dimmedBackgroundDecodeShare(null))
-    }
 }

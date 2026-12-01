@@ -72,12 +72,13 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.compose.rememberConstraintsSizeResolver
+import coil3.compose.useExistingImageAsPlaceholder
 import coil3.request.ImageRequest
 import coil3.size.Scale
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.BoxShown
+import com.nxredux.mobile.ui.DIMMED_ART_DECODE_SHARE
 import com.nxredux.mobile.ui.GridTile
-import com.nxredux.mobile.ui.dimmedBackgroundDecodeShare
 import com.nxredux.mobile.ui.isStat
 import com.nxredux.mobile.ui.ownRow
 import com.nxredux.mobile.ui.InfoLine
@@ -389,16 +390,18 @@ fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier) {
         Crossfade(targetState = target, animationSpec = tween(FADE_MS, easing = NxMenuEasing), modifier = Modifier.fillMaxSize()) { shown ->
             // A page out of view keeps its dim and shade but holds no picture; it is back in place as the page comes.
             if (shown != null) InView {
-                val share = dimmedBackgroundDecodeShare(shown)
-                if (share >= 1f) AsyncImage(model = shown, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                else BoxWithConstraints(Modifier.fillMaxSize()) {
-                    // A generated picture under the dim: decoded at [share] of the screen, enlarged by the draw.
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    // Under the dim: decoded at a share of the screen ([DIMMED_ART_DECODE_SHARE]), enlarged by the draw.
+                    // Each picture has its own slot in the crossfade, so a new request here is only a new area (a
+                    // rotation, a fold), which keeps the picture shown while the new size loads.
                     val context = LocalPlatformContext.current
                     val w = constraints.maxWidth
                     val h = constraints.maxHeight
-                    val model = remember(shown, share, w, h, context) {
-                        if (!constraints.hasBoundedWidth || !constraints.hasBoundedHeight || w <= 0 || h <= 0) shown
-                        else ImageRequest.Builder(context).data(shown).size(sharePx(w, share), sharePx(h, share)).scale(Scale.FILL).build()
+                    val model = remember(shown, w, h, context) {
+                        val size = backgroundRequestSize(w, h, DIMMED_ART_DECODE_SHARE)
+                        if (size == null) shown
+                        else ImageRequest.Builder(context).data(shown).size(size.width, size.height).scale(Scale.FILL)
+                            .useExistingImageAsPlaceholder(true).build()
                     }
                     AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
