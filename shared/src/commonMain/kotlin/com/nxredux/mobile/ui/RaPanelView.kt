@@ -31,7 +31,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
@@ -47,13 +46,11 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import com.nxredux.mobile.ui.nx.AchievementDetail
 import com.nxredux.mobile.ui.nx.HINT_GLYPH_SIZE
-import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.MenuTabRow
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxButtonGlyph
-import com.nxredux.mobile.ui.nx.NxHintBar
 import com.nxredux.mobile.ui.nx.NxRichList
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListLabelSize
@@ -79,13 +76,13 @@ private val SHOULDER_GAP = 6.dp
 /**
  * The Details panel ([RaPanel]) sliding in from the right over a game list, its full height (the title row's icons
  * under it too). Its game's name, then its tabs ([panelTabs]): with two, a tab row (L1 / R1, or a tap on a word) over
- * the open one. The Details tab is the game's facts and synopsis, scrolled by UP / DOWN ([scroll]) with a Scroll hint
- * while it runs past the panel; the Achievements tab lists them as the RetroAchievements tool does (a step smaller
+ * the open one. The Details tab is the game's facts and synopsis, scrolled by UP / DOWN ([scroll]) or a drag;
+ * the Achievements tab lists them as the RetroAchievements tool does (a step smaller
  * than a page's list), or one achievement's details, or a message while loading, signed out or without cached data.
  * The pad's other buttons are the list's; on touch the system back and a tap beside the panel stand in. Over the
  * modals' scrim, which closes it on a tap.
- * [onRow]: a tap on an achievement (its details); [onTab]: a tap on a tab's word; [onButton]: the sign-in button and
- * the Scroll hint, as pad presses.
+ * [onRow]: a tap on an achievement (its details); [onTab]: a tap on a tab's word; [onButton]: the sign-in button, as a
+ * pad press.
  */
 @Composable
 fun RaPanelOverlay(
@@ -128,7 +125,7 @@ private fun ColumnScope.RaPanelBody(
         val a = (c as? RaPanelContent.Game)?.achievements?.getOrNull(p.row)
         when {
             // A new game starts at the text's top.
-            tab == PanelTab.DETAILS -> key(p.path) { DetailsTab(p.details ?: PanelDetails(null, null), onButton, scroll) }
+            tab == PanelTab.DETAILS -> key(p.path) { DetailsTab(p.details ?: PanelDetails(null, null), scroll) }
             c !is RaPanelContent.Game || c.achievements.isEmpty() -> ContentMessage(p, onButton)
             p.detail && a != null -> AchievementDetail(a, raBadgeModel(c.badges, a), muted = false, modifier = Modifier.fillMaxSize(), textShare = 0.8f)
             else -> {
@@ -166,10 +163,10 @@ private fun PanelTabRow(p: RaPanel, tabs: List<PanelTab>, tab: PanelTab, onTab: 
 
 /**
  * The Details tab: the game's facts line, then its whole synopsis, in a column of its own that UP / DOWN ([scroll])
- * step through, fading at a cut edge, with the Scroll hint under it while it runs past the panel.
+ * step through, fading at a cut edge. No Scroll hint: the fade is the cue, and the room goes to the text.
  */
 @Composable
-private fun DetailsTab(d: PanelDetails, onButton: (NxButton) -> Unit, scroll: Flow<PanelScroll>) {
+private fun DetailsTab(d: PanelDetails, scroll: Flow<PanelScroll>) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val text = rememberScrollState()
@@ -184,23 +181,15 @@ private fun DetailsTab(d: PanelDetails, onButton: (NxButton) -> Unit, scroll: Fl
         }
     }
     val scale = nxTextScale()   // Appearance → Text size
-    Column(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.weight(1f).fillMaxWidth().nxScrollFade(text, strong = true).verticalScroll(text)
-                .padding(start = PANEL_GUTTER, end = PANEL_GUTTER, top = 8.dp, bottom = 8.dp),
-        ) {
-            d.facts?.let { Text(it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.gameInfo * scale) }
-            d.synopsis?.let {
-                Text(
-                    it, color = colors.listText, fontFamily = font, fontSize = SYNOPSIS_SIZE * scale, fontWeight = FontWeight.Normal,
-                    lineHeight = SYNOPSIS_LINE_HEIGHT * scale, modifier = Modifier.padding(top = if (d.facts != null) 14.dp else 0.dp),
-                )
-            }
-        }
-        if (panelTextScrolls(text.maxValue)) {
-            NxHintBar(
-                listOf(Hint(NxButton.DOWN, "Scroll")), scrim = Color.Transparent,
-                onHint = { onButton(if (text.canScrollForward) NxButton.DOWN else NxButton.UP) },
+    Column(
+        Modifier.fillMaxSize().nxScrollFade(text, strong = true).verticalScroll(text)
+            .padding(start = PANEL_GUTTER, end = PANEL_GUTTER, top = 8.dp, bottom = 8.dp),
+    ) {
+        d.facts?.let { Text(it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.gameInfo * scale) }
+        d.synopsis?.let {
+            Text(
+                it, color = colors.listText, fontFamily = font, fontSize = SYNOPSIS_SIZE * scale, fontWeight = FontWeight.Normal,
+                lineHeight = SYNOPSIS_LINE_HEIGHT * scale, modifier = Modifier.padding(top = if (d.facts != null) 14.dp else 0.dp),
             )
         }
     }

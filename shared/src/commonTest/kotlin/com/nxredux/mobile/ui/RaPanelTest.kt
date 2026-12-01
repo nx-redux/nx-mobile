@@ -144,14 +144,6 @@ class RaPanelTest {
     }
 
     @Test
-    fun theScrollHintWaitsForARealRange() {
-        assertFalse(panelTextScrolls(0))
-        assertFalse(panelTextScrolls(Int.MAX_VALUE))   // not measured yet
-        assertTrue(panelTextScrolls(1))
-        assertTrue(panelTextScrolls(400))
-    }
-
-    @Test
     fun theXHintAndIconNameThePanel() {
         assertEquals("Details", panelLabel(dual = false))
         assertEquals("Achievements", panelLabel(dual = true))

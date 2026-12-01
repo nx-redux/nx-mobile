@@ -107,9 +107,6 @@ internal fun panelOnTab(p: RaPanel, chosen: PanelTab?, gameInfoDetails: Boolean)
 internal fun panelHeadingCount(p: RaPanel): String? =
     p.progress?.takeIf { panelTabs(p) == listOf(PanelTab.ACHIEVEMENTS) }?.let { "\u00A0\u00A0" + it.replace(' ', '\u00A0') }
 
-/** Whether the Details tab's text runs past the panel: a scroll range that has been measured ([maxValue] is the max until then). */
-internal fun panelTextScrolls(maxValue: Int): Boolean = maxValue in 1 until Int.MAX_VALUE
-
 /** The tab [p] shows: its [RaPanel.tab] where it has that tab, else its first. */
 internal fun panelShownTab(p: RaPanel): PanelTab {
     val tabs = panelTabs(p)
