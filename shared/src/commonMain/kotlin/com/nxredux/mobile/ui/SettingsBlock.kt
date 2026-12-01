@@ -149,6 +149,13 @@ val SETTINGS_BLOCK_BOTTOM = 32.dp
 @Composable
 internal fun settingsBlockBottom(): Dp = if (LocalInSkin.current) SETTINGS_BLOCK_BOTTOM / 2 else SETTINGS_BLOCK_BOTTOM
 
+/**
+ * The section words' bottom inset: their last word rests on the line the main menu's tab words and a hint bar's words
+ * sit on (the middle of a [com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT] row), not a rows block's deeper inset, so no
+ * band of nothing is left under it.
+ */
+internal val SETTINGS_WORDS_BOTTOM = 16.dp
+
 
 /** The label line ("Settings") above the first section: [NxTextSizes.menuInfo], this far above it. */
 private val SETTINGS_LABEL_GAP = 6.dp

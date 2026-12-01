@@ -87,8 +87,9 @@ internal fun SettingsSplitScreen(state: AppState, s: Screen, selection: State<Li
  * focus, [current] is the highlighted word and the right side is its [preview]; on a page the right side is the [page]
  * and [current] drops to the open grey with a "›". [current] is read only by the word block ([WithCurrent]), so a
  * d-pad move on the root recomposes the words and the preview, not the stage. A tap on a word calls [onWordTap]. The
- * root's hints are drawn on the left ([onHint] answers a tap on one), a page's on the right; both sides keep the bar's
- * height, so the blocks share the baseline. [over] is drawn over the whole stage (a dialog's scrim takes every tap).
+ * root's hints ([onHint] answers a tap on one) and a page's both sit at the foot of the right side, beside the word
+ * block, which therefore rests at the foot whether a bar is drawn or not. [over] is drawn over the whole stage (a
+ * dialog's scrim takes every tap).
  */
 @Composable
 internal fun SettingsStage(
@@ -108,13 +109,9 @@ internal fun SettingsStage(
                     val pictureWidth = settingsLayoutPictureWidth(settingsSizeClass(), maxWidth, sectionRight, gutter)
                     val wideBlock = remember(pictureWidth) { SettingsBlockMode(crumb = null, pictureWidth = pictureWidth) }
                     // The word block keeps its gutter on the right even when the frame comes within 24 dp of it.
-                    Column(Modifier.width(if (blockPage) maxOf(left, sectionRight + gutter) else left).fillMaxHeight()) {
-                        Box(Modifier.weight(1f).fillMaxWidth()) {
-                            // On a page it has the focus: the current word drops to the open grey, with its "›" ([openedLabel]).
-                            WithCurrent(current) { SettingsRootScreen(title, words, lines, it, onWordTap, rowsFocused = !root) }
-                        }
-                        // Keep the bar's room here so the word block shares the right pane's baseline; root hints draw full-width below.
-                        NxHintBar(emptyList(), onHint = onHint)
+                    Box(Modifier.width(if (blockPage) maxOf(left, sectionRight + gutter) else left).fillMaxHeight()) {
+                        // On a page it has the focus: the current word drops to the open grey, with its "›" ([openedLabel]).
+                        WithCurrent(current) { SettingsRootScreen(title, words, lines, it, onWordTap, rowsFocused = !root) }
                     }
                     Box(Modifier.padding(start = left).fillMaxSize()) {
                         // A page's own hint bar on the right: from its rows' text edge (the left column already keeps the
@@ -127,8 +124,11 @@ internal fun SettingsStage(
                         }
                     }
                     if (root) {
-                        CompositionLocalProvider(LocalNxHintBarStart provides settingsSectionStart(), LocalNxHintBarEnd provides hintEnd) {
-                            NxHintBar(SETTINGS_ROOT_HINTS, Modifier.align(Alignment.BottomStart), onHint = onHint)
+                        // Beside the word block, as a page's: a bar across the stage would lay its ground over the last word.
+                        Box(Modifier.padding(start = left).fillMaxSize()) {
+                            CompositionLocalProvider(LocalNxHintBarStart provides NxOptionsInnerPad, LocalNxHintBarEnd provides hintEnd) {
+                                NxHintBar(SETTINGS_ROOT_HINTS, Modifier.align(Alignment.BottomStart), onHint = onHint)
+                            }
                         }
                     }
                 }

@@ -37,7 +37,7 @@ fun SettingsMenuScreen(
 
 /**
  * A root page in the Settings style (Settings, Tools → Artwork): its word block ([SettingsWordBlock] with [title] and
- * [words]) anchored bottom-left at the gutter and [settingsBlockBottom] up; the status [lines] ([SettingsStatusLines])
+ * [words]) anchored bottom-left at the gutter and [SETTINGS_WORDS_BOTTOM] up; the status [lines] ([SettingsStatusLines])
  * at the top left, [SETTINGS_MARK_TOP] down; [headline] and [description]: a tool's head in the block ([SettingsWordHead]). On a short screen the lines push the block down, never draw over it. The rest
  * of the screen is empty ([SettingsBackground]). A tap on a word calls [onTap];
  * A opens, B goes back to Tools. [rowsFocused]: the two-pane stage's left pane while its page has the focus (the current
@@ -71,7 +71,7 @@ fun SettingsRootScreen(
                 SettingsWordBlock(
                     title, words, selectedIndex, rowsFocused, onTap,
                     // scrolled to its top (a skin's small touch screen), "Settings" as far off the screen's edge as the hints below
-                    Modifier.padding(start = settingsSectionStart(), end = settingsPlateEnd(), top = NX_HINT_BAR_PAD, bottom = settingsBlockBottom()),
+                    Modifier.padding(start = settingsSectionStart(), end = settingsPlateEnd(), top = NX_HINT_BAR_PAD, bottom = SETTINGS_WORDS_BOTTOM),
                     headline = headline, description = description, extra = extra,
                 )
             }
