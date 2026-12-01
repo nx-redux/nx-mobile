@@ -50,8 +50,8 @@ class RowItemsTest {
 
     @Test fun padsPrefetchNearestTheSelectionFirstWithoutRepeats() {
         val pads = listOf("a", null, "c", "d", "a", "f")
-        assertEquals(listOf("c", "d", "a", "f"), padPrefetchOrder(pads, 2))   // 2, 3, 1 (none), 4 (a), 0 (a again), 5
-        assertEquals(listOf("a", "c", "d", "f"), padPrefetchOrder(pads, 0))
-        assertEquals(emptyList(), padPrefetchOrder(listOf<String?>(null, null), 0))
+        assertEquals(listOf("d", "a", "f"), padPrefetchOrder(pads, 2, 5))   // 3, 1 (none), 4 (a), 0 (a again), 5; 2 is the selection's
+        assertEquals(listOf("c", "d", "f"), padPrefetchOrder(pads, 0, 5))   // 4 is the selection's own pad (a) again
+        assertEquals(emptyList(), padPrefetchOrder(listOf<String?>(null, null), 0, 5))
     }
 }

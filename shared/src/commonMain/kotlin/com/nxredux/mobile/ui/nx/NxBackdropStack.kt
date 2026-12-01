@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -97,7 +98,12 @@ fun NxBackdropStack(
             val base = if (res == null) StackReach(g.slotH / 2, g.slotH / 2)
                 else key(res) { logoReach(logoDrawnHeight(g.slotW, g.slotH, logoAspect(res)), if (logo.count != null) countLine else 0f) }
             val pad = logo?.pad
-            if (pad == null) base else base.withPad(stackPadBox(g.slotH, base), padAspect(pad.res))
+            if (pad == null) base else base.withPad(stackPadBox(g.slotH, base), padAspect(pad))
+        }
+        // Consoles with their controllers: the pads beside the selection decoded ahead, at the stack's pad box.
+        if (slot == BackdropSlot.LOGO) {
+            val pads = remember(tiles) { tiles.map { (it as? GridTile.Logo)?.pad } }
+            PrefetchPads(pads, selectedIndex, (g.slotH * PAD_W_K).dp, (g.slotH * PAD_H_K).dp)
         }
         val itemRow = g.asItemRow()
         val k = backdropContentScale(itemRow, slot, portrait && slot != BackdropSlot.LOGO)   // a console: the row's slot, so its scale

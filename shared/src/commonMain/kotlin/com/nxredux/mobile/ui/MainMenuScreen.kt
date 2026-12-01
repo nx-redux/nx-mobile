@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui
 
 import androidx.compose.runtime.getValue
 import com.nxredux.mobile.ui.nx.nxPageInset
+import com.nxredux.mobile.ui.nx.ReleasePads
 import com.nxredux.mobile.ui.nx.NxFittedHints
 import com.nxredux.mobile.ui.nx.Hint
 import androidx.compose.runtime.derivedStateOf
@@ -77,8 +78,6 @@ import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxScreenScaffold
 import com.nxredux.mobile.ui.nx.NxTileGrid
-import com.nxredux.mobile.ui.nx.PrefetchPads
-import com.nxredux.mobile.ui.nx.consolePad
 import com.nxredux.mobile.ui.nx.tabSwipe
 import com.nxredux.mobile.ui.nx.pageFixed
 import androidx.compose.ui.graphics.Color
@@ -137,12 +136,8 @@ fun MainMenuScreen(
     // (in effect, [LocalLauncherChrome]) shows or hides the bottom tabs; L1 / R1 switch tabs either way.
     val shown = LocalLauncherChrome.current
     val chrome = remember(shown) { mainMenuBodyChrome(shown) }
-    // Consoles with their controllers (a List or Carousel by Layouts → Consoles background): every pad
-    // decoded ahead, off the main thread, nearest the selection first, so stepping through the consoles never decodes one inside a frame.
-    if (!home && style != MenuStyle.GRID && style != MenuStyle.MINIMAL && controllerArt) {
-        val pads = remember(rows) { rows.map { r -> (r as? MainRow.System)?.systems?.firstNotNullOfOrNull { consolePad(it.tag) }?.res } }
-        PrefetchPads(pads, selection)
-    }
+    // A Consoles tab drawing no controller (Grid, Minimal, or Layouts → Consoles background not Controller) holds none.
+    if (screen.category == MenuCategory.CONSOLES && !(controllerArt && style != MenuStyle.GRID && style != MenuStyle.MINIMAL)) ReleasePads()
     // A Minimal tab's selected name as last laid out: where B's morph lands.
     val minimalSelected = remember { MinimalSelected() }
     CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS) {

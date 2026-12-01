@@ -9,46 +9,49 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * A console's controller (or handheld) for the main menu: [res] in colour on transparent, its cable cut
+ * A console's controller (or handheld) for the main menu: [res] ([name]) in colour on transparent, its cable cut
  * (`tools/controller-art/make_pads.py`, from ScreenScraper and user-supplied art: see THIRD_PARTY_ART.md). [brightness]
  * evens the set out: the mean luminance of the PlayStation pad over its own, clamped 0.5..2 (gba, fc, psp, fbn and
  * android set by eye).
  */
-data class ConsolePad(val res: DrawableResource, val brightness: Float)
+data class ConsolePad(val name: String, val brightness: Float) {
+    /** The bundled picture, `menu_pad_<name>.webp`. */
+    val res: DrawableResource get() = Res.allDrawableResources.getValue("menu_pad_$name")
+}
 
 /**
  * Console id to pad. Add-ons and siblings reuse one: Super Game Boy the SNES pad, Sega CD, 32X and Saturn the Mega Drive's six-button pad,
  * Neo Geo Pocket the Color's. Doom and Pico-8 use the VIC-20; Arcade the Competition Pro.
  */
 internal val consolePadsById: Map<String, ConsolePad> = run {
-    val sfc = ConsolePad(Res.drawable.menu_pad_sfc, 0.71f)
-    val md = ConsolePad(Res.drawable.menu_pad_md, 1.80f)
-    val ngpc = ConsolePad(Res.drawable.menu_pad_ngpc, 0.89f)
-    val vic20 = ConsolePad(Res.drawable.menu_pad_vic20, 0.81f)
+    val sfc = ConsolePad("sfc", 0.71f)
+    val md = ConsolePad("md", 1.80f)
+    val ngpc = ConsolePad("ngpc", 0.89f)
+    val vic20 = ConsolePad("vic20", 0.81f)
     mapOf(
-        "nds" to ConsolePad(Res.drawable.menu_pad_nds, 0.65f), "3ds" to ConsolePad(Res.drawable.menu_pad_3ds, 2.00f),
-        "n64" to ConsolePad(Res.drawable.menu_pad_n64, 0.79f),
-        "psp" to ConsolePad(Res.drawable.menu_pad_psp, 1.50f), "ps" to ConsolePad(Res.drawable.menu_pad_ps, 1.00f),
-        "ps2" to ConsolePad(Res.drawable.menu_pad_ps2, 2.00f),
-        "gb" to ConsolePad(Res.drawable.menu_pad_gb, 0.77f), "gbc" to ConsolePad(Res.drawable.menu_pad_gbc, 1.26f),
-        "gba" to ConsolePad(Res.drawable.menu_pad_gba, 1.15f), "fc" to ConsolePad(Res.drawable.menu_pad_fc, 0.80f),
+        "nds" to ConsolePad("nds", 0.65f), "3ds" to ConsolePad("3ds", 2.00f),
+        "n64" to ConsolePad("n64", 0.79f),
+        "psp" to ConsolePad("psp", 1.50f), "ps" to ConsolePad("ps", 1.00f),
+        "ps2" to ConsolePad("ps2", 2.00f),
+        "gb" to ConsolePad("gb", 0.77f), "gbc" to ConsolePad("gbc", 1.26f),
+        "gba" to ConsolePad("gba", 1.15f), "fc" to ConsolePad("fc", 0.80f),
         "sfc" to sfc, "sgb" to sfc, "md" to md, "segacd" to md, "32x" to md, "saturn" to md,
-        "sms" to ConsolePad(Res.drawable.menu_pad_sms, 2.00f), "gg" to ConsolePad(Res.drawable.menu_pad_gg, 2.00f),
-        "sg1000" to ConsolePad(Res.drawable.menu_pad_sg1000, 1.06f), "fds" to ConsolePad(Res.drawable.menu_pad_fds, 1.12f),
+        "sms" to ConsolePad("sms", 2.00f), "gg" to ConsolePad("gg", 2.00f),
+        "sg1000" to ConsolePad("sg1000", 1.06f), "fds" to ConsolePad("fds", 1.12f),
         "ngpc" to ngpc, "ngp" to ngpc,
-        "pce" to ConsolePad(Res.drawable.menu_pad_pce, 0.75f), "vb" to ConsolePad(Res.drawable.menu_pad_vb, 2.00f),
-        "lynx" to ConsolePad(Res.drawable.menu_pad_lynx, 2.00f), "a2600" to ConsolePad(Res.drawable.menu_pad_a2600, 2.00f),
-        "a5200" to ConsolePad(Res.drawable.menu_pad_a5200, 2.00f), "a7800" to ConsolePad(Res.drawable.menu_pad_a7800, 1.12f),
-        "pkm" to ConsolePad(Res.drawable.menu_pad_pkm, 1.18f), "wsc" to ConsolePad(Res.drawable.menu_pad_wsc, 2.00f),
-        "coleco" to ConsolePad(Res.drawable.menu_pad_coleco, 2.00f), "dc" to ConsolePad(Res.drawable.menu_pad_dc, 0.64f),
-        "fbn" to ConsolePad(Res.drawable.menu_pad_fbn, 0.80f), "prboom" to vic20, "p8" to vic20,
-        "gc" to ConsolePad(Res.drawable.menu_pad_gc, 1.21f), "wii" to ConsolePad(Res.drawable.menu_pad_wii, 2.00f),
-        "wiiu" to ConsolePad(Res.drawable.menu_pad_wiiu, 1.13f),
+        "pce" to ConsolePad("pce", 0.75f), "vb" to ConsolePad("vb", 2.00f),
+        "lynx" to ConsolePad("lynx", 2.00f), "a2600" to ConsolePad("a2600", 2.00f),
+        "a5200" to ConsolePad("a5200", 2.00f), "a7800" to ConsolePad("a7800", 1.12f),
+        "pkm" to ConsolePad("pkm", 1.18f), "wsc" to ConsolePad("wsc", 2.00f),
+        "coleco" to ConsolePad("coleco", 2.00f), "dc" to ConsolePad("dc", 0.64f),
+        "fbn" to ConsolePad("fbn", 0.80f), "prboom" to vic20, "p8" to vic20,
+        "gc" to ConsolePad("gc", 1.21f), "wii" to ConsolePad("wii", 2.00f),
+        "wiiu" to ConsolePad("wiiu", 1.13f),
     )
 }
 
 /** The Android games console's pad ([ANDROID_TAG], not a registry console): a generic controller, as Android games are played with one. */
-internal val androidPad = ConsolePad(Res.drawable.menu_pad_android, 1.50f)
+internal val androidPad = ConsolePad("android", 1.50f)
 
 /**
  * [tag]'s console pad (SFC and SUPA share one; so do MD and GPGX), or null for a tag no console claims. The Android

@@ -1,0 +1,53 @@
+package com.nxredux.mobile.ui.nx
+
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class PadPicturesTest {
+    private fun near(expected: Float, actual: Int) = assertTrue(abs(expected - actual) <= 1f, "$actual, not $expected")
+
+    @Test fun everyConsolesPadHasItsPixelSize() {
+        val missing = (consolePadsById.values + androidPad).map { it.name }.filter { it !in padPixels }
+        assertTrue(missing.isEmpty(), "no pixel size for $missing")
+    }
+
+    @Test fun aPadIsDecodedAtAShareOfItsDrawnSize() {
+        val wide = PadPixels(640, 320)
+        // Fit in 400 × 400: drawn 400 × 200, decoded at the share of that.
+        val (w, h) = padDecodeSize(wide, 400, 400)
+        near(400 * PAD_DECODE_SHARE, w)
+        near(200 * PAD_DECODE_SHARE, h)
+    }
+
+    @Test fun aTallPadIsHeldToTheBoxsHeight() {
+        val (w, h) = padDecodeSize(PadPixels(160, 640), 600, 320)   // drawn 80 × 320
+        near(80 * PAD_DECODE_SHARE, w)
+        near(320 * PAD_DECODE_SHARE, h)
+    }
+
+    @Test fun aPadIsNeverDecodedLargerThanItsFile() {
+        assertEquals(640 to 320, padDecodeSize(PadPixels(640, 320), 4000, 4000))
+    }
+
+    @Test fun aPadIsNeverDecodedToNothing() {
+        val (w, h) = padDecodeSize(PadPixels(155, 640), 1, 1)
+        assertTrue(w >= 1 && h >= 1)
+    }
+
+    @Test fun onlyTheNeighboursWithinReachArePrefetchedNearestFirst() {
+        val pads = listOf("a", "b", "c", "d", "e", "f", "g", "h", "i", "j")
+        assertEquals(listOf("f", "d", "g", "c", "h", "b"), padPrefetchOrder(pads, 4, 3))
+    }
+
+    @Test fun thePrefetchNeverHoldsMoreThanTheReachEachSide() {
+        val pads = (0 until 40).map { "p$it" }
+        for (at in pads.indices) assertTrue(padPrefetchOrder(pads, at, 3).size <= 6, "at $at")
+    }
+
+    @Test fun theSelectionsOwnPadIsLeftToItsPainter() {
+        val pads = listOf("a", "x", "a", null, "b")
+        assertEquals(listOf("x", "b"), padPrefetchOrder(pads, 2, 2))   // 3 (none), 1 (x), 4 (b), 0 (a: the selection's own)
+    }
+}

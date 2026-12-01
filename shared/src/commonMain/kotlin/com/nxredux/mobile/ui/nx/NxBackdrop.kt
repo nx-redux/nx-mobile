@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -495,6 +496,12 @@ fun NxBackdrop(
         // Tools and Collections take their content's width, up to the slot's, one gap apart (as on the handheld).
         val widths = rememberSlotWidths(if (games == null) tiles else emptyList(), slot, look)
         val rowLook = if (widths == null) look else look.copy(g = g.copy(gap = g.gap * CONTENT_SLOT_GAP_K), widths = widths)
+        // Consoles with their controllers: the pads beside the selection decoded ahead, at the row's pad box.
+        if (games == null) {
+            val pads = remember(tiles) { tiles.map { (it as? GridTile.Logo)?.pad } }
+            val padBox = rowPadBox(g.itemH)
+            PrefetchPads(pads, selectedIndex, padBox.w.dp, padBox.h.dp)
+        }
         // A drag steps by the items' mean width (the row's widths differ; the handheld has no touch to follow).
         val swipeG = if (widths == null) g else rowLook.g.copy(itemW = widths.average().toFloat())
 
@@ -732,6 +739,25 @@ internal fun BoxPlaceholder(game: BackdropGame) {
 }
 
 /**
+ * [pad] behind its logo, larger than the slot (nothing here clips: the item draws ModulateAlpha), composed only while
+ * it shows at all, so the items around the selection hold no picture; its own scope, so showing or hiding it recomposes
+ * nothing else. The selection's pad when the row first shows is there on its first frame ([padPainter]'s settled).
+ */
+@Composable
+private fun BoxScope.SlotPad(p: ConsolePad, pad: PadFrame) {
+    val frame by rememberUpdatedState(pad)
+    val shown by remember { derivedStateOf { frame.alpha() > 0f } }   // role: controller-art brightness (shown at all)
+    if (!shown) return
+    Image(
+        padPainter(p, pad.box.w.dp, pad.box.h.dp, settled = { frame.alpha() >= padAlpha(0f) }), contentDescription = null,   // role: controller-art brightness (at full)
+        modifier = Modifier.align(Alignment.Center).offset(y = pad.box.dy.dp).requiredSize(pad.box.w.dp, pad.box.h.dp)
+            .graphicsLayer { alpha = frame.alpha() },   // role: controller-art brightness
+        contentScale = ContentScale.Fit,
+        colorFilter = ColorFilter.colorMatrix(ColorMatrix(padColorMatrix(CAROUSEL_PAD_BRIGHTNESS * p.brightness, PAD_SATURATION))),
+    )
+}
+
+/**
  * A Consoles item in the logo slot, a collection in the collection slot, or a tool in the tool slot: no plate, no
  * frame. A console without a logo is its name. A console with a logo shows its game count ("N games", 14 sp) 8 dp under
  * the logo as drawn (its own aspect, Fit in the slot), past the slot's bottom when the logo fills it. A collection is its
@@ -754,16 +780,7 @@ internal fun SlotTile(tile: GridTile, k: Float, slotW: Float, scale: () -> Float
             if (res == null) SlotText(tile.name, 24.sp * k, maxLines = 2, color = markColor)
             else BoxWithConstraints(Modifier.fillMaxSize()) {
                 val p = tile.pad
-                if (p != null && pad != null) {
-                    // Behind the logo, larger than the slot (nothing here clips: the item draws ModulateAlpha).
-                    Image(
-                        padPainter(p.res), contentDescription = null,
-                        modifier = Modifier.align(Alignment.Center).offset(y = pad.box.dy.dp).requiredSize(pad.box.w.dp, pad.box.h.dp)
-                            .graphicsLayer { alpha = pad.alpha() },   // role: controller-art brightness
-                        contentScale = ContentScale.Fit,
-                        colorFilter = ColorFilter.colorMatrix(ColorMatrix(padColorMatrix(CAROUSEL_PAD_BRIGHTNESS * p.brightness, PAD_SATURATION))),
-                    )
-                }
+                if (p != null && pad != null) SlotPad(p, pad)
                 // Fit in the slot, centred, tinted while drawing ([markColor]), so a step redraws the logo, never recomposes it.
                 val logo = painterResource(res)
                 Box(Modifier.fillMaxSize().semantics { contentDescription = tile.name }.drawFitTinted(logo, markColor))

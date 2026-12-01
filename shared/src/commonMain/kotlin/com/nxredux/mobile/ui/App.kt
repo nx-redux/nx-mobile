@@ -92,6 +92,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.ColorMatrix
 import com.nxredux.mobile.ui.nx.padColorMatrix
 import com.nxredux.mobile.ui.nx.padPainter
+import com.nxredux.mobile.ui.nx.PrefetchPads
+import com.nxredux.mobile.ui.nx.ConsolePad
+import com.nxredux.mobile.ui.nx.consolePad
 import com.nxredux.mobile.ui.nx.LIST_PAD_BRIGHTNESS
 import com.nxredux.mobile.ui.nx.LIST_PAD_ALPHA
 import androidx.compose.ui.layout.ContentScale
@@ -916,8 +919,12 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
             val bg by remember(s, style, consoleArt, portrait, selection) {
                 derivedStateOf(structuralEqualityPolicy()) { menuBackground(style, category, s.rows.getOrNull(selection.value.index), consoleArt, portrait) }
             }
+            // A List Consoles tab with its controllers: the rows' pads, the ones beside the selection decoded ahead.
+            val pads = if (style == MenuStyle.LIST && category != MenuCategory.HOME && consoleArt == ConsoleArt.CONTROLLER) {
+                remember(s.rows) { s.rows.map { r -> (r as? MainRow.System)?.systems?.firstNotNullOfOrNull { consolePad(it.tag) } } }
+            } else null
             // Grid and Carousel: plain, as menuBackground gives every non-List style (a Carousel Consoles tab on Background aside).
-            MainMenuBackground(bg, state.artLayout.collectAsState().value.list)
+            MainMenuBackground(bg, state.artLayout.collectAsState().value.list, pads) { selection.value.index }
         }
         is Screen.Games -> {
             // Grid and Carousel: plain black, as their tabs (the tiles carry the art). Minimal: the names alone, no art.
@@ -1015,7 +1022,7 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
  * or logo, List Home's game picture or tool logo, else plain (a Grid or Carousel tab: [MenuBackground.Plain]).
  */
 @Composable
-private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt) {
+private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: List<ConsolePad?>? = null, selected: () -> Int = { 0 }) {
     when (bg) {
         // List Consoles on Background: as a game list's List background (shifted right of centre, the diagonal fade).
         is MenuBackground.Picture -> NxScreenBackground(url = bg.url, fallback = null, fade = true, modifier = Modifier.fillMaxSize())
@@ -1042,8 +1049,12 @@ private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt) {
             // at 35%; on the page layer, so only the screen's edges crop it and the tabs and hints sit over it.
             val portrait = LocalPortrait.current
             val p = bg.pad
+            val boxW = maxWidth * (if (portrait) 0.82f else 0.74f)   // the box below, for the decode size
+            val boxH = maxHeight * (if (portrait) 0.8f else 1f)
+            if (pads != null) PrefetchPads(pads, selected, boxW, boxH)
+            // The selection's pad: there on its first frame, a step as well ([padPainter]'s settled).
             Image(
-                padPainter(p.res), contentDescription = null, contentScale = ContentScale.Fit,
+                padPainter(p, boxW, boxH, settled = { true }), contentDescription = null, contentScale = ContentScale.Fit,
                 colorFilter = ColorFilter.colorMatrix(ColorMatrix(padColorMatrix(LIST_PAD_BRIGHTNESS * p.brightness, 1f))),
                 modifier = Modifier.align(Alignment.CenterEnd)
                     .offset(x = maxWidth * (if (portrait) 0.22f else 0.16f), y = maxHeight * (if (portrait) 0f else 0.02f))
