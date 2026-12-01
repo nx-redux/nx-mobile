@@ -52,12 +52,11 @@ internal fun achievementBadgeSize(available: Dp, textHeight: Dp): Dp =
  * (page and pane).
  */
 @Composable
-fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Boolean, modifier: Modifier = Modifier, textShare: Float = 1f) {
+fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Boolean, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val bounded = maxHeight.value.isFinite()
-        // Appearance → Text size, times [textShare] (the Details panel's narrower box reads a step smaller).
-        val label = nxListLabelSize() * (nxTextScale() * textShare)
+        val label = nxListLabelSize() * nxTextScale()   // Appearance → Text size
         val name = NxTextSizes.headline(label)
         val body = NxTextSizes.secondary(label)
         val padV = 8.dp

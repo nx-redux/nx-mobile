@@ -77,8 +77,8 @@ private val SHOULDER_GAP = 6.dp
  * The Details panel ([RaPanel]) sliding in from the right over a game list, its full height (the title row's icons
  * under it too). Its game's name, then its tabs ([panelTabs]): with two, a tab row (L1 / R1, or a tap on a word) over
  * the open one. The Details tab is the game's facts and synopsis, scrolled by UP / DOWN ([scroll]) or a drag;
- * the Achievements tab lists them as the RetroAchievements tool does (a step smaller
- * than a page's list), or one achievement's details, or a message while loading, signed out or without cached data.
+ * the Achievements tab lists them as the RetroAchievements tool does (at its text
+ * sizes), or one achievement's details, or a message while loading, signed out or without cached data.
  * The pad's other buttons are the list's; on touch the system back and a tap beside the panel stand in. Over the
  * modals' scrim, which closes it on a tap.
  * [onRow]: a tap on an achievement (its details); [onTab]: a tap on a tab's word; [onButton]: the sign-in button, as a
@@ -119,15 +119,14 @@ private fun ColumnScope.RaPanelBody(
     if (tabRow) PanelTabRow(p, tabs, tab, onTab) else Spacer(Modifier.height(4.dp))
     // The same room under the list as above the header.
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(bottom = PANEL_EDGE), contentAlignment = Alignment.Center) {
-        // A step under the list a page this tall would show ([NxTextSizes.secondary] of its label size).
-        val label = NxTextSizes.secondary(nxListLabelSize()) * nxTextScale()   // Appearance → Text size
+        val label = nxListLabelSize() * nxTextScale()   // the tool's own sizes; Appearance → Text size
         val c = p.content
         val a = (c as? RaPanelContent.Game)?.achievements?.getOrNull(p.row)
         when {
             // A new game starts at the text's top.
             tab == PanelTab.DETAILS -> key(p.path) { DetailsTab(p.details ?: PanelDetails(null, null), scroll) }
             c !is RaPanelContent.Game || c.achievements.isEmpty() -> ContentMessage(p, onButton)
-            p.detail && a != null -> AchievementDetail(a, raBadgeModel(c.badges, a), muted = false, modifier = Modifier.fillMaxSize(), textShare = 0.8f)
+            p.detail && a != null -> AchievementDetail(a, raBadgeModel(c.badges, a), muted = false, modifier = Modifier.fillMaxSize())
             else -> {
                 val rows = remember(c.achievements, c.badges) { c.achievements.map { r -> raAchievementRow(r, c.badges) } }
                 // The rows fade where more scrolls in (the lists' cue), the selection a row clear of the fades.
