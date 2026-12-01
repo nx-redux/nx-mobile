@@ -56,6 +56,25 @@ import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListLabelSize
 import com.nxredux.mobile.ui.nx.nxTextScale
 import com.nxredux.mobile.ui.nx.SlidePanel
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.unit.Constraints
+import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
+import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.size.Size as CoilSize
+import com.nxredux.mobile.ui.nx.boxDropShadow
 
 /** The room above the panel's header and under its list. */
 private val PANEL_EDGE = 10.dp
@@ -76,7 +95,7 @@ private val SHOULDER_GAP = 6.dp
 /**
  * The Details panel ([RaPanel]) sliding in from the right over a game list, its full height (the title row's icons
  * under it too). Its game's name, then its tabs ([panelTabs]): with two, a tab row (L1 / R1, or a tap on a word) over
- * the open one. The Details tab is the game's facts and synopsis, scrolled by UP / DOWN ([scroll]) or a drag;
+ * the open one. The Details tab is the game's screenshot and box, facts and synopsis, scrolled by UP / DOWN ([scroll]) or a drag;
  * the Achievements tab lists them as the RetroAchievements tool does (at its text
  * sizes), or one achievement's details, or a message while loading, signed out or without cached data.
  * The pad's other buttons are the list's; on touch the system back and a tap beside the panel stand in. Over the
@@ -124,7 +143,7 @@ private fun ColumnScope.RaPanelBody(
         val a = (c as? RaPanelContent.Game)?.achievements?.getOrNull(p.row)
         when {
             // A new game starts at the text's top.
-            tab == PanelTab.DETAILS -> key(p.path) { DetailsTab(p.details ?: PanelDetails(null, null), scroll) }
+            tab == PanelTab.DETAILS -> key(p.path) { DetailsTab(p.details ?: PanelDetails(null, null), p.art, scroll) }
             c !is RaPanelContent.Game || c.achievements.isEmpty() -> ContentMessage(p, onButton)
             p.detail && a != null -> AchievementDetail(a, raBadgeModel(c.badges, a), muted = false, modifier = Modifier.fillMaxSize())
             else -> {
@@ -161,11 +180,12 @@ private fun PanelTabRow(p: RaPanel, tabs: List<PanelTab>, tab: PanelTab, onTab: 
 }
 
 /**
- * The Details tab: the game's facts line, then its whole synopsis, in a column of its own that UP / DOWN ([scroll])
- * step through, fading at a cut edge. No Scroll hint: the fade is the cue, and the room goes to the text.
+ * The Details tab: the game's screenshot as a banner with its box or wheel on the corner ([detailsBanner]; without a
+ * screenshot, none), then its facts line and its whole synopsis, in a column of its own that UP / DOWN ([scroll]) step
+ * through, fading at a cut edge. No Scroll hint: the fade is the cue, and the room goes to the text.
  */
 @Composable
-private fun DetailsTab(d: PanelDetails, scroll: Flow<PanelScroll>) {
+private fun DetailsTab(d: PanelDetails, art: DetailsArt?, scroll: Flow<PanelScroll>) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val text = rememberScrollState()
@@ -179,20 +199,135 @@ private fun DetailsTab(d: PanelDetails, scroll: Flow<PanelScroll>) {
             press = scope.launch { text.animateScrollBy(if (to == PanelScroll.UP) -step else step) }
         }
     }
+    var failed by remember { mutableStateOf(emptySet<String>()) }
+    val banner = detailsBanner(art, failed)
     val scale = nxTextScale()   // Appearance → Text size
+    val facts: (@Composable () -> Unit)? = d.facts?.let { { Text(it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.gameInfo * scale) } }
+    val synopsis: (@Composable (Modifier) -> Unit)? = d.synopsis?.let {
+        { modifier ->
+            Text(
+                it, color = colors.listText, fontFamily = font, fontSize = SYNOPSIS_SIZE * scale, fontWeight = FontWeight.Normal,
+                lineHeight = SYNOPSIS_LINE_HEIGHT * scale, modifier = modifier,
+            )
+        }
+    }
     Column(
         Modifier.fillMaxSize().nxScrollFade(text, strong = true).verticalScroll(text)
             .padding(start = PANEL_GUTTER, end = PANEL_GUTTER, top = 8.dp, bottom = 8.dp),
     ) {
-        d.facts?.let { Text(it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.gameInfo * scale) }
-        d.synopsis?.let {
-            Text(
-                it, color = colors.listText, fontFamily = font, fontSize = SYNOPSIS_SIZE * scale, fontWeight = FontWeight.Normal,
-                lineHeight = SYNOPSIS_LINE_HEIGHT * scale, modifier = Modifier.padding(top = if (d.facts != null) 14.dp else 0.dp),
-            )
+        if (banner != null) {
+            BannerDetails(banner, facts, synopsis) { failed = failed + it }
+        } else {
+            facts?.invoke()
+            synopsis?.invoke(Modifier.padding(top = if (facts != null) 14.dp else 0.dp))
         }
     }
 }
+
+/**
+ * [banner]'s screenshot across the column, Crop-filled under rounded corners, with its box hanging off the lower-left
+ * corner (the facts beside it) or its wheel inside that corner over a dark gradient, then the [facts] and the
+ * [synopsis] as [detailsPlacement] lays them out. The banner keeps its size while the screenshot loads; the box and the
+ * wheel show only once they and the screenshot have loaded, so the text moves at most once. [onFailed]: a picture that
+ * did not load, dropped as if not stored.
+ */
+@Composable
+private fun BannerDetails(
+    banner: DetailsBanner, facts: (@Composable () -> Unit)?, synopsis: (@Composable (Modifier) -> Unit)?, onFailed: (String) -> Unit,
+) {
+    val colors = LocalNxColors.current
+    val context = LocalPlatformContext.current
+    var shotLoaded by remember(banner.screenshot) { mutableStateOf(false) }
+    val overlayUrl = when (val o = banner.overlay) {
+        is BannerOverlay.Box -> o.url
+        is BannerOverlay.Wheel -> o.url
+        BannerOverlay.None -> null
+    }
+    // The overlay's own pixel size, once loaded: it decides the box's or wheel's size.
+    var overlaySize by remember(overlayUrl) { mutableStateOf<Pair<Float, Float>?>(null) }
+    val overlay = overlayUrl?.let { url ->
+        // Its whole picture: its size is read before any room is given to it.
+        val request = remember(url, context) { ImageRequest.Builder(context).data(url).size(CoilSize.ORIGINAL).build() }
+        rememberAsyncImagePainter(
+            model = request,
+            onState = {
+                if (it is AsyncImagePainter.State.Success) {
+                    val s = it.painter.intrinsicSize
+                    if (s.isSpecified && s.width > 0f && s.height > 0f) overlaySize = s.width to s.height else onFailed(url)
+                }
+                if (it is AsyncImagePainter.State.Error) onFailed(url)
+            },
+        )
+    }
+    val shown = overlaySize?.takeIf { shotLoaded && overlay != null }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val w = maxWidth.value
+        val bh = bannerHeight(w)
+        val box = if (banner.overlay is BannerOverlay.Box) shown?.let { (iw, ih) -> bannerBoxSize(w, bh, iw, ih) } else null
+        val wheel = if (banner.overlay is BannerOverlay.Wheel) shown?.let { (iw, ih) -> bannerWheelSize(w, bh, iw, ih) } else null
+        Layout(
+            content = {
+                Box(Modifier.layoutId(BANNER_ID).clip(RoundedCornerShape(BANNER_CORNER)).background(colors.pictureGround)) {
+                    AsyncImage(
+                        model = banner.screenshot, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                        onState = {
+                            if (it is AsyncImagePainter.State.Success) shotLoaded = true
+                            if (it is AsyncImagePainter.State.Error) onFailed(banner.screenshot)
+                        },
+                    )
+                    if (wheel != null && overlay != null) {
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.verticalGradient(
+                                    1f / 3f to Color.Transparent,
+                                    1f to Color.Black.copy(alpha = 0.8f),   // role: the wheel's backing gradient
+                                ),
+                            ),
+                        )
+                        Image(
+                            overlay, contentDescription = null, contentScale = ContentScale.Fit,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(start = BANNER_INSET.dp, bottom = BANNER_INSET.dp)
+                                .size(wheel.first.dp, wheel.second.dp),
+                        )
+                    }
+                }
+                if (box != null && overlay != null) Box(Modifier.layoutId(BOX_ID)) {
+                    // A 3D box is a cut-out: its shadow is a black copy of its own shape, never a rectangle.
+                    Image(
+                        overlay, contentDescription = null, contentScale = ContentScale.Fit,
+                        colorFilter = ColorFilter.tint(colors.background), modifier = Modifier.fillMaxSize().boxDropShadow(),
+                    )
+                    Image(overlay, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                }
+                facts?.let { Box(Modifier.layoutId(FACTS_ID)) { it() } }
+                synopsis?.let { Box(Modifier.layoutId(SYNOPSIS_ID)) { it(Modifier) } }
+            },
+        ) { measurables, constraints ->
+            fun of(id: String) = measurables.firstOrNull { it.layoutId == id }
+            val width = constraints.maxWidth
+            val bannerP = of(BANNER_ID)!!.measure(Constraints.fixed(width, bh.dp.roundToPx()))
+            val boxP = box?.let { (bw, bhh) -> of(BOX_ID)?.measure(Constraints.fixed(bw.dp.roundToPx(), bhh.dp.roundToPx())) }
+            val factsX = detailsPlacement(bh, box, null, null).factsX.dp.roundToPx()
+            val factsP = of(FACTS_ID)?.measure(Constraints(maxWidth = (width - factsX).coerceAtLeast(0)))
+            val synopsisP = of(SYNOPSIS_ID)?.measure(Constraints(maxWidth = width))
+            val at = detailsPlacement(bh, box, factsP?.height?.toDp()?.value, synopsisP?.height?.toDp()?.value)
+            layout(width, at.bottom.dp.roundToPx()) {
+                bannerP.place(0, 0)
+                boxP?.place(at.boxX.dp.roundToPx(), at.boxY.dp.roundToPx())
+                factsP?.place(factsX, at.factsY.dp.roundToPx())
+                synopsisP?.place(0, at.synopsisY.dp.roundToPx())
+            }
+        }
+    }
+}
+
+private const val BANNER_ID = "banner"
+private const val BOX_ID = "box"
+private const val FACTS_ID = "facts"
+private const val SYNOPSIS_ID = "synopsis"
+
+/** The banner's corner radius. */
+private val BANNER_CORNER = 12.dp
 
 /** What the Achievements tab says of [p]'s achievements in place of their rows. */
 @Composable

@@ -199,8 +199,9 @@ internal class RaScreenController(
         val title = entry?.shown.orEmpty()
         // The panel carries the game's details too, but not on two screens: the top screen's page has them.
         val gameDetails = if (details || path == null) null else panelDetailsShown(host.storedGameInfo(path), host.dualMenu())
+        val gameArt = if (details) null else entry?.game?.let(::detailsArt)   // refs the list already holds: no I/O
         // The tab the player chose stays with the panel as it follows the list.
-        val keep = { content: RaPanelContent -> withTab(RaPanel(path, title, content, details = gameDetails), p.chosen) }
+        val keep = { content: RaPanelContent -> withTab(RaPanel(path, title, content, details = gameDetails, art = gameArt), p.chosen) }
         if (entry == null) { target.value = keep(RaPanelContent.NoData); return }
         val c = achievements ?: run { if (!details) target.value = keep(RaPanelContent.NoData); return }
         if (settings.raUsername.isBlank()) { target.value = keep(RaPanelContent.SignedOut); return }

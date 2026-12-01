@@ -30,13 +30,15 @@ sealed interface RaPanelContent {
  * The game panel over a game list (the info icon, or X): the highlighted game's details and achievements, each on its
  * tab ([panelTabs]), following the list's selection. [path] / [title]: the game shown (null: no game highlighted);
  * [row] the highlighted achievement among the [visible] ones; [detail] that one's details open in the panel.
- * [details]: its stored ScreenScraper facts, as the menus hold them. [tab]: the tab open ([panelShownTab]); [chosen]:
+ * [details]: its stored ScreenScraper facts, as the menus hold them; [art]: its stored pictures, for the Details tab's
+ * banner. [tab]: the tab open ([panelShownTab]); [chosen]:
  * the tab the player picked (L1 / R1 or a tap), carried from game to game ([panelOnTab]).
  */
 data class RaPanel(
     val path: String?, val title: String, val content: RaPanelContent,
     val row: Int = 0, val detail: Boolean = false,
     val details: PanelDetails? = null,
+    val art: DetailsArt? = null,
     val tab: PanelTab? = null,
     val chosen: PanelTab? = null,
 ) {

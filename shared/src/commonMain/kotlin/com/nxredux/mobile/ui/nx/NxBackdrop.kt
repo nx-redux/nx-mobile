@@ -142,7 +142,7 @@ private val SHADOW_BLUR = 8.dp          // the copy's blur (a no-op below Androi
 internal val BOX_SHADOW_REACH = SHADOW_DROP + SHADOW_BLUR * 2
 
 /** The box art's drop shadow layer: [SHADOW_DROP] down, blurred [SHADOW_BLUR] unbounded (nothing clips it), at [SHADOW_ALPHA]. */
-private fun Modifier.boxDropShadow(): Modifier =
+internal fun Modifier.boxDropShadow(): Modifier =
     offset(y = SHADOW_DROP).blur(SHADOW_BLUR, BlurredEdgeTreatment.Unbounded).graphicsLayer { alpha = SHADOW_ALPHA }
 
 /**
