@@ -133,14 +133,15 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         "A game's details or its achievements",
         "What a game's caption shows beside its play time. Details: its genre, year and publisher. Achievements: its " +
             "RetroAchievements progress and next goal, before the play time, when you are signed in and the game has a " +
-            "set, else its details. A horizontal Carousel and a Grid show both. The details come from ScreenScraper " +
-            "(Artwork → Fetch art and info when browsing).",
+            "set, else its details. In the Grid, List and Minimal game lists, the line under the title shows a played " +
+            "game's play time, else what this picks, or the other when that has nothing. The details come from " +
+            "ScreenScraper (Artwork → Fetch art and info when browsing).",
     )
     SettingsKind.EXTRA_INFO -> SettingText(
         "Additional game info",
         "The info under a game: its play time, its genre, year and publisher, and its achievements (Game info picks " +
-            "which). Hide removes it from the main menu, the game lists and the Game Switcher, for a cleaner look. It " +
-            "works in every mode. A console's or collection's game count stays, and the in-game menu, the Game Tracker " +
+            "which). Hide removes it from the main menu, the game lists and the Game Switcher, for a cleaner look; its " +
+            "room stays empty, so nothing moves. It works in every mode. A console's or collection's game count stays, and the in-game menu, the Game Tracker " +
             "and RetroAchievements keep all their info.",
     )
     SettingsKind.TAB_SHOWN -> quiet(
@@ -157,8 +158,8 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     }
     SettingsKind.HOME_STATS -> SettingText(
         "This month and Most played",
-        "Hide removes Home's stats strip (This month, Most played) in every Home layout; its space goes to the top " +
-            "section. The cards keep their play time and achievements: Extra info hides those.",
+        "Hide removes Home's stats strip (This month, Most played) in every Home layout; its room stays empty, so " +
+            "Home does not move. The cards keep their play time and achievements: Extra info hides those.",
     )
     SettingsKind.MENU_ORIENTATION -> quiet("A Carousel scrolls across, or up and down")
     SettingsKind.CONTROLLER_ART -> quiet(
@@ -190,14 +191,15 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "MENU menu gains a Details item. Two screens: the trophy and Achievements, for a set.",
     )
     SettingsKind.PAGE_TITLE -> SettingText(
-        "Tab row and game list titles",
-        "Hide removes the main menu's tab row and a game list's title; L1 / R1 still switch tabs. It takes effect while " +
-            "a controller is connected or the portrait pad shows: with touch alone the tab row stays.",
+        "Game list titles",
+        "Hide removes a game list's title and the game info under it; their room stays empty, so nothing moves. The " +
+            "main menu's tabs always show, and L1 / R1 switch tabs.",
     )
     SettingsKind.BUTTON_HINTS -> quiet(
         "The hint bar along the main menu and game lists",
-        "Hide removes the hint bar along the bottom of the main menu and the game lists; Settings and the in-game menu " +
-            "keep theirs. With touch alone there is no hint bar at all.",
+        "Hide removes the hints along the bottom of the main menu and the game lists; their room stays empty, so " +
+            "nothing moves, and the main menu's tabs stay. Settings and the in-game menu keep theirs. With touch alone " +
+            "there is no hint bar at all.",
     )
     SettingsKind.HINT_SHOWN -> when (row.hint) {
         NxButton.Y -> quiet("Y's Netplay hint; hidden, Netplay leads a game's menu")

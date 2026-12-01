@@ -414,7 +414,7 @@ internal class OnboardingScreensController(
         )
         // The page title and the button hints: value rows that flip in place (the picture above shows the pair), then Continue.
         OnboardingStep.TITLE -> Triple(
-            "Page title and button hints", listOf("The tab row at the top of the menu (L1 / R1 switch tabs either way) and the hint bar at the bottom."),
+            "Page title and button hints", listOf("A game list's title, and the hints along the bottom. The menu's tabs always show; L1 / R1 switch tabs."),
             listOf(
                 NxRow("Page title", secondary = showHide(deps.settings.menuPageTitle), cycleable = true),
                 NxRow("Button hints", secondary = showHide(deps.settings.menuButtonHints), cycleable = true),
