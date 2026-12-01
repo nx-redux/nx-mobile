@@ -691,11 +691,13 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     s.search?.let { NxTextPrompt("Search", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
                 }
                 is Screen.Games -> GamesPage(state, s, selection, resume, gameInfo, now, shows)
-                // Its info follows Extra info, as the menus'. List: a row tap selects, a second tap resumes.
+                // Its info follows Extra info, as the menus', read where it is drawn; the List's header takes a console
+                // list's line. List: a row tap selects, a second tap resumes.
                 is Screen.Switcher -> GameSwitcherScreen(
-                    s, state::onButton, info = gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, meta()),
+                    s, state::onButton, info = { gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, meta()) },
+                    headerInfo = { gameListHeaderFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, meta(), achievements = !metaAlways) },
                     onSelect = state::selectSwitcherRow, onOpen = { state.selectSwitcherRow(it); state.openSelected() },
-                    backdropArt = state.artLayout.collectAsState().value.backdrop,
+                    backdropArt = state.artLayout.collectAsState().value.backdrop, dual = state.dualMenu.collectAsState().value,
                 )
                 // The other screens take the index as a value: [WithIndex] reads it, so only the screen recomposes.
                 // Settings: two panes on a wide landscape window (the root on the left, its pages on the right), else one page.
@@ -856,7 +858,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             // The selected game's info as Layouts → Game info picks it: the captions and the header's fallback.
             info = { gameInfoFor(listInfo, now, current()?.game, full = true, meta()) },
             // The header's one line picks from both kinds, so Game info's choice falls back to the other kind.
-            headerInfo = { current()?.game?.let { g -> gameListHeaderLine(gameInfoApart(listInfo, now, g, meta()), achievements = !metaAlways) }.orEmpty() },
+            headerInfo = { gameListHeaderFor(listInfo, now, current()?.game, meta(), achievements = !metaAlways) },
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
             artBox = artLayout.list.boxed,
             backdropArt = artLayout.backdrop,

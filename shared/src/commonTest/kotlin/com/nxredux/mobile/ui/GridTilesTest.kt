@@ -322,4 +322,17 @@ class GridTilesTest {
             assertEquals(listOf(InfoLine(InfoKind.GENRE, NO_GENRE)), bare)
         }
     }
+
+    // The Game Switcher's List takes a console list's header line ([gameListHeaderFor]): a played game with a set shows
+    // its play time alone, not the whole info line Full screen shows; no game, no line.
+    @Test fun theSwitchersListHeaderIsAConsoleListsLine() {
+        val game = listed("Sonic")
+        val now = 10 * 86_400_000L
+        val info = mapOf(game.game.path to GameInfo(now - 4 * 86_400_000L, 1_063_000L, RaProgress(3, 35, next = "Next one")))
+        val meta = GameMeta(emptyMap(), always = false, shown = true)
+        assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME), gameInfoFor(info, now, game.game, full = true, meta).map { it.kind })
+        assertEquals(listOf("4 days ago, 17m 43s total"), gameListHeaderFor(info, now, game.game, meta, achievements = true).map { it.text })
+        assertEquals(listOf("4 days ago, 17m 43s total"), gameListHeaderFor(info, now, game.game, meta, achievements = false).map { it.text })
+        assertEquals(emptyList(), gameListHeaderFor(info, now, null, meta, achievements = true))
+    }
 }

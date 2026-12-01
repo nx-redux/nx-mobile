@@ -11,6 +11,7 @@ import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.touchOnly
 import com.nxredux.mobile.runner.CoreRegistry
+import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.ui.nx.touchIcons
 import com.nxredux.mobile.settings.BackdropArt
 import androidx.compose.runtime.SideEffect
@@ -658,6 +659,13 @@ internal fun gameListHeaderLine(facts: List<InfoLine>, achievements: Boolean): L
     val details = facts.filter { it.kind == InfoKind.GENRE || it.kind == InfoKind.RELEASE }
     return (if (achievements) ra.ifEmpty { details } else details.ifEmpty { ra }).ifEmpty { listOf(InfoLine(InfoKind.GENRE, NO_GENRE)) }
 }
+
+/**
+ * A game list header's line ([gameListHeaderLine]) for [game] (none: no line), from the list's [gameInfo] and [meta];
+ * [achievements]: Layouts → Game info picks achievements. Every list with that header uses it, the Game Switcher's too.
+ */
+internal fun gameListHeaderFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta, achievements: Boolean): List<InfoLine> =
+    game?.let { gameListHeaderLine(gameInfoApart(gameInfo, now, it, meta), achievements) }.orEmpty()
 
 /**
  * The title's line box top, dp from the top of a game list's two-line header ([gameListTopStats]), [height] tall: the
