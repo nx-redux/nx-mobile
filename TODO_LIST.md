@@ -53,6 +53,10 @@ under the Search keyboard; Home's Grid ending level with the Games Grid; the Tit
 - [ ] Word blocks sit right on the hint bar's row (no gap) with hints shown and 16 dp up with them hidden: Settings and
   Artwork wide and narrow, RetroAchievements beside the profile, as the dimmed pane beside a level and one pane, Cheats
   & Patches, Device Sync (its message pages' last line on the row); under a pad skin; a short screen where they scroll.
+- [ ] Tools pages, right side and one pane: lists and rows end right on the hint bar's row (16 dp up with hints
+  hidden): RetroAchievements consoles / games / settings and the profile, Game Tracker, Settings sections, Artwork;
+  the first row under a title in its old place; DOWN to the last row and a fling end the same, no fade over it; no
+  line between the columns; the file picker and the first-run pages unchanged.
 - [ ] Settings narrow form; the narrow Layouts group and Android games picker still fill their height.
 - [ ] Minimal: a cut title slides when selected, its tag still shown; no jump as the slide starts; its edges at the
   standard fade.
