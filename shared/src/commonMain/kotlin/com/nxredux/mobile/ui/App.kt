@@ -541,176 +541,178 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
     val selection: State<ListSelection> = frozen ?: pageSelection
     // One rule for every pane of a Settings or Tools page: Button hints hidden, no bar and no room kept for one.
     // Its hint bars step out from under a typed prompt's keyboard, read from the page's own screen ([textEntryOpen]).
-    CompositionLocalProvider(LocalNxHintBarHidden provides pageHintBarHidden(page, LocalLauncherChrome.current.buttonHints), LocalNxPageTyping provides textEntryOpen(page)) { Box(Modifier.fillMaxSize()) {
-        state.dualMenu.collectAsState().value   // read so the page redraws in a game list's dual screen layout ([AppState.styleOf])
-        val style = state.styleOf(s)   // this page's own: a page sliding out keeps its style while the next one's may differ
-        val orientation = state.orientationOf(s)   // likewise its orientation
-        // A Grid reports its columns only while its page is the one showing (a page sliding out never overwrites the count).
-        // Equal, not the same object: a main menu tab's page laid out beside the one showing (its swipe's neighbour) holds an
-        // equal copy of the screen, and keeps it once it shows, so an identity check would drop its reports for good.
-        // Keyed on [live] too: the page sends its reports again when it starts showing ([HomeScreen], [NxTileGrid]).
-        val shows = live.value
-        val onGridLayout: (Int) -> Unit = remember(s, shows) { { columns -> if (state.screen.value == s) state.onGridLayout(columns) } }
-        val onHomeLayout: (HomeFrame) -> Unit = remember(s, shows) { { f -> if (state.screen.value == s) state.onHomeLayout(f) } }   // likewise Home's body frame
-        val homeView = state.homeView.collectAsState()   // what Home draws beside its rows
-        val index = { selection.value.index }
-        val minimalOpening = state.minimalOpening.collectAsState()   // a Minimal page's row being opened (its page draws the band)
-        // Full-height background behind everything (list, scroll arrows, hint bar).
-        PageBackground(state, s, style, selection, live)
-        when (s) {
-            is Screen.PermissionsStep -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; PermissionsStepScreen(s, t, b, it, state::select, state::setupStepRow, state::onButton) }
-            is Screen.FilePicker -> WithIndex(selection) { FilePickerScreen(s, it, state::select, { state.openSelected() }, onHint = state::onButton, onDraft = state::filePickerDraft) }
-            Screen.PickFolder -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; PickFolderScreen(t, b, it, state::select, state::setupStepRow, state::onButton, systemPicker = !state.filePickerOn()) }
-            is Screen.Onboarding -> WithIndex(selection) { val edit by state.rowEdit.collectAsState(); OnboardingScreen(s, it, state::select, state::onboardingRow, editing = rowEditIndex(s, edit, it), onHint = state::onButton, onSetting = state::onboardingSettingEvent, onDraftKey = state::onboardingDraftKey, onDraftUser = state::onboardingDraftUser, onDraftPassword = state::onboardingDraftPassword) }
-            is Screen.StorageUpgrade -> WithIndex(selection) { StorageUpgradeScreen(s, it, state::select, state::storageUpgradeRow, state::onButton) }
-            is Screen.CopySaves -> WithIndex(selection) { CopySavesScreen(s, it, state::select, state::copySavesRow, state::onButton) }
-            is Screen.BiosImportResult -> WithIndex(selection) { BiosImportResultScreen(s, it, state::select, { state.biosResultDone() }, state::onButton) }
-            Screen.AddFirstExtra -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; AddFirstExtraScreen(t, b, it, state::select, state::setupStepRow, state::onButton, note = remember(s) { state.setupNote() }) }
-            is Screen.FolderSummary -> WithIndex(selection) { val (t, _) = remember(s) { state.setupChrome() }; FolderSummaryScreen(s, t, it, state::select, state::setupStepRow, state::onButton, note = remember(s) { state.setupNote() }) }
-            is Screen.AndroidGamesStep -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; AndroidGamesStepScreen(s.ask, t, b, it, state::select, state::setupStepRow, state::onButton) }
-            Screen.Loading -> Box(Modifier.fillMaxSize())
-            // Kids Mode's pages: the tiles while Locked, the parent's PIN and the unlock sheet after it.
-            Screen.KidsHome -> WithIndex(selection) {
-                val tiles by state.kidsTiles.collectAsState()
-                val mode by state.kidsModeState.collectAsState()
-                KidsHomeScreen(tiles, it, mode, state::kidsNow, state::kidsOpenApp, state::kidsLockPressed, state::onKidsColumns)
-            }
-            is Screen.KidsPin -> WithIndex(selection) {
-                KidsPinScreen(s, it, state::kidsNow, onKey = state::kidsPinTap)
-            }
-            Screen.KidsUnlock -> WithIndex(selection) { KidsUnlockScreen(it, state::kidsUnlockChip, state::kidsOpenFullMenu, state::kidsOpenSettings, state::onKidsUnlockColumns) }
-            // A parent's Kids Mode pages: setup's steps (and Allowed apps), a day's play time.
-            is Screen.KidsSetup -> WithIndex(selection) { KidsSetupScreen(s, it, state::select, state::kidsSetupRow, state::kidsSetupSetting, state::onButton) }
-            is Screen.KidsDayEdit -> WithIndex(selection) { KidsDayEditScreen(s, it, state::select, state::kidsDayRow, state::kidsDaySetting, state::onButton) }
-            // layoutKey: the tab or list laid out, not the Screen: a republish of the same page (a context menu opening or
-            // closing, another tab rebuilt) must not snap a carousel or backdrop mid-glide; its own tiles changing still do.
-            is Screen.Systems -> {
-                val category = s.category
-                val layoutChoices = remember(category) { category?.let(MenuTabLayouts::choices).orEmpty() }
-                val canLayout = state.settings.gameListLayoutOptions && layoutChoices.isNotEmpty()
-                val layoutInUse = category?.takeIf { layoutChoices.isNotEmpty() }?.let {
-                    MenuTabLayouts.indexOf(it, MenuStyles.styleOf(state.settings.menuStyles, it), MenuStyles.orientationOf(state.settings.menuOrientations, it))
+    CompositionLocalProvider(LocalNxHintBarHidden provides pageHintBarHidden(page, LocalLauncherChrome.current.buttonHints), LocalNxPageTyping provides textEntryOpen(page)) {
+        Box(Modifier.fillMaxSize()) {
+            state.dualMenu.collectAsState().value   // read so the page redraws in a game list's dual screen layout ([AppState.styleOf])
+            val style = state.styleOf(s)   // this page's own: a page sliding out keeps its style while the next one's may differ
+            val orientation = state.orientationOf(s)   // likewise its orientation
+            // A Grid reports its columns only while its page is the one showing (a page sliding out never overwrites the count).
+            // Equal, not the same object: a main menu tab's page laid out beside the one showing (its swipe's neighbour) holds an
+            // equal copy of the screen, and keeps it once it shows, so an identity check would drop its reports for good.
+            // Keyed on [live] too: the page sends its reports again when it starts showing ([HomeScreen], [NxTileGrid]).
+            val shows = live.value
+            val onGridLayout: (Int) -> Unit = remember(s, shows) { { columns -> if (state.screen.value == s) state.onGridLayout(columns) } }
+            val onHomeLayout: (HomeFrame) -> Unit = remember(s, shows) { { f -> if (state.screen.value == s) state.onHomeLayout(f) } }   // likewise Home's body frame
+            val homeView = state.homeView.collectAsState()   // what Home draws beside its rows
+            val index = { selection.value.index }
+            val minimalOpening = state.minimalOpening.collectAsState()   // a Minimal page's row being opened (its page draws the band)
+            // Full-height background behind everything (list, scroll arrows, hint bar).
+            PageBackground(state, s, style, selection, live)
+            when (s) {
+                is Screen.PermissionsStep -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; PermissionsStepScreen(s, t, b, it, state::select, state::setupStepRow, state::onButton) }
+                is Screen.FilePicker -> WithIndex(selection) { FilePickerScreen(s, it, state::select, { state.openSelected() }, onHint = state::onButton, onDraft = state::filePickerDraft) }
+                Screen.PickFolder -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; PickFolderScreen(t, b, it, state::select, state::setupStepRow, state::onButton, systemPicker = !state.filePickerOn()) }
+                is Screen.Onboarding -> WithIndex(selection) { val edit by state.rowEdit.collectAsState(); OnboardingScreen(s, it, state::select, state::onboardingRow, editing = rowEditIndex(s, edit, it), onHint = state::onButton, onSetting = state::onboardingSettingEvent, onDraftKey = state::onboardingDraftKey, onDraftUser = state::onboardingDraftUser, onDraftPassword = state::onboardingDraftPassword) }
+                is Screen.StorageUpgrade -> WithIndex(selection) { StorageUpgradeScreen(s, it, state::select, state::storageUpgradeRow, state::onButton) }
+                is Screen.CopySaves -> WithIndex(selection) { CopySavesScreen(s, it, state::select, state::copySavesRow, state::onButton) }
+                is Screen.BiosImportResult -> WithIndex(selection) { BiosImportResultScreen(s, it, state::select, { state.biosResultDone() }, state::onButton) }
+                Screen.AddFirstExtra -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; AddFirstExtraScreen(t, b, it, state::select, state::setupStepRow, state::onButton, note = remember(s) { state.setupNote() }) }
+                is Screen.FolderSummary -> WithIndex(selection) { val (t, _) = remember(s) { state.setupChrome() }; FolderSummaryScreen(s, t, it, state::select, state::setupStepRow, state::onButton, note = remember(s) { state.setupNote() }) }
+                is Screen.AndroidGamesStep -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; AndroidGamesStepScreen(s.ask, t, b, it, state::select, state::setupStepRow, state::onButton) }
+                Screen.Loading -> Box(Modifier.fillMaxSize())
+                // Kids Mode's pages: the tiles while Locked, the parent's PIN and the unlock sheet after it.
+                Screen.KidsHome -> WithIndex(selection) {
+                    val tiles by state.kidsTiles.collectAsState()
+                    val mode by state.kidsModeState.collectAsState()
+                    KidsHomeScreen(tiles, it, mode, state::kidsNow, state::kidsOpenApp, state::kidsLockPressed, state::onKidsColumns)
                 }
-                MainMenuScreen(
-                    s, index, state::select, { state.openSelected() }, state::selectTab,
-                    onSwipeSelect = state::select, onTabSwipe = state::swipeTab, onHint = state::onButton, onLongPress = { state.openContextMenu(it) },
-                    rowInfo = { i -> gameInfoFor(gameInfo, now, s.rows.getOrNull(i).game(), full = true, meta) },   // Carousel Home's caption, any row
-                    style = style, orientation = orientation, onGridLayout = onGridLayout,
-                    tileInfo = remember(s.rows, gameInfo, now) { rowTileInfo(s.rows, gameInfo, now) }, layoutKey = s.category,
-                    onHomeLayout = onHomeLayout, homeView = homeView.value,
-                    continueInfo = { gameInfoFor(gameInfo, now, (s.rows.firstOrNull { it is MainRow.Continue } as? MainRow.Continue)?.entry?.game, full = true) },
-                    canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
-                    raSignedIn = state.settings.raToken != null,
-                    controllerArt = state.settings.consoleArt == ConsoleArt.CONTROLLER,
-                    minimalOpening = minimalOpening.value?.takeIf { s.category != null && it.page == s.category },
-                    canSearch = state.canSearch,
-                    onKidsLock = state::kidsParentPressed.takeIf { state.kidsModeState.collectAsState().value is KidsMode.Open },
-                    onTopScreen = { state.openTopScreenMenu(); Unit }.takeIf { state.topScreenActions.collectAsState().value },
-                    // Per page (s, not the screen now: a sliding-out page keeps its own): the screen carries its hidden tabs
-                    // (none over a pushed one), so both follow every rebuild. With none, a long press on a tab word is a plain tap.
-                    onTabMenu = state::openTabMenu.takeIf { s.hidden.isNotEmpty() },
-                    // Every row has a menu while it holds a hidden tab. Recent and Search are never in it: an icon
-                    // stands in for a hidden hint.
-                    tabMenu = s.hidden.isNotEmpty(),
-                    dual = state.dualMenu.collectAsState().value,
-                    onLayout = state::toggleLayoutMenu.takeIf { canLayout },
-                    layoutOpen = s.layoutMenu != null,
-                    layoutGlyph = layoutInUse?.takeIf { canLayout }?.let { layoutChoices[it].glyph },
+                is Screen.KidsPin -> WithIndex(selection) {
+                    KidsPinScreen(s, it, state::kidsNow, onKey = state::kidsPinTap)
+                }
+                Screen.KidsUnlock -> WithIndex(selection) { KidsUnlockScreen(it, state::kidsUnlockChip, state::kidsOpenFullMenu, state::kidsOpenSettings, state::onKidsUnlockColumns) }
+                // A parent's Kids Mode pages: setup's steps (and Allowed apps), a day's play time.
+                is Screen.KidsSetup -> WithIndex(selection) { KidsSetupScreen(s, it, state::select, state::kidsSetupRow, state::kidsSetupSetting, state::onButton) }
+                is Screen.KidsDayEdit -> WithIndex(selection) { KidsDayEditScreen(s, it, state::select, state::kidsDayRow, state::kidsDaySetting, state::onButton) }
+                // layoutKey: the tab or list laid out, not the Screen: a republish of the same page (a context menu opening or
+                // closing, another tab rebuilt) must not snap a carousel or backdrop mid-glide; its own tiles changing still do.
+                is Screen.Systems -> {
+                    val category = s.category
+                    val layoutChoices = remember(category) { category?.let(MenuTabLayouts::choices).orEmpty() }
+                    val canLayout = state.settings.gameListLayoutOptions && layoutChoices.isNotEmpty()
+                    val layoutInUse = category?.takeIf { layoutChoices.isNotEmpty() }?.let {
+                        MenuTabLayouts.indexOf(it, MenuStyles.styleOf(state.settings.menuStyles, it), MenuStyles.orientationOf(state.settings.menuOrientations, it))
+                    }
+                    MainMenuScreen(
+                        s, index, state::select, { state.openSelected() }, state::selectTab,
+                        onSwipeSelect = state::select, onTabSwipe = state::swipeTab, onHint = state::onButton, onLongPress = { state.openContextMenu(it) },
+                        rowInfo = { i -> gameInfoFor(gameInfo, now, s.rows.getOrNull(i).game(), full = true, meta) },   // Carousel Home's caption, any row
+                        style = style, orientation = orientation, onGridLayout = onGridLayout,
+                        tileInfo = remember(s.rows, gameInfo, now) { rowTileInfo(s.rows, gameInfo, now) }, layoutKey = s.category,
+                        onHomeLayout = onHomeLayout, homeView = homeView.value,
+                        continueInfo = { gameInfoFor(gameInfo, now, (s.rows.firstOrNull { it is MainRow.Continue } as? MainRow.Continue)?.entry?.game, full = true) },
+                        canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
+                        raSignedIn = state.settings.raToken != null,
+                        controllerArt = state.settings.consoleArt == ConsoleArt.CONTROLLER,
+                        minimalOpening = minimalOpening.value?.takeIf { s.category != null && it.page == s.category },
+                        canSearch = state.canSearch,
+                        onKidsLock = state::kidsParentPressed.takeIf { state.kidsModeState.collectAsState().value is KidsMode.Open },
+                        onTopScreen = { state.openTopScreenMenu(); Unit }.takeIf { state.topScreenActions.collectAsState().value },
+                        // Per page (s, not the screen now: a sliding-out page keeps its own): the screen carries its hidden tabs
+                        // (none over a pushed one), so both follow every rebuild. With none, a long press on a tab word is a plain tap.
+                        onTabMenu = state::openTabMenu.takeIf { s.hidden.isNotEmpty() },
+                        // Every row has a menu while it holds a hidden tab. Recent and Search are never in it: an icon
+                        // stands in for a hidden hint.
+                        tabMenu = s.hidden.isNotEmpty(),
+                        dual = state.dualMenu.collectAsState().value,
+                        onLayout = state::toggleLayoutMenu.takeIf { canLayout },
+                        layoutOpen = s.layoutMenu != null,
+                        layoutGlyph = layoutInUse?.takeIf { canLayout }?.let { layoutChoices[it].glyph },
+                    )
+                    s.layoutMenu?.let { at ->
+                        if (layoutInUse != null) {
+                            GameListLayoutMenu(
+                                choices = layoutChoices,
+                                current = layoutInUse,
+                                highlighted = at,
+                                onPick = state::pickLayout,
+                                onDismiss = { state.onButton(NxButton.B) },
+                            )
+                        }
+                    }
+                    s.menu?.let { MenuOverlay(state, it) }
+                    s.search?.let { NxTextPrompt("Search", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
+                }
+                is Screen.Games -> GamesPage(state, s, selection, resume, gameInfo, now, shows)
+                // Its info follows Extra info, as the menus'. List: a row tap selects, a second tap resumes.
+                is Screen.Switcher -> GameSwitcherScreen(
+                    s, state::onButton, info = gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, meta),
+                    onSelect = state::selectSwitcherRow, onOpen = { state.selectSwitcherRow(it); state.openSelected() },
+                    backdropArt = state.artLayout.collectAsState().value.backdrop,
                 )
-                s.layoutMenu?.let { at ->
-                    if (layoutInUse != null) {
-                        GameListLayoutMenu(
-                            choices = layoutChoices,
-                            current = layoutInUse,
-                            highlighted = at,
-                            onPick = state::pickLayout,
-                            onDismiss = { state.onButton(NxButton.B) },
-                        )
+                // The other screens take the index as a value: [WithIndex] reads it, so only the screen recomposes.
+                // Settings: two panes on a wide landscape window (the root on the left, its pages on the right), else one page.
+                is Screen.Settings, is Screen.EmulatorList, is Screen.EmulatorConsoles, is Screen.EmulatorOptions, is Screen.SettingsMenu, is Screen.ToolApps ->
+                    // A game's own Game Settings: a modal over the game list it came from, the list dimmed and inert behind it.
+                    // No hint bar in Settings unless Layouts → Button hints shows it: every button there is a console menu's.
+                    if (gameSettingsModal(s)) Unit   // no list to draw under it: the modal alone (below)
+                    // Its bars' hints start on the section words' edge, in line with the text above them.
+                    else SettingsHintBar {
+                        if (settingsSplitView(splitWindow(), s)) SettingsSplitScreen(state, s, selection) { SettingsPage(state, s, selection, titled = true) }
+                        else NarrowSettingsPage(state, s, selection)
+                        (s as? Screen.Settings)?.nameDraft?.let { NxTextPrompt("Player name", it, state::playerNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
                     }
-                }
-                s.menu?.let { MenuOverlay(state, it) }
-                s.search?.let { NxTextPrompt("Search", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
-            }
-            is Screen.Games -> GamesPage(state, s, selection, resume, gameInfo, now, shows)
-            // Its info follows Extra info, as the menus'. List: a row tap selects, a second tap resumes.
-            is Screen.Switcher -> GameSwitcherScreen(
-                s, state::onButton, info = gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, meta),
-                onSelect = state::selectSwitcherRow, onOpen = { state.selectSwitcherRow(it); state.openSelected() },
-                backdropArt = state.artLayout.collectAsState().value.backdrop,
-            )
-            // The other screens take the index as a value: [WithIndex] reads it, so only the screen recomposes.
-            // Settings: two panes on a wide landscape window (the root on the left, its pages on the right), else one page.
-            is Screen.Settings, is Screen.EmulatorList, is Screen.EmulatorConsoles, is Screen.EmulatorOptions, is Screen.SettingsMenu, is Screen.ToolApps ->
-                // A game's own Game Settings: a modal over the game list it came from, the list dimmed and inert behind it.
-                // No hint bar in Settings unless Layouts → Button hints shows it: every button there is a console menu's.
-                if (gameSettingsModal(s)) Unit   // no list to draw under it: the modal alone (below)
-                // Its bars' hints start on the section words' edge, in line with the text above them.
-                else SettingsHintBar {
-                    if (settingsSplitView(splitWindow(), s)) SettingsSplitScreen(state, s, selection) { SettingsPage(state, s, selection, titled = true) }
-                    else NarrowSettingsPage(state, s, selection)
-                    (s as? Screen.Settings)?.nameDraft?.let { NxTextPrompt("Player name", it, state::playerNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
-                }
-            // Cheats & Patches and RetroAchievements: the Settings root's look, so the Settings hint bar rules too.
-            is Screen.CheatDb -> state.cheatDb?.let { c -> SettingsHintBar { WithIndex(selection) { CheatDbScreen(s, c, it, state::select, { state.openSelected() }, onHint = state::onButton) } } } ?: Box(Modifier.fillMaxSize())
-            Screen.DeviceSync -> state.deviceSync?.let {
-                val setup by state.syncSetup.collectAsState()
-                // The Settings root's look: its hints start at the words' edge.
-                CompositionLocalProvider(LocalNxHintBarStart provides settingsSectionStart(), LocalNxHintBarEnd provides nxPageInset().end) {
-                    DeviceSyncScreen(it, onHint = state::onButton, setup = setup, onSetupTap = state::syncSetupTap)
-                }
-            } ?: Box(Modifier.fillMaxSize())
-            is Screen.RetroAchievements -> state.achievements?.let { c ->
-                SettingsHintBar {
-                    RaPageWithProfile(state, c, split = settingsSplit(splitWindow())) { showHints ->
-                        WithIndex(selection) { RetroAchievementsScreen(c, it, state::select, { state.openSelected() }, onHint = state::onButton, showHints = showHints) }
+                // Cheats & Patches and RetroAchievements: the Settings root's look, so the Settings hint bar rules too.
+                is Screen.CheatDb -> state.cheatDb?.let { c -> SettingsHintBar { WithIndex(selection) { CheatDbScreen(s, c, it, state::select, { state.openSelected() }, onHint = state::onButton) } } } ?: Box(Modifier.fillMaxSize())
+                Screen.DeviceSync -> state.deviceSync?.let {
+                    val setup by state.syncSetup.collectAsState()
+                    // The Settings root's look: its hints start at the words' edge.
+                    CompositionLocalProvider(LocalNxHintBarStart provides settingsSectionStart(), LocalNxHintBarEnd provides nxPageInset().end) {
+                        DeviceSyncScreen(it, onHint = state::onButton, setup = setup, onSetupTap = state::syncSetupTap)
                     }
-                }
-            } ?: Box(Modifier.fillMaxSize())
-            // On Settings' insets like Game Tracker: the title and list on the hint bar's edge, as the other tool pages.
-            is Screen.RaDownload -> state.achievements?.let { c ->
-                Box(Modifier.fillMaxSize().padding(start = settingsPlateStart(), end = settingsPlateEnd())) {
+                } ?: Box(Modifier.fillMaxSize())
+                is Screen.RetroAchievements -> state.achievements?.let { c ->
+                    SettingsHintBar {
+                        RaPageWithProfile(state, c, split = settingsSplit(splitWindow())) { showHints ->
+                            WithIndex(selection) { RetroAchievementsScreen(c, it, state::select, { state.openSelected() }, onHint = state::onButton, showHints = showHints) }
+                        }
+                    }
+                } ?: Box(Modifier.fillMaxSize())
+                // On Settings' insets like Game Tracker: the title and list on the hint bar's edge, as the other tool pages.
+                is Screen.RaDownload -> state.achievements?.let { c ->
+                    Box(Modifier.fillMaxSize().padding(start = settingsPlateStart(), end = settingsPlateEnd())) {
+                        CompositionLocalProvider(LocalNxHintBarStart provides nxListInset()) {
+                            WithIndex(selection) { RaDownloadScreen(s, c, it, state::select, {}, onHint = state::onButton) }
+                        }
+                    }
+                } ?: Box(Modifier.fillMaxSize())
+                // The page on Settings' insets: the plates' edges on both sides (the title and the list's thumbnails then sit on the
+                // words' edge, [nxListInset] in), the hint bar on that same edge, as the RetroAchievements split's right page.
+                is Screen.GameTime -> Box(Modifier.fillMaxSize().padding(start = settingsPlateStart(), end = settingsPlateEnd())) {
                     CompositionLocalProvider(LocalNxHintBarStart provides nxListInset()) {
-                        WithIndex(selection) { RaDownloadScreen(s, c, it, state::select, {}, onHint = state::onButton) }
+                        WithIndex(selection) { GameTimeScreen(s, it, state::select, { state.openSelected() }, state::gameTimeSelectModal, onHint = state::onButton) }
                     }
                 }
-            } ?: Box(Modifier.fillMaxSize())
-            // The page on Settings' insets: the plates' edges on both sides (the title and the list's thumbnails then sit on the
-            // words' edge, [nxListInset] in), the hint bar on that same edge, as the RetroAchievements split's right page.
-            is Screen.GameTime -> Box(Modifier.fillMaxSize().padding(start = settingsPlateStart(), end = settingsPlateEnd())) {
-                CompositionLocalProvider(LocalNxHintBarStart provides nxListInset()) {
-                    WithIndex(selection) { GameTimeScreen(s, it, state::select, { state.openSelected() }, state::gameTimeSelectModal, onHint = state::onButton) }
+                // A game's sessions: on a split window beside the tracker list (the RetroAchievements column browser's rule); else one page.
+                is Screen.GameTimeSessions ->
+                    if (gameTimeSplitView(splitWindow(), s)) GameTimeSplitScreen(state, s, selection)
+                    else WithIndex(selection) { GameTimeSessionsScreen(s, it, state::select, onHint = state::onButton) }
+                // The RetroAchievements levels: on a split window a column browser, the level it came from on the left (the
+                // same rule as the two-pane Settings); else one page.
+                is Screen.RaConsoles, is Screen.RaGames, is Screen.RaGame, is Screen.RaAchievement, is Screen.RaSettings, Screen.RaProfile ->
+                    if (raSplitView(splitWindow(), s)) RaSplitScreen(state, s) { RaLevelPage(state, s, selection, split = true) }
+                    else if (s is Screen.RaAchievement || s is Screen.RaProfile) RaLevelPage(state, s, selection, split = false)   // its own detail page
+                    else SettingsHintBar { NarrowRaPage(state, s, selection) }
+                // Artwork and its pages: on a split window Settings' wide stage (its words on the left, the page or the
+                // highlighted word's preview on the right); on a narrow or portrait window one page. Either way the Settings
+                // look: the hint bar follows Layouts → Button hints and starts at the words' edge, as Settings'.
+                is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings,
+                is Screen.ArtworkReset ->
+                    if (artworkSplitView(splitWindow(), s)) SettingsHintBar {
+                        ArtworkStageScreen(state, s, selection)
+                    }
+                    else SettingsHintBar {
+                        if (s is Screen.Artwork) WithIndex(selection) { ArtworkScreen(s, state, it, state::select, { state.openSelected() }, onHint = state::onButton) }
+                        else NarrowArtworkPage(state, s, selection)
+                    }
+            }
+            (page as? Screen.EmulatorOptions)?.takeIf(::gameSettingsModal)?.let { modal ->
+                val rowEditModal by state.rowEdit.collectAsState()   // the row the pad is changing
+                WithIndex(pageSelection) {
+                    GameSettingsModal(modal, it, state::select, { state.openSelected() }, onClose = state::closeGameSettings, onSetting = state::settingEvent, onTruncated = state::onSettingInfoTruncated, editing = rowEditIndex(modal, rowEditModal, it))
                 }
             }
-            // A game's sessions: on a split window beside the tracker list (the RetroAchievements column browser's rule); else one page.
-            is Screen.GameTimeSessions ->
-                if (gameTimeSplitView(splitWindow(), s)) GameTimeSplitScreen(state, s, selection)
-                else WithIndex(selection) { GameTimeSessionsScreen(s, it, state::select, onHint = state::onButton) }
-            // The RetroAchievements levels: on a split window a column browser, the level it came from on the left (the
-            // same rule as the two-pane Settings); else one page.
-            is Screen.RaConsoles, is Screen.RaGames, is Screen.RaGame, is Screen.RaAchievement, is Screen.RaSettings, Screen.RaProfile ->
-                if (raSplitView(splitWindow(), s)) RaSplitScreen(state, s) { RaLevelPage(state, s, selection, split = true) }
-                else if (s is Screen.RaAchievement || s is Screen.RaProfile) RaLevelPage(state, s, selection, split = false)   // its own detail page
-                else SettingsHintBar { NarrowRaPage(state, s, selection) }
-            // Artwork and its pages: on a split window Settings' wide stage (its words on the left, the page or the
-            // highlighted word's preview on the right); on a narrow or portrait window one page. Either way the Settings
-            // look: the hint bar follows Layouts → Button hints and starts at the words' edge, as Settings'.
-            is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings,
-            is Screen.ArtworkReset ->
-                if (artworkSplitView(splitWindow(), s)) SettingsHintBar {
-                    ArtworkStageScreen(state, s, selection)
-                }
-                else SettingsHintBar {
-                    if (s is Screen.Artwork) WithIndex(selection) { ArtworkScreen(s, state, it, state::select, { state.openSelected() }, onHint = state::onButton) }
-                    else NarrowArtworkPage(state, s, selection)
-                }
         }
-        (page as? Screen.EmulatorOptions)?.takeIf(::gameSettingsModal)?.let { modal ->
-            val rowEditModal by state.rowEdit.collectAsState()   // the row the pad is changing
-            WithIndex(pageSelection) {
-                GameSettingsModal(modal, it, state::select, { state.openSelected() }, onClose = state::closeGameSettings, onSetting = state::settingEvent, onTruncated = state::onSettingInfoTruncated, editing = rowEditIndex(modal, rowEditModal, it))
-            }
-        }
-    } }
+    }
 }
 
 /**

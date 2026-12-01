@@ -30,7 +30,7 @@ private const val GRID = 24f
 /** A pushed stack keeps this share of its width, so the empty side reads at a glance. */
 private const val SIDE_SQUEEZE = 0.7f
 
-/** A small drawing of a layout in one [ink]: no text and no image, so it follows any theme and reads at 24 dp. */
+/** A small drawing of a layout in one [ink]: no text and no image, so it follows any theme and reads at a top icon's size (22 dp). */
 @Composable
 fun LayoutGlyph(spec: LayoutGlyphSpec, ink: Color, size: Dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(size)) {

@@ -192,7 +192,7 @@ private fun PanelTabRow(p: RaPanel, tabs: List<PanelTab>, tab: PanelTab, onTab: 
 /**
  * The Details tab: the game's screenshot as a banner with its box or wheel on the corner ([detailsBanner]; without a
  * screenshot, none), then its facts line and its whole synopsis, in a column of its own that UP / DOWN ([scroll]) step
- * through, fading at a cut edge. No Scroll hint: the fade is the cue, and the room goes to the text.
+ * through, fading at a cut edge: the fade is its scroll cue, and the room goes to the text.
  */
 @Composable
 private fun DetailsTab(d: PanelDetails, art: DetailsArt?, scroll: Flow<PanelScroll>) {
@@ -305,7 +305,7 @@ private fun BannerDetails(
                     }
                 }
                 if (box != null && overlay != null) Box(Modifier.layoutId(BOX_ID)) {
-                    // A 3D box is a cut-out: its shadow is a black copy of its own shape, never a rectangle.
+                    // A 3D box is a cut-out: its shadow is a copy of its own shape in the background colour, never a rectangle.
                     Image(
                         overlay, contentDescription = null, contentScale = ContentScale.Fit,
                         colorFilter = ColorFilter.tint(colors.background), modifier = Modifier.fillMaxSize().boxDropShadow(),

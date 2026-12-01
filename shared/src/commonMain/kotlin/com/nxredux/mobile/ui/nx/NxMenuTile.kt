@@ -381,7 +381,7 @@ private fun GameTile(
                 val statsLine = if (homeCaption) HOME_INFO_LINE else LINE_HEIGHT
                 val lineDp = with(LocalDensity.current) { (statsSp * statsLine).toDp() }
                 val info = if (statsOnly) emptyList() else gridLines?.picture ?: info()
-                // Home's info on its handheld rows (the achievements with the next goal, then the time), a line each.
+                // Home's info on the caption's rows ([backdropCaptionRows]), a line each.
                 val allHomeRows = if (homeCaption) backdropCaptionRows(info) else emptyList()
                 val infoText = infoText(info, sub, icon = minOf(12.dp, lineDp))
                 val rowDp = with(LocalDensity.current) { (statsSize * LINE_HEIGHT).toDp() }   // a game list's stat line

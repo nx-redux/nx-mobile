@@ -329,7 +329,8 @@ internal fun RowGeometry.grown(s: Float): RowGeometry = copy(itemW = itemW * s, 
 /**
  * A game caption's info rows (gameInfoLines' segments), the Backdrop's and the Carousel's ([carouselCaptionRows]) and
  * the vertical stacks', in two lines ([statRows]): the achievement count with the next goal, then the play time; a
- * row without data is left out. Any other segment (a game count) is the first row. Each row is joined and drawn by
+ * row without data is left out. Any other segment joins the first row (or is it, with no stats), and one that keeps its
+ * own row ([InfoLine.ownRow]) goes on a row after them. Each row is joined and drawn by
  * [infoText]; a next goal too long for the caption wraps onto the room under it ([fitCaptionRows]).
  */
 internal fun backdropCaptionRows(lines: List<InfoLine>): List<List<InfoLine>> {

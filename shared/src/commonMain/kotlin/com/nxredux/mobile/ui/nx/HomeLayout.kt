@@ -407,21 +407,22 @@ private fun homeBands(
 }
 
 /**
- * The portrait type's pin rows are this many times their 4:3 half shape tall (tw · 3 / 4 of the 4-column grid): the same
- * width and per-row count, a taller tile, the art cropped to it; the rows scroll. On the Fold cover that is
- * 215.5 × 114.47 dp, close to the cover's landscape pins (225 × 119.5).
+ * The portrait type's pin rows are this many times their 4:3 half shape tall (tw · 3 / 4 of the 4-column grid), before
+ * every row tile's [HOME_ROW_TALL]: the same width and per-row count, a taller tile, the art cropped to it; the rows scroll.
  */
 internal const val HOME_PORTRAIT_PIN_TALL = 1.5f
 
 /**
  * The row tiles (row games, pinned tools, shelves) are this many times their shape tall: room over the badge, name and
- * lines anchored at the tile's bottom for the art. The top section (Continue, the inline games) keeps its own height.
+ * lines anchored at the tile's bottom for the art. The top section's tiles (Continue, the inline games) are not
+ * stretched; only its portrait cap weighs a pin row at this height ([homePortraitTop]).
  */
 private const val HOME_ROW_TALL = 1.5f
 
 /**
- * A row tile's height on [f] for a [shape] that tall: [HOME_ROW_TALL] times it, at most the page's visible band (the
- * body less its margin) less the ring room above and below, so a selected row always shows whole.
+ * A row tile's height on [f] for a [shape] that tall: [HOME_ROW_TALL] times it, at most the board frame less its margin
+ * and the ring room above and below (inside the band, [homeBandH], which runs [HOME_END_ROOM] further), so a selected
+ * row always shows whole.
  */
 private fun homeRowH(f: HomeFrame, shape: Float): Float = min(shape * HOME_ROW_TALL, max(0f, f.h - HOME_PAGE_MARGIN - 2 * RING_ROOM))
 
@@ -687,5 +688,5 @@ internal fun homeCaptionTitleLines(cardH: Float, titleLine: Float, below: Float,
 internal fun homeInfo(lines: List<InfoLine>, signedIn: Boolean): List<InfoLine> =
     if (signedIn) lines else lines.filter { it.kind != InfoKind.ACHIEVEMENTS && it.kind != InfoKind.NEXT }
 
-/** Only the TIME segment ("Yesterday 1h 12m"): Home's captions (Continue, the pinned games) carry no achievements or next goal. */
+/** Only the TIME segment ("Yesterday, 1h 12m total"): Home's captions (Continue, the pinned games) carry no achievements or next goal. */
 internal fun timeOnly(info: List<InfoLine>): List<InfoLine> = info.filter { it.kind == InfoKind.TIME }

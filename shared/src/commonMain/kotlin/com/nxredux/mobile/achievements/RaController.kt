@@ -197,7 +197,7 @@ class RaController(
     private val oneGame = Mutex()
 
     /**
-     * The achievements panel's download of one game it has no data for, by its library [path]: what Download all fetches
+     * The Details panel's download of one game it has no data for, by its library [path]: what Download all fetches
      * for each game (its hash, game id, sets, unlocks and badges), one game at a time. A game already cached but without a
      * library pointer gets one, so the panel finds it.
      */
@@ -337,7 +337,7 @@ class RaController(
         try { RaLibraryView.progressByPath(platform.store, journal, confirmed, user) } catch (e: RaStoreException) { emptyMap() }
     }
 
-    /** The cached games' hashes by library path (a game list's achievements panel); empty when the cache won't read. */
+    /** The cached games' hashes by library path (a game list's Details panel); empty when the cache won't read. */
     suspend fun hashesByPath(): Map<String, String> = withContext(work) {
         try { RaLibraryView.hashesByPath(platform.store) } catch (e: RaStoreException) { emptyMap() }
     }

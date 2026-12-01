@@ -130,11 +130,11 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
     SettingsKind.LAYOUT_GAME_LISTS, SettingsKind.LAYOUT_TITLE_HINTS, SettingsKind.LAYOUT_SWITCHER -> SettingText("")
     SettingsKind.GAME_INFO -> SettingText(
-        "Game details or achievements under a game",
-        "What shows under a game's play time, and the Details panel's first tab. Details: its genre, year and " +
-            "publisher. Achievements: its RetroAchievements progress and next goal when you are signed in and the game " +
-            "has a set, else its details. A horizontal Carousel and a Grid show both. The details come from " +
-            "ScreenScraper (Artwork → Fetch art and info when browsing).",
+        "A game's details or its achievements",
+        "What a game's caption shows beside its play time. Details: its genre, year and publisher. Achievements: its " +
+            "RetroAchievements progress and next goal, before the play time, when you are signed in and the game has a " +
+            "set, else its details. A horizontal Carousel and a Grid show both. The details come from ScreenScraper " +
+            "(Artwork → Fetch art and info when browsing).",
     )
     SettingsKind.EXTRA_INFO -> SettingText(
         "Additional game info",

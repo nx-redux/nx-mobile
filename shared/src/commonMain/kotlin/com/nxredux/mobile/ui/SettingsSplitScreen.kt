@@ -82,8 +82,8 @@ internal fun SettingsSplitScreen(state: AppState, s: Screen, selection: State<Li
  * Settings' wide stage: one stage, nothing above but the small mark (the background's). The word block ([title] and
  * [words], [SettingsRootScreen]) rests bottom-left, the status [lines] at the left pane's top; the page is the rows block
  * ([LocalSettingsBlock], while [blockPage]) in a fixed frame at the right ([settingsFrameWidth], [settingsFrameLeft]: up
- * to 560 dp, its right edge the gutter in), on the word block's baseline and growing up to 24 dp under the top, then
- * scrolling; without [blockPage] the page draws whole from [SETTINGS_SPLIT_LEFT]. On the [root] the words have the
+ * to 560 dp, its right edge the gutter in), its first line at [SETTINGS_ROWS_TOP] under the top whatever the page's
+ * length, then scrolling; without [blockPage] the page draws whole from [SETTINGS_SPLIT_LEFT]. On the [root] the words have the
  * focus, [current] is the highlighted word and the right side is its [preview]; on a page the right side is the [page]
  * and [current] drops to the open grey with a "›". [current] is read only by the word block ([WithCurrent]), so a
  * d-pad move on the root recomposes the words and the preview, not the stage. A tap on a word calls [onWordTap]. The

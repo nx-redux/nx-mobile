@@ -64,7 +64,7 @@ class RaPrefetch(
     }
 
     /**
-     * One game, [game] of console [tag] (the achievements panel's download of a game it has no data for): the walk [run]
+     * One game, [game] of console [tag] (the Details panel's download of a game it has no data for): the walk [run]
      * makes for each game. [onItem] reports its steps and outcome, [onHash] its hash once known.
      */
     suspend fun one(
