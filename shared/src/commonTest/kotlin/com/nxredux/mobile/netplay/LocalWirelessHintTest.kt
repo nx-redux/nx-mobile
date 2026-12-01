@@ -34,4 +34,16 @@ class LocalWirelessHintTest {
         assertNull(LocalWirelessHint.text("GBA", "off"))
         assertNull(LocalWirelessHint.text("WIIU", "on"))
     }
+
+    @Test fun the_tag_is_read_as_game_settings_reads_it() {
+        assertEquals(NdsOptions.LOCAL_WIRELESS, LocalWirelessHint.keyFor(" nds "))
+        assertEquals(N3dsOptions.LOCAL_WIRELESS, LocalWirelessHint.keyFor("3ds"))
+        assertEquals(PspOptions.LOCAL_WIRELESS, LocalWirelessHint.keyFor("psp"))
+    }
+
+    // The note compares every console's value with the DS's "on".
+    @Test fun the_three_rows_share_their_on_value() {
+        assertEquals(NdsOptions.LOCAL_WIRELESS_ON, N3dsOptions.LOCAL_WIRELESS_ON)
+        assertEquals(NdsOptions.LOCAL_WIRELESS_ON, PspOptions.LOCAL_WIRELESS_ON)
+    }
 }

@@ -92,6 +92,12 @@ sealed interface NetplayPage {
     data class Error(val text: String, val back: NetplayPage?) : NetplayPage
 }
 
+/**
+ * How long opening the sheet waits for a game's Local Wireless value: a cfg read takes a few ms, and a stalled card must
+ * not leave Y looking dead with nothing on screen.
+ */
+private const val WIRELESS_READ_CAP = 300L
+
 /** The Role page's things the pad can be on; [line]: the line each sits on, top to bottom (Host and Join share one). */
 enum class NetplayRoleRow(val line: Int) { CONNECTION(0), EMULATOR(1), HOST(2), JOIN(2), WIFI(3) }
 
@@ -158,9 +164,10 @@ class NetplayController(
         val wirelessKey = LocalWirelessHint.keyFor(entry.system.tag)
         val read = localWirelessValue
         if (wirelessKey != null && read != null) {
-            // Read before the page shows, so its note never arrives under a page already drawn.
+            // Read before the page shows, so its note never arrives under a page already drawn; a read past
+            // [WIRELESS_READ_CAP] leaves it at the default, off.
             probeJob = scope.launch {
-                val value = tryOrNull { read(entry, wirelessKey) }
+                val value = withTimeoutOrNull(WIRELESS_READ_CAP) { tryOrNull { read(entry, wirelessKey) } }
                 if (this@NetplayController.entry !== entry) return@launch
                 showFirstRole(entry, LocalWirelessHint.text(entry.system.tag, value))
             }
