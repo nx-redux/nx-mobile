@@ -12,6 +12,8 @@ under the Search keyboard; Home's Grid ending level with the Games Grid; the Tit
   selection leaves it); the pill wrapping round past the first group's name; a 360 dp-high phone; "This list" on a
   recent and in a collection; the pad stepping past the names.
 - [ ] Options menu on an Android game and a tool.
+- [ ] Netplay sheet on a DS, 3DS and PSP game: the Local Wireless note under the name, two lines, on both
+  Connection tabs; none on other consoles; a 360 dp-high phone with Wi-Fi off (the card may scroll a little).
 - [ ] "Pin to Home" / "Unpin from Home" on a game, a tool and an app; none of them with the Home tab hidden
   (Layouts → Home → Visible off).
 - [ ] Emulator from the Games tab, a search and a collection (a Game Boy Advance game): the list stays on the game,
