@@ -42,11 +42,16 @@ class PictureHolderSet {
 
     /**
      * Calls the holder registered as [name] alone, for a release while the menu shows: the other holders may keep
-     * pictures on screen. False when none is registered by that name.
+     * pictures on screen. False when none is registered by that name. One that throws is passed to [onError], as in
+     * [releaseAll]: a release comes from the main thread, where a cache failing to empty must not end the app.
      */
-    fun release(name: String): Boolean {
+    fun release(name: String, onError: (name: String, error: Throwable) -> Unit = { _, _ -> }): Boolean {
         val release = holders.load()[name] ?: return false
-        release()
+        try {
+            release()
+        } catch (e: Throwable) {
+            onError(name, e)
+        }
         return true
     }
 

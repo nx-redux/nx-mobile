@@ -51,6 +51,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -104,7 +105,9 @@ private val keepWorker: Job by lazy {
             val keep = synchronized(keepQueue) { keepQueue.take(keepLoader?.inFront() == true) } ?: break
             val (w, h) = renderSize()
             // A file that cannot be kept now (out of memory included) is drawn again by the next request that misses it.
-            try { keepArt(keep.file, w, h, keep.draw) } catch (e: Throwable) { if (e is CancellationException) throw e }
+            // Only a real cancellation ends the worker: nothing restarts it, so a stray CancellationException from a
+            // draw is skipped like any other failure.
+            try { keepArt(keep.file, w, h, keep.draw) } catch (e: Throwable) { if (e is CancellationException) ensureActive() }
         }
     }
 }

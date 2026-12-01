@@ -118,6 +118,8 @@ fun NxTileGrid(
         // A row's px: the band's share (the rows fill it), or a fixed-height tile's own when that is less (the pad case).
         val pitchPx = minOf(band / g.rows, with(density) { (g.tileH + g.gap).dp.roundToPx() })
         val tileH = with(density) { (pitchPx - gapPx).toDp() }
+        val tilePx = with(density) { g.tileW.dp.roundToPx() }
+        val rowPx = constraints.maxWidth - with(density) { g.gutter.dp.roundToPx() + g.gutterEnd.dp.roundToPx() }
         val fits = rows * pitchPx <= band
         val whole = homeListViewport(band, rows * pitchPx, pitchPx)
         // Fewer than three rows in view (the pad under the page, scrolling): the selected row centred in the whole band,
@@ -147,13 +149,23 @@ fun NxTileGrid(
                     for (c in 0 until columns) {
                         val i = r * columns + c
                         val tile = tiles.getOrNull(i) ?: break
-                        GridCell(tile, i, selection, info, select, open, longPress, hasLongPress, tapOpens, games, portrait, g.tileW, tileH)
+                        val tileW = with(density) { gridCellWidthPx(c, tilePx, gapPx, rowPx).toDp() }
+                        GridCell(tile, i, selection, info, select, open, longPress, hasLongPress, tapOpens, games, portrait, tileW, tileH)
                     }
                 }
             }
         }
     }
 }
+
+/**
+ * The px width of the cell in [column] of a grid row [rowPx] wide inside its gutters: the tile's width in whole px
+ * ([tilePx]) unless less is left after the cells and [gapPx] gaps before it, as a Row gives its last child only what
+ * remains when the rounded cells and gaps overrun the row by a px or two. The cell is laid out at this width and its
+ * tile told the same, so a tile never draws for a px it does not have.
+ */
+internal fun gridCellWidthPx(column: Int, tilePx: Int, gapPx: Int, rowPx: Int): Int =
+    minOf(tilePx, rowPx - column * (tilePx + gapPx)).coerceAtLeast(0)
 
 /**
  * [NxTileGrid]'s scroll: keeps the selected row clear of the faded row ([roomy]: moving freely until the second row from
@@ -187,12 +199,12 @@ private fun GridFollow(state: LazyListState, selection: State<() -> Int>, column
 private fun GridCell(
     tile: GridTile, i: Int, selection: State<() -> Int>, info: State<(Int) -> List<InfoLine>>,
     select: State<(Int) -> Unit>, open: State<(Int) -> Unit>, longPress: State<((Int) -> Unit)?>, hasLongPress: Boolean,
-    tapOpens: (Int) -> Boolean, games: Boolean, portrait: Boolean, tileW: Float, tileH: Dp,
+    tapOpens: (Int) -> Boolean, games: Boolean, portrait: Boolean, tileW: Dp, tileH: Dp,
 ) {
     val litState = remember(i, selection) { derivedStateOf { i == selection.value() } }
     val lit by litState
     Box(
-        Modifier.size(tileW.dp, tileH).pointerInput(i, hasLongPress) {
+        Modifier.size(tileW, tileH).pointerInput(i, hasLongPress) {
             detectTapGestures(
                 onTap = { nxTap(i, i == selection.value(), tapOpens(i), select.value, open.value) },
                 onLongPress = if (hasLongPress) { _ -> longPress.value?.invoke(i) } else null,
@@ -206,9 +218,9 @@ private fun GridCell(
             tile, lit = lit, caption = true, info = remember(litState, info) { { if (litState.value) info.value(i) else emptyList() } },
             logoInset = 0f to 0f, portrait = portrait, modifier = Modifier.fillMaxSize(), titleSize = 14.sp * nxTextScale(),
             gameFade = games, statsSize = 14.sp * nxTextScale() * 0.8f, drained = true, captionAlways = true,
-            tileSize = DpSize(tileW.dp, tileH),
+            tileSize = DpSize(tileW, tileH),
         )
-        else MenuMarkCell(tile, lit, tileW, tileH.value)
+        else MenuMarkCell(tile, lit, tileW.value, tileH.value)
     }
 }
 

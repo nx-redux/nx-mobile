@@ -45,6 +45,15 @@ class PictureMemoryTest {
         assertEquals(listOf("a"), released)
     }
 
+    @Test fun a_named_holder_that_throws_is_reported_not_rethrown() {
+        val set = PictureHolderSet()
+        val boom = IllegalStateException("boom")
+        set.register("a") { throw boom }
+        val reported = mutableListOf<Pair<String, Throwable>>()
+        assertTrue(set.release("a") { name, e -> reported += name to e })
+        assertEquals(listOf<Pair<String, Throwable>>("a" to boom), reported)
+    }
+
     @Test fun releasing_a_name_never_registered_does_nothing() {
         val set = PictureHolderSet()
         var called = false
