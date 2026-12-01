@@ -8,9 +8,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class LocalWirelessHintTest {
-    private val off =
-        "You can also play this without Netplay: turn on Local Wireless in Game Settings → Multiplayer, then use the game's own multiplayer."
-    private val on = "You can also play this without Netplay: use the game's own multiplayer."
+    private val off = "Or use the game's own multiplayer: turn on Local Wireless in Game Settings → Multiplayer first."
+    private val on = "Or use the game's own multiplayer: Local Wireless is on."
 
     @Test fun the_local_wireless_key_follows_the_consoles_own_rows() {
         assertEquals(NdsOptions.LOCAL_WIRELESS, LocalWirelessHint.keyFor("NDS"))
