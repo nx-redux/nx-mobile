@@ -92,12 +92,6 @@ sealed interface NetplayPage {
     data class Error(val text: String, val back: NetplayPage?) : NetplayPage
 }
 
-/**
- * How long opening the sheet waits for a game's Local Wireless value: a cfg read takes a few ms, and a stalled card must
- * not leave Y looking dead with nothing on screen.
- */
-private const val WIRELESS_READ_CAP = 300L
-
 /** The Role page's things the pad can be on; [line]: the line each sits on, top to bottom (Host and Join share one). */
 enum class NetplayRoleRow(val line: Int) { CONNECTION(0), EMULATOR(1), HOST(2), JOIN(2), WIFI(3) }
 
@@ -119,11 +113,6 @@ class NetplayController(
     private val findLibraryRom: suspend (hash: String, sizeBytes: Long, tag: String) -> String? = { _, _, _ -> null },
     /** This player's name, traded with a side that trades names too; null offers none. */
     private val playerName: () -> String? = { null },
-    /**
-     * A game's effective value for an app row key, as its Game Settings shows it, read off the main thread
-     * ([EmulatorSettingsController.gameValue]). Unset, or answering null, the Local Wireless note takes the default, off.
-     */
-    private val localWirelessValue: (suspend (Listed, String) -> String?)? = null,
 ) {
     private val _page = MutableStateFlow<NetplayPage?>(null)
     val page: StateFlow<NetplayPage?> = _page.asStateFlow()
@@ -161,20 +150,8 @@ class NetplayController(
         if (!offers(entry)) return
         close()
         this.entry = entry
-        val wirelessKey = LocalWirelessHint.keyFor(entry.system.tag)
-        val read = localWirelessValue
-        if (wirelessKey != null && read != null) {
-            // Read before the page shows, so its note never arrives under a page already drawn; a read past
-            // [WIRELESS_READ_CAP] leaves it at the default, off.
-            probeJob = scope.launch {
-                val value = withTimeoutOrNull(WIRELESS_READ_CAP) { tryOrNull { read(entry, wirelessKey) } }
-                if (this@NetplayController.entry !== entry) return@launch
-                showFirstRole(entry, LocalWirelessHint.text(entry.system.tag, value))
-            }
-            return
-        }
         if (NetplayCores.offered(entry.system.tag).none { NetplayCores.link(it) == NetplayLinkKind.NETPACKET }) {
-            showFirstRole(entry, LocalWirelessHint.text(entry.system.tag, null))
+            showFirstRole(entry)
             return
         }
         _page.value = NetplayPage.Progress(entry.shown, NetplayText.READING_GAME)
@@ -201,7 +178,7 @@ class NetplayController(
         if (platform.cableLinkAvailable && NetplayCores.cableLinkOffered(tag)) add(NetplayLink.CABLE_LINK_WIFI)
     }
 
-    private fun showFirstRole(entry: Listed, hint: String? = null) {
+    private fun showFirstRole(entry: Listed) {
         val offered = NetplayCores.offered(entry.system.tag)
         val emulators = if (offered.size > 1) listOf(NetplayText.AUTO) + offered.map(NetplayCores::name) else null
         val choices = connections(entry.system.tag)
@@ -210,7 +187,7 @@ class NetplayController(
             platform.lastLink in choices -> platform.lastLink
             else -> choices.firstOrNull()
         }
-        val r = NetplayPage.Role(entry.shown, emulators, pick = 0, selected = 0, needWifi = platform.wifi() == null, connection = connection, connections = if (connection != null) choices else emptyList(), hint = hint)
+        val r = NetplayPage.Role(entry.shown, emulators, pick = 0, selected = 0, needWifi = platform.wifi() == null, connection = connection, connections = if (connection != null) choices else emptyList(), hint = LocalWirelessHint.text(entry.system.tag))
         showRole(r.copy(selected = r.rows.indexOf(NetplayRoleRow.HOST)))   // Host Game highlighted, under the tabs
     }
 

@@ -320,21 +320,6 @@ internal class EmulatorSettingsController(
         }
     }
 
-    /**
-     * [entry]'s value for the app row [key] as [openGame]'s page shows it ([EmulatorSettings.value]), read off the main
-     * thread; null when the game has no Game Settings or its files can't be read.
-     */
-    suspend fun gameValue(entry: Listed, key: String): String? {
-        if (entry.system.unassigned) return null
-        val d = entry.system.core ?: CoreRegistry.forTag(entry.system.tag) ?: return null
-        return tryOrNull {
-            withContext(work) {
-                val (console, game) = configs.read(entry.system.tag, d.id, entry.game.fileName)
-                EmulatorSettings.value(entry.system.tag, d, defaults(d), console, game, key)
-            }
-        }
-    }
-
     private fun base(s: Screen): Screen = (s as? Screen.Games)?.copy(menu = null) ?: s
 
     /** The game list (and its selection) the open Game Settings came from and is drawn over. */

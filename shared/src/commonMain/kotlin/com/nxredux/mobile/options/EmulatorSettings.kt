@@ -50,7 +50,11 @@ object EmulatorSettings {
         gpuDriverCrashNote: String? = null, autoVulkan: Boolean = false, mali: Boolean = false, adreno: Boolean = false,
     ): EmulatorPage {
         val tableDefaults = table?.options.orEmpty().associate { it.key to it.defaultValue }
-        val resolved = resolve(tag, descriptor, tableDefaults + defaults, console, if (forGame) game else null)
+        val frontendDefaults = FrontendOptions.defaults(tag)
+        val resolved = CoreConfig.resolve(
+            frontendDefaults + tableDefaults + defaults, console, if (forGame) game else null,
+            forced = descriptor.lockedOptions, hidden = descriptor.hiddenValues,
+        )
         val software = resolved.values[NdsRenderer.RENDER_MODE] == NdsRenderer.SOFTWARE
         val consoleRows = ConsoleSettings.tableFor(tag, screen, displayMax, biosFiles, gpuDrivers, autoVulkan, mali, wiiuWide = wiiuWide, adreno = adreno).filter { it.key !in resolved.locked && (descriptor.rewind || it.key !in SpeedOptions.REWIND_KEYS) && (secondScreen || it.key != BottomScreenOptions.KEY) }
             .shownFor(resolved.values)
@@ -75,16 +79,6 @@ object EmulatorSettings {
             ButtonMap.fromFiles(null, console, tag).keeping(ButtonMap.locked(tag)),
         )
     }
-
-    /**
-     * The value of the app row [key] for a game of [tag] as its Game Settings page shows it: the [game] file when there is
-     * one, else the [console] file, else the row's default. App rows are not in a core's table, so none is needed.
-     */
-    fun value(tag: String, descriptor: CoreDescriptor, defaults: Map<String, String>, console: ConfigFile?, game: ConfigFile?, key: String): String? =
-        resolve(tag, descriptor, defaults, console, game).values[key]
-
-    private fun resolve(tag: String, descriptor: CoreDescriptor, defaults: Map<String, String>, console: ConfigFile?, game: ConfigFile?) =
-        CoreConfig.resolve(FrontendOptions.defaults(tag) + defaults, console, game, forced = descriptor.lockedOptions, hidden = descriptor.hiddenValues)
 
     /**
      * The Button Mapping rows as [values] label them: a Wii controller or New 3DS controls picked outright; Auto, which
