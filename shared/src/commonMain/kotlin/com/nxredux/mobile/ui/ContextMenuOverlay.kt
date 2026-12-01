@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -75,6 +78,8 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
                 // Column-major, the options menu breaking between groups ([menuColumnBreak]), a submenu in half; only the
                 // column holding the selection lights a row.
                 val first = if (sub != null) menuColumnRows(rows.size, columns) else menuColumnBreak(menu.items)
+                // Outside the focus key below, so a column the selection leaves stays scrolled where it was.
+                val states = remember(sub?.title, first) { List(2) { LazyListState() } }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MENU_COLUMN_GAP)) {
                     listOf(rows.take(first), rows.drop(first)).forEachIndexed { c, column ->
                         val offset = c * first
@@ -84,7 +89,7 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
                         val local = (selected - offset).takeIf { it in part.indices } ?: -1
                         // keyed on focus: NxPillGlide would glide to/from -1 through visible rows; a fresh list puts the pill in place (none when unfocused).
                         key(local >= 0) {
-                            MenuList(part, local, rowHeight, cap, Modifier.weight(1f), { onSelect(offset + it) }, onOpen)
+                            MenuList(part, local, rowHeight, cap, Modifier.weight(1f), { onSelect(offset + it) }, onOpen, states[c])
                         }
                     }
                 }
@@ -99,10 +104,13 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
  * view clear of it.
  */
 @Composable
-private fun MenuList(rows: List<NxRow>, selected: Int, rowHeight: Dp, cap: Dp, modifier: Modifier, onSelect: (Int) -> Unit, onOpen: () -> Unit) {
+private fun MenuList(
+    rows: List<NxRow>, selected: Int, rowHeight: Dp, cap: Dp, modifier: Modifier, onSelect: (Int) -> Unit, onOpen: () -> Unit,
+    listState: LazyListState = rememberLazyListState(),
+) {
     val content = nxListContentHeight(rows, rowHeight)
     NxList(
-        rows, selected, onSelect = onSelect, onOpen = { onOpen() }, modifier = modifier.height(minOf(content, cap)),
+        rows, selected, onSelect = onSelect, onOpen = { onOpen() }, modifier = modifier.height(minOf(content, cap)), listState = listState,
         rowHeightOverride = rowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText(), scrollFade = content > cap,
     )
 }

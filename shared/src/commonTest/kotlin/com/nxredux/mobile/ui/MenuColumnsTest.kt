@@ -5,6 +5,7 @@ import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.nxMenuModalOverhead
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class MenuColumnsTest {
     @Test fun columnsRule() {
@@ -121,15 +122,22 @@ class MenuColumnsTest {
         assertEquals(125f, nxMenuModalOverhead(21.dp).value, 0.001f)
     }
 
-    @Test fun aShortScreenCapsAMenuListAtEightRows() {
-        val available = (360.dp - nxMenuModalOverhead(21.dp)).value.toInt()   // px at density 1
-        assertEquals(8 * 28, menuListCapPx(available, rowPx = 28))
+    @Test fun aShortScreenGivesTheListWhatIsLeft() {
+        val available = (360.dp - nxMenuModalOverhead(21.dp)).value.toInt()   // px at density 1: 235
+        assertEquals(235, menuListCapPx(available, rowPx = 28))
+        assertTrue(8 * 28 <= menuListCapPx(available, rowPx = 28))   // eight plain rows keep their own height
     }
 
     @Test fun aTallScreenFitsTheWorstRealColumn() {
         val available = (600.dp - nxMenuModalOverhead(21.dp)).value.toInt()
         val worst = 28f * menuColumnHeight(rows = 8, names = 3)   // 300.5
-        assert(menuListCapPx(available, rowPx = 28) >= worst)
+        assertTrue(menuListCapPx(available, rowPx = 28) >= worst)
+    }
+
+    @Test fun theWorstColumnFitsOnceTheScreenLeavesItsHeight() {
+        val worst = kotlin.math.ceil(28f * menuColumnHeight(rows = 8, names = 3)).toInt()   // 301 px
+        assertEquals(worst, menuListCapPx(worst, rowPx = 28))
+        assertEquals(worst - 1, menuListCapPx(worst - 1, rowPx = 28))   // a px short: it scrolls by that px
     }
 
     @Test fun hugeTextOnAShortScreenNeverCapsBelowEightRows() {

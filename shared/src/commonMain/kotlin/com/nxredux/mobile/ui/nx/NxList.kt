@@ -167,13 +167,15 @@ internal fun NxList(
         val sidePad = endPadOverride ?: (maxWidth * NX_LIST_END_SHARE)
         val pillPad = pillPaddingOverride ?: nxListInset()
         val density = LocalDensity.current
-        // Whole rows the box shows, a px of float error forgiven: a band list's px rows fit it exactly ([nxListFit]).
-        val identity = remember(rows) { nxPillListIdentity(rows) }
-        val glide = rememberNxPillGlide(identity, selectedIndex, rows.size, nxWholeRows(maxHeight, rowHeight, pxSlack = 1f / density.density))
         val pitch = with(density) { rowHeight.roundToPx() }
+        val headed = rememberNxHeadedLayout(rows, rowHeight)
+        // Whole rows the box shows, a px of float error forgiven: a band list's px rows fit it exactly ([nxListFit]).
+        // With names, the rows whose line ends inside it.
+        val identity = remember(rows) { nxPillListIdentity(rows) }
+        val shown = headed?.let { h -> maxOf(1, h.rowTops.count { it + pitch <= constraints.maxHeight }) } ?: nxWholeRows(maxHeight, rowHeight, pxSlack = 1f / density.density)
+        val glide = rememberNxPillGlide(identity, selectedIndex, rows.size, shown)
         val highlight = if (greyPill) colors.main.copy(alpha = NX_GREY_PILL_ALPHA) else nxHighlight()   // role: a list's grey selection pill
         // A word list ([wordInk]) draws no pill: the selected row's ink alone marks it.
-        val headed = rememberNxHeadedLayout(rows, rowHeight)
         if (scrollFade) {
             // Each item's own height (a named row's takes its name), so a jump to a row off screen lands it whole.
             val sizeOf: ((Int) -> Int)? = headed?.let { h -> { i -> h.itemTops[i + 1] - h.itemTops[i] } }
@@ -330,11 +332,17 @@ internal fun rememberNxHeadedLayout(rows: List<NxRow>, rowHeight: Dp): NxHeadedL
     }
 }
 
-/** The height [rows] take in an [NxList] of [rowHeight] rows, their [NxRow.header] names included. */
+/**
+ * The px [count] rows of [rowPx] take, their names ([headed]) included: the rows' own rounded px, as the lazy list lays
+ * them out, so a list sized to it holds them exactly instead of scrolling by the rounding.
+ */
+internal fun nxListContentPx(count: Int, rowPx: Int, headed: NxHeadedLayout?): Int = headed?.height ?: (rowPx * count)
+
+/** The height [rows] take in an [NxList] of [rowHeight] rows, their [NxRow.header] names included ([nxListContentPx]). */
 @Composable
 internal fun nxListContentHeight(rows: List<NxRow>, rowHeight: Dp): Dp {
-    val headed = rememberNxHeadedLayout(rows, rowHeight) ?: return rowHeight * rows.size
-    return with(LocalDensity.current) { headed.height.toDp() }
+    val headed = rememberNxHeadedLayout(rows, rowHeight)
+    return with(LocalDensity.current) { nxListContentPx(rows.size, rowHeight.roundToPx(), headed).toDp() }
 }
 
 /** A [NxRowTag]'s fill alpha, lit or not. */

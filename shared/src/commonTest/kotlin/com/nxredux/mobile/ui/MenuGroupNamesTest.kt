@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.ui.nx.nxHeadedLayout
+import com.nxredux.mobile.ui.nx.nxListContentPx
 import com.nxredux.mobile.ui.nx.nxPillRowTop
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -46,8 +47,11 @@ class MenuGroupNamesTest {
         assertEquals(76f, layout.pillRowTop(1.5f, firstIndex = 0, firstOffset = 0))   // halfway from 48 to 104
         // Scrolled to item 2 plus 10 px: its row is 28 px down the viewport less the 10 px.
         assertEquals(18f, layout.pillRowTop(2f, firstIndex = 2, firstOffset = 10))
-        // Beyond the ends the pill keeps a row's pitch (a wrap enters from one row off).
-        assertEquals(-8f, layout.pillRowTop(-1f, firstIndex = 0, firstOffset = 0))
+        // A wrap enters from one row off: before the first item a whole row above the list, clear of its name, then
+        // gliding down onto the first row.
+        assertEquals(-28f, layout.pillRowTop(-1f, firstIndex = 0, firstOffset = 0))
+        assertEquals(-4f, layout.pillRowTop(-0.5f, firstIndex = 0, firstOffset = 0))   // halfway from -28 to 20
+        assertEquals(-56f, layout.pillRowTop(-2f, firstIndex = 0, firstOffset = 0))
         assertEquals(160f, layout.pillRowTop(4f, firstIndex = 0, firstOffset = 0))
     }
 
@@ -57,5 +61,12 @@ class MenuGroupNamesTest {
             assertEquals(nxPillRowTop(p, 1, 7, 28), layout.pillRowTop(p, 1, 7))
         }
         assertEquals(140, layout.height)
+    }
+
+    @Test fun a_lists_content_is_its_rows_rounded_px() {
+        // 73.5 px rows lay out at 74 each: eight take 592 px, not 588.
+        assertEquals(8 * 74, nxListContentPx(8, rowPx = 74, headed = null))
+        val layout = nxHeadedLayout(listOf(true, false, true, false), rowPx = 28, namePx = 20, gapPx = 8)
+        assertEquals(160, nxListContentPx(4, rowPx = 28, headed = layout))
     }
 }

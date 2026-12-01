@@ -58,8 +58,8 @@ internal fun nxPillRowTop(position: Float, firstIndex: Int, firstOffset: Int, pi
 
 /**
  * Where the items of a list with [NxRow.header] names sit, in px from the list's top: [itemTops] (one per item, then
- * the list's [height]) and the [rowTops] of the rows under the names, so the pill finds its row though rows are no
- * longer evenly spaced.
+ * the list's [height]) and the [rowTops] of the rows under the names. A name shifts every row below it, so the pill
+ * finds its row here rather than at its index times the pitch.
  */
 internal class NxHeadedLayout(val itemTops: IntArray, val rowTops: IntArray, val rowPx: Int, val namePx: Int) {
     val height: Int get() = itemTops.last()
@@ -69,13 +69,16 @@ internal class NxHeadedLayout(val itemTops: IntArray, val rowTops: IntArray, val
 
     /**
      * The top of (possibly fractional) row [position] in the list scrolled to [firstIndex] + [firstOffset]: between two
-     * rows in proportion, so a glide crosses a name; past either end a row's pitch on, as a wrap enters from one row off.
+     * rows in proportion, so a glide crosses a name. Past either end a row's pitch beyond the list itself (above the
+     * first item's name, below the last row), so a wrap entering from one row off starts wholly outside the list.
      */
     fun pillRowTop(position: Float, firstIndex: Int, firstOffset: Int): Float {
         val last = rowTops.size - 1
+        val above = itemTops[0] - rowPx.toFloat()
         val y = when {
             last < 0 -> position * rowPx
-            position <= 0f -> rowTops[0] + position * rowPx
+            position <= -1f -> above + (position + 1) * rowPx
+            position < 0f -> above + (rowTops[0] - above) * (position + 1)
             position >= last -> rowTops[last] + (position - last) * rowPx
             else -> {
                 val i = position.toInt()
