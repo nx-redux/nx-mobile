@@ -71,11 +71,13 @@ class GameListTopStatsTest {
         assertEquals(listOf(genre), gameListHeaderLine(listOf(count, genre), achievements = false))   // a genre, no release
     }
 
-    // The kind picked has nothing for the game (no set, signed out, no stored details): the other kind, else nothing.
-    @Test fun a_kind_with_nothing_gives_way_to_the_other() {
+    // The kind picked has nothing for the game (no set, signed out, no stored details): the other kind, else the
+    // stand-in genre tag, so a game's line is never empty and the title never moves.
+    @Test fun a_kind_with_nothing_gives_way_to_the_other_then_the_game_tag() {
         assertEquals(listOf(genre, release), gameListHeaderLine(listOf(genre, release), achievements = true))
         assertEquals(listOf(count, goal), gameListHeaderLine(listOf(count, goal), achievements = false))
-        for (achievements in listOf(true, false)) assertEquals(emptyList(), gameListHeaderLine(emptyList(), achievements))
+        for (achievements in listOf(true, false))
+            assertEquals(listOf(InfoLine(InfoKind.GENRE, NO_GENRE)), gameListHeaderLine(emptyList(), achievements))
     }
 
     // One line under the title for every list, signed in or not: the header's height never follows the game.
@@ -91,14 +93,16 @@ class GameListTopStatsTest {
         assertEquals(44f, gameListHeaderHeight(HomeFrame(0f, 0f, true)))
     }
 
-    // The title over the selected game's line: the block centred in the header; alone (no line to draw), on the
-    // icons' centre line, the header's height (so the list) the same either way.
+    // The title over the selected game's line: the block centred in the header, a game's line never empty; alone (no
+    // game selected: an empty list, a search with no match), on the icons' centre line, the header's height (so the
+    // list) the same either way.
     @Test fun a_title_alone_sits_on_the_icons_centre() {
         // Text scale 1: a 44 dp header, a 35.5 dp block (the title and one line) of 18 dp boxes.
         fun top(facts: List<InfoLine>) = gameListTitleTop(facts, height = 44f, block = 35.5f, lineH = 18f, iconsH = 44f)
         assertEquals(4.25f, top(listOf(time)))
         assertEquals(4.25f, top(listOf(genre, release)))
-        assertEquals(13f, top(emptyList()))   // no line: the 18 dp box centred on the 44 dp icons
+        assertEquals(4.25f, top(gameListHeaderLine(emptyList(), achievements = true)))   // an unscraped game: its tag
+        assertEquals(13f, top(emptyList()))   // no game: the 18 dp box centred on the 44 dp icons
         // A huge font: a box taller than the icons never goes above the block's top.
         assertEquals(4f, gameListTitleTop(emptyList(), height = 150f, block = 142f, lineH = 54f, iconsH = 44f))
     }

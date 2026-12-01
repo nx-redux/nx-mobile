@@ -316,6 +316,7 @@ class GridTilesTest {
             assertEquals(listOf(InfoKind.TIME), header(0), "always=$always")
             assertEquals(details, header(1), "always=$always")   // never played: its details either way, it has no set
             assertEquals(listOf(InfoKind.TIME), header(2), "always=$always")
+            assertEquals(listOf(InfoKind.GENRE), header(3), "always=$always")   // nothing known: the stand-in tag
         }
         for (i in games.indices) assertEquals(emptyList(), tile(i, topStats = true), "game $i")
         assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME), tile(0, topStats = false))
@@ -348,5 +349,10 @@ class GridTilesTest {
         assertEquals(listOf("Platform", "1991 · Sega"), line(set, achievements = false))
         // Signed out (no progress read) with Achievements picked: the details.
         assertEquals(listOf("Platform", "1991 · Sega"), line(emptyMap(), achievements = true))
+        // Unscraped, never played, no set: the stand-in genre tag alone.
+        for (achievements in listOf(true, false)) {
+            val bare = gameListHeaderLine(gameInfoApart(emptyMap(), now, game.game, GameMeta(emptyMap(), always = !achievements, shown = true)), achievements)
+            assertEquals(listOf(InfoLine(InfoKind.GENRE, NO_GENRE)), bare)
+        }
     }
 }

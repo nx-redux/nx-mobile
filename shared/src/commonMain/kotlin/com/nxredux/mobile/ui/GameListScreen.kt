@@ -538,7 +538,7 @@ internal fun gameListTitleIcons(
  * A game list's two-line header ([gameListTopStats]), as the main menu's (Consoles' name over its count, [GridTitleLines]):
  * the title in Home's strip type on the first line, the selected game's [facts] on one line under it ([HomeFactsLine]),
  * the block centred in the header as [homeStatsHeader] centres it, short of the [titleIcons] at the right. Its height is
- * the same whatever is selected, so the list never moves. A game with no line to show: the title alone, on the icons'
+ * the same whatever is selected, so the list never moves. No game selected (no line to show): the title alone, on the icons'
  * centre line ([gameListTitleTop]), moved at layout, so a step recomposes only the line that changes and the place.
  */
 @Composable
@@ -647,20 +647,21 @@ internal fun gameListHeaderHeight(f: HomeFrame): Float =
  * A game list header's one line under the title, of the selected game's [facts] (its stats and its details, both kinds
  * whatever Layouts → Game info says: [gameInfoApart]). A played game: its play time. Any other: the kind Game info
  * picks ([achievements]: the count with its next goal; else the genre with "<year> · <publisher>"), the other kind
- * where the picked one has nothing for the game (no set, signed out, no stored details), else nothing.
+ * where the picked one has nothing for the game (no set, signed out, no stored details), else the stand-in genre tag
+ * ([NO_GENRE]), so a game's line is never empty and the title keeps its place.
  */
 internal fun gameListHeaderLine(facts: List<InfoLine>, achievements: Boolean): List<InfoLine> {
     val time = facts.filter { it.kind == InfoKind.TIME }
     if (time.isNotEmpty()) return time
     val ra = facts.filter { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.NEXT }
     val details = facts.filter { it.kind == InfoKind.GENRE || it.kind == InfoKind.RELEASE }
-    return if (achievements) ra.ifEmpty { details } else details.ifEmpty { ra }
+    return (if (achievements) ra.ifEmpty { details } else details.ifEmpty { ra }).ifEmpty { listOf(InfoLine(InfoKind.GENRE, NO_GENRE)) }
 }
 
 /**
  * The title's line box top, dp from the top of a game list's two-line header ([gameListTopStats]), [height] tall: the
  * [block] (the title and its [lineH] line) centred in the header, unless the line under the title draws nothing
- * ([facts] empty): the title is then alone, its box centred on the icons' row ([iconsH], the header's top), never higher
+ * ([facts] empty: no game selected, as a game always has a line, [gameListHeaderLine]): the title is then alone, its box centred on the icons' row ([iconsH], the header's top), never higher
  * than the block's top (a huge font). The header's height never changes with it, so the list stays put; only the
  * title moves.
  */

@@ -856,7 +856,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             // A horizontal Carousel both its stats and its details, each in its own place ([gameListInfo]).
             info = { gameListInfo(style, orientation, listInfo, now, current()?.game, meta()) },
             // The header's one line picks from both kinds, so Game info's choice falls back to the other kind.
-            headerInfo = { gameListHeaderLine(gameInfoApart(listInfo, now, current()?.game, meta()), achievements = !metaAlways) },
+            headerInfo = { current()?.game?.let { g -> gameListHeaderLine(gameInfoApart(listInfo, now, g, meta()), achievements = !metaAlways) }.orEmpty() },
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, tileInfo = remember(s.entries, listInfo, now) { entryTileInfo(s.entries, listInfo, now) }, layoutKey = s.source,
             artBox = artLayout.list.boxed,
             backdropArt = artLayout.backdrop,
