@@ -151,15 +151,17 @@ internal fun minimalNameSize(bandHeightDp: Float, textScale: Float): Float {
  * The outline ladder: an outlined name's opacity at [d] px (centre to centre) from the selected name's line, [reach] px
  * being D toward the band's edge the name is moving to ([minimalLadderReach]: the stats row's bottom above, the tab row's
  * top below, plus half a row). [MINIMAL_OUTLINE_CEILING] next to the line, falling as (1 − t)^[exponent]
- * ([minimalLadderExponent]) to 0 at D and past it. The band's edge mask ([MINIMAL_EDGE_MASK]) is the hard stop, so
+ * ([minimalLadderExponent]) to [MINIMAL_OUTLINE_FLOOR] at D and past it: a thin outline on black is lost well before 0,
+ * so the last names before an edge keep enough to be read. The band's edge mask ([MINIMAL_EDGE_MASK]) is the stop, so
  * nothing draws under either row.
  */
 private const val MINIMAL_OUTLINE_CEILING = .5f   // role: Minimal distance ladder
+private const val MINIMAL_OUTLINE_FLOOR = .14f
 
 internal fun minimalOutlineAlpha(d: Float, reach: Float, exponent: Float): Float {
     if (reach <= 0f) return 0f
     val t = (abs(d) / reach).coerceIn(0f, 1f)
-    return MINIMAL_OUTLINE_CEILING * (1f - t).pow(exponent)
+    return MINIMAL_OUTLINE_FLOOR + (MINIMAL_OUTLINE_CEILING - MINIMAL_OUTLINE_FLOOR) * (1f - t).pow(exponent)
 }
 
 /**
