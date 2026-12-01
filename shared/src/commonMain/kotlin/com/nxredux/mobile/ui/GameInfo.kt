@@ -196,16 +196,11 @@ internal fun rowTileInfo(rows: List<MainRow>, gameInfo: Map<String, GameInfo>, n
     { i -> gameInfoFor(gameInfo, now, rows.getOrNull(i).game(), full = false) }
 
 /**
- * A game list Grid's per-tile info: entry index to that game's tile info, as [rowTileInfo], then its details from the
- * stored facts ([meta], as Layouts → Extra info lets the menus show them, whatever Game info says: [gameTileLines]). Read lazily
- * per tile, where its caption shows.
+ * A game list Grid's per-tile info: entry index to that game's count-only stats (the achievement count, the time), as
+ * [rowTileInfo]; a tile carries no details. Read lazily per tile, where its caption shows.
  */
-internal fun entryTileInfo(entries: List<Listed>, gameInfo: Map<String, GameInfo>, now: Long, meta: GameMeta = GameMeta.NONE): (Int) -> List<InfoLine> =
-    { i ->
-        val game = entries.getOrNull(i)?.game
-        // The details have their own rows: Layouts → Game info does not trade them for the achievements here.
-        gameTileLines(gameInfoFor(gameInfo, now, game, full = false), if (!meta.shown) emptyList() else gameInfoFor(gameInfo, now, game, full = true, meta.copy(always = true)))
-    }
+internal fun entryTileInfo(entries: List<Listed>, gameInfo: Map<String, GameInfo>, now: Long): (Int) -> List<InfoLine> =
+    { i -> gameInfoFor(gameInfo, now, entries.getOrNull(i)?.game, full = false) }
 
 /**
  * [game]'s full info where its details have a place of their own (a game list's horizontal Carousel: the time and
@@ -221,15 +216,9 @@ internal fun gameInfoApart(gameInfo: Map<String, GameInfo>, now: Long, game: Gam
 
 /**
  * A game list's selected [game]'s info in [style] and [orientation]: where its stats and details have places of their
- * own (a Grid: the line under the title and the selected tile, [gridTileInfo]) both, whatever Layouts → Game info
+ * own (a Grid: the header's line, [gameListHeaderLine]) both, whatever Layouts → Game info
  * says ([gameInfoApart]); elsewhere (including Carousel) as Game info says ([gameInfoFor]).
  */
 internal fun gameListInfo(style: MenuStyle, orientation: MenuOrientation, gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta): List<InfoLine> =
     if (style == MenuStyle.GRID) gameInfoApart(gameInfo, now, game, meta)
     else gameInfoFor(gameInfo, now, game, full = true, meta)
-
-/**
- * A game list Grid tile's lines: its count-only [stats] (the time, the achievement count), then the details of its
- * [full] info (the genre, "<year> · <publisher>": what a Carousel puts under its name, [carouselGameLines]).
- */
-internal fun gameTileLines(stats: List<InfoLine>, full: List<InfoLine>): List<InfoLine> = stats + carouselGameLines(full).underTitle

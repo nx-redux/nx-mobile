@@ -257,34 +257,17 @@ class GridTilesTest {
         assertEquals(emptyList(), byEntry(-1))
     }
 
-    // A game list Grid's tile: its count-only stats, then its details (the ones a Carousel puts under its name).
-    @Test fun aGridTileHasItsStatsThenItsDetails() {
-        val time = InfoLine(InfoKind.TIME, "Today")
-        val ach = InfoLine(InfoKind.ACHIEVEMENTS, "3 of 35")
-        val genre = InfoLine(InfoKind.GENRE, "Platform")
-        val release = InfoLine(InfoKind.RELEASE, "1991 · Sega")
-        assertEquals(listOf(ach, time), gameTileLines(listOf(ach, time), listOf(ach, InfoLine(InfoKind.NEXT, "Next: X"), time)))   // stats only
-        assertEquals(listOf(genre, release), gameTileLines(emptyList(), listOf(genre, release)))                                   // details only
-        assertEquals(listOf(time, genre, release), gameTileLines(listOf(time), listOf(time, genre, release)))                     // both
-        assertEquals(emptyList(), gameTileLines(emptyList(), emptyList()))                                                         // none
-        assertEquals(listOf(time), gameTileLines(listOf(time), listOf(time, InfoLine(InfoKind.GENRE, NO_GENRE))))                  // the genre's stand-in is no detail
-    }
-
-    // The details read from the stored facts, lazily per tile, only while the menus show them (Extra info: [GameMeta.shown]).
-    @Test fun aGridTilesDetailsFollowTheStoredFacts() {
+    // A game list Grid's tile carries no details: its count-only stats whatever is stored or Game info says.
+    @Test fun aGridTileHasNoDetails() {
         val zelda = listed("Zelda")
-        val kirby = listed("Kirby")
         val now = 10 * 86_400_000L
-        val info = mapOf(zelda.game.path to GameInfo(now, null, null))
-        val stored = mapOf(zelda.game.path to StoredGameInfo(null, "Adventure", "1986", "Nintendo", null, null, 0L))
-        val tiles = entryTileInfo(listOf(zelda, kirby), info, now, GameMeta(stored, always = false, shown = true))
-        assertEquals(listOf(InfoKind.TIME, InfoKind.GENRE, InfoKind.RELEASE), tiles(0).map { it.kind })
-        assertEquals(emptyList(), tiles(1))                                                  // no stats, no facts: the stand-in alone
-        assertEquals(listOf(InfoKind.TIME), entryTileInfo(listOf(zelda), info, now, GameMeta.NONE)(0).map { it.kind })   // Extra info off
+        val info = mapOf(zelda.game.path to GameInfo(now, null, RaProgress(3, 35, next = "Next one")))
+        assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME), entryTileInfo(listOf(zelda), info, now)(0).map { it.kind })
+        assertEquals(emptyList(), entryTileInfo(listOf(zelda), emptyMap(), now)(0))   // Extra info off
     }
 
     // Layouts → Game info preferring achievements: where the details have their own place (a horizontal Carousel's
-    // caption, a Grid tile's rows) they show for a game with achievements too; the achievements keep theirs.
+    // caption) they show for a game with achievements too; the achievements keep theirs.
     @Test fun gameInfoDoesNotHideDetailsThatHaveTheirOwnPlace() {
         val zelda = listed("Zelda")
         val now = 10 * 86_400_000L
@@ -297,20 +280,18 @@ class GridTilesTest {
             val split = com.nxredux.mobile.ui.nx.carouselGameLines(apart)
             assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME), split.picture.map { it.kind })
             assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE), split.underTitle.map { it.kind })
-            assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME, InfoKind.GENRE, InfoKind.RELEASE), entryTileInfo(listOf(zelda), info, now, meta)(0).map { it.kind }, "always=$always")
         }
         // Every other place keeps the setting: achievements preferred, no facts; details preferred, no achievements.
         assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME), gameInfoFor(info, now, zelda.game, full = true, GameMeta(stored, always = false, shown = true)).map { it.kind })
         assertEquals(listOf(InfoKind.TIME, InfoKind.GENRE, InfoKind.RELEASE), gameInfoFor(info, now, zelda.game, full = true, GameMeta(stored, always = true, shown = true)).map { it.kind })
         // Extra info off: nothing.
         assertEquals(emptyList(), gameInfoApart(emptyMap(), now, zelda.game, GameMeta.NONE))
-        assertEquals(emptyList(), entryTileInfo(listOf(zelda), emptyMap(), now, GameMeta.NONE)(0))
     }
 
-    // A game list Grid with the info line under its title ([gameListTopStats]): the details in the selected tile,
-    // whatever Layouts → Game info says, the line the header's own ([gameListHeaderLine]); without that line, the tile
-    // has its count-only stats then its details.
-    @Test fun aGridsDetailsGoInTheTileAndItsStatsInTheHeader() {
+    // A game list Grid with the info line under its title ([gameListTopStats]): the stats and details in the header's
+    // line ([gameListHeaderLine]), the tile the name alone. Without that line (Page title Off) the stats show nowhere
+    // else, so the tile keeps its count-only stats line; never the details.
+    @Test fun aGridTileShowsItsNameAndOnlyWithoutTheHeaderItsStats() {
         val statsOnly = listed("Kirby")
         val detailsOnly = listed("Zelda")
         val both = listed("Sonic")
@@ -326,32 +307,23 @@ class GridTilesTest {
             both.game.path to StoredGameInfo(null, "Platform", "1991", "Sega", null, null, 0L),
         )
         val details = listOf(InfoKind.GENRE, InfoKind.RELEASE)
+        val tileInfo = entryTileInfo(games, info, now)
+        fun tile(i: Int, topStats: Boolean) = gridTileInfo(topStats, tileInfo)(i).map { it.kind }
         for (always in listOf(false, true)) {
             val meta = GameMeta(stored, always = always, shown = true)
-            val tileInfo = entryTileInfo(games, info, now, meta)
             fun header(i: Int) =
                 gameListHeaderLine(gameListInfo(MenuStyle.GRID, MenuOrientation.HORIZONTAL, info, now, games[i].game, meta), achievements = !always).map { it.kind }
-            fun tile(i: Int, topStats: Boolean) = gridTileInfo(topStats, tileInfo)(i).map { it.kind }
-            // The line shown: the played games' time in the header, the tile the details only.
             assertEquals(listOf(InfoKind.TIME), header(0), "always=$always")
-            assertEquals(emptyList(), tile(0, true), "always=$always")
             assertEquals(details, header(1), "always=$always")   // never played: its details either way, it has no set
-            assertEquals(details, tile(1, true), "always=$always")
             assertEquals(listOf(InfoKind.TIME), header(2), "always=$always")
-            assertEquals(details, tile(2, true), "always=$always")
-            assertEquals(emptyList(), header(3), "always=$always")
-            assertEquals(emptyList(), tile(3, true), "always=$always")
-            // No stats line (Page title hidden): the tile's count-only stats then its details.
-            assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME), tile(0, false), "always=$always")
-            assertEquals(details, tile(1, false), "always=$always")
-            assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME) + details, tile(2, false), "always=$always")
-            assertEquals(emptyList(), tile(3, false), "always=$always")
         }
-        // Extra info off: nothing in either place.
-        for (topStats in listOf(false, true)) {
-            assertEquals(emptyList(), gridTileInfo(topStats, entryTileInfo(games, emptyMap(), now, GameMeta.NONE))(2))
-            assertEquals(emptyList(), gameListHeaderLine(gameListInfo(MenuStyle.GRID, MenuOrientation.HORIZONTAL, emptyMap(), now, both.game, GameMeta.NONE), achievements = topStats))
-        }
+        for (i in games.indices) assertEquals(emptyList(), tile(i, topStats = true), "game $i")
+        assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME), tile(0, topStats = false))
+        assertEquals(emptyList(), tile(1, topStats = false))
+        assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME), tile(2, topStats = false))
+        assertEquals(emptyList(), tile(3, topStats = false))
+        // Extra info off: nothing in the tile.
+        for (topStats in listOf(false, true)) assertEquals(emptyList(), gridTileInfo(topStats, entryTileInfo(games, emptyMap(), now))(2))
         // Every non-Grid style follows Layouts → Game info (both horizontal and vertical Carousel included).
         val meta = GameMeta(stored, always = true, shown = true)
         for (style in listOf(MenuStyle.CAROUSEL, MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.BACKDROP)) {

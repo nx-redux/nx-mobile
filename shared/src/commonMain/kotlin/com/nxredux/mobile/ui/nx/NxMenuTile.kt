@@ -60,17 +60,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.EaseOut
 import com.nxredux.mobile.ui.GridTile
-import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
-import com.nxredux.mobile.ui.NO_GENRE
-import com.nxredux.mobile.ui.firstGenre
 import com.nxredux.mobile.ui.artLess
 import com.nxredux.mobile.ui.TileFit
 import com.nxredux.mobile.ui.tileArt
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.abs
-import kotlin.math.floor
 
 internal const val NX_TILE_CORNER = 14f      // a menu tile's corner radius, dp
 internal const val NX_TILE_RING = 3f         // the room kept around a tile for a selected game's ring, dp
@@ -101,33 +97,6 @@ internal fun gameFadeAlpha(fromBottom: Float, solid: Float, reach: Float): Float
 
 /** A Grid tile's stats: its info segments on one row (the count, the time; a tile has no next goal), none without any. */
 internal fun tileStatRows(lines: List<InfoLine>): List<List<InfoLine>> = listOf(lines).filter { it.isNotEmpty() }
-
-/**
- * How many of a game list Grid tile's [details] rows ([rowH] dp each) it holds: whole rows while the caption's top room,
- * its name ([nameH] dp: its two lines), the rows, its [statRows] stats line and the bottom padding fit the tile ([tileH]
- * dp); the last rows are left out first, never out of the tile.
- */
-internal fun gridTileDetailRows(tileH: Float, nameH: Float, rowH: Float, statRows: Int, details: Int): Int {
-    if (rowH <= 0f) return 0
-    val room = tileH - TILE_TOP_ROOM - nameH - statRows * rowH - CAPTION_BOTTOM
-    return floor(room / rowH + 1e-4f).toInt().coerceIn(0, details)
-}
-
-/**
- * A game list Grid tile's rows over its name, top to bottom, from its [lines]: its stats line ([carouselGameLines]'
- * picture half), then its genre right over the name. The release is left off, and nothing goes under the name, so the
- * name sits at the bottom of the shade, where an unlit tile's is. The stats line always shows; the genre only where a
- * whole row is left ([gridTileDetailRows]: [tileH], [nameH], [rowH] in dp). The genre's stand-in ([NO_GENRE]) is no genre.
- */
-internal fun gridTileRows(lines: List<InfoLine>, tileH: Float, nameH: Float, rowH: Float): List<List<InfoLine>> {
-    val split = carouselGameLines(lines)
-    val stats = listOf(split.picture).filter { it.isNotEmpty() }
-    val genre = split.underTitle.filter { it.kind == InfoKind.GENRE && it.text != NO_GENRE }.take(1).map { listOf(it) }
-    return stats + genre.take(gridTileDetailRows(tileH, nameH, rowH, statRows = stats.size, details = genre.size))
-}
-
-/** The room a Grid tile's caption keeps over its name, dp (as the caption's side padding). */
-private const val TILE_TOP_ROOM = 10f
 
 /** The shade's solid height, dp: the caption title's bottom over the tile's, the bottom padding and the [infoLineDp] info line. */
 internal fun gameFadeSolid(infoLineDp: Float): Float = CAPTION_BOTTOM + infoLineDp
@@ -319,13 +288,8 @@ private fun GameTile(
         val named = !statsOnly && GameTileLayer.TITLE !in layers   // the caption carries the name unless the centred title does
         // Stats only: the info on one row ([tileStatRows]).
         val tileStats = if (statsOnly && caption && lit) tileStatRows(info()) else emptyList()
-        // A game list Grid's tile ([gameFade], not stats only): its rows over its name ([gridTileRows]).
-        val density = LocalDensity.current
-        val gridRows = if (gameFade && !statsOnly && !homeCaption && caption) {
-            val rowDp = with(density) { (statsSize * LINE_HEIGHT).toDp().value }
-            val nameDp = with(density) { (titleSize * LINE_HEIGHT).toDp().value } * 2
-            gridTileRows(info(), maxHeight.value, nameDp, rowDp)
-        } else null
+        // A game list Grid's tile ([gameFade], not stats only): its stats line, if any, over its name ([tileStatRows]).
+        val gridRows = if (gameFade && !statsOnly && !homeCaption && caption) tileStatRows(info()) else null
         for (layer in layers) when (layer) {
             GameTileLayer.PICTURE -> if (icon != null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Image(
@@ -381,7 +345,7 @@ private fun GameTile(
                     .background(Brush.verticalGradient(listOf(colors.background.copy(alpha = 0f), colors.background.copy(alpha = 0.85f)))),   // role: a caption fade's stops
             )
             GameTileLayer.CAPTION -> {
-                // The lines under the name: their grey, or on an unselected Grid tile ([drained]) a step under its name.
+                // The info lines' grey, or on an unselected Grid tile ([drained]) a step under its name.
                 // Unselected, ink at [DRAIN_SUB_ALPHA], easing to the hint grey with the picture ([litness]), as the name does.
                 val sub = if (!drained) colors.hint else lerp(colors.listText.copy(alpha = DRAIN_SUB_ALPHA), colors.hint, litness())   // role: an unselected Grid tile's under-name lines
                 // An unselected Grid tile's name in ink at [DRAIN_NAME_ALPHA], easing to the accent with its picture ([litness]).
@@ -419,9 +383,9 @@ private fun GameTile(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = CAPTION_BOTTOM.dp),
                     verticalArrangement = Arrangement.spacedBy(if (homeCaption) 2.dp else 0.dp),
                 ) {
-                    // A Grid tile's rows over its name, so the name keeps the bottom of the shade.
+                    // A Grid tile's stats over its name, so the name keeps the bottom of the shade.
                     for (row in gridRows.orEmpty()) {
-                        val text = infoText(firstGenre(row), sub, icon = minOf(14.dp, rowDp))   // one genre: the row is not fitted
+                        val text = infoText(row, sub, icon = minOf(14.dp, rowDp))
                         TileText(text.text, sub, statsSize, maxLines = 1, align = TextAlign.Start, inlineContent = text.inlineContent, lineHeight = LINE_HEIGHT)
                     }
                     if (named) {
@@ -439,13 +403,10 @@ private fun GameTile(
                     if (homeCaption) for (row in homeRows) {
                         val text = infoText(row, sub, icon = minOf(12.dp, lineDp))
                         TileText(text.text, sub, statsSp, maxLines = 1, align = TextAlign.Start, inlineContent = text.inlineContent, lineHeight = statsLine)
-                    } else if (info.isNotEmpty()) {
-                        val text = if (gameFade) infoText(info, sub, icon = minOf(14.dp, rowDp)) else infoText
-                        TileText(
-                            text.text, sub, if (gameFade) statsSize else INFO_SP, maxLines = 1, align = TextAlign.Start,
-                            inlineContent = text.inlineContent, lineHeight = LINE_HEIGHT,
-                        )
-                    }
+                    } else if (info.isNotEmpty()) TileText(
+                        infoText.text, sub, INFO_SP, maxLines = 1, align = TextAlign.Start,
+                        inlineContent = infoText.inlineContent, lineHeight = LINE_HEIGHT,
+                    )
                     for (row in tileStats) {
                         val text = infoText(row, sub, icon = minOf(14.dp, rowDp))
                         TileText(text.text, sub, statsSize, maxLines = 1, align = TextAlign.Start, inlineContent = text.inlineContent, lineHeight = LINE_HEIGHT)

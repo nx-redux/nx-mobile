@@ -5,9 +5,6 @@ import com.nxredux.mobile.ui.nx.GameTileLayer.EDGE
 import com.nxredux.mobile.ui.nx.GameTileLayer.FADE
 import com.nxredux.mobile.ui.nx.GameTileLayer.PICTURE
 import com.nxredux.mobile.ui.nx.GameTileLayer.TITLE
-import com.nxredux.mobile.ui.InfoKind
-import com.nxredux.mobile.ui.InfoLine
-import com.nxredux.mobile.ui.NO_GENRE
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -94,39 +91,5 @@ class GameTileLayersTest {
         assertEquals(listOf(PICTURE, EDGE), gameTileLayers(picture = true, lit = false, caption = false, homeCaption = false, artLess = true))
         // Real art: the caption only when lit.
         assertEquals(listOf(PICTURE, EDGE), gameTileLayers(picture = true, lit = false, caption = true, homeCaption = true, artLess = false))
-    }
-
-    // A game list Grid's tile: whole detail rows while the name (its two lines), the rows, the stats line and the
-    // padding fit the tile; never past it.
-    @Test fun aGridTileHoldsTheDetailRowsThatFit() {
-        // 10 top + 32 name + 13 a row + 8 bottom.
-        assertEquals(2, gridTileDetailRows(tileH = 200f, nameH = 32f, rowH = 13f, statRows = 1, details = 2))
-        assertEquals(2, gridTileDetailRows(tileH = 10f + 32f + 3 * 13f + 8f, nameH = 32f, rowH = 13f, statRows = 1, details = 2))
-        assertEquals(1, gridTileDetailRows(tileH = 10f + 32f + 3 * 13f + 7f, nameH = 32f, rowH = 13f, statRows = 1, details = 2))
-        assertEquals(2, gridTileDetailRows(tileH = 10f + 32f + 2 * 13f + 8f, nameH = 32f, rowH = 13f, statRows = 0, details = 5))
-        assertEquals(0, gridTileDetailRows(tileH = 60f, nameH = 32f, rowH = 13f, statRows = 1, details = 2))   // a small tile: none
-        assertEquals(0, gridTileDetailRows(tileH = 200f, nameH = 32f, rowH = 13f, statRows = 1, details = 0))
-    }
-
-    // A game list Grid's selected tile: its rows sit over the name, the genre right over it, so the name stays at the
-    // bottom of the shade where an unlit tile's is; the release is not drawn on a tile.
-    @Test fun aGridTilesRowsSitOverItsNameWithoutTheRelease() {
-        val time = InfoLine(InfoKind.TIME, "1h 5m")
-        val ach = InfoLine(InfoKind.ACHIEVEMENTS, "3/35")
-        val genre = InfoLine(InfoKind.GENRE, "Platform")
-        val release = InfoLine(InfoKind.RELEASE, "1994 · Capcom")
-        fun rows(lines: List<InfoLine>, tileH: Float = 200f) = gridTileRows(lines, tileH, nameH = 32f, rowH = 13f)
-        assertEquals(listOf(listOf(genre)), rows(listOf(genre, release)))                              // details only: the genre
-        assertEquals(listOf(listOf(ach, time), listOf(genre)), rows(listOf(ach, time, genre, release)))  // the stats, then the genre
-        assertEquals(listOf(listOf(time)), rows(listOf(time)))                                          // stats only
-        assertEquals(emptyList(), rows(listOf(release)))                                                // the release alone: just the name
-        assertEquals(emptyList(), rows(listOf(InfoLine(InfoKind.GENRE, NO_GENRE), release)))            // the genre's stand-in is no genre
-        assertEquals(listOf(listOf(time)), rows(listOf(time, InfoLine(InfoKind.GENRE, NO_GENRE))))
-        assertEquals(emptyList(), rows(emptyList()))
-        // 10 top + 32 name + 13 a row + 8 bottom: the stats line keeps its row, the genre only where a whole row is left.
-        assertEquals(listOf(listOf(time), listOf(genre)), rows(listOf(time, genre), tileH = 10f + 32f + 2 * 13f + 8f))
-        assertEquals(listOf(listOf(time)), rows(listOf(time, genre), tileH = 10f + 32f + 2 * 13f + 7f))
-        assertEquals(listOf(listOf(genre)), rows(listOf(genre), tileH = 10f + 32f + 13f + 8f))
-        assertEquals(emptyList(), rows(listOf(genre), tileH = 60f))                                     // a small tile: just the name
     }
 }

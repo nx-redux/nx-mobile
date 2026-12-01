@@ -853,12 +853,11 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             onLongPress = { state.openContextMenu(it) }, modifier = swipe,
             showTag = s.source == ListSource.Hidden || s.source is ListSource.Search || s.source == ListSource.AllGames,   // a search, and every game, mix consoles
             emptyText = if (s.source is ListSource.Search || s.source is ListSource.Filtered) "No results" else null,
-            // A Grid and a horizontal Carousel both its stats and its details, each in its own place ([gameListInfo]); a
-            // Grid's selected tile the details ([gridTileInfo]).
+            // A horizontal Carousel both its stats and its details, each in its own place ([gameListInfo]).
             info = { gameListInfo(style, orientation, listInfo, now, current()?.game, meta()) },
             // The header's one line picks from both kinds, so Game info's choice falls back to the other kind.
             headerInfo = { gameListHeaderLine(gameInfoApart(listInfo, now, current()?.game, meta()), achievements = !metaAlways) },
-            style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, tileInfo = remember(s.entries, listInfo, now, metaAlways, extraInfo) { { i -> entryTileInfo(s.entries, listInfo, now, meta())(i) } }, layoutKey = s.source,
+            style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, tileInfo = remember(s.entries, listInfo, now) { entryTileInfo(s.entries, listInfo, now) }, layoutKey = s.source,
             artBox = artLayout.list.boxed,
             backdropArt = artLayout.backdrop,
             // The Games tab's Search icon is START's there: the global search.

@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.ui.nx.HomeFactsLine
-import com.nxredux.mobile.ui.nx.carouselGameLines
 import com.nxredux.mobile.ui.nx.HOME_GRID_HEADER_PAD
 import com.nxredux.mobile.ui.nx.homeStripPitch
 import com.nxredux.mobile.ui.nx.homeStripLineH
@@ -370,7 +369,7 @@ internal fun GameListFrame(
                 val top = topIconsRoom(chrome.listTitle, anyIcons)
                 if (top.pad > 0.dp && style != MenuStyle.LIST) Spacer(Modifier.height(top.pad))
                 val titleRoom = top.titleRoom
-                // A Grid, Carousel or Backdrop body in the scaffold's slot: no info band (a Grid's game info is in its tile, a
+                // A Grid, Carousel or Backdrop body in the scaffold's slot: no info band (a Grid's game info is in its header or tile, a
                 // row's under its centre item), so it runs from the title down to the hint bar, or with Button hints hidden
                 // down to the bottom: nothing goes in the bar's row, so no room is kept for it. The scaffold draws no list
                 // here, so its index is unused.
@@ -714,8 +713,12 @@ internal fun gamesTabTitle(entries: List<Listed>, index: Int): String {
 }
 
 /**
- * A game list Grid's per-tile info, read lazily per tile as [tileInfo] ([entryTileInfo]): with the line under the title
- * shown ([topStats]) a tile's details alone (the genre, the release), else its stats line and details as they are.
+ * A game list Grid's per-tile info, read lazily per tile as [tileInfo] ([entryTileInfo]): none with the line under the
+ * title shown ([topStats]), which carries the stats, so the tile shows its name alone; without it the stats would show
+ * nowhere else (the info in the hint bar's row is a List's, [gameListInfoInRow]), so the tile keeps them.
  */
 internal fun gridTileInfo(topStats: Boolean, tileInfo: (Int) -> List<InfoLine>): (Int) -> List<InfoLine> =
-    if (topStats) { i -> carouselGameLines(tileInfo(i)).underTitle } else tileInfo
+    if (topStats) NoGridTileInfo else tileInfo
+
+/** A Grid tile with nothing under its name. */
+private val NoGridTileInfo: (Int) -> List<InfoLine> = { emptyList() }
