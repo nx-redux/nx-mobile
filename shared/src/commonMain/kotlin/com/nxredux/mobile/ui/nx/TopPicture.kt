@@ -109,7 +109,7 @@ internal fun TopPicture(entry: Listed, image: ShelfImage, modifier: Modifier, on
                 model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                 onSuccess = onShotSize?.let { report -> { state -> report(state.painter.intrinsicSize) } },
             )
-            is ShelfImage.Box -> {
+            is ShelfImage.Box -> if (blurDraws) {
                 // One load drawn twice: the fitted box's decode, enlarged to cover under the blur (which hides the
                 // enlargement), so the box is decoded once at its fitted size instead of twice at two sizes.
                 val sizer = rememberConstraintsSizeResolver()
@@ -121,6 +121,11 @@ internal fun TopPicture(entry: Listed, image: ShelfImage, modifier: Modifier, on
                 Image(painter, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(TOP_BLUR))
                 Box(Modifier.fillMaxSize().background(BOX_DIM))
                 Image(painter, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().then(sizer))
+            } else {
+                // No blur to hide an enlargement: the cover layer is its own decode at the cover size, drawn sharp.
+                AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(BOX_DIM))
+                AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
             ShelfImage.Placeholder -> {
                 val icon = rememberAppIcon(entry.appId)

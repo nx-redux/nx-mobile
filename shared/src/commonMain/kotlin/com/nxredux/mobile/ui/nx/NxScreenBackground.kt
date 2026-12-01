@@ -139,9 +139,8 @@ fun NxScreenBackground(
         val sizable = constraints.hasBoundedWidth && constraints.hasBoundedHeight && screenW > 0 && screenH > 0
         // Decoded to cover the area, never at a file's full size when that is larger: every fit in [backdropFit] draws
         // it at most at the cover scale, so the draw never enlarges a decode that was shrunk, but for a [decodeShare]
-        // under 1, enlarged by its inverse on purpose. Only the area changing
-        // (a rotation, a fold, a resized window) keeps the picture shown while the new size loads; another game's
-        // picture never stands in for this one.
+        // under 1, enlarged by its inverse on purpose. Only the area changing (a rotation, a fold, a resized window)
+        // keeps the picture shown while the new size loads; another game's picture never stands in for this one.
         val requested = remember { RequestedUrl() }
         val sized = remember(shownUrl, shownRequest, sizable, screenW, screenH, decodeShare, context) {
             if (shownUrl == null || shownRequest != null || !sizable) null

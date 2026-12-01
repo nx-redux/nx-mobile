@@ -12,6 +12,8 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.cancel
 
 class AppIconsTest {
     /** Counts icon loads, each waiting for [gate]; no app has an icon (an ImageBitmap needs Android's Bitmap, absent from unit tests). */
@@ -139,5 +141,27 @@ class AppIconsTest {
         assertNull(icons.cached("a/A")); assertNull(icons.cached("a/A", mono = true))
         icons.load("a/A"); icons.load("a/A", mono = true)
         assertEquals(listOf("a/A", "mono a/A", "a/A", "mono a/A"), launcher.asked)
+    }
+
+    // The holder leaves the memory signal's set with its scope (the screen that built it gone), so the set never keeps
+    // a finished session's launcher and icons; a newer session's holder under the same name stays.
+    @Test fun theHolderLeavesWithItsScope() = runTest {
+        val holders = PictureHolderSet()
+        val oldLauncher = IconLauncher()
+        val oldScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Job())
+        val old = AppIcons(oldLauncher, oldScope, holders)
+        old.load("a/A")
+        val newLauncher = IconLauncher()
+        val new = AppIcons(newLauncher, backgroundScope, holders)
+        new.load("b/B")
+        oldScope.cancel()
+        holders.releaseAll()
+        new.load("b/B")
+        assertEquals(listOf("b/B", "b/B"), newLauncher.asked)        // the newer holder was still released
+        val other = PictureHolderSet()
+        val gone = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Job())
+        AppIcons(IconLauncher(), gone, other).load("c/C")
+        gone.cancel()
+        assertTrue(!other.release(APP_ICONS_HOLDER))                   // nothing left under its name
     }
 }

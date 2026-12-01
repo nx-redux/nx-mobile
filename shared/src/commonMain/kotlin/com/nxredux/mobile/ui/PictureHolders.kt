@@ -32,6 +32,14 @@ class PictureHolderSet {
         }
     }
 
+    /** Removes [name]'s entry only while it is still [release] (a newer holder under that name stays). */
+    fun unregister(name: String, release: () -> Unit) {
+        while (true) {
+            val now = holders.load()
+            if (now[name] !== release || holders.compareAndSet(now, now - name)) return
+        }
+    }
+
     /**
      * Calls the holder registered as [name] alone, for a release while the menu shows: the other holders may keep
      * pictures on screen. False when none is registered by that name.

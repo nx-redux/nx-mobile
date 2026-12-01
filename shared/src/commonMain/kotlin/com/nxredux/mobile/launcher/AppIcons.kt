@@ -7,6 +7,7 @@ import com.nxredux.mobile.ui.PictureHolderSet
 import com.nxredux.mobile.ui.PictureHolders
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 
 /** About a hundred drawer silhouettes, or a few dozen colour icons: more than any page shows at once. */
@@ -20,8 +21,11 @@ internal const val APP_ICONS_HOLDER = "app-icons"
  * of loading it on every composition. The full-colour icon and the [mono] one (its [AppLauncher.silhouette]) are kept
  * apart. A missing one (null) is kept too; its tile draws the generic app glyph. Loads run in [scope], so tiles asking
  * at once share one, and one finishes for the cache when its tile leaves. Up to [maxBytes] of icons stay, the one
- * drawn longest ago going first, so the app drawer reopens drawn; the system's memory signal ([holders]) empties them,
- * and a tile asking again loads its icon in place. [retain] drops uninstalled apps' icons. Main thread only.
+ * asked for longest ago going first, so the app drawer reopens drawn; the system's memory signal ([holders]) empties
+ * them, and a tile asking again loads its icon in place. [retain] drops uninstalled apps' icons. Main thread only.
+ *
+ * The holder is in [holders] for as long as [scope] lives and leaves with it: the set is process-wide and the launcher
+ * holds its screen, so a screen the system ends must not stay reachable through it.
  */
 class AppIcons(
     private val launcher: AppLauncher,
@@ -31,11 +35,17 @@ class AppIcons(
 ) {
     private data class Key(val id: String, val mono: Boolean)
 
-    /** In use order, the least recent first. */
+    /** In the order asked for, the least recent first. */
     private val loaded = LinkedHashMap<Key, ImageBitmap?>()
     private val loading = HashMap<Key, Deferred<ImageBitmap?>>()
     private var bytes = 0L
-    private var registered = false
+    private val releaser: () -> Unit = { release() }
+
+    init {
+        holders.register(APP_ICONS_HOLDER, releaser)
+        val job = scope.coroutineContext[Job]
+        job?.invokeOnCompletion { holders.unregister(APP_ICONS_HOLDER, releaser) }
+    }
 
     /** [id]'s icon if it has loaded already (a tile's first frame); null before then, or when it has none. */
     fun cached(id: String, mono: Boolean = false): ImageBitmap? = touch(Key(id, mono))
@@ -77,7 +87,6 @@ class AppIcons(
     }
 
     private fun keep(key: Key, icon: ImageBitmap?) {
-        if (!registered) { holders.register(APP_ICONS_HOLDER, ::release); registered = true }
         drop(key)
         loaded[key] = icon
         bytes += bytesOf(icon)

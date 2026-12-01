@@ -71,6 +71,28 @@ class PictureMemoryTest {
         assertTrue(!called)
     }
 
+    // A holder leaving takes only its own entry: a newer holder registered under its name stays.
+    @Test fun unregistering_an_old_holder_keeps_the_newer_one_under_its_name() {
+        val set = PictureHolderSet()
+        val released = mutableListOf<String>()
+        val old: () -> Unit = { released += "old" }
+        set.register("a", old)
+        set.register("a") { released += "new" }
+        set.unregister("a", old)
+        set.releaseAll()
+        assertEquals(listOf("new"), released)
+    }
+
+    @Test fun a_holder_unregisters_its_own_entry() {
+        val set = PictureHolderSet()
+        var called = false
+        val own: () -> Unit = { called = true }
+        set.register("a", own)
+        set.unregister("a", own)
+        set.releaseAll()
+        assertTrue(!called)
+    }
+
     @Test fun a_holder_that_throws_does_not_stop_the_others_and_is_reported() {
         val set = PictureHolderSet()
         val released = mutableListOf<String>()

@@ -31,6 +31,7 @@ import com.nxredux.mobile.ui.ABSTRACT_H
 import com.nxredux.mobile.ui.ABSTRACT_SCHEME
 import com.nxredux.mobile.ui.ABSTRACT_W
 import com.nxredux.mobile.ui.AbstractPlan
+import com.nxredux.mobile.ui.Hsla
 import com.nxredux.mobile.ui.ICON_SHADOW_ALPHA
 import com.nxredux.mobile.ui.PICK_A_GAME_ART_KEY
 import com.nxredux.mobile.ui.abstractAccentOf
@@ -43,6 +44,11 @@ import com.nxredux.mobile.ui.abstractSeed
 import com.nxredux.mobile.ui.abstractSeedOf
 import com.nxredux.mobile.ui.iconPalette
 import com.nxredux.mobile.ui.iconPlacement
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okio.FileSystem
@@ -62,6 +68,14 @@ private const val RENDER_SCALE = 2
 private val renderLocks = Array(16) { Mutex() }
 
 private fun renderLockOf(file: File): Mutex = renderLocks[Math.floorMod(file.path.hashCode(), renderLocks.size)]
+
+/**
+ * Where a picture first asked for small is drawn at full size and kept, after the small one is shown: off the request,
+ * so the tile is not held up, and one at a time, so a grid of new pictures (back from a game, the cache emptied) never
+ * holds more than one full-size bitmap at once.
+ */
+private val keepScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+private val keepGate = Mutex()
 
 /**
  * The cached pictures' encoding: JPEG at the scraper's default quality ([com.nxredux.mobile.scraper.ArtCap]), as they
@@ -110,9 +124,9 @@ private fun renderSize() = (ABSTRACT_W * RENDER_SCALE).toInt() to (ABSTRACT_H * 
 /**
  * [file]'s picture for the request: read from disk once drawn, so the loader decodes it at the size asked as a
  * hardware bitmap like any picture. Missing, a request that takes the full render ([abstractRenderSize] null) draws it
- * by [draw] at full size (one at a time per file, through a temp file), keeps it and reads it back; the drawn copy goes
- * at once, so no software copy stays held. A smaller request draws only at its own size and keeps nothing on disk: a
- * tile never builds the full-size picture to shrink it. [draw] takes the size to draw at.
+ * by [draw] at full size, keeps it and reads it back; a smaller request is drawn at its own size and shown at once
+ * (never a full-size bitmap shrunk for a tile), and the full-size file is drawn and kept behind it ([keepScope]), so
+ * the drawing happens once per picture and later requests only decode. [draw] takes the size to draw at.
  */
 private suspend fun cachedArt(file: File, options: Options, draw: (w: Int, h: Int) -> Bitmap): FetchResult {
     if (file.isFile) return fileResult(file)
@@ -120,9 +134,23 @@ private suspend fun cachedArt(file: File, options: Options, draw: (w: Int, h: In
     val m = DecodeUtils.computeSizeMultiplier(
         w, h, options.size.width.pxOrElse { w }, options.size.height.pxOrElse { h }, options.scale, options.maxBitmapSize,
     )
-    abstractRenderSize(w, h, m)?.let { (sw, sh) -> return smallResult(draw(sw, sh), options) }
+    val small = abstractRenderSize(w, h, m)
+    if (small == null) { keepArt(file, w, h, draw); return fileResult(file) }
+    val result = smallResult(draw(small.first, small.second), options)
+    keepScope.launch {
+        // A file that cannot be kept now is drawn again by the next request that misses it.
+        try { keepGate.withLock { keepArt(file, w, h, draw) } } catch (e: Exception) { if (e is CancellationException) throw e }
+    }
+    return result
+}
+
+/**
+ * [file] drawn by [draw] at [w] × [h] and kept, once (one at a time per file, through a temp file); the drawn bitmap
+ * goes as soon as it is encoded.
+ */
+private suspend fun keepArt(file: File, w: Int, h: Int, draw: (w: Int, h: Int) -> Bitmap) {
     renderLockOf(file).withLock {
-        if (file.isFile) return@withLock   // another request drew it while this one waited
+        if (file.isFile) return   // another request drew it while this one waited
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, "${file.name}.tmp")
         val bmp = draw(w, h)
@@ -131,7 +159,6 @@ private suspend fun cachedArt(file: File, options: Options, draw: (w: Int, h: In
             if (!tmp.renameTo(file)) error("abstract art: could not keep $file")
         } catch (e: Throwable) { tmp.delete(); throw e } finally { bmp.recycle() }
     }
-    return fileResult(file)
 }
 
 /** A picture drawn at a request's own size, as a hardware bitmap when the request allows one (nothing reads its pixels). */
@@ -183,7 +210,8 @@ private class AppArtFetcher(private val options: Options, private val appId: Str
         val prefix = (if (icon) "app-" else "appbg-") + "${hex(seed)}-${hex(abstractSeed(appId))}-"
         val file = File(context.cacheDir, "abstract/$prefix$version-${w}x$h.$ART_EXT")
         return try {
-            cachedArt(file, options) { dw, dh -> renderAppArt(seed, drawable, dw, dh, withIcon = icon) }.also {
+            val palette by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { appPalette(drawable) }   // read once, for the shown and the kept picture
+            cachedArt(file, options) { dw, dh -> renderAppArt(seed, drawable, palette, dw, dh, withIcon = icon) }.also {
                 file.parentFile?.listFiles { f -> f.name.startsWith(prefix) && f.name != file.name }?.forEach { it.delete() }
             }
         } catch (e: Exception) {
@@ -222,15 +250,20 @@ private fun appIcon(context: Context, appId: String): Drawable {
 private fun drawableBitmap(icon: Drawable, w: Int, h: Int): Bitmap =
     Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { icon.setBounds(0, 0, w, h); icon.draw(Canvas(it)) }
 
-/**
- * The seed's plan in [icon]'s palette (the plain one when it has no opaque pixel), the icon centred with a soft shadow;
- * [withIcon] false: the palette's plan alone.
- */
-private fun renderAppArt(seed: Int, icon: Drawable, w: Int, h: Int, withIcon: Boolean = true): Bitmap {
+/** [icon]'s palette ([iconPalette]) from its [PALETTE_PX] render; null when it has no opaque pixel. */
+private fun appPalette(icon: Drawable): List<Hsla>? {
     val small = drawableBitmap(icon, PALETTE_PX, PALETTE_PX)
     val pixels = IntArray(PALETTE_PX * PALETTE_PX).also { small.getPixels(it, 0, PALETTE_PX, 0, 0, PALETTE_PX, PALETTE_PX) }
     small.recycle()
-    val bmp = renderAbstract(abstractPlan(seed, w.toDouble(), h.toDouble(), iconPalette(pixels)))
+    return iconPalette(pixels)
+}
+
+/**
+ * The seed's plan in [icon]'s [palette] (the plain one when null), the icon centred with a soft shadow; [withIcon]
+ * false: the palette's plan alone.
+ */
+private fun renderAppArt(seed: Int, icon: Drawable, palette: List<Hsla>?, w: Int, h: Int, withIcon: Boolean = true): Bitmap {
+    val bmp = renderAbstract(abstractPlan(seed, w.toDouble(), h.toDouble(), palette))
     if (!withIcon) return bmp
     val iw = icon.intrinsicWidth.takeIf { it > 0 } ?: 1
     val ih = icon.intrinsicHeight.takeIf { it > 0 } ?: 1
