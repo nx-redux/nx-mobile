@@ -283,7 +283,7 @@ fun SettingsStatusLines(lines: List<String>, modifier: Modifier = Modifier) {
  * Text size, letter spacing −0.01 em, on a 1.2 line box with the word centred in it, so each word is one pitch.
  */
 @Composable
-private fun settingsWordStyle(base: TextUnit = SETTINGS_SECTION_SIZE): TextStyle {
+internal fun settingsWordStyle(base: TextUnit = SETTINGS_SECTION_SIZE): TextStyle {
     val size = base.pinned() * nxTextScale()
     val pitch = size * SETTINGS_SECTION_LINE
     return TextStyle(
