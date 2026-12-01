@@ -164,4 +164,16 @@ class PicturesDrawnTest {
         assertEquals(PictureRelease.PADS, pictureRelease(menu(list), menu(list, consoleArt = ConsoleArt.BACKGROUND)))
         assertTrue(pictureRelease(menu(list, consoleArt = ConsoleArt.BACKGROUND), menu(list)) == PictureRelease.ALL)
     }
+
+    // App icons are not in the image cache: losing them alone clears nothing there, and beside the controllers only the pads go.
+    @Test fun losing_only_app_icons_releases_nothing_from_the_image_cache() {
+        val toolsGrid = mapOf(MenuCategory.TOOLS to MenuStyle.GRID)
+        val toolsList = mapOf(MenuCategory.TOOLS to MenuStyle.LIST)
+        assertEquals(PictureRelease.NONE, pictureRelease(menu(toolsGrid), menu(toolsList)))
+        val withPads = toolsGrid + (MenuCategory.CONSOLES to MenuStyle.LIST)
+        val without = toolsList + (MenuCategory.CONSOLES to MenuStyle.GRID)
+        assertEquals(PictureRelease.PADS, pictureRelease(menu(withPads), menu(without)))
+        // Home Grid to Minimal drops its cards too (TILE_ART): the cache goes.
+        assertEquals(PictureRelease.ALL, pictureRelease(menu(mapOf(MenuCategory.HOME to MenuStyle.GRID)), menu(mapOf(MenuCategory.HOME to MenuStyle.MINIMAL))))
+    }
 }

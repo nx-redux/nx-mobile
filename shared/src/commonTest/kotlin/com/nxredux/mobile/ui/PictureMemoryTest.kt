@@ -35,6 +35,24 @@ class PictureMemoryTest {
         assertEquals(setOf("a", "b"), released.toSet())
     }
 
+    // A layout switch lets go of one holder; the others (pictures still on screen) keep theirs.
+    @Test fun release_calls_only_the_named_holder() {
+        val set = PictureHolderSet()
+        val released = mutableListOf<String>()
+        set.register("a") { released += "a" }
+        set.register("b") { released += "b" }
+        assertTrue(set.release("a"))
+        assertEquals(listOf("a"), released)
+    }
+
+    @Test fun releasing_a_name_never_registered_does_nothing() {
+        val set = PictureHolderSet()
+        var called = false
+        set.register("a") { called = true }
+        assertTrue(!set.release("b"))
+        assertTrue(!called)
+    }
+
     @Test fun registering_a_name_again_replaces_its_holder() {
         val set = PictureHolderSet()
         val released = mutableListOf<String>()

@@ -90,17 +90,17 @@ internal enum class PictureRelease {
     NONE,
     /** The controllers alone: the only kind whose pictures can be told apart in the cache. */
     PADS,
-    /** Every picture holder: what is still on screen stays drawn by its painter. */
+    /** The image loader's whole memory cache: what is still on screen stays drawn by its painter. */
     ALL,
 }
 
 /**
  * What to release when the layouts go from drawing [before] to [after] ([menuPictures]): nothing while every tab still
  * draws every kind it drew (the cache's own eviction is enough), the controllers when they are all a tab stopped
- * drawing, else everything held.
+ * drawing, else the image cache. App icons are not in that cache, so losing them releases nothing there.
  */
 internal fun pictureRelease(before: Map<MenuCategory, Set<PictureKind>>, after: Map<MenuCategory, Set<PictureKind>>): PictureRelease {
-    val lost = before.flatMap { (category, kinds) -> kinds - after[category].orEmpty() }.toSet()
+    val lost = before.flatMap { (category, kinds) -> kinds - after[category].orEmpty() }.toSet() - PictureKind.APP_ICON
     return when {
         lost.isEmpty() -> PictureRelease.NONE
         lost == setOf(PictureKind.CONTROLLER) -> PictureRelease.PADS

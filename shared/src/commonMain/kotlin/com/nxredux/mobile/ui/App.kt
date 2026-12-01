@@ -320,8 +320,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
 private fun ReleaseUndrawnPictures(state: AppState) {
     val screen by state.screen.collectAsState()
     val art by state.artLayout.collectAsState()
-    val dual by state.dualMenu.collectAsState()
-    val drawn = remember(screen, art, dual) { state.picturesDrawn() }
+    val drawn = remember(screen, art) { state.picturesDrawn() }
     val settled = remember { arrayOf(drawn) }   // what the last settled layouts drew; a switch undone before it settles releases nothing
     val loader = SingletonImageLoader.get(LocalPlatformContext.current)
     LaunchedEffect(drawn) {
@@ -331,7 +330,8 @@ private fun ReleaseUndrawnPictures(state: AppState) {
         when (release) {
             PictureRelease.NONE -> Unit
             PictureRelease.PADS -> releasePads(loader)
-            PictureRelease.ALL -> PictureHolders.releaseAll()
+            // The image cache alone: every holder is emptied only once the menu is hidden ([PictureHolderSet.onTrim]).
+            PictureRelease.ALL -> PictureHolders.release(IMAGE_LOADER_HOLDER)
         }
     }
 }
