@@ -18,11 +18,12 @@ class CaptionRowsTest {
         assertEquals(listOf(CaptionInfoRow(listOf(count, next))), fitCaptionRows(listOf(listOf(count, next)), listOf(328f), 328f, 5))
     }
 
-    @Test fun aTooLongTrophyRowPutsTheNextGoalOnItsOwnTwoLines() {
-        val rows = listOf(listOf(time), listOf(count, next))
+    // A narrow caption: the count, its next goal right under it, then the play time.
+    @Test fun aTooLongTrophyRowPutsTheNextGoalOnItsOwnTwoLinesAboveTheTime() {
+        val rows = statRows(listOf(count, next, time))
         assertEquals(
-            listOf(CaptionInfoRow(listOf(time)), CaptionInfoRow(listOf(count)), CaptionInfoRow(listOf(next), CAPTION_NEXT_LINES)),
-            fitCaptionRows(rows, listOf(120f, 500f), 328f, 5),
+            listOf(CaptionInfoRow(listOf(count)), CaptionInfoRow(listOf(next), CAPTION_NEXT_LINES), CaptionInfoRow(listOf(time))),
+            fitCaptionRows(rows, listOf(500f, 120f), 328f, 5),
         )
     }
 

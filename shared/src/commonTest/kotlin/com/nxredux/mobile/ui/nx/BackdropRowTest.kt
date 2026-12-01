@@ -167,36 +167,37 @@ class BackdropRowTest {
         }
     }
 
-    // A vertical stack's narrow caption: the time, the trophy count and the next goal each on a row of its own.
-    @Test fun a_vertical_stacks_caption_gives_the_time_a_row_and_the_count_with_the_next_goal_one() {
+    // A vertical stack's narrow caption: the trophy count with the next goal on a row, then the time on its own.
+    @Test fun a_vertical_stacks_caption_gives_the_count_with_the_next_goal_a_row_then_the_time_one() {
         val time = InfoLine(InfoKind.TIME, "Today 10m 14s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 12"); val next = InfoLine(InfoKind.NEXT, "Next: Seven Lucky Paddles")
-        assertEquals(listOf(listOf(time), listOf(ach, next)), stackCaptionRows(listOf(time, ach, next)))
+        assertEquals(listOf(listOf(ach, next), listOf(time)), stackCaptionRows(listOf(ach, next, time)))
         assertEquals(listOf(listOf(time)), stackCaptionRows(listOf(time)))
         assertEquals(emptyList(), stackCaptionRows(emptyList()))
     }
 
-    // A Grid tile has no next goal and little room: its time and count share one row.
+    // A Grid tile has no next goal and little room: its count and time share one row, in the info's order.
     @Test fun aGridTileKeepsOneStatRow() {
         val time = InfoLine(InfoKind.TIME, "Today 18s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 27")
-        assertEquals(listOf(listOf(time, ach)), tileStatRows(listOf(time, ach)))
+        assertEquals(listOf(listOf(ach, time)), tileStatRows(listOf(ach, time)))
         assertEquals(listOf(listOf(time)), tileStatRows(listOf(time)))
         assertEquals(emptyList(), tileStatRows(emptyList()))
     }
 
-    @Test fun statRowsPutTheTimeAloneAndTheCountWithTheNextGoal() {
+    @Test fun statRowsPutTheCountWithTheNextGoalThenTheTimeAlone() {
         val time = InfoLine(InfoKind.TIME, "Today 18s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 27"); val next = InfoLine(InfoKind.NEXT, "Next: Midway")
-        assertEquals(listOf(listOf(time), listOf(ach, next)), statRows(listOf(time, ach, next)))
+        assertEquals(listOf(listOf(ach, next), listOf(time)), statRows(listOf(ach, next, time)))
+        assertEquals(listOf(listOf(ach, next), listOf(time)), statRows(listOf(time, ach, next)))
         assertEquals(listOf(listOf(time)), statRows(listOf(time)))
         assertEquals(listOf(listOf(ach, next)), statRows(listOf(ach, next)))
         assertEquals(emptyList(), statRows(emptyList()))
     }
 
-    // Two rows: the time, then the trophies with the next goal.
-    @Test fun captionRowsAreTheTimeAndTheAchievementsThenTheNextGoal() {
+    // Two rows: the trophies with the next goal, then the time.
+    @Test fun captionRowsAreTheAchievementsWithTheNextGoalThenTheTime() {
         val time = InfoLine(InfoKind.TIME, "Today 1m 31s")
         val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35")
         val next = InfoLine(InfoKind.NEXT, "Next: That Was Easy")
-        assertEquals(listOf(listOf(time), listOf(ach, next)), backdropCaptionRows(listOf(time, ach, next)))
+        assertEquals(listOf(listOf(ach, next), listOf(time)), backdropCaptionRows(listOf(ach, next, time)))
         assertEquals(listOf(listOf(ach, next)), backdropCaptionRows(listOf(ach, next)))   // no time
         assertEquals(listOf(listOf(next)), backdropCaptionRows(listOf(next)))             // the next goal alone
         assertEquals(listOf(listOf(time)), backdropCaptionRows(listOf(time)))             // no achievements

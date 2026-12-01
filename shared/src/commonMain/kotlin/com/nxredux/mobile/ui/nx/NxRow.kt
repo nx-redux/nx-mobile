@@ -123,7 +123,7 @@ internal fun Modifier.shownItemTaps(i: Int, taps: ItemTaps, hasLongPress: Boolea
 
 /**
  * A row's caption, centred under the selected item: [captionTitle] (up to [nameLines] lines) and its info rows
- * ([carouselCaptionRows]: the time and the achievements, then the next goal, one row each, a row without data left out;
+ * ([carouselCaptionRows]: the achievements with the next goal, then the time, one row each, a row without data left out;
  * [stackRows], a game list's Carousel: one line a row as the vertical stack's, [rowGap] apart and under the name),
  * [below] dp under the selected item's top ([selTop]: its height and the gap). Fitted, then measured as drawn so the row
  * is placed right on the first frame ([GlideCaptionHeight] glides [glide] to it); too long for the width, "Next: <name>"

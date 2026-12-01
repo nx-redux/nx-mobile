@@ -174,7 +174,7 @@ internal const val STACK_INFO_SHARE = 0.8f
 internal val STACK_CAPTION_GAP = 3.dp
 
 /**
- * A vertical stack's caption info rows: the play time on a row, the trophy count with the next goal on the next
+ * A vertical stack's caption info rows: the trophy count with the next goal on a row, the play time on the next
  * ([statRows]), any other segment on a row of its own. The column beside the stack is narrow, so the time and the count
  * together would cut the count short. A game list's horizontal Carousel uses them too ([carouselCaptionRows]).
  */
@@ -189,7 +189,7 @@ internal fun stackCaptionRows(lines: List<InfoLine>): List<List<InfoLine>> {
  * the caption gap after the stack) or right-aligned (RIGHT, the mirror: it ends the gap before the stack, so it hugs the
  * stack rather than the screen edge), the block vertically centred on the selected item ([StackGeometry.centreY]). The
  * name ([title], [nameSp] SemiBold, up to three balanced lines, then an ellipsis), then
- * the time, then the trophy count with "Next: <name>", a row each, at [STACK_INFO_SHARE] of the name's size in grey
+ * the trophy count with "Next: <name>", then the time, a row each, at [STACK_INFO_SHARE] of the name's size in grey
  * ([stackCaptionRows] via [CaptionInfoRows]: a
  * row without data is left out; a next goal too long takes up to two lines, the block growing round its centre), 3 dp
  * apart. [shadow]: Backdrop's text shadow (over a picture).

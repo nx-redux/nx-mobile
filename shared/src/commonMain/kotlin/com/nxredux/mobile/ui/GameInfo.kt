@@ -58,23 +58,27 @@ internal const val TIME_SEPARATOR = " "
 data class InfoLine(val kind: InfoKind, val text: String)
 
 /**
- * The selected game's info segments, each left out without data: "<when> <duration>" (either alone), "n of m", then
- * "Next: <title>"; shown joined by [INFO_SEPARATOR], e.g. "Today 1m 31s · 0 of 35 · Next: That Was Easy".
+ * The selected game's info segments, each left out without data: "n of m", "Next: <title>", then "<when> <duration>"
+ * (either alone); shown joined by [INFO_SEPARATOR], e.g. "0 of 35 · Next: That Was Easy · Today 1m 31s". Every place
+ * that shows a game's stats reads the achievements first, the play time after them.
  * [full] false (a grid tile): the achievement count without the next goal. Where [full], a game with no achievements
  * to show (signed out, or no set), or any game with [metaAlways] (Layouts → Game info: Details, the default), has its stored
- * ScreenScraper facts ([meta]) in their place: its genre for the count ([noGenre] without one: [NO_GENRE] in the
- * menus, so every caption keeps its pill), "<year> · <publisher>" for the next goal, left out without data.
+ * ScreenScraper facts ([meta]) in their place, after the play time: its genre ([noGenre] without one: [NO_GENRE] in the
+ * menus, so every caption keeps its pill), then "<year> · <publisher>", left out without data.
  */
 internal fun gameInfoLines(
     info: GameInfo?, now: Long, full: Boolean, meta: StoredGameInfo? = null, metaAlways: Boolean = false, noGenre: String? = null,
 ): List<InfoLine> = buildList {
     val time = listOfNotNull(info?.lastPlayedAt?.let { whenText(now, it) }, info?.totalMs?.let(GameTimeFormat::duration)).joinToString(TIME_SEPARATOR)
-    if (time.isNotEmpty()) add(InfoLine(InfoKind.TIME, time))
+    val timeLine = InfoLine(InfoKind.TIME, time).takeIf { time.isNotEmpty() }
     val ra = info?.ra?.takeUnless { full && metaAlways }
     if (ra != null) {
         add(InfoLine(InfoKind.ACHIEVEMENTS, "${ra.unlocked} of ${ra.total}"))
         if (full && ra.next != null) add(InfoLine(InfoKind.NEXT, "Next: ${ra.next}"))
-    } else if (full) {
+        if (timeLine != null) add(timeLine)
+    } else {
+        if (timeLine != null) add(timeLine)
+        if (!full) return@buildList
         (meta?.genre?.trim()?.ifEmpty { null } ?: noGenre)?.let { add(InfoLine(InfoKind.GENRE, it)) }
         val release = listOfNotNull(meta?.year?.trim()?.ifEmpty { null }, meta?.publisher?.trim()?.ifEmpty { null }).joinToString(INFO_SEPARATOR)
         if (release.isNotEmpty()) add(InfoLine(InfoKind.RELEASE, release))

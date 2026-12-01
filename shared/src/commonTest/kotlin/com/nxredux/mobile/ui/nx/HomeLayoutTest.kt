@@ -162,7 +162,7 @@ class HomeLayoutTest {
     }
 
     @Test fun signedOutDropsAchievementData() {
-        val lines = listOf(InfoLine(InfoKind.TIME, "Today 1m 31s"), InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35"), InfoLine(InfoKind.NEXT, "Next: That Was Easy"))
+        val lines = listOf(InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35"), InfoLine(InfoKind.NEXT, "Next: That Was Easy"), InfoLine(InfoKind.TIME, "Today 1m 31s"))
         assertEquals(lines, homeInfo(lines, signedIn = true))
         assertEquals(listOf(InfoLine(InfoKind.TIME, "Today 1m 31s")), homeInfo(lines, signedIn = false))
     }
@@ -170,7 +170,7 @@ class HomeLayoutTest {
     // Home's captions (Continue, the pinned games) keep only the TIME segment, in place, whatever else there is.
     @Test fun captionsKeepOnlyTheTime() {
         val time = InfoLine(InfoKind.TIME, "Yesterday 1h 12m")
-        val lines = listOf(time, InfoLine(InfoKind.ACHIEVEMENTS, "3 of 35"), InfoLine(InfoKind.NEXT, "Next: That Was Easy"))
+        val lines = listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 35"), InfoLine(InfoKind.NEXT, "Next: That Was Easy"), time)
         assertEquals(listOf(time), timeOnly(lines))
         assertEquals(emptyList(), timeOnly(listOf(InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35"))))   // no time: no caption line
         assertEquals(emptyList(), timeOnly(emptyList()))

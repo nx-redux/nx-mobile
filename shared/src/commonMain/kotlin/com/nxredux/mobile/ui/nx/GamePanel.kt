@@ -158,13 +158,14 @@ fun GamePanelHeaderBar(h: GamePanelHeader) {
                 logo != null -> Image(painterResource(logo), contentDescription = null, modifier = Modifier.fillMaxSize().padding(4.dp), colorFilter = ColorFilter.tint(colors.listText))
             }
         }
-        // Centred on the art (the clock stays top-right); the achievement line only for a game with a set.
+        // Centred on the art (the clock stays top-right); the achievement line only for a game with a set, before the
+        // play time as everywhere a game's stats show.
         Column(Modifier.weight(1f).align(Alignment.CenterVertically), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(h.title, color = colors.listText, fontFamily = font, fontSize = GP_TITLE_SIZE, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(GamePanelModel.timeLine(h), color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 2, overflow = TextOverflow.Ellipsis)
             GamePanelModel.raLine(h)?.let {
                 Text(it, color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1)
             }
+            Text(GamePanelModel.timeLine(h), color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(h.clockText, color = colors.listText, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1)

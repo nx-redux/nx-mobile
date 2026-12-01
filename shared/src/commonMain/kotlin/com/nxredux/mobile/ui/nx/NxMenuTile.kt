@@ -97,7 +97,7 @@ internal fun gameFadeAlpha(fromBottom: Float, solid: Float, reach: Float): Float
     return GAME_FADE_EDGE * (1f - (3 * t * t - 2 * t * t * t))
 }
 
-/** A Grid tile's stats: its info segments on one row (the time, the count; a tile has no next goal), none without any. */
+/** A Grid tile's stats: its info segments on one row (the count, the time; a tile has no next goal), none without any. */
 internal fun tileStatRows(lines: List<InfoLine>): List<List<InfoLine>> = listOf(lines).filter { it.isNotEmpty() }
 
 /**
@@ -381,7 +381,7 @@ private fun GameTile(
                 val statsLine = if (homeCaption) HOME_INFO_LINE else LINE_HEIGHT
                 val lineDp = with(LocalDensity.current) { (statsSp * statsLine).toDp() }
                 val info = if (statsOnly) emptyList() else gridLines?.picture ?: info()
-                // Home's info on its handheld rows (the time and the achievements, then the next goal), a line each.
+                // Home's info on its handheld rows (the achievements with the next goal, then the time), a line each.
                 val allHomeRows = if (homeCaption) backdropCaptionRows(info) else emptyList()
                 val infoText = infoText(info, sub, icon = minOf(12.dp, lineDp))
                 val rowDp = with(LocalDensity.current) { (statsSize * LINE_HEIGHT).toDp() }   // a game list's stat line

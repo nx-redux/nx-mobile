@@ -328,7 +328,7 @@ internal fun RowGeometry.grown(s: Float): RowGeometry = copy(itemW = itemW * s, 
 
 /**
  * A game caption's info rows (gameInfoLines' segments), the Backdrop's and the Carousel's ([carouselCaptionRows]) and
- * the vertical stacks', in two lines ([statRows]): the play time, then the achievement count with the next goal; a
+ * the vertical stacks', in two lines ([statRows]): the achievement count with the next goal, then the play time; a
  * row without data is left out. Any other segment (a game count) is the first row. Each row is joined and drawn by
  * [infoText]; a next goal too long for the caption wraps onto the room under it ([fitCaptionRows]).
  */
@@ -497,7 +497,7 @@ fun NxBackdrop(
             BackdropRowItem(i, games?.getOrNull(i), if (games == null) tiles.getOrNull(i) else null, at, rowLook, selTop, taps, hasLongPress)
         }
 
-        // The time and the achievements, then the next goal under the name's one line.
+        // The achievements with the next goal, then the time, under the name's one line.
         if (captioned) RowCaption(
             captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, spare, selTop, rowH + capGap, colors.accent,   // the name in the accent
             captionBadge = captionBadge,

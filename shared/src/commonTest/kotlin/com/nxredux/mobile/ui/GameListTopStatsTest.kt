@@ -46,13 +46,13 @@ class GameListTopStatsTest {
         val goal = InfoLine(InfoKind.NEXT, "Next: Midway")
         val genre = InfoLine(InfoKind.GENRE, "Shooter")
         val release = InfoLine(InfoKind.RELEASE, "1984 · Capcom")
-        assertEquals(listOf(count, goal) to listOf(time), gameListHeaderRows(listOf(time, count, goal), next = true))
-        assertEquals(listOf(count) to listOf(time), gameListHeaderRows(listOf(time, count), next = true))   // every achievement unlocked
+        assertEquals(listOf(count, goal) to listOf(time), gameListHeaderRows(listOf(count, goal, time), next = true))
+        assertEquals(listOf(count) to listOf(time), gameListHeaderRows(listOf(count, time), next = true))   // every achievement unlocked
         assertEquals(listOf(count, goal) to emptyList(), gameListHeaderRows(listOf(count, goal), next = true))   // never played
         // Without achievements to show: the facts, the release line under them.
         assertEquals(listOf(time, genre) to listOf(release), gameListHeaderRows(listOf(time, genre, release), next = true))
         // One row only: everything on it, in order.
-        assertEquals(listOf(time, count, goal) to emptyList(), gameListHeaderRows(listOf(time, count, goal), next = false))
+        assertEquals(listOf(count, goal, time) to emptyList(), gameListHeaderRows(listOf(count, goal, time), next = false))
         assertEquals(emptyList<InfoLine>() to emptyList(), gameListHeaderRows(emptyList(), next = true))
     }
 

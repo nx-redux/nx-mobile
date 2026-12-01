@@ -78,8 +78,8 @@ internal fun Modifier.captionTap(): Modifier {
 }
 
 /**
- * The selected item's info on one line (gameInfoLines' segments in order: the time, the achievements with the trophy,
- * the next goal), in grey, joined by [INFO_SEPARATOR], with a shadow so it reads over art (a fade sits behind). One
+ * The selected item's info on one line (gameInfoLines' segments in order: the achievements with the trophy, the next
+ * goal, the time), in grey, joined by [INFO_SEPARATOR], with a shadow so it reads over art (a fade sits behind). One
  * text, the trophy inline, so the whole line ellipsizes at its end and no segment overflows another. [alignEnd]:
  * right-aligned (a List band's). [maxLines] over 1: it wraps between whole segments ([wholeSegments]) before it
  * ellipsizes.

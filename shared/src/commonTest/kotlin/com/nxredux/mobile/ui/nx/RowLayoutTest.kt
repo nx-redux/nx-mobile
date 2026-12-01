@@ -322,11 +322,11 @@ class RowLayoutTest {
     // tile sits half the info lines lower than with them, centred on what is drawn. Home's captions (Continue, a pin)
     // likewise keep no info room, so a name may take the second line.
     @Test fun noExtraInfoLeavesTheCaptionTheNameAlone() {
-        val info = listOf(InfoLine(InfoKind.TIME, "Today 1h"), InfoLine(InfoKind.ACHIEVEMENTS, "3 of 10"), InfoLine(InfoKind.NEXT, "Next: First"))
-        // The time, then the trophies with Next; an empty row left out.
-        assertEquals(listOf(info.take(1), info.drop(1)), carouselCaptionRows("Name", info))
-        assertEquals(listOf(info.take(1)), carouselCaptionRows("Name", info.take(1)))
-        assertEquals(listOf(info.drop(1)), carouselCaptionRows("Name", info.drop(1)))
+        val info = listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 10"), InfoLine(InfoKind.NEXT, "Next: First"), InfoLine(InfoKind.TIME, "Today 1h"))
+        // The trophies with Next, then the time; an empty row left out.
+        assertEquals(listOf(info.take(2), info.drop(2)), carouselCaptionRows("Name", info))
+        assertEquals(listOf(info.take(2)), carouselCaptionRows("Name", info.take(2)))
+        assertEquals(listOf(info.drop(2)), carouselCaptionRows("Name", info.drop(2)))
         assertEquals(emptyList(), carouselCaptionRows("Name", emptyList()))
         assertEquals(emptyList(), carouselCaptionRows(null, info))
         assertEquals(2, backdropCaptionRows(info).size)

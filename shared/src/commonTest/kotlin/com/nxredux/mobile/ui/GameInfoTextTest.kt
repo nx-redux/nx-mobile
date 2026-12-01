@@ -42,20 +42,20 @@ class GameInfoTextTest {
 
     @Test fun theTimeReadsWhenThenDurationWithoutAHyphen() {
         val ra = RaProgress(0, 27, "Midway")
-        assertEquals(listOf("Today 18s", "0 of 27", "Next: Midway"), gameInfoLines(GameInfo(now, 18_000, ra), now, full = true).map { it.text })
+        assertEquals(listOf("0 of 27", "Next: Midway", "Today 18s"), gameInfoLines(GameInfo(now, 18_000, ra), now, full = true).map { it.text })
         assertEquals("Today 18s", gameInfoLines(GameInfo(now, 18_000, null), now, full = true).single().text)
     }
 
     @Test fun segmentsAreWhatIsKnownInOrder() {
         val ra = RaProgress(0, 35, "That Was Easy")
         val both = GameInfo(now, 91_000, ra)
-        // Shown as "Today 1m 31s · 0 of 35 · Next: That Was Easy" (the trophy before "0 of 35").
+        // Shown as "0 of 35 · Next: That Was Easy · Today 1m 31s" (the trophy before "0 of 35"): the achievements, then the time.
         assertEquals(
-            listOf(InfoLine(InfoKind.TIME, "Today 1m 31s"), InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35"), InfoLine(InfoKind.NEXT, "Next: That Was Easy")),
+            listOf(InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35"), InfoLine(InfoKind.NEXT, "Next: That Was Easy"), InfoLine(InfoKind.TIME, "Today 1m 31s")),
             gameInfoLines(both, now, full = true),
         )
-        assertEquals("Today 1m 31s · 0 of 35 · Next: That Was Easy", gameInfoLines(both, now, full = true).joinToString(INFO_SEPARATOR) { it.text })
-        assertEquals(listOf("Today 1m 31s", "0 of 35"), gameInfoLines(both, now, full = false).map { it.text })   // a grid tile: no next goal
+        assertEquals("0 of 35 · Next: That Was Easy · Today 1m 31s", gameInfoLines(both, now, full = true).joinToString(INFO_SEPARATOR) { it.text })
+        assertEquals(listOf("0 of 35", "Today 1m 31s"), gameInfoLines(both, now, full = false).map { it.text })   // a grid tile: no next goal
         assertEquals(listOf("0 of 35", "Next: That Was Easy"), gameInfoLines(GameInfo(null, null, ra), now, full = true).map { it.text })
         assertEquals(listOf("2 days ago"), gameInfoLines(GameInfo(now - 2 * day, null, null), now, full = true).map { it.text })
         assertEquals(listOf("39 of 39"), gameInfoLines(GameInfo(null, null, RaProgress(39, 39, null)), now, full = true).map { it.text })
