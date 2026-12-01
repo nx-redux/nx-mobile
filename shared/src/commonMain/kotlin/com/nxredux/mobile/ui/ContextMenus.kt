@@ -97,8 +97,11 @@ data class ContextMenu(
 }
 
 object ContextMenus {
-    private val pin = ContextItem(ContextKind.PIN, "Pin")
-    private val unpin = ContextItem(ContextKind.UNPIN, "Unpin")
+    private val pin = ContextItem(ContextKind.PIN, "Pin to Home")
+    private val unpin = ContextItem(ContextKind.UNPIN, "Unpin from Home")
+
+    /** [items] without the pin rows: with the Home tab hidden there is no Home to pin to, or to see a pin on. */
+    fun withoutPins(items: List<ContextItem>): List<ContextItem> = items.filter { it.kind != ContextKind.PIN && it.kind != ContextKind.UNPIN }
     private val hide = ContextItem(ContextKind.HIDE, "Hide game")
     private val rename = ContextItem(ContextKind.RENAME, "Rename")
     private val addToCollection = ContextItem(ContextKind.ADD_TO_COLLECTION, "Add to collection")
@@ -244,11 +247,11 @@ object ContextMenus {
      * resumes it), so Play from start leads; [netplay]: hidden hints put Netplay next.
      */
     fun pinRowItems(netplay: Boolean = false, fromStart: Boolean = false, aResumes: Boolean = true): List<ContextItem> =
-        homeLead(netplay, fromStart, aResumes) + ContextItem(ContextKind.UNPIN, "Unpin")
+        homeLead(netplay, fromStart, aResumes) + unpin
 
     /** MENU on Home's Continue card or a shelf game: a pinned game row's menu (Unpin), or Pin when its game is not pinned. */
     fun homeGameItems(pinned: Boolean, netplay: Boolean = false, fromStart: Boolean = false, aResumes: Boolean = true): List<ContextItem> =
-        if (pinned) pinRowItems(netplay, fromStart, aResumes) else homeLead(netplay, fromStart, aResumes) + ContextItem(ContextKind.PIN, "Pin")
+        if (pinned) pinRowItems(netplay, fromStart, aResumes) else homeLead(netplay, fromStart, aResumes) + pin
 
     private fun homeLead(netplay: Boolean, fromStart: Boolean, aResumes: Boolean): List<ContextItem> = buildList {
         if (fromStart) add(saveItem(aResumes))
@@ -256,14 +259,15 @@ object ContextMenus {
     }
 
     /**
-     * MENU on a tool row: Pin, or Unpin when [pinned] (tool pins live in the app-private `tool-pins.txt`); an app's
+     * MENU on a tool row: Pin to Home, or Unpin from Home when [pinned] (tool pins live in the app-private
+     * `tool-pins.txt`), neither when [pin] is false; an app's
      * ([app]) also Remove from Tools (it stays in the app drawer).
      */
     fun toolItems(pinned: Boolean, app: Boolean = false, pin: Boolean = true): List<ContextItem> =
-        listOfNotNull((if (pinned) ContextItem(ContextKind.UNPIN_TOOL, "Unpin") else ContextItem(ContextKind.PIN_TOOL, "Pin")).takeIf { pin }) +
+        listOfNotNull((if (pinned) ContextItem(ContextKind.UNPIN_TOOL, "Unpin from Home") else ContextItem(ContextKind.PIN_TOOL, "Pin to Home")).takeIf { pin }) +
             listOfNotNull(ContextItem(ContextKind.REMOVE_FROM_TOOLS, "Remove from Tools").takeIf { app })
 
-    /** MENU on an app in the drawer: in or out of Tools ([inTools]), then on or off Home ([pinned]; not while Kids Mode is on, [pin] false). */
+    /** MENU on an app in the drawer: in or out of Tools ([inTools]), then on or off Home ([pinned]; not while Kids Mode is on or the Home tab is hidden, [pin] false). */
     fun drawerItems(inTools: Boolean, pinned: Boolean, pin: Boolean = true): List<ContextItem> = listOfNotNull(
         if (inTools) ContextItem(ContextKind.REMOVE_FROM_TOOLS, "Remove from Tools") else ContextItem(ContextKind.ADD_TO_TOOLS, "Add to Tools"),
         (if (pinned) ContextItem(ContextKind.UNPIN_TOOL, "Unpin from Home") else ContextItem(ContextKind.PIN_TOOL, "Pin to Home")).takeIf { pin },

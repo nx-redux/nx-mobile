@@ -46,6 +46,9 @@ internal interface ContextMenuHost {
     /** Kids Mode is on: nothing is pinned on Home (its pinned tools are hidden), so no menu offers Pin. */
     val kidsOn: Boolean get() = false
 
+    /** Layouts shows the Home tab: with it hidden a pin has nowhere to show, so no menu offers Pin to Home or Unpin from Home. */
+    val homeShown: Boolean get() = true
+
     /** Kids Mode limits the menu to play (a play window or a timed unlock): game menus offer only [ContextMenus.kidsPlayItems]. */
     val kidsRestricted: Boolean get() = false
 
@@ -243,7 +246,7 @@ internal class ContextMenuController(
                 val app = s.apps.getOrNull(i) ?: return
                 if (index != null) host.select(i)
                 val tool = ToolRow(ToolKind.APP, app.label, null, appId = app.id)
-                _screen.value = s.copy(menu = ContextMenu(null, ContextMenus.drawerItems(inTools = app.shown, pinned = tool.pinKey in host.toolPins, pin = !host.kidsOn), tool = tool))
+                _screen.value = s.copy(menu = ContextMenu(null, ContextMenus.drawerItems(inTools = app.shown, pinned = tool.pinKey in host.toolPins, pin = !host.kidsOn && host.homeShown), tool = tool))
             }
             else -> Unit
         }
@@ -307,7 +310,7 @@ internal class ContextMenuController(
         val items = ContextMenus.itemsFor(
             s.source, e, pinned = pinned(e), art = host.artMenu(e), netplay = host.netplayOffered(e),
             canResume = canResume, netplayLeads = host.netplayInMenu, aResumes = host.aResumes,
-        )
+        ).let { if (host.homeShown) it else ContextMenus.withoutPins(it) }
         // The Details panel while Layouts hides its icon and hint.
         val own = (if (host.achievementsInMenu(e)) ContextMenus.withPanel(items, host.panelName) else items)
             .let { if (host.kidsRestricted) ContextMenus.kidsPlayItems(it) else it }
@@ -335,7 +338,7 @@ internal class ContextMenuController(
         is MainRow.Shelf -> ContextMenu(row.entry, ContextMenus.homeGameItems(pinned = false, netplay = homeNetplay(row.entry), fromStart = fromStart, aResumes = host.aResumes))   // never a pinned game
         is MainRow.Continue -> ContextMenu(row.entry, ContextMenus.homeGameItems(pinned = host.pins.any { it.path in row.entry.game.lines }, netplay = homeNetplay(row.entry), fromStart = fromStart, aResumes = host.aResumes))
         is MainRow.Tool -> if (row.row.kind == ToolKind.KIDS_LOCK || category == MenuCategory.APPS) null   // Kids Mode's Lock and Apps: no menu
-            else ContextMenus.toolItems(pinned = row.row.pinKey in host.toolPins, app = row.row.kind == ToolKind.APP, pin = !host.kidsOn)
+            else ContextMenus.toolItems(pinned = row.row.pinKey in host.toolPins, app = row.row.kind == ToolKind.APP, pin = !host.kidsOn && host.homeShown)
                 .takeIf { it.isNotEmpty() }?.let { ContextMenu(null, it, tool = row.row) }
         is MainRow.PinnedTool -> ContextMenu(null, ContextMenus.toolItems(pinned = true), tool = row.row)
         else -> null

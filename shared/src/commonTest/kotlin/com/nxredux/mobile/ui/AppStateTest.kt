@@ -4648,7 +4648,7 @@ class AppStateTest {
         assertEquals(ToolKind.CHEAT_DB, state.screen.value.toolRows()[0].kind)
         state.onButton(NxButton.MENU)
         val menu = assertIs<Screen.Systems>(state.screen.value).menu!!
-        assertEquals(listOf(ContextItem(ContextKind.PIN_TOOL, "Pin")), menu.items)
+        assertEquals(listOf(ContextItem(ContextKind.PIN_TOOL, "Pin to Home")), menu.items)
         assertEquals("Cheats & Patches", menu.tool?.label)
         state.onButton(NxButton.A)                                       // Unconfined: the write and rebuild run now
         assertEquals("Pinned", state.notice.value)                      // before its auto-clear
@@ -4666,7 +4666,7 @@ class AppStateTest {
 
         state.select(0)
         assertEquals(listOf(ContextKind.UNPIN_TOOL), run { state.onButton(NxButton.MENU); menuKinds(state) })
-        assertEquals("Unpin", assertIs<Screen.Systems>(state.screen.value).menu!!.items[0].label)
+        assertEquals("Unpin from Home", assertIs<Screen.Systems>(state.screen.value).menu!!.items[0].label)
         state.onButton(NxButton.A); advanceUntilIdle()
         assertEquals(listOf("SETTINGS"), state.toolPins)
         assertEquals("SETTINGS", files.files[ToolPins.FILE])

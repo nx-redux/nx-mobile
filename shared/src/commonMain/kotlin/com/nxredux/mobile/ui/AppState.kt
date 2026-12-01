@@ -3775,6 +3775,7 @@ class AppState(
             override val pins: List<Shortcut> get() = this@AppState.pins
             override val toolPins: List<String> get() = this@AppState.toolPins
             override val kidsOn: Boolean get() = kidsUi.kidsMode != KidsMode.Off
+            override val homeShown: Boolean get() = settingsContent.tabSetting(MenuCategory.HOME)
             override val kidsRestricted: Boolean get() = !kidsUi.kidsToolsAllowed
             override suspend fun writeToolPins(keys: List<String>): Boolean = this@AppState.writeToolPins(keys)
             override fun select(index: Int) = this@AppState.select(index)

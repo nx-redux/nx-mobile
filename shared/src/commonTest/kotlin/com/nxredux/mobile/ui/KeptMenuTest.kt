@@ -11,7 +11,7 @@ import kotlin.test.assertSame
 class KeptMenuTest {
     private val gba = SystemFolder("Game Boy Advance", "GBA", null, emptyList(), null, null, "Game Boy Advance (GBA)", false)
     private fun listed(name: String, box: String? = null) = Listed(gba, GameEntry(ContentRef("r/$name"), "$name.gba", name, folder = ContentRef("f"), sourceId = "home", relativeDir = "Roms/Game Boy Advance (GBA)", boxartRef = box?.let(::ContentRef)))
-    private val items = listOf(ContextItem(ContextKind.PIN, "Pin"))
+    private val items = listOf(ContextItem(ContextKind.PIN, "Pin to Home"))
 
     @Test fun a_menu_stays_open_on_its_games_fresh_entry() {
         val fresh = listed("Zelda", box = "art/zelda.png")

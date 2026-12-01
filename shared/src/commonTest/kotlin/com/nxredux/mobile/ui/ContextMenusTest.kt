@@ -31,8 +31,17 @@ class ContextMenusTest {
         assertEquals(listOf(ContextKind.UNPIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR), kinds(ListSource.Console(gba.system), gba, pinned = true))
         val gb = entry("GB", file = "Tetris.gb")
         assertEquals(listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS), kinds(ListSource.Console(gb.system), gb))
-        assertEquals(listOf("Pin", "Add to collection", "Hide game", "Rename", "Game Settings"), ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false).map { it.label })
-        assertEquals("Unpin", ContextMenus.itemsFor(ListSource.Console(gb.system), gb, true)[0].label)
+        assertEquals(listOf("Pin to Home", "Add to collection", "Hide game", "Rename", "Game Settings"), ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false).map { it.label })
+        assertEquals("Unpin from Home", ContextMenus.itemsFor(ListSource.Console(gb.system), gb, true)[0].label)
+    }
+
+    // With the Home tab hidden a game's menu has no pin row; the rest keeps its order.
+    @Test fun aHiddenHomeTabTakesThePinRowsOut() {
+        val gb = entry("GB", file = "Tetris.gb")
+        val items = ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false)
+        assertEquals(items.filter { it.kind != ContextKind.PIN }, ContextMenus.withoutPins(items))
+        assertEquals(listOf("Add to collection", "Hide game", "Rename", "Game Settings"), ContextMenus.withoutPins(items).map { it.label })
+        assertEquals(emptyList(), ContextMenus.withoutPins(ContextMenus.itemsFor(ListSource.Console(gb.system), gb, true)).filter { it.kind == ContextKind.UNPIN })
     }
 
     @Test fun unassigned_lists_offer_hide_rename_and_console_only() {
@@ -48,17 +57,18 @@ class ContextMenusTest {
         assertEquals(listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR, ContextKind.REMOVE_FROM_COLLECTION), kinds(ListSource.Collection("RPGs"), gba))
         assertEquals("Remove from collection", ContextMenus.itemsFor(ListSource.Collection("RPGs"), gba, false).last().label)
         assertEquals(emptyList(), kinds(ListSource.Hidden, gba))            // Hidden: no menu, A unhides
-        assertEquals(listOf(ContextItem(ContextKind.UNPIN, "Unpin")), ContextMenus.pinRowItems())
+        assertEquals(listOf(ContextItem(ContextKind.UNPIN, "Unpin from Home")), ContextMenus.pinRowItems())
     }
 
     @Test fun the_continue_card_offers_pin_or_unpin_when_its_game_is_pinned() {
-        assertEquals(listOf(ContextItem(ContextKind.PIN, "Pin")), ContextMenus.homeGameItems(pinned = false))
+        assertEquals(listOf(ContextItem(ContextKind.PIN, "Pin to Home")), ContextMenus.homeGameItems(pinned = false))
         assertEquals(ContextMenus.pinRowItems(), ContextMenus.homeGameItems(pinned = true))   // a pinned game row's own menu
     }
 
     @Test fun a_tool_row_offers_pin_or_unpin_when_pinned() {
-        assertEquals(listOf(ContextItem(ContextKind.PIN_TOOL, "Pin")), ContextMenus.toolItems(pinned = false))
-        assertEquals(listOf(ContextItem(ContextKind.UNPIN_TOOL, "Unpin")), ContextMenus.toolItems(pinned = true))
+        assertEquals(listOf(ContextItem(ContextKind.PIN_TOOL, "Pin to Home")), ContextMenus.toolItems(pinned = false))
+        assertEquals(emptyList(), ContextMenus.toolItems(pinned = false, pin = false))   // Kids Mode on, or the Home tab hidden
+        assertEquals(listOf(ContextItem(ContextKind.UNPIN_TOOL, "Unpin from Home")), ContextMenus.toolItems(pinned = true))
     }
 
     @Test fun a_collection_row_offers_rename_and_delete_captioned_with_its_name() {
@@ -309,7 +319,7 @@ class ContextMenusTest {
     }
 
     @Test fun labels_are_sentence_case() {
-        val allowed = setOf("Play from start", "Resume", "Netplay", "Pin", "Unpin", "Add to collection", "Hide game", "Rename", "Game Settings", "Change art", "Fetch art", "Emulator", "Console")
+        val allowed = setOf("Play from start", "Resume", "Netplay", "Pin to Home", "Unpin from Home", "Add to collection", "Hide game", "Rename", "Game Settings", "Change art", "Fetch art", "Emulator", "Console")
         val gba = entry("MGBA")
         val full = ContextMenus.itemsFor(ListSource.Console(gba.system), gba, false, art = ArtMenuItem.CHANGE, netplay = true, canResume = true, netplayLeads = true).map { it.label }
         assertTrue(full.isNotEmpty() && allowed.containsAll(full), "$full")
