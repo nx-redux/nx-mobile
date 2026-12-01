@@ -2,9 +2,13 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -20,9 +24,10 @@ import coil3.size.Precision
 import coil3.size.Scale
 import coil3.toUri
 import com.nxredux.mobile.shared.res.Res
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -52,18 +57,23 @@ internal val padPixels: Map<String, PadPixels> = mapOf(
 internal fun padAspect(pad: ConsolePad): Float? = padPixels[pad.name]?.let { it.h.toFloat() / it.w }
 
 /**
- * The share of its drawn size a pad is decoded at. Every pad is drawn dimmed and faded (the Carousel's greyed at 0.6,
- * the List's at 0.35 and turned), where an enlarged half-size decode reads the same as a sharp one, at a quarter of
- * the bytes.
+ * The share of its drawn size a Carousel pad is decoded at: greyed and dimmed at 0.6 behind the selected logo, where a
+ * decode enlarged by a third reads the same as a sharp one, at a little over half the bytes.
  */
-internal const val PAD_DECODE_SHARE = 0.5f
+internal const val CAROUSEL_PAD_DECODE_SHARE = 0.75f
 
 /**
- * The size, in pixels, to decode [pad] at for a box [boxW] × [boxH] px it is drawn Fit in: [PAD_DECODE_SHARE] of its
- * drawn size, never larger than the file, never under a pixel.
+ * The share of its drawn size the List's background pad is decoded at: at 0.35, dimmed and turned past the screen's
+ * edge, a half-size decode enlarged reads the same as a sharp one, at a quarter of the bytes.
  */
-internal fun padDecodeSize(pad: PadPixels, boxW: Int, boxH: Int): Pair<Int, Int> {
-    val s = min(1f, PAD_DECODE_SHARE * min(boxW.toFloat() / pad.w, boxH.toFloat() / pad.h))
+internal const val LIST_PAD_DECODE_SHARE = 0.5f
+
+/**
+ * The size, in pixels, to decode [pad] at for a box [boxW] × [boxH] px it is drawn Fit in: [share] of its drawn size,
+ * never larger than the file, never under a pixel.
+ */
+internal fun padDecodeSize(pad: PadPixels, boxW: Int, boxH: Int, share: Float): Pair<Int, Int> {
+    val s = min(1f, share * min(boxW.toFloat() / pad.w, boxH.toFloat() / pad.h))
     return max(1, (pad.w * s).roundToInt()) to max(1, (pad.h * s).roundToInt())
 }
 
@@ -83,10 +93,10 @@ internal fun <T : Any> padPrefetchOrder(pads: List<T?>, at: Int, reach: Int): Li
 /** The start of every pad decode's memory-cache key, so the pads can be dropped together ([ReleasePads]). */
 private const val PAD_KEY = "nx.pad:"
 
-/** [pad] for a box [box] px, keyed by its decode size so each box keeps the decode made for it. */
-private fun padRequest(context: PlatformContext, pad: ConsolePad, box: Pair<Int, Int>): ImageRequest? {
+/** [pad] for a box [box] px at [share], keyed by its decode size so each box keeps the decode made for it. */
+private fun padRequest(context: PlatformContext, pad: ConsolePad, box: Pair<Int, Int>, share: Float): ImageRequest? {
     val pixels = padPixels[pad.name] ?: return null
-    val (w, h) = padDecodeSize(pixels, box.first, box.second)
+    val (w, h) = padDecodeSize(pixels, box.first, box.second, share)
     return ImageRequest.Builder(context)
         .data(Res.getUri("drawable/menu_pad_${pad.name}.webp").toUri())
         .size(w, h).scale(Scale.FIT).precision(Precision.EXACT)
@@ -98,46 +108,73 @@ private fun padRequest(context: PlatformContext, pad: ConsolePad, box: Pair<Int,
 private fun boxPx(w: Dp, h: Dp): Pair<Int, Int> = with(LocalDensity.current) { w.roundToPx() to h.roundToPx() }
 
 /**
- * [pad]'s picture for a box [boxW] × [boxH] it is drawn Fit in, through the image loader: decoded off the main thread,
- * kept in its bounded memory cache and released with it. Empty until it lands, so it appears in place.
- * [settled]: the pad shows at full strength the moment it is first drawn (a tab's selected console); if it is not in
- * memory, this one picture is waited for, so it is there on its first frame. Read once, without observing it. Nothing
- * loads on a page out of view, and a page a drag is uncovering never waits: its pad lands while it slides in.
+ * The prefetch decodes under way, by memory-cache key (main thread only), so a painter asking for a pad already being
+ * decoded waits for that decode instead of starting a second one. Jobs only; the pictures live in the image loader.
+ */
+private val padsLoading = HashMap<String, Job>()
+
+/**
+ * [pad]'s picture for a box [boxW] × [boxH] it is drawn Fit in, decoded at [share] through the image loader: off the
+ * main thread, kept in its bounded memory cache and released with it. A painter of its own for each pad, empty until
+ * its picture lands, so a pad appears in place and a box never shows the console it showed before. A pad the prefetch
+ * is decoding is waited for, not decoded twice. Nothing loads on a page out of view.
  */
 @Composable
-internal fun padPainter(pad: ConsolePad, boxW: Dp, boxH: Dp, settled: () -> Boolean = { false }): Painter {
+internal fun padPainter(pad: ConsolePad, boxW: Dp, boxH: Dp, share: Float): Painter {
     val context = LocalPlatformContext.current
     val loader = SingletonImageLoader.get(context)
     val box = boxPx(boxW, boxH)
-    val view = LocalPageView.current
-    val inView = view != PageView.HIDDEN
-    val request = remember(pad, box, context, loader, inView) {
-        if (!inView) null
-        else padRequest(context, pad, box)?.also { r ->
-            if (view == PageView.SHOWING && Snapshot.withoutReadObservation(settled) && !loader.holds(r)) runBlocking(Dispatchers.Default) { loader.execute(r) }
-        }
+    val inView = LocalPageView.current != PageView.HIDDEN
+    return key(pad, box, share, inView) {
+        val request = remember { if (inView) padRequest(context, pad, box, share) else null }
+        val pending = remember { request?.memoryCacheKey?.let { padsLoading[it] }?.takeIf { it.isActive } }
+        var waited by remember { mutableStateOf(pending == null) }
+        if (!waited) LaunchedEffect(Unit) { pending?.join(); waited = true }
+        rememberAsyncImagePainter(if (waited) request else null, loader, contentScale = ContentScale.Fit)
     }
-    return rememberAsyncImagePainter(request, loader, contentScale = ContentScale.Fit)
 }
 
 private fun ImageLoader.holds(r: ImageRequest): Boolean = r.memoryCacheKey?.let { memoryCache?.get(MemoryCache.Key(it)) } != null
 
 /**
  * Decodes the pads within [PAD_PREFETCH_REACH] of the selection [around] into the image loader's memory cache, for a box
- * [boxW] × [boxH], so a step finds the next one ready; follows the selection, a step dropping what the last one had not
- * reached yet. Only these pads are ever decoded ahead: a console the list does not hold never is, nor any for a page
+ * [boxW] × [boxH] at [share], one at a time, nearest first, so a step finds the next one ready. Follows the selection:
+ * a decode under way finishes while its pad is still wanted (in reach, or the selection's own) and is dropped only once
+ * its pad leaves. Only these pads are ever decoded ahead: a console the list does not hold never is, nor any for a page
  * that is not the one showing.
  */
 @Composable
-internal fun PrefetchPads(pads: List<ConsolePad?>, around: () -> Int, boxW: Dp, boxH: Dp) {
+internal fun PrefetchPads(pads: List<ConsolePad?>, around: () -> Int, boxW: Dp, boxH: Dp, share: Float) {
     if (LocalPageView.current != PageView.SHOWING) return
     val context = LocalPlatformContext.current
     val loader = SingletonImageLoader.get(context)
     val box = boxPx(boxW, boxH)
-    LaunchedEffect(pads, box, context, loader) {
+    val at by rememberUpdatedState(around)   // the page may hand another selection's reader (a neighbour taking over)
+    LaunchedEffect(pads, box, share, context, loader) {
         if (pads.all { it == null }) return@LaunchedEffect
-        snapshotFlow { around() }.collectLatest { at ->
-            for (pad in padPrefetchOrder(pads, at, PAD_PREFETCH_REACH)) padRequest(context, pad, box)?.let { loader.execute(it) }
+        val wanted = MutableStateFlow(emptyList<ImageRequest>())
+        var loading: Pair<String, Job>? = null
+        launch {
+            snapshotFlow { at() }.collect { sel ->
+                val next = padPrefetchOrder(pads, sel, PAD_PREFETCH_REACH).mapNotNull { padRequest(context, it, box, share) }
+                val own = pads.getOrNull(sel)?.let { padRequest(context, it, box, share) }?.memoryCacheKey
+                wanted.value = next
+                loading?.let { (k, job) -> if (k != own && next.none { it.memoryCacheKey == k }) job.cancel() }
+            }
+        }
+        val failed = HashSet<String>()   // a pad that cannot be decoded (or a cache that keeps nothing) is not asked for again
+        while (true) {
+            val list = wanted.value
+            val r = list.firstOrNull { it.memoryCacheKey !in failed && !loader.holds(it) }
+            if (r == null) { wanted.first { it !== list }; continue }
+            val k = r.memoryCacheKey ?: continue
+            val job = launch { loader.execute(r) }
+            loading = k to job
+            padsLoading[k] = job
+            job.invokeOnCompletion { if (padsLoading[k] === job) padsLoading.remove(k) }
+            job.join()
+            loading = null
+            if (!job.isCancelled && !loader.holds(r)) failed += k
         }
     }
 }

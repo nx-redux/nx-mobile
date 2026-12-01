@@ -1,23 +1,18 @@
 package com.nxredux.mobile.ui.nx
 
 import com.nxredux.mobile.runner.CoreRegistry
-import com.nxredux.mobile.shared.res.*
 import com.nxredux.mobile.ui.ANDROID_TAG
-import org.jetbrains.compose.resources.DrawableResource
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * A console's controller (or handheld) for the main menu: [res] ([name]) in colour on transparent, its cable cut
+ * A console's controller (or handheld) for the main menu: `menu_pad_<name>.webp` in colour on transparent, its cable cut
  * (`tools/controller-art/make_pads.py`, from ScreenScraper and user-supplied art: see THIRD_PARTY_ART.md). [brightness]
  * evens the set out: the mean luminance of the PlayStation pad over its own, clamped 0.5..2 (gba, fc, psp, fbn and
  * android set by eye).
  */
-data class ConsolePad(val name: String, val brightness: Float) {
-    /** The bundled picture, `menu_pad_<name>.webp`. */
-    val res: DrawableResource get() = Res.allDrawableResources.getValue("menu_pad_$name")
-}
+data class ConsolePad(val name: String, val brightness: Float)
 
 /**
  * Console id to pad. Add-ons and siblings reuse one: Super Game Boy the SNES pad, Sega CD, 32X and Saturn the Mega Drive's six-button pad,

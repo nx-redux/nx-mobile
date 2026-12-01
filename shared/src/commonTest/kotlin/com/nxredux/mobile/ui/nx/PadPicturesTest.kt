@@ -13,26 +13,28 @@ class PadPicturesTest {
         assertTrue(missing.isEmpty(), "no pixel size for $missing")
     }
 
-    @Test fun aPadIsDecodedAtAShareOfItsDrawnSize() {
+    @Test fun aPadIsDecodedAtItsUsesShareOfItsDrawnSize() {
         val wide = PadPixels(640, 320)
         // Fit in 400 × 400: drawn 400 × 200, decoded at the share of that.
-        val (w, h) = padDecodeSize(wide, 400, 400)
-        near(400 * PAD_DECODE_SHARE, w)
-        near(200 * PAD_DECODE_SHARE, h)
+        for (share in listOf(CAROUSEL_PAD_DECODE_SHARE, LIST_PAD_DECODE_SHARE)) {
+            val (w, h) = padDecodeSize(wide, 400, 400, share)
+            near(400 * share, w)
+            near(200 * share, h)
+        }
     }
 
     @Test fun aTallPadIsHeldToTheBoxsHeight() {
-        val (w, h) = padDecodeSize(PadPixels(160, 640), 600, 320)   // drawn 80 × 320
-        near(80 * PAD_DECODE_SHARE, w)
-        near(320 * PAD_DECODE_SHARE, h)
+        val (w, h) = padDecodeSize(PadPixels(160, 640), 600, 320, LIST_PAD_DECODE_SHARE)   // drawn 80 × 320
+        near(80 * LIST_PAD_DECODE_SHARE, w)
+        near(320 * LIST_PAD_DECODE_SHARE, h)
     }
 
     @Test fun aPadIsNeverDecodedLargerThanItsFile() {
-        assertEquals(640 to 320, padDecodeSize(PadPixels(640, 320), 4000, 4000))
+        assertEquals(640 to 320, padDecodeSize(PadPixels(640, 320), 4000, 4000, CAROUSEL_PAD_DECODE_SHARE))
     }
 
     @Test fun aPadIsNeverDecodedToNothing() {
-        val (w, h) = padDecodeSize(PadPixels(155, 640), 1, 1)
+        val (w, h) = padDecodeSize(PadPixels(155, 640), 1, 1, LIST_PAD_DECODE_SHARE)
         assertTrue(w >= 1 && h >= 1)
     }
 

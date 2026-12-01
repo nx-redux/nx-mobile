@@ -103,7 +103,7 @@ fun NxBackdropStack(
         // Consoles with their controllers: the pads beside the selection decoded ahead, at the stack's pad box.
         if (slot == BackdropSlot.LOGO) {
             val pads = remember(tiles) { tiles.map { (it as? GridTile.Logo)?.pad } }
-            PrefetchPads(pads, selectedIndex, (g.slotH * PAD_W_K).dp, (g.slotH * PAD_H_K).dp)
+            PrefetchPads(pads, selectedIndex, (g.slotH * PAD_W_K).dp, (g.slotH * PAD_H_K).dp, CAROUSEL_PAD_DECODE_SHARE)
         }
         val itemRow = g.asItemRow()
         val k = backdropContentScale(itemRow, slot, portrait && slot != BackdropSlot.LOGO)   // a console: the row's slot, so its scale

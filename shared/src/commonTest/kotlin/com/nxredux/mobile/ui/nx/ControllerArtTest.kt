@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import com.nxredux.mobile.runner.CoreRegistry
-import com.nxredux.mobile.shared.res.*
 import com.nxredux.mobile.ui.ANDROID_TAG
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,22 +16,22 @@ class ControllerArtTest {
 
     @Test fun doomAndPico8ShareTheVic20AndArcadeHasTheCompetitionPro() {
         assertSame(consolePadsById.getValue("prboom"), consolePadsById.getValue("p8"))
-        assertSame(Res.drawable.menu_pad_vic20, consolePadsById.getValue("prboom").res)
-        assertSame(Res.drawable.menu_pad_fbn, consolePadsById.getValue("fbn").res)
+        assertEquals("vic20", consolePadsById.getValue("prboom").name)
+        assertEquals("fbn", consolePadsById.getValue("fbn").name)
         assertEquals(consolePadsById["fbn"], consolePad("FBN"))
     }
 
     @Test fun addOnsAndSiblingsReuseAPad() {
-        assertSame(consolePadsById.getValue("sfc").res, consolePadsById.getValue("sgb").res)
-        assertSame(consolePadsById.getValue("md").res, consolePadsById.getValue("segacd").res)
-        assertSame(consolePadsById.getValue("md").res, consolePadsById.getValue("32x").res)
-        assertSame(consolePadsById.getValue("md").res, consolePadsById.getValue("saturn").res)
-        assertSame(consolePadsById.getValue("ngpc").res, consolePadsById.getValue("ngp").res)
+        assertEquals(consolePadsById.getValue("sfc").name, consolePadsById.getValue("sgb").name)
+        assertEquals(consolePadsById.getValue("md").name, consolePadsById.getValue("segacd").name)
+        assertEquals(consolePadsById.getValue("md").name, consolePadsById.getValue("32x").name)
+        assertEquals(consolePadsById.getValue("md").name, consolePadsById.getValue("saturn").name)
+        assertEquals(consolePadsById.getValue("ngpc").name, consolePadsById.getValue("ngp").name)
     }
 
     @Test fun the3dsHasItsOwnArtNotTheDs() {
-        assertSame(Res.drawable.menu_pad_3ds, consolePadsById.getValue("3ds").res)
-        assertSame(Res.drawable.menu_pad_nds, consolePadsById.getValue("nds").res)
+        assertEquals("3ds", consolePadsById.getValue("3ds").name)
+        assertEquals("nds", consolePadsById.getValue("nds").name)
     }
 
     @Test fun aTagFindsItsConsolesPadWhateverItsCase() {
@@ -42,8 +41,8 @@ class ControllerArtTest {
     }
 
     @Test fun theAndroidConsoleHasTheGalaxyFold() {
-        assertSame(Res.drawable.menu_pad_android, consolePad(ANDROID_TAG)?.res)
-        assertTrue(consolePadsById.values.none { it.res == Res.drawable.menu_pad_android })   // not a registry console
+        assertEquals("android", consolePad(ANDROID_TAG)?.name)
+        assertTrue(consolePadsById.values.none { it.name == "android" })   // not a registry console
     }
 
     @Test fun brightnessIsPlayStationRelative() {

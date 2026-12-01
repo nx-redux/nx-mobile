@@ -496,7 +496,7 @@ fun NxBackdrop(
         if (games == null) {
             val pads = remember(tiles) { tiles.map { (it as? GridTile.Logo)?.pad } }
             val padBox = rowPadBox(g.itemH)
-            PrefetchPads(pads, selectedIndex, padBox.w.dp, padBox.h.dp)
+            PrefetchPads(pads, selectedIndex, padBox.w.dp, padBox.h.dp, CAROUSEL_PAD_DECODE_SHARE)
         }
         // A drag steps by the items' mean width (the row's widths differ; the handheld has no touch to follow).
         val swipeG = if (widths == null) g else rowLook.g.copy(itemW = widths.average().toFloat())
@@ -741,7 +741,7 @@ internal fun BoxPlaceholder(game: BackdropGame) {
 /**
  * [pad] behind its logo, larger than the slot (nothing here clips: the item draws ModulateAlpha), composed only while
  * it shows at all, so the items around the selection hold no picture; its own scope, so showing or hiding it recomposes
- * nothing else. The selection's pad when the row first shows is there on its first frame ([padPainter]'s settled).
+ * nothing else. A pad not decoded yet is drawn as nothing and appears in place.
  */
 @Composable
 private fun BoxScope.SlotPad(p: ConsolePad, pad: PadFrame) {
@@ -749,7 +749,7 @@ private fun BoxScope.SlotPad(p: ConsolePad, pad: PadFrame) {
     val shown by remember { derivedStateOf { frame.alpha() > 0f } }   // role: controller-art brightness (shown at all)
     if (!shown) return
     Image(
-        padPainter(p, pad.box.w.dp, pad.box.h.dp, settled = { frame.alpha() >= padAlpha(0f) }), contentDescription = null,   // role: controller-art brightness (at full)
+        padPainter(p, pad.box.w.dp, pad.box.h.dp, CAROUSEL_PAD_DECODE_SHARE), contentDescription = null,
         modifier = Modifier.align(Alignment.Center).offset(y = pad.box.dy.dp).requiredSize(pad.box.w.dp, pad.box.h.dp)
             .graphicsLayer { alpha = frame.alpha() },   // role: controller-art brightness
         contentScale = ContentScale.Fit,

@@ -96,6 +96,7 @@ import androidx.compose.ui.graphics.ColorMatrix
 import com.nxredux.mobile.ui.nx.padColorMatrix
 import com.nxredux.mobile.ui.nx.padPainter
 import com.nxredux.mobile.ui.nx.PrefetchPads
+import com.nxredux.mobile.ui.nx.LIST_PAD_DECODE_SHARE
 import com.nxredux.mobile.ui.nx.ConsolePad
 import com.nxredux.mobile.ui.nx.consolePad
 import com.nxredux.mobile.ui.nx.LIST_PAD_BRIGHTNESS
@@ -1061,10 +1062,10 @@ private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: L
             val p = bg.pad
             val boxW = maxWidth * (if (portrait) 0.82f else 0.74f)   // the box below, for the decode size
             val boxH = maxHeight * (if (portrait) 0.8f else 1f)
-            if (pads != null) PrefetchPads(pads, selected, boxW, boxH)
-            // The selection's pad: there on its first frame, a step as well ([padPainter]'s settled).
+            if (pads != null) PrefetchPads(pads, selected, boxW, boxH, LIST_PAD_DECODE_SHARE)
+            // A pad not decoded yet is drawn as nothing and appears in place; never the console before it.
             Image(
-                padPainter(p, boxW, boxH, settled = { true }), contentDescription = null, contentScale = ContentScale.Fit,
+                padPainter(p, boxW, boxH, LIST_PAD_DECODE_SHARE), contentDescription = null, contentScale = ContentScale.Fit,
                 colorFilter = ColorFilter.colorMatrix(ColorMatrix(padColorMatrix(LIST_PAD_BRIGHTNESS * p.brightness, 1f))),
                 modifier = Modifier.align(Alignment.CenterEnd)
                     .offset(x = maxWidth * (if (portrait) 0.22f else 0.16f), y = maxHeight * (if (portrait) 0f else 0.02f))
