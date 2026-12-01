@@ -57,6 +57,9 @@ import com.nxredux.mobile.ui.nx.LocalHasTouchscreen
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.GridTitleLines
 import com.nxredux.mobile.ui.nx.homeStripPitch
+import com.nxredux.mobile.ui.nx.mainMenuListTop
+import com.nxredux.mobile.ui.nx.HOME_LIST_GAP_ROWS
+import com.nxredux.mobile.ui.nx.nxTextScale
 import com.nxredux.mobile.ui.nx.homeStripLineH
 import com.nxredux.mobile.ui.nx.homeStatsHeader
 import com.nxredux.mobile.ui.nx.homeFrameHere
@@ -317,11 +320,14 @@ fun MainMenuScreen(
                                 NxRow(mainRowName(r), tag = (r as? MainRow.System)?.system?.takeIf { it.displayName in shared }?.tag)
                             }
                         }
-                        // As List Home's ([MainListBody]): the names on the page inset, the list under the icon row and on
-                        // the tab row, the selection free until the second row from an edge.
+                        // As List Home's ([MainListBody]): the names on the page inset, on the tab row, the selection free
+                        // until the second row from an edge. The rows start where Home's and the Games tab's do
+                        // ([mainMenuListTop], clear of the icon row), so they stay put between tabs; the room over them is empty.
+                        val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = nxTextScale())
                         MainListBody(
-                            listRows, selection, topRoom.pad,
+                            listRows, selection, maxOf(topRoom.pad.value, mainMenuListTop(frame)).dp,
                             onSelect, onOpen, onLongPress, Modifier.weight(1f),
+                            gapRows = HOME_LIST_GAP_ROWS,
                             bottomRows = mainMenuListBottomRows(shown.tabRow),   // the tab row hidden: half a row off the bottom edge
                         )
                     }
