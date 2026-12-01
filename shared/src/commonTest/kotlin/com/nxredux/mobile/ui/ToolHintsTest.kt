@@ -12,6 +12,7 @@ import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.ScrapeState
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.hintBarDrawn
+import com.nxredux.mobile.ui.nx.hintBarShowsHints
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -74,6 +75,14 @@ class ToolHintsTest {
         assertFalse(hintBarDrawn(FooterMode.HINTS, hidden = true, always = false))
         assertTrue(hintBarDrawn(FooterMode.HINTS, hidden = false, always = false))
         assertTrue(hintBarDrawn(FooterMode.HINTS, hidden = true, always = true))   // a pop-up's or Shortcuts' binding bar
+    }
+
+    // The keyboard typing into a prompt over the page: the page's bar shows no hints (its room kept, so nothing moves);
+    // the keyboard's own bar ([always]) keeps its key hints.
+    @Test fun a_bar_under_the_typing_keyboard_shows_no_hints() {
+        assertFalse(hintBarShowsHints(typing = true, always = false))
+        assertTrue(hintBarShowsHints(typing = true, always = true))
+        assertTrue(hintBarShowsHints(typing = false, always = false))
     }
 
     // Touch only there is no bar whatever the setting: the touch buttons stand in for it.

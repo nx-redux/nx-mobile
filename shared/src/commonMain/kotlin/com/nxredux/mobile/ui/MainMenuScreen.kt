@@ -67,6 +67,8 @@ import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.inPadOrder
 import com.nxredux.mobile.ui.nx.NxPriorityHints
+import com.nxredux.mobile.ui.nx.hintBarShowsHints
+import com.nxredux.mobile.ui.keyboard.LocalPromptKeyboard
 import com.nxredux.mobile.ui.nx.MenuTabRow
 import com.nxredux.mobile.ui.nx.MenuTitleRow
 import com.nxredux.mobile.ui.nx.NX_TOP_BAND_REACH
@@ -397,7 +399,9 @@ internal fun MenuBottomRow(
 ) {
     val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
     Box(Modifier.bottomRowRoom(MENU_BOTTOM_ROW_ROOM).pageFixed().then(modifier)) {
-        val barHints = if (!showHints) null else {
+        // Under the typing keyboard the row shows no hints, as a page's bar ([hintBarShowsHints]); the words stay put.
+        val typing = LocalPromptKeyboard.current.entry != null
+        val barHints = if (!showHints || !hintBarShowsHints(typing, always = false)) null else {
             val all = hints()
             val portrait = LocalPortrait.current
             remember(all, portrait, gamesTab) { if (gamesTab) gamesTabHintCandidates(all) else all.take(if (portrait) 1 else 2).inPadOrder() }

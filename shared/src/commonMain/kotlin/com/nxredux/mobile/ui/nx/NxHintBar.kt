@@ -59,6 +59,8 @@ import com.nxredux.mobile.shared.res.nav_trigger_r2
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.draw.alpha
+import com.nxredux.mobile.ui.keyboard.LocalPromptKeyboard
 
 data class Hint(val button: NxButton, val label: String, val touch: HintTouch = HintTouch.None)
 
@@ -236,6 +238,13 @@ val LocalNxHintBarAlignEnd = staticCompositionLocalOf { true }
 internal fun hintBarDrawn(footer: FooterMode, hidden: Boolean, always: Boolean): Boolean =
     footer != FooterMode.BUTTONS && (always || !hidden)
 
+/**
+ * Whether a drawn hint bar shows its hints: not while the keyboard types into a prompt over the page ([typing]), where
+ * the bar would sit dimmed between the prompt and the keys, unless it is a bar that must show ([always]: the keyboard's
+ * own). One that does not keeps its room, so the page above it never moves.
+ */
+internal fun hintBarShowsHints(typing: Boolean, always: Boolean): Boolean = !typing || always
+
 /** The hints shown in a bar: B Back is omitted (universal on a handheld), remaining hints in pad order. */
 internal fun visibleBarHints(hints: List<Hint>): List<Hint> =
     hints.filterNot { it.button == NxButton.B && it.label.equals("Back", ignoreCase = true) }.inPadOrder()
@@ -252,7 +261,8 @@ val NX_HINT_BAR_PAD = 6.dp
  * text alone, still tappable, where the on-screen pad does not draw the button). On a touch-only screen
  * ([LocalFooterMode] BUTTONS: no controller, no on-screen pad) it draws nothing and takes no room. [scrim]: the bar's ground.
  * [keepHeight]: an empty bar keeps a glyph's height (the two-pane Settings, where only the focused pane has hints, so
- * both panes' rows stay level). Under [LocalNxHintBarHidden] (Settings) it draws nothing unless [always].
+ * both panes' rows stay level). Under [LocalNxHintBarHidden] (Settings) it draws nothing unless [always]. Under the
+ * typing keyboard it keeps its room but shows nothing ([hintBarShowsHints]).
  */
 @Composable
 fun NxHintBar(
@@ -264,6 +274,8 @@ fun NxHintBar(
     val pageInset = nxPageInset()
     // A touch-only screen has no hint bar: its hints are reached by touch ([Hint.touch], taps, long press, back).
     if (!hintBarDrawn(LocalFooterMode.current, LocalNxHintBarHidden.current, always)) return
+    val shows = hintBarShowsHints(LocalPromptKeyboard.current.entry != null, always)
+    val tap = onHint.takeIf { shows }
     val glyphs = LocalHintGlyphs.current
     // ~60% of the glyph height; fixed, not screen- or font-scaled, but scaled by Appearance → Text size with the glyph.
     val scale = nxTextScale()
@@ -277,13 +289,13 @@ fun NxHintBar(
     Layout(
         content = {
             ordered.map { it to glyphs.glyphFor(it.button) }.forEachIndexed { i, (hint, glyph) ->
-                val clickable = if (onHint != null) Modifier.clickable { onHint(hint.button) } else Modifier
+                val clickable = if (tap != null) Modifier.clickable { tap(hint.button) } else Modifier
                 // When left-aligned, the first glyph is pulled back by the art's transparent margin so its disc sits on the text edge.
                 val item = if (!alignEnd && i == 0 && glyph != HintGlyph.TextOnly) Modifier.offset(x = -(glyphSize * NAV_ART_MARGIN)).then(clickable) else clickable
                 NxHintItem(hint, glyph, glyphSize, labelSize, item)
             }
         },
-        modifier = modifier.fillMaxWidth().background(scrim)
+        modifier = modifier.then(if (shows) Modifier else Modifier.alpha(0f)).fillMaxWidth().background(scrim)   // role: a bar under the typing keyboard, its room kept
             .then(LocalNxHintBarHeight.current?.let { Modifier.heightIn(min = it) } ?: Modifier)
             .padding(
                 start = LocalNxHintBarStart.current ?: pageInset.start, end = LocalNxHintBarEnd.current ?: LocalNxHintBarStart.current ?: pageInset.end,
