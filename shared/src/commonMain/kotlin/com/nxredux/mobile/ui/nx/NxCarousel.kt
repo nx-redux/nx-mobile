@@ -215,8 +215,8 @@ private fun BoxScope.CarouselItem(
 }
 
 /**
- * The Carousel caption's info rows under a [title], none without either. As on the handheld: the time and the
- * achievement count on the first row, the next goal on the second, an empty row left out; a game list's ([gameList])
+ * The Carousel caption's info rows under a [title], none without either: the achievement count with the next goal
+ * on the first row, the play time on the second ([backdropCaptionRows]), an empty row left out; a game list's ([gameList])
  * one line a row, as its vertical stack's caption ([stackCaptionRows]). With Layouts → Extra info hidden the info is
  * empty ([com.nxredux.mobile.ui.launcherGameInfo]), so the caption is the name alone and its drawn height
  * ([rememberCaptionHeights]) the name's, which [rowSelectedTop] centres on.

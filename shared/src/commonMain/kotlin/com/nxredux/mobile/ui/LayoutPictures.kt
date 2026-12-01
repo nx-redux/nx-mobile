@@ -188,8 +188,8 @@ internal fun gamesPicture(style: MenuStyle, vertical: Boolean = false, right: Bo
 }
 
 /**
- * The page title and button hints page's picture: a game list on the Fold's cover screen with its title ([title]) and the
- * hint bar ([hints]) shown or hidden (the main menu has no hint bar), the app's area above the pad (624 × 472).
+ * The page title and button hints page's picture: a game list on a handheld's screen with its title ([title]) and the
+ * hint bar ([hints]) shown or hidden (624 × 472).
  */
 internal fun chromePicture(title: Boolean, hints: Boolean): DrawableResource = when {
     title && hints -> Res.drawable.onboarding_chrome_title_hints
