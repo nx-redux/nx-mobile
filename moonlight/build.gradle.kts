@@ -35,6 +35,8 @@ android {
 }
 
 dependencies {
+    // Game is a ComponentActivity: the app's bottom screen (Compose) runs on its lifecycle.
+    api(libs.androidx.activity)
     api(libs.bouncycastle.prov)
     api(libs.bouncycastle.pkix)
     implementation(libs.jcodec)

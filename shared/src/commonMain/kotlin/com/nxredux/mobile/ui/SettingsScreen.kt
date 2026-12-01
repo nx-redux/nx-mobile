@@ -254,6 +254,7 @@ internal fun settingsRowAction(row: SettingsRow, section: SettingsSection?): Str
     SettingsKind.APP_UPDATE -> appUpdateHint(row.label)
     SettingsKind.RESET_DEFAULTS -> if (section == SettingsSection.SHORTCUTS) "Clear all" else "Reset"
     SettingsKind.BUTTON_LAYOUT_RESET, SettingsKind.MOONLIGHT_RESET_STREAMING, SettingsKind.MOONLIGHT_RESET_OSC -> "Reset"
+    SettingsKind.MOONLIGHT_PAD_BUTTONS -> "Open"
     SettingsKind.EXTRA -> "Remove"
     SettingsKind.GPU_DRIVER_ITEM -> if (row.gpuDriver == com.nxredux.mobile.gpudriver.GpuDriverChoice.SYSTEM) (if (row.current) null else "Use") else "Options"
     SettingsKind.KIDS_GUARD, SettingsKind.KIDS_ALARMS -> "Grant"

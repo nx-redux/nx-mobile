@@ -239,9 +239,28 @@ class AndroidMoonlightSettings(private val context: Context) : MoonlightSettings
             // --- Input ---
             add(toggle("checkbox_touchscreen_trackpad", MoonlightGroup.INPUT, R.string.title_checkbox_touchscreen_trackpad, str(R.string.summary_checkbox_touchscreen_trackpad), true))
             add(toggle("checkbox_mouse_nav_buttons", MoonlightGroup.INPUT, R.string.title_checkbox_mouse_nav_buttons, str(R.string.summary_checkbox_mouse_nav_buttons), false))
+            add(textToggle("checkbox_native_touch", MoonlightGroup.INPUT, "Native touch",
+                "Send touches on this screen to the PC as real touch input, so touch apps and games work as on a phone (needs Sunshine; " +
+                    "a PC without touch support gets mouse clicks instead). Applies while the touchscreen is not a trackpad, and always on " +
+                    "the top screen while the bottom screen is a trackpad.", true))
             // Pointer capture (Oreo) is what makes remote desktop mouse mode work; the SHIELD's raw mouse input does not need it.
             if (!shield) {
                 add(toggle("checkbox_absolute_mouse_mode", MoonlightGroup.INPUT, R.string.title_checkbox_absolute_mouse_mode, str(R.string.summary_checkbox_absolute_mouse_mode), false))
+            }
+
+            // --- Bottom screen ---
+            // A second screen, or a half-folded phone's lower half, becomes a trackpad and a pad of keys while a stream runs.
+            if (touch) {
+                val panelOn = p.getBoolean("nx_stream_panel", true)
+                add(textToggle("nx_stream_panel", MoonlightGroup.BOTTOM_SCREEN, "Show the bottom screen while streaming",
+                    "On a handheld's second screen, or the lower half of a half-folded phone: a trackpad with left, middle and right buttons " +
+                        "and a pad of keyboard buttons and macros. The top screen then touches the PC directly.", true))
+                add(stepper("nx_trackpad_speed", MoonlightGroup.BOTTOM_SCREEN, R.string.title_seekbar_bitrate, "How far the pointer moves for a finger's move.",
+                    (50..300 step 10).toList(), p.getInt("nx_trackpad_speed", 100), ::percent, enabled = panelOn).copy(title = "Trackpad speed"))
+                add(textToggle("nx_trackpad_tap", MoonlightGroup.BOTTOM_SCREEN, "Tap to click",
+                    "A quick tap on the trackpad clicks: one finger left, two fingers right, three fingers middle. Tap and then drag to drag.", true, enabled = panelOn))
+                add(textToggle("nx_trackpad_natural_scroll", MoonlightGroup.BOTTOM_SCREEN, "Natural scrolling",
+                    "Two fingers dragging down move the page down, as on a phone, instead of up, as a mouse wheel does.", false, enabled = panelOn))
             }
 
             // --- On-screen controls ---
@@ -370,6 +389,9 @@ class AndroidMoonlightSettings(private val context: Context) : MoonlightSettings
 
     private fun percent(v: Int) = "$v%"
 
+    private fun textToggle(key: String, group: MoonlightGroup, title: String, info: String, default: Boolean, enabled: Boolean = true) =
+        MoonlightOption(key, group, title, info, onOff, if (prefs.getBoolean(key, default)) 1 else 0, enabled)
+
     private fun bitrateLabel(kbps: Int): String = if (kbps % 1000 == 0) "${kbps / 1000} Mbps" else "${kbps / 1000.0} Mbps"
 
     private companion object {
@@ -379,7 +401,7 @@ class AndroidMoonlightSettings(private val context: Context) : MoonlightSettings
 
         /** The preferences stored as strings and as integers; every other option is a boolean. */
         val STRING_KEYS = setOf("list_resolution", "list_fps", "frame_pacing", "list_audio_config", "analog_scrolling", "video_format")
-        val INT_KEYS = setOf("seekbar_bitrate_kbps", "seekbar_deadzone", "seekbar_vibrate_fallback_strength", "seekbar_osc_opacity")
+        val INT_KEYS = setOf("seekbar_bitrate_kbps", "seekbar_deadzone", "seekbar_vibrate_fallback_strength", "seekbar_osc_opacity", "nx_trackpad_speed")
 
         /** The bitrates to step through, in kbps: Moonlight's range (0.5 to 150 Mbps), in coarser steps as it grows. */
         val BITRATES: List<Int> = buildList {

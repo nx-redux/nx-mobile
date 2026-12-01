@@ -15,6 +15,8 @@ NX Redux for Android phones, tablets and Android handhelds. The same pick-up-and
 
 **Settings → Moonlight** holds every Moonlight option (video, audio, gamepad, input, on-screen controls, host, interface, advanced) as NX rows over the preferences Moonlight's engine reads. The resolution and frame rate lists follow your display and decoders, and a new resolution or frame rate resets the bitrate, as in Moonlight.
 
+**The bottom screen.** While a stream runs, a handheld's second screen (Settings → Second screen on), or the lower half of a half-folded phone, becomes a trackpad with Left, Middle and Right buttons under it, and a Keys tab of keyboard buttons and macros. The stream's own screen then touches the PC directly, with native multi-touch (Sunshine; a PC without touch support gets the mouse). Make the buttons in **Tools → Moonlight → Bottom screen** (or Settings → Moonlight → Keys and macros): a label, then keys such as `Ctrl+Shift+Esc`, or a macro such as `down:Shift, "hello", 250ms, click` (Y on that page explains the words). Settings → Moonlight → Bottom screen holds the trackpad's speed, tapping and scrolling direction, and Input → Native touch turns native touch off. With the on-screen controller on, a half-folded phone hides it for the panel.
+
 Where it lives:
 
 - `moonlight/`: moonlight-android 12.2 as an Android library, its screens removed (`moonlight/UPSTREAM.md` lists what differs). `Game`, the stream, is the one activity kept.

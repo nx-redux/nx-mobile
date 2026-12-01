@@ -16,6 +16,7 @@ import com.nxredux.mobile.moonlight.MoonlightHost
 import com.nxredux.mobile.moonlight.MoonlightHostState
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nav_icon_add
+import com.nxredux.mobile.shared.res.nav_icon_key
 import com.nxredux.mobile.shared.res.nav_icon_pc
 import com.nxredux.mobile.ui.nx.*
 import org.jetbrains.compose.resources.DrawableResource
@@ -45,7 +46,7 @@ internal fun moonlightAppLine(app: MoonlightApp, runningAppId: Int): MoonlightLi
 
 /** The hint under the PC list for the row at [row]: what A does there. */
 internal fun moonlightHostHint(hosts: List<MoonlightHost>, row: Int): String {
-    val host = hosts.getOrNull(row) ?: return "Add PC"
+    val host = hosts.getOrNull(row) ?: return if (row == hosts.size) "Add PC" else "Open"
     return when {
         host.state != MoonlightHostState.ONLINE -> "Options"
         !host.paired -> "Pair"
@@ -77,7 +78,7 @@ private fun MoonlightHostsPage(
     if (screen.hosts.isEmpty()) {
         NxEmptyState(
             "Looking for PCs", "Moonlight finds PCs running Sunshine on this network. Make sure Sunshine is running, or add a PC by its address.",
-            listOf(Hint(NxButton.A, "Add PC"), back), onHint, modifier,
+            listOf(Hint(NxButton.A, "Add PC"), Hint(NxButton.Y, "Bottom screen"), back), onHint, modifier,
         )
         return
     }
@@ -87,12 +88,14 @@ private fun MoonlightHostsPage(
             screen.hosts.map { h ->
                 val line = moonlightHostLine(h)
                 NxRichRow(h.name, line.text, subtitleTone = line.tone, placeholder = Res.drawable.nav_icon_pc)
-            } + NxRichRow("Add PC", "By its IP address or name", placeholder = Res.drawable.nav_icon_add)
+            } + NxRichRow("Add PC", "By its IP address or name", placeholder = Res.drawable.nav_icon_add) +
+                NxRichRow("Bottom screen", "Trackpad and keys for a second screen", placeholder = Res.drawable.nav_icon_key)
         },
         selectedIndex = selectedIndex,
         hints = buildList {
             add(Hint(NxButton.A, moonlightHostHint(screen.hosts, selectedIndex)))
             if (selectedIndex < screen.hosts.size) { add(Hint(NxButton.MENU, "Options")); add(Hint(NxButton.X, "Add PC")) }
+            add(Hint(NxButton.Y, "Bottom screen"))
             add(back)
         },
         onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint,
@@ -176,7 +179,7 @@ private fun MoonlightModalLayer(screen: Screen.Moonlight, onModalSelect: (Int) -
 }
 
 @Composable
-private fun MoonlightModalList(caption: String, labels: List<String>, index: Int, onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit) {
+internal fun MoonlightModalList(caption: String, labels: List<String>, index: Int, onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit) {
     val rowHeight = 28.dp * nxTextScale()   // the rows grow with their text (Appearance → Text size)
     NxModal(caption = caption, kind = ModalKind.MENU, onButton = onButton) {
         NxList(labels.map { NxRow(it) }, index, onSelect = onSelect, onOpen = { onButton(NxButton.A) },

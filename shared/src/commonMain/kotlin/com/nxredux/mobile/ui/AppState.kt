@@ -3432,6 +3432,7 @@ class AppState(
                     SettingsKind.ANDROID_GAMES -> androidApps.openToolApps(AppPick.GAMES)
                     SettingsKind.RESET_DEFAULTS -> _screen.value = s.copy(confirmReset = true)   // asks first
                     SettingsKind.CLEAR_DOWNLOAD_PLAY, SettingsKind.MOONLIGHT_RESET_STREAMING, SettingsKind.MOONLIGHT_RESET_OSC -> _screen.value = s.copy(confirmReset = true)   // asks first
+                    SettingsKind.MOONLIGHT_PAD_BUTTONS -> openMoonlightKeysFromSettings()
                     SettingsKind.ALL_FILES -> deps.allFilesAccess?.openSettings()
                     SettingsKind.MIC_ACCESS -> deps.micAccess?.request()
                     SettingsKind.KIDS_PIN -> kidsUi.kidsChangePin()
@@ -3458,6 +3459,7 @@ class AppState(
             is Screen.GameTime -> gameTimeScreen?.onButton(s, NxButton.A)   // a row tap: its sessions (the options: MENU or a long press)
             is Screen.GameTimeSessions -> Unit   // read-only rows
             is Screen.Moonlight -> moonlightScreens?.onButton(s, NxButton.A)   // a row tap: open it (the menu: MENU or a long press)
+            is Screen.MoonlightKeys -> moonlightKeys?.onButton(s, NxButton.A)   // a row tap: edit it (the options: MENU or a long press)
             is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings,
             is Screen.ArtworkReset -> artworkScreens?.onButton(s, NxButton.A)
         }
@@ -3486,7 +3488,7 @@ class AppState(
     // --- Tools -> Moonlight ---
 
     private val moonlightScreens = deps.moonlight?.let { ml ->
-        MoonlightScreenController(scope, _screen, _selection, _error, ::showNotice, { title, text -> _message.value = title to text }, deps.openUrl, ml, leave = ::showTools)
+        MoonlightScreenController(scope, _screen, _selection, _error, ::showNotice, { title, text -> _message.value = title to text }, deps.openUrl, ml, ::openMoonlightKeys, leave = ::showTools)
     }
 
     /** A tap on a Moonlight menu row moves its highlight. */
@@ -3494,6 +3496,25 @@ class AppState(
 
     /** The Add PC prompt's text. */
     fun moonlightDraft(text: String) { moonlightScreens?.draft(text) }
+
+    // --- Tools -> Moonlight -> Bottom screen ---
+
+    private val moonlightKeys = deps.moonlight?.let { ml -> MoonlightKeysController(_screen, _selection, _error, ::showNotice, ml.pad) }
+
+    /** From the PC list: B returns to it. */
+    private fun openMoonlightKeys() { moonlightKeys?.open(leave = { moonlightScreens?.open() }) }
+
+    /** From Settings → Moonlight: B returns to that page, where it was. */
+    private fun openMoonlightKeysFromSettings() {
+        val back = _screen.value to _selection.value
+        moonlightKeys?.open(leave = { _screen.value = back.first; _selection.value = back.second; settingsUi.refreshSettings() })
+    }
+
+    /** A tap on a Bottom screen menu row moves its highlight. */
+    fun moonlightKeysSelectModal(index: Int) { moonlightKeys?.selectModal(index) }
+
+    /** The label or keys prompt's text. */
+    fun moonlightKeysDraft(text: String) { moonlightKeys?.draft(text) }
 
     /** The Game Tracker list and its lit row beside [screen] (a game's sessions) in the column browser; null otherwise. */
     fun gameTimeParent(screen: Screen): GameTimeParent? = gameTimeScreen?.parentOf(screen)
@@ -4179,6 +4200,7 @@ class AppState(
         if (emulatorSettings.onButton(_screen.value, button)) return
         if (gameTimeScreen?.onButton(_screen.value, button) == true) return   // B without a modal falls through to back()
         if (moonlightScreens?.onButton(_screen.value, button) == true) return   // B without a modal goes back a level itself
+        if (moonlightKeys?.onButton(_screen.value, button) == true) return   // B without a modal goes back a level itself
         (_screen.value as? Screen.ArtworkSettings)?.takeIf { button == NxButton.X && !it.dialogOpen }?.let {   // X: the selected row's info
             if (settingsUi.selectedSettingShowsInfo()) showSettingInfo(_selection.value.index); return
         }
@@ -4312,6 +4334,9 @@ class AppState(
             is Screen.FilePicker -> s.prompt?.let { one("folder", "Folder name", it, ::filePickerDraft) }
             is Screen.Settings -> s.nameDraft?.let { one("player-name", "Player name", it, ::playerNameDraft) }
             is Screen.Moonlight -> (s.modal as? MoonlightModal.Add)?.let { one("moonlight-add", "PC address", it.draft, ::moonlightDraft, "Add") }
+            is Screen.MoonlightKeys -> (s.modal as? MoonlightKeysModal.Edit)?.let {
+                one("moonlight-key-${it.step}", it.title, it.draft, ::moonlightKeysDraft, if (it.step == MoonlightKeysModal.Edit.Field.LABEL) "Next" else "Save")
+            }
             is Screen.Systems -> s.search?.let { one("search", "Search", it, ::searchDraft, "Search") } ?: menuPromptSpec(s.menu)
             is Screen.Games -> s.search?.let { one(if (s.isTab) "search" else "list-search", "Search", it, ::searchDraft, "Search") } ?: menuPromptSpec(s.menu)   // the tab's is the global search
             else -> menuPromptSpec(s.contextMenu)
@@ -4444,6 +4469,7 @@ class AppState(
             is Screen.GameTime -> { if (s.modal != null) gameTimeScreen?.back(s) else showTools(); true }
             is Screen.GameTimeSessions -> { gameTimeScreen?.leaveSessions() ?: showTools(); true }
             is Screen.Moonlight -> { moonlightScreens?.back(s) ?: showTools(); true }
+            is Screen.MoonlightKeys -> { moonlightKeys?.back(s) ?: showTools(); true }
             is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings,
             is Screen.ArtworkReset -> { artworkScreens?.onButton(s, NxButton.B) ?: showTools(); true }
             else -> false

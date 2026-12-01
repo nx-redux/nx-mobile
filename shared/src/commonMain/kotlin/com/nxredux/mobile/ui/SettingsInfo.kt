@@ -302,6 +302,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.MOONLIGHT_OPTION -> row.info?.let { quiet(it) } ?: SettingText("")
     SettingsKind.MOONLIGHT_RESET_STREAMING -> quiet("Back to Moonlight's defaults for resolution, frame rate, bitrate, video format, HDR, Unlock FPS and Full range")
     SettingsKind.MOONLIGHT_RESET_OSC -> quiet("Delete the saved layout of the on-screen controls")
+    SettingsKind.MOONLIGHT_PAD_BUTTONS -> quiet("Add, edit and arrange the keyboard buttons and macros of the bottom screen's Keys tab")
     SettingsKind.CABLE_LINK_DELAY_OVERLAY -> quiet("Show the current input delay in a Cable Link over Wi-Fi session")
     SettingsKind.DEBUG_LOG -> quiet(
         "Saves detailed logs to Logs in your home folder, for a bug report",

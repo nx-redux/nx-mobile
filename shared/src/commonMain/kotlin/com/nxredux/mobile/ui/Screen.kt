@@ -219,6 +219,11 @@ sealed interface Screen {
         val showHidden: Boolean = false,
         val modal: MoonlightModal? = null,
     ) : Screen
+    /**
+     * Tools -> Moonlight -> Bottom screen: the buttons of a stream's bottom screen (its Keys tab); [modal] is a menu, the
+     * label and keys prompts, a confirm or the help over them ([MoonlightKeysController]).
+     */
+    data class MoonlightKeys(val buttons: List<com.nxredux.mobile.moonlight.PadButton>, val modal: MoonlightKeysModal? = null) : Screen
     /** Tools -> Artwork: the counts, account and job lines, then the rows ([ArtworkScreenController]). */
     data class Artwork(val details: List<String>, val rows: List<ArtworkRow>) : Screen
     /** Artwork -> Fetch by console: one row per main-menu console group with a supported game. */
@@ -288,6 +293,7 @@ internal fun textEntryOpen(s: Screen): Boolean = when (s) {
     is Screen.FilePicker -> s.prompt != null
     is Screen.Settings -> s.nameDraft != null
     is Screen.Moonlight -> s.modal is MoonlightModal.Add
+    is Screen.MoonlightKeys -> s.modal is MoonlightKeysModal.Edit
     is Screen.Systems -> s.search != null || s.menu?.prompt.isTextEntry
     is Screen.Games -> s.search != null || s.menu?.prompt.isTextEntry
     else -> s.contextMenu?.prompt.isTextEntry

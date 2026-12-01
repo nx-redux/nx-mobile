@@ -78,8 +78,8 @@ fun moonlightAppActions(app: MoonlightApp, host: MoonlightHost): List<MoonlightA
 fun moonlightVisibleApps(apps: List<MoonlightApp>, showHidden: Boolean): List<MoonlightApp> =
     apps.filter { showHidden || !it.hidden }.sortedBy { it.name.lowercase() }
 
-/** The PC list's row count: every PC and the Add PC row after them. */
-internal fun moonlightHostRows(hosts: List<MoonlightHost>): Int = hosts.size + 1
+/** The PC list's row count: every PC, then the Add PC row and the Bottom screen row. */
+internal fun moonlightHostRows(hosts: List<MoonlightHost>): Int = hosts.size + 2
 
 /**
  * Tools → Moonlight: the PC list (A opens a PC's apps, or pairs it, or opens its menu while it is offline; MENU or a
@@ -96,6 +96,8 @@ internal class MoonlightScreenController(
     private val message: (String, String) -> Unit,
     private val openUrl: (String) -> Unit,
     private val ml: MoonlightController,
+    /** Opens the Bottom screen page (the trackpad and key buttons of a stream's second screen); the PC list is opened again when it leaves. */
+    private val openKeys: () -> Unit,
     /** Back to the Tools tab. */
     private val leave: () -> Unit,
 ) {
@@ -233,6 +235,7 @@ internal class MoonlightScreenController(
             NxButton.B -> back(s)
             NxButton.MENU -> openMenu(s)
             NxButton.X -> if (s.host == null) setModal(MoonlightModal.Add())
+            NxButton.Y -> if (s.host == null) toKeys()
             else -> Unit
         }
         return true
@@ -243,7 +246,7 @@ internal class MoonlightScreenController(
         val row = selection.value.index
         val host = s.host
         if (host == null) {
-            val h = s.hosts.getOrNull(row) ?: return setModal(MoonlightModal.Add())   // the row after the PCs: Add PC
+            val h = s.hosts.getOrNull(row) ?: return if (row == s.hosts.size) setModal(MoonlightModal.Add()) else toKeys()   // after the PCs: Add PC, then Bottom screen
             when {
                 h.state != MoonlightHostState.ONLINE -> openMenu(s)   // offline or refreshing: wake, details, delete
                 !h.paired -> pair(h)
@@ -254,6 +257,11 @@ internal class MoonlightScreenController(
         val app = visibleApps(s).getOrNull(row) ?: return
         // Another app running: starting one means quitting that, so the menu asks first.
         if (host.runningAppId != 0) openMenu(s) else start(host, app.id)
+    }
+
+    private fun toKeys() {
+        stopWatching()
+        openKeys()
     }
 
     private fun openMenu(s: Screen.Moonlight) {

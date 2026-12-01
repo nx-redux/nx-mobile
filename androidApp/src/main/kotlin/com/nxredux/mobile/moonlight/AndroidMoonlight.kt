@@ -1,5 +1,6 @@
 package com.nxredux.mobile.moonlight
 
+import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,11 @@ import com.limelight.nvstream.wol.WakeOnLanSender
 import com.limelight.preferences.GlPreferences
 import com.limelight.utils.CacheHelper
 import com.limelight.utils.ServerHelper
+import com.nxredux.mobile.runner.BottomScreen
+import com.nxredux.mobile.runner.DualScreen
+import com.nxredux.mobile.runner.PictureOn
+import com.nxredux.mobile.runner.SecondScreens
+import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.settings.AndroidDeviceInfo
 import com.nxredux.mobile.tryOrNull
 import kotlinx.coroutines.CompletableDeferred
@@ -54,7 +60,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * The service's calls are made on one lane ([serial]) so start, stop, open and close apply in the order they were asked.
  */
-class AndroidMoonlight(context: Context, private val scope: CoroutineScope) : MoonlightController {
+class AndroidMoonlight(context: Context, private val scope: CoroutineScope, override val pad: PadButtons) : MoonlightController {
     private val app = context.applicationContext
     private val io = Dispatchers.IO
     private val serial = Dispatchers.IO.limitedParallelism(1)
@@ -494,8 +500,32 @@ class AndroidMoonlight(context: Context, private val scope: CoroutineScope) : Mo
         val listed = _apps.value?.takeIf { it.hostUuid == uuid }?.apps?.firstOrNull { it.id == appId }
         val target = NvApp(listed?.name ?: "app", appId, listed?.hdr ?: false)
         ensureGlRenderer()
-        app.startActivity(ServerHelper.createStartIntent(app, target, computer, b).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val intent = ServerHelper.createStartIntent(app, target, computer, b).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val display = streamDisplay()
+        if (display != null) app.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(display).toBundle())
+        else app.startActivity(intent)
         return null
+    }
+
+    /**
+     * The display the stream goes on when a handheld has a second screen and the bottom screen's panel is to use the other:
+     * the picture screen, as for a game ([DualScreen.pictureOn]: the wider one, or what Settings → Second screen → Bottom
+     * screen says). Null: the display this app is on, as usual.
+     */
+    @Suppress("DEPRECATION")
+    private fun streamDisplay(): Int? {
+        val settings = AndroidAppSettings(app)
+        if (!settings.secondScreen || !AndroidStreamPanelPrefs(app).enabled) return null
+        val second = SecondScreens(app).builtInNow() ?: return null
+        val dm = app.getSystemService(android.hardware.display.DisplayManager::class.java)
+        val main = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY) ?: return null
+        val a = android.graphics.Point().also { main.getRealSize(it) }
+        val b = android.graphics.Point().also { second.getRealSize(it) }
+        val picture = DualScreen.pictureOn(
+            maxOf(a.x, a.y), minOf(a.x, a.y), maxOf(b.x, b.y), minOf(b.x, b.y),
+            BottomScreen.resolve(null, settings.bottomScreen),
+        )
+        return if (picture == PictureOn.SECOND) second.displayId else null
     }
 
     /**

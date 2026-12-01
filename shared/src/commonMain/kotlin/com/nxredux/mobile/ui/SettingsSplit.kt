@@ -69,7 +69,7 @@ fun followsButtonHints(screen: Screen): Boolean = when (screen) {
     is Screen.CheatDb, Screen.DeviceSync,
     Screen.RetroAchievements, is Screen.RaDownload, Screen.RaProfile, is Screen.RaConsoles, is Screen.RaGames, is Screen.RaGame,
     is Screen.RaAchievement, is Screen.RaSettings,
-    is Screen.GameTime, is Screen.GameTimeSessions, is Screen.Moonlight,
+    is Screen.GameTime, is Screen.GameTimeSessions, is Screen.Moonlight, is Screen.MoonlightKeys,
     is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings, is Screen.ArtworkReset -> true
     is Screen.EmulatorOptions -> !gameSettingsModal(screen)
     else -> false

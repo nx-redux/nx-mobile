@@ -30,8 +30,9 @@ enum class SettingsKind { PLAYER_NAME, HOME, ADD_EXTRA, EXTRA, RESCAN, HIDDEN, U
     // Settings -> Kids Mode: the page itself, On / Off, Change PIN, a day's play time, Allowed apps, the two missing
     // permissions' warnings and Forgot PIN?.
     KIDS_MODE, KIDS_ENABLE, KIDS_PIN, KIDS_DAY, KIDS_APPS, KIDS_GUARD, KIDS_ALARMS, KIDS_HOME, KIDS_FORGOT,
-    // Settings -> Moonlight: an option (its key in [SettingsRow.moonlightKey]), and the two resets, which ask first.
-    MOONLIGHT_OPTION, MOONLIGHT_RESET_STREAMING, MOONLIGHT_RESET_OSC }
+    // Settings -> Moonlight: an option (its key in [SettingsRow.moonlightKey]), the two resets, which ask first, and the row
+    // that opens the bottom screen's buttons (Tools -> Moonlight -> Bottom screen).
+    MOONLIGHT_OPTION, MOONLIGHT_RESET_STREAMING, MOONLIGHT_RESET_OSC, MOONLIGHT_PAD_BUTTONS }
 
 /**
  * A Settings page. [parent] null: a section of the Tools -> Settings menu, in this order; else a sub-page of that

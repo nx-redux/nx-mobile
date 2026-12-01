@@ -688,6 +688,12 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         WithIndex(selection) { MoonlightScreen(s, it, state::select, { state.openSelected() }, state::moonlightSelectModal, state::moonlightDraft, onHint = state::onButton) }
                     }
                 }
+                // Moonlight's Bottom screen buttons, on the same insets.
+                is Screen.MoonlightKeys -> Box(Modifier.fillMaxSize().padding(start = settingsPlateStart(), end = settingsPlateEnd())) {
+                    CompositionLocalProvider(LocalNxHintBarStart provides nxListInset()) {
+                        WithIndex(selection) { MoonlightKeysScreen(s, it, state::select, { state.openSelected() }, state::moonlightKeysSelectModal, state::moonlightKeysDraft, onHint = state::onButton) }
+                    }
+                }
                 // A game's sessions: on a split window beside the tracker list (the RetroAchievements column browser's rule); else one page.
                 is Screen.GameTimeSessions ->
                     if (gameTimeSplitView(splitWindow(), s)) GameTimeSplitScreen(state, s, selection)

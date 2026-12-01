@@ -11,3 +11,6 @@ What differs from upstream:
   (`androidApp/.../moonlight`); `Game`, the stream, is the one activity kept.
 - Built for `arm64-v8a` only, as NX Redux Mobile is. The rooted `evdev_reader` flavor is not built.
 - `ServerHelper` no longer builds shortcut intents.
+- `Game` is a `ComponentActivity` and talks to the app through `StreamBridge` (a host that adds the bottom screen, and an input sink
+  for its trackpad and keys); it can keep the picture off a margin of the window (`setStreamInsets`), and sends native touch
+  (`checkbox_native_touch`), which upstream had switched off, when the touchscreen is not a trackpad or a bottom screen is up.

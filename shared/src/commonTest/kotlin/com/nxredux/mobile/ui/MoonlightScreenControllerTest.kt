@@ -116,6 +116,11 @@ class MoonlightScreenControllerTest {
             override fun resetOnScreenControls() = Unit
             override fun resetStreaming() = Unit
         }
+        override val pad = object : com.nxredux.mobile.moonlight.PadButtons {
+            override val buttons = MutableStateFlow(com.nxredux.mobile.moonlight.DEFAULT_PAD_BUTTONS)
+            override fun set(buttons: List<com.nxredux.mobile.moonlight.PadButton>) { this.buttons.value = buttons }
+            override fun reset() { buttons.value = com.nxredux.mobile.moonlight.DEFAULT_PAD_BUTTONS }
+        }
     }
 
     private class Rig(val ml: FakeMoonlight, val scope: CoroutineScope) {
@@ -125,7 +130,8 @@ class MoonlightScreenControllerTest {
         val notices = mutableListOf<String>()
         val messages = mutableListOf<Pair<String, String>>()
         var left = 0
-        val c = MoonlightScreenController(scope, screen, selection, error, { notices += it }, { t, m -> messages += t to m }, {}, ml, leave = { left++ })
+        var keys = 0
+        val c = MoonlightScreenController(scope, screen, selection, error, { notices += it }, { t, m -> messages += t to m }, {}, ml, { keys++ }, leave = { left++ })
         val page: Screen.Moonlight get() = screen.value as Screen.Moonlight
         fun press(vararg buttons: NxButton) = buttons.forEach { c.onButton(screen.value, it) }
     }
@@ -140,17 +146,29 @@ class MoonlightScreenControllerTest {
             c.open()
             assertEquals(listOf("start-updates"), ml.calls)
             assertEquals(listOf("a", "bb"), page.hosts.map { it.uuid })
-            assertEquals(3, selection.value.count)
+            assertEquals(4, selection.value.count)
         }
     }
 
     @Test fun aPcFoundLaterJoinsTheOpenListAndKeepsTheRowCount() = runTest {
         rig {
             c.open()
-            assertEquals(1, selection.value.count)
-            ml.hosts.value = listOf(host("a"))
             assertEquals(2, selection.value.count)
+            ml.hosts.value = listOf(host("a"))
+            assertEquals(3, selection.value.count)
             assertEquals(listOf("a"), page.hosts.map { it.uuid })
+        }
+    }
+
+    @Test fun theBottomScreenRowAndYOpenTheButtonsPageAndStopPolling() = runTest {
+        rig(FakeMoonlight().apply { hosts.value = listOf(host("a")) }) {
+            c.open()
+            press(NxButton.Y)
+            assertEquals(1, keys)
+            assertEquals(listOf("start-updates", "stop-updates"), ml.calls)
+            c.open()
+            press(NxButton.DOWN, NxButton.DOWN, NxButton.A)   // past the PC and Add PC: the Bottom screen row
+            assertEquals(2, keys)
         }
     }
 

@@ -2,7 +2,7 @@ package com.nxredux.mobile.moonlight
 
 /** A group of Settings → Moonlight rows, as Moonlight's own settings screen groups them. */
 enum class MoonlightGroup(val label: String) {
-    VIDEO("Video"), AUDIO("Audio"), GAMEPAD("Gamepad"), INPUT("Input"), ON_SCREEN("On-screen controls"),
+    VIDEO("Video"), AUDIO("Audio"), GAMEPAD("Gamepad"), INPUT("Input"), BOTTOM_SCREEN("Bottom screen"), ON_SCREEN("On-screen controls"),
     HOST("Host"), INTERFACE("Interface"), ADVANCED("Advanced"),
 }
 

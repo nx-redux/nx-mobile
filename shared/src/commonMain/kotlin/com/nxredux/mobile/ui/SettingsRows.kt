@@ -209,6 +209,9 @@ internal class SettingsRows(
                 options.forEach { o ->
                     add(SettingsRow(SettingsKind.MOONLIGHT_OPTION, o.title, o.values.getOrNull(o.current)?.label ?: "—", enabled = o.enabled, moonlightKey = o.key, info = o.info))
                 }
+                if (group == com.nxredux.mobile.moonlight.MoonlightGroup.BOTTOM_SCREEN) {
+                    add(SettingsRow(SettingsKind.MOONLIGHT_PAD_BUTTONS, "Keys and macros"))
+                }
             }
             add(SettingsRow(SettingsKind.GAP, ""))
             add(SettingsRow(SettingsKind.SECTION, "Reset"))

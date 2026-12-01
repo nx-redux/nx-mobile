@@ -128,4 +128,7 @@ interface MoonlightController {
     suspend fun testNetwork(): String
 
     val settings: MoonlightSettings
+
+    /** The bottom screen's Keys tab: its buttons and macros, edited in the menu ([PadButtons]). */
+    val pad: PadButtons
 }

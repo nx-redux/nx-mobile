@@ -17,6 +17,7 @@ import com.limelight.binding.video.CrashListener;
 import com.limelight.binding.video.MediaCodecDecoderRenderer;
 import com.limelight.binding.video.MediaCodecHelper;
 import com.limelight.binding.video.PerfOverlayListener;
+import androidx.activity.ComponentActivity;
 import com.limelight.nvstream.NvConnection;
 import com.limelight.nvstream.NvConnectionListener;
 import com.limelight.nvstream.StreamConfiguration;
@@ -87,7 +88,7 @@ import java.security.cert.X509Certificate;
 import java.util.Locale;
 
 
-public class Game extends Activity implements SurfaceHolder.Callback,
+public class Game extends ComponentActivity implements SurfaceHolder.Callback,
         OnGenericMotionListener, OnTouchListener, NvConnectionListener, EvdevListener,
         OnSystemUiVisibilityChangeListener, GameGestures, StreamView.InputCallbacks,
         PerfOverlayListener, UsbDriverService.UsbDriverStateListener, View.OnKeyListener {
@@ -96,6 +97,15 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     // Only 2 touches are supported
     private final TouchContext[] touchContextMap = new TouchContext[2];
     private long threeFingerDownTime = 0;
+
+    // Touch on the stream: with native touch the touches reach the host as they are (Sunshine); the contexts above are the
+    // mouse fallback for a host without touch, and what the touchscreen does as a trackpad.
+    private boolean nativeGesture = false;  // this gesture goes to the host as touch events
+    private boolean nativeSwallow = false;  // a three finger gesture: nothing reaches the host until the fingers are up
+    // The bottom screen (trackpad and keys, on the second display or the lower half of a fold) is the pointer: this
+    // screen touches the PC directly, whatever the trackpad setting says.
+    private boolean bottomPanelActive = false;
+    private byte sinkModifiers = 0;
 
     private static final int REFERENCE_HORIZ_RES = 1280;
     private static final int REFERENCE_VERT_RES = 720;
@@ -492,16 +502,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         inputManager.registerInputDeviceListener(keyboardTranslator, null);
 
         // Initialize touch contexts
-        for (int i = 0; i < touchContextMap.length; i++) {
-            if (!prefConfig.touchscreenTrackpad) {
-                touchContextMap[i] = new AbsoluteTouchContext(conn, i, streamView);
-            }
-            else {
-                touchContextMap[i] = new RelativeTouchContext(conn, i,
-                        REFERENCE_HORIZ_RES, REFERENCE_VERT_RES,
-                        streamView, prefConfig);
-            }
-        }
+        buildTouchContexts();
 
         if (prefConfig.onscreenController) {
             // create virtual onscreen controller
@@ -532,6 +533,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // The connection will be started when the surface gets created
         streamView.getHolder().addCallback(this);
+
+        // The app's bottom screen (a trackpad and key buttons on the second display or a fold's lower half) joins here.
+        StreamBridge.created(this);
     }
 
     private void setPreferredOrientationForCurrentDisplay() {
@@ -1034,6 +1038,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        StreamBridge.destroyed(this);
 
         if (controllerHandler != null) {
             controllerHandler.destroy();
@@ -2002,7 +2007,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 // If this is the parent view, we'll offset our coordinates to appear as if they
                 // are relative to the StreamView like our StreamView touch events are.
                 float xOffset, yOffset;
-                if (view != streamView && !prefConfig.touchscreenTrackpad) {
+                if (view != streamView && !usesTrackpad()) {
                     xOffset = -streamView.getX();
                     yOffset = -streamView.getY();
                 }
@@ -2015,6 +2020,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
                 int eventX = (int)(event.getX(actionIndex) + xOffset);
                 int eventY = (int)(event.getY(actionIndex) + yOffset);
+
+                // Native touch: the host gets the touches themselves; false means it has no touch, and the contexts below run.
+                if (usesNativeTouch() && handleNativeTouch(view, event)) {
+                    return true;
+                }
 
                 // Special handling for 3 finger gesture
                 if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN &&
@@ -2031,14 +2041,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     return true;
                 }
 
-                // TODO: Re-enable native touch when have a better solution for handling
-                // cancelled touches from Android gestures and 3 finger taps to activate
-                // the software keyboard.
-                /*if (!prefConfig.touchscreenTrackpad && trySendTouchEvent(view, event)) {
-                    // If this host supports touch events and absolute touch is enabled,
-                    // send it directly as a touch event.
-                    return true;
-                }*/
+                // Native touch is handled above ([handleNativeTouch]): a three finger tap and Android's cancelled touches
+                // are dealt with there.
 
                 TouchContext context = getTouchContext(actionIndex);
                 if (context == null) {
@@ -2412,6 +2416,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
                 connected = true;
                 connecting = false;
+                StreamBridge.connected(Game.this);
                 updatePipAutoEnter();
 
                 // Hide the mouse cursor now after a short delay.
@@ -2685,4 +2690,177 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 return false;
         }
     }
+
+    private boolean usesTrackpad() {
+        return prefConfig.touchscreenTrackpad && !bottomPanelActive;
+    }
+
+    private boolean usesNativeTouch() {
+        return prefConfig.nativeTouch && !usesTrackpad();
+    }
+
+    /** (Re)creates the two touch contexts for how the touchscreen works now: absolute mouse, or a trackpad. */
+    private void buildTouchContexts() {
+        for (int i = 0; i < touchContextMap.length; i++) {
+            if (touchContextMap[i] != null) {
+                touchContextMap[i].cancelTouch();
+            }
+            if (!usesTrackpad()) {
+                touchContextMap[i] = new AbsoluteTouchContext(conn, i, streamView);
+            }
+            else {
+                touchContextMap[i] = new RelativeTouchContext(conn, i,
+                        REFERENCE_HORIZ_RES, REFERENCE_VERT_RES,
+                        streamView, prefConfig);
+            }
+        }
+    }
+
+    /**
+     * Sends a finger's event to the host as touch. False: the host has no touch events, or this gesture does not go to it
+     * (its first finger was refused), so the mouse contexts take it. A third finger of a native gesture takes back what the
+     * host was sent and, once the fingers are up quickly, opens the keyboard, as it does for the mouse contexts.
+     */
+    private boolean handleNativeTouch(View view, MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            nativeGesture = false;
+            nativeSwallow = false;
+        }
+
+        if (nativeSwallow) {
+            if (action == MotionEvent.ACTION_UP) {
+                nativeSwallow = false;
+                if (event.getEventTime() - threeFingerDownTime < THREE_FINGER_TAP_THRESHOLD &&
+                        (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || (event.getFlags() & MotionEvent.FLAG_CANCELED) == 0)) {
+                    toggleKeyboard();
+                }
+            }
+            else if (action == MotionEvent.ACTION_CANCEL) {
+                nativeSwallow = false;
+            }
+            return true;
+        }
+
+        if (nativeGesture && action == MotionEvent.ACTION_POINTER_DOWN && event.getPointerCount() == 3) {
+            threeFingerDownTime = event.getEventTime();
+            conn.sendTouchEvent(MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, 0, 0, 0, 0, 0, 0, MoonBridge.LI_ROT_UNKNOWN);
+            nativeGesture = false;
+            nativeSwallow = true;
+            return true;
+        }
+
+        if (nativeGesture || action == MotionEvent.ACTION_DOWN) {
+            if (trySendTouchEvent(view, event)) {
+                nativeGesture = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
+                return true;
+            }
+            // Mid-gesture the host cannot change its mind; a refused first finger leaves the gesture to the mouse.
+            return nativeGesture;
+        }
+        return false;
+    }
+
+    /** The app's bottom screen is up (or gone): this screen's touch goes to the PC directly while it is. Main thread. */
+    public void setBottomPanelActive(boolean active) {
+        if (bottomPanelActive == active) {
+            return;
+        }
+        bottomPanelActive = active;
+        if (nativeGesture && conn != null) {
+            conn.sendTouchEvent(MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, 0, 0, 0, 0, 0, 0, MoonBridge.LI_ROT_UNKNOWN);
+        }
+        nativeGesture = false;
+        nativeSwallow = false;
+        if (conn != null) {
+            buildTouchContexts();
+        }
+    }
+
+    /**
+     * Keeps the picture (and the touch area around it) off [left], [top], [right] and [bottom] px of the window: a fold's
+     * lower half belongs to the bottom screen. The on-screen controller covers the whole window, so it steps aside.
+     */
+    public void setStreamInsets(int left, int top, int right, int bottom) {
+        View background = findViewById(R.id.backgroundTouchView);
+        for (View v : new View[] { streamView, background }) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
+            lp.setMargins(left, top, right, bottom);
+            v.setLayoutParams(lp);
+        }
+        if (virtualController != null) {
+            if (bottom > 0) {
+                virtualController.hide();
+            }
+            else if (!isFinishing()) {
+                virtualController.show();
+            }
+        }
+    }
+
+    /** What the app's bottom screen sends into this stream. */
+    public StreamBridge.Sink getInputSink() {
+        return sink;
+    }
+
+    private final StreamBridge.Sink sink = new StreamBridge.Sink() {
+        @Override
+        public boolean isConnected() {
+            return connected && conn != null;
+        }
+
+        @Override
+        public void mouseMove(int dx, int dy) {
+            if (!isConnected()) return;
+            conn.sendMouseMove((short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, dx)),
+                    (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, dy)));
+        }
+
+        @Override
+        public void mouseButton(int id, boolean down) {
+            if (!isConnected() || id < MouseButtonPacket.BUTTON_LEFT || id > MouseButtonPacket.BUTTON_X2) return;
+            if (down) {
+                conn.sendMouseButtonDown((byte) id);
+            }
+            else {
+                conn.sendMouseButtonUp((byte) id);
+            }
+        }
+
+        @Override
+        public void scroll(int vertical, int horizontal) {
+            if (!isConnected()) return;
+            if (vertical != 0) conn.sendMouseHighResScroll((short) vertical);
+            if (horizontal != 0) conn.sendMouseHighResHScroll((short) horizontal);
+        }
+
+        @Override
+        public void key(int vk, boolean down) {
+            if (!isConnected()) return;
+            byte flag = 0;
+            switch (vk) {
+                case 0xA0: case 0xA1: case 0x10: flag = KeyboardPacket.MODIFIER_SHIFT; break;
+                case 0xA2: case 0xA3: case 0x11: flag = KeyboardPacket.MODIFIER_CTRL; break;
+                case 0xA4: case 0xA5: case 0x12: flag = KeyboardPacket.MODIFIER_ALT; break;
+                case 0x5B: case 0x5C: flag = KeyboardPacket.MODIFIER_META; break;
+                default: break;
+            }
+            // The modifier byte of a modifier's own press includes it going down, and not once it is up.
+            if (down) sinkModifiers |= flag; else sinkModifiers &= ~flag;
+            short keyMap = (short) (0x8000 | (vk & 0xFF));
+            conn.sendKeyboardInput(keyMap, down ? KeyboardPacket.KEY_DOWN : KeyboardPacket.KEY_UP,
+                    (byte) (sinkModifiers | modifierFlags), (byte) 0);
+        }
+
+        @Override
+        public void text(String text) {
+            if (!isConnected() || text == null || text.isEmpty()) return;
+            conn.sendUtf8Text(text);
+        }
+
+        @Override
+        public void toggleKeyboard() {
+            Game.this.toggleKeyboard();
+        }
+    };
 }
