@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +63,8 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.EaseOut
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.InfoLine
@@ -537,11 +539,24 @@ private const val DRAIN_INK_ALPHA = 0.42f   // role: Grid Home's unselected icon
 /** A drained card's edge (no ring there): wide enough to show its rounded shape on a dark picture. */
 internal val NX_DRAIN_EDGE = 2.dp
 
-/** How lit a tile is, 0 (not) to 1 (selected), eased over [NX_DRAIN_MS] (ease-out) as [lit] changes; read at draw time. */
+/**
+ * How lit a tile is, 0 (not) to 1 (selected), eased over [NX_DRAIN_MS] (ease-out) as [lit] changes; read at draw time.
+ * A tile holds no animation until [lit] first changes: most tiles in a scrolling list are never selected, and each
+ * would otherwise start an animation and its coroutine as it scrolls in.
+ */
 @Composable
 internal fun nxLitness(lit: Boolean): () -> Float {
-    val t = animateFloatAsState(if (lit) 1f else 0f, tween(NX_DRAIN_MS, easing = EaseOut), label = "lit")
-    return { t.value }
+    val held = remember { Litness(lit) }
+    val anim = held.anim ?: if (lit == held.start) return held.still else Animatable(if (held.start) 1f else 0f).also { held.anim = it }
+    LaunchedEffect(anim, lit) { anim.animateTo(if (lit) 1f else 0f, tween(NX_DRAIN_MS, easing = EaseOut)) }
+    return held.eased
+}
+
+/** [nxLitness]'s state: the [start] it was first composed at, and its animation once [lit] has left it. */
+private class Litness(val start: Boolean) {
+    var anim: Animatable<Float, AnimationVector1D>? = null
+    val still: () -> Float = if (start) { { 1f } } else { { 0f } }
+    val eased: () -> Float = { anim?.value ?: still() }
 }
 
 /**
