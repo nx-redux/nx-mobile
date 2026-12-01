@@ -69,9 +69,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
+import coil3.compose.rememberAsyncImagePainter
+import coil3.compose.rememberConstraintsSizeResolver
+import coil3.request.ImageRequest
+import coil3.size.Scale
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.BoxShown
 import com.nxredux.mobile.ui.GridTile
+import com.nxredux.mobile.ui.dimmedBackgroundDecodeShare
 import com.nxredux.mobile.ui.isStat
 import com.nxredux.mobile.ui.ownRow
 import com.nxredux.mobile.ui.InfoLine
@@ -383,7 +389,19 @@ fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier) {
         Crossfade(targetState = target, animationSpec = tween(FADE_MS, easing = NxMenuEasing), modifier = Modifier.fillMaxSize()) { shown ->
             // A page out of view keeps its dim and shade but holds no picture; it is back in place as the page comes.
             if (shown != null) InView {
-                AsyncImage(model = shown, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                val share = dimmedBackgroundDecodeShare(shown)
+                if (share >= 1f) AsyncImage(model = shown, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                else BoxWithConstraints(Modifier.fillMaxSize()) {
+                    // A generated picture under the dim: decoded at [share] of the screen, enlarged by the draw.
+                    val context = LocalPlatformContext.current
+                    val w = constraints.maxWidth
+                    val h = constraints.maxHeight
+                    val model = remember(shown, share, w, h, context) {
+                        if (!constraints.hasBoundedWidth || !constraints.hasBoundedHeight || w <= 0 || h <= 0) shown
+                        else ImageRequest.Builder(context).data(shown).size(sharePx(w, share), sharePx(h, share)).scale(Scale.FILL).build()
+                    }
+                    AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
             }
         }
         Box(
@@ -577,15 +595,21 @@ internal fun BoxArt(game: BackdropGame) {
     when (val shown = backdropBoxShown(game, failed)) {
         is BoxShown.Art3d -> InView {
             val url = shown.url
-            AsyncImage(
-                model = url, contentDescription = null, contentScale = ContentScale.Fit,
+            // One load drawn twice: the shadow and the box share its bitmap (two loads at once would each decode it),
+            // sized by the box's layout as a single image's would be.
+            val context = LocalPlatformContext.current
+            val sizer = rememberConstraintsSizeResolver()
+            val request = remember(url, context, sizer) { ImageRequest.Builder(context).data(url).size(sizer).build() }
+            val painter = rememberAsyncImagePainter(
+                model = request, contentScale = ContentScale.Fit,
+                onState = { if (it is AsyncImagePainter.State.Error) failed = failed + url },
+            )
+            Image(
+                painter = painter, contentDescription = null, contentScale = ContentScale.Fit,
                 colorFilter = ColorFilter.tint(colors.background),
                 modifier = Modifier.fillMaxSize().boxDropShadow(),
             )
-            AsyncImage(
-                model = url, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
-                onState = { if (it is AsyncImagePainter.State.Error) failed = failed + url },
-            )
+            Image(painter = painter, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().then(sizer))
         }
         is BoxShown.Cover -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val (w, h) = placeholderBoxSize(maxWidth.value, maxHeight.value)

@@ -26,6 +26,7 @@ import coil3.request.ImageRequest
 import coil3.size.Precision
 import coil3.size.Scale
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 // The default mark is a watermark behind lists and tool pages: ~5% grey after this.
@@ -123,6 +124,7 @@ fun NxScreenBackground(
     request: Any? = null,   // what loads in place of [url] (an ImageRequest with transformations: a trimmed resume frame)
     onFailed: (() -> Unit)? = null,   // [url] would not load (the caller moves on to its next picture)
     onLoaded: (() -> Unit)? = null,   // [url] is drawn (a picture kept under it until then can go)
+    decodeShare: Float = 1f,   // [url] decoded at this share of the area (a picture under a dim that reads the same enlarged)
 ) {
     // A page out of view ([pageInView]) loads nothing; its picture comes as the page does.
     val inView = pageInView()
@@ -136,13 +138,14 @@ fun NxScreenBackground(
         val screenH = constraints.maxHeight
         val sizable = constraints.hasBoundedWidth && constraints.hasBoundedHeight && screenW > 0 && screenH > 0
         // Decoded to cover the area, never at a file's full size when that is larger: every fit in [backdropFit] draws
-        // it at most at the cover scale, so the draw never enlarges a decode that was shrunk. Only the area changing
+        // it at most at the cover scale, so the draw never enlarges a decode that was shrunk, but for a [decodeShare]
+        // under 1, enlarged by its inverse on purpose. Only the area changing
         // (a rotation, a fold, a resized window) keeps the picture shown while the new size loads; another game's
         // picture never stands in for this one.
         val requested = remember { RequestedUrl() }
-        val sized = remember(shownUrl, shownRequest, sizable, screenW, screenH, context) {
+        val sized = remember(shownUrl, shownRequest, sizable, screenW, screenH, decodeShare, context) {
             if (shownUrl == null || shownRequest != null || !sizable) null
-            else ImageRequest.Builder(context).data(shownUrl).size(screenW, screenH).scale(Scale.FILL)
+            else ImageRequest.Builder(context).data(shownUrl).size(sharePx(screenW, decodeShare), sharePx(screenH, decodeShare)).scale(Scale.FILL)
                 .useExistingImageAsPlaceholder(requested.url == shownUrl).build()
         }
         SideEffect { requested.url = shownUrl.takeIf { shownRequest == null } }
@@ -196,6 +199,9 @@ fun NxScreenBackground(
         }
     }
 }
+
+/** [px] at [share], at least one pixel. */
+internal fun sharePx(px: Int, share: Float): Int = (px * share).roundToInt().coerceAtLeast(1)
 
 /** The url [NxScreenBackground] last composed (without a caller's request), so a new request can tell a size change from a new picture. */
 private class RequestedUrl { var url: String? = null }

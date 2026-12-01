@@ -214,3 +214,21 @@ private fun seedPlan(seed: Int, w: Double, h: Double): AbstractPlan {
     }
     return AbstractPlan(w, h, h0, shift, angle, List(nStops) { Hsla(hues[it], sat[it], lig[it]) }, shapes)
 }
+
+/**
+ * The size a picture missing from disk is drawn at for a request [m] times its [fullW] x [fullH] render: null when the
+ * request takes the full render (drawn whole and kept on disk for every later request), else the request's own size,
+ * so a tile never builds a full-size picture only to shrink it. Plans scale with their size, so it is the same picture.
+ */
+internal fun abstractRenderSize(fullW: Int, fullH: Int, m: Double): Pair<Int, Int>? =
+    if (m >= 1.0) null else (fullW * m).roundToInt().coerceAtLeast(1) to (fullH * m).roundToInt().coerceAtLeast(1)
+
+/**
+ * A generated picture's decode behind a full-screen dim, as a share of the screen: its soft gradient and broad shapes
+ * read the same enlarged under the dim, at a quarter of the bytes.
+ */
+internal const val DIMMED_ART_DECODE_SHARE = 0.5f
+
+/** The share of the screen a dimmed full-screen background decodes [url] at: [DIMMED_ART_DECODE_SHARE] for a generated picture, else all of it. */
+internal fun dimmedBackgroundDecodeShare(url: String?): Float =
+    if (url != null && url.startsWith("$ABSTRACT_SCHEME://")) DIMMED_ART_DECODE_SHARE else 1f

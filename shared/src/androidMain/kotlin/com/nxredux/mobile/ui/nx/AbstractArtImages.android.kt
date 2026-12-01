@@ -24,6 +24,7 @@ import coil3.fetch.ImageFetchResult
 import coil3.fetch.SourceFetchResult
 import coil3.key.Keyer
 import coil3.request.Options
+import coil3.request.bitmapConfig
 import coil3.request.maxBitmapSize
 import coil3.size.pxOrElse
 import com.nxredux.mobile.ui.ABSTRACT_H
@@ -37,6 +38,7 @@ import com.nxredux.mobile.ui.abstractAppArtOf
 import com.nxredux.mobile.ui.accentArtPlan
 import com.nxredux.mobile.ui.abstractAppSeed
 import com.nxredux.mobile.ui.abstractPlan
+import com.nxredux.mobile.ui.abstractRenderSize
 import com.nxredux.mobile.ui.abstractSeed
 import com.nxredux.mobile.ui.abstractSeedOf
 import com.nxredux.mobile.ui.iconPalette
@@ -46,7 +48,6 @@ import kotlinx.coroutines.sync.withLock
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 import java.io.File
-import kotlin.math.roundToInt
 
 /**
  * The bitmap's scale over the plan's [ABSTRACT_W] × [ABSTRACT_H] (512 × 384): drawn at 1024 × 768, so a full-screen
@@ -107,30 +108,36 @@ private fun hex(v: Int) = (v.toLong() and 0xFFFFFFFFL).toString(16).padStart(8, 
 private fun renderSize() = (ABSTRACT_W * RENDER_SCALE).toInt() to (ABSTRACT_H * RENDER_SCALE).toInt()
 
 /**
- * [file], drawn by [draw] the first time (one at a time per file, through a temp file) and handed straight to the
- * loader (scaled down to the request's size when that is smaller), then read as a cached picture.
+ * [file]'s picture for the request: read from disk once drawn, so the loader decodes it at the size asked as a
+ * hardware bitmap like any picture. Missing, a request that takes the full render ([abstractRenderSize] null) draws it
+ * by [draw] at full size (one at a time per file, through a temp file), keeps it and reads it back; the drawn copy goes
+ * at once, so no software copy stays held. A smaller request draws only at its own size and keeps nothing on disk: a
+ * tile never builds the full-size picture to shrink it. [draw] takes the size to draw at.
  */
-private suspend fun cachedArt(file: File, options: Options, draw: () -> Bitmap): FetchResult {
+private suspend fun cachedArt(file: File, options: Options, draw: (w: Int, h: Int) -> Bitmap): FetchResult {
     if (file.isFile) return fileResult(file)
-    val drawn = renderLockOf(file).withLock {
-        if (file.isFile) return@withLock null   // another request drew it while this one waited
+    val (w, h) = renderSize()
+    val m = DecodeUtils.computeSizeMultiplier(
+        w, h, options.size.width.pxOrElse { w }, options.size.height.pxOrElse { h }, options.scale, options.maxBitmapSize,
+    )
+    abstractRenderSize(w, h, m)?.let { (sw, sh) -> return smallResult(draw(sw, sh), options) }
+    renderLockOf(file).withLock {
+        if (file.isFile) return@withLock   // another request drew it while this one waited
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, "${file.name}.tmp")
-        val bmp = draw()
+        val bmp = draw(w, h)
         try {
             tmp.outputStream().use { out -> check(bmp.compress(Bitmap.CompressFormat.JPEG, ART_JPEG_QUALITY, out)) { "abstract art: encode failed" } }
             if (!tmp.renameTo(file)) error("abstract art: could not keep $file")
-        } catch (e: Throwable) { tmp.delete(); bmp.recycle(); throw e }
-        bmp
-    } ?: return fileResult(file)
-    val m = DecodeUtils.computeSizeMultiplier(
-        drawn.width, drawn.height,
-        options.size.width.pxOrElse { drawn.width }, options.size.height.pxOrElse { drawn.height }, options.scale, options.maxBitmapSize,
-    )
-    if (m >= 1.0) return ImageFetchResult(drawn.asImage(), isSampled = false, dataSource = DataSource.MEMORY)
-    val scaled = Bitmap.createScaledBitmap(drawn, (drawn.width * m).roundToInt().coerceAtLeast(1), (drawn.height * m).roundToInt().coerceAtLeast(1), true)
-    if (scaled !== drawn) drawn.recycle()
-    return ImageFetchResult(scaled.asImage(), isSampled = true, dataSource = DataSource.MEMORY)
+        } catch (e: Throwable) { tmp.delete(); throw e } finally { bmp.recycle() }
+    }
+    return fileResult(file)
+}
+
+/** A picture drawn at a request's own size, as a hardware bitmap when the request allows one (nothing reads its pixels). */
+private fun smallResult(drawn: Bitmap, options: Options): FetchResult {
+    val shown = if (options.bitmapConfig == Bitmap.Config.HARDWARE) drawn.copy(Bitmap.Config.HARDWARE, false)?.also { drawn.recycle() } ?: drawn else drawn
+    return ImageFetchResult(shown.asImage(), isSampled = true, dataSource = DataSource.MEMORY)
 }
 
 private fun fileResult(file: File): FetchResult =
@@ -138,7 +145,7 @@ private fun fileResult(file: File): FetchResult =
 
 private suspend fun plainArt(options: Options, seed: Int): FetchResult {
     val (w, h) = renderSize()
-    return cachedArt(File(options.context.cacheDir, "abstract/${hex(seed)}-${w}x$h.$ART_EXT"), options) { renderAbstract(abstractPlan(seed, w.toDouble(), h.toDouble())) }
+    return cachedArt(File(options.context.cacheDir, "abstract/${hex(seed)}-${w}x$h.$ART_EXT"), options) { dw, dh -> renderAbstract(abstractPlan(seed, dw.toDouble(), dh.toDouble())) }
 }
 
 private class AbstractArtFetcher(private val options: Options, private val seed: Int) : Fetcher {
@@ -155,7 +162,7 @@ private class AccentArtFetcher(private val options: Options, private val rgb: In
         val (w, h) = renderSize()
         // "dark2": this darkness's files, so a cache drawn by an earlier, lighter one is never shown
         val file = File(options.context.cacheDir, "abstract/accent-dark2-${hex(seed)}-${hex(rgb).takeLast(6)}-${w}x$h.$ART_EXT")
-        return cachedArt(file, options) { renderAbstract(accentArtPlan(seed, rgb, w.toDouble(), h.toDouble())) }
+        return cachedArt(file, options) { dw, dh -> renderAbstract(accentArtPlan(seed, rgb, dw.toDouble(), dh.toDouble())) }
     }
 }
 
@@ -176,7 +183,7 @@ private class AppArtFetcher(private val options: Options, private val appId: Str
         val prefix = (if (icon) "app-" else "appbg-") + "${hex(seed)}-${hex(abstractSeed(appId))}-"
         val file = File(context.cacheDir, "abstract/$prefix$version-${w}x$h.$ART_EXT")
         return try {
-            cachedArt(file, options) { renderAppArt(seed, drawable, w, h, withIcon = icon) }.also {
+            cachedArt(file, options) { dw, dh -> renderAppArt(seed, drawable, dw, dh, withIcon = icon) }.also {
                 file.parentFile?.listFiles { f -> f.name.startsWith(prefix) && f.name != file.name }?.forEach { it.delete() }
             }
         } catch (e: Exception) {

@@ -1046,7 +1046,10 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
         is ListArtShown.Full ->
             if (shown.url == null) NxScreenBackground(url = null, fallback = Res.drawable.background, fade = false, modifier = Modifier.fillMaxSize(), centred = true)
             else Box(Modifier.fillMaxSize()) {
-                NxScreenBackground(url = shown.url, fallback = null, fade = true, modifier = Modifier.fillMaxSize())
+                NxScreenBackground(
+                    url = shown.url, fallback = null, fade = true, modifier = Modifier.fillMaxSize(),
+                    decodeShare = dimmedBackgroundDecodeShare(shown.url),
+                )
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = LIST_ART_DIM)))   // role: a List's game art dim
             }
         is ListArtShown.Boxed -> {
