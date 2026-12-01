@@ -84,41 +84,11 @@ private const val HOME_LIST_TAG_FILL_ON_PILL = 0.14f   // role: List Home's tag 
 private const val HOME_LIST_TEXT_ON_PILL = 0.70f   // role: List Home's tag word on the accent
 
 /**
- * The scroll (px from the content's top) that keeps List Home's [margin] rows past item [selected] in view, and at
- * least [clear] px past it either way (rows can be shorter than a fade), from the [current] scroll: unchanged while
- * they show, else the least move that brings them in. [heights]: each item's px (an item not [isRow] is skipped when
- * counting rows); [viewport]: the list's px. Clamped to the content, where no fade shows.
+ * The scroll (px from the content's top) that keeps [margin] rows past row [selected] in view, and at least [clear] px
+ * past it either way (rows can be shorter than a fade), from the [current] scroll: unchanged while they show, else the
+ * least move that brings them in; centred when the [viewport] (the list's px) is too short for that. Over [count] rows
+ * all [pitch] px tall, by arithmetic. Clamped to the content, where no fade shows.
  */
-internal fun homeListScroll(heights: List<Int>, isRow: (Int) -> Boolean, selected: Int, viewport: Int, current: Int, margin: Int, clear: Int = 0): Int {
-    if (heights.isEmpty()) return 0
-    val tops = heights.runningFold(0) { a, h -> a + h }
-    val total = tops.last()
-    val max = (total - viewport).coerceAtLeast(0)
-    fun reach(step: Int): Int {
-        var i = selected
-        var left = margin
-        while (left > 0 && i + step in heights.indices) { i += step; if (isRow(i)) left-- }
-        return i
-    }
-    val last = reach(1)
-    val first = reach(-1)
-    val lo = maxOf(tops[last + 1], tops[selected + 1] + clear) - viewport   // the last kept row's bottom on the viewport's
-    val hi = minOf(tops[first], tops[selected] - clear)                     // the first kept row's top on the viewport's
-    val s = if (lo <= hi) current.coerceIn(lo, hi) else tops[selected] - (viewport - heights[selected]) / 2
-    return s.coerceIn(0, max)
-}
-
-/** The item and px into it at scroll [s] over items [heights] tall. */
-internal fun homeListAnchor(heights: List<Int>, s: Int): Pair<Int, Int> {
-    var top = 0
-    heights.forEachIndexed { i, h ->
-        if (s < top + h || i == heights.lastIndex) return i to (s - top)
-        top += h
-    }
-    return 0 to 0
-}
-
-/** [homeListScroll] over [count] rows all [pitch] px tall, every item a row: by arithmetic, with no per-row list. */
 internal fun homeListScrollUniform(count: Int, pitch: Int, selected: Int, viewport: Int, current: Int, margin: Int, clear: Int = 0): Int {
     if (count <= 0) return 0
     val max = (count * pitch - viewport).coerceAtLeast(0)
@@ -130,7 +100,7 @@ internal fun homeListScrollUniform(count: Int, pitch: Int, selected: Int, viewpo
     return s.coerceIn(0, max)
 }
 
-/** [homeListAnchor] over [count] rows all [pitch] px tall. */
+/** The row and px into it at scroll [s] over [count] rows all [pitch] px tall. */
 internal fun homeListAnchorUniform(count: Int, pitch: Int, s: Int): Pair<Int, Int> {
     if (count <= 0) return 0 to 0
     val i = (s / maxOf(1, pitch)).coerceIn(0, count - 1)
@@ -244,14 +214,14 @@ internal fun MainListBody(
 
 /**
  * Keeps [MainListBody]'s selection clear of the fade, a row beyond it in view, scrolling [state] over [count] rows
- * [pitchPx] tall in a [viewport] px window. Its own scope: only this reads [selection] for the scroll, so a step
- * recomposes it alone. The first placement is instant, later moves animate.
+ * [pitchPx] tall in a [viewport] px window. Its own scope, so reading [selection] for the scroll recomposes this and
+ * not the list around it. The first placement is instant, later moves animate.
  */
 @Composable
 private fun MainListFollow(state: LazyListState, selection: () -> Int, count: Int, pitchPx: Int, viewport: Int, clearPx: Int) {
     val sel = selection()
     val placed = remember(state) { BooleanArray(1) }
-    LaunchedEffect(sel, count, viewport, clearPx) {
+    LaunchedEffect(sel, count, pitchPx, viewport, clearPx) {
         if (sel !in 0 until count) return@LaunchedEffect
         snapshotFlow { state.layoutInfo }.first { it.totalItemsCount == count && it.visibleItemsInfo.isNotEmpty() }
         val current = state.firstVisibleItemIndex * pitchPx + state.firstVisibleItemScrollOffset
