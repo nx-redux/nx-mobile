@@ -590,10 +590,11 @@ private fun MenuWordList(
     val listState = rememberLazyListState()
     NxList(
         rows = rows, selectedIndex = selected, onSelect = onSelect, onOpen = onActivate,
-        modifier = modifier.fillMaxWidth().height(wordListHeight(rowHeight, shown, LocalDensity.current)).nxScrollFade(listState).then(gestures),
+        modifier = modifier.fillMaxWidth().height(wordListHeight(rowHeight, shown, LocalDensity.current)).then(gestures),
         listState = listState,
         rowHeightOverride = rowHeight, pillPaddingOverride = MenuPillPadding,
         textSizeOverride = menuWordSize(), restInk = LocalNxColors.current.inkDim, wordInk = menuWordInk(focused),
+        scrollFade = true,   // the selected word kept clear of the fade
     )
 }
 
@@ -802,7 +803,7 @@ private fun MessageBody(page: MenuPage, onDismiss: () -> Unit, modifier: Modifie
             lineHeight = NxTextSizes.menuMessageLine,
             textAlign = TextAlign.Center,
             // No line cap: an option's full description can outgrow the page, so it scrolls (centred when it fits).
-            modifier = Modifier.verticalScroll(scroll).padding(vertical = 8.dp),
+            modifier = Modifier.nxScrollFade(scroll).verticalScroll(scroll).padding(vertical = 8.dp),
         )
     }
 }

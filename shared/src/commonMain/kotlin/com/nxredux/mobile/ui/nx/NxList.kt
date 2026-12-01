@@ -178,7 +178,8 @@ internal fun NxList(
         // A word list ([wordInk]) draws no pill: the selected row's ink alone marks it.
         if (scrollFade) {
             // Each item's own height (a named row's takes its name), so a jump to a row off screen lands it whole.
-            val sizeOf: ((Int) -> Int)? = headed?.let { h -> { i -> h.itemTops[i + 1] - h.itemTops[i] } }
+            // Kept while the layout holds, so the keep-in-view below runs again only when the heights change.
+            val sizeOf: ((Int) -> Int)? = remember(headed) { headed?.let { h -> { i -> h.itemTops[i + 1] - h.itemTops[i] } } }
             NxKeepSelectedInView(state, selectedIndex, rows.size, fade = with(density) { NX_SCROLL_FADE.roundToPx() }, sizeOf = sizeOf)
         }
         val pill = remember(glide, state, pitch, highlight, wordInk, headed) { if (wordInk != null) Modifier.fillMaxSize() else Modifier.fillMaxSize().nxPillGlide(glide, state, pitch, highlight, headed = headed) }
@@ -495,12 +496,12 @@ internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: () -> Int
  * ([nxKeepInViewMargin]; none while the list shows under three rows). [fade]: instead, for rows of differing heights
  * under a fade that many px tall, the fade or the neighbouring row, whichever is taller, kept in view past it on both
  * sides ([nxKeepRoom], [nxKeepInViewEdge]). [sizeOf]: with [fade], each item's px height where the list knows it, for an
- * item not laid out yet (else taken as the list's row).
+ * item not laid out yet (else taken as the list's row); a new one (the heights changed: a text size) keeps it in view again.
  */
 @Composable
 internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: Int, count: Int, margin: Int = 0, fade: Int = 0, sizeOf: ((Int) -> Int)? = null) {
     val placed = remember(state) { BooleanArray(1) }   // a plain flag: whether the first placement has happened
-    LaunchedEffect(selectedIndex, count, fade) {
+    LaunchedEffect(selectedIndex, count, fade, sizeOf) {
         if (count == 0 || selectedIndex < 0) return@LaunchedEffect   // nothing highlighted (an unfocused pane)
         val layoutInfo = snapshotFlow { state.layoutInfo }
             .first { it.totalItemsCount == count && it.viewportEndOffset > it.viewportStartOffset && it.visibleItemsInfo.isNotEmpty() }

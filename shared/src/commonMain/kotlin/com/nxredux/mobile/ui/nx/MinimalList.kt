@@ -177,8 +177,8 @@ internal fun minimalLadderExponent(rowsBelow: Float): Float =
 /** The ladder's D: the line's distance to the band's edge ([lineToEdge]) and half a row ([pitch]) past it. */
 internal fun minimalLadderReach(lineToEdge: Float, pitch: Float): Float = lineToEdge + pitch / 2f
 
-/** The names' container fades out over this many dp at the band's top and bottom edges: the ladder's hard stop. */
-private const val MINIMAL_EDGE_MASK = 24f
+/** The names' container fades out over the standard scroll fade at the band's top and bottom edges: the ladder's hard stop. */
+private val MINIMAL_EDGE_MASK = NX_SCROLL_FADE
 
 /**
  * The names composed around the shown position [pos] of [count]: [above] before it and [below] after it (each name is at
@@ -445,7 +445,7 @@ private fun MinimalNames(
     val reachUp = minimalLadderReach(line - area.top, pitchPx)
     val reachDown = minimalLadderReach(area.bottom - line, pitchPx)
     val exponent = minimalLadderExponent((area.bottom - line) / pitchPx)
-    val maskPx = with(density) { MINIMAL_EDGE_MASK.dp.toPx() }
+    val maskPx = with(density) { MINIMAL_EDGE_MASK.toPx() }
     // The names in view: a screen's rows above the selection's place and below it, around the shown position and the
     // selection (so a step's incoming name is there before it glides in).
     val above = ceil(anchorPx / pitchPx).toInt() + 1
