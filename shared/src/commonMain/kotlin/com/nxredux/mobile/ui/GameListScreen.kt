@@ -5,7 +5,8 @@ import com.nxredux.mobile.ui.nx.HOME_GRID_HEADER_PAD
 import com.nxredux.mobile.ui.nx.homeStripPitch
 import com.nxredux.mobile.ui.nx.homeStripLineH
 import com.nxredux.mobile.ui.nx.HomeFrame
-import com.nxredux.mobile.ui.nx.HOME_LIST_GAP_ROWS
+import com.nxredux.mobile.ui.nx.ListTop
+import com.nxredux.mobile.ui.nx.titledListTop
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxModalText
@@ -340,9 +341,10 @@ internal fun GameListFrame(
                 // The page's icons at the title's right ([gameListTitleIcons]). With the selected game's info shown under
                 // it ([gameListTopStats]: List, Minimal and Grid), the main menu's two-line header instead ([GameListHeader]).
                 var headerExtraTop = 0f
+                val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = nxTextScale())
+                // A List's rows: where every titled List's are, whatever the header shows; untitled, up beside the icons.
+                val listTop = gameListListTop(frame, titled = chrome.listTitle, iconsUp = iconsUp)
                 if (chrome.listTitle && topStats) {
-                    val k = nxTextScale()
-                    val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = k)
                     val height = gameListHeaderHeight(frame)
                     headerExtraTop = height - MENU_TAB_ROW_HEIGHT.value
                     // Equal facts keep one list, so a step between games with the same line redraws none.
@@ -355,12 +357,14 @@ internal fun GameListFrame(
                     )
                 } else if (chrome.listTitle) {
                     val titleStyle = menuTitleStyle()
-                    WithTitle(titleOf) { title -> MenuTitleRow(
+                    // A List keeps the header's room under a lone title ([gameListListTop]), so its rows stay put.
+                    val listRoom = if (style == MenuStyle.LIST) Modifier.fillMaxWidth().height(listTop.room.dp) else Modifier
+                    Box(listRoom) { WithTitle(titleOf) { title -> MenuTitleRow(
                         title, modifier = fixed, overArt = style == MenuStyle.BACKDROP, textStart = textStart,
                         textModifier = titleModifier(title, titleStyle),
                         place = { TitlePlace(placeOf, titleStyle) { flown.value >= 1f } },
                         trailing = { NxTopIcons(titleIcons.value) },
-                    ) }
+                    ) } }
                 }
                 // Hidden: a List runs up into its room; a Grid, Carousel or Backdrop (row or stack) takes it into its box,
                 // sized as with the title, centred in the taller box. A Backdrop's picture stays put. With the page's icons
@@ -445,9 +449,9 @@ internal fun GameListFrame(
                         val rows = remember(dataKey) { listRows() }
                         BoxWithConstraints(Modifier.weight(1f)) {
                             MainListBody(
-                                rows, selectedIndex, if (iconsUp) MENU_TAB_ROW_HEIGHT else 0.dp, onSelect, onOpen, onLongPress,
+                                rows, selectedIndex, listTop.top.dp, onSelect, onOpen, onLongPress,
                                 endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value).dp else 0.dp, onPageRows = onPageRows,
-                                gapRows = if (topStats) HOME_LIST_GAP_ROWS else 0f,
+                                gapRows = listTop.gapRows,
                             )
                         }
                     } else {
@@ -470,10 +474,9 @@ internal fun GameListFrame(
                                 grid = { m ->
                                     BoxWithConstraints(m) {
                                         MainListBody(
-                                            rows, selectedIndex, if (iconsUp) MENU_TAB_ROW_HEIGHT else 0.dp, onSelect, onOpen, onLongPress,
+                                            rows, selectedIndex, listTop.top.dp, onSelect, onOpen, onLongPress,
                                             endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value).dp else 0.dp, onPageRows = onPageRows,
-                                            // Half a row's room under the stats line (shown under the title), as Home keeps under its stats.
-                                            gapRows = if (topStats) HOME_LIST_GAP_ROWS else 0f,
+                                            gapRows = listTop.gapRows,
                                         )
                                     }
                                 },
@@ -635,6 +638,14 @@ internal fun gameListTopStats(style: MenuStyle, titleShown: Boolean, extraInfo: 
  * menu's do on every screen. None on the Games tab ([tabbed]): its own bottom row is the main menu's.
  */
 internal fun gameListBarRoom(tabbed: Boolean): Dp? = if (tabbed) null else MENU_BOTTOM_ROW_ROOM
+
+/**
+ * A game list List's top ([ListTop]): titled ([titled]: Page title on), every titled List's ([titledListTop]), the
+ * header's room kept whether it shows a line or a lone title, so stats, Extra info and two screens never move the rows;
+ * untitled, it runs up into the title's room, under the page's icons where they sit there ([iconsUp]).
+ */
+internal fun gameListListTop(f: HomeFrame, titled: Boolean, iconsUp: Boolean): ListTop =
+    if (titled) titledListTop(f) else ListTop(0f, if (iconsUp) MENU_TAB_ROW_HEIGHT.value else 0f, 0f)
 
 /** A game list's header lines on [f], dp from the title's top to its one line's bottom. */
 internal fun gameListHeaderBlock(f: HomeFrame): Float = homeStripPitch(f) + homeStripLineH(f)

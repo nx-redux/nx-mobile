@@ -58,7 +58,7 @@ internal const val HOME_LIST_GAP_ROWS = 0.5f
 internal fun HomeListScreen(
     rows: List<MainRow>, selection: () -> Int, strip: HomeStrip?,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onHint: ((NxButton) -> Unit)?,
-    modifier: Modifier = Modifier, tabMenu: Boolean = false, iconsRoom: Dp = 0.dp, iconsWidth: Float = HOME_HEADER_ICONS_ROOM,
+    modifier: Modifier = Modifier, tabMenu: Boolean = false, iconsWidth: Float = HOME_HEADER_ICONS_ROOM,
     bottomRows: Float = 0f,   // row pitches kept under the last row ([com.nxredux.mobile.ui.mainMenuListBottomRows])
 ) {
     val chrome = LocalLauncherChrome.current
@@ -71,12 +71,13 @@ internal fun HomeListScreen(
     val frame = HomeFrame(0f, 0f, portrait = portrait, textScale = fontScale, titleHidden = false, stripScale = nxTextScale())
     val stripLines = if (shownStrip?.most != null) 2 else 1
     // With the tab row hidden the strip moves into its room as a header ([homeStatsHeader]), as on Grid and Carousel
-    // Home; with no strip the rows run up beside the Recent and Search icons ([homeListTopRoom]).
+    // Home, inside every List's top room ([titledListTop]), which stays the same with no strip.
     val statLines = if (shownStrip != null) stripLines else 0
     val header = if (!chrome.tabRow && statLines > 0) homeStatsHeader(frame.copy(titleHidden = true), statLines) else null
     val pick = rows == listOf(MainRow.PickAGame)
-    val topRoom = homeListTopRoom(chrome.tabRow, header?.height?.dp, pickAGame = pick)
     val pageStrip = shownStrip?.takeIf { header == null }   // the strip in the page, under the tab row
+    val rowsTop = if (pick || pageStrip != null) null else titledListTop(frame)
+    val topRoom = rowsTop?.room?.dp ?: homeListTopRoom(chrome.tabRow, header?.height?.dp, pickAGame = pick)
     val (capTop, inkH) = homeStripInk(frame, stripLines)
     val above = homeUnderlineAbove(frame)
     // The strip's text the least gap under the tab underline ([homeListStripInkTop]).
@@ -96,14 +97,9 @@ internal fun HomeListScreen(
                 return@Column
             }
             val names = remember(rows) { homeListRows(rows) }
-            // The rows on the Games tab's grid under the header (the stats), else under the icon row; the fade parts them.
-            val listTop = when {
-                header != null -> homeListUnderHeader(frame, header).dp
-                pageStrip != null -> (inkTop + inkH).coerceAtLeast(0f).dp
-                else -> iconsRoom
-            }
-            // Half a row's room between the stats and the first game, so Home's top does not crowd its list.
-            MainListBody(names, selection, listTop, onSelect, onOpen, onLongPress, Modifier.weight(1f), gapRows = if (header != null) HOME_LIST_GAP_ROWS else 0f,
+            // Every List's rows ([titledListTop]), or under the strip in the page; the fade parts them.
+            val listTop = rowsTop?.top?.dp ?: (inkTop + inkH).coerceAtLeast(0f).dp
+            MainListBody(names, selection, listTop, onSelect, onOpen, onLongPress, Modifier.weight(1f), gapRows = rowsTop?.gapRows ?: 0f,
                 bottomRows = bottomRows,
             )
         }
@@ -180,20 +176,23 @@ internal fun HomePickCard(
 }
 
 /**
- * The room over a main menu List tab's rows, dp from the page's top, before the half row's gap ([HOME_LIST_GAP_ROWS]):
- * the Games tab's info header's ([gameListHeaderHeight]), so every List tab's rows land on that tab's and show as many.
+ * Where a List's first row sits: [room] dp kept above its body (a header, a title, or empty), then [top] dp and
+ * [gapRows] row pitches into the body ([MainListBody]). Each part is laid out in whole px on its own, so Lists built
+ * from the same parts land on the same px.
  */
-internal fun mainMenuListTop(f: HomeFrame): Float = gameListHeaderHeight(f)
-
-/** The room between List Home's stats [header] and its list, dp: down to [mainMenuListTop]. */
-internal fun homeListUnderHeader(f: HomeFrame, header: HomeStatsHeader): Float =
-    (mainMenuListTop(f) - header.height).coerceAtLeast(0f)
+internal data class ListTop(val room: Float, val top: Float, val gapRows: Float)
 
 /**
- * The room List Home keeps above its body: the stats header's ([header], the tab row hidden), none under the tab row, and
- * with the tab row hidden and no header, the tab row's room only for the Pick a game card (it spans the width, under
- * Recent and Search); a list runs up beside them, its rows level with them stopping short ([LocalNxListTopCut]), as a
- * main menu List's.
+ * A titled List's top (every main menu List tab, a game list with Page title on): the game list header's room
+ * ([gameListHeaderHeight]) whatever it shows (a missing line leaves it empty), then half a row. Stats, Extra info, two
+ * screens and Home stats never move the rows, so they stay put between tabs and as the settings change.
+ */
+internal fun titledListTop(f: HomeFrame): ListTop = ListTop(gameListHeaderHeight(f), 0f, HOME_LIST_GAP_ROWS)
+
+/**
+ * The room List Home keeps above its Pick a game card, or above a list under its strip in the page (its rows otherwise
+ * at [titledListTop]): the stats header's ([header], the tab row hidden), none under the tab row, and with the tab row
+ * hidden and no header, the tab row's room, as the card spans the width under Recent and Search.
  */
 internal fun homeListTopRoom(tabRow: Boolean, header: Dp?, pickAGame: Boolean): Dp = when {
     header != null -> header

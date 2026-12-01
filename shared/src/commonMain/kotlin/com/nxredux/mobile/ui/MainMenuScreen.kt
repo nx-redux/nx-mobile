@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.padding
@@ -57,8 +58,7 @@ import com.nxredux.mobile.ui.nx.LocalHasTouchscreen
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.GridTitleLines
 import com.nxredux.mobile.ui.nx.homeStripPitch
-import com.nxredux.mobile.ui.nx.mainMenuListTop
-import com.nxredux.mobile.ui.nx.HOME_LIST_GAP_ROWS
+import com.nxredux.mobile.ui.nx.titledListTop
 import com.nxredux.mobile.ui.nx.nxTextScale
 import com.nxredux.mobile.ui.nx.homeStripLineH
 import com.nxredux.mobile.ui.nx.homeStatsHeader
@@ -206,10 +206,10 @@ fun MainMenuScreen(
                 // Backdrop, which the arm below names only to stay exhaustive).
                 if (home) {
                     when (style) {
-                        // Its rows level with Recent and Search (tab row hidden) stop short of them, as a List tab's.
+                        // Its rows where every List tab's are ([titledListTop]).
                         MenuStyle.LIST -> HomeListScreen(
                             rows, selection, homeView.strip, onSelect, onOpen, onLongPress, onHint,
-                            Modifier.weight(1f), tabMenu = tabMenu, iconsRoom = topRoom.pad, iconsWidth = iconsWidth,
+                            Modifier.weight(1f), tabMenu = tabMenu, iconsWidth = iconsWidth,
                             bottomRows = mainMenuListBottomRows(shown.tabRow),
                         )
                         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
@@ -322,12 +322,14 @@ fun MainMenuScreen(
                         }
                         // As List Home's ([MainListBody]): the names on the page inset, on the tab row, the selection free
                         // until the second row from an edge. The rows start where Home's and the Games tab's do
-                        // ([mainMenuListTop], clear of the icon row), so they stay put between tabs; the room over them is empty.
+                        // ([titledListTop], under the icon row), so they stay put between tabs; the room over them is empty.
                         val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = nxTextScale())
+                        val listTop = titledListTop(frame)
+                        Spacer(Modifier.height(listTop.room.dp))
                         MainListBody(
-                            listRows, selection, maxOf(topRoom.pad.value, mainMenuListTop(frame)).dp,
+                            listRows, selection, listTop.top.dp,
                             onSelect, onOpen, onLongPress, Modifier.weight(1f),
-                            gapRows = HOME_LIST_GAP_ROWS,
+                            gapRows = listTop.gapRows,
                             bottomRows = mainMenuListBottomRows(shown.tabRow),   // the tab row hidden: half a row off the bottom edge
                         )
                     }
