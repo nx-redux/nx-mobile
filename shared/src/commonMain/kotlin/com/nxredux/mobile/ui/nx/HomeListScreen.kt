@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.gestures.detectTapGestures
-import kotlin.math.max
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -65,14 +64,13 @@ internal fun HomeListScreen(
     val portrait = LocalPortrait.current
     // The names and the strip on the page inset, as the tab words.
     val inset = nxPageInset()
-    val shownStrip = strip?.takeIf { chrome.homeStats }   // Layouts → Home stats hides it
     val fontScale = LocalDensity.current.fontScale
     // Only the text scale and the orientation (the underline) shape the strip; the frame's size is not read.
     val frame = HomeFrame(0f, 0f, portrait = portrait, textScale = fontScale, titleHidden = false, stripScale = nxTextScale())
-    val stripLines = if (strip?.most != null) 2 else 1
-    // The strip as a header ([homeStatsHeader]), as on Grid and Carousel Home, inside every List's top room
+    // The strip as a header ([homeHeaderFor]), as on Grid and Carousel Home, inside every List's top room
     // ([titledListTop]), which stays the same with no strip.
-    val header = if (strip != null) homeStatsHeader(frame.copy(titleHidden = true), stripLines) else null
+    val head = homeHeaderFor(frame, strip, chrome)
+    val header = head.room.takeIf { strip != null }
     val pick = rows == listOf(MainRow.PickAGame)
     val rowsTop = titledListTop(frame)
     val topRoom = if (pick) homePickTopRoom(header?.height?.dp) else rowsTop.room.dp
@@ -92,7 +90,7 @@ internal fun HomeListScreen(
             // Every List's rows ([titledListTop]); the fade parts them from the strip.
             MainListBody(names, selection, rowsTop.top.dp, onSelect, onOpen, onLongPress, Modifier.weight(1f), gapRows = rowsTop.gapRows)
         }
-        HomeStripOverlay(shownStrip, header, frame, inset, iconsWidth)   // Home stats off: the header's room stays, empty
+        HomeStripOverlay(strip, header?.takeIf { head.drawn }, frame, inset, iconsWidth)
     }
 }
 

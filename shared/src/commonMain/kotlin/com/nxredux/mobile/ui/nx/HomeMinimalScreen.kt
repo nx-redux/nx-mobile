@@ -8,7 +8,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.HomeStrip
 import com.nxredux.mobile.ui.MainRow
-import kotlin.math.max
 
 /**
  * Home in the Minimal style (Layouts → Home layout: Minimal): the stats strip, then Home's [rows] as big names
@@ -27,12 +26,10 @@ internal fun HomeMinimalScreen(
     val chrome = LocalLauncherChrome.current
     val portrait = LocalPortrait.current
     val inset = nxPageInset()
-    val shownStrip = strip?.takeIf { chrome.homeStats }   // Layouts → Home stats hides it
-    val frame = HomeFrame(0f, 0f, portrait = portrait, textScale = LocalDensity.current.fontScale, titleHidden = false, stripScale = nxTextScale())
-    val stripLines = if (strip?.most != null) 2 else 1
-    // With the tab row hidden the strip moves into its room as a header, as on the other Home styles; the header's
-    // room stays whether Home stats draws the strip or not, so the names never move.
-    val header = if (!chrome.tabRow && strip != null) homeStatsHeader(frame.copy(titleHidden = true), stripLines) else null
+    val frame = HomeFrame(0f, 0f, portrait = portrait, textScale = LocalDensity.current.fontScale, stripScale = nxTextScale())
+    // The strip in a header at the top, as on the other Home styles ([homeHeaderFor]); with no strip, the icons' room.
+    val head = homeHeaderFor(frame, strip, chrome)
+    val header = head.room.takeIf { strip != null }
     val names = remember(rows) { homeListRows(rows) }
     val top = header?.height ?: iconsRoom.value
     MinimalScreen(
@@ -40,6 +37,6 @@ internal fun HomeMinimalScreen(
         anchorTop = if (header != null && iconsRoom.value > 0f && top > iconsRoom.value) iconsRoom.value else null,
         hideHints = chrome.emptyBarRoom, toBoxBottom = true, leaving = leaving,
     ) {
-        HomeStripOverlay(shownStrip, header?.takeIf { shownStrip != null }, frame, inset, iconsWidth)
+        HomeStripOverlay(strip, header?.takeIf { head.drawn }, frame, inset, iconsWidth)
     }
 }

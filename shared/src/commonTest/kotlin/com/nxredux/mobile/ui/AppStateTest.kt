@@ -1706,7 +1706,6 @@ class AppStateTest {
         val state = ndsList(MemorySettings(ContentRef("Home")).apply { menuButtonHints = false }, RecordingRunner(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.onFooterMode(FooterMode.BUTTONS)                           // no controller, no pad
         assertFalse(state.launcherChrome().buttonHints)
-        assertTrue(state.launcherChrome().tabRow)                        // the tab row stays: the touch way to switch tabs
     }
 
     @Test fun a_home_game_with_a_save_offers_play_from_start() = runTest {
@@ -5172,11 +5171,11 @@ class AppStateTest {
         }
         val state = stateWithTools(FakeCheatDbPlatform(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), settings = settings)
         state.onFooterMode(FooterMode.BUTTONS)                           // no controller, no pad: the tab row stays
-        assertEquals(LauncherChrome(tabRow = true, listTitle = false, buttonHints = true, topIcons = true, noBar = true, netplayHint = false), state.launcherChrome())
+        assertEquals(LauncherChrome(listTitle = false, buttonHints = true, topIcons = true, noBar = true, netplayHint = false), state.launcherChrome())
         state.onConsoles()
         state.onButton(NxButton.UP); assertEquals(0, state.selection.value.index)   // a row's UP: stays
         state.onFooterMode(FooterMode.HINTS)                             // a controller connects: the tabs stay, the hints beside them
-        assertEquals(LauncherChrome(tabRow = true, listTitle = false, buttonHints = true), state.launcherChrome())
+        assertEquals(LauncherChrome(listTitle = false, buttonHints = true), state.launcherChrome())
         state.onButton(NxButton.UP); assertEquals(0, state.selection.value.index)
     }
 

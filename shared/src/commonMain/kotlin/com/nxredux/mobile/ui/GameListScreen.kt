@@ -299,7 +299,6 @@ internal fun GameListFrame(
     val titleText = remember { arrayOfNulls<LayoutCoordinates>(1) }
     // No title shown (Page title Off): B has none to drop back, not an older list's.
     if (!chrome.listTitle) SideEffect { if (minimalPage?.live?.value == true) minimalPage.morph.title = null }
-    val topStats = gameListTopStats(style, chrome.listTitle, chrome.extraInfo)
     // The hint bar as the main menu's tab row, in its place: on the page inset both sides ([LocalNxHintBarStart]), as the
     // title and the names, and the tab row's height ([LocalNxHintBarHeight]), its hints where the tab words sit.
     val inset = nxPageInset()
@@ -319,35 +318,38 @@ internal fun GameListFrame(
                     titleText[0] = it
                     if (minimalPage?.live?.value == true) morphPlace(it).let { (at, s) -> minimalPage.morph.title = MorphText(title, at, it.size.width.toFloat(), s, titleStyle) }
                 }.graphicsLayer { alpha = if (flown.value < 1f) 0f else 1f }
-                // The page's icons at the title's right ([gameListTitleIcons]). With the selected game's info shown under
-                // it ([gameListTopStats]: List, Minimal and Grid), the main menu's two-line header instead ([GameListHeader]).
                 val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = nxTextScale())
-                // The body's place from the frame and the style alone ([gameListBody]): no setting moves it.
-                val place = gameListBody(style, frame, tabbed)
+                // The body's place and what fills the title's room ([gameListBody]): the settings change only the latter.
+                val place = gameListBody(style, frame, tabbed, chrome)
                 // A List's rows: where every List's are ([titledListTop]), whatever the title and its header show.
                 val listTop = titledListTop(frame)
-                if (chrome.listTitle && topStats) {
-                    // Equal facts keep one list, so a step between games with the same line redraws none.
-                    val facts = remember(info, headerInfo) {
-                        derivedStateOf(structuralEqualityPolicy()) { (headerInfo ?: info)() }
+                when (place.title) {
+                    // The main menu's two-line header ([GameListHeader]), the page's icons at its right; with no line
+                    // (Extra info off, two screens), the title where the header puts a title alone ([gameListTitleTop]).
+                    GameListTitle.HEADER -> {
+                        val line = place.line
+                        // Equal facts keep one list, so a step between games with the same line redraws none.
+                        val facts = remember(info, headerInfo, line) {
+                            derivedStateOf(structuralEqualityPolicy()) { if (line) (headerInfo ?: info)() else emptyList() }
+                        }
+                        GameListHeader(
+                            frame, facts, titleOf, placeOf, titleIcons, fixed, inset.start, inset.end,
+                            { t, st -> titleModifier(t, st) }, { flown.value >= 1f },
+                        )
                     }
-                    GameListHeader(
-                        frame, facts, titleOf, placeOf, titleIcons, fixed, inset.start, inset.end,
-                        { t, st -> titleModifier(t, st) }, { flown.value >= 1f },
-                    )
-                } else if (chrome.listTitle) {
-                    val titleStyle = menuTitleStyle()
-                    // A lone title keeps the header's room under it where the style has one, so the body stays put.
-                    Box(Modifier.fillMaxWidth().height(place.top.dp)) { WithTitle(titleOf) { title -> MenuTitleRow(
-                        title, modifier = fixed, overArt = style == MenuStyle.BACKDROP, textStart = textStart,
-                        textModifier = titleModifier(title, titleStyle),
-                        place = { TitlePlace(placeOf, titleStyle) { flown.value >= 1f } },
-                        trailing = { NxTopIcons(titleIcons.value) },
-                    ) } }
+                    GameListTitle.TITLE -> {
+                        val titleStyle = menuTitleStyle()
+                        Box(Modifier.fillMaxWidth().height(place.top.dp)) { WithTitle(titleOf) { title -> MenuTitleRow(
+                            title, modifier = fixed, overArt = style == MenuStyle.BACKDROP, textStart = textStart,
+                            textModifier = titleModifier(title, titleStyle),
+                            place = { TitlePlace(placeOf, titleStyle) { flown.value >= 1f } },
+                            trailing = { NxTopIcons(titleIcons.value) },
+                        ) } }
+                    }
+                    // Page title off: the title's room stays, empty but for the page's icons where they show. A
+                    // Backdrop's picture behind stays full-bleed.
+                    GameListTitle.NONE -> Spacer(Modifier.height(place.top.dp))
                 }
-                // Hidden: the title's room stays, empty but for the page's icons where they show, so the body stays put.
-                // A Backdrop's picture behind stays full-bleed.
-                if (!chrome.listTitle) Spacer(Modifier.height(place.top.dp))
                 // A Grid, Carousel or Backdrop body in the scaffold's slot (a Grid's game info is in its header, a
                 // row's under its centre item), from the title down to the hint bar's row, kept with the hints hidden
                 // ([GameListBody.keepBarRoom]); on the Games tab down to its tab row. The scaffold draws no list here, so
@@ -604,20 +606,31 @@ internal fun gameListTopStats(style: MenuStyle, titleShown: Boolean, extraInfo: 
         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> false
     }
 
-/**
- * Where a game list's body sits in its page, from the frame and its [style] alone, so no setting moves it: [top] dp of
- * the title's room above it (the header's where the style shows one, [gameListTopStats], else a title row's), kept
- * empty with Page title off; the hint bar's row kept under it shown or hidden ([keepBarRoom]; the Games tab, [tabbed],
- * has its tab row there instead); Minimal's band to the box's bottom only on the Games tab ([toBoxBottom]); and a
- * Carousel caption's room for the details whatever Extra info says ([captionDetails]).
- */
-internal data class GameListBody(val top: Float, val keepBarRoom: Boolean, val toBoxBottom: Boolean, val captionDetails: Boolean)
+/** What fills a game list's title room ([GameListBody.title]): the two-line header, a title row, or nothing. */
+internal enum class GameListTitle { HEADER, TITLE, NONE }
 
-/** [GameListBody] for a game list in [style] on frame [f], the Games tab's with [tabbed]. */
-internal fun gameListBody(style: MenuStyle, f: HomeFrame, tabbed: Boolean): GameListBody = GameListBody(
-    top = if (gameListTopStats(style, titleShown = true, extraInfo = true)) gameListHeaderHeight(f) else MENU_TAB_ROW_HEIGHT.value,
-    keepBarRoom = !tabbed, toBoxBottom = tabbed, captionDetails = true,
+/**
+ * A game list's body in its page. The rooms come from the frame and its [style] alone, so no setting moves them: [top]
+ * dp of the title's room (the header's where the style has one, else a title row's), the hint bar's row kept under the
+ * body shown or hidden ([keepBarRoom]; the Games tab has its tab row there instead), Minimal's band to the box's
+ * bottom only on the Games tab ([toBoxBottom]), and a Carousel caption's room for the details ([captionDetails]).
+ * What fills the title's room follows the settings: [title], and whether the header shows its info [line].
+ */
+internal data class GameListBody(
+    val top: Float, val keepBarRoom: Boolean, val toBoxBottom: Boolean, val captionDetails: Boolean,
+    val title: GameListTitle, val line: Boolean,
 )
+
+/** [GameListBody] for a game list in [style] on frame [f], the Games tab's with [tabbed], under [chrome]. */
+internal fun gameListBody(style: MenuStyle, f: HomeFrame, tabbed: Boolean, chrome: LauncherChrome): GameListBody {
+    val header = gameListTopStats(style, titleShown = true, extraInfo = true)
+    return GameListBody(
+        top = if (header) gameListHeaderHeight(f) else MENU_TAB_ROW_HEIGHT.value,
+        keepBarRoom = !tabbed, toBoxBottom = tabbed, captionDetails = true,
+        title = when { !chrome.listTitle -> GameListTitle.NONE; header -> GameListTitle.HEADER; else -> GameListTitle.TITLE },
+        line = chrome.listTitle && chrome.extraInfo,
+    )
+}
 
 /** A game list's header lines on [f], dp from the title's top to its one line's bottom. */
 internal fun gameListHeaderBlock(f: HomeFrame): Float = homeStripPitch(f) + homeStripLineH(f)

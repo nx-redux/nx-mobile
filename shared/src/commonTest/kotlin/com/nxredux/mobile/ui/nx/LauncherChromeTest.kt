@@ -16,13 +16,6 @@ class LauncherChromeTest {
         assertEquals(LauncherChrome(), launcherChromeFor(true, true, pad))
     }
 
-    // The main menu's tabs show whatever Page title and Button hints say, with buttons or touch only: Page title hides
-    // a game list's title, Button hints the hints beside the tabs, never the tabs.
-    @Test fun the_tabs_always_show() {
-        for (title in listOf(false, true)) for (hints in listOf(false, true)) for (mode in FooterMode.entries)
-            assertEquals(true, launcherChromeFor(title, hints, mode).tabRow, "title=$title hints=$hints $mode")
-    }
-
     // Touch-only landscape: a game list's title follows the setting. No bar there; Netplay moves to the game's menu.
     @Test fun touch_only_landscape_keeps_the_tab_row_but_not_a_list_title() {
         val noBar = LauncherChrome(buttonHints = false, netplayHint = false, topIcons = true, noBar = true)

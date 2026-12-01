@@ -27,7 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,7 +58,6 @@ internal const val CAPTION_SPARE_MARGIN = 8f
  * item nearest where it would come to rest ([rowSwipeTarget]). [layoutKey]: the current Screen instance; a new key
  * snaps the row to its selection, as a new [tiles] list does. Nothing here clips: the lit game's ring is drawn outside
  * its tile. Orientation Vertical (game lists): [NxCarouselStack].
- * [titleRoom]: a hidden page title's room at the top of this box: sized without it, centred with it.
  * [badge]: an item's [HomeBadge] (the Carousel Home's "Continue" and shelf names), top-left on its tile.
  * [lit]: false draws no tile lit; the row's place and dimming stay.
  * [cardInfo] (the Carousel Home): the caption goes inside the cards instead ([NxMenuTile]'s homeCaption), and the row
@@ -73,7 +71,6 @@ fun NxCarousel(
     captionBadge: () -> String? = { null },   // a pill after the caption's name (the game's badge, [com.nxredux.mobile.library.GameEntry.badge])
     modifier: Modifier = Modifier,
     layoutKey: Any? = null,
-    titleRoom: Dp = 0.dp,
     badge: (Int) -> String? = { null },
     lit: () -> Boolean = { true },
     cardInfo: ((Int) -> List<InfoLine>)? = null,
@@ -100,14 +97,14 @@ fun NxCarousel(
         // A game list's details at 80% of its name, as the vertical stack's lines ([StackCaption]).
         val infoStyle = TextStyle(fontFamily = font, fontSize = if (gameList) nameSize * STACK_INFO_SHARE else 14.sp, textAlign = TextAlign.Center)
         val room = rememberCaptionRoom(CAPTION_GAP, nameStyle, infoStyle, infoRows = if (gameList) 0 else CAROUSEL_INFO_ROWS).takeIf { cardInfo == null } ?: 0f
-        // One size in both orientations, shrunk only so the tile and the caption room fit the body's height (the shown
-        // title's; a hidden title's room left out), the block centred in the whole box.
+        // One size in both orientations, shrunk only so the tile and the caption room fit the body's height, the block
+        // centred in the box.
         // A game list's selection is capped so its caption has room for a name line and two detail rows under it, or a
         // two-line name and one ([carouselCaptionNeed], [carouselItemHMax]), measured in their styles; a list that can
         // show no details ([gameDetails] false), for the name alone. Where the box leaves that room already, nothing changes.
         val need = if (gameList) rememberCaptionNeed(nameStyle, infoStyle, gameDetails) else null
         val (g, top, capped) = carouselRowPlace(
-            maxHeight.value, titleRoom.value, room, bodyW = maxWidth.value,   // held to a share of the width: the neighbours show
+            maxHeight.value, 0f, room, bodyW = maxWidth.value,   // held to a share of the width: the neighbours show
             maxItemH = need?.let { carouselItemHMax(maxHeight.value, it) },
         )
         // Capped, the tile and its caption keep the breathing room the cap reserved over and under them

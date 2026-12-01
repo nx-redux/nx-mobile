@@ -84,7 +84,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableIntStateOf
 import com.nxredux.mobile.ui.nx.MainListBody
 import com.nxredux.mobile.ui.nx.nxTopBandFade
@@ -131,9 +130,9 @@ fun MainMenuScreen(
     val index = rememberUpdatedState(selectedIndex)
     val selection = remember { { index.value() } }   // the row reads it where it shows (its slide, its items), not here
     // The tabs sit at the bottom, where a hint bar would be, and the main menu has no hint bar: its body is laid out as
-    // on a touch-only screen with the page title hidden ([mainMenuBodyChrome], touch footer mode): Home's stats header
-    // and the Recent and Search icons in the top row's room, no bar and no bar room under it. Layouts → Page title
-    // (in effect, [LocalLauncherChrome]) shows or hides the bottom tabs; L1 / R1 switch tabs either way.
+    // on a touch-only screen ([mainMenuBodyChrome], touch footer mode): Home's stats header and the Recent and Search
+    // icons in the top row's room, no bar and no bar room under it. The tabs always show; Button hints (in effect,
+    // [LocalLauncherChrome]) shows or hides the hints beside them.
     val shown = LocalLauncherChrome.current
     val chrome = remember(shown) { mainMenuBodyChrome(shown) }
     // A Minimal tab's selected name as last laid out: where B's morph lands.
@@ -144,24 +143,18 @@ fun MainMenuScreen(
     val swipeable = style == MenuStyle.LIST || style == MenuStyle.MINIMAL || style == MenuStyle.GRID ||
         (style == MenuStyle.CAROUSEL && orientation == MenuOrientation.VERTICAL && !home)
     val pageHeightPx = remember { mutableIntStateOf(0) }   // this page's height: a Carousel's row centres on it, not on its body
-    val tabRowPx = remember { mutableIntStateOf(0) }   // the tab row's height as laid out (0: hidden): List Home's art ends on its top
+    val tabRowPx = remember { mutableIntStateOf(0) }   // the tab row's height as laid out: List Home's art ends on its top
     Box(modifier.fillMaxSize().onSizeChanged { pageHeightPx.intValue = it.height }.tabSwipe(swipeable && screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null, onTabSwipe)) {
-        // Behind the tab row, over the backdrop App draws: the switcher title's eased top band, so the dim labels read over
-        // bright art. It reaches [NX_TOP_BAND_REACH] past the row, over the list's top (the rows draw on top of it).
-        // List Home draws the selected game's picture behind the page (App's MenuBackground.Picture), as a game list does,
-        // so it has the band too ([mainMenuTopBand]). Grid Home continues it over its own page, and only while that page
-        // is scrolled ([HomeScreen]); Carousel Home has no picture. With the tab row hidden, the Recent and Search icons
-        // still get the band: here, behind a List's rows as the tab row's is, so its reach never dims the first row; over
-        // the other styles' pages (below).
+        // The Recent and Search icons at the top get the switcher title's eased top band behind a List's rows, so its
+        // reach never dims the first row (Home's other styles draw their own, under the stats header's strip).
         val layoutIcon = onLayout.takeIf { LocalHasTouchscreen.current }
         val touchscreen = LocalHasTouchscreen.current
         // Without a touchscreen only the Kids Parent icon draws: a play window has no other way to the PIN.
-        val topIcons = if (chrome.tabRow) emptyList()
-            else if (touchscreen) launcherTopActions(onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph)
+        val topIcons = if (touchscreen) launcherTopActions(onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph)
             else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
         val iconsWidth = topIcons.size * MENU_TAB_ROW_HEIGHT.value
         val iconBand = topIcons.isNotEmpty() && !(home && style != MenuStyle.LIST)
-        if (mainMenuTopBand(home, style, chrome.tabRow) || iconBand && style == MenuStyle.LIST) {
+        if (iconBand && style == MenuStyle.LIST) {
             Box(Modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT + NX_TOP_BAND_REACH).pageFixed().nxTopBandFade(LocalNxColors.current.background))
         }
         // List Home's art fades out into the tab row: from clear [NX_TOP_BAND_REACH] above the row's top to the ground at
@@ -181,7 +174,7 @@ fun MainMenuScreen(
             // [titleRoom], the same in every setting.
             // One tab: no tab to switch to, so NX Redux's title stands in the row's place (same height: the page below keeps its place).
             val title = mainMenuTitle(screen)
-            val titleRoom = if (chrome.tabRow) 0.dp else MENU_TAB_ROW_HEIGHT
+            val titleRoom = MENU_TAB_ROW_HEIGHT
             // One tap opens a console, collection or Tools tab tool; a game (Continue, a pin) and a Home pinned tool
             // take two ([mainRowTakesTwoTaps]).
             val tapOpens = remember(rows) { { i: Int -> !mainRowTakesTwoTaps(rows.getOrNull(i)) } }
@@ -346,17 +339,15 @@ fun MainMenuScreen(
             }
         }
         // Recent and Search keep their icons at the top right corner. A List has the
-        // tab row's eased band behind them; a Grid keeps their room clear
+        // eased top band behind them; a Grid keeps their room clear
         // ([mainMenuIconsRoom]) and a Carousel sits below them, so neither has a band dimming its first row's edge (Grid and
         // Carousel Home draw their own, under the stats header's strip).
-        if (!chrome.tabRow) {
-            NxTopIcons(
-                topIcons,
-                Modifier.align(Alignment.TopEnd)
-                    .pageFixed()   // still while the page slides between tabs, as the tab row is
-                    .height(MENU_TAB_ROW_HEIGHT).padding(end = nxPageInset().end - TOP_ICON_INSET),
-            )
-        }
+        NxTopIcons(
+            topIcons,
+            Modifier.align(Alignment.TopEnd)
+                .pageFixed()   // still while the page slides between tabs, as the tab row is
+                .height(MENU_TAB_ROW_HEIGHT).padding(end = nxPageInset().end - TOP_ICON_INSET),
+        )
         // Touch only: without a touchscreen the context menu's top-screen actions do it.
         onTopScreen?.takeIf { LocalHasTouchscreen.current }?.let {
             TopScreenButton(it, Modifier.align(Alignment.BottomEnd).pageFixed().padding(end = nxPageInset().end, bottom = MENU_TAB_ROW_HEIGHT + 24.dp))
@@ -459,15 +450,6 @@ internal fun tabBarTitle(bar: TabBar): String? = when {
     bar.categories.size < 2 -> APP_NAME
     else -> null
 }
-
-/**
- * Whether the main menu draws the eased top band behind its tab row ([tabRow] shown): on every tab but Home, and on Home
- * in the List style ([style] Home's), whose page is drawn over the selected game's picture. Grid Home draws its own while
- * its page is scrolled; Carousel Home has no picture behind it. Minimal, on any tab, has none: its names stop at the
- * band's edges, faded to nothing before the tab row.
- */
-internal fun mainMenuTopBand(home: Boolean, style: MenuStyle, tabRow: Boolean): Boolean =
-    tabRow && (style == MenuStyle.LIST || !home && style != MenuStyle.MINIMAL)
 
 /** A Minimal tab's names: each row's name alone (a console's, a collection's, a tool's), no tag, count or art. */
 internal fun minimalTabRows(rows: List<MainRow>): List<NxRow> = rows.map { NxRow(mainRowName(it)) }
