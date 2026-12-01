@@ -127,7 +127,7 @@ fun NxTileGrid(
             Modifier.align(if (fits && !fixed) Alignment.BottomStart else Alignment.TopStart)
                 .padding(top = if (fits && !fixed) 0.dp else with(density) { topPx.toDp() }, bottom = if (fits && !fixed) with(density) { tabGapPx.toDp() } else 0.dp)
                 .fillMaxWidth().height(with(density) { viewport.toDp() })
-                .nxScrollFade(state, strong = roomy),
+                .nxScrollFade(state),
             // Tools that fit: centred in the box (a scrolling drawer starts at its top).
             state = state, verticalArrangement = if (fixed) (if (fits) Arrangement.Center else Arrangement.Top) else Arrangement.Bottom,
             flingBehavior = if (roomy) rememberNxRowSnapFling(state) else rememberSnapFlingBehavior(state, SnapPosition.Center),
