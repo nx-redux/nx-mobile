@@ -42,6 +42,9 @@ internal const val GRID_TILE_MIN_DP = 40f
 internal fun gridDrawable(widthDp: Float, heightDp: Float, g: GridGeometry): Boolean =
     widthDp > 0f && heightDp > 0f && g.tileW > 0f && g.tileH >= GRID_TILE_MIN_DP && g.columns > 0
 
+/** No tile info: every tile's caption is its name alone. */
+private val NoTileInfoAt: (Int) -> List<InfoLine> = { emptyList() }
+
 /**
  * The Grid style (main menu tabs, game lists), held either way: [tiles] row by row, scrolling up and down only
  * ([gridVertical]: columns from the width and the tiles' least width, at least 3 rows filling the box, a gap under its top). It rests on a
@@ -60,7 +63,7 @@ fun NxTileGrid(
     tiles: List<GridTile>, selectedIndex: () -> Int,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     onColumns: (columns: Int) -> Unit,
-    tileInfo: (Int) -> List<InfoLine>,
+    tileInfo: (Int) -> List<InfoLine> = NoTileInfoAt,   // none: a game list's tiles show their names alone
     modifier: Modifier = Modifier,
     layoutKey: Any? = null,
     games: Boolean = false,
@@ -198,7 +201,7 @@ private fun GridCell(
         // A game: its picture, grey unless selected ([NxMenuTile]'s drained); a console, collection or tool: its mark in
         // a faint edge ([MenuMarkCell]).
         if (tile is GridTile.Game) NxMenuTile(
-            // Every tile's name, as Home's (dimmed unless selected); the stats only under the selected one.
+            // Every tile's name, as Home's (dimmed unless selected); [tileInfo] only under the selected one.
             tile, lit = lit, caption = true, info = remember(litState, info) { { if (litState.value) info.value(i) else emptyList() } },
             logoInset = 0f to 0f, portrait = portrait, modifier = Modifier.fillMaxSize(), titleSize = 14.sp * nxTextScale(),
             gameFade = games, statsSize = 14.sp * nxTextScale() * 0.8f, drained = true, captionAlways = true,

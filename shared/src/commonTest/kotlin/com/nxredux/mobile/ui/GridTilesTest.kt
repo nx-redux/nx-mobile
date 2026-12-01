@@ -248,20 +248,6 @@ class GridTilesTest {
         assertEquals(listOf(InfoLine(InfoKind.TIME, "Yesterday")), byRow(1))
         assertEquals(listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 35"), InfoLine(InfoKind.TIME, "Today")), byRow(2))   // no Next: not full; the count before the time
         assertEquals(emptyList(), byRow(3))
-        val byEntry = entryTileInfo(listOf(kirby, zelda, listed("Metroid")), info, now)
-        assertEquals(listOf(InfoLine(InfoKind.TIME, "Yesterday")), byEntry(1))
-        assertEquals(byRow(2), byEntry(0))
-        assertEquals(emptyList(), byEntry(2))                                               // no info yet
-        assertEquals(emptyList(), byEntry(-1))
-    }
-
-    // A game list Grid's tile carries no details: its count-only stats whatever is stored or Game info says.
-    @Test fun aGridTileHasNoDetails() {
-        val zelda = listed("Zelda")
-        val now = 10 * 86_400_000L
-        val info = mapOf(zelda.game.path to GameInfo(now, null, RaProgress(3, 35, next = "Next one")))
-        assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME), entryTileInfo(listOf(zelda), info, now)(0).map { it.kind })
-        assertEquals(emptyList(), entryTileInfo(listOf(zelda), emptyMap(), now)(0))   // Extra info off
     }
 
     // Layouts → Game info preferring achievements: for the game list header's line to fall back on ([gameInfoApart]),
@@ -286,10 +272,9 @@ class GridTilesTest {
         assertEquals(emptyList(), gameInfoApart(emptyMap(), now, zelda.game, GameMeta.NONE))
     }
 
-    // A game list Grid with the info line under its title ([gameListTopStats]): the stats and details in the header's
-    // line ([gameListHeaderLine]), the tile the name alone. Without that line (Page title Off) the stats show nowhere
-    // else, so the tile keeps its count-only stats line; never the details.
-    @Test fun aGridTileShowsItsNameAndOnlyWithoutTheHeaderItsStats() {
+    // A game list Grid: the stats and details in the header's line ([gameListHeaderLine]); its tiles carry their names
+    // alone, and with Page title Off no info shows anywhere.
+    @Test fun aGridsInfoIsTheHeadersLine() {
         val statsOnly = listed("Kirby")
         val detailsOnly = listed("Zelda")
         val both = listed("Sonic")
@@ -305,8 +290,6 @@ class GridTilesTest {
             both.game.path to StoredGameInfo(null, "Platform", "1991", "Sega", null, null, 0L),
         )
         val details = listOf(InfoKind.GENRE, InfoKind.RELEASE)
-        val tileInfo = entryTileInfo(games, info, now)
-        fun tile(i: Int, topStats: Boolean) = gridTileInfo(topStats, tileInfo)(i).map { it.kind }
         for (always in listOf(false, true)) {
             val meta = GameMeta(stored, always = always, shown = true)
             fun header(i: Int) =
@@ -316,13 +299,6 @@ class GridTilesTest {
             assertEquals(listOf(InfoKind.TIME), header(2), "always=$always")
             assertEquals(listOf(InfoKind.GENRE), header(3), "always=$always")   // nothing known: the stand-in tag
         }
-        for (i in games.indices) assertEquals(emptyList(), tile(i, topStats = true), "game $i")
-        assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME), tile(0, topStats = false))
-        assertEquals(emptyList(), tile(1, topStats = false))
-        assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.TIME), tile(2, topStats = false))
-        assertEquals(emptyList(), tile(3, topStats = false))
-        // Extra info off: nothing in the tile.
-        for (topStats in listOf(false, true)) assertEquals(emptyList(), gridTileInfo(topStats, entryTileInfo(games, emptyMap(), now))(2))
     }
 
     // The header's line from what a game list holds ([gameInfoApart]): both kinds whatever Game info says, so a game

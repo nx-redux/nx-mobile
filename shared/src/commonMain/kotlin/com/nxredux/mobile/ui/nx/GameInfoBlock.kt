@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,7 +26,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -391,49 +389,11 @@ internal fun CaptionFittedRows(fitted: List<CaptionInfoRow>, style: TextStyle, i
     }
 }
 
-/** The info lines' text style, without colour or shadow (neither changes the line height [infoLineHeight] measures). */
+/** The info lines' text style, without colour or shadow. */
 @Composable
 private fun infoStyle() = TextStyle(fontFamily = LocalNxFont.current, fontSize = NxTextSizes.gameInfo)
 
 private val ICON = 12.dp   // the achievement segment's trophy
-
-/** The List's info band padding above and below its one line. */
-private val BAND_PAD = 4.dp
-
-/** How far the List's info band at most reaches into the hint bar's empty top (12 dp, as on the mockup's 44 dp bar). */
-private const val BAND_MAX_OVERLAP = 12f
-
-/** The solid stretch at the bottom of the List band's fill, down to the hint bar's edge. */
-private val BAND_SOLID = 2.dp
-
-/**
- * The List's info band, in dp: [height] (the line plus [BAND_PAD] each side), how far its bottom reaches into the hint
- * bar ([overlap]), and what the list keeps clear above the bar ([reserve], the height less the overlap).
- */
-internal data class InfoBand(val height: Float, val overlap: Float, val reserve: Float)
-
-/**
- * The List band for a [lineDp] line over a hint bar whose glyph ink starts [inkTopDp] below its top ([NxHintInkTop]):
- * the overlap is [BAND_MAX_OVERLAP], but never past the ink. The app's bar is about 30 dp (the mockup's 44), its ink
- * about 8.25 dp down, so a flat 12 would put the band's text on the glyph discs. [touch] (no bar at all) reaches into
- * nothing: zero overlap, the whole height reserved.
- */
-internal fun nxInfoBandGeometry(lineDp: Float, inkTopDp: Float, touch: Boolean = false): InfoBand {
-    val height = lineDp + 2 * BAND_PAD.value
-    val overlap = if (touch) 0f else minOf(BAND_MAX_OVERLAP, inkTopDp)
-    return InfoBand(height, overlap, height - overlap)
-}
-
-/**
- * The info band's fade of [ground] over the element's bounds, no horizontal fade and no hard box: [edgeAlpha] held solid
- * over the bottom [hold] (the stop follows the measured height), then fading linearly to nothing at the top edge.
- */
-internal fun Modifier.nxVerticalFade(ground: Color, edgeAlpha: Float, hold: Dp): Modifier = drawWithCache {
-    val edge = ground.copy(alpha = edgeAlpha)   // role: a fade gradient's stops
-    val solid = if (size.height > 0f) (hold.toPx() / size.height).coerceIn(0f, 1f) else 0f
-    val brush = Brush.verticalGradient(0f to ground.copy(alpha = 0f), 1f - solid to edge, 1f to edge)   // role: a fade gradient's stops
-    onDrawBehind { drawRect(brush) }
-}
 
 /**
  * An eased fade of [ground] from [edgeAlpha] at one edge (the bottom, or the top with [fromTop]) to nothing at the
@@ -473,19 +433,6 @@ internal val NX_TOP_BAND_REACH: Dp = 48.dp
 internal fun Modifier.nxTopBandFade(ground: Color): Modifier = nxEasedFade(ground, NX_SWITCHER_BAR_ALPHA, fromTop = true, power = TOP_BAND_POWER)
 
 internal const val TOP_BAND_POWER = 3.5f
-
-/** The room a List band keeps clear at the row labels' start: its text ellipsizes before it. */
-private val BAND_LEAD = 69.dp
-
-/**
- * The info line's height: the info style's text (merged into LocalTextStyle, as Text does), or the trophy when taller.
- * Measured, so it follows the font and the text scale.
- */
-@Composable
-private fun infoLineHeight(): Dp {
-    val line = rememberTextMeasurer().measure("0", LocalTextStyle.current.merge(infoStyle()), maxLines = 1).size.height
-    return maxOf(with(LocalDensity.current) { line.toDp() }, ICON)
-}
 
 /** The least room between the Game Switcher's info and its first hint ([SwitcherInfoRow]). */
 internal val SWITCHER_INFO_GAP = 24.dp
@@ -546,54 +493,6 @@ internal fun SwitcherInfoRow(lines: List<InfoLine>, rowModifier: Modifier, hints
 }
 
 /**
- * The List's info band ([InfoBand] [band], fixed just above the hints, its bottom [InfoBand.overlap] inside the bar):
- * the selected item's [lines], one line centred in it ([BAND_PAD] above and below). Its fill is the background, fading
- * linearly in from nothing at the band's top to [NX_HINT_BAR_ALPHA], held solid over the last [BAND_SOLID] down to the
- * bar's edge, and nothing over the bar itself (its own fill shows). The text is right-aligned at the screen gutter
- * (16 dp portrait, 24 dp landscape) and may use all the width back to [BAND_LEAD] past [textStart] (where row labels
- * start: [nxListInset], or the main menu's gutter), ellipsizing only there. "N games" stays the info grey.
- * [shade] false (the main menu's Consoles List) draws no fill at all, neither the fade nor the solid one of
- * [BandGround.NONE]: any [lines] sit on the page as it is. The band's height is unchanged, so rows never move.
- */
-@Composable
-private fun ListInfoBand(lines: List<InfoLine>, band: InfoBand, textStart: Dp, ground: BandGround, shade: Boolean) {
-    val colors = LocalNxColors.current
-    val inset = nxPageInset()
-    Box(Modifier.fillMaxWidth().height(band.height.dp)) {
-        // With no bar under it ([BandGround.NONE]) the fill runs to the band's bottom, held solid from the text's top
-        // down, or the text's lower half would sit on the bare page (as NX Redux's infoband.c).
-        if (!shade) Unit
-        else if (ground == BandGround.NONE) Box(Modifier.fillMaxSize().nxVerticalFade(colors.background, NX_HINT_BAR_ALPHA, hold = band.height.dp - BAND_PAD))
-        else Box(Modifier.fillMaxWidth().height((band.height - band.overlap).dp).nxVerticalFade(colors.background, NX_HINT_BAR_ALPHA, hold = BAND_SOLID))
-        Row(
-            Modifier.fillMaxSize().padding(start = textStart + BAND_LEAD, end = inset.end, top = BAND_PAD, bottom = BAND_PAD),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // The info on its own line in the bar's row instead ([BarInfoLine]): the band stays empty.
-            if (ground != BandGround.SHADE_WITH_INFO) Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { GameInfoBlock(lines, alignEnd = true) }
-        }
-    }
-}
-
-/**
- * What lies under the List band's bottom, in the hint bar's row: [BAR] the hint bar (hints shown), [NONE] nothing
- * (hints hidden, the main menu: no shade), [SHADE_WITH_INFO] the bar's shade alone with the selected game's info moved
- * down into it ([BarInfoLine]; hints hidden, a game list).
- */
-internal enum class BandGround { BAR, NONE, SHADE_WITH_INFO }
-
-/**
- * Button hints hidden, a List game list: the selected game's [lines] in the hint bar's empty row (its shade under it),
- * vertically centred, [start] in from either side (the list's names' edge, so it lines up with them and the hint bar).
- */
-@Composable
-private fun BarInfoLine(lines: List<InfoLine>, start: Dp) {
-    Box(Modifier.fillMaxSize().padding(start = start, end = nxPageInset().end), contentAlignment = Alignment.CenterStart) {
-        GameInfoBlock(lines, alignEnd = false, Modifier.captionTap(), scale = nxTextScale())   // Appearance → Text size
-    }
-}
-
-/**
  * Button hints hidden, the Game Switcher's Full screen: the selected game's [lines] in the hint bar's empty row (its
  * scrim laid by the caller), left-aligned on the page inset ([nxPageInset]) and vertically centred.
  */
@@ -601,29 +500,4 @@ private fun BarInfoLine(lines: List<InfoLine>, start: Dp) {
 internal fun SwitcherBarInfoLine(lines: List<InfoLine>, modifier: Modifier) {
     val inset = nxPageInset()
     Box(modifier.padding(start = inset.start, end = inset.end), contentAlignment = Alignment.CenterStart) { GameInfoBlock(lines, alignEnd = false) }
-}
-
-/**
- * Places the selected item's [info] around a List-style [scaffold] (an NxScreenScaffold), on a one-line band
- * ([nxInfoBandGeometry]) fixed just above the hints, reaching into the bar's empty top (the [NxHintsBand] handed to
- * [scaffold]). The band has one height everywhere, so the list's rows never move;
- * the list ends at the band's [InfoBand.reserve] in both orientations. [info] is read only inside the band, so a new
- * selection's info recomposes the band alone. [textStart]: where the list's row labels start. [ground]: what is under
- * the band's bottom ([BandGround]); with [BandGround.SHADE_WITH_INFO] the info goes
- * to the band's [NxHintsBand.barInfo], drawn in the bar's row.
- * [shade] false (the main menu's Consoles List, decided by its caller) leaves the band unfilled; its
- * geometry and reserve stay the same, so the list's rows keep their places.
- */
-@Composable
-internal fun GameInfoPlacement(
-    info: () -> List<InfoLine>, modifier: Modifier, textStart: Dp = nxListInset(), ground: BandGround = BandGround.BAR, shade: Boolean = true,
-    scaffold: @Composable (scaffoldModifier: Modifier, band: NxHintsBand) -> Unit,
-) {
-    // Touch only, the band reaches into no bar, unless the bar's row is kept for the info ([BandGround.SHADE_WITH_INFO]).
-    val geometry = nxInfoBandGeometry(infoLineHeight().value, NxHintInkTop.value, touch = touchOnly() && ground != BandGround.SHADE_WITH_INFO)
-    val barInfo: (@Composable () -> Unit)? = if (ground == BandGround.SHADE_WITH_INFO) { { BarInfoLine(info(), textStart) } } else null
-    val band = NxHintsBand(reserve = geometry.reserve.dp, overlap = geometry.overlap.dp, barInfo = barInfo) {
-        ListInfoBand(info(), geometry, textStart, ground = ground, shade = shade)
-    }
-    scaffold(modifier, band)
 }

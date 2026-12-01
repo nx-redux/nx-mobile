@@ -857,7 +857,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             info = { gameInfoFor(listInfo, now, current()?.game, full = true, meta()) },
             // The header's one line picks from both kinds, so Game info's choice falls back to the other kind.
             headerInfo = { current()?.game?.let { g -> gameListHeaderLine(gameInfoApart(listInfo, now, g, meta()), achievements = !metaAlways) }.orEmpty() },
-            style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, tileInfo = remember(s.entries, listInfo, now) { entryTileInfo(s.entries, listInfo, now) }, layoutKey = s.source,
+            style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
             artBox = artLayout.list.boxed,
             backdropArt = artLayout.backdrop,
             // The Games tab's Search icon is START's there: the global search.

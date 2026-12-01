@@ -194,13 +194,6 @@ internal fun rowTileInfo(rows: List<MainRow>, gameInfo: Map<String, GameInfo>, n
     { i -> gameInfoFor(gameInfo, now, rows.getOrNull(i).game(), full = false) }
 
 /**
- * A game list Grid's per-tile info: entry index to that game's count-only stats (the achievement count, the time), as
- * [rowTileInfo]; a tile carries no details. Read lazily per tile, where its caption shows.
- */
-internal fun entryTileInfo(entries: List<Listed>, gameInfo: Map<String, GameInfo>, now: Long): (Int) -> List<InfoLine> =
-    { i -> gameInfoFor(gameInfo, now, entries.getOrNull(i)?.game, full = false) }
-
-/**
  * [game]'s stats (the time, the achievements: [carouselGameLines]' picture half) and its details (the genre,
  * "<year> · <publisher>": its other half), both whatever Layouts → Game info says, for a game list header's line to
  * pick from ([com.nxredux.mobile.ui.gameListHeaderLine]), falling back to the kind Game info did not pick. Extra info

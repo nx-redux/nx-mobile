@@ -161,7 +161,7 @@ internal fun NxList(
         val density = LocalDensity.current
         val pitch = with(density) { rowHeight.roundToPx() }
         val headed = rememberNxHeadedLayout(rows, rowHeight)
-        // Whole rows the box shows, a px of float error forgiven: a band list's px rows fit it exactly ([nxListFit]).
+        // Whole rows the box shows, a px of float error forgiven.
         // With names, the rows whose line ends inside it.
         val identity = remember(rows) { nxPillListIdentity(rows) }
         val shown = headed?.let { h -> maxOf(1, h.rowTops.count { it + pitch <= constraints.maxHeight }) } ?: nxWholeRows(maxHeight, rowHeight, pxSlack = 1f / density.density)

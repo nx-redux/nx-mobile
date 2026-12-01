@@ -60,12 +60,4 @@ class GamesTabTopTest {
         assertFalse(gameListPanelIcon(gameListPanelIconAvailable(offered = false, panelShown = true), dual = false, info = null))
         assertFalse(gameListPanelIcon(gameListPanelIconAvailable(offered = true, panelShown = false), dual = false, info = null))
     }
-
-    // A List's info in the hint bar's row: the bar hidden, Extra info on, not already under the title.
-    @Test fun theTabsListInfoIsAConsoleLists() {
-        for (barHidden in listOf(true, false)) for (extra in listOf(true, false)) for (top in listOf(true, false)) {
-            val console = barHidden && extra && !top
-            assertEquals(console, gameListInfoInRow(barHidden, extra, top))
-        }
-    }
 }

@@ -288,8 +288,6 @@ private fun GameTile(
         val named = !statsOnly && GameTileLayer.TITLE !in layers   // the caption carries the name unless the centred title does
         // Stats only: the info on one row ([tileStatRows]).
         val tileStats = if (statsOnly && caption && lit) tileStatRows(info()) else emptyList()
-        // A game list Grid's tile ([gameFade], not stats only): its stats line, if any, over its name ([tileStatRows]).
-        val gridRows = if (gameFade && !statsOnly && !homeCaption && caption) tileStatRows(info()) else null
         for (layer in layers) when (layer) {
             GameTileLayer.PICTURE -> if (icon != null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Image(
@@ -336,7 +334,7 @@ private fun GameTile(
             GameTileLayer.FADE -> if (gameFade) {
                 val infoDp = with(LocalDensity.current) { (statsSize * LINE_HEIGHT).toDp().value }
                 // As deep as the caption's rows: a taller caption keeps as much shade under it.
-                val lines = gridRows?.size ?: tileStats.size
+                val lines = tileStats.size
                 Box(Modifier.fillMaxSize().gameFade(colors.background, maxHeight.value, gameFadeSolid(infoDp * lines.coerceAtLeast(1))))
             } else if (homeCaption) Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(HOME_CAPTION_SHARE).homeCaptionFade(colors.background),
@@ -359,7 +357,7 @@ private fun GameTile(
                 val statsSp = if (homeCaption) nxCardStatsSize() else INFO_SP
                 val statsLine = if (homeCaption) HOME_INFO_LINE else LINE_HEIGHT
                 val lineDp = with(LocalDensity.current) { (statsSp * statsLine).toDp() }
-                val info = if (statsOnly || gridRows != null) emptyList() else info()
+                val info = if (statsOnly) emptyList() else info()
                 // Home's info on the caption's rows ([backdropCaptionRows]), a line each.
                 val allHomeRows = if (homeCaption) backdropCaptionRows(info) else emptyList()
                 val infoText = infoText(info, sub, icon = minOf(12.dp, lineDp))
@@ -383,11 +381,6 @@ private fun GameTile(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = CAPTION_BOTTOM.dp),
                     verticalArrangement = Arrangement.spacedBy(if (homeCaption) 2.dp else 0.dp),
                 ) {
-                    // A Grid tile's stats over its name, so the name keeps the bottom of the shade.
-                    for (row in gridRows.orEmpty()) {
-                        val text = infoText(row, sub, icon = minOf(14.dp, rowDp))
-                        TileText(text.text, sub, statsSize, maxLines = 1, align = TextAlign.Start, inlineContent = text.inlineContent, lineHeight = LINE_HEIGHT)
-                    }
                     if (named) {
                         // Grid Home: the selected tile's name in the accent (the Grid's only accent), the others in the ink.
                         if (homeCaption) TileText(
