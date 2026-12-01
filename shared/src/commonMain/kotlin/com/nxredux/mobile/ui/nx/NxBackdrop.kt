@@ -368,7 +368,6 @@ internal fun backdropPictureDelayMs(shown: String?, next: String?): Long =
  */
 @Composable
 fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier) {
-    val url = url.takeIf { pageInView() }   // a page out of view holds plain black; its picture fades in as the page comes
     val ground = LocalNxColors.current.background
     val dim = LocalNxColors.current.scrimBackdrop
     val shade = remember(ground) {
@@ -382,7 +381,8 @@ fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier) {
     val layers by animateFloatAsState(if (target != null) 1f else 0f, tween(FADE_MS, easing = NxMenuEasing), label = "backdropLayers")
     Box(modifier.fillMaxSize().background(ground)) {
         Crossfade(targetState = target, animationSpec = tween(FADE_MS, easing = NxMenuEasing), modifier = Modifier.fillMaxSize()) { shown ->
-            if (shown != null) {
+            // A page out of view keeps its dim and shade but holds no picture; it is back in place as the page comes.
+            if (shown != null) InView {
                 AsyncImage(model = shown, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
         }

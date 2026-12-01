@@ -83,6 +83,22 @@ class TabSwipeTest {
     @Test fun a_tab_change_shows_the_new_tab_alone() {
         assertEquals(listOf(PageView.HIDDEN, PageView.HIDDEN, PageView.HIDDEN, PageView.HIDDEN, PageView.SHOWING), views(5, 4, 0f, dragFrom = 1))
         assertEquals(listOf(PageView.HIDDEN, PageView.SHOWING, PageView.HIDDEN), views(3, 1, 0f, dragFrom = 0))
+        // A tap on a far tab while a swipe's drag is still under way: the drag belongs to the old tab and uncovers nothing.
+        assertEquals(listOf(PageView.HIDDEN, PageView.HIDDEN, PageView.HIDDEN, PageView.HIDDEN, PageView.SHOWING), views(5, 4, -40f, dragFrom = 1))
+        assertEquals(listOf(PageView.HIDDEN, PageView.HIDDEN, PageView.HIDDEN, PageView.HIDDEN, PageView.SHOWING), views(5, 4, 40f, dragFrom = 1))
+    }
+
+    // A swipe released short of the commit settles back to exactly 0: the page it uncovered is hidden again.
+    @Test fun a_settle_back_to_rest_hides_the_page_again() {
+        assertEquals(PageView.PEEKING, tabPageView(5, 2, 3, -0.5f, dragFrom = 2))
+        assertEquals(PageView.HIDDEN, tabPageView(5, 2, 3, 0f, dragFrom = 2))
+    }
+
+    // A drag reversing across the centre swaps which page is uncovered, never both at once.
+    @Test fun a_drag_reversing_across_the_centre_swaps_the_page_uncovered() {
+        assertEquals(listOf(PageView.SHOWING, PageView.PEEKING, PageView.HIDDEN), views(3, 0, -30f))
+        assertEquals(listOf(PageView.SHOWING, PageView.HIDDEN, PageView.HIDDEN), views(3, 0, 0f))
+        assertEquals(listOf(PageView.SHOWING, PageView.HIDDEN, PageView.PEEKING), views(3, 0, 30f))
     }
 
     // A committed swipe's drag still at full width when the new tab first shows uncovers nothing beside it.

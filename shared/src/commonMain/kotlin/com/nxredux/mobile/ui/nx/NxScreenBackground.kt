@@ -125,8 +125,8 @@ fun NxScreenBackground(
 ) {
     // A page out of view ([pageInView]) loads nothing; its picture comes as the page does.
     val inView = pageInView()
-    val url = url.takeIf { inView }
-    val request = request.takeIf { inView }
+    val shownUrl = url.takeIf { inView }
+    val shownRequest = request.takeIf { inView }
     val colors = LocalNxColors.current
     val context = LocalPlatformContext.current
     BoxWithConstraints(modifier) {
@@ -138,15 +138,15 @@ fun NxScreenBackground(
         // (a rotation, a fold, a resized window) keeps the picture shown while the new size loads; another game's
         // picture never stands in for this one.
         val requested = remember { RequestedUrl() }
-        val sized = remember(url, request, sizable, screenW, screenH, context) {
-            if (url == null || request != null || !sizable) null
-            else ImageRequest.Builder(context).data(url).size(screenW, screenH).scale(Scale.FILL)
-                .useExistingImageAsPlaceholder(requested.url == url).build()
+        val sized = remember(shownUrl, shownRequest, sizable, screenW, screenH, context) {
+            if (shownUrl == null || shownRequest != null || !sizable) null
+            else ImageRequest.Builder(context).data(shownUrl).size(screenW, screenH).scale(Scale.FILL)
+                .useExistingImageAsPlaceholder(requested.url == shownUrl).build()
         }
-        SideEffect { requested.url = url.takeIf { request == null } }
+        SideEffect { requested.url = shownUrl.takeIf { shownRequest == null } }
         val painter: Painter? = when {
-            url != null -> rememberAsyncImagePainter(
-                model = request ?: sized ?: url,
+            shownUrl != null -> rememberAsyncImagePainter(
+                model = shownRequest ?: sized ?: shownUrl,
                 onState = {
                     if (it is AsyncImagePainter.State.Error) onFailed?.invoke()
                     if (it is AsyncImagePainter.State.Success) onLoaded?.invoke()
