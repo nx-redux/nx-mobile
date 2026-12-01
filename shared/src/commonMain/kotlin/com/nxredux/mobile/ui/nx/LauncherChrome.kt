@@ -19,21 +19,20 @@ data class LauncherChrome(
      * touch-only screen or with Button hints hidden (portrait with the pad too).
      */
     val topIcons: Boolean = false,
-    /** A touch-only screen: no hint bar at all ([NxHintBar]), so no bar room is ever kept. */
+    /** A touch-only screen: no hint bar at all ([NxHintBar]); a game list keeps the bar's row empty all the same. */
     val noBar: Boolean = false,
     val homeStats: Boolean = true,
 ) {
-    /** The hint bar's room is kept empty (Button hints Off with buttons to press); never on touch, which has no bar. */
+    /** Button hints Off with buttons to press: the bar's hints hidden, its room empty. False on touch, which has no hints to hide. */
     val emptyBarRoom: Boolean get() = !buttonHints && !noBar
 }
 
 /**
- * The chrome in effect: a setting hides its part while buttons exist to stand in for it ([FooterMode.HINTS]: a
- * controller, or the portrait pad). The main menu's tabs always show: Page title hides a game list's title, Button
- * hints the hints beside the tabs, never the tabs themselves. Touch only there is
- * no hint bar ([NxHintBar]) and Netplay always moves to the game's menu. Recent and Search are always icons, at the top right of the main menu or a game list's title.
- * [extraInfo] (Extra info) and [homeStats] (Home stats)
- * are no way round the menu, so they follow their settings whatever the footer mode.
+ * The chrome in effect: Page title, Button hints, Extra info and Home stats follow their settings in every footer mode,
+ * a part turned off leaving its room empty. The main menu's tabs always show: Page title hides a game list's title,
+ * Button hints the hints beside the tabs, never the tabs themselves. Touch only ([FooterMode.BUTTONS]) there is no hint
+ * bar ([NxHintBar]) and Netplay always moves to the game's menu. Recent and Search are always icons, at the top right of
+ * the main menu or a game list's title.
  */
 fun launcherChromeFor(
     pageTitle: Boolean, buttonHints: Boolean, mode: FooterMode, extraInfo: Boolean = true,

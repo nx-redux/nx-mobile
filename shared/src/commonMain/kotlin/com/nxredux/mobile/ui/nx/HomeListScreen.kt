@@ -45,7 +45,7 @@ internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { 
 internal const val HOME_LIST_GAP_ROWS = 0.5f
 
 /**
- * Home in the List style (Layouts → Home layout: List), in the main menu's body (the tab row, when shown, is below it):
+ * Home in the List style (Layouts → Home layout: List), in the main menu's body (the tab row is below it):
  * the stats strip in a header at the top ([homeStatsHeader], while Home stats shows it) over Home's [rows]
  * ([MainListBody]), which start where every List's do ([titledListTop]) with the strip or without. App draws the
  * selected game's picture behind ([com.nxredux.mobile.ui.menuBackground]).

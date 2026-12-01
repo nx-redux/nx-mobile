@@ -42,8 +42,8 @@ internal val TOP_ICON_INSET = (TOP_ICON_TARGET - TOP_ICON_SIZE) / 2
 data class TopIconAction(val art: DrawableResource, val description: String, val lit: Boolean = false, val glyph: LayoutGlyphSpec? = null, val onClick: () -> Unit)
 
 /**
- * A touch-only screen's icons at the right of the tab row or a page title ([LauncherChrome.topIcons],
- * [HintTouch.Icon]). In the unselected tab words' [NxColors.inkDim]; a lit one in the full ink.
+ * The page's icons (Recent, Search and the like, [HintTouch.Icon]) at the top right: the main menu's icon row or a
+ * game list's title. In the unselected tab words' [NxColors.inkDim]; a lit one in the full ink.
  */
 @Composable
 fun NxTopIcons(actions: List<TopIconAction>, modifier: Modifier = Modifier) {

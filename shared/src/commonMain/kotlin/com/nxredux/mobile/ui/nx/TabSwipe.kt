@@ -184,7 +184,7 @@ internal val LocalPageSlide = compositionLocalOf { PageSlide({ 0f }, { true }) }
 /**
  * How much of a page can be seen. The pager keeps the tabs either side of the one showing laid out, so a swipe uncovers
  * a built page and each keeps its place, but a hidden one ([HIDDEN]) loads no pictures and runs no prefetch; one a
- * drag is uncovering ([PEEKING]) loads its pictures without waiting for any; the tab showing ([SHOWING]) does it all.
+ * drag is uncovering ([PEEKING]) loads the pictures it draws but starts no prefetch; the tab showing ([SHOWING]) does both.
  */
 internal enum class PageView { HIDDEN, PEEKING, SHOWING }
 

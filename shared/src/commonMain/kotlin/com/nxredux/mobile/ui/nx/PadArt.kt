@@ -69,8 +69,8 @@ internal fun padAspect(pad: ConsolePad): Float? = padPixels[pad.name]?.let { it.
 internal const val CAROUSEL_PAD_DECODE_SHARE = 0.75f
 
 /**
- * The share of its drawn size the List's background pad is decoded at: at 0.35, dimmed and turned past the screen's
- * edge, a half-size decode enlarged reads the same as a sharp one, at a quarter of the bytes.
+ * The share of its drawn size the List's background pad is decoded at: faint ([LIST_PAD_ALPHA]) and turned past the
+ * screen's edge, a half-size decode enlarged reads the same as a sharp one, at a quarter of the bytes.
  */
 internal const val LIST_PAD_DECODE_SHARE = 0.5f
 

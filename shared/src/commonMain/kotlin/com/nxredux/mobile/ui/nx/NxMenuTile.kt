@@ -541,8 +541,9 @@ private const val DRAIN_INK_ALPHA = 0.42f   // role: Grid Home's unselected icon
 internal val NX_DRAIN_EDGE = 2.dp
 
 /**
- * How lit a tile is, 0 (not) to 1 (selected), eased over [NX_DRAIN_MS] (ease-out) as [lit] changes; read at draw time.
- * A tile holds no animation until [lit] first changes: most tiles in a scrolling list are never selected, and each
+ * How lit a tile is, 0 (not) to 1 (selected), eased over [NX_DRAIN_MS] (ease-out) as [lit] changes. A game tile's
+ * name, subtitle and badge read it at draw time; a mark tile and a tile showing info lines read it in composition, so
+ * they recompose through the ease. A tile holds no animation until [lit] first changes: most tiles in a scrolling list are never selected, and each
  * would otherwise start an animation and its coroutine as it scrolls in.
  */
 @Composable

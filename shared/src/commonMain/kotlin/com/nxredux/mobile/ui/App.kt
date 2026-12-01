@@ -1110,7 +1110,7 @@ private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: L
         }
         is MenuBackground.Pad -> BoxWithConstraints(Modifier.fillMaxSize().background(LocalNxColors.current.background)) {
             // The selected console's controller alone (no logo): zoomed in, pushed past the right edge, turned −12°,
-            // at 35%; on the page layer, so only the screen's edges crop it and the tabs and hints sit over it.
+            // at [LIST_PAD_ALPHA]; on the page layer, so only the screen's edges crop it and the tabs and hints sit over it.
             val portrait = LocalPortrait.current
             val p = bg.pad
             val box = listPadBox(maxWidth, maxHeight, portrait)   // the box below, for the decode size

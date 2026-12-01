@@ -159,7 +159,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.HOME_STATS -> SettingText(
         "This month and Most played",
         "Hide removes Home's stats strip (This month, Most played) in every Home layout; its room stays empty, so " +
-            "Home does not move. Page title Off hides it too. The cards keep their play time and achievements: Extra info hides those.",
+            "Home does not move. Page title on Hide hides it too. The cards keep their play time and achievements: Extra info hides those.",
     )
     SettingsKind.MENU_ORIENTATION -> quiet("A Carousel scrolls across, or up and down")
     SettingsKind.CONTROLLER_ART -> quiet(
