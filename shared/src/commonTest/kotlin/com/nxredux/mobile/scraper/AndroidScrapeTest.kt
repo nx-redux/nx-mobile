@@ -311,7 +311,7 @@ class AndroidScrapeTest {
         val stored = rig.others[pgo.fileName to ArtSlot.MIX]!!.toList()
         val decodedByPick = rig.pixels.decoded.size                                                // the pick's own fit
         val shot = ArtOption(ArtSlot.SCREENSHOT, "https://m/pgo-ss.png", SourceId.SS, "42")
-        assertNotNull(rig.engine.writePick(pgo, ArtSlot.SCREENSHOT, OK_PNG.body!!, shot))
+        assertNotNull(rig.engine.writePick(pgo, ArtSlot.SCREENSHOT, OK_PNG.body, shot))
         assertEquals(stored, rig.others[pgo.fileName to ArtSlot.MIX]!!.toList())
         assertEquals(decodedByPick, rig.pixels.decoded.size)
         assertEquals(ItemStatus.SKIPPED, rig.run(listOf(pgo)).items.single().status)
