@@ -50,6 +50,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import com.nxredux.mobile.ui.INFO_SEPARATOR
 import com.nxredux.mobile.ui.TIME_SEPARATOR
+import com.nxredux.mobile.ui.TIME_TOTAL_SUFFIX
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.firstGenre
 import com.nxredux.mobile.ui.genreParts
@@ -272,11 +273,12 @@ private fun HomeListTag(tag: String, selected: Boolean, size: TextUnit, font: an
 /** One run of List Home's facts line ([homeCaptionParts]): a value, a label (a separator too), the trophy or a [genre] pill. */
 internal data class CaptionPart(val text: String, val value: Boolean, val trophy: Boolean = false, val genre: Boolean = false)
 
-/** "1h 17m", "31s": a play time ([GameTimeFormat.duration]), a value; anything else in the time segment is its label. */
-private val DURATION = Regex("""^\d+[hms]( \d+[ms])*$""")
-
-/** A time segment's trailing duration after its when-label ("2 days ago 1h 17m"): the label can hold spaces, the duration starts at the first one it fits from. */
-private val LABELLED_DURATION = Regex("""${Regex.escape(TIME_SEPARATOR)}(\d+[hms](?: \d+[ms])*)$""")
+/**
+ * A time segment's duration ([com.nxredux.mobile.ui.playTimeText]: "1h 17m", "31s", a play time from
+ * [GameTimeFormat.duration]), a value, between its when-label ("2 days ago, ": it can hold spaces) and " total"; a
+ * segment without a duration is its label alone.
+ */
+private val TOTAL_DURATION = Regex("""^(?:(.*)${Regex.escape(TIME_SEPARATOR)})?(\d+[hms](?: \d+[ms])*)${Regex.escape(TIME_TOTAL_SUFFIX)}$""")
 
 /**
  * The facts [lines] as the top stats read: values (the play time, "0 of 92", the next goal's name) apart from their
@@ -287,11 +289,12 @@ internal fun homeCaptionParts(lines: List<InfoLine>): List<CaptionPart> = buildL
         if (i > 0) add(CaptionPart(INFO_SEPARATOR, value = false))
         when (line.kind) {
             InfoKind.TIME -> {
-                val labelled = if (DURATION.matches(line.text)) null else LABELLED_DURATION.find(line.text)
-                if (labelled != null) {
-                    add(CaptionPart(line.text.substring(0, labelled.range.first) + TIME_SEPARATOR, value = false))
-                    add(CaptionPart(labelled.groupValues[1], value = true))
-                } else add(CaptionPart(line.text, value = DURATION.matches(line.text)))
+                val total = TOTAL_DURATION.matchEntire(line.text)
+                if (total != null) {
+                    total.groups[1]?.let { add(CaptionPart(it.value + TIME_SEPARATOR, value = false)) }
+                    add(CaptionPart(total.groupValues[2], value = true))
+                    add(CaptionPart(TIME_TOTAL_SUFFIX, value = false))
+                } else add(CaptionPart(line.text, value = false))
             }
             InfoKind.ACHIEVEMENTS -> { add(CaptionPart("", value = false, trophy = true)); add(CaptionPart(line.text, value = true)) }
             InfoKind.COUNT, InfoKind.RELEASE -> add(CaptionPart(line.text, value = true))

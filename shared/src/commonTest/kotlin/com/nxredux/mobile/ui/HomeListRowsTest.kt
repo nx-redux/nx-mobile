@@ -89,18 +89,21 @@ class HomeListRowsTest {
     // The facts line reads as the stats: values apart from their labels, the trophy before the count.
     @Test fun the_facts_split_values_from_labels() {
         val parts = homeCaptionParts(listOf(
-            InfoLine(InfoKind.TIME, "Today 1h 17m"), InfoLine(InfoKind.ACHIEVEMENTS, "0 of 92"), InfoLine(InfoKind.NEXT, "Next: Class Dismissed!"),
+            InfoLine(InfoKind.ACHIEVEMENTS, "0 of 92"), InfoLine(InfoKind.NEXT, "Next: Class Dismissed!"), InfoLine(InfoKind.TIME, "Today, 1h 17m total"),
         ))
         assertEquals(listOf(
-            CaptionPart("Today ", false), CaptionPart("1h 17m", true), CaptionPart(" · ", false),
             CaptionPart("", false, trophy = true), CaptionPart("0 of 92", true), CaptionPart(" · ", false),
-            CaptionPart("Next: ", false), CaptionPart("Class Dismissed!", true),
+            CaptionPart("Next: ", false), CaptionPart("Class Dismissed!", true), CaptionPart(" · ", false),
+            CaptionPart("Today, ", false), CaptionPart("1h 17m", true), CaptionPart(" total", false),
         ), parts)
-        assertEquals(listOf(CaptionPart("2m 5s", true)), homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "2m 5s"))))
+        assertEquals(
+            listOf(CaptionPart("2m 5s", true), CaptionPart(" total", false)),
+            homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "2m 5s total"))),
+        )
         assertEquals(listOf(CaptionPart("3 days ago", false)), homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "3 days ago"))))
         assertEquals(
-            listOf(CaptionPart("3 days ago ", false), CaptionPart("1h 17m", true)),
-            homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "3 days ago 1h 17m"))),   // the when-label holds spaces
+            listOf(CaptionPart("3 days ago, ", false), CaptionPart("1h 17m", true), CaptionPart(" total", false)),
+            homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "3 days ago, 1h 17m total"))),   // the when-label holds spaces
         )
     }
 }

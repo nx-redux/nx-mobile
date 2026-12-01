@@ -26,10 +26,10 @@ class SwitcherInfoRowTest {
     @Test fun segmentsKeepTheirWordsAndTheTrophyItsCount() {
         val lines = listOf(
             InfoLine(InfoKind.ACHIEVEMENTS, "0 of 132"), InfoLine(InfoKind.NEXT, "Next: Dry Bones Drafting"),
-            InfoLine(InfoKind.TIME, "Today 22m 50s"),
+            InfoLine(InfoKind.TIME, "Today, 22m 50s total"),
         )
         assertEquals(
-            "[trophy]\u20600\u00A0of\u00A0132\u00A0· Next:\u00A0Dry\u00A0Bones\u00A0Drafting\u00A0· Today\u00A022m\u00A050s",
+            "[trophy]\u20600\u00A0of\u00A0132\u00A0· Next:\u00A0Dry\u00A0Bones\u00A0Drafting\u00A0· Today,\u00A022m\u00A050s\u00A0total",
             infoAnnotatedString(wholeSegments(lines), INFO_SEPARATOR_KEPT).text,
         )
     }

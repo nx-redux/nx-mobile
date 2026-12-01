@@ -51,15 +51,28 @@ internal val InfoLine.isStat: Boolean get() = kind == InfoKind.TIME || kind == I
 /** Between the info line's segments: a middle dot, a space each side. */
 internal const val INFO_SEPARATOR = " · "
 
-/** Between the last-played label and the duration in the time segment ("Today 18s"). */
-internal const val TIME_SEPARATOR = " "
+/** Between the last-played label and the duration in the time segment ("Today, 18s total"). */
+internal const val TIME_SEPARATOR = ", "
+
+/** After the duration in the time segment: it is the game's whole play time, not the time played that day. */
+internal const val TIME_TOTAL_SUFFIX = " total"
+
+/**
+ * The time segment from the last-played label [whenLabel] ([whenText]) and the total play time [duration]:
+ * "Today, 3h 16m total", "3h 16m total" without a last play, "Today" without a play time; null with neither.
+ */
+internal fun playTimeText(whenLabel: String?, duration: String?): String? = when {
+    duration == null -> whenLabel
+    whenLabel == null -> duration + TIME_TOTAL_SUFFIX
+    else -> whenLabel + TIME_SEPARATOR + duration + TIME_TOTAL_SUFFIX
+}
 
 /** One segment of the info line (the UI shows the segments on one line, in order); the trophy goes before an [InfoKind.ACHIEVEMENTS] one. */
 data class InfoLine(val kind: InfoKind, val text: String)
 
 /**
- * The selected game's info segments, each left out without data: "n of m", "Next: <title>", then "<when> <duration>"
- * (either alone); shown joined by [INFO_SEPARATOR], e.g. "0 of 35 · Next: That Was Easy · Today 1m 31s". Every place
+ * The selected game's info segments, each left out without data: "n of m", "Next: <title>", then the time
+ * ([playTimeText]); shown joined by [INFO_SEPARATOR], e.g. "0 of 35 · Next: That Was Easy · Today, 1m 31s total". Every place
  * that shows a game's stats reads the achievements first, the play time after them.
  * [full] false (a grid tile): the achievement count without the next goal. Where [full], a game with no achievements
  * to show (signed out, or no set), or any game with [metaAlways] (Layouts → Game info: Details, the default), has its stored
@@ -69,8 +82,7 @@ data class InfoLine(val kind: InfoKind, val text: String)
 internal fun gameInfoLines(
     info: GameInfo?, now: Long, full: Boolean, meta: StoredGameInfo? = null, metaAlways: Boolean = false, noGenre: String? = null,
 ): List<InfoLine> = buildList {
-    val time = listOfNotNull(info?.lastPlayedAt?.let { whenText(now, it) }, info?.totalMs?.let(GameTimeFormat::duration)).joinToString(TIME_SEPARATOR)
-    val timeLine = InfoLine(InfoKind.TIME, time).takeIf { time.isNotEmpty() }
+    val timeLine = playTimeText(info?.lastPlayedAt?.let { whenText(now, it) }, info?.totalMs?.let(GameTimeFormat::duration))?.let { InfoLine(InfoKind.TIME, it) }
     val ra = info?.ra?.takeUnless { full && metaAlways }
     if (ra != null) {
         add(InfoLine(InfoKind.ACHIEVEMENTS, "${ra.unlocked} of ${ra.total}"))

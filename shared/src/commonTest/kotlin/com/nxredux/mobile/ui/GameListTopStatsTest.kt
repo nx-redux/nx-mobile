@@ -41,7 +41,7 @@ class GameListTopStatsTest {
     }
 
     @Test fun the_next_goal_follows_its_count_and_the_play_time_goes_under() {
-        val time = InfoLine(InfoKind.TIME, "Today 18s")
+        val time = InfoLine(InfoKind.TIME, "Today, 18s total")
         val count = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 27")
         val goal = InfoLine(InfoKind.NEXT, "Next: Midway")
         val genre = InfoLine(InfoKind.GENRE, "Shooter")

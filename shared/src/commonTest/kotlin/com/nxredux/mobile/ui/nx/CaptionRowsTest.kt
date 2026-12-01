@@ -6,7 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class CaptionRowsTest {
-    private val time = InfoLine(InfoKind.TIME, "Today 1m 31s")
+    private val time = InfoLine(InfoKind.TIME, "Today, 1m 31s total")
     private val count = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35")
     private val next = InfoLine(InfoKind.NEXT, "Next: Clear the First Castle Without Taking Damage")
 
@@ -52,7 +52,7 @@ class CaptionRowsTest {
     // The next goal on a row of its own wraps when it is too wide, out of the room left; else one line.
     @Test fun aNextGoalAloneWrapsOnlyWhenTooWide() {
         val next = InfoLine(InfoKind.NEXT, "Next: A Very Long Achievement Name")
-        val time = InfoLine(InfoKind.TIME, "Today 1h")
+        val time = InfoLine(InfoKind.TIME, "Today, 1h total")
         assertEquals(listOf(CaptionInfoRow(listOf(time)), CaptionInfoRow(listOf(next), 2)), fitCaptionRows(listOf(listOf(time), listOf(next)), listOf(100f, 500f), 328f, 3))
         assertEquals(listOf(CaptionInfoRow(listOf(next))), fitCaptionRows(listOf(listOf(next)), listOf(500f), 328f, 0))
         assertEquals(listOf(CaptionInfoRow(listOf(next))), fitCaptionRows(listOf(listOf(next)), listOf(200f), 328f, 3))
