@@ -30,10 +30,10 @@ class LayoutsFixedTest {
     private fun frame(size: OptionTextSize, portrait: Boolean, font: Float) =
         HomeFrame(0f, 0f, portrait, textScale = font, stripScale = nxTextScale(size.ofListLabel))
 
-    /** A game list body's rooms: its top, the bar's row kept, Minimal's band to the box's bottom, the caption's details room. */
-    private data class Rooms(val top: Float, val keepBar: Boolean, val toBoxBottom: Boolean, val details: Boolean)
+    /** A game list body's rooms: its top, the bar's row kept and its room, Minimal's band to the box's bottom, the caption's details room. */
+    private data class Rooms(val top: Float, val keepBar: Boolean, val barRoom: Float?, val toBoxBottom: Boolean, val details: Boolean)
 
-    private fun GameListBody.rooms() = Rooms(top, keepBarRoom, toBoxBottom, captionDetails)
+    private fun GameListBody.rooms() = Rooms(top, keepBarRoom, barRoom, toBoxBottom, captionDetails)
 
     // Every style, a console's list and the Games tab: one set of rooms for every setting; Page title decides whether
     // the title's room holds a title, Extra info (and one screen) whether the header shows its line.
@@ -51,6 +51,8 @@ class LayoutsFixedTest {
                     val title = when { !c.listTitle -> GameListTitle.NONE; header -> GameListTitle.HEADER; else -> GameListTitle.TITLE }
                     assertEquals(title, b.title, "$case $c dual=$dual")
                     assertEquals(c.listTitle && c.extraInfo && !dual, b.line, "$case $c dual=$dual")
+                    // Touch only or Button hints hidden: no hints drawn, their room kept all the same.
+                    assertEquals(tabbed || !c.buttonHints || c.noBar, b.hintsHidden, "$case $c dual=$dual")
                 }
             }
     }
@@ -61,8 +63,8 @@ class LayoutsFixedTest {
         val f = frame(OptionTextSize.LARGE, portrait = false, font = 1f)
         val c = LauncherChrome()
         for (style in MenuStyle.entries) {
-            assertEquals(Rooms(MENU_TAB_ROW_HEIGHT.value, keepBar = true, toBoxBottom = false, details = true), gameListBody(style, f, false, c).rooms(), "$style")
-            assertEquals(Rooms(MENU_TAB_ROW_HEIGHT.value, keepBar = false, toBoxBottom = true, details = true), gameListBody(style, f, true, c).rooms(), "$style")
+            assertEquals(Rooms(MENU_TAB_ROW_HEIGHT.value, keepBar = true, barRoom = MENU_TAB_ROW_HEIGHT.value, toBoxBottom = false, details = true), gameListBody(style, f, false, c).rooms(), "$style")
+            assertEquals(Rooms(MENU_TAB_ROW_HEIGHT.value, keepBar = false, barRoom = null, toBoxBottom = true, details = true), gameListBody(style, f, true, c).rooms(), "$style")
         }
         val big = frame(OptionTextSize.LARGE, portrait = false, font = 1.3f)
         for (style in listOf(MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.GRID)) assertEquals(gameListHeaderHeight(big), gameListBody(style, big, false, c).top)

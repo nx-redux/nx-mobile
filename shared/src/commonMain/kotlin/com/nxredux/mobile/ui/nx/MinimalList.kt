@@ -260,6 +260,7 @@ internal fun MinimalScreen(
     onSwipeSelect: ((Int) -> Unit)? = null,   // a swipe's release: moves the highlight only (default: onSelect)
     onPageRows: ((Int) -> Unit)? = null,   // the names one screen shows under the selection (a game list's LEFT / RIGHT page)
     anchorTop: Float? = null,   // dp in this box to anchor the selection from (null: the band's top); may be negative when a taller header sits above
+    barRoom: Dp? = null,   // the hint bar's row, shown or kept ([NxScreenScaffold]'s barRoom); null: the bar's own height
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val inset = nxPageInset()   // the names on it, as every page's words
@@ -310,7 +311,7 @@ internal fun MinimalScreen(
             if (top > 0f) Spacer(Modifier.height(top.dp))
             NxScreenScaffold(
                 rows = emptyList(), selectedIndex = 0, hints = hints, onSelect = onSelect, onOpen = onOpen,
-                modifier = Modifier.weight(1f), onHint = onHint, hideHints = hideHints,
+                modifier = Modifier.weight(1f), onHint = onHint, hideHints = hideHints, barRoom = barRoom,
                 grid = { m ->
                     Box(m.fillMaxSize().onGloballyPositioned { c -> box[0]?.takeIf { it.isAttached }?.let { b -> area = b.localBoundingBoxOf(c, clipBounds = false) } })
                 },
