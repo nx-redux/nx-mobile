@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.GridTile
@@ -205,6 +206,7 @@ private fun GridCell(
             tile, lit = lit, caption = true, info = remember(litState, info) { { if (litState.value) info.value(i) else emptyList() } },
             logoInset = 0f to 0f, portrait = portrait, modifier = Modifier.fillMaxSize(), titleSize = 14.sp * nxTextScale(),
             gameFade = games, statsSize = 14.sp * nxTextScale() * 0.8f, drained = true, captionAlways = true,
+            tileSize = DpSize(tileW.dp, tileH),
         )
         else MenuMarkCell(tile, lit, tileW, tileH.value)
     }

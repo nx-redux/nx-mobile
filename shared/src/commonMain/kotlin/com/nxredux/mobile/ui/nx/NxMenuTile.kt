@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -150,6 +152,7 @@ internal fun NxMenuTile(
     ring: Float = NX_TILE_RING_W,          // a lit game's ring, dp
     drained: Boolean = false,              // Grid Home's: no ring or edge, the selection in colour, the rest grey ([nxDrain])
     heroName: Boolean = false,             // Home's name at the hero card's size ([HOME_HERO_NAME_PLUS] over a tile's), over its info lines
+    tileSize: DpSize? = null,              // the tile's size where the caller lays it out at a known one (the Grid's cells)
 ) {
     val highlight = nxHighlight()
     // The ring sits behind the clipped tile, drawn on the unclipped outer box inflated by the ring's width.
@@ -164,7 +167,7 @@ internal fun NxMenuTile(
         // Drained: no ring, so a picture card's subtle edge, over everything, keeps its rounded shape off a dark ground.
         val edge = if (drained && (tile is GridTile.Game || tile is GridTile.Tool && tile.backgroundUrl != null)) Modifier.border(NX_DRAIN_EDGE, LocalNxColors.current.inkEdge, RoundedCornerShape(NX_TILE_CORNER.dp)) else Modifier
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(NX_TILE_CORNER.dp)).then(edge)) {
-            TileContent(tile, lit, caption, info, logoInset, portrait, toolSize, titleSize, titleLines, homeCaption, gameFade, subtitle, statsOnly, statsSize, captionAlways, drained, heroName)
+            TileContent(tile, lit, caption, info, logoInset, portrait, toolSize, titleSize, titleLines, homeCaption, gameFade, subtitle, statsOnly, statsSize, captionAlways, drained, heroName, tileSize)
         }
     }
 }
@@ -174,7 +177,7 @@ private fun TileContent(
     tile: GridTile, lit: Boolean, caption: Boolean,
     info: () -> List<InfoLine>, logoInset: Pair<Float, Float>, portrait: Boolean, toolSize: ToolTileSize,
     titleSize: TextUnit, titleLines: Int, homeCaption: Boolean, gameFade: Boolean, subtitle: String?, statsOnly: Boolean, statsSize: TextUnit,
-    captionAlways: Boolean, drained: Boolean, heroName: Boolean,
+    captionAlways: Boolean, drained: Boolean, heroName: Boolean, tileSize: DpSize?,
 ) {
     val colors = LocalNxColors.current
     val highlight = nxHighlight()
@@ -220,7 +223,7 @@ private fun TileContent(
                 TileText(tile.lines.joinToString("\n"), content, toolSize.nameSp.sp, maxLines = 2)
             }
         }
-        is GridTile.Game -> GameTile(tile, lit, caption, info, titleSize, titleLines, homeCaption, gameFade, subtitle, statsOnly, statsSize, captionAlways, drained, heroName)
+        is GridTile.Game -> GameTile(tile, lit, caption, info, titleSize, titleLines, homeCaption, gameFade, subtitle, statsOnly, statsSize, captionAlways, drained, heroName, tileSize)
     }
 }
 
@@ -266,15 +269,17 @@ internal fun gameTileLayers(
 private fun GameTile(
     tile: GridTile.Game, lit: Boolean, caption: Boolean, info: () -> List<InfoLine>, titleSize: TextUnit, titleLines: Int, homeCaption: Boolean,
     gameFade: Boolean, subtitle: String?, statsOnly: Boolean, statsSize: TextUnit, captionAlways: Boolean, drained: Boolean, heroName: Boolean,
+    tileSize: DpSize?,
 ) {
     val colors = LocalNxColors.current
     // Grid Home ([drained]): how lit the tile is, 0 to 1, eased as the selection comes and goes ([nxDrain]).
     val litness = nxLitness(lit)
-    // An opaque base: the glide's white must show only as the ring, never through a plain, loading or failed tile.
-    BoxWithConstraints(Modifier.fillMaxSize().background(colors.background)) {
+    // The tile's face at [tileW] × [tileH] dp. A cell of known size takes it as given: a box that measures first would
+    // compose every tile in its own subcomposition at layout time, outside the lazy list's paced precomposition.
+    val face: @Composable BoxScope.(tileW: Float, tileH: Float) -> Unit = { tileW, tileH ->
         // The screenshot (a hero one in wide tiles only), else the generated abstract picture ([tileArt]); all drawn
         // as a screenshot (a hero: full height, anchored right), the name only in the caption (or beside the tile).
-        val art = tileArt(maxWidth.value, maxHeight.value, tile.screenshotUrl, tile.heroShot, tile.abstractUrl)
+        val art = tileArt(tileW, tileH, tile.screenshotUrl, tile.heroShot, tile.abstractUrl)
         val url = art?.url
         // An Android game's picture is its art, else its abstract picture, like any game's; its app icon (centred, full
         // colour) stands in only for one with no abstract picture.
@@ -282,7 +287,7 @@ private fun GameTile(
         // No real art (the abstract picture, the app icon, or a title tile): the caption always shows, and carries the name.
         // A subtitle (Home's Not started) keeps it always shown too.
         // Stats only: the name is under the tile, so the caption never carries it and a title tile keeps its own.
-        val artLess = !statsOnly && (subtitle != null || captionAlways || tile.artLess(maxWidth.value, maxHeight.value))
+        val artLess = !statsOnly && (subtitle != null || captionAlways || tile.artLess(tileW, tileH))
         val layers = gameTileLayers(url != null || icon != null, lit, caption, homeCaption, gameFade, artLess)
             .let { l -> if (drained) l - GameTileLayer.EDGE else l }   // Grid Home: no edge, the colour is the selection
         val named = !statsOnly && GameTileLayer.TITLE !in layers   // the caption carries the name unless the centred title does
@@ -335,7 +340,7 @@ private fun GameTile(
                 val infoDp = with(LocalDensity.current) { (statsSize * LINE_HEIGHT).toDp().value }
                 // As deep as the caption's rows: a taller caption keeps as much shade under it.
                 val lines = tileStats.size
-                Box(Modifier.fillMaxSize().gameFade(colors.background, maxHeight.value, gameFadeSolid(infoDp * lines.coerceAtLeast(1))))
+                Box(Modifier.fillMaxSize().gameFade(colors.background, tileH, gameFadeSolid(infoDp * lines.coerceAtLeast(1))))
             } else if (homeCaption) Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(HOME_CAPTION_SHARE).homeCaptionFade(colors.background),
             ) else Box(
@@ -372,7 +377,7 @@ private fun GameTile(
                     val line = homeName.value * HOME_CAPTION_LINE * scale
                     val below = CAPTION_BOTTOM + (if (subtitle != null) statsSp.value * HOME_INFO_LINE * scale + 2f else 0f) +
                         rows * (statsSp.value * statsLine * scale + 2f)
-                    return homeCaptionTitleLines(maxHeight.value, line, below, maxLines = if (rows > 1) 1 else 2)
+                    return homeCaptionTitleLines(tileH, line, below, maxLines = if (rows > 1) 1 else 2)
                 }
                 val homeRows = if (homeCaption && named && subtitle != null && allHomeRows.isNotEmpty() && linesWith(allHomeRows.size) < 2 && linesWith(0) >= 2)
                     emptyList() else allHomeRows
@@ -408,6 +413,15 @@ private fun GameTile(
             }
         }
     }
+    // An opaque base: the glide's white must show only as the ring, never through a plain, loading or failed tile.
+    val base = Modifier.fillMaxSize().background(colors.background)
+    if (tileSize != null) {
+        // In whole px, as the cell's own size modifier rounds it, so the face sees what a measured box would.
+        val density = LocalDensity.current
+        val w = with(density) { tileSize.width.roundToPx().toDp().value }
+        val h = with(density) { tileSize.height.roundToPx().toDp().value }
+        Box(base) { face(w, h) }
+    } else BoxWithConstraints(base) { face(maxWidth.value, maxHeight.value) }
 }
 
 /** An unlit tile's ground: [ground] (black) with a 1 dp inset [edge] ([NxColors.inkEdge]), on the tile's rounded shape. */
