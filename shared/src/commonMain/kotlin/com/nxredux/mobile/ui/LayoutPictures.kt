@@ -94,7 +94,7 @@ import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 
-/** A layout picture's width over height: the menu's area of a Fold cover-screen capture above the pad (624 × 472). */
+/** A layout picture's width over height: a capture of the menu on a handheld's 4:3 screen, trimmed to 624 × 472. */
 internal const val LAYOUT_PICTURE_AR = 624f / 472f
 /** A preview picture's widest: a landscape page keeps it at a phone page's width. */
 private val PREVIEW_MAX_WIDTH = 420.dp
