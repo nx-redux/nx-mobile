@@ -286,7 +286,7 @@ internal fun HomeScreen(
             Modifier.offset(y = header.height.dp).fillMaxWidth().height(NX_SCROLL_FADE).graphicsLayer { alpha = band.value }
                 .background(Brush.verticalGradient(*smoothFadeStops(colors.background).map { (y, c) -> (1f - y) to c }.reversed().toTypedArray())),
         )
-        // The header: the tab row's eased band while the page is scrolled under it, and the strip on it at the gutter
+        // The header: the eased top band while the page is scrolled under it, and the strip on it at the gutter
         // (short of the Recent and Search icons MainMenuScreen draws at its right), still while the page slides between tabs.
         Box(Modifier.fillMaxSize().pageFixed()) {
             Box(Modifier.fillMaxWidth().height(header.height.dp + NX_TOP_BAND_REACH).graphicsLayer { alpha = band.value }.nxTopBandFade(colors.background))

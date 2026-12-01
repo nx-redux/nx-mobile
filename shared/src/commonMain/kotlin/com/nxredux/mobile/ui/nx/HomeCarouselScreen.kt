@@ -155,11 +155,11 @@ internal fun homeCarouselMenu(row: MainRow?, tabMenu: Boolean = false): Boolean 
 
 /**
  * Home in the Carousel style (Layouts → Home layout: Carousel), as the handheld's Carousel Home: the stats strip
- * ([HomeStripLines], centred, while Home stats shows it) over a carousel ([NxCarousel]) of Home's rows (the pinned tools,
+ * ([HomeStripLines], while Home stats and Page title show it) over a carousel ([NxCarousel]) of Home's rows (the pinned tools,
  * Continue or Pick a game, the pinned games, the shelves' games; [homeCarouselTiles], badged by [homeCarouselBadge]). A
  * fresh install's only row, Pick a game, is drawn as its card ([PickCard]) under the strip instead. The rows are one
- * centred group ([homeCarouselPlace]), the card shrinking first. With the tab row hidden the strip moves into a header
- * in its place ([homeStatsHeader]).
+ * centred group ([homeCarouselPlace]), the card shrinking first. The strip sits in a header at the top
+ * ([homeHeaderFor]); the tabs are at the bottom.
  *
  * [rows] are the Carousel Home's; [selection] indexes them. Navigation lives in AppState: this draws the selection,
  * taps go through [onSelect] / [onOpen] ([nxTap]), and a long press on a row with a menu ([homeCarouselMenu]) calls

@@ -197,7 +197,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "The main menu's tabs always show, and L1 / R1 switch tabs.",
     )
     SettingsKind.BUTTON_HINTS -> quiet(
-        "The hint bar along the main menu and game lists",
+        "Hints beside the main menu's tabs and along game lists",
         "Hide removes the hints along the bottom of the main menu and the game lists; their room stays empty, so " +
             "nothing moves, and the main menu's tabs stay. Settings and the in-game menu keep theirs. With touch alone " +
             "there is no hint bar at all.",

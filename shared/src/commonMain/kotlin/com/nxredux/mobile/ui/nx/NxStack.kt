@@ -50,8 +50,7 @@ private const val STACK_SLIDE_MS = 300   // the stack's slide and scale, as the 
  * [NxMenuEasing]) to keep the selection there; a vertical drag moves it live by its items' positions ([rowSwipeDelta])
  * and, on release, settles on the item nearest where it would rest ([rowSwipeTarget]), the same as the row's on X.
  * A tap on a neighbour selects it, a tap on the selection opens it ([LocalNxTapOpens]), a long press calls [onLongPress].
- * The body is clipped (a hidden page title's room is part of the body, so the stack runs up into it; the caller centres
- * [g] in the whole body); its top and bottom fade out over [NX_SCROLL_FADE] (the items alone: the picture
+ * The body is clipped (the caller centres [g] in the whole body); its top and bottom fade out over [NX_SCROLL_FADE] (the items alone: the picture
  * behind a Backdrop is the caller's, so it stays whole).
  * [item] draws item i in its slot ([StackGeometry.slotW] × [StackGeometry.slotH]; `distance` is i − the animated
  * position, read at draw time); [overlay] draws over the stack in body coordinates (a count, a caption), inside the clip

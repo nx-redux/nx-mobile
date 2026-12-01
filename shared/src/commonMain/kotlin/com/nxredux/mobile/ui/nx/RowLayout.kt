@@ -303,7 +303,7 @@ internal data class CarouselRowPlace(val g: RowGeometry, val top: Float, val cap
 
 /**
  * The Carousel row (Home's and a game list's) in a box [boxDp] tall with [captionDp] of caption room under it: sized from the shown
- * title's body ([titleRoomSizingBody]: a hidden title's [titleRoomDp] left out), the block ([rowBlockTop])
+ * body ([titleRoomSizingBody]: a taken-in [titleRoomDp] left out), the block ([rowBlockTop])
  * centred in the whole box. On a body [bodyW] wide (any orientation: a portrait screen, or a short landscape one as a
  * pad skin's touch screen), the selected tile (and the row's gaps) is shrunk to at most [CAROUSEL_TILE_MAX_SHARE] of
  * it, so its neighbours show either side; a wide body leaves it at [CAROUSEL_MAX_W]. The first
@@ -325,7 +325,7 @@ internal fun carouselRowPlace(boxDp: Float, titleRoomDp: Float, captionDp: Float
 }
 
 /**
- * A game-list row's tiles in its area ([areaDp] tall: the box, a hidden title's room included, the kept
+ * A game-list row's tiles in its area ([areaDp] tall: the box, a taken-in title room included, the kept
  * hint-bar room not): an unselected tile, the image alone ([itemH], scaled about its centre), centred by itself.
  */
 internal fun rowNeighbourTop(areaDp: Float, itemH: Float): Float = (areaDp - itemH) / 2

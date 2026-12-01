@@ -30,8 +30,8 @@ import com.nxredux.mobile.ui.InfoLine
  * ([backdropStackGeometry]) over the selected game's screenshot (drawn by the caller, as [NxBackdrop]'s), with
  * [captionTitle] / [captionInfo] to its right ([StackCaption]: name, time row, trophy row, Backdrop's text shadow); no
  * edge fade. [alignment] RIGHT (game lists only; Layouts → Vertical alignment) mirrors the stack and the caption.
- * [titleRoom]: a hidden page title's room at the top of this box. Either stack is sized without it and centred with it
- * ([StackGeometry.centredIn]), moving up by half the room; the caller's picture doesn't move.
+ * [titleRoom]: the room at this box's top a main menu stack takes in (no tab row there). Either stack is sized without
+ * it and centred with it ([StackGeometry.centredIn]); the caller's picture doesn't move.
  */
 @Composable
 fun NxBackdropStack(

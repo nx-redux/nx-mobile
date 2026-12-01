@@ -292,7 +292,7 @@ fun MainMenuScreen(
                         }
                     }
                     // Minimal: the names alone, as Minimal Home's without its strip and tags, in the band from under the page's
-                    // icons (tab row hidden) down to the tab row's top (the box's bottom).
+                    // icons down to the tab row's top (the box's bottom).
                     MenuStyle.MINIMAL -> {
                         val names = remember(rows) { minimalTabRows(rows) }
                         MinimalScreen(
@@ -418,7 +418,7 @@ private const val SMOOTH_FADE_STOPS = 20
 /**
  * How far a main menu Carousel's row moves down so it centres on its page ([pageHeightPx]) rather than its body
  * ([bodyHeightPx], from the page's top down to the bottom tabs; [density] px per dp): half what the tabs take. At most
- * half the hidden title's [titleRoom]: the row is sized without that room, so that much stays free under it. Zero
+ * half the taken-in [titleRoom]: the row is sized without that room, so that much stays free under it. Zero
  * until both are measured.
  */
 internal fun mainMenuCarouselShift(pageHeightPx: Int, bodyHeightPx: Int, density: Float, titleRoom: Dp): Dp {

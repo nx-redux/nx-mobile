@@ -302,9 +302,8 @@ internal data class BackdropRowPlace(val g: RowGeometry, val rowH: Float, val f:
 /**
  * The Backdrop row of [slot] in a box [boxDp] tall, a games caption reserve [captionH] dp under it when [captioned]: the
  * games band fitted to the body and grown into its spare height ([backdropSlotScale]), a main-menu slot fitted
- * ([backdropSlotGeometry]), then the block placed ([backdropPlacement]). Everything is sized from the shown
- * title's body ([titleRoomSizingBody]: the box less a hidden page title's [titleRoomDp]), the block centred in the whole
- * box, so a hidden title moves it up by half its room and changes nothing else.
+ * ([backdropSlotGeometry]), then the block placed ([backdropPlacement]). Everything is sized from the body less the
+ * [titleRoomDp] a main menu row takes into its box ([titleRoomSizingBody]), the block centred in the whole box.
  */
 internal fun backdropRowPlace(
     slot: BackdropSlot, captioned: Boolean, boxDp: Float, titleRoomDp: Float, captionH: Float, portraitW: Float? = null, bodyW: Float? = null,
@@ -434,8 +433,8 @@ fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier) {
  * it would come to rest ([rowSwipeTarget]).
  * Only items [rowItem] shows are drawn and take touches. Nothing here clips.
  * The picture behind is [NxBackdropPicture], drawn by the caller. [layoutKey]: the current Screen instance; a new key
- * snaps the row to its selection, as a new list does. [titleRoom]: a hidden page title's room at the top
- * of this box: sized without it, centred with it ([backdropRowPlace]); the caller's picture doesn't move.
+ * snaps the row to its selection, as a new list does. [titleRoom]: the room at this box's top a main menu row takes
+ * in (no tab row there): sized without it, centred with it ([backdropRowPlace]); the caller's picture doesn't move.
  * [centreShift]: the row moved down this far from that centre (a main menu row centred on the screen, not its body).
  */
 @Composable
@@ -469,7 +468,7 @@ fun NxBackdrop(
         // The games slot's band: one size in both orientations, fitted so the box, the gap and the caption reserve fit the
         // body's height, then grown into the body's spare height. The main menu's slots (logo, tool, collection) keep
         // their full size (fitted to the height), each in a row of its height. A games row, the gap and the caption
-        // reserve centred as one block; a main menu row alone. Sized without a hidden title's [titleRoom], centred in the
+        // reserve centred as one block; a main menu row alone. Sized without the taken-in [titleRoom], centred in the
         // whole box ([backdropRowPlace]).
         val captioned = games != null   // the main menu's rows carry no caption block
         val (g, rowH, f, place) = backdropRowPlace(slot, captioned, maxHeight.value, titleRoom.value, captionH, portraitW = maxWidth.value, bodyW = maxWidth.value)
