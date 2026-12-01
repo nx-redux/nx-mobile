@@ -63,7 +63,9 @@ class LayoutsFixedTest {
         val f = frame(OptionTextSize.LARGE, portrait = false, font = 1f)
         val c = LauncherChrome()
         for (style in MenuStyle.entries) {
-            assertEquals(Rooms(MENU_TAB_ROW_HEIGHT.value, keepBar = true, barRoom = MENU_TAB_ROW_HEIGHT.value, toBoxBottom = false, details = true), gameListBody(style, f, false, c).rooms(), "$style")
+            // The List's bar row in the main menu's bottom row's room, so its rows land on the main menu Lists'.
+            val bar = if (style == MenuStyle.LIST) MENU_BOTTOM_ROW_ROOM.value else MENU_TAB_ROW_HEIGHT.value
+            assertEquals(Rooms(MENU_TAB_ROW_HEIGHT.value, keepBar = true, barRoom = bar, toBoxBottom = false, details = true), gameListBody(style, f, false, c).rooms(), "$style")
             assertEquals(Rooms(MENU_TAB_ROW_HEIGHT.value, keepBar = false, barRoom = null, toBoxBottom = true, details = true), gameListBody(style, f, true, c).rooms(), "$style")
         }
         val big = frame(OptionTextSize.LARGE, portrait = false, font = 1.3f)
@@ -71,8 +73,8 @@ class LayoutsFixedTest {
         for (style in listOf(MenuStyle.CAROUSEL, MenuStyle.BACKDROP)) assertEquals(MENU_TAB_ROW_HEIGHT.value, gameListBody(style, big, false, c).top)
     }
 
-    // Extra info off (or two screens) on a header layout: the title stays in the header, placed as a title alone
-    // ([gameListTitleTop]), so it sits where the header puts it and never jumps to a title row's place.
+    // Extra info off (or two screens) on a header layout: the title stays in the header, in its type, where default
+    // settings put it ([gameListTitleTop] with the line off), never a title row's place or type.
     @Test fun a_title_without_its_line_stays_in_the_header() {
         val f = frame(OptionTextSize.LARGE, portrait = false, font = 1.3f)
         for (style in listOf(MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.GRID)) for (dual in flags) {

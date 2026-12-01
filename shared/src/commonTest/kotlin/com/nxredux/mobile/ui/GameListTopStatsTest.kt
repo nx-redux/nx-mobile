@@ -98,12 +98,25 @@ class GameListTopStatsTest {
     // list) the same either way.
     @Test fun a_title_alone_sits_on_the_icons_centre() {
         // Text scale 1: a 44 dp header, a 35.5 dp block (the title and one line) of 18 dp boxes.
-        fun top(facts: List<InfoLine>) = gameListTitleTop(facts, height = 44f, block = 35.5f, lineH = 18f, iconsH = 44f)
+        fun top(facts: List<InfoLine>, line: Boolean = true) = gameListTitleTop(facts, line, height = 44f, block = 35.5f, lineH = 18f, iconsH = 44f)
         assertEquals(4.25f, top(listOf(time)))
         assertEquals(4.25f, top(listOf(genre, release)))
         assertEquals(4.25f, top(gameListHeaderLine(emptyList(), achievements = true)))   // an unscraped game: its tag
         assertEquals(13f, top(emptyList()))   // no game: the 18 dp box centred on the 44 dp icons
         // A huge font: a box taller than the icons never goes above the block's top.
-        assertEquals(4f, gameListTitleTop(emptyList(), height = 150f, block = 142f, lineH = 54f, iconsH = 44f))
+        assertEquals(4f, gameListTitleTop(emptyList(), true, height = 150f, block = 142f, lineH = 54f, iconsH = 44f))
+    }
+
+    // The line turned off by a setting (Extra info off, two screens): the title stays where default settings put it,
+    // the block's top, game selected or not, at every font scale.
+    @Test fun a_title_whose_line_is_off_stays_where_the_default_puts_it() {
+        for (font in listOf(0.85f, 1f, 1.3f, 2f)) {
+            val f = com.nxredux.mobile.ui.nx.HomeFrame(0f, 0f, false, textScale = font)
+            val h = gameListHeaderHeight(f); val b = gameListHeaderBlock(f); val lh = homeStripLineH(f)
+            val default = gameListTitleTop(listOf(time), true, h, b, lh)
+            assertEquals(default, gameListTitleTop(listOf(time), false, h, b, lh), "font=$font")
+            assertEquals(default, gameListTitleTop(emptyList(), false, h, b, lh), "font=$font")
+        }
+        assertEquals(4.25f, gameListTitleTop(emptyList(), false, height = 44f, block = 35.5f, lineH = 18f, iconsH = 44f))
     }
 }

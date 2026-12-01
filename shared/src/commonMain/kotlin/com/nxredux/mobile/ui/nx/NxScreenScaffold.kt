@@ -66,6 +66,7 @@ fun NxScreenScaffold(
     header: (@Composable () -> Unit)? = null,   // under the title, above the rows (a page's banner); the rows fit what it leaves
     onPageRows: ((Int) -> Unit)? = null,   // the whole rows the list shows (a game list's LEFT / RIGHT page)
     barRoom: Dp? = null,
+    bodyOverBar: Boolean = barRoom != null,   // the [grid] body drawn over the bar's row ([barRoom]: a bar taller than its room)
 ) {
     val listSelection = selection ?: { selectedIndex }
     val listState = rememberLazyListState()
@@ -80,7 +81,7 @@ fun NxScreenScaffold(
     BoxWithConstraints(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             // The body ends at the hint bar's top edge.
-            if (grid != null) Box(Modifier.weight(1f).fillMaxWidth().then(if (barRoom != null) Modifier.zIndex(1f) else Modifier)) {
+            if (grid != null) Box(Modifier.weight(1f).fillMaxWidth().then(if (bodyOverBar) Modifier.zIndex(1f) else Modifier)) {
                 grid(Modifier.fillMaxSize())
             } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().zIndex(1f)) {
                 // Split the height into N rows and show the whole rows that fit.

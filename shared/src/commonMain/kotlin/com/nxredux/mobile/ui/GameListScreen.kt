@@ -323,8 +323,8 @@ internal fun GameListFrame(
                 // A List's rows: where every List's are ([titledListTop]), whatever the title and its header show.
                 val listTop = titledListTop(frame)
                 when (place.title) {
-                    // The main menu's two-line header ([GameListHeader]), the page's icons at its right; with no line
-                    // (Extra info off, two screens), the title where the header puts a title alone ([gameListTitleTop]).
+                    // The main menu's two-line header ([GameListHeader]), the page's icons at its right; with the line
+                    // off (Extra info off, two screens), the title where and as it is with the line ([gameListTitleTop]).
                     GameListTitle.HEADER -> {
                         val line = place.line
                         // Equal facts keep one list, so a step between games with the same line redraws none.
@@ -332,7 +332,7 @@ internal fun GameListFrame(
                             derivedStateOf(structuralEqualityPolicy()) { if (line) (headerInfo ?: info)() else emptyList() }
                         }
                         GameListHeader(
-                            frame, facts, titleOf, placeOf, titleIcons, fixed, inset.start, inset.end,
+                            frame, facts, line, titleOf, placeOf, titleIcons, fixed, inset.start, inset.end,
                             { t, st -> titleModifier(t, st) }, { flown.value >= 1f },
                         )
                     }
@@ -359,6 +359,7 @@ internal fun GameListFrame(
                             rows = emptyList(), selectedIndex = 0,
                             hints = shownHints, onSelect = onSelect, onOpen = onOpen, modifier = Modifier.weight(1f), onHint = onHint, grid = body,
                             hideHints = place.hintsHidden, keepBarRoom = place.keepBarRoom, barRoom = place.barRoom?.dp,
+                            bodyOverBar = false,   // the bar over anything the body draws past its bottom, as with no room given
                         )
                     }
                 }
@@ -442,8 +443,7 @@ internal fun GameListFrame(
                             NxScreenScaffold(
                                 rows = emptyList(), selectedIndex = 0, hints = shownHints,
                                 onSelect = onSelect, onOpen = onOpen, modifier = Modifier.weight(1f), onHint = onHint,
-                                hideHints = place.hintsHidden, keepBarRoom = true,
-                                barRoom = MENU_BOTTOM_ROW_ROOM,   // the main menu's bottom row's room, so the rows land where its Lists' do
+                                hideHints = place.hintsHidden, keepBarRoom = place.keepBarRoom, barRoom = place.barRoom?.dp,
                                 grid = { m ->
                                     BoxWithConstraints(m) {
                                         MainListBody(
@@ -515,11 +515,12 @@ internal fun gameListTitleIcons(
  * the title in Home's strip type on the first line, the selected game's [facts] on one line under it ([HomeFactsLine]),
  * the block centred in the header as [homeStatsHeader] centres it, short of the [titleIcons] at the right. Its height is
  * the same whatever is selected, so the list never moves. No game selected (no line to show): the title alone, on the icons'
- * centre line ([gameListTitleTop]), moved at layout, so a step recomposes only the line that changes and the place.
+ * centre line; the [line] off by a setting: the title where it sits with it ([gameListTitleTop]). Moved at layout, so a
+ * step recomposes only the line that changes and the place.
  */
 @Composable
 private fun GameListHeader(
-    frame: HomeFrame, facts: State<List<InfoLine>>, titleOf: () -> String, placeOf: () -> String?,
+    frame: HomeFrame, facts: State<List<InfoLine>>, line: Boolean, titleOf: () -> String, placeOf: () -> String?,
     titleIcons: State<List<TopIconAction>>, fixed: Modifier, start: Dp, end: Dp,
     titleModifier: (String, TextStyle) -> Modifier, landed: () -> Boolean,
 ) {
@@ -536,7 +537,7 @@ private fun GameListHeader(
     Box(Modifier.fillMaxWidth().height(height.dp).then(fixed)) {
         Column(Modifier.fillMaxWidth().padding(start = start, end = end + iconsRoom, top = blockTop.dp)) {
             // The lines keep their places (an outgoing one fades where it was); only the title moves.
-            val shift = Modifier.offset { IntOffset(0, (gameListTitleTop(facts.value, height, block, lh) - blockTop).dp.roundToPx()) }
+            val shift = Modifier.offset { IntOffset(0, (gameListTitleTop(facts.value, line, height, block, lh) - blockTop).dp.roundToPx()) }
             Box(shift.height(lh.dp), contentAlignment = Alignment.CenterStart) { WithTitle(titleOf) { title ->
                 Row {
                     Text(
@@ -626,8 +627,10 @@ internal fun gameListBody(style: MenuStyle, f: HomeFrame, tabbed: Boolean, chrom
     val header = gameListTopStats(style, titleShown = true, extraInfo = true)
     return GameListBody(
         top = if (header) gameListHeaderHeight(f) else MENU_TAB_ROW_HEIGHT.value,
-        // The bar's room as the shown bar takes it at its least ([LocalNxHintBarHeight]), with buttons or touch alone.
-        keepBarRoom = !tabbed, barRoom = if (tabbed) null else MENU_TAB_ROW_HEIGHT.value, toBoxBottom = tabbed, captionDetails = true,
+        keepBarRoom = !tabbed, toBoxBottom = tabbed, captionDetails = true,
+        // The bar's room as the shown bar takes it at its least ([LocalNxHintBarHeight]), with buttons or touch alone; the
+        // List's the main menu's bottom row's room, so its rows land on the main menu Lists'.
+        barRoom = when { tabbed -> null; style == MenuStyle.LIST -> MENU_BOTTOM_ROW_ROOM.value; else -> MENU_TAB_ROW_HEIGHT.value },
         title = when { !chrome.listTitle -> GameListTitle.NONE; header -> GameListTitle.HEADER; else -> GameListTitle.TITLE },
         line = chrome.listTitle && chrome.extraInfo,
         hintsHidden = tabbed || chrome.emptyBarRoom || chrome.noBar,
@@ -658,14 +661,14 @@ internal fun gameListHeaderLine(facts: List<InfoLine>, achievements: Boolean): L
 
 /**
  * The title's line box top, dp from the top of a game list's two-line header ([gameListTopStats]), [height] tall: the
- * [block] (the title and its [lineH] line) centred in the header, unless the line under the title draws nothing
- * ([facts] empty: no game selected, as a game always has a line, [gameListHeaderLine]): the title is then alone, its box centred on the icons' row ([iconsH], the header's top), never higher
- * than the block's top (a huge font). The header's height never changes with it, so the list stays put; only the
- * title moves.
+ * [block] (the title and its [lineH] line) centred in the header. With the [line] shown and nothing in it ([facts]
+ * empty: no game selected, as a game always has a line, [gameListHeaderLine]) the title is alone, its box centred on
+ * the icons' row ([iconsH], the header's top), never higher than the block's top (a huge font). The line turned off by
+ * a setting (Extra info off, two screens) keeps the block's place, so the setting never moves the title.
  */
-internal fun gameListTitleTop(facts: List<InfoLine>, height: Float, block: Float, lineH: Float, iconsH: Float = MENU_TAB_ROW_HEIGHT.value): Float {
+internal fun gameListTitleTop(facts: List<InfoLine>, line: Boolean, height: Float, block: Float, lineH: Float, iconsH: Float = MENU_TAB_ROW_HEIGHT.value): Float {
     val normal = (height - block) / 2
-    return if (facts.isNotEmpty()) normal else maxOf((iconsH - lineH) / 2, normal)
+    return if (!line || facts.isNotEmpty()) normal else maxOf((iconsH - lineH) / 2, normal)
 }
 
 /** A game list's chrome on two screens ([dual]): Extra info off, since the top screen shows the selected game's stats. */
