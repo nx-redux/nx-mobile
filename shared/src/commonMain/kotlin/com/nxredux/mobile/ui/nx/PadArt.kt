@@ -24,7 +24,13 @@ import coil3.size.Precision
 import coil3.size.Scale
 import coil3.toUri
 import com.nxredux.mobile.shared.res.Res
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import coil3.request.ErrorResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -108,8 +114,9 @@ private fun padRequest(context: PlatformContext, pad: ConsolePad, box: Pair<Int,
 private fun boxPx(w: Dp, h: Dp): Pair<Int, Int> = with(LocalDensity.current) { w.roundToPx() to h.roundToPx() }
 
 /**
- * The prefetch decodes under way, by memory-cache key (main thread only), so a painter asking for a pad already being
+ * The prefetch decodes under way, by memory-cache key, so a painter asking for a pad already being
  * decoded waits for that decode instead of starting a second one. Jobs only; the pictures live in the image loader.
+ * Read in composition and written only by [PrefetchPads]' worker, which runs on the composition's thread.
  */
 private val padsLoading = HashMap<String, Job>()
 
@@ -136,45 +143,95 @@ internal fun padPainter(pad: ConsolePad, boxW: Dp, boxH: Dp, share: Float): Pain
 
 private fun ImageLoader.holds(r: ImageRequest): Boolean = r.memoryCacheKey?.let { memoryCache?.get(MemoryCache.Key(it)) } != null
 
+/** How one prefetch decode ended. */
+internal enum class PadFetch {
+    /** In the memory cache. */
+    KEPT,
+    /** The picture could not be decoded: not asked for again. */
+    FAILED,
+    /** Decoded, but the cache kept nothing (it holds none while the menu is hidden): decoding more would be wasted. */
+    UNKEPT,
+    /** Cancelled: its pad left the window. */
+    DROPPED,
+}
+
+/** A prefetch decode's end: only an error from the loader counts as failed. */
+internal fun padFetchOutcome(cancelled: Boolean, error: Boolean, kept: Boolean): PadFetch = when {
+    cancelled -> PadFetch.DROPPED
+    error -> PadFetch.FAILED
+    kept -> PadFetch.KEPT
+    else -> PadFetch.UNKEPT
+}
+
+/**
+ * The next pad of [window] (nearest first) to decode ahead: the first neither [held] nor [failed], or none while
+ * [stalled] (the last decode was dropped by a cache that keeps nothing, until the window changes or the menu shows).
+ */
+internal fun <K> padPrefetchNext(window: List<K>, held: (K) -> Boolean, failed: Set<K>, stalled: Boolean): K? =
+    if (stalled) null else window.firstOrNull { it !in failed && !held(it) }
+
 /**
  * Decodes the pads within [PAD_PREFETCH_REACH] of the selection [around] into the image loader's memory cache, for a box
  * [boxW] × [boxH] at [share], one at a time, nearest first, so a step finds the next one ready. Follows the selection:
  * a decode under way finishes while its pad is still wanted (in reach, or the selection's own) and is dropped only once
- * its pad leaves. Only these pads are ever decoded ahead: a console the list does not hold never is, nor any for a page
- * that is not the one showing.
+ * its pad leaves. Every step and every return to the screen looks again (a pad evicted meanwhile is decoded again);
+ * nothing starts while the app is out of sight, and a decode the cache did not keep ([PadFetch.UNKEPT]) stops the rest
+ * until then. Only these pads are ever decoded ahead: a console the list does not hold never is, nor any for a page that
+ * is not the one showing.
  */
 @Composable
 internal fun PrefetchPads(pads: List<ConsolePad?>, around: () -> Int, boxW: Dp, boxH: Dp, share: Float) {
     if (LocalPageView.current != PageView.SHOWING) return
     val context = LocalPlatformContext.current
     val loader = SingletonImageLoader.get(context)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val box = boxPx(boxW, boxH)
     val at by rememberUpdatedState(around)   // the page may hand another selection's reader (a neighbour taking over)
-    LaunchedEffect(pads, box, share, context, loader) {
+    // Everything here, the worker's bookkeeping of [padsLoading] included, runs in this effect's coroutines, on the
+    // composition's (main) thread, as the painters reading it do.
+    LaunchedEffect(pads, box, share, context, loader, lifecycle) {
         if (pads.all { it == null }) return@LaunchedEffect
-        val wanted = MutableStateFlow(emptyList<ImageRequest>())
+        var window = emptyList<ImageRequest>()
+        val wake = MutableStateFlow(0)   // bumped on every step and every return to the screen: the worker looks again
         var loading: Pair<String, Job>? = null
         launch {
             snapshotFlow { at() }.collect { sel ->
-                val next = padPrefetchOrder(pads, sel, PAD_PREFETCH_REACH).mapNotNull { padRequest(context, it, box, share) }
+                window = padPrefetchOrder(pads, sel, PAD_PREFETCH_REACH).mapNotNull { padRequest(context, it, box, share) }
                 val own = pads.getOrNull(sel)?.let { padRequest(context, it, box, share) }?.memoryCacheKey
-                wanted.value = next
-                loading?.let { (k, job) -> if (k != own && next.none { it.memoryCacheKey == k }) job.cancel() }
+                loading?.let { (k, job) -> if (k != own && window.none { it.memoryCacheKey == k }) job.cancel() }
+                wake.value++
             }
         }
-        val failed = HashSet<String>()   // a pad that cannot be decoded (or a cache that keeps nothing) is not asked for again
+        launch { lifecycle.currentStateFlow.collect { if (it.isAtLeast(Lifecycle.State.STARTED)) wake.value++ } }
+        val failed = HashSet<String>()
+        var stalled = false
+        var seen = -1
         while (true) {
-            val list = wanted.value
-            val r = list.firstOrNull { it.memoryCacheKey !in failed && !loader.holds(it) }
-            if (r == null) { wanted.first { it !== list }; continue }
-            val k = r.memoryCacheKey ?: continue
-            val job = launch { loader.execute(r) }
+            val now = wake.value
+            if (now != seen) { seen = now; stalled = false }
+            val byKey = window.mapNotNull { r -> r.memoryCacheKey?.let { it to r } }.toMap()
+            val k = padPrefetchNext(byKey.keys.toList(), { loader.holds(byKey.getValue(it)) }, failed, stalled)
+            if (k == null) { wake.first { it != now }; continue }
+            lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) }
+            if (wake.value != now) continue   // the window may have moved while out of sight
+            val r = byKey.getValue(k)
+            val job = async { try { loader.execute(r) } catch (e: CancellationException) { throw e } catch (e: Throwable) { null } }
             loading = k to job
             padsLoading[k] = job
-            job.invokeOnCompletion { if (padsLoading[k] === job) padsLoading.remove(k) }
-            job.join()
-            loading = null
-            if (!job.isCancelled && !loader.holds(r)) failed += k
+            val result = try {
+                job.await()
+            } catch (e: CancellationException) {
+                if (!isActive) throw e
+                null   // dropped: its pad left the window
+            } finally {
+                if (padsLoading[k] === job) padsLoading.remove(k)
+                loading = null
+            }
+            when (padFetchOutcome(cancelled = job.isCancelled, error = result == null || result is ErrorResult, kept = loader.holds(r))) {
+                PadFetch.FAILED -> failed += k
+                PadFetch.UNKEPT -> stalled = true
+                PadFetch.KEPT, PadFetch.DROPPED -> {}
+            }
         }
     }
 }

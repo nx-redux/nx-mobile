@@ -52,4 +52,23 @@ class PadPicturesTest {
         val pads = listOf("a", "x", "a", null, "b")
         assertEquals(listOf("x", "b"), padPrefetchOrder(pads, 2, 2))   // 3 (none), 1 (x), 4 (b), 0 (a: the selection's own)
     }
+
+    @Test fun onlyAnErrorCountsAsFailed() {
+        assertEquals(PadFetch.FAILED, padFetchOutcome(cancelled = false, error = true, kept = false))
+        assertEquals(PadFetch.KEPT, padFetchOutcome(cancelled = false, error = false, kept = true))
+        // Decoded, but the cache kept nothing (it holds none while the menu is hidden): not a failure.
+        assertEquals(PadFetch.UNKEPT, padFetchOutcome(cancelled = false, error = false, kept = false))
+        assertEquals(PadFetch.DROPPED, padFetchOutcome(cancelled = true, error = false, kept = false))
+    }
+
+    @Test fun theNextPadIsTheNearestNeitherHeldNorFailed() {
+        val held = setOf("b")
+        assertEquals("c", padPrefetchNext(listOf("a", "b", "c"), { it in held }, failed = setOf("a"), stalled = false))
+        assertEquals(null, padPrefetchNext(listOf("a", "b"), { it in held }, failed = setOf("a"), stalled = false))
+    }
+
+    @Test fun nothingMoreIsDecodedOnceTheCacheKeepsNothing() {
+        // Until the window changes or the menu shows again, a decode the cache would drop is not made.
+        assertEquals(null, padPrefetchNext(listOf("a", "b", "c"), { false }, failed = emptySet(), stalled = true))
+    }
 }
