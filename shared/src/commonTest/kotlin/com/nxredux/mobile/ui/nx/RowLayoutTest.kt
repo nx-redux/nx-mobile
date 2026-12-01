@@ -118,7 +118,7 @@ class RowLayoutTest {
 
     @Test fun rowCentresTheTileAndCaptionRoomBetweenHeaderAndHintBar() {
         val r = GRID_RING_ROOM
-        // Block = ring room + 240 tile + 90 caption room, centred in the body 400 (no info band under it).
+        // Block = ring room + 240 tile + 90 caption room, centred in the body 400.
         val block = r + 240f + 90f
         assertEquals((400f - block) / 2 + r, rowBlockTop(400f, 240f, 90f), 0.001f)
         // The block's middle is the body's middle.

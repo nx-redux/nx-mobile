@@ -575,7 +575,7 @@ internal fun BoxScope.PageOverlays(state: AppState, chooser: ValueChooser?, erro
 /**
  * A page's background and screen; the background slides with it, as NextUI slides the whole captured screen.
  * [selection] and [resume] are read only where they show (the background, and inside the screens: the selected tile,
- * the caption, the hints, the info band), so a selection change does not recompose the whole page. [live]: whether this
+ * the caption, the header, the hints), so a selection change does not recompose the whole page. [live]: whether this
  * is the page showing (false while it slides out).
  */
 @Composable
@@ -853,7 +853,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             onLongPress = { state.openContextMenu(it) }, modifier = swipe,
             showTag = s.source == ListSource.Hidden || s.source is ListSource.Search || s.source == ListSource.AllGames,   // a search, and every game, mix consoles
             emptyText = if (s.source is ListSource.Search || s.source is ListSource.Filtered) "No results" else null,
-            // The selected game's info as Layouts → Game info picks it: the captions and the List's band.
+            // The selected game's info as Layouts → Game info picks it: the captions and the header's fallback.
             info = { gameInfoFor(listInfo, now, current()?.game, full = true, meta()) },
             // The header's one line picks from both kinds, so Game info's choice falls back to the other kind.
             headerInfo = { current()?.game?.let { g -> gameListHeaderLine(gameInfoApart(listInfo, now, g, meta()), achievements = !metaAlways) }.orEmpty() },

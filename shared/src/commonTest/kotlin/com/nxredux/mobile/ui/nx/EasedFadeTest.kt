@@ -35,7 +35,7 @@ class EasedFadeTest {
         // bottom keeps about 0.73 or more.
         val title = 52f / (52f + NX_EASED_FADE_REACH.value)
         assertTrue(easedFadeAlpha(edge, title, TOP_BAND_POWER) >= 0.73f, "subtitle ${easedFadeAlpha(edge, title, TOP_BAND_POWER)}")
-        // Switcher info band, from the bottom edge: the 2 dp under the text and the 19 dp line, then the reach: the
+        // The switcher's info row's fade, from the bottom edge: the 2 dp under the text and the 19 dp line, then the reach: the
         // text's top keeps about 0.75.
         val info = 21f / (21f + NX_EASED_FADE_REACH.value)
         val atInfo = easedFadeAlpha(edge, info, 2f)

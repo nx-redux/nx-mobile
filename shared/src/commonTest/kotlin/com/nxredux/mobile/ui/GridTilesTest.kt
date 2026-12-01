@@ -272,8 +272,7 @@ class GridTilesTest {
         assertEquals(emptyList(), gameInfoApart(emptyMap(), now, zelda.game, GameMeta.NONE))
     }
 
-    // A game list Grid: the stats and details in the header's line ([gameListHeaderLine]); its tiles carry their names
-    // alone, and with Page title Off no info shows anywhere.
+    // A game list Grid: the stats and details in the header's line ([gameListHeaderLine]).
     @Test fun aGridsInfoIsTheHeadersLine() {
         val statsOnly = listed("Kirby")
         val detailsOnly = listed("Zelda")

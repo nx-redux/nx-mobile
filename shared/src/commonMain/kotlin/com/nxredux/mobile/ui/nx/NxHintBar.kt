@@ -195,7 +195,7 @@ private val HINT_GAP = 18.dp
 internal val NX_HINT_BAR_ROW_HEIGHT: Dp = HINT_GLYPH_SIZE + 12.dp
 
 /** The hint bar's share of the ground ([NxColors.scrimHints]'s alpha): dark enough for the hints to read over any art, still
- * slightly see-through. The info band's fade starts at this, so it reads as the bar continuing upward. */
+ * slightly see-through. */
 val NX_HINT_BAR_ALPHA: Float = NxDefaults.colors.scrimHints.alpha
 
 /**
@@ -255,7 +255,7 @@ internal fun hintBarShowsHints(typing: Boolean, always: Boolean): Boolean = !typ
 internal fun visibleBarHints(hints: List<Hint>): List<Hint> =
     hints.filterNot { it.button == NxButton.B && it.label.equals("Back", ignoreCase = true) }.inPadOrder()
 
-/** The Game Switcher's bar's share of the ground ([NxColors.scrimSwitcher]'s alpha), its info band's edge too. */
+/** The Game Switcher's bar's share of the ground ([NxColors.scrimSwitcher]'s alpha), its info row's fade edge too. */
 val NX_SWITCHER_BAR_ALPHA: Float = NxDefaults.colors.scrimSwitcher.alpha
 
 /** The hint bar's room above and below its row ([NxHintBar]); a page's top line keeps the same off the screen's top edge. */

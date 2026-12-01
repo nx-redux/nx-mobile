@@ -428,7 +428,7 @@ fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier) {
  * the caption's reserve are centred as one block between the header and the hint bar. The main menu's rows have no
  * caption block and are centred alone: the selected console's "N games" hangs 8 dp under its logo as
  * drawn ([underLogoTop]) in the accent, gliding as the logos differ; a console without a logo shows its name in the
- * slot. A collection's count is under its name ([SlotTile]). No info band.
+ * slot. A collection's count is under its name ([SlotTile]).
  * A tap on a side item selects it, a tap on the centre item opens it, a long press calls [onLongPress]. A horizontal
  * drag moves the row live by its items' positions ([rowSwipeDelta]) and, on release, selects the item nearest where
  * it would come to rest ([rowSwipeTarget]).

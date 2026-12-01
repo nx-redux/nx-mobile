@@ -264,8 +264,8 @@ internal class InfoText(val text: AnnotatedString, val inlineContent: Map<String
 /**
  * The info [lines] (gameInfoLines' segments in order) joined by [separator], the achievement segment led by the
  * trophy ([icon], [tint]) and the 6 dp after it, inline, the next goal in the line's own colour, as the rest: the title
- * above stays the brightest text ([infoAnnotatedString]), a genre as solid tags ([genrePill]). One builder for the List's band, the switcher's, the Grid's
- * selected tile and the Carousel and Backdrop captions.
+ * above stays the brightest text ([infoAnnotatedString]), a genre as solid tags ([genrePill]). One builder for the switcher's info,
+ * the game list header and the Carousel and Backdrop captions.
  */
 @Composable
 internal fun infoText(lines: List<InfoLine>, tint: Color, icon: Dp = ICON, separator: String = INFO_SEPARATOR): InfoText {
@@ -400,7 +400,7 @@ private val ICON = 12.dp   // the achievement segment's trophy
  * other, with no flat stretch: [easedFadeAlpha] over [EASE_STOPS] stops, enough that the linear pieces don't show. It
  * ends at 0 with zero slope, so on a bright picture there is no line where it runs out; a higher [power] stays dark
  * further from the edge (the switcher's title, two lines tall, keeps about 0.75 of the bar at its subtitle's bottom at
- * 3.5; the info band's 2 keeps that at its text's top).
+ * 3.5; the switcher's info fade's 2 keeps that at its text's top).
  */
 internal fun Modifier.nxEasedFade(ground: Color, edgeAlpha: Float, fromTop: Boolean = false, power: Float = 2f): Modifier = background(
     Brush.verticalGradient(*Array(EASE_STOPS) { i ->

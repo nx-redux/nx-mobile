@@ -128,7 +128,7 @@ fun GameListScreen(
     onHint: ((NxButton) -> Unit)? = null, onLongPress: ((Int) -> Unit)? = null,
     showTag: Boolean = false,
     emptyText: String? = null,            // shown centred when [entries] is empty (a search with no matches)
-    info: () -> List<InfoLine> = { emptyList() },   // the selected game's info (gameInfoLines): List's band, Carousel's and Backdrop's caption
+    info: () -> List<InfoLine> = { emptyList() },   // the selected game's info (gameInfoLines): Carousel's and Backdrop's caption, the header's fallback
     style: MenuStyle = MenuStyle.LIST,    // the game list style
     orientation: MenuOrientation = MenuOrientation.HORIZONTAL,   // the game list orientation (Carousel / Backdrop: Vertical is the stack)
     alignment: VerticalListAlignment = VerticalListAlignment.LEFT,   // Vertical: the stack's side (Layouts → Vertical alignment)
@@ -285,7 +285,7 @@ internal fun GameListFrame(
     // [WithHints], so a change of hints recomposes the bar's holder, not this page.
     val barHints = { if (tabbed) emptyList() else hints.value }
     val noBar = tabbed || chrome.emptyBarRoom
-    // The selected game's name and info open the Details panel too, as its icon does (Carousel, Backdrop, List's info).
+    // The selected game's name and info open the Details panel too, as its icon does (Carousel, Backdrop).
     val captionTap = remember(onPanel, panelNow) { derivedStateOf { onPanel?.takeIf { panelNow.value } } }
     val iconsUp = !chrome.listTitle && anyIcons   // the icons at the page's top right
     // Minimal: the selected name as last laid out (where B's morph lands), and this page's box (a morph's flight's).
@@ -355,7 +355,7 @@ internal fun GameListFrame(
                 val top = topIconsRoom(chrome.listTitle, anyIcons)
                 if (top.pad > 0.dp && style != MenuStyle.LIST) Spacer(Modifier.height(top.pad))
                 val titleRoom = top.titleRoom
-                // A Grid, Carousel or Backdrop body in the scaffold's slot: no info band (a Grid's game info is in its header, a
+                // A Grid, Carousel or Backdrop body in the scaffold's slot (a Grid's game info is in its header, a
                 // row's under its centre item), so it runs from the title down to the hint bar, or with Button hints hidden
                 // down to the bottom: nothing goes in the bar's row, so no room is kept for it. The scaffold draws no list
                 // here, so its index is unused.
@@ -425,9 +425,9 @@ internal fun GameListFrame(
                             )
                         }
                     }
-                    // List: the rows fade where more scrolls in (no band, no arrows), between a main menu List's gaps.
+                    // List: the rows fade where more scrolls in (no arrows), between a main menu List's gaps.
                     // The Games tab's List with its tab row shown: a console list's rows, down to the tab row in the hint
-                    // bar's place (no info band: that row is the tab row's).
+                    // bar's place.
                     MenuStyle.LIST -> if (tabbed && chrome.tabRow) {
                         val rows = remember(dataKey) { listRows() }
                         BoxWithConstraints(Modifier.weight(1f)) {

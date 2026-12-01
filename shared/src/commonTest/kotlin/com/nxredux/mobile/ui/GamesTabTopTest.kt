@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The Games tab's top: its title (the highlighted game's console), its icons and its List's info, as a console list's. */
+/** The Games tab's top: its title (the highlighted game's console), and its icons, as a console list's. */
 class GamesTabTopTest {
     private fun game(system: SystemFolder, name: String) = Listed(
         system, GameEntry(ContentRef("Home/Roms/$name"), name, name, folder = ContentRef("Home/Roms"), sourceId = "home", relativeDir = "Roms"),

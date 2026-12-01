@@ -269,7 +269,7 @@ internal fun rowLogoInset(g: RowGeometry): Pair<Float, Float> {
 /**
  * A Carousel / Backdrop row's top y (the centre tile's, or the Backdrop band's) in a body [bodyDp] tall: one block, the
  * ring or shadow room above ([GRID_RING_ROOM]), the row [itemH] and the caption room [captionDp] under it, centred in the
- * body, between the header and the hint bar (a row has no info band). The caller keeps the caption room on every tab,
+ * body, between the header and the hint bar. The caller keeps the caption room on every tab,
  * so the row stays at one height on L1/R1. A body too short for the block keeps the row [GRID_RING_ROOM] under the
  * header.
  */

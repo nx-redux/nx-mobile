@@ -187,7 +187,7 @@ fun MainMenuScreen(
             val tapOpens = remember(rows) { { i: Int -> !mainRowTakesTwoTaps(rows.getOrNull(i)) } }
             CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
                 val topRoom = topIconsRoom(chrome.tabRow, topIcons.isNotEmpty())
-                // A Grid or Carousel body in the scaffold's slot: no info band (a Grid's game info is in its tile, a
+                // A Grid or Carousel body in the scaffold's slot (a Grid's game info is in its tile, a
                 // row's under its centre item), so it runs from the tab row down to the hint bar. The scaffold draws no list
                 // here, so its index is unused.
                 // [keepBarRoom] false (a Carousel): Button hints hidden, the body runs down to the bottom too, so the row
