@@ -60,7 +60,7 @@ internal const val CAROUSEL_PAD_BRIGHTNESS = 0.32f
 internal const val PAD_SATURATION = 0.55f
 /** List: the pad alone on the right, at this times its factor (full colour), at [LIST_PAD_ALPHA]. */
 internal const val LIST_PAD_BRIGHTNESS = 0.55f
-internal const val LIST_PAD_ALPHA = 0.35f
+internal const val LIST_PAD_ALPHA = 0.25f
 
 /**
  * A Compose ColorMatrix (4×5, row-major, no offsets) that sets [saturation] (CSS `saturate()`, luminance weights
