@@ -1,0 +1,65 @@
+package com.nxredux.mobile.ui
+
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+
+/**
+ * The places the app keeps decoded pictures in (the image loader's memory cache, and any cache of its own), each with a
+ * way to let them go, so one memory signal from the system empties them all. A holder registers once, by name, when
+ * it first holds anything; registering the same name again replaces it, so a holder built twice is still released once.
+ *
+ * A release may come at any moment on the main thread: between frames, while a load is in flight. A holder's release
+ * therefore only drops its references (a picture on screen stays drawn by whatever already holds it, and is decoded
+ * again the next time it is asked for) and never recycles a bitmap. Registering and releasing are safe from any thread.
+ */
+@OptIn(ExperimentalAtomicApi::class)
+class PictureHolderSet {
+    private val holders = AtomicReference<Map<String, () -> Unit>>(emptyMap())
+
+    /** Adds [release] under [name], replacing a holder already registered by that name. */
+    fun register(name: String, release: () -> Unit) {
+        while (true) {
+            val now = holders.load()
+            if (holders.compareAndSet(now, now + (name to release))) return
+        }
+    }
+
+    /** Removes the holder registered as [name], if any. */
+    fun unregister(name: String) {
+        while (true) {
+            val now = holders.load()
+            if (name !in now || holders.compareAndSet(now, now - name)) return
+        }
+    }
+
+    /**
+     * Calls every holder registered now. One that throws is passed to [onError] and the rest still run: a picture cache
+     * failing to empty must not keep the others full.
+     */
+    fun releaseAll(onError: (name: String, error: Throwable) -> Unit = { _, _ -> }) {
+        for ((name, release) in holders.load()) {
+            try {
+                release()
+            } catch (e: Throwable) {
+                onError(name, e)
+            }
+        }
+    }
+
+    /**
+     * The system's memory signal at [level] (its trim levels): everything is released once the app's screens are all
+     * hidden (a game in front, the app in the background) and while the system is running low; at the milder levels
+     * the pictures stay, so a visible menu never decodes them again for nothing. True when it released.
+     */
+    fun onTrim(level: Int, onError: (name: String, error: Throwable) -> Unit = { _, _ -> }): Boolean {
+        if (level < TRIM_RELEASE_FROM) return false
+        releaseAll(onError)
+        return true
+    }
+}
+
+/** The lowest trim level that releases the pictures: the platform's "running low" (moderate is below it). */
+private const val TRIM_RELEASE_FROM = 10
+
+/** The process's picture holders, released together by the app's memory callback. */
+val PictureHolders = PictureHolderSet()

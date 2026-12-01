@@ -3,6 +3,7 @@ package com.nxredux.mobile
 import android.app.Activity
 import android.app.Application
 import android.app.NotificationManager
+import android.content.ComponentCallbacks2
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -10,6 +11,7 @@ import com.nxredux.mobile.layout.DeviceTraits
 import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.storage.DataRoot
 import com.nxredux.mobile.ui.NxImages
+import com.nxredux.mobile.ui.PictureHolders
 import com.nxredux.mobile.ui.initComposeResources
 import com.swordfish.libretrodroid.NxLog
 import java.io.File
@@ -18,7 +20,8 @@ import java.io.File
  * Applies Settings → System → Debug log (and its file in the home folder) when the process starts, whichever activity
  * starts it (a game launched from another launcher starts at GameActivity), moves the saves, states, settings and
  * cheats an earlier version kept in private storage into the home folder when it can do so quietly, and clears an
- * earlier run's in-app update download. Installs the image loader every screen shares.
+ * earlier run's in-app update download. Installs the image loader every screen shares, and in the menu process lets
+ * go of every decoded picture when the system asks for memory.
  */
 class NxApplication : Application() {
     companion object {
@@ -79,5 +82,18 @@ class NxApplication : Application() {
             NxLog.e("NXAPP", "native log flag not set", e)
         }
         DebugLogFile.start(this)
+    }
+
+    /**
+     * The menu process releases its pictures ([PictureHolders.onTrim]); the game process keeps its own loader's
+     * behaviour. Once every screen is hidden (a game in front) the dropped bitmaps are freed only by a collection, and
+     * an idle hidden menu allocates too little for one to come, so one is asked for, off the main thread: nothing is
+     * drawn meanwhile, and the memory goes back to the game while it plays rather than whenever the menu next allocates.
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (AppProcess.isGame()) return
+        val released = PictureHolders.onTrim(level) { name, e -> NxLog.e("NXAPP", "picture holder $name did not release", e) }
+        if (released && level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) Thread({ Runtime.getRuntime().gc() }, "picture-gc").start()
     }
 }

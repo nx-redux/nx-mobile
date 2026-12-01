@@ -282,7 +282,8 @@ private fun BannerDetails(
             content = {
                 Box(Modifier.layoutId(BANNER_ID).clip(RoundedCornerShape(BANNER_CORNER)).background(colors.pictureGround)) {
                     AsyncImage(
-                        model = banner.screenshot, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                        model = rememberLargePicture(banner.screenshot, LargePictureUse.BANNER), contentDescription = null,
+                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                         onState = {
                             if (it is AsyncImagePainter.State.Success) shotLoaded = true
                             if (it is AsyncImagePainter.State.Error) onFailed(banner.screenshot)

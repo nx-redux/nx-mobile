@@ -36,6 +36,8 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nxredux.mobile.storage.FileRefs
+import com.nxredux.mobile.ui.LargePictureUse
+import com.nxredux.mobile.ui.rememberLargePicture
 import com.nxredux.mobile.ui.Listed
 import com.nxredux.mobile.ui.SETTINGS_MARK
 import com.nxredux.mobile.ui.SettingsMark
@@ -104,13 +106,20 @@ internal fun TopPicture(entry: Listed, image: ShelfImage, modifier: Modifier, on
     Box(modifier.background(colors.pictureGround), contentAlignment = Alignment.Center) {
         when (image) {
             is ShelfImage.Shot -> AsyncImage(
-                model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                model = rememberLargePicture(model, LargePictureUse.TOP_FILL), contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
                 onSuccess = onShotSize?.let { report -> { state -> report(state.painter.intrinsicSize) } },
             )
             is ShelfImage.Box -> {
-                AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(TOP_BLUR))
+                AsyncImage(
+                    model = rememberLargePicture(model, LargePictureUse.TOP_FILL), contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().blur(TOP_BLUR),
+                )
                 Box(Modifier.fillMaxSize().background(BOX_DIM))
-                AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                AsyncImage(
+                    model = rememberLargePicture(model, LargePictureUse.TOP_FIT), contentDescription = null, contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
             ShelfImage.Placeholder -> {
                 val icon = rememberAppIcon(entry.appId)

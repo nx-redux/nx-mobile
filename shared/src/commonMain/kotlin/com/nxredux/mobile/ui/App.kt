@@ -153,11 +153,15 @@ import com.nxredux.mobile.ui.nx.splitWindow
  * and key, and local files (ROM art, save-state screenshots) read by path: its mapper runs before Coil's String mapper,
  * which would parse '#' and '?'. A file's cache key holds its modified time (Coil 3's default leaves it out): the mapper
  * drops a ref's `?v=` version, so a screenshot rewritten under the same name would otherwise show from the memory cache.
+ * Art replaced in place by the scraper, Change art, the mix, a game or a file manager keeps its ref, so only that modified
+ * time makes it load again. Its memory cache is bounded ([pictureMemory]) and released with the other picture holders.
  */
 internal fun nxImageLoader(context: PlatformContext): ImageLoader =
     ImageLoader.Builder(context).components { fileRefMapper()?.let { add(it) }; add(abstractArtFetcher()); abstractArtKeyer()?.let { add(it) } }
         .addLastModifiedToFileCacheKey(true)
+        .pictureMemory(context)
         .build()
+        .also { loader -> PictureHolders.register(IMAGE_LOADER_HOLDER) { loader.memoryCache?.clear() } }
 
 /** Root composable. The host creates AppState once (so a folder pick can reach setHome/addExtra) and passes it in. */
 @Composable
@@ -995,7 +999,8 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
             if (failed) { ListArtBackground(ListArtShown.Full(shown.fallback), width, portrait); return }
             Box(Modifier.fillMaxSize().background(LocalNxColors.current.background)) {
                 AsyncImage(
-                    model = shown.url, contentDescription = null, contentScale = ContentScale.Fit, alpha = 1f - LIST_ART_DIM,   // role: a List's game art dim, over black
+                    model = rememberLargePicture(shown.url, LargePictureUse.LIST_BOX), contentDescription = null,
+                    contentScale = ContentScale.Fit, alpha = 1f - LIST_ART_DIM,   // role: a List's game art dim, over black
                     onState = { if (it is AsyncImagePainter.State.Error) failed = true },
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = nxPageInset().end)   // on the page's end inset
                         .width(width * LIST_ART_WIDTH_SHARE).fillMaxHeight(LIST_ART_HEIGHT_SHARE),

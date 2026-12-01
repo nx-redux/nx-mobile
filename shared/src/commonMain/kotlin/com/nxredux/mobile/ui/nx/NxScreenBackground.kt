@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -17,7 +18,12 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.FixedScale
 import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.size.Scale
+import com.nxredux.mobile.ui.LargePictureUse
+import com.nxredux.mobile.ui.largePicture
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -118,24 +124,33 @@ fun NxScreenBackground(
     onLoaded: (() -> Unit)? = null,   // [url] is drawn (a picture kept under it until then can go)
 ) {
     val colors = LocalNxColors.current
-    val painter: Painter? = when {
-        url != null -> rememberAsyncImagePainter(
-            model = request ?: url,
-            onState = {
-                if (it is AsyncImagePainter.State.Error) onFailed?.invoke()
-                if (it is AsyncImagePainter.State.Success) onLoaded?.invoke()
-            },
-        )
-        fallback != null -> org.jetbrains.compose.resources.painterResource(fallback)
-        else -> null
-    }
+    val context = LocalPlatformContext.current
     BoxWithConstraints(modifier) {
+        val bounded = constraints.hasBoundedWidth && constraints.hasBoundedHeight
+        val screenW = constraints.maxWidth
+        val screenH = constraints.maxHeight
+        // Decoded to cover the area and no larger than the file ([largePicture]): every fit in [backdropFit] draws it
+        // at most at the cover scale, so the draw never enlarges a decode that was shrunk.
+        val sized = remember(url, request, bounded, screenW, screenH, context) {
+            if (url == null || request != null || !bounded) null
+            else ImageRequest.Builder(context).data(url).size(screenW.coerceAtLeast(1), screenH.coerceAtLeast(1)).scale(Scale.FILL)
+                .largePicture(LargePictureUse.SCREEN).build()
+        }
+        val painter: Painter? = when {
+            url != null -> rememberAsyncImagePainter(
+                model = request ?: sized ?: url,
+                onState = {
+                    if (it is AsyncImagePainter.State.Error) onFailed?.invoke()
+                    if (it is AsyncImagePainter.State.Success) onLoaded?.invoke()
+                },
+            )
+            fallback != null -> org.jetbrains.compose.resources.painterResource(fallback)
+            else -> null
+        }
         if (painter != null) {
-            val screenW = constraints.maxWidth.toFloat()
-            val screenH = constraints.maxHeight.toFloat()
             val isz = painter.intrinsicSize
             val known = isz.isSpecified && isz.height > 0f && isz.width > 0f
-            val fit = backdropFit(if (known) isz.width else null, if (known) isz.height else null, screenW, screenH, fade, centred)
+            val fit = backdropFit(if (known) isz.width else null, if (known) isz.height else null, screenW.toFloat(), screenH.toFloat(), fade, centred)
             Image(
                 painter = painter, contentDescription = null,
                 contentScale = fit.scale, alignment = fit.alignment,
