@@ -203,7 +203,7 @@ internal class StorageUpgradeController(
                 deps.settings.extraFolders = deps.settings.extraFolders.filter { it != back }
             }
             if (adopt) {
-                val extra = upgradeAdopt(old!!, ref).getOrElse { return@launch upgradeFailed() }
+                val extra = upgradeAdopt(old, ref).getOrElse { return@launch upgradeFailed() }
                 extra?.let { deps.settings.extraFolders = deps.settings.extraFolders + it }
             }
             deps.settings.treeRef = ref

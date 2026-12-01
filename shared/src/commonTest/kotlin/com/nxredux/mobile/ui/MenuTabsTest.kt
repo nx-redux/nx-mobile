@@ -14,7 +14,7 @@ class MenuTabsTest {
     private val tools = listOf(ToolRow(ToolKind.SETTINGS, "Settings", null))
     private val consoles = listOf(MainRow.System(gba))
     private val stats = HomeStats(null, null, signedIn = false, top = null, computed = false)
-    private val fresh = buildHome(null, emptyList(), emptyList(), stats, slots = 3)
+    private val fresh = buildHome(null, emptyList(), emptyList(), stats)
 
     @Test fun gamesSitsBetweenHomeAndConsoles() {
         assertEquals(listOf("HOME", "GAMES", "CONSOLES", "COLLECTIONS", "TOOLS", "APPS"), MenuCategory.entries.map { it.name })
@@ -22,7 +22,7 @@ class MenuTabsTest {
     }
 
     @Test fun tabsComeInTheFixedOrderWithHomeFirst() {
-        val home = buildHome(MainRow.Continue(listed("Kirby"), ResumeInfo.NONE), listOf(listed("Zelda")), emptyList(), stats, slots = 3)
+        val home = buildHome(MainRow.Continue(listed("Kirby"), ResumeInfo.NONE), listOf(listed("Zelda")), emptyList(), stats)
         val tabs = buildMenuTabs(home, games = emptyList(), consoles = consoles, collections = listOf(MainRow.Collection("Co-op", count = 2)), tools = tools)
         assertEquals(listOf(MenuCategory.HOME, MenuCategory.CONSOLES, MenuCategory.COLLECTIONS, MenuCategory.TOOLS), tabs.map { it.category })
         assertEquals(home.top + MainRow.Pin(listed("Zelda")), tabs[0].rows)
@@ -44,9 +44,9 @@ class MenuTabsTest {
     @Test fun homeListsTheTopThenTheRowGames() {
         val games = listOf("Mega Man X", "Zelda", "Sonic & Knuckles", "Streets of Rage 2", "Sonic II", "Sonic 3D Blast").map(::listed)
         val pinnedTools = listOf(ToolKind.RETRO_ACHIEVEMENTS, ToolKind.SETTINGS, ToolKind.GAME_TIME, ToolKind.ARTWORK, ToolKind.CHEAT_DB).map { ToolRow(it, it.name, null) }
-        val home = buildHome(null, games, pinnedTools, stats, slots = 4)
+        val home = buildHome(null, games, pinnedTools, stats)
         assertEquals(
-            listOf(MainRow.PickAGame) + games.map(MainRow::Pin) + pinnedTools.take(3).map(MainRow::PinnedTool) + MainRow.MoreTools(2),
+            listOf(MainRow.PickAGame) + games.map(MainRow::Pin) + pinnedTools.map(MainRow::PinnedTool),
             homeTabRows(home),
         )
     }
@@ -126,14 +126,14 @@ class MenuTabsTest {
     // The rows skip the Continue game when it is pinned too ([buildHome] leaves it out); the others keep their order, with tools after pinned games.
     @Test fun thePinnedRowsSkipTheContinueGame() {
         val kirby = listed("Kirby")
-        val home = buildHome(MainRow.Continue(kirby, ResumeInfo.NONE), listOf(listed("Mario"), kirby, listed("Zelda")), tools, stats, slots = 3)
+        val home = buildHome(MainRow.Continue(kirby, ResumeInfo.NONE), listOf(listed("Mario"), kirby, listed("Zelda")), tools, stats)
         assertEquals(listOf(MainRow.Continue(kirby, ResumeInfo.NONE), MainRow.Pin(listed("Mario")), MainRow.Pin(listed("Zelda")), MainRow.PinnedTool(tools.single())), homeTabRows(home))
     }
 
     // Continue's game the only pin: nothing left to show, so no row games at all, as with no pins.
     @Test fun theContinueGameAsTheOnlyPinLeavesNoPinnedRow() {
         val kirby = listed("Kirby")
-        val home = buildHome(MainRow.Continue(kirby, ResumeInfo.NONE), listOf(kirby), emptyList(), stats, slots = 4)
+        val home = buildHome(MainRow.Continue(kirby, ResumeInfo.NONE), listOf(kirby), emptyList(), stats)
         assertEquals(listOf<MainRow>(MainRow.Continue(kirby, ResumeInfo.NONE)), homeTabRows(home))
         assertEquals(emptyList(), home.pins)
     }

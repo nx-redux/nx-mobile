@@ -50,18 +50,11 @@ internal data class HomeInputs(
     val shots: Map<String, String> = emptyMap(),
 )
 
-/**
- * [row], a Home row, in the new Home [rows]: itself; else "+N" for "+N" (its count follows the slots), "+N" for a
- * pinned tool the slots now hide, the last tool tile for a "+N" whose tools now all fit, a shelf game's pin when it
- * was just pinned ([pinnedTools]: the tools pinned now). Null: gone.
- */
-internal fun homeRowIn(row: MainRow?, rows: List<MainRow>, pinnedTools: List<ToolRow>?): Int? {
+/** [row], a Home row, in the new Home [rows]: itself; else a shelf game's pin when it was just pinned. Null: gone. */
+internal fun homeRowIn(row: MainRow?, rows: List<MainRow>): Int? {
     if (row == null) return null
     rows.indexOf(row).takeIf { it >= 0 }?.let { return it }
-    val more = rows.indexOfFirst { it is MainRow.MoreTools }.takeIf { it >= 0 }
     return when (row) {
-        is MainRow.MoreTools -> more ?: rows.indexOfLast { it is MainRow.PinnedTool }.takeIf { it >= 0 }
-        is MainRow.PinnedTool -> more?.takeIf { pinnedTools?.contains(row.row) == true }   // still pinned: hidden
         is MainRow.Shelf -> rows.indexOfFirst { it is MainRow.Pin && it.entry.game.path == row.entry.game.path }.takeIf { it >= 0 }
         else -> null
     }
@@ -128,17 +121,6 @@ internal class HomeController(
     private var homeStatsJob: Job? = null
     private var homeStatsDirty = false   // a refresh was asked for while one ran: it runs once more
     private var homeStatsAsked = false   // the first menu show asked for them
-    private val _homeCarouselRowLast = MutableStateFlow(0)
-    /**
-     * The Carousel Home's row item last on: UP from the dock lands there, and the carousel shows it while the dock has
-     * the focus ([com.nxredux.mobile.ui.nx.homeCarouselShownRow]). One memory for both, so they agree after Home leaves and comes back.
-     */
-    val homeCarouselRowLast: StateFlow<Int> = _homeCarouselRowLast.asStateFlow()
-    private var homeRowLast: Int
-        get() = _homeCarouselRowLast.value
-        set(v) { _homeCarouselRowLast.value = v }
-    private var homeDockLast: Int? = null   // its dock square last on
-    private var homeCarouselRows = -1   // the row count they were taken in
     private var homeMemory = HomeMemory()   // Home's d-pad memory: the top tile last on, the one left before it, the pin last on
     private var homeLastIndex = -1   // Home's focus as [homeMemory] last noted it (in [homeMemoryRows]), the move's start
     private var homeSelShape: HomeShape? = null   // the Home shape the remembered Home row (tabSelections) was taken in
@@ -153,9 +135,8 @@ internal class HomeController(
         homeBoard(frame, stripLines, tools, games, shelves)
 
     /**
-     * Home from its [inputs], its slots from the board they make on the frame ([homeBoardFor]: the tool tiles that fit
-     * the face, [com.nxredux.mobile.ui.nx.HomeBoard.slots]), with Home's shelves
-     * ([HomeHost.shelvesFor]) and every landscape face's inline games (the board's inlineGames).
+     * Home from its [inputs], with Home's shelves ([HomeHost.shelvesFor]) and, on Grid Home, the shelf sizes and every
+     * landscape face's inline games from the board they make on the frame ([homeBoardFor]).
      */
     fun homeFor(inputs: HomeInputs): Home {
         val (last, games, tools) = inputs
@@ -163,11 +144,11 @@ internal class HomeController(
         val picked = host.shelvesFor(inputs)
         // List, Minimal and Carousel: up to [HOME_SHELF_LIST_MAX] a shelf; Grid: what its board shows ([homeShelfCap]).
         val shelves = picked.map { (shelf, games) -> shelf to games.take(HOME_SHELF_LIST_MAX) }
-        fun build(slots: Int, shown: List<Pair<HomeShelf, List<Listed>>>, inline: Int = 0) =
-            buildHome(last, games, tools, homeStats, slots, shown, inline, tag = host::shelfTag, shot = { inputs.shots[it.game.path] })
+        fun build(shown: List<Pair<HomeShelf, List<Listed>>>, inline: Int = 0) =
+            buildHome(last, games, tools, homeStats, shown, inline, tag = host::shelfTag, shot = { inputs.shots[it.game.path] })
         when (host.homeStyle()) {
             // List, Minimal and Carousel: every pinned tool is shown (Carousel places them to the left of Continue).
-            MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> return build(Int.MAX_VALUE, shelves)
+            MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> return build(shelves)
             MenuStyle.GRID -> Unit
         }
         val gamesLeft = games.count { it.game.path != last?.entry?.game?.path }
@@ -176,7 +157,7 @@ internal class HomeController(
         val b = homeBoardFor(lines, tools.size, gamesLeft, shelves = picked.map { (shelf, games) -> shelf to games.size })
         var k = 0
         val gridShelves = picked.map { (shelf, games) -> shelf to if (games.isEmpty()) games else games.take(b.shelfSizes.getOrElse(k++) { 0 }) }
-        return build(b.slots, gridShelves, b.inlineGames)
+        return build(gridShelves, b.inlineGames)
     }
 
     /** [built] is the Home tab now: its view shows once the screen shows its rows ([publishHomeView]). */
@@ -255,13 +236,13 @@ internal class HomeController(
      */
     private fun homeShapeOf(rows: List<MainRow>): HomeShape {
         val build = homeBuilds.firstOrNull { it.rows == rows }
-        val tools = rows.count { it is MainRow.PinnedTool } + (rows.firstNotNullOfOrNull { it as? MainRow.MoreTools }?.count ?: 0)
+        val tools = rows.count { it is MainRow.PinnedTool }
         val lines = build?.lines ?: homeStripLines(homeBuilds.firstOrNull()?.view?.strip ?: _homeView.value.strip)
         return homeShape(homeBoardFor(lines, tools, rows.count { it is MainRow.Pin }, build?.frame ?: homeFrameNow(), shelfBands(rows)))
     }
 
-    /** [row] in the new Home [rows] ([homeRowIn]), a pinned tool counted as still pinned by [homeInputs]. */
-    fun homeFind(row: MainRow?, rows: List<MainRow>): Int? = homeRowIn(row, rows, homeInputs?.tools)
+    /** [row] in the new Home [rows] ([homeRowIn]). */
+    fun homeFind(row: MainRow?, rows: List<MainRow>): Int? = homeRowIn(row, rows)
 
     /**
      * Home's focus is on [index] in [rows], moved there from the focus last noted ([homeLastIndex], in the same rows; a
@@ -269,19 +250,13 @@ internal class HomeController(
      * (a tie's way back) and the pin last on.
      */
     fun noteHomeFocus(index: Int, rows: List<MainRow>, moveFrom: Int = homeLastIndex) {
-        if (host.homeStyle() != MenuStyle.GRID) { noteCarouselFocus(index, rows); refreshStatsOnNewDay(); return }
+        if (host.homeStyle() != MenuStyle.GRID) { refreshStatsOnNewDay(); return }
         val same = homeMemoryRows == rows
         fitHomeMemory(rows)
         val from = if (same && moveFrom >= 0) moveFrom else index
         homeMemory = homeRemember(homeMemory, from = from, to = index, shape = homeShapeOf(rows))
         homeLastIndex = index
         refreshStatsOnNewDay()
-    }
-
-    /** The Carousel Home's focus is on [index] in [rows]: the row's item or the dock square last used (reset when the row count changed). */
-    private fun noteCarouselFocus(index: Int, rows: List<MainRow>) {
-        if (rows.size != homeCarouselRows) { homeCarouselRows = rows.size; homeDockLast = null }
-        homeRowLast = index
     }
 
     /**
@@ -312,7 +287,7 @@ internal class HomeController(
 
     /**
      * Home's remembered row [r] in [rows]: the same row where it still shows (a rotation may have moved its index, the
-     * slots following the frame); else Continue for a launched pin; else moved with [homeClamp] when its shape changed
+     * inline games following the frame); else Continue for a launched pin; else moved with [homeClamp] when its shape changed
      * since it was remembered.
      */
     fun rememberedRow(r: ListSelection, rows: List<MainRow>): ListSelection {
@@ -328,8 +303,7 @@ internal class HomeController(
     /**
      * The row to keep when Home [from] is rebuilt as [to] ([AppState]'s keptIndex on Home): with a new shape (a pin gone,
      * other columns) it clamps into its section ([homeClamp]); a shelf game follows itself, or its pin when it was just
-     * pinned ([homeFind]). The Carousel Home keeps a row item in the row (a gone last card lands on the one before it,
-     * never on the dock's first square).
+     * pinned ([homeFind]). The Carousel Home keeps the index in the row (a gone last card lands on the one before it).
      */
     fun keptIndex(from: Screen.Systems, to: Screen.Systems): Int {
         val prev = from.rows.getOrNull(selection.value.index)
@@ -350,8 +324,8 @@ internal class HomeController(
 
     /**
      * [homeMemory], taken in [homeMemoryRows], moved into [rows] when they changed: each remembered tile onto the same
-     * row where it still shows in its section (a rotation changes the slots, so the rows' indices shift and a tool may go
-     * behind "+N"; a pin change shifts them too); otherwise [homeClamp] moves it by place (onto the pin after it), or it is forgotten.
+     * row where it still shows in its section (a pin change shifts the rows' indices); otherwise [homeClamp] moves it by
+     * place (onto the pin after it), or it is forgotten.
      */
     private fun fitHomeMemory(rows: List<MainRow>) {
         val old = homeMemoryRows
@@ -421,8 +395,7 @@ internal class HomeController(
 
     private fun homeCarouselMove(s: Screen.Systems, button: NxButton, repeat: Boolean): Boolean {
         val sel = selection.value
-        val n = s.rows.size
-        when (val m = homeCarouselStep(sel.index, n, n, button, homeRowLast, homeDockLast)) {
+        when (val m = homeCarouselStep(sel.index, s.rows.size, button)) {
             is HomeCarouselMove.To -> if (m.index != sel.index) { selection.value = sel.copy(index = m.index); noteHomeFocus(m.index, s.rows); host.refreshResume() }
             is HomeCarouselMove.SwitchTab -> if (!repeat) host.switchTab(m.step)
             HomeCarouselMove.Stay -> Unit

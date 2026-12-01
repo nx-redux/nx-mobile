@@ -64,13 +64,11 @@ internal fun homeInsetStart(f: HomeFrame): Float = f.insetStart ?: pageInset(f.p
 internal fun homeInsetEnd(f: HomeFrame): Float = f.insetEnd ?: pageInset(f.portrait)
 
 /**
- * How Home's top section holds the pinned tools' tiles ([homeBoard]; each the Tools page's, [toolTileHeight]).
- * [COLUMN]: the portrait type, up to [HOME_PORTRAIT_TOOL_ROWS] rows across the page under Continue; a tall
- * landscape-type body at least [HOME_PHONE_MAX_W] wide, one row.
+ * Home's face, which shapes its top section ([homeBoard]).
+ * [COLUMN]: the portrait type; a tall landscape-type body at least [HOME_PHONE_MAX_W] wide.
  * [SPS3]: a landscape split. [UNDER]: a tall landscape-type window narrower than [HOME_PHONE_MAX_W].
  * [LARGE]: the large face, such as the unfolded Fold ([homeBoardLarge]).
  * [WIDE]: the wide face, such as the Flip and 20:9 phones in landscape ([homeBoardWide]).
- * Every one but the portrait type has one row of tools under Continue and the inline games ([homeToolsUnder]).
  */
 enum class HomeToolMode { COLUMN, SPS3, UNDER, LARGE, WIDE }
 
@@ -132,7 +130,7 @@ internal fun homeStripLinesShown(f: HomeFrame, stripLines: Int): Int = if (f.sta
 private fun homeTitleRoom(f: HomeFrame): Float = if (f.titleHidden) HOME_TITLE_ROOM else 0f
 
 /** A top section tile's kind. [GAME]: a pinned game in the top section ([HomeBoard.inlineGames], every landscape face). */
-enum class HomeTopKind { CONTINUE, GAME, TOOL, MORE }
+enum class HomeTopKind { CONTINUE, GAME }
 
 /** One focusable tile of the top section, in page coordinates. */
 data class HomeTopTile(val kind: HomeTopKind, val rect: HomeRect)
@@ -147,7 +145,7 @@ data class HomeTopTile(val kind: HomeTopKind, val rect: HomeRect)
  */
 data class HomeBoard(
     val mode: HomeToolMode, val stripLines: Int, val topY: Float, val topH: Float,
-    val top: List<HomeTopTile>, val slots: Int, val more: Int,
+    val top: List<HomeTopTile>,
     val gutter: Float, val gap: Float, val perRow: Int, val pinW: Float, val pinH: Float,
     val tilesY: Float, val rowGames: Int, val pageH: Float, val toolW: Float, val toolH: Float, val stripY: Float = HOME_STRIP_TOP,
     val shelfTiles: List<HomeRect> = emptyList(), val shelfSizes: List<Int> = emptyList(),
@@ -178,13 +176,6 @@ private fun homeTopY(f: HomeFrame, stripLines: Int): Float =
 private val HOME_FOLD_COVER = HomeFrame(475f, 291f, true)
 
 /**
- * The portrait frame [f]'s portrait pieces are sized on, with its text scales and hidden rows: the Fold cover, whose
- * body is the portrait type's top-section cap ([homePortraitTopCap]), so its pieces are any portrait phone's.
- */
-internal fun homePortraitTwin(f: HomeFrame): HomeFrame =
-    HOME_FOLD_COVER.copy(textScale = f.textScale, titleHidden = f.titleHidden, statsHidden = f.statsHidden)
-
-/**
  * The portrait type's top section is at most this tall: the Fold cover's whole body under its two strip lines at a text
  * scale of 1 (291 − 48 − 8 = 235 dp). A shorter body takes all of it; a taller one (the Flip's inner display) stops here
  * and its pin rows follow.
@@ -193,15 +184,6 @@ private fun homePortraitTopCap(): Float = HOME_FOLD_COVER.h - homeTopY(HOME_FOLD
 
 /** [f]'s cap: [homePortraitTopCap], plus the tab row's room while it is hidden (279 dp). */
 private fun homePortraitTopCap(f: HomeFrame): Float = homePortraitTopCap() + homeTitleRoom(f)
-
-/**
- * The portrait type's top section on [f] (a portrait frame) with the strip's [stripLines], held to its cap and never
- * taking a sliver past it, with no tools: the Carousel Home dock's reference ([com.nxredux.mobile.ui.homeDockSide]).
- */
-internal fun homePortraitTopH(f: HomeFrame, stripLines: Int): Float {
-    val body = f.h - homeTopY(f, homeStripLinesShown(f, stripLines)) - HOME_PAGE_MARGIN
-    return max(homeMinTop(true), min(body, homePortraitTopCap(f) + homeStatsRoom(f, stripLines)))
-}
 
 /**
  * The portrait top section in a [body] that tall: the body up to [cap]; past it, the pin rows follow, unless what is
@@ -293,9 +275,6 @@ private const val HOME_LARGE_MIN_H = 480f
 internal fun homeIsLarge(f: HomeFrame): Boolean =
     homeShownH(f).let { h -> !f.portrait && h <= f.w && !homeIsWide(f) && f.w >= HOME_LARGE_MIN_W && h >= HOME_LARGE_MIN_H }
 
-/** The most rows of tool tiles the portrait type puts under Continue: past them the last tile is "+N" (More). */
-internal const val HOME_PORTRAIT_TOOL_ROWS = 2
-
 /**
  * The most games a Grid Home shelf shows on a board [perRow] games a row: 4 in [portrait] (two rows of 2); in landscape
  * the most whole rows within 4 (a row of 4 or more: 4; two rows of 2: 4, a 4:3 handheld's; one row of 3: 3), so a
@@ -366,7 +345,7 @@ internal fun homeBoard(
         HomeShelfShape(perRow, pinW, pinH, min(homeShelfMax(shelf), homeShelfCap(f.portrait, perRow)))
     }
     return HomeBoard(
-        mode, lines, topY, topH, top, Int.MAX_VALUE, 0, gutter, gap, perRow, pinW, pinH, bands.tilesY, rowGames, bands.pageH,
+        mode, lines, topY, topH, top, gutter, gap, perRow, pinW, pinH, bands.tilesY, rowGames, bands.pageH,
         if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH, homeStripTop(f, lines),
         bands.tiles, bands.sizes, inlineGames = inline, shelfCols = bands.cols, toolTiles = bands.tools,
     )
@@ -488,7 +467,7 @@ private fun homeBoardWide(f: HomeFrame, stripLines: Int, freed: Float, tools: In
         HomeShelfShape(perRow, pinW, pinH, min(homeShelfMax(shelf), homeShelfCap(false, perRow)))
     }
     return HomeBoard(
-        HomeToolMode.WIDE, stripLines, topY, topH, top, Int.MAX_VALUE, 0, gutter, gap, perRow, pinW, pinH, bands.tilesY, rowGames,
+        HomeToolMode.WIDE, stripLines, topY, topH, top, gutter, gap, perRow, pinW, pinH, bands.tilesY, rowGames,
         bands.pageH, if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH, homeStripTop(f, stripLines),
         bands.tiles, bands.sizes, inline, bands.cols, toolTiles = bands.tools,
     )
@@ -547,7 +526,7 @@ private fun homeBoardLarge(f: HomeFrame, stripLines: Int, freed: Float, tools: I
         HomeShelfShape(HOME_LARGE_PIN_COLS, pinW, pinH, min(homeShelfMax(shelf), homeShelfCap(false, HOME_LARGE_PIN_COLS)))
     }
     return HomeBoard(
-        HomeToolMode.LARGE, stripLines, topY, topH, top, Int.MAX_VALUE, 0, gutter, gap, HOME_LARGE_PIN_COLS, pinW, pinH,
+        HomeToolMode.LARGE, stripLines, topY, topH, top, gutter, gap, HOME_LARGE_PIN_COLS, pinW, pinH,
         bands.tilesY, rowGames, bands.pageH, if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH,
         homeStripTop(f, stripLines), bands.tiles, bands.sizes, inline, bands.cols, toolTiles = bands.tools,
     )

@@ -301,12 +301,12 @@ object SkinSolver {
         val roomW = w - left - right
         val folded = hingeY != null && frame.hinge >= 0
         val gap = hingeGap ?: frame.hinge.toFloat()
-        val roomH = if (folded) hingeY!! / k - gap - roomTop
+        val roomH = if (folded) hingeY / k - gap - roomTop
             else if (roomBottom != null && !boxesBeside) roomBottom / k - roomTop
             else h - roomTop - (if (frame.bottom >= 0) frame.bottom.toFloat() else (spec.refH - frame.y - frame.h).toFloat())
         // half-folded, the pad's pieces all go below the fold
         val belowGap = if (foldBoard) gap else minOf(gap, 40f)
-        if (folded && spec.pieces.any { it.y + down(it.level, it.drop) < hingeY!! / k + belowGap }) return null
+        if (folded && spec.pieces.any { it.y + down(it.level, it.drop) < hingeY / k + belowGap }) return null
         val (aw, ah) = gameSize(g.screen, picture) ?: (g.w.toFloat() to g.h.toFloat())   // the menu's: the glass's own
         val fit = minOf((roomW - bl - br) / aw, (roomH - bt - bb) / ah)
         if (fit <= 0f) return null
@@ -319,8 +319,8 @@ object SkinSolver {
         val tw = if (tight) roomW - bl - br else 0f
         val gw = if (tight) tw else if (frame.fill) roomW - bl - br else aw * fit
         val capped = !tight && capPad != null && frame.fill && g.screen == GlassScreen.TOP && topScreen != null && topScreen.first > 0f && topScreen.second > 0f
-        val gh = if (tight) tw * topScreen!!.second / topScreen.first
-            else if (capped) minOf(roomH - bt - bb, gw * topScreen!!.second / topScreen.first + 2f * capPad!!)
+        val gh = if (tight) tw * topScreen.second / topScreen.first
+            else if (capped) minOf(roomH - bt - bb, gw * topScreen.second / topScreen.first + 2f * capPad)
             else if (frame.fill) roomH - bt - bb else ah * fit
         val fw = gw + bl + br
         val fh = gh + bt + bb
@@ -692,7 +692,7 @@ object SkinSolver {
     fun frameSlices(frame: FrameSpec, fx: Float, fy: Float, fw: Float, fh: Float, k: Float, cornerK: Float = k, dst: (Float, Float, Float, Float) -> PxRect): List<SkinPiece> {
         val g = frame.glass
         val bl = g.x.toFloat(); val bt = g.y.toFloat(); val br = (frame.w - g.x - g.w).toFloat(); val bb = (frame.h - g.y - g.h).toFloat()
-        val gc = g.corner.toFloat()
+        val gc = g.corner
         // corners the art is too small for share what it has, its 2 px middle kept
         fun fit(a: Float, b: Float, art: Int) = (art - 2f).coerceAtLeast(0f).let { room -> if (a + b <= room) a to b else (a * room / (a + b)) to (b * room / (a + b)) }
         val (cl, cr) = fit(maxOf(bl + gc, frame.corner.toFloat()), maxOf(br + gc, frame.corner.toFloat()), frame.artW)

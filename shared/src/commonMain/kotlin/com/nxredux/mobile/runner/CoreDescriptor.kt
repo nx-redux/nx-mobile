@@ -35,13 +35,22 @@ data class VulkanSwitch(
      */
     val autoOnXclipse: Boolean = false,
     /**
+     * Graphics API "Auto" is Vulkan on an Adreno GPU with a custom GPU driver in use, OpenGL ES without one. PS2 on
+     * Turnip holds full speed where the Adreno's OpenGL ES falls behind (Need for Speed Underground 2's races at about
+     * 40 of 60 frames a second on a Retroid Pocket Nova); the stock Vulkan driver is no better than its OpenGL ES.
+     */
+    val adrenoAutoWithCustomDriver: Boolean = false,
+    /**
      * The core has no OpenGL ES renderer (Cemu): no Graphics API row, a phone without Vulkan is refused before the core
      * loads, and a Vulkan start failure ends the launch instead of relaunching on OpenGL ES or recording the core.
      */
     val vulkanOnly: Boolean = false,
 ) {
     /** Auto depends on the GPU: [autoIsVulkan][com.nxredux.mobile.options.GraphicsApiOptions.autoIsVulkan] needs its name. */
-    val followsGpu: Boolean get() = autoOnMali || autoOnXclipse
+    val followsGpu: Boolean get() = autoOnMali || autoOnXclipse || adrenoAutoWithCustomDriver
+
+    /** A custom GPU driver can turn Auto into Vulkan on some GPU ([maliNeedsCustomDriver], [adrenoAutoWithCustomDriver]). */
+    val customDriverDecidesAuto: Boolean get() = maliNeedsCustomDriver || adrenoAutoWithCustomDriver
 }
 
 data class CoreDescriptor(
@@ -94,6 +103,8 @@ data class CoreDescriptor(
      * to the core's system RAM, so its Cheats row lists those and Cheats & Patches installs its folder.
      */
     val ramCheats: Boolean = false,
+    /** The in-game panel's Patches tab: the core lists the game's patch groups and takes `patch:<name>` codes. Null = no tab. */
+    val patches: PatchSource? = null,
     /** The system-dir subfolder the core reads its BIOS from (flycast's `<system>/dc/`); empty = the system dir itself. */
     val biosSubdir: String = "",
     /**
@@ -164,7 +175,17 @@ data class CoreDescriptor(
         const val JOYPAD = 1
         /** Dolphin's `RETRO_DEVICE_WIIMOTE_SW` (`(2 << 8) | RETRO_DEVICE_JOYPAD`, DolphinLibretro/Input.cpp): a sideways Wiimote. */
         const val WIIMOTE_SIDEWAYS = (2 shl 8) or JOYPAD
+        /** Cemu's `RETRO_DEVICE_PRO` (`RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_JOYPAD, 1)`, CemuLibretro.cpp): a Wii U Pro Controller. */
+        const val WIIU_PRO = (2 shl 8) or JOYPAD
         /** `RETRO_DEVICE_NONE`: nothing plugged in. */
         const val NONE = 0
     }
+}
+
+/** Where a core's patch list comes from. */
+enum class PatchSource {
+    /** ARMSX2: the list beside the game's memory card. */
+    PS2_CARD,
+    /** Dolphin: the list beside the built-in cheats file. */
+    DOLPHIN_CHEATS,
 }

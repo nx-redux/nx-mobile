@@ -11,7 +11,7 @@ import java.io.File
 class RomCacheHoldsTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private fun marker(root: File, name: String, pid: Int) = File(root, ".holds/$name@$pid").apply { parentFile.mkdirs(); createNewFile() }
+    private fun marker(root: File, name: String, pid: Int) = File(root, ".holds/$name@$pid").apply { parentFile!!.mkdirs(); createNewFile() }
 
     @Test fun sweepSkipsLiveHold() {
         val root = tmp.newFolder("roms")

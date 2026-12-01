@@ -21,20 +21,25 @@ object WiiuOptions {
 
     val LAYOUT_KEYS: Set<String> = setOf(LAYOUT_PORTRAIT, LAYOUT_PORTRAIT_CONTROLLER, LAYOUT_LANDSCAPE)
 
+    /** The rows left out until picked ([FrontendOptions.NO_PICK_KEYS]): the layouts. */
+    val NO_PICK_KEYS: Set<String> = LAYOUT_KEYS
+
     fun appliesTo(tag: String): Boolean = tag.trim().uppercase() == "WIIU"
 
-    /** Before a pick, the skin's sideways glass (the 3DS's size): the TV across its width, the GamePad under it. */
-    val SKIN_LANDSCAPE_DEFAULT = NdsLayoutChoice.STACKED
+    /** Before a pick, the skin's sideways glass on a regular phone: the big screen alone, as without a skin ([defaultLayout]). */
+    val SKIN_LANDSCAPE_DEFAULT = NdsLayoutChoice.SINGLE
 
     /**
-     * Before a pick: the TV big over a small GamePad in landscape, the two stacked full width in portrait; in landscape
-     * where a shown pad skin takes the row ([skinLandscape]: a regular phone), [SKIN_LANDSCAPE_DEFAULT].
+     * Before a pick, on one display. Landscape: the big screen alone where it about fills the window ([wide],
+     * [com.nxredux.mobile.layout.isWideWindow]), else Large screen, the squarer window having room under it. Portrait:
+     * Large screen over the pad, Stacked with a controller ([controllerMode]), where both get the full width.
+     * With a second display the rows are not used: the TV and the GamePad get one each.
      */
-    fun defaultLayout(landscape: Boolean, skinLandscape: Boolean = false): NdsLayoutChoice =
-        if (!landscape) NdsLayoutChoice.STACKED else if (skinLandscape) SKIN_LANDSCAPE_DEFAULT else NdsLayoutChoice.LARGE
-
-    /** Whether a shown pad skin takes the landscape row, from the rows it locks ([lockedLayoutRows]): portrait only. */
-    fun skinTakesLandscape(locked: Set<String>): Boolean = LAYOUT_PORTRAIT in locked && LAYOUT_LANDSCAPE !in locked
+    fun defaultLayout(landscape: Boolean, controllerMode: Boolean, wide: Boolean): NdsLayoutChoice = when {
+        !landscape -> if (controllerMode) NdsLayoutChoice.STACKED else NdsLayoutChoice.LARGE
+        wide -> NdsLayoutChoice.SINGLE
+        else -> NdsLayoutChoice.LARGE
+    }
 
     private const val LAYOUT_INFO = "Large screen: the big one, the other at half its size\nunder it, or beside it where that leaves the big one bigger.\n" +
         "Stacked: one above the other, the same size.\nSingle screen: the big one only.\n" +
@@ -48,24 +53,44 @@ object WiiuOptions {
         valueLabels = NdsLayoutChoice.entries.map { it.label }, brief = brief,
     )
 
-    val table: List<FrontendOption> = tableFor(skinLandscape = false)
+    val table: List<FrontendOption> = tableFor(wide = true)
 
-    /** The rows, the landscape row's default [defaultLayout] for [skinLandscape]. */
-    fun tableFor(skinLandscape: Boolean): List<FrontendOption> = listOf(
-        layoutRow(LAYOUT_PORTRAIT, "Layout (portrait)", defaultLayout(false), "How the TV and the GamePad share a portrait screen.\n$LAYOUT_INFO"),
+    /** The rows, the landscape row's default [defaultLayout] for a [wide] window. */
+    fun tableFor(wide: Boolean): List<FrontendOption> = listOf(
+        layoutRow(LAYOUT_PORTRAIT, "Layout (portrait)", defaultLayout(landscape = false, controllerMode = false, wide), "How the TV and the GamePad share a portrait screen.\n$LAYOUT_INFO"),
         layoutRow(
-            LAYOUT_PORTRAIT_CONTROLLER, "Layout (portrait, controller)", defaultLayout(false),
+            LAYOUT_PORTRAIT_CONTROLLER, "Layout (portrait, controller)", defaultLayout(landscape = false, controllerMode = true, wide),
             "The portrait layout while a controller that is not a clip-on\n(Pocket Taco, FlipPad) is connected and the pad is hidden.\n$LAYOUT_INFO",
             brief = "Used while a controller (not a clip-on) hides the pad",
         ),
-        layoutRow(LAYOUT_LANDSCAPE, "Layout (landscape)", defaultLayout(true, skinLandscape), "How the TV and the GamePad share a landscape screen.\n$LAYOUT_INFO"),
+        layoutRow(LAYOUT_LANDSCAPE, "Layout (landscape)", defaultLayout(landscape = true, controllerMode = false, wide), "How the TV and the GamePad share a landscape screen.\n$LAYOUT_INFO"),
         FrontendOption(
             BIG_SCREEN, "Big Screen", NdsScreen.entries.map { it.value }, NdsScreen.TOP.value,
             "The screen shown big in large screen, single screen and picture\nin picture, and first in stacked and side by side.\n" +
-                "With a second display, the one on the picture display. SWAP swaps it.",
+                "With a second display, the one on the picture display. SWAP swaps it.\n" +
+                "Only the GamePad takes touches.",
             visual = true, valueLabels = screenLabels,
         ),
     )
+
+    /**
+     * Local Online (default off): a game's online mode plays with other NX Redux devices on the same Wi-Fi, on a server
+     * one of them runs. Nothing starts until the game goes online. Applies from the next start.
+     */
+    const val LOCAL_ONLINE = "nx_wiiu_local_online"
+    const val LOCAL_ONLINE_ON = "on"
+    const val LOCAL_ONLINE_OFF = "off"
+
+    val localOnlineRow = FrontendOption(
+        LOCAL_ONLINE, "Local Online", listOf(LOCAL_ONLINE_ON, LOCAL_ONLINE_OFF), LOCAL_ONLINE_OFF,
+        "A game's online mode plays with other NX Redux\ndevices on the same Wi-Fi: start the game on each\ndevice and go online in it. The first device to go\n" +
+            "online runs the server for the others.\nNothing is sent until the game goes online.\nApplies the next time you start the game.\n" +
+            "Turn it off on a network you share with people\nyou don't want to play with.",
+        brief = "Online play with nearby devices",
+        visual = false, valueLabels = listOf("On", "Off"), atLaunch = true,
+    )
+
+    fun localOnline(values: Map<String, String>): Boolean = values[LOCAL_ONLINE] == LOCAL_ONLINE_ON
 
     val motionRow = FrontendOption(
         MOTION, "Motion Controls", listOf(MOTION_ON, MOTION_OFF), MOTION_ON,
@@ -81,7 +106,10 @@ object WiiuOptions {
 
     fun motionOption(on: Boolean): Map<String, String> = mapOf(CORE_MOTION to if (on) "enabled" else "disabled")
 
-    /** The Wii U's screen settings as the DS layouts read them: the layout picks and the big screen, the inset as default. */
+    /**
+     * The Wii U's screen settings as the DS layouts read them: the layout picks and the big screen, the inset as default.
+     * Big Screen until picked: the TV, where the game plays; a game that needs the GamePad's touches takes a SWAP.
+     */
     fun settings(values: Map<String, String>): NdsSettings = NdsSettings(
         portrait = layout(values[LAYOUT_PORTRAIT]),
         landscape = layout(values[LAYOUT_LANDSCAPE]),
@@ -93,24 +121,24 @@ object WiiuOptions {
 
     /**
      * The layout drawn: the row in use's pick ([controllerMode]: the controller row in portrait), else [defaultLayout]
-     * ([skinLandscape]: a shown pad skin takes the landscape row, [skinTakesLandscape]).
+     * for the window ([wide]).
      */
-    fun layoutShown(values: Map<String, String>, landscape: Boolean, controllerMode: Boolean, skinLandscape: Boolean = false): NdsLayoutChoice {
+    fun layoutShown(values: Map<String, String>, landscape: Boolean, controllerMode: Boolean, wide: Boolean): NdsLayoutChoice {
         val s = settings(values)
         val pick = if (landscape) s.landscape else if (controllerMode) s.controller else s.portrait
-        return pick ?: defaultLayout(landscape, skinLandscape)
+        return pick ?: defaultLayout(landscape, controllerMode, wide)
     }
 
-    /** SELECT + Left (-1) / Right (+1): the row in use's next layout, from the one shown (the skin's default under it). */
-    fun cycleLayout(values: Map<String, String>, landscape: Boolean, controllerMode: Boolean, delta: Int, skinLandscape: Boolean = false): Pair<String, String> {
+    /** SELECT + Left (-1) / Right (+1): the row in use's next layout, from the one shown. */
+    fun cycleLayout(values: Map<String, String>, landscape: Boolean, controllerMode: Boolean, delta: Int, wide: Boolean): Pair<String, String> {
         val key = if (landscape) LAYOUT_LANDSCAPE else if (controllerMode) LAYOUT_PORTRAIT_CONTROLLER else LAYOUT_PORTRAIT
-        return key to NdsLayoutChoice.entries.stepFrom(layoutShown(values, landscape, controllerMode, skinLandscape), delta).value
+        return key to NdsLayoutChoice.entries.stepFrom(layoutShown(values, landscape, controllerMode, wide), delta).value
     }
 
     /**
      * The layout the app draws under a pad skin: on a regular phone in [landscape] (as the DS's) the row in use's in the
-     * skin's one glass, before a pick [SKIN_LANDSCAPE_DEFAULT] (Stacked there: the TV across, the GamePad under it,
-     * [WiiuLayout.skinRegions]); null elsewhere (the Fold, a tablet, portrait), where the skin's own TV over GamePad stays.
+     * skin's one glass, before a pick [SKIN_LANDSCAPE_DEFAULT] ([WiiuLayout.skinRegions]); null elsewhere (the Fold, a
+     * tablet, portrait), where the skin's own TV over GamePad stays.
      */
     fun skinLayout(values: Map<String, String>, landscape: Boolean, screen: ScreenClass): NdsLayoutChoice? =
         if (!landscape || screen.isFoldShaped || screen.isTablet) null

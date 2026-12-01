@@ -150,7 +150,7 @@ class GameTimeStore(
      */
     fun sessions(target: Long): GameSessions = GameSessions(
         q.groupPlays(target).executeAsList().map {
-            val start = it.first_start ?: 0L
+            val start = it.first_start
             GameSession(it.play, it.game_id, it.device_id, it.device_name ?: it.device_id, start, it.last_end ?: start, it.played?.toLong() ?: 0L)
         },
     )

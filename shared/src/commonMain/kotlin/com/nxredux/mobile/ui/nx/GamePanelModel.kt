@@ -2,6 +2,9 @@ package com.nxredux.mobile.ui.nx
 
 import com.nxredux.mobile.achievements.RaAchievement
 import com.nxredux.mobile.cheats.CheatEntry
+import com.nxredux.mobile.cheats.DolphinCheats
+import com.nxredux.mobile.cheats.DolphinPatches
+import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.gametime.GameTimeFormat
 import com.nxredux.mobile.netplay.NetplayRole
 import com.nxredux.mobile.netplay.NetplaySession
@@ -10,7 +13,7 @@ import com.nxredux.mobile.shortcuts.ShortcutAction
 import com.nxredux.mobile.shortcuts.TouchSlot
 
 /** The game panel's tabs, in display order; [GamePanelModel.tabs] hides the ones that don't apply. */
-enum class GamePanelTab(val label: String) { SHORTCUTS("Shortcuts"), SETTINGS("Settings"), ACHIEVEMENTS("Achievements"), CHEATS("Cheats"), PLAYERS("Players") }
+enum class GamePanelTab(val label: String) { SHORTCUTS("Shortcuts"), SETTINGS("Settings"), ACHIEVEMENTS("Achievements"), CHEATS("Cheats"), PATCHES("Patches"), PLAYERS("Players") }
 
 /**
  * The tab's word in the in-game menu's tab row: Shortcuts is the Menu tab there (the menu's words with the shortcuts
@@ -65,9 +68,12 @@ data class GamePanelHeader(
 
 /**
  * One Cheats tab row: the cheat's [name], the file it came from ([source]: blank with a single file) and whether it is
- * [on] (its switch).
+ * [on] (its switch). [index]: the cheat's place in the game's cheat list when the tab hides some (-1: the row's own place).
  */
-data class CheatRow(val name: String, val source: String, val on: Boolean)
+data class CheatRow(val name: String, val source: String, val on: Boolean, val index: Int = -1)
+
+/** One Patches tab row: the patch's [name], its switch ([on]) and what a change still needs ([note]: blank when none). */
+data class PatchRow(val name: String, val note: String, val on: Boolean)
 
 /** One row of the Settings tab ([GamePanelState.quick]): what a player changes mid-game, applied as it is touched. */
 sealed interface QuickSetting {
@@ -114,6 +120,10 @@ data class GamePanelState(
     val playerPads: List<PlayerPadRow>,
     val cheats: List<CheatRow> = emptyList(),
     val noCheatsText: String = "",
+    /** The Patches tab's rows, what it says without any ([patchesText]), and its Reset game button ([patchesReset]). */
+    val patches: List<PatchRow> = emptyList(),
+    val patchesText: String = "",
+    val patchesReset: Boolean = false,
     val focus: PanelFocus? = null,
     val showGamePill: Boolean = false,
     // the Game pill in the corner buttons' look, as the Panel pill it answers there (a controller attached); else the hollow pill
@@ -148,6 +158,8 @@ sealed interface GamePanelEvent {
     data class SetPlayer(val slot: Int, val key: String?) : GamePanelEvent
     /** Turn cheat [index] (the game's cheat list) [on] or off, live. */
     data class SetCheat(val index: Int, val on: Boolean) : GamePanelEvent
+    /** Turn PS2 patch group [index] (the Patches tab's rows) [on] or off. */
+    data class SetPatch(val index: Int, val on: Boolean) : GamePanelEvent
     /** The Game pill: the DS/3DS screen comes back to the second display. */
     data object ShowGame : GamePanelEvent
     /** The toggled fast forward to [on] (the tile shows the live state, so this turns off a toggle a binding left on). */
@@ -165,13 +177,16 @@ object GamePanelModel {
     /**
      * Shortcuts always; Settings on the second-screen panel ([settings]); Achievements only with a RetroAchievements
      * set; Cheats while the core takes them ([cheats], even with none for the game: the tab says how to add some);
-     * Players as [playersShown] says.
+     * Patches for a PS2 game ([patches]); Players as [playersShown] says.
      */
-    fun tabs(raAvailable: Boolean, players: Boolean, cheats: Boolean = false, settings: Boolean = false): List<GamePanelTab> = buildList {
+    fun tabs(
+        raAvailable: Boolean, players: Boolean, cheats: Boolean = false, settings: Boolean = false, patches: Boolean = false,
+    ): List<GamePanelTab> = buildList {
         add(GamePanelTab.SHORTCUTS)
         if (settings) add(GamePanelTab.SETTINGS)
         if (raAvailable) add(GamePanelTab.ACHIEVEMENTS)
         if (cheats) add(GamePanelTab.CHEATS)
+        if (patches) add(GamePanelTab.PATCHES)
         if (players) add(GamePanelTab.PLAYERS)
     }
 
@@ -344,9 +359,57 @@ object GamePanelModel {
         CheatRow(e.desc, source, e.enabled)
     }
 
-    /** A tap (or A) on cheat [index]: its switch flipped; null past the list. */
+    /** A tap (or A) on cheat row [index]: its switch flipped, asked by the cheat's place in the game's list; null past the rows. */
     fun cheatEvent(index: Int, rows: List<CheatRow>): GamePanelEvent.SetCheat? =
-        rows.getOrNull(index)?.let { GamePanelEvent.SetCheat(index, on = !it.on) }
+        rows.getOrNull(index)?.let { GamePanelEvent.SetCheat(it.index.takeIf { i -> i >= 0 } ?: index, on = !it.on) }
+
+    /** The built-in codes the Patches tab takes over on a Dolphin game ([dolphin]), each with its place in [entries]. */
+    fun patchCodes(entries: List<CheatEntry>, dolphin: Boolean): List<IndexedValue<CheatEntry>> =
+        if (!dolphin) emptyList() else entries.withIndex().filter { it.value.info.startsWith(DolphinCheats.BUILT_IN) && DolphinPatches.isPatchCode(it.value.desc) }
+
+    /** What stays on the Cheats tab: [entries] without [patchCodes]. */
+    fun cheatsWithoutPatchCodes(entries: List<CheatEntry>, dolphin: Boolean): List<CheatEntry> =
+        if (!dolphin) entries else entries.filter { e -> patchCodes(listOf(e), true).isEmpty() }
+
+    /** The places in [entries] of the Cheats tab's rows ([cheatsWithoutPatchCodes]'s order). */
+    fun cheatSetIndices(entries: List<CheatEntry>, dolphin: Boolean): List<Int> {
+        val hidden = patchCodes(entries, dolphin).map { it.index }.toSet()
+        return entries.indices.filter { it !in hidden }
+    }
+
+    /** The Cheats tab's rows (the menu's and the second screen's), each naming its cheat's place in [entries]. */
+    fun cheatTabRows(entries: List<CheatEntry>, dolphin: Boolean): List<CheatRow> {
+        val at = cheatSetIndices(entries, dolphin)
+        return cheatRows(cheatsWithoutPatchCodes(entries, dolphin)).mapIndexed { i, r -> if (at[i] == i) r else r.copy(index = at[i]) }
+    }
+
+    /** What a Patches tab row switches: a listed patch by name, or a patch code by its place in the cheats. */
+    sealed interface PatchTarget {
+        data class Group(val name: String) : PatchTarget
+        data class Code(val index: Int) : PatchTarget
+    }
+
+    /** Patches tab row [index] ([patchTabRows]' order): the groups, then the patch codes; null past them. */
+    fun patchTarget(index: Int, set: Ps2PatchSet, entries: List<CheatEntry>, dolphin: Boolean): PatchTarget? {
+        val groups = set.groups.orEmpty()
+        groups.getOrNull(index)?.let { return PatchTarget.Group(it.name) }
+        return patchCodes(entries, dolphin).getOrNull(index - groups.size)?.let { PatchTarget.Code(it.index) }
+    }
+
+    /**
+     * The Patches tab's rows (the menu's and the second screen's): the set's groups in the core's list order (a row's
+     * index is the group's), then a Dolphin game's patch codes. A row without a note of its own takes [launch]'s: when
+     * a GameCube / Wii widescreen switch shows.
+     */
+    fun patchTabRows(set: Ps2PatchSet, entries: List<CheatEntry>, dolphin: Boolean, launch: DolphinPatches.LaunchNotes?): List<PatchRow> {
+        val codes = patchCodes(entries, dolphin)
+        val notes = (launch as? DolphinPatches.WiiLaunchShape)?.withDefaults(set.defaults) ?: launch
+        val nowWide = notes != null && DolphinPatches.wantsWide(set, codes.map { it.value })
+        return set.groups.orEmpty().map { g ->
+            val on = set.isOn(g.name)
+            PatchRow(g.name, set.note(g.name).ifEmpty { notes?.groupNote(g.name, on, nowWide).orEmpty() }, on)
+        } + codes.map { (i, e) -> PatchRow(e.desc, notes?.codeNote(i, e.desc, e.enabled, nowWide).orEmpty(), e.enabled) }
+    }
 
     /**
      * The Cheats tab without any: [NO_CHEATS] and how to add some, the Cheats & Patches tool or a RetroArch `.cht` file in
@@ -356,6 +419,23 @@ object GamePanelModel {
     fun noCheatsText(folder: String, expected: String): String =
         if (expected.isBlank() || folder.isBlank()) "$NO_CHEATS\n$ADD_CHEATS a RetroArch .cht file to the Cheats folder."
         else "$NO_CHEATS\n$ADD_CHEATS a RetroArch .cht file as $folder/$expected."
+
+    /** What the Patches tab says instead of rows: null while it has any; the list still coming only counts when no code is shown. */
+    fun patchesText(set: Ps2PatchSet, codes: List<CheatEntry>, dolphin: Boolean): String? = when {
+        set.groups.orEmpty().isNotEmpty() || codes.isNotEmpty() -> null
+        set.groups == null -> LOADING_PATCHES
+        dolphin -> NO_PATCHES_DOLPHIN
+        else -> NO_PATCHES
+    }
+
+    /** A tap (or A) on patch [index]: its switch flipped; null past the list. */
+    fun patchEvent(index: Int, rows: List<PatchRow>): GamePanelEvent.SetPatch? =
+        rows.getOrNull(index)?.let { GamePanelEvent.SetPatch(index, on = !it.on) }
+
+    const val NO_PATCHES = "No patches for this game.\nDownload them with Tools → Cheats & Patches."
+    const val NO_PATCHES_DOLPHIN = "No patches for this game."
+    const val LOADING_PATCHES = "Loading the game's patches…"
+    const val RESET_GAME = "Reset game"
 
     const val NO_CHEATS = "No cheats for this game."
     private const val ADD_CHEATS = "Download them with Tools → Cheats & Patches, or add"

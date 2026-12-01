@@ -115,7 +115,7 @@ class FolderMergeTest {
         var moves = 0
         var deletes = 0
         val faulty = object : RomsSource by src {
-            override suspend fun moveFile(from: ContentRef, name: String, to: ContentRef): Boolean = src.moveFile(from, name, to).also { moves++ }
+            override suspend fun moveFile(fromDir: ContentRef, name: String, toDir: ContentRef): Boolean = src.moveFile(fromDir, name, toDir).also { moves++ }
             override suspend fun listChildren(dir: ContentRef) = if (moves > 0 && dir.value == mgba) emptyList() else src.listChildren(dir)
             override suspend fun deleteEmptyDirectory(parent: ContentRef, name: String): Boolean { deletes++; return src.deleteEmptyDirectory(parent, name) }
         }

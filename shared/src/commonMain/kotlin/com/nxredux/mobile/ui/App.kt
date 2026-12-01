@@ -548,7 +548,6 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
         val onGridLayout: (Int) -> Unit = remember(s, shows) { { columns -> if (state.screen.value == s) state.onGridLayout(columns) } }
         val onHomeLayout: (HomeFrame) -> Unit = remember(s, shows) { { f -> if (state.screen.value == s) state.onHomeLayout(f) } }   // likewise Home's body frame
         val homeView = state.homeView.collectAsState()   // what Home draws beside its rows
-        val homeRowLast = state.homeCarouselRowLast.collectAsState()   // Carousel Home's row item last on (AppState's d-pad memory)
         val index = { selection.value.index }
         val minimalOpening = state.minimalOpening.collectAsState()   // a Minimal page's row being opened (its page draws the band)
         // Full-height background behind everything (list, scroll arrows, hint bar).
@@ -590,7 +589,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     rowInfo = { i -> gameInfoFor(gameInfo, now, s.rows.getOrNull(i).game(), full = true, meta) },   // Carousel Home's caption, any row
                     style = style, orientation = orientation, onGridLayout = onGridLayout,
                     tileInfo = remember(s.rows, gameInfo, now) { rowTileInfo(s.rows, gameInfo, now) }, layoutKey = s.category,
-                    onHomeLayout = onHomeLayout, homeView = homeView.value, homeRowLast = { homeRowLast.value },
+                    onHomeLayout = onHomeLayout, homeView = homeView.value,
                     continueInfo = { gameInfoFor(gameInfo, now, (s.rows.firstOrNull { it is MainRow.Continue } as? MainRow.Continue)?.entry?.game, full = true) },
                     canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
                     raSignedIn = state.settings.raToken != null,
@@ -598,7 +597,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     minimalOpening = minimalOpening.value?.takeIf { s.category != null && it.page == s.category },
                     canSearch = state.canSearch,
                     onKidsLock = state::kidsParentPressed.takeIf { state.kidsModeState.collectAsState().value is KidsMode.Open },
-                    onTopScreen = state.takeTopScreen.takeIf { state.appOnTop.collectAsState().value },
+                    onTopScreen = { state.openTopScreenMenu(); Unit }.takeIf { state.topScreenActions.collectAsState().value },
                     // Per page (s, not the screen now: a sliding-out page keeps its own): the screen carries its hidden tabs
                     // (none over a pushed one), so both follow every rebuild. With none, a long press on a tab word is a plain tap.
                     onTabMenu = state::openTabMenu.takeIf { s.hidden.isNotEmpty() },

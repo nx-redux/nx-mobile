@@ -5,7 +5,6 @@ import com.nxredux.mobile.netplay.usb.UsbLinkState
 import com.nxredux.mobile.netplay.NetplayText
 import com.nxredux.mobile.ui.nx.NxButton
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -28,7 +27,7 @@ class DeviceSyncControllerTest {
     // dispatcher, so the pages, files and virtual time are what they are with no hop at all.
     // [confirm]: A is pressed on the confirm page as soon as it shows, so a test about what follows pairing need not.
     private fun TestScope.rig(p: FakeSyncPlatform = FakeSyncPlatform(), confirm: Boolean = true) =
-        DeviceSyncController(backgroundScope as CoroutineScope, p, work = kotlinx.coroutines.CoroutineName("work")) { testScheduler.currentTime }.also { c ->
+        DeviceSyncController(backgroundScope, p, work = kotlinx.coroutines.CoroutineName("work")) { testScheduler.currentTime }.also { c ->
             c.open()
             if (confirm) backgroundScope.launch { c.page.collect { if (it is DeviceSyncPage.Confirm) c.onButton(NxButton.A) } }
         }

@@ -71,7 +71,6 @@ import com.nxredux.mobile.ui.nx.NxBackdrop
 import com.nxredux.mobile.ui.nx.NxBackdropStack
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxRow
-import com.nxredux.mobile.ui.nx.NX_HINT_BAR_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.NxScreenScaffold
 import com.nxredux.mobile.ui.nx.NxTileGrid
 import com.nxredux.mobile.ui.nx.PrefetchPads
@@ -100,7 +99,7 @@ fun MainMenuScreen(
     onTabSwipe: (Int) -> Unit = {},                 // a List or Minimal page swiped sideways: the next (1) or previous (−1) tab
     onSwipeSelect: ((Int) -> Unit)? = null,         // Minimal's swipe release: moves the highlight only, never the tap's open (default: onSelect)
     onHint: ((NxButton) -> Unit)? = null, onLongPress: ((Int) -> Unit)? = null,
-    rowInfo: (Int) -> List<InfoLine> = { emptyList() },   // Carousel Home: any row's full info by index (its caption stays on the last row item while the dock has focus)
+    rowInfo: (Int) -> List<InfoLine> = { emptyList() },   // Carousel Home: any row's full info by index
     style: MenuStyle = MenuStyle.LIST,    // the tab's style
     orientation: MenuOrientation = MenuOrientation.HORIZONTAL,   // the tab's orientation (Carousel only: Vertical is the stack)
     onGridLayout: (Int) -> Unit = {},   // a Grid reports its column count
@@ -108,13 +107,12 @@ fun MainMenuScreen(
     layoutKey: Any? = null,               // the tab laid out (its category): a Grid re-reports its columns, a Carousel row snaps, for each
     onHomeLayout: (HomeFrame) -> Unit = {},   // Home reports its body's frame here (its size, portrait type, menu area ratio)
     homeView: HomeView = HomeView(null, 1, 0, 0),   // Home: the strip, the top section's size, the pinned counts
-    homeRowLast: () -> Int = { 0 },       // Carousel Home: AppState's row item last on (shown while the dock has the focus)
     continueInfo: () -> List<InfoLine> = { emptyList() },   // Home: Continue's game info (full)
     raSignedIn: Boolean = false,          // Home: false drops achievement data from Continue and the pinned games
     controllerArt: Boolean = false,       // a List or Carousel Consoles tab: Layouts → Consoles background is Controller
     canSearch: Boolean = false,           // the library has games: the Search icon
     onKidsLock: (() -> Unit)? = null,     // Kids Mode while games are open: the lock icon after Search (the PIN, for a parent)
-    onTopScreen: (() -> Unit)? = null,    // an app holds the top screen: the floating button that takes it back
+    onTopScreen: (() -> Unit)? = null,    // there are actions on the apps on the two screens: the floating button that opens them
     canNetplay: () -> Boolean = { false },   // Home: the selected game has Netplay here (Y opens its sheet): its hint beside the tabs
     onTabMenu: (() -> Unit)? = null,      // a long press on the tab row or the single-tab title: the hidden-tab menu
     tabMenu: Boolean = false,             // a hidden tab can be opened from MENU: every row's MENU offers Options, every Home row takes a long press
@@ -147,8 +145,9 @@ fun MainMenuScreen(
     // ([tabSwipe]); a horizontal Carousel (Home's always is) keeps it for its own row.
     val swipeable = style == MenuStyle.LIST || style == MenuStyle.MINIMAL || style == MenuStyle.GRID ||
         (style == MenuStyle.CAROUSEL && orientation == MenuOrientation.VERTICAL && !home)
+    val pageHeightPx = remember { mutableIntStateOf(0) }   // this page's height: a Carousel's row centres on it, not on its body
     val tabRowPx = remember { mutableIntStateOf(0) }   // the tab row's height as laid out (0: hidden): List Home's art ends on its top
-    Box(modifier.fillMaxSize().tabSwipe(swipeable && screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null, onTabSwipe)) {
+    Box(modifier.fillMaxSize().onSizeChanged { pageHeightPx.intValue = it.height }.tabSwipe(swipeable && screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null, onTabSwipe)) {
         // Behind the tab row, over the backdrop App draws: the switcher title's eased top band, so the dim labels read over
         // bright art. It reaches [NX_TOP_BAND_REACH] past the row, over the list's top (the rows draw on top of it).
         // List Home draws the selected game's picture behind the page (App's MenuBackground.Picture), as a game list does,
@@ -182,7 +181,7 @@ fun MainMenuScreen(
             // One tab: no tab to switch to, so NX Redux's title stands in the row's place (same height: the page below keeps its place).
             val title = mainMenuTitle(screen)
             val titleRoom = if (chrome.tabRow) 0.dp else MENU_TAB_ROW_HEIGHT
-            // One tap opens a console, collection, Tools tab tool or "+N"; a game (Continue, a pin) and a Home pinned tool
+            // One tap opens a console, collection or Tools tab tool; a game (Continue, a pin) and a Home pinned tool
             // take two ([mainRowTakesTwoTaps]).
             val tapOpens = remember(rows) { { i: Int -> !mainRowTakesTwoTaps(rows.getOrNull(i)) } }
             CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
@@ -199,7 +198,7 @@ fun MainMenuScreen(
                         hideHints = chrome.emptyBarRoom, keepBarRoom = keepBarRoom,
                     )
                 }
-                // Home: List, the Grid dashboard or Carousel with its tool dock, by Home's own style (Layouts → Home; never
+                // Home: List, the Grid dashboard or Carousel, by Home's own style (Layouts → Home; never
                 // Backdrop, which the arm below names only to stay exhaustive).
                 if (home) {
                     when (style) {
@@ -213,7 +212,7 @@ fun MainMenuScreen(
                                 HomeCarouselScreen(
                                     rows, selection, homeView.strip, captionInfo = rowInfo, onSelect = onSelect, onOpen = onOpen,
                                     onLongPress = onLongPress, onLayout = onHomeLayout, modifier = m, layoutKey = layoutKey,
-                                    rowLast = homeRowLast, known = homeView.frame != null, tabMenu = tabMenu, iconsWidth = iconsWidth,
+                                    known = homeView.frame != null, tabMenu = tabMenu, iconsWidth = iconsWidth,
                                 )
                             }
                             // No hint bar on the main pages and no room kept for one: the body runs down to the tab row.
@@ -289,10 +288,12 @@ fun MainMenuScreen(
                     // composition: the row snaps instead of sliding. Vertical: the same items stood on end ([NxBackdropStack]).
                     MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
                         val tiles = remember(rows, controllerArt, dual) { gridTiles(rows, controllerArt, counts = !dual) }   // the controllers by Layouts → Consoles background
-                        // Centred on the screen, whatever shows: half a shown tab row up, half a shown hint bar down (a
-                        // hidden title's room is in the box already, [titleRoom]).
-                        val shift = mainMenuCarouselShift(chrome.tabRow, barShown = !chrome.emptyBarRoom && !chrome.noBar)
-                        slot(keepBarRoom = false) { m ->
+                        // Centred on the page, not the body: the bottom tabs take their room under it only. From the two
+                        // heights, which a sliding page keeps, so the row does not drift while it slides.
+                        val bodyHeightPx = remember { mutableIntStateOf(0) }
+                        val shift = mainMenuCarouselShift(pageHeightPx.intValue, bodyHeightPx.intValue, LocalDensity.current.density, titleRoom)
+                        slot(keepBarRoom = false) { body ->
+                            val m = body.onSizeChanged { bodyHeightPx.intValue = it.height }
                             if (orientation == MenuOrientation.VERTICAL) NxBackdropStack(
                                 null, tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 captionTitle = NoCaptionTitle, captionInfo = NoCaptionInfo, modifier = m, layoutKey = layoutKey, titleRoom = titleRoom,
@@ -361,7 +362,7 @@ fun MainMenuScreen(
                     .nxListTopCut(topCut),
             )
         }
-        // Touch only: without a touchscreen the context menu's Use top screen does it.
+        // Touch only: without a touchscreen the context menu's top-screen actions do it.
         onTopScreen?.takeIf { LocalHasTouchscreen.current }?.let {
             TopScreenButton(it, Modifier.align(Alignment.BottomEnd).pageFixed().padding(end = nxPageInset().end, bottom = MENU_TAB_ROW_HEIGHT + 24.dp))
         }
@@ -410,9 +411,16 @@ private const val SMOOTH_FADE_STOPS = 20
 /** The room a main menu tab's List keeps under its last row while the tab row is hidden, in row pitches (as List Home's). */
 internal const val MENU_LIST_BOTTOM_ROWS = 0.5f
 
-/** How far a main menu Carousel's row moves down so it centres on the screen: half a hint bar, less half a tab row. */
-internal fun mainMenuCarouselShift(tabRow: Boolean, barShown: Boolean): Dp =
-    ((if (barShown) NX_HINT_BAR_ROW_HEIGHT else 0.dp) - (if (tabRow) MENU_TAB_ROW_HEIGHT else 0.dp)) / 2
+/**
+ * How far a main menu Carousel's row moves down so it centres on its page ([pageHeightPx]) rather than its body
+ * ([bodyHeightPx], from the page's top down to the bottom tabs; [density] px per dp): half what the tabs take. At most
+ * half the hidden title's [titleRoom]: the row is sized without that room, so that much stays free under it. Zero
+ * until both are measured.
+ */
+internal fun mainMenuCarouselShift(pageHeightPx: Int, bodyHeightPx: Int, density: Float, titleRoom: Dp): Dp {
+    if (pageHeightPx <= 0 || bodyHeightPx <= 0 || density <= 0f) return 0.dp
+    return ((pageHeightPx - bodyHeightPx) / 2f / density).coerceIn(0f, titleRoom.value / 2).dp
+}
 
 /** The main menu's rows have no caption block (a console's or collection's count is drawn by the row itself). */
 private val NoCaptionTitle: () -> String? = { null }
@@ -466,7 +474,7 @@ private fun mainRowName(r: MainRow): String = when (r) {
     is MainRow.Collection -> r.name
     is MainRow.Tool -> r.row.label
     is MainRow.PinnedTool -> r.row.label
-    is MainRow.Continue, is MainRow.MoreTools, MainRow.PickAGame -> homeOnly(r)
+    is MainRow.Continue, MainRow.PickAGame -> homeOnly(r)
 }
 
 /** Whether [row] on [category] opens a context menu of its own (matching [ContextMenuController.rowMenu]). */
@@ -503,7 +511,7 @@ internal fun mainRowLaunchesGame(row: MainRow?): Boolean = row is MainRow.Contin
 /**
  * Whether [row] takes two taps, a tap to highlight and a tap on the highlighted one to open ([LocalNxTapOpens]): what
  * launches a game ([mainRowLaunchesGame]) and a tool pinned on Home ([MainRow.PinnedTool], only ever on Home). Every
- * other main menu item opens on one tap: a console, a collection, a Tools tab tool ([MainRow.Tool]), Home's "+N".
+ * other main menu item opens on one tap: a console, a collection, a Tools tab tool ([MainRow.Tool]).
  */
 internal fun mainRowTakesTwoTaps(row: MainRow?): Boolean = mainRowLaunchesGame(row) || row is MainRow.PinnedTool
 
@@ -513,7 +521,7 @@ private const val GRID_TITLE_LINES = 2
 /** How much of the bottom tab row's empty top the page above takes: the gap over the tab words, less this. */
 private val TAB_ROW_PULL = 8.dp
 
-/** Floats over the main menu while an app holds the top screen: a tap takes the top screen back for the menu. */
+/** Floats over the main menu while there are actions on the apps on the two screens: a tap opens them. */
 @Composable
 private fun TopScreenButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current

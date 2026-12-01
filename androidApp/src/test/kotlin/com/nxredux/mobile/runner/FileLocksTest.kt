@@ -46,7 +46,7 @@ class FileLocksTest {
     @Test fun romCacheEntryLockSitsOutsideTheEntries() {
         val root = tmp.newFolder("roms")
         val lock = RomCache.lockFileOf(root, "game.zip.10")
-        assertEquals(root, lock.parentFile.parentFile)
+        assertEquals(root, lock.parentFile!!.parentFile)
         RomCache.withEntryLock(root, "game.zip.10") { assertTrue(lock.exists()); assertEquals(false, tryLock(lock)) }
         assertTrue(tryLock(lock))
         assertNull(root.listFiles()!!.firstOrNull { !it.name.startsWith(".") })   // no entry-like name for the sweep to list

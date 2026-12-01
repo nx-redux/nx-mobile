@@ -5,4 +5,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "nx-mobile"
-include(":shared", ":androidApp", ":libretrodroid")
+include(":shared", ":androidApp", ":libretrodroid", ":nexlocal")

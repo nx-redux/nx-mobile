@@ -12,7 +12,7 @@ object GpuDriverOptions {
     const val KEY = "nx_gpu_driver"
 
     /** Put on the row of a game whose driver crashed in it ([name] replaces `%s`). */
-    const val CRASH_NOTE = "%s crashed in this game; using the system driver."
+    const val CRASH_NOTE = "%s failed in this game, so the game doesn't use it."
 
     /**
      * The row shows for a console with a Vulkan path ([com.nxredux.mobile.runner.CoreDescriptor.vulkan]), Vulkan-only ones

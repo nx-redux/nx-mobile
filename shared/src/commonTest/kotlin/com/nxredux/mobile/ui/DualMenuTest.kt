@@ -33,13 +33,12 @@ class DualMenuTest {
 
     @Test fun home_game_rows_show_details_other_rows_backdrop() {
         val tool = MainRow.Tool(ToolRow(ToolKind.SETTINGS, "Settings", null))
-        val s = systems(MainRow.Pin(listed), MainRow.Shelf(listed2, HomeShelf.NEW), MainRow.Continue(listed, resume), tool, MainRow.MoreTools(2), MainRow.PickAGame)
+        val s = systems(MainRow.Pin(listed), MainRow.Shelf(listed2, HomeShelf.NEW), MainRow.Continue(listed, resume), tool, MainRow.PickAGame)
         assertEquals(TopContent.GameDetails(listed), DualMenu.top(s, 0))
         assertEquals(TopContent.GameDetails(listed2), DualMenu.top(s, 1))
         assertEquals(TopContent.GameDetails(listed), DualMenu.top(s, 2))
         assertEquals(TopContent.Backdrop, DualMenu.top(s, 3))
         assertEquals(TopContent.Backdrop, DualMenu.top(s, 4))
-        assertEquals(TopContent.Backdrop, DualMenu.top(s, 5))
     }
 
     @Test fun a_console_row_shows_its_stats() {

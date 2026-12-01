@@ -45,16 +45,23 @@ object GraphicsApiOptions {
     /** On a Mali GPU, after the row's info: the system driver is what loses the device, so the fix is another driver. */
     const val MALI_NOTE = "On a Mali GPU the system Vulkan driver can crash\nsome games: a custom GPU driver (the GPU driver\nrow) usually fixes it."
 
+    /** On an Adreno GPU, after the row's info, for a core whose Auto follows the custom driver ([VulkanSwitch.adrenoAutoWithCustomDriver]). */
+    const val ADRENO_DRIVER_NOTE = "On this Adreno GPU, Auto uses Vulkan when a custom\nGPU driver is picked (the GPU driver row), else\nOpenGL ES."
+
     /** Where custom drivers are unavailable, so the way out is OpenGL ES. */
     const val MALI_NOTE_NO_DRIVERS = "On a Mali GPU the system Vulkan driver can crash\nsome games: set OpenGL ES for them."
 
     /**
      * [row], or [rowAutoVulkan] where [autoVulkan]; on [n64] with [N64_NOTE] after its info; on a [mali] GPU with
-     * [MALI_NOTE] last ([MALI_NOTE_NO_DRIVERS] without [drivers], custom GPU drivers being unavailable).
+     * [MALI_NOTE] last ([MALI_NOTE_NO_DRIVERS] without [drivers], custom GPU drivers being unavailable); with
+     * [adrenoDriver] (Auto follows the custom driver on this Adreno) and [drivers], [ADRENO_DRIVER_NOTE].
      */
-    fun rowFor(autoVulkan: Boolean, mali: Boolean, drivers: Boolean, n64: Boolean = false): FrontendOption {
+    fun rowFor(autoVulkan: Boolean, mali: Boolean, drivers: Boolean, n64: Boolean = false, adrenoDriver: Boolean = false): FrontendOption {
         val base = if (autoVulkan) rowAutoVulkan else row
-        val notes = listOfNotNull(N64_NOTE.takeIf { n64 }, (if (drivers) MALI_NOTE else MALI_NOTE_NO_DRIVERS).takeIf { mali })
+        val notes = listOfNotNull(
+            N64_NOTE.takeIf { n64 }, (if (drivers) MALI_NOTE else MALI_NOTE_NO_DRIVERS).takeIf { mali },
+            ADRENO_DRIVER_NOTE.takeIf { adrenoDriver && drivers },
+        )
         return if (notes.isEmpty()) base else base.copy(info = (listOf(base.info) + notes).joinToString("\n"))
     }
 
@@ -110,7 +117,15 @@ object GraphicsApiOptions {
      */
     fun autoIsVulkan(switch: VulkanSwitch?, gpu: String?, customDriver: Boolean = false): Boolean = switch != null &&
         (switch.autoOnXclipse && DeviceTraits.isXclipse(gpu) ||
-            switch.autoOnMali && DeviceTraits.isMali(gpu) && (!switch.maliNeedsCustomDriver || customDriver))
+            switch.autoOnMali && DeviceTraits.isMali(gpu) && (!switch.maliNeedsCustomDriver || customDriver) ||
+            switch.adrenoAutoWithCustomDriver && DeviceTraits.isAdreno(gpu) && customDriver)
+
+    /**
+     * Auto ([value] Auto or unset) is Vulkan for the custom driver alone: without it Auto would be OpenGL ES. When that
+     * driver fails, the launch goes to OpenGL ES rather than the system Vulkan driver Auto never picked.
+     */
+    fun autoForDriver(value: String?, switch: VulkanSwitch?, gpu: String?, customDriver: Boolean): Boolean =
+        (value == null || value == AUTO) && customDriver && autoIsVulkan(switch, gpu, customDriver = true) && !autoIsVulkan(switch, gpu)
 
     /**
      * The value a launch reads for the stored [value]: Vulkan in place of Auto (or no value) where [autoIsVulkan], else

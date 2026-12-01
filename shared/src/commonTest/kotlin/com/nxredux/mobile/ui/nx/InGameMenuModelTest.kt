@@ -4,13 +4,15 @@ import com.nxredux.mobile.achievements.RaAchievement
 import com.nxredux.mobile.achievements.RaAchievementState
 import com.nxredux.mobile.achievements.RaSortOrder
 import com.nxredux.mobile.cheats.CheatEntry
+import com.nxredux.mobile.cheats.DolphinPatches
+import com.nxredux.mobile.cheats.Ps2PatchGroup
+import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.layout.ScreenClass
 import com.nxredux.mobile.options.ConfigSource
 import com.nxredux.mobile.options.BottomScreenOptions
 import com.nxredux.mobile.options.ConsoleSettings
 import com.nxredux.mobile.options.CoreOption
 import com.nxredux.mobile.options.FrontendOptions
-import com.nxredux.mobile.options.PadOptions
 import com.nxredux.mobile.options.ShaderBrowse
 import com.nxredux.mobile.options.ShaderOptions
 import com.nxredux.mobile.options.AudioOptions
@@ -18,6 +20,10 @@ import com.nxredux.mobile.options.SpeedOptions
 import com.nxredux.mobile.options.N3dsOptions
 import com.nxredux.mobile.options.NdsOptions
 import com.nxredux.mobile.options.OptionGroup
+import com.nxredux.mobile.options.WiiOptions
+import com.nxredux.mobile.runner.ButtonMap
+import com.nxredux.mobile.runner.MapKey
+import com.nxredux.mobile.runner.WiiController
 import com.nxredux.mobile.options.NdsView
 import com.nxredux.mobile.shortcuts.ConsoleHotkeys
 import com.nxredux.mobile.shortcuts.KeyCodes
@@ -36,11 +42,11 @@ import kotlin.test.assertTrue
 
 class InGameMenuModelTest {
     /**
-     * A console with no rows of its own: the Controller Layout, speed and audio rows every tag has are locked here (a
-     * locked row is hidden, and a group with none left is not offered).
+     * A console with no rows of its own: the speed and audio rows every tag has are locked here (a locked row is hidden,
+     * and a group with none left is not offered).
      */
-    private val plainTag = "GBA"   // a console with the Controller Layout row only (N64 has Graphics API too)
-    private val plainLocked = setOf(PadOptions.LAYOUT) + (SpeedOptions.table + AudioOptions.rows).map { it.key }
+    private val plainTag = "GBA"   // a console with the shared rows only (N64 has Graphics API too)
+    private val plainLocked = (SpeedOptions.table + AudioOptions.rows).map { it.key }.toSet()
 
     private fun plain(m: InGameMenuModel) = m.apply { setFrontend(FrontendOptions.defaults(plainTag), emptyList(), plainLocked, plainTag) }
 
@@ -509,20 +515,20 @@ class InGameMenuModelTest {
         assertEquals(listOf(true, true, true, true, true, false), m.state.page.rows.map { (it as MenuRow.Option).visual })
     }
 
-    // Controls: the console's pad rows, then the landscape pad opacity every console has.
+    // Controls: the console's pad rows, then the landscape pad opacity every console has, then Button Mapping.
     @Test fun controls_page_holds_the_landscape_pad_opacity() {
         val m = model().openFrontend()
         m.press(NxButton.B)                                  // back to Options
         assertNull(m.activate(m.optionsRow("Controls")))
         assertEquals(PageKind.Settings(OptionGroup.CONTROLS), m.state.page.kind)
-        assertEquals(listOf("Controller Layout", "Pad Opacity (landscape)"), m.state.page.rows.map { it.label })
-        val opacity = m.optionRow(1)
+        assertEquals(listOf("Pad Opacity (landscape)", "Button Mapping"), m.state.page.rows.map { it.label })
+        val opacity = m.optionRow(0)
         assertEquals(listOf("100%", "60%", "40%", "25%"), opacity.choices)
         assertEquals(1, opacity.index)                       // 60%, the default
-        m.select(1)
+        m.select(0)
         assertNull(m.press(NxButton.A))                                    // A starts changing segments
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.PAD_LANDSCAPE_OPACITY, "40"), m.press(NxButton.RIGHT))
-        assertEquals("40%", m.optionRow(1).valueLabel)                     // not a visual row: in place
+        assertEquals("40%", m.optionRow(0).valueLabel)                     // not a visual row: in place
     }
 
     @Test fun a_changes_a_row_left_right_go_between_pages() {
@@ -922,6 +928,117 @@ class InGameMenuModelTest {
         assertEquals(PageKind.Adjust("nx_shader_param_SCAN"), m.state.page.kind)
         m.setShaders(mapOf("nx_shader" to "nx/line.glslp"), presets, emptyList())
         assertEquals(PageKind.ShaderParams, m.state.page.kind)
+    }
+
+    private val bootFps = Ps2PatchGroup("60 FPS", bootOnly = true)
+    private val wide = Ps2PatchGroup("Widescreen 16:9", bootOnly = false)
+
+    /** A PS2 game with [groups] listed; the panel on its Patches tab, the focus on its tab row. */
+    private fun patchesModel(vararg groups: Ps2PatchGroup, on: Set<String> = emptySet()): InGameMenuModel = model().apply {
+        patchesAvailable = true
+        setPatches(Ps2PatchSet.start(on).withGroups(groups.toList()))
+        press(NxButton.UP)
+        toTab(GamePanelTab.PATCHES)
+    }
+
+    @Test fun patches_tab_shows_only_when_available() {
+        val m = model()
+        m.setPatches(Ps2PatchSet.EMPTY)
+        assertEquals(listOf(GamePanelTab.SHORTCUTS), m.panelState().tabs)
+        m.patchesAvailable = true
+        assertEquals(listOf(GamePanelTab.SHORTCUTS, GamePanelTab.PATCHES), m.panelState().tabs)
+        assertEquals("Loading the game's patches…", m.panelState().patchesText)
+        m.netplay = true
+        m.refresh()
+        assertEquals(listOf(GamePanelTab.SHORTCUTS), m.panelState().tabs)
+    }
+
+    @Test fun turning_patches_off_moves_the_panel_off_the_patches_tab() {
+        val m = patchesModel(wide)
+        assertEquals(GamePanelTab.PATCHES, m.state.panelTab)
+        m.patchesAvailable = false
+        assertEquals(GamePanelTab.SHORTCUTS, m.state.panelTab)
+    }
+
+    @Test fun a_patch_tap_emits_set_patch_by_name() {
+        val m = patchesModel(wide, bootFps)
+        m.press(NxButton.DOWN); m.press(NxButton.DOWN)                // the second row
+        assertEquals(MenuEffect.SetPatch("60 FPS", true), m.press(NxButton.A))
+        assertEquals(PatchRow("60 FPS", "Takes effect after Reset", true), m.panelState().patches[1])
+        assertNull(m.panelEvent(GamePanelEvent.SetPatch(1, on = true)))   // already on
+        assertEquals(MenuEffect.SetPatch("Widescreen 16:9", true), m.panelEvent(GamePanelEvent.SetPatch(0, on = true)))
+    }
+
+    @Test fun reset_button_appears_when_a_note_is_shown() {
+        val m = patchesModel(wide, on = setOf("Widescreen 16:9"))
+        assertFalse(m.panelState().patchesReset)
+        m.press(NxButton.DOWN)
+        assertEquals(MenuEffect.SetPatch("Widescreen 16:9", false), m.press(NxButton.A))
+        assertTrue(m.panelState().patchesReset)
+        m.press(NxButton.DOWN)                                           // the Reset game row
+        assertEquals(PanelFocus.Item(1), m.state.panelFocus)
+        m.press(NxButton.A)
+        assertEquals(PageKind.ResetGame, m.state.page.kind)
+    }
+
+    private val dHealth = CheatEntry("Infinite health", "1", "Built-in: Infinite health", enabled = false)
+    private val dFps = CheatEntry("60FPS", "2", "Built-in: 60FPS", enabled = false)
+    private val dMoon = CheatEntry("Moon jump", "3", "Built-in: Moon jump", enabled = false)
+
+    /** A Dolphin game with [groups] listed and [entries] as its cheats; the panel on [tab], the focus on its tab row. */
+    private fun dolphinModel(tab: GamePanelTab, groups: List<Ps2PatchGroup>, vararg entries: CheatEntry): InGameMenuModel = model().apply {
+        dolphinPatchCodes = true
+        cheatsAvailable = true
+        patchesAvailable = true
+        setPatches(Ps2PatchSet.start(emptySet()).withGroups(groups).copy(resetNotes = false))
+        setCheats(entries.toList(), "Cheats/GC", "x.cht")
+        press(NxButton.UP)
+        toTab(tab)
+    }
+
+    @Test fun a_cheats_tab_toggle_carries_the_cheat_set_index() {
+        // the hidden code sits before the visible "Moon jump" (set index 2) and "Infinite health" (0) sits before it
+        val m = dolphinModel(GamePanelTab.CHEATS, emptyList(), dHealth, dFps, dMoon)
+        assertEquals(listOf("Infinite health", "Moon jump"), m.panelState().cheats.map { it.name })
+        m.press(NxButton.DOWN); m.press(NxButton.DOWN)
+        assertEquals(PanelFocus.Item(1), m.state.panelFocus)
+        assertEquals(MenuEffect.SetCheat(2, true), m.press(NxButton.A))
+        assertEquals(listOf(false, true), m.panelState().cheats.map { it.on })
+        // a tap on the row asks the same, and the focus follows it
+        val tap = GamePanelModel.cheatEvent(0, m.panelState().cheats)
+        assertEquals(GamePanelEvent.SetCheat(0, on = true), tap)
+        assertEquals(MenuEffect.SetCheat(0, true), m.panelEvent(tap!!))
+        assertEquals(PanelFocus.Item(0), m.state.panelFocus)
+    }
+
+    @Test fun a_patches_tab_code_row_toggles_the_cheat() {
+        val m = dolphinModel(GamePanelTab.PATCHES, listOf(Ps2PatchGroup("Fix", bootOnly = false)), dHealth, dFps, dMoon)
+        assertEquals(listOf("Fix", "60FPS"), m.panelState().patches.map { it.name })
+        m.press(NxButton.DOWN); m.press(NxButton.DOWN)
+        assertEquals(MenuEffect.SetCheat(1, true), m.press(NxButton.A))
+        assertTrue(m.panelState().patches[1].on)
+        assertTrue(m.panelState().cheats.none { it.name == "60FPS" })
+        assertEquals(MenuEffect.SetCheat(1, false), m.panelEvent(GamePanelEvent.SetPatch(1, on = false)))
+        assertEquals(MenuEffect.SetPatch("Fix", true), m.panelEvent(GamePanelEvent.SetPatch(0, on = true)))
+    }
+
+    @Test fun the_hosts_launch_notes_reach_the_patches_tab() {
+        val m = dolphinModel(GamePanelTab.PATCHES, listOf(Ps2PatchGroup("Widescreen", bootOnly = false)), dHealth)
+        m.press(NxButton.DOWN)
+        assertEquals(MenuEffect.SetPatch("Widescreen", true), m.press(NxButton.A))
+        assertEquals("", m.panelState().patches[0].note)
+        m.launchNotes = DolphinPatches.GameCubeSwitches().group("Widescreen", wasOn = false)
+        assertEquals(DolphinPatches.NEXT_AREA_NOTE, m.panelState().patches[0].note)
+    }
+
+    @Test fun dolphin_has_no_reset_row_and_says_no_patches() {
+        val m = dolphinModel(GamePanelTab.PATCHES, emptyList(), dHealth)
+        assertEquals(GamePanelModel.NO_PATCHES_DOLPHIN, m.panelState().patchesText)
+        assertFalse(m.panelState().patchesReset)
+        val n = dolphinModel(GamePanelTab.PATCHES, listOf(Ps2PatchGroup("Fix", bootOnly = false)), dHealth)
+        n.press(NxButton.DOWN)
+        assertEquals(MenuEffect.SetPatch("Fix", true), n.press(NxButton.A))
+        assertFalse(n.panelState().patchesReset)
     }
 
     private val lives = CheatEntry("Infinite Lives", "01", "Infinite Lives", enabled = false)
@@ -1453,8 +1570,8 @@ class InGameMenuModelTest {
     }
 
     /** The DS's [group] page (Display: the screens first). */
-    private fun InGameMenuModel.openConsoleSettings(locked: Set<String> = emptySet(), group: OptionGroup = OptionGroup.DISPLAY): InGameMenuModel {
-        setFrontend(FrontendOptions.defaults("NDS"), emptyList(), locked, "NDS", overlayAvailable = false)
+    private fun InGameMenuModel.openConsoleSettings(locked: Set<String> = emptySet(), group: OptionGroup = OptionGroup.DISPLAY, tag: String = "NDS"): InGameMenuModel {
+        setFrontend(FrontendOptions.defaults(tag), emptyList(), locked, tag, overlayAvailable = false)
         select(4); activate(4)                               // Options page
         assertNull(activate(optionsRow(group.label)))
         assertEquals(PageKind.Settings(group), state.page.kind)
@@ -1493,36 +1610,46 @@ class InGameMenuModelTest {
         assertEquals(
             mapOf(
                 "Display" to PICTURE_ROWS,
-                "Controls" to listOf("Controller Layout", "Pad Opacity (landscape)"),
+                "Controls" to listOf("Pad Opacity (landscape)", "Button Mapping"),
                 "Gameplay" to SPEED_ROWS,
-                "Audio" to listOf("Audio Resampling Quality", "Fill Audio Gaps"),   // Audio Buffer is read at launch
+                "Audio" to listOf("Audio Resampling Quality", "Audio Buffer", "Fill Audio Gaps"),
             ),
             inGameGroups("GBA"),
         )
     }
 
-    // A row read only when the game starts (FrontendOption.atLaunch) is set in Game Settings or Emulator
-    // Settings, not in the running game's menu.
-    @Test fun rows_read_only_at_launch_stay_out_of_the_in_game_groups() {
-        assertEquals(listOf("3D Resolution", "Max Scale") + PICTURE_ROWS, inGameGroups("N64").getValue("Display"))   // no Graphics API
-        val gc = inGameGroups("GC")
-        // 3D Resolution and its Auto sub-row (Max Scale) apply while the game runs; Scale shows under Performance only.
-        assertEquals(listOf("3D Resolution", "Max Scale") + PICTURE_ROWS, gc.getValue("Display"))
-        assertEquals(SPEED_ROWS + "Frame Skip", gc.getValue("Gameplay"))
-        val wii = inGameGroups("WII")
-        assertEquals(listOf("3D Resolution", "Max Scale") + PICTURE_ROWS, wii.getValue("Display"))   // no Wii Screen
-        assertEquals(listOf("Wii Controller", "Motion Controls", "Controller Layout", "Pad Opacity (landscape)"), wii.getValue("Controls"))
-        assertEquals(SPEED_ROWS + "Frame Skip", wii.getValue("Gameplay"))
-    }
-
-    // PSP's Local Wireless is read when the game starts, so Multiplayer (its only row) has no page in its running game;
-    // the DS's and 3DS's switch in the game.
-    @Test fun multiplayer_has_an_in_game_page_where_local_wireless_switches_live() {
-        for ((tag, shown) in listOf("NDS" to true, "3DS" to true, "PSP" to false)) {
+    // A row read only when the game starts (FrontendOption.atLaunch) is set in Game Settings or Emulator Settings: the
+    // running game's menu shows it dimmed with its value and where to change it, and no press changes it.
+    @Test fun rows_read_only_at_launch_show_dimmed_and_take_no_change() {
+        for ((tag, group, label) in listOf(Triple("N64", "Display", "Graphics API"), Triple("WII", "Display", "Wii Screen"),
+            Triple("GBA", "Audio", "Audio Buffer"), Triple("PSP", "Multiplayer", "Local Wireless"), Triple("WIIU", "Multiplayer", "Local Online"))) {
             val m = model()
             m.setFrontend(FrontendOptions.defaults(tag), emptyList(), emptySet(), tag)
             m.select(4); m.activate(4)
-            assertEquals(shown, "Multiplayer" in m.state.page.rows.map { it.label }, tag)
+            assertNull(m.activate(m.optionsRow(group)), tag)
+            val i = m.state.page.rows.indexOfFirst { it.label == label }
+            assertTrue(i >= 0, "$tag $label")
+            m.select(i)
+            val row = m.optionRow(i)
+            assertFalse(row.enabled, tag)
+            assertEquals(InGameMenuModel.AT_LAUNCH_LINE, row.info, tag)
+            assertEquals(InGameMenuModel.AT_LAUNCH_INFO, row.detail, tag)
+            assertTrue(row.valueLabel.isNotEmpty(), tag)
+            assertTrue(row.choices.isEmpty(), tag)
+            assertNull(m.press(NxButton.RIGHT), tag)
+            assertNull(m.press(NxButton.LEFT), tag)
+            assertNull(m.press(NxButton.A), tag)
+            assertEquals(row, m.optionRow(i), tag)
+        }
+    }
+
+    // The DS's and 3DS's Local Wireless switch in the game (PSP's, read at launch, shows dimmed).
+    @Test fun multiplayer_has_an_in_game_page_where_local_wireless_switches_live() {
+        for (tag in listOf("NDS", "3DS", "PSP")) {
+            val m = model()
+            m.setFrontend(FrontendOptions.defaults(tag), emptyList(), emptySet(), tag)
+            m.select(4); m.activate(4)
+            assertTrue("Multiplayer" in m.state.page.rows.map { it.label }, tag)
         }
         val m = model()
         m.setFrontend(FrontendOptions.defaults("3DS"), emptyList(), emptySet(), "3DS")
@@ -2672,24 +2799,24 @@ class InGameMenuModelTest {
     }
 
     @Test fun a_opens_the_picker_and_the_dpad_drives_it() {
-        val m = model().openConsoleSettings(group = OptionGroup.CONTROLS)
-        val layout = m.rowIndex("Controller Layout")
+        val m = model().openConsoleSettings(group = OptionGroup.CONTROLS, tag = "WII")
+        val layout = m.rowIndex("Wii Controller")
         m.select(layout)
         assertEquals(NxSettingControl.PICKER, m.optionRow(layout).control)
         assertNull(m.press(NxButton.A))
-        val labels = PadOptions.layoutRow.valueLabels
-        assertEquals(MenuPopup.Picker(layout, "Controller Layout", labels, 0, 0), m.state.popup)
+        val labels = WiiOptions.controllerRow.valueLabels
+        assertEquals(MenuPopup.Picker(layout, "Wii Controller", labels, 0, 0), m.state.popup)
         m.press(NxButton.DOWN)
         assertEquals(1, (m.state.popup as MenuPopup.Picker).cursor)
         m.press(NxButton.UP); m.press(NxButton.UP)           // wraps
-        assertEquals(2, (m.state.popup as MenuPopup.Picker).cursor)
+        assertEquals(4, (m.state.popup as MenuPopup.Picker).cursor)
         assertNull(m.press(NxButton.LEFT))                   // LEFT/RIGHT do nothing in the picker
         assertEquals(PageKind.Settings(OptionGroup.CONTROLS), m.state.page.kind)
-        assertEquals(MenuEffect.SetFrontend(PadOptions.LAYOUT, PadOptions.NINTENDO), m.press(NxButton.A))
+        assertEquals(MenuEffect.SetFrontend(WiiOptions.CONTROLLER, WiiController.CLASSIC), m.press(NxButton.A))
         assertNull(m.state.popup)
-        assertEquals(2, m.optionRow(layout).index)
+        assertEquals(4, m.optionRow(layout).index)
         m.press(NxButton.A)
-        assertEquals(2, (m.state.popup as MenuPopup.Picker).current)
+        assertEquals(4, (m.state.popup as MenuPopup.Picker).current)
         assertNull(m.press(NxButton.B))                      // B closes it, nothing set
         assertNull(m.state.popup)
         assertEquals(PageKind.Settings(OptionGroup.CONTROLS), m.state.page.kind)
@@ -2751,7 +2878,7 @@ class InGameMenuModelTest {
 
     @Test fun option_hints_name_what_a_does_per_control() {
         val switch = MenuRow.Option("HUD", "h", "Off", "x", choices = listOf("Off", "On"), index = 0)
-        val picker = MenuRow.Option("Layout", "l", "Auto-detect", "x", choices = PadOptions.layoutRow.valueLabels, index = 0)
+        val picker = MenuRow.Option("Controller", "c", "Auto", "x", choices = WiiOptions.controllerRow.valueLabels, index = 0)
         val segments = MenuRow.Option("Size", "s", "Small", "x", choices = listOf("Small", "Large"), index = 0)
         val visual = segments.copy(visual = true)
         val page = MenuPage(DISPLAY, "F", listOf(switch, picker, segments, visual))
@@ -3022,5 +3149,147 @@ class InGameMenuModelTest {
         m.press(NxButton.A)
         assertEquals(listOf(Hint(NxButton.B, "Cancel")), hintsFor(m.state.page, m.row("Toggle FF")))
         assertEquals(NxButton.A, hintsFor(m.state.page, m.row("Touch button 1")).first().button)   // A changes it: no ◄►
+    }
+
+    // ------------------------------------------------------------------ Options → Controls → Button Mapping
+
+    private fun buttonMapping(tag: String = "PS", map: ButtonMap = ButtonMap.DEFAULT, gameCube: Boolean = false): InGameMenuModel {
+        val m = model().openConsoleSettings(group = OptionGroup.CONTROLS, tag = tag)
+        m.setButtonMap(map, wiiPad = null, newControls = false, gameCube = gameCube)
+        assertNull(m.activate(m.state.page.rows.indexOfFirst { it.label == "Button Mapping" }))
+        assertEquals(PageKind.ButtonMapping, m.state.page.kind)
+        return m
+    }
+
+    @Test fun controlsPageOpensButtonMapping() {
+        val controls = model().openConsoleSettings(group = OptionGroup.CONTROLS, tag = "PS")
+        assertEquals(MenuRow.Submenu("Button Mapping", PageKind.ButtonMapping), controls.state.page.rows.first { it.label == "Button Mapping" })
+        val m = buttonMapping()
+        val first = m.state.page.rows.first() as MenuRow.Option
+        assertEquals("×", first.label)
+        assertEquals("A", first.valueLabel)
+        assertEquals("Reset to default", m.state.page.rows.last().label)
+    }
+
+    @Test fun captureBindsAndSwaps() {
+        val m = buttonMapping()
+        m.selectRow("×")
+        assertNull(m.press(NxButton.A))
+        assertEquals("Press a button…", m.row("×").valueLabel)
+        assertTrue(m.takesKey(KeyCodes.BUTTON_B, down = true))
+        val effect = assertIs<MenuEffect.SetButtonMap>(m.captureKey(KeyCodes.BUTTON_B, down = true))
+        assertEquals(MapKey.B, effect.map.keyFor(MapKey.A))
+        assertEquals(effect.map, m.buttonMap)
+        assertEquals("B", m.row("×").valueLabel)
+        assertEquals("A", m.row("○").valueLabel)
+        // B's release is the page's too, never the menu's (it would go back).
+        assertTrue(m.takesKey(KeyCodes.BUTTON_B, down = false))
+        assertNull(m.captureKey(KeyCodes.BUTTON_B, down = false))
+        assertFalse(m.takesKey(KeyCodes.BUTTON_B, down = false))
+        assertEquals(PageKind.ButtonMapping, m.state.page.kind)
+    }
+
+    @Test fun captureRefusesStart() {
+        val m = buttonMapping()
+        m.selectRow("×"); m.press(NxButton.A)
+        assertNull(m.captureKey(KeyCodes.BUTTON_START, down = true))
+        assertEquals(ButtonMap.DEFAULT, m.buttonMap)
+        // The wait goes on, its row saying which keys bind.
+        assertEquals(PageKind.ButtonMapping, m.state.page.kind)
+        assertEquals("Press a button…", m.row("×").valueLabel)
+        assertEquals("Pick A, B, X, Y, L1, R1, L2, R2, L3 or R3. Back cancels.", m.row("×").info)
+        val bound = assertIs<MenuEffect.SetButtonMap>(m.captureKey(KeyCodes.BUTTON_B, down = true))   // a pad key after it still binds
+        assertEquals(MapKey.B, bound.map.keyFor(MapKey.A))
+    }
+
+    @Test fun analogTriggersRefusedOnDreamcastAndGameCube() {
+        for ((tag, gameCube) in listOf("DC" to false, "GC" to false, "WII" to true)) {
+            val m = buttonMapping(tag, gameCube = gameCube)
+            m.selectRow("A"); m.press(NxButton.A)
+            assertNull(m.captureKey(KeyCodes.BUTTON_L2, down = true), tag)
+            assertEquals(ButtonMap.DEFAULT, m.buttonMap, tag)
+            assertEquals(PageKind.ButtonMapping, m.state.page.kind, tag)
+            assertEquals("Pick A, B, X, Y, L1, R1, L3 or R3. Back cancels.", m.row("A").info, tag)
+        }
+    }
+
+    @Test fun dsHotkeysAndCombosShowDimmed() {
+        val m = buttonMapping("NDS")
+        val swap = m.row("Swap screens")
+        assertEquals("L2", swap.valueLabel)
+        assertFalse(swap.enabled)
+        assertTrue(m.row("A").enabled)
+        m.selectRow("Swap screens")
+        assertNull(m.press(NxButton.A))
+        assertEquals("L2", m.row("Swap screens").valueLabel)   // no wait
+        assertEquals(listOf(Hint(NxButton.B, "Back")), hintsFor(m.state.page, m.row("Swap screens")))
+        val next = m.state.page.rows.filterIsInstance<MenuRow.Option>().single { it.label == "Next layout" }
+        assertEquals("SELECT + Right", next.valueLabel)
+        assertFalse(next.enabled)
+        assertEquals("Reset to default", m.state.page.rows.last().label)
+        // L2 can't be picked for another row either.
+        m.selectRow("A"); m.press(NxButton.A)
+        assertNull(m.captureKey(KeyCodes.BUTTON_L2, down = true))
+        assertEquals("Pick A, B, X, Y, L1 or R1. Back cancels.", m.row("A").info)
+    }
+
+    @Test fun gameCubeDiscUnderWiiShowsGameCubeRows() {
+        val m = buttonMapping("WII", map = ButtonMap.DEFAULT.bind(MapKey.A, MapKey.L2), gameCube = true)
+        val labels = m.state.page.rows.map { it.label }
+        assertTrue("Z" in labels, labels.toString())
+        assertFalse("Recenter" in labels || "HOME" in labels, labels.toString())
+        assertFalse(MapKey.L2 in MapKey.entries.filter { m.buttonMap.keyFor(it) != it }, m.buttonMap.toString())   // L2 kept on its own key
+        assertEquals("A", m.row("A").valueLabel)
+    }
+
+    @Test fun dpadAndBackDoNotBind() {
+        val m = buttonMapping()
+        m.selectRow("×"); m.press(NxButton.A)
+        assertNull(m.captureKey(KeyCodes.DPAD_LEFT, down = true))           // refused, as a d-pad direction is on Shortcuts
+        assertEquals(PageKind.ButtonMapping, m.state.page.kind)
+        assertEquals("Press a button…", m.row("×").valueLabel)              // still waiting
+        assertNull(m.captureKey(KeyCodes.BACK, down = true))                // Back cancels
+        assertEquals(PageKind.ButtonMapping, m.state.page.kind)
+        assertEquals("A", m.row("×").valueLabel)
+        assertFalse(m.takesKey(KeyCodes.BUTTON_A, down = true))
+        m.selectRow("×"); m.press(NxButton.A)
+        assertNull(m.press(NxButton.B))                                     // a touch B cancels
+        assertEquals("A", m.row("×").valueLabel)
+        assertEquals(PageKind.ButtonMapping, m.state.page.kind)
+    }
+
+    @Test fun resetToDefault() {
+        val m = buttonMapping()
+        m.selectRow("×"); m.press(NxButton.A)
+        m.captureKey(KeyCodes.BUTTON_B, down = true)
+        m.captureKey(KeyCodes.BUTTON_B, down = false)
+        assertEquals(MenuEffect.SetButtonMap(ButtonMap.DEFAULT), m.activate(m.state.page.rows.indexOfFirst { it.label == "Reset to default" }))
+        assertEquals(ButtonMap.DEFAULT, m.buttonMap)
+        assertEquals("A", m.row("×").valueLabel)
+    }
+
+    @Test fun restoreDefaultsResetsTheButtonMap() {
+        val m = model()
+        m.setButtonMap(ButtonMap.DEFAULT.bind(MapKey.A, MapKey.B), wiiPad = null, newControls = false)
+        m.select(4); m.activate(4)
+        m.activate(m.state.page.rows.indexOfFirst { it.label == "Save Changes" })
+        assertEquals(MenuEffect.RestoreDefaults, m.activate(m.state.page.rows.indexOfFirst { it.label == "Restore defaults" }))
+        assertEquals(ButtonMap.DEFAULT, m.buttonMap)
+    }
+
+    @Test fun buttonMappingHints() {
+        val m = buttonMapping()
+        m.selectRow("×")
+        assertEquals(listOf(Hint(NxButton.A, "Bind"), Hint(NxButton.B, "Back")), hintsFor(m.state.page, m.row("×")))
+        m.press(NxButton.A)
+        assertEquals(emptyList(), hintsFor(m.state.page, m.row("×")))     // B binds: Back cancels, as the row says
+    }
+
+    @Test fun noControllerLayoutRow() {
+        for (tag in listOf("GBA", "SNES", "NES", "GB", "GBC", "NDS", "3DS", "N64", "PS", "PSP", "PS2", "GC", "WII", "WIIU", "MD", "DC", "SATURN")) {
+            val m = model().openConsoleSettings(group = OptionGroup.CONTROLS, tag = tag)
+            assertFalse(m.state.page.rows.any { it.label == "Controller Layout" }, tag)
+            assertTrue(m.state.page.rows.any { it.label == "Button Mapping" }, tag)
+        }
     }
 }

@@ -288,7 +288,7 @@ internal class LaunchController(
 
     /**
      * A on a Minimal page (a tab, Home's too, or a game list). A game or a tool opens at once, as on any other page.
-     * A folder (a console, a collection, Home's "+N" and Pick a game) fades the other names out
+     * A folder (a console, a collection, Home's Pick a game) fades the other names out
      * ([minimalOpening]) and opens as they have ([MINIMAL_LEAVE_MS]) if its page still shows it: a console or collection
      * whose list is Minimal too by its name morphing into the list's title ([NavMotion.MINIMAL_FORWARD]), else sliding in;
      * the opening clears a moment later (sooner on the next press: [AppState.onButton]).

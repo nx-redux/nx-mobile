@@ -64,7 +64,7 @@ class GpuDriverCrashTest {
 
     @Test fun noticeIsTheExactCopy() {
         assertEquals(
-            "Turnip v25 crashed in God of War, so it now uses the system driver. Change this in Game Settings.",
+            "Turnip v25 crashed in God of War, so that game no longer uses it. Change this in Game Settings.",
             GpuDriverCrash.notice(marker),
         )
     }

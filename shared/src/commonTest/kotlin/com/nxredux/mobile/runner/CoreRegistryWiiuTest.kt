@@ -16,7 +16,7 @@ class CoreRegistryWiiuTest {
     @Test fun wiiu_runs_cemu() {
         assertEquals("cemu", wiiu.id)
         assertEquals("libcemu_libretro_android.so", wiiu.libraryFileName)
-        assertEquals(1, wiiu.players)
+        assertEquals(4, wiiu.players)   // the GamePad and three Pro Controllers
         assertFalse(wiiu.rewind)
         assertFalse(wiiu.cheats)
     }

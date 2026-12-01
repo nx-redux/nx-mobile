@@ -122,6 +122,9 @@ internal class GameNetplay(private val host: GameNetplayHost) {
     /** Cable Link, GL thread: sees the engine's end at the first step after it. */
     private val pairEnd = EngineEndWatch()
 
+    /** The core's latest on-screen line ([GameActivity.showCoreMessage]): a Dolphin session's end says why with it. */
+    var lastCoreText: String? = null
+
     /** onCreate: the session this launch plays (a session launches cold: no saved or requested resume slot). */
     fun onCreate(intent: Intent, savedInstanceState: Bundle?) {
         val launchSession = netplaySessionFrom(
@@ -184,6 +187,8 @@ internal class GameNetplay(private val host: GameNetplayHost) {
         withContext(Dispatchers.IO) {
             runCatching {
                 when {
+                    // The joiner's own save is never written (the host's plays), so its resume point stays valid.
+                    np.keepsOwnResume -> Unit
                     !np.onCopy -> {
                         SaveSession.awaitAutoWrites()   // a Home write of this game's auto state may still be landing
                         val marker = File(dataRoot, NxPaths(tag, np.folderCoreId, romFileName).lastSlot).takeIf { it.exists() }?.readText()
@@ -244,7 +249,12 @@ internal class GameNetplay(private val host: GameNetplayHost) {
     private suspend fun start(np: NetplaySession): Boolean {
         holdWifi(np)
         // Dreamcast: flycast met the other device inside its load (GGPO); only the goodbye and the pause limit run here.
-        if (np.ggpo) return GgpoGame(np, host.lifecycleScope, onPeerLeft = { ggpoEnded() }, onGraceOver = ::leave).also { run = it }.start()
+        // Dreamcast (GGPO) and Wii / GameCube (Dolphin's NetPlay): the core plays the other device itself; only the pause
+        // limit runs here, and Dreamcast's goodbye.
+        if (np.coreOwned) {
+            return GgpoGame(np, host.lifecycleScope, onPeerLeft = { coreSessionEnded() }, onGraceOver = ::leave, goodbye = np.ggpo)
+                .also { run = it }.start()
+        }
         return when (np.linkKind) {
             null -> {
                 val settings = host.settings
@@ -257,24 +267,27 @@ internal class GameNetplay(private val host: GameNetplayHost) {
                 ).also { run = it }.start()
             }
             NetplayLinkKind.NETPACKET -> (run as? NetplayLinkGame)?.let { it.begin(); it.live } ?: false
-            NetplayLinkKind.GBLINK, NetplayLinkKind.N3DSLINK, NetplayLinkKind.NDSLINK, NetplayLinkKind.PSPLINK -> true
+            NetplayLinkKind.GBLINK, NetplayLinkKind.N3DSLINK, NetplayLinkKind.NDSLINK, NetplayLinkKind.PSPLINK,
+            NetplayLinkKind.DOLPHINLINK -> true
         }
     }
 
     /**
-     * A Dreamcast session is over from the other side: its goodbye arrived, or flycast stopped itself once the other
-     * device went silent (the core's shutdown request). The game cannot play on (the core has stopped, and its state is
-     * the session's), so it ends behind a "Netplay ended" dialog, as the handheld quits to the list. True when this
-     * handled the end (false: no Dreamcast session, or it had ended already).
+     * A core-owned session is over from the other side: Dreamcast's goodbye arrived or flycast stopped itself once the
+     * other device went silent, or Dolphin's NetPlay lost the other device (the core's shutdown request, after its last
+     * line, [lastCoreText]). The game cannot play on (its state is the session's), so it ends behind a "Netplay ended"
+     * dialog, as the handheld quits to the list. True when this handled the end (false: no such session, or it had
+     * ended already).
      */
-    fun ggpoEnded(): Boolean {
-        if (session?.ggpo != true || ended || run?.live == false) return false   // not live: this side left (Leave)
+    fun coreSessionEnded(): Boolean {
+        val np = session
+        if (np?.coreOwned != true || ended || run?.live == false) return false   // not live: this side left (Leave)
         ended = true
         run?.detach()
         releaseWifi()
         host.retroView?.frameSpeed = 0
         host.retroView?.audioEnabled = false
-        host.fail(NetplayText.ENDED_DETAIL, NetplayText.ENDED)
+        host.fail(if (np.ggpo) NetplayText.ENDED_DETAIL else NetplayText.dolphinEndDetail(lastCoreText), NetplayText.ENDED)
         return true
     }
 
@@ -440,6 +453,9 @@ internal class GameNetplay(private val host: GameNetplayHost) {
         const val NETPLAY_PILL_MS = 1000L     // netplay: a countdown pill outlives one 250 ms status tick
     }
 }
+
+/** The core asked to end: for a core-owned session ([NetplaySession.coreOwned]) that is the session's end, not a quit. */
+internal fun coreShutdownEndsSession(np: NetplaySession?): Boolean = np?.coreOwned == true
 
 /**
  * A session engine's end, seen by polling whether it is active: true once, at the first inactive poll after an active

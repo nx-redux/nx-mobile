@@ -1,5 +1,6 @@
 package com.nxredux.mobile.runner
 
+import com.nxredux.mobile.cheats.Ps2Patches
 import com.nxredux.mobile.library.NaomiSets
 import com.nxredux.mobile.library.Names
 
@@ -229,19 +230,22 @@ object CoreRegistry {
         biosSubdir = "pcsx2/bios",
         // BIOS: Auto lets the core pick from <system>/pcsx2/bios; Console Settings' BIOS row forces one file at launch.
         // Patches and cheats off until the player turns them on: the core reads the game's .pnach patches from
-        // Cheats/PS2/Patches/ (Tools → Cheats & Patches downloads PCSX2's patches.zip there) and its cheats from Cheats/PS2/
-        // (cores/patches/armsx2/0005), never shipped with the app. Software renderer threads stay hidden: they matter only
+        // Cheats/PS2/Patches/ (Tools → Cheats & Patches downloads PCSX2's patches.zip there), switched per game in the
+        // in-game Patches tab, and its cheats from Cheats/PS2/ (cores/patches/armsx2/0005), never shipped with the app. Software renderer threads stay hidden: they matter only
         // to a renderer the app never picks.
         defaultOptions = mapOf(
             "armsx2_renderer" to "OpenGL", "armsx2_bios" to "auto", "armsx2_upscale" to "2x",
             "armsx2_widescreen_patches" to "disabled", "armsx2_no_interlacing_patches" to "disabled", "armsx2_cheats" to "disabled", "armsx2_sw_threads" to "2",
         ),
-        lockedOptions = setOf("armsx2_renderer", "armsx2_bios", "armsx2_upscale", "armsx2_sw_threads"),
-        vulkan = VulkanSwitch(gles = mapOf("armsx2_renderer" to "OpenGL"), vulkan = mapOf("armsx2_renderer" to "Vulkan"), autoOnMali = true, autoOnXclipse = true),
+        // Widescreen / No-Interlacing: rows of the Patches tab now, never the core's own name-matching (Ps2Patches).
+        lockedOptions = setOf("armsx2_renderer", "armsx2_bios", "armsx2_upscale", "armsx2_sw_threads") + Ps2Patches.RETIRED_OPTIONS,
+        vulkan = VulkanSwitch(gles = mapOf("armsx2_renderer" to "OpenGL"), vulkan = mapOf("armsx2_renderer" to "Vulkan"), autoOnMali = true, autoOnXclipse = true,
+            adrenoAutoWithCustomDriver = true),
         // The PS2's two controller ports, both DualShock2 (cores/patches/armsx2/0006); no multitap. Saves stay on card 1.
         players = 2,
         name = "ARMSX2",
         cheats = false,
+        patches = PatchSource.PS2_CARD,   // cores/patches/armsx2/0012
         rewind = false,
     )
     private val race = CoreDescriptor(
@@ -561,6 +565,7 @@ object CoreRegistry {
         controllerPort0 = CoreDescriptor.WIIMOTE_SIDEWAYS,
         players = 4,
         cheats = true,   // Dolphin's built-in codes plus the player's own .cht (DolphinCheats)
+        patches = PatchSource.DOLPHIN_CHEATS,   // cores/patches/dolphin/0005
         name = "Dolphin",
         rewind = false,   // dolphinGc copies it
     )
@@ -607,7 +612,8 @@ object CoreRegistry {
         // installed titles need none.
         biosSubdir = "Cemu",
         biosFiles = listOf("keys.txt"),
-        players = 1,
+        // The GamePad and up to three Pro Controllers (wiiuPorts).
+        players = 4,
         cheats = false,
         name = "Cemu",
         rewind = false,

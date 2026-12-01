@@ -29,6 +29,13 @@ previously applied patch -- are discarded on a bump; use `distclean-<core>` to r
 Patches go in `patches/<core>.patch`, then `patches/<core>/*.patch` in name order, applied once after each checkout.
 After a patch failure, or after editing a patch or a NOTICE it adds, run `gmake distclean-<core>` before building again.
 
+Every pinned source (cores, melonDS DS's dependencies, the app's submodules and all their submodules) is mirrored as a
+private repo in nx-redux, `nx-emu-<core>` or `nx-emu-dep-<owner>--<repo>`, with a `nx-pins/<sha>` branch per pinned
+commit, so a build never depends on an upstream staying up. After any pin bump, re-run
+`python3 cores/scripts/mirror-sources.py --push` to mirror the new commits; repos that haven't changed are skipped
+quickly. Without `--push` it only fetches into `~/.cache/nx-emu-mirrors` and prints the plan. ARMSX2's prebuilt
+dependencies and Cemu's vcpkg packages are archive downloads, not git, so they are not mirrored.
+
 ## Current pins
 
 | core | repo | commit | kind | build time (M-series Mac, clean) |

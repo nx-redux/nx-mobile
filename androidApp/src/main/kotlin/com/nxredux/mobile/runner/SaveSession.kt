@@ -20,9 +20,10 @@ import com.nxredux.mobile.ui.nx.SlotUi
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.NxLog
 import com.swordfish.libretrodroid.ScreenRect
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -42,6 +43,8 @@ internal interface SaveSessionHost : GameScreenHost {
     val netplay: NetplaySession?
     val speed: SpeedController
     val rumbles: Array<RumbleMotor>
+    /** A slot's state replaced the game's memory: what the frontend writes on top of it goes again. */
+    fun onStateLoaded()
 }
 
 /**
@@ -145,6 +148,8 @@ internal class SaveSession(
     // after the onStop write (the framework parcels it only after onStop returns).
     private var pendingOutState: Bundle? = null
     private val slotJobs = mutableListOf<Job>()   // manual Save/Load in flight (main thread only); Quit joins them
+    // The quit writes: on the main thread as the lifecycle scope's, but never cancelled by the destroy.
+    private val quitScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** onCreate: the slot this screen resumes from ([KEY_RESUME_SLOT] or the launch's), decided before any stop can come. */
     fun startFrom(slot: Int?) {
@@ -390,9 +395,9 @@ internal class SaveSession(
         // While a resume is still loading, the running state is the fresh boot: keep the resume point as is. Without
         // [autoState] (the core asked to end) the running state is not worth resuming: keep it as is too.
         if (ss == null || resumePending || !autoState) {
-            // Not cancellable: the system may destroy the screen during the quit (stopped, low memory), and the battery
+            // [quitScope]: the system may destroy the screen during the quit (stopped, low memory), and the battery
             // save must still be written; only the finish after it is then moot.
-            host.lifecycleScope.launch(NonCancellable) {
+            quitScope.launch {
                 // A manual Save/Load or a Wii HOME write still running reads the core off the main thread: it must end
                 // before the destroy, which waits only for the auto writes.
                 joinSlotJobs(slotJobs)
@@ -405,7 +410,7 @@ internal class SaveSession(
             return
         }
         captureThumbnail { bmp ->
-            host.lifecycleScope.launch(NonCancellable) {   // as above: a destroy mid-quit must not drop the resume point
+            quitScope.launch {   // as above: a destroy mid-quit must not drop the resume point
                 // A manual Save/Load still running must finish before the state is serialized.
                 joinSlotJobs(slotJobs)
                 // true = written, null = skipped (the core can't save states), false = failed.
@@ -572,6 +577,7 @@ internal class SaveSession(
             withContext(Dispatchers.Main) {
                 if (ok) {
                     host.rumbles.forEach { it.forget() }
+                    host.onStateLoaded()
                     lastSlotCache = slot   // the pointer moved: a save or load right after follows it before the refresh lands
                     refreshSlots()
                     menu.closeMenu()

@@ -20,16 +20,20 @@ import java.net.InetSocketAddress
  * handheld's goodbye (nx-redux core_netplay.c): a player who leaves sends [GgpoSession.BYE_MESSAGE] to the other device's
  * [GgpoSession.BYE_PORT] a few times, and a goodbye heard here ends the session now ([onPeerLeft], main thread) rather
  * than at the core's disconnect timeout. A pause (menu open, app in the background) leaves after
- * [GgpoSession.LEAVE_GRACE_MS] ([onGraceOver], main thread): the other game waits for this one meanwhile.
+ * [GgpoSession.LEAVE_GRACE_MS] ([onGraceOver], main thread): the other game waits for this one meanwhile. Without
+ * [goodbye] (Dolphin's NetPlay, whose own connection tells the other side at once) only the pause grace runs.
  */
 internal class GgpoGame(
     private val session: NetplaySession,
     private val scope: CoroutineScope,
     private val onPeerLeft: () -> Unit,
     private val onGraceOver: () -> Unit,
+    private val goodbye: Boolean = true,
 ) : NetplayRun {
     @Volatile override var live = false
         private set
+    /** The goodbye channel is open (never without [goodbye]). */
+    val listening: Boolean get() = listener != null
     private var socket: DatagramSocket? = null
     private var listener: Job? = null
     private var grace: Job? = null
@@ -37,6 +41,7 @@ internal class GgpoGame(
     /** Opens the goodbye channel; the session runs without it (the core's timeout then is the only end) when the port is taken. */
     fun start(): Boolean {
         live = true
+        if (!goodbye) return true
         socket = runCatching {
             DatagramSocket(null).apply {
                 reuseAddress = true
@@ -83,6 +88,7 @@ internal class GgpoGame(
     /** Leave: the other device is told at once (a few datagrams, off the main thread), then the channel closes. */
     override fun leave() {
         if (!live) return
+        if (!goodbye) { detach(); return }
         val s = socket
         detach(closeSocket = false)
         Thread({

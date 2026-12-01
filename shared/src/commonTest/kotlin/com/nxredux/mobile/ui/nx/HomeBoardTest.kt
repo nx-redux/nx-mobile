@@ -17,10 +17,9 @@ class HomeBoardTest {
     @Test fun wideFacePutsToolsAfterPinnedGames() {
         val b = homeBoard(HomeFrame(960f, 344f, false, 960f / 432f), stripLines = 1, tools = 4, games = 6)
         val th = 124.4f
-        assertEquals(HomeToolMode.WIDE, b.mode); assertEquals(Int.MAX_VALUE, b.slots); assertEquals(0, b.more)
+        assertEquals(HomeToolMode.WIDE, b.mode)
         near(28f, b.topY, "topY"); near(308f, b.topH, "topH"); near(285.33f, b.toolW, "toolW"); near(th, b.toolH, "toolH")
         tiles(b, HomeTopKind.CONTINUE).single().rect.let { near(522f, it.w, "continue w"); near(308f, it.h, "continue h: the body") }
-        assertEquals(0, tiles(b, HomeTopKind.TOOL).size); assertEquals(0, tiles(b, HomeTopKind.MORE).size)
         assertEquals(2, b.inlineGames); assertEquals(2, tiles(b, HomeTopKind.GAME).size)
         tiles(b, HomeTopKind.GAME).forEach { near(38f + 522f + 14f, it.rect.x, "game x"); near(348f, it.rect.w, "game w"); near(147f, it.rect.h, "game h") }
         assertEquals(3, b.perRow); near(285.33f, b.pinW, "pinW"); near(124.4f, b.pinH, "pinH"); assertEquals(4, b.rowGames)
@@ -36,7 +35,7 @@ class HomeBoardTest {
     // 6 tools on the wide face: 2 rows of 3 under the 4 row games, matching pinW.
     @Test fun wideToolsFillRowsOfPerRow() {
         val b = homeBoard(HomeFrame(960f, 344f, false, 960f / 432f), 1, tools = 6, games = 6)
-        assertEquals(HomeToolMode.WIDE, b.mode); assertEquals(Int.MAX_VALUE, b.slots); assertEquals(0, b.more)
+        assertEquals(HomeToolMode.WIDE, b.mode)
         near(522f, tiles(b, HomeTopKind.CONTINUE).single().rect.w, "continue w")
         assertEquals(6, b.toolTiles.size)
         val toolsY = b.tilesY + 2 * b.pinH + b.gap + b.gap
@@ -46,17 +45,16 @@ class HomeBoardTest {
         }
         assertEquals(4, b.rowGames)
     }
-    // Many tools wrap cleanly into rows of perRow without "+N" overflow.
+    // Many tools wrap cleanly into rows of perRow, every one shown.
     @Test fun wideManyToolsWrapWithoutMore() {
         val b = homeBoard(HomeFrame(960f, 344f, false, 960f / 432f), 1, tools = 17, games = 6)
-        assertEquals(Int.MAX_VALUE, b.slots); assertEquals(0, b.more)
         assertEquals(17, b.toolTiles.size)
         assertEquals(3, b.top.size)
     }
     // Flip landscape (WIDE): topH = body (212), 2 inline games, 2 row games at 254, 3 tools in 1 row below them.
     @Test fun flipLandscapeIsWide() {
         val b = homeBoard(HomeFrame(840f, 248f, false, 840f / 336f), 1, tools = 3, games = 4)
-        assertEquals(HomeToolMode.WIDE, b.mode); assertEquals(Int.MAX_VALUE, b.slots); near(245.33f, b.toolW, "toolW"); near(86.75f, b.toolH, "toolH")
+        assertEquals(HomeToolMode.WIDE, b.mode); near(245.33f, b.toolW, "toolW"); near(86.75f, b.toolH, "toolH")
         tiles(b, HomeTopKind.CONTINUE).single().rect.let { near(450f, it.w, "continue w"); near(212f, it.h, "continue h") }
         near(212f, b.topH, "topH"); near(28f + 212f + 14f, b.tilesY, "rows under Continue")
         near(b.tilesY + b.pinH + 14f, b.toolTiles.first().y, "tools under row games")
@@ -65,7 +63,7 @@ class HomeBoardTest {
     // SPS3 (800 × 340): Continue and 2 inline games fill body (304), 2 row games at 346, 3 tools below them.
     @Test fun landscapeSplitIsSps3() {
         val b = homeBoard(HomeFrame(800f, 340f, false, 800f / 428f), 1, tools = 3, games = 4)
-        assertEquals(HomeToolMode.SPS3, b.mode); assertEquals(Int.MAX_VALUE, b.slots); near(28f, b.topY, "topY"); near(304f, b.topH, "topH")
+        assertEquals(HomeToolMode.SPS3, b.mode); near(28f, b.topY, "topY"); near(304f, b.topH, "topH")
         near(b.pinW, b.toolW, "toolW"); near(109f, b.toolH, "toolH")
         tiles(b, HomeTopKind.CONTINUE).single().rect.let { near(426f, it.w, "continue w"); near(304f, it.h, "continue h: the body") }
         val toolsY = 346f + 109f + 14f
@@ -108,18 +106,12 @@ class HomeBoardTest {
         near(b.toolTiles[0].y + b.toolH + b.gap, b.toolTiles[2].y, "row 2 below row 1")
         near(b.toolTiles[2].y + b.toolH + b.gap, b.shelfTiles.first().y, "Most played follows tools")
     }
-    // All faces show every tool in its band (slots = Int.MAX_VALUE, more = 0).
-    @Test fun facesShowAllPinnedToolsWithoutMore() {
-        assertEquals(Int.MAX_VALUE, homeBoard(HomeFrame(840f, 248f, false, 840f / 336f), 1, tools = 8, games = 4).slots)
-        assertEquals(Int.MAX_VALUE, homeBoard(HomeFrame(475f, 291f, true), 2, tools = 8, games = 4).slots)
-        assertEquals(Int.MAX_VALUE, homeBoard(HomeFrame(360f, 423f, false), 2, tools = 8, games = 4).slots)
-    }
     // The Fold cover (475 × 291, portrait): Continue fills the top (235), pins start at 295 (2 a row, 201.5 × 106.59),
     // and tools sit below the pins on the same 2-column grid at the same card size.
     @Test fun foldCoverIsColumn() {
         val f = HomeFrame(475f, 291f, true)
         val b = homeBoard(f, 2, tools = 3, games = 4)
-        assertEquals(HomeToolMode.COLUMN, b.mode); assertEquals(Int.MAX_VALUE, b.slots); near(48f, b.topY, "topY"); near(235f, b.topH, "topH")
+        assertEquals(HomeToolMode.COLUMN, b.mode); near(48f, b.topY, "topY"); near(235f, b.topH, "topH")
         near(201.5f, b.toolW, "toolW"); near(106.59f, b.toolH, "toolH")
         near(106.59f, b.pinH, "pinH"); near(1.5f * (94.75f * 3 / 4), b.pinH, "pinH: 1.5 times the 4:3 half shape"); near(295f, b.tilesY, "tilesY")
         val c = tiles(b, HomeTopKind.CONTINUE).single().rect
@@ -137,18 +129,17 @@ class HomeBoardTest {
         assertEquals(HomeToolMode.UNDER, b.mode); near(189.33f, b.topH, "topH"); near(135f, b.toolW, "toolW"); near(101.25f, b.toolH, "toolH")
         val c = tiles(b, HomeTopKind.CONTINUE).single().rect
         near(284f, c.w, "continue w"); near(189.33f, c.h, "continue h")
-        assertEquals(Int.MAX_VALUE, b.slots); assertEquals(0, b.more); assertEquals(5, b.toolTiles.size)
+        assertEquals(5, b.toolTiles.size)
         near(135f, b.pinW, "pinW"); near(101.25f, b.pinH, "pinH")
     }
 
-    // Portrait tools fill rows of 2 under the pinned games (all tools shown, no "+N"), without shrinking Continue.
+    // Portrait tools fill rows of 2 under the pinned games (all tools shown), without shrinking Continue.
     @Test fun portraitToolsFillRowsAfterPinnedGames() {
         val f = HomeFrame(475f, 291f, true)
         for (tools in 1..12) {
             val b = homeBoard(f, 2, tools = tools, games = 4)
             assertEquals(HomeToolMode.COLUMN, b.mode); near(235f, b.topH, "$tools: topH"); near(b.pinH, b.toolH, "$tools: toolH")
             near(106.59f, b.pinH, "$tools: pinH"); near(295f, b.tilesY, "$tools: tilesY")
-            assertEquals(Int.MAX_VALUE, b.slots, "$tools: slots"); assertEquals(0, b.more, "$tools: more")
             assertEquals(tools, b.toolTiles.size, "$tools: tiles")
             val toolsY = b.tilesY + 2 * b.pinH + 12f + 12f
             for ((i, r) in b.toolTiles.withIndex()) {
@@ -173,7 +164,7 @@ class HomeBoardTest {
     // cover's 235 (from 48); pins and tools follow below.
     @Test fun tallPortraitCapsTheTopAtTheFoldCover() {
         val b = homeBoard(HomeFrame(360f, 640f, true), 2, tools = 7, games = 6)
-        assertEquals(HomeToolMode.COLUMN, b.mode); assertEquals(Int.MAX_VALUE, b.slots); assertEquals(0, b.more); near(235f, b.topH, "topH")
+        assertEquals(HomeToolMode.COLUMN, b.mode); near(235f, b.topH, "topH")
         near(144f, b.toolW, "toolW"); near(103.5f, b.toolH, "toolH"); near(103.5f, b.pinH, "pinH"); near(144f, b.pinW, "pinW"); assertEquals(2, b.perRow)
         near(295f, b.tilesY, "tilesY"); near(235f, tiles(b, HomeTopKind.CONTINUE).single().rect.h, "continue h")
         val lastTool = b.toolTiles.last()
@@ -187,7 +178,7 @@ class HomeBoardTest {
     // (628 − 14) / 2 / 1.17 = 262.39: the inline column 0.4 · (628 − 14) = 245.6, Continue 368.4.
     @Test fun largePortraitIsColumn() {
         val b = homeBoard(HomeFrame(704f, 845f, false), 1, tools = 3, games = 4)   // not the portrait type: one strip line
-        assertEquals(HomeToolMode.COLUMN, b.mode); assertEquals(Int.MAX_VALUE, b.slots); near(262.39f, b.topH, "topH"); near(b.pinH, b.toolH, "toolH")
+        assertEquals(HomeToolMode.COLUMN, b.mode); near(262.39f, b.topH, "topH"); near(b.pinH, b.toolH, "toolH")
         val c = tiles(b, HomeTopKind.CONTINUE).single().rect
         near(368.4f, c.w, "continue w"); near(262.39f, c.h, "continue h: the cap")
         assertEquals(2, b.inlineGames); assertEquals(2, b.rowGames); assertEquals(3, b.toolTiles.size)
@@ -274,7 +265,7 @@ class HomeBoardTest {
     // A narrow landscape split (400 × 304, SPS3): Continue and the 2 inline games across the page, the third game a row game, tools below it.
     @Test fun narrowLandscapeKeepsContinueAndTheGamesOverTheBands() {
         val b = homeBoard(HomeFrame(400f, 304f, false, 400f / 392f), 1, tools = 3, games = 3)
-        assertEquals(HomeToolMode.SPS3, b.mode); assertEquals(2, b.inlineGames); assertEquals(1, b.rowGames); assertEquals(Int.MAX_VALUE, b.slots)
+        assertEquals(HomeToolMode.SPS3, b.mode); assertEquals(2, b.inlineGames); assertEquals(1, b.rowGames)
         b.top.forEach { assertTrue(it.rect.w > 0f && it.rect.h > 0f, "${it.kind} ${it.rect}") }
         val c = tiles(b, HomeTopKind.CONTINUE).single().rect
         val games = tiles(b, HomeTopKind.GAME).map { it.rect }

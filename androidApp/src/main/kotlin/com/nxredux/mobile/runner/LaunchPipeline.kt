@@ -10,6 +10,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.nxredux.mobile.BuildConfig
 import com.nxredux.mobile.DsDownloadPlayFiles
 import com.nxredux.mobile.N3dsDownloadPlayFiles
@@ -19,6 +20,9 @@ import com.nxredux.mobile.lowLatencyWifiLock
 import com.nxredux.mobile.cheats.CheatFolders
 import com.nxredux.mobile.cheats.CheatSet
 import com.nxredux.mobile.cheats.DolphinCheats
+import com.nxredux.mobile.cheats.DolphinPatches
+import com.nxredux.mobile.cheats.Ps2PatchSet
+import com.nxredux.mobile.cheats.Ps2Patches
 import com.nxredux.mobile.gametime.GameTimeRecorder
 import com.nxredux.mobile.gametime.GameTimeService
 import com.nxredux.mobile.layout.ScreenClass
@@ -114,6 +118,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
@@ -165,6 +170,7 @@ internal interface LaunchHost : GameScreenHost {
     var canRewind: Boolean
     var canSaveStates: Boolean
     var padMap: PadMap
+    var buttonMap: ButtonMap
     var segaPad: SegaPad?
     var segaHeader: SegaPad?
     var launchedSegaSetting: String?
@@ -177,6 +183,8 @@ internal interface LaunchHost : GameScreenHost {
     var launchedOnVulkan: Boolean
     /** The custom GPU driver this launch loads; null: the system driver, or not on Vulkan. */
     var launchedDriver: GpuDriver?
+    /** Auto is Vulkan for this launch's custom driver alone ([GraphicsApiOptions.autoForDriver]): its failure goes to OpenGL ES. */
+    var launchedAutoForDriver: Boolean
     var launchEnv: Map<String, String?>
     var graphicsForcedOptions: Set<String>
     var frontendValues: Map<String, String>
@@ -197,6 +205,9 @@ internal interface LaunchHost : GameScreenHost {
     var dolphinPlayerCheats: CheatSet?
     var dolphinSavedCheats: List<String>
     var dolphinBuiltInPath: String?
+    var patchesSupported: Boolean
+    var patchSet: Ps2PatchSet
+    var patchListPath: String?
 
     /** The game's view exists: from here the saves, the quit and every controller act on it. */
     fun onViewCreated(view: GLRetroView)
@@ -240,6 +251,9 @@ internal interface LaunchHost : GameScreenHost {
     fun publishNds3d(model: InGameMenuModel)
     fun publishCheats()
     fun applyCheats(view: GLRetroView)
+    fun applyPatches(view: GLRetroView)
+    fun applyPatch(view: GLRetroView, name: String, on: Boolean)
+    suspend fun refreshPatchList()
     suspend fun readDolphinBuiltIn(): String?
     suspend fun refreshDolphinCheats()
     fun prepareAchievements(tag: String, romFileName: String, content: ContentRef, inner: File?)
@@ -266,6 +280,10 @@ internal class LaunchPipeline(private val host: LaunchHost) {
      * route from launch, a DS or 3DS game on the automatic route only while its wireless is on ([dsWirelessChanged]).
      */
     private var broadcasts: WifiManager.MulticastLock? = null
+    /** A Wii U game's local online (the server, or the device it plays on), for the session. */
+    private var wiiuOnline: WiiuLocalOnline? = null
+    /** Set by onDestroy: a Wii U election that ends after it stops at once. */
+    private var destroyed = false
     /** Held while a DS, 3DS or PSP game is in a room outside a session ([dsRoomChanged]; a session's is [GameNetplay]'s). */
     private var dsWifi: WifiManager.WifiLock? = null
     /**
@@ -614,6 +632,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // A core that ignores codes still takes RAM patches (ramCheats).
             val cheatsOk = descriptor?.let { it.cheats || it.ramCheats } ?: true
             cheatsSupported = np == null && cheatsOk   // netplay: cheats would desync the other device
+            patchesSupported = np == null && descriptor?.patches != null
             // A SAF document URI, or a file ref with All files access: opened only through [refs], never Uri.parse.
             val content = ContentRef(activity.intent.getStringExtra(EXTRA_CONTENT_URI) ?: return refuse("No content given"))
             val romFileName = activity.intent.getStringExtra(EXTRA_FILE_NAME)
@@ -662,7 +681,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 DeviceTraits.gpu = AndroidDeviceInfo.gpu()
             }
             val store = CoreConfigStore(File(dataRoot, paths.consoleConfig), File(dataRoot, paths.gameConfig)).also { configStore = it }
-            val resolved = withContext(Dispatchers.IO) {
+            val (resolved, storedMap) = withContext(Dispatchers.IO) {
                 // fceumm's turbo default (Player 1): a cfg saved before it holds the old None as if picked ([FceummTurbo])
                 if (coreId == "fceumm") store.migrateFceummTurbo(fceummTurboSince())
                 val (console, perGame) = store.read()
@@ -673,7 +692,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                         chosen = console?.values?.get(GpuDriverOptions.KEY), appWide = settings.gpuDriver)
                     n3dsDownloadPlayConfigs(rowDefaults, console, perGame)
                 }
-                CoreConfig.resolve(descriptorDefaults, consoleFile, gameFile, forcedOptions, hiddenValues)
+                // The mapping reads both files: a game file without its own lines keeps the console's.
+                CoreConfig.resolve(descriptorDefaults, consoleFile, gameFile, forcedOptions, hiddenValues) to ButtonMap.fromFiles(perGame, console, tag)
             }
             configSource = resolved.source
             lockedOptions = resolved.locked
@@ -681,6 +701,13 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             ndsRenderMode = resolved.values[NdsRenderer.RENDER_MODE]
             input.n3dsCoreValues(resolved.values)
             val savedCheats = CheatSet.savedFrom(resolved.values, resolved.source)
+            if (descriptor?.patches == PatchSource.PS2_CARD && patchesSupported) {
+                // The retired Widescreen / No-Interlacing options' stored values: the resolve drops locked keys.
+                val raw = withContext(Dispatchers.IO) { store.read() }.let { (console, perGame) -> Ps2Patches.layered(console?.values, perGame?.values) }
+                patchSet = Ps2PatchSet.start(Ps2Patches.initialEnabled(Ps2Patches.savedFrom(resolved.values, resolved.source), raw))
+            } else if (patchesSupported) {
+                patchSet = Ps2PatchSet.dolphin(Ps2Patches.savedFrom(resolved.values, resolved.source))
+            }
             val dolphinContent = CompletableDeferred<String>()
             // Off the critical path: the menu shows the set once it lands, the first-frame apply waits for it.
             val loadCheats = { lifecycleScope.launch {
@@ -730,6 +757,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             canSaveStates = descriptor?.saveStates != false && !SystemRows.isRow(content.value)
             speed.setSession(netplay = np != null)   // first: the touch buttons [ShortcutsMicController.launch] builds follow the session
             shortcuts.launch(microphone = descriptor?.microphone == true, netplay = np != null, tag, Shortcuts.fromConfig(resolved.values), saveStates = canSaveStates)
+            buttonMap = storedMap
             val netplayPad = if (np != null) NetplayPads.forSession(tag, descriptor?.id, sessionPad) else null
             renderer.shaderValues = ShaderOptions.fromConfig(resolved.values)
             renderer.presetNames = withContext(Dispatchers.IO) { Shaders.presets(shaderRoots) }
@@ -783,7 +811,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // itself while the console's Local Wireless option is on ([N3dsOptions.LOCAL_WIRELESS]); the link's variables
             // go either way, so the option can be switched in the game.
             val isPsp = coreId == "ppsspp"
-            if (coreId == "azahar" || coreId == "melondsds" || isPsp) playerName = PlayerName.resolve(settings.playerName, AndroidDeviceInfo.deviceName(activity))
+            if (coreId == "azahar" || coreId == "melondsds" || isPsp || coreId == "cemu") playerName = PlayerName.resolve(settings.playerName, AndroidDeviceInfo.deviceName(activity))
             val n3dsRoomName = if (coreId != "azahar" && coreId != "melondsds") null else NetplayLinkOptions.n3dsRoomName(playerName, kotlin.random.Random.nextInt(10000))
             dsLinkCore = coreId.takeIf { n3dsRoomName != null }
             dsLocalWireless = n3dsRoomName != null &&
@@ -840,6 +868,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     NetplayLinkOptions.forSession(np, mode)
                 }
                 NetplayLinkKind.PSPLINK -> emptyMap()   // pspOptions
+                NetplayLinkKind.DOLPHINLINK -> NetplayLinkOptions.forSession(np, null)
             }) + pspOptions
             val frontend = FrontendSettings.parse(frontendValues)
             return LaunchConfig(
@@ -870,6 +899,16 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // Bios/<TAG>/ lands in the core's BIOS folder: the system dir, or a subfolder of it (flycast's <system>/dc/).
             val biosDir = BiosFolders.subdir(cfg.tag).let { if (it.isEmpty()) systemDir else File(systemDir, it) }
             withContext(Dispatchers.IO) { BiosImport.sync(host.activity, cfg.home, BiosFolders.forTag(cfg.tag), biosDir, biosNames) }
+            if (cfg.descriptor?.id == "cemu") {
+                withContext(Dispatchers.IO) { GraphicPacksImport.sync(File(biosDir, "customGraphicPacks")) }
+                // Before the core starts: the file Cemu reads, and the watch for the game going online.
+                // Not cancellable as a whole: an inner withContext that changes dispatcher drops its result on a
+                // cancellation, so a back-out mid-prepare would lose the watcher it started.
+                withContext(NonCancellable) {
+                    val online = withContext(Dispatchers.IO) { WiiuLocalOnline.prepare(host.activity, biosDir, WiiuOptions.localOnline(frontendValues)) }
+                    if (destroyed) online?.stop() else wiiuOnline = online
+                }
+            }
             // An archive is unpacked into the cache first; the core gets the inner file by real path, and everything keyed by
             // romFileName (config, cheats, thumbnails; saves and states unless Use extracted file name is on) keeps the archive
             // name, as on the Brick; unless the tag's core loads the archive as is (fbneo's romsets and flycast's known sets:
@@ -1052,6 +1091,14 @@ internal class LaunchPipeline(private val host: LaunchHost) {
     }
 
     /**
+     * The saved rows, whose widescreen ones start a Wii game 16:9: the game reads its shape only at boot. Dolphin's
+     * default-on patches are not known before its list, which comes after the boot.
+     */
+    private fun wiiSavedRows(): DolphinPatches.SavedRows =
+        if (!host.patchesSupported) DolphinPatches.SavedRows()
+        else DolphinPatches.SavedRows(Ps2Patches.savedFrom(host.storedValues, host.configSource), CheatSet.savedFrom(host.storedValues, host.configSource))
+
+    /**
      * A Dreamcast session copy's system folder, `<copy>/system/`, whose `dc/` already holds the host's console settings
      * (the sink put them there): this device's arcade BIOS sets and, unless the session boots the HLE BIOS ([hle]), its
      * Dreamcast BIOS are copied in from [biosDir] (flycast's `dc/` in the real system folder), as the handheld does.
@@ -1095,8 +1142,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     val gamePath = activity.intent.getStringExtra(EXTRA_GAME_PATH)
                     // No library path, no crash record to keep: such a launch stays on the system driver.
                     val driversAvailable = gamePath != null && AndroidGpuDrivers.unavailableReason(Build.VERSION.SDK_INT) == null
-                    // A core whose Auto wants Vulkan on Mali only with a custom driver (Dolphin) asks which one the game would load.
-                    val customDriver = driversAvailable && cfg.descriptor?.vulkan?.maliNeedsCustomDriver == true &&
+                    // A core whose Auto follows a custom driver (Dolphin on Mali, PS2 on Adreno) asks which one the game would load.
+                    val customDriver = driversAvailable && cfg.descriptor?.vulkan?.customDriverDecidesAuto == true &&
                         GpuDriverChoice.resolve(
                             frontendValues[GpuDriverOptions.KEY], settings.gpuDriver,
                             AndroidGpuDrivers(AndroidGpuDrivers.root(activity.filesDir), Build.VERSION.SDK_INT).installed().mapTo(HashSet()) { it.id },
@@ -1112,7 +1159,11 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     // The driver's frames go through a swapchain on an image reader: what its preflight found it can do.
                     var driverReader = false
                     // A Vulkan-only core's recorded failure is ignored: it has no OpenGL ES to go to.
-                    val coreFailedOnSystem = GraphicsApiOptions.recordedFailure(cfg.descriptor?.vulkan, cfg.descriptor?.id in settings.vulkanFailedCores)
+                    // Auto chose Vulkan for the custom driver alone: without that driver, OpenGL ES, never the system Vulkan driver.
+                    val autoForDriver = customDriver &&
+                        GraphicsApiOptions.autoForDriver(frontendValues[GraphicsApiOptions.KEY], cfg.descriptor.vulkan, AndroidDeviceInfo.gpu(), customDriver = true)
+                    val coreFailedOnSystem = GraphicsApiOptions.recordedFailure(cfg.descriptor?.vulkan, cfg.descriptor?.id in settings.vulkanFailedCores) ||
+                        autoForDriver
                     var launch = GpuDriverChoice.launch(
                         apiValue, frontendValues[GpuDriverOptions.KEY], settings.gpuDriver, drivers.mapTo(HashSet()) { it.id },
                         GpuDriverCrash.crashed(settings.gpuDriverCrashes, gamePath.orEmpty()), available = driversAvailable,
@@ -1146,6 +1197,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                         preflightNotice = after.notice
                     }
                     launchedOnVulkan = graphics.preferVulkan
+                    launchedAutoForDriver = autoForDriver
                     launchedDriver = driver
                     val launchGpu = if (graphics.preferVulkan) AndroidDeviceInfo.gpu() else null
                     // Overwritten by every launch: a crash's notice then speaks of the game that ended.
@@ -1158,6 +1210,12 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     // netplay link: the link options are this launch's too (a session's port, mode and peer; a solo mGBA's cable): never saved.
                     graphicsForcedOptions = graphics.forcedOptions.keys + cfg.linkOptions.keys + prepared.hleOptions.keys +
                         DownloadPlayScreen.unsavedOptions(cfg.dsMenu, cfg.n3dsDownloadPlay)
+                    // The core's card folder is named after the file it opens (/rom/<name>); Dolphin's list sits beside its built-in cheats.
+                    if (patchesSupported) patchListPath = when (cfg.descriptor?.patches) {
+                        PatchSource.DOLPHIN_CHEATS ->
+                            DolphinPatches.listPath(host.activity.filesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.dolphinContent.await()))
+                        else -> Ps2Patches.listPath(prepared.savesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.romFileName), prepared.inner?.name)
+                    }
                     GLRetroViewData(host.activity).apply {
                         coreFilePath = cfg.coreFile
                         systemDirectory = prepared.systemDir.absolutePath
@@ -1171,7 +1229,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                             NxLog.i(TAG_LOG, "N64 hi-res VRAM limit: $limit MB (device ${total / (1024 * 1024)} MB)")
                             mapOf(N64HiresPack.VRAM_KEY to limit)
                         } else emptyMap()
-                        val forced = cfg.netplayPad?.options.orEmpty() + cfg.linkOptions + wii.screenOption() + nds3dLaunch + res3dAlso + ps2BiosOption + n64Vram + prepared.hleOptions + graphics.forcedOptions +
+                        val forced = cfg.netplayPad?.options.orEmpty() + cfg.linkOptions + wii.screenOption(wiiSavedRows()) + nds3dLaunch + res3dAlso + ps2BiosOption + n64Vram + prepared.hleOptions + graphics.forcedOptions +
                             (if (cfg.dsMenu) DsMenu.FORCED_OPTIONS else emptyMap()) +
                             (if (cfg.n3dsDownloadPlay) N3dsDownloadPlay.FORCED_OPTIONS else emptyMap())
                         variables = withForced(cfg.options, forced).toTypedArray()
@@ -1193,8 +1251,9 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                         videoViews = gameCoreId in VIDEO_VIEW_CORES
                         // gpsp: never unload the core between games, so its recompiler cache stays mapped near it.
                         keepCoreLoaded = cfg.descriptor?.keepLoaded == true
-                        // 3DS: the console's profile name is the player's (Settings → System → Player name).
-                        if (gameCoreId == "azahar" || gameCoreId == "melondsds" || gameCoreId == "ppsspp") username = playerName
+                        // 3DS, DS, PSP and Wii U: the console's profile name is the player's (Settings → System → Player name);
+                        // Cemu gives it to the account the game runs as, and its Mii
+                        if (gameCoreId == "azahar" || gameCoreId == "melondsds" || gameCoreId == "ppsspp" || gameCoreId == "cemu") username = playerName
                         shader = renderer.shaderFor(cfg.frontend)
                         saveRAMState = prepared.sram
                         rtcState = prepared.rtc   // the clock file, applied after the battery save
@@ -1203,7 +1262,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                         // its unused ports set to none, which completes its device setup (the VMU in slot 1). Player 2+
                         // ports get the same device, as does a forced genesis_plus_gx Controller Type.
                         cfg.descriptor?.let { controllerPorts = it.controllerPortsFor(cfg.players) }
-                        if (cfg.descriptor?.id == WiiDolphinController.DOLPHIN_ID) controllerPorts = wii.launchPorts(cfg.players)
+                        if (cfg.descriptor?.id == WiiDolphinController.DOLPHIN_ID || cfg.descriptor?.id == "cemu") controllerPorts = wii.launchPorts(cfg.players)
                         if (cfg.descriptor?.id == SegaPadType.GPGX) SegaPadType.gpgxPorts(launchSega, cfg.players)?.let { controllerPorts = it }
                         if (cfg.descriptor?.id == SegaPadType.PICODRIVE && launchSega != null) controllerPorts = SegaPadType.picodrivePorts(launchSega, launchSegaPad, cfg.players)
                         cfg.netplayPad?.ports?.takeIf { it.isNotEmpty() }?.let { controllerPorts = controllerPorts + it }   // netplay: the pak's ports 0-1
@@ -1388,9 +1447,9 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // without a resume state, since the game has stopped itself by then. The resume point is HOME's ([WiiDolphinController.pressHome]).
             lifecycleScope.launch {
                 view.getShutdownRequests().first()
-                // A Dreamcast session's core stops itself when the other device is gone: the session is over. After this
-                // side's Leave the quit is under way already.
-                if (cfg.np?.ggpo == true) { gameNetplay.ggpoEnded(); return@launch }
+                // A Dreamcast or Wii / GameCube session's core stops itself when the other device is gone: the session is
+                // over (a Wii game's own Wii Menu included). After this side's Leave the quit is under way already.
+                if (coreShutdownEndsSession(cfg.np)) { gameNetplay.coreSessionEnded(); return@launch }
                 wii.endedByCore = true   // before the drop suspends: no slot 9 may queue behind it
                 // Left without HOME this session (a game's own "Wii Menu", a channel launch): the resume point on disk is an
                 // older session's, behind the game's own save on the NAND. Dropped, so the next launch boots fresh.
@@ -1528,12 +1587,27 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 activity.sendBroadcast(Intent(LaunchRecords.action(activity)).setPackage(activity.packageName))   // the menu records it
             }
             if (cfg.np != null && !gameNetplay.onFirstFrame(cfg.np, cfg.descriptor?.name ?: cfg.coreId)) return
+            // Patches before the resume: they only set the core's enabled list, which a state load keeps, and a
+            // widescreen group's aspect is then in place before the cover lifts.
+            if (patchesSupported) applyPatches(view)
             saves.resumeAtFirstFrame(view, dataRoot, paths)
             dropResumeCover(view)
             // Cheats sit on top of the resumed state, as minarch applies them after load.
             cheatsLoad?.join()
             refreshDolphinCheats()
             if (cheatSet.hasEnabled()) applyCheats(view)
+            if (patchesSupported) {
+                // The core lists the patches once the game's own code starts (seconds after a cold boot's BIOS, minutes
+                // on a slow disc) and lists them again for another disc; the second-screen panel shows the tab all along.
+                lifecycleScope.launch {
+                    host.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        while (true) {
+                            refreshPatchList()
+                            delay(Ps2Patches.pollDelayMs(listed = patchSet.groups != null))
+                        }
+                    }
+                }
+            }
             achievements?.startSession()
         }
     }
@@ -1584,13 +1658,16 @@ internal class LaunchPipeline(private val host: LaunchHost) {
     }
 
     /**
-     * The resume is done (or failed): the cover fades once [ResumeCover.SETTLE_FRAMES] of the game's frames are drawn,
-     * so its own frame is on screen under it (the surface shows a drawn frame a frame or two later).
+     * The resume is done (or failed): the cover fades once [ResumeCover.SETTLE_FRAMES] of the game's frames in a row
+     * keep the picture's shape ([CoverSettle]), so its own frame is on screen under it (the surface shows a drawn frame a
+     * frame or two later).
      */
     private fun dropResumeCover(view: GLRetroView) {
         val cover = resumeCover ?: return
         host.lifecycleScope.launch {
-            view.getGLRetroEvents().filter { it is GLRetroView.GLRetroEvents.FrameRendered }.take(ResumeCover.SETTLE_FRAMES).collect {}
+            val settle = CoverSettle(ResumeCover.SETTLE_FRAMES, ResumeCover.SETTLE_MAX_FRAMES)
+            view.getGLRetroEvents().filter { it is GLRetroView.GLRetroEvents.FrameRendered }
+                .first { settle.frame(view.getGameGeometry().toList()) }
             cover.fadeOut()
             if (resumeCover === cover) resumeCover = null
         }
@@ -1625,9 +1702,14 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     val driver = host.launchedDriver
                     val switch = CoreRegistry.forId(host.gameCoreId)?.vulkan
                     val next = GpuDriverChoice.afterStartFailure(
-                        host.launchedOnVulkan, driver?.id, GraphicsApiOptions.recordedFailure(switch, host.gameCoreId in host.settings.vulkanFailedCores),
+                        host.launchedOnVulkan, driver?.id,
+                        GraphicsApiOptions.recordedFailure(switch, host.gameCoreId in host.settings.vulkanFailedCores) || host.launchedAutoForDriver,
                         netplaySession, vulkanOnly = switch?.vulkanOnly == true,
                     )
+                    val gamePath = host.activity.intent.getStringExtra(EXTRA_GAME_PATH)
+                    if (gamePath != null && driver != null && GpuDriverChoice.blamesDriver(next, driver.id, vulkanOnly = switch?.vulkanOnly == true)) {
+                        host.settings.gpuDriverCrashes = GpuDriverCrash.record(host.settings.gpuDriverCrashes, gamePath, driver.id)
+                    }
                     when (next) {
                         GpuDriverChoice.Next.SYSTEM_DRIVER -> host.relaunchOnSystemDriver()
                         GpuDriverChoice.Next.GLES_NO_RECORD ->
@@ -1649,6 +1731,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
 
     /** onDestroy: the RomCache holds this game took go, and one taken later (an unpack or copy that outlived the screen) at once. */
     fun onDestroy() {
+        destroyed = true
+        wiiuOnline?.let { o -> wiiuOnline = null; Thread { o.stop() }.start() }
         resumeCover?.remove()   // a quit before the resumed frame: nothing of it stays on either display
         resumeCover = null
         unwatchWifi()

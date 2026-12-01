@@ -23,6 +23,7 @@ internal class WiiuMotionController(private val host: WiiDolphinHost, private va
         if (!WiiuOptions.appliesTo(tag)) return
         val on = WiiuOptions.motionOn(host.frontendValues[WiiuOptions.MOTION], motion.sensors().hasSensors)
         motionOn = on
+        motion.captureRotation()
         NxLog.i(TAG_LOG, "Wii U motion $on")
         host.publishMenuFrontend()   // a menu opened during the launch: its Motion Controls row, left out until now
     }
@@ -52,6 +53,11 @@ internal class WiiuMotionController(private val host: WiiDolphinHost, private va
             host.applyOptions(WiiuOptions.motionOption(on).map { (k, v) -> Variable(k, v) })
             motion.sync(motionFeed())
         }
+    }
+
+    /** The GamePad's level is taken in the display's frame: a new rotation takes the phone's hold as upright again. */
+    fun onConfigurationChanged() {
+        if (motionOn != null) motion.onRotationChanged()
     }
 
     /** What the phone's sensors feed for this game: the GamePad while Motion Controls is on. */

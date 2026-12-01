@@ -1163,7 +1163,7 @@ internal class FrontendRenderer(
             return if (glass != null) DualScreen.wiiuScreenIn(glass, main) else DualScreen.wiiuScreen(w, h, main)
         }
         if (host.dualMode == DualMode.PANEL_UP) return DualScreen.wiiuScreen(w, h, settings.big)
-        val layout = WiiuOptions.layoutShown(host.frontendValues, host.isLandscape(), ndsControllerMode())
+        val layout = WiiuOptions.layoutShown(host.frontendValues, host.isLandscape(), ndsControllerMode(), activity.windowShape().wide)
         val regions = WiiuLayout.regions(space, layout, settings, NDS_INSET_MARGIN_DP * resources.displayMetrics.density)
         ndsFilled = regions.isNotEmpty()
         if (room != PadRoom.HIDDEN_BAND || regions.isEmpty()) return regions

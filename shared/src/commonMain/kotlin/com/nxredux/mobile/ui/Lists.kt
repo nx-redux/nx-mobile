@@ -95,8 +95,6 @@ sealed interface MainRow {
     }
     /** Home: a pinned tool. */
     data class PinnedTool(val row: ToolRow) : MainRow
-    /** Home's "+N" square: [count] pinned tools that don't fit the top section; A opens the Tools tab. */
-    data class MoreTools(val count: Int) : MainRow
     /** Home, fresh install: "Pick a game" (opens Consoles). */
     data object PickAGame : MainRow
 }

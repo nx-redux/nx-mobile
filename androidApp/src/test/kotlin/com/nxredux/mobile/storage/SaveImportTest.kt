@@ -21,7 +21,7 @@ class SaveImportTest {
     private val t0 = 1_700_000_000_000L
 
     private fun file(root: File, path: String, text: String, mtime: Long = t0) =
-        File(root, path).apply { parentFile.mkdirs(); writeText(text); setLastModified(mtime) }
+        File(root, path).apply { parentFile!!.mkdirs(); writeText(text); setLastModified(mtime) }
 
     private fun zipOf(vararg entries: Triple<String, String, Long>): ByteArray {
         val out = ByteArrayOutputStream()
@@ -422,7 +422,7 @@ class SaveImportTest {
     private val states = ".userdata/shared/MGBA-mgba"
 
     private fun bytes(root: File, path: String, data: ByteArray, mtime: Long = t0) =
-        File(root, path).apply { parentFile.mkdirs(); writeBytes(data); setLastModified(mtime) }
+        File(root, path).apply { parentFile!!.mkdirs(); writeBytes(data); setLastModified(mtime) }
 
     private fun importRa(src: File, sd: File, naming: SaveNaming = ra) =
         SaveImporter(sd, now = { t0 }, naming = naming, matcher = SaveMatcher(library)).run(DirImportFiles(src))

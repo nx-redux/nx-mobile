@@ -170,7 +170,7 @@ class SyncCommandsTest {
             val a = SyncCommands.romArgs("/b", run, "10.0.0.2", "/sd/Roms", emptyMap(), null, "/c/ex.txt")
             assertEquals(listOf("rsync://10.0.0.2:18730/roms/${(run.from as RomEnd.Peer).path}/", "/sd/Roms/$gba/.retroachievements/"), a.takeLast(2))
             assertTrue("--ignore-existing" in a && "--ignore-missing-args" in a && "--update" in a)
-            val gone = listOf("rsync: [sender] change_dir \"/${(run.from as RomEnd.Peer).path}\" (in roms) failed: No such file or directory (2)",
+            val gone = listOf("rsync: [sender] change_dir \"/${run.from.path}\" (in roms) failed: No such file or directory (2)",
                 "rsync error: some files/attrs were not transferred (see previous errors) (code 23) at main.c(1338) [sender=3.4.1]")
             assertEquals(0, SyncCommands.romResult(run, 23, gone))
         }

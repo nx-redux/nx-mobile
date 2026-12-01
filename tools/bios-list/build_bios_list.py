@@ -74,6 +74,13 @@ BOOT_CHANGE = {"gb_bios.bin", "gbc_bios.bin", "sgb_bios.bin", "sgb_boot.bin", "b
 DB_FOLDERS = [("armsx2", "PS2", "bios/Sony/PlayStation 2/", 4194304, "bin", (".variants/", "DVD Firmware/"))]
 
 
+# Console system files no profile lists with checksums, matched by name alone (no size, no md5): Import BIOS files them
+# under Bios/<console>/ as not verified. The Wii U's shared fonts (title 0005001b-10042400), dumped from the player's
+# console; Cemu takes them into its MLC at a title start (cores/patches/cemu/0006). Not its Mii resources (FFLRes*.dat):
+# with them games draw the player's Mii as a red square.
+NAMED_ONLY = [(name, "WIIU") for name in ("CafeStd.ttf", "CafeCn.ttf", "CafeKr.ttf", "CafeTw.ttf")]
+
+
 ARCHIVES = ("zip", "7z")
 
 
@@ -183,6 +190,8 @@ def build(root, cores=None):
             row = rows.setdefault((v["name"], console), Row(v["name"], console))
             row.md5s.add(v["md5"].lower())
             row.sizes.add(size)
+    for name, console in NAMED_ONLY:
+        rows.setdefault((name, console), Row(name, console))
     return sorted(rows.values(), key=lambda r: (r.console, r.name.lower()))
 
 

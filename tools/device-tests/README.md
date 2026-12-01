@@ -106,3 +106,6 @@ Not verified: a full sync (no peer was set up), and the Done/Error screens (A go
 - `$LOGS_PATH/GBA.txt` and `sync.txt` are rewritten by every launch, and `nextui.txt` by every nextui restart.
 - With RetroAchievements on, minarch logs in and loads the game on RA (Flappy Bird is a homebrew RA entry).
 - Launching through `/tmp/next` skips nextui's `gametimectl start`, so no play time is recorded for test games.
+- `wiiu_local_online.sh`: Wii U Local Online on two phones (`HOST=serial JOINER=serial`, `MODE`, `SKIP_JOINER=1`):
+  Mario Kart 8 on both, each driven into an online mode by the colour of the title and menu screens
+  (`wiiu_pixel.py`), then screenshots and both Cemu logs. Local Online on in both phones' Wii U settings.

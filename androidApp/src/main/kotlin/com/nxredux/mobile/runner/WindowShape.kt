@@ -5,6 +5,7 @@ import android.graphics.Point
 import android.os.Build
 import android.view.WindowInsets
 import com.nxredux.mobile.layout.ScreenClass
+import com.nxredux.mobile.layout.isWideWindow
 import com.nxredux.mobile.layout.portraitSplit
 import com.nxredux.mobile.layout.screenClass
 import kotlin.math.min
@@ -25,6 +26,8 @@ internal data class WindowShape(
     val smallestWidthDp: Int get() = (min(widthPx, heightPx) / density).toInt()
 
     val screenClass: ScreenClass get() = screenClass(widthPx, heightPx, smallestWidthDp)
+
+    val wide: Boolean get() = isWideWindow(widthPx, heightPx)
 
     /**
      * The portrait pad band's height for this window, px: the main menu's rule on the window's height under the top

@@ -44,7 +44,7 @@ object DiscImages {
                     track = DataTrack(file ?: return null, 0, size, offset)
                 }
                 track != null && words.size >= 3 && words[0].equals("INDEX", true) && words[1] == "01" ->
-                    return msf(words[2])?.let { track!!.copy(start = it * track!!.sectorSize) } ?: track
+                    return msf(words[2])?.let { track.copy(start = it * track.sectorSize) } ?: track
                 track != null && words.isNotEmpty() && words[0].equals("TRACK", true) -> return track   // no INDEX 01: from its file's start
             }
         }

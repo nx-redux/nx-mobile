@@ -23,10 +23,17 @@ class LayoutTipTest {
     @Test fun namesTheLayoutChordAndTheSwap() {
         assertTrue(LayoutTip.TEXT.startsWith("SELECT + Left / Right"))
         assertTrue("L3 or SELECT + L swaps" in LayoutTip.TEXT)
+        assertTrue("Multiplayer → Local Wireless" in LayoutTip.TEXT)
+    }
+
+    @Test fun thePspTipNamesOnlyItsLocalWireless() {
+        assertEquals("Play with nearby devices: Game Settings → Multiplayer → Local Wireless", LayoutTip.PSP_TEXT)
     }
 
     @Test fun theWiiuTipNamesItsChordsWithoutL3() {
-        assertEquals("SELECT + Left / Right changes the screen layout\nSELECT + L swaps the screens", LayoutTip.WIIU_TEXT)
+        assertTrue(LayoutTip.WIIU_TEXT.startsWith("SELECT + Left / Right changes the screen layout\nSELECT + L swaps the screens\n"))
+        assertTrue("Multiplayer → Local Online" in LayoutTip.WIIU_TEXT)
+        assertFalse("L3" in LayoutTip.WIIU_TEXT)
         assertEquals(LayoutTip.WIIU_TEXT, LayoutTip.text(wiiu = true))
         assertEquals(LayoutTip.TEXT, LayoutTip.text(wiiu = false))
     }

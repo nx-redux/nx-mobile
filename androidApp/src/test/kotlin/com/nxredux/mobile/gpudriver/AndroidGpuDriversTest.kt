@@ -130,7 +130,7 @@ class AndroidGpuDriversTest {
         val r = drivers.install {
             if (++opened == 2) {   // the unpack pass: the work folder exists
                 otherThread = thread { otherResult = other.install { ByteArrayInputStream(otherZip) } }
-                otherThread!!.join(300)
+                otherThread.join(300)
                 tmpSurvived = root.listFiles()!!.any { it.name.endsWith(".tmp") }
             }
             ByteArrayInputStream(bytes)

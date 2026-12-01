@@ -50,7 +50,7 @@ class SyncSavesRsyncTest {
     }
 
     private fun write(root: File, path: String, text: String, time: Long) =
-        File(root, path).apply { parentFile.mkdirs(); writeText(text); setLastModified(time) }
+        File(root, path).apply { parentFile!!.mkdirs(); writeText(text); setLastModified(time) }
 
     /** One sync's saves part as the controller and AndroidDeviceSync run it: the receive rsync's output and the fold. */
     private class Run(val received: String, val fold: FoldPlan)
@@ -60,8 +60,8 @@ class SyncSavesRsyncTest {
         val mine = files.listSaves()
         assertTrue(files.stage(plan.send(mine), plan.seeds(mine)))
         try {
-            exec(SyncCommands.clientArgs(s.bin, SyncStep.SEND_SAVES, "127.0.0.1", phoneSaves.parent, send.path), s.port)
-            val out = exec(SyncCommands.clientArgs(s.bin, SyncStep.RECEIVE_SAVES, "127.0.0.1", phoneSaves.parent, recv.path, plan.receiveTags), s.port)
+            exec(SyncCommands.clientArgs(s.bin, SyncStep.SEND_SAVES, "127.0.0.1", phoneSaves.parent!!, send.path), s.port)
+            val out = exec(SyncCommands.clientArgs(s.bin, SyncStep.RECEIVE_SAVES, "127.0.0.1", phoneSaves.parent!!, recv.path, plan.receiveTags), s.port)
             val fold = plan.fold(files.listReceived(), files.listSaves())
             assertTrue(files.fold(fold, compressed = false))
             return Run(out, fold)

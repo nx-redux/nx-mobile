@@ -29,6 +29,8 @@ object NetplayCores {
         "PSP" to listOf("ppsspp"),   // PSP ad hoc over Wi-Fi or the USB cable: the runner's ad hoc server on the host's phone, phone to phone
         "NDS" to listOf("melondsds"),   // DS link: local wireless through melonDS DS's own room (UDP 24874), phone to phone
         "DC" to listOf(GGPO_CORE),   // flycast's GGPO rollback inside the core (UDP), phones and handhelds alike
+        // Wii / GameCube: Dolphin's own NetPlay inside the core (ENet, UDP 2626), phone to phone
+        "WII" to listOf("dolphin"), "GC" to listOf("dolphin"),
     )
 
     /** The core whose session is flycast's GGPO rollback: the runner starts no engine, the core plays the peer itself. */
@@ -71,7 +73,7 @@ object NetplayCores {
         mapOf(
             "gambatte" to NetplayLinkKind.GBLINK, "gpsp" to NetplayLinkKind.NETPACKET, "mgba" to NetplayLinkKind.NETPACKET,
             "azahar" to NetplayLinkKind.N3DSLINK, "melondsds" to NetplayLinkKind.NDSLINK,
-            "ppsspp" to NetplayLinkKind.PSPLINK,
+            "ppsspp" to NetplayLinkKind.PSPLINK, "dolphin" to NetplayLinkKind.DOLPHINLINK,
         )
 
     /** How [core]'s link session talks; null for a lockstep core. */
@@ -163,6 +165,7 @@ object NetplayCores {
 
 /**
  * A link session's backend: gambatte runs its own socket; gpSP and mGBA use the runner's GBA link; Azahar and melonDS DS host
- * or join their own multiplayer rooms, which carry the games' local wireless.
+ * or join their own multiplayer rooms, which carry the games' local wireless. Dolphin runs its own NetPlay match: one game
+ * on both devices, the core owning the session ([NetplaySession.coreOwned]).
  */
-enum class NetplayLinkKind { GBLINK, NETPACKET, N3DSLINK, NDSLINK, PSPLINK }
+enum class NetplayLinkKind { GBLINK, NETPACKET, N3DSLINK, NDSLINK, PSPLINK, DOLPHINLINK }

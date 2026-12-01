@@ -2,6 +2,7 @@ package com.nxredux.mobile.runner
 
 import com.nxredux.mobile.netplay.NetplayAddress
 import com.nxredux.mobile.netplay.NetplayCores
+import com.nxredux.mobile.netplay.NetplayLinkKind
 import com.nxredux.mobile.netplay.NetplayRole
 import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.netplay.NetplayText
@@ -102,12 +103,15 @@ internal fun netplaySessionFrom(
 
 /**
  * netplay: what the game screen says on its first frame: "Saves not copied" when no copy happened although one was due;
- * else, for a host on another core than its folder's, that it plays on a copy (and that copying its own saves failed).
+ * else, for a host on another core than its folder's, that it plays on a copy (and that copying its own saves failed);
+ * for a Wii / GameCube joiner, that its progress is not kept.
  */
 internal fun netplayFirstFrameNotices(session: NetplaySession, coreName: String, ownCopyFailed: Boolean): List<String> = when {
     session.emptySaves -> listOf(NetplayText.SAVES_NOT_COPIED)
     session.role == NetplayRole.HOST && session.onCopy ->
         listOfNotNull(NetplayText.usingCopy(coreName), NetplayText.OWN_COPY_FAILED.takeIf { ownCopyFailed })
+    // Dolphin's NetPlay plays the host's save; the joiner's own stays as it was.
+    session.role == NetplayRole.CLIENT && session.linkKind == NetplayLinkKind.DOLPHINLINK -> listOf(NetplayText.usingCopy(coreName))
     else -> emptyList()
 }
 

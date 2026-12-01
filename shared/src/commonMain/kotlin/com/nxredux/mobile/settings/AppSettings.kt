@@ -540,6 +540,11 @@ interface AppSettings {
         get() = false
         set(@Suppress("UNUSED_PARAMETER") value) {}
 
+    /** The PSP's tip ([com.nxredux.mobile.runner.LayoutTip.PSP_TEXT]) hidden for good from its button. */
+    var multiplayerTipHiddenPsp: Boolean
+        get() = false
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+
     /**
      * First setup's All files access step was answered (Allow or Skip); it is never shown again. Defaulted, like
      * [debugLog].

@@ -80,7 +80,7 @@ object MenuStyles {
     fun encodeOrientations(orientations: Map<MenuCategory, MenuOrientation>): String =
         MenuCategory.entries.mapNotNull { c -> orientations[c]?.let { "${c.name}=${it.name}" } }.joinToString("\n")
 
-    /** As [decode]; a HOME line is dropped too (Home has no orientation: its Carousel is a row over the dock). */
+    /** As [decode]; a HOME line is dropped too (Home has no orientation: its Carousel is always a row). */
     fun decodeOrientations(text: String?): Map<MenuCategory, MenuOrientation> =
         decodeLines(text, MenuOrientation.entries) - MenuCategory.HOME
 

@@ -24,7 +24,7 @@ class AndroidCacheStoreTest {
         val store = AndroidCacheStore(dir)
         try {
             store.write(hash) { it.write(rom, 0, 5_000); throw IOException("link dropped") }
-        } catch (e: IOException) { Unit }
+        } catch (e: IOException) {}
         assertNull(store.path(hash))
         assertEquals(emptyList<String>(), dir.list()!!.toList())
     }
@@ -32,14 +32,14 @@ class AndroidCacheStoreTest {
     @Test fun a_failed_second_writer_leaves_the_first_ones_file_whole() = runBlocking {
         val cache = LinkRomCache(AndroidCacheStore(File(tmp.root, "link-roms")))
         val path = cache.put(hash) { it.write(rom) }
-        try { cache.put(hash) { it.write(rom, 0, 10); throw IOException("again") } } catch (e: IOException) { Unit }
+        try { cache.put(hash) { it.write(rom, 0, 10); throw IOException("again") } } catch (e: IOException) {}
         assertArrayEquals(rom, File(path).readBytes())
     }
 
     @Test fun a_wrong_hash_is_deleted_and_the_good_one_renamed_into_place() = runBlocking {
         val dir = File(tmp.root, "link-roms")
         val cache = LinkRomCache(AndroidCacheStore(dir))
-        try { cache.put(hash) { it.write(rom, 0, 99_999) }; throw AssertionError("should not be kept") } catch (e: LinkRomHashMismatch) { Unit }
+        try { cache.put(hash) { it.write(rom, 0, 99_999) }; throw AssertionError("should not be kept") } catch (e: LinkRomHashMismatch) {}
         assertNull(cache.find(hash))
         val path = cache.put(hash) { it.write(rom) }
         assertEquals(listOf(hash), dir.list()!!.toList())

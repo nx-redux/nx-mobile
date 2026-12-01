@@ -2,9 +2,17 @@ package com.nxredux.mobile.launcher
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.swordfish.libretrodroid.NxLog
+
+/** This app's tasks whose base activity is [activity] ([ActivityManager.getAppTasks] lists only this app's own). */
+internal fun Context.appTasksOf(activity: Class<out Activity>): List<ActivityManager.AppTask> {
+    val tasks = runCatching { getSystemService(ActivityManager::class.java).appTasks }.getOrNull() ?: return emptyList()
+    val name = activity.name
+    return tasks.filter { t -> runCatching { t.taskInfo?.let { it.baseActivity ?: it.baseIntent.component }?.className }.getOrNull() == name }
+}
 
 /** This activity's own task among the app's tasks; null when Android does not list it. */
 internal fun Activity.ownAppTask(): ActivityManager.AppTask? {

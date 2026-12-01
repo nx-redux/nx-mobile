@@ -62,10 +62,15 @@ import com.nxredux.mobile.gametime.GameTimeService
 import com.nxredux.mobile.gametime.LazyGameTimeData
 import com.nxredux.mobile.launcher.AndroidAppLauncher
 import com.nxredux.mobile.launcher.EXTRA_KEEP_PLACE
+import com.nxredux.mobile.launcher.LastLabel
+import com.nxredux.mobile.launcher.TopScreenCover
 import com.nxredux.mobile.launcher.TopScreenHost
 import com.nxredux.mobile.launcher.TopScreenTaken
 import com.nxredux.mobile.launcher.currentDisplayId
 import com.nxredux.mobile.launcher.hideTaskFromRecents
+import com.nxredux.mobile.launcher.homeClearsTop
+import com.nxredux.mobile.launcher.releasesTop
+import com.nxredux.mobile.launcher.secondScreenKnown
 import com.nxredux.mobile.launcher.topScreenDisplay
 import com.nxredux.mobile.layout.ScreenClass
 import com.nxredux.mobile.netplay.AndroidNetplay
@@ -545,7 +550,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         // Dual mode: apps open on the top screen; one there takes our window on that display down until it leaves.
         launcher.topDisplay = ::appTopDisplay
         TopScreenHost.onChange = topScreenChanged
-        state.takeTopScreen = { TopScreenHost.reclaim(this) }
+        state.topScreenAction = launcher::topScreenAction
         // Every screen change, Settings → Second screen and Bottom screen included (their rows change with them).
         scope.launch { state.screen.collect { syncSecondScreen() } }
     }
@@ -593,6 +598,10 @@ class MainActivity : ComponentActivity(), FolderPicker {
             .onFailure { NxLog.w("NXAPP", "bottom screen prompt: ${it.message}") }
     }
 
+    /** The held apps' labels for [syncMenuScreen]'s menu actions. */
+    private val topLabel by lazy { LastLabel(launcher::label) }
+    private val bottomLabel by lazy { LastLabel(launcher::label) }
+
     /**
      * The main menu on both screens while the app is in front with Settings → Second screen on, a second display there and
      * no onboarding prompt on it ([AppState.onDualMenu]). The bottom screen (Settings → Bottom screen, else the shapes, as
@@ -603,15 +612,22 @@ class MainActivity : ComponentActivity(), FolderPicker {
      * whole on this screen), kept through [launching] so the cross-fade stays, and through an app on top so the main menu
      * keeps its shape; any other screen then has dual mode off, so a game list keeps its achievements panel here (the
      * top screen's details would sit behind the app).
-     * That display gone or Second screen off lets go of the app on top ([TopScreenHost.release]).
+     * That display gone or Second screen off lets go of the app on top and of the remembered bottom app
+     * ([TopScreenHost.release], [releasesTop]) and of every cover there ([TopScreenCover.letGo]), held app or not; only
+     * as read while [secondScreens] watches ([secondScreenKnown]).
      */
     private fun syncMenuScreen() {
         if (!::state.isInitialized) return
         val display = secondScreens.current.value
         val active = inFront && settings.secondScreen && display != null && bottomScreenPrompt == null
-        if (TopScreenHost.active && inFront && (!settings.secondScreen || display?.displayId != TopScreenHost.heldDisplay)) TopScreenHost.release(this)
+        val known = secondScreenKnown(inFront, secondScreens.watching)
+        if (releasesTop(known, settings.secondScreen, display?.displayId, TopScreenHost.active, TopScreenHost.heldDisplay)) TopScreenHost.release(this)
+        if (known) TopScreenCover.letGo(this, settings.secondScreen, display?.displayId)
         val appOnTop = TopScreenHost.active
-        state.onAppOnTop(appOnTop)
+        state.onScreenApps(
+            top = (TopScreenHost.topApp?.let(topLabel::of) ?: "the app").takeIf { appOnTop },
+            bottom = TopScreenHost.bottomApp?.let { bottomLabel.of(it) ?: "the app" },
+        )
         if (::kids.isInitialized) AndroidKids.topScreenChanged(this)   // the menu stays shown under an app on top: the guard watches it
         // Kept through [launching] until the menu stops: with no window of ours there, Android mirrors the bottom screen on
         // the top one until the game's own window shows.
@@ -708,7 +724,16 @@ class MainActivity : ComponentActivity(), FolderPicker {
         tracker.start()
     }
 
-    /** singleTask: Home (the HOME alias) while running brings the menu back to its first tab; a quitting game's doesn't. */
+    /**
+     * Stopped since it was last resumed: the menu was fully covered. An activity that is stopped is started again before
+     * it gets the Home intent, so [inFront] cannot tell; this is read in [onNewIntent] and cleared by [onResume].
+     */
+    private var stoppedSinceShown = false
+
+    /**
+     * singleTask: Home (the HOME alias) while running brings the menu back to its first tab; a quitting game's doesn't.
+     * The top screen's app is cleared by it only when the menu was not covered (see [homeClearsTop]).
+     */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (!intent.hasCategory(Intent.CATEGORY_HOME)) return
@@ -716,7 +741,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         closeOtherInstances()
         hideTaskFromRecents()
         if (intent.getBooleanExtra(EXTRA_KEEP_PLACE, false)) return
-        TopScreenHost.reclaim(this)
+        if (homeClearsTop(menuWasStopped = stoppedSinceShown)) TopScreenHost.reclaim(this)
         if (::state.isInitialized) state.goHome()
     }
 
@@ -773,10 +798,11 @@ class MainActivity : ComponentActivity(), FolderPicker {
             state.onForeground()   // a card inserted while in the background: its games come back
         }
         inFront = true
-        if (TopScreenTaken.consume(this)) TopScreenHost.reclaim(this)   // the game took the app's top screen: it stays ours
         syncBottomScreenPrompt()
         secondScreens.start()
         if (::state.isInitialized) state.onSecondScreenChanged(secondScreens.current.value != null)   // what is there now, once, after the pause
+        // After start(): its sync reads the top screen's display, so the new cover there stays.
+        if (TopScreenTaken.consume(this)) TopScreenHost.reclaim(this)   // the game took the app's top screen: it stays ours
         syncMenuScreen()
         careTicker = scope.launch {
             while (isActive) { if (::settings.isInitialized) care.enabled = settings.screenCare; care.tick(running = false); delay(CARE_TICK_MS) }
@@ -786,6 +812,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
     /** Back in front: the screen-on rule ([applyKeepScreenOn]) is set again, the netplay pages or a sync may have changed meanwhile. */
     override fun onResume() {
         super.onResume()
+        stoppedSinceShown = false   // before the hand-over return: the menu is shown from here on
         if (handOverToHome()) return
         val app = applicationContext
         dataMoveStarter.execute { DataRoot.startIfDue(app) }   // a move held off by a game since killed (cheap once done)
@@ -862,6 +889,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
     }
 
     override fun onStop() {
+        stoppedSinceShown = true
         careTicker?.cancel(); careTicker = null
         if (::kids.isInitialized) AndroidKids.menuShown(this, this, shown = false)   // Locked with Usage access: the guard starts
         inFront = false

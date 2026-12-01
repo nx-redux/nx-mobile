@@ -22,6 +22,13 @@ object NetplayLinkOptions {
 
     fun gbIpKey(digit: Int) = "gambatte_gb_link_network_server_ip_$digit"
 
+    /** Dolphin's NetPlay match (cores/patches/dolphin/0004): host or join, read once at load. */
+    const val DOLPHIN_MODE = "nx_dolphin_netplay"
+    const val DOLPHIN_IP = "nx_dolphin_netplay_ip"
+    const val DOLPHIN_PORT_KEY = "nx_dolphin_netplay_port"
+    const val DOLPHIN_NAME = "nx_dolphin_netplay_name"
+    const val DOLPHIN_PORT = 2626
+
     /**
      * Azahar's room link: host, join, auto, standby or off; the core reads these at load, and the mode again on a variable
      * update (off leaves the room; auto in a session leaves its room and starts the automatic route, reading them all
@@ -335,6 +342,17 @@ object NetplayLinkOptions {
         NetplayLinkKind.NDSLINK -> buildMap {
             putSessionRoom(NDS_ROOM, session, roomName)
             ndsMac?.let { put(NDS_MAC_MODE, it) }
+        }
+        NetplayLinkKind.DOLPHINLINK -> buildMap {
+            put(DOLPHIN_PORT_KEY, DOLPHIN_PORT.toString())
+            if (session.role == NetplayRole.HOST) {
+                put(DOLPHIN_MODE, N3DS_HOST)
+                put(DOLPHIN_NAME, roomName ?: "Player 1")
+            } else {
+                put(DOLPHIN_MODE, N3DS_JOIN)
+                put(DOLPHIN_NAME, roomName ?: "Player 2")
+                put(DOLPHIN_IP, session.peerIp)
+            }
         }
         NetplayLinkKind.PSPLINK -> {
             val host = session.role == NetplayRole.HOST

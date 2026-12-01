@@ -129,7 +129,6 @@ import com.nxredux.mobile.ui.nx.HomeToolMode
 import com.nxredux.mobile.ui.nx.HomeTopKind
 import com.nxredux.mobile.ui.nx.HomeShelf
 import com.nxredux.mobile.ui.nx.homeBoard
-import com.nxredux.mobile.ui.nx.homeCarouselShownRow
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.LauncherChrome
 import com.nxredux.mobile.ui.nx.ListSelection
@@ -696,9 +695,9 @@ class AppStateTest {
         )
         val stuck = kotlinx.coroutines.CompletableDeferred<Unit>()
         val src = object : RomsSource by base {
-            override suspend fun moveFile(from: ContentRef, name: String, to: ContentRef): Boolean {
+            override suspend fun moveFile(fromDir: ContentRef, name: String, toDir: ContentRef): Boolean {
                 if (name == "L.gba") stuck.await()                            // the second game never finishes moving
-                return base.moveFile(from, name, to)
+                return base.moveFile(fromDir, name, toDir)
             }
         }
         val old = "/Roms/Game Boy Advance (MGBA)/K.gba"
@@ -1079,7 +1078,7 @@ class AppStateTest {
         assertEquals("Games tab" to "Show", page.rows[i].let { it.label to it.secondary })
         assertEquals("Continue", page.rows.last().label)
         assertEquals("Games tab", page.touchRows!![i].label)
-        assertEquals("Continue", page.touchRows!!.last().label)
+        assertEquals("Continue", page.touchRows.last().label)
         state.select(i); state.padStep(NxButton.RIGHT)
         assertFalse(settings.showGamesTab)
         assertEquals("Hide", assertIs<Screen.Onboarding>(state.screen.value).rows[i].secondary)
@@ -4425,7 +4424,6 @@ class AppStateTest {
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         assertIs<MainRow.Continue>(rows[0])
         assertIs<MainRow.Pin>(rows[1])
-        assertTrue(rows.none { it is MainRow.MoreTools })
         assertEquals(state.toolPins.size, rows.takeLastWhile { it is MainRow.PinnedTool }.size)
     }
 
@@ -4434,7 +4432,7 @@ class AppStateTest {
         val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.MINIMAL) })
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         assertIs<MainRow.Continue>(rows[0])
-        assertTrue(rows.none { it is MainRow.MoreTools })   // every tool a row, as List
+        assertEquals(state.toolPins.size, rows.count { it is MainRow.PinnedTool })   // every tool a row, as List
         state.select(rows.size - 1)
         state.onButton(NxButton.DOWN, repeat = true)
         assertEquals(rows.size - 1, state.selection.value.index)   // held: stops on the last
@@ -4905,7 +4903,7 @@ class AppStateTest {
     @Test fun carousel_home_starts_on_continue_and_left_reaches_pinned_tools() = runTest {
         val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.CAROUSEL) })
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
-        assertTrue(rows.none { it is MainRow.MoreTools })
+        assertEquals(state.toolPins.size, rows.count { it is MainRow.PinnedTool })
         val contIdx = rows.indexOfFirst { it is MainRow.Continue }
         assertTrue(contIdx > 0, "expected pinned tools left of Continue: $rows")
         assertEquals(contIdx, state.selection.value.index)
@@ -6337,13 +6335,12 @@ class AppStateTest {
     }
 
     // Home reports its frame with Extra info hidden: the strip's room goes to the top section and all 12 pinned tools
-    // remain in their band (no "+N"). The rows match the board the screen draws.
+    // remain in their band. The rows match the board the screen draws.
     @Test fun hidden_extra_info_gives_home_the_strips_room() = runTest {
         val state = b2Home(games = 0, tools = 12); state.load(); advanceUntilIdle()
         state.onHomeLayout(PORT); advanceUntilIdle()
         val lines = assertNotNull(state.homeView.value.lines)
         assertTrue(lines > 0)
-        assertTrue(state.screen.value.homeRows.none { it is MainRow.MoreTools })
         assertEquals(12, state.screen.value.homeRows.count { it is MainRow.PinnedTool })
         val shown = homeBoard(PORT, lines, 12, 0)
         val hidden = PORT.copy(statsHidden = true)
@@ -6351,8 +6348,7 @@ class AppStateTest {
         val view = state.homeView.value
         assertEquals(hidden, view.frame)
         val b = homeBoard(view.frame!!, view.lines!!, view.tools, view.games, view.shelves)
-        assertEquals(0, b.stripLines); assertEquals(Int.MAX_VALUE, b.slots); assertEquals(shown.toolH, b.toolH); assertTrue(b.topY < shown.topY)
-        assertTrue(state.screen.value.homeRows.none { it is MainRow.MoreTools })
+        assertEquals(0, b.stripLines); assertEquals(shown.toolH, b.toolH); assertTrue(b.topY < shown.topY)
         assertEquals(12, state.screen.value.homeRows.count { it is MainRow.PinnedTool })
         assertEquals(view.topCount, b.top.size)
     }
@@ -6525,9 +6521,8 @@ class AppStateTest {
         assertIs<Screen.GameTime>(state.screen.value)
     }
 
-    // A Tools tab tool (and any MoreTools row) opens on one tap.
-    @Test fun home_more_tools_and_a_tools_tab_tool_open_on_one_tap() = runTest {
-        assertFalse(mainRowTakesTwoTaps(MainRow.MoreTools(5)))
+    // A Tools tab tool opens on one tap.
+    @Test fun a_tools_tab_tool_opens_on_one_tap() = runTest {
         val state = b2Home(games = 6, tools = 7); state.load(); advanceUntilIdle()
         state.onHomeLayout(TALL); advanceUntilIdle()
         assertEquals(7, state.screen.value.homeRows.count { it is MainRow.PinnedTool })
@@ -8855,7 +8850,7 @@ class AppStateTest {
         val settings = assertIs<Screen.Settings>(state.screen.value)
         assertEquals(SettingsSection.LIBRARY, settings.section)
         assertTrue(settings.rows.none { it.kind == SettingsKind.HIDDEN })
-        while (state.screen.value !is Screen.Systems && state.back()) Unit
+        while (state.screen.value !is Screen.Systems && state.back()) {}
         assertTrue("GBA" in rowKinds(state))
     }
 
@@ -10039,7 +10034,7 @@ class AppStateTest {
         state.onButton(NxButton.START); state.searchDraft("tetris"); state.onButton(NxButton.A)   // a list off the tab, the tab remembered
         assertEquals(ListSource.Search("tetris"), assertIs<Screen.Games>(state.screen.value).source)
         choose(state, ContextKind.HIDE); advanceUntilIdle()                  // the library's last game
-        while (state.screen.value !is Screen.Systems && state.back()) Unit
+        while (state.screen.value !is Screen.Systems && state.back()) {}
         val s = assertIs<Screen.Systems>(state.screen.value)                 // never an empty Games tab
         assertTrue(s.tabs.none { it.category == MenuCategory.GAMES }, s.tabs.map { it.category }.toString())
         assertEquals(MenuCategory.TOOLS, s.category)
@@ -10309,7 +10304,7 @@ class AppStateTest {
         val state = hiddenTabsState(MenuCategory.HOME, settings = settings, data = FakeUserData(recents = listOf(Recent(tetris))))
         val opened = state.gamesTab()
         assertEquals(0, assertNotNull(opened.tabBar).index)                  // the first visible tab
-        assertEquals(listOf(MenuCategory.GAMES, MenuCategory.CONSOLES, MenuCategory.TOOLS), opened.tabBar?.categories)
+        assertEquals(listOf(MenuCategory.GAMES, MenuCategory.CONSOLES, MenuCategory.TOOLS), opened.tabBar.categories)
         state.select(1)
         val game = state.highlighted()
         state.onHomeLayout(LAND); advanceUntilIdle()                          // a Home frame: Home rebuilt, not shown
@@ -10574,25 +10569,113 @@ class AppStateTest {
         assertEquals("NX Redux", menu.caption)
     }
 
-    @Test fun an_app_on_the_top_screen_adds_use_top_screen_to_the_main_menus_menu() = runTest {
+    @Test fun an_app_on_the_top_screen_ends_the_main_menus_menu_with_its_actions() = runTest {
         val state = hiddenTabsState(MenuCategory.CONSOLES, data = FakeUserData(recents = listOf(Recent(tetris))))
-        var taken = 0
-        state.takeTopScreen = { taken++ }
-        state.onAppOnTop(true)
-        state.select(0); state.onButton(NxButton.MENU)                        // Continue: Pin, the hidden tab, then Use top screen
-        assertEquals(listOf(ContextKind.PIN, ContextKind.OPEN_CONSOLES, ContextKind.USE_TOP_SCREEN), menuKinds(state))
+        val ran = mutableListOf<TopScreenAction>()
+        state.topScreenAction = { ran += it; null }
+        state.onScreenApps("Video", null)
+        state.select(0); state.onButton(NxButton.MENU)
+        assertEquals(listOf(ContextKind.PIN, ContextKind.OPEN_CONSOLES, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.CLOSE_TOP_APP), menuKinds(state))
+        val menu = assertNotNull(assertIs<Screen.Systems>(state.screen.value).menu)
+        assertEquals(listOf("Move Video to bottom screen", "Close Video"), menu.items.takeLast(2).map { it.label })
         state.onButton(NxButton.B)
-        choose(state, ContextKind.USE_TOP_SCREEN)
-        assertEquals(1, taken)
+        choose(state, ContextKind.CLOSE_TOP_APP)
+        assertEquals(listOf(TopScreenAction.CLOSE), ran)
         assertNull(assertIs<Screen.Systems>(state.screen.value).menu)
-        state.onAppOnTop(false)
+        state.onScreenApps(null, null)
         state.onButton(NxButton.MENU)
         assertEquals(listOf(ContextKind.PIN, ContextKind.OPEN_CONSOLES), menuKinds(state))
         state.onButton(NxButton.B)
-        state.onAppOnTop(true)
-        state.selectTab(1); state.gamesTab()                                  // the Games tab: its game's menu ends with it too
+        state.onScreenApps("Video", null)
+        state.selectTab(1); state.gamesTab()                                  // the Games tab: its game's menu ends with them too
         state.onButton(NxButton.MENU)
-        assertEquals(ContextKind.USE_TOP_SCREEN, menuKinds(state).last(), menuKinds(state).toString())
+        assertEquals(listOf(ContextKind.MOVE_TOP_APP_DOWN, ContextKind.CLOSE_TOP_APP), menuKinds(state).takeLast(2), menuKinds(state).toString())
+    }
+
+    @Test fun an_app_on_each_screen_offers_swap_and_both_moves() {
+        assertEquals(
+            listOf(ContextItem(ContextKind.SWAP_SCREENS, "Swap screens"), ContextItem(ContextKind.MOVE_TOP_APP_DOWN, "Move Video to bottom screen"),
+                ContextItem(ContextKind.MOVE_BOTTOM_APP_UP, "Move Racer to top screen"), ContextItem(ContextKind.CLOSE_TOP_APP, "Close Video")),
+            topScreenItems("Video", "Racer"),
+        )
+        assertEquals(emptyList(), topScreenItems(null, null))
+    }
+
+    @Test fun a_bottom_app_with_the_top_free_offers_only_its_move_up() =
+        assertEquals(listOf(ContextItem(ContextKind.MOVE_BOTTOM_APP_UP, "Move Racer to top screen")), topScreenItems(null, "Racer"))
+
+    @Test fun the_touch_button_moves_the_bottom_app_up_while_the_top_is_free() = runTest {
+        val state = hiddenTabsState(MenuCategory.CONSOLES, data = FakeUserData(recents = listOf(Recent(tetris))))
+        val ran = mutableListOf<TopScreenAction>()
+        state.topScreenAction = { ran += it; null }
+        assertFalse(state.topScreenActions.value)
+        state.onScreenApps(null, "Racer")
+        assertTrue(state.topScreenActions.value)
+        assertTrue(state.openTopScreenMenu())
+        assertEquals(listOf(ContextKind.MOVE_BOTTOM_APP_UP), menuKinds(state))
+        state.onButton(NxButton.A)
+        assertEquals(listOf(TopScreenAction.BOTTOM_TO_TOP), ran)
+        state.onScreenApps(null, null)
+        assertFalse(state.topScreenActions.value)
+    }
+
+    @Test fun a_bottom_app_with_the_top_free_ends_the_main_menus_menu() = runTest {
+        val state = hiddenTabsState(MenuCategory.CONSOLES, data = FakeUserData(recents = listOf(Recent(tetris))))
+        state.onScreenApps(null, "Racer")
+        state.select(0); state.onButton(NxButton.MENU)
+        assertEquals(listOf(ContextKind.PIN, ContextKind.OPEN_CONSOLES, ContextKind.MOVE_BOTTOM_APP_UP), menuKinds(state))
+    }
+
+    @Test fun each_action_kind_runs_its_action() = runTest {
+        val state = hiddenTabsState(MenuCategory.CONSOLES, data = FakeUserData(recents = listOf(Recent(tetris))))
+        val ran = mutableListOf<TopScreenAction>()
+        state.topScreenAction = { ran += it; null }
+        state.onScreenApps("Video", "Racer")
+        for (kind in listOf(ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP)) choose(state, kind)
+        assertEquals(listOf(TopScreenAction.SWAP, TopScreenAction.TOP_TO_BOTTOM, TopScreenAction.BOTTOM_TO_TOP, TopScreenAction.CLOSE), ran)
+    }
+
+    @Test fun an_action_whose_app_cannot_open_says_so() = runTest {
+        val state = hiddenTabsState(MenuCategory.CONSOLES, data = FakeUserData(recents = listOf(Recent(tetris))))
+        state.topScreenAction = { "Racer" }
+        state.onScreenApps("Video", "Racer")
+        choose(state, ContextKind.SWAP_SCREENS)
+        assertEquals("Could not open Racer", state.notice.value)
+    }
+
+    @Test fun the_touch_button_opens_the_top_screen_actions_alone() = runTest {
+        val state = hiddenTabsState(MenuCategory.CONSOLES, data = FakeUserData(recents = listOf(Recent(tetris))))
+        assertFalse(state.openTopScreenMenu())
+        state.onScreenApps("Video", null)
+        assertTrue(state.openTopScreenMenu())
+        assertEquals(listOf(ContextKind.MOVE_TOP_APP_DOWN, ContextKind.CLOSE_TOP_APP), menuKinds(state))
+    }
+
+    @Test fun the_touch_button_works_over_a_pushed_hidden_tab() = runTest {
+        val state = hiddenTabsState(MenuCategory.CONSOLES)
+        state.onScreenApps("Video", null)
+        state.openHiddenTab(MenuCategory.CONSOLES)
+        assertTrue(assertIs<Screen.Systems>(state.screen.value).pushed)
+        assertTrue(state.openTopScreenMenu())
+        assertEquals(listOf(ContextKind.MOVE_TOP_APP_DOWN, ContextKind.CLOSE_TOP_APP), menuKinds(state))
+    }
+
+    @Test fun the_touch_button_waits_while_search_is_open() = runTest {
+        val state = searchState()
+        state.onScreenApps("Video", null)
+        state.openSearch()
+        assertNotNull(assertIs<Screen.Systems>(state.screen.value).search)
+        assertFalse(state.openTopScreenMenu())
+        assertNull(state.screen.value.contextMenu)
+    }
+
+    @Test fun the_touch_button_waits_while_the_layout_dropdown_is_open() = runTest {
+        val state = searchState(MemorySettings(ContentRef("Home")).apply { gameListLayoutOptions = true })
+        state.onScreenApps("Video", null)
+        state.toggleLayoutMenu()
+        assertNotNull(assertIs<Screen.Systems>(state.screen.value).layoutMenu)
+        assertFalse(state.openTopScreenMenu())
+        assertNull(state.screen.value.contextMenu)
     }
 
     @Test fun a_long_press_on_pick_a_game_with_tools_hidden_offers_tools() = runTest {
@@ -10824,7 +10907,7 @@ class AppStateTest {
         override suspend fun playedPaths(sinceMs: Long, nowMs: Long): Set<String> = paths
     }
 
-    /** Home's body frames: a 960 × 344 landscape phone (the wide face: 6 slots, 3 games a row, 1–2 inline) and a 475 × 291 portrait one (the portrait type: 2 rows of 4 tool tiles under Continue, 2 games a row). */
+    /** Home's body frames: a 960 × 344 landscape phone (the wide face: 3 games a row, 1–2 inline) and a 475 × 291 portrait one (the portrait type: 2 games a row). */
     private val LAND = HomeFrame(960f, 344f, false, 960f / 432f)
     private val PORT = HomeFrame(475f, 291f, true)
     /** A tall window without the pad (UNDER, one row of 3 tool tiles); the portrait type shows 8. */
@@ -13302,8 +13385,8 @@ class AppStateTest {
 
     /**
      * Home on six GBA games: [games] of them pinned (G1 first), [tools] of Cheats & Patches, Settings, Alpha, Beta,
-     * Gamma, Delta, Epsilon pinned in that order (past 7, apps Extra 1, Extra 2… after them, so a board's slots can
-     * run out), Continue on [recent] (null: Pick a game).
+     * Gamma, Delta, Epsilon pinned in that order (past 7, apps Extra 1, Extra 2… after them),
+     * Continue on [recent] (null: Pick a game).
      */
     private fun TestScope.b2Home(
         games: Int, tools: Int, recent: Int? = null, runner: RecordingRunner = RecordingRunner(), hidden: Set<MenuCategory> = emptySet(),
@@ -13409,7 +13492,7 @@ class AppStateTest {
         state.onButton(NxButton.UP); assertEquals(1, state.selection.value.index)
     }
 
-    // A tall window (UNDER) shows all 7 pinned tools in their band after the pinned game, without "+N".
+    // A tall window (UNDER) shows all 7 pinned tools in their band after the pinned game.
     @Test fun tall_window_shows_all_pinned_tools_after_pinned_games() = runTest {
         val state = b2Home(games = 1, tools = 7); state.load(); advanceUntilIdle()
         state.onHomeLayout(TALL); advanceUntilIdle()
@@ -13417,7 +13500,6 @@ class AppStateTest {
         assertEquals(MainRow.PickAGame, rows[0])
         assertIs<MainRow.Pin>(rows[1])
         assertEquals(7, rows.drop(2).take(7).count { it is MainRow.PinnedTool })
-        assertTrue(rows.none { it is MainRow.MoreTools })
     }
 
     // The view names the frame and strip lines its rows were built for (none before the first report), so HomeScreen
@@ -13516,7 +13598,7 @@ class AppStateTest {
         state.onButton(NxButton.UP); assertEquals(6, state.selection.value.index)                       // back to G6
     }
 
-    // All 12 pinned tools show on every layout without "+N"; focus on a pinned tool stays on that tool across rotations.
+    // All 12 pinned tools show on every layout; focus on a pinned tool stays on that tool across rotations.
     @Test fun a_rotation_keeps_focus_on_the_same_tool() = runTest {
         val state = b2Home(games = 6, tools = 12); state.load(); advanceUntilIdle()
         state.onHomeLayout(PORT); advanceUntilIdle()
@@ -13543,7 +13625,6 @@ class AppStateTest {
         val hidden = PORT.copy(h = PORT.h + 44f, titleHidden = true)
         state.onHomeLayout(hidden); advanceUntilIdle()
         assertEquals(hidden, state.homeView.value.frame)
-        assertTrue(state.screen.value.homeRows.none { it is MainRow.MoreTools })
         assertEquals(12, state.screen.value.homeRows.count { it is MainRow.PinnedTool })
         assertEquals("Epsilon", assertIs<MainRow.PinnedTool>(state.homeFocus()).row.label)
     }

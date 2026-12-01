@@ -260,7 +260,7 @@ private fun InGameMenuContent(
     val selectedRow = page.rows.getOrNull(page.selected)
     // Not over the Options page drawn whole (no panes): it is a page deeper, as any other.
     val tabsAbove = beside != null && menuTabsShown(state) && (state.stack.size == 1 || split != null)
-    val offMenuTab = tabsAbove && beside != null && GamePanelModel.resolveTab(beside.state.tab, beside.state.tabs) != GamePanelTab.SHORTCUTS
+    val offMenuTab = tabsAbove && GamePanelModel.resolveTab(beside.state.tab, beside.state.tabs) != GamePanelTab.SHORTCUTS
     Column(
         Modifier
             .fillMaxSize()
@@ -282,9 +282,9 @@ private fun InGameMenuContent(
         } else NxPageTitle(page.title)
         // The tab row across the menu on the root: the Menu tab is the words (beside the slot card or the Options
         // preview); another tab takes the whole width.
-        if (tabsAbove && beside != null) MenuTabs(beside, focused = state.panelFocus == PanelFocus.Tabs)
+        if (tabsAbove) MenuTabs(beside, focused = state.panelFocus == PanelFocus.Tabs)
         CompositionLocalProvider(LocalMenuTabsAbove provides tabsAbove, LocalMenuEditing provides state.editing) {
-            if (offMenuTab && beside != null) {
+            if (offMenuTab) {
                 MenuGamePanel(beside, Modifier.weight(1f).fillMaxWidth())
             } else if (split?.wide == true) {
                 SplitBody(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, detail, onInfoTruncated, onOption, Modifier.weight(1f))
@@ -976,6 +976,9 @@ private fun pageHints(page: MenuPage, row: MenuRow?, infoTruncated: Boolean, pan
     page.kind == PageKind.Root && row is MenuRow.Slot ->
         listOf(Hint(NxButton.LEFT, "Slot"), Hint(NxButton.A, row.label), Hint(NxButton.B, "Resume"))
     page.kind == PageKind.Shortcuts && row is MenuRow.Option -> shortcutHints(row)
+    // Waiting for a key, every pad key binds (B too) and the row says Back cancels: no hints.
+    page.kind == PageKind.ButtonMapping && row is MenuRow.Option ->
+        if (row.valueLabel == SHORTCUT_PROMPT) emptyList() else if (!row.enabled) listOf(Hint(NxButton.B, "Back")) else listOf(Hint(NxButton.A, "Bind"), Hint(NxButton.B, "Back"))
     // The root has no info area (Disc N/M): A opens the info there.
     page.kind == PageKind.Root && row is MenuRow.Option -> buildList {
         add(Hint(NxButton.LEFT, "Change"))

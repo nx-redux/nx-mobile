@@ -145,6 +145,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -379,6 +380,7 @@ enum class NavMotion {
 data class NavStep(val seq: Int = 0, val motion: NavMotion = NavMotion.NONE)
 
 /** [flow] whose every `value` write is reported to [onSet] after it lands ([AppState]'s screen: leaving the Shortcuts page). */
+@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
 private class WatchedStateFlow<T>(private val flow: MutableStateFlow<T>, private val onSet: (T) -> Unit) : MutableStateFlow<T> by flow {
     override var value: T
         get() = flow.value
@@ -411,8 +413,9 @@ class AppState(
     )
     /** The action a Shortcuts bind row is waiting on a press for; while set the platform hands raw keys to [captureKey] first. */
     val capturingShortcut: StateFlow<ShortcutAction?> get() = controlBindings.capturingShortcut
-    /** A raw key from the platform, before it maps to an [NxButton]: true when press to bind took it. */
-    fun captureKey(keyCode: Int, down: Boolean): Boolean = controlBindings.captureKey(keyCode, down)
+    /** A raw key from the platform, before it maps to an [NxButton]: true when press to bind (Button Mapping's, then Shortcuts') took it. */
+    fun captureKey(keyCode: Int, down: Boolean): Boolean =
+        emulatorSettings.captureKey(keyCode, down) || controlBindings.captureKey(keyCode, down)
     /** Every key from a physical device, before anything else sees it: true when System buttons used it. */
     fun systemButtonKey(model: PadModel?, source: String?, keyCode: Int, scanCode: Int, down: Boolean, repeat: Boolean): Boolean =
         controlBindings.systemButtonKey(model, source, keyCode, scanCode, down, repeat)
@@ -578,8 +581,6 @@ class AppState(
     )
     /** What Home draws beside its rows (the strip, the top section's size, the pinned counts), for the rows on screen. */
     val homeView: StateFlow<HomeView> get() = homeTab.homeView
-    /** The Carousel Home's row item last on ([HomeController.homeCarouselRowLast]). */
-    val homeCarouselRowLast: StateFlow<Int> get() = homeTab.homeCarouselRowLast
 
     /** The Android apps picker and app launches; it reaches back into this state only through [AppsHost]. */
     private val androidApps = AppsController(
@@ -643,15 +644,21 @@ class AppState(
     /** The menu skin shows its two screens ([onSkinDualMenu]); the pad's visibility depends on it ([menuPadShown]). */
     val skinDualMenu: StateFlow<Boolean> = _skinDualMenu.asStateFlow()
 
-    private val _appOnTop = MutableStateFlow(false)
-    /** An app the player opened holds the top screen: the main menu shows the button that takes it back ([takeTopScreen]). */
-    val appOnTop: StateFlow<Boolean> = _appOnTop.asStateFlow()
+    private val _topScreenActions = MutableStateFlow(false)
+    /** The main menu has actions on the apps on the two screens: it shows the button that opens them ([openTopScreenMenu]). */
+    val topScreenActions: StateFlow<Boolean> = _topScreenActions.asStateFlow()
+    private var topApp: String? = null
+    private var bottomApp: String? = null
 
-    /** The platform tells an app holds the top screen ([on]) or let it go. */
-    fun onAppOnTop(on: Boolean) { _appOnTop.value = on }
+    /** The platform tells the labels of the app on the top screen and of the one on the bottom screen (null for none). */
+    fun onScreenApps(top: String?, bottom: String?) {
+        topApp = top
+        bottomApp = bottom
+        _topScreenActions.value = topScreenItems(top, bottom).isNotEmpty()
+    }
 
-    /** Takes the top screen back from the app there; set by the platform. */
-    var takeTopScreen: () -> Unit = {}
+    /** Runs [TopScreenAction] on the apps; set by the platform, which returns the label of an app it could not open. */
+    var topScreenAction: (TopScreenAction) -> String? = { null }
 
     /** The platform tells the menu is on the second display ([active]) or back on the main one. */
     fun onDualMenu(active: Boolean) {
@@ -1296,7 +1303,7 @@ class AppState(
     }
 
     /**
-     * Home's body as laid out: a new frame rebuilds the Home tab (its slots, strip lines and moves follow it;
+     * Home's body as laid out: a new frame rebuilds the Home tab (its board, strip lines and moves follow it;
      * the focus stays on its row, [swapMainRows]). A re-report of the same frame swaps in tabs a menu held back
      * ([swapMainRows] waits while one is open); closing the menu does that too ([ContextMenuHost.menuClosed]).
      */
@@ -1512,8 +1519,8 @@ class AppState(
     /**
      * The row to keep when the main menu [from] is rebuilt as [to]: the same index on the same tab, -1 (the remembered
      * row) on another. Home with a new shape (a pin gone, other columns) clamps it into its section ([homeClamp]); a
-     * shelf game follows itself, or its pin when it was just pinned ([homeFind]). The Carousel Home keeps a row item in
-     * the row (a gone last card lands on the one before it, never on the dock's first square).
+     * shelf game follows itself, or its pin when it was just pinned ([homeFind]). The Carousel Home keeps the index in
+     * the row (a gone last card lands on the one before it).
      */
     private fun keptIndex(from: Screen.Systems, to: Screen.Systems): Int {
         if (to.category != from.category) return -1
@@ -2258,7 +2265,7 @@ class AppState(
         // same when the home itself changed with the access (the saved one back, or the media one in its place).
         if (_screen.value is Screen.Loading) return
         scope.launch {
-            val converted = deps.allFilesAccess?.granted() == true && convertToFiles()
+            val converted = deps.allFilesAccess.granted() && convertToFiles()
             val switched = libraryIndex.snapshot?.let { it.home != home()?.value } == true
             if (!converted && !switched) return@launch
             val now = _screen.value
@@ -3235,7 +3242,7 @@ class AppState(
         // Ready (the tool and setup's sync step alike): the d-pad goes Sync ROMs (where available) → cable → Wi-Fi (→ Skip
         // in setup) and round; A, LEFT or RIGHT on Sync ROMs flips it; A on Skip goes on.
         val focus = _syncSetup.value?.focus ?: SyncFocus.LINK
-        if (page is DeviceSyncPage.Ready && sync != null) {
+        if (page is DeviceSyncPage.Ready) {
             val rows = syncSetupRows(page, skip = onboardingUi.onboardingSync)
             if (button == NxButton.UP || button == NxButton.DOWN) {
                 val at = syncSetupIndex(page, focus, skip = onboardingUi.onboardingSync)
@@ -3295,8 +3302,7 @@ class AppState(
             // Its save is read again now: one made since the row was built resumes, one deleted since plays.
             is MainRow.Continue -> { rememberMenuSelection(); return launches.resumeFromSave(row.entry, orPlay = true) }
             is MainRow.PinnedTool -> { rememberMenuSelection(); openTool(row.row) }
-            // Home's "+N" and Pick a game: the Tools / Consoles tab, pushed over Home while Layouts hides it.
-            is MainRow.MoreTools -> if (kidsUi.kidsToolsAllowed) showTab(MenuCategory.TOOLS)
+            // Pick a game: the Consoles tab, pushed over Home while Layouts hides it.
             MainRow.PickAGame -> showTab(MenuCategory.CONSOLES)
             null -> Unit
         }
@@ -3482,6 +3488,7 @@ class AppState(
         host = object : EmulatorSettingsHost {
             override fun showEmulatorsSettings() = settingsUi.showSettingsOn(SettingsSection.EMULATORS, SettingsKind.EMULATORS)
             override fun followRowEdit(key: Any?, from: Int, to: Int?) = settingsUi.followRowEdit(key, from, to)
+            override fun showMessage(title: String, text: String) { _message.value = title to text }
             override fun appSection(page: EmulatorPage, game: Listed?): EmulatorAppSection? = when {
                 page.forGame -> game?.let { gameBadges.section(it.game) }
                 EmulatorRows.hostsCableLink(page) ->
@@ -3800,8 +3807,11 @@ class AppState(
             override fun resumeGame(entry: Listed) { launches.resumeGame(entry) }
             override fun hiddenTabs(): List<MenuCategory> = this@AppState.hiddenTabs()
             override fun openHiddenTab(category: MenuCategory) = this@AppState.openHiddenTab(category)
-            override val appOnTop: Boolean get() = _appOnTop.value
-            override fun takeTopScreen() = this@AppState.takeTopScreen()
+            override val topApp: String? get() = this@AppState.topApp
+            override val bottomApp: String? get() = this@AppState.bottomApp
+            override fun runTopScreenAction(action: TopScreenAction) {
+                this@AppState.topScreenAction(action)?.let { showNotice("Could not open $it") }
+            }
         },
     )
 
@@ -3833,6 +3843,9 @@ class AppState(
 
     /** A long press on the tab row or the single-tab title: the hidden-tab menu (not under the Games tab's panels). */
     fun openTabMenu() { if (!_panelOpen.value) contextMenus.openTabMenu() }
+
+    /** Opens the actions on the apps holding the screens, alone; false with none or a menu already open. */
+    fun openTopScreenMenu(): Boolean = !_panelOpen.value && contextMenus.openTopScreenMenu()
 
     fun closeContextMenu() = contextMenus.closeContextMenu()
 
@@ -4307,6 +4320,7 @@ class AppState(
         if (_message.value != null) { dismissMessage(); return true }   // a page's message dialog: Back closes it, the page stays
         if (settingsUi.closePopup()) return true   // a touch chooser or a Settings row's info popup: Back closes it
         if (controlBindings.capturingShortcut.value != null) { controlBindings.cancelCapture(); return true }   // press to bind: Back cancels it, the page stays
+        if (emulatorSettings.cancelMapping()) return true   // likewise a Button Mapping wait
         if (controlBindings.systemButtonWaiting != null) { controlBindings.systemButtonWaiting = null; settingsUi.refreshSettings(); return true }   // likewise System buttons' wait
         if (_androidGamesAsk.value != null) { answerAndroidGames(false); return true }   // the dialog's B: Not now
         if (_firstTip.value != null) { answerTip(hide = true); return true }   // a tip's B: Don't show again

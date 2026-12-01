@@ -135,10 +135,22 @@ data class NetplaySession(
     val ggpo: Boolean get() = !cableLink && NetplayCores.ggpo(coreId)
 
     /**
+     * The core plays the other device itself and the game is the session's: Dreamcast's GGPO and Dolphin's NetPlay. The
+     * game cannot go on alone, so the session's end closes it (and HOME and save states stay off meanwhile).
+     */
+    val coreOwned: Boolean get() = ggpo || linkKind == NetplayLinkKind.DOLPHINLINK
+
+    /**
      * A link session (GB/GBC/GBA) never plays on a copy: each player keeps their own save, which a trade needs. Nor does
      * Cable Link: the player's own GBA boots from their real save, which only verified checkpoints write
      * ([savesAtCheckpoints]).
      */
+    /**
+     * A Dolphin joiner plays the host's save and never writes its own, so its own resume point outlives the session (a
+     * session's real save writes would otherwise make it stale).
+     */
+    val keepsOwnResume: Boolean get() = linkKind == NetplayLinkKind.DOLPHINLINK && role == NetplayRole.CLIENT
+
     val onCopy: Boolean get() = !cableLink && !NetplayCores.isLink(coreId) && (emptySaves || NetplaySaves.playsOnCopy(role, coreId, folderCoreId))
 
     /**
@@ -152,7 +164,7 @@ data class NetplaySession(
      * own save, nothing is synced from the host). A lockstep session's game is the host's synced state, and a Cable Link
      * session's holds the other player's GBA: it stays a netplay game (Continue / Quit, no states, options or cheats).
      */
-    val endsAsLocalGame: Boolean get() = linkKind != null
+    val endsAsLocalGame: Boolean get() = linkKind != null && linkKind != NetplayLinkKind.DOLPHINLINK
 
     /**
      * No layout, swap or other core option changes once the session runs: the other device would not follow. A 3DS, DS or PSP

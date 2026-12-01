@@ -532,11 +532,28 @@ class SkinWiiuTest {
         }
     }
 
-    /** A regular phone sideways, before a pick: the TV across the 3DS-sized glass, the GamePad centred under it. */
+    /** A regular phone sideways, before a pick: the TV alone in the glass. */
     @Test
-    fun the_phone_sideways_has_the_tv_across_and_the_gamepad_under_it() {
+    fun the_phone_sideways_shows_the_tv_alone_until_a_layout_is_picked() {
         val d = GOLDEN_DEVICES.single { it.name == "phone_land" }
         val layout = assertNotNull(com.nxredux.mobile.options.WiiuOptions.skinLayout(emptyMap(), landscape = true,
+            com.nxredux.mobile.layout.ScreenClass.REGULAR_PHONE))
+        for (id in packs) {
+            val p = assertNotNull(SkinChoice.place(skinPack(id), d.w, d.h, d.dpi, d.tablet, ds = true, foldable = d.foldable, variant = SkinVariant.WIIU,
+                stackAspect = WiiuLayout.skinAspect(layout)), id)
+            val g = assertNotNull(p.glass(GlassScreen.STACK), id).rect
+            val regions = assertNotNull(WiiuLayout.skinRegions(g, null, null, NdsSettings(), layout), id)
+            assertEquals(1, regions.size, "$id: the TV only")
+            assertEquals(16f / 9f, aspect(regions.single().dst), 0.01f, "$id TV")
+        }
+    }
+
+    /** Stacked picked there: the TV across the 3DS-sized glass, the GamePad centred under it. */
+    @Test
+    fun the_phone_sideways_stacked_has_the_tv_across_and_the_gamepad_under_it() {
+        val d = GOLDEN_DEVICES.single { it.name == "phone_land" }
+        val layout = assertNotNull(com.nxredux.mobile.options.WiiuOptions.skinLayout(
+            mapOf(com.nxredux.mobile.options.WiiuOptions.LAYOUT_LANDSCAPE to "stacked"), landscape = true,
             com.nxredux.mobile.layout.ScreenClass.REGULAR_PHONE))
         for (id in packs) {
             val p = assertNotNull(SkinChoice.place(skinPack(id), d.w, d.h, d.dpi, d.tablet, ds = true, foldable = d.foldable, variant = SkinVariant.WIIU,

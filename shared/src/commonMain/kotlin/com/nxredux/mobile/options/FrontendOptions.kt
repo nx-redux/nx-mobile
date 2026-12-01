@@ -15,7 +15,7 @@ data class FrontendOption(
     val valueLabels: List<String> = emptyList(),
     /**
      * Read only when the game starts (Graphics API, Wii Screen, the pointer rows): set in Game Settings or
-     * Emulator Settings, and left out of the running game's Console Settings, where a change would do nothing.
+     * Emulator Settings; the running game's menu shows it dimmed, where a change would do nothing.
      */
     val atLaunch: Boolean = false,
     /**
@@ -104,6 +104,8 @@ object FrontendOptions {
     const val PAD_OPACITY_DEFAULT = 60
     /** Enabled cheats (normalised info texts — desc with its source prefix — joined by `|`); written to the game config only, never a row. */
     const val CHEATS = "nx_cheats"
+    /** PS2 patch groups turned on (names, [CHEATS]'s encoding); game config only, never a row. */
+    const val PATCHES = "nx_patches"
     const val NONE = "None"
 
     /** Our frontend keys. */
@@ -163,7 +165,7 @@ object FrontendOptions {
         allFor(tag).filter { it.key !in NO_PICK_KEYS }.associate { it.key to it.default }
 
     /** The DS, 3DS and Wii U layout keys, which can be absent ("no pick"). */
-    val NO_PICK_KEYS: Set<String> = NdsOptions.NO_PICK_KEYS + N3dsOptions.NO_PICK_KEYS + WiiuOptions.LAYOUT_KEYS
+    val NO_PICK_KEYS: Set<String> = NdsOptions.NO_PICK_KEYS + N3dsOptions.NO_PICK_KEYS + WiiuOptions.NO_PICK_KEYS
 
     /** The stored value of a [NO_PICK_KEYS] layout row [key] in [values] (old keys migrated); null: no pick. */
     fun layoutValue(values: Map<String, String>, key: String): String? = when (key) {
