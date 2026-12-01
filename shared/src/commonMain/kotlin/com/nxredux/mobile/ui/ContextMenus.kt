@@ -108,6 +108,7 @@ object ContextMenus {
     private val netplayItem = ContextItem(ContextKind.NETPLAY, "Netplay")
     private val fromStartItem = ContextItem(ContextKind.PLAY_FROM_START, "Play from start")
     private val resumeItem = ContextItem(ContextKind.RESUME, "Resume")
+    private val emulatorItem = ContextItem(ContextKind.EMULATOR, "Emulator")
 
     /**
      * [items] with the Details panel's row, named [label] ([panelLabel]), among the set-up rows: before the list's own
@@ -147,9 +148,6 @@ object ContextMenus {
         is ListSource.Console -> when {
             source.system.android -> listOfNotNull(if (pinned) unpin else pin, artItem(art))
             source.system.unassigned -> listOf(hide, rename, ContextItem(ContextKind.CONSOLE, "Console"))
-            // The game's own tag (a merged console mixes them).
-            (CoreRegistry.consoleOf(entry.system.tag)?.tags?.size ?: 0) > 1 ->
-                libraryItems(lead, entry, pinned, below, art) + ContextItem(ContextKind.EMULATOR, "Emulator")
             else -> libraryItems(lead, entry, pinned, below, art)
         }
         ListSource.Recent -> lead + ContextItem(ContextKind.REMOVE_RECENT, "Remove from recents")
@@ -174,7 +172,12 @@ object ContextMenus {
         add(if (pinned) unpin else pin); add(addToCollection); add(hide); add(rename)
         if (hasCore(entry)) add(gameSettings)
         artItem(art)?.let(::add)
+        if (hasEmulators(entry)) add(emulatorItem)
     }
+
+    /** The game's own tag (a merged console or a mixed list holds several) belongs to a console with more than one emulator. */
+    private fun hasEmulators(entry: Listed): Boolean =
+        !entry.system.unassigned && !entry.system.android && (CoreRegistry.consoleOf(entry.system.tag)?.tags?.size ?: 0) > 1
 
     /**
      * What a kid may pick while Kids Mode limits the menu to play (a play window or a timed unlock): starting a game,

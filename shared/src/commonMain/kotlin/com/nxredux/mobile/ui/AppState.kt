@@ -3792,6 +3792,7 @@ class AppState(
             override suspend fun applyHidden(entry: Listed, hidden: Boolean, closeMenu: Boolean) = this@AppState.applyHidden(entry, hidden, closeMenu)
             override suspend fun renameInIndex(game: GameEntry, name: String): Boolean = this@AppState.renameInIndex(game, name)
             override fun finishSwitch(game: GameEntry, from: SystemFolder, tag: String) = this@AppState.finishSwitch(game, from, tag)
+            override suspend fun moveInIndex(game: GameEntry, from: SystemFolder, toTag: String): Boolean = this@AppState.moveInIndex(game, from, toTag)
             override fun openGameSettings(entry: Listed) = emulatorSettings.openGame(entry)
             override fun artMenu(entry: Listed): ArtMenuItem = artworkScreens?.artMenu(entry) ?: ArtMenuItem.NONE
             override fun openArtPanel(entry: Listed, fetchFirst: Boolean) = this@AppState.openArtPanel(entry, fetchFirst)

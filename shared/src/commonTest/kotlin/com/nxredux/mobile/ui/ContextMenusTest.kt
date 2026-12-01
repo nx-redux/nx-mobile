@@ -5,6 +5,7 @@ import com.nxredux.mobile.library.Names
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.CoreRegistry
+import com.nxredux.mobile.runner.DsMenu
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.storage.GamePath
 import kotlin.test.Test
@@ -44,7 +45,7 @@ class ContextMenusTest {
         val gba = entry("MGBA")
         assertEquals(listOf(ContextKind.REMOVE_RECENT), kinds(ListSource.Recent, gba))
         assertEquals("Remove from recents", ContextMenus.itemsFor(ListSource.Recent, gba, false)[0].label)
-        assertEquals(listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.REMOVE_FROM_COLLECTION), kinds(ListSource.Collection("RPGs"), gba))
+        assertEquals(listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR, ContextKind.REMOVE_FROM_COLLECTION), kinds(ListSource.Collection("RPGs"), gba))
         assertEquals("Remove from collection", ContextMenus.itemsFor(ListSource.Collection("RPGs"), gba, false).last().label)
         assertEquals(emptyList(), kinds(ListSource.Hidden, gba))            // Hidden: no menu, A unhides
         assertEquals(listOf(ContextItem(ContextKind.UNPIN, "Unpin")), ContextMenus.pinRowItems())
@@ -357,5 +358,55 @@ class ContextMenusTest {
         assertEquals(setOf(2), starts(ContextKind.HIDE, ContextKind.RENAME, ContextKind.CONSOLE))
         assertEquals(emptySet(), starts(ContextKind.OPEN_GAMES, ContextKind.OPEN_TOOLS))
         assertEquals(emptySet(), starts())
+    }
+
+    @Test fun every_game_list_ends_a_multi_emulator_games_set_up_rows_with_emulator() {
+        val gba = entry("MGBA")
+        val setUp = listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR)
+        for (src in listOf(ListSource.AllGames, ListSource.Search("mario"), ListSource.Filtered(ListSource.AllGames, "m"), ListSource.Filtered(ListSource.Search("mario"), "m"))) {
+            assertEquals(setUp, kinds(src, gba), "$src")
+        }
+        for (src in listOf(ListSource.Collection("RPGs"), ListSource.Filtered(ListSource.Collection("RPGs"), "m"))) {
+            assertEquals(setUp + ContextKind.REMOVE_FROM_COLLECTION, kinds(src, gba), "$src")
+        }
+        assertEquals("Emulator", ContextMenus.itemsFor(ListSource.AllGames, gba, false).last().label)
+        // After the art row, as in a console's list; the panel row follows it, and the source row stays last.
+        val full = ContextMenus.withPanel(
+            ContextMenus.itemsFor(ListSource.Collection("RPGs"), gba, false, art = ArtMenuItem.CHANGE, netplay = true, canResume = true, netplayLeads = true),
+            "Details",
+        )
+        assertEquals(
+            listOf(
+                ContextKind.PLAY_FROM_START, ContextKind.NETPLAY, ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME,
+                ContextKind.GAME_SETTINGS, ContextKind.CHANGE_ART, ContextKind.EMULATOR, ContextKind.ACHIEVEMENTS, ContextKind.REMOVE_FROM_COLLECTION,
+            ),
+            full.map { it.kind },
+        )
+        assertEquals(setOf(2, 6, 10), groupStarts(full))
+        assertEquals(6, menuColumnBreak(full))   // Play and Organise | Set up and This list: a group boundary
+        assertEquals(2, menuColumns(full.size, fitsTwo = true))
+    }
+
+    @Test fun no_emulator_row_for_one_emulator_android_unassigned_system_rows_recents_or_hidden() {
+        val gb = entry("GB", file = "Tetris.gb")
+        for (src in listOf(ListSource.AllGames, ListSource.Search("t"), ListSource.Collection("RPGs"), ListSource.Filtered(ListSource.Collection("RPGs"), "t"))) {
+            assertTrue(ContextKind.EMULATOR !in kinds(src, gb), "$src")
+        }
+        val android = Listed(
+            SystemFolder("Android", ANDROID_TAG, null, emptyList(), android = true),
+            GameEntry(ContentRef("app:a/A"), "a/A", "Alpha", folder = ContentRef("app:"), sourceId = "android", relativeDir = ""),
+        )
+        assertTrue(ContextKind.EMULATOR !in kinds(ListSource.AllGames, android))
+        val unassigned = entry("MGBA", unassigned = true)
+        for (src in listOf(ListSource.Console(unassigned.system), ListSource.Search("m"), ListSource.Collection("RPGs"))) {
+            assertTrue(ContextKind.EMULATOR !in kinds(src, unassigned), "$src")
+        }
+        val gba = entry("MGBA")
+        val row = gba.copy(game = gba.game.copy(ref = ContentRef(DsMenu.CONTENT), fileName = DsMenu.FILE_NAME))
+        for (src in listOf(ListSource.Console(row.system), ListSource.AllGames, ListSource.Search("d"), ListSource.Collection("RPGs"))) {
+            assertTrue(ContextKind.EMULATOR !in kinds(src, row), "$src")
+        }
+        assertTrue(ContextKind.EMULATOR !in kinds(ListSource.Recent, gba))
+        assertTrue(ContextKind.EMULATOR !in kinds(ListSource.Hidden, gba))
     }
 }

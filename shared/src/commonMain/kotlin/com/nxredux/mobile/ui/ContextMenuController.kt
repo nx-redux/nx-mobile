@@ -94,6 +94,9 @@ internal interface ContextMenuHost {
     /** After a tag switch's sidecar write (and copy prompt): moves the game in the index and opens the new tag's list. */
     fun finishSwitch(game: GameEntry, from: SystemFolder, tag: String)
 
+    /** After a tag switch's sidecar write: moves the game in the index and rebuilds the menu's rows; false on a stale list. */
+    suspend fun moveInIndex(game: GameEntry, from: SystemFolder, toTag: String): Boolean
+
     /** The art item [entry]'s menu offers: none, Fetch art (no art yet) or Change art. */
     fun artMenu(entry: Listed): ArtMenuItem = ArtMenuItem.NONE
 
@@ -181,8 +184,8 @@ internal class ContextMenuController(
     /** The menu's game; every game item is offered only on a menu with an entry ([act] closes a tool menu otherwise). */
     private val ContextMenu.game: Listed get() = checkNotNull(entry) { "a game action on a tool menu" }
 
-    /** The system [m]'s game is listed under, for Emulator / Console: its own tag, also in a merged console; null in a mixed list. */
-    private fun consoleOf(m: ContextMenu): SystemFolder? = m.game.system.takeIf { (_screen.value as? Screen.Games)?.source?.base is ListSource.Console }
+    /** The open screen is a console's own game list (or a search inside one): a tag switch there follows the game to its new console. */
+    private fun inConsoleList(): Boolean = (_screen.value as? Screen.Games)?.source?.base is ListSource.Console
 
     /**
      * MENU or a long press on row [index] (null = the highlighted row): a game list's menu; on the main menu, the row's
@@ -442,7 +445,7 @@ internal class ContextMenuController(
             ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS,
             ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION, ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_COLLECTIONS, ContextKind.OPEN_TOOLS, ContextKind.ACHIEVEMENTS,
             ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP -> Unit   // handled above
-            ContextKind.EMULATOR -> consoleOf(m)?.let { ContextMenus.emulatorMenu(it) }?.let { setMenu(m.copy(sub = it)) } ?: closeContextMenu()
+            ContextKind.EMULATOR -> ContextMenus.emulatorMenu(m.game.system)?.let { setMenu(m.copy(sub = it)) } ?: closeContextMenu()
             ContextKind.CONSOLE -> ContextMenus.consoleMenu(m.game.game.fileName)?.let { setMenu(m.copy(sub = it)) } ?: run {
                 closeContextMenu()
                 _error.value = "No bundled emulator runs .${m.game.game.fileName.substringAfterLast('.', "").lowercase()} files"
@@ -595,7 +598,7 @@ internal class ContextMenuController(
     private fun chooseSub(m: ContextMenu, sub: SubMenu) {
         val value = sub.values.getOrNull(sub.index) ?: return
         when (m.items[m.index].kind) {
-            ContextKind.EMULATOR -> { val from = consoleOf(m) ?: return closeContextMenu(); if (value == from.tag) closeContextMenu() else applyTag(m, value) }
+            ContextKind.EMULATOR -> if (value == m.game.system.tag) closeContextMenu() else applyTag(m, value)
             ContextKind.CONSOLE -> CoreRegistry.consoles.firstOrNull { it.id == value }?.let { c -> applyTag(m, c.defaultTagFor(settings.defaultTags[c.id])) }
             ContextKind.ADD_TO_COLLECTION -> if (value.isEmpty()) setMenu(m.copy(sub = null, prompt = MenuPrompt.NewCollection(), promptFocus = -1)) else addToCollection(m, value)
             ContextKind.PIN, ContextKind.UNPIN, ContextKind.HIDE, ContextKind.RENAME,
@@ -640,16 +643,25 @@ internal class ContextMenuController(
         done("Deleted $name")   // the last one gone drops the tab
     }
 
-    /** Writes the game's sidecar entry, then moves the game in the index and opens the new tag's list. */
+    /**
+     * Writes the game's sidecar entry, then moves the game in the index. In a console's own list the game follows its tag
+     * to the new console's list; a list of many consoles (the Games tab, a search, a collection) still holds it, so that
+     * list is rebuilt on it.
+     */
     private fun applyTag(m: ContextMenu, tag: String) {
-        val from = consoleOf(m) ?: return closeContextMenu()
+        val from = m.game.system
         val game = m.game.game
+        val follow = inConsoleList()
         setMenu(m.copy(busy = true))
         scope.launch {
             // A provider can throw here (a revoked grant on a non-external-storage provider); the scope has no handler.
             val ok = tryOr({ false }) { sidecars.set(game.sourceId, game.folder, game.relativeDir, game.fileName, tag) }
             if (!ok) { _error.value = "Could not save the emulator choice"; closeContextMenu(); return@launch }
-            host.finishSwitch(game, from, tag)
+            if (follow) { host.finishSwitch(game, from, tag); return@launch }
+            // A stale list (the move changed nothing): the scan shows the game under the tag its sidecar now names.
+            if (!host.moveInIndex(game, from, tag)) { closeContextMenu(); host.rescan(); return@launch }
+            closeContextMenu()
+            host.refreshOpenList(select = game.path)
         }
     }
 

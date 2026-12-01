@@ -3860,6 +3860,79 @@ class AppStateTest {
         assertTrue(assertIs<Screen.Systems>(next.screen.value).systems.first { it.tag == "MGBA" }.games.any { it.fileName == "Mario.gba" })
     }
 
+    /** [twoConsoles] with Home's pin on Mario, loaded, on the Games tab with Mario highlighted. */
+    private fun TestScope.onGamesTabAtMario(src: FakeRomsSource, store: LibraryIndexStore = MemoryLibraryIndexStore()): AppState {
+        val st = state(MemorySettings(ContentRef("Home")), src = src, data = FakeUserData(pins = listOf(Shortcut(mario, "Mario"))), store = store)
+        st.load()
+        st.onButton(NxButton.R1)
+        st.select(st.gamesTab().entries.indexOfFirst { it.game.shownName == "Mario" })
+        return st
+    }
+
+    @Test fun an_emulator_pick_on_the_games_tab_keeps_the_tab_on_the_game_under_its_new_tag() = runTest {
+        val src = twoConsoles()
+        val store = MemoryLibraryIndexStore()
+        val st = onGamesTabAtMario(src, store)
+        choose(st, ContextKind.EMULATOR)
+        val sub = assertNotNull(st.screen.value.contextMenu?.sub)
+        assertEquals(listOf("GBA", "MGBA"), sub.values)
+        assertEquals(0, sub.current)                                    // GBA, the game's own tag, marked
+        st.onButton(NxButton.DOWN); st.onButton(NxButton.A)            // MGBA
+        assertEquals("Mario.gba\tMGBA\n", src.textAt("Home/Roms/Game Boy Advance (GBA)/systems.txt"))
+        val tab = st.gamesTab()
+        assertNull(tab.menu)
+        assertEquals("Mario", st.highlighted())
+        assertEquals("MGBA", tab.entries[st.selection.value.index].system.tag)
+        val saved = assertNotNull(store.text?.let(LibraryIndexCodec::decode))
+        assertEquals(listOf("Mario.gba"), saved.systems.first { it.tag == "MGBA" }.games.map { it.file })
+    }
+
+    @Test fun picking_the_emulator_in_use_on_the_games_tab_only_closes_the_menu() = runTest {
+        val src = twoConsoles()
+        val st = onGamesTabAtMario(src)
+        choose(st, ContextKind.EMULATOR); st.onButton(NxButton.A)       // GBA, already in use
+        assertNull(st.gamesTab().menu)
+        assertEquals("GBA", st.gamesTab().entries[st.selection.value.index].system.tag)
+        assertNull(src.textAt("Home/Roms/Game Boy Advance (GBA)/systems.txt"))
+    }
+
+    @Test fun an_emulator_pick_in_search_results_stays_in_them_on_the_game() = runTest {
+        val st = state(MemorySettings(ContentRef("Home")), src = twoConsoles()).also { it.load() }
+        st.showSearch("mario")
+        choose(st, ContextKind.EMULATOR); st.onButton(NxButton.DOWN); st.onButton(NxButton.A)
+        val list = assertIs<Screen.Games>(st.screen.value)
+        assertEquals(ListSource.Search("mario"), list.source)
+        assertNull(list.menu)
+        val game = list.entries[st.selection.value.index]
+        assertEquals("Mario", game.game.shownName)
+        assertEquals("MGBA", game.system.tag)
+    }
+
+    @Test fun an_emulator_pick_in_a_collection_stays_in_it_on_the_game() = runTest {
+        val src = FakeRomsSource(
+            dirs = mapOf(
+                "Home" to listOf("Roms", "Collections"),
+                "Home/Roms" to listOf("Game Boy (GB)", "Game Boy Advance (GBA)"),
+                "Home/Roms/Game Boy (GB)" to listOf("Tetris.gb"),
+                "Home/Roms/Game Boy Advance (GBA)" to listOf("Mario.gba"),
+                "Home/Collections" to listOf("Mix.txt"),
+            ),
+            texts = mapOf("Home/Collections/Mix.txt" to "$tetris\n$mario\n"),
+        )
+        val st = state(MemorySettings(ContentRef("Home")), src = src).also { it.load() }
+        assertEquals(listOf("Mix"), st.openCollectionsTab())
+        st.onButton(NxButton.A)
+        st.select(1)                                                    // Mario, after Tetris
+        choose(st, ContextKind.EMULATOR); st.onButton(NxButton.DOWN); st.onButton(NxButton.A)
+        assertEquals("Mario.gba\tMGBA\n", src.textAt("Home/Roms/Game Boy Advance (GBA)/systems.txt"))
+        val list = assertIs<Screen.Games>(st.screen.value)
+        assertEquals(ListSource.Collection("Mix"), list.source)
+        assertNull(list.menu)
+        assertEquals(1, st.selection.value.index)
+        assertEquals("MGBA", list.entries[1].system.tag)
+        assertEquals(listOf("Tetris", "Mario"), list.entries.map { it.game.shownName })
+    }
+
     private fun gbHome(vararg files: String) = FakeRomsSource(
         dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to listOf("Game Boy (GB)"), "Home/Roms/Game Boy (GB)" to files.toList()),
     )
