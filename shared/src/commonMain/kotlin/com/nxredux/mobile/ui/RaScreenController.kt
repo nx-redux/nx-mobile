@@ -156,7 +156,7 @@ internal class RaScreenController(
 
     /**
      * The open panel on the game list's highlighted game: when that game changed (or [force]), its cached achievements are
-     * read again. Signed out or no game: a message instead. A game with no cached data downloads in the background
+     * read again. Not signed in or no game: the game's details alone, or a message. A game with no cached data downloads in the background
      * ([RaController.fetchGame], not cancelled by the panel moving on); the panel shows it once it is cached.
      */
     fun followRaPanel(force: Boolean = false) = followRa(false, force)
@@ -181,14 +181,14 @@ internal class RaScreenController(
         // A Download Play row has no file and no achievements: as no game.
         val entry = (if (details) detailsEntry?.takeUnless { it.system.android } else s?.entries?.getOrNull(selection.value.index))
             ?.takeUnless { com.nxredux.mobile.runner.SystemRows.isRow(it.game.ref.value) }
-        if (details && (entry == null || achievements == null || settings.raUsername.isBlank())) {
+        if (details && (entry == null || !hasAchievements)) {
             raDetailJob?.cancel(); raDetailJob = null
             target.value = null
             return
         }
         val p = target.value ?: (if (details) RaPanel(null, "", RaPanelContent.Loading) else return)
         if (!details && s == null) return
-        if (!details && entry?.system?.android == true) { closeRaPanel(); return }   // the selection moved onto an Android game
+        if (!details && !offersPanel(entry)) { closeRaPanel(); return }   // the selection moved onto a game the panel is not offered for
         val path = entry?.game?.path
         if (!force && p.path == path) return
         if (details && !rested && path != null) {
@@ -203,8 +203,8 @@ internal class RaScreenController(
         // The tab the player chose stays with the panel as it follows the list.
         val keep = { content: RaPanelContent -> withTab(RaPanel(path, title, content, details = gameDetails, art = gameArt), p.chosen) }
         if (entry == null) { target.value = keep(RaPanelContent.NoData); return }
-        val c = achievements ?: run { if (!details) target.value = keep(RaPanelContent.NoData); return }
-        if (settings.raUsername.isBlank()) { target.value = keep(RaPanelContent.SignedOut); return }
+        // Not signed in: no achievements to show and none fetched; the panel holds the game's details alone.
+        val c = achievements?.takeIf { host.raSignedIn() } ?: run { if (!details) target.value = keep(RaPanelContent.NoData); return }
         val hash = raHashes[path] ?: (raFetches[path] as? RaGameFetch.Cached)?.hash ?: run {
             if (details && !rested && entry.game.path !in raFetches) {
                 // Not asked for yet: the highlight must rest on this game before it is downloaded.
@@ -282,7 +282,7 @@ internal class RaScreenController(
 
     /**
      * The open panel has the pad ([panelPress]): L1 / R1 its tabs, UP / DOWN scroll the Details tab or move over the
-     * achievements, A opens one's details (signed out: the RetroAchievements page), LEFT / RIGHT to the previous / next
+     * achievements, A opens one's details, LEFT / RIGHT to the previous / next
      * game (the panel follows), B back from an achievement's details or closes, X closes.
      */
     fun onRaPanelButton(p: RaPanel, button: NxButton) {
@@ -292,7 +292,6 @@ internal class RaScreenController(
                 is PanelPress.Row -> _raPanel.value = p.copy(row = press.row)
                 is PanelPress.Scroll -> _raPanelScroll.tryEmit(press.to)
                 PanelPress.Detail -> _raPanel.value = p.copy(detail = true)
-                PanelPress.SignIn -> { closeRaPanel(); showRetroAchievements() }
                 is PanelPress.Tab -> _raPanel.value = p.copy(tab = press.tab, chosen = press.tab)
             }
             NxButton.LEFT -> { selection.value = selection.value.up(wrap = false); host.refreshResume() }

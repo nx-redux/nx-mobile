@@ -40,6 +40,14 @@ class GameListTopStatsTest {
         assertFalse(gameListPanelIcon(available = false, dual = false, set))
     }
 
+    // The header's third row is the list's: whatever game is highlighted (details or none, an Android game), the
+    // header keeps one height, so the list under it never moves.
+    @Test fun the_headers_third_row_is_decided_for_the_whole_list() {
+        assertTrue(gameListHeaderNext(signedIn = true, panelShown = true))
+        assertFalse(gameListHeaderNext(signedIn = false, panelShown = true))   // signed out: only some games have a panel
+        assertFalse(gameListHeaderNext(signedIn = true, panelShown = false))
+    }
+
     @Test fun the_next_goal_follows_its_count_and_the_play_time_goes_under() {
         val time = InfoLine(InfoKind.TIME, "Today, 18s total")
         val count = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 27")

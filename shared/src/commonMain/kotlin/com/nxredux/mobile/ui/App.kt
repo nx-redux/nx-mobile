@@ -800,6 +800,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             layoutGlyph = layoutChoices[layoutInUse].glyph.takeIf { icons.layout },
             // Layouts → Details panel Hide: no icon or hint (X and the game's menu still open it).
             onPanel = state::toggleRaPanel.takeIf { panelIcon }, panelOpen = raPanel != null, panelDual = dual,
+            headerNext = gameListHeaderNext(signedIn, panelShown),
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
             jumpHint = s.isTab, tabRow = tabRow,
             onKidsLock = state::kidsParentPressed.takeIf { s.isTab && kidsOpen }, titleFor = titleFor,

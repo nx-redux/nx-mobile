@@ -149,6 +149,7 @@ fun GameListScreen(
     onPanel: (() -> Unit)? = null, // the panel's icon (touchscreens) and X's hint: the Details panel
     panelOpen: Boolean = false,    // the panel is open: its icon lit
     panelDual: Boolean = false,           // two screens: the panel holds the achievements alone, its X hint and icon named so ([panelLabel])
+    headerNext: Boolean = false,          // the header keeps its third row ([gameListHeaderNext])
     minimalOpening: MinimalOpening? = null,   // Minimal: this list's selected row opening as a folder: the others fade
     jumpHint: Boolean = false,            // the Games tab: L2 Jump leads the hints
     // The Games tab: the main menu's bottom row in the hint bar's place, given the hints ([GameListFrame]'s tabRow).
@@ -183,7 +184,7 @@ fun GameListScreen(
             emptyText = emptyText.takeIf { entries.isEmpty() }, artBox = artBox,
             onSearch = onSearch, onLayout = onLayout, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
             onPanel = onPanel, panelOpen = panelOpen, minimalOpening = minimalOpening,
-            tabRow = tabRow, onKidsLock = onKidsLock, titleFor = titleFor, panelDual = panelDual,
+            tabRow = tabRow, onKidsLock = onKidsLock, titleFor = titleFor, panelDual = panelDual, headerNext = headerNext,
             placeOf = { placeLabel(index.value(), entries.size) },
         )
     }
@@ -268,6 +269,7 @@ internal fun GameListFrame(
     titleFor: (() -> String)? = null,   // the Games tab: [title] as it is now, read only where it is drawn
     placeOf: () -> String? = { null },   // the selected game's place in the list ([placeLabel]), after the title; read only where drawn
     panelDual: Boolean = false,   // two screens: the panel's icon is the trophy ([gameListTitleIcons])
+    headerNext: Boolean = false,   // the header keeps its third row ([gameListHeaderNext])
 ) {
     // Layouts → Page title and Button hints, in effect ([LocalLauncherChrome]): hidden, the hint bar keeps its room; the
     // title's goes to the body (a List gets more rows, the other styles centre in it). The Games tab's as a console list's.
@@ -323,17 +325,17 @@ internal fun GameListFrame(
                 // With the selected game's info shown under it ([gameListTopStats]: List, Minimal and Grid), the main menu's
                 // two-line header instead, as Consoles' name over its count ([GridTitleLines]): the name in Home's strip type
                 // on the first line, the facts on the second ([HomeFactsLine]), the block centred in the header as
-                // [homeStatsHeader] centres it, short of the icons at the right. With the panel offered (its icon's rule,
-                // [onPanel]) a third line is kept ([gameListHeaderRows]), whatever is selected, so the list
-                // never moves; without, the header is two lines and the list has that room. A game with no lines to show:
-                // the title alone, on the icons' centre line, in the same header.
+                // [homeStatsHeader] centres it, short of the icons at the right. Where the list keeps a third line
+                // ([headerNext]: [gameListHeaderRows]' second), it is kept whatever is selected, so the list never
+                // moves; without, the header is two lines and the list has that room. A game with no lines to show: the
+                // title alone, on the icons' centre line, in the same header.
                 var headerExtraTop = 0f
                 if (chrome.listTitle && topStats) {
                     val k = nxTextScale()
                     val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = k)
                     val lh = homeStripLineH(frame)
                     val pitch = homeStripPitch(frame)
-                    val next = onPanel != null
+                    val next = headerNext
                     val block = gameListHeaderBlock(frame, next)
                     val height = gameListHeaderHeight(frame, next)
                     headerExtraTop = height - MENU_TAB_ROW_HEIGHT.value
@@ -590,7 +592,14 @@ internal fun gameListTopStats(style: MenuStyle, titleShown: Boolean, extraInfo: 
  */
 internal fun gameListBarRoom(tabbed: Boolean): Dp? = if (tabbed) null else MENU_BOTTOM_ROW_ROOM
 
-/** A game list's header lines on [f], dp from the title's top to the last line's bottom: the facts', and the next goal's with [next]. */
+/**
+ * Whether a game list's header keeps its third row ([gameListHeaderRows]' second): where its games may show achievements
+ * ([signedIn]) and Layouts → Details panel is [panelShown]. Decided for the list, not the highlighted game, so the
+ * header's height, and the list under it, stay put as the selection moves.
+ */
+internal fun gameListHeaderNext(signedIn: Boolean, panelShown: Boolean): Boolean = signedIn && panelShown
+
+/** A game list's header lines on [f], dp from the title's top to the last line's bottom: the facts', and the third row's with [next]. */
 internal fun gameListHeaderBlock(f: HomeFrame, next: Boolean): Float = (if (next) 2 else 1) * homeStripPitch(f) + homeStripLineH(f)
 
 /** A game list's header's height on [f] ([gameListTopStats]): its lines ([gameListHeaderBlock]), never under the icons' row. */

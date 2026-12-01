@@ -10,9 +10,7 @@ import com.nxredux.mobile.ui.nx.synopsisOf
 sealed interface RaPanelContent {
     /** The game's cached achievements are being read. */
     data object Loading : RaPanelContent
-    /** No RetroAchievements account: the panel offers the sign-in page. */
-    data object SignedOut : RaPanelContent
-    /** No game highlighted, or one RetroAchievements has no console for. */
+    /** No game highlighted, one RetroAchievements has no console for, or no achievements to show (not signed in). */
     data object NoData : RaPanelContent
     /** The game had no cached data: its achievements are downloading in the background. */
     data object Downloading : RaPanelContent
@@ -148,8 +146,6 @@ internal sealed interface PanelPress {
     data class Scroll(val to: PanelScroll) : PanelPress
     /** The highlighted achievement's details. */
     data object Detail : PanelPress
-    /** The RetroAchievements page, from the sign-in prompt. */
-    data object SignIn : PanelPress
     /** The tab row moves to [tab]. */
     data class Tab(val tab: PanelTab) : PanelPress
 }
@@ -157,7 +153,7 @@ internal sealed interface PanelPress {
 /**
  * [button] on [p]: L1 / R1 the previous / next tab (no wrap, nothing without a tab row). On the Details tab UP / DOWN
  * scroll its text, which stops at its ends by itself. On the Achievements tab UP / DOWN move over the rows and A opens
- * the highlighted one, or signs in from the sign-in prompt (shown only without details). Nothing while an
+ * the highlighted one. Nothing while an
  * achievement's details are open: B leaves them first.
  */
 internal fun panelPress(p: RaPanel, button: NxButton): PanelPress {
@@ -177,11 +173,7 @@ internal fun panelPress(p: RaPanel, button: NxButton): PanelPress {
     return when (button) {
         NxButton.UP -> if (last < 0) PanelPress.None else PanelPress.Row((p.row - 1).coerceIn(0, last))
         NxButton.DOWN -> if (last < 0) PanelPress.None else PanelPress.Row((p.row + 1).coerceIn(0, last))
-        NxButton.A -> when {
-            p.content is RaPanelContent.SignedOut -> PanelPress.SignIn
-            last >= 0 -> PanelPress.Detail
-            else -> PanelPress.None
-        }
+        NxButton.A -> if (last >= 0) PanelPress.Detail else PanelPress.None
         else -> PanelPress.None
     }
 }

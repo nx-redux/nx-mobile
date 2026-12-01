@@ -7641,18 +7641,20 @@ class AppStateTest {
         assertEquals(3, assertIs<Screen.RaConsoles>(state.screen.value).consoles.single().games.size)
     }
 
-    // Game data cached by a RetroAchievements job (Download all, here a sign-out's reset) shows in the menus'
-    // game info as the job ends, not only after a game is played.
+    // A RetroAchievements job (Download all, here a sign-out's reset) refreshes the menus' game info as it ends, not
+    // only after a game is played. Signed out (the name kept, the token gone), no game shows its progress.
     @Test fun a_finished_retroachievements_job_refreshes_the_game_info() = runTest {
         val f = raFixture()
-        f.state.settings.raUsername = "me"   // signed in once: the progress reads under the account's name
+        f.state.settings.raUsername = "me"; f.state.settings.raToken = "t"
         val hash = "a".repeat(32)
         f.store.putGame('a')
         RaGamePointers.write(f.store, hash, RaGamePointer("GB", "home", "Roms/Game Boy (GB)", "Tetris.gb", "Tetris"))
         val path = GamePath.of(GameRef("home", "Roms/Game Boy (GB)", "Tetris.gb"))
-        assertNull(f.state.gameInfo.value[path]?.ra)   // cached after the menu's last read
-        f.controller.signOut(); advanceUntilIdle()
+        f.state.onForeground(); advanceUntilIdle()
         assertEquals(RaProgress(0, 1, "First"), f.state.gameInfo.value[path]?.ra)
+        f.controller.signOut(); advanceUntilIdle()
+        assertEquals("me", f.state.settings.raUsername)
+        assertNull(f.state.gameInfo.value[path]?.ra)
     }
 
     // --- The achievements panel over a game list (the trophy icon, X) ---
@@ -7724,6 +7726,48 @@ class AppStateTest {
             f.state.onButton(toward); advanceUntilIdle()
         }
         assertNull(f.state.raPanel.value)
+    }
+
+    // Signing out drops the token and keeps the name. Not signed in, the panel shows no achievements: the open panel
+    // closes as the selection lands on a game with no details (the panel is not offered for it), and X does not open it.
+    @Test fun signed_out_the_panel_closes_on_a_game_without_details() = runTest {
+        val f = panelFixture()
+        f.state.selectTab(1)
+        val entries = f.state.gamesTab().entries
+        val tetris = entries.indexOfFirst { it.game.shownName == "Tetris" }
+        f.state.select(tetris)
+        f.state.onButton(NxButton.X); advanceUntilIdle()
+        assertIs<RaPanelContent.Game>(f.state.raPanel.value?.content)
+        f.state.settings.raToken = null   // signed out, the name kept
+        f.state.select(if (tetris > 0) tetris - 1 else tetris + 1); advanceUntilIdle()
+        assertNull(f.state.raPanel.value)
+        f.state.select(tetris)
+        f.state.onButton(NxButton.X); advanceUntilIdle()
+        assertNull(f.state.raPanel.value)
+    }
+
+    // On two screens the panel is offered only for a game with a set: the open panel closes as the selection leaves
+    // for a game without one.
+    @Test fun the_dual_panel_closes_on_a_game_without_a_set() = runTest {
+        val f = panelFixture()
+        f.state.onDualMenu(true)
+        f.state.selectTab(1)
+        val entries = f.state.gamesTab().entries
+        val tetris = entries.indexOfFirst { it.game.shownName == "Tetris" }
+        f.state.select(tetris)
+        f.state.onButton(NxButton.X); advanceUntilIdle()
+        assertNotNull(f.state.raPanel.value)
+        f.state.select(if (tetris > 0) tetris - 1 else tetris + 1); advanceUntilIdle()
+        assertNull(f.state.raPanel.value)
+    }
+
+    // On two screens the top screen's achievements follow the same signed-in test: a kept name alone shows none.
+    @Test fun the_top_screen_shows_no_achievements_after_a_sign_out() = runTest {
+        val f = panelFixture()
+        f.state.settings.raToken = null   // signed out, the name kept
+        f.state.onDualMenu(true)
+        f.state.openConsole("GB"); runCurrent()
+        assertNull(topTitles(f.state))
     }
 
     // --- The menu on the second display ---

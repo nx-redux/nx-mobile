@@ -6,7 +6,6 @@ import com.nxredux.mobile.ui.nx.nxScrollFade
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -31,7 +30,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -103,11 +101,11 @@ private val SHOULDER_GAP = 6.dp
  * under it too). Its game's name, then its tabs ([panelTabs]): with two, a tab row (L1 / R1, or a tap on a word) over
  * the open one. The Details tab is the game's screenshot and box, facts and synopsis, scrolled by UP / DOWN ([scroll]) or a drag;
  * the Achievements tab lists them as the RetroAchievements tool does (at its text
- * sizes), or one achievement's details, or a message while loading, signed out or without cached data.
+ * sizes), or one achievement's details, or a message while loading or without cached data.
  * The pad's other buttons are the list's; on touch the system back and a tap beside the panel stand in. Over the
  * modals' scrim, which closes it on a tap.
- * [onRow]: a tap on an achievement (its details); [onTab]: a tap on a tab's word; [onButton]: the sign-in button, as a
- * pad press.
+ * [onRow]: a tap on an achievement (its details); [onTab]: a tap on a tab's word; [onButton]: a tap beside the panel,
+ * as X.
  */
 @Composable
 fun RaPanelOverlay(
@@ -118,13 +116,13 @@ fun RaPanelOverlay(
     var last by remember { mutableStateOf(panel) }
     if (panel != null) last = panel
     SlidePanel(panel != null, onDismiss = { onButton(NxButton.X) }) {
-        last?.let { p -> RaPanelBody(p, onRow, onButton, onTab, scroll) }
+        last?.let { p -> RaPanelBody(p, onRow, onTab, scroll) }
     }
 }
 
 @Composable
 private fun ColumnScope.RaPanelBody(
-    p: RaPanel, onRow: (Int) -> Unit, onButton: (NxButton) -> Unit, onTab: (PanelTab) -> Unit, scroll: Flow<PanelScroll>,
+    p: RaPanel, onRow: (Int) -> Unit, onTab: (PanelTab) -> Unit, scroll: Flow<PanelScroll>,
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -150,7 +148,7 @@ private fun ColumnScope.RaPanelBody(
         when {
             // A new game starts at the text's top.
             tab == PanelTab.DETAILS -> key(p.path) { DetailsTab(p.details ?: PanelDetails(null, null), p.art, scroll) }
-            c !is RaPanelContent.Game || c.achievements.isEmpty() -> ContentMessage(p, onButton)
+            c !is RaPanelContent.Game || c.achievements.isEmpty() -> ContentMessage(p)
             p.detail && a != null -> AchievementDetail(a, raBadgeModel(c.badges, a), muted = false, modifier = Modifier.fillMaxSize())
             else -> {
                 val rows = remember(c.achievements, c.badges) { c.achievements.map { r -> raAchievementRow(r, c.badges) } }
@@ -346,12 +344,10 @@ private val BANNER_CORNER = 12.dp
 
 /** What the Achievements tab says of [p]'s achievements in place of their rows. */
 @Composable
-private fun ContentMessage(p: RaPanel, onButton: (NxButton) -> Unit) {
+private fun ContentMessage(p: RaPanel) {
     val noAchievements = if (p.path == null) "No game selected." else "This game has no achievements."
     val text = when (val c = p.content) {
         RaPanelContent.Loading -> "Loading…"
-        RaPanelContent.SignedOut ->
-            return PanelMessage("Sign in to RetroAchievements to see this game's achievements.", action = "Sign in") { onButton(NxButton.A) }
         RaPanelContent.NoData -> noAchievements
         RaPanelContent.Downloading -> "Downloading this game's achievements…"
         is RaPanelContent.Failed -> "Couldn't download this game's achievements: ${c.reason}."
@@ -365,18 +361,10 @@ private fun ContentMessage(p: RaPanel, onButton: (NxButton) -> Unit) {
 }
 
 @Composable
-private fun PanelMessage(text: String, action: String? = null, onAction: () -> Unit = {}) {
+private fun PanelMessage(text: String) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text, color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center)
-        if (action != null) {
-            Spacer(Modifier.height(14.dp))
-            Text(
-                action, color = colors.onAccent, fontFamily = font, fontSize = nxModalSmall(), fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.background(colors.accent, RoundedCornerShape(50)).pointerInput(Unit) { detectTapGestures { onAction() } }
-                    .padding(horizontal = 16.dp, vertical = 7.dp),
-            )
-        }
     }
 }

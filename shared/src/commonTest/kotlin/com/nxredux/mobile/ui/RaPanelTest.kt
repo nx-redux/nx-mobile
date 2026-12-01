@@ -51,7 +51,7 @@ class RaPanelTest {
     @Test
     fun nothingToShowUnderAchievementsLeavesTheDetailsAlone() {
         val none = listOf(
-            RaPanelContent.SignedOut, RaPanelContent.NoData, RaPanelContent.Unrecognised("abc"), RaPanelContent.Unreadable,
+            RaPanelContent.NoData, RaPanelContent.Unrecognised("abc"), RaPanelContent.Unreadable,
             RaPanelContent.Game("h", emptyList(), emptyMap()),
         )
         for (c in none) assertEquals(listOf(PanelTab.DETAILS), panelTabs(panel(c, details)), "$c")
@@ -61,7 +61,7 @@ class RaPanelTest {
     fun withoutDetailsTheAchievementsAlone() {
         val all = listOf(
             game, RaPanelContent.Loading, RaPanelContent.Downloading, RaPanelContent.Failed("no connection"),
-            RaPanelContent.SignedOut, RaPanelContent.NoData, RaPanelContent.Unrecognised("abc"), RaPanelContent.Unreadable,
+            RaPanelContent.NoData, RaPanelContent.Unrecognised("abc"), RaPanelContent.Unreadable,
         )
         for (c in all) {
             assertEquals(listOf(PanelTab.ACHIEVEMENTS), panelTabs(panel(c, null)), "$c")
@@ -207,12 +207,16 @@ class RaPanelTest {
         assertEquals(PanelPress.None, panelPress(on(achievementsTab, RaPanelContent.Downloading), NxButton.A))
     }
 
+    // Not signed in (the token gone, the name kept) the panel shows no achievements: a game with details gets the
+    // Details tab alone, no tab row to move along; a game without details is not offered the panel.
     @Test
-    fun aSignsInFromThePromptWithoutDetails() {
-        assertEquals(PanelPress.SignIn, panelPress(on(achievementsTab, RaPanelContent.SignedOut, d = null), NxButton.A))
-        assertEquals(PanelPress.SignIn, panelPress(on(achievementsTab, RaPanelContent.SignedOut, d = PanelDetails(null, null)), NxButton.A))
-        // With details there is no prompt: the details alone.
-        assertEquals(PanelPress.None, panelPress(on(detailsTab, RaPanelContent.SignedOut), NxButton.A))
+    fun notSignedInTheDetailsAloneOrNoPanel() {
+        val signedOut = panel(RaPanelContent.NoData, details)
+        assertEquals(listOf(PanelTab.DETAILS), panelTabs(signedOut))
+        assertEquals(PanelPress.None, panelPress(signedOut, NxButton.R1))
+        assertEquals(PanelPress.None, panelPress(signedOut, NxButton.A))
+        assertTrue(panelOffered(signedIn = false, details = true, dual = false, android = false, info = null))
+        assertFalse(panelOffered(signedIn = false, details = false, dual = false, android = false, info = null))
     }
 
     @Test

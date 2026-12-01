@@ -331,10 +331,10 @@ class RaController(
         withContext(work) { RaLibraryView.recentUnlocks(platform.store, journal, confirmed, settings.raUsername, limit) }
     suspend fun achievements(hash: String): List<RaAchievement> = withContext(work) { RaLibraryView.achievements(platform.store, journal, confirmed, hash, settings.raUsername) }
 
-    /** The menu's per-game progress; empty when signed out or the cache won't read. */
+    /** The menu's per-game progress; empty when signed out (the name outlives a sign-out: the token decides) or the cache won't read. */
     suspend fun progressByPath(): Map<String, RaProgress> = withContext(work) {
-        if (settings.raUsername.isBlank()) return@withContext emptyMap()
-        try { RaLibraryView.progressByPath(platform.store, journal, confirmed, settings.raUsername) } catch (e: RaStoreException) { emptyMap() }
+        val user = settings.raUsername.takeIf { settings.raToken != null && it.isNotBlank() } ?: return@withContext emptyMap()
+        try { RaLibraryView.progressByPath(platform.store, journal, confirmed, user) } catch (e: RaStoreException) { emptyMap() }
     }
 
     /** The cached games' hashes by library path (a game list's achievements panel); empty when the cache won't read. */
