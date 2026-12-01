@@ -320,16 +320,16 @@ interface AppSettings {
         get() = OptionTextSize.DEFAULT
         set(value) {}
     /**
-     * Layouts → Page title: the main menu's tab row and a game list's title (default on). Hidden, it takes effect only
-     * where a pad's buttons exist ([com.nxredux.mobile.ui.nx.launcherChromeFor]); L1 / R1 still switch tabs.
+     * Layouts → Page title: a game list's title and the game info under it (default on); hidden, their room stays empty.
+     * The main menu's tabs always show ([com.nxredux.mobile.ui.nx.launcherChromeFor]).
      */
     var menuPageTitle: Boolean
-    /** Layouts → Button hints: the main menu's and game lists' hint bar (default off); hidden only where buttons exist, as [menuPageTitle]. */
+    /** Layouts → Button hints: the main menu's and game lists' hints (default off); hidden only where buttons exist, their room kept. */
     var menuButtonHints: Boolean
     /**
      * Layouts → Extra info: the launcher menus' game stats (the play time, achievements and next goal on cards, tiles,
-     * captions and the List band, Home's cards too); default on. Unlike [menuPageTitle] it applies everywhere, touch only
-     * or not. Console and collection game counts are not stats and stay. Home's strip follows [menuHomeStats].
+     * captions and the game list header, Home's cards too); default on. It applies everywhere, touch only or not; hidden,
+     * its room stays empty. Console and collection game counts are not stats and stay. Home's strip follows [menuHomeStats].
      */
     var menuExtraInfo: Boolean
     /** Layouts → Home stats: Home's stats strip (its cards' info follows [menuExtraInfo]); default on. */

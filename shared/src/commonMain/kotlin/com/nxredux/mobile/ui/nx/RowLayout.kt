@@ -279,11 +279,9 @@ internal fun rowBlockTop(bodyDp: Float, itemH: Float, captionDp: Float): Float {
 }
 
 /**
- * For Layouts → Page title Hide: a Grid, Carousel or Backdrop (row or stack) takes the hidden page title's room
- * [titleRoomDp] into its own box, [boxDp] tall, instead of a spacer above it. Its items are sized from this body, the box
- * less the room (exactly the shown title's body), so their size, count and spacing don't change; its block is then
- * centred in the whole box, from where the title would be down to the hint bar (or its kept room), so it moves up by
- * half the room. No room (the title shown): the box itself.
+ * A main menu row or stack with no tab row at its body's top (the tabs are at the bottom) takes that row's room
+ * [titleRoomDp] into its own box, [boxDp] tall: its items are sized from this body, the box less the room, and its block
+ * centred in the whole box. No room: the box itself.
  */
 internal fun titleRoomSizingBody(boxDp: Float, titleRoomDp: Float): Float = (boxDp - titleRoomDp.coerceAtLeast(0f)).coerceAtLeast(0f)
 

@@ -225,7 +225,7 @@ internal fun gamesTabHintCandidates(offered: List<Hint>): List<Hint> =
  * a console list's top: the title row ([titleFor]: the highlighted game's console, read where it is drawn), the
  * selected game's info under it, the same icons (and, in a Kids play window, the main menu's lock), all following
  * Layouts → Page title as a console list's; and the main menu's bottom row ([MenuBottomRow], given the [hints]) where
- * a game list has its hint bar, shown as the main menu shows it ([LauncherChrome.tabRow]). The style's items are built only for the style shown,
+ * a game list has its hint bar, its tabs always shown. The style's items are built only for the style shown,
  * once per [dataKey]: [gridTiles] (Grid, Carousel), [backdropGames] (Backdrop's games row), [listRows] (List; App draws the selected
  * game's screenshot behind it) and [minimalRows] (Minimal: the names alone, on plain black).
  */
@@ -257,8 +257,8 @@ internal fun GameListFrame(
     panelDual: Boolean = false,   // two screens: the panel's icon is the trophy ([gameListTitleIcons])
     headerInfo: (() -> List<InfoLine>)? = null,   // the header's line under the title; null: [info] as it is
 ) {
-    // Layouts → Page title and Button hints, in effect ([LocalLauncherChrome]): hidden, the hint bar keeps its room; the
-    // title's goes to the body (a List gets more rows, the other styles centre in it). The Games tab's as a console list's.
+    // Layouts → Page title and Button hints, in effect ([LocalLauncherChrome]): hidden, the title's room and the hint
+    // bar's stay, empty ([gameListBody]). The Games tab's as a console list's.
     val chrome = LocalLauncherChrome.current
     val tabbed = tabRow != null
     val titleOf = remember(title, titleFor) { titleFor ?: { title } }

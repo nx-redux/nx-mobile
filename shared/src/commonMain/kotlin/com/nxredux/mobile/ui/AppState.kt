@@ -696,7 +696,7 @@ class AppState(
 
     /**
      * The UI reports the footer mode ([footerModeFor]: a controller or the portrait pad, else touch only), which decides
-     * whether Layouts → Page title's Hide is in effect ([launcherChromeFor]).
+     * whether Layouts → Button hints' Hide is in effect and whether there is a hint bar at all ([launcherChromeFor]).
      */
     fun onFooterMode(mode: FooterMode) {
         footerMode = mode

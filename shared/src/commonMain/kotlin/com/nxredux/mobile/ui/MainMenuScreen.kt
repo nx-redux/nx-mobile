@@ -180,16 +180,14 @@ fun MainMenuScreen(
             val tapOpens = remember(rows) { { i: Int -> !mainRowTakesTwoTaps(rows.getOrNull(i)) } }
             CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
                 val iconsRoom = mainMenuIconsRoom(topIcons.isNotEmpty())
-                // A Grid or Carousel body in the scaffold's slot (a Grid's game info is in its tile, a
-                // row's under its centre item), so it runs from the tab row down to the hint bar. The scaffold draws no list
-                // here, so its index is unused.
-                // [keepBarRoom] false (a Carousel): Button hints hidden, the body runs down to the bottom too, so the row
-                // centres between what shows above and below it, as a hidden page title gives it the title's room.
-                @Composable fun slot(keepBarRoom: Boolean = true, body: @Composable (Modifier) -> Unit) {
+                // A Grid or Carousel body in the scaffold's slot (a Grid's game info is in its tile, a row's under its
+                // centre item), down to the scaffold's bar row, empty here (the hints are the tab row's). The scaffold
+                // draws no list here, so its index is unused.
+                @Composable fun slot(body: @Composable (Modifier) -> Unit) {
                     NxScreenScaffold(
                         rows = emptyList(), selectedIndex = 0,
                         hints = emptyList(), onSelect = onSelect, onOpen = onOpen, modifier = Modifier.weight(1f), onHint = onHint, grid = body,
-                        hideHints = chrome.emptyBarRoom, keepBarRoom = keepBarRoom,
+                        hideHints = chrome.emptyBarRoom,
                     )
                 }
                 // Home: List, the Grid dashboard or Carousel, by Home's own style (Layouts → Home; never
@@ -280,7 +278,7 @@ fun MainMenuScreen(
                         // heights, which a sliding page keeps, so the row does not drift while it slides.
                         val bodyHeightPx = remember { mutableIntStateOf(0) }
                         val shift = mainMenuCarouselShift(pageHeightPx.intValue, bodyHeightPx.intValue, LocalDensity.current.density, titleRoom)
-                        slot(keepBarRoom = false) { body ->
+                        slot { body ->
                             val m = body.onSizeChanged { bodyHeightPx.intValue = it.height }
                             if (orientation == MenuOrientation.VERTICAL) NxBackdropStack(
                                 null, tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,

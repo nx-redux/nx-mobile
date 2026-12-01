@@ -31,8 +31,7 @@ data class LauncherChrome(
  * The chrome in effect: a setting hides its part while buttons exist to stand in for it ([FooterMode.HINTS]: a
  * controller, or the portrait pad). The main menu's tabs always show: Page title hides a game list's title, Button
  * hints the hints beside the tabs, never the tabs themselves. Touch only there is
- * no hint bar ([NxHintBar]) and Netplay always moves to the game's menu. AppState follows the same rule for the tab
- * row's focus. Recent and Search are always icons, at the top right of the main menu or a game list's title.
+ * no hint bar ([NxHintBar]) and Netplay always moves to the game's menu. Recent and Search are always icons, at the top right of the main menu or a game list's title.
  * [extraInfo] (Extra info) and [homeStats] (Home stats)
  * are no way round the menu, so they follow their settings whatever the footer mode.
  */
