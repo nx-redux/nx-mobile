@@ -92,6 +92,10 @@ class DsMenuTest {
         val ds = DsMenu.withConsole(emptyList()).single()
         assertEquals(DsMenu.TITLE, com.nxredux.mobile.ui.consoleInfoLines(com.nxredux.mobile.ui.MainRow.System(ds)).single().text)
         assertEquals("1 game", com.nxredux.mobile.ui.consoleInfoLines(com.nxredux.mobile.ui.MainRow.System(system("NDS").copy(games = listOf(DsMenu.entry())))).single().text)
+        // The Grid's title and the Carousel's line under the logo say the same, through the tile.
+        val tile = com.nxredux.mobile.ui.gridTiles(listOf(com.nxredux.mobile.ui.MainRow.System(ds))).single() as com.nxredux.mobile.ui.GridTile.Logo
+        assertEquals(DsMenu.TITLE, tile.countLabel)
+        assertEquals(null, (com.nxredux.mobile.ui.gridTiles(listOf(com.nxredux.mobile.ui.MainRow.System(system("GBA")))).single() as com.nxredux.mobile.ui.GridTile.Logo).countLabel)
     }
 
     @Test fun the_empty_ds_console_goes_before_unassigned() {

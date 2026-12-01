@@ -180,10 +180,13 @@ internal fun markNameLines(name: String, max: Int, fits: (String) -> Boolean): L
     return lines
 }
 
-/** The Grid's title for its selected [tile]: a console's or collection's name over its game count (null while unknown); null for anything else. */
-internal fun gridTitle(tile: GridTile?): Pair<String, Int?>? = when (tile) {
-    is GridTile.Logo -> tile.name to tile.count
-    is GridTile.Collection -> tile.name to tile.count
+/** A Grid's title: a [name] over its game [count] (null while unknown), or over [label] where words stand in the count's place. */
+internal data class GridTitle(val name: String, val count: Int?, val label: String? = null)
+
+/** The Grid's title for its selected [tile]: a console's or collection's ([GridTitle]); null for anything else. */
+internal fun gridTitle(tile: GridTile?): GridTitle? = when (tile) {
+    is GridTile.Logo -> GridTitle(tile.name, tile.count, tile.countLabel)
+    is GridTile.Collection -> GridTitle(tile.name, tile.count)
     else -> null
 }
 

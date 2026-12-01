@@ -275,7 +275,7 @@ fun MainMenuScreen(
                                     val titleWidth = (maxWidth - inset.start - inset.end).value - iconsWidth
                                     Box(Modifier.fillMaxSize().pageFixed()) {
                                         GridTitleLines(
-                                            title.first, title.second, inset.start.value, header.stripTop, titleWidth,
+                                            title.name, title.count, title.label, inset.start.value, header.stripTop, titleWidth,
                                             homeStripLineH(whole), homeStripPitch(whole),
                                         )
                                     }

@@ -468,15 +468,16 @@ internal fun HomeStripLines(strip: HomeStrip, lines: Int, gutter: Float, top: Fl
 /**
  * A main menu Grid's title in Home's stats header ([HomeStripLines]' places and type): the selected console's or
  * collection's [name] on the first line, its game [count] on the second as Home's "5 achievements" (the number bright,
- * the word grey); the count's line empty while unknown.
+ * the word grey), or the [label] standing in its place, grey; the count's line empty while unknown.
  */
 @Composable
-internal fun GridTitleLines(name: String, count: Int?, gutter: Float, top: Float, width: Float, lh: Float, pitch: Float) {
+internal fun GridTitleLines(name: String, count: Int?, label: String?, gutter: Float, top: Float, width: Float, lh: Float, pitch: Float) {
     val colors = LocalNxColors.current
     val line = Modifier.fillMaxWidth().height(lh.dp)
     Box(Modifier.offset(gutter.dp, top.dp).width(width.coerceAtLeast(0f).dp)) {
         Row(line, Arrangement.Start, Alignment.CenterVertically) { StripText(name, colors.listText) }
-        if (count != null) Row(line.offset(y = pitch.dp), Arrangement.Start, Alignment.CenterVertically) {
+        if (label != null) Row(line.offset(y = pitch.dp), Arrangement.Start, Alignment.CenterVertically) { StripText(label, colors.hint) }
+        else if (count != null) Row(line.offset(y = pitch.dp), Arrangement.Start, Alignment.CenterVertically) {
             StripText("$count", colors.listText); StripText(gamesWord(count), colors.hint)
         }
     }

@@ -136,15 +136,18 @@ internal fun gameInfoLabel(achievements: Boolean): String = if (achievements) "A
  * A console row's info line: its games over every tag it merges (SFC and SUPA are one row). The systems are the
  * playable ones with hidden games already dropped, so this is what opening the console lists.
  */
-internal fun consoleInfoLines(row: MainRow.System): List<InfoLine> {
-    val games = row.systems.sumOf { it.gameCount }
-    // The DS or 3DS console a library without its games gets: its one row is Download Play, not "0 games".
-    val label = when {
-        games == 0 && row.systems.any { it.tag == "NDS" } -> com.nxredux.mobile.runner.DsMenu.TITLE
-        games == 0 && row.systems.any { it.tag == "3DS" } -> com.nxredux.mobile.runner.N3dsDownloadPlay.TITLE
-        else -> gamesLabel(games)
-    }
-    return listOf(InfoLine(InfoKind.COUNT, label))
+internal fun consoleInfoLines(row: MainRow.System): List<InfoLine> =
+    listOf(InfoLine(InfoKind.COUNT, consoleDownloadPlay(row) ?: gamesLabel(row.systems.sumOf { it.gameCount })))
+
+/**
+ * What stands in place of a console's game count: the DS or 3DS console a library without its games gets has one row,
+ * Download Play, so it is named by that, not "0 games"; null for any other console.
+ */
+internal fun consoleDownloadPlay(row: MainRow.System): String? = when {
+    row.systems.sumOf { it.gameCount } != 0 -> null
+    row.systems.any { it.tag == "NDS" } -> com.nxredux.mobile.runner.DsMenu.TITLE
+    row.systems.any { it.tag == "3DS" } -> com.nxredux.mobile.runner.N3dsDownloadPlay.TITLE
+    else -> null
 }
 
 /** A collection row's info line: the games its list shows ("1 game", "N games"); none when its file would not read. */

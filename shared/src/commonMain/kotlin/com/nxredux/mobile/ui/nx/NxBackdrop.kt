@@ -766,7 +766,7 @@ internal fun SlotTile(tile: GridTile, k: Float, slotW: Float, scale: () -> Float
                     val top = underLogoTop(0f, maxHeight.value, logoDrawnHeight(maxWidth.value, maxHeight.value, logoAspect(res)), 8f)
                     // Unbounded: a count wider than a narrow slot keeps its line, centred on the logo.
                     Text(
-                        gamesLabel(count),
+                        tile.countLabel ?: gamesLabel(count),
                         Modifier.align(Alignment.TopCenter).offset { IntOffset(0, top.dp.roundToPx()) }.wrapContentWidth(unbounded = true)
                             .countGrowthLayer(scale),
                         color = colors.listText, maxLines = 1, softWrap = false,
