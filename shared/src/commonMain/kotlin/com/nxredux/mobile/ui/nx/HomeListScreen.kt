@@ -65,7 +65,7 @@ internal fun HomeListScreen(
     // The names and the strip on the page inset, as the tab words.
     val inset = nxPageInset()
     val fontScale = LocalDensity.current.fontScale
-    // Only the text scale and the orientation (the underline) shape the strip; the frame's size is not read.
+    // Only the text scale and the orientation shape the strip; the frame's size is not read.
     val frame = HomeFrame(0f, 0f, portrait = portrait, textScale = fontScale, titleHidden = false, stripScale = nxTextScale())
     // The strip as a header ([homeHeaderFor]), as on Grid and Carousel Home, inside every List's top room
     // ([titledListTop]), which stays the same with no strip.

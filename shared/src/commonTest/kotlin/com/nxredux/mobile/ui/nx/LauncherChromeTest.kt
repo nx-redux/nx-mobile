@@ -45,8 +45,8 @@ class LauncherChromeTest {
         assertEquals(true, launcherChromeFor(true, true, pad).netplayHint)
     }
 
-    // [LauncherChrome.emptyBarRoom]: hints Button hints hid with buttons to press; touch only has no hints to hide (the
-    // bar's room stays all the same, [com.nxredux.mobile.ui.gameListBody]).
+    // [LauncherChrome.emptyBarRoom]: Button hints Off with buttons to press hides the bar's hints. Touch only has no
+    // hints to hide; the bar's room is kept all the same ([com.nxredux.mobile.ui.gameListBody]).
     @Test fun the_empty_bar_room_is_hints_hidden_with_buttons_to_press() {
         assertEquals(false, launcherChromeFor(true, false, touch).emptyBarRoom)
         assertEquals(true, launcherChromeFor(true, false, pad).emptyBarRoom)

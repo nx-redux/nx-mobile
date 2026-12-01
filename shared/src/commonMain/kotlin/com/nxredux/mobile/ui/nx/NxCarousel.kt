@@ -226,13 +226,14 @@ internal fun carouselCaptionRows(title: String?, info: List<InfoLine>, gameList:
 internal fun statRows(stats: List<InfoLine>): List<List<InfoLine>> =
     listOf(stats.filter { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.NEXT }, stats.filter { it.kind == InfoKind.TIME }).filter { it.isNotEmpty() }
 
-/** A game list Carousel's lines ([carouselGameLines]): those in the selected card's [picture], those [underTitle]. */
+/** A game's lines by kind ([carouselGameLines]): its stats ([picture]) and its details ([underTitle]). */
 internal data class CarouselGameLines(val picture: List<InfoLine>, val underTitle: List<InfoLine>)
 
 /**
- * A game list Carousel's selected game's [lines] by kind: the play time and the achievements (the count, the next goal)
- * in its picture; its details (the genre, "<year> · <publisher>": the stored ScreenScraper facts) under its name. The
- * genre's stand-in for a game with no genre stored ([NO_GENRE]) alone is no detail: nothing goes under the name then.
+ * A game's [lines] by kind, for a game list header's line to take each kind apart
+ * ([com.nxredux.mobile.ui.gameInfoApart]): its stats (the play time, the achievement count, the next goal) and its
+ * details (the genre, "<year> · <publisher>": the stored ScreenScraper facts). The genre's stand-in for a game with no
+ * genre stored ([NO_GENRE]) alone is no detail.
  */
 internal fun carouselGameLines(lines: List<InfoLine>): CarouselGameLines {
     val (details, stats) = lines.partition { it.kind == InfoKind.GENRE || it.kind == InfoKind.RELEASE }

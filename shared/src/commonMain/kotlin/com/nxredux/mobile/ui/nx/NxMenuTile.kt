@@ -346,7 +346,7 @@ private fun GameTile(
                 // The info lines' grey, or on an unselected Grid tile ([drained]) a step under its name.
                 // Unselected, ink at [DRAIN_SUB_ALPHA], easing to the hint grey with the picture ([litness]), as the name does.
                 // Both colours are read while drawing, so the ease redraws the caption instead of recomposing the tile
-                // every frame; the lines built by [infoText] (a tile's info line, Home's info rows and the stat rows) take
+                // every frame; the lines built by [infoText] (a tile's info line, Home's info rows) take
                 // their colour in composition.
                 val subOf = ColorProducer { if (!drained) colors.hint else lerp(colors.listText.copy(alpha = DRAIN_SUB_ALPHA), colors.hint, litness()) }   // role: an unselected Grid tile's under-name lines
                 // An unselected Grid tile's name in ink at [DRAIN_NAME_ALPHA], easing to the accent with its picture ([litness]).
