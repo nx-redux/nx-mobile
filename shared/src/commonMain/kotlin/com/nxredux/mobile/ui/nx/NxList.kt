@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,8 +43,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -75,8 +74,11 @@ data class NxRow(
     val spacer: Boolean = false, val section: Boolean = false, val tag: String? = null,
     /** A leading icon (a file list's folder), in the label's ink: dark on the pill, the list text off it. */
     val icon: DrawableResource? = null,
-    /** A 1 dp line on the row's top edge, inset to the label's start: where a menu's next group begins. */
-    val dividerAbove: Boolean = false,
+    /**
+     * A small grey name above the row, on its own line in line with the label, never selected or tapped: a menu's group
+     * name over the group's first row ([NX_ROW_HEADER_LINE], [NX_ROW_HEADER_GAP]).
+     */
+    val header: String? = null,
 )
 
 /** Aim for ~this physical row height on any display; the row count follows from the list height. A rich row targets 1.5x this. */
@@ -167,7 +169,8 @@ internal fun NxList(
         val pitch = with(density) { rowHeight.roundToPx() }
         val highlight = if (greyPill) colors.main.copy(alpha = NX_GREY_PILL_ALPHA) else nxHighlight()   // role: a list's grey selection pill
         // A word list ([wordInk]) draws no pill: the selected row's ink alone marks it.
-        val pill = remember(glide, state, pitch, highlight, wordInk) { if (wordInk != null) Modifier.fillMaxSize() else Modifier.fillMaxSize().nxPillGlide(glide, state, pitch, highlight) }
+        val headed = rememberNxHeadedLayout(rows, rowHeight)
+        val pill = remember(glide, state, pitch, highlight, wordInk, headed) { if (wordInk != null) Modifier.fillMaxSize() else Modifier.fillMaxSize().nxPillGlide(glide, state, pitch, highlight, headed = headed) }
         // The rows read the selection through this State, each in its own scope ([NxListRow]): a step recomposes the rows
         // whose selected or lit state changed, not every row on screen.
         val selection = rememberUpdatedState(selectedIndex)
@@ -180,16 +183,22 @@ internal fun NxList(
             itemsIndexed(rows) { i, row ->
                 val selected by remember(i) { derivedStateOf { i == selection.value() } }
                 val lit by remember(glide, i, wordInk) { derivedStateOf { wordInk == null && i == glide.litIndex } }   // on-pill colours follow the gliding pill (none without one)
-                val cutPx by remember(i, topCut, pitch) {
+                val cutPx by remember(i, topCut, pitch, headed) {
                     derivedStateOf {
                         if (topCut == null) 0f else nxRowTopCutPx(
-                            nxRowTopPx(i, bounds.top, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, pitch),
+                            headed?.let { bounds.top + it.pillRowTop(i.toFloat(), state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset) }
+                                ?: nxRowTopPx(i, bounds.top, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, pitch),
                             topCut.left, topCut.bottom, bounds.right,
                         )
                     }
                 }
                 val endPad = if (cutPx > 0f) maxOf(sidePad, with(density) { cutPx.toDp() }) else sidePad
-                NxListRow(row, i, selected, lit, style, endPad, glide, tapOpens, onSelect, onOpen, onLongPress)
+                val header = row.header
+                if (header == null || headed == null) NxListRow(row, i, selected, lit, style, endPad, glide, tapOpens, onSelect, onOpen, onLongPress)
+                else Column {
+                    with(density) { NxRowHeader(header, headed.namePx.toDp(), headed.gapAbove(i).toDp(), style, endPad) }
+                    NxListRow(row, i, selected, lit, style, endPad, glide, tapOpens, onSelect, onOpen, onLongPress)
+                }
             }
         }
     }
@@ -225,13 +234,7 @@ private fun NxListRow(
                 onClick = { nxTap(i, selected, tapOpens(i), onSelect, onOpen) },
                 onLongClick = onLongPress?.let { lp -> { lp(i) } },
             )
-            .padding(end = endPad)   // flush to the left edge; keep the right margin for landscape (and the top icons clear)
-            .then(
-                if (!row.dividerAbove) Modifier else Modifier.drawBehind {
-                    // role: a menu group's divider
-                    drawLine(style.colors.inkDim.copy(alpha = NX_DIVIDER_ALPHA), Offset(style.pillPad.toPx(), 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
-                },
-            ),
+            .padding(end = endPad),   // flush to the left edge; keep the right margin for landscape (and the top icons clear)
         contentAlignment = Alignment.CenterStart,
     ) {
         // The pill itself is drawn once behind the list (nxPillGlide); the row reports its pill-content size.
@@ -280,8 +283,50 @@ private fun NxRowIcon(icon: DrawableResource, lit: Boolean, style: NxListRowStyl
     )
 }
 
-/** A [NxRow.dividerAbove] line's share of the dim ink. */
-private const val NX_DIVIDER_ALPHA = 0.3f
+/**
+ * A [NxRow.header]: [gap] of space, then the name centred in a [line] tall line, starting where the labels start, in
+ * the hint grey at [NX_ROW_HEADER_TEXT] of the label size. No click: a tap on it does nothing.
+ */
+@Composable
+private fun NxRowHeader(name: String, line: Dp, gap: Dp, style: NxListRowStyle, endPad: Dp) {
+    Box(
+        Modifier.fillMaxWidth().padding(top = gap).height(line).padding(start = style.pillPad, end = endPad),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val size = style.listFont * NX_ROW_HEADER_TEXT
+        Text(
+            name, color = style.colors.hint, fontFamily = style.font, fontWeight = FontWeight.Normal,
+            fontSize = size, lineHeight = size, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** A [NxRow.header]'s text as a share of the row label: small enough to read as a caption, not a row. */
+internal const val NX_ROW_HEADER_TEXT = 0.65f
+
+/** A [NxRow.header]'s line as a share of the row height. */
+internal const val NX_ROW_HEADER_LINE = 0.72f
+
+/** The space above a [NxRow.header] that is not the list's first, at Appearance → Text size Large: it sets the group off from the row above. */
+internal val NX_ROW_HEADER_GAP = 8.dp
+
+/** [rows]' [NxHeadedLayout] at [rowHeight], or null when no row carries a [NxRow.header] (an evenly spaced list). */
+@Composable
+internal fun rememberNxHeadedLayout(rows: List<NxRow>, rowHeight: Dp): NxHeadedLayout? {
+    val density = LocalDensity.current
+    val gap = NX_ROW_HEADER_GAP * nxTextScale()
+    return remember(rows, rowHeight, density, gap) {
+        if (rows.none { it.header != null }) null
+        else with(density) { nxHeadedLayout(rows.map { it.header != null }, rowHeight.roundToPx(), (rowHeight * NX_ROW_HEADER_LINE).roundToPx(), gap.roundToPx()) }
+    }
+}
+
+/** The height [rows] take in an [NxList] of [rowHeight] rows, their [NxRow.header] names included. */
+@Composable
+internal fun nxListContentHeight(rows: List<NxRow>, rowHeight: Dp): Dp {
+    val headed = rememberNxHeadedLayout(rows, rowHeight) ?: return rowHeight * rows.size
+    return with(LocalDensity.current) { headed.height.toDp() }
+}
 
 /** A [NxRowTag]'s fill alpha, lit or not. */
 internal const val NX_TAG_FILL_ALPHA = 0.14f
