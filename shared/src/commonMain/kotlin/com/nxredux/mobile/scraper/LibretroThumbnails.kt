@@ -50,6 +50,9 @@ object Libretro {
         6 to ARCADE, 7 to ARCADE, 8 to ARCADE, 75 to ARCADE,
         207 to listOf("Watara - Supervision"), 211 to listOf("Nintendo - Pokemon Mini"), 222 to listOf("TIC-80"),
         240 to listOf("Commodore - PET"), 263 to listOf("Arduboy Inc - Arduboy"),
+        // Art-search ports: no ROM folder tag maps to these ids.
+        33 to listOf("Microsoft - Xbox 360"), 32 to listOf("Microsoft - Xbox"), 59 to listOf("Sony - PlayStation 3"),
+        60 to listOf("Sony - PlayStation 4"), 62 to listOf("Sony - PlayStation Vita"),
     )
 
     /**
@@ -65,6 +68,12 @@ object Libretro {
             id == 135 && t in DOOM_TAGS -> listOf("DOOM")
             else -> bySystem[id].orEmpty()
         }
+    }
+
+    /** The systems for a game: its search's platform when it carries one, else its folder tag and file name. */
+    fun systems(ref: LibraryGameRef): List<String> {
+        val search = ref.search ?: return if (ref.android) emptyList() else systems(ref.tag, ref.fileName)
+        return ArtPlatforms.systemId(search.platform)?.let { bySystem[it] }.orEmpty()
     }
 
     /** RetroArch's thumbnail-name rule: each of `& * / : ` < > ? \ | "` becomes `_`. */
@@ -214,7 +223,7 @@ class LibretroThumbnails(
     override val shortLabel = "libretro"
     override val enabled = true
     override val slots: Set<ArtSlot> = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT)
-    override fun knows(ref: LibraryGameRef): Boolean = !ref.android && Libretro.systems(ref.tag, ref.fileName).isNotEmpty()
+    override fun knows(ref: LibraryGameRef): Boolean = Libretro.systems(ref).isNotEmpty()
 
     private val calls = PacedGet(Pacer(RATE_MS, now, sleep), http, sleep, TRIES, BACKOFF, BUSY_WAIT_MS)
     private val listLock = Mutex()
@@ -224,8 +233,8 @@ class LibretroThumbnails(
     override suspend fun startJob() { listLock.withLock { lists.clear() } }
 
     override suspend fun find(ref: LibraryGameRef, wanted: Set<ArtSlot>): List<ArtHit> {
-        if (ref.android) return emptyList()
-        val systems = Libretro.systems(ref.tag, ref.fileName)
+        val systems = Libretro.systems(ref)
+        if (systems.isEmpty()) return emptyList()
         val names = Libretro.candidates(ref)
         val hits = ArrayList<ArtHit>()
         for ((slot, folder) in listOf(ArtSlot.BOX_2D to Libretro.Folder.BOX, ArtSlot.SCREENSHOT to Libretro.Folder.SNAP)) {

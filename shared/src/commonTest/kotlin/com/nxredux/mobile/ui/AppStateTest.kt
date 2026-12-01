@@ -14366,7 +14366,9 @@ class AppStateTest {
                 else -> null
             }
             override fun heroShot(appId: String): Boolean = appId == "a/A"
-            override suspend fun write(appId: String, slot: ArtSlot, bytes: ByteArray, hero: Boolean): ContentRef? = null
+            override fun fetchedMix(appId: String): Boolean = false
+            override suspend fun write(appId: String, slot: ArtSlot, bytes: ByteArray, hero: Boolean, fetched: Boolean): ContentRef? = null
+            override suspend fun delete(appId: String, slot: ArtSlot): Boolean = true
             override suspend fun read(appId: String, slot: ArtSlot): ByteArray? = null
             override suspend fun deleteAll(): Int = 0
         }
@@ -14389,7 +14391,9 @@ class AppStateTest {
         val art = object : AndroidArtStore {
             override fun art(appId: String, slot: ArtSlot): ContentRef? = ref.takeIf { appId == "a/A" && slot == ArtSlot.SCREENSHOT }
             override fun heroShot(appId: String): Boolean = false
-            override suspend fun write(appId: String, slot: ArtSlot, bytes: ByteArray, hero: Boolean): ContentRef? = null
+            override fun fetchedMix(appId: String): Boolean = false
+            override suspend fun write(appId: String, slot: ArtSlot, bytes: ByteArray, hero: Boolean, fetched: Boolean): ContentRef? = null
+            override suspend fun delete(appId: String, slot: ArtSlot): Boolean = true
             override suspend fun read(appId: String, slot: ArtSlot): ByteArray? = null
             override suspend fun deleteAll(): Int = 0
         }
@@ -14480,14 +14484,14 @@ class AppStateTest {
         state.load(); advanceUntilIdle()
         state.openSystem(assertNotNull(androidRow(state)))
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.PIN), menuKinds(state))
+        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME), menuKinds(state))
         state.onButton(NxButton.A)                                             // no idle wait: the notice clears itself
         assertEquals(listOf("a/A"), settings.androidPins)
         assertEquals(listOf(Shortcut(mk)), data.pins)                     // shortcuts.txt untouched
         assertEquals("Pinned", state.notice.value)
         assertNull(assertIs<Screen.Games>(state.screen.value).menu)
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.UNPIN), menuKinds(state))
+        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME), menuKinds(state))
         state.onButton(NxButton.B)
 
         state.goHome()
@@ -14506,6 +14510,60 @@ class AppStateTest {
         assertEquals(emptyList(), settings.androidPins)
         assertEquals(listOf(Shortcut(mk)), data.pins)
         assertEquals(listOf("Mario Kart DS.nds"), state.screen.value.homeRows.filterIsInstance<MainRow.Pin>().map { it.entry.game.fileName })
+    }
+
+    private fun TestScope.androidState(settings: MemorySettings, vararg apps: InstalledApp, data: FakeUserData = FakeUserData()): AppState =
+        state(settings, src = androidSource, data = data, launcher = FakeLauncher(apps.toList()))
+
+    private fun androidNames(state: AppState) = assertNotNull(state.androidConsole).games.map { it.shownName }
+
+    @Test fun androidRenameChangesShownNameAndSort() = runTest {
+        val settings = androidSettings("a/A", "g/G")
+        val state = androidState(settings, gAlpha, gGamma)
+        state.load(); advanceUntilIdle()
+        state.openSystem(assertNotNull(androidRow(state)))
+        assertEquals(listOf("Alpha", "Gamma"), androidNames(state))
+        rename(state, "  Zeta ")                                                   // Alpha, the first row
+        assertEquals(mapOf("a/A" to "Zeta"), settings.androidNames)
+        assertEquals(listOf("Gamma", "Zeta"), assertIs<Screen.Games>(state.screen.value).games.map { it.shownName })
+        assertEquals(listOf("Gamma", "Zeta"), androidNames(state))
+        assertEquals("Renamed", state.notice.value)
+        assertNull(assertIs<Screen.Games>(state.screen.value).menu)
+    }
+
+    @Test fun renameToLabelRemovesIt() = runTest {
+        val settings = androidSettings("a/A").apply { androidNames = mapOf("a/A" to "Zeta", "x/X" to "Kept") }
+        val state = androidState(settings, gAlpha)
+        state.load(); advanceUntilIdle()
+        state.openSystem(assertNotNull(androidRow(state)))
+        choose(state, ContextKind.RENAME)
+        assertEquals("Zeta", assertIs<MenuPrompt.Rename>((state.screen.value as Screen.Games).menu!!.prompt).initial)   // the shown name
+        state.menuDraft("Alpha"); state.onButton(NxButton.A); advanceUntilIdle()
+        assertEquals(mapOf("x/X" to "Kept"), settings.androidNames)
+        assertEquals(listOf("Alpha"), androidNames(state))
+    }
+
+    @Test fun renameBlankRemovesIt() = runTest {
+        val settings = androidSettings("a/A").apply { androidNames = mapOf("a/A" to "Zeta") }
+        val state = androidState(settings, gAlpha)
+        state.load(); advanceUntilIdle()
+        state.openSystem(assertNotNull(androidRow(state)))
+        rename(state, "   "); advanceUntilIdle()
+        assertEquals(emptyMap(), settings.androidNames)
+        assertEquals(listOf("Alpha"), androidNames(state))
+    }
+
+    @Test fun renameKeepsPins() = runTest {
+        val settings = androidSettings("a/A", "g/G").apply { androidPins = listOf("a/A") }
+        val data = FakeUserData()
+        val state = androidState(settings, gAlpha, gGamma, data = data)
+        state.load(); advanceUntilIdle()
+        state.openSystem(assertNotNull(androidRow(state)))
+        rename(state, "Zeta"); advanceUntilIdle()
+        assertEquals(listOf("a/A"), settings.androidPins)
+        assertTrue(data.pins.isEmpty())                                            // no ROM sidecar or index write
+        state.goHome()
+        assertEquals(listOf("Zeta"), state.screen.value.homeRows.filterIsInstance<MainRow.Pin>().map { it.entry.shown })
     }
 
     @Test fun an_android_pin_out_of_the_console_is_skipped_but_kept() = runTest {

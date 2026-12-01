@@ -6,9 +6,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.Volatile
 
-/** The ScreenScraper system for [ref], or null when its tag is excluded or has no system (skipped). An Android game: Android. */
+/**
+ * The ScreenScraper system for [ref], or null when its tag is excluded or has no system (skipped). An Android game:
+ * Android; a game searched by name and platform: that platform's system.
+ */
 internal fun LibraryGameRef.systemId(): Int? = when {
     android -> ScraperSystems.ANDROID
+    search != null -> ArtPlatforms.systemId(search.platform)
     tag.trim().uppercase() in ScraperSystems.EXCLUDED_TAGS -> null
     else -> ScraperSystems.systemIdFor(tag, fileName)
 }
@@ -51,6 +55,8 @@ class ScreenScraperSource(
         const val RATE_MS = 1_200L
         const val HASH_LIMIT = 64L * 1024 * 1024
         const val QUOTA_EVERY = 50
+        /** The most games a loose name search offers. */
+        const val SEARCH_GAMES = 5
         val BACKOFF = listOf(2_000L, 5_000L, 10_000L)
         const val TOO_FAST_WAIT_MS = 10_000L
         const val SIGN_IN_FAILED = "ScreenScraper sign-in failed"
@@ -117,12 +123,40 @@ class ScreenScraperSource(
     /** [find], with the game's info read from the same answer (no extra request); null info: [ref] has no system. */
     internal suspend fun findWithInfo(ref: LibraryGameRef, wanted: Set<ArtSlot>): Pair<List<ArtHit>, InfoResult?> {
         val systemId = ref.systemId() ?: return emptyList<ArtHit>() to null
+        if (ref.search != null) return searchHits(ref, systemId, wanted) to null
         countLookup()
         val answer = lookup(ref, systemId)
         val found = answer.found ?: return emptyList<ArtHit>() to answer.info()
         val offered = ScraperMedia.alternates(found.medias)
         val hits = ScraperMedia.SLOTS.filter { it in wanted }.flatMap { s -> offered[s].orEmpty().map { ArtHit(s, it.url, origin(found.id, it), note = it.region, thumb = ScraperRequest.thumb(it.url)) } }
         return hits to answer.info()
+    }
+
+    /**
+     * A game found by name on a platform (`jeuRecherche` on [systemId], no ROM involved): strict takes the first game
+     * with a name equal to the search once normalised; loose offers those games, then the others, up to
+     * [SEARCH_GAMES], the others as options only ([ArtHit.optionOnly]: never written as the game's art).
+     */
+    private suspend fun searchHits(ref: LibraryGameRef, systemId: Int, wanted: Set<ArtSlot>): List<ArtHit> {
+        val search = checkNotNull(ref.search)
+        countLookup()
+        val r = api(ScraperRequest.search(auth(), search.name, systemId))
+        val key = normaliseTitle(search.name)
+        val (exact, rest) = ScraperResponse.parseSearch(r.status, r.body?.decodeToString())
+            .partition { g -> g.names.any { normaliseTitle(it) == key } }
+        val games = if (search.strict) exact.take(1) else (exact + rest).take(SEARCH_GAMES)
+        return games.withIndex().flatMap { (i, g) ->
+            val offered = ScraperMedia.alternates(g.medias)
+            val gameKey = g.id ?: "n$i"
+            ScraperMedia.SLOTS.filter { it in wanted }.flatMap { s ->
+                offered[s].orEmpty().map { m ->
+                    ArtHit(
+                        s, m.url, ArtOrigin(SourceId.SS, g.id, "$gameKey/${m.type}" + m.region?.let { "/$it" }.orEmpty()),
+                        note = m.region, thumb = ScraperRequest.thumb(m.url), optionOnly = g !in exact,
+                    )
+                }
+            }
+        }
     }
 
     /**
@@ -191,8 +225,8 @@ class ScreenScraperSource(
     }
 
     /**
-     * An Android game's options from its lookup's [medias] ([androidScreenshot]): every screenshot, 2D box and wheel
-     * (no 3D box: an Android game has none), as [find] gives them (each with its thumbnail link and origin).
+     * An Android game's options from its lookup's [medias] ([androidScreenshot]): every screenshot, 2D and 3D box and
+     * wheel, as [find] gives them (each with its thumbnail link and origin).
      */
     internal fun androidHits(medias: List<SsMedia>, gameId: String?): List<ArtHit> {
         val offered = ScraperMedia.alternates(medias)

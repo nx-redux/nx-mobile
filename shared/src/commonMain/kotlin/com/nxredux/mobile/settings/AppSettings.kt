@@ -220,6 +220,10 @@ interface AppSettings {
      * question or Settings → Library → Android games. One no longer installed is skipped but kept.
      */
     var androidConsoleApps: List<String>
+    /** An Android game's own name by app id ([com.nxredux.mobile.launcher.InstalledApp.id]), when the user renamed it; kept for an app not installed. */
+    var androidNames: Map<String, String>
+    /** The last art search of an Android game by app id (its name and platform); kept for an app not installed. */
+    var androidSearches: Map<String, com.nxredux.mobile.scraper.ArtSearch>
     /**
      * The first-launch tips' Don't show again ([com.nxredux.mobile.ui.FirstTip]): the main menu's (MENU, SELECT + START,
      * START, SELECT) and a game list's (Y, X). Hidden here, so a store that keeps none (a test's) never shows them; the

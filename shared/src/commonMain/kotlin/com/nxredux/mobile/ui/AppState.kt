@@ -3580,21 +3580,20 @@ class AppState(
     private fun shownAndroidConsole(): SystemFolder? = androidConsole?.takeIf { it.games.isNotEmpty() }
 
     /**
-     * The Android games console's games for the scraper: by app id and label, "has art" when a screenshot is stored (a
-     * fetch never wants a box) and, while Mix is on, its mix when it has an input, with the store's pictures as their
+     * The Android games console's games for the scraper: by app id and shown name, with its saved search, "has art" when a
+     * screenshot is stored (a plain fetch never wants a box; a searched app on a console platform does, for its mix options) and, while Mix is on, its mix when it has an input, with the store's pictures as their
      * art. The game path is the entry's own ([path]), as the game menu's art panel names the game by it.
      */
     private fun androidArtworkGames(): List<LibraryGameRef> = shownAndroidConsole()?.games.orEmpty().map { g ->
-        val art = ArtRefs(box2d = g.box2dRef?.value, screenshot = g.screenshotRef?.value, wheel = g.wheelRef?.value, mix = g.mixRef?.value, heroShot = g.heroShot)
+        val art = ArtRefs(boxart = g.boxartRef?.value, box2d = g.box2dRef?.value, screenshot = g.screenshotRef?.value, wheel = g.wheelRef?.value, mix = g.mixRef?.value, heroShot = g.heroShot)
         LibraryGameRef(
             gamePath = g.path, tag = ANDROID_TAG, name = g.shownName, fileName = g.fileName, rom = g.ref, sourceId = g.sourceId,
             relativeDir = g.relativeDir, folderGame = false,
-            // No 3D box: its mix input is a screenshot that is not a hero, or a 2D box.
             have = ArtHave(
-                box = true, boxart = false, screenshot = g.screenshotRef != null, box2d = g.box2dRef != null, wheel = g.wheelRef != null,
+                box = true, boxart = g.boxartRef != null, screenshot = g.screenshotRef != null, box2d = g.box2dRef != null, wheel = g.wheelRef != null,
                 mix = g.mixRef != null, needMix = settings.artMix, heroShot = g.heroShot,
             ),
-            android = true, art = art,
+            android = true, art = art, search = deps.settings.androidSearches[g.fileName],
         )
     }
 
@@ -3690,7 +3689,10 @@ class AppState(
      * the flush after it writes anything still batched.
      */
     private val artPanels: ArtPanelController? = artworkController?.let { c ->
-        ArtPanelController(scope, c, deps.settings, onPicked = { scope.launch { libraryIndex.flushArt() } }, onLayoutSwitched = ::syncArtLayout)
+        ArtPanelController(
+            scope, c, deps.settings, onPicked = { scope.launch { libraryIndex.flushArt() } }, onLayoutSwitched = ::syncArtLayout,
+            onTextEntry = { keyboard.sync() },
+        )
     }
     private val noArtPanel = MutableStateFlow<ArtPanel?>(null)
     private val _artLayout = MutableStateFlow(ArtLayout(deps.settings.backdropArt, deps.settings.gameListArt))
@@ -3727,6 +3729,14 @@ class AppState(
     fun artPanelAnswer(switch: Boolean) { artPanels?.answer(switch) }
     /** Closes the art panel (a tap beside it). */
     fun closeArtPanel() { artPanels?.close() }
+    /** A tap on the art search prompt's row or button ([ArtSearchPrompt.NAME] to [ArtSearchPrompt.CANCEL]): as A on it. */
+    fun artSearchTap(row: Int) { artPanels?.searchPromptTap(row) }
+    /** The art search's Name as typed (the composable or the keyboard reports every change). */
+    fun artSearchDraft(text: String) { artPanels?.searchDraft(text) }
+    /** A tap on the platform list's row [index]: that platform. */
+    fun artSearchPlatform(index: Int) { artPanels?.pickPlatform(index) }
+    /** The platform list's Scroll word: a page down. */
+    fun artSearchScroll() { artPanels?.platformListPage() }
 
     /** The Artwork sign-in modal's live username / password (the composable reports every change). */
     fun artworkDraftUser(text: String) { artworkScreens?.draftUser(text) }
@@ -3778,6 +3788,8 @@ class AppState(
             override suspend fun refreshOpenList(select: String?) = this@AppState.refreshOpenList(select)
             override suspend fun setInTools(id: String, on: Boolean) = androidApps.setInTools(id, on)
             override fun rescan() = this@AppState.rescan()
+            override suspend fun rebuildAndroidConsole() = this@AppState.applyAndroidConsole()
+            override fun androidLabel(id: String): String? = installedCache?.firstOrNull { it.id == id }?.label
             override suspend fun applyHidden(entry: Listed, hidden: Boolean, closeMenu: Boolean) = this@AppState.applyHidden(entry, hidden, closeMenu)
             override suspend fun renameInIndex(game: GameEntry, name: String): Boolean = this@AppState.renameInIndex(game, name)
             override fun finishSwitch(game: GameEntry, from: SystemFolder, tag: String) = this@AppState.finishSwitch(game, from, tag)
@@ -4212,7 +4224,7 @@ class AppState(
      * key prompt, a search prompt, the picker's New folder): the platform lets the field see the d-pad first (LEFT/RIGHT
      * move its cursor) instead of routing it straight to [onButton].
      */
-    val textEntryOpen: Boolean get() = textEntryOpen(_screen.value)
+    val textEntryOpen: Boolean get() = textEntryOpen(_screen.value) || artPanel.value?.searchPrompt?.editing != null
 
     /** The NX keyboard types the open prompt: the platform draws it, and Android's isn't chosen or can't open there. */
     val nxKeyboard: Boolean get() = deps.ownKeyboard && (!deps.settings.androidKeyboard || deps.promptOnSecondDisplay())
@@ -4262,6 +4274,8 @@ class AppState(
         fun signIn(id: Any, user: String, password: String, setUser: (String) -> Unit, setPassword: (String) -> Unit) =
             PromptSpec(id, listOf(EntryField("Username", user), EntryField("Password", password, password = true)), listOf(setUser, setPassword), "Sign in")
         fun one(id: Any, label: String, value: String, set: (String) -> Unit, confirm: String = "OK") = PromptSpec(id, listOf(EntryField(label, value)), listOf(set), confirm)
+        // The art panel's search over a game list: its Name row while typed.
+        artPanel.value?.searchPrompt?.editing?.let { return one("art-search-name", ArtSearchPrompt.NAME_LABEL, it, ::artSearchDraft) }
         return when (val s = _screen.value) {
             is Screen.RaSettings -> if (s.signingIn) signIn("ra", s.draftUser, s.draftPassword, ::raDraftUser, ::raDraftPassword) else null
             is Screen.Onboarding -> when {
@@ -4479,7 +4493,7 @@ class AppState(
     /** The Android games console as [installedCache] and the settings make it now ([androidConsoleOf]); null with no game or before the first load. */
     private fun buildAndroidConsole(): SystemFolder? {
         val installed = installedCache ?: return null
-        return androidConsoleOf(androidGames(installed), deps.androidArtStore)
+        return androidConsoleOf(androidGames(installed), deps.androidArtStore, deps.settings.androidNames)
     }
 
     /**

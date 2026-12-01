@@ -17,6 +17,9 @@ class ScraperSystemsTest {
         assertEquals(16, ScraperSystems.systemIdFor("WII", "Super Mario Galaxy 2 (USA).wbfs"))
         assertEquals(17, ScraperSystems.baseIdFor("3DS"))
     }
+    @Test fun portIdsNeverReachedByATag() {
+        assertNull(ScraperSystems.baseIdFor("SWITCH")); assertNull(ScraperSystems.baseIdFor("PS4"))
+    }
     @Test fun dreamcastArchivesAreArcade() {
         assertEquals(75, ScraperSystems.systemIdFor("DC", "mvsc2.zip")); assertEquals(75, ScraperSystems.systemIdFor("DC", "x.7Z"))
         assertEquals(23, ScraperSystems.systemIdFor("DC", "Crazy Taxi.chd"))

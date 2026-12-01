@@ -1,5 +1,18 @@
 # TODO list
 
+## Android games: rename and art search (#146): device checks owed
+
+Passed on the nx_333 emulator: Rename (title and sort), the Search… prompt (Name defaults to the shown name, Platform
+changes only after A, Android first), a Switch title on Nintendo Switch offering screenshots and 2D/3D boxes, a picked
+3D box on the tile, Reset keeping the name and search, and a fetch afterwards bringing that game's art back. All ten
+ScreenScraper platform ids checked against its system list.
+
+- [ ] On a phone: the same flow with a real port app and the controller (pad focus through Name, Platform, Search).
+- [ ] Tools -> Artwork bulk fetch of the Android console with a searched app (3D box, wheel, mix per the art settings).
+- [ ] A search on a platform with libretro art (Xbox 360, PS3) and one TheGamesDB-only answer.
+- [ ] A second tap after the keyboard's OK no longer closes the Search prompt (seen once on the emulator before the fix).
+- Not covered: Settings -> Library -> Android games and the Tools rows still show the launcher label, not the rename.
+
 ## GameCube / Wii Patches tab: device checks owed
 
 Passed on the Nova (Super Mario Sunshine, Kirby's Return to Dream Land): the core's list, the Patches tab with the

@@ -136,4 +136,9 @@ class ScraperResponseTest {
         val g = """"genres":[{"id":"5","noms":[{"langue":"fr","text":"Aventure"},{"langue":"en","text":"Adventure"}]},{"id":"6","noms":[{"langue":"en","text":"RPG"}]}]"""
         assertEquals("Adventure", info(g)!!.genre)
     }
+
+    @Test fun searchParsesGameId() {
+        val body = """{"response":{"jeux":[{"id":"77","noms":[{"region":"wor","text":"A"}],"medias":[]},{"id":78,"nom":"B"}]}}"""
+        assertEquals(listOf("77", "78"), ScraperResponse.parseSearch(200, body).map { it.id })
+    }
 }

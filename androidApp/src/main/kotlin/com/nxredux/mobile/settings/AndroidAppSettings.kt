@@ -11,6 +11,7 @@ import com.nxredux.mobile.options.VulkanFallback
 import com.nxredux.mobile.achievements.RaSortOrder
 import com.nxredux.mobile.runner.BottomScreen
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.scraper.ArtSearch
 import com.nxredux.mobile.storage.SaveFormat
 import com.nxredux.mobile.storage.StateFormat
 import com.nxredux.mobile.DebugLogFile
@@ -112,6 +113,12 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var onboardingStep: String? by nullableString(KEY_ONBOARDING_STEP)
 
     override var androidPins: List<String> by lines(KEY_ANDROID_PINS)
+    override var androidNames: Map<String, String>
+        get() = AndroidSaved.decodeNames(prefs.getString(KEY_ANDROID_NAMES, "")!!)
+        set(value) = prefs.edit { putString(KEY_ANDROID_NAMES, AndroidSaved.encodeNames(value)) }
+    override var androidSearches: Map<String, ArtSearch>
+        get() = AndroidSaved.decodeSearches(prefs.getString(KEY_ANDROID_SEARCHES, "")!!)
+        set(value) = prefs.edit { putString(KEY_ANDROID_SEARCHES, AndroidSaved.encodeSearches(value)) }
 
     override var raEnabled: Boolean by bool(KEY_RA_ENABLED, false)
 
@@ -369,6 +376,8 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_ONBOARDING_STEP = "onboarding_step"
         private const val KEY_ANDROID_PINS = "android_pins"
+        private const val KEY_ANDROID_NAMES = "android_names"
+        private const val KEY_ANDROID_SEARCHES = "android_searches"
         private const val KEY_RA_ENABLED = "ra_enabled"
         private const val KEY_RA_USERNAME = "ra_username"
         private const val KEY_RA_TOKEN = "ra_token"

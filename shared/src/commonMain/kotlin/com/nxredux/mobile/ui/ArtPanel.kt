@@ -6,6 +6,8 @@ import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.ArtOption
 import com.nxredux.mobile.scraper.ArtOptionsPort
+import com.nxredux.mobile.scraper.ArtPlatforms
+import com.nxredux.mobile.scraper.ArtSearch
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.MixCompositor
@@ -122,14 +124,19 @@ fun layoutQuestionText(q: LayoutQuestion, backdrop: BackdropArt, listArt: GameLi
 }
 
 /**
- * The d-pad over [sections] from the flat [focus] (a tile, or Search again at the tiles' count): LEFT / RIGHT within a
- * row; DOWN to the tile below in the section (the next row's last when it is shorter), else the next section's first
- * row at the nearest column, else Search again; UP mirrors it (the section above's last row), and from Search again
- * goes to the last tile.
+ * The d-pad over [sections] from the flat [focus] (a tile, Search again at the tiles' count, Search… after it when
+ * [canSearch]): LEFT / RIGHT within a row and between the two pills; DOWN to the tile below in the section (the next
+ * row's last when it is shorter), else the next section's first row at the nearest column, else Search again; UP
+ * mirrors it (the section above's last row), and from a pill goes to the last tile.
  */
-internal fun artPanelMove(sections: List<ArtSection>, focus: Int, button: NxButton): Int {
+internal fun artPanelMove(sections: List<ArtSection>, focus: Int, button: NxButton, canSearch: Boolean = false): Int {
     val total = sections.sumOf { it.tiles.size }
-    if (focus >= total) return if (button == NxButton.UP && total > 0) total - 1 else focus
+    if (focus >= total) return when {
+        button == NxButton.UP && total > 0 -> total - 1
+        button == NxButton.RIGHT && canSearch -> total + 1
+        button == NxButton.LEFT -> total
+        else -> focus
+    }
     var base = 0
     var at = 0
     while (focus >= base + sections[at].tiles.size) { base += sections[at].tiles.size; at++ }
@@ -180,12 +187,56 @@ data class ArtPanel(
     val message: String?,
     val question: LayoutQuestion? = null,
     val searching: Boolean = false,
+    /** An Android game's app id: the key its search is saved by. */
+    val appId: String? = null,
+    /** Where the Search… prompt starts: the saved search, else the shown name on Android; null for a ROM game. */
+    val searchStart: ArtSearch? = null,
+    val searchPrompt: ArtSearchPrompt? = null,
 ) {
     /** Every tile, section by section: the flat order [focus] counts in. */
     val tiles: List<ArtTile> get() = sections.flatMap { it.tiles }
     val onSearchAgain: Boolean get() = focus == sections.sumOf { it.tiles.size }
+    /** The game's art can be searched by a name and a platform (Search… beside Search again): an Android game's. */
+    val canSearch: Boolean get() = appId != null && searchStart != null
+    val onSearchPill: Boolean get() = canSearch && focus == sections.sumOf { it.tiles.size } + 1
     /** [t] is the picture in use in its section. */
     fun isCurrent(t: ArtTile): Boolean = currentKeys[t.option.slot.fileSlot] == t.option.key
+}
+
+/**
+ * The Search… prompt over the panel: the [name] and [platform] (an [ArtPlatforms] key) to search with, the pad's
+ * [focus] (a row, or the Search and Cancel buttons), [editing] the name as typed while its row is open, [list] the
+ * platform list's cursor while it is open.
+ */
+data class ArtSearchPrompt(val name: String, val platform: String, val focus: Int = NAME, val editing: String? = null, val list: Int? = null) {
+    companion object {
+        const val NAME = 0
+        const val PLATFORM = 1
+        const val SEARCH = 2
+        const val CANCEL = 3
+        const val TITLE = "Search"
+        const val NAME_LABEL = "Name"
+        const val PLATFORM_LABEL = "Platform"
+        const val BUTTON = "Search"
+        /** The platform list's rows in view: the Scroll word's page. */
+        const val LIST_ROWS = 7
+    }
+
+    /** The platform's name as the row shows it. */
+    val platformLabel: String get() = ArtPlatforms.of(platform)?.label ?: platform
+}
+
+/**
+ * The search prompt's pad focus after [button] from [focus]: DOWN from Name to Platform to Search, UP back (from either
+ * button to Platform), LEFT / RIGHT between Search and Cancel; on a row they change nothing, its value waiting for A.
+ * Null for any other button.
+ */
+fun artSearchFocusStep(focus: Int, button: NxButton): Int? = when (button) {
+    NxButton.DOWN -> if (focus < ArtSearchPrompt.SEARCH) focus + 1 else focus
+    NxButton.UP -> if (focus >= ArtSearchPrompt.SEARCH) ArtSearchPrompt.PLATFORM else maxOf(focus - 1, ArtSearchPrompt.NAME)
+    NxButton.LEFT -> if (focus >= ArtSearchPrompt.SEARCH) ArtSearchPrompt.SEARCH else focus
+    NxButton.RIGHT -> if (focus >= ArtSearchPrompt.SEARCH) ArtSearchPrompt.CANCEL else focus
+    else -> null
 }
 
 /** A tile's label: the source's name, then the slot for SteamGridDB or the source's note ("ScreenScraper · us"). */
@@ -221,6 +272,8 @@ class ArtPanelController(
     private val onPicked: (String) -> Unit,
     /** After Switch wrote Layouts → Backdrop art (and List art): the screens follow. */
     private val onLayoutSwitched: () -> Unit = {},
+    /** The search prompt's Name started or stopped being typed: the keyboard follows. */
+    private val onTextEntry: () -> Unit = {},
 ) {
     companion object {
         /** Previews loaded at once, at most. */
@@ -244,17 +297,21 @@ class ArtPanelController(
     /** Opens the panel for [entry]; [fetchFirst]: Fetch art (the game's art is fetched before the list shows). */
     fun open(entry: Listed, fetchFirst: Boolean) {
         load?.cancel()
+        val appId = entry.game.fileName.takeIf { entry.game.sourceId == ANDROID_SOURCE }
         _panel.value = ArtPanel(
             entry.game.path, entry.shown, if (fetchFirst) ArtPanelPhase.FETCHING else ArtPanelPhase.LOADING,
             sections = emptyList(), focus = 0, currentKeys = emptyMap(), message = null,
+            appId = appId, searchStart = appId?.let { settings.androidSearches[it] ?: ArtSearch(entry.game.shownName, ArtPlatforms.ANDROID) },
         )
         start(entry.game.path, fetchFirst, searchAgain = false)
     }
 
     /** Closes the panel; its load stops (a pick already going through still finishes). */
     fun close() {
+        val typing = _panel.value?.searchPrompt?.editing != null
         load?.cancel(); load = null
         _panel.value = null
+        if (typing) onTextEntry()
     }
 
     /**
@@ -263,6 +320,7 @@ class ArtPanelController(
      */
     fun onButton(b: NxButton) {
         val p = _panel.value ?: return
+        p.searchPrompt?.let { onSearchPromptButton(p, it, b); return }
         p.question?.let { q ->
             when (b) {
                 NxButton.LEFT -> if (!q.yesFocused) _panel.value = p.copy(question = q.copy(yesFocused = true))
@@ -276,7 +334,7 @@ class ArtPanelController(
         if (b == NxButton.B) return close()
         if (p.phase != ArtPanelPhase.READY) return
         if (b == NxButton.A) return act(p, p.focus)
-        val to = artPanelMove(p.sections, p.focus, b)
+        val to = artPanelMove(p.sections, p.focus, b, p.canSearch)
         if (to != p.focus) _panel.value = p.copy(focus = to)
     }
 
@@ -292,10 +350,14 @@ class ArtPanelController(
         _panel.value = p.copy(question = null)
     }
 
-    /** A tap on tile [index] (or Search again at the tiles' count): focuses it and acts as A; nothing while the question shows. */
+    /**
+     * A tap on tile [index] (Search again at the tiles' count, Search… after it): focuses it and acts as A; nothing
+     * while the question or the search prompt shows.
+     */
     fun tap(index: Int) {
         val p = _panel.value ?: return
-        if (p.phase != ArtPanelPhase.READY || p.question != null || index !in 0..p.tiles.size) return
+        val last = p.tiles.size + if (p.canSearch) 1 else 0
+        if (p.phase != ArtPanelPhase.READY || p.question != null || p.searchPrompt != null || index !in 0..last) return
         val now = p.copy(focus = index)
         _panel.value = now
         act(now, index)
@@ -304,13 +366,109 @@ class ArtPanelController(
     private fun act(p: ArtPanel, index: Int) {
         val tiles = p.tiles
         if (index == tiles.size) return searchAgain(p)
+        if (index == tiles.size + 1) return openSearchPrompt(p)
         pick(p, tiles.getOrNull(index) ?: return)
     }
 
-    private fun searchAgain(p: ArtPanel) {
+    private fun openSearchPrompt(p: ArtPanel) {
+        val start = p.searchStart?.takeIf { p.canSearch } ?: return
+        _panel.value = p.copy(searchPrompt = ArtSearchPrompt(start.name, ArtPlatforms.of(start.platform)?.key ?: ArtPlatforms.ANDROID))
+    }
+
+    /** [s] as the open prompt (null: closed); the keyboard is told when the Name row's typing starts or stops. */
+    private fun setPrompt(p: ArtPanel, s: ArtSearchPrompt?) {
+        val typing = (p.searchPrompt?.editing != null) != (s?.editing != null)
+        _panel.value = p.copy(searchPrompt = s)
+        if (typing) onTextEntry()
+    }
+
+    /**
+     * A pad press while the search prompt shows: while the Name is typed, A keeps it (a blank one changes nothing) and B
+     * drops it; in the platform list UP / DOWN move, A picks, B closes it; else the d-pad moves ([artSearchFocusStep]),
+     * A acts on the row or button and B closes the prompt.
+     */
+    private fun onSearchPromptButton(p: ArtPanel, s: ArtSearchPrompt, b: NxButton) {
+        s.editing?.let { typed ->
+            when (b) {
+                NxButton.A -> setPrompt(p, s.copy(name = typed.trim().ifEmpty { s.name }, editing = null))
+                NxButton.B -> setPrompt(p, s.copy(editing = null))
+                else -> {}
+            }
+            return
+        }
+        s.list?.let { at ->
+            val last = ArtPlatforms.all.lastIndex
+            when (b) {
+                NxButton.UP -> if (at > 0) setPrompt(p, s.copy(list = at - 1))
+                NxButton.DOWN -> if (at < last) setPrompt(p, s.copy(list = at + 1))
+                NxButton.A -> pickPlatform(at)
+                NxButton.B -> setPrompt(p, s.copy(list = null))
+                else -> {}
+            }
+            return
+        }
+        artSearchFocusStep(s.focus, b)?.let { if (it != s.focus) setPrompt(p, s.copy(focus = it)); return }
+        when (b) {
+            NxButton.A -> searchPromptTap(s.focus)
+            NxButton.B -> setPrompt(p, null)
+            else -> {}
+        }
+    }
+
+    /** A tap on the search prompt's [row] ([ArtSearchPrompt.NAME] to [ArtSearchPrompt.CANCEL]): focuses it and acts as A. */
+    fun searchPromptTap(row: Int) {
+        val p = _panel.value ?: return
+        val s = p.searchPrompt?.takeIf { it.editing == null && it.list == null } ?: return
+        when (row) {
+            ArtSearchPrompt.NAME -> setPrompt(p, s.copy(focus = row, editing = s.name))
+            ArtSearchPrompt.PLATFORM -> setPrompt(p, s.copy(focus = row, list = ArtPlatforms.all.indexOfFirst { it.key == s.platform }.coerceAtLeast(0)))
+            ArtSearchPrompt.SEARCH -> searchWith(p.gamePath, ArtSearch(s.name, s.platform))
+            ArtSearchPrompt.CANCEL -> setPrompt(p, null)
+        }
+    }
+
+    /** The Name as typed (the keyboard or the text field reports every change). */
+    fun searchDraft(text: String) {
+        val p = _panel.value ?: return
+        val s = p.searchPrompt?.takeIf { it.editing != null } ?: return
+        _panel.value = p.copy(searchPrompt = s.copy(editing = text))
+    }
+
+    /** The platform list's row [index] picked (A, or a tap): the Platform row shows it, the list closes. */
+    fun pickPlatform(index: Int) {
+        val p = _panel.value ?: return
+        val s = p.searchPrompt?.takeIf { it.list != null } ?: return
+        val platform = ArtPlatforms.all.getOrNull(index) ?: return
+        setPrompt(p, s.copy(platform = platform.key, list = null))
+    }
+
+    /** The platform list's Scroll word: the cursor a page down, back to the top from the last row. */
+    fun platformListPage() {
+        val p = _panel.value ?: return
+        val s = p.searchPrompt ?: return
+        val at = s.list ?: return
+        val last = ArtPlatforms.all.lastIndex
+        setPrompt(p, s.copy(list = if (at == last) 0 else minOf(at + ArtSearchPrompt.LIST_ROWS, last)))
+    }
+
+    /**
+     * Saves [search] as [gamePath]'s app's search (the name is the search's alone: the rename stays), then searches every
+     * source again with it, the pictures on file kept until one is picked.
+     */
+    fun searchWith(gamePath: String, search: ArtSearch) {
+        val p = _panel.value?.takeIf { it.gamePath == gamePath && it.canSearch } ?: return
+        val id = p.appId ?: return
+        val clean = search.copy(name = search.name.trim().ifEmpty { return })
+        settings.androidSearches = settings.androidSearches + (id to clean)
+        val now = p.copy(searchStart = clean, searchPrompt = null)
+        _panel.value = now
+        searchAgain(now, replace = false)
+    }
+
+    private fun searchAgain(p: ArtPanel, replace: Boolean = settings.artReplaceExisting) {
         load?.cancel()
         _panel.value = p.copy(phase = ArtPanelPhase.LOADING, sections = emptyList(), focus = 0, message = null, question = null, searching = false)
-        start(p.gamePath, fetchFirst = false, searchAgain = true)
+        start(p.gamePath, fetchFirst = false, searchAgain = true, replace = replace)
     }
 
     private fun pick(p: ArtPanel, tile: ArtTile) {
@@ -341,7 +499,7 @@ class ArtPanelController(
      * show as they come ([withTiles], [ArtPanel.searching]); the final list then replaces them, a dead link's tile
      * not coming back and a pick made meanwhile keeping its mark.
      */
-    private fun start(path: String, fetchFirst: Boolean, searchAgain: Boolean) {
+    private fun start(path: String, fetchFirst: Boolean, searchAgain: Boolean, replace: Boolean = settings.artReplaceExisting) {
         picksHere = emptyMap()
         load = scope.launch {
             val loading = this
@@ -377,7 +535,6 @@ class ArtPanelController(
                     shown.forEach(::preview)
                 }
             }
-            val replace = settings.artReplaceExisting
             val result = tryOrAny({
                 _panel.update { it?.takeIf { p -> p.gamePath == path }?.copy(phase = ArtPanelPhase.READY, message = "Couldn't read the pictures", searching = false) ?: it }
                 return@launch
@@ -423,6 +580,7 @@ class ArtPanelController(
         val focus = when {
             p.phase != ArtPanelPhase.READY -> 0
             p.onSearchAgain -> tiles.size
+            p.onSearchPill -> tiles.size + 1
             else -> tiles.indexOfFirst { it.option.key == p.tiles[p.focus].option.key }.takeIf { it >= 0 } ?: minOf(p.focus, tiles.size)
         }
         return p.copy(sections = sections, focus = focus)

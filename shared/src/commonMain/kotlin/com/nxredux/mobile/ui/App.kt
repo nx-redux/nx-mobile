@@ -793,6 +793,9 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
         artPanel.takeIf { state.screen.value === s }, artLayout.backdrop, artLayout.list,
         onTap = state::artPanelTap, onAnswer = state::artPanelAnswer, onDismiss = state::closeArtPanel,
     )
+    artPanel?.searchPrompt?.takeIf { state.screen.value === s }?.let {
+        ArtSearchOverlay(it, state::artSearchTap, state::artSearchDraft, state::artSearchPlatform, state::artSearchScroll, onButton = state::onButton)
+    }
     s.layoutMenu?.let { at ->
         GameListLayoutMenu(
             choices = GameListLayouts.choices(dual),

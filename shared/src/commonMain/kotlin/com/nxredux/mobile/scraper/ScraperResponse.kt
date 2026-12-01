@@ -23,7 +23,7 @@ data class SsGameInfo(val synopsis: String?, val genre: String?, val year: Strin
 data class SsQuota(val today: Int, val max: Int)
 
 /** One `jeuRecherche` result: every name ScreenScraper keeps for it (regional pairs included) and its media. */
-data class SsGame(val names: List<String>, val medias: List<SsMedia>)
+data class SsGame(val names: List<String>, val medias: List<SsMedia>, val id: String? = null)
 
 /** jeuInfos / ssuserInfos parsing (NX Redux `scraper_api.c:181-256, 377-378`); any failure is NotFound / null, never a throw. */
 object ScraperResponse {
@@ -81,7 +81,7 @@ object ScraperResponse {
             val jeu = e as? JsonObject ?: return@mapNotNull null
             val names = (jeu["noms"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.get("text").str() } +
                 listOfNotNull(jeu["nom"].str())
-            if (names.isEmpty()) null else SsGame(names, medias(jeu))
+            if (names.isEmpty()) null else SsGame(names, medias(jeu), jeu["id"].str() ?: jeu["id"].int()?.toString())
         }
     }
 

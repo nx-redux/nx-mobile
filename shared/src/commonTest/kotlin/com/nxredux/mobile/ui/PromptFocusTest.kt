@@ -23,4 +23,20 @@ class PromptFocusTest {
         assertNull(promptFocusStep(0, NxButton.A))
         assertNull(promptFocusStep(-1, NxButton.B))
     }
+
+    // The art search: Name, then Platform, then the Search button with Cancel beside it.
+    @Test fun art_search_goes_name_platform_search() {
+        assertEquals(ArtSearchPrompt.PLATFORM, artSearchFocusStep(ArtSearchPrompt.NAME, NxButton.DOWN))
+        assertEquals(ArtSearchPrompt.SEARCH, artSearchFocusStep(ArtSearchPrompt.PLATFORM, NxButton.DOWN))
+        assertEquals(ArtSearchPrompt.SEARCH, artSearchFocusStep(ArtSearchPrompt.SEARCH, NxButton.DOWN))
+        assertEquals(ArtSearchPrompt.PLATFORM, artSearchFocusStep(ArtSearchPrompt.CANCEL, NxButton.UP))
+        assertEquals(ArtSearchPrompt.NAME, artSearchFocusStep(ArtSearchPrompt.PLATFORM, NxButton.UP))
+        assertEquals(ArtSearchPrompt.NAME, artSearchFocusStep(ArtSearchPrompt.NAME, NxButton.UP))
+        assertEquals(ArtSearchPrompt.CANCEL, artSearchFocusStep(ArtSearchPrompt.SEARCH, NxButton.RIGHT))
+        assertEquals(ArtSearchPrompt.SEARCH, artSearchFocusStep(ArtSearchPrompt.CANCEL, NxButton.LEFT))
+        // LEFT / RIGHT on a row change nothing: its value waits for A.
+        assertEquals(ArtSearchPrompt.PLATFORM, artSearchFocusStep(ArtSearchPrompt.PLATFORM, NxButton.RIGHT))
+        assertEquals(ArtSearchPrompt.NAME, artSearchFocusStep(ArtSearchPrompt.NAME, NxButton.LEFT))
+        assertNull(artSearchFocusStep(ArtSearchPrompt.PLATFORM, NxButton.A))
+    }
 }

@@ -59,6 +59,19 @@ import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.ui.nx.nxModalSmall
 import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxScrollFade
+import com.nxredux.mobile.ui.nx.ModalKind
+import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.NxKeepSelectedInView
+import com.nxredux.mobile.ui.nx.NxModal
+import com.nxredux.mobile.ui.nx.NxPickerRow
+import com.nxredux.mobile.ui.nx.NxTextPrompt
+import com.nxredux.mobile.ui.nx.PickerRowHeight
+import com.nxredux.mobile.ui.nx.nxTextScale
+import com.nxredux.mobile.ui.keyboard.NxEntryField
+import com.nxredux.mobile.scraper.ArtPlatforms
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 
 /** The room above the panel's header and under its grid (the achievements panel's). */
 private val ART_PANEL_EDGE = 10.dp
@@ -73,7 +86,7 @@ private const val ART_GRID_COLUMNS = 6
  * on the one in use in its section; Search again below them, the panel's message above. A message instead while the
  * art is fetched or the list read. After a box or wheel pick Layouts does not show, the question card over the
  * pictures ([backdropArt] and [listArt] are Layouts' values now; [onAnswer] with Switch or Keep). A tap on the scrim
- * closes it ([onDismiss]); a tap on a tile or Search again picks it ([onTap]).
+ * closes it ([onDismiss]); a tap on a tile, Search again or an Android game's Search… beside it picks it ([onTap]).
  */
 @Composable
 fun ArtPanelOverlay(
@@ -184,7 +197,10 @@ private fun ArtGrid(p: ArtPanel, modifier: Modifier, onTap: (Int) -> Unit) {
             first += section.tiles.size
         }
         item(span = { GridItemSpan(maxLineSpan) }, key = "search-again") {
-            ArtPanelPill("Search again", p.onSearchAgain, Modifier.fillMaxWidth().padding(top = 4.dp), tileCount) { onTap(tileCount) }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(ART_TILE_GAP)) {
+                ArtPanelPill("Search again", p.onSearchAgain, Modifier.weight(1f), tileCount) { onTap(tileCount) }
+                if (p.canSearch) ArtPanelPill("Search…", p.onSearchPill, Modifier.weight(1f), tileCount + 1) { onTap(tileCount + 1) }
+            }
         }
     }
 }
@@ -272,4 +288,67 @@ private fun CurrentMark(modifier: Modifier) {
 private fun ArtPanelMessage(text: String) {
     val colors = LocalNxColors.current
     Text(text, Modifier.padding(horizontal = 24.dp), color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalSmall(), textAlign = TextAlign.Center)
+}
+
+/**
+ * The Search… prompt ([ArtSearchPrompt]) over the whole screen: the Name and Platform rows, then Search and Cancel.
+ * While the Name is typed, the one-line text prompt (the NX keyboard's or the platform's) takes its place; while the
+ * platform list is open, the list does ([onPlatform] a tapped row, [onScroll] its Scroll word). A tap on a row or
+ * button acts as A on it ([onRow]); [onButton] is the pad's.
+ */
+@Composable
+fun ArtSearchOverlay(
+    s: ArtSearchPrompt, onRow: (Int) -> Unit, onDraft: (String) -> Unit, onPlatform: (Int) -> Unit, onScroll: () -> Unit, onButton: (NxButton) -> Unit,
+) {
+    s.editing?.let { typed ->
+        NxTextPrompt(ArtSearchPrompt.NAME_LABEL, typed, onDraft, onConfirm = { onButton(NxButton.A) }, onCancel = { onButton(NxButton.B) })
+        return
+    }
+    s.list?.let { at ->
+        ArtPlatformList(ArtPlatforms.all.map { it.label }, ArtPlatforms.all.indexOfFirst { it.key == s.platform }, at, onPlatform, onScroll, onButton)
+        return
+    }
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    // The footer's words answer by their own button: Search runs from any row, Cancel closes. The scrim is inert: a second
+    // tap where the NX keyboard's OK key was would otherwise land on it and lose the typed name.
+    NxModal(
+        caption = ArtSearchPrompt.TITLE, kind = ModalKind.PROMPT, confirmLabel = ArtSearchPrompt.BUTTON, scrimDismisses = false,
+        onButton = { onRow(if (it == NxButton.B) ArtSearchPrompt.CANCEL else ArtSearchPrompt.SEARCH) },
+        buttonFocus = if (s.focus >= ArtSearchPrompt.SEARCH) s.focus - ArtSearchPrompt.SEARCH else -1,
+    ) {
+        for ((row, label, value) in listOf(
+            Triple(ArtSearchPrompt.NAME, ArtSearchPrompt.NAME_LABEL, s.name),
+            Triple(ArtSearchPrompt.PLATFORM, ArtSearchPrompt.PLATFORM_LABEL, s.platformLabel),
+        )) {
+            if (row > 0) Spacer(Modifier.height(12.dp))
+            Text(label, color = colors.hint, fontFamily = font, fontSize = nxModalSmall())
+            Spacer(Modifier.height(4.dp))
+            NxEntryField(value, password = false, cursor = null, focused = s.focus == row, onTap = { onRow(row) })
+        }
+    }
+}
+
+/**
+ * The platform list: every [choices] row, the d-pad's [cursor] on the accent pill and the platform set ([current])
+ * marked; it scrolls with its edges fading, the key hints leading with Scroll (its tap: a page down, [onScroll]). A tap
+ * picks a row ([onPick]); B, Cancel or the scrim closes it, A or Choose picks the cursor's row ([onButton]).
+ */
+@Composable
+private fun ArtPlatformList(choices: List<String>, current: Int, cursor: Int, onPick: (Int) -> Unit, onScroll: () -> Unit, onButton: (NxButton) -> Unit) {
+    val rowH = PickerRowHeight * nxTextScale()
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = (cursor - 2).coerceAtLeast(0))
+    NxKeepSelectedInView(list, cursor, choices.size, margin = 1)
+    NxModal(
+        caption = ArtSearchPrompt.PLATFORM_LABEL, kind = ModalKind.PROMPT, confirmLabel = "Choose",
+        onButton = { onButton(if (it == NxButton.B) NxButton.B else NxButton.A) },
+        scrollHint = onScroll.takeIf { choices.size > ArtSearchPrompt.LIST_ROWS },
+    ) {
+        LazyColumn(
+            Modifier.fillMaxWidth().height(rowH * minOf(choices.size, ArtSearchPrompt.LIST_ROWS)).nxScrollFade(list, height = rowH / 2, strong = true),
+            state = list,
+        ) {
+            itemsIndexed(choices) { i, label -> NxPickerRow(label, cursor = i == cursor, current = i == current, rowH) { onPick(i) } }
+        }
+    }
 }

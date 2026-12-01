@@ -69,6 +69,8 @@ fun NxModal(
     buttonFocus: Int = -1,
     /** False: no footer under the card (a prompt the NX keyboard types: its Done key, START and B answer it). */
     actions: Boolean = true,
+    /** A list of the content's own that scrolls: the key hints lead with Scroll, whose tap is this (the card itself fits). */
+    scrollHint: (() -> Unit)? = null,
     below: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -77,12 +79,13 @@ fun NxModal(
     val steps = rememberStepScroll(stepPx, steps = scrollSteps)
     val scroll = steps.state
     val base = modalFooter(kind, LocalFooterMode.current, confirmLabel, cancelLabel)
-    val footer = if (scrollSteps != null && base is ModalFooter.Hints && scroll.maxValue > 0) ModalFooter.Hints(listOf(Hint(NxButton.DOWN, "Scroll")) + base.hints) else base
+    val scrolls = (scrollSteps != null && scroll.maxValue > 0) || scrollHint != null
+    val footer = if (scrolls && base is ModalFooter.Hints) ModalFooter.Hints(listOf(Hint(NxButton.DOWN, "Scroll")) + base.hints) else base
     val dismiss = if (kind == ModalKind.INFO) NxButton.A else NxButton.B
     val padVisible = LocalPadBelow.current
     // The Scroll hint's tap is the modal's own: a host maps every button but B to confirm.
     val onFooter: (NxButton) -> Unit = { b ->
-        if (b == NxButton.DOWN) steps.onScrollHint()
+        if (b == NxButton.DOWN) scrollHint?.invoke() ?: steps.onScrollHint()
         else onButton(b)
     }
     // Landscape (no pad): the screen slot is the whole window, so imePadding lifts the panel exactly above the keyboard.

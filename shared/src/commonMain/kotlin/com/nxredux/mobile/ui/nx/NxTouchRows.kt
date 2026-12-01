@@ -429,7 +429,7 @@ internal fun NxInfoIcon(textSize: TextUnit, onClick: (() -> Unit)?) {
 }
 
 /** A picker row's height, and the rows shown before it scrolls. */
-private val PickerRow = 44.dp
+internal val PickerRowHeight = 44.dp
 private const val PICKER_ROWS = 7
 
 /**
@@ -441,7 +441,7 @@ private const val PICKER_ROWS = 7
 fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     val colors = LocalNxColors.current
     val k = nxTextScale()   // Appearance → Text size
-    val rowH = PickerRow * k
+    val rowH = PickerRowHeight * k
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (cursor - 2).coerceAtLeast(0))
     NxKeepSelectedInView(list, cursor, choices.size, margin = 1)
     Box(
@@ -464,7 +464,7 @@ fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: 
                     state = list,
                 ) {
                     itemsIndexed(choices) { i, label ->
-                        PickerRowView(label, cursor = i == cursor, current = i == current, rowH) { onPick(i) }
+                        NxPickerRow(label, cursor = i == cursor, current = i == current, rowH) { onPick(i) }
                     }
                 }
             }
@@ -472,8 +472,9 @@ fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: 
     }
 }
 
+/** A picker's row: the accent pill on the [cursor]'s, a dot on the value set ([current]); a tap picks it. */
 @Composable
-private fun PickerRowView(label: String, cursor: Boolean, current: Boolean, height: Dp, onClick: () -> Unit) {
+internal fun NxPickerRow(label: String, cursor: Boolean, current: Boolean, height: Dp, onClick: () -> Unit) {
     val colors = LocalNxColors.current
     val shape = RoundedCornerShape(50)
     val text = if (cursor) colors.onAccent else colors.listText
