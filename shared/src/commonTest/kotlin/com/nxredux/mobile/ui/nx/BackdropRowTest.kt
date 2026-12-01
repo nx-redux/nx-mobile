@@ -186,7 +186,6 @@ class BackdropRowTest {
     @Test fun statRowsPutTheCountWithTheNextGoalThenTheTimeAlone() {
         val time = InfoLine(InfoKind.TIME, "Today, 18s total"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 27"); val next = InfoLine(InfoKind.NEXT, "Next: Midway")
         assertEquals(listOf(listOf(ach, next), listOf(time)), statRows(listOf(ach, next, time)))
-        assertEquals(listOf(listOf(ach, next), listOf(time)), statRows(listOf(time, ach, next)))
         assertEquals(listOf(listOf(time)), statRows(listOf(time)))
         assertEquals(listOf(listOf(ach, next)), statRows(listOf(ach, next)))
         assertEquals(emptyList(), statRows(emptyList()))

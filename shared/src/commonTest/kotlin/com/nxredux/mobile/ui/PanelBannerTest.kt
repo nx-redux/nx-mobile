@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.runner.ContentRef
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -13,6 +15,18 @@ class PanelBannerTest {
         assertEquals(DetailsBanner("shot", BannerOverlay.Box("2d")), detailsBanner(all.copy(box3d = null)))
         assertEquals(DetailsBanner("shot", BannerOverlay.Wheel("wheel")), detailsBanner(all.copy(box3d = null, box2d = null)))
         assertEquals(DetailsBanner("shot", BannerOverlay.None), detailsBanner(DetailsArt("shot", null, null, null)))
+    }
+
+    // The game's stored refs, each to its own field; the mix is left out.
+    @Test
+    fun aGamesArtMapsEachRefToItsField() {
+        val bare = GameEntry(ContentRef("r/a.gba"), "a.gba", "A", folder = ContentRef("r"), sourceId = "home", relativeDir = "Roms/GBA")
+        val art = bare.copy(
+            screenshotRef = ContentRef("s.png"), boxartRef = ContentRef("3d.png"), box2dRef = ContentRef("2d.png"),
+            wheelRef = ContentRef("w.png"), mixRef = ContentRef("m.png"),
+        )
+        assertEquals(DetailsArt(screenshot = "s.png", box3d = "3d.png", box2d = "2d.png", wheel = "w.png"), detailsArt(art))
+        assertEquals(DetailsArt(null, null, null, null), detailsArt(bare))
     }
 
     @Test
@@ -85,6 +99,9 @@ class PanelBannerTest {
     @Test
     fun aPictureDecodedToItsRoomKeepsItsSize() {
         val (rw, rh) = bannerOverlayRoom(BannerOverlay.Box("b"), 300f, 127.1f)!!
+        assertEquals(90f, rw, 0.01f); assertEquals(91.51f, rh, 0.01f)   // 30% of the width, 72% of the height
+        val tall = bannerBoxSize(300f, 127.1f, 3000f, 4000f)
+        assertEquals(68.63f, tall.first, 0.01f); assertEquals(91.51f, tall.second, 0.01f)   // a 3:4 box: the room's height
         for ((iw, ih) in listOf(3000f to 4000f, 4000f to 2000f, 100f to 1000f)) {
             val s = minOf(rw / iw, rh / ih)
             val full = bannerBoxSize(300f, 127.1f, iw, ih)

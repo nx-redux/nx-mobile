@@ -263,7 +263,7 @@ class GridTilesTest {
         val ach = InfoLine(InfoKind.ACHIEVEMENTS, "3 of 35")
         val genre = InfoLine(InfoKind.GENRE, "Platform")
         val release = InfoLine(InfoKind.RELEASE, "1991 · Sega")
-        assertEquals(listOf(time, ach), gameTileLines(listOf(time, ach), listOf(time, ach, InfoLine(InfoKind.NEXT, "Next: X"))))   // stats only
+        assertEquals(listOf(ach, time), gameTileLines(listOf(ach, time), listOf(ach, InfoLine(InfoKind.NEXT, "Next: X"), time)))   // stats only
         assertEquals(listOf(genre, release), gameTileLines(emptyList(), listOf(genre, release)))                                   // details only
         assertEquals(listOf(time, genre, release), gameTileLines(listOf(time), listOf(time, genre, release)))                     // both
         assertEquals(emptyList(), gameTileLines(emptyList(), emptyList()))                                                         // none

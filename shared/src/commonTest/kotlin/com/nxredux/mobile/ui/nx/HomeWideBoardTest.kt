@@ -17,7 +17,7 @@ class HomeWideBoardTest {
     // w 728, topY 2 + 18 + 8 = 28. Continue and the games keep the body, 261 − 28 − 8 = 225: the games one inline
     // column 0.4 · (728 − 14) = 285.6 wide, stacked (225 − 14) / 2 = 105.5 tall; Continue the other 0.6, 428.4, the
     // column at 38 + 428.4 + 14 = 480.4. No row games, so the 6 tools sit in 2 rows of 3 (perRow = 3, pinW = 233.33,
-    // pinH = 136.8, toolH = max(136.8 · 0.58, 56) = 56) from 28 + 225 + 14 = 267.
+    // pinH = 136.8, the tools a pin's size) from 28 + 225 + 14 = 267.
     @Test fun twoGamesStackInOneDoubleWideColumn() {
         val b = homeBoard(flip, 1, tools = 6, games = 2)
         assertEquals(HomeToolMode.WIDE, b.mode)

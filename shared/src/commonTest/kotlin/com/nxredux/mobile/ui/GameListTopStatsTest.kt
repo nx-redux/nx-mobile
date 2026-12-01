@@ -28,7 +28,8 @@ class GameListTopStatsTest {
         assertEquals(chrome, gameListChrome(chrome, dual = false))
     }
 
-    // The panel's icon (the trophy) on two screens only for a highlighted game with a set; one screen keeps its rule.
+    // The panel's icon on two screens (a trophy: the panel holds the achievements alone) only for a highlighted game
+    // with a set; one screen keeps its rule.
     @Test fun the_dual_trophy_needs_a_set_on_the_highlighted_game() {
         val set = GameInfo(null, null, RaProgress(1, 5, "Next"))
         val none = GameInfo(null, null, RaProgress(0, 0, null))

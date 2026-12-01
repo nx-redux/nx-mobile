@@ -103,7 +103,7 @@ class SettingsBlockTest {
         assertEquals(NxFooterKeep.ROW, nxFooterKeep(rows, 1, footer = true, footerPx = 400, rowPx = 100, edge = 60, viewportPx = 620))
         assertEquals(NxFooterKeep.ROW, nxFooterKeep(rows, 2, footer = false, footerPx = 0, rowPx = 100, edge = 60, viewportPx = 620))
         assertEquals(NxFooterKeep.ROW, nxFooterKeep(rows, -1, footer = true, footerPx = 400, rowPx = 100, edge = 60, viewportPx = 620))
-        // A row above taller than the fade is kept whole too: it no longer fits with the picture.
+        // A row above taller than the fade is kept whole too, so it does not fit with the picture.
         assertEquals(NxFooterKeep.FOOTER, nxFooterKeep(rows, 2, footer = true, footerPx = 400, rowPx = 100, edge = 60, viewportPx = 620, above = 60))
         assertEquals(NxFooterKeep.ROW_AT_TOP, nxFooterKeep(rows, 2, footer = true, footerPx = 400, rowPx = 100, edge = 60, viewportPx = 620, above = 90))
     }

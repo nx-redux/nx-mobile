@@ -19,7 +19,7 @@ class CaptionRowsTest {
     }
 
     // A narrow caption: the count, its next goal right under it, then the play time.
-    @Test fun aTooLongTrophyRowPutsTheNextGoalOnItsOwnTwoLinesAboveTheTime() {
+    @Test fun aTooLongCountRowPutsTheNextGoalOnItsOwnTwoLinesAboveTheTime() {
         val rows = statRows(listOf(count, next, time))
         assertEquals(
             listOf(CaptionInfoRow(listOf(count)), CaptionInfoRow(listOf(next), CAPTION_NEXT_LINES), CaptionInfoRow(listOf(time))),
@@ -27,10 +27,12 @@ class CaptionRowsTest {
         )
     }
 
-    @Test fun theCarouselsOneRowKeepsTheTimeWithTheCount() {
+    // One row of every segment (the count, the next goal, the time): too wide, the next goal leaves it and the time
+    // stays with the count.
+    @Test fun aOneRowCaptionKeepsTheTimeWithTheCount() {
         assertEquals(
-            listOf(CaptionInfoRow(listOf(time, count)), CaptionInfoRow(listOf(next), 2)),
-            fitCaptionRows(listOf(listOf(time, count, next)), listOf(600f), 328f, 3),
+            listOf(CaptionInfoRow(listOf(count, time)), CaptionInfoRow(listOf(next), 2)),
+            fitCaptionRows(listOf(listOf(count, next, time)), listOf(600f), 328f, 3),
         )
     }
 
@@ -46,14 +48,14 @@ class CaptionRowsTest {
     }
 
     @Test fun aRowWithoutANextGoalNeverSplits() {
-        assertEquals(listOf(CaptionInfoRow(listOf(time, count))), fitCaptionRows(listOf(listOf(time, count)), listOf(500f), 328f, 5))
+        assertEquals(listOf(CaptionInfoRow(listOf(count, time))), fitCaptionRows(listOf(listOf(count, time)), listOf(500f), 328f, 5))
     }
 
     // The next goal on a row of its own wraps when it is too wide, out of the room left; else one line.
     @Test fun aNextGoalAloneWrapsOnlyWhenTooWide() {
         val next = InfoLine(InfoKind.NEXT, "Next: A Very Long Achievement Name")
         val time = InfoLine(InfoKind.TIME, "Today, 1h total")
-        assertEquals(listOf(CaptionInfoRow(listOf(time)), CaptionInfoRow(listOf(next), 2)), fitCaptionRows(listOf(listOf(time), listOf(next)), listOf(100f, 500f), 328f, 3))
+        assertEquals(listOf(CaptionInfoRow(listOf(next), 2), CaptionInfoRow(listOf(time))), fitCaptionRows(listOf(listOf(next), listOf(time)), listOf(500f, 100f), 328f, 3))
         assertEquals(listOf(CaptionInfoRow(listOf(next))), fitCaptionRows(listOf(listOf(next)), listOf(500f), 328f, 0))
         assertEquals(listOf(CaptionInfoRow(listOf(next))), fitCaptionRows(listOf(listOf(next)), listOf(200f), 328f, 3))
     }

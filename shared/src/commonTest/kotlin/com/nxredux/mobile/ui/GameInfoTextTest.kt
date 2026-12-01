@@ -61,7 +61,7 @@ class GameInfoTextTest {
     @Test fun segmentsAreWhatIsKnownInOrder() {
         val ra = RaProgress(0, 35, "That Was Easy")
         val both = GameInfo(now, 91_000, ra)
-        // Shown as "0 of 35 · Next: That Was Easy · Today, 1m 31s total" (the trophy before "0 of 35"): the achievements, then the time.
+        // The achievements (the trophy drawn before "0 of 35"), their next goal, then the time.
         assertEquals(
             listOf(InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35"), InfoLine(InfoKind.NEXT, "Next: That Was Easy"), InfoLine(InfoKind.TIME, "Today, 1m 31s total")),
             gameInfoLines(both, now, full = true),

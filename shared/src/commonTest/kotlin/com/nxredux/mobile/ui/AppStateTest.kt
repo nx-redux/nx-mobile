@@ -7657,7 +7657,7 @@ class AppStateTest {
         assertNull(f.state.gameInfo.value[path]?.ra)
     }
 
-    // --- The achievements panel over a game list (the trophy icon, X) ---
+    // --- The Details panel over a game list (its info icon, X) ---
 
     /** A fixture signed in as "me" with Tetris.gb's two achievements cached, the game info read. */
     private fun TestScope.panelFixture(signedIn: Boolean = true, index: LibraryIndex? = null, hasher: FakeRaHasher = FakeRaHasher(), roms: FakeRomsSource = source, launcher: AppLauncher? = null, settings: MemorySettings = MemorySettings(ContentRef("Home"))): RaFixture {
@@ -7689,7 +7689,7 @@ class AppStateTest {
         f.state.onButton(NxButton.B)   // closes the panel, not the list
         assertNull(f.state.raPanel.value)
         assertIs<Screen.Games>(f.state.screen.value)
-        f.state.toggleRaPanel(); advanceUntilIdle()   // the trophy icon
+        f.state.toggleRaPanel(); advanceUntilIdle()   // the info icon
         assertNotNull(f.state.raPanel.value)
         f.state.openRaPanelRow(1)   // a tap on an achievement: its details
         assertEquals(1 to true, f.state.raPanel.value?.let { it.row to it.detail })
@@ -7969,8 +7969,9 @@ class AppStateTest {
         assertEquals(RaPanelContent.Unrecognised(MARIO_HASH), g.state.raPanel.value?.content)
     }
 
-    // Signed out there is no panel: no icon or X hint, X and the trophy do nothing, and a game's menu does not offer it.
-    @Test fun signed_out_a_game_list_has_no_achievements_panel() = runTest {
+    // Signed out, a game without details has no panel: no icon or X hint, X and the icon do nothing, and its menu does
+    // not offer it.
+    @Test fun signed_out_a_game_without_details_has_no_panel() = runTest {
         val f = panelFixture(signedIn = false)
         f.state.openConsole("GB")
         assertFalse(f.state.hasAchievements)
@@ -7980,16 +7981,17 @@ class AppStateTest {
         assertNull(f.state.raPanel.value)
         f.state.settings.gameListAchievementsPanel = false   // hidden from the list: still not in the menu signed out
         f.state.onButton(NxButton.MENU); advanceUntilIdle()
-        assertTrue(assertIs<Screen.Games>(f.state.screen.value).menu?.items.orEmpty().none { it.label == "Achievements" })
+        assertTrue(assertIs<Screen.Games>(f.state.screen.value).menu?.items.orEmpty().none { it.kind == ContextKind.ACHIEVEMENTS })
     }
 
-    // Layouts → Layout options and Achievements panel. Hidden, the Layout dropdown does not open from a game list; the panel's icon and hint go, but X still opens it and a game's menu offers it.
+    // Layouts → Layout options and Details panel. Hidden, the Layout dropdown does not open from a game list; the panel's icon and hint go, but X still opens it and a game's menu offers it.
     @Test fun layouts_hide_a_game_lists_layout_options_and_the_panels_icon() = runTest {
         val f = panelFixture()
         val settings = f.state.settings
         f.state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
         val labels = assertIs<Screen.Settings>(f.state.screen.value).rows.map { it.label }
-        assertTrue("Layout options" in labels && "Details panel" in labels)
+        assertTrue("Layout options" in labels)
+        assertTrue("Details panel" in labels)
         f.state.selectLayoutsRow(SettingsKind.LAYOUT_OPTIONS); f.state.onButton(NxButton.A)
         assertFalse(settings.gameListLayoutOptions)
         f.state.selectLayoutsRow(SettingsKind.ACHIEVEMENTS_PANEL); f.state.padStep(NxButton.RIGHT)
@@ -15450,9 +15452,9 @@ class AppStateTest {
         }
     }
 
-    // Dual: the bottom screen's game list opens the panel as one screen does: the trophy icon, the top screen's tap, X,
-    // the game's menu (Achievements panel Hide); B closes it.
-    @Test fun the_dual_game_list_opens_the_achievements_panel() = runTest {
+    // Dual: the bottom screen's game list opens the panel as one screen does: its trophy icon, the top screen's tap, X,
+    // the game's menu (Details panel Hide); B closes it.
+    @Test fun the_dual_game_list_opens_the_panel() = runTest {
         val f = panelFixture()
         f.state.onDualMenu(true)
         f.state.openConsole("GB")
@@ -15473,7 +15475,7 @@ class AppStateTest {
         assertTrue(assertNotNull(assertIs<Screen.Games>(f.state.screen.value).menu).items.any { it.kind == ContextKind.ACHIEVEMENTS })
     }
 
-    // Dual, Achievements panel Hide: a game without a set has no Achievements row, as X opens nothing for it there.
+    // Dual, Details panel Hide: a game without a set has no Achievements row, as X opens nothing for it there.
     @Test fun the_dual_menu_offers_achievements_only_for_a_game_with_a_set() = runTest {
         val f = raFixture()
         f.state.settings.raUsername = "me"; f.state.settings.raToken = "t"

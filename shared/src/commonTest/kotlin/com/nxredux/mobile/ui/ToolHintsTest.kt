@@ -26,7 +26,7 @@ class ToolHintsTest {
     private val listed = Listed(gba, GameEntry(ContentRef("r/a.gba"), "a.gba", "A", folder = ContentRef("r"), sourceId = "home", relativeDir = "Roms/GBA"))
 
     private val toolPages: List<Screen> = listOf(
-        // NX Settings, the reference.
+        // NX Settings: the pages the tools follow.
         Screen.SettingsMenu(SettingsSection.entries),
         Screen.Settings(SettingsSection.APPEARANCE, emptyList()),
         Screen.EmulatorList(emptyList()),

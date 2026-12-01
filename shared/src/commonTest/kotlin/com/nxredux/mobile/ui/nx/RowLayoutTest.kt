@@ -277,7 +277,7 @@ class RowLayoutTest {
         assertEquals(CarouselGameLines(listOf(time), emptyList()), carouselGameLines(listOf(time)))                 // stats only
         assertEquals(CarouselGameLines(listOf(ach, next), emptyList()), carouselGameLines(listOf(ach, next)))      // achievements only
         assertEquals(CarouselGameLines(emptyList(), listOf(genre, release)), carouselGameLines(listOf(genre, release)))   // details only
-        assertEquals(CarouselGameLines(listOf(time, ach), listOf(genre, release)), carouselGameLines(listOf(time, ach, genre, release)))
+        assertEquals(CarouselGameLines(listOf(ach, next, time), listOf(genre, release)), carouselGameLines(listOf(ach, next, time, genre, release)))
         assertEquals(CarouselGameLines(emptyList(), emptyList()), carouselGameLines(emptyList()))
         // No details stored: the genre pill's stand-in ([NO_GENRE]) is not a detail, nothing goes under the name.
         assertEquals(CarouselGameLines(listOf(time), emptyList()), carouselGameLines(listOf(time, InfoLine(InfoKind.GENRE, NO_GENRE))))
