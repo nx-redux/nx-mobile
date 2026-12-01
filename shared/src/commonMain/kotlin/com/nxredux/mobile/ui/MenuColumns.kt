@@ -18,6 +18,12 @@ internal fun menuColumns(count: Int, fitsTwo: Boolean): Int = if (fitsTwo && cou
 internal fun menuColumnRows(count: Int, columns: Int): Int = if (columns >= 2) (count + 1) / 2 else MODAL_ROWS
 
 /**
+ * The px a menu list may take before it scrolls: the whole rows of [rowPx] that fit the [availablePx] the screen leaves
+ * it, and never fewer than [MODAL_ROWS] (a short screen, or large text, keeps the 8-row list it was built for).
+ */
+internal fun menuListCapPx(availablePx: Int, rowPx: Int): Int = maxOf(MODAL_ROWS, availablePx / maxOf(1, rowPx)) * rowPx
+
+/**
  * A menu column's height in rows: its [rows], a name line ([NX_ROW_HEADER_LINE]) for each of its [names], and the gap
  * ([NX_ROW_HEADER_GAP]) above every name but the one at its top. Text size scales all three alike, so this holds at any size.
  */

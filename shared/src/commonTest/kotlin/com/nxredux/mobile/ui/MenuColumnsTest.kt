@@ -1,6 +1,8 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.nxMenuModalOverhead
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -112,6 +114,27 @@ class MenuColumnsTest {
 
     @Test fun columnBreakOfASingleGroupMenuIsTheHalfCut() {
         assertEquals(menuColumnRows(12, 2), menuColumnBreak(items(*Array(12) { ContextKind.GAME_SETTINGS })))
+    }
+
+    @Test fun theMenuModalsOverheadIsItsFrame() {
+        // 24 dp margins, 8 dp panel and 16 dp card padding, top and bottom; the caption's line and the 8 dp under it.
+        assertEquals(125f, nxMenuModalOverhead(21.dp).value, 0.001f)
+    }
+
+    @Test fun aShortScreenCapsAMenuListAtEightRows() {
+        val available = (360.dp - nxMenuModalOverhead(21.dp)).value.toInt()   // px at density 1
+        assertEquals(8 * 28, menuListCapPx(available, rowPx = 28))
+    }
+
+    @Test fun aTallScreenFitsTheWorstRealColumn() {
+        val available = (600.dp - nxMenuModalOverhead(21.dp)).value.toInt()
+        val worst = 28f * menuColumnHeight(rows = 8, names = 3)   // 300.5
+        assert(menuListCapPx(available, rowPx = 28) >= worst)
+    }
+
+    @Test fun hugeTextOnAShortScreenNeverCapsBelowEightRows() {
+        val available = (360.dp - nxMenuModalOverhead(40.dp)).value.toInt()
+        assertEquals(8 * 60, menuListCapPx(available, rowPx = 60))
     }
 
     @Test fun unevenColumnsSixAndThree() {

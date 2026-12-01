@@ -24,6 +24,8 @@ import com.nxredux.mobile.ui.nx.NxModal
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxTextPrompt
 import com.nxredux.mobile.ui.nx.nxListContentHeight
+import com.nxredux.mobile.ui.nx.nxMenuModalOverhead
+import com.nxredux.mobile.ui.nx.nxModalCaptionLine
 
 /**
  * NX Redux's context menu in the shared modal frame: the game's name (or the submenu's title) as caption, one row per action
@@ -60,9 +62,15 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
         val columns = menuColumns(rows.size, maxWidth >= MENU_TWO_COLUMN_MIN_SCREEN)
         LaunchedEffect(columns) { onColumns(columns) }
         DisposableEffect(Unit) { onDispose { onColumns(1) } }
+        // What the screen leaves the list once the modal's frame and caption are counted: a tall screen shows a long
+        // menu whole rather than scrolling it.
+        val density = LocalDensity.current
+        val overhead = nxMenuModalOverhead(nxModalCaptionLine())
+        val available = if (constraints.hasBoundedHeight) with(density) { (maxHeight - overhead).roundToPx() } else 0
+        val cap = with(density) { menuListCapPx(available, rowHeight.roundToPx()).toDp() }
         NxModal(caption = sub?.title ?: menu.caption, kind = ModalKind.MENU, onButton = onButton, maxWidth = if (columns == 2) 640.dp else 420.dp) {
             if (columns == 1) {
-                MenuList(rows, selected, rowHeight, Modifier, onSelect, onOpen)
+                MenuList(rows, selected, rowHeight, cap, Modifier, onSelect, onOpen)
             } else {
                 // Column-major, the options menu breaking between groups ([menuColumnBreak]), a submenu in half; only the
                 // column holding the selection lights a row.
@@ -76,7 +84,7 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
                         val local = (selected - offset).takeIf { it in part.indices } ?: -1
                         // keyed on focus: NxPillGlide would glide to/from -1 through visible rows; a fresh list puts the pill in place (none when unfocused).
                         key(local >= 0) {
-                            MenuList(part, local, rowHeight, Modifier.weight(1f), { onSelect(offset + it) }, onOpen)
+                            MenuList(part, local, rowHeight, cap, Modifier.weight(1f), { onSelect(offset + it) }, onOpen)
                         }
                     }
                 }
@@ -86,15 +94,13 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
 }
 
 /**
- * One menu list (the menu, or one of its columns): as tall as its rows and their group names, capped at [MODAL_ROWS]
- * rows so the modal fits a 360 dp-high screen. Past that it scrolls under the scroll fade, the selection (and a group's
- * name over it) kept in view clear of it.
+ * One menu list (the menu, or one of its columns): as tall as its rows and their group names, up to [cap]
+ * ([menuListCapPx]). Past that it scrolls under the scroll fade, the selection (and a group's name over it) kept in
+ * view clear of it.
  */
 @Composable
-private fun MenuList(rows: List<NxRow>, selected: Int, rowHeight: Dp, modifier: Modifier, onSelect: (Int) -> Unit, onOpen: () -> Unit) {
+private fun MenuList(rows: List<NxRow>, selected: Int, rowHeight: Dp, cap: Dp, modifier: Modifier, onSelect: (Int) -> Unit, onOpen: () -> Unit) {
     val content = nxListContentHeight(rows, rowHeight)
-    // In the rows' own rounded px, so eight plain rows fill it exactly rather than scrolling by a px or two.
-    val cap = with(LocalDensity.current) { (rowHeight.roundToPx() * MODAL_ROWS).toDp() }
     NxList(
         rows, selected, onSelect = onSelect, onOpen = { onOpen() }, modifier = modifier.height(minOf(content, cap)),
         rowHeightOverride = rowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText(), scrollFade = content > cap,
