@@ -48,6 +48,8 @@ under the Search keyboard; Home's Grid ending level with the Games Grid; the Tit
 - [ ] Game list title: a long console name beside the place; the Minimal title lands before the place shows.
 - [ ] Settings' section words rest on the bottom line (16 dp up) with hints shown and hidden, the root's hints
   beside them; under a pad skin; a short screen where the words scroll; the narrow form with its bar under the words.
+- [ ] RetroAchievements' words rest on the same line beside the profile (its hints at the profile's foot) and as the
+  dimmed left pane beside a level, with hints shown and hidden; the narrow page keeps its bar under the words.
 - [ ] Settings narrow form; the narrow Layouts group and Android games picker still fill their height.
 - [ ] Minimal: a cut title slides when selected, its tag still shown; no jump as the slide starts; its edges at the
   standard fade.

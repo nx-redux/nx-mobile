@@ -19,7 +19,8 @@ import com.nxredux.mobile.ui.nx.NxProgressBody
  * actions as large words (Achievements / Sync now with the unlocks waiting / Settings, and Progress once there is a
  * download); a tap on a word opens it; a progress body while a sync, sign-in or reset runs (B cancels a sync; the others run to
  * the end). A download keeps the rows: it has a page of its own ([RaDownloadScreen]).
- * [focused] = false: the dimmed left pane of the column browser ([RaSplitScreen]), with no hints.
+ * [focused] = false: the dimmed left pane of the column browser ([RaSplitScreen]), with no hints; [showHints] = false:
+ * beside the profile, its hints drawn by the split ([RaPageWithProfile]).
  */
 @Composable
 fun RetroAchievementsScreen(
@@ -37,13 +38,12 @@ fun RetroAchievementsScreen(
             val cancellable = state is RaState.Syncing
             NxProgressBody(RA_TITLE, line, raProgressFraction(state), detail = raProgressDetail(state), hints = if (cancellable && focused) listOf(Hint(NxButton.B, "Cancel")) else emptyList(), onHint = onHint)
         } else {
-            // Unfocused, the empty bar still keeps its room (the split's keepHeight), so the block stays where the page has it.
+            // Without its hints (the split's left pane) no bar row either: the last word rests on the bottom line.
             SettingsRootScreen(
                 RA_TITLE, raPageWords(state, download), emptyList(), selectedIndex,
                 // Unfocused is the split's left pane: its open row points at the page beside it, as Settings' section.
-                onTap = { onSelect(it); onOpen(it) }, rowsFocused = !focused, hintBar = true, onHint = onHint,
+                onTap = { onSelect(it); onOpen(it) }, rowsFocused = !focused, hintBar = focused && showHints, onHint = onHint,
                 headline = raHeadline(state), description = raDetails(state),
-                hints = if (focused && showHints) SETTINGS_ROOT_HINTS else emptyList(),
             )
         }
     }

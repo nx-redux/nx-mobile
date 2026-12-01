@@ -3,8 +3,6 @@ package com.nxredux.mobile.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,6 +16,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxHintBarKeepHeight
@@ -124,11 +123,8 @@ internal fun SettingsStage(
                         }
                     }
                     if (root) {
-                        // Beside the word block, as a page's: a bar across the stage would lay its ground over the last word.
                         Box(Modifier.padding(start = left).fillMaxSize()) {
-                            CompositionLocalProvider(LocalNxHintBarStart provides NxOptionsInnerPad, LocalNxHintBarEnd provides hintEnd) {
-                                NxHintBar(SETTINGS_ROOT_HINTS, Modifier.align(Alignment.BottomStart), onHint = onHint)
-                            }
+                            HintsBesideWords(SETTINGS_ROOT_HINTS, onHint, Modifier.align(Alignment.BottomStart))
                         }
                     }
                 }
@@ -138,6 +134,18 @@ internal fun SettingsStage(
     }
 }
 
+/**
+ * A word block's own [hints] ([onHint] answers a tap on one) at the foot of the side beside it, as that side's page
+ * draws its own: a bar across both sides would lay its ground over the last word, and a bar row under the words would
+ * lift them off the bottom line ([SETTINGS_WORDS_BOTTOM]). Its hints start on the side's rows' text edge and end on
+ * the page inset, as a page's.
+ */
+@Composable
+internal fun HintsBesideWords(hints: List<Hint>, onHint: (NxButton) -> Unit, modifier: Modifier = Modifier) =
+    CompositionLocalProvider(LocalNxHintBarStart provides NxOptionsInnerPad, LocalNxHintBarEnd provides nxPageInset().end) {
+        NxHintBar(hints, modifier, onHint = onHint)
+    }
+
 /** [content] with [current]'s value, read in this scope only (as [WithIndex]). */
 @Composable
 private fun WithCurrent(current: () -> Int, content: @Composable (Int) -> Unit) = content(current())
@@ -145,7 +153,8 @@ private fun WithCurrent(current: () -> Int, content: @Composable (Int) -> Unit) 
 /**
  * The two-pane frame on a wide landscape window ([settingsSplit]): [left] in [SETTINGS_SPLIT_LEFT] of the width, a [SPLIT_DIVIDER]
  * divider at 8%, [right] in the rest, then [over] drawn over both panes (a dialog's scrim covers the whole window).
- * Both panes' hint bars keep their height, so their rows stay level when only the focused one shows hints. Used by the
+ * Both panes' hint bars keep their height, so their rows stay level when only the focused one shows hints; a word block
+ * pane draws no bar, its hints beside it ([HintsBesideWords]), so its last word rests on the bottom line. Used by the
  * column browsers (RetroAchievements, Game Tracker) and the in-game menu, which passes its
  * own [leftShare] and no [divider] (its list sits beside the game panel as one surface).
  */
