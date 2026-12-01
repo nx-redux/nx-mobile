@@ -68,7 +68,6 @@ import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.inPadOrder
 import com.nxredux.mobile.ui.nx.NxPriorityHints
 import com.nxredux.mobile.ui.nx.hintBarShowsHints
-import com.nxredux.mobile.ui.keyboard.LocalPromptKeyboard
 import com.nxredux.mobile.ui.nx.MenuTabRow
 import com.nxredux.mobile.ui.nx.MenuTitleRow
 import com.nxredux.mobile.ui.nx.NX_TOP_BAND_REACH
@@ -348,7 +347,7 @@ fun MainMenuScreen(
             if (shown.tabRow) {
                 val hasTopIcons = topIconsCoverHints(touchscreen, topIcons)
                 MenuBottomRow(
-                    labels, screen.tab, onTab, title, onTabMenu, onHint, showHints = shown.buttonHints && !shown.noBar,
+                    labels, screen.tab, onTab, title, onTabMenu, onHint, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen),
                     modifier = Modifier.onSizeChanged { tabRowPx.intValue = it.height },
                 ) {
                     // Contextual actions for the highlighted row first; Recent and Search only without touchscreen top icons.
@@ -388,7 +387,7 @@ fun MainMenuScreen(
  * it changes when a swipe commits ([pageFixed]). Its words on the page inset in every layout, as the names and tiles
  * ([nxPageInset]). It takes [MENU_BOTTOM_ROW_ROOM] from the page above ([bottomRowRoom]): the words stay put, every
  * layout's content ends that much nearer them. With Button hints on and buttons to press ([showHints]: the chrome in effect's, not
- * the body's), a few of [hints] at the row's right (the main menu has no bar): one upright, two sideways, and only as
+ * the body's, and no prompt typing on the page: [menuRowHintsShown]), a few of [hints] at the row's right (the main menu has no bar): one upright, two sideways, and only as
  * many as the words leave room for. The main menu's own and the Games tab's ([GameListScreen]'s tabRow). The Games tab
  * ([gamesTab]) offers its list's hints by priority instead ([gamesTabHintCandidates]): up to three, as many as fit.
  */
@@ -399,9 +398,7 @@ internal fun MenuBottomRow(
 ) {
     val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
     Box(Modifier.bottomRowRoom(MENU_BOTTOM_ROW_ROOM).pageFixed().then(modifier)) {
-        // Under the typing keyboard the row shows no hints, as a page's bar ([hintBarShowsHints]); the words stay put.
-        val typing = LocalPromptKeyboard.current.entry != null
-        val barHints = if (!showHints || !hintBarShowsHints(typing, always = false)) null else {
+        val barHints = if (!showHints) null else {
             val all = hints()
             val portrait = LocalPortrait.current
             remember(all, portrait, gamesTab) { if (gamesTab) gamesTabHintCandidates(all) else all.take(if (portrait) 1 else 2).inPadOrder() }
@@ -413,6 +410,15 @@ internal fun MenuBottomRow(
         else MenuTitleRow(title, modifier = longPress, textStart = nxPageInset().start)
     }
 }
+
+/**
+ * Whether the main menu's bottom row ([MenuBottomRow]) shows hints on [page]: Button hints on ([buttonHints]), a bar's
+ * buttons to press (not [noBar]), and no typed prompt open on the page ([textEntryOpen]: a search, a rename), whose
+ * keyboard docks right under the row; the tab words stay either way. Read from the page's own screen, so the row
+ * follows the prompt in the same recomposition that draws it.
+ */
+internal fun menuRowHintsShown(buttonHints: Boolean, noBar: Boolean, page: Screen): Boolean =
+    buttonHints && !noBar && hintBarShowsHints(typing = textEntryOpen(page), always = false)
 
 /** [ground] from clear at the top to solid at the bottom on a smoothstep (zero slope at both ends): List Home's art fade. */
 internal fun smoothFadeStops(ground: Color): Array<Pair<Float, Color>> = Array(SMOOTH_FADE_STOPS) { i ->

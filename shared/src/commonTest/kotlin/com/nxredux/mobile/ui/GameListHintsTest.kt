@@ -54,6 +54,20 @@ class GameListHintsTest {
         assertEquals(listOf(jump), gamesTabHints(listOf(jump, Hint(NxButton.A, "Open")), 3))
     }
 
+    // A typed prompt open on the page (the main menu's or the Games tab's search, a rename): its bottom row shows no
+    // hints, read from the page's own screen; the tab words stay.
+    @Test fun theMenuRowsHintsGoWhileThePageTypes() {
+        val tab = TabBar(listOf(MenuCategory.HOME, MenuCategory.GAMES), 1)
+        val games = Screen.Games(ListSource.AllGames, emptyList(), tabBar = tab)
+        val home = Screen.Systems(listOf(MenuTab(MenuCategory.HOME, emptyList()), MenuTab(MenuCategory.TOOLS, emptyList())))
+        assertTrue(menuRowHintsShown(buttonHints = true, noBar = false, page = games))
+        assertFalse(menuRowHintsShown(buttonHints = true, noBar = false, page = games.copy(search = "")))
+        assertTrue(menuRowHintsShown(buttonHints = true, noBar = false, page = home))
+        assertFalse(menuRowHintsShown(buttonHints = true, noBar = false, page = home.copy(search = "mario")))
+        assertFalse(menuRowHintsShown(buttonHints = false, noBar = false, page = games))
+        assertFalse(menuRowHintsShown(buttonHints = true, noBar = true, page = home))
+    }
+
     @Test fun hintsFitFromTheFirstUntilOneRunsPastTheRoom() {
         assertEquals(3, hintsThatFit(listOf(40, 50, 30), gap = 10, room = 140))
         assertEquals(2, hintsThatFit(listOf(40, 50, 30), gap = 10, room = 139))

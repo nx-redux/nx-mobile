@@ -8,6 +8,7 @@ import com.nxredux.mobile.ui.nx.SkinPad
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
 import com.nxredux.mobile.ui.nx.LocalNxHintBarHidden
+import com.nxredux.mobile.ui.nx.LocalNxPageTyping
 import com.nxredux.mobile.ui.nx.LocalNxHintBarStart
 import com.nxredux.mobile.ui.nx.nxListInset
 import coil3.ImageLoader
@@ -539,7 +540,8 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
     val frozen = remember(under) { under?.let { mutableStateOf(it.second) } }
     val selection: State<ListSelection> = frozen ?: pageSelection
     // One rule for every pane of a Settings or Tools page: Button hints hidden, no bar and no room kept for one.
-    CompositionLocalProvider(LocalNxHintBarHidden provides pageHintBarHidden(page, LocalLauncherChrome.current.buttonHints)) { Box(Modifier.fillMaxSize()) {
+    // Its hint bars step out from under a typed prompt's keyboard, read from the page's own screen ([textEntryOpen]).
+    CompositionLocalProvider(LocalNxHintBarHidden provides pageHintBarHidden(page, LocalLauncherChrome.current.buttonHints), LocalNxPageTyping provides textEntryOpen(page)) { Box(Modifier.fillMaxSize()) {
         state.dualMenu.collectAsState().value   // read so the page redraws in a game list's dual screen layout ([AppState.styleOf])
         val style = state.styleOf(s)   // this page's own: a page sliding out keeps its style while the next one's may differ
         val orientation = state.orientationOf(s)   // likewise its orientation
@@ -763,7 +765,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val labels = remember(bar?.categories) { bar?.categories.orEmpty().map { it.label.uppercase() } }   // the bottom tabs in capitals, as the menu's
     // A long press on the row: the hidden-tab menu, as on any tab ([AppState.openTabMenu]); the bar carries the hidden tabs
     // (none while pushed), so it follows every rebuild. Kept across recompositions so the game list frame can skip.
-    val showBarHints = chrome.buttonHints && !chrome.noBar
+    val showBarHints = menuRowHintsShown(chrome.buttonHints, chrome.noBar, s)
     val tabRow: (@Composable (State<List<Hint>>) -> Unit)? = remember(bar, labels, showBarHints, state) {
         if (bar == null) null else { hints ->
             MenuBottomRow(labels, bar.index, state::selectTab, tabBarTitle(bar), state::openTabMenu.takeIf { bar.hidden.isNotEmpty() }, state::onButton, showHints = showBarHints, gamesTab = true) { hints.value }

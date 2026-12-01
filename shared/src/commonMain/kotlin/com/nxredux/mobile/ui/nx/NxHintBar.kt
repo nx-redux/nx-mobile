@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.BlendMode
@@ -60,7 +61,6 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.draw.alpha
-import com.nxredux.mobile.ui.keyboard.LocalPromptKeyboard
 
 data class Hint(val button: NxButton, val label: String, val touch: HintTouch = HintTouch.None)
 
@@ -205,6 +205,12 @@ val NX_HINT_BAR_ALPHA: Float = NxDefaults.colors.scrimHints.alpha
 val LocalNxHintBarHidden = staticCompositionLocalOf { false }
 
 /**
+ * A typed prompt is open on the page below ([com.nxredux.mobile.ui.textEntryOpen] of its screen): its hint bars keep
+ * their room but show nothing ([hintBarShowsHints]), as the keyboard docks under them.
+ */
+val LocalNxPageTyping = compositionLocalOf { false }
+
+/**
  * The hint bars below's side padding: the page's text edge (Settings: its section words',
  * [com.nxredux.mobile.ui.settingsSectionStart]; a List game list: its names'), so the bar lines up with the text above
  * it, its first glyph's disc on that edge. Null: the page inset ([nxPageInset]).
@@ -274,7 +280,7 @@ fun NxHintBar(
     val pageInset = nxPageInset()
     // A touch-only screen has no hint bar: its hints are reached by touch ([Hint.touch], taps, long press, back).
     if (!hintBarDrawn(LocalFooterMode.current, LocalNxHintBarHidden.current, always)) return
-    val shows = hintBarShowsHints(LocalPromptKeyboard.current.entry != null, always)
+    val shows = hintBarShowsHints(LocalNxPageTyping.current, always)
     val tap = onHint.takeIf { shows }
     val glyphs = LocalHintGlyphs.current
     // ~60% of the glyph height; fixed, not screen- or font-scaled, but scaled by Appearance → Text size with the glyph.
