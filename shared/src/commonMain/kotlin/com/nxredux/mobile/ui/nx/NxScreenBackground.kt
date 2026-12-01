@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,11 +20,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.FixedScale
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
+import coil3.compose.useExistingImageAsPlaceholder
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.size.Scale
-import com.nxredux.mobile.ui.LargePictureUse
-import com.nxredux.mobile.ui.largePicture
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -126,16 +126,20 @@ fun NxScreenBackground(
     val colors = LocalNxColors.current
     val context = LocalPlatformContext.current
     BoxWithConstraints(modifier) {
-        val bounded = constraints.hasBoundedWidth && constraints.hasBoundedHeight
         val screenW = constraints.maxWidth
         val screenH = constraints.maxHeight
-        // Decoded to cover the area and no larger than the file ([largePicture]): every fit in [backdropFit] draws it
-        // at most at the cover scale, so the draw never enlarges a decode that was shrunk.
-        val sized = remember(url, request, bounded, screenW, screenH, context) {
-            if (url == null || request != null || !bounded) null
-            else ImageRequest.Builder(context).data(url).size(screenW.coerceAtLeast(1), screenH.coerceAtLeast(1)).scale(Scale.FILL)
-                .largePicture(LargePictureUse.SCREEN).build()
+        val sizable = constraints.hasBoundedWidth && constraints.hasBoundedHeight && screenW > 0 && screenH > 0
+        // Decoded to cover the area, never at a file's full size when that is larger: every fit in [backdropFit] draws
+        // it at most at the cover scale, so the draw never enlarges a decode that was shrunk. Only the area changing
+        // (a rotation, a fold, a resized window) keeps the picture shown while the new size loads; another game's
+        // picture never stands in for this one.
+        val requested = remember { RequestedUrl() }
+        val sized = remember(url, request, sizable, screenW, screenH, context) {
+            if (url == null || request != null || !sizable) null
+            else ImageRequest.Builder(context).data(url).size(screenW, screenH).scale(Scale.FILL)
+                .useExistingImageAsPlaceholder(requested.url == url).build()
         }
+        SideEffect { requested.url = url.takeIf { request == null } }
         val painter: Painter? = when {
             url != null -> rememberAsyncImagePainter(
                 model = request ?: sized ?: url,
@@ -178,3 +182,6 @@ fun NxScreenBackground(
         }
     }
 }
+
+/** The url [NxScreenBackground] last composed (without a caller's request), so a new request can tell a size change from a new picture. */
+private class RequestedUrl { var url: String? = null }

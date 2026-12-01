@@ -68,30 +68,36 @@ class PictureMemoryTest {
     @Test fun a_holder_may_register_or_unregister_while_the_set_is_releasing() {
         val set = PictureHolderSet()
         val released = mutableListOf<String>()
-        set.register("a") { released += "a"; set.unregister("b"); set.register("late") { released += "late" } }
+        set.register("a") {
+            released += "a"
+            set.unregister("b")
+            set.register("late") { released += "late" }
+        }
         set.register("b") { released += "b" }
         set.releaseAll()
-        assertTrue("a" in released)
+        // The first pass runs the holders registered when it began, b included; the change lands for the next pass.
+        assertEquals(setOf("a", "b"), released.toSet())
+        released.clear()
         set.releaseAll()
-        assertTrue("late" in released)
+        assertEquals(setOf("a", "late"), released.toSet())
     }
 
-    @Test fun trim_releases_when_hidden_or_running_low_and_keeps_pictures_at_moderate() {
+    @Test fun trim_releases_only_once_every_screen_is_hidden() {
         val set = PictureHolderSet()
         var count = 0
         set.register("a") { count++ }
         set.onTrim(TRIM_RUNNING_MODERATE)
-        assertEquals(0, count)
         set.onTrim(TRIM_RUNNING_LOW)
         set.onTrim(TRIM_RUNNING_CRITICAL)
+        assertEquals(0, count)
         set.onTrim(TRIM_UI_HIDDEN)
         set.onTrim(TRIM_BACKGROUND)
-        assertEquals(4, count)
+        assertEquals(2, count)
     }
 
     @Test fun trim_says_whether_it_released() {
         val set = PictureHolderSet()
-        assertEquals(false, set.onTrim(TRIM_RUNNING_MODERATE))
+        assertEquals(false, set.onTrim(TRIM_RUNNING_CRITICAL))
         assertEquals(true, set.onTrim(TRIM_UI_HIDDEN))
     }
 

@@ -48,8 +48,8 @@ class PictureHolderSet {
 
     /**
      * The system's memory signal at [level] (its trim levels): everything is released once the app's screens are all
-     * hidden (a game in front, the app in the background) and while the system is running low; at the milder levels
-     * the pictures stay, so a visible menu never decodes them again for nothing. True when it released.
+     * hidden (a game in front, the app in the background); while a screen is visible the pictures stay, so the menu
+     * never decodes what it shows again for nothing. True when it released.
      */
     fun onTrim(level: Int, onError: (name: String, error: Throwable) -> Unit = { _, _ -> }): Boolean {
         if (level < TRIM_RELEASE_FROM) return false
@@ -58,8 +58,8 @@ class PictureHolderSet {
     }
 }
 
-/** The lowest trim level that releases the pictures: the platform's "running low" (moderate is below it). */
-private const val TRIM_RELEASE_FROM = 10
+/** The lowest trim level that releases the pictures: the platform's "UI hidden"; every level below it is sent while visible. */
+private const val TRIM_RELEASE_FROM = 20
 
 /** The process's picture holders, released together by the app's memory callback. */
 val PictureHolders = PictureHolderSet()

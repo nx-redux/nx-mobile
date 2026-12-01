@@ -176,7 +176,7 @@ private fun KeepUntilLoaded(model: String, content: @Composable (shown: String, 
 /** [url] fitted in [modifier]'s box; a failed load reports it to [onFailed]. */
 @Composable
 private fun FitPicture(url: String, modifier: Modifier, onFailed: (String) -> Unit) = AsyncImage(
-    model = rememberLargePicture(url, LargePictureUse.SWITCHER), contentDescription = null, contentScale = ContentScale.Fit, modifier = modifier,
+    model = url, contentDescription = null, contentScale = ContentScale.Fit, modifier = modifier,
     onState = { if (it is AsyncImagePainter.State.Error) onFailed(url) },
 )
 
@@ -230,8 +230,7 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
             when {
                 preview != null -> KeepUntilLoaded(preview) { shown, done ->
                     AsyncImage(
-                        model = rememberLargePicture(shown, LargePictureUse.SWITCHER), contentDescription = null, contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
+                        model = shown, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
                         onState = {
                             if (it is AsyncImagePainter.State.Success || it is AsyncImagePainter.State.Error) done()
                             if (it is AsyncImagePainter.State.Error && shown != entry.resume.previewPath) failed = failed + shown

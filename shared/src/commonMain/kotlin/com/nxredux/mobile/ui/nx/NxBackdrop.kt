@@ -69,8 +69,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
-import com.nxredux.mobile.ui.LargePictureUse
-import com.nxredux.mobile.ui.rememberLargePicture
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.BoxShown
 import com.nxredux.mobile.ui.GridTile
@@ -384,10 +382,7 @@ fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().background(ground)) {
         Crossfade(targetState = target, animationSpec = tween(FADE_MS, easing = NxMenuEasing), modifier = Modifier.fillMaxSize()) { shown ->
             if (shown != null) {
-                AsyncImage(
-                    model = rememberLargePicture(shown, LargePictureUse.SCREEN), contentDescription = null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                AsyncImage(model = shown, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
         }
         Box(

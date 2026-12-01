@@ -25,8 +25,8 @@ import java.io.File
  */
 class NxApplication : Application() {
     companion object {
-        // Main thread only: the lifecycle callbacks run there.
-        private var startedActivities = 0
+        // Written on the main thread only (the lifecycle callbacks run there); read by the picture collection's thread.
+        @Volatile private var startedActivities = 0
 
         /**
          * Some activity of the app is started (visible). Android lets a visible app open activities from the background
@@ -38,7 +38,7 @@ class NxApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
-            override fun onActivityStarted(activity: Activity) { startedActivities++ }
+            override fun onActivityStarted(activity: Activity) { startedActivities++; collectedWhileHidden = false }
             override fun onActivityStopped(activity: Activity) { startedActivities = (startedActivities - 1).coerceAtLeast(0) }
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
             override fun onActivityResumed(activity: Activity) {}
@@ -84,16 +84,23 @@ class NxApplication : Application() {
         DebugLogFile.start(this)
     }
 
+    // Main thread only: a collection was asked for since the screens were last all hidden.
+    private var collectedWhileHidden = false
+
     /**
      * The menu process releases its pictures ([PictureHolders.onTrim]); the game process keeps its own loader's
      * behaviour. Once every screen is hidden (a game in front) the dropped bitmaps are freed only by a collection, and
      * an idle hidden menu allocates too little for one to come, so one is asked for, off the main thread: nothing is
      * drawn meanwhile, and the memory goes back to the game while it plays rather than whenever the menu next allocates.
+     * Once per hiding: the later, deeper levels find nothing new to free, and a menu shown again by the time the thread
+     * runs is drawing, so it skips the collection.
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (AppProcess.isGame()) return
         val released = PictureHolders.onTrim(level) { name, e -> NxLog.e("NXAPP", "picture holder $name did not release", e) }
-        if (released && level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) Thread({ Runtime.getRuntime().gc() }, "picture-gc").start()
+        if (!released || collectedWhileHidden || level < ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) return
+        collectedWhileHidden = true
+        Thread({ if (startedActivities == 0) Runtime.getRuntime().gc() }, "picture-gc").start()
     }
 }
