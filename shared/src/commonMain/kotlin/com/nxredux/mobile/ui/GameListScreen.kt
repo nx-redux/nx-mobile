@@ -5,7 +5,6 @@ import com.nxredux.mobile.ui.nx.HOME_GRID_HEADER_PAD
 import com.nxredux.mobile.ui.nx.homeStripPitch
 import com.nxredux.mobile.ui.nx.homeStripLineH
 import com.nxredux.mobile.ui.nx.HomeFrame
-import com.nxredux.mobile.ui.nx.ListTop
 import com.nxredux.mobile.ui.nx.titledListTop
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -57,9 +56,6 @@ import com.nxredux.mobile.ui.nx.BandGround
 import com.nxredux.mobile.ui.nx.GameInfoPlacement
 import com.nxredux.mobile.ui.nx.LauncherChrome
 import com.nxredux.mobile.ui.nx.NxTopIcons
-import com.nxredux.mobile.ui.nx.LocalNxListTopCut
-import com.nxredux.mobile.ui.nx.nxListTopCut
-import com.nxredux.mobile.ui.nx.rememberNxListTopCut
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.TopIconAction
 import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
@@ -306,7 +302,6 @@ internal fun GameListFrame(
     // The selected game's name and info open the Details panel too, as its icon does (Carousel, Backdrop, List's info).
     val captionTap = remember(onPanel, panelNow) { derivedStateOf { onPanel?.takeIf { panelNow.value } } }
     val iconsUp = !chrome.listTitle && anyIcons   // the icons at the page's top right
-    val topCut = rememberNxListTopCut()
     // Minimal: the selected name as last laid out (where B's morph lands), and this page's box (a morph's flight's).
     val minimalSelected = remember { MinimalSelected() }
     val pageBox = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -326,8 +321,8 @@ internal fun GameListFrame(
         Box(modifier.fillMaxSize().onGloballyPositioned { pageBox[0] = it }) {
             // The main menu's top band behind the title, so the rows line up with the tabs' and the grey name reads over art.
             // Not over a Backdrop picture: its shade does this job, and the two would stack; nor over Minimal's names, which
-            // stop at their band's edges, faded to nothing before the title. No title, no band, unless a List runs up under
-            // the page's icons: they keep the band, as the main menu's List does.
+            // stop at their band's edges, faded to nothing before the title. No title, no band, unless a List has
+            // the page's icons over its empty title room: they keep the band, as the main menu's List does.
             if (style != MenuStyle.BACKDROP && style != MenuStyle.MINIMAL && chrome.listTitle || style == MenuStyle.LIST && iconsUp) Box(Modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT + NX_TOP_BAND_REACH).then(fixed).nxTopBandFade(LocalNxColors.current.background))
             Column(Modifier.fillMaxSize()) {
                 // Words and bars on the page inset in every layout, as Home's stats and tab words: the title, its facts line,
@@ -342,8 +337,8 @@ internal fun GameListFrame(
                 // it ([gameListTopStats]: List, Minimal and Grid), the main menu's two-line header instead ([GameListHeader]).
                 var headerExtraTop = 0f
                 val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = nxTextScale())
-                // A List's rows: where every titled List's are, whatever the header shows; untitled, up beside the icons.
-                val listTop = gameListListTop(frame, titled = chrome.listTitle, iconsUp = iconsUp)
+                // A List's rows: where every List's are ([titledListTop]), whatever the title and its header show.
+                val listTop = titledListTop(frame)
                 if (chrome.listTitle && topStats) {
                     val height = gameListHeaderHeight(frame)
                     headerExtraTop = height - MENU_TAB_ROW_HEIGHT.value
@@ -357,7 +352,7 @@ internal fun GameListFrame(
                     )
                 } else if (chrome.listTitle) {
                     val titleStyle = menuTitleStyle()
-                    // A List keeps the header's room under a lone title ([gameListListTop]), so its rows stay put.
+                    // A List keeps the header's room under a lone title ([titledListTop]), so its rows stay put.
                     val listRoom = if (style == MenuStyle.LIST) Modifier.fillMaxWidth().height(listTop.room.dp) else Modifier
                     Box(listRoom) { WithTitle(titleOf) { title -> MenuTitleRow(
                         title, modifier = fixed, overArt = style == MenuStyle.BACKDROP, textStart = textStart,
@@ -366,10 +361,11 @@ internal fun GameListFrame(
                         trailing = { NxTopIcons(titleIcons.value) },
                     ) } }
                 }
-                // Hidden: a List runs up into its room; a Grid, Carousel or Backdrop (row or stack) takes it into its box,
-                // sized as with the title, centred in the taller box. A Backdrop's picture stays put. With the page's icons
-                // up there (Button hints hidden too, or touch), every layout keeps the row's room clear instead ([topIconsRoom]).
-                // A List runs up under the icons too, its rows level with them stopping short of them ([LocalNxListTopCut]).
+                // Hidden: a List keeps the title's room empty (the page's icons in it where they show), so its rows stay
+                // put; a Grid, Carousel or Backdrop (row or stack) takes it into its box, sized as with the title, centred
+                // in the taller box. A Backdrop's picture stays put. With the page's icons up there (Button hints hidden
+                // too, or touch), those keep the row's room clear instead ([topIconsRoom]).
+                if (!chrome.listTitle && style == MenuStyle.LIST) Spacer(Modifier.height(listTop.room.dp))
                 val top = topIconsRoom(chrome.listTitle, anyIcons)
                 if (top.pad > 0.dp && style != MenuStyle.LIST) Spacer(Modifier.height(top.pad))
                 val titleRoom = top.titleRoom
@@ -465,12 +461,12 @@ internal fun GameListFrame(
                             // The band's room goes to the rows; only its line in the bar's row ([NxHintsBand.barInfo]) stays.
                             val band = NxHintsBand(reserve = 0.dp, overlap = 0.dp, barInfo = infoBand.barInfo) {}
                             // The rows as the main menu's List draws them ([MainListBody]): the pill on the gutter, edge
-                            // fades, the selection free until the second row from an edge; under the page's icons with no title.
+                            // fades, the selection free until the second row from an edge.
                             NxScreenScaffold(
                                 rows = emptyList(), selectedIndex = 0, hints = barHints(),
                                 onSelect = onSelect, onOpen = onOpen, modifier = scaffoldModifier, onHint = onHint,
                                 band = band, hideHints = barHidden, hintShade = inRow, keepBarRoom = true,   // hidden hints keep the bar's row, empty unless the info is in it
-                                barRoom = gameListBarRoom(tabbed),
+                                barRoom = MENU_BOTTOM_ROW_ROOM,   // the tab row's room on the Games tab too, so the rows stay put
                                 grid = { m ->
                                     BoxWithConstraints(m) {
                                         MainListBody(
@@ -492,7 +488,7 @@ internal fun GameListFrame(
             if (iconsUp) TitleIcons(
                 titleIcons,
                 Modifier.align(Alignment.TopEnd).then(fixed).height(MENU_TAB_ROW_HEIGHT)
-                    .padding(end = inset.end - TOP_ICON_INSET).nxListTopCut(topCut),
+                    .padding(end = inset.end - TOP_ICON_INSET),
             )
             emptyText?.let {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -631,21 +627,6 @@ internal fun gameListTopStats(style: MenuStyle, titleShown: Boolean, extraInfo: 
         MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.GRID -> true
         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> false
     }
-
-/**
- * The room a List game list's hint bar row (shown, kept empty, or touch only's info row) takes from the rows above: the
- * main menu's bottom row's ([MENU_BOTTOM_ROW_ROOM]), as the bar stands in its place, so the rows end where the main
- * menu's do on every screen. None on the Games tab ([tabbed]): its own bottom row is the main menu's.
- */
-internal fun gameListBarRoom(tabbed: Boolean): Dp? = if (tabbed) null else MENU_BOTTOM_ROW_ROOM
-
-/**
- * A game list List's top ([ListTop]): titled ([titled]: Page title on), every titled List's ([titledListTop]), the
- * header's room kept whether it shows a line or a lone title, so stats, Extra info and two screens never move the rows;
- * untitled, it runs up into the title's room, under the page's icons where they sit there ([iconsUp]).
- */
-internal fun gameListListTop(f: HomeFrame, titled: Boolean, iconsUp: Boolean): ListTop =
-    if (titled) titledListTop(f) else ListTop(0f, if (iconsUp) MENU_TAB_ROW_HEIGHT.value else 0f, 0f)
 
 /** A game list's header lines on [f], dp from the title's top to its one line's bottom. */
 internal fun gameListHeaderBlock(f: HomeFrame): Float = homeStripPitch(f) + homeStripLineH(f)

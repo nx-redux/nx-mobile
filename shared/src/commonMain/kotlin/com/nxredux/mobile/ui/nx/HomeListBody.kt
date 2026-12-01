@@ -112,10 +112,8 @@ internal fun homeListViewport(band: Int, total: Int, pitch: Int): Int =
     if (total <= band) band else (band / maxOf(1, pitch)) * pitch
 
 /**
- * A main menu List's rows ([names]: labels and tags) from [top] (the stats' or the icon row's bottom; the fade parts
- * them) and [gapRows] row pitches of room under it (Home: half, under its stats; a game list: one) down to the box's bottom less
- * [bottomRows] row pitches (Home with the tab row hidden: the other half, off the screen's edge), the tab row's
- * top; the rows' text on the page inset ([nxPageInset]), the pill [nxListInset] outside it. Taps select, a tap on the
+ * A List's rows ([names]: labels and tags) from [top] and [gapRows] row pitches of room under it (half a row under
+ * the title's room: [titledListTop]; the fade parts them) down to the box's bottom; the rows' text on the page inset ([nxPageInset]), the pill [nxListInset] outside it. Taps select, a tap on the
  * selected row opens ([nxTap]).
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -124,7 +122,6 @@ internal fun MainListBody(
     names: List<NxRow>, selection: () -> Int, top: Dp,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, modifier: Modifier = Modifier,
     gapRows: Float = 0f,
-    bottomRows: Float = 0f,
     endRoom: Dp = 0.dp,   // room kept clear on the right (a game list's boxed List art): the names stop short of it
     onPageRows: ((Int) -> Unit)? = null,   // told the whole rows it shows (a game list pages LEFT / RIGHT by them)
 ) {
@@ -142,8 +139,7 @@ internal fun MainListBody(
     val nameStyle = remember(font, nameSize) { TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, lineHeight = nameSize) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val start = top + basePitch * gapRows
-        val bottom = basePitch * bottomRows
-        val band = (constraints.maxHeight - with(density) { (start + bottom).roundToPx() }).coerceAtLeast(pitchPx)
+        val band = (constraints.maxHeight - with(density) { start.roundToPx() }).coerceAtLeast(pitchPx)
         // Every row its own pitch: a list longer than the band shows the whole rows that fit, never stretched apart.
         val pitch = with(density) { pitchPx.toDp() }
         val total = names.size * pitchPx
@@ -167,7 +163,7 @@ internal fun MainListBody(
         // row reached, not every row on screen.
         val selectionState = rememberUpdatedState(selection)
         LazyColumn(
-            Modifier.align(if (fits) Alignment.BottomStart else Alignment.TopStart).padding(top = if (fits) 0.dp else start, bottom = if (fits) bottom else 0.dp)
+            Modifier.align(if (fits) Alignment.BottomStart else Alignment.TopStart).padding(top = if (fits) 0.dp else start)
                 .fillMaxWidth().height(with(density) { (if (fits) total else viewport).toDp() }).nxScrollFade(state, strong = true)
                 .nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart),
             state = state, verticalArrangement = Arrangement.Bottom, flingBehavior = rememberNxRowSnapFling(state),

@@ -37,8 +37,6 @@ import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.ui.nx.NxTopIcons
-import com.nxredux.mobile.ui.nx.nxListTopCut
-import com.nxredux.mobile.ui.nx.rememberNxListTopCut
 import com.nxredux.mobile.ui.nx.launcherTopActions
 import com.nxredux.mobile.ui.nx.TopIconAction
 import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
@@ -162,7 +160,6 @@ fun MainMenuScreen(
             else if (touchscreen) launcherTopActions(onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph)
             else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
         val iconsWidth = topIcons.size * MENU_TAB_ROW_HEIGHT.value
-        val topCut = rememberNxListTopCut()
         val iconBand = topIcons.isNotEmpty() && !(home && style != MenuStyle.LIST)
         if (mainMenuTopBand(home, style, chrome.tabRow) || iconBand && style == MenuStyle.LIST) {
             Box(Modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT + NX_TOP_BAND_REACH).pageFixed().nxTopBandFade(LocalNxColors.current.background))
@@ -210,7 +207,7 @@ fun MainMenuScreen(
                         MenuStyle.LIST -> HomeListScreen(
                             rows, selection, homeView.strip, onSelect, onOpen, onLongPress, onHint,
                             Modifier.weight(1f), tabMenu = tabMenu, iconsWidth = iconsWidth,
-                            bottomRows = mainMenuListBottomRows(shown.tabRow),
+                            bottomRoom = mainMenuListBottomRoom(shown.tabRow),
                         )
                         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
                             val carousel = @Composable { m: Modifier ->
@@ -330,8 +327,8 @@ fun MainMenuScreen(
                             listRows, selection, listTop.top.dp,
                             onSelect, onOpen, onLongPress, Modifier.weight(1f),
                             gapRows = listTop.gapRows,
-                            bottomRows = mainMenuListBottomRows(shown.tabRow),   // the tab row hidden: half a row off the bottom edge
                         )
+                        Spacer(Modifier.height(mainMenuListBottomRoom(shown.tabRow)))
                     }
                 }
             }
@@ -354,7 +351,7 @@ fun MainMenuScreen(
             }
         }
         // Recent and Search keep their icons at the top right corner. A List has the
-        // tab row's eased band behind them (its rows scroll under them); a Grid keeps their room clear
+        // tab row's eased band behind them; a Grid keeps their room clear
         // ([topIconsRoom]) and a Carousel sits below them, so neither has a band dimming its first row's edge (Grid and
         // Carousel Home draw their own, under the stats header's strip).
         if (!chrome.tabRow) {
@@ -362,8 +359,7 @@ fun MainMenuScreen(
                 topIcons,
                 Modifier.align(Alignment.TopEnd)
                     .pageFixed()   // still while the page slides between tabs, as the tab row is
-                    .height(MENU_TAB_ROW_HEIGHT).padding(end = nxPageInset().end - TOP_ICON_INSET)
-                    .nxListTopCut(topCut),
+                    .height(MENU_TAB_ROW_HEIGHT).padding(end = nxPageInset().end - TOP_ICON_INSET),
             )
         }
         // Touch only: without a touchscreen the context menu's top-screen actions do it.
@@ -434,11 +430,12 @@ internal fun smoothFadeStops(ground: Color): Array<Pair<Float, Color>> = Array(S
 
 private const val SMOOTH_FADE_STOPS = 20
 
-/** The room a main menu tab's List keeps under its last row while the tab row is hidden, in row pitches (as List Home's). */
-internal const val MENU_LIST_BOTTOM_ROWS = 0.5f
-
-/** The room a main menu List (Home's or another tab's) keeps under its last row, in row pitches: none over the [tabRow]. */
-internal fun mainMenuListBottomRows(tabRow: Boolean): Float = if (tabRow) 0f else MENU_LIST_BOTTOM_ROWS
+/**
+ * The room a main menu List (Home's or another tab's) keeps under its body for the tab row: none while the row
+ * ([tabRow]) stands there and takes its own; hidden, the row's room ([MENU_BOTTOM_ROW_ROOM]) stays empty, so the rows
+ * never move with Page title.
+ */
+internal fun mainMenuListBottomRoom(tabRow: Boolean): Dp = if (tabRow) 0.dp else MENU_BOTTOM_ROW_ROOM
 
 /**
  * How far a main menu Carousel's row moves down so it centres on its page ([pageHeightPx]) rather than its body
