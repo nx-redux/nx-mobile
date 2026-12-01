@@ -82,8 +82,8 @@ fun NxTileGrid(
         // Sized above the fixed gap over the tab row ([GRID_TAB_GAP], the last row's own gap part of it). Tools: the app
         // drawer's fixed tiles whatever the screen ([gridFixedTools]).
         val fixed = kind == GridTileKind.ICON
-        val g = if (fixed) gridFixedTools(width, height - (GRID_TAB_GAP - TOOL_APPS_GAP), inset.start.value, inset.end.value, density.fontScale)
-            else gridMatched(width, height - (GRID_TAB_GAP - GRID_GAP), window.width.value, window.height.value, kind, portrait, inset.start.value, inset.end.value, skin = skin)
+        val g = if (fixed) gridFixedTools(width, height - gridBandUnder(TOOL_APPS_GAP), inset.start.value, inset.end.value, density.fontScale)
+            else gridMatched(width, height - gridBandUnder(GRID_GAP), window.width.value, window.height.value, kind, portrait, inset.start.value, inset.end.value, skin = skin)
         if (!gridDrawable(width, height, g)) return@BoxWithConstraints
         // Tools: the fewest columns that fill the rows in view, the block centred ([toolsColumns]); else every column that fits.
         val columns = if (fixed) toolsColumns(tiles.size, g.columns, g.rows) else g.columns

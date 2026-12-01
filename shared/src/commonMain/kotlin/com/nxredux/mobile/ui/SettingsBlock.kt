@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui
 
-import androidx.compose.ui.unit.DpSize
 import com.nxredux.mobile.ui.nx.PageInset
 import com.nxredux.mobile.ui.nx.LocalInSkin
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -176,7 +175,7 @@ internal fun settingsSizeClass(): SettingsSizeClass = splitWindow().let { settin
 fun SettingsSectionBlock(
     sections: List<SettingsSection>, current: Int, rowsFocused: Boolean,
     onTap: (Int) -> Unit, modifier: Modifier = Modifier,
-    markAll: Boolean = false,   // every word with its open mark: the size probe ([WithSettingsWordBlockSize]), so the block is as wide open
+    markAll: Boolean = false,   // every word with its open mark: the size probe ([WithSettingsWordBlockWidth]), so the block is as wide open
 ) = SettingsWordBlock(SETTINGS_TITLE, sections.map { it.label }, current, rowsFocused, onTap, modifier, markAll = markAll)
 
 /**
@@ -184,7 +183,7 @@ fun SettingsSectionBlock(
  * [SETTINGS_SECTION_SIZE], one per 1.2 line, the [current] one in the accent (while [rowsFocused], the
  * [inkOpen][com.nxredux.mobile.ui.nx.NxColors.inkOpen] ink and a "›" after it, [openedLabel]) and the rest inkDim. No Back
  * word: B (or the back gesture) goes back. No pill, no underline, no plate; it does not scroll itself. A tap on a word calls
- * [onTap] with its index. [markAll]: every word with its open mark (the size probe, [WithSettingsWordBlockSize], so the
+ * [onTap] with its index. [markAll]: every word with its open mark (the size probe, [WithSettingsWordBlockWidth], so the
  * block is as wide open). Where a page scrolls it ([SettingsRootScreen] on a short screen), the [current] word is kept in view. [headline] and [description]: a tool's head between the title and the words, as a setup
  * page's ([SettingsWordHead]); [extra] under it, above the words (Device Sync's Sync ROMs row).
  */
@@ -388,39 +387,38 @@ fun settingsWideBlockPage(screen: Screen): Boolean =
     settingsBlockPage(screen) || (screen is Screen.Settings && screen.section.layoutGroup)
 
 /**
- * [content] given a word block's size ([SettingsWordBlock] for [title] and [words], a tool's [headline] and
- * [description] too): its widest word, title or head line as drawn, open marks included, and its height; measured in
- * the same pass (no frame late).
+ * [content] given a word block's width ([SettingsWordBlock] for [title] and [words], a tool's [headline] and
+ * [description] too): its widest word, title or head line as drawn, open marks included; measured in the same pass
+ * (no frame late).
  */
 @Composable
-internal fun WithSettingsWordBlockSize(
+internal fun WithSettingsWordBlockWidth(
     title: String, words: List<String>, headline: String? = null, description: List<String> = emptyList(),
-    content: @Composable (DpSize) -> Unit,
+    content: @Composable (Dp) -> Unit,
 ) {
-    // The content slot is kept while neither the size nor [content] changes, so a remeasure does not recompose the stage.
-    val slot = remember { SectionSizeSlot() }
+    // The content slot is kept while neither the width nor [content] changes, so a remeasure does not recompose the stage.
+    val slot = remember { SectionWidthSlot() }
     SubcomposeLayout { constraints ->
         val probe = subcompose("probe") {
             SettingsWordBlock(title, words, current = 0, rowsFocused = false, onTap = {}, markAll = true, headline = headline, description = description)
         }
         val width = probe.maxOfOrNull { it.maxIntrinsicWidth(constraints.maxHeight) } ?: 0
-        val height = probe.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0
-        val placeables = subcompose("content", slot.of(DpSize(width.toDp(), height.toDp()), content)).map { it.measure(constraints) }
+        val placeables = subcompose("content", slot.of(width.toDp(), content)).map { it.measure(constraints) }
         layout(constraints.maxWidth, constraints.maxHeight) { placeables.forEach { it.place(0, 0) } }
     }
 }
 
-/** [WithSettingsWordBlockSize]'s content slot: the same lambda for the same size and content. */
-private class SectionSizeSlot {
-    private var size: DpSize? = null
-    private var content: (@Composable (DpSize) -> Unit)? = null
+/** [WithSettingsWordBlockWidth]'s content slot: the same lambda for the same width and content. */
+private class SectionWidthSlot {
+    private var width: Dp? = null
+    private var content: (@Composable (Dp) -> Unit)? = null
     private var slot: @Composable () -> Unit = {}
 
-    fun of(size: DpSize, content: @Composable (DpSize) -> Unit): @Composable () -> Unit {
-        if (size != this.size || content !== this.content) {
-            this.size = size
+    fun of(width: Dp, content: @Composable (Dp) -> Unit): @Composable () -> Unit {
+        if (width != this.width || content !== this.content) {
+            this.width = width
             this.content = content
-            slot = { content(size) }
+            slot = { content(width) }
         }
         return slot
     }

@@ -335,27 +335,27 @@ class ContextMenusTest {
         val recent = ContextMenus.withPanel(ContextMenus.itemsFor(ListSource.Recent, gb, false), "Details")
         assertEquals(listOf(ContextKind.ACHIEVEMENTS, ContextKind.REMOVE_RECENT), recent.map { it.kind })
         assertEquals("Details", recent.first().label)
-        assertEquals(setOf(1), dividerBefore(recent))
+        assertEquals(setOf(1), groupStarts(recent))
         val collection = ContextMenus.withPanel(ContextMenus.itemsFor(ListSource.Collection("RPGs"), gb, false), "Achievements")
         assertEquals(
             listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.ACHIEVEMENTS, ContextKind.REMOVE_FROM_COLLECTION),
             collection.map { it.kind },
         )
         assertEquals("Achievements", collection[5].label)
-        assertEquals(setOf(4, 6), dividerBefore(collection))
+        assertEquals(setOf(4, 6), groupStarts(collection))
         // No source row: last.
         assertEquals(ContextKind.ACHIEVEMENTS, ContextMenus.withPanel(ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false), "Details").last().kind)
     }
 
-    @Test fun dividers_sit_between_groups_only() {
+    @Test fun a_group_starts_where_the_kind_changes_never_at_the_top() {
         fun item(k: ContextKind) = ContextItem(k, k.name)
-        fun dividers(vararg k: ContextKind) = dividerBefore(k.map(::item))
+        fun starts(vararg k: ContextKind) = groupStarts(k.map(::item))
         val sfc = entry("DC", file = "Daxter.cdi")
         val items = ContextMenus.itemsFor(ListSource.Console(sfc.system), sfc, false, art = ArtMenuItem.CHANGE, netplay = true, canResume = true, netplayLeads = true)
-        assertEquals(setOf(2, 6), dividerBefore(items))
-        assertEquals(setOf(1), dividers(ContextKind.PIN, ContextKind.CHANGE_ART))
-        assertEquals(setOf(2), dividers(ContextKind.HIDE, ContextKind.RENAME, ContextKind.CONSOLE))
-        assertEquals(emptySet(), dividers(ContextKind.OPEN_GAMES, ContextKind.OPEN_TOOLS))
-        assertEquals(emptySet(), dividers())
+        assertEquals(setOf(2, 6), groupStarts(items))
+        assertEquals(setOf(1), starts(ContextKind.PIN, ContextKind.CHANGE_ART))
+        assertEquals(setOf(2), starts(ContextKind.HIDE, ContextKind.RENAME, ContextKind.CONSOLE))
+        assertEquals(emptySet(), starts(ContextKind.OPEN_GAMES, ContextKind.OPEN_TOOLS))
+        assertEquals(emptySet(), starts())
     }
 }

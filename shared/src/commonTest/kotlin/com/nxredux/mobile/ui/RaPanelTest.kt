@@ -149,7 +149,7 @@ class RaPanelTest {
     fun theXHintAndIconNameThePanel() {
         assertEquals("Details", panelLabel(dual = false))
         assertEquals("Achievements", panelLabel(dual = true))
-        val hints = gameListHints(true, achievements = true, netplay = false, canOpen = true, resume = false, openLabel = "Open", jump = false, panelLabel = panelLabel(dual = false))
+        val hints = gameListHints(true, panel = true, netplay = false, canOpen = true, resume = false, openLabel = "Open", jump = false, panelLabel = panelLabel(dual = false))
         assertEquals("Details", hints.first { it.button == NxButton.X }.label)
     }
 

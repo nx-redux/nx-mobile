@@ -101,7 +101,6 @@ import com.nxredux.mobile.ui.nx.MinimalSelected
 import com.nxredux.mobile.ui.nx.LocalNxHintBarHeight
 import com.nxredux.mobile.ui.nx.LocalNxHintBarStart
 import com.nxredux.mobile.ui.nx.MainListBody
-import com.nxredux.mobile.ui.nx.prioritisedHints
 import com.nxredux.mobile.ui.nx.pageFixed
 import androidx.compose.ui.layout.layout
 import com.nxredux.mobile.ui.nx.nxTextScale
@@ -192,17 +191,17 @@ fun GameListScreen(
 
 /**
  * A game list's hints, in order: [jump] (the Games tab: L2 / R2 jump by letter, hinted on R2) first, then MENU Options ([menuAvailable]),
- * X and the game panel's [panelLabel] ([achievements]), Y Netplay ([netplay]: the hint shown and the game has it), and A
- * [openLabel] or Resume ([resume]) when the highlighted game can be opened ([canOpen]).
+ * X and the Details panel's name, [panelLabel] ([panel]: the panel offered on the highlighted game), Y Netplay ([netplay]:
+ * the hint shown and the game has it), and A [openLabel] or Resume ([resume]) when the highlighted game can be opened ([canOpen]).
  */
 internal fun gameListHints(
-    menuAvailable: Boolean, achievements: Boolean, netplay: Boolean, canOpen: Boolean, resume: Boolean, openLabel: String, jump: Boolean,
-    panelLabel: String = gameInfoLabel(true),
+    menuAvailable: Boolean, panel: Boolean, netplay: Boolean, canOpen: Boolean, resume: Boolean, openLabel: String, jump: Boolean,
+    panelLabel: String,
 ): List<Hint> = buildList {
     if (jump) add(Hint(NxButton.R2, "Jump"))   // R2: a tap jumps to the next letter (L2's previous does nothing at the top)
     // No B Back: B still leaves, the bar keeps its room for what the game offers.
     if (menuAvailable) add(Hint(NxButton.MENU, "Options"))
-    if (achievements) add(Hint(NxButton.X, panelLabel))   // the panel (no touch stand-in: its icon is one)
+    if (panel) add(Hint(NxButton.X, panelLabel))   // the panel (no touch stand-in: its icon is one)
     if (netplay) add(Hint(NxButton.Y, "Netplay"))
     // A resumes a game's save state. An unassigned game has no emulator yet: Options is the only action.
     if (canOpen) add(Hint(NxButton.A, if (resume) "Resume" else openLabel))
@@ -221,9 +220,6 @@ internal const val GAMES_TAB_MAX_HINTS = 3
  */
 internal fun gamesTabHintCandidates(offered: List<Hint>): List<Hint> =
     GAMES_TAB_HINT_PRIORITY.mapNotNull { b -> offered.firstOrNull { it.button == b } }.take(GAMES_TAB_MAX_HINTS)
-
-/** The Games tab's row hints where [fit] of them fit beside the tab words: the first [fit] by priority, drawn in pad order. */
-internal fun gamesTabHints(offered: List<Hint>, fit: Int): List<Hint> = prioritisedHints(gamesTabHintCandidates(offered), fit)
 
 /**
  * Whether a List has no hint bar: Button hints hidden ([emptyBarRoom]), or a touch-only screen ([touch]). A game list

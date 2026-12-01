@@ -31,7 +31,7 @@ internal fun menuColumnHeight(rows: Int, names: Int): Float =
     rows + names * NX_ROW_HEADER_LINE + (names - 1).coerceAtLeast(0) * (NX_ROW_HEADER_GAP / MENU_ROW)
 
 /**
- * The rows in the first of two columns for an options menu of [items]: a group boundary ([dividerBefore]), so no group
+ * The rows in the first of two columns for an options menu of [items]: a group boundary ([groupStarts]), so no group
  * spans both, each column then led by its group's name ([groupNameRows]). Only boundaries that leave both columns within
  * [MODAL_ROWS] rows count. Of those, the ones where both columns' heights with their names ([menuColumnHeight]) fit
  * [MODAL_ROWS] rows win, so neither column scrolls; then the best balance of those heights (a tie keeps the first column
@@ -39,7 +39,7 @@ internal fun menuColumnHeight(rows: Int, names: Int): Float =
  */
 internal fun menuColumnBreak(items: List<ContextItem>): Int {
     val count = items.size
-    val bounds = dividerBefore(items)
+    val bounds = groupStarts(items)
     // A column's top always carries a name; the boundaries inside it add theirs.
     fun height(from: Int, to: Int) = menuColumnHeight(to - from, 1 + bounds.count { it in from + 1 until to })
     val candidates = bounds.filter { it <= MODAL_ROWS && count - it <= MODAL_ROWS }

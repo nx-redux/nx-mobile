@@ -29,7 +29,6 @@ class MenuGroupNamesTest {
             ContextKind.HIDE, ContextKind.GAME_SETTINGS, ContextKind.REMOVE_FROM_COLLECTION,
         ).map(::item)
         assertEquals(setOf(0, 2, 5, 6), groupNameRows(items))
-        assertEquals(setOf(0) + dividerBefore(items), groupNameRows(items))
     }
 
     @Test fun headed_rows_sit_below_their_name_and_the_gap() {

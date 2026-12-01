@@ -37,11 +37,11 @@ val ContextKind.group: ContextGroup
 data class ContextItem(val kind: ContextKind, val label: String)
 
 /** The indices of [items] whose row starts a new group (never 0). */
-internal fun dividerBefore(items: List<ContextItem>): Set<Int> =
+internal fun groupStarts(items: List<ContextItem>): Set<Int> =
     (1 until items.size).filterTo(mutableSetOf()) { items[it].kind.group != items[it - 1].kind.group }
 
 /** The indices of [items] whose row carries its group's name: every group's first, or none when all are one group (nothing to tell apart). */
-internal fun groupNameRows(items: List<ContextItem>): Set<Int> = dividerBefore(items).let { if (it.isEmpty()) it else it + 0 }
+internal fun groupNameRows(items: List<ContextItem>): Set<Int> = groupStarts(items).let { if (it.isEmpty()) it else it + 0 }
 
 /** A list of choices under an item. [values] are tags (Emulator) or console ids (Console); [current] marks the one in effect. */
 data class SubMenu(val title: String, val labels: List<String>, val values: List<String>, val index: Int, val current: Int? = null)

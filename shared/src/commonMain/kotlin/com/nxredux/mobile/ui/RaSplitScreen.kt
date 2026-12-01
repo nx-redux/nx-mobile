@@ -76,9 +76,9 @@ internal fun RaPageWithProfile(state: AppState, c: RaController, split: Boolean,
 private fun RaPageShare(c: RaController, panes: @Composable (Float) -> Unit) {
     val ra by c.state.collectAsState()
     val download by c.download.collectAsState()
-    WithSettingsWordBlockSize(RA_TITLE, raPageWords(ra, download), raHeadline(ra), raDetails(ra)) { block ->
+    WithSettingsWordBlockWidth(RA_TITLE, raPageWords(ra, download), raHeadline(ra), raDetails(ra)) { blockWidth ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            panes(raSplitLeftShare(maxWidth, settingsSectionStart() + block.width, settingsPlateEnd()))
+            panes(raSplitLeftShare(maxWidth, settingsSectionStart() + blockWidth, settingsPlateEnd()))
         }
     }
 }

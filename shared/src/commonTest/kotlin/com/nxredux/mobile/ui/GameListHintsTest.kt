@@ -5,6 +5,7 @@ import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.hintsThatFit
 import com.nxredux.mobile.ui.nx.launcherTopActions
+import com.nxredux.mobile.ui.nx.prioritisedHints
 import com.nxredux.mobile.ui.nx.visibleBarHints
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,27 +15,28 @@ import kotlin.test.assertTrue
 
 class GameListHintsTest {
     private fun hints(
-        menuAvailable: Boolean = true, achievements: Boolean = true, netplay: Boolean = true, canOpen: Boolean = true,
+        menuAvailable: Boolean = true, panel: Boolean = true, netplay: Boolean = true, canOpen: Boolean = true,
         resume: Boolean = false, openLabel: String = "Open", jump: Boolean = false,
-    ) = gameListHints(menuAvailable, achievements, netplay, canOpen, resume, openLabel, jump)
+    ) = gameListHints(menuAvailable, panel, netplay, canOpen, resume, openLabel, jump, panelLabel = panelLabel(dual = false))
 
-    @Test fun theHintsAreUnchangedWithoutJump() {
-        // A console's list: Options, Achievements, Netplay, then A Open (or Resume), in that order.
+    @Test fun aConsoleListsHintsInPadOrder() {
+        // A console's list: Options, Details, Netplay, then A Open (or Resume), in that order.
         assertEquals(
-            listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.X, "Achievements"), Hint(NxButton.Y, "Netplay"), Hint(NxButton.A, "Open")),
+            listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.X, "Details"), Hint(NxButton.Y, "Netplay"), Hint(NxButton.A, "Open")),
             hints(),
         )
         assertEquals(Hint(NxButton.A, "Resume"), hints(resume = true).last())
-        assertEquals(listOf(Hint(NxButton.A, "Unhide")), hints(menuAvailable = false, achievements = false, netplay = false, openLabel = "Unhide"))
-        assertEquals(listOf(Hint(NxButton.MENU, "Options")), hints(achievements = false, netplay = false, canOpen = false))
+        assertEquals(listOf(Hint(NxButton.A, "Unhide")), hints(menuAvailable = false, panel = false, netplay = false, openLabel = "Unhide"))
+        assertEquals(listOf(Hint(NxButton.MENU, "Options")), hints(panel = false, netplay = false, canOpen = false))
     }
 
-    // Jump is on R2 (next letter), so a tap on it moves forward even at the top of the list; the bar puts R2 last, in pad order.
-    @Test fun theGamesTabLeadsWithJump() {
+    // Jump is on R2 (next letter), so a tap on it moves forward even at the top of the list. It heads the list's
+    // offer; the Games tab's row picks by priority and draws in pad order, R2 last.
+    @Test fun jumpHeadsTheOfferedHints() {
         val tab = hints(jump = true)
         assertEquals(Hint(NxButton.R2, "Jump"), tab.first())
         assertEquals(hints(), tab.drop(1))
-        assertEquals(listOf(Hint(NxButton.R2, "Jump")), hints(menuAvailable = false, achievements = false, netplay = false, canOpen = false, jump = true))
+        assertEquals(listOf(Hint(NxButton.R2, "Jump")), hints(menuAvailable = false, panel = false, netplay = false, canOpen = false, jump = true))
     }
 
     // The Games tab's row beside the tab words: the console list's own hints by priority (Options, Netplay, Details,
@@ -42,16 +44,17 @@ class GameListHintsTest {
     @Test fun theGamesTabShowsTheConsoleListsHintsByPriority() {
         val options = Hint(NxButton.MENU, "Options"); val netplay = Hint(NxButton.Y, "Netplay")
         val details = Hint(NxButton.X, "Details"); val jump = Hint(NxButton.R2, "Jump")
-        fun tab(achievements: Boolean = true, netplay: Boolean = true, fit: Int = 3) =
-            gamesTabHints(gameListHints(true, achievements, netplay, canOpen = true, resume = false, openLabel = "Open", jump = true, panelLabel = "Details"), fit)
+        // As the row draws them: the candidates ([gamesTabHintCandidates]), the first [fit] of them ([prioritisedHints]).
+        fun tab(panel: Boolean = true, netplay: Boolean = true, fit: Int = 3) =
+            prioritisedHints(gamesTabHintCandidates(hints(panel = panel, netplay = netplay, jump = true)), fit)
         assertEquals(listOf(options, netplay, details), tab())                       // all four offered: no Jump, no A
         assertEquals(listOf(options, details, jump), tab(netplay = false))           // no netplay: Jump takes the slot
-        assertEquals(listOf(options, netplay, jump), tab(achievements = false))      // an Android game: no Details
+        assertEquals(listOf(options, netplay, jump), tab(panel = false))      // an Android game: no Details
         assertEquals(listOf(options, netplay), tab(fit = 2))                         // room for two: Details goes
         assertEquals(listOf(options), tab(fit = 1))
         assertEquals(emptyList(), tab(fit = 0))                                      // room for none
         assertEquals(listOf(options, netplay, details), tab(fit = 9))                // never more than three
-        assertEquals(listOf(jump), gamesTabHints(listOf(jump, Hint(NxButton.A, "Open")), 3))
+        assertEquals(listOf(jump), prioritisedHints(gamesTabHintCandidates(listOf(jump, Hint(NxButton.A, "Open"))), 3))
     }
 
     // A typed prompt open on the page (the main menu's or the Games tab's search, a rename): its bottom row shows no

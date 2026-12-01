@@ -98,8 +98,8 @@ internal fun SettingsStage(
 ) {
     val gutter = settingsPlateEnd()   // the right side's plate edge: the frame's and the picture's right edge
     val hintEnd = nxPageInset().end   // hints end on the page inset, matching the main menu and the controls' right edge
-    WithSettingsWordBlockSize(title, words) { block ->
-        val sectionRight = settingsSectionStart() + block.width
+    WithSettingsWordBlockWidth(title, words) { blockWidth ->
+        val sectionRight = settingsSectionStart() + blockWidth
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalNxHintBarKeepHeight provides true) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
