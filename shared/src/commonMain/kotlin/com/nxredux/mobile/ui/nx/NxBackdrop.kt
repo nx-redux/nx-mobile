@@ -790,7 +790,7 @@ private fun BoxScope.SlotPad(p: ConsolePad, pad: PadFrame) {
  * frame. A console without a logo is its name. A console with a logo shows its game count ("N games", 14 sp) 8 dp under
  * the logo as drawn (its own aspect, Fit in the slot), past the slot's bottom when the logo fills it. A collection is its
  * name (30 sp, two lines) with its count 6 dp under it, one centred group. Every item shows its count, in its logo's or
- * name's colour (the ink), dimmed with the item; left out while unknown. [scale]: the item's own scale now (read while
+ * name's colour (the ink), dimmed with the item; one not drawn (unknown, or two screens) keeps its room. [scale]: the item's own scale now (read while
  * drawing), so a side item's count is grown back to at least [MIN_COUNT_SP] as drawn ([countGrowth]). A tool's name:
  * [toolLines] lines at [toolNameSp] between [toolNamePad]s; [toolSplit]: its pre-split lines. [pad]: how to draw the
  * tile's controller (only a Carousel passes it; Grid never does). [lit]: how far the item is into the selection (read
@@ -834,15 +834,13 @@ internal fun SlotTile(tile: GridTile, k: Float, slotW: Float, scale: () -> Float
             val density = LocalDensity.current
             val size = remember(tile.name, k, font, slotW, density) { collectionNameSp(tile.name, k, slotW, measurer, font, density) }
             SlotText(tile.name, size.sp, maxLines = BACKDROP_COLLECTION_LINES, pad = BACKDROP_COLLECTION_PAD, color = markColor)
-            val count = tile.count
-            if (count != null) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    gamesLabel(count), Modifier.padding(horizontal = BACKDROP_COLLECTION_PAD.dp).countGrowthLayer(scale),
-                    color = colors.listText, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = LocalNxFont.current, fontSize = COUNT_SP.sp, textAlign = TextAlign.Center),
-                )
-            }
+            // The count's line stays without a count (two screens, an unreadable list), so the name never moves.
+            Spacer(Modifier.height(6.dp))
+            Text(
+                tile.count?.let(::gamesLabel).orEmpty(), Modifier.padding(horizontal = BACKDROP_COLLECTION_PAD.dp).countGrowthLayer(scale),
+                color = colors.listText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = LocalNxFont.current, fontSize = COUNT_SP.sp, textAlign = TextAlign.Center),
+            )
         }
         is GridTile.Tool -> Column(
             Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,

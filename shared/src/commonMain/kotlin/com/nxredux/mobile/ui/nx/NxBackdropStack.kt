@@ -86,7 +86,7 @@ fun NxBackdropStack(
         if (count == 0) return@BoxWithConstraints
         val slot = backdropSlot(false, tiles)
         // A console's count is part of its footprint: measured, so the gaps hold at any UI and font scale.
-        val countLine = if (tiles.any { it is GridTile.Logo && it.count != null }) countLineDp() else 0f
+        val countLine = stackCountLine(tiles, countLineDp())
         val g = mainMenuStackGeometry(slot, maxWidth.value, titleRoomSizingBody(maxHeight.value, titleRoom.value), portrait, gutter, countLine)
             .centredIn(maxHeight.value)
         if (g.slotW <= 1f || g.slotH <= 1f) return@BoxWithConstraints
@@ -96,7 +96,7 @@ fun NxBackdropStack(
             val logo = t as? GridTile.Logo
             val res = logo?.res
             val base = if (res == null) StackReach(g.slotH / 2, g.slotH / 2)
-                else key(res) { logoReach(logoDrawnHeight(g.slotW, g.slotH, logoAspect(res)), if (logo.count != null) countLine else 0f) }
+                else key(res) { logoReach(logoDrawnHeight(g.slotW, g.slotH, logoAspect(res)), countLine) }
             val pad = logo?.pad
             if (pad == null) base else base.withPad(stackPadBox(g.slotH, base), padAspect(pad))
         }
