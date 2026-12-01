@@ -281,8 +281,8 @@ internal fun GameListFrame(
     val anyIcons by remember(titleIcons) { derivedStateOf(structuralEqualityPolicy()) { titleIcons.value.isNotEmpty() } }
     // The Games tab's top band, title header and icons stay put while the pages slide between tabs, as the main menu's.
     val fixed = if (tabbed) Modifier.pageFixed() else Modifier
-    // The Games tab has no hint bar: its hints go to the bottom row, and the body runs down to it. Read inside the
-    // bodies, so a change of hints recomposes the bar's holder, not this page.
+    // The Games tab has no hint bar: its hints go to the bottom row, and the body runs down to it. Read only inside
+    // [WithHints], so a change of hints recomposes the bar's holder, not this page.
     val barHints = { if (tabbed) emptyList() else hints.value }
     val noBar = tabbed || chrome.emptyBarRoom
     // The selected game's name and info open the Details panel too, as its icon does (Carousel, Backdrop, List's info).
@@ -360,11 +360,13 @@ internal fun GameListFrame(
                 // down to the bottom: nothing goes in the bar's row, so no room is kept for it. The scaffold draws no list
                 // here, so its index is unused.
                 val slot = @Composable { body: @Composable (Modifier) -> Unit ->
-                    NxScreenScaffold(
-                        rows = emptyList(), selectedIndex = 0,
-                        hints = barHints(), onSelect = onSelect, onOpen = onOpen, modifier = Modifier.weight(1f), onHint = onHint, grid = body,
-                        hideHints = noBar, keepBarRoom = !noBar,
-                    )
+                    WithHints(barHints) { shownHints ->
+                        NxScreenScaffold(
+                            rows = emptyList(), selectedIndex = 0,
+                            hints = shownHints, onSelect = onSelect, onOpen = onOpen, modifier = Modifier.weight(1f), onHint = onHint, grid = body,
+                            hideHints = noBar, keepBarRoom = !noBar,
+                        )
+                    }
                 }
                 when (style) {
                     MenuStyle.GRID -> {
@@ -440,21 +442,24 @@ internal fun GameListFrame(
                         // The rows as the main menu's List draws them ([MainListBody]): the pill on the gutter, edge fades,
                         // the selection free until the second row from an edge. The bar's row keeps its room shown or hidden
                         // (hints hidden, touch only, the Games tab with its tab row hidden), empty when hidden.
-                        NxScreenScaffold(
-                            rows = emptyList(), selectedIndex = 0, hints = barHints(),
-                            onSelect = onSelect, onOpen = onOpen, modifier = Modifier.weight(1f), onHint = onHint,
-                            hideHints = tabbed || chrome.emptyBarRoom || touchOnly(), keepBarRoom = true,
-                            barRoom = MENU_BOTTOM_ROW_ROOM,   // the tab row's room on the Games tab too, so the rows stay put
-                            grid = { m ->
-                                BoxWithConstraints(m) {
-                                    MainListBody(
-                                        rows, selectedIndex, listTop.top.dp, onSelect, onOpen, onLongPress,
-                                        endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value).dp else 0.dp, onPageRows = onPageRows,
-                                        gapRows = listTop.gapRows,
-                                    )
-                                }
-                            },
-                        )
+                        val hideHints = tabbed || chrome.emptyBarRoom || touchOnly()
+                        WithHints(barHints) { shownHints ->
+                            NxScreenScaffold(
+                                rows = emptyList(), selectedIndex = 0, hints = shownHints,
+                                onSelect = onSelect, onOpen = onOpen, modifier = Modifier.weight(1f), onHint = onHint,
+                                hideHints = hideHints, keepBarRoom = true,
+                                barRoom = MENU_BOTTOM_ROW_ROOM,   // the tab row's room on the Games tab too, so the rows stay put
+                                grid = { m ->
+                                    BoxWithConstraints(m) {
+                                        MainListBody(
+                                            rows, selectedIndex, listTop.top.dp, onSelect, onOpen, onLongPress,
+                                            endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value).dp else 0.dp, onPageRows = onPageRows,
+                                            gapRows = listTop.gapRows,
+                                        )
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
                 // The Games tab: the main menu's bottom row where the hint bar would be (hidden as the main menu hides it).
