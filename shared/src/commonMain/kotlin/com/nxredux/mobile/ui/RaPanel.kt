@@ -71,6 +71,19 @@ internal fun panelDetailsShown(info: StoredGameInfo?, dual: Boolean): PanelDetai
 /** The panel's tabs, in the tab row's order. */
 enum class PanelTab { DETAILS, ACHIEVEMENTS }
 
+/** The keys the tab row names for stepping its tabs: a controller's L1 / R1, the pad skin's L / R, or none. */
+enum class PanelShoulders { NONE, CONTROLLER, SKIN }
+
+/**
+ * The shoulder keys the tab row shows: a connected [controller]'s; without one the on-screen pad's where a [skin] draws
+ * it, under the names on its caps; neither (touch alone): none, the words being the way to switch.
+ */
+internal fun panelShoulders(controller: Boolean, skin: Boolean): PanelShoulders = when {
+    controller -> PanelShoulders.CONTROLLER
+    skin -> PanelShoulders.SKIN
+    else -> PanelShoulders.NONE
+}
+
 /**
  * [p]'s tabs: Details where it has details, Achievements where they have something to show (a set's rows, or its rows on
  * their way or failing to come). Signed out, no set, an unknown or unreadable file leave the details alone; a game

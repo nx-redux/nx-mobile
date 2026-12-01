@@ -108,6 +108,7 @@ import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.HandheldShell
 import com.nxredux.mobile.ui.nx.HomeFrame
+import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalFooterMode
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.launcherChromeFor
@@ -217,7 +218,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                     // clip-on counts too: the menu shows no skin with one, so its page would preview nothing).
                     val portrait = LocalPortrait.current
                     LaunchedEffect(portrait, controllerConnected) { state.onPadContext(portrait, controllerConnected) }
-                    MenuLocals(state, look, footer, touchscreen) {
+                    MenuLocals(state, look, footer, touchscreen, controllerConnected) {
                         // A parent with the full menu while Kids Mode is on: the bar above every page, its button back to Kids Mode.
                         val kidsMode by state.kidsModeState.collectAsState()
                         Column(m) {
@@ -281,7 +282,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
         // A drawn pad: the keyboard covers it while it types (taps on the keys or a controller), leaving the screen its
         // full height for the prompt's box; a phone's screen above the pad is too short for both.
         if (keyboard && menuPad) Box(Modifier.align(Alignment.BottomCenter)) {
-            NxTheme(colors = look.colors) { MenuLocals(state, look, footerModeFor(controllerConnected, false), touchscreen) { NxKeyboardBar(state) } }
+            NxTheme(colors = look.colors) { MenuLocals(state, look, footerModeFor(controllerConnected, false), touchscreen, controllerConnected) { NxKeyboardBar(state) } }
         }
     }
 }
@@ -313,10 +314,10 @@ internal fun rememberMenuLook(state: AppState, screen: Screen): MenuLook {
 /**
  * The CompositionLocals every launcher screen reads, for the main window's [App] and the second display's
  * [MenuTopScreen] alike: the [footer] mode, the launcher chrome ([launcherChromeFor] from [look] and [footer]), the
- * [touchscreen], the app icons and the option text size.
+ * [touchscreen], whether a physical [controller] is connected, the app icons and the option text size.
  */
 @Composable
-internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, touchscreen: Boolean, content: @Composable () -> Unit) {
+internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, touchscreen: Boolean, controller: Boolean, content: @Composable () -> Unit) {
     val chrome = launcherChromeFor(look.pageTitle, look.buttonHints, footer, look.extraInfo, look.netplayHint, look.homeStats)
     val entry by state.textEntry.collectAsState()
     val nx = state.nxKeyboard
@@ -324,6 +325,7 @@ internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, tou
     CompositionLocalProvider(
         LocalPromptKeyboard provides keyboard,
         LocalFooterMode provides footer, LocalLauncherChrome provides chrome, LocalHasTouchscreen provides touchscreen,
+        LocalControllerConnected provides controller,
         LocalAppIcons provides state.appIcons, LocalNxOptionText provides look.optionText, LocalDialogFocus provides state.dialogFocus,
         content = content,
     )

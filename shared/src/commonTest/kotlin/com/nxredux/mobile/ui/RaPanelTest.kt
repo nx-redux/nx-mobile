@@ -77,6 +77,14 @@ class RaPanelTest {
     }
 
     @Test
+    fun theTabRowNamesTheKeysThePlayerHas() {
+        assertEquals(PanelShoulders.CONTROLLER, panelShoulders(controller = true, skin = false))
+        assertEquals(PanelShoulders.CONTROLLER, panelShoulders(controller = true, skin = true))
+        assertEquals(PanelShoulders.SKIN, panelShoulders(controller = false, skin = true))
+        assertEquals(PanelShoulders.NONE, panelShoulders(controller = false, skin = false))
+    }
+
+    @Test
     fun thePanelOpensOnDetails() {
         assertEquals(detailsTab, panelOpeningTab(both, chosen = null))
         // One tab: that one.

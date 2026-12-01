@@ -46,10 +46,13 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import com.nxredux.mobile.ui.nx.AchievementDetail
 import com.nxredux.mobile.ui.nx.HINT_GLYPH_SIZE
+import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
+import com.nxredux.mobile.ui.nx.LocalPadBelow
 import com.nxredux.mobile.ui.nx.MenuTabRow
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.NxBadgeGlyph
 import com.nxredux.mobile.ui.nx.NxButtonGlyph
 import com.nxredux.mobile.ui.nx.NxRichList
 import com.nxredux.mobile.ui.nx.NxTextSizes
@@ -161,19 +164,25 @@ private fun ColumnScope.RaPanelBody(
 
 /**
  * The panel's tab row, in the in-game menu's look ([MenuTabRow]): Details, then Achievements with its progress, and the
- * L1 / R1 glyphs that step them at its right end, dim as the hint bar draws them.
+ * keys that step them ([panelShoulders]) at its right end, dim as the hint bar draws them.
  */
 @Composable
 private fun PanelTabRow(p: RaPanel, tabs: List<PanelTab>, tab: PanelTab, onTab: (PanelTab) -> Unit) {
     val colors = LocalNxColors.current
     val glyph = HINT_GLYPH_SIZE * nxTextScale()
+    val shoulders = panelShoulders(LocalControllerConnected.current, LocalPadBelow.current)
     MenuTabRow(
         tabs.map { gameInfoLabel(it == PanelTab.ACHIEVEMENTS) }, tabs.indexOf(tab), onTab = { onTab(tabs[it]) },
         gutter = PANEL_GUTTER, notes = tabs.map { if (it == PanelTab.ACHIEVEMENTS) p.progress else null },
         hints = { room ->
-            if (room >= glyph * 2 + SHOULDER_GAP) Row(horizontalArrangement = Arrangement.spacedBy(SHOULDER_GAP)) {
-                NxButtonGlyph(NxButton.L1, glyph, tint = colors.inkDim)
-                NxButtonGlyph(NxButton.R1, glyph, tint = colors.inkDim)
+            if (shoulders != PanelShoulders.NONE && room >= glyph * 2 + SHOULDER_GAP) Row(horizontalArrangement = Arrangement.spacedBy(SHOULDER_GAP)) {
+                if (shoulders == PanelShoulders.CONTROLLER) {
+                    NxButtonGlyph(NxButton.L1, glyph, tint = colors.inkDim)
+                    NxButtonGlyph(NxButton.R1, glyph, tint = colors.inkDim)
+                } else {
+                    NxBadgeGlyph("L", glyph, tint = colors.inkDim)
+                    NxBadgeGlyph("R", glyph, tint = colors.inkDim)
+                }
             }
         },
     )

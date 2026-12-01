@@ -12,6 +12,9 @@ fun footerModeFor(controllerConnected: Boolean, padVisible: Boolean): FooterMode
 /** The footer mode in effect for the screen content; HINTS by default so an action is never hidden. */
 val LocalFooterMode = compositionLocalOf { FooterMode.HINTS }
 
+/** True while a physical controller is connected (a glyph for a key the on-screen pad lacks or names otherwise asks it). */
+val LocalControllerConnected = compositionLocalOf { false }
+
 /**
  * [WAIT]: a page that waits on something else (Netplay's hosting and joining pages); B cancels it, A does nothing.
  * [BUSY]: a page nothing can act on any more (Netplay's "starting game"): no footer.
