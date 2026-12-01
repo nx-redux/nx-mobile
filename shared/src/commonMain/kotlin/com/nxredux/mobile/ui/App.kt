@@ -535,8 +535,11 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
     // from this map, so hidden, every layout's info lines are empty ([launcherGameInfo]); counts stay. Home's stats strip
     // follows Layouts → Home stats instead.
     val gameInfo = launcherGameInfo(allInfo, LocalLauncherChrome.current.extraInfo)
-    val storedMeta by state.gameMeta.collectAsState()
-    val meta = launcherGameMeta(storedMeta, remember(page) { !state.settings.menuInfoAchievements }, LocalLauncherChrome.current.extraInfo)
+    // The stored facts land as each game is first highlighted: read only where a caption shows them, not by the page.
+    val storedMeta = state.gameMeta.collectAsState()
+    val metaAlways = remember(page) { !state.settings.menuInfoAchievements }
+    val extraInfo = LocalLauncherChrome.current.extraInfo
+    val meta = { launcherGameMeta(storedMeta.value, metaAlways, extraInfo) }
     val frozen = remember(under) { under?.let { mutableStateOf(it.second) } }
     val selection: State<ListSelection> = frozen ?: pageSelection
     // One rule for every pane of a Settings or Tools page: Button hints hidden, no bar and no room kept for one.
@@ -595,7 +598,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     MainMenuScreen(
                         s, index, state::select, { state.openSelected() }, state::selectTab,
                         onSwipeSelect = state::select, onTabSwipe = state::swipeTab, onHint = state::onButton, onLongPress = { state.openContextMenu(it) },
-                        rowInfo = { i -> gameInfoFor(gameInfo, now, s.rows.getOrNull(i).game(), full = true, meta) },   // Carousel Home's caption, any row
+                        rowInfo = { i -> gameInfoFor(gameInfo, now, s.rows.getOrNull(i).game(), full = true, meta()) },   // Carousel Home's caption, any row
                         style = style, orientation = orientation, onGridLayout = onGridLayout,
                         tileInfo = remember(s.rows, gameInfo, now) { rowTileInfo(s.rows, gameInfo, now) }, layoutKey = s.category,
                         onHomeLayout = onHomeLayout, homeView = homeView.value,
@@ -635,7 +638,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                 is Screen.Games -> GamesPage(state, s, selection, resume, gameInfo, now, shows)
                 // Its info follows Extra info, as the menus'. List: a row tap selects, a second tap resumes.
                 is Screen.Switcher -> GameSwitcherScreen(
-                    s, state::onButton, info = gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, meta),
+                    s, state::onButton, info = gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, meta()),
                     onSelect = state::selectSwitcherRow, onOpen = { state.selectSwitcherRow(it); state.openSelected() },
                     backdropArt = state.artLayout.collectAsState().value.backdrop,
                 )
@@ -743,18 +746,23 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val current = { s.entries.getOrNull(selection.value.index) }
     val chrome = gameListChrome(LocalLauncherChrome.current, dual)
     val listInfo = launcherGameInfo(gameInfo, chrome.extraInfo)
-    val storedMeta by state.gameMeta.collectAsState()
-    val meta = launcherGameMeta(storedMeta, remember(s) { !state.settings.menuInfoAchievements }, chrome.extraInfo)
+    // The stored facts land as each game is first highlighted: read only where the header, caption, tile or panel's
+    // icon shows them, so a game's facts landing recomposes those, not this page.
+    val storedMeta = state.gameMeta.collectAsState()
+    val metaAlways = remember(s) { !state.settings.menuInfoAchievements }
+    val extraInfo = chrome.extraInfo
+    val meta = { launcherGameMeta(storedMeta.value, metaAlways, extraInfo) }
     // Unfiltered by Extra info: whether the highlighted game has a set decides the dual trophy, not what the list shows.
     val allInfo by state.gameInfo.collectAsState()
     val signedIn = state.hasAchievements
     val panelShown = state.settings.gameListAchievementsPanel
-    val hasDetails = { path: String? -> path != null && panelDetailsShown(storedMeta[path], dual)?.isEmpty == false }
+    val hasDetails = { path: String? -> path != null && panelDetailsShown(storedMeta.value[path], dual)?.isEmpty == false }
     val icons = gameListIcons(s.source, s.isTab, state.canSearch, state.settings.gameListLayoutOptions)
     val layoutChoices = GameListLayouts.choices(dual)
     val layoutInUse = GameListLayouts.indexOf(state.settings.gameListStyle, state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual)
-    // The panel is offered for a game with details (from what the menus hold) or achievements to show.
-    val panelIcon by remember(s, allInfo, storedMeta, dual, signedIn, panelShown) {
+    // The panel is offered for a game with details (from what the menus hold) or achievements to show. Read by the
+    // list where its icon, hint and caption tap show ([GameListScreen]'s panelOn), not here.
+    val panelIcon = remember(s, allInfo, dual, signedIn, panelShown) {
         derivedStateOf {
             val path = current()?.game?.path
             val info = path?.let { allInfo[it] }
@@ -792,8 +800,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             emptyText = if (s.source is ListSource.Search || s.source is ListSource.Filtered) "No results" else null,
             // A Grid and a horizontal Carousel both its stats and its details, each in its own place ([gameListInfo]); a
             // Grid's header keeps the stats, its selected tile the details ([gridHeaderInfo], [gridTileInfo]).
-            info = { gameListInfo(style, orientation, listInfo, now, current()?.game, meta) },
-            style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, tileInfo = remember(s.entries, listInfo, now, meta) { entryTileInfo(s.entries, listInfo, now, meta) }, layoutKey = s.source,
+            info = { gameListInfo(style, orientation, listInfo, now, current()?.game, meta()) },
+            style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, tileInfo = remember(s.entries, listInfo, now, metaAlways, extraInfo) { { i -> entryTileInfo(s.entries, listInfo, now, meta())(i) } }, layoutKey = s.source,
             artBox = artLayout.list.boxed,
             backdropArt = artLayout.backdrop,
             // The Games tab's Search icon is START's there: the global search.
@@ -801,7 +809,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             onLayout = state::toggleLayoutMenu.takeIf { icons.layout }, layoutOpen = s.layoutMenu != null,
             layoutGlyph = layoutChoices[layoutInUse].glyph.takeIf { icons.layout },
             // Layouts → Details panel Hide: no icon or hint (X and the game's menu still open it).
-            onPanel = state::toggleRaPanel.takeIf { panelIcon }, panelOpen = raPanel != null, panelDual = dual,
+            onPanel = state::toggleRaPanel, panelOn = { panelIcon.value }, panelOpen = raPanel != null, panelDual = dual,
             headerNext = gameListHeaderNext(signedIn, panelShown),
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
             jumpHint = s.isTab, tabRow = tabRow,

@@ -269,16 +269,10 @@ fun MainMenuScreen(
                                 // every tab's tiles start under it, as Home's page does.
                                 val whole = homeFrameHere(squareIsPortrait = true)   // Home's own frame, so the header lines up
                                 val header = whole?.let { homeStatsHeader(it, GRID_TITLE_LINES) }
-                                val title = gridTitle(tiles.getOrNull(selection())).takeIf { !dual }
-                                if (whole != null && header != null && title != null) {
+                                if (whole != null && header != null && !dual) {
                                     val inset = nxPageInset()
                                     val titleWidth = (maxWidth - inset.start - inset.end).value - iconsWidth
-                                    Box(Modifier.fillMaxSize().pageFixed()) {
-                                        GridTitleLines(
-                                            title.name, title.count, title.label, inset.start.value, header.stripTop, titleWidth,
-                                            homeStripLineH(whole), homeStripPitch(whole),
-                                        )
-                                    }
+                                    GridTabTitle(tiles, selection, inset.start.value, header.stripTop, titleWidth, homeStripLineH(whole), homeStripPitch(whole))
                                 }
                                 NxTileGrid(
                                     tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
@@ -380,6 +374,18 @@ fun MainMenuScreen(
     }
 }
 
+
+/**
+ * A Grid Consoles or Collections tab's header: the selected tile's name over its count ([gridTitle], [GridTitleLines]);
+ * nothing for any other tile. Reads [selection] here, so a step recomposes this header, not the tab's page.
+ */
+@Composable
+private fun GridTabTitle(tiles: List<GridTile>, selection: () -> Int, gutter: Float, top: Float, width: Float, lh: Float, pitch: Float) {
+    val title = gridTitle(tiles.getOrNull(selection())) ?: return
+    Box(Modifier.fillMaxSize().pageFixed()) {
+        GridTitleLines(title.name, title.count, title.label, gutter, top, width, lh, pitch)
+    }
+}
 
 /**
  * The main menu's bottom row, in the hint bar's place: the tabs ([labels], [selected] lit, no underline; a long press

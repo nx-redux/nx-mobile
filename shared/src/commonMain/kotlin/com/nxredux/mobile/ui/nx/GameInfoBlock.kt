@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -68,12 +69,15 @@ import kotlin.math.pow
  * A game list's Details panel toggle ([com.nxredux.mobile.ui.GameListFrame]'s panel icon action): a tap on the selected
  * game's caption (its name and info, [captionTap]) opens or closes the panel too. Null elsewhere: no tap target.
  */
-internal val LocalCaptionTap = compositionLocalOf<(() -> Unit)?> { null }
+internal val LocalCaptionTap = compositionLocalOf<State<(() -> Unit)?>?> { null }
 
-/** The selected game's caption as a tap target for [LocalCaptionTap], with no ripple; unchanged where none is provided. */
+/**
+ * The selected game's caption as a tap target for [LocalCaptionTap], with no ripple; unchanged where none is provided.
+ * Read here, so the panel coming or going with the highlighted game recomposes the caption alone.
+ */
 @Composable
 internal fun Modifier.captionTap(): Modifier {
-    val tap = LocalCaptionTap.current ?: return this
+    val tap = LocalCaptionTap.current?.value ?: return this
     return clickable(remember { MutableInteractionSource() }, indication = null, onClick = tap)
 }
 
