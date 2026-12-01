@@ -12,6 +12,8 @@ under the Search keyboard; Home's Grid ending level with the Games Grid; the Tit
   selection leaves it); the pill wrapping round past the first group's name; a 360 dp-high phone; "This list" on a
   recent and in a collection; the pad stepping past the names.
 - [ ] Options menu on an Android game and a tool.
+- [ ] Emulator from the Games tab, a search and a collection (a Game Boy Advance game): the list stays on the game,
+  no flicker, the choice holds after a restart; the eleven-row collection menu at a large Text size.
 - [ ] Details panel: a game with a wheel only, with a screenshot only, with no screenshot; a large Text size (the
   facts wrapping beside the box); scrolling the Details tab; the box and wheel after a rotation or an unfold.
 - [ ] Details panel after a real sign-out: no Achievements tab, prompt or error; a game with details shows them
