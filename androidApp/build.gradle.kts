@@ -58,15 +58,16 @@ val nxVersionCode: Int = Regex("""(\d{1,3})\.(\d{1,3})\.(\d{1,3})""").matchEntir
 // release.keyPassword. Without a store file the release build stays unsigned. Values are never printed.
 val releaseStoreFile: String = secret("ANDROID_KEYSTORE_FILE", "release.storeFile")
 
-// The in-app updater's feed (BuildConfig.UPDATE_FEED): the latest GitHub release. Only a debug build can point elsewhere,
+// The in-app updater's feed (BuildConfig.UPDATE_FEED): the latest release of this fork on GitHub (NX Moonlight is not the
+// upstream NX Redux Mobile app, so it must never offer that app's APK). Only a debug build can point elsewhere,
 // -PnxUpdateFeed=<url> (a local server for testing the update flow); a release build always asks GitHub.
-val githubUpdateFeed = "https://api.github.com/repos/nx-redux/nx-mobile/releases/latest"
+val githubUpdateFeed = "https://api.github.com/repos/raphasouthall/nx-moonlight/releases/latest"
 
 android {
     namespace = "com.nxredux.mobile"
     compileSdk = 37
     defaultConfig {
-        applicationId = "com.nxredux.mobile"
+        applicationId = "com.nxredux.moonlight"
         minSdk = 26
         targetSdk = 35
         versionCode = nxVersionCode
@@ -101,7 +102,7 @@ android {
         create("play") { dimension = "distribution" }
     }
     buildTypes {
-        // The debug build is "NX Redux Dev" (com.nxredux.mobile.dev, inverted icon in src/debug/res): it installs beside the
+        // The debug build is "NX Moonlight Dev" (com.nxredux.moonlight.dev, inverted icon in src/debug/res): it installs beside the
         // release app with its own data, so an adb test build never replaces a user's install.
         debug {
             applicationIdSuffix = ".dev"

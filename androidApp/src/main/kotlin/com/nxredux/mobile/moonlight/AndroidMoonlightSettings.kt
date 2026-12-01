@@ -45,12 +45,28 @@ class AndroidMoonlightSettings(private val context: Context) : MoonlightSettings
     private var caps: Caps? = null
     private var capsKey = -1
 
+    /**
+     * The options as last built, until a preference or the display changes: the settings page asks for every row's value in
+     * turn, and building the whole list again for each one would read the preferences and the decoders' limits dozens of times.
+     */
+    @Volatile private var cached: List<MoonlightOption>? = null
+    @Volatile private var cachedKey = -1
+
+    // SharedPreferences keeps its listeners weakly: this field holds the one that drops the cache.
+    private val onPrefsChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> cached = null }
+
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(onPrefsChanged)
+    }
+
     private fun display(): Display? = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+
+    private fun displayKey(display: Display?): Int = display?.mode?.let { it.physicalWidth * it.physicalHeight } ?: 0
 
     private fun caps(): Caps {
         val display = display()
         // The display's physical size says whether it is another one (a fold opened): the values depend on it.
-        val key = display?.mode?.let { it.physicalWidth * it.physicalHeight } ?: 0
+        val key = displayKey(display)
         caps?.takeIf { capsKey == key }?.let { return it }
         return computeCaps(display).also { if (it.complete) { caps = it; capsKey = key } }
     }
@@ -150,6 +166,17 @@ class AndroidMoonlightSettings(private val context: Context) : MoonlightSettings
     }
 
     override fun options(): List<MoonlightOption> {
+        cached?.takeIf { cachedKey == displayKey(display()) }?.let { return it }
+        val built = buildOptions()
+        // Kept only once the decoders were asked: the lists change when they are.
+        if (caps != null) {
+            cachedKey = capsKey
+            cached = built
+        }
+        return built
+    }
+
+    private fun buildOptions(): List<MoonlightOption> {
         val p = prefs
         val config = PreferenceConfiguration.readPreferences(context)
         val caps = caps()
@@ -329,6 +356,7 @@ class AndroidMoonlightSettings(private val context: Context) : MoonlightSettings
             "list_resolution" -> resetBitrate(res = valueId)
             "list_fps" -> resetBitrate(fps = valueId)
         }
+        cached = null
     }
 
     override fun resetOnScreenControls() {
@@ -337,6 +365,7 @@ class AndroidMoonlightSettings(private val context: Context) : MoonlightSettings
 
     override fun resetStreaming() {
         PreferenceConfiguration.resetStreamingSettings(context)
+        cached = null
     }
 
     private fun percent(v: Int) = "$v%"

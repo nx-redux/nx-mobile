@@ -15,6 +15,9 @@ internal val ABOUT_LICENSES: List<String> = listOf(
     "The game runner is a fork of LibretroDroid (GPL-3.0) with oboe (Apache 2.0), rcheevos for RetroAchievements " +
         "(MIT), libretro-common (MIT), libchdr (BSD-3-Clause) with miniz (MIT), zstd (BSD-3-Clause), LZ4 (BSD-2-Clause) and the LZMA SDK " +
         "(public domain), and loads custom GPU drivers with libadrenotools (BSD-2-Clause). Device Sync and netplay copy saves with rsync (GPL-3.0-or-later).",
+    "Moonlight streaming is moonlight-android by Cameron Gutman and the Moonlight contributors (GPL-3.0) with moonlight-common-c " +
+        "(GPL-3.0), enet (MIT), nanors (MIT), OpenSSL (Apache 2.0) and Opus (BSD), and BouncyCastle (MIT-style), JCodec (BSD-2-Clause), " +
+        "OkHttp and JmDNS (Apache 2.0). Sunshine and GeForce are the hosts it streams from: they are not part of this app.",
     "Kotlin, Compose Multiplatform, kotlinx and AndroidX libraries are under the Apache License 2.0.",
 )
 
