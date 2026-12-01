@@ -306,7 +306,7 @@ internal fun GameListFrame(
                 // two-line header instead, as Consoles' name over its count ([GridTitleLines]): the name in Home's strip type
                 // on the first line, the facts on the second ([HomeFactsLine]), the block centred in the header as
                 // [homeStatsHeader] centres it, short of the icons at the right. With the panel offered (its icon's rule,
-                // [onPanel]) a third line is kept for the next goal ("Next: …"), whatever is selected, so the list
+                // [onPanel]) a third line is kept ([gameListHeaderRows]), whatever is selected, so the list
                 // never moves; without, the header is two lines and the list has that room. A game with no lines to show:
                 // the title alone, on the icons' centre line, in the same header.
                 var headerExtraTop = 0f
@@ -341,8 +341,9 @@ internal fun GameListFrame(
                                 }
                             } }
                             // Each line [pitch] under the last: the boxes may overlap, as the main menu's.
-                            HomeFactsLine(if (next) facts.filter { !it.ownRow } else facts, size, Modifier.offset(y = (pitch - lh).dp).fillMaxWidth().height(lh.dp))
-                            if (next) HomeFactsLine(facts.filter { it.ownRow }, size, Modifier.offset(y = (2 * (pitch - lh)).dp).fillMaxWidth().height(lh.dp))
+                            val (first, second) = gameListHeaderRows(facts, next)
+                            HomeFactsLine(first, size, Modifier.offset(y = (pitch - lh).dp).fillMaxWidth().height(lh.dp))
+                            if (next) HomeFactsLine(second, size, Modifier.offset(y = (2 * (pitch - lh)).dp).fillMaxWidth().height(lh.dp))
                         }
                         NxTopIcons(titleIcons, Modifier.align(Alignment.TopEnd).height(MENU_TAB_ROW_HEIGHT).padding(end = inset.end - TOP_ICON_INSET))
                     }
@@ -579,11 +580,22 @@ internal fun gameListHeaderHeight(f: HomeFrame, next: Boolean): Float =
     maxOf(MENU_TAB_ROW_HEIGHT.value, gameListHeaderBlock(f, next) + 2 * HOME_GRID_HEADER_PAD)
 
 /**
+ * A game list header's [facts] on its two rows under the title, the second kept only with [next] (without it all on
+ * the first). A game showing its achievements: the count with its next goal on the first, so "Next:" reads as the
+ * count's, and the play time under them. Any other: the facts with the release line ([ownRow]) under them.
+ */
+internal fun gameListHeaderRows(facts: List<InfoLine>, next: Boolean): Pair<List<InfoLine>, List<InfoLine>> = when {
+    !next -> facts to emptyList()
+    facts.any { it.kind == InfoKind.ACHIEVEMENTS } -> facts.partition { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.NEXT }
+    else -> facts.partition { !it.ownRow }
+}
+
+/**
  * The title's line box top, dp from the top of a game list's two-line header ([gameListTopStats]), [height] tall: the
  * [block] (the title and its [lineH] lines, [pitch] apart) centred in the header, unless the row right under the title
- * draws nothing (no [facts]; with the next goal's row kept, [next], none but the own-row ones, [ownRow]): the title is
+ * draws nothing ([gameListHeaderRows]' first, of [facts] and [next]): the title is
  * then alone, its box centred on the icons' row ([iconsH], the header's top). Never higher than the block's top (a huge
- * font), and not where it would reach the own-row line on the row below. The header's height never changes with it, so
+ * font), and not where it would reach a line drawn on the row below. The header's height never changes with it, so
  * the list stays put; only the title moves.
  */
 internal fun gameListTitleTop(
@@ -591,11 +603,10 @@ internal fun gameListTitleTop(
     iconsH: Float = MENU_TAB_ROW_HEIGHT.value,
 ): Float {
     val normal = (height - block) / 2
-    val firstRow = if (next) facts.filter { !it.ownRow } else facts
-    if (firstRow.isNotEmpty()) return normal
+    val (first, second) = gameListHeaderRows(facts, next)
+    if (first.isNotEmpty()) return normal
     val alone = maxOf((iconsH - lineH) / 2, normal)
-    val ownRowDrawn = next && facts.any { it.ownRow }
-    return if (ownRowDrawn && alone + lineH > normal + 2 * pitch) normal else alone
+    return if (second.isNotEmpty() && alone + lineH > normal + 2 * pitch) normal else alone
 }
 
 /** A game list's chrome on two screens ([dual]): Extra info off, since the top screen shows the selected game's stats. */

@@ -40,6 +40,22 @@ class GameListTopStatsTest {
         assertFalse(gameListPanelIcon(available = false, dual = false, set))
     }
 
+    @Test fun the_next_goal_follows_its_count_and_the_play_time_goes_under() {
+        val time = InfoLine(InfoKind.TIME, "Today 18s")
+        val count = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 27")
+        val goal = InfoLine(InfoKind.NEXT, "Next: Midway")
+        val genre = InfoLine(InfoKind.GENRE, "Shooter")
+        val release = InfoLine(InfoKind.RELEASE, "1984 · Capcom")
+        assertEquals(listOf(count, goal) to listOf(time), gameListHeaderRows(listOf(time, count, goal), next = true))
+        assertEquals(listOf(count) to listOf(time), gameListHeaderRows(listOf(time, count), next = true))   // every achievement unlocked
+        assertEquals(listOf(count, goal) to emptyList(), gameListHeaderRows(listOf(count, goal), next = true))   // never played
+        // Without achievements to show: the facts, the release line under them.
+        assertEquals(listOf(time, genre) to listOf(release), gameListHeaderRows(listOf(time, genre, release), next = true))
+        // One row only: everything on it, in order.
+        assertEquals(listOf(time, count, goal) to emptyList(), gameListHeaderRows(listOf(time, count, goal), next = false))
+        assertEquals(emptyList<InfoLine>() to emptyList(), gameListHeaderRows(emptyList(), next = true))
+    }
+
     // The title over the selected game's lines: its block centred in the header; alone (no lines to draw), on the
     // icons' centre line, the header's height (so the list) the same either way.
     @Test fun a_title_alone_sits_on_the_icons_centre() {
