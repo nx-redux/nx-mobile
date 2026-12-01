@@ -6410,9 +6410,9 @@ class AppStateTest {
         assertEquals(home, state.selection.value.index)
     }
 
-    // Home reports its frame with Extra info hidden: the strip's room goes to the top section and all 12 pinned tools
-    // remain in their band. The rows match the board the screen draws.
-    @Test fun hidden_extra_info_gives_home_the_strips_room() = runTest {
+    // Home reports a frame whose strip is drawn elsewhere (a header): the strip's room goes to the top section and all
+    // 12 pinned tools remain in their band. The rows match the board the screen draws.
+    @Test fun a_strip_drawn_elsewhere_gives_home_the_strips_room() = runTest {
         val state = b2Home(games = 0, tools = 12); state.load(); advanceUntilIdle()
         state.onHomeLayout(PORT); advanceUntilIdle()
         val lines = assertNotNull(state.homeView.value.lines)

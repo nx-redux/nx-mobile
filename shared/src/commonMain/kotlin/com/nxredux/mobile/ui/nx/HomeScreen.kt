@@ -135,6 +135,7 @@ internal fun HomeScreen(
     val colors = LocalNxColors.current
     val portrait = homeGridPortrait()
     val tabRow = LocalLauncherChrome.current.tabRow
+    val homeStats = LocalLauncherChrome.current.homeStats   // the strip drawn or not; its room stays either way
     BoxWithConstraints(modifier.fillMaxSize()) {
         val w = maxWidth.value
         val whole = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
@@ -213,8 +214,8 @@ internal fun HomeScreen(
         Box(Modifier.padding(top = (header?.height ?: 0f).dp, bottom = HOME_BAND_UNDER.dp).fillMaxSize().clipToBounds().then(drag)) {
             // The page moves with the scroll, the strip with it; a drag that starts on a tile scrolls too.
             if (known) Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.dp.toPx() }) {
-                // None while Home stats is off (the board's lines 0, its room the top section's).
-                if (!built.statsHidden) view.strip?.let { HomeStripLines(it, b.stripLines, b.gutter, b.stripY, w - b.gutter - homeInsetEnd(built), homeStripLineH(built), homeStripPitch(built)) }
+                // Home stats off: the strip's room stays, empty.
+                if (!built.statsHidden && homeStats) view.strip?.let { HomeStripLines(it, b.stripLines, b.gutter, b.stripY, w - b.gutter - homeInsetEnd(built), homeStripLineH(built), homeStripPitch(built)) }
                 rows.take(topCount).forEachIndexed { i, row ->
                     val at = b.top.getOrNull(i)?.rect ?: return@forEachIndexed
                     when (row) {
@@ -298,7 +299,7 @@ internal fun HomeScreen(
         header?.let { hd ->
             Box(Modifier.fillMaxSize().pageFixed()) {
                 Box(Modifier.fillMaxWidth().height(hd.height.dp + NX_TOP_BAND_REACH).graphicsLayer { alpha = band.value }.nxTopBandFade(colors.background))
-                if (hd.lines > 0) view.strip?.let {
+                if (hd.lines > 0 && homeStats) view.strip?.let {
                     HomeStripLines(it, hd.lines, b.gutter, hd.stripTop, w - b.gutter - homeInsetEnd(whole) - iconsWidth, homeStripLineH(whole), homeStripPitch(whole))
                 }
             }
@@ -358,7 +359,7 @@ internal fun homeGridPortrait(): Boolean {
 /**
  * Home's [HomeFrame] for this box (null before it has a size): its size, the portrait type, the app area's aspect
  * (landscape only: the window inside the safe insets, not the body, decides the wide rule), the text scale (the system
- * font scale), whether the tab row is hidden, and whether the stats strip is hidden (Home stats off).
+ * font scale) and whether the tab row is hidden ([homeFrameFor]).
  */
 @Composable
 internal fun BoxWithConstraintsScope.homeFrameHere(squareIsPortrait: Boolean = false): HomeFrame? {
@@ -371,11 +372,19 @@ internal fun BoxWithConstraintsScope.homeFrameHere(squareIsPortrait: Boolean = f
     val menuRatio = if (!portrait && window.height.value > 0f) window.width.value / window.height.value else null
     val fontScale = LocalDensity.current.fontScale
     val inset = nxPageInset()
-    return HomeFrame(
-        w, h, portrait, menuRatio, fontScale, titleHidden = !chrome.tabRow, statsHidden = !chrome.homeStats, stripScale = nxTextScale(),
-        insetStart = inset.start.value, insetEnd = inset.end.value,
-    )
+    return homeFrameFor(w, h, portrait, menuRatio, fontScale, nxTextScale(), inset.start.value, inset.end.value, chrome)
 }
+
+/**
+ * Home's frame from its box and [chrome]: the strip's room is always the board's, so Home stats (drawing the strip or
+ * not) never moves the board; only whether the tab row stands at the body's top ([LauncherChrome.tabRow]) shapes it.
+ */
+internal fun homeFrameFor(
+    w: Float, h: Float, portrait: Boolean, menuRatio: Float?, fontScale: Float, stripScale: Float, insetStart: Float, insetEnd: Float,
+    chrome: LauncherChrome,
+): HomeFrame = HomeFrame(
+    w, h, portrait, menuRatio, fontScale, titleHidden = !chrome.tabRow, stripScale = stripScale, insetStart = insetStart, insetEnd = insetEnd,
+)
 
 /**
  * A pinned game in Home's rows: the menu tile with Home's caption and its time ([info], read only where the caption

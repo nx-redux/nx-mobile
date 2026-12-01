@@ -193,14 +193,15 @@ internal fun HomeCarouselScreen(
         val sel by rememberUpdatedState(selection)
         val info by rememberUpdatedState(captionInfo)
         val longPress = onLongPress?.let { lp -> remember(rows, lp, tabMenu) { { i: Int -> if (homeCarouselMenu(rows.getOrNull(i), tabMenu)) lp(i) } } }
-        val shownStrip = strip?.takeIf { !frame.statsHidden }
-        val stripLines = if (shownStrip?.most != null) 2 else 1
+        // The strip's room is laid out whether Home stats draws it ([shownStrip]) or not, so the carousel never moves.
+        val shownStrip = strip?.takeIf { LocalLauncherChrome.current.homeStats }
+        val stripLines = if (strip?.most != null) 2 else 1
         // With the tab row hidden the strip moves into a header in its place ([homeStatsHeader]), at the gutter short
         // of the Recent and Search icons; the carousel is placed under it.
-        val header = homeStatsHeader(frame, if (shownStrip != null) stripLines else 0)?.takeIf { it.lines > 0 }
+        val header = homeStatsHeader(frame, if (strip != null) stripLines else 0)?.takeIf { it.lines > 0 }
         // The tab row's room kept with it hidden too (the Recent and Search icons are there): the rows never run up into it.
         val headerH = header?.height ?: if (frame.titleHidden) MENU_TAB_ROW_HEIGHT.value else 0f
-        val (capTop, inkH) = if (shownStrip != null && header == null) homeStripInk(frame, stripLines) else 0f to 0f
+        val (capTop, inkH) = if (strip != null && header == null) homeStripInk(frame, stripLines) else 0f to 0f
         val pick = rows.size == 1 && rows.first() == MainRow.PickAGame
         val bodyH = maxHeight.value - headerH
         val centred = homeCarouselPlace(

@@ -69,10 +69,10 @@ internal fun HomeListScreen(
     val fontScale = LocalDensity.current.fontScale
     // Only the text scale and the orientation (the underline) shape the strip; the frame's size is not read.
     val frame = HomeFrame(0f, 0f, portrait = portrait, textScale = fontScale, titleHidden = false, stripScale = nxTextScale())
-    val stripLines = if (shownStrip?.most != null) 2 else 1
+    val stripLines = if (strip?.most != null) 2 else 1
     // The strip as a header ([homeStatsHeader]), as on Grid and Carousel Home, inside every List's top room
     // ([titledListTop]), which stays the same with no strip.
-    val header = if (shownStrip != null) homeStatsHeader(frame.copy(titleHidden = true), stripLines) else null
+    val header = if (strip != null) homeStatsHeader(frame.copy(titleHidden = true), stripLines) else null
     val pick = rows == listOf(MainRow.PickAGame)
     val rowsTop = titledListTop(frame)
     val topRoom = if (pick) homePickTopRoom(header?.height?.dp) else rowsTop.room.dp
@@ -92,51 +92,26 @@ internal fun HomeListScreen(
             // Every List's rows ([titledListTop]); the fade parts them from the strip.
             MainListBody(names, selection, rowsTop.top.dp, onSelect, onOpen, onLongPress, Modifier.weight(1f), gapRows = rowsTop.gapRows)
         }
-        HomeStripOverlay(shownStrip, pageStrip = null, header, stripLines, inkTop = 0f, capTop = 0f, frame, inset, iconsWidth)
+        HomeStripOverlay(shownStrip, header, frame, inset, iconsWidth)   // Home stats off: the header's room stays, empty
     }
 }
 
 /**
- * List and Minimal Home's strip over their body, on the page [inset]: [strip] in the stats [header], short of the top
- * icons MainMenuScreen draws at its right ([iconsWidth]), or (Minimal only) [pageStrip] in the page under a tab row,
- * its text's top at [inkTop] ([capTop] under its lines' top).
+ * List and Minimal Home's [strip] in the stats [header], over their body on the page [inset], short of the top icons
+ * MainMenuScreen draws at its right ([iconsWidth]); still while the page slides between tabs ([pageFixed]).
  */
 @Composable
-internal fun HomeStripOverlay(
-    strip: HomeStrip?, pageStrip: HomeStrip?, header: HomeStatsHeader?, stripLines: Int, inkTop: Float, capTop: Float,
-    frame: HomeFrame, inset: PageInset, iconsWidth: Float = HOME_HEADER_ICONS_ROOM,
-) {
-    // Still while the page slides between tabs, as the tab row and the icons are ([pageFixed]). The layer spans the
-    // body: the strip's lines are offset down from the box's top, and one a line tall would cut the second (Most played).
-    if (pageStrip != null) {
-        BoxWithConstraints(Modifier.fillMaxSize().pageFixed()) {
-            HomeStripLines(
-                pageStrip, stripLines, inset.start.value, inkTop - capTop,
-                width = (maxWidth - inset.start - inset.end).value, lh = homeStripLineH(frame), pitch = homeStripPitch(frame),
-            )
-        }
-    }
-    if (header != null && strip != null) {
-        BoxWithConstraints(Modifier.fillMaxSize().pageFixed()) {
-            HomeStripLines(
-                strip, stripLines, inset.start.value, header.stripTop,
-                width = (maxWidth - inset.start - inset.end).value - iconsWidth, lh = homeStripLineH(frame), pitch = homeStripPitch(frame),
-            )
-        }
+internal fun HomeStripOverlay(strip: HomeStrip?, header: HomeStatsHeader?, frame: HomeFrame, inset: PageInset, iconsWidth: Float = HOME_HEADER_ICONS_ROOM) {
+    if (header == null || strip == null) return
+    // The layer spans the body: the strip's lines are offset down from the box's top, and one a line tall would cut
+    // the second (Most played).
+    BoxWithConstraints(Modifier.fillMaxSize().pageFixed()) {
+        HomeStripLines(
+            strip, header.lines, inset.start.value, header.stripTop,
+            width = (maxWidth - inset.start - inset.end).value - iconsWidth, lh = homeStripLineH(frame), pitch = homeStripPitch(frame),
+        )
     }
 }
-
-/** List Home's least gap from the tab underline to the strip's text and from the text to the first row's pill. */
-private const val HOME_LIST_STRIP_MIN_GAP = 12f
-
-/**
- * List Home's strip text's top, dp from the body's top: centred between the tab underline [above] dp over the
- * body's top and the first row's pill top [firstPill] (as the list reports it; null before, the least gap
- * [HOME_LIST_STRIP_MIN_GAP] then), the text [inkH] tall, so the room above it equals the room below.
- */
-internal fun homeListStripInkTop(above: Float, inkH: Float, firstPill: Float?): Float =
-    if (firstPill == null) HOME_LIST_STRIP_MIN_GAP - above
-    else -above + max(HOME_LIST_STRIP_MIN_GAP, (firstPill + above - inkH) / 2)
 
 /**
  * List and Carousel Home's Pick a game card, filling [modifier]'s box; a tap opens it (Consoles), as Home's. [onLongPress]

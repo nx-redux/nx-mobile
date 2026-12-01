@@ -6,11 +6,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class TopIconsRoomTest {
-    // The tab row shown: nothing to reserve. Hidden with nothing at the top: the grid takes its room (titleRoom).
-    // Hidden but Recent / Search kept as icons up there: the grid keeps the row's room clear, so no row sits under them.
-    @Test fun a_grid_keeps_the_top_clear_where_the_icons_sit() {
-        assertEquals(TopIconsRoom(pad = 0.dp, titleRoom = 0.dp), topIconsRoom(tabRow = true, topIcons = false))
-        assertEquals(TopIconsRoom(pad = 0.dp, titleRoom = MENU_TAB_ROW_HEIGHT), topIconsRoom(tabRow = false, topIcons = false))
-        assertEquals(TopIconsRoom(pad = MENU_TAB_ROW_HEIGHT, titleRoom = 0.dp), topIconsRoom(tabRow = false, topIcons = true))
+    // Recent / Search as icons at the top: the page keeps their row clear, so no row sits under them; none without them.
+    @Test fun a_page_keeps_the_top_clear_where_the_icons_sit() {
+        assertEquals(MENU_TAB_ROW_HEIGHT, mainMenuIconsRoom(topIcons = true))
+        assertEquals(0.dp, mainMenuIconsRoom(topIcons = false))
     }
 }

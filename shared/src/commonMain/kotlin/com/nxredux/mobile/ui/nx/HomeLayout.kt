@@ -80,8 +80,9 @@ enum class HomeToolMode { COLUMN, SPS3, UNDER, LARGE, WIDE }
  * follows it; its line boxes, and so the top section, do not.
  * [titleHidden]: the tab row is hidden and its [MENU_TAB_ROW_HEIGHT] is in [h], at the top. The strip moves up into it
  * and the top section gains it; the face is still read as with the tab row shown ([homeShownH]).
- * [statsHidden]: Layouts → Home stats is off, so the stats strip is not drawn and its room goes to the top section
- * ([homeStatsRoom]). It is in the frame so AppState's board and HomeScreen's agree.
+ * [statsHidden]: the stats strip is drawn elsewhere (in a header over this body, [homeStatsHeader]), so its room goes
+ * to the top section ([homeStatsRoom]). Home stats never sets it: off, the strip's room stays, empty. It is in the
+ * frame so AppState's board and HomeScreen's agree.
  * [insetStart] / [insetEnd]: the page's side insets, dp ([nxPageInset], the camera cutout counted); null: [pageInset].
  */
 data class HomeFrame(
@@ -117,13 +118,13 @@ internal const val HOME_GRID_HEADER_PAD = 4f
 internal fun homeShownH(f: HomeFrame): Float = f.h - homeTitleRoom(f)
 
 /**
- * The room the stats strip's [stripLines] take above the top section, which the top section takes while Home stats
- * is off ([HomeFrame.statsHidden]): 40 dp for two lines at a text scale of 1, 20 for one; 0 with the strip shown.
+ * The room the stats strip's [stripLines] take above the top section, which the top section takes while the strip is
+ * drawn elsewhere ([HomeFrame.statsHidden]): 40 dp for two lines at a text scale of 1, 20 for one; 0 with it here.
  */
 internal fun homeStatsRoom(f: HomeFrame, stripLines: Int): Float =
     if (f.statsHidden) homeTopY(f, stripLines) - homeTopY(f, 0) else 0f
 
-/** The strip lines drawn on [f]: none while Home stats is off ([HomeFrame.statsHidden]). */
+/** The strip lines laid out on [f]: none while the strip is drawn elsewhere ([HomeFrame.statsHidden]). */
 internal fun homeStripLinesShown(f: HomeFrame, stripLines: Int): Int = if (f.statsHidden) 0 else stripLines
 
 /** What a hidden tab row adds to a top section ([HOME_TITLE_ROOM]): a taller Continue, and room for another tool row where one fits. */

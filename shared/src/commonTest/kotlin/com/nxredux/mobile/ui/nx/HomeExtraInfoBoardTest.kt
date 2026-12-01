@@ -4,8 +4,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Home with Layouts → Extra info hidden ([HomeFrame.statsHidden]). The stats strip is not drawn (the
- * board's lines 0, the top section from the 8 dp margin) and its room goes to the top section as the hidden tab row's
+ * Home's board with its stats strip drawn elsewhere ([HomeFrame.statsHidden]: a header over the body; Home stats never
+ * sets it). The strip is not in the board (its lines 0, the top section from the 8 dp margin) and its room goes to the
+ * top section as the hidden tab row's
  * does: Continue grows, the caps rise by it so the pins start where they did, and a landscape face's row of tool tiles
  * stays one row a gap under Continue (the tiles keep the Tools page's size). On the portrait type Continue already at
  * its floor for the tool rows stays there: the rows and the pins move up by the freed room.

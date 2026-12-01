@@ -177,8 +177,8 @@ fun MainMenuScreen(
         }
         Column(Modifier.fillMaxSize()) {
             val labels = remember(screen.tabs) { screen.tabs.map { it.category.label.uppercase() } }   // the bottom tabs in capitals
-            // Hidden: L1 / R1 still switch tabs, and the page takes the row's room (a Grid or Carousel through
-            // [titleRoom]).
+            // No tab row at the body's top (the tabs are at the bottom): a Grid or Carousel takes that room through
+            // [titleRoom], the same in every setting.
             // One tab: no tab to switch to, so NX Redux's title stands in the row's place (same height: the page below keeps its place).
             val title = mainMenuTitle(screen)
             val titleRoom = if (chrome.tabRow) 0.dp else MENU_TAB_ROW_HEIGHT
@@ -186,7 +186,7 @@ fun MainMenuScreen(
             // take two ([mainRowTakesTwoTaps]).
             val tapOpens = remember(rows) { { i: Int -> !mainRowTakesTwoTaps(rows.getOrNull(i)) } }
             CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
-                val topRoom = topIconsRoom(chrome.tabRow, topIcons.isNotEmpty())
+                val iconsRoom = mainMenuIconsRoom(topIcons.isNotEmpty())
                 // A Grid or Carousel body in the scaffold's slot (a Grid's game info is in its tile, a
                 // row's under its centre item), so it runs from the tab row down to the hint bar. The scaffold draws no list
                 // here, so its index is unused.
@@ -226,7 +226,7 @@ fun MainMenuScreen(
                         MenuStyle.MINIMAL -> HomeMinimalScreen(
                             rows, selection, homeView.strip, onSelect, onOpen, onLongPress, onHint,
                             minimalSelected, modifier = Modifier.weight(1f).zIndex(-1f),   // its band ends on the tab row's top
-                            leaving = minimalOpening != null, iconsRoom = topRoom.pad, iconsWidth = iconsWidth,
+                            leaving = minimalOpening != null, iconsRoom = iconsRoom, iconsWidth = iconsWidth,
                         )
                         MenuStyle.GRID -> slot { m ->
                             HomeScreen(
@@ -244,7 +244,7 @@ fun MainMenuScreen(
                     slot { m ->
                         KidsTileGrid(
                             kidTiles, selection(), { i -> onSelect(i); onOpen(i) }, onGridLayout,
-                            m.padding(top = topRoom.pad, bottom = topRoom.pad),   // as much room under as the icons' row takes over: centred
+                            m.padding(top = iconsRoom, bottom = iconsRoom),   // as much room under as the icons' row takes over: centred
                         )
                     }
                     return@CompositionLocalProvider
@@ -268,7 +268,7 @@ fun MainMenuScreen(
                                 NxTileGrid(
                                     tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                     onColumns = onGridLayout, tileInfo = tileInfo, layoutKey = layoutKey,
-                                    modifier = Modifier.padding(top = header?.height?.dp ?: topRoom.pad),
+                                    modifier = Modifier.padding(top = header?.height?.dp ?: iconsRoom),
                                     // Consoles' tiles show their logo alone ([GridTileKind.LOGO]).
                                     consoles = screen.category == MenuCategory.CONSOLES,
                                     topGap = screen.category != MenuCategory.TOOLS,   // nothing above Tools' tiles but the icons' row
@@ -305,7 +305,7 @@ fun MainMenuScreen(
                         val names = remember(rows) { minimalTabRows(rows) }
                         MinimalScreen(
                             names, selection, emptyList(), onSelect, onOpen, onLongPress, onHint, minimalSelected,
-                            Modifier.weight(1f).zIndex(-1f), top = topRoom.pad.value,
+                            Modifier.weight(1f).zIndex(-1f), top = iconsRoom.value,
                             hideHints = chrome.emptyBarRoom, toBoxBottom = true, layoutKey = layoutKey, leaving = minimalOpening != null, onSwipeSelect = onSwipeSelect,
                         )
                     }
@@ -347,7 +347,7 @@ fun MainMenuScreen(
         }
         // Recent and Search keep their icons at the top right corner. A List has the
         // tab row's eased band behind them; a Grid keeps their room clear
-        // ([topIconsRoom]) and a Carousel sits below them, so neither has a band dimming its first row's edge (Grid and
+        // ([mainMenuIconsRoom]) and a Carousel sits below them, so neither has a band dimming its first row's edge (Grid and
         // Carousel Home draw their own, under the stats header's strip).
         if (!chrome.tabRow) {
             NxTopIcons(
@@ -440,19 +440,11 @@ internal fun mainMenuCarouselShift(pageHeightPx: Int, bodyHeightPx: Int, density
 private val NoCaptionTitle: () -> String? = { null }
 private val NoCaptionInfo: () -> List<InfoLine> = { emptyList() }
 
-/** A page's top under a hidden title row: [pad] kept clear above its body, [titleRoom] its body takes from the row ([NxTileGrid]). */
-internal data class TopIconsRoom(val pad: Dp, val titleRoom: Dp)
-
 /**
- * A page's top (a main menu tab's Grid, any game list): under the title row ([tabRow]) nothing to keep; the row hidden,
- * the body takes its room, unless the page's icons (Recent, Search, …) sit there ([topIcons]), where it keeps the row's
- * room clear so its first row is never under them.
+ * The room a main menu page keeps clear at its top for its icons (Recent, Search, …) where they sit there
+ * ([topIcons]), so its first row is never under them; none without them.
  */
-internal fun topIconsRoom(tabRow: Boolean, topIcons: Boolean): TopIconsRoom = when {
-    tabRow -> TopIconsRoom(0.dp, 0.dp)
-    topIcons -> TopIconsRoom(MENU_TAB_ROW_HEIGHT, 0.dp)
-    else -> TopIconsRoom(0.dp, MENU_TAB_ROW_HEIGHT)
-}
+internal fun mainMenuIconsRoom(topIcons: Boolean): Dp = if (topIcons) MENU_TAB_ROW_HEIGHT else 0.dp
 
 /** What stands where the tab row is: null for the tab row (two tabs or more); a pushed tab's label; else (one tab) the app's name. */
 internal fun mainMenuTitle(screen: Screen.Systems): String? = when {

@@ -29,23 +29,17 @@ internal fun HomeMinimalScreen(
     val inset = nxPageInset()
     val shownStrip = strip?.takeIf { chrome.homeStats }   // Layouts → Home stats hides it
     val frame = HomeFrame(0f, 0f, portrait = portrait, textScale = LocalDensity.current.fontScale, titleHidden = false, stripScale = nxTextScale())
-    val stripLines = if (shownStrip?.most != null) 2 else 1
-    // With the tab row hidden the strip moves into its room as a header, as on the other Home styles.
-    val header = if (!chrome.tabRow && shownStrip != null) homeStatsHeader(frame.copy(titleHidden = true), stripLines) else null
-    val pageStrip = shownStrip?.takeIf { header == null }
-    val (capTop, inkH) = homeStripInk(frame, stripLines)
-    val inkTop = homeListStripInkTop(homeUnderlineAbove(frame), inkH, null)
+    val stripLines = if (strip?.most != null) 2 else 1
+    // With the tab row hidden the strip moves into its room as a header, as on the other Home styles; the header's
+    // room stays whether Home stats draws the strip or not, so the names never move.
+    val header = if (!chrome.tabRow && strip != null) homeStatsHeader(frame.copy(titleHidden = true), stripLines) else null
     val names = remember(rows) { homeListRows(rows) }
-    val top = when {
-        header != null -> header.height
-        pageStrip != null -> max(0f, inkTop + inkH + 4f)
-        else -> iconsRoom.value
-    }
+    val top = header?.height ?: iconsRoom.value
     MinimalScreen(
         names, selection, emptyList(), onSelect, onOpen, onLongPress, onHint, selected, modifier, top = top,
         anchorTop = if (header != null && iconsRoom.value > 0f && top > iconsRoom.value) iconsRoom.value else null,
         hideHints = chrome.emptyBarRoom, toBoxBottom = true, leaving = leaving,
     ) {
-        HomeStripOverlay(shownStrip, pageStrip, header, stripLines, inkTop, capTop, frame, inset, iconsWidth)
+        HomeStripOverlay(shownStrip, header?.takeIf { shownStrip != null }, frame, inset, iconsWidth)
     }
 }

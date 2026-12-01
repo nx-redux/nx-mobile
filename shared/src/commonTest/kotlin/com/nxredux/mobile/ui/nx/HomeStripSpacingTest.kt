@@ -49,13 +49,6 @@ class HomeStripSpacingTest {
         near(0.6f * 360f * 240f / 340f + ring, homeCarouselMaxH(360f))
     }
 
-    @Test fun listStripCentresBetweenTheUnderlineAndTheFirstPill() {
-        val top = homeListStripInkTop(above = 6f, inkH = 30f, firstPill = 70f)
-        near(top + 6f, 70f - (top + 30f))
-        near(12f - 6f, homeListStripInkTop(above = 6f, inkH = 30f, firstPill = null), "before the list reports, the least gap")
-        near(12f - 6f, homeListStripInkTop(above = 6f, inkH = 30f, firstPill = 20f), "never under the least gap")
-    }
-
     @Test fun stripInkSpansItsLines() {
         val f = HomeFrame(400f, 600f, portrait = true)
         val (capTop, one) = homeStripInk(f, 1)
