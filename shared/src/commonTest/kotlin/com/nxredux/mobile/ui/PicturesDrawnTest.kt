@@ -102,14 +102,14 @@ class PicturesDrawnTest {
         return (back + tiles).toSet()
     }
 
-    // The rule and the pages cannot drift: every tab and the game lists, in every style, with every art setting.
+    // The rule agrees with the pages' deciders ([drawn]): every tab and the game lists, in every style, with every art setting.
     @Test fun every_layout_is_said_to_draw_what_its_page_draws() {
         for (category in MenuCategory.entries) for (style in MenuStyle.entries) for (consoleArt in ConsoleArt.entries) for (listArt in GameListArt.entries) {
             assertEquals(drawn(category, style, consoleArt, listArt), layoutDraws(category, style, consoleArt, listArt), "$category $style $consoleArt $listArt")
         }
     }
 
-    // Minimal shows names alone on every tab and list: no picture of any kind, whatever the art settings say.
+    // Minimal shows names alone on every tab but Apps and on the game lists: no picture of any kind, whatever the art settings say.
     @Test fun minimal_draws_no_picture_anywhere() {
         for (category in MenuCategory.entries - MenuCategory.APPS) for (consoleArt in ConsoleArt.entries) for (listArt in GameListArt.entries) {
             assertEquals(emptySet(), layoutDraws(category, MenuStyle.MINIMAL, consoleArt, listArt), "$category $consoleArt $listArt")

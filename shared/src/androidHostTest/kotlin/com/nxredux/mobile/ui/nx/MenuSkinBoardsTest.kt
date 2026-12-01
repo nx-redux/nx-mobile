@@ -42,6 +42,14 @@ class MenuSkinBoardsTest {
         assertEquals(MenuSkinDevice.FLIP, menuSkinDevice(canHalfFold = true, foldInWindow = false, tabletWindow = false, 1080, 1290))  // split screen above the hinge
     }
 
+    // The line between the two is the stubby-phone ratio (1.8): a window as long as that, or longer, is a book's cover.
+    @Test
+    fun aWindowWithNoFoldTurnsFromFlipToBookAtTheStubbyRatio() {
+        assertEquals(MenuSkinDevice.FLIP, menuSkinDevice(canHalfFold = true, foldInWindow = false, tabletWindow = false, 1000, 1799))
+        assertEquals(MenuSkinDevice.BOOK, menuSkinDevice(canHalfFold = true, foldInWindow = false, tabletWindow = false, 1000, 1800))
+        assertEquals(MenuSkinDevice.BOOK, menuSkinDevice(canHalfFold = true, foldInWindow = false, tabletWindow = false, 1801, 1000))
+    }
+
     @Test
     fun aTabletWindowWithNoFoldIsABook() {
         assertEquals(MenuSkinDevice.BOOK, menuSkinDevice(canHalfFold = true, foldInWindow = false, tabletWindow = true, 1856, 1000))

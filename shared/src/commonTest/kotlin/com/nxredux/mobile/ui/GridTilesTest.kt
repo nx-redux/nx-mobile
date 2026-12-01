@@ -272,8 +272,8 @@ class GridTilesTest {
         assertEquals(emptyList(), gameInfoApart(emptyMap(), now, zelda.game, GameMeta.NONE))
     }
 
-    // A game list Grid: the stats and details in the header's line ([gameListHeaderLine]).
-    @Test fun aGridsInfoIsTheHeadersLine() {
+    // The header's line ([gameListHeaderLine]) for games with stats, details, both or neither.
+    @Test fun theHeadersLineFollowsWhatEachGameHas() {
         val statsOnly = listed("Kirby")
         val detailsOnly = listed("Zelda")
         val both = listed("Sonic")

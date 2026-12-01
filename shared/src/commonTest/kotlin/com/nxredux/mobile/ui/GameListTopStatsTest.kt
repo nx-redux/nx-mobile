@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 /** Where a game list shows the selected game's info: on a line under its title in List, Minimal and Grid. */
 class GameListTopStatsTest {
     @Test fun list_minimal_and_grid_show_it_under_the_title() {
-        assertTrue(gameListTopStats(MenuStyle.LIST, titleShown = true, extraInfo = true))   // hints shown or hidden
+        assertTrue(gameListTopStats(MenuStyle.LIST, titleShown = true, extraInfo = true))
         assertFalse(gameListTopStats(MenuStyle.LIST, titleShown = false, extraInfo = true))   // no title: the bar's row
         assertTrue(gameListTopStats(MenuStyle.MINIMAL, titleShown = true, extraInfo = true))
         assertTrue(gameListTopStats(MenuStyle.GRID, titleShown = true, extraInfo = true))
@@ -72,7 +72,7 @@ class GameListTopStatsTest {
     }
 
     // The kind picked has nothing for the game (no set, signed out, no stored details): the other kind, else the
-    // stand-in genre tag, so a game's line is never empty and the title never moves.
+    // stand-in genre tag, so a game's line is never empty.
     @Test fun a_kind_with_nothing_gives_way_to_the_other_then_the_game_tag() {
         assertEquals(listOf(genre, release), gameListHeaderLine(listOf(genre, release), achievements = true))
         assertEquals(listOf(count, goal), gameListHeaderLine(listOf(count, goal), achievements = false))
@@ -80,7 +80,7 @@ class GameListTopStatsTest {
             assertEquals(listOf(InfoLine(InfoKind.GENRE, NO_GENRE)), gameListHeaderLine(emptyList(), achievements))
     }
 
-    // One line under the title for every list, signed in or not: the header's height never follows the game.
+    // One line under the title: the header's height depends on the frame alone, never on the game.
     @Test fun the_header_is_the_title_and_one_line() {
         for (portrait in listOf(false, true)) for (font in listOf(0.85f, 1f, 1.3f, 2f)) {
             val f = HomeFrame(0f, 0f, portrait, textScale = font)
@@ -94,8 +94,7 @@ class GameListTopStatsTest {
     }
 
     // The title over the selected game's line: the block centred in the header, a game's line never empty; alone (no
-    // game selected: an empty list, a search with no match), on the icons' centre line, the header's height (so the
-    // list) the same either way.
+    // game selected: an empty list, a search with no match), on the icons' centre line.
     @Test fun a_title_alone_sits_on_the_icons_centre() {
         // Text scale 1: a 44 dp header, a 35.5 dp block (the title and one line) of 18 dp boxes.
         fun top(facts: List<InfoLine>, line: Boolean = true) = gameListTitleTop(facts, line, height = 44f, block = 35.5f, lineH = 18f, iconsH = 44f)
@@ -108,7 +107,7 @@ class GameListTopStatsTest {
     }
 
     // The line turned off by a setting (Extra info off, two screens): the title stays where default settings put it,
-    // the block's top, game selected or not, at every font scale.
+    // the block's top, game selected or not.
     @Test fun a_title_whose_line_is_off_stays_where_the_default_puts_it() {
         for (font in listOf(0.85f, 1f, 1.3f, 2f)) {
             val f = com.nxredux.mobile.ui.nx.HomeFrame(0f, 0f, false, textScale = font)

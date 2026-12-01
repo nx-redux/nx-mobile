@@ -6,11 +6,9 @@ import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.allDrawableResources
 import com.nxredux.mobile.shared.res.background
-import com.nxredux.mobile.shared.res.onboarding_games_list
 import com.nxredux.mobile.shared.res.onboarding_tab_home_grid
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 
 class BundledPicturesTest {
@@ -22,9 +20,9 @@ class BundledPicturesTest {
 
     @Test
     fun twoPicturesNeverShareAKey() {
+        // Fails if the key comes from anything less unique than the resource's name (a file's base name, a hash).
         val keys = Res.allDrawableResources.values.map { bundledPictureKey(it) }
         assertEquals(keys.size, keys.toSet().size)
-        assertNotEquals(bundledPictureKey(Res.drawable.onboarding_games_list), bundledPictureKey(Res.drawable.onboarding_tab_home_grid))
     }
 
     @Test

@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 /**
  * The layout every List is built from (Home, the Games tab, Consoles, Tools, Collections, a console's own game list):
  * the title's room above ([titledListTop]) and the bottom row's room ([MENU_BOTTOM_ROW_ROOM]: the tab row's, or a game
- * list's bar row's) below, each laid out in whole px. Pins where its rows land.
+ * list's bar row's) below, each laid out in whole px. Pins where its rows land, in a model of that layout ([rows]).
  */
 class ListRowsAlignTest {
     /** A List's rows: the first row's top and the last whole row's bottom, px from the page's top, and the count. */
@@ -55,13 +55,13 @@ class ListRowsAlignTest {
     }
 
     // The 640×480 dp handheld at 2 px a dp, Large text: the first row at 124 px, ten whole rows, the last ending at 844 px.
-    @Test fun on_the_handheld_every_list_shows_ten_rows_from_124_px() {
+    @Test fun on_the_handheld_a_list_shows_ten_rows_from_124_px() {
         val f = frame(OptionTextSize.LARGE, portrait = false, font = 1f)
         assertEquals(Rows(124, 10, 844), rows(f, 960, 36f, 2f))
     }
 
-    // Home's stats header (two lines, the most it draws) fits inside the title's room, so Home's rows never sit lower
-    // than the others'; the game list header fills it exactly.
+    // Home's stats header (two lines, the most it draws) fits inside the title's room; the game list header fills it
+    // exactly.
     @Test fun the_headers_fit_the_titles_room() {
         for (size in OptionTextSize.entries) for (portrait in listOf(false, true)) for (font in listOf(0.85f, 1f, 1.3f, 2f)) {
             val f = frame(size, portrait, font)

@@ -554,7 +554,7 @@ internal fun nxLitness(lit: Boolean): () -> Float {
 }
 
 /** [nxLitness]'s state: the [start] it was first composed at, and its animation once [lit] has left it. */
-private class Litness(val start: Boolean) {
+internal class Litness(val start: Boolean) {
     var anim: Animatable<Float, AnimationVector1D>? = null
     val still: () -> Float = if (start) { { 1f } } else { { 0f } }
     val eased: () -> Float = { anim?.value ?: still() }

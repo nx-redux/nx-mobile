@@ -97,7 +97,7 @@ class LayoutsFixedTest {
     }
 
     // A Consoles or Collections Grid's header shows the selected one's name and count only with Page title on and on one
-    // screen (two: the top screen shows them); its room stays either way.
+    // screen (two: the top screen shows them).
     @Test fun a_grid_tabs_title_follows_page_title() {
         for (c in chromes()) for (dual in flags)
             assertEquals(c.listTitle && !dual, gridTabTitleShown(mainMenuBodyChrome(c), dual), "$c dual=$dual")
