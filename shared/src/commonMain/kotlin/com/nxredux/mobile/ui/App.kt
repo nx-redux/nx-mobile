@@ -853,8 +853,10 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             showTag = s.source == ListSource.Hidden || s.source is ListSource.Search || s.source == ListSource.AllGames,   // a search, and every game, mix consoles
             emptyText = if (s.source is ListSource.Search || s.source is ListSource.Filtered) "No results" else null,
             // A Grid and a horizontal Carousel both its stats and its details, each in its own place ([gameListInfo]); a
-            // Grid's header keeps the stats, its selected tile the details ([gridHeaderInfo], [gridTileInfo]).
+            // Grid's selected tile the details ([gridTileInfo]).
             info = { gameListInfo(style, orientation, listInfo, now, current()?.game, meta()) },
+            // The header's one line picks from both kinds, so Game info's choice falls back to the other kind.
+            headerInfo = { gameListHeaderLine(gameInfoApart(listInfo, now, current()?.game, meta()), achievements = !metaAlways) },
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, tileInfo = remember(s.entries, listInfo, now, metaAlways, extraInfo) { { i -> entryTileInfo(s.entries, listInfo, now, meta())(i) } }, layoutKey = s.source,
             artBox = artLayout.list.boxed,
             backdropArt = artLayout.backdrop,
@@ -864,7 +866,6 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             layoutGlyph = layoutChoices[layoutInUse].glyph.takeIf { icons.layout },
             // Layouts → Details panel Hide: no icon or hint (X and the game's menu still open it).
             onPanel = state::toggleRaPanel, panelOn = { panelIcon.value }, panelOpen = raPanel != null, panelDual = dual,
-            headerNext = gameListHeaderNext(signedIn, panelShown),
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
             jumpHint = s.isTab, tabRow = tabRow,
             onKidsLock = state::kidsParentPressed.takeIf { s.isTab && kidsOpen }, titleFor = titleFor,

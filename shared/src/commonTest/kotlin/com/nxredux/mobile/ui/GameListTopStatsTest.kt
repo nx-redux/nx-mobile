@@ -2,7 +2,12 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.achievements.RaProgress
 import com.nxredux.mobile.settings.MenuStyle
+import com.nxredux.mobile.ui.nx.HOME_GRID_HEADER_PAD
+import com.nxredux.mobile.ui.nx.HomeFrame
 import com.nxredux.mobile.ui.nx.LauncherChrome
+import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
+import com.nxredux.mobile.ui.nx.homeStripLineH
+import com.nxredux.mobile.ui.nx.homeStripPitch
 import kotlin.test.assertEquals
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -41,48 +46,60 @@ class GameListTopStatsTest {
         assertFalse(gameListPanelIcon(available = false, dual = false, set))
     }
 
-    // The header's third row is the list's: whatever game is highlighted (details or none, an Android game), the
-    // header keeps one height, so the list under it never moves.
-    @Test fun the_headers_third_row_is_decided_for_the_whole_list() {
-        assertTrue(gameListHeaderNext(signedIn = true, panelShown = true))
-        assertFalse(gameListHeaderNext(signedIn = false, panelShown = true))   // signed out: only some games have a panel
-        assertFalse(gameListHeaderNext(signedIn = true, panelShown = false))
+    private val time = InfoLine(InfoKind.TIME, "4 days ago, 17m 43s total")
+    private val count = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 47")
+    private val goal = InfoLine(InfoKind.NEXT, "Next: Mechanical Missiles")
+    private val genre = InfoLine(InfoKind.GENRE, "Shooter")
+    private val release = InfoLine(InfoKind.RELEASE, "1984 · Capcom")
+
+    // A played game: its play time alone, whatever Layouts → Game info says and whatever else it has.
+    @Test fun a_played_game_shows_its_play_time() {
+        for (achievements in listOf(true, false)) {
+            assertEquals(listOf(time), gameListHeaderLine(listOf(count, goal, time, genre, release), achievements))
+            assertEquals(listOf(time), gameListHeaderLine(listOf(time, genre, release), achievements))
+            assertEquals(listOf(time), gameListHeaderLine(listOf(count, time), achievements))
+            assertEquals(listOf(time), gameListHeaderLine(listOf(time), achievements))
+        }
     }
 
-    @Test fun the_next_goal_follows_its_count_and_the_play_time_goes_under() {
-        val time = InfoLine(InfoKind.TIME, "Today, 18s total")
-        val count = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 27")
-        val goal = InfoLine(InfoKind.NEXT, "Next: Midway")
-        val genre = InfoLine(InfoKind.GENRE, "Shooter")
-        val release = InfoLine(InfoKind.RELEASE, "1984 · Capcom")
-        assertEquals(listOf(count, goal) to listOf(time), gameListHeaderRows(listOf(count, goal, time), next = true))
-        assertEquals(listOf(count) to listOf(time), gameListHeaderRows(listOf(count, time), next = true))   // every achievement unlocked
-        assertEquals(listOf(count, goal) to emptyList(), gameListHeaderRows(listOf(count, goal), next = true))   // never played
-        // Without achievements to show: the facts, the release line under them.
-        assertEquals(listOf(time, genre) to listOf(release), gameListHeaderRows(listOf(time, genre, release), next = true))
-        // One row only: everything on it, in order.
-        assertEquals(listOf(count, goal, time) to emptyList(), gameListHeaderRows(listOf(count, goal, time), next = false))
-        assertEquals(emptyList<InfoLine>() to emptyList(), gameListHeaderRows(emptyList(), next = true))
+    // Never played: Game info picks the line, the count with its next goal or the genre with the release.
+    @Test fun an_unplayed_game_shows_what_game_info_picks() {
+        val all = listOf(count, goal, genre, release)
+        assertEquals(listOf(count, goal), gameListHeaderLine(all, achievements = true))
+        assertEquals(listOf(genre, release), gameListHeaderLine(all, achievements = false))
+        assertEquals(listOf(count), gameListHeaderLine(listOf(count, genre), achievements = true))   // every achievement unlocked
+        assertEquals(listOf(genre), gameListHeaderLine(listOf(count, genre), achievements = false))   // a genre, no release
     }
 
-    // The title over the selected game's lines: its block centred in the header; alone (no lines to draw), on the
+    // The kind picked has nothing for the game (no set, signed out, no stored details): the other kind, else nothing.
+    @Test fun a_kind_with_nothing_gives_way_to_the_other() {
+        assertEquals(listOf(genre, release), gameListHeaderLine(listOf(genre, release), achievements = true))
+        assertEquals(listOf(count, goal), gameListHeaderLine(listOf(count, goal), achievements = false))
+        for (achievements in listOf(true, false)) assertEquals(emptyList(), gameListHeaderLine(emptyList(), achievements))
+    }
+
+    // One line under the title for every list, signed in or not: the header's height never follows the game.
+    @Test fun the_header_is_the_title_and_one_line() {
+        for (portrait in listOf(false, true)) for (font in listOf(0.85f, 1f, 1.3f, 2f)) {
+            val f = HomeFrame(0f, 0f, portrait, textScale = font)
+            val block = homeStripPitch(f) + homeStripLineH(f)
+            assertEquals(block, gameListHeaderBlock(f), "portrait=$portrait font=$font")
+            assertEquals(maxOf(MENU_TAB_ROW_HEIGHT.value, block + 2 * HOME_GRID_HEADER_PAD), gameListHeaderHeight(f), "portrait=$portrait font=$font")
+        }
+        // Text scale 1: the icons' row, as tall as the tab row.
+        assertEquals(44f, gameListHeaderHeight(HomeFrame(0f, 0f, false)))
+        assertEquals(44f, gameListHeaderHeight(HomeFrame(0f, 0f, true)))
+    }
+
+    // The title over the selected game's line: the block centred in the header; alone (no line to draw), on the
     // icons' centre line, the header's height (so the list) the same either way.
     @Test fun a_title_alone_sits_on_the_icons_centre() {
-        val time = InfoLine(InfoKind.TIME, "2h")
-        val ownRow = listOf(InfoLine(InfoKind.NEXT, "Win"), InfoLine(InfoKind.RELEASE, "1998"))
-        // Text scale 1 without achievements: a 44 dp header, a 35 dp block (the title and one line) of 18 dp boxes.
-        fun one(facts: List<InfoLine>) = gameListTitleTop(facts, next = false, height = 44f, block = 35f, lineH = 18f, pitch = 17.5f, iconsH = 44f)
-        assertEquals(4.5f, one(listOf(time)))   // a first-row line
-        assertEquals(13f, one(emptyList()))   // no lines: the 18 dp box centred on the 44 dp icons
-        assertEquals(4.5f, one(ownRow))   // next off: the own-row kinds are drawn on the first row
-        // With achievements: a 61 dp header, the next goal's row kept under the first.
-        fun two(facts: List<InfoLine>, pitch: Float = 17.5f) = gameListTitleTop(facts, next = true, height = 61f, block = 53f, lineH = 18f, pitch = pitch, iconsH = 44f)
-        assertEquals(4f, two(listOf(time)))   // a first-row line
-        assertEquals(4f, two(listOf(time) + ownRow))
-        assertEquals(13f, two(emptyList()))   // no lines
-        assertEquals(13f, two(ownRow))   // only own-row lines: the first row is empty, the title alone (box 13–31, the row below from 39)
-        assertEquals(4f, two(ownRow, pitch = 8f))   // were the row below (from 20) to meet the lone title: a first-row line's top
+        // Text scale 1: a 44 dp header, a 35.5 dp block (the title and one line) of 18 dp boxes.
+        fun top(facts: List<InfoLine>) = gameListTitleTop(facts, height = 44f, block = 35.5f, lineH = 18f, iconsH = 44f)
+        assertEquals(4.25f, top(listOf(time)))
+        assertEquals(4.25f, top(listOf(genre, release)))
+        assertEquals(13f, top(emptyList()))   // no line: the 18 dp box centred on the 44 dp icons
         // A huge font: a box taller than the icons never goes above the block's top.
-        assertEquals(4f, gameListTitleTop(emptyList(), next = false, height = 150f, block = 142f, lineH = 54f, pitch = 50f, iconsH = 44f))
+        assertEquals(4f, gameListTitleTop(emptyList(), height = 150f, block = 142f, lineH = 54f, iconsH = 44f))
     }
 }

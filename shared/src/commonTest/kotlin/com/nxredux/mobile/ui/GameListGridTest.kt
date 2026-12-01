@@ -23,7 +23,7 @@ class GameListGridTest {
 
     /** A List's rows in a page [pagePx] tall over a bottom row taking [bottomPx], [density] px a dp. */
     private fun rows(f: HomeFrame, pagePx: Int, density: Float, pitch: Float, bottomPx: Int): Rows {
-        val headerPx = px(gameListHeaderHeight(f, next = true), density)
+        val headerPx = px(gameListHeaderHeight(f), density)
         val pitchPx = px(pitch, density)
         val startPx = px(pitch * HOME_LIST_GAP_ROWS, density)
         val visible = homeListViewport(pagePx - headerPx - bottomPx - startPx, 1000 * pitchPx, pitchPx) / pitchPx
@@ -56,12 +56,12 @@ class GameListGridTest {
             }
     }
 
-    // The Nova, 1280×960 px at 2 px a dp, Large text: rows 72 px apart, the first under the header at 158 px, ten of them.
+    // The Nova, 1280×960 px at 2 px a dp, Large text: rows 72 px apart, the first under the header at 124 px, ten of them.
     @Test fun on_the_nova_a_console_list_shows_ten_rows() {
         val f = frame(OptionTextSize.LARGE, portrait = false, fontScale = 1f)
         for (touch in listOf(false, true)) {
             val console = consoleList(f, 960, 2f, 36f, touch)
-            assertEquals(158, console.firstTopPx, "touch=$touch")
+            assertEquals(124, console.firstTopPx, "touch=$touch")
             assertEquals(10, console.visible, "touch=$touch")
             assertEquals(gamesTab(f, 960, 2f, 36f).visible, console.visible, "touch=$touch")
         }

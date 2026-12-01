@@ -180,11 +180,11 @@ internal fun HomePickCard(
 }
 
 /**
- * The room between List Home's stats [header] and its list, dp: down to the Games tab's info header's bottom with the
- * next goal's line kept ([gameListHeaderHeight]), so the rows land on that tab's rows and show as many.
+ * The room between List Home's stats [header] and its list, dp: down to the Games tab's info header's bottom
+ * ([gameListHeaderHeight]), so the rows land on that tab's rows and show as many.
  */
 internal fun homeListUnderHeader(f: HomeFrame, header: HomeStatsHeader): Float =
-    (gameListHeaderHeight(f, next = true) - header.height).coerceAtLeast(0f)
+    (gameListHeaderHeight(f) - header.height).coerceAtLeast(0f)
 
 /**
  * The room List Home keeps above its body: the stats header's ([header], the tab row hidden), none under the tab row, and

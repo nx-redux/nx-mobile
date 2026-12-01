@@ -221,7 +221,7 @@ internal fun gameInfoApart(gameInfo: Map<String, GameInfo>, now: Long, game: Gam
 
 /**
  * A game list's selected [game]'s info in [style] and [orientation]: where its stats and details have places of their
- * own (a Grid: the line under the title and the selected tile, [gridHeaderInfo]) both, whatever Layouts → Game info
+ * own (a Grid: the line under the title and the selected tile, [gridTileInfo]) both, whatever Layouts → Game info
  * says ([gameInfoApart]); elsewhere (including Carousel) as Game info says ([gameInfoFor]).
  */
 internal fun gameListInfo(style: MenuStyle, orientation: MenuOrientation, gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta): List<InfoLine> =

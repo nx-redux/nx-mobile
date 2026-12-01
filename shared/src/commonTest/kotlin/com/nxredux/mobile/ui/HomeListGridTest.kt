@@ -22,7 +22,7 @@ class HomeListGridTest {
         return header.height + homeListUnderHeader(f, header) + pitch * HOME_LIST_GAP_ROWS
     }
 
-    private fun gamesFirstRow(f: HomeFrame, pitch: Float): Float = gameListHeaderHeight(f, next = true) + pitch * HOME_LIST_GAP_ROWS
+    private fun gamesFirstRow(f: HomeFrame, pitch: Float): Float = gameListHeaderHeight(f) + pitch * HOME_LIST_GAP_ROWS
 
     @Test fun home_rows_start_where_the_games_tabs_do() {
         for (size in OptionTextSize.entries) for (portrait in listOf(false, true)) for (font in listOf(0.85f, 1f, 1.3f)) for (lines in 1..2) {
@@ -45,7 +45,7 @@ class HomeListGridTest {
         val home = homeListViewport(bodyPx - homeTop - (mainMenuListBottomRows(tabRow = true) * pitchPx).roundToInt(), 100 * pitchPx, pitchPx) / pitchPx
         val games = homeListViewport(bodyPx - gamesTop, 100 * pitchPx, pitchPx) / pitchPx
         assertEquals(games, home)
-        assertEquals(158, homeTop)
+        assertEquals(124, homeTop)
         assertEquals(10, home)
     }
 
