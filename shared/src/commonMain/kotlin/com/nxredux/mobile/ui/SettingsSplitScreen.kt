@@ -86,9 +86,9 @@ internal fun SettingsSplitScreen(state: AppState, s: Screen, selection: State<Li
  * focus, [current] is the highlighted word and the right side is its [preview]; on a page the right side is the [page]
  * and [current] drops to the open grey with a "›". [current] is read only by the word block ([WithCurrent]), so a
  * d-pad move on the root recomposes the words and the preview, not the stage. A tap on a word calls [onWordTap]. The
- * root's hints ([onHint] answers a tap on one) and a page's both sit at the foot of the right side, beside the word
- * block, which therefore rests at the foot whether a bar is drawn or not. [over] is drawn over the whole stage (a
- * dialog's scrim takes every tap).
+ * root's hints ([onHint] answers a tap on one) and a page's both sit at the foot of the right side; the word block
+ * keeps that row clear under it and sits on it, or rests at the foot with hints hidden ([settingsWordsBottom]).
+ * [over] is drawn over the whole stage (a dialog's scrim takes every tap).
  */
 @Composable
 internal fun SettingsStage(
@@ -110,7 +110,8 @@ internal fun SettingsStage(
                     // The word block keeps its gutter on the right even when the frame comes within 24 dp of it.
                     Box(Modifier.width(if (blockPage) maxOf(left, sectionRight + gutter) else left).fillMaxHeight()) {
                         // On a page it has the focus: the current word drops to the open grey, with its "›" ([openedLabel]).
-                        WithCurrent(current) { SettingsRootScreen(title, words, lines, it, onWordTap, rowsFocused = !root) }
+                        // An empty bar of its own keeps the hints' row clear under the words, so they sit on it.
+                        WithCurrent(current) { SettingsRootScreen(title, words, lines, it, onWordTap, rowsFocused = !root, hintBar = true, hints = emptyList()) }
                     }
                     Box(Modifier.padding(start = left).fillMaxSize()) {
                         // A page's own hint bar on the right: from its rows' text edge (the left column already keeps the
@@ -135,10 +136,8 @@ internal fun SettingsStage(
 }
 
 /**
- * A word block's own [hints] ([onHint] answers a tap on one) at the foot of the side beside it, as that side's page
- * draws its own: a bar across both sides would lay its ground over the last word, and a bar row under the words would
- * lift them off the bottom line ([SETTINGS_WORDS_BOTTOM]). Its hints start on the side's rows' text edge and end on
- * the page inset, as a page's.
+ * A word block's own [hints] ([onHint] answers a tap on one) at the foot of the side beside it, in the row the block
+ * keeps clear under itself, as that side's page draws its own: from the side's rows' text edge to the page inset.
  */
 @Composable
 internal fun HintsBesideWords(hints: List<Hint>, onHint: (NxButton) -> Unit, modifier: Modifier = Modifier) =
@@ -153,8 +152,8 @@ private fun WithCurrent(current: () -> Int, content: @Composable (Int) -> Unit) 
 /**
  * The two-pane frame on a wide landscape window ([settingsSplit]): [left] in [SETTINGS_SPLIT_LEFT] of the width, a [SPLIT_DIVIDER]
  * divider at 8%, [right] in the rest, then [over] drawn over both panes (a dialog's scrim covers the whole window).
- * Both panes' hint bars keep their height, so their rows stay level when only the focused one shows hints; a word block
- * pane draws no bar, its hints beside it ([HintsBesideWords]), so its last word rests on the bottom line. Used by the
+ * Both panes' hint bars keep their height, so their rows stay level when only the focused one shows hints (a word
+ * block pane's empty bar keeps the row clear under its words, its hints beside it, [HintsBesideWords]). Used by the
  * column browsers (RetroAchievements, Game Tracker) and the in-game menu, which passes its
  * own [leftShare] and no [divider] (its list sits beside the game panel as one surface).
  */

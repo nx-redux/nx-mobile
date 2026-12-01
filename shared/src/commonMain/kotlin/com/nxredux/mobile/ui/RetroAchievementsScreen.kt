@@ -38,12 +38,13 @@ fun RetroAchievementsScreen(
             val cancellable = state is RaState.Syncing
             NxProgressBody(RA_TITLE, line, raProgressFraction(state), detail = raProgressDetail(state), hints = if (cancellable && focused) listOf(Hint(NxButton.B, "Cancel")) else emptyList(), onHint = onHint)
         } else {
-            // Without its hints (the split's left pane) no bar row either: the last word rests on the bottom line.
+            // Without its hints (the split's left pane) the empty bar still keeps the row, so the words sit on it there too.
             SettingsRootScreen(
                 RA_TITLE, raPageWords(state, download), emptyList(), selectedIndex,
                 // Unfocused is the split's left pane: its open row points at the page beside it, as Settings' section.
-                onTap = { onSelect(it); onOpen(it) }, rowsFocused = !focused, hintBar = focused && showHints, onHint = onHint,
+                onTap = { onSelect(it); onOpen(it) }, rowsFocused = !focused, hintBar = true, onHint = onHint,
                 headline = raHeadline(state), description = raDetails(state),
+                hints = if (focused && showHints) SETTINGS_ROOT_HINTS else emptyList(),
             )
         }
     }

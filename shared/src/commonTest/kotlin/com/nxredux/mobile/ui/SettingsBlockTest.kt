@@ -2,7 +2,9 @@ package com.nxredux.mobile.ui
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.NxSettingRow
+import com.nxredux.mobile.ui.nx.hintBarDrawn
 import com.nxredux.mobile.ui.nx.NxFooterKeep
 import com.nxredux.mobile.ui.nx.nxFooterKeep
 import com.nxredux.mobile.ui.nx.nxKeepRowPx
@@ -124,5 +126,24 @@ class SettingsBlockTest {
         assertEquals("Library", settingsBlockLine(null, "Library"))
         assertEquals("Settings", settingsBlockLine("Settings", null))
         assertEquals("", settingsBlockLine(null, ""))
+    }
+
+    // A word block sits on a drawn bar row (no inset) and rests 16 dp up without one; a skin takes the same rule.
+    @Test fun wordsOnTheBarRow() {
+        assertTrue(settingsWordsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = false))
+        assertEquals(0.dp, settingsWordsBottom(barRow = true))
+        assertEquals(16.dp, settingsWordsBottom(barRow = false))
+    }
+
+    // Button hints hidden, or a touch-only screen: no row, the words at the foot.
+    @Test fun wordsWithoutABarRow() {
+        assertFalse(settingsWordsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = true))
+        assertFalse(settingsWordsBarRow(hintBar = true, footer = FooterMode.BUTTONS, hidden = false))
+        assertFalse(settingsWordsBarRow(hintBar = false, footer = FooterMode.HINTS, hidden = false))
+    }
+
+    // A two-pane left block with no hints of its own (the other pane focused) still keeps the row: its empty bar is drawn.
+    @Test fun wordsKeepTheRowWithoutHints() {
+        assertEquals(hintBarDrawn(FooterMode.HINTS, hidden = false, always = false), settingsWordsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = false))
     }
 }

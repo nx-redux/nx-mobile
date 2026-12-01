@@ -46,10 +46,9 @@ under the Search keyboard; Home's Grid ending level with the Games Grid; the Tit
 - [ ] Settings pages and the tools with Button hints hidden (no bar, no row kept for it); Device Sync and the
   RetroAchievements download page then show no key cues: keep, or always show theirs?
 - [ ] Game list title: a long console name beside the place; the Minimal title lands before the place shows.
-- [ ] Settings' section words rest on the bottom line (16 dp up) with hints shown and hidden, the root's hints
-  beside them; under a pad skin; a short screen where the words scroll; the narrow form with its bar under the words.
-- [ ] RetroAchievements' words rest on the same line beside the profile (its hints at the profile's foot) and as the
-  dimmed left pane beside a level, with hints shown and hidden; the narrow page keeps its bar under the words.
+- [ ] Word blocks sit right on the hint bar's row (no gap) with hints shown and 16 dp up with them hidden: Settings and
+  Artwork wide and narrow, RetroAchievements beside the profile, as the dimmed pane beside a level and one pane, Cheats
+  & Patches, Device Sync (its message pages' last line on the row); under a pad skin; a short screen where they scroll.
 - [ ] Settings narrow form; the narrow Layouts group and Android games picker still fill their height.
 - [ ] Minimal: a cut title slides when selected, its tag still shown; no jump as the slide starts; its edges at the
   standard fade.

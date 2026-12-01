@@ -227,7 +227,7 @@ val LocalNxHintBarEnd = staticCompositionLocalOf<Dp?> { null }
  */
 val LocalNxHintBarHeight = staticCompositionLocalOf<Dp?> { MENU_TAB_ROW_HEIGHT }
 
-/** Hint bars below keep their height when empty ([NxHintBar]'s keepHeight): provided by the two-pane Settings only. */
+/** Hint bars below keep their height when empty ([NxHintBar]'s keepHeight): provided by the two-pane screens ([com.nxredux.mobile.ui.SplitPanes], Settings' stage). */
 val LocalNxHintBarKeepHeight = staticCompositionLocalOf { false }
 
 /**

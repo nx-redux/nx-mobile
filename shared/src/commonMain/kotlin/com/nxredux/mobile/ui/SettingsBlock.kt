@@ -150,9 +150,9 @@ val SETTINGS_BLOCK_BOTTOM = 32.dp
 internal fun settingsBlockBottom(): Dp = if (LocalInSkin.current) SETTINGS_BLOCK_BOTTOM / 2 else SETTINGS_BLOCK_BOTTOM
 
 /**
- * The section words' bottom inset: their last word rests on the line the main menu's tab words and a hint bar's words
- * sit on (the middle of a [com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT] row), not a rows block's deeper inset, so no
- * band of nothing is left under it.
+ * The section words' bottom inset with no hint bar row under them: their last word rests on the line the main menu's
+ * tab words and a hint bar's words sit on (the middle of a [com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT] row), not a
+ * rows block's deeper inset, so no band of nothing is left under it.
  */
 internal val SETTINGS_WORDS_BOTTOM = 16.dp
 
@@ -207,7 +207,8 @@ fun SettingsWordBlock(
             title, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = settingsSmallSize(),
             maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = SETTINGS_LABEL_GAP),
         )
-        if (headline != null || description.isNotEmpty()) SettingsWordHead(headline, description)
+        // Nothing under the head (a page that only says something): no gap left below its last line.
+        if (headline != null || description.isNotEmpty()) SettingsWordHead(headline, description, gap = words.isNotEmpty() || extra != null)
         extra?.invoke()
         // The current word kept in view where the page scrolls (a short screen), clear of the fade with the word past it
         // in view ([nxKeepRoom]); nothing to do where it all shows.
@@ -236,13 +237,13 @@ fun SettingsWordBlock(
 /**
  * A tool's head in its word block (RetroAchievements, Cheats & Patches): [headline] bold in ink at a setup page's title
  * size ([SETUP_TITLE_SIZE], up to two lines), then [description] one line each in the hint grey at a row description's
- * size, as a setup page's lines; [SETTINGS_HEAD_GAP] above the words.
+ * size, as a setup page's lines; [SETTINGS_HEAD_GAP] above the words ([gap]).
  */
 @Composable
-internal fun SettingsWordHead(headline: String?, description: List<String>) {
+internal fun SettingsWordHead(headline: String?, description: List<String>, gap: Boolean = true) {
     val colors = LocalNxColors.current
     val scale = nxTextScale()
-    Column(Modifier.padding(bottom = SETTINGS_HEAD_GAP)) {
+    Column(Modifier.padding(bottom = if (gap) SETTINGS_HEAD_GAP else 0.dp)) {
         if (!headline.isNullOrEmpty()) Text(
             headline, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Bold,
             fontSize = SETUP_TITLE_SIZE.pinned() * scale, lineHeight = SETUP_TITLE_SIZE.pinned() * scale * 1.15f, maxLines = 2,
