@@ -66,6 +66,7 @@ import com.nxredux.mobile.ui.nx.LocalNxTapOpens
 import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.inPadOrder
+import com.nxredux.mobile.ui.nx.NxPriorityHints
 import com.nxredux.mobile.ui.nx.MenuTabRow
 import com.nxredux.mobile.ui.nx.MenuTitleRow
 import com.nxredux.mobile.ui.nx.NX_TOP_BAND_REACH
@@ -386,23 +387,24 @@ fun MainMenuScreen(
  * ([nxPageInset]). It takes [MENU_BOTTOM_ROW_ROOM] from the page above ([bottomRowRoom]): the words stay put, every
  * layout's content ends that much nearer them. With Button hints on and buttons to press ([showHints]: the chrome in effect's, not
  * the body's), a few of [hints] at the row's right (the main menu has no bar): one upright, two sideways, and only as
- * many as the words leave room for. The main menu's own and the Games tab's ([GameListScreen]'s tabRow).
+ * many as the words leave room for. The main menu's own and the Games tab's ([GameListScreen]'s tabRow). The Games tab
+ * ([gamesTab]) offers its list's hints by priority instead ([gamesTabHintCandidates]): up to three, as many as fit.
  */
 @Composable
 internal fun MenuBottomRow(
     labels: List<String>, selected: Int, onTab: (Int) -> Unit, title: String?, onTabMenu: (() -> Unit)?, onHint: ((NxButton) -> Unit)?,
-    showHints: Boolean, modifier: Modifier = Modifier, hints: @Composable () -> List<Hint> = { emptyList() },
+    showHints: Boolean, modifier: Modifier = Modifier, gamesTab: Boolean = false, hints: @Composable () -> List<Hint> = { emptyList() },
 ) {
     val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
     Box(Modifier.bottomRowRoom(MENU_BOTTOM_ROW_ROOM).pageFixed().then(modifier)) {
         val barHints = if (!showHints) null else {
             val all = hints()
             val portrait = LocalPortrait.current
-            remember(all, portrait) { all.take(if (portrait) 1 else 2).inPadOrder() }
+            remember(all, portrait, gamesTab) { if (gamesTab) gamesTabHintCandidates(all) else all.take(if (portrait) 1 else 2).inPadOrder() }
         }
         if (title == null) MenuTabRow(
             labels, selected, onTab, onLongPress = onTabMenu, underline = false, labelSize = nxHintLabelSize(),   // a hint's size, as the game lists' bar in its place
-            hints = barHints?.let { h -> { room -> NxFittedHints(h, room, onHint) } },
+            hints = barHints?.let { h -> { room -> if (gamesTab) NxPriorityHints(h, room, onHint) else NxFittedHints(h, room, onHint) } },
         )
         else MenuTitleRow(title, modifier = longPress, textStart = nxPageInset().start)
     }

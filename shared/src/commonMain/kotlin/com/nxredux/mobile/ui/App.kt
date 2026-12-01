@@ -757,7 +757,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             gameListPanelIcon(gameListPanelIconAvailable(panelOffered(signedIn, hasDetails(path), dual, current()?.system?.android == true, info), panelShown), dual, info)
         }
     }
-    // The Games tab: the main menu's bottom row with the tab's hints at its right (as many as the main menu fits).
+    // The Games tab: the main menu's bottom row with the tab's hints at its right (by priority, as many as fit).
     val bar = s.tabBar
     val kidsOpen = state.kidsModeState.collectAsState().value is KidsMode.Open   // a Kids play window: the lock icon, as the menu's
     val labels = remember(bar?.categories) { bar?.categories.orEmpty().map { it.label.uppercase() } }   // the bottom tabs in capitals, as the menu's
@@ -766,7 +766,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val showBarHints = chrome.buttonHints && !chrome.noBar
     val tabRow: (@Composable (State<List<Hint>>) -> Unit)? = remember(bar, labels, showBarHints, state) {
         if (bar == null) null else { hints ->
-            MenuBottomRow(labels, bar.index, state::selectTab, tabBarTitle(bar), state::openTabMenu.takeIf { bar.hidden.isNotEmpty() }, state::onButton, showHints = showBarHints) { hints.value }
+            MenuBottomRow(labels, bar.index, state::selectTab, tabBarTitle(bar), state::openTabMenu.takeIf { bar.hidden.isNotEmpty() }, state::onButton, showHints = showBarHints, gamesTab = true) { hints.value }
         }
     }
     // A finger's swipe: List, Minimal, Grid and the vertical stacks scroll vertically, so a sideways swipe moves between the

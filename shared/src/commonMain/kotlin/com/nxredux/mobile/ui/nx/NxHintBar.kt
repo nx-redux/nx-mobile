@@ -363,6 +363,53 @@ internal fun NxFittedHints(hints: List<Hint>, room: Dp, onHint: ((NxButton) -> U
     }
 }
 
+/**
+ * How many of [widths] (px, most wanted first) fit [room] px with [gap] px between them: the first ones up to the one
+ * that would run past it, none when even the first does not fit.
+ */
+internal fun hintsThatFit(widths: List<Int>, gap: Int, room: Int): Int {
+    var end = 0
+    widths.forEachIndexed { i, w ->
+        end += w + if (i > 0) gap else 0
+        if (end > room) return i
+    }
+    return widths.size
+}
+
+/** The first [fit] of [hints] (most wanted first), in the bar's pad order. */
+internal fun prioritisedHints(hints: List<Hint>, fit: Int): List<Hint> = hints.take(fit.coerceAtLeast(0)).inPadOrder()
+
+/**
+ * [hints] (most wanted first) beside the main menu's tab words in [room]: as many as fit whole ([hintsThatFit]), the
+ * least wanted left out first, possibly all; those kept drawn in the bar's pad order ([prioritisedHints]), [HINT_GAP]
+ * apart. A tap sends its button to [onHint].
+ */
+@Composable
+internal fun NxPriorityHints(hints: List<Hint>, room: Dp, onHint: ((NxButton) -> Unit)?, modifier: Modifier = Modifier) {
+    if (hints.isEmpty()) return
+    val glyphs = LocalHintGlyphs.current
+    val glyphSize = HINT_GLYPH_SIZE * nxTextScale()
+    val labelSize = nxHintLabelSize()
+    Layout(
+        content = {
+            hints.forEach { hint ->
+                NxHintItem(hint, glyphs.glyphFor(hint.button), glyphSize, labelSize, if (onHint != null) Modifier.clickable { onHint(hint.button) } else Modifier)
+            }
+        },
+        modifier = modifier,
+    ) { measurables, c ->
+        val gap = HINT_GAP.roundToPx()
+        val all = measurables.map { it.measure(Constraints(maxHeight = c.maxHeight)) }
+        val shown = prioritisedHints(hints, hintsThatFit(all.map { it.width }, gap, room.roundToPx())).map { all[hints.indexOf(it)] }
+        val h = shown.maxOfOrNull { it.height } ?: 0
+        val w = shown.sumOf { it.width } + gap * (shown.size - 1).coerceAtLeast(0)
+        layout(w, h) {
+            var x = 0
+            shown.forEach { p -> p.place(x, (h - p.height) / 2); x += p.width + gap }
+        }
+    }
+}
+
 /** A hint's label size: [NxTextSizes.hint], scaled by Appearance → Text size; the main menu's tab words share it. */
 @Composable
 internal fun nxHintLabelSize(): TextUnit = NxTextSizes.hint.pinned() * nxTextScale()

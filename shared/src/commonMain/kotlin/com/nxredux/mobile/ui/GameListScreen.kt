@@ -101,6 +101,7 @@ import com.nxredux.mobile.ui.nx.MinimalSelected
 import com.nxredux.mobile.ui.nx.LocalNxHintBarHeight
 import com.nxredux.mobile.ui.nx.LocalNxHintBarStart
 import com.nxredux.mobile.ui.nx.MainListBody
+import com.nxredux.mobile.ui.nx.prioritisedHints
 import com.nxredux.mobile.ui.nx.pageFixed
 import androidx.compose.ui.layout.layout
 import com.nxredux.mobile.ui.nx.nxTextScale
@@ -205,6 +206,23 @@ internal fun gameListHints(
     // A resumes a game's save state. An unassigned game has no emulator yet: Options is the only action.
     if (canOpen) add(Hint(NxButton.A, if (resume) "Resume" else openLabel))
 }
+
+/** The Games tab's row hints by priority, of what its list offers ([gameListHints]): Options, Netplay, the panel, Jump. */
+private val GAMES_TAB_HINT_PRIORITY = listOf(NxButton.MENU, NxButton.Y, NxButton.X, NxButton.R2)
+
+/** The most hints the Games tab's row shows beside its tab words. */
+internal const val GAMES_TAB_MAX_HINTS = 3
+
+/**
+ * The hints the Games tab's row may show, most wanted first: of what its list [offered] ([gameListHints], so each shows
+ * on the console list's own conditions), Options, Netplay, the panel, then Jump, at most [GAMES_TAB_MAX_HINTS]. A opens
+ * by its own tap, so it is left to the list.
+ */
+internal fun gamesTabHintCandidates(offered: List<Hint>): List<Hint> =
+    GAMES_TAB_HINT_PRIORITY.mapNotNull { b -> offered.firstOrNull { it.button == b } }.take(GAMES_TAB_MAX_HINTS)
+
+/** The Games tab's row hints where [fit] of them fit beside the tab words: the first [fit] by priority, drawn in pad order. */
+internal fun gamesTabHints(offered: List<Hint>, fit: Int): List<Hint> = prioritisedHints(gamesTabHintCandidates(offered), fit)
 
 /**
  * Whether a List has no hint bar: Button hints hidden ([emptyBarRoom]), or a touch-only screen ([touch]). A game list

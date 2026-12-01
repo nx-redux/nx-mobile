@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.hintsThatFit
 import com.nxredux.mobile.ui.nx.launcherTopActions
 import com.nxredux.mobile.ui.nx.visibleBarHints
 import kotlin.test.Test
@@ -34,6 +35,31 @@ class GameListHintsTest {
         assertEquals(Hint(NxButton.R2, "Jump"), tab.first())
         assertEquals(hints(), tab.drop(1))
         assertEquals(listOf(Hint(NxButton.R2, "Jump")), hints(menuAvailable = false, achievements = false, netplay = false, canOpen = false, jump = true))
+    }
+
+    // The Games tab's row beside the tab words: the console list's own hints by priority (Options, Netplay, Details,
+    // Jump), at most three, the last of them dropped first when the room is short, drawn in the bar's pad order.
+    @Test fun theGamesTabShowsTheConsoleListsHintsByPriority() {
+        val options = Hint(NxButton.MENU, "Options"); val netplay = Hint(NxButton.Y, "Netplay")
+        val details = Hint(NxButton.X, "Details"); val jump = Hint(NxButton.R2, "Jump")
+        fun tab(achievements: Boolean = true, netplay: Boolean = true, fit: Int = 3) =
+            gamesTabHints(gameListHints(true, achievements, netplay, canOpen = true, resume = false, openLabel = "Open", jump = true, panelLabel = "Details"), fit)
+        assertEquals(listOf(options, netplay, details), tab())                       // all four offered: no Jump, no A
+        assertEquals(listOf(options, details, jump), tab(netplay = false))           // no netplay: Jump takes the slot
+        assertEquals(listOf(options, netplay, jump), tab(achievements = false))      // an Android game: no Details
+        assertEquals(listOf(options, netplay), tab(fit = 2))                         // room for two: Details goes
+        assertEquals(listOf(options), tab(fit = 1))
+        assertEquals(emptyList(), tab(fit = 0))                                      // room for none
+        assertEquals(listOf(options, netplay, details), tab(fit = 9))                // never more than three
+        assertEquals(listOf(jump), gamesTabHints(listOf(jump, Hint(NxButton.A, "Open")), 3))
+    }
+
+    @Test fun hintsFitFromTheFirstUntilOneRunsPastTheRoom() {
+        assertEquals(3, hintsThatFit(listOf(40, 50, 30), gap = 10, room = 140))
+        assertEquals(2, hintsThatFit(listOf(40, 50, 30), gap = 10, room = 139))
+        assertEquals(1, hintsThatFit(listOf(40, 50, 30), gap = 10, room = 40))
+        assertEquals(0, hintsThatFit(listOf(40, 50, 30), gap = 10, room = 39))     // not even the first
+        assertEquals(0, hintsThatFit(emptyList(), gap = 10, room = 100))
     }
 
     @Test fun theGamesTabsBottomRowIsTheMenusTitleWhenPushedOrAlone() {
