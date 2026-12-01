@@ -2,7 +2,6 @@ package com.nxredux.mobile.ui
 
 import androidx.compose.runtime.getValue
 import com.nxredux.mobile.ui.nx.nxPageInset
-import com.nxredux.mobile.ui.nx.ReleasePads
 import com.nxredux.mobile.ui.nx.NxFittedHints
 import com.nxredux.mobile.ui.nx.Hint
 import androidx.compose.runtime.derivedStateOf
@@ -136,8 +135,6 @@ fun MainMenuScreen(
     // (in effect, [LocalLauncherChrome]) shows or hides the bottom tabs; L1 / R1 switch tabs either way.
     val shown = LocalLauncherChrome.current
     val chrome = remember(shown) { mainMenuBodyChrome(shown) }
-    // A Consoles tab drawing no controller (Grid, Minimal, or Layouts → Consoles background not Controller) holds none.
-    if (screen.category == MenuCategory.CONSOLES && !(controllerArt && style != MenuStyle.GRID && style != MenuStyle.MINIMAL)) ReleasePads()
     // A Minimal tab's selected name as last laid out: where B's morph lands.
     val minimalSelected = remember { MinimalSelected() }
     CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS) {

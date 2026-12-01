@@ -1,0 +1,109 @@
+package com.nxredux.mobile.ui
+
+import com.nxredux.mobile.settings.ConsoleArt
+import com.nxredux.mobile.settings.GameListArt
+import com.nxredux.mobile.settings.MenuCategory
+import com.nxredux.mobile.settings.MenuStyle
+import com.nxredux.mobile.settings.MenuStyles
+
+/**
+ * A kind of picture a menu layout loads: decoded through the image loader, or an Android app's icon. The bundled marks,
+ * console logos and tool glyphs are not among them: the resource library keeps those whatever is drawn.
+ */
+internal enum class PictureKind {
+    /** The full-page picture behind a layout: a game's screenshot or abstract picture, a console's bg.png. */
+    BACKGROUND,
+    /** A game's box art (3D, 2D, wheel, mix) or the placeholder case's cover. */
+    BOX_ART,
+    /** A game's or a pinned tool's picture in a tile or card: its screenshot, resume frame or abstract picture. */
+    TILE_ART,
+    /** A console's controller. */
+    CONTROLLER,
+    /** An Android app's icon. */
+    APP_ICON,
+}
+
+/** What a game list draws behind its body. */
+internal enum class GameListBack { PLAIN, BACKDROP, LIST_ART }
+
+/** A game list's background in [style]: the Backdrop picture, the List's List art, else plain (the tiles carry the art; Minimal none). */
+internal fun gameListBack(style: MenuStyle): GameListBack = when (style) {
+    MenuStyle.BACKDROP -> GameListBack.BACKDROP
+    MenuStyle.LIST -> GameListBack.LIST_ART
+    MenuStyle.GRID, MenuStyle.CAROUSEL, MenuStyle.MINIMAL -> GameListBack.PLAIN
+}
+
+/** What a List's List art ([listArtShown]) can draw: a boxed kind falls back to the full-screen picture for a game without it. */
+private fun listArtKinds(art: GameListArt): Set<PictureKind> = when (art) {
+    GameListArt.SCREENSHOT -> setOf(PictureKind.BACKGROUND)
+    GameListArt.MIX, GameListArt.BOX3D, GameListArt.BOX2D, GameListArt.WHEEL -> setOf(PictureKind.BOX_ART, PictureKind.BACKGROUND)
+    GameListArt.NONE -> emptySet()
+}
+
+/** What a List or Carousel Consoles tab can draw by Layouts → Consoles background ([menuBackground], [gridTiles]). */
+private fun consoleArtKinds(art: ConsoleArt): Set<PictureKind> = when (art) {
+    ConsoleArt.CONTROLLER -> setOf(PictureKind.CONTROLLER)
+    ConsoleArt.BACKGROUND -> setOf(PictureKind.BACKGROUND)
+    ConsoleArt.NONE -> emptySet()
+}
+
+/**
+ * The kinds of picture [category]'s tab can draw in [style] ([MenuCategory.GAMES]: every game list, which share one
+ * layout), with Layouts → Consoles background [consoleArt] and List art [listArt]; empty for a layout of names and marks
+ * alone (Minimal everywhere, a List with its art off, a Grid of logos). A main menu tab is never Backdrop; its arm is the
+ * Carousel's body with a plain page, as the main menu draws it. Kids Mode's Apps tab draws its app tiles whatever the style.
+ */
+internal fun layoutDraws(category: MenuCategory, style: MenuStyle, consoleArt: ConsoleArt, listArt: GameListArt): Set<PictureKind> = when (category) {
+    MenuCategory.HOME -> when (style) {
+        MenuStyle.LIST -> listArtKinds(listArt)
+        MenuStyle.GRID, MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> setOf(PictureKind.TILE_ART, PictureKind.APP_ICON)
+        MenuStyle.MINIMAL -> emptySet()
+    }
+    MenuCategory.GAMES -> when (style) {
+        MenuStyle.LIST -> listArtKinds(listArt)
+        MenuStyle.GRID, MenuStyle.CAROUSEL -> setOf(PictureKind.TILE_ART)
+        MenuStyle.BACKDROP -> setOf(PictureKind.BACKGROUND, PictureKind.BOX_ART)
+        MenuStyle.MINIMAL -> emptySet()
+    }
+    MenuCategory.CONSOLES -> when (style) {
+        MenuStyle.LIST, MenuStyle.CAROUSEL -> consoleArtKinds(consoleArt)
+        MenuStyle.BACKDROP -> if (consoleArt == ConsoleArt.CONTROLLER) setOf(PictureKind.CONTROLLER) else emptySet()
+        MenuStyle.GRID, MenuStyle.MINIMAL -> emptySet()
+    }
+    MenuCategory.COLLECTIONS -> emptySet()
+    MenuCategory.TOOLS -> when (style) {
+        MenuStyle.GRID, MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> setOf(PictureKind.APP_ICON)
+        MenuStyle.LIST, MenuStyle.MINIMAL -> emptySet()
+    }
+    MenuCategory.APPS -> setOf(PictureKind.APP_ICON)
+}
+
+/** [layoutDraws] for every tab, each in its own style from [styles], the game lists in [gameListStyle]. */
+internal fun menuPictures(
+    styles: Map<MenuCategory, MenuStyle>, gameListStyle: MenuStyle, consoleArt: ConsoleArt, listArt: GameListArt,
+): Map<MenuCategory, Set<PictureKind>> = MenuCategory.entries.associateWith { c ->
+    layoutDraws(c, if (c == MenuCategory.GAMES) gameListStyle else MenuStyles.styleOf(styles, c), consoleArt, listArt)
+}
+
+/** What a change of layouts lets go of. */
+internal enum class PictureRelease {
+    NONE,
+    /** The controllers alone: the only kind whose pictures can be told apart in the cache. */
+    PADS,
+    /** Every picture holder: what is still on screen stays drawn by its painter. */
+    ALL,
+}
+
+/**
+ * What to release when the layouts go from drawing [before] to [after] ([menuPictures]): nothing while every tab still
+ * draws every kind it drew (the cache's own eviction is enough), the controllers when they are all a tab stopped
+ * drawing, else everything held.
+ */
+internal fun pictureRelease(before: Map<MenuCategory, Set<PictureKind>>, after: Map<MenuCategory, Set<PictureKind>>): PictureRelease {
+    val lost = before.flatMap { (category, kinds) -> kinds - after[category].orEmpty() }.toSet()
+    return when {
+        lost.isEmpty() -> PictureRelease.NONE
+        lost == setOf(PictureKind.CONTROLLER) -> PictureRelease.PADS
+        else -> PictureRelease.ALL
+    }
+}

@@ -96,7 +96,7 @@ internal fun <T : Any> padPrefetchOrder(pads: List<T?>, at: Int, reach: Int): Li
         .mapNotNull { pads.getOrNull(it) }.filter { it != own }.distinct()
 }
 
-/** The start of every pad decode's memory-cache key, so the pads can be dropped together ([ReleasePads]). */
+/** The start of every pad decode's memory-cache key, so the pads can be dropped together ([releasePads]). */
 private const val PAD_KEY = "nx.pad:"
 
 /** [pad] for a box [box] px at [share], keyed by its decode size so each box keeps the decode made for it. */
@@ -237,15 +237,10 @@ internal fun PrefetchPads(pads: List<ConsolePad?>, around: () -> Int, boxW: Dp, 
 }
 
 /**
- * Drops every pad decode from the image loader's memory cache once, when a Consoles tab shows a layout that draws no
- * controller, so pads decoded for the last layout are not kept for one that never shows them. A pad still on screen
- * keeps its picture.
+ * Drops every pad decode from [loader]'s memory cache, when the Consoles tab's layout stops drawing controllers, so pads
+ * decoded for the last layout are not kept for one that never shows them. A pad still on screen keeps its picture.
  */
-@Composable
-internal fun ReleasePads() {
-    val loader = SingletonImageLoader.get(LocalPlatformContext.current)
-    LaunchedEffect(loader) {
-        val cache = loader.memoryCache ?: return@LaunchedEffect
-        cache.keys.filter { it.key.startsWith(PAD_KEY) }.forEach { cache.remove(it) }
-    }
+internal fun releasePads(loader: ImageLoader) {
+    val cache = loader.memoryCache ?: return
+    cache.keys.filter { it.key.startsWith(PAD_KEY) }.forEach { cache.remove(it) }
 }

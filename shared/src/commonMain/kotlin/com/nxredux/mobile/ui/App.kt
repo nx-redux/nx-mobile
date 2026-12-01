@@ -15,6 +15,10 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.compose.AsyncImagePainter
 import coil3.compose.setSingletonImageLoaderFactory
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import androidx.compose.runtime.withFrameNanos
+import com.nxredux.mobile.ui.nx.releasePads
 import coil3.request.addLastModifiedToFileCacheKey
 import com.nxredux.mobile.kids.KidsMode
 import com.nxredux.mobile.update.AppRelease
@@ -194,6 +198,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
     val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
     val tabletWindow = remember(windowSize) { state.tabletWindow() }   // read again when the window changes (fold, unfold)
     LaunchedEffect(Unit) { state.loadOnce() }   // App may be composed again on the other display (the main menu there)
+    ReleaseUndrawnPictures(state)
     // Settings are plain properties: every Pad theme change republishes the screen, so re-read it when the screen changes.
     val padTheme = remember(screen) { state.settings.padTheme }
     val padVibration = remember(screen) { state.settings.padVibration }   // Controls → Pad vibration, likewise
@@ -295,6 +300,34 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
         // full height for the prompt's box; a phone's screen above the pad is too short for both.
         if (keyboard && menuPad) Box(Modifier.align(Alignment.BottomCenter)) {
             NxTheme(colors = look.colors) { MenuLocals(state, look, footerModeFor(controllerConnected, false), touchscreen, controllerConnected) { NxKeyboardBar(state) } }
+        }
+    }
+}
+
+/**
+ * Lets go of the pictures a layout no longer draws ([pictureRelease]) when the player switches a tab or the game lists to
+ * a layout, or Consoles background or List art to a value, that draws fewer kinds ([AppState.picturesDrawn]). Settings
+ * are plain properties, re-read on every screen (a pick republishes it) and List art change; moving between pages and
+ * tabs changes no setting, so it never releases. Once the switch has been drawn: the new layout's painters then hold
+ * what it shows, and a painter keeps drawing its picture whatever the cache drops. Its own scope, so a screen change
+ * recomposes this alone.
+ */
+@Composable
+private fun ReleaseUndrawnPictures(state: AppState) {
+    val screen by state.screen.collectAsState()
+    val art by state.artLayout.collectAsState()
+    val dual by state.dualMenu.collectAsState()
+    val drawn = remember(screen, art, dual) { state.picturesDrawn() }
+    val settled = remember { arrayOf(drawn) }   // what the last settled layouts drew; a switch undone before it settles releases nothing
+    val loader = SingletonImageLoader.get(LocalPlatformContext.current)
+    LaunchedEffect(drawn) {
+        val release = pictureRelease(settled[0], drawn)
+        if (release != PictureRelease.NONE) withFrameNanos { }
+        settled[0] = drawn
+        when (release) {
+            PictureRelease.NONE -> Unit
+            PictureRelease.PADS -> releasePads(loader)
+            PictureRelease.ALL -> PictureHolders.releaseAll()
         }
     }
 }
@@ -938,7 +971,8 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
         }
         is Screen.Games -> {
             // Grid and Carousel: plain black, as their tabs (the tiles carry the art). Minimal: the names alone, no art.
-            if (style == MenuStyle.GRID || style == MenuStyle.CAROUSEL || style == MenuStyle.MINIMAL) {
+            val back = gameListBack(style)
+            if (back == GameListBack.PLAIN) {
                 Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
                 return
             }
@@ -949,7 +983,7 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
             // List: Layouts → List art picks that picture, a boxed one on the right, or none ([listArtShown]).
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val portrait = maxHeight > maxWidth
-                if (style == MenuStyle.BACKDROP) {
+                if (back == GameListBack.BACKDROP) {
                     val url by remember(s, portrait, selection) {
                         derivedStateOf(structuralEqualityPolicy()) { s.entries.getOrNull(selection.value.index)?.let { gameBackground(it, portrait) } }
                     }

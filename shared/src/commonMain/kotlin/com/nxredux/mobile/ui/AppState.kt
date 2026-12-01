@@ -3991,6 +3991,12 @@ class AppState(
         return if (_dualMenu.value) MenuStyles.dualGameListLayout(s.gameListStyle, s.gameListOrientation) else s.gameListStyle to s.gameListOrientation
     }
 
+    /** The kinds of picture every tab and the game lists draw in their layouts as set now ([menuPictures]). */
+    internal fun picturesDrawn(): Map<MenuCategory, Set<PictureKind>> {
+        val s = deps.settings
+        return menuPictures(s.menuStyles, gameListLayout().first, s.consoleArt, s.gameListArt)
+    }
+
     /** Whether the game lists in [style] offer an orientation: not on two screens, where a Carousel only runs across. */
     private fun gameListTurns(style: MenuStyle): Boolean = MenuStyles.hasOrientation(style) && !_dualMenu.value
 
