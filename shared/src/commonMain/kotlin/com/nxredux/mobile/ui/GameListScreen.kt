@@ -147,6 +147,7 @@ fun GameListScreen(
     panelOpen: Boolean = false,    // the panel is open: its icon lit
     panelDual: Boolean = false,           // two screens: the panel holds the achievements alone, its X hint and icon named so ([panelLabel])
     headerInfo: (() -> List<InfoLine>)? = null,   // the selected game's one line under the title ([gameListHeaderLine])
+    captionLayoutInfo: (() -> List<InfoLine>)? = null,   // the selected game's lines a row's card is placed by ([captionLayoutInfo])
     minimalOpening: MinimalOpening? = null,   // Minimal: this list's selected row opening as a folder: the others fade
     jumpHint: Boolean = false,            // the Games tab: L2 Jump leads the hints
     // The Games tab: the main menu's bottom row in the hint bar's place, given the hints ([GameListFrame]'s tabRow).
@@ -184,7 +185,7 @@ fun GameListScreen(
             onSearch = onSearch, onLayout = onLayout, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
             onPanel = onPanel, panelOn = panelLatest, panelOpen = panelOpen, minimalOpening = minimalOpening,
             tabRow = tabRow, onKidsLock = onKidsLock, titleFor = titleFor, panelDual = panelDual, headerInfo = headerInfo,
-            placeOf = { placeLabel(index.value(), entries.size) },
+            captionLayoutInfo = captionLayoutInfo, placeOf = { placeLabel(index.value(), entries.size) },
         )
     }
 }
@@ -257,6 +258,7 @@ internal fun GameListFrame(
     placeOf: () -> String? = { null },   // the selected game's place in the list ([placeLabel]), after the title; read only where drawn
     panelDual: Boolean = false,   // two screens: the panel's icon is the trophy ([gameListTitleIcons])
     headerInfo: (() -> List<InfoLine>)? = null,   // the header's line under the title; null: [info] as it is
+    captionLayoutInfo: (() -> List<InfoLine>)? = null,   // a horizontal row's: the lines its card is placed by; null: [info]
 ) {
     // Layouts → Page title and Button hints, in effect ([LocalLauncherChrome]): hidden, the title's room and the hint
     // bar's stay, empty ([gameListBody]). The Games tab's as a console list's.
@@ -388,7 +390,7 @@ internal fun GameListFrame(
                             ) else NxCarousel(
                                 tiles, selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 captionTitle = captionTitle, captionInfo = info, captionBadge = captionBadge, modifier = m, layoutKey = layoutKey,
-                                gameList = true, gameDetails = place.captionDetails, drained = true,
+                                gameList = true, gameDetails = place.captionDetails, drained = true, captionLayoutInfo = captionLayoutInfo,
                             )
                         }
                     }
@@ -403,6 +405,7 @@ internal fun GameListFrame(
                             ) else NxBackdrop(
                                 games, emptyList(), selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 captionTitle = captionTitle, captionInfo = info, captionBadge = captionBadge, modifier = m, layoutKey = layoutKey,
+                                captionLayoutInfo = captionLayoutInfo,
                             )
                         }
                     }

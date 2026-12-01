@@ -626,4 +626,21 @@ class RowLayoutTest {
         val free = backdropRowPlace(BackdropSlot.BOX, true, 620f, 0f, 60f).g
         assertEquals(free, backdropRowPlace(BackdropSlot.BOX, true, 620f, 0f, 60f, bodyW = 10_000f).g)
     }
+
+    // A caption placed by other lines than it draws ([captionDrawLimit]): with the same lines (default settings) it
+    // keeps exactly the rows it keeps alone; with more, only those that fit the room under the card.
+    @Test fun aCaptionPlacedByItsOwnLinesKeepsItsRows() {
+        val rows = listOf(19f, 19f, 35f)
+        for (maxDrawn in listOf(1000f, 40f + 22f + 22f, 40f + 22f + 22f + 37f, 40f)) {
+            val alone = captionRowsWithin(40f, rows, 3f, maxDrawn)
+            val laid = captionDrawnHeight(40f, rows.take(alone), 3f)
+            for (room in listOf(Float.POSITIVE_INFINITY, 0f, laid, laid - 10f, 500f))
+                assertEquals(alone, captionRowsWithin(40f, rows, 3f, captionDrawLimit(maxDrawn, laid, room)), "maxDrawn=$maxDrawn room=$room")
+        }
+        // Placed by one row, three drawn: those that fit the room under the card, never past [maxDrawn].
+        val one = captionDrawnHeight(40f, rows.take(1), 3f)
+        assertEquals(2, captionRowsWithin(40f, rows, 3f, captionDrawLimit(1000f, one, 40f + 22f + 22f)))
+        assertEquals(1, captionRowsWithin(40f, rows, 3f, captionDrawLimit(1000f, one, 0f)))
+        assertEquals(2, captionRowsWithin(40f, rows, 3f, captionDrawLimit(40f + 22f + 22f, one, 1000f)))
+    }
 }

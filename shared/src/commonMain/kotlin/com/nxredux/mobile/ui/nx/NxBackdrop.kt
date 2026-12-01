@@ -450,6 +450,8 @@ fun NxBackdrop(
     layoutKey: Any? = null,
     titleRoom: Dp = 0.dp,
     centreShift: Dp = 0.dp,
+    // A game list's: the lines the selection is placed by ([RowCaption]'s layoutInfo); null, those drawn.
+    captionLayoutInfo: (() -> List<InfoLine>)? = null,
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
@@ -488,7 +490,8 @@ fun NxBackdrop(
         val pos = rememberRowPosition(selectedIndex, count, layoutKey, games, tiles)
 
         // A games row's boxes centred in the box, not the reserved block ([rowNeighbourTop],
-        // [rowSelectedTop]): a neighbour by itself, the selection with its shadow room, the gap and its caption as drawn,
+        // [rowSelectedTop]): a neighbour by itself, the selection with its shadow room, the gap and its caption as placed
+        // ([com.nxredux.mobile.ui.captionLayoutInfo]; else as drawn),
         // the caption's height gliding with the slide (a new screen snaps), each box between the two by its distance
         // ([rowItemTop], the scale's weight). The main menu's rows keep their place ([backdropPlacement]).
         val area = maxHeight.value
@@ -531,7 +534,8 @@ fun NxBackdrop(
         // The achievements with the next goal, then the time, under the name's one line.
         if (captioned) RowCaption(
             captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, spare, selTop, rowH + capGap, colors.accent,   // the name in the accent
-            captionBadge = captionBadge,
+            captionBadge = captionBadge, layoutInfo = captionLayoutInfo,
+            roomUnder = { laid -> area - CAPTION_SPARE_MARGIN - rowSelectedTop(area, rowH, capGap, laid) - rowH - capGap },
         )
     }
 }

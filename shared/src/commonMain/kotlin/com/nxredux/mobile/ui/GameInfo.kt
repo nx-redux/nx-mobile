@@ -170,6 +170,15 @@ internal fun launcherGameInfo(gameInfo: Map<String, GameInfo>, extraInfo: Boolea
 internal fun gameInfoFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, full: Boolean, meta: GameMeta = GameMeta.NONE): List<InfoLine> =
     game?.let { gameInfoLines(gameInfo[it.path], now, full, meta.byPath[it.path], meta.always, NO_GENRE.takeIf { meta.shown }) }.orEmpty()
 
+/**
+ * The lines a game list row places its selected card by ([com.nxredux.mobile.ui.nx.RowCaption]'s layoutInfo): [game]'s
+ * caption as default settings draw it (Extra info on, one screen, signed out: no achievements), from the unfiltered
+ * [gameInfo] and the [stored] facts; none for no game. The on/off settings change what the caption draws, never where
+ * the card sits; a game's own lines (a two-line name, a release year) still do.
+ */
+internal fun captionLayoutInfo(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, stored: Map<String, StoredGameInfo>): List<InfoLine> =
+    game?.let { gameInfoLines(gameInfo[it.path]?.copy(ra = null), now, full = true, stored[it.path], noGenre = NO_GENRE) }.orEmpty()
+
 /** [GameMeta] for the launcher menus: none while Layouts → Extra info hides the game info ([launcherGameInfo]). */
 internal fun launcherGameMeta(byPath: Map<String, StoredGameInfo>, always: Boolean, extraInfo: Boolean): GameMeta =
     if (extraInfo) GameMeta(byPath, always, shown = true) else GameMeta.NONE
