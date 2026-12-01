@@ -255,26 +255,29 @@ private fun BannerDetails(
         is BannerOverlay.Wheel -> o.url
         BannerOverlay.None -> null
     }
-    // The overlay's own pixel size, once loaded: it decides the box's or wheel's size.
+    // The overlay's pixel size as decoded, once loaded: its aspect decides the box's or wheel's size.
     var overlaySize by remember(overlayUrl) { mutableStateOf<Pair<Float, Float>?>(null) }
-    val overlay = overlayUrl?.let { url ->
-        // Its whole picture: its size is read before any room is given to it.
-        val request = remember(url, context) { ImageRequest.Builder(context).data(url).size(CoilSize.ORIGINAL).build() }
-        rememberAsyncImagePainter(
-            model = request,
-            onState = {
-                if (it is AsyncImagePainter.State.Success) {
-                    val s = it.painter.intrinsicSize
-                    if (s.isSpecified && s.width > 0f && s.height > 0f) overlaySize = s.width to s.height else onFailed(url)
-                }
-                if (it is AsyncImagePainter.State.Error) onFailed(url)
-            },
-        )
-    }
-    val shown = overlaySize?.takeIf { shotLoaded && overlay != null }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val w = maxWidth.value
         val bh = bannerHeight(w)
+        val room = bannerOverlayRoom(banner.overlay, w, bh)
+        val overlay = if (overlayUrl == null || room == null) null else {
+            // Decoded to fit its room ([bannerOverlayRoom]), its aspect kept: never larger than drawn, and that aspect
+            // sizes the box or wheel before either is placed.
+            val px = with(LocalDensity.current) { CoilSize(room.first.dp.roundToPx().coerceAtLeast(1), room.second.dp.roundToPx().coerceAtLeast(1)) }
+            val request = remember(overlayUrl, context, px) { ImageRequest.Builder(context).data(overlayUrl).size(px).build() }
+            rememberAsyncImagePainter(
+                model = request,
+                onState = {
+                    if (it is AsyncImagePainter.State.Success) {
+                        val s = it.painter.intrinsicSize
+                        if (s.isSpecified && s.width > 0f && s.height > 0f) overlaySize = s.width to s.height else onFailed(overlayUrl)
+                    }
+                    if (it is AsyncImagePainter.State.Error) onFailed(overlayUrl)
+                },
+            )
+        }
+        val shown = overlaySize?.takeIf { shotLoaded && overlay != null }
         val box = if (banner.overlay is BannerOverlay.Box) shown?.let { (iw, ih) -> bannerBoxSize(w, bh, iw, ih) } else null
         val wheel = if (banner.overlay is BannerOverlay.Wheel) shown?.let { (iw, ih) -> bannerWheelSize(w, bh, iw, ih) } else null
         Layout(

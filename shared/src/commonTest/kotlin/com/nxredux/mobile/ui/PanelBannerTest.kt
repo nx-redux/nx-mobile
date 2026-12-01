@@ -69,6 +69,31 @@ class PanelBannerTest {
         assertEquals(35f, sh, 0.001f)
     }
 
+    // The box or wheel is decoded no larger than the room it is fitted in, so a large picture is never decoded whole.
+    @Test
+    fun theOverlayIsRequestedAtItsRoom() {
+        val (bw, bh) = bannerOverlayRoom(BannerOverlay.Box("b"), 300f, 127.1f)!!
+        assertEquals(90f, bw, 0.001f)
+        assertEquals(127.1f * 0.72f, bh, 0.001f)
+        val (ww, wh) = bannerOverlayRoom(BannerOverlay.Wheel("w"), 300f, 100f)!!
+        assertEquals(126f, ww, 0.001f)
+        assertEquals(35f, wh, 0.001f)
+        assertNull(bannerOverlayRoom(BannerOverlay.None, 300f, 100f))
+    }
+
+    // A picture decoded to fit its room keeps its aspect, so the box and the wheel come out the size the full one gives.
+    @Test
+    fun aPictureDecodedToItsRoomKeepsItsSize() {
+        val (rw, rh) = bannerOverlayRoom(BannerOverlay.Box("b"), 300f, 127.1f)!!
+        for ((iw, ih) in listOf(3000f to 4000f, 4000f to 2000f, 100f to 1000f)) {
+            val s = minOf(rw / iw, rh / ih)
+            val full = bannerBoxSize(300f, 127.1f, iw, ih)
+            val decoded = bannerBoxSize(300f, 127.1f, iw * s, ih * s)
+            assertEquals(full.first, decoded.first, 0.01f)
+            assertEquals(full.second, decoded.second, 0.01f)
+        }
+    }
+
     @Test
     fun aBoxHangs30UnderTheBannerWithTheFactsBesideIt() {
         val p = detailsPlacement(bannerH = 100f, box = 50f to 72f, factsH = 20f, synopsisH = 200f)

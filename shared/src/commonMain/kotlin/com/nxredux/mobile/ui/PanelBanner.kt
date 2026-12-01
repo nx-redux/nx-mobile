@@ -50,13 +50,28 @@ private fun fitWithin(maxW: Float, maxH: Float, imageW: Float, imageH: Float): P
     return imageW * scale to imageH * scale
 }
 
+/**
+ * The room [overlay] is fitted in on a [bannerW] x [bannerH] banner (width to height): a box's 30% of its width by 72% of
+ * its height, a wheel's 42% by 35%; none without one. The picture is decoded to fit it, so never larger than drawn.
+ */
+internal fun bannerOverlayRoom(overlay: BannerOverlay, bannerW: Float, bannerH: Float): Pair<Float, Float>? = when (overlay) {
+    is BannerOverlay.Box -> bannerW * BOX_W_SHARE to bannerH * BOX_H_SHARE
+    is BannerOverlay.Wheel -> bannerW * WHEEL_W_SHARE to bannerH * WHEEL_H_SHARE
+    BannerOverlay.None -> null
+}
+
+private const val BOX_W_SHARE = 0.3f
+private const val BOX_H_SHARE = 0.72f
+private const val WHEEL_W_SHARE = 0.42f
+private const val WHEEL_H_SHARE = 0.35f
+
 /** A box on a [bannerW] x [bannerH] banner: 72% of its height at its own aspect, at most 30% of its width. */
 internal fun bannerBoxSize(bannerW: Float, bannerH: Float, imageW: Float, imageH: Float): Pair<Float, Float> =
-    fitWithin(bannerW * 0.3f, bannerH * 0.72f, imageW, imageH)
+    fitWithin(bannerW * BOX_W_SHARE, bannerH * BOX_H_SHARE, imageW, imageH)
 
 /** A wheel on a [bannerW] x [bannerH] banner: fitted within 42% of its width and 35% of its height. */
 internal fun bannerWheelSize(bannerW: Float, bannerH: Float, imageW: Float, imageH: Float): Pair<Float, Float> =
-    fitWithin(bannerW * 0.42f, bannerH * 0.35f, imageW, imageH)
+    fitWithin(bannerW * WHEEL_W_SHARE, bannerH * WHEEL_H_SHARE, imageW, imageH)
 
 /** How far a box or wheel sits in from the banner's left edge (and a wheel from its bottom edge). */
 internal const val BANNER_INSET = 12f
