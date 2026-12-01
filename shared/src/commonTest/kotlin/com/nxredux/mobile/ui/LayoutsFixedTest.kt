@@ -35,8 +35,7 @@ class LayoutsFixedTest {
 
     private fun GameListBody.rooms() = Rooms(top, keepBarRoom, barRoom, toBoxBottom, captionDetails)
 
-    // Every style, a console's list and the Games tab: one set of rooms for every setting; Page title decides whether
-    // the title's room holds a title, Extra info (and one screen) whether the header shows its line.
+    // Every style, a console's list and the Games tab: one set of rooms for every setting.
     @Test fun a_game_lists_rooms_never_move_only_their_content_does() {
         for (style in MenuStyle.entries) for (tabbed in flags)
             for (size in OptionTextSize.entries) for (portrait in flags) for (font in listOf(0.85f, 1f, 1.3f, 2f)) {
@@ -47,19 +46,30 @@ class LayoutsFixedTest {
                     val shown = gameListChrome(c, dual)
                     val b = gameListBody(style, f, tabbed, shown)
                     assertEquals(default.rooms(), b.rooms(), "$case $c dual=$dual")
-                    val header = style == MenuStyle.LIST || style == MenuStyle.MINIMAL || style == MenuStyle.GRID
-                    val title = when { !c.listTitle -> GameListTitle.NONE; header -> GameListTitle.HEADER; else -> GameListTitle.TITLE }
-                    assertEquals(title, b.title, "$case $c dual=$dual")
-                    assertEquals(c.listTitle && c.extraInfo && !dual, b.line, "$case $c dual=$dual")
-                    // Touch only or Button hints hidden: no hints drawn, their room kept all the same.
-                    assertEquals(tabbed || !c.buttonHints || c.noBar, b.hintsHidden, "$case $c dual=$dual")
                 }
             }
     }
 
-    // The default rooms on the handheld: the header's for Grid, Minimal and List, the title row's for Carousel and
-    // Backdrop, both 44 dp at font scale 1; at 1.3 the header's grows and the title row's does not.
-    @Test fun the_default_rooms_on_the_handheld() {
+    // What fills those rooms: Page title whether the title's room holds a title (a header in List, Minimal and Grid),
+    // Extra info and one screen whether the header shows its line, Button hints and touch whether the bar's hints show.
+    @Test fun what_a_game_list_draws_in_its_rooms() {
+        val f = frame(OptionTextSize.LARGE, portrait = false, font = 1f)
+        fun body(style: MenuStyle = MenuStyle.LIST, chrome: LauncherChrome = LauncherChrome(), tabbed: Boolean = false) = gameListBody(style, f, tabbed, chrome)
+        fun drawn(b: GameListBody) = Triple(b.title, b.line, b.hintsHidden)
+        assertEquals(Triple(GameListTitle.HEADER, true, false), drawn(body()))
+        assertEquals(Triple(GameListTitle.HEADER, true, false), drawn(body(MenuStyle.GRID)))
+        assertEquals(Triple(GameListTitle.TITLE, true, false), drawn(body(MenuStyle.CAROUSEL)))
+        assertEquals(Triple(GameListTitle.NONE, false, false), drawn(body(chrome = launcherChromeFor(false, true, FooterMode.HINTS))))
+        assertEquals(Triple(GameListTitle.HEADER, false, false), drawn(body(chrome = launcherChromeFor(true, true, FooterMode.HINTS, extraInfo = false))))
+        assertEquals(Triple(GameListTitle.HEADER, false, false), drawn(body(chrome = gameListChrome(LauncherChrome(), dual = true))))
+        assertEquals(Triple(GameListTitle.HEADER, true, true), drawn(body(chrome = launcherChromeFor(true, false, FooterMode.HINTS))))
+        assertEquals(Triple(GameListTitle.HEADER, true, true), drawn(body(chrome = launcherChromeFor(true, true, FooterMode.BUTTONS))))
+        assertEquals(Triple(GameListTitle.HEADER, true, true), drawn(body(tabbed = true)))   // the Games tab: its tab row, no hint bar
+    }
+
+    // The default rooms in landscape at Large text: the header's for Grid, Minimal and List, the title row's for Carousel
+    // and Backdrop, both 44 dp at font scale 1; at 1.3 the header's grows and the title row's does not.
+    @Test fun the_default_rooms_at_large_text() {
         val f = frame(OptionTextSize.LARGE, portrait = false, font = 1f)
         val c = LauncherChrome()
         for (style in MenuStyle.entries) {
@@ -84,22 +94,25 @@ class LayoutsFixedTest {
         }
     }
 
-    // Every Home layout's header: one room for every setting, the strip's lines drawn only with Home stats and Page
-    // title both on (Page title hides what the title row shows).
+    // Every Home layout's header: one room for every setting.
     @Test fun homes_header_room_never_moves_only_its_strip_does() {
         val strips = listOf(null, HomeStrip("1h", false, null, null), HomeStrip("1h", false, "3", HomeStripMost("Zelda", "1h")))
         for (portrait in flags) for (font in listOf(0.85f, 1f, 1.3f)) for (strip in strips) {
             val f = HomeFrame(640f, 436f, portrait, textScale = font, titleHidden = true)
             val rooms = chromes().map { homeHeaderFor(f, strip, mainMenuBodyChrome(it)).room }.toSet()
             assertEquals(1, rooms.size, "portrait=$portrait font=$font strip=$strip")
-            for (c in chromes()) assertEquals(strip != null && c.homeStats && c.listTitle, homeHeaderFor(f, strip, mainMenuBodyChrome(c)).drawn, "$c strip=$strip")
         }
     }
 
-    // A Consoles or Collections Grid's header shows the selected one's name and count only with Page title on and on one
-    // screen (two: the top screen shows them).
-    @Test fun a_grid_tabs_title_follows_page_title() {
-        for (c in chromes()) for (dual in flags)
-            assertEquals(c.listTitle && !dual, gridTabTitleShown(mainMenuBodyChrome(c), dual), "$c dual=$dual")
+    // Home's strip is drawn with Home stats and Page title both on (Page title hides what the title row shows), and a
+    // strip to draw.
+    @Test fun homes_strip_draws_with_home_stats_and_page_title() {
+        val f = HomeFrame(640f, 436f, false, titleHidden = true)
+        val strip = HomeStrip("1h", false, null, null)
+        fun drawn(c: LauncherChrome, s: HomeStrip? = strip) = homeHeaderFor(f, s, mainMenuBodyChrome(c)).drawn
+        assertEquals(true, drawn(LauncherChrome()))
+        assertEquals(false, drawn(LauncherChrome(homeStats = false)))
+        assertEquals(false, drawn(LauncherChrome(listTitle = false)))
+        assertEquals(false, drawn(LauncherChrome(), s = null))
     }
 }

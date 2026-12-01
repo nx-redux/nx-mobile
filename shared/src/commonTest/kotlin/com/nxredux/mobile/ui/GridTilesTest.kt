@@ -252,7 +252,7 @@ class GridTilesTest {
 
     // Layouts → Game info preferring achievements: for the game list header's line to fall back on ([gameInfoApart]),
     // the details stay beside the achievements; every other place keeps the setting.
-    @Test fun gameInfoDoesNotHideDetailsThatHaveTheirOwnPlace() {
+    @Test fun theHeadersFactsHoldBothKindsWhateverGameInfoPicks() {
         val zelda = listed("Zelda")
         val now = 10 * 86_400_000L
         val info = mapOf(zelda.game.path to GameInfo(now, null, RaProgress(3, 35, next = "Next one")))

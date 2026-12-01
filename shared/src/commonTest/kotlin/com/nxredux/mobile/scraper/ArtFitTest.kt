@@ -45,7 +45,7 @@ class ArtFitTest {
         assertEquals(600 to 700, ArtFit.size(600, 700, box3d))   // never grown
     }
 
-    @Test fun screenshotKeepsTheHandheldsWholeScreen() {
+    @Test fun screenshotKeepsA1280By960ScreenWhole() {
         assertEquals(1280 to 960, ArtFit.size(1280, 960, shot))
         assertEquals(1280 to 720, ArtFit.size(1920, 1080, shot))
         assertEquals(1280 to 720, ArtFit.size(1280, 720, shot))

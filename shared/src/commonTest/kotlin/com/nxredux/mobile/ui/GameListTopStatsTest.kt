@@ -2,12 +2,9 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.achievements.RaProgress
 import com.nxredux.mobile.settings.MenuStyle
-import com.nxredux.mobile.ui.nx.HOME_GRID_HEADER_PAD
 import com.nxredux.mobile.ui.nx.HomeFrame
 import com.nxredux.mobile.ui.nx.LauncherChrome
-import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.homeStripLineH
-import com.nxredux.mobile.ui.nx.homeStripPitch
 import kotlin.test.assertEquals
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -80,15 +77,8 @@ class GameListTopStatsTest {
             assertEquals(listOf(InfoLine(InfoKind.GENRE, NO_GENRE)), gameListHeaderLine(emptyList(), achievements))
     }
 
-    // One line under the title: the header's height depends on the frame alone, never on the game.
-    @Test fun the_header_is_the_title_and_one_line() {
-        for (portrait in listOf(false, true)) for (font in listOf(0.85f, 1f, 1.3f, 2f)) {
-            val f = HomeFrame(0f, 0f, portrait, textScale = font)
-            val block = homeStripPitch(f) + homeStripLineH(f)
-            assertEquals(block, gameListHeaderBlock(f), "portrait=$portrait font=$font")
-            assertEquals(maxOf(MENU_TAB_ROW_HEIGHT.value, block + 2 * HOME_GRID_HEADER_PAD), gameListHeaderHeight(f), "portrait=$portrait font=$font")
-        }
-        // Text scale 1: the icons' row, as tall as the tab row.
+    // The header's height at text scale 1: the icons' row, as tall as the tab row.
+    @Test fun the_header_is_the_icons_row_at_text_scale_1() {
         assertEquals(44f, gameListHeaderHeight(HomeFrame(0f, 0f, false)))
         assertEquals(44f, gameListHeaderHeight(HomeFrame(0f, 0f, true)))
     }

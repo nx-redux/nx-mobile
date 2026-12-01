@@ -43,9 +43,9 @@ class HomeExtraInfoBoardTest {
         }
     }
 
-    // The cover with no tab row at the top too (its 44 dp in the body) and 3 tools: with one, the top 279; without, 319 (the
-    // cap 279 + 40), so the pins and tools start where they did (339).
-    @Test fun foldCoverWithTheTabRowHiddenToo() {
+    // The cover with its top row's 44 dp in the body too ([HomeFrame.titleHidden]) and 3 tools: the strip in the board,
+    // the top 279; drawn elsewhere, 319 (the cap 279 + 40), so the pins and tools start where they did (339).
+    @Test fun foldCoverWithTheTopRowInTheBodyToo() {
         val f = cover.copy(h = 335f, titleHidden = true)
         val shown = homeBoard(f, 2, tools = 3, games = 4)
         val b = homeBoard(hide(f), 2, tools = 3, games = 4)

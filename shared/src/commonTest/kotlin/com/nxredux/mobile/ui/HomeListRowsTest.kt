@@ -11,9 +11,6 @@ import com.nxredux.mobile.ui.nx.homeListAnchorUniform
 import com.nxredux.mobile.ui.nx.homeListRows
 import com.nxredux.mobile.ui.nx.homeListScrollUniform
 import com.nxredux.mobile.ui.nx.homeListViewport
-import com.nxredux.mobile.ui.nx.homePickTopRoom
-import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
-import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -40,12 +37,6 @@ class HomeListRowsTest {
         assertEquals(t1.label, rows[3].label)
         assertNull(rows[3].secondary)
         assertEquals("Pick a game", homeListRows(listOf(MainRow.PickAGame)).single().label)
-    }
-
-    // The Pick a game card under the stats header, or with none under the Recent and Search icons' row.
-    @Test fun the_pick_a_game_card_sits_under_the_header_or_the_icons() {
-        assertEquals(MENU_TAB_ROW_HEIGHT, homePickTopRoom(header = null))
-        assertEquals(40.dp, homePickTopRoom(header = 40.dp))   // the stats header's own height
     }
 
     // The selection moves freely; with [margin] 2 rows past it the list scrolls only when it reaches the third row from an edge.

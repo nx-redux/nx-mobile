@@ -5,10 +5,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Home with Layouts → Page title hidden. The tab row's 44 dp goes to the body's top: the strip moves up into it and
- * the top section gains it: Continue grows, and a landscape face's row of tool tiles stays one row a gap under
- * Continue (the tiles keep the Tools page's size). A hidden hint bar keeps its room (it never reaches the frame), so only
- * the tab row is tested here.
+ * Home's board on a frame whose top row's 44 dp is in the body ([HomeFrame.titleHidden]), against one without: the
+ * strip moves up into it and the top section gains it: Continue grows, and a landscape face's row of tool tiles stays
+ * one row a gap under Continue (the tiles keep the Tools page's size). No setting changes the frame: the main menu
+ * always reports its body with the top row in it ([homeStatsHeader] then takes the header's room from it).
  */
 class HomeChromeBoardTest {
     private fun tiles(b: HomeBoard, k: HomeTopKind) = b.top.filter { it.kind == k }.map { it.rect }

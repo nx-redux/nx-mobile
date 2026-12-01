@@ -548,16 +548,23 @@ internal val NX_DRAIN_EDGE = 2.dp
 @Composable
 internal fun nxLitness(lit: Boolean): () -> Float {
     val held = remember { Litness(lit) }
-    val anim = held.anim ?: if (lit == held.start) return held.still else Animatable(if (held.start) 1f else 0f).also { held.anim = it }
+    val anim = held.animationFor(lit) ?: return held.still
     LaunchedEffect(anim, lit) { anim.animateTo(if (lit) 1f else 0f, tween(NX_DRAIN_MS, easing = EaseOut)) }
     return held.eased
 }
 
 /** [nxLitness]'s state: the [start] it was first composed at, and its animation once [lit] has left it. */
 internal class Litness(val start: Boolean) {
-    var anim: Animatable<Float, AnimationVector1D>? = null
+    private var anim: Animatable<Float, AnimationVector1D>? = null
     val still: () -> Float = if (start) { { 1f } } else { { 0f } }
     val eased: () -> Float = { anim?.value ?: still() }
+
+    /**
+     * The animation to ease [lit] with: none while [lit] has never left [start]; else one, made at [start]'s value the
+     * first time, and the same one after, so an ease turned back midway goes on from where it is.
+     */
+    fun animationFor(lit: Boolean): Animatable<Float, AnimationVector1D>? =
+        anim ?: if (lit == start) null else Animatable(if (start) 1f else 0f).also { anim = it }
 }
 
 /**
