@@ -82,6 +82,38 @@ class MenuColumnsTest {
         assertEquals(menuColumnRows(11, 2), menuColumnBreak(lopsided))
     }
 
+    @Test fun aColumnsHeightCountsItsNamesAndGaps() {
+        assertEquals(5f, menuColumnHeight(rows = 5, names = 0))
+        assertEquals(5.72f, menuColumnHeight(rows = 5, names = 1), 0.001f)   // the top name has no gap above it
+        assertEquals(6f + 3 * 0.72f + 2 * (8f / 28f), menuColumnHeight(rows = 6, names = 3), 0.001f)
+    }
+
+    @Test fun columnBreakPrefersABoundaryWhereBothColumnsFit() {
+        // Play (1) | Organise (2) | Set up (3) | This list (3): by rows 3/6 and 6/3 tie, and 6 (first column longer) would
+        // stack three names over six rows (8.73 rows tall, past the cap); 3 leaves 4.73 and 7.73, both within it.
+        val menu = items(
+            ContextKind.PLAY_FROM_START, ContextKind.PIN, ContextKind.HIDE,
+            ContextKind.GAME_SETTINGS, ContextKind.CHANGE_ART, ContextKind.EMULATOR,
+            ContextKind.REMOVE_RECENT, ContextKind.REMOVE_FROM_COLLECTION, ContextKind.REMOVE_RECENT,
+        )
+        assertEquals(3, menuColumnBreak(menu))
+    }
+
+    @Test fun columnBreakWithNoFittingBoundaryBalancesHeights() {
+        // Play (2) | Organise (2) | Set up (2) | This list (1) | Set up (3): no boundary fits both columns under the cap;
+        // 4 and 6 balance best (5.73 | 8.73 and 8.73 | 5.73), the tie keeping the first column the longer.
+        val menu = items(
+            ContextKind.PLAY_FROM_START, ContextKind.NETPLAY, ContextKind.PIN, ContextKind.HIDE,
+            ContextKind.GAME_SETTINGS, ContextKind.CHANGE_ART, ContextKind.REMOVE_RECENT,
+            ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_TOOLS,
+        )
+        assertEquals(6, menuColumnBreak(menu))
+    }
+
+    @Test fun columnBreakOfASingleGroupMenuIsTheHalfCut() {
+        assertEquals(menuColumnRows(12, 2), menuColumnBreak(items(*Array(12) { ContextKind.GAME_SETTINGS })))
+    }
+
     @Test fun unevenColumnsSixAndThree() {
         fun step(i: Int, b: NxButton) = menuStep(i, 9, 2, b, firstColumn = 6)
         assertEquals(6, step(0, NxButton.RIGHT))
