@@ -368,6 +368,7 @@ internal fun backdropPictureDelayMs(shown: String?, next: String?): Long =
  */
 @Composable
 fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier) {
+    val url = url.takeIf { pageInView() }   // a page out of view holds plain black; its picture fades in as the page comes
     val ground = LocalNxColors.current.background
     val dim = LocalNxColors.current.scrimBackdrop
     val shade = remember(ground) {
@@ -574,7 +575,7 @@ internal fun BoxArt(game: BackdropGame) {
     val colors = LocalNxColors.current
     var failed by remember(game) { mutableStateOf(emptySet<String>()) }
     when (val shown = backdropBoxShown(game, failed)) {
-        is BoxShown.Art3d -> {
+        is BoxShown.Art3d -> InView {
             val url = shown.url
             AsyncImage(
                 model = url, contentDescription = null, contentScale = ContentScale.Fit,
@@ -590,10 +591,12 @@ internal fun BoxArt(game: BackdropGame) {
             val (w, h) = placeholderBoxSize(maxWidth.value, maxHeight.value)
             BoxCover(shown.url, w, h, game.title) { failed = failed + shown.url }
         }
-        is BoxShown.Wheel -> AsyncImage(
-            model = shown.url, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
-            onState = { if (it is AsyncImagePainter.State.Error) failed = failed + shown.url },
-        )
+        is BoxShown.Wheel -> InView {
+            AsyncImage(
+                model = shown.url, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+                onState = { if (it is AsyncImagePainter.State.Error) failed = failed + shown.url },
+            )
+        }
         BoxShown.Placeholder -> BoxPlaceholder(game)
     }
 }
@@ -605,10 +608,12 @@ internal fun BoxArt(game: BackdropGame) {
 @Composable
 internal fun BoxCover(url: String, w: Float, h: Float, title: String?, onError: () -> Unit) {
     BoxCase(w, h) {
-        AsyncImage(
-            model = url, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-            onState = { if (it is AsyncImagePainter.State.Error) onError() },
-        )
+        InView {
+            AsyncImage(
+                model = url, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                onState = { if (it is AsyncImagePainter.State.Error) onError() },
+            )
+        }
     }
 }
 
@@ -706,7 +711,7 @@ internal fun BoxPlaceholder(game: BackdropGame) {
         val (w, h) = placeholderBoxSize(maxWidth.value, maxHeight.value)
         BoxCase(w, h) {
             if (cover != null) {
-                AsyncImage(model = cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                InView { AsyncImage(model = cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                 Box(Modifier.fillMaxSize().background(colors.background.copy(alpha = ABSTRACT_COVER_SHADE)))   // role: the shade over an abstract cover, so its title reads
             }
             Column(

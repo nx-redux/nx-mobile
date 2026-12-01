@@ -214,10 +214,12 @@ private fun TileContent(
         is GridTile.Tool -> if (tile.backgroundUrl != null) {
             val litness = nxLitness(lit)
             Box(Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.Center) {
-                AsyncImage(
-                    model = tile.backgroundUrl, contentDescription = null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().then(if (drained) Modifier.nxDrain(litness) else Modifier),
-                )
+                InView {
+                    AsyncImage(
+                        model = tile.backgroundUrl, contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().then(if (drained) Modifier.nxDrain(litness) else Modifier),
+                    )
+                }
                 ToolIcon(
                     tile.icon, tile.appId, colors.main,
                     Modifier.fillMaxSize(APP_ICON_SHARE).then(if (drained) Modifier.graphicsLayer { alpha = nxDimInk(litness()) } else Modifier),
@@ -317,7 +319,7 @@ private fun GameTile(
                     icon, contentDescription = null, contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(APP_ICON_SHARE).then(if (drained) Modifier.graphicsLayer { alpha = nxDimInk(litness()) } else Modifier),
                 )
-            } else {
+            } else InView {
                 val drain = if (drained) Modifier.nxDrain(litness) else Modifier
                 if (art?.fit == TileFit.HERO) AsyncImage(
                     model = url, contentDescription = null, contentScale = ContentScale.FillHeight, alignment = Alignment.CenterEnd,

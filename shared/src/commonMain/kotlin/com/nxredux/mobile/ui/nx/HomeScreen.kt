@@ -412,10 +412,12 @@ private fun HomeToolTile(tool: ToolRow, lit: Boolean, cardH: Float, modifier: Mo
     val nameColor = lerp(colors.listText.copy(alpha = DRAIN_NAME_ALPHA), colors.accent, litness())   // role: an unselected Grid tile's name
     val iconTint = lerp(colors.listText.copy(alpha = DRAIN_NAME_ALPHA), colors.listText, litness())   // role: an unselected Grid tile's name
     Box(modifier.homeCardFrame(colors)) {
-        AsyncImage(
-            model = url, contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().nxDrain(litness),
-        )
+        InView {
+            AsyncImage(
+                model = url, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().nxDrain(litness),
+            )
+        }
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(HOME_CAPTION_SHARE)
                 .homeCaptionFade(colors.background),
@@ -552,16 +554,18 @@ private fun ContinueCard(row: MainRow.Continue, lit: Boolean, info: List<InfoLin
         // No ring: the subtle edge, over everything, keeps the card's rounded shape off a dark picture's ground.
         BoxWithConstraints(Modifier.fillMaxSize().homeCardFrame(colors)) {
             if (picture != null) {
-                AsyncImage(
-                    model = model, contentDescription = null, contentScale = ContentScale.Crop,
-                    alignment = BiasAlignment(0f, PICTURE_BIAS),
-                    // Zoomed about its crop point so a black screen border falls outside the card (which clips it).
-                    modifier = Modifier.fillMaxSize().nxDrain(litness).graphicsLayer {
-                        scaleX = HOME_CONTINUE_ZOOM; scaleY = HOME_CONTINUE_ZOOM
-                        transformOrigin = TransformOrigin(HOME_CONTINUE_PIVOT_X, HOME_CONTINUE_PIVOT_Y)
-                    },
-                    onError = { failed.intValue++ },
-                )
+                InView {
+                    AsyncImage(
+                        model = model, contentDescription = null, contentScale = ContentScale.Crop,
+                        alignment = BiasAlignment(0f, PICTURE_BIAS),
+                        // Zoomed about its crop point so a black screen border falls outside the card (which clips it).
+                        modifier = Modifier.fillMaxSize().nxDrain(litness).graphicsLayer {
+                            scaleX = HOME_CONTINUE_ZOOM; scaleY = HOME_CONTINUE_ZOOM
+                            transformOrigin = TransformOrigin(HOME_CONTINUE_PIVOT_X, HOME_CONTINUE_PIVOT_Y)
+                        },
+                        onError = { failed.intValue++ },
+                    )
+                }
                 // The pinned games' caption fade, over the card's bottom 80%; the text sits on it at the bottom.
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(HOME_CAPTION_SHARE).homeCaptionFade(colors.background))
                 // The time sits under the name a step smaller, as on the pinned games' cards ([nxCardTitleSize] the
@@ -667,7 +671,7 @@ internal fun PickCard(lit: Boolean, portrait: Boolean, cardH: Float, modifier: M
     val litness = nxLitness(lit)
     Box(modifier) {
         Box(Modifier.fillMaxSize().homeCardFrame(colors), contentAlignment = Alignment.Center) {
-            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().nxDrain(litness))
+            InView { AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().nxDrain(litness)) }
             Image(
                 painterResource(homePickMark), contentDescription = null, contentScale = ContentScale.Fit,
                 colorFilter = ColorFilter.tint(colors.listText.copy(alpha = HOME_MARK_ALPHA)),   // role: the Pick card's watermark mark

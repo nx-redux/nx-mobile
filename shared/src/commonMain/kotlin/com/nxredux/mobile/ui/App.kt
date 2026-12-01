@@ -27,9 +27,12 @@ import com.nxredux.mobile.ui.nx.nxColorsFor
 import com.nxredux.mobile.ui.nx.abstractArtKeyer
 import androidx.compose.animation.AnimatedContent
 import com.nxredux.mobile.ui.nx.LocalPageSlide
+import com.nxredux.mobile.ui.nx.LocalPageView
+import com.nxredux.mobile.ui.nx.InView
 import com.nxredux.mobile.ui.nx.LocalTabSwipe
 import com.nxredux.mobile.ui.nx.PageSlide
 import com.nxredux.mobile.ui.nx.TabSwipe
+import com.nxredux.mobile.ui.nx.tabPageView
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.zIndex
 import androidx.compose.runtime.DisposableEffect
@@ -413,7 +416,8 @@ internal fun pagedTabs(s: Screen): Pair<List<MenuCategory>, Int>? = when (s) {
  * The main menu's tabs side by side: the tab showing ([screen]'s) and the ones either side of it, each tab's page its
  * own composition (keyed by its tab), so the page a swipe uncovers is already built before the drag starts and stays
  * when it commits. The pages shift together by [swipe]'s drag, the next tab's just right of the showing one and the
- * previous one's just left; a page beside is drawn only while it is in view and takes no taps. Its fixed parts
+ * previous one's just left; a page beside is drawn only while it is in view and takes no taps, and loads its pictures
+ * only from the moment a drag starts uncovering it ([LocalPageView]), so the tabs out of view hold none. Its fixed parts
  * ([pageFixed]) show only on the tab showing. A swipe settles its incoming page to rest first, then commits
  * ([TabSwipe.pending]) so no neighbour page is built mid-slide and the fixed chrome swaps cleanly at the end; L1 / R1
  * and tab taps cancel any settle and switch at once.
@@ -461,6 +465,11 @@ private fun TabPager(
         for (i in shown) key(tabs[i]) {
             val current = i == tab
             val isCurrent = rememberUpdatedState(current)
+            val count = rememberUpdatedState(n)
+            val page = rememberUpdatedState(i)
+            val showing = rememberUpdatedState(tab)
+            // Hidden until it shows or a drag uncovers it ([tabPageView]); a commit's leftover drag (from [lastTab]) uncovers nothing.
+            val view by remember(swipe) { derivedStateOf { tabPageView(count.value, showing.value, page.value, swipe.drag, lastTab[0]) } }
             // Where it sits: the showing page at 0, the next one a page right, the previous a page left (with two tabs,
             // the other is both: on the side the drag uncovers).
             val side = rememberUpdatedState(if (current) 0 else if (i == (tab + 1).mod(n)) 1 else -1)
@@ -475,7 +484,7 @@ private fun TabPager(
             // A page beside: as AppState would show that tab, on its remembered row.
             val beside = if (current) null else remember(screen, i) { state.tabPage(i) }
             val pageSelection = if (beside == null) selection else remember(beside) { mutableStateOf(beside.second) }
-            CompositionLocalProvider(LocalPageSlide provides slide) {
+            CompositionLocalProvider(LocalPageSlide provides slide, LocalPageView provides view) {
                 Box(
                     Modifier.fillMaxSize().zIndex(if (current) 1f else 0f)
                         .graphicsLayer { translationX = slide.shift(size.width) }
@@ -1005,12 +1014,14 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
             var failed by remember(shown.url) { mutableStateOf(false) }
             if (failed) { ListArtBackground(ListArtShown.Full(shown.fallback), width, portrait); return }
             Box(Modifier.fillMaxSize().background(LocalNxColors.current.background)) {
-                AsyncImage(
-                    model = shown.url, contentDescription = null, contentScale = ContentScale.Fit, alpha = 1f - LIST_ART_DIM,   // role: a List's game art dim, over black
-                    onState = { if (it is AsyncImagePainter.State.Error) failed = true },
-                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = nxPageInset().end)   // on the page's end inset
-                        .width(width * LIST_ART_WIDTH_SHARE).fillMaxHeight(LIST_ART_HEIGHT_SHARE),
-                )
+                InView {
+                    AsyncImage(
+                        model = shown.url, contentDescription = null, contentScale = ContentScale.Fit, alpha = 1f - LIST_ART_DIM,   // role: a List's game art dim, over black
+                        onState = { if (it is AsyncImagePainter.State.Error) failed = true },
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = nxPageInset().end)   // on the page's end inset
+                            .width(width * LIST_ART_WIDTH_SHARE).fillMaxHeight(LIST_ART_HEIGHT_SHARE),
+                    )
+                }
             }
         }
     }

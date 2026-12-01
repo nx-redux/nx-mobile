@@ -123,6 +123,10 @@ fun NxScreenBackground(
     onFailed: (() -> Unit)? = null,   // [url] would not load (the caller moves on to its next picture)
     onLoaded: (() -> Unit)? = null,   // [url] is drawn (a picture kept under it until then can go)
 ) {
+    // A page out of view ([pageInView]) loads nothing; its picture comes as the page does.
+    val inView = pageInView()
+    val url = url.takeIf { inView }
+    val request = request.takeIf { inView }
     val colors = LocalNxColors.current
     val context = LocalPlatformContext.current
     BoxWithConstraints(modifier) {

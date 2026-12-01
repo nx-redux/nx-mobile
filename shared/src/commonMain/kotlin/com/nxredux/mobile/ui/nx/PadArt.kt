@@ -101,16 +101,20 @@ private fun boxPx(w: Dp, h: Dp): Pair<Int, Int> = with(LocalDensity.current) { w
  * [pad]'s picture for a box [boxW] × [boxH] it is drawn Fit in, through the image loader: decoded off the main thread,
  * kept in its bounded memory cache and released with it. Empty until it lands, so it appears in place.
  * [settled]: the pad shows at full strength the moment it is first drawn (a tab's selected console); if it is not in
- * memory, this one picture is waited for, so it is there on its first frame. Read once, without observing it.
+ * memory, this one picture is waited for, so it is there on its first frame. Read once, without observing it. Nothing
+ * loads on a page out of view, and a page a drag is uncovering never waits: its pad lands while it slides in.
  */
 @Composable
 internal fun padPainter(pad: ConsolePad, boxW: Dp, boxH: Dp, settled: () -> Boolean = { false }): Painter {
     val context = LocalPlatformContext.current
     val loader = SingletonImageLoader.get(context)
     val box = boxPx(boxW, boxH)
-    val request = remember(pad, box, context, loader) {
-        padRequest(context, pad, box)?.also { r ->
-            if (Snapshot.withoutReadObservation(settled) && !loader.holds(r)) runBlocking(Dispatchers.Default) { loader.execute(r) }
+    val view = LocalPageView.current
+    val inView = view != PageView.HIDDEN
+    val request = remember(pad, box, context, loader, inView) {
+        if (!inView) null
+        else padRequest(context, pad, box)?.also { r ->
+            if (view == PageView.SHOWING && Snapshot.withoutReadObservation(settled) && !loader.holds(r)) runBlocking(Dispatchers.Default) { loader.execute(r) }
         }
     }
     return rememberAsyncImagePainter(request, loader, contentScale = ContentScale.Fit)
@@ -121,10 +125,12 @@ private fun ImageLoader.holds(r: ImageRequest): Boolean = r.memoryCacheKey?.let 
 /**
  * Decodes the pads within [PAD_PREFETCH_REACH] of the selection [around] into the image loader's memory cache, for a box
  * [boxW] × [boxH], so a step finds the next one ready; follows the selection, a step dropping what the last one had not
- * reached yet. Only these pads are ever decoded ahead: a console the list does not hold never is.
+ * reached yet. Only these pads are ever decoded ahead: a console the list does not hold never is, nor any for a page
+ * that is not the one showing.
  */
 @Composable
 internal fun PrefetchPads(pads: List<ConsolePad?>, around: () -> Int, boxW: Dp, boxH: Dp) {
+    if (LocalPageView.current != PageView.SHOWING) return
     val context = LocalPlatformContext.current
     val loader = SingletonImageLoader.get(context)
     val box = boxPx(boxW, boxH)
