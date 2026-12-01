@@ -30,8 +30,8 @@ data class LauncherChrome(
 
 /**
  * The chrome in effect: a setting hides its part while buttons exist to stand in for it ([FooterMode.HINTS]: a
- * controller, or the portrait pad). On a touch-only landscape screen ([FooterMode.BUTTONS]) a tap on a tab is the only
- * touch way to switch tabs, so the tab row stays; a game list's title follows the setting there too. Touch only there is
+ * controller, or the portrait pad). The main menu's tabs always show ([LauncherChrome.tabRow]): Page title hides a game
+ * list's title, Button hints the hints beside the tabs, never the tabs themselves. Touch only there is
  * no hint bar ([NxHintBar]) and Netplay always moves to the game's menu. AppState follows the same rule for the tab
  * row's focus. Recent and Search are always icons, at the top right of the main menu or a game list's title.
  * [extraInfo] (Extra info) and [homeStats] (Home stats)
@@ -43,7 +43,7 @@ fun launcherChromeFor(
 ): LauncherChrome {
     val touch = mode == FooterMode.BUTTONS
     return LauncherChrome(
-        tabRow = pageTitle || touch, listTitle = pageTitle, buttonHints = buttonHints, extraInfo = extraInfo,
+        tabRow = true, listTitle = pageTitle, buttonHints = buttonHints, extraInfo = extraInfo,
         netplayHint = buttonHints && netplayHint && !touch,   // touch: no bar, the game's menu leads with Netplay
         topIcons = touch || !buttonHints, noBar = touch, homeStats = homeStats,
     )

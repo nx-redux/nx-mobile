@@ -207,7 +207,6 @@ fun MainMenuScreen(
                         MenuStyle.LIST -> HomeListScreen(
                             rows, selection, homeView.strip, onSelect, onOpen, onLongPress, onHint,
                             Modifier.weight(1f), tabMenu = tabMenu, iconsWidth = iconsWidth,
-                            bottomRoom = mainMenuListBottomRoom(shown.tabRow),
                         )
                         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
                             val carousel = @Composable { m: Modifier ->
@@ -328,25 +327,21 @@ fun MainMenuScreen(
                             onSelect, onOpen, onLongPress, Modifier.weight(1f),
                             gapRows = listTop.gapRows,
                         )
-                        Spacer(Modifier.height(mainMenuListBottomRoom(shown.tabRow)))
                     }
                 }
             }
-            if (!shown.tabRow) SideEffect { tabRowPx.intValue = 0 }
             // The tabs at the bottom, in the hint bar's place: the selected word lit, no underline. A long press offers the
             // hidden tabs. One tab or a pushed tab: its title stands there instead.
-            if (shown.tabRow) {
-                val hasTopIcons = topIconsCoverHints(touchscreen, topIcons)
-                MenuBottomRow(
-                    labels, screen.tab, onTab, title, onTabMenu, onHint, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen),
-                    modifier = Modifier.onSizeChanged { tabRowPx.intValue = it.height },
-                ) {
-                    // Contextual actions for the highlighted row first; Recent and Search only without touchscreen top icons.
-                    val currentRow by remember(rows, selection) { derivedStateOf { rows.getOrNull(selection()) } }
-                    val netplayNow by remember(canNetplay) { derivedStateOf { canNetplay() } }
-                    remember(currentRow, screen.category, tabMenu, shown.netplayHint, netplayNow, canSearch, hasTopIcons) {
-                        mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons)
-                    }
+            val hasTopIcons = topIconsCoverHints(touchscreen, topIcons)
+            MenuBottomRow(
+                labels, screen.tab, onTab, title, onTabMenu, onHint, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen),
+                modifier = Modifier.onSizeChanged { tabRowPx.intValue = it.height },
+            ) {
+                // Contextual actions for the highlighted row first; Recent and Search only without touchscreen top icons.
+                val currentRow by remember(rows, selection) { derivedStateOf { rows.getOrNull(selection()) } }
+                val netplayNow by remember(canNetplay) { derivedStateOf { canNetplay() } }
+                remember(currentRow, screen.category, tabMenu, shown.netplayHint, netplayNow, canSearch, hasTopIcons) {
+                    mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons)
                 }
             }
         }
@@ -429,13 +424,6 @@ internal fun smoothFadeStops(ground: Color): Array<Pair<Float, Color>> = Array(S
 }
 
 private const val SMOOTH_FADE_STOPS = 20
-
-/**
- * The room a main menu List (Home's or another tab's) keeps under its body for the tab row: none while the row
- * ([tabRow]) stands there and takes its own; hidden, the row's room ([MENU_BOTTOM_ROW_ROOM]) stays empty, so the rows
- * never move with Page title.
- */
-internal fun mainMenuListBottomRoom(tabRow: Boolean): Dp = if (tabRow) 0.dp else MENU_BOTTOM_ROW_ROOM
 
 /**
  * How far a main menu Carousel's row moves down so it centres on its page ([pageHeightPx]) rather than its body

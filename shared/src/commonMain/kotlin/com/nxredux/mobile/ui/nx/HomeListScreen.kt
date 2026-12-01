@@ -60,7 +60,6 @@ internal fun HomeListScreen(
     rows: List<MainRow>, selection: () -> Int, strip: HomeStrip?,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onHint: ((NxButton) -> Unit)?,
     modifier: Modifier = Modifier, tabMenu: Boolean = false, iconsWidth: Float = HOME_HEADER_ICONS_ROOM,
-    bottomRoom: Dp = 0.dp,   // kept empty under the body ([com.nxredux.mobile.ui.mainMenuListBottomRoom])
 ) {
     val chrome = LocalLauncherChrome.current
     val portrait = LocalPortrait.current
@@ -92,7 +91,6 @@ internal fun HomeListScreen(
             val names = remember(rows) { homeListRows(rows) }
             // Every List's rows ([titledListTop]); the fade parts them from the strip.
             MainListBody(names, selection, rowsTop.top.dp, onSelect, onOpen, onLongPress, Modifier.weight(1f), gapRows = rowsTop.gapRows)
-            Spacer(Modifier.height(bottomRoom))
         }
         HomeStripOverlay(shownStrip, pageStrip = null, header, stripLines, inkTop = 0f, capTop = 0f, frame, inset, iconsWidth)
     }

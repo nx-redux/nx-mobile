@@ -426,9 +426,8 @@ internal fun GameListFrame(
                         }
                     }
                     // List: the rows fade where more scrolls in (no arrows), between a main menu List's gaps.
-                    // The Games tab's List with its tab row shown: a console list's rows, down to the tab row in the hint
-                    // bar's place.
-                    MenuStyle.LIST -> if (tabbed && chrome.tabRow) {
+                    // The Games tab's List: a console list's rows, down to the tab row in the hint bar's place.
+                    MenuStyle.LIST -> if (tabbed) {
                         val rows = remember(dataKey) { listRows() }
                         BoxWithConstraints(Modifier.weight(1f)) {
                             MainListBody(
@@ -441,14 +440,14 @@ internal fun GameListFrame(
                         val rows = remember(dataKey) { listRows() }
                         // The rows as the main menu's List draws them ([MainListBody]): the pill on the gutter, edge fades,
                         // the selection free until the second row from an edge. The bar's row keeps its room shown or hidden
-                        // (hints hidden, touch only, the Games tab with its tab row hidden), empty when hidden.
-                        val hideHints = tabbed || chrome.emptyBarRoom || touchOnly()
+                        // (hints hidden, touch only), empty when hidden.
+                        val hideHints = chrome.emptyBarRoom || touchOnly()
                         WithHints(barHints) { shownHints ->
                             NxScreenScaffold(
                                 rows = emptyList(), selectedIndex = 0, hints = shownHints,
                                 onSelect = onSelect, onOpen = onOpen, modifier = Modifier.weight(1f), onHint = onHint,
                                 hideHints = hideHints, keepBarRoom = true,
-                                barRoom = MENU_BOTTOM_ROW_ROOM,   // the tab row's room on the Games tab too, so the rows stay put
+                                barRoom = MENU_BOTTOM_ROW_ROOM,   // the main menu's bottom row's room, so the rows land where its Lists' do
                                 grid = { m ->
                                     BoxWithConstraints(m) {
                                         MainListBody(
@@ -462,8 +461,8 @@ internal fun GameListFrame(
                         }
                     }
                 }
-                // The Games tab: the main menu's bottom row where the hint bar would be (hidden as the main menu hides it).
-                if (tabRow != null && chrome.tabRow) tabRow(hints)
+                // The Games tab: the main menu's bottom row where the hint bar would be, its tabs always shown.
+                if (tabRow != null) tabRow(hints)
             }
             // Page title Off, the icons the title row would hold sit at the page's top right over the body
             // (the title room above the list is [MENU_TAB_ROW_HEIGHT] tall), ending on the page inset like the title row's.

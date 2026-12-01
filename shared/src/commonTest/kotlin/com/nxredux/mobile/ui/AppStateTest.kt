@@ -5175,8 +5175,8 @@ class AppStateTest {
         assertEquals(LauncherChrome(tabRow = true, listTitle = false, buttonHints = true, topIcons = true, noBar = true, netplayHint = false), state.launcherChrome())
         state.onConsoles()
         state.onButton(NxButton.UP); assertEquals(0, state.selection.value.index)   // a row's UP: stays
-        state.onFooterMode(FooterMode.HINTS)                             // a controller connects: the row hides
-        assertEquals(LauncherChrome(tabRow = false, listTitle = false, buttonHints = true), state.launcherChrome())
+        state.onFooterMode(FooterMode.HINTS)                             // a controller connects: the tabs stay, the hints beside them
+        assertEquals(LauncherChrome(tabRow = true, listTitle = false, buttonHints = true), state.launcherChrome())
         state.onButton(NxButton.UP); assertEquals(0, state.selection.value.index)
     }
 

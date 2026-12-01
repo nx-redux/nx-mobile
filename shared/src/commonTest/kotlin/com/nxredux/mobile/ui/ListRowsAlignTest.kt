@@ -26,21 +26,20 @@ class ListRowsAlignTest {
 
     private fun px(dp: Float, d: Float) = (dp * d).roundToInt()
 
-    /** The room under a List's body, dp: the main menu's tab row ([MenuBottomRow]'s own room) and its kept room, or a game list's bar row. */
-    private fun bottomRoom(mainMenu: Boolean, tabRow: Boolean): Float =
-        if (mainMenu) (if (tabRow) MENU_BOTTOM_ROW_ROOM.value else 0f) + mainMenuListBottomRoom(tabRow).value
-        else MENU_BOTTOM_ROW_ROOM.value
+    /** The room under a List's body, dp: the main menu's tab row ([MenuBottomRow]'s own room, always shown), or a game list's bar row. */
+    @Suppress("UNUSED_PARAMETER")
+    private fun bottomRoom(mainMenu: Boolean): Float = MENU_BOTTOM_ROW_ROOM.value
 
     /**
      * The rows on a page [pagePx] tall, rows [pitch] dp apart, [d] px a dp, as Compose lays the parts out: the title's
      * room, the bottom room and the gap inside the body ([com.nxredux.mobile.ui.nx.MainListBody]) each in whole px.
      */
-    private fun rows(f: HomeFrame, mainMenu: Boolean, tabRow: Boolean, pagePx: Int, pitch: Float, d: Float): Rows {
+    private fun rows(f: HomeFrame, mainMenu: Boolean, pagePx: Int, pitch: Float, d: Float): Rows {
         val t = titledListTop(f)
         val pitchPx = px(pitch, d)
         val room = px(t.room, d)
         val start = px(t.top + pitch * t.gapRows, d)
-        val band = pagePx - room - px(bottomRoom(mainMenu, tabRow), d) - start
+        val band = pagePx - room - px(bottomRoom(mainMenu), d) - start
         val count = homeListViewport(band, 1000 * pitchPx, pitchPx) / pitchPx
         return Rows(room + start, count, room + start + count * pitchPx)
     }
@@ -48,13 +47,7 @@ class ListRowsAlignTest {
     private fun frame(size: OptionTextSize, portrait: Boolean, font: Float) =
         HomeFrame(0f, 0f, portrait, textScale = font, stripScale = nxTextScale(size.ofListLabel))
 
-    // The main menu's List keeps the tab row's room empty while the row is hidden (Page title Off), none over the row.
-    @Test fun the_main_menus_list_keeps_the_tab_rows_room() {
-        assertEquals(0.dp, mainMenuListBottomRoom(tabRow = true))
-        assertEquals(MENU_BOTTOM_ROW_ROOM, mainMenuListBottomRoom(tabRow = false))
-    }
-
-    // The main menu's Lists with the tab row shown or hidden and a game list: the same rows, whole, none cut at the bottom.
+    // The main menu's Lists and a game list: the same rows, whole, none cut at the bottom.
     @Test fun every_list_lands_its_rows_in_one_place() {
         for (size in OptionTextSize.entries) for (portrait in listOf(false, true)) for (font in listOf(0.85f, 1f, 1.3f))
             for (d in listOf(1.5f, 2f, 2.625f, 2.75f, 3f)) for (pageDp in 300..1000 step 29) {
@@ -62,9 +55,8 @@ class ListRowsAlignTest {
                 val pitch = nxOptionsRowHeight(36.dp, size.ofListLabel).value
                 val pagePx = px(pageDp.toFloat(), d)
                 val case = "$size portrait=$portrait font=$font d=$d page=$pageDp"
-                val shown = rows(f, mainMenu = true, tabRow = true, pagePx, pitch, d)
-                assertEquals(shown, rows(f, mainMenu = true, tabRow = false, pagePx, pitch, d), "$case tab row hidden")
-                assertEquals(shown, rows(f, mainMenu = false, tabRow = false, pagePx, pitch, d), "$case game list")
+                val shown = rows(f, mainMenu = true, pagePx, pitch, d)
+                assertEquals(shown, rows(f, mainMenu = false, pagePx, pitch, d), "$case game list")
                 // Whole rows down to the bottom room: none left out that would fit.
                 assertTrue(pagePx - px(MENU_BOTTOM_ROW_ROOM.value, d) - shown.last < px(pitch, d), case)
             }
@@ -73,8 +65,8 @@ class ListRowsAlignTest {
     // The 640×480 dp handheld at 2 px a dp, Large text: the first row at 124 px, ten whole rows, the last ending at 844 px.
     @Test fun on_the_handheld_every_list_shows_ten_rows_from_124_px() {
         val f = frame(OptionTextSize.LARGE, portrait = false, font = 1f)
-        for (mainMenu in listOf(true, false)) for (tabRow in listOf(true, false))
-            assertEquals(Rows(124, 10, 844), rows(f, mainMenu, tabRow, 960, 36f, 2f), "mainMenu=$mainMenu tabRow=$tabRow")
+        for (mainMenu in listOf(true, false))
+            assertEquals(Rows(124, 10, 844), rows(f, mainMenu, 960, 36f, 2f), "mainMenu=$mainMenu")
     }
 
     // Home's stats header (two lines, the most it draws) fits inside the title's room, so Home's rows never sit lower
