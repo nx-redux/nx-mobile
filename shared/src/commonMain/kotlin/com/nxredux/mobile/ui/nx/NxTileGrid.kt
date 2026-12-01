@@ -176,7 +176,7 @@ internal fun gridCellWidthPx(column: Int, tilePx: Int, gapPx: Int, rowPx: Int): 
 private fun GridFollow(state: LazyListState, selection: State<() -> Int>, columns: Int, rows: Int, pitchPx: Int, viewport: Int, roomy: Boolean) {
     val selectedRow by remember(selection, columns) { derivedStateOf { selection.value() / columns } }
     val placed = remember(state) { BooleanArray(1) }
-    LaunchedEffect(selectedRow, rows, viewport, roomy) {
+    LaunchedEffect(selectedRow, rows, pitchPx, viewport, roomy) {
         val row = selectedRow
         if (row !in 0 until rows) return@LaunchedEffect
         snapshotFlow { state.layoutInfo }.first { it.totalItemsCount == rows && it.visibleItemsInfo.isNotEmpty() }

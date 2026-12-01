@@ -90,6 +90,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -1080,6 +1081,12 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
  */
 @Composable
 private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: List<ConsolePad?>? = null, selected: () -> Int = { 0 }) {
+    // Whatever the selected row draws (a console without a controller shows its logo), so the next console's pad is
+    // decoded before it is stepped onto.
+    if (pads != null) BoxWithConstraints(Modifier.fillMaxSize()) {
+        val box = listPadBox(maxWidth, maxHeight, LocalPortrait.current)
+        PrefetchPads(pads, selected, box.width, box.height, LIST_PAD_DECODE_SHARE)
+    }
     when (bg) {
         // List Consoles on Background: as a game list's List background (shifted right of centre, the diagonal fade).
         is MenuBackground.Picture -> NxScreenBackground(url = bg.url, fallback = null, fade = true, modifier = Modifier.fillMaxSize())
@@ -1106,12 +1113,10 @@ private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: L
             // at 35%; on the page layer, so only the screen's edges crop it and the tabs and hints sit over it.
             val portrait = LocalPortrait.current
             val p = bg.pad
-            val boxW = maxWidth * (if (portrait) 0.82f else 0.74f)   // the box below, for the decode size
-            val boxH = maxHeight * (if (portrait) 0.8f else 1f)
-            if (pads != null) PrefetchPads(pads, selected, boxW, boxH, LIST_PAD_DECODE_SHARE)
+            val box = listPadBox(maxWidth, maxHeight, portrait)   // the box below, for the decode size
             // A pad not decoded yet is drawn as nothing and appears in place; never the console before it.
             Image(
-                padPainter(p, boxW, boxH, LIST_PAD_DECODE_SHARE), contentDescription = null, contentScale = ContentScale.Fit,
+                padPainter(p, box.width, box.height, LIST_PAD_DECODE_SHARE), contentDescription = null, contentScale = ContentScale.Fit,
                 colorFilter = ColorFilter.colorMatrix(ColorMatrix(padColorMatrix(LIST_PAD_BRIGHTNESS * p.brightness, 1f))),
                 modifier = Modifier.align(Alignment.CenterEnd)
                     .offset(x = maxWidth * (if (portrait) 0.22f else 0.16f), y = maxHeight * (if (portrait) 0f else 0.02f))
@@ -1122,6 +1127,10 @@ private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: L
         MenuBackground.Plain -> Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
     }
 }
+
+/** A List console's controller box on a [maxW] × [maxH] page ([MenuBackground.Pad]), its decode size. */
+private fun listPadBox(maxW: Dp, maxH: Dp, portrait: Boolean): DpSize =
+    DpSize(maxW * (if (portrait) 0.82f else 0.74f), maxH * (if (portrait) 0.8f else 1f))
 
 /** The open context menu, its answers going to [state]. */
 @Composable
