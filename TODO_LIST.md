@@ -1,5 +1,31 @@
 # TODO list
 
+## Menu memory and layout rule: device checks owed
+
+Passed on the Nova (one screen, 2026-12-01/02): memory after browsing 240 MB -> 167 MB, 145 MB hidden behind another app
+(debug build); cold start about 1.15 s -> 0.85 s; List stepping smoother; the two-line game list header, the solid genre
+tag, the Grid tile with its name alone, the dimmer Backdrop and Consoles List controller, tabs and hints with Page title
+off. Passed on the Fold: unfold / rotate / refold with the pad skin, no hitch.
+
+- Memory under a running game, in three states: plain, Kids Mode locked, a scrape or Device Sync running (the release
+  5 s after the last menu screen stops); the same with the dual-screen attachment while an app holds one screen.
+- Home and straight back, then scroll a Grid: pictures refill, generated art is kept (cache/abstract), pads prefetch.
+- The layout rule, each setting toggled on every layout of every tab, a console's list and the Game Switcher, on a
+  handheld and a phone: Page title, Button hints, Extra info, Home stats; touch only versus a controller on a phone
+  (game lists keep the bar's row); two screens: Consoles vertical Carousel keeps its spacing, Games <-> Consoles in List
+  keep their rows.
+- Game list Carousel and horizontal Backdrop: Extra info off and two screens never move the selected card.
+- Game Switcher, List view: the header's one line, same as a console's list.
+- Fold: a List background larger than the screen through unfold and rotate (no blink); fold and unfold within the
+  first second after launch; Appearance -> Pad skin stepped through every pack (memory settles near one pack).
+- A flip phone, if lent: its three boards, about 35 MB of skin.
+- Android 8 / 9, if available: Continue cards with trimmed resume frames.
+- Grid on a long back-and-forth scroll is a little rougher than before with the 20 MB picture cache (accepted).
+- Settings -> Layouts and onboarding pictures still show the three-line header and the old Page title behaviour:
+  re-capture before the release.
+- New art is stored smaller (3D box 768, grid 512x768, hero 1440x480): a game with a hero and no save state in the
+  Game Switcher and on the Continue card; the Fold's List art boxes.
+
 ## Menu polish pass: device checks owed
 
 Passed on the Nova (one screen, 2026-12-01): the options menu's group names in one column (7 and 8 items) and two
