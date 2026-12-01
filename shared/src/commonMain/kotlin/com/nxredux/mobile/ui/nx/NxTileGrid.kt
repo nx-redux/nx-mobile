@@ -95,8 +95,8 @@ fun NxTileGrid(
         LaunchedEffect(layoutKey, tiles, columns, onColumns) { onColumns(columns) }   // again for a new reporter (the page now showing)
 
         val tapOpens = LocalNxTapOpens.current
-        // The cells and the scroll read the selection through these States, each in its own scope: a step recomposes the
-        // cell left and the cell reached (and the scroll when the row changes), not the grid and every row on screen.
+        // The cells and the scroll get the selection as this State and read it in their own scopes, so a step does not
+        // recompose the grid or its rows ([GridCell], [GridFollow]).
         val select = rememberUpdatedState(onSelect)
         val open = rememberUpdatedState(onOpen)
         val longPress = rememberUpdatedState(onLongPress)
@@ -175,9 +175,9 @@ private fun GridFollow(state: LazyListState, selection: State<() -> Int>, column
 }
 
 /**
- * One [NxTileGrid] cell, tile [i]. Lit while it is the selection, read through a derived state in this scope, so only a
- * cell whose litness flips recomposes on a step; its arguments stay the same instances across a step, so the rest skip
- * and their tap handlers keep running.
+ * One [NxTileGrid] cell, tile [i], lit while it is the selection. In composition the cell and its tile read only that
+ * derived lit state (the info rows too, which every game tile asks for), so a step recomposes the cell left and the
+ * cell reached; the others' arguments stay the same instances, so they skip and their tap handlers keep running.
  */
 @Composable
 private fun GridCell(
@@ -185,7 +185,8 @@ private fun GridCell(
     select: State<(Int) -> Unit>, open: State<(Int) -> Unit>, longPress: State<((Int) -> Unit)?>, hasLongPress: Boolean,
     tapOpens: (Int) -> Boolean, games: Boolean, portrait: Boolean, tileW: Float, tileH: Dp,
 ) {
-    val lit by remember(i, selection) { derivedStateOf { i == selection.value() } }
+    val litState = remember(i, selection) { derivedStateOf { i == selection.value() } }
+    val lit by litState
     Box(
         Modifier.size(tileW.dp, tileH).pointerInput(i, hasLongPress) {
             detectTapGestures(
@@ -198,7 +199,7 @@ private fun GridCell(
         // a faint edge ([MenuMarkCell]).
         if (tile is GridTile.Game) NxMenuTile(
             // Every tile's name, as Home's (dimmed unless selected); the stats only under the selected one.
-            tile, lit = lit, caption = true, info = remember(i) { { if (i == selection.value()) info.value(i) else emptyList() } },
+            tile, lit = lit, caption = true, info = remember(litState, info) { { if (litState.value) info.value(i) else emptyList() } },
             logoInset = 0f to 0f, portrait = portrait, modifier = Modifier.fillMaxSize(), titleSize = 14.sp * nxTextScale(),
             gameFade = games, statsSize = 14.sp * nxTextScale() * 0.8f, drained = true, captionAlways = true,
         )
