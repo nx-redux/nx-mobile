@@ -47,6 +47,7 @@
         android:label="@string/app_name"
         android:isGame="true"
         android:appCategory="game"
+        android:networkSecurityConfig="@xml/moonlight_network_security_config"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.NxMobile">

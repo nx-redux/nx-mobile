@@ -240,7 +240,7 @@ internal class SettingsController(
     }
 
     /** The Settings root's categories on this platform ([settingsCategories]); the two-pane left pane lists the same. */
-    internal fun settingsSections(): List<SettingsSection> = settingsCategories(secondScreen = host.secondConnected(), kids = kidsAvailable)
+    internal fun settingsSections(): List<SettingsSection> = settingsCategories(secondScreen = host.secondConnected(), kids = kidsAvailable, moonlight = deps.moonlight != null)
 
     fun showSettingsMenu() {
         val sections = settingsSections()   // sub-pages open from their section
@@ -440,6 +440,8 @@ internal class SettingsController(
             SettingsKind.RESET_DEFAULTS -> resetToDefaults(page.section)
             SettingsKind.BUTTON_LAYOUT_RESET -> content.resetButtonLayoutConsole()
             SettingsKind.CLEAR_DOWNLOAD_PLAY -> { deps.downloadPlayData?.clear(); refreshSettings() }
+            SettingsKind.MOONLIGHT_RESET_STREAMING -> { deps.moonlight?.settings?.resetStreaming(); refreshSettings() }
+            SettingsKind.MOONLIGHT_RESET_OSC -> { deps.moonlight?.settings?.resetOnScreenControls(); refreshSettings() }
             else -> Unit
         }
     }

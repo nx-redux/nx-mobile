@@ -25,11 +25,11 @@ fun settingsSplit(window: DpSize): Boolean =
 
 /**
  * The Settings categories: the sections the Settings root lists (sub-pages open from them). Second screen only while one
- * is connected; Kids Mode only where the platform has it ([kids]).
+ * is connected; Kids Mode only where the platform has it ([kids]); Moonlight only where it does ([moonlight]).
  */
-fun settingsCategories(secondScreen: Boolean = false, kids: Boolean = false): List<SettingsSection> {
+fun settingsCategories(secondScreen: Boolean = false, kids: Boolean = false, moonlight: Boolean = false): List<SettingsSection> {
     val shown = SettingsSection.entries.filter {
-        it.parent == null && it != SettingsSection.KIDS && (it != SettingsSection.SECOND_SCREEN || secondScreen)
+        it.parent == null && it != SettingsSection.KIDS && (it != SettingsSection.SECOND_SCREEN || secondScreen) && (it != SettingsSection.MOONLIGHT || moonlight)
     }
     if (!kids) return shown
     // Kids Mode just above System, where a parent looks for it.
@@ -69,7 +69,7 @@ fun followsButtonHints(screen: Screen): Boolean = when (screen) {
     is Screen.CheatDb, Screen.DeviceSync,
     Screen.RetroAchievements, is Screen.RaDownload, Screen.RaProfile, is Screen.RaConsoles, is Screen.RaGames, is Screen.RaGame,
     is Screen.RaAchievement, is Screen.RaSettings,
-    is Screen.GameTime, is Screen.GameTimeSessions,
+    is Screen.GameTime, is Screen.GameTimeSessions, is Screen.Moonlight,
     is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings, is Screen.ArtworkReset -> true
     is Screen.EmulatorOptions -> !gameSettingsModal(screen)
     else -> false

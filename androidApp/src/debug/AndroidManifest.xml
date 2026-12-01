@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only: the adb test hooks (NxTestReceiver, or NxTestActivity where broadcasts are dropped), exported so adb reaches them; and
-     cleartext to localhost, for testing the updater against a local feed (-PnxUpdateFeed). -->
+<!-- Debug builds only: the adb test hooks (NxTestReceiver, or NxTestActivity where broadcasts are dropped), exported so adb reaches them.
+     Cleartext to localhost, for testing the updater against a local feed (-PnxUpdateFeed), is covered by the main manifest's network
+     security config (Moonlight talks plain HTTP to a PC on the network, so cleartext is allowed app-wide). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:networkSecurityConfig="@xml/network_security_config">
+    <application>
         <receiver
             android:name="com.nxredux.mobile.test.NxTestReceiver"
             android:exported="true" />

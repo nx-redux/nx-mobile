@@ -489,6 +489,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 saveTransfer = saveTransfer,
                 biosIntake = biosIntake,
                 deviceSync = DeviceSyncs.get(this),
+                moonlight = com.nxredux.mobile.moonlight.MoonlightService.get(this),
                 updater = AppUpdates.get(this),
                 chdSectors = LibchdrSectors(contentResolver),
                 allFilesAccess = allFiles,

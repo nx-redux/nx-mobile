@@ -294,6 +294,8 @@ class AppDeps(
     val log: (String) -> Unit = {},
     /** Settings → Emulation → GPU driver and the consoles' GPU driver rows; null: a platform without custom drivers (no row). */
     val gpuDrivers: GpuDriverStore? = null,
+    /** Tools → Moonlight and Settings → Moonlight: the PCs this device streams from and Moonlight's settings; null: a platform without them (no tool, no section). */
+    val moonlight: com.nxredux.mobile.moonlight.MoonlightController? = null,
 )
 
 /**
@@ -1140,6 +1142,7 @@ class AppState(
         kidsUi.kidsCloseUnlock()   // the unlock PIN or sheet never waits behind another app for the kid to come back to
         if ((_screen.value as? Screen.Settings)?.section == SettingsSection.SHORTCUTS) { controlBindings.closeShortcuts(); settingsUi.refreshSettings() }
         scope.launch { libraryIndex.flushArt() }
+        moonlightScreens?.onBackground()   // no discovery or polling behind another app (a stream starting)
     }
 
     /**
@@ -3056,6 +3059,7 @@ class AppState(
         kidsUi.kidsReturned()   // back from Usage access or Alarms & reminders: a setup step moves on once granted
         kidsUi.kidsHomeCheck()  // back from setup's home question: on once home
         val switcherBack = switcher.onForeground()
+        moonlightScreens?.onForeground()   // back over a Moonlight page: polling again
         checkArt(reuse = true)   // art deleted or added while away (only changed art folders are listed)
         if (!launches.minimalPending) launches.clearMinimalOpening()
         onLauncherChanged()   // back from Android's home settings or the role dialog: System re-reads its state
@@ -3188,6 +3192,7 @@ class AppState(
         artworkScreens?.let { ToolRow(ToolKind.ARTWORK, ToolKind.ARTWORK.toolName!!, null) },
         ToolRow(ToolKind.CHEAT_DB, "Cheats & Patches", null),
         deps.deviceSync?.let { ToolRow(ToolKind.DEVICE_SYNC, "Device Sync", null) },
+        deps.moonlight?.let { ToolRow(ToolKind.MOONLIGHT, ToolKind.MOONLIGHT.toolName!!, null) },
         deps.launcher?.let { ToolRow(ToolKind.APPS, ToolKind.APPS.toolName!!, null) },
     ) + appToolRows() + ToolRow(ToolKind.SETTINGS, ToolKind.SETTINGS.toolName!!, null))
 
@@ -3238,6 +3243,7 @@ class AppState(
             ToolKind.DEVICE_SYNC -> {
                 showDeviceSync(deps.deviceSync ?: return)
             }
+            ToolKind.MOONLIGHT -> moonlightScreens?.open()
             ToolKind.SETTINGS -> openSettingsMenu()
             ToolKind.APPS -> androidApps.openToolApps(AppPick.TOOLS)
             ToolKind.APP -> androidApps.openApp(row)
@@ -3425,7 +3431,7 @@ class AppState(
                     SettingsKind.HOME_SCREEN -> deps.launcher?.let { it.setHome(!it.isHome()); settingsUi.refreshSettings() }
                     SettingsKind.ANDROID_GAMES -> androidApps.openToolApps(AppPick.GAMES)
                     SettingsKind.RESET_DEFAULTS -> _screen.value = s.copy(confirmReset = true)   // asks first
-                    SettingsKind.CLEAR_DOWNLOAD_PLAY -> _screen.value = s.copy(confirmReset = true)   // asks first
+                    SettingsKind.CLEAR_DOWNLOAD_PLAY, SettingsKind.MOONLIGHT_RESET_STREAMING, SettingsKind.MOONLIGHT_RESET_OSC -> _screen.value = s.copy(confirmReset = true)   // asks first
                     SettingsKind.ALL_FILES -> deps.allFilesAccess?.openSettings()
                     SettingsKind.MIC_ACCESS -> deps.micAccess?.request()
                     SettingsKind.KIDS_PIN -> kidsUi.kidsChangePin()
@@ -3451,6 +3457,7 @@ class AppState(
             }
             is Screen.GameTime -> gameTimeScreen?.onButton(s, NxButton.A)   // a row tap: its sessions (the options: MENU or a long press)
             is Screen.GameTimeSessions -> Unit   // read-only rows
+            is Screen.Moonlight -> moonlightScreens?.onButton(s, NxButton.A)   // a row tap: open it (the menu: MENU or a long press)
             is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings,
             is Screen.ArtworkReset -> artworkScreens?.onButton(s, NxButton.A)
         }
@@ -3475,6 +3482,18 @@ class AppState(
 
     /** A tap on a Game Time modal row moves its highlight. */
     fun gameTimeSelectModal(index: Int) { gameTimeScreen?.selectModal(index) }
+
+    // --- Tools -> Moonlight ---
+
+    private val moonlightScreens = deps.moonlight?.let { ml ->
+        MoonlightScreenController(scope, _screen, _selection, _error, ::showNotice, { title, text -> _message.value = title to text }, deps.openUrl, ml, leave = ::showTools)
+    }
+
+    /** A tap on a Moonlight menu row moves its highlight. */
+    fun moonlightSelectModal(index: Int) { moonlightScreens?.selectModal(index) }
+
+    /** The Add PC prompt's text. */
+    fun moonlightDraft(text: String) { moonlightScreens?.draft(text) }
 
     /** The Game Tracker list and its lit row beside [screen] (a game's sessions) in the column browser; null otherwise. */
     fun gameTimeParent(screen: Screen): GameTimeParent? = gameTimeScreen?.parentOf(screen)
@@ -4159,6 +4178,7 @@ class AppState(
         (_screen.value as? Screen.EmulatorOptions)?.let { if (onEmulatorTouchButton(it, button)) return }
         if (emulatorSettings.onButton(_screen.value, button)) return
         if (gameTimeScreen?.onButton(_screen.value, button) == true) return   // B without a modal falls through to back()
+        if (moonlightScreens?.onButton(_screen.value, button) == true) return   // B without a modal goes back a level itself
         (_screen.value as? Screen.ArtworkSettings)?.takeIf { button == NxButton.X && !it.dialogOpen }?.let {   // X: the selected row's info
             if (settingsUi.selectedSettingShowsInfo()) showSettingInfo(_selection.value.index); return
         }
@@ -4291,6 +4311,7 @@ class AppState(
             }
             is Screen.FilePicker -> s.prompt?.let { one("folder", "Folder name", it, ::filePickerDraft) }
             is Screen.Settings -> s.nameDraft?.let { one("player-name", "Player name", it, ::playerNameDraft) }
+            is Screen.Moonlight -> (s.modal as? MoonlightModal.Add)?.let { one("moonlight-add", "PC address", it.draft, ::moonlightDraft, "Add") }
             is Screen.Systems -> s.search?.let { one("search", "Search", it, ::searchDraft, "Search") } ?: menuPromptSpec(s.menu)
             is Screen.Games -> s.search?.let { one(if (s.isTab) "search" else "list-search", "Search", it, ::searchDraft, "Search") } ?: menuPromptSpec(s.menu)   // the tab's is the global search
             else -> menuPromptSpec(s.contextMenu)
@@ -4422,6 +4443,7 @@ class AppState(
             is Screen.EmulatorList, is Screen.EmulatorConsoles, is Screen.EmulatorOptions -> emulatorSettings.back(s)
             is Screen.GameTime -> { if (s.modal != null) gameTimeScreen?.back(s) else showTools(); true }
             is Screen.GameTimeSessions -> { gameTimeScreen?.leaveSessions() ?: showTools(); true }
+            is Screen.Moonlight -> { moonlightScreens?.back(s) ?: showTools(); true }
             is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings,
             is Screen.ArtworkReset -> { artworkScreens?.onButton(s, NxButton.B) ?: showTools(); true }
             else -> false

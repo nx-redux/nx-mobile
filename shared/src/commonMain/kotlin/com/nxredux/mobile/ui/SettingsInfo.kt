@@ -298,6 +298,10 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "Homebrew, and a game with its MSU set beside it shows MSU-1 or MSU-MD. None shows no word; any other choice " +
             "shows that word whatever the file name says.",
     )
+    // Settings -> Moonlight: the option's own description (Moonlight's summary of it), behind the info icon.
+    SettingsKind.MOONLIGHT_OPTION -> row.info?.let { quiet(it) } ?: SettingText("")
+    SettingsKind.MOONLIGHT_RESET_STREAMING -> quiet("Back to Moonlight's defaults for resolution, frame rate, bitrate, video format, HDR, Unlock FPS and Full range")
+    SettingsKind.MOONLIGHT_RESET_OSC -> quiet("Delete the saved layout of the on-screen controls")
     SettingsKind.CABLE_LINK_DELAY_OVERLAY -> quiet("Show the current input delay in a Cable Link over Wi-Fi session")
     SettingsKind.DEBUG_LOG -> quiet(
         "Saves detailed logs to Logs in your home folder, for a bug report",

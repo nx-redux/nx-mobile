@@ -682,6 +682,12 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         WithIndex(selection) { GameTimeScreen(s, it, state::select, { state.openSelected() }, state::gameTimeSelectModal, onHint = state::onButton) }
                     }
                 }
+                // Moonlight (its PCs, a PC's apps) on the same insets as Game Tracker, the list and hints on the words' edge.
+                is Screen.Moonlight -> Box(Modifier.fillMaxSize().padding(start = settingsPlateStart(), end = settingsPlateEnd())) {
+                    CompositionLocalProvider(LocalNxHintBarStart provides nxListInset()) {
+                        WithIndex(selection) { MoonlightScreen(s, it, state::select, { state.openSelected() }, state::moonlightSelectModal, state::moonlightDraft, onHint = state::onButton) }
+                    }
+                }
                 // A game's sessions: on a split window beside the tracker list (the RetroAchievements column browser's rule); else one page.
                 is Screen.GameTimeSessions ->
                     if (gameTimeSplitView(splitWindow(), s)) GameTimeSplitScreen(state, s, selection)

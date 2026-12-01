@@ -29,8 +29,12 @@ Converted from SVG to Android vector drawables (paths unchanged, filled white):
 ## Tab row icons (`nav_icon_*.xml`)
 
 Google's Material Icons "search", "history", "delete", "filter_list", "create_new_folder", "call_merge", "call_split", "sd_card",
-"vertical_align_top", "grid_view" and "info_outline", under the Apache License 2.0 (https://github.com/google/material-design-icons). Paths unchanged, filled white (grid_view drawn
+"vertical_align_top", "grid_view", "info_outline", "desktop_windows" (the Moonlight PC rows) and "add" (Add PC), under the Apache License 2.0 (https://github.com/google/material-design-icons). Paths unchanged, filled white (grid_view drawn
 at 80% scale).
+
+## Moonlight tool icon (`menu_icon_moonlight.xml`)
+
+A crescent moon drawn for this app (two circular arcs); not Moonlight's own logo.
 
 ## Pad mic button (`pad_mic.xml`)
 

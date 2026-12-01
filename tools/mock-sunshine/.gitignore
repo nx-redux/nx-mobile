@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+server.pem
+server.key
+paired.json
+pin.txt

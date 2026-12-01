@@ -27,6 +27,8 @@ android {
 
     defaultConfig {
         minSdk = 26
+        // The app ships arm64 only: the x86 and 32-bit builds of this library were never packaged.
+        ndk { abiFilters += listOf("arm64-v8a") }
         consumerProguardFiles("consumer-rules.pro")
         externalNativeBuild {
             cmake {

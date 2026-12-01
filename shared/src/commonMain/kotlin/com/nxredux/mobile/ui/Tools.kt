@@ -8,7 +8,7 @@ import com.nxredux.mobile.cheats.db.CheatDbState
  * [APPS]: the app drawer (every launchable app); [APP]: one Android app added to Tools or pinned on Home.
  * [KIDS_LOCK]: Kids Mode's Lock row, first in Tools while a parent has the full menu; never pinned, no menu.
  */
-enum class ToolKind { RETRO_ACHIEVEMENTS, GAME_TIME, ARTWORK, CHEAT_DB, DEVICE_SYNC, SETTINGS, APPS, APP, KIDS_LOCK }
+enum class ToolKind { RETRO_ACHIEVEMENTS, GAME_TIME, ARTWORK, CHEAT_DB, DEVICE_SYNC, MOONLIGHT, SETTINGS, APPS, APP, KIDS_LOCK }
 
 /** A row on the Tools screen: the tool's name and a one-line status. [appId]: an Android app's id ([ToolKind.APP] only). */
 data class ToolRow(val kind: ToolKind, val label: String, val secondary: String?, val appId: String? = null)
@@ -24,6 +24,7 @@ val ToolKind.toolName: String?
         ToolKind.ARTWORK -> "Artwork & Metadata"
         ToolKind.CHEAT_DB -> "Cheats & Patches"
         ToolKind.DEVICE_SYNC -> "Device Sync"
+        ToolKind.MOONLIGHT -> "Moonlight"
         ToolKind.SETTINGS -> "NX Settings"
         ToolKind.APPS -> "All Apps"
         ToolKind.APP -> null
