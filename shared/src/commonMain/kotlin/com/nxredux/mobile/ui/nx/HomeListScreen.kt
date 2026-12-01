@@ -73,7 +73,8 @@ internal fun HomeListScreen(
     val header = head.room.takeIf { strip != null }
     val pick = rows == listOf(MainRow.PickAGame)
     val rowsTop = titledListTop(frame)
-    val topRoom = if (pick) homePickTopRoom(header?.height?.dp) else rowsTop.room.dp
+    // Pick a game (nothing played, so no strip): the card under the Recent and Search icons' row, spanning the width.
+    val topRoom = if (pick) MENU_TAB_ROW_HEIGHT else rowsTop.room.dp
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.height(topRoom))
@@ -81,7 +82,7 @@ internal fun HomeListScreen(
                 // Nothing played yet: the Pick a game card fills the body (the selection is always on it).
                 NxScreenScaffold(
                     rows = emptyList(), selectedIndex = 0, hints = emptyList(), onSelect = onSelect, onOpen = onOpen,
-                    modifier = Modifier.weight(1f), onHint = onHint, hideHints = chrome.emptyBarRoom || chrome.noBar,
+                    modifier = Modifier.weight(1f), onHint = onHint, hideHints = true,   // the main menu has no hint bar
                     grid = { m -> HomePickCard(selection, onSelect, onOpen, onLongPress?.takeIf { tabMenu }, portrait, m.padding(start = inset.start, end = inset.end, top = 12.dp, bottom = 12.dp).fillMaxSize()) },
                 )
                 return@Column
@@ -150,9 +151,3 @@ internal data class ListTop(val room: Float, val top: Float, val gapRows: Float)
  * screens and Home stats never move the rows, so they stay put between tabs and as the settings change.
  */
 internal fun titledListTop(f: HomeFrame): ListTop = ListTop(gameListHeaderHeight(f), 0f, HOME_LIST_GAP_ROWS)
-
-/**
- * The room List Home keeps above its Pick a game card: the stats [header]'s, or with none the Recent and Search icons'
- * row's, as the card spans the width under them.
- */
-internal fun homePickTopRoom(header: Dp?): Dp = header ?: MENU_TAB_ROW_HEIGHT

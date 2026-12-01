@@ -5173,7 +5173,7 @@ class AppStateTest {
         }
         val state = stateWithTools(FakeCheatDbPlatform(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), settings = settings)
         state.onFooterMode(FooterMode.BUTTONS)                           // no controller, no pad: touch only
-        assertEquals(LauncherChrome(listTitle = false, buttonHints = true, topIcons = true, noBar = true, netplayHint = false), state.launcherChrome())
+        assertEquals(LauncherChrome(listTitle = false, buttonHints = true, noBar = true, netplayHint = false), state.launcherChrome())
         state.onConsoles()
         state.onButton(NxButton.UP); assertEquals(0, state.selection.value.index)   // a row's UP: stays
         state.onFooterMode(FooterMode.HINTS)                             // a controller connects: the tabs stay, the hints beside them

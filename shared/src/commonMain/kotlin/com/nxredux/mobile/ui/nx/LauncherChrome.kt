@@ -14,11 +14,6 @@ data class LauncherChrome(
     val listTitle: Boolean = true, val buttonHints: Boolean = true, val extraInfo: Boolean = true,
     /** Y Netplay in the hint bar (its Layouts row); out of it, the game's menu offers Netplay. Recent and Search are always icons. */
     val netplayHint: Boolean = true,
-    /**
-     * Recent and Search are icons at the right of the tab row, not hints in the bar: whenever no bar shows them, on a
-     * touch-only screen or with Button hints hidden (portrait with the pad too).
-     */
-    val topIcons: Boolean = false,
     /** A touch-only screen: no hint bar at all ([NxHintBar]); a game list keeps the bar's row empty all the same. */
     val noBar: Boolean = false,
     val homeStats: Boolean = true,
@@ -42,7 +37,7 @@ fun launcherChromeFor(
     return LauncherChrome(
         listTitle = pageTitle, buttonHints = buttonHints, extraInfo = extraInfo,
         netplayHint = buttonHints && netplayHint && !touch,   // touch: no bar, the game's menu leads with Netplay
-        topIcons = touch || !buttonHints, noBar = touch, homeStats = homeStats,
+        noBar = touch, homeStats = homeStats,
     )
 }
 
@@ -52,7 +47,7 @@ fun launcherChromeFor(
  * right, Netplay in the game's menu.
  */
 fun mainMenuBodyChrome(shown: LauncherChrome): LauncherChrome =
-    shown.copy(buttonHints = false, netplayHint = false, topIcons = true, noBar = true)
+    shown.copy(buttonHints = false, netplayHint = false, noBar = true)
 
 /** The launcher screens' chrome ([launcherChromeFor]); App provides it. Everything shown by default. */
 val LocalLauncherChrome = compositionLocalOf { LauncherChrome() }

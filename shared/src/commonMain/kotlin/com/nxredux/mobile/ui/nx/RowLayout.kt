@@ -302,9 +302,8 @@ internal const val CAROUSEL_MAX_W = 300f
 internal data class CarouselRowPlace(val g: RowGeometry, val top: Float, val capped: Boolean = false)
 
 /**
- * The Carousel row (Home's and a game list's) in a box [boxDp] tall with [captionDp] of caption room under it: sized from the shown
- * body ([titleRoomSizingBody]: a taken-in [titleRoomDp] left out), the block ([rowBlockTop])
- * centred in the whole box. On a body [bodyW] wide (any orientation: a portrait screen, or a short landscape one as a
+ * The Carousel row (Home's and a game list's) in a box [boxDp] tall with [captionDp] of caption room under it, the block
+ * ([rowBlockTop]) centred in the box. On a body [bodyW] wide (any orientation: a portrait screen, or a short landscape one as a
  * pad skin's touch screen), the selected tile (and the row's gaps) is shrunk to at most [CAROUSEL_TILE_MAX_SHARE] of
  * it, so its neighbours show either side; a wide body leaves it at [CAROUSEL_MAX_W]. The first
  * neighbours are at [CAROUSEL_SIDE_SCALE], each further one [CAROUSEL_TAPER] of the one before. The selection is never
@@ -312,8 +311,8 @@ internal data class CarouselRowPlace(val g: RowGeometry, val top: Float, val cap
  * (its gaps, its neighbours) scaled down with it, and the place says it is [CarouselRowPlace.capped]; null, no such cap
  * (Home's row).
  */
-internal fun carouselRowPlace(boxDp: Float, titleRoomDp: Float, captionDp: Float, bodyW: Float? = null, maxItemH: Float? = null): CarouselRowPlace {
-    val spec = rowGeometry(RowStyle.CAROUSEL, false, titleRoomSizingBody(boxDp, titleRoomDp), captionDp)
+internal fun carouselRowPlace(boxDp: Float, captionDp: Float, bodyW: Float? = null, maxItemH: Float? = null): CarouselRowPlace {
+    val spec = rowGeometry(RowStyle.CAROUSEL, false, boxDp, captionDp)
     val widthCapped = spec.scaledBy(min(1f, CAROUSEL_MAX_W / spec.itemW))
     val sides = widthCapped.copy(scale = CAROUSEL_SIDE_SCALE, taper = CAROUSEL_TAPER)
     val uncapped = sides.let { g ->

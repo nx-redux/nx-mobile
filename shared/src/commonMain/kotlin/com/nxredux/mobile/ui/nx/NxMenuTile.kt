@@ -103,9 +103,6 @@ internal fun gameFadeAlpha(fromBottom: Float, solid: Float, reach: Float): Float
     return GAME_FADE_EDGE * (1f - (3 * t * t - 2 * t * t * t))
 }
 
-/** A Grid tile's stats: its info segments on one row (the count, the time; a tile has no next goal), none without any. */
-internal fun tileStatRows(lines: List<InfoLine>): List<List<InfoLine>> = listOf(lines).filter { it.isNotEmpty() }
-
 /** The shade's solid height, dp: the caption title's bottom over the tile's, the bottom padding and the [infoLineDp] info line. */
 internal fun gameFadeSolid(infoLineDp: Float): Float = CAPTION_BOTTOM + infoLineDp
 
@@ -139,8 +136,6 @@ private fun Modifier.gameFade(ground: Color, tileH: Float, solid: Float): Modifi
  * art-less tile keeps it).
  * [subtitle]: a game's second caption line under its name (the console; Home's Not started shelf), in the hint grey at
  * the info line's size; with it the caption shows lit or not, as on an art-less tile.
- * [statsOnly]: a game list Carousel's selected card: its name is drawn under the tile, so the lit caption is the info
- * alone, each of [backdropCaptionRows] on its own line over [gameFade]'s shade; a title tile keeps its centred name.
  */
 @Composable
 internal fun NxMenuTile(
@@ -152,8 +147,7 @@ internal fun NxMenuTile(
     homeCaption: Boolean = false,
     gameFade: Boolean = false,
     subtitle: String? = null,
-    statsOnly: Boolean = false,
-    statsSize: TextUnit = GAME_STATS_SP,   // the stat lines' size ([gameFade], [statsOnly])
+    statsSize: TextUnit = GAME_STATS_SP,   // the badge's size and the info line's room under [gameFade]'s shade
     captionAlways: Boolean = false,        // the caption shows lit or not (Home's pinned games), as with a [subtitle]
     ring: Float = NX_TILE_RING_W,          // a lit game's ring, dp
     drained: Boolean = false,              // Grid Home's: no ring or edge, the selection in colour, the rest grey ([nxDrain])
@@ -173,7 +167,7 @@ internal fun NxMenuTile(
         // Drained: no ring, so a picture card's subtle edge, over everything, keeps its rounded shape off a dark ground.
         val edge = if (drained && (tile is GridTile.Game || tile is GridTile.Tool && tile.backgroundUrl != null)) Modifier.border(NX_DRAIN_EDGE, LocalNxColors.current.inkEdge, RoundedCornerShape(NX_TILE_CORNER.dp)) else Modifier
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(NX_TILE_CORNER.dp)).then(edge)) {
-            TileContent(tile, lit, caption, info, logoInset, portrait, toolSize, titleSize, titleLines, homeCaption, gameFade, subtitle, statsOnly, statsSize, captionAlways, drained, heroName, tileSize)
+            TileContent(tile, lit, caption, info, logoInset, portrait, toolSize, titleSize, titleLines, homeCaption, gameFade, subtitle, statsSize, captionAlways, drained, heroName, tileSize)
         }
     }
 }
@@ -182,7 +176,7 @@ internal fun NxMenuTile(
 private fun TileContent(
     tile: GridTile, lit: Boolean, caption: Boolean,
     info: () -> List<InfoLine>, logoInset: Pair<Float, Float>, portrait: Boolean, toolSize: ToolTileSize,
-    titleSize: TextUnit, titleLines: Int, homeCaption: Boolean, gameFade: Boolean, subtitle: String?, statsOnly: Boolean, statsSize: TextUnit,
+    titleSize: TextUnit, titleLines: Int, homeCaption: Boolean, gameFade: Boolean, subtitle: String?, statsSize: TextUnit,
     captionAlways: Boolean, drained: Boolean, heroName: Boolean, tileSize: DpSize?,
 ) {
     val colors = LocalNxColors.current
@@ -229,7 +223,7 @@ private fun TileContent(
                 TileText(tile.lines.joinToString("\n"), content, toolSize.nameSp.sp, maxLines = 2)
             }
         }
-        is GridTile.Game -> GameTile(tile, lit, caption, info, titleSize, titleLines, homeCaption, gameFade, subtitle, statsOnly, statsSize, captionAlways, drained, heroName, tileSize)
+        is GridTile.Game -> GameTile(tile, lit, caption, info, titleSize, titleLines, homeCaption, gameFade, subtitle, statsSize, captionAlways, drained, heroName, tileSize)
     }
 }
 
@@ -274,7 +268,7 @@ internal fun gameTileLayers(
 @Composable
 private fun GameTile(
     tile: GridTile.Game, lit: Boolean, caption: Boolean, info: () -> List<InfoLine>, titleSize: TextUnit, titleLines: Int, homeCaption: Boolean,
-    gameFade: Boolean, subtitle: String?, statsOnly: Boolean, statsSize: TextUnit, captionAlways: Boolean, drained: Boolean, heroName: Boolean,
+    gameFade: Boolean, subtitle: String?, statsSize: TextUnit, captionAlways: Boolean, drained: Boolean, heroName: Boolean,
     tileSize: DpSize?,
 ) {
     val colors = LocalNxColors.current
@@ -292,13 +286,10 @@ private fun GameTile(
         val icon = if (url == null && tile.abstractUrl == null) rememberAppIcon(tile.appId) else null
         // No real art (the abstract picture, the app icon, or a title tile): the caption always shows, and carries the name.
         // A subtitle (Home's Not started) keeps it always shown too.
-        // Stats only: the name is under the tile, so the caption never carries it and a title tile keeps its own.
-        val artLess = !statsOnly && (subtitle != null || captionAlways || tile.artLess(tileW, tileH))
+        val artLess = subtitle != null || captionAlways || tile.artLess(tileW, tileH)
         val layers = gameTileLayers(url != null || icon != null, lit, caption, homeCaption, gameFade, artLess)
             .let { l -> if (drained) l - GameTileLayer.EDGE else l }   // Grid Home: no edge, the colour is the selection
-        val named = !statsOnly && GameTileLayer.TITLE !in layers   // the caption carries the name unless the centred title does
-        // Stats only: the info on one row ([tileStatRows]).
-        val tileStats = if (statsOnly && caption && lit) tileStatRows(info()) else emptyList()
+        val named = GameTileLayer.TITLE !in layers   // the caption carries the name unless the centred title does
         for (layer in layers) when (layer) {
             GameTileLayer.PICTURE -> if (icon != null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Image(
@@ -344,9 +335,7 @@ private fun GameTile(
             GameTileLayer.EDGE -> Box(Modifier.fillMaxSize().border(1.dp, colors.inkEdge, RoundedCornerShape(NX_TILE_CORNER.dp)))
             GameTileLayer.FADE -> if (gameFade) {
                 val infoDp = with(LocalDensity.current) { (statsSize * LINE_HEIGHT).toDp().value }
-                // As deep as the caption's rows: a taller caption keeps as much shade under it.
-                val lines = tileStats.size
-                Box(Modifier.fillMaxSize().gameFade(colors.background, tileH, gameFadeSolid(infoDp * lines.coerceAtLeast(1))))
+                Box(Modifier.fillMaxSize().gameFade(colors.background, tileH, gameFadeSolid(infoDp)))
             } else if (homeCaption) Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(HOME_CAPTION_SHARE).homeCaptionFade(colors.background),
             ) else Box(
@@ -371,10 +360,9 @@ private fun GameTile(
                 val statsSp = if (homeCaption) nxCardStatsSize() else INFO_SP
                 val statsLine = if (homeCaption) HOME_INFO_LINE else LINE_HEIGHT
                 val lineDp = with(LocalDensity.current) { (statsSp * statsLine).toDp() }
-                val info = if (statsOnly) emptyList() else info()
+                val info = info()
                 // Home's info on the caption's rows ([backdropCaptionRows]), a line each.
                 val allHomeRows = if (homeCaption) backdropCaptionRows(info) else emptyList()
-                val rowDp = with(LocalDensity.current) { (statsSize * LINE_HEIGHT).toDp() }   // a game list's stat line
                 // Home's name wraps to a second (balanced) line where the card holds it ([homeCaptionTitleLines]),
                 // unless two info rows are under it (the name, then the two: three lines); the block is bottom-anchored,
                 // so it grows upward and the info lines keep their place.
@@ -391,7 +379,7 @@ private fun GameTile(
                     emptyList() else allHomeRows
                 val homeLines = if (homeCaption && named && !drained) linesWith(homeRows.size) else 1   // Grid Home: one line, an ellipsis
                 val infoShown = if (homeCaption) homeRows.isNotEmpty() else info.isNotEmpty()
-                val sub = if (infoShown || tileStats.isNotEmpty()) subOf() else Color.Unspecified
+                val sub = if (infoShown) subOf() else Color.Unspecified
                 Column(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = CAPTION_BOTTOM.dp),
                     verticalArrangement = Arrangement.spacedBy(if (homeCaption) 2.dp else 0.dp),
@@ -414,10 +402,6 @@ private fun GameTile(
                     } else if (infoShown) {
                         val text = infoText(info, sub, icon = minOf(12.dp, lineDp))
                         TileText(text.text, sub, INFO_SP, maxLines = 1, align = TextAlign.Start, inlineContent = text.inlineContent, lineHeight = LINE_HEIGHT)
-                    }
-                    for (row in tileStats) {
-                        val text = infoText(row, sub, icon = minOf(14.dp, rowDp))
-                        TileText(text.text, sub, statsSize, maxLines = 1, align = TextAlign.Start, inlineContent = text.inlineContent, lineHeight = LINE_HEIGHT)
                     }
                 }
             }

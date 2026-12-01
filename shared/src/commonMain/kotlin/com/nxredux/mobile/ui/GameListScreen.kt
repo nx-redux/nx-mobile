@@ -273,10 +273,10 @@ internal fun GameListFrame(
     val iconHints = remember(hints, touch) {
         derivedStateOf(structuralEqualityPolicy()) { if (touch) hints.value.filter { it.touch is HintTouch.Icon } else emptyList() }
     }
-    val titleIcons = remember(chrome, iconHints, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel, panelNow, panelOpen, onKidsLock, layoutGlyph, panelDual) {
+    val titleIcons = remember(iconHints, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel, panelNow, panelOpen, onKidsLock, layoutGlyph, panelDual) {
         derivedStateOf {
             gameListTitleIcons(
-                chrome, iconHints.value, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel?.takeIf { panelNow.value }, panelOpen, onKidsLock, layoutGlyph,
+                iconHints.value, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel?.takeIf { panelNow.value }, panelOpen, onKidsLock, layoutGlyph,
                 panelDual = panelDual,
             )
         }
@@ -377,8 +377,7 @@ internal fun GameListFrame(
                             )
                         }
                     }
-                    // Carousel and Backdrop: the selected game's name and [info] at the centre item (a horizontal Carousel's
-                    // stats in its picture and its details under the name, [carouselGameLines]; the others' all in the caption).
+                    // Carousel and Backdrop: the selected game's name and [info] in the caption at the centre item.
                     MenuStyle.CAROUSEL -> {
                         val tiles = remember(dataKey) { gridTiles() }
                         slot { m ->
@@ -390,7 +389,7 @@ internal fun GameListFrame(
                             ) else NxCarousel(
                                 tiles, selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 captionTitle = captionTitle, captionInfo = info, captionBadge = captionBadge, modifier = m, layoutKey = layoutKey,
-                                gameList = true, gameDetails = place.captionDetails, drained = true, captionLayoutInfo = captionLayoutInfo,
+                                gameList = true, drained = true, captionLayoutInfo = captionLayoutInfo,
                             )
                         }
                     }
@@ -419,7 +418,7 @@ internal fun GameListFrame(
                         WithHints(barHints) { shownHints ->
                             MinimalScreen(
                                 names, selectedIndex, shownHints, onSelect, onOpen, onLongPress, onHint, minimalSelected,
-                                Modifier.weight(1f).zIndex(-1f), hideHints = place.hintsHidden, toBoxBottom = place.toBoxBottom,
+                                Modifier.weight(1f).zIndex(-1f), hideHints = place.hintsHidden, toBoxBottom = !place.keepBarRoom,
                                 barRoom = place.barRoom?.dp,
                                 layoutKey = layoutKey, leaving = minimalOpening != null, tapOpens = LocalNxTapOpens.current,
                                 onPageRows = onPageRows,
@@ -493,7 +492,7 @@ internal fun GameListFrame(
  * Kids play window's only way to the PIN. Last, touch only ([touch]), the [hints]' own ([HintTouch.Icon], the switcher's trash).
  */
 internal fun gameListTitleIcons(
-    chrome: LauncherChrome, hints: List<Hint>, onHint: ((NxButton) -> Unit)?, recentIcon: Boolean, touch: Boolean,
+    hints: List<Hint>, onHint: ((NxButton) -> Unit)?, recentIcon: Boolean, touch: Boolean,
     touchscreen: Boolean = false, onSearch: (() -> Unit)? = null, onLayout: (() -> Unit)? = null, layoutOpen: Boolean = false,
     onPanel: (() -> Unit)? = null, panelOpen: Boolean = false,
     onKidsLock: (() -> Unit)? = null,   // the Games tab in a Kids play window: the Parent icon, after the rest
@@ -601,11 +600,11 @@ internal fun Modifier.bottomRowRoom(room: Dp?): Modifier = layout { m, c ->
 }
 
 /**
- * Whether a game list in [style] shows the selected game's info on a line under its title ([titleShown]; Extra info
- * [extraInfo] on): List, Minimal and Grid, hint bar shown or not. Carousel and Backdrop show theirs in their captions.
+ * Whether a game list in [style] has the two-line header, its title over the selected game's line: List, Minimal and
+ * Grid. Carousel and Backdrop show the game's info in their captions.
  */
-internal fun gameListTopStats(style: MenuStyle, titleShown: Boolean, extraInfo: Boolean): Boolean =
-    titleShown && extraInfo && when (style) {
+internal fun gameListTopStats(style: MenuStyle): Boolean =
+    when (style) {
         MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.GRID -> true
         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> false
     }
@@ -617,21 +616,20 @@ internal enum class GameListTitle { HEADER, TITLE, NONE }
  * A game list's body in its page. The rooms come from the frame and its [style] alone, so no setting moves them: [top]
  * dp of the title's room (the header's where the style has one, else a title row's), the hint bar's row kept under the
  * body, [barRoom] dp, shown, hidden or on a touch-only screen with no bar ([keepBarRoom]; the Games tab has its tab
- * row there instead), Minimal's band to the box's bottom only on the Games tab ([toBoxBottom]), and a Carousel
- * caption's room for the details ([captionDetails]). What is drawn follows the settings: what fills the title's room
+ * row there instead, and Minimal's band runs to the box's bottom). What is drawn follows the settings: what fills the title's room
  * ([title]), whether the header shows its info [line], and whether the bar's hints are hidden ([hintsHidden]).
  */
 internal data class GameListBody(
-    val top: Float, val keepBarRoom: Boolean, val barRoom: Float?, val toBoxBottom: Boolean, val captionDetails: Boolean,
+    val top: Float, val keepBarRoom: Boolean, val barRoom: Float?,
     val title: GameListTitle, val line: Boolean, val hintsHidden: Boolean,
 )
 
 /** [GameListBody] for a game list in [style] on frame [f], the Games tab's with [tabbed], under [chrome]. */
 internal fun gameListBody(style: MenuStyle, f: HomeFrame, tabbed: Boolean, chrome: LauncherChrome): GameListBody {
-    val header = gameListTopStats(style, titleShown = true, extraInfo = true)
+    val header = gameListTopStats(style)
     return GameListBody(
         top = if (header) gameListHeaderHeight(f) else MENU_TAB_ROW_HEIGHT.value,
-        keepBarRoom = !tabbed, toBoxBottom = tabbed, captionDetails = true,
+        keepBarRoom = !tabbed,
         // The bar's room as the shown bar takes it at its least ([LocalNxHintBarHeight]), with buttons or touch alone; the
         // List's the main menu's bottom row's room, so its rows land on the main menu Lists'.
         barRoom = when { tabbed -> null; style == MenuStyle.LIST -> MENU_BOTTOM_ROW_ROOM.value; else -> MENU_TAB_ROW_HEIGHT.value },

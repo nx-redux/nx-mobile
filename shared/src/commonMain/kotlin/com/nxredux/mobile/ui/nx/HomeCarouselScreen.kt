@@ -34,70 +34,45 @@ import com.nxredux.mobile.ui.toolAbstractArtUrl
 import kotlin.math.max
 import kotlin.math.min
 
-/** The least room above, between and below the Carousel Home's rows (the strip, the carousel). */
+/** The least room above and below the Carousel Home's carousel, under its header. */
 private const val HOME_CAROUSEL_MIN_GAP = 12f
-/** The room, in the rows' one centred group, between the card and the strip's text over it. */
-private const val HOME_CAROUSEL_CARD_GAP = 16f
-/**
- * The strip's text to the carousel's box: [HOME_CAROUSEL_CARD_GAP] to the card itself, less the
- * box's room each side of it at its full size (the card is centred in the box, [rowSelectedTop]: half its ring room and
- * ring each side, [homeCarouselMaxH]).
- */
-private const val HOME_CAROUSEL_BOX_ROOM = (GRID_RING_ROOM + NX_TILE_RING) / 2
-private const val HOME_CAROUSEL_BOX_GAP = HOME_CAROUSEL_CARD_GAP - HOME_CAROUSEL_BOX_ROOM
 
 /**
  * The carousel's box at its card's full size on a body [widthDp] wide ([carouselRowPlace]: the size cap and the width
  * share; null: the cap alone), with its ring room above and its ring below; the box never needs more.
  */
 internal fun homeCarouselMaxH(widthDp: Float?): Float =
-    carouselRowPlace(HOME_UNBOUNDED_DP, 0f, 0f, bodyW = widthDp).g.itemH + GRID_RING_ROOM + NX_TILE_RING
+    carouselRowPlace(HOME_UNBOUNDED_DP, 0f, bodyW = widthDp).g.itemH + GRID_RING_ROOM + NX_TILE_RING
 
 private const val HOME_UNBOUNDED_DP = 10_000f   // a body tall enough that the card's height never limits it
 
-/** Where the Carousel Home's rows go ([homeCarouselPlace]), in dp from the body's top: the strip's ink top, the carousel's box. */
-internal data class HomeCarouselPlace(val stripInkTop: Float, val boxTop: Float, val boxH: Float)
+/** Where the Carousel Home's carousel goes ([homeCarouselPlace]): its box's top, dp from the body's top, and height. */
+internal data class HomeCarouselPlace(val boxTop: Float, val boxH: Float)
 
 /**
- * The Carousel Home's rows in a body [bodyH] tall, from the tab underline [above] dp over its top (0 with the tab row
- * hidden; [homeUnderlineAbove]) to the hint bar: the strip's visible text ([stripInkH], 0 for none; [homeStripInk]),
- * and the carousel's box, one group centred in the span, the card [HOME_CAROUSEL_CARD_GAP] from the strip's text. The
- * box is the card at its full size ([maxBoxH]; [homeCarouselMaxH]), less what keeps [HOME_CAROUSEL_MIN_GAP] above and
- * below the group. With [fill] (the Pick a game card) the rows are spaced evenly
- * instead, the same room above, between and below them, the card taking all the rest.
+ * The Carousel Home's carousel in a body [bodyH] tall under its header: the box centred, the card at its full size
+ * ([maxBoxH]; [homeCarouselMaxH]) less what keeps [HOME_CAROUSEL_MIN_GAP] above and below it. With [fill] (the Pick a
+ * game card) the card takes all but those gaps.
  */
-internal fun homeCarouselPlace(bodyH: Float, above: Float, stripInkH: Float, fill: Boolean = false, maxBoxH: Float = homeCarouselMaxH(null)): HomeCarouselPlace {
-    val span = bodyH + above
-    if (!fill) {
-        val stripPart = if (stripInkH > 0f) stripInkH + HOME_CAROUSEL_BOX_GAP else 0f
-        val boxH = min(maxBoxH, (span - stripPart - 2 * HOME_CAROUSEL_MIN_GAP).coerceAtLeast(0f))
-        val top = (span - stripPart - boxH) / 2 - above
-        return HomeCarouselPlace(top, top + stripPart, boxH)
-    }
-    val gaps = 2 + (if (stripInkH > 0f) 1 else 0)
-    val room = (span - stripInkH - gaps * HOME_CAROUSEL_MIN_GAP).coerceAtLeast(0f)
-    val g = ((span - stripInkH - room) / gaps).coerceAtLeast(0f)
-    var y = g - above
-    val stripTop = y
-    if (stripInkH > 0f) y += stripInkH + g
-    val boxTop = y
-    return HomeCarouselPlace(stripTop, boxTop, room)
+internal fun homeCarouselPlace(bodyH: Float, fill: Boolean = false, maxBoxH: Float = homeCarouselMaxH(null)): HomeCarouselPlace {
+    val room = (bodyH - 2 * HOME_CAROUSEL_MIN_GAP).coerceAtLeast(0f)
+    val boxH = if (fill) room else min(maxBoxH, room)
+    val top = (bodyH - boxH) / 2
+    return HomeCarouselPlace(if (fill) top.coerceAtLeast(0f) else top, boxH)
 }
 
 /**
- * Sideways, [place] moved so its rows (the strip's text when it is over the card, the card) are centred on the
- * screen's middle rather than the body's: the body [bodyTop] dp down the window, the screen's centre [centreY] dp down it ([LocalScreenCentreY]). The rows go no higher
- * than [minTop] and no lower than [maxBottom] (body dp), or than the body-centred [place] already does.
+ * Sideways, [place] moved so the card is centred on the screen's middle rather than the body's: the body [bodyTop] dp
+ * down the window, the screen's centre [centreY] dp down it ([LocalScreenCentreY]). The box goes no higher than
+ * [minTop] and no lower than [maxBottom] (body dp), or than the body-centred [place] already does.
  */
-internal fun homeCarouselScreenCentred(
-    place: HomeCarouselPlace, stripInkH: Float, bodyTop: Float, centreY: Float, minTop: Float, maxBottom: Float,
-): HomeCarouselPlace {
-    val top = if (stripInkH > 0f) place.stripInkTop else place.boxTop
+internal fun homeCarouselScreenCentred(place: HomeCarouselPlace, bodyTop: Float, centreY: Float, minTop: Float, maxBottom: Float): HomeCarouselPlace {
+    val top = place.boxTop
     val bottom = place.boxTop + place.boxH
     val want = centreY - bodyTop - (top + bottom) / 2
-    // Never tighter than the body-centred place already is (it may reach into the tab underline's room).
+    // Never tighter than the body-centred place already is.
     val shift = max(min(minTop, top) - top, min(max(maxBottom, bottom) - bottom, want))
-    return place.copy(stripInkTop = place.stripInkTop + shift, boxTop = place.boxTop + shift)
+    return place.copy(boxTop = place.boxTop + shift)
 }
 
 /**
@@ -200,13 +175,13 @@ internal fun HomeCarouselScreen(
         val headerH = header?.height ?: MENU_TAB_ROW_HEIGHT.value
         val pick = rows.size == 1 && rows.first() == MainRow.PickAGame
         val bodyH = maxHeight.value - headerH
-        val centred = homeCarouselPlace(bodyH, 0f, 0f, fill = pick, maxBoxH = homeCarouselMaxH(width))
+        val centred = homeCarouselPlace(bodyH, fill = pick, maxBoxH = homeCarouselMaxH(width))
         // Sideways, the rows centred on the screen's middle, not the body's (the tab row and the header make it uneven).
         val density = LocalDensity.current
         val centreY = LocalScreenCentreY.current?.let { with(density) { it.toDp().value } }
         var bodyTop by remember { mutableFloatStateOf(Float.NaN) }
         val place = if (portrait || pick || bodyTop.isNaN() || centreY == null) centred
-            else homeCarouselScreenCentred(centred, 0f, bodyTop + headerH, centreY, HOME_CAROUSEL_MIN_GAP, bodyH - HOME_CAROUSEL_MIN_GAP)
+            else homeCarouselScreenCentred(centred, bodyTop + headerH, centreY, HOME_CAROUSEL_MIN_GAP, bodyH - HOME_CAROUSEL_MIN_GAP)
         Box(Modifier.fillMaxSize().onGloballyPositioned { bodyTop = with(density) { it.positionInWindow().y.toDp().value } }) {
             // The eased top band in the header's place, under the strip and the Recent and Search icons MainMenuScreen
             // draws over it, still while the page slides between tabs.

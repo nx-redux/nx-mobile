@@ -187,12 +187,11 @@ internal fun NxList(
             itemsIndexed(rows) { i, row ->
                 val selected by remember(i) { derivedStateOf { i == selection.value() } }
                 val lit by remember(glide, i, wordInk) { derivedStateOf { wordInk == null && i == glide.litIndex } }   // on-pill colours follow the gliding pill (none without one)
-                val endPad = sidePad
                 val header = row.header
-                if (header == null || headed == null) NxListRow(row, i, selected, lit, style, endPad, glide, tapOpens, onSelect, onOpen, onLongPress)
+                if (header == null || headed == null) NxListRow(row, i, selected, lit, style, sidePad, glide, tapOpens, onSelect, onOpen, onLongPress)
                 else Column {
-                    with(density) { NxRowHeader(header, headed.namePx.toDp(), headed.gapAbove(i).toDp(), style, endPad) }
-                    NxListRow(row, i, selected, lit, style, endPad, glide, tapOpens, onSelect, onOpen, onLongPress)
+                    with(density) { NxRowHeader(header, headed.namePx.toDp(), headed.gapAbove(i).toDp(), style, sidePad) }
+                    NxListRow(row, i, selected, lit, style, sidePad, glide, tapOpens, onSelect, onOpen, onLongPress)
                 }
             }
         }

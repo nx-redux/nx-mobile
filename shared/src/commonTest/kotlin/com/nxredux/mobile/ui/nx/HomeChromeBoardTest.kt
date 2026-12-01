@@ -43,18 +43,6 @@ class HomeChromeBoardTest {
         }
     }
 
-    // The strip with no tab row: centred between the body's top (the screen's) and the top section, as it is between
-    // the underline and the top section with one. The room below ends at Continue's ring (3 dp above topY) and the two lines are
-    // homeStripPitch apart: (48 − 3 − pitch − inkBottom − capTop) / 2 = 3.13 dp on the cover (the portrait strip
-    // 14 / 18), one landscape line (28 − 3 − inkBottom − capTop) / 2 = 1.88.
-    @Test fun theStripCentresUnderTheScreenTopWithNoTabRow() {
-        val cover = HomeFrame(475f, 291f, true)
-        val hidden = homeBoard(chrome(cover, title = false), 2, tools = 3, games = 0)
-        near(3.13f, hidden.stripY, "stripY")
-        val land = HomeFrame(800f, 340f, false, 800f / 428f)
-        near(1.88f, homeBoard(chrome(land, title = false), 1, tools = 3, games = 4).stripY, "landscape stripY")
-    }
-
     // A taller portrait body (the Flip's inner display) stops its top section at the cap: 235, or 279 with the tab row
     // hidden, whether tools are pinned or not.
     @Test fun tallPortraitCapGrowsByTheTabRow() {

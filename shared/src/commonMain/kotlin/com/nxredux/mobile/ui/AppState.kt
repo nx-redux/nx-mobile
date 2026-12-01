@@ -413,6 +413,8 @@ class AppState(
     )
     /** The action a Shortcuts bind row is waiting on a press for; while set the platform hands raw keys to [captureKey] first. */
     val capturingShortcut: StateFlow<ShortcutAction?> get() = controlBindings.capturingShortcut
+    /** A picture holder whose release threw ([PictureHolderSet.release]): logged, as the memory callback logs its own. */
+    internal fun pictureReleaseFailed(name: String, error: Throwable) = deps.log("picture holder $name did not release: $error")
     /** A raw key from the platform, before it maps to an [NxButton]: true when press to bind (Button Mapping's, then Shortcuts') took it. */
     fun captureKey(keyCode: Int, down: Boolean): Boolean =
         emulatorSettings.captureKey(keyCode, down) || controlBindings.captureKey(keyCode, down)

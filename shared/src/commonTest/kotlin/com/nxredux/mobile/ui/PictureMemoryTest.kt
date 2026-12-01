@@ -71,15 +71,6 @@ class PictureMemoryTest {
         assertEquals(listOf("new"), released)
     }
 
-    @Test fun an_unregistered_holder_is_not_called() {
-        val set = PictureHolderSet()
-        var called = false
-        set.register("a") { called = true }
-        set.unregister("a")
-        set.releaseAll()
-        assertTrue(!called)
-    }
-
     // A holder leaving takes only its own entry: a newer holder registered under its name stays.
     @Test fun unregistering_an_old_holder_keeps_the_newer_one_under_its_name() {
         val set = PictureHolderSet()
@@ -117,12 +108,13 @@ class PictureMemoryTest {
     @Test fun a_holder_may_register_or_unregister_while_the_set_is_releasing() {
         val set = PictureHolderSet()
         val released = mutableListOf<String>()
+        val b: () -> Unit = { released += "b" }
         set.register("a") {
             released += "a"
-            set.unregister("b")
+            set.unregister("b", b)
             set.register("late") { released += "late" }
         }
-        set.register("b") { released += "b" }
+        set.register("b", b)
         set.releaseAll()
         // The first pass runs the holders registered when it began, b included; the change lands for the next pass.
         assertEquals(setOf("a", "b"), released.toSet())

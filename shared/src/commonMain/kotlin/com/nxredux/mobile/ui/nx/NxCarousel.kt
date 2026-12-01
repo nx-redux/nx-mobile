@@ -75,13 +75,9 @@ fun NxCarousel(
     badge: (Int) -> String? = { null },
     lit: () -> Boolean = { true },
     cardInfo: ((Int) -> List<InfoLine>)? = null,
-    // A game list: the neighbours on the screen's centre line; of the game's lines ([captionInfo], [carouselGameLines])
-    // the time and achievements in the selected card over a shade, its details under its name, one line each in the
-    // vertical stack's style ([StackCaption]).
+    // A game list: the neighbours on the screen's centre line, the game's lines ([captionInfo]) under its name in the
+    // vertical stack's styles ([StackCaption]).
     gameList: Boolean = false,
-    // A game list that can show details under the name (Layouts → Extra info on, not the dual-screen menu): its tile's
-    // cap keeps room for them ([carouselCaptionNeed]); false, for the name alone.
-    gameDetails: Boolean = true,
     drained: Boolean = false,   // Home's: no ring, the selected card in colour and the rest grey ([NxMenuTile]'s drained)
     // A game list's: the lines the selection is placed by ([RowCaption]'s layoutInfo); null, those drawn.
     captionLayoutInfo: (() -> List<InfoLine>)? = null,
@@ -103,11 +99,11 @@ fun NxCarousel(
         // One size in both orientations, shrunk only so the tile and the caption room fit the body's height, the block
         // centred in the box.
         // A game list's selection is capped so its caption has room for a name line and two detail rows under it, or a
-        // two-line name and one ([carouselCaptionNeed], [carouselItemHMax]), measured in their styles; a list that can
-        // show no details ([gameDetails] false), for the name alone. Where the box leaves that room already, nothing changes.
-        val need = if (gameList) rememberCaptionNeed(nameStyle, infoStyle, gameDetails) else null
+        // two-line name and one ([carouselCaptionNeed], [carouselItemHMax]), measured in their styles, whatever the
+        // settings show. Where the box leaves that room already, nothing changes.
+        val need = if (gameList) rememberCaptionNeed(nameStyle, infoStyle) else null
         val (g, top, capped) = carouselRowPlace(
-            maxHeight.value, 0f, room, bodyW = maxWidth.value,   // held to a share of the width: the neighbours show
+            maxHeight.value, room, bodyW = maxWidth.value,   // held to a share of the width: the neighbours show
             maxItemH = need?.let { carouselItemHMax(maxHeight.value, it) },
         )
         // Capped, the tile and its caption keep the breathing room the cap reserved over and under them
@@ -157,7 +153,7 @@ fun NxCarousel(
 
         // The window spans the target too, and the selection is lit while [lit] says so.
         NxRow(count, selectedIndex, pos, g, bandTop, bandH, onSelect, onOpen, onLongPress, litSelection = lit) { i, isLit, at, taps ->
-            CarouselItem(tiles[i], i, isLit, at, g, nbTop, bandTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, badge(i), cardInfo, stats = null, drained)
+            CarouselItem(tiles[i], i, isLit, at, g, nbTop, bandTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, badge(i), cardInfo, drained)
         }
 
         // The selected item's name and info under the card (following Layouts → Game info: details or achievements),
@@ -176,7 +172,7 @@ fun NxCarousel(
 private fun BoxScope.CarouselItem(
     tile: GridTile, i: Int, lit: Boolean, at: () -> Float, g: RowGeometry, nbTop: Float, bandTop: Float, selTop: () -> Float,
     logoInset: Pair<Float, Float>, toolSize: ToolTileSize, portrait: Boolean, taps: ItemTaps, hasLongPress: Boolean,
-    badge: String?, cardInfo: ((Int) -> List<InfoLine>)?, stats: (() -> List<InfoLine>)?, drained: Boolean,
+    badge: String?, cardInfo: ((Int) -> List<InfoLine>)?, drained: Boolean,
 ) {
     val colors = LocalNxColors.current
     val geometry by rememberUpdatedState(g)
@@ -194,15 +190,11 @@ private fun BoxScope.CarouselItem(
             // The window spans the target too: during a slide an item rowItem hides must not take a touch.
             .shownItemTaps(i, taps, hasLongPress) { rowItem(RowStyle.CAROUSEL, i - shownAt(), geometry).visible },
     ) {
-        // A game list's selected card holds its stats ([stats], the selection's), shaded as the Grid's; its name is below.
-        // No stats to show (a game never played): no shade either ([carouselCardShaded]).
-        val shaded = stats != null && carouselCardShaded(lit, stats)
         NxMenuTile(
-            tile, lit = lit, caption = cardInfo != null || shaded,
-            info = remember(cardInfo, stats, i) { cardInfo?.let { ci -> { ci(i) } } ?: stats ?: NoTileInfo }, logoInset = logoInset, portrait = portrait,
+            tile, lit = lit, caption = cardInfo != null,
+            info = remember(cardInfo, i) { cardInfo?.let { ci -> { ci(i) } } ?: NoTileInfo }, logoInset = logoInset, portrait = portrait,
             modifier = Modifier.fillMaxSize(), toolSize = toolSize, homeCaption = cardInfo != null,
-            gameFade = shaded, statsOnly = stats != null,
-            statsSize = if (stats != null) nxCardStatsSize() else 13.sp, drained = drained, heroName = drained && cardInfo != null,
+            statsSize = 13.sp, drained = drained, heroName = drained && cardInfo != null,
         )
         badge?.let { HomeBadge(it, portrait, Modifier.align(Alignment.TopStart), lit = lit || !drained) }
         // The neighbour's black layer, on the tile's own rounded shape (the ring outside stays bright). Drained, the
@@ -247,12 +239,6 @@ internal fun carouselGameLines(lines: List<InfoLine>): CarouselGameLines {
     val shown = details.takeUnless { d -> d.all { it.kind == InfoKind.GENRE && it.text == NO_GENRE } }.orEmpty()
     return CarouselGameLines(stats, shown)
 }
-
-/**
- * Whether a game list Carousel card keeps its shade and stats block: lit, only with stats to show ([picture], read only
- * then); an unlit card draws neither whatever this says.
- */
-internal fun carouselCardShaded(lit: Boolean, picture: () -> List<InfoLine>): Boolean = !lit || picture().isNotEmpty()
 
 /**
  * The room a game list Carousel keeps over its selected tile at its highest ([top], from the box's top: the top row) and
@@ -329,29 +315,27 @@ internal fun rememberCaptionRoom(gap: Float, name: TextStyle, info: TextStyle, i
 
 /**
  * A game list Carousel caption's need in dp ([carouselItemHMax]), the taller of a one-line name ([nameH]) with both detail
- * rows ([rowH], [gap] before each) and a two-line name ([twoLineNameH]) with one, so a long name keeps its genre. A list
- * that can show no details ([details] false: Layouts → Extra info off, or the dual-screen menu) needs the name alone, its
- * two lines. The need is the list's, not the selected game's: a game with no details in a list that can show them keeps
- * the same need, so the tile never resizes from game to game.
+ * rows ([rowH], [gap] before each) and a two-line name ([twoLineNameH]) with one, so a long name keeps its genre. The
+ * need is the list's, not the selected game's or the settings': a game with no details, or Extra info off, keeps the
+ * same need, so the tile never resizes.
  */
-internal fun carouselCaptionNeed(nameH: Float, twoLineNameH: Float, rowH: Float, gap: Float, details: Boolean = true): Float =
-    if (!details) twoLineNameH
-    else max(captionDrawnHeight(nameH, listOf(rowH, rowH), gap), captionDrawnHeight(twoLineNameH, listOf(rowH), gap))
+internal fun carouselCaptionNeed(nameH: Float, twoLineNameH: Float, rowH: Float, gap: Float): Float =
+    max(captionDrawnHeight(nameH, listOf(rowH, rowH), gap), captionDrawnHeight(twoLineNameH, listOf(rowH), gap))
 
 /**
  * [carouselCaptionNeed] measured in the caption's styles: one and two lines of the name in [name] (as
  * [rememberCaptionRoom] measures them), a detail row in [info]; so it follows the text size.
  */
 @Composable
-private fun rememberCaptionNeed(name: TextStyle, info: TextStyle, details: Boolean): Float {
+private fun rememberCaptionNeed(name: TextStyle, info: TextStyle): Float {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    return remember(name, info, details, density) {
+    return remember(name, info, density) {
         with(density) {
             val nameH = measurer.measure("A", name).size.height.toDp().value
             val twoLines = measurer.measure("A\nA", name, maxLines = 2).size.height.toDp().value
             val rowH = measurer.measure("A", info).size.height.toDp().value
-            carouselCaptionNeed(nameH, twoLines, rowH, STACK_CAPTION_GAP.value, details)
+            carouselCaptionNeed(nameH, twoLines, rowH, STACK_CAPTION_GAP.value)
         }
     }
 }

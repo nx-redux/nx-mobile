@@ -99,14 +99,10 @@ internal fun TopLine(text: String) = Text(
 internal fun TopPicture(entry: Listed, image: ShelfImage, modifier: Modifier, onShotSize: ((Size) -> Unit)? = null) {
     val colors = LocalNxColors.current
     val context = LocalPlatformContext.current
-    val model: Any? = remember(image, context) {
-        val url = (image as? ShelfImage.Shot)?.url ?: (image as? ShelfImage.Box)?.url
-        topPictureCacheKey(image)?.let { ImageRequest.Builder(context).data(url).memoryCacheKey(it).build() } ?: url
-    }
     Box(modifier.background(colors.pictureGround), contentAlignment = Alignment.Center) {
         when (image) {
             is ShelfImage.Shot -> AsyncImage(
-                model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                model = rememberTopModel(image, image.url), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                 onSuccess = onShotSize?.let { report -> { state -> report(state.painter.intrinsicSize) } },
             )
             is ShelfImage.Box -> if (blurDraws) {
@@ -123,6 +119,7 @@ internal fun TopPicture(entry: Listed, image: ShelfImage, modifier: Modifier, on
                 Image(painter, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().then(sizer))
             } else {
                 // No blur to hide an enlargement: the cover layer is its own decode at the cover size, drawn sharp.
+                val model = rememberTopModel(image, image.url)
                 AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(BOX_DIM))
                 AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
@@ -182,4 +179,11 @@ internal fun Modifier.cleanTap(onTap: () -> Unit): Modifier = composed {
 private const val TOP_PAD = 0.07f            // of the width, every side
 private const val TOP_PAD_MAX_H = 0.08f      // a wide, short screen's top and bottom padding: at most this of its height
 private val TOP_BLUR: Dp = 16.dp
+/** [image]'s request for [url] under its memory key ([topPictureCacheKey]), else [url] itself. */
+@Composable
+private fun rememberTopModel(image: ShelfImage, url: String): Any {
+    val context = LocalPlatformContext.current
+    return remember(image, context) { topPictureCacheKey(image)?.let { ImageRequest.Builder(context).data(url).memoryCacheKey(it).build() } ?: url }
+}
+
 private val BOX_DIM = Color.Black.copy(alpha = 0.45f)   // role: darkens the blurred box copy so the fitted box stands out

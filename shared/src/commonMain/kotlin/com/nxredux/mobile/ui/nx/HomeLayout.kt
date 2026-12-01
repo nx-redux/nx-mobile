@@ -149,13 +149,13 @@ data class HomeBoard(
     val mode: HomeToolMode, val stripLines: Int, val topY: Float, val topH: Float,
     val top: List<HomeTopTile>,
     val gutter: Float, val gap: Float, val perRow: Int, val pinW: Float, val pinH: Float,
-    val tilesY: Float, val rowGames: Int, val pageH: Float, val toolW: Float, val toolH: Float, val stripY: Float = HOME_STRIP_TOP,
+    val tilesY: Float, val rowGames: Int, val pageH: Float, val toolW: Float, val toolH: Float,
     val shelfTiles: List<HomeRect> = emptyList(), val shelfSizes: List<Int> = emptyList(),
     val inlineGames: Int = 0, val shelfCols: List<Int> = emptyList(),
     val toolTiles: List<HomeRect> = emptyList(),
 )
 
-private const val HOME_STRIP_TOP = 2f        // the strip's room under the tab row in topY (its own offset is [homeStripTop])
+private const val HOME_STRIP_TOP = 2f        // the strip's room over its lines in topY
 private const val HOME_STRIP_LINE_GAP = 2f
 
 /** The stats strip's type: [sp] text on [lineH] dp line boxes. The composable and [homeBoard] both read it. */
@@ -196,13 +196,9 @@ internal fun homePortraitTop(body: Float, cap: Float, pinH: Float): Float =
     if (body - cap < pinH / 2) body else cap
 
 /**
- * The bundled MiSans Latin SemiBold, per em: its line metrics (hhea ascent 1044, descent 282: a natural line is 1.326 em, the
- * baseline (ascent − descent) / 2 below a line box's centre) and its visible text: the cap-top (digits 769/1000,
- * capitals 755) above the baseline and the descent (g 239, y and p 225) below it.
+ * The bundled MiSans Latin SemiBold's visible text, per em: the cap-top (digits 769/1000, capitals 755) above the
+ * baseline and the descent (g 239, y and p 225) below it.
  */
-internal const val NX_FONT_ASCENT = 1.044f
-internal const val NX_FONT_DESCENT = 0.282f
-internal const val NX_FONT_LINE = NX_FONT_ASCENT + NX_FONT_DESCENT
 internal const val HOME_FONT_CAP = 0.77f
 internal const val HOME_FONT_DESC = 0.24f
 
@@ -226,41 +222,6 @@ internal fun homeStripPitch(f: HomeFrame): Float {
     val ink = homeStripInkH(f)
     val free = homeTopY(f, 2) - NX_TILE_RING - 2 * ink
     return ink + free / (2 * HOME_STRIP_ROUND_TO_BETWEEN + 1)
-}
-
-/**
- * The strip's first line box, in dp from the body's top, placed so the strip's text sits centred between the selected
- * tab's underline ([homeUnderlineAbove]; the tab words are pinned, so it never moves) and the selected Continue's ring
- * ([NX_TILE_RING] above topY, Home's first focus): the underline to the first line's cap-top equals the last line's
- * descent to the ring. With no tab row at the top ([HomeFrame.titleHidden]) the body's top stands in for the underline. The [lines] are
- * [homeStripPitch] apart. Only the strip moves; topY does not.
- */
-internal fun homeStripTop(f: HomeFrame, lines: Int): Float {
-    val lh = homeStripLineH(f)
-    val sp = HOME_STRIP_TYPE.sp * f.textScale * f.stripScale
-    val baseline = lh / 2 + (NX_FONT_ASCENT - NX_FONT_DESCENT) / 2 * sp   // in a line box, from its top
-    val capTop = baseline - HOME_FONT_CAP * sp
-    val inkBottom = baseline + HOME_FONT_DESC * sp
-    val underline = homeUnderlineAbove(f)
-    val n = max(1, lines)
-    // above = underline + top + capTop; below = topY − ring − (top + (n − 1) · pitch + inkBottom).
-    return (homeTopY(f, n) - NX_TILE_RING - (n - 1) * homeStripPitch(f) - inkBottom - underline - capTop) / 2
-}
-
-/** How far the selected tab's underline sits above [f]'s body top ([menuTabUnderlineBottom]); 0 with no tab row at the top. */
-internal fun homeUnderlineAbove(f: HomeFrame): Float =
-    if (f.titleHidden) 0f else MENU_TAB_ROW_HEIGHT.value - menuTabUnderlineBottom()
-
-/**
- * The strip's visible text on [f] over [lines] lines ([homeStripPitch] apart): the first cap-top's depth in its line
- * box, and the ink's height from that cap-top down to the last line's descent. List and Carousel Home space their rows
- * by it, as Grid Home does with [homeStripTop].
- */
-internal fun homeStripInk(f: HomeFrame, lines: Int): Pair<Float, Float> {
-    val sp = HOME_STRIP_TYPE.sp * f.textScale * f.stripScale
-    val baseline = homeStripLineH(f) / 2 + (NX_FONT_ASCENT - NX_FONT_DESCENT) / 2 * sp
-    val capTop = baseline - HOME_FONT_CAP * sp
-    return capTop to ((max(1, lines) - 1) * homeStripPitch(f) + HOME_FONT_DESC * sp + HOME_FONT_CAP * sp)
 }
 
 internal fun homeIsWide(f: HomeFrame): Boolean = homeArrangement(f.w, homeShownH(f), f.menuRatio) == HomeArrangement.WIDE
@@ -348,7 +309,7 @@ internal fun homeBoard(
     }
     return HomeBoard(
         mode, lines, topY, topH, top, gutter, gap, perRow, pinW, pinH, bands.tilesY, rowGames, bands.pageH,
-        if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH, homeStripTop(f, lines),
+        if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH,
         bands.tiles, bands.sizes, inlineGames = inline, shelfCols = bands.cols, toolTiles = bands.tools,
     )
 }
@@ -483,7 +444,7 @@ private fun homeBoardWide(f: HomeFrame, stripLines: Int, freed: Float, tools: In
     }
     return HomeBoard(
         HomeToolMode.WIDE, stripLines, topY, topH, top, gutter, gap, perRow, pinW, pinH, bands.tilesY, rowGames,
-        bands.pageH, if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH, homeStripTop(f, stripLines),
+        bands.pageH, if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH,
         bands.tiles, bands.sizes, inline, bands.cols, toolTiles = bands.tools,
     )
 }
@@ -543,7 +504,7 @@ private fun homeBoardLarge(f: HomeFrame, stripLines: Int, freed: Float, tools: I
     return HomeBoard(
         HomeToolMode.LARGE, stripLines, topY, topH, top, gutter, gap, HOME_LARGE_PIN_COLS, pinW, pinH,
         bands.tilesY, rowGames, bands.pageH, if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH,
-        homeStripTop(f, stripLines), bands.tiles, bands.sizes, inline, bands.cols, toolTiles = bands.tools,
+        bands.tiles, bands.sizes, inline, bands.cols, toolTiles = bands.tools,
     )
 }
 

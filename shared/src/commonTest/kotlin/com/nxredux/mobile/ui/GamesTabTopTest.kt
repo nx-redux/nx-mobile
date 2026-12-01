@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.ui.nx.LauncherChrome
 import com.nxredux.mobile.ui.nx.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,7 +34,7 @@ class GamesTabTopTest {
         val sent = mutableListOf<NxButton>()
         var searched = 0; var layout = 0; var panel = 0; var lock = 0
         val icons = gameListTitleIcons(
-            LauncherChrome(), emptyList(), { sent += it }, recentIcon = true, touch = false, touchscreen = true,
+            emptyList(), { sent += it }, recentIcon = true, touch = false, touchscreen = true,
             onSearch = { searched++ }, onLayout = { layout++ }, layoutOpen = true, onPanel = { panel++ }, panelOpen = false,
             onKidsLock = { lock++ },
         )
@@ -45,8 +44,8 @@ class GamesTabTopTest {
         assertEquals(listOf(NxButton.SELECT), sent)
         assertEquals(listOf(1, 1, 1, 1), listOf(searched, layout, panel, lock))
         // No touchscreen: the Parent icon alone (the PIN's only way), and nothing without it.
-        assertEquals(listOf("Parent"), gameListTitleIcons(LauncherChrome(), emptyList(), {}, true, false, touchscreen = false, onSearch = {}, onLayout = {}, onKidsLock = {}).map { it.description })
-        assertEquals(emptyList(), gameListTitleIcons(LauncherChrome(), emptyList(), {}, true, false, touchscreen = false, onSearch = {}, onLayout = {}).map { it.description })
+        assertEquals(listOf("Parent"), gameListTitleIcons(emptyList(), {}, true, false, touchscreen = false, onSearch = {}, onLayout = {}, onKidsLock = {}).map { it.description })
+        assertEquals(emptyList(), gameListTitleIcons(emptyList(), {}, true, false, touchscreen = false, onSearch = {}, onLayout = {}).map { it.description })
     }
 
     // Search: START's (any games to search); Layout: Layouts → Layout options; the panel's icon: offered, shown, dual's rule.

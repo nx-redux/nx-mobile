@@ -30,10 +30,10 @@ class LayoutsFixedTest {
     private fun frame(size: OptionTextSize, portrait: Boolean, font: Float) =
         HomeFrame(0f, 0f, portrait, textScale = font, stripScale = nxTextScale(size.ofListLabel))
 
-    /** A game list body's rooms: its top, the bar's row kept and its room, Minimal's band to the box's bottom, the caption's details room. */
-    private data class Rooms(val top: Float, val keepBar: Boolean, val barRoom: Float?, val toBoxBottom: Boolean, val details: Boolean)
+    /** A game list body's rooms: its top, the bar's row kept and its room. */
+    private data class Rooms(val top: Float, val keepBar: Boolean, val barRoom: Float?)
 
-    private fun GameListBody.rooms() = Rooms(top, keepBarRoom, barRoom, toBoxBottom, captionDetails)
+    private fun GameListBody.rooms() = Rooms(top, keepBarRoom, barRoom)
 
     // Every style, a console's list and the Games tab: one set of rooms for every setting.
     @Test fun a_game_lists_rooms_never_move_only_their_content_does() {
@@ -75,8 +75,8 @@ class LayoutsFixedTest {
         for (style in MenuStyle.entries) {
             // The List's bar row in the main menu's bottom row's room, so its rows land on the main menu Lists'.
             val bar = if (style == MenuStyle.LIST) MENU_BOTTOM_ROW_ROOM.value else MENU_TAB_ROW_HEIGHT.value
-            assertEquals(Rooms(MENU_TAB_ROW_HEIGHT.value, keepBar = true, barRoom = bar, toBoxBottom = false, details = true), gameListBody(style, f, false, c).rooms(), "$style")
-            assertEquals(Rooms(MENU_TAB_ROW_HEIGHT.value, keepBar = false, barRoom = null, toBoxBottom = true, details = true), gameListBody(style, f, true, c).rooms(), "$style")
+            assertEquals(Rooms(MENU_TAB_ROW_HEIGHT.value, keepBar = true, barRoom = bar), gameListBody(style, f, false, c).rooms(), "$style")
+            assertEquals(Rooms(MENU_TAB_ROW_HEIGHT.value, keepBar = false, barRoom = null), gameListBody(style, f, true, c).rooms(), "$style")
         }
         val big = frame(OptionTextSize.LARGE, portrait = false, font = 1.3f)
         for (style in listOf(MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.GRID)) assertEquals(gameListHeaderHeight(big), gameListBody(style, big, false, c).top)

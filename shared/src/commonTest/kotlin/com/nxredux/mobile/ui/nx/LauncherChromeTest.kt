@@ -10,7 +10,7 @@ class LauncherChromeTest {
     // With a pad: Page title and Button hints follow their settings; the hints hidden take Netplay with them (the
     // game's menu offers it), and Recent and Search become icons.
     @Test fun with_a_pad_page_title_and_button_hints_follow_their_settings() {
-        val noBar = LauncherChrome(buttonHints = false, netplayHint = false, topIcons = true)
+        val noBar = LauncherChrome(buttonHints = false, netplayHint = false)
         assertEquals(noBar.copy(listTitle = false), launcherChromeFor(false, false, pad))
         assertEquals(LauncherChrome(listTitle = false, buttonHints = true), launcherChromeFor(false, true, pad))
         assertEquals(noBar, launcherChromeFor(true, false, pad))
@@ -19,11 +19,11 @@ class LauncherChromeTest {
 
     // Touch only: a game list's title follows Page title; no bar shows, Netplay moves to the game's menu.
     @Test fun touch_only_the_title_follows_page_title_and_no_bar_shows() {
-        val noBar = LauncherChrome(buttonHints = false, netplayHint = false, topIcons = true, noBar = true)
+        val noBar = LauncherChrome(buttonHints = false, netplayHint = false, noBar = true)
         assertEquals(noBar.copy(listTitle = false), launcherChromeFor(false, false, touch))
         assertEquals(noBar, launcherChromeFor(true, false, touch))
-        assertEquals(LauncherChrome(listTitle = false, netplayHint = false, topIcons = true, noBar = true), launcherChromeFor(false, true, touch))
-        assertEquals(LauncherChrome(netplayHint = false, topIcons = true, noBar = true), launcherChromeFor(true, true, touch))
+        assertEquals(LauncherChrome(listTitle = false, netplayHint = false, noBar = true), launcherChromeFor(false, true, touch))
+        assertEquals(LauncherChrome(netplayHint = false, noBar = true), launcherChromeFor(true, true, touch))
     }
 
     // Layouts → Netplay hint hides its hint alone; the bar stays.

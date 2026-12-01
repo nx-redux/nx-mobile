@@ -442,18 +442,17 @@ private fun HomeToolTile(tool: ToolRow, lit: Boolean, cardH: Float, modifier: Mo
 }
 
 /**
- * The stats strip, gutter to gutter ([width]), from [top] dp under the tab row ([HomeBoard.stripY] on Grid Home,
- * [homeStripTop]). [HOME_STRIP_TYPE] text on [lh] dp line boxes ([homeStripLineH]), [pitch] dp from box top to box top
+ * The stats strip, gutter to gutter ([width]), [top] dp down Home's stats header ([HomeStatsHeader.stripTop]).
+ * [HOME_STRIP_TYPE] text on [lh] dp line boxes ([homeStripLineH]), [pitch] dp from box top to box top
  * ([homeStripPitch]). The labels are grey, the values in the ink, the dot grey at 55%. [lines] 1 with a Most played
- * runs both parts on as one line, the dot padded 11 dp between. Each line starts at the left gutter, under the
- * left-aligned tab row ([MenuTabRow]); [centred] (Carousel Home, over its centred row) centres each line in [width].
+ * runs both parts on as one line, the dot padded 11 dp between. Each line starts at the left gutter.
  * Only Most played's title gives way: its `weight(1f, fill = false)` takes what is left after the fixed parts, so a
  * long line still fills the width and ellipsizes the title.
  */
 @Composable
-internal fun HomeStripLines(strip: HomeStrip, lines: Int, gutter: Float, top: Float, width: Float, lh: Float, pitch: Float, centred: Boolean = false) {
+internal fun HomeStripLines(strip: HomeStrip, lines: Int, gutter: Float, top: Float, width: Float, lh: Float, pitch: Float) {
     val most = strip.most
-    val across = if (centred) Arrangement.Center else Arrangement.Start
+    val across = Arrangement.Start
     val line = Modifier.fillMaxWidth().height(lh.dp)
     Box(Modifier.offset(gutter.dp, top.dp).width(width.coerceAtLeast(0f).dp)) {
         if (lines == 1 && most != null) {

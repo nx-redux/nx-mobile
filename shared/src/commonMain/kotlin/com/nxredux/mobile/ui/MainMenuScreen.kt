@@ -188,7 +188,6 @@ fun MainMenuScreen(
                     NxScreenScaffold(
                         rows = emptyList(), selectedIndex = 0,
                         hints = emptyList(), onSelect = onSelect, onOpen = onOpen, modifier = Modifier.weight(1f), onHint = onHint, grid = body,
-                        hideHints = chrome.emptyBarRoom,
                     )
                 }
                 // Home: List, the Grid dashboard or Carousel, by Home's own style (Layouts → Home; never
@@ -298,7 +297,7 @@ fun MainMenuScreen(
                         MinimalScreen(
                             names, selection, emptyList(), onSelect, onOpen, onLongPress, onHint, minimalSelected,
                             Modifier.weight(1f).zIndex(-1f), top = iconsRoom.value,
-                            hideHints = chrome.emptyBarRoom, toBoxBottom = true, layoutKey = layoutKey, leaving = minimalOpening != null, onSwipeSelect = onSwipeSelect,
+                            toBoxBottom = true, layoutKey = layoutKey, leaving = minimalOpening != null, onSwipeSelect = onSwipeSelect,
                         )
                     }
                     // List: the rows fade where more scrolls in.

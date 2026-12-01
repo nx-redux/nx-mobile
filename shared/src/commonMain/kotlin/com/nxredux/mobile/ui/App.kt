@@ -333,7 +333,7 @@ private fun ReleaseUndrawnPictures(state: AppState) {
             PictureRelease.NONE -> Unit
             PictureRelease.PADS -> releasePads(loader)
             // The image cache alone: every holder is emptied only once the menu is hidden ([PictureHolderSet.onTrim]).
-            PictureRelease.ALL -> PictureHolders.release(IMAGE_LOADER_HOLDER)
+            PictureRelease.ALL -> PictureHolders.release(IMAGE_LOADER_HOLDER, state::pictureReleaseFailed)
         }
     }
 }

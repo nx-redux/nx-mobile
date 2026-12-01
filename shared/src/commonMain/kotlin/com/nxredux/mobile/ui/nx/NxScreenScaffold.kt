@@ -83,6 +83,7 @@ fun NxScreenScaffold(
             // The body ends at the hint bar's top edge.
             if (grid != null) Box(Modifier.weight(1f).fillMaxWidth().then(if (bodyOverBar) Modifier.zIndex(1f) else Modifier)) {
                 grid(Modifier.fillMaxSize())
+            // Over the bar: a bar taller than its row's room ([com.nxredux.mobile.ui.bottomRowRoom]) reaches up into the body, under the rows' edge.
             } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().zIndex(1f)) {
                 // Split the height into N rows and show the whole rows that fit.
                 val density = LocalDensity.current

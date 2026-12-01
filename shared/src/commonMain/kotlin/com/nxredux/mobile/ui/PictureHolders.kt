@@ -24,14 +24,6 @@ class PictureHolderSet {
         }
     }
 
-    /** Removes the holder registered as [name], if any. */
-    fun unregister(name: String) {
-        while (true) {
-            val now = holders.load()
-            if (name !in now || holders.compareAndSet(now, now - name)) return
-        }
-    }
-
     /** Removes [name]'s entry only while it is still [release] (a newer holder under that name stays). */
     fun unregister(name: String, release: () -> Unit) {
         while (true) {
