@@ -73,19 +73,19 @@ class RaPanelTabsControllerTest {
         }
         fun step(to: Int): RaPanel { selection.value = ListSelection(to, entries.size); c.followRaPanel(); return c.raPanel.value!! }
 
-        // Game info = Achievements, nothing chosen: B1 → D → B2 opens B2 on Achievements.
+        // Nothing chosen: every game opens on Details, whatever Layouts → Game info leads with.
         c.openRaPanel()
-        assertEquals(PanelTab.ACHIEVEMENTS, c.raPanel.value?.tab)
-        assertEquals(PanelTab.DETAILS, step(1).tab)
-        assertEquals(PanelTab.ACHIEVEMENTS, step(2).tab)
-        // L1 to Details on B2: D, then B1, keep it.
-        c.onRaPanelButton(c.raPanel.value!!, NxButton.L1)
         assertEquals(PanelTab.DETAILS, c.raPanel.value?.tab)
         assertEquals(PanelTab.DETAILS, step(1).tab)
-        assertEquals(PanelTab.DETAILS, step(0).tab)
-        // A tap on Achievements, then through D: Achievements again.
-        c.selectRaPanelTab(PanelTab.ACHIEVEMENTS)
+        assertEquals(PanelTab.DETAILS, step(2).tab)
+        // R1 to Achievements on B2: through D, then B1, Achievements again.
+        c.onRaPanelButton(c.raPanel.value!!, NxButton.R1)
+        assertEquals(PanelTab.ACHIEVEMENTS, c.raPanel.value?.tab)
         assertEquals(PanelTab.DETAILS, step(1).tab)
-        assertEquals(PanelTab.ACHIEVEMENTS, step(2).tab)
+        assertEquals(PanelTab.ACHIEVEMENTS, step(0).tab)
+        // A tap on Details: D, then B2, keep it.
+        c.selectRaPanelTab(PanelTab.DETAILS)
+        assertEquals(PanelTab.DETAILS, step(1).tab)
+        assertEquals(PanelTab.DETAILS, step(2).tab)
     }
 }

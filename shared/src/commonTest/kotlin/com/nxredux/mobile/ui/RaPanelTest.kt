@@ -77,22 +77,21 @@ class RaPanelTest {
     }
 
     @Test
-    fun gameInfoPicksTheFirstTab() {
-        assertEquals(detailsTab, panelOpeningTab(both, gameInfoDetails = true, chosen = null))
-        assertEquals(achievementsTab, panelOpeningTab(both, gameInfoDetails = false, chosen = null))
-        // One tab: that one whatever Game info says.
-        assertEquals(detailsTab, panelOpeningTab(listOf(detailsTab), gameInfoDetails = false, chosen = null))
-        assertEquals(achievementsTab, panelOpeningTab(listOf(achievementsTab), gameInfoDetails = true, chosen = null))
-        assertNull(panelOpeningTab(emptyList(), gameInfoDetails = true, chosen = null))
+    fun thePanelOpensOnDetails() {
+        assertEquals(detailsTab, panelOpeningTab(both, chosen = null))
+        // One tab: that one.
+        assertEquals(detailsTab, panelOpeningTab(listOf(detailsTab), chosen = null))
+        assertEquals(achievementsTab, panelOpeningTab(listOf(achievementsTab), chosen = null))
+        assertNull(panelOpeningTab(emptyList(), chosen = null))
     }
 
     @Test
     fun aChosenTabWinsWhereTheGameHasIt() {
-        assertEquals(achievementsTab, panelOpeningTab(both, gameInfoDetails = true, chosen = achievementsTab))
-        assertEquals(detailsTab, panelOpeningTab(both, gameInfoDetails = false, chosen = detailsTab))
+        assertEquals(achievementsTab, panelOpeningTab(both, chosen = achievementsTab))
+        assertEquals(detailsTab, panelOpeningTab(both, chosen = detailsTab))
         // Not there: the game's other tab.
-        assertEquals(detailsTab, panelOpeningTab(listOf(detailsTab), gameInfoDetails = false, chosen = achievementsTab))
-        assertEquals(achievementsTab, panelOpeningTab(listOf(achievementsTab), gameInfoDetails = true, chosen = detailsTab))
+        assertEquals(detailsTab, panelOpeningTab(listOf(detailsTab), chosen = achievementsTab))
+        assertEquals(achievementsTab, panelOpeningTab(listOf(achievementsTab), chosen = detailsTab))
     }
 
     // B: a game with both tabs; D: details alone; A: achievements alone.
@@ -101,37 +100,32 @@ class RaPanelTest {
     private val achievementsOnly = panel(game, null)
 
     /** The panel following the list from [first] (on [chosen]) through [games], as the controller carries it. */
-    private fun follow(first: RaPanel, chosen: PanelTab?, gameInfoDetails: Boolean, vararg games: RaPanel): List<RaPanel> =
-        games.fold(listOf(panelOnTab(first, chosen, gameInfoDetails))) { seen, next -> seen + panelOnTab(next, seen.last().chosen, gameInfoDetails) }
+    private fun follow(first: RaPanel, chosen: PanelTab?, vararg games: RaPanel): List<RaPanel> =
+        games.fold(listOf(panelOnTab(first, chosen))) { seen, next -> seen + panelOnTab(next, seen.last().chosen) }
 
     @Test
     fun aOneTabGameNeitherShowsNorForgetsTheChoice() {
-        for (gameInfoDetails in listOf(true, false)) {
-            for (chosen in listOf(null, detailsTab, achievementsTab)) {
-                val expected = chosen ?: if (gameInfoDetails) detailsTab else achievementsTab
-                for (middle in listOf(detailsOnly, achievementsOnly)) {
-                    val (b1, m, b2) = follow(bothTabs, chosen, gameInfoDetails, middle, bothTabs)
-                    val label = "Game info details=$gameInfoDetails, chosen=$chosen, through ${panelTabs(middle)}"
-                    assertEquals(expected, b1.tab, label)
-                    assertEquals(panelTabs(middle).single(), m.tab, label)
-                    assertEquals(chosen, m.chosen, label)
-                    assertEquals(expected, b2.tab, label)
-                }
+        for (chosen in listOf(null, detailsTab, achievementsTab)) {
+            val expected = chosen ?: detailsTab
+            for (middle in listOf(detailsOnly, achievementsOnly)) {
+                val (b1, m, b2) = follow(bothTabs, chosen, middle, bothTabs)
+                val label = "chosen=$chosen, through ${panelTabs(middle)}"
+                assertEquals(expected, b1.tab, label)
+                assertEquals(panelTabs(middle).single(), m.tab, label)
+                assertEquals(chosen, m.chosen, label)
+                assertEquals(expected, b2.tab, label)
             }
         }
     }
 
     @Test
     fun detailsReadLateRepickTheTab() {
-        for (gameInfoDetails in listOf(true, false)) {
-            val opened = panelOnTab(achievementsOnly, chosen = null, gameInfoDetails = gameInfoDetails)
-            assertEquals(achievementsTab, opened.tab)
-            val read = panelOnTab(opened.copy(details = details), opened.chosen, gameInfoDetails)
-            assertEquals(if (gameInfoDetails) detailsTab else achievementsTab, read.tab)
-        }
+        val opened = panelOnTab(achievementsOnly, chosen = null)
+        assertEquals(achievementsTab, opened.tab)
+        assertEquals(detailsTab, panelOnTab(opened.copy(details = details), opened.chosen).tab)
         // A tab chosen meanwhile stays.
-        val chosen = panelOnTab(achievementsOnly, chosen = achievementsTab, gameInfoDetails = true)
-        assertEquals(achievementsTab, panelOnTab(chosen.copy(details = details), chosen.chosen, gameInfoDetails = true).tab)
+        val chosen = panelOnTab(achievementsOnly, chosen = achievementsTab)
+        assertEquals(achievementsTab, panelOnTab(chosen.copy(details = details), chosen.chosen).tab)
     }
 
     @Test

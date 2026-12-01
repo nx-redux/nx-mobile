@@ -144,8 +144,8 @@ internal class RaScreenController(
         _raPanel.value = null
     }
 
-    /** [p] on its tab, with the player's [chosen] one carried on ([panelOnTab]; else Layouts → Game info's). */
-    private fun withTab(p: RaPanel, chosen: PanelTab?): RaPanel = panelOnTab(p, chosen, gameInfoDetails = !settings.menuInfoAchievements)
+    /** [p] on its tab, with the player's [chosen] one carried on ([panelOnTab]). */
+    private fun withTab(p: RaPanel, chosen: PanelTab?): RaPanel = panelOnTab(p, chosen)
 
     /** The menus' stored info changed: the open panel shows its game's details from it. */
     fun followRaPanelDetails() {
