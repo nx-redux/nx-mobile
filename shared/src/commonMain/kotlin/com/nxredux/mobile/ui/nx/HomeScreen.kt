@@ -366,15 +366,15 @@ internal fun BoxWithConstraintsScope.homeFrameHere(squareIsPortrait: Boolean = f
 }
 
 /**
- * Home's stats header on [f]: its [room] from the strip's data alone, so Home stats never moves what is under it, and
- * whether its lines are [drawn] (Home stats on, with a strip to draw).
+ * Home's stats header on [f]: its [room] from the strip's data alone, so no setting moves what is under it, and
+ * whether its lines are [drawn]: a strip to draw, Home stats on, and Page title on (it hides what the title row shows).
  */
 internal data class HomeHeader(val room: HomeStatsHeader, val drawn: Boolean)
 
 /** [HomeHeader] for [strip] on [f] under [chrome]: every Home layout's header and strip go by it. */
 internal fun homeHeaderFor(f: HomeFrame, strip: HomeStrip?, chrome: LauncherChrome): HomeHeader {
     val lines = homeStripLines(strip)
-    return HomeHeader(homeStatsHeader(f.copy(titleHidden = true), lines)!!, drawn = lines > 0 && chrome.homeStats)
+    return HomeHeader(homeStatsHeader(f.copy(titleHidden = true), lines)!!, drawn = lines > 0 && chrome.homeStats && chrome.listTitle)
 }
 
 /**

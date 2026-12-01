@@ -40,6 +40,7 @@ import com.nxredux.mobile.ui.nx.NxTopIcons
 import com.nxredux.mobile.ui.nx.launcherTopActions
 import com.nxredux.mobile.ui.nx.TopIconAction
 import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
+import com.nxredux.mobile.ui.nx.LauncherChrome
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.LocalFooterMode
@@ -247,11 +248,11 @@ fun MainMenuScreen(
                             BoxWithConstraints(m) {
                                 // Home's stats header in the room left of Recent and Search ([homeStatsHeader], two
                                 // lines): Consoles and Collections show the selected one's name and count there
-                                // ([GridTitleLines]), Tools and a menu on two screens (the top one shows them) nothing;
-                                // every tab's tiles start under it, as Home's page does.
+                                // ([GridTitleLines], [gridTabTitleShown]), Tools nothing; every tab's tiles start under
+                                // it, as Home's page does, whatever it shows.
                                 val whole = homeFrameHere(squareIsPortrait = true)   // Home's own frame, so the header lines up
                                 val header = whole?.let { homeStatsHeader(it, GRID_TITLE_LINES) }
-                                if (whole != null && header != null && !dual) {
+                                if (whole != null && header != null && gridTabTitleShown(chrome, dual)) {
                                     val inset = nxPageInset()
                                     val titleWidth = (maxWidth - inset.start - inset.end).value - iconsWidth
                                     GridTabTitle(tiles, selection, inset.start.value, header.stripTop, titleWidth, homeStripLineH(whole), homeStripPitch(whole))
@@ -434,6 +435,12 @@ private val NoCaptionInfo: () -> List<InfoLine> = { emptyList() }
  * ([topIcons]), so its first row is never under them; none without them.
  */
 internal fun mainMenuIconsRoom(topIcons: Boolean): Dp = if (topIcons) MENU_TAB_ROW_HEIGHT else 0.dp
+
+/**
+ * Whether a main menu Grid's header shows the selected console's or collection's name and count: Page title on (it
+ * hides what the title row shows) and one screen (on two the top screen shows them). The room stays either way.
+ */
+internal fun gridTabTitleShown(chrome: LauncherChrome, dual: Boolean): Boolean = chrome.listTitle && !dual
 
 /** What stands where the tab row is: null for the tab row (two tabs or more); a pushed tab's label; else (one tab) the app's name. */
 internal fun mainMenuTitle(screen: Screen.Systems): String? = when {

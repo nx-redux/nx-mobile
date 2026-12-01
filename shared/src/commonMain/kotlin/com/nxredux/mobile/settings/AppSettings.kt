@@ -320,7 +320,8 @@ interface AppSettings {
         get() = OptionTextSize.DEFAULT
         set(value) {}
     /**
-     * Layouts → Page title: a game list's title and the game info under it (default on); hidden, their room stays empty.
+     * Layouts → Page title: what the title row shows (default on): a game list's title and the game info under it, Home's
+     * stats and a main menu Grid's selected name and count; hidden, their room stays empty.
      * The main menu's tabs always show ([com.nxredux.mobile.ui.nx.launcherChromeFor]).
      */
     var menuPageTitle: Boolean

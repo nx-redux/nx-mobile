@@ -80,14 +80,22 @@ class LayoutsFixedTest {
         }
     }
 
-    // Every Home layout's header: one room for every setting, the strip's lines drawn only with Home stats on.
+    // Every Home layout's header: one room for every setting, the strip's lines drawn only with Home stats and Page
+    // title both on (Page title hides what the title row shows).
     @Test fun homes_header_room_never_moves_only_its_strip_does() {
         val strips = listOf(null, HomeStrip("1h", false, null, null), HomeStrip("1h", false, "3", HomeStripMost("Zelda", "1h")))
         for (portrait in flags) for (font in listOf(0.85f, 1f, 1.3f)) for (strip in strips) {
             val f = HomeFrame(640f, 436f, portrait, textScale = font, titleHidden = true)
             val rooms = chromes().map { homeHeaderFor(f, strip, mainMenuBodyChrome(it)).room }.toSet()
             assertEquals(1, rooms.size, "portrait=$portrait font=$font strip=$strip")
-            for (c in chromes()) assertEquals(strip != null && c.homeStats, homeHeaderFor(f, strip, mainMenuBodyChrome(c)).drawn, "$c strip=$strip")
+            for (c in chromes()) assertEquals(strip != null && c.homeStats && c.listTitle, homeHeaderFor(f, strip, mainMenuBodyChrome(c)).drawn, "$c strip=$strip")
         }
+    }
+
+    // A Consoles or Collections Grid's header shows the selected one's name and count only with Page title on and on one
+    // screen (two: the top screen shows them); its room stays either way.
+    @Test fun a_grid_tabs_title_follows_page_title() {
+        for (c in chromes()) for (dual in flags)
+            assertEquals(c.listTitle && !dual, gridTabTitleShown(mainMenuBodyChrome(c), dual), "$c dual=$dual")
     }
 }

@@ -159,7 +159,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.HOME_STATS -> SettingText(
         "This month and Most played",
         "Hide removes Home's stats strip (This month, Most played) in every Home layout; its room stays empty, so " +
-            "Home does not move. The cards keep their play time and achievements: Extra info hides those.",
+            "Home does not move. Page title Off hides it too. The cards keep their play time and achievements: Extra info hides those.",
     )
     SettingsKind.MENU_ORIENTATION -> quiet("A Carousel scrolls across, or up and down")
     SettingsKind.CONTROLLER_ART -> quiet(
@@ -191,9 +191,10 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "MENU menu gains a Details item. Two screens: the trophy and Achievements, for a set.",
     )
     SettingsKind.PAGE_TITLE -> SettingText(
-        "Game list titles",
-        "Hide removes a game list's title and the game info under it; their room stays empty, so nothing moves. The " +
-            "main menu's tabs always show, and L1 / R1 switch tabs.",
+        "What the title row shows",
+        "Hide removes what the title row shows: a game list's title and the game info under it, Home's stats, and the " +
+            "selected console's or collection's name and count above a Grid. Their room stays empty, so nothing moves. " +
+            "The main menu's tabs always show, and L1 / R1 switch tabs.",
     )
     SettingsKind.BUTTON_HINTS -> quiet(
         "The hint bar along the main menu and game lists",
