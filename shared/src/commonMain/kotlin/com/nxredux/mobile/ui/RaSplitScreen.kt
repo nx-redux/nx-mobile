@@ -63,7 +63,6 @@ internal fun RaPageWithProfile(state: AppState, c: RaController, split: Boolean,
                 }
             },
             leftShare = share,
-            divider = false,
         )
     }
 }

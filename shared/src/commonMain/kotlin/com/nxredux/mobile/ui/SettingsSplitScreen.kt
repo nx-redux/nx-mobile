@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
@@ -18,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxHintBarKeepHeight
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxHintBar
@@ -150,24 +148,21 @@ internal fun HintsBesideWords(hints: List<Hint>, onHint: (NxButton) -> Unit, mod
 private fun WithCurrent(current: () -> Int, content: @Composable (Int) -> Unit) = content(current())
 
 /**
- * The two-pane frame on a wide landscape window ([settingsSplit]): [left] in [SETTINGS_SPLIT_LEFT] of the width, a [SPLIT_DIVIDER]
- * divider at 8%, [right] in the rest, then [over] drawn over both panes (a dialog's scrim covers the whole window).
- * Both panes' hint bars keep their height, so their rows stay level when only the focused one shows hints (a word
- * block pane's empty bar keeps the row clear under its words, its hints beside it, [HintsBesideWords]). Used by the
- * column browsers (RetroAchievements, Game Tracker) and the in-game menu, which passes its
- * own [leftShare] and no [divider] (its list sits beside the game panel as one surface).
+ * The two-pane frame on a wide landscape window ([settingsSplit]): [left] in [leftShare] of the width, [right] in the
+ * rest, no line between them (as Settings' stage), then [over] drawn over both panes (a dialog's scrim covers the
+ * whole window). Both panes' hint bars keep their height, so their rows stay level when only the focused one shows
+ * hints (a word block pane's empty bar keeps the row clear under its words, its hints beside it, [HintsBesideWords]).
+ * Used by the column browsers (RetroAchievements, Game Tracker) and the in-game menu, which passes its own [leftShare].
  */
 @Composable
 internal fun SplitPanes(
     left: @Composable () -> Unit, right: @Composable () -> Unit, over: @Composable () -> Unit = {},
-    leftShare: Float = SETTINGS_SPLIT_LEFT, divider: Boolean = true,
+    leftShare: Float = SETTINGS_SPLIT_LEFT,
 ) {
-    val colors = LocalNxColors.current
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalNxHintBarKeepHeight provides true) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(leftShare).fillMaxHeight()) { left() }
-                if (divider) Box(Modifier.width(SPLIT_DIVIDER).fillMaxHeight().background(colors.inkEdge))   // the divider between the panes: a hairline
                 Box(Modifier.weight(1f - leftShare).fillMaxHeight()) { right() }
             }
         }

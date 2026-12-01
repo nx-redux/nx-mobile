@@ -668,9 +668,7 @@ private fun SplitBody(
         val wordsNeed = rememberWordListWidth(split.panes.left, menuWordSize(), opened = true) + (nxListInset() - MenuPillPadding) + 12.dp
         val grows = split.panes.left.kind == PageKind.Root
         SplitPanes(
-            // No divider: the list and the panel (or the page) are one surface.
             leftShare = if (grows) maxOf(SETTINGS_SPLIT_LEFT, wordsNeed / maxWidth).coerceAtMost(WORDS_PANE_MAX_SHARE) else SETTINGS_SPLIT_LEFT,
-            divider = false,
             left = {
                 val l = leftPane(state, split, onSelect, onActivate, onChange)
                 PaneBody(split.panes.left, rowHeight, l.onSelect, l.onActivate, l.onChange, detail, l.focused, l.opened)
