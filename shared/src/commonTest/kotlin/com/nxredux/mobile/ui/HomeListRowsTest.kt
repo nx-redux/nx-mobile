@@ -11,7 +11,7 @@ import com.nxredux.mobile.ui.nx.homeListAnchorUniform
 import com.nxredux.mobile.ui.nx.homeListRows
 import com.nxredux.mobile.ui.nx.homeListScrollUniform
 import com.nxredux.mobile.ui.nx.homeListViewport
-import com.nxredux.mobile.ui.nx.homeListTopRoom
+import com.nxredux.mobile.ui.nx.homePickTopRoom
 import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
@@ -42,13 +42,10 @@ class HomeListRowsTest {
         assertEquals("Pick a game", homeListRows(listOf(MainRow.PickAGame)).single().label)
     }
 
-    // The tab row hidden with no stats header: the rows run up beside Recent and Search, as a main menu List's do, so
-    // the list sits as far under the page's top as over its band; the Pick a game card still keeps the row clear.
-    @Test fun list_home_keeps_the_tab_rows_room_only_for_a_header_or_the_pick_a_game_card() {
-        assertEquals(0.dp, homeListTopRoom(tabRow = false, header = null, pickAGame = false))
-        assertEquals(MENU_TAB_ROW_HEIGHT, homeListTopRoom(tabRow = false, header = null, pickAGame = true))
-        assertEquals(40.dp, homeListTopRoom(tabRow = false, header = 40.dp, pickAGame = false))   // the stats header's own height
-        assertEquals(0.dp, homeListTopRoom(tabRow = true, header = null, pickAGame = false))
+    // The Pick a game card under the stats header, or with none under the Recent and Search icons' row.
+    @Test fun the_pick_a_game_card_sits_under_the_header_or_the_icons() {
+        assertEquals(MENU_TAB_ROW_HEIGHT, homePickTopRoom(header = null))
+        assertEquals(40.dp, homePickTopRoom(header = 40.dp))   // the stats header's own height
     }
 
     // The selection moves freely; with [margin] 2 rows past it the list scrolls only when it reaches the third row from an edge.

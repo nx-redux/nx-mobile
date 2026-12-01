@@ -4,6 +4,7 @@ import com.nxredux.mobile.settings.OptionTextSize
 import com.nxredux.mobile.ui.nx.HomeFrame
 import com.nxredux.mobile.ui.nx.ListTop
 import com.nxredux.mobile.ui.nx.homeListViewport
+import com.nxredux.mobile.ui.nx.homeStatsHeader
 import com.nxredux.mobile.ui.nx.nxOptionsRowHeight
 import com.nxredux.mobile.ui.nx.nxTextScale
 import com.nxredux.mobile.ui.nx.titledListTop
@@ -61,5 +62,16 @@ class ListRowsAlignTest {
     @Test fun on_the_handheld_every_list_shows_ten_rows_from_124_px() {
         val f = frame(OptionTextSize.LARGE, portrait = false, font = 1f)
         assertEquals(Rows(124, 10, 844), rows(titledListTop(f), 960, 36f, 2f))
+    }
+
+    // The title's room is the game list header's own height, so the header fills it exactly; Home's stats header (two
+    // lines, the most it draws) fits inside it, so Home's rows never sit lower than the others'.
+    @Test fun the_headers_fill_the_titles_room() {
+        for (size in OptionTextSize.entries) for (portrait in listOf(false, true)) for (font in listOf(0.85f, 1f, 1.3f, 2f)) {
+            val f = frame(size, portrait, font)
+            val case = "$size portrait=$portrait font=$font"
+            assertEquals(gameListHeaderHeight(f), titledListTop(f).room, case)
+            assertTrue(homeStatsHeader(f.copy(titleHidden = true), 2)!!.height <= titledListTop(f).room, case)
+        }
     }
 }
