@@ -46,6 +46,10 @@ under the Search keyboard; Home's Grid ending level with the Games Grid; the Tit
 - [ ] Settings pages and the tools with Button hints hidden (no bar, no row kept for it); Device Sync and the
   RetroAchievements download page then show no key cues: keep, or always show theirs?
 - [ ] Game list title: a long console name beside the place; the Minimal title lands before the place shows.
+- [ ] Tools' right sides and one-pane pages end right on the hint bar's row (16 dp up with hints hidden): Settings and
+  Emulation rows, a Layouts group's picture, RetroAchievements' lists, profile and settings, Game Tracker's list and
+  sessions, Artwork's pages; scrolled to the end the last row whole, mid-list a part row under the fade; no line
+  between the columns of RetroAchievements and Game Tracker.
 - [ ] Word blocks sit right on the hint bar's row (no gap) with hints shown and 16 dp up with them hidden: Settings and
   Artwork wide and narrow, RetroAchievements beside the profile, as the dimmed pane beside a level and one pane, Cheats
   & Patches, Device Sync (its message pages' last line on the row); under a pad skin; a short screen where they scroll.

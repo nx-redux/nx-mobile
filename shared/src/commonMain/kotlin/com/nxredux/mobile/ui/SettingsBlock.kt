@@ -1,7 +1,10 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.ui.nx.PageInset
-import com.nxredux.mobile.ui.nx.LocalInSkin
+import com.nxredux.mobile.ui.nx.FooterMode
+import com.nxredux.mobile.ui.nx.LocalFooterMode
+import com.nxredux.mobile.ui.nx.LocalNxHintBarHidden
+import com.nxredux.mobile.ui.nx.hintBarDrawn
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.rememberNxRowSnapFling
 import com.nxredux.mobile.ui.nx.LocalNxFontWeights
@@ -136,25 +139,29 @@ fun settingsFrameLeft(stageWidth: Dp, sectionRight: Dp, gutter: Dp): Dp =
     stageWidth - gutter - settingsFrameWidth(stageWidth, sectionRight, gutter)
 
 /**
- * The blocks' bottom inset inside the screen slot. App already pads the shell by the system bars (the gesture bar
- * included) and HandheldShell puts the slot above the on-screen pad, so this is all that is added here.
+ * A page's content's bottom inset with no hint bar row under it: its end (a word block's last word, a list's last row)
+ * rests on the line the main menu's tab words and a hint bar's words sit on (the middle of a
+ * [com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT] row), so no band of nothing is left under it.
  */
-val SETTINGS_BLOCK_BOTTOM = 32.dp
+internal val SETTINGS_CONTENT_BOTTOM = 16.dp
 
 /**
- * The blocks' bottom inset here ([SETTINGS_BLOCK_BOTTOM]): half of it inside a pad skin's frame, as the side inset
- * ([com.nxredux.mobile.ui.nx.PAGE_INSET_SKIN]), the frame and its bezel being a margin already (on a skin's small touch
- * screen the full one left a band of nothing between a scrolling list and the hints).
+ * Whether a page draws a hint bar's row at its foot: asked for ([hintBar]) and drawn under [footer] and [hidden]
+ * ([hintBarDrawn], the bar's own test); an empty bar keeps its row too (a pane whose hints the other pane shows).
  */
+internal fun settingsBarRow(hintBar: Boolean, footer: FooterMode, hidden: Boolean): Boolean =
+    hintBar && hintBarDrawn(footer, hidden, always = false)
+
+/**
+ * A page's content's bottom inset: none above a bar's row ([barRow]), whose own room is the gap, so the content ends
+ * right on it; else [SETTINGS_CONTENT_BOTTOM]. Inside a pad skin the same.
+ */
+internal fun settingsContentBottom(barRow: Boolean): Dp = if (barRow) 0.dp else SETTINGS_CONTENT_BOTTOM
+
+/** [settingsContentBottom] for content above the page's own hint bar ([settingsBarRow]). */
 @Composable
-internal fun settingsBlockBottom(): Dp = if (LocalInSkin.current) SETTINGS_BLOCK_BOTTOM / 2 else SETTINGS_BLOCK_BOTTOM
-
-/**
- * The section words' bottom inset with no hint bar row under them: their last word rests on the line the main menu's
- * tab words and a hint bar's words sit on (the middle of a [com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT] row), not a
- * rows block's deeper inset, so no band of nothing is left under it.
- */
-internal val SETTINGS_WORDS_BOTTOM = 16.dp
+internal fun pageContentBottom(): Dp =
+    settingsContentBottom(settingsBarRow(hintBar = true, LocalFooterMode.current, LocalNxHintBarHidden.current))
 
 
 /** The label line ("Settings") above the first section: [NxTextSizes.menuInfo], this far above it. */
@@ -434,7 +441,7 @@ private class SectionWidthSlot {
 
 /**
  * The rows block: its first line at [SETTINGS_ROWS_TOP] under the top whatever the page's length, its rows running down
- * to [settingsBlockBottom] above the bottom; past that they scroll. Narrow: the
+ * to [pageContentBottom] above the bottom; past that they scroll. Narrow: the
  * gutter in from both sides; wide: the fixed frame's width ([settingsFrameWidth]), its right edge the gutter in. Its
  * first line is [title] in hint at 13 sp (after [mode]'s crumb in inkDim), level with the row labels and 6 dp above the
  * first row; then [header] (a banner, a page's lines), then [rows], which take what is left and scroll there (each list
@@ -451,7 +458,7 @@ fun SettingsRowsBlock(
     Column(
         modifier.fillMaxSize().padding(
             start = if (mode.crumb != null) settingsPlateStart() else 0.dp,   // narrow: the plates' edge on both sides; wide: from the frame's left edge
-            top = SETTINGS_ROWS_TOP, end = settingsPlateEnd(), bottom = if (listBottom) 0.dp else settingsBlockBottom(),
+            top = SETTINGS_ROWS_TOP, end = settingsPlateEnd(), bottom = if (listBottom) 0.dp else pageContentBottom(),
         ),
         verticalArrangement = Arrangement.Top,
     ) {
@@ -468,7 +475,7 @@ fun SettingsRowsBlock(
         )
         header?.invoke()
         Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
-            CompositionLocalProvider(LocalSettingsRowsBottom provides if (listBottom) settingsBlockBottom() else 0.dp, content = rows)
+            CompositionLocalProvider(LocalSettingsRowsBottom provides if (listBottom) pageContentBottom() else 0.dp, content = rows)
         }
     }
 }

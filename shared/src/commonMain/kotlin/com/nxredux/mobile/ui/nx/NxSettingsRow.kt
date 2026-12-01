@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -262,7 +263,10 @@ fun NxSettingsPage(
         NxTitledBody(title, Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxSize()) {
                 header?.invoke()
-                NxSettingsList(rows, selectedIndex, onSelect, onOpen, onEvent, Modifier.weight(1f), onTruncated, preview)
+                // The list's end right on the hint bar's row, as the rows block's ([com.nxredux.mobile.ui.pageContentBottom]).
+                CompositionLocalProvider(com.nxredux.mobile.ui.LocalSettingsRowsBottom provides com.nxredux.mobile.ui.pageContentBottom()) {
+                    NxSettingsList(rows, selectedIndex, onSelect, onOpen, onEvent, Modifier.weight(1f), onTruncated, preview)
+                }
             }
         }
         NxHintBar(hints, onHint = onHint)

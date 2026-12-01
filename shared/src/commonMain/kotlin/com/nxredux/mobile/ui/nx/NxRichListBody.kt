@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
 import com.nxredux.mobile.ui.LocalSettingsRowsBottom
+import com.nxredux.mobile.ui.pageContentBottom
 import com.nxredux.mobile.ui.SettingsRowsBlock
 import com.nxredux.mobile.ui.LocalSettingsBlock
 import androidx.compose.foundation.layout.Box
@@ -72,12 +73,11 @@ fun NxRichListBody(
         val label = nxListLabelSize(pitch)
         val inset = nxListInset()
         Column(Modifier.fillMaxSize()) {
-            // The body ends at the hint bar's top edge. Under the title row the list fades where more scrolls in, a
-            // quarter of a plain row clear above the hints, as the main menu's. The rich rows tile the slot whole
-            // (NxRichList sizes them to it), and [NxTitledBody] centres the block by eye between the title and the hints.
+            // The body ends at the hint bar's top edge, the list's end right on it ([pageContentBottom]); under the
+            // title row the list fades where more scrolls in. The rich rows tile the slot whole (NxRichList sizes them
+            // to it), and [NxTitledBody] centres the block by eye between the title and the hints.
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val n = maxOf(2, nxRowCountFor(maxHeight, pitch))
-                val bottomGap = maxHeight / n / 4
+                val bottomGap = pageContentBottom()
                 NxTitledBody(title, Modifier.fillMaxSize(), titleSuffix, trailing = icons) {
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {

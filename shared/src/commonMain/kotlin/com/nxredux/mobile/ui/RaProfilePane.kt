@@ -66,7 +66,7 @@ internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp 
     Column(
         modifier.fillMaxSize().nxScrollFade(scroll, strong = true).verticalScroll(scroll)
             // the content edge on the right, as the words on the left (not a highlight's, a list inset further out)
-            .padding(start = start, end = nxPageInset().end, top = top, bottom = 28.dp),
+            .padding(start = start, end = nxPageInset().end, top = top, bottom = pageContentBottom()),   // its end right on the hints' row
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ProfileSum(groupThousands(p.achievements), if (p.achievements == 1) "Achievement" else "Achievements", colors.listText, label, small, Modifier.weight(1f))

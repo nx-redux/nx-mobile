@@ -85,7 +85,7 @@ internal fun SettingsSplitScreen(state: AppState, s: Screen, selection: State<Li
  * and [current] drops to the open grey with a "›". [current] is read only by the word block ([WithCurrent]), so a
  * d-pad move on the root recomposes the words and the preview, not the stage. A tap on a word calls [onWordTap]. The
  * root's hints ([onHint] answers a tap on one) and a page's both sit at the foot of the right side; the word block
- * keeps that row clear under it and sits on it, or rests at the foot with hints hidden ([settingsWordsBottom]).
+ * keeps that row clear under it and sits on it, or rests at the foot with hints hidden ([settingsContentBottom]).
  * [over] is drawn over the whole stage (a dialog's scrim takes every tap).
  */
 @Composable

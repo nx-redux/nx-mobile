@@ -128,22 +128,25 @@ class SettingsBlockTest {
         assertEquals("", settingsBlockLine(null, ""))
     }
 
-    // A word block sits on a drawn bar row (no inset) and rests 16 dp up without one; a skin takes the same rule.
-    @Test fun wordsOnTheBarRow() {
-        assertTrue(settingsWordsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = false))
-        assertEquals(0.dp, settingsWordsBottom(barRow = true))
-        assertEquals(16.dp, settingsWordsBottom(barRow = false))
+    // Content (a word block, a list's end) sits on a drawn bar row with no inset and rests 16 dp up without one; a skin
+    // takes the same rule, there being no skin input.
+    @Test fun contentOnTheBarRow() {
+        assertTrue(settingsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = false))
+        assertEquals(0.dp, settingsContentBottom(barRow = true))
+        assertEquals(16.dp, settingsContentBottom(barRow = false))
     }
 
-    // Button hints hidden, or a touch-only screen: no row, the words at the foot.
-    @Test fun wordsWithoutABarRow() {
-        assertFalse(settingsWordsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = true))
-        assertFalse(settingsWordsBarRow(hintBar = true, footer = FooterMode.BUTTONS, hidden = false))
-        assertFalse(settingsWordsBarRow(hintBar = false, footer = FooterMode.HINTS, hidden = false))
+    // Button hints hidden, or a touch-only screen: no row, the content's end 16 dp above the foot.
+    @Test fun contentWithoutABarRow() {
+        assertFalse(settingsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = true))
+        assertFalse(settingsBarRow(hintBar = true, footer = FooterMode.BUTTONS, hidden = false))
+        assertFalse(settingsBarRow(hintBar = false, footer = FooterMode.HINTS, hidden = false))
+        assertEquals(16.dp, settingsContentBottom(settingsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = true)))
     }
 
-    // A two-pane left block with no hints of its own (the other pane focused) still keeps the row: its empty bar is drawn.
-    @Test fun wordsKeepTheRowWithoutHints() {
-        assertEquals(hintBarDrawn(FooterMode.HINTS, hidden = false, always = false), settingsWordsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = false))
+    // A pane with no hints of its own (the other pane focused) still draws its empty bar, so its content stays on the row.
+    @Test fun contentKeepsTheRowWithoutHints() {
+        assertEquals(hintBarDrawn(FooterMode.HINTS, hidden = false, always = false), settingsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = false))
+        assertEquals(0.dp, settingsContentBottom(settingsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = false)))
     }
 }

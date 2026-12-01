@@ -307,7 +307,7 @@ internal fun LayoutPreviewPage(
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         Column(Modifier.weight(1f).fillMaxHeight()) { text(Modifier, Dp.Infinity, null) }
                         BoxWithConstraints(
-                            Modifier.weight(1f).fillMaxHeight().padding(end = nxListInset(), bottom = 12.dp),
+                            Modifier.weight(1f).fillMaxHeight().padding(end = nxListInset(), bottom = pageContentBottom()),   // where it reaches the foot, right on the hints' row
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             framed(min(maxWidth, (maxHeight - PICTURE_MAT * 2) * aspect + PICTURE_MAT * 2))
@@ -324,7 +324,7 @@ internal fun LayoutPreviewPage(
                     text(if (portrait) Modifier else Modifier.fillMaxWidth(), if (portrait) Dp.Infinity else pageH * PREVIEW_ROWS_SHARE, null)
                     // The picture at the page's width (inset), smaller when the rows leave less height; the room left stays below.
                     BoxWithConstraints(
-                        Modifier.fillMaxWidth().weight(1f).padding(start = nxListInset(), end = nxListInset(), top = 16.dp, bottom = 12.dp),
+                        Modifier.fillMaxWidth().weight(1f).padding(start = nxListInset(), end = nxListInset(), top = 16.dp, bottom = pageContentBottom()),
                         contentAlignment = Alignment.TopStart,
                     ) {
                         framed(min(min(maxWidth, PREVIEW_MAX_WIDTH), ((maxHeight - PICTURE_MAT * 2) * aspect + PICTURE_MAT * 2).coerceAtLeast(0.dp)))
