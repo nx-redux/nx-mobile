@@ -234,7 +234,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
             screen = { m ->
                 NxTheme(colors = look.colors) {
                     val footer = footerModeFor(controllerConnected, LocalPadBelow.current)
-                    // AppState needs it too: the tab row's focus follows whether Page title's Hide is in effect.
+                    // AppState needs it too: its chrome ([AppState.launcherChrome]) follows whether Button hints' Hide is in effect.
                     LaunchedEffect(footer) { state.onFooterMode(footer) }
                     // Onboarding's customise pages follow the device: the pad is a choice only without a controller (a
                     // clip-on counts too: the menu shows no skin with one, so its page would preview nothing).

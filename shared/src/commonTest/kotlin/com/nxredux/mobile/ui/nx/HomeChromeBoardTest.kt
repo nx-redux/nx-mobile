@@ -14,7 +14,7 @@ class HomeChromeBoardTest {
     private fun tiles(b: HomeBoard, k: HomeTopKind) = b.top.filter { it.kind == k }.map { it.rect }
     private fun continueOf(b: HomeBoard) = tiles(b, HomeTopKind.CONTINUE).single()
 
-    /** [base] with the tab row hidden (its 44 dp in the body) unless [title]. */
+    /** [base] with no tab row at the top (its 44 dp in the body) unless [title]. */
     private fun chrome(base: HomeFrame, title: Boolean) = base.copy(h = base.h + (if (title) 0f else 44f), titleHidden = !title)
 
     // The Fold cover (475 × 291 between the bars), the portrait strip 14 / 18: topY 2 + 2 · 18 + 2 + 8 = 48, the top

@@ -93,8 +93,8 @@ private val keepWake = Channel<Unit>(Channel.CONFLATED)
 @Volatile private var keepLoader: ImageLoader? = null
 
 /**
- * Whether one of the app's screens is started: the loader empties its memory cache to nothing while none is
- * ([com.nxredux.mobile.ui.pictureMemory]) and gives it back when one starts, from the activities' lifecycle.
+ * Whether one of the app's screens is in front: the loader empties its memory cache to nothing on the system's "UI
+ * hidden" memory signal ([com.nxredux.mobile.ui.pictureMemory]) and gives it back when a screen starts.
  */
 private fun ImageLoader.inFront(): Boolean = (memoryCache?.maxSize ?: 0L) > 0L
 

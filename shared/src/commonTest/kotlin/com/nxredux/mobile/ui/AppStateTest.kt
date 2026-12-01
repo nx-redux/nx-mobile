@@ -13805,7 +13805,7 @@ class AppStateTest {
         assertEquals("Delta", assertIs<MainRow.PinnedTool>(state.homeFocus()).row.label)
     }
 
-    // Home reports its frame with the tab row hidden (its 44 dp in the body): Continue grows, all 12 tools stay in
+    // Home reports its frame with no tab row at the top (its 44 dp in the body): Continue grows, all 12 tools stay in
     // their band, and focus stays on the selected tool.
     @Test fun a_hidden_tab_row_keeps_all_pinned_tools() = runTest {
         val state = b2Home(games = 6, tools = 12); state.load(); advanceUntilIdle()

@@ -103,7 +103,7 @@ private val HOME_TITLE_ROOM = MENU_TAB_ROW_HEIGHT.value
  */
 internal data class HomeStatsHeader(val height: Float, val lines: Int, val stripTop: Float, val body: HomeFrame)
 
-/** [HomeStatsHeader] for Home's frame [f] and the strip's [stripLines] (0: none); null with the tab row shown. */
+/** [HomeStatsHeader] for Home's frame [f] and the strip's [stripLines] (0: none); null with a tab row at the top. */
 internal fun homeStatsHeader(f: HomeFrame, stripLines: Int): HomeStatsHeader? {
     if (!f.titleHidden) return null
     val lines = homeStripLinesShown(f, stripLines)
@@ -115,7 +115,7 @@ internal fun homeStatsHeader(f: HomeFrame, stripLines: Int): HomeStatsHeader? {
 /** The least room above and below the header's strip. */
 internal const val HOME_GRID_HEADER_PAD = 4f
 
-/** [f]'s body height as it would be with the tab row shown: what decides the face. */
+/** [f]'s body height as it would be with a tab row at the top: what decides the face. */
 internal fun homeShownH(f: HomeFrame): Float = f.h - homeTitleRoom(f)
 
 /**
@@ -128,7 +128,7 @@ internal fun homeStatsRoom(f: HomeFrame, stripLines: Int): Float =
 /** The strip lines laid out on [f]: none while the strip is drawn elsewhere ([HomeFrame.statsHidden]). */
 internal fun homeStripLinesShown(f: HomeFrame, stripLines: Int): Int = if (f.statsHidden) 0 else stripLines
 
-/** What a hidden tab row adds to a top section ([HOME_TITLE_ROOM]): a taller Continue, and room for another tool row where one fits. */
+/** What no tab row at the top adds to a top section ([HOME_TITLE_ROOM]): a taller Continue, and room for another tool row where one fits. */
 private fun homeTitleRoom(f: HomeFrame): Float = if (f.titleHidden) HOME_TITLE_ROOM else 0f
 
 /** A top section tile's kind. [GAME]: a pinned game in the top section ([HomeBoard.inlineGames], every landscape face). */

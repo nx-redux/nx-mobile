@@ -313,9 +313,9 @@ class HomeBoardTest {
 
     // The strip's text sits centred between the selected tab's underline and the top section, for one line or two,
     // either type, any text scale; topY does not move. Measured on the ink: above (the underline, or the screen's top
-    // with the tab row hidden, to the first line's cap-top), between (the first line's descent to the second's cap-top)
+    // with no tab row at the top, to the first line's cap-top), between (the first line's descent to the second's cap-top)
     // and below (the last line's descent to the selected Continue's ring, NX_TILE_RING above topY). above == below;
-    // between under both, half of them with the tab row hidden.
+    // between under both, half of them with no tab row at the top.
     private data class StripGaps(val above: Float, val between: Float, val below: Float)
     private fun stripGaps(f: HomeFrame, lines: Int): StripGaps {
         val b = homeBoard(f, lines, tools = 3, games = 4)
@@ -339,7 +339,7 @@ class HomeBoardTest {
         // (text scale, system font scale) pairs, the text scale drawn at, as the frame carries both.
         val scales = listOf(1f to 1f, 0.85f to 1f, 0.9f to 0.9f, 0.765f to 0.9f, 1.3f to 1.3f, 1.3f to 1f, 2f to 2f)
         // The Fold cover, two lines (topY 48): at 1.0 11.30 / 3.34 / 11.30; at a system font of 0.9 12.43 / 3.91 / 12.43 (the tab words pinned),
-        // and with the tab row hidden 7.82 / 3.91 / 7.82; the portrait offset −1.48.
+        // and with no tab row at the top 7.82 / 3.91 / 7.82; the portrait offset −1.48.
         stripGaps(fold, 2).let { near(11.30f, it.above, "fold above"); near(3.34f, it.between, "fold between"); near(11.30f, it.below, "fold below") }
         stripGaps(fold.copy(textScale = 0.9f), 2).let { near(12.43f, it.above, "0.9 above"); near(3.91f, it.between, "0.9 between"); near(12.43f, it.below, "0.9 below") }
         val hidden = fold.copy(h = 335f, titleHidden = true, textScale = 0.9f)
