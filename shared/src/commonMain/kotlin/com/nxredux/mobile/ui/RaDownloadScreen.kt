@@ -30,6 +30,7 @@ fun RaDownloadScreen(
         val d = download
         val rows = remember(d?.items) { d?.items.orEmpty().map { NxRow(it.name, secondary = raDownloadStatus(it)) } }   // not per d-pad move
         NxDetailListBody(
+            toRow = true,
             title = subPageTitle(ToolKind.RETRO_ACHIEVEMENTS, "Progress"),
             details = if (d == null) listOf("No download") else listOf(raDownloadHeader(d), raDownloadSummary(d)),
             rows = rows, selectedIndex = selectedIndex, hints = raDownloadHints(d?.phase ?: RaDownloadPhase.DONE),

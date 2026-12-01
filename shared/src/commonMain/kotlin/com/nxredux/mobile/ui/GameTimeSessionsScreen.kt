@@ -37,6 +37,7 @@ fun GameTimeSessionsScreen(
     modifier: Modifier = Modifier, onHint: (NxButton) -> Unit, split: Boolean = false,
 ) {
     NxDetailListBody(
+        toRow = true,
         title = toolPageTitle(screen, split).orEmpty(),
         details = gameSessionsDetails(screen.sessions),
         rows = screen.sessions.sessions.map { gameSessionRow(it, screen.sessions.multiDevice) },

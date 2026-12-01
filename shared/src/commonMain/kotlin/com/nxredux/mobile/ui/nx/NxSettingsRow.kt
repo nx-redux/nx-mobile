@@ -2,7 +2,6 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,7 +19,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -252,7 +250,7 @@ fun NxSettingsPage(
     // The Settings rows block ([LocalSettingsBlock]): the title its first line, the rows from the bottom.
     LocalSettingsBlock.current?.let { block ->
         Column(modifier.fillMaxSize()) {
-            SettingsRowsBlock(block, title, Modifier.weight(1f), header, listBottom = true) {
+            SettingsRowsBlock(block, title, Modifier.weight(1f), header) {
                 NxSettingsList(rows, selectedIndex, onSelect, onOpen, onEvent, Modifier, onTruncated, preview, footer)
             }
             NxHintBar(hints, onHint = onHint)
@@ -260,13 +258,11 @@ fun NxSettingsPage(
         return
     }
     Column(modifier.fillMaxSize()) {
-        NxTitledBody(title, Modifier.weight(1f).fillMaxWidth()) {
+        NxTitledBody(title, Modifier.weight(1f).fillMaxWidth(), toFoot = true) {
             Column(Modifier.fillMaxSize()) {
                 header?.invoke()
                 // The list's end right on the hint bar's row, as the rows block's ([com.nxredux.mobile.ui.pageContentBottom]).
-                CompositionLocalProvider(com.nxredux.mobile.ui.LocalSettingsRowsBottom provides com.nxredux.mobile.ui.pageContentBottom()) {
-                    NxSettingsList(rows, selectedIndex, onSelect, onOpen, onEvent, Modifier.weight(1f), onTruncated, preview)
-                }
+                NxSettingsList(rows, selectedIndex, onSelect, onOpen, onEvent, Modifier.weight(1f).padding(bottom = com.nxredux.mobile.ui.pageContentBottom()), onTruncated, preview)
             }
         }
         NxHintBar(hints, onHint = onHint)
@@ -348,7 +344,7 @@ fun NxSettingsList(
         LazyColumn(
             // The edges fade by pixel, the next row peeking.
             Modifier.nxBleed(outStart, outEnd).heightIn(max = maxHeight).nxScrollFade(listState, strong = true),
-            contentPadding = PaddingValues(bottom = com.nxredux.mobile.ui.LocalSettingsRowsBottom.current), state = listState, flingBehavior = rememberNxRowSnapFling(listState),
+            state = listState, flingBehavior = rememberNxRowSnapFling(listState),
         ) {
             itemsIndexed(rows) { i, row ->
                 val selected = i == selectedIndex

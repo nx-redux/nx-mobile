@@ -70,6 +70,7 @@ internal fun ArtworkPageBody(
             onTap = { onSelect(it); onOpen(it) }, modifier = modifier, hintBar = focused, onHint = onHint,
         )
         is Screen.ArtworkConsoles -> NxDetailListBody(
+            toRow = true,
             title = toolPageTitle(screen, split).orEmpty(), details = emptyList(),
             rows = screen.rows.map { NxRow(it.name, secondary = "${it.missing} missing") },
             selectedIndex = selectedIndex, hints = hints(listOf(Hint(NxButton.A, "Fetch"), Hint(NxButton.B, "Back"))),
@@ -87,6 +88,7 @@ internal fun ArtworkPageBody(
             )
         }
         is Screen.ArtworkReset -> NxDetailListBody(
+            toRow = true,
             title = toolPageTitle(screen, split).orEmpty(), details = listOf("Deletes only art this app fetched. Art you added yourself is kept."),
             rows = screen.scopes.map { NxRow(it.label) }, selectedIndex = selectedIndex, headline = false,
             hints = hints(selectBack), onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint,
@@ -190,6 +192,7 @@ private fun ArtworkProgressBody(
     val phase = screen.job.phase
     val hints = if (focused) artworkProgressHints(phase) else emptyList()   // the stage's preview: no hints, no touch buttons
     NxDetailListBody(
+        toRow = true,
         title = toolPageTitle(screen, split).orEmpty(),
         details = listOfNotNull(progressHeader(screen.job, screen.starting), artworkSummary(screen.job).takeIf { it.isNotEmpty() && !screen.starting }),
         // An ended job's list only keeps the games to look at; the summary says the rest.

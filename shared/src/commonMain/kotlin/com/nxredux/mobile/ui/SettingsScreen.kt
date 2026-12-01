@@ -79,6 +79,7 @@ fun SettingsScreen(
             )
         } else if (screen.section.detailed) {
             NxDetailListBody(
+                toRow = true,
                 title = screen.section.label, details = screen.details, rows = rows, selectedIndex = selectedIndex,
                 hints = shownHints, onSelect = onSelect, onOpen = onOpen, onHint = onHint,
                 headline = screen.section != SettingsSection.DEFAULT_EMULATORS,   // its lines explain, they are not a status

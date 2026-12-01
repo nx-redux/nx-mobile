@@ -40,8 +40,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Rect
@@ -370,12 +368,6 @@ fun settingsBlockLine(crumb: String?, title: String?): String =
 /** Between the crumb and the title in the rows block's first line. */
 private const val SETTINGS_CRUMB_SEPARATOR = " / "
 
-/**
- * The rows block's bottom inset handed to its list ([SettingsRowsBlock]'s listBottom): the list's content ends with it, so
- * the list itself reaches the hints and, scrolling, its next row peeks right above them, as the root page's does. 0 elsewhere.
- */
-val LocalSettingsRowsBottom = compositionLocalOf { 0.dp }
-
 /** Set while a Settings page is drawn as the rows block ([SettingsBlockMode]); null everywhere else (a page draws whole). */
 val LocalSettingsBlock = compositionLocalOf<SettingsBlockMode?> { null }
 
@@ -445,20 +437,21 @@ private class SectionWidthSlot {
  * gutter in from both sides; wide: the fixed frame's width ([settingsFrameWidth]), its right edge the gutter in. Its
  * first line is [title] in hint at 13 sp (after [mode]'s crumb in inkDim), level with the row labels and 6 dp above the
  * first row; then [header] (a banner, a page's lines), then [rows], which take what is left and scroll there (each list
- * fades the edge it has more beyond, [nxScrollFade]). No pane header, nothing at the top. [listBottom]: [rows] is one
- * list that ends its content with the bottom inset ([LocalSettingsRowsBottom]) instead of the block padding it.
+ * fades the edge it has more beyond, [nxScrollFade]). No pane header, nothing at the top. The bottom inset is a gap
+ * under the rows' viewport, not an end padding inside a list: the pad's keep-in-view and a fling then end at the same
+ * place, and a list's fade never lies over its selected last row.
  */
 @Composable
 fun SettingsRowsBlock(
     mode: SettingsBlockMode, title: String?, modifier: Modifier = Modifier,
-    header: (@Composable () -> Unit)? = null, listBottom: Boolean = false, rows: @Composable () -> Unit,
+    header: (@Composable () -> Unit)? = null, rows: @Composable () -> Unit,
 ) {
     val colors = LocalNxColors.current
     val scale = nxTextScale()
     Column(
         modifier.fillMaxSize().padding(
             start = if (mode.crumb != null) settingsPlateStart() else 0.dp,   // narrow: the plates' edge on both sides; wide: from the frame's left edge
-            top = SETTINGS_ROWS_TOP, end = settingsPlateEnd(), bottom = if (listBottom) 0.dp else pageContentBottom(),
+            top = SETTINGS_ROWS_TOP, end = settingsPlateEnd(), bottom = pageContentBottom(),
         ),
         verticalArrangement = Arrangement.Top,
     ) {
@@ -475,7 +468,7 @@ fun SettingsRowsBlock(
         )
         header?.invoke()
         Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
-            CompositionLocalProvider(LocalSettingsRowsBottom provides if (listBottom) pageContentBottom() else 0.dp, content = rows)
+            rows()
         }
     }
 }
@@ -507,7 +500,6 @@ internal fun SettingsWordList(
         LazyColumn(
             Modifier.fillMaxWidth().nxScrollFade(listState, strong = true),
             state = listState, flingBehavior = rememberNxRowSnapFling(listState),
-            contentPadding = PaddingValues(bottom = LocalSettingsRowsBottom.current),
         ) {
             itemsIndexed(rows) { i, row ->
                 val selected = i == selection()

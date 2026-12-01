@@ -224,8 +224,8 @@ fun NxOptionsList(
             // next row peeking under the fade.
             modifier = Modifier.fillMaxSize().then(if (block) Modifier else Modifier.nxOptionsWholeRows(listState, geometry))
                 .nxScrollFade(listState, strong = true),
-            // its end rest's pad, and in the Settings rows block its bottom inset ([com.nxredux.mobile.ui.LocalSettingsRowsBottom])
-            contentPadding = PaddingValues(bottom = with(density) { geometry.endPadPx.toDp() } + com.nxredux.mobile.ui.LocalSettingsRowsBottom.current),
+            // its end rest's pad
+            contentPadding = PaddingValues(bottom = with(density) { geometry.endPadPx.toDp() }),
             flingBehavior = rememberNxOptionsSnapFling(listState, geometry),
         ) {
             itemsIndexed(rows) { i, row ->

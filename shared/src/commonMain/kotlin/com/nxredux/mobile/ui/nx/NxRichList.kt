@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -131,7 +130,6 @@ fun NxRichList(
     labelSize: TextUnit = TextUnit.Unspecified,   // the page's list label size ([nxListLabelSize] of its body); else of this list's height
     edgeMargin: Int = 0,   // rows kept in view past the selection ([NxKeepSelectedInView]): 1 under a scroll fade
     rowPitch: Dp? = null,   // a fixed row height, the list filling what it is given (the next row peeks under a fade); null: rows tile it whole
-    contentBottom: Dp = 0.dp,   // room after the last row, inside the list (the Settings rows block's bottom inset)
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -168,7 +166,7 @@ fun NxRichList(
         val pitch = with(density) { rowHeight.roundToPx() }
         LazyColumn(
             state = listState, modifier = Modifier.fillMaxWidth().height(listHeight).nxPillGlide(glide, listState, pitch, nxHighlight()),
-            flingBehavior = rememberNxRowSnapFling(listState), contentPadding = PaddingValues(bottom = contentBottom),
+            flingBehavior = rememberNxRowSnapFling(listState),
         ) {
             itemsIndexed(rows) { i, row ->
                 val selected = i == selectedIndex

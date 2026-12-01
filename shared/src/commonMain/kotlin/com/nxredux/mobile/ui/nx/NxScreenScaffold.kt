@@ -216,9 +216,11 @@ internal val NxHintInkTop = 6.dp + HINT_GLYPH_SIZE * NAV_ART_MARGIN
  * content centred in the plain gap reads as sitting low. The difference goes under the content (or over it, should the
  * title ever leave less), so the content's own centre sits midway between the title's letters and the hint glyphs.
  * Measured in the one layout pass from the title's first baseline, so it follows the title's font and size with no jump.
+ * [toFoot]: content that runs to the foot (a list that ends on the hint bar's row) takes all the height under the
+ * title instead, the balance given back to it ([nxTitledBodySlot]).
  */
 @Composable
-internal fun NxTitledBody(title: String?, modifier: Modifier = Modifier, titleSuffix: String? = null, trailing: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+internal fun NxTitledBody(title: String?, modifier: Modifier = Modifier, titleSuffix: String? = null, trailing: (@Composable () -> Unit)? = null, toFoot: Boolean = false, content: @Composable () -> Unit) {
     if (title == null) {
         Box(modifier) { content() }
         return
@@ -228,14 +230,23 @@ internal fun NxTitledBody(title: String?, modifier: Modifier = Modifier, titleSu
         val head = measurables[0].measure(loose)
         val baseline = head[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: head.height
         val shift = (head.height - baseline) - NxHintInkTop.roundToPx()   // > 0: the title leaves more; the extra goes below
-        val bodyHeight = (constraints.maxHeight - head.height - kotlin.math.abs(shift)).coerceAtLeast(0)
+        val (top, bodyHeight) = nxTitledBodySlot(constraints.maxHeight, head.height, shift, toFoot)
         val body = measurables[1].measure(Constraints.fixed(constraints.maxWidth, bodyHeight))
         layout(constraints.maxWidth, constraints.maxHeight) {
             head.place(0, 0)
-            body.place(0, head.height + maxOf(0, -shift))
+            body.place(0, top)
         }
     }
 }
+
+/**
+ * [NxTitledBody]'s content slot in px: its top and height in [height] under a title [headHeight] tall. The [shift]
+ * (the title's room under its letters less the hint bar's over its glyphs) goes under the content (above it where
+ * negative); [toFoot]: none, the content from the title down to the foot.
+ */
+internal fun nxTitledBodySlot(height: Int, headHeight: Int, shift: Int, toFoot: Boolean): Pair<Int, Int> =
+    if (toFoot) headHeight to (height - headHeight).coerceAtLeast(0)
+    else (headHeight + maxOf(0, -shift)) to (height - headHeight - kotlin.math.abs(shift)).coerceAtLeast(0)
 
 /**
  * A list page as the Settings rows block ([SettingsRowsBlock]): [title] its first line, [header] under it, the rows at
@@ -252,11 +263,11 @@ internal fun NxRowsBlockPage(
 ) {
     val pitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)
     Column(modifier.fillMaxSize()) {
-        SettingsRowsBlock(block, title, Modifier.weight(1f), header, listBottom = true) {
+        SettingsRowsBlock(block, title, Modifier.weight(1f), header) {
             if (rowKind == NxRowKind.OPTIONS) {
                 NxOptionsList(
                     rows, selection(), onSelect, onOpen, rowHeight = pitch, listText = NxTextSizes.listLabel(pitch),
-                    modifier = Modifier.fillMaxWidth().height(nxOptionsFitHeight(rows, pitch) + com.nxredux.mobile.ui.LocalSettingsRowsBottom.current), listState = listState,
+                    modifier = Modifier.fillMaxWidth().height(nxOptionsFitHeight(rows, pitch)), listState = listState,
                     onLongPress = onLongPress,
                 )
             } else {

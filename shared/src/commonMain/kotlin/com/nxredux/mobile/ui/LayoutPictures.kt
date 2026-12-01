@@ -305,7 +305,7 @@ internal fun LayoutPreviewPage(
                 if (wide) {
                     // Text and rows at the left, the picture at the right, each half the width.
                     Row(Modifier.weight(1f).fillMaxWidth()) {
-                        Column(Modifier.weight(1f).fillMaxHeight()) { text(Modifier, Dp.Infinity, null) }
+                        Column(Modifier.weight(1f).fillMaxHeight().padding(bottom = pageContentBottom())) { text(Modifier, Dp.Infinity, null) }   // the rows' end on the hints' row
                         BoxWithConstraints(
                             Modifier.weight(1f).fillMaxHeight().padding(end = nxListInset(), bottom = pageContentBottom()),   // where it reaches the foot, right on the hints' row
                             contentAlignment = Alignment.TopCenter,
@@ -318,7 +318,7 @@ internal fun LayoutPreviewPage(
                     // rows and scrolling with them, its aspect kept.
                     val picW = settingsLayoutPictureWidth(SettingsSizeClass.PHONE_UPRIGHT, pageW, 0.dp, gutter) ?: pageW
                     val bleed = (picW - (pageW - gutter * 2 - NxOptionsSidePad * 2)) / 2
-                    text(Modifier.weight(1f), Dp.Infinity, footerOf(bleed to bleed))
+                    text(Modifier.weight(1f).padding(bottom = pageContentBottom()), Dp.Infinity, footerOf(bleed to bleed))
                 } else {
                     // Landscape (the Fold's near-square pane): the rows at most [PREVIEW_ROWS_SHARE] of the height, the picture the rest.
                     text(if (portrait) Modifier else Modifier.fillMaxWidth(), if (portrait) Dp.Infinity else pageH * PREVIEW_ROWS_SHARE, null)
