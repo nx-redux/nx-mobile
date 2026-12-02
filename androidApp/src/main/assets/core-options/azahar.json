@@ -261,7 +261,22 @@
       "Enabled",
       "Disabled"
      ],
-     "default": "enabled"
+     "default": "disabled"
+    },
+    {
+     "key": "citra_disable_right_eye_render",
+     "label": "Disable Right Eye Render",
+     "labelCategorized": "Disable Right Eye",
+     "info": "Skip drawing the right eye's image while the game is shown in 2D. Greatly improves performance in some games, but can cause flickering in others. Both eyes are always drawn while a stereo 3D mode is in use.",
+     "values": [
+      "enabled",
+      "disabled"
+     ],
+     "labels": [
+      "Enabled",
+      "Disabled"
+     ],
+     "default": "disabled"
     },
     {
      "key": "citra_use_disk_shader_cache",
@@ -755,6 +770,6 @@
    ]
   }
  ],
- "soSha256": "d033e38b03909521865045484dc88e2af5392e4b1a2e53b610f745b66711f84d",
- "probedAt": "2026-11-06"
+ "soSha256": "92af8adf3fa17d1d5c23969145d555b8ff9533ab9307aa22f9018c514bd78caf",
+ "probedAt": "2026-12-03"
 }
