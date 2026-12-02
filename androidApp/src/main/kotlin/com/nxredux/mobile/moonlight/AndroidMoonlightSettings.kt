@@ -71,6 +71,20 @@ class AndroidMoonlightSettings(private val context: Context) : MoonlightSettings
         return computeCaps(display).also { if (it.complete) { caps = it; capsKey = key } }
     }
 
+    /**
+     * The size of the NX device's top screen on [display] held upright ([MoonlightSplits.layout], the glass the stream is shown
+     * in), in even pixels as the encoders need; null on a phone-sized display or with no skin.
+     */
+    private fun nxScreen(display: Display): Pair<Int, Int>? {
+        val metrics = DisplayMetrics()
+        display.getRealMetrics(metrics)
+        val w = minOf(metrics.widthPixels, metrics.heightPixels)
+        val h = maxOf(metrics.widthPixels, metrics.heightPixels)
+        if (w <= 0 || w / metrics.density < 600f) return null
+        val glass = MoonlightSplits.layout(context, w, h)?.first?.glasses?.firstOrNull { it.id == "menutop" }?.rect ?: return null
+        return (glass.width.toInt() / 2 * 2) to (glass.height.toInt() / 2 * 2)
+    }
+
     private fun computeCaps(display: Display?): Caps {
         if (display == null) return Caps(emptyList(), 0, 60f, 0, false, complete = false)
         val native = ArrayList<Pair<String, String>>()
@@ -89,6 +103,13 @@ class AndroidMoonlightSettings(private val context: Context) : MoonlightSettings
         fun addNativeBoth(width: Int, height: Int, insetsRemoved: Boolean) {
             if (PreferenceConfiguration.isSquarishScreen(width, height)) addNative(height, width, insetsRemoved, true)
             addNative(width, height, insetsRemoved, false)
+        }
+
+        // The NX device's top screen, where the stream goes on a tablet-class display held upright (a Fold fully open): a
+        // stream of exactly that size fills it edge to edge (a PC with a virtual display renders it; another scales).
+        nxScreen(display)?.let { (width, height) ->
+            val value = "${width}x$height"
+            if (value !in have) { have += value; native += value to "NX screen (${width}x$height)" }
         }
 
         var maxRes = 0
