@@ -13,10 +13,12 @@ shrunk build:
 - [ ] Netplay (one Wi-Fi session), Device Sync, a cable link.
 - [x] The Details panel, search, Game Tracker, All Apps, the Artwork, Cheats & Patches and Device Sync pages open.
       Not checked: scraping a game that has no art, a collection, Kids Mode's PIN.
-- [ ] A release build's menu and game process tell each other alive (they cannot read each other's `/proc` entry):
-      with a game suspended behind the menu, picking it again brings it back and picking another asks first; an
-      update does not install over a running game; play time is not closed while a game runs.
-- [ ] A BIOS import, a custom GPU driver install, a save transfer, an archive unpack (7z and zip).
+- [x] A release build's menu and game process tell each other alive (Nova, shrunk build): with a game suspended
+      behind the menu, picking it again brings it back as it was, and picking another ends it and starts the new one.
+      Not checked: an update does not install over a running game; play time is not closed while a game runs; a game
+      that is hung or crashing still reads as alive.
+- [x] An archive unpack, zip and 7z (Nova, Game Boy). Not checked: a BIOS import, a custom GPU driver install, a save
+      transfer.
 - [ ] The in-app update on the signed github release, and a first start on a clean install (onboarding).
 - [ ] The Fold and the AYANEO: start, both menus, one game each.
 - [ ] After a core or library bump that adds a Java callback from native code: its class is in
