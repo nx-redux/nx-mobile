@@ -29,13 +29,16 @@ data class Home(
 /**
  * What HomeScreen needs beside the rows: the [strip], how many rows are the top section, and the pinned counts. [frame]
  * and [lines]: the frame and strip lines the rows were built for (null before Home's first layout report), so the
- * screen places them on their own board until a rebuild for a new frame arrives. [shelves]: Home's non-empty
+ * screen places them on their own board until a rebuild for a new frame arrives. [stats]: the month's, for the cards;
+ * [top]: Most played's game in the library (null: gone from it); [libraryGames] / [libraryConsoles]: All games' counts.
+ * [shelves]: Home's non-empty
  * shelves and their sizes, in page order.
  */
 data class HomeView(
     val strip: HomeStrip?, val topCount: Int, val tools: Int, val games: Int,
     val frame: HomeFrame? = null, val lines: Int? = null,
     val shelves: List<Pair<HomeShelf, Int>> = emptyList(),
+    val stats: HomeStats? = null, val top: Listed? = null, val libraryGames: Int = 0, val libraryConsoles: Int = 0,
 )
 
 internal const val NO_PLAY_YET = "No play yet"

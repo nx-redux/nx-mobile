@@ -39,9 +39,16 @@ private const val HOME_DOCK_PART = 32f
 
 private fun unitFor(w: Float, n: Int): Float = (w - (n - 1) * HOME_GAP) / n
 
+/** The least a short body's unit gets for the first row to fit ([homeUnits]). */
+private const val HOME_SHORT_MIN_UNIT = 40f
+
+/** The height the first screen needs with a [unit]: the top block, one row of games, the strip's margin and the strip. */
+private fun homeFirstScreen(unit: Float): Float = HOME_GRID_TOP + 2 * unit + HOME_GAP + HOME_STRIP_MARGIN + unit
+
 /**
  * [f]'s unit grid. The TV face: no skin, the body at least 800 dp on its longer side and 600 on its shorter, 12 units.
- * Otherwise the largest even column count (4 at least) whose unit is still [HOME_MIN_UNIT] or more.
+ * Otherwise the largest even column count (4 at least) whose unit is still [HOME_MIN_UNIT] or more, and on a body too
+ * short for a row and the strip under the top block, two more at a time ([homeFirstScreen]).
  */
 internal fun homeUnits(f: HomeFrame): HomeUnits {
     val start = homeInsetStart(f)
@@ -51,6 +58,8 @@ internal fun homeUnits(f: HomeFrame): HomeUnits {
     val cols = if (tv) HOME_TV_COLS else {
         var n = 4
         while (unitFor(w, n + 2) >= HOME_MIN_UNIT) n += 2
+        // A short body: more columns until a whole row and the tools strip fit under the top block.
+        while (homeFirstScreen(unitFor(w, n)) > f.h && unitFor(w, n + 2) >= HOME_SHORT_MIN_UNIT) n += 2
         n
     }
     return HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h)

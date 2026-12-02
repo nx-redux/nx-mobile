@@ -5,6 +5,15 @@ import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.nx.HomeShelf
+import com.nxredux.mobile.gametime.FixedOffsetCalendar
+import com.nxredux.mobile.settings.MenuCategory
+import com.nxredux.mobile.settings.MenuStyle
+import com.nxredux.mobile.ui.nx.HomeFrame
+import com.nxredux.mobile.ui.nx.ListSelection
+import com.nxredux.mobile.ui.nx.NxButton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -34,6 +43,12 @@ class HomeControllerTest {
         assertNull(homeRowIn(MainRow.Shelf(g2, shelf), rows))
     }
 
+    // A tool now behind the strip's +N (a narrower frame) lands on +N.
+    @Test fun aToolBehindMoreLandsOnIt() {
+        val rows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.PinnedTool(t1), MainRow.MoreTools(2))
+        assertEquals(2, homeRowIn(MainRow.PinnedTool(t2), rows))
+    }
+
     // A launched pin or shelf game left the rows for Continue: the focus follows it to row 0.
     @Test fun aLaunchedPinLandsOnContinue() {
         val rows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2))
@@ -42,5 +57,68 @@ class HomeControllerTest {
         assertNull(homeLaunchedPin(MainRow.Pin(g2), rows))   // still in the rows
         assertNull(homeLaunchedPin(MainRow.PinnedTool(t1), rows))
         assertNull(homeLaunchedPin(MainRow.Pin(g1), listOf(MainRow.Pin(g2))))   // no Continue
+    }
+
+    private class Host : HomeHost {
+        val opened = ArrayList<ToolRow>()
+        override fun homeStyle() = MenuStyle.GRID
+        override fun clockNow() = 0L
+        override fun raSignedIn() = false
+        override fun resolveOne(path: String): Listed? = null
+        override fun shelvesFor(inputs: HomeInputs) = emptyList<Pair<HomeShelf, List<Listed>>>()
+        override fun rebuildHomeTab() {}
+        override fun refreshResume() {}
+        override fun switchTab(step: Int) {}
+        override fun openPinnedTool(row: ToolRow) { opened += row }
+    }
+    private fun tools(n: Int) = (1..n).map { ToolRow(ToolKind.APP, "App $it", null, "app.$it") }
+    private fun controller(host: Host, rows: List<MainRow> = emptyList(), sel: Int = 0): Pair<HomeController, MutableStateFlow<ListSelection>> {
+        val selection = MutableStateFlow(ListSelection(sel, rows.size))
+        val screen = MutableStateFlow<Screen>(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, rows))))
+        val c = HomeController(CoroutineScope(Dispatchers.Unconfined), screen, selection, FixedOffsetCalendar(), null, null, Dispatchers.Unconfined, host)
+        c.homeFrame = HomeFrame(844f, 346f, false, insetStart = 38f, insetEnd = 38f)   // a phone: five a sheet row
+        return c to selection
+    }
+
+    @Test fun theSheetMovesOpensAndCloses() {
+        val host = Host()
+        val (c, _) = controller(host)
+        c.homeInputs = HomeInputs(null, emptyList(), tools(7), emptySet())
+        c.openToolsSheet(); assertEquals(0, c.toolsSheet.value)
+        c.sheetButton(NxButton.RIGHT); assertEquals(1, c.toolsSheet.value)
+        c.sheetButton(NxButton.DOWN); assertEquals(6, c.toolsSheet.value)    // five a row
+        c.sheetButton(NxButton.RIGHT); assertEquals(6, c.toolsSheet.value)   // the last tool: no further
+        c.sheetButton(NxButton.A)
+        assertNull(c.toolsSheet.value); assertEquals(listOf(tools(7)[6]), host.opened)
+        c.openToolsSheet(); c.sheetButton(NxButton.B); assertNull(c.toolsSheet.value)
+        assertEquals(false, c.sheetButton(NxButton.B))   // closed: the button is not the sheet's
+    }
+
+    // +N gone after a rotation: the selection stays at its place in the strip.
+    @Test fun moreToolsGoneKeepsTheStripPlace() {
+        val cont = MainRow.Continue(g1, ResumeInfo.NONE)
+        val from = listOf(cont, MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.MoreTools(2))
+        val to = listOf(cont, MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.PinnedTool(t1.copy(label = "x")), MainRow.AddTool)
+        val (c, _) = controller(Host(), from, sel = 3)
+        assertEquals(3, c.keptIndex(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, from))), Screen.Systems(listOf(MenuTab(MenuCategory.HOME, to)))))
+    }
+
+    // A pin removed while selected: the index stays, within the rows.
+    @Test fun removedPinKeepsIndexInRange() {
+        val cont = MainRow.Continue(g1, ResumeInfo.NONE)
+        val from = listOf(cont, MainRow.MonthCard, MainRow.Pin(g2))
+        val to = listOf(cont, MainRow.MonthCard)
+        val (c, _) = controller(Host(), from, sel = 2)
+        assertEquals(1, c.keptIndex(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, from))), Screen.Systems(listOf(MenuTab(MenuCategory.HOME, to)))))
+    }
+
+    // The grid's d-pad: UP from Continue wraps to the strip.
+    @Test fun gridMoveUsesUnitNav() {
+        val rows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.MonthCard, MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.AddTool)
+        val (c, sel) = controller(Host(), rows)
+        c.homeMove(NxButton.UP, repeat = false)
+        assertEquals(4, sel.value.index)                  // the strip square nearest Continue's centre
+        c.homeMove(NxButton.DOWN, repeat = true)   // held: no wrap back
+        assertEquals(4, sel.value.index)
     }
 }

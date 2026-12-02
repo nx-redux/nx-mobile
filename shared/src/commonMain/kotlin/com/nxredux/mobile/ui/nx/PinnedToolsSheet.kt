@@ -85,3 +85,6 @@ internal fun PinnedToolsSheet(tools: List<ToolRow>, selected: Int, onSelect: (In
         }
     }
 }
+
+/** The Pinned tools sheet as Home shows it: its [tools], the [selected] one, and the sheet's taps. */
+data class HomeSheetUi(val tools: List<ToolRow>, val selected: Int, val onSelect: (Int) -> Unit, val onOpen: (Int) -> Unit, val onClose: () -> Unit)

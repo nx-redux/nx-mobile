@@ -579,8 +579,20 @@ class AppState(
             override fun rebuildHomeTab() = this@AppState.rebuildHomeTab()
             override fun refreshResume() = this@AppState.refreshResume()
             override fun switchTab(step: Int) = this@AppState.switchTab(step)
+            override fun homeCards(): Boolean = deps.settings.menuHomeStats
+            override fun libraryCounts(): Pair<Int, Int> =
+                allGames().size to systemsCache.filter { !it.unassigned }.distinctBy { it.displayName }.size
+            override fun openPinnedTool(row: ToolRow) { rememberMenuSelection(); openTool(row) }
         },
     )
+    /** The Pinned tools sheet's selected tool while it is open over Home ([HomeController.toolsSheet]). */
+    val homeToolsSheet: StateFlow<Int?> get() = homeTab.toolsSheet
+    /** The last Home move was a held key's: Row focus snaps instead of fading. */
+    val homeHeld: StateFlow<Boolean> get() = homeTab.homeHeld
+    fun homeSheetTools(): List<ToolRow> = homeTab.pinnedTools()
+    fun homeSheetSelect(i: Int) = homeTab.selectSheetTool(i)
+    fun homeSheetOpen(i: Int) = homeTab.openSheetTool(i)
+    fun homeSheetClose() = homeTab.closeToolsSheet()
     /** What Home draws beside its rows (the strip, the top section's size, the pinned counts), for the rows on screen. */
     val homeView: StateFlow<HomeView> get() = homeTab.homeView
 
@@ -1285,6 +1297,7 @@ class AppState(
             collections = collectionCounter.collectionNames.map { MainRow.Collection(it, collectionCounter.countOf(it)) },   // as counted so far; the rest come after
             tools = tools,
             homeStyle = homeStyle(),
+            homeRows = homeTab.homeRows(built),
         )
         homeTab.noteHomeBuilt(built, allMenuTabs.first { it.category == MenuCategory.HOME }.rows)
     }
@@ -1292,7 +1305,7 @@ class AppState(
     /** Rebuilds the Home tab alone from what it was last built from, with the stats, game info and frame as they are now (no I/O). */
     private fun rebuildHomeTab() {
         val built = homeTab.homeFor(kidsUi.kidsHomeInputs(homeTab.homeInputs ?: return))   // the shelves too: the frame may have changed
-        val rows = homeTabRows(built, homeStyle())
+        val rows = homeTab.homeRows(built)
         allMenuTabs = allMenuTabs.map { if (it.category == MenuCategory.HOME) MenuTab(MenuCategory.HOME, rows) else it }
         homeTab.noteHomeBuilt(built, rows)
         swapMainRows()
@@ -3317,9 +3330,20 @@ class AppState(
             is MainRow.PinnedTool -> { rememberMenuSelection(); openTool(row.row) }
             // Pick a game: the Consoles tab, pushed over Home while Layouts hides it.
             MainRow.PickAGame -> showTab(MenuCategory.CONSOLES)
-            MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, is MainRow.MoreTools, MainRow.AddTool, null -> Unit
+            MainRow.MonthCard -> openGameTracker()
+            // This month's most played game, as a pin; gone from the library, its play time in Game Tracker.
+            MainRow.MostPlayedCard -> homeView.value.top?.let { return launchPinned(it) } ?: openGameTracker()
+            MainRow.AllGames -> showTab(MenuCategory.GAMES)
+            is MainRow.MoreTools -> homeTab.openToolsSheet()
+            MainRow.AddTool -> showTab(MenuCategory.TOOLS)
+            null -> Unit
         }
         return null
+    }
+
+    /** Game Tracker from Home's This month (B comes back to Home); nothing where this platform has no game time. */
+    private fun openGameTracker() {
+        toolRows().firstOrNull { it.kind == ToolKind.GAME_TIME }?.let { rememberMenuSelection(); openTool(it) }
     }
 
     /** [openMainRow]'s pinned game: remembers the row so a quit lands back on it. */
@@ -4187,6 +4211,7 @@ class AppState(
             ra.onRaSettingsButton(it, button); return
         }
         _screen.value.takeIf { it is Screen.RaConsoles || it is Screen.RaGames || it is Screen.RaGame || it is Screen.RaAchievement || it is Screen.RaProfile }?.let { ra.onRaBrowserButton(it, button); return }
+        if (homeTab.sheetButton(button)) return   // the Pinned tools sheet over Home takes every button while it is open
         if (button.isDirection && homeTab.homeMove(button, repeat)) return   // Home first: its own two-dimensional moves
         when (button) {
             // A List: UP on the first row wraps to the last, DOWN on the last to the first, on the main menu too (an

@@ -107,4 +107,9 @@ class HomeLayoutsModelTest {
         val rows = homeRows(buildHome(cont, emptyList(), emptyList(), idle), MenuStyle.GRID, toolsFit = 8)
         assertEquals(listOf(cont, MainRow.MonthCard), rows)
     }
+    // Stats still computing: This month waits with "…"; Most played comes only with a game, so no card is taken away.
+    @Test fun pendingStatsHaveNoMostPlayedCard() {
+        val pending = stats.copy(computed = false)
+        assertEquals(listOf(cont, MainRow.MonthCard), homeRows(buildHome(cont, emptyList(), emptyList(), pending), MenuStyle.GRID, toolsFit = 8))
+    }
 }

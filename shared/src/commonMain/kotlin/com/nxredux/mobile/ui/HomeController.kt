@@ -11,18 +11,18 @@ import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.ui.nx.HomeCarouselMove
 import com.nxredux.mobile.ui.nx.HomeFrame
-import com.nxredux.mobile.ui.nx.HomeMemory
-import com.nxredux.mobile.ui.nx.HomeShape
 import com.nxredux.mobile.ui.nx.HomeShelf
+import com.nxredux.mobile.ui.nx.HomeMove
+import com.nxredux.mobile.ui.nx.HomeNavShape
+import com.nxredux.mobile.ui.nx.HomeUnits
+import com.nxredux.mobile.ui.nx.homeGridStep
+import com.nxredux.mobile.ui.nx.homeNavShape
+import com.nxredux.mobile.ui.nx.homeToolsFit
+import com.nxredux.mobile.ui.nx.homeUnits
+import com.nxredux.mobile.ui.nx.pinnedSheetCols
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.homeAtTop
-import com.nxredux.mobile.ui.nx.homeBoard
 import com.nxredux.mobile.ui.nx.homeCarouselStep
-import com.nxredux.mobile.ui.nx.homeClamp
-import com.nxredux.mobile.ui.nx.homeRemember
-import com.nxredux.mobile.ui.nx.homeShape
-import com.nxredux.mobile.ui.nx.homeStep
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,12 +50,16 @@ internal data class HomeInputs(
     val shots: Map<String, String> = emptyMap(),
 )
 
-/** [row], a Home row, in the new Home [rows]: itself; else a shelf game's pin when it was just pinned. Null: gone. */
+/**
+ * [row], a Home row, in the new Home [rows]: itself; else a shelf game's pin when it was just pinned; else, for a tool
+ * now past the tools strip's places, its +N. Null: gone.
+ */
 internal fun homeRowIn(row: MainRow?, rows: List<MainRow>): Int? {
     if (row == null) return null
     rows.indexOf(row).takeIf { it >= 0 }?.let { return it }
     return when (row) {
         is MainRow.Shelf -> rows.indexOfFirst { it is MainRow.Pin && it.entry.game.path == row.entry.game.path }.takeIf { it >= 0 }
+        is MainRow.PinnedTool -> rows.indexOfFirst { it is MainRow.MoreTools }.takeIf { it >= 0 }
         else -> null
     }
 }
@@ -90,10 +94,16 @@ internal interface HomeHost {
     fun refreshResume()
     /** The tab [step] away (past a LEFT / RIGHT edge). */
     fun switchTab(step: Int)
+    /** Layouts → Home stats: the This month and Most played cards show. */
+    fun homeCards(): Boolean = true
+    /** The library's games and consoles, for All games and Welcome. */
+    fun libraryCounts(): Pair<Int, Int> = 0 to 0
+    /** [row] opened from the Pinned tools sheet. */
+    fun openPinnedTool(row: ToolRow) {}
 }
 
 /**
- * The Home tab's model and focus: its builds (rows and view for each frame), the stats strip, the d-pad memory (Grid,
+ * The Home tab's model and focus: its builds (rows and view for each frame), the stats, the d-pad (Grid,
  * Carousel and Minimal) and the remembered Home row. The tabs themselves stay in [AppState]; the rows Home is built
  * from come in as [homeInputs].
  */
@@ -121,49 +131,47 @@ internal class HomeController(
     private var homeStatsJob: Job? = null
     private var homeStatsDirty = false   // a refresh was asked for while one ran: it runs once more
     private var homeStatsAsked = false   // the first menu show asked for them
-    private var homeMemory = HomeMemory()   // Home's d-pad memory: the top tile last on, the one left before it, the pin last on
-    private var homeLastIndex = -1   // Home's focus as [homeMemory] last noted it (in [homeMemoryRows]), the move's start
-    private var homeSelShape: HomeShape? = null   // the Home shape the remembered Home row (tabSelections) was taken in
     private var homeSelRow: MainRow? = null   // the remembered Home row itself
-    private var homeMemoryRows: List<MainRow>? = null   // the Home rows [homeMemory]'s indices were taken in
 
     /** Home's frame now: the last reported one, before one [HOME_STAND_IN]. */
     private fun homeFrameNow(): HomeFrame = homeFrame ?: HOME_STAND_IN
 
-    /** Home's board for [tools], [games] and the large face's [shelves] on [frame] (the frame now) with the strip's [stripLines]. */
-    private fun homeBoardFor(stripLines: Int, tools: Int, games: Int, frame: HomeFrame = homeFrameNow(), shelves: List<Pair<HomeShelf, Int>> = emptyList()) =
-        homeBoard(frame, stripLines, tools, games, shelves)
-
     /**
-     * Home from its [inputs], with Home's shelves ([HomeHost.shelvesFor]) and, on Grid Home, the shelf sizes and every
-     * landscape face's inline games from the board they make on the frame ([homeBoardFor]).
+     * Home from its [inputs], with Home's shelves ([HomeHost.shelvesFor]): the Calm grid shows each whole, the other
+     * layouts up to [HOME_SHELF_LIST_MAX] a shelf.
      */
     fun homeFor(inputs: HomeInputs): Home {
         val (last, games, tools) = inputs
         val strip = homeStrip(homeStats).takeIf { last != null || games.isNotEmpty() || tools.isNotEmpty() }
         val picked = host.shelvesFor(inputs)
-        // List, Minimal and Carousel: up to [HOME_SHELF_LIST_MAX] a shelf; Grid: what its board shows ([homeShelfCap]).
         val shelves = picked.map { (shelf, games) -> shelf to games.take(HOME_SHELF_LIST_MAX) }
-        fun build(shown: List<Pair<HomeShelf, List<Listed>>>, inline: Int = 0) =
-            buildHome(last, games, tools, homeStats, shown, inline, tag = host::shelfTag, shot = { inputs.shots[it.game.path] })
+        fun build(shown: List<Pair<HomeShelf, List<Listed>>>) =
+            buildHome(last, games, tools, homeStats, shown, tag = host::shelfTag, shot = { inputs.shots[it.game.path] })
         when (host.homeStyle()) {
             // List, Minimal and Carousel: every pinned tool is shown (Carousel places them to the left of Continue).
             MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> return build(shelves)
             MenuStyle.GRID -> Unit
         }
-        val gamesLeft = games.count { it.game.path != last?.entry?.game?.path }
-        val lines = homeStripLines(strip)
-        // The board caps each shelf to what its face shows ([homeShelfCap]); its sizes follow the non-empty shelves in order.
-        val b = homeBoardFor(lines, tools.size, gamesLeft, shelves = picked.map { (shelf, games) -> shelf to games.size })
-        var k = 0
-        val gridShelves = picked.map { (shelf, games) -> shelf to if (games.isEmpty()) games else games.take(b.shelfSizes.getOrElse(k++) { 0 }) }
-        return build(gridShelves, b.inlineGames)
+        return build(picked)   // the unit grid shows every shelf game ([homeShelfMax] each)
+    }
+
+    /**
+     * The Home tab's rows for [built] in Home's layout. The Calm grid: its unit grid, then the tools strip with as many
+     * places as the frame's grid has columns ([homeToolsFit]); the stats cards follow Layouts → Home stats.
+     */
+    fun homeRows(built: Home): List<MainRow> = when (val style = host.homeStyle()) {
+        MenuStyle.GRID -> homeRows(built, style, homeToolsFit(homeUnits(homeFrameNow())), host.homeCards())
+        else -> homeTabRows(built, style)
     }
 
     /** [built] is the Home tab now: its view shows once the screen shows its rows ([publishHomeView]). */
-    fun noteHomeBuilt(built: Home, rows: List<MainRow> = homeTabRows(built, host.homeStyle())) {
+    fun noteHomeBuilt(built: Home, rows: List<MainRow> = homeRows(built)) {
         val lines = homeStripLines(built.strip)
-        val view = homeView(built, rows).copy(frame = homeFrame, lines = lines)
+        val (games, consoles) = host.libraryCounts()
+        val view = homeView(built, rows).copy(
+            frame = homeFrame, lines = lines, stats = homeStats, top = homeStats.top?.let { host.resolveOne(it.romPath) },
+            libraryGames = games, libraryConsoles = consoles,
+        )
         // When the first real frame produces rows equal to the stand-in build's, MutableStateFlow keeps the stand-in
         // screen instance; replacing the stand-in entry under its rows reference keeps snapshot restores matched.
         val prev = homeBuilds.firstOrNull()
@@ -231,34 +239,11 @@ internal class HomeController(
         return HomeStats(window.totalMs, unlocks, signedIn, top, computed = true, days = month.first, monthDays = month.second)
     }
 
-    /**
-     * The Home tab's [HomeShape] from its [rows] ([homeTabRows]): the board their own counts make on the frame and strip
-     * lines they were built for (the newest build of equal rows, so rows on screen get the frame now), else on the frame now.
-     */
-    private fun homeShapeOf(rows: List<MainRow>): HomeShape {
-        val build = homeBuilds.firstOrNull { it.rows == rows }
-        val tools = rows.count { it is MainRow.PinnedTool }
-        val lines = build?.lines ?: homeStripLines(homeBuilds.firstOrNull()?.view?.strip ?: _homeView.value.strip)
-        return homeShape(homeBoardFor(lines, tools, rows.count { it is MainRow.Pin }, build?.frame ?: homeFrameNow(), shelfBands(rows)))
-    }
-
     /** [row] in the new Home [rows] ([homeRowIn]). */
     fun homeFind(row: MainRow?, rows: List<MainRow>): Int? = homeRowIn(row, rows)
 
-    /**
-     * Home's focus is on [index] in [rows], moved there from the focus last noted ([homeLastIndex], in the same rows; a
-     * new set of rows is no move): [homeRemember] keeps the top tile last on (UP from the rows), the one left before it
-     * (a tie's way back) and the pin last on.
-     */
-    fun noteHomeFocus(index: Int, rows: List<MainRow>, moveFrom: Int = homeLastIndex) {
-        if (host.homeStyle() != MenuStyle.GRID) { refreshStatsOnNewDay(); return }
-        val same = homeMemoryRows == rows
-        fitHomeMemory(rows)
-        val from = if (same && moveFrom >= 0) moveFrom else index
-        homeMemory = homeRemember(homeMemory, from = from, to = index, shape = homeShapeOf(rows))
-        homeLastIndex = index
-        refreshStatsOnNewDay()
-    }
+    /** Home's focus moved to [index] of [rows]: a new local day recomputes the stats. */
+    fun noteHomeFocus(index: Int, rows: List<MainRow>) { refreshStatsOnNewDay() }
 
     /**
      * Home is shown or its focus moved: once the stats were asked for, a new local day since (Home left open past
@@ -281,34 +266,30 @@ internal class HomeController(
         else if (category == MenuCategory.HOME && host.raSignedIn() != homeStats.signedIn) refreshHomeStats()
     }
 
-    /** Home's row [index] of [rows] is remembered with its tab's selection: the row itself, and on a Grid Home the shape it was taken in. */
-    fun rememberHomeRow(rows: List<MainRow>, index: Int) {
-        homeSelShape = if (host.homeStyle() == MenuStyle.GRID) homeShapeOf(rows) else null; homeSelRow = rows.getOrNull(index)
-    }
+    /** Home's row [index] of [rows] is remembered with its tab's selection. */
+    fun rememberHomeRow(rows: List<MainRow>, index: Int) { homeSelRow = rows.getOrNull(index) }
 
     /**
-     * Home's remembered row [r] in [rows]: the same row where it still shows (a rotation may have moved its index, the
-     * inline games following the frame); else Continue for a launched pin; else moved with [homeClamp] when its shape changed
-     * since it was remembered.
+     * Home's remembered row [r] in [rows]: the same row where it still shows; else Continue for a launched pin, or for a
+     * remembered Continue or Pick a game; else its index, within the rows.
      */
     fun rememberedRow(r: ListSelection, rows: List<MainRow>): ListSelection {
         homeFind(homeSelRow, rows)?.let { return ListSelection(it, rows.size) }
         homeLaunchedPin(homeSelRow, rows)?.let { return ListSelection(it, rows.size) }
         if (homeSelRow is MainRow.Continue || homeSelRow == MainRow.PickAGame) return ListSelection(homeInitialIndex(rows), rows.size)
-        if (host.homeStyle() != MenuStyle.GRID) return r
-        val old = homeSelShape ?: return r
-        val new = homeShapeOf(rows)
-        return if (old == new) r else ListSelection(homeClamp(r.index, old, new), rows.size)
+        return ListSelection(r.index.coerceIn(0, (rows.size - 1).coerceAtLeast(0)), rows.size)
     }
 
     /**
-     * The row to keep when Home [from] is rebuilt as [to] ([AppState]'s keptIndex on Home): with a new shape (a pin gone,
-     * other columns) it clamps into its section ([homeClamp]); a shelf game follows itself, or its pin when it was just
-     * pinned ([homeFind]). The Carousel Home keeps the index in the row (a gone last card lands on the one before it).
+     * The row to keep when Home [from] is rebuilt as [to] ([AppState]'s keptIndex on Home): a shelf game follows itself,
+     * or its pin when it was just pinned ([homeFind]). List and Minimal keep the index; Carousel and the Calm grid stay
+     * on Continue (or Pick a game), else on the same row, else the index within the rows.
      */
     fun keptIndex(from: Screen.Systems, to: Screen.Systems): Int {
         val prev = from.rows.getOrNull(selection.value.index)
         (prev as? MainRow.Shelf)?.let { homeFind(it, to.rows) }?.let { return it }
+        // A tool that moved behind +N (or back out of it) follows itself there.
+        if (prev is MainRow.PinnedTool || prev is MainRow.MoreTools) homeToolIn(prev, to.rows)?.let { return it }
         when (host.homeStyle()) {
             MenuStyle.LIST, MenuStyle.MINIMAL -> return selection.value.index
             MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
@@ -318,38 +299,14 @@ internal class HomeController(
             }
             MenuStyle.GRID -> Unit
         }
-        val old = homeShapeOf(from.rows)
-        val new = homeShapeOf(to.rows)
-        return if (old == new) selection.value.index else homeClamp(selection.value.index, old, new)
+        if (prev is MainRow.Continue || prev == MainRow.PickAGame) return homeInitialIndex(to.rows)
+        return homeFind(prev, to.rows) ?: selection.value.index.coerceIn(0, (to.rows.size - 1).coerceAtLeast(0))
     }
 
     /**
-     * [homeMemory], taken in [homeMemoryRows], moved into [rows] when they changed: each remembered tile onto the same
-     * row where it still shows in its section (a pin change shifts the rows' indices); otherwise [homeClamp] moves it by
-     * place (onto the pin after it), or it is forgotten.
-     */
-    private fun fitHomeMemory(rows: List<MainRow>) {
-        val old = homeMemoryRows
-        homeMemoryRows = rows
-        if (old == null || old == rows) return
-        val oldShape = homeShapeOf(old)
-        val shape = homeShapeOf(rows)
-        fun moved(i: Int, top: Boolean): Int {
-            if (i < 0) return -1
-            val same = homeFind(old.getOrNull(i), rows)?.takeIf { (it < shape.topCount) == top }
-            return same ?: homeClamp(i, oldShape, shape).takeIf { (it < shape.topCount) == top } ?: -1
-        }
-        homeMemory = HomeMemory(
-            lastTop = moved(homeMemory.lastTop, top = true).coerceAtLeast(0),
-            prevTop = moved(homeMemory.prevTop, top = true),
-            lastPin = moved(homeMemory.lastPin, top = false),
-        )
-    }
-
-    /**
-     * The d-pad on the Home tab ([homeStep]): the top split and the Pinned rows, with [homeMemory]. UP with nothing above
-     * ([homeAtTop]) reaches the tab row. Past a LEFT / RIGHT edge it switches tab on a fresh press only (never a key
-     * [repeat]: a held key stops at the edge). False off Home (or with a menu open).
+     * The d-pad on the Home tab. The Calm grid: [homeGridStep] over its grid and tools strip; past a LEFT / RIGHT edge a
+     * fresh press switches tab (a held key's [repeat] stops there, and never wraps to or from the strip). False off Home
+     * (or with a menu open).
      */
     fun homeMove(button: NxButton, repeat: Boolean): Boolean {
         val s = screen.value as? Screen.Systems ?: return false
@@ -361,16 +318,63 @@ internal class HomeController(
             MenuStyle.MINIMAL -> return homeMinimalMove(s, button, repeat)
             MenuStyle.GRID -> Unit
         }
-        val shape = homeShapeOf(s.rows)
-        fitHomeMemory(s.rows)   // the pins may have changed since the memory was taken
+        _homeHeld.value = repeat
+        val shape = homeGridShape(s.rows, homeUnits(homeFrameNow()))
         val sel = selection.value
-        if (button == NxButton.UP && homeAtTop(sel.index, shape, homeMemory)) return true   // the top: it stays
-        val next = homeStep(sel.index, shape, homeMemory, button)
-        if (next == null) { if (!repeat) host.switchTab(if (button == NxButton.RIGHT) 1 else -1); return true }
-        if (next != sel.index) {
-            selection.value = sel.copy(index = next)
-            noteHomeFocus(next, s.rows, moveFrom = sel.index)
-            host.refreshResume()
+        when (val m = homeGridStep(sel.index, shape, button)) {
+            is HomeMove.To -> {
+                // A held key stops at the grid's edge: only a fresh press wraps between the grid and the strip.
+                if (repeat && (m.index in shape.strip) != (sel.index in shape.strip)) return true
+                if (m.index != sel.index) { selection.value = sel.copy(index = m.index); noteHomeFocus(m.index, s.rows); host.refreshResume() }
+            }
+            is HomeMove.SwitchTab -> if (!repeat) host.switchTab(m.step)
+            HomeMove.Stay -> Unit
+        }
+        return true
+    }
+
+    private val _homeHeld = MutableStateFlow(false)
+    /** The last Home move was a held key's repeat: Row focus changes at once instead of fading. */
+    val homeHeld: StateFlow<Boolean> = _homeHeld.asStateFlow()
+
+    private val _toolsSheet = MutableStateFlow<Int?>(null)
+    /** The Pinned tools sheet's selected tool while it is open; null when closed. */
+    val toolsSheet: StateFlow<Int?> = _toolsSheet.asStateFlow()
+
+    /** Every pinned tool, for the Pinned tools sheet. */
+    fun pinnedTools(): List<ToolRow> = homeInputs?.tools.orEmpty()
+
+    /** Opens the Pinned tools sheet on its first tool. */
+    fun openToolsSheet() { if (pinnedTools().isNotEmpty()) _toolsSheet.value = 0 }
+
+    fun closeToolsSheet() { _toolsSheet.value = null }
+
+    /** The sheet's tool [i] selected (a tap). */
+    fun selectSheetTool(i: Int) { if (_toolsSheet.value != null) _toolsSheet.value = i.coerceIn(0, pinnedTools().lastIndex) }
+
+    /** The sheet's tool [i] opened: the sheet closes first. */
+    fun openSheetTool(i: Int) {
+        val tool = pinnedTools().getOrNull(i) ?: return
+        _toolsSheet.value = null
+        host.openPinnedTool(tool)
+    }
+
+    /**
+     * A button while the Pinned tools sheet is open: the d-pad moves through it ([pinnedSheetCols] a row, no wrap), A
+     * opens the tool, B closes it; it takes every other button too. False when it is closed.
+     */
+    fun sheetButton(button: NxButton): Boolean {
+        val at = _toolsSheet.value ?: return false
+        val n = pinnedTools().size
+        val cols = pinnedSheetCols(homeFrameNow().w)
+        when (button) {
+            NxButton.LEFT -> if (at % cols > 0) _toolsSheet.value = at - 1
+            NxButton.RIGHT -> if (at % cols < cols - 1 && at + 1 < n) _toolsSheet.value = at + 1
+            NxButton.UP -> if (at - cols >= 0) _toolsSheet.value = at - cols
+            NxButton.DOWN -> if (at + cols < n) _toolsSheet.value = at + cols
+            NxButton.A -> openSheetTool(at)
+            NxButton.B -> closeToolsSheet()
+            else -> Unit
         }
         return true
     }
@@ -403,4 +407,21 @@ internal class HomeController(
         }
         return true
     }
+}
+
+/** [prev], a strip square, in [rows]: the same tool, or +N for a tool behind it; +N itself where it still is. */
+private fun homeToolIn(prev: MainRow, rows: List<MainRow>): Int? =
+    if (prev is MainRow.MoreTools) rows.indexOfFirst { it is MainRow.MoreTools }.takeIf { it >= 0 } else homeRowIn(prev, rows)
+
+/** Whether [row] is one of the tools strip's squares. */
+internal fun homeStripRow(row: MainRow): Boolean = row is MainRow.PinnedTool || row is MainRow.MoreTools || row == MainRow.AddTool
+
+/** A grid item's width in units: Continue (or Welcome) 4, every other 2. */
+internal fun homeItemUnits(row: MainRow): Int = if (row is MainRow.Continue || row == MainRow.PickAGame) 4 else 2
+
+/** The Calm grid's d-pad shape for Home's [rows] on [u]: the grid items first, the strip's squares after them. */
+internal fun homeGridShape(rows: List<MainRow>, u: HomeUnits): HomeNavShape {
+    val grid = rows.takeWhile { !homeStripRow(it) }
+    val strip = rows.indices.filter { homeStripRow(rows[it]) }
+    return homeNavShape(grid.map(::homeItemUnits), strip, u)
 }

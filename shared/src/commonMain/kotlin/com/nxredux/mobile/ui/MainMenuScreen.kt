@@ -49,7 +49,9 @@ import com.nxredux.mobile.ui.nx.HomeFrame
 import com.nxredux.mobile.ui.nx.HOME_ICONS_CENTRE
 import com.nxredux.mobile.ui.nx.HomeCarouselScreen
 import com.nxredux.mobile.ui.nx.HomeListScreen
-import com.nxredux.mobile.ui.nx.HomeScreen
+import com.nxredux.mobile.ui.nx.HomeGridScreen
+import com.nxredux.mobile.ui.nx.HomeSheetUi
+import com.nxredux.mobile.ui.nx.PinnedToolsSheet
 import com.nxredux.mobile.ui.nx.HomeMinimalScreen
 import com.nxredux.mobile.ui.nx.MinimalScreen
 import com.nxredux.mobile.ui.nx.MinimalSelected
@@ -125,6 +127,9 @@ fun MainMenuScreen(
     onLayout: (() -> Unit)? = null,       // the Layout icon (touchscreens), opening this tab's layout dropdown
     layoutOpen: Boolean = false,          // the dropdown is open: its icon lit
     layoutGlyph: LayoutGlyphSpec? = null, // the tab's layout in use, drawn as the Layout icon
+    homeHeld: () -> Boolean = { false },  // Home: the last move was a held key's (Row focus snaps)
+    homeGameInfo: (MainRow) -> GameInfo? = { null },   // Home: a game row's play time and achievements, for its facts line
+    homeSheet: HomeSheetUi? = null,       // Home: the Pinned tools sheet, open over it
 ) {
     val rows = screen.rows
     val home = screen.category == MenuCategory.HOME   // the Home tab: [HomeListScreen], [HomeScreen] (Grid), [HomeCarouselScreen] or [HomeMinimalScreen] by its own style
@@ -221,10 +226,9 @@ fun MainMenuScreen(
                             leaving = minimalOpening != null, iconsRoom = iconsRoom, iconsWidth = iconsWidth,
                         )
                         MenuStyle.GRID -> slot { m ->
-                            HomeScreen(
-                                rows, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress, onLayout = onHomeLayout, view = homeView,
-                                continueInfo = continueInfo(), pinInfo = tileInfo, signedIn = raSignedIn, modifier = m, layoutKey = layoutKey, tabMenu = tabMenu,
-                                iconsWidth = iconsWidth,
+                            HomeGridScreen(
+                                rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
+                                onLayout = onHomeLayout, gameInfo = homeGameInfo, signedIn = raSignedIn, modifier = m, layoutKey = layoutKey,
                             )
                         }
                     }
@@ -348,6 +352,8 @@ fun MainMenuScreen(
                 .pageFixed()   // still while the page slides between tabs, as the tab row is
                 .padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = nxPageInset().end - TOP_ICON_INSET),
         )
+        // Over everything, the tab row too: a tap outside it closes it.
+        if (home) homeSheet?.let { PinnedToolsSheet(it.tools, it.selected, it.onSelect, it.onOpen, it.onClose) }
         // Touch only: without a touchscreen the context menu's top-screen actions do it.
         onTopScreen?.takeIf { LocalHasTouchscreen.current }?.let {
             TopScreenButton(it, Modifier.align(Alignment.BottomEnd).pageFixed().padding(end = nxPageInset().end, bottom = MENU_TAB_ROW_HEIGHT + 24.dp))

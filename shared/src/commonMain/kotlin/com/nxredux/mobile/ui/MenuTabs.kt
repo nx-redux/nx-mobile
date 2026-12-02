@@ -23,9 +23,9 @@ data class TabBar(val categories: List<MenuCategory>, val index: Int, val pushed
  */
 internal fun buildMenuTabs(
     home: Home, games: List<Listed>, consoles: List<MainRow.System>, collections: List<MainRow.Collection>, tools: List<ToolRow>,
-    homeStyle: MenuStyle = MenuStyle.GRID,
+    homeStyle: MenuStyle = MenuStyle.GRID, homeRows: List<MainRow> = homeTabRows(home, homeStyle),
 ): List<MenuTab> = buildList {
-    add(MenuTab(MenuCategory.HOME, homeTabRows(home, homeStyle)))
+    add(MenuTab(MenuCategory.HOME, homeRows))
     if (games.isNotEmpty()) add(MenuTab(MenuCategory.GAMES, emptyList(), games))
     if (consoles.isNotEmpty()) add(MenuTab(MenuCategory.CONSOLES, consoles))
     if (collections.isNotEmpty()) add(MenuTab(MenuCategory.COLLECTIONS, collections))
@@ -61,7 +61,8 @@ internal fun homeRows(home: Home, style: MenuStyle, toolsFit: Int, cards: Boolea
     val tools = home.tools + home.top.filterIsInstance<MainRow.PinnedTool>()
     val stats = home.strip?.takeIf { cards && top.firstOrNull() is MainRow.Continue }
     val month = listOfNotNull(MainRow.MonthCard.takeIf { stats != null })
-    val most = listOfNotNull(MainRow.MostPlayedCard.takeIf { stats?.most != null })
+    // Most played only once its time is in (pending stats show "…"): the card then only ever comes, never goes.
+    val most = listOfNotNull(MainRow.MostPlayedCard.takeIf { stats?.most?.time != null })
     val games = home.pins + home.shelves
     val strip = homeStripRows(tools, toolsFit)
     return when (style) {

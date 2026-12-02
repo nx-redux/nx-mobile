@@ -37,5 +37,6 @@ class HomeUnitNavTest {
         assertEquals(0f, homeGridScroll(null, rows = 4, u = nova, hasTools = true))
     }
     @Test fun scrollRowTwoCentres() = assertEquals(222f, homeGridScroll(2, rows = 4, u = nova, hasTools = true), 0.01f)
-    @Test fun scrollClampsAtEnd() = assertEquals(280f, homeGridScroll(3, rows = 4, u = nova, hasTools = true), 0.01f)
+    // The last row stops clear of the bottom fade, its ring too: content end 648 − (368 − 20 − 5).
+    @Test fun scrollClampsAtEnd() = assertEquals(305f, homeGridScroll(3, rows = 4, u = nova, hasTools = true), 0.01f)
 }

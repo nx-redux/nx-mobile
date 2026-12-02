@@ -15,6 +15,9 @@ internal fun homeNavShape(widths: List<Int>, strip: List<Int>, u: HomeUnits): Ho
     return HomeNavShape(cells, cells.map { u.x(it.col) + u.span(it.units) / 2 }, strip, strip.indices.map { u.x(it) + u.unit / 2 })
 }
 
+/** How far a selected tile's ring reaches outside it (3 dp black and 2 dp accent). */
+internal const val HOME_RING_OUT = 5f
+
 /** What a d-pad press does on Home. */
 sealed interface HomeMove {
     data class To(val index: Int) : HomeMove
@@ -63,7 +66,7 @@ internal fun homeGridStep(index: Int, shape: HomeNavShape, button: NxButton): Ho
 /**
  * How far the grid is scrolled up with grid [row] selected (null: the strip), in [rows] rows on [u]: the first row rests
  * at the top; any later one is centred in the visible room (under the top block, above the strip's margin), never past
- * the last row's end.
+ * where the last row, its ring too, ends clear of the bottom fade.
  */
 internal fun homeGridScroll(row: Int?, rows: Int, u: HomeUnits, hasTools: Boolean): Float {
     if (row == null || row <= 0) return 0f
@@ -71,6 +74,9 @@ internal fun homeGridScroll(row: Int?, rows: Int, u: HomeUnits, hasTools: Boolea
     val pitch = tile + u.gap
     val bottom = homeViewBottom(u, hasTools)
     val target = HOME_VIEW_TOP + (bottom - HOME_VIEW_TOP - tile) / 2
-    val end = HOME_GRID_TOP + rows * pitch - u.gap - bottom
-    return (HOME_GRID_TOP + row * pitch - target).coerceIn(0f, max(0f, end))
+    return (HOME_GRID_TOP + row * pitch - target).coerceIn(0f, homeGridScrollEnd(rows, u, hasTools))
 }
+
+/** The farthest the grid of [rows] scrolls on [u]: its last row, the ring too, clear of the bottom fade. */
+internal fun homeGridScrollEnd(rows: Int, u: HomeUnits, hasTools: Boolean): Float =
+    max(0f, HOME_GRID_TOP + rows * (u.span(2) + u.gap) - u.gap - (homeViewBottom(u, hasTools) - HOME_FADE - HOME_RING_OUT))

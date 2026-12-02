@@ -114,6 +114,7 @@ import com.nxredux.mobile.library.path
 import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.UnselectedArt
 import com.nxredux.mobile.ui.nx.LocalUnselectedArt
+import com.nxredux.mobile.ui.nx.HomeSheetUi
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
@@ -616,6 +617,8 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
             val onGridLayout: (Int) -> Unit = remember(s, shows) { { columns -> if (state.screen.value == s) state.onGridLayout(columns) } }
             val onHomeLayout: (HomeFrame) -> Unit = remember(s, shows) { { f -> if (state.screen.value == s) state.onHomeLayout(f) } }   // likewise Home's body frame
             val homeView = state.homeView.collectAsState()   // what Home draws beside its rows
+            val homeHeld = state.homeHeld.collectAsState()
+            val homeSheet = state.homeToolsSheet.collectAsState()
             val index = { selection.value.index }
             val minimalOpening = state.minimalOpening.collectAsState()   // a Minimal page's row being opened (its page draws the band)
             // Full-height background behind everything (list, scroll arrows, hint bar).
@@ -662,6 +665,9 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         tileInfo = remember(s.rows, gameInfo, now) { rowTileInfo(s.rows, gameInfo, now) }, layoutKey = s.category,
                         onHomeLayout = onHomeLayout, homeView = homeView.value,
                         continueInfo = { gameInfoFor(gameInfo, now, (s.rows.firstOrNull { it is MainRow.Continue } as? MainRow.Continue)?.entry?.game, full = true) },
+                        homeHeld = { homeHeld.value },
+                        homeGameInfo = { r -> r.game()?.let { gameInfo[it.path] } },
+                        homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
                         raSignedIn = state.settings.raToken != null,
                         controllerArt = state.settings.consoleArt == ConsoleArt.CONTROLLER,
