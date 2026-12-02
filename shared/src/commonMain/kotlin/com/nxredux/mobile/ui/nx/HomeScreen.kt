@@ -362,7 +362,7 @@ internal fun BoxWithConstraintsScope.homeFrameHere(squareIsPortrait: Boolean = f
     val fontScale = LocalDensity.current.fontScale
     val inset = nxPageInset()
     // No tab row at the body's top (the tabs are at the bottom): its room is the stats header's.
-    return HomeFrame(w, h, portrait, menuRatio, fontScale, titleHidden = true, stripScale = nxTextScale(), insetStart = inset.start.value, insetEnd = inset.end.value)
+    return HomeFrame(w, h, portrait, menuRatio, fontScale, titleHidden = true, stripScale = nxTextScale(), insetStart = inset.start.value, insetEnd = inset.end.value, inSkin = LocalInSkin.current)
 }
 
 /**

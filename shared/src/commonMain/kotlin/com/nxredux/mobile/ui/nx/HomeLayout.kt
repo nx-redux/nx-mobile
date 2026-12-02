@@ -85,11 +85,12 @@ enum class HomeToolMode { COLUMN, SPS3, UNDER, LARGE, WIDE }
  * to the top section ([homeStatsRoom]). Home stats never sets it: off, the strip's room stays, empty. It is in the
  * frame so AppState's board and HomeScreen's agree.
  * [insetStart] / [insetEnd]: the page's side insets, dp ([nxPageInset], the camera cutout counted); null: [pageInset].
+ * [inSkin]: the menu is drawn on a pad skin's glass ([LocalInSkin]): never the TV face ([homeUnits]).
  */
 data class HomeFrame(
     val w: Float, val h: Float, val portrait: Boolean, val menuRatio: Float? = null, val textScale: Float = 1f,
     val titleHidden: Boolean = false, val statsHidden: Boolean = false, val stripScale: Float = 1f,
-    val insetStart: Float? = null, val insetEnd: Float? = null,
+    val insetStart: Float? = null, val insetEnd: Float? = null, val inSkin: Boolean = false,
 )
 
 /** The top tab row's room Home's body takes with none there ([HomeFrame.titleHidden]). */
