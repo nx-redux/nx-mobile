@@ -9,7 +9,7 @@ import java.io.File
 
 /**
  * Test-hook builds only (BuildConfig.TEST_HOOKS): the adb test hooks' results, one JSON file per hook under filesDir/nxtest/ (read with
- * `adb shell run-as com.nxredux.mobile.dev cat files/nxtest/<name>.json`). The hooks' receiver lives in the debug source set;
+ * `adb shell run-as com.nxredux.mobile.dev cat files/nxtest/<name>.json`; run-as needs the debug build). The hooks' receiver lives in the debug source set;
  * this writer is in main because GameActivity reports through it. A build without test hooks writes nothing.
  */
 object NxTestResults {

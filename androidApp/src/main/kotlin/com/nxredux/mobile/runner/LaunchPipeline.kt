@@ -522,7 +522,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
         /** Cores that send a video view map (our core patches add it). */
         private val VIDEO_VIEW_CORES = setOf("melondsds", "azahar")
         private const val KEY_FCEUMM_TURBO_SINCE = "fceumm_turbo_since"
-        private const val SIMULATE_VULKAN_FAIL = "simulate_vulkan_fail"   // debug builds only: see attachView
+        private const val SIMULATE_VULKAN_FAIL = "simulate_vulkan_fail"   // test-hook builds only: see attachView
         private const val MUPEN64PLUS_NEXT_ID = "mupen64plus_next"
         /** Beside a real-path cache copy: what it was copied from ([realPathCopyStamp]). */
         private const val REAL_PATH_STAMP = ".nxstamp"
@@ -980,7 +980,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 battery.load() to clock?.load()
             }
             NxLog.i(TAG_LOG, "battery save: ${battery.loadedFrom ?: "none"}")
-            if (BuildConfig.DEBUG) NxTestResults.write(activity, "battery", "loadedFrom" to battery.loadedFrom, "bytes" to (sram?.size ?: 0))
+            if (BuildConfig.TEST_HOOKS) NxTestResults.write(activity, "battery", "loadedFrom" to battery.loadedFrom, "bytes" to (sram?.size ?: 0))
             // A damaged configured file is set aside as a .bak at the first save, then the game saves again. Not said for a
             // netplay copy: it is never written, so the file stays as it is.
             if (battery.damaged && cfg.sessionDir == null) toast("Save file is damaged — it will be kept as a .bak when the game saves")
@@ -1266,7 +1266,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                         if (cfg.descriptor?.id == SegaPadType.GPGX) SegaPadType.gpgxPorts(launchSega, cfg.players)?.let { controllerPorts = it }
                         if (cfg.descriptor?.id == SegaPadType.PICODRIVE && launchSega != null) controllerPorts = SegaPadType.picodrivePorts(launchSega, launchSegaPad, cfg.players)
                         cfg.netplayPad?.ports?.takeIf { it.isNotEmpty() }?.let { controllerPorts = controllerPorts + it }   // netplay: the pak's ports 0-1
-                        if (BuildConfig.DEBUG && launchSega != null) NxTestResults.write(host.activity, "pad",
+                        if (BuildConfig.TEST_HOOKS && launchSega != null) NxTestResults.write(host.activity, "pad",
                             "session" to cfg.np?.segaPad, "setting" to launchSega, "drawn" to launchSegaPad?.name,
                             "port0" to controllerPorts[0], "port1" to controllerPorts[1])
                         if (cfg.dsMenu) {
@@ -1524,7 +1524,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             }
             // Debug builds: a file named simulate_vulkan_fail in the app's files dir makes a Vulkan launch take the fallback
             // as a failed bridge setup would (no phone at hand fails it): `adb shell run-as <package> touch files/simulate_vulkan_fail`.
-            if (BuildConfig.DEBUG && launchedOnVulkan && (!activity.intent.hasExtra(EXTRA_NETPLAY_ROLE) || gameNetplay.local) && File(activity.filesDir, SIMULATE_VULKAN_FAIL).exists()) {
+            if (BuildConfig.TEST_HOOKS && launchedOnVulkan && (!activity.intent.hasExtra(EXTRA_NETPLAY_ROLE) || gameNetplay.local) && File(activity.filesDir, SIMULATE_VULKAN_FAIL).exists()) {
                 relaunchOnGles()
             }
         }
@@ -1537,7 +1537,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // A Wi-Fi address that came up while the game loaded was held back (pspGive): send it now.
             pspRunning = true
             pspGive()
-            if (BuildConfig.DEBUG) NxTestResults.write(host.activity, "game", "state" to "running", "tag" to gameTag, "core" to gameCoreId)
+            if (BuildConfig.TEST_HOOKS) NxTestResults.write(host.activity, "game", "state" to "running", "tag" to gameTag, "core" to gameCoreId)
             activity.intent.getStringExtra(EXTRA_GAME_PATH)?.let { path ->
                 val tag = gameTag
                 val name = intentTitle ?: path.substringAfterLast('/')

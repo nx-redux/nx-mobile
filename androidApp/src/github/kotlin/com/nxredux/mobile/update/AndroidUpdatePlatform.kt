@@ -68,8 +68,8 @@ class AndroidUpdatePlatform(private val app: Context, private val scope: Corouti
     private val prefs = app.getSharedPreferences("app_update", Context.MODE_PRIVATE)
     private val userAgent = "NXRedux/${BuildConfig.VERSION_NAME}"
 
-    /** The debug build (NX Redux Dev) installs only the release's `-dev` APK. */
-    override val dev: Boolean = BuildConfig.DEBUG
+    /** NX Redux Dev (the debug and perf builds, by their app id) installs only the release's `-dev` APK. */
+    override val dev: Boolean = BuildConfig.APPLICATION_ID.endsWith(".dev")
     override val installedCode: Long = BuildConfig.VERSION_CODE.toLong()
     override val installedVersion: String = BuildConfig.VERSION_NAME
     override val localFeed: Boolean = BuildConfig.DEBUG && loopbackUrl(BuildConfig.UPDATE_FEED)

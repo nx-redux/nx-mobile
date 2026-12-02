@@ -13,6 +13,8 @@ tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 "${adb[@]}" shell pm dump-profiles --dump-classes-and-methods "$pkg" >/dev/null
 "${adb[@]}" exec-out cat "/data/misc/profman/$pkg-primary.prof.txt" > "$tmp"
+# No profile saved yet, or another package: the dump is empty or an error line, and must not replace the file.
+[ "$(grep -c '^[HSP]*L' "$tmp")" -gt 1000 ] || { echo "no usable profile for $pkg on the device" >&2; exit 1; }
 # The build's profile format has no inline-cache suffix ("+]...") and no array classes.
 sed -e 's/+.*$//' "$tmp" | grep -v -e '^\[' -e '^$' | LC_ALL=C sort -u > "$root/androidApp/src/main/baseline-prof.txt"
 wc -l < "$root/androidApp/src/main/baseline-prof.txt"
