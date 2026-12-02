@@ -1,0 +1,82 @@
+package com.nxredux.mobile.ui.nx
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.geometry.Rect
+import com.nxredux.mobile.settings.UnselectedArt
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+
+/** Appearance → Unselected art, for Home's pictures. */
+val LocalUnselectedArt = compositionLocalOf { UnselectedArt.DEFAULT }
+
+/** A picture's colour ([saturation], 0 greyscale to 1 full) and [brightness] (1 as drawn). */
+data class ArtTint(val saturation: Float, val brightness: Float)
+
+private val FULL = ArtTint(1f, 1f)
+private const val ROW_GREY = 0.6f        // Row focus: another row's game art
+private const val ALL_GREY = 0.45f       // Greyscale: every unselected picture
+private const val ROW_FADE_MS = 150
+
+/**
+ * How a Home picture draws in [mode]: only [gameArt] ever greys (tools, the stats cards and text never do), and never
+ * the [selected] one. Row focus greys the rows that do not hold the selection ([inFocusRow] false).
+ */
+internal fun homeArtTint(mode: UnselectedArt, selected: Boolean, inFocusRow: Boolean, gameArt: Boolean): ArtTint = when {
+    !gameArt || selected -> FULL
+    mode == UnselectedArt.FULL_COLOUR -> FULL
+    mode == UnselectedArt.GREYSCALE -> ArtTint(0f, ALL_GREY)
+    inFocusRow -> FULL
+    else -> ArtTint(0f, ROW_GREY)
+}
+
+/**
+ * Draws the content at [tint], easing to a new one over 150 ms, or at once when [instant] (a held key steps faster
+ * than the fade). Reads the eased values at draw time, so a fade redraws, never recomposes.
+ */
+@Composable
+internal fun Modifier.homeArt(tint: ArtTint, instant: Boolean): Modifier {
+    val sat = remember { Animatable(tint.saturation) }
+    val bright = remember { Animatable(tint.brightness) }
+    LaunchedEffect(tint, instant) {
+        if (instant) { sat.snapTo(tint.saturation); bright.snapTo(tint.brightness); return@LaunchedEffect }
+        coroutineScope {
+            launch { sat.animateTo(tint.saturation, tween(ROW_FADE_MS)) }
+            launch { bright.animateTo(tint.brightness, tween(ROW_FADE_MS)) }
+        }
+    }
+    val paint = remember { Paint() }
+    return drawWithContent {
+        val s = sat.value
+        val b = bright.value
+        if (s >= 0.999f && b >= 0.999f) { drawContent(); return@drawWithContent }
+        paint.colorFilter = ColorFilter.colorMatrix(artMatrix(s, b))
+        drawIntoCanvas { c ->
+            c.saveLayer(Rect(0f, 0f, size.width, size.height), paint)
+            drawContent()
+            c.restore()
+        }
+    }
+}
+
+/** A saturation then brightness colour matrix (Rec. 709 luma weights). */
+private fun artMatrix(saturation: Float, brightness: Float): ColorMatrix {
+    val m = ColorMatrix().apply { setToSaturation(saturation) }
+    m.timesAssign(ColorMatrix(floatArrayOf(
+        brightness, 0f, 0f, 0f, 0f,
+        0f, brightness, 0f, 0f, 0f,
+        0f, 0f, brightness, 0f, 0f,
+        0f, 0f, 0f, 1f, 0f,
+    )))
+    return m
+}

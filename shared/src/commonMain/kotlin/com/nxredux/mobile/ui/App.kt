@@ -112,6 +112,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.settings.ConsoleArt
+import com.nxredux.mobile.settings.UnselectedArt
+import com.nxredux.mobile.ui.nx.LocalUnselectedArt
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
@@ -345,7 +347,7 @@ private fun ReleaseUndrawnPictures(state: AppState) {
  */
 internal data class MenuLook(
     val colors: NxColors, val pageTitle: Boolean, val buttonHints: Boolean, val extraInfo: Boolean, val homeStats: Boolean,
-    val netplayHint: Boolean, val optionText: Float,
+    val netplayHint: Boolean, val optionText: Float, val unselectedArt: UnselectedArt = UnselectedArt.DEFAULT,
 )
 
 /** [MenuLook] from the settings. They are plain properties: every change republishes the screen, so it is re-read on each [screen]. */
@@ -357,7 +359,7 @@ internal fun rememberMenuLook(state: AppState, screen: Screen): MenuLook {
         val st = state.settings
         MenuLook(
             colors, st.menuPageTitle, st.menuButtonHints, st.menuExtraInfo, st.menuHomeStats,
-            st.showNetplayHint, st.optionTextSize.ofListLabel,
+            st.showNetplayHint, st.optionTextSize.ofListLabel, st.unselectedArt,
         )
     }
 }
@@ -378,6 +380,7 @@ internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, tou
         LocalFooterMode provides footer, LocalLauncherChrome provides chrome, LocalHasTouchscreen provides touchscreen,
         LocalControllerConnected provides controller,
         LocalAppIcons provides state.appIcons, LocalNxOptionText provides look.optionText, LocalDialogFocus provides state.dialogFocus,
+        LocalUnselectedArt provides look.unselectedArt,
         content = content,
     )
 }

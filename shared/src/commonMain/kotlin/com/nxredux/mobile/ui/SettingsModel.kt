@@ -29,7 +29,7 @@ enum class SettingsKind { PLAYER_NAME, HOME, ADD_EXTRA, EXTRA, RESCAN, HIDDEN, U
     TEXT, LICENSES_LINK,
     // Settings -> Kids Mode: the page itself, On / Off, Change PIN, a day's play time, Allowed apps, the two missing
     // permissions' warnings and Forgot PIN?.
-    KIDS_MODE, KIDS_ENABLE, KIDS_PIN, KIDS_DAY, KIDS_APPS, KIDS_GUARD, KIDS_ALARMS, KIDS_HOME, KIDS_FORGOT }
+    KIDS_MODE, KIDS_ENABLE, KIDS_PIN, KIDS_DAY, KIDS_APPS, KIDS_GUARD, KIDS_ALARMS, KIDS_HOME, KIDS_FORGOT, UNSELECTED_ART }
 
 /**
  * A Settings page. [parent] null: a section of the Tools -> Settings menu, in this order; else a sub-page of that
