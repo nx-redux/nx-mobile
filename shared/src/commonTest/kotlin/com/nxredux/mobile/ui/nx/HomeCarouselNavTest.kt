@@ -43,4 +43,11 @@ class HomeCarouselNavTest {
         assertEquals(0..2, homeCarouselWindow(pos = 0f, count = 3, width = 640f, side = 161f))
         assertEquals(7..13, homeCarouselWindow(pos = 10.5f, count = 20, width = 640f, side = 161f))
     }
+    // A throw settles on the nearest card where it would come to rest, within the row.
+    @Test fun aThrowSettlesOnTheCardItLandsOn() {
+        assertEquals(3, homeCarouselSettle(pos = 2.4f, throwCards = 0.4f, count = 10))   // 2.8 → 3
+        assertEquals(2, homeCarouselSettle(pos = 2.4f, throwCards = 0f, count = 10))      // let go without a throw: the nearest
+        assertEquals(9, homeCarouselSettle(pos = 8f, throwCards = 6f, count = 10))        // never past the last
+        assertEquals(0, homeCarouselSettle(pos = 1f, throwCards = -4f, count = 10))       // nor before the first
+    }
 }

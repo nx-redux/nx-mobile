@@ -1,6 +1,18 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -38,6 +50,7 @@ import kotlin.math.sign
 
 private const val CAROUSEL_GAP = 16f
 private const val CAROUSEL_MS = 220
+private const val CAROUSEL_OVERSCROLL = 0.3f   // cards a drag may pull the row past either end
 private val NO_STATS = HomeStats(null, null, signedIn = false, top = null, computed = false)
 
 /**
@@ -60,11 +73,19 @@ internal fun homeCarouselWindow(pos: Float, count: Int, width: Float, side: Floa
 }
 
 /**
+ * The card a touch throw settles on: the nearest to where the row would come to rest, [throwCards] (the fling's
+ * reach, in cards) on from the shown position [pos], within the row's [count].
+ */
+internal fun homeCarouselSettle(pos: Float, throwCards: Float, count: Int): Int = (pos + throwCards).roundToInt().coerceIn(0, max(0, count - 1))
+
+/**
  * Home in the Carousel style: one row of square cards (All games, Most played, This month, Continue, the pinned games,
  * the shelves' games), opening on Continue; the selected card larger ([homeCarouselCard]) and centred, its neighbours
  * [HOME_CAROUSEL_SIDE] of it, sliding to a new selection, with the standard fade at the screen's left and right edges.
  * Everything to read sits at the top ([HomeTopDetails]; a tablet's details area centred over the card) and the tools
- * strip is centred under the card on the tab row (UP or DOWN reach it, [homeCarouselStep]). Row focus greys the row
+ * strip is centred under the card on the tab row (UP or DOWN reach it, [homeCarouselStep]). A sideways drag moves the
+ * row with the finger and, let go, it carries on with the throw's inertia and settles on a card, selected
+ * ([homeCarouselSettle]). Row focus greys the row
  * only while the strip holds the selection; [held] snaps it.
  * Reports its [HomeFrame] through [onLayout], again for each [layoutKey]. A long press on a row with a menu
  * ([homeCarouselMenu]) calls [onLongPress].
@@ -106,6 +127,33 @@ internal fun HomeCarouselScreen(
         // The cards drawn change only as the row passes whole cards; each slides and scales at draw time, so a slide
         // relayouts and redraws them without recomposing the screen.
         val window by remember(end, u.w, side) { derivedStateOf { homeCarouselWindow(pos.value, end, u.w, side) } }
+        // A sideways drag slides the row under the finger (a side card's pitch per card); let go, the throw carries it on
+        // ([rememberSplineBasedDecay], as a list's fling) and it settles on the card it reaches, which is then selected.
+        val scope = rememberCoroutineScope()
+        val decay = rememberSplineBasedDecay<Float>()
+        val pitchPx = with(LocalDensity.current) { (side + CAROUSEL_GAP).dp.toPx() }
+        val select by rememberUpdatedState(onSelect)
+        val drag = Modifier.pointerInput(end, pitchPx) {
+            val tracker = VelocityTracker()
+            fun settle(velocity: Float) {
+                val target = homeCarouselSettle(pos.value, decay.calculateTargetValue(0f, -velocity) / pitchPx, end)
+                scope.launch {
+                    pos.animateTo(target.toFloat(), spring(Spring.DampingRatioNoBouncy, Spring.StiffnessLow), initialVelocity = -velocity / pitchPx)
+                    select(target)
+                }
+            }
+            detectHorizontalDragGestures(
+                onDragStart = { tracker.resetTracking(); scope.launch { pos.stop() } },
+                onDragEnd = { settle(tracker.calculateVelocity().x) },
+                onDragCancel = { settle(0f) },
+            ) { change, dx ->
+                change.consume()
+                tracker.addPosition(change.uptimeMillis, change.position)
+                // A little past either end, no further.
+                scope.launch { pos.snapTo((pos.value - dx / pitchPx).coerceIn(-CAROUSEL_OVERSCROLL, end - 1 + CAROUSEL_OVERSCROLL)) }
+            }
+        }
+        Box(Modifier.fillMaxSize().then(drag)) {
         for (i in window) key(rows[i]) {
             val row = rows[i]
             val at = Modifier
@@ -124,6 +172,7 @@ internal fun HomeCarouselScreen(
                     else -> Unit
                 }
             }
+        }
         }
         // The standard fade at the screen's left and right edges: the row runs on past them.
         val ground = LocalNxColors.current.background
