@@ -542,7 +542,11 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
         Display display = getWindowManager().getDefaultDisplay();
 
         // For semi-square displays, we use more complex logic to determine which orientation to use (if any)
-        if (PreferenceConfiguration.isSquarishScreen(display)) {
+        if (StreamBridge.flexibleOrientation(this)) {
+            // The app puts the stream in the NX device's top screen when the window is upright, so it turns with the phone.
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
+        }
+        else if (PreferenceConfiguration.isSquarishScreen(display)) {
             int desiredOrientation = Configuration.ORIENTATION_UNDEFINED;
 
             // OSC doesn't properly support portrait displays, so don't use it in portrait mode by default

@@ -46,7 +46,6 @@ internal class StreamHost(context: Context, val pad: PadButtons, private val sin
     override fun onCreate(game: Game) {
         panels[game] = StreamBottomPanel(game, this).also { it.start(); pending.remove(game)?.let(it::setStatus) }
         MoonlightSplits.streaming = true
-        MoonlightSplits.refresh(app)
     }
 
     override fun onConnected(game: Game) {
@@ -55,15 +54,14 @@ internal class StreamHost(context: Context, val pad: PadButtons, private val sin
 
     override fun onDestroy(game: Game) {
         MoonlightSplits.streaming = panels.size > 1
-        MoonlightSplits.refresh(app)
         sinkInput.detach(game.inputSink)
         panels.remove(game)?.destroy()
     }
 
-    // A hinge angle sensor is what a foldable has: its stream turns with the phone, so the laptop posture (hinge across the
-    // window) can give the lower half to the bottom screen. A stream locked to landscape would only ever see a vertical hinge.
+    // A tablet-class screen (a foldable's inner one) turns the stream with the phone: held upright it is the NX device's top
+    // screen with the menu below ([MoonlightSplits]); a stream locked to landscape would never be.
     override fun flexibleOrientation(game: Game): Boolean =
-        prefs.enabled && game.packageManager.hasSystemFeature("android.hardware.sensor.hinge_angle")
+        prefs.enabled && (game.packageManager.hasSystemFeature("android.hardware.sensor.hinge_angle") || game.resources.configuration.smallestScreenWidthDp >= 600)
 
     // The NX pad over a stream held sideways (StreamPanel's landscape overlay): the PC is told a controller is there from the start.
     override fun wantsGamepad(game: Game): Boolean = AndroidAppSettings(game).padSkin
@@ -208,7 +206,6 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
     }
     private fun sync() {
         if (destroyed) return
-        HingeAngles.update(game, angle)
         val started = game.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
         val enabled = host.prefs.enabled && started
         val second = secondScreens.current.value.takeIf { enabled && settings.secondScreen }
