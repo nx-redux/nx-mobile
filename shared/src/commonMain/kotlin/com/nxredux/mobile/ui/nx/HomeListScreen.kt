@@ -38,6 +38,7 @@ internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { 
         is MainRow.Shelf -> NxRow(r.entry.game.shownName, tag = r.tag ?: r.shelf.label.takeIf { r.shelf != HomeShelf.PICK_UP })
         is MainRow.PinnedTool -> NxRow(r.row.label)
         is MainRow.System, is MainRow.Collection, is MainRow.Tool -> null
+        MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, is MainRow.MoreTools, MainRow.AddTool -> null
     }
 }
 

@@ -3317,7 +3317,7 @@ class AppState(
             is MainRow.PinnedTool -> { rememberMenuSelection(); openTool(row.row) }
             // Pick a game: the Consoles tab, pushed over Home while Layouts hides it.
             MainRow.PickAGame -> showTab(MenuCategory.CONSOLES)
-            null -> Unit
+            MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, is MainRow.MoreTools, MainRow.AddTool, null -> Unit
         }
         return null
     }

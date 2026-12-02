@@ -466,7 +466,7 @@ private fun mainRowName(r: MainRow): String = when (r) {
     is MainRow.Collection -> r.name
     is MainRow.Tool -> r.row.label
     is MainRow.PinnedTool -> r.row.label
-    is MainRow.Continue, MainRow.PickAGame -> homeOnly(r)
+    is MainRow.Continue, MainRow.PickAGame, MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, is MainRow.MoreTools, MainRow.AddTool -> homeOnly(r)
 }
 
 /** Whether [row] on [category] opens a context menu of its own (matching [ContextMenuController.rowMenu]). */
@@ -511,7 +511,11 @@ internal fun mainRowLaunchesGame(row: MainRow?): Boolean = row is MainRow.Contin
  * launches a game ([mainRowLaunchesGame]) and a tool pinned on Home ([MainRow.PinnedTool], only ever on Home). Every
  * other main menu item opens on one tap: a console, a collection, a Tools tab tool ([MainRow.Tool]).
  */
-internal fun mainRowTakesTwoTaps(row: MainRow?): Boolean = mainRowLaunchesGame(row) || row is MainRow.PinnedTool
+internal fun mainRowTakesTwoTaps(row: MainRow?): Boolean = mainRowLaunchesGame(row) || row is MainRow.PinnedTool || homeSquare(row)
+
+/** Home's stats and library cards and the tools strip's own squares: opened on a second tap, as a pinned tool. */
+private fun homeSquare(row: MainRow?): Boolean =
+    row == MainRow.MonthCard || row == MainRow.MostPlayedCard || row == MainRow.AllGames || row is MainRow.MoreTools || row == MainRow.AddTool
 
 /** The lines of Home's stats header a main menu Grid's title takes: the name, then the count. */
 private const val GRID_TITLE_LINES = 2

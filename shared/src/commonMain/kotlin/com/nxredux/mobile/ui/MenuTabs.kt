@@ -51,11 +51,45 @@ internal fun homeTabRows(home: Home, style: MenuStyle = MenuStyle.GRID): List<Ma
 }
 
 /**
+ * Home's rows in [style]: the games (Grid and Carousel with the stats cards), then the tools strip ([homeStripRows]).
+ * Grid: Continue or Pick a game, This month and Most played, the pinned games, the shelves. List and Minimal: the same
+ * without the cards. Carousel: All games, Most played and This month to the left of Continue, then the games. The cards
+ * need a last game (no stats before the first play) and [cards] (Layouts → Home stats); Most played also needs one.
+ */
+internal fun homeRows(home: Home, style: MenuStyle, toolsFit: Int, cards: Boolean = true): List<MainRow> {
+    val top = home.top.filterNot { it is MainRow.PinnedTool }
+    val tools = home.tools + home.top.filterIsInstance<MainRow.PinnedTool>()
+    val stats = home.strip?.takeIf { cards && top.firstOrNull() is MainRow.Continue }
+    val month = listOfNotNull(MainRow.MonthCard.takeIf { stats != null })
+    val most = listOfNotNull(MainRow.MostPlayedCard.takeIf { stats?.most != null })
+    val games = home.pins + home.shelves
+    val strip = homeStripRows(tools, toolsFit)
+    return when (style) {
+        MenuStyle.GRID -> top + month + most + games + strip
+        MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> listOf(MainRow.AllGames) + most + month + top + games + strip
+        MenuStyle.LIST, MenuStyle.MINIMAL -> top + games + strip
+    }
+}
+
+/**
+ * The tools strip's rows for [tools] in a strip of [fit] places: every tool and, with room left, the place to pin one
+ * more ([MainRow.AddTool]); more tools than places: the first fit − 1 and [MainRow.MoreTools] for the rest. No tools,
+ * no strip.
+ */
+internal fun homeStripRows(tools: List<MainRow>, fit: Int): List<MainRow> = when {
+    tools.isEmpty() || fit <= 0 -> emptyList()
+    tools.size < fit -> tools + MainRow.AddTool
+    tools.size == fit -> tools
+    else -> tools.take(fit - 1) + MainRow.MoreTools(tools.size - fit + 1)
+}
+
+/**
  * The Home tab's initial focused row: the first non-tool row (Continue or Pick a game), so Carousel Home opens on
  * Continue / Pick a game with pinned tools immediately to its left. Zero when empty or every row is a tool.
  */
 internal fun homeInitialIndex(rows: List<MainRow>): Int =
-    rows.indexOfFirst { it !is MainRow.PinnedTool }.coerceAtLeast(0)
+    rows.indexOfFirst { it is MainRow.Continue || it == MainRow.PickAGame }.takeIf { it >= 0 }
+        ?: rows.indexOfFirst { it !is MainRow.PinnedTool }.coerceAtLeast(0)
 
 /**
  * The tabs the main menu shows: [tabs] ([buildMenuTabs]: Home and Tools always, Consoles and Collections when they have

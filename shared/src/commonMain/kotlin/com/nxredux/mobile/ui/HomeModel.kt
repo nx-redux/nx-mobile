@@ -8,10 +8,14 @@ import com.nxredux.mobile.ui.nx.HomeShelf
 import kotlin.random.Random
 
 /**
- * What Home's stats strip ([homeStrip]) shows. [playedMs], [unlocks] and [top] cover the calendar month so far;
+ * What Home's stats ([homeStrip]) show. [playedMs], [unlocks] and [top] cover the calendar month so far;
  * [unlocks] is null when signed out or not counted. [computed] false = nothing computed yet: every value shows "…".
+ * [days]: the play time of each day of the month so far (index 0 the 1st); [monthDays]: the days the month has.
  */
-data class HomeStats(val playedMs: Long?, val unlocks: Int?, val signedIn: Boolean, val top: GameTotal?, val computed: Boolean)
+data class HomeStats(
+    val playedMs: Long?, val unlocks: Int?, val signedIn: Boolean, val top: GameTotal?, val computed: Boolean,
+    val days: List<Long> = emptyList(), val monthDays: Int = 0,
+)
 
 /**
  * The Home tab: the top section (Continue or Pick a game, any inline games), the row games, the

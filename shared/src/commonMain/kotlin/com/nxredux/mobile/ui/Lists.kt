@@ -97,6 +97,16 @@ sealed interface MainRow {
     data class PinnedTool(val row: ToolRow) : MainRow
     /** Home, fresh install: "Pick a game" (opens Consoles). */
     data object PickAGame : MainRow
+    /** Home: the month's play time card; A opens Game Tracker. */
+    data object MonthCard : MainRow
+    /** Home: the month's most played game; A launches it. */
+    data object MostPlayedCard : MainRow
+    /** Carousel Home: the whole library's card; A opens the Games tab. */
+    data object AllGames : MainRow
+    /** Home's tools strip: the [count] pinned tools past its last place; A opens the Pinned tools sheet. */
+    data class MoreTools(val count: Int) : MainRow
+    /** Home's tools strip with room left: A opens Tools to pin one. */
+    data object AddTool : MainRow
 }
 
 /** Whose background a console row shows: the system on its console's default tag (SFC over SUPA), else the first. */
