@@ -224,6 +224,8 @@ sealed interface Screen {
      * label and keys prompts, a confirm or the help over them ([MoonlightKeysController]).
      */
     data class MoonlightKeys(val buttons: List<com.nxredux.mobile.moonlight.PadButton>, val modal: MoonlightKeysModal? = null) : Screen
+    /** Tools -> Moonlight while a stream runs: the trackpad and key buttons in the menu's own window ([MoonlightScreenController]). */
+    data object MoonlightControls : Screen
     /** Tools -> Artwork: the counts, account and job lines, then the rows ([ArtworkScreenController]). */
     data class Artwork(val details: List<String>, val rows: List<ArtworkRow>) : Screen
     /** Artwork -> Fetch by console: one row per main-menu console group with a supported game. */

@@ -60,7 +60,8 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * The service's calls are made on one lane ([serial]) so start, stop, open and close apply in the order they were asked.
  */
-class AndroidMoonlight(context: Context, private val scope: CoroutineScope, override val pad: PadButtons) : MoonlightController {
+class AndroidMoonlight(context: Context, private val scope: CoroutineScope, override val pad: PadButtons,
+    override val input: StreamInput, override val panelPrefs: StreamPanelPrefs) : MoonlightController {
     private val app = context.applicationContext
     private val io = Dispatchers.IO
     private val serial = Dispatchers.IO.limitedParallelism(1)
@@ -502,7 +503,12 @@ class AndroidMoonlight(context: Context, private val scope: CoroutineScope, over
         ensureGlRenderer()
         val intent = ServerHelper.createStartIntent(app, target, computer, b).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val display = streamDisplay()
-        if (display != null) app.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(display).toBundle())
+        MoonlightSplits.streaming = true   // before the window opens: the split is decided as it does
+        val menu = MoonlightService.menuActivity?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
+        val options = display?.let { ActivityOptions.makeBasic().setLaunchDisplayId(it).toBundle() }
+        // From the menu's own activity the stream lands in its task, beside it (a half-folded phone splits the window).
+        if (menu != null && display == null) menu.startActivity(intent.apply { flags = flags and Intent.FLAG_ACTIVITY_NEW_TASK.inv() })
+        else if (options != null) app.startActivity(intent, options)
         else app.startActivity(intent)
         return null
     }

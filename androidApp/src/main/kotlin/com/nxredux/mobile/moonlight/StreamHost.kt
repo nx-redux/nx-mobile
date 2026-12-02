@@ -33,15 +33,15 @@ import kotlinx.coroutines.launch
  * Moonlight's [Game] is the stream; the bottom screen is NX Redux's. This is the app's [StreamBridge.Host]: it gives
  * every stream a [StreamBottomPanel] and one [StreamInput] into whichever stream is connected.
  */
-class StreamHost(context: Context, val pad: PadButtons) : StreamBridge.Host {
+internal class StreamHost(context: Context, val pad: PadButtons, private val sinkInput: SinkInput, val prefs: AndroidStreamPanelPrefs) : StreamBridge.Host {
     private val app = context.applicationContext
-    val prefs = AndroidStreamPanelPrefs(app)
     val input: StreamInput get() = sinkInput
-    private val sinkInput = SinkInput()
     private val panels = HashMap<Game, StreamBottomPanel>()
 
     override fun onCreate(game: Game) {
         panels[game] = StreamBottomPanel(game, this).also { it.start() }
+        MoonlightSplits.streaming = true
+        MoonlightSplits.refresh(app)
     }
 
     override fun onConnected(game: Game) {
@@ -49,9 +49,16 @@ class StreamHost(context: Context, val pad: PadButtons) : StreamBridge.Host {
     }
 
     override fun onDestroy(game: Game) {
+        MoonlightSplits.streaming = panels.size > 1
+        MoonlightSplits.refresh(app)
         sinkInput.detach(game.inputSink)
         panels.remove(game)?.destroy()
     }
+
+    // A hinge angle sensor is what a foldable has: its stream turns with the phone, so the laptop posture (hinge across the
+    // window) can give the lower half to the bottom screen. A stream locked to landscape would only ever see a vertical hinge.
+    override fun flexibleOrientation(game: Game): Boolean =
+        prefs.enabled && game.packageManager.hasSystemFeature("android.hardware.sensor.hinge_angle")
 }
 
 /** [StreamInput] over the connected stream's [StreamBridge.Sink]; nothing until one attaches. */
@@ -104,6 +111,10 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
 
     fun start() {
         tracker.start()
+        // A split begins or ends (the window's size changes): place the panel again.
+        game.window.decorView.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - t != ob - ot) handler.post { sync() }
+        }
         game.lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = secondScreens.start()
             override fun onStop(owner: LifecycleOwner) {
@@ -113,11 +124,23 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
                 hideLower()
             }
         })
+        val sm = game.getSystemService(android.hardware.SensorManager::class.java)
+        val hinge = sm?.getDefaultSensor(android.hardware.Sensor.TYPE_HINGE_ANGLE)
+        hingeText = if (hinge == null) "nosensor" else "none"
+        if (hinge != null) game.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            val l = object : android.hardware.SensorEventListener {
+                override fun onSensorChanged(e: android.hardware.SensorEvent) { angle = e.values[0]; hingeText = "${e.values[0].toInt()}"; sync() }
+                override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) = Unit
+            }
+            override fun onStart(owner: LifecycleOwner) { sm.registerListener(l, hinge, android.hardware.SensorManager.SENSOR_DELAY_NORMAL) }
+            override fun onStop(owner: LifecycleOwner) { sm.unregisterListener(l) }
+        })
         game.lifecycleScope.launch { secondScreens.current.collect { sync() } }
         game.lifecycleScope.launch {
             androidx.window.layout.WindowInfoTracker.getOrCreate(game).windowLayoutInfo(game).collect { info ->
                 val f = info.displayFeatures.filterIsInstance<androidx.window.layout.FoldingFeature>().firstOrNull()
                 foldText = f?.let { "${it.state}/${it.orientation}/${it.bounds.top}-${it.bounds.bottom}" } ?: "none"
+                foldBand = f?.takeIf { it.orientation == androidx.window.layout.FoldingFeature.Orientation.HORIZONTAL }?.let { it.bounds.top to it.bounds.bottom }
                 sync()
             }
         }
@@ -140,29 +163,53 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
         return { inner -> NxTheme(colors) { inner() } }
     }
 
-    private var lastSummary = ""
     private var foldText = "none"
+    private var hingeText = "none"
+    private var angle: Float? = null
+    private var foldBand: Pair<Int, Int>? = null
+
+    /**
+     * The posture the panel goes by: the tracker's, or, where the phone hides its half-opened state from apps (Samsung's
+     * Folds report FLAT at a laptop angle), a horizontal hinge with the hinge sensor reading 30 to 150 degrees.
+     */
+    private fun effectivePosture(): Posture {
+        if (posture is Posture.Tabletop) return posture
+        val band = foldBand ?: return posture
+        val a = angle ?: return posture
+        val h = game.window.decorView.height
+        if (a < 30f || a > 150f) return posture
+        return com.nxredux.mobile.runner.postureFrom(true, true, band.first, band.second, h)
+    }
     private fun sync() {
         if (destroyed) return
+        HingeAngles.update(game, angle)
         val started = game.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
         val enabled = host.prefs.enabled && started
         val second = secondScreens.current.value.takeIf { enabled && settings.secondScreen }
-        val tabletop = (posture as? Posture.Tabletop)?.takeIf { enabled && second == null }
+        val embedded = androidx.window.embedding.ActivityEmbeddingController.getInstance(game).isActivityEmbedded(game)
+        val tabletop = (effectivePosture() as? Posture.Tabletop)?.takeIf { enabled && second == null && !embedded }
         val summary = "panel=${host.prefs.enabled} 2ndSetting=${settings.secondScreen} 2nd=${secondScreens.current.value?.displayId} " +
-            "posture=$posture fold=$foldText window=${game.window.decorView.width}x${game.window.decorView.height} -> " +
-            if (second != null) "second display" else if (tabletop != null) "lower half" else "none"
+            "posture=$posture fold=$foldText hinge=$hingeText embedded=$embedded window=${game.window.decorView.width}x${game.window.decorView.height} -> " +
+            if (embedded) "split" else if (second != null) "second display" else if (tabletop != null) "lower half" else "none"
         NxLog.i(TAG, "sync: started=$started $summary")
-        // No log reader on the device: say it on screen, once per change (until the placement is trusted).
-        if (started && summary != lastSummary) {
-            lastSummary = summary
-            android.widget.Toast.makeText(game, "Bottom panel: $summary", android.widget.Toast.LENGTH_LONG).show()
-        }
         when {
-            second != null -> { hideLower(); showSecond(second) }
-            tabletop != null -> { hideSecond(); showLower(tabletop) }
-            else -> { hideSecond(); hideLower() }
+            embedded -> { hideSecond(); hideLower(); frame(true) }
+            second != null -> { frame(false); hideLower(); showSecond(second) }
+            tabletop != null -> { frame(false); hideSecond(); showLower(tabletop) }
+            else -> { frame(false); hideSecond(); hideLower() }
         }
-        game.setBottomPanelActive(second != null || tabletop != null)
+        game.setBottomPanelActive(embedded || second != null || tabletop != null)
+    }
+
+    private var framed = false
+
+    /** The stream in the upper half of a split: inset and rounded, like the glass of NX Redux's device frame. */
+    private fun frame(on: Boolean) {
+        if (framed == on) return
+        framed = on
+        val m = if (on) (FRAME_DP * game.resources.displayMetrics.density).toInt() else 0
+        game.setStreamInsets(m, m, m, m)
+        game.setStreamRounded(if (on) m * 2 else 0)
     }
 
     private fun showSecond(display: Display) {
@@ -219,5 +266,6 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
         const val TAG = "StreamPanel"
         const val MAX_RETRIES = 12
         const val RETRY_MS = 250L
+        const val FRAME_DP = 12
     }
 }

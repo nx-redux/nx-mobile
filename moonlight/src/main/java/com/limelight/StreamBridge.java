@@ -18,6 +18,9 @@ public final class StreamBridge {
 
         /** The window is going. */
         void onDestroy(Game game);
+
+        /** Whether [game] may turn with the phone instead of staying landscape (a foldable whose lower half is the bottom screen). */
+        boolean flexibleOrientation(Game game);
     }
 
     /** Input into a connected stream: what a trackpad and key buttons send. Main thread; a call with no stream does nothing. */
@@ -44,6 +47,11 @@ public final class StreamBridge {
 
     public static void install(Host h) {
         host = h;
+    }
+
+    static boolean flexibleOrientation(Game game) {
+        Host h = host;
+        return h != null && h.flexibleOrientation(game);
     }
 
     static void created(Game game) {

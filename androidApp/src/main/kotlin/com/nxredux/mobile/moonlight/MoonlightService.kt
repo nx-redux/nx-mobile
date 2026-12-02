@@ -14,17 +14,26 @@ import kotlinx.coroutines.SupervisorJob
 object MoonlightService {
     @Volatile private var instance: AndroidMoonlight? = null
     @Volatile private var pad: AndroidPadButtons? = null
+    /** The menu's live activity: a stream started from it joins its task, which is what lets the two share a window. */
+    @Volatile var menuActivity: java.lang.ref.WeakReference<android.app.Activity>? = null
 
     fun get(context: Context): MoonlightController =
         instance ?: synchronized(this) {
-            instance ?: AndroidMoonlight(context.applicationContext, CoroutineScope(SupervisorJob() + Dispatchers.Default), pad(context)).also { instance = it }
+            instance ?: AndroidMoonlight(context.applicationContext, CoroutineScope(SupervisorJob() + Dispatchers.Default), pad(context), sinkInput, panelPrefs(context)).also { instance = it }
         }
+
+    /** The one input into whichever stream is connected: the stream's panel and the menu's Controls page both use it. */
+    internal val sinkInput by lazy { SinkInput() }
+    @Volatile private var prefs: AndroidStreamPanelPrefs? = null
+
+    internal fun panelPrefs(context: Context): AndroidStreamPanelPrefs =
+        prefs ?: synchronized(this) { prefs ?: AndroidStreamPanelPrefs(context.applicationContext).also { prefs = it } }
 
     private fun pad(context: Context): AndroidPadButtons =
         pad ?: synchronized(this) { pad ?: AndroidPadButtons(context.applicationContext).also { pad = it } }
 
     /** Makes every Moonlight stream (its Game activity) get the app's bottom screen; at process start, before any can open. */
     fun installStreamHost(context: Context) {
-        StreamBridge.install(StreamHost(context.applicationContext, pad(context)))
+        StreamBridge.install(StreamHost(context.applicationContext, pad(context), sinkInput, panelPrefs(context)))
     }
 }

@@ -3460,6 +3460,7 @@ class AppState(
             is Screen.GameTimeSessions -> Unit   // read-only rows
             is Screen.Moonlight -> moonlightScreens?.onButton(s, NxButton.A)   // a row tap: open it (the menu: MENU or a long press)
             is Screen.MoonlightKeys -> moonlightKeys?.onButton(s, NxButton.A)   // a row tap: edit it (the options: MENU or a long press)
+            Screen.MoonlightControls -> Unit   // the panel takes its own touches
             is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings,
             is Screen.ArtworkReset -> artworkScreens?.onButton(s, NxButton.A)
         }
@@ -3515,6 +3516,9 @@ class AppState(
 
     /** The label or keys prompt's text. */
     fun moonlightKeysDraft(text: String) { moonlightKeys?.draft(text) }
+
+    /** The Moonlight engine, for the Controls page (a stream's trackpad and keys in the menu's window); null where there is none. */
+    val moonlightController: com.nxredux.mobile.moonlight.MoonlightController? get() = deps.moonlight
 
     /** The Game Tracker list and its lit row beside [screen] (a game's sessions) in the column browser; null otherwise. */
     fun gameTimeParent(screen: Screen): GameTimeParent? = gameTimeScreen?.parentOf(screen)
@@ -4470,6 +4474,7 @@ class AppState(
             is Screen.GameTimeSessions -> { gameTimeScreen?.leaveSessions() ?: showTools(); true }
             is Screen.Moonlight -> { moonlightScreens?.back(s) ?: showTools(); true }
             is Screen.MoonlightKeys -> { moonlightKeys?.back(s) ?: showTools(); true }
+            Screen.MoonlightControls -> { moonlightScreens?.open() ?: showTools(); true }
             is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings,
             is Screen.ArtworkReset -> { artworkScreens?.onButton(s, NxButton.B) ?: showTools(); true }
             else -> false

@@ -69,6 +69,8 @@ fun StreamPanel(
     prefs: StreamPanelPrefs,
     runner: MacroRunner,
     modifier: Modifier = Modifier,
+    /** Inside the NX menu: a Menu pill that goes back to the menu's own pages; null on a second screen of its own. */
+    onMenu: (() -> Unit)? = null,
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -89,6 +91,7 @@ fun StreamPanel(
                         }
                     }
                 }
+                onMenu?.let { TabPill("Menu", selected = false, onClick = it) }
                 Spacer(Modifier.weight(1f))
                 Text(
                     if (streaming) "Streaming" else "Not streaming", color = colors.hint, fontFamily = font,

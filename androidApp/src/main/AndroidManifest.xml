@@ -51,6 +51,10 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.NxMobile">
+        <!-- Lets Moonlight's stream and the menu share a half-folded phone's window, one above the other (MoonlightSplits). -->
+        <property
+            android:name="android.window.PROPERTY_ACTIVITY_EMBEDDING_SPLITS_ENABLED"
+            android:value="true" />
         <!-- The :game process's calls into the main process (settings writes, the data root, the USB cable): the main
              process owns every SharedPreferences file. No process attribute, so it always runs there. -->
         <provider

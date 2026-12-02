@@ -116,6 +116,21 @@ class MoonlightScreenControllerTest {
             override fun resetOnScreenControls() = Unit
             override fun resetStreaming() = Unit
         }
+        val live = MutableStateFlow(false)
+        override val input = object : com.nxredux.mobile.moonlight.StreamInput {
+            override val streaming: StateFlow<Boolean> get() = live
+            override fun mouseMove(dx: Int, dy: Int) = Unit
+            override fun mouseButton(button: com.nxredux.mobile.moonlight.MouseButton, down: Boolean) = Unit
+            override fun scroll(vertical: Int, horizontal: Int) = Unit
+            override fun key(vk: Int, down: Boolean) = Unit
+            override fun text(text: String) = Unit
+            override fun toggleKeyboard() = Unit
+        }
+        override val panelPrefs = object : com.nxredux.mobile.moonlight.StreamPanelPrefs {
+            override val trackpad = MutableStateFlow(com.nxredux.mobile.moonlight.TrackpadSettings())
+            override val startTab = com.nxredux.mobile.moonlight.StreamPanelTab.TRACKPAD
+            override fun rememberTab(tab: com.nxredux.mobile.moonlight.StreamPanelTab) = Unit
+        }
         override val pad = object : com.nxredux.mobile.moonlight.PadButtons {
             override val buttons = MutableStateFlow(com.nxredux.mobile.moonlight.DEFAULT_PAD_BUTTONS)
             override fun set(buttons: List<com.nxredux.mobile.moonlight.PadButton>) { this.buttons.value = buttons }
@@ -157,6 +172,21 @@ class MoonlightScreenControllerTest {
             ml.hosts.value = listOf(host("a"))
             assertEquals(3, selection.value.count)
             assertEquals(listOf("a"), page.hosts.map { it.uuid })
+        }
+    }
+
+    @Test fun aConnectedStreamTakesTheMoonlightPageToControlsAndItsEndBringsTheListBack() = runTest {
+        rig(FakeMoonlight().apply { hosts.value = listOf(host("a")) }) {
+            c.open()
+            ml.live.value = true
+            assertEquals(Screen.MoonlightControls, screen.value)
+            press(NxButton.B)   // the Menu pill's twin: the PC list, the stream still on
+            assertTrue(screen.value is Screen.Moonlight)
+            press(NxButton.A)   // a connected stream on an opened PC: Y returns to the controls
+            press(NxButton.Y)
+            assertEquals(Screen.MoonlightControls, screen.value)
+            ml.live.value = false
+            assertTrue(screen.value is Screen.Moonlight)
         }
     }
 

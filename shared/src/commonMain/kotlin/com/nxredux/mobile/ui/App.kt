@@ -694,6 +694,8 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         WithIndex(selection) { MoonlightKeysScreen(s, it, state::select, { state.openSelected() }, state::moonlightKeysSelectModal, state::moonlightKeysDraft, onHint = state::onButton) }
                     }
                 }
+                // A stream's trackpad and keys, in the menu's window (the lower half of a half-folded phone).
+                Screen.MoonlightControls -> MoonlightControlsPage(state)
                 // A game's sessions: on a split window beside the tracker list (the RetroAchievements column browser's rule); else one page.
                 is Screen.GameTimeSessions ->
                     if (gameTimeSplitView(splitWindow(), s)) GameTimeSplitScreen(state, s, selection)

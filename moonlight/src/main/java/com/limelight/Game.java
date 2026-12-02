@@ -572,8 +572,11 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
             }
         }
         else {
-            // For regular displays, we always request landscape
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
+            // For regular displays, we always request landscape, except on a foldable with the app's bottom screen: its stream
+            // follows the phone, so in the laptop posture the hinge lies across the window and the lower half is the panel's.
+            setRequestedOrientation(StreamBridge.flexibleOrientation(this)
+                    ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                    : ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
         }
     }
 
@@ -2759,6 +2762,23 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
             return nativeGesture;
         }
         return false;
+    }
+
+    /** Rounds the picture's corners by [radiusPx] (the glass of NX Redux's frame); 0 squares them again. */
+    public void setStreamRounded(final int radiusPx) {
+        if (radiusPx > 0) {
+            streamView.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, android.graphics.Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radiusPx);
+                }
+            });
+            streamView.setClipToOutline(true);
+        }
+        else {
+            streamView.setClipToOutline(false);
+            streamView.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+        }
     }
 
     /** The app's bottom screen is up (or gone): this screen's touch goes to the PC directly while it is. Main thread. */

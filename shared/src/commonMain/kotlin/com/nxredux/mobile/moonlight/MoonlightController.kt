@@ -131,4 +131,8 @@ interface MoonlightController {
 
     /** The bottom screen's Keys tab: its buttons and macros, edited in the menu ([PadButtons]). */
     val pad: PadButtons
+
+    /** Input into the stream in progress ([StreamInput.streaming]: one is connected), and what the trackpad panel reads: the menu's own Controls page. */
+    val input: StreamInput
+    val panelPrefs: StreamPanelPrefs
 }

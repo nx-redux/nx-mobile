@@ -108,6 +108,25 @@ internal class MoonlightScreenController(
     /** The PC list's row the open PC's apps came from: B returns to it. */
     private var hostRow = 0
 
+    init {
+        scope.launch { ml.input.streaming.collect(::onStreaming) }
+    }
+
+    /**
+     * A stream connected: the Moonlight pages give way to the Controls page (the trackpad and keys, here in the menu, where a
+     * half-folded phone's lower half is); it ended: back to the PC list. Whatever page the menu is on otherwise stays.
+     */
+    private fun onStreaming(on: Boolean) {
+        val s = screen.value
+        if (on && s is Screen.Moonlight && s.modal == null) toControls()
+        else if (!on && s is Screen.MoonlightControls) open()
+    }
+
+    private fun toControls() {
+        stopWatching()
+        screen.value = Screen.MoonlightControls
+    }
+
     fun open() {
         val hosts = ml.hosts.value
         hostRow = 0
@@ -225,6 +244,10 @@ internal class MoonlightScreenController(
 
     /** The buttons of a Moonlight page; false for anything else (and for none it takes). */
     fun onButton(s: Screen, button: NxButton): Boolean {
+        if (s is Screen.MoonlightControls) {
+            if (button == NxButton.B) open()   // the Menu pill's pad twin
+            return true
+        }
         if (s !is Screen.Moonlight) return false
         val modal = s.modal
         if (modal != null) { onModalButton(s, modal, button); return true }
@@ -235,7 +258,7 @@ internal class MoonlightScreenController(
             NxButton.B -> back(s)
             NxButton.MENU -> openMenu(s)
             NxButton.X -> if (s.host == null) setModal(MoonlightModal.Add())
-            NxButton.Y -> if (s.host == null) toKeys()
+            NxButton.Y -> if (s.host == null) toKeys() else if (ml.input.streaming.value) toControls()
             else -> Unit
         }
         return true
