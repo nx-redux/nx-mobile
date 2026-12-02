@@ -63,11 +63,14 @@ internal fun moonlightHostHint(hosts: List<MoonlightHost>, row: Int): String {
 @Composable
 fun MoonlightScreen(
     screen: Screen.Moonlight, selectedIndex: Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
-    onModalSelect: (Int) -> Unit, onDraft: (String) -> Unit, modifier: Modifier = Modifier, onHint: (NxButton) -> Unit,
+    onModalSelect: (Int) -> Unit, onDraft: (String) -> Unit, modifier: Modifier = Modifier,
+    /** A stream is connected: the apps page says how to get back to its controls (Y). */
+    streaming: Boolean = false,
+    onHint: (NxButton) -> Unit,
 ) {
     val host = screen.host
     if (host == null) MoonlightHostsPage(screen, selectedIndex, onSelect, onOpen, modifier, onHint)
-    else MoonlightAppsPage(screen, host, selectedIndex, onSelect, onOpen, modifier, onHint)
+    else MoonlightAppsPage(screen, host, selectedIndex, onSelect, onOpen, modifier, streaming, onHint)
     MoonlightModalLayer(screen, onModalSelect, onDraft, onHint)
 }
 
@@ -108,7 +111,7 @@ private fun MoonlightHostsPage(
 @Composable
 private fun MoonlightAppsPage(
     screen: Screen.Moonlight, host: MoonlightHost, selectedIndex: Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
-    modifier: Modifier, onHint: (NxButton) -> Unit,
+    modifier: Modifier, streaming: Boolean, onHint: (NxButton) -> Unit,
 ) {
     val apps = remember(screen.apps, screen.showHidden) { screen.apps?.let { moonlightVisibleApps(it.apps, screen.showHidden) }.orEmpty() }
     val running = host.runningAppId
@@ -128,6 +131,7 @@ private fun MoonlightAppsPage(
                 add(Hint(NxButton.A, if (running != 0) "Options" else "Start"))
                 if (running == 0) add(Hint(NxButton.MENU, "Options"))
             }
+            if (streaming) add(Hint(NxButton.Y, "Controls"))
             add(Hint(NxButton.B, "Back"))
         },
         onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint,

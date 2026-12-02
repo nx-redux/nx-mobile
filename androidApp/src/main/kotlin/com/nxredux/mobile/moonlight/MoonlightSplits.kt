@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.window.embedding.EmbeddingAnimationParams
 import androidx.window.embedding.EmbeddingAspectRatio
 import androidx.window.embedding.RuleController
 import androidx.window.embedding.SplitAttributes
@@ -61,13 +62,23 @@ object MoonlightSplits {
 
     private var installed = false
 
+    /**
+     * No window animation when the stream's window comes, goes or changes size: the two windows draw one device, so the stream
+     * appears in its top screen and nothing slides or scales over the menu (where the system has such cuts; else its own animation).
+     */
+    private val cut: EmbeddingAnimationParams = EmbeddingAnimationParams.Builder()
+        .setOpenAnimation(EmbeddingAnimationParams.AnimationSpec.JUMP_CUT)
+        .setCloseAnimation(EmbeddingAnimationParams.AnimationSpec.JUMP_CUT)
+        .setChangeAnimation(EmbeddingAnimationParams.AnimationSpec.JUMP_CUT)
+        .build()
+
     fun install(context: Context) {
         if (installed) return
         installed = true
         val app = context.applicationContext
         runCatching {
             val filter = SplitPairFilter(ComponentName(app, MainActivity::class.java), ComponentName(app, Game::class.java), null)
-            val expand = SplitAttributes.Builder().setSplitType(SplitAttributes.SplitType.SPLIT_TYPE_EXPAND).build()
+            val expand = SplitAttributes.Builder().setSplitType(SplitAttributes.SplitType.SPLIT_TYPE_EXPAND).setAnimationParams(cut).build()
             val rule = SplitPairRule.Builder(setOf(filter))
                 .setDefaultSplitAttributes(expand)
                 .setMinWidthDp(0).setMinHeightDp(0).setMinSmallestWidthDp(0)
@@ -99,6 +110,7 @@ object MoonlightSplits {
         return SplitAttributes.Builder()
             .setSplitType(SplitAttributes.SplitType.ratio(menuShare))
             .setLayoutDirection(SplitAttributes.LayoutDirection.BOTTOM_TO_TOP)
+            .setAnimationParams(cut)
             .build()
     }
 }

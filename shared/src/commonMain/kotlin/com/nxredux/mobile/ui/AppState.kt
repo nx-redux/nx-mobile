@@ -3520,6 +3520,13 @@ class AppState(
     /** The Moonlight engine, for the Controls page (a stream's trackpad and keys in the menu's window); null where there is none. */
     val moonlightController: com.nxredux.mobile.moonlight.MoonlightController? get() = deps.moonlight
 
+    /**
+     * The pad is the stream's, not the menu's: the Controls page shows and a stream is connected (as a game's pad is the game's
+     * while its menu is shut). MENU stays the menu's: it opens the Moonlight page under the Controls page.
+     */
+    val streamOwnsPad: Boolean
+        get() = _screen.value is Screen.MoonlightControls && deps.moonlight?.input?.streaming?.value == true
+
     /** The Game Tracker list and its lit row beside [screen] (a game's sessions) in the column browser; null otherwise. */
     fun gameTimeParent(screen: Screen): GameTimeParent? = gameTimeScreen?.parentOf(screen)
 
@@ -4474,7 +4481,7 @@ class AppState(
             is Screen.GameTimeSessions -> { gameTimeScreen?.leaveSessions() ?: showTools(); true }
             is Screen.Moonlight -> { moonlightScreens?.back(s) ?: showTools(); true }
             is Screen.MoonlightKeys -> { moonlightKeys?.back(s) ?: showTools(); true }
-            Screen.MoonlightControls -> { moonlightScreens?.open() ?: showTools(); true }
+            Screen.MoonlightControls -> { moonlightScreens?.leaveControls() ?: showTools(); true }
             is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings,
             is Screen.ArtworkReset -> { artworkScreens?.onButton(s, NxButton.B) ?: showTools(); true }
             else -> false

@@ -93,7 +93,8 @@ fun StreamPanel(
                 }
                 onMenu?.let { TabPill("Menu", selected = false, onClick = it) }
                 Spacer(Modifier.weight(1f))
-                Text(
+                // a narrow glass has the Menu pill there: the state is said only when it is not streaming
+                if (onMenu == null || !streaming) Text(
                     if (streaming) "Streaming" else "Not streaming", color = colors.hint, fontFamily = font,
                     fontSize = SP_SMALL_SIZE, maxLines = 1,
                 )

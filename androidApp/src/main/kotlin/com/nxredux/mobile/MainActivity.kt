@@ -183,7 +183,24 @@ class MainActivity : ComponentActivity(), FolderPicker {
     /** Every pad event (keys, the hat and stick, the on-screen pad) on its way to the router. */
     private fun pad(event: PadEvent) {
         frameRateBoost.onPad(event)
+        // A stream runs above this window and its Controls page shows: the pad is the PC's controller, MENU alone the menu's.
+        val stream = ::state.isInitialized && state.streamOwnsPad
+        if (stream != padIsStreams) {
+            padIsStreams = stream
+            if (stream) router.releaseAll() else com.nxredux.mobile.moonlight.MoonlightService.gamepad.release()   // nothing held stays held
+        }
+        if (stream && event.button != com.nxredux.mobile.ui.nx.NxButton.MENU) { com.nxredux.mobile.moonlight.MoonlightService.gamepad.onPad(event); return }
         router.onEvent(event)
+    }
+    private var padIsStreams = false
+
+    /** A real controller's own event while the pad is the stream's ([AppState.streamOwnsPad]): it goes there whole (its sticks and triggers too). */
+    private fun KeyEvent.toStream(): Boolean {
+        if (!::state.isInitialized || !state.streamOwnsPad) return false
+        if (source and (InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_JOYSTICK) == 0) return false
+        if (PadKeymap.buttonFor(SystemButtonKeys.translate(this@MainActivity, this).keyCode) == com.nxredux.mobile.ui.nx.NxButton.MENU) return false
+        com.nxredux.mobile.moonlight.MoonlightService.sinkInput.keyEvent(this)
+        return true
     }
 
     private val inputManager: InputManager? by lazy { getSystemService(InputManager::class.java) }
@@ -996,6 +1013,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
 
     override fun dispatchKeyEvent(raw: KeyEvent): Boolean {
         if (::state.isInitialized && systemButtonKey(raw)) return true
+        if (raw.toStream()) return true
         val event = SystemButtonKeys.translate(this, raw)
         if (::state.isInitialized && captureKey(event)) return true
         // The NX keyboard types: a physical keyboard's characters, Backspace, Enter and Tab go to it; the pad's keys go to
@@ -1072,6 +1090,10 @@ class MainActivity : ComponentActivity(), FolderPicker {
     }
 
     override fun onGenericMotionEvent(event: MotionEvent?): Boolean {
+        if (event != null && ::state.isInitialized && state.streamOwnsPad && event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK) {
+            com.nxredux.mobile.moonlight.MoonlightService.sinkInput.motionEvent(event)
+            return true
+        }
         if (event != null &&
             event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK &&
             event.action == MotionEvent.ACTION_MOVE

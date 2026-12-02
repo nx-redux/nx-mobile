@@ -24,6 +24,8 @@ object MoonlightService {
 
     /** The one input into whichever stream is connected: the stream's panel and the menu's Controls page both use it. */
     internal val sinkInput by lazy { SinkInput() }
+    /** The app's on-screen pad as the PC's controller: the menu's pad under a stream and the pad round a stream held sideways. */
+    internal val gamepad by lazy { StreamGamepad(sinkInput) }
     @Volatile private var prefs: AndroidStreamPanelPrefs? = null
 
     internal fun panelPrefs(context: Context): AndroidStreamPanelPrefs =
@@ -34,6 +36,11 @@ object MoonlightService {
 
     /** Makes every Moonlight stream (its Game activity) get the app's bottom screen; at process start, before any can open. */
     fun installStreamHost(context: Context) {
-        StreamBridge.install(StreamHost(context.applicationContext, pad(context), sinkInput, panelPrefs(context)))
+        StreamBridge.install(StreamHost(context.applicationContext, pad(context), sinkInput, panelPrefs(context)).also { streamHost = it })
     }
+
+    private var streamHost: StreamHost? = null
+
+    /** Ends the stream on this device (its window closes; the PC's session stays). */
+    fun disconnect() { streamHost?.finishAll() }
 }

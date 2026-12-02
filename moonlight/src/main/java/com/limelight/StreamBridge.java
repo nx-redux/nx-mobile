@@ -62,6 +62,11 @@ public final class StreamBridge {
          * positive, the triggers 0..255.
          */
         void gamepad(int buttons, int leftX, int leftY, int rightX, int rightY, int leftTrigger, int rightTrigger);
+
+        /** A controller's key or stick event that reached another window of the app (the menu's, under the stream): as if it came here. */
+        boolean keyEvent(android.view.KeyEvent event);
+
+        boolean motionEvent(android.view.MotionEvent event);
     }
 
     private static volatile Host host;

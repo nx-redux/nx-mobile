@@ -400,6 +400,8 @@ class AndroidMoonlight(context: Context, private val scope: CoroutineScope, over
         }
     }
 
+    override fun disconnect() = MoonlightService.disconnect()
+
     override fun closeApps() {
         scope.launch(serial) {
             poller?.stop()

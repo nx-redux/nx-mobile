@@ -135,4 +135,7 @@ interface MoonlightController {
     /** Input into the stream in progress ([StreamInput.streaming]: one is connected), and what the trackpad panel reads: the menu's own Controls page. */
     val input: StreamInput
     val panelPrefs: StreamPanelPrefs
+
+    /** Ends this device's stream; the app keeps running on the PC, to resume later. */
+    fun disconnect()
 }

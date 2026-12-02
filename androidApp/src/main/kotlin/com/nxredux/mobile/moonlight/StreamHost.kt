@@ -48,6 +48,8 @@ internal class StreamHost(context: Context, val pad: PadButtons, private val sin
         MoonlightSplits.streaming = true
     }
 
+    fun finishAll() { panels.keys.toList().forEach { it.finish() } }
+
     override fun onConnected(game: Game) {
         sinkInput.attach(game.inputSink)
     }
@@ -108,6 +110,15 @@ internal class SinkInput : StreamInput {
     override fun key(vk: Int, down: Boolean) { sink?.key(vk, down) }
     override fun text(text: String) { sink?.text(text) }
     override fun toggleKeyboard() { sink?.toggleKeyboard() }
+
+    /** The app's pad as one controller for the PC ([StreamBridge.Sink.gamepad]). */
+    fun gamepad(buttons: Int, leftX: Int, leftY: Int, rightX: Int, rightY: Int, leftTrigger: Int, rightTrigger: Int) {
+        sink?.gamepad(buttons, leftX, leftY, rightX, rightY, leftTrigger, rightTrigger)
+    }
+
+    /** A real controller's event that reached the menu's window: on to the stream as its own. */
+    fun keyEvent(event: android.view.KeyEvent): Boolean = sink?.keyEvent(event) == true
+    fun motionEvent(event: android.view.MotionEvent): Boolean = sink?.motionEvent(event) == true
 }
 
 /**
@@ -175,7 +186,8 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
         runner.cancelAll()
         hideSecond()
         hideLower()
-        game.findViewById<ViewGroup>(android.R.id.content)?.let { padOverlay?.hide(it) }
+        hideGlassPanel()
+        game.findViewById<ViewGroup>(android.R.id.content)?.let { skin?.hide(it) }
     }
 
     private fun content(): @androidx.compose.runtime.Composable () -> Unit = {
@@ -215,14 +227,18 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
             "posture=$posture fold=$foldText hinge=$hingeText embedded=$embedded window=${game.window.decorView.width}x${game.window.decorView.height} -> " +
             if (embedded) "split" else if (second != null) "second display" else if (tabletop != null) "lower half" else "none"
         NxLog.i(TAG, "sync: started=$started $summary")
+        game.setSharesAppWindow(embedded)
+        val sideways = !embedded && second == null && tabletop == null && game.window.decorView.let { it.width > it.height }
+        if (!sideways) landscapeSkin(false)
         when {
             embedded -> { hideSecond(); hideLower(); frame(true) }
             second != null -> { frame(false); hideLower(); showSecond(second) }
             tabletop != null -> { frame(false); hideSecond(); showLower(tabletop) }
             else -> { frame(false); hideSecond(); hideLower() }
         }
-        game.setBottomPanelActive(embedded || second != null || tabletop != null)
-        landscapePad(!embedded && second == null && tabletop == null && game.window.decorView.let { it.width > it.height })
+        if (sideways) landscapeSkin(true)
+        // the picture is the PC's touch screen under a frame (the split's top screen, the skin's glass), a trackpad bare
+        game.setBottomPanelActive(embedded || second != null || tabletop != null || skin?.shown == true)
     }
 
     private var framed = false
@@ -268,14 +284,56 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
         view.bringToFront()
     }
     private var bezel: ComposeView? = null
-    private var padOverlay: StreamPadOverlay? = null
+    private var skin: StreamSkin? = null
+    private var glassPanel: ComposeView? = null
 
-    /** The NX pad's buttons over the stream while the window is wider than tall (and nothing else is the bottom screen). */
-    private fun landscapePad(on: Boolean) {
+    /**
+     * Held sideways (and nothing else is the bottom screen): the NX device round the stream, as round an emulator's game, the
+     * picture in its glass and its buttons the PC's controller ([StreamSkin]).
+     */
+    private fun landscapeSkin(on: Boolean) {
         val root = game.findViewById<ViewGroup>(android.R.id.content) ?: return
-        if (!on) { padOverlay?.hide(root); return }
+        if (!on) { hideGlassPanel(); skin?.hide(root); return }
         val pack = bezelPack ?: return
-        (padOverlay ?: StreamPadOverlay(game, pack, settings).also { padOverlay = it }).show(root)
+        val s = skin ?: StreamSkin(game, pack, settings, MoonlightService.gamepad, ::onSkinGlass, ::toggleGlassPanel).also { skin = it }
+        if (s.shown) return
+        s.show(root)
+        statusView?.bringToFront()
+    }
+
+    private fun onSkinGlass(glass: com.nxredux.mobile.skin.PlacedGlass?) {
+        if (destroyed) return
+        val d = game.window.decorView
+        if (glass == null) { if (!framed) { insets(0, 0, 0, 0); game.setStreamRounded(0) }; return }
+        val r = glass.rect
+        val left = r.x.toInt(); val top = r.y.toInt()
+        insets(left, top, (d.width - (r.x + r.width)).toInt().coerceAtLeast(0), (d.height - (r.y + r.height)).toInt().coerceAtLeast(0))
+        game.setStreamRounded(glass.corner.toInt())
+        glassPanel?.let { v -> (v.layoutParams as FrameLayout.LayoutParams).let { statusInsets.value.let { i -> it.setMargins(i[0], i[1], i[2], i[3]) }; v.layoutParams = it } }
+    }
+
+    /**
+     * The skin's MENU, held sideways: the trackpad and keys over the picture (see-through, the PC shows under them), their Menu
+     * pill back to the NX menu; MENU again puts them away.
+     */
+    private fun toggleGlassPanel() {
+        val root = game.findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (glassPanel != null) { hideGlassPanel(); return }
+        val view = ComposeView(game).apply {
+            setViewCompositionStrategy(androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            alpha = GLASS_PANEL_ALPHA
+            setContent { theme()({ StreamPanel(host.input, host.pad, host.prefs, runner, Modifier.fillMaxSize(), onMenu = { game.finish() }) }) }
+        }
+        glassPanel = view
+        val i = statusInsets.value
+        root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(i[0], i[1], i[2], i[3]) })
+        statusView?.bringToFront()
+    }
+
+    private fun hideGlassPanel() {
+        val view = glassPanel ?: return
+        glassPanel = null
+        game.findViewById<ViewGroup>(android.R.id.content)?.removeView(view)
     }
 
     /** The pad skin's pack the menu wears (Settings: Pad skin and theme), or null when it is off or unreadable: read once. */
@@ -371,5 +429,6 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
         const val MAX_RETRIES = 12
         const val RETRY_MS = 250L
         const val FRAME_DP = 12
+        const val GLASS_PANEL_ALPHA = 0.6f
     }
 }

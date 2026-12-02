@@ -217,6 +217,9 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
         // Change volume button behavior
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
 
+        // The stream appears inside the app's frame: nothing slides over the menu.
+        overridePendingTransition(0, 0);
+
         // Inflate the content
         setContentView(R.layout.moonlight_stream);
 
@@ -995,7 +998,7 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
 
                 // In multi-window mode on N+, we need to drop our layout flags or we'll
                 // be drawing underneath the system UI.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInMultiWindowMode()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInMultiWindowMode() && !sharesAppWindow) {
                     Game.this.getWindow().getDecorView().setSystemUiVisibility(
                             View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
                 }
@@ -2817,6 +2820,19 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
     }
 
     private int streamInsetBottom;
+    private boolean sharesAppWindow;
+
+    /**
+     * This window is one part of the app's own (the stream above the menu, the app's split): the two are one full screen, so the
+     * system's bars stay hidden as over a stream alone, though the system counts the window as multi-window.
+     */
+    public void setSharesAppWindow(boolean shares) {
+        if (sharesAppWindow == shares) {
+            return;
+        }
+        sharesAppWindow = shares;
+        hideSystemUi(0);
+    }
     private boolean stockControllerHidden;
 
     /** The app draws its own on-screen pad (the NX skin's): Moonlight's stock one stays hidden while it does. */
@@ -2908,5 +2924,22 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
             controllerHandler.reportOscState(buttons, (short) leftX, (short) leftY, (short) rightX, (short) rightY,
                     (byte) leftTrigger, (byte) rightTrigger);
         }
+
+        @Override
+        public boolean keyEvent(KeyEvent event) {
+            if (!isConnected()) return false;
+            return event.getAction() == KeyEvent.ACTION_DOWN ? handleKeyDown(event)
+                    : event.getAction() == KeyEvent.ACTION_UP && handleKeyUp(event);
+        }
+
+        @Override
+        public boolean motionEvent(MotionEvent event) {
+            return isConnected() && handleMotionEvent(null, event);
+        }
     };
+
+    /** The stream's picture size in its own pixels (width, height): what the app's frame is shaped for. */
+    public int[] getStreamSize() {
+        return new int[] { prefConfig.width, prefConfig.height };
+    }
 }

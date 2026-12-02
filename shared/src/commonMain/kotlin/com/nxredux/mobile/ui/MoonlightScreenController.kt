@@ -23,7 +23,7 @@ enum class MoonlightHostAction(val label: String) {
 
 /** What an app's menu offers ([moonlightAppActions]). */
 enum class MoonlightAppAction(val label: String) {
-    START("Start"), RESUME("Resume session"), QUIT("Quit session"), QUIT_AND_START("Quit running app and start"),
+    START("Start"), RESUME("Resume session"), DISCONNECT("Disconnect"), QUIT("Quit session"), QUIT_AND_START("Quit running app and start"),
     HIDE("Hide app"), SHOW("Show app"), DETAILS("View details"),
 }
 
@@ -63,9 +63,10 @@ fun moonlightHostActions(host: MoonlightHost): List<MoonlightHostAction> = build
 }
 
 /** An app's menu rows: the running app resumes or quits, another one can only start by quitting that; a hidden app shows again. */
-fun moonlightAppActions(app: MoonlightApp, host: MoonlightHost): List<MoonlightAppAction> = buildList {
+fun moonlightAppActions(app: MoonlightApp, host: MoonlightHost, streaming: Boolean = false): List<MoonlightAppAction> = buildList {
     when {
-        host.runningAppId == app.id -> { add(MoonlightAppAction.RESUME); add(MoonlightAppAction.QUIT) }
+        // this device is streaming it now: leave the stream (the app stays up on the PC), or quit the app there
+        host.runningAppId == app.id -> { add(if (streaming) MoonlightAppAction.DISCONNECT else MoonlightAppAction.RESUME); add(MoonlightAppAction.QUIT) }
         host.runningAppId != 0 -> add(MoonlightAppAction.QUIT_AND_START)
         else -> add(MoonlightAppAction.START)
     }
@@ -112,17 +113,32 @@ internal class MoonlightScreenController(
         scope.launch { ml.input.streaming.collect(::onStreaming) }
     }
 
+    /** The Moonlight page the Controls page covers and its lit row: back to it when the Controls page leaves. */
+    private var under: Pair<Screen.Moonlight, ListSelection>? = null
+
     /**
-     * The stream ended while the Controls page (the trackpad and keys) was open: back to the PC list. A stream starting
-     * changes nothing: the menu stays where the player left it, the Controls page one row away on the PC list.
+     * A stream connected over a Moonlight page: the Controls page takes its place (the stream's trackpad and keys, as a game's
+     * touch screen under its picture), and the pad is the stream's while it shows. The stream ended: the page it covered is back.
      */
     private fun onStreaming(on: Boolean) {
-        if (!on && screen.value is Screen.MoonlightControls) open()
+        val s = screen.value
+        if (on && s is Screen.Moonlight) toControls()
+        else if (!on && s is Screen.MoonlightControls) leaveControls()
     }
 
     private fun toControls() {
+        under = current()?.let { it.copy(modal = null) to selection.value }
         stopWatching()
         screen.value = Screen.MoonlightControls
+    }
+
+    /** MENU or Back on the Controls page, or the stream's end: the Moonlight page it covered, polling again (the PC list if none). */
+    fun leaveControls() {
+        val (page, lit) = under ?: return open()
+        under = null
+        screen.value = page
+        selection.value = lit
+        startWatching()
     }
 
     fun open() {
@@ -243,7 +259,8 @@ internal class MoonlightScreenController(
     /** The buttons of a Moonlight page; false for anything else (and for none it takes). */
     fun onButton(s: Screen, button: NxButton): Boolean {
         if (s is Screen.MoonlightControls) {
-            if (button == NxButton.B) open()   // the Menu pill's pad twin
+            // MENU is the menu's on this page (the rest of the pad is the stream's while one runs); B as well with none
+            if (button == NxButton.MENU || button == NxButton.B) leaveControls()
             return true
         }
         if (s !is Screen.Moonlight) return false
@@ -297,7 +314,7 @@ internal class MoonlightScreenController(
             setModal(MoonlightModal.HostMenu(h, moonlightHostActions(h)))
         } else {
             val app = visibleApps(s).getOrNull(row) ?: return
-            setModal(MoonlightModal.AppMenu(app, moonlightAppActions(app, host)))
+            setModal(MoonlightModal.AppMenu(app, moonlightAppActions(app, host, ml.input.streaming.value)))
         }
     }
 
@@ -356,6 +373,7 @@ internal class MoonlightScreenController(
         when (action) {
             MoonlightAppAction.START -> { setModal(null); start(host, app.id) }
             MoonlightAppAction.RESUME -> { setModal(null); start(host, host.runningAppId) }
+            MoonlightAppAction.DISCONNECT -> { setModal(null); ml.disconnect() }
             MoonlightAppAction.QUIT -> setModal(MoonlightModal.Confirm(MoonlightConfirm.QUIT, host, app))
             MoonlightAppAction.QUIT_AND_START -> setModal(MoonlightModal.Confirm(MoonlightConfirm.QUIT_AND_START, host, app))
             MoonlightAppAction.HIDE, MoonlightAppAction.SHOW -> {

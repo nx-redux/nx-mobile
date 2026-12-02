@@ -115,6 +115,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final Activity activityContext;
     private final double stickDeadzone;
     private final InputDeviceContext defaultContext = new InputDeviceContext();
+    private boolean oscUsed;
     private final GameGestures gestures;
     private final InputManager inputManager;
     private final Vibrator deviceVibrator;
@@ -1076,7 +1077,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
     private short getActiveControllerMask() {
         if (prefConfig.multiController) {
-            return (short)(currentControllers | initialControllers | (prefConfig.onscreenController ? 1 : 0));
+            // An on-screen pad (Moonlight's, or the app's own once it has sent anything) is player 1.
+            return (short)(currentControllers | initialControllers | (prefConfig.onscreenController || oscUsed ? 1 : 0));
         }
         else {
             // Only Player 1 is active with multi-controller disabled
@@ -2788,6 +2790,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                                short leftStickX, short leftStickY,
                                short rightStickX, short rightStickY,
                                byte leftTrigger, byte rightTrigger) {
+        oscUsed = true;
         defaultContext.leftStickX = leftStickX;
         defaultContext.leftStickY = leftStickY;
 

@@ -10,8 +10,9 @@ import com.nxredux.mobile.ui.nx.StreamPanel
 
 /**
  * Tools -> Moonlight while a stream runs: the trackpad and the Keys pad, in the menu's own window. A half-folded phone
- * puts the stream above and this below; the Menu pill goes back to the PC list (apps, Quit session...) and the stream
- * keeps running. It ends with the stream ([MoonlightScreenController]).
+ * puts the stream above and this below; the pad is the stream's while it shows, and MENU (or the Menu
+ * pill) opens the Moonlight page under it (apps, Quit session...) while the stream keeps running. It opens and ends with the
+ * stream ([MoonlightScreenController]).
  */
 @Composable
 fun MoonlightControlsPage(state: AppState) {
@@ -19,5 +20,5 @@ fun MoonlightControlsPage(state: AppState) {
     val scope = rememberCoroutineScope()
     val runner = remember(ml) { MacroRunner(scope, ml.input) }
     DisposableEffect(runner) { onDispose { runner.cancelAll() } }
-    StreamPanel(ml.input, ml.pad, ml.panelPrefs, runner, onMenu = { state.onButton(NxButton.B) })
+    StreamPanel(ml.input, ml.pad, ml.panelPrefs, runner, onMenu = { state.onButton(NxButton.MENU) })
 }

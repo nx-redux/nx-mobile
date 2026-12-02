@@ -106,6 +106,7 @@ class MoonlightScreenControllerTest {
         override fun delete(uuid: String) { calls += "delete $uuid"; hosts.value = hosts.value.filter { it.uuid != uuid } }
         override fun openApps(uuid: String) { calls += "open-apps $uuid" }
         override fun closeApps() { calls += "close-apps"; apps.value = null }
+        override fun disconnect() { calls += "disconnect" }
         override fun setHidden(uuid: String, appId: Int, hidden: Boolean) { calls += "hidden $uuid $appId $hidden" }
         override fun start(uuid: String, appId: Int): String? { calls += "start $uuid $appId"; return startError }
         override suspend fun quit(uuid: String): MoonlightOutcome { calls += "quit $uuid"; return MoonlightOutcome(true, "quit") }
@@ -175,19 +176,27 @@ class MoonlightScreenControllerTest {
         }
     }
 
-    @Test fun aStreamStartingLeavesTheMenuAloneAndTheControlsRowOpensTheControlsUntilItEnds() = runTest {
-        rig(FakeMoonlight().apply { hosts.value = listOf(host("a")) }) {
+    @Test fun aConnectedStreamPutsTheControlsOverTheMoonlightPageAndMenuOrItsEndBringsThatPageBack() = runTest {
+        rig(FakeMoonlight().apply { hosts.value = listOf(host("a"), host("b")) }) {
             c.open()
+            press(NxButton.DOWN)
+            val lit = selection.value
             ml.live.value = true
-            assertTrue(screen.value is Screen.Moonlight)   // the menu stays where it was
-            press(NxButton.DOWN, NxButton.DOWN, NxButton.DOWN, NxButton.A)   // Add PC, Bottom screen, Trackpad and keys
             assertEquals(Screen.MoonlightControls, screen.value)
-            press(NxButton.B)   // the Menu pill's pad twin: the PC list, the stream still on
+            press(NxButton.MENU)   // the menu under the controls, the stream still on
             assertTrue(screen.value is Screen.Moonlight)
-            press(NxButton.DOWN, NxButton.DOWN, NxButton.DOWN, NxButton.A)
+            assertEquals(lit, selection.value)
+            press(NxButton.DOWN, NxButton.DOWN, NxButton.DOWN, NxButton.A)   // b, Add PC, Bottom screen, Trackpad and keys
+            assertEquals(Screen.MoonlightControls, screen.value)
             ml.live.value = false
             assertTrue(screen.value is Screen.Moonlight)
         }
+    }
+
+    @Test fun theRunningAppsMenuDisconnectsWhileThisDeviceStreamsItAndResumesOtherwise() {
+        val running = host("a", running = 1)
+        assertEquals(MoonlightAppAction.RESUME, moonlightAppActions(app(1, "Desktop", running = true), running).first())
+        assertEquals(MoonlightAppAction.DISCONNECT, moonlightAppActions(app(1, "Desktop", running = true), running, streaming = true).first())
     }
 
     @Test fun theBottomScreenRowAndYOpenTheButtonsPageAndStopPolling() = runTest {
