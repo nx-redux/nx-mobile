@@ -86,7 +86,6 @@ import com.nxredux.mobile.ui.nx.NxTileGrid
 import com.nxredux.mobile.ui.nx.tabSwipe
 import com.nxredux.mobile.ui.nx.pageFixed
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableIntStateOf
@@ -153,7 +152,6 @@ fun MainMenuScreen(
     val swipeable = style == MenuStyle.LIST || style == MenuStyle.MINIMAL || style == MenuStyle.GRID ||
         (style == MenuStyle.CAROUSEL && orientation == MenuOrientation.VERTICAL && !home)
     val pageHeightPx = remember { mutableIntStateOf(0) }   // this page's height: a Carousel's row centres on it, not on its body
-    val tabRowPx = remember { mutableIntStateOf(0) }   // the tab row's height as laid out: List Home's art ends on its top
     Box(modifier.fillMaxSize().onSizeChanged { pageHeightPx.intValue = it.height }.tabSwipe(swipeable && screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null, onTabSwipe)) {
         // The Recent and Search icons at the top get the switcher title's eased top band behind a List's rows, so its
         // reach never dims the first row (Home's other styles draw their own, under the stats header's strip).
@@ -166,17 +164,6 @@ fun MainMenuScreen(
         val iconBand = topIcons.isNotEmpty() && !(home && style != MenuStyle.LIST)
         if (iconBand && style == MenuStyle.LIST) {
             Box(Modifier.fillMaxWidth().height(MENU_ICONS_TOP + MENU_ICONS_ROW + NX_TOP_BAND_REACH).pageFixed().nxTopBandFade(LocalNxColors.current.background))
-        }
-        // List Home's art fades out into the tab row: from clear [NX_TOP_BAND_REACH] above the row's top to the ground at
-        // its middle, on a smoothstep (no edge at either end), the ground under the words. Behind the rows, as the top
-        // band is.
-        if (home && style == MenuStyle.LIST) {
-            val ground = LocalNxColors.current.background
-            val half = with(LocalDensity.current) { (tabRowPx.intValue / 2).toDp() }
-            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().pageFixed()) {
-                Box(Modifier.fillMaxWidth().height(NX_TOP_BAND_REACH + half).background(Brush.verticalGradient(*smoothFadeStops(ground))))
-                Box(Modifier.fillMaxWidth().height(half).background(ground))
-            }
         }
         Column(Modifier.fillMaxSize()) {
             val labels = remember(screen.tabs) { screen.tabs.map { it.category.label.uppercase() } }   // the bottom tabs in capitals
@@ -205,8 +192,8 @@ fun MainMenuScreen(
                     when (style) {
                         // Its rows where every List tab's are ([titledListTop]).
                         MenuStyle.LIST -> HomeListScreen(
-                            rows, selection, homeView.strip, onSelect, onOpen, onLongPress, onHint,
-                            Modifier.weight(1f), tabMenu = tabMenu, iconsWidth = iconsWidth,
+                            rows, selection, homeView, onSelect, onOpen, onLongPress, onHint, onHomeLayout,
+                            Modifier.weight(1f), tabMenu = tabMenu, iconsRoom = iconsRoom, layoutKey = layoutKey,
                         )
                         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
                             val carousel = @Composable { m: Modifier ->
@@ -336,7 +323,6 @@ fun MainMenuScreen(
             val hasTopIcons = topIconsCoverHints(touchscreen, topIcons)
             MenuBottomRow(
                 labels, screen.tab, onTab, title, onTabMenu, onHint, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen),
-                modifier = Modifier.onSizeChanged { tabRowPx.intValue = it.height },
             ) {
                 // Contextual actions for the highlighted row first; Recent and Search only without touchscreen top icons.
                 val currentRow by remember(rows, selection) { derivedStateOf { rows.getOrNull(selection()) } }
@@ -365,7 +351,6 @@ fun MainMenuScreen(
     }
     }
 }
-
 
 /**
  * A Grid Consoles or Collections tab's header: the selected tile's name over its count ([gridTitle], [GridTitleLines]);

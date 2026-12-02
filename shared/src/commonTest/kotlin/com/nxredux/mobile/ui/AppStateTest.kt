@@ -4494,7 +4494,8 @@ class AppStateTest {
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         assertIs<MainRow.Continue>(rows[0])
         assertIs<MainRow.Pin>(rows[1])
-        assertEquals(state.toolPins.size, rows.takeLastWhile { it is MainRow.PinnedTool }.size)
+        assertEquals(state.toolPins.size, rows.count { it is MainRow.PinnedTool })   // every tool in the strip, after the games
+        assertEquals(MainRow.AddTool, rows.last())
     }
 
     private fun gridHome() = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.GRID) }
@@ -5044,10 +5045,12 @@ class AppStateTest {
         }
     }
 
-    @Test fun list_home_up_wraps_to_the_bottom() = runTest {
+    @Test fun list_home_up_from_the_top_reaches_the_strip() = runTest {
         val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.LIST) })
+        val rows = assertIs<Screen.Systems>(state.screen.value).rows
         state.onButton(NxButton.UP)
-        assertEquals(state.selection.value.count - 1, state.selection.value.index)
+        assertEquals(rows.indexOfFirst(::homeStripRow), state.selection.value.index)   // the strip's first square
+        state.select(0)
         state.onButton(NxButton.RIGHT); assertEquals(MenuCategory.GAMES, state.screen.value.menuTab)   // the next tab
     }
 

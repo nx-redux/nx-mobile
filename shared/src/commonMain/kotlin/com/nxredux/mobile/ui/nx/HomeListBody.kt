@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui.nx
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,12 +34,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.InfoLine
-import com.nxredux.mobile.ui.MainRow
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -80,7 +76,6 @@ internal fun homeListPitch(): Dp = nxOptionsRowHeight(HOME_LIST_PITCH, LocalNxOp
 private val HOME_LIST_TAG_GAP = 12.dp
 
 /** The selected row's tag: the pill's text colour at these. */
-private const val HOME_LIST_TAG_FILL_ON_PILL = 0.14f   // role: List Home's tag pill on the accent
 private const val HOME_LIST_TEXT_ON_PILL = 0.70f   // role: List Home's tag word on the accent
 
 /**
@@ -251,19 +246,14 @@ private fun NameAndTag(name: @Composable ((TextLayoutResult) -> Unit) -> Unit, t
     }
 }
 
-/** A game's reason tag, [HOME_LIST_TAG_GAP] after its name: an ink-14 pill, its word inkDim; on the pill, the pill's text colour. */
+/** A game's reason tag, [HOME_LIST_TAG_GAP] after its name: a plain word in inkDim; on the accent pill, dark. */
 @Composable
 private fun HomeListTag(tag: String, selected: Boolean, size: TextUnit, font: androidx.compose.ui.text.font.FontFamily) {
     val colors = LocalNxColors.current
-    Box(
-        Modifier.background(if (selected) colors.onAccent.copy(alpha = HOME_LIST_TAG_FILL_ON_PILL) else colors.inkFaint, RoundedCornerShape(50))   // role: the tag pill on the accent
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    ) {
-        Text(
-            tag, color = if (selected) colors.onAccent.copy(alpha = HOME_LIST_TEXT_ON_PILL) else colors.inkDim,   // role: the tag word on the accent
-            fontFamily = font, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size * 1.3f, maxLines = 1,
-        )
-    }
+    Text(
+        tag, color = if (selected) colors.onAccent.copy(alpha = HOME_LIST_TEXT_ON_PILL) else colors.inkDim,   // role: the tag word on the accent
+        fontFamily = font, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size * 1.3f, maxLines = 1,
+    )
 }
 
 /** One run of List Home's facts line ([homeCaptionParts]): a value, a label (a separator too), the trophy or a [genre] pill. */

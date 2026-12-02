@@ -162,7 +162,7 @@ internal class HomeController(
      * places as the frame's grid has columns ([homeToolsFit]); the stats cards follow Layouts → Home stats.
      */
     fun homeRows(built: Home): List<MainRow> = when (val style = host.homeStyle()) {
-        MenuStyle.GRID, MenuStyle.MINIMAL -> {
+        MenuStyle.GRID, MenuStyle.MINIMAL, MenuStyle.LIST -> {
             val u = homeUnits(homeFrameNow())
             val tv = u.face == HomeFace.TV
             homeRows(built, style, if (tv) homeDockFit(u, chips = host.homeCards()) else homeToolsFit(u), host.homeCards(), tv)
@@ -316,10 +316,8 @@ internal class HomeController(
         val s = screen.value as? Screen.Systems ?: return false
         if (s.category != MenuCategory.HOME || s.menu != null) return false
         when (host.homeStyle()) {
-            // The generic List step: UP / DOWN wrap, LEFT / RIGHT switch tab. A press on Home is used: a new day recomputes the stats.
-            MenuStyle.LIST -> { refreshStatsOnNewDay(); return false }
             MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> return homeCarouselMove(s, button, repeat)
-            MenuStyle.MINIMAL -> return homeMinimalMove(s, button, repeat)
+            MenuStyle.MINIMAL, MenuStyle.LIST -> return homeNamesMove(s, button, repeat)
             MenuStyle.GRID -> Unit
         }
         _homeHeld.value = repeat
@@ -384,12 +382,12 @@ internal class HomeController(
     }
 
     /**
-     * The d-pad on Minimal Home: UP / DOWN step one name. Past either end a fresh press goes to the tools strip (UP from
+     * The d-pad on Minimal and List Home: UP / DOWN step one name. Past either end a fresh press goes to the tools strip (UP from
      * the first name, DOWN from the last), and from the strip UP returns to the last name, DOWN to the first; with no
      * strip the names wrap. A held key's [repeat] stops at the ends. LEFT / RIGHT walk the strip; on a name, or past the
      * strip's ends, they switch tab on a fresh press. False for any other button.
      */
-    private fun homeMinimalMove(s: Screen.Systems, button: NxButton, repeat: Boolean): Boolean {
+    private fun homeNamesMove(s: Screen.Systems, button: NxButton, repeat: Boolean): Boolean {
         refreshStatsOnNewDay()
         _homeHeld.value = repeat
         val at = selection.value.index

@@ -94,4 +94,10 @@ class HomeListRowsTest {
         val rows = homeMinimalRows(listOf(cont, MainRow.Pin(a), MainRow.Shelf(c, HomeShelf.NEW), MainRow.Shelf(a, HomeShelf.MOST_PLAYED, "2h")))
         assertEquals(listOf("Continue", null, null, null), rows.map { it.tag })
     }
+
+    // List Home's tags say why a game is there, never its play time: Most played's shelf games stand alone.
+    @Test fun play_time_tag_dropped() {
+        val rows = homeListRows(listOf(MainRow.Shelf(a, HomeShelf.MOST_PLAYED, "2h"), MainRow.Shelf(c, HomeShelf.NEW, "5m"), MainRow.Shelf(a, HomeShelf.NOT_STARTED)))
+        assertEquals(listOf(null, "New", "Not started"), rows.map { it.tag })
+    }
 }

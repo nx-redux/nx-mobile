@@ -153,4 +153,11 @@ class HomeControllerTest {
         val (c, sel) = controller(Host(MenuStyle.MINIMAL), rows)
         c.homeMove(NxButton.UP, repeat = false); assertEquals(1, sel.value.index)
     }
+
+    // List Home's d-pad is Minimal's: past the list's ends a fresh press reaches the strip.
+    @Test fun listUpFromFirstGoesToStrip() {
+        val (c, sel) = controller(Host(MenuStyle.LIST), minimalRows)
+        assertEquals(true, c.homeMove(NxButton.UP, repeat = false)); assertEquals(2, sel.value.index)
+        c.homeMove(NxButton.DOWN, repeat = false); assertEquals(0, sel.value.index)
+    }
 }
