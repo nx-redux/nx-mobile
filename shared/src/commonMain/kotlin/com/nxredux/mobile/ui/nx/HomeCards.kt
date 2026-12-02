@@ -1,0 +1,196 @@
+package com.nxredux.mobile.ui.nx
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.transformations
+import com.nxredux.mobile.ui.HomeMonthCell
+import com.nxredux.mobile.ui.HomeStrip
+import com.nxredux.mobile.ui.Listed
+import com.nxredux.mobile.ui.MainRow
+import com.nxredux.mobile.ui.abstractArtFor
+import com.nxredux.mobile.ui.backgroundArt
+import com.nxredux.mobile.ui.continueFrame
+import com.nxredux.mobile.ui.continuePictures
+
+/** A Home picture's sources in fallback order ([urls]), and the one that is a save's frame to trim and zoom ([trimmed]). */
+data class HomePictures(val urls: List<String>, val trimmed: String?)
+
+/**
+ * [row]'s picture: Continue's resume frame, else a game's hidden save frame, then its screenshot (a hero one not in
+ * [portrait]), last its abstract picture. Rows with no game: none.
+ */
+internal fun homePictures(row: MainRow, portrait: Boolean): HomePictures = when (row) {
+    is MainRow.Continue -> continueFrame(row).let { HomePictures(continuePictures(it, row.entry, portrait), it) }
+    is MainRow.Pin -> gamePictures(row.entry, row.shot, portrait)
+    is MainRow.Shelf -> gamePictures(row.entry, row.shot, portrait)
+    else -> HomePictures(emptyList(), null)
+}
+
+/** [e]'s pictures with its save frame [shot] first. */
+internal fun gamePictures(e: Listed, shot: String?, portrait: Boolean): HomePictures =
+    HomePictures(listOfNotNull(shot, backgroundArt(e.game.screenshotRef?.value, e.game.heroShot, portrait), abstractArtFor(e)).distinct(), shot)
+
+private const val PICTURE_BIAS = -0.2f   // framed at 40% from the top, as Continue's always was
+
+/** [pictures] cropped to the box, the next one shown when one will not load; a save's frame trimmed and zoomed. */
+@Composable
+internal fun HomePicture(pictures: HomePictures, modifier: Modifier = Modifier) {
+    val failed = remember(pictures) { mutableIntStateOf(0) }
+    val url = pictures.urls.getOrNull(failed.intValue) ?: return
+    val context = LocalPlatformContext.current
+    val frame = url == pictures.trimmed
+    val model: Any = remember(url, frame, context) {
+        if (frame) ImageRequest.Builder(context).data(url).transformations(homeCoverTrim()).memoryCacheKey("$url#trim").build() else url
+    }
+    InView {
+        AsyncImage(
+            model, null, contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, PICTURE_BIAS),
+            modifier = modifier.then(
+                if (frame) Modifier.graphicsLayer {
+                    scaleX = HOME_CONTINUE_ZOOM; scaleY = HOME_CONTINUE_ZOOM
+                    transformOrigin = TransformOrigin(HOME_CONTINUE_PIVOT_X, HOME_CONTINUE_PIVOT_Y)
+                } else Modifier,
+            ),
+            onError = { failed.intValue++ },
+        )
+    }
+}
+
+/** A game's tile: its picture alone (the name is in the top block), at [tint], the hairline or the ring. */
+@Composable
+internal fun HomeGameTile(pictures: HomePictures, selected: Boolean, tint: ArtTint, instant: Boolean, radius: Dp, modifier: Modifier = Modifier) {
+    Box(modifier.homeFrame(selected, radius)) {
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(radius)).background(LocalNxColors.current.modalPanel)) {
+            HomePicture(pictures, Modifier.fillMaxSize().homeArt(tint, instant))
+        }
+    }
+}
+
+private val CARD_RADIUS = 8.dp
+private const val CARD_FADE_SHARE = 0.55f
+
+/** A card's title at its top ([title]), small and grey. */
+@Composable
+private fun CardTitle(title: String, small: Boolean, modifier: Modifier = Modifier) = Text(
+    title, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
+    fontSize = if (small) 11.sp else 12.sp, lineHeight = 14.sp, maxLines = 1, modifier = modifier,
+)
+
+/** The cards' bottom fade: black at the foot to clear [CARD_FADE_SHARE] up, so the text over it reads. */
+@Composable
+private fun CardFade(modifier: Modifier) {
+    val ground = LocalNxColors.current.background
+    // role: the card fade's clear end, then 85% partway, then the ground at the foot
+    Box(modifier.fillMaxWidth().fillMaxHeight(CARD_FADE_SHARE).background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.55f to ground.copy(alpha = 0.85f), 1f to ground)))
+}
+
+/**
+ * This month: its title at the top, the month's day grid as the background (7 a row), a bottom fade under the play
+ * time and the achievements. Selected, the played days take the accent. Never greyed.
+ */
+@Composable
+internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selected: Boolean, modifier: Modifier = Modifier) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    BoxWithConstraints(modifier.homeFrame(selected, CARD_RADIUS).clip(RoundedCornerShape(CARD_RADIUS))) {
+        val small = maxWidth < 150.dp
+        val pad = 10.dp
+        val gap = 3.dp
+        val cell = (maxWidth - pad * 2 - gap * 6) / 7
+        HomeMonthGrid(cells, selected, cell, gap, Modifier.padding(start = pad, top = 28.dp).fillMaxSize())
+        CardFade(Modifier.align(Alignment.BottomCenter))
+        CardTitle("This month", small, Modifier.padding(start = pad, top = pad))
+        Column(Modifier.align(Alignment.BottomStart).padding(pad)) {
+            Text(strip.played, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = if (small) 17.sp else 20.sp, maxLines = 1)
+            strip.achievements?.let {
+                Text("$it achievements", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1)
+            }
+        }
+    }
+}
+
+/**
+ * Most played this month: the title band at the top, the game's picture through the middle (greyed with its row),
+ * a bottom fade under its [name] (two lines at most) and its [time] this month.
+ */
+@Composable
+internal fun HomeMostPlayedCard(name: String, time: String?, pictures: HomePictures, selected: Boolean, tint: ArtTint, instant: Boolean, modifier: Modifier = Modifier) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    BoxWithConstraints(modifier.homeFrame(selected, CARD_RADIUS).clip(RoundedCornerShape(CARD_RADIUS)).background(colors.background)) {
+        val small = maxWidth < 150.dp
+        HomePicture(pictures, Modifier.padding(top = 26.dp).fillMaxSize().homeArt(tint, instant))
+        CardFade(Modifier.align(Alignment.BottomCenter))
+        CardTitle("Most played", small, Modifier.padding(start = 10.dp, top = 8.dp))
+        Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
+            Text(name, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = if (small) 14.sp else 16.sp, lineHeight = if (small) 17.sp else 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            time?.let { Text("$it this month", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1) }
+        }
+    }
+}
+
+/**
+ * All games (Carousel): four library pictures as a 2 × 2 mosaic, 3 dp of black between them (greyed with the row), the
+ * title band, then the big [count] and "games · [consoles] consoles" over a bottom fade.
+ */
+@Composable
+internal fun HomeAllGamesCard(count: Int, consoles: Int, pictures: List<HomePictures>, selected: Boolean, tint: ArtTint, instant: Boolean, modifier: Modifier = Modifier) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    Box(modifier.homeFrame(selected, CARD_RADIUS).clip(RoundedCornerShape(CARD_RADIUS)).background(colors.background)) {
+        Column(Modifier.fillMaxSize().padding(top = 26.dp).homeArt(tint, instant), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (r in 0 until 2) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                for (c in 0 until 2) Box(Modifier.weight(1f).fillMaxHeight().background(colors.modalPanel)) {
+                    pictures.getOrNull(r * 2 + c)?.let { HomePicture(it, Modifier.fillMaxSize()) }
+                }
+            }
+        }
+        CardFade(Modifier.align(Alignment.BottomCenter))
+        CardTitle("All games", small = false, modifier = Modifier.padding(start = 12.dp, top = 8.dp))
+        Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+            Text("$count", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, lineHeight = 38.sp, maxLines = 1)
+            Text("games · $consoles consoles", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
+        }
+    }
+}
+
+/** A fresh install's card in Continue's place: the library ready to play, and where the last game will wait. */
+@Composable
+internal fun HomeWelcomeCard(count: Int, selected: Boolean, modifier: Modifier = Modifier) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    Column(modifier.homeFrame(selected, 12.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom)) {
+        Text("$count games ready", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 26.sp, maxLines = 1)
+        Text("The last game you play waits here", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 2)
+    }
+}
