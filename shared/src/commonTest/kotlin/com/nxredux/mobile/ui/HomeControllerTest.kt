@@ -59,16 +59,17 @@ class HomeControllerTest {
         assertNull(homeLaunchedPin(MainRow.Pin(g1), listOf(MainRow.Pin(g2))))   // no Continue
     }
 
-    private class Host : HomeHost {
+    private class Host(val style: MenuStyle = MenuStyle.GRID) : HomeHost {
         val opened = ArrayList<ToolRow>()
-        override fun homeStyle() = MenuStyle.GRID
+        val switched = ArrayList<Int>()
+        override fun homeStyle() = style
         override fun clockNow() = 0L
         override fun raSignedIn() = false
         override fun resolveOne(path: String): Listed? = null
         override fun shelvesFor(inputs: HomeInputs) = emptyList<Pair<HomeShelf, List<Listed>>>()
         override fun rebuildHomeTab() {}
         override fun refreshResume() {}
-        override fun switchTab(step: Int) {}
+        override fun switchTab(step: Int) { switched += step }
         override fun openPinnedTool(row: ToolRow) { opened += row }
     }
     private fun tools(n: Int) = (1..n).map { ToolRow(ToolKind.APP, "App $it", null, "app.$it") }
@@ -120,5 +121,36 @@ class HomeControllerTest {
         assertEquals(4, sel.value.index)                  // the strip square nearest Continue's centre
         c.homeMove(NxButton.DOWN, repeat = true)   // held: no wrap back
         assertEquals(4, sel.value.index)
+    }
+
+    private val minimalRows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.AddTool)
+
+    // Minimal: UP on the first name reaches the strip's first square; DOWN in the strip wraps back to the first name.
+    @Test fun minimalUpFromFirstGoesToStrip() {
+        val (c, sel) = controller(Host(MenuStyle.MINIMAL), minimalRows)
+        c.homeMove(NxButton.UP, repeat = false); assertEquals(2, sel.value.index)
+        c.homeMove(NxButton.RIGHT, repeat = false); assertEquals(3, sel.value.index)
+        c.homeMove(NxButton.DOWN, repeat = false); assertEquals(0, sel.value.index)
+    }
+    // DOWN on the last name reaches the strip; UP from the strip goes back to the last name.
+    @Test fun minimalDownFromLastGoesToStripAndBack() {
+        val (c, sel) = controller(Host(MenuStyle.MINIMAL), minimalRows, sel = 1)
+        c.homeMove(NxButton.DOWN, repeat = false); assertEquals(2, sel.value.index)
+        c.homeMove(NxButton.UP, repeat = false); assertEquals(1, sel.value.index)
+    }
+    // A held key stops at the ends; LEFT / RIGHT on a name switch tab (fresh presses only), past the strip's ends too.
+    @Test fun minimalHeldStopsAtEnd() {
+        val host = Host(MenuStyle.MINIMAL)
+        val (c, sel) = controller(host, minimalRows)
+        c.homeMove(NxButton.UP, repeat = true); assertEquals(0, sel.value.index)
+        c.homeMove(NxButton.LEFT, repeat = false); assertEquals(listOf(-1), host.switched)
+        c.homeMove(NxButton.UP, repeat = false); c.homeMove(NxButton.LEFT, repeat = false)
+        assertEquals(listOf(-1, -1), host.switched)
+    }
+    // No tools: the names wrap, as before.
+    @Test fun minimalWithoutStripWraps() {
+        val rows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2))
+        val (c, sel) = controller(Host(MenuStyle.MINIMAL), rows)
+        c.homeMove(NxButton.UP, repeat = false); assertEquals(1, sel.value.index)
     }
 }

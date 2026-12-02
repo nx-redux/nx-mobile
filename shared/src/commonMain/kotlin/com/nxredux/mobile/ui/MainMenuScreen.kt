@@ -224,9 +224,9 @@ fun MainMenuScreen(
                             )
                         }
                         MenuStyle.MINIMAL -> HomeMinimalScreen(
-                            rows, selection, homeView.strip, onSelect, onOpen, onLongPress, onHint,
-                            minimalSelected, modifier = Modifier.weight(1f).zIndex(-1f),   // its band ends on the tab row's top
-                            leaving = minimalOpening != null, iconsRoom = iconsRoom, iconsWidth = iconsWidth,
+                            rows, selection, homeView, onSelect, onOpen, onLongPress, onHint,
+                            minimalSelected, onHomeLayout, modifier = Modifier.weight(1f).zIndex(-1f),   // its band ends on the tab row's top
+                            leaving = minimalOpening != null, iconsRoom = iconsRoom, layoutKey = layoutKey,
                         )
                         MenuStyle.GRID -> slot { m ->
                             HomeGridScreen(

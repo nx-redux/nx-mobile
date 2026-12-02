@@ -4536,23 +4536,25 @@ class AppStateTest {
         assertEquals(MenuCategory.TOOLS, state.screen.value.menuTab)
     }
 
-    // Minimal Home: the List's rows; UP / DOWN wrap at the ends on a fresh press, a held key's repeat stops there.
-    @Test fun minimal_home_wraps_on_a_fresh_press_and_a_held_key_stops_at_the_ends() = runTest {
+    // Minimal Home: the games as names, then the tools strip. UP from the first name and DOWN from the last reach the
+    // strip on a fresh press (a held key's repeat stops at the ends); from the strip DOWN wraps to the first name.
+    @Test fun minimal_home_reaches_the_strip_on_a_fresh_press_and_a_held_key_stops_at_the_ends() = runTest {
         val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.MINIMAL) })
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         assertIs<MainRow.Continue>(rows[0])
-        assertEquals(state.toolPins.size, rows.count { it is MainRow.PinnedTool })   // every tool a row, as List
-        state.select(rows.size - 1)
+        assertEquals(state.toolPins.size, rows.count { it is MainRow.PinnedTool })   // every tool in the strip
+        val names = rows.indexOfFirst(::homeStripRow)
+        state.select(names - 1)
         state.onButton(NxButton.DOWN, repeat = true)
-        assertEquals(rows.size - 1, state.selection.value.index)   // held: stops on the last
+        assertEquals(names - 1, state.selection.value.index)       // held: stops on the last name
         state.onButton(NxButton.DOWN)
-        assertEquals(0, state.selection.value.index)               // fresh: the last to the first
+        assertEquals(names, state.selection.value.index)           // fresh: the strip's first square
+        state.onButton(NxButton.DOWN)
+        assertEquals(0, state.selection.value.index)               // from the strip: the first name
         state.onButton(NxButton.UP, repeat = true)
         assertEquals(0, state.selection.value.index)               // held: stops on the first
         state.onButton(NxButton.UP)
-        assertEquals(rows.size - 1, state.selection.value.index)   // fresh: the first to the last
-        state.onButton(NxButton.UP)
-        assertEquals(rows.size - 2, state.selection.value.index)
+        assertEquals(names, state.selection.value.index)           // fresh: the strip
     }
 
     /** Every tab and the game lists in Minimal, on the library of [with_a_tree_systems_load_then_games_then_launch]. */

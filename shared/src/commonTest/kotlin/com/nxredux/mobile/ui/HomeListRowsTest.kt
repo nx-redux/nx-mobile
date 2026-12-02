@@ -9,6 +9,7 @@ import com.nxredux.mobile.ui.nx.CaptionPart
 import com.nxredux.mobile.ui.nx.homeCaptionParts
 import com.nxredux.mobile.ui.nx.homeListAnchorUniform
 import com.nxredux.mobile.ui.nx.homeListRows
+import com.nxredux.mobile.ui.nx.homeMinimalRows
 import com.nxredux.mobile.ui.nx.homeListScrollUniform
 import com.nxredux.mobile.ui.nx.homeListViewport
 import kotlin.test.Test
@@ -86,5 +87,11 @@ class HomeListRowsTest {
             listOf(CaptionPart("3 days ago, ", false), CaptionPart("1h 17m", true), CaptionPart(" total", false)),
             homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "3 days ago, 1h 17m total"))),   // the when-label holds spaces
         )
+    }
+
+    // Minimal Home: only Continue keeps its tag; every other name stands alone.
+    @Test fun minimal_names_tag_only_continue() {
+        val rows = homeMinimalRows(listOf(cont, MainRow.Pin(a), MainRow.Shelf(c, HomeShelf.NEW), MainRow.Shelf(a, HomeShelf.MOST_PLAYED, "2h")))
+        assertEquals(listOf("Continue", null, null, null), rows.map { it.tag })
     }
 }

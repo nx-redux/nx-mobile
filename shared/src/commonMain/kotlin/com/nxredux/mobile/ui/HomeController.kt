@@ -162,7 +162,7 @@ internal class HomeController(
      * places as the frame's grid has columns ([homeToolsFit]); the stats cards follow Layouts → Home stats.
      */
     fun homeRows(built: Home): List<MainRow> = when (val style = host.homeStyle()) {
-        MenuStyle.GRID -> {
+        MenuStyle.GRID, MenuStyle.MINIMAL -> {
             val u = homeUnits(homeFrameNow())
             val tv = u.face == HomeFace.TV
             homeRows(built, style, if (tv) homeDockFit(u, chips = host.homeCards()) else homeToolsFit(u), host.homeCards(), tv)
@@ -384,21 +384,40 @@ internal class HomeController(
     }
 
     /**
-     * The d-pad on Minimal Home: UP / DOWN step one name, as every Minimal page's (the List step): past an end a fresh
-     * press wraps (UP on the first to the last, DOWN on the last to the first), a held key's [repeat] stops there.
-     * LEFT / RIGHT switch tab on a fresh press only. False for any other button.
+     * The d-pad on Minimal Home: UP / DOWN step one name. Past either end a fresh press goes to the tools strip (UP from
+     * the first name, DOWN from the last), and from the strip UP returns to the last name, DOWN to the first; with no
+     * strip the names wrap. A held key's [repeat] stops at the ends. LEFT / RIGHT walk the strip; on a name, or past the
+     * strip's ends, they switch tab on a fresh press. False for any other button.
      */
     private fun homeMinimalMove(s: Screen.Systems, button: NxButton, repeat: Boolean): Boolean {
         refreshStatsOnNewDay()
-        val sel = selection.value
-        when (button) {
-            NxButton.LEFT, NxButton.RIGHT -> if (!repeat) host.switchTab(if (button == NxButton.RIGHT) 1 else -1)
-            NxButton.UP, NxButton.DOWN -> {
-                val next = if (button == NxButton.UP) sel.up(wrap = !repeat) else sel.down(wrap = !repeat)
-                if (next.index != sel.index) { selection.value = next; noteHomeFocus(next.index, s.rows); host.refreshResume() }
+        _homeHeld.value = repeat
+        val at = selection.value.index
+        val names = homeGridEnd(s.rows, homeUnits(homeFrameNow()).face == HomeFace.TV)
+        val strip = names until s.rows.size
+        val inStrip = at in strip
+        val next: Int? = when (button) {
+            NxButton.LEFT, NxButton.RIGHT -> {
+                val step = if (button == NxButton.RIGHT) 1 else -1
+                if (inStrip && at + step in strip) at + step else { if (!repeat) host.switchTab(step); null }
+            }
+            NxButton.UP -> when {
+                inStrip -> (names - 1).takeIf { !repeat && it >= 0 }
+                at > 0 -> at - 1
+                repeat -> null
+                strip.isEmpty() -> names - 1
+                else -> strip.first
+            }
+            NxButton.DOWN -> when {
+                inStrip -> 0.takeIf { !repeat && names > 0 }
+                at < names - 1 -> at + 1
+                repeat -> null
+                strip.isEmpty() -> 0
+                else -> strip.first
             }
             else -> return false
         }
+        if (next != null && next != at) { selection.value = selection.value.copy(index = next); noteHomeFocus(next, s.rows); host.refreshResume() }
         return true
     }
 

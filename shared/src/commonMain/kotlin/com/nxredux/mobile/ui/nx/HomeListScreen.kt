@@ -42,6 +42,10 @@ internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { 
     }
 }
 
+/** Minimal Home's names for [rows]: [homeListRows] with only Continue's tag kept (the name is all Minimal shows). */
+internal fun homeMinimalRows(rows: List<MainRow>): List<NxRow> =
+    homeListRows(rows).mapIndexed { i, r -> if (rows[i] is MainRow.Continue) r else r.copy(tag = null) }
+
 /** The room between List Home's header and its first game, in row pitches; a List game list keeps it under its stats line too. */
 internal const val HOME_LIST_GAP_ROWS = 0.5f
 

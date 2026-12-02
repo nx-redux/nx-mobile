@@ -55,7 +55,7 @@ internal fun homeTabRows(home: Home, style: MenuStyle = MenuStyle.GRID): List<Ma
  * Grid: Continue or Pick a game, This month and Most played, the pinned games, the shelves. List and Minimal: the same
  * without the cards. Carousel: All games, Most played and This month to the left of Continue, then the games. The cards
  * need a last game (no stats before the first play) and [cards] (Layouts → Home stats); Most played also needs one.
- * [tv]: the tablet's Calm grid, whose cards are chips in the dock after the tools.
+ * [tv]: a tablet, whose cards are chips in the dock after the tools (List and Minimal show them only there).
  */
 internal fun homeRows(home: Home, style: MenuStyle, toolsFit: Int, cards: Boolean = true, tv: Boolean = false): List<MainRow> {
     val top = home.top.filterNot { it is MainRow.PinnedTool }
@@ -70,7 +70,7 @@ internal fun homeRows(home: Home, style: MenuStyle, toolsFit: Int, cards: Boolea
         // The tablet: the cards are the dock's chips, after its tools.
         MenuStyle.GRID -> if (tv) top + games + strip + month + most else top + month + most + games + strip
         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> listOf(MainRow.AllGames) + most + month + top + games + strip
-        MenuStyle.LIST, MenuStyle.MINIMAL -> top + games + strip
+        MenuStyle.LIST, MenuStyle.MINIMAL -> if (tv) top + games + strip + month + most else top + games + strip
     }
 }
 

@@ -124,4 +124,11 @@ class HomeLayoutsModelTest {
         assertEquals(2, homeGridEnd(rows, tv = true))
         assertEquals(4, homeGridEnd(rows, tv = false))   // handheld: the cards are grid items
     }
+    // Minimal and List on a tablet: the stats are the dock's chips after the tools.
+    @Test fun tvMinimalAndListPutTheChipsInTheDock() {
+        val home = buildHome(cont, listOf(a), listOf(t1), stats)
+        for (style in listOf(MenuStyle.MINIMAL, MenuStyle.LIST))
+            assertEquals(listOf<MainRow>(cont, MainRow.Pin(a), MainRow.PinnedTool(t1), MainRow.AddTool, MainRow.MonthCard, MainRow.MostPlayedCard),
+                homeRows(home, style, toolsFit = 9, tv = true))
+    }
 }
