@@ -139,6 +139,9 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
         val enabled = host.prefs.enabled && started
         val second = secondScreens.current.value.takeIf { enabled && settings.secondScreen }
         val tabletop = (posture as? Posture.Tabletop)?.takeIf { enabled && second == null }
+        NxLog.i(TAG, "sync: panel=${host.prefs.enabled} started=$started secondScreenSetting=${settings.secondScreen} second=${secondScreens.current.value?.displayId} " +
+            "posture=$posture window=${game.window.decorView.width}x${game.window.decorView.height} -> " +
+            if (second != null) "second display" else if (tabletop != null) "lower half" else "none")
         when {
             second != null -> { hideLower(); showSecond(second) }
             tabletop != null -> { hideSecond(); showLower(tabletop) }
