@@ -54,3 +54,9 @@ class HomeUnitsTest {
         assertEquals(9, homeDockFit(u, chips = true)); assertEquals(18, homeDockFit(u, chips = false))
     }
 }
+
+class PinnedSheetColsTest {
+    @Test fun phoneTakesFive() = assertEquals(5, pinnedSheetCols(844f))
+    @Test fun novaTakesFour() = assertEquals(4, pinnedSheetCols(640f))
+    @Test fun narrowTakesOne() = assertEquals(1, pinnedSheetCols(100f))
+}

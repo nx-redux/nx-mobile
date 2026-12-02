@@ -1,0 +1,251 @@
+package com.nxredux.mobile.ui.nx
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import com.nxredux.mobile.ui.HomeMonthCell
+import com.nxredux.mobile.ui.HomeStrip
+import com.nxredux.mobile.ui.MainRow
+
+/** The hairline every Home tile and square wears over its art: the ink at 14%. */
+internal const val HOME_HAIRLINE_ALPHA = 0.14f
+private val RING_GAP = 3.dp      // black between a selected tile and its accent ring
+private val RING_WIDTH = 2.dp
+
+/**
+ * Home's tile frame at corner [radius]: [selected], the selection ring outside the tile (3 dp black, then 2 dp
+ * accent, in the gap); else the [hairline] over the content.
+ */
+@Composable
+internal fun Modifier.homeFrame(selected: Boolean, radius: Dp, hairline: Boolean = true, ringGround: Color = Color.Black): Modifier {
+    val accent = LocalNxColors.current.accent
+    val ink = LocalNxColors.current.listText.copy(alpha = HOME_HAIRLINE_ALPHA)   // role: a Home tile's hairline
+    return drawWithContent {
+        drawContent()
+        val r = radius.toPx()
+        if (selected) {
+            val gap = RING_GAP.toPx()
+            val w = RING_WIDTH.toPx()
+            drawRoundRect(ringGround, Offset(-gap / 2, -gap / 2), Size(size.width + gap, size.height + gap), CornerRadius(r + gap / 2), style = Stroke(gap))
+            val o = gap + w / 2
+            drawRoundRect(accent, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), CornerRadius(r + o), style = Stroke(w))
+        } else if (hairline) {
+            val w = 1.dp.toPx()
+            drawRoundRect(ink, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(r - w / 2), style = Stroke(w))
+        }
+    }
+}
+
+/** Taps on Home's row [i]: the first selects, the next opens ([nxTap]); a long press its menu. */
+@Composable
+internal fun Modifier.homeTaps(i: Int, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?): Modifier {
+    val sel by rememberUpdatedState(selection)
+    val select by rememberUpdatedState(onSelect)
+    val open by rememberUpdatedState(onOpen)
+    val opens by rememberUpdatedState(LocalNxTapOpens.current)
+    val long by rememberUpdatedState(onLongPress)
+    return pointerInput(i, onLongPress != null) {
+        detectTapGestures(
+            onTap = { nxTap(i, i == sel(), opens(i), select, open) },
+            onLongPress = if (onLongPress != null) { _ -> long?.invoke(i) } else null,
+        )
+    }
+}
+
+/** One square of the tools strip or the dock: a pinned tool's icon, "+N" or the dashed "+", [size] across. */
+@Composable
+internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, radius: Dp, modifier: Modifier = Modifier, ringGround: Color = Color.Black) {
+    val colors = LocalNxColors.current
+    when (row) {
+        is MainRow.PinnedTool -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround), contentAlignment = Alignment.Center) {
+            val tool = row.row
+            val app = rememberAppIcon(tool.appId)
+            // An Android app keeps its own colours; a tool's glyph is in the ink.
+            if (app != null) Image(app, tool.label, Modifier.size(size * 0.46f), contentScale = ContentScale.Fit)
+            else ToolIcon(toolIcon(tool.kind), tool.appId, colors.listText, Modifier.size(size * 0.43f))
+        }
+        is MainRow.MoreTools -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround), contentAlignment = Alignment.Center) {
+            // role: the strip's "+N" count
+            Text("+${row.count}", color = colors.listText.copy(alpha = 0.7f), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        }
+        MainRow.AddTool -> Box(modifier.size(size).homeFrame(selected, radius, hairline = false, ringGround = ringGround), contentAlignment = Alignment.Center) {
+            val dash = colors.listText.copy(alpha = 0.22f)   // role: the dashed "+" square's border
+            Canvas(Modifier.fillMaxSize()) {
+                val w = 1.5.dp.toPx()
+                drawRoundRect(
+                    dash, Offset(w / 2, w / 2), Size(this.size.width - w, this.size.height - w), CornerRadius(radius.toPx()),
+                    style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
+                )
+            }
+            HomeKindGlyph(HomeKind.TOOL, 18.dp, colors.listText.copy(alpha = 0.5f))   // role: the dashed square's plus
+        }
+        else -> Unit
+    }
+}
+
+/**
+ * The tools strip on the tab row: [strip]'s rows (row indices into Home's rows) as unit squares under the grid's
+ * columns on [u], from the left, or [centred] (Carousel). Never greyed.
+ */
+@Composable
+internal fun BoxScope.HomeToolsStrip(
+    rows: List<MainRow>, strip: List<Int>, selection: () -> Int, u: HomeUnits, centred: Boolean,
+    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
+) {
+    if (strip.isEmpty()) return
+    val run = u.span(strip.size)
+    val start = if (centred) (u.w - run) / 2 else u.insetStart
+    val top = homeStripTop(u, hasTools = true)
+    strip.forEachIndexed { k, i ->
+        val row = rows.getOrNull(i) ?: return@forEachIndexed
+        val x = start + k * (u.unit + u.gap)
+        HomeLitSquare(i, selection) { lit ->
+            HomeStripSquare(row, lit, u.unit.dp, 8.dp, Modifier.offset(x.dp, top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress))
+        }
+    }
+}
+
+/** [content] with whether row [i] is selected, read in this scope only, so a step recomposes the two squares it touches. */
+@Composable
+internal fun HomeLitSquare(i: Int, selection: () -> Int, content: @Composable (Boolean) -> Unit) = content(selection() == i)
+
+/**
+ * The bottom block's fade: from [bottom] − 20 dp clear to black at [bottom] (the view's end), then solid black to the
+ * body's end, so rows scroll under the tools strip.
+ */
+@Composable
+internal fun HomeBottomFade(bottom: Float, modifier: Modifier = Modifier) {
+    val ground = LocalNxColors.current.background
+    Column(modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().height((bottom - HOME_FADE).coerceAtLeast(0f).dp))
+        // role: the scroll fade's clear end
+        Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).background(Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground))))
+        Box(Modifier.fillMaxWidth().weight(1f).background(ground))
+    }
+}
+
+/**
+ * The top block's band once the grid scrolls: solid black to [viewTop], then the 20 dp fade, so rows never show
+ * through the text.
+ */
+@Composable
+internal fun HomeTopFade(viewTop: Float, modifier: Modifier = Modifier) {
+    val ground = LocalNxColors.current.background
+    Column(modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(viewTop.dp).background(ground))
+        // role: the scroll fade's clear end
+        Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).background(Brush.verticalGradient(listOf(ground, ground.copy(alpha = 0f)))))
+    }
+}
+
+/** A day not played yet this month: there, barely. */
+private const val MONTH_IDLE = 0.04f
+
+/**
+ * This month's day grid: [cells] 7 a row, [cell] across, [gap] apart. Played days in the ink at their level, or in the
+ * accent when [lit] (three times as strong, so the accent reads); days to come and idle days barely there, in the ink.
+ */
+@Composable
+internal fun HomeMonthGrid(cells: List<HomeMonthCell>, lit: Boolean, cell: Dp, gap: Dp, modifier: Modifier = Modifier) {
+    val ink = LocalNxColors.current.listText
+    val accent = LocalNxColors.current.accent
+    Canvas(modifier) {
+        val c = cell.toPx()
+        val g = gap.toPx()
+        cells.forEachIndexed { i, m ->
+            val color = when {
+                m.future -> ink.copy(alpha = m.level)   // role: a day still to come
+                m.level <= 0f -> ink.copy(alpha = MONTH_IDLE)   // role: a day with no play
+                lit -> accent.copy(alpha = (m.level * 3f).coerceAtMost(1f))   // role: a played day, the card selected
+                else -> ink.copy(alpha = m.level)   // role: a played day, by its play time
+            }
+            drawRoundRect(color, Offset((i % 7) * (c + g), (i / 7) * (c + g)), Size(c, c), CornerRadius(c * 0.2f))
+        }
+    }
+}
+
+/**
+ * The TV dock on the tab row: [tools] (row indices) as 56 dp squares from the left, then the This month and Most played
+ * chips ([monthRow], [mostRow], absent when Home stats is off) at the right; with no tools the chips start at the left.
+ */
+@Composable
+internal fun BoxScope.HomeDock(
+    rows: List<MainRow>, tools: List<Int>, monthRow: Int?, mostRow: Int?, strip: HomeStrip?, cells: List<HomeMonthCell>,
+    mostName: String?, mostArt: String?, selection: () -> Int, u: HomeUnits,
+    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
+) {
+    val top = u.h - HOME_DOCK_SQUARE
+    tools.forEachIndexed { k, i ->
+        val row = rows.getOrNull(i) ?: return@forEachIndexed
+        HomeLitSquare(i, selection) { lit ->
+            HomeStripSquare(row, lit, HOME_DOCK_SQUARE.dp, 10.dp, Modifier.offset((u.insetStart + k * (HOME_DOCK_SQUARE + HOME_GAP)).dp, top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress))
+        }
+    }
+    val chipsX = if (tools.isEmpty()) u.insetStart else u.w - u.insetEnd - 2 * HOME_DOCK_CHIP_W - HOME_GAP
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    if (monthRow != null && strip != null) HomeLitSquare(monthRow, selection) { lit ->
+        Row(
+            Modifier.offset(chipsX.dp, top.dp).size(HOME_DOCK_CHIP_W.dp, HOME_DOCK_SQUARE.dp).homeFrame(lit, 10.dp)
+                .homeTaps(monthRow, selection, onSelect, onOpen, onLongPress).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            HomeMonthGrid(cells, lit, 4.5.dp, 1.5.dp, Modifier.size(41.dp, 35.dp))
+            Column {
+                Text(strip.played, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 1)
+                Text(listOfNotNull("This month", strip.achievements?.let { "$it achievements" }).joinToString(" · "), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+    if (mostRow != null) HomeLitSquare(mostRow, selection) { lit ->
+        Row(
+            Modifier.offset((chipsX + HOME_DOCK_CHIP_W + HOME_GAP).dp, top.dp).size(HOME_DOCK_CHIP_W.dp, HOME_DOCK_SQUARE.dp).homeFrame(lit, 10.dp)
+                .homeTaps(mostRow, selection, onSelect, onOpen, onLongPress),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AsyncImage(mostArt, null, Modifier.width(76.dp).fillMaxHeight().clip(RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp)), contentScale = ContentScale.Crop)
+            Column(Modifier.padding(end = 12.dp)) {
+                Text(mostName.orEmpty(), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull("Most played", strip?.most?.time).joinToString(" · "), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
+            }
+        }
+    }
+}
