@@ -74,7 +74,7 @@ class GameProcessControl(
         }
     }
 
-    /** The pid can look gone (a zombie's empty cmdline) before Android drops its process record: wait for that, bounded. */
+    /** The pid can be gone before Android drops its process record: wait for that, bounded. */
     private fun awaitUnlisted() {
         var waited = 0L
         while (waited < UNLISTED_WAIT_MS && gameProcessListed()) { sleep(POLL_MS); waited += POLL_MS }

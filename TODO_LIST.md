@@ -3,14 +3,19 @@
 ## Shrunk release build: device checks owed
 
 The release build is now shrunk (not renamed) and ships a baseline profile. Checked on the Nova on the perf build: the
-menus, and one launch, picture and quit for 20 consoles (`tools/device-tests/launch_sweep.sh`). Not yet checked on a
+menus, and one launch, picture and quit for 20 consoles (`tools/device-tests/launch_sweep.sh`). Still open on a
 shrunk build:
 
-- [ ] In a game: the Options tab lists the core's options and a change sticks; a shader applies; a save state and a
-      load from a slot; rewind and fast forward.
-- [ ] RetroAchievements: sign in, a game's list loads, an unlock shows.
+- [x] In a game (Nova, Game Boy): the Options tab lists the core's options and a choice applies; a shader applies; a
+      save and a load from a slot; fast forward; reset. Not checked: rewind, an option kept by Save Changes.
+- [x] RetroAchievements (Nova): a game's list loads in the game menu, the profile page loads, Sync now reaches the
+      server. Not checked: signing in from scratch, an unlock.
 - [ ] Netplay (one Wi-Fi session), Device Sync, a cable link.
-- [ ] Scraping a game, the Details panel, search, a collection, Kids Mode's PIN.
+- [x] The Details panel, search, Game Tracker, All Apps, the Artwork, Cheats & Patches and Device Sync pages open.
+      Not checked: scraping a game that has no art, a collection, Kids Mode's PIN.
+- [ ] A release build's menu and game process tell each other alive (they cannot read each other's `/proc` entry):
+      with a game suspended behind the menu, picking it again brings it back and picking another asks first; an
+      update does not install over a running game; play time is not closed while a game runs.
 - [ ] A BIOS import, a custom GPU driver install, a save transfer, an archive unpack (7z and zip).
 - [ ] The in-app update on the signed github release, and a first start on a clean install (onboarding).
 - [ ] The Fold and the AYANEO: start, both menus, one game each.
