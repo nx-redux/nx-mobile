@@ -114,14 +114,8 @@ class HomeShelvesTest {
         assertEquals(listOf("Fresh"), names(hidden, HomeShelf.NEW))
     }
 
-    // Most played wears its game's play time; New and Not started their reason; Pick up again nothing. Its games, as New's
-    // and Not started's, always show their name and console.
-    @Test fun shelfBadgesAndCaptions() {
-        assertEquals("12h 30m", homeShelfBadge(MainRow.Shelf(g("A"), HomeShelf.MOST_PLAYED, tag = "12h 30m")))
-        assertEquals("New", homeShelfBadge(MainRow.Shelf(g("A"), HomeShelf.NEW)))
-        assertEquals("Not started", homeShelfBadge(MainRow.Shelf(g("A"), HomeShelf.NOT_STARTED)))
-        assertEquals(null, homeShelfBadge(MainRow.Shelf(g("A"), HomeShelf.PICK_UP)))
-        assertEquals(listOf(HomeShelf.NEW, HomeShelf.NOT_STARTED, HomeShelf.MOST_PLAYED), HomeShelf.entries.filter(::homeShelfCaptioned))
+    // A shelf game carries its own tag (Most played: its play time).
+    @Test fun shelfGamesCarryTheirTag() {
         val home = buildHome(null, emptyList(), emptyList(), HomeStats(null, null, false, null, false), listOf(HomeShelf.MOST_PLAYED to listOf(g("A"))), tag = { _, _ -> "1h" })
         assertEquals("1h", home.shelves.single().tag)
     }

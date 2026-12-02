@@ -2,8 +2,6 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.nxredux.mobile.ui.InfoKind
-import com.nxredux.mobile.ui.InfoLine
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -175,10 +173,3 @@ internal fun homeCaptionTitleLines(cardH: Float, titleLine: Float, below: Float,
     if (titleLine <= 0f) return 1
     return min(maxLines, floor((HOME_CAPTION_WRAP_SHARE * cardH - below) / titleLine + 1e-4f).toInt()).coerceAtLeast(1)
 }
-
-/** A game's info on Home: signed out of RetroAchievements, no achievement data (the count, the next goal) anywhere. */
-internal fun homeInfo(lines: List<InfoLine>, signedIn: Boolean): List<InfoLine> =
-    if (signedIn) lines else lines.filter { it.kind != InfoKind.ACHIEVEMENTS && it.kind != InfoKind.NEXT }
-
-/** Only the TIME segment ("Yesterday, 1h 12m total"): Home's captions (Continue, the pinned games) carry no achievements or next goal. */
-internal fun timeOnly(info: List<InfoLine>): List<InfoLine> = info.filter { it.kind == InfoKind.TIME }

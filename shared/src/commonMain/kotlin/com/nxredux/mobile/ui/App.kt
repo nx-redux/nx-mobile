@@ -660,11 +660,9 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     MainMenuScreen(
                         s, index, state::select, { state.openSelected() }, state::selectTab,
                         onSwipeSelect = state::select, onTabSwipe = state::swipeTab, onHint = state::onButton, onLongPress = { state.openContextMenu(it) },
-                        rowInfo = { i -> gameInfoFor(gameInfo, now, s.rows.getOrNull(i).game(), full = true, meta()) },   // Carousel Home's caption, any row
                         style = style, orientation = orientation, onGridLayout = onGridLayout,
                         tileInfo = remember(s.rows, gameInfo, now) { rowTileInfo(s.rows, gameInfo, now) }, layoutKey = s.category,
                         onHomeLayout = onHomeLayout, homeView = homeView.value,
-                        continueInfo = { gameInfoFor(gameInfo, now, (s.rows.firstOrNull { it is MainRow.Continue } as? MainRow.Continue)?.entry?.game, full = true) },
                         homeHeld = { homeHeld.value },
                         homeGameInfo = { r -> r.game()?.let { gameInfo[it.path] } },
                         homeStored = { r -> r.game()?.let { storedMeta.value[it.path] } },

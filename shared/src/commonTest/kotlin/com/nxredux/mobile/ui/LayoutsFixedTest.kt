@@ -6,15 +6,13 @@ import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.HomeFrame
 import com.nxredux.mobile.ui.nx.LauncherChrome
 import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
-import com.nxredux.mobile.ui.nx.homeHeaderFor
 import com.nxredux.mobile.ui.nx.launcherChromeFor
-import com.nxredux.mobile.ui.nx.mainMenuBodyChrome
 import com.nxredux.mobile.ui.nx.nxTextScale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * The helpers the screens ask what to lay out and what to draw ([gameListBody], [homeHeaderFor]): across every
+ * The helpers the screens ask what to lay out and what to draw ([gameListBody]): across every
  * setting (Page title, Button hints, touch, Extra info, Home stats, one or two screens) the rooms they give are the
  * same, and only what is drawn in them changes.
  */
@@ -94,25 +92,4 @@ class LayoutsFixedTest {
         }
     }
 
-    // Every Home layout's header: one room for every setting.
-    @Test fun homes_header_room_never_moves_only_its_strip_does() {
-        val strips = listOf(null, HomeStrip("1h", false, null, null), HomeStrip("1h", false, "3", HomeStripMost("Zelda", "1h")))
-        for (portrait in flags) for (font in listOf(0.85f, 1f, 1.3f)) for (strip in strips) {
-            val f = HomeFrame(640f, 436f, portrait, textScale = font, titleHidden = true)
-            val rooms = chromes().map { homeHeaderFor(f, strip, mainMenuBodyChrome(it)).room }.toSet()
-            assertEquals(1, rooms.size, "portrait=$portrait font=$font strip=$strip")
-        }
-    }
-
-    // Home's strip is drawn with Home stats and Page title both on (Page title hides what the title row shows), and a
-    // strip to draw.
-    @Test fun homes_strip_draws_with_home_stats_and_page_title() {
-        val f = HomeFrame(640f, 436f, false, titleHidden = true)
-        val strip = HomeStrip("1h", false, null, null)
-        fun drawn(c: LauncherChrome, s: HomeStrip? = strip) = homeHeaderFor(f, s, mainMenuBodyChrome(c)).drawn
-        assertEquals(true, drawn(LauncherChrome()))
-        assertEquals(false, drawn(LauncherChrome(homeStats = false)))
-        assertEquals(false, drawn(LauncherChrome(listTitle = false)))
-        assertEquals(false, drawn(LauncherChrome(), s = null))
-    }
 }

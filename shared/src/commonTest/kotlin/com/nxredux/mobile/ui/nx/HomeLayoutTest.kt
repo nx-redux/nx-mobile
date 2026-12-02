@@ -2,8 +2,6 @@ package com.nxredux.mobile.ui.nx
 
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nx_mark
-import com.nxredux.mobile.ui.InfoKind
-import com.nxredux.mobile.ui.InfoLine
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
@@ -24,21 +22,6 @@ class HomeLayoutTest {
         assertEquals(Color.Black.copy(alpha = 0.62f).compositeOver(grey), homeBadgeFill(grey))
         val (hi, lo) = listOf(colors.listText.luminance(), fill.luminance()).sortedDescending()
         assertTrue((hi + 0.05f) / (lo + 0.05f) >= 4.5f, "contrast ${(hi + 0.05f) / (lo + 0.05f)}")
-    }
-
-    @Test fun signedOutDropsAchievementData() {
-        val lines = listOf(InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35"), InfoLine(InfoKind.NEXT, "Next: That Was Easy"), InfoLine(InfoKind.TIME, "Today, 1m 31s total"))
-        assertEquals(lines, homeInfo(lines, signedIn = true))
-        assertEquals(listOf(InfoLine(InfoKind.TIME, "Today, 1m 31s total")), homeInfo(lines, signedIn = false))
-    }
-
-    // Home's captions (Continue, the pinned games) keep only the TIME segment, in place, whatever else there is.
-    @Test fun captionsKeepOnlyTheTime() {
-        val time = InfoLine(InfoKind.TIME, "Yesterday, 1h 12m total")
-        val lines = listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 35"), InfoLine(InfoKind.NEXT, "Next: That Was Easy"), time)
-        assertEquals(listOf(time), timeOnly(lines))
-        assertEquals(emptyList(), timeOnly(listOf(InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35"))))   // no time: no caption line
-        assertEquals(emptyList(), timeOnly(emptyList()))
     }
 
     // Pick a game's NX mark: the drawn mark (not its 108 viewBox) is 60% of the card's height.

@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.ui.HomeStrip
 import com.nxredux.mobile.ui.HomeStats
 import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MainRow
@@ -137,23 +136,6 @@ private fun ListHomePicture(games: List<MainRow>, at: () -> Int, portrait: Boole
             // role: the picture's fades into the ground, at the top and bottom
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to ground, 0.18f to ground.copy(alpha = 0f), 0.7f to ground.copy(alpha = 0f), 1f to ground)))
         }
-    }
-}
-
-/**
- * List and Minimal Home's [strip] in the stats [header], over their body on the page [inset], short of the top icons
- * MainMenuScreen draws at its right ([iconsWidth]); still while the page slides between tabs ([pageFixed]).
- */
-@Composable
-internal fun HomeStripOverlay(strip: HomeStrip?, header: HomeStatsHeader?, frame: HomeFrame, inset: PageInset, iconsWidth: Float = HOME_HEADER_ICONS_ROOM) {
-    if (header == null || strip == null) return
-    // The layer spans the body: the strip's lines are offset down from the box's top, and one a line tall would cut
-    // the second (Most played).
-    BoxWithConstraints(Modifier.fillMaxSize().pageFixed()) {
-        HomeStripLines(
-            strip, header.lines, inset.start.value, header.stripTop,
-            width = (maxWidth - inset.start - inset.end).value - iconsWidth, lh = homeStripLineH(frame), pitch = homeStripPitch(frame),
-        )
     }
 }
 

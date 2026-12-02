@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,20 +42,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.nxredux.mobile.ui.HomeStrip
-import com.nxredux.mobile.ui.HomeStripMost
 import com.nxredux.mobile.ui.abstractAccentArtUrl
-import com.nxredux.mobile.ui.homeStripLines
 import org.jetbrains.compose.resources.painterResource
 
-internal const val PICK_A_GAME = "Pick a game"
 private const val NOTHING_PLAYED = "Nothing played yet"
-private const val THIS_MONTH = "This month"
-private const val MOST_PLAYED = "Most played"
-
-/** The room the header's strip leaves at its right for the Recent and Search icons (two 44 dp targets). */
-internal const val HOME_HEADER_ICONS_ROOM = 88f
-
+internal const val PICK_A_GAME = "Pick a game"
 /**
  * Whether the Grid Home lays out as the portrait type: a portrait screen, or a pad skin's near-square glass (the folded
  * Fold upright), too narrow for the pinned games beside Continue: Continue across the page, the pins under it.
@@ -90,44 +79,7 @@ internal fun BoxWithConstraintsScope.homeFrameHere(squareIsPortrait: Boolean = f
 }
 
 /**
- * Home's stats header on [f]: its [room] from the strip's data alone, so no setting moves what is under it, and
- * whether its lines are [drawn]: a strip to draw, Home stats on, and Page title on (it hides what the title row shows).
- */
-internal data class HomeHeader(val room: HomeStatsHeader, val drawn: Boolean)
-
-/** [HomeHeader] for [strip] on [f] under [chrome]: every Home layout's header and strip go by it. */
-internal fun homeHeaderFor(f: HomeFrame, strip: HomeStrip?, chrome: LauncherChrome): HomeHeader {
-    val lines = homeStripLines(strip)
-    return HomeHeader(homeStatsHeader(f.copy(titleHidden = true), lines)!!, drawn = lines > 0 && chrome.homeStats && chrome.listTitle)
-}
-
-/**
- * The stats strip, gutter to gutter ([width]), [top] dp down Home's stats header ([HomeStatsHeader.stripTop]).
- * [HOME_STRIP_TYPE] text on [lh] dp line boxes ([homeStripLineH]), [pitch] dp from box top to box top
- * ([homeStripPitch]). The labels are grey, the values in the ink, the dot grey at 55%. [lines] 1 with a Most played
- * runs both parts on as one line, the dot padded 11 dp between. Each line starts at the left gutter.
- * Only Most played's title gives way: its `weight(1f, fill = false)` takes what is left after the fixed parts, so a
- * long line still fills the width and ellipsizes the title.
- */
-@Composable
-internal fun HomeStripLines(strip: HomeStrip, lines: Int, gutter: Float, top: Float, width: Float, lh: Float, pitch: Float) {
-    val most = strip.most
-    val across = Arrangement.Start
-    val line = Modifier.fillMaxWidth().height(lh.dp)
-    Box(Modifier.offset(gutter.dp, top.dp).width(width.coerceAtLeast(0f).dp)) {
-        if (lines == 1 && most != null) {
-            Row(line, across, Alignment.CenterVertically) {
-                StripMonth(strip); StripDot(11f); StripMost(most)
-            }
-        } else {
-            Row(line, across, Alignment.CenterVertically) { StripMonth(strip) }
-            if (most != null && lines >= 2) Row(line.offset(y = pitch.dp), across, Alignment.CenterVertically) { StripMost(most) }
-        }
-    }
-}
-
-/**
- * A main menu Grid's title in Home's stats header ([HomeStripLines]' places and type): the selected console's or
+ * A main menu Grid's title in its header ([homeStatsHeader]'s places, the strip's type): the selected console's or
  * collection's [name] on the first line, its game [count] on the second as Home's "5 achievements" (the number bright,
  * the word grey), or the [label] standing in its place, grey; the count's line empty while unknown.
  */
@@ -142,36 +94,6 @@ internal fun GridTitleLines(name: String, count: Int?, label: String?, gutter: F
             StripText("$count", colors.listText); StripText(gamesWord(count), colors.hint)
         }
     }
-}
-
-/** One piece of strip text, one line, never wrapping. */
-@Composable
-private fun StripText(text: String, color: Color, modifier: Modifier = Modifier) =
-    nxTextScale().let { k -> HomeText(text, color, HOME_STRIP_TYPE.sp * k, HOME_STRIP_TYPE.lineH, maxLines = 1, modifier = modifier) }   // Appearance → Text size
-
-@Composable
-private fun StripDot(pad: Float) =
-    StripText("·", LocalNxColors.current.hint.copy(alpha = 0.55f), Modifier.padding(horizontal = pad.dp))   // role: the strip's separator dot, the grey softened
-
-/** "This month ‹played› · ‹n› achievements" (signed out: the played time alone). */
-@Composable
-private fun RowScope.StripMonth(strip: HomeStrip) {
-    val colors = LocalNxColors.current
-    StripText(THIS_MONTH, colors.hint)
-    Spacer(Modifier.width(6.dp))
-    StripText(strip.played, if (strip.playedDim) colors.hint else colors.listText)
-    val ach = strip.achievements ?: return
-    StripDot(3.4f)
-    StripText(ach, colors.listText); StripText(" achievements", colors.hint)
-}
-
-/** "Most played ‹title› ‹time›": the title alone ellipsizes. */
-@Composable
-private fun RowScope.StripMost(m: HomeStripMost) {
-    val colors = LocalNxColors.current
-    StripText(MOST_PLAYED, colors.hint)
-    StripText(m.title, colors.listText, Modifier.padding(start = 5.dp, end = 6.dp).weight(1f, fill = false))
-    m.time?.let { StripText(it, colors.hint) }
 }
 
 /**
@@ -274,3 +196,7 @@ private fun HomeText(
         ),
     )
 }
+
+@Composable
+private fun StripText(text: String, color: Color, modifier: Modifier = Modifier) =
+    nxTextScale().let { k -> HomeText(text, color, HOME_STRIP_TYPE.sp * k, HOME_STRIP_TYPE.lineH, maxLines = 1, modifier = modifier) }   // Appearance → Text size

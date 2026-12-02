@@ -152,14 +152,3 @@ internal fun shelfBands(rows: List<MainRow>): List<Pair<HomeShelf, Int>> {
 /** The pinned tools' rows in [pins] order (their [pinKey]s), skipping any this platform does not have (not in [available], the Tools tab's rows) and any uninstalled app. */
 internal fun pinnedToolRows(pins: List<String>, available: List<ToolRow>): List<ToolRow> =
     pins.mapNotNull { k -> available.firstOrNull { it.pinKey == k } }
-
-/**
- * A shelf game's badge on its picture: its own [MainRow.Shelf.tag] (Most played: its play time), else New's and Not
- * started's reason; Pick up again has none.
- */
-internal fun homeShelfBadge(row: MainRow.Shelf): String? =
-    row.tag ?: row.shelf.label.takeIf { row.shelf == HomeShelf.NEW || row.shelf == HomeShelf.NOT_STARTED }
-
-/** A shelf whose games always show their name and console under the picture (they are not the games you just played). */
-internal fun homeShelfCaptioned(shelf: HomeShelf): Boolean =
-    shelf == HomeShelf.NEW || shelf == HomeShelf.NOT_STARTED || shelf == HomeShelf.MOST_PLAYED
