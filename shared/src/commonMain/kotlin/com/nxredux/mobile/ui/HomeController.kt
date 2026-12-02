@@ -100,6 +100,8 @@ internal interface HomeHost {
     fun homeCards(): Boolean = true
     /** The library's games and consoles, for All games and Welcome. */
     fun libraryCounts(): Pair<Int, Int> = 0 to 0
+    /** The four games added last to the library, newest first: All games' mosaic. */
+    fun newestGames(): List<Listed> = emptyList()
     /** [row] opened from the Pinned tools sheet. */
     fun openPinnedTool(row: ToolRow) {}
 }
@@ -161,13 +163,13 @@ internal class HomeController(
      * The Home tab's rows for [built] in Home's layout. The Calm grid: its unit grid, then the tools strip with as many
      * places as the frame's grid has columns ([homeToolsFit]); the stats cards follow Layouts → Home stats.
      */
-    fun homeRows(built: Home): List<MainRow> = when (val style = host.homeStyle()) {
-        MenuStyle.GRID, MenuStyle.MINIMAL, MenuStyle.LIST -> {
-            val u = homeUnits(homeFrameNow())
-            val tv = u.face == HomeFace.TV
-            homeRows(built, style, if (tv) homeDockFit(u, chips = host.homeCards()) else homeToolsFit(u), host.homeCards(), tv)
-        }
-        else -> homeTabRows(built, style)
+    fun homeRows(built: Home): List<MainRow> {
+        val style = host.homeStyle()
+        val u = homeUnits(homeFrameNow())
+        val tv = u.face == HomeFace.TV
+        // The Carousel keeps its cards in the row on a tablet too: its strip has the tools alone.
+        val chips = host.homeCards() && style != MenuStyle.CAROUSEL && style != MenuStyle.BACKDROP
+        return homeRows(built, style, if (tv) homeDockFit(u, chips) else homeToolsFit(u), host.homeCards(), tv)
     }
 
     /** [built] is the Home tab now: its view shows once the screen shows its rows ([publishHomeView]). */
@@ -176,6 +178,7 @@ internal class HomeController(
         val view = homeView(built, rows).copy(
             frame = homeFrame, stats = homeStats, top = homeStats.top?.let { host.resolveOne(it.romPath) },
             libraryGames = games, libraryConsoles = consoles,
+            newest = if (host.homeStyle() == MenuStyle.CAROUSEL) host.newestGames() else emptyList(),
         )
         // When the first real frame produces rows equal to the stand-in build's, MutableStateFlow keeps the stand-in
         // screen instance; replacing the stand-in entry under its rows reference keeps snapshot restores matched.
@@ -286,25 +289,24 @@ internal class HomeController(
 
     /**
      * The row to keep when Home [from] is rebuilt as [to] ([AppState]'s keptIndex on Home): a shelf game follows itself,
-     * or its pin when it was just pinned ([homeFind]). List and Minimal keep the index; Carousel and the Calm grid stay
-     * on Continue (or Pick a game), else on the same row, else the index within the rows.
+     * or its pin when it was just pinned ([homeFind]); a tool itself, or +N where it went behind it; Continue (or Pick a
+     * game) stays on Continue; any other row still there, itself. A row gone keeps its index within its own part, the
+     * games or the strip, so a card unpinned last never hands the selection to the strip.
      */
     fun keptIndex(from: Screen.Systems, to: Screen.Systems): Int {
-        val prev = from.rows.getOrNull(selection.value.index)
+        val at = selection.value.index
+        val prev = from.rows.getOrNull(at)
         (prev as? MainRow.Shelf)?.let { homeFind(it, to.rows) }?.let { return it }
-        // A tool that moved behind +N (or back out of it) follows itself there.
         if (prev is MainRow.PinnedTool || prev is MainRow.MoreTools) homeToolIn(prev, to.rows)?.let { return it }
-        when (host.homeStyle()) {
-            MenuStyle.LIST, MenuStyle.MINIMAL -> return selection.value.index
-            MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
-                // When Continue changes game or Pick a game is replaced after scan, stay anchored on Continue / Pick a game.
-                if (prev is MainRow.Continue || prev == MainRow.PickAGame) return homeInitialIndex(to.rows)
-                return selection.value.index.coerceIn(0, (to.rows.size - 1).coerceAtLeast(0))
-            }
-            MenuStyle.GRID -> Unit
-        }
         if (prev is MainRow.Continue || prev == MainRow.PickAGame) return homeInitialIndex(to.rows)
-        return homeFind(prev, to.rows) ?: selection.value.index.coerceIn(0, (to.rows.size - 1).coerceAtLeast(0))
+        homeFind(prev, to.rows)?.let { return it }
+        val tv = homeUnits(homeFrameNow()).face == HomeFace.TV && host.homeStyle() != MenuStyle.CAROUSEL && host.homeStyle() != MenuStyle.BACKDROP
+        val end = homeGridEnd(to.rows, tv)
+        val wasGame = at < homeGridEnd(from.rows, tv)
+        return when {
+            wasGame || end >= to.rows.size -> at.coerceIn(0, (end - 1).coerceAtLeast(0))
+            else -> at.coerceIn(end, to.rows.lastIndex)
+        }
     }
 
     /**
@@ -419,9 +421,18 @@ internal class HomeController(
         return true
     }
 
+    /** The Carousel card the strip was entered from: UP or DOWN in the strip goes back to it. */
+    private var carouselBack = 0
+
+    /** The d-pad on Carousel Home ([homeCarouselStep]): the row, then the strip under it; a held key never switches tab. */
     private fun homeCarouselMove(s: Screen.Systems, button: NxButton, repeat: Boolean): Boolean {
+        _homeHeld.value = repeat
         val sel = selection.value
-        when (val m = homeCarouselStep(sel.index, s.rows.size, button)) {
+        val cards = homeGridEnd(s.rows, tv = false)
+        val strip = cards until s.rows.size
+        if (sel.index < cards) carouselBack = sel.index
+        if (repeat && (button == NxButton.UP || button == NxButton.DOWN)) return true   // a held key never crosses to or from the strip
+        when (val m = homeCarouselStep(sel.index, cards, button, strip, carouselBack)) {
             is HomeCarouselMove.To -> if (m.index != sel.index) { selection.value = sel.copy(index = m.index); noteHomeFocus(m.index, s.rows); host.refreshResume() }
             is HomeCarouselMove.SwitchTab -> if (!repeat) host.switchTab(m.step)
             HomeCarouselMove.Stay -> Unit

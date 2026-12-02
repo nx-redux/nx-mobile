@@ -11,8 +11,30 @@ class HomeCarouselNavTest {
         assertEquals(HomeCarouselMove.SwitchTab(-1), homeCarouselStep(0, 3, NxButton.LEFT))
         assertEquals(HomeCarouselMove.SwitchTab(1), homeCarouselStep(2, 3, NxButton.RIGHT))
     }
-    @Test fun up_and_down_stay() {
+    // No tools: UP and DOWN have nowhere to go.
+    @Test fun noStripUpStays() {
         assertEquals(HomeCarouselMove.Stay, homeCarouselStep(1, 3, NxButton.UP))
         assertEquals(HomeCarouselMove.Stay, homeCarouselStep(1, 3, NxButton.DOWN))
+    }
+    // The strip is 3..7 (five squares, centred under the card): UP or DOWN reaches its middle one.
+    @Test fun upGoesToStripCentreSlot() {
+        assertEquals(HomeCarouselMove.To(5), homeCarouselStep(1, 3, NxButton.UP, strip = 3..7))
+        assertEquals(HomeCarouselMove.To(5), homeCarouselStep(1, 3, NxButton.DOWN, strip = 3..7))
+        assertEquals(HomeCarouselMove.To(4), homeCarouselStep(1, 3, NxButton.UP, strip = 3..6))   // even: the left of the two
+    }
+    // In the strip: LEFT / RIGHT walk it and switch tab past its ends; UP or DOWN return to the card it was left from.
+    @Test fun downFromStripReturnsToCard() {
+        assertEquals(HomeCarouselMove.To(2), homeCarouselStep(5, 3, NxButton.DOWN, strip = 3..7, back = 2))
+        assertEquals(HomeCarouselMove.To(2), homeCarouselStep(5, 3, NxButton.UP, strip = 3..7, back = 2))
+        assertEquals(HomeCarouselMove.To(6), homeCarouselStep(5, 3, NxButton.RIGHT, strip = 3..7, back = 2))
+        assertEquals(HomeCarouselMove.SwitchTab(1), homeCarouselStep(7, 3, NxButton.RIGHT, strip = 3..7, back = 2))
+        assertEquals(HomeCarouselMove.SwitchTab(-1), homeCarouselStep(3, 3, NxButton.LEFT, strip = 3..7, back = 2))
+    }
+    // The selected card: 212 dp, 300 on a tablet, less on a short screen; its neighbours 76% of it.
+    @Test fun cardSizes() {
+        assertEquals(212f, homeCarouselCard(roomH = 300f, tv = false))
+        assertEquals(300f, homeCarouselCard(roomH = 500f, tv = true))
+        assertEquals(184f, homeCarouselCard(roomH = 200f, tv = false))
+        assertEquals(0.76f, HOME_CAROUSEL_SIDE)
     }
 }

@@ -160,4 +160,25 @@ class HomeControllerTest {
         assertEquals(true, c.homeMove(NxButton.UP, repeat = false)); assertEquals(2, sel.value.index)
         c.homeMove(NxButton.DOWN, repeat = false); assertEquals(0, sel.value.index)
     }
+
+    // Carousel: UP from a card reaches the strip's middle square; DOWN goes back to the card it left.
+    @Test fun carouselUpGoesToStripAndBack() {
+        val rows = listOf(MainRow.AllGames, MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.AddTool)
+        val (c, sel) = controller(Host(MenuStyle.CAROUSEL), rows, sel = 2)
+        c.homeMove(NxButton.UP, repeat = true); assertEquals(2, sel.value.index)   // held: never crosses
+        c.homeMove(NxButton.UP, repeat = false); assertEquals(4, sel.value.index)
+        c.homeMove(NxButton.DOWN, repeat = true); assertEquals(4, sel.value.index)
+        c.homeMove(NxButton.DOWN, repeat = false); assertEquals(2, sel.value.index)
+    }
+
+    // The last card unpinned: the selection stays among the cards (the one before it), never jumping into the strip.
+    @Test fun removedLastCardStaysInTheRow() {
+        for (style in listOf(MenuStyle.GRID, MenuStyle.CAROUSEL)) {
+            val cont = MainRow.Continue(g1, ResumeInfo.NONE)
+            val from = listOf(cont, MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.AddTool)
+            val to = listOf(cont, MainRow.PinnedTool(t1), MainRow.AddTool)
+            val (c, _) = controller(Host(style), from, sel = 1)
+            assertEquals(0, c.keptIndex(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, from))), Screen.Systems(listOf(MenuTab(MenuCategory.HOME, to)))), "$style")
+        }
+    }
 }

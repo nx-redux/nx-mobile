@@ -583,6 +583,7 @@ class AppState(
             override fun libraryCounts(): Pair<Int, Int> =
                 allGames().size to systemsCache.filter { !it.unassigned }.distinctBy { it.displayName }.size
             override fun openPinnedTool(row: ToolRow) { rememberMenuSelection(); openTool(row) }
+            override fun newestGames(): List<Listed> = newestOf(allGames())
         },
     )
     /** The Pinned tools sheet's selected tool while it is open over Home ([HomeController.toolsSheet]). */
@@ -2735,6 +2736,18 @@ class AppState(
     }
 
     private class AllGamesCache(val systems: List<SystemFolder>, val android: SystemFolder?, val entries: List<Listed>)
+
+    private var newestFor: List<Listed>? = null
+    private var newestKept: List<Listed> = emptyList()
+
+    /** The four of [games] first seen last (games never seen: last), kept while [games] is the same list. */
+    private fun newestOf(games: List<Listed>): List<Listed> {
+        if (games !== newestFor) {
+            newestKept = games.filter { !it.system.android }.sortedByDescending { it.game.firstSeen ?: Long.MIN_VALUE }.take(4)
+            newestFor = games
+        }
+        return newestKept
+    }
     private var allGamesOf: AllGamesCache? = null
 
     private fun showList(source: ListSource, entries: List<Listed>, select: Int = 0) {

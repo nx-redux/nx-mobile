@@ -16,7 +16,6 @@ import com.nxredux.mobile.ui.PictureKind.CONTROLLER
 import com.nxredux.mobile.ui.PictureKind.TILE_ART
 import com.nxredux.mobile.ui.nx.homePictures
 import com.nxredux.mobile.ui.nx.HomeShelf
-import com.nxredux.mobile.ui.nx.homeCarouselTiles
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -92,6 +91,11 @@ class PicturesDrawnTest {
             return (back + tiles).toSet()
         }
         val tabRows = rows.getValue(category)
+        if (category == MenuCategory.HOME && (style == MenuStyle.GRID || style == MenuStyle.CAROUSEL || style == MenuStyle.BACKDROP)) {
+            // The Calm grid's and the Carousel's game tiles and cards ([homePictures]), the strip's app icons.
+            val art = tabRows.mapNotNull { r -> TILE_ART.takeIf { homePictures(r, portrait = false).urls.isNotEmpty() } }
+            return (art + tabRows.mapNotNull { r -> APP_ICON.takeIf { (r as? MainRow.PinnedTool)?.row?.appId != null } }).toSet()
+        }
         if (category == MenuCategory.HOME && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL)) {
             // List and Minimal Home: the strip's app icons; List Home the selected game's picture too ([HomeListScreen]).
             val pictures = if (style == MenuStyle.LIST) tabRows.flatMap { r -> setOfNotNull(BACKGROUND.takeIf { homePictures(r, portrait = false).urls.isNotEmpty() }) } else emptyList()
@@ -100,9 +104,8 @@ class PicturesDrawnTest {
         if (category == MenuCategory.APPS) return tabRows.flatMap { r -> setOfNotNull(APP_ICON.takeIf { (r as? MainRow.Tool)?.row?.appId != null }) }.toSet()
         val back = tabRows.flatMap { backgroundKinds(menuBackground(style, category, it, consoleArt), listArt) }
         val tiles = when (style) {
-            MenuStyle.GRID -> if (category == MenuCategory.HOME) homeCarouselTiles(tabRows, 0x336699) else gridTiles(tabRows)
-            MenuStyle.CAROUSEL, MenuStyle.BACKDROP ->
-                if (category == MenuCategory.HOME) homeCarouselTiles(tabRows, 0x336699) else gridTiles(tabRows, controllerArt = consoleArt == ConsoleArt.CONTROLLER)
+            MenuStyle.GRID -> gridTiles(tabRows)
+            MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> gridTiles(tabRows, controllerArt = consoleArt == ConsoleArt.CONTROLLER)
             MenuStyle.LIST, MenuStyle.MINIMAL -> emptyList()
         }.flatMap(::tileKinds)
         return (back + tiles).toSet()

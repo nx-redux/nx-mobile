@@ -198,9 +198,9 @@ fun MainMenuScreen(
                         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
                             val carousel = @Composable { m: Modifier ->
                                 HomeCarouselScreen(
-                                    rows, selection, homeView.strip, captionInfo = rowInfo, onSelect = onSelect, onOpen = onOpen,
-                                    onLongPress = onLongPress, onLayout = onHomeLayout, modifier = m, layoutKey = layoutKey,
-                                    known = homeView.frame != null, tabMenu = tabMenu, iconsWidth = iconsWidth,
+                                    rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen,
+                                    onLongPress = onLongPress, onLayout = onHomeLayout, gameInfo = homeGameInfo, signedIn = raSignedIn,
+                                    modifier = m, layoutKey = layoutKey, tabMenu = tabMenu, stored = homeStored, now = homeNow,
                                 )
                             }
                             // No hint bar on the main pages and no room kept for one: the body runs down to the tab row.

@@ -163,12 +163,13 @@ internal fun HomeGridScreen(
 /**
  * The tablet's details area at the top left, on black: the badge and the kind's word, the 40 sp name, the console ·
  * genre · year · publisher line and three big stats. This month selected: the month's day grid large in the accent at
- * the right.
+ * the right. [centred]: the Carousel's, over its centred card (no day grid: the card shows it).
  */
 @Composable
-private fun HomeTvDetails(
+internal fun HomeTvDetails(
     rows: List<MainRow>, selection: () -> Int, stats: HomeStats, view: HomeView, gameInfo: (MainRow) -> GameInfo?,
     stored: (MainRow) -> StoredGameInfo?, signedIn: Boolean, now: () -> Long, u: HomeUnits, monthCells: List<HomeMonthCell>,
+    centred: Boolean = false,
 ) {
     val row = rows.getOrNull(selection()) ?: return
     val kind = homeKindOf(row) ?: return
@@ -178,7 +179,10 @@ private fun HomeTvDetails(
     val game = row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf
     val line = if (game) homeTvLine(facts.console, stored(row)) else listOfNotNull(facts.console, facts.time).plus(facts.extra).joinToString(" · ")
     Box(Modifier.fillMaxWidth().height(HOME_TV_GRID_TOP.dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp, top = 24.dp)) {
-        Column(Modifier.padding(end = 140.dp)) {
+        Column(
+            if (centred) Modifier.align(Alignment.TopCenter).padding(horizontal = 140.dp) else Modifier.padding(end = 140.dp),
+            horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 HomeKindBadge(kind, toolKind = (row as? MainRow.PinnedTool)?.row?.kind)
                 Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
@@ -197,13 +201,13 @@ private fun HomeTvDetails(
                 }
             }
         }
-        if (row == MainRow.MonthCard) HomeMonthGrid(monthCells, lit = true, cell = 22.dp, gap = 5.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp).size((7 * 22 + 6 * 5).dp, (5 * 22 + 4 * 5).dp))
+        if (row == MainRow.MonthCard && !centred) HomeMonthGrid(monthCells, lit = true, cell = 22.dp, gap = 5.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp).size((7 * 22 + 6 * 5).dp, (5 * 22 + 4 * 5).dp))
     }
 }
 
 /** The top block for the selected row, centred on the icons' line, short of the icons at the right. */
 @Composable
-private fun HomeTopDetails(
+internal fun HomeTopDetails(
     rows: List<MainRow>, selection: () -> Int, stats: HomeStats, view: HomeView, gameInfo: (MainRow) -> GameInfo?,
     signedIn: Boolean, u: HomeUnits, portrait: Boolean,
 ) {

@@ -5005,29 +5005,29 @@ class AppStateTest {
 
     private fun AppState.category() = assertIs<Screen.Systems>(screen.value).category
 
-    @Test fun carousel_home_held_keys_never_switch_tabs_and_up_from_the_row_stays() = runTest {
+    // A held key never switches tab nor crosses to the strip; a fresh UP reaches it.
+    @Test fun carousel_home_held_keys_never_switch_tabs_and_a_fresh_up_reaches_the_strip() = runTest {
         val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.CAROUSEL) })
         state.onButton(NxButton.LEFT, repeat = true); assertEquals(MenuCategory.HOME, state.category())
         val at = state.selection.value.index
         state.onButton(NxButton.UP, repeat = true); assertEquals(at, state.selection.value.index)
-        state.onButton(NxButton.UP); assertEquals(at, state.selection.value.index)   // a fresh press too
+        state.onButton(NxButton.UP)
+        assertTrue(homeStripRow(state.homeFocus()), "focus: ${state.homeFocus()}")
         assertEquals(MenuCategory.HOME, state.category())
     }
 
-    @Test fun carousel_home_starts_on_continue_and_left_reaches_pinned_tools() = runTest {
+    // Carousel Home opens on Continue; LEFT reaches the stats card left of it; the tools are in the strip, DOWN reaches it.
+    @Test fun carousel_home_starts_on_continue_and_left_reaches_the_stats_card() = runTest {
         val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.CAROUSEL) })
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
+        assertEquals(MainRow.AllGames, rows[0])
         assertEquals(state.toolPins.size, rows.count { it is MainRow.PinnedTool })
         val contIdx = rows.indexOfFirst { it is MainRow.Continue }
-        assertTrue(contIdx > 0, "expected pinned tools left of Continue: $rows")
         assertEquals(contIdx, state.selection.value.index)
         state.onButton(NxButton.LEFT)
-        assertEquals(contIdx - 1, state.selection.value.index)
-        assertIs<MainRow.PinnedTool>(rows[state.selection.value.index])
-        // DOWN stays in the single carousel row.
-        val at = state.selection.value.index
+        assertEquals(MainRow.MonthCard, rows[state.selection.value.index])
         state.onButton(NxButton.DOWN)
-        assertEquals(at, state.selection.value.index)
+        assertTrue(homeStripRow(rows[state.selection.value.index]))
     }
 
     @Test fun list_and_carousel_home_taps_select_then_open_a_pinned_game() = runTest {
@@ -5089,13 +5089,13 @@ class AppStateTest {
         advanceUntilIdle()
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         assertTrue(rows.none { it is MainRow.Shelf }, "$rows")
-        val last = rows.lastIndex
+        val last = homeGridEnd(rows, tv = false) - 1   // the row's last card (the strip follows it)
         assertEquals(mk, assertIs<MainRow.Pin>(rows[last]).entry.game.path)
         state.select(last)
         choose(state, ContextKind.UNPIN); advanceUntilIdle()
         val now = assertIs<Screen.Systems>(state.screen.value).rows
         assertTrue(now.none { it is MainRow.Pin && it.entry.game.path == mk })
-        assertEquals(now.lastIndex, state.selection.value.index)   // the card before it
+        assertEquals(homeGridEnd(now, tv = false) - 1, state.selection.value.index)   // the card before it, not the strip
     }
 
     @Test fun list_and_carousel_home_pinning_a_shelf_game_follows_it_to_its_pin() = runTest {
