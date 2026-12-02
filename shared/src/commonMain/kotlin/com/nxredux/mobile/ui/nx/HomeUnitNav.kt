@@ -1,0 +1,76 @@
+package com.nxredux.mobile.ui.nx
+
+import kotlin.math.abs
+import kotlin.math.max
+
+/**
+ * Home's grid and tools strip for the d-pad: the grid's [cells] (their index is the row's, packed by [homePack]) with
+ * their [centres] (x, dp), and the strip's row indices [strip] with their centres [stripX], in strip order.
+ */
+data class HomeNavShape(val cells: List<HomeCell>, val centres: List<Float>, val strip: List<Int>, val stripX: List<Float>)
+
+/** The shape for grid items [widths] units wide (rows 0 until widths.size) and the [strip]'s rows, on [u]. */
+internal fun homeNavShape(widths: List<Int>, strip: List<Int>, u: HomeUnits): HomeNavShape {
+    val cells = homePack(widths, u.cols)
+    return HomeNavShape(cells, cells.map { u.x(it.col) + u.span(it.units) / 2 }, strip, strip.indices.map { u.x(it) + u.unit / 2 })
+}
+
+/** What a d-pad press does on Home. */
+sealed interface HomeMove {
+    data class To(val index: Int) : HomeMove
+    data class SwitchTab(val step: Int) : HomeMove
+    data object Stay : HomeMove
+}
+
+/**
+ * The d-pad on the Calm grid. LEFT / RIGHT walk a grid row or the strip, and past either end switch tab. UP / DOWN go to
+ * the next grid row's item nearest in x (a tie to the left one). The strip sits under the last row and wraps: UP from
+ * the first row and DOWN from the last reach it, DOWN from it returns to the first row and UP to the last.
+ */
+internal fun homeGridStep(index: Int, shape: HomeNavShape, button: NxButton): HomeMove {
+    val slot = shape.strip.indexOf(index)
+    val cell = shape.cells.firstOrNull { it.index == index }
+    if (slot < 0 && cell == null) return HomeMove.Stay
+    val lastRow = shape.cells.maxOfOrNull { it.row } ?: -1
+    fun inRow(row: Int, x: Float): HomeMove {
+        val best = shape.cells.filter { it.row == row }.minByOrNull { abs(shape.centres[shape.cells.indexOf(it)] - x) } ?: return HomeMove.Stay
+        return HomeMove.To(best.index)
+    }
+    fun inStrip(x: Float): HomeMove =
+        shape.stripX.indices.minByOrNull { abs(shape.stripX[it] - x) }?.let { HomeMove.To(shape.strip[it]) } ?: HomeMove.Stay
+    if (slot >= 0) {
+        val x = shape.stripX[slot]
+        return when (button) {
+            NxButton.LEFT -> if (slot > 0) HomeMove.To(shape.strip[slot - 1]) else HomeMove.SwitchTab(-1)
+            NxButton.RIGHT -> if (slot < shape.strip.lastIndex) HomeMove.To(shape.strip[slot + 1]) else HomeMove.SwitchTab(1)
+            NxButton.UP -> inRow(lastRow, x)
+            NxButton.DOWN -> inRow(0, x)
+            else -> HomeMove.Stay
+        }
+    }
+    val c = cell!!
+    val x = shape.centres[shape.cells.indexOf(c)]
+    val row = shape.cells.filter { it.row == c.row }
+    return when (button) {
+        NxButton.LEFT -> row.lastOrNull { it.col < c.col }?.let { HomeMove.To(it.index) } ?: HomeMove.SwitchTab(-1)
+        NxButton.RIGHT -> row.firstOrNull { it.col > c.col }?.let { HomeMove.To(it.index) } ?: HomeMove.SwitchTab(1)
+        NxButton.UP -> if (c.row > 0) inRow(c.row - 1, x) else inStrip(x)
+        NxButton.DOWN -> if (c.row < lastRow) inRow(c.row + 1, x) else inStrip(x)
+        else -> HomeMove.Stay
+    }
+}
+
+/**
+ * How far the grid is scrolled up with grid [row] selected (null: the strip), in [rows] rows on [u]: the first row rests
+ * at the top; any later one is centred in the visible room (under the top block, above the strip's margin), never past
+ * the last row's end.
+ */
+internal fun homeGridScroll(row: Int?, rows: Int, u: HomeUnits, hasTools: Boolean): Float {
+    if (row == null || row <= 0) return 0f
+    val tile = u.span(2)
+    val pitch = tile + u.gap
+    val bottom = homeViewBottom(u, hasTools)
+    val target = HOME_VIEW_TOP + (bottom - HOME_VIEW_TOP - tile) / 2
+    val end = HOME_GRID_TOP + rows * pitch - u.gap - bottom
+    return (HOME_GRID_TOP + row * pitch - target).coerceIn(0f, max(0f, end))
+}
