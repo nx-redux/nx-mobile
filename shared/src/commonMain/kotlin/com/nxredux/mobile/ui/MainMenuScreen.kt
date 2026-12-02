@@ -46,6 +46,7 @@ import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.LocalFooterMode
 import com.nxredux.mobile.ui.nx.mainMenuBodyChrome
 import com.nxredux.mobile.ui.nx.HomeFrame
+import com.nxredux.mobile.ui.nx.HOME_ICONS_CENTRE
 import com.nxredux.mobile.ui.nx.HomeCarouselScreen
 import com.nxredux.mobile.ui.nx.HomeListScreen
 import com.nxredux.mobile.ui.nx.HomeScreen
@@ -156,7 +157,7 @@ fun MainMenuScreen(
         val iconsWidth = topIcons.size * MENU_TAB_ROW_HEIGHT.value
         val iconBand = topIcons.isNotEmpty() && !(home && style != MenuStyle.LIST)
         if (iconBand && style == MenuStyle.LIST) {
-            Box(Modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT + NX_TOP_BAND_REACH).pageFixed().nxTopBandFade(LocalNxColors.current.background))
+            Box(Modifier.fillMaxWidth().height(MENU_ICONS_TOP + MENU_ICONS_ROW + NX_TOP_BAND_REACH).pageFixed().nxTopBandFade(LocalNxColors.current.background))
         }
         // List Home's art fades out into the tab row: from clear [NX_TOP_BAND_REACH] above the row's top to the ground at
         // its middle, on a smoothstep (no edge at either end), the ground under the words. Behind the rows, as the top
@@ -250,7 +251,8 @@ fun MainMenuScreen(
                                 // ([GridTitleLines], [gridTabTitleShown]), Tools nothing; every tab's tiles start under
                                 // it, as Home's page does, whatever it shows.
                                 val whole = homeFrameHere(squareIsPortrait = true)   // Home's own frame, so the header lines up
-                                val header = whole?.let { homeStatsHeader(it, GRID_TITLE_LINES) }
+                                // At least twice the icons' centre tall, so the title's two lines centre on the icons.
+                                val header = whole?.let { homeStatsHeader(it, GRID_TITLE_LINES, minHeight = 2 * HOME_ICONS_CENTRE) }
                                 if (whole != null && header != null && gridTabTitleShown(chrome, dual)) {
                                     val inset = nxPageInset()
                                     val titleWidth = (maxWidth - inset.start - inset.end).value - iconsWidth
@@ -344,7 +346,7 @@ fun MainMenuScreen(
             topIcons,
             Modifier.align(Alignment.TopEnd)
                 .pageFixed()   // still while the page slides between tabs, as the tab row is
-                .height(MENU_TAB_ROW_HEIGHT).padding(end = nxPageInset().end - TOP_ICON_INSET),
+                .padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = nxPageInset().end - TOP_ICON_INSET),
         )
         // Touch only: without a touchscreen the context menu's top-screen actions do it.
         onTopScreen?.takeIf { LocalHasTouchscreen.current }?.let {
@@ -433,7 +435,11 @@ private val NoCaptionInfo: () -> List<InfoLine> = { emptyList() }
  * The room a main menu page keeps clear at its top for its icons (Recent, Search, …) where they sit there
  * ([topIcons]), so its first row is never under them; none without them.
  */
-internal fun mainMenuIconsRoom(topIcons: Boolean): Dp = if (topIcons) MENU_TAB_ROW_HEIGHT else 0.dp
+internal fun mainMenuIconsRoom(topIcons: Boolean): Dp = if (topIcons) MENU_ICONS_TOP + MENU_ICONS_ROW else 0.dp
+
+/** The main menu's top icons sit in a [MENU_ICONS_ROW] row this far below the page's top: their centre 38 dp down on every tab and device. */
+internal val MENU_ICONS_TOP = 10.dp
+internal val MENU_ICONS_ROW = 56.dp
 
 /**
  * Whether a main menu Grid's header shows the selected console's or collection's name and count: Page title on (it

@@ -104,12 +104,15 @@ private val HOME_TITLE_ROOM = MENU_TAB_ROW_HEIGHT.value
  */
 internal data class HomeStatsHeader(val height: Float, val lines: Int, val stripTop: Float, val body: HomeFrame)
 
-/** [HomeStatsHeader] for Home's frame [f] and the strip's [stripLines] (0: none); null with a tab row at the top. */
-internal fun homeStatsHeader(f: HomeFrame, stripLines: Int): HomeStatsHeader? {
+/**
+ * [HomeStatsHeader] for Home's frame [f] and the strip's [stripLines] (0: none), at least [minHeight] tall; null with a
+ * tab row at the top.
+ */
+internal fun homeStatsHeader(f: HomeFrame, stripLines: Int, minHeight: Float = MENU_TAB_ROW_HEIGHT.value): HomeStatsHeader? {
     if (!f.titleHidden) return null
     val lines = homeStripLinesShown(f, stripLines)
     val block = if (lines == 0) 0f else (lines - 1) * homeStripPitch(f) + homeStripLineH(f)
-    val height = max(MENU_TAB_ROW_HEIGHT.value, block + 2 * HOME_GRID_HEADER_PAD)
+    val height = max(minHeight, block + 2 * HOME_GRID_HEADER_PAD)
     return HomeStatsHeader(height, lines, (height - block) / 2, f.copy(h = f.h - height, titleHidden = false, statsHidden = true))
 }
 

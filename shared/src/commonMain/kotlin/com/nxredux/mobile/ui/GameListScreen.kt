@@ -304,6 +304,9 @@ internal fun GameListFrame(
     // The hint bar as the main menu's tab row, in its place: on the page inset both sides ([LocalNxHintBarStart]), as the
     // title and the names, and the tab row's height ([LocalNxHintBarHeight]), its hints where the tab words sit.
     val inset = nxPageInset()
+    val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = nxTextScale())
+    // The body's place and what fills the title's room ([gameListBody]): the settings change only the latter.
+    val place = gameListBody(style, frame, tabbed, chrome)
     CompositionLocalProvider(LocalCaptionTap provides captionTap, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT) {
         Box(modifier.fillMaxSize().onGloballyPositioned { pageBox[0] = it }) {
             // The main menu's top band behind the title, so the rows line up with the tabs' and the grey name reads over art.
@@ -320,9 +323,6 @@ internal fun GameListFrame(
                     titleText[0] = it
                     if (minimalPage?.live?.value == true) morphPlace(it).let { (at, s) -> minimalPage.morph.title = MorphText(title, at, it.size.width.toFloat(), s, titleStyle) }
                 }.graphicsLayer { alpha = if (flown.value < 1f) 0f else 1f }
-                val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = nxTextScale())
-                // The body's place and what fills the title's room ([gameListBody]): the settings change only the latter.
-                val place = gameListBody(style, frame, tabbed, chrome)
                 // A List's rows: where every List's are ([titledListTop]), whatever the title and its header show.
                 val listTop = titledListTop(frame)
                 when (place.title) {
@@ -336,7 +336,7 @@ internal fun GameListFrame(
                         }
                         GameListHeader(
                             frame, facts, line, titleOf, placeOf, titleIcons, fixed, inset.start, inset.end,
-                            { t, st -> titleModifier(t, st) }, { flown.value >= 1f },
+                            { t, st -> titleModifier(t, st) }, { flown.value >= 1f }, menuIcons = tabbed,
                         )
                     }
                     GameListTitle.TITLE -> {
@@ -345,7 +345,7 @@ internal fun GameListFrame(
                             title, modifier = fixed, overArt = style == MenuStyle.BACKDROP, textStart = textStart,
                             textModifier = titleModifier(title, titleStyle),
                             place = { TitlePlace(placeOf, titleStyle) { flown.value >= 1f } },
-                            trailing = { NxTopIcons(titleIcons.value) },
+                            trailing = if (tabbed) null else ({ NxTopIcons(titleIcons.value) }),
                         ) } }
                     }
                     // Page title off: the title's room stays, empty but for the page's icons where they show. A
@@ -465,9 +465,10 @@ internal fun GameListFrame(
             }
             // Page title Off, the icons the title row would hold sit at the page's top right over the body
             // (the title room above the list is [MENU_TAB_ROW_HEIGHT] tall), ending on the page inset like the title row's.
-            if (iconsUp) TitleIcons(
+            // The Games tab keeps them where every main menu tab has them ([MENU_ICONS_TOP]), so they never jump between tabs.
+            if (iconsUp || tabbed && place.title == GameListTitle.TITLE) TitleIcons(
                 titleIcons,
-                Modifier.align(Alignment.TopEnd).then(fixed).height(MENU_TAB_ROW_HEIGHT)
+                Modifier.align(Alignment.TopEnd).then(fixed).then(if (tabbed) Modifier.padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW) else Modifier.height(MENU_TAB_ROW_HEIGHT))
                     .padding(end = inset.end - TOP_ICON_INSET),
             )
             emptyText?.let {
@@ -525,7 +526,7 @@ internal fun gameListTitleIcons(
 private fun GameListHeader(
     frame: HomeFrame, facts: State<List<InfoLine>>, line: Boolean, titleOf: () -> String, placeOf: () -> String?,
     titleIcons: State<List<TopIconAction>>, fixed: Modifier, start: Dp, end: Dp,
-    titleModifier: (String, TextStyle) -> Modifier, landed: () -> Boolean,
+    titleModifier: (String, TextStyle) -> Modifier, landed: () -> Boolean, menuIcons: Boolean = false,
 ) {
     val k = frame.stripScale
     val lh = homeStripLineH(frame)
@@ -552,7 +553,8 @@ private fun GameListHeader(
             } }
             GameListHeaderLine(facts, size, lh, pitch)
         }
-        NxTopIcons(icons, Modifier.align(Alignment.TopEnd).height(MENU_TAB_ROW_HEIGHT).padding(end = end - TOP_ICON_INSET))
+        val iconsRow = if (menuIcons) Modifier.padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW) else Modifier.height(MENU_TAB_ROW_HEIGHT)
+        NxTopIcons(icons, Modifier.align(Alignment.TopEnd).then(iconsRow).padding(end = end - TOP_ICON_INSET))
     }
 }
 
