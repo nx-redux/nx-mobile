@@ -338,7 +338,7 @@ internal class SaveSession(
             }
             if (!ok) host.toast("Resume failed")
         } finally {
-            if (BuildConfig.DEBUG) {
+            if (BuildConfig.TEST_HOOKS) {
                 NxTestResults.write(host.activity, "resume", "slot" to slot, "ok" to ok, "path" to File(dataRoot, paths.state(slot)).absolutePath)
             }
             resumePending = false

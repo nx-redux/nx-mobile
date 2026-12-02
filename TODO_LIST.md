@@ -1,5 +1,22 @@
 # TODO list
 
+## Shrunk release build: device checks owed
+
+The release build is now shrunk (not renamed) and ships a baseline profile. Checked on the Nova on the perf build: the
+menus, and one launch, picture and quit for 20 consoles (`tools/device-tests/launch_sweep.sh`). Not yet checked on a
+shrunk build:
+
+- [ ] In a game: the Options tab lists the core's options and a change sticks; a shader applies; a save state and a
+      load from a slot; rewind and fast forward.
+- [ ] RetroAchievements: sign in, a game's list loads, an unlock shows.
+- [ ] Netplay (one Wi-Fi session), Device Sync, a cable link.
+- [ ] Scraping a game, the Details panel, search, a collection, Kids Mode's PIN.
+- [ ] A BIOS import, a custom GPU driver install, a save transfer, an archive unpack (7z and zip).
+- [ ] The in-app update on the signed github release, and a first start on a clean install (onboarding).
+- [ ] The Fold and the AYANEO: start, both menus, one game each.
+- [ ] After a core or library bump that adds a Java callback from native code: its class is in
+      `libretrodroid/consumer-rules.pro`.
+
 ## Menu memory and layout rule: device checks owed
 
 Passed on the Nova (one screen, 2026-12-01/02): memory after browsing 240 MB -> 167 MB, 145 MB hidden behind another app
