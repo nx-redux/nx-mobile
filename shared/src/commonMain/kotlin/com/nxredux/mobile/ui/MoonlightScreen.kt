@@ -17,6 +17,7 @@ import com.nxredux.mobile.moonlight.MoonlightHostState
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nav_icon_add
 import com.nxredux.mobile.shared.res.nav_icon_key
+import com.nxredux.mobile.shared.res.nav_icon_layout
 import com.nxredux.mobile.shared.res.nav_icon_pc
 import com.nxredux.mobile.ui.nx.*
 import org.jetbrains.compose.resources.DrawableResource
@@ -46,7 +47,7 @@ internal fun moonlightAppLine(app: MoonlightApp, runningAppId: Int): MoonlightLi
 
 /** The hint under the PC list for the row at [row]: what A does there. */
 internal fun moonlightHostHint(hosts: List<MoonlightHost>, row: Int): String {
-    val host = hosts.getOrNull(row) ?: return if (row == hosts.size) "Add PC" else "Open"
+    val host = hosts.getOrNull(row) ?: return when (row) { hosts.size -> "Add PC"; hosts.size + 1 -> "Edit keys"; hosts.size + 2 -> "Open"; else -> "Open" }
     return when {
         host.state != MoonlightHostState.ONLINE -> "Options"
         !host.paired -> "Pair"
@@ -89,7 +90,8 @@ private fun MoonlightHostsPage(
                 val line = moonlightHostLine(h)
                 NxRichRow(h.name, line.text, subtitleTone = line.tone, placeholder = Res.drawable.nav_icon_pc)
             } + NxRichRow("Add PC", "By its IP address or name", placeholder = Res.drawable.nav_icon_add) +
-                NxRichRow("Bottom screen", "Trackpad and keys for a second screen", placeholder = Res.drawable.nav_icon_key)
+                NxRichRow("Bottom screen", "Edit the key buttons and macros", placeholder = Res.drawable.nav_icon_key) +
+                NxRichRow("Trackpad and keys", "Mouse and keys for the stream", placeholder = Res.drawable.nav_icon_layout)
         },
         selectedIndex = selectedIndex,
         hints = buildList {

@@ -440,8 +440,8 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
             // of gamepads removed and replugged at runtime.
             gamepadMask = 1;
         }
-        if (prefConfig.onscreenController) {
-            // If we're using OSC, always set at least gamepad 1.
+        if (prefConfig.onscreenController || StreamBridge.wantsGamepad(this)) {
+            // If we're using OSC (Moonlight's or the app's), always set at least gamepad 1.
             gamepadMask |= 1;
         }
 
@@ -2808,13 +2808,28 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
             lp.setMargins(left, top, right, bottom);
             v.setLayoutParams(lp);
         }
-        if (virtualController != null) {
-            if (bottom > 0) {
-                virtualController.hide();
-            }
-            else if (!isFinishing()) {
-                virtualController.show();
-            }
+        streamInsetBottom = bottom;
+        syncStockController();
+    }
+
+    private int streamInsetBottom;
+    private boolean stockControllerHidden;
+
+    /** The app draws its own on-screen pad (the NX skin's): Moonlight's stock one stays hidden while it does. */
+    public void setStockControllerHidden(boolean hidden) {
+        stockControllerHidden = hidden;
+        syncStockController();
+    }
+
+    private void syncStockController() {
+        if (virtualController == null) {
+            return;
+        }
+        if (stockControllerHidden || streamInsetBottom > 0) {
+            virtualController.hide();
+        }
+        else if (!isFinishing()) {
+            virtualController.show();
         }
     }
 
@@ -2881,6 +2896,13 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
         @Override
         public void toggleKeyboard() {
             Game.this.toggleKeyboard();
+        }
+
+        @Override
+        public void gamepad(int buttons, int leftX, int leftY, int rightX, int rightY, int leftTrigger, int rightTrigger) {
+            if (!isConnected() || controllerHandler == null) return;
+            controllerHandler.reportOscState(buttons, (short) leftX, (short) leftY, (short) rightX, (short) rightY,
+                    (byte) leftTrigger, (byte) rightTrigger);
         }
     };
 }

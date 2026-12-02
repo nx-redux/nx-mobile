@@ -156,35 +156,35 @@ class MoonlightScreenControllerTest {
         try { Rig(ml, scope).body() } finally { scope.cancel() }
     }
 
-    @Test fun openingStartsDiscoveryAndListsThePcsThenAddPcAsTheLastRow() = runTest {
+    @Test fun openingStartsDiscoveryAndListsThePcsThenAddPcBottomScreenAndControlsRows() = runTest {
         rig(FakeMoonlight().apply { hosts.value = listOf(host("a"), host("bb")) }) {
             c.open()
             assertEquals(listOf("start-updates"), ml.calls)
             assertEquals(listOf("a", "bb"), page.hosts.map { it.uuid })
-            assertEquals(4, selection.value.count)
+            assertEquals(5, selection.value.count)
         }
     }
 
     @Test fun aPcFoundLaterJoinsTheOpenListAndKeepsTheRowCount() = runTest {
         rig {
             c.open()
-            assertEquals(2, selection.value.count)
-            ml.hosts.value = listOf(host("a"))
             assertEquals(3, selection.value.count)
+            ml.hosts.value = listOf(host("a"))
+            assertEquals(4, selection.value.count)
             assertEquals(listOf("a"), page.hosts.map { it.uuid })
         }
     }
 
-    @Test fun aConnectedStreamTakesTheMoonlightPageToControlsAndItsEndBringsTheListBack() = runTest {
+    @Test fun aStreamStartingLeavesTheMenuAloneAndTheControlsRowOpensTheControlsUntilItEnds() = runTest {
         rig(FakeMoonlight().apply { hosts.value = listOf(host("a")) }) {
             c.open()
             ml.live.value = true
+            assertTrue(screen.value is Screen.Moonlight)   // the menu stays where it was
+            press(NxButton.DOWN, NxButton.DOWN, NxButton.DOWN, NxButton.A)   // Add PC, Bottom screen, Trackpad and keys
             assertEquals(Screen.MoonlightControls, screen.value)
-            press(NxButton.B)   // the Menu pill's twin: the PC list, the stream still on
+            press(NxButton.B)   // the Menu pill's pad twin: the PC list, the stream still on
             assertTrue(screen.value is Screen.Moonlight)
-            press(NxButton.A)   // a connected stream on an opened PC: Y returns to the controls
-            press(NxButton.Y)
-            assertEquals(Screen.MoonlightControls, screen.value)
+            press(NxButton.DOWN, NxButton.DOWN, NxButton.DOWN, NxButton.A)
             ml.live.value = false
             assertTrue(screen.value is Screen.Moonlight)
         }

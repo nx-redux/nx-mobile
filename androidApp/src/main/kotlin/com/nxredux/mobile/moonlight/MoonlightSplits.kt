@@ -2,6 +2,8 @@ package com.nxredux.mobile.moonlight
 
 import android.content.ComponentName
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.window.embedding.EmbeddingAspectRatio
 import androidx.window.embedding.RuleController
 import androidx.window.embedding.SplitAttributes
@@ -14,7 +16,11 @@ import com.nxredux.mobile.BuildConfig
 import com.nxredux.mobile.MainActivity
 import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.settings.Prefs
+import com.nxredux.mobile.layout.DeviceTraits
+import com.nxredux.mobile.runner.PadSkinPack
+import com.nxredux.mobile.skin.SkinChoice
 import com.swordfish.libretrodroid.NxLog
+import kotlin.math.roundToInt
 
 /**
  * The hinge angle as the stream's window last read it (degrees; null: none yet or no sensor). Samsung's Folds hide their
@@ -48,6 +54,36 @@ object MoonlightSplits {
     /** A stream's window is open. */
     @Volatile var streaming = false
 
+    /**
+     * The split in force: the whole task window's size and the row where the stream's window ends and the menu's begins, so each
+     * draws its part of one NX device ([SplitSkin]). Null while the stream is not above the menu.
+     */
+    class Geometry(val width: Int, val totalHeight: Int, val splitY: Int)
+
+    var geometry: Geometry? by androidx.compose.runtime.mutableStateOf<Geometry?>(null)
+        private set
+
+    /** The menu window's share of the device ([com.nxredux.mobile.ui.nx.HandheldShell]) when its window [height] is the lower part of the split in force. */
+    fun splitSkinFor(height: Int): com.nxredux.mobile.ui.nx.SplitSkin? =
+        geometry?.takeIf { kotlin.math.abs((it.totalHeight - it.splitY) - height) <= 8 }?.let { com.nxredux.mobile.ui.nx.SplitSkin(it.totalHeight, it.splitY) }
+
+    private var packCache: Pair<String, PadSkinPack?>? = null
+
+    /**
+     * The NX menu's two-screen layout for a [w] x [h] window ([SkinChoice.placeMenu], as the menu draws it on a tablet-class
+     * window) and where its top screen's frame ends: the stream's window takes down to there. Null with no readable skin.
+     */
+    internal fun layout(app: Context, w: Int, h: Int): Pair<com.nxredux.mobile.skin.SkinPlacement, Geometry>? {
+        val settings = AndroidAppSettings(app)
+        val id = (if (settings.padSkin) settings.padTheme.skin else null) ?: return null
+        val pack = packCache?.takeIf { it.first == id }?.second ?: PadSkinPack.builtIn(app, id).also { packCache = id to it } ?: return null
+        val dpi = (app.resources.displayMetrics.density * 160f).roundToInt()
+        val placed = SkinChoice.placeMenu(pack.manifest, w, h, dpi, foldable = DeviceTraits.canHalfFold, tablet = true, hingeY = null, twoScreens = true) ?: return null
+        val glass = placed.glasses.firstOrNull { it.id == "menutop" }?.rect ?: return null
+        val y = (glass.y + glass.height + glass.y).roundToInt().coerceIn(1, h - 1)
+        return placed to Geometry(w, h, y)
+    }
+
     private var installed = false
     private var rules: Set<SplitPairRule> = emptySet()
 
@@ -77,11 +113,15 @@ object MoonlightSplits {
         SplitController.getInstance(app).setSplitAttributesCalculator { params ->
             val bounds = params.parentWindowMetrics.bounds
             val split = streaming && HingeAngles.laptop(app) && bounds.height() >= bounds.width()
-            NxLog.i("MoonlightSplits", "calc streaming=$streaming split=$split bounds=$bounds")
+            val g = if (split) layout(app, bounds.width(), bounds.height())?.second else null
+            geometry = g
+            NxLog.i("MoonlightSplits", "calc streaming=$streaming split=$split bounds=$bounds splitY=${g?.splitY}")
             if (split) {
-                // The stream (secondary) above, the menu (primary) below: bottom to top.
+                // The stream (secondary) above, the menu (primary) below: bottom to top. The menu's share is what is under the
+                // top screen's frame ([layout]); with no skin, half.
+                val menuShare = g?.let { (it.totalHeight - it.splitY).toFloat() / it.totalHeight } ?: 0.5f
                 SplitAttributes.Builder()
-                    .setSplitType(SplitAttributes.SplitType.ratio(0.5f))
+                    .setSplitType(SplitAttributes.SplitType.ratio(menuShare))
                     .setLayoutDirection(SplitAttributes.LayoutDirection.BOTTOM_TO_TOP)
                     .build()
             } else params.defaultSplitAttributes

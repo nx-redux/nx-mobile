@@ -59,6 +59,9 @@ internal class StreamHost(context: Context, val pad: PadButtons, private val sin
     // window) can give the lower half to the bottom screen. A stream locked to landscape would only ever see a vertical hinge.
     override fun flexibleOrientation(game: Game): Boolean =
         prefs.enabled && game.packageManager.hasSystemFeature("android.hardware.sensor.hinge_angle")
+
+    // The NX pad over a stream held sideways (StreamPanel's landscape overlay): the PC is told a controller is there from the start.
+    override fun wantsGamepad(game: Game): Boolean = AndroidAppSettings(game).padSkin
 }
 
 /** [StreamInput] over the connected stream's [StreamBridge.Sink]; nothing until one attaches. */
@@ -152,6 +155,7 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
         runner.cancelAll()
         hideSecond()
         hideLower()
+        game.findViewById<ViewGroup>(android.R.id.content)?.let { padOverlay?.hide(it) }
     }
 
     private fun content(): @androidx.compose.runtime.Composable () -> Unit = {
@@ -199,17 +203,56 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
             else -> { frame(false); hideSecond(); hideLower() }
         }
         game.setBottomPanelActive(embedded || second != null || tabletop != null)
+        landscapePad(!embedded && second == null && tabletop == null && game.window.decorView.let { it.width > it.height })
     }
 
     private var framed = false
+    private var bezel: ComposeView? = null
+    private var padOverlay: StreamPadOverlay? = null
 
-    /** The stream in the upper half of a split: inset and rounded, like the glass of NX Redux's device frame. */
+    /** The NX pad's buttons over the stream while the window is wider than tall (and nothing else is the bottom screen). */
+    private fun landscapePad(on: Boolean) {
+        val root = game.findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (!on) { padOverlay?.hide(root); return }
+        val pack = bezelPack ?: return
+        (padOverlay ?: StreamPadOverlay(game, pack, settings).also { padOverlay = it }).show(root)
+    }
+
+    /** The pad skin's pack the menu wears (Settings: Pad skin and theme), or null when it is off or unreadable: read once. */
+    private val bezelPack: com.nxredux.mobile.runner.PadSkinPack? by lazy {
+        if (settings.padSkin) settings.padTheme.skin?.let { com.nxredux.mobile.runner.PadSkinPack.builtIn(game, it) } else null
+    }
+
+    /**
+     * The stream in the upper half of a split: inside the NX device's top frame (the skin's two-screen layout, [bezelView]),
+     * else, with no skin, inset and rounded like its glass.
+     */
     private fun frame(on: Boolean) {
         if (framed == on) return
         framed = on
-        val m = if (on) (FRAME_DP * game.resources.displayMetrics.density).toInt() else 0
+        val root = game.findViewById<ViewGroup>(android.R.id.content)
+        if (!on) {
+            bezel?.let { root?.removeView(it) }
+            bezel = null
+            game.setStreamInsets(0, 0, 0, 0)
+            game.setStreamRounded(0)
+            return
+        }
+        val pack = bezelPack
+        if (pack == null || root == null) { marginFrame(); return }
+        val view = bezelView(game, pack, theme()) { glass ->
+            val d = game.window.decorView
+            if (glass == null) marginFrame()
+            else { game.setStreamRounded(0); game.setStreamInsets(glass.left, glass.top, d.width - glass.right, d.height - glass.bottom) }
+        }
+        bezel = view
+        root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
+    private fun marginFrame() {
+        val m = (FRAME_DP * game.resources.displayMetrics.density).toInt()
         game.setStreamInsets(m, m, m, m)
-        game.setStreamRounded(if (on) m * 2 else 0)
+        game.setStreamRounded(m * 2)
     }
 
     private fun showSecond(display: Display) {

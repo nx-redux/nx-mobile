@@ -78,8 +78,8 @@ fun moonlightAppActions(app: MoonlightApp, host: MoonlightHost): List<MoonlightA
 fun moonlightVisibleApps(apps: List<MoonlightApp>, showHidden: Boolean): List<MoonlightApp> =
     apps.filter { showHidden || !it.hidden }.sortedBy { it.name.lowercase() }
 
-/** The PC list's row count: every PC, then the Add PC row and the Bottom screen row. */
-internal fun moonlightHostRows(hosts: List<MoonlightHost>): Int = hosts.size + 2
+/** The PC list's row count: every PC, then Add PC, Bottom screen (the key editor) and Trackpad and keys (the Controls page). */
+internal fun moonlightHostRows(hosts: List<MoonlightHost>): Int = hosts.size + 3
 
 /**
  * Tools → Moonlight: the PC list (A opens a PC's apps, or pairs it, or opens its menu while it is offline; MENU or a
@@ -113,13 +113,11 @@ internal class MoonlightScreenController(
     }
 
     /**
-     * A stream connected: the Moonlight pages give way to the Controls page (the trackpad and keys, here in the menu, where a
-     * half-folded phone's lower half is); it ended: back to the PC list. Whatever page the menu is on otherwise stays.
+     * The stream ended while the Controls page (the trackpad and keys) was open: back to the PC list. A stream starting
+     * changes nothing: the menu stays where the player left it, the Controls page one row away on the PC list.
      */
     private fun onStreaming(on: Boolean) {
-        val s = screen.value
-        if (on && s is Screen.Moonlight && s.modal == null) toControls()
-        else if (!on && s is Screen.MoonlightControls) open()
+        if (!on && screen.value is Screen.MoonlightControls) open()
     }
 
     private fun toControls() {
@@ -269,7 +267,11 @@ internal class MoonlightScreenController(
         val row = selection.value.index
         val host = s.host
         if (host == null) {
-            val h = s.hosts.getOrNull(row) ?: return if (row == s.hosts.size) setModal(MoonlightModal.Add()) else toKeys()   // after the PCs: Add PC, then Bottom screen
+            val h = s.hosts.getOrNull(row) ?: return when (row) {   // after the PCs: Add PC, Bottom screen, Trackpad and keys
+                s.hosts.size -> setModal(MoonlightModal.Add())
+                s.hosts.size + 1 -> toKeys()
+                else -> toControls()
+            }
             when {
                 h.state != MoonlightHostState.ONLINE -> openMenu(s)   // offline or refreshing: wake, details, delete
                 !h.paired -> pair(h)

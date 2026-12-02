@@ -21,6 +21,9 @@ public final class StreamBridge {
 
         /** Whether [game] may turn with the phone instead of staying landscape (a foldable whose lower half is the bottom screen). */
         boolean flexibleOrientation(Game game);
+
+        /** Whether the app may draw its own on-screen pad over [game] (then the PC is told a controller is there from the start). */
+        boolean wantsGamepad(Game game);
     }
 
     /** Input into a connected stream: what a trackpad and key buttons send. Main thread; a call with no stream does nothing. */
@@ -41,6 +44,12 @@ public final class StreamBridge {
         void text(String text);
 
         void toggleKeyboard();
+
+        /**
+         * The app's on-screen pad as one controller: [buttons] are ControllerPacket.*_FLAG, the sticks -32768..32767 with up
+         * positive, the triggers 0..255.
+         */
+        void gamepad(int buttons, int leftX, int leftY, int rightX, int rightY, int leftTrigger, int rightTrigger);
     }
 
     private static volatile Host host;
@@ -52,6 +61,11 @@ public final class StreamBridge {
     static boolean flexibleOrientation(Game game) {
         Host h = host;
         return h != null && h.flexibleOrientation(game);
+    }
+
+    static boolean wantsGamepad(Game game) {
+        Host h = host;
+        return h != null && h.wantsGamepad(game);
     }
 
     static void created(Game game) {

@@ -544,7 +544,9 @@ class MainActivity : ComponentActivity(), FolderPicker {
             BackHandler(enabled = true) { if (!state.back() && !(asHome && launcher.isHome())) finish() }
             // One App at a time: with the menu on the second display ([syncMenuScreen]) this window has the top screen.
             // This window's root gets the insets unconsumed: the pages may pad for the bars at rest ([LocalRestingBars]).
-            CompositionLocalProvider(LocalPosture provides posture.value, LocalRestingBars provides true, LocalSkinPacks provides ::menuSkinPack) { if (menuOnSecond.value) MenuTopScreen(state) else App(state, ::pad, keyboard = true) }
+            // A stream above this window in a half-folded split: the skin is the whole device's, this window its lower part.
+            val splitSkin = com.nxredux.mobile.moonlight.MoonlightSplits.splitSkinFor(androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height)
+            CompositionLocalProvider(LocalPosture provides posture.value, LocalRestingBars provides true, LocalSkinPacks provides ::menuSkinPack, com.nxredux.mobile.ui.nx.LocalSplitSkin provides splitSkin) { if (menuOnSecond.value) MenuTopScreen(state) else App(state, ::pad, keyboard = true) }
         }
         keepKeyFocus()
         mainCare = CareLayer(findViewById(android.R.id.content))
