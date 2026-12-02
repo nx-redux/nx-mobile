@@ -11,3 +11,9 @@
 -keep class com.swordfish.libretrodroid.AchievementInfo { <init>(...); <fields>; }
 # Read and marked taken by the native VFS hand-over (virtualFilesFromJava).
 -keep class com.swordfish.libretrodroid.DetachedVirtualFile { <fields>; <methods>; }
+# Built and filled field by field by the native core-options reader; read field by field when a value is set.
+-keep class com.swordfish.libretrodroid.Variable { <init>(); <fields>; }
+# Read field by field when a shader is applied.
+-keep class com.swordfish.libretrodroid.GLRetroShader { <fields>; }
+# Constructed and thrown by name when a core fails to load or run.
+-keep class com.swordfish.libretrodroid.RetroException { <init>(int); }
