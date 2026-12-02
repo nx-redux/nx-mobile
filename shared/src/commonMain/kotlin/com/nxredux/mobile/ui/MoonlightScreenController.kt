@@ -7,6 +7,8 @@ import com.nxredux.mobile.moonlight.MoonlightController
 import com.nxredux.mobile.moonlight.MoonlightHost
 import com.nxredux.mobile.moonlight.MoonlightHostState
 import com.nxredux.mobile.moonlight.MoonlightPairResult
+import com.nxredux.mobile.moonlight.StreamMenuAction
+import com.nxredux.mobile.moonlight.StreamMenuState
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
 import kotlinx.coroutines.CoroutineScope
@@ -109,6 +111,17 @@ internal class MoonlightScreenController(
     /** The PC list's row the open PC's apps came from: B returns to it. */
     private var hostRow = 0
 
+    /** The PC whose stream this menu started: Quit session ends its app. */
+    private var streamHost: String? = null
+
+    /**
+     * The running stream's own menu ([StreamMenuAction]): its panel's Menu tab, under the picture. One state for the stream's
+     * window and the Controls page here; its rows land in [onStreamAction].
+     */
+    val streamMenu = StreamMenuState(
+        listOf(StreamMenuAction.RESUME, StreamMenuAction.NX_MENU, StreamMenuAction.DISCONNECT, StreamMenuAction.QUIT), ::onStreamAction,
+    )
+
     init {
         scope.launch { ml.input.streaming.collect(::onStreaming) }
     }
@@ -124,16 +137,46 @@ internal class MoonlightScreenController(
         val s = screen.value
         if (on && s is Screen.Moonlight) toControls()
         else if (!on && s is Screen.MoonlightControls) leaveControls()
+        if (!on) streamMenu.close()
     }
 
+    /** The Controls page over the Moonlight page showing (kept to come back to); from any other page, over the one it last covered. */
     private fun toControls() {
-        under = current()?.let { it.copy(modal = null) to selection.value }
-        stopWatching()
+        current()?.let {
+            under = it.copy(modal = null) to selection.value
+            stopWatching()
+        }
         screen.value = Screen.MoonlightControls
     }
 
-    /** MENU or Back on the Controls page, or the stream's end: the Moonlight page it covered, polling again (the PC list if none). */
+    /** A row of the stream's menu, chosen there or in the stream's window. */
+    fun onStreamAction(action: StreamMenuAction) {
+        when (action) {
+            StreamMenuAction.RESUME -> Unit
+            // the menu the tool was opened from, under the stream, which keeps running ([backToStream] returns)
+            StreamMenuAction.NX_MENU -> if (screen.value is Screen.MoonlightControls) { streamMenu.close(); leave() }
+            StreamMenuAction.DISCONNECT -> ml.disconnect()
+            StreamMenuAction.QUIT -> {
+                val uuid = streamHost ?: under?.first?.host?.uuid
+                ml.disconnect()
+                if (uuid != null) scope.launch { report(ml.quit(uuid)) }
+            }
+        }
+    }
+
+    /**
+     * Back from the NX menu to a running stream's controls (Back on the main menu, the stream's own button): the Controls
+     * page again, so the stream has the window and the pad. False with no stream, or already there.
+     */
+    fun backToStream(): Boolean {
+        if (!ml.input.streaming.value || screen.value is Screen.MoonlightControls) return false
+        toControls()
+        return true
+    }
+
+    /** Back on the Controls page with no stream, or the stream's end: the Moonlight page it covered, polling again (the PC list if none). */
     fun leaveControls() {
+        streamMenu.close()
         val (page, lit) = under ?: return open()
         under = null
         screen.value = page
@@ -259,8 +302,13 @@ internal class MoonlightScreenController(
     /** The buttons of a Moonlight page; false for anything else (and for none it takes). */
     fun onButton(s: Screen, button: NxButton): Boolean {
         if (s is Screen.MoonlightControls) {
-            // MENU is the menu's on this page (the rest of the pad is the stream's while one runs); B as well with none
-            if (button == NxButton.MENU || button == NxButton.B) leaveControls()
+            // The pad is the stream's while one runs, but for MENU: the stream's own menu, which then has the pad until it
+            // shuts. With no stream MENU and B leave the page.
+            when {
+                streamMenu.open -> streamMenu.onButton(button)
+                !ml.input.streaming.value -> if (button == NxButton.MENU || button == NxButton.B) leaveControls()
+                button == NxButton.MENU -> streamMenu.open(pad = true)
+            }
             return true
         }
         if (s !is Screen.Moonlight) return false
@@ -402,6 +450,7 @@ internal class MoonlightScreenController(
     }
 
     private fun start(host: MoonlightHost, appId: Int) {
+        streamHost = host.uuid
         ml.start(host.uuid, appId)?.let { error.value = it }
     }
 

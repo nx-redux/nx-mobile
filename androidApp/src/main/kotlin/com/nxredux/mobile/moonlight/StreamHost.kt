@@ -24,6 +24,9 @@ import com.nxredux.mobile.runner.SecondScreens
 import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.ui.nx.NxTheme
 import com.nxredux.mobile.ui.nx.StreamPanel
+import com.nxredux.mobile.moonlight.StreamMenuAction
+import com.nxredux.mobile.moonlight.StreamMenuState
+import androidx.compose.runtime.collectAsState
 import com.nxredux.mobile.ui.nx.nxColorsFor
 import com.swordfish.libretrodroid.NxLog
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -150,8 +153,9 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
             if (r - l != or - ol || b - t != ob - ot) handler.post { sync() }
         }
         game.lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) = secondScreens.start()
+            override fun onStart(owner: LifecycleOwner) { secondScreens.start(); handler.removeCallbacks(tick); tick.run() }
             override fun onStop(owner: LifecycleOwner) {
+                handler.removeCallbacks(tick)
                 // A presentation outlives its activity's stop: the stream is not on screen, so its panel is not either.
                 secondScreens.stop()
                 hideSecond()
@@ -183,15 +187,34 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
     fun destroy() {
         destroyed = true
         handler.removeCallbacks(retry)
+        handler.removeCallbacks(tick)
         runner.cancelAll()
         hideSecond()
         hideLower()
         hideGlassPanel()
+        syncReturnPill()
         game.findViewById<ViewGroup>(android.R.id.content)?.let { skin?.hide(it) }
     }
 
     private fun content(): @androidx.compose.runtime.Composable () -> Unit = {
-        StreamPanel(host.input, host.pad, host.prefs, runner, Modifier.fillMaxSize())
+        StreamPanel(host.input, host.pad, host.prefs, runner, Modifier.fillMaxSize(), status = clock.value)
+    }
+
+    /** The clock and battery for the panel's tab row (the stream hides the status bar), read again each [CLOCK_MS] while started. */
+    private val clock = androidx.compose.runtime.mutableStateOf(emptyList<String>())
+    private val tick = object : Runnable {
+        override fun run() {
+            val time = android.text.format.DateFormat.getTimeFormat(game).format(java.util.Date())   // the phone's 12/24-hour setting
+            val battery = androidx.core.content.ContextCompat.registerReceiver(
+                game, null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )?.let {
+                val level = it.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+                val scale = it.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1)
+                if (level >= 0 && scale > 0) "${level * 100 / scale}%" else null
+            }
+            clock.value = listOfNotNull(battery?.let { "$time  ·  $it" }, time)   // the panel shows the longest its tab row has room for
+            handler.postDelayed(this, CLOCK_MS)
+        }
     }
 
     private fun theme(): @androidx.compose.runtime.Composable (@androidx.compose.runtime.Composable () -> Unit) -> Unit {
@@ -240,6 +263,7 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
         NxLog.i(TAG, "sync: started=$started panel=${host.prefs.enabled} 2nd=${secondScreens.current.value?.displayId} posture=$posture fold=$foldText " +
             "hinge=$hingeText embedded=$embedded skinned=$skinned window=${game.window.decorView.width}x${game.window.decorView.height}")
         game.setSharesAppWindow(embedded)
+        menuActions().let { if (it != menu.actions) menu.actions = it }
         if (!skinned) skinMode(false, null)
         when {
             embedded -> { hideSecond(); hideLower(); frame(true) }
@@ -263,6 +287,36 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
     private fun insets(left: Int, top: Int, right: Int, bottom: Int) {
         game.setStreamInsets(left, top, right, bottom)
         statusInsets.value = intArrayOf(left, top, right, bottom)
+        syncReturnPill()
+    }
+
+    private var returnPill: ComposeView? = null
+
+    /**
+     * The NX menu is up under the stream (the split's upper part is this window): a pill on the picture's lower edge gives the
+     * stream its controls back ([MoonlightService.backToStream]), whatever page the menu is on. Only once connected.
+     */
+    private fun syncReturnPill() {
+        val root = game.findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (!framed || destroyed || MoonlightService.backToStream == null) {
+            returnPill?.let { root.removeView(it) }
+            returnPill = null
+            return
+        }
+        val view = returnPill ?: ComposeView(game).apply {
+            setViewCompositionStrategy(androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                theme()({
+                    val on = host.input.streaming.collectAsState().value
+                    if (on) com.nxredux.mobile.ui.nx.PanelPill(RETURN_LABEL) { MoonlightService.backToStream?.invoke() }
+                })
+            }
+            returnPill = this
+            root.addView(this, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        }
+        val bottom = statusInsets.value[3] + (RETURN_GAP_DP * game.resources.displayMetrics.density).toInt()
+        (view.layoutParams as FrameLayout.LayoutParams).let { if (it.bottomMargin != bottom) { it.bottomMargin = bottom; view.layoutParams = it } }
+        view.bringToFront()
     }
 
     /** The connection's stage or an error shows over the picture's area, in the NX look; null clears it. */
@@ -309,11 +363,14 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
      */
     private fun skinMode(on: Boolean, hinge: Float?) {
         val root = game.findViewById<ViewGroup>(android.R.id.content) ?: return
-        if (!on) { overlay = false; skin?.hide(root); return }
+        if (!on) { overlay = false; menu.close(); skin?.hide(root); return }
         val pack = bezelPack ?: return
         val moved = hingeY != hinge
         hingeY = hinge
-        val s = skin ?: StreamSkin(game, pack, settings, MoonlightService.gamepad, host.prefs.skin, { hingeY }, ::onSkinGlass, ::onSkinMenu).also { skin = it }
+        val s = skin ?: StreamSkin(
+            game, pack, settings, MoonlightService.gamepad, host.prefs.skin, { hingeY }, ::onSkinGlass, ::onSkinMenu,
+            menuOpen = { menu.open }, onMenuPad = ::onMenuPad,
+        ).also { skin = it }
         if (s.shown) { if (moved) s.relayout(); return }
         s.show(root)
         statusView?.bringToFront()
@@ -338,26 +395,49 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
         return intArrayOf(r.x.toInt(), r.y.toInt(), (d.width - (r.x + r.width)).toInt().coerceAtLeast(0), (d.height - (r.y + r.height)).toInt().coerceAtLeast(0))
     }
 
-    /** The window can be shared with the menu (tablet-class, upright): MENU brings the menu up under the stream. */
+    /** The window can be shared with the menu (tablet-class, upright): the stream's menu offers the NX menu under the stream. */
     private fun menuCanShare(): Boolean =
-        MoonlightService.openMenu != null && MoonlightSplits.canSplit(game, WindowMetricsCalculator.getOrCreate().computeMaximumWindowMetrics(game).bounds)
+        MoonlightService.streamAction != null && MoonlightSplits.canSplit(game, WindowMetricsCalculator.getOrCreate().computeMaximumWindowMetrics(game).bounds)
 
     /**
-     * The skin's MENU: the NX menu under the stream where the window can be shared. Else, with the trackpad and keys in a glass
-     * of their own, back to the menu as their Menu pill goes ([onPanelMenu]); with one glass, they come over the picture, and
-     * away again.
+     * The stream's own menu, as a game's: the panel's Menu tab, in the skin's second glass under the picture, which keeps
+     * running. The skin's MENU opens and shuts it; while it is open the skin's buttons are its own.
+     */
+    private val menu = StreamMenuState(emptyList(), ::onMenuAction)
+
+    private fun menuActions(): List<StreamMenuAction> = listOfNotNull(
+        StreamMenuAction.RESUME, StreamMenuAction.NX_MENU.takeIf { menuCanShare() }, StreamMenuAction.DISCONNECT, StreamMenuAction.QUIT,
+    )
+
+    /**
+     * The skin's MENU: the stream's menu comes or goes. With no second glass (held sideways) the panel comes over the
+     * picture with it, see-through, and goes with it.
      */
     private fun onSkinMenu() {
-        when {
-            menuCanShare() -> MoonlightService.openMenu?.invoke()
-            panelGlass != null -> game.finish()
-            else -> { overlay = !overlay; syncGlassPanel() }
+        if (panelGlass == null) { overlay = !overlay; syncGlassPanel() }
+        if (menu.open || (panelGlass == null && !overlay)) menu.close()
+        else {
+            MoonlightService.gamepad.release()   // what the pad held is let go: its buttons are the menu's now
+            menu.open(pad = true)
         }
     }
 
-    /** The panel's Menu pill: the NX menu under the stream, or (no room to share) back to it, the stream left. */
-    private fun onPanelMenu() {
-        if (menuCanShare()) MoonlightService.openMenu?.invoke() else game.finish()
+    /** A button of the skin while the menu is open. */
+    private fun onMenuPad(button: com.nxredux.mobile.ui.nx.NxButton) {
+        menu.onButton(button)
+        if (!menu.open) menuShut()
+    }
+
+    /** The menu shut by itself (B, a row): the panel that came over the picture with it goes too. */
+    private fun menuShut() {
+        if (panelGlass == null && overlay) { overlay = false; syncGlassPanel() }
+    }
+
+    /** A row of the menu: the stream leaves by its window; the rest is the menu activity's ([MoonlightService.streamAction]). */
+    private fun onMenuAction(action: StreamMenuAction) {
+        menuShut()
+        if (action == StreamMenuAction.RESUME) return
+        MoonlightService.streamAction?.invoke(action) ?: run { if (action != StreamMenuAction.NX_MENU) game.finish() }
     }
 
     /**
@@ -376,7 +456,7 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
         if (m == null) { hideGlassPanel(); return }
         val view = glassPanel ?: ComposeView(game).apply {
             setViewCompositionStrategy(androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent { theme()({ StreamPanel(host.input, host.pad, host.prefs, runner, Modifier.fillMaxSize(), onMenu = ::onPanelMenu) }) }
+            setContent { theme()({ StreamPanel(host.input, host.pad, host.prefs, runner, Modifier.fillMaxSize(), menu = menu, status = clock.value) }) }
             glassPanel = this
             root.addView(this, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
@@ -491,5 +571,8 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
         const val RETRY_MS = 250L
         const val FRAME_DP = 12
         const val GLASS_PANEL_ALPHA = 0.6f
+        const val CLOCK_MS = 20_000L
+        const val RETURN_LABEL = "Stream controls"
+        const val RETURN_GAP_DP = 10
     }
 }

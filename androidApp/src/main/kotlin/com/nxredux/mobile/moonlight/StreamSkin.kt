@@ -22,7 +22,8 @@ import com.nxredux.mobile.ui.nx.PadEvent
  * choice ([variant]: the PlayStation's, the Classic Controller's...). Upright on a tablet-class window the skin is the fold
  * board, as a one-screen game's: the picture's screen above, the pad below round a second glass (the game panel's place: the
  * stream's trackpad and keys go there), split at the hinge while the phone is half-folded ([hinge]). [onGlass] says where the
- * two glasses are. A touch off the buttons stays the stream's own; MENU is [onMenu]'s.
+ * two glasses are. A touch off the buttons stays the stream's own; MENU is [onMenu]'s, and while the stream's menu is open
+ * ([menuOpen]) the buttons are the menu's ([onMenuPad]) and the sticks rest.
  */
 internal class StreamSkin(
     private val game: Game,
@@ -35,6 +36,8 @@ internal class StreamSkin(
     /** The picture's glass and the panel's (null: the layout has none), or both null with the skin gone or none fitting. */
     private val onGlass: (PlacedGlass?, PlacedGlass?) -> Unit,
     private val onMenu: () -> Unit,
+    private val menuOpen: () -> Boolean,
+    private val onMenuPad: (NxButton) -> Unit,
 ) {
     private var view: PadSkinView? = null
 
@@ -45,8 +48,8 @@ internal class StreamSkin(
         val v = PadSkinView(
             game, pack, ::onPad, ::onAction, settings.padVibration != PadVibration.OFF,
             onResized = { root.post(::place) },
-            onStick = gamepad::leftStick,
-            onCStick = gamepad::rightStick,
+            onStick = { x, y -> if (!menuOpen()) gamepad.leftStick(x, y) },
+            onCStick = { x, y -> if (!menuOpen()) gamepad.rightStick(x, y) },
         )
         view = v
         v.stripHidden = true   // the panel's glass has the stream's own controls: no save / load strip under it
@@ -86,7 +89,11 @@ internal class StreamSkin(
     }
 
     private fun onPad(e: PadEvent) {
-        if (e.button == NxButton.MENU) { if (e is PadEvent.Down) onMenu() } else gamepad.onPad(e)
+        when {
+            e.button == NxButton.MENU -> if (e is PadEvent.Down) onMenu()
+            menuOpen() -> if (e is PadEvent.Down) onMenuPad(e.button)
+            else -> gamepad.onPad(e)
+        }
     }
 
     private fun onAction(action: SkinAction, down: Boolean) {

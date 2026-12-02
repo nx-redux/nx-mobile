@@ -567,9 +567,10 @@ class MainActivity : ComponentActivity(), FolderPicker {
             CompositionLocalProvider(LocalPosture provides posture.value, LocalRestingBars provides true, LocalSkinPacks provides ::menuSkinPack, com.nxredux.mobile.ui.nx.LocalSplitSkin provides splitSkin) { if (menuOnSecond.value) MenuTopScreen(state) else App(state, ::pad, keyboard = true) }
         }
         // The stream's Controls page up: the stream has the whole window (its console skin round it); any other page: the menu
-        // shares the window with the stream. The stream's own MENU asks for the menu the same way this pad's does.
+        // shares the window with the stream. The stream's own menu (its window's) has its rows done here.
         scope.launch { state.screen.collect { com.nxredux.mobile.moonlight.MoonlightSplits.setMenuShown(it !is com.nxredux.mobile.ui.Screen.MoonlightControls) } }
-        com.nxredux.mobile.moonlight.MoonlightService.openMenu = { runOnUiThread { if (state.screen.value is com.nxredux.mobile.ui.Screen.MoonlightControls) state.onButton(com.nxredux.mobile.ui.nx.NxButton.MENU) } }
+        com.nxredux.mobile.moonlight.MoonlightService.streamAction = { action -> runOnUiThread { state.moonlightStreamAction(action) } }
+        com.nxredux.mobile.moonlight.MoonlightService.backToStream = { runOnUiThread { state.backToStream() } }
         keepKeyFocus()
         mainCare = CareLayer(findViewById(android.R.id.content))
         collectPosture()

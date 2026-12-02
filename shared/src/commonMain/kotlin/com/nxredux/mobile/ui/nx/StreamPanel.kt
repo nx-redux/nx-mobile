@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -35,11 +37,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -52,15 +62,19 @@ import com.nxredux.mobile.moonlight.MouseButton
 import com.nxredux.mobile.moonlight.PadButton
 import com.nxredux.mobile.moonlight.PadButtons
 import com.nxredux.mobile.moonlight.StreamInput
+import com.nxredux.mobile.moonlight.StreamMenuAction
+import com.nxredux.mobile.moonlight.StreamMenuState
 import com.nxredux.mobile.moonlight.StreamPanelPrefs
 import com.nxredux.mobile.moonlight.StreamPanelTab
 import com.nxredux.mobile.moonlight.TrackpadEngine
 
 /**
- * The bottom screen while a stream runs, in the game panel's look (black, hollow pill rings): the tab pills and the
- * stream's state on top, then the Trackpad tab (a touch surface fed to a [TrackpadEngine], with Left / Middle / Right
- * buttons under it) or the Keys tab ([pad]'s buttons in a grid, each run by [runner]). Touch only; on a second display
- * full screen or under the fold of a folded phone, any size from about 360x300 dp to a tablet.
+ * The bottom screen while a stream runs, in the game panel's look (black, the tab words with the underline, hollow pill
+ * rings): the tabs on top with [status] (the clock and battery: a stream hides the status bar) at their end, then the
+ * Trackpad tab (a touch surface fed to a [TrackpadEngine], with Left / Middle / Right buttons under it), the Keys tab
+ * ([pad]'s buttons in a grid, each run by [runner]) or, where the stream has a [menu], its Menu tab ([StreamMenuTab]: the
+ * stream's own menu, as a game's, under the picture that keeps running). On a second display full screen or under the fold
+ * of a folded phone, any size from about 300x250 dp (a pad skin's small glass) to a tablet.
  */
 @Composable
 fun StreamPanel(
@@ -69,60 +83,106 @@ fun StreamPanel(
     prefs: StreamPanelPrefs,
     runner: MacroRunner,
     modifier: Modifier = Modifier,
-    /** Inside the NX menu: a Menu pill that goes back to the menu's own pages; null on a second screen of its own. */
-    onMenu: (() -> Unit)? = null,
+    menu: StreamMenuState? = null,
+    /** What the tab row's end says, longest first (the clock and battery, then the clock alone): the first the tabs leave room for. */
+    status: List<String> = emptyList(),
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     var tab by remember { mutableStateOf(prefs.startTab) }
     val streaming by input.streaming.collectAsState()
+    val menuOpen = menu?.open == true
+    val tabs = StreamPanelTab.entries
     BoxWithConstraints(modifier.fillMaxSize().background(colors.background)) {
         val buttonHeight = maxOf(SP_MOUSE_MIN, maxHeight * SP_MOUSE_SHARE)
         Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = SP_GUTTER, end = SP_GUTTER, top = 10.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StreamPanelTab.entries.forEach { t ->
-                    TabPill(t.label, selected = t == tab) {
-                        if (t != tab) {
-                            tab = t
-                            prefs.rememberTab(t)
-                        }
+            MenuTabRow(
+                tabs.map { it.label } + listOfNotNull(menu?.let { MENU_TAB_LABEL }),
+                if (menuOpen) tabs.size else tabs.indexOf(tab),
+                onTab = { i ->
+                    val t = tabs.getOrNull(i)
+                    if (t == null) menu?.open(pad = false)
+                    else {
+                        menu?.close()
+                        if (t != tab) { tab = t; prefs.rememberTab(t) }
                     }
-                }
-                onMenu?.let { TabPill("Menu", selected = false, onClick = it) }
-                Spacer(Modifier.weight(1f))
-                // a narrow glass has the Menu pill there: the state is said only when it is not streaming
-                if (onMenu == null || !streaming) Text(
-                    if (streaming) "Streaming" else "Not streaming", color = colors.hint, fontFamily = font,
-                    fontSize = SP_SMALL_SIZE, maxLines = 1,
-                )
-            }
+                },
+                focused = menuOpen && menu?.focus != null, gutter = SP_GUTTER,
+                hints = { room ->
+                    // never over a tab's word: the Menu tab is the way to the stream's menu
+                    val measurer = rememberTextMeasurer()
+                    val style = TextStyle(fontFamily = font, fontSize = SP_SMALL_SIZE)
+                    val roomPx = with(LocalDensity.current) { room.roundToPx() }
+                    val said = if (streaming) status else listOf("Not streaming")
+                    val text = remember(said, roomPx, style) { said.firstOrNull { measurer.measure(it, style, maxLines = 1).size.width <= roomPx } }
+                    if (text != null) Text(text, color = colors.hint, style = style, maxLines = 1)
+                },
+            )
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (tab) {
-                    StreamPanelTab.TRACKPAD -> TrackpadTab(input, prefs, buttonHeight)
-                    StreamPanelTab.KEYS -> KeysTab(pad, runner)
+                when {
+                    menu != null && menuOpen -> StreamMenuTab(menu)
+                    tab == StreamPanelTab.TRACKPAD -> TrackpadTab(input, prefs, buttonHeight)
+                    else -> KeysTab(pad, runner)
                 }
             }
         }
     }
 }
 
-/** A tab's pill: filled with the accent while [selected], else a hollow ring ([nxButtonRing]). */
+/**
+ * The stream's menu: its rows as the game panel's shortcut tiles ([StreamMenuState.COLUMNS] to a line), the pad's one in the
+ * accent ring; under them how to shut it. Quit session reads as its question after the first press.
+ */
 @Composable
-private fun TabPill(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun StreamMenuTab(menu: StreamMenuState) {
     val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    val scroll = rememberScrollState()
+    Column(
+        Modifier.fillMaxSize().nxScrollFade(scroll).verticalScroll(scroll)
+            .padding(start = SP_GUTTER, end = SP_GUTTER, top = SP_GAP, bottom = SP_GAP),
+        verticalArrangement = Arrangement.spacedBy(SP_MENU_GAP),
+    ) {
+        menu.actions.chunked(StreamMenuState.COLUMNS).forEachIndexed { r, row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SP_MENU_GAP)) {
+                row.forEachIndexed { c, action ->
+                    val index = r * StreamMenuState.COLUMNS + c
+                    val asking = action == StreamMenuAction.QUIT && menu.confirming
+                    MenuTile(menu.label(action), selected = menu.focus == index, filled = asking, Modifier.weight(1f)) { menu.activate(index) }
+                }
+                repeat(StreamMenuState.COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        Text(
+            "MENU: back to the stream", Modifier.fillMaxWidth(), color = colors.hint, fontFamily = font,
+            fontSize = SP_SMALL_SIZE, maxLines = 1, textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** A menu row's tile, as the game panel's shortcut tile: a hollow ring, [filled] while it asks, the pad's in an accent ring a gap outside it. */
+@Composable
+private fun MenuTile(label: String, selected: Boolean, filled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val colors = LocalNxColors.current
+    val shape = RoundedCornerShape(SP_TILE_RADIUS)
     Box(
-        Modifier.heightIn(min = SP_PILL_HEIGHT).clip(RoundedCornerShape(50))
-            .then(if (selected) Modifier.background(colors.accent) else Modifier.nxButtonRing(colors))
+        modifier.heightIn(min = SP_KEY_HEIGHT)
+            .then(if (selected) Modifier.drawBehind {
+                val out = (SP_FOCUS_GAP + SP_FOCUS_RING / 2).toPx()
+                drawRoundRect(
+                    colors.accent, topLeft = Offset(-out, -out), size = Size(size.width + out * 2, size.height + out * 2),
+                    cornerRadius = CornerRadius(SP_TILE_RADIUS.toPx() + out), style = Stroke(SP_FOCUS_RING.toPx()),
+                )
+            } else Modifier)
+            .clip(shape)
+            .then(if (filled) Modifier.background(colors.listText) else Modifier.border(SP_RING, colors.hint.copy(alpha = 0.6f), shape))   // role: a button's grey ring
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            label, color = if (selected) colors.onAccent else colors.listText, fontFamily = LocalNxFont.current,
-            fontSize = SP_SMALL_SIZE, maxLines = 1,
+            label, color = if (filled) colors.background else colors.listText, fontFamily = LocalNxFont.current, fontSize = SP_LABEL_SIZE,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
     }
 }
@@ -275,7 +335,9 @@ private fun PadKey(button: PadButton, runner: MacroRunner) {
 
 private val SP_GUTTER = 16.dp
 private val SP_GAP = 8.dp
-private val SP_PILL_HEIGHT = 40.dp      // a tab pill: a comfortable touch target
+private val SP_MENU_GAP = 10.dp         // between the menu's tiles, as the game panel's
+private val SP_FOCUS_RING = 2.dp        // the pad's ring round a menu tile
+private val SP_FOCUS_GAP = 3.dp         // between that ring and the tile
 private val SP_PAD_RADIUS = 16.dp       // the touch surface's corners
 private val SP_TILE_RADIUS = 18.dp      // a mouse button's corners, as the game panel's tiles
 private val SP_RING = 1.5.dp            // a mouse button's grey ring, as [nxButtonRing]

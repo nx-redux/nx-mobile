@@ -11,6 +11,8 @@ import com.nxredux.mobile.moonlight.MoonlightOption
 import com.nxredux.mobile.moonlight.MoonlightOutcome
 import com.nxredux.mobile.moonlight.MoonlightPairResult
 import com.nxredux.mobile.moonlight.MoonlightSettings
+import com.nxredux.mobile.moonlight.StreamMenuAction
+import com.nxredux.mobile.moonlight.StreamMenuState
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
 import kotlinx.coroutines.CompletableDeferred
@@ -24,6 +26,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -176,20 +179,85 @@ class MoonlightScreenControllerTest {
         }
     }
 
-    @Test fun aConnectedStreamPutsTheControlsOverTheMoonlightPageAndMenuOrItsEndBringsThatPageBack() = runTest {
+    @Test fun aConnectedStreamPutsTheControlsOverTheMoonlightPageAndItsEndBringsThatPageBack() = runTest {
         rig(FakeMoonlight().apply { hosts.value = listOf(host("a"), host("b")) }) {
             c.open()
             press(NxButton.DOWN)
             val lit = selection.value
             ml.live.value = true
             assertEquals(Screen.MoonlightControls, screen.value)
-            press(NxButton.MENU)   // the menu under the controls, the stream still on
-            assertTrue(screen.value is Screen.Moonlight)
-            assertEquals(lit, selection.value)
-            press(NxButton.DOWN, NxButton.DOWN, NxButton.DOWN, NxButton.A)   // b, Add PC, Bottom screen, Trackpad and keys
-            assertEquals(Screen.MoonlightControls, screen.value)
             ml.live.value = false
             assertTrue(screen.value is Screen.Moonlight)
+            assertEquals(lit, selection.value)
+        }
+    }
+
+    @Test fun menuOnTheControlsOpensTheStreamsOwnMenuWhichTakesThePadUntilItShuts() = runTest {
+        rig(FakeMoonlight().apply { hosts.value = listOf(host("a")) }) {
+            c.open()
+            ml.live.value = true
+            press(NxButton.MENU)
+            assertEquals(Screen.MoonlightControls, screen.value)   // the stream keeps its page: the menu is in its panel
+            assertTrue(c.streamMenu.open)
+            assertEquals(0, c.streamMenu.focus)
+            press(NxButton.RIGHT, NxButton.DOWN)
+            assertEquals(StreamMenuAction.QUIT, c.streamMenu.actions[c.streamMenu.focus!!])
+            press(NxButton.B)
+            assertFalse(c.streamMenu.open)
+            assertEquals(emptyList(), ml.calls.filter { it == "disconnect" || it.startsWith("quit") })
+        }
+    }
+
+    @Test fun theNxMenuRowLeavesTheStreamRunningUnderTheMenuAndBackToStreamReturnsItsControls() = runTest {
+        rig(FakeMoonlight().apply { hosts.value = listOf(host("a")) }) {
+            c.open()
+            ml.live.value = true
+            c.streamMenu.open(pad = true)
+            c.streamMenu.activate(c.streamMenu.actions.indexOf(StreamMenuAction.NX_MENU))
+            assertEquals(1, left)   // the menu the tool was opened from
+            assertFalse(c.streamMenu.open)
+            assertFalse("disconnect" in ml.calls)
+            screen.value = Screen.Systems(emptyList())   // where [leave] lands
+            assertTrue(c.backToStream())
+            assertEquals(Screen.MoonlightControls, screen.value)
+            assertFalse(c.backToStream())   // already there
+            ml.live.value = false
+            assertTrue(screen.value is Screen.Moonlight)   // the page the stream was started from
+            assertFalse(c.backToStream())   // no stream: Back on the main menu stays the menu's
+        }
+    }
+
+    @Test fun quitSessionAsksTwiceThenLeavesTheStreamAndQuitsThePcsApp() = runTest {
+        rig(FakeMoonlight().apply { hosts.value = listOf(host("a")) }) {
+            c.open()
+            press(NxButton.A)   // the PC's apps
+            ml.apps.value = MoonlightApps("a", "a", listOf(app(1, "Desktop")), loaded = true, runningAppId = 0)
+            press(NxButton.A)   // Desktop: started
+            assertEquals("start a 1", ml.calls.last())
+            ml.live.value = true
+            val quit = c.streamMenu.actions.indexOf(StreamMenuAction.QUIT)
+            c.streamMenu.open(pad = false)
+            c.streamMenu.activate(quit)
+            assertTrue(c.streamMenu.confirming)
+            assertEquals(StreamMenuState.QUIT_CONFIRM, c.streamMenu.label(StreamMenuAction.QUIT))
+            assertFalse("disconnect" in ml.calls)
+            c.streamMenu.onButton(NxButton.LEFT)   // looked away: the question is dropped
+            assertFalse(c.streamMenu.confirming)
+            c.streamMenu.activate(quit)
+            c.streamMenu.activate(quit)
+            assertEquals(listOf("disconnect", "quit a"), ml.calls.takeLast(2))
+            assertEquals(listOf("quit"), notices)
+        }
+    }
+
+    @Test fun disconnectLeavesTheAppRunningOnThePc() = runTest {
+        rig(FakeMoonlight().apply { hosts.value = listOf(host("a")) }) {
+            c.open()
+            ml.live.value = true
+            c.streamMenu.open(pad = true)
+            c.streamMenu.activate(c.streamMenu.actions.indexOf(StreamMenuAction.DISCONNECT))
+            assertEquals("disconnect", ml.calls.last())
+            assertTrue(ml.calls.none { it.startsWith("quit") })
         }
     }
 

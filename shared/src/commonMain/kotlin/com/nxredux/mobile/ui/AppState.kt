@@ -3522,10 +3522,19 @@ class AppState(
 
     /**
      * The pad is the stream's, not the menu's: the Controls page shows and a stream is connected (as a game's pad is the game's
-     * while its menu is shut). MENU stays the menu's: it opens the Moonlight page under the Controls page.
+     * while its menu is shut). MENU stays the menu's: it opens the stream's own menu, which has the pad until it shuts.
      */
     val streamOwnsPad: Boolean
-        get() = _screen.value is Screen.MoonlightControls && deps.moonlight?.input?.streaming?.value == true
+        get() = _screen.value is Screen.MoonlightControls && deps.moonlight?.input?.streaming?.value == true && moonlightScreens?.streamMenu?.open != true
+
+    /** The running stream's own menu (its panel's Menu tab), for the Controls page; null where there is no Moonlight. */
+    val moonlightStreamMenu: com.nxredux.mobile.moonlight.StreamMenuState? get() = moonlightScreens?.streamMenu
+
+    /** A row of the stream's menu chosen in the stream's own window ([MoonlightScreenController.onStreamAction]). */
+    fun moonlightStreamAction(action: com.nxredux.mobile.moonlight.StreamMenuAction) { moonlightScreens?.onStreamAction(action) }
+
+    /** The stream's controls again, from the NX menu under a running stream ([MoonlightScreenController.backToStream]). */
+    fun backToStream(): Boolean = moonlightScreens?.backToStream() ?: false
 
     /** The Game Tracker list and its lit row beside [screen] (a game's sessions) in the column browser; null otherwise. */
     fun gameTimeParent(screen: Screen): GameTimeParent? = gameTimeScreen?.parentOf(screen)
@@ -4408,7 +4417,7 @@ class AppState(
                 if (artPanel.value != null) { artPanels?.onButton(NxButton.B); return true }   // closes it, or keeps on its question
                 if (ra.backRaPanel()) return true
                 // The Games tab is the main menu: its B is the menu's (nothing to pop), a pushed one's goes back under it.
-                if (s.isTab) return if (s.tabBar?.pushed == true) { popHiddenTab(); true } else false
+                if (s.isTab) return if (s.tabBar?.pushed == true) { popHiddenTab(); true } else backToStream()
                 // Lands only on the main menu (Hidden and Unassigned go to Settings); a Minimal list's title drops back into a Minimal tab's row.
                 intendNav(if (styleOf(s) == MenuStyle.MINIMAL) NavMotion.MINIMAL_BACK else NavMotion.BACK)
                 leaveList(s.source)
@@ -4418,7 +4427,7 @@ class AppState(
                 else if (s.layoutMenu != null) { _screen.value = s.copy(layoutMenu = null); true }
                 else if (s.menu != null) { if (!s.menu.busy) closeContextMenu(); true }
                 else if (s.pushed) { popHiddenTab(); true }
-                else false
+                else backToStream()   // the main menu: nothing to pop, but a stream running above it gets its controls back
             is Screen.Settings -> if (s.nameDraft != null) { _screen.value = s.copy(nameDraft = null); true } else if (s.confirmReset) { _screen.value = s.copy(confirmReset = false); true }
                 else if (s.confirmDriver != null) { _screen.value = s.copy(confirmDriver = null); true } else {   // Back keeps the settings
                 settingsUi.rememberSection(s.section, _selection.value)
