@@ -216,6 +216,9 @@ class AndroidMoonlightSettings(private val context: Context) : MoonlightSettings
             // --- Video ---
             add(resolutionOption(caps))
             add(fpsOption(caps, config.unlockFps))
+            add(textToggle("checkbox_virtual_display", MoonlightGroup.VIDEO, "Virtual display",
+                "Ask the PC for a display of its own at the stream's resolution instead of taking over its monitor (needs Apollo; " +
+                    "Sunshine and GeForce Experience ignore it). Applies when an app is started, not on a resume.", true))
             add(stepper("seekbar_bitrate_kbps", MoonlightGroup.VIDEO, R.string.title_seekbar_bitrate, str(R.string.summary_seekbar_bitrate),
                 BITRATES, config.bitrate, ::bitrateLabel))
             add(choice("frame_pacing", MoonlightGroup.VIDEO, R.string.title_frame_pacing, str(R.string.summary_frame_pacing),

@@ -779,6 +779,9 @@ public class NvHTTP {
         return new String(hexChars);
     }
     
+    /** The app's Virtual display setting, set before a stream starts. */
+    public static volatile boolean virtualDisplay;
+
     public boolean launchApp(ConnectionContext context, String verb, int appId, boolean enableHdr) throws IOException, XmlPullParserException {
         // Using an FPS value over 60 causes SOPS to default to 720p60,
         // so force it to 0 to ensure the correct resolution is set. We
@@ -814,6 +817,8 @@ public class NvHTTP {
             "&remoteControllersBitmap=" + context.streamConfig.getAttachedGamepadMask() +
             "&gcmap=" + context.streamConfig.getAttachedGamepadMask() +
             "&gcpersist="+(context.streamConfig.getPersistGamepadsAfterDisconnect() ? 1 : 0) +
+            // Apollo: a display of the stream's own, at its resolution, instead of the PC's monitor (other hosts ignore it)
+            (virtualDisplay ? "&virtualDisplay=1&scaleFactor=100" : "") +
             MoonBridge.getLaunchUrlQueryParameters());
         if ((verb.equals("launch") && !getXmlString(xmlStr, "gamesession", true).equals("0") ||
                 (verb.equals("resume") && !getXmlString(xmlStr, "resume", true).equals("0")))) {

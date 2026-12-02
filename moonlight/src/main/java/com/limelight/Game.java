@@ -229,6 +229,7 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
 
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
+        com.limelight.nvstream.http.NvHTTP.virtualDisplay = android.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("checkbox_virtual_display", true);
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
         // Enter landscape unless we're on a square screen
