@@ -221,13 +221,14 @@ internal class HomeController(
                 val window = data.window(since, now)
                 // RA pointers and game time both key a game by its library path (GamePath.of), so the paths pass as they are.
                 val unlocks = if (signedIn && window.totalMs > 0L) achievements?.unlocksSince(since, data.playedPaths(since, now)) else null
-                window to unlocks
+                val days = homeMonthDays(data.slices(since, now), since, now, calendar)
+                Triple(window, unlocks, days to homeMonthLength(since, calendar))
             }
         }
-        val (window, unlocks) = computed
+        val (window, unlocks, month) = computed
         val named = { t: GameTotal -> host.resolveOne(t.romPath)?.let { t.copy(name = it.game.shownName) } ?: t }
         val top = window.top?.let(named)
-        return HomeStats(window.totalMs, unlocks, signedIn, top, computed = true)
+        return HomeStats(window.totalMs, unlocks, signedIn, top, computed = true, days = month.first, monthDays = month.second)
     }
 
     /**

@@ -142,6 +142,13 @@ WHERE COALESCE(m2.into_id, g2.id) IN (
   WHERE s.started_at < :now AND COALESCE(s.ended_at, MIN(s.last_seen_at, s.started_at + :maxOpen)) > :since
 );
 
+-- Every session's part inside [since, now], by the same open-session rule as windowGroupTotals: Home's day grid.
+windowSlices:
+SELECT MAX(s.started_at, :since) AS slice_start,
+  MIN(COALESCE(s.ended_at, MIN(s.last_seen_at, s.started_at + :maxOpen)), :now) AS slice_end
+FROM session s
+WHERE s.started_at < :now AND COALESCE(s.ended_at, MIN(s.last_seen_at, s.started_at + :maxOpen)) > :since;
+
 -- Per group, the part of each session inside [since, now], with its target's row and member count. An open session
 -- runs to its last touch, at most :maxOpen after its start (the bound closed sessions get), and never past now. Plays:
 -- the launches with a slice in the window.
