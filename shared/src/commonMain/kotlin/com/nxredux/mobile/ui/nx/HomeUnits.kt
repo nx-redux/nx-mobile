@@ -88,8 +88,11 @@ internal fun homePack(widths: List<Int>, cols: Int): List<HomeCell> {
     }
 }
 
-/** The tools strip's top: one unit over the tab row; with no tools, the tab row itself. */
-internal fun homeStripTop(u: HomeUnits, hasTools: Boolean): Float = if (hasTools) u.h - u.unit else u.h
+/**
+ * The tools strip's top: one unit over the tab row, lifted by the row's pull ([MENU_TAB_ROW_PULL]) so the strip sits as
+ * far over the tab words as they sit over the screen's edge; with no tools, the body's end.
+ */
+internal fun homeStripTop(u: HomeUnits, hasTools: Boolean): Float = if (hasTools) u.h - MENU_TAB_ROW_PULL.value - u.unit else u.h
 
 /** The bottom of the grid's visible room: [HOME_STRIP_MARGIN] over the strip. */
 internal fun homeViewBottom(u: HomeUnits, hasTools: Boolean): Float = if (hasTools) homeStripTop(u, true) - HOME_STRIP_MARGIN else u.h
@@ -117,3 +120,6 @@ internal fun homeDockLefts(dock: List<MainRow>, u: HomeUnits): List<Float> {
 /** The dock's [homeDockLefts] as centres, for the d-pad. */
 internal fun homeDockCentres(dock: List<MainRow>, u: HomeUnits): List<Float> =
     homeDockLefts(dock, u).zip(dock) { x, r -> x + if (r is MainRow.MonthCard || r is MainRow.MostPlayedCard) HOME_DOCK_CHIP_W / 2 else HOME_DOCK_SQUARE / 2 }
+
+/** The tablet dock's top: its squares on the tab row, lifted as the handheld's strip is ([homeStripTop]). */
+internal fun homeDockTop(u: HomeUnits): Float = u.h - MENU_TAB_ROW_PULL.value - HOME_DOCK_SQUARE

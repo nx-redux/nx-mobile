@@ -91,8 +91,8 @@ data class HomeFacts(val console: String?, val time: String?, val achievements: 
 
 /**
  * [row]'s facts. A game: its console, its play time, its achievements (signed in, a set to earn); one never played says
- * so instead. This month: the month's time, achievements and days played. Most played: [topConsole] and its time this
- * month. All games and Welcome: the library's [games] and [consoles]. A pinned tool: what kind it is.
+ * so instead. This month: the month's time, achievements and days played. Most played: its game's ([info], its
+ * [topConsole]). All games and Welcome: the library's [games] and [consoles]. A pinned tool: what kind it is.
  */
 internal fun homeFacts(
     row: MainRow, info: GameInfo?, stats: HomeStats, signedIn: Boolean,
@@ -111,7 +111,11 @@ internal fun homeFacts(
         null, homeStrip(stats).played, null,
         listOfNotNull(stats.unlocks?.takeIf { signedIn }?.let { "$it achievements" }, "${stats.days.count { it > 0L }} of ${stats.days.size} days"),
     )
-    MainRow.MostPlayedCard -> HomeFacts(topConsole, stats.top?.totalMs?.let(GameTimeFormat::duration), null, listOf("this month"))
+    MainRow.MostPlayedCard -> HomeFacts(
+        topConsole,
+        info?.totalMs?.takeIf { it > 0L }?.let(GameTimeFormat::duration),
+        info?.ra?.takeIf { signedIn && it.total > 0 }?.let { it.unlocked to it.total },
+    )
     MainRow.AllGames -> HomeFacts(null, null, null, listOf("$games games", "$consoles consoles"))
     MainRow.PickAGame -> HomeFacts(null, null, null, listOf("$games games ready"))
     is MainRow.PinnedTool -> HomeFacts(null, null, null, listOf(if (row.row.appId != null) "Android app" else "Tool"))
@@ -168,9 +172,9 @@ internal fun HomeTopBlock(name: String, kind: HomeKind, facts: HomeFacts, modifi
     val font = LocalNxFont.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         HomeKindBadge(kind, toolKind = toolKind)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
-                name, color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(18f), lineHeight = homeSp(22f),
+                name, color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(18f), lineHeight = homeSp(20f),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             HomeFactsRow(facts, colors.listText)

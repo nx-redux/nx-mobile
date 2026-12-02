@@ -143,7 +143,7 @@ internal fun HomeGridScreen(
         val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
         if (scrolled) HomeTopFade(g.viewTop)
         if (tv) {
-            HomeBottomFade(u.h - HOME_DOCK_SQUARE - HOME_STRIP_MARGIN)
+            HomeBottomFade(homeDockTop(u) - HOME_STRIP_MARGIN)
             val dock = rows.drop(end)
             HomeDock(
                 rows, strip.filterIndexed { k, _ -> dock[k] != MainRow.MonthCard && dock[k] != MainRow.MostPlayedCard },

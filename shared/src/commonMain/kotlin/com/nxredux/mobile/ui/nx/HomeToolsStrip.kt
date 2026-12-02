@@ -212,7 +212,7 @@ internal fun BoxScope.HomeDock(
     mostName: String?, mostArt: String?, selection: () -> Int, u: HomeUnits,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
 ) {
-    val top = u.h - HOME_DOCK_SQUARE
+    val top = homeDockTop(u)
     tools.forEachIndexed { k, i ->
         val row = rows.getOrNull(i) ?: return@forEachIndexed
         HomeLitSquare(i, selection) { lit ->

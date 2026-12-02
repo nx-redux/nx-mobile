@@ -50,8 +50,9 @@ class HomeTopBlockTest {
         assertEquals(HomeFacts("Game Boy Advance", "14h 32m", null), homeFacts(MainRow.Pin(aw), info, stats, signedIn = false))
     @Test fun homeFactsMonthCard() =
         assertEquals(HomeFacts(null, "19h 40m", null, listOf("12 achievements", "21 of 24 days")), homeFacts(MainRow.MonthCard, null, stats, signedIn = true))
+    // Most played's facts are its game's: the console, its total play time, its achievements.
     @Test fun homeFactsMostPlayed() =
-        assertEquals(HomeFacts("Wii U", "6h 12m", null, listOf("this month")), homeFacts(MainRow.MostPlayedCard, null, stats, signedIn = true, topConsole = "Wii U"))
+        assertEquals(HomeFacts("Wii U", "14h 32m", 21 to 60), homeFacts(MainRow.MostPlayedCard, info, stats, signedIn = true, topConsole = "Wii U"))
     @Test fun homeFactsTool() {
         assertEquals(HomeFacts(null, null, null, listOf("Tool")), homeFacts(MainRow.PinnedTool(ToolRow(ToolKind.SETTINGS, "Settings", null)), null, stats, signedIn = true))
         assertEquals(HomeFacts(null, null, null, listOf("Android app")), homeFacts(MainRow.PinnedTool(ToolRow(ToolKind.APP, "Spotify", null, "com.spotify")), null, stats, signedIn = true))

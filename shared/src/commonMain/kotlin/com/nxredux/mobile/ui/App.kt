@@ -115,6 +115,7 @@ import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.UnselectedArt
 import com.nxredux.mobile.ui.nx.LocalUnselectedArt
 import com.nxredux.mobile.ui.nx.HomeSheetUi
+import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
@@ -664,7 +665,8 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         tileInfo = remember(s.rows, gameInfo, now) { rowTileInfo(s.rows, gameInfo, now) }, layoutKey = s.category,
                         onHomeLayout = onHomeLayout, homeView = homeView.value,
                         homeHeld = { homeHeld.value },
-                        homeGameInfo = { r -> r.game()?.let { gameInfo[it.path] } },
+                        // Most played's facts are its game's.
+                        homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { gameInfo[it.path] } },
                         homeStored = { r -> r.game()?.let { storedMeta.value[it.path] } },
                         homeNow = { now },
                         homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
@@ -694,6 +696,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                                 highlighted = at,
                                 onPick = state::pickLayout,
                                 onDismiss = { state.onButton(NxButton.B) },
+                                top = MENU_ICONS_TOP + MENU_ICONS_ROW,
                             )
                         }
                     }
@@ -894,6 +897,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
         GameListLayoutMenu(
             choices = layoutChoices, current = layoutInUse, highlighted = at,
             onPick = state::pickLayout, onDismiss = { state.onButton(NxButton.B) },
+            // the Games tab keeps its icons where every main menu tab has them
+            top = if (s.isTab) MENU_ICONS_TOP + MENU_ICONS_ROW else MENU_TAB_ROW_HEIGHT,
         )
     }
     // The Games tab's is START's global search (the main menu's prompt); any other list's is its own search.

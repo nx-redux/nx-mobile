@@ -45,10 +45,11 @@ class HomeUnitsTest {
     )
     @Test fun packSkin() = assertEquals(listOf(0 to 0, 0 to 1, 2 to 1), homePack(listOf(4, 2, 2), 4).map { it.col to it.row })
 
+    // The strip sits as far over the tab words as they sit over the screen's edge: 8 dp over the body's end.
     @Test fun stripTopNova() {
         val u = homeUnits(frame(640f, 436f, 38f))
-        assertEquals(376f, homeStripTop(u, hasTools = true), 0.01f); assertEquals(436f, homeStripTop(u, hasTools = false), 0.01f)
-        assertEquals(368f, homeViewBottom(u, hasTools = true), 0.01f); assertEquals(436f, homeViewBottom(u, hasTools = false), 0.01f)
+        assertEquals(368f, homeStripTop(u, hasTools = true), 0.01f); assertEquals(436f, homeStripTop(u, hasTools = false), 0.01f)
+        assertEquals(360f, homeViewBottom(u, hasTools = true), 0.01f); assertEquals(436f, homeViewBottom(u, hasTools = false), 0.01f)
     }
     @Test fun toolsFitIsTheColumns() = assertEquals(8, homeToolsFit(homeUnits(frame(640f, 436f, 38f))))
     @Test fun dockFitTablet() {

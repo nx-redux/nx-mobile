@@ -48,7 +48,7 @@ internal fun HomeMinimalScreen(
             { val s = selection(); if (s in names.indices) s.also { parked[0] = it } else parked[0].coerceIn(0, (names.size - 1).coerceAtLeast(0)) }
         }
         val bottom = when {
-            tv -> HOME_DOCK_SQUARE + HOME_STRIP_MARGIN + HOME_FADE
+            tv -> u.h - homeDockTop(u) + HOME_STRIP_MARGIN + HOME_FADE
             strip.isNotEmpty() -> u.h - homeViewBottom(u, hasTools = true)
             else -> 0f
         }

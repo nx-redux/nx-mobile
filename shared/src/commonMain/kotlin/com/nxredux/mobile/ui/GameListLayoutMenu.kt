@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.nx.LayoutGlyph
 import com.nxredux.mobile.ui.nx.LocalNxColors
@@ -76,13 +77,16 @@ internal fun layoutMenuMove(index: Int, count: Int, columns: Int, button: NxButt
 }
 
 /**
- * The Layout icon's dropdown, under the title row's icons at the page's top right: the [choices]
+ * The Layout icon's dropdown, under the page's icons at its top right ([top]): the [choices]
  * ([GameListLayouts.choices]) as glyphs in a grid ([layoutMenuColumns] wide), [current] (the one in use) the bright glyph
  * ([layoutGlyphInk]), [highlighted] (the d-pad's) on the accent pill and named in the one caption line under the grid. A tap picks a
  * choice ([onPick]); a tap anywhere else closes it ([onDismiss]), as B does.
  */
 @Composable
-fun GameListLayoutMenu(choices: List<GameListLayout>, current: Int, highlighted: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+fun GameListLayoutMenu(
+    choices: List<GameListLayout>, current: Int, highlighted: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit,
+    top: Dp = MENU_TAB_ROW_HEIGHT,   // the icons' row's bottom: the main menu's ([MENU_ICONS_TOP] + [MENU_ICONS_ROW]) sit lower
+) {
     if (choices.isEmpty()) return
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -92,7 +96,7 @@ fun GameListLayoutMenu(choices: List<GameListLayout>, current: Int, highlighted:
     BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
         Column(
             Modifier.align(Alignment.TopEnd)
-                .padding(top = MENU_TAB_ROW_HEIGHT, end = nxPageInset().end - TOP_ICON_INSET)
+                .padding(top = top, end = nxPageInset().end - TOP_ICON_INSET)
                 // as wide as the grid or the longest caption, never past the screen less a margin each side
                 .widthIn(max = (maxWidth - MENU_SIDE_MARGIN * 2).coerceAtLeast(CELL)).width(IntrinsicSize.Max)
                 .background(colors.modalPanel, RoundedCornerShape(16.dp))

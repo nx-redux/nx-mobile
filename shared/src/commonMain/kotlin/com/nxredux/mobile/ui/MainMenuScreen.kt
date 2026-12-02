@@ -46,6 +46,7 @@ import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.LocalFooterMode
 import com.nxredux.mobile.ui.nx.mainMenuBodyChrome
 import com.nxredux.mobile.ui.nx.HomeFrame
+import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_PULL
 import com.nxredux.mobile.ui.nx.HOME_ICONS_CENTRE
 import com.nxredux.mobile.ui.nx.HomeCarouselScreen
 import com.nxredux.mobile.ui.nx.HomeListScreen
@@ -520,7 +521,7 @@ private fun homeSquare(row: MainRow?): Boolean =
 private const val GRID_TITLE_LINES = 2
 
 /** How much of the bottom tab row's empty top the page above takes: the gap over the tab words, less this. */
-private val TAB_ROW_PULL = 8.dp
+private val TAB_ROW_PULL = MENU_TAB_ROW_PULL
 
 /** The room the main menu's bottom row ([MenuBottomRow]) takes from the page above: the row less [TAB_ROW_PULL]. */
 internal val MENU_BOTTOM_ROW_ROOM: Dp = MENU_TAB_ROW_HEIGHT - TAB_ROW_PULL

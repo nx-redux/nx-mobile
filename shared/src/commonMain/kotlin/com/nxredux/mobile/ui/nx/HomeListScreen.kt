@@ -89,7 +89,7 @@ internal fun HomeListScreen(
         }
         ListHomePicture(games, gameAt, frame.portrait, frame.w * if (tv) LIST_PICTURE_FROM_TV else LIST_PICTURE_FROM)
         val bottom = when {
-            tv -> HOME_DOCK_SQUARE + HOME_STRIP_MARGIN + HOME_FADE
+            tv -> u.h - homeDockTop(u) + HOME_STRIP_MARGIN + HOME_FADE
             strip.isNotEmpty() -> u.h - homeViewBottom(u, hasTools = true)
             else -> 0f
         }
