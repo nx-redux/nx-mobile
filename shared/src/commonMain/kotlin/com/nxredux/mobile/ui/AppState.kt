@@ -1499,9 +1499,8 @@ class AppState(
     }
 
     /**
-     * [category]'s remembered row. Home's is the same row where it still shows (a rotation may have moved its index, the
-     * slots following the frame); else Continue for a launched pin; else moved with [homeClamp] when its shape changed
-     * since it was remembered.
+     * [category]'s remembered row. Home's is the same row where it still shows (a rotation may have moved its index);
+     * else Continue for a launched pin; else its index within the rows ([HomeController.rememberedRow]).
      */
     private fun rememberedRow(category: MenuCategory, rows: List<MainRow>): ListSelection {
         val r = tabSelections[category] ?: return ListSelection(if (category == MenuCategory.HOME) homeInitialIndex(rows) else 0, rows.size)
@@ -1542,9 +1541,8 @@ class AppState(
 
     /**
      * The row to keep when the main menu [from] is rebuilt as [to]: the same index on the same tab, -1 (the remembered
-     * row) on another. Home with a new shape (a pin gone, other columns) clamps it into its section ([homeClamp]); a
-     * shelf game follows itself, or its pin when it was just pinned ([homeFind]). The Carousel Home keeps the index in
-     * the row (a gone last card lands on the one before it).
+     * row) on another. Home keeps the same row where it still shows, else the index within the rows; a shelf game
+     * follows itself, or its pin when it was just pinned ([HomeController.keptIndex]).
      */
     private fun keptIndex(from: Screen.Systems, to: Screen.Systems): Int {
         if (to.category != from.category) return -1

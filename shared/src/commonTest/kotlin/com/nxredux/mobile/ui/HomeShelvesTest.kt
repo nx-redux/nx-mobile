@@ -6,7 +6,6 @@ import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.nx.HomeShelf
-import com.nxredux.mobile.ui.nx.homeShelfCap
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -72,15 +71,6 @@ class HomeShelvesTest {
         val s = homeShelves(lib, emptyMap(), emptySet(), emptySet(), now, 100)
         assertEquals(4, names(s, HomeShelf.NEW).size); assertEquals(4, names(s, HomeShelf.NOT_STARTED).size)
         assertEquals(4, homeShelfMax(HomeShelf.NOT_STARTED)); assertEquals(4, homeShelfMax(HomeShelf.NEW)); assertEquals(4, homeShelfMax(HomeShelf.PICK_UP))
-    }
-    // Grid Home's shelves: 4 in portrait (two rows of 2) and on a row of 4 or more (the large face), else 3 (a landscape
-    // row of 3). List, Minimal and Carousel show 3.
-    @Test fun gridShelfCapFollowsTheBoardsRow() {
-        assertEquals(4, homeShelfCap(portrait = true, perRow = 2))
-        assertEquals(3, homeShelfCap(portrait = false, perRow = 3))
-        assertEquals(4, homeShelfCap(portrait = false, perRow = 2))   // two whole rows of 2 (a 4:3 handheld), no half-empty row
-        assertEquals(4, homeShelfCap(portrait = false, perRow = 4))
-        assertEquals(3, HOME_SHELF_LIST_MAX)
     }
     @Test fun unassignedAndAndroidAreLeftOut() {
         val un = SystemFolder("Unassigned", "", null, emptyList(), null, null, "", true)

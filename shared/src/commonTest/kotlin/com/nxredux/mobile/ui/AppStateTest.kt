@@ -125,10 +125,7 @@ import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.NxSettingControl
 import com.nxredux.mobile.ui.nx.control
 import com.nxredux.mobile.ui.nx.HomeFrame
-import com.nxredux.mobile.ui.nx.HomeToolMode
-import com.nxredux.mobile.ui.nx.HomeTopKind
 import com.nxredux.mobile.ui.nx.HomeShelf
-import com.nxredux.mobile.ui.nx.homeBoard
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.LauncherChrome
 import com.nxredux.mobile.ui.nx.ListSelection
@@ -13232,21 +13229,6 @@ class AppStateTest {
         assertEquals(2, gameTime.windowCalls)
     }
 
-    // With a Most played, the strip is two lines on every face.
-    @Test fun the_strip_is_two_lines_on_every_face() = runTest {
-        val gameTime = HomeGameTime(WindowTotals(3_600_000L, total(tetris, "Tetris (World)", 3_600_000L)))
-        val state = state(MemorySettings(ContentRef("Home")), data = FakeUserData(recents = listOf(Recent(tetris))), now = { 100 * 86_400_000L }, gameTime = gameTime)
-        state.load(); advanceUntilIdle()
-        assertNotNull(state.strip.most)
-        state.onHomeLayout(LAND); advanceUntilIdle()
-        assertEquals(2, state.homeView.value.lines)                      // wide landscape
-        state.onHomeLayout(HomeFrame(933f, 616f, false, 933f / 704f)); advanceUntilIdle()
-        assertEquals(2, state.homeView.value.lines)                      // landscape, not wide
-        state.onHomeLayout(PORT); advanceUntilIdle()
-        assertEquals(2, state.homeView.value.lines)                      // the portrait type: two
-        state.onHomeLayout(HomeFrame(399f, 298f, false, 399f / 386f)); advanceUntilIdle()
-        assertEquals(2, state.homeView.value.lines)                      // the Flip's cover: landscape, but narrow: two
-    }
 
     /** The unfolded Fold's Home body: the large face (its discovery shelves under the pins). */
     private val FOLD = HomeFrame(933f, 572f, false, 933f / 660f)
@@ -13641,17 +13623,14 @@ class AppStateTest {
         assertEquals(7, state.homeSheetTools().size)
     }
 
-    // The view names the frame and strip lines its rows were built for (none before the first report), so HomeScreen
-    // places rows built for an older frame on their own board until the rebuild for the new one arrives.
+    // The view names the frame its rows were built for (none before the first report).
     @Test fun the_home_view_carries_the_frame_its_rows_were_built_for() = runTest {
         val state = b2Home(games = 3, tools = 2); state.load(); advanceUntilIdle()
         assertNull(state.homeView.value.frame)
         state.onHomeLayout(LAND); advanceUntilIdle()
         assertEquals(LAND, state.homeView.value.frame)
-        assertEquals(1, state.homeView.value.lines)                     // landscape: the strip on one line
         state.onHomeLayout(PORT); advanceUntilIdle()
         assertEquals(PORT, state.homeView.value.frame)
-        assertEquals(homeStripLines(state.homeView.value.strip), state.homeView.value.lines)
     }
 
     // A rebuild landing while the switcher is up publishes its own view; closing the switcher restores the older Home
@@ -13673,7 +13652,7 @@ class AppStateTest {
         assertEquals(PORT, state.homeView.value.frame)
     }
 
-    // A pinned tool tile sits in the tools band below the top section: A opens the tool.
+    // A pinned tool sits in the tools strip after the grid: A opens the tool.
     @Test fun a_pinned_tool_tile_opens_its_tool() = runTest {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val files = MemoryPrivateFiles().apply { this.files[ToolPins.FILE] = "GAME_TIME" }   // Game Tracker pinned on Home
@@ -13682,7 +13661,7 @@ class AppStateTest {
         state.load(); advanceUntilIdle()
         state.onHomeLayout(LAND); advanceUntilIdle()
         val at = state.screen.value.homeRows.indexOfFirst { it is MainRow.PinnedTool }
-        assertTrue(at >= state.homeView.value.topCount)                 // in the tools band below the top section
+        assertTrue(state.screen.value.homeRows.take(at).none(::homeStripRow))   // the strip's first square
         state.select(at); state.onButton(NxButton.A); advanceUntilIdle()
         assertIs<Screen.GameTime>(state.screen.value)
     }

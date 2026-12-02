@@ -113,7 +113,7 @@ fun MainMenuScreen(
     tileInfo: (Int) -> List<InfoLine> = { emptyList() },   // Grid and Home pins: a row's game's count-only info, in its tile (read lazily per tile)
     layoutKey: Any? = null,               // the tab laid out (its category): a Grid re-reports its columns, a Carousel row snaps, for each
     onHomeLayout: (HomeFrame) -> Unit = {},   // Home reports its body's frame here (its size, portrait type, menu area ratio)
-    homeView: HomeView = HomeView(null, 1, 0, 0),   // Home: the strip, the top section's size, the pinned counts
+    homeView: HomeView = HomeView(null, 0, 0),   // Home: the stats, the pinned counts, the frame the rows were built for
     continueInfo: () -> List<InfoLine> = { emptyList() },   // Home: Continue's game info (full)
     raSignedIn: Boolean = false,          // Home: false drops achievement data from Continue and the pinned games
     controllerArt: Boolean = false,       // a List or Carousel Consoles tab: Layouts → Consoles background is Controller
@@ -135,7 +135,7 @@ fun MainMenuScreen(
     homeNow: () -> Long = { 0L },         // Home on a tablet: the clock, for "last played"
 ) {
     val rows = screen.rows
-    val home = screen.category == MenuCategory.HOME   // the Home tab: [HomeListScreen], [HomeScreen] (Grid), [HomeCarouselScreen] or [HomeMinimalScreen] by its own style
+    val home = screen.category == MenuCategory.HOME   // the Home tab: [HomeListScreen], [HomeGridScreen] (Grid), [HomeCarouselScreen] or [HomeMinimalScreen] by its own style
     val shared = remember(rows) { rows.mapNotNull { (it as? MainRow.System)?.system }.groupingBy { it.displayName }.eachCount().filterValues { it > 1 }.keys }   // rows merge by name (GBA and MGBA are one row): a tag badge only if two rows still share one
     val index = rememberUpdatedState(selectedIndex)
     val selection = remember { { index.value() } }   // the row reads it where it shows (its slide, its items), not here

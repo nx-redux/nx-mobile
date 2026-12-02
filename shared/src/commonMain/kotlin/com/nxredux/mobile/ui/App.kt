@@ -612,7 +612,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
             // A Grid reports its columns only while its page is the one showing (a page sliding out never overwrites the count).
             // Equal, not the same object: a main menu tab's page laid out beside the one showing (its swipe's neighbour) holds an
             // equal copy of the screen, and keeps it once it shows, so an identity check would drop its reports for good.
-            // Keyed on [live] too: the page sends its reports again when it starts showing ([HomeScreen], [NxTileGrid]).
+            // Keyed on [live] too: the page sends its reports again when it starts showing ([HomeGridScreen], [NxTileGrid]).
             val shows = live.value
             val onGridLayout: (Int) -> Unit = remember(s, shows) { { columns -> if (state.screen.value == s) state.onGridLayout(columns) } }
             val onHomeLayout: (HomeFrame) -> Unit = remember(s, shows) { { f -> if (state.screen.value == s) state.onHomeLayout(f) } }   // likewise Home's body frame

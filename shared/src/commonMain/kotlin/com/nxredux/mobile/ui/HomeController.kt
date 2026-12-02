@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.tryOr
-import com.nxredux.mobile.ui.nx.homeShelfCap
 import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.gametime.GameTimeData
 import com.nxredux.mobile.gametime.GameTotal
@@ -38,11 +37,11 @@ import kotlin.coroutines.CoroutineContext
 /** Home's frame before its screen reports one: a 960 × 344 landscape stand-in. */
 private val HOME_STAND_IN = HomeFrame(960f, 344f, false)
 
-/** How many Home builds [HomeController] keeps, to know the frame and strip lines older rows on screen were built for. */
+/** How many Home builds [HomeController] keeps, to know the view of older rows still on screen. */
 private const val HOME_BUILDS_KEPT = 8
 
-/** One Home build: its [rows], their [view], and the [frame] and strip [lines] its board was made on. */
-private data class HomeBuild(val rows: List<MainRow>, val view: HomeView, val frame: HomeFrame, val lines: Int)
+/** One Home build: its [rows] and their [view]. */
+private data class HomeBuild(val rows: List<MainRow>, val view: HomeView)
 
 /**
  * What [Home] was built from (to rebuild it with new stats or a new frame, no I/O): [recent] are recent.txt's paths, for
@@ -123,7 +122,7 @@ internal class HomeController(
     /** What Home was last built from ([AppState]'s main rows set it). */
     var homeInputs: HomeInputs? = null
     var homeFrame: HomeFrame? = null   // Home's body as its screen last reported it (null: not laid out yet)
-    private val _homeView = MutableStateFlow(HomeView(null, 1, 0, 0))
+    private val _homeView = MutableStateFlow(HomeView(null, 0, 0))
     /** What Home draws beside its rows (the strip, the top section's size, the pinned counts), for the rows on screen. */
     val homeView: StateFlow<HomeView> = _homeView.asStateFlow()
     /** The last Home builds, newest first ([HOME_BUILDS_KEPT]): rows on screen may be older than the newest (a menu holds the swap back). */
@@ -173,10 +172,9 @@ internal class HomeController(
 
     /** [built] is the Home tab now: its view shows once the screen shows its rows ([publishHomeView]). */
     fun noteHomeBuilt(built: Home, rows: List<MainRow> = homeRows(built)) {
-        val lines = homeStripLines(built.strip)
         val (games, consoles) = host.libraryCounts()
         val view = homeView(built, rows).copy(
-            frame = homeFrame, lines = lines, stats = homeStats, top = homeStats.top?.let { host.resolveOne(it.romPath) },
+            frame = homeFrame, stats = homeStats, top = homeStats.top?.let { host.resolveOne(it.romPath) },
             libraryGames = games, libraryConsoles = consoles,
         )
         // When the first real frame produces rows equal to the stand-in build's, MutableStateFlow keeps the stand-in
@@ -185,8 +183,7 @@ internal class HomeController(
         val key = if (prev != null && prev.view.frame == null && prev.rows == rows) {
             homeBuilds.removeFirst(); prev.rows
         } else rows
-        // The view carries the frame and lines the rows were built for: HomeScreen places them on that board.
-        homeBuilds.addFirst(HomeBuild(key, view, homeFrameNow(), lines))
+        homeBuilds.addFirst(HomeBuild(key, view))
         while (homeBuilds.size > HOME_BUILDS_KEPT) homeBuilds.removeLast()
         publishHomeView()
     }
