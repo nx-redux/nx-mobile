@@ -4537,6 +4537,39 @@ class AppStateTest {
         assertEquals(MenuCategory.TOOLS, state.screen.value.menuTab)
     }
 
+    // A on This month opens Game Tracker.
+    @Test fun grid_home_month_card_opens_game_tracker() = runTest {
+        val tracker = object : GameTimeData by NoGameTime { override suspend fun totals() = emptyList<GameTotal>() }
+        val state = homeFixture(gridHome(), gameTime = tracker)
+        state.onHomeLayout(novaHome); advanceUntilIdle()
+        state.select(assertIs<Screen.Systems>(state.screen.value).rows.indexOf(MainRow.MonthCard))
+        state.onButton(NxButton.A); advanceUntilIdle()
+        assertIs<Screen.GameTime>(state.screen.value)
+    }
+
+    // Most played whose game left the library: A opens Game Tracker, where its time still is.
+    @Test fun grid_home_most_played_gone_opens_game_tracker() = runTest {
+        val tracker = object : GameTimeData by NoGameTime {
+            override suspend fun totals() = emptyList<GameTotal>()
+            override suspend fun window(sinceMs: Long, nowMs: Long) = WindowTotals(3_600_000L, total("/Roms/Gone (GB)/Gone.gb", "Gone", 3_600_000L))
+        }
+        val state = homeFixture(gridHome(), gameTime = tracker)
+        state.onHomeLayout(novaHome); advanceUntilIdle()
+        val rows = assertIs<Screen.Systems>(state.screen.value).rows
+        assertTrue(MainRow.MostPlayedCard in rows, "$rows")
+        state.select(rows.indexOf(MainRow.MostPlayedCard))
+        state.onButton(NxButton.A); advanceUntilIdle()
+        assertIs<Screen.GameTime>(state.screen.value)
+    }
+
+    // Carousel's All games card: A opens the Games tab.
+    @Test fun carousel_home_all_games_opens_games() = runTest {
+        val state = homeFixture(carouselHome())
+        state.select(assertIs<Screen.Systems>(state.screen.value).rows.indexOf(MainRow.AllGames))
+        state.onButton(NxButton.A); advanceUntilIdle()
+        assertEquals(MenuCategory.GAMES, state.screen.value.menuTab)
+    }
+
     // Minimal Home: the games as names, then the tools strip. UP from the first name and DOWN from the last reach the
     // strip on a fresh press (a held key's repeat stops at the ends); from the strip DOWN wraps to the first name.
     @Test fun minimal_home_reaches_the_strip_on_a_fresh_press_and_a_held_key_stops_at_the_ends() = runTest {

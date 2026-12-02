@@ -43,10 +43,11 @@ class HomeControllerTest {
         assertNull(homeRowIn(MainRow.Shelf(g2, shelf), rows))
     }
 
-    // A tool now behind the strip's +N (a narrower frame) lands on +N.
+    // A tool still pinned but now behind the strip's +N (a narrower frame) lands on +N.
     @Test fun aToolBehindMoreLandsOnIt() {
         val rows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.PinnedTool(t1), MainRow.MoreTools(2))
-        assertEquals(2, homeRowIn(MainRow.PinnedTool(t2), rows))
+        assertEquals(2, homeToolIn(MainRow.PinnedTool(t2), rows, pinned = listOf(t1, t2)))
+        assertNull(homeToolIn(MainRow.PinnedTool(t2), rows, pinned = listOf(t1)))   // unpinned: not behind +N
     }
 
     // A launched pin or shelf game left the rows for Continue: the focus follows it to row 0.
@@ -72,10 +73,11 @@ class HomeControllerTest {
         override fun switchTab(step: Int) { switched += step }
         override fun openPinnedTool(row: ToolRow) { opened += row }
     }
+    private var lastScreen = MutableStateFlow<Screen>(Screen.Loading)
     private fun tools(n: Int) = (1..n).map { ToolRow(ToolKind.APP, "App $it", null, "app.$it") }
     private fun controller(host: Host, rows: List<MainRow> = emptyList(), sel: Int = 0): Pair<HomeController, MutableStateFlow<ListSelection>> {
         val selection = MutableStateFlow(ListSelection(sel, rows.size))
-        val screen = MutableStateFlow<Screen>(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, rows))))
+        val screen = MutableStateFlow<Screen>(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, rows)))).also { lastScreen = it }
         val c = HomeController(CoroutineScope(Dispatchers.Unconfined), screen, selection, FixedOffsetCalendar(), null, null, Dispatchers.Unconfined, host)
         c.homeFrame = HomeFrame(844f, 346f, false, insetStart = 38f, insetEnd = 38f)   // a phone: five a sheet row
         return c to selection
@@ -180,5 +182,26 @@ class HomeControllerTest {
             val (c, _) = controller(Host(style), from, sel = 1)
             assertEquals(0, c.keptIndex(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, from))), Screen.Systems(listOf(MenuTab(MenuCategory.HOME, to)))), "$style")
         }
+    }
+
+    // The sheet belongs to Home: off Home it closes and takes no button.
+    @Test fun theSheetClosesOffHome() {
+        val (c, _) = controller(Host())
+        c.homeInputs = HomeInputs(null, emptyList(), tools(7), emptySet())
+        c.openToolsSheet()
+        lastScreen.value = Screen.Systems(listOf(MenuTab(MenuCategory.TOOLS, emptyList())))
+        assertEquals(false, c.sheetButton(NxButton.A))
+        assertNull(c.toolsSheet.value)
+    }
+
+    // A tool unpinned (not behind +N) keeps its place in the strip, not +N.
+    @Test fun anUnpinnedToolKeepsItsPlaceNotMore() {
+        val cont = MainRow.Continue(g1, ResumeInfo.NONE)
+        val tA = ToolRow(ToolKind.APP, "A", null, "a"); val tB = ToolRow(ToolKind.APP, "B", null, "b"); val tC = ToolRow(ToolKind.APP, "C", null, "c")
+        val from = listOf(cont, MainRow.PinnedTool(tA), MainRow.PinnedTool(tB), MainRow.MoreTools(2))
+        val to = listOf(cont, MainRow.PinnedTool(tA), MainRow.PinnedTool(tC), MainRow.MoreTools(1))
+        val (c, _) = controller(Host(), from, sel = 2)
+        c.homeInputs = HomeInputs(cont, emptyList(), listOf(tA, tC, tools(1)[0]), emptySet())   // B unpinned
+        assertEquals(2, c.keptIndex(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, from))), Screen.Systems(listOf(MenuTab(MenuCategory.HOME, to)))))
     }
 }

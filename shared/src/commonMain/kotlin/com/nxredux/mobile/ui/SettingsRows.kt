@@ -601,7 +601,7 @@ internal class SettingsRows(
             SettingsRow(SettingsKind.SHELF_SHOWN, "New shelf", showHide(s.showNewShelf), shelf = HomeShelf.NEW).takeIf { on && c == MenuCategory.HOME },
             SettingsRow(SettingsKind.SHELF_SHOWN, "Not started shelf", showHide(s.showNotStartedShelf), shelf = HomeShelf.NOT_STARTED).takeIf { on && c == MenuCategory.HOME },
             SettingsRow(SettingsKind.SHELF_SHOWN, "Most played shelf", showHide(s.showMostPlayedShelf), shelf = HomeShelf.MOST_PLAYED).takeIf { on && c == MenuCategory.HOME },
-            // Home's stats strip (its cards' info follows Extra info).
+            // Home's This month and Most played cards (the tablet's dock chips).
             SettingsRow(SettingsKind.HOME_STATS, "Stats", showHide(s.menuHomeStats)).takeIf { on && c == MenuCategory.HOME },
             SettingsRow(SettingsKind.MENU_ORIENTATION, "Orientation", orientationLabel(MenuStyles.orientationOf(s.menuOrientations, c)), category = c)
                 .takeIf { on && c != MenuCategory.HOME && style == MenuStyle.CAROUSEL },

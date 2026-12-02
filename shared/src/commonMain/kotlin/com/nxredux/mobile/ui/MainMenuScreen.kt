@@ -150,7 +150,7 @@ fun MainMenuScreen(
     val swipeable = style == MenuStyle.LIST || style == MenuStyle.MINIMAL || style == MenuStyle.GRID ||
         (style == MenuStyle.CAROUSEL && orientation == MenuOrientation.VERTICAL && !home)
     val pageHeightPx = remember { mutableIntStateOf(0) }   // this page's height: a Carousel's row centres on it, not on its body
-    Box(modifier.fillMaxSize().onSizeChanged { pageHeightPx.intValue = it.height }.tabSwipe(swipeable && screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null, onTabSwipe)) {
+    Box(modifier.fillMaxSize().onSizeChanged { pageHeightPx.intValue = it.height }.tabSwipe(swipeable && screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null && homeSheet == null, onTabSwipe)) {
         // The Recent and Search icons at the top get the switcher title's eased top band behind a List's rows, so its
         // reach never dims the first row (Home's other styles draw their own, under the stats header's strip).
         val layoutIcon = onLayout.takeIf { LocalHasTouchscreen.current }

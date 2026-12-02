@@ -37,4 +37,10 @@ class HomeCarouselNavTest {
         assertEquals(184f, homeCarouselCard(roomH = 200f, tv = false))
         assertEquals(0.76f, HOME_CAROUSEL_SIDE)
     }
+    // The cards drawn: those within half the screen (plus one) of the shown position, at a side card's pitch.
+    @Test fun windowCoversTheScreen() {
+        assertEquals(0..5, homeCarouselWindow(pos = 2f, count = 20, width = 640f, side = 161f))
+        assertEquals(0..2, homeCarouselWindow(pos = 0f, count = 3, width = 640f, side = 161f))
+        assertEquals(7..13, homeCarouselWindow(pos = 10.5f, count = 20, width = 640f, side = 161f))
+    }
 }

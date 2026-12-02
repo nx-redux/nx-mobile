@@ -39,10 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nxredux.mobile.ui.HomeMonthCell
 import com.nxredux.mobile.ui.HomeStrip
+import com.nxredux.mobile.ui.homeMonthAchievements
 import com.nxredux.mobile.ui.MainRow
 
 /** The hairline every Home tile and square wears over its art: the ink at 14%. */
@@ -104,7 +104,7 @@ internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, radius: 
         }
         is MainRow.MoreTools -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround), contentAlignment = Alignment.Center) {
             // role: the strip's "+N" count
-            Text("+${row.count}", color = colors.listText.copy(alpha = 0.7f), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text("+${row.count}", color = colors.listText.copy(alpha = 0.7f), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(15f))
         }
         MainRow.AddTool -> Box(modifier.size(size).homeFrame(selected, radius, hairline = false, ringGround = ringGround), contentAlignment = Alignment.Center) {
             val dash = colors.listText.copy(alpha = 0.22f)   // role: the dashed "+" square's border
@@ -230,8 +230,8 @@ internal fun BoxScope.HomeDock(
         ) {
             HomeMonthGrid(cells, lit, 4.5.dp, 1.5.dp, Modifier.size(41.dp, 35.dp))
             Column {
-                Text(strip.played, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 1)
-                Text(listOfNotNull("This month", strip.achievements?.let { "$it achievements" }).joinToString(" · "), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(strip.played, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f), lineHeight = homeSp(20f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull("This month", homeMonthAchievements(strip)).joinToString(" · "), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(11f), lineHeight = homeSp(14f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -243,8 +243,8 @@ internal fun BoxScope.HomeDock(
         ) {
             AsyncImage(mostArt, null, Modifier.width(76.dp).fillMaxHeight().clip(RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp)), contentScale = ContentScale.Crop)
             Column(Modifier.padding(end = 12.dp)) {
-                Text(mostName.orEmpty(), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull("Most played", strip?.most?.time).joinToString(" · "), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
+                Text(mostName.orEmpty(), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(14f), lineHeight = homeSp(18f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull("Most played", strip?.most?.time).joinToString(" · "), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(11f), lineHeight = homeSp(14f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

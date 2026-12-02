@@ -1812,6 +1812,7 @@ class AppState(
 
     /** L1 / R1 on the main menu: the previous / next tab, wrapping; each tab keeps its row. */
     private fun switchTab(step: Int) {
+        homeTab.closeToolsSheet()
         val (tabs, at) = tabRowOf(_screen.value) ?: return
         if (tabs.size < 2) return
         selectTab((at + step).mod(tabs.size))
@@ -1848,6 +1849,7 @@ class AppState(
     /** A tap on a tab, or [switchTab]. Landing on Tools refreshes what its pages show. */
     fun selectTab(index: Int) {
         if (loader.active) return   // a screen is loading: only B (cancel) acts, as for L1 / R1
+        homeTab.closeToolsSheet()
         val (tabs, _) = tabRowOf(_screen.value) ?: return
         val category = tabs.getOrNull(index) ?: return
         rememberMenuSelection()
@@ -4361,6 +4363,7 @@ class AppState(
 
     /** Returns true when a screen was popped. */
     fun back(): Boolean {
+        if (homeTab.toolsSheet.value != null) { homeTab.closeToolsSheet(); return true }   // the Pinned tools sheet: Back closes it
         if (_message.value != null) { dismissMessage(); return true }   // a page's message dialog: Back closes it, the page stays
         if (settingsUi.closePopup()) return true   // a touch chooser or a Settings row's info popup: Back closes it
         if (controlBindings.capturingShortcut.value != null) { controlBindings.cancelCapture(); return true }   // press to bind: Back cancels it, the page stays

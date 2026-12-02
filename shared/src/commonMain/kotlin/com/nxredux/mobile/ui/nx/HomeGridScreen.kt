@@ -185,18 +185,18 @@ internal fun HomeTvDetails(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 HomeKindBadge(kind, toolKind = (row as? MainRow.PinnedTool)?.row?.kind)
-                Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+                Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(14f), maxLines = 1)
             }
             Text(
-                homeTopName(row, stats), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 40.sp,
-                lineHeight = 46.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp),
+                homeTopName(row, stats), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(40f),
+                lineHeight = homeSp(46f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp),
             )
-            Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(15f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
             if (game) Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
                 homeTvStats(gameInfo(row), signedIn, now()).forEach { (label, value) ->
                     Column {
-                        Text(value, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, maxLines = 1)
-                        Text(label, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.sp, maxLines = 1)
+                        Text(value, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(26f), maxLines = 1)
+                        Text(label, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(11f), letterSpacing = 1.sp, maxLines = 1)
                     }
                 }
             }

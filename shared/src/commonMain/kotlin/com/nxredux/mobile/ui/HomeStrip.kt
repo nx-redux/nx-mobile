@@ -25,3 +25,6 @@ internal fun homeStrip(stats: HomeStats): HomeStrip {
 /** A ROM title as the strip shows it: region, version and dump tags in (…) or […] dropped, spaces squeezed (the raw title, trimmed, when nothing else is left). */
 internal fun homeStripTitle(raw: String): String =
     raw.replace(Regex("""\s*[(\[][^)\]]*[)\]]"""), "").replace(Regex("""\s+"""), " ").trim().ifBlank { raw.trim() }
+
+/** This month's achievements as the card and the dock chip say them; none while nothing was played, none signed out. */
+internal fun homeMonthAchievements(strip: HomeStrip): String? = strip.achievements?.takeUnless { strip.playedDim }?.let { "$it achievements" }

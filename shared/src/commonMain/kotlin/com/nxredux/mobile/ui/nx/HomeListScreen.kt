@@ -98,7 +98,7 @@ internal fun HomeListScreen(
             val inset = nxPageInset()
             HomePickCard(
                 selection, onSelect, onOpen, onLongPress?.takeIf { tabMenu }, frame.portrait,
-                Modifier.padding(start = inset.start, end = inset.end, top = MENU_TAB_ROW_HEIGHT + 12.dp, bottom = bottom.dp + 12.dp).fillMaxSize(),
+                Modifier.padding(start = inset.start, end = inset.end, top = iconsRoom + 12.dp, bottom = bottom.dp + 12.dp).fillMaxSize(),
             )
         } else {
             val names = remember(games) { homeListRows(games) }

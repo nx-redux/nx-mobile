@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.gametime.GameTimeFormat
@@ -37,6 +38,10 @@ import com.nxredux.mobile.ui.ToolKind
 import com.nxredux.mobile.ui.homeStrip
 import com.nxredux.mobile.ui.homeStripTitle
 import org.jetbrains.compose.resources.painterResource
+
+/** [sp] at Appearance → Text size ([nxTextScale]), as every text on Home. */
+@Composable
+internal fun homeSp(sp: Float): TextUnit = (sp * nxTextScale()).sp
 
 /** Why a row is on Home: its badge's glyph and its name in the top block. */
 enum class HomeKind { CONTINUE, PINNED, MOST_PLAYED, NEW, NOT_STARTED, PICK_UP, THIS_MONTH, ALL_GAMES, TOOL, WELCOME }
@@ -165,7 +170,7 @@ internal fun HomeTopBlock(name: String, kind: HomeKind, facts: HomeFacts, modifi
         HomeKindBadge(kind, toolKind = toolKind)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                name, color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 22.sp,
+                name, color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(18f), lineHeight = homeSp(22f),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             HomeFactsRow(facts, colors.listText)
@@ -177,8 +182,10 @@ internal fun HomeTopBlock(name: String, kind: HomeKind, facts: HomeFacts, modifi
 @Composable
 internal fun HomeFactsRow(facts: HomeFacts, ink: Color, size: Float = 12f) {
     val font = LocalNxFont.current
-    @Composable fun word(text: String, color: Color) =
-        Text(text, color = color, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = size.sp, lineHeight = (size + 4).sp, maxLines = 1, softWrap = false)
+    @Composable fun word(text: String, color: Color, modifier: Modifier = Modifier) = Text(
+        text, color = color, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(size), lineHeight = homeSp(size + 4),
+        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = modifier,
+    )
     val grey = LocalNxColors.current.hint
     @Composable fun icon(kind: ToolKind) = Image(painterResource(toolIcon(kind)), null, Modifier.size(size.dp), colorFilter = ColorFilter.tint(grey))
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -187,7 +194,8 @@ internal fun HomeFactsRow(facts: HomeFacts, ink: Color, size: Float = 12f) {
         facts.achievements?.let { (n, m) ->
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { icon(ToolKind.RETRO_ACHIEVEMENTS); word("$n", ink); word("of $m", grey) }
         }
-        facts.extra.forEach { word(it, grey) }
+        // The last words give way first: they ellipsize where the line runs out.
+        facts.extra.forEach { word(it, grey, Modifier.weight(1f, fill = false)) }
     }
 }
 

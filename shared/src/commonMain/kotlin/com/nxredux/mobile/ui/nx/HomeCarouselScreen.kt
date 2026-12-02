@@ -14,10 +14,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.GameInfo
@@ -27,6 +30,10 @@ import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.homeGridEnd
 import com.nxredux.mobile.ui.homeMonthCells
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sign
 
 private const val CAROUSEL_GAP = 16f
@@ -41,6 +48,15 @@ internal fun homeCarouselX(d: Float, sel: Float, side: Float): Float {
     val near = sel / 2 + CAROUSEL_GAP + side / 2
     val a = abs(d)
     return sign(d) * if (a <= 1f) a * near else near + (a - 1f) * (side + CAROUSEL_GAP)
+}
+
+/**
+ * The cards to draw with the row shown at [pos] (fractional while it slides) on a screen [width] dp wide: those within
+ * half the screen and one more of it at a [side] card's pitch, within the row's [count].
+ */
+internal fun homeCarouselWindow(pos: Float, count: Int, width: Float, side: Float): IntRange {
+    val reach = ceil(width / 2 / (side + CAROUSEL_GAP)).toInt() + 1
+    return max(0, floor(pos - reach).toInt())..min(count - 1, floor(pos + reach).toInt())
 }
 
 /**
@@ -87,14 +103,16 @@ internal fun HomeCarouselScreen(
         val mostPictures = remember(view.top, portrait) { view.top?.let { gamePictures(it, null, portrait) } ?: HomePictures(emptyList(), null) }
         val mosaic = remember(view.newest, portrait) { view.newest.map { gamePictures(it, null, portrait) } }
         val longPress = onLongPress?.let { lp -> remember(rows, lp, tabMenu) { { i: Int -> if (homeCarouselMenu(rows.getOrNull(i), tabMenu)) lp(i) } } }
-        for (i in 0 until end) {
-            val d = i - pos.value
-            if (abs(d) > u.w / side + 2) continue
-            val k = abs(d).coerceAtMost(1f)
-            val size = card + (side - card) * k
-            val x = u.w / 2 + homeCarouselX(d, card, side) - size / 2
+        // The cards drawn change only as the row passes whole cards; each slides and scales at draw time, so a slide
+        // relayouts and redraws them without recomposing the screen.
+        val window by remember(end, u.w, side) { derivedStateOf { homeCarouselWindow(pos.value, end, u.w, side) } }
+        for (i in window) key(rows[i]) {
             val row = rows[i]
-            val at = Modifier.offset(x.dp, (centreY - size / 2).dp).size(size.dp).homeTaps(i, selection, onSelect, onOpen, longPress)
+            val at = Modifier
+                .offset { IntOffset((u.w / 2 + homeCarouselX(i - pos.value, card, side) - card / 2).dp.roundToPx(), (centreY - card / 2).dp.roundToPx()) }
+                .size(card.dp)
+                .graphicsLayer { val k = abs(i - pos.value).coerceAtMost(1f); val scale = 1f + (HOME_CAROUSEL_SIDE - 1f) * k; scaleX = scale; scaleY = scale }
+                .homeTaps(i, selection, onSelect, onOpen, longPress)
             HomeLitSquare(i, selection) { lit ->
                 val tint = homeArtTint(mode, lit, inRow, gameArt = true)
                 when (row) {

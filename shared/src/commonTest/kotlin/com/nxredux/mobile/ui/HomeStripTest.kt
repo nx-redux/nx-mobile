@@ -30,4 +30,10 @@ class HomeStripTest {
         assertEquals("OutRun", homeStripTitle("OutRun"))
         assertEquals("(Demo)", homeStripTitle("(Demo)"))
     }
+    // This month's achievements part: none while nothing was played (its "No play yet"), none signed out.
+    @Test fun monthAchievementsOnlyWithPlay() {
+        assertEquals("2 achievements", homeMonthAchievements(homeStrip(played)))
+        assertNull(homeMonthAchievements(homeStrip(HomeStats(0L, 0, signedIn = true, top = null, computed = true))))
+        assertNull(homeMonthAchievements(homeStrip(played.copy(signedIn = false, unlocks = null))))
+    }
 }

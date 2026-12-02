@@ -52,16 +52,12 @@ internal data class HomeInputs(
     val shots: Map<String, String> = emptyMap(),
 )
 
-/**
- * [row], a Home row, in the new Home [rows]: itself; else a shelf game's pin when it was just pinned; else, for a tool
- * now past the tools strip's places, its +N. Null: gone.
- */
+/** [row], a Home row, in the new Home [rows]: itself; else a shelf game's pin when it was just pinned. Null: gone. */
 internal fun homeRowIn(row: MainRow?, rows: List<MainRow>): Int? {
     if (row == null) return null
     rows.indexOf(row).takeIf { it >= 0 }?.let { return it }
     return when (row) {
         is MainRow.Shelf -> rows.indexOfFirst { it is MainRow.Pin && it.entry.game.path == row.entry.game.path }.takeIf { it >= 0 }
-        is MainRow.PinnedTool -> rows.indexOfFirst { it is MainRow.MoreTools }.takeIf { it >= 0 }
         else -> null
     }
 }
@@ -282,6 +278,7 @@ internal class HomeController(
      */
     fun rememberedRow(r: ListSelection, rows: List<MainRow>): ListSelection {
         homeFind(homeSelRow, rows)?.let { return ListSelection(it, rows.size) }
+        homeSelRow?.takeIf { it is MainRow.PinnedTool || it is MainRow.MoreTools }?.let { homeToolIn(it, rows, pinnedTools()) }?.let { return ListSelection(it, rows.size) }
         homeLaunchedPin(homeSelRow, rows)?.let { return ListSelection(it, rows.size) }
         if (homeSelRow is MainRow.Continue || homeSelRow == MainRow.PickAGame) return ListSelection(homeInitialIndex(rows), rows.size)
         return ListSelection(r.index.coerceIn(0, (rows.size - 1).coerceAtLeast(0)), rows.size)
@@ -297,7 +294,7 @@ internal class HomeController(
         val at = selection.value.index
         val prev = from.rows.getOrNull(at)
         (prev as? MainRow.Shelf)?.let { homeFind(it, to.rows) }?.let { return it }
-        if (prev is MainRow.PinnedTool || prev is MainRow.MoreTools) homeToolIn(prev, to.rows)?.let { return it }
+        if (prev is MainRow.PinnedTool || prev is MainRow.MoreTools) homeToolIn(prev, to.rows, pinnedTools())?.let { return it }
         if (prev is MainRow.Continue || prev == MainRow.PickAGame) return homeInitialIndex(to.rows)
         homeFind(prev, to.rows)?.let { return it }
         val tv = homeUnits(homeFrameNow()).face == HomeFace.TV && host.homeStyle() != MenuStyle.CAROUSEL && host.homeStyle() != MenuStyle.BACKDROP
@@ -369,6 +366,8 @@ internal class HomeController(
      */
     fun sheetButton(button: NxButton): Boolean {
         val at = _toolsSheet.value ?: return false
+        // The sheet belongs to Home: anywhere else (a swipe or a tap took the menu away) it is closed.
+        if ((screen.value as? Screen.Systems)?.category != MenuCategory.HOME) { closeToolsSheet(); return false }
         val n = pinnedTools().size
         val cols = pinnedSheetCols(homeFrameNow().w)
         when (button) {
@@ -441,9 +440,19 @@ internal class HomeController(
     }
 }
 
-/** [prev], a strip square, in [rows]: the same tool, or +N for a tool behind it; +N itself where it still is. */
-private fun homeToolIn(prev: MainRow, rows: List<MainRow>): Int? =
-    if (prev is MainRow.MoreTools) rows.indexOfFirst { it is MainRow.MoreTools }.takeIf { it >= 0 } else homeRowIn(prev, rows)
+/**
+ * [prev], a strip square, in [rows]: the same tool; a tool still [pinned] but past the strip's places, its +N; +N itself
+ * where it still is. Null: gone (an unpinned tool keeps its place by index).
+ */
+internal fun homeToolIn(prev: MainRow, rows: List<MainRow>, pinned: List<ToolRow>): Int? {
+    rows.indexOf(prev).takeIf { it >= 0 }?.let { return it }
+    val more = rows.indexOfFirst { it is MainRow.MoreTools }.takeIf { it >= 0 }
+    return when (prev) {
+        is MainRow.MoreTools -> more
+        is MainRow.PinnedTool -> more?.takeIf { prev.row in pinned }
+        else -> null
+    }
+}
 
 /** Whether [row] is one of the tools strip's squares. */
 internal fun homeStripRow(row: MainRow): Boolean = row is MainRow.PinnedTool || row is MainRow.MoreTools || row == MainRow.AddTool
