@@ -50,6 +50,7 @@ import com.nxredux.mobile.ui.nx.HOME_ICONS_CENTRE
 import com.nxredux.mobile.ui.nx.HomeCarouselScreen
 import com.nxredux.mobile.ui.nx.HomeListScreen
 import com.nxredux.mobile.ui.nx.HomeGridScreen
+import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.nx.HomeSheetUi
 import com.nxredux.mobile.ui.nx.PinnedToolsSheet
 import com.nxredux.mobile.ui.nx.HomeMinimalScreen
@@ -130,6 +131,8 @@ fun MainMenuScreen(
     homeHeld: () -> Boolean = { false },  // Home: the last move was a held key's (Row focus snaps)
     homeGameInfo: (MainRow) -> GameInfo? = { null },   // Home: a game row's play time and achievements, for its facts line
     homeSheet: HomeSheetUi? = null,       // Home: the Pinned tools sheet, open over it
+    homeStored: (MainRow) -> StoredGameInfo? = { null },   // Home on a tablet: a game's genre, year and publisher
+    homeNow: () -> Long = { 0L },         // Home on a tablet: the clock, for "last played"
 ) {
     val rows = screen.rows
     val home = screen.category == MenuCategory.HOME   // the Home tab: [HomeListScreen], [HomeScreen] (Grid), [HomeCarouselScreen] or [HomeMinimalScreen] by its own style
@@ -229,6 +232,7 @@ fun MainMenuScreen(
                             HomeGridScreen(
                                 rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 onLayout = onHomeLayout, gameInfo = homeGameInfo, signedIn = raSignedIn, modifier = m, layoutKey = layoutKey,
+                                stored = homeStored, now = homeNow,
                             )
                         }
                     }

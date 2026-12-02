@@ -667,6 +667,8 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         continueInfo = { gameInfoFor(gameInfo, now, (s.rows.firstOrNull { it is MainRow.Continue } as? MainRow.Continue)?.entry?.game, full = true) },
                         homeHeld = { homeHeld.value },
                         homeGameInfo = { r -> r.game()?.let { gameInfo[it.path] } },
+                        homeStored = { r -> r.game()?.let { storedMeta.value[it.path] } },
+                        homeNow = { now },
                         homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
                         raSignedIn = state.settings.raToken != null,

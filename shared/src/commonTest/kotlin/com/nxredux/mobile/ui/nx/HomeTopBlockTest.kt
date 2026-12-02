@@ -58,4 +58,16 @@ class HomeTopBlockTest {
     }
     @Test fun homeFactsLibrary() =
         assertEquals(HomeFacts(null, null, null, listOf("248 games", "12 consoles")), homeFacts(MainRow.AllGames, null, stats, signedIn = true, games = 248, consoles = 12))
+    @Test fun tvLineJoinsConsoleGenreYearPublisher() {
+        val stored = com.nxredux.mobile.scraper.StoredGameInfo(null, "Strategy", "2001", "Nintendo", null, null, 0L)
+        assertEquals("Game Boy Advance · Strategy · 2001 · Nintendo", homeTvLine("Game Boy Advance", stored))
+        assertEquals("Game Boy Advance", homeTvLine("Game Boy Advance", null))
+    }
+    @Test fun tvStatsForAGame() {
+        val day = 86_400_000L
+        val played = GameInfo(lastPlayedAt = 10 * day, totalMs = 872 * min, ra = RaProgress(21, 60, null))
+        assertEquals(listOf("PLAYED" to "14h 32m", "ACHIEVEMENTS" to "21 of 60", "LAST PLAYED" to "Yesterday"), homeTvStats(played, signedIn = true, now = 11 * day))
+        assertEquals(listOf("PLAYED" to "—", "ACHIEVEMENTS" to "—", "LAST PLAYED" to "Never"), homeTvStats(null, signedIn = true, now = 11 * day))
+        assertEquals(listOf("PLAYED" to "14h 32m", "LAST PLAYED" to "Yesterday"), homeTvStats(played, signedIn = false, now = 11 * day))
+    }
 }

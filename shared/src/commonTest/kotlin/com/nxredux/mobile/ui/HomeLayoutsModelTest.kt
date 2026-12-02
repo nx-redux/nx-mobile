@@ -112,4 +112,16 @@ class HomeLayoutsModelTest {
         val pending = stats.copy(computed = false)
         assertEquals(listOf(cont, MainRow.MonthCard), homeRows(buildHome(cont, emptyList(), emptyList(), pending), MenuStyle.GRID, toolsFit = 8))
     }
+    // The tablet: the stats cards leave the grid for the dock, after the tools.
+    @Test fun tvRowsPutCardsInTheDock() {
+        val rows = homeRows(buildHome(cont, listOf(a), listOf(t1), stats), MenuStyle.GRID, toolsFit = 9, tv = true)
+        assertEquals(listOf<MainRow>(cont, MainRow.Pin(a), MainRow.PinnedTool(t1), MainRow.AddTool, MainRow.MonthCard, MainRow.MostPlayedCard), rows)
+        assertEquals(2, homeGridEnd(rows, tv = true))
+    }
+    @Test fun tvWithoutToolsStartsTheDockOnTheCards() {
+        val rows = homeRows(buildHome(cont, listOf(a), emptyList(), stats), MenuStyle.GRID, toolsFit = 9, tv = true)
+        assertEquals(listOf<MainRow>(cont, MainRow.Pin(a), MainRow.MonthCard, MainRow.MostPlayedCard), rows)
+        assertEquals(2, homeGridEnd(rows, tv = true))
+        assertEquals(4, homeGridEnd(rows, tv = false))   // handheld: the cards are grid items
+    }
 }

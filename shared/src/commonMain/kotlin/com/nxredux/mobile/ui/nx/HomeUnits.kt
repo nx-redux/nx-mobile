@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.MainRow
 import kotlin.math.max
 import kotlin.math.min
 
@@ -101,3 +102,18 @@ internal fun homeDockFit(u: HomeUnits, chips: Boolean): Int {
     val room = u.w - u.insetStart - u.insetEnd - if (chips) 2 * HOME_DOCK_CHIP_W + HOME_GAP + HOME_DOCK_PART else 0f
     return max(0, ((room + HOME_GAP) / (HOME_DOCK_SQUARE + HOME_GAP)).toInt())
 }
+
+/** The tablet dock's tool squares and chips, left edges in order for its [dock] rows (tools first, then the chips). */
+internal fun homeDockLefts(dock: List<MainRow>, u: HomeUnits): List<Float> {
+    val tools = dock.count { it !is MainRow.MonthCard && it !is MainRow.MostPlayedCard }
+    val chipsX = if (tools == 0) u.insetStart else u.w - u.insetEnd - 2 * HOME_DOCK_CHIP_W - HOME_GAP
+    var chip = 0
+    return dock.mapIndexed { k, r ->
+        if (r is MainRow.MonthCard || r is MainRow.MostPlayedCard) chipsX + (chip++) * (HOME_DOCK_CHIP_W + HOME_GAP)
+        else u.insetStart + k * (HOME_DOCK_SQUARE + HOME_GAP)
+    }
+}
+
+/** The dock's [homeDockLefts] as centres, for the d-pad. */
+internal fun homeDockCentres(dock: List<MainRow>, u: HomeUnits): List<Float> =
+    homeDockLefts(dock, u).zip(dock) { x, r -> x + if (r is MainRow.MonthCard || r is MainRow.MostPlayedCard) HOME_DOCK_CHIP_W / 2 else HOME_DOCK_SQUARE / 2 }

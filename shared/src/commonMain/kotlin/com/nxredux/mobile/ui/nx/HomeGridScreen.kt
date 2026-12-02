@@ -4,7 +4,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -25,14 +29,19 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nxredux.mobile.scraper.StoredGameInfo
+import com.nxredux.mobile.ui.HomeMonthCell
+import com.nxredux.mobile.ui.homeGridEnd
 import com.nxredux.mobile.ui.GameInfo
 import com.nxredux.mobile.ui.HomeStats
 import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.homeItemUnits
 import com.nxredux.mobile.ui.homeMonthCells
-import com.nxredux.mobile.ui.homeStripRow
 import kotlinx.coroutines.launch
 
 private const val GRID_SCROLL_MS = 320
@@ -53,17 +62,21 @@ internal fun HomeGridScreen(
     rows: List<MainRow>, selection: () -> Int, view: HomeView, held: () -> Boolean,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onLayout: (HomeFrame) -> Unit,
     gameInfo: (MainRow) -> GameInfo?, signedIn: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
+    stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L },
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
         LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
         val u = remember(frame) { homeUnits(frame) }
-        val grid = remember(rows) { rows.takeWhile { !homeStripRow(it) } }
-        val strip = remember(rows) { rows.indices.filter { homeStripRow(rows[it]) } }
-        val cells = remember(grid, u.cols) { homePack(grid.map(::homeItemUnits), u.cols) }
+        val tv = u.face == HomeFace.TV
+        val end = remember(rows, tv) { homeGridEnd(rows, tv) }
+        val grid = remember(rows, end) { rows.take(end) }
+        val strip = remember(rows, end) { (end until rows.size).toList() }
+        val cells = remember(grid, u.cols, tv) { homePack(grid.map { homeItemUnits(it, tv) }, u.cols) }
         val gridRows = (cells.maxOfOrNull { it.row } ?: -1) + 1
         val hasTools = strip.isNotEmpty()
-        val viewBottom = homeViewBottom(u, hasTools)
+        val g = homeGridGeometry(u, hasTools)
+        val viewBottom = g.viewBottom
         val tileH = u.span(2)
         val pitch = tileH + u.gap
         // The grid row holding the selection; null while the strip holds it.
@@ -108,7 +121,7 @@ internal fun HomeGridScreen(
                 cells.forEach { c ->
                     val i = c.index
                     val row = grid[i]
-                    val at = Modifier.offset(u.x(c.col).dp, (HOME_GRID_TOP + c.row * pitch).dp).size(u.span(c.units).dp, tileH.dp)
+                    val at = Modifier.offset(u.x(c.col).dp, (g.top + c.row * pitch).dp).size(u.span(c.units).dp, tileH.dp)
                         .homeTaps(i, selection, onSelect, onOpen, onLongPress)
                     HomeLitSquare(i, selection) { lit ->
                         val tint = homeArtTint(mode, lit, focusRow == c.row, gameArt = true)
@@ -128,10 +141,63 @@ internal fun HomeGridScreen(
         }
         // Rows leaving upward pass under the top block: solid black, then the 20 dp fade, once the grid has scrolled.
         val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
-        if (scrolled) HomeTopFade(HOME_VIEW_TOP)
-        HomeBottomFade(viewBottom)
-        HomeToolsStrip(rows, strip, selection, u, centred = false, onSelect, onOpen, onLongPress)
-        HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, portrait)
+        if (scrolled) HomeTopFade(g.viewTop)
+        if (tv) {
+            HomeBottomFade(u.h - HOME_DOCK_SQUARE - HOME_STRIP_MARGIN)
+            val dock = rows.drop(end)
+            HomeDock(
+                rows, strip.filterIndexed { k, _ -> dock[k] != MainRow.MonthCard && dock[k] != MainRow.MostPlayedCard },
+                rows.indexOf(MainRow.MonthCard).takeIf { it >= end }, rows.indexOf(MainRow.MostPlayedCard).takeIf { it >= end },
+                view.strip, monthCells, homeTopName(MainRow.MostPlayedCard, stats), mostPictures.urls.firstOrNull(),
+                selection, u, onSelect, onOpen, onLongPress,
+            )
+            HomeTvDetails(rows, selection, stats, view, gameInfo, stored, signedIn, now, u, monthCells)
+        } else {
+            HomeBottomFade(viewBottom)
+            HomeToolsStrip(rows, strip, selection, u, centred = false, onSelect, onOpen, onLongPress)
+            HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, portrait)
+        }
+    }
+}
+
+/**
+ * The tablet's details area at the top left, on black: the badge and the kind's word, the 40 sp name, the console ·
+ * genre · year · publisher line and three big stats. This month selected: the month's day grid large in the accent at
+ * the right.
+ */
+@Composable
+private fun HomeTvDetails(
+    rows: List<MainRow>, selection: () -> Int, stats: HomeStats, view: HomeView, gameInfo: (MainRow) -> GameInfo?,
+    stored: (MainRow) -> StoredGameInfo?, signedIn: Boolean, now: () -> Long, u: HomeUnits, monthCells: List<HomeMonthCell>,
+) {
+    val row = rows.getOrNull(selection()) ?: return
+    val kind = homeKindOf(row) ?: return
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    val facts = homeFacts(row, gameInfo(row), stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName)
+    val game = row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf
+    val line = if (game) homeTvLine(facts.console, stored(row)) else listOfNotNull(facts.console, facts.time).plus(facts.extra).joinToString(" · ")
+    Box(Modifier.fillMaxWidth().height(HOME_TV_GRID_TOP.dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp, top = 24.dp)) {
+        Column(Modifier.padding(end = 140.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HomeKindBadge(kind, toolKind = (row as? MainRow.PinnedTool)?.row?.kind)
+                Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+            }
+            Text(
+                homeTopName(row, stats), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 40.sp,
+                lineHeight = 46.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp),
+            )
+            Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            if (game) Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
+                homeTvStats(gameInfo(row), signedIn, now()).forEach { (label, value) ->
+                    Column {
+                        Text(value, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, maxLines = 1)
+                        Text(label, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+        if (row == MainRow.MonthCard) HomeMonthGrid(monthCells, lit = true, cell = 22.dp, gap = 5.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp).size((7 * 22 + 6 * 5).dp, (5 * 22 + 4 * 5).dp))
     }
 }
 

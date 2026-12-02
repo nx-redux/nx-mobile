@@ -39,4 +39,13 @@ class HomeUnitNavTest {
     @Test fun scrollRowTwoCentres() = assertEquals(222f, homeGridScroll(2, rows = 4, u = nova, hasTools = true), 0.01f)
     // The last row stops clear of the bottom fade, its ring too: content end 648 − (368 − 20 − 5).
     @Test fun scrollClampsAtEnd() = assertEquals(305f, homeGridScroll(3, rows = 4, u = nova, hasTools = true), 0.01f)
+    private val tablet = homeUnits(HomeFrame(1316f, 779f, false, insetStart = 38f, insetEnd = 38f))
+    // The tablet: the first row at 300; a later one centred between the details' fade (294) and the dock's (723 − 28).
+    @Test fun tvScrollCentresBetweenDetailsAndDock() {
+        val g = homeGridGeometry(tablet, hasTools = true)
+        assertEquals(300f, g.top); assertEquals(294f, g.viewTop); assertEquals(695f, g.viewBottom)
+        val tile = tablet.span(2)
+        val expected = 300f + tile + 12f - (294f + (695f - 294f - tile) / 2)
+        assertEquals(expected, homeGridScroll(1, rows = 3, u = tablet, hasTools = true), 0.01f)
+    }
 }

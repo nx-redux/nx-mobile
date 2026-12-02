@@ -28,7 +28,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.gametime.GameTimeFormat
+import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.GameInfo
+import com.nxredux.mobile.ui.whenText
 import com.nxredux.mobile.ui.HomeStats
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.ToolKind
@@ -187,4 +189,31 @@ internal fun HomeFactsRow(facts: HomeFacts, ink: Color, size: Float = 12f) {
         }
         facts.extra.forEach { word(it, grey) }
     }
+}
+
+/** The tablet's details line: the [console], then the [stored] genre, year and publisher, those it has. */
+internal fun homeTvLine(console: String?, stored: StoredGameInfo?): String =
+    listOfNotNull(console, stored?.genre, stored?.year, stored?.publisher).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" · ")
+
+private const val TV_NONE = "\u2014"
+
+/** The tablet's three big stats for a game ([info] at [now]): played, achievements (signed in), last played. */
+internal fun homeTvStats(info: GameInfo?, signedIn: Boolean, now: Long): List<Pair<String, String>> = listOfNotNull(
+    "PLAYED" to (info?.totalMs?.takeIf { it > 0L }?.let(GameTimeFormat::duration) ?: TV_NONE),
+    ("ACHIEVEMENTS" to (info?.ra?.takeIf { it.total > 0 }?.let { "${it.unlocked} of ${it.total}" } ?: TV_NONE)).takeIf { signedIn },
+    "LAST PLAYED" to (info?.lastPlayedAt?.let { whenText(now, it) } ?: "Never"),
+)
+
+/** A kind's word over the tablet's name. */
+internal val HomeKind.word: String get() = when (this) {
+    HomeKind.CONTINUE -> "Continue"
+    HomeKind.PINNED -> "Pinned"
+    HomeKind.MOST_PLAYED -> "Most played"
+    HomeKind.NEW -> "New"
+    HomeKind.NOT_STARTED -> "Not started"
+    HomeKind.PICK_UP -> "Pick up again"
+    HomeKind.THIS_MONTH -> "This month"
+    HomeKind.ALL_GAMES -> "All games"
+    HomeKind.TOOL -> "Tool"
+    HomeKind.WELCOME -> "Welcome"
 }

@@ -13,6 +13,9 @@ import com.nxredux.mobile.ui.nx.HomeCarouselMove
 import com.nxredux.mobile.ui.nx.HomeFrame
 import com.nxredux.mobile.ui.nx.HomeShelf
 import com.nxredux.mobile.ui.nx.HomeMove
+import com.nxredux.mobile.ui.nx.HomeFace
+import com.nxredux.mobile.ui.nx.homeDockCentres
+import com.nxredux.mobile.ui.nx.homeDockFit
 import com.nxredux.mobile.ui.nx.HomeNavShape
 import com.nxredux.mobile.ui.nx.HomeUnits
 import com.nxredux.mobile.ui.nx.homeGridStep
@@ -160,7 +163,11 @@ internal class HomeController(
      * places as the frame's grid has columns ([homeToolsFit]); the stats cards follow Layouts → Home stats.
      */
     fun homeRows(built: Home): List<MainRow> = when (val style = host.homeStyle()) {
-        MenuStyle.GRID -> homeRows(built, style, homeToolsFit(homeUnits(homeFrameNow())), host.homeCards())
+        MenuStyle.GRID -> {
+            val u = homeUnits(homeFrameNow())
+            val tv = u.face == HomeFace.TV
+            homeRows(built, style, if (tv) homeDockFit(u, chips = host.homeCards()) else homeToolsFit(u), host.homeCards(), tv)
+        }
         else -> homeTabRows(built, style)
     }
 
@@ -416,12 +423,18 @@ private fun homeToolIn(prev: MainRow, rows: List<MainRow>): Int? =
 /** Whether [row] is one of the tools strip's squares. */
 internal fun homeStripRow(row: MainRow): Boolean = row is MainRow.PinnedTool || row is MainRow.MoreTools || row == MainRow.AddTool
 
-/** A grid item's width in units: Continue (or Welcome) 4, every other 2. */
-internal fun homeItemUnits(row: MainRow): Int = if (row is MainRow.Continue || row == MainRow.PickAGame) 4 else 2
+/** A grid item's width in units: Continue (or Welcome) 4, every other 2; on the tablet every game 2, six across. */
+internal fun homeItemUnits(row: MainRow, tv: Boolean = false): Int = if (!tv && (row is MainRow.Continue || row == MainRow.PickAGame)) 4 else 2
 
-/** The Calm grid's d-pad shape for Home's [rows] on [u]: the grid items first, the strip's squares after them. */
+/** Where Home's grid items end in [rows]: the first strip square, or on the tablet ([tv]) the first dock chip. */
+internal fun homeGridEnd(rows: List<MainRow>, tv: Boolean): Int =
+    rows.indexOfFirst { homeStripRow(it) || tv && (it == MainRow.MonthCard || it == MainRow.MostPlayedCard) }.takeIf { it >= 0 } ?: rows.size
+
+/** The Calm grid's d-pad shape for Home's [rows] on [u]: the grid items, then the strip (the dock on the tablet). */
 internal fun homeGridShape(rows: List<MainRow>, u: HomeUnits): HomeNavShape {
-    val grid = rows.takeWhile { !homeStripRow(it) }
-    val strip = rows.indices.filter { homeStripRow(rows[it]) }
-    return homeNavShape(grid.map(::homeItemUnits), strip, u)
+    val tv = u.face == HomeFace.TV
+    val end = homeGridEnd(rows, tv)
+    val strip = (end until rows.size).toList()
+    val shape = homeNavShape(rows.take(end).map { homeItemUnits(it, tv) }, strip, u)
+    return if (tv) shape.copy(stripX = homeDockCentres(rows.drop(end), u)) else shape
 }
