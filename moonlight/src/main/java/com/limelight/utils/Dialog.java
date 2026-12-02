@@ -63,6 +63,11 @@ public class Dialog implements Runnable {
         if (activity.isFinishing())
             return;
 
+        // The stream's window shows its errors in the app's own screen when it can (StreamBridge).
+        if (activity instanceof com.limelight.Game && com.limelight.StreamBridge.message((com.limelight.Game) activity, title, message, runOnDismiss)) {
+            return;
+        }
+
         alert = new AlertDialog.Builder(activity).create();
 
         alert.setTitle(title);

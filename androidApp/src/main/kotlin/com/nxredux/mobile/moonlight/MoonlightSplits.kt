@@ -3,6 +3,10 @@ package com.nxredux.mobile.moonlight
 import android.content.ComponentName
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.window.embedding.EmbeddingAspectRatio
 import androidx.window.embedding.RuleController
@@ -87,53 +91,105 @@ object MoonlightSplits {
     private var installed = false
     private var rules: Set<SplitPairRule> = emptySet()
 
+    private fun rule(minHeightDp: Int): SplitPairRule {
+        val filter = SplitPairFilter(ComponentName(appContext!!, MainActivity::class.java), ComponentName(appContext!!, Game::class.java), null)
+        val expand = SplitAttributes.Builder().setSplitType(SplitAttributes.SplitType.SPLIT_TYPE_EXPAND).build()
+        return SplitPairRule.Builder(setOf(filter))
+            .setDefaultSplitAttributes(expand)
+            .setMinWidthDp(0).setMinHeightDp(minHeightDp).setMinSmallestWidthDp(0)
+            .setMaxAspectRatioInPortrait(EmbeddingAspectRatio.ALWAYS_ALLOW)
+            .setMaxAspectRatioInLandscape(EmbeddingAspectRatio.ALWAYS_ALLOW)
+            .setFinishPrimaryWithSecondary(SplitRule.FinishBehavior.NEVER)
+            .setFinishSecondaryWithPrimary(SplitRule.FinishBehavior.ALWAYS)
+            .setClearTop(false)
+            .build()
+    }
+
+    private var appContext: Context? = null
+    private val menuActivity: Context? get() = MoonlightService.menuActivity?.get()
+    private var flip = false
+
     fun install(context: Context) {
         if (installed) return
         installed = true
         val app = context.applicationContext
+        appContext = app
         runCatching {
-            val filter = SplitPairFilter(ComponentName(app, MainActivity::class.java), ComponentName(app, Game::class.java), null)
-            val expand = SplitAttributes.Builder().setSplitType(SplitAttributes.SplitType.SPLIT_TYPE_EXPAND).build()
-            val rule = SplitPairRule.Builder(setOf(filter))
-                .setDefaultSplitAttributes(expand)
-                .setMinWidthDp(0).setMinHeightDp(0).setMinSmallestWidthDp(0)
-                .setMaxAspectRatioInPortrait(EmbeddingAspectRatio.ALWAYS_ALLOW)
-                .setMaxAspectRatioInLandscape(EmbeddingAspectRatio.ALWAYS_ALLOW)
-                .setFinishPrimaryWithSecondary(SplitRule.FinishBehavior.NEVER)
-                .setFinishSecondaryWithPrimary(SplitRule.FinishBehavior.ALWAYS)
-                .setClearTop(false)
-                .build()
-            rules = setOf(rule)
+            rules = setOf(rule(0))
             RuleController.getInstance(app).setRules(rules)
             setCalculator(app)
-        }.onFailure { NxLog.w("MoonlightSplits", "activity embedding unavailable: ${it.message}") }
+            // A debug build takes its hinge angle from adb too: `am broadcast -a com.nxredux.moonlight.HINGE --ei angle 90` (-1: the sensor).
+            if (BuildConfig.DEBUG) {
+                val receiver = object : android.content.BroadcastReceiver() {
+                    override fun onReceive(c: Context, i: android.content.Intent) {
+                        Prefs.open(app, AndroidAppSettings.PREFS_NAME).edit().putInt("debug_hinge_angle", i.getIntExtra("angle", -1)).apply()
+                        refresh(app)
+                    }
+                }
+                androidx.core.content.ContextCompat.registerReceiver(
+                    app, receiver, android.content.IntentFilter("com.nxredux.moonlight.HINGE"), androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
+                )
+            }
+        }.onFailure { android.util.Log.w("MoonlightSplits", "activity embedding unavailable: ${it.message}") }
+    }
+
+    /** The split for a parent window of [bounds]: the stream above the menu in a laptop posture, else [default] (expanded). */
+    private fun decide(app: Context, bounds: android.graphics.Rect, default: SplitAttributes): SplitAttributes {
+        val split = streaming && HingeAngles.laptop(app) && bounds.height() >= bounds.width()
+        val g = if (split) layout(app, bounds.width(), bounds.height())?.second else null
+        geometry = g
+        android.util.Log.i("MoonlightSplits", "decide streaming=$streaming split=$split bounds=$bounds splitY=${g?.splitY}")
+        if (!split) return default
+        // The stream (secondary) above, the menu (primary) below: bottom to top. The menu's share is what is under the top
+        // screen's frame ([layout]); with no skin, half.
+        val menuShare = g?.let { (it.totalHeight - it.splitY).toFloat() / it.totalHeight } ?: 0.5f
+        return SplitAttributes.Builder()
+            .setSplitType(SplitAttributes.SplitType.ratio(menuShare))
+            .setLayoutDirection(SplitAttributes.LayoutDirection.BOTTOM_TO_TOP)
+            .build()
     }
 
     private fun setCalculator(app: Context) {
         SplitController.getInstance(app).setSplitAttributesCalculator { params ->
-            val bounds = params.parentWindowMetrics.bounds
-            val split = streaming && HingeAngles.laptop(app) && bounds.height() >= bounds.width()
-            val g = if (split) layout(app, bounds.width(), bounds.height())?.second else null
-            geometry = g
-            NxLog.i("MoonlightSplits", "calc streaming=$streaming split=$split bounds=$bounds splitY=${g?.splitY}")
-            if (split) {
-                // The stream (secondary) above, the menu (primary) below: bottom to top. The menu's share is what is under the
-                // top screen's frame ([layout]); with no skin, half.
-                val menuShare = g?.let { (it.totalHeight - it.splitY).toFloat() / it.totalHeight } ?: 0.5f
-                SplitAttributes.Builder()
-                    .setSplitType(SplitAttributes.SplitType.ratio(menuShare))
-                    .setLayoutDirection(SplitAttributes.LayoutDirection.BOTTOM_TO_TOP)
-                    .build()
-            } else params.defaultSplitAttributes
+            decide(app, params.parentWindowMetrics.bounds, params.defaultSplitAttributes)
         }
     }
 
-    /** The angle or the stream changed: the calculator decides again. */
+    @Volatile private var splits: List<androidx.window.embedding.SplitInfo> = emptyList()
+
+    /** Follows the task's splits while [activity] lives, so a change of angle can lay them out again ([refresh]). */
+    fun track(activity: androidx.activity.ComponentActivity) {
+        activity.lifecycleScope.launch {
+            activity.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.CREATED) {
+                SplitController.getInstance(activity).splitInfoList(activity).collect { splits = it }
+            }
+        }
+    }
+
+    /**
+     * The angle or the stream changed: the calculator decides again. The window manager asks it when a split is made or its window
+     * changes, not on a hinge it cannot see, so the rules are set again with a different minimum height (a change it takes as new
+     * rules and lays the splits out again) and the calculator with them (invalidateTopVisibleSplitAttributes is not in this library).
+     */
     fun refresh(context: Context) {
         if (!installed) return
-        // Setting the calculator again makes the window manager ask it again (invalidateTopVisibleSplitAttributes is not in
-        // this version of the library).
-        runCatching { setCalculator(context.applicationContext) }
-            .onFailure { NxLog.w("MoonlightSplits", "refresh: ${it.message}") }
+        val app = context.applicationContext
+        // The window manager asks the calculator when a split is made or its window changes, not when a hinge it cannot see
+        // moves: so the splits in force are given the answer directly (extension 3 and up).
+        if (androidx.window.WindowSdkExtensions.getInstance().extensionVersion >= 3 && splits.isNotEmpty()) {
+            val bounds = androidx.window.layout.WindowMetricsCalculator.getOrCreate()
+                .computeMaximumWindowMetrics(menuActivity ?: return).bounds
+            val expand = SplitAttributes.Builder().setSplitType(SplitAttributes.SplitType.SPLIT_TYPE_EXPAND).build()
+            val answer = decide(app, bounds, expand)
+            val ok = runCatching { splits.forEach { SplitController.getInstance(app).updateSplitAttributes(it, answer) } }
+                .onFailure { android.util.Log.w("MoonlightSplits", "update: ${it.message}") }.isSuccess
+            if (ok) return
+        }
+        runCatching {
+            flip = !flip
+            rules = setOf(rule(if (flip) 1 else 0))
+            RuleController.getInstance(app).setRules(rules)
+            setCalculator(app)
+        }.onFailure { android.util.Log.w("MoonlightSplits", "refresh: ${it.message}") }
     }
 }

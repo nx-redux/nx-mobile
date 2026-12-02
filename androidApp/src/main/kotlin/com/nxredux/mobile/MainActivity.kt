@@ -400,7 +400,8 @@ class MainActivity : ComponentActivity(), FolderPicker {
         installSplashScreen()   // before super.onCreate: swaps Theme.NxMobile.Starting for Theme.NxMobile
         super.onCreate(savedInstanceState)
         live += WeakReference(this)
-        com.nxredux.mobile.moonlight.MoonlightService.menuActivity = WeakReference(this)   // a stream starts from it: in its task, beside it
+        com.nxredux.mobile.moonlight.MoonlightService.menuActivity = WeakReference(this)
+        com.nxredux.mobile.moonlight.MoonlightSplits.track(this)   // a stream starts from it: in its task, beside it
         asHome = intent.hasCategory(Intent.CATEGORY_HOME)
         launcher = AndroidAppLauncher(this) { requestHomeRole.launch(it) }
         if (handOverToHome()) return   // nothing built: onStart/onStop never run for an activity finished in onCreate

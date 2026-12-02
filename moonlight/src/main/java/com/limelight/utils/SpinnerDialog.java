@@ -14,6 +14,8 @@ public class SpinnerDialog implements Runnable,OnCancelListener {
     private final Activity activity;
     private ProgressDialog progress;
     private final boolean finish;
+    // The app shows the progress in its own screen (StreamBridge): 0 not yet, 1 showing, 2 done.
+    private int hosted = 0;
 
     private static final ArrayList<SpinnerDialog> rundownDialogs = new ArrayList<>();
 
@@ -60,7 +62,12 @@ public class SpinnerDialog implements Runnable,OnCancelListener {
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                progress.setMessage(message);
+                if (hosted == 1) {
+                    com.limelight.StreamBridge.progress((com.limelight.Game) activity, null, message);
+                }
+                else if (progress != null) {
+                    progress.setMessage(message);
+                }
             }
         });
     }
@@ -73,8 +80,21 @@ public class SpinnerDialog implements Runnable,OnCancelListener {
             return;
         }
 
+        if (hosted == 1) {
+            hosted = 2;
+            com.limelight.StreamBridge.progressEnd((com.limelight.Game) activity);
+            return;
+        }
+        if (hosted == 2) {
+            return;
+        }
+
         if (progress == null)
         {
+            if (activity instanceof com.limelight.Game && com.limelight.StreamBridge.progress((com.limelight.Game) activity, title, message)) {
+                hosted = 1;
+                return;
+            }
             progress = new ProgressDialog(activity);
 
             progress.setTitle(title);

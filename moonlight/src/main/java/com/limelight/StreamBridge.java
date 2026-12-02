@@ -24,6 +24,18 @@ public final class StreamBridge {
 
         /** Whether the app may draw its own on-screen pad over [game] (then the PC is told a controller is there from the start). */
         boolean wantsGamepad(Game game);
+
+        /**
+         * Moonlight's connection progress ([message], [title] on the first call, null after) shown in the app's own screen
+         * instead of a dialog over it; false: the host does not, Moonlight's dialog opens.
+         */
+        boolean showProgress(Game game, String title, String message);
+
+        /** The progress is over (connected, or failed: an error follows). */
+        void hideProgress(Game game);
+
+        /** An error or notice in the app's own screen; [onDismiss] runs on its OK. False: Moonlight's dialog opens. */
+        boolean showMessage(Game game, String title, String message, Runnable onDismiss);
     }
 
     /** Input into a connected stream: what a trackpad and key buttons send. Main thread; a call with no stream does nothing. */
@@ -61,6 +73,21 @@ public final class StreamBridge {
     static boolean flexibleOrientation(Game game) {
         Host h = host;
         return h != null && h.flexibleOrientation(game);
+    }
+
+    public static boolean progress(Game game, String title, String message) {
+        Host h = host;
+        return h != null && h.showProgress(game, title, message);
+    }
+
+    public static void progressEnd(Game game) {
+        Host h = host;
+        if (h != null) h.hideProgress(game);
+    }
+
+    public static boolean message(Game game, String title, String message, Runnable onDismiss) {
+        Host h = host;
+        return h != null && h.showMessage(game, title, message, onDismiss);
     }
 
     static boolean wantsGamepad(Game game) {

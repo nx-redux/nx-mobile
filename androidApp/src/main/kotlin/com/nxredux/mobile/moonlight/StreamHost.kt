@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -33,13 +34,17 @@ import kotlinx.coroutines.launch
  * Moonlight's [Game] is the stream; the bottom screen is NX Redux's. This is the app's [StreamBridge.Host]: it gives
  * every stream a [StreamBottomPanel] and one [StreamInput] into whichever stream is connected.
  */
+/** One thing the stream's screen says: the connection stage ([onDismiss] null) or an error with its OK. */
+internal class StreamState(val title: String, val message: String, val onDismiss: (() -> Unit)?)
+
 internal class StreamHost(context: Context, val pad: PadButtons, private val sinkInput: SinkInput, val prefs: AndroidStreamPanelPrefs) : StreamBridge.Host {
     private val app = context.applicationContext
     val input: StreamInput get() = sinkInput
     private val panels = HashMap<Game, StreamBottomPanel>()
+    private val pending = HashMap<Game, StreamState>()
 
     override fun onCreate(game: Game) {
-        panels[game] = StreamBottomPanel(game, this).also { it.start() }
+        panels[game] = StreamBottomPanel(game, this).also { it.start(); pending.remove(game)?.let(it::setStatus) }
         MoonlightSplits.streaming = true
         MoonlightSplits.refresh(app)
     }
@@ -62,6 +67,23 @@ internal class StreamHost(context: Context, val pad: PadButtons, private val sin
 
     // The NX pad over a stream held sideways (StreamPanel's landscape overlay): the PC is told a controller is there from the start.
     override fun wantsGamepad(game: Game): Boolean = AndroidAppSettings(game).padSkin
+
+    // Moonlight's connection dialogs, in the app's own screen (StreamBottomPanel.status) instead of over it.
+    override fun showProgress(game: Game, title: String?, message: String): Boolean {
+        // The first stage is told before the window's content is made (onCreate): kept until the panel exists.
+        val panel = panels[game]
+        if (panel == null) { pending[game] = StreamState(title ?: "", message, null); return true }
+        panel.setStatus(StreamState(title ?: panel.statusTitle, message, null))
+        return true
+    }
+
+    override fun hideProgress(game: Game) { pending.remove(game); panels[game]?.setStatus(null) }
+
+    override fun showMessage(game: Game, title: String, message: String, onDismiss: Runnable): Boolean {
+        val panel = panels[game] ?: return false
+        panel.setStatus(StreamState(title, message) { panel.setStatus(null); onDismiss.run() })
+        return true
+    }
 }
 
 /** [StreamInput] over the connected stream's [StreamBridge.Sink]; nothing until one attaches. */
@@ -207,6 +229,47 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
     }
 
     private var framed = false
+    private var statusView: ComposeView? = null
+    private val status = androidx.compose.runtime.mutableStateOf<StreamState?>(null)
+    private val statusInsets = androidx.compose.runtime.mutableStateOf(IntArray(4))
+    var statusTitle = ""
+        private set
+
+    /** The stream's window moved the picture off these px of its edges: the status sits in what is left (the top glass). */
+    private fun insets(left: Int, top: Int, right: Int, bottom: Int) {
+        game.setStreamInsets(left, top, right, bottom)
+        statusInsets.value = intArrayOf(left, top, right, bottom)
+    }
+
+    /** The connection's stage or an error shows over the picture's area, in the NX look; null clears it. */
+    fun setStatus(s: StreamState?) {
+        if (destroyed) return
+        status.value = s
+        if (s?.onDismiss == null && s != null) statusTitle = s.title
+        val root = game.findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (s == null) { statusView?.let { root.removeView(it) }; statusView = null; return }
+        val view = statusView ?: ComposeView(game).apply {
+            setViewCompositionStrategy(androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                theme()({
+                    val st = status.value
+                    val ins = statusInsets.value
+                    if (st != null) {
+                        val d = androidx.compose.ui.platform.LocalDensity.current
+                        com.nxredux.mobile.ui.nx.StreamStatus(
+                            st.title, st.message, st.onDismiss,
+                            Modifier.fillMaxSize().padding(
+                                with(d) { ins[0].toDp() }, with(d) { ins[1].toDp() }, with(d) { ins[2].toDp() }, with(d) { ins[3].toDp() },
+                            ),
+                        )
+                    }
+                })
+            }
+            statusView = this
+            root.addView(this, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        view.bringToFront()
+    }
     private var bezel: ComposeView? = null
     private var padOverlay: StreamPadOverlay? = null
 
@@ -234,7 +297,7 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
         if (!on) {
             bezel?.let { root?.removeView(it) }
             bezel = null
-            game.setStreamInsets(0, 0, 0, 0)
+            insets(0, 0, 0, 0)
             game.setStreamRounded(0)
             return
         }
@@ -243,15 +306,16 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
         val view = bezelView(game, pack, theme()) { glass ->
             val d = game.window.decorView
             if (glass == null) marginFrame()
-            else { game.setStreamRounded(0); game.setStreamInsets(glass.left, glass.top, d.width - glass.right, d.height - glass.bottom) }
+            else { game.setStreamRounded(0); insets(glass.left, glass.top, d.width - glass.right, d.height - glass.bottom) }
         }
         bezel = view
         root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        statusView?.bringToFront()
     }
 
     private fun marginFrame() {
         val m = (FRAME_DP * game.resources.displayMetrics.density).toInt()
-        game.setStreamInsets(m, m, m, m)
+        insets(m, m, m, m)
         game.setStreamRounded(m * 2)
     }
 
@@ -295,14 +359,14 @@ internal class StreamBottomPanel(private val game: Game, private val host: Strea
         (view.layoutParams as FrameLayout.LayoutParams).let {
             if (it.height != panelH) { it.height = panelH; view.layoutParams = it }
         }
-        game.setStreamInsets(0, 0, 0, windowH - table.hingeTop)
+        insets(0, 0, 0, windowH - table.hingeTop)
     }
 
     private fun hideLower() {
         val view = lower ?: return
         lower = null
         (view.parent as? ViewGroup)?.removeView(view)
-        game.setStreamInsets(0, 0, 0, 0)
+        insets(0, 0, 0, 0)
     }
 
     private companion object {

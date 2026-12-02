@@ -15,7 +15,7 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import com.limelight.Game
 import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.runner.PadSkinPack
-import com.nxredux.mobile.ui.nx.SkinPad
+import com.nxredux.mobile.ui.nx.SkinArt
 import kotlin.math.roundToInt
 
 /** Where the stream goes in the bezel: the glass, in the Game window's px. */
@@ -54,8 +54,8 @@ internal fun bezelView(game: Game, pack: PadSkinPack, wrap: @Composable (@Compos
                     if (placed != null) {
                         val (placement, art) = placed
                         // the layout is twice this window's height: laid out whole, placed at the top, the rest cut off by the window
-                        SkinPad(
-                            placement, art.first, art.second, {},
+                        SkinArt(
+                            placement, art.first, art.second,
                             Modifier.layout { m, c ->
                                 val p = m.measure(Constraints.fixed(w, MoonlightSplits.geometry?.totalHeight ?: (h * 2)))
                                 layout(c.maxWidth, c.maxHeight) { p.place(0, 0) }
