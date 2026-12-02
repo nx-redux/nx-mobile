@@ -96,7 +96,7 @@ object DataRoot {
     fun startIfDue(context: Context) {
         val app = context.applicationContext
         if (isDone(app) || moveFailed) return
-        pidAlive = AppProcess.aliveCheck(app)
+        pidAlive = AppProcess.aliveCheck()
         val decision = decide(app)
         if (decision.mark) markDone(app)
         if (decision.move != null) startMove(app)
@@ -110,13 +110,13 @@ object DataRoot {
 
     /** The game process [pid] (a provider call) starts using the data root; it counts only while that process lives. */
     internal fun gameUseBegin(context: Context, pid: Int) {
-        pidAlive = AppProcess.aliveCheck(context)
+        pidAlive = AppProcess.aliveCheck()
         synchronized(lock) { gate.beginFor(pid) }
     }
 
     internal fun gameUseEnd(context: Context, pid: Int) {
         val app = context.applicationContext
-        pidAlive = AppProcess.aliveCheck(app)
+        pidAlive = AppProcess.aliveCheck()
         if (synchronized(lock) { gate.endFor(pid) }) Thread({ startIfDue(app) }, "data-move-start").start()
     }
 
@@ -174,7 +174,7 @@ object DataRoot {
      */
     fun moveNow(context: Context, target: File): Int {
         val app = context.applicationContext
-        pidAlive = AppProcess.aliveCheck(app)
+        pidAlive = AppProcess.aliveCheck()
         while (true) {
             move?.await()
             val gameLive = LiveGameStore.alive(app)   // a game process this process has no use for (it restarted mid-game)

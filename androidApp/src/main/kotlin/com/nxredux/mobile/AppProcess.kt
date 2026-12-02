@@ -4,6 +4,8 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import android.system.ErrnoException
+import android.system.Os
 import java.io.File
 
 /**
@@ -37,19 +39,29 @@ object AppProcess {
     }
 
     /**
-     * The name of this app's process [pid]; null when [pid] is not one of them (gone, a zombie, or another app's after
-     * the pid was recycled). Asked of the system: a build that is not debuggable cannot read its other process's
-     * `/proc` entry, so a name read from there says a live game process is gone.
+     * A process of this app is at [pid]. Signal 0 delivers nothing and only says whether this app may signal the pid:
+     * not one that is gone, nor another app's after the pid was recycled. A build that is not debuggable cannot read
+     * its other process's `/proc` entry, so that cannot be the test.
+     */
+    fun exists(pid: Int): Boolean = try {
+        Os.kill(pid, 0)
+        true
+    } catch (e: ErrnoException) {
+        false
+    }
+
+    /**
+     * The name the system has for this app's process [pid], or null when it lists none. A live process can be
+     * unlisted: the system leaves out one that is hung or crashing, so null alone does not mean gone ([exists] does).
      */
     fun nameOf(context: Context, pid: Int): String? {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        return am.runningAppProcesses?.firstOrNull { it.pid == pid }?.processName
+        return runCatching { am.runningAppProcesses }.getOrNull()?.firstOrNull { it.pid == pid }?.processName
     }
 
-    /** A process of this app (the menu's or the game's) by pid, or this very one; a recycled pid is another app's. */
-    fun aliveCheck(context: Context): (Int) -> Boolean {
-        val app = context.applicationContext
+    /** A process of this app (the menu's or the game's) by pid, or this very one. */
+    fun aliveCheck(): (Int) -> Boolean {
         val mine = android.os.Process.myPid()
-        return { pid -> pid == mine || nameOf(app, pid) != null }
+        return { pid -> pid == mine || exists(pid) }
     }
 }
