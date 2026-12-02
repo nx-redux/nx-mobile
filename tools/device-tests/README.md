@@ -23,6 +23,10 @@ nx-redux `.dev/TESTING.md`.
   per console and preset, a launch through the GAME hook, a screenshot (`.local/device-tests/slang-shots/`), frame
   pacing, the time the preset took to prepare and any shader error from the log. Game options, resume points and the
   Debug log setting are put back.
+- `launch_sweep.sh`: one launch, screenshot and quit per game in a list, with the log checked for crashes and missing
+  classes or methods: run it on the perf build (`:androidApp:assembleGithubPerf`, the shrunk release code as NX Redux
+  Dev) before a release, since a shrinking fault shows only there. The perf build cannot be read with run-as, so the
+  hooks' JSON results are out of reach on it: `fold.py`'s waits need the debug build.
 - `quit_loop.py`: boot a game, wait, GAME_STOP, check its :game process ends with no ANR or watchdog stop; repeat.
   GAME_STOP quits like Save & Quit, so the game's resume point moves.
 - `netplay_pads.py`: Sega netplay phone ↔ phone (`--host serial:romdir --client serial:romdir`, `--only`, `--seconds`):
