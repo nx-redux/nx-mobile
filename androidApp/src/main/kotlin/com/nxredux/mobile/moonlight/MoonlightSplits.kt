@@ -3,6 +3,8 @@ package com.nxredux.mobile.moonlight
 import android.content.ComponentName
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.window.embedding.EmbeddingAnimationParams
 import androidx.window.embedding.EmbeddingAspectRatio
@@ -31,17 +33,72 @@ object MoonlightSplits {
     @Volatile var streaming = false
 
     /**
+     * The menu shows a page of its own (not the stream's Controls page): the window is split, the menu below the stream. With
+     * the Controls page up the stream has the whole window, drawn as a game is (its console skin round it, [StreamSkin]).
+     */
+    @Volatile var menuShown = true
+        private set
+
+    fun setMenuShown(shown: Boolean) {
+        if (menuShown == shown) return
+        menuShown = shown
+        refresh()
+    }
+
+    /**
+     * The fold's middle in the task window's px while the phone is half-folded, else null: the device is drawn split there, its
+     * hinge between the two screens, as a game's is. Told by whichever of the two activities has the whole window (the fold is
+     * not in both parts of a split), and by the stream's hinge sensor while split.
+     */
+    @Volatile var hinge: Float? = null
+        private set
+
+    fun setHinge(y: Float?) {
+        if (hinge == y) return
+        hinge = y
+        refresh()
+    }
+
+    @Volatile private var splits: List<androidx.window.embedding.SplitInfo> = emptyList()
+    private var appContext: Context? = null
+
+    /** Follows the task's splits while [activity] lives, so [refresh] can lay them out again. */
+    fun track(activity: androidx.activity.ComponentActivity) {
+        activity.lifecycleScope.launch {
+            SplitController.getInstance(activity).splitInfoList(activity).collect { splits = it }
+        }
+    }
+
+    /** Whether a window of [bounds] is one the menu can share with the stream: tablet-class and upright. */
+    fun canSplit(context: Context, bounds: android.graphics.Rect): Boolean =
+        minOf(bounds.width(), bounds.height()) / context.resources.displayMetrics.density >= 600f && bounds.height() >= bounds.width()
+
+    /** The menu came or went under a running stream: the splits in force are laid out for it. */
+    private fun refresh() {
+        val app = appContext ?: return
+        val activity = MoonlightService.menuActivity?.get() ?: return
+        activity.runOnUiThread {
+            if (splits.isEmpty()) return@runOnUiThread
+            val bounds = androidx.window.layout.WindowMetricsCalculator.getOrCreate().computeMaximumWindowMetrics(activity).bounds
+            val expand = SplitAttributes.Builder().setSplitType(SplitAttributes.SplitType.SPLIT_TYPE_EXPAND).setAnimationParams(cut).build()
+            val answer = decide(app, bounds, expand)
+            runCatching { splits.forEach { SplitController.getInstance(app).updateSplitAttributes(it, answer) } }
+                .onFailure { android.util.Log.w("MoonlightSplits", "update: ${it.message}") }
+        }
+    }
+
+    /**
      * The split in force: the whole task window's size and the row where the stream's window ends and the menu's begins, so each
      * draws its part of one NX device ([SplitSkin]). Null while the stream is not above the menu.
      */
-    class Geometry(val width: Int, val totalHeight: Int, val splitY: Int)
+    data class Geometry(val width: Int, val totalHeight: Int, val splitY: Int, val hingeY: Float?)
 
     var geometry: Geometry? by androidx.compose.runtime.mutableStateOf<Geometry?>(null)
         private set
 
     /** The menu window's share of the device ([com.nxredux.mobile.ui.nx.HandheldShell]) when its window [height] is the lower part of the split in force. */
     fun splitSkinFor(height: Int): com.nxredux.mobile.ui.nx.SplitSkin? =
-        geometry?.takeIf { kotlin.math.abs((it.totalHeight - it.splitY) - height) <= 8 }?.let { com.nxredux.mobile.ui.nx.SplitSkin(it.totalHeight, it.splitY) }
+        geometry?.takeIf { kotlin.math.abs((it.totalHeight - it.splitY) - height) <= 8 }?.let { com.nxredux.mobile.ui.nx.SplitSkin(it.totalHeight, it.splitY, it.hingeY) }
 
     private var packCache: Pair<String, PadSkinPack?>? = null
 
@@ -54,10 +111,11 @@ object MoonlightSplits {
         val id = (if (settings.padSkin) settings.padTheme.skin else null) ?: return null
         val pack = packCache?.takeIf { it.first == id }?.second ?: PadSkinPack.builtIn(app, id).also { packCache = id to it } ?: return null
         val dpi = (app.resources.displayMetrics.density * 160f).roundToInt()
-        val placed = SkinChoice.placeMenu(pack.manifest, w, h, dpi, foldable = DeviceTraits.canHalfFold, tablet = true, hingeY = null, twoScreens = true) ?: return null
+        val fold = hinge?.takeIf { it > 0f && it < h }
+        val placed = SkinChoice.placeMenu(pack.manifest, w, h, dpi, foldable = DeviceTraits.canHalfFold, tablet = true, hingeY = fold, twoScreens = true) ?: return null
         val glass = placed.glasses.firstOrNull { it.id == "menutop" }?.rect ?: return null
         val y = (glass.y + glass.height + glass.y).roundToInt().coerceIn(1, h - 1)
-        return placed to Geometry(w, h, y)
+        return placed to Geometry(w, h, y, fold)
     }
 
     private var installed = false
@@ -76,6 +134,7 @@ object MoonlightSplits {
         if (installed) return
         installed = true
         val app = context.applicationContext
+        appContext = app
         runCatching {
             val filter = SplitPairFilter(ComponentName(app, MainActivity::class.java), ComponentName(app, Game::class.java), null)
             val expand = SplitAttributes.Builder().setSplitType(SplitAttributes.SplitType.SPLIT_TYPE_EXPAND).setAnimationParams(cut).build()
@@ -98,8 +157,7 @@ object MoonlightSplits {
 
     /** The split for a parent window of [bounds]: the stream above the menu on a tablet-class window held upright, else [default] (expanded). */
     private fun decide(app: Context, bounds: android.graphics.Rect, default: SplitAttributes): SplitAttributes {
-        val tabletClass = minOf(bounds.width(), bounds.height()) / app.resources.displayMetrics.density >= 600f
-        val split = streaming && tabletClass && bounds.height() >= bounds.width()
+        val split = streaming && menuShown && canSplit(app, bounds)
         val g = if (split) layout(app, bounds.width(), bounds.height())?.second else null
         geometry = g
         android.util.Log.i("MoonlightSplits", "decide streaming=$streaming split=$split bounds=$bounds splitY=${g?.splitY}")

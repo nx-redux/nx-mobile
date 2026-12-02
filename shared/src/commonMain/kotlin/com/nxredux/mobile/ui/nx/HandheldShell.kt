@@ -95,7 +95,7 @@ val LocalPosture = compositionLocalOf<Posture> { Posture.Flat }
  * above, the menu below): the skin is laid out for the whole [totalHeightPx] and this window shows it from [offsetYPx] down, so the
  * two halves read as one device with its top screen above and the menu's screen below.
  */
-class SplitSkin(val totalHeightPx: Int, val offsetYPx: Int)
+class SplitSkin(val totalHeightPx: Int, val offsetYPx: Int, val hingeYPx: Float? = null)
 
 /** Set by the host while its window is a lower part ([SplitSkin]); null otherwise. */
 val LocalSplitSkin = compositionLocalOf<SplitSkin?> { null }
@@ -149,12 +149,13 @@ fun HandheldShell(
             // The skin's menu layout for this area (flat, portrait or landscape, with the pad shown only), its picture and its pieces' picture.
             // Half-folded only the two-screen layout (a tablet-class window: the Fold's inner screen, upright or, half-folded,
             // sideways) or a phone's upright one (its screen above the fold, the pad below) keeps the skin, split at the hinge.
-            val hingeY = (posture as? Posture.Tabletop)?.let { (it.hingeTop + it.hingeBottom) / 2f }
+            val split = LocalSplitSkin.current
+            // a lower part of the device ([SplitSkin]) is told the whole device's fold: its own window does not hold it
+            val hingeY = if (split != null) split.hingeYPx else (posture as? Posture.Tabletop)?.let { (it.hingeTop + it.hingeBottom) / 2f }
             // a camera cutout at the bottom (the Fold's inner screen turned so its camera is there): the skin runs down under
             // the strip the caller pads below the shell, as it runs up under the top one; the bars alone stay clear
             val cutoutBelow = WindowInsets.displayCutout.getBottom(density) > 0
             val below = if (cutoutBelow) nxScreenInsets().getBottom(density) else 0
-            val split = LocalSplitSkin.current
             val tabletClass = tablet || split != null
             val canTwo = (top != null || split != null) && tabletClass && twoScreens && (portrait || hingeY != null || split != null)
             // App already folds the controller into [showPad] (it needs that for the keyboard's docking too); checked here

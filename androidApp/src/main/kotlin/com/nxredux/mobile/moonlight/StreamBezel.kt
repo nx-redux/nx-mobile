@@ -36,9 +36,10 @@ internal fun bezelView(game: Game, pack: PadSkinPack, wrap: @Composable (@Compos
                     val density = LocalDensity.current
                     val w = constraints.maxWidth
                     val h = constraints.maxHeight
-                    val placed = remember(w, h, density.density) {
+                    val split = MoonlightSplits.geometry   // read here: a fold or an unfold lays the device out again
+                    val placed = remember(w, h, density.density, split) {
                         // the whole device's layout, as the menu below draws its lower part ([MoonlightSplits.layout])
-                        val total = MoonlightSplits.geometry?.totalHeight ?: (h * 2)
+                        val total = split?.totalHeight ?: (h * 2)
                         if (w <= 0 || h <= 0) null
                         else MoonlightSplits.layout(game, w, total)?.let { (p, _) ->
                             val glass = p.glasses.firstOrNull { it.id == TOP_GLASS }?.rect ?: return@let null
@@ -57,7 +58,7 @@ internal fun bezelView(game: Game, pack: PadSkinPack, wrap: @Composable (@Compos
                         SkinArt(
                             placement, art.first, art.second,
                             Modifier.layout { m, c ->
-                                val p = m.measure(Constraints.fixed(w, MoonlightSplits.geometry?.totalHeight ?: (h * 2)))
+                                val p = m.measure(Constraints.fixed(w, split?.totalHeight ?: (h * 2)))
                                 layout(c.maxWidth, c.maxHeight) { p.place(0, 0) }
                             },
                         )

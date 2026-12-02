@@ -41,6 +41,9 @@ object MoonlightService {
 
     private var streamHost: StreamHost? = null
 
+    /** The stream's MENU (its skin's button, its panel's pill): the menu's Moonlight page comes up under the stream. Set by the menu's activity. */
+    @Volatile var openMenu: (() -> Unit)? = null
+
     /** Ends the stream on this device (its window closes; the PC's session stays). */
     fun disconnect() { streamHost?.finishAll() }
 }

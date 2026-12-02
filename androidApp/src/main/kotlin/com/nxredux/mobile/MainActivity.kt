@@ -418,6 +418,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         super.onCreate(savedInstanceState)
         live += WeakReference(this)
         com.nxredux.mobile.moonlight.MoonlightService.menuActivity = WeakReference(this)   // a stream starts from it: in its task, beside it
+        com.nxredux.mobile.moonlight.MoonlightSplits.track(this)
         asHome = intent.hasCategory(Intent.CATEGORY_HOME)
         launcher = AndroidAppLauncher(this) { requestHomeRole.launch(it) }
         if (handOverToHome()) return   // nothing built: onStart/onStop never run for an activity finished in onCreate
@@ -565,6 +566,10 @@ class MainActivity : ComponentActivity(), FolderPicker {
             val splitSkin = com.nxredux.mobile.moonlight.MoonlightSplits.splitSkinFor(androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height)
             CompositionLocalProvider(LocalPosture provides posture.value, LocalRestingBars provides true, LocalSkinPacks provides ::menuSkinPack, com.nxredux.mobile.ui.nx.LocalSplitSkin provides splitSkin) { if (menuOnSecond.value) MenuTopScreen(state) else App(state, ::pad, keyboard = true) }
         }
+        // The stream's Controls page up: the stream has the whole window (its console skin round it); any other page: the menu
+        // shares the window with the stream. The stream's own MENU asks for the menu the same way this pad's does.
+        scope.launch { state.screen.collect { com.nxredux.mobile.moonlight.MoonlightSplits.setMenuShown(it !is com.nxredux.mobile.ui.Screen.MoonlightControls) } }
+        com.nxredux.mobile.moonlight.MoonlightService.openMenu = { runOnUiThread { if (state.screen.value is com.nxredux.mobile.ui.Screen.MoonlightControls) state.onButton(com.nxredux.mobile.ui.nx.NxButton.MENU) } }
         keepKeyFocus()
         mainCare = CareLayer(findViewById(android.R.id.content))
         collectPosture()
@@ -741,6 +746,9 @@ class MainActivity : ComponentActivity(), FolderPicker {
         }) { next, angle ->
             NxLog.i("NXAPP", "main posture: $next angle=$angle")
             posture.value = next
+            // the whole window's fold, for the device a stream shares with the menu (a split's lower part does not hold it)
+            val splits = com.nxredux.mobile.moonlight.MoonlightSplits
+            if (splits.geometry == null) splits.setHinge((next as? Posture.Tabletop)?.let { (it.hingeTop + it.hingeBottom) / 2f })
         }
         tracker.start()
     }

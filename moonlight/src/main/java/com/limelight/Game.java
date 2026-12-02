@@ -1565,10 +1565,11 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
         float normalizedY = event.getY(pointerIndex);
 
         // For the containing background view, we must subtract the origin
-        // of the StreamView to get video-relative coordinates.
+        // of the StreamView to get video-relative coordinates (the two are siblings, and the
+        // app may have moved the background view off the window's origin with the picture).
         if (view != streamView) {
-            normalizedX -= streamView.getX();
-            normalizedY -= streamView.getY();
+            normalizedX -= streamView.getX() - view.getX();
+            normalizedY -= streamView.getY() - view.getY();
         }
 
         normalizedX = Math.max(normalizedX, 0.0f);
@@ -2019,8 +2020,8 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
                 // are relative to the StreamView like our StreamView touch events are.
                 float xOffset, yOffset;
                 if (view != streamView && !usesTrackpad()) {
-                    xOffset = -streamView.getX();
-                    yOffset = -streamView.getY();
+                    xOffset = view.getX() - streamView.getX();
+                    yOffset = view.getY() - streamView.getY();
                 }
                 else {
                     xOffset = 0.f;
@@ -2164,8 +2165,8 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
         else {
             // For the containing background view, we must subtract the origin
             // of the StreamView to get video-relative coordinates.
-            eventX = event.getX(0) - streamView.getX();
-            eventY = event.getY(0) - streamView.getY();
+            eventX = event.getX(0) - (streamView.getX() - (touchedView != null ? touchedView.getX() : 0));
+            eventY = event.getY(0) - (streamView.getY() - (touchedView != null ? touchedView.getY() : 0));
         }
 
         if (event.getPointerCount() == 1 && event.getActionIndex() == 0 &&
@@ -2815,6 +2816,10 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
             lp.setMargins(left, top, right, bottom);
             v.setLayoutParams(lp);
+            // Both views are centred in the window, and a centred child is moved by its whole margin difference: half of it
+            // back puts them in the middle of the area the margins leave.
+            v.setTranslationX(-(left - right) / 2f);
+            v.setTranslationY(-(top - bottom) / 2f);
         }
         streamInsetBottom = bottom;
         syncStockController();

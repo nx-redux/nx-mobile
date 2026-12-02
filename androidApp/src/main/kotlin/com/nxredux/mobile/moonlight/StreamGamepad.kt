@@ -24,6 +24,11 @@ internal class StreamGamepad(private val input: SinkInput) {
         when (e.button) {
             NxButton.L2 -> leftTrigger = if (down) 255 else 0
             NxButton.R2 -> rightTrigger = if (down) 255 else 0
+            // the N64 skin's C buttons: the right stick pushed that way
+            NxButton.C_UP -> rightY = if (down) -1f else 0f
+            NxButton.C_DOWN -> rightY = if (down) 1f else 0f
+            NxButton.C_LEFT -> rightX = if (down) -1f else 0f
+            NxButton.C_RIGHT -> rightX = if (down) 1f else 0f
             else -> flag(e.button)?.let { buttons = if (down) buttons or it else buttons and it.inv() } ?: return
         }
         send()

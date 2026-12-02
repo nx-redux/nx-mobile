@@ -57,6 +57,17 @@ class AndroidPadButtons(context: Context) : PadButtons {
  * tab the panel opens on, and whether the panel shows at all.
  */
 @Suppress("DEPRECATION")
+/** The console skins a stream can wear and their names in the settings; the first is the default. */
+internal val STREAM_SKINS = listOf(
+    com.nxredux.mobile.skin.SkinVariant.PS1 to "PlayStation",
+    com.nxredux.mobile.skin.SkinVariant.WII_CLASSIC to "Classic Controller",
+    com.nxredux.mobile.skin.SkinVariant.GC to "GameCube",
+    com.nxredux.mobile.skin.SkinVariant.N64 to "Nintendo 64",
+    com.nxredux.mobile.skin.SkinVariant.DC to "Dreamcast",
+    com.nxredux.mobile.skin.SkinVariant.SINGLE to "NX (d-pad, A B X Y)",
+)
+internal const val SKIN = "nx_stream_skin"
+
 class AndroidStreamPanelPrefs(context: Context) : StreamPanelPrefs {
     private val prefs: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
     private val state = MutableStateFlow(readTrackpad())
@@ -78,6 +89,10 @@ class AndroidStreamPanelPrefs(context: Context) : StreamPanelPrefs {
     override fun rememberTab(tab: StreamPanelTab) {
         prefs.edit().putString(TAB, tab.name).apply()
     }
+
+    /** Settings → Moonlight → Bottom screen → Controller skin: the console's pad drawn round a stream. */
+    val skin: com.nxredux.mobile.skin.SkinVariant
+        get() = STREAM_SKINS.firstOrNull { it.first.name == prefs.getString(SKIN, null) }?.first ?: STREAM_SKINS.first().first
 
     /** Settings → Moonlight → Bottom screen → Show the panel while streaming. */
     val enabled: Boolean get() = prefs.getBoolean(ENABLED, true)

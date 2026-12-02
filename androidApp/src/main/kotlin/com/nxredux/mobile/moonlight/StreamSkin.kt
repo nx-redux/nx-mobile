@@ -3,6 +3,7 @@ package com.nxredux.mobile.moonlight
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import com.limelight.Game
+import com.nxredux.mobile.layout.DeviceTraits
 import com.nxredux.mobile.runner.PadSkinPack
 import com.nxredux.mobile.runner.PadSkinView
 import com.nxredux.mobile.runner.SkinAction
@@ -16,17 +17,23 @@ import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.PadEvent
 
 /**
- * A stream held sideways, drawn as an emulator's game is: the NX device ([PadSkinView], the whole skin) round the picture, which
- * takes the skin's glass ([onGlass] says where, so the stream is sized to it), and the skin's buttons (the Wii Classic
- * Controller's set: stick or d-pad, A B X Y, L ZL ZR R, the right stick, - HOME +) as the PC's controller ([StreamGamepad]). A
- * touch off the buttons stays the stream's own; MENU is [onMenu]'s.
+ * A stream drawn as an emulator's game is: the NX device ([PadSkinView], the whole skin) round the picture, which takes the
+ * skin's picture glass, and the skin's buttons as the PC's controller ([StreamGamepad]). The console's skin is the player's
+ * choice ([variant]: the PlayStation's, the Classic Controller's...). Upright on a tablet-class window the skin is the fold
+ * board, as a one-screen game's: the picture's screen above, the pad below round a second glass (the game panel's place: the
+ * stream's trackpad and keys go there), split at the hinge while the phone is half-folded ([hinge]). [onGlass] says where the
+ * two glasses are. A touch off the buttons stays the stream's own; MENU is [onMenu]'s.
  */
 internal class StreamSkin(
     private val game: Game,
     private val pack: PadSkinPack,
     private val settings: AndroidAppSettings,
     private val gamepad: StreamGamepad,
-    private val onGlass: (PlacedGlass?) -> Unit,
+    private val variant: SkinVariant,
+    /** The hinge's row in the window while the phone is half-folded, else null. */
+    private val hinge: () -> Float?,
+    /** The picture's glass and the panel's (null: the layout has none), or both null with the skin gone or none fitting. */
+    private val onGlass: (PlacedGlass?, PlacedGlass?) -> Unit,
     private val onMenu: () -> Unit,
 ) {
     private var view: PadSkinView? = null
@@ -42,6 +49,7 @@ internal class StreamSkin(
             onCStick = gamepad::rightStick,
         )
         view = v
+        v.stripHidden = true   // the panel's glass has the stream's own controls: no save / load strip under it
         root.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         v.post(::place)
         game.setStockControllerHidden(true)
@@ -53,8 +61,11 @@ internal class StreamSkin(
         root.removeView(v)
         gamepad.release()
         game.setStockControllerHidden(false)
-        onGlass(null)
+        onGlass(null, null)
     }
+
+    /** The hinge came, went or moved: laid out again. */
+    fun relayout() { view?.post(::place) }
 
     /** The skin laid out for the window as it is now, its glass shaped for the stream's picture. */
     private fun place() {
@@ -67,11 +78,11 @@ internal class StreamSkin(
         val (sw, sh) = game.streamSize.let { it[0] to it[1] }
         val aspect = if (sw > 0 && sh > 0) sw.toFloat() / sh else 16f / 9f
         val placed = SkinChoice.placeClosest(
-            pack.manifest, w, h, dpi, tablet, ds = false, picture = (aspect * 240f) to 240f, foldable = false,
-            variant = SkinVariant.WII_CLASSIC,
+            pack.manifest, w, h, dpi, tablet, ds = false, picture = (aspect * 240f) to 240f, hingeY = hinge(),
+            foldable = DeviceTraits.canHalfFold, variant = variant,
         )
         v.placement = placed
-        onGlass(placed?.let { it.glass(GlassScreen.PICTURE) ?: it.glasses.firstOrNull() })
+        onGlass(placed?.let { it.glass(GlassScreen.PICTURE) ?: it.glasses.firstOrNull() }, placed?.glass(GlassScreen.PANEL))
     }
 
     private fun onPad(e: PadEvent) {

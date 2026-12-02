@@ -276,6 +276,11 @@ class AndroidMoonlightSettings(private val context: Context) : MoonlightSettings
             // A second screen, or a half-folded phone's lower half, becomes a trackpad and a pad of keys while a stream runs.
             if (touch) {
                 val panelOn = p.getBoolean("nx_stream_panel", true)
+                val skins = STREAM_SKINS.map { MoonlightValue(it.first.name, it.second) }
+                add(MoonlightOption(SKIN, MoonlightGroup.BOTTOM_SCREEN, "Controller skin",
+                    "The console pad drawn round the stream, as round a game: its buttons and sticks are the PC's controller. " +
+                        "Takes effect the next time a stream starts.",
+                    skins, skins.indexOfFirst { it.id == p.getString(SKIN, null) }.coerceAtLeast(0)))
                 add(textToggle("nx_stream_panel", MoonlightGroup.BOTTOM_SCREEN, "Show the bottom screen while streaming",
                     "On a handheld's second screen, or the lower half of a half-folded phone: a trackpad with left, middle and right buttons " +
                         "and a pad of keyboard buttons and macros. The top screen then touches the PC directly.", true))
@@ -424,7 +429,7 @@ class AndroidMoonlightSettings(private val context: Context) : MoonlightSettings
         const val DEFAULT_FPS = "60"
 
         /** The preferences stored as strings and as integers; every other option is a boolean. */
-        val STRING_KEYS = setOf("list_resolution", "list_fps", "frame_pacing", "list_audio_config", "analog_scrolling", "video_format")
+        val STRING_KEYS = setOf(SKIN, "list_resolution", "list_fps", "frame_pacing", "list_audio_config", "analog_scrolling", "video_format")
         val INT_KEYS = setOf("seekbar_bitrate_kbps", "seekbar_deadzone", "seekbar_vibrate_fallback_strength", "seekbar_osc_opacity", "nx_trackpad_speed")
 
         /** The bitrates to step through, in kbps: Moonlight's range (0.5 to 150 Mbps), in coarser steps as it grows. */
