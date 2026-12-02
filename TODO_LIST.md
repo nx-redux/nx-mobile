@@ -45,8 +45,6 @@ off. Passed on the Fold: unfold / rotate / refold with the pad skin, no hitch.
 - A flip phone, if lent: its three boards, about 35 MB of skin.
 - Android 8 / 9, if available: Continue cards with trimmed resume frames.
 - Grid on a long back-and-forth scroll is a little rougher than before with the 20 MB picture cache (accepted).
-- Settings -> Layouts and onboarding pictures still show the three-line header and the old Page title behaviour:
-  re-capture before the release.
 - New art is stored smaller (3D box 768, grid 512x768, hero 1440x480): a game with a hero and no save state in the
   Game Switcher and on the Continue card; the Fold's List art boxes.
 
