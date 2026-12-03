@@ -107,16 +107,6 @@ class GridVerticalTest {
         assertEquals(toolTileHeight(200f, 1f), toolTileHeight(300f, 1f))
     }
 
-    // Tools: a tile is never narrower than the longest word of a tool's name needs ([toolsMinTile]), so it never ends in
-    // "…"; a short word keeps the least width. On the Nova (640 dp) a 90 dp word gives tiles of at least 102 dp.
-    @Test fun toolsTilesFitTheLongestWord() {
-        assertEquals(TOOL_APPS_MIN_TILE, toolsMinTile(40f))
-        assertEquals(90f + 2 * TOOL_TILE_NAME_INSET, toolsMinTile(90f))
-        val g = gridFixedTools(640f, 380f, 38f, 38f, fontScale = 1f, minTile = toolsMinTile(90f))
-        assertTrue(g.tileW >= 90f + 2 * TOOL_TILE_NAME_INSET, "${g.tileW}")
-        assertEquals(toolTileHeight(g.tileW, 1f), g.tileH)
-    }
-
     // The folded Fold upright with a skin: a near-square glass (about 475 x 405 dp). Screenshots two across, not forced to
     // three thumbnails; a phone held sideways (no skin) still gets three.
     @Test fun aSkinsNearSquareGlassIsNotForcedToThreeColumns() {

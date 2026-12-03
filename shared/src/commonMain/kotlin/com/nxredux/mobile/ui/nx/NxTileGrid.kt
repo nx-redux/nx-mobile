@@ -32,9 +32,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.TOOL_APPS_GAP
@@ -93,7 +90,7 @@ fun NxTileGrid(
         // Sized above the fixed gap over the tab row ([GRID_TAB_GAP], the last row's own gap part of it). Tools: the app
         // drawer's fixed tiles whatever the screen ([gridFixedTools]).
         val fixed = kind == GridTileKind.ICON
-        val g = if (fixed) gridFixedTools(width, height - gridBandUnder(TOOL_APPS_GAP), inset.start.value, inset.end.value, density.fontScale, toolsLeastTile(tiles))
+        val g = if (fixed) gridFixedTools(width, height - gridBandUnder(TOOL_APPS_GAP), inset.start.value, inset.end.value, density.fontScale)
             else gridMatched(width, height - gridBandUnder(GRID_GAP), window.width.value, window.height.value, kind, portrait, inset.start.value, inset.end.value, skin = skin)
         if (!gridDrawable(width, height, g)) return@BoxWithConstraints
         // Tools: the fewest columns that fill the rows in view, the block centred ([toolsColumns]); else every column that fits.
@@ -158,22 +155,6 @@ fun NxTileGrid(
                 }
             }
         }
-    }
-}
-
-/**
- * The Tools grid's least tile width ([toolsMinTile]) for [tiles]: the longest word of a built-in tool's name, in the
- * name's type ([ToolTileCell]). An app's name is left out, so one long word of it never widens every tile.
- */
-@Composable
-private fun toolsLeastTile(tiles: List<GridTile>): Float {
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = TOOL_TILE_NAME_SP.sp)
-    return remember(tiles, style, density) {
-        val words = tiles.filterIsInstance<GridTile.Tool>().filter { it.appId == null }.flatMap { t -> t.lines.flatMap { it.split(' ') } }.filter { it.isNotEmpty() }
-        val widest = words.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0
-        toolsMinTile(with(density) { widest.toDp().value } + 1f)   // a dp spare against rounding
     }
 }
 
