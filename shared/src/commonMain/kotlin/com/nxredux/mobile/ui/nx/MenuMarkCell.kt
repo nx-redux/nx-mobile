@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -83,8 +84,8 @@ internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Flo
     if (tile is GridTile.Tool) {
         // App icons Original: an app's own colours, which cannot take the accent, so the selection is ringed as Home's.
         if (appIconOriginal(LocalAppIconStyle.current, tile.appId)) {
-            ToolTileCell(tile.lines.joinToString("\n"), lit, cellW, modifier, ring = true) { m, ink -> ToolIconOriginal(tile.icon, tile.appId, ink, m) }
-        } else ToolTileCell(tile.lines.joinToString("\n"), lit, cellW, modifier) { m, ink -> ToolIcon(tile.icon, tile.appId, ink, m) }
+            ToolTileCell(lit, cellW, modifier, ring = true) { m, ink -> ToolIconOriginal(tile.icon, tile.appId, ink, m) }
+        } else ToolTileCell(lit, cellW, modifier) { m, ink -> ToolIcon(tile.icon, tile.appId, ink, m) }
         return
     }
     val colors = LocalNxColors.current
@@ -120,48 +121,25 @@ internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Flo
     }
 }
 
-/** Horizontal padding for a tool tile's name, tighter than [MARK_NAME_INSET] so narrow grid tiles fit longer names cleanly. */
-private val TOOL_TILE_NAME_INSET = 6.dp
-
 /**
- * The Tools grid's tile, [cellW] dp wide: [mark] (drawn in the modifier and ink it is given) at a fixed spot from the
- * top over [name]'s two reserved lines, in the mark tiles' faint edge; the ink eases to the accent as it is [lit], and
- * with [ring] (an app in its own colours) the lit tile is ringed in the accent as Home's.
+ * The Tools grid's tile, [cellW] dp wide: [mark] (drawn in the modifier and ink it is given) alone in its middle, in the
+ * mark tiles' faint edge (the selected tool's name is in the page's title, [gridTitle]); the ink eases to the accent as
+ * it is [lit], and with [ring] (an app in its own colours) the lit tile is ringed in the accent as Home's.
  */
 @Composable
-internal fun ToolTileCell(name: String, lit: Boolean, cellW: Float, modifier: Modifier = Modifier, ring: Boolean = false, mark: @Composable (Modifier, Color) -> Unit) {
+internal fun ToolTileCell(lit: Boolean, cellW: Float, modifier: Modifier = Modifier, ring: Boolean = false, mark: @Composable (Modifier, Color) -> Unit) {
     val colors = LocalNxColors.current
     val litness = nxLitness(lit)
     val ink = lerp(colors.main.copy(alpha = CONSOLE_DIM_ALPHA), colors.accent, litness())   // role: an unselected tool tile's mark
     val edge = colors.main.copy(alpha = MARK_EDGE_ALPHA)   // role: a Grid mark tile's edge
-    val nameStyle = TextStyle(
-        fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = TOOL_TILE_NAME_SP.sp,
-        lineHeight = (TOOL_TILE_NAME_SP * TOOL_TILE_LINE).sp, textAlign = TextAlign.Center,
-    )
-    val measurer = rememberTextMeasurer()
-    // The icon at a fixed spot from the top, two lines kept for the name whatever it needs, so every tool's icon lines
-    // up across a row. Each line draws on its own single-line Text so a long word after a line break never collapses.
-    Column(
+    Box(
         modifier.fillMaxSize().then(if (ring && lit) Modifier.homeFrame(true, NX_TILE_CORNER.dp, colors.background) else Modifier)
-            .border(1.dp, edge, RoundedCornerShape(NX_TILE_CORNER.dp))
-            .padding(horizontal = TOOL_TILE_NAME_INSET, vertical = TOOL_TILE_PAD_V.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .border(1.dp, edge, RoundedCornerShape(NX_TILE_CORNER.dp)).padding(TOOL_TILE_PAD_V.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        // Weighted, so the name's two lines are measured first: a tile short of its height shrinks the icon, never the name.
+        // A tile short of its height (a skin's glass) shrinks the icon to fit.
         val icon = min(cellW * TOOL_APPS_ICON_SHARE, TOOL_APPS_ICON_MAX).dp
-        mark(Modifier.weight(1f, fill = false).sizeIn(maxWidth = icon, maxHeight = icon).aspectRatio(1f, matchHeightConstraintsFirst = true), ink)
-        Spacer(Modifier.height(TOOL_TILE_NAME_GAP.dp))
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val width = constraints.maxWidth
-            val lines = remember(name, width, nameStyle) {
-                if ('\n' in name) name.split('\n').take(2)
-                else markNameLines(name, 2) { measurer.measure(it, nameStyle, softWrap = false, maxLines = 1).size.width <= width }
-            }
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                lines.forEach { Text(it, color = ink, style = nameStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                repeat((2 - lines.size).coerceAtLeast(0)) { Text("", color = ink, style = nameStyle, maxLines = 1) }
-            }
-        }
+        mark(Modifier.sizeIn(maxWidth = icon, maxHeight = icon).aspectRatio(1f, matchHeightConstraintsFirst = true), ink)
     }
 }
 
@@ -187,10 +165,11 @@ internal fun markNameLines(name: String, max: Int, fits: (String) -> Boolean): L
 /** A Grid's title: a [name] over its game [count] (null while unknown), or over [label] where words stand in the count's place. */
 internal data class GridTitle(val name: String, val count: Int?, val label: String? = null)
 
-/** The Grid's title for its selected [tile]: a console's or collection's ([GridTitle]); null for anything else. */
-internal fun gridTitle(tile: GridTile?): GridTitle? = when (tile) {
+/** The Grid's title for its selected [tile]: a console's or collection's ([GridTitle]), or a tool's name over its [place]; null for nothing. */
+internal fun gridTitle(tile: GridTile?, place: String? = null): GridTitle? = when (tile) {
     is GridTile.Logo -> GridTitle(tile.name, tile.count, tile.countLabel)
     is GridTile.Collection -> GridTitle(tile.name, tile.count)
+    is GridTile.Tool -> GridTitle(tile.lines.joinToString(" "), null, place)
     else -> null
 }
 

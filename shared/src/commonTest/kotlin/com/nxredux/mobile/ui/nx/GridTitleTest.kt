@@ -32,9 +32,16 @@ class GridTitleTest {
         assertEquals(" game", gamesWord(1))
     }
 
-    // A tool has no count, and nothing selected has nothing to name: no title.
-    @Test fun aToolOrNothingHasNoTitle() {
-        assertNull(gridTitle(GridTile.Tool(toolIcon(ToolKind.SETTINGS), listOf("Settings"))))
+    // The Tools grid's tiles carry no names: the selected tool's name (its lines as one) over its place in the grid.
+    @Test fun aToolShowsItsNameAndPlace() {
+        assertEquals(
+            GridTitle("Retro Achievements", null, "7 / 8"),
+            gridTitle(GridTile.Tool(toolIcon(ToolKind.RETRO_ACHIEVEMENTS), listOf("Retro", "Achievements")), place = "7 / 8"),
+        )
+    }
+
+    // Nothing selected has nothing to name: no title.
+    @Test fun nothingHasNoTitle() {
         assertNull(gridTitle(null))
     }
 }

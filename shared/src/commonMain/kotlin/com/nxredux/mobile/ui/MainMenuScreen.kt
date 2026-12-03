@@ -245,8 +245,8 @@ fun MainMenuScreen(
                         slot { m ->
                             BoxWithConstraints(m) {
                                 // Home's stats header in the room left of Recent and Search ([homeStatsHeader], two
-                                // lines): Consoles and Collections show the selected one's name and count there
-                                // ([GridTitleLines], [gridTabTitleShown]), Tools nothing; every tab's tiles start under
+                                // lines): Consoles and Collections show the selected one's name and count there, Tools
+                                // the selected tool's name and place ([GridTitleLines], [gridTabTitleShown]); every tab's tiles start under
                                 // it, as Home's page does, whatever it shows.
                                 val whole = homeFrameHere(squareIsPortrait = true)   // Home's own frame, so the header lines up
                                 // At least twice the icons' centre tall, so the title's two lines centre on the icons.
@@ -361,7 +361,8 @@ fun MainMenuScreen(
  */
 @Composable
 private fun GridTabTitle(tiles: List<GridTile>, selection: () -> Int, gutter: Float, top: Float, width: Float, lh: Float, pitch: Float) {
-    val title = gridTitle(tiles.getOrNull(selection())) ?: return
+    val at = selection()
+    val title = gridTitle(tiles.getOrNull(at), placeLabel(at, tiles.size)) ?: return
     Box(Modifier.fillMaxSize().pageFixed()) {
         GridTitleLines(title.name, title.count, title.label, gutter, top, width, lh, pitch)
     }
