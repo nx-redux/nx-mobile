@@ -120,9 +120,6 @@ internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Flo
     }
 }
 
-/** Horizontal padding for a tool tile's name, tighter than [MARK_NAME_INSET] so narrow grid tiles fit longer names cleanly. */
-private val TOOL_TILE_NAME_INSET = 6.dp
-
 /**
  * The Tools grid's tile, [cellW] dp wide: [mark] (drawn in the modifier and ink it is given) at a fixed spot from the
  * top over [name]'s two reserved lines, in the mark tiles' faint edge; the ink eases to the accent as it is [lit], and
@@ -144,7 +141,7 @@ internal fun ToolTileCell(name: String, lit: Boolean, cellW: Float, modifier: Mo
     Column(
         modifier.fillMaxSize().then(if (ring && lit) Modifier.homeFrame(true, NX_TILE_CORNER.dp, colors.background) else Modifier)
             .border(1.dp, edge, RoundedCornerShape(NX_TILE_CORNER.dp))
-            .padding(horizontal = TOOL_TILE_NAME_INSET, vertical = TOOL_TILE_PAD_V.dp),
+            .padding(horizontal = TOOL_TILE_NAME_INSET.dp, vertical = TOOL_TILE_PAD_V.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Weighted, so the name's two lines are measured first: a tile short of its height shrinks the icon, never the name.
