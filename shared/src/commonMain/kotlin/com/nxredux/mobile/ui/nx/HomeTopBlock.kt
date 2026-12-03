@@ -59,7 +59,7 @@ internal fun homeKindOf(row: MainRow): HomeKind? = when (row) {
     MainRow.MonthCard -> HomeKind.THIS_MONTH
     MainRow.MostPlayedCard -> HomeKind.MOST_PLAYED
     MainRow.AllGames -> HomeKind.ALL_GAMES
-    is MainRow.PinnedTool, is MainRow.MoreTools, MainRow.AddTool -> HomeKind.TOOL
+    is MainRow.PinnedTool, is MainRow.MoreTools -> HomeKind.TOOL
     MainRow.PickAGame -> HomeKind.WELCOME
     is MainRow.System, is MainRow.Collection, is MainRow.Tool -> null
 }
@@ -76,7 +76,6 @@ internal fun homeTopName(row: MainRow, stats: HomeStats): String = when (row) {
     MainRow.AllGames -> "All games"
     is MainRow.PinnedTool -> row.row.label
     is MainRow.MoreTools -> "Pinned tools"
-    MainRow.AddTool -> "Pin a tool"
     MainRow.PickAGame -> HOME_WELCOME
     is MainRow.System -> row.system.displayName
     is MainRow.Collection -> row.name
@@ -120,7 +119,6 @@ internal fun homeFacts(
     MainRow.PickAGame -> HomeFacts(null, null, null, listOf("$games games ready"))
     is MainRow.PinnedTool -> HomeFacts(null, null, null, listOf(if (row.row.appId != null) "Android app" else "Tool"))
     is MainRow.MoreTools -> HomeFacts(null, null, null, listOf("${row.count} more"))
-    MainRow.AddTool -> HomeFacts(null, null, null, listOf("Opens Tools"))
     is MainRow.System, is MainRow.Collection, is MainRow.Tool -> HomeFacts(null, null, null)
 }
 

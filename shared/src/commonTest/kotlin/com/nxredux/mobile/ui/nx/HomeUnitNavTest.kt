@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 
 class HomeUnitNavTest {
     private val nova = homeUnits(HomeFrame(640f, 436f, false, insetStart = 38f, insetEnd = 38f))
-    // Continue, This month, Most played, then four games; the strip: six tools and the dashed + (rows 7..13).
+    // Continue, This month, Most played, then four games; the strip: seven tools (rows 7..13).
     private val widths = listOf(4, 2, 2, 2, 2, 2, 2)
     private val shape = homeNavShape(widths, strip = (7..13).toList(), u = nova)
     private val bare = homeNavShape(widths, strip = emptyList(), u = nova)

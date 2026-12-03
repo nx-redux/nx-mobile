@@ -455,7 +455,7 @@ internal fun homeToolIn(prev: MainRow, rows: List<MainRow>, pinned: List<ToolRow
 }
 
 /** Whether [row] is one of the tools strip's squares. */
-internal fun homeStripRow(row: MainRow): Boolean = row is MainRow.PinnedTool || row is MainRow.MoreTools || row == MainRow.AddTool
+internal fun homeStripRow(row: MainRow): Boolean = row is MainRow.PinnedTool || row is MainRow.MoreTools
 
 /** A grid item's width in units: Continue (or Welcome) 4, every other 2; on the tablet every game 2, six across. */
 internal fun homeItemUnits(row: MainRow, tv: Boolean = false): Int = if (!tv && (row is MainRow.Continue || row == MainRow.PickAGame)) 4 else 2

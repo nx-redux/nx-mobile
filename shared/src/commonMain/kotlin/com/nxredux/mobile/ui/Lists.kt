@@ -105,8 +105,6 @@ sealed interface MainRow {
     data object AllGames : MainRow
     /** Home's tools strip: the [count] pinned tools past its last place; A opens the Pinned tools sheet. */
     data class MoreTools(val count: Int) : MainRow
-    /** Home's tools strip with room left: A opens Tools to pin one. */
-    data object AddTool : MainRow
 }
 
 /** Whose background a console row shows: the system on its console's default tag (SFC over SUPA), else the first. */

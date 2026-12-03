@@ -75,14 +75,12 @@ internal fun homeRows(home: Home, style: MenuStyle, toolsFit: Int, cards: Boolea
 }
 
 /**
- * The tools strip's rows for [tools] in a strip of [fit] places: every tool and, with room left, the place to pin one
- * more ([MainRow.AddTool]); more tools than places: the first fit − 1 and [MainRow.MoreTools] for the rest. No tools,
- * no strip.
+ * The tools strip's rows for [tools] in a strip of [fit] places: every tool that fits (spare places stay empty); more
+ * tools than places: the first fit − 1 and [MainRow.MoreTools] for the rest. No tools, no strip.
  */
 internal fun homeStripRows(tools: List<MainRow>, fit: Int): List<MainRow> = when {
     tools.isEmpty() || fit <= 0 -> emptyList()
-    tools.size < fit -> tools + MainRow.AddTool
-    tools.size == fit -> tools
+    tools.size <= fit -> tools
     else -> tools.take(fit - 1) + MainRow.MoreTools(tools.size - fit + 1)
 }
 

@@ -33,7 +33,6 @@ class HomeTopBlockTest {
         assertEquals(HomeKind.MOST_PLAYED, homeKindOf(MainRow.Shelf(aw, HomeShelf.MOST_PLAYED)))
         assertEquals(HomeKind.MOST_PLAYED, homeKindOf(MainRow.MostPlayedCard))
         assertEquals(HomeKind.THIS_MONTH, homeKindOf(MainRow.MonthCard))
-        assertEquals(HomeKind.TOOL, homeKindOf(MainRow.AddTool))
         assertEquals(HomeKind.WELCOME, homeKindOf(MainRow.PickAGame))
     }
     @Test fun homeTopNames() {

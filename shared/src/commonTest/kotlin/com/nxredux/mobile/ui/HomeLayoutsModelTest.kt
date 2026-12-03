@@ -61,8 +61,8 @@ class HomeLayoutsModelTest {
         assertEquals(listOf(cont, MainRow.MonthCard, MainRow.MostPlayedCard), rows.take(3))
         assertEquals(listOf(a, b), rows.subList(3, 5).map { (it as MainRow.Pin).entry })
         assertEquals(6, rows.subList(5, 11).count { it is MainRow.PinnedTool })
-        assertEquals(MainRow.AddTool, rows.last())
-        assertEquals(12, rows.size)
+        assertIs<MainRow.PinnedTool>(rows.last())   // room left over stays empty: no add square
+        assertEquals(11, rows.size)
     }
     @Test fun stripOverflowBecomesMoreTools() {
         val rows = homeRows(buildHome(cont, emptyList(), tools(13), stats), MenuStyle.GRID, toolsFit = 8)
@@ -70,11 +70,11 @@ class HomeLayoutsModelTest {
         assertEquals(MainRow.MoreTools(6), rows.last())
         val exact = homeRows(buildHome(cont, emptyList(), tools(8), stats), MenuStyle.GRID, toolsFit = 8)
         assertEquals(8, exact.count { it is MainRow.PinnedTool })
-        assertEquals(false, exact.any { it == MainRow.AddTool || it is MainRow.MoreTools })
+        assertEquals(false, exact.any { it is MainRow.MoreTools })
     }
     @Test fun noToolsNoStrip() {
         val rows = homeRows(buildHome(cont, listOf(a), emptyList(), stats), MenuStyle.GRID, toolsFit = 8)
-        assertEquals(false, rows.any { it == MainRow.AddTool || it is MainRow.MoreTools || it is MainRow.PinnedTool })
+        assertEquals(false, rows.any { it is MainRow.MoreTools || it is MainRow.PinnedTool })
     }
     @Test fun carouselRowOrder() {
         val home = buildHome(cont, listOf(a), listOf(t1), stats, shelves = listOf(HomeShelf.NEW to listOf(c)))
@@ -82,14 +82,14 @@ class HomeLayoutsModelTest {
         assertEquals(listOf(MainRow.AllGames, MainRow.MostPlayedCard, MainRow.MonthCard, cont), rows.take(4))
         assertEquals(a, (rows[4] as MainRow.Pin).entry)
         assertEquals(c, (rows[5] as MainRow.Shelf).entry)
-        assertEquals(listOf<MainRow>(MainRow.PinnedTool(t1), MainRow.AddTool), rows.drop(6))
+        assertEquals(listOf<MainRow>(MainRow.PinnedTool(t1)), rows.drop(6))
         assertEquals(3, homeInitialIndex(rows))
     }
     @Test fun minimalAndListHaveNoCards() {
         val home = buildHome(cont, listOf(a), listOf(t1), stats)
         for (style in listOf(MenuStyle.MINIMAL, MenuStyle.LIST)) {
             val rows = homeRows(home, style, toolsFit = 8)
-            assertEquals(listOf<MainRow>(cont, MainRow.Pin(a), MainRow.PinnedTool(t1), MainRow.AddTool), rows)
+            assertEquals(listOf<MainRow>(cont, MainRow.Pin(a), MainRow.PinnedTool(t1)), rows)
         }
     }
     @Test fun freshInstallHasNoCards() {
@@ -115,7 +115,7 @@ class HomeLayoutsModelTest {
     // The tablet: the stats cards leave the grid for the dock, after the tools.
     @Test fun tvRowsPutCardsInTheDock() {
         val rows = homeRows(buildHome(cont, listOf(a), listOf(t1), stats), MenuStyle.GRID, toolsFit = 9, tv = true)
-        assertEquals(listOf<MainRow>(cont, MainRow.Pin(a), MainRow.PinnedTool(t1), MainRow.AddTool, MainRow.MonthCard, MainRow.MostPlayedCard), rows)
+        assertEquals(listOf<MainRow>(cont, MainRow.Pin(a), MainRow.PinnedTool(t1), MainRow.MonthCard, MainRow.MostPlayedCard), rows)
         assertEquals(2, homeGridEnd(rows, tv = true))
     }
     @Test fun tvWithoutToolsStartsTheDockOnTheCards() {
@@ -128,7 +128,7 @@ class HomeLayoutsModelTest {
     @Test fun tvMinimalAndListPutTheChipsInTheDock() {
         val home = buildHome(cont, listOf(a), listOf(t1), stats)
         for (style in listOf(MenuStyle.MINIMAL, MenuStyle.LIST))
-            assertEquals(listOf<MainRow>(cont, MainRow.Pin(a), MainRow.PinnedTool(t1), MainRow.AddTool, MainRow.MonthCard, MainRow.MostPlayedCard),
+            assertEquals(listOf<MainRow>(cont, MainRow.Pin(a), MainRow.PinnedTool(t1), MainRow.MonthCard, MainRow.MostPlayedCard),
                 homeRows(home, style, toolsFit = 9, tv = true))
     }
 }

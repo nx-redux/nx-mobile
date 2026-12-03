@@ -25,6 +25,7 @@ class HomeControllerTest {
     private val g1 = listed("G1"); private val g2 = listed("G2")
     private val t1 = ToolRow(ToolKind.SETTINGS, "Settings", null)
     private val t2 = ToolRow(ToolKind.CHEAT_DB, "Cheats & Patches", null)
+    private val t3 = ToolRow(ToolKind.ARTWORK, "Artwork", null)
     private val shelf = HomeShelf.entries.first()
 
     @Test fun aRowStillThereIsItself() {
@@ -101,7 +102,7 @@ class HomeControllerTest {
     @Test fun moreToolsGoneKeepsTheStripPlace() {
         val cont = MainRow.Continue(g1, ResumeInfo.NONE)
         val from = listOf(cont, MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.MoreTools(2))
-        val to = listOf(cont, MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.PinnedTool(t1.copy(label = "x")), MainRow.AddTool)
+        val to = listOf(cont, MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.PinnedTool(t1.copy(label = "x")))
         val (c, _) = controller(Host(), from, sel = 3)
         assertEquals(3, c.keptIndex(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, from))), Screen.Systems(listOf(MenuTab(MenuCategory.HOME, to)))))
     }
@@ -117,7 +118,7 @@ class HomeControllerTest {
 
     // The grid's d-pad: UP from Continue wraps to the strip.
     @Test fun gridMoveUsesUnitNav() {
-        val rows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.MonthCard, MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.AddTool)
+        val rows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.MonthCard, MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.PinnedTool(t3))
         val (c, sel) = controller(Host(), rows)
         c.homeMove(NxButton.UP, repeat = false)
         assertEquals(4, sel.value.index)                  // the strip square nearest Continue's centre
@@ -125,7 +126,7 @@ class HomeControllerTest {
         assertEquals(4, sel.value.index)
     }
 
-    private val minimalRows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.AddTool)
+    private val minimalRows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.PinnedTool(t3))
 
     // Minimal: UP on the first name reaches the strip's first square; DOWN in the strip wraps back to the first name.
     @Test fun minimalUpFromFirstGoesToStrip() {
@@ -165,7 +166,7 @@ class HomeControllerTest {
 
     // Carousel: UP from a card reaches the strip's middle square; DOWN goes back to the card it left.
     @Test fun carouselUpGoesToStripAndBack() {
-        val rows = listOf(MainRow.AllGames, MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.AddTool)
+        val rows = listOf(MainRow.AllGames, MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.PinnedTool(t3))
         val (c, sel) = controller(Host(MenuStyle.CAROUSEL), rows, sel = 2)
         c.homeMove(NxButton.UP, repeat = true); assertEquals(2, sel.value.index)   // held: never crosses
         c.homeMove(NxButton.UP, repeat = false); assertEquals(4, sel.value.index)
@@ -177,8 +178,8 @@ class HomeControllerTest {
     @Test fun removedLastCardStaysInTheRow() {
         for (style in listOf(MenuStyle.GRID, MenuStyle.CAROUSEL)) {
             val cont = MainRow.Continue(g1, ResumeInfo.NONE)
-            val from = listOf(cont, MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.AddTool)
-            val to = listOf(cont, MainRow.PinnedTool(t1), MainRow.AddTool)
+            val from = listOf(cont, MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.PinnedTool(t3))
+            val to = listOf(cont, MainRow.PinnedTool(t1), MainRow.PinnedTool(t3))
             val (c, _) = controller(Host(style), from, sel = 1)
             assertEquals(0, c.keptIndex(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, from))), Screen.Systems(listOf(MenuTab(MenuCategory.HOME, to)))), "$style")
         }

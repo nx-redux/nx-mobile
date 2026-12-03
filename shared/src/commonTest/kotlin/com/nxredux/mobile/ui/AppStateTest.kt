@@ -4495,13 +4495,13 @@ class AppStateTest {
         assertIs<MainRow.Continue>(rows[0])
         assertIs<MainRow.Pin>(rows[1])
         assertEquals(state.toolPins.size, rows.count { it is MainRow.PinnedTool })   // every tool in the strip, after the games
-        assertEquals(MainRow.AddTool, rows.last())
+        assertIs<MainRow.PinnedTool>(rows.last())
     }
 
     private fun gridHome() = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.GRID) }
     private val novaHome = HomeFrame(640f, 436f, false, insetStart = 38f, insetEnd = 38f)
 
-    // Calm grid: Continue, This month, the pinned games, then the tools strip with the dashed + while it has room.
+    // Calm grid: Continue, This month, the pinned games, then the tools strip (no add square in its spare room).
     @Test fun grid_home_rows_are_the_unit_grid_then_the_strip() = runTest {
         val state = homeFixture(gridHome())
         state.onHomeLayout(novaHome); advanceUntilIdle()
@@ -4512,7 +4512,7 @@ class AppStateTest {
         val tools = state.toolPins.size
         assertTrue(tools in 1..7, "fixture tools: $tools")
         assertEquals(tools, rows.count { it is MainRow.PinnedTool })
-        assertEquals(MainRow.AddTool, rows.last())
+        assertIs<MainRow.PinnedTool>(rows.last())
     }
 
     // UP from the first row wraps to the strip; DOWN from the strip wraps back to the first row.
@@ -4525,16 +4525,6 @@ class AppStateTest {
         assertIs<MainRow.PinnedTool>(rows[state.selection.value.index])
         state.onButton(NxButton.DOWN)
         assertEquals(0, state.selection.value.index)
-    }
-
-    // A on the dashed + opens Tools to pin one more.
-    @Test fun grid_home_add_tool_opens_tools() = runTest {
-        val state = homeFixture(gridHome())
-        state.onHomeLayout(novaHome); advanceUntilIdle()
-        val rows = assertIs<Screen.Systems>(state.screen.value).rows
-        state.select(rows.indexOf(MainRow.AddTool))
-        state.onButton(NxButton.A)
-        assertEquals(MenuCategory.TOOLS, state.screen.value.menuTab)
     }
 
     // A on This month opens Game Tracker.

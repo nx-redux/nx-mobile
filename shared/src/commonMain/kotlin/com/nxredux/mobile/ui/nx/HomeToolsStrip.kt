@@ -31,7 +31,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -52,10 +51,10 @@ private val RING_WIDTH = 2.dp
 
 /**
  * Home's tile frame at corner [radius]: [selected], the selection ring outside the tile (3 dp black, then 2 dp
- * accent, in the gap); else the [hairline] over the content.
+ * accent, in the gap); else the hairline over the content.
  */
 @Composable
-internal fun Modifier.homeFrame(selected: Boolean, radius: Dp, hairline: Boolean = true, ringGround: Color = Color.Black): Modifier {
+internal fun Modifier.homeFrame(selected: Boolean, radius: Dp, ringGround: Color = Color.Black): Modifier {
     val accent = LocalNxColors.current.accent
     val ink = LocalNxColors.current.listText.copy(alpha = HOME_HAIRLINE_ALPHA)   // role: a Home tile's hairline
     return drawWithContent {
@@ -67,7 +66,7 @@ internal fun Modifier.homeFrame(selected: Boolean, radius: Dp, hairline: Boolean
             drawRoundRect(ringGround, Offset(-gap / 2, -gap / 2), Size(size.width + gap, size.height + gap), CornerRadius(r + gap / 2), style = Stroke(gap))
             val o = gap + w / 2
             drawRoundRect(accent, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), CornerRadius(r + o), style = Stroke(w))
-        } else if (hairline) {
+        } else {
             val w = 1.dp.toPx()
             drawRoundRect(ink, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(r - w / 2), style = Stroke(w))
         }
@@ -90,7 +89,7 @@ internal fun Modifier.homeTaps(i: Int, selection: () -> Int, onSelect: (Int) -> 
     }
 }
 
-/** One square of the tools strip or the dock: a pinned tool's icon, "+N" or the dashed "+", [size] across. */
+/** One square of the tools strip or the dock: a pinned tool's icon or "+N", [size] across. */
 @Composable
 internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, radius: Dp, modifier: Modifier = Modifier, ringGround: Color = Color.Black) {
     val colors = LocalNxColors.current
@@ -105,17 +104,6 @@ internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, radius: 
         is MainRow.MoreTools -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround), contentAlignment = Alignment.Center) {
             // role: the strip's "+N" count
             Text("+${row.count}", color = colors.listText.copy(alpha = 0.7f), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(15f))
-        }
-        MainRow.AddTool -> Box(modifier.size(size).homeFrame(selected, radius, hairline = false, ringGround = ringGround), contentAlignment = Alignment.Center) {
-            val dash = colors.listText.copy(alpha = 0.22f)   // role: the dashed "+" square's border
-            Canvas(Modifier.fillMaxSize()) {
-                val w = 1.5.dp.toPx()
-                drawRoundRect(
-                    dash, Offset(w / 2, w / 2), Size(this.size.width - w, this.size.height - w), CornerRadius(radius.toPx()),
-                    style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
-                )
-            }
-            HomeKindGlyph(HomeKind.TOOL, 18.dp, colors.listText.copy(alpha = 0.5f))   // role: the dashed square's plus
         }
         else -> Unit
     }

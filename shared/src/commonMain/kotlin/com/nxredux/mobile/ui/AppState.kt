@@ -3348,7 +3348,6 @@ class AppState(
             MainRow.MostPlayedCard -> homeView.value.top?.let { return launchPinned(it) } ?: openGameTracker()
             MainRow.AllGames -> showTab(MenuCategory.GAMES)
             is MainRow.MoreTools -> homeTab.openToolsSheet()
-            MainRow.AddTool -> showTab(MenuCategory.TOOLS)
             null -> Unit
         }
         return null
