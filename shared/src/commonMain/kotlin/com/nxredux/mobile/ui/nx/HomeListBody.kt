@@ -117,6 +117,7 @@ internal fun MainListBody(
     gapRows: Float = 0f,
     endRoom: Dp = 0.dp,   // room kept clear on the right (a game list's boxed List art): the names stop short of it
     onPageRows: ((Int) -> Unit)? = null,   // told the whole rows it shows (a game list pages LEFT / RIGHT by them)
+    lit: () -> Boolean = { true },   // false: the selection stays in place without its pill (Home's tools strip has it)
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -155,15 +156,17 @@ internal fun MainListBody(
         // The rows read the selection through this State, each in its own scope: a step recomposes the row left and the
         // row reached, not every row on screen.
         val selectionState = rememberUpdatedState(selection)
+        val shownState = rememberUpdatedState(lit())
+        val shown = shownState.value
         LazyColumn(
             Modifier.align(if (fits) Alignment.BottomStart else Alignment.TopStart).padding(top = if (fits) 0.dp else start)
                 .fillMaxWidth().height(with(density) { (if (fits) total else viewport).toDp() }).nxScrollFade(state, strong = true)
-                .nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart),
+                .then(if (shown) Modifier.nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart) else Modifier),
             state = state, verticalArrangement = Arrangement.Bottom, flingBehavior = rememberNxRowSnapFling(state),
         ) {
             itemsIndexed(names) { r, name ->
                 val selected by remember(r) { derivedStateOf { r == selectionState.value() } }
-                val lit by remember(glide, r) { derivedStateOf { r == glide.litIndex } }
+                val lit by remember(glide, r) { derivedStateOf { r == glide.litIndex && shownState.value } }
                 Box(
                     Modifier.fillMaxWidth().height(pitch)
                         .combinedClickable(

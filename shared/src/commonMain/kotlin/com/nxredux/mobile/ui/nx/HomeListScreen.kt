@@ -66,7 +66,7 @@ private val NO_STATS = HomeStats(null, null, signedIn = false, top = null, compu
  * console and line ([HomeGameHeaderBlock], its [gameLine]; centred on the page's icons, short of their [iconsWidth]) in one list ([MainListBody]: the accent pill, the selection moving freely, the list scrolling two rows
  * from an edge), down to the fade over the tools strip; the selected game's picture on the right, fading into black
  * ([ListHomePicture]). On a tablet the dock holds the tools and the stats chips. While the strip holds the selection,
- * the list and the picture keep the game last selected. A fresh install's only row, Pick a game, is its card filling
+ * the list and the picture stay on the game last selected, the list unlit, and the header names the tool. A fresh install's only row, Pick a game, is its card filling
  * the body instead. Reports its [HomeFrame] through [onLayout] (the strip's places follow it). A long press on any row
  * calls [onLongPress], on the Pick a game card only when [tabMenu] (a hidden tab to offer from MENU).
  */
@@ -106,8 +106,11 @@ internal fun HomeListScreen(
         } else {
             val names = remember(games) { homeListRows(games) }
             val top = homeListTop(frame, tv, iconsRoom.value)
-            MainListBody(names, gameAt, top.dp, onSelect, onOpen, onLongPress, Modifier.fillMaxSize().padding(bottom = bottom.dp))
-            if (!tv) HomeGameHeaderBlock(frame, top, { homeGameHeader(games.getOrNull(gameAt()), gameLine) }, iconsWidth)
+            MainListBody(
+                names, gameAt, top.dp, onSelect, onOpen, onLongPress, Modifier.fillMaxSize().padding(bottom = bottom.dp),
+                lit = { selection() in games.indices },
+            )
+            if (!tv) HomeGameHeaderBlock(frame, top, { homeGameHeader(rows.getOrNull(selection()), gameLine) }, iconsWidth)
         }
         if (tv) {
             val stats = view.stats ?: NO_STATS

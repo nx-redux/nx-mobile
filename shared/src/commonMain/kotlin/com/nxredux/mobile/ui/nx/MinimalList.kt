@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.LinearEasing
@@ -263,6 +264,7 @@ internal fun MinimalScreen(
     barRoom: Dp? = null,   // the hint bar's row, shown or kept ([NxScreenScaffold]'s barRoom); null: the bar's own height
     nameSize: Float? = null,   // the names' size, dp, instead of the band's ([minimalNameSize]): Home on a tablet
     sizeRoomBelow: Dp = 0.dp,   // room under the box the size still counts as the band's: Home's tools strip never shrinks the names
+    lit: () -> Boolean = { true },   // false: the selection stays in place, outlined as the others (Home's tools strip has it)
     lineRoomBelow: Dp = 0.dp,   // room under the box the selection's line still counts as the band's ([minimalAnchor]'s roomBelow)
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -304,7 +306,7 @@ internal fun MinimalScreen(
             CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
                 MinimalNames(
                     names, a, boxH, size, selection, onSelect, onOpen, onLongPress, selected, inset, layoutKey, motion, page, onSwipeSelect, onPageRows,
-                    anchorTopPx, with(density) { lineRoomBelow.toPx() },
+                    anchorTopPx, with(density) { lineRoomBelow.toPx() }, lit,
                 )
             }
         }
@@ -375,7 +377,7 @@ private fun MinimalNames(
     names: List<NxRow>, area: Rect, boxH: Float, size: Float, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
     onLongPress: ((Int) -> Unit)?, selected: MinimalSelected, inset: PageInset, layoutKey: Any?,
     motion: MinimalMotion, page: MinimalPage?, onSwipeSelect: ((Int) -> Unit)?, onPageRows: ((Int) -> Unit)?,
-    anchorTopPx: Float? = null, lineRoomBelowPx: Float = 0f,
+    anchorTopPx: Float? = null, lineRoomBelowPx: Float = 0f, lit: () -> Boolean = { true },
 ) {
     val count = names.size
     if (count == 0) return
@@ -411,7 +413,10 @@ private fun MinimalNames(
     // The solid fill and the tags blend by the shown position ([fill]) over the names it is between ([near]), so nothing
     // switches mid-move.
     val near by remember(count) { derivedStateOf { floor(at()).toInt().coerceIn(0, count - 1)..ceil(at()).toInt().coerceIn(0, count - 1) } }
-    val fill = { i: Int -> (1f - abs(i - at())).coerceIn(0f, 1f) }
+    // Unlit, the solid fill and the grow ease out: the selection outlined in its place as the others.
+    // Read where drawn, so the ease redraws the names without recomposing them.
+    val litness = animateFloatAsState(if (lit()) 1f else 0f, tween(MINIMAL_MOVE_MS), label = "minimal-lit")
+    val fill = { i: Int -> (1f - abs(i - at())).coerceIn(0f, 1f) * litness.value }
     // The selection solid in the accent (Appearance → Accent); the others outlined in the ink.
     val solid = minimalNameStyle(size)
     val outline = solid.copy(color = colors.main, drawStyle = Stroke(width = with(density) { MINIMAL_STROKE.dp.toPx() }))

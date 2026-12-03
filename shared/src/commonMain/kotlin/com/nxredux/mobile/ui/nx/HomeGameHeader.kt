@@ -21,12 +21,18 @@ import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.gamesTabHeaderHeight
 import com.nxredux.mobile.ui.listed
 
-/** List and Minimal Home's header: the selected game's [console] over its [line] (the Games tab header's line). */
+/** List and Minimal Home's header: the selected game's [console] over its [line] (the Games tab header's line), or a tool's name alone. */
 internal data class HomeGameHeader(val console: String, val line: List<InfoLine>)
 
-/** [row]'s header, its line from [line]; none for a row without a game (Pick a game). */
-internal fun homeGameHeader(row: MainRow?, line: (GameEntry) -> List<InfoLine>): HomeGameHeader? =
-    row.listed()?.let { HomeGameHeader(it.system.displayName, line(it.game)) }
+/**
+ * [row]'s header: a game's console over its line from [line]; a pinned tool's name alone, "Pinned tools" on the strip's
+ * "+N" ([homeTopName], as the Calm grid's top names them); none for a row without either (Pick a game).
+ */
+internal fun homeGameHeader(row: MainRow?, line: (GameEntry) -> List<InfoLine>): HomeGameHeader? = when (row) {
+    is MainRow.PinnedTool -> HomeGameHeader(row.row.label, emptyList())
+    is MainRow.MoreTools -> HomeGameHeader("Pinned tools", emptyList())
+    else -> row.listed()?.let { HomeGameHeader(it.system.displayName, line(it.game)) }
+}
 
 /**
  * Where List and Minimal Home's names start, dp: under the header on a handheld, as tall as the Games tab's

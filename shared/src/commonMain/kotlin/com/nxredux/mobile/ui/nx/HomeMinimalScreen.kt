@@ -27,7 +27,7 @@ private val NO_STATS = HomeStats(null, null, signedIn = false, top = null, compu
  * Minimal layout ([MinimalScreen]), from under the selected game's console and line ([HomeGameHeaderBlock], its [gameLine];
  * centred on the page's icons, short of their [iconsWidth]) down to the fade over the tools strip, the
  * strip on the tab row. On a tablet the names are 50 dp and the dock holds the tools and the stats chips. While the
- * strip holds the selection the names keep the game last selected in its place. Reports its [HomeFrame] through
+ * strip holds the selection the names keep the game last selected in its place, unlit, and the header names the tool. Reports its [HomeFrame] through
  * [onLayout] (the strip's places follow it). [selected] keeps the selected name as laid out, where B's morph lands.
  */
 @Composable
@@ -61,9 +61,9 @@ internal fun HomeMinimalScreen(
             Modifier.fillMaxSize().padding(bottom = bottom.dp).zIndex(-1f), top = top,
             toBoxBottom = true, leaving = leaving, nameSize = HOME_MINIMAL_TV_NAME.takeIf { tv }, sizeRoomBelow = bottom.dp,
             // The selection on the other tabs' line: the strip is short, not part of the page (the tablet's dock is).
-            lineRoomBelow = if (tv) 0.dp else bottom.dp,
+            lineRoomBelow = if (tv) 0.dp else bottom.dp, lit = { selection() in names.indices },
         )
-        if (!tv) HomeGameHeaderBlock(frame, top, { homeGameHeader(rows.getOrNull(nameAt()), gameLine) }, iconsWidth)
+        if (!tv) HomeGameHeaderBlock(frame, top, { homeGameHeader(rows.getOrNull(selection()), gameLine) }, iconsWidth)
         if (tv) {
             val stats = view.stats ?: NO_STATS
             val dock = rows.drop(end)

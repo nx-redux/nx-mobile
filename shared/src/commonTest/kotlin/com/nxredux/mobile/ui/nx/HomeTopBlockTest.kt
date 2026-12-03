@@ -60,6 +60,14 @@ class HomeTopBlockTest {
         assertEquals(null, homeGameHeader(MainRow.PickAGame) { line })
         assertEquals(null, homeGameHeader(null) { line })
     }
+
+    // The tools strip selected: the pinned tool's name alone (an app's too), "Pinned tools" on the strip's "+N".
+    @Test fun homeGameHeaderNamesASelectedTool() {
+        val line = listOf(com.nxredux.mobile.ui.InfoLine(com.nxredux.mobile.ui.InfoKind.TIME, "3h · Today"))
+        assertEquals(HomeGameHeader("Maps", emptyList()), homeGameHeader(MainRow.PinnedTool(ToolRow(ToolKind.APP, "Maps", null, appId = "m/M"))) { line })
+        assertEquals(HomeGameHeader("Cheats & Patches", emptyList()), homeGameHeader(MainRow.PinnedTool(ToolRow(ToolKind.CHEAT_DB, "Cheats & Patches", null))) { line })
+        assertEquals(HomeGameHeader("Pinned tools", emptyList()), homeGameHeader(MainRow.MoreTools(3)) { line })
+    }
     // The names start under the header, the Games tab's height (the icons' room on the Nova); a tablet keeps the icons' room.
     @Test fun homeListTopIsTheGamesTabHeader() {
         val nova = HomeFrame(640f, 480f, false)
