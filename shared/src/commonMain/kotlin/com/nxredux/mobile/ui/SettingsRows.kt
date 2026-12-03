@@ -25,6 +25,7 @@ import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.SwitcherLayout
 import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.UnselectedArt
+import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
@@ -172,6 +173,7 @@ internal class SettingsRows(
             // the skin's buttons moved and resized per console (the bare overlay's too), its own page
             if (!controllerConnected) SettingsRow(SettingsKind.BUTTON_LAYOUT, "Button layout", if (buttonLayoutCustom()) "Custom" else "Default") else null,
             SettingsRow(SettingsKind.UNSELECTED_ART, "Unselected art", deps.settings.unselectedArt.label),
+            SettingsRow(SettingsKind.APP_ICONS, "App icons", deps.settings.appIconStyle.label),
             SettingsRow(SettingsKind.RESET_DEFAULTS, RESET_DEFAULTS_LABEL, note = appearanceResetScope(padShown = !controllerConnected)),
         ).filterNotNull()
         SettingsSection.MAIN_MENU -> layoutsRows()
@@ -346,6 +348,7 @@ internal class SettingsRows(
             SettingsKind.SECONDARY_ACCENT -> cycle(SecondaryAccent.entries, s.secondaryAccent, { it.label }) { s.secondaryAccent = it }
             SettingsKind.TEXT_SIZE -> cycle(OptionTextSize.entries, s.optionTextSize, { it.label }) { s.optionTextSize = it }
             SettingsKind.UNSELECTED_ART -> cycle(UnselectedArt.entries, s.unselectedArt, { it.label }) { s.unselectedArt = it }
+            SettingsKind.APP_ICONS -> cycle(AppIconStyle.entries, s.appIconStyle, { it.label }) { s.appIconStyle = it }
             // Layouts. A main menu tab cycles List, Grid, Carousel and Minimal ([MenuStyles.MAIN_MENU_STYLES]; Backdrop is a
             // game-list style only), Home rebuilt in its new one.
             SettingsKind.MENU_STYLE -> row.category?.let { c ->

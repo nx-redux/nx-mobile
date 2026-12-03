@@ -14,7 +14,8 @@ internal fun quiet(text: String, detail: String = "") = SettingText("", detail.i
  * hides them, and a reset leaves them alone). The reset row carries it as its note.
  */
 internal fun appearanceResetScope(padShown: Boolean): String =
-    if (padShown) "Pad theme, Pad buttons, Accent, Secondary accent, Text size, Unselected art and Button layout" else "Accent, Secondary accent, Text size and Unselected art"
+    if (padShown) "Pad theme, Pad buttons, Accent, Secondary accent, Text size, Unselected art, App icons and Button layout"
+    else "Accent, Secondary accent, Text size, Unselected art and App icons"
 
 /** Reset to defaults' line on each page that has one, and the fuller text behind its info icon. */
 private fun resetText(section: SettingsSection?, scope: String?): SettingText = when (section) {
@@ -130,6 +131,11 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         "How Home draws the game pictures that are not selected. Row focus: the row you are on in colour, the others " +
             "in grey. Full colour: every picture in colour. Greyscale: every picture but the selected one in grey. Tools, " +
             "stats and text always stay in colour.",
+    )
+    SettingsKind.APP_ICONS -> quiet(
+        "How Android apps' icons look in Tools",
+        "How the Android apps you added to Tools look in the Tools tab's Grid, and every app in Tools → Apps. White: " +
+            "their white outline, as the other tools. Original: their own colours, the selected one ringed in the accent.",
     )
     SettingsKind.RESET_DEFAULTS -> resetText(section, row.note)
     // Layouts' group rows: no text on the row (their pages' rows say what each group holds).

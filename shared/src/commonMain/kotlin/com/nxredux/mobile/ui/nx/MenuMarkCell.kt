@@ -81,7 +81,10 @@ internal fun consoleLogoBox(aspect: Float, cellW: Float, cellH: Float): Pair<Flo
 @Composable
 internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Float, modifier: Modifier = Modifier) {
     if (tile is GridTile.Tool) {
-        ToolTileCell(tile.lines.joinToString("\n"), lit, cellW, modifier) { m, ink -> ToolIcon(tile.icon, tile.appId, ink, m) }
+        // App icons Original: an app's own colours, which cannot take the accent, so the selection is ringed as Home's.
+        if (appIconOriginal(LocalAppIconStyle.current, tile.appId)) {
+            ToolTileCell(tile.lines.joinToString("\n"), lit, cellW, modifier, ring = true) { m, ink -> ToolIconOriginal(tile.icon, tile.appId, ink, m) }
+        } else ToolTileCell(tile.lines.joinToString("\n"), lit, cellW, modifier) { m, ink -> ToolIcon(tile.icon, tile.appId, ink, m) }
         return
     }
     val colors = LocalNxColors.current
@@ -117,16 +120,16 @@ internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Flo
     }
 }
 
-/**
- * The app drawer's tile, [cellW] dp wide: [mark] (drawn in the modifier and ink it is given) at a fixed spot from the
- * top over [name]'s two reserved lines, in the mark tiles' faint edge; the ink eases to the accent as it is [lit]. The
- * Tools grid's tools and Grid Home's pinned tools.
- */
 /** Horizontal padding for a tool tile's name, tighter than [MARK_NAME_INSET] so narrow grid tiles fit longer names cleanly. */
 private val TOOL_TILE_NAME_INSET = 6.dp
 
+/**
+ * The Tools grid's tile, [cellW] dp wide: [mark] (drawn in the modifier and ink it is given) at a fixed spot from the
+ * top over [name]'s two reserved lines, in the mark tiles' faint edge; the ink eases to the accent as it is [lit], and
+ * with [ring] (an app in its own colours) the lit tile is ringed in the accent as Home's.
+ */
 @Composable
-internal fun ToolTileCell(name: String, lit: Boolean, cellW: Float, modifier: Modifier = Modifier, mark: @Composable (Modifier, Color) -> Unit) {
+internal fun ToolTileCell(name: String, lit: Boolean, cellW: Float, modifier: Modifier = Modifier, ring: Boolean = false, mark: @Composable (Modifier, Color) -> Unit) {
     val colors = LocalNxColors.current
     val litness = nxLitness(lit)
     val ink = lerp(colors.main.copy(alpha = CONSOLE_DIM_ALPHA), colors.accent, litness())   // role: an unselected tool tile's mark
@@ -139,7 +142,8 @@ internal fun ToolTileCell(name: String, lit: Boolean, cellW: Float, modifier: Mo
     // The icon at a fixed spot from the top, two lines kept for the name whatever it needs, so every tool's icon lines
     // up across a row. Each line draws on its own single-line Text so a long word after a line break never collapses.
     Column(
-        modifier.fillMaxSize().border(1.dp, edge, RoundedCornerShape(NX_TILE_CORNER.dp))
+        modifier.fillMaxSize().then(if (ring && lit) Modifier.homeFrame(true, NX_TILE_CORNER.dp, colors.background) else Modifier)
+            .border(1.dp, edge, RoundedCornerShape(NX_TILE_CORNER.dp))
             .padding(horizontal = TOOL_TILE_NAME_INSET, vertical = TOOL_TILE_PAD_V.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

@@ -6025,6 +6025,7 @@ class AppStateTest {
                 SettingsRow(SettingsKind.TEXT_SIZE, "Text size", "Large"),
                 SettingsRow(SettingsKind.BUTTON_LAYOUT, "Button layout", "Default"),
                 SettingsRow(SettingsKind.UNSELECTED_ART, "Unselected art", "Row focus"),
+                SettingsRow(SettingsKind.APP_ICONS, "App icons", "White"),
                 SettingsRow(SettingsKind.RESET_DEFAULTS, "Reset to defaults", note = appearanceResetScope(padShown = true)),
             ),
             assertIs<Screen.Settings>(state.screen.value).rows,
@@ -6044,12 +6045,12 @@ class AppStateTest {
             state.padStep(NxButton.RIGHT)
             assertEquals(theme, settings.padTheme)
             assertEquals(label, assertIs<Screen.Settings>(state.screen.value).rows[1].secondary)
-            assertEquals(ListSelection(1, 8), state.selection.value)
+            assertEquals(ListSelection(1, 9), state.selection.value)
         }
         state.padStep(NxButton.RIGHT)                                       // past the last: back to the first
         assertEquals(PadTheme.NX_CARBON, settings.padTheme)
         assertEquals("NX Carbon", assertIs<Screen.Settings>(state.screen.value).rows[1].secondary)
-        assertEquals(ListSelection(1, 8), state.selection.value)
+        assertEquals(ListSelection(1, 9), state.selection.value)
     }
 
     @Test fun appearance_value_rows_step_on_left_and_right() = runTest {
@@ -6060,7 +6061,7 @@ class AppStateTest {
         state.select(1)
         state.padStep(NxButton.LEFT); assertEquals(PadTheme.NX_TIDE, settings.padTheme)
         state.padStep(NxButton.RIGHT); assertEquals(PadTheme.NX_CARBON, settings.padTheme)
-        assertEquals(ListSelection(1, 8), state.selection.value)   // the row stays highlighted
+        assertEquals(ListSelection(1, 9), state.selection.value)   // the row stays highlighted
     }
 
     // Pad skin On / Off: Off is the full-screen overlay pad, no skin, so Pad theme goes while it is Off; Reset turns it On.
@@ -6093,7 +6094,7 @@ class AppStateTest {
         settings.optionTextSize = com.nxredux.mobile.settings.OptionTextSize.entries.first { it != com.nxredux.mobile.settings.OptionTextSize.DEFAULT }
         fun page() = assertIs<Screen.Settings>(state.screen.value)
         val reset = page().rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS }
-        assertEquals("Accent, Secondary accent, Text size and Unselected art go back to their defaults.", settingsResetAsk(page(), reset)?.text)
+        assertEquals("Accent, Secondary accent, Text size, Unselected art and App icons go back to their defaults.", settingsResetAsk(page(), reset)?.text)
         state.select(reset); state.onButton(NxButton.A); state.onButton(NxButton.A)   /* asks, then Reset */
         assertEquals(false, settings.padSkin)
         assertEquals("kept", settings.skinTweaks)
@@ -11991,7 +11992,7 @@ class AppStateTest {
         state.load()
         state.openSettings(SettingsSection.APPEARANCE)
         assertEquals("Custom", assertIs<Screen.Settings>(state.screen.value).rows[5].secondary)
-        state.select(7)
+        state.select(assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS })
         state.onButton(NxButton.A); state.onButton(NxButton.A)   // asks, then Reset
         assertEquals("", settings.skinTweaks)
         assertEquals("Default", assertIs<Screen.Settings>(state.screen.value).rows[5].secondary)
@@ -12003,7 +12004,7 @@ class AppStateTest {
         state.load()
         state.openSettings(SettingsSection.APPEARANCE)
         assertEquals("Custom", assertIs<Screen.Settings>(state.screen.value).rows[5].secondary)
-        state.select(7)
+        state.select(assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS })
         state.onButton(NxButton.A); state.onButton(NxButton.A)
         assertEquals("", settings.overlayTweaks)
         assertEquals("Default", assertIs<Screen.Settings>(state.screen.value).rows[5].secondary)
@@ -12049,7 +12050,7 @@ class AppStateTest {
         assertEquals(true, settings.padSkin)
         state.padStep(NxButton.LEFT)
         assertEquals(false, settings.padSkin)
-        assertEquals(ListSelection(0, 7), state.selection.value)   // Pad theme gone with the skin
+        assertEquals(ListSelection(0, 8), state.selection.value)   // Pad theme gone with the skin
     }
 
     // Settings → System → Debug log (its Developer group), Off by default; two values, so A, left and right each flip it.
@@ -12429,6 +12430,20 @@ class AppStateTest {
         assertEquals(com.nxredux.mobile.settings.UnselectedArt.GREYSCALE, settings.unselectedArt)
         state.select(assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS }); state.onButton(NxButton.A); state.onButton(NxButton.A)
         assertEquals(com.nxredux.mobile.settings.UnselectedArt.ROW_FOCUS, settings.unselectedArt)
+    }
+
+    // Appearance → App icons: White (the default) or Original; Reset to defaults brings White back.
+    @Test fun appearance_app_icons_cycles_and_resets() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = state(settings)
+        state.load()
+        state.openSettings(SettingsSection.APPEARANCE)
+        val i = assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.kind == SettingsKind.APP_ICONS }
+        state.select(i); state.padStep(NxButton.RIGHT)
+        assertEquals(com.nxredux.mobile.settings.AppIconStyle.ORIGINAL, settings.appIconStyle)
+        assertEquals("Original", assertIs<Screen.Settings>(state.screen.value).rows[i].secondary)
+        state.select(assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS }); state.onButton(NxButton.A); state.onButton(NxButton.A)
+        assertEquals(com.nxredux.mobile.settings.AppIconStyle.WHITE, settings.appIconStyle)
     }
 
     // Touch only: a value row of three or more opens a chooser (every value, the current one marked); a pick applies it.

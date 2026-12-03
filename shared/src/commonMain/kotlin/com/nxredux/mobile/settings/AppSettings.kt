@@ -127,6 +127,22 @@ enum class UnselectedArt(val label: String) {
 }
 
 /**
+ * Appearance → App icons: how the Tools tab's Grid and the app drawer draw an Android app's icon. WHITE (the default):
+ * its white silhouette, as every tool's. ORIGINAL: its own colours, the selection ringed in the accent. Stored by [name]
+ * ([fromStored]).
+ */
+enum class AppIconStyle(val label: String) {
+    WHITE("White"), ORIGINAL("Original");
+
+    companion object {
+        val DEFAULT = WHITE
+
+        /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
+        fun fromStored(name: String?): AppIconStyle = entries.firstOrNull { it.name == name } ?: DEFAULT
+    }
+}
+
+/**
  * Layouts → List art: the picture behind or beside a game list in the List style. SCREENSHOT (the default): the
  * full-screen picture. MIX, BOX3D, BOX2D, WHEEL ([boxed]): that picture whole, in a box on the right. NONE: no picture.
  */
@@ -325,6 +341,8 @@ interface AppSettings {
     var consoleArt: ConsoleArt
     /** Appearance → Unselected art ([UnselectedArt.DEFAULT] Row focus). */
     var unselectedArt: UnselectedArt
+    /** Appearance → App icons ([AppIconStyle.DEFAULT] White). */
+    var appIconStyle: AppIconStyle
     /** Layouts → List art ([GameListArt.DEFAULT] Screenshot). */
     var gameListArt: GameListArt
     /** Layouts → Backdrop art ([BackdropArt.DEFAULT] 3D box art). */
