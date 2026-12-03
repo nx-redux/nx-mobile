@@ -60,6 +60,8 @@ internal fun HomeMinimalScreen(
             names, nameAt, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
             Modifier.fillMaxSize().padding(bottom = bottom.dp).zIndex(-1f), top = top,
             toBoxBottom = true, leaving = leaving, nameSize = HOME_MINIMAL_TV_NAME.takeIf { tv }, sizeRoomBelow = bottom.dp,
+            // The selection on the other tabs' line: the strip is short, not part of the page (the tablet's dock is).
+            lineRoomBelow = if (tv) 0.dp else bottom.dp,
         )
         if (!tv) HomeGameHeaderBlock(frame, top, { homeGameHeader(rows.getOrNull(nameAt()), gameLine) }, iconsWidth)
         if (tv) {

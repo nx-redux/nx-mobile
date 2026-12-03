@@ -26,4 +26,9 @@ class MinimalAnchorTest {
         // On a very short band, the anchor never moves above bandTop + halfPitch.
         assertEquals(20f, minimalAnchor(bandTop = 0f, bandBottom = 60f, anchorTop = -40f, halfPitch = 20f), 1e-3f)
     }
+
+    // Room under the band counted as the band's (Home's tools strip) puts the line where a band reaching over it would.
+    @Test fun room_below_counts_as_the_bands() {
+        assertEquals(minimalAnchor(bandTop = 100f, bandBottom = 1000f), minimalAnchor(bandTop = 100f, bandBottom = 900f, roomBelow = 100f), 1e-3f)
+    }
 }
