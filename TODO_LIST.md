@@ -8,6 +8,8 @@ Checked on the Nova: the option reads back from the probe; Mario Kart 7 holds 60
       with Disable Right Eye Render on; no flicker.
 - [ ] A stereo 3D mode on with Disable Right Eye Render on: both eyes still drawn.
 - [ ] A game with Accurate Multiplication off: no new lighting or shadow glitches (saved per-game configs keep it on).
+- [ ] Graphics API Auto on an Adreno phone (system driver, then a custom one): the 3DS starts on Vulkan; a game that
+      fails there falls back to OpenGL ES.
 
 ## Shrunk release build: device checks owed
 

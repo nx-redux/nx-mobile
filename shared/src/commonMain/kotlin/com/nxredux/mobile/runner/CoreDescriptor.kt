@@ -41,13 +41,19 @@ data class VulkanSwitch(
      */
     val adrenoAutoWithCustomDriver: Boolean = false,
     /**
+     * Graphics API "Auto" is Vulkan on an Adreno GPU, whatever its driver. The 3DS's OpenGL ES stutters in heavy games
+     * on older Adreno (Super Mario 3D Land, Mario Kart 7 on a Snapdragon 865) where Vulkan, with its shaders built off
+     * the render thread, keeps up; Azahar's own Android app uses Vulkan there too.
+     */
+    val autoOnAdreno: Boolean = false,
+    /**
      * The core has no OpenGL ES renderer (Cemu): no Graphics API row, a phone without Vulkan is refused before the core
      * loads, and a Vulkan start failure ends the launch instead of relaunching on OpenGL ES or recording the core.
      */
     val vulkanOnly: Boolean = false,
 ) {
     /** Auto depends on the GPU: [autoIsVulkan][com.nxredux.mobile.options.GraphicsApiOptions.autoIsVulkan] needs its name. */
-    val followsGpu: Boolean get() = autoOnMali || autoOnXclipse || adrenoAutoWithCustomDriver
+    val followsGpu: Boolean get() = autoOnMali || autoOnXclipse || autoOnAdreno || adrenoAutoWithCustomDriver
 
     /** A custom GPU driver can turn Auto into Vulkan on some GPU ([maliNeedsCustomDriver], [adrenoAutoWithCustomDriver]). */
     val customDriverDecidesAuto: Boolean get() = maliNeedsCustomDriver || adrenoAutoWithCustomDriver
