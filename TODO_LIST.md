@@ -1,5 +1,21 @@
 # TODO list
 
+## Multi-disc playlists (fix/ps-disc-sets): device checks and decisions owed
+
+- [ ] A PS1 set with disc 1 already played (back up its save, state and resume pointer first): after a rescan it lists
+      once, Continue resumes disc 1's state, the memory card holds disc 1's saves, the in-game Disc row swaps to disc 2.
+- [ ] The same in an extra folder (the .m3u is written there; art comes from the home mirror), and in a read-only extra
+      (one game, discs swap through the launch-time playlist).
+- [ ] A Saturn or Dreamcast set: the written .m3u boots and swaps discs; the DC VMU and Saturn .bkr follow it.
+- [ ] Device Sync to the Brick: the .m3u and the renamed saves arrive, and the Brick lists the game once.
+- [ ] Decide: disc 2's own memory card and states (from when each disc was a game) are left under disc 2's names and
+      not shown; use the newest card instead, or tell the user?
+- [ ] Left open: a launch of disc 1 from a list already on screen while a scan moves its data can start without it
+      (the scan waits for games running or launching, not for a tap that comes during it).
+- [ ] Not moved: art in an extra folder's own .media, art picks and the art/info logs, cheat files named after disc 1's
+      file name, RetroAchievements game pointers (they follow the next launch).
+- [ ] Docs (nx-redux-docs): a loose (Disc N) set gets its own .m3u, in extra folders too (the one thing written there).
+
 ## Home revamp (feat/home-revamp): checks and follow-ups owed
 
 Checked on the Nova (one screen) and on the emulator at the Nova's size: every Home layout, the Games tab and a
