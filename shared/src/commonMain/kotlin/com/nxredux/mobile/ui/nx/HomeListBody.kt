@@ -46,8 +46,6 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import com.nxredux.mobile.ui.INFO_SEPARATOR
-import com.nxredux.mobile.ui.TIME_SEPARATOR
-import com.nxredux.mobile.ui.TIME_TOTAL_SUFFIX
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.firstGenre
 import com.nxredux.mobile.ui.genreParts
@@ -256,32 +254,18 @@ private fun HomeListTag(tag: String, selected: Boolean, size: TextUnit, font: an
     )
 }
 
-/** One run of List Home's facts line ([homeCaptionParts]): a value, a label (a separator too), the trophy or a [genre] pill. */
-internal data class CaptionPart(val text: String, val value: Boolean, val trophy: Boolean = false, val genre: Boolean = false)
-
-/**
- * A time segment's duration ([com.nxredux.mobile.ui.playTimeText]: "1h 17m", "31s", a play time from
- * [GameTimeFormat.duration]), a value, between its when-label ("2 days ago, ": it can hold spaces) and " total"; a
- * segment without a duration is its label alone.
- */
-private val TOTAL_DURATION = Regex("""^(?:(.*)${Regex.escape(TIME_SEPARATOR)})?(\d+[hms](?: \d+[ms])*)${Regex.escape(TIME_TOTAL_SUFFIX)}$""")
+/** One run of List Home's facts line ([homeCaptionParts]): a value, a label (a separator too), the trophy, the clock or a [genre] pill. */
+internal data class CaptionPart(val text: String, val value: Boolean, val trophy: Boolean = false, val genre: Boolean = false, val clock: Boolean = false)
 
 /**
  * The facts [lines] as the top stats read: values (the play time, "0 of 92", the next goal's name) apart from their
- * labels ("Today", "Next:"), the trophy before the count, segments parted by the separator dot.
+ * labels ("Next:"), the trophy before the count, the clock before the play time, segments parted by the separator dot.
  */
 internal fun homeCaptionParts(lines: List<InfoLine>): List<CaptionPart> = buildList {
     lines.forEachIndexed { i, line ->
         if (i > 0) add(CaptionPart(INFO_SEPARATOR, value = false))
         when (line.kind) {
-            InfoKind.TIME -> {
-                val total = TOTAL_DURATION.matchEntire(line.text)
-                if (total != null) {
-                    total.groups[1]?.let { add(CaptionPart(it.value + TIME_SEPARATOR, value = false)) }
-                    add(CaptionPart(total.groupValues[2], value = true))
-                    add(CaptionPart(TIME_TOTAL_SUFFIX, value = false))
-                } else add(CaptionPart(line.text, value = false))
-            }
+            InfoKind.TIME -> { add(CaptionPart("", value = false, clock = true)); add(CaptionPart(line.text, value = true)) }
             InfoKind.ACHIEVEMENTS -> { add(CaptionPart("", value = false, trophy = true)); add(CaptionPart(line.text, value = true)) }
             InfoKind.COUNT, InfoKind.RELEASE -> add(CaptionPart(line.text, value = true))
             InfoKind.GENRE -> genreParts(line.text).forEachIndexed { j, g ->
@@ -316,6 +300,7 @@ internal fun HomeFactsLine(lines: List<InfoLine>, size: TextUnit, modifier: Modi
             buildAnnotatedString {
                 homeCaptionParts(shown).forEach { p ->
                     if (p.trophy) appendInlineContent(TROPHY, "[trophy]")
+                    else if (p.clock) appendInlineContent(CLOCK, "[clock]")
                     else if (p.genre) appendInlineContent(genreId(p.text), p.text)
                     else withStyle(SpanStyle(color = if (p.value) colors.listText else label)) { append(p.text) }
                 }

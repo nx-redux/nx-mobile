@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.ui.keyboard.LocalPromptKeyboard
 import com.nxredux.mobile.ui.keyboard.NxKeyboardBar
 import com.nxredux.mobile.ui.keyboard.PromptKeyboard
-import com.nxredux.mobile.ui.nx.gameFacts
 import com.nxredux.mobile.ui.nx.LocalSkinPacks
 import com.nxredux.mobile.ui.nx.SkinPad
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -887,7 +886,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
             jumpHint = s.isTab, tabRow = tabRow,
             onKidsLock = state::kidsParentPressed.takeIf { s.isTab && kidsOpen }, titleFor = titleFor,
-            gameFacts = if (s.isTab) ({ e -> gameFacts(e, listInfo[e.game.path], signedIn) }) else null,
+            homeGrid = s.isTab,
         )
     }
     RaPanelOverlay(raPanel.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton, onTab = state::selectRaPanelTab, scroll = state.raPanelScroll)

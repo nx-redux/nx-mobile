@@ -102,6 +102,7 @@ private fun GameInfoBlock(lines: List<InfoLine>, alignEnd: Boolean, modifier: Mo
 }
 
 internal const val TROPHY = "trophy"   // the inline content id of the achievement segment's icon
+internal const val CLOCK = "clock"   // the play time segment's, as Home's facts line
 
 /** The inline content id of [genre]'s pill. */
 internal fun genreId(genre: String): String = "genre:$genre"
@@ -229,12 +230,13 @@ private fun pill(
 
 /**
  * [infoText]'s text: the segments joined by [separator], the trophy's inline content ([TROPHY]) before the
- * achievements; every segment in the Text's own colour. A genre segment is its genres' pills ([genreId]), a space apart.
+ * achievements, the clock's ([CLOCK]) before the play time; every segment in the Text's own colour. A genre segment is its genres' pills ([genreId]), a space apart.
  */
 internal fun infoAnnotatedString(lines: List<InfoLine>, separator: String = INFO_SEPARATOR): AnnotatedString = buildAnnotatedString {
     lines.forEachIndexed { i, line ->
         if (i > 0) append(separator)
         if (line.kind == InfoKind.ACHIEVEMENTS) appendInlineContent(TROPHY, "[trophy]")
+        if (line.kind == InfoKind.TIME) appendInlineContent(CLOCK, "[clock]")
         if (line.kind == InfoKind.GENRE) genreParts(line.text).forEachIndexed { j, genre ->
             if (j > 0) append(" ")
             appendInlineContent(genreId(genre), genre)
@@ -254,7 +256,7 @@ internal fun wholeSegments(lines: List<InfoLine>): List<InfoLine> = lines.map { 
     if (l.kind == InfoKind.GENRE) l
     else {
         val text = l.text.split(INFO_SEPARATOR).joinToString(INFO_SEPARATOR_KEPT) { it.replace(' ', '\u00A0') }
-        l.copy(text = if (l.kind == InfoKind.ACHIEVEMENTS) "\u2060$text" else text)   // a word joiner: no break after the trophy
+        l.copy(text = if (l.kind == InfoKind.ACHIEVEMENTS || l.kind == InfoKind.TIME) "\u2060$text" else text)   // a word joiner: no break after the icon
     }
 }
 
@@ -273,12 +275,12 @@ internal fun infoText(lines: List<InfoLine>, tint: Color, icon: Dp = ICON, separ
     // Kept while the colours and sizes are the same (smooth scrolling at 120 Hz): the trophy's inline content is one
     // instance, so a new line re-lays the text out without recomposing the icon.
     val inline = remember(tint, icon, density) {
-        val trophy = with(density) {
+        fun glyph(kind: ToolKind) = with(density) {
             InlineTextContent(Placeholder((icon + 6.dp).toSp(), icon.toSp(), PlaceholderVerticalAlign.TextCenter)) {
-                Image(painterResource(toolIcon(ToolKind.RETRO_ACHIEVEMENTS)), null, Modifier.size(icon), colorFilter = ColorFilter.tint(tint))
+                Image(painterResource(toolIcon(kind)), null, Modifier.size(icon), colorFilter = ColorFilter.tint(tint))
             }
         }
-        mapOf(TROPHY to trophy)
+        mapOf(TROPHY to glyph(ToolKind.RETRO_ACHIEVEMENTS), CLOCK to glyph(ToolKind.GAME_TIME))
     }
     val font = LocalNxFont.current
     val measurer = rememberTextMeasurer()

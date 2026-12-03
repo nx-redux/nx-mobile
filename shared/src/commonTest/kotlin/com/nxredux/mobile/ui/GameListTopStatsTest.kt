@@ -40,7 +40,7 @@ class GameListTopStatsTest {
         assertFalse(gameListPanelIcon(available = false, dual = false, set))
     }
 
-    private val time = InfoLine(InfoKind.TIME, "4 days ago, 17m 43s total")
+    private val time = InfoLine(InfoKind.TIME, "17m 43s")
     private val count = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 47")
     private val goal = InfoLine(InfoKind.NEXT, "Next: Mechanical Missiles")
     private val genre = InfoLine(InfoKind.GENRE, "Shooter")
@@ -65,11 +65,11 @@ class GameListTopStatsTest {
         assertEquals(listOf(genre), gameListHeaderLine(listOf(count, genre), achievements = false))   // a genre, no release
     }
 
-    // The kind picked has nothing for the game (no set, signed out, no stored details): the other kind, else the
-    // stand-in genre tag, so a game's line is never empty.
-    @Test fun a_kind_with_nothing_gives_way_to_the_other_then_the_game_tag() {
+    // Achievements picked with none for the game (no set, signed out): the details. Details picked with none stored: the
+    // stand-in genre tag, never the achievements. A game's line is never empty.
+    @Test fun a_kind_with_nothing_gives_way_to_the_details_then_the_game_tag() {
         assertEquals(listOf(genre, release), gameListHeaderLine(listOf(genre, release), achievements = true))
-        assertEquals(listOf(count, goal), gameListHeaderLine(listOf(count, goal), achievements = false))
+        assertEquals(listOf(InfoLine(InfoKind.GENRE, NO_GENRE)), gameListHeaderLine(listOf(count, goal), achievements = false))
         for (achievements in listOf(true, false))
             assertEquals(listOf(InfoLine(InfoKind.GENRE, NO_GENRE)), gameListHeaderLine(emptyList(), achievements))
     }

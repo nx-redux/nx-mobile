@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.library.path
+import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.Listed
 import kotlin.math.floor
 import kotlinx.coroutines.launch
@@ -62,7 +63,8 @@ internal fun gamesGridRowsShown(scroll: Float, rows: Int, g: HomeGridGeometry, t
 }
 
 /**
- * The Games tab as Home's Calm grid: the selected game's name (its [place] in the list beside it) and [facts] at the top,
+ * The Games tab as Home's Calm grid: the selected game's name (its [place] in the list beside it), its console and its
+ * one-line stats ([line]: [com.nxredux.mobile.ui.gameListHeaderLine], as List's and Minimal's headers) at the top,
  * centred on the icons' line and short of their [iconsRoom]; under it the games 2 × 2 units on Home's unit grid, picture
  * only, the ring on the selection and Row focus greying the other rows' art. No tools strip: the grid runs to the tab
  * row. The first row rests at the top; a later one is centred in the view ([homeGridScroll], eased). Reports its games
@@ -72,7 +74,7 @@ internal fun gamesGridRowsShown(scroll: Float, rows: Int, g: HomeGridGeometry, t
 @Composable
 internal fun GamesGridScreen(
     entries: List<Listed>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-    onColumns: (Int) -> Unit, facts: (Listed) -> HomeFacts, place: () -> String?, iconsRoom: Dp,
+    onColumns: (Int) -> Unit, line: () -> List<InfoLine>, place: () -> String?, iconsRoom: Dp,
     modifier: Modifier = Modifier, layoutKey: Any? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -137,13 +139,13 @@ internal fun GamesGridScreen(
         val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
         if (scrolled) HomeTopFade(g.viewTop)
         HomeBottomFade(g.viewBottom)
-        GamesTopBlock(entries, selection, facts, place, u, iconsRoom)
+        GamesTopBlock(entries, selection, line, place, u, iconsRoom)
     }
 }
 
-/** The selected game's name in the accent, its place in the list beside it, and its facts line, on the icons' line. */
+/** The selected game's name in the accent, its place in the list beside it, then its console and its stats line, on the icons' line. */
 @Composable
-private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, facts: (Listed) -> HomeFacts, place: () -> String?, u: HomeUnits, iconsRoom: Dp) {
+private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, iconsRoom: Dp) {
     val entry = entries.getOrNull(selection()) ?: return
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -159,7 +161,10 @@ private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, facts: (L
                 )
                 place()?.let { Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(13f), maxLines = 1, softWrap = false) }
             }
-            HomeFactsRow(facts(entry), colors.listText)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(entry.system.displayName, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(12f), lineHeight = homeSp(16f), maxLines = 1, softWrap = false)
+                HomeFactsLine(line(), homeSp(12f), Modifier.weight(1f).height(homeSp(16f).value.dp))
+            }
         }
     }
 }

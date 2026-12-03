@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.gametime.GameTimeFormat
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.GameInfo
-import com.nxredux.mobile.ui.Listed
 import com.nxredux.mobile.ui.whenText
 import com.nxredux.mobile.ui.HomeStats
 import com.nxredux.mobile.ui.MainRow
@@ -101,7 +100,11 @@ internal fun homeFacts(
     is MainRow.Continue, is MainRow.Pin, is MainRow.Shelf -> {
         val entry = when (row) { is MainRow.Continue -> row.entry; is MainRow.Pin -> row.entry; else -> (row as MainRow.Shelf).entry }
         if (row is MainRow.Shelf && row.shelf == HomeShelf.NOT_STARTED) HomeFacts(entry.system.displayName, null, null, listOf("Not played yet"))
-        else gameFacts(entry, info, signedIn)
+        else HomeFacts(
+            entry.system.displayName,
+            info?.totalMs?.takeIf { it > 0L }?.let(GameTimeFormat::duration),
+            info?.ra?.takeIf { signedIn && it.total > 0 }?.let { it.unlocked to it.total },
+        )
     }
     MainRow.MonthCard -> HomeFacts(
         null, homeStrip(stats).played, null,
@@ -118,13 +121,6 @@ internal fun homeFacts(
     is MainRow.MoreTools -> HomeFacts(null, null, null, listOf("${row.count} more"))
     is MainRow.System, is MainRow.Collection, is MainRow.Tool -> HomeFacts(null, null, null)
 }
-
-/** A game's facts: its console, its play time, its achievements (signed in, a set to earn). */
-internal fun gameFacts(entry: Listed, info: GameInfo?, signedIn: Boolean): HomeFacts = HomeFacts(
-    entry.system.displayName,
-    info?.totalMs?.takeIf { it > 0L }?.let(GameTimeFormat::duration),
-    info?.ra?.takeIf { signedIn && it.total > 0 }?.let { it.unlocked to it.total },
-)
 
 // The badges' glyphs, 24-unit paths (filled unless [HomeGlyph.stroke]).
 private class HomeGlyph(val path: String, val stroke: Boolean = false)

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.settings.VerticalListAlignment
+import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.isStat
 
@@ -173,13 +174,15 @@ internal const val STACK_INFO_SHARE = 0.8f
 internal val STACK_CAPTION_GAP = 3.dp
 
 /**
- * A vertical stack's caption info rows: the trophy count with the next goal on a row, the play time on the next
- * ([statRows]), any other segment on a row of its own. The column beside the stack is narrow, so the time and the count
- * together would cut the count short. A game list's horizontal Carousel uses them too ([carouselCaptionRows]).
+ * A vertical stack's caption info rows: what Layouts → Game info picks first (the trophy count with the next goal on a
+ * row, or each detail on a row of its own), then the play time, last, on its own. The column beside the stack is
+ * narrow, so the time and the count together would cut the count short. A game list's horizontal Carousel uses them
+ * too ([carouselCaptionRows]).
  */
 internal fun stackCaptionRows(lines: List<InfoLine>): List<List<InfoLine>> {
-    val (stats, other) = lines.partition { it.isStat }
-    return statRows(stats) + other.map { listOf(it) }
+    val (time, rest) = lines.partition { it.kind == InfoKind.TIME }
+    val (stats, other) = rest.partition { it.isStat }
+    return listOf(stats).filter { it.isNotEmpty() } + other.map { listOf(it) } + listOf(time).filter { it.isNotEmpty() }
 }
 
 /**

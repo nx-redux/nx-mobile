@@ -8,7 +8,6 @@ import com.nxredux.mobile.ui.nx.homeStripLineH
 import com.nxredux.mobile.ui.nx.HomeFrame
 import com.nxredux.mobile.ui.nx.titledListTop
 import com.nxredux.mobile.ui.nx.ListTop
-import com.nxredux.mobile.ui.nx.HomeFacts
 import com.nxredux.mobile.ui.nx.GamesGridScreen
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -158,7 +157,7 @@ fun GameListScreen(
     tabRow: (@Composable (hints: State<List<Hint>>) -> Unit)? = null,
     onKidsLock: (() -> Unit)? = null,     // the Games tab in a Kids play window: the lock icon, as the main menu's
     titleFor: (() -> String)? = null,     // the Games tab: its title as it is now (the highlighted game's console), read where drawn
-    gameFacts: ((Listed) -> HomeFacts)? = null,   // the Games tab: a game's facts line, for its Grid's top block (Home's)
+    homeGrid: Boolean = false,   // the Games tab: its Grid is Home's ([GamesGridScreen])
 ) {
     val index = rememberUpdatedState(selectedIndex)
     val resume = rememberUpdatedState(canResume)
@@ -191,9 +190,9 @@ fun GameListScreen(
             onPanel = onPanel, panelOn = panelLatest, panelOpen = panelOpen, minimalOpening = minimalOpening,
             tabRow = tabRow, onKidsLock = onKidsLock, titleFor = titleFor, panelDual = panelDual, headerInfo = headerInfo,
             captionLayoutInfo = captionLayoutInfo, placeOf = { placeLabel(index.value(), entries.size) },
-            homeGrid = if (tabRow != null && gameFacts != null) { iconsRoom ->
+            homeGrid = if (tabRow != null && homeGrid) { iconsRoom ->
                 GamesGridScreen(
-                    entries, { index.value() }, onSelect, onOpen, onLongPress, onGridLayout, gameFacts,
+                    entries, { index.value() }, onSelect, onOpen, onLongPress, onGridLayout, headerInfo ?: info,
                     { placeLabel(index.value(), entries.size) }, iconsRoom, layoutKey = layoutKey,
                 )
             } else null,
@@ -695,16 +694,16 @@ internal fun gameListBlockTop(height: Float, block: Float, centre: Float?): Floa
 /**
  * A game list header's one line under the title, of the selected game's [facts] (its stats and its details, both kinds
  * whatever Layouts → Game info says: [gameInfoApart]). A played game: its play time. Any other: the kind Game info
- * picks ([achievements]: the count with its next goal; else the genre with "<year> · <publisher>"), the other kind
- * where the picked one has nothing for the game (no set, signed out, no stored details), else the stand-in genre tag
- * ([NO_GENRE]), so a game's line is never empty and the title keeps its place.
+ * picks ([achievements]: the count with its next goal; else the genre with "<year> · <publisher>"), the details where
+ * the achievements have nothing for the game (no set, signed out), else the stand-in genre tag ([NO_GENRE]), so a
+ * game's line is never empty and the title keeps its place.
  */
 internal fun gameListHeaderLine(facts: List<InfoLine>, achievements: Boolean): List<InfoLine> {
     val time = facts.filter { it.kind == InfoKind.TIME }
     if (time.isNotEmpty()) return time
     val ra = facts.filter { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.NEXT }
     val details = facts.filter { it.kind == InfoKind.GENRE || it.kind == InfoKind.RELEASE }
-    return (if (achievements) ra.ifEmpty { details } else details.ifEmpty { ra }).ifEmpty { listOf(InfoLine(InfoKind.GENRE, NO_GENRE)) }
+    return (if (achievements) ra.ifEmpty { details } else details).ifEmpty { listOf(InfoLine(InfoKind.GENRE, NO_GENRE)) }
 }
 
 /**
