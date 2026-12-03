@@ -60,7 +60,7 @@ internal fun homePictures(row: MainRow, portrait: Boolean): HomePictures = when 
 internal fun gamePictures(e: Listed, shot: String?, portrait: Boolean): HomePictures =
     HomePictures(listOfNotNull(shot, backgroundArt(e.game.screenshotRef?.value, e.game.heroShot, portrait), abstractArtFor(e)).distinct(), shot)
 
-private const val PICTURE_BIAS = -0.2f   // framed at 40% from the top, as Continue's always was
+private const val PICTURE_BIAS = -0.2f   // framed at 40% from the top, as Continue's
 
 /** [pictures] cropped to the box, the next one shown when one will not load; a save's frame trimmed and zoomed. */
 @Composable

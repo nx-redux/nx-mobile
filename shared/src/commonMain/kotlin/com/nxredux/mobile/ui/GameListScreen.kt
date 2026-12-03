@@ -416,8 +416,7 @@ internal fun GameListFrame(
                         }
                     }
                     // Minimal: the names alone (no art, tags or info), in the band from the title's room to the hint bar's
-                    // row (kept with the hints hidden or touch only), or on the Games tab to its tab row. The selection anchors from the
-                    // title row's height, the header's extra room above it.
+                    // row (kept with the hints hidden or touch only), or on the Games tab to its tab row.
                     MenuStyle.MINIMAL -> {
                         val names = remember(dataKey) { minimalRows() }
                         WithHints(barHints) { shownHints ->

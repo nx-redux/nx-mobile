@@ -150,7 +150,7 @@ class HomeControllerTest {
         c.homeMove(NxButton.UP, repeat = false); c.homeMove(NxButton.LEFT, repeat = false)
         assertEquals(listOf(-1, -1), host.switched)
     }
-    // No tools: the names wrap, as before.
+    // No tools: the names wrap.
     @Test fun minimalWithoutStripWraps() {
         val rows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2))
         val (c, sel) = controller(Host(MenuStyle.MINIMAL), rows)

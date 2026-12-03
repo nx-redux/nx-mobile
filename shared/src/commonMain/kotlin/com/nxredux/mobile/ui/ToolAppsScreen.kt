@@ -110,7 +110,7 @@ internal fun toolAppsTileWidth(widthDp: Float, columns: Int, sides: Float): Floa
  * Every launchable app as a tile, its own icon over its name. The app drawer (Tools → Apps): an app in Tools carries a
  * check badge; A or a tap on the selected tile opens it, MENU or a long press ([onLongPress]) its menu. The Android games
  * picker: an app in the console carries the badge, the rest are dimmed, and A shows or hides one. The picker's icons are
- * in their own colours, the drawer's as Appearance → App icons says ([LocalAppIconStyle]); in colour, the selected tile
+ * in their own colours, the drawer's as Layouts → Tools → App icons says ([LocalAppIconStyle]); in colour, the selected tile
  * is ringed in the accent as Home's instead of filled. The d-pad moves by
  * tiles (AppState learns the columns through [onColumns]), B goes back. [titled]: the games picker in the two-pane
  * Settings' right pane, which names the page as the Settings pages do; the drawer is always titled.

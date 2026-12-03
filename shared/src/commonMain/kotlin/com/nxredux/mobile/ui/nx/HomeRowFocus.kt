@@ -17,7 +17,7 @@ import com.nxredux.mobile.settings.UnselectedArt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/** Appearance → Unselected art, for Home's pictures. */
+/** Appearance → Unselected art, for Home's pictures and every game list's Grid. */
 val LocalUnselectedArt = compositionLocalOf { UnselectedArt.DEFAULT }
 
 /** A picture's colour ([saturation], 0 greyscale to 1 full) and [brightness] (1 as drawn). */

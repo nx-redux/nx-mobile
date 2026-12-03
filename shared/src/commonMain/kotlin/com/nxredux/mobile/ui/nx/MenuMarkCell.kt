@@ -75,7 +75,8 @@ internal fun consoleLogoBox(aspect: Float, cellW: Float, cellH: Float): Pair<Flo
 
 /**
  * One main menu tile in the Grid, [cellW] × [cellH] dp, as its mark on the ground in a faint edge (no plate or ring): a
- * console's logo ([consoleLogoBox]) or, without one, its name; a collection's name; a tool's icon with its name under it.
+ * console's logo ([consoleLogoBox]) or, without one, its name; a collection's name; a tool's icon alone (its name in the
+ * Grid's title, [gridTitle]).
  * The mark is the ink at [CONSOLE_DIM_ALPHA], easing to the accent as it is selected ([lit]), in the tile's centre; no
  * game count (the selection's colour alone marks it).
  */

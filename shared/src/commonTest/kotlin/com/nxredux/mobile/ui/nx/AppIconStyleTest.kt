@@ -7,7 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AppIconStyleTest {
-    // Appearance → App icons Original: an Android app's icon in its own colours; a built-in tool keeps its white glyph.
+    // Layouts → Tools → App icons Original: an Android app's icon in its own colours; a built-in tool keeps its white glyph.
     @Test fun only_an_app_takes_its_own_colours_and_only_when_set() {
         assertTrue(appIconOriginal(AppIconStyle.ORIGINAL, "com.example.app"))
         assertFalse(appIconOriginal(AppIconStyle.ORIGINAL, null))

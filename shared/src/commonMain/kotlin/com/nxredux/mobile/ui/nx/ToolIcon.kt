@@ -38,7 +38,7 @@ internal fun rememberAppIcon(id: String?, mono: Boolean = false): ImageBitmap? {
     return icon
 }
 
-/** Appearance → App icons, for the Tools tab's Grid and the app drawer. */
+/** Layouts → Tools → App icons, for the Tools tab's Grid and the app drawer. */
 val LocalAppIconStyle = staticCompositionLocalOf { AppIconStyle.DEFAULT }
 
 /** Whether a tool's icon draws in its own colours: an Android app's ([appId]) with App icons [style] Original. */

@@ -260,7 +260,6 @@ internal fun MinimalScreen(
     toBoxBottom: Boolean = false, layoutKey: Any? = null, leaving: Boolean = false, tapOpens: (Int) -> Boolean = NxTapNeverOpens,
     onSwipeSelect: ((Int) -> Unit)? = null,   // a swipe's release: moves the highlight only (default: onSelect)
     onPageRows: ((Int) -> Unit)? = null,   // the names one screen shows under the selection (a game list's LEFT / RIGHT page)
-    anchorTop: Float? = null,   // dp in this box to anchor the selection from (null: the band's top); may be negative when a taller header sits above
     barRoom: Dp? = null,   // the hint bar's row, shown or kept ([NxScreenScaffold]'s barRoom); null: the bar's own height
     nameSize: Float? = null,   // the names' size, dp, instead of the band's ([minimalNameSize]): Home on a tablet
     sizeRoomBelow: Dp = 0.dp,   // room under the box the size still counts as the band's: Home's tools strip never shrinks the names
@@ -297,16 +296,15 @@ internal fun MinimalScreen(
     var boxH by remember { mutableFloatStateOf(0f) }
     val band = area?.let { body -> if (toBoxBottom) body.copy(bottom = boxH) else body }
     val density = LocalDensity.current
-    val anchorTopPx = anchorTop?.let { with(density) { it.dp.toPx() } }
     // The names' size from the anchor band's height (a short band's smaller size), shared by the names and B's morph.
-    val sizeBandH = band?.let { b -> b.bottom - (anchorTopPx ?: b.top) + with(density) { sizeRoomBelow.toPx() } } ?: 0f
+    val sizeBandH = band?.let { b -> b.bottom - b.top + with(density) { sizeRoomBelow.toPx() } } ?: 0f
     val size = nameSize?.let { it * nxTextScale() } ?: minimalNameSize(with(density) { sizeBandH.toDp().value }, nxTextScale())
     Box(modifier.fillMaxSize().onGloballyPositioned { box[0] = it; boxH = it.size.height.toFloat() }) {
         band?.let { a ->
             CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
                 MinimalNames(
                     names, a, boxH, size, selection, onSelect, onOpen, onLongPress, selected, inset, layoutKey, motion, page, onSwipeSelect, onPageRows,
-                    anchorTopPx, with(density) { lineRoomBelow.toPx() }, lit,
+                    with(density) { lineRoomBelow.toPx() }, lit,
                 )
             }
         }
@@ -356,15 +354,14 @@ private class MinimalTexts(
 }
 
 /**
- * The selected name's line (its centre), px down its box: [MINIMAL_ANCHOR_SHARE] of the way from [anchorTop] (the band's
- * [bandTop] by default, or the tabs' shared top when a taller header sits above) to [bandBottom], never above
- * [halfPitch] below [bandTop] so the selection stays clear of the header on short bands. [roomBelow] under [bandBottom]
- * counts as the band's: Home's tools strip leaves the line where the other tabs' is.
+ * The selected name's line (its centre), px down its box: [MINIMAL_ANCHOR_SHARE] of the way from [bandTop] to
+ * [bandBottom], never above [halfPitch] below [bandTop] so the selection stays clear of the header on short bands.
+ * [roomBelow] under [bandBottom] counts as the band's: Home's tools strip leaves the line where the other tabs' is.
  */
 private const val MINIMAL_ANCHOR_SHARE = .33f
 
-internal fun minimalAnchor(bandTop: Float, bandBottom: Float, anchorTop: Float = bandTop, halfPitch: Float = 0f, roomBelow: Float = 0f): Float =
-    (anchorTop + MINIMAL_ANCHOR_SHARE * (bandBottom + roomBelow - anchorTop)).coerceAtLeast(bandTop + halfPitch)
+internal fun minimalAnchor(bandTop: Float, bandBottom: Float, halfPitch: Float = 0f, roomBelow: Float = 0f): Float =
+    (bandTop + MINIMAL_ANCHOR_SHARE * (bandBottom + roomBelow - bandTop)).coerceAtLeast(bandTop + halfPitch)
 
 /**
  * The names over the whole box ([boxH] tall), the shown position's name centred on the band's ([area]) line
@@ -377,7 +374,7 @@ private fun MinimalNames(
     names: List<NxRow>, area: Rect, boxH: Float, size: Float, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
     onLongPress: ((Int) -> Unit)?, selected: MinimalSelected, inset: PageInset, layoutKey: Any?,
     motion: MinimalMotion, page: MinimalPage?, onSwipeSelect: ((Int) -> Unit)?, onPageRows: ((Int) -> Unit)?,
-    anchorTopPx: Float? = null, lineRoomBelowPx: Float = 0f, lit: () -> Boolean = { true },
+    lineRoomBelowPx: Float = 0f, lit: () -> Boolean = { true },
 ) {
     val count = names.size
     if (count == 0) return
@@ -387,7 +384,7 @@ private fun MinimalNames(
     val pitch = size + 2f
     val pitchPx = with(density) { pitch.dp.toPx() }
     // The selection's line a third of the way down the anchor band, and the top of its row.
-    val line = minimalAnchor(area.top, area.bottom, anchorTop = anchorTopPx ?: area.top, halfPitch = pitchPx / 2, roomBelow = lineRoomBelowPx)
+    val line = minimalAnchor(area.top, area.bottom, halfPitch = pitchPx / 2, roomBelow = lineRoomBelowPx)
     val anchorPx = line - pitchPx / 2
     // A page: the names from the selection down to the band's bottom.
     if (onPageRows != null) {
