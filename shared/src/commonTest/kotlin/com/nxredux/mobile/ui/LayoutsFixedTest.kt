@@ -63,6 +63,8 @@ class LayoutsFixedTest {
         assertEquals(Triple(GameListTitle.HEADER, true, true), drawn(body(chrome = launcherChromeFor(true, false, FooterMode.HINTS))))
         assertEquals(Triple(GameListTitle.HEADER, true, true), drawn(body(chrome = launcherChromeFor(true, true, FooterMode.BUTTONS))))
         assertEquals(Triple(GameListTitle.HEADER, true, true), drawn(body(tabbed = true)))   // the Games tab: its tab row, no hint bar
+        // The Games tab's Grid is Home's: its own top block over the unit grid, whatever Page title says.
+        for (c in chromes()) assertEquals(GameListTitle.HOME_GRID, body(MenuStyle.GRID, c, tabbed = true).title, "$c")
     }
 
     // The default rooms in landscape at Large text: the header's for Grid, Minimal and List, the title row's for Carousel
@@ -74,8 +76,14 @@ class LayoutsFixedTest {
             // The List's bar row in the main menu's bottom row's room, so its rows land on the main menu Lists'.
             val bar = if (style == MenuStyle.LIST) MENU_BOTTOM_ROW_ROOM.value else MENU_TAB_ROW_HEIGHT.value
             assertEquals(Rooms(MENU_TAB_ROW_HEIGHT.value, keepBar = true, barRoom = bar), gameListBody(style, f, false, c).rooms(), "$style")
-            assertEquals(Rooms(MENU_TAB_ROW_HEIGHT.value, keepBar = false, barRoom = null), gameListBody(style, f, true, c).rooms(), "$style")
         }
+        // The Games tab: List and Minimal under Home's icons' room, the header centred on the icons; the Grid owns its
+        // whole body (Home's top block and grid); Carousel and Backdrop keep the title row's room.
+        val tab = mapOf(
+            MenuStyle.LIST to MENU_ICONS_TOP.value + MENU_ICONS_ROW.value, MenuStyle.MINIMAL to MENU_ICONS_TOP.value + MENU_ICONS_ROW.value,
+            MenuStyle.GRID to 0f, MenuStyle.CAROUSEL to MENU_TAB_ROW_HEIGHT.value, MenuStyle.BACKDROP to MENU_TAB_ROW_HEIGHT.value,
+        )
+        for (style in MenuStyle.entries) assertEquals(Rooms(tab.getValue(style), keepBar = false, barRoom = null), gameListBody(style, f, true, c).rooms(), "$style")
         val big = frame(OptionTextSize.LARGE, portrait = false, font = 1.3f)
         for (style in listOf(MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.GRID)) assertEquals(gameListHeaderHeight(big), gameListBody(style, big, false, c).top)
         for (style in listOf(MenuStyle.CAROUSEL, MenuStyle.BACKDROP)) assertEquals(MENU_TAB_ROW_HEIGHT.value, gameListBody(style, big, false, c).top)

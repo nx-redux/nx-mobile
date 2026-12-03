@@ -93,6 +93,17 @@ class GameListTopStatsTest {
         assertEquals(4f, gameListTitleTop(emptyList(), true, height = 150f, block = 142f, lineH = 54f, iconsH = 44f))
     }
 
+    // The Games tab: the title and its line centred on the top icons' centre (38 dp), as Home's top block; alone, the
+    // title's box on it; a block too tall for that starts at the header's top.
+    @Test fun the_games_tabs_header_centres_on_the_icons() {
+        fun top(facts: List<InfoLine>, block: Float = 35.5f, lineH: Float = 18f) =
+            gameListTitleTop(facts, true, height = 66f, block = block, lineH = lineH, centre = 38f)
+        assertEquals(20.25f, top(listOf(time)))
+        assertEquals(29f, top(emptyList()))
+        assertEquals(0f, top(listOf(time), block = 142f, lineH = 54f))
+        assertEquals(20.25f, gameListTitleTop(emptyList(), false, height = 66f, block = 35.5f, lineH = 18f, centre = 38f))
+    }
+
     // The line turned off by a setting (Extra info off, two screens): the title stays where default settings put it,
     // the block's top, game selected or not.
     @Test fun a_title_whose_line_is_off_stays_where_the_default_puts_it() {
