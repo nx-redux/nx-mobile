@@ -887,7 +887,6 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
             jumpHint = s.isTab, tabRow = tabRow,
             onKidsLock = state::kidsParentPressed.takeIf { s.isTab && kidsOpen }, titleFor = titleFor,
-            homeGrid = s.isTab,
         )
     }
     RaPanelOverlay(raPanel.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton, onTab = state::selectRaPanelTab, scroll = state.raPanelScroll)

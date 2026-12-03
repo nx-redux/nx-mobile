@@ -63,11 +63,11 @@ internal fun gamesGridRowsShown(scroll: Float, rows: Int, g: HomeGridGeometry, t
 }
 
 /**
- * The Games tab as Home's Calm grid: the selected game's name (its [place] in the list beside it), its console and its
+ * A game list's Grid (the Games tab's and a console's) as Home's Calm grid: the selected game's name (its [place] in the list beside it), its console and its
  * one-line stats ([line]: [com.nxredux.mobile.ui.gameListHeaderLine], as List's and Minimal's headers) at the top,
  * centred on the icons' line and short of their [iconsRoom]; under it the games 2 × 2 units on Home's unit grid, picture
  * only, the ring on the selection and Row focus greying the other rows' art. No tools strip: the grid runs to the tab
- * row. The first row rests at the top; a later one is centred in the view ([homeGridScroll], eased). Reports its games
+ * row, or a console's list's hint bar. The first row rests at the top; a later one is centred in the view ([homeGridScroll], eased). Reports its games
  * across through [onColumns] (the d-pad steps by them), again for each [layoutKey]. A tap selects, a second opens; a
  * long press calls [onLongPress]; a vertical drag scrolls.
  */
