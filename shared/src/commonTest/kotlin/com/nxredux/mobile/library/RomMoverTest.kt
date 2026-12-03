@@ -129,16 +129,17 @@ class RomMoverTest {
         assertEquals(listOf("Roms"), listedNames(src, "H"))                     // Stuff, Stuff/PS and Stuff/PS/G emptied: gone
     }
 
-    @Test fun a_loose_disc_set_gets_its_playlist_and_moves_whole() = runTest {
+    @Test fun a_loose_disc_set_outside_roms_gets_no_playlist_and_moves_whole() = runTest {
         val src = FakeRomsSource(
             mapOf("H" to listOf("Roms", "PSX"), "H/Roms" to emptyList(), "H/PSX" to listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd")),
             bytes = mapOf("H/PSX/FF7 (Disc 1).chd" to ByteArray(4), "H/PSX/FF7 (Disc 2).chd" to ByteArray(4)),
         )
         val files = LibraryScanner(src).scanOutsideRoms(ContentRef("H"), emptyMap())
-        assertEquals(listOf("FF7.m3u"), files.map { it.entry.name })
+        assertEquals(listOf("FF7 (Disc 1).chd"), files.map { it.entry.name })   // no playlist is written outside Roms
+        assertEquals(emptyList(), src.written)
         val mover = RomMover(src, ContentRef("H"))
         val items = mover.planLoose(files, LibraryIndex(LibraryIndex.VERSION, "H", emptyList(), emptyMap(), emptyList()))
-        assertEquals(listOf(listOf("FF7.m3u", "FF7 (Disc 1).chd", "FF7 (Disc 2).chd")), items.map { it.files })
+        assertEquals(listOf(listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd")), items.map { it.files })
     }
 
     @Test fun a_loose_file_whose_name_is_taken_stays_with_its_folder() = runTest {

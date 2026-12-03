@@ -79,6 +79,9 @@ internal class LaunchController(
     private var resumeJob: Job? = null     // highlighted game's resume-marker read
     private var launchJob: Job? = null     // pre-launch checks + runner launch in flight
 
+    /** A launch's checks or its runner call are under way. */
+    val inFlight: Boolean get() = launchJob?.isActive == true
+
     private fun listed(game: GameEntry): Listed? = (screen.value as? Screen.Games)?.entries?.firstOrNull { it.game == game }
 
     fun play(game: GameEntry): Job? = listed(game)?.let { launch(it, resumeSlot = null) }

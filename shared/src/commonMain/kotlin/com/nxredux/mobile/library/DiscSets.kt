@@ -8,37 +8,39 @@ import com.nxredux.mobile.runner.LoadMode
 /**
  * A multi-disc game left loose with no `.m3u`: files in one folder whose names differ only by a `(Disc N)` tag
  * (`(Disk N)`, `(CD N)`, `(Disc N of M)` too), the lowest disc first. The scan writes a playlist for it beside the discs
- * ([write]), which then lists as any `.m3u`, for a console whose emulator takes one ([takesPlaylist]). Where it cannot
+ * ([write]), which then lists as any `.m3u`, when the emulator takes one and every disc ([playlistFits]). Where it cannot
  * (a read-only extra folder, a different `.m3u` already holding the name), a core that loads through virtual files
- * ([appliesTo]) still gets one: the lowest disc is listed, the others go with it, and the launch puts a playlist in front.
+ * ([leadsFor]) still gets one: the lowest disc is listed, the others go with it, and the launch puts a playlist in front.
  */
 object DiscSets {
     private val TAG = Regex("""\s*\((?:disc|disk|cd)\s*(\d+)(?:\s*of\s*\d+)?\)""", RegexOption.IGNORE_CASE)
 
-    /** [tag]'s emulator loads an `.m3u`: the scan may write one for its disc sets. */
-    fun takesPlaylist(tag: String?): Boolean = tag != null && CoreRegistry.forTag(tag)?.extensions?.contains("m3u") == true
+    /**
+     * Disc images a set can be made of: what a core opens itself from a playlist. Not an archive (the app unpacks one
+     * before the core sees it) nor a disc's side file (`.sbi`, `.sub`).
+     */
+    private val IMAGES = setOf("chd", "cue", "iso", "bin", "img", "pbp", "ccd", "toc", "mdf", "cbn", "gdi", "cdi", "cso", "zso", "rvz", "wbfs", "gcz", "ciso", "wia", "gcm")
 
-    /** A set with no written playlist is still one game under [tag]: its core loads through virtual files. */
-    fun appliesTo(tag: String?): Boolean =
-        tag != null && CoreRegistry.forTag(tag)?.let { "m3u" in it.extensions && it.loadMode == LoadMode.FILE_DESCRIPTOR } == true
+    /** [tag]'s emulator loads an `.m3u` and every disc of [set]: the scan may write a playlist for it. */
+    fun playlistFits(tag: String?, set: List<String>): Boolean {
+        val core = tag?.let(CoreRegistry::forTag) ?: return false
+        return "m3u" in core.extensions && set.all { Names.extensionOf(it) in core.extensions }
+    }
+
+    /** [set] with no written playlist is still one game under [tag], its lead: the core loads through virtual files. */
+    fun leadsFor(tag: String?, set: List<String>): Boolean =
+        playlistFits(tag, set) && CoreRegistry.forTag(tag!!)?.loadMode == LoadMode.FILE_DESCRIPTOR
 
     /**
-     * Writes [set]'s playlist into [dir] when no file there holds its name (nothing is ever replaced); the new file's
-     * entry, or null when one was there or the write failed.
+     * Writes [set]'s playlist into [dir] when none of [names] (the folder's listing) holds its name: nothing is ever
+     * replaced. The new file's entry, or null when the name was taken or the write failed.
      */
-    suspend fun write(source: RomsSource, dir: ContentRef, set: List<String>): Entry? {
+    suspend fun write(source: RomsSource, dir: ContentRef, set: List<String>, names: Collection<String>): Entry? {
         val name = playlistName(set.first())
-        if (source.listChildren(dir).any { it.name.equals(name, ignoreCase = true) }) return null
+        if (names.any { it.equals(name, ignoreCase = true) }) return null
         if (!source.writeText(dir, name, set.joinToString("\n", postfix = "\n"))) return null
         return source.child(dir, name)
     }
-
-    /**
-     * [write] for each set among [files] (a folder's files, without the [loaded] ones a sheet loads): the sets written,
-     * lead first, each with its playlist's name.
-     */
-    suspend fun writeAll(source: RomsSource, dir: ContentRef, files: List<Entry>, loaded: Set<String>): List<Pair<List<String>, String>> =
-        groups(files.map { it.name }.filter { it.lowercase() !in loaded }).mapNotNull { set -> write(source, dir, set)?.let { set to it.name } }
 
     /** The disc number [fileName] carries, or null. */
     internal fun discNumber(fileName: String): Int? = TAG.find(Names.stripExtension(fileName))?.groupValues?.get(1)?.toIntOrNull()
@@ -48,24 +50,25 @@ object DiscSets {
 
     /**
      * The sets among [names] (the files a folder lists, without those a sheet loads), each in disc order with its lead
-     * first; only sets of two discs or more. A name with no disc tag, or an `.m3u`, is in none.
+     * first; only sets of two discs or more. Only disc images ([IMAGES]) with a disc tag are in one.
      */
     fun groups(names: Collection<String>): List<List<String>> =
-        names.filter { Names.extensionOf(it) != "m3u" && discNumber(it) != null }
+        names.filter { Names.extensionOf(it) in IMAGES && discNumber(it) != null }
             .groupBy { TAG.replace(it, "").lowercase() }
             .values.map { set -> set.sortedBy { discNumber(it) }.distinctBy { discNumber(it) } }
             .filter { it.size > 1 }
 
-    /** The lowercased names among [names] that a set's lead stands for. */
-    fun hidden(names: Collection<String>): Set<String> = groups(names).flatMap { it.drop(1) }.mapTo(HashSet()) { it.lowercase() }
+    /** The lowercased names among [names] that a set's lead stands for under [tag] ([leadsFor]). */
+    fun hidden(names: Collection<String>, tag: String?): Set<String> =
+        groups(names).filter { leadsFor(tag, it) }.flatMap { it.drop(1) }.mapTo(HashSet()) { it.lowercase() }
 
-    /** The set [fileName] leads in [folder], lead first; null when it leads none or [tag]'s core takes no virtual playlist. */
+    /** The set [fileName] leads in [folder] under [tag] ([leadsFor]), lead first; null when it leads none. */
     suspend fun discsOf(source: RomsSource, folder: ContentRef, fileName: String, tag: String?): List<Entry>? {
-        if (!appliesTo(tag) || discNumber(fileName) == null) return null
+        if (discNumber(fileName) == null || CoreRegistry.forTag(tag ?: return null)?.loadMode != LoadMode.FILE_DESCRIPTOR) return null
         val files = source.listChildren(folder).filter { !it.isDirectory && !Names.isHidden(it.name) }
         val loaded = DiscSheet.hiddenIn(files) { source.readHead(it.ref, DiscSheet.HEAD_BYTES) }
         val shown = files.filter { it.name.lowercase() !in loaded }
-        val set = groups(shown.map { it.name }).firstOrNull { it.first().equals(fileName, ignoreCase = true) } ?: return null
+        val set = groups(shown.map { it.name }).firstOrNull { it.first().equals(fileName, ignoreCase = true) && leadsFor(tag, it) } ?: return null
         return set.map { name -> shown.first { it.name == name } }
     }
 

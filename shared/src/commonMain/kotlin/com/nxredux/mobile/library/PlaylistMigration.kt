@@ -11,14 +11,14 @@ import com.nxredux.mobile.storage.minarchStem
 data class PlaylistMade(val sourceId: String, val relativeDir: String, val folder: ContentRef, val tag: String, val lead: String, val playlist: String)
 
 /**
- * The scan's playlist writes: none while [allowed] says no (a game is running, whose files the move of its data could
- * race), and [made] hears of each one written, before the scan reads that folder's sidecars and lists it again.
+ * The scan's playlist writes: none while [allowed] says no (a game is running or starting, whose files the move of its
+ * data could race), and [made] hears of each one written, before the scan builds that game's entry.
  */
 class PlaylistWrites(val allowed: suspend () -> Boolean = { true }, val made: suspend (PlaylistMade) -> Unit = {})
 
 /** The platform side of a game's move to a new file name: its files under the data root (saves, states, their pictures, its options). */
 interface GameDataRenamer {
-    /** True when no game is running, so no file it holds can be renamed under it. */
+    /** True when no game process is live, so no file it holds can be renamed under it. */
     fun idle(): Boolean
 
     /** Gives every data file [from] has under [tag]'s console the name [to] gives ([GameRename.renamed]); a name already taken is left as it is. */
@@ -53,17 +53,17 @@ object GameRename {
 
     /**
      * The renames, data-root-relative old path → new, that move [from]'s files under [tag]'s console to [to]'s names
-     * ([renamed]); one whose new name is taken there is left out. [list] gives a folder's child names (none when it is missing).
+     * ([renamed]); one whose new name is taken there, in any case, is left out. [list] gives a folder's child names (none when it is missing).
      */
     fun plan(tag: String, from: String, to: String, list: (String) -> List<String>): List<Pair<String, String>> {
         val out = ArrayList<Pair<String, String>>()
         for (parent in DATA_PARENTS) for (dir in list(parent)) {
             if (!consoleFolder(dir, tag)) continue
             val children = list("$parent/$dir")
-            val taken = children.toSet()
+            val taken = children.mapTo(HashSet()) { it.lowercase() }
             for (c in children) {
                 val next = renamed(c, from, to) ?: continue
-                if (next !in taken) out += "$parent/$dir/$c" to "$parent/$dir/$next"
+                if (next.lowercase() !in taken) out += "$parent/$dir/$c" to "$parent/$dir/$next"
             }
         }
         return out

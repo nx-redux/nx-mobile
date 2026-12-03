@@ -27,7 +27,6 @@ import com.nxredux.mobile.gametime.GameTimeRecorder
 import com.nxredux.mobile.gametime.GameTimeService
 import com.nxredux.mobile.layout.ScreenClass
 import com.nxredux.mobile.library.ArcadeCompanions
-import com.nxredux.mobile.library.DiscSets
 import com.nxredux.mobile.library.Entry
 import com.nxredux.mobile.library.MsuSets
 import com.nxredux.mobile.library.Names
@@ -551,7 +550,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
         val shaderExtraction: Job,
         val realPath: Boolean,
         val companions: List<Pair<String, ContentRef>>,
-        /** A loose multi-disc set's discs in order, the content first ([DiscSets]); empty for any other game. */
+        /** A loose multi-disc set's discs in order, the content first ([com.nxredux.mobile.library.DiscSets]); empty for any other game. */
         val discs: List<String>,
         /** The file Dolphin loads, once known: an archive's unpacked disc names its built-in cheats ([prepareContent]). */
         val dolphinContent: CompletableDeferred<String>,
@@ -1430,11 +1429,12 @@ internal class LaunchPipeline(private val host: LaunchHost) {
     }
 
     /**
-     * A playlist of a loose multi-disc set's [discs], loaded in place of the first disc so the core can swap discs. It is
-     * written to the cache under the name [DiscSets.playlistName] gives (its own folder, outside the ROM cache's sweep).
+     * A playlist of a loose multi-disc set's [discs], loaded in place of the first disc so the core can swap discs. It
+     * keeps the first disc's stem: a core that names its own saves after the content (flycast's VMU) finds the ones that
+     * disc made. Written to the cache in its own folder, outside the ROM cache's sweep.
      */
     private fun discPlaylist(discs: List<String>): Pair<String, ContentRef> {
-        val name = DiscSets.playlistName(discs.first())
+        val name = "${Names.stripExtension(discs.first())}.m3u"
         val file = File(File(host.activity.cacheDir, "disc-sets").apply { mkdirs() }, name)
         file.writeText(discs.joinToString("\n", postfix = "\n"))
         return name to FileRefs.of(file.absolutePath)

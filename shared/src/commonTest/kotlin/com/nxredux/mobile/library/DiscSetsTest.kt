@@ -21,7 +21,15 @@ class DiscSetsTest {
             ),
             DiscSets.groups(names).toSet(),
         )
-        assertEquals(setOf("ff7 (usa) (disc 2).chd", "ff7 (usa) (disc 3).chd", "mgs (disk 2 of 2) [!].chd"), DiscSets.hidden(names))
+        assertEquals(setOf("ff7 (usa) (disc 2).chd", "ff7 (usa) (disc 3).chd", "mgs (disk 2 of 2) [!].chd"), DiscSets.hidden(names, "PS"))
+        assertEquals(emptySet(), DiscSets.hidden(names, "SATURN"))   // a real-path core: no virtual playlist
+    }
+
+    @Test fun only_disc_images_the_emulator_opens_form_a_set() {
+        val names = listOf("FF7 (Disc 1).zip", "FF7 (Disc 2).zip", "FF7 (Disc 1).sbi", "FF7 (Disc 2).sbi", "FF7 (Disc 1).png", "FF7 (Disc 2).png")
+        assertEquals(emptyList(), DiscSets.groups(names))
+        assertEquals(false, DiscSets.playlistFits("PS", listOf("A (Disc 1).rvz", "A (Disc 2).rvz")))   // PS's emulator cannot open them
+        assertEquals(true, DiscSets.playlistFits("PS", listOf("A (Disc 1).chd", "A (Disc 2).chd")))
     }
 
     @Test fun a_playlist_is_named_for_the_game_without_its_disc_tag() {

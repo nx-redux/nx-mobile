@@ -260,7 +260,7 @@ class LibraryScanner(
         val reads = ScanReads(source, sidecars, null)
         val probes = DiscProbes(com.nxredux.mobile.library.disc.DiscProbe(source, chdSectors), emptyList())
         val defaultTag = { console: Console -> console.defaultTagFor(defaultTags[console.id]) }
-        LooseResolver(source, reads, defaultTag, probes::consoleOf).scan(home, OUTSIDE_SOURCE, skipTop = HOME_SKIP).map { f ->
+        LooseResolver(source, reads, defaultTag, probes::consoleOf, playlists = PlaylistWrites(allowed = { false })).scan(home, OUTSIDE_SOURCE, skipTop = HOME_SKIP).map { f ->
             if (f.tag == null || outsidePlaced(f, defaultTag)) f else f.copy(tag = null)
         }
     }
@@ -315,7 +315,7 @@ class LibraryScanner(
             val sidecar = reads.sidecars.read(Recents.HOME, relativeDir, children)
             val files = children.filter { !it.isDirectory && !Names.isHidden(it.name) }
             val loaded = DiscSheet.hiddenNamed(files, heads::sheetNames) + MsuSets.hiddenSheets(files)
-            val hidden = if (DiscSets.appliesTo(own)) loaded + DiscSets.hidden(files.map { it.name }.filter { it.lowercase() !in loaded }) else loaded
+            val hidden = loaded + DiscSets.hidden(files.map { it.name }.filter { it.lowercase() !in loaded }, own)
             val discs = CoreRegistry.forTag(own)?.extensions?.let { "m3u" in it || "cue" in it || "gdi" in it } == true
             val msu = console?.id in MsuSets.CONSOLES
             val sets = if (msu) MsuSets.Folder(files.map { it.name }) else null
@@ -352,18 +352,24 @@ class LibraryScanner(
     }
 
     /**
-     * [dir]'s listing once each loose disc set in it has its playlist ([DiscSets.writeAll]) when [tag]'s emulator takes
-     * one; [playlists] hears of each written.
+     * [dir]'s listing once each loose disc set in it that [tag]'s emulator can take as a playlist has one
+     * ([DiscSets.write]); [playlists] hears of each right after it is written, before this folder's sidecars are read.
      */
     private suspend fun listingWithPlaylists(reads: ScanReads, heads: HeadReads, dir: ContentRef, sourceId: String, relativeDir: String, tag: String): List<Entry> {
         val children = reads.list(dir)
-        if (!DiscSets.takesPlaylist(tag)) return children
         val files = children.filter { !it.isDirectory && !Names.isHidden(it.name) }
+        if (files.none { DiscSets.discNumber(it.name) != null }) return children
         val loaded = DiscSheet.hiddenNamed(files, heads::sheetNames)
-        if (DiscSets.groups(files.map { it.name }.filter { it.lowercase() !in loaded }).isEmpty() || !playlists.allowed()) return children
-        val made = DiscSets.writeAll(source, dir, files, loaded)
-        if (made.isEmpty()) return children
-        for ((set, playlist) in made) playlists.made(PlaylistMade(sourceId, relativeDir, dir, tag, set.first(), playlist))
+        val sets = DiscSets.groups(files.map { it.name }.filter { it.lowercase() !in loaded }).filter { DiscSets.playlistFits(tag, it) }
+        if (sets.isEmpty() || !playlists.allowed()) return children
+        val names = files.map { it.name }
+        var wrote = false
+        for (set in sets) {
+            val playlist = DiscSets.write(source, dir, set, names) ?: continue
+            wrote = true
+            playlists.made(PlaylistMade(sourceId, relativeDir, dir, tag, set.first(), playlist.name))
+        }
+        if (!wrote) return children
         reads.forget(dir)
         return reads.list(dir)
     }

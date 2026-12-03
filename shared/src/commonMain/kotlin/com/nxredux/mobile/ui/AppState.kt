@@ -396,7 +396,9 @@ class AppState(
     private val kids: KidsController? = null,
 ) {
     private val sidecars = Sidecars(deps.source, deps.sidecarStore) { home() }
-    private val playlistMigrator = PlaylistMigrator(deps, sidecars, { collections }, { recentsLock }, { home() })
+    private val playlistMigrator = PlaylistMigrator(deps, sidecars, { collections }, { recentsLock }, { home() }) {
+        deps.gameDataRenamer?.idle() != false && !launches.inFlight
+    }
     private val scanner = LibraryScanner(
         deps.source, sidecars, deps.arcadeSets, deps.naomiSets, compute = deps.compute, chdSectors = deps.chdSectors,
         picks = { artworkController?.picks().orEmpty() },               // a picked extra game slot keeps its mirror file
@@ -2049,9 +2051,9 @@ class AppState(
     ): LibraryIndex {
         val fresh = libraryIndex.rebuild { current ->
             val previous = current ?: libraryIndex.readStored()
+            playlistMigrator.retryPending()
             val index = scanner.scan(root, deps.settings.extraFolders, deps.settings.defaultTags, previous, onExtraError)
-            val made = playlistMigrator.takeMade()
-            stamped(index, previous?.withPlaylists(made))
+            stamped(index, previous?.withPlaylists(playlistMigrator.made()))
         }!!   // a scan is always a new index
         lateMountHere = fresh.lateMount
         refresh?.let { afterIndexChange(fresh, it) }

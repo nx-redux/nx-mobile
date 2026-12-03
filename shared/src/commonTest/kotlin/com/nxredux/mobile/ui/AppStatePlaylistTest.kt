@@ -8,6 +8,7 @@ import com.nxredux.mobile.runner.EmulatorRunner
 import com.nxredux.mobile.runner.GameSession
 import com.nxredux.mobile.settings.FakeAppSettings
 import com.nxredux.mobile.storage.MemoryLibraryIndexStore
+import com.nxredux.mobile.storage.MemoryPrivateFiles
 import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.storage.Shortcut
@@ -44,10 +45,13 @@ class AppStatePlaylistTest {
         override suspend fun writeBadges(choices: Map<String, String>): Boolean { badges = choices; return true }
         override suspend fun resumeInfo(tag: String, fileName: String) = ResumeInfo.NONE
     }
-    private class Renamer(var idle: Boolean = true) : GameDataRenamer {
+    private class Renamer(var idle: Boolean = true, var fails: Int = 0) : GameDataRenamer {
         val calls = ArrayList<Triple<String, String, String>>()
         override fun idle() = idle
-        override suspend fun rename(tag: String, from: String, to: String) { calls += Triple(tag, from, to) }
+        override suspend fun rename(tag: String, from: String, to: String) {
+            calls += Triple(tag, from, to)
+            if (fails > 0) { fails--; throw IllegalStateException("a file kept its name") }
+        }
     }
 
     private val ps = "Home/Roms/Sony PlayStation (PS)"
@@ -99,6 +103,22 @@ class AppStatePlaylistTest {
         assertEquals(null, src.readText(ContentRef("$ps/FF7.m3u")))
         assertEquals(emptyList(), renamer.calls)
         assertEquals(FF7_DISC1, data.recents.first().path)
+    }
+
+    @Test fun a_move_cut_short_is_done_again_before_the_next_scan() = runTest {
+        val src = source()
+        val data = Data()
+        val renamer = Renamer(fails = 1)
+        val files = MemoryPrivateFiles()
+        val deps = AppDeps(Settings(), src, NoRunner, NoopFolderPicker, data, privateFiles = files, gameDataRenamer = renamer, compute = UnconfinedTestDispatcher(testScheduler))
+        val state = AppState(deps, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        state.load(); advanceUntilIdle()
+        state.rescan(); advanceUntilIdle()
+        state.rescan(); advanceUntilIdle()
+        // One playlist written, its move failed once: only the pending list brought it back.
+        assertEquals(listOf(Triple("PS", "FF7 (Disc 1).chd", "FF7.m3u"), Triple("PS", "FF7 (Disc 1).chd", "FF7.m3u")), renamer.calls)
+        assertEquals("", files.files["playlist-moves.txt"])
+        assertEquals("/Roms/Sony PlayStation (PS)/FF7.m3u", data.recents.first().path)
     }
 
     private companion object {

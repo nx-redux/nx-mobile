@@ -88,12 +88,12 @@ class LooseResolver internal constructor(
             val lead = here[set.first()] ?: continue
             val tag = lead.tag ?: continue
             val members = set.mapNotNull { here[it] }
-            val playlist = if (DiscSets.takesPlaylist(tag) && playlists.allowed()) DiscSets.write(source, dir, set) else null
+            val playlist = if (DiscSets.playlistFits(tag, set) && playlists.allowed()) DiscSets.write(source, dir, set, children.map { it.name }) else null
             if (playlist != null) {
                 playlists.made(PlaylistMade(sourceId, relativeDir, dir, tag, lead.entry.name, playlist.name))
                 drop += members
                 out += LooseFile(playlist, dir, relativeDir, tag)
-            } else if (DiscSets.appliesTo(tag)) {
+            } else if (DiscSets.leadsFor(tag, set)) {
                 drop += members.drop(1)
             }
         }

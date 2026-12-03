@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.Collections
-import com.nxredux.mobile.library.GameDataRenamer
 import com.nxredux.mobile.library.Names
 import com.nxredux.mobile.library.PlaylistMade
 import com.nxredux.mobile.library.PlaylistWrites
@@ -11,15 +10,18 @@ import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.ArtPaths
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.storage.GameRef
+import com.nxredux.mobile.tryOr
 import com.nxredux.mobile.tryQuietly
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
  * Moves a disc set's game from its first disc to the playlist the scan wrote for it ([PlaylistMade]): the disc's data
- * files ([GameDataRenamer]), every saved line naming it ([rewriteGameLines]), its emulator choice and alias, and its art.
- * Nothing is deleted, and a name already taken keeps what it holds. No playlist is written while a game runs
- * ([GameDataRenamer.idle]), so no file is renamed under a running game.
+ * files ([com.nxredux.mobile.library.GameDataRenamer]), every saved line naming it ([rewriteGameLines]), its emulator
+ * choice and alias, and its art. Nothing is deleted, and a name already taken keeps what it holds. No playlist is written
+ * while a game runs or a launch is on its way ([idle]). A move is kept in [PENDING] until its files and lines have moved,
+ * so one cut short (the app killed, a failed write) is done again before the next scan: once the playlist exists, no
+ * later scan would report it.
  */
 internal class PlaylistMigrator(
     private val deps: AppDeps,
@@ -27,18 +29,33 @@ internal class PlaylistMigrator(
     private val collections: () -> Collections,
     private val recentsLock: () -> Mutex,
     private val home: () -> ContentRef?,
+    private val idle: () -> Boolean,
 ) {
+    private val lock = Mutex()
     private val made = ArrayList<PlaylistMade>()
-    private val madeLock = Mutex()
 
-    val writes = PlaylistWrites(allowed = { deps.gameDataRenamer?.idle() ?: true }, made = ::migrate)
+    val writes = PlaylistWrites(allowed = { idle() }, made = ::onMade)
 
-    /** The playlists written since the last call (one scan's), for its first-seen dates. */
-    suspend fun takeMade(): List<PlaylistMade> = madeLock.withLock { made.toList().also { made.clear() } }
+    /** Every playlist written in this process, for the first-seen dates of whichever scan's index lists it first. */
+    suspend fun made(): List<PlaylistMade> = lock.withLock { made.toList() }
 
-    private suspend fun migrate(m: PlaylistMade) {
-        madeLock.withLock { made += m }
-        deps.gameDataRenamer?.let { r -> tryQuietly { r.rename(m.tag, m.lead, m.playlist) } }
+    /** Moves left unfinished by an earlier run; none while a game runs. */
+    suspend fun retryPending() {
+        if (!idle()) return
+        for (m in readPending()) if (move(m)) dropPending(m)
+    }
+
+    private suspend fun onMade(m: PlaylistMade) {
+        lock.withLock { made += m }
+        tryQuietly { lock.withLock { writePending(readPending() + m) } }
+        if (move(m)) dropPending(m)
+    }
+
+    private suspend fun dropPending(m: PlaylistMade) = tryQuietly { lock.withLock { writePending(readPending() - m) } }
+
+    /** True once the files and the lines have moved; the choice, alias and art are best effort. */
+    private suspend fun move(m: PlaylistMade): Boolean {
+        val files = tryOr({ false }) { deps.gameDataRenamer?.rename(m.tag, m.lead, m.playlist); true }
         tryQuietly {
             sidecars.read(m.sourceId, m.folder, m.relativeDir)[m.lead]?.let { sidecars.set(m.sourceId, m.folder, m.relativeDir, m.playlist, it) }
         }
@@ -48,22 +65,38 @@ internal class PlaylistMigrator(
         tryQuietly { moveArt(m) }
         val old = GamePath.of(GameRef(m.sourceId, m.relativeDir, m.lead))
         val new = GamePath.of(GameRef(m.sourceId, m.relativeDir, m.playlist))
-        tryQuietly { rewriteGameLines(deps, recentsLock(), collections(), mapOf(old to new)) }
+        val lines = tryOr({ false }) { rewriteGameLines(deps, recentsLock(), collections(), mapOf(old to new)); true }
+        return files && lines
     }
 
     /** The lead's art files in each of its `.media` folders (the home's, or an extra's mirror) take the playlist's base name. */
     private suspend fun moveArt(m: PlaylistMade) {
         val h = home() ?: return
         val media = deps.source.findDir(h, ArtPaths.target(m.sourceId, m.relativeDir, m.lead, folderGame = false).mediaSegments) ?: return
+        val from = Names.stripExtension(m.lead)
         for (slot in deps.source.listChildren(media).filter { it.isDirectory }) {
             val files = deps.source.listChildren(slot.ref).filter { !it.isDirectory }
             val taken = files.mapTo(HashSet()) { it.name.lowercase() }
             for (f in files) {
                 val base = Names.stripExtension(f.name)
-                if (base != Names.stripExtension(m.lead)) continue
+                if (!base.equals(from, ignoreCase = true)) continue
                 val to = Names.stripExtension(m.playlist) + f.name.removePrefix(base)
                 if (to.lowercase() !in taken) deps.source.rename(slot.ref, f.name, to)
             }
         }
+    }
+
+    /** An unreadable file is none: a scan must never fail on it. */
+    private suspend fun readPending(): List<PlaylistMade> =
+        tryOr({ null }) { deps.privateFiles.read(PENDING) }.orEmpty().lines().mapNotNull { line ->
+            val p = line.split('\t')
+            if (p.size == 6) PlaylistMade(p[0], p[1], ContentRef(p[2]), p[3], p[4], p[5]) else null
+        }
+
+    private suspend fun writePending(list: List<PlaylistMade>) =
+        deps.privateFiles.write(PENDING, list.distinct().joinToString("") { "${it.sourceId}\t${it.relativeDir}\t${it.folder.value}\t${it.tag}\t${it.lead}\t${it.playlist}\n" })
+
+    private companion object {
+        const val PENDING = "playlist-moves.txt"
     }
 }
