@@ -116,6 +116,7 @@ import com.nxredux.mobile.storage.AndroidAllFilesAccess
 import com.nxredux.mobile.storage.AndroidLibraryIndexStore
 import com.nxredux.mobile.storage.AndroidPrivateFiles
 import com.nxredux.mobile.storage.AndroidSaveTransfer
+import com.nxredux.mobile.storage.AndroidGameDataRenamer
 import com.nxredux.mobile.storage.DataRoot
 import com.nxredux.mobile.storage.AndroidSidecarStore
 import com.nxredux.mobile.storage.RecentsRecorder
@@ -498,6 +499,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 emulatorConfigs = AndroidEmulatorConfigStore { DataRoot.of(this) },
                 coreDefaults = { id -> if (id == NdsRenderer.CORE_ID_MELONDSDS) NdsRenderer.defaults(glesVersion, DeviceTraits.gpu) else emptyMap() },
                 gameTime = LazyGameTimeData { withContext(Dispatchers.IO) { GameTimeService.data(this@MainActivity) } },
+                gameDataRenamer = AndroidGameDataRenamer(this),
                 topFacts = AndroidTopFacts(this, AndroidRomsSources.of(this)),
                 now = System::currentTimeMillis,
                 // The process's one controller; each AppState becomes its host (index writes stay in AppState).

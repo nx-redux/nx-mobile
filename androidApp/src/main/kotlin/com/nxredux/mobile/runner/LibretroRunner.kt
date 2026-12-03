@@ -71,6 +71,7 @@ class LibretroRunner(private val context: Context, private val ownTask: () -> Bo
             .putExtra(GameActivity.EXTRA_OPTIONS, session.core.defaultOptions.map { "${it.key}=${it.value}" }.toTypedArray())
             .putExtra(GameActivity.EXTRA_COMPANION_NAMES, session.companions.map { it.fileName }.toTypedArray())
             .putExtra(GameActivity.EXTRA_COMPANION_URIS, session.companions.map { it.ref.value }.toTypedArray())
+            .putExtra(GameActivity.EXTRA_DISCS, session.discs.toTypedArray())
             .putExtra(GameActivity.EXTRA_SYSTEM_SETS, session.systemSets.toTypedArray())
             .apply { session.resumeSlot?.let { putExtra(GameActivity.EXTRA_RESUME_SLOT, it) } }
             .apply { session.gamePath?.let { putExtra(GameActivity.EXTRA_GAME_PATH, it) } }

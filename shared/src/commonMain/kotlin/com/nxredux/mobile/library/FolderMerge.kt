@@ -58,12 +58,12 @@ class FolderMerge(private val source: RomsSource, private val home: ContentRef) 
         val items = ArrayList<MoveItem>()
         val paths = HashMap<MoveItem, MutableList<Pair<String, String>>>()
         val movedNames = HashMap<String, MutableList<String>>()   // other folder → its moved names (files, disc folders)
-        val homeGames = index.systems.filter { !it.unassigned }.flatMap { s -> s.games.filter { it.source == Recents.HOME } }
+        val homeGames = index.systems.filter { !it.unassigned }.flatMap { s -> s.games.filter { it.source == Recents.HOME }.map { it to s.tag } }
         for (split in splits) for (other in split.others) {
             val from = source.child(roms, other)?.ref ?: continue
             val prefix = "Roms/$other"
             val folders = HashMap<String, MoveItem>()   // a subfolder moves once, as a folder, with every game in it
-            for (g in homeGames) {
+            for ((g, tag) in homeGames) {
                 if (!g.dir.equals(prefix, true) && !g.dir.startsWith("$prefix/", true)) continue
                 val disc = g.dir.substringAfter("$prefix/", "").takeIf { it.isNotEmpty() && '/' !in it }
                 val item = if (disc != null) {
@@ -74,7 +74,8 @@ class FolderMerge(private val source: RomsSource, private val home: ContentRef) 
                     } ?: continue
                 } else {
                     if ('/' in g.dir.removePrefix(prefix).trimStart('/')) continue
-                    MoveItem(from, listOf(g.file) + DiscSheet.loadedNames(source, from, g.file) + MsuSets.loadedNames(source, from, g.file, g.badge), split.main).also { items += it }
+                    MoveItem(from, (listOf(g.file) + DiscSheet.loadedNames(source, from, g.file) + MsuSets.loadedNames(source, from, g.file, g.badge) +
+                        DiscSets.loadedNames(source, from, g.file, tag)).distinctBy { it.lowercase() }, split.main).also { items += it }
                 }
                 paths.getOrPut(item) { ArrayList() } += line(other, disc, g.file) to line(split.main, disc, g.file)
             }

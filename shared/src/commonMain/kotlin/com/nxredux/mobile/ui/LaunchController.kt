@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.tryOrAny
 import com.nxredux.mobile.library.ArcadeCompanions
 import com.nxredux.mobile.library.CompanionLookup
+import com.nxredux.mobile.library.DiscSets
 import com.nxredux.mobile.library.DiscSheet
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.MsuSets
@@ -153,11 +154,16 @@ internal class LaunchController(
             val lookup = companionsOrNull { DiscSheet.companions(deps.source, game.folder, game.fileName) }
             // An MSU-1 or MSU-MD ROM's music (and an MSU-MD cue's tracks) lies beside it, under names the core derives from the ROM's.
             val msu = companionsOrNull { MsuSets.companions(deps.source, game.folder, game.fileName, game.msuSet) }
+            // A loose multi-disc set's lead takes its other discs; the game process lists them all in a playlist.
+            val discs = companionsOrNull { DiscSets.discsOf(deps.source, game.folder, game.fileName, sys.tag) ?: emptyList() }
+            val discSet = discs?.let { d -> companionsOrNull { DiscSets.companionsOf(deps.source, game.folder, d) } }
             val companions = when {
-                lookup == null || msu == null -> { launchError(gone); return@launch }
+                lookup == null || msu == null || discs == null || discSet == null -> { launchError(gone); return@launch }
                 lookup is CompanionLookup.Missing -> { launchError("Missing ${lookup.name} next to ${lookup.sheet}"); return@launch }
                 msu is CompanionLookup.Missing -> { launchError("Missing ${msu.name} next to ${msu.sheet}"); return@launch }
-                else -> (lookup as CompanionLookup.Found).companions + (msu as CompanionLookup.Found).companions
+                discSet is CompanionLookup.Missing -> { launchError("Missing ${discSet.name} next to ${discSet.sheet}"); return@launch }
+                else -> ((lookup as CompanionLookup.Found).companions + (msu as CompanionLookup.Found).companions + (discSet as CompanionLookup.Found).companions)
+                    .distinctBy { it.fileName.lowercase() }
             }
             // An fbneo set also loads its parent and BIOS sets: the ones beside it go along, a BIOS not beside it is checked in the system dir.
             // The set table is fbneo's: flycast's NAOMI/Atomiswave zips, loaded as is too, take none of it.
@@ -192,7 +198,7 @@ internal class LaunchController(
             if (host.kidsLocked()) return@launch   // Kids Mode locked while this launch was on its way (the file checks above)
             host.dropPushedTab()
             switcher.onRunnerCalled(fromSwitcher)   // a refused launch never gets here (the runner keeps the return on disk)
-            deps.runner.launch(GameSession(sys.tag, game.shownName, core, game.ref, game.folder, game.fileName, resumeSlot, all, systemSets = systemSets, gamePath = game.path,
+            deps.runner.launch(GameSession(sys.tag, game.shownName, core, game.ref, game.folder, game.fileName, resumeSlot, all, systemSets = systemSets, discs = discs.map { it.name }, gamePath = game.path,
                 artPath = panelArt(deps.settings.backdropArt, game), netplay = netplay, fromSwitcher = fromSwitcher, fresh = fresh, continuing = continuing), recent)
         }
         launchJob = job

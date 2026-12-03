@@ -129,6 +129,18 @@ class RomMoverTest {
         assertEquals(listOf("Roms"), listedNames(src, "H"))                     // Stuff, Stuff/PS and Stuff/PS/G emptied: gone
     }
 
+    @Test fun a_loose_disc_set_gets_its_playlist_and_moves_whole() = runTest {
+        val src = FakeRomsSource(
+            mapOf("H" to listOf("Roms", "PSX"), "H/Roms" to emptyList(), "H/PSX" to listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd")),
+            bytes = mapOf("H/PSX/FF7 (Disc 1).chd" to ByteArray(4), "H/PSX/FF7 (Disc 2).chd" to ByteArray(4)),
+        )
+        val files = LibraryScanner(src).scanOutsideRoms(ContentRef("H"), emptyMap())
+        assertEquals(listOf("FF7.m3u"), files.map { it.entry.name })
+        val mover = RomMover(src, ContentRef("H"))
+        val items = mover.planLoose(files, LibraryIndex(LibraryIndex.VERSION, "H", emptyList(), emptyMap(), emptyList()))
+        assertEquals(listOf(listOf("FF7.m3u", "FF7 (Disc 1).chd", "FF7 (Disc 2).chd")), items.map { it.files })
+    }
+
     @Test fun a_loose_file_whose_name_is_taken_stays_with_its_folder() = runTest {
         val src = FakeRomsSource(
             mapOf("H" to listOf("Roms", "Stuff"), "H/Roms" to listOf("Game Boy Advance (GBA)"), "H/Roms/Game Boy Advance (GBA)" to listOf("K.gba"), "H/Stuff" to listOf("K.gba")),
