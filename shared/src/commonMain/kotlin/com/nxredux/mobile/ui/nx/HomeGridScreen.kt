@@ -31,6 +31,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.scraper.StoredGameInfo
@@ -62,7 +63,7 @@ internal fun HomeGridScreen(
     rows: List<MainRow>, selection: () -> Int, view: HomeView, held: () -> Boolean,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onLayout: (HomeFrame) -> Unit,
     gameInfo: (MainRow) -> GameInfo?, signedIn: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
-    stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L },
+    stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L }, iconsWidth: Dp = 0.dp,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
@@ -155,7 +156,7 @@ internal fun HomeGridScreen(
         } else {
             HomeBottomFade(viewBottom)
             HomeToolsStrip(rows, strip, selection, u, centred = false, onSelect, onOpen, onLongPress)
-            HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, portrait, now)
+            HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, now, iconsWidth)
         }
     }
 }
@@ -205,11 +206,11 @@ internal fun HomeTvDetails(
     }
 }
 
-/** The top block for the selected row, centred on the icons' line, short of the icons at the right. */
+/** The top block for the selected row, centred on the icons' line, short of the icons ([iconsWidth]) at the right. */
 @Composable
 internal fun HomeTopDetails(
     rows: List<MainRow>, selection: () -> Int, stats: HomeStats, view: HomeView, gameInfo: (MainRow) -> GameInfo?,
-    signedIn: Boolean, u: HomeUnits, portrait: Boolean, now: () -> Long,
+    signedIn: Boolean, u: HomeUnits, now: () -> Long, iconsWidth: Dp,
 ) {
     val row = rows.getOrNull(selection()) ?: return
     val kind = homeKindOf(row) ?: return
@@ -217,7 +218,7 @@ internal fun HomeTopDetails(
     val tool = (row as? MainRow.PinnedTool)?.row?.kind
     Box(
         Modifier.fillMaxWidth().height((2 * HOME_ICONS_CENTRE).dp).pageFixed()
-            .padding(start = u.insetStart.dp, end = (u.insetEnd + if (portrait) 96f else 130f).dp),
+            .padding(start = u.insetStart.dp, end = u.insetEnd.dp + iconsWidth + HOME_GAP.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         HomeTopBlock(homeTopName(row, stats), kind, facts, toolKind = tool)

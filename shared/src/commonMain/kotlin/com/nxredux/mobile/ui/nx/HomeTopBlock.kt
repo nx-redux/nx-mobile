@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -187,9 +188,26 @@ internal fun HomeTopBlock(name: String, kind: HomeKind, facts: HomeFacts, modifi
     }
 }
 
-/** [facts] on one line, 14 dp apart: the console, the clock and time (then "· <when played>"), the trophy and "n of m", the extra words. */
+/** Whether the facts line shows whole: its [fullWidth] (px, unbounded) fits its [room]; else the console alone. */
+internal fun homeFactsWhole(fullWidth: Int, room: Int): Boolean = fullWidth <= room
+
+/**
+ * [facts] on one line ([HomeFactsWords]); where they don't fit their room ([homeFactsWhole]: a cover screen's narrow
+ * top, short of its icons), the console alone. A line with no console keeps its words, the last ellipsizing.
+ */
 @Composable
 internal fun HomeFactsRow(facts: HomeFacts, ink: Color, size: Float = 12f) {
+    if (facts.console == null) return HomeFactsWords(facts, ink, size)
+    Layout(content = { HomeFactsWords(facts, ink, size); HomeFactsWords(HomeFacts(facts.console, null, null), ink, size) }) { ms, c ->
+        val whole = homeFactsWhole(ms[0].maxIntrinsicWidth(c.maxHeight), c.maxWidth)
+        val shown = ms[if (whole) 0 else 1].measure(c.copy(minWidth = 0))
+        layout(shown.width, shown.height) { shown.place(0, 0) }
+    }
+}
+
+/** [facts] on one line, 14 dp apart: the console, the clock and time (then "· <when played>"), the trophy and "n of m", the extra words. */
+@Composable
+private fun HomeFactsWords(facts: HomeFacts, ink: Color, size: Float) {
     val font = LocalNxFont.current
     @Composable fun word(text: String, color: Color, modifier: Modifier = Modifier) = Text(
         text, color = color, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(size), lineHeight = homeSp(size + 4),

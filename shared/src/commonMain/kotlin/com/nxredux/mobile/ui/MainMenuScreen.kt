@@ -204,6 +204,7 @@ fun MainMenuScreen(
                                     rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen,
                                     onLongPress = onLongPress, onLayout = onHomeLayout, gameInfo = homeGameInfo, signedIn = raSignedIn,
                                     modifier = m, layoutKey = layoutKey, tabMenu = tabMenu, stored = homeStored, now = homeNow,
+                                    iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp),
                                 )
                             }
                             // No hint bar on the main pages and no room kept for one: the body runs down to the tab row.
@@ -223,7 +224,7 @@ fun MainMenuScreen(
                             HomeGridScreen(
                                 rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 onLayout = onHomeLayout, gameInfo = homeGameInfo, signedIn = raSignedIn, modifier = m, layoutKey = layoutKey,
-                                stored = homeStored, now = homeNow,
+                                stored = homeStored, now = homeNow, iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp),
                             )
                         }
                     }

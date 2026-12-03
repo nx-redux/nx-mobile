@@ -61,6 +61,12 @@ class HomeTopBlockTest {
         assertEquals(null, homeGameHeader(null) { line })
     }
 
+    // The facts line shows whole where it fits its room; else the console alone (a cover screen's narrow top).
+    @Test fun homeFactsFallBackToTheConsole() {
+        assertEquals(true, homeFactsWhole(fullWidth = 300, room = 300))
+        assertEquals(false, homeFactsWhole(fullWidth = 301, room = 300))
+    }
+
     // List and Minimal Home's header follows Layouts → Page title (its room stays, so the names never move); a tablet has none.
     @Test fun homeGameHeaderFollowsPageTitle() {
         assertEquals(true, homeGameHeaderShown(launcherChromeFor(true, true, FooterMode.HINTS), tv = false))

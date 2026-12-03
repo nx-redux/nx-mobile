@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.GameInfo
@@ -95,7 +96,7 @@ internal fun HomeCarouselScreen(
     rows: List<MainRow>, selection: () -> Int, view: HomeView, held: () -> Boolean,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onLayout: (HomeFrame) -> Unit,
     gameInfo: (MainRow) -> GameInfo?, signedIn: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
-    tabMenu: Boolean = false, stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L },
+    tabMenu: Boolean = false, stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L }, iconsWidth: Dp = 0.dp,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere() ?: return@BoxWithConstraints
@@ -182,7 +183,7 @@ internal fun HomeCarouselScreen(
         Box(Modifier.align(Alignment.TopEnd).width(HOME_FADE.dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(ground.copy(alpha = 0f), ground))))
         HomeToolsStrip(rows, strip, selection, su, centred = true, onSelect, onOpen, onLongPress)
         if (tv) HomeTvDetails(rows, selection, stats, view, gameInfo, stored, signedIn, now, u, monthCells, centred = true)
-        else HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, portrait, now)
+        else HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, now, iconsWidth)
     }
 }
 
