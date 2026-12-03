@@ -34,6 +34,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.window.layout.WindowMetricsCalculator
 import com.nxredux.mobile.bios.AndroidBiosIntake
+import com.nxredux.mobile.layout.DeviceTraits
 import com.nxredux.mobile.runner.goImmersive
 import com.nxredux.mobile.runner.BiosImport
 import com.nxredux.mobile.runner.LaunchRecords
@@ -495,7 +496,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 naomiSets = { NaomiSetsAsset.get(applicationContext) },
                 coreOptions = AssetCoreOptionSource(assets),
                 emulatorConfigs = AndroidEmulatorConfigStore { DataRoot.of(this) },
-                coreDefaults = { id -> if (id == NdsRenderer.CORE_ID_MELONDSDS) NdsRenderer.defaults(glesVersion) else emptyMap() },
+                coreDefaults = { id -> if (id == NdsRenderer.CORE_ID_MELONDSDS) NdsRenderer.defaults(glesVersion, DeviceTraits.gpu) else emptyMap() },
                 gameTime = LazyGameTimeData { withContext(Dispatchers.IO) { GameTimeService.data(this@MainActivity) } },
                 topFacts = AndroidTopFacts(this, AndroidRomsSources.of(this)),
                 now = System::currentTimeMillis,
