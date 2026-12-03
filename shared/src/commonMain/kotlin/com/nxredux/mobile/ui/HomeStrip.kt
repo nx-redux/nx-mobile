@@ -26,12 +26,5 @@ internal fun homeStrip(stats: HomeStats): HomeStrip {
 internal fun homeStripTitle(raw: String): String =
     raw.replace(Regex("""\s*[(\[][^)\]]*[)\]]"""), "").replace(Regex("""\s+"""), " ").trim().ifBlank { raw.trim() }
 
-/**
- * The strip's lines: none without one, one with no Most played, else two (on every frame: a one-line strip would crowd
- * the Recent and Search icons at the top right).
- */
-internal fun homeStripLines(strip: HomeStrip?): Int = when {
-    strip == null -> 0
-    strip.most == null -> 1
-    else -> 2
-}
+/** This month's achievements as the card and the dock chip say them; none while nothing was played, none signed out. */
+internal fun homeMonthAchievements(strip: HomeStrip): String? = strip.achievements?.takeUnless { strip.playedDim }?.let { "$it achievements" }

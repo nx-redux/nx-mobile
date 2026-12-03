@@ -54,10 +54,11 @@ private fun consoleArtKinds(art: ConsoleArt): Set<PictureKind> = when (art) {
  * Carousel's body with a plain page, as the main menu draws it. Kids Mode's Apps tab draws its app tiles whatever the style.
  */
 internal fun layoutDraws(category: MenuCategory, style: MenuStyle, consoleArt: ConsoleArt, listArt: GameListArt): Set<PictureKind> = when (category) {
+    // Home's tools strip draws its Android apps' icons in every layout; List Home its game's picture on the right.
     MenuCategory.HOME -> when (style) {
-        MenuStyle.LIST -> listArtKinds(listArt)
+        MenuStyle.LIST -> setOf(PictureKind.BACKGROUND, PictureKind.APP_ICON)
         MenuStyle.GRID, MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> setOf(PictureKind.TILE_ART, PictureKind.APP_ICON)
-        MenuStyle.MINIMAL -> emptySet()
+        MenuStyle.MINIMAL -> setOf(PictureKind.APP_ICON)
     }
     MenuCategory.GAMES -> when (style) {
         MenuStyle.LIST -> listArtKinds(listArt)

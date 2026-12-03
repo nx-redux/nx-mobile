@@ -1,5 +1,27 @@
 # TODO list
 
+## Home revamp (feat/home-revamp): checks and follow-ups owed
+
+Checked on the Nova (one screen) and on the emulator at the Nova's size: every Home layout, the Games tab and a
+console's list in every layout, the Tools grid and drawer, This month, SELECT + Left / Right, L2 / R2, Page title off.
+
+- [ ] The Fold (cover and unfolded) and the AYANEO: Home in all four layouts, a console's list, the Tools grid.
+- [ ] A tablet (Tab S10 FE) on its side and upright: Home's dock and chips, the Games tab's Grid top block.
+- [ ] Upright tablets 600-771 dp wide: the dock fits only "+N" beside the two chips (the chips also start off the
+      page under about 672 dp). Needs a design: stack the chips, or drop them when they don't fit.
+- [ ] Not seen on screen: the Android games picker in colour, the Game Switcher's header on the icon line, the
+      Settings pages after App icons moved to Layouts -> Tools.
+- [ ] Minor, left open: Carousel Home's UP from the strip can land on This month instead of Continue when the first
+      stats arrive while the strip holds the selection (the card it remembers is an index).
+- [ ] Minor, left open: the Calm grid doesn't scroll back to the selection after a finger drag when the d-pad moves
+      within the same row.
+- [ ] Docs (nx-redux-docs): Home's four layouts, the Games tab and game lists' new top and Grid, the Tools grid,
+      SELECT + Left / Right for layouts, L2 / R2 letter jumps, Layouts -> Tools -> App icons, Unselected art's reach.
+      The Layouts pictures are re-captured on the Nova (full-size 1280x960 PNGs kept in
+      `.claude/keep/home-revamp/layout-captures-2026-12-03/` for the docs).
+- [ ] The three Consoles Background pictures (`*_background`) are still the older look: the Nova has no console
+      bg.png, so Background draws as None there.
+
 ## DS Software by default on Adreno 6xx: checks owed
 
 - [ ] An Adreno 6xx phone (the #276 reporter's Retroid Pocket 5): a DS game starts on Software, New Super Mario Bros.

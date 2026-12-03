@@ -579,8 +579,21 @@ class AppState(
             override fun rebuildHomeTab() = this@AppState.rebuildHomeTab()
             override fun refreshResume() = this@AppState.refreshResume()
             override fun switchTab(step: Int) = this@AppState.switchTab(step)
+            override fun homeCards(): Boolean = deps.settings.menuHomeStats
+            override fun libraryCounts(): Pair<Int, Int> =
+                allGames().size to systemsCache.filter { !it.unassigned }.distinctBy { it.displayName }.size
+            override fun openPinnedTool(row: ToolRow) { rememberMenuSelection(); openTool(row) }
+            override fun newestGames(): List<Listed> = newestOf(allGames())
         },
     )
+    /** The Pinned tools sheet's selected tool while it is open over Home ([HomeController.toolsSheet]). */
+    val homeToolsSheet: StateFlow<Int?> get() = homeTab.toolsSheet
+    /** The last Home move was a held key's: Row focus snaps instead of fading. */
+    val homeHeld: StateFlow<Boolean> get() = homeTab.homeHeld
+    fun homeSheetTools(): List<ToolRow> = homeTab.pinnedTools()
+    fun homeSheetSelect(i: Int) = homeTab.selectSheetTool(i)
+    fun homeSheetOpen(i: Int) = homeTab.openSheetTool(i)
+    fun homeSheetClose() = homeTab.closeToolsSheet()
     /** What Home draws beside its rows (the strip, the top section's size, the pinned counts), for the rows on screen. */
     val homeView: StateFlow<HomeView> get() = homeTab.homeView
 
@@ -628,6 +641,13 @@ class AppState(
             override fun menuWaits(): Boolean = allMenuTabs.isEmpty() || onboardingUi.firstSetup
         },
     )
+
+    private val _layoutPicks = MutableStateFlow(0)
+    /**
+     * Counts [pickLayout]'s picks: the layout lives in plain settings, so a page reads this beside its style to redraw
+     * when a pick leaves the screen as it was (SELECT + Left / Right, with no dropdown open to close).
+     */
+    val layoutPicks: StateFlow<Int> = _layoutPicks.asStateFlow()
 
     private val _dualMenu = MutableStateFlow(false)
     /**
@@ -1285,6 +1305,7 @@ class AppState(
             collections = collectionCounter.collectionNames.map { MainRow.Collection(it, collectionCounter.countOf(it)) },   // as counted so far; the rest come after
             tools = tools,
             homeStyle = homeStyle(),
+            homeRows = homeTab.homeRows(built),
         )
         homeTab.noteHomeBuilt(built, allMenuTabs.first { it.category == MenuCategory.HOME }.rows)
     }
@@ -1292,7 +1313,7 @@ class AppState(
     /** Rebuilds the Home tab alone from what it was last built from, with the stats, game info and frame as they are now (no I/O). */
     private fun rebuildHomeTab() {
         val built = homeTab.homeFor(kidsUi.kidsHomeInputs(homeTab.homeInputs ?: return))   // the shelves too: the frame may have changed
-        val rows = homeTabRows(built, homeStyle())
+        val rows = homeTab.homeRows(built)
         allMenuTabs = allMenuTabs.map { if (it.category == MenuCategory.HOME) MenuTab(MenuCategory.HOME, rows) else it }
         homeTab.noteHomeBuilt(built, rows)
         swapMainRows()
@@ -1486,9 +1507,8 @@ class AppState(
     }
 
     /**
-     * [category]'s remembered row. Home's is the same row where it still shows (a rotation may have moved its index, the
-     * slots following the frame); else Continue for a launched pin; else moved with [homeClamp] when its shape changed
-     * since it was remembered.
+     * [category]'s remembered row. Home's is the same row where it still shows (a rotation may have moved its index);
+     * else Continue for a launched pin; else its index within the rows ([HomeController.rememberedRow]).
      */
     private fun rememberedRow(category: MenuCategory, rows: List<MainRow>): ListSelection {
         val r = tabSelections[category] ?: return ListSelection(if (category == MenuCategory.HOME) homeInitialIndex(rows) else 0, rows.size)
@@ -1529,9 +1549,8 @@ class AppState(
 
     /**
      * The row to keep when the main menu [from] is rebuilt as [to]: the same index on the same tab, -1 (the remembered
-     * row) on another. Home with a new shape (a pin gone, other columns) clamps it into its section ([homeClamp]); a
-     * shelf game follows itself, or its pin when it was just pinned ([homeFind]). The Carousel Home keeps the index in
-     * the row (a gone last card lands on the one before it).
+     * row) on another. Home keeps the same row where it still shows, else the index within the rows; a shelf game
+     * follows itself, or its pin when it was just pinned ([HomeController.keptIndex]).
      */
     private fun keptIndex(from: Screen.Systems, to: Screen.Systems): Int {
         if (to.category != from.category) return -1
@@ -1800,6 +1819,7 @@ class AppState(
 
     /** L1 / R1 on the main menu: the previous / next tab, wrapping; each tab keeps its row. */
     private fun switchTab(step: Int) {
+        homeTab.closeToolsSheet()
         val (tabs, at) = tabRowOf(_screen.value) ?: return
         if (tabs.size < 2) return
         selectTab((at + step).mod(tabs.size))
@@ -1836,6 +1856,7 @@ class AppState(
     /** A tap on a tab, or [switchTab]. Landing on Tools refreshes what its pages show. */
     fun selectTab(index: Int) {
         if (loader.active) return   // a screen is loading: only B (cancel) acts, as for L1 / R1
+        homeTab.closeToolsSheet()
         val (tabs, _) = tabRowOf(_screen.value) ?: return
         val category = tabs.getOrNull(index) ?: return
         rememberMenuSelection()
@@ -2724,6 +2745,18 @@ class AppState(
     }
 
     private class AllGamesCache(val systems: List<SystemFolder>, val android: SystemFolder?, val entries: List<Listed>)
+
+    private var newestFor: List<Listed>? = null
+    private var newestKept: List<Listed> = emptyList()
+
+    /** The four of [games] first seen last (games never seen: last), kept while [games] is the same list. */
+    private fun newestOf(games: List<Listed>): List<Listed> {
+        if (games !== newestFor) {
+            newestKept = games.filter { !it.system.android }.sortedByDescending { it.game.firstSeen ?: Long.MIN_VALUE }.take(4)
+            newestFor = games
+        }
+        return newestKept
+    }
     private var allGamesOf: AllGamesCache? = null
 
     private fun showList(source: ListSource, entries: List<Listed>, select: Int = 0) {
@@ -2927,6 +2960,45 @@ class AppState(
         }
     }
 
+    /**
+     * SELECT + Left / Right ([com.nxredux.mobile.ui.nx.InputRouter]'s layout step): the layout [delta] steps from the one
+     * in use, as the Layout dropdown lists them, wrapping ([pickLayout]): a main menu tab's own, a game list's for every
+     * game list; its name in a notice. Nothing with Layouts → Layout options off, or anything over the page that takes the
+     * pad ([layoutStepBlocked]).
+     */
+    fun stepLayout(delta: Int) {
+        if (!deps.settings.gameListLayoutOptions || layoutStepBlocked()) return
+        val (choices, at) = when (val s = _screen.value) {
+            is Screen.Games -> {
+                if (s.menu != null || s.search != null || s.layoutMenu != null) return
+                GameListLayouts.choices(_dualMenu.value) to
+                    GameListLayouts.indexOf(deps.settings.gameListStyle, deps.settings.gameListOrientation, deps.settings.gameListVerticalAlignment, _dualMenu.value)
+            }
+            is Screen.Systems -> {
+                val category = s.category ?: return
+                if (s.menu != null || s.search != null || s.layoutMenu != null) return
+                MenuTabLayouts.choices(category) to MenuTabLayouts.indexOf(
+                    category, MenuStyles.styleOf(deps.settings.menuStyles, category), MenuStyles.orientationOf(deps.settings.menuOrientations, category),
+                )
+            }
+            else -> return
+        }
+        if (choices.isEmpty()) return
+        val next = (at + delta).mod(choices.size)
+        pickLayout(next)
+        showNotice("Layout: ${choices[next].label}")
+    }
+
+    /**
+     * Something over the page has the pad, as [onButton] would hand it a press: a dialog, a prompt, a loading screen, a
+     * Minimal open under way, press to bind, the Netplay or Pinned tools sheet, the Details or art panel.
+     */
+    private fun layoutStepBlocked(): Boolean =
+        dialogFocus.isOpen || launches.minimalPending || controlBindings.capturingShortcut.value != null ||
+            _error.value != null || _message.value != null || _androidGamesAsk.value != null || _firstTip.value != null ||
+            _updateConfirm.value != null || updatePopupShows() || keyboard.entry.value != null || loader.active ||
+            netplay?.page?.value != null || homeTab.toolsSheet.value != null || ra.raPanel.value != null || artPanel.value != null
+
     /** The Layout dropdown has the buttons: the d-pad moves in its grid ([layoutMenuMove]), A picks, B closes. */
     private fun onLayoutMenuButton(s: Screen.Games, at: Int, button: NxButton) {
         when (button) {
@@ -2965,16 +3037,18 @@ class AppState(
                 if (MenuStyles.hasOrientation(layout.style)) deps.settings.gameListOrientation = layout.orientation
                 layout.alignment?.let { deps.settings.gameListVerticalAlignment = it }
                 gridColumns = 0   // a Grid reports its own columns on its first layout
+                _layoutPicks.value++
                 _screen.value = s.copy(layoutMenu = null)   // a new screen: the page redraws in the new style, on the same game
             }
             is Screen.Systems -> {
                 val category = s.category ?: return
                 val layout = MenuTabLayouts.choices(category).getOrNull(index) ?: return
                 deps.settings.menuStyles = deps.settings.menuStyles + (category to layout.style)
-                if (category != MenuCategory.HOME && MenuStyles.hasOrientation(layout.style)) {
+                if (MenuStyles.tabTurns(category) && MenuStyles.hasOrientation(layout.style)) {
                     deps.settings.menuOrientations = deps.settings.menuOrientations + (category to layout.orientation)
                 }
                 gridColumns = 0   // a Grid reports its own columns on its first layout
+                _layoutPicks.value++
                 _screen.value = s.copy(layoutMenu = null)   // a new screen: the page redraws in the new style
                 if (category == MenuCategory.HOME) rebuildHomeTab()
             }
@@ -3317,9 +3391,19 @@ class AppState(
             is MainRow.PinnedTool -> { rememberMenuSelection(); openTool(row.row) }
             // Pick a game: the Consoles tab, pushed over Home while Layouts hides it.
             MainRow.PickAGame -> showTab(MenuCategory.CONSOLES)
+            MainRow.MonthCard -> openGameTracker()
+            // This month's most played game, as a pin; gone from the library, its play time in Game Tracker.
+            MainRow.MostPlayedCard -> homeView.value.top?.let { return launchPinned(it) } ?: openGameTracker()
+            MainRow.AllGames -> showTab(MenuCategory.GAMES)
+            is MainRow.MoreTools -> homeTab.openToolsSheet()
             null -> Unit
         }
         return null
+    }
+
+    /** Game Tracker from Home's This month (B comes back to Home); nothing where this platform has no game time. */
+    private fun openGameTracker() {
+        toolRows().firstOrNull { it.kind == ToolKind.GAME_TIME }?.let { rememberMenuSelection(); openTool(it) }
     }
 
     /** [openMainRow]'s pinned game: remembers the row so a quit lands back on it. */
@@ -3974,6 +4058,15 @@ class AppState(
         if (next != sel.index) { _selection.value = sel.copy(index = next); refreshResume() }
     }
 
+    /** L2 / R2 on the Consoles, Collections or Tools tab: the first row of the next or previous letter of its names ([ListJumps.letter]). */
+    private fun tabLetterJump(s: Screen.Systems, step: Int) {
+        if (s.category != MenuCategory.CONSOLES && s.category != MenuCategory.COLLECTIONS && s.category != MenuCategory.TOOLS) return
+        if (s.menu != null || s.search != null || s.layoutMenu != null) return
+        val sel = _selection.value
+        val next = ListJumps.letter(s.rows.map(::mainRowName), sel.index, step)
+        if (next != sel.index) { _selection.value = sel.copy(index = next); refreshResume() }
+    }
+
     /** Home's layout (Layouts → Home): Grid (the dashboard), List or Carousel. */
     internal fun homeStyle(): MenuStyle = MenuStyles.styleOf(deps.settings.menuStyles, MenuCategory.HOME)
 
@@ -4187,6 +4280,7 @@ class AppState(
             ra.onRaSettingsButton(it, button); return
         }
         _screen.value.takeIf { it is Screen.RaConsoles || it is Screen.RaGames || it is Screen.RaGame || it is Screen.RaAchievement || it is Screen.RaProfile }?.let { ra.onRaBrowserButton(it, button); return }
+        if (homeTab.sheetButton(button)) return   // the Pinned tools sheet over Home takes every button while it is open
         if (button.isDirection && homeTab.homeMove(button, repeat)) return   // Home first: its own two-dimensional moves
         when (button) {
             // A List: UP on the first row wraps to the last, DOWN on the last to the first, on the main menu too (an
@@ -4220,8 +4314,13 @@ class AppState(
                 is Screen.Games -> if (!s.isTab) letterJump(s, if (button == NxButton.R1) 1 else -1) else if (!repeat) switchTab(if (button == NxButton.R1) 1 else -1)
                 else -> switchTab(if (button == NxButton.R1) 1 else -1)
             }
-            // L2 / R2: the Games tab jumps by letter (its L1 / R1 are the tabs'); nothing anywhere else.
-            NxButton.L2, NxButton.R2 -> (_screen.value as? Screen.Games)?.takeIf { it.isTab }?.let { letterJump(it, if (button == NxButton.R2) 1 else -1) }
+            // L2 / R2: a game list, and the Consoles, Collections and Tools tabs, jump by letter (L1 / R1 are the tabs', a
+            // console list's jump too); nothing on Home.
+            NxButton.L2, NxButton.R2 -> when (val s = _screen.value) {
+                is Screen.Games -> letterJump(s, if (button == NxButton.R2) 1 else -1)
+                is Screen.Systems -> tabLetterJump(s, if (button == NxButton.R2) 1 else -1)
+                else -> Unit
+            }
             else -> Unit
         }
     }
@@ -4325,6 +4424,7 @@ class AppState(
 
     /** Returns true when a screen was popped. */
     fun back(): Boolean {
+        if (homeTab.toolsSheet.value != null) { homeTab.closeToolsSheet(); return true }   // the Pinned tools sheet: Back closes it
         if (_message.value != null) { dismissMessage(); return true }   // a page's message dialog: Back closes it, the page stays
         if (settingsUi.closePopup()) return true   // a touch chooser or a Settings row's info popup: Back closes it
         if (controlBindings.capturingShortcut.value != null) { controlBindings.cancelCapture(); return true }   // press to bind: Back cancels it, the page stays

@@ -111,6 +111,38 @@ enum class ConsoleArt(val label: String) {
 }
 
 /**
+ * Appearance → Unselected art: how Home's Grid and Carousel, and every game list's Grid, draw the game art that is not
+ * selected. ROW_FOCUS (the default): the row holding the selection in colour, every other row greyscale. FULL_COLOUR:
+ * all in colour. GREYSCALE: all greyscale. Stored by [name] ([fromStored]).
+ */
+enum class UnselectedArt(val label: String) {
+    ROW_FOCUS("Row focus"), FULL_COLOUR("Full colour"), GREYSCALE("Greyscale");
+
+    companion object {
+        val DEFAULT = ROW_FOCUS
+
+        /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
+        fun fromStored(name: String?): UnselectedArt = entries.firstOrNull { it.name == name } ?: DEFAULT
+    }
+}
+
+/**
+ * Layouts → Tools → App icons: how the Tools tab's Grid and the app drawer draw an Android app's icon. MINIMAL (the default):
+ * its white silhouette, as every tool's. ORIGINAL: its own colours, the selection ringed in the accent. Stored by [name]
+ * ([fromStored]).
+ */
+enum class AppIconStyle(val label: String) {
+    MINIMAL("Minimal"), ORIGINAL("Original");
+
+    companion object {
+        val DEFAULT = MINIMAL
+
+        /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
+        fun fromStored(name: String?): AppIconStyle = entries.firstOrNull { it.name == name } ?: DEFAULT
+    }
+}
+
+/**
  * Layouts → List art: the picture behind or beside a game list in the List style. SCREENSHOT (the default): the
  * full-screen picture. MIX, BOX3D, BOX2D, WHEEL ([boxed]): that picture whole, in a box on the right. NONE: no picture.
  */
@@ -307,6 +339,10 @@ interface AppSettings {
     var showNetplayHint: Boolean
     /** Layouts → Consoles background ([ConsoleArt.DEFAULT] Controller). */
     var consoleArt: ConsoleArt
+    /** Appearance → Unselected art ([UnselectedArt.DEFAULT] Row focus). */
+    var unselectedArt: UnselectedArt
+    /** Layouts → Tools → App icons ([AppIconStyle.DEFAULT] Minimal). */
+    var appIconStyle: AppIconStyle
     /** Layouts → List art ([GameListArt.DEFAULT] Screenshot). */
     var gameListArt: GameListArt
     /** Layouts → Backdrop art ([BackdropArt.DEFAULT] 3D box art). */

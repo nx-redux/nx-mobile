@@ -24,6 +24,8 @@ import com.nxredux.mobile.settings.PlayerName
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.SwitcherLayout
 import com.nxredux.mobile.settings.ConsoleArt
+import com.nxredux.mobile.settings.UnselectedArt
+import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
@@ -170,6 +172,7 @@ internal class SettingsRows(
             SettingsRow(SettingsKind.TEXT_SIZE, "Text size", deps.settings.optionTextSize.label),
             // the skin's buttons moved and resized per console (the bare overlay's too), its own page
             if (!controllerConnected) SettingsRow(SettingsKind.BUTTON_LAYOUT, "Button layout", if (buttonLayoutCustom()) "Custom" else "Default") else null,
+            SettingsRow(SettingsKind.UNSELECTED_ART, "Unselected art", deps.settings.unselectedArt.label),
             SettingsRow(SettingsKind.RESET_DEFAULTS, RESET_DEFAULTS_LABEL, note = appearanceResetScope(padShown = !controllerConnected)),
         ).filterNotNull()
         SettingsSection.MAIN_MENU -> layoutsRows()
@@ -343,6 +346,8 @@ internal class SettingsRows(
             SettingsKind.ACCENT -> cycle(AccentPreset.entries, s.accent, { it.label }) { s.accent = it }
             SettingsKind.SECONDARY_ACCENT -> cycle(SecondaryAccent.entries, s.secondaryAccent, { it.label }) { s.secondaryAccent = it }
             SettingsKind.TEXT_SIZE -> cycle(OptionTextSize.entries, s.optionTextSize, { it.label }) { s.optionTextSize = it }
+            SettingsKind.UNSELECTED_ART -> cycle(UnselectedArt.entries, s.unselectedArt, { it.label }) { s.unselectedArt = it }
+            SettingsKind.APP_ICONS -> cycle(AppIconStyle.entries, s.appIconStyle, { it.label }) { s.appIconStyle = it }
             // Layouts. A main menu tab cycles List, Grid, Carousel and Minimal ([MenuStyles.MAIN_MENU_STYLES]; Backdrop is a
             // game-list style only), Home rebuilt in its new one.
             SettingsKind.MENU_STYLE -> row.category?.let { c ->
@@ -391,7 +396,8 @@ internal class SettingsRows(
             SettingsKind.BUTTON_HINTS -> flip(s.menuButtonHints, show = true) { s.menuButtonHints = it }
             SettingsKind.EXTRA_INFO -> flip(s.menuExtraInfo, show = true) { s.menuExtraInfo = it }
             SettingsKind.GAME_INFO -> cycle(listOf(false, true), s.menuInfoAchievements, ::gameInfoLabel) { s.menuInfoAchievements = it }
-            SettingsKind.HOME_STATS -> flip(s.menuHomeStats, show = true) { s.menuHomeStats = it }   // Home's board follows through its frame
+            // Home's rows hold the stats cards (and the tablet dock fits its tools by them): rebuilt, as a shelf's Show / Hide.
+            SettingsKind.HOME_STATS -> flip(s.menuHomeStats, show = true, after = { host.rebuildHomeTab(); host.refreshSettings() }) { s.menuHomeStats = it }
             SettingsKind.LAYOUT_OPTIONS -> flip(s.gameListLayoutOptions, show = true) { s.gameListLayoutOptions = it }   // a game list's icons
             SettingsKind.ACHIEVEMENTS_PANEL -> flip(s.gameListAchievementsPanel, show = true) { s.gameListAchievementsPanel = it }   // X's hint
             // Controls: Off, Light, Medium and Strong; Game rumble previews the new level. The menu pad: the shell follows.
@@ -581,7 +587,8 @@ internal class SettingsRows(
     /**
      * A tab's group: its Show / Hide (Visible), and while shown its layout and the options that layout has. On a group's
      * page the rows don't repeat its name (the page title says it): Visible, Layout, Orientation, Background, Stats. Home's layout row comes
-     * last, right above the picture it changes (after its shelves and stats); the other tabs' follows the Show / Hide.
+     * last, right above the picture it changes (after its shelves and stats); the other tabs' follows the Show / Hide. Tools ends
+     * with App icons, shown with the tab hidden too (it sets the app drawer's icons, reached without the tab).
      */
     private fun layoutTabRows(c: MenuCategory): List<SettingsRow> {
         val s = deps.settings
@@ -598,12 +605,13 @@ internal class SettingsRows(
             SettingsRow(SettingsKind.SHELF_SHOWN, "New shelf", showHide(s.showNewShelf), shelf = HomeShelf.NEW).takeIf { on && c == MenuCategory.HOME },
             SettingsRow(SettingsKind.SHELF_SHOWN, "Not started shelf", showHide(s.showNotStartedShelf), shelf = HomeShelf.NOT_STARTED).takeIf { on && c == MenuCategory.HOME },
             SettingsRow(SettingsKind.SHELF_SHOWN, "Most played shelf", showHide(s.showMostPlayedShelf), shelf = HomeShelf.MOST_PLAYED).takeIf { on && c == MenuCategory.HOME },
-            // Home's stats strip (its cards' info follows Extra info).
+            // Home's This month and Most played cards (the tablet's dock chips).
             SettingsRow(SettingsKind.HOME_STATS, "Stats", showHide(s.menuHomeStats)).takeIf { on && c == MenuCategory.HOME },
             SettingsRow(SettingsKind.MENU_ORIENTATION, "Orientation", orientationLabel(MenuStyles.orientationOf(s.menuOrientations, c)), category = c)
-                .takeIf { on && c != MenuCategory.HOME && style == MenuStyle.CAROUSEL },
+                .takeIf { on && MenuStyles.tabTurns(c) && style == MenuStyle.CAROUSEL },
             SettingsRow(SettingsKind.CONTROLLER_ART, "Background", s.consoleArt.label, category = c)
                 .takeIf { on && c == MenuCategory.CONSOLES && style != MenuStyle.GRID && style != MenuStyle.MINIMAL },   // List and Carousel; the Grid has no controllers, Minimal no art
+            SettingsRow(SettingsKind.APP_ICONS, "App icons", s.appIconStyle.label).takeIf { c == MenuCategory.TOOLS },
             layout.takeIf { home },
         )
     }
@@ -671,7 +679,7 @@ internal class SettingsRows(
     fun tabShot(c: MenuCategory): LayoutShot.Tab {
         val s = deps.settings
         val style = MenuStyles.styleOf(s.menuStyles, c)
-        val vertical = style == MenuStyle.CAROUSEL && c != MenuCategory.HOME && MenuStyles.orientationOf(s.menuOrientations, c) == MenuOrientation.VERTICAL
+        val vertical = style == MenuStyle.CAROUSEL && MenuStyles.orientationOf(s.menuOrientations, c) == MenuOrientation.VERTICAL
         return LayoutShot.Tab(c, style, stats = c != MenuCategory.HOME || s.menuHomeStats, vertical = vertical, art = consoleShotArt(c))
     }
 

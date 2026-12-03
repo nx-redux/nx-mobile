@@ -8,10 +8,14 @@ import com.nxredux.mobile.ui.nx.HomeShelf
 import kotlin.random.Random
 
 /**
- * What Home's stats strip ([homeStrip]) shows. [playedMs], [unlocks] and [top] cover the calendar month so far;
+ * What Home's stats ([homeStrip]) show. [playedMs], [unlocks] and [top] cover the calendar month so far;
  * [unlocks] is null when signed out or not counted. [computed] false = nothing computed yet: every value shows "…".
+ * [days]: the play time of each day of the month so far (index 0 the 1st); [monthDays]: the days the month has.
  */
-data class HomeStats(val playedMs: Long?, val unlocks: Int?, val signedIn: Boolean, val top: GameTotal?, val computed: Boolean)
+data class HomeStats(
+    val playedMs: Long?, val unlocks: Int?, val signedIn: Boolean, val top: GameTotal?, val computed: Boolean,
+    val days: List<Long> = emptyList(), val monthDays: Int = 0,
+)
 
 /**
  * The Home tab: the top section (Continue or Pick a game, any inline games), the row games, the
@@ -23,29 +27,31 @@ data class Home(
 )
 
 /**
- * What HomeScreen needs beside the rows: the [strip], how many rows are the top section, and the pinned counts. [frame]
- * and [lines]: the frame and strip lines the rows were built for (null before Home's first layout report), so the
- * screen places them on their own board until a rebuild for a new frame arrives. [shelves]: Home's non-empty
- * shelves and their sizes, in page order.
+ * What Home's screens need beside the rows: the [strip] (the stats' texts) and the pinned counts. [frame]: the frame the
+ * rows were built for (null before Home's first layout report). [stats]: the month's, for the cards; [top]: Most
+ * played's game in the library (null: gone from it); [libraryGames] / [libraryConsoles]: All games' counts, [newest]
+ * its mosaic (Carousel Home). [shelves]:
+ * Home's non-empty shelves and their sizes, in page order.
  */
 data class HomeView(
-    val strip: HomeStrip?, val topCount: Int, val tools: Int, val games: Int,
-    val frame: HomeFrame? = null, val lines: Int? = null,
+    val strip: HomeStrip?, val tools: Int, val games: Int,
+    val frame: HomeFrame? = null,
     val shelves: List<Pair<HomeShelf, Int>> = emptyList(),
+    val stats: HomeStats? = null, val top: Listed? = null, val libraryGames: Int = 0, val libraryConsoles: Int = 0,
+    val newest: List<Listed> = emptyList(),
 )
 
 internal const val NO_PLAY_YET = "No play yet"
 internal const val STAT_PENDING = "\u2026"         // a stats value not computed yet
 
 /**
- * Home from the last game ([last]), the pins in their order and the stats. Continue's own game is never a pin. The
- * first [inline] pinned games (the board's [com.nxredux.mobile.ui.nx.HomeBoard.inlineGames], on every landscape face)
- * go in [Home.top] right after Continue; [Home.pins] holds the rest, and [Home.tools] every pinned tool. [shelves]
- * ([homeShelves]) follow the row games, a fresh install's too (a library with nothing played still gets Not started).
+ * Home from the last game ([last]), the pins in their order and the stats. Continue's own game is never a pin.
+ * [Home.top] is Continue (or Pick a game), [Home.pins] the pinned games and [Home.tools] every pinned tool. [shelves]
+ * ([homeShelves]) follow the pinned games, a fresh install's too (a library with nothing played still gets Not started).
  */
 internal fun buildHome(
     last: MainRow.Continue?, pinnedGames: List<Listed>, pinnedTools: List<ToolRow>, stats: HomeStats,
-    shelves: List<Pair<HomeShelf, List<Listed>>> = emptyList(), inline: Int = 0,
+    shelves: List<Pair<HomeShelf, List<Listed>>> = emptyList(),
     tag: (HomeShelf, Listed) -> String? = { _, _ -> null },
     shot: (Listed) -> String? = { null },   // a game's hidden save state's frame ([HomeShot])
 ): Home {
@@ -53,13 +59,11 @@ internal fun buildHome(
     if (last == null && pinnedGames.isEmpty() && pinnedTools.isEmpty()) return Home(listOf(MainRow.PickAGame), emptyList(), strip = null, freshInstall = true, shelves = rows)
     val games = pinnedGames.filterNot { it.game.path == last?.entry?.game?.path }.map { MainRow.Pin(it, shot(it)) }
     val tools = pinnedTools.map { MainRow.PinnedTool(it) }
-    val n = inline.coerceIn(0, games.size)
-    return Home(listOf(last ?: MainRow.PickAGame) + games.take(n), games.drop(n), homeStrip(stats), freshInstall = false, shelves = rows, tools = tools)
+    return Home(listOf(last ?: MainRow.PickAGame), games, homeStrip(stats), freshInstall = false, shelves = rows, tools = tools)
 }
 
-/** [HomeView.games] counts every pinned game, inline ones too. */
 internal fun homeView(home: Home, rows: List<MainRow>): HomeView = HomeView(
-    home.strip, home.top.count { it !is MainRow.PinnedTool },
+    home.strip,
     tools = rows.count { it is MainRow.PinnedTool },
     games = rows.count { it is MainRow.Pin },
     shelves = shelfBands(rows),
@@ -67,7 +71,7 @@ internal fun homeView(home: Home, rows: List<MainRow>): HomeView = HomeView(
 
 internal const val HOME_NEW_DAYS = 30
 internal const val HOME_PICK_UP_DAYS = 14
-/** The most games a shelf holds: Grid Home shows up to this many ([com.nxredux.mobile.ui.nx.homeShelfCap]), the other Home layouts [HOME_SHELF_LIST_MAX]. */
+/** The most games a shelf holds: Grid Home shows up to this many, the other Home layouts [HOME_SHELF_LIST_MAX]. */
 internal const val HOME_SHELF_MAX = 4
 /** The most games Not started holds: as many as the others. */
 internal const val HOME_NOT_STARTED_MAX = 4
@@ -148,14 +152,3 @@ internal fun shelfBands(rows: List<MainRow>): List<Pair<HomeShelf, Int>> {
 /** The pinned tools' rows in [pins] order (their [pinKey]s), skipping any this platform does not have (not in [available], the Tools tab's rows) and any uninstalled app. */
 internal fun pinnedToolRows(pins: List<String>, available: List<ToolRow>): List<ToolRow> =
     pins.mapNotNull { k -> available.firstOrNull { it.pinKey == k } }
-
-/**
- * A shelf game's badge on its picture: its own [MainRow.Shelf.tag] (Most played: its play time), else New's and Not
- * started's reason; Pick up again has none.
- */
-internal fun homeShelfBadge(row: MainRow.Shelf): String? =
-    row.tag ?: row.shelf.label.takeIf { row.shelf == HomeShelf.NEW || row.shelf == HomeShelf.NOT_STARTED }
-
-/** A shelf whose games always show their name and console under the picture (they are not the games you just played). */
-internal fun homeShelfCaptioned(shelf: HomeShelf): Boolean =
-    shelf == HomeShelf.NEW || shelf == HomeShelf.NOT_STARTED || shelf == HomeShelf.MOST_PLAYED

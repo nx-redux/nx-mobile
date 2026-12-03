@@ -14,8 +14,8 @@ import com.nxredux.mobile.ui.PictureKind.BACKGROUND
 import com.nxredux.mobile.ui.PictureKind.BOX_ART
 import com.nxredux.mobile.ui.PictureKind.CONTROLLER
 import com.nxredux.mobile.ui.PictureKind.TILE_ART
+import com.nxredux.mobile.ui.nx.homePictures
 import com.nxredux.mobile.ui.nx.HomeShelf
-import com.nxredux.mobile.ui.nx.homeCarouselTiles
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -91,12 +91,21 @@ class PicturesDrawnTest {
             return (back + tiles).toSet()
         }
         val tabRows = rows.getValue(category)
+        if (category == MenuCategory.HOME && (style == MenuStyle.GRID || style == MenuStyle.CAROUSEL || style == MenuStyle.BACKDROP)) {
+            // The Calm grid's and the Carousel's game tiles and cards ([homePictures]), the strip's app icons.
+            val art = tabRows.mapNotNull { r -> TILE_ART.takeIf { homePictures(r, portrait = false).urls.isNotEmpty() } }
+            return (art + tabRows.mapNotNull { r -> APP_ICON.takeIf { (r as? MainRow.PinnedTool)?.row?.appId != null } }).toSet()
+        }
+        if (category == MenuCategory.HOME && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL)) {
+            // List and Minimal Home: the strip's app icons; List Home the selected game's picture too ([HomeListScreen]).
+            val pictures = if (style == MenuStyle.LIST) tabRows.flatMap { r -> setOfNotNull(BACKGROUND.takeIf { homePictures(r, portrait = false).urls.isNotEmpty() }) } else emptyList()
+            return (pictures + tabRows.mapNotNull { r -> APP_ICON.takeIf { (r as? MainRow.PinnedTool)?.row?.appId != null } }).toSet()
+        }
         if (category == MenuCategory.APPS) return tabRows.flatMap { r -> setOfNotNull(APP_ICON.takeIf { (r as? MainRow.Tool)?.row?.appId != null }) }.toSet()
         val back = tabRows.flatMap { backgroundKinds(menuBackground(style, category, it, consoleArt), listArt) }
         val tiles = when (style) {
-            MenuStyle.GRID -> if (category == MenuCategory.HOME) homeCarouselTiles(tabRows, 0x336699) else gridTiles(tabRows)
-            MenuStyle.CAROUSEL, MenuStyle.BACKDROP ->
-                if (category == MenuCategory.HOME) homeCarouselTiles(tabRows, 0x336699) else gridTiles(tabRows, controllerArt = consoleArt == ConsoleArt.CONTROLLER)
+            MenuStyle.GRID -> gridTiles(tabRows)
+            MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> gridTiles(tabRows, controllerArt = consoleArt == ConsoleArt.CONTROLLER)
             MenuStyle.LIST, MenuStyle.MINIMAL -> emptyList()
         }.flatMap(::tileKinds)
         return (back + tiles).toSet()
@@ -109,9 +118,10 @@ class PicturesDrawnTest {
         }
     }
 
-    // Minimal shows names alone on every tab but Apps and on the game lists: no picture of any kind, whatever the art settings say.
+    // Minimal shows names alone on every tab but Apps and Home (its strip's app icons) and on the game lists: no picture of
+    // any kind, whatever the art settings say.
     @Test fun minimal_draws_no_picture_anywhere() {
-        for (category in MenuCategory.entries - MenuCategory.APPS) for (consoleArt in ConsoleArt.entries) for (listArt in GameListArt.entries) {
+        for (category in MenuCategory.entries - MenuCategory.APPS - MenuCategory.HOME) for (consoleArt in ConsoleArt.entries) for (listArt in GameListArt.entries) {
             assertEquals(emptySet(), layoutDraws(category, MenuStyle.MINIMAL, consoleArt, listArt), "$category $consoleArt $listArt")
         }
     }
@@ -120,7 +130,6 @@ class PicturesDrawnTest {
     @Test fun a_list_without_art_and_a_grid_of_marks_draw_none() {
         assertEquals(emptySet(), layoutDraws(MenuCategory.CONSOLES, MenuStyle.LIST, ConsoleArt.NONE, GameListArt.SCREENSHOT))
         assertEquals(emptySet(), layoutDraws(MenuCategory.GAMES, MenuStyle.LIST, ConsoleArt.CONTROLLER, GameListArt.NONE))
-        assertEquals(emptySet(), layoutDraws(MenuCategory.HOME, MenuStyle.LIST, ConsoleArt.CONTROLLER, GameListArt.NONE))
         for (consoleArt in ConsoleArt.entries) assertEquals(emptySet(), layoutDraws(MenuCategory.CONSOLES, MenuStyle.GRID, consoleArt, GameListArt.SCREENSHOT))
         for (style in MenuStyle.entries) assertEquals(emptySet(), layoutDraws(MenuCategory.COLLECTIONS, style, ConsoleArt.CONTROLLER, GameListArt.SCREENSHOT))
     }
@@ -134,7 +143,7 @@ class PicturesDrawnTest {
     @Test fun the_menu_maps_each_tab_by_its_own_style() {
         val m = menu(mapOf(MenuCategory.HOME to MenuStyle.MINIMAL, MenuCategory.CONSOLES to MenuStyle.CAROUSEL), games = MenuStyle.BACKDROP)
         assertEquals(MenuCategory.entries.toSet(), m.keys)
-        assertEquals(emptySet(), m.getValue(MenuCategory.HOME))
+        assertEquals(setOf(APP_ICON), m.getValue(MenuCategory.HOME))   // Minimal Home: its strip's app icons alone
         assertEquals(setOf(CONTROLLER), m.getValue(MenuCategory.CONSOLES))
         assertEquals(setOf(BACKGROUND, BOX_ART), m.getValue(MenuCategory.GAMES))
     }

@@ -43,6 +43,8 @@ open class FakeAppSettings(
     override var showNotStartedShelf = true
     override var showNetplayHint = true
     override var consoleArt = ConsoleArt.DEFAULT
+    override var unselectedArt = com.nxredux.mobile.settings.UnselectedArt.DEFAULT
+    override var appIconStyle = com.nxredux.mobile.settings.AppIconStyle.DEFAULT
     override var gameListArt = GameListArt.DEFAULT
     override var backdropArt = BackdropArt.DEFAULT
     override var menuPageTitle = MenuStyles.DEFAULT_PAGE_TITLE

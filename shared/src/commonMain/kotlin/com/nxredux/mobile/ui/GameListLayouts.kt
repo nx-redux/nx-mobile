@@ -60,11 +60,11 @@ object GameListLayouts {
 
 /**
  * The Layout dropdown at a main menu tab's top right (touchscreens only): every style the tab offers
- * ([MenuStyles.MAIN_MENU_STYLES]), with Carousel once per orientation on tabs that turn (Consoles, Collections, Tools;
- * Home's Carousel is horizontal only). Picking one sets that tab's layout (and orientation for Carousel) in Settings → Layouts.
+ * ([MenuStyles.MAIN_MENU_STYLES]), with Carousel once per orientation on the tab that turns ([MenuStyles.tabTurns]:
+ * Consoles; the others' Carousel is horizontal only). Picking one sets that tab's layout (and orientation for Carousel) in Settings → Layouts.
  */
 object MenuTabLayouts {
-    private val home: List<GameListLayout> = listOf(
+    private val across: List<GameListLayout> = listOf(
         GameListLayout(MenuStyle.LIST, MenuOrientation.HORIZONTAL, "List"),
         GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, "Grid"),
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, "Carousel"),
@@ -81,14 +81,14 @@ object MenuTabLayouts {
 
     /** The choices the dropdown lists for [category] (empty for Apps, which has a fixed grid, and Games, which uses [GameListLayouts]). */
     fun choices(category: MenuCategory): List<GameListLayout> = when (category) {
-        MenuCategory.HOME -> home
-        MenuCategory.CONSOLES, MenuCategory.COLLECTIONS, MenuCategory.TOOLS -> turning
+        MenuCategory.CONSOLES -> turning
+        MenuCategory.HOME, MenuCategory.COLLECTIONS, MenuCategory.TOOLS -> across
         MenuCategory.GAMES, MenuCategory.APPS -> emptyList()
     }
 
     /** The choice of [choices] that [category] in [style] and [orientation] is drawn as. */
     fun indexOf(category: MenuCategory, style: MenuStyle, orientation: MenuOrientation): Int {
-        val o = if (category == MenuCategory.HOME) MenuOrientation.HORIZONTAL else MenuStyles.effectiveOrientation(style, orientation)
+        val o = if (!MenuStyles.tabTurns(category)) MenuOrientation.HORIZONTAL else MenuStyles.effectiveOrientation(style, orientation)
         return choices(category).indexOfFirst { it.style == style && it.orientation == o }.coerceAtLeast(0)
     }
 }

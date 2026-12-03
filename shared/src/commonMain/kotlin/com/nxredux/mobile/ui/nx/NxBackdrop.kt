@@ -82,6 +82,7 @@ import com.nxredux.mobile.ui.DIMMED_ART_DECODE_SHARE
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.isStat
 import com.nxredux.mobile.ui.ownRow
+import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.backdropBoxShown
 import com.nxredux.mobile.ui.gamesLabel
@@ -335,18 +336,20 @@ internal fun RowGeometry.boxCapped(bodyW: Float): RowGeometry {
 internal fun RowGeometry.grown(s: Float): RowGeometry = copy(itemW = itemW * s, itemH = itemH * s, gap = gap * s)
 
 /**
- * A game caption's info rows (gameInfoLines' segments), the Backdrop's and the Carousel's ([carouselCaptionRows]) and
- * the vertical stacks', in two lines ([statRows]): the achievement count with the next goal, then the play time; a
- * row without data is left out. Any other segment joins the first row (or is it, with no stats), and one that keeps its
- * own row ([InfoLine.ownRow]) goes on a row after them. Each row is joined and drawn by
- * [infoText]; a next goal too long for the caption wraps onto the room under it ([fitCaptionRows]).
+ * A game caption's info rows (gameInfoLines' segments), the Backdrop's and the Carousel's ([carouselCaptionRows]):
+ * first what Layouts → Game info picks, the achievement count with the next goal, or the genre (any other segment
+ * joins that first row, or is it) with the release on a row of its own ([InfoLine.ownRow]); then the play time, last,
+ * on its own row. A row without data is left out. Each row is joined and drawn by [infoText]; a next goal too long for
+ * the caption wraps onto the room under it ([fitCaptionRows]).
  */
 internal fun backdropCaptionRows(lines: List<InfoLine>): List<List<InfoLine>> {
-    val (stats, other) = lines.partition { it.isStat }
-    val rows = statRows(stats).toMutableList()
+    val (time, rest) = lines.partition { it.kind == InfoKind.TIME }
+    val (stats, other) = rest.partition { it.isStat }
+    val rows = listOf(stats).filter { it.isNotEmpty() }.toMutableList()
     val (own, beside) = other.partition { it.ownRow }
     if (beside.isNotEmpty()) if (rows.isEmpty()) rows += beside else rows[0] = rows[0] + beside
     if (own.isNotEmpty()) rows += own
+    if (time.isNotEmpty()) rows += time
     return rows
 }
 
@@ -467,7 +470,8 @@ fun NxBackdrop(
             fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center, shadow = shadow,
         )
         val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * 0.8f, textAlign = TextAlign.Center, shadow = shadow)
-        val captionH = rememberCaptionRoom(0f, nameStyle, infoStyle, infoRows = 2, nameLines = 1)
+        // The game list Carousel's gap before each info row ([STACK_CAPTION_GAP]), so both horizontal lists space a caption alike.
+        val captionH = rememberCaptionRoom(2 * STACK_CAPTION_GAP.value, nameStyle, infoStyle, infoRows = 2, nameLines = 1)
 
         // The games slot's band: one size in both orientations, fitted so the box, the gap and the caption reserve fit the
         // body's height, then grown into the body's spare height. The main menu's slots (logo, tool, collection) keep
@@ -534,7 +538,7 @@ fun NxBackdrop(
         // The achievements with the next goal, then the time, under the name's one line.
         if (captioned) RowCaption(
             captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, spare, selTop, rowH + capGap, colors.accent,   // the name in the accent
-            captionBadge = captionBadge, layoutInfo = captionLayoutInfo,
+            rowGap = STACK_CAPTION_GAP, captionBadge = captionBadge, layoutInfo = captionLayoutInfo,
             roomUnder = { laid -> area - CAPTION_SPARE_MARGIN - rowSelectedTop(area, rowH, capGap, laid) - rowH - capGap },
         )
     }

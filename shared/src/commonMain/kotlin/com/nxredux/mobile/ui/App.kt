@@ -112,6 +112,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.settings.ConsoleArt
+import com.nxredux.mobile.settings.UnselectedArt
+import com.nxredux.mobile.settings.AppIconStyle
+import com.nxredux.mobile.ui.nx.LocalAppIconStyle
+import com.nxredux.mobile.ui.nx.LocalUnselectedArt
+import com.nxredux.mobile.ui.nx.HomeSheetUi
+import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
@@ -313,7 +319,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
 /**
  * Lets go of the pictures a layout no longer draws ([pictureRelease]) when the player switches a tab or the game lists to
  * a layout, or Consoles background or List art to a value, that draws fewer kinds ([AppState.picturesDrawn]). Settings
- * are plain properties, re-read on every screen (a pick republishes it) and List art change; moving between pages and
+ * are plain properties, re-read on every screen and on each layout pick ([AppState.layoutPicks]) and List art change; moving between pages and
  * tabs changes no setting, so it never releases. Once the switch has been drawn: the new layout's painters then hold
  * what it shows, and a painter keeps drawing its picture whatever the cache drops. Its own scope, so a screen change
  * recomposes this alone.
@@ -322,7 +328,8 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
 private fun ReleaseUndrawnPictures(state: AppState) {
     val screen by state.screen.collectAsState()
     val art by state.artLayout.collectAsState()
-    val drawn = remember(screen, art) { state.picturesDrawn() }
+    val picks by state.layoutPicks.collectAsState()   // a pick with no dropdown to close leaves the screen as it was
+    val drawn = remember(screen, art, picks) { state.picturesDrawn() }
     val settled = remember { arrayOf(drawn) }   // what the last settled layouts drew; a switch undone before it settles releases nothing
     val loader = SingletonImageLoader.get(LocalPlatformContext.current)
     LaunchedEffect(drawn) {
@@ -345,7 +352,8 @@ private fun ReleaseUndrawnPictures(state: AppState) {
  */
 internal data class MenuLook(
     val colors: NxColors, val pageTitle: Boolean, val buttonHints: Boolean, val extraInfo: Boolean, val homeStats: Boolean,
-    val netplayHint: Boolean, val optionText: Float,
+    val netplayHint: Boolean, val optionText: Float, val unselectedArt: UnselectedArt = UnselectedArt.DEFAULT,
+    val appIconStyle: AppIconStyle = AppIconStyle.DEFAULT,
 )
 
 /** [MenuLook] from the settings. They are plain properties: every change republishes the screen, so it is re-read on each [screen]. */
@@ -357,7 +365,7 @@ internal fun rememberMenuLook(state: AppState, screen: Screen): MenuLook {
         val st = state.settings
         MenuLook(
             colors, st.menuPageTitle, st.menuButtonHints, st.menuExtraInfo, st.menuHomeStats,
-            st.showNetplayHint, st.optionTextSize.ofListLabel,
+            st.showNetplayHint, st.optionTextSize.ofListLabel, st.unselectedArt, st.appIconStyle,
         )
     }
 }
@@ -378,6 +386,7 @@ internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, tou
         LocalFooterMode provides footer, LocalLauncherChrome provides chrome, LocalHasTouchscreen provides touchscreen,
         LocalControllerConnected provides controller,
         LocalAppIcons provides state.appIcons, LocalNxOptionText provides look.optionText, LocalDialogFocus provides state.dialogFocus,
+        LocalUnselectedArt provides look.unselectedArt, LocalAppIconStyle provides look.appIconStyle,
         content = content,
     )
 }
@@ -603,16 +612,19 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
     CompositionLocalProvider(LocalNxHintBarHidden provides pageHintBarHidden(page, LocalLauncherChrome.current.buttonHints), LocalNxPageTyping provides textEntryOpen(page)) {
         Box(Modifier.fillMaxSize()) {
             state.dualMenu.collectAsState().value   // read so the page redraws in a game list's dual screen layout ([AppState.styleOf])
+            state.layoutPicks.collectAsState().value   // and in a layout just picked
             val style = state.styleOf(s)   // this page's own: a page sliding out keeps its style while the next one's may differ
             val orientation = state.orientationOf(s)   // likewise its orientation
             // A Grid reports its columns only while its page is the one showing (a page sliding out never overwrites the count).
             // Equal, not the same object: a main menu tab's page laid out beside the one showing (its swipe's neighbour) holds an
             // equal copy of the screen, and keeps it once it shows, so an identity check would drop its reports for good.
-            // Keyed on [live] too: the page sends its reports again when it starts showing ([HomeScreen], [NxTileGrid]).
+            // Keyed on [live] too: the page sends its reports again when it starts showing ([HomeGridScreen], [NxTileGrid]).
             val shows = live.value
             val onGridLayout: (Int) -> Unit = remember(s, shows) { { columns -> if (state.screen.value == s) state.onGridLayout(columns) } }
             val onHomeLayout: (HomeFrame) -> Unit = remember(s, shows) { { f -> if (state.screen.value == s) state.onHomeLayout(f) } }   // likewise Home's body frame
             val homeView = state.homeView.collectAsState()   // what Home draws beside its rows
+            val homeHeld = state.homeHeld.collectAsState()
+            val homeSheet = state.homeToolsSheet.collectAsState()
             val index = { selection.value.index }
             val minimalOpening = state.minimalOpening.collectAsState()   // a Minimal page's row being opened (its page draws the band)
             // Full-height background behind everything (list, scroll arrows, hint bar).
@@ -654,11 +666,17 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     MainMenuScreen(
                         s, index, state::select, { state.openSelected() }, state::selectTab,
                         onSwipeSelect = state::select, onTabSwipe = state::swipeTab, onHint = state::onButton, onLongPress = { state.openContextMenu(it) },
-                        rowInfo = { i -> gameInfoFor(gameInfo, now, s.rows.getOrNull(i).game(), full = true, meta()) },   // Carousel Home's caption, any row
                         style = style, orientation = orientation, onGridLayout = onGridLayout,
                         tileInfo = remember(s.rows, gameInfo, now) { rowTileInfo(s.rows, gameInfo, now) }, layoutKey = s.category,
                         onHomeLayout = onHomeLayout, homeView = homeView.value,
-                        continueInfo = { gameInfoFor(gameInfo, now, (s.rows.firstOrNull { it is MainRow.Continue } as? MainRow.Continue)?.entry?.game, full = true) },
+                        homeHeld = { homeHeld.value },
+                        // Most played's facts are its game's.
+                        homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { gameInfo[it.path] } },
+                        homeStored = { r -> r.game()?.let { storedMeta.value[it.path] } },
+                        homeNow = { now },
+                        // Extra info off: no line, not the genre's "Game" stand-in.
+                        homeGameLine = { g -> if (extraInfo) gameListHeaderFor(gameInfo, now, g, meta(), achievements = !metaAlways) else emptyList() },
+                        homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
                         raSignedIn = state.settings.raToken != null,
                         controllerArt = state.settings.consoleArt == ConsoleArt.CONTROLLER,
@@ -685,6 +703,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                                 highlighted = at,
                                 onPick = state::pickLayout,
                                 onDismiss = { state.onButton(NxButton.B) },
+                                top = MENU_ICONS_TOP + MENU_ICONS_ROW,
                             )
                         }
                     }
@@ -696,7 +715,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                 // list's line. List: a row tap selects, a second tap resumes.
                 is Screen.Switcher -> GameSwitcherScreen(
                     s, state::onButton, info = { gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, meta()) },
-                    headerInfo = { gameListHeaderFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, meta(), achievements = !metaAlways) },
+                    headerInfo = { if (extraInfo) gameListHeaderFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, meta(), achievements = !metaAlways) else emptyList() },
                     onSelect = state::selectSwitcherRow, onOpen = { state.selectSwitcherRow(it); state.openSelected() },
                     backdropArt = state.artLayout.collectAsState().value.backdrop, dual = state.dualMenu.collectAsState().value,
                 )
@@ -787,6 +806,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
  */
 @Composable
 internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSelection>, resume: State<ResumeInfo>, gameInfo: Map<String, GameInfo>, now: Long, live: Boolean = true) {
+    state.layoutPicks.collectAsState().value   // read so the page redraws in a layout just picked ([AppState.styleOf])
     val style = state.styleOf(s)
     val orientation = state.orientationOf(s)
     // A Grid reports its columns only while its page is the one showing (a page sliding out never overwrites the count).
@@ -859,7 +879,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             // The selected game's info as Layouts → Game info picks it: the captions and the header's fallback.
             info = { gameInfoFor(listInfo, now, current()?.game, full = true, meta()) },
             // The header's one line picks from both kinds, so Game info's choice falls back to the other kind.
-            headerInfo = { gameListHeaderFor(listInfo, now, current()?.game, meta(), achievements = !metaAlways) },
+            // Extra info off (or two screens): no line, not the genre's "Game" stand-in.
+            headerInfo = { if (extraInfo) gameListHeaderFor(listInfo, now, current()?.game, meta(), achievements = !metaAlways) else emptyList() },
             // A row's card keeps the place Extra info on and one screen give it, whatever those settings are now.
             captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value, metaAlways) },
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
@@ -885,6 +906,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
         GameListLayoutMenu(
             choices = layoutChoices, current = layoutInUse, highlighted = at,
             onPick = state::pickLayout, onDismiss = { state.onButton(NxButton.B) },
+            // every game list keeps its icons where every main menu tab has them
+            top = MENU_ICONS_TOP + MENU_ICONS_ROW,
         )
     }
     // The Games tab's is START's global search (the main menu's prompt); any other list's is its own search.

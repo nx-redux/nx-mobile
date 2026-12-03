@@ -166,24 +166,16 @@ internal const val TOOL_TILE_NAME_GAP = 6f
 internal const val TOOL_TILE_NAME_SP = 12f
 internal const val TOOL_TILE_LINE = 1.15f
 
-/** Room for the font's own padding round the name's lines, dp, past their line heights. */
-internal const val TOOL_TILE_TEXT_ROOM = 6f
-
-/** An icon-over-name tile's height (dp) at [tileW] dp wide: the icon at the drawer's share of the width, capped, and two name lines at [fontScale]. */
-internal fun toolTileHeight(tileW: Float, fontScale: Float): Float =
-    2 * TOOL_TILE_PAD_V + min(tileW * TOOL_APPS_ICON_SHARE, TOOL_APPS_ICON_MAX) + TOOL_TILE_NAME_GAP +
-        2 * TOOL_TILE_NAME_SP * TOOL_TILE_LINE * fontScale + TOOL_TILE_TEXT_ROOM
-
 /**
- * The Tools grid: the app drawer's tiles on every screen. As many columns as fit at [TOOL_APPS_MIN_TILE] wide with
- * [TOOL_APPS_GAP] between, stretched to fill the row; each tile its fixed height ([toolTileHeight]); as many whole rows
- * in view as the box holds (at least one), the rest scrolls.
+ * The Tools grid: one tile size on every screen. As many columns as fit at [TOOL_APPS_MIN_TILE] wide with
+ * [TOOL_APPS_GAP] between, stretched to fill the row; each tile square (its icon alone, the selected tool's name in the
+ * page's title); as many whole rows in view as the box holds (at least one), the rest scrolls.
  */
-internal fun gridFixedTools(bodyW: Float, bodyH: Float, insetStart: Float, insetEnd: Float, fontScale: Float): GridGeometry {
+internal fun gridFixedTools(bodyW: Float, bodyH: Float, insetStart: Float, insetEnd: Float): GridGeometry {
     val room = bodyW - insetStart - insetEnd
     val columns = max(1, floor((room + TOOL_APPS_GAP) / (TOOL_APPS_MIN_TILE + TOOL_APPS_GAP)).toInt())
     val tileW = (room - (columns - 1) * TOOL_APPS_GAP) / columns
-    val tileH = toolTileHeight(tileW, fontScale)
+    val tileH = tileW
     val rows = max(1, floor((bodyH - TOOL_APPS_GAP) / (tileH + TOOL_APPS_GAP)).toInt())
     return GridGeometry(tileW = tileW, tileH = tileH, gap = TOOL_APPS_GAP, gutter = insetStart, columns = columns, rows = rows, gutterEnd = insetEnd)
 }

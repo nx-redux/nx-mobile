@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import com.nxredux.mobile.launcher.AppIcons
+import com.nxredux.mobile.settings.AppIconStyle
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
@@ -35,6 +36,23 @@ internal fun rememberAppIcon(id: String?, mono: Boolean = false): ImageBitmap? {
     if (!pageInView()) return icons.cached(id, mono)   // a page out of view loads no icon; one already loaded costs nothing more
     val icon by produceState(icons.cached(id, mono), icons, id, mono) { value = icons.load(id, mono) }
     return icon
+}
+
+/** Layouts → Tools → App icons, for the Tools tab's Grid and the app drawer. */
+val LocalAppIconStyle = staticCompositionLocalOf { AppIconStyle.DEFAULT }
+
+/** Whether a tool's icon draws in its own colours: an Android app's ([appId]) with App icons [style] Original. */
+internal fun appIconOriginal(style: AppIconStyle, appId: String?): Boolean = style == AppIconStyle.ORIGINAL && appId != null
+
+/**
+ * An Android app's ([appId]) icon in its own colours, or, with none (or still loading), the tool's glyph [icon] tinted
+ * [tint] as [ToolIcon] draws it.
+ */
+@Composable
+internal fun ToolIconOriginal(icon: DrawableResource, appId: String?, tint: Color, modifier: Modifier = Modifier) {
+    val app = rememberAppIcon(appId)
+    if (app != null) Image(app, contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit)
+    else Image(painterResource(icon), contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(tint))
 }
 
 /**

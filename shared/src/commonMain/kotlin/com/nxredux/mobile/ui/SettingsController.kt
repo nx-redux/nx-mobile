@@ -3,6 +3,8 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.settings.AccentPreset
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.ConsoleArt
+import com.nxredux.mobile.settings.UnselectedArt
+import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GameRumble
@@ -374,7 +376,9 @@ internal class SettingsController(
             s.accent = AccentPreset.DEFAULT
             s.secondaryAccent = SecondaryAccent.DEFAULT
             s.optionTextSize = OptionTextSize.DEFAULT
+            s.unselectedArt = UnselectedArt.DEFAULT
         } else if (section == SettingsSection.MAIN_MENU) {
+            s.appIconStyle = AppIconStyle.DEFAULT
             s.menuStyles = emptyMap()
             s.menuOrientations = emptyMap()
             s.gameListStyle = MenuStyles.DEFAULT_GAME_LIST_STYLE

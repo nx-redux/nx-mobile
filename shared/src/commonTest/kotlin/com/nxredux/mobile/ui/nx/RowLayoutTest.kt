@@ -260,7 +260,7 @@ class RowLayoutTest {
 
     // A game list's horizontal Carousel: the time and achievements in the picture, the game's details under its name.
     @Test fun aGameListCarouselSplitsItsLinesByKind() {
-        val time = InfoLine(InfoKind.TIME, "Today, 1h total")
+        val time = InfoLine(InfoKind.TIME, "1h")
         val ach = InfoLine(InfoKind.ACHIEVEMENTS, "3 of 10")
         val next = InfoLine(InfoKind.NEXT, "Next: First")
         val genre = InfoLine(InfoKind.GENRE, "Platform")
@@ -304,7 +304,7 @@ class RowLayoutTest {
     // tile sits half the info lines lower than with them, centred on what is drawn. Home's captions (Continue, a pin)
     // likewise keep no info room, so a name may take the second line.
     @Test fun noExtraInfoLeavesTheCaptionTheNameAlone() {
-        val info = listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 10"), InfoLine(InfoKind.NEXT, "Next: First"), InfoLine(InfoKind.TIME, "Today, 1h total"))
+        val info = listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 10"), InfoLine(InfoKind.NEXT, "Next: First"), InfoLine(InfoKind.TIME, "1h"))
         // The trophies with Next, then the time; an empty row left out.
         assertEquals(listOf(info.take(2), info.drop(2)), carouselCaptionRows("Name", info))
         assertEquals(listOf(info.take(2)), carouselCaptionRows("Name", info.take(2)))

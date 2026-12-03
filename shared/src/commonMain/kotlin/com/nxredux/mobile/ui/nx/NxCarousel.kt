@@ -218,14 +218,6 @@ private fun BoxScope.CarouselItem(
 internal fun carouselCaptionRows(title: String?, info: List<InfoLine>, gameList: Boolean = false): List<List<InfoLine>> =
     if (title == null) emptyList() else if (gameList) stackCaptionRows(info) else backdropCaptionRows(info)
 
-/**
- * The rows game [stats] stack on under or beside the art: the achievement count with the next goal, then the play time
- * alone, as every place that shows a game's stats orders them ([com.nxredux.mobile.ui.gameInfoLines]); a row without
- * data is left out.
- */
-internal fun statRows(stats: List<InfoLine>): List<List<InfoLine>> =
-    listOf(stats.filter { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.NEXT }, stats.filter { it.kind == InfoKind.TIME }).filter { it.isNotEmpty() }
-
 /** A game's lines by kind ([carouselGameLines]): its stats ([picture]) and its details ([underTitle]). */
 internal data class CarouselGameLines(val picture: List<InfoLine>, val underTitle: List<InfoLine>)
 

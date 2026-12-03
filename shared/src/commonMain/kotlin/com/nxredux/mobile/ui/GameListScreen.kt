@@ -2,10 +2,12 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.ui.nx.HomeFactsLine
 import com.nxredux.mobile.ui.nx.HOME_GRID_HEADER_PAD
+import com.nxredux.mobile.ui.nx.HOME_ICONS_CENTRE
 import com.nxredux.mobile.ui.nx.homeStripPitch
 import com.nxredux.mobile.ui.nx.homeStripLineH
 import com.nxredux.mobile.ui.nx.HomeFrame
-import com.nxredux.mobile.ui.nx.titledListTop
+import com.nxredux.mobile.ui.nx.ListTop
+import com.nxredux.mobile.ui.nx.GamesGridScreen
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxModalText
@@ -85,7 +87,6 @@ import com.nxredux.mobile.ui.nx.NxCarouselStack
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxScreenScaffold
 import com.nxredux.mobile.ui.nx.NxTapNeverOpens
-import com.nxredux.mobile.ui.nx.NxTileGrid
 import com.nxredux.mobile.ui.nx.nxTopBandFade
 import com.nxredux.mobile.ui.nx.LocalMinimalPage
 import com.nxredux.mobile.ui.nx.MINIMAL_MORPH_MS
@@ -180,12 +181,18 @@ fun GameListScreen(
             captionTitle = { entries.getOrNull(index.value())?.shown },
             captionBadge = { entries.getOrNull(index.value())?.game?.badge },
             onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint, onLongPress = onLongPress,
-            info = info, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = layoutKey,
+            info = info, onPageRows = onPageRows, layoutKey = layoutKey,
             emptyText = emptyText.takeIf { entries.isEmpty() }, artBox = artBox,
             onSearch = onSearch, onLayout = onLayout, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
             onPanel = onPanel, panelOn = panelLatest, panelOpen = panelOpen, minimalOpening = minimalOpening,
             tabRow = tabRow, onKidsLock = onKidsLock, titleFor = titleFor, panelDual = panelDual, headerInfo = headerInfo,
             captionLayoutInfo = captionLayoutInfo, placeOf = { placeLabel(index.value(), entries.size) },
+            homeGrid = { iconsRoom ->
+                GamesGridScreen(
+                    entries, { index.value() }, onSelect, onOpen, onLongPress, onGridLayout, headerInfo ?: info,
+                    { placeLabel(index.value(), entries.size) }, iconsRoom, layoutKey = layoutKey,
+                )
+            },
         )
     }
 }
@@ -228,7 +235,7 @@ internal fun gamesTabHintCandidates(offered: List<Hint>): List<Hint> =
  * selected game's info under it, the same icons (and, in a Kids play window, the main menu's lock), all following
  * Layouts → Page title as a console list's; and the main menu's bottom row ([MenuBottomRow], given the [hints]) where
  * a game list has its hint bar, its tabs always shown. The style's items are built only for the style shown,
- * once per [dataKey]: [gridTiles] (Grid, Carousel), [backdropGames] (Backdrop's games row), [listRows] (List; App draws the selected
+ * once per [dataKey]: [gridTiles] (Carousel), [homeGrid] (Grid), [backdropGames] (Backdrop's games row), [listRows] (List; App draws the selected
  * game's screenshot behind it) and [minimalRows] (Minimal: the names alone, on plain black).
  */
 @Composable
@@ -239,7 +246,7 @@ internal fun GameListFrame(
     captionBadge: () -> String? = { null },   // a pill after the caption's name: the selected game's badge
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, modifier: Modifier = Modifier,
     onHint: ((NxButton) -> Unit)? = null, onLongPress: ((Int) -> Unit)? = null,
-    info: () -> List<InfoLine> = { emptyList() }, onGridLayout: (Int) -> Unit = {},
+    info: () -> List<InfoLine> = { emptyList() },
     onPageRows: ((Int) -> Unit)? = null,
     layoutKey: Any? = null,
     orientation: MenuOrientation = MenuOrientation.HORIZONTAL,
@@ -259,6 +266,7 @@ internal fun GameListFrame(
     panelDual: Boolean = false,   // two screens: the panel's icon is the trophy ([gameListTitleIcons])
     headerInfo: (() -> List<InfoLine>)? = null,   // the header's line under the title; null: [info] as it is
     captionLayoutInfo: (() -> List<InfoLine>)? = null,   // a horizontal row's: the lines its card is placed by; null: [info]
+    homeGrid: (@Composable (iconsRoom: Dp) -> Unit)? = null,   // the Grid, Home's, short of the icons' [iconsRoom]
 ) {
     // Layouts → Page title and Button hints, in effect ([LocalLauncherChrome]): hidden, the title's room and the hint
     // bar's stay, empty ([gameListBody]). The Games tab's as a console list's.
@@ -304,13 +312,18 @@ internal fun GameListFrame(
     // The hint bar as the main menu's tab row, in its place: on the page inset both sides ([LocalNxHintBarStart]), as the
     // title and the names, and the tab row's height ([LocalNxHintBarHeight]), its hints where the tab words sit.
     val inset = nxPageInset()
+    val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = nxTextScale())
+    // The body's place and what fills the title's room ([gameListBody]): the settings change only the latter.
+    val place = gameListBody(style, frame, tabbed, chrome)
     CompositionLocalProvider(LocalCaptionTap provides captionTap, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT) {
         Box(modifier.fillMaxSize().onGloballyPositioned { pageBox[0] = it }) {
             // The main menu's top band behind the title, so the rows line up with the tabs' and the grey name reads over art.
             // Not over a Backdrop picture: its shade does this job, and the two would stack; nor over Minimal's names, which
             // stop at their band's edges, faded to nothing before the title. No title, no band, unless a List has
             // the page's icons over its empty title room: they keep the band, as the main menu's List does.
-            if (style != MenuStyle.BACKDROP && style != MenuStyle.MINIMAL && chrome.listTitle || style == MenuStyle.LIST && iconsUp) Box(Modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT + NX_TOP_BAND_REACH).then(fixed).nxTopBandFade(LocalNxColors.current.background))
+            // As the main menu's, under its icons' room; none over a Grid, Home's, which fades its own rows.
+            val bandRoom = MENU_ICONS_TOP + MENU_ICONS_ROW
+            if (place.title != GameListTitle.HOME_GRID && (style != MenuStyle.BACKDROP && style != MenuStyle.MINIMAL && chrome.listTitle || style == MenuStyle.LIST && iconsUp)) Box(Modifier.fillMaxWidth().height(bandRoom + NX_TOP_BAND_REACH).then(fixed).nxTopBandFade(LocalNxColors.current.background))
             Column(Modifier.fillMaxSize()) {
                 // Words and bars on the page inset in every layout, as Home's stats and tab words: the title, its facts line,
                 // the names, the hint bar. Backdrop: the title over the selected game's screenshot.
@@ -320,11 +333,8 @@ internal fun GameListFrame(
                     titleText[0] = it
                     if (minimalPage?.live?.value == true) morphPlace(it).let { (at, s) -> minimalPage.morph.title = MorphText(title, at, it.size.width.toFloat(), s, titleStyle) }
                 }.graphicsLayer { alpha = if (flown.value < 1f) 0f else 1f }
-                val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = nxTextScale())
-                // The body's place and what fills the title's room ([gameListBody]): the settings change only the latter.
-                val place = gameListBody(style, frame, tabbed, chrome)
-                // A List's rows: where every List's are ([titledListTop]), whatever the title and its header show.
-                val listTop = titledListTop(frame)
+                // A List's rows where Home's are, right under the icons' room, whatever the title and its header show.
+                val listTop = ListTop(place.top, 0f, 0f)
                 when (place.title) {
                     // The main menu's two-line header ([GameListHeader]), the page's icons at its right; with the line
                     // off (Extra info off, two screens), the title where and as it is with the line ([gameListTitleTop]).
@@ -341,16 +351,18 @@ internal fun GameListFrame(
                     }
                     GameListTitle.TITLE -> {
                         val titleStyle = menuTitleStyle()
+                        // The title on the icons' centre, lower than the room's; the body keeps its place.
+                        val drop = (HOME_ICONS_CENTRE - MENU_TAB_ROW_HEIGHT.value / 2).dp
                         Box(Modifier.fillMaxWidth().height(place.top.dp)) { WithTitle(titleOf) { title -> MenuTitleRow(
-                            title, modifier = fixed, overArt = style == MenuStyle.BACKDROP, textStart = textStart,
+                            title, modifier = fixed.offset(y = drop), overArt = style == MenuStyle.BACKDROP, textStart = textStart,
                             textModifier = titleModifier(title, titleStyle),
                             place = { TitlePlace(placeOf, titleStyle) { flown.value >= 1f } },
-                            trailing = { NxTopIcons(titleIcons.value) },
                         ) } }
                     }
                     // Page title off: the title's room stays, empty but for the page's icons where they show. A
                     // Backdrop's picture behind stays full-bleed.
                     GameListTitle.NONE -> Spacer(Modifier.height(place.top.dp))
+                    GameListTitle.HOME_GRID -> Unit
                 }
                 // A Grid, Carousel or Backdrop body in the scaffold's slot (a Grid's game info is in its header, a
                 // row's under its centre item), from the title down to the hint bar's row, kept with the hints hidden or
@@ -367,15 +379,10 @@ internal fun GameListFrame(
                     }
                 }
                 when (style) {
-                    MenuStyle.GRID -> {
-                        val tiles = remember(dataKey) { gridTiles() }
-                        slot { m ->
-                            NxTileGrid(
-                                tiles, selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
-                                onColumns = onGridLayout,
-                                modifier = m, layoutKey = layoutKey, games = true,   // on the gutter, in line with the title
-                            )
-                        }
+                    // Home's grid, short of the icons; a console's list keeps its hint bar's row under it.
+                    MenuStyle.GRID -> if (homeGrid != null) {
+                        val iconsRoom = MENU_TAB_ROW_HEIGHT * titleIcons.value.size - TOP_ICON_INSET
+                        if (tabbed) Box(Modifier.weight(1f)) { homeGrid(iconsRoom) } else slot { m -> Box(m) { homeGrid(iconsRoom) } }
                     }
                     // Carousel and Backdrop: the selected game's name and [info] in the caption at the centre item.
                     MenuStyle.CAROUSEL -> {
@@ -409,12 +416,9 @@ internal fun GameListFrame(
                         }
                     }
                     // Minimal: the names alone (no art, tags or info), in the band from the title's room to the hint bar's
-                    // row (kept with the hints hidden or touch only), or on the Games tab to its tab row. The selection anchors from the
-                    // title row's height, the header's extra room above it.
+                    // row (kept with the hints hidden or touch only), or on the Games tab to its tab row.
                     MenuStyle.MINIMAL -> {
                         val names = remember(dataKey) { minimalRows() }
-                        val extra = place.top - MENU_TAB_ROW_HEIGHT.value
-                        val anchorTop = if (extra > 0f) -extra else null
                         WithHints(barHints) { shownHints ->
                             MinimalScreen(
                                 names, selectedIndex, shownHints, onSelect, onOpen, onLongPress, onHint, minimalSelected,
@@ -422,7 +426,6 @@ internal fun GameListFrame(
                                 barRoom = place.barRoom?.dp,
                                 layoutKey = layoutKey, leaving = minimalOpening != null, tapOpens = LocalNxTapOpens.current,
                                 onPageRows = onPageRows,
-                                anchorTop = anchorTop,
                             )
                         }
                     }
@@ -463,12 +466,11 @@ internal fun GameListFrame(
                 // The Games tab: the main menu's bottom row where the hint bar would be, its tabs always shown.
                 if (tabRow != null) tabRow(hints)
             }
-            // Page title Off, the icons the title row would hold sit at the page's top right over the body
-            // (the title room above the list is [MENU_TAB_ROW_HEIGHT] tall), ending on the page inset like the title row's.
-            if (iconsUp) TitleIcons(
+            // Beside a title row or Home's grid, or with Page title Off, the page's icons at its top right over the body, where
+            // every main menu tab has them ([MENU_ICONS_TOP]), ending on the page inset; a header draws its own.
+            if (iconsUp || place.title == GameListTitle.TITLE || place.title == GameListTitle.HOME_GRID) TitleIcons(
                 titleIcons,
-                Modifier.align(Alignment.TopEnd).then(fixed).height(MENU_TAB_ROW_HEIGHT)
-                    .padding(end = inset.end - TOP_ICON_INSET),
+                Modifier.align(Alignment.TopEnd).then(fixed).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = inset.end - TOP_ICON_INSET),
             )
             emptyText?.let {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -527,21 +529,14 @@ private fun GameListHeader(
     titleIcons: State<List<TopIconAction>>, fixed: Modifier, start: Dp, end: Dp,
     titleModifier: (String, TextStyle) -> Modifier, landed: () -> Boolean,
 ) {
-    val k = frame.stripScale
-    val lh = homeStripLineH(frame)
-    val pitch = homeStripPitch(frame)
-    val block = gameListHeaderBlock(frame)
-    val height = gameListHeaderHeight(frame)
-    val size = (HOME_STRIP_TYPE.sp * k).sp
-    val titleStyle = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = (HOME_STRIP_TYPE.lineH * k).sp, color = LocalNxColors.current.listText)
+    val height = gamesTabHeaderHeight(frame)
     val icons = titleIcons.value
     val iconsRoom = MENU_TAB_ROW_HEIGHT * icons.size - TOP_ICON_INSET
-    val blockTop = (height - block) / 2
     Box(Modifier.fillMaxWidth().height(height.dp).then(fixed)) {
-        Column(Modifier.fillMaxWidth().padding(start = start, end = end + iconsRoom, top = blockTop.dp)) {
-            // The lines keep their places (an outgoing one fades where it was); only the title moves.
-            val shift = Modifier.offset { IntOffset(0, (gameListTitleTop(facts.value, line, height, block, lh) - blockTop).dp.roundToPx()) }
-            Box(shift.height(lh.dp), contentAlignment = Alignment.CenterStart) { WithTitle(titleOf) { title ->
+        GameHeaderLines(
+            frame, height, HOME_ICONS_CENTRE, facts, line, Modifier.fillMaxWidth().padding(start = start, end = end + iconsRoom),
+        ) { titleStyle ->
+            WithTitle(titleOf) { title ->
                 Row {
                     Text(
                         title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -549,10 +544,33 @@ private fun GameListHeader(
                     )
                     TitlePlace(placeOf, titleStyle, landed)
                 }
-            } }
-            GameListHeaderLine(facts, size, lh, pitch)
+            }
         }
-        NxTopIcons(icons, Modifier.align(Alignment.TopEnd).height(MENU_TAB_ROW_HEIGHT).padding(end = end - TOP_ICON_INSET))
+        NxTopIcons(icons, Modifier.align(Alignment.TopEnd).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = end - TOP_ICON_INSET))
+    }
+}
+
+/**
+ * A two-line header's lines in a header [height] tall ([GameListHeader]'s, and List and Minimal Home's): the [title]
+ * drawn in the style it is given (Home's strip type) over the selected game's [facts] ([HomeFactsLine]), the block
+ * centred on [centre] (none: the header's middle). The title moves alone ([gameListTitleTop]); the lines keep their places.
+ */
+@Composable
+internal fun GameHeaderLines(
+    frame: HomeFrame, height: Float, centre: Float?, facts: State<List<InfoLine>>, line: Boolean, modifier: Modifier,
+    title: @Composable (TextStyle) -> Unit,
+) {
+    val k = frame.stripScale
+    val lh = homeStripLineH(frame)
+    val block = gameListHeaderBlock(frame)
+    val size = (HOME_STRIP_TYPE.sp * k).sp
+    val titleStyle = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = (HOME_STRIP_TYPE.lineH * k).sp, color = LocalNxColors.current.listText)
+    val blockTop = gameListBlockTop(height, block, centre)
+    Column(modifier.padding(top = blockTop.dp)) {
+        // An outgoing line fades where it was.
+        val shift = Modifier.offset { IntOffset(0, (gameListTitleTop(facts.value, line, height, block, lh, centre = centre) - blockTop).dp.roundToPx()) }
+        Box(shift.height(lh.dp), contentAlignment = Alignment.CenterStart) { title(titleStyle) }
+        GameListHeaderLine(facts, size, lh, homeStripPitch(frame))
     }
 }
 
@@ -609,8 +627,11 @@ internal fun gameListTopStats(style: MenuStyle): Boolean =
         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> false
     }
 
-/** What fills a game list's title room ([GameListBody.title]): the two-line header, a title row, or nothing. */
-internal enum class GameListTitle { HEADER, TITLE, NONE }
+/**
+ * What fills a game list's title room ([GameListBody.title]): the two-line header, a title row, or nothing; or, a
+ * Grid, Home's top block over Home's unit grid ([HOME_GRID]), the grid drawing both.
+ */
+internal enum class GameListTitle { HEADER, TITLE, NONE, HOME_GRID }
 
 /**
  * A game list's body in its page. The rooms come from the frame and its [style] alone, so no setting moves them: [top]
@@ -624,16 +645,24 @@ internal data class GameListBody(
     val title: GameListTitle, val line: Boolean, val hintsHidden: Boolean,
 )
 
-/** [GameListBody] for a game list in [style] on frame [f], the Games tab's with [tabbed], under [chrome]. */
+/**
+ * [GameListBody] for a game list in [style] on frame [f], the Games tab's with [tabbed], under [chrome]. Every list's top
+ * is the Games tab's, on Home's icons' line: a console's list keeps only its hint bar.
+ */
 internal fun gameListBody(style: MenuStyle, f: HomeFrame, tabbed: Boolean, chrome: LauncherChrome): GameListBody {
     val header = gameListTopStats(style)
+    val homeGrid = style == MenuStyle.GRID
     return GameListBody(
-        top = if (header) gameListHeaderHeight(f) else MENU_TAB_ROW_HEIGHT.value,
+        top = when {
+            homeGrid -> 0f
+            header -> gamesTabHeaderHeight(f)
+            else -> MENU_TAB_ROW_HEIGHT.value
+        },
         keepBarRoom = !tabbed,
         // The bar's room as the shown bar takes it at its least ([LocalNxHintBarHeight]), with buttons or touch alone; the
         // List's the main menu's bottom row's room, so its rows land on the main menu Lists'.
         barRoom = when { tabbed -> null; style == MenuStyle.LIST -> MENU_BOTTOM_ROW_ROOM.value; else -> MENU_TAB_ROW_HEIGHT.value },
-        title = when { !chrome.listTitle -> GameListTitle.NONE; header -> GameListTitle.HEADER; else -> GameListTitle.TITLE },
+        title = when { homeGrid -> GameListTitle.HOME_GRID; !chrome.listTitle -> GameListTitle.NONE; header -> GameListTitle.HEADER; else -> GameListTitle.TITLE },
         line = chrome.listTitle && chrome.extraInfo,
         hintsHidden = tabbed || chrome.emptyBarRoom || chrome.noBar,
     )
@@ -647,18 +676,31 @@ internal fun gameListHeaderHeight(f: HomeFrame): Float =
     maxOf(MENU_TAB_ROW_HEIGHT.value, gameListHeaderBlock(f) + 2 * HOME_GRID_HEADER_PAD)
 
 /**
+ * The Games tab's header height on [f]: Home's icons' room ([MENU_ICONS_TOP] + [MENU_ICONS_ROW]), the lines centred on
+ * the icons' centre ([HOME_ICONS_CENTRE]) as Home's top block is; taller only for a block that would not fit.
+ */
+internal fun gamesTabHeaderHeight(f: HomeFrame): Float {
+    val block = gameListHeaderBlock(f)
+    return maxOf(MENU_ICONS_TOP.value + MENU_ICONS_ROW.value, gameListBlockTop(0f, block, HOME_ICONS_CENTRE) + block + HOME_GRID_HEADER_PAD)
+}
+
+/** The header's lines' top in a header [height] tall: centred on [centre] (none: the header's middle), never above its top. */
+internal fun gameListBlockTop(height: Float, block: Float, centre: Float?): Float =
+    if (centre != null) maxOf(0f, centre - block / 2) else (height - block) / 2
+
+/**
  * A game list header's one line under the title, of the selected game's [facts] (its stats and its details, both kinds
  * whatever Layouts → Game info says: [gameInfoApart]). A played game: its play time. Any other: the kind Game info
- * picks ([achievements]: the count with its next goal; else the genre with "<year> · <publisher>"), the other kind
- * where the picked one has nothing for the game (no set, signed out, no stored details), else the stand-in genre tag
- * ([NO_GENRE]), so a game's line is never empty and the title keeps its place.
+ * picks ([achievements]: the count with its next goal; else the genre with "<year> · <publisher>"), the details where
+ * the achievements have nothing for the game (no set, signed out), else the stand-in genre tag ([NO_GENRE]), so a
+ * game's line is never empty and the title keeps its place.
  */
 internal fun gameListHeaderLine(facts: List<InfoLine>, achievements: Boolean): List<InfoLine> {
     val time = facts.filter { it.kind == InfoKind.TIME }
     if (time.isNotEmpty()) return time
     val ra = facts.filter { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.NEXT }
     val details = facts.filter { it.kind == InfoKind.GENRE || it.kind == InfoKind.RELEASE }
-    return (if (achievements) ra.ifEmpty { details } else details.ifEmpty { ra }).ifEmpty { listOf(InfoLine(InfoKind.GENRE, NO_GENRE)) }
+    return (if (achievements) ra.ifEmpty { details } else details).ifEmpty { listOf(InfoLine(InfoKind.GENRE, NO_GENRE)) }
 }
 
 /**
@@ -675,9 +717,12 @@ internal fun gameListHeaderFor(gameInfo: Map<String, GameInfo>, now: Long, game:
  * the icons' row ([iconsH], the header's top), never higher than the block's top (a huge font). The line turned off by
  * a setting (Extra info off, two screens) keeps the block's place, so the setting never moves the title.
  */
-internal fun gameListTitleTop(facts: List<InfoLine>, line: Boolean, height: Float, block: Float, lineH: Float, iconsH: Float = MENU_TAB_ROW_HEIGHT.value): Float {
-    val normal = (height - block) / 2
-    return if (!line || facts.isNotEmpty()) normal else maxOf((iconsH - lineH) / 2, normal)
+internal fun gameListTitleTop(
+    facts: List<InfoLine>, line: Boolean, height: Float, block: Float, lineH: Float, iconsH: Float = MENU_TAB_ROW_HEIGHT.value,
+    centre: Float? = null,   // the Games tab: the block, or the title alone, centred on the icons' centre
+): Float {
+    val normal = gameListBlockTop(height, block, centre)
+    return if (!line || facts.isNotEmpty()) normal else maxOf((centre ?: (iconsH / 2)) - lineH / 2, normal)
 }
 
 /** A game list's chrome on two screens ([dual]): Extra info off, since the top screen shows the selected game's stats. */

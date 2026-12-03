@@ -168,6 +168,12 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var consoleArt: ConsoleArt
         get() = ConsoleArt.fromStored(prefs.getString(KEY_CONSOLE_ART, null))
         set(value) = prefs.edit { putString(KEY_CONSOLE_ART, value.name) }
+    override var unselectedArt: UnselectedArt
+        get() = UnselectedArt.fromStored(prefs.getString(KEY_UNSELECTED_ART, null))
+        set(value) = prefs.edit { putString(KEY_UNSELECTED_ART, value.name) }
+    override var appIconStyle: AppIconStyle
+        get() = AppIconStyle.fromStored(prefs.getString(KEY_APP_ICON_STYLE, null))
+        set(value) = prefs.edit { putString(KEY_APP_ICON_STYLE, value.name) }
     override var gameListArt: GameListArt
         get() = GameListArt.fromStored(prefs.getString(KEY_GAME_LIST_ART, null))
         set(value) = prefs.edit { putString(KEY_GAME_LIST_ART, value.name) }
@@ -396,6 +402,8 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_SHOW_MOST_PLAYED_SHELF = "show_most_played_shelf"
         private const val KEY_SHOW_NETPLAY_HINT = "show_netplay_hint"
         private const val KEY_CONSOLE_ART = "console_art"
+        private const val KEY_UNSELECTED_ART = "unselected_art"
+        private const val KEY_APP_ICON_STYLE = "app_icon_style"
         private const val KEY_GAME_LIST_ART = "game_list_art"
         private const val KEY_BACKDROP_ART = "backdrop_art"
         private const val KEY_SWITCHER_LAYOUT = "switcher_layout"

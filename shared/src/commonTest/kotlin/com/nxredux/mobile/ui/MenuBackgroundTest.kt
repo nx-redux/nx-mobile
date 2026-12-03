@@ -32,28 +32,10 @@ class MenuBackgroundTest {
         }
     }
 
-    // List Home: the selected game, drawn as a game list's List shows it; a pinned tool, plain.
-    @Test fun list_home_shows_the_game_picture_and_nothing_for_a_tool() {
-        assertEquals(MenuBackground.Game(Listed(md, game)), menuBackground(MenuStyle.LIST, MenuCategory.HOME, MainRow.Pin(Listed(md, game)), portrait = false))
-        assertEquals(MenuBackground.Plain, menuBackground(MenuStyle.LIST, MenuCategory.HOME, tool, portrait = false))
-        assertEquals(MenuBackground.Plain, menuBackground(MenuStyle.GRID, MenuCategory.HOME, MainRow.Pin(Listed(md, game)), portrait = false))
-        assertEquals(MenuBackground.Plain, menuBackground(MenuStyle.CAROUSEL, MenuCategory.HOME, MainRow.Pin(Listed(md, game)), portrait = false))
-    }
-
-    @Test fun list_home_pictures_are_the_selected_games() {
-        val e = Listed(md, game)
-        assertEquals(MenuBackground.Game(cont.entry, cont.resume.previewPath), menuBackground(MenuStyle.LIST, MenuCategory.HOME, cont))
-        assertEquals(MenuBackground.Game(e), menuBackground(MenuStyle.LIST, MenuCategory.HOME, MainRow.Pin(e), portrait = true))
-        assertEquals(MenuBackground.Game(e), menuBackground(MenuStyle.LIST, MenuCategory.HOME, MainRow.Shelf(e, HomeShelf.NEW)))
-        // A game saved and quit: its hidden save state's frame, Continue's over its resume slot's.
-        assertEquals(MenuBackground.Game(e, "auto.png"), menuBackground(MenuStyle.LIST, MenuCategory.HOME, MainRow.Pin(e, "auto.png")))
-        assertEquals(MenuBackground.Game(e, "auto.png"), menuBackground(MenuStyle.LIST, MenuCategory.HOME, MainRow.Shelf(e, HomeShelf.MOST_PLAYED, null, "auto.png")))
-        assertEquals(MenuBackground.Game(cont.entry, "auto.png"), menuBackground(MenuStyle.LIST, MenuCategory.HOME, MainRow.Continue(cont.entry, cont.resume, "auto.png")))
-        assertEquals(MenuBackground.Plain, menuBackground(MenuStyle.LIST, MenuCategory.HOME, tool))   // a pinned tool: no icon behind
-        // The Home background is not the consoles' controller art: Layouts → Consoles background off keeps it.
-        assertIs<MenuBackground.Game>(menuBackground(MenuStyle.LIST, MenuCategory.HOME, cont, consoleArt = ConsoleArt.NONE))
-        assertEquals(MenuBackground.Plain, menuBackground(MenuStyle.LIST, MenuCategory.HOME, MainRow.PickAGame))
-        assertEquals(MenuBackground.Plain, menuBackground(MenuStyle.LIST, MenuCategory.HOME, null))
+    // List Home draws the selected game's picture itself, on the right ([HomeListScreen]): its background is plain too.
+    @Test fun list_home_background_is_plain() {
+        for (row in listOf(cont, MainRow.Pin(Listed(md, game)), MainRow.Shelf(Listed(md, game), HomeShelf.NEW), tool, MainRow.PickAGame))
+            assertEquals(MenuBackground.Plain, menuBackground(MenuStyle.LIST, MenuCategory.HOME, row), "$row")
     }
 
     @Test fun aListConsoleWithHardwareShowsItsPad() {

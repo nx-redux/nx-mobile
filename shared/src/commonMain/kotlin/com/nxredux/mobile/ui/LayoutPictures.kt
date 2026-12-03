@@ -36,7 +36,6 @@ import com.nxredux.mobile.shared.res.onboarding_chrome_title_hints
 import com.nxredux.mobile.shared.res.onboarding_switcher_full
 import com.nxredux.mobile.shared.res.onboarding_switcher_list
 import com.nxredux.mobile.shared.res.onboarding_tab_collections_carousel
-import com.nxredux.mobile.shared.res.onboarding_tab_collections_carousel_vertical
 import com.nxredux.mobile.shared.res.onboarding_tab_collections_grid
 import com.nxredux.mobile.shared.res.onboarding_tab_collections_list
 import com.nxredux.mobile.shared.res.onboarding_games_backdrop
@@ -70,7 +69,6 @@ import com.nxredux.mobile.shared.res.onboarding_tab_home_list_nostats
 import com.nxredux.mobile.shared.res.onboarding_tab_home_grid
 import com.nxredux.mobile.shared.res.onboarding_tab_home_list
 import com.nxredux.mobile.shared.res.onboarding_tab_tools_carousel
-import com.nxredux.mobile.shared.res.onboarding_tab_tools_carousel_vertical
 import com.nxredux.mobile.shared.res.onboarding_tab_tools_grid
 import com.nxredux.mobile.shared.res.onboarding_tab_tools_list
 import com.nxredux.mobile.ui.nx.Hint
@@ -124,7 +122,7 @@ private val PICTURE_INNER_CORNER = 6.dp
 
 /**
  * How tab [category] looks in [style] (List, Grid, Carousel or Minimal; the tabs have no Backdrop); Home with its stats strip or not
- * ([stats]); a Carousel stood on end ([vertical]; Home's Carousel has no orientation). A List or Carousel Consoles tab
+ * ([stats]); a Carousel stood on end ([vertical]; only Consoles' turns). A List or Carousel Consoles tab
  * as Layouts → Consoles background ([art]) draws it: its controllers, a console's bg.png, or neither.
  */
 internal fun tabPicture(
@@ -136,9 +134,8 @@ internal fun tabPicture(
             art, Res.drawable.onboarding_tab_consoles_carousel_vertical, Res.drawable.onboarding_tab_consoles_carousel_vertical_background,
             Res.drawable.onboarding_tab_consoles_carousel_vertical_none,
         )
-        MenuCategory.COLLECTIONS -> Res.drawable.onboarding_tab_collections_carousel_vertical
-        MenuCategory.TOOLS, MenuCategory.APPS -> Res.drawable.onboarding_tab_tools_carousel_vertical
-        MenuCategory.HOME -> horizontalTabPicture(category, style, stats, art)
+        // Only Consoles' Carousel stands on end ([com.nxredux.mobile.settings.MenuStyles.tabTurns]).
+        MenuCategory.HOME, MenuCategory.COLLECTIONS, MenuCategory.TOOLS, MenuCategory.APPS -> horizontalTabPicture(category, style, stats, art)
     }
 
 /** A Minimal tab: its names alone (no art, so no orientation or Consoles background); Home with its stats strip or not. */

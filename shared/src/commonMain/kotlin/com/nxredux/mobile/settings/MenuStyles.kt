@@ -52,9 +52,12 @@ object MenuStyles {
     /** As stored; a line naming a style a tab doesn't offer (not one of [MAIN_MENU_STYLES]) reads as none stored. */
     fun decode(text: String?): Map<MenuCategory, MenuStyle> = decodeLines(text, MAIN_MENU_STYLES)
 
-    /** [category]'s orientation: [DEFAULT_ORIENTATION] when it has none stored. */
+    /** Whether [category]'s Carousel can stand on end: Consoles alone (Home, Collections and Tools run across). */
+    fun tabTurns(category: MenuCategory): Boolean = category == MenuCategory.CONSOLES
+
+    /** [category]'s orientation: [DEFAULT_ORIENTATION] when it has none stored; across on a tab that never turns ([tabTurns]). */
     fun orientationOf(orientations: Map<MenuCategory, MenuOrientation>, category: MenuCategory): MenuOrientation =
-        orientations[category] ?: DEFAULT_ORIENTATION
+        if (tabTurns(category)) orientations[category] ?: DEFAULT_ORIENTATION else MenuOrientation.HORIZONTAL
 
     /** Whether [style] has an orientation (the Layouts page's Orientation row under it): Carousel and Backdrop. */
     fun hasOrientation(style: MenuStyle): Boolean = style == MenuStyle.CAROUSEL || style == MenuStyle.BACKDROP

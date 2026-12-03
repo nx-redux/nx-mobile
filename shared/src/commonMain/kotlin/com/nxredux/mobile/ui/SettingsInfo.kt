@@ -14,7 +14,8 @@ internal fun quiet(text: String, detail: String = "") = SettingText("", detail.i
  * hides them, and a reset leaves them alone). The reset row carries it as its note.
  */
 internal fun appearanceResetScope(padShown: Boolean): String =
-    if (padShown) "Pad theme, Pad buttons, Accent, Secondary accent, Text size and Button layout" else "Accent, Secondary accent and Text size"
+    if (padShown) "Pad theme, Pad buttons, Accent, Secondary accent, Text size, Unselected art and Button layout"
+    else "Accent, Secondary accent, Text size and Unselected art"
 
 /** Reset to defaults' line on each page that has one, and the fuller text behind its info icon. */
 private fun resetText(section: SettingsSection?, scope: String?): SettingText = when (section) {
@@ -125,6 +126,17 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "tab names and the hint bar. Small is three quarters of Large, with more rows per screen. The text also " +
             "follows Android's own font size setting.",
     )
+    SettingsKind.UNSELECTED_ART -> quiet(
+        "How the games you are not on look",
+        "How Home's Grid and Carousel, and every game list's Grid, draw the game pictures that are not selected. Row " +
+            "focus: the row you are on in colour, the others in grey. Full colour: every picture in colour. Greyscale: " +
+            "every picture but the selected one in grey. Tools, stats and text always stay in colour.",
+    )
+    SettingsKind.APP_ICONS -> quiet(
+        "How Android apps' icons look in Tools",
+        "How the Android apps you added to Tools look in the Tools tab's Grid, and every app in Tools → Apps. Minimal: " +
+            "their white outline, as the other tools. Original: their own colours, the selected one ringed in the accent.",
+    )
     SettingsKind.RESET_DEFAULTS -> resetText(section, row.note)
     // Layouts' group rows: no text on the row (their pages' rows say what each group holds).
     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
@@ -158,8 +170,8 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     }
     SettingsKind.HOME_STATS -> SettingText(
         "This month and Most played",
-        "Hide removes Home's stats strip (This month, Most played) in every Home layout; its room stays empty, so " +
-            "Home does not move. Page title on Hide hides it too. The cards keep their play time and achievements: Extra info hides those.",
+        "Hide removes the This month and Most played cards from Home's grid and carousel, and their chips from the dock " +
+            "on a tablet; the games move up into their places. Game cards keep their play time and achievements: Extra info hides those.",
     )
     SettingsKind.MENU_ORIENTATION -> quiet("A Carousel scrolls across, or up and down")
     SettingsKind.CONTROLLER_ART -> quiet(

@@ -9,8 +9,10 @@ import com.nxredux.mobile.ui.nx.CaptionPart
 import com.nxredux.mobile.ui.nx.homeCaptionParts
 import com.nxredux.mobile.ui.nx.homeListAnchorUniform
 import com.nxredux.mobile.ui.nx.homeListRows
+import com.nxredux.mobile.ui.nx.homeMinimalRows
 import com.nxredux.mobile.ui.nx.homeListScrollUniform
 import com.nxredux.mobile.ui.nx.homeListViewport
+import com.nxredux.mobile.ui.nx.homeListTopPx
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -67,24 +69,42 @@ class HomeListRowsTest {
         assertEquals(2 to 5, homeListAnchorUniform(4, 10, 25))
     }
 
-    // The facts line reads as the stats: values apart from their labels, the trophy before the count.
+    // Every List's rows on one set of lines: a list that fits ends where a longer one's whole rows end (the band's whole
+    // rows, not its very bottom), so a short tab's rows line up with a scrolling tab's. A longer list starts at the top.
+    @Test fun aListThatFitsEndsOnTheWholeRowsLine() {
+        assertEquals(10 + 6 * 8 - 3 * 8, homeListTopPx(start = 10, band = 52, total = 3 * 8, pitch = 8))   // 3 rows: their bottom on 6 rows' line
+        assertEquals(10, homeListTopPx(start = 10, band = 52, total = 200, pitch = 8))                       // scrolls: from the top
+        assertEquals(10, homeListTopPx(start = 10, band = 48, total = 48, pitch = 8))                        // exactly full
+    }
+
+    // The facts line reads as the stats: values apart from their labels, the trophy before the count, the clock before
+    // the play time.
     @Test fun the_facts_split_values_from_labels() {
         val parts = homeCaptionParts(listOf(
-            InfoLine(InfoKind.ACHIEVEMENTS, "0 of 92"), InfoLine(InfoKind.NEXT, "Next: Class Dismissed!"), InfoLine(InfoKind.TIME, "Today, 1h 17m total"),
+            InfoLine(InfoKind.ACHIEVEMENTS, "0 of 92"), InfoLine(InfoKind.NEXT, "Next: Class Dismissed!"), InfoLine(InfoKind.TIME, "1h 17m"),
         ))
         assertEquals(listOf(
             CaptionPart("", false, trophy = true), CaptionPart("0 of 92", true), CaptionPart(" · ", false),
             CaptionPart("Next: ", false), CaptionPart("Class Dismissed!", true), CaptionPart(" · ", false),
-            CaptionPart("Today, ", false), CaptionPart("1h 17m", true), CaptionPart(" total", false),
+            CaptionPart("", false, clock = true), CaptionPart("1h 17m", true),
         ), parts)
+        assertEquals(listOf(CaptionPart("", false, clock = true), CaptionPart("2m 5s", true)), homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "2m 5s"))))
+        // The play time then when it was played: the dot between them in the label grey.
         assertEquals(
-            listOf(CaptionPart("2m 5s", true), CaptionPart(" total", false)),
-            homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "2m 5s total"))),
+            listOf(CaptionPart("", false, clock = true), CaptionPart("2m 5s", true), CaptionPart(" · ", false), CaptionPart("Yesterday", true)),
+            homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "2m 5s · Yesterday"))),
         )
-        assertEquals(listOf(CaptionPart("3 days ago", false)), homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "3 days ago"))))
-        assertEquals(
-            listOf(CaptionPart("3 days ago, ", false), CaptionPart("1h 17m", true), CaptionPart(" total", false)),
-            homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "3 days ago, 1h 17m total"))),   // the when-label holds spaces
-        )
+    }
+
+    // Minimal Home: only Continue keeps its tag; every other name stands alone.
+    @Test fun minimal_names_tag_only_continue() {
+        val rows = homeMinimalRows(listOf(cont, MainRow.Pin(a), MainRow.Shelf(c, HomeShelf.NEW), MainRow.Shelf(a, HomeShelf.MOST_PLAYED, "2h")))
+        assertEquals(listOf("Continue", null, null, null), rows.map { it.tag })
+    }
+
+    // List Home's tags say why a game is there, never its play time: Most played's shelf games stand alone.
+    @Test fun play_time_tag_dropped() {
+        val rows = homeListRows(listOf(MainRow.Shelf(a, HomeShelf.MOST_PLAYED, "2h"), MainRow.Shelf(c, HomeShelf.NEW, "5m"), MainRow.Shelf(a, HomeShelf.NOT_STARTED)))
+        assertEquals(listOf(null, "New", "Not started"), rows.map { it.tag })
     }
 }

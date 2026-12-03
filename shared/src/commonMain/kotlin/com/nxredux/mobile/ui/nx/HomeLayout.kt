@@ -2,75 +2,21 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.nxredux.mobile.ui.InfoKind
-import com.nxredux.mobile.ui.InfoLine
-import com.nxredux.mobile.ui.HOME_SHELF_MAX
-import com.nxredux.mobile.ui.homeShelfMax
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-/** Home's screen shape ([homeArrangement]): [WIDE] a very wide menu area ([homeBoardWide]), [SPLIT] every other. */
-enum class HomeArrangement { SPLIT, WIDE }
-
 /** Home's discovery shelves, in page order, with their labels. */
 enum class HomeShelf(val label: String) { NEW("New"), NOT_STARTED("Not started"), PICK_UP("Pick up again"), MOST_PLAYED("Most played") }
-
-/** A rectangle on Home's page, in dp from the body's top left. */
-data class HomeRect(val x: Float, val y: Float, val w: Float, val h: Float)
 
 /** Above the top section and below the Pinned row: the mockup's 52 dp page padding less the 44 dp bar it sits under. */
 internal const val HOME_PAGE_MARGIN = 8f
 private const val RING_ROOM = NX_TILE_RING   // clear above and below the tiles, for the selected game's ring
-private const val LAND_ROW_SHARE = 0.4f   // landscape: a pin row takes 40% of the top section + first row, between 4:3 and square
-/**
- * The shortest a halves screen's top section gets (below it the page scrolls instead): the mockup's 145 dp on the
- * portrait type and 165 on the landscape type.
- */
-private fun homeMinTop(portrait: Boolean): Float = if (portrait) 145f else 165f
-
-/**
- * Narrower than this, a tall halves screen is a phone: its tools go in a row under Continue ([HomeToolMode.UNDER]).
- * The portrait type is always [HomeToolMode.COLUMN] (its tools in rows under Continue all the same).
- */
-private const val HOME_PHONE_MAX_W = 600f
-
-/** The narrowest a grid column gets: under it the grid drops a column. */
-private const val HOME_MIN_TILE_W = 90f
-
-/** A halves screen's top section is at most its half width / this tall: the Fold cover's shape (215.5 × 184.19 at most). */
-private const val HOME_HALF_SHAPE = 1.17f
-
-/**
- * Everything on the first screen but the top section and the first row: the two margins, the gap under the top (which
- * holds the row's ring room above it) and the ring room under the row. 31 dp in portrait, 33 otherwise.
- */
-private fun pageFixed(gap: Float): Float = 2 * HOME_PAGE_MARGIN + gap + RING_ROOM
-
-/** The tab row and the hint bar Home's body sits between (44 dp each): the menu area is the body + 88. */
-private const val HOME_BARS = 88f
-
-/**
- * Wide: the menu area (the app area inside the safe insets) is at least this many times as wide as tall. That takes in
- * every 20:9 phone in landscape (about 2.2–2.3; the mockup's 960 × 432 is 2.22) and the Flip (2.44); 16:9 (about 1.9)
- * and the unfolded Fold (1.33) stay split.
- */
-private const val WIDE_RATIO = 2.15f
-
 /** Home's tiles' start, dp from the body's left: the page inset on that side ([HomeFrame.insetStart]). */
 internal fun homeInsetStart(f: HomeFrame): Float = f.insetStart ?: pageInset(f.portrait)
 
 /** Home's tiles' end, dp from the body's right ([HomeFrame.insetEnd]). */
 internal fun homeInsetEnd(f: HomeFrame): Float = f.insetEnd ?: pageInset(f.portrait)
-
-/**
- * Home's face, which shapes its top section ([homeBoard]).
- * [COLUMN]: the portrait type; a tall landscape-type body at least [HOME_PHONE_MAX_W] wide.
- * [SPS3]: a landscape split. [UNDER]: a tall landscape-type window narrower than [HOME_PHONE_MAX_W].
- * [LARGE]: the large face, such as the unfolded Fold ([homeBoardLarge]).
- * [WIDE]: the wide face, such as the Flip and 20:9 phones in landscape ([homeBoardWide]).
- */
-enum class HomeToolMode { COLUMN, SPS3, UNDER, LARGE, WIDE }
 
 /**
  * Home's body as last laid out: [w] × [h] dp between the bars, the [portrait] type, and the menu area's [menuRatio].
@@ -79,17 +25,15 @@ enum class HomeToolMode { COLUMN, SPS3, UNDER, LARGE, WIDE }
  * [stripScale]: Appearance → Text size's scale of the strip's text ([nxTextScale]): its ink (and so its centring)
  * follows it; its line boxes, and so the top section, do not.
  * [titleHidden]: no tab row at the body's top (the main menu's tabs are at the bottom), so its [MENU_TAB_ROW_HEIGHT] is
- * in [h], at the top: the strip's header takes it and the top section gains it; the face is still read as with a tab
- * row there ([homeShownH]).
- * [statsHidden]: the stats strip is drawn elsewhere (in a header over this body, [homeStatsHeader]), so its room goes
- * to the top section ([homeStatsRoom]). Home stats never sets it: off, the strip's room stays, empty. It is in the
- * frame so AppState's board and HomeScreen's agree.
+ * in [h], at the top: the stats header takes it.
+ * [statsHidden]: the stats strip is drawn elsewhere (in a header over this body, [homeStatsHeader]).
  * [insetStart] / [insetEnd]: the page's side insets, dp ([nxPageInset], the camera cutout counted); null: [pageInset].
+ * [inSkin]: the menu is drawn on a pad skin's glass ([LocalInSkin]): never the TV face ([homeUnits]).
  */
 data class HomeFrame(
     val w: Float, val h: Float, val portrait: Boolean, val menuRatio: Float? = null, val textScale: Float = 1f,
     val titleHidden: Boolean = false, val statsHidden: Boolean = false, val stripScale: Float = 1f,
-    val insetStart: Float? = null, val insetEnd: Float? = null,
+    val insetStart: Float? = null, val insetEnd: Float? = null, val inSkin: Boolean = false,
 )
 
 /** The top tab row's room Home's body takes with none there ([HomeFrame.titleHidden]). */
@@ -103,62 +47,28 @@ private val HOME_TITLE_ROOM = MENU_TAB_ROW_HEIGHT.value
  */
 internal data class HomeStatsHeader(val height: Float, val lines: Int, val stripTop: Float, val body: HomeFrame)
 
-/** [HomeStatsHeader] for Home's frame [f] and the strip's [stripLines] (0: none); null with a tab row at the top. */
-internal fun homeStatsHeader(f: HomeFrame, stripLines: Int): HomeStatsHeader? {
+/**
+ * [HomeStatsHeader] for Home's frame [f] and the strip's [stripLines] (0: none), at least [minHeight] tall; null with a
+ * tab row at the top.
+ */
+internal fun homeStatsHeader(f: HomeFrame, stripLines: Int, minHeight: Float = MENU_TAB_ROW_HEIGHT.value): HomeStatsHeader? {
     if (!f.titleHidden) return null
     val lines = homeStripLinesShown(f, stripLines)
     val block = if (lines == 0) 0f else (lines - 1) * homeStripPitch(f) + homeStripLineH(f)
-    val height = max(MENU_TAB_ROW_HEIGHT.value, block + 2 * HOME_GRID_HEADER_PAD)
+    val height = max(minHeight, block + 2 * HOME_GRID_HEADER_PAD)
     return HomeStatsHeader(height, lines, (height - block) / 2, f.copy(h = f.h - height, titleHidden = false, statsHidden = true))
 }
 
 /** The least room above and below the header's strip. */
 internal const val HOME_GRID_HEADER_PAD = 4f
 
-/** [f]'s body height as it would be with a tab row at the top: what decides the face. */
-internal fun homeShownH(f: HomeFrame): Float = f.h - homeTitleRoom(f)
-
-/**
- * The room the stats strip's [stripLines] take above the top section, which the top section takes while the strip is
- * drawn elsewhere ([HomeFrame.statsHidden]): 40 dp for two lines at a text scale of 1, 20 for one; 0 with it here.
- */
-internal fun homeStatsRoom(f: HomeFrame, stripLines: Int): Float =
-    if (f.statsHidden) homeTopY(f, stripLines) - homeTopY(f, 0) else 0f
-
 /** The strip lines laid out on [f]: none while the strip is drawn elsewhere ([HomeFrame.statsHidden]). */
 internal fun homeStripLinesShown(f: HomeFrame, stripLines: Int): Int = if (f.statsHidden) 0 else stripLines
-
-/** What no tab row at the top adds to a top section ([HOME_TITLE_ROOM]): a taller Continue, and room for another tool row where one fits. */
-private fun homeTitleRoom(f: HomeFrame): Float = if (f.titleHidden) HOME_TITLE_ROOM else 0f
-
-/** A top section tile's kind. [GAME]: a pinned game in the top section ([HomeBoard.inlineGames], every landscape face). */
-enum class HomeTopKind { CONTINUE, GAME }
-
-/** One focusable tile of the top section, in page coordinates. */
-data class HomeTopTile(val kind: HomeTopKind, val rect: HomeRect)
-
-/**
- * Every rectangle on Home's page ([homeBoard]). [top] is in focus order: Continue and the inline games.
- * [toolTiles]: the pinned tools' tiles, placed in their own band after the row pinned games and before the shelves,
- * [perRow] a row at [pinW] × [pinH] ([toolW] × [toolH]: 0 × 0 with no tools).
- * [inlineGames]: the pinned games drawn in the top section rather than the rows (up to 2, on every landscape face
- * but UNDER). [shelfCols]: each shelf's tiles a row, matching [shelfSizes] (the pins' [perRow]: 4 on the large face).
- * The shelves have no headers: their games wear their reason on the tile.
- */
-data class HomeBoard(
-    val mode: HomeToolMode, val stripLines: Int, val topY: Float, val topH: Float,
-    val top: List<HomeTopTile>,
-    val gutter: Float, val gap: Float, val perRow: Int, val pinW: Float, val pinH: Float,
-    val tilesY: Float, val rowGames: Int, val pageH: Float, val toolW: Float, val toolH: Float,
-    val shelfTiles: List<HomeRect> = emptyList(), val shelfSizes: List<Int> = emptyList(),
-    val inlineGames: Int = 0, val shelfCols: List<Int> = emptyList(),
-    val toolTiles: List<HomeRect> = emptyList(),
-)
 
 private const val HOME_STRIP_TOP = 2f        // the strip's room over its lines in topY
 private const val HOME_STRIP_LINE_GAP = 2f
 
-/** The stats strip's type: [sp] text on [lineH] dp line boxes. The composable and [homeBoard] both read it. */
+/** The stats strip's type: [sp] text on [lineH] dp line boxes. The composable and [homeStatsHeader] both read it. */
 internal class HomeStripType(val sp: Float, val lineH: Float)
 
 /** The strip's type at a text scale of 1: 14 sp on 18 dp lines, on both types. */
@@ -173,27 +83,6 @@ internal fun homeStripLineH(f: HomeFrame): Float = HOME_STRIP_TYPE.lineH * max(1
 /** The top section's top on [f] with the strip's [stripLines]: under the strip's lines and the margin, else the margin alone. */
 private fun homeTopY(f: HomeFrame, stripLines: Int): Float =
     if (stripLines > 0) HOME_STRIP_TOP + stripLines * homeStripLineH(f) + (stripLines - 1) * HOME_STRIP_LINE_GAP + HOME_PAGE_MARGIN else HOME_PAGE_MARGIN
-
-/** The Fold cover's body (the portrait type, the strip on two lines): the reference for [homePortraitTopCap]. */
-private val HOME_FOLD_COVER = HomeFrame(475f, 291f, true)
-
-/**
- * The portrait type's top section is at most this tall: the Fold cover's whole body under its two strip lines at a text
- * scale of 1 (291 − 48 − 8 = 235 dp). A shorter body takes all of it; a taller one (the Flip's inner display) stops here
- * and its pin rows follow.
- */
-private fun homePortraitTopCap(): Float = HOME_FOLD_COVER.h - homeTopY(HOME_FOLD_COVER, 2) - HOME_PAGE_MARGIN
-
-/** [f]'s cap: [homePortraitTopCap], plus the top tab row's room with none there (279 dp). */
-private fun homePortraitTopCap(f: HomeFrame): Float = homePortraitTopCap() + homeTitleRoom(f)
-
-/**
- * The portrait top section in a [body] that tall: the body up to [cap]; past it, the pin rows follow, unless what is
- * left under the cap is less than half a pin row ([pinH]), which would only show a sliver of one: the top section takes
- * it all then.
- */
-internal fun homePortraitTop(body: Float, cap: Float, pinH: Float): Float =
-    if (body - cap < pinH / 2) body else cap
 
 /**
  * The bundled MiSans Latin SemiBold's visible text, per em: the cap-top (digits 769/1000, capitals 755) above the
@@ -215,316 +104,13 @@ private fun homeStripInkH(f: HomeFrame): Float = (HOME_FONT_CAP + HOME_FONT_DESC
 /**
  * From one strip line box's top to the next's, dp: the ink plus the room between the lines. The free room round two
  * lines with no tab row at the top (from the body's top to Continue's ring) is shared 2 : 1 : 2 above, between and below
- * ([HOME_STRIP_ROUND_TO_BETWEEN]). The boxes may overlap; they draw no background. [HomeBoard.topY] still reserves
- * [HOME_STRIP_LINE_GAP] between the boxes, so the top section does not move; what the tighter lines save goes round the block.
+ * ([HOME_STRIP_ROUND_TO_BETWEEN]). The boxes may overlap; they draw no background. [homeTopY] still reserves
+ * [HOME_STRIP_LINE_GAP] between the boxes; what the tighter lines save goes round the block.
  */
 internal fun homeStripPitch(f: HomeFrame): Float {
     val ink = homeStripInkH(f)
     val free = homeTopY(f, 2) - NX_TILE_RING - 2 * ink
     return ink + free / (2 * HOME_STRIP_ROUND_TO_BETWEEN + 1)
-}
-
-internal fun homeIsWide(f: HomeFrame): Boolean = homeArrangement(f.w, homeShownH(f), f.menuRatio) == HomeArrangement.WIDE
-
-/** A landscape body at least this wide (and not WIDE) is the large face ([homeIsLarge]): the unfolded Fold's 933. */
-private const val HOME_LARGE_MIN_W = 840f
-/** The large face's pin columns (every pinned game one tile) and shelf columns. */
-private const val HOME_LARGE_PIN_COLS = 4
-internal const val HOME_SHELF_COLS = 4   // a board's shelf columns when it names none
-/** The large face's body is at least this tall too: an 846 × 324 21:9 landscape is wide enough, but too short. */
-private const val HOME_LARGE_MIN_H = 480f
-
-/** The large face: landscape, not WIDE, not a tall window, the body [HOME_LARGE_MIN_W] wide or more and [HOME_LARGE_MIN_H] tall or more. */
-internal fun homeIsLarge(f: HomeFrame): Boolean =
-    homeShownH(f).let { h -> !f.portrait && h <= f.w && !homeIsWide(f) && f.w >= HOME_LARGE_MIN_W && h >= HOME_LARGE_MIN_H }
-
-/**
- * The most games a Grid Home shelf shows on a board [perRow] games a row: 4 in [portrait] (two rows of 2); in landscape
- * the most whole rows within 4 (a row of 4 or more: 4; two rows of 2: 4, a 4:3 handheld's; one row of 3: 3), so a
- * shelf never leaves its last row half empty.
- */
-internal fun homeShelfCap(portrait: Boolean, perRow: Int): Int =
-    if (portrait || perRow >= HOME_SHELF_MAX) HOME_SHELF_MAX else HOME_SHELF_MAX - HOME_SHELF_MAX % perRow.coerceAtLeast(1)
-
-/**
- * Home's page for [f] with the strip's [stripLines], [tools] pinned tools and [games] pinned games (Continue's own game
- * left out), then the [shelves] under the pins ([homeBands]). The large and wide faces are [homeBoardLarge] and
- * [homeBoardWide]; this lays out the split faces. In landscape (SPS3, a halves COLUMN) the first 1–2 pinned games sit
- * inline beside Continue ([homeInlineColumn]), as on the wide and large faces, the rest are row games; in portrait and
- * on UNDER every pinned game is a row game.
- *
- * The pins sit on a column grid (6 columns landscape, 4 halves, dropping one while a column is under 90 dp), a game two
- * columns wide. On every face the top section is the body (to its cap) and the bands below start a gap under it: first
- * the row pinned games, then the pinned tools band (matching [HomeBoard.pinW] × [HomeBoard.pinH] across
- * [HomeBoard.perRow] columns), then the discovery shelves. The portrait type is always COLUMN: its top section is the
- * body, at most the Fold cover's ([homePortraitTopCap]), never squeezed for a pin row; its pin rows are
- * [HOME_PORTRAIT_PIN_TALL] times their 4:3 shape and scroll.
- *
- * With no tab row at the top ([HomeFrame.titleHidden]) its 44 dp go to the top section (the caps too): Continue grows,
- * and the pin rows keep the shape they have with one there. With the strip drawn elsewhere
- * ([HomeFrame.statsHidden]), [stripLines] are the lines the strip would take; the board's lines are 0 and
- * their room ([homeStatsRoom]) goes to the top section the same way, and the caps rise by it (so the portrait type's
- * pins start where they did). A portrait body only a sliver past its cap goes to the top section ([homePortraitTop]).
- */
-internal fun homeBoard(
-    f: HomeFrame, stripLines: Int, tools: Int, games: Int, shelves: List<Pair<HomeShelf, Int>> = emptyList(),
-): HomeBoard {
-    val freed = homeStatsRoom(f, stripLines)
-    val lines = homeStripLinesShown(f, stripLines)
-    if (homeIsLarge(f)) return homeBoardLarge(f, lines, freed, tools, games, shelves)
-    if (homeIsWide(f)) return homeBoardWide(f, lines, freed, tools, games, shelves)
-    val gutter = homeInsetStart(f)
-    val gap = if (f.portrait) 12f else 14f
-    val w = f.w - gutter - homeInsetEnd(f)
-    val shownH = homeShownH(f)   // the pin row's shape and the face as with the tab row shown
-    val halves = f.portrait || shownH > f.w
-    val (tw, perRow, pinW) = homeColumnGrid(w, gap, if (halves) 4 else 6)
-    val shapeH = if (halves) tw * 3 / 4 else min(tw, max(tw * 3 / 4, (shownH - pageFixed(gap)) * LAND_ROW_SHARE))
-    val topY = homeTopY(f, lines)
-    val body = f.h - topY - HOME_PAGE_MARGIN
-    val mode = when {
-        f.portrait -> HomeToolMode.COLUMN
-        halves -> if (shownH > f.w && f.w < HOME_PHONE_MAX_W) HomeToolMode.UNDER else HomeToolMode.COLUMN
-        else -> HomeToolMode.SPS3
-    }
-    // Landscape SPS3 and COLUMN: up to 2 games inline in the top section, the rest row games.
-    val inline = if (!f.portrait && mode != HomeToolMode.UNDER) min(games.coerceAtLeast(0), HOME_INLINE_MAX) else 0
-    val rowGames = games.coerceAtLeast(0) - inline
-    val pinH = homeRowH(f, if (f.portrait) shapeH * HOME_PORTRAIT_PIN_TALL else shapeH)
-    // Every face's top section is the body (to its cap): row games, pinned tools and shelves start below it, on the next screen.
-    val cap = (if (mode == HomeToolMode.UNDER) w / 1.5f else (w - gap) / 2 / HOME_HALF_SHAPE) + homeTitleRoom(f) + freed
-    val topH = when {
-        f.portrait -> max(homeMinTop(true), homePortraitTop(body, homePortraitTopCap(f) + freed, pinH))
-        halves -> max(homeMinTop(false), min(body, cap))
-        else -> max(0f, body)
-    }
-    val col = homeInlineColumn(inline, topH, w, gap)   // no inline games: Continue across the page
-    val top = homeTopTiles(gutter, topY, HomeRect(0f, 0f, col.contW, topH), col)
-    val toolCount = tools.coerceAtLeast(0)
-    val toolW = max(0f, pinW)
-    val toolH = max(0f, pinH)
-    // The row games, then pinned tools, then shelves under the top section ([homeBands]), each on the pins' column grid.
-    val bands = homeBands(topY + topH, gutter, gap, rowGames, perRow, toolW, pinH, toolCount, toolH, shelves) { shelf ->
-        HomeShelfShape(perRow, pinW, pinH, min(homeShelfMax(shelf), homeShelfCap(f.portrait, perRow)))
-    }
-    return HomeBoard(
-        mode, lines, topY, topH, top, gutter, gap, perRow, pinW, pinH, bands.tilesY, rowGames, bands.pageH,
-        if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH,
-        bands.tiles, bands.sizes, inlineGames = inline, shelfCols = bands.cols, toolTiles = bands.tools,
-    )
-}
-
-/** One shelf's tiles in [homeBands]: [cols] a row, each [w] × [h], at most [max] of them. */
-private class HomeShelfShape(val cols: Int, val w: Float, val h: Float, val max: Int)
-
-/** The bands under Home's top section ([homeBands]): the pins' top, the pinned tools' tiles, the shelves' tiles, sizes and columns, the page's end. */
-private class HomeBands(
-    val tilesY: Float, val tools: List<HomeRect>, val tiles: List<HomeRect>, val sizes: List<Int>, val cols: List<Int>, val pageH: Float,
-)
-
-/**
- * The bands under a top section ending at [above]: the [rowGames] pins ([perRow] a row, [pinH] tall, a gap apart),
- * then the [tools] pinned tool banners ([perRow] a row, [pinW] × [toolH], a gap apart), then each of [shelves] a gap
- * under them, in its [shape] (an empty shelf is dropped); no headers. The page ends [HOME_END_ROOM] under the last tile,
- * else under the top section.
- */
-private fun homeBands(
-    above: Float, gutter: Float, gap: Float, rowGames: Int, perRow: Int, pinW: Float, pinH: Float,
-    tools: Int, toolH: Float,
-    shelves: List<Pair<HomeShelf, Int>>, shape: (HomeShelf) -> HomeShelfShape,
-): HomeBands {
-    var y = above   // the bottom of what is above
-    fun band(): Float = y + gap   // each band a gap under what is above it (no header)
-    val tilesY = y + gap
-    var any = false
-    if (rowGames > 0) {
-        val rows = (rowGames + perRow - 1) / perRow
-        y = tilesY + rows * pinH + (rows - 1) * gap
-        any = true
-    }
-    val toolTiles = ArrayList<HomeRect>()
-    if (tools > 0) {
-        val ty = band()
-        repeat(tools) { toolTiles += HomeRect(gutter + (it % perRow) * (pinW + gap), ty + (it / perRow) * (toolH + gap), pinW, toolH) }
-        val rows = (tools + perRow - 1) / perRow
-        y = ty + rows * toolH + (rows - 1) * gap
-        any = true
-    }
-    val tiles = ArrayList<HomeRect>()
-    val sizes = ArrayList<Int>()
-    val cols = ArrayList<Int>()
-    for ((shelf, n) in shelves) {
-        val sh = shape(shelf)
-        val count = min(n, sh.max)
-        if (count <= 0) continue
-        val ty = band()
-        repeat(count) { tiles += HomeRect(gutter + (it % sh.cols) * (sh.w + gap), ty + (it / sh.cols) * (sh.h + gap), sh.w, sh.h) }
-        sizes += count
-        cols += sh.cols
-        val rows = (count + sh.cols - 1) / sh.cols
-        y = ty + rows * sh.h + (rows - 1) * gap
-        any = true
-    }
-    val pageH = (if (any) y else above) + HOME_END_ROOM
-    return HomeBands(tilesY, toolTiles, tiles, sizes, cols, pageH)
-}
-
-/**
- * The portrait type's pin rows are this many times their 4:3 half shape tall (tw · 3 / 4 of the 4-column grid), before
- * every row tile's [HOME_ROW_TALL]: the same width and per-row count, a taller tile, the art cropped to it; the rows scroll.
- */
-internal const val HOME_PORTRAIT_PIN_TALL = 1.5f
-
-/**
- * The row tiles (row games, pinned tools, shelves) are this many times their shape tall: room over the badge, name and
- * lines anchored at the tile's bottom for the art. The top section's tiles (Continue, the inline games) are not
- * stretched; only its portrait cap weighs a pin row at this height ([homePortraitTop]).
- */
-private const val HOME_ROW_TALL = 1.5f
-
-/**
- * A row tile's height on [f] for a [shape] that tall: [HOME_ROW_TALL] times it, at most the board frame less its margin
- * and the ring room above and below (inside the band, [homeBandH], which runs [HOME_END_ROOM] further), so a selected
- * row always shows whole.
- */
-private fun homeRowH(f: HomeFrame, shape: Float): Float = min(shape * HOME_ROW_TALL, max(0f, f.h - HOME_PAGE_MARGIN - 2 * RING_ROOM))
-
-/** The inline games' column's share of the page's width ([homeInlineColumn]); Continue takes the rest. */
-private const val HOME_INLINE_SHARE = 0.4f
-/** The most pinned games a landscape face draws in its top section (stacked); the rest are row games. */
-private const val HOME_INLINE_MAX = 2
-
-/** Continue's width and the inline games' cards ([homeInlineColumn]), relative to the top section. */
-private class HomeInlineColumn(val contW: Float, val cards: List<HomeRect>)
-
-/**
- * The top section's [inline] games (0–2) on a landscape face, beside Continue across the page [w], both [topH] tall
- * (the tools' row is under them). The column takes [HOME_INLINE_SHARE] of the width and Continue the rest, a gap
- * between. One game takes the full height; two stack, each (topH − gap) / 2 tall.
- */
-private fun homeInlineColumn(inline: Int, topH: Float, w: Float, gap: Float): HomeInlineColumn {
-    val end = w
-    if (inline <= 0) return HomeInlineColumn(max(0f, end), emptyList())
-    val gw = max(0f, (end - gap) * HOME_INLINE_SHARE)
-    val contW = max(0f, end - gap - gw)
-    val x = contW + gap
-    val cards = if (inline == 1) listOf(HomeRect(x, 0f, gw, topH)) else {
-        val hh = max(0f, (topH - gap) / 2)
-        listOf(HomeRect(x, 0f, gw, hh), HomeRect(x, hh + gap, gw, hh))
-    }
-    return HomeInlineColumn(contW, cards)
-}
-
-/**
- * Home on the wide face (the Flip, 20:9 phones in landscape). Continue and beside it the first 1–2 [games] inline
- * ([homeInlineColumn], two stacked) are the whole body; a scroll away, the remaining row games, then the pinned tools
- * band, then the shelves on [homeBoard]'s landscape grid. [freed] is the hidden strip's room ([homeStatsRoom]): the top
- * section starts at the margin and takes it.
- */
-private fun homeBoardWide(f: HomeFrame, stripLines: Int, freed: Float, tools: Int, games: Int, shelves: List<Pair<HomeShelf, Int>>): HomeBoard {
-    val gutter = homeInsetStart(f)
-    val gap = 14f
-    val w = f.w - gutter - homeInsetEnd(f)
-    val topY = homeTopY(f, stripLines)
-    val inline = min(games.coerceAtLeast(0), HOME_INLINE_MAX)   // the first 2 inline, the rest row games
-    val rowGames = games.coerceAtLeast(0) - inline
-    // The rows as on the landscape split: 6 columns (fewer while one is under 90 dp), a game two wide, the same row shape.
-    val (tw, perRow, pinW) = homeColumnGrid(w, gap, 6)
-    val shapeH = min(tw, max(tw * 3 / 4, (homeShownH(f) - pageFixed(gap)) * LAND_ROW_SHARE))
-    val topH = max(0f, f.h - topY - HOME_PAGE_MARGIN)   // Continue's: the whole body, the row games, tools and shelves below it
-    val pinH = homeRowH(f, shapeH)
-    val col = homeInlineColumn(inline, topH, w, gap)
-    val top = homeTopTiles(gutter, topY, HomeRect(0f, 0f, col.contW, topH), col)
-    val toolCount = tools.coerceAtLeast(0)
-    val toolW = max(0f, pinW)
-    val toolH = max(0f, pinH)
-    // The row games, then pinned tools, then shelves, on the same column grid, as [homeBoard]'s.
-    val bands = homeBands(topY + topH, gutter, gap, rowGames, perRow, toolW, pinH, toolCount, toolH, shelves) { shelf ->
-        HomeShelfShape(perRow, pinW, pinH, min(homeShelfMax(shelf), homeShelfCap(false, perRow)))
-    }
-    return HomeBoard(
-        HomeToolMode.WIDE, stripLines, topY, topH, top, gutter, gap, perRow, pinW, pinH, bands.tilesY, rowGames,
-        bands.pageH, if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH,
-        bands.tiles, bands.sizes, inline, bands.cols, toolTiles = bands.tools,
-    )
-}
-
-/** A top section in the page: Continue at [cont], then [col]'s inline cards. */
-private fun homeTopTiles(gutter: Float, topY: Float, cont: HomeRect, col: HomeInlineColumn): List<HomeTopTile> {
-    fun page(r: HomeRect) = HomeRect(gutter + r.x, topY + r.y, r.w, r.h)
-    return buildList {
-        add(HomeTopTile(HomeTopKind.CONTINUE, page(cont)))
-        col.cards.forEach { add(HomeTopTile(HomeTopKind.GAME, page(it))) }
-    }
-}
-
-/** The pin grid across [w]: [start] columns (fewer while one is under [HOME_MIN_TILE_W]) of [tw], a pin two wide ([perRow] a row of [pinW]). */
-private data class HomeColumnGrid(val tw: Float, val perRow: Int, val pinW: Float)
-
-private fun homeColumnGrid(w: Float, gap: Float, start: Int): HomeColumnGrid {
-    var n = start
-    var tw = (w - (n - 1) * gap) / n
-    while (tw < HOME_MIN_TILE_W && n > 2) { n--; tw = (w - (n - 1) * gap) / n }
-    val perRow = max(2, n / 2)
-    return HomeColumnGrid(tw, perRow, (w - (perRow - 1) * gap) / perRow)
-}
-
-/** Row game [i]'s tile, in the page. */
-internal fun homeBoardPin(b: HomeBoard, i: Int): HomeRect =
-    HomeRect(b.gutter + (i % b.perRow) * (b.pinW + b.gap), b.tilesY + (i / b.perRow) * (b.pinH + b.gap), b.pinW, b.pinH)
-
-/**
- * Home on the large face. Continue and beside it the first 1–2 [games] inline ([homeInlineColumn], two stacked, as on
- * the wide face) are 2 · S + gap / 2 tall, with S = (w / 2 − 3 · gap) / 3. Under it the [homeBands]: the rest of the
- * pins, 4 a row at (w − 3 · gap) / 4 wide and 16:9, then the pinned tools band (4 a row, [homeToolBandHeight] tall),
- * then each shelf at the pins' size, up to 4 tiles ([homeShelfCap]). With no tab row at the top the top section is
- * 44 dp taller, and [freed] (the room of a strip drawn elsewhere, [homeStatsRoom]) makes it that much taller again from the margin, so
- * the bands below stay put.
- */
-private fun homeBoardLarge(f: HomeFrame, stripLines: Int, freed: Float, tools: Int, games: Int, shelves: List<Pair<HomeShelf, Int>>): HomeBoard {
-    val gutter = homeInsetStart(f)
-    val gap = 14f
-    val w = f.w - gutter - homeInsetEnd(f)
-    val topY = homeTopY(f, stripLines)
-    val big = max(0f, (w / 2 - 3 * gap) / 3)
-    val topH = 2 * big + gap / 2 + homeTitleRoom(f) + freed
-    val inline = min(games.coerceAtLeast(0), HOME_INLINE_MAX)   // the first 2 inline, the rest row games
-    val col = homeInlineColumn(inline, topH, w, gap)
-    val top = homeTopTiles(gutter, topY, HomeRect(0f, 0f, col.contW, topH), col)
-    val pinW = (w - (HOME_LARGE_PIN_COLS - 1) * gap) / HOME_LARGE_PIN_COLS
-    val pinH = homeRowH(f, pinW * 9 / 16)
-    val rowGames = games.coerceAtLeast(0) - inline
-    val toolCount = tools.coerceAtLeast(0)
-    val toolW = max(0f, pinW)
-    val toolH = max(0f, pinH)
-    // Row games, pinned tools, then each shelf up to 4 tiles ([homeShelfCap]) at the pins' size, 4 to a row: one row.
-    val bands = homeBands(topY + topH, gutter, gap, rowGames, HOME_LARGE_PIN_COLS, toolW, pinH, toolCount, toolH, shelves) { shelf ->
-        HomeShelfShape(HOME_LARGE_PIN_COLS, pinW, pinH, min(homeShelfMax(shelf), homeShelfCap(false, HOME_LARGE_PIN_COLS)))
-    }
-    return HomeBoard(
-        HomeToolMode.LARGE, stripLines, topY, topH, top, gutter, gap, HOME_LARGE_PIN_COLS, pinW, pinH,
-        bands.tilesY, rowGames, bands.pageH, if (bands.tools.isEmpty()) 0f else toolW, if (bands.tools.isEmpty()) 0f else toolH,
-        bands.tiles, bands.sizes, inline, bands.cols, toolTiles = bands.tools,
-    )
-}
-
-/** Row tile [k] (a pinned game, then a pinned tool, then the shelves' tiles in order), in the page. */
-internal fun homeBoardTile(b: HomeBoard, k: Int): HomeRect = when {
-    k < b.rowGames -> homeBoardPin(b, k)
-    k < b.rowGames + b.toolTiles.size -> b.toolTiles[k - b.rowGames]
-    else -> b.shelfTiles[k - b.rowGames - b.toolTiles.size]
-}
-
-
-/**
- * The arrangement for a body [w] × [h] dp: [HomeArrangement.WIDE] when the menu area is at least [WIDE_RATIO] times as
- * wide as tall, else [HomeArrangement.SPLIT]. [menuRatio] is that area's own aspect (the app window in landscape,
- * [LocalWindowSize]); the bars above and below the body are not always 88 dp (the Flip's leave it 804 × ~261 of an
- * 804 × 330 area), so the body alone can misread it. Without one the area is taken as the body plus 88.
- */
-internal fun homeArrangement(w: Float, h: Float, menuRatio: Float? = null): HomeArrangement {
-    val ratio = menuRatio ?: if (h + HOME_BARS > 0f) w / (h + HOME_BARS) else 0f
-    return if (ratio >= WIDE_RATIO) HomeArrangement.WIDE else HomeArrangement.SPLIT
 }
 
 /** Home's caption fade (Continue, a lit pinned game) covers the card's bottom 80%. */
@@ -543,65 +129,6 @@ internal const val HOME_CONTINUE_ZOOM = 1.15f
 /** The zoom's pivot, (0.5, 0.4) of the card: the same point the Crop frames the picture at (40% from the top). */
 internal const val HOME_CONTINUE_PIVOT_X = 0.5f
 internal const val HOME_CONTINUE_PIVOT_Y = 0.4f
-
-/** A selected tile's ring room plus 5 dp: how far it stays from the body's top and bottom (the tab row, the hint bar). */
-private const val HOME_SCROLL_CLEAR = NX_TILE_RING + 5f
-
-/**
- * What the scroll follows for a selected top tile at [r] in a body [bodyH] tall: nothing while it shows whole with the
- * page at the top (the top section sits there), else the tile, as a row tile: a tool row under the first screen.
- */
-internal fun homeTopScrollRect(r: HomeRect, bodyH: Float): HomeRect? = r.takeIf { it.y + it.h + HOME_SCROLL_CLEAR > bodyH }
-
-/**
- * How far the page is scrolled up in a body [bodyH] tall with [selected] (the selected pin's tile, however chosen;
- * null: the top section, which sits at the top): the tile's row in the body's middle, within 0 and the page's end
- * ([pageH]). A body shorter than the tile (a phone on its side) puts the tile's top at its top.
- */
-internal fun homeScrollTo(selected: HomeRect?, pageH: Float, bodyH: Float): Float {
-    if (selected == null) return 0f
-    val y = if (selected.h > bodyH) selected.y else selected.y - (bodyH - selected.h) / 2f
-    return y.coerceIn(0f, max(0f, pageH - bodyH))
-}
-
-/**
- * The room the page keeps under its last row inside the band: a Grid tab's last row's own gap ([GRID_GAP]), so at the
- * page's end its tiles end [GRID_TAB_GAP] over the box's bottom, as a Grid tab's do.
- */
-private const val HOME_END_ROOM = GRID_GAP
-
-/** How far over the box's bottom Home's band (its clip and bottom fade) ends: where a Grid tab's rows do ([gridBandUnder]). */
-internal val HOME_BAND_UNDER = gridBandUnder(HOME_END_ROOM)
-
-/**
- * The frame Home's board is laid out on for a [box] (the body under the tab row or the header): its top section ends
- * [GRID_TAB_GAP] over the box's bottom, where a Grid tab's last row does, the board's own [HOME_PAGE_MARGIN] under it.
- */
-internal fun homeBoardFrame(box: HomeFrame): HomeFrame = box.copy(h = box.h - GRID_TAB_GAP + HOME_PAGE_MARGIN)
-
-/** The band the page shows in on board frame [f] ([homeBoardFrame]): from the box's top to [HOME_BAND_UNDER] over its bottom. */
-internal fun homeBandH(f: HomeFrame): Float = f.h - HOME_PAGE_MARGIN + HOME_END_ROOM
-
-/** How the scroll answers a recomposition ([homeScrollStep]): stay, ease to a new offset, or jump to it. */
-enum class HomeScrollMove { KEEP, EASE, SNAP }
-
-/** The scroll's move and the offset it goes to. */
-data class HomeScrollStep(val move: HomeScrollMove, val to: Float)
-
-/**
- * The scroll for Home drawn on board [b] with [selected] (the selected row game's tile, null: the top section), from
- * [current] (the offset now, a drag's included), after [prev] and [prevSelected]: a new board (the first layout, a
- * rotation, the pins changed) snaps to [homeScrollTo]; a new selection eases there from [current];
- * anything else (the rows rebuilt with the same board: stats, recents) keeps [current], clamped into a page that got
- * shorter ([pageH] in a body [bodyH] tall).
- */
-internal fun homeScrollStep(
-    current: Float, prev: HomeBoard?, b: HomeBoard, prevSelected: HomeRect?, selected: HomeRect?, pageH: Float, bodyH: Float,
-): HomeScrollStep = when {
-    prev != b -> HomeScrollStep(HomeScrollMove.SNAP, homeScrollTo(selected, pageH, bodyH))
-    prevSelected != selected -> HomeScrollStep(HomeScrollMove.EASE, homeScrollTo(selected, pageH, bodyH))
-    else -> HomeScrollStep(HomeScrollMove.KEEP, current.coerceIn(0f, max(0f, pageH - bodyH)))
-}
 
 /**
  * Pick a game's NX mark box: the square the 108-unit mark is drawn in (contain), so the drawn mark (44.13 units with
@@ -646,10 +173,3 @@ internal fun homeCaptionTitleLines(cardH: Float, titleLine: Float, below: Float,
     if (titleLine <= 0f) return 1
     return min(maxLines, floor((HOME_CAPTION_WRAP_SHARE * cardH - below) / titleLine + 1e-4f).toInt()).coerceAtLeast(1)
 }
-
-/** A game's info on Home: signed out of RetroAchievements, no achievement data (the count, the next goal) anywhere. */
-internal fun homeInfo(lines: List<InfoLine>, signedIn: Boolean): List<InfoLine> =
-    if (signedIn) lines else lines.filter { it.kind != InfoKind.ACHIEVEMENTS && it.kind != InfoKind.NEXT }
-
-/** Only the TIME segment ("Yesterday, 1h 12m total"): Home's captions (Continue, the pinned games) carry no achievements or next goal. */
-internal fun timeOnly(info: List<InfoLine>): List<InfoLine> = info.filter { it.kind == InfoKind.TIME }

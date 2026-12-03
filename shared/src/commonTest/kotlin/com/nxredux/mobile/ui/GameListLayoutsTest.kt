@@ -9,7 +9,10 @@ import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxColors
 import kotlin.test.Test
+import com.nxredux.mobile.settings.MenuStyles
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.assertFalse
 
 class GameListLayoutsTest {
     private val L = VerticalListAlignment.LEFT
@@ -46,8 +49,10 @@ class GameListLayoutsTest {
 
     @Test fun main_menu_tabs_offer_their_layouts_and_orientation() {
         assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), MenuTabLayouts.choices(MenuCategory.HOME).map { it.label })
-        for (c in listOf(MenuCategory.CONSOLES, MenuCategory.COLLECTIONS, MenuCategory.TOOLS)) {
-            assertEquals(listOf("List", "Grid", "Carousel", "Carousel, vertical", "Minimal"), MenuTabLayouts.choices(c).map { it.label })
+        // Only Consoles turns its Carousel on end; Collections and Tools offer Home's four.
+        assertEquals(listOf("List", "Grid", "Carousel", "Carousel, vertical", "Minimal"), MenuTabLayouts.choices(MenuCategory.CONSOLES).map { it.label })
+        for (c in listOf(MenuCategory.COLLECTIONS, MenuCategory.TOOLS)) {
+            assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), MenuTabLayouts.choices(c).map { it.label }, "$c")
         }
         assertEquals(emptyList(), MenuTabLayouts.choices(MenuCategory.APPS))
         assertEquals(emptyList(), MenuTabLayouts.choices(MenuCategory.GAMES))
@@ -57,7 +62,19 @@ class GameListLayoutsTest {
         assertEquals(3, MenuTabLayouts.indexOf(MenuCategory.HOME, MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL))
         assertEquals(2, MenuTabLayouts.indexOf(MenuCategory.CONSOLES, MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL))
         assertEquals(3, MenuTabLayouts.indexOf(MenuCategory.CONSOLES, MenuStyle.CAROUSEL, MenuOrientation.VERTICAL))
-        assertEquals(4, MenuTabLayouts.indexOf(MenuCategory.TOOLS, MenuStyle.MINIMAL, MenuOrientation.VERTICAL))
+        assertEquals(3, MenuTabLayouts.indexOf(MenuCategory.TOOLS, MenuStyle.MINIMAL, MenuOrientation.VERTICAL))
+        assertEquals(2, MenuTabLayouts.indexOf(MenuCategory.COLLECTIONS, MenuStyle.CAROUSEL, MenuOrientation.VERTICAL))
+    }
+
+    // A vertical orientation stored for Collections or Tools (from before) reads as horizontal; Consoles keeps its own.
+    @Test fun only_consoles_keeps_a_vertical_carousel() {
+        val stored = MenuCategory.entries.associateWith { MenuOrientation.VERTICAL }
+        assertEquals(MenuOrientation.VERTICAL, MenuStyles.orientationOf(stored, MenuCategory.CONSOLES))
+        for (c in listOf(MenuCategory.COLLECTIONS, MenuCategory.TOOLS, MenuCategory.HOME)) {
+            assertEquals(MenuOrientation.HORIZONTAL, MenuStyles.orientationOf(stored, c), "$c")
+            assertFalse(MenuStyles.tabTurns(c), "$c")
+        }
+        assertTrue(MenuStyles.tabTurns(MenuCategory.CONSOLES))
     }
     @Test fun every_tab_s_choices_have_distinct_glyphs() {
         val tabs = listOf(GameListLayouts.choices(dual = false), GameListLayouts.choices(dual = true)) +
@@ -70,7 +87,7 @@ class GameListLayoutsTest {
         assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.LEFT), byLabel.getValue("Carousel, vertical left").glyph)
         assertEquals(LayoutGlyphSpec(MenuStyle.BACKDROP, true, LayoutGlyphSide.RIGHT), byLabel.getValue("Backdrop, vertical right").glyph)
         assertEquals(LayoutGlyphSpec(MenuStyle.LIST, false, LayoutGlyphSide.NONE), byLabel.getValue("List").glyph)
-        val tab = MenuTabLayouts.choices(MenuCategory.TOOLS).single { it.label == "Carousel, vertical" }
+        val tab = MenuTabLayouts.choices(MenuCategory.CONSOLES).single { it.label == "Carousel, vertical" }
         assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.NONE), tab.glyph)
     }
 

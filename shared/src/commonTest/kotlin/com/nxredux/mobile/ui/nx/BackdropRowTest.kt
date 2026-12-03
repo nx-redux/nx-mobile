@@ -167,31 +167,29 @@ class BackdropRowTest {
         }
     }
 
-    // A vertical stack's narrow caption: the trophy count with the next goal on a row, then the time on its own.
-    @Test fun a_vertical_stacks_caption_gives_the_count_with_the_next_goal_a_row_then_the_time_one() {
-        val time = InfoLine(InfoKind.TIME, "Today, 10m 14s total"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 12"); val next = InfoLine(InfoKind.NEXT, "Next: Seven Lucky Paddles")
+    // A vertical stack's narrow caption: what Game info picks first (the trophy count with the next goal, or the details
+    // a row each), the play time last on its own.
+    @Test fun a_vertical_stacks_caption_puts_the_play_time_last() {
+        val time = InfoLine(InfoKind.TIME, "10m 14s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 12"); val next = InfoLine(InfoKind.NEXT, "Next: Seven Lucky Paddles")
+        val genre = InfoLine(InfoKind.GENRE, "Action"); val release = InfoLine(InfoKind.RELEASE, "1989 · Nintendo")
         assertEquals(listOf(listOf(ach, next), listOf(time)), stackCaptionRows(listOf(ach, next, time)))
+        assertEquals(listOf(listOf(genre), listOf(release), listOf(time)), stackCaptionRows(listOf(genre, release, time)))
         assertEquals(listOf(listOf(time)), stackCaptionRows(listOf(time)))
         assertEquals(emptyList(), stackCaptionRows(emptyList()))
     }
 
-    @Test fun statRowsPutTheCountWithTheNextGoalThenTheTimeAlone() {
-        val time = InfoLine(InfoKind.TIME, "Today, 18s total"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 27"); val next = InfoLine(InfoKind.NEXT, "Next: Midway")
-        assertEquals(listOf(listOf(ach, next), listOf(time)), statRows(listOf(ach, next, time)))
-        assertEquals(listOf(listOf(time)), statRows(listOf(time)))
-        assertEquals(listOf(listOf(ach, next)), statRows(listOf(ach, next)))
-        assertEquals(emptyList(), statRows(emptyList()))
-    }
-
-    // Two rows: the trophies with the next goal, then the time.
-    @Test fun captionRowsAreTheAchievementsWithTheNextGoalThenTheTime() {
-        val time = InfoLine(InfoKind.TIME, "Today, 1m 31s total")
+    // The rows: the trophies with the next goal, or the genre (the release on a row of its own), as Game info picks;
+    // then the play time last.
+    @Test fun captionRowsAreWhatGameInfoPicksThenThePlayTime() {
+        val time = InfoLine(InfoKind.TIME, "1m 31s")
         val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35")
         val next = InfoLine(InfoKind.NEXT, "Next: That Was Easy")
+        val genre = InfoLine(InfoKind.GENRE, "Action"); val release = InfoLine(InfoKind.RELEASE, "1989 · Nintendo")
         assertEquals(listOf(listOf(ach, next), listOf(time)), backdropCaptionRows(listOf(ach, next, time)))
+        assertEquals(listOf(listOf(genre), listOf(release), listOf(time)), backdropCaptionRows(listOf(genre, release, time)))
         assertEquals(listOf(listOf(ach, next)), backdropCaptionRows(listOf(ach, next)))   // no time
         assertEquals(listOf(listOf(next)), backdropCaptionRows(listOf(next)))             // the next goal alone
-        assertEquals(listOf(listOf(time)), backdropCaptionRows(listOf(time)))             // no achievements
+        assertEquals(listOf(listOf(time)), backdropCaptionRows(listOf(time)))             // nothing else
         assertEquals(listOf(listOf(ach)), backdropCaptionRows(listOf(ach)))               // all unlocked: no next goal
         assertEquals(emptyList(), backdropCaptionRows(emptyList()))
         val count = InfoLine(InfoKind.COUNT, "12 games")
@@ -201,13 +199,13 @@ class BackdropRowTest {
     }
 
     // The next goal is no brighter than the line it is on: no span, the whole line in the Text's own colour (the title
-    // above stays the brightest text in the caption).
+    // above stays the brightest text in the caption). The clock leads the play time, as Home's.
     @Test fun nextGoalTakesTheLinesOwnColour() {
-        val time = InfoLine(InfoKind.TIME, "Today, 1m total")
+        val time = InfoLine(InfoKind.TIME, "1m")
         val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35")
         val next = InfoLine(InfoKind.NEXT, "Next: That Was Easy")
         val text = infoAnnotatedString(listOf(ach, next, time))
-        assertEquals("[trophy]0 of 35 · Next: That Was Easy · Today, 1m total", text.text)
+        assertEquals("[trophy]0 of 35 · Next: That Was Easy · [clock]1m", text.text)
         assertEquals(emptyList(), text.spanStyles)
     }
 

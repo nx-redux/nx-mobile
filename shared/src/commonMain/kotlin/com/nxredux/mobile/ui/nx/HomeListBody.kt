@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui.nx
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,12 +34,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.InfoLine
-import com.nxredux.mobile.ui.MainRow
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -50,8 +46,6 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import com.nxredux.mobile.ui.INFO_SEPARATOR
-import com.nxredux.mobile.ui.TIME_SEPARATOR
-import com.nxredux.mobile.ui.TIME_TOTAL_SUFFIX
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.firstGenre
 import com.nxredux.mobile.ui.genreParts
@@ -80,7 +74,6 @@ internal fun homeListPitch(): Dp = nxOptionsRowHeight(HOME_LIST_PITCH, LocalNxOp
 private val HOME_LIST_TAG_GAP = 12.dp
 
 /** The selected row's tag: the pill's text colour at these. */
-private const val HOME_LIST_TAG_FILL_ON_PILL = 0.14f   // role: List Home's tag pill on the accent
 private const val HOME_LIST_TEXT_ON_PILL = 0.70f   // role: List Home's tag word on the accent
 
 /**
@@ -107,6 +100,13 @@ internal fun homeListAnchorUniform(count: Int, pitch: Int, s: Int): Pair<Int, In
     return i to (s - i * pitch)
 }
 
+/**
+ * The list's top, px, in a band from [start] [band] px tall: a list that fits ([total]) ends on the band's last whole
+ * [pitch] row, where a longer list's whole rows end, so every List's rows share one set of lines; a longer one starts at [start].
+ */
+internal fun homeListTopPx(start: Int, band: Int, total: Int, pitch: Int): Int =
+    if (total <= band) start + (band / maxOf(1, pitch)) * pitch - total else start
+
 /** The list's px in a [band] px tall: the whole band while the content ([total]) fits it, else whole [pitch] rows, so none is cut at rest. */
 internal fun homeListViewport(band: Int, total: Int, pitch: Int): Int =
     if (total <= band) band else (band / maxOf(1, pitch)) * pitch
@@ -124,6 +124,7 @@ internal fun MainListBody(
     gapRows: Float = 0f,
     endRoom: Dp = 0.dp,   // room kept clear on the right (a game list's boxed List art): the names stop short of it
     onPageRows: ((Int) -> Unit)? = null,   // told the whole rows it shows (a game list pages LEFT / RIGHT by them)
+    lit: () -> Boolean = { true },   // false: the selection stays in place without its pill (Home's tools strip has it)
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -151,8 +152,8 @@ internal fun MainListBody(
         }
         // The selection kept clear of the fade, a row beyond it in view: it moves freely until the second row from an edge.
         MainListFollow(state, selection, names.size, pitchPx, viewport, with(density) { NX_SCROLL_FADE.roundToPx() })
-        // A list that fits sits on the band's bottom, the list just its rows tall (the pill counts rows from the list's
-        // top, so no empty room above them); a longer one fills it, from right under its top to the tab row.
+        // A list that fits ends on the band's last whole row, the list just its rows tall (the pill counts rows from the
+        // list's top, so no empty room above them); a longer one fills it, from right under its top ([homeListTopPx]).
         val fits = total <= band
         // One pill behind the rows, gliding from row to row as the other lists' does ([nxPillGlide]); a row's text takes
         // the on-pill colours while the pill covers it the most ([NxPillGlide.litIndex]).
@@ -162,15 +163,18 @@ internal fun MainListBody(
         // The rows read the selection through this State, each in its own scope: a step recomposes the row left and the
         // row reached, not every row on screen.
         val selectionState = rememberUpdatedState(selection)
+        val shownState = rememberUpdatedState(lit())
+        val shown = shownState.value
         LazyColumn(
-            Modifier.align(if (fits) Alignment.BottomStart else Alignment.TopStart).padding(top = if (fits) 0.dp else start)
+            Modifier.align(Alignment.TopStart).padding(top = with(density) { homeListTopPx(start.roundToPx(), band, total, pitchPx).toDp() })
                 .fillMaxWidth().height(with(density) { (if (fits) total else viewport).toDp() }).nxScrollFade(state, strong = true)
-                .nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart),
+                .then(if (shown) Modifier.nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart) else Modifier),
             state = state, verticalArrangement = Arrangement.Bottom, flingBehavior = rememberNxRowSnapFling(state),
         ) {
             itemsIndexed(names) { r, name ->
-                val selected by remember(r) { derivedStateOf { r == selectionState.value() } }
-                val lit by remember(glide, r) { derivedStateOf { r == glide.litIndex } }
+                // Unlit (Home's strip has the selection), the row in its place is not the selection: a tap selects it.
+                val selected by remember(r) { derivedStateOf { r == selectionState.value() && shownState.value } }
+                val lit by remember(glide, r) { derivedStateOf { r == glide.litIndex && shownState.value } }
                 Box(
                     Modifier.fillMaxWidth().height(pitch)
                         .combinedClickable(
@@ -251,46 +255,33 @@ private fun NameAndTag(name: @Composable ((TextLayoutResult) -> Unit) -> Unit, t
     }
 }
 
-/** A game's reason tag, [HOME_LIST_TAG_GAP] after its name: an ink-14 pill, its word inkDim; on the pill, the pill's text colour. */
+/** A game's reason tag, [HOME_LIST_TAG_GAP] after its name: a plain word in inkDim; on the accent pill, dark. */
 @Composable
 private fun HomeListTag(tag: String, selected: Boolean, size: TextUnit, font: androidx.compose.ui.text.font.FontFamily) {
     val colors = LocalNxColors.current
-    Box(
-        Modifier.background(if (selected) colors.onAccent.copy(alpha = HOME_LIST_TAG_FILL_ON_PILL) else colors.inkFaint, RoundedCornerShape(50))   // role: the tag pill on the accent
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    ) {
-        Text(
-            tag, color = if (selected) colors.onAccent.copy(alpha = HOME_LIST_TEXT_ON_PILL) else colors.inkDim,   // role: the tag word on the accent
-            fontFamily = font, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size * 1.3f, maxLines = 1,
-        )
-    }
+    Text(
+        tag, color = if (selected) colors.onAccent.copy(alpha = HOME_LIST_TEXT_ON_PILL) else colors.inkDim,   // role: the tag word on the accent
+        fontFamily = font, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size * 1.3f, maxLines = 1,
+    )
 }
 
-/** One run of List Home's facts line ([homeCaptionParts]): a value, a label (a separator too), the trophy or a [genre] pill. */
-internal data class CaptionPart(val text: String, val value: Boolean, val trophy: Boolean = false, val genre: Boolean = false)
-
-/**
- * A time segment's duration ([com.nxredux.mobile.ui.playTimeText]: "1h 17m", "31s", a play time from
- * [GameTimeFormat.duration]), a value, between its when-label ("2 days ago, ": it can hold spaces) and " total"; a
- * segment without a duration is its label alone.
- */
-private val TOTAL_DURATION = Regex("""^(?:(.*)${Regex.escape(TIME_SEPARATOR)})?(\d+[hms](?: \d+[ms])*)${Regex.escape(TIME_TOTAL_SUFFIX)}$""")
+/** One run of List Home's facts line ([homeCaptionParts]): a value, a label (a separator too), the trophy, the clock or a [genre] pill. */
+internal data class CaptionPart(val text: String, val value: Boolean, val trophy: Boolean = false, val genre: Boolean = false, val clock: Boolean = false)
 
 /**
  * The facts [lines] as the top stats read: values (the play time, "0 of 92", the next goal's name) apart from their
- * labels ("Today", "Next:"), the trophy before the count, segments parted by the separator dot.
+ * labels ("Next:"), the trophy before the count, the clock before the play time, segments parted by the separator dot.
  */
 internal fun homeCaptionParts(lines: List<InfoLine>): List<CaptionPart> = buildList {
     lines.forEachIndexed { i, line ->
         if (i > 0) add(CaptionPart(INFO_SEPARATOR, value = false))
         when (line.kind) {
             InfoKind.TIME -> {
-                val total = TOTAL_DURATION.matchEntire(line.text)
-                if (total != null) {
-                    total.groups[1]?.let { add(CaptionPart(it.value + TIME_SEPARATOR, value = false)) }
-                    add(CaptionPart(total.groupValues[2], value = true))
-                    add(CaptionPart(TIME_TOTAL_SUFFIX, value = false))
-                } else add(CaptionPart(line.text, value = false))
+                add(CaptionPart("", value = false, clock = true))
+                line.text.split(INFO_SEPARATOR).forEachIndexed { j, t ->
+                    if (j > 0) add(CaptionPart(INFO_SEPARATOR, value = false))
+                    add(CaptionPart(t, value = true))
+                }
             }
             InfoKind.ACHIEVEMENTS -> { add(CaptionPart("", value = false, trophy = true)); add(CaptionPart(line.text, value = true)) }
             InfoKind.COUNT, InfoKind.RELEASE -> add(CaptionPart(line.text, value = true))
@@ -326,6 +317,7 @@ internal fun HomeFactsLine(lines: List<InfoLine>, size: TextUnit, modifier: Modi
             buildAnnotatedString {
                 homeCaptionParts(shown).forEach { p ->
                     if (p.trophy) appendInlineContent(TROPHY, "[trophy]")
+                    else if (p.clock) appendInlineContent(CLOCK, "[clock]")
                     else if (p.genre) appendInlineContent(genreId(p.text), p.text)
                     else withStyle(SpanStyle(color = if (p.value) colors.listText else label)) { append(p.text) }
                 }
