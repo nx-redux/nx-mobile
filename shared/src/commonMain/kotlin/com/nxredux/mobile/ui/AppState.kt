@@ -4294,8 +4294,8 @@ class AppState(
                 is Screen.Games -> if (!s.isTab) letterJump(s, if (button == NxButton.R1) 1 else -1) else if (!repeat) switchTab(if (button == NxButton.R1) 1 else -1)
                 else -> switchTab(if (button == NxButton.R1) 1 else -1)
             }
-            // L2 / R2: the Games tab jumps by letter (its L1 / R1 are the tabs'); nothing anywhere else.
-            NxButton.L2, NxButton.R2 -> (_screen.value as? Screen.Games)?.takeIf { it.isTab }?.let { letterJump(it, if (button == NxButton.R2) 1 else -1) }
+            // L2 / R2: a game list jumps by letter (the Games tab's L1 / R1 are the tabs', a console list's jump too); nothing anywhere else.
+            NxButton.L2, NxButton.R2 -> (_screen.value as? Screen.Games)?.let { letterJump(it, if (button == NxButton.R2) 1 else -1) }
             else -> Unit
         }
     }

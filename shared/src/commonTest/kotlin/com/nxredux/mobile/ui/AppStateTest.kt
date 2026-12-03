@@ -9987,7 +9987,8 @@ class AppStateTest {
         assertEquals(MenuCategory.HOME, state.category())
     }
 
-    @Test fun l2_r2_do_nothing_outside_the_games_tab() = runTest {
+    // L2 / R2 jump only in a game list: on the main menu's tabs they do nothing; a console's list jumps on them as on L1 / R1.
+    @Test fun l2_r2_do_nothing_on_the_main_menu() = runTest {
         val state = state(MemorySettings(ContentRef("Home")), src = letteredGames())
         state.load(); advanceUntilIdle()
         val home = state.screen.value
@@ -9999,13 +10000,11 @@ class AppStateTest {
         state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.single())
         val list = assertIs<Screen.Games>(state.screen.value)
         state.select(1)
-        state.onButton(NxButton.R2)
-        assertSame(list, state.screen.value)
-        assertEquals(1, state.selection.value.index)
-        state.onButton(NxButton.L2)
-        assertEquals(1, state.selection.value.index)
-        state.onButton(NxButton.R1)                                          // a console's list: L1 / R1 still jump by letter
-        assertEquals(2, state.selection.value.index)
+        state.onButton(NxButton.R2)                                          // the next letter, as R1
+        val afterR2 = state.selection.value.index
+        state.select(1)
+        state.onButton(NxButton.R1)
+        assertEquals(state.selection.value.index, afterR2)
         assertSame(list, state.screen.value)
     }
 
@@ -10497,6 +10496,17 @@ class AppStateTest {
             state.select(7); state.onButton(NxButton.R1); assertEquals(7, at())               // the last group: stays
             assertIs<Screen.Games>(state.screen.value)                                        // no tab switched
         }
+    }
+
+    // L2 / R2 jump by letter in a console's list too, as L1 / R1 there and L2 / R2 on the Games tab.
+    @Test fun l2_and_r2_jump_by_letter_in_a_console_list() = runTest {
+        val state = lettersList(MenuStyle.LIST, MenuStyles.DEFAULT_ORIENTATION)
+        val at = { state.selection.value.index }
+        state.onButton(NxButton.R2); assertEquals(1, at())                                    // # -> A
+        state.onButton(NxButton.R2); assertEquals(3, at())                                    // A -> B
+        state.onButton(NxButton.DOWN)                                                         // Castlevania: C
+        state.onButton(NxButton.L2); assertEquals(3, at())                                    // the previous group: B
+        assertIs<Screen.Games>(state.screen.value)
     }
 
     @Test fun recently_played_is_not_in_name_order_so_l1_and_r1_do_nothing() = runTest {
