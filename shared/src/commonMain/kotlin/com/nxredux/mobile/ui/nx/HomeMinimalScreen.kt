@@ -63,7 +63,7 @@ internal fun HomeMinimalScreen(
             // The selection on the other tabs' line: the strip is short, not part of the page (the tablet's dock is).
             lineRoomBelow = if (tv) 0.dp else bottom.dp, lit = { selection() in names.indices },
         )
-        if (!tv) HomeGameHeaderBlock(frame, top, { homeGameHeader(rows.getOrNull(selection()), gameLine) }, iconsWidth)
+        if (homeGameHeaderShown(LocalLauncherChrome.current, tv)) HomeGameHeaderBlock(frame, top, { homeGameHeader(rows.getOrNull(selection()), gameLine) }, iconsWidth)
         if (tv) {
             val stats = view.stats ?: NO_STATS
             val dock = rows.drop(end)

@@ -61,6 +61,13 @@ class HomeTopBlockTest {
         assertEquals(null, homeGameHeader(null) { line })
     }
 
+    // List and Minimal Home's header follows Layouts → Page title (its room stays, so the names never move); a tablet has none.
+    @Test fun homeGameHeaderFollowsPageTitle() {
+        assertEquals(true, homeGameHeaderShown(launcherChromeFor(true, true, FooterMode.HINTS), tv = false))
+        assertEquals(false, homeGameHeaderShown(launcherChromeFor(false, true, FooterMode.HINTS), tv = false))
+        assertEquals(false, homeGameHeaderShown(launcherChromeFor(true, true, FooterMode.HINTS), tv = true))
+    }
+
     // The tools strip selected: the pinned tool's name alone (an app's too), "Pinned tools" on the strip's "+N".
     @Test fun homeGameHeaderNamesASelectedTool() {
         val line = listOf(com.nxredux.mobile.ui.InfoLine(com.nxredux.mobile.ui.InfoKind.TIME, "3h · Today"))

@@ -35,6 +35,12 @@ internal fun homeGameHeader(row: MainRow?, line: (GameEntry) -> List<InfoLine>):
 }
 
 /**
+ * Whether List and Minimal Home draw their header: on a handheld ([tv] has none: its dock holds the stats) while
+ * Layouts → Page title shows ([LauncherChrome.listTitle]). Hidden, its room stays ([homeListTop]), so the names never move.
+ */
+internal fun homeGameHeaderShown(chrome: LauncherChrome, tv: Boolean): Boolean = !tv && chrome.listTitle
+
+/**
  * Where List and Minimal Home's names start, dp: under the header on a handheld, as tall as the Games tab's
  * ([gamesTabHeaderHeight]) so both pages' names start alike, never above the icons' room ([iconsRoom]); a tablet
  * ([tv]) has no header (its dock holds the stats), so its names start under the icons.

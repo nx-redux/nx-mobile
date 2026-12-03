@@ -110,7 +110,7 @@ internal fun HomeListScreen(
                 names, gameAt, top.dp, onSelect, onOpen, onLongPress, Modifier.fillMaxSize().padding(bottom = bottom.dp),
                 lit = { selection() in games.indices },
             )
-            if (!tv) HomeGameHeaderBlock(frame, top, { homeGameHeader(rows.getOrNull(selection()), gameLine) }, iconsWidth)
+            if (homeGameHeaderShown(LocalLauncherChrome.current, tv)) HomeGameHeaderBlock(frame, top, { homeGameHeader(rows.getOrNull(selection()), gameLine) }, iconsWidth)
         }
         if (tv) {
             val stats = view.stats ?: NO_STATS
