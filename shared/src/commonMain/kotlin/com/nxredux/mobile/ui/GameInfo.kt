@@ -51,14 +51,14 @@ internal const val INFO_SEPARATOR = " · "
 
 /**
  * One segment of the info line (the UI shows the segments on one line, in order); the trophy goes before an
- * [InfoKind.ACHIEVEMENTS] one, the clock before an [InfoKind.TIME] one (the game's whole play time, as Home shows it).
+ * [InfoKind.ACHIEVEMENTS] one, the clock before an [InfoKind.TIME] one (the game's whole play time, then when it was last played).
  */
 data class InfoLine(val kind: InfoKind, val text: String)
 
 /**
  * The selected game's info segments, each left out without data: what Layouts → Game info picks first, the play time
- * (its whole play time, Game Tracker's duration) last. Achievements: "n of m" and "Next: <title>". Details
- * ([metaAlways], the default), or a game with no achievements to show (signed out, or no set): its stored ScreenScraper
+ * (its whole play time, Game Tracker's duration, then [whenText] of its last play: "3h 16m · Yesterday") last.
+ * Achievements: "n of m" and "Next: <title>". Details ([metaAlways], the default), or a game with no achievements to show (signed out, or no set): its stored ScreenScraper
  * facts ([meta]), its genre ([noGenre] without one: [NO_GENRE] in the menus, so every caption keeps its pill), then
  * "<year> · <publisher>". [full] false (a grid tile): the achievement count without the next goal, no details.
  */
@@ -74,7 +74,9 @@ internal fun gameInfoLines(
         val release = listOfNotNull(meta?.year?.trim()?.ifEmpty { null }, meta?.publisher?.trim()?.ifEmpty { null }).joinToString(INFO_SEPARATOR)
         if (release.isNotEmpty()) add(InfoLine(InfoKind.RELEASE, release))
     }
-    info?.totalMs?.takeIf { it > 0L }?.let { add(InfoLine(InfoKind.TIME, GameTimeFormat.duration(it))) }
+    info?.totalMs?.takeIf { it > 0L }?.let { ms ->
+        add(InfoLine(InfoKind.TIME, listOfNotNull(GameTimeFormat.duration(ms), info.lastPlayedAt?.let { whenText(now, it) }).joinToString(INFO_SEPARATOR)))
+    }
 }
 
 /**

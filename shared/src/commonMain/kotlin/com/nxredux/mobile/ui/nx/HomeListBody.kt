@@ -265,7 +265,13 @@ internal fun homeCaptionParts(lines: List<InfoLine>): List<CaptionPart> = buildL
     lines.forEachIndexed { i, line ->
         if (i > 0) add(CaptionPart(INFO_SEPARATOR, value = false))
         when (line.kind) {
-            InfoKind.TIME -> { add(CaptionPart("", value = false, clock = true)); add(CaptionPart(line.text, value = true)) }
+            InfoKind.TIME -> {
+                add(CaptionPart("", value = false, clock = true))
+                line.text.split(INFO_SEPARATOR).forEachIndexed { j, t ->
+                    if (j > 0) add(CaptionPart(INFO_SEPARATOR, value = false))
+                    add(CaptionPart(t, value = true))
+                }
+            }
             InfoKind.ACHIEVEMENTS -> { add(CaptionPart("", value = false, trophy = true)); add(CaptionPart(line.text, value = true)) }
             InfoKind.COUNT, InfoKind.RELEASE -> add(CaptionPart(line.text, value = true))
             InfoKind.GENRE -> genreParts(line.text).forEachIndexed { j, g ->

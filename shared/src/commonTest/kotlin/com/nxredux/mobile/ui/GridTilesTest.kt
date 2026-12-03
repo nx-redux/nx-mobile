@@ -310,8 +310,8 @@ class GridTilesTest {
         val played = mapOf(game.game.path to GameInfo(now - 4 * 86_400_000L, 1_063_000L, RaProgress(0, 47, next = "Mechanical Missiles")))
         fun line(info: Map<String, GameInfo>, achievements: Boolean) =
             gameListHeaderLine(gameInfoApart(info, now, game.game, GameMeta(stored, always = !achievements, shown = true)), achievements).map { it.text }
-        assertEquals(listOf("17m 43s"), line(played, achievements = true))
-        assertEquals(listOf("17m 43s"), line(played, achievements = false))
+        assertEquals(listOf("17m 43s · 4 days ago"), line(played, achievements = true))
+        assertEquals(listOf("17m 43s · 4 days ago"), line(played, achievements = false))
         assertEquals(listOf("0 of 47", "Next: Mechanical Missiles"), line(set, achievements = true))
         assertEquals(listOf("Platform", "1991 · Sega"), line(set, achievements = false))
         // Signed out (no progress read) with Achievements picked: the details.
@@ -331,8 +331,8 @@ class GridTilesTest {
         val info = mapOf(game.game.path to GameInfo(now - 4 * 86_400_000L, 1_063_000L, RaProgress(3, 35, next = "Next one")))
         val meta = GameMeta(emptyMap(), always = false, shown = true)
         assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME), gameInfoFor(info, now, game.game, full = true, meta).map { it.kind })
-        assertEquals(listOf("17m 43s"), gameListHeaderFor(info, now, game.game, meta, achievements = true).map { it.text })
-        assertEquals(listOf("17m 43s"), gameListHeaderFor(info, now, game.game, meta, achievements = false).map { it.text })
+        assertEquals(listOf("17m 43s · 4 days ago"), gameListHeaderFor(info, now, game.game, meta, achievements = true).map { it.text })
+        assertEquals(listOf("17m 43s · 4 days ago"), gameListHeaderFor(info, now, game.game, meta, achievements = false).map { it.text })
         assertEquals(emptyList(), gameListHeaderFor(info, now, null, meta, achievements = true))
     }
 

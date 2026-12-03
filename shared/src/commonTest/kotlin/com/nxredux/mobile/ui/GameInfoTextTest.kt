@@ -36,15 +36,15 @@ class GameInfoTextTest {
 
     @Test fun timeUsesTheGameTrackerFormatSoShortSessionsShow() {
         // 1 min 31 s must not round to "0.0 h": the menu shows what Game Tracker shows.
-        assertEquals(listOf("1m 31s"), gameInfoLines(GameInfo(now, 91_000, null), now, full = true).map { it.text })
-        assertEquals(listOf("12h 24m"), gameInfoLines(GameInfo(now, (12.4 * 3_600_000).toLong(), null), now, full = true).map { it.text })
+        assertEquals(listOf("1m 31s · Today"), gameInfoLines(GameInfo(now, 91_000, null), now, full = true).map { it.text })
+        assertEquals(listOf("12h 24m · Today"), gameInfoLines(GameInfo(now, (12.4 * 3_600_000).toLong(), null), now, full = true).map { it.text })
     }
 
-    // The time is the game's whole play time alone, as Home shows it (the clock drawn before it): no last-played label.
-    @Test fun theTimeIsThePlayTimeAlone() {
-        assertEquals(InfoLine(InfoKind.TIME, "18s"), gameInfoLines(GameInfo(now, 18_000, null), now, full = true).single())
-        assertEquals("17h 11m", gameInfoLines(GameInfo(now - day, (17 * 60 + 11) * 60_000L, null), now, full = true).single().text)
-        assertEquals("3h 16m", gameInfoLines(GameInfo(null, (3 * 60 + 16) * 60_000L, null), now, full = true).single().text)
+    // The time is the game's whole play time (the clock drawn before it), then when it was last played.
+    @Test fun theTimeIsThePlayTimeThenWhenPlayed() {
+        assertEquals(InfoLine(InfoKind.TIME, "18s · Today"), gameInfoLines(GameInfo(now, 18_000, null), now, full = true).single())
+        assertEquals("17h 11m · Yesterday", gameInfoLines(GameInfo(now - day, (17 * 60 + 11) * 60_000L, null), now, full = true).single().text)
+        assertEquals("3h 16m", gameInfoLines(GameInfo(null, (3 * 60 + 16) * 60_000L, null), now, full = true).single().text)   // no last play: the time alone
         assertEquals(emptyList(), gameInfoLines(GameInfo(now, null, null), now, full = true))   // last played, no time: nothing
         assertEquals(emptyList(), gameInfoLines(GameInfo(now, 0L, null), now, full = true))
     }
@@ -54,10 +54,10 @@ class GameInfoTextTest {
         val ra = RaProgress(0, 35, "That Was Easy")
         val both = GameInfo(now, 91_000, ra)
         assertEquals(
-            listOf(InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35"), InfoLine(InfoKind.NEXT, "Next: That Was Easy"), InfoLine(InfoKind.TIME, "1m 31s")),
+            listOf(InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35"), InfoLine(InfoKind.NEXT, "Next: That Was Easy"), InfoLine(InfoKind.TIME, "1m 31s · Today")),
             gameInfoLines(both, now, full = true),
         )
-        assertEquals(listOf("0 of 35", "1m 31s"), gameInfoLines(both, now, full = false).map { it.text })   // a grid tile: no next goal
+        assertEquals(listOf("0 of 35", "1m 31s · Today"), gameInfoLines(both, now, full = false).map { it.text })   // a grid tile: no next goal
         assertEquals(listOf("0 of 35", "Next: That Was Easy"), gameInfoLines(GameInfo(null, null, ra), now, full = true).map { it.text })
         assertEquals(listOf("39 of 39"), gameInfoLines(GameInfo(null, null, RaProgress(39, 39, null)), now, full = true).map { it.text })
         assertEquals(emptyList(), gameInfoLines(GameInfo(null, null, RaProgress(0, 0, null)), now, full = true))   // no set: nothing to earn
@@ -84,8 +84,8 @@ class GameInfoTextTest {
         val meta = com.nxredux.mobile.scraper.StoredGameInfo(synopsis = null, genre = "Action", year = "1989", publisher = "Nintendo", lang = null, ssId = null, fetchedAt = 0)
         val ra = RaProgress(0, 35, "That Was Easy")
         // Details first, the play time last.
-        assertEquals(listOf("Action", "1989 · Nintendo", "1m 31s"), gameInfoLines(GameInfo(now, 91_000, null), now, full = true, meta).map { it.text })
-        assertEquals(listOf("Action", "1989 · Nintendo", "1m 31s"), gameInfoLines(GameInfo(now, 91_000, ra), now, full = true, meta, metaAlways = true).map { it.text })
+        assertEquals(listOf("Action", "1989 · Nintendo", "1m 31s · Today"), gameInfoLines(GameInfo(now, 91_000, null), now, full = true, meta).map { it.text })
+        assertEquals(listOf("Action", "1989 · Nintendo", "1m 31s · Today"), gameInfoLines(GameInfo(now, 91_000, ra), now, full = true, meta, metaAlways = true).map { it.text })
         // Achievements picked, none to show: the details instead.
         assertEquals(listOf("Action", "1989 · Nintendo"), gameInfoLines(GameInfo(null, null, RaProgress(0, 0, null)), now, full = true, meta).map { it.text })
         assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE), gameInfoLines(null, now, full = true, meta).map { it.kind })   // never played

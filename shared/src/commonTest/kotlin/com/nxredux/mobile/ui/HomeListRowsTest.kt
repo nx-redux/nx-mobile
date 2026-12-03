@@ -80,6 +80,11 @@ class HomeListRowsTest {
             CaptionPart("", false, clock = true), CaptionPart("1h 17m", true),
         ), parts)
         assertEquals(listOf(CaptionPart("", false, clock = true), CaptionPart("2m 5s", true)), homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "2m 5s"))))
+        // The play time then when it was played: the dot between them in the label grey.
+        assertEquals(
+            listOf(CaptionPart("", false, clock = true), CaptionPart("2m 5s", true), CaptionPart(" · ", false), CaptionPart("Yesterday", true)),
+            homeCaptionParts(listOf(InfoLine(InfoKind.TIME, "2m 5s · Yesterday"))),
+        )
     }
 
     // Minimal Home: only Continue keeps its tag; every other name stands alone.
