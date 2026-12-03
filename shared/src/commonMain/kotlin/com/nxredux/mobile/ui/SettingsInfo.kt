@@ -134,7 +134,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     )
     SettingsKind.APP_ICONS -> quiet(
         "How Android apps' icons look in Tools",
-        "How the Android apps you added to Tools look in the Tools tab's Grid, and every app in Tools → Apps. White: " +
+        "How the Android apps you added to Tools look in the Tools tab's Grid, and every app in Tools → Apps. Minimal: " +
             "their white outline, as the other tools. Original: their own colours, the selected one ringed in the accent.",
     )
     SettingsKind.RESET_DEFAULTS -> resetText(section, row.note)

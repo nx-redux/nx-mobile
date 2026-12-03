@@ -127,15 +127,15 @@ enum class UnselectedArt(val label: String) {
 }
 
 /**
- * Appearance → App icons: how the Tools tab's Grid and the app drawer draw an Android app's icon. WHITE (the default):
+ * Appearance → App icons: how the Tools tab's Grid and the app drawer draw an Android app's icon. MINIMAL (the default):
  * its white silhouette, as every tool's. ORIGINAL: its own colours, the selection ringed in the accent. Stored by [name]
  * ([fromStored]).
  */
 enum class AppIconStyle(val label: String) {
-    WHITE("White"), ORIGINAL("Original");
+    MINIMAL("Minimal"), ORIGINAL("Original");
 
     companion object {
-        val DEFAULT = WHITE
+        val DEFAULT = MINIMAL
 
         /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
         fun fromStored(name: String?): AppIconStyle = entries.firstOrNull { it.name == name } ?: DEFAULT
@@ -341,7 +341,7 @@ interface AppSettings {
     var consoleArt: ConsoleArt
     /** Appearance → Unselected art ([UnselectedArt.DEFAULT] Row focus). */
     var unselectedArt: UnselectedArt
-    /** Appearance → App icons ([AppIconStyle.DEFAULT] White). */
+    /** Appearance → App icons ([AppIconStyle.DEFAULT] Minimal). */
     var appIconStyle: AppIconStyle
     /** Layouts → List art ([GameListArt.DEFAULT] Screenshot). */
     var gameListArt: GameListArt

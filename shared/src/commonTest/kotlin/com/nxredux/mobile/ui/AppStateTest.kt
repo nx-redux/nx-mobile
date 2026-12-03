@@ -6025,7 +6025,7 @@ class AppStateTest {
                 SettingsRow(SettingsKind.TEXT_SIZE, "Text size", "Large"),
                 SettingsRow(SettingsKind.BUTTON_LAYOUT, "Button layout", "Default"),
                 SettingsRow(SettingsKind.UNSELECTED_ART, "Unselected art", "Row focus"),
-                SettingsRow(SettingsKind.APP_ICONS, "App icons", "White"),
+                SettingsRow(SettingsKind.APP_ICONS, "App icons", "Minimal"),
                 SettingsRow(SettingsKind.RESET_DEFAULTS, "Reset to defaults", note = appearanceResetScope(padShown = true)),
             ),
             assertIs<Screen.Settings>(state.screen.value).rows,
@@ -12432,7 +12432,7 @@ class AppStateTest {
         assertEquals(com.nxredux.mobile.settings.UnselectedArt.ROW_FOCUS, settings.unselectedArt)
     }
 
-    // Appearance → App icons: White (the default) or Original; Reset to defaults brings White back.
+    // Appearance → App icons: Minimal (the default) or Original; Reset to defaults brings Minimal back.
     @Test fun appearance_app_icons_cycles_and_resets() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)
@@ -12443,7 +12443,7 @@ class AppStateTest {
         assertEquals(com.nxredux.mobile.settings.AppIconStyle.ORIGINAL, settings.appIconStyle)
         assertEquals("Original", assertIs<Screen.Settings>(state.screen.value).rows[i].secondary)
         state.select(assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS }); state.onButton(NxButton.A); state.onButton(NxButton.A)
-        assertEquals(com.nxredux.mobile.settings.AppIconStyle.WHITE, settings.appIconStyle)
+        assertEquals(com.nxredux.mobile.settings.AppIconStyle.MINIMAL, settings.appIconStyle)
     }
 
     // Touch only: a value row of three or more opens a chooser (every value, the current one marked); a pick applies it.

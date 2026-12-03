@@ -11,14 +11,14 @@ class AppIconStyleTest {
     @Test fun only_an_app_takes_its_own_colours_and_only_when_set() {
         assertTrue(appIconOriginal(AppIconStyle.ORIGINAL, "com.example.app"))
         assertFalse(appIconOriginal(AppIconStyle.ORIGINAL, null))
-        assertFalse(appIconOriginal(AppIconStyle.WHITE, "com.example.app"))
+        assertFalse(appIconOriginal(AppIconStyle.MINIMAL, "com.example.app"))
     }
 
-    // White is the default; an unknown or missing stored value reads as it.
-    @Test fun white_is_the_default() {
-        assertEquals(AppIconStyle.WHITE, AppIconStyle.DEFAULT)
-        assertEquals(AppIconStyle.WHITE, AppIconStyle.fromStored(null))
-        assertEquals(AppIconStyle.WHITE, AppIconStyle.fromStored("PINK"))
+    // Minimal is the default; an unknown or missing stored value reads as it.
+    @Test fun minimal_is_the_default() {
+        assertEquals(AppIconStyle.MINIMAL, AppIconStyle.DEFAULT)
+        assertEquals(AppIconStyle.MINIMAL, AppIconStyle.fromStored(null))
+        assertEquals(AppIconStyle.MINIMAL, AppIconStyle.fromStored("PINK"))
         assertEquals(AppIconStyle.ORIGINAL, AppIconStyle.fromStored("ORIGINAL"))
     }
 }
