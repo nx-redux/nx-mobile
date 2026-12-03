@@ -1,5 +1,12 @@
 # TODO list
 
+## DS Software by default on Adreno 6xx: checks owed
+
+- [ ] An Adreno 6xx phone (the #276 reporter's Retroid Pocket 5): a DS game starts on Software, New Super Mario Bros.
+      sprites draw clean, full speed; Emulator Settings shows Software as the default.
+- [ ] Later: the sprite shaders' OAM block without bool/bvec2 members (ints), tried on an Adreno 6xx through a test
+      build; if clean, Adreno 6xx goes back to OpenGL.
+
 ## Shrunk release build: device checks owed
 
 The release build is now shrunk (not renamed) and ships a baseline profile. Checked on the Nova on the perf build: the
