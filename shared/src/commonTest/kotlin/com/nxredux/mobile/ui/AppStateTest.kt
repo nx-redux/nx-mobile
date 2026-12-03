@@ -4501,6 +4501,21 @@ class AppStateTest {
     private fun gridHome() = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.GRID) }
     private val novaHome = HomeFrame(640f, 436f, false, insetStart = 38f, insetEnd = 38f)
 
+    // Layouts → Home → Stats Hide: Home loses its This month card at once, back on the menu (not on the next rebuild).
+    @Test fun hiding_home_stats_takes_the_cards_off_home_at_once() = runTest {
+        val settings = gridHome()
+        val state = homeFixture(settings)
+        state.onHomeLayout(novaHome); advanceUntilIdle()
+        assertTrue(MainRow.MonthCard in assertIs<Screen.Systems>(state.screen.value).rows)
+        state.openSettings(SettingsSection.LAYOUT_HOME)
+        state.select(assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.kind == SettingsKind.HOME_STATS })
+        state.padStep(NxButton.RIGHT); advanceUntilIdle()
+        assertFalse(settings.menuHomeStats)
+        repeat(4) { if (state.screen.value !is Screen.Systems) state.back() }
+        advanceUntilIdle()
+        assertTrue(MainRow.MonthCard !in assertIs<Screen.Systems>(state.screen.value).rows)
+    }
+
     // Calm grid: Continue, This month, the pinned games, then the tools strip (no add square in its spare room).
     @Test fun grid_home_rows_are_the_unit_grid_then_the_strip() = runTest {
         val state = homeFixture(gridHome())

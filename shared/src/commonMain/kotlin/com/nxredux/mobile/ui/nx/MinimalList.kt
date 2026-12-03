@@ -401,7 +401,8 @@ private fun MinimalNames(
     }
     val dragPos = remember(pos) { mutableFloatStateOf(Float.NaN) }
     val at = rememberShownPosition(pos, dragPos)
-    val taps = rememberItemTaps(selection, count, onSelect, onOpen, onLongPress, onSwipeSelect)
+    // Unlit (Home's strip has the selection), the name in its place is not the selection: a tap selects it.
+    val taps = rememberItemTaps({ if (lit()) selection() else -1 }, count, onSelect, onOpen, onLongPress, onSwipeSelect)
     // The selected name slides when it is cut, only once the page has come in and the list is still: a moving list or a
     // morph's flight keeps the plain ellipsis.
     val slides by remember(pos, dragPos, motion, page) {

@@ -100,10 +100,13 @@ internal fun homeViewBottom(u: HomeUnits, hasTools: Boolean): Float = if (hasToo
 /** The tools strip's places on a handheld: a unit square under each column. */
 internal fun homeToolsFit(u: HomeUnits): Int = u.cols
 
-/** The TV dock's tool squares: as many as fit left of the two stats [chips] (with none, across the page). */
+/**
+ * The TV dock's tool squares: as many as fit left of the two stats [chips] (with none, across the page); one at least,
+ * so on an upright tablet too narrow for a square beside the chips the tools stay reachable behind "+N".
+ */
 internal fun homeDockFit(u: HomeUnits, chips: Boolean): Int {
     val room = u.w - u.insetStart - u.insetEnd - if (chips) 2 * HOME_DOCK_CHIP_W + HOME_GAP + HOME_DOCK_PART else 0f
-    return max(0, ((room + HOME_GAP) / (HOME_DOCK_SQUARE + HOME_GAP)).toInt())
+    return max(1, ((room + HOME_GAP) / (HOME_DOCK_SQUARE + HOME_GAP)).toInt())
 }
 
 /** The tablet dock's tool squares and chips, left edges in order for its [dock] rows (tools first, then the chips). */

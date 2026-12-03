@@ -56,6 +56,11 @@ class HomeUnitsTest {
         val u = homeUnits(frame(1316f, 779f, 38f))
         assertEquals(9, homeDockFit(u, chips = true)); assertEquals(18, homeDockFit(u, chips = false))
     }
+    // An upright tablet too narrow for a square beside both chips still keeps one place: its tools behind "+N", reachable.
+    @Test fun dockFitKeepsOnePlace() {
+        val u = homeUnits(frame(640f, 1100f, 62f))
+        assertEquals(1, homeDockFit(u, chips = true))
+    }
 }
 
 class PinnedSheetColsTest {

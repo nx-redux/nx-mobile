@@ -172,7 +172,8 @@ internal fun MainListBody(
             state = state, verticalArrangement = Arrangement.Bottom, flingBehavior = rememberNxRowSnapFling(state),
         ) {
             itemsIndexed(names) { r, name ->
-                val selected by remember(r) { derivedStateOf { r == selectionState.value() } }
+                // Unlit (Home's strip has the selection), the row in its place is not the selection: a tap selects it.
+                val selected by remember(r) { derivedStateOf { r == selectionState.value() && shownState.value } }
                 val lit by remember(glide, r) { derivedStateOf { r == glide.litIndex && shownState.value } }
                 Box(
                     Modifier.fillMaxWidth().height(pitch)
