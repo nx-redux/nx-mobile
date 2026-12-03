@@ -1,5 +1,24 @@
 # TODO list
 
+## Home revamp (feat/home-revamp): checks and follow-ups owed
+
+Checked on the Nova (one screen) and on the emulator at the Nova's size: every Home layout, the Games tab and a
+console's list in every layout, the Tools grid and drawer, This month, SELECT + Left / Right, L2 / R2, Page title off.
+
+- [ ] The Fold (cover and unfolded) and the AYANEO: Home in all four layouts, a console's list, the Tools grid.
+- [ ] A tablet (Tab S10 FE) on its side and upright: Home's dock and chips, the Games tab's Grid top block.
+- [ ] Upright tablets 600-771 dp wide: the dock fits only "+N" beside the two chips (the chips also start off the
+      page under about 672 dp). Needs a design: stack the chips, or drop them when they don't fit.
+- [ ] Not seen on screen: the Android games picker in colour, the Game Switcher's header on the icon line, the
+      Settings pages after App icons moved to Layouts -> Tools.
+- [ ] Minor, left open: Carousel Home's UP from the strip can land on This month instead of Continue when the first
+      stats arrive while the strip holds the selection (the card it remembers is an index).
+- [ ] Minor, left open: the Calm grid doesn't scroll back to the selection after a finger drag when the d-pad moves
+      within the same row.
+- [ ] Docs (nx-redux-docs): Home's four layouts, the Games tab and game lists' new top and Grid, the Tools grid,
+      SELECT + Left / Right for layouts, L2 / R2 letter jumps, Layouts -> Tools -> App icons, Unselected art's reach;
+      re-capture the Layouts pictures (onboarding_*).
+
 ## Shrunk release build: device checks owed
 
 The release build is now shrunk (not renamed) and ships a baseline profile. Checked on the Nova on the perf build: the
