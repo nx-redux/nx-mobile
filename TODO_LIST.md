@@ -4,8 +4,20 @@
 
 - [ ] An Adreno 6xx phone (the #276 reporter's Retroid Pocket 5): a DS game starts on Software, New Super Mario Bros.
       sprites draw clean, full speed; Emulator Settings shows Software as the default.
-- [ ] Later: the sprite shaders' OAM block without bool/bvec2 members (ints), tried on an Adreno 6xx through a test
-      build; if clean, Adreno 6xx goes back to OpenGL.
+- [ ] Later: the sprite shaders' sprite table as flat ints (no bool/bvec2, no indexed struct array), sent to the
+      reporter as a test build; if clean on the RP5, Adreno 6xx goes back to OpenGL.
+
+## 3DS Disable Right Eye Render, Accurate Multiplication off: device checks owed
+
+Checked on the Nova: the option reads back from the probe; Mario Kart 7 holds 60 fps on both APIs at 1x and 3x.
+
+- [x] Disable Right Eye Render on vs off, Mario Kart 7 race on the AYANEO (OpenGL ES): about 50 fps -> 60 at 1x and 2x.
+- [ ] Disable Right Eye Render on by default: no flicker in Super Mario 3D Land, New Super Mario Bros. 2, Mario Kart 7,
+      Pokémon Ultra Sun and a few others, watched on screen.
+- [ ] A stereo 3D mode on with Disable Right Eye Render on: both eyes still drawn.
+- [ ] A game with Accurate Multiplication off: no new lighting or shadow glitches (saved per-game configs keep it on).
+- [ ] Graphics API Auto on an Adreno phone (system driver, then a custom one): the 3DS starts on Vulkan; a game that
+      fails there falls back to OpenGL ES.
 
 ## Shrunk release build: device checks owed
 

@@ -118,7 +118,7 @@ object GraphicsApiOptions {
     fun autoIsVulkan(switch: VulkanSwitch?, gpu: String?, customDriver: Boolean = false): Boolean = switch != null &&
         (switch.autoOnXclipse && DeviceTraits.isXclipse(gpu) ||
             switch.autoOnMali && DeviceTraits.isMali(gpu) && (!switch.maliNeedsCustomDriver || customDriver) ||
-            switch.adrenoAutoWithCustomDriver && DeviceTraits.isAdreno(gpu) && customDriver)
+            DeviceTraits.isAdreno(gpu) && (switch.autoOnAdreno || switch.adrenoAutoWithCustomDriver && customDriver))
 
     /**
      * Auto ([value] Auto or unset) is Vulkan for the custom driver alone: without it Auto would be OpenGL ES. When that
