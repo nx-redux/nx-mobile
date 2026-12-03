@@ -27,6 +27,7 @@ class AppIconsTest {
         override fun setHome(on: Boolean) = Unit
         override suspend fun icon(id: String): ImageBitmap? { asked += id; gate?.await(); return null }
         override suspend fun silhouette(id: String): ImageBitmap? { asked += "mono $id"; gate?.await(); return null }
+        override suspend fun layers(id: String): AppIconLayers? { asked += "layers $id"; gate?.await(); return null }
     }
 
     @Test fun nothingIsCachedBeforeALoad() = runTest {
@@ -90,6 +91,27 @@ class AppIconsTest {
         assertEquals(listOf("a/A", "mono a/A", "mono b/B", "mono b/B"), launcher.asked)
     }
 
+    // An adaptive icon's layers are a load of their own, cached once (none too: a legacy icon), apart from the icon.
+    @Test fun layersAreTheirOwnLoad() = runTest {
+        val launcher = CountingLauncher()
+        val icons = AppIcons(launcher, backgroundScope)
+        assertNull(icons.loadLayers("a/A")); assertNull(icons.loadLayers("a/A")); icons.load("a/A")
+        icons.retain(emptyList())
+        icons.loadLayers("a/A")
+        assertEquals(listOf("layers a/A", "a/A", "layers a/A"), launcher.asked)
+    }
+
+    // Layers count their picture's bytes.
+    @Test fun layersCountTheirPicture() = runTest {
+        val launcher = IconLauncher()
+        val icons = AppIcons(launcher, backgroundScope, PictureHolderSet(), maxBytes = 1000)
+        icons.loadLayers("a/A"); icons.loadLayers("b/B")    // 2 x 400 bytes: both kept
+        icons.loadLayers("a/A"); icons.loadLayers("b/B")
+        icons.loadLayers("c/C")                              // 1500: A goes
+        icons.loadLayers("a/A")
+        assertEquals(listOf("layers a/A", "layers b/B", "layers c/C", "layers a/A"), launcher.asked)
+    }
+
     /** A [w] x [h] icon of [config] with no pixels: enough for the holder to count its bytes. */
     private class FakeIcon(override val width: Int, override val height: Int, override val config: ImageBitmapConfig) : ImageBitmap {
         override val colorSpace: ColorSpace get() = ColorSpaces.Srgb
@@ -108,6 +130,9 @@ class AppIconsTest {
         override fun setHome(on: Boolean) = Unit
         override suspend fun icon(id: String): ImageBitmap { asked += id; return FakeIcon(10, 10, ImageBitmapConfig.Argb8888) }
         override suspend fun silhouette(id: String): ImageBitmap { asked += "mono $id"; return FakeIcon(10, 10, ImageBitmapConfig.Alpha8) }
+        override suspend fun layers(id: String): AppIconLayers {
+            asked += "layers $id"; return AppIconLayers(FakeIcon(10, 10, ImageBitmapConfig.Argb8888), ground = 0, light = false)
+        }
     }
 
     // Past the bound the icon used longest ago goes; one a tile has just drawn stays.

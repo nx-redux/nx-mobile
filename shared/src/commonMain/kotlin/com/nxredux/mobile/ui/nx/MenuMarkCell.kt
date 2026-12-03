@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.launcher.AppIconLayers
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -83,7 +84,8 @@ internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Flo
     if (tile is GridTile.Tool) {
         // App icons Original: an app's own colours, which cannot take the accent, so the selection is ringed as Home's.
         if (appIconOriginal(LocalAppIconStyle.current, tile.appId)) {
-            ToolTileCell(tile.lines.joinToString("\n"), lit, cellW, modifier, ring = true) { m, ink -> ToolIconOriginal(tile.icon, tile.appId, ink, m) }
+            val colours = rememberAppColours(tile.appId)
+            ToolTileCell(tile.lines.joinToString("\n"), lit, cellW, modifier, ring = true, fill = colours.layers) { m, ink -> AppColourIcon(colours, tile.icon, ink, m) }
         } else ToolTileCell(tile.lines.joinToString("\n"), lit, cellW, modifier) { m, ink -> ToolIcon(tile.icon, tile.appId, ink, m) }
         return
     }
@@ -126,13 +128,17 @@ private val TOOL_TILE_NAME_INSET = 6.dp
 /**
  * The Tools grid's tile, [cellW] dp wide: [mark] (drawn in the modifier and ink it is given) at a fixed spot from the
  * top over [name]'s two reserved lines, in the mark tiles' faint edge; the ink eases to the accent as it is [lit], and
- * with [ring] (an app in its own colours) the lit tile is ringed in the accent as Home's.
+ * with [ring] (an app in its own colours) the lit tile is ringed in the accent as Home's. With [fill] (an adaptive icon's
+ * layers) the tile is filled with its ground ([appFill]), the name in black or white on it ([appFillInk]).
  */
 @Composable
-internal fun ToolTileCell(name: String, lit: Boolean, cellW: Float, modifier: Modifier = Modifier, ring: Boolean = false, mark: @Composable (Modifier, Color) -> Unit) {
+internal fun ToolTileCell(name: String, lit: Boolean, cellW: Float, modifier: Modifier = Modifier, ring: Boolean = false,
+    fill: AppIconLayers? = null, mark: @Composable (Modifier, Color) -> Unit,
+) {
     val colors = LocalNxColors.current
     val litness = nxLitness(lit)
     val ink = lerp(colors.main.copy(alpha = CONSOLE_DIM_ALPHA), colors.accent, litness())   // role: an unselected tool tile's mark
+    val nameInk = fill?.let(::appFillInk) ?: ink
     val edge = colors.main.copy(alpha = MARK_EDGE_ALPHA)   // role: a Grid mark tile's edge
     val nameStyle = TextStyle(
         fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = TOOL_TILE_NAME_SP.sp,
@@ -143,6 +149,7 @@ internal fun ToolTileCell(name: String, lit: Boolean, cellW: Float, modifier: Mo
     // up across a row. Each line draws on its own single-line Text so a long word after a line break never collapses.
     Column(
         modifier.fillMaxSize().then(if (ring && lit) Modifier.homeFrame(true, NX_TILE_CORNER.dp, colors.background) else Modifier)
+            .appFill(fill, NX_TILE_CORNER.dp)
             .border(1.dp, edge, RoundedCornerShape(NX_TILE_CORNER.dp))
             .padding(horizontal = TOOL_TILE_NAME_INSET, vertical = TOOL_TILE_PAD_V.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -158,8 +165,8 @@ internal fun ToolTileCell(name: String, lit: Boolean, cellW: Float, modifier: Mo
                 else markNameLines(name, 2) { measurer.measure(it, nameStyle, softWrap = false, maxLines = 1).size.width <= width }
             }
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                lines.forEach { Text(it, color = ink, style = nameStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                repeat((2 - lines.size).coerceAtLeast(0)) { Text("", color = ink, style = nameStyle, maxLines = 1) }
+                lines.forEach { Text(it, color = nameInk, style = nameStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                repeat((2 - lines.size).coerceAtLeast(0)) { Text("", color = nameInk, style = nameStyle, maxLines = 1) }
             }
         }
     }

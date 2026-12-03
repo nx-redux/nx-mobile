@@ -17,7 +17,14 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import com.nxredux.mobile.launcher.AppIconLayers
 import com.nxredux.mobile.launcher.AppIcons
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
+import com.nxredux.mobile.launcher.ADAPTIVE_ICON_SPAN
 import com.nxredux.mobile.settings.AppIconStyle
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -44,16 +51,50 @@ val LocalAppIconStyle = staticCompositionLocalOf { AppIconStyle.DEFAULT }
 /** Whether a tool's icon draws in its own colours: an Android app's ([appId]) with App icons [style] Original. */
 internal fun appIconOriginal(style: AppIconStyle, appId: String?): Boolean = style == AppIconStyle.ORIGINAL && appId != null
 
+/** An app in its own colours: its icon's [layers] when it is adaptive, else its full-colour [icon]; both null while loading. */
+internal class AppColours(val layers: AppIconLayers?, val icon: ImageBitmap?)
+
 /**
- * An Android app's ([appId]) icon in its own colours, or, with none (or still loading), the tool's glyph [icon] tinted
- * [tint] as [ToolIcon] draws it.
+ * App [id] in its own colours ([AppColours]): its layers first, its icon only when it has none (a legacy icon). The
+ * cached ones at once, else loaded in the background (only on a page in view).
  */
 @Composable
-internal fun ToolIconOriginal(icon: DrawableResource, appId: String?, tint: Color, modifier: Modifier = Modifier) {
-    val app = rememberAppIcon(appId)
-    if (app != null) Image(app, contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit)
-    else Image(painterResource(icon), contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(tint))
+internal fun rememberAppColours(id: String?): AppColours {
+    val icons = LocalAppIcons.current
+    if (id == null || icons == null) return AppColours(null, null)
+    val now = icons.cachedLayers(id).let { l -> AppColours(l, if (l == null && icons.layersKnown(id)) icons.cached(id) else null) }
+    if (!pageInView()) return now
+    val shown by produceState(now, icons, id) {
+        val layers = icons.loadLayers(id)
+        value = AppColours(layers, if (layers == null) icons.load(id) else null)
+    }
+    return shown
 }
+
+/**
+ * [colours]' mark in this box: an adaptive icon unmasked, its whole layers spilling past the box ([ADAPTIVE_ICON_SPAN])
+ * into a tile filled with its ground ([appFill]), which clips them; a legacy icon whole; or, still loading or with none,
+ * the tool's glyph [icon] tinted [tint] as [ToolIcon] draws it.
+ */
+@Composable
+internal fun AppColourIcon(colours: AppColours, icon: DrawableResource, tint: Color, modifier: Modifier = Modifier) {
+    val layers = colours.layers
+    when {
+        layers != null -> Image(
+            layers.art, contentDescription = null, contentScale = ContentScale.Fit,
+            modifier = modifier.graphicsLayer { scaleX = ADAPTIVE_ICON_SPAN; scaleY = ADAPTIVE_ICON_SPAN },
+        )
+        colours.icon != null -> Image(colours.icon, contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit)
+        else -> Image(painterResource(icon), contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(tint))
+    }
+}
+
+/** A tile filled with [layers]' ground, clipped to its shape at corner [radius] (its icon's spill too); none: as it is. */
+internal fun Modifier.appFill(layers: AppIconLayers?, radius: Dp): Modifier =
+    if (layers == null) this else clip(RoundedCornerShape(radius)).background(Color(layers.ground))
+
+/** Text on [layers]' fill: black on a light one, else white. */
+internal fun appFillInk(layers: AppIconLayers): Color = if (layers.light) Color.Black else Color.White
 
 /**
  * A tool's icon tinted [tint]: an Android app ([appId]) draws its icon's silhouette, any other tool (or an app with no

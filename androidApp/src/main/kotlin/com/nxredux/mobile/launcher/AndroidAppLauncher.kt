@@ -95,6 +95,43 @@ class AndroidAppLauncher(private val activity: ComponentActivity, private val re
         }.getOrNull()
     }
 
+    /**
+     * [id]'s adaptive icon as its package ships it ([packagedIcon]), unmasked: both layers drawn whole at [ICON_PX], and
+     * the colour along its background layer's edges (its [RIM_PX] outer pixels at [BACK_PX]), with whether that is
+     * light ([appIconFillLight]). A background is often more than a colour (a clock's dial), so only its rim fills a tile.
+     * Null for a legacy icon.
+     */
+    override suspend fun layers(id: String): AppIconLayers? = withContext(Dispatchers.IO) {
+        val c = component(id) ?: return@withContext null
+        runCatching {
+            val icon = (packagedIcon(c) ?: launcherIcon(c)) as? AdaptiveIconDrawable ?: return@runCatching null
+            val back = icon.background ?: return@runCatching null
+            val art = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(art)
+            for (layer in listOfNotNull(back, icon.foreground)) layer.run { setBounds(0, 0, ICON_PX, ICON_PX); draw(canvas) }
+            val rim = Bitmap.createBitmap(BACK_PX, BACK_PX, Bitmap.Config.ARGB_8888)
+            back.setBounds(0, 0, BACK_PX, BACK_PX)
+            back.draw(Canvas(rim))
+            val ground = rimColour(rim).also { rim.recycle() }
+            AppIconLayers(art.asImageBitmap(), ground, appIconFillLight(ground))
+        }.getOrNull()
+    }
+
+    /** [bitmap]'s average colour along its edges ([RIM_PX] deep), opaque: each pixel weighted by its alpha over black. */
+    private fun rimColour(bitmap: Bitmap): Int {
+        val w = bitmap.width; val h = bitmap.height
+        val px = IntArray(w * h).also { bitmap.getPixels(it, 0, w, 0, 0, w, h) }
+        var r = 0L; var g = 0L; var b = 0L; var n = 0L
+        for (y in 0 until h) for (x in 0 until w) {
+            if (x in RIM_PX until w - RIM_PX && y in RIM_PX until h - RIM_PX) continue
+            val p = px[y * w + x]
+            val a = p ushr 24
+            r += (p shr 16 and 0xFF) * a; g += (p shr 8 and 0xFF) * a; b += (p and 0xFF) * a; n += 255
+        }
+        if (n == 0L) return 0xFF000000.toInt()
+        return (0xFF shl 24) or ((r / n).toInt() shl 16) or ((g / n).toInt() shl 8) or (b / n).toInt()
+    }
+
     private fun alphaOf(pixels: IntArray) = IntArray(pixels.size) { IconSilhouette.shapeAlpha(pixels[it] ushr 24) }
 
     /**
@@ -219,6 +256,8 @@ class AndroidAppLauncher(private val activity: ComponentActivity, private val re
     private companion object {
         const val OUYA_GAME = "tv.ouya.intent.category.GAME"   // an OUYA-era game activity: a game even without the category or flag
         const val ICON_PX = 192   // sharp at the menu tiles' 48-60 dp tool icons on a 3x screen; Home's large faint one scales it up
+        const val BACK_PX = 64    // a background layer drawn to read its rim's colour
+        const val RIM_PX = 4      // its rim, a sixteenth of it: the part of the layer a launcher's mask always cuts off
         const val SHAPE_PX = 288  // the visible square a silhouette is cut from: its logo, about two thirds of it, still fills ICON_PX
     }
 }

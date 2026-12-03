@@ -89,17 +89,25 @@ internal fun Modifier.homeTaps(i: Int, selection: () -> Int, onSelect: (Int) -> 
     }
 }
 
-/** One square of the tools strip or the dock: a pinned tool's icon or "+N", [size] across. */
+/**
+ * One square of the tools strip or the dock: a pinned tool's icon or "+N", [size] across. An Android app keeps its own
+ * colours; with App icons Original an adaptive one fills the square as a launcher's icon, its logo on its ground.
+ */
 @Composable
 internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, radius: Dp, modifier: Modifier = Modifier, ringGround: Color = Color.Black) {
     val colors = LocalNxColors.current
     when (row) {
         is MainRow.PinnedTool -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround), contentAlignment = Alignment.Center) {
             val tool = row.row
-            val app = rememberAppIcon(tool.appId)
-            // An Android app keeps its own colours; a tool's glyph is in the ink.
-            if (app != null) Image(app, tool.label, Modifier.size(size * 0.46f), contentScale = ContentScale.Fit)
-            else ToolIcon(toolIcon(tool.kind), tool.appId, colors.listText, Modifier.size(size * 0.43f))
+            val layers = if (appIconOriginal(LocalAppIconStyle.current, tool.appId)) rememberAppColours(tool.appId).layers else null
+            val app = if (layers == null) rememberAppIcon(tool.appId) else null
+            when {
+                layers != null -> Box(Modifier.fillMaxSize().appFill(layers, radius)) {
+                    AppColourIcon(AppColours(layers, null), toolIcon(tool.kind), colors.listText, Modifier.fillMaxSize())
+                }
+                app != null -> Image(app, tool.label, Modifier.size(size * 0.46f), contentScale = ContentScale.Fit)
+                else -> ToolIcon(toolIcon(tool.kind), tool.appId, colors.listText, Modifier.size(size * 0.43f))   // a tool's glyph in the ink
+            }
         }
         is MainRow.MoreTools -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround), contentAlignment = Alignment.Center) {
             // role: the strip's "+N" count

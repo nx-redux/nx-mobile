@@ -18,6 +18,8 @@ interface AppLauncher {
      * null when it has no logo apart from its background (the tile draws the generic app glyph). Off the main thread.
      */
     suspend fun silhouette(id: String): ImageBitmap? = null
+    /** [id]'s adaptive icon's layers ([AppIconLayers]); null for a legacy icon, or none. Off the main thread. */
+    suspend fun layers(id: String): AppIconLayers? = null
     /** Starts [id]; false when it cannot be started. */
     fun launch(id: String): Boolean
     /** This app is the default home app right now. */
