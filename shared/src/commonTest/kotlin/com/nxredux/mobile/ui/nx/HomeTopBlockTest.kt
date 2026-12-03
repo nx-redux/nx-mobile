@@ -43,6 +43,31 @@ class HomeTopBlockTest {
     }
     @Test fun homeFactsGame() =
         assertEquals(HomeFacts("Game Boy Advance", "14h 32m", 21 to 60), homeFacts(MainRow.Pin(aw), info, stats, signedIn = true))
+    // A played game's time is followed by when it was last played.
+    @Test fun homeFactsGameSaysWhenPlayed() {
+        val day = 86_400_000L
+        val played = GameInfo(lastPlayedAt = 10 * day, totalMs = 872 * min, ra = null)
+        assertEquals(HomeFacts("Game Boy Advance", "14h 32m", null, played = "Yesterday"), homeFacts(MainRow.Pin(aw), played, stats, signedIn = true, now = 11 * day))
+        assertEquals(HomeFacts("Wii U", "14h 32m", null, played = "Yesterday"), homeFacts(MainRow.MostPlayedCard, played, stats, signedIn = true, topConsole = "Wii U", now = 11 * day))
+        // No play time: no last-played word either.
+        assertEquals(HomeFacts("Game Boy Advance", null, null), homeFacts(MainRow.Pin(aw), GameInfo(10 * day, null, null), stats, signedIn = true, now = 11 * day))
+    }
+    // List and Minimal Home's header: the selected game's console over its line; no header for a row without a game.
+    @Test fun homeGameHeaderIsTheGamesConsoleAndLine() {
+        val line = listOf(com.nxredux.mobile.ui.InfoLine(com.nxredux.mobile.ui.InfoKind.TIME, "3h · Today"))
+        assertEquals(HomeGameHeader("Game Boy Advance", line), homeGameHeader(MainRow.Continue(aw, ResumeInfo(1, null))) { line })
+        assertEquals(HomeGameHeader("Game Boy Advance", line), homeGameHeader(MainRow.Shelf(aw, HomeShelf.NEW)) { line })
+        assertEquals(null, homeGameHeader(MainRow.PickAGame) { line })
+        assertEquals(null, homeGameHeader(null) { line })
+    }
+    // The names start under the header, the Games tab's height (the icons' room on the Nova); a tablet keeps the icons' room.
+    @Test fun homeListTopIsTheGamesTabHeader() {
+        val nova = HomeFrame(640f, 480f, false)
+        assertEquals(com.nxredux.mobile.ui.gamesTabHeaderHeight(nova), homeListTop(nova, tv = false, iconsRoom = 66f))
+        assertEquals(66f, homeListTop(nova, tv = false, iconsRoom = 66f))
+        assertEquals(com.nxredux.mobile.ui.gamesTabHeaderHeight(nova), homeListTop(nova, tv = false, iconsRoom = 0f))   // no icons: the header still shows
+        assertEquals(66f, homeListTop(HomeFrame(1316f, 823f, false, textScale = 3f), tv = true, iconsRoom = 66f))
+    }
     @Test fun homeFactsNotStarted() =
         assertEquals(HomeFacts("Game Boy Advance", null, null, listOf("Not played yet")), homeFacts(MainRow.Shelf(aw, HomeShelf.NOT_STARTED), null, stats, signedIn = true))
     @Test fun homeFactsSignedOutDropsAchievements() =

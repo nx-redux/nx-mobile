@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.gametime.GameTimeFormat
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.GameInfo
+import com.nxredux.mobile.ui.INFO_SEPARATOR
 import com.nxredux.mobile.ui.whenText
 import com.nxredux.mobile.ui.HomeStats
 import com.nxredux.mobile.ui.MainRow
@@ -83,27 +84,28 @@ internal fun homeTopName(row: MainRow, stats: HomeStats): String = when (row) {
 }
 
 /**
- * The facts line under the name: the [console], the play [time] (by the clock), the [achievements] earned of all (by the
- * trophy), then [extra] words. Any part may be missing.
+ * The facts line under the name: the [console], the play [time] (by the clock) and when it was [played] last, the
+ * [achievements] earned of all (by the trophy), then [extra] words. Any part may be missing.
  */
-data class HomeFacts(val console: String?, val time: String?, val achievements: Pair<Int, Int>?, val extra: List<String> = emptyList())
+data class HomeFacts(
+    val console: String?, val time: String?, val achievements: Pair<Int, Int>?, val extra: List<String> = emptyList(), val played: String? = null,
+)
 
 /**
- * [row]'s facts. A game: its console, its play time, its achievements (signed in, a set to earn); one never played says
- * so instead. This month: the month's time, achievements and days played. Most played: its game's ([info], its
+ * [row]'s facts. A game: its console, its play time with when it was last played ([whenText] at [now]; none without
+ * [now]), its achievements (signed in, a set to earn); one never played says so instead. This month: the month's time, achievements and days played. Most played: its game's ([info], its
  * [topConsole]). All games and Welcome: the library's [games] and [consoles]. A pinned tool: what kind it is.
  */
 internal fun homeFacts(
     row: MainRow, info: GameInfo?, stats: HomeStats, signedIn: Boolean,
-    games: Int = 0, consoles: Int = 0, topConsole: String? = null,
+    games: Int = 0, consoles: Int = 0, topConsole: String? = null, now: Long? = null,
 ): HomeFacts = when (row) {
     is MainRow.Continue, is MainRow.Pin, is MainRow.Shelf -> {
         val entry = when (row) { is MainRow.Continue -> row.entry; is MainRow.Pin -> row.entry; else -> (row as MainRow.Shelf).entry }
         if (row is MainRow.Shelf && row.shelf == HomeShelf.NOT_STARTED) HomeFacts(entry.system.displayName, null, null, listOf("Not played yet"))
         else HomeFacts(
-            entry.system.displayName,
-            info?.totalMs?.takeIf { it > 0L }?.let(GameTimeFormat::duration),
-            info?.ra?.takeIf { signedIn && it.total > 0 }?.let { it.unlocked to it.total },
+            entry.system.displayName, gameTime(info), info?.ra?.takeIf { signedIn && it.total > 0 }?.let { it.unlocked to it.total },
+            played = lastPlayed(info, now),
         )
     }
     MainRow.MonthCard -> HomeFacts(
@@ -111,9 +113,8 @@ internal fun homeFacts(
         listOfNotNull(stats.unlocks?.takeIf { signedIn }?.let { "$it achievements" }, "${stats.days.count { it > 0L }} of ${stats.days.size} days"),
     )
     MainRow.MostPlayedCard -> HomeFacts(
-        topConsole,
-        info?.totalMs?.takeIf { it > 0L }?.let(GameTimeFormat::duration),
-        info?.ra?.takeIf { signedIn && it.total > 0 }?.let { it.unlocked to it.total },
+        topConsole, gameTime(info), info?.ra?.takeIf { signedIn && it.total > 0 }?.let { it.unlocked to it.total },
+        played = lastPlayed(info, now),
     )
     MainRow.AllGames -> HomeFacts(null, null, null, listOf("$games games", "$consoles consoles"))
     MainRow.PickAGame -> HomeFacts(null, null, null, listOf("$games games ready"))
@@ -121,6 +122,12 @@ internal fun homeFacts(
     is MainRow.MoreTools -> HomeFacts(null, null, null, listOf("${row.count} more"))
     is MainRow.System, is MainRow.Collection, is MainRow.Tool -> HomeFacts(null, null, null)
 }
+
+private fun gameTime(info: GameInfo?): String? = info?.totalMs?.takeIf { it > 0L }?.let(GameTimeFormat::duration)
+
+/** When a played game ([gameTime]) was last played, at [now]; none for a game with no play time. */
+private fun lastPlayed(info: GameInfo?, now: Long?): String? =
+    if (gameTime(info) == null || now == null) null else info?.lastPlayedAt?.let { whenText(now, it) }
 
 // The badges' glyphs, 24-unit paths (filled unless [HomeGlyph.stroke]).
 private class HomeGlyph(val path: String, val stroke: Boolean = false)
@@ -180,7 +187,7 @@ internal fun HomeTopBlock(name: String, kind: HomeKind, facts: HomeFacts, modifi
     }
 }
 
-/** [facts] on one line, 14 dp apart: the console, the clock and time, the trophy and "n of m", the extra words. */
+/** [facts] on one line, 14 dp apart: the console, the clock and time (then "· <when played>"), the trophy and "n of m", the extra words. */
 @Composable
 internal fun HomeFactsRow(facts: HomeFacts, ink: Color, size: Float = 12f) {
     val font = LocalNxFont.current
@@ -192,7 +199,12 @@ internal fun HomeFactsRow(facts: HomeFacts, ink: Color, size: Float = 12f) {
     @Composable fun icon(kind: ToolKind) = Image(painterResource(toolIcon(kind)), null, Modifier.size(size.dp), colorFilter = ColorFilter.tint(grey))
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         facts.console?.let { word(it, grey) }
-        facts.time?.let { t -> Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { icon(ToolKind.GAME_TIME); word(t, ink) } }
+        facts.time?.let { t ->
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                icon(ToolKind.GAME_TIME)
+                Row { word(t, ink); facts.played?.let { word(INFO_SEPARATOR + it, grey) } }
+            }
+        }
         facts.achievements?.let { (n, m) ->
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { icon(ToolKind.RETRO_ACHIEVEMENTS); word("$n", ink); word("of $m", grey) }
         }

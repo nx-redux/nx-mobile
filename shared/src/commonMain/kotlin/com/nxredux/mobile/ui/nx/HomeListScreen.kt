@@ -18,7 +18,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.ui.HomeStats
+import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.homeGridEnd
@@ -60,8 +62,8 @@ private const val LIST_PICTURE_MS = 200
 private val NO_STATS = HomeStats(null, null, signedIn = false, top = null, computed = false)
 
 /**
- * Home in the List style (Layouts → Home layout: List): Home's games ([homeListRows]) under the page's icons
- * ([iconsRoom]) in one list ([MainListBody]: the accent pill, the selection moving freely, the list scrolling two rows
+ * Home in the List style (Layouts → Home layout: List): Home's games ([homeListRows]) under the selected game's
+ * console and line ([HomeGameHeaderBlock], its [gameLine]; centred on the page's icons, short of their [iconsWidth]) in one list ([MainListBody]: the accent pill, the selection moving freely, the list scrolling two rows
  * from an edge), down to the fade over the tools strip; the selected game's picture on the right, fading into black
  * ([ListHomePicture]). On a tablet the dock holds the tools and the stats chips. While the strip holds the selection,
  * the list and the picture keep the game last selected. A fresh install's only row, Pick a game, is its card filling
@@ -73,6 +75,7 @@ internal fun HomeListScreen(
     rows: List<MainRow>, selection: () -> Int, view: HomeView,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onHint: ((NxButton) -> Unit)?,
     onLayout: (HomeFrame) -> Unit, modifier: Modifier = Modifier, tabMenu: Boolean = false, iconsRoom: Dp = 0.dp, layoutKey: Any? = null,
+    gameLine: (GameEntry) -> List<InfoLine> = { emptyList() }, iconsWidth: Dp = 0.dp,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
@@ -102,7 +105,9 @@ internal fun HomeListScreen(
             )
         } else {
             val names = remember(games) { homeListRows(games) }
-            MainListBody(names, gameAt, iconsRoom, onSelect, onOpen, onLongPress, Modifier.fillMaxSize().padding(bottom = bottom.dp))
+            val top = homeListTop(frame, tv, iconsRoom.value)
+            MainListBody(names, gameAt, top.dp, onSelect, onOpen, onLongPress, Modifier.fillMaxSize().padding(bottom = bottom.dp))
+            if (!tv) HomeGameHeaderBlock(frame, top, { homeGameHeader(games.getOrNull(gameAt()), gameLine) }, iconsWidth)
         }
         if (tv) {
             val stats = view.stats ?: NO_STATS

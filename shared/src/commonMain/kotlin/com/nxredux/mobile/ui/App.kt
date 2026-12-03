@@ -669,6 +669,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { gameInfo[it.path] } },
                         homeStored = { r -> r.game()?.let { storedMeta.value[it.path] } },
                         homeNow = { now },
+                        homeGameLine = { g -> gameListHeaderFor(gameInfo, now, g, meta(), achievements = !metaAlways) },
                         homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
                         raSignedIn = state.settings.raToken != null,

@@ -182,7 +182,7 @@ internal fun HomeCarouselScreen(
         Box(Modifier.align(Alignment.TopEnd).width(HOME_FADE.dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(ground.copy(alpha = 0f), ground))))
         HomeToolsStrip(rows, strip, selection, su, centred = true, onSelect, onOpen, onLongPress)
         if (tv) HomeTvDetails(rows, selection, stats, view, gameInfo, stored, signedIn, now, u, monthCells, centred = true)
-        else HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, portrait)
+        else HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, portrait, now)
     }
 }
 

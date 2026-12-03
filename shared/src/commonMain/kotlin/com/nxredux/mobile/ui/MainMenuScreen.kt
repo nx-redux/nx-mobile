@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.runtime.getValue
+import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.NxFittedHints
 import com.nxredux.mobile.ui.nx.Hint
@@ -130,7 +131,8 @@ fun MainMenuScreen(
     homeGameInfo: (MainRow) -> GameInfo? = { null },   // Home: a game row's play time and achievements, for its facts line
     homeSheet: HomeSheetUi? = null,       // Home: the Pinned tools sheet, open over it
     homeStored: (MainRow) -> StoredGameInfo? = { null },   // Home on a tablet: a game's genre, year and publisher
-    homeNow: () -> Long = { 0L },         // Home on a tablet: the clock, for "last played"
+    homeNow: () -> Long = { 0L },         // Home: the clock, for "last played"
+    homeGameLine: (GameEntry) -> List<InfoLine> = { emptyList() },   // List and Minimal Home: a game's line under its console, the Games tab's
 ) {
     val rows = screen.rows
     val home = screen.category == MenuCategory.HOME   // the Home tab: [HomeListScreen], [HomeGridScreen] (Grid), [HomeCarouselScreen] or [HomeMinimalScreen] by its own style
@@ -193,6 +195,7 @@ fun MainMenuScreen(
                         MenuStyle.LIST -> HomeListScreen(
                             rows, selection, homeView, onSelect, onOpen, onLongPress, onHint, onHomeLayout,
                             Modifier.weight(1f), tabMenu = tabMenu, iconsRoom = iconsRoom, layoutKey = layoutKey,
+                            gameLine = homeGameLine, iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp),
                         )
                         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
                             val carousel = @Composable { m: Modifier ->
@@ -213,6 +216,7 @@ fun MainMenuScreen(
                             rows, selection, homeView, onSelect, onOpen, onLongPress, onHint,
                             minimalSelected, onHomeLayout, modifier = Modifier.weight(1f).zIndex(-1f),   // its band ends on the tab row's top
                             leaving = minimalOpening != null, iconsRoom = iconsRoom, layoutKey = layoutKey,
+                            gameLine = homeGameLine, iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp),
                         )
                         MenuStyle.GRID -> slot { m ->
                             HomeGridScreen(

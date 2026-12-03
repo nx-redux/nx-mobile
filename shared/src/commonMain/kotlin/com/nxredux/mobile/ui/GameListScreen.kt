@@ -548,22 +548,14 @@ private fun GameListHeader(
     titleIcons: State<List<TopIconAction>>, fixed: Modifier, start: Dp, end: Dp,
     titleModifier: (String, TextStyle) -> Modifier, landed: () -> Boolean, menuIcons: Boolean = false,
 ) {
-    val k = frame.stripScale
-    val lh = homeStripLineH(frame)
-    val pitch = homeStripPitch(frame)
-    val block = gameListHeaderBlock(frame)
     val height = if (menuIcons) gamesTabHeaderHeight(frame) else gameListHeaderHeight(frame)
-    val centre = HOME_ICONS_CENTRE.takeIf { menuIcons }
-    val size = (HOME_STRIP_TYPE.sp * k).sp
-    val titleStyle = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = (HOME_STRIP_TYPE.lineH * k).sp, color = LocalNxColors.current.listText)
     val icons = titleIcons.value
     val iconsRoom = MENU_TAB_ROW_HEIGHT * icons.size - TOP_ICON_INSET
-    val blockTop = gameListBlockTop(height, block, centre)
     Box(Modifier.fillMaxWidth().height(height.dp).then(fixed)) {
-        Column(Modifier.fillMaxWidth().padding(start = start, end = end + iconsRoom, top = blockTop.dp)) {
-            // The lines keep their places (an outgoing one fades where it was); only the title moves.
-            val shift = Modifier.offset { IntOffset(0, (gameListTitleTop(facts.value, line, height, block, lh, centre = centre) - blockTop).dp.roundToPx()) }
-            Box(shift.height(lh.dp), contentAlignment = Alignment.CenterStart) { WithTitle(titleOf) { title ->
+        GameHeaderLines(
+            frame, height, HOME_ICONS_CENTRE.takeIf { menuIcons }, facts, line, Modifier.fillMaxWidth().padding(start = start, end = end + iconsRoom),
+        ) { titleStyle ->
+            WithTitle(titleOf) { title ->
                 Row {
                     Text(
                         title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -571,11 +563,34 @@ private fun GameListHeader(
                     )
                     TitlePlace(placeOf, titleStyle, landed)
                 }
-            } }
-            GameListHeaderLine(facts, size, lh, pitch)
+            }
         }
         val iconsRow = if (menuIcons) Modifier.padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW) else Modifier.height(MENU_TAB_ROW_HEIGHT)
         NxTopIcons(icons, Modifier.align(Alignment.TopEnd).then(iconsRow).padding(end = end - TOP_ICON_INSET))
+    }
+}
+
+/**
+ * A two-line header's lines in a header [height] tall ([GameListHeader]'s, and List and Minimal Home's): the [title]
+ * drawn in the style it is given (Home's strip type) over the selected game's [facts] ([HomeFactsLine]), the block
+ * centred on [centre] (none: the header's middle). The title moves alone ([gameListTitleTop]); the lines keep their places.
+ */
+@Composable
+internal fun GameHeaderLines(
+    frame: HomeFrame, height: Float, centre: Float?, facts: State<List<InfoLine>>, line: Boolean, modifier: Modifier,
+    title: @Composable (TextStyle) -> Unit,
+) {
+    val k = frame.stripScale
+    val lh = homeStripLineH(frame)
+    val block = gameListHeaderBlock(frame)
+    val size = (HOME_STRIP_TYPE.sp * k).sp
+    val titleStyle = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = (HOME_STRIP_TYPE.lineH * k).sp, color = LocalNxColors.current.listText)
+    val blockTop = gameListBlockTop(height, block, centre)
+    Column(modifier.padding(top = blockTop.dp)) {
+        // An outgoing line fades where it was.
+        val shift = Modifier.offset { IntOffset(0, (gameListTitleTop(facts.value, line, height, block, lh, centre = centre) - blockTop).dp.roundToPx()) }
+        Box(shift.height(lh.dp), contentAlignment = Alignment.CenterStart) { title(titleStyle) }
+        GameListHeaderLine(facts, size, lh, homeStripPitch(frame))
     }
 }
 

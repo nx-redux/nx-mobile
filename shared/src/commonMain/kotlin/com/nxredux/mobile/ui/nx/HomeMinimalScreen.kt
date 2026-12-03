@@ -10,7 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.ui.HomeStats
+import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.homeGridEnd
@@ -22,7 +24,8 @@ private val NO_STATS = HomeStats(null, null, signedIn = false, top = null, compu
 
 /**
  * Home in the Minimal style: Home's games as big names ([homeMinimalRows]: only Continue keeps its tag) in the shared
- * Minimal layout ([MinimalScreen]), from under the page's icons ([iconsRoom]) down to the fade over the tools strip, the
+ * Minimal layout ([MinimalScreen]), from under the selected game's console and line ([HomeGameHeaderBlock], its [gameLine];
+ * centred on the page's icons, short of their [iconsWidth]) down to the fade over the tools strip, the
  * strip on the tab row. On a tablet the names are 50 dp and the dock holds the tools and the stats chips. While the
  * strip holds the selection the names keep the game last selected in its place. Reports its [HomeFrame] through
  * [onLayout] (the strip's places follow it). [selected] keeps the selected name as laid out, where B's morph lands.
@@ -32,7 +35,7 @@ internal fun HomeMinimalScreen(
     rows: List<MainRow>, selection: () -> Int, view: HomeView,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onHint: ((NxButton) -> Unit)?,
     selected: MinimalSelected, onLayout: (HomeFrame) -> Unit, modifier: Modifier = Modifier, leaving: Boolean = false,
-    iconsRoom: Dp = 0.dp, layoutKey: Any? = null,
+    iconsRoom: Dp = 0.dp, layoutKey: Any? = null, gameLine: (GameEntry) -> List<InfoLine> = { emptyList() }, iconsWidth: Dp = 0.dp,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
@@ -52,11 +55,13 @@ internal fun HomeMinimalScreen(
             strip.isNotEmpty() -> u.h - homeViewBottom(u, hasTools = true)
             else -> 0f
         }
+        val top = homeListTop(frame, tv, iconsRoom.value)
         MinimalScreen(
             names, nameAt, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
-            Modifier.fillMaxSize().padding(bottom = bottom.dp).zIndex(-1f), top = iconsRoom.value,
+            Modifier.fillMaxSize().padding(bottom = bottom.dp).zIndex(-1f), top = top,
             toBoxBottom = true, leaving = leaving, nameSize = HOME_MINIMAL_TV_NAME.takeIf { tv }, sizeRoomBelow = bottom.dp,
         )
+        if (!tv) HomeGameHeaderBlock(frame, top, { homeGameHeader(rows.getOrNull(nameAt()), gameLine) }, iconsWidth)
         if (tv) {
             val stats = view.stats ?: NO_STATS
             val dock = rows.drop(end)

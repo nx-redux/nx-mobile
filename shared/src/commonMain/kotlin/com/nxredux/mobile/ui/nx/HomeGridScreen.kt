@@ -155,7 +155,7 @@ internal fun HomeGridScreen(
         } else {
             HomeBottomFade(viewBottom)
             HomeToolsStrip(rows, strip, selection, u, centred = false, onSelect, onOpen, onLongPress)
-            HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, portrait)
+            HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, portrait, now)
         }
     }
 }
@@ -209,11 +209,11 @@ internal fun HomeTvDetails(
 @Composable
 internal fun HomeTopDetails(
     rows: List<MainRow>, selection: () -> Int, stats: HomeStats, view: HomeView, gameInfo: (MainRow) -> GameInfo?,
-    signedIn: Boolean, u: HomeUnits, portrait: Boolean,
+    signedIn: Boolean, u: HomeUnits, portrait: Boolean, now: () -> Long,
 ) {
     val row = rows.getOrNull(selection()) ?: return
     val kind = homeKindOf(row) ?: return
-    val facts = homeFacts(row, gameInfo(row), stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName)
+    val facts = homeFacts(row, gameInfo(row), stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName, now())
     val tool = (row as? MainRow.PinnedTool)?.row?.kind
     Box(
         Modifier.fillMaxWidth().height((2 * HOME_ICONS_CENTRE).dp).pageFixed()
