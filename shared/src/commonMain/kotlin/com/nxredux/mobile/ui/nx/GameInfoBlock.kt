@@ -446,15 +446,25 @@ internal val SWITCHER_INFO_GAP = 24.dp
 internal fun switcherInfoLines(infoWidth: Float, hintsWidth: Float, rowWidth: Float, gap: Float): Int =
     if (infoWidth <= rowWidth - if (hintsWidth > 0f) hintsWidth + gap else 0f) 1 else 2
 
+/**
+ * The Game Switcher's info on two lines ([switcherInfoLines] 2), as rows: the play time (with when it was last played)
+ * whole on the second, the rest on the first; one row where there is no time, or nothing else (it wraps as it falls).
+ */
+internal fun switcherInfoRows(lines: List<InfoLine>): List<List<InfoLine>> {
+    val (time, rest) = lines.partition { it.kind == InfoKind.TIME }
+    return if (time.isEmpty() || rest.isEmpty()) listOf(lines) else listOf(rest, time)
+}
+
 private const val SWITCHER_ROW_HINTS = "hints"
 private const val SWITCHER_ROW_INFO = "info"
+private const val SWITCHER_ROW_INFO_ROWS = "rows"
 
 /**
  * The Game Switcher's Full screen bottom row with Button hints shown: the selected game's [lines] on the page inset's
  * start ([nxPageInset]), [hints] (a hint bar with no ground of its own) at the end, [SWITCHER_INFO_GAP] at least
  * between, on the switcher's scrim. One line centred on the hints' line where it fits beside them
- * ([switcherInfoLines]); else up to two lines in the room left of the hints, ellipsized after, the row growing to fit
- * with the hints at its bottom. With info, an eased fade ([nxEasedFade]) from the scrim's alpha reaches
+ * ([switcherInfoLines]); else two lines in the room left of the hints ([switcherInfoRows]: the play time on the second,
+ * or wrapped where there is none to split off), ellipsized after, the row growing to fit with the hints at its bottom. With info, an eased fade ([nxEasedFade]) from the scrim's alpha reaches
  * [NX_EASED_FADE_REACH] above the row, so the text reads over a bright picture. [rowModifier]: the row's, not the fade's.
  */
 @Composable
@@ -467,6 +477,8 @@ internal fun SwitcherInfoRow(lines: List<InfoLine>, rowModifier: Modifier, hints
             content = {
                 Box(Modifier.layoutId(SWITCHER_ROW_HINTS)) { hints() }
                 if (lines.isNotEmpty()) Box(Modifier.layoutId(SWITCHER_ROW_INFO)) { GameInfoBlock(lines, alignEnd = false, maxLines = 2) }
+                val rows = switcherInfoRows(lines)
+                if (rows.size == 2) Column(Modifier.layoutId(SWITCHER_ROW_INFO_ROWS)) { rows.forEach { GameInfoBlock(it, alignEnd = false) } }
             },
             modifier = rowModifier.fillMaxWidth().background(colors.scrimSwitcher),
         ) { measurables, c ->
@@ -475,16 +487,19 @@ internal fun SwitcherInfoRow(lines: List<InfoLine>, rowModifier: Modifier, hints
             val row = (width - start - inset.end.roundToPx()).coerceAtLeast(0)
             val barM = measurables.first { it.layoutId == SWITCHER_ROW_HINTS }
             val infoM = measurables.firstOrNull { it.layoutId == SWITCHER_ROW_INFO }
+            val rowsM = measurables.firstOrNull { it.layoutId == SWITCHER_ROW_INFO_ROWS }
             // The bar's natural width is its hints' and its side padding (the page inset); touch only it is empty.
             val hintsW = (barM.maxIntrinsicWidth(Constraints.Infinity) - (width - row)).coerceIn(0, row)
             val gap = SWITCHER_INFO_GAP.roundToPx()
             val bar = barM.measure(Constraints.fixedWidth(width))
+            val oneLine = infoM != null &&
+                switcherInfoLines(infoM.maxIntrinsicWidth(Constraints.Infinity).toFloat(), hintsW.toFloat(), row.toFloat(), gap.toFloat()) == 1
             val room = when {
                 infoM == null -> 0
-                switcherInfoLines(infoM.maxIntrinsicWidth(Constraints.Infinity).toFloat(), hintsW.toFloat(), row.toFloat(), gap.toFloat()) == 1 -> row
+                oneLine -> row
                 else -> (row - hintsW - if (hintsW > 0) gap else 0).coerceAtLeast(0)
             }
-            val info = infoM?.measure(Constraints(maxWidth = room))
+            val info = (if (oneLine || rowsM == null) infoM else rowsM)?.measure(Constraints(maxWidth = room))
             val height = maxOf(bar.height, info?.let { it.height + 2 * NX_HINT_BAR_PAD.roundToPx() } ?: 0)
             layout(width, height) {
                 bar.placeRelative(0, height - bar.height)

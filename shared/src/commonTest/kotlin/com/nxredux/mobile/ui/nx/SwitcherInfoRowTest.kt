@@ -19,6 +19,15 @@ class SwitcherInfoRowTest {
         assertEquals(2, switcherInfoLines(infoWidth = 725f, hintsWidth = 0f, rowWidth = 724f, gap = 24f))
     }
 
+    // On two lines the play time (with when it was last played) takes the second line whole; the rest the first.
+    @Test fun twoLinesPutThePlayTimeOnTheSecond() {
+        val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 16"); val next = InfoLine(InfoKind.NEXT, "Next: Seven Lucky Paddles")
+        val time = InfoLine(InfoKind.TIME, "8m 20s · Today")
+        assertEquals(listOf(listOf(ach, next), listOf(time)), switcherInfoRows(listOf(ach, next, time)))
+        assertEquals(listOf(listOf(time)), switcherInfoRows(listOf(time)))              // the time alone: one row
+        assertEquals(listOf(listOf(ach, next)), switcherInfoRows(listOf(ach, next)))   // no time: one row, wrapped as it was
+    }
+
     @Test fun aRowNarrowerThanTheHintsWraps() {
         assertEquals(2, switcherInfoLines(infoWidth = 10f, hintsWidth = 300f, rowWidth = 280f, gap = 24f))
     }
