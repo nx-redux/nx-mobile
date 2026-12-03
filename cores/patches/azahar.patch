@@ -293,7 +293,7 @@ index 8a65f9da8..bdf4f25cf 100644
      std::vector<u8> buffer(static_cast<const u8*>(data), static_cast<const u8*>(data) + size);
      try {
 diff --git a/src/citra_libretro/core_settings.cpp b/src/citra_libretro/core_settings.cpp
-index 53fb164fe..2d0fd7763 100644
+index 53fb164fe..32aaf5568 100644
 --- a/src/citra_libretro/core_settings.cpp
 +++ b/src/citra_libretro/core_settings.cpp
 @@ -6,6 +6,7 @@
@@ -321,11 +321,10 @@ index 53fb164fe..2d0fd7763 100644
  static constexpr const char* layout_option = citra_setting(BaseKeys::layout_option);
  static constexpr const char* swap_screen = citra_setting(BaseKeys::swap_screen);
  static constexpr const char* swap_screen_mode = citra_setting(BaseKeys::swap_screen_mode);
-@@ -340,7 +344,23 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+@@ -340,6 +344,22 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
              { config::disabled, "Disabled" },
              { nullptr, nullptr }
          },
--        config::enabled
 +        config::disabled
 +    },
 +    {
@@ -333,7 +332,7 @@ index 53fb164fe..2d0fd7763 100644
 +        "Disable Right Eye Render",
 +        "Disable Right Eye",
 +        "Skip drawing the right eye's image while the game is shown in 2D. "
-+        "Greatly improves performance in some games, but can cause flickering in others. "
++        "Greatly improves performance in some games; turn it off if a game flickers. "
 +        "Both eyes are always drawn while a stereo 3D mode is in use.",
 +        nullptr,
 +        config::category::graphics,
@@ -342,10 +341,9 @@ index 53fb164fe..2d0fd7763 100644
 +            { config::disabled, "Disabled" },
 +            { nullptr, nullptr }
 +        },
-+        config::disabled
+         config::enabled
      },
      {
-         config::graphics::use_disk_shader_cache,
 @@ -452,11 +472,35 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
      },
  
@@ -493,7 +491,7 @@ index 53fb164fe..2d0fd7763 100644
 +        config::enabled;
 +
 +    LibRetro::settings.disable_right_eye_render =
-+        LibRetro::FetchVariable(config::graphics::disable_right_eye_render, config::disabled) ==
++        LibRetro::FetchVariable(config::graphics::disable_right_eye_render, config::enabled) ==
          config::enabled;
  
      Settings::values.use_disk_shader_cache =
