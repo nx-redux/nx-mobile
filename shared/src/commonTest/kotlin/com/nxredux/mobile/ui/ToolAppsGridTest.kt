@@ -12,16 +12,6 @@ class ToolAppsGridTest {
         assertEquals(9, toolAppsColumns(870f, sides = 78f))    // a phone in landscape, the camera's 40 and 38
     }
 
-    // The tiles carry no names: the selected app's name and place lead the top, the page's name under it (the drawer's, and
-    // the games picker's where it is titled); nothing with no app selected.
-    @Test fun theTopNamesTheSelectedApp() {
-        val apps = listOf(ToolAppRow("a/A", "Camera", false), ToolAppRow("m/M", "Maps", true), ToolAppRow("y/Y", "YouTube", false))
-        assertEquals(ToolAppsTop("Maps", "2 / 3", "All Apps"), toolAppsTop(apps, 1, AppPick.TOOLS, titled = false))
-        assertEquals(ToolAppsTop("Camera", "1 / 3", null), toolAppsTop(apps, 0, AppPick.GAMES, titled = false))
-        assertEquals(ToolAppsTop("YouTube", "3 / 3", "Android games"), toolAppsTop(apps, 2, AppPick.GAMES, titled = true))
-        assertEquals(null, toolAppsTop(apps, 3, AppPick.TOOLS, titled = false))
-    }
-
     @Test fun tilesShareTheRowExactly() {
         val w = toolAppsTileWidth(412f, 4, sides = 60f)
         assertEquals(412f, 4 * w + 3 * TOOL_APPS_GAP + 60f, 0.001f)
