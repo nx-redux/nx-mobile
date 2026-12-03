@@ -642,6 +642,13 @@ class AppState(
         },
     )
 
+    private val _layoutPicks = MutableStateFlow(0)
+    /**
+     * Counts [pickLayout]'s picks: the layout lives in plain settings, so a page reads this beside its style to redraw
+     * when a pick leaves the screen as it was (SELECT + Left / Right, with no dropdown open to close).
+     */
+    val layoutPicks: StateFlow<Int> = _layoutPicks.asStateFlow()
+
     private val _dualMenu = MutableStateFlow(false)
     /**
      * The main menu is on two screens: a second display ([onDualMenu]) or the skin's two screens ([onSkinDualMenu]). The
@@ -2953,6 +2960,34 @@ class AppState(
         }
     }
 
+    /**
+     * SELECT + Left / Right ([com.nxredux.mobile.ui.nx.InputRouter]'s layout step): the layout [delta] steps from the one
+     * in use, as the Layout dropdown lists them, wrapping ([pickLayout]): a main menu tab's own, a game list's for every
+     * game list; its name in a notice. Nothing with Layouts → Layout options off, or a menu, search or panel open.
+     */
+    fun stepLayout(delta: Int) {
+        if (!deps.settings.gameListLayoutOptions || ra.raPanel.value != null || artPanel.value != null) return
+        val (choices, at) = when (val s = _screen.value) {
+            is Screen.Games -> {
+                if (s.menu != null || s.search != null) return
+                GameListLayouts.choices(_dualMenu.value) to
+                    GameListLayouts.indexOf(deps.settings.gameListStyle, deps.settings.gameListOrientation, deps.settings.gameListVerticalAlignment, _dualMenu.value)
+            }
+            is Screen.Systems -> {
+                val category = s.category ?: return
+                if (s.menu != null || s.search != null) return
+                MenuTabLayouts.choices(category) to MenuTabLayouts.indexOf(
+                    category, MenuStyles.styleOf(deps.settings.menuStyles, category), MenuStyles.orientationOf(deps.settings.menuOrientations, category),
+                )
+            }
+            else -> return
+        }
+        if (choices.isEmpty()) return
+        val next = (at + delta).mod(choices.size)
+        pickLayout(next)
+        showNotice("Layout: ${choices[next].label}")
+    }
+
     /** The Layout dropdown has the buttons: the d-pad moves in its grid ([layoutMenuMove]), A picks, B closes. */
     private fun onLayoutMenuButton(s: Screen.Games, at: Int, button: NxButton) {
         when (button) {
@@ -2991,6 +3026,7 @@ class AppState(
                 if (MenuStyles.hasOrientation(layout.style)) deps.settings.gameListOrientation = layout.orientation
                 layout.alignment?.let { deps.settings.gameListVerticalAlignment = it }
                 gridColumns = 0   // a Grid reports its own columns on its first layout
+                _layoutPicks.value++
                 _screen.value = s.copy(layoutMenu = null)   // a new screen: the page redraws in the new style, on the same game
             }
             is Screen.Systems -> {
@@ -3001,6 +3037,7 @@ class AppState(
                     deps.settings.menuOrientations = deps.settings.menuOrientations + (category to layout.orientation)
                 }
                 gridColumns = 0   // a Grid reports its own columns on its first layout
+                _layoutPicks.value++
                 _screen.value = s.copy(layoutMenu = null)   // a new screen: the page redraws in the new style
                 if (category == MenuCategory.HOME) rebuildHomeTab()
             }

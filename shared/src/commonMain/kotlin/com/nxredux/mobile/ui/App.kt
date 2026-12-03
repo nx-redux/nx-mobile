@@ -611,6 +611,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
     CompositionLocalProvider(LocalNxHintBarHidden provides pageHintBarHidden(page, LocalLauncherChrome.current.buttonHints), LocalNxPageTyping provides textEntryOpen(page)) {
         Box(Modifier.fillMaxSize()) {
             state.dualMenu.collectAsState().value   // read so the page redraws in a game list's dual screen layout ([AppState.styleOf])
+            state.layoutPicks.collectAsState().value   // and in a layout just picked
             val style = state.styleOf(s)   // this page's own: a page sliding out keeps its style while the next one's may differ
             val orientation = state.orientationOf(s)   // likewise its orientation
             // A Grid reports its columns only while its page is the one showing (a page sliding out never overwrites the count).
@@ -803,6 +804,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
  */
 @Composable
 internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSelection>, resume: State<ResumeInfo>, gameInfo: Map<String, GameInfo>, now: Long, live: Boolean = true) {
+    state.layoutPicks.collectAsState().value   // read so the page redraws in a layout just picked ([AppState.styleOf])
     val style = state.styleOf(s)
     val orientation = state.orientationOf(s)
     // A Grid reports its columns only while its page is the one showing (a page sliding out never overwrites the count).

@@ -4984,6 +4984,36 @@ class AppStateTest {
         assertEquals(MenuOrientation.HORIZONTAL, settings.gameListOrientation)
     }
 
+    // SELECT + Left / Right: the page's previous or next layout as its Layout dropdown lists them, wrapping, the new one
+    // named in a notice; a main menu tab's for that tab, a game list's for every game list. Layout options off: nothing.
+    @Test fun select_left_right_steps_the_layout() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = searchState(settings)
+        val cat = assertNotNull(assertIs<Screen.Systems>(state.screen.value).category)
+        val tab = MenuTabLayouts.choices(cat)
+        val from = MenuTabLayouts.indexOf(cat, MenuStyles.styleOf(settings.menuStyles, cat), MenuStyles.orientationOf(settings.menuOrientations, cat))
+        val picks = state.layoutPicks.value
+        state.stepLayout(1)
+        assertEquals(picks + 1, state.layoutPicks.value)   // the page redraws though the screen is as it was
+        val next = tab[(from + 1) % tab.size]
+        assertEquals(next.style, MenuStyles.styleOf(settings.menuStyles, cat))
+        assertEquals("Layout: ${next.label}", state.notice.value)
+        state.stepLayout(-1)
+        assertEquals(tab[from].style, MenuStyles.styleOf(settings.menuStyles, cat))
+        repeat(tab.size) { state.stepLayout(1) }
+        assertEquals(tab[from].style, MenuStyles.styleOf(settings.menuStyles, cat))   // round to where it started
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
+        val lists = GameListLayouts.choices(dual = false)
+        val at = GameListLayouts.indexOf(settings.gameListStyle, settings.gameListOrientation, settings.gameListVerticalAlignment)
+        state.stepLayout(-1)
+        val prev = lists[(at - 1).mod(lists.size)]
+        assertEquals(prev.style, settings.gameListStyle)
+        assertEquals("Layout: ${prev.label}", state.notice.value)
+        settings.gameListLayoutOptions = false
+        state.stepLayout(1)
+        assertEquals(prev.style, settings.gameListStyle)
+    }
+
     @Test fun style_of_follows_the_screen() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = stateWithTools(FakeCheatDbPlatform(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), settings)
