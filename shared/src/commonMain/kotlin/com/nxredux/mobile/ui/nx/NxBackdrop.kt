@@ -470,7 +470,8 @@ fun NxBackdrop(
             fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center, shadow = shadow,
         )
         val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * 0.8f, textAlign = TextAlign.Center, shadow = shadow)
-        val captionH = rememberCaptionRoom(0f, nameStyle, infoStyle, infoRows = 2, nameLines = 1)
+        // The game list Carousel's gap before each info row ([STACK_CAPTION_GAP]), so both horizontal lists space a caption alike.
+        val captionH = rememberCaptionRoom(2 * STACK_CAPTION_GAP.value, nameStyle, infoStyle, infoRows = 2, nameLines = 1)
 
         // The games slot's band: one size in both orientations, fitted so the box, the gap and the caption reserve fit the
         // body's height, then grown into the body's spare height. The main menu's slots (logo, tool, collection) keep
@@ -537,7 +538,7 @@ fun NxBackdrop(
         // The achievements with the next goal, then the time, under the name's one line.
         if (captioned) RowCaption(
             captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, spare, selTop, rowH + capGap, colors.accent,   // the name in the accent
-            captionBadge = captionBadge, layoutInfo = captionLayoutInfo,
+            rowGap = STACK_CAPTION_GAP, captionBadge = captionBadge, layoutInfo = captionLayoutInfo,
             roomUnder = { laid -> area - CAPTION_SPARE_MARGIN - rowSelectedTop(area, rowH, capGap, laid) - rowH - capGap },
         )
     }
