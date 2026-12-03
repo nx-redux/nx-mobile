@@ -3033,7 +3033,7 @@ class AppState(
                 val category = s.category ?: return
                 val layout = MenuTabLayouts.choices(category).getOrNull(index) ?: return
                 deps.settings.menuStyles = deps.settings.menuStyles + (category to layout.style)
-                if (category != MenuCategory.HOME && MenuStyles.hasOrientation(layout.style)) {
+                if (MenuStyles.tabTurns(category) && MenuStyles.hasOrientation(layout.style)) {
                     deps.settings.menuOrientations = deps.settings.menuOrientations + (category to layout.orientation)
                 }
                 gridColumns = 0   // a Grid reports its own columns on its first layout

@@ -67,7 +67,7 @@ class MenuStylesTest {
         assertEquals(MenuOrientation.HORIZONTAL, MenuStyles.orientationOf(emptyMap(), MenuCategory.CONSOLES))
         assertEquals(
             MenuOrientation.VERTICAL,
-            MenuStyles.orientationOf(mapOf(MenuCategory.TOOLS to MenuOrientation.VERTICAL), MenuCategory.TOOLS),
+            MenuStyles.orientationOf(mapOf(MenuCategory.CONSOLES to MenuOrientation.VERTICAL), MenuCategory.CONSOLES),
         )
     }
 

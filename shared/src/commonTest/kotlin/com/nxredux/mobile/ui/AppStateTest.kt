@@ -6145,8 +6145,8 @@ class AppStateTest {
         )
         assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Stats", "Layout"), page(SettingsSection.LAYOUT_HOME))   // Home never has an orientation row
         assertEquals(listOf("Visible", "Layout", "Orientation", "Background"), page(SettingsSection.LAYOUT_CONSOLES))
-        assertEquals(listOf("Visible", "Layout", "Orientation"), page(SettingsSection.LAYOUT_COLLECTIONS))
-        assertEquals(listOf("Visible", "Layout", "Orientation"), page(SettingsSection.LAYOUT_TOOLS))
+        assertEquals(listOf("Visible", "Layout"), page(SettingsSection.LAYOUT_COLLECTIONS))   // only Consoles' Carousel turns
+        assertEquals(listOf("Visible", "Layout"), page(SettingsSection.LAYOUT_TOOLS))
         // Details panel without RetroAchievements too: the details alone are a panel.
         assertEquals(
             listOf("Backdrop art", "Layout options", "Details panel", "Alignment", "Layout", "Orientation"),   // the layout and its orientation last, over the picture
@@ -6175,7 +6175,7 @@ class AppStateTest {
                 add("Visible")
                 if (shown) {
                     add("Layout")
-                    if (style == MenuStyle.CAROUSEL) add("Orientation")
+                    if (style == MenuStyle.CAROUSEL && c == MenuCategory.CONSOLES) add("Orientation")   // only Consoles' Carousel turns
                     if (c == MenuCategory.CONSOLES && style != MenuStyle.GRID && style != MenuStyle.MINIMAL) add("Background")   // List and Carousel Consoles
                 }
             }

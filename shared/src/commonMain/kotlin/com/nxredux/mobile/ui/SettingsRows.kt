@@ -607,7 +607,7 @@ internal class SettingsRows(
             // Home's This month and Most played cards (the tablet's dock chips).
             SettingsRow(SettingsKind.HOME_STATS, "Stats", showHide(s.menuHomeStats)).takeIf { on && c == MenuCategory.HOME },
             SettingsRow(SettingsKind.MENU_ORIENTATION, "Orientation", orientationLabel(MenuStyles.orientationOf(s.menuOrientations, c)), category = c)
-                .takeIf { on && c != MenuCategory.HOME && style == MenuStyle.CAROUSEL },
+                .takeIf { on && MenuStyles.tabTurns(c) && style == MenuStyle.CAROUSEL },
             SettingsRow(SettingsKind.CONTROLLER_ART, "Background", s.consoleArt.label, category = c)
                 .takeIf { on && c == MenuCategory.CONSOLES && style != MenuStyle.GRID && style != MenuStyle.MINIMAL },   // List and Carousel; the Grid has no controllers, Minimal no art
             layout.takeIf { home },
@@ -677,7 +677,7 @@ internal class SettingsRows(
     fun tabShot(c: MenuCategory): LayoutShot.Tab {
         val s = deps.settings
         val style = MenuStyles.styleOf(s.menuStyles, c)
-        val vertical = style == MenuStyle.CAROUSEL && c != MenuCategory.HOME && MenuStyles.orientationOf(s.menuOrientations, c) == MenuOrientation.VERTICAL
+        val vertical = style == MenuStyle.CAROUSEL && MenuStyles.orientationOf(s.menuOrientations, c) == MenuOrientation.VERTICAL
         return LayoutShot.Tab(c, style, stats = c != MenuCategory.HOME || s.menuHomeStats, vertical = vertical, art = consoleShotArt(c))
     }
 
