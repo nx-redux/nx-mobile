@@ -464,7 +464,7 @@ internal fun tabBarTitle(bar: TabBar): String? = when {
 internal fun minimalTabRows(rows: List<MainRow>): List<NxRow> = rows.map { NxRow(mainRowName(it)) }
 
 /** A main menu row's name in a List or Minimal tab (Home's own rows are in neither). */
-private fun mainRowName(r: MainRow): String = when (r) {
+internal fun mainRowName(r: MainRow): String = when (r) {
     is MainRow.Pin -> r.entry.game.shownName
     is MainRow.Shelf -> r.entry.game.shownName
     is MainRow.System -> r.system.displayName

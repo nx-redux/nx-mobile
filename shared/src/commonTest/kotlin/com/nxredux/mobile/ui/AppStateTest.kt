@@ -9987,8 +9987,8 @@ class AppStateTest {
         assertEquals(MenuCategory.HOME, state.category())
     }
 
-    // L2 / R2 jump only in a game list: on the main menu's tabs they do nothing; a console's list jumps on them as on L1 / R1.
-    @Test fun l2_r2_do_nothing_on_the_main_menu() = runTest {
+    // L2 / R2 do nothing on Home; a console's list jumps on them as on L1 / R1.
+    @Test fun l2_r2_do_nothing_on_home() = runTest {
         val state = state(MemorySettings(ContentRef("Home")), src = letteredGames())
         state.load(); advanceUntilIdle()
         val home = state.screen.value
@@ -10499,6 +10499,27 @@ class AppStateTest {
     }
 
     // L2 / R2 jump by letter in a console's list too, as L1 / R1 there and L2 / R2 on the Games tab.
+    // Consoles, Collections and Tools: L2 / R2 move to the next or previous letter of the tab's names, as a game list's
+    // jump ([ListJumps.letter]); the tab stays (L1 / R1 are the tabs').
+    @Test fun l2_and_r2_jump_by_letter_on_the_consoles_and_tools_tabs() = runTest {
+        val state = searchState(MemorySettings(ContentRef("Home")))
+        for (category in listOf(MenuCategory.CONSOLES, MenuCategory.TOOLS)) {
+            state.selectTab(assertIs<Screen.Systems>(state.screen.value).tabs.indexOfFirst { it.category == category })
+            val names = assertIs<Screen.Systems>(state.screen.value).rows.map {
+                when (it) { is MainRow.System -> it.system.displayName; is MainRow.Tool -> it.row.label; else -> error("$it") }
+            }
+            assertTrue(names.map(ListJumps::group).distinct().size > 1, "$category $names")
+            state.select(0)
+            state.onButton(NxButton.R2)
+            val at = state.selection.value.index
+            assertEquals(ListJumps.letter(names, 0, 1), at, "$category")
+            assertTrue(at > 0, "$category")
+            state.onButton(NxButton.L2)
+            assertEquals(ListJumps.letter(names, at, -1), state.selection.value.index, "$category")
+            assertEquals(category, assertIs<Screen.Systems>(state.screen.value).category)
+        }
+    }
+
     @Test fun l2_and_r2_jump_by_letter_in_a_console_list() = runTest {
         val state = lettersList(MenuStyle.LIST, MenuStyles.DEFAULT_ORIENTATION)
         val at = { state.selection.value.index }

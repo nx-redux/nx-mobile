@@ -4047,6 +4047,15 @@ class AppState(
         if (next != sel.index) { _selection.value = sel.copy(index = next); refreshResume() }
     }
 
+    /** L2 / R2 on the Consoles, Collections or Tools tab: the first row of the next or previous letter of its names ([ListJumps.letter]). */
+    private fun tabLetterJump(s: Screen.Systems, step: Int) {
+        if (s.category != MenuCategory.CONSOLES && s.category != MenuCategory.COLLECTIONS && s.category != MenuCategory.TOOLS) return
+        if (s.menu != null || s.search != null || s.layoutMenu != null) return
+        val sel = _selection.value
+        val next = ListJumps.letter(s.rows.map(::mainRowName), sel.index, step)
+        if (next != sel.index) { _selection.value = sel.copy(index = next); refreshResume() }
+    }
+
     /** Home's layout (Layouts → Home): Grid (the dashboard), List or Carousel. */
     internal fun homeStyle(): MenuStyle = MenuStyles.styleOf(deps.settings.menuStyles, MenuCategory.HOME)
 
@@ -4294,8 +4303,13 @@ class AppState(
                 is Screen.Games -> if (!s.isTab) letterJump(s, if (button == NxButton.R1) 1 else -1) else if (!repeat) switchTab(if (button == NxButton.R1) 1 else -1)
                 else -> switchTab(if (button == NxButton.R1) 1 else -1)
             }
-            // L2 / R2: a game list jumps by letter (the Games tab's L1 / R1 are the tabs', a console list's jump too); nothing anywhere else.
-            NxButton.L2, NxButton.R2 -> (_screen.value as? Screen.Games)?.let { letterJump(it, if (button == NxButton.R2) 1 else -1) }
+            // L2 / R2: a game list, and the Consoles, Collections and Tools tabs, jump by letter (L1 / R1 are the tabs', a
+            // console list's jump too); nothing on Home.
+            NxButton.L2, NxButton.R2 -> when (val s = _screen.value) {
+                is Screen.Games -> letterJump(s, if (button == NxButton.R2) 1 else -1)
+                is Screen.Systems -> tabLetterJump(s, if (button == NxButton.R2) 1 else -1)
+                else -> Unit
+            }
             else -> Unit
         }
     }
