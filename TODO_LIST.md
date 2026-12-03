@@ -16,8 +16,11 @@ console's list in every layout, the Tools grid and drawer, This month, SELECT + 
 - [ ] Minor, left open: the Calm grid doesn't scroll back to the selection after a finger drag when the d-pad moves
       within the same row.
 - [ ] Docs (nx-redux-docs): Home's four layouts, the Games tab and game lists' new top and Grid, the Tools grid,
-      SELECT + Left / Right for layouts, L2 / R2 letter jumps, Layouts -> Tools -> App icons, Unselected art's reach;
-      re-capture the Layouts pictures (onboarding_*).
+      SELECT + Left / Right for layouts, L2 / R2 letter jumps, Layouts -> Tools -> App icons, Unselected art's reach.
+      The Layouts pictures are re-captured on the Nova (full-size 1280x960 PNGs kept in
+      `.claude/keep/home-revamp/layout-captures-2026-12-03/` for the docs).
+- [ ] The three Consoles Background pictures (`*_background`) are still the older look: the Nova has no console
+      bg.png, so Background draws as None there.
 
 ## Shrunk release build: device checks owed
 

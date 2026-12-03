@@ -6,6 +6,7 @@ import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.allDrawableResources
 import com.nxredux.mobile.shared.res.background
+import com.nxredux.mobile.shared.res.onboarding_tab_consoles_carousel_vertical
 import com.nxredux.mobile.shared.res.onboarding_tab_home_grid
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +24,15 @@ class BundledPicturesTest {
         // Fails if the key comes from anything less unique than the resource's name (a file's base name, a hash).
         val keys = Res.allDrawableResources.values.map { bundledPictureKey(it) }
         assertEquals(keys.size, keys.toSet().size)
+    }
+
+    // Only Consoles' Carousel stands on end: Collections and Tools show their Carousel across, whatever is stored.
+    @Test
+    fun onlyConsolesHasAVerticalCarouselPicture() {
+        for (c in listOf(MenuCategory.COLLECTIONS, MenuCategory.TOOLS)) {
+            assertEquals(tabPicture(c, MenuStyle.CAROUSEL), tabPicture(c, MenuStyle.CAROUSEL, vertical = true), "$c")
+        }
+        assertEquals(Res.drawable.onboarding_tab_consoles_carousel_vertical, tabPicture(MenuCategory.CONSOLES, MenuStyle.CAROUSEL, vertical = true))
     }
 
     @Test
