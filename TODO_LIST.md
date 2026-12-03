@@ -1,5 +1,12 @@
 # TODO list
 
+## DS Software by default on Adreno 6xx: checks owed
+
+- [ ] An Adreno 6xx phone (the #276 reporter's Retroid Pocket 5): a DS game starts on Software, New Super Mario Bros.
+      sprites draw clean, full speed; Emulator Settings shows Software as the default.
+- [ ] Later: the sprite shaders' sprite table as flat ints (no bool/bvec2, no indexed struct array), sent to the
+      reporter as a test build; if clean on the RP5, Adreno 6xx goes back to OpenGL.
+
 ## 3DS Disable Right Eye Render, Accurate Multiplication off: device checks owed
 
 Checked on the Nova: the option reads back from the probe; Mario Kart 7 holds 60 fps on both APIs at 1x and 3x.
