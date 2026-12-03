@@ -100,6 +100,13 @@ internal fun homeListAnchorUniform(count: Int, pitch: Int, s: Int): Pair<Int, In
     return i to (s - i * pitch)
 }
 
+/**
+ * The list's top, px, in a band from [start] [band] px tall: a list that fits ([total]) ends on the band's last whole
+ * [pitch] row, where a longer list's whole rows end, so every List's rows share one set of lines; a longer one starts at [start].
+ */
+internal fun homeListTopPx(start: Int, band: Int, total: Int, pitch: Int): Int =
+    if (total <= band) start + (band / maxOf(1, pitch)) * pitch - total else start
+
 /** The list's px in a [band] px tall: the whole band while the content ([total]) fits it, else whole [pitch] rows, so none is cut at rest. */
 internal fun homeListViewport(band: Int, total: Int, pitch: Int): Int =
     if (total <= band) band else (band / maxOf(1, pitch)) * pitch
@@ -145,8 +152,8 @@ internal fun MainListBody(
         }
         // The selection kept clear of the fade, a row beyond it in view: it moves freely until the second row from an edge.
         MainListFollow(state, selection, names.size, pitchPx, viewport, with(density) { NX_SCROLL_FADE.roundToPx() })
-        // A list that fits sits on the band's bottom, the list just its rows tall (the pill counts rows from the list's
-        // top, so no empty room above them); a longer one fills it, from right under its top to the tab row.
+        // A list that fits ends on the band's last whole row, the list just its rows tall (the pill counts rows from the
+        // list's top, so no empty room above them); a longer one fills it, from right under its top ([homeListTopPx]).
         val fits = total <= band
         // One pill behind the rows, gliding from row to row as the other lists' does ([nxPillGlide]); a row's text takes
         // the on-pill colours while the pill covers it the most ([NxPillGlide.litIndex]).
@@ -159,7 +166,7 @@ internal fun MainListBody(
         val shownState = rememberUpdatedState(lit())
         val shown = shownState.value
         LazyColumn(
-            Modifier.align(if (fits) Alignment.BottomStart else Alignment.TopStart).padding(top = if (fits) 0.dp else start)
+            Modifier.align(Alignment.TopStart).padding(top = with(density) { homeListTopPx(start.roundToPx(), band, total, pitchPx).toDp() })
                 .fillMaxWidth().height(with(density) { (if (fits) total else viewport).toDp() }).nxScrollFade(state, strong = true)
                 .then(if (shown) Modifier.nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart) else Modifier),
             state = state, verticalArrangement = Arrangement.Bottom, flingBehavior = rememberNxRowSnapFling(state),

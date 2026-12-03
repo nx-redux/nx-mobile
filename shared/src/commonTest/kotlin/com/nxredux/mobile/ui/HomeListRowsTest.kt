@@ -12,6 +12,7 @@ import com.nxredux.mobile.ui.nx.homeListRows
 import com.nxredux.mobile.ui.nx.homeMinimalRows
 import com.nxredux.mobile.ui.nx.homeListScrollUniform
 import com.nxredux.mobile.ui.nx.homeListViewport
+import com.nxredux.mobile.ui.nx.homeListTopPx
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -66,6 +67,14 @@ class HomeListRowsTest {
         assertEquals(6 * 8, homeListViewport(band = 52, total = 200, pitch = 8))
         assertEquals(50, homeListViewport(band = 50, total = 40, pitch = 8))
         assertEquals(2 to 5, homeListAnchorUniform(4, 10, 25))
+    }
+
+    // Every List's rows on one set of lines: a list that fits ends where a longer one's whole rows end (the band's whole
+    // rows, not its very bottom), so a short tab's rows line up with a scrolling tab's. A longer list starts at the top.
+    @Test fun aListThatFitsEndsOnTheWholeRowsLine() {
+        assertEquals(10 + 6 * 8 - 3 * 8, homeListTopPx(start = 10, band = 52, total = 3 * 8, pitch = 8))   // 3 rows: their bottom on 6 rows' line
+        assertEquals(10, homeListTopPx(start = 10, band = 52, total = 200, pitch = 8))                       // scrolls: from the top
+        assertEquals(10, homeListTopPx(start = 10, band = 48, total = 48, pitch = 8))                        // exactly full
     }
 
     // The facts line reads as the stats: values apart from their labels, the trophy before the count, the clock before
