@@ -71,6 +71,7 @@ import com.nxredux.mobile.ui.nx.homeFrameHere
 import androidx.compose.foundation.layout.BoxWithConstraints
 import com.nxredux.mobile.ui.nx.gridTitle
 import com.nxredux.mobile.ui.nx.LocalNxTapOpens
+import com.nxredux.mobile.ui.nx.NxTapNeverOpens
 import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.inPadOrder
@@ -346,7 +347,8 @@ fun MainMenuScreen(
                 .padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = nxPageInset().end - TOP_ICON_INSET),
         )
         // Over everything, the tab row too: a tap outside it closes it.
-        if (home) homeSheet?.let { PinnedToolsSheet(it.tools, it.selected, it.onSelect, it.onOpen, it.onClose) }
+        // Its tools take two taps, as the same tools in the strip do: the first selects.
+        if (home) homeSheet?.let { CompositionLocalProvider(LocalNxTapOpens provides NxTapNeverOpens) { PinnedToolsSheet(it.tools, it.selected, it.onSelect, it.onOpen, it.onClose) } }
         // Touch only: without a touchscreen the context menu's top-screen actions do it.
         onTopScreen?.takeIf { LocalHasTouchscreen.current }?.let {
             TopScreenButton(it, Modifier.align(Alignment.BottomEnd).pageFixed().padding(end = nxPageInset().end, bottom = MENU_TAB_ROW_HEIGHT + 24.dp))

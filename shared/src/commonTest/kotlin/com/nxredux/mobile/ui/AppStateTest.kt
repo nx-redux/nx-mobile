@@ -13841,6 +13841,18 @@ class AppStateTest {
         assertIs<MainRow.MoreTools>(state.homeFocus())
     }
 
+    // Minimal Home: A on the strip's +N opens the Pinned tools sheet at once, no folder fade first.
+    @Test fun minimal_home_opens_more_tools_at_once() = runTest {
+        val state = b2Home(games = 6, tools = 12, style = MenuStyle.MINIMAL); state.load(); advanceUntilIdle()
+        state.onHomeLayout(TALL); advanceUntilIdle()
+        val more = state.screen.value.homeRows.indexOfFirst { it is MainRow.MoreTools }
+        assertTrue(more >= 0)
+        state.select(more)
+        state.onButton(NxButton.A)
+        assertNull(state.minimalOpening.value)
+        assertEquals(0, state.homeToolsSheet.value)
+    }
+
     @Test fun a_taller_home_frame_keeps_all_pinned_tools_and_the_focus() = runTest {
         val state = b2Home(games = 6, tools = 12); state.load(); advanceUntilIdle()
         state.onHomeLayout(PORT); advanceUntilIdle()

@@ -319,7 +319,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
 /**
  * Lets go of the pictures a layout no longer draws ([pictureRelease]) when the player switches a tab or the game lists to
  * a layout, or Consoles background or List art to a value, that draws fewer kinds ([AppState.picturesDrawn]). Settings
- * are plain properties, re-read on every screen (a pick republishes it) and List art change; moving between pages and
+ * are plain properties, re-read on every screen and on each layout pick ([AppState.layoutPicks]) and List art change; moving between pages and
  * tabs changes no setting, so it never releases. Once the switch has been drawn: the new layout's painters then hold
  * what it shows, and a painter keeps drawing its picture whatever the cache drops. Its own scope, so a screen change
  * recomposes this alone.
@@ -328,7 +328,8 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
 private fun ReleaseUndrawnPictures(state: AppState) {
     val screen by state.screen.collectAsState()
     val art by state.artLayout.collectAsState()
-    val drawn = remember(screen, art) { state.picturesDrawn() }
+    val picks by state.layoutPicks.collectAsState()   // a pick with no dropdown to close leaves the screen as it was
+    val drawn = remember(screen, art, picks) { state.picturesDrawn() }
     val settled = remember { arrayOf(drawn) }   // what the last settled layouts drew; a switch undone before it settles releases nothing
     val loader = SingletonImageLoader.get(LocalPlatformContext.current)
     LaunchedEffect(drawn) {
@@ -673,7 +674,8 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { gameInfo[it.path] } },
                         homeStored = { r -> r.game()?.let { storedMeta.value[it.path] } },
                         homeNow = { now },
-                        homeGameLine = { g -> gameListHeaderFor(gameInfo, now, g, meta(), achievements = !metaAlways) },
+                        // Extra info off: no line, not the genre's "Game" stand-in.
+                        homeGameLine = { g -> if (extraInfo) gameListHeaderFor(gameInfo, now, g, meta(), achievements = !metaAlways) else emptyList() },
                         homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
                         raSignedIn = state.settings.raToken != null,
@@ -713,7 +715,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                 // list's line. List: a row tap selects, a second tap resumes.
                 is Screen.Switcher -> GameSwitcherScreen(
                     s, state::onButton, info = { gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, meta()) },
-                    headerInfo = { gameListHeaderFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, meta(), achievements = !metaAlways) },
+                    headerInfo = { if (extraInfo) gameListHeaderFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, meta(), achievements = !metaAlways) else emptyList() },
                     onSelect = state::selectSwitcherRow, onOpen = { state.selectSwitcherRow(it); state.openSelected() },
                     backdropArt = state.artLayout.collectAsState().value.backdrop, dual = state.dualMenu.collectAsState().value,
                 )
@@ -877,7 +879,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             // The selected game's info as Layouts → Game info picks it: the captions and the header's fallback.
             info = { gameInfoFor(listInfo, now, current()?.game, full = true, meta()) },
             // The header's one line picks from both kinds, so Game info's choice falls back to the other kind.
-            headerInfo = { gameListHeaderFor(listInfo, now, current()?.game, meta(), achievements = !metaAlways) },
+            // Extra info off (or two screens): no line, not the genre's "Game" stand-in.
+            headerInfo = { if (extraInfo) gameListHeaderFor(listInfo, now, current()?.game, meta(), achievements = !metaAlways) else emptyList() },
             // A row's card keeps the place Extra info on and one screen give it, whatever those settings are now.
             captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value, metaAlways) },
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
@@ -903,8 +906,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
         GameListLayoutMenu(
             choices = layoutChoices, current = layoutInUse, highlighted = at,
             onPick = state::pickLayout, onDismiss = { state.onButton(NxButton.B) },
-            // the Games tab keeps its icons where every main menu tab has them
-            top = if (s.isTab) MENU_ICONS_TOP + MENU_ICONS_ROW else MENU_TAB_ROW_HEIGHT,
+            // every game list keeps its icons where every main menu tab has them
+            top = MENU_ICONS_TOP + MENU_ICONS_ROW,
         )
     }
     // The Games tab's is START's global search (the main menu's prompt); any other list's is its own search.
