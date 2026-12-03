@@ -33,7 +33,16 @@ class HomeMonthTest {
     @Test fun levelsScaleToLongestDay() {
         val cells = homeMonthCells(listOf(0L, 10 * min, 100 * min, 40 * min, 0L), 30)
         assertEquals(0f, cells[0].level)
-        assertEquals(0.22f, cells[2].level, 1e-4f)
-        assertTrue(cells[1].level >= 0.06f && cells[1].level < cells[3].level)
+        assertEquals(0.34f, cells[2].level, 1e-4f)
+        assertTrue(cells[1].level >= 0.16f && cells[1].level < cells[3].level)
+    }
+
+    // The empty grid reads: a day to come is there, a day not played a little more, the least-played day more again.
+    @Test fun theDaysReadInOrder() {
+        val cells = homeMonthCells(listOf(0L, 1L, 100 * min), 31)
+        val future = cells[5].level
+        assertTrue(future >= 0.07f, "$future")
+        assertTrue(future < com.nxredux.mobile.ui.nx.MONTH_IDLE && com.nxredux.mobile.ui.nx.MONTH_IDLE < cells[1].level)
+        assertTrue(com.nxredux.mobile.ui.nx.MONTH_IDLE >= 0.1f)
     }
 }

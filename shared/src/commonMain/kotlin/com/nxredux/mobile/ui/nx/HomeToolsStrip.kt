@@ -164,8 +164,8 @@ internal fun HomeTopFade(viewTop: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** A day not played yet this month: there, barely. */
-private const val MONTH_IDLE = 0.04f
+/** A day not played this month: plainly there, a step over a day to come and under the least-played day. */
+internal const val MONTH_IDLE = 0.1f
 
 /**
  * This month's day grid: [cells] 7 a row, [cell] across, [gap] apart. Played days in the ink at their level, or in the

@@ -29,10 +29,10 @@ internal fun homeMonthLength(monthStart: Long, calendar: LocalCalendar): Int {
 /** One square of This month's day grid: its ink [level] (alpha), and whether it is [today] or a day still to come. */
 internal data class HomeMonthCell(val level: Float, val today: Boolean, val future: Boolean)
 
-private const val CELL_MIN = 0.06f      // the least-played day still reads as played
-private const val CELL_MAX = 0.22f      // the longest day of the month
+private const val CELL_MIN = 0.16f      // the least-played day still reads as played, over a day not played
+private const val CELL_MAX = 0.34f      // the longest day of the month
 private const val CELL_TODAY = 0.5f
-private const val CELL_FUTURE = 0.03f   // days to come: there, but nearly invisible
+private const val CELL_FUTURE = 0.07f   // days to come: there, under a day not played
 
 /**
  * This month's day grid for [days] ([homeMonthDays], the last one today) in a month of [monthDays]: a played day's
