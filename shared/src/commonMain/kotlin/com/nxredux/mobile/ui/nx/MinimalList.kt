@@ -262,6 +262,7 @@ internal fun MinimalScreen(
     anchorTop: Float? = null,   // dp in this box to anchor the selection from (null: the band's top); may be negative when a taller header sits above
     barRoom: Dp? = null,   // the hint bar's row, shown or kept ([NxScreenScaffold]'s barRoom); null: the bar's own height
     nameSize: Float? = null,   // the names' size, dp, instead of the band's ([minimalNameSize]): Home on a tablet
+    sizeRoomBelow: Dp = 0.dp,   // room under the box the size still counts as the band's: Home's tools strip never shrinks the names
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val inset = nxPageInset()   // the names on it, as every page's words
@@ -295,7 +296,7 @@ internal fun MinimalScreen(
     val density = LocalDensity.current
     val anchorTopPx = anchorTop?.let { with(density) { it.dp.toPx() } }
     // The names' size from the anchor band's height (a short band's smaller size), shared by the names and B's morph.
-    val sizeBandH = band?.let { b -> b.bottom - (anchorTopPx ?: b.top) } ?: 0f
+    val sizeBandH = band?.let { b -> b.bottom - (anchorTopPx ?: b.top) + with(density) { sizeRoomBelow.toPx() } } ?: 0f
     val size = nameSize?.let { it * nxTextScale() } ?: minimalNameSize(with(density) { sizeBandH.toDp().value }, nxTextScale())
     Box(modifier.fillMaxSize().onGloballyPositioned { box[0] = it; boxH = it.size.height.toFloat() }) {
         band?.let { a ->

@@ -55,7 +55,7 @@ internal fun HomeMinimalScreen(
         MinimalScreen(
             names, nameAt, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
             Modifier.fillMaxSize().padding(bottom = bottom.dp).zIndex(-1f), top = iconsRoom.value,
-            toBoxBottom = true, leaving = leaving, nameSize = HOME_MINIMAL_TV_NAME.takeIf { tv },
+            toBoxBottom = true, leaving = leaving, nameSize = HOME_MINIMAL_TV_NAME.takeIf { tv }, sizeRoomBelow = bottom.dp,
         )
         if (tv) {
             val stats = view.stats ?: NO_STATS
