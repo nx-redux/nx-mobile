@@ -61,10 +61,7 @@ import com.nxredux.mobile.ui.nx.NxPageTitle
 import com.nxredux.mobile.ui.nx.NxScreenScaffold
 import com.nxredux.mobile.ui.nx.nxHighlight
 import com.nxredux.mobile.ui.nx.ToolIcon
-import com.nxredux.mobile.ui.nx.AppColourIcon
-import com.nxredux.mobile.ui.nx.appFill
-import com.nxredux.mobile.ui.nx.appFillInk
-import com.nxredux.mobile.ui.nx.rememberAppColours
+import com.nxredux.mobile.ui.nx.ToolIconOriginal
 import com.nxredux.mobile.ui.nx.LocalAppIconStyle
 import com.nxredux.mobile.ui.nx.homeFrame
 import com.nxredux.mobile.settings.AppIconStyle
@@ -198,34 +195,25 @@ private fun ToolAppsGrid(
 /**
  * One app: its icon (the generic app glyph until it loads, or when it has none) over its name on two lines; [dim]: faded.
  * Lit, the tile is filled with the accent and the white icon takes its text colour; an [original] icon keeps its colours,
- * so the lit tile is ringed in the accent instead. In colour, an adaptive icon fills the tile with its ground ([appFill]),
- * its logo on it and its name in black or white ([appFillInk]); a legacy one sits on the plate, its name lit in the accent.
+ * so the lit tile keeps its plate, ringed in the accent, its name in the accent.
  */
 @Composable
 private fun ToolAppTile(app: ToolAppRow, lit: Boolean, tileW: Float, dim: Boolean, original: Boolean, onLongPress: (() -> Unit)?, onTap: () -> Unit) {
     val colors = LocalNxColors.current
     val filled = lit && !original
-    val colours = if (original) rememberAppColours(app.id) else null
-    val fill = colours?.layers
-    val content = when { filled -> colors.onAccent; fill != null -> appFillInk(fill); lit -> colors.accent; else -> colors.listText }
+    val content = when { filled -> colors.onAccent; lit -> colors.accent; else -> colors.listText }
     val iconDp = min(tileW * TOOL_APPS_ICON_SHARE, TOOL_APPS_ICON_MAX)
     Box(
         Modifier.fillMaxWidth().then(if (lit && original) Modifier.homeFrame(true, NX_TILE_CORNER.dp, colors.background) else Modifier)
             .clip(RoundedCornerShape(NX_TILE_CORNER.dp))
-            .then(
-                when {
-                    filled -> Modifier.background(nxHighlight())
-                    fill != null -> Modifier.appFill(fill, NX_TILE_CORNER.dp)
-                    else -> Modifier.tilePlate(colors.background, colors.inkEdge)
-                },
-            )
+            .then(if (filled) Modifier.background(nxHighlight()) else Modifier.tilePlate(colors.background, colors.inkEdge))
             .combinedClickable(remember { MutableInteractionSource() }, indication = null, onLongClick = onLongPress, onClick = onTap),
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = TOOL_TILE_PAD_V.dp).alpha(if (dim) TOOL_APPS_HIDDEN_ALPHA else 1f),   // role: a hidden app, dimmed
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (colours != null) AppColourIcon(colours, toolIcon(ToolKind.APP), content, Modifier.size(iconDp.dp))
+            if (original) ToolIconOriginal(toolIcon(ToolKind.APP), app.id, content, Modifier.size(iconDp.dp))
             else ToolIcon(toolIcon(ToolKind.APP), app.id, content, Modifier.size(iconDp.dp))
             Spacer(Modifier.height(TOOL_TILE_NAME_GAP.dp))
             Text(

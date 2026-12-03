@@ -127,9 +127,9 @@ enum class UnselectedArt(val label: String) {
 }
 
 /**
- * Appearance → App icons: how the Tools tab's Grid, the app drawer and Home's pinned tools draw an Android app's icon.
- * WHITE (the default): its white silhouette, as every tool's (Home's pinned apps keep their colour icon). ORIGINAL: its
- * own colours, an adaptive icon filling its tile, the selection ringed in the accent. Stored by [name] ([fromStored]).
+ * Appearance → App icons: how the Tools tab's Grid and the app drawer draw an Android app's icon. WHITE (the default):
+ * its white silhouette, as every tool's. ORIGINAL: its own colours, the selection ringed in the accent. Stored by [name]
+ * ([fromStored]).
  */
 enum class AppIconStyle(val label: String) {
     WHITE("White"), ORIGINAL("Original");

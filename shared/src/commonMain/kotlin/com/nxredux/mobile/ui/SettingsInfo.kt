@@ -134,9 +134,8 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     )
     SettingsKind.APP_ICONS -> quiet(
         "How Android apps' icons look in Tools",
-        "How the Android apps you added to Tools look in the Tools tab's Grid, every app in Tools → Apps, and the apps " +
-            "pinned on Home. White: their white outline, as the other tools. Original: their own colours, filling their " +
-            "tiles, the selected one ringed in the accent.",
+        "How the Android apps you added to Tools look in the Tools tab's Grid, and every app in Tools → Apps. White: " +
+            "their white outline, as the other tools. Original: their own colours, the selected one ringed in the accent.",
     )
     SettingsKind.RESET_DEFAULTS -> resetText(section, row.note)
     // Layouts' group rows: no text on the row (their pages' rows say what each group holds).
