@@ -1,5 +1,17 @@
 # TODO list
 
+## 3DS Disable Right Eye Render, Accurate Multiplication off: device checks owed
+
+Checked on the Nova: the option reads back from the probe; Mario Kart 7 holds 60 fps on both APIs at 1x and 3x.
+
+- [x] Disable Right Eye Render on vs off, Mario Kart 7 race on the AYANEO (OpenGL ES): about 50 fps -> 60 at 1x and 2x.
+- [ ] Disable Right Eye Render on by default: no flicker in Super Mario 3D Land, New Super Mario Bros. 2, Mario Kart 7,
+      Pokémon Ultra Sun and a few others, watched on screen.
+- [ ] A stereo 3D mode on with Disable Right Eye Render on: both eyes still drawn.
+- [ ] A game with Accurate Multiplication off: no new lighting or shadow glitches (saved per-game configs keep it on).
+- [ ] Graphics API Auto on an Adreno phone (system driver, then a custom one): the 3DS starts on Vulkan; a game that
+      fails there falls back to OpenGL ES.
+
 ## Shrunk release build: device checks owed
 
 The release build is now shrunk (not renamed) and ships a baseline profile. Checked on the Nova on the perf build: the

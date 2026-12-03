@@ -148,7 +148,7 @@ class GraphicsApiOptionsTest {
         for (v in listOf(GraphicsApiOptions.AUTO, null)) {
             assertEquals(v, GraphicsApiOptions.effective(v, n3ds) { "Mali-G76 MC4" }, "$v")
             assertEquals(GraphicsApiOptions.VULKAN, GraphicsApiOptions.effective(v, n3ds, customDriver = true) { "Mali-G76 MC4" }, "$v")
-            assertEquals(v, GraphicsApiOptions.effective(v, n3ds) { "Adreno (TM) 740" }, "$v")
+            assertEquals(GraphicsApiOptions.VULKAN, GraphicsApiOptions.effective(v, n3ds) { "Adreno (TM) 740" }, "$v")
         }
         assertEquals(GraphicsApiOptions.GLES, GraphicsApiOptions.effective(GraphicsApiOptions.GLES, n3ds) { error("asked") })
     }
@@ -178,8 +178,20 @@ class GraphicsApiOptionsTest {
         assertEquals(GraphicsApiOptions.VULKAN, GraphicsApiOptions.effective(null, ps2, customDriver = true) { adreno })
         assertEquals(GraphicsApiOptions.GLES, GraphicsApiOptions.effective(GraphicsApiOptions.GLES, ps2, customDriver = true) { adreno })
         assertEquals(setOf("armsx2"), CoreRegistry.all.filter { it.vulkan?.adrenoAutoWithCustomDriver == true }.map { it.id }.toSet())
+        assertEquals(setOf("azahar"), CoreRegistry.all.filter { it.vulkan?.autoOnAdreno == true }.map { it.id }.toSet())
         // Other cores stay as they were on Adreno, custom driver or not.
         assertEquals(GraphicsApiOptions.AUTO, GraphicsApiOptions.effective(GraphicsApiOptions.AUTO, CoreRegistry.forTag("PSP")!!.vulkan, customDriver = true) { adreno })
+    }
+
+    @Test fun on_adreno_3ds_auto_is_vulkan_with_or_without_a_custom_driver() {
+        val n3ds = CoreRegistry.forTag("3DS")!!.vulkan
+        val adreno = "Adreno (TM) 650"
+        for (driver in listOf(false, true)) {
+            assertEquals(GraphicsApiOptions.VULKAN, GraphicsApiOptions.effective(GraphicsApiOptions.AUTO, n3ds, customDriver = driver) { adreno })
+            assertEquals(GraphicsApiOptions.GLES, GraphicsApiOptions.effective(GraphicsApiOptions.GLES, n3ds, customDriver = driver) { adreno })
+        }
+        // Auto is Vulkan with the system driver too, so a failing custom driver falls back to that, not OpenGL ES.
+        assertFalse(GraphicsApiOptions.autoForDriver(GraphicsApiOptions.AUTO, n3ds, adreno, customDriver = true))
     }
 
     @Test fun auto_picked_vulkan_for_the_driver_alone() {
