@@ -27,6 +27,7 @@ import com.nxredux.mobile.runner.ButtonMapRows
 import com.nxredux.mobile.runner.CoreDescriptor
 import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.MapKey
+import com.nxredux.mobile.runner.NdsRenderer
 import com.nxredux.mobile.runner.Res3dConsole
 import com.nxredux.mobile.shortcuts.KeyCodes
 import com.nxredux.mobile.shortcuts.ShortcutCapture
@@ -446,8 +447,9 @@ internal class EmulatorSettingsController(
     }
 
     private suspend fun readPage(tag: String, d: CoreDescriptor, game: Listed?): EmulatorPage {
-        // Every Vulkan core asks: Auto follows it on some, and a Mali's Graphics API row says more on all.
-        if (d.vulkan != null && gpu == null) gpu = gpuName()?.also { DeviceTraits.gpu = it }
+        // Every Vulkan core asks: Auto follows it on some, and a Mali's Graphics API row says more on all. melonDS DS's
+        // Render Mode default follows it too (NdsRenderer.defaults).
+        if ((d.vulkan != null || d.id == NdsRenderer.CORE_ID_MELONDSDS) && gpu == null) gpu = gpuName()?.also { DeviceTraits.gpu = it }
         return build(tag, d, game, configs.read(tag, d.id, game?.game?.fileName))
     }
 
