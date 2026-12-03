@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -113,6 +114,17 @@ private fun CardFade(modifier: Modifier) {
     Box(modifier.fillMaxWidth().fillMaxHeight(CARD_FADE_SHARE).background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.55f to ground.copy(alpha = 0.85f), 1f to ground)))
 }
 
+private val CARD_ART_TOP = 26.dp
+private val CARD_TOP_FADE = 28.dp
+
+/** A picture card's top fade: the ground under the title band melting into the picture, so it has no hard top edge. */
+@Composable
+private fun CardTopFade() {
+    val ground = LocalNxColors.current.background
+    // role: the card top fade: the ground, 60% partway, then clear
+    Box(Modifier.padding(top = CARD_ART_TOP).fillMaxWidth().height(CARD_TOP_FADE).background(Brush.verticalGradient(0f to ground, 0.45f to ground.copy(alpha = 0.6f), 1f to ground.copy(alpha = 0f))))
+}
+
 /**
  * This month: its title at the top, the month's day grid as the background (7 a row), a bottom fade under the play
  * time and the achievements. Selected, the played days take the accent. Never greyed.
@@ -148,7 +160,8 @@ internal fun HomeMostPlayedCard(name: String, time: String?, pictures: HomePictu
     val font = LocalNxFont.current
     BoxWithConstraints(modifier.homeFrame(selected, CARD_RADIUS).clip(RoundedCornerShape(CARD_RADIUS)).background(colors.background)) {
         val small = maxWidth < 150.dp
-        HomePicture(pictures, Modifier.padding(top = 26.dp).fillMaxSize().homeArt(tint, instant))
+        HomePicture(pictures, Modifier.padding(top = CARD_ART_TOP).fillMaxSize().homeArt(tint, instant))
+        CardTopFade()
         CardFade(Modifier.align(Alignment.BottomCenter))
         CardTitle("Most played", small, Modifier.padding(start = 10.dp, top = 8.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
@@ -167,13 +180,14 @@ internal fun HomeAllGamesCard(count: Int, consoles: Int, pictures: List<HomePict
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     Box(modifier.homeFrame(selected, CARD_RADIUS).clip(RoundedCornerShape(CARD_RADIUS)).background(colors.background)) {
-        Column(Modifier.fillMaxSize().padding(top = 26.dp).homeArt(tint, instant), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.fillMaxSize().padding(top = CARD_ART_TOP).homeArt(tint, instant), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             for (r in 0 until 2) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 for (c in 0 until 2) Box(Modifier.weight(1f).fillMaxHeight().background(colors.modalPanel)) {
                     pictures.getOrNull(r * 2 + c)?.let { HomePicture(it, Modifier.fillMaxSize()) }
                 }
             }
         }
+        CardTopFade()
         CardFade(Modifier.align(Alignment.BottomCenter))
         CardTitle("All games", small = false, modifier = Modifier.padding(start = 12.dp, top = 8.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
