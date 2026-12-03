@@ -170,7 +170,7 @@ internal data class GridTitle(val name: String, val count: Int?, val label: Stri
 internal fun gridTitle(tile: GridTile?, place: String? = null): GridTitle? = when (tile) {
     is GridTile.Logo -> GridTitle(tile.name, tile.count, tile.countLabel)
     is GridTile.Collection -> GridTitle(tile.name, tile.count)
-    is GridTile.Tool -> GridTitle(tile.lines.joinToString(" "), null, place)
+    is GridTile.Tool -> GridTitle(tile.name, null, place)
     else -> null
 }
 

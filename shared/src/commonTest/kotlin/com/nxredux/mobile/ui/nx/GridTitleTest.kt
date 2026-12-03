@@ -35,8 +35,8 @@ class GridTitleTest {
     // The Tools grid's tiles carry no names: the selected tool's name (its lines as one) over its place in the grid.
     @Test fun aToolShowsItsNameAndPlace() {
         assertEquals(
-            GridTitle("Retro Achievements", null, "7 / 8"),
-            gridTitle(GridTile.Tool(toolIcon(ToolKind.RETRO_ACHIEVEMENTS), listOf("Retro", "Achievements")), place = "7 / 8"),
+            GridTitle("RetroAchievements", null, "7 / 8"),   // the tool's name, not its tile's two lines
+            gridTitle(GridTile.Tool(toolIcon(ToolKind.RETRO_ACHIEVEMENTS), listOf("Retro", "Achievements"), name = "RetroAchievements"), place = "7 / 8"),
         )
     }
 

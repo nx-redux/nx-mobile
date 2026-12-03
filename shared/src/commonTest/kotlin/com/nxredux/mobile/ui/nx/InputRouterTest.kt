@@ -41,6 +41,18 @@ class InputRouterTest {
         assertEquals(listOf(NxButton.RIGHT), presses)
     }
 
+    // A direction held before SELECT went down stops repeating when it is let go, though SELECT is still held.
+    @Test fun a_direction_held_before_select_stops_on_its_release() = runTest {
+        val presses = ArrayList<NxButton>()
+        val router = InputRouter(this, { presses += it }, initialDelayMs = 400, repeatMs = 90, menuChord = true, onLayoutStep = {})
+        router.onEvent(PadEvent.Down(NxButton.RIGHT)); runCurrent()
+        router.onEvent(PadEvent.Down(NxButton.SELECT))
+        router.onEvent(PadEvent.Up(NxButton.RIGHT))
+        router.onEvent(PadEvent.Up(NxButton.SELECT))
+        advanceTimeBy(2000); runCurrent()
+        assertEquals(listOf(NxButton.RIGHT, NxButton.SELECT), presses)   // SELECT alone keeps its job; RIGHT repeats no more
+    }
+
     @Test fun non_direction_buttons_do_not_repeat() = runTest {
         val presses = ArrayList<NxButton>()
         val router = InputRouter(this, { presses += it })

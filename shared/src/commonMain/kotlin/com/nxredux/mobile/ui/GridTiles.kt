@@ -21,7 +21,12 @@ sealed interface GridTile {
         val resumeFrame: Boolean = false,   // the picture is Continue's resume frame: trimmed of its letterbox and zoomed, as Grid Home's card
         val badge: String? = null,   // a pill on its own row over the name ([GameEntry.badge])
     ) : GridTile
-    data class Tool(val icon: DrawableResource, val lines: List<String>, val appId: String? = null, val backgroundUrl: String? = null) : GridTile   // appId: an Android app's, drawn with its own icon; backgroundUrl: abstract art ground (Carousel Home)
+    // appId: an Android app's, drawn with its own icon; backgroundUrl: abstract art ground (Carousel Home); name: the tool's
+    // own, for a title (its [lines] may split a word: "Retro" over "Achievements").
+    data class Tool(
+        val icon: DrawableResource, val lines: List<String>, val appId: String? = null, val backgroundUrl: String? = null,
+        val name: String = lines.joinToString(" "),
+    ) : GridTile
     data class Collection(val name: String, val count: Int? = null) : GridTile   // count: its games; null when unknown
 }
 
@@ -116,8 +121,8 @@ internal fun gridTiles(rows: List<MainRow>, controllerArt: Boolean = false, coun
         is MainRow.Pin -> gameTile(r.entry, r.entry.game.shownName, r.shot)
         is MainRow.Shelf -> gameTile(r.entry, r.entry.game.shownName, r.shot)
         is MainRow.Collection -> GridTile.Collection(r.name, r.count.takeIf { counts })
-        is MainRow.Tool -> GridTile.Tool(toolIcon(r.row.kind), toolDisplayLines(r.row.label), r.row.appId)
-        is MainRow.PinnedTool -> GridTile.Tool(toolIcon(r.row.kind), toolDisplayLines(r.row.label), r.row.appId)
+        is MainRow.Tool -> GridTile.Tool(toolIcon(r.row.kind), toolDisplayLines(r.row.label), r.row.appId, name = r.row.label)
+        is MainRow.PinnedTool -> GridTile.Tool(toolIcon(r.row.kind), toolDisplayLines(r.row.label), r.row.appId, name = r.row.label)
         is MainRow.Continue, MainRow.PickAGame, MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, is MainRow.MoreTools -> homeOnly(r)
     }
 }

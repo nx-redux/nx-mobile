@@ -30,8 +30,10 @@ class InputRouter(
     fun onEvent(event: PadEvent) {
         if (menuChord && (event.button == NxButton.SELECT || event.button == NxButton.START)) return onChordKey(event)
         val step = onLayoutStep
-        if (step != null && NxButton.SELECT in chordHeld && (event.button == NxButton.LEFT || event.button == NxButton.RIGHT)) {
-            if (event is PadEvent.Down) { chordFired = true; step(if (event.button == NxButton.RIGHT) 1 else -1) }
+        // Downs only: a direction held from before SELECT still needs its release to stop its repeat.
+        if (step != null && event is PadEvent.Down && NxButton.SELECT in chordHeld && (event.button == NxButton.LEFT || event.button == NxButton.RIGHT)) {
+            chordFired = true
+            step(if (event.button == NxButton.RIGHT) 1 else -1)
             return
         }
         when (event) {

@@ -2963,19 +2963,20 @@ class AppState(
     /**
      * SELECT + Left / Right ([com.nxredux.mobile.ui.nx.InputRouter]'s layout step): the layout [delta] steps from the one
      * in use, as the Layout dropdown lists them, wrapping ([pickLayout]): a main menu tab's own, a game list's for every
-     * game list; its name in a notice. Nothing with Layouts → Layout options off, or a menu, search or panel open.
+     * game list; its name in a notice. Nothing with Layouts → Layout options off, or anything over the page that takes the
+     * pad ([layoutStepBlocked]).
      */
     fun stepLayout(delta: Int) {
-        if (!deps.settings.gameListLayoutOptions || ra.raPanel.value != null || artPanel.value != null) return
+        if (!deps.settings.gameListLayoutOptions || layoutStepBlocked()) return
         val (choices, at) = when (val s = _screen.value) {
             is Screen.Games -> {
-                if (s.menu != null || s.search != null) return
+                if (s.menu != null || s.search != null || s.layoutMenu != null) return
                 GameListLayouts.choices(_dualMenu.value) to
                     GameListLayouts.indexOf(deps.settings.gameListStyle, deps.settings.gameListOrientation, deps.settings.gameListVerticalAlignment, _dualMenu.value)
             }
             is Screen.Systems -> {
                 val category = s.category ?: return
-                if (s.menu != null || s.search != null) return
+                if (s.menu != null || s.search != null || s.layoutMenu != null) return
                 MenuTabLayouts.choices(category) to MenuTabLayouts.indexOf(
                     category, MenuStyles.styleOf(deps.settings.menuStyles, category), MenuStyles.orientationOf(deps.settings.menuOrientations, category),
                 )
@@ -2987,6 +2988,16 @@ class AppState(
         pickLayout(next)
         showNotice("Layout: ${choices[next].label}")
     }
+
+    /**
+     * Something over the page has the pad, as [onButton] would hand it a press: a dialog, a prompt, a loading screen, a
+     * Minimal open under way, press to bind, the Netplay or Pinned tools sheet, the Details or art panel.
+     */
+    private fun layoutStepBlocked(): Boolean =
+        dialogFocus.isOpen || launches.minimalPending || controlBindings.capturingShortcut.value != null ||
+            _error.value != null || _message.value != null || _androidGamesAsk.value != null || _firstTip.value != null ||
+            _updateConfirm.value != null || updatePopupShows() || keyboard.entry.value != null || loader.active ||
+            netplay?.page?.value != null || homeTab.toolsSheet.value != null || ra.raPanel.value != null || artPanel.value != null
 
     /** The Layout dropdown has the buttons: the d-pad moves in its grid ([layoutMenuMove]), A picks, B closes. */
     private fun onLayoutMenuButton(s: Screen.Games, at: Int, button: NxButton) {

@@ -5009,6 +5009,10 @@ class AppStateTest {
         val prev = lists[(at - 1).mod(lists.size)]
         assertEquals(prev.style, settings.gameListStyle)
         assertEquals("Layout: ${prev.label}", state.notice.value)
+        state.toggleLayoutMenu()                                    // the dropdown open: its own keys, no step
+        state.stepLayout(1)
+        assertEquals(prev.style, settings.gameListStyle)
+        state.toggleLayoutMenu()
         settings.gameListLayoutOptions = false
         state.stepLayout(1)
         assertEquals(prev.style, settings.gameListStyle)
