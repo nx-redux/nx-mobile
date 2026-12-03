@@ -377,8 +377,8 @@ internal class SettingsController(
             s.secondaryAccent = SecondaryAccent.DEFAULT
             s.optionTextSize = OptionTextSize.DEFAULT
             s.unselectedArt = UnselectedArt.DEFAULT
-            s.appIconStyle = AppIconStyle.DEFAULT
         } else if (section == SettingsSection.MAIN_MENU) {
+            s.appIconStyle = AppIconStyle.DEFAULT
             s.menuStyles = emptyMap()
             s.menuOrientations = emptyMap()
             s.gameListStyle = MenuStyles.DEFAULT_GAME_LIST_STYLE

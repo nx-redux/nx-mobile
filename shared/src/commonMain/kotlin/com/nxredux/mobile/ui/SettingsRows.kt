@@ -173,7 +173,6 @@ internal class SettingsRows(
             // the skin's buttons moved and resized per console (the bare overlay's too), its own page
             if (!controllerConnected) SettingsRow(SettingsKind.BUTTON_LAYOUT, "Button layout", if (buttonLayoutCustom()) "Custom" else "Default") else null,
             SettingsRow(SettingsKind.UNSELECTED_ART, "Unselected art", deps.settings.unselectedArt.label),
-            SettingsRow(SettingsKind.APP_ICONS, "App icons", deps.settings.appIconStyle.label),
             SettingsRow(SettingsKind.RESET_DEFAULTS, RESET_DEFAULTS_LABEL, note = appearanceResetScope(padShown = !controllerConnected)),
         ).filterNotNull()
         SettingsSection.MAIN_MENU -> layoutsRows()
@@ -587,7 +586,8 @@ internal class SettingsRows(
     /**
      * A tab's group: its Show / Hide (Visible), and while shown its layout and the options that layout has. On a group's
      * page the rows don't repeat its name (the page title says it): Visible, Layout, Orientation, Background, Stats. Home's layout row comes
-     * last, right above the picture it changes (after its shelves and stats); the other tabs' follows the Show / Hide.
+     * last, right above the picture it changes (after its shelves and stats); the other tabs' follows the Show / Hide. Tools ends
+     * with App icons, shown with the tab hidden too (it sets the app drawer's icons, reached without the tab).
      */
     private fun layoutTabRows(c: MenuCategory): List<SettingsRow> {
         val s = deps.settings
@@ -610,6 +610,7 @@ internal class SettingsRows(
                 .takeIf { on && MenuStyles.tabTurns(c) && style == MenuStyle.CAROUSEL },
             SettingsRow(SettingsKind.CONTROLLER_ART, "Background", s.consoleArt.label, category = c)
                 .takeIf { on && c == MenuCategory.CONSOLES && style != MenuStyle.GRID && style != MenuStyle.MINIMAL },   // List and Carousel; the Grid has no controllers, Minimal no art
+            SettingsRow(SettingsKind.APP_ICONS, "App icons", s.appIconStyle.label).takeIf { c == MenuCategory.TOOLS },
             layout.takeIf { home },
         )
     }
