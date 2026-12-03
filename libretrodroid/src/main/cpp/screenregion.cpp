@@ -68,4 +68,21 @@ bool regionDownscales(const RegionQuad& quad, float texW, float texH, float view
     return srcW > dstW + 0.5F || srcH > dstH + 0.5F;
 }
 
+unsigned quarterTurns(const std::array<float, 12>& vertices, const std::array<float, 12>& coordinates) {
+    // Texture coordinates closer than this are one row or column: corners carry copies of the same values.
+    constexpr float SAME = 1e-6F;
+    for (size_t a = 0; a < vertices.size(); a += 2) {
+        for (size_t b = a + 2; b < vertices.size(); b += 2) {
+            float du = coordinates[b] - coordinates[a];
+            if (std::fabs(coordinates[b + 1] - coordinates[a + 1]) > SAME || std::fabs(du) <= SAME) continue;
+            // The screen direction in which u grows.
+            float dx = (vertices[b] - vertices[a]) * du;
+            float dy = (vertices[b + 1] - vertices[a + 1]) * du;
+            if (std::fabs(dx) >= std::fabs(dy)) return dx > 0.0F ? 0 : 2;
+            return dy > 0.0F ? 1 : 3;
+        }
+    }
+    return 0;
+}
+
 }

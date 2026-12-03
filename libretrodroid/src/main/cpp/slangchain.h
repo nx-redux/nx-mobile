@@ -61,7 +61,9 @@ public:
                 bool bottomLeftOrigin, unsigned slot) override;
 
 private:
-    enum class ValueKind { Zero, Mvp, OutputSize, FinalViewportSize, FrameCount, TextureSize, Parameter, Constant, Aspect };
+    enum class ValueKind {
+        Zero, Mvp, OutputSize, FinalViewportSize, FrameCount, TextureSize, Parameter, Constant, Aspect, AspectRotated, Rotation
+    };
 
     // What a uniform block or push member is filled with each frame.
     struct Value {
@@ -140,6 +142,7 @@ private:
         size_t pass;
         const float* mvp;
         unsigned frameW, frameH, viewportW, viewportH, frameCount;
+        unsigned rotation;   // quarter turns from the frame to the screen, counterclockwise
     };
 
     Value valueFor(const std::string& name, size_t pass, const std::vector<std::string>& aliases,
