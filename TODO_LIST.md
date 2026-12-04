@@ -1,6 +1,6 @@
 # TODO list
 
-## Multi-disc playlists (fix/ps-disc-sets): device checks and decisions owed
+## Multi-disc playlists (#284): device checks owed
 
 - [ ] A PS1 set with disc 1 already played (back up its save, state and resume pointer first): after a rescan it lists
       once, Continue resumes disc 1's state, the memory card holds disc 1's saves, the in-game Disc row swaps to disc 2.
@@ -8,15 +8,14 @@
       (one game, discs swap through the launch-time playlist).
 - [ ] A Saturn or Dreamcast set: the written .m3u boots and swaps discs; the DC VMU and Saturn .bkr follow it.
 - [ ] Device Sync to the Brick: the .m3u and the renamed saves arrive, and the Brick lists the game once.
-- [ ] Decide: disc 2's own memory card and states (from when each disc was a game) are left under disc 2's names and
-      not shown; use the newest card instead, or tell the user?
 - [ ] Left open: a launch of disc 1 from a list already on screen while a scan moves its data can start without it
       (the scan waits for games running or launching, not for a tap that comes during it).
 - [ ] Not moved: art in an extra folder's own .media, art picks and the art/info logs, cheat files named after disc 1's
       file name, RetroAchievements game pointers (they follow the next launch).
-- [ ] Docs (nx-redux-docs): a loose (Disc N) set gets its own .m3u, in extra folders too (the one thing written there).
+- Decided: disc 2's own memory card, states and play time (from when each disc was its own game) stay under disc 2's
+  names, unused; the docs always asked for an .m3u for a multi-disc game.
 
-## Home revamp (feat/home-revamp): checks and follow-ups owed
+## Home revamp (#283): checks and follow-ups owed
 
 Checked on the Nova (one screen) and on the emulator at the Nova's size: every Home layout, the Games tab and a
 console's list in every layout, the Tools grid and drawer, This month, SELECT + Left / Right, L2 / R2, Page title off.
@@ -51,7 +50,6 @@ this fix; the AYANEO (Mali) and the Nova (Adreno 740) unchanged, 60 fps at 3x.
 
 Checked on the Nova: the option reads back from the probe; Mario Kart 7 holds 60 fps on both APIs at 1x and 3x.
 
-- [x] Disable Right Eye Render on vs off, Mario Kart 7 race on the AYANEO (OpenGL ES): about 50 fps -> 60 at 1x and 2x.
 - [ ] Disable Right Eye Render on by default: no flicker in Super Mario 3D Land, New Super Mario Bros. 2, Mario Kart 7,
       Pokémon Ultra Sun and a few others, watched on screen.
 - [ ] A stereo 3D mode on with Disable Right Eye Render on: both eyes still drawn.
@@ -65,19 +63,13 @@ The release build is now shrunk (not renamed) and ships a baseline profile. Chec
 menus, and one launch, picture and quit for 20 consoles (`tools/device-tests/launch_sweep.sh`). Still open on a
 shrunk build:
 
-- [x] In a game (Nova, Game Boy): the Options tab lists the core's options and a choice applies; a shader applies; a
-      save and a load from a slot; fast forward; reset. Not checked: rewind, an option kept by Save Changes.
-- [x] RetroAchievements (Nova): a game's list loads in the game menu, the profile page loads, Sync now reaches the
-      server. Not checked: signing in from scratch, an unlock.
+- [ ] In a game: rewind, an option kept by Save Changes.
+- [ ] RetroAchievements: signing in from scratch, an unlock.
 - [ ] Netplay (one Wi-Fi session), Device Sync, a cable link.
-- [x] The Details panel, search, Game Tracker, All Apps, the Artwork, Cheats & Patches and Device Sync pages open.
-      Not checked: scraping a game that has no art, a collection, Kids Mode's PIN.
-- [x] A release build's menu and game process tell each other alive (Nova, shrunk build): with a game suspended
-      behind the menu, picking it again brings it back as it was, and picking another ends it and starts the new one.
-      Not checked: an update does not install over a running game; play time is not closed while a game runs; a game
-      that is hung or crashing still reads as alive.
-- [x] An archive unpack, zip and 7z (Nova, Game Boy). Not checked: a BIOS import, a custom GPU driver install, a save
-      transfer.
+- [ ] Scraping a game that has no art, a collection, Kids Mode's PIN.
+- [ ] Menu and game process: an update does not install over a running game; play time is not closed while a game
+      runs; a game that is hung or crashing still reads as alive.
+- [ ] A BIOS import, a custom GPU driver install, a save transfer.
 - [ ] The in-app update on the signed github release, and a first start on a clean install (onboarding).
 - [ ] The Fold and the AYANEO: start, both menus, one game each.
 - [ ] After a core or library bump that adds a Java callback from native code: its class is in
@@ -188,28 +180,6 @@ relaunch, the GameCube "Takes effect at the next area or a fresh start" note, Do
 - Known limit: a Wii widescreen patch Dolphin turns on by default would show a "starts fresh" note that never clears
   (none ship); fixing it needs the core to mark defaults in its list.
 
-## PS2 Patches tab: device checks owed
-
-Passed on the AYANEO (God of War II; DBZ BT3 zipped under another name; scripted with the GAME_PATCH / GAME_SAVE_OPTIONS hooks):
-the list (live and boot-only groups), Widescreen on from the old console option (also under a game file without that line),
-Widescreen off live back to 4:3, the Reset note and Reset applying a boot-only group, Save Changes → For game (`nx_patches`)
-coming back on the next launch, no carry-over to a second game, a zipped disc's list under its unpacked name, and a
-console save keeping the old Widescreen line, and a resume with Widescreen on reaching 16:9 before the resume cover
-fades (three runs).
-
-Passed on the Nova (Ace Combat 5, God of War II): the list, both switches by controller in the tab (applied as the
-game resumes), a switch off live, and Widescreen on live over a resume.
-
-60 FPS passed on the Nova (2026-11-29): Need for Speed Underground 2's `60 FPS` group, switched in the tab, ran the
-race at 58-60 FPS on Vulkan with Stable Turnip v2, 1x and EE 180% (the patch's own note asks for the overclock). On
-OpenGL at 2x / EE 100% the race stayed at 30 either way: the emulator already ran at ~40 of 60 frames a second.
-
-Fixed in this branch (patches/armsx2/0013), checked on the Nova: on OpenGL a widescreen picture was letterboxed inside
-the core's fixed 640x448 frame, about 7% too tall. The canvas now follows the aspect as on Vulkan (1593x896 shown at
-1280x720, at the internal resolution; GoW2 58 fps), back to 4:3 when turned off, and a resume settles at 16:9.
-
-Fixed after the merge: a switch sends its one group; the list file is watched all session (another disc, a slow boot).
-
 ## PSP ad hoc over the USB cable
 
 To fix (both reproduce with `tools/device-tests/psp_cable.py`, checks `late` and `replug`):
@@ -232,18 +202,6 @@ Still owed:
 - [ ] Flip cover screen sideways (near square, no crease): one-screen games keep the landscape shell, not the dual-screen board.
 - [ ] Phone, tablet, Fold cover, Flip inner, each way up: a console of each kind looks as on its review sheet (nx-skins `renders/review/`).
 - [ ] Known limit: a non-folding tablet upright of 1.33–1.4 aspect gets the inner screen's 12 dp lift.
-
-## Per-console Button Mapping (Controller Layout removed): device checks owed
-
-- [x] Nova in Nintendo ABXY mode, Marvel Super Heroes (PS1): ○ on the bottom key by default, ✕ after binding it in Default Settings; the refused key keeps the wait; the list re-reads on open.
-- [x] In-game Button Mapping: bind, swap, Reset to default; Save for game writes the game cfg, Save for console the console cfg and drops the game cfg (Nova).
-- [x] Game Settings → Button Mapping (Tetris): binds into the game cfg only; bound back, the game has no lines (Nova).
-- [x] DS: L2 swaps screens, R2 stylus, SELECT+Right layout; dimmed rows and combos; L2 refused while binding (Nova).
-- [x] Dreamcast: L/R dimmed and refused; with A on Y, L2 alone doesn't press a face button (Soulcalibur). GameCube (Luigi's Mansion): L/R dimmed (Nova).
-- [x] A saved Nintendo Controller Layout on SFC shows as the A↔B, X↔Y swap (Nova).
-- [x] Dreamcast rows read L / R; Settings has no top-right mark; a Game Settings file holding only the mapping goes when bound back, one with other values stays (Nova).
-- [x] Docs: nx-redux-docs PR #96 (pages, retaken screenshots, Button Mapping shots).
-- [ ] Docs release notes entry when this ships.
 
 ## Review round 3: device checks owed
 
@@ -462,7 +420,6 @@ menu, survive Home and return, quit and reload slot 9 (8/8); save then quit at o
   a game, kill the menu process, return: no stall; Second screen applies both ways (Nova 2026-11-22)
 - [ ] Kids Mode: lock / unlock / lock quickly — at most one bounce a second (Nova 2026-11-22: no bounce storm, but only
   tried during a timed unlock; fast Locked ↔ unlocked cycling not reached)
-  VFS launches passed (Nova 2026-11-22) Passed on PSP, GC, PS1 chd + cue/bin, PS2 (Okami, with core patch 0011) (Nova 2026-11-23); PS1 .pbp unsupported; WBFS without its update partition cannot match RA's Redump hashes (use ISO/RVZ).
 
 ## MSU-1 / MSU-MD (PR #147)
 
@@ -511,13 +468,6 @@ Checked on the emulator only (GBA game starts, draws, quits; first setup up to P
 
 ## Sega netplay: both players on the host's Controller Type
 Automated: `tools/device-tests/netplay_pads.py` (Fold host, Nova client, then AYANEO host, Nova client, 2026-11-25: all pass).
-- [x] PicoDrive: host on 6, 3, Auto (6-button and 3-button game) and 6 on a 3-button game: both phones play the host's pad, drift check clean.
-- [x] Old peer either side (no `pad=`): both on the old 3-button pad, drift check clean.
-- [x] The drift check catches a forced 6-vs-3 mismatch (the control case).
-- [x] Genesis Plus GX: host on 6, 3 and Auto, both phones on the host's pad, drift check clean. It drifted before this branch (Auto too): its state leaves out the 68k refresh phase and VDP FIFO timing; the host now loads back the state it sends. 60 s without resyncs stayed in step.
-- [x] Other consoles with the reload (`--smoke`, 45 s each): SNES on Snes9x (AYANEO ↔ Nova) and Supafaust, NES and FDS on FCEUmm, arcade on FBNeo (1942), Master System and Sega CD (Sonic CD) on PicoDrive and Genesis Plus GX (Fold ↔ Nova): no drift. No Game Gear, SG-1000 or 32X games on the phones.
-- [x] PS1: PCSX ReARMed drifted (its dynarec compiles on a second thread, so interrupts landed at other instructions per device); sessions now force `pcsx_rearmed_drc_thread` off. PCSX ReARMed and SwanStation, SF EX Plus Alpha: no drift.
-- [x] N64 (Mario Kart 64): in step. Every RAM difference is in the framebuffer area (0x310000-0x38FFFF, drawn by each GPU); the rest of RDRAM matched at every check for 48 s, so the RAM hash can't pass for N64.
 - [ ] Phone ↔ Brick (no `pad=` yet): still starts, both on the old fixed pad, no desync.
 
 ## Dreamcast: HLE BIOS when dc_boot.bin is missing
@@ -526,7 +476,6 @@ Automated: `tools/device-tests/netplay_pads.py` (Fold host, Nova client, then AY
 - [ ] Save for game / Save for console during an HLE launch, then add the BIOS and relaunch: the real BIOS boots.
 - [ ] An auto state made on HLE resumes with the BIOS present (and the reverse).
 - [ ] Netplay with no BIOS on one phone: the session starts, both sides on HLE, no drift.
-- [ ] Docs: the BIOS page says the Dreamcast BIOS is recommended, not required.
 
 ## Wii U on Cemu
 
@@ -544,18 +493,13 @@ Device checks owed:
 Follow-ups:
 - [ ] Install a game's update and DLC separately (today the update must be inside the .wua).
 - [ ] Players 2-4 as Wii Remotes for titles without Pro Controller support (Nintendo Land, Mario Party 10, Wii Party U): a per-game controller choice. Cemu numbers WPAD channels over the connected ports only, so a pad alone in slot 3 is player 2 until slot 2 fills.
-- [ ] Docs: Wii U page, local multiplayer (the GamePad plus up to three Pro Controllers, Players page) and release text.
 - [ ] Load Cemu's shader/pipeline cache without blocking the first frame (the start watchdog waits 120 s).
-- [ ] Refine the Wii U skin layouts per device, with DS/3DS SWAP moved into the touch strip (Save · SWAP · Load).
 - [ ] Bindable SWAP shortcut; the swapped-screen backdrop under the menu.
 - [ ] Docs: Wii U page layout and Big Screen defaults (the TV first; Single screen, Large screen or Stacked by window and orientation).
-- [ ] Docs: Wii U page (keys.txt in Bios/WIIU, .wua with updates inside, Vulkan-only, 4 GB RAM advice, Native by default) and release text.
 - [ ] Deferred simplifications: WiiuLayout pip/centred shared with NdsLayout; the strip's even-share maths in one place; one layout-tip getter.
 - [ ] Mii names and faces in games: the player name reaches the account, and its Mii only when that is a valid one (cores/patches/cemu/0005); Cemu's placeholder Mii is not, so games draw it headless and nameless. A generated Mii (version 3, valid CRC, name and creator set) was tried and dropped: with the Mii resources in the MLC (FFLResHigh/Middle.dat via Bios/WIIU) Mario Kart 8 still drew it headless, FFL rejecting it on a field rule the published format does not give. Next: a real console Mii as the template (only the name and ids changed), or FFL's validity rules. With the Mii resources in the MLC, Mario Kart 8 draws a filled red square around the player's own kart in races (both phones, gone without them): Import BIOS and Cemu no longer take FFLRes*.dat until Miis draw properly.
 - [ ] Missing letters in game text (e.g. "oin ?" for "Join ?" in Mario Kart 8): not the fonts (the real console fonts and Cemu's Noto stand-ins both loaded show it), and which letters go differs run to run, and phone to phone (one Nova of two in the same online race): likely Cemu missing some of the game's updates to its glyph cache texture. Its own task in the core's texture cache.
 - [ ] Game Settings (outside a game) does not list a game's graphic packs: the core declares them only once the game is loaded.
-- [x] Docs: Wii U graphic packs: the bundled community packs under Emulator → Graphic Packs in the in-game menu (per game, at the next start); own or newer packs, folders or the release zip, in Bios/WIIU/customGraphicPacks/ replace a bundled pack at the same path (nx-redux-docs #98).
-- [x] Docs: Bios page, the Wii U system files Import BIOS takes (the Cafe*.ttf shared fonts; the Mii resources were dropped again), dumped from the player's own console (nx-redux-docs #98).
 
 ## Wii U Local Online (nexlocal, cores/patches/cemu/0007)
 
@@ -623,23 +567,6 @@ N64 hi-res packs (#45):
 
 ## Sega Saturn
 
-- [x] Saturn menu art: the Saturn logo in the Consoles tab and the six-button Sega pad behind it, both orientations
-- [x] With a BIOS in `Bios/SATURN/`: a disc boots and plays (Daytona USA, Nova, full speed).
-- [x] An in-game save creates `<game>.bkr` in `Saves/SATURN/`, and it survives a killed app (Daytona's own file, process killed right after; Fold).
-- [x] Save state and load state work (Daytona USA, Mega Man X4, Nova).
-- [x] An Action Replay cheat takes effect (Daytona Infinite Time: the clock holds; Fold).
-- [x] A multi-part database cheat (e.g. `+`-joined) works (the libretro file's codes, Master Code's pairs logged as not core writes; Fold).
 - [ ] An achievement unlocks (if not: Saturn is show-only).
-- [x] No BIOS: a disc boots on the HLE BIOS (Daytona USA, Nova, full speed, its save created). Notice once: the toast shows on the Fold (two lines, the folder cut off as on the Dreamcast).
-- [x] Mega Man X4 on HLE (no BIOS): intro and in-game demo at full speed (Fold).
-- [x] A multi-disc game by its `.m3u`: swap to disc 2, on the real BIOS (disc 2 boots on reset) and on HLE (loads at once); debug GAME_DISC hook, Fold.
-- [x] An `.m3u` game's `.bkr` is named after the playlist (Fold).
-- [x] A zipped cue+bin is refused with a clear message (only one entry unpacks; it booted with no disc). A zipped .chd/.iso still plays.
-- [x] 3D Resolution 1x, then 2x, then 4x mid-game: each change shows at once (Nova).
-- [x] 3D Resolution Auto across the Fold opening and closing (device-state override: relaid out, stays at the 2x cap).
-- [x] Frame rate at the default cap on the Nova (full speed).
-- [x] AYANEO (2 GB): both games full speed at Auto, 1x and 2x, 400+ MB free; its 1280×960 screen caps 4x at 2x.
-- [x] A slang shader (CRT) at 2x looks right (crt-geom, full speed; Fold).
-- [x] Saturn skin: the on-screen layout (L and R on the trigger slots) checked on the Fold.
 - [ ] Saturn on a physical pad: C and Z are reachable.
 - [ ] Device Sync carries a Saturn `.bkr` to another phone.
