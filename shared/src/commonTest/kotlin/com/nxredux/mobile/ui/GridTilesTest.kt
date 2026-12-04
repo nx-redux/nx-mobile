@@ -7,6 +7,7 @@ import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.nx.consolePad
+import com.nxredux.mobile.ui.nx.homePictures
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -137,6 +138,29 @@ class GridTilesTest {
         assertEquals(abstractBackgroundFor(zelda), gameBackground(zelda, portrait = true))
         // Home's resume frame is never a hero.
         assertEquals(false, (gridTiles(listOf(MainRow.Pin(zelda, "frame.png"))).single() as GridTile.Game).heroShot)
+    }
+
+    // Without a real screenshot a game's landscape art stands in, drawn as a hero: wide tiles only, landscape
+    // backgrounds only. A real screenshot beats it; an old hero screenshot gives way to it and still works without one.
+    @Test fun landscapeArtStandsInForAMissingScreenshot() {
+        val land = listed("Zelda").let { it.copy(game = it.game.copy(landscapeRef = ContentRef("l/zelda.png"))) }
+        val tile = gameGridTiles(listOf(land)).single()
+        assertEquals("l/zelda.png" to true, tile.screenshotUrl to tile.heroShot)
+        assertEquals(TileArt("l/zelda.png", TileFit.HERO), tileArt(340f, 240f, tile.screenshotUrl, tile.heroShot, tile.abstractUrl))
+        assertEquals(TileArt(abstractArtUrl("GBA", "Zelda.gba"), TileFit.CROP), tileArt(140f, 154f, tile.screenshotUrl, tile.heroShot, tile.abstractUrl))
+        assertEquals("l/zelda.png", gameBackground(land, portrait = false))
+        assertEquals(abstractBackgroundFor(land), gameBackground(land, portrait = true))
+        assertEquals(listOf("l/zelda.png", abstractArtUrl("GBA", "Zelda.gba")), continuePictures(null, land))
+        assertEquals(listOf("l/zelda.png", abstractArtUrl("GBA", "Zelda.gba")), homePictures(MainRow.Pin(land), portrait = false).urls)
+
+        val both = land.copy(game = land.game.copy(screenshotRef = ContentRef("s/zelda.png")))
+        assertEquals("s/zelda.png" to false, gameGridTiles(listOf(both)).single().let { it.screenshotUrl to it.heroShot })
+        assertEquals("s/zelda.png", gameBackground(both, portrait = true))
+
+        val oldHero = both.copy(game = both.game.copy(heroShot = true))
+        assertEquals("l/zelda.png" to true, gameGridTiles(listOf(oldHero)).single().let { it.screenshotUrl to it.heroShot })
+        val heroOnly = oldHero.copy(game = oldHero.game.copy(landscapeRef = null))
+        assertEquals("s/zelda.png" to true, gameGridTiles(listOf(heroOnly)).single().let { it.screenshotUrl to it.heroShot })
     }
 
     // A game's square art travels to its tile; Home's resume frame (Save & Quit's) still beats it.

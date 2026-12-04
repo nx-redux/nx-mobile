@@ -38,7 +38,7 @@ import com.nxredux.mobile.ui.homeMonthAchievements
 import com.nxredux.mobile.ui.Listed
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.abstractArtFor
-import com.nxredux.mobile.ui.backgroundArt
+import com.nxredux.mobile.ui.gameShotBackground
 import com.nxredux.mobile.ui.continueFrame
 import com.nxredux.mobile.ui.continuePictures
 
@@ -58,7 +58,7 @@ internal fun homePictures(row: MainRow, portrait: Boolean): HomePictures = when 
 
 /** [e]'s pictures with its save frame [shot] first. */
 internal fun gamePictures(e: Listed, shot: String?, portrait: Boolean): HomePictures =
-    HomePictures(listOfNotNull(shot, backgroundArt(e.game.screenshotRef?.value, e.game.heroShot, portrait), abstractArtFor(e)).distinct(), shot)
+    HomePictures(listOfNotNull(shot, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), shot)
 
 private const val PICTURE_BIAS = -0.2f   // framed at 40% from the top, as Continue's
 

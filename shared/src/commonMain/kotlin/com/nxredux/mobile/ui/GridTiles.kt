@@ -12,8 +12,8 @@ sealed interface GridTile {
     data class Logo(val res: DrawableResource?, val name: String, val count: Int? = null, val pad: ConsolePad? = null, val countLabel: String? = null) : GridTile     // null res: the name as a title tile; count: its games; pad: its controller (Carousel only); countLabel: the words in the count's place ([consoleDownloadPlay])
     /**
      * null urls: a plain title tile ([appId]: an Android game's, its app icon until the tile is measured); [heroShot]:
-     * the screenshot is a SteamGridDB hero ([tileArt]: wide tiles only); [abstractUrl]: its generated picture
-     * ([abstractArtFor]), the tile's last fallback, drawn as a screenshot; [squareUrl]: its square art, drawn first in
+     * the picture is wide art, landscape art or a SteamGridDB hero ([tileArt]: wide tiles only); [abstractUrl]: its
+     * generated picture ([abstractArtFor]), the tile's last fallback, drawn as a screenshot; [squareUrl]: its square art, drawn first in
      * any tile (none on a resume frame, which comes first).
      */
     data class Game(
@@ -57,7 +57,7 @@ internal fun gameGridTiles(entries: List<Listed>): List<GridTile.Game> = entries
 
 private fun gameTile(e: Listed, title: String, shot: String? = null) =
     GridTile.Game(
-        shot ?: e.game.screenshotRef?.value, title, e.appId, heroShot = shot == null && e.game.heroShot, abstractUrl = abstractArtFor(e),
+        shot ?: e.game.shotArt.url, title, e.appId, heroShot = shot == null && e.game.shotArt.hero, abstractUrl = abstractArtFor(e),
         resumeFrame = shot != null,   // a hidden save state's frame: trimmed and zoomed, as Continue's
         badge = e.game.badge, squareUrl = e.game.squareRef?.value.takeIf { shot == null },
     )
@@ -79,20 +79,24 @@ internal fun continueFrame(row: MainRow.Continue): String? = row.shot ?: row.res
  * Home's Continue card pictures (and the Game Switcher List's background), in fallback order (the next shows when one
  * fails to load): the [resumeFrame] (its hidden save state's frame, else the resume slot's: [continueFrame]), the
  * screenshot, and last the game's abstract picture ([abstractArtFor]); empty only for a game with none, which the card
- * draws as a title card. A hero screenshot ([com.nxredux.mobile.library.GameEntry.heroShot]) is left out when
- * [portrait], as on every portrait background ([backgroundArt]).
+ * draws as a title card. Wide art in the screenshot's place ([shotArt]) is left out when [portrait], as on every
+ * portrait background ([backgroundArt]).
  */
 internal fun continuePictures(resumeFrame: String?, e: Listed, portrait: Boolean = false): List<String> =
-    listOfNotNull(resumeFrame, backgroundArt(e.game.screenshotRef?.value, e.game.heroShot, portrait), abstractArtFor(e)).distinct()
+    listOfNotNull(resumeFrame, gameShotBackground(e, portrait), abstractArtFor(e)).distinct()
+
+/** [backgroundArt] of [e]'s picture in the screenshot's place ([shotArt]). */
+internal fun gameShotBackground(e: Listed, portrait: Boolean): String? =
+    e.game.shotArt.let { backgroundArt(it.url, it.hero, portrait) }
 
 /**
  * A game list's full-screen picture for [e] (the List background, the Backdrop picture, either orientation):
- * [backgroundArt] (the screenshot; a hero one only in landscape), else its abstract picture
+ * [gameShotBackground] (the screenshot; wide art in its place only in landscape), else its abstract picture
  * ([abstractBackgroundFor]: an Android game's without its icon), a box-only game's too (its real box stays in the box
  * slot).
  */
 internal fun gameBackground(e: Listed, portrait: Boolean): String? =
-    backgroundArt(e.game.screenshotRef?.value, e.game.heroShot, portrait) ?: abstractBackgroundFor(e)
+    gameShotBackground(e, portrait) ?: abstractBackgroundFor(e)
 
 /**
  * A game's abstract picture as a full-screen background ([gameBackground]): an Android game's without its icon

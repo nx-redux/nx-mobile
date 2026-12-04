@@ -53,17 +53,34 @@ internal val GameEntry.androidShot: String? get() = screenshotRef?.value?.takeIf
 internal fun panelArt(prefer: BackdropArt, game: GameEntry): String? =
     panelArt(prefer, game.boxartRef?.value, game.box2dRef?.value, game.wheelRef?.value, game.androidShot)
 
+/** A game's picture where a screenshot is drawn ([shotArt]): its [url], and whether it is wide art drawn as a [hero]. */
+data class ShotArt(val url: String?, val hero: Boolean)
+
 /**
- * A full-screen background: the game's screenshot only (no grid or hero stand-in). A SteamGridDB hero saved as the
- * screenshot ([heroShot]) is wide art: never on a [portrait] background, which then is the plain one.
+ * What [GameEntry] draws where a screenshot goes (tiles, the Details banner, backgrounds): its real screenshot, else its
+ * landscape art as a hero, else a SteamGridDB hero saved as the screenshot ([GameEntry.heroShot]), else none.
+ */
+internal val GameEntry.shotArt: ShotArt get() {
+    val shot = screenshotRef?.value
+    val landscape = landscapeRef?.value
+    return when {
+        shot != null && !heroShot -> ShotArt(shot, hero = false)
+        landscape != null -> ShotArt(landscape, hero = true)
+        else -> ShotArt(shot, heroShot)
+    }
+}
+
+/**
+ * A full-screen background: the game's screenshot only (no grid stand-in), or wide art in its place ([shotArt]). Wide
+ * art ([heroShot]) is never on a [portrait] background, which then is the plain one.
  */
 internal fun backgroundArt(screenshot: String?, heroShot: Boolean, portrait: Boolean): String? =
     screenshot?.takeUnless { heroShot && portrait }
 
 /**
  * How a tile draws its picture: [CROP] scales it to fill and centre-crops (a screenshot, the abstract art); [HERO]
- * scales a SteamGridDB hero to the tile's full height (no top or bottom cut) and anchors it right, where a hero's
- * subject usually is, the left part running off the tile.
+ * scales wide art (landscape art, a SteamGridDB hero) to the tile's full height (no top or bottom cut) and anchors it
+ * right, where its subject usually is, the left part running off the tile.
  */
 enum class TileFit { CROP, HERO }
 
@@ -72,8 +89,8 @@ data class TileArt(val url: String, val fit: TileFit)
 
 /**
  * A Grid, Carousel or Home pin game tile's picture: its [square] art in any tile, else the screenshot (never a box);
- * a hero screenshot ([heroShot]) drawn [TileFit.HERO] in a [width] x [height] tile wider than tall, skipped in a taller
- * or square one; last, the game's generated [abstract] picture, so a tile is never a plain title tile. An unmeasured
+ * wide art in its place ([heroShot], [shotArt]) drawn [TileFit.HERO] in a [width] x [height] tile wider than tall,
+ * skipped in a taller or square one; last, the game's generated [abstract] picture, so a tile is never a plain title tile. An unmeasured
  * tile (0 x 0) takes only square art or a plain screenshot. The Home Continue card has its own chain
  * ([continuePictures]); RetroAchievements and Game Time stay screenshot-only.
  */
