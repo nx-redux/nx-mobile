@@ -310,9 +310,9 @@ interface AppSettings {
     var artLandscape: Boolean
         get() = true
         set(value) {}
-    /** Art settings → Portrait art: a fetch also downloads SteamGridDB's portrait art, with its key (default off: nothing draws it yet). */
+    /** Art settings → Portrait art: a fetch also downloads SteamGridDB's portrait art, with its key (default on). */
     var artPortrait: Boolean
-        get() = false
+        get() = true
         set(value) {}
     /** Art settings → Fetch while browsing: the top screen fetches a highlighted game's missing art and its info (default on). */
     var fetchGameInfo: Boolean

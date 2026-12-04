@@ -157,7 +157,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var artMix: Boolean by bool(KEY_ART_MIX, false)
     override var artSquare: Boolean by bool(KEY_ART_SQUARE, true)
     override var artLandscape: Boolean by bool(KEY_ART_LANDSCAPE, true)
-    override var artPortrait: Boolean by bool(KEY_ART_PORTRAIT, false)
+    override var artPortrait: Boolean by bool(KEY_ART_PORTRAIT, true)
     override var fetchGameInfo: Boolean by bool(KEY_FETCH_GAME_INFO, true)
     override var sgdbTipHidden: Boolean by bool(KEY_SGDB_TIP_HIDDEN, false)
     override var artWheelMigrated: Boolean by bool(KEY_ART_WHEEL_MIGRATED, false)

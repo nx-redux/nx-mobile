@@ -45,7 +45,7 @@ class AppUpdateUiTest {
         override var artWheel = false
         override var artSquare = true
         override var artLandscape = true
-        override var artPortrait = false
+        override var artPortrait = true
         override var artMix = false
     }
 

@@ -63,7 +63,7 @@ class ArtworkScreensTest {
         override var artMix = false
         override var artSquare = true
         override var artLandscape = true
-        override var artPortrait = false
+        override var artPortrait = true
         override var artWheelMigrated = false
         override var fetchGameInfo = true
     }
@@ -1160,7 +1160,7 @@ class ArtworkScreensTest {
             listOf("Art to fetch", "Replace existing art", "2D box art", "Wheel", "Mix", "Square art", "Landscape art", "Portrait art", "Fetch while browsing"),
             rows().take(9).map { it.label },
         )
-        assertEquals(listOf("On", "On", "Off"), kinds.map { row(it).secondary })
+        assertEquals(listOf("On", "On", "On"), kinds.map { row(it).secondary })
         for (k in kinds) {
             assertFalse(row(k).enabled)
             assertEquals("Needs a SteamGridDB key", row(k).hint)
@@ -1171,7 +1171,7 @@ class ArtworkScreensTest {
         assertEquals(listOf(Hint(NxButton.B, "Back")), artworkSettingsHints(row(ArtworkSettingKind.PORTRAIT), artworkSettingTouchRow(row(ArtworkSettingKind.PORTRAIT)), info = false))
         // Dimmed: neither A nor the switch's tap flips it.
         r.state.select(at(ArtworkSettingKind.PORTRAIT)); r.state.onButton(NxButton.A)
-        assertFalse(r.settings.artPortrait)
+        assertTrue(r.settings.artPortrait)
         r.state.settingEvent(NxSettingEvent.Choose(at(ArtworkSettingKind.SQUARE), 0))
         assertTrue(r.settings.artSquare)
 
@@ -1183,7 +1183,7 @@ class ArtworkScreensTest {
             assertEquals(listOf("Off", "On"), artworkSettingTouchRow(row(k)).choices)
         }
         r.state.select(at(ArtworkSettingKind.PORTRAIT)); r.state.onButton(NxButton.A)
-        assertTrue(r.settings.artPortrait); assertEquals("On", row(ArtworkSettingKind.PORTRAIT).secondary)
+        assertFalse(r.settings.artPortrait); assertEquals("Off", row(ArtworkSettingKind.PORTRAIT).secondary)
         r.state.select(at(ArtworkSettingKind.SQUARE)); r.state.onButton(NxButton.A)
         assertFalse(r.settings.artSquare); assertEquals("Off", row(ArtworkSettingKind.SQUARE).secondary)
         r.state.settingEvent(NxSettingEvent.Choose(at(ArtworkSettingKind.LANDSCAPE), 0))

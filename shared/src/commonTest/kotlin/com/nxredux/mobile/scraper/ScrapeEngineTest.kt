@@ -242,8 +242,8 @@ class ScrapeEngineTest {
         assertTrue(sgdb.asked.isEmpty(), sgdb.asked.toString())
     }
 
-    @Test fun the_ride_along_defaults_are_square_and_landscape_on_portrait_off() {
-        assertEquals(ArtExtras(square = true, landscape = true, portrait = false), ArtExtras())
+    @Test fun the_ride_along_defaults_are_all_on() {
+        assertEquals(ArtExtras(square = true, landscape = true, portrait = true), ArtExtras())
     }
 
     @Test fun a_wide_fetch_does_not_ask_for_a_kind_switched_off() = runTest {
