@@ -86,6 +86,21 @@ class LibraryScannerTest {
         assertEquals("Nintendo DS (NDS)", systems[4].folderName)
     }
 
+    @Test fun theAndroidAppsArtFolderIsNeitherAConsoleNorUnassigned() = runTest {
+        val src = FakeRomsSource(dirs = mapOf(
+            "Home" to listOf("Roms"),
+            "Home/Roms" to listOf("Android (ANDROID)", "Game Boy (GB)"),
+            "Home/Roms/Android (ANDROID)" to listOf(".media", "stray.apk"),
+            "Home/Roms/Android (ANDROID)/.media" to listOf("screenshot", "info"),
+            "Home/Roms/Android (ANDROID)/.media/screenshot" to listOf("com.example.game.png", "com.example.game.hero"),
+            "Home/Roms/Android (ANDROID)/.media/info" to listOf("com.example.game.json"),
+            "Home/Roms/Game Boy (GB)" to listOf("Tetris.gb"),
+        ))
+        val index = LibraryScanner(src, Sidecars(src, MemorySidecarStore()) { home }).scan(home, emptyList(), emptyMap())
+        assertEquals(listOf("GB"), index.systems.map { it.tag })
+        assertEquals(listOf(1), index.toSystems().map { it.gameCount })
+    }
+
     @Test fun systems_sharing_a_display_name_sort_by_tag_whatever_the_listing_order() = runTest {
         val src = FakeRomsSource(dirs = mapOf(
             "Home" to listOf("Roms"),

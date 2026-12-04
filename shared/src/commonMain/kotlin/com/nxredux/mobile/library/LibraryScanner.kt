@@ -4,6 +4,7 @@ import com.nxredux.mobile.runner.Console
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.CoreDescriptor
 import com.nxredux.mobile.runner.CoreRegistry
+import com.nxredux.mobile.scraper.ANDROID_CONSOLE_TAG
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.LegacyArtMove
 import com.nxredux.mobile.settings.ExtraFolder
@@ -302,6 +303,8 @@ class LibraryScanner(
         for (entry in systemFolders) {
             if (!entry.isDirectory || Names.isHidden(entry.name)) continue
             val (display, folderTag) = Names.parseSystemFolder(entry.name) ?: continue
+            // The Android apps' own pictures and info (HomeAndroidArt): the apps come from the installed ones, never this folder.
+            if (folderTag.uppercase() == ANDROID_CONSOLE_TAG) continue
             // A folder's tag names only its console (a tag the handheld shares across consoles, by the display name):
             // its games run the emulator Default emulators picks for that console. A tag of no console stands as it is.
             val console = CoreRegistry.consoleOfFolder(display, folderTag)
