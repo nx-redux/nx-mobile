@@ -25,6 +25,17 @@ class HomeCardsTest {
         assertEquals(listOf("shot.png", abstractArtFor(game)), p.urls)
         assertNull(p.trimmed)
     }
+    // Game tiles (Home Grid's and Home Carousel's pins and shelves, Games Grid) take square art before the screenshot, as
+    // the game list's tiles do; a save frame still comes first, and Continue and the big cards keep their own pictures.
+    @Test fun gameTilesTakeSquareArtFirst() {
+        val sq = game.copy(game = game.game.copy(squareRef = ContentRef("sq.png")))
+        assertEquals(listOf("sq.png", "shot.png", abstractArtFor(sq)), tilePictures(MainRow.Shelf(sq, HomeShelf.NEW), portrait = false).urls)
+        assertEquals(listOf("frame.png", "sq.png", "shot.png", abstractArtFor(sq)), tilePictures(MainRow.Pin(sq, "frame.png"), portrait = false).urls)
+        assertEquals(listOf("sq.png", "shot.png", abstractArtFor(sq)), gameTilePictures(sq, null, portrait = true).urls)
+        assertEquals(listOf("shot.png", abstractArtFor(game)), tilePictures(MainRow.Shelf(game, HomeShelf.NEW), portrait = false).urls)
+        assertEquals("resume.png", tilePictures(MainRow.Continue(sq, ResumeInfo(1, "resume.png")), portrait = false).urls.first())
+        assertEquals(listOf("shot.png", abstractArtFor(sq)), homePictures(MainRow.Shelf(sq, HomeShelf.NEW), portrait = false).urls)
+    }
     @Test fun continueUsesItsResumeFrame() {
         val p = homePictures(MainRow.Continue(game, ResumeInfo(1, "resume.png")), portrait = false)
         assertEquals("resume.png", p.urls.first()); assertEquals("resume.png", p.trimmed)

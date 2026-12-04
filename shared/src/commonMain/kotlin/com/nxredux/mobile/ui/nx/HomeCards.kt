@@ -60,6 +60,20 @@ internal fun homePictures(row: MainRow, portrait: Boolean): HomePictures = when 
 internal fun gamePictures(e: Listed, shot: String?, portrait: Boolean): HomePictures =
     HomePictures(listOfNotNull(shot, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), shot)
 
+/**
+ * A game tile's pictures ([HomeGameTile]: Home Grid's and Home Carousel's pins and shelves): [gameTilePictures], as the
+ * game list's tiles take square art first ([com.nxredux.mobile.ui.tileArt]); Continue keeps [homePictures].
+ */
+internal fun tilePictures(row: MainRow, portrait: Boolean): HomePictures = when (row) {
+    is MainRow.Pin -> gameTilePictures(row.entry, row.shot, portrait)
+    is MainRow.Shelf -> gameTilePictures(row.entry, row.shot, portrait)
+    else -> homePictures(row, portrait)
+}
+
+/** [gamePictures] with [e]'s square art after the save frame [shot]: made for square tiles, where a screenshot is cropped. */
+internal fun gameTilePictures(e: Listed, shot: String?, portrait: Boolean): HomePictures =
+    HomePictures(listOfNotNull(shot, e.game.squareRef?.value, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), shot)
+
 private const val PICTURE_BIAS = -0.2f   // framed at 40% from the top, as Continue's
 
 /** [pictures] cropped to the box, the next one shown when one will not load; a save's frame trimmed and zoomed. */
