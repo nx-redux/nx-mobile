@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.library.of
 import com.nxredux.mobile.tryOrAny
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.ArtworkController
@@ -307,9 +308,10 @@ internal class ArtworkAccountSettings(
     // --- Reset ---
 
     private fun openReset() {
-        // Square is fetched only with a SteamGridDB key; without one it is offered while any game still has some.
-        val square = controller.sgdbKeySet || host.games().any { it.art.square != null }
-        val s = Screen.ArtworkReset(RESET_KINDS.filter { it != ArtSlot.SQUARE || square }, running = jobRunning())
+        // SteamGridDB's kinds are fetched only with its key; without one each is offered while any game still has some.
+        val games = if (controller.sgdbKeySet) emptyList() else host.games()
+        val offered = RESET_KINDS.filter { k -> k !in SGDB_KINDS || controller.sgdbKeySet || games.any { it.art.of(k) != null } }
+        val s = Screen.ArtworkReset(offered, running = jobRunning())
         screen.value = s
         selection.value = ListSelection(0, resetRows(s).size)
         loadResetSizes()

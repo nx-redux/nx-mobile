@@ -235,14 +235,19 @@ class AndroidScrapeTest {
         rig.http.on("jeuInfos", found("ss" to "https://m/t-ss.png"))
         rig.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
         rig.http.on("grids/game/", Scrape.json(SgdbFixtures.grids))
-        rig.http.on("heroes/game/", Scrape.json(SgdbFixtures.heroes))
         rig.http.on("logos/game/", Scrape.json(SgdbFixtures.logos))
         rig.run(listOf(tetris), wide = true)
         assertTrue(rig.http.calls.any { it.contains("search/autocomplete/Tetris") })
         val (_, options, wide) = rig.options.single()
         assertEquals(true, wide)
-        assertEquals(setOf(ArtSlot.HERO, ArtSlot.WHEEL), options.filter { it.source == SourceId.SGDB }.map { it.slot }.toSet())   // no square: the store has none
-        assertEquals(0, rig.http.count("grids/game/"))
+        // Landscape art offered as the screenshot's stand-in (a hero), and logos; no square or portrait: the store has none.
+        assertEquals(setOf(ArtSlot.HERO, ArtSlot.WHEEL), options.filter { it.source == SourceId.SGDB }.map { it.slot }.toSet())
+        assertEquals(
+            listOf("https://cdn2.steamgriddb.com/grid/11.png", "https://cdn2.steamgriddb.com/grid/13.png"),
+            options.filter { it.slot == ArtSlot.HERO }.map { it.url },
+        )
+        assertEquals(listOf(Sgdb.landscapes(5247)), rig.http.calls.filter { "grids/game/" in it })
+        assertTrue(rig.http.calls.none { "heroes/" in it })
         assertTrue(options.any { it.source == SourceId.SS && it.slot == ArtSlot.SCREENSHOT })
         assertContentEquals(byteArrayOf(7), rig.files[tetris.fileName])                    // the wide pass writes nothing
         assertTrue(rig.http.calls.none { it.startsWith("https://m/") || it.startsWith("https://cdn2.") })
@@ -255,7 +260,6 @@ class AndroidScrapeTest {
         rig.http.on("https://m/", OK_PNG)
         rig.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
         rig.http.on("grids/game/", Scrape.json(SgdbFixtures.grids))
-        rig.http.on("heroes/game/", Scrape.json(SgdbFixtures.heroes))
         rig.http.on("logos/game/", Scrape.json(SgdbFixtures.logos))
         rig.run(listOf(tetris), wide = true)
         assertEquals(2, rig.found.size)

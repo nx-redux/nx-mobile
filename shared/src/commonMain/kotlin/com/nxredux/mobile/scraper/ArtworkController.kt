@@ -1,6 +1,7 @@
 package com.nxredux.mobile.scraper
 
 import com.nxredux.mobile.library.ArtRefs
+import com.nxredux.mobile.library.of
 import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.GamePath
@@ -61,7 +62,9 @@ class ArtworkController(
         /** Change art previews downloaded at once, at most. */
         const val PREVIEW_DOWNLOADS = 3
         /** The file slots an option is picked into ([ArtSlot.fileSlot] of [OPTION_SLOTS]). */
-        private val PICK_SLOTS = listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE)
+        private val PICK_SLOTS = listOf(
+            ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT,
+        )
     }
 
     private fun auth() = ScraperAuth(credentials.devId, credentials.devPassword, user = credentials.user, password = credentials.password)
@@ -473,8 +476,15 @@ class ArtworkController(
             saved = store.get(gamePath)
         }
         val ref = host.libraryGames().firstOrNull { it.gamePath == gamePath }
-        ArtOptionsResult(saved?.options.orEmpty(), ref?.let { currentKeys(it, saved) }.orEmpty(), note)
+        ArtOptionsResult(offered(ref, saved?.options.orEmpty()), ref?.let { currentKeys(it, saved) }.orEmpty(), note)
     }
+
+    /**
+     * [options] as Change art offers them for [ref]: a ROM game's SteamGridDB heroes, saved by fetches before its
+     * landscape art had a kind of its own, are left out. An Android app's heroes are its landscape art ([ScrapeEngine]).
+     */
+    private fun offered(ref: LibraryGameRef?, options: List<ArtOption>): List<ArtOption> =
+        if (ref?.android == true) options else options.filter { it.slot != ArtSlot.HERO }
 
     /**
      * Per file slot, the option [ref]'s file there is: the pick when it is still listed, else the one (of that slot)
@@ -503,17 +513,6 @@ class ArtworkController(
             mine.firstOrNull { it.source == origin.source && it.assetId != null && it.assetId == origin.assetId }?.let { out[slot] = it.key }
         }
         return out
-    }
-
-    /** The ref of this art's file in the file [slot]. */
-    private fun ArtRefs.of(slot: ArtSlot): String? = when (slot) {
-        ArtSlot.SCREENSHOT -> screenshot
-        ArtSlot.BOX_2D -> box2d
-        ArtSlot.BOX_3D -> boxart
-        ArtSlot.WHEEL -> wheel
-        ArtSlot.MIX -> mix
-        ArtSlot.SQUARE -> square
-        else -> null
     }
 
     /**
@@ -619,13 +618,15 @@ class ArtworkController(
 
     override suspend fun kindsOn(gamePath: String): List<ArtSlot> = withContext(work) {
         val ex = engine.extras()
-        // An Android app's art store has no 3D box or square; its 2D box is its box, so always shown.
+        // An Android app's art store has no 3D box, square, landscape or portrait slot (its landscape art is offered as
+        // the screenshot's stand-in); its 2D box is its box, so always shown.
         if (game(gamePath)?.android == true) {
             return@withContext listOfNotNull(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.WHEEL.takeIf { ex.wheel }, ArtSlot.MIX.takeIf { ex.mix })
         }
         listOfNotNull(
             ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D.takeIf { ex.box2d }, ArtSlot.WHEEL.takeIf { ex.wheel },
-            ArtSlot.MIX.takeIf { ex.mix }, ArtSlot.SQUARE.takeIf { sgdbOn },
+            ArtSlot.MIX.takeIf { ex.mix }, ArtSlot.SQUARE.takeIf { sgdbOn }, ArtSlot.LANDSCAPE.takeIf { sgdbOn },
+            ArtSlot.PORTRAIT.takeIf { sgdbOn },
         )
     }
 
@@ -685,9 +686,9 @@ class ArtworkController(
         pickLock.withLock {
             val now = game(gamePath) ?: return@withLock
             val saved = store.get(gamePath)
-            val options = found.ifEmpty { saved?.options.orEmpty() }
+            val options = offered(now, found.ifEmpty { saved?.options.orEmpty() })
             val current = currentKeys(now, saved)
-            // As in a fetch, a SteamGridDB hero never replaces a real screenshot.
+            // As in a fetch, a hero (an Android app's landscape art) never replaces a real screenshot.
             val realShot = now.art.screenshot != null && !now.art.heroShot
             // An extra folder's own file stays in use over the mirror's, so writing there would change nothing shown.
             val kept = store.pickedSlots(gamePath) + extraOwn(now, kinds)

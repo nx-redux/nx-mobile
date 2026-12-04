@@ -33,8 +33,8 @@ data class ArtOption(
 
 /**
  * A game's saved options, in the order found; [wide] = the wide pass ran; [picks] = the picked option's [ArtOption.key]
- * per file slot ([ArtSlot.fileSlot]: SCREENSHOT, BOX_2D, BOX_3D, WHEEL, MIX, SQUARE), or [ArtOptionStore.CLEARED] for a
- * slot whose art the user deleted; each protected from fetches.
+ * per file slot ([ArtSlot.fileSlot]: SCREENSHOT, BOX_2D, BOX_3D, WHEEL, MIX, SQUARE, LANDSCAPE, PORTRAIT), or
+ * [ArtOptionStore.CLEARED] for a slot whose art the user deleted; each protected from fetches.
  */
 @Serializable
 data class GameOptions(val options: List<ArtOption> = emptyList(), val wide: Boolean = false, val picks: Map<ArtSlot, String> = emptyMap())

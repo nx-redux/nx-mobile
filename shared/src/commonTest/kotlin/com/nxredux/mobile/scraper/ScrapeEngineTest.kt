@@ -115,6 +115,49 @@ class ScrapeEngineTest {
         assertTrue(sgdb.asked.isEmpty())
     }
 
+    @Test fun a_fetched_game_asks_once_for_its_missing_square_landscape_and_portrait() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL)).apply {
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png"); offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png")
+            offer("Tetris.gb", ArtSlot.PORTRAIT, "https://g/po.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(tetris)).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)), sgdb.asked)   // one request set
+        for (k in listOf("square", "landscape", "portrait")) {
+            assertTrue(rig.written.any { it.first == "Roms/GB/.media/$k/Tetris.png" }, rig.written.toString())
+        }
+        val art = rig.arts.last().second
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", art.landscape)
+        assertEquals("Home/Roms/GB/.media/portrait/Tetris.png", art.portrait)
+    }
+
+    @Test fun only_the_kinds_still_missing_ride_along() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png"); offer("Tetris.gb", ArtSlot.PORTRAIT, "https://g/po.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb))
+        rig.fs.putMedia("landscape", "Tetris.png", byteArrayOf(1))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        rig.run(listOf(tetris))
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT)), sgdb.asked)
+    }
+
+    @Test fun a_finished_game_is_not_asked_for_landscape_or_portrait() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png"); offer("Tetris.gb", ArtSlot.PORTRAIT, "https://g/po.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb))
+        rig.http.on("https://", OK_PNG)
+        assertTrue(ArtHave.of(ArtRefs(box2d = "b", screenshot = "s")).complete)   // neither counts toward having art
+        val item = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART))).items.single()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, item.status to item.reason)
+        assertTrue(sgdb.asked.isEmpty())
+    }
+
     @Test fun records_every_option_slot_hit_it_sees() = runTest {
         val sgdb = FakeSource("sgdb", setOf(ArtSlot.GRID, ArtSlot.HERO))
         sgdb.offer("Tetris.gb", ArtSlot.GRID, "https://g/1.png"); sgdb.offer("Tetris.gb", ArtSlot.GRID, "https://g/2.png")

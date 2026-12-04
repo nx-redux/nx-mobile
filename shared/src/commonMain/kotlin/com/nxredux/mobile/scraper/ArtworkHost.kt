@@ -131,8 +131,8 @@ interface ArtOptionsPort {
     suspend fun deleteArt(gamePath: String, slot: ArtSlot): Boolean
     /**
      * The art kinds Change art shows for the game, in tab order: screenshot, 3D box, then the 2D box, wheel and mix as
-     * Artwork settings have them on, then the square while SteamGridDB is on. An Android app: only what its art store
-     * holds (screenshot, 2D box, then the wheel and mix as set).
+     * Artwork settings have them on, then square, landscape and portrait while SteamGridDB is on. An Android app: only
+     * what its art store holds (screenshot, 2D box, then the wheel and mix as set).
      */
     suspend fun kindsOn(gamePath: String): List<ArtSlot>
 }

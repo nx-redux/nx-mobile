@@ -2,13 +2,15 @@ package com.nxredux.mobile.scraper
 
 /**
  * One kind of typed art and its `.media/<folder>/`. The 2D box is NX Redux's `boxart2d/` (the older `box2d/` is still
- * read, [LEGACY_BOX2D_FOLDER]); the wheel and the device-made mix are optional ([ArtExtras]). [GRID] and [HERO] are
- * SteamGridDB's hit kinds: written as a 2D box and a screenshot ([fileSlot]); their own `grid/` and `hero/` folders are
- * read only by the one-time move ([LegacyArtMove]) and never written.
+ * read, [LEGACY_BOX2D_FOLDER]); the wheel and the device-made mix are optional ([ArtExtras]). [SQUARE], [LANDSCAPE]
+ * and [PORTRAIT] are SteamGridDB's grids, each in its own folder. [GRID] and [HERO] are hit kinds written as a 2D box
+ * and a screenshot ([fileSlot]): SteamGridDB's earlier kinds, still on file for many users, and a hero is how an Android
+ * app is offered its landscape art; their own `grid/` and `hero/` folders are read only by the one-time move
+ * ([LegacyArtMove]) and never written.
  */
 enum class ArtSlot(val folder: String) {
     BOX_3D("boxart"), BOX_2D("boxart2d"), SCREENSHOT("screenshot"), GRID("grid"), HERO("hero"), WHEEL("wheel"), MIX("mix"),
-    SQUARE("square"),
+    SQUARE("square"), LANDSCAPE("landscape"), PORTRAIT("portrait"),
 }
 
 /** The slot whose folder a hit of this kind is written to: a grid is a 2D box, a hero a screenshot; any other, itself. */
@@ -60,7 +62,8 @@ data class ArtCap(val maxW: Int, val maxH: Int, val force: ArtEncoding? = null, 
  * box) is at most the List art's box, 70% of the screen's height: 756 px. A screenshot fills the Game Switcher, a 4:3
  * handheld's whole 1280 x 960. A hero, written as the screenshot, is at most the Details banner's width (1080 px on a
  * phone) where a resume frame is not drawn in its place; its wider uses are dimmed backgrounds. A square is drawn
- * as a Grid or Carousel tile and kept at the source's size up to 1024 px.
+ * as a Grid or Carousel tile and kept at the source's size up to 1024 px. Landscape and portrait art are kept at
+ * SteamGridDB's own largest sizes for them (920 x 430, 600 x 900), never grown.
  */
 object ArtCaps {
     fun of(slot: ArtSlot): ArtCap = when (slot) {
@@ -71,6 +74,8 @@ object ArtCaps {
         ArtSlot.GRID -> ArtCap(512, 768, ArtEncoding.JPEG, 85)
         ArtSlot.HERO -> ArtCap(1440, 480, ArtEncoding.JPEG, 85)
         ArtSlot.SQUARE -> ArtCap(1024, 1024)
+        ArtSlot.LANDSCAPE -> ArtCap(920, 430)
+        ArtSlot.PORTRAIT -> ArtCap(600, 900)
     }
 }
 

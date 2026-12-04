@@ -5,6 +5,7 @@ import com.nxredux.mobile.library.Entry
 import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.library.ensurePath
 import com.nxredux.mobile.library.findDir
+import com.nxredux.mobile.library.of
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.storage.PrivateFiles
@@ -105,6 +106,14 @@ class ScrapeEngine(
         private val BOX_2D_SLOTS = listOf(ArtSlot.BOX_2D, ArtSlot.GRID)
         /** The screenshot's hit kinds, in the order they are tried: a screenshot, then a hero (written as one, [fileSlot]). */
         private val SHOT_SLOTS = listOf(ArtSlot.SCREENSHOT, ArtSlot.HERO)
+        /** SteamGridDB's kinds an Android game is offered in Change art: its store has a slot for each ([asHero]). */
+        private val ANDROID_SGDB_SLOTS = setOf(ArtSlot.LANDSCAPE, ArtSlot.WHEEL)
+
+        /** This hit as a hero: a landscape stored where the store has room for it, the screenshot slot. */
+        private fun ArtHit.asHero() = ArtHit(ArtSlot.HERO, url, origin, bytes, note, thumb)
+
+        /** The kinds fetched only beside a game fetched anyway, never counted toward its status ([ArtHave.complete]). */
+        private val RIDE_ALONG = listOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)
         /** The box chain's order where box art is drawn: boxart, then box2d. */
         private val BOX_CHAIN = listOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D)
         /** The slots a mix is made from ([makeMix]); writing one of them makes the app's own mix again. */
@@ -152,6 +161,8 @@ class ScrapeEngine(
                 boxart = pick(ArtSlot.BOX_3D, c.boxart, before.boxart, after.boxart), box2d = pick(ArtSlot.BOX_2D, c.box2d, before.box2d, after.box2d),
                 screenshot = shot, wheel = pick(ArtSlot.WHEEL, c.wheel, before.wheel, after.wheel), mix = pick(ArtSlot.MIX, c.mix, before.mix, after.mix),
                 square = pick(ArtSlot.SQUARE, c.square, before.square, after.square),
+                landscape = pick(ArtSlot.LANDSCAPE, c.landscape, before.landscape, after.landscape),
+                portrait = pick(ArtSlot.PORTRAIT, c.portrait, before.portrait, after.portrait),
                 heroShot = if (shot == after.screenshot) after.heroShot else c.heroShot,
             )
         }
@@ -504,7 +515,7 @@ class ScrapeEngine(
         return ArtRefs(
             boxart = slot(ArtSlot.BOX_3D.folder), box2d = slot(ArtSlot.BOX_2D.folder) ?: slot(LEGACY_BOX2D_FOLDER),
             screenshot = shot?.ref?.value, wheel = slot(ArtSlot.WHEEL.folder), mix = slot(ArtSlot.MIX.folder), square = slot(ArtSlot.SQUARE.folder),
-            heroShot = heroShot,
+            landscape = slot(ArtSlot.LANDSCAPE.folder), portrait = slot(ArtSlot.PORTRAIT.folder), heroShot = heroShot,
         )
     }
 
@@ -583,8 +594,9 @@ class ScrapeEngine(
         // The extras: without Replace only when the index and the disk have none.
         var want2d = ex.box2d && (replace || !(ref.have.box2d || onDisk.box2d))
         var wantWheel = ex.wheel && (replace || !(ref.have.wheel || onDisk.wheel))
-        // The square rides along with a game that is fetched anyway; it is never a reason to fetch one.
-        var wantSquare = replace || !(ref.art.square != null || before.square != null)
+        // The ride-along kinds (square, landscape, portrait) come with a game that is fetched anyway; none is ever a
+        // reason to fetch one.
+        val wantRide = RIDE_ALONG.filterTo(HashSet()) { k -> replace || (ref.art.of(k) == null && before.of(k) == null) }
         if (!replace) {
             if (onDisk.box) needBox = false
             if (onDisk.screenshot) needShot = false
@@ -606,7 +618,7 @@ class ScrapeEngine(
             }
             if (ArtSlot.WHEEL in p) wantWheel = false
             if (ArtSlot.MIX in p) wantMix = false
-            if (ArtSlot.SQUARE in p) wantSquare = false
+            wantRide -= p
         }
         applyPicks(picks)
         /** The picks at the game's start: a pick made since has changed the folder under this run's listings. */
@@ -709,7 +721,7 @@ class ScrapeEngine(
                     else if (heroHere && ArtSlot.SCREENSHOT in src.slots) add(ArtSlot.SCREENSHOT)
                     if (wantWheel && ArtSlot.WHEEL in src.slots) add(ArtSlot.WHEEL)
                     if (wantMix && ArtSlot.MIX in src.slots) add(ArtSlot.MIX)
-                    if (wantSquare && ArtSlot.SQUARE in src.slots && isNotEmpty()) add(ArtSlot.SQUARE)
+                    if (isNotEmpty()) addAll(wantRide intersect src.slots)
                 }
                 // The wide pass's slots ride on this call (a second lookup could cost another request): their hits are
                 // only recorded, the writes below stay gated by what the game lacks, and a source asked only for them
@@ -755,25 +767,28 @@ class ScrapeEngine(
                 if (!storageFailed && wantMix) firstWritten(hits.filter { it.slot == ArtSlot.MIX })?.let {
                     wantMix = false; mixFetched = true; writers += src.shortLabel
                 }
-                if (!storageFailed && wantSquare && ArtSlot.SQUARE in usual) firstWritten(hits.filter { it.slot == ArtSlot.SQUARE })?.let {
-                    wantSquare = false; writers += src.shortLabel
+                for (k in RIDE_ALONG) if (!storageFailed && k in wantRide && k in usual) firstWritten(hits.filter { it.slot == k })?.let {
+                    wantRide -= k; writers += src.shortLabel
                 }
                 if (!storageFailed && wantWheel && firstWritten(hits.filter { it.slot == ArtSlot.WHEEL }) != null) {
                     wantWheel = false; writers += src.shortLabel
                 }
                 if (storageFailed || (!needBox && !needShot && !want2d && !want3d && !wantWheel && !heroHere && !wantMix)) break
             }
-            // The loop above stops once the other kinds are in, before a later source with squares is reached: each one
-            // not asked yet is asked for the square alone, never counting toward the game's status.
+            // The loop above stops once the other kinds are in, before a later source with ride-along kinds is
+            // reached: each one not asked yet is asked once for those still missing, never counting toward the game's
+            // status.
             for (src in known) {
-                if (storageFailed || !wantSquare) break
-                if (ArtSlot.SQUARE !in src.slots || src.id in askedSlots || src.id in stopped) continue
-                val hits = try { ask(src, setOf(ArtSlot.SQUARE)) } catch (e: SourceStop) { stop(src, e); continue }
-                askedSlots[src.id] = setOf(ArtSlot.SQUARE)
+                if (storageFailed || wantRide.isEmpty()) break
+                val slots = wantRide intersect src.slots
+                if (slots.isEmpty() || src.id in askedSlots || src.id in stopped) continue
+                val hits = try { ask(src, slots) } catch (e: SourceStop) { stop(src, e); continue }
+                askedSlots[src.id] = slots
                 record(hits)
-                val squares = hits.filter { it.slot == ArtSlot.SQUARE }
-                if (squares.isNotEmpty() && !notified) { notified = true; downloading() }
-                if (firstWritten(squares) != null) { wantSquare = false; writers += src.shortLabel }
+                if (hits.any { it.slot in slots } && !notified) { notified = true; downloading() }
+                for (k in RIDE_ALONG) if (!storageFailed && k in slots && firstWritten(hits.filter { it.slot == k }) != null) {
+                    wantRide -= k; writers += src.shortLabel
+                }
             }
             // The wide pass: every option slot a source offers that it was not asked yet (a source the usual flow
             // skipped or stopped at), hits recorded only.
@@ -1049,9 +1064,11 @@ class ScrapeEngine(
      * the screenshot cap, stored by app id, then the console refreshed; written only when the store has no screenshot
      * (or under [replace]) and the user has not picked one. While Mix is on, a Done game gets its mix: built again
      * after the screenshot's write, or built when none is stored. The same lookup's screenshots, 2D boxes and wheels are its
-     * options ([onOptions]); [wide] also asks SteamGridDB by the app's label for its grids, heroes and logos (only
-     * recorded; never in a bulk fetch: [SteamGridDbSource.knows] leaves Android out). A failed store write is this
-     * game's error (app-private storage: not the home tree's pause). Null when ScreenScraper stopped ([stop]).
+     * options ([onOptions]); [wide] also asks SteamGridDB by the app's label for its landscape art and logos (only
+     * recorded; never in a bulk fetch: [SteamGridDbSource.knows] leaves Android out). The store has no landscape slot,
+     * so a landscape is offered as a hero: picked, it is the screenshot's stand-in ([AndroidArtStore.heroShot]). A
+     * failed store write is this game's error (app-private storage: not the home tree's pause). Null when ScreenScraper
+     * stopped ([stop]).
      */
     private suspend fun scrapeAndroid(
         ref: LibraryGameRef, stopped: Set<String>, replace: Boolean, wide: Boolean,
@@ -1082,8 +1099,8 @@ class ScrapeEngine(
                     sg.id in stopped -> false
                     else -> try {
                         flush()
-                        val slots = sg.slots.filterTo(HashSet()) { it.fileSlot in AndroidArtStore.SLOTS }
-                        record(sg.find(withMatch(ref), slots).also { noteIds(it, ids) }); true
+                        val hits = sg.find(withMatch(ref), ANDROID_SGDB_SLOTS).also { noteIds(it, ids) }
+                        record(hits.map { h -> if (h.slot == ArtSlot.LANDSCAPE) h.asHero() else h }); true
                     } catch (e: SourceStop) { stop(sg, e); false }
                 }
             }

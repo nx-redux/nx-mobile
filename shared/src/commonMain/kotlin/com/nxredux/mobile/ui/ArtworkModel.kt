@@ -60,8 +60,16 @@ data class ArtworkSettingRow(val kind: ArtworkSettingKind, val label: String, va
     val selectable: Boolean get() = kind != ArtworkSettingKind.SECTION && kind != ArtworkSettingKind.GAP
 }
 
-/** Reset artwork's kinds in row order. Square is offered only while it can be on file ([Screen.ArtworkReset.offered]). */
-internal val RESET_KINDS = listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE)
+/**
+ * Reset artwork's kinds in row order. SteamGridDB's own kinds ([SGDB_KINDS]) are offered only while they can be on file
+ * ([Screen.ArtworkReset.offered]).
+ */
+internal val RESET_KINDS = listOf(
+    ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT,
+)
+
+/** The kinds only SteamGridDB fetches. */
+internal val SGDB_KINDS = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)
 
 /** Reset artwork's line: what it deletes, or while an art fetch runs why it can't. */
 internal const val RESET_LINE = "Deletes only art this app fetched. Art you added yourself is kept."
@@ -77,6 +85,8 @@ internal fun resetKindLabel(k: ArtSlot): String = when (k) {
     ArtSlot.WHEEL -> "Wheel"
     ArtSlot.MIX -> "Mix"
     ArtSlot.SQUARE -> "Square"
+    ArtSlot.LANDSCAPE -> "Landscape"
+    ArtSlot.PORTRAIT -> "Portrait"
 }
 
 private fun resetKindNoun(k: ArtSlot): String = when (k) {
@@ -86,6 +96,8 @@ private fun resetKindNoun(k: ArtSlot): String = when (k) {
     ArtSlot.WHEEL -> "wheels"
     ArtSlot.MIX -> "mixes"
     ArtSlot.SQUARE -> "square art"
+    ArtSlot.LANDSCAPE -> "landscape art"
+    ArtSlot.PORTRAIT -> "portrait art"
 }
 
 /** Reset artwork's rows: one per offered kind, a gap, then All art. */

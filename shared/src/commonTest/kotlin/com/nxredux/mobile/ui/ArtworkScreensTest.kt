@@ -363,6 +363,8 @@ class ArtworkScreensTest {
     @Test fun reset_texts_name_the_kind_and_its_size() {
         assertEquals("Delete fetched screenshots?", resetConfirmTitle(ArtSlot.SCREENSHOT))
         assertEquals("Delete fetched square art?", resetConfirmTitle(ArtSlot.SQUARE))
+        assertEquals("Delete fetched landscape art?", resetConfirmTitle(ArtSlot.LANDSCAPE))
+        assertEquals("Delete fetched portrait art?", resetConfirmTitle(ArtSlot.PORTRAIT))
         assertEquals("Delete all fetched art?", resetConfirmTitle(null))
         assertEquals("212 MB for every console. Art you added yourself is kept.", resetConfirmText("212 MB", ArtSlot.SCREENSHOT, stillOn = false))
         assertEquals(
@@ -392,6 +394,18 @@ class ArtworkScreensTest {
     }
 
     private fun AppState.resetSizes() = resetScreen().let { s -> resetRows(s).associate { it.label to resetSizeText(s, it) } }
+
+    @Test fun reset_lists_steamgriddbs_kinds_after_square_while_its_key_is_set() = runTest {
+        val r = rig(sgdb = true)
+        r.settings.sgdbApiKey = "K"
+        r.state.openArtwork()
+        r.state.pick(ArtworkAction.SETTINGS)
+        r.state.openReset()
+        assertEquals(
+            listOf("Screenshots", "3D boxes", "2D boxes", "Wheels", "Mixes", "Square art", "Landscape art", "Portrait art", "", "All art"),
+            resetRows(r.state.resetScreen()).map { it.label },
+        )
+    }
 
     @Test fun reset_lists_each_kind_with_its_size() = runTest {
         val r = resetRig()
@@ -1451,7 +1465,7 @@ class ArtworkScreensTest {
         r.http.on("jeuInfos", Scrape.found("ss" to "https://m/t-ss.png", "wheel" to "https://m/t-wheel.png", "box-2D" to "https://m/t-box.png"))
         r.http.on("https://m/", Scrape.OK_PNG)
         r.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
-        r.http.on("heroes/game/", Scrape.json(SgdbFixtures.heroes))
+        r.http.on("grids/game/", Scrape.json(SgdbFixtures.grids))
         r.http.on("cdn2.steamgriddb.com", Scrape.OK_PNG)
         fun console() = assertIs<Screen.Systems>(r.state.screen.value).tabs.flatMap { it.rows }.filterIsInstance<MainRow.System>().map { it.system }.single { it.android }
         r.state.openSystem(console())
@@ -1466,7 +1480,9 @@ class ArtworkScreensTest {
         assertEquals(listOf(tetris.id), store.files.keys.toList())                          // the fetch wrote the screenshot
         val slots = p.tabs.flatMap { it.tiles }.map { it.option.slot }.toSet()
         assertTrue(setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.HERO).all { it in slots }, "$slots")   // the kinds the panel lists today
-        assertTrue(ArtSlot.BOX_3D !in slots && ArtSlot.SQUARE !in slots)
+        assertTrue(ArtSlot.BOX_3D !in slots && ArtSlot.SQUARE !in slots && ArtSlot.LANDSCAPE !in slots && ArtSlot.PORTRAIT !in slots)
+        // Its landscape art is offered in the Screenshot tab, as a hero.
+        assertTrue(p.tabs.single { it.slot == ArtSlot.SCREENSHOT }.tiles.any { it.option.slot == ArtSlot.HERO && it.label == "SteamGridDB · Landscape" })
         assertNull(store.art(tetris.id, ArtSlot.BOX_2D))
         r.state.artPanelTab(p.tabs.indexOfFirst { it.slot == ArtSlot.BOX_2D })
         r.state.artPanelTap(0)

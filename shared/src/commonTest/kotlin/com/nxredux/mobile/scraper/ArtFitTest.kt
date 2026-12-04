@@ -116,4 +116,12 @@ class ArtFitTest {
     @Test fun square_is_capped_at_1024() {
         assertEquals(ArtCap(1024, 1024), ArtCaps.of(ArtSlot.SQUARE))
     }
+
+    @Test fun landscape_and_portrait_keep_steamgriddbs_largest_size_never_grown() {
+        assertEquals(ArtCap(920, 430), ArtCaps.of(ArtSlot.LANDSCAPE))
+        assertEquals(ArtCap(600, 900), ArtCaps.of(ArtSlot.PORTRAIT))
+        assertEquals(460 to 215, ArtFit.size(460, 215, ArtCaps.of(ArtSlot.LANDSCAPE)))
+        assertEquals(920 to 430, ArtFit.size(1840, 860, ArtCaps.of(ArtSlot.LANDSCAPE)))
+        assertEquals(600 to 900, ArtFit.size(1200, 1800, ArtCaps.of(ArtSlot.PORTRAIT)))
+    }
 }

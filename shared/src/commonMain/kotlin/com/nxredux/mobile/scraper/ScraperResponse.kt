@@ -111,14 +111,17 @@ object ScraperResponse {
 object ScraperMedia {
     val REGIONS = listOf("us", "wor", "eu")
 
-    /** The ScreenScraper media types for [slot], best first; empty for the slots ScreenScraper does not fill (grid, hero, square). */
+    /**
+     * The ScreenScraper media types for [slot], best first; empty for the slots ScreenScraper does not fill (grid, hero,
+     * square, landscape, portrait).
+     */
     fun typesOf(slot: ArtSlot): List<String> = when (slot) {
         ArtSlot.BOX_3D -> listOf("box-3D")
         ArtSlot.BOX_2D -> listOf("box-2D")
         ArtSlot.SCREENSHOT -> listOf("ss")
         ArtSlot.WHEEL -> listOf("wheel-hd", "wheel")
         ArtSlot.MIX -> listOf("mixrbv2", "mixrbv1")   // v2 first, the newer layout
-        ArtSlot.GRID, ArtSlot.HERO, ArtSlot.SQUARE -> emptyList()
+        ArtSlot.GRID, ArtSlot.HERO, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT -> emptyList()
     }
 
     /** Every media for [slot], best first: by type, then by region. */

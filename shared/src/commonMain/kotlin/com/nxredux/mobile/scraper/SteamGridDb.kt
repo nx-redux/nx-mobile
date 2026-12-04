@@ -12,7 +12,7 @@ import kotlinx.serialization.json.longOrNull
 /** A `search/autocomplete` result; [year] from its `release_date`. */
 data class SgdbGame(val id: Int, val name: String, val verified: Boolean = false, val year: String? = null)
 
-/** A grid, hero or logo; absent fields take these defaults (0 width / height fails every shape check); [thumb]: its small version. */
+/** A grid or logo; absent fields take these defaults (0 width / height fails every shape check); [thumb]: its small version. */
 data class SgdbAsset(
     val id: Int, val url: String, val width: Int = 0, val height: Int = 0, val mime: String? = null, val score: Int = 0,
     val nsfw: Boolean = false, val humor: Boolean = false, val epilepsy: Boolean = false, val style: String? = null,
@@ -42,7 +42,11 @@ object Sgdb {
     /** The square grids (both square sizes the site takes), any style. */
     fun squares(gameId: Int): String = "$API/grids/game/$gameId?dimensions=512x512,1024x1024&$FILTERS"
 
-    fun heroes(gameId: Int): String = "$API/heroes/game/$gameId?$FILTERS"
+    /** The Steam horizontal grids (both sizes the site takes), any style. */
+    fun landscapes(gameId: Int): String = "$API/grids/game/$gameId?dimensions=920x430,460x215&$FILTERS"
+
+    /** The Steam vertical grids, any style. */
+    fun portraits(gameId: Int): String = "$API/grids/game/$gameId?dimensions=600x900&$FILTERS"
 
     /** The game's logos (the wheel): still PNGs only (logos come as PNG or WebP), any style. */
     fun logos(gameId: Int): String = "$API/logos/game/$gameId?types=static&mimes=image/png&nsfw=false&humor=false&epilepsy=false"
@@ -69,10 +73,10 @@ object Sgdb {
         return yoe + era * 400 + if (mp >= 10) 1 else 0
     }
 
-    /** A grids, heroes or logos answer for a game that exists (a 404 or `success:false` is none). */
+    /** A grids or logos answer for a game that exists (a 404 or `success:false` is none). */
     fun resolves(body: String?): Boolean = data(body) != null
 
-    /** A `grids/game`, `heroes/game` or `logos/game` body; anything unreadable (or `success:false`) is empty, never a throw. */
+    /** A `grids/game` or `logos/game` body; anything unreadable (or `success:false`) is empty, never a throw. */
     fun parseAssets(body: String?): List<SgdbAsset> = data(body).orEmpty().mapNotNull { e ->
         val a = e as? JsonObject ?: return@mapNotNull null
         SgdbAsset(
@@ -104,16 +108,23 @@ object Sgdb {
 
     private val BY_SCORE = compareByDescending<SgdbAsset> { it.score }.thenBy { it.id }
 
-    /** Wide: width / height >= 2. */
-    fun wide(a: SgdbAsset): Boolean = a.height > 0 && a.width.toLong() >= a.height * 2L
+    /** Landscape: width / height from 1.9 to 2.4 (the Steam horizontal grid's 2.14, give or take a site's rounding). */
+    fun landscape(a: SgdbAsset): Boolean = a.height > 0 && a.width * 10L >= a.height * 19L && a.width * 10L <= a.height * 24L
+
+    /** Portrait: height / width from 1.4 to 1.6 (the Steam vertical grid's 1.5). */
+    fun portrait(a: SgdbAsset): Boolean = a.width > 0 && a.height * 10L >= a.width * 14L && a.height * 10L <= a.width * 16L
 
     /** Still, untagged, width equal to height (any style); score descending, then id ascending. Never by size. */
     fun rankSquares(assets: List<SgdbAsset>): List<SgdbAsset> =
         assets.filter { eligible(it) && it.width > 0 && it.width == it.height }.sortedWith(BY_SCORE)
 
-    /** Still, untagged, wide (any hero style); score descending, then id ascending. Never by size. */
-    fun rankHeroes(assets: List<SgdbAsset>): List<SgdbAsset> =
-        assets.filter { eligible(it) && wide(it) }.sortedWith(BY_SCORE)
+    /** Still, untagged, landscape-shaped (any style); score descending, then id ascending. Never by size. */
+    fun rankLandscapes(assets: List<SgdbAsset>): List<SgdbAsset> =
+        assets.filter { eligible(it) && landscape(it) }.sortedWith(BY_SCORE)
+
+    /** Still, untagged, portrait-shaped (any style); score descending, then id ascending. Never by size. */
+    fun rankPortraits(assets: List<SgdbAsset>): List<SgdbAsset> =
+        assets.filter { eligible(it) && portrait(it) }.sortedWith(BY_SCORE)
 
     /** Still, untagged logos of any style and shape; score descending, then id ascending. Never by size. */
     fun rankLogos(assets: List<SgdbAsset>): List<SgdbAsset> = assets.filter { eligible(it) }.sortedWith(BY_SCORE)
@@ -122,8 +133,9 @@ object Sgdb {
 /**
  * SteamGridDB as an [ArtSource]: the user's own API key ([key], from Tools → Artwork → Account; none = off), sent only
  * as the `Authorization: Bearer` header (never in a URL, so never logged). Per game its saved id
- * ([LibraryGameRef.match]), else one paced `search/autocomplete`; then the square `grids/game` when [ArtSlot.SQUARE] is
- * wanted, `heroes/game` when [ArtSlot.HERO] is (the engine's want rule) and `logos/game` when [ArtSlot.WHEEL] is. A
+ * ([LibraryGameRef.match]), else one paced `search/autocomplete`; then a `grids/game` by size for each of
+ * [ArtSlot.SQUARE], [ArtSlot.LANDSCAPE] and [ArtSlot.PORTRAIT] wanted (the engine's want rule), and `logos/game` when
+ * [ArtSlot.WHEEL] is. A
  * saved automatic id the site no longer knows falls back to the name; a picked one never does. 401 / 403 (the key
  * refused) stop the source for the job, as 429 and 5xx do when asked again once after [BUSY_WAIT_MS]; no connection
  * pauses the job. The API publishes no rate limit: paced
@@ -146,13 +158,13 @@ class SteamGridDbSource(
     override val id = SourceId.SGDB
     override val label = "SteamGridDB"
     override val enabled: Boolean get() = !key().isNullOrEmpty()
-    override val slots: Set<ArtSlot> = setOf(ArtSlot.SQUARE, ArtSlot.HERO, ArtSlot.WHEEL)
+    override val slots: Set<ArtSlot> = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL)
     /** SteamGridDB has no platform filter: any ROM game outside the excluded tags. */
     override fun knows(ref: LibraryGameRef): Boolean = !ref.android && ref.tag.trim().uppercase() !in ScraperSystems.EXCLUDED_TAGS
 
     private val pacer = Pacer(RATE_MS, now, sleep)
     private val calls = PacedGet(pacer, http, sleep, TRIES, BACKOFF, BUSY_WAIT_MS)
-    /** A stop met on a game's hero or logo call after other assets were in hand: that game keeps them, the next call stops. */
+    /** A stop met on a game's later asset call after other assets were in hand: that game keeps them, the next call stops. */
     private val pendingStop = PendingStop()
     private val answers = JobAnswers()
 
@@ -186,7 +198,8 @@ class SteamGridDbSource(
             return true
         }
         if (ArtSlot.SQUARE in wanted && !add(ArtSlot.SQUARE, Sgdb.squares(gameId), Sgdb::rankSquares)) return null
-        if (ArtSlot.HERO in wanted && !pendingStop.held() && !add(ArtSlot.HERO, Sgdb.heroes(gameId), Sgdb::rankHeroes)) return null
+        if (ArtSlot.LANDSCAPE in wanted && !pendingStop.held() && !add(ArtSlot.LANDSCAPE, Sgdb.landscapes(gameId), Sgdb::rankLandscapes)) return null
+        if (ArtSlot.PORTRAIT in wanted && !pendingStop.held() && !add(ArtSlot.PORTRAIT, Sgdb.portraits(gameId), Sgdb::rankPortraits)) return null
         if (ArtSlot.WHEEL in wanted && !pendingStop.held() && !add(ArtSlot.WHEEL, Sgdb.logos(gameId), Sgdb::rankLogos)) return null
         return hits
     }

@@ -3659,6 +3659,7 @@ class AppState(
         val art = ArtRefs(
             g.boxartRef?.value, g.box2dRef?.value, g.screenshotRef?.value,
             wheel = g.wheelRef?.value, mix = g.mixRef?.value, heroShot = g.heroShot, square = g.squareRef?.value,
+            landscape = g.landscapeRef?.value, portrait = g.portraitRef?.value,
         )
         return LibraryGameRef(
             gamePath = g.path, tag = tag, name = g.shownName, fileName = g.fileName, rom = g.ref, sourceId = g.sourceId,

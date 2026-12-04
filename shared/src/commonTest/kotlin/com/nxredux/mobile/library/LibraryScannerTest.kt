@@ -157,6 +157,22 @@ class LibraryScannerTest {
         assertEquals("$gb/square/Tetris.png", index.toSystems().single().games.single().squareRef?.value)
     }
 
+    @Test fun the_scanner_reads_landscape_and_portrait_art() = runTest {
+        val gb = "H/Roms/Game Boy (GB)/.media"
+        val index = scanHome(mapOf(
+            "H/Roms" to listOf("Game Boy (GB)"),
+            "H/Roms/Game Boy (GB)" to listOf("Tetris.gb", ".media"),
+            gb to listOf("landscape", "portrait"),
+            "$gb/landscape" to listOf("Tetris.png"),
+            "$gb/portrait" to listOf("Tetris.jpg"),
+        ))
+        val g = index.systems.single().games.single()
+        assertEquals("$gb/landscape/Tetris.png" to "$gb/portrait/Tetris.jpg", g.landscape to g.portrait)
+        assertNull(g.screenshot)   // never read as the screenshot
+        val e = index.toSystems().single().games.single()
+        assertEquals("$gb/landscape/Tetris.png" to "$gb/portrait/Tetris.jpg", e.landscapeRef?.value to e.portraitRef?.value)
+    }
+
     // Art deleted or added outside the app after the scan: readArt reads each game's art again from its folder, and the
     // index takes it (withArt); an extra folder's game too. Nothing changed: the same index back.
     @Test fun read_art_follows_files_deleted_and_added_since_the_scan() = runTest {
