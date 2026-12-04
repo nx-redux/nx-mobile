@@ -335,7 +335,7 @@ class SteamGridDbTest {
             Scrape.json("""{"success":true,"data":[{"id":35622,"name":"Pokémon Black Version","release_date":1284768000,"types":[],"verified":true},{"id":7,"name":"Pokémon Black Fan Edit","verified":false}]}"""),
         )
         assertEquals(
-            listOf(GameChoice(SourceId.SGDB, "35622", "Pokémon Black Version", "2010"), GameChoice(SourceId.SGDB, "7", "Pokémon Black Fan Edit", null)),
+            listOf(GameChoice(SourceId.SGDB, "35622", "Pokémon Black Version", "2010", verified = true), GameChoice(SourceId.SGDB, "7", "Pokémon Black Fan Edit", null)),
             r.src.games("Pokémon Black Version"),
         )
         assertEquals("2010", Sgdb.parseGames("""{"success":true,"data":[{"id":1,"name":"A","release_date":1293839999}]}""").single().year)

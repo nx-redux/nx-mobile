@@ -64,6 +64,24 @@ data class ArtOptionsResult(val options: List<ArtOption>, val currentKeys: Map<A
 /** An option's preview: its [ref], or null when there is none to show; [dropped]: the link is dead and left the list. */
 data class OptionImage(val ref: ContentRef?, val dropped: Boolean = false)
 
+/** What [ArtOptionsPort.quietMatch] did. */
+enum class QuietMatch {
+    /** A SteamGridDB game matched the name and its id is saved (not as picked). */
+    MATCHED,
+    /** SteamGridDB was asked and no game matched the name: the user picks one. */
+    NOT_FOUND,
+    /** SteamGridDB could not be asked (no connection, the key refused, busy). */
+    OFFLINE,
+    /** Nothing to match: SteamGridDB is off, an id is saved already, or the game is an Android app. */
+    NOT_NEEDED,
+}
+
+/**
+ * "Which game is this?" for one source: its [choices], the game's [current] id there (null: none saved), and [offline]
+ * when the source could not be asked.
+ */
+data class GameChoicesResult(val choices: List<GameChoice>, val current: String?, val offline: Boolean = false)
+
 /** What the art panel asks of the artwork controller ([ArtworkController] implements it; the defaults are its own). */
 interface ArtOptionsPort {
     /**
@@ -86,6 +104,28 @@ interface ArtOptionsPort {
     suspend fun optionImage(gamePath: String, option: ArtOption): OptionImage
     /** Writes [option] into its file slot (2D box, 3D box, wheel or screenshot); false when it could not. */
     suspend fun pickOption(gamePath: String, option: ArtOption): Boolean
+    /** The user's SteamGridDB key is set (the source is on). */
+    val sgdbOn: Boolean
+    /** Without a saved SteamGridDB id, matches the game by its name (the strict tier) and saves the id found, not as picked. */
+    suspend fun quietMatch(gamePath: String): QuietMatch
+    /** The games [source] ([SourceId]) finds for [name] (null: the game's own name), and the game's saved id there. */
+    suspend fun gameChoices(gamePath: String, source: String, name: String? = null): GameChoicesResult
+    /**
+     * Saves [choice] as the game's picked match at its source, searches its options again, and puts each art kind on
+     * ([kindsOn]) that the user has not picked or deleted to the new game's top choice; false when the match could not
+     * be saved.
+     */
+    suspend fun pickGame(gamePath: String, choice: GameChoice): Boolean
+    /**
+     * Deletes the game's art in [slot] and keeps it deleted (no fetch fills it until the user picks one); false when
+     * the art in use is an extra folder's own file (never touched) or a file could not be deleted.
+     */
+    suspend fun deleteArt(gamePath: String, slot: ArtSlot): Boolean
+    /**
+     * The art kinds Change art shows for the game, in tab order: screenshot, 3D box, then the 2D box, wheel and mix as
+     * Artwork settings have them on, then the square while SteamGridDB is on (never for an Android app).
+     */
+    suspend fun kindsOn(gamePath: String): List<ArtSlot>
 }
 
 /** A Reset artwork: how many files it deleted and whether it paused the running fetch (it had games in scope). */

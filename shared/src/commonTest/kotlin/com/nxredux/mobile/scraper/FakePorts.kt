@@ -79,6 +79,8 @@ class FakeSource(
     var starts = 0
     var ends = 0
     var fail: (LibraryGameRef) -> Exception? = { null }
+    /** Answer only the hits of the game id saved for this source ([LibraryGameRef.match]) when there is one. */
+    var byMatch = false
     private val hits = mutableMapOf<String, List<ArtHit>>()
     /** Each ref [find] was given, in order. */
     val refs = mutableListOf<LibraryGameRef>()
@@ -96,7 +98,8 @@ class FakeSource(
         asked += ref.fileName to wanted
         refs += ref
         fail(ref)?.let { throw it }
-        return hits[ref.fileName].orEmpty().filter { it.slot in wanted }
+        val saved = if (!byMatch) null else when (id) { SourceId.SS -> ref.match.ssId; SourceId.SGDB -> ref.match.sgdbId; else -> null }
+        return hits[ref.fileName].orEmpty().filter { it.slot in wanted && (saved == null || it.origin.gameId == saved) }
     }
 }
 
@@ -161,6 +164,11 @@ class FakeArtStore(var fail: Boolean = false) : AndroidArtStore {
         return art(appId, slot)
     }
     override suspend fun read(appId: String, slot: ArtSlot): ByteArray? = if (slot == ArtSlot.SCREENSHOT) files[appId] else others[appId to slot]
+    override suspend fun delete(appId: String, slot: ArtSlot): Boolean {
+        if (fail) return false
+        if (slot == ArtSlot.SCREENSHOT) { files.remove(appId); heroes -= appId } else others.remove(appId to slot)
+        return true
+    }
     override suspend fun deleteAll(): Int = (files.size + others.size).also { files.clear(); others.clear(); heroes.clear() }
 }
 

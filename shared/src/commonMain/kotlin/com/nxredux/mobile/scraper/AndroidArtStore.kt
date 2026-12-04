@@ -35,6 +35,12 @@ interface AndroidArtStore {
     /** [appId]'s stored picture in [slot] as bytes; null when none is stored or it cannot be read. */
     suspend fun read(appId: String, slot: ArtSlot): ByteArray?
 
+    /**
+     * Deletes [appId]'s picture in [slot] (Change art's Delete; a screenshot's hero mark with it); true when none is
+     * stored now. A store that cannot delete one picture says false.
+     */
+    suspend fun delete(appId: String, slot: ArtSlot): Boolean = false
+
     /** Deletes every stored picture and hero mark (Tools -> Artwork -> Reset of Android or All); how many pictures went. */
     suspend fun deleteAll(): Int
 }

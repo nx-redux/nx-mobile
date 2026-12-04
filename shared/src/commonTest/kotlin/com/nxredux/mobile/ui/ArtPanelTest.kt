@@ -12,8 +12,11 @@ import com.nxredux.mobile.scraper.ArtOptionsResult
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.fileSlot
 import com.nxredux.mobile.scraper.FetchResult
+import com.nxredux.mobile.scraper.GameChoice
+import com.nxredux.mobile.scraper.GameChoicesResult
 import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.OptionImage
+import com.nxredux.mobile.scraper.QuietMatch
 import com.nxredux.mobile.scraper.SourceId
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.BackdropArt
@@ -81,6 +84,12 @@ class ArtPanelTest {
             pickGate?.await()
             picked += option; currentKey = option.key; return true
         }
+        override val sgdbOn = false
+        override suspend fun quietMatch(gamePath: String) = QuietMatch.NOT_NEEDED
+        override suspend fun gameChoices(gamePath: String, source: String, name: String?) = GameChoicesResult(emptyList(), null)
+        override suspend fun pickGame(gamePath: String, choice: GameChoice) = false
+        override suspend fun deleteArt(gamePath: String, slot: ArtSlot) = false
+        override suspend fun kindsOn(gamePath: String) = listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D)
     }
 
     private val game: Listed = run {

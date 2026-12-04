@@ -26,5 +26,8 @@ data class GameMatch(
     }
 }
 
-/** A game a source offers for "Which game is this?": [source] ([SourceId]), its [id] there, [name] and [year] if known. */
-data class GameChoice(val source: String, val id: String, val name: String, val year: String?)
+/**
+ * A game a source offers for "Which game is this?": [source] ([SourceId]), its [id] there, [name] and [year] if known;
+ * [verified]: SteamGridDB marks the game checked by its moderators (the strict match prefers it).
+ */
+data class GameChoice(val source: String, val id: String, val name: String, val year: String?, val verified: Boolean = false)

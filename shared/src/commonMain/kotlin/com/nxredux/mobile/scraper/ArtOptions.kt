@@ -33,7 +33,8 @@ data class ArtOption(
 
 /**
  * A game's saved options, in the order found; [wide] = the wide pass ran; [picks] = the picked option's [ArtOption.key]
- * per file slot ([ArtSlot.fileSlot]: SCREENSHOT, BOX_2D, BOX_3D, WHEEL, MIX), each protected from fetches.
+ * per file slot ([ArtSlot.fileSlot]: SCREENSHOT, BOX_2D, BOX_3D, WHEEL, MIX, SQUARE), or [ArtOptionStore.CLEARED] for a
+ * slot whose art the user deleted; each protected from fetches.
  */
 @Serializable
 data class GameOptions(val options: List<ArtOption> = emptyList(), val wide: Boolean = false, val picks: Map<ArtSlot, String> = emptyMap())
@@ -46,6 +47,8 @@ data class GameOptions(val options: List<ArtOption> = emptyList(), val wide: Boo
 class ArtOptionStore(private val host: ArtworkHost, private val name: String = FILE) {
     companion object {
         const val FILE = "art_options2.json"
+        /** The pick of a slot whose art the user deleted: no option is current there, and no fetch fills it. */
+        const val CLEARED = ""
         private val CURRENT_SOURCES = setOf(SourceId.SS, SourceId.LIBRETRO, SourceId.SGDB)
     }
 
@@ -105,6 +108,20 @@ class ArtOptionStore(private val host: ArtworkHost, private val name: String = F
 
     /** True when the game has a pick in [slot]'s file slot. */
     suspend fun picked(gamePath: String, slot: ArtSlot): Boolean = mutex.withLock { load()[gamePath]?.picks?.containsKey(slot.fileSlot) == true }
+
+    /**
+     * Drops [source]'s options of any game but [gameId] (the game the user just picked there); an option still picked
+     * stays.
+     */
+    suspend fun dropOtherGames(gamePath: String, source: String, gameId: String) = mutex.withLock {
+        val map = load()
+        val old = map[gamePath] ?: return@withLock
+        val picked = old.picks.values.toSet()
+        val kept = old.options.filter { it.source != source || it.gameId == gameId || it.key in picked }
+        if (kept.size == old.options.size) return@withLock
+        map[gamePath] = old.copy(options = kept)
+        save(map)
+    }
 
     /** Removes the option with [key]; a pick that was that option is cleared. */
     suspend fun dropOption(gamePath: String, key: String) = mutex.withLock {

@@ -66,6 +66,14 @@ class AndroidArtFiles(private val dir: File) : AndroidArtStore {
         runCatching { f.readBytes() }.onFailure { NxLog.w(TAG, "read failed (${it::class.java.simpleName})") }.getOrNull()
     }
 
+    override suspend fun delete(appId: String, slot: ArtSlot): Boolean = withContext(Dispatchers.IO) {
+        val f = file(appId, slot) ?: return@withContext false
+        val gone = runCatching { !f.exists() || f.delete() }.getOrDefault(false)
+        if (!gone) { NxLog.w(TAG, "delete failed"); return@withContext false }
+        if (slot == ArtSlot.SCREENSHOT) heroFile(appId)?.let { mark -> runCatching { mark.delete() } }
+        true
+    }
+
     /**
      * Deletes every file in [dir] (hero marks, and a temp file left by an interrupted write, too); counts only the
      * pictures deleted (`.png`: screenshots, 2D boxes, wheels and mixes).

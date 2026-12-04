@@ -36,6 +36,7 @@ class ArtworkControllerTest {
         scope: TestScope, games: List<LibraryGameRef>, val creds: FakeCredentials = FakeCredentials(), more: List<ArtSource> = emptyList(),
         jobClock: () -> Long = { scope.testScheduler.currentTime }, val fs: FakeRomsSource = Scrape.homeTree(),
         pixels: PixelCodec? = null, engineClock: () -> Long = { scope.testScheduler.currentTime },
+        extras: () -> ArtExtras = { ArtExtras() },
     ) {
         val http = FakeHttp().apply { clock = { scope.testScheduler.currentTime } }
         val host = FakeHost(games)
@@ -48,7 +49,7 @@ class ArtworkControllerTest {
             { auth, onArt, onWritten, _, logged, onOptions, picked ->
                 ssEngine(
                     http, FakeFitter(), FakeHasher(), fs, Scrape.home, auth, engineClock, { delay(it) }, onArt, onWritten,
-                    art, { androidRefreshed++ }, more, logged, onOptions, picked, pixels = pixels, infoFiles = MemoryPrivateFiles(),
+                    art, { androidRefreshed++ }, more, logged, onOptions, picked, extras = extras, pixels = pixels, infoFiles = MemoryPrivateFiles(),
                 )
             },
             creds, runner, scope, clock = jobClock, optionCache = cache,
@@ -1475,5 +1476,154 @@ class ArtworkControllerTest {
         rig.host.hidden = listOf(tetris)
         assertEquals(QuietArt.NOT_WANTED, rig.controller.fetchArtQuietly(tetris))
         assertEquals(0, rig.http.count("jeuInfos"))
+    }
+
+    // "Which game is this?", quiet matches and per-kind delete.
+
+    /** A rig with SteamGridDB itself on [sgHttp] (ScreenScraper off), its key [key]. */
+    private fun TestScope.sgRig(games: List<LibraryGameRef>, key: String? = "KEY", extras: ArtExtras = ArtExtras()): Pair<Rig, FakeHttp> {
+        val creds = FakeCredentials(devId = "").apply { sgdbKey = key }
+        val sgHttp = FakeHttp()
+        return Rig(this, games, creds, more = listOf(SteamGridDbSource(sgHttp, { creds.sgdbKey }, { 0L }) {}), extras = { extras }) to sgHttp
+    }
+
+    @Test fun kinds_follow_the_settings_and_the_key() = runTest {
+        val app = Scrape.androidGame("com.a", "A")
+        val (rig, _) = sgRig(listOf(tetris, app), key = null, extras = ArtExtras(box2d = true))
+        assertFalse(rig.controller.sgdbOn)
+        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D), rig.controller.kindsOn(tetris.gamePath))
+        rig.creds.sgdbKey = "KEY"
+        assertTrue(rig.controller.sgdbOn)
+        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SQUARE), rig.controller.kindsOn(tetris.gamePath))
+        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D), rig.controller.kindsOn(app.gamePath))
+        val (all, _) = sgRig(listOf(tetris), extras = ArtExtras(box2d = true, wheel = true, mix = true))
+        assertEquals(
+            listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE),
+            all.controller.kindsOn(tetris.gamePath),
+        )
+    }
+
+    @Test fun quiet_match_saves_an_unpicked_id() = runTest {
+        val (rig, sgHttp) = sgRig(listOf(tetris))
+        sgHttp.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
+        assertEquals(QuietMatch.MATCHED, rig.controller.quietMatch(tetris.gamePath))
+        val m = assertNotNull(rig.controller.info).match(tetris)
+        assertEquals("5247", m.sgdbId)   // the verified one of the two exact names
+        assertFalse(m.sgdbPicked)
+        assertEquals(QuietMatch.NOT_NEEDED, rig.controller.quietMatch(tetris.gamePath))   // saved now: not asked again
+        assertEquals(1, sgHttp.count("search/autocomplete/"))
+    }
+
+    @Test fun quiet_match_offline_is_not_not_found() = runTest {
+        val (rig, sgHttp) = sgRig(listOf(tetris))
+        sgHttp.set("search/autocomplete/", HttpResult(-1, null))
+        assertEquals(QuietMatch.OFFLINE, rig.controller.quietMatch(tetris.gamePath))
+        sgHttp.set("search/autocomplete/", Scrape.json("""{"success":true,"data":[{"id":17,"name":"Tetris Effect","verified":true}]}"""))
+        assertEquals(QuietMatch.NOT_FOUND, rig.controller.quietMatch(tetris.gamePath))
+        assertNull(assertNotNull(rig.controller.info).match(tetris).sgdbId)
+    }
+
+    @Test fun quiet_match_not_needed_without_a_key() = runTest {
+        val (rig, sgHttp) = sgRig(listOf(tetris), key = null)
+        sgHttp.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
+        assertEquals(QuietMatch.NOT_NEEDED, rig.controller.quietMatch(tetris.gamePath))
+        assertTrue(sgHttp.calls.isEmpty())
+    }
+
+    @Test fun game_choices_name_the_current_match() = runTest {
+        val (rig, sgHttp) = sgRig(listOf(tetris))
+        sgHttp.on("search/autocomplete/Tetris", Scrape.json(SgdbFixtures.autocomplete))
+        rig.controller.quietMatch(tetris.gamePath)
+        val r = rig.controller.gameChoices(tetris.gamePath, SourceId.SGDB)
+        assertEquals(listOf("5246", "5247", "17"), r.choices.map { it.id })
+        assertEquals("5247", r.current)
+        assertFalse(r.offline)
+        sgHttp.set("search/autocomplete/Tetris", HttpResult(-1, null))
+        assertEquals(GameChoicesResult(emptyList(), "5247", offline = true), rig.controller.gameChoices(tetris.gamePath, SourceId.SGDB, "Tetris DX"))
+        assertTrue(sgHttp.calls.last().endsWith("search/autocomplete/Tetris%20DX"), sgHttp.calls.last())
+    }
+
+    @Test fun picking_a_game_refills_kinds_not_hand_picked() = runTest {
+        // Two SteamGridDB games under one name: each kind's first option is game 1's until the user picks game 2.
+        val sg = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.SQUARE)).apply {
+            byMatch = true
+            for (g in listOf("1", "2")) {
+                offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://g/$g-ss1", gameId = g); offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://g/$g-ss2", gameId = g)
+                offer("Tetris.gb", ArtSlot.BOX_3D, "https://g/$g-box", gameId = g)
+                offer("Tetris.gb", ArtSlot.SQUARE, "https://g/$g-sq", gameId = g)
+            }
+        }
+        val creds = FakeCredentials(devId = "").apply { sgdbKey = "KEY" }
+        val rig = Rig(this, listOf(tetris), creds, more = listOf(sg))
+        val bytes = listOf("1-ss1", "1-ss2", "1-box", "1-sq", "2-ss1", "2-ss2", "2-box", "2-sq").withIndex().associate { (i, u) -> u to byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, i.toByte()) }
+        for ((u, b) in bytes) rig.http.on("https://g/$u", HttpResult(200, b))
+        val options = rig.controller.artOptions(tetris.gamePath, replaceExisting = false).options
+        assertContentEquals(bytes["1-box"], rig.fs.bytesAt("Home/Roms/GB/.media/boxart/Tetris.png"))
+        assertTrue(rig.controller.pickOption(tetris.gamePath, options.first { it.url.endsWith("1-ss2") }))
+
+        assertTrue(rig.controller.pickGame(tetris.gamePath, GameChoice(SourceId.SGDB, "2", "Tetris", null)))
+        assertContentEquals(bytes["1-ss2"], rig.fs.bytesAt(shotPath))   // hand-picked: kept
+        assertContentEquals(bytes["2-box"], rig.fs.bytesAt("Home/Roms/GB/.media/boxart/Tetris.png"))
+        assertContentEquals(bytes["2-sq"], rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.png"))
+        val m = assertNotNull(rig.controller.info).match(tetris)
+        assertEquals("2" to true, m.sgdbId to m.sgdbPicked)
+        val after = listed(rig)
+        // The other game's choices left the list (the hand-picked one stays), the refilled art is current, not picked.
+        assertTrue(after.options.none { it.gameId == "1" && !it.url.endsWith("1-ss2") }, "${after.options}")
+        assertEquals(after.options.first { it.url.endsWith("2-box") }.key, after.currentKeys[ArtSlot.BOX_3D])
+        assertEquals(after.options.first { it.url.endsWith("2-sq") }.key, after.currentKeys[ArtSlot.SQUARE])
+        assertEquals(setOf(ArtSlot.SCREENSHOT), ArtOptionStore(rig.host).pickedSlots(tetris.gamePath))
+    }
+
+    @Test fun picking_a_screenscraper_game_refreshes_info() = runTest {
+        val rig = Rig(this, listOf(tetris))
+        rig.http.on(
+            "gameid=3",
+            Scrape.json("""{"response":{"jeu":{"id":"3","synopsis":[{"langue":"en","text":"The picked one."}],"medias":[{"type":"ss","region":"us","url":"https://m/3-ss.png"}]}}}"""),
+        )
+        rig.http.on("https://m/", OK_PNG)
+        val info = assertNotNull(rig.controller.info)
+        info.markMiss(tetris.gamePath)
+        assertTrue(rig.controller.pickGame(tetris.gamePath, GameChoice(SourceId.SS, "3", "Tetris", "1989")))
+        assertEquals(1, rig.http.count("gameid=3"))
+        assertEquals(0, rig.http.count("romnom=Tetris.gb") - rig.http.count("gameid=3"))   // never by name
+        val stored = assertNotNull(info.read(tetris))
+        assertEquals("The picked one.", stored.synopsis)
+        assertEquals("3" to true, stored.ssId to stored.ssPicked)
+        assertFalse(info.isMiss(tetris.gamePath))
+    }
+
+    @Test fun delete_removes_the_file_and_sticks() = runTest {
+        val rig = Rig(this, listOf(tetris), extras = { ArtExtras(wheel = true) })
+        rig.http.on("romnom=Tetris.gb", found("ss" to "https://m/s.png", "box-2D" to "https://m/b.png", "wheel" to "https://m/w.png"))
+        rig.http.on("https://m/", OK_PNG)
+        rig.controller.fetchGame(tetris.gamePath)
+        val wheel = "Home/Roms/GB/.media/wheel/Tetris.png"
+        assertNotNull(rig.fs.bytesAt(wheel))
+        assertTrue(rig.controller.deleteArt(tetris.gamePath, ArtSlot.WHEEL))
+        assertNull(rig.fs.bytesAt(wheel))
+        assertNull(rig.host.applied.last().second.wheel)
+        assertEquals(setOf(ArtSlot.WHEEL), ArtOptionStore(rig.host).pickedSlots(tetris.gamePath))
+        assertNull(listed(rig).currentKeys[ArtSlot.WHEEL])
+        rig.controller.fetchGame(tetris.gamePath, replaceExisting = true)
+        assertNull(rig.fs.bytesAt(wheel))
+        assertNotNull(rig.fs.bytesAt(shotPath))
+    }
+
+    @Test fun delete_never_touches_an_extra_folder_file() = runTest {
+        val own = "Extra/Genesis/.media/wheel/Sonic.png"
+        val tree = FakeRomsSource(
+            dirs = mapOf(
+                "Home" to listOf("Roms"), "Home/Roms" to listOf("GB"), "Home/Roms/GB" to listOf("Tetris.gb"),
+                "Extra" to listOf("Genesis"), "Extra/Genesis" to listOf("Sonic.md", ".media"), "Extra/Genesis/.media" to listOf("wheel"),
+                "Extra/Genesis/.media/wheel" to listOf("Sonic.png"),
+            ),
+            bytes = mapOf(own to byteArrayOf(7)),
+        )
+        val sonic = Scrape.extraGame("Sonic.md", "MD").copy(art = ArtRefs(wheel = own))
+        val rig = Rig(this, listOf(sonic), fs = tree)
+        assertFalse(rig.controller.deleteArt(sonic.gamePath, ArtSlot.WHEEL))
+        assertContentEquals(byteArrayOf(7), tree.bytesAt(own))
+        assertTrue(ArtOptionStore(rig.host).pickedSlots(sonic.gamePath).isEmpty())   // not marked deleted
     }
 }

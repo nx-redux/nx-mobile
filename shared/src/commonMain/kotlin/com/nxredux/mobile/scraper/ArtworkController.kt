@@ -60,7 +60,7 @@ class ArtworkController(
         /** Change art previews downloaded at once, at most. */
         const val PREVIEW_DOWNLOADS = 3
         /** The file slots an option is picked into ([ArtSlot.fileSlot] of [OPTION_SLOTS]). */
-        private val PICK_SLOTS = listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL, ArtSlot.MIX)
+        private val PICK_SLOTS = listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE)
     }
 
     private fun auth() = ScraperAuth(credentials.devId, credentials.devPassword, user = credentials.user, password = credentials.password)
@@ -476,7 +476,9 @@ class ArtworkController(
         val out = LinkedHashMap<ArtSlot, String>()
         for (slot in PICK_SLOTS) {
             val mine = options.filter { it.slot.fileSlot == slot }
-            saved?.picks?.get(slot)?.let { p -> if (mine.any { it.key == p }) { out[slot] = p; continue } }
+            val pick = saved?.picks?.get(slot)
+            if (pick == ArtOptionStore.CLEARED) continue
+            pick?.let { p -> if (mine.any { it.key == p }) { out[slot] = p; continue } }
             if (t == null || disk == null) continue
             val file = disk.of(slot) ?: continue
             // An extra folder's game: the index's file there is the folder's own, not the mirror's.
@@ -571,12 +573,129 @@ class ArtworkController(
             withContext(NonCancellable) {
                 val previous = saved?.picks?.get(slot)
                 store.setPick(gamePath, slot, option.key)
-                val art = try {
-                    engine.writePick(ref, slot, bytes, option)
+                val written = try {
+                    writeOption(ref, bytes, option)
                 } catch (t: Throwable) {
                     store.setPick(gamePath, slot, previous); throw t
                 }
-                if (art == null) { store.setPick(gamePath, slot, previous); return@withContext false }
+                if (!written) store.setPick(gamePath, slot, previous)
+                written
+            }
+        }
+    }
+
+    /** Writes [option]'s image [bytes] into its file slot and shows it in the index; false when the write failed. */
+    private suspend fun writeOption(ref: LibraryGameRef, bytes: ByteArray, option: ArtOption): Boolean {
+        val art = engine.writePick(ref, option.slot.fileSlot, bytes, option) ?: return false
+        host.applyArt(ref.gamePath, art)
+        flushArt()
+        return true
+    }
+
+    override val sgdbOn: Boolean get() = sgdbKeySet
+
+    /** Those of [slots] whose art in use is [ref]'s extra folder's own file (never written or deleted by the app). */
+    private suspend fun extraOwn(ref: LibraryGameRef, slots: Collection<ArtSlot>): Set<ArtSlot> {
+        if (ref.android || ref.sourceId == GamePath.HOME) return emptySet()
+        val disk = engine.artOnDisk(ref, heroes = false)
+        return slots.filterTo(HashSet()) { slot -> ref.art.of(slot)?.let { it != disk.of(slot) } == true }
+    }
+
+    private suspend fun game(gamePath: String): LibraryGameRef? = host.libraryGames().firstOrNull { it.gamePath == gamePath }
+
+    override suspend fun kindsOn(gamePath: String): List<ArtSlot> = withContext(work) {
+        val ex = engine.extras()
+        val android = game(gamePath)?.android == true
+        listOfNotNull(
+            ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D.takeIf { ex.box2d }, ArtSlot.WHEEL.takeIf { ex.wheel },
+            ArtSlot.MIX.takeIf { ex.mix }, ArtSlot.SQUARE.takeIf { sgdbOn && !android },
+        )
+    }
+
+    /**
+     * SteamGridDB's name match for a game with no saved SteamGridDB id: the strict tier ([Sgdb.match]) over one search,
+     * the id found saved as an automatic match. An Android app has none to make (SteamGridDB has no square art for it).
+     */
+    override suspend fun quietMatch(gamePath: String): QuietMatch = withContext(work) {
+        val sg = engine.sgdb?.takeIf { it.enabled } ?: return@withContext QuietMatch.NOT_NEEDED
+        val infos = info ?: return@withContext QuietMatch.NOT_NEEDED
+        val ref = game(gamePath)?.takeIf { sg.knows(it) } ?: return@withContext QuietMatch.NOT_NEEDED
+        if (infos.match(ref).sgdbId != null) return@withContext QuietMatch.NOT_NEEDED
+        val choices = sg.games(ref.name) ?: return@withContext QuietMatch.OFFLINE
+        val games = choices.mapNotNull { c -> c.id.toIntOrNull()?.let { SgdbGame(it, c.name, c.verified, c.year) } }
+        val hit = Sgdb.match(games, ref.name) ?: return@withContext QuietMatch.NOT_FOUND
+        withContext(NonCancellable) { infos.updateMatch(ref) { it.found(SourceId.SGDB, hit.id.toString()) } }
+        QuietMatch.MATCHED
+    }
+
+    override suspend fun gameChoices(gamePath: String, source: String, name: String?): GameChoicesResult = withContext(work) {
+        val ref = game(gamePath) ?: return@withContext GameChoicesResult(emptyList(), null)
+        val m = info?.match(ref) ?: GameMatch()
+        val current = when (source) { SourceId.SS -> m.ssId; SourceId.SGDB -> m.sgdbId; else -> null }
+        val asked = name ?: ref.name
+        val choices = when (source) {
+            SourceId.SS -> engine.ss?.games(ref, asked)
+            SourceId.SGDB -> engine.sgdb?.games(asked)
+            else -> null
+        }
+        choices?.let { GameChoicesResult(it, current) } ?: GameChoicesResult(emptyList(), current, offline = true)
+    }
+
+    /**
+     * Saves [choice] as picked, then the wide search runs again (its lookups by the picked id; ScreenScraper's answer
+     * refreshes the game's info and miss as any fetch's does). That run's options in the order found (the sources'
+     * own ranking) give each kind's top choice; a kind the user picked or deleted ([ArtOptionStore.pickedSlots]) keeps
+     * its art, and a kind already showing its top choice is not written again. The refilled kinds are not marked
+     * picked, so a later game pick refills them too. The picked source's options of other games leave the list once
+     * the search brought the new game's.
+     */
+    override suspend fun pickGame(gamePath: String, choice: GameChoice): Boolean = withContext(work) {
+        val infos = info ?: return@withContext false
+        val ref = game(gamePath) ?: return@withContext false
+        if (!withContext(NonCancellable) { infos.updateMatch(ref) { it.picked(choice.source, choice.id) } }) return@withContext false
+        if (choice.source == SourceId.SS) infos.clearMiss(gamePath)
+        var found: List<ArtOption> = emptyList()
+        fetchOne(gamePath, replaceExisting = false, wide = true) { found = it }
+        if (found.any { it.source == choice.source }) store.dropOtherGames(gamePath, choice.source, choice.id)
+        val kinds = kindsOn(gamePath)
+        pickLock.withLock {
+            val now = game(gamePath) ?: return@withLock
+            val saved = store.get(gamePath)
+            val options = found.ifEmpty { saved?.options.orEmpty() }
+            val current = currentKeys(now, saved)
+            // An extra folder's own file stays in use over the mirror's, so writing there would change nothing shown.
+            val kept = store.pickedSlots(gamePath) + extraOwn(now, kinds)
+            for (kind in kinds) {
+                if (kind in kept) continue
+                for (o in options.filter { it.slot.fileSlot == kind }) {
+                    if (o.key == current[kind]) break
+                    val bytes = fullImage(gamePath, o) ?: continue
+                    if (withContext(NonCancellable) { writeOption(game(gamePath) ?: now, bytes, o) }) break
+                }
+            }
+        }
+        true
+    }
+
+    /**
+     * Deletes the game's file in [slot]'s file slot ([ScrapeEngine.deleteSlot]) and marks the slot
+     * [ArtOptionStore.CLEARED] (before the delete: a running fetch reads it), so no fetch fills it until a pick. An
+     * extra folder's game whose art in use is the folder's own file is left as it is.
+     */
+    override suspend fun deleteArt(gamePath: String, slot: ArtSlot): Boolean = withContext(work) {
+        val ref = game(gamePath) ?: return@withContext false
+        val file = slot.fileSlot
+        pickLock.withLock {
+            if (extraOwn(ref, setOf(file)).isNotEmpty()) return@withLock false
+            withContext(NonCancellable) {
+                val previous = store.get(gamePath)?.picks?.get(file)
+                store.setPick(gamePath, file, ArtOptionStore.CLEARED)
+                val art = try {
+                    engine.deleteSlot(ref, file)
+                } catch (t: Throwable) {
+                    store.setPick(gamePath, file, previous); throw t
+                }
+                if (art == null) { store.setPick(gamePath, file, previous); return@withContext false }
                 host.applyArt(gamePath, art)
                 flushArt()
                 true

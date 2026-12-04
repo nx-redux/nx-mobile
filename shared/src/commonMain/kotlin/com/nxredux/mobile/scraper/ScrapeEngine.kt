@@ -48,7 +48,7 @@ class ScrapeEngine(
     /** The image downloads' retry waits ([download]); a test's virtual clock. */
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     /** Tools → Artwork → Settings' optional art, read at each game (a change applies from the next one). */
-    private val extras: () -> ArtExtras = { ArtExtras() },
+    internal val extras: () -> ArtExtras = { ArtExtras() },
     /** Decodes the mix's inputs and encodes it ([MixCompositor]); null = no mix is made. */
     private val pixels: PixelCodec? = null,
     /** A mix that could not be made or saved (never a game's failure); no paths or URLs in the text. */
@@ -875,6 +875,41 @@ class ScrapeEngine(
         }
         withContext(NonCancellable) { onAndroidArt() }
         return ArtRefs()
+    }
+
+    /**
+     * Deletes [ref]'s art in the file [slot] (Change art's Delete): every `<base>.<png|jpg|jpeg>` there in the home tree
+     * (an extra's home mirror; never the extra folder itself), whoever placed it, and for the 2D box its legacy `box2d/`
+     * file too; the deleted paths leave the written-art log. An Android game's stored picture instead, the console then
+     * rebuilt. The art for the index ([indexArt]); null when a file could not be deleted.
+     */
+    suspend fun deleteSlot(ref: LibraryGameRef, slot: ArtSlot): ArtRefs? {
+        if (ref.android) {
+            val store = androidArt ?: return null
+            if (guard { store.delete(ref.fileName, slot) } != true) return null
+            diskGeneration++
+            withContext(NonCancellable) { onAndroidArt() }
+            return ArtRefs()
+        }
+        val target = ArtPaths.targetOrNull(ref) ?: return null
+        val folders = listOf(target.segments(slot)) + if (slot == ArtSlot.BOX_2D) listOf(target.mediaSegments + LEGACY_BOX2D_FOLDER) else emptyList()
+        return pickWrites.withLock {
+            val ls = Listings()
+            val before = artOnDisk(target, ls)
+            val gone = ArrayList<String>()
+            var failed = false
+            try {
+                for (segments in folders) {
+                    val dir = guard { ls.dir(segments) } ?: continue
+                    for (e in guard { filesIn(dir, target.base, ls) }.orEmpty()) {
+                        if (guard { source.delete(dir, e.name) } == true) { ls.deleted(dir, e.name); gone += (segments + e.name).joinToString("/") } else failed = true
+                    }
+                }
+            } finally {
+                if (gone.isNotEmpty()) withContext(NonCancellable) { diskGeneration++; guard { logged.remove(gone) } }
+            }
+            if (failed) null else indexArt(ref, before, artOnDisk(target, ls))
+        }
     }
 
     /** An option's image (not paced): as the fetch downloads it, a miss is null and no connection pauses ([JobPause]). */

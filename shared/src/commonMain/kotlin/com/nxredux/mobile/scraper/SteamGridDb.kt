@@ -198,7 +198,7 @@ class SteamGridDbSource(
     suspend fun games(name: String): List<GameChoice>? {
         val k = key()?.ifEmpty { null } ?: return null
         val body = try { get(Sgdb.search(TitleMatch.searchTerm(name)), k) } catch (_: SourceStop) { return null } catch (_: JobPause) { return null }
-        return Sgdb.parseGames(body).map { GameChoice(SourceId.SGDB, it.id.toString(), it.name, it.year) }
+        return Sgdb.parseGames(body).map { GameChoice(SourceId.SGDB, it.id.toString(), it.name, it.year, it.verified) }
     }
 
     /** Checks [candidate] with one paced search: 200 = OK, 401 / 403 = refused; the key is not stored here. */
