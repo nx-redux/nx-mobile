@@ -121,8 +121,11 @@ class ShaderBrowseTest {
         assertEquals("CRT Mini", ShaderBrowse.label("glsl/crt-mini-native.glsl"))
         assertEquals("my crt", ShaderBrowse.label("User/crt/my crt (native).slangp"))
         assertEquals(
-            listOf<ShaderBrowse.Entry>(Preset("crt.slangp", "User/crt-native.slangp"), Preset("crt.glslp", "User/crt.glslp"), Preset("lcd", "User/lcd_native.glslp")),
-            ShaderBrowse.entries(listOf("User/crt.glslp", "User/crt-native.slangp", "User/lcd_native.glslp"), "User"),
+            listOf<ShaderBrowse.Entry>(
+                Preset("crt-native.slangp", "User/crt-native.slangp"), Preset("crt.slangp", "User/crt.slangp"), Preset("lcd", "User/lcd_native.glslp"),
+                Preset("x.glslp", "User/x.glslp"), Preset("x.slangp", "User/x.slangp"),
+            ),
+            ShaderBrowse.entries(listOf("User/crt.slangp", "User/crt-native.slangp", "User/lcd_native.glslp", "User/x.glslp", "User/x.slangp"), "User"),
         )
     }
 

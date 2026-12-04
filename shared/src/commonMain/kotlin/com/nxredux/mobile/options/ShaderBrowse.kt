@@ -60,10 +60,11 @@ object ShaderBrowse {
                 val below = user.filter { it.startsWith(inside) }.map { it.removePrefix(inside) }
                 val folders = below.filter { '/' in it }.map { it.substringBefore('/') }.distinct().sortedBy { it.lowercase() }
                 val files = below.filter { '/' !in it }.sortedBy { it.lowercase() }
-                // Two files of one name in a folder (x.glslp beside x.slangp) keep their extensions to tell them apart.
+                // Two files shown under one name (x.glslp beside x.slangp, x.slangp beside x-native.slangp) keep their whole
+                // file names to tell them apart.
                 val shown = files.groupingBy { shown(it).lowercase() }.eachCount()
                 folders.map { Folder(it, "$USER/$inside$it") } +
-                    files.map { Preset(if (shown[shown(it).lowercase()] == 1) shown(it) else shown(it) + "." + it.substringAfterLast('.'), ShaderOptions.USER_PREFIX + inside + it) }
+                    files.map { Preset(if (shown[shown(it).lowercase()] == 1) shown(it) else it, ShaderOptions.USER_PREFIX + inside + it) }
             }
             else -> emptyList()
         }
