@@ -264,6 +264,18 @@ class ArtworkControllerTest {
         assertTrue("Roms/GB/.media/info/Tetris.json" in WrittenArtLog.decode(rig.host.files.getValue(ArtworkController.LOG_FILE)).entries)
     }
 
+    @Test fun reset_of_every_kind_keeps_an_info_file_it_cannot_read() = runTest {
+        val rig = Rig(this, listOf(tetris))
+        assertTrue(rig.controller.info!!.write(tetris, StoredGameInfo(ssId = "42", ssPicked = true)))
+        val path = "Home/Roms/GB/.media/info/Tetris.json"
+        rig.fs.unreadable += path   // it may hold a picked id: never deleted unseen
+        rig.controller.info!!.forgetCached()   // read from disk, not the write's cached copy
+        assertEquals(ResetResult(0), rig.controller.resetArt(null))
+        rig.fs.unreadable -= path
+        assertEquals(StoredGameInfo(ssId = "42", ssPicked = true), rig.controller.info!!.read(tetris))
+        assertTrue("Roms/GB/.media/info/Tetris.json" in WrittenArtLog.decode(rig.host.files.getValue(ArtworkController.LOG_FILE)).entries)
+    }
+
     @Test fun reset_of_android_keeps_only_its_picked_match_ids() = runTest {
         val a = Scrape.androidGame("com.a/.Main", "A")
         val b = Scrape.androidGame("com.b/.Main", "B")

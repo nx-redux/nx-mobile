@@ -837,11 +837,12 @@ class ArtworkController(
             // By console: exactly the art paths of its games (a folder shared with another console's games is not a scope).
             val scopePaths = scopeGames?.flatMapTo(HashSet(), ::artPaths)
             val info = engine.info
-            // The logged info files whose game holds a picked match: rewritten after the deletes, never deleted.
+            // The logged info files whose game holds a picked match, or may (unreadable): rewritten after the deletes
+            // (an unreadable one left as it is), never deleted.
             val keepInfo = if (files != null || info == null) emptyMap() else {
                 val logged = log.read { it.entries.toHashSet() }
                 (scopeGames ?: games).mapNotNull { g ->
-                    ArtPaths.targetOrNull(g)?.infoPath?.takeIf { it in logged && info.pickedMatch(g) != null }?.let { it to g }
+                    ArtPaths.targetOrNull(g)?.infoPath?.takeIf { it in logged && info.keptOnReset(g) }?.let { it to g }
                 }.toMap()
             }
             val (before, deleted) = log.edit { l ->

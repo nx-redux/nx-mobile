@@ -122,8 +122,12 @@ class GameInfoStore(
         }
     }
 
-    /** [ref]'s saved match with only its picked ids ([GameMatch.pickedOnly]); null when none is picked or there is no file. */
-    suspend fun pickedMatch(ref: LibraryGameRef): GameMatch? = read(ref)?.match?.pickedOnly()
+    /**
+     * Reset keeps [ref]'s info file: it holds a picked id ([GameMatch.pickedOnly]), or it is there but cannot be read, so
+     * it may hold one.
+     */
+    suspend fun keptOnReset(ref: LibraryGameRef): Boolean =
+        withContext(work) { tryOr({ true }) { load(ref)?.match?.pickedOnly() != null } }
 
     /**
      * Reset's rewrite of an info file holding a picked id: only the picked ids stay (facts and automatic ids go), so the
