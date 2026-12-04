@@ -4636,6 +4636,8 @@ class AppState(
         installedCache = apps
         if (kidsUi.withKidsApps(emptyList()) != appsTab) swapMainRows()   // Kids Mode's Apps tab: an allowed app installed or removed
         onLauncherChanged()
+        // Read again: a file manager or Device Sync may have changed the apps' art folder while the app was away.
+        tryQuietly { deps.androidArtStore?.load(fresh = true) }
         applyAndroidConsole()
         maybeAskAndroidGames()   // a game installed since the menu showed
     }
@@ -4647,11 +4649,12 @@ class AppState(
     }
 
     /**
-     * Rebuilds [androidConsole]; the main menu's rows follow when they were built with another, and so does an open
+     * Rebuilds [androidConsole] (the art store read first, when it was not yet); the main menu's rows follow when they were built with another, and so does an open
      * Android list showing another with no menu over it (an emptied one leaves as B would). Compared with what each
      * shows, not the field's last value, so a refresh cancelled halfway is completed by the next.
      */
     private suspend fun applyAndroidConsole() {
+        tryQuietly { deps.androidArtStore?.load() }
         val next = buildAndroidConsole()
         // Only a changed console replaces the field: an equal rebuild (every return to the app) keeps the Games tab's list.
         if (next != androidConsole) androidConsole = next
