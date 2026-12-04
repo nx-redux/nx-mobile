@@ -889,6 +889,23 @@ class ArtworkControllerTest {
         assertNotNull(rig.art.files[a.fileName])
     }
 
+    @Test fun an_android_apps_hand_placed_pictures_are_never_reset_or_sized() = runTest {
+        val a = Scrape.androidGame("com.a/.Main", "A")
+        val rig = Rig(this, listOf(a))
+        for (slot in AndroidArtStore.STORED - ArtSlot.SCREENSHOT) {
+            rig.art.others[a.fileName to slot] = byteArrayOf(1, 2)
+            rig.art.handPlaced += a.fileName to slot
+        }
+        rig.art.files[a.fileName] = byteArrayOf(9)   // the app's
+        val sizes = rig.controller.resetSizes()
+        assertEquals(1L, sizes.all)
+        assertEquals(0L, sizes.of(ArtSlot.SQUARE))
+        assertEquals(ResetResult(0), rig.controller.resetArt(setOf(ANDROID_CONSOLE_TAG), setOf(ArtSlot.SQUARE, ArtSlot.WHEEL)))
+        assertEquals(ResetResult(1), rig.controller.resetArt(null))
+        assertNull(rig.art.files[a.fileName])
+        for (slot in AndroidArtStore.STORED - ArtSlot.SCREENSHOT) assertNotNull(rig.art.others[a.fileName to slot], slot.name)
+    }
+
     @Test fun an_android_apps_saved_heroes_are_no_longer_offered() = runTest {
         val app = Scrape.androidGame("com.a/.Main", "A")
         val rig = Rig(this, listOf(app))

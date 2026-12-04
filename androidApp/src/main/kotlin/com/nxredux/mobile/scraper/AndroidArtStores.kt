@@ -2,6 +2,7 @@ package com.nxredux.mobile.scraper
 
 import android.content.Context
 import com.nxredux.mobile.storage.AndroidHomeLocator
+import com.nxredux.mobile.storage.AndroidPrivateFiles
 import com.nxredux.mobile.storage.AndroidRomsSources
 import kotlinx.coroutines.Dispatchers
 
@@ -16,7 +17,7 @@ object AndroidArtStores {
         instance ?: context.applicationContext.let { app ->
             // The home is read at each load, so a new home folder (or the media fallback) is honoured.
             val homes = AndroidHomeLocator(app)
-            HomeAndroidArt(AndroidRomsSources.of(app), homes::current, AndroidArtFiles(app), Dispatchers.IO)
+            HomeAndroidArt(AndroidRomsSources.of(app), homes::current, AndroidArtFiles(app), AndroidPrivateFiles(app), Dispatchers.IO)
         }.also { instance = it }
     }
 }

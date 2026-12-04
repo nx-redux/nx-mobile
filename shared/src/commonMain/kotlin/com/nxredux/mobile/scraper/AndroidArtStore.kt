@@ -52,7 +52,16 @@ interface AndroidArtStore {
     /** The bytes [appId]'s stored picture in [slot] takes; 0 when none is stored. */
     suspend fun size(appId: String, slot: ArtSlot): Long = 0L
 
-    /** Deletes every stored picture and hero mark (Tools -> Artwork -> Reset of Android or All); how many pictures went. */
+    /**
+     * [appId]'s stored picture in [slot] is one the app wrote (fetched, picked, made or moved in), not one the user put
+     * there by hand: only those are Reset, sized for Reset and optimized. False when none is stored.
+     */
+    suspend fun appWritten(appId: String, slot: ArtSlot): Boolean = art(appId, slot) != null
+
+    /**
+     * Deletes every stored picture the app wrote ([appWritten]) and their hero marks (Tools -> Artwork -> Reset of
+     * Android or All); how many pictures went. One the user put there by hand is kept.
+     */
     suspend fun deleteAll(): Int
 
     /** [appId]'s info file ([GameInfoStore]); null when absent. Throws when it is there but cannot be read. */

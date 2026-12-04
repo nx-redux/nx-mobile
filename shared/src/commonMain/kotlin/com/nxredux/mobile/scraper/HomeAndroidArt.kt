@@ -6,6 +6,7 @@ import com.nxredux.mobile.library.ensurePath
 import com.nxredux.mobile.library.findDir
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.FileRefs
+import com.nxredux.mobile.storage.PrivateFiles
 import com.nxredux.mobile.tryOr
 import com.nxredux.mobile.tryOrNull
 import com.nxredux.mobile.tryQuietly
@@ -29,6 +30,10 @@ const val ANDROID_ART_FOLDER = "Android ($ANDROID_CONSOLE_TAG)"
  * Without a home ([home] null) the pictures stay in [privateStore], the app-private store. When there is one, what
  * [privateStore] holds is moved in at the first [load] ([migrate]); a file that cannot be moved stays there for the next.
  *
+ * Reset deletes only what the app wrote, as for ROM art: each path this store writes (moved-in files too) is kept in
+ * its own written-art log ([LOG_FILE] in [logFiles]), and [appWritten] answers from it. A picture the user put in the
+ * folder by hand is shown but never Reset, sized for Reset or optimized; Change art's Delete still takes it.
+ *
  * What is stored is read once per home ([load]) and kept up to date by this store's own writes, so the console build's
  * per-game [art] lookups never touch storage. One instance per process, so every caller sees the same.
  */
@@ -36,11 +41,15 @@ class HomeAndroidArt(
     private val source: RomsSource,
     private val home: () -> ContentRef?,
     private val privateStore: PrivateAndroidArt,
+    /** App-private files holding the written-art log ([LOG_FILE]); null = kept in memory only. */
+    private val logFiles: PrivateFiles? = null,
     /** Where the storage calls run (Android: off the main thread). */
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : AndroidArtStore {
     companion object {
         val MEDIA = listOf("Roms", ANDROID_ART_FOLDER, ".media")
+        /** The home-relative paths this store wrote, one per line. */
+        const val LOG_FILE = "android_art_written.txt"
         private const val HERO_EXT = "hero"
         private const val INFO_EXT = "json"
         /** The extensions read, in the scanner's order (any case): a ROM's art folder is read the same way. */
@@ -68,6 +77,27 @@ class HomeAndroidArt(
 
     @Volatile private var loaded: Loaded? = null
     private val lock = Mutex()
+
+    /** The written-art log, read at first need (the caller holds [lock]). */
+    private var written: MutableSet<String>? = null
+    /** The log could not be read: never saved over, as it may hold more than this process knows. */
+    private var logUnread = false
+
+    private suspend fun log(): MutableSet<String> = written ?: run {
+        val text = tryOr({ logUnread = true; null }) { logFiles?.read(LOG_FILE) }
+        text.orEmpty().lineSequence().map { it.trim() }.filterTo(LinkedHashSet()) { it.isNotEmpty() }
+    }.also { written = it }
+
+    private suspend fun logged(path: String): Boolean = path in log()
+
+    /** Adds and removes paths, saving the log when it changed (the caller holds [lock]). */
+    private suspend fun logEdit(add: Collection<String> = emptyList(), remove: Collection<String> = emptyList()) {
+        val l = log()
+        val changed = l.addAll(add) or l.removeAll(remove.toSet())
+        if (changed && !logUnread) tryQuietly { logFiles?.write(LOG_FILE, l.joinToString("") { "$it\n" }) }
+    }
+
+    private fun pathOf(folder: String, name: String): String = (MEDIA + folder + name).joinToString("/")
 
     /** [appId]'s package (the id before `/`), or null for one that is not a package name: nothing else is ever named. */
     private fun pkg(appId: String): String? = appId.substringBefore('/').takeIf { PACKAGE.matches(it) }
@@ -174,14 +204,19 @@ class HomeAndroidArt(
         val name = "$p.${extOf(bytes)}"
         val key = Key(p, slot)
         val old = loaded?.files?.get(key)
+        val path = pathOf(slot.folder, name)
+        // Logged before the write, as ROM art is: a write cut short is still the app's to Reset.
+        val wasLogged = logged(path)
+        logEdit(add = listOf(path))
         if (!source.writeBytes(dir, name, bytes)) {
+            if (!wasLogged && source.child(dir, name) == null) logEdit(remove = listOf(path))
             // The write may have taken the old file with it.
             if (old != null && source.child(dir, old.name) == null) update { f, _ -> f.remove(key) }
             return null
         }
         val entry = source.child(dir, name) ?: return null
         val others = (EXTS.map { "$p.$it" } + listOfNotNull(old?.name)).filter { it != name }.toSet()
-        for (n in others) if (source.child(dir, n) != null) source.delete(dir, n)
+        for (n in others) if (source.child(dir, n) != null && source.delete(dir, n)) logEdit(remove = listOf(pathOf(slot.folder, n)))
         var marked = loaded?.heroes?.contains(p) == true
         if (slot == ArtSlot.SCREENSHOT) {
             val mark = "$p.$HERO_EXT"
@@ -214,7 +249,10 @@ class HomeAndroidArt(
             if (dir != null) {
                 val key = Key(p, slot)
                 val names = (EXTS.map { "$p.$it" } + listOfNotNull(loaded?.files?.get(key)?.name)).toSet()
-                for (n in names) if (source.child(dir, n) != null && !source.delete(dir, n)) return@withLock false
+                for (n in names) {
+                    if (source.child(dir, n) != null && !source.delete(dir, n)) return@withLock false
+                    logEdit(remove = listOf(pathOf(slot.folder, n)))
+                }
                 update { f, _ -> f.remove(key) }
                 if (slot == ArtSlot.SCREENSHOT) {
                     val mark = "$p.$HERO_EXT"
@@ -227,25 +265,40 @@ class HomeAndroidArt(
     }
 
     /**
-     * Deletes every file in the kind folders (hero marks and interrupted writes too) and what [privateStore] still holds;
-     * counts the pictures. The info files stay: Reset deletes those per game ([deleteInfo]), keeping picked ids.
+     * Deletes every picture this store wrote ([LOG_FILE]) and the hero mark of each screenshot among them, and what
+     * [privateStore] still holds; counts the pictures. A picture the user put there by hand stays. The info files stay:
+     * Reset deletes those per game ([deleteInfo]), keeping picked ids.
      */
     override suspend fun deleteAll(): Int = withContext(work) {
         lock.withLock {
             val h = current().home ?: return@withLock privateStore.deleteAll()
+            val folders = AndroidArtStore.STORED.associateBy { it.folder }
+            val prefix = MEDIA.joinToString("/") + "/"
             var count = 0
-            val media = source.findDir(h, MEDIA)
-            if (media != null) for (slot in AndroidArtStore.STORED) {
-                val dir = source.child(media, slot.folder)?.takeIf { it.isDirectory } ?: continue
-                for (e in tryOr({ emptyList() }) { source.listChildren(dir.ref) }) {
-                    if (e.isDirectory) continue
-                    val gone = tryOr({ false }) { source.delete(dir.ref, e.name) }
-                    if (gone && e.name.substringAfterLast('.').lowercase() in EXTS) count++
-                }
+            val gone = ArrayList<String>()
+            for (path in log().toList()) {
+                val (folder, name) = path.removePrefix(prefix).split('/').takeIf { path.startsWith(prefix) && it.size == 2 } ?: continue
+                val slot = folders[folder] ?: continue
+                val dir = source.findDir(h, MEDIA + folder)
+                if (dir == null || source.child(dir, name) == null) { gone += path; continue }
+                if (!tryOr({ false }) { source.delete(dir, name) }) continue   // stays logged: a later Reset tries again
+                gone += path
+                count++
+                if (slot == ArtSlot.SCREENSHOT) tryQuietly { source.delete(dir, "${name.substringBeforeLast('.')}.$HERO_EXT") }
             }
+            logEdit(remove = gone)
             loaded = list(h)
-            prune(h, AndroidArtStore.STORED.map { it.folder })
+            prune(h, folders.keys)
             count + tryOr({ 0 }) { privateStore.deleteAll() }
+        }
+    }
+
+    override suspend fun appWritten(appId: String, slot: ArtSlot): Boolean = withContext(work) {
+        lock.withLock {
+            val l = current()
+            if (l.home == null) return@withLock privateStore.appWritten(appId, slot)
+            val e = pkg(appId)?.let { l.files[Key(it, slot)] } ?: return@withLock false
+            logged(pathOf(slot.folder, e.name))
         }
     }
 
@@ -267,17 +320,22 @@ class HomeAndroidArt(
 
     private suspend fun writeHomeInfo(h: ContentRef, p: String, text: String): Boolean {
         val dir = source.ensurePath(h, MEDIA + INFO_FOLDER) ?: return false
+        logEdit(add = listOf(pathOf(INFO_FOLDER, "$p.$INFO_EXT")))
         return source.writeText(dir, "$p.$INFO_EXT", text)
     }
 
-    /** Deletes [appId]'s info file, and one [privateStore] still holds. */
+    /** Deletes [appId]'s info file when this store wrote it (a hand-placed one stays: false), and one [privateStore] still holds. */
     override suspend fun deleteInfo(appId: String): Boolean = withContext(work) {
         lock.withLock {
             val h = current().home ?: return@withLock privateStore.deleteInfo(appId)
             val p = pkg(appId) ?: return@withLock false
             val dir = source.findDir(h, MEDIA + INFO_FOLDER)
             val name = "$p.$INFO_EXT"
-            if (dir != null && source.child(dir, name) != null && !source.delete(dir, name)) return@withLock false
+            val path = pathOf(INFO_FOLDER, name)
+            if (dir != null && source.child(dir, name) != null) {
+                if (!logged(path) || !source.delete(dir, name)) return@withLock false
+            }
+            logEdit(remove = listOf(path))
             prune(h, listOf(INFO_FOLDER))
             tryOr({ true }) { privateStore.deleteInfo(appId) }
         }

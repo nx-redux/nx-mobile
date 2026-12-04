@@ -205,11 +205,14 @@ class ArtOptimizeTest {
         rig.art.others["com.a" to ArtSlot.PORTRAIT] = WebpFitter.WEBP   // already WebP
         rig.art.others["com.a" to ArtSlot.WHEEL] = bigPng(2)               // not a WebP kind
         rig.art.files["com.a"] = bigPng(3)
+        rig.art.others["com.a" to ArtSlot.LANDSCAPE] = bigPng(4)
+        rig.art.handPlaced += "com.a" to ArtSlot.LANDSCAPE                 // the user's: never optimized
         assertEquals(OptimizePlan(1, 40), rig.controller.optimizePlan())
         assertEquals(1, rig.controller.optimizeArt().converted)
         assertContentEquals(WebpFitter.WEBP, rig.art.others["com.a" to ArtSlot.SQUARE])
         assertContentEquals(bigPng(2), rig.art.others["com.a" to ArtSlot.WHEEL])
         assertContentEquals(bigPng(3), rig.art.files["com.a"])
+        assertContentEquals(bigPng(4), rig.art.others["com.a" to ArtSlot.LANDSCAPE])
         assertEquals(1, rig.androidRefreshed)   // the console shows the new pictures
         assertEquals(OptimizePlan(0, 0), rig.controller.optimizePlan())
     }

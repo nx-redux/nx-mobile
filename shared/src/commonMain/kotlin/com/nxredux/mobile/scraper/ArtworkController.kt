@@ -961,7 +961,7 @@ class ArtworkController(
 
     /**
      * What [resetArt] of every console would delete, per kind and in all ([ResetSizes]): the logged files still on disk
-     * (the home tree and the extras' mirrors), and the library's Android games' stored pictures.
+     * (the home tree and the extras' mirrors), and the library's Android games' pictures the app wrote.
      */
     suspend fun resetSizes(): ResetSizes = withContext(work) {
         val sizes = engine.fileSizes(log.read { it.entries.toList() })
@@ -981,7 +981,7 @@ class ArtworkController(
     /**
      * The images Optimize images converts: the app's logged files (the home tree and the extras' mirrors, never a
      * hand-placed file or an extra folder's own) of the kinds now written as WebP ([OPTIMIZE_KINDS]) that are not WebP
-     * yet and are still on disk, then the library's Android games' stored pictures of those kinds that are not WebP.
+     * yet and are still on disk, then the library's Android games' pictures the app wrote of those kinds that are not WebP.
      */
     private suspend fun optimizeItems(): List<OptimizeItem> {
         val logged = log.read { l ->

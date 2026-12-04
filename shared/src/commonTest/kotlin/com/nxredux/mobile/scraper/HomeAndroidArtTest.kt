@@ -2,6 +2,7 @@ package com.nxredux.mobile.scraper
 
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.storage.MemoryPrivateFiles
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -60,9 +61,17 @@ class HomeAndroidArtTest {
         val fs: FakeRomsSource = FakeRomsSource(dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to listOf("Game Boy (GB)"), "Home/Roms/Game Boy (GB)" to emptyList())),
         var homeRef: ContentRef? = ContentRef("Home"),
         val private: FakePrivate = FakePrivate(),
+        val logFiles: MemoryPrivateFiles = MemoryPrivateFiles(),
     ) {
-        val store = HomeAndroidArt(fs, { homeRef }, private)
+        val store = HomeAndroidArt(fs, { homeRef }, private, logFiles)
     }
+
+    /** A home whose Android folder holds [handPlaced] in every kind folder, put there by the user. */
+    private fun handPlacedHome(handPlaced: String = "com.h") = FakeRomsSource(
+        dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to listOf("Android (ANDROID)"), "Home/Roms/Android (ANDROID)" to listOf(".media"),
+            media to AndroidArtStore.STORED.map { it.folder }) + AndroidArtStore.STORED.associate { "$media/${it.folder}" to listOf("$handPlaced.png") },
+        bytes = AndroidArtStore.STORED.associate { "$media/${it.folder}/$handPlaced.png" to png },
+    )
 
     @Test fun picturesGoToTheKindFoldersByPackageWithTheirRealExtension() = runTest {
         val rig = Rig()
@@ -121,7 +130,7 @@ class HomeAndroidArtTest {
         rig.store.write(app, ArtSlot.SCREENSHOT, png, hero = true)
         assertTrue(rig.store.heroShot(app))
         assertTrue("com.example.game.hero" in rig.fs.childNames("$media/screenshot")!!)
-        val fresh = HomeAndroidArt(rig.fs, { ContentRef("Home") }, FakePrivate()).apply { load() }
+        val fresh = HomeAndroidArt(rig.fs, { ContentRef("Home") }, FakePrivate(), rig.logFiles).apply { load() }
         assertTrue(fresh.heroShot(app))   // read back from the folder
         rig.store.write(app, ArtSlot.SCREENSHOT, png2)
         assertFalse(rig.store.heroShot(app))
@@ -299,5 +308,60 @@ class HomeAndroidArtTest {
         assertEquals(0, rig.fs.listings)
         rig.store.load(fresh = true)
         assertTrue(rig.fs.listings > 0)
+    }
+
+    @Test fun resetDeletesOnlyThePicturesTheAppWrote() = runTest {
+        val rig = Rig(handPlacedHome())
+        rig.store.load()
+        for (slot in AndroidArtStore.STORED) {
+            assertNotNull(rig.store.art("com.h", slot))
+            assertFalse(rig.store.appWritten("com.h", slot))
+            assertNotNull(rig.store.write("com.a/.Main", slot, png))
+            assertTrue(rig.store.appWritten("com.a/.Main", slot))
+        }
+        assertEquals(AndroidArtStore.STORED.size, rig.store.deleteAll())
+        for (slot in AndroidArtStore.STORED) {
+            assertEquals(listOf("com.h.png"), rig.fs.childNames("$media/${slot.folder}"), slot.name)
+            assertNotNull(rig.store.art("com.h", slot))
+            assertNull(rig.store.art("com.a", slot))
+        }
+    }
+
+    @Test fun theWrittenLogOutlivesTheProcessAndFollowsDeletes() = runTest {
+        val rig = Rig()
+        rig.store.write(app, ArtSlot.SQUARE, png)
+        rig.store.write(app, ArtSlot.WHEEL, png)
+        rig.store.write(app, ArtSlot.SQUARE, webp)   // the .png it replaced leaves the log
+        val again = HomeAndroidArt(rig.fs, { ContentRef("Home") }, FakePrivate(), rig.logFiles).apply { load() }
+        assertTrue(again.appWritten(app, ArtSlot.SQUARE))
+        assertTrue(again.appWritten(app, ArtSlot.WHEEL))
+        assertTrue(again.delete(app, ArtSlot.WHEEL))
+        assertEquals(1, again.deleteAll())
+        assertTrue(rig.logFiles.files[HomeAndroidArt.LOG_FILE].orEmpty().isBlank())
+    }
+
+    @Test fun aHandPlacedPictureIsReplacedByAWriteAndThenTheApps() = runTest {
+        val rig = Rig(handPlacedHome())
+        rig.store.load()
+        rig.store.write("com.h", ArtSlot.SQUARE, webp)   // Change art's pick over the user's picture
+        assertTrue(rig.store.appWritten("com.h", ArtSlot.SQUARE))
+        assertEquals(1, rig.store.deleteAll())
+        assertNull(rig.fs.childNames("$media/square"))
+    }
+
+    @Test fun movedInFilesCountAsTheApps() = runTest {
+        val rig = Rig()
+        rig.private.pics["com.a" to ArtSlot.WHEEL] = png
+        rig.private.pics["com.a" to ArtSlot.SCREENSHOT] = png; rig.private.heroes += "com.a"
+        rig.store.load()
+        assertTrue(rig.store.appWritten("com.a", ArtSlot.WHEEL))
+        assertEquals(2, rig.store.deleteAll())
+        assertNull(rig.fs.childNames("Home/Roms/Android (ANDROID)"))   // the hero mark went with its screenshot
+    }
+
+    @Test fun withoutAHomeEveryStoredPictureIsTheApps() = runTest {
+        val rig = Rig(homeRef = null)
+        rig.store.write(app, ArtSlot.WHEEL, png)
+        assertTrue(rig.store.appWritten(app, ArtSlot.WHEEL))
     }
 }

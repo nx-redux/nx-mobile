@@ -431,8 +431,13 @@ class ScrapeEngine(
         return out
     }
 
-    /** The bytes the Android games console's stored picture of [appId] in [slot] takes (0: none, or no store). */
-    suspend fun androidArtSize(appId: String, slot: ArtSlot): Long = androidArt?.let { s -> guard { s.size(appId, slot) } } ?: 0L
+    /**
+     * The bytes the Android games console's picture of [appId] in [slot] takes when the app wrote it
+     * ([AndroidArtStore.appWritten]); 0 for none, one the user put there by hand, or no store.
+     */
+    suspend fun androidArtSize(appId: String, slot: ArtSlot): Long = androidArt?.let { s ->
+        guard { if (s.appWritten(appId, slot)) s.size(appId, slot) else 0L }
+    } ?: 0L
 
     /** What [optimizeFile] or [optimizeAndroid] did with one image; [saved] bytes when [CONVERTED]. */
     enum class Optimized { CONVERTED, KEPT, SKIPPED }
@@ -482,15 +487,19 @@ class ScrapeEngine(
         return OptimizedImage(Optimized.CONVERTED, (old.size - fitted.bytes.size).toLong())
     }
 
-    /** The type of the Android games console's stored picture of [appId] in [slot]; null when none is stored. */
+    /**
+     * The type of the Android games console's picture of [appId] in [slot] when the app wrote it
+     * ([AndroidArtStore.appWritten]); null for none or one the user put there by hand.
+     */
     suspend fun androidArtType(appId: String, slot: ArtSlot): ImageType? =
-        androidArt?.let { s -> guard { s.read(appId, slot) } }?.takeIf { it.isNotEmpty() }?.let(::imageTypeOf)
+        androidArt?.let { s -> guard { if (s.appWritten(appId, slot)) s.read(appId, slot) else null } }?.takeIf { it.isNotEmpty() }?.let(::imageTypeOf)
 
-    /** As [optimizeFile] for the Android games console's stored picture of [appId] in [slot]; a WebP one is KEPT. */
+    /** As [optimizeFile] for the Android games console's picture of [appId] in [slot]; a WebP one, or the user's own, is KEPT. */
     suspend fun optimizeAndroid(appId: String, slot: ArtSlot): OptimizedImage {
         val skipped = OptimizedImage(Optimized.SKIPPED)
         val store = androidArt ?: return skipped
         return pickWrites.withLock {
+            if (guard { store.appWritten(appId, slot) } != true) return@withLock OptimizedImage(Optimized.KEPT)
             val old = guard { store.read(appId, slot) }?.takeIf { it.isNotEmpty() } ?: return@withLock skipped
             if (imageTypeOf(old) == ImageType.WEBP) return@withLock OptimizedImage(Optimized.KEPT)
             val fitted = lenient { fitter.fit(old, ArtCaps.of(slot)) } ?: return@withLock skipped
@@ -560,15 +569,16 @@ class ScrapeEngine(
     }
 
     /**
-     * Deletes the Android games console's stored pictures (and hero marks): every one ([slots] null), else [appIds]'
-     * pictures in [slots]' file slots; then rebuilds the console when any went. How many.
+     * Deletes the Android games console's pictures the app wrote ([AndroidArtStore.appWritten]; and their hero marks):
+     * every one ([slots] null), else [appIds]' pictures in [slots]' file slots; then rebuilds the console when any went.
+     * How many. One the user put there by hand is kept.
      */
     suspend fun deleteAndroidArt(slots: Set<ArtSlot>? = null, appIds: Collection<String> = emptyList()): Int {
         val store = androidArt ?: return 0
         guard { store.load() }
         val deleted = if (slots == null) guard { store.deleteAll() } ?: 0 else {
             val files = slots.mapTo(HashSet()) { it.fileSlot }.intersect(AndroidArtStore.STORED)
-            appIds.sumOf { id -> files.count { slot -> store.art(id, slot) != null && guard { store.delete(id, slot) } == true } }
+            appIds.sumOf { id -> files.count { slot -> guard { store.appWritten(id, slot) } == true && guard { store.delete(id, slot) } == true } }
         }
         if (deleted > 0) { diskGeneration++; onAndroidArt() }
         return deleted

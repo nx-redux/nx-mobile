@@ -191,7 +191,16 @@ class FakeArtStore(var fail: Boolean = false) : AndroidArtStore {
         return true
     }
     override suspend fun size(appId: String, slot: ArtSlot): Long = read(appId, slot)?.size?.toLong() ?: 0L
-    override suspend fun deleteAll(): Int = (files.size + others.size).also { files.clear(); others.clear(); heroes.clear() }
+    /** The pictures the user put there by hand ([appWritten] false): a store's Reset keeps them. */
+    val handPlaced = mutableSetOf<Pair<String, ArtSlot>>()
+    override suspend fun appWritten(appId: String, slot: ArtSlot): Boolean = has(appId, slot) && (appId to slot) !in handPlaced
+    override suspend fun deleteAll(): Int {
+        val shot = files.keys.filter { (it to ArtSlot.SCREENSHOT) !in handPlaced }
+        val rest = others.keys.filter { it !in handPlaced }
+        shot.forEach { files.remove(it); heroes -= it }
+        rest.forEach { others.remove(it) }
+        return shot.size + rest.size
+    }
     /** The info files by package. */
     val infos = mutableMapOf<String, String>()
     override suspend fun readInfo(appId: String): String? = infos[appId.substringBefore('/')]
