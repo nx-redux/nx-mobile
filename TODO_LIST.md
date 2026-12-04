@@ -1,5 +1,14 @@
 # TODO list
 
+## Shader Input (native tag, Auto / Native / Full): device checks owed
+
+- [ ] Nova, a DS and a PSP game (back up states first): CRT Geom on Auto draws 3D at 1x and the shader gets the native
+      picture; Fast Sharpen on Auto keeps Auto's upscale and the full picture (logcat `NXGL 5s:` frame size).
+- [ ] Shader Input Native on Fast Sharpen → 1x; Full on CRT Geom → the upscale.
+- [ ] Switching CRT Geom ↔ Fast Sharpen mid-game re-picks the resolution without leaving the game.
+- [ ] A game saved with a shader before the rename (e.g. CRT Geom) still loads it, and Save writes the `-native` path.
+- [ ] A player's own shader: untagged gets the full picture, `name (native).slangp` the native one, listed as "name".
+
 ## Mic button per game (feat/mic-button-setting): checks and follow-ups owed
 
 DS and 3DS games have a Mic button row in Game Settings → Audio (per game, default Hide; the old app-wide switch is the default for a player who had it on); the Mic tile and the Toggle mic binding follow it.
