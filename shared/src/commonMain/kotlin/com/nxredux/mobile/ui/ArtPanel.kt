@@ -21,6 +21,7 @@ import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.ui.nx.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -166,11 +167,11 @@ internal fun artTileLabel(o: ArtOption): String {
 
 /**
  * The game menu's Fetch art and Change art panel: [open] reads the game's kinds ([ArtOptionsPort.kindsOn]) as tabs,
- * matches the game quietly on SteamGridDB, then fetches first (Fetch art) or reads the saved options (Change art); the
- * previews load [PREVIEWS] at once (a dead link's tile leaves the panel). While a fetch or search runs, each source's
- * options join the tabs as it answers, [STILL_LOOKING] showing until the saved list replaces them. When the quiet match
- * finds nothing, the panel opens on "Which game is this?" ([GamePick]); when SteamGridDB can't be asked, on the tabs as
- * stored with [NO_CONNECTION].
+ * then fetches first (Fetch art) or matches the game quietly on SteamGridDB and reads the saved options (Change art);
+ * the previews load [PREVIEWS] at once (a dead link's tile leaves the panel). While a fetch or search runs, each
+ * source's options join the tabs as it answers, [STILL_LOOKING] showing until the saved list replaces them. When Change
+ * art's quiet match finds nothing, the panel opens on "Which game is this?" ([GamePick]); when SteamGridDB can't be
+ * asked, on the tabs as stored with [NO_CONNECTION].
  *
  * In the tabs: L1 / R1 switch tabs, A (or a tap) uses a choice ([onPicked] with the game's path after one went through),
  * X searches every source again, Y opens "Which game is this?", MENU asks to delete the art in use, B closes. In the
@@ -227,8 +228,8 @@ class ArtPanelController(
             val kinds = tryOrAny({ emptyList() }) { port.kindsOn(path) }
             _panel.update { it?.takeIf { p -> p.gamePath == path }?.copy(tabs = kinds.map { k -> ArtTab(k, artTabTitle(k), inUseOf(entry.game, k), emptyList()) }) ?: it }
             sources = tryOrAny({ emptyList() }) { port.gameSources(path) }
-            val match = if (port.sgdbOn) tryOrAny({ QuietMatch.OFFLINE }) { port.quietMatch(path) } else QuietMatch.NOT_NEEDED
-            if (match == QuietMatch.OFFLINE) return@launch list(path, fetchFirst = false, searchAgain = false, autoSearch = false, offline = true)
+            val match = if (!fetchFirst && port.sgdbOn) tryOrAny({ QuietMatch.OFFLINE }) { port.quietMatch(path) } else QuietMatch.NOT_NEEDED
+            if (match == QuietMatch.OFFLINE) return@launch list(path, fetchFirst, searchAgain = false, autoSearch = false, offline = true)
             if (match == QuietMatch.NOT_FOUND) _panel.value?.takeIf { it.gamePath == path }?.let { openGamePick(it, SourceId.SGDB) }
             list(path, fetchFirst, searchAgain = false, autoSearch = !fetchFirst)
         }
@@ -355,10 +356,11 @@ class ArtPanelController(
             phase = ArtPanelPhase.LOADING, gamePick = null, tabs = p.tabs.map { it.copy(tiles = emptyList()) }, focus = 0,
             message = null, searching = false,
         )
+        // Its own job: a close stops the tabs' reload, never the refill half-way.
+        val saving = scope.async { tryOrAny({ false }) { port.pickGame(path, choice) }.also { if (it) onPicked(path) } }
         load = scope.launch {
-            val ok = tryOrAny({ false }) { port.pickGame(path, choice) }
+            val ok = saving.await()
             if (ok) {
-                onPicked(path)
                 resolve(path)?.game?.let { g -> _panel.update { now -> now?.takeIf { it.gamePath == path }?.let { withInUse(it, g) } ?: now } }
             }
             list(path, fetchFirst = false, searchAgain = false, autoSearch = false, failed = if (ok) null else "Couldn't use that game")

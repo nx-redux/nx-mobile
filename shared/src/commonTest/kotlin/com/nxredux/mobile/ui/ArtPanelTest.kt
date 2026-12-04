@@ -101,7 +101,8 @@ class ArtPanelTest {
             calls += "choices $source" + (name?.let { " $it" } ?: "")
             return GameChoicesResult(choices[source].orEmpty(), currentId)
         }
-        override suspend fun pickGame(gamePath: String, choice: GameChoice): Boolean { calls += "pickGame"; pickedGame = choice; return true }
+        var pickGameGate: CompletableDeferred<Unit>? = null
+        override suspend fun pickGame(gamePath: String, choice: GameChoice): Boolean { calls += "pickGame"; pickGameGate?.await(); pickedGame = choice; return true }
         override suspend fun deleteArt(gamePath: String, slot: ArtSlot): Boolean { deleted = slot; return deleteOk }
         override suspend fun kindsOn(gamePath: String) = kinds
     }
@@ -351,13 +352,42 @@ class ArtPanelTest {
     @Test fun offline_opens_on_the_tabs_with_a_message() = runTest {
         val port = FakePort(mixed).apply { sgdb = true; match = QuietMatch.OFFLINE; sources = listOf(SourceId.SGDB) }
         val c = ArtPanelController(this, port, Settings(), onPicked = {})
-        c.open(game, fetchFirst = true)
+        c.open(game, fetchFirst = false)
         advanceUntilIdle()
         val p = assertNotNull(c.panel.value)
         assertNull(p.gamePick)
         assertEquals("No connection", p.message)
         assertEquals(listOf("quietMatch", "options searchAgain=false autoSearch=false"), port.calls)   // as stored: no fetch, no search
         assertEquals(4, p.tiles.size)
+    }
+
+    @Test fun fetch_art_fetches_without_a_quiet_match() = runTest {
+        val port = FakePort(mixed).apply { sgdb = true; match = QuietMatch.NOT_FOUND; sources = listOf(SourceId.SGDB, SourceId.SS) }
+        val c = ArtPanelController(this, port, Settings(), onPicked = {})
+        c.open(game, fetchFirst = true)
+        advanceUntilIdle()
+        assertTrue("quietMatch" !in port.calls)
+        assertEquals(listOf("fetch wide=true", "options searchAgain=false autoSearch=false"), port.calls)
+        assertNull(c.panel.value!!.gamePick)
+    }
+
+    @Test fun a_game_pick_finishes_after_a_close() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val port = FakePort(mixed).apply { sources = listOf(SourceId.SGDB); choices = mapOf(SourceId.SGDB to this@ArtPanelTest.choices); pickGameGate = gate }
+        val picked = mutableListOf<String>()
+        val c = ArtPanelController(this, port, Settings(), onPicked = { picked += it })
+        c.open(game, fetchFirst = false)
+        advanceUntilIdle()
+        c.onButton(NxButton.Y)
+        advanceUntilIdle()
+        c.onButton(NxButton.A)
+        runCurrent()
+        c.close()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(choices[0], port.pickedGame)
+        assertEquals(listOf(game.game.path), picked)
+        assertNull(c.panel.value)
     }
 
     @Test fun no_key_never_opens_the_game_list_first() = runTest {
