@@ -15,6 +15,12 @@ object ShaderOptions {
     const val GRID_PRESET = "nx/grid.glslp"
     /** A preset from the home's own `Shaders/` folder, not the bundled set: "User/" and its path there. */
     const val USER_PREFIX = "User/"
+    /** Which picture the shader is fed: Auto goes by the preset's file name ([isNativeTagged]). */
+    const val INPUT = "nx_shader_input"
+    const val INPUT_AUTO = "Auto"
+    const val INPUT_NATIVE = "Native"
+    const val INPUT_FULL = "Full"
+    val INPUT_VALUES = listOf(INPUT_AUTO, INPUT_NATIVE, INPUT_FULL)
     /** Keys read once for migration and dropped on the next Save. */
     val MIGRATED_KEYS: Set<String> = setOf(FrontendOptions.EFFECT)
     private const val MAX_STEPS = 1024
@@ -25,10 +31,32 @@ object ShaderOptions {
     const val RESET_LABEL = "Reset Parameters"
     const val NO_PARAMS = "No settings for this shader."
     const val RESET_DONE = "Parameters reset."
+    const val INPUT_LABEL = "Shader Input"
+    const val INPUT_INFO = "Auto gives shaders with \"native\" in their file name the console's own picture, and others the " +
+        "full picture at the 3D Resolution. Native and Full choose for every shader."
+
+    private val NATIVE_WORD = Regex("(^|[-_ ()])native($|[-_ ()])", RegexOption.IGNORE_CASE)
+    private val NATIVE_TAG = Regex("(^\\(?|[-_ ]*\\(|[-_ ]+)native(\\)|(?=$|[-_ ]))", RegexOption.IGNORE_CASE)
 
     fun paramKey(id: String): String = PARAM_PREFIX + id
     fun paramId(key: String): String? = if (key.startsWith(PARAM_PREFIX) && key.length > PARAM_PREFIX.length) key.removePrefix(PARAM_PREFIX) else null
-    fun isShaderKey(key: String): Boolean = key == PRESET || paramId(key) != null
+    fun isShaderKey(key: String): Boolean = key == PRESET || key == INPUT || paramId(key) != null
+
+    /** Whether [path]'s file name (not its folders) has the word "native": the preset is made for the console's own picture. */
+    fun isNativeTagged(path: String): Boolean = NATIVE_WORD.containsMatchIn(path.substringAfterLast('/').substringBeforeLast('.'))
+
+    /** A file name's [stem] as it is shown: the word "native" left out, with its separator or brackets. */
+    fun withoutTag(stem: String): String = stem.replace(NATIVE_TAG, "").trim('-', '_', ' ').ifEmpty { stem }
+
+    /** Whether the active preset is fed the console's native picture: Shader Input's choice, on Auto the preset's tag. */
+    fun usesNative(values: Map<String, String>): Boolean {
+        val preset = preset(values) ?: return false
+        return when (values[INPUT]) {
+            INPUT_NATIVE -> true
+            INPUT_FULL -> false
+            else -> isNativeTagged(preset)
+        }
+    }
 
     /** Fixed two decimals, rounded half-up, stable for round-tripping through the config file. */
     fun format2(v: Float): String {
@@ -61,6 +89,7 @@ object ShaderOptions {
 
     fun choices(key: String, presets: List<String>, params: List<ShaderParam>): List<String>? = when {
         key == PRESET -> presetChoices(presets)
+        key == INPUT -> INPUT_VALUES
         else -> paramId(key)?.let { id -> params.firstOrNull { it.id == id } }?.let(::paramChoices)
     }
 
@@ -82,7 +111,7 @@ object ShaderOptions {
     }
 
     /**
-     * The preset key (default None) and every stored parameter key, raw. A config with the retired `nx_screen_effect`
+     * The preset key (default None), a stored Shader Input and every stored parameter key, raw. A config with the retired `nx_screen_effect`
      * ([FrontendOptions.EFFECT]): Line/Grid select the bundled preset when no preset key is stored.
      */
     fun fromConfig(values: Map<String, String>): Map<String, String> {
@@ -91,7 +120,7 @@ object ShaderOptions {
             "Grid" -> GRID_PRESET
             else -> NONE
         }
-        return mapOf(PRESET to preset) + values.filterKeys { paramId(it) != null }
+        return mapOf(PRESET to preset) + values.filterKeys { it == INPUT || paramId(it) != null }
     }
 
     fun preset(values: Map<String, String>): String? = values[PRESET]?.takeIf { it.isNotEmpty() && it != NONE }?.let(::current)
@@ -136,9 +165,9 @@ object ShaderOptions {
             p.id to (stored?.coerceIn(min(p.min, p.max), max(p.min, p.max)) ?: p.default)
         }
 
-    /** What Save writes: the preset and the active preset's parameters (stored value, else default). */
+    /** What Save writes: the preset, Shader Input and the active preset's parameters (stored value, else default). */
     fun activeParamEntries(values: Map<String, String>, params: List<ShaderParam>): List<Pair<String, String>> =
-        listOf(PRESET to (values[PRESET] ?: NONE)) + params.map { p -> paramKey(p.id) to (values[paramKey(p.id)] ?: format2(p.default)) }
+        listOf(PRESET to (values[PRESET] ?: NONE), INPUT to (values[INPUT] ?: INPUT_AUTO)) + params.map { p -> paramKey(p.id) to (values[paramKey(p.id)] ?: format2(p.default)) }
 
     fun resetEntries(params: List<ShaderParam>): List<Pair<String, String>> = params.map { paramKey(it.id) to format2(it.default) }
 }
