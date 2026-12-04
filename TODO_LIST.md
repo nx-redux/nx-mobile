@@ -1,5 +1,22 @@
 # TODO list
 
+## Scraper matches, tabbed Change art, square art (feat/scraper-matches): checks and follow-ups owed
+
+- [ ] Device review by the user first (Nova, then Fold and AYANEO): Change art tabs per kind (L1/R1, the hint row,
+      ≡ Delete, Y Which game is this?, a MATCHED row, Search another name), the full-screen panel in landscape and
+      portrait, Reset artwork by kind (Delete and turn off), the SteamGridDB key tip and its Get a key link, square
+      Grid and Carousel tiles (narrower game Carousel cards: spacing, swipe), wide Home tiles taking square art.
+- [ ] ScreenScraper: confirm the live API answers a game lookup by gameid (sent together with romnom + systemeid).
+- [ ] After a Change art pick that rewrites a file at the same path, check other screens (game list, Home) show the
+      new picture, not a cached old one.
+- [ ] Layouts pictures `onboarding_games_carousel*` re-captured with square cards, only after the user's device review.
+- [ ] Docs (nx-redux-docs): Artwork pages (TheGamesDB gone, SteamGridDB key recommended and what it adds), Change art
+      (tabs, Which game is this?, Delete), Reset artwork by kind, square art in Grid and Carousel; the docs Carousel
+      pictures re-captured after the device review.
+- [ ] Minor follow-ups from review: the Fetch missing count can exceed what a bulk run queues (counts ignore deleted
+      and picked kinds); the ScreenScraper game list shows its first name with no region preference; a deleted 2D box
+      stops a missing 3D box being fetched; the tip's key prompt returns to Settings on B.
+
 ## Multi-disc playlists (fix/ps-disc-sets): device checks and decisions owed
 
 - [ ] A PS1 set with disc 1 already played (back up its save, state and resume pointer first): after a rescan it lists
