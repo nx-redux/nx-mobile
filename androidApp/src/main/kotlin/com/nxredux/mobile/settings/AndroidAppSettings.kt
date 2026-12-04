@@ -155,6 +155,9 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var artBox2d: Boolean by bool(KEY_ART_BOX2D, false)
     override var artWheel: Boolean by bool(KEY_ART_WHEEL, false)
     override var artMix: Boolean by bool(KEY_ART_MIX, false)
+    override var artSquare: Boolean by bool(KEY_ART_SQUARE, true)
+    override var artLandscape: Boolean by bool(KEY_ART_LANDSCAPE, true)
+    override var artPortrait: Boolean by bool(KEY_ART_PORTRAIT, false)
     override var fetchGameInfo: Boolean by bool(KEY_FETCH_GAME_INFO, true)
     override var sgdbTipHidden: Boolean by bool(KEY_SGDB_TIP_HIDDEN, false)
     override var artWheelMigrated: Boolean by bool(KEY_ART_WHEEL_MIGRATED, false)
@@ -394,6 +397,9 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_ART_BOX2D = "art_box2d"
         private const val KEY_ART_WHEEL = "art_wheel"
         private const val KEY_ART_MIX = "art_mix"
+        private const val KEY_ART_SQUARE = "art_square"
+        private const val KEY_ART_LANDSCAPE = "art_landscape"
+        private const val KEY_ART_PORTRAIT = "art_portrait"
         private const val KEY_FETCH_GAME_INFO = "fetch_game_info"
         private const val KEY_SGDB_TIP_HIDDEN = "sgdb_tip_hidden"
         private const val KEY_ART_WHEEL_MIGRATED = "art_wheel_migrated"

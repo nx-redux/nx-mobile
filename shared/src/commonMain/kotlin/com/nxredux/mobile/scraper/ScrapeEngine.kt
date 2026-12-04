@@ -553,8 +553,10 @@ class ScrapeEngine(
      * else a grid) as its own download beside the 3D one (a 2D box written while the game has no box is its box, as
      * without the setting); with the wheel on ([ArtExtras.wheel]) its wheel, from the first source that has
      * one. Neither is ever a reason to fetch a game nor counts toward
-     * DONE. With Mix on, a game without a mix is fetched (only for what it lacks, so a game with a screenshot and a box
-     * asks for the mix alone): each source with the mix slot (ScreenScraper's) is asked for it in the same call as the
+     * DONE. SteamGridDB's square, landscape and portrait art ride along the same way, each only while its switch is on
+     * ([ArtExtras.fetches]): one switched off is neither asked for (not even by the wide pass) nor written, and its
+     * files already on disk are kept. With Mix on, a game without a mix is fetched (only for what it lacks, so a game
+     * with a screenshot and a box asks for the mix alone): each source with the mix slot (ScreenScraper's) is asked for it in the same call as the
      * rest, and its mix is placed on the mix canvas ([fitFor]). Only when no source had one, the app builds it from
      * what the game has then ([makeMix]), never over a downloaded, picked or hand-placed mix (Replace included), and not
      * while a source with the mix slot is stopped (the game is asked again later, a game lacking only its mix waits). A
@@ -598,7 +600,10 @@ class ScrapeEngine(
         var want2d = ex.box2d && (replace || !(ref.have.box2d || onDisk.box2d))
         var wantWheel = ex.wheel && (replace || !(ref.have.wheel || onDisk.wheel))
         // The ride-along kinds (square, landscape, portrait) come with a game that is fetched anyway ([RIDE_ALONG]).
-        val wantRide = RIDE_ALONG.filterTo(HashSet()) { k -> replace || (ref.art.of(k) == null && before.of(k) == null) }
+        val wantRide = RIDE_ALONG.filterTo(HashSet()) { k -> ex.fetches(k) && (replace || (ref.art.of(k) == null && before.of(k) == null)) }
+        // A kind switched off is not asked for even as a Change art choice: its tab is hidden, and each costs SteamGridDB
+        // a request of its own.
+        val optionSlots = OPTION_SLOTS.filterTo(HashSet()) { ex.fetches(it) }
         if (!replace) {
             if (onDisk.box) needBox = false
             if (onDisk.screenshot) needShot = false
@@ -730,7 +735,7 @@ class ScrapeEngine(
                 // The wide pass's slots ride on this call (a second lookup could cost another request): their hits are
                 // only recorded, the writes below stay gated by what the game lacks, and a source asked only for them
                 // never counts toward the game's status.
-                val wanted = if (wide) usual + (src.slots intersect OPTION_SLOTS) else usual
+                val wanted = if (wide) usual + (src.slots intersect optionSlots) else usual
                 if (wanted.isEmpty()) continue
                 val counts = usual.isNotEmpty()
                 if (src.id in stopped) { if (counts) stoppedBefore++; continue }
@@ -805,7 +810,7 @@ class ScrapeEngine(
             if (wide && !storageFailed) {
                 var complete = true
                 for (src in known) {
-                    val slots = (src.slots intersect OPTION_SLOTS) - askedSlots[src.id].orEmpty()
+                    val slots = (src.slots intersect optionSlots) - askedSlots[src.id].orEmpty()
                     if (slots.isEmpty()) continue
                     if (src.id in stopped) { complete = false; continue }
                     record(try { ask(src, slots) } catch (e: SourceStop) { stop(src, e); complete = false; continue })

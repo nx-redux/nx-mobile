@@ -302,6 +302,18 @@ interface AppSettings {
     var artWheel: Boolean
         get() = false
         set(value) {}
+    /** Art settings → Square art: a fetch also downloads SteamGridDB's square art, with its key (default on). */
+    var artSquare: Boolean
+        get() = true
+        set(value) {}
+    /** Art settings → Landscape art: a fetch also downloads SteamGridDB's landscape art, with its key (default on). */
+    var artLandscape: Boolean
+        get() = true
+        set(value) {}
+    /** Art settings → Portrait art: a fetch also downloads SteamGridDB's portrait art, with its key (default off: nothing draws it yet). */
+    var artPortrait: Boolean
+        get() = false
+        set(value) {}
     /** Art settings → Fetch while browsing: the top screen fetches a highlighted game's missing art and its info (default on). */
     var fetchGameInfo: Boolean
         get() = true

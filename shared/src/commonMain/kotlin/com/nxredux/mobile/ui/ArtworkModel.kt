@@ -38,15 +38,22 @@ data class ArtworkRow(val action: ArtworkAction, val label: String)
 data class ArtworkConsole(val name: String, val tags: Set<String>, val missing: Int = 0)
 
 /**
- * Artwork → Settings' rows: Replace existing art, the optional art (2D box, wheel, mix), the art sources' accounts, Reset
- * artwork; [SECTION] a group's label and [GAP] the space before one, never selected.
+ * Artwork → Settings' rows: Replace existing art, the optional art (2D box, wheel, mix, SteamGridDB's square, landscape
+ * and portrait art), the art sources' accounts, Reset artwork; [SECTION] a group's label and [GAP] the space before one,
+ * never selected.
  */
 enum class ArtworkSettingKind {
-    SECTION, GAP, REPLACE, BOX2D, WHEEL, MIX, FETCH_INFO, SS_LOGIN, SS_LOGOUT, SS_SIGNUP, SGDB_KEY, SGDB_GET, SGDB_REMOVE, CLEAR_CACHE, RESET;
+    SECTION, GAP, REPLACE, BOX2D, WHEEL, MIX, SQUARE, LANDSCAPE, PORTRAIT, FETCH_INFO,
+    SS_LOGIN, SS_LOGOUT, SS_SIGNUP, SGDB_KEY, SGDB_GET, SGDB_REMOVE, CLEAR_CACHE, RESET;
 
     /** The On/Off rows that step on A / LEFT / RIGHT (when enabled). */
-    val toggle: Boolean get() = this == REPLACE || this == BOX2D || this == WHEEL || this == MIX || this == FETCH_INFO
+    val toggle: Boolean get() = this in TOGGLES
 }
+
+private val TOGGLES = setOf(
+    ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX,
+    ArtworkSettingKind.SQUARE, ArtworkSettingKind.LANDSCAPE, ArtworkSettingKind.PORTRAIT, ArtworkSettingKind.FETCH_INFO,
+)
 
 /** [bytes] as "512 B", "2.0 KB" or "12.3 MB" (one decimal from a kilobyte up), for the cache size. */
 internal fun formatBytes(bytes: Long): String = when {
@@ -55,8 +62,10 @@ internal fun formatBytes(bytes: Long): String = when {
     else -> { val t = (bytes * 10 + 524_288) / 1_048_576; "${t / 10}.${t % 10} MB" }
 }
 
-/** [enabled] false: dimmed and A / LEFT / RIGHT do nothing. */
-data class ArtworkSettingRow(val kind: ArtworkSettingKind, val label: String, val secondary: String? = null, val enabled: Boolean = true) {
+/** [enabled] false: dimmed and A / LEFT / RIGHT do nothing. [hint]: a line under the label saying why it is dimmed. */
+data class ArtworkSettingRow(
+    val kind: ArtworkSettingKind, val label: String, val secondary: String? = null, val enabled: Boolean = true, val hint: String? = null,
+) {
     val selectable: Boolean get() = kind != ArtworkSettingKind.SECTION && kind != ArtworkSettingKind.GAP
 }
 

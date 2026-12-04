@@ -325,9 +325,9 @@ private val ART_DESCRIBED_KINDS = setOf(ArtworkSettingKind.SS_LOGOUT)
 
 /**
  * A Settings row as a touch row, as Settings' ([settingsTouchRow]): the On/Off rows (Replace existing art, 2D box art,
- * Wheel, Mix) a switch; ScreenScraper's logout its count as the line; an unset key row
- * its Not set (once set it is a Remove row, no value); Reset artwork `›`. A dimmed row is drawn disabled. A group
- * label and a gap as the list's.
+ * Wheel, Mix, SteamGridDB's kinds) a switch; ScreenScraper's logout its count as the line; an unset key row
+ * its Not set (once set it is a Remove row, no value); Reset artwork `›`. A dimmed row is drawn disabled, its
+ * [ArtworkSettingRow.hint] as the line under its name. A group label and a gap as the list's.
  */
 internal fun artworkSettingTouchRow(row: ArtworkSettingRow): NxSettingRow {
     if (row.kind == ArtworkSettingKind.SECTION) return NxSettingRow(row.label, section = true)
@@ -335,7 +335,7 @@ internal fun artworkSettingTouchRow(row: ArtworkSettingRow): NxSettingRow {
     val text = artworkSettingInfo(row)
     val switch = row.kind.toggle && row.enabled
     return NxSettingRow(
-        row.label, info = text.line, detail = text.detail,
+        row.label, info = row.hint ?: text.line, detail = text.detail,
         choices = if (switch) ART_ON_OFF else emptyList(), index = if (switch) (if (row.secondary == "On") 1 else 0) else -1,
         value = if (!switch && row.kind !in ART_DESCRIBED_KINDS) row.secondary else null,
         opens = row.kind == ArtworkSettingKind.RESET, enabled = row.enabled,
@@ -359,6 +359,12 @@ internal fun artworkSettingInfo(row: ArtworkSettingRow): SettingText = when (row
         "Fetch the handheld's mix picture",
         "Fetch ScreenScraper's mix picture. When it has none, the app makes one from the screenshot, box and wheel.",
     )
+    ArtworkSettingKind.SQUARE -> quiet("Also fetch SteamGridDB's square art, for square tiles")
+    ArtworkSettingKind.LANDSCAPE -> quiet(
+        "Also fetch SteamGridDB's landscape art",
+        "Also fetch SteamGridDB's landscape art. It stands in for a missing screenshot.",
+    )
+    ArtworkSettingKind.PORTRAIT -> quiet("Also fetch SteamGridDB's portrait art")
     ArtworkSettingKind.FETCH_INFO -> quiet(
         "Download a game's missing artwork and look up its synopsis, genre, release year and publisher on ScreenScraper when it's highlighted on the top screen.",
     )

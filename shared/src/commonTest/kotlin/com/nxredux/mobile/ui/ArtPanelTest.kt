@@ -45,6 +45,9 @@ class ArtPanelTest {
         override var onboardingStep: String? = null
         override var artBox2d = false
         override var artWheel = false
+        override var artSquare = true
+        override var artLandscape = true
+        override var artPortrait = false
         override var artMix = false
     }
 

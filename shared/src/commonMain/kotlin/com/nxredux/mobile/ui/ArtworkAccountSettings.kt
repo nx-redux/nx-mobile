@@ -15,6 +15,24 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
+/** Under SteamGridDB's kinds in Art to fetch while no key is set. */
+internal const val NEEDS_SGDB_KEY = "Needs a SteamGridDB key"
+
+/**
+ * Whether Art to fetch still has [kind] on, so Reset's confirm can say the next fetch brings it back: the 2D box, wheel
+ * and mix by their switches; SteamGridDB's kinds by theirs only while its key is set (without one nothing fetches them);
+ * the screenshot and 3D box are always fetched, so never named.
+ */
+internal fun artFetchedOn(kind: ArtSlot?, settings: AppSettings, sgdbKeySet: Boolean): Boolean = when (kind) {
+    ArtSlot.BOX_2D -> settings.artBox2d
+    ArtSlot.WHEEL -> settings.artWheel
+    ArtSlot.MIX -> settings.artMix
+    ArtSlot.SQUARE -> sgdbKeySet && settings.artSquare
+    ArtSlot.LANDSCAPE -> sgdbKeySet && settings.artLandscape
+    ArtSlot.PORTRAIT -> sgdbKeySet && settings.artPortrait
+    else -> false
+}
+
 /** The error shown when an artwork action fails outside the controller's own handling (a full or failing store). */
 internal const val ARTWORK_STORAGE_ERROR = "Couldn't save artwork data"
 
@@ -27,7 +45,7 @@ internal suspend fun guardArtwork(error: MutableStateFlow<String?>, block: suspe
 }
 
 /**
- * Tools → Artwork → Settings: Replace existing art, the optional art (2D box art, Wheel, Mix), the art
+ * Tools → Artwork → Settings: Replace existing art, the optional art (2D box art, Wheel, Mix, SteamGridDB's kinds), the art
  * sources' accounts (ScreenScraper sign-in modal and the SteamGridDB key prompt, drafts in the screen, as
  * RetroAchievements) and Reset artwork. [showPage] goes back to the Artwork page on a row.
  */
@@ -53,10 +71,12 @@ internal class ArtworkAccountSettings(
     private val signedIn: Boolean get() = settings.ssUsername.isNotEmpty() && settings.ssPassword != null
 
     /**
-     * In groups: Art to fetch (Replace existing art and the optional art: 2D box art, Wheel, Mix, then Fetch while browsing
-     * with ScreenScraper; only when fetching is available), then one group per account the build offers: ScreenScraper's
+     * In groups: Art to fetch (Replace existing art and the optional art: 2D box art, Wheel, Mix, then Square, Landscape
+     * and Portrait art when the build offers SteamGridDB, then Fetch while browsing with ScreenScraper; only when fetching
+     * is available), then one group per account the build offers: ScreenScraper's
      * login / logout row, the SteamGridDB key row (the key prompt, or once set Remove), each with its sign-up link under it
-     * while that account is not set up; then Storage (Clear unused images, Reset artwork).
+     * while that account is not set up; then Storage (Clear unused images, Reset artwork). SteamGridDB's kinds show
+     * without a key so the switches can be found, dimmed with [NEEDS_SGDB_KEY] under them, as only that key fetches them.
      */
     private fun settingRows(): List<ArtworkSettingRow> = buildList {
         if (controller.available) {
@@ -65,6 +85,14 @@ internal class ArtworkAccountSettings(
             add(ArtworkSettingRow(ArtworkSettingKind.BOX2D, "2D box art", onOff(settings.artBox2d)))
             add(ArtworkSettingRow(ArtworkSettingKind.WHEEL, "Wheel", onOff(settings.artWheel)))
             add(ArtworkSettingRow(ArtworkSettingKind.MIX, "Mix", onOff(settings.artMix)))
+            if (controller.sgdbAvailable) {
+                val key = controller.sgdbKeySet
+                fun sgdbRow(kind: ArtworkSettingKind, label: String, on: Boolean) =
+                    add(ArtworkSettingRow(kind, label, onOff(on), enabled = key, hint = NEEDS_SGDB_KEY.takeUnless { key }))
+                sgdbRow(ArtworkSettingKind.SQUARE, "Square art", settings.artSquare)
+                sgdbRow(ArtworkSettingKind.LANDSCAPE, "Landscape art", settings.artLandscape)
+                sgdbRow(ArtworkSettingKind.PORTRAIT, "Portrait art", settings.artPortrait)
+            }
             if (controller.ssAvailable) add(ArtworkSettingRow(ArtworkSettingKind.FETCH_INFO, "Fetch while browsing", onOff(settings.fetchGameInfo)))
         }
         fun section(label: String) {
@@ -261,7 +289,8 @@ internal class ArtworkAccountSettings(
         when (button) {
             NxButton.UP, NxButton.DOWN -> selection.value = selection.value.step(if (button == NxButton.UP) -1 else 1) { s.rows.getOrNull(it)?.selectable == true }
             NxButton.A -> if (row?.enabled == true) when (row.kind) {
-                ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO -> toggle(row.kind)
+                ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX,
+                ArtworkSettingKind.SQUARE, ArtworkSettingKind.LANDSCAPE, ArtworkSettingKind.PORTRAIT, ArtworkSettingKind.FETCH_INFO -> toggle(row.kind)
                 ArtworkSettingKind.SS_LOGIN ->
                     screen.value = s.copy(signingIn = true, draftUser = settings.ssUsername, draftPassword = "")
                 ArtworkSettingKind.SS_LOGOUT -> screen.value = s.copy(confirmLogout = true)
@@ -299,6 +328,9 @@ internal class ArtworkAccountSettings(
             ArtworkSettingKind.BOX2D -> settings.artBox2d = !settings.artBox2d
             ArtworkSettingKind.WHEEL -> settings.artWheel = !settings.artWheel
             ArtworkSettingKind.MIX -> settings.artMix = !settings.artMix
+            ArtworkSettingKind.SQUARE -> settings.artSquare = !settings.artSquare
+            ArtworkSettingKind.LANDSCAPE -> settings.artLandscape = !settings.artLandscape
+            ArtworkSettingKind.PORTRAIT -> settings.artPortrait = !settings.artPortrait
             ArtworkSettingKind.FETCH_INFO -> settings.fetchGameInfo = !settings.fetchGameInfo
             else -> return
         }
@@ -334,14 +366,6 @@ internal class ArtworkAccountSettings(
         if (running != s.running) screen.value = s.copy(running = running, confirm = s.confirm && !running)
     }
 
-    /** Whether Art to fetch still has [kind] on (2D box, wheel, mix: the screenshot and 3D box are always fetched). */
-    private fun fetchedOn(kind: ArtSlot?): Boolean = when (kind) {
-        ArtSlot.BOX_2D -> settings.artBox2d
-        ArtSlot.WHEEL -> settings.artWheel
-        ArtSlot.MIX -> settings.artMix
-        else -> false
-    }
-
     fun onResetButton(s: Screen.ArtworkReset, button: NxButton) {
         if (s.confirm) {
             when (button) {
@@ -359,7 +383,7 @@ internal class ArtworkAccountSettings(
             NxButton.UP, NxButton.DOWN -> selection.value = selection.value.step(if (button == NxButton.UP) -1 else 1) { rows.getOrNull(it) != ResetRow.Gap }
             NxButton.A -> if (row != null && resetEnabled(s, row)) {
                 val kind = (row as? ResetRow.Kind)?.slot
-                screen.value = s.copy(confirm = true, kind = kind, stillOn = fetchedOn(kind), choice = 0)
+                screen.value = s.copy(confirm = true, kind = kind, stillOn = artFetchedOn(kind, settings, controller.sgdbKeySet), choice = 0)
             }
             NxButton.B -> openSettings(ArtworkSettingKind.RESET)
             else -> Unit

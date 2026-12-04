@@ -1634,7 +1634,7 @@ class ArtworkControllerTest {
 
     @Test fun kinds_follow_the_settings_and_the_key() = runTest {
         val app = Scrape.androidGame("com.a", "A")
-        val (rig, _) = sgRig(listOf(tetris, app), key = null, extras = ArtExtras(box2d = true))
+        val (rig, _) = sgRig(listOf(tetris, app), key = null, extras = ArtExtras(box2d = true, portrait = true))
         assertFalse(rig.controller.sgdbOn)
         assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D), rig.controller.kindsOn(tetris.gamePath))
         rig.creds.sgdbKey = "KEY"
@@ -1645,7 +1645,7 @@ class ArtworkControllerTest {
         )
         // No 3D box, square, landscape or portrait.
         assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D), rig.controller.kindsOn(app.gamePath))
-        val (all, _) = sgRig(listOf(tetris, app), extras = ArtExtras(box2d = true, wheel = true, mix = true))
+        val (all, _) = sgRig(listOf(tetris, app), extras = ArtExtras(box2d = true, wheel = true, mix = true, portrait = true))
         assertEquals(
             listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT),
             all.controller.kindsOn(tetris.gamePath),
@@ -1653,6 +1653,16 @@ class ArtworkControllerTest {
         assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX), all.controller.kindsOn(app.gamePath))
         val (none, _) = sgRig(listOf(app), key = null)
         assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D), none.controller.kindsOn(app.gamePath))   // its box always
+    }
+
+    @Test fun steamgriddb_tabs_follow_their_switches() = runTest {
+        val (rig, _) = sgRig(listOf(tetris), extras = ArtExtras(square = false, landscape = true, portrait = false))
+        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.LANDSCAPE), rig.controller.kindsOn(tetris.gamePath))
+        val (other, _) = sgRig(listOf(tetris), extras = ArtExtras(square = true, landscape = false, portrait = true))
+        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.SQUARE, ArtSlot.PORTRAIT), other.controller.kindsOn(tetris.gamePath))
+        // Switched on but no key: none.
+        val (noKey, _) = sgRig(listOf(tetris), key = null, extras = ArtExtras(square = true, landscape = true, portrait = true))
+        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D), noKey.controller.kindsOn(tetris.gamePath))
     }
 
     @Test fun game_sources_leave_screenscraper_out_for_android_apps() = runTest {

@@ -72,7 +72,13 @@ object ArtworkService {
             )
             ScrapeEngine(
                 http, fitter, source, HomeRomsSource.HOME, sources, onArt, onWritten, androidArt, onAndroidArt, logged,
-                extras = { ArtExtras(settings.artBox2d, settings.artWheel, settings.artMix) }, pixels = fitter,
+                extras = {
+                    ArtExtras(
+                        settings.artBox2d, settings.artWheel, settings.artMix,
+                        square = settings.artSquare, landscape = settings.artLandscape, portrait = settings.artPortrait,
+                    )
+                },
+                pixels = fitter,
                 warn = { NxLog.w(TAG, it) }, onOptions = onOptions, picked = picked,
                 infoFiles = AndroidPrivateFiles(app), infoWork = Dispatchers.IO,
             )

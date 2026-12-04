@@ -626,8 +626,8 @@ class ArtworkController(
         }
         listOfNotNull(
             ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D.takeIf { ex.box2d }, ArtSlot.WHEEL.takeIf { ex.wheel },
-            ArtSlot.MIX.takeIf { ex.mix }, ArtSlot.SQUARE.takeIf { sgdbOn }, ArtSlot.LANDSCAPE.takeIf { sgdbOn },
-            ArtSlot.PORTRAIT.takeIf { sgdbOn },
+            ArtSlot.MIX.takeIf { ex.mix }, ArtSlot.SQUARE.takeIf { sgdbOn && ex.square },
+            ArtSlot.LANDSCAPE.takeIf { sgdbOn && ex.landscape }, ArtSlot.PORTRAIT.takeIf { sgdbOn && ex.portrait },
         )
     }
 
