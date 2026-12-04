@@ -50,8 +50,10 @@ class LiveGameStore(private val file: File, private val isAlive: (Int) -> Boolea
             val gameName = app.packageName + AppProcess.GAME_SUFFIX
             // Only the game process may take its own pid as live: the menu's pid in a record is never a game.
             val own = if (AppProcess.isGame()) android.os.Process.myPid() else -1
-            // Named as this app's `:game`: a recycled pid is another app's process, a gone or zombie one has no name.
-            return LiveGameStore(File(app.filesDir, "game-process/live")) { pid -> pid == own || AppProcess.nameOf("$pid") == gameName }
+            // A live pid the system does not name is a hung or crashing game: still alive.
+            return LiveGameStore(File(app.filesDir, "game-process/live")) { pid ->
+                pid == own || (AppProcess.exists(pid) && AppProcess.nameOf(app, pid).let { it == null || it == gameName })
+            }
         }
 
         /**

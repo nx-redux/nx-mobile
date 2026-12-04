@@ -96,15 +96,13 @@ class GridVerticalTest {
 
     // Tools: one tile size on every screen; only the columns and the rows in view change.
     @Test fun toolsTilesAreOneSizeOnEveryScreen() {
-        val small = gridFixedTools(369f, 200f, 20f, 20f, fontScale = 1f)   // the unfolded Fold's bottom glass, upright
-        val big = gridFixedTools(933f, 600f, 30f, 30f, fontScale = 1f)     // the unfolded Fold without a skin
+        val small = gridFixedTools(369f, 200f, 20f, 20f)   // the unfolded Fold's bottom glass, upright
+        val big = gridFixedTools(933f, 600f, 30f, 30f)     // the unfolded Fold without a skin
         assertEquals(3, small.columns)
         assertTrue(big.columns > small.columns)
         assertTrue(small.tileW in TOOL_APPS_MIN_TILE..(TOOL_APPS_MIN_TILE * 2), "${small.tileW}")
-        assertEquals(toolTileHeight(small.tileW, 1f), small.tileH)
+        assertEquals(small.tileW, small.tileH)   // square: the icon alone, its name in the title
         assertTrue(small.rows >= 1)
-        // The icon is capped, so a wider tile is no taller past the cap.
-        assertEquals(toolTileHeight(200f, 1f), toolTileHeight(300f, 1f))
     }
 
     // The folded Fold upright with a skin: a near-square glass (about 475 x 405 dp). Screenshots two across, not forced to

@@ -1,6 +1,11 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.library.SystemFolder
+import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.VerticalListAlignment
+import com.nxredux.mobile.ui.MainRow
+import com.nxredux.mobile.ui.gridTiles
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -424,5 +429,22 @@ class StackLayoutTest {
         }
         val tall = carouselStackGeometry(960f, 900f, 960f, 988f, false, 24f).centredIn(900f)
         assertTrue(stackPageItems(RowStyle.CAROUSEL, tall, 900f) >= stackPageItems(RowStyle.CAROUSEL, tall, 300f))
+    }
+
+    // One or two screens never moves the Consoles stack: two screens stop drawing the counts (the top screen shows
+    // them), the count line's room stays.
+    @Test fun theConsolesStackKeepsTheCountsRoomWithTheCountsOff() {
+        fun system(tag: String, games: Int) = SystemFolder("Console $tag", tag, null,
+            List(games) { GameEntry(ContentRef("$tag/$it"), "$it.bin", "$it", folder = ContentRef(tag), sourceId = "home", relativeDir = "") })
+        val rows = listOf(MainRow.System(system("GBA", 3)), MainRow.System(system("SFC", 1)), MainRow.Collection("Faves", 4))
+        val drawn = gridTiles(rows, counts = true)
+        val off = gridTiles(rows, counts = false)
+        assertEquals(18f, stackCountLine(drawn, 18f))
+        assertEquals(18f, stackCountLine(off, 18f))
+        assertEquals(0f, stackCountLine(gridTiles(listOf(MainRow.Collection("Faves", 4))), 18f))   // no console, no count line
+        for (portrait in listOf(false, true)) assertEquals(
+            mainMenuStackGeometry(BackdropSlot.LOGO, 960f, 344f, portrait, 24f, stackCountLine(drawn, 18f)),
+            mainMenuStackGeometry(BackdropSlot.LOGO, 960f, 344f, portrait, 24f, stackCountLine(off, 18f)),
+        )
     }
 }

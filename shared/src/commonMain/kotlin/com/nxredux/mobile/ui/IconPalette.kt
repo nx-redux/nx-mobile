@@ -39,7 +39,11 @@ private const val MAX_COLOURS = 4
 private const val MIN_COLOURS = 3
 
 /** 0xAARRGGBB → its HSL as [Hsla] (hue degrees, saturation and lightness percent, alpha 0–1). */
-internal fun argbHsla(argb: Int): Hsla {
+internal fun argbHsla(argb: Int): Hsla =
+    argbHsl(argb) { h, s, l -> Hsla(h, s, l, ((argb ushr 24) and 0xFF) / 255.0) }
+
+/** [argb]'s hue (degrees), saturation and lightness (percent) handed to [out], with nothing allocated. */
+private inline fun <T> argbHsl(argb: Int, out: (h: Double, s: Double, l: Double) -> T): T {
     val r = ((argb shr 16) and 0xFF) / 255.0
     val g = ((argb shr 8) and 0xFF) / 255.0
     val b = (argb and 0xFF) / 255.0
@@ -54,7 +58,7 @@ internal fun argbHsla(argb: Int): Hsla {
         mx == g -> 60 * ((b - r) / d + 2)
         else -> 60 * ((r - g) / d + 4)
     }
-    return Hsla(((h % 360) + 360) % 360, s * 100, l * 100, ((argb ushr 24) and 0xFF) / 255.0)
+    return out(((h % 360) + 360) % 360, s * 100, l * 100)
 }
 
 /**
@@ -68,10 +72,24 @@ internal fun argbHsla(argb: Int): Hsla {
  * fewer than 3 get derived steps ([withSteps]: darker for a light tone, lighter for a dark one).
  */
 internal fun iconPalette(pixels: IntArray): List<Hsla>? {
-    val opaque = pixels.filter { (it ushr 24) >= MIN_ALPHA }.map(::argbHsla)
-    if (opaque.isEmpty()) return null
-    val coloured = opaque.filter { it.saturation >= MIN_SATURATION && it.lightness in COLOUR_LIGHTNESS }
-    return if (coloured.size >= opaque.size * MIN_COLOURED_SHARE) colourPalette(coloured) else greyPalette(opaque)
+    // Primitive arrays, not a colour object per pixel: an icon is tens of thousands of pixels, read on every render.
+    var n = 0
+    for (p in pixels) if ((p ushr 24) >= MIN_ALPHA) n++
+    if (n == 0) return null
+    val hue = DoubleArray(n)
+    val sat = DoubleArray(n)
+    val lig = DoubleArray(n)
+    val coloured = BooleanArray(n)
+    var count = 0
+    var i = 0
+    for (p in pixels) {
+        if ((p ushr 24) < MIN_ALPHA) continue
+        argbHsl(p) { h, s, l -> hue[i] = h; sat[i] = s; lig[i] = l }
+        coloured[i] = sat[i] >= MIN_SATURATION && lig[i] in COLOUR_LIGHTNESS
+        if (coloured[i]) count++
+        i++
+    }
+    return if (count >= n * MIN_COLOURED_SHARE) colourPalette(hue, sat, lig, coloured) else greyPalette(lig)
 }
 
 private class Bin {
@@ -79,13 +97,14 @@ private class Bin {
     fun mean() = Hsla(((atan2(sin, cos) * 180 / PI) % 360 + 360) % 360, sat / weight, lig / weight)
 }
 
-private fun colourPalette(coloured: List<Hsla>): List<Hsla> {
+private fun colourPalette(hue: DoubleArray, sat: DoubleArray, lig: DoubleArray, coloured: BooleanArray): List<Hsla> {
     val bins = HashMap<Int, Bin>()
-    for (c in coloured) {
-        val w = c.saturation / 100
-        val rad = c.hue * PI / 180
-        bins.getOrPut(floor(c.hue / HUE_BIN).toInt() % (360 / HUE_BIN.toInt())) { Bin() }.apply {
-            weight += w; cos += cos(rad) * w; sin += sin(rad) * w; sat += c.saturation * w; lig += c.lightness * w
+    for (i in hue.indices) {
+        if (!coloured[i]) continue
+        val w = sat[i] / 100
+        val rad = hue[i] * PI / 180
+        bins.getOrPut(floor(hue[i] / HUE_BIN).toInt() % (360 / HUE_BIN.toInt())) { Bin() }.apply {
+            weight += w; cos += cos(rad) * w; sin += sin(rad) * w; this.sat += sat[i] * w; this.lig += lig[i] * w
         }
     }
     val total = bins.values.sumOf { it.weight }
@@ -100,12 +119,12 @@ private fun colourPalette(coloured: List<Hsla>): List<Hsla> {
 
 private fun hueGap(a: Double, b: Double): Double = abs(a - b).let { min(it, 360 - it) }
 
-private fun greyPalette(opaque: List<Hsla>): List<Hsla> {
+private fun greyPalette(lightness: DoubleArray): List<Hsla> {
     val counts = IntArray(10)
     val sums = DoubleArray(10)
-    for (c in opaque) {
-        val i = (c.lightness / GREY_BIN).toInt().coerceIn(0, 9)
-        counts[i]++; sums[i] += c.lightness
+    for (l in lightness) {
+        val i = (l / GREY_BIN).toInt().coerceIn(0, 9)
+        counts[i]++; sums[i] += l
     }
     val levels = mutableListOf<Double>()
     for (i in (0 until 10).sortedWith(compareByDescending<Int> { counts[it] }.thenBy { it })) {

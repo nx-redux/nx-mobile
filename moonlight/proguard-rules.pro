@@ -1,5 +1,4 @@
-# Don't obfuscate code
--dontobfuscate
+# The app's own rules keep every name (-dontobfuscate there): a library's consumer rules cannot say so.
 
 # Our code
 -keep class com.limelight.binding.input.evdev.* {*;}

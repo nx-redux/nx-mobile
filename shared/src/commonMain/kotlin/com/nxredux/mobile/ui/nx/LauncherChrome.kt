@@ -4,38 +4,30 @@ import androidx.compose.runtime.compositionLocalOf
 
 /**
  * What the launcher screens (the main menu, Home included, and the game lists) draw of their chrome, after the Layouts
- * settings: [tabRow] the main menu's tab row and [listTitle] a game list's title (both Page title; separate, as
- * touch-only landscape keeps only the tab row, [launcherChromeFor]), [buttonHints] their hint bar, [extraInfo] (Extra
- * info) the game stats (the play time, achievements and next goal on cards, tiles, captions and the List band),
- * [homeStats] (Home stats) Home's stats strip. Every other screen (Settings, the tool pages, the in-game menu, the
+ * settings: [listTitle] a game list's title (Page title; the main menu's tabs always show), [buttonHints] their hints,
+ * [extraInfo] (Extra info) the game stats (the play time, achievements and next goal on cards, tiles, captions and the
+ * game list header), [homeStats] (Home stats) Home's stats strip. A part turned off leaves its room empty. Every other screen (Settings, the tool pages, the in-game menu, the
  * switcher) keeps all of it whatever the settings, but Settings and the tool pages drop their hint bars with
  * [buttonHints] ([com.nxredux.mobile.ui.pageHintBarHidden]).
  */
 data class LauncherChrome(
-    val tabRow: Boolean = true, val listTitle: Boolean = true, val buttonHints: Boolean = true, val extraInfo: Boolean = true,
+    val listTitle: Boolean = true, val buttonHints: Boolean = true, val extraInfo: Boolean = true,
     /** Y Netplay in the hint bar (its Layouts row); out of it, the game's menu offers Netplay. Recent and Search are always icons. */
     val netplayHint: Boolean = true,
-    /**
-     * Recent and Search are icons at the right of the tab row, not hints in the bar: whenever no bar shows them, on a
-     * touch-only screen or with Button hints hidden (portrait with the pad too).
-     */
-    val topIcons: Boolean = false,
-    /** A touch-only screen: no hint bar at all ([NxHintBar]), so no bar room is ever kept. */
+    /** A touch-only screen: no hint bar at all ([NxHintBar]); a game list keeps the bar's row empty all the same. */
     val noBar: Boolean = false,
     val homeStats: Boolean = true,
 ) {
-    /** The hint bar's room is kept empty (Button hints Off with buttons to press); never on touch, which has no bar. */
+    /** Button hints Off with buttons to press: the bar's hints hidden, its room empty. False on touch, which has no hints to hide. */
     val emptyBarRoom: Boolean get() = !buttonHints && !noBar
 }
 
 /**
- * The chrome in effect: a setting hides its part while buttons exist to stand in for it ([FooterMode.HINTS]: a
- * controller, or the portrait pad). On a touch-only landscape screen ([FooterMode.BUTTONS]) a tap on a tab is the only
- * touch way to switch tabs, so the tab row stays; a game list's title follows the setting there too. Touch only there is
- * no hint bar ([NxHintBar]) and Netplay always moves to the game's menu. AppState follows the same rule for the tab
- * row's focus. Recent and Search are always icons, at the top right of the main menu or a game list's title.
- * [extraInfo] (Extra info) and [homeStats] (Home stats)
- * are no way round the menu, so they follow their settings whatever the footer mode.
+ * The chrome in effect: Page title, Button hints, Extra info and Home stats follow their settings in every footer mode,
+ * a part turned off leaving its room empty. The main menu's tabs always show: Page title hides a game list's title,
+ * Button hints the hints beside the tabs, never the tabs themselves. Touch only ([FooterMode.BUTTONS]) there is no hint
+ * bar ([NxHintBar]) and Netplay always moves to the game's menu. Recent and Search are always icons, at the top right of
+ * the main menu or a game list's title.
  */
 fun launcherChromeFor(
     pageTitle: Boolean, buttonHints: Boolean, mode: FooterMode, extraInfo: Boolean = true,
@@ -43,19 +35,19 @@ fun launcherChromeFor(
 ): LauncherChrome {
     val touch = mode == FooterMode.BUTTONS
     return LauncherChrome(
-        tabRow = pageTitle || touch, listTitle = pageTitle, buttonHints = buttonHints, extraInfo = extraInfo,
+        listTitle = pageTitle, buttonHints = buttonHints, extraInfo = extraInfo,
         netplayHint = buttonHints && netplayHint && !touch,   // touch: no bar, the game's menu leads with Netplay
-        topIcons = touch || !buttonHints, noBar = touch, homeStats = homeStats,
+        noBar = touch, homeStats = homeStats,
     )
 }
 
 /**
  * The main menu body's chrome under [shown] (the chrome in effect): the tabs are at the bottom and the main menu has no
- * hint bar, so the body is laid out as on a touch-only screen with the tab row hidden: no tab row and no bar above or
- * under it, Recent and Search icons at the top right, Netplay in the game's menu.
+ * hint bar, so the body is laid out as on a touch-only screen: no bar under it, Recent and Search icons at the top
+ * right, Netplay in the game's menu.
  */
 fun mainMenuBodyChrome(shown: LauncherChrome): LauncherChrome =
-    shown.copy(tabRow = false, buttonHints = false, netplayHint = false, topIcons = true, noBar = true)
+    shown.copy(buttonHints = false, netplayHint = false, noBar = true)
 
 /** The launcher screens' chrome ([launcherChromeFor]); App provides it. Everything shown by default. */
 val LocalLauncherChrome = compositionLocalOf { LauncherChrome() }

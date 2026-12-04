@@ -9,8 +9,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// Grid (and Carousel) Home with the tab row hidden: the stats strip sits in a sticky header in the tab row's place, and the
-// page below lays out as with the tab row shown and the strip hidden.
+// Grid (and Carousel) Home with no tab row at the top: the stats strip sits in a sticky header in that row's place, and the
+// page below lays out as under a tab row with the strip elsewhere.
 class HomeStatsHeaderTest {
     private val cover = HomeFrame(624f, 380f, portrait = false, titleHidden = true)
 

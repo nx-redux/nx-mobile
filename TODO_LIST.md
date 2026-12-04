@@ -1,5 +1,112 @@
 # TODO list
 
+## Multi-disc playlists (fix/ps-disc-sets): device checks and decisions owed
+
+- [ ] A PS1 set with disc 1 already played (back up its save, state and resume pointer first): after a rescan it lists
+      once, Continue resumes disc 1's state, the memory card holds disc 1's saves, the in-game Disc row swaps to disc 2.
+- [ ] The same in an extra folder (the .m3u is written there; art comes from the home mirror), and in a read-only extra
+      (one game, discs swap through the launch-time playlist).
+- [ ] A Saturn or Dreamcast set: the written .m3u boots and swaps discs; the DC VMU and Saturn .bkr follow it.
+- [ ] Device Sync to the Brick: the .m3u and the renamed saves arrive, and the Brick lists the game once.
+- [ ] Decide: disc 2's own memory card and states (from when each disc was a game) are left under disc 2's names and
+      not shown; use the newest card instead, or tell the user?
+- [ ] Left open: a launch of disc 1 from a list already on screen while a scan moves its data can start without it
+      (the scan waits for games running or launching, not for a tap that comes during it).
+- [ ] Not moved: art in an extra folder's own .media, art picks and the art/info logs, cheat files named after disc 1's
+      file name, RetroAchievements game pointers (they follow the next launch).
+- [ ] Docs (nx-redux-docs): a loose (Disc N) set gets its own .m3u, in extra folders too (the one thing written there).
+
+## Home revamp (feat/home-revamp): checks and follow-ups owed
+
+Checked on the Nova (one screen) and on the emulator at the Nova's size: every Home layout, the Games tab and a
+console's list in every layout, the Tools grid and drawer, This month, SELECT + Left / Right, L2 / R2, Page title off.
+
+- [ ] The Fold (cover and unfolded) and the AYANEO: Home in all four layouts, a console's list, the Tools grid.
+- [ ] A tablet (Tab S10 FE) on its side and upright: Home's dock and chips, the Games tab's Grid top block.
+- [ ] Upright tablets 600-771 dp wide: the dock fits only "+N" beside the two chips (the chips also start off the
+      page under about 672 dp). Needs a design: stack the chips, or drop them when they don't fit.
+- [ ] Not seen on screen: the Android games picker in colour, the Game Switcher's header on the icon line, the
+      Settings pages after App icons moved to Layouts -> Tools.
+- [ ] Minor, left open: Carousel Home's UP from the strip can land on This month instead of Continue when the first
+      stats arrive while the strip holds the selection (the card it remembers is an index).
+- [ ] Minor, left open: the Calm grid doesn't scroll back to the selection after a finger drag when the d-pad moves
+      within the same row.
+- [ ] Docs (nx-redux-docs): Home's four layouts, the Games tab and game lists' new top and Grid, the Tools grid,
+      SELECT + Left / Right for layouts, L2 / R2 letter jumps, Layouts -> Tools -> App icons, Unselected art's reach.
+      The Layouts pictures are re-captured on the Nova (full-size 1280x960 PNGs kept in
+      `.claude/keep/home-revamp/layout-captures-2026-12-03/` for the docs).
+- [ ] The three Consoles Background pictures (`*_background`) are still the older look: the Nova has no console
+      bg.png, so Background draws as None there.
+
+## DS sprite fix on Adreno 6xx: checks owed
+
+Checked: the #276 reporter's Retroid Pocket 5 (Adreno 650) draws New Super Mario Bros.' sprites clean in OpenGL with
+this fix; the AYANEO (Mali) and the Nova (Adreno 740) unchanged, 60 fps at 3x.
+
+- [ ] A DS game in OpenGL with mosaic sprites and rotated / scaled sprites (e.g. a boss intro or Mario Kart DS's
+      menus), on the Nova and the AYANEO: drawn as before.
+- [ ] Offer the sprite-shader change to upstream melonDS (desktop build checked first).
+
+## 3DS Disable Right Eye Render, Accurate Multiplication off: device checks owed
+
+Checked on the Nova: the option reads back from the probe; Mario Kart 7 holds 60 fps on both APIs at 1x and 3x.
+
+- [x] Disable Right Eye Render on vs off, Mario Kart 7 race on the AYANEO (OpenGL ES): about 50 fps -> 60 at 1x and 2x.
+- [ ] Disable Right Eye Render on by default: no flicker in Super Mario 3D Land, New Super Mario Bros. 2, Mario Kart 7,
+      Pokémon Ultra Sun and a few others, watched on screen.
+- [ ] A stereo 3D mode on with Disable Right Eye Render on: both eyes still drawn.
+- [ ] A game with Accurate Multiplication off: no new lighting or shadow glitches (saved per-game configs keep it on).
+- [ ] Graphics API Auto on an Adreno phone (system driver, then a custom one): the 3DS starts on Vulkan; a game that
+      fails there falls back to OpenGL ES.
+
+## Shrunk release build: device checks owed
+
+The release build is now shrunk (not renamed) and ships a baseline profile. Checked on the Nova on the perf build: the
+menus, and one launch, picture and quit for 20 consoles (`tools/device-tests/launch_sweep.sh`). Still open on a
+shrunk build:
+
+- [x] In a game (Nova, Game Boy): the Options tab lists the core's options and a choice applies; a shader applies; a
+      save and a load from a slot; fast forward; reset. Not checked: rewind, an option kept by Save Changes.
+- [x] RetroAchievements (Nova): a game's list loads in the game menu, the profile page loads, Sync now reaches the
+      server. Not checked: signing in from scratch, an unlock.
+- [ ] Netplay (one Wi-Fi session), Device Sync, a cable link.
+- [x] The Details panel, search, Game Tracker, All Apps, the Artwork, Cheats & Patches and Device Sync pages open.
+      Not checked: scraping a game that has no art, a collection, Kids Mode's PIN.
+- [x] A release build's menu and game process tell each other alive (Nova, shrunk build): with a game suspended
+      behind the menu, picking it again brings it back as it was, and picking another ends it and starts the new one.
+      Not checked: an update does not install over a running game; play time is not closed while a game runs; a game
+      that is hung or crashing still reads as alive.
+- [x] An archive unpack, zip and 7z (Nova, Game Boy). Not checked: a BIOS import, a custom GPU driver install, a save
+      transfer.
+- [ ] The in-app update on the signed github release, and a first start on a clean install (onboarding).
+- [ ] The Fold and the AYANEO: start, both menus, one game each.
+- [ ] After a core or library bump that adds a Java callback from native code: its class is in
+      `libretrodroid/consumer-rules.pro`.
+
+## Menu memory and layout rule: device checks owed
+
+Passed on the Nova (one screen, 2026-12-01/02): memory after browsing 240 MB -> 167 MB, 145 MB hidden behind another app
+(debug build); cold start about 1.15 s -> 0.85 s; List stepping smoother; the two-line game list header, the solid genre
+tag, the Grid tile with its name alone, the dimmer Backdrop and Consoles List controller, tabs and hints with Page title
+off. Passed on the Fold: unfold / rotate / refold with the pad skin, no hitch.
+
+- Memory under a running game, in three states: plain, Kids Mode locked, a scrape or Device Sync running (the release
+  5 s after the last menu screen stops); the same with the dual-screen attachment while an app holds one screen.
+- Home and straight back, then scroll a Grid: pictures refill, generated art is kept (cache/abstract), pads prefetch.
+- The layout rule, each setting toggled on every layout of every tab, a console's list and the Game Switcher, on a
+  handheld and a phone: Page title, Button hints, Extra info, Home stats; touch only versus a controller on a phone
+  (game lists keep the bar's row); two screens: Consoles vertical Carousel keeps its spacing, Games <-> Consoles in List
+  keep their rows.
+- Game list Carousel and horizontal Backdrop: Extra info off and two screens never move the selected card.
+- Game Switcher, List view: the header's one line, same as a console's list.
+- Fold: a List background larger than the screen through unfold and rotate (no blink); fold and unfold within the
+  first second after launch; Appearance -> Pad skin stepped through every pack (memory settles near one pack).
+- A flip phone, if lent: its three boards, about 35 MB of skin.
+- Android 8 / 9, if available: Continue cards with trimmed resume frames.
+- Grid on a long back-and-forth scroll is a little rougher than before with the 20 MB picture cache (accepted).
+- New art is stored smaller (3D box 768, grid 512x768, hero 1440x480): a game with a hero and no save state in the
+  Game Switcher and on the Continue card; the Fold's List art boxes.
+
 ## Menu polish pass: device checks owed
 
 Passed on the Nova (one screen, 2026-12-01): the options menu's group names in one column (7 and 8 items) and two

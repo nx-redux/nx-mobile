@@ -68,18 +68,11 @@ import androidx.compose.ui.unit.TextUnit
 /** The tab row's height (the main menu's top band fades from its top edge past it). */
 internal val MENU_TAB_ROW_HEIGHT = 44.dp
 
+/** How much of the main menu's bottom tab row's empty top the page above takes ([MainMenuScreen]'s bottom row room). */
+internal val MENU_TAB_ROW_PULL = 8.dp
+
 /** The room under each tab word, which the selected tab's 3 dp underline sits at the bottom of. */
 private val TAB_WORD_BOTTOM = 7.dp
-
-/**
- * Where the selected tab's underline ends, in dp from the tab row's top (the words are pinned, [pinned], so the font
- * scale never moves it): the words' box (a word's natural MiSans line, [NX_FONT_LINE] per sp, plus
- * [TAB_WORD_BOTTOM], with [TAB_PLATE_Y] above and below) is centred in [MENU_TAB_ROW_HEIGHT], and the underline sits at
- * the bottom of its inner box: 34.78 in either orientation.
- * The tab row draws from the same constants; this only reads them ([homeStripTop]).
- */
-internal fun menuTabUnderlineBottom(): Float =
-    MENU_TAB_ROW_HEIGHT.value / 2 + (NxTextSizes.pageTitle.value * NX_FONT_LINE + TAB_WORD_BOTTOM.value) / 2
 
 /** The tab words' centre in dp from the tab row's top: the words' box is centred, the underline room below the words. */
 internal fun menuTabWordCentre(): Dp = MENU_TAB_ROW_HEIGHT / 2 - TAB_WORD_BOTTOM / 2

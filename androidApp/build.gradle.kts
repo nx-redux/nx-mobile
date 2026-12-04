@@ -58,16 +58,15 @@ val nxVersionCode: Int = Regex("""(\d{1,3})\.(\d{1,3})\.(\d{1,3})""").matchEntir
 // release.keyPassword. Without a store file the release build stays unsigned. Values are never printed.
 val releaseStoreFile: String = secret("ANDROID_KEYSTORE_FILE", "release.storeFile")
 
-// The in-app updater's feed (BuildConfig.UPDATE_FEED): the latest release of this fork on GitHub (NX Moonlight is not the
-// upstream NX Redux Mobile app, so it must never offer that app's APK). Only a debug build can point elsewhere,
+// The in-app updater's feed (BuildConfig.UPDATE_FEED): the latest GitHub release. Only a debug build can point elsewhere,
 // -PnxUpdateFeed=<url> (a local server for testing the update flow); a release build always asks GitHub.
-val githubUpdateFeed = "https://api.github.com/repos/raphasouthall/nx-moonlight/releases/latest"
+val githubUpdateFeed = "https://api.github.com/repos/nx-redux/nx-mobile/releases/latest"
 
 android {
     namespace = "com.nxredux.mobile"
     compileSdk = 37
     defaultConfig {
-        applicationId = "com.nxredux.moonlight"
+        applicationId = "com.nxredux.mobile"
         minSdk = 26
         targetSdk = 35
         versionCode = nxVersionCode
@@ -102,18 +101,42 @@ android {
         create("play") { dimension = "distribution" }
     }
     buildTypes {
-        // The debug build is "NX Moonlight Dev" (com.nxredux.moonlight.dev, inverted icon in src/debug/res): it installs beside the
+        // TEST_HOOKS: the adb test hooks (src/debug) act and report; off in the build that ships.
+        // The debug build is "NX Redux Dev" (com.nxredux.mobile.dev, inverted icon in src/debug/res): it installs beside the
         // release app with its own data, so an adb test build never replaces a user's install.
         debug {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
+            buildConfigField("boolean", "TEST_HOOKS", "true")
             buildConfigField("String", "UPDATE_FEED", buildConfigString((findProperty("nxUpdateFeed") as String?)?.trim()?.ifEmpty { null } ?: githubUpdateFeed))
         }
+        // Shrunk (unused code and resources dropped, the rest optimized) but never renamed: see proguard-rules.pro.
+        // -PnxNoShrink leaves the code whole, with the source's names: the build a baseline profile is recorded on
+        // (tools/baseline-profile/pull.sh).
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = !project.hasProperty("nxNoShrink")
+            isShrinkResources = !project.hasProperty("nxNoShrink")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            buildConfigField("boolean", "TEST_HOOKS", "false")
             buildConfigField("String", "UPDATE_FEED", buildConfigString(githubUpdateFeed))
             if (releaseStoreFile.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
         }
+        // The release build's code as NX Redux Dev: the Dev app's id, key, icon and adb test hooks (src/debug), so it
+        // installs over a debug build and keeps its library. A debug build runs several times slower than a release
+        // one, so speed and memory are measured on this build, and release-only faults are looked for on it.
+        create("perf") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-perf"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "TEST_HOOKS", "true")
+        }
+    }
+    sourceSets.getByName("perf") {
+        manifest.srcFile("src/debug/AndroidManifest.xml")
+        kotlin.directories.add("src/debug/kotlin")
+        res.directories.add("src/debug/res")
     }
     // useLegacyPackaging: native libraries are compressed in the APK and extracted at install, because the bundled rsync
     // (librsync_exec.so, tools/rsync) must run from nativeLibraryDir: Android executes only files it extracted itself.
@@ -144,6 +167,7 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.window)
+    implementation(libs.androidx.profileinstaller)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.sqldelight.android.driver)
     implementation(libs.commons.compress)

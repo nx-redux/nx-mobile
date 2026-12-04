@@ -1,11 +1,11 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Text
@@ -35,8 +34,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -104,13 +103,15 @@ private const val MINIMAL_SELECTED_SCALE = 1.04f
 
 /**
  * A name's tag (only Home's games wear one: Continue, New or Not started) after its name, [MINIMAL_TAG_GAP] dp from its end so every name keeps its
- * left edge; a name too long for both is cut short with an ellipsis before the tag. A round-ended pill
- * of [NxColors.inkFaint], its word in [NxColors.inkDim] at [MINIMAL_TAG_SP] sp (pinned), padded
- * [MINIMAL_TAG_PAD_Y] × [MINIMAL_TAG_PAD_X] dp; never an accent. Centred on the name's x-height ([MINIMAL_X_HEIGHT]), it
- * does not grow with the selected name, and an unselected name's tag fades with its row.
+ * left edge; a name too long for both is cut short with an ellipsis before the tag. A plain word in [NxColors.inkDim]
+ * at [MINIMAL_TAG_SP] sp (pinned; [MINIMAL_TAG_LARGE_SP] beside a name of [MINIMAL_TAG_LARGE_AT] dp or more), in a box
+ * padded [MINIMAL_TAG_PAD_Y] × [MINIMAL_TAG_PAD_X] dp; never an accent. Centred on the name's x-height
+ * ([MINIMAL_X_HEIGHT]), it does not grow with the selected name, and an unselected name's tag fades with its row.
  */
 private const val MINIMAL_TAG_SP = 13f
-private const val MINIMAL_TAG_LINE_SP = 17f
+private const val MINIMAL_TAG_LARGE_SP = 16f
+private const val MINIMAL_TAG_LARGE_AT = 50f
+private const val MINIMAL_TAG_LINE_SP = 20f
 private const val MINIMAL_TAG_PAD_X = 8f
 private const val MINIMAL_TAG_PAD_Y = 2f
 private const val MINIMAL_TAG_H = MINIMAL_TAG_LINE_SP + 2 * MINIMAL_TAG_PAD_Y
@@ -259,7 +260,11 @@ internal fun MinimalScreen(
     toBoxBottom: Boolean = false, layoutKey: Any? = null, leaving: Boolean = false, tapOpens: (Int) -> Boolean = NxTapNeverOpens,
     onSwipeSelect: ((Int) -> Unit)? = null,   // a swipe's release: moves the highlight only (default: onSelect)
     onPageRows: ((Int) -> Unit)? = null,   // the names one screen shows under the selection (a game list's LEFT / RIGHT page)
-    anchorTop: Float? = null,   // dp in this box to anchor the selection from (null: the band's top); may be negative when a taller header sits above
+    barRoom: Dp? = null,   // the hint bar's row, shown or kept ([NxScreenScaffold]'s barRoom); null: the bar's own height
+    nameSize: Float? = null,   // the names' size, dp, instead of the band's ([minimalNameSize]): Home on a tablet
+    sizeRoomBelow: Dp = 0.dp,   // room under the box the size still counts as the band's: Home's tools strip never shrinks the names
+    lit: () -> Boolean = { true },   // false: the selection stays in place, outlined as the others (Home's tools strip has it)
+    lineRoomBelow: Dp = 0.dp,   // room under the box the selection's line still counts as the band's ([minimalAnchor]'s roomBelow)
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val inset = nxPageInset()   // the names on it, as every page's words
@@ -291,14 +296,16 @@ internal fun MinimalScreen(
     var boxH by remember { mutableFloatStateOf(0f) }
     val band = area?.let { body -> if (toBoxBottom) body.copy(bottom = boxH) else body }
     val density = LocalDensity.current
-    val anchorTopPx = anchorTop?.let { with(density) { it.dp.toPx() } }
     // The names' size from the anchor band's height (a short band's smaller size), shared by the names and B's morph.
-    val sizeBandH = band?.let { b -> b.bottom - (anchorTopPx ?: b.top) } ?: 0f
-    val size = minimalNameSize(with(density) { sizeBandH.toDp().value }, nxTextScale())
+    val sizeBandH = band?.let { b -> b.bottom - b.top + with(density) { sizeRoomBelow.toPx() } } ?: 0f
+    val size = nameSize?.let { it * nxTextScale() } ?: minimalNameSize(with(density) { sizeBandH.toDp().value }, nxTextScale())
     Box(modifier.fillMaxSize().onGloballyPositioned { box[0] = it; boxH = it.size.height.toFloat() }) {
         band?.let { a ->
             CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
-                MinimalNames(names, a, boxH, size, selection, onSelect, onOpen, onLongPress, selected, inset, layoutKey, motion, page, onSwipeSelect, onPageRows, anchorTopPx)
+                MinimalNames(
+                    names, a, boxH, size, selection, onSelect, onOpen, onLongPress, selected, inset, layoutKey, motion, page, onSwipeSelect, onPageRows,
+                    with(density) { lineRoomBelow.toPx() }, lit,
+                )
             }
         }
         // B from a Minimal list: its title flies down into the selected row.
@@ -310,7 +317,7 @@ internal fun MinimalScreen(
             if (top > 0f) Spacer(Modifier.height(top.dp))
             NxScreenScaffold(
                 rows = emptyList(), selectedIndex = 0, hints = hints, onSelect = onSelect, onOpen = onOpen,
-                modifier = Modifier.weight(1f), onHint = onHint, hideHints = hideHints,
+                modifier = Modifier.weight(1f), onHint = onHint, hideHints = hideHints, barRoom = barRoom,
                 grid = { m ->
                     Box(m.fillMaxSize().onGloballyPositioned { c -> box[0]?.takeIf { it.isAttached }?.let { b -> area = b.localBoundingBoxOf(c, clipBounds = false) } })
                 },
@@ -347,14 +354,14 @@ private class MinimalTexts(
 }
 
 /**
- * The selected name's line (its centre), px down its box: [MINIMAL_ANCHOR_SHARE] of the way from [anchorTop] (the band's
- * [bandTop] by default, or the tabs' shared top when a taller header sits above) to [bandBottom], never above
- * [halfPitch] below [bandTop] so the selection stays clear of the header on short bands.
+ * The selected name's line (its centre), px down its box: [MINIMAL_ANCHOR_SHARE] of the way from [bandTop] to
+ * [bandBottom], never above [halfPitch] below [bandTop] so the selection stays clear of the header on short bands.
+ * [roomBelow] under [bandBottom] counts as the band's: Home's tools strip leaves the line where the other tabs' is.
  */
 private const val MINIMAL_ANCHOR_SHARE = .33f
 
-internal fun minimalAnchor(bandTop: Float, bandBottom: Float, anchorTop: Float = bandTop, halfPitch: Float = 0f): Float =
-    (anchorTop + MINIMAL_ANCHOR_SHARE * (bandBottom - anchorTop)).coerceAtLeast(bandTop + halfPitch)
+internal fun minimalAnchor(bandTop: Float, bandBottom: Float, halfPitch: Float = 0f, roomBelow: Float = 0f): Float =
+    (bandTop + MINIMAL_ANCHOR_SHARE * (bandBottom + roomBelow - bandTop)).coerceAtLeast(bandTop + halfPitch)
 
 /**
  * The names over the whole box ([boxH] tall), the shown position's name centred on the band's ([area]) line
@@ -367,7 +374,7 @@ private fun MinimalNames(
     names: List<NxRow>, area: Rect, boxH: Float, size: Float, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
     onLongPress: ((Int) -> Unit)?, selected: MinimalSelected, inset: PageInset, layoutKey: Any?,
     motion: MinimalMotion, page: MinimalPage?, onSwipeSelect: ((Int) -> Unit)?, onPageRows: ((Int) -> Unit)?,
-    anchorTopPx: Float? = null,
+    lineRoomBelowPx: Float = 0f, lit: () -> Boolean = { true },
 ) {
     val count = names.size
     if (count == 0) return
@@ -377,7 +384,7 @@ private fun MinimalNames(
     val pitch = size + 2f
     val pitchPx = with(density) { pitch.dp.toPx() }
     // The selection's line a third of the way down the anchor band, and the top of its row.
-    val line = minimalAnchor(area.top, area.bottom, anchorTop = anchorTopPx ?: area.top, halfPitch = pitchPx / 2)
+    val line = minimalAnchor(area.top, area.bottom, halfPitch = pitchPx / 2, roomBelow = lineRoomBelowPx)
     val anchorPx = line - pitchPx / 2
     // A page: the names from the selection down to the band's bottom.
     if (onPageRows != null) {
@@ -394,7 +401,8 @@ private fun MinimalNames(
     }
     val dragPos = remember(pos) { mutableFloatStateOf(Float.NaN) }
     val at = rememberShownPosition(pos, dragPos)
-    val taps = rememberItemTaps(selection, count, onSelect, onOpen, onLongPress, onSwipeSelect)
+    // Unlit (Home's strip has the selection), the name in its place is not the selection: a tap selects it.
+    val taps = rememberItemTaps({ if (lit()) selection() else -1 }, count, onSelect, onOpen, onLongPress, onSwipeSelect)
     // The selected name slides when it is cut, only once the page has come in and the list is still: a moving list or a
     // morph's flight keeps the plain ellipsis.
     val slides by remember(pos, dragPos, motion, page) {
@@ -403,30 +411,34 @@ private fun MinimalNames(
     // The solid fill and the tags blend by the shown position ([fill]) over the names it is between ([near]), so nothing
     // switches mid-move.
     val near by remember(count) { derivedStateOf { floor(at()).toInt().coerceIn(0, count - 1)..ceil(at()).toInt().coerceIn(0, count - 1) } }
-    val fill = { i: Int -> (1f - abs(i - at())).coerceIn(0f, 1f) }
+    // Unlit, the solid fill and the grow ease out: the selection outlined in its place as the others.
+    // Read where drawn, so the ease redraws the names without recomposing them.
+    val litness = animateFloatAsState(if (lit()) 1f else 0f, tween(MINIMAL_MOVE_MS), label = "minimal-lit")
+    val fill = { i: Int -> (1f - abs(i - at())).coerceIn(0f, 1f) * litness.value }
     // The selection solid in the accent (Appearance → Accent); the others outlined in the ink.
     val solid = minimalNameStyle(size)
     val outline = solid.copy(color = colors.main, drawStyle = Stroke(width = with(density) { MINIMAL_STROKE.dp.toPx() }))
     val measurer = rememberTextMeasurer()
     // Each name's one line at the row's width (a little narrower for the selection's grow), an ellipsis at the inset.
     val rowW = ((area.width - with(density) { (inset.start + inset.end).toPx() }) / MINIMAL_SELECTED_SCALE).toInt().coerceAtLeast(1)
-    // Each tag's pill (its text padded [MINIMAL_TAG_PAD_X] a side) as an inline placeholder after the name and a space,
-    // the placeholder's start making up the rest of the [MINIMAL_TAG_GAP]. Its bottom on the baseline: the pill is moved
+    // Each tag's box (its text padded [MINIMAL_TAG_PAD_X] a side) as an inline placeholder after the name and a space,
+    // the placeholder's start making up the rest of the [MINIMAL_TAG_GAP]. Its bottom on the baseline: the box is moved
     // down onto the x-height's middle where it is drawn ([tagDrop]).
     val tagStyle = TextStyle(
         fontFamily = font, fontWeight = FontWeight.SemiBold, color = colors.inkDim,
-        fontSize = (MINIMAL_TAG_SP / density.fontScale).sp, lineHeight = (MINIMAL_TAG_LINE_SP / density.fontScale).sp,
+        fontSize = ((if (size >= MINIMAL_TAG_LARGE_AT) MINIMAL_TAG_LARGE_SP else MINIMAL_TAG_SP) / density.fontScale).sp,
+        lineHeight = (MINIMAL_TAG_LINE_SP / density.fontScale).sp,
     )
     val space = remember(solid) { measurer.measure(" ", solid, maxLines = 1).size.width.toFloat() }
     val lead = with(density) { MINIMAL_TAG_GAP.dp.toPx() } - space
-    val pillWidths = remember(names, tagStyle) {
+    val boxWidths = remember(names, tagStyle) {
         names.mapNotNull { it.tag }.distinct().associateWith { tag -> measurer.measure(tag, tagStyle, maxLines = 1).size.width + with(density) { (2 * MINIMAL_TAG_PAD_X).dp.toPx() } }
     }
-    val tagWidths = pillWidths.mapValues { (_, w) -> (w + lead).roundToInt() }
+    val tagWidths = boxWidths.mapValues { (_, w) -> (w + lead).roundToInt() }
     val placeholders = remember(tagWidths) {
         tagWidths.mapValues { (_, w) -> with(density) { Placeholder(w.toSp(), MINIMAL_TAG_H.dp.toSp(), PlaceholderVerticalAlign.AboveBaseline) } }
     }
-    // The pill's centre from the placeholder's (half its height over the baseline) down to the x-height's middle.
+    // The tag's centre from the placeholder's (half its height over the baseline) down to the x-height's middle.
     val tagDrop = with(density) { (MINIMAL_TAG_H / 2).dp.toPx() } - with(density) { size.dp.toPx() } * MINIMAL_X_HEIGHT / 2
     val texts = remember(names, rowW, solid, tagWidths) { MinimalTexts(names, measurer, solid, rowW, tagWidths) }
     val nameW = with(density) { rowW.toDp() }   // every name drawn at the width it was cut to
@@ -477,7 +489,6 @@ private fun MinimalNames(
                 drawRect(minimalEdgeMask(area.top, area.bottom, maskPx, this.size.height), blendMode = BlendMode.DstIn)
             },
     ) {
-        val pill = colors.inkFaint
         for (i in window) key(slots.getValue(i)) {
             val lit = i == sel
             val row = names[i]
@@ -504,16 +515,15 @@ private fun MinimalNames(
                 contentAlignment = Alignment.TopStart,
             ) {
                 val tag = row.tag
-                // The tag's pill, drawn with the outline and with the solid name, so it fades with its row; it keeps its
+                // The tag, drawn with the outline and with the solid name, so it fades with its row; it keeps its
                 // size while the selected name grows (the row's scale undone round its centre).
                 val badge = tag?.let {
-                    val pillW = with(density) { pillWidths.getValue(it).toDp() }
+                    val boxW = with(density) { boxWidths.getValue(it).toDp() }
                     mapOf(MINIMAL_TAG_INLINE to InlineTextContent(placeholders.getValue(it)) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
                             Box(
-                                Modifier.width(pillW).height(MINIMAL_TAG_H.dp)
-                                    .graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop }
-                                    .background(pill, RoundedCornerShape(50)),
+                                Modifier.width(boxW).height(MINIMAL_TAG_H.dp)
+                                    .graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop },
                                 contentAlignment = Alignment.Center,
                             ) { Text(it, style = tagStyle, maxLines = 1) }
                         }

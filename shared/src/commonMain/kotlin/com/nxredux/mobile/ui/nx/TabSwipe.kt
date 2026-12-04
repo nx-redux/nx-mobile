@@ -181,6 +181,38 @@ internal class PageSlide(val shift: (width: Float) -> Float, val fixedShown: () 
 
 internal val LocalPageSlide = compositionLocalOf { PageSlide({ 0f }, { true }) }
 
+/**
+ * How much of a page can be seen. The pager keeps the tabs either side of the one showing laid out, so a swipe uncovers
+ * a built page and each keeps its place, but a hidden one ([HIDDEN]) loads no pictures and runs no prefetch; one a
+ * drag is uncovering ([PEEKING]) loads the pictures it draws but starts no prefetch; the tab showing ([SHOWING]) does both.
+ */
+internal enum class PageView { HIDDEN, PEEKING, SHOWING }
+
+/** The page's [PageView]; every page outside the tab pager shows. */
+internal val LocalPageView = compositionLocalOf { PageView.SHOWING }
+
+/**
+ * Page [page]'s view of [count] tabs with [tab] showing and the pages shifted [drag] px by a swipe made from tab
+ * [dragFrom]: a drag uncovers the next tab's page going left and the previous one's going right, wrapping. A drag made
+ * from another tab is one whose commit has just shown [tab], so it uncovers nothing.
+ */
+internal fun tabPageView(count: Int, tab: Int, page: Int, drag: Float, dragFrom: Int): PageView {
+    if (page == tab) return PageView.SHOWING
+    if (count < 2 || dragFrom != tab || drag == 0f) return PageView.HIDDEN
+    val uncovered = (tab + if (drag < 0f) 1 else -1).mod(count)
+    return if (page == uncovered) PageView.PEEKING else PageView.HIDDEN
+}
+
+/** Whether this page can be seen at all ([LocalPageView]): a hidden page draws and loads no picture. */
+@Composable
+internal fun pageInView(): Boolean = LocalPageView.current != PageView.HIDDEN
+
+/** [content] only while the page can be seen ([pageInView]), so a hidden page holds none of its pictures. */
+@Composable
+internal fun InView(content: @Composable () -> Unit) {
+    if (pageInView()) content()
+}
+
 /** A fixed part of a main menu page ([PageSlide]): still while the page slides between tabs, shown only on the page that has the tab. */
 @Composable
 internal fun Modifier.pageFixed(): Modifier {

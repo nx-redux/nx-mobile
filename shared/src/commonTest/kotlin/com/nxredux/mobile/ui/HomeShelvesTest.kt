@@ -6,7 +6,6 @@ import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.nx.HomeShelf
-import com.nxredux.mobile.ui.nx.homeShelfCap
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -73,15 +72,6 @@ class HomeShelvesTest {
         assertEquals(4, names(s, HomeShelf.NEW).size); assertEquals(4, names(s, HomeShelf.NOT_STARTED).size)
         assertEquals(4, homeShelfMax(HomeShelf.NOT_STARTED)); assertEquals(4, homeShelfMax(HomeShelf.NEW)); assertEquals(4, homeShelfMax(HomeShelf.PICK_UP))
     }
-    // Grid Home's shelves: 4 in portrait (two rows of 2) and on a row of 4 or more (the large face), else 3 (a landscape
-    // row of 3). List, Minimal and Carousel show 3.
-    @Test fun gridShelfCapFollowsTheBoardsRow() {
-        assertEquals(4, homeShelfCap(portrait = true, perRow = 2))
-        assertEquals(3, homeShelfCap(portrait = false, perRow = 3))
-        assertEquals(4, homeShelfCap(portrait = false, perRow = 2))   // two whole rows of 2 (a 4:3 handheld), no half-empty row
-        assertEquals(4, homeShelfCap(portrait = false, perRow = 4))
-        assertEquals(3, HOME_SHELF_LIST_MAX)
-    }
     @Test fun unassignedAndAndroidAreLeftOut() {
         val un = SystemFolder("Unassigned", "", null, emptyList(), null, null, "", true)
         val x = Listed(un, GameEntry(ContentRef("r/x"), "x.bin", "X", folder = ContentRef("f"), sourceId = "home", relativeDir = "Roms", firstSeen = now))
@@ -124,14 +114,8 @@ class HomeShelvesTest {
         assertEquals(listOf("Fresh"), names(hidden, HomeShelf.NEW))
     }
 
-    // Most played wears its game's play time; New and Not started their reason; Pick up again nothing. Its games, as New's
-    // and Not started's, always show their name and console.
-    @Test fun shelfBadgesAndCaptions() {
-        assertEquals("12h 30m", homeShelfBadge(MainRow.Shelf(g("A"), HomeShelf.MOST_PLAYED, tag = "12h 30m")))
-        assertEquals("New", homeShelfBadge(MainRow.Shelf(g("A"), HomeShelf.NEW)))
-        assertEquals("Not started", homeShelfBadge(MainRow.Shelf(g("A"), HomeShelf.NOT_STARTED)))
-        assertEquals(null, homeShelfBadge(MainRow.Shelf(g("A"), HomeShelf.PICK_UP)))
-        assertEquals(listOf(HomeShelf.NEW, HomeShelf.NOT_STARTED, HomeShelf.MOST_PLAYED), HomeShelf.entries.filter(::homeShelfCaptioned))
+    // A shelf game carries its own tag (Most played: its play time).
+    @Test fun shelfGamesCarryTheirTag() {
         val home = buildHome(null, emptyList(), emptyList(), HomeStats(null, null, false, null, false), listOf(HomeShelf.MOST_PLAYED to listOf(g("A"))), tag = { _, _ -> "1h" })
         assertEquals("1h", home.shelves.single().tag)
     }

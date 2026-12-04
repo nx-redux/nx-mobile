@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,13 +67,22 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
+import coil3.compose.rememberAsyncImagePainter
+import coil3.compose.rememberConstraintsSizeResolver
+import coil3.compose.useExistingImageAsPlaceholder
+import coil3.request.ImageRequest
+import coil3.size.Scale
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.BoxShown
+import com.nxredux.mobile.ui.DIMMED_ART_DECODE_SHARE
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.isStat
 import com.nxredux.mobile.ui.ownRow
+import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.backdropBoxShown
 import com.nxredux.mobile.ui.gamesLabel
@@ -294,9 +304,8 @@ internal data class BackdropRowPlace(val g: RowGeometry, val rowH: Float, val f:
 /**
  * The Backdrop row of [slot] in a box [boxDp] tall, a games caption reserve [captionH] dp under it when [captioned]: the
  * games band fitted to the body and grown into its spare height ([backdropSlotScale]), a main-menu slot fitted
- * ([backdropSlotGeometry]), then the block placed ([backdropPlacement]). Everything is sized from the shown
- * title's body ([titleRoomSizingBody]: the box less a hidden page title's [titleRoomDp]), the block centred in the whole
- * box, so a hidden title moves it up by half its room and changes nothing else.
+ * ([backdropSlotGeometry]), then the block placed ([backdropPlacement]). Everything is sized from the body less the
+ * [titleRoomDp] a main menu row takes into its box ([titleRoomSizingBody]), the block centred in the whole box.
  */
 internal fun backdropRowPlace(
     slot: BackdropSlot, captioned: Boolean, boxDp: Float, titleRoomDp: Float, captionH: Float, portraitW: Float? = null, bodyW: Float? = null,
@@ -327,18 +336,20 @@ internal fun RowGeometry.boxCapped(bodyW: Float): RowGeometry {
 internal fun RowGeometry.grown(s: Float): RowGeometry = copy(itemW = itemW * s, itemH = itemH * s, gap = gap * s)
 
 /**
- * A game caption's info rows (gameInfoLines' segments), the Backdrop's and the Carousel's ([carouselCaptionRows]) and
- * the vertical stacks', in two lines ([statRows]): the achievement count with the next goal, then the play time; a
- * row without data is left out. Any other segment joins the first row (or is it, with no stats), and one that keeps its
- * own row ([InfoLine.ownRow]) goes on a row after them. Each row is joined and drawn by
- * [infoText]; a next goal too long for the caption wraps onto the room under it ([fitCaptionRows]).
+ * A game caption's info rows (gameInfoLines' segments), the Backdrop's and the Carousel's ([carouselCaptionRows]):
+ * first what Layouts → Game info picks, the achievement count with the next goal, or the genre (any other segment
+ * joins that first row, or is it) with the release on a row of its own ([InfoLine.ownRow]); then the play time, last,
+ * on its own row. A row without data is left out. Each row is joined and drawn by [infoText]; a next goal too long for
+ * the caption wraps onto the room under it ([fitCaptionRows]).
  */
 internal fun backdropCaptionRows(lines: List<InfoLine>): List<List<InfoLine>> {
-    val (stats, other) = lines.partition { it.isStat }
-    val rows = statRows(stats).toMutableList()
+    val (time, rest) = lines.partition { it.kind == InfoKind.TIME }
+    val (stats, other) = rest.partition { it.isStat }
+    val rows = listOf(stats).filter { it.isNotEmpty() }.toMutableList()
     val (own, beside) = other.partition { it.ownRow }
     if (beside.isNotEmpty()) if (rows.isEmpty()) rows += beside else rows[0] = rows[0] + beside
     if (own.isNotEmpty()) rows += own
+    if (time.isNotEmpty()) rows += time
     return rows
 }
 
@@ -365,6 +376,7 @@ internal fun backdropPictureDelayMs(shown: String?, next: String?): Long =
  * screenshots crossfade; the dim and shade are drawn once above them, fading out with the picture when it goes plain,
  * and a new screenshot waits for the selection to settle ([backdropPictureDelayMs]).
  */
+@OptIn(ExperimentalCoilApi::class)
 @Composable
 fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier) {
     val ground = LocalNxColors.current.background
@@ -380,8 +392,23 @@ fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier) {
     val layers by animateFloatAsState(if (target != null) 1f else 0f, tween(FADE_MS, easing = NxMenuEasing), label = "backdropLayers")
     Box(modifier.fillMaxSize().background(ground)) {
         Crossfade(targetState = target, animationSpec = tween(FADE_MS, easing = NxMenuEasing), modifier = Modifier.fillMaxSize()) { shown ->
-            if (shown != null) {
-                AsyncImage(model = shown, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            // A page out of view keeps its dim and shade but holds no picture; it is back in place as the page comes.
+            if (shown != null) InView {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    // Under the dim: decoded at a share of the screen ([DIMMED_ART_DECODE_SHARE]), enlarged by the draw.
+                    // Each picture has its own slot in the crossfade, so a new request here is only a new area (a
+                    // rotation, a fold), which keeps the picture shown while the new size loads.
+                    val context = LocalPlatformContext.current
+                    val w = constraints.maxWidth
+                    val h = constraints.maxHeight
+                    val model = remember(shown, w, h, context) {
+                        val size = backgroundRequestSize(w, h, DIMMED_ART_DECODE_SHARE)
+                        if (size == null) shown
+                        else ImageRequest.Builder(context).data(shown).size(size.width, size.height).scale(Scale.FILL)
+                            .useExistingImageAsPlaceholder(true).build()
+                    }
+                    AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
             }
         }
         Box(
@@ -405,14 +432,14 @@ fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier) {
  * the caption's reserve are centred as one block between the header and the hint bar. The main menu's rows have no
  * caption block and are centred alone: the selected console's "N games" hangs 8 dp under its logo as
  * drawn ([underLogoTop]) in the accent, gliding as the logos differ; a console without a logo shows its name in the
- * slot. A collection's count is under its name ([SlotTile]). No info band.
+ * slot. A collection's count is under its name ([SlotTile]).
  * A tap on a side item selects it, a tap on the centre item opens it, a long press calls [onLongPress]. A horizontal
  * drag moves the row live by its items' positions ([rowSwipeDelta]) and, on release, selects the item nearest where
  * it would come to rest ([rowSwipeTarget]).
  * Only items [rowItem] shows are drawn and take touches. Nothing here clips.
  * The picture behind is [NxBackdropPicture], drawn by the caller. [layoutKey]: the current Screen instance; a new key
- * snaps the row to its selection, as a new list does. [titleRoom]: a hidden page title's room at the top
- * of this box: sized without it, centred with it ([backdropRowPlace]); the caller's picture doesn't move.
+ * snaps the row to its selection, as a new list does. [titleRoom]: the room at this box's top a main menu row takes
+ * in (no tab row there): sized without it, centred with it ([backdropRowPlace]); the caller's picture doesn't move.
  * [centreShift]: the row moved down this far from that centre (a main menu row centred on the screen, not its body).
  */
 @Composable
@@ -426,6 +453,8 @@ fun NxBackdrop(
     layoutKey: Any? = null,
     titleRoom: Dp = 0.dp,
     centreShift: Dp = 0.dp,
+    // A game list's: the lines the selection is placed by ([RowCaption]'s layoutInfo); null, those drawn.
+    captionLayoutInfo: (() -> List<InfoLine>)? = null,
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
@@ -441,12 +470,13 @@ fun NxBackdrop(
             fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center, shadow = shadow,
         )
         val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * 0.8f, textAlign = TextAlign.Center, shadow = shadow)
-        val captionH = rememberCaptionRoom(0f, nameStyle, infoStyle, infoRows = 2, nameLines = 1)
+        // The game list Carousel's gap before each info row ([STACK_CAPTION_GAP]), so both horizontal lists space a caption alike.
+        val captionH = rememberCaptionRoom(2 * STACK_CAPTION_GAP.value, nameStyle, infoStyle, infoRows = 2, nameLines = 1)
 
         // The games slot's band: one size in both orientations, fitted so the box, the gap and the caption reserve fit the
         // body's height, then grown into the body's spare height. The main menu's slots (logo, tool, collection) keep
         // their full size (fitted to the height), each in a row of its height. A games row, the gap and the caption
-        // reserve centred as one block; a main menu row alone. Sized without a hidden title's [titleRoom], centred in the
+        // reserve centred as one block; a main menu row alone. Sized without the taken-in [titleRoom], centred in the
         // whole box ([backdropRowPlace]).
         val captioned = games != null   // the main menu's rows carry no caption block
         val (g, rowH, f, place) = backdropRowPlace(slot, captioned, maxHeight.value, titleRoom.value, captionH, portraitW = maxWidth.value, bodyW = maxWidth.value)
@@ -464,7 +494,8 @@ fun NxBackdrop(
         val pos = rememberRowPosition(selectedIndex, count, layoutKey, games, tiles)
 
         // A games row's boxes centred in the box, not the reserved block ([rowNeighbourTop],
-        // [rowSelectedTop]): a neighbour by itself, the selection with its shadow room, the gap and its caption as drawn,
+        // [rowSelectedTop]): a neighbour by itself, the selection with its shadow room, the gap and its caption as placed
+        // ([com.nxredux.mobile.ui.captionLayoutInfo]; else as drawn),
         // the caption's height gliding with the slide (a new screen snaps), each box between the two by its distance
         // ([rowItemTop], the scale's weight). The main menu's rows keep their place ([backdropPlacement]).
         val area = maxHeight.value
@@ -490,6 +521,12 @@ fun NxBackdrop(
         // Tools and Collections take their content's width, up to the slot's, one gap apart (as on the handheld).
         val widths = rememberSlotWidths(if (games == null) tiles else emptyList(), slot, look)
         val rowLook = if (widths == null) look else look.copy(g = g.copy(gap = g.gap * CONTENT_SLOT_GAP_K), widths = widths)
+        // Consoles with their controllers: the pads beside the selection decoded ahead, at the row's pad box.
+        if (games == null) {
+            val pads = remember(tiles) { tiles.map { (it as? GridTile.Logo)?.pad } }
+            val padBox = rowPadBox(g.itemH)
+            PrefetchPads(pads, selectedIndex, padBox.w.dp, padBox.h.dp, CAROUSEL_PAD_DECODE_SHARE)
+        }
         // A drag steps by the items' mean width (the row's widths differ; the handheld has no touch to follow).
         val swipeG = if (widths == null) g else rowLook.g.copy(itemW = widths.average().toFloat())
 
@@ -501,7 +538,8 @@ fun NxBackdrop(
         // The achievements with the next goal, then the time, under the name's one line.
         if (captioned) RowCaption(
             captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, spare, selTop, rowH + capGap, colors.accent,   // the name in the accent
-            captionBadge = captionBadge,
+            rowGap = STACK_CAPTION_GAP, captionBadge = captionBadge, layoutInfo = captionLayoutInfo,
+            roomUnder = { laid -> area - CAPTION_SPARE_MARGIN - rowSelectedTop(area, rowH, capGap, laid) - rowH - capGap },
         )
     }
 }
@@ -567,26 +605,34 @@ internal fun BoxArt(game: BackdropGame) {
     val colors = LocalNxColors.current
     var failed by remember(game) { mutableStateOf(emptySet<String>()) }
     when (val shown = backdropBoxShown(game, failed)) {
-        is BoxShown.Art3d -> {
+        is BoxShown.Art3d -> InView {
             val url = shown.url
-            AsyncImage(
-                model = url, contentDescription = null, contentScale = ContentScale.Fit,
+            // One load drawn twice: the shadow and the box share its bitmap (two loads at once would each decode it),
+            // sized by the box's layout as a single image's would be.
+            val context = LocalPlatformContext.current
+            val sizer = rememberConstraintsSizeResolver()
+            val request = remember(url, context, sizer) { ImageRequest.Builder(context).data(url).size(sizer).build() }
+            val painter = rememberAsyncImagePainter(
+                model = request, contentScale = ContentScale.Fit,
+                onState = { if (it is AsyncImagePainter.State.Error) failed = failed + url },
+            )
+            Image(
+                painter = painter, contentDescription = null, contentScale = ContentScale.Fit,
                 colorFilter = ColorFilter.tint(colors.background),
                 modifier = Modifier.fillMaxSize().boxDropShadow(),
             )
-            AsyncImage(
-                model = url, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
-                onState = { if (it is AsyncImagePainter.State.Error) failed = failed + url },
-            )
+            Image(painter = painter, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().then(sizer))
         }
         is BoxShown.Cover -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val (w, h) = placeholderBoxSize(maxWidth.value, maxHeight.value)
             BoxCover(shown.url, w, h, game.title) { failed = failed + shown.url }
         }
-        is BoxShown.Wheel -> AsyncImage(
-            model = shown.url, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
-            onState = { if (it is AsyncImagePainter.State.Error) failed = failed + shown.url },
-        )
+        is BoxShown.Wheel -> InView {
+            AsyncImage(
+                model = shown.url, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+                onState = { if (it is AsyncImagePainter.State.Error) failed = failed + shown.url },
+            )
+        }
         BoxShown.Placeholder -> BoxPlaceholder(game)
     }
 }
@@ -598,10 +644,12 @@ internal fun BoxArt(game: BackdropGame) {
 @Composable
 internal fun BoxCover(url: String, w: Float, h: Float, title: String?, onError: () -> Unit) {
     BoxCase(w, h) {
-        AsyncImage(
-            model = url, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-            onState = { if (it is AsyncImagePainter.State.Error) onError() },
-        )
+        InView {
+            AsyncImage(
+                model = url, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                onState = { if (it is AsyncImagePainter.State.Error) onError() },
+            )
+        }
     }
 }
 
@@ -699,7 +747,7 @@ internal fun BoxPlaceholder(game: BackdropGame) {
         val (w, h) = placeholderBoxSize(maxWidth.value, maxHeight.value)
         BoxCase(w, h) {
             if (cover != null) {
-                AsyncImage(model = cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                InView { AsyncImage(model = cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                 Box(Modifier.fillMaxSize().background(colors.background.copy(alpha = ABSTRACT_COVER_SHADE)))   // role: the shade over an abstract cover, so its title reads
             }
             Column(
@@ -727,11 +775,30 @@ internal fun BoxPlaceholder(game: BackdropGame) {
 }
 
 /**
+ * [pad] behind its logo, larger than the slot (nothing here clips: the item draws ModulateAlpha), composed only while
+ * it shows at all, so the items around the selection hold no picture; its own scope, so showing or hiding it recomposes
+ * nothing else. A pad not decoded yet is drawn as nothing and appears in place.
+ */
+@Composable
+private fun BoxScope.SlotPad(p: ConsolePad, pad: PadFrame) {
+    val frame by rememberUpdatedState(pad)
+    val shown by remember { derivedStateOf { frame.alpha() > 0f } }   // role: controller-art brightness (shown at all)
+    if (!shown) return
+    Image(
+        padPainter(p, pad.box.w.dp, pad.box.h.dp, CAROUSEL_PAD_DECODE_SHARE), contentDescription = null,
+        modifier = Modifier.align(Alignment.Center).offset(y = pad.box.dy.dp).requiredSize(pad.box.w.dp, pad.box.h.dp)
+            .graphicsLayer { alpha = frame.alpha() },   // role: controller-art brightness
+        contentScale = ContentScale.Fit,
+        colorFilter = ColorFilter.colorMatrix(ColorMatrix(padColorMatrix(CAROUSEL_PAD_BRIGHTNESS * p.brightness, PAD_SATURATION))),
+    )
+}
+
+/**
  * A Consoles item in the logo slot, a collection in the collection slot, or a tool in the tool slot: no plate, no
  * frame. A console without a logo is its name. A console with a logo shows its game count ("N games", 14 sp) 8 dp under
  * the logo as drawn (its own aspect, Fit in the slot), past the slot's bottom when the logo fills it. A collection is its
  * name (30 sp, two lines) with its count 6 dp under it, one centred group. Every item shows its count, in its logo's or
- * name's colour (the ink), dimmed with the item; left out while unknown. [scale]: the item's own scale now (read while
+ * name's colour (the ink), dimmed with the item; one not drawn (unknown, or two screens) keeps its room. [scale]: the item's own scale now (read while
  * drawing), so a side item's count is grown back to at least [MIN_COUNT_SP] as drawn ([countGrowth]). A tool's name:
  * [toolLines] lines at [toolNameSp] between [toolNamePad]s; [toolSplit]: its pre-split lines. [pad]: how to draw the
  * tile's controller (only a Carousel passes it; Grid never does). [lit]: how far the item is into the selection (read
@@ -749,16 +816,7 @@ internal fun SlotTile(tile: GridTile, k: Float, slotW: Float, scale: () -> Float
             if (res == null) SlotText(tile.name, 24.sp * k, maxLines = 2, color = markColor)
             else BoxWithConstraints(Modifier.fillMaxSize()) {
                 val p = tile.pad
-                if (p != null && pad != null) {
-                    // Behind the logo, larger than the slot (nothing here clips: the item draws ModulateAlpha).
-                    Image(
-                        padPainter(p.res), contentDescription = null,
-                        modifier = Modifier.align(Alignment.Center).offset(y = pad.box.dy.dp).requiredSize(pad.box.w.dp, pad.box.h.dp)
-                            .graphicsLayer { alpha = pad.alpha() },   // role: controller-art brightness
-                        contentScale = ContentScale.Fit,
-                        colorFilter = ColorFilter.colorMatrix(ColorMatrix(padColorMatrix(CAROUSEL_PAD_BRIGHTNESS * p.brightness, PAD_SATURATION))),
-                    )
-                }
+                if (p != null && pad != null) SlotPad(p, pad)
                 // Fit in the slot, centred, tinted while drawing ([markColor]), so a step redraws the logo, never recomposes it.
                 val logo = painterResource(res)
                 Box(Modifier.fillMaxSize().semantics { contentDescription = tile.name }.drawFitTinted(logo, markColor))
@@ -784,15 +842,13 @@ internal fun SlotTile(tile: GridTile, k: Float, slotW: Float, scale: () -> Float
             val density = LocalDensity.current
             val size = remember(tile.name, k, font, slotW, density) { collectionNameSp(tile.name, k, slotW, measurer, font, density) }
             SlotText(tile.name, size.sp, maxLines = BACKDROP_COLLECTION_LINES, pad = BACKDROP_COLLECTION_PAD, color = markColor)
-            val count = tile.count
-            if (count != null) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    gamesLabel(count), Modifier.padding(horizontal = BACKDROP_COLLECTION_PAD.dp).countGrowthLayer(scale),
-                    color = colors.listText, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = LocalNxFont.current, fontSize = COUNT_SP.sp, textAlign = TextAlign.Center),
-                )
-            }
+            // The count's line stays without a count (two screens, an unreadable list), so the name never moves.
+            Spacer(Modifier.height(6.dp))
+            Text(
+                tile.count?.let(::gamesLabel).orEmpty(), Modifier.padding(horizontal = BACKDROP_COLLECTION_PAD.dp).countGrowthLayer(scale),
+                color = colors.listText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = LocalNxFont.current, fontSize = COUNT_SP.sp, textAlign = TextAlign.Center),
+            )
         }
         is GridTile.Tool -> Column(
             Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,

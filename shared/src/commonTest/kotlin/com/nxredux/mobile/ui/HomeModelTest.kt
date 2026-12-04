@@ -34,17 +34,6 @@ class HomeModelTest {
         assertEquals(listOf(MainRow.Pin(g1), MainRow.Pin(g2), MainRow.Pin(g3)), h.pins)
         assertEquals(listOf(t1, t2, t3, t4, t5).map { MainRow.PinnedTool(it) }, h.tools)
     }
-    // The wide face's inline games: the first [inline] row games (Continue's left out) follow Continue in the top; tools stay in [Home.tools].
-    @Test fun inlineGamesJoinTheTopAfterContinue() {
-        val h = buildHome(contOf(g1), listOf(g1, g2, g3), listOf(t1, t2), stats, inline = 2)
-        assertEquals(listOf(contOf(g1), MainRow.Pin(g2), MainRow.Pin(g3)), h.top)
-        assertEquals(emptyList(), h.pins)
-        assertEquals(listOf(MainRow.PinnedTool(t1), MainRow.PinnedTool(t2)), h.tools)
-        assertEquals(HomeView(homeStrip(stats), topCount = 3, tools = 2, games = 2), homeView(h, homeTabRows(h)))
-        val one = buildHome(cont, listOf(g1, g2), listOf(t1), stats, inline = 1)
-        assertEquals(listOf(cont, MainRow.Pin(g1)), one.top); assertEquals(listOf(MainRow.Pin(g2)), one.pins)
-        assertEquals(listOf(MainRow.PinnedTool(t1)), one.tools)
-    }
     @Test fun toolsWithinSlotsAllShow() {
         val h = buildHome(cont, listOf(g1), listOf(t1, t2, t3), stats)
         assertEquals(listOf<MainRow>(cont), h.top)
@@ -62,7 +51,7 @@ class HomeModelTest {
     }
     @Test fun viewCounts() {
         val h = buildHome(cont, listOf(g1, g2, g3), listOf(t1, t2, t3, t4, t5), stats)
-        assertEquals(HomeView(homeStrip(stats), topCount = 1, tools = 5, games = 3), homeView(h, homeTabRows(h)))
+        assertEquals(HomeView(homeStrip(stats), tools = 5, games = 3), homeView(h, homeTabRows(h)))
     }
 
     @Test fun normal() {

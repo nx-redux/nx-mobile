@@ -40,6 +40,9 @@ import com.nxredux.mobile.ui.nx.keypadKeyAt
 import com.nxredux.mobile.ui.nx.keypadKeys
 import com.nxredux.mobile.ui.nx.markInk
 import com.nxredux.mobile.ui.nx.SkinPackSource
+import com.nxredux.mobile.ui.nx.skinPictureFits
+import com.nxredux.mobile.ui.nx.PrefetchedPictures
+import com.nxredux.mobile.ui.nx.DecodeUrgency
 import com.nxredux.mobile.ui.nx.SkinGlassPass
 import com.nxredux.mobile.ui.nx.SkinPadTouch
 import com.nxredux.mobile.ui.nx.SkinPressShape
@@ -52,6 +55,7 @@ import com.nxredux.mobile.ui.nx.SKIN_STRETCH_MAX
 import androidx.compose.ui.graphics.asImageBitmap
 import com.swordfish.libretrodroid.NxLog
 import java.io.InputStream
+import java.util.concurrent.Executor
 import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -69,8 +73,20 @@ internal class PadSkinPack(val manifest: SkinPackManifest, private val open: (St
             .onFailure { NxLog.w(TAG, "skin ${manifest.id}: can't read $name: ${it.message}") }.getOrNull()
     }
 
-    /** This pack for the menu's Compose skin ([SkinPackSource]), the same pictures. */
-    fun toSource(): SkinPackSource = SkinPackSource(manifest) { picture(it)?.asImageBitmap() }
+    /**
+     * This pack for the menu's Compose skin ([SkinPackSource]), the boards decoded ahead on [background] ([urgency] while a
+     * frame waits on one). Its pictures are decoded apart from [picture]'s, so they go with the pack; one too large
+     * ([skinPictureFits]) reads as missing.
+     */
+    fun toSource(background: Executor, urgency: DecodeUrgency): SkinPackSource =
+        SkinPackSource(manifest, PrefetchedPictures({ menuPicture(it)?.asImageBitmap() }, background, urgency))
+
+    private fun menuPicture(name: String): Bitmap? = runCatching {
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open(name).use { BitmapFactory.decodeStream(it, null, size) }
+        check(skinPictureFits(size.outWidth, size.outHeight)) { "${size.outWidth}x${size.outHeight} px is past the cap" }
+        open(name).use { BitmapFactory.decodeStream(it) }
+    }.onFailure { NxLog.w(TAG, "skin ${manifest.id}: can't read $name: ${it.message}") }.getOrNull()
 
     companion object {
         private const val TAG = "PadSkin"

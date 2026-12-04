@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -16,9 +18,19 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.FixedScale
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
+import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
+import coil3.compose.useExistingImageAsPlaceholder
 import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.size.Precision
+import coil3.size.Scale
+import com.nxredux.mobile.ui.DIMMED_ART_DECODE_SHARE
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 // The default mark is a watermark behind lists and tool pages: ~5% grey after this.
@@ -105,6 +117,7 @@ internal fun backdropFit(imgW: Float?, imgH: Float?, areaW: Float, areaH: Float,
  * background sets [fade] = false and is not shifted (those images are already dark on the list side). [centred] is for
  * the NX-mark default only: it is centre-cropped instead; [markShift] moves it off centre.
  */
+@OptIn(ExperimentalCoilApi::class)
 @Composable
 fun NxScreenBackground(
     url: String?,
@@ -116,26 +129,55 @@ fun NxScreenBackground(
     request: Any? = null,   // what loads in place of [url] (an ImageRequest with transformations: a trimmed resume frame)
     onFailed: (() -> Unit)? = null,   // [url] would not load (the caller moves on to its next picture)
     onLoaded: (() -> Unit)? = null,   // [url] is drawn (a picture kept under it until then can go)
+    decodeShare: Float = 1f,   // [url] decoded at this share of the area (a picture under a dim that reads the same enlarged)
 ) {
+    // A page out of view ([pageInView]) loads nothing; its picture comes as the page does.
+    val inView = pageInView()
+    val shownUrl = url.takeIf { inView }
+    val shownRequest = request.takeIf { inView }
+    val shownFallback = fallback.takeIf { inView }
     val colors = LocalNxColors.current
-    val painter: Painter? = when {
-        url != null -> rememberAsyncImagePainter(
-            model = request ?: url,
-            onState = {
-                if (it is AsyncImagePainter.State.Error) onFailed?.invoke()
-                if (it is AsyncImagePainter.State.Success) onLoaded?.invoke()
-            },
-        )
-        fallback != null -> org.jetbrains.compose.resources.painterResource(fallback)
-        else -> null
-    }
+    val context = LocalPlatformContext.current
     BoxWithConstraints(modifier) {
+        val screenW = constraints.maxWidth
+        val screenH = constraints.maxHeight
+        // Decoded to cover the area, never at a file's full size when that is larger: every fit in [backdropFit] draws
+        // it at most at the cover scale, so the draw never enlarges a decode that was shrunk, but for a [decodeShare]
+        // under 1, enlarged by its inverse on purpose. Only the area changing (a rotation, a fold, a resized window)
+        // keeps the picture shown while the new size loads; another game's picture never stands in for this one.
+        val requested = remember { RequestedUrl() }
+        val sized = remember(shownUrl, shownRequest, screenW, screenH, decodeShare, context) {
+            val size = backgroundRequestSize(screenW, screenH, decodeShare)
+            if (shownUrl == null || shownRequest != null || size == null) null
+            else ImageRequest.Builder(context).data(shownUrl).size(size.width, size.height).scale(Scale.FILL)
+                .useExistingImageAsPlaceholder(requested.url == shownUrl).build()
+        }
+        SideEffect { requested.url = shownUrl.takeIf { shownRequest == null } }
+        // The bundled mark through the image loader ([com.nxredux.mobile.ui.BundledPictureFetcher]): the resource
+        // library would keep its full-size software decode for the life of the process. Every caller of the mark draws
+        // it centred, at [DEFAULT_MARK_ALPHA], so it decodes as a dimmed picture, enlarged by the draw. A new area keeps
+        // the mark shown while its new size decodes.
+        val mark = remember(shownFallback, screenW, screenH, context) {
+            val size = backgroundRequestSize(screenW, screenH, DIMMED_ART_DECODE_SHARE)
+            if (shownFallback == null || size == null) null
+            else ImageRequest.Builder(context).data(shownFallback).size(size.width, size.height).scale(Scale.FILL).precision(Precision.INEXACT)
+                .useExistingImageAsPlaceholder(true).build()
+        }
+        val painter: Painter? = when {
+            shownUrl != null -> rememberAsyncImagePainter(
+                model = shownRequest ?: sized ?: shownUrl,
+                onState = {
+                    if (it is AsyncImagePainter.State.Error) onFailed?.invoke()
+                    if (it is AsyncImagePainter.State.Success) onLoaded?.invoke()
+                },
+            )
+            mark != null -> rememberAsyncImagePainter(mark)
+            else -> null
+        }
         if (painter != null) {
-            val screenW = constraints.maxWidth.toFloat()
-            val screenH = constraints.maxHeight.toFloat()
             val isz = painter.intrinsicSize
             val known = isz.isSpecified && isz.height > 0f && isz.width > 0f
-            val fit = backdropFit(if (known) isz.width else null, if (known) isz.height else null, screenW, screenH, fade, centred)
+            val fit = backdropFit(if (known) isz.width else null, if (known) isz.height else null, screenW.toFloat(), screenH.toFloat(), fade, centred)
             Image(
                 painter = painter, contentDescription = null,
                 contentScale = fit.scale, alignment = fit.alignment,
@@ -163,3 +205,20 @@ fun NxScreenBackground(
         }
     }
 }
+
+/**
+ * The size a full-screen background over a [maxW] x [maxH] px area asks its picture at: [share] of the area (at most
+ * all of it), at least one pixel; null for an empty or unbounded area. The decode is never larger than the file
+ * (an inexact request is not enlarged), so a picture already smaller than the share is drawn from its own pixels.
+ */
+internal fun backgroundRequestSize(maxW: Int, maxH: Int, share: Float): IntSize? {
+    if (maxW <= 0 || maxH <= 0 || maxW == Constraints.Infinity || maxH == Constraints.Infinity) return null
+    val s = share.coerceAtMost(1f)
+    return IntSize(sharePx(maxW, s), sharePx(maxH, s))
+}
+
+/** [px] at [share], at least one pixel. */
+internal fun sharePx(px: Int, share: Float): Int = (px * share).roundToInt().coerceAtLeast(1)
+
+/** The url [NxScreenBackground] last composed (without a caller's request), so a new request can tell a size change from a new picture. */
+private class RequestedUrl { var url: String? = null }

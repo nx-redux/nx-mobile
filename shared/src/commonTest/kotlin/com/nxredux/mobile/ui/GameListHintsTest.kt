@@ -71,6 +71,18 @@ class GameListHintsTest {
         assertFalse(menuRowHintsShown(buttonHints = true, noBar = true, page = home))
     }
 
+    // The hints beside the tabs follow Button hints alone, Page title never: with buttons they show exactly while
+    // Button hints is on and nothing is typed; touch only has no hints to press.
+    @Test fun theMenuRowsHintsFollowButtonHintsNotPageTitle() {
+        val home = Screen.Systems(listOf(MenuTab(MenuCategory.HOME, emptyList()), MenuTab(MenuCategory.TOOLS, emptyList())))
+        for (title in listOf(false, true)) for (hints in listOf(false, true)) for (mode in com.nxredux.mobile.ui.nx.FooterMode.entries) {
+            val c = com.nxredux.mobile.ui.nx.launcherChromeFor(title, hints, mode)
+            val buttons = mode == com.nxredux.mobile.ui.nx.FooterMode.HINTS
+            assertEquals(hints && buttons, menuRowHintsShown(c.buttonHints, c.noBar, home), "title=$title hints=$hints $mode")
+            assertFalse(menuRowHintsShown(c.buttonHints, c.noBar, home.copy(search = "")), "title=$title hints=$hints $mode typing")
+        }
+    }
+
     @Test fun hintsFitFromTheFirstUntilOneRunsPastTheRoom() {
         assertEquals(3, hintsThatFit(listOf(40, 50, 30), gap = 10, room = 140))
         assertEquals(2, hintsThatFit(listOf(40, 50, 30), gap = 10, room = 139))

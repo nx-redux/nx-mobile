@@ -19,6 +19,8 @@ android {
         // The rooted (evdev) flavor of upstream is not built; the Shield and native pointer capture providers are.
         buildConfigField("boolean", "ROOT_BUILD", "false")
         externalNativeBuild { ndkBuild { arguments += "PRODUCT_FLAVOR=nonRoot" } }
+        // The app's release build is shrunk: what Moonlight's native code and BouncyCastle reach by name stays.
+        consumerProguardFiles("proguard-rules.pro")
     }
 
     buildFeatures { buildConfig = true }

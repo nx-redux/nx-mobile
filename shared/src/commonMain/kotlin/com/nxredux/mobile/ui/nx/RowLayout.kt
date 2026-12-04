@@ -269,7 +269,7 @@ internal fun rowLogoInset(g: RowGeometry): Pair<Float, Float> {
 /**
  * A Carousel / Backdrop row's top y (the centre tile's, or the Backdrop band's) in a body [bodyDp] tall: one block, the
  * ring or shadow room above ([GRID_RING_ROOM]), the row [itemH] and the caption room [captionDp] under it, centred in the
- * body, between the header and the hint bar (a row has no info band). The caller keeps the caption room on every tab,
+ * body, between the header and the hint bar. The caller keeps the caption room on every tab,
  * so the row stays at one height on L1/R1. A body too short for the block keeps the row [GRID_RING_ROOM] under the
  * header.
  */
@@ -279,11 +279,9 @@ internal fun rowBlockTop(bodyDp: Float, itemH: Float, captionDp: Float): Float {
 }
 
 /**
- * For Layouts → Page title Hide: a Grid, Carousel or Backdrop (row or stack) takes the hidden page title's room
- * [titleRoomDp] into its own box, [boxDp] tall, instead of a spacer above it. Its items are sized from this body, the box
- * less the room (exactly the shown title's body), so their size, count and spacing don't change; its block is then
- * centred in the whole box, from where the title would be down to the hint bar (or its kept room), so it moves up by
- * half the room. No room (the title shown): the box itself.
+ * A main menu row or stack with no tab row at its body's top (the tabs are at the bottom) takes that row's room
+ * [titleRoomDp] into its own box, [boxDp] tall: its items are sized from this body, the box less the room, and its block
+ * centred in the whole box. No room: the box itself.
  */
 internal fun titleRoomSizingBody(boxDp: Float, titleRoomDp: Float): Float = (boxDp - titleRoomDp.coerceAtLeast(0f)).coerceAtLeast(0f)
 
@@ -304,9 +302,8 @@ internal const val CAROUSEL_MAX_W = 300f
 internal data class CarouselRowPlace(val g: RowGeometry, val top: Float, val capped: Boolean = false)
 
 /**
- * The Carousel row (Home's and a game list's) in a box [boxDp] tall with [captionDp] of caption room under it: sized from the shown
- * title's body ([titleRoomSizingBody]: a hidden title's [titleRoomDp] left out), the block ([rowBlockTop])
- * centred in the whole box. On a body [bodyW] wide (any orientation: a portrait screen, or a short landscape one as a
+ * The Carousel row (Home's and a game list's) in a box [boxDp] tall with [captionDp] of caption room under it, the block
+ * ([rowBlockTop]) centred in the box. On a body [bodyW] wide (any orientation: a portrait screen, or a short landscape one as a
  * pad skin's touch screen), the selected tile (and the row's gaps) is shrunk to at most [CAROUSEL_TILE_MAX_SHARE] of
  * it, so its neighbours show either side; a wide body leaves it at [CAROUSEL_MAX_W]. The first
  * neighbours are at [CAROUSEL_SIDE_SCALE], each further one [CAROUSEL_TAPER] of the one before. The selection is never
@@ -314,8 +311,8 @@ internal data class CarouselRowPlace(val g: RowGeometry, val top: Float, val cap
  * (its gaps, its neighbours) scaled down with it, and the place says it is [CarouselRowPlace.capped]; null, no such cap
  * (Home's row).
  */
-internal fun carouselRowPlace(boxDp: Float, titleRoomDp: Float, captionDp: Float, bodyW: Float? = null, maxItemH: Float? = null): CarouselRowPlace {
-    val spec = rowGeometry(RowStyle.CAROUSEL, false, titleRoomSizingBody(boxDp, titleRoomDp), captionDp)
+internal fun carouselRowPlace(boxDp: Float, captionDp: Float, bodyW: Float? = null, maxItemH: Float? = null): CarouselRowPlace {
+    val spec = rowGeometry(RowStyle.CAROUSEL, false, boxDp, captionDp)
     val widthCapped = spec.scaledBy(min(1f, CAROUSEL_MAX_W / spec.itemW))
     val sides = widthCapped.copy(scale = CAROUSEL_SIDE_SCALE, taper = CAROUSEL_TAPER)
     val uncapped = sides.let { g ->
@@ -327,7 +324,7 @@ internal fun carouselRowPlace(boxDp: Float, titleRoomDp: Float, captionDp: Float
 }
 
 /**
- * A game-list row's tiles in its area ([areaDp] tall: the box, a hidden title's room included, the kept
+ * A game-list row's tiles in its area ([areaDp] tall: the box, a taken-in title room included, the kept
  * hint-bar room not): an unselected tile, the image alone ([itemH], scaled about its centre), centred by itself.
  */
 internal fun rowNeighbourTop(areaDp: Float, itemH: Float): Float = (areaDp - itemH) / 2

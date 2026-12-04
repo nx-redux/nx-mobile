@@ -11,13 +11,11 @@ import com.nxredux.mobile.library.RomMover
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.library.folderSummary
 import com.nxredux.mobile.library.homeSummary
-import com.nxredux.mobile.library.rewriteLines
 import com.nxredux.mobile.library.splitFolders
 import com.nxredux.mobile.library.unassignedHint
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.Recents
 import com.nxredux.mobile.tryOr
-import com.nxredux.mobile.tryQuietly
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
 import kotlinx.coroutines.CancellationException
@@ -27,7 +25,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import com.nxredux.mobile.ui.nx.NxRow
 
@@ -158,28 +155,8 @@ internal class FolderSummaryController(
         (screen.value as? Screen.FolderSummary)?.let { screen.value = it.copy(progress = done to total) }
     }
 
-    /**
-     * Every saved line naming a game the merge [moved] (old path → new) follows it: Recents, pins, hidden games,
-     * collections, and its play time. A game time failure does not hold back the lines (they would be rewritten again
-     * on every flush); its games then only start a new total at the new path.
-     */
-    private suspend fun rewriteHomeLines(moved: Map<String, String>) {
-        host.recentsLock.withLock {
-            val recents = deps.userData.readRecents()
-            val next = recents.map { r -> moved[r.path]?.let { r.copy(path = it) } ?: r }
-            if (next != recents) deps.userData.writeRecents(next)
-        }
-        val pins = deps.userData.readPins()
-        pins.map { p -> moved[p.path]?.let { p.copy(path = it) } ?: p }.takeIf { it != pins }?.let { deps.userData.writePins(it) }
-        val hidden = deps.userData.readHidden()
-        rewriteLines(hidden, moved).takeIf { it != hidden }?.let { deps.userData.writeHidden(it) }
-        for (name in collections.names()) {
-            val lines = collections.readOrNull(name) ?: continue
-            val next = rewriteLines(lines, moved)
-            if (next != lines) collections.writeMerged(name, next, lines)
-        }
-        deps.gameTime?.let { gameTime -> tryQuietly { gameTime.renamePaths(moved) } }
-    }
+    /** Every saved line naming a game the merge [moved] (old path → new) follows it ([rewriteGameLines]). */
+    private suspend fun rewriteHomeLines(moved: Map<String, String>) = rewriteGameLines(deps, host.recentsLock, collections, moved)
 
     /**
      * First setup's summary of the folder [extraId] just added, from the library its scan stored: what was found, then

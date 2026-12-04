@@ -71,6 +71,10 @@ data class NxColors(
     val inkOpen: Color = main.copy(alpha = 0.55f)
     /** List Home's unselected names: the [main] ink at 70%. */
     val inkName: Color = main.copy(alpha = 0.70f)
+    /** A genre tag's solid fill: the [main] ink, whatever the accent, so the tag reads as a label, not as text. */
+    val tagFill: Color = main
+    /** A genre tag's outline and word on its [tagFill]: black, as text on the ink. */
+    val tagInk: Color = Color(0xFF000000)
     /** An unlit tag pill (Continue) and the unlit plate behind a word: the [main] ink at 14%. */
     val inkFaint: Color = main.copy(alpha = 0.14f)
     /**
@@ -87,17 +91,16 @@ data class NxColors(
     /** The Settings help note's outer sheet (NxSettingInfoPopup): the [accent] at 14% over black, opaque. */
     val accentFaint: Color = accent.copy(alpha = 0.14f).compositeOver(Color(0xFF000000))
     /**
-     * The hint bar over art: NxHintBar's ground and the shade over a hidden bar's kept room (NxScreenScaffold). Its alpha
-     * is [NX_HINT_BAR_ALPHA], where an info band's fade starts.
+     * The hint bar over art: NxHintBar's ground. Its alpha is [NX_HINT_BAR_ALPHA].
      */
     val scrimHints: Color = Color(0xCC000000)
     /**
      * The Game Switcher's bar (GameSwitcherScreen's NxHintBar and its hidden bar's shade): darker, as screenshots can be
-     * light. Its alpha is [NX_SWITCHER_BAR_ALPHA], where the switcher's info band and the tab row's top band fade from.
+     * light. Its alpha is [NX_SWITCHER_BAR_ALPHA], where Full screen's info row fade and the tab row's top band fade from.
      */
     val scrimSwitcher: Color = Color(0xE6000000)
-    /** What dims a Backdrop game list's screenshot (NxBackdropPicture), under its shade: the picture at 25%. */
-    val scrimBackdrop: Color = Color(0xBF000000)
+    /** What dims a Backdrop game list's screenshot (NxBackdropPicture), under its shade: the picture at 15%, so the boxes in front stand clear of it. */
+    val scrimBackdrop: Color = Color(0xD9000000)
     /** A notice's backing: App's notice line and NxNotifications' toasts. */
     val scrimNotice: Color = Color(0xCC000000)
     /** The in-game menu's wash over the paused frame behind its pages (InGameMenu): the game shows only faintly. */

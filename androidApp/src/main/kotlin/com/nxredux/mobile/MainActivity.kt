@@ -53,7 +53,10 @@ import com.nxredux.mobile.ui.HOME_NOT_WRITABLE
 import com.nxredux.mobile.runner.PostureTracker
 import com.nxredux.mobile.runner.windowShape
 import com.nxredux.mobile.ui.nx.LocalPosture
+import com.nxredux.mobile.ui.nx.LocalFoldInWindow
+import com.nxredux.mobile.ui.nx.DecodeUrgency
 import com.nxredux.mobile.ui.nx.LocalSkinPacks
+import com.nxredux.mobile.ui.nx.SkinPackSlot
 import com.nxredux.mobile.ui.nx.SkinPackSource
 import com.nxredux.mobile.runner.PadSkinPack
 import com.nxredux.mobile.ui.nx.LocalRestingBars
@@ -112,6 +115,7 @@ import com.nxredux.mobile.storage.AndroidAllFilesAccess
 import com.nxredux.mobile.storage.AndroidLibraryIndexStore
 import com.nxredux.mobile.storage.AndroidPrivateFiles
 import com.nxredux.mobile.storage.AndroidSaveTransfer
+import com.nxredux.mobile.storage.AndroidGameDataRenamer
 import com.nxredux.mobile.storage.DataRoot
 import com.nxredux.mobile.storage.AndroidSidecarStore
 import com.nxredux.mobile.storage.RecentsRecorder
@@ -176,9 +180,37 @@ class MainActivity : ComponentActivity(), FolderPicker {
     // The top refresh rate while buttons (or, on Android 11-14, a finger) drive the menu; FrameRateBoost has the why.
     private val frameRateBoost by lazy { FrameRateBoost(this) }
 
-    /** The pad skin packs the menu draws (Pad theme NX Carbon), read from the assets once each. */
-    private val menuSkinPacks = HashMap<String, SkinPackSource?>()
-    private fun menuSkinPack(id: String): SkinPackSource? = menuSkinPacks.getOrPut(id) { PadSkinPack.builtIn(this, id)?.toSource() }
+    /**
+     * The pad skin's boards decoded ahead of a rotation or a fold: one thread at background priority, so the menu's
+     * frames come first and one board decodes at a time.
+     */
+    private val skinDecoderLazy = lazy {
+        Executors.newSingleThreadExecutor { r ->
+            Thread({ skinDecoderTid = Process.myTid(); Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "menu-skin").apply { isDaemon = true }
+        }
+    }
+    private val skinDecoder by skinDecoderLazy
+    @Volatile private var skinDecoderTid = 0
+
+    /** A frame waiting on the decoder's board: the decoder runs at the display's priority until it is done. */
+    private val skinDecodeUrgency = object : DecodeUrgency {
+        override fun raise() = skinDecoderPriority(Process.THREAD_PRIORITY_DISPLAY)
+        override fun lower() = skinDecoderPriority(Process.THREAD_PRIORITY_BACKGROUND)
+    }
+
+    private fun skinDecoderPriority(priority: Int) {
+        val tid = skinDecoderTid
+        if (tid != 0) runCatching { Process.setThreadPriority(tid, priority) }
+    }
+
+    /** The pad skin pack the menu draws (Appearance → Pad skin), read from the assets; another pack replaces it and its queue stops. */
+    private val menuSkinPacks = SkinPackSlot<SkinPackSource>(onDrop = { it.pictures.prefetch(emptySet()) }) { id ->
+        PadSkinPack.builtIn(this, id)?.toSource(skinDecoder, skinDecodeUrgency)
+    }
+    private fun menuSkinPack(id: String): SkinPackSource? = menuSkinPacks[id]
+
+    /** Whether the window has a fold in it, from the window manager (null until it reports): a flip's or a book's boards. */
+    private val foldInWindow = mutableStateOf<Boolean?>(null)
 
     /** Every pad event (keys, the hat and stick, the on-screen pad) on its way to the router. */
     private fun pad(event: PadEvent) {
@@ -485,6 +517,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 emulatorConfigs = AndroidEmulatorConfigStore { DataRoot.of(this) },
                 coreDefaults = { id -> if (id == NdsRenderer.CORE_ID_MELONDSDS) NdsRenderer.defaults(glesVersion) else emptyMap() },
                 gameTime = LazyGameTimeData { withContext(Dispatchers.IO) { GameTimeService.data(this@MainActivity) } },
+                gameDataRenamer = AndroidGameDataRenamer(this),
                 topFacts = AndroidTopFacts(this, AndroidRomsSources.of(this)),
                 now = System::currentTimeMillis,
                 // The process's one controller; each AppState becomes its host (index writes stay in AppState).
@@ -548,7 +581,10 @@ class MainActivity : ComponentActivity(), FolderPicker {
         // A held direction's repeats are flagged: LEFT / RIGHT switch main menu tabs on a fresh press only. Text prompts
         // (context menu, RetroAchievements) take their buttons in AppState too: A confirms the draft, B cancels.
         // SELECT + START is MENU here (the context menu on a pad with no MENU button); alone each acts on its release.
-        router = InputRouter(scope, onPress = { state.onButton(it) }, onRepeat = { state.onButton(it, repeat = true) }, menuChord = true)
+        router = InputRouter(
+            scope, onPress = { state.onButton(it) }, onRepeat = { state.onButton(it, repeat = true) }, menuChord = true,
+            onLayoutStep = { state.stepLayout(it) },
+        )
         // Same inset behaviour on every API level; App pads for the bars, only the modal pads for the IME.
         // Dark bar style: the app is always dark, so the bar icons stay light even when the system is in light mode.
         enableEdgeToEdge(
@@ -564,7 +600,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
             // This window's root gets the insets unconsumed: the pages may pad for the bars at rest ([LocalRestingBars]).
             // A stream above this window in a half-folded split: the skin is the whole device's, this window its lower part.
             val splitSkin = com.nxredux.mobile.moonlight.MoonlightSplits.splitSkinFor(androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height)
-            CompositionLocalProvider(LocalPosture provides posture.value, LocalRestingBars provides true, LocalSkinPacks provides ::menuSkinPack, com.nxredux.mobile.ui.nx.LocalSplitSkin provides splitSkin) { if (menuOnSecond.value) MenuTopScreen(state) else App(state, ::pad, keyboard = true) }
+            CompositionLocalProvider(LocalPosture provides posture.value, LocalFoldInWindow provides foldInWindow.value, LocalRestingBars provides true, LocalSkinPacks provides ::menuSkinPack, com.nxredux.mobile.ui.nx.LocalSplitSkin provides splitSkin) { if (menuOnSecond.value) MenuTopScreen(state) else App(state, ::pad, keyboard = true) }
         }
         // The stream's Controls page up: the stream has the whole window (its console skin round it); any other page: the menu
         // shares the window with the stream. The stream's own menu (its window's) has its rows done here.
@@ -744,7 +780,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
     private fun collectPosture() {
         val tracker = PostureTracker(this, area = {
             WindowMetricsCalculator.getOrCreate().computeCurrentWindowMetrics(this).bounds.height().takeIf { it > 0 }?.let { 0 to it }
-        }) { next, angle ->
+        }, onFold = { foldInWindow.value = it }) { next, angle ->
             NxLog.i("NXAPP", "main posture: $next angle=$angle")
             posture.value = next
             // the whole window's fold, for the device a stream shares with the menu (a split's lower part does not hold it)
@@ -801,6 +837,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
 
     override fun onStart() {
         super.onStart()
+        menuSkinPacks.kept?.pictures?.resume()   // the boards still to decode ahead, now the menu is in front again
         if (::kids.isInitialized) AndroidKids.menuShown(this, this, shown = true)   // the tiles are in front: the guard stops
         AppUpdates.onAppOpened(this)   // the "updated" notice, if a self-update left one
         if (handOverToHome()) return   // made home (role dialog, Android's settings) while this drawer instance ran
@@ -931,11 +968,13 @@ class MainActivity : ComponentActivity(), FolderPicker {
         contentResolver.unregisterContentObserver(rotationObserver)
         if (::router.isInitialized) { axes.release(); router.releaseAll() }
         frameRateBoost.reset()
+        menuSkinPacks.kept?.pictures?.pause()   // no board decodes ahead while a game or another app has the screen
         if (::state.isInitialized) state.onBackground()   // fetched art still waiting to be written goes out now
         super.onStop()
     }
 
     override fun onDestroy() {
+        if (skinDecoderLazy.isInitialized()) skinDecoder.shutdownNow()
         live.removeAll { it.get().let { a -> a == null || a === this } }
         if (ArtworkService.onNeedNotificationPermission === needNotificationPermission) ArtworkService.onNeedNotificationPermission = null
         if (AchievementsService.onNeedNotificationPermission === needNotificationPermission) AchievementsService.onNeedNotificationPermission = null

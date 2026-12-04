@@ -414,7 +414,7 @@ internal class OnboardingScreensController(
         )
         // The page title and the button hints: value rows that flip in place (the picture above shows the pair), then Continue.
         OnboardingStep.TITLE -> Triple(
-            "Page title and button hints", listOf("The tab row at the top of the menu (L1 / R1 switch tabs either way) and the hint bar at the bottom."),
+            "Page title and button hints", listOf("What the title row shows (a game list's title, Home's stats), and the hints along the bottom. The menu's tabs always show; L1 / R1 switch tabs."),
             listOf(
                 NxRow("Page title", secondary = showHide(deps.settings.menuPageTitle), cycleable = true),
                 NxRow("Button hints", secondary = showHide(deps.settings.menuButtonHints), cycleable = true),
@@ -516,7 +516,7 @@ internal class OnboardingScreensController(
         return listOfNotNull(
             if (category == null) SettingsKind.GAME_LIST_STYLE else SettingsKind.MENU_STYLE,
             SettingsKind.HOME_STATS.takeIf { category == MenuCategory.HOME },
-            SettingsKind.MENU_ORIENTATION.takeIf { category != null && category != MenuCategory.HOME && MenuStyles.styleOf(s.menuStyles, category) == MenuStyle.CAROUSEL },
+            SettingsKind.MENU_ORIENTATION.takeIf { category != null && MenuStyles.tabTurns(category) && MenuStyles.styleOf(s.menuStyles, category) == MenuStyle.CAROUSEL },
             SettingsKind.GAME_LIST_ORIENTATION.takeIf { category == null && host.gameListTurns(host.gameListLayout().first) },
             SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT.takeIf { category == null && settingsContent.gameListsShot().vertical },
             SettingsKind.TAB_SHOWN.takeIf { category == null },   // the Games tab, on the Game lists step

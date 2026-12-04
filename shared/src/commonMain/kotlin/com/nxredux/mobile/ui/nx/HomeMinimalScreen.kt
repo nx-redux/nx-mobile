@@ -1,51 +1,78 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.ui.HomeStrip
+import androidx.compose.ui.zIndex
+import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.ui.HomeStats
+import com.nxredux.mobile.ui.InfoLine
+import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MainRow
-import kotlin.math.max
+import com.nxredux.mobile.ui.homeGridEnd
+import com.nxredux.mobile.ui.homeMonthCells
+
+/** Minimal Home's names on a tablet, dp. */
+private const val HOME_MINIMAL_TV_NAME = 50f
+private val NO_STATS = HomeStats(null, null, signedIn = false, top = null, computed = false)
 
 /**
- * Home in the Minimal style (Layouts → Home layout: Minimal): the stats strip, then Home's [rows] as big names
- * ([homeListRows]: Continue, the pinned games, the shelves' games, the pinned tools) in the shared Minimal layout
- * ([MinimalScreen]), the selected name's tag at the end of its name. The names' band runs from the strip's bottom (or,
- * with no strip, from under the page's icons: [iconsRoom]) to the box's bottom, the tab row's top: nothing shows under
- * either. [selected] keeps the selected name as laid out, where B's morph lands.
+ * Home in the Minimal style: Home's games as big names ([homeMinimalRows]: only Continue keeps its tag) in the shared
+ * Minimal layout ([MinimalScreen]), from under the selected game's console and line ([HomeGameHeaderBlock], its [gameLine];
+ * centred on the page's icons, short of their [iconsWidth]) down to the fade over the tools strip, the
+ * strip on the tab row. On a tablet the names are 50 dp and the dock holds the tools and the stats chips. While the
+ * strip holds the selection the names keep the game last selected in its place, unlit, and the header names the tool. Reports its [HomeFrame] through
+ * [onLayout] (the strip's places follow it). [selected] keeps the selected name as laid out, where B's morph lands.
  */
 @Composable
 internal fun HomeMinimalScreen(
-    rows: List<MainRow>, selection: () -> Int, strip: HomeStrip?,
+    rows: List<MainRow>, selection: () -> Int, view: HomeView,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onHint: ((NxButton) -> Unit)?,
-    selected: MinimalSelected, modifier: Modifier = Modifier, leaving: Boolean = false, iconsRoom: Dp = 0.dp,
-    iconsWidth: Float = HOME_HEADER_ICONS_ROOM,
+    selected: MinimalSelected, onLayout: (HomeFrame) -> Unit, modifier: Modifier = Modifier, leaving: Boolean = false,
+    iconsRoom: Dp = 0.dp, layoutKey: Any? = null, gameLine: (GameEntry) -> List<InfoLine> = { emptyList() }, iconsWidth: Dp = 0.dp,
 ) {
-    val chrome = LocalLauncherChrome.current
-    val portrait = LocalPortrait.current
-    val inset = nxPageInset()
-    val shownStrip = strip?.takeIf { chrome.homeStats }   // Layouts → Home stats hides it
-    val frame = HomeFrame(0f, 0f, portrait = portrait, textScale = LocalDensity.current.fontScale, titleHidden = false, stripScale = nxTextScale())
-    val stripLines = if (shownStrip?.most != null) 2 else 1
-    // With the tab row hidden the strip moves into its room as a header, as on the other Home styles.
-    val header = if (!chrome.tabRow && shownStrip != null) homeStatsHeader(frame.copy(titleHidden = true), stripLines) else null
-    val pageStrip = shownStrip?.takeIf { header == null }
-    val (capTop, inkH) = homeStripInk(frame, stripLines)
-    val inkTop = homeListStripInkTop(homeUnderlineAbove(frame), inkH, null)
-    val names = remember(rows) { homeListRows(rows) }
-    val top = when {
-        header != null -> header.height
-        pageStrip != null -> max(0f, inkTop + inkH + 4f)
-        else -> iconsRoom.value
-    }
-    MinimalScreen(
-        names, selection, emptyList(), onSelect, onOpen, onLongPress, onHint, selected, modifier, top = top,
-        anchorTop = if (header != null && iconsRoom.value > 0f && top > iconsRoom.value) iconsRoom.value else null,
-        hideHints = chrome.emptyBarRoom, toBoxBottom = true, leaving = leaving,
-    ) {
-        HomeStripOverlay(shownStrip, pageStrip, header, stripLines, inkTop, capTop, frame, inset, iconsWidth)
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+        LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
+        val u = remember(frame) { homeUnits(frame) }
+        val tv = u.face == HomeFace.TV
+        val end = remember(rows, tv) { homeGridEnd(rows, tv) }
+        val names = remember(rows, end) { homeMinimalRows(rows.take(end)) }
+        val strip = remember(rows, end) { (end until rows.size).toList() }
+        // The strip's square selected: the names stay on the game they left.
+        val parked = remember { intArrayOf(0) }
+        val nameAt = remember(names) {
+            { val s = selection(); if (s in names.indices) s.also { parked[0] = it } else parked[0].coerceIn(0, (names.size - 1).coerceAtLeast(0)) }
+        }
+        val bottom = when {
+            tv -> u.h - homeDockTop(u) + HOME_STRIP_MARGIN + HOME_FADE
+            strip.isNotEmpty() -> u.h - homeViewBottom(u, hasTools = true)
+            else -> 0f
+        }
+        val top = homeListTop(frame, tv, iconsRoom.value)
+        MinimalScreen(
+            names, nameAt, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
+            Modifier.fillMaxSize().padding(bottom = bottom.dp).zIndex(-1f), top = top,
+            toBoxBottom = true, leaving = leaving, nameSize = HOME_MINIMAL_TV_NAME.takeIf { tv }, sizeRoomBelow = bottom.dp,
+            // The selection on the other tabs' line: the strip is short, not part of the page (the tablet's dock is).
+            lineRoomBelow = if (tv) 0.dp else bottom.dp, lit = { selection() in names.indices },
+        )
+        if (homeGameHeaderShown(LocalLauncherChrome.current, tv)) HomeGameHeaderBlock(frame, top, { homeGameHeader(rows.getOrNull(selection()), gameLine) }, iconsWidth)
+        if (tv) {
+            val stats = view.stats ?: NO_STATS
+            val dock = rows.drop(end)
+            HomeDock(
+                rows, strip.filterIndexed { k, _ -> dock[k] != MainRow.MonthCard && dock[k] != MainRow.MostPlayedCard },
+                rows.indexOf(MainRow.MonthCard).takeIf { it >= end }, rows.indexOf(MainRow.MostPlayedCard).takeIf { it >= end },
+                view.strip, remember(stats) { homeMonthCells(stats.days, stats.monthDays) }, homeTopName(MainRow.MostPlayedCard, stats),
+                view.top?.let { gamePictures(it, null, frame.portrait).urls.firstOrNull() }, selection, u, onSelect, onOpen, onLongPress,
+            )
+        } else HomeToolsStrip(rows, strip, selection, u, centred = false, onSelect, onOpen, onLongPress)
     }
 }

@@ -111,6 +111,38 @@ enum class ConsoleArt(val label: String) {
 }
 
 /**
+ * Appearance → Unselected art: how Home's Grid and Carousel, and every game list's Grid, draw the game art that is not
+ * selected. ROW_FOCUS (the default): the row holding the selection in colour, every other row greyscale. FULL_COLOUR:
+ * all in colour. GREYSCALE: all greyscale. Stored by [name] ([fromStored]).
+ */
+enum class UnselectedArt(val label: String) {
+    ROW_FOCUS("Row focus"), FULL_COLOUR("Full colour"), GREYSCALE("Greyscale");
+
+    companion object {
+        val DEFAULT = ROW_FOCUS
+
+        /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
+        fun fromStored(name: String?): UnselectedArt = entries.firstOrNull { it.name == name } ?: DEFAULT
+    }
+}
+
+/**
+ * Layouts → Tools → App icons: how the Tools tab's Grid and the app drawer draw an Android app's icon. MINIMAL (the default):
+ * its white silhouette, as every tool's. ORIGINAL: its own colours, the selection ringed in the accent. Stored by [name]
+ * ([fromStored]).
+ */
+enum class AppIconStyle(val label: String) {
+    MINIMAL("Minimal"), ORIGINAL("Original");
+
+    companion object {
+        val DEFAULT = MINIMAL
+
+        /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
+        fun fromStored(name: String?): AppIconStyle = entries.firstOrNull { it.name == name } ?: DEFAULT
+    }
+}
+
+/**
  * Layouts → List art: the picture behind or beside a game list in the List style. SCREENSHOT (the default): the
  * full-screen picture. MIX, BOX3D, BOX2D, WHEEL ([boxed]): that picture whole, in a box on the right. NONE: no picture.
  */
@@ -307,6 +339,10 @@ interface AppSettings {
     var showNetplayHint: Boolean
     /** Layouts → Consoles background ([ConsoleArt.DEFAULT] Controller). */
     var consoleArt: ConsoleArt
+    /** Appearance → Unselected art ([UnselectedArt.DEFAULT] Row focus). */
+    var unselectedArt: UnselectedArt
+    /** Layouts → Tools → App icons ([AppIconStyle.DEFAULT] Minimal). */
+    var appIconStyle: AppIconStyle
     /** Layouts → List art ([GameListArt.DEFAULT] Screenshot). */
     var gameListArt: GameListArt
     /** Layouts → Backdrop art ([BackdropArt.DEFAULT] 3D box art). */
@@ -320,16 +356,17 @@ interface AppSettings {
         get() = OptionTextSize.DEFAULT
         set(value) {}
     /**
-     * Layouts → Page title: the main menu's tab row and a game list's title (default on). Hidden, it takes effect only
-     * where a pad's buttons exist ([com.nxredux.mobile.ui.nx.launcherChromeFor]); L1 / R1 still switch tabs.
+     * Layouts → Page title: what the title row shows (default on): a game list's title and the game info under it, Home's
+     * stats and a main menu Grid's selected name and count; hidden, their room stays empty.
+     * The main menu's tabs always show ([com.nxredux.mobile.ui.nx.launcherChromeFor]).
      */
     var menuPageTitle: Boolean
-    /** Layouts → Button hints: the main menu's and game lists' hint bar (default off); hidden only where buttons exist, as [menuPageTitle]. */
+    /** Layouts → Button hints: the main menu's and game lists' hints (default off); hidden only where buttons exist, their room kept. */
     var menuButtonHints: Boolean
     /**
      * Layouts → Extra info: the launcher menus' game stats (the play time, achievements and next goal on cards, tiles,
-     * captions and the List band, Home's cards too); default on. Unlike [menuPageTitle] it applies everywhere, touch only
-     * or not. Console and collection game counts are not stats and stay. Home's strip follows [menuHomeStats].
+     * captions and the game list header, Home's cards too); default on. It applies everywhere, touch only or not; hidden,
+     * its room stays empty. Console and collection game counts are not stats and stay. Home's strip follows [menuHomeStats].
      */
     var menuExtraInfo: Boolean
     /** Layouts → Home stats: Home's stats strip (its cards' info follows [menuExtraInfo]); default on. */

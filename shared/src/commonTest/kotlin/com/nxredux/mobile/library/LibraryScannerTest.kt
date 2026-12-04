@@ -592,6 +592,59 @@ class LibraryScannerTest {
         assertEquals("$ps/.media/boxart/Final Fantasy VII.png", ff7.boxart)   // art from the system folder's .media
         assertEquals("Final Fantasy VII (USA)", ff7.name)            // map.txt by folder name
     }
+    @Test fun loose_discs_get_a_playlist_written_beside_them_and_list_as_it() = runTest {
+        val ps = "H/Roms/Sony PlayStation (PS)"
+        val saturn = "H/Roms/Sega Saturn (SATURN)"
+        val src = FakeRomsSource(dirs = mapOf(
+            "H" to listOf("Roms"), "H/Roms" to listOf("Sony PlayStation (PS)", "Sega Saturn (SATURN)"),
+            ps to listOf("Final Fantasy VII (USA) (Disc 2).chd", "Final Fantasy VII (USA) (Disc 1).chd", "Crash.chd"),
+            saturn to listOf("Panzer (Disc 1).cue", "Panzer (Disc 1).bin", "Panzer (Disc 2).cue", "Panzer (Disc 2).bin"),
+        ), texts = mapOf(
+            "$saturn/Panzer (Disc 1).cue" to "FILE \"Panzer (Disc 1).bin\" BINARY\n",
+            "$saturn/Panzer (Disc 2).cue" to "FILE \"Panzer (Disc 2).bin\" BINARY\n",
+        ))
+        val made = ArrayList<PlaylistMade>()
+        val index = LibraryScanner(src, Sidecars(src, MemorySidecarStore()) { ContentRef("H") }, playlists = PlaylistWrites(made = { made += it }))
+            .scan(ContentRef("H"), emptyList(), emptyMap())
+        assertEquals("Final Fantasy VII (USA) (Disc 1).chd\nFinal Fantasy VII (USA) (Disc 2).chd\n", src.readText(ContentRef("$ps/Final Fantasy VII (USA).m3u")))
+        assertEquals(listOf("Crash.chd" to "Crash", "Final Fantasy VII (USA).m3u" to "Final Fantasy VII"), index.systems.single { it.tag == "PS" }.games.map { it.file to it.name })
+        assertEquals(listOf("Panzer.m3u"), index.systems.single { it.tag == "SATURN" }.games.map { it.file })
+        assertEquals(
+            listOf(
+                PlaylistMade(Recents.HOME, "Roms/Sony PlayStation (PS)", ContentRef(ps), "PS", "Final Fantasy VII (USA) (Disc 1).chd", "Final Fantasy VII (USA).m3u"),
+                PlaylistMade(Recents.HOME, "Roms/Sega Saturn (SATURN)", ContentRef(saturn), "SATURN", "Panzer (Disc 1).cue", "Panzer.m3u"),
+            ),
+            made,
+        )
+        // The next scan finds the playlist and writes nothing.
+        made.clear(); src.written.clear()
+        LibraryScanner(src, Sidecars(src, MemorySidecarStore()) { ContentRef("H") }, playlists = PlaylistWrites(made = { made += it })).scan(ContentRef("H"), emptyList(), emptyMap())
+        assertEquals(emptyList(), made)
+        assertEquals(emptyList(), src.written.filter { it.endsWith(".m3u") })
+    }
+
+    @Test fun no_playlist_is_written_while_writes_are_held_back() = runTest {
+        val ps = "H/Roms/Sony PlayStation (PS)"
+        val src = FakeRomsSource(dirs = mapOf("H" to listOf("Roms"), "H/Roms" to listOf("Sony PlayStation (PS)"), ps to listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd")))
+        val index = LibraryScanner(src, Sidecars(src, MemorySidecarStore()) { ContentRef("H") }, playlists = PlaylistWrites(allowed = { false }))
+            .scan(ContentRef("H"), emptyList(), emptyMap())
+        assertEquals(emptyList(), src.written)
+        assertEquals(listOf("FF7 (Disc 1).chd"), index.systems.single { it.tag == "PS" }.games.map { it.file })   // one game until the playlist is written
+    }
+
+    @Test fun a_name_taken_or_a_failed_write_lists_a_virtual_core_set_as_its_first_disc_and_writes_nothing_over() = runTest {
+        val ps = "H/Roms/Sony PlayStation (PS)"
+        val saturn = "H/Roms/Sega Saturn (SATURN)"
+        val src = FakeRomsSource(dirs = mapOf(
+            "H" to listOf("Roms"), "H/Roms" to listOf("Sony PlayStation (PS)", "Sega Saturn (SATURN)"),
+            ps to listOf("FF7.m3u", "FF7 (Disc 1).chd", "FF7 (Disc 2).chd", "Other.chd"),
+            saturn to listOf("Panzer (Disc 1).chd", "Panzer (Disc 2).chd"),
+        ), texts = mapOf("$ps/FF7.m3u" to "Other.chd\n"), readOnly = setOf(saturn))
+        val index = LibraryScanner(src, Sidecars(src, MemorySidecarStore()) { ContentRef("H") }).scan(ContentRef("H"), emptyList(), emptyMap())
+        assertEquals("Other.chd\n", src.readText(ContentRef("$ps/FF7.m3u")))   // never replaced
+        assertEquals(setOf("FF7 (Disc 1).chd", "FF7.m3u"), index.systems.single { it.tag == "PS" }.games.map { it.file }.toSet())
+        assertEquals(2, index.systems.single { it.tag == "SATURN" }.games.size)   // a real-path core: each disc stays its own game
+    }
     @Test fun only_disc_systems_list_their_subfolders() = runTest {
         val src = CountingRomsSource(FakeRomsSource(dirs = mapOf(
             "H" to listOf("Roms"), "H/Roms" to listOf("Game Boy (GB)"),

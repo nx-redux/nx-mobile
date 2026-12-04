@@ -54,11 +54,57 @@ import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** A pad skin pack the menu can draw: its [manifest] and its pictures by file name, each decoded once ([load]: null if unreadable). */
-class SkinPackSource(val manifest: SkinPackManifest, private val load: (String) -> ImageBitmap?) {
-    private val pictures = HashMap<String, ImageBitmap?>()
-    fun picture(name: String): ImageBitmap? = pictures.getOrPut(name) { load(name) }
+/**
+ * A pad skin pack the menu can draw: its [manifest] and its [pictures] by file name (null if unreadable), each decoded
+ * once and kept while the pack is: the board drawn now when it is asked for, the others the device can draw
+ * ([menuSkinBoards]) through [SkinPictureStore.prefetch], so a rotation or a fold finds its board decoded.
+ */
+class SkinPackSource(val manifest: SkinPackManifest, val pictures: SkinPictureStore<ImageBitmap>) {
+    fun picture(name: String): ImageBitmap? = pictures.picture(name)
 }
+
+/** A pack's pictures by name: decoded once each and kept. Main thread only, apart from the decodes [prefetch] queues. */
+interface SkinPictureStore<P : Any> {
+    /** [name]'s picture, decoded here unless it is loaded or a decode behind is under way (then that one is waited for). */
+    fun picture(name: String): P?
+
+    /** Decodes [names] behind the frame, one at a time, those not loaded yet; a name no longer wanted and not started is dropped. */
+    fun prefetch(names: Set<String>)
+
+    /** Stops the decodes not started (the menu hidden); [resume] queues the wanted ones again. */
+    fun pause()
+
+    fun resume()
+}
+
+/**
+ * The one pad skin pack the menu keeps, by id, [build] the first time it is asked for (an unreadable one, null, too):
+ * asking for another hands the kept one to [onDrop] and lets it go, so stepping through Appearance → Pad skin holds a
+ * single pack, the one shown. Main thread only.
+ */
+class SkinPackSlot<T : Any>(private val onDrop: (T) -> Unit = {}, private val build: (String) -> T?) {
+    private var id: String? = null
+
+    /** The pack kept now, if any. */
+    var kept: T? = null
+        private set
+
+    operator fun get(id: String): T? {
+        if (id != this.id) {
+            kept?.let(onDrop)
+            kept = build(id)
+            this.id = id
+        }
+        return kept
+    }
+}
+
+/** The most one pad skin picture may decode to: above the largest board a shipped pack draws, so a pack's oversized picture is refused, not decoded. */
+const val SKIN_PICTURE_MAX_BYTES = 32L shl 20
+
+/** Whether a [width] x [height] px picture (ARGB, 4 bytes a px) may be decoded; a size the header could not give never may. */
+fun skinPictureFits(width: Int, height: Int, maxBytes: Long = SKIN_PICTURE_MAX_BYTES): Boolean =
+    width > 0 && height > 0 && width <= maxBytes / 4 / height
 
 /** The platform's pad skin packs by id ([com.nxredux.mobile.settings.PadTheme.skin]); null where there are none. */
 val LocalSkinPacks = staticCompositionLocalOf<(String) -> SkinPackSource?> { { null } }

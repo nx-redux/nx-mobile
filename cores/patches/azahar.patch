@@ -293,7 +293,7 @@ index 8a65f9da8..bdf4f25cf 100644
      std::vector<u8> buffer(static_cast<const u8*>(data), static_cast<const u8*>(data) + size);
      try {
 diff --git a/src/citra_libretro/core_settings.cpp b/src/citra_libretro/core_settings.cpp
-index 53fb164fe..553d2154d 100644
+index 53fb164fe..32aaf5568 100644
 --- a/src/citra_libretro/core_settings.cpp
 +++ b/src/citra_libretro/core_settings.cpp
 @@ -6,6 +6,7 @@
@@ -304,7 +304,16 @@ index 53fb164fe..553d2154d 100644
  
  #include "common/file_util.h"
  #include "common/settings.h"
-@@ -67,6 +68,7 @@ static constexpr const char* dump_textures = citra_setting(BaseKeys::dump_textur
+@@ -58,6 +59,8 @@ static constexpr const char* graphics_api = citra_setting(BaseKeys::graphics_api
+ static constexpr const char* use_hw_shader = citra_setting(BaseKeys::use_hw_shader);
+ static constexpr const char* use_shader_jit = citra_setting(BaseKeys::use_shader_jit);
+ static constexpr const char* shaders_accurate_mul = citra_setting(BaseKeys::shaders_accurate_mul);
++static constexpr const char* disable_right_eye_render =
++    citra_setting(BaseKeys::disable_right_eye_render);
+ static constexpr const char* use_disk_shader_cache = citra_setting(BaseKeys::use_disk_shader_cache);
+ static constexpr const char* resolution_factor = citra_setting(BaseKeys::resolution_factor);
+ static constexpr const char* texture_filter = citra_setting(BaseKeys::texture_filter);
+@@ -67,6 +70,7 @@ static constexpr const char* dump_textures = citra_setting(BaseKeys::dump_textur
  } // namespace graphics
  
  namespace layout {
@@ -312,7 +321,30 @@ index 53fb164fe..553d2154d 100644
  static constexpr const char* layout_option = citra_setting(BaseKeys::layout_option);
  static constexpr const char* swap_screen = citra_setting(BaseKeys::swap_screen);
  static constexpr const char* swap_screen_mode = citra_setting(BaseKeys::swap_screen_mode);
-@@ -452,11 +454,35 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+@@ -340,6 +344,22 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+             { config::disabled, "Disabled" },
+             { nullptr, nullptr }
+         },
++        config::disabled
++    },
++    {
++        config::graphics::disable_right_eye_render,
++        "Disable Right Eye Render",
++        "Disable Right Eye",
++        "Skip drawing the right eye's image while the game is shown in 2D. "
++        "Greatly improves performance in some games; turn it off if a game flickers. "
++        "Both eyes are always drawn while a stereo 3D mode is in use.",
++        nullptr,
++        config::category::graphics,
++        {
++            { config::enabled, "Enabled" },
++            { config::disabled, "Disabled" },
++            { nullptr, nullptr }
++        },
+         config::enabled
+     },
+     {
+@@ -452,11 +472,35 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
      },
  
      // Layout Category
@@ -349,7 +381,7 @@ index 53fb164fe..553d2154d 100644
          nullptr,
          config::category::layout,
          {
-@@ -472,7 +498,9 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+@@ -472,7 +516,9 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
          config::layout::swap_screen,
          "Prominent 3DS Screen",
          "Prominent Screen",
@@ -360,7 +392,7 @@ index 53fb164fe..553d2154d 100644
          nullptr,
          config::category::layout,
          {
-@@ -501,7 +529,8 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+@@ -501,7 +547,8 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
          "Large Screen Proportion",
          "Large Screen Proportion",
          "How many times larger the main screen is compared to the small screen "
@@ -370,7 +402,7 @@ index 53fb164fe..553d2154d 100644
          nullptr,
          config::category::layout,
          {
-@@ -541,7 +570,9 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+@@ -541,7 +588,9 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
          "single red/cyan image for use with red/cyan glasses. 'Interlaced' alternates "
          "the eyes on odd and even scanlines for interlaced 3D displays, and 'Reverse "
          "Interlaced' swaps which eye is on which line. 'Cardboard VR' outputs side by "
@@ -381,7 +413,7 @@ index 53fb164fe..553d2154d 100644
          nullptr,
          config::category::layout,
          {
-@@ -560,8 +591,9 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+@@ -560,8 +609,9 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
          config::layout::factor_3d,
          "Stereoscopic 3D Depth",
          "Stereo 3D Depth",
@@ -393,7 +425,7 @@ index 53fb164fe..553d2154d 100644
          nullptr,
          config::category::layout,
          {
-@@ -570,7 +602,7 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+@@ -570,7 +620,7 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
              {  "80",  "80%" }, {  "90",  "90%" }, { "100", "100%" },
              { nullptr, nullptr }
          },
@@ -402,7 +434,7 @@ index 53fb164fe..553d2154d 100644
      },
  
      // Storage Category
-@@ -719,7 +751,23 @@ static const retro_core_options_v2 options_v2 = {
+@@ -719,7 +769,23 @@ static const retro_core_options_v2 options_v2 = {
      const_cast<retro_core_option_v2_category*>(option_categories),
      const_cast<retro_core_option_v2_definition*>(option_definitions)};
  
@@ -426,7 +458,7 @@ index 53fb164fe..553d2154d 100644
      // Try v2 first, then fallback to v1 and v0 if needed
      unsigned version = 0;
      if (!LibRetro::GetCoreOptionsVersion(&version)) {
-@@ -731,6 +779,7 @@ void RegisterCoreOptions(void) {
+@@ -731,6 +797,7 @@ void RegisterCoreOptions(void) {
      if (version >= 2) {
          if (LibRetro::SetCoreOptionsV2(&options_v2)) {
              LOG_INFO(Frontend, "V2 core options set successfully");
@@ -434,7 +466,7 @@ index 53fb164fe..553d2154d 100644
              return;
          }
      }
-@@ -764,6 +813,7 @@ void RegisterCoreOptions(void) {
+@@ -764,6 +831,7 @@ void RegisterCoreOptions(void) {
  
          if (LibRetro::SetCoreOptionsV1(options_v1.data())) {
              LOG_INFO(Frontend, "V1 core options set successfully");
@@ -442,7 +474,7 @@ index 53fb164fe..553d2154d 100644
              return;
          }
      }
-@@ -817,6 +867,7 @@ void RegisterCoreOptions(void) {
+@@ -817,6 +885,7 @@ void RegisterCoreOptions(void) {
      // Set V0 variables
      if (LibRetro::SetVariables(variables.data())) {
          LOG_INFO(Frontend, "V0 core options set successfully");
@@ -450,7 +482,19 @@ index 53fb164fe..553d2154d 100644
      } else {
          LOG_ERROR(Frontend, "Failed to set core options with any version");
      }
-@@ -974,6 +1025,8 @@ static void ParseGraphicsOptions(void) {
+@@ -967,13 +1036,19 @@ static void ParseGraphicsOptions(void) {
+ #endif
+ 
+     Settings::values.shaders_accurate_mul =
+-        LibRetro::FetchVariable(config::graphics::shaders_accurate_mul, config::enabled) ==
++        LibRetro::FetchVariable(config::graphics::shaders_accurate_mul, config::disabled) ==
++        config::enabled;
++
++    LibRetro::settings.disable_right_eye_render =
++        LibRetro::FetchVariable(config::graphics::disable_right_eye_render, config::enabled) ==
+         config::enabled;
+ 
+     Settings::values.use_disk_shader_cache =
          LibRetro::FetchVariable(config::graphics::use_disk_shader_cache, config::enabled) ==
          config::enabled;
  
@@ -459,7 +503,7 @@ index 53fb164fe..553d2154d 100644
      auto resolution = LibRetro::FetchVariable(config::graphics::resolution_factor, "1");
      Settings::values.resolution_factor = std::stoi(resolution);
  
-@@ -1017,22 +1070,17 @@ static Settings::StereoRenderOption GetStereoRenderOption(const std::string& nam
+@@ -1017,22 +1092,17 @@ static Settings::StereoRenderOption GetStereoRenderOption(const std::string& nam
  }
  
  static void ParseLayoutOptions(void) {
@@ -489,7 +533,7 @@ index 53fb164fe..553d2154d 100644
  
      Settings::values.swap_screen =
          LibRetro::FetchVariable(config::layout::swap_screen, "Top") == "Bottom";
-@@ -1043,6 +1091,72 @@ static void ParseLayoutOptions(void) {
+@@ -1043,6 +1113,77 @@ static void ParseLayoutOptions(void) {
      auto large_screen_proportion =
          LibRetro::FetchVariable(config::layout::large_screen_proportion, "4.00");
      Settings::values.large_screen_proportion = std::stof(large_screen_proportion);
@@ -535,6 +579,11 @@ index 53fb164fe..553d2154d 100644
 +
 +    // Games render a second eye whenever the slider is up.
 +    Settings::values.factor_3d = both_eyes ? LibRetro::settings.factor_3d : 0u;
++
++    // Some games draw the right eye even with the slider down; skipping it is only safe while
++    // nothing shows that eye.
++    Settings::values.disable_right_eye_render =
++        !both_eyes && LibRetro::settings.disable_right_eye_render;
 +}
 +
 +std::array<retro_core_option_display, 2> LayoutOptionsDisplay(bool frontend_layout,
@@ -562,7 +611,7 @@ index 53fb164fe..553d2154d 100644
  }
  
  static void ParseStorageOptions(void) {
-@@ -1123,7 +1237,9 @@ static void ParseInputOptions(void) {
+@@ -1123,7 +1264,9 @@ static void ParseInputOptions(void) {
              "port:0,sensitivity:" + std::to_string(LibRetro::settings.motion_sensitivity) +
              ",engine:libretro";
      } else {
@@ -574,7 +623,7 @@ index 53fb164fe..553d2154d 100644
  }
  
 diff --git a/src/citra_libretro/core_settings.h b/src/citra_libretro/core_settings.h
-index 15d613d30..6d69246b9 100644
+index 15d613d30..f313bd68f 100644
 --- a/src/citra_libretro/core_settings.h
 +++ b/src/citra_libretro/core_settings.h
 @@ -4,8 +4,11 @@
@@ -589,7 +638,7 @@ index 15d613d30..6d69246b9 100644
  
  namespace LibRetro {
  
-@@ -33,9 +36,30 @@ struct CoreSettings {
+@@ -33,9 +36,33 @@ struct CoreSettings {
  
      float motion_sensitivity;
  
@@ -602,6 +651,9 @@ index 15d613d30..6d69246b9 100644
 +    Settings::StereoRenderOption render_3d;
 +
 +    u32 factor_3d;
++
++    /// "Disable Right Eye Render" as the user chose it; applied only while no stereo mode is in use.
++    bool disable_right_eye_render;
 +
  } extern settings;
  

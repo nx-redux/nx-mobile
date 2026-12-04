@@ -38,9 +38,8 @@ sealed interface MenuBackground {
  * systems'), drawn as a game list's picture, else plain black; NONE, plain black. A Carousel Consoles tab: BACKGROUND,
  * that bg.png as the Backdrop game list's picture ([MenuBackground.Backdrop]); CONTROLLER (the row's tiles carry the
  * controllers) and NONE, plain black.
- * A List Home shows the selected game's picture as a game list's List does ([MenuBackground.Game]: Layouts → List art);
- * a pinned tool and Pick a game are plain. Grid and Carousel Home are plain whatever is selected (the dashboard
- * carries the art), and everything else is plain black.
+ * Home is plain in every layout (List Home draws its game's picture itself, on the right), and everything else is
+ * plain black.
  */
 internal fun menuBackground(
     style: MenuStyle, category: MenuCategory, row: MainRow?, consoleArt: ConsoleArt = ConsoleArt.CONTROLLER, portrait: Boolean = false,
@@ -51,7 +50,7 @@ internal fun menuBackground(
         else MenuBackground.Plain
     }
     if (style != MenuStyle.LIST) return MenuBackground.Plain
-    if (category == MenuCategory.HOME) return listHomeBackground(row)
+    if (category == MenuCategory.HOME) return MenuBackground.Plain   // List Home draws its game's picture itself
     val system = row as? MainRow.System ?: return MenuBackground.Plain
     return when (consoleArt) {
         ConsoleArt.NONE -> MenuBackground.Plain
@@ -66,10 +65,3 @@ internal fun menuBackground(
 private fun consoleBg(system: MainRow.System): String? =
     (system.backdrop.bgRef ?: system.systems.firstNotNullOfOrNull { it.bgRef })?.value
 
-/** [menuBackground] for a List Home's [row] (Layouts → Consoles background is the consoles' and does not apply). */
-private fun listHomeBackground(row: MainRow?): MenuBackground = when (row) {
-    is MainRow.Continue -> MenuBackground.Game(row.entry, continueFrame(row))
-    is MainRow.Pin -> MenuBackground.Game(row.entry, row.shot)
-    is MainRow.Shelf -> MenuBackground.Game(row.entry, row.shot)
-    else -> MenuBackground.Plain   // Pick a game, a pinned tool: plain black
-}

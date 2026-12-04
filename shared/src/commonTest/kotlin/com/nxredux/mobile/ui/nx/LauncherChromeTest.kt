@@ -7,23 +7,23 @@ class LauncherChromeTest {
     private val touch = FooterMode.BUTTONS
     private val pad = FooterMode.HINTS
 
-    @Test fun the_settings_hide_their_part_only_while_buttons_exist() {
-        // The bar hidden takes Netplay with it (the menu offers it); Recent and Search become icons.
-        val noBar = LauncherChrome(buttonHints = false, netplayHint = false, topIcons = true)
-        assertEquals(noBar.copy(tabRow = false, listTitle = false), launcherChromeFor(false, false, pad))
-        assertEquals(LauncherChrome(tabRow = false, listTitle = false, buttonHints = true), launcherChromeFor(false, true, pad))
+    // With a pad: Page title and Button hints follow their settings; the hints hidden take Netplay with them (the
+    // game's menu offers it), and Recent and Search become icons.
+    @Test fun with_a_pad_page_title_and_button_hints_follow_their_settings() {
+        val noBar = LauncherChrome(buttonHints = false, netplayHint = false)
+        assertEquals(noBar.copy(listTitle = false), launcherChromeFor(false, false, pad))
+        assertEquals(LauncherChrome(listTitle = false, buttonHints = true), launcherChromeFor(false, true, pad))
         assertEquals(noBar, launcherChromeFor(true, false, pad))
         assertEquals(LauncherChrome(), launcherChromeFor(true, true, pad))
     }
 
-    // Touch-only landscape keeps the main menu's tab row (a tap on a tab is the only touch way to switch tabs); a game
-    // list's title follows the setting. No bar there; Netplay moves to the game's menu.
-    @Test fun touch_only_landscape_keeps_the_tab_row_but_not_a_list_title() {
-        val noBar = LauncherChrome(buttonHints = false, netplayHint = false, topIcons = true, noBar = true)
-        assertEquals(noBar.copy(tabRow = true, listTitle = false), launcherChromeFor(false, false, touch))
+    // Touch only: a game list's title follows Page title; no bar shows, Netplay moves to the game's menu.
+    @Test fun touch_only_the_title_follows_page_title_and_no_bar_shows() {
+        val noBar = LauncherChrome(buttonHints = false, netplayHint = false, noBar = true)
+        assertEquals(noBar.copy(listTitle = false), launcherChromeFor(false, false, touch))
         assertEquals(noBar, launcherChromeFor(true, false, touch))
-        assertEquals(LauncherChrome(listTitle = false, netplayHint = false, topIcons = true, noBar = true), launcherChromeFor(false, true, touch))
-        assertEquals(LauncherChrome(netplayHint = false, topIcons = true, noBar = true), launcherChromeFor(true, true, touch))
+        assertEquals(LauncherChrome(listTitle = false, netplayHint = false, noBar = true), launcherChromeFor(false, true, touch))
+        assertEquals(LauncherChrome(netplayHint = false, noBar = true), launcherChromeFor(true, true, touch))
     }
 
     // Layouts → Netplay hint hides its hint alone; the bar stays.
@@ -39,15 +39,17 @@ class LauncherChromeTest {
         }
     }
 
-    // Touch only, there is no hint bar at all: Netplay leads the game's menu, and no empty bar room is kept.
+    // Touch only, there is no hint bar at all: Netplay leads the game's menu.
     @Test fun touch_only_moves_netplay_to_the_menu() {
         assertEquals(false, launcherChromeFor(true, true, touch).netplayHint)
         assertEquals(true, launcherChromeFor(true, true, pad).netplayHint)
     }
 
-    @Test fun touch_only_never_keeps_an_empty_bar_room() {
-        assertEquals(false, launcherChromeFor(true, false, touch).emptyBarRoom)   // Button hints Off, touch: no strip
-        assertEquals(true, launcherChromeFor(true, false, pad).emptyBarRoom)      // with a pad: the room stays
+    // [LauncherChrome.emptyBarRoom]: Button hints Off with buttons to press hides the bar's hints. Touch only has no
+    // hints to hide; the bar's room is kept all the same ([com.nxredux.mobile.ui.gameListBody]).
+    @Test fun the_empty_bar_room_is_hints_hidden_with_buttons_to_press() {
+        assertEquals(false, launcherChromeFor(true, false, touch).emptyBarRoom)
+        assertEquals(true, launcherChromeFor(true, false, pad).emptyBarRoom)
         assertEquals(false, launcherChromeFor(true, true, pad).emptyBarRoom)
     }
 }

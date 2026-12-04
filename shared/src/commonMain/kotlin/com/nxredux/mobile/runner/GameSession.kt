@@ -24,6 +24,11 @@ data class GameSession(
      * arcade set's parent and BIOS sets ([com.nxredux.mobile.library.ArcadeCompanions]).
      */
     val companions: List<Companion> = emptyList(),
+    /**
+     * A loose multi-disc set's discs in order, [fileName] first ([com.nxredux.mobile.library.DiscSets]): the core loads a
+     * playlist of them instead of [fileName] alone. Empty for any other game.
+     */
+    val discs: List<String> = emptyList(),
     /** Arcade BIOS sets not beside [content] that the core must find in the system dir (Bios/FBN/); a missing parent is not listed. */
     val systemSets: List<String> = emptyList(),
     /** The library path (GamePath, the Recently Played key) — game time's identity; null when unknown. */

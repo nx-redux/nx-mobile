@@ -3,6 +3,7 @@ package com.nxredux.mobile.sync
 import android.content.Context
 import com.nxredux.mobile.library.ArcadeCompanions
 import com.nxredux.mobile.library.CompanionLookup
+import com.nxredux.mobile.library.DiscSets
 import com.nxredux.mobile.library.DiscSheet
 import com.nxredux.mobile.library.IndexedGame
 import com.nxredux.mobile.library.MsuSets
@@ -43,6 +44,7 @@ object AndroidSyncExtras {
             val names = ArrayList<String>()
             (DiscSheet.companions(source, folder, g.file) as? CompanionLookup.Found)?.companions?.forEach { names += it.fileName }
             names += MsuSets.loadedNames(source, folder, g.file, g.badge)
+            names += DiscSets.loadedNames(source, folder, g.file, tag)
             val core = CoreRegistry.forTag(tag)
             if (core?.id == "fbneo" && CoreRegistry.loadsArchive(tag, g.file)) {
                 ArcadeCompanions.find(source, folder, g.file, ArcadeSetsAsset.get(context)).companions.forEach { names += it.fileName }
@@ -50,7 +52,7 @@ object AndroidSyncExtras {
                 val sets = NaomiSetsAsset.get(context)
                 if (CoreRegistry.loadsArchive(tag, g.file, sets)) ArcadeCompanions.findParent(source, folder, g.file, sets).forEach { names += it.fileName }
             }
-            return names
+            return names.distinctBy { it.lowercase() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

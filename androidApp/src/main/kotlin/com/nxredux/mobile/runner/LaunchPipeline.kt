@@ -69,6 +69,7 @@ import com.nxredux.mobile.options.VulkanFallback
 import com.nxredux.mobile.options.WiiOptions
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_COMPANION_NAMES
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_COMPANION_URIS
+import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_DISCS
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_CONTENT_URI
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_CORE_FILE
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_CORE_ID
@@ -522,7 +523,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
         /** Cores that send a video view map (our core patches add it). */
         private val VIDEO_VIEW_CORES = setOf("melondsds", "azahar")
         private const val KEY_FCEUMM_TURBO_SINCE = "fceumm_turbo_since"
-        private const val SIMULATE_VULKAN_FAIL = "simulate_vulkan_fail"   // debug builds only: see attachView
+        private const val SIMULATE_VULKAN_FAIL = "simulate_vulkan_fail"   // test-hook builds only: see attachView
         private const val MUPEN64PLUS_NEXT_ID = "mupen64plus_next"
         /** Beside a real-path cache copy: what it was copied from ([realPathCopyStamp]). */
         private const val REAL_PATH_STAMP = ".nxstamp"
@@ -549,6 +550,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
         val shaderExtraction: Job,
         val realPath: Boolean,
         val companions: List<Pair<String, ContentRef>>,
+        /** A loose multi-disc set's discs in order, the content first ([com.nxredux.mobile.library.DiscSets]); empty for any other game. */
+        val discs: List<String>,
         /** The file Dolphin loads, once known: an archive's unpacked disc names its built-in cheats ([prepareContent]). */
         val dolphinContent: CompletableDeferred<String>,
         val netplayPad: NetplayPads.Pad?,
@@ -669,6 +672,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             val companionNames = activity.intent.getStringArrayExtra(EXTRA_COMPANION_NAMES) ?: emptyArray()
             val companionUris = activity.intent.getStringArrayExtra(EXTRA_COMPANION_URIS) ?: emptyArray()
             val companions = companionNames.zip(companionUris).map { (name, ref) -> name to ContentRef(ref) }
+            val discs = activity.intent.getStringArrayExtra(EXTRA_DISCS)?.toList() ?: emptyList()
             descriptorDefaults = optionExtras(activity.intent.getStringArrayExtra(EXTRA_OPTIONS) ?: emptyArray())
             // melonDS DS: GPU where the device has GLES 3.2, as a lowest-priority default; a stored value wins, none is written.
             if (coreId == NdsRenderer.CORE_ID_MELONDSDS) {
@@ -873,7 +877,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             val frontend = FrontendSettings.parse(frontendValues)
             return LaunchConfig(
                 coreFile, np, tag, title, coreId, descriptor, players, content, romFileName, home, sessionDir, extraction,
-                shaderExtraction, realPath, companions, dolphinContent, netplayPad, options, linkOptions, frontend,
+                shaderExtraction, realPath, companions, discs, dolphinContent, netplayPad, options, linkOptions, frontend,
             )
         }
     }
@@ -980,7 +984,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 battery.load() to clock?.load()
             }
             NxLog.i(TAG_LOG, "battery save: ${battery.loadedFrom ?: "none"}")
-            if (BuildConfig.DEBUG) NxTestResults.write(activity, "battery", "loadedFrom" to battery.loadedFrom, "bytes" to (sram?.size ?: 0))
+            if (BuildConfig.TEST_HOOKS) NxTestResults.write(activity, "battery", "loadedFrom" to battery.loadedFrom, "bytes" to (sram?.size ?: 0))
             // A damaged configured file is set aside as a .bak at the first save, then the game saves again. Not said for a
             // netplay copy: it is never written, so the file stays as it is.
             if (battery.damaged && cfg.sessionDir == null) toast("Save file is damaged — it will be kept as a .bak when the game saves")
@@ -1266,7 +1270,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                         if (cfg.descriptor?.id == SegaPadType.GPGX) SegaPadType.gpgxPorts(launchSega, cfg.players)?.let { controllerPorts = it }
                         if (cfg.descriptor?.id == SegaPadType.PICODRIVE && launchSega != null) controllerPorts = SegaPadType.picodrivePorts(launchSega, launchSegaPad, cfg.players)
                         cfg.netplayPad?.ports?.takeIf { it.isNotEmpty() }?.let { controllerPorts = controllerPorts + it }   // netplay: the pak's ports 0-1
-                        if (BuildConfig.DEBUG && launchSega != null) NxTestResults.write(host.activity, "pad",
+                        if (BuildConfig.TEST_HOOKS && launchSega != null) NxTestResults.write(host.activity, "pad",
                             "session" to cfg.np?.segaPad, "setting" to launchSega, "drawn" to launchSegaPad?.name,
                             "port0" to controllerPorts[0], "port1" to controllerPorts[1])
                         if (cfg.dsMenu) {
@@ -1417,8 +1421,21 @@ internal class LaunchPipeline(private val host: LaunchHost) {
      */
     private fun vfsFiles(cfg: LaunchConfig, fileName: String): List<Pair<String, ContentRef>> {
         val plain = listOf(fileName to cfg.content) + cfg.companions
+        if (cfg.discs.size > 1) return listOf(discPlaylist(cfg.discs)) + plain
         if (cfg.descriptor?.id != SegaPadType.PICODRIVE || CoreRegistry.consoleOf(cfg.tag)?.id != "md") return plain
         return MsuSets.picodriveOrder(fileName, cfg.content, cfg.companions) ?: plain
+    }
+
+    /**
+     * A playlist of a loose multi-disc set's [discs], loaded in place of the first disc so the core can swap discs. It
+     * keeps the first disc's stem: a core that names its own saves after the content (flycast's VMU) finds the ones that
+     * disc made. Written to the cache in its own folder, outside the ROM cache's sweep.
+     */
+    private fun discPlaylist(discs: List<String>): Pair<String, ContentRef> {
+        val name = "${Names.stripExtension(discs.first())}.m3u"
+        val file = File(File(host.activity.cacheDir, "disc-sets").apply { mkdirs() }, name)
+        file.writeText(discs.joinToString("\n", postfix = "\n"))
+        return name to FileRefs.of(file.absolutePath)
     }
 
     private suspend fun attachView(cfg: LaunchConfig, prepared: PreparedContent, data: GLRetroViewData) {
@@ -1524,7 +1541,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             }
             // Debug builds: a file named simulate_vulkan_fail in the app's files dir makes a Vulkan launch take the fallback
             // as a failed bridge setup would (no phone at hand fails it): `adb shell run-as <package> touch files/simulate_vulkan_fail`.
-            if (BuildConfig.DEBUG && launchedOnVulkan && (!activity.intent.hasExtra(EXTRA_NETPLAY_ROLE) || gameNetplay.local) && File(activity.filesDir, SIMULATE_VULKAN_FAIL).exists()) {
+            if (BuildConfig.TEST_HOOKS && launchedOnVulkan && (!activity.intent.hasExtra(EXTRA_NETPLAY_ROLE) || gameNetplay.local) && File(activity.filesDir, SIMULATE_VULKAN_FAIL).exists()) {
                 relaunchOnGles()
             }
         }
@@ -1537,7 +1554,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // A Wi-Fi address that came up while the game loaded was held back (pspGive): send it now.
             pspRunning = true
             pspGive()
-            if (BuildConfig.DEBUG) NxTestResults.write(host.activity, "game", "state" to "running", "tag" to gameTag, "core" to gameCoreId)
+            if (BuildConfig.TEST_HOOKS) NxTestResults.write(host.activity, "game", "state" to "running", "tag" to gameTag, "core" to gameCoreId)
             activity.intent.getStringExtra(EXTRA_GAME_PATH)?.let { path ->
                 val tag = gameTag
                 val name = intentTitle ?: path.substringAfterLast('/')

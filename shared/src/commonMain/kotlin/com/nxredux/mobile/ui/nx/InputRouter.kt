@@ -9,7 +9,8 @@ import kotlinx.coroutines.launch
  * Turns pad/keyboard events into presses; held directions auto-repeat through [onRepeat] (default: [onPress]).
  * [menuChord] (the main menu): SELECT and START press on their release, and both held together are MENU, pressed
  * once when the second goes down, neither release pressing anything (a pad with no MENU button opens the context
- * menu so; alone, SELECT and START keep their jobs).
+ * menu so; alone, SELECT and START keep their jobs). With SELECT held, Left / Right step the page's layout through
+ * [onLayoutStep] (-1 / +1, once a press), as SELECT + Left / Right steps a DS, 3DS or Wii U game's; nothing else presses.
  */
 class InputRouter(
     private val scope: CoroutineScope,
@@ -18,6 +19,7 @@ class InputRouter(
     private val repeatMs: Long = 90,
     private val onRepeat: (NxButton) -> Unit = onPress,
     private val menuChord: Boolean = false,
+    private val onLayoutStep: ((Int) -> Unit)? = null,
 ) {
     private val held = HashMap<NxButton, Job?>()
 
@@ -27,6 +29,13 @@ class InputRouter(
 
     fun onEvent(event: PadEvent) {
         if (menuChord && (event.button == NxButton.SELECT || event.button == NxButton.START)) return onChordKey(event)
+        val step = onLayoutStep
+        // Downs only: a direction held from before SELECT still needs its release to stop its repeat.
+        if (step != null && event is PadEvent.Down && NxButton.SELECT in chordHeld && (event.button == NxButton.LEFT || event.button == NxButton.RIGHT)) {
+            chordFired = true
+            step(if (event.button == NxButton.RIGHT) 1 else -1)
+            return
+        }
         when (event) {
             is PadEvent.Down -> {
                 // A Down for an already-held button (e.g. a stale hold whose Up was lost)

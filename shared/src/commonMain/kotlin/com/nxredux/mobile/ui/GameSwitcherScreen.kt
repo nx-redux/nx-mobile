@@ -98,16 +98,18 @@ internal fun switcherListRows(entries: List<SwitcherEntry>): List<NxRow> {
 
 /**
  * The Game Switcher in its layout (Layouts → Game Switcher layout): [Screen.Switcher.list] a game list's List of the
- * recent games ([GameSwitcherListScreen]), else Full screen. [info]: the selected game's (empty with Extra info hidden).
+ * recent games ([GameSwitcherListScreen]), else Full screen. [info]: the selected game's (empty with Extra info hidden);
+ * [headerInfo]: its line under the List's title ([gameListHeaderFor]). [dual]: the menu is on the second display.
  * [backdropArt]: Layouts → Backdrop art, the kind Full screen's box shows first ([boxShown]).
  */
 @Composable
 fun GameSwitcherScreen(
-    screen: Screen.Switcher, onButton: (NxButton) -> Unit, modifier: Modifier = Modifier, info: List<InfoLine> = emptyList(),
-    onSelect: (Int) -> Unit = {}, onOpen: (Int) -> Unit = {}, backdropArt: BackdropArt = BackdropArt.BOX3D,
+    screen: Screen.Switcher, onButton: (NxButton) -> Unit, modifier: Modifier = Modifier, info: () -> List<InfoLine> = { emptyList() },
+    headerInfo: () -> List<InfoLine> = { emptyList() }, onSelect: (Int) -> Unit = {}, onOpen: (Int) -> Unit = {},
+    backdropArt: BackdropArt = BackdropArt.BOX3D, dual: Boolean = false,
 ) {
-    if (screen.list && screen.entries.isNotEmpty()) GameSwitcherListScreen(screen, onButton, onSelect, onOpen, modifier, info)
-    else GameSwitcherFullScreen(screen, onButton, modifier, info, backdropArt)
+    if (screen.list && screen.entries.isNotEmpty()) GameSwitcherListScreen(screen, onButton, onSelect, onOpen, modifier, info, headerInfo, dual)
+    else GameSwitcherFullScreen(screen, onButton, modifier, info(), backdropArt)
 }
 
 /**
@@ -118,12 +120,13 @@ fun GameSwitcherScreen(
 @Composable
 private fun GameSwitcherListScreen(
     screen: Screen.Switcher, onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
-    modifier: Modifier, info: List<InfoLine>,
+    modifier: Modifier, info: () -> List<InfoLine>, headerInfo: () -> List<InfoLine>, dual: Boolean,
 ) {
     val entry = screen.entries.getOrNull(screen.index)
     // Equal hints keep one list, so the hint bar recomposes only when they change (a move between two resumable games: never).
     val hints = rememberUpdatedState(remember(entry?.resume?.canResume, entry == null) { switcherHints(entry) })
     val shownInfo = rememberUpdatedState(info)
+    val shownHeader = rememberUpdatedState(headerInfo)
     val index = rememberUpdatedState(screen.index)
     Box(modifier.fillMaxSize().background(Color.Black)) {
         // The pictures in turn ([continuePictures]): one that will not load gives way to the next, as Home's Continue card.
@@ -144,13 +147,14 @@ private fun GameSwitcherListScreen(
                 onFailed = { done(); if (shown == picture) failed++ }, onLoaded = done,
             )
         }
-        // A row launches its game: tap to highlight, tap again to resume, as a game list's.
-        CompositionLocalProvider(LocalNxTapOpens provides NxTapNeverOpens) {
+        // A row launches its game: tap to highlight, tap again to resume, as a game list's. Its header follows a console
+        // list's rules, on two screens too ([gameListChrome]).
+        CompositionLocalProvider(LocalNxTapOpens provides NxTapNeverOpens, LocalLauncherChrome provides gameListChrome(LocalLauncherChrome.current, dual)) {
             GameListFrame(
                 "Recent", MenuStyle.LIST, hints, { index.value }, dataKey = screen.entries,
                 gridTiles = { emptyList() }, backdropGames = { emptyList() },
                 listRows = { switcherListRows(screen.entries) }, captionTitle = { entry?.game?.shownName },
-                onSelect = onSelect, onOpen = onOpen, onHint = onButton, info = { shownInfo.value }, recentIcon = false,
+                onSelect = onSelect, onOpen = onOpen, onHint = onButton, info = { shownInfo.value() }, headerInfo = { shownHeader.value() }, recentIcon = false,
             )
         }
         if (screen.confirmRemove && entry != null) RemoveDialog(entry, onButton)

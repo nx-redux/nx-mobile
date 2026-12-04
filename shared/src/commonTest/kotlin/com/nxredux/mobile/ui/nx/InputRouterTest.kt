@@ -24,6 +24,35 @@ class InputRouterTest {
         advanceTimeBy(1000); runCurrent()
         assertEquals(4, presses.size)
     }
+    // The main menu: SELECT held, Left / Right step the layout (-1 / +1, once a press, no repeat) and press nothing; SELECT's
+    // release then presses nothing either. Alone, a direction still presses.
+    @Test fun select_with_left_or_right_steps_the_layout() = runTest {
+        val presses = ArrayList<NxButton>()
+        val steps = ArrayList<Int>()
+        val router = InputRouter(this, { presses += it }, menuChord = true, onLayoutStep = { steps += it })
+        router.onEvent(PadEvent.Down(NxButton.SELECT))
+        router.onEvent(PadEvent.Down(NxButton.RIGHT)); advanceTimeBy(2000); runCurrent()
+        router.onEvent(PadEvent.Up(NxButton.RIGHT))
+        router.onEvent(PadEvent.Down(NxButton.LEFT)); router.onEvent(PadEvent.Up(NxButton.LEFT))
+        router.onEvent(PadEvent.Up(NxButton.SELECT)); runCurrent()
+        assertEquals(listOf(1, -1), steps)
+        assertEquals(emptyList(), presses)
+        router.onEvent(PadEvent.Down(NxButton.RIGHT)); router.onEvent(PadEvent.Up(NxButton.RIGHT)); runCurrent()
+        assertEquals(listOf(NxButton.RIGHT), presses)
+    }
+
+    // A direction held before SELECT went down stops repeating when it is let go, though SELECT is still held.
+    @Test fun a_direction_held_before_select_stops_on_its_release() = runTest {
+        val presses = ArrayList<NxButton>()
+        val router = InputRouter(this, { presses += it }, initialDelayMs = 400, repeatMs = 90, menuChord = true, onLayoutStep = {})
+        router.onEvent(PadEvent.Down(NxButton.RIGHT)); runCurrent()
+        router.onEvent(PadEvent.Down(NxButton.SELECT))
+        router.onEvent(PadEvent.Up(NxButton.RIGHT))
+        router.onEvent(PadEvent.Up(NxButton.SELECT))
+        advanceTimeBy(2000); runCurrent()
+        assertEquals(listOf(NxButton.RIGHT, NxButton.SELECT), presses)   // SELECT alone keeps its job; RIGHT repeats no more
+    }
+
     @Test fun non_direction_buttons_do_not_repeat() = runTest {
         val presses = ArrayList<NxButton>()
         val router = InputRouter(this, { presses += it })

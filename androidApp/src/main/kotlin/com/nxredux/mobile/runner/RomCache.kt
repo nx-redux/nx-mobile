@@ -102,7 +102,7 @@ object RomCache {
         runCatching {
             val root = root(context)
             val children = (root.listFiles() ?: return).filter { it.name != HOLDS && it.name != LOCKS }
-            val alive = AppProcess.aliveCheck(context)
+            val alive = AppProcess.aliveCheck()
             val held = sweepKeep(root, alive)
             val listed = children.mapNotNull { f -> runCatching { CacheEntry(f.name, sizeOf(f), f.lastModified()) }.getOrNull() }
             val unpacking = children.filter { f -> f.isDirectory && parts(f).any { now - it.lastModified() <= PART_MAX_AGE_MILLIS } }.map { it.name }

@@ -12,6 +12,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
  */
 class DialogFocus {
     private var open by mutableIntStateOf(0)
+    /** A dialog is open: the screen under it hears only what [press] passes on. */
+    val isOpen: Boolean get() = open > 0
     private var scrolling by mutableIntStateOf(0)   // open dialogs whose text scrolls by UP and DOWN
     private var buttons by mutableIntStateOf(2)     // the newest open dialog's buttons
     /** The lit button: 0 the confirm, 1 the cancel. */

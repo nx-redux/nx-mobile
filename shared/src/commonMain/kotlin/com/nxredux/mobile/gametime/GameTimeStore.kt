@@ -139,6 +139,11 @@ class GameTimeStore(
      * The rom paths of every game in each group [window] counts (the same overlap rule, every device): a merge target and
      * all its members, so a played group's achievements are looked up under each of its games.
      */
+    /** Each session's part inside [sinceMs, nowMs], by [window]'s rule, as start until end. */
+    fun slices(sinceMs: Long, nowMs: Long): List<LongRange> =
+        q.windowSlices(since = sinceMs, now = nowMs, maxOpen = MAX_MS).executeAsList()
+            .mapNotNull { r -> val a = r.slice_start ?: return@mapNotNull null; val b = r.slice_end ?: return@mapNotNull null; (a until b).takeIf { b > a } }
+
     fun playedPaths(sinceMs: Long, nowMs: Long): Set<String> =
         q.windowGroupPaths(now = nowMs, since = sinceMs, maxOpen = MAX_MS).executeAsList().toSet()
 

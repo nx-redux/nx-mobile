@@ -12,7 +12,7 @@ class AndroidImageFitterTest {
         assertEquals(2, FitterGeometry.sampleSize(1280, 960, 640, 480))
         assertEquals(4, FitterGeometry.sampleSize(4000, 3000, 900, 675))
         assertEquals(1, FitterGeometry.sampleSize(10, 10, 10, 10))
-        assertEquals(2, FitterGeometry.sampleSize(3840, 1240, 1920, 620))   // a 4K hero decodes at half, already the cap
+        assertEquals(2, FitterGeometry.sampleSize(3840, 1240, 1440, 465))   // a 4K hero decodes at half, then scales to the cap
     }
 
     @Test fun sampleSizeKeepsEveryCapsFittedSize() {

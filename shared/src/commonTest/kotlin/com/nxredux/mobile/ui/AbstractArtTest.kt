@@ -108,4 +108,14 @@ class AbstractArtTest {
         assertNull(abstractSeedOf("file:///x.png"))
         assertNull(abstractSeedOf("nxabstract://zz"))
     }
+
+    // A picture not on disk yet: a request as large as the full render draws it whole (and keeps it); a smaller one draws
+    // only at its own size, so a tile never builds a full-size picture to shrink it.
+    @Test fun aSmallerRequestDrawsAtItsOwnSize() {
+        assertNull(abstractRenderSize(1024, 768, 1.25))
+        assertNull(abstractRenderSize(1024, 768, 1.0))
+        assertEquals(512 to 384, abstractRenderSize(1024, 768, 0.5))
+        assertEquals(256 to 192, abstractRenderSize(1024, 768, 0.25))
+        assertEquals(1 to 1, abstractRenderSize(1024, 768, 0.0001))
+    }
 }

@@ -225,6 +225,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         const val EXTRA_RESUME_SLOT = "resume_slot"  // Int save slot to load after start (0..7, 9 = auto); absent = fresh
         const val EXTRA_COMPANION_NAMES = "companion_names"  // String[]: files a disc sheet loads, as the sheet spells them, or an arcade set's parent/BIOS sets beside it (<set>.zip|7z, lowercase)
         const val EXTRA_COMPANION_URIS = "companion_uris"    // String[]: their content URIs, same order
+        const val EXTRA_DISCS = "discs"                      // String[]: a loose multi-disc set's discs in order, the content first (DiscSets)
         const val EXTRA_SYSTEM_SETS = "system_sets"          // String[]: arcade BIOS sets not beside the game, looked for in the system dir
         const val EXTRA_LAUNCH_ID = "launch_id"      // Long: the launcher's launch record (LaunchRecords), marked started once the game runs
         const val EXTRA_GAME_PATH = "game_path"      // the library path (GamePath): game time's identity; absent = not recorded
@@ -268,63 +269,63 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         /** A quit's save of a large state (Wii, PS2) on a slow phone; past it the process ends without it. */
         private const val QUIT_WRITE_WAIT_MS = 60_000L
 
-        /** Debug builds only: the latest game screen, for the adb GAME_STOP hook ([debugQuit]). Main thread. */
+        /** Test-hook builds only (BuildConfig.TEST_HOOKS): the latest game screen, for the adb GAME_STOP hook ([debugQuit]). Main thread. */
         private var debugGame: java.lang.ref.WeakReference<GameActivity>? = null
 
         /**
-         * Debug builds only (the adb GAME_STOP hook, NxGameStopReceiver): the live game quits as the menu's Quit does, so
-         * its battery save and auto state are written. False when there is none (or in release). Main thread.
+         * Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_STOP hook, NxGameStopReceiver): the live game quits as the menu's Quit does, so
+         * its battery save and auto state are written. False when there is none (or without test hooks). Main thread.
          */
         internal fun debugQuit(): Boolean {
-            if (!BuildConfig.DEBUG) return false
+            if (!BuildConfig.TEST_HOOKS) return false
             val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
             game.quitWithAutoState(chosen = true)
             return true
         }
 
-        /** Debug builds only (the adb GAME_FF hook): fast forward on or off, as the panel's tile sets it. Main thread. */
+        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_FF hook): fast forward on or off, as the panel's tile sets it. Main thread. */
         internal fun debugFastForward(on: Boolean): Boolean {
-            if (!BuildConfig.DEBUG) return false
+            if (!BuildConfig.TEST_HOOKS) return false
             val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
             game.handleMenuEffect(MenuEffect.SetSpeed(ff = on, rewind = if (on) false else null))
             return true
         }
 
-        /** Debug builds only (the adb GAME_DISC hook): changes to disc [index], as the menu's Disc row does. Main thread. */
+        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_DISC hook): changes to disc [index], as the menu's Disc row does. Main thread. */
         internal fun debugDisc(index: Int): Boolean {
-            if (!BuildConfig.DEBUG) return false
+            if (!BuildConfig.TEST_HOOKS) return false
             val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
             game.handleMenuEffect(MenuEffect.ChangeDisc(index, toast = true))
             return true
         }
 
-        /** Debug builds only (the adb GAME_RESET hook): resets the game, as the menu's Reset does. Main thread. */
+        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_RESET hook): resets the game, as the menu's Reset does. Main thread. */
         internal fun debugReset(): Boolean {
-            if (!BuildConfig.DEBUG) return false
+            if (!BuildConfig.TEST_HOOKS) return false
             val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
             game.handleMenuEffect(MenuEffect.ResetGame)
             return true
         }
 
-        /** Debug builds only (the adb GAME_PATCH hook): the Patches tab's switch for [name], as the panel sets it. Main thread. */
+        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_PATCH hook): the Patches tab's switch for [name], as the panel sets it. Main thread. */
         internal fun debugPatch(name: String, on: Boolean): Boolean {
-            if (!BuildConfig.DEBUG) return false
+            if (!BuildConfig.TEST_HOOKS) return false
             val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
             game.handleMenuEffect(MenuEffect.SetPatch(name, on))
             return true
         }
 
-        /** Debug builds only (the adb GAME_SAVE_OPTIONS hook): Save Changes for the game or the console, as the menu does. Main thread. */
+        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_SAVE_OPTIONS hook): Save Changes for the game or the console, as the menu does. Main thread. */
         internal fun debugSaveOptions(game: Boolean): Boolean {
-            if (!BuildConfig.DEBUG) return false
+            if (!BuildConfig.TEST_HOOKS) return false
             val screen = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
             screen.handleMenuEffect(if (game) MenuEffect.SaveForGame else MenuEffect.SaveForConsole)
             return true
         }
 
-        /** Debug builds only (the adb GAME_SLOT hook): saves to or loads [slot], as the menu does. Main thread. */
+        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_SLOT hook): saves to or loads [slot], as the menu does. Main thread. */
         internal fun debugSlot(slot: Int, save: Boolean): Boolean {
-            if (!BuildConfig.DEBUG) return false
+            if (!BuildConfig.TEST_HOOKS) return false
             val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
             game.handleMenuEffect(if (save) MenuEffect.SaveSlot(slot) else MenuEffect.LoadSlot(slot))
             return true
@@ -636,9 +637,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         super.onCreate(savedInstanceState)
         screens++
         latest = java.lang.ref.WeakReference(this)
-        if (BuildConfig.DEBUG) { debugGame = java.lang.ref.WeakReference(this); debugStartedAt = System.currentTimeMillis() }
-        // Debug only: a GAME test hook's game runs on a locked test device (NxTestResults.markShowWhenLocked).
-        if (BuildConfig.DEBUG && com.nxredux.mobile.test.NxTestResults.takeShowWhenLocked(this)) {
+        if (BuildConfig.TEST_HOOKS) { debugGame = java.lang.ref.WeakReference(this); debugStartedAt = System.currentTimeMillis() }
+        // Test-hook builds only: a GAME test hook's game runs on a locked test device (NxTestResults.markShowWhenLocked).
+        if (BuildConfig.TEST_HOOKS && com.nxredux.mobile.test.NxTestResults.takeShowWhenLocked(this)) {
             setShowWhenLocked(true); setTurnScreenOn(true)
             testAwake = true
         }
@@ -1136,7 +1137,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         shortcuts.pushMicSource()
     }
 
-    // Debug only: a GAME test hook's locked test device stays awake whatever the menu does.
+    // Test-hook builds only: a GAME test hook's locked test device stays awake whatever the menu does.
     private var testAwake = false
 
     /**
@@ -1327,7 +1328,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         // A quit the system destroyed the screen under (stopped, low memory) before its own finish: the game is over all the same.
         val quitCut = quitting && !isFinishing
         val over = isFinishing || quitting
-        if (BuildConfig.DEBUG && over) debugReportStopped()
+        if (BuildConfig.TEST_HOOKS && over) debugReportStopped()
         input.gcClearTriggers()   // a latched soft press never outlives the game
         stopAchievements()
         inputManager?.unregisterInputDeviceListener(input.inputDeviceListener)

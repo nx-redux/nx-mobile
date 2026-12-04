@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.GridTile
@@ -25,8 +24,6 @@ import com.nxredux.mobile.ui.InfoLine
  * edges fading. The same arguments as [NxCarousel], so a call site switches on one word. The stack sits left of centre
  * ([carouselStackGeometry]) with the caption to its right ([StackCaption]: name at 18 sp, time row and trophy row, no
  * text shadow); [alignment] RIGHT mirrors the two (Layouts → Vertical alignment).
- * [titleRoom]: a hidden page title's room at the top of this box. The stack is sized without it and centred with it
- * ([StackGeometry.centredIn]), so it and its caption move up by half the room.
  */
 @Composable
 fun NxCarouselStack(
@@ -37,7 +34,6 @@ fun NxCarouselStack(
     modifier: Modifier = Modifier,
     layoutKey: Any? = null,
     alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
-    titleRoom: Dp = 0.dp,
     onPageRows: ((Int) -> Unit)? = null,   // the items one screen shows (a game list's LEFT / RIGHT page)
     drained: Boolean = false,   // as Grid Home: no ring, the selected tile in colour, the rest grey ([NxMenuTile]'s drained)
 ) {
@@ -53,7 +49,7 @@ fun NxCarouselStack(
         // The family is the screen's (the whole window), not the body's; a window not yet measured falls back to the body.
         val screenW = if (window.width.value > 0f) window.width.value else bodyW
         val screenH = if (window.height.value > 0f) window.height.value else bodyH
-        val g = carouselStackGeometry(bodyW, titleRoomSizingBody(bodyH, titleRoom.value), screenW, screenH, portrait, gutter = inset, alignment = alignment)
+        val g = carouselStackGeometry(bodyW, bodyH, screenW, screenH, portrait, gutter = inset, alignment = alignment)
             .centredIn(bodyH)
         if (g.slotW <= 1f || g.slotH <= 1f) return@BoxWithConstraints
         if (onPageRows != null) {

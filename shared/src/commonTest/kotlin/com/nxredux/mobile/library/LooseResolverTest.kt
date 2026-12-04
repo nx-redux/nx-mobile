@@ -122,6 +122,32 @@ class LooseResolverTest {
         assertEquals(listOf("Crash.cue" to "PS", "FF7.m3u" to "PS", "Loose.bin" to "PS"), files.map { it.entry.name to it.tag })
         assertEquals(4, counting.calls.count { it.startsWith("readHead:") })   // one read per cue/m3u
     }
+    @Test fun an_extra_folders_disc_set_gets_a_playlist_and_a_read_only_one_lists_by_core() = runTest {
+        val src = FakeRomsSource(dirs = mapOf(
+            "sd/G" to listOf("PSX", "Saturn", "Locked"),
+            "sd/G/PSX" to listOf("FF7 (Disc 2).chd", "FF7 (Disc 1).chd", "Crash.chd"),
+            "sd/G/Saturn" to listOf("Panzer (Disc 1).chd", "Panzer (Disc 2).chd"),
+            "sd/G/Locked" to listOf("PSX", "Saturn"),
+            "sd/G/Locked/PSX" to listOf("MGS (Disc 1).chd", "MGS (Disc 2).chd"),
+            "sd/G/Locked/Saturn" to listOf("Grandia (Disc 1).chd", "Grandia (Disc 2).chd"),
+        ), readOnly = setOf("sd/G/Locked"))
+        val made = ArrayList<PlaylistMade>()
+        val files = LooseResolver(src, ScanReads(src, Sidecars(src, MemorySidecarStore()) { null }, null), { it.defaultTag }, playlists = PlaylistWrites(made = { made += it }))
+            .scan(ContentRef("sd/G"), "e9")
+        assertEquals(
+            setOf(
+                "FF7.m3u" to "PS", "Crash.chd" to "PS", "Panzer.m3u" to "SATURN",
+                "MGS (Disc 1).chd" to "PS", "Grandia (Disc 1).chd" to "SATURN", "Grandia (Disc 2).chd" to "SATURN",
+            ),
+            files.map { it.entry.name to it.tag }.toSet(),
+        )
+        assertEquals("FF7 (Disc 1).chd\nFF7 (Disc 2).chd\n", src.readText(ContentRef("sd/G/PSX/FF7.m3u")))
+        assertEquals(listOf(
+                PlaylistMade("e9", "PSX", ContentRef("sd/G/PSX"), "PS", "FF7 (Disc 1).chd", "FF7.m3u"),
+                PlaylistMade("e9", "Saturn", ContentRef("sd/G/Saturn"), "SATURN", "Panzer (Disc 1).chd", "Panzer.m3u"),
+            ), made.sortedBy { it.playlist })
+    }
+
     @Test fun a_png_cart_needs_a_pico8_folder_and_a_stray_png_is_not_a_game() = runTest {
         val src = FakeRomsSource(dirs = mapOf(
             "sd/G" to listOf("Pico-8", "cover.png", "Doom", "demo1.lmp"),

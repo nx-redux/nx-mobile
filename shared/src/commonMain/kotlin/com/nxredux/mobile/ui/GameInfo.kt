@@ -5,8 +5,6 @@ import com.nxredux.mobile.gametime.GameTimeFormat
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.scraper.StoredGameInfo
-import com.nxredux.mobile.settings.MenuOrientation
-import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.ui.nx.carouselGameLines
 
 /** What the menu shows under a selected game: last played and total time (game time), and RetroAchievements progress. */
@@ -51,49 +49,33 @@ internal val InfoLine.isStat: Boolean get() = kind == InfoKind.TIME || kind == I
 /** Between the info line's segments: a middle dot, a space each side. */
 internal const val INFO_SEPARATOR = " · "
 
-/** Between the last-played label and the duration in the time segment ("Today, 18s total"). */
-internal const val TIME_SEPARATOR = ", "
-
-/** After the duration in the time segment: it is the game's whole play time, not the time played that day. */
-internal const val TIME_TOTAL_SUFFIX = " total"
-
 /**
- * The time segment from the last-played label [whenLabel] ([whenText]) and the total play time [duration]:
- * "Today, 3h 16m total", "3h 16m total" without a last play, "Today" without a play time; null with neither.
+ * One segment of the info line (the UI shows the segments on one line, in order); the trophy goes before an
+ * [InfoKind.ACHIEVEMENTS] one, the clock before an [InfoKind.TIME] one (the game's whole play time, then when it was last played).
  */
-internal fun playTimeText(whenLabel: String?, duration: String?): String? = when {
-    duration == null -> whenLabel
-    whenLabel == null -> duration + TIME_TOTAL_SUFFIX
-    else -> whenLabel + TIME_SEPARATOR + duration + TIME_TOTAL_SUFFIX
-}
-
-/** One segment of the info line (the UI shows the segments on one line, in order); the trophy goes before an [InfoKind.ACHIEVEMENTS] one. */
 data class InfoLine(val kind: InfoKind, val text: String)
 
 /**
- * The selected game's info segments, each left out without data: "n of m", "Next: <title>", then the time
- * ([playTimeText]); shown joined by [INFO_SEPARATOR], e.g. "0 of 35 · Next: That Was Easy · Today, 1m 31s total". Every place
- * that shows a game's stats reads the achievements first, the play time after them.
- * [full] false (a grid tile): the achievement count without the next goal. Where [full], a game with no achievements
- * to show (signed out, or no set), or any game with [metaAlways] (Layouts → Game info: Details, the default), has its stored
- * ScreenScraper facts ([meta]) in their place, after the play time: its genre ([noGenre] without one: [NO_GENRE] in the
- * menus, so every caption keeps its pill), then "<year> · <publisher>", left out without data.
+ * The selected game's info segments, each left out without data: what Layouts → Game info picks first, the play time
+ * (its whole play time, Game Tracker's duration, then [whenText] of its last play: "3h 16m · Yesterday") last.
+ * Achievements: "n of m" and "Next: <title>". Details ([metaAlways], the default), or a game with no achievements to show (signed out, or no set): its stored ScreenScraper
+ * facts ([meta]), its genre ([noGenre] without one: [NO_GENRE] in the menus, so every caption keeps its pill), then
+ * "<year> · <publisher>". [full] false (a grid tile): the achievement count without the next goal, no details.
  */
 internal fun gameInfoLines(
     info: GameInfo?, now: Long, full: Boolean, meta: StoredGameInfo? = null, metaAlways: Boolean = false, noGenre: String? = null,
 ): List<InfoLine> = buildList {
-    val timeLine = playTimeText(info?.lastPlayedAt?.let { whenText(now, it) }, info?.totalMs?.let(GameTimeFormat::duration))?.let { InfoLine(InfoKind.TIME, it) }
-    val ra = info?.ra?.takeUnless { full && metaAlways }
+    val ra = info?.ra?.takeIf { it.total > 0 }?.takeUnless { full && metaAlways }
     if (ra != null) {
         add(InfoLine(InfoKind.ACHIEVEMENTS, "${ra.unlocked} of ${ra.total}"))
         if (full && ra.next != null) add(InfoLine(InfoKind.NEXT, "Next: ${ra.next}"))
-        if (timeLine != null) add(timeLine)
-    } else {
-        if (timeLine != null) add(timeLine)
-        if (!full) return@buildList
+    } else if (full) {
         (meta?.genre?.trim()?.ifEmpty { null } ?: noGenre)?.let { add(InfoLine(InfoKind.GENRE, it)) }
         val release = listOfNotNull(meta?.year?.trim()?.ifEmpty { null }, meta?.publisher?.trim()?.ifEmpty { null }).joinToString(INFO_SEPARATOR)
         if (release.isNotEmpty()) add(InfoLine(InfoKind.RELEASE, release))
+    }
+    info?.totalMs?.takeIf { it > 0L }?.let { ms ->
+        add(InfoLine(InfoKind.TIME, listOfNotNull(GameTimeFormat.duration(ms), info.lastPlayedAt?.let { whenText(now, it) }).joinToString(INFO_SEPARATOR)))
     }
 }
 
@@ -172,6 +154,15 @@ internal fun launcherGameInfo(gameInfo: Map<String, GameInfo>, extraInfo: Boolea
 internal fun gameInfoFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, full: Boolean, meta: GameMeta = GameMeta.NONE): List<InfoLine> =
     game?.let { gameInfoLines(gameInfo[it.path], now, full, meta.byPath[it.path], meta.always, NO_GENRE.takeIf { meta.shown }) }.orEmpty()
 
+/**
+ * The lines a game list row places its selected card by ([com.nxredux.mobile.ui.nx.RowCaption]'s layoutInfo): [game]'s
+ * caption as it draws with Extra info on and one screen, from the unfiltered [gameInfo] (achievements as signed in or
+ * out now) and the [stored] facts, as Layouts → Game info picks them ([always]); none for no game. Extra info and two
+ * screens change what the caption draws, never where the card sits.
+ */
+internal fun captionLayoutInfo(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, stored: Map<String, StoredGameInfo>, always: Boolean): List<InfoLine> =
+    gameInfoFor(gameInfo, now, game, full = true, launcherGameMeta(stored, always, extraInfo = true))
+
 /** [GameMeta] for the launcher menus: none while Layouts → Extra info hides the game info ([launcherGameInfo]). */
 internal fun launcherGameMeta(byPath: Map<String, StoredGameInfo>, always: Boolean, extraInfo: Boolean): GameMeta =
     if (extraInfo) GameMeta(byPath, always, shown = true) else GameMeta.NONE
@@ -196,40 +187,13 @@ internal fun rowTileInfo(rows: List<MainRow>, gameInfo: Map<String, GameInfo>, n
     { i -> gameInfoFor(gameInfo, now, rows.getOrNull(i).game(), full = false) }
 
 /**
- * A game list Grid's per-tile info: entry index to that game's tile info, as [rowTileInfo], then its details from the
- * stored facts ([meta], as Layouts → Extra info lets the menus show them, whatever Game info says: [gameTileLines]). Read lazily
- * per tile, where its caption shows.
- */
-internal fun entryTileInfo(entries: List<Listed>, gameInfo: Map<String, GameInfo>, now: Long, meta: GameMeta = GameMeta.NONE): (Int) -> List<InfoLine> =
-    { i ->
-        val game = entries.getOrNull(i)?.game
-        // The details have their own rows: Layouts → Game info does not trade them for the achievements here.
-        gameTileLines(gameInfoFor(gameInfo, now, game, full = false), if (!meta.shown) emptyList() else gameInfoFor(gameInfo, now, game, full = true, meta.copy(always = true)))
-    }
-
-/**
- * [game]'s full info where its details have a place of their own (a game list's horizontal Carousel: the time and
- * achievements in the picture, the details under the name, [carouselGameLines]): both, whatever Layouts → Game info
- * says ([GameMeta.always] trades one for the other only where they share a place). Extra info off ([meta] not shown):
- * no details.
+ * [game]'s stats (the time, the achievements: [carouselGameLines]' picture half) and its details (the genre,
+ * "<year> · <publisher>": its other half), both whatever Layouts → Game info says, for a game list header's line to
+ * pick from ([com.nxredux.mobile.ui.gameListHeaderLine]), falling back to the kind Game info did not pick. Extra info
+ * off ([meta] not shown): no details.
  */
 internal fun gameInfoApart(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta): List<InfoLine> {
     val stats = carouselGameLines(gameInfoFor(gameInfo, now, game, full = true, meta.copy(always = false))).picture
     val details = if (!meta.shown) emptyList() else carouselGameLines(gameInfoFor(gameInfo, now, game, full = true, meta.copy(always = true))).underTitle
     return stats + details
 }
-
-/**
- * A game list's selected [game]'s info in [style] and [orientation]: where its stats and details have places of their
- * own (a Grid: the line under the title and the selected tile, [gridHeaderInfo]) both, whatever Layouts → Game info
- * says ([gameInfoApart]); elsewhere (including Carousel) as Game info says ([gameInfoFor]).
- */
-internal fun gameListInfo(style: MenuStyle, orientation: MenuOrientation, gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta): List<InfoLine> =
-    if (style == MenuStyle.GRID) gameInfoApart(gameInfo, now, game, meta)
-    else gameInfoFor(gameInfo, now, game, full = true, meta)
-
-/**
- * A game list Grid tile's lines: its count-only [stats] (the time, the achievement count), then the details of its
- * [full] info (the genre, "<year> · <publisher>": what a Carousel puts under its name, [carouselGameLines]).
- */
-internal fun gameTileLines(stats: List<InfoLine>, full: List<InfoLine>): List<InfoLine> = stats + carouselGameLines(full).underTitle

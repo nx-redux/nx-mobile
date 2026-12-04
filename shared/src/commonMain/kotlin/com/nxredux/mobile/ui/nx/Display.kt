@@ -15,3 +15,6 @@ expect fun rememberControllerConnected(): Boolean
  */
 @Composable
 expect fun rememberHasTouchscreen(): Boolean
+
+/** Whether a blur modifier draws a blur on this device (a no-op below Android 12, the picture drawn sharp). */
+internal expect val blurDraws: Boolean
