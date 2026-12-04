@@ -496,6 +496,7 @@ class ArtworkController(
         ArtSlot.BOX_3D -> boxart
         ArtSlot.WHEEL -> wheel
         ArtSlot.MIX -> mix
+        ArtSlot.SQUARE -> square
         else -> null
     }
 

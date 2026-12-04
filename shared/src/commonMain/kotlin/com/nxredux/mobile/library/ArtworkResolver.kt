@@ -20,7 +20,7 @@ import kotlinx.coroutines.sync.withLock
 class ArtworkResolver(private val source: RomsSource) {
     companion object {
         /** The typed `.media` subfolders a game's art is read from. */
-        val TYPED = listOf("boxart", "boxart2d", "box2d", "screenshot", "wheel", "mix")
+        val TYPED = listOf("boxart", "boxart2d", "box2d", "screenshot", "wheel", "mix", "square")
         private val JPEG = listOf(".jpg", ".jpeg")
     }
 

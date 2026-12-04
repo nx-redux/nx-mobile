@@ -112,4 +112,8 @@ class ArtFitTest {
         assertEquals(ImageType.UNKNOWN, imageTypeOf(b(0x89, 0x50)))
         assertEquals(ImageType.UNKNOWN, imageTypeOf(ByteArray(0)))
     }
+
+    @Test fun square_is_capped_at_1024() {
+        assertEquals(ArtCap(1024, 1024), ArtCaps.of(ArtSlot.SQUARE))
+    }
 }

@@ -8,6 +8,7 @@ package com.nxredux.mobile.scraper
  */
 enum class ArtSlot(val folder: String) {
     BOX_3D("boxart"), BOX_2D("boxart2d"), SCREENSHOT("screenshot"), GRID("grid"), HERO("hero"), WHEEL("wheel"), MIX("mix"),
+    SQUARE("square"),
 }
 
 /** The slot whose folder a hit of this kind is written to: a grid is a 2D box, a hero a screenshot; any other, itself. */
@@ -58,7 +59,8 @@ data class ArtCap(val maxW: Int, val maxH: Int, val force: ArtEncoding? = null, 
  * The rest follow the largest place each is drawn sharp on a 1080-tall screen. A box (3D, or a grid written as the 2D
  * box) is at most the List art's box, 70% of the screen's height: 756 px. A screenshot fills the Game Switcher, a 4:3
  * handheld's whole 1280 x 960. A hero, written as the screenshot, is at most the Details banner's width (1080 px on a
- * phone) where a resume frame is not drawn in its place; its wider uses are dimmed backgrounds.
+ * phone) where a resume frame is not drawn in its place; its wider uses are dimmed backgrounds. A square is drawn
+ * as a Grid or Carousel tile and kept at the source's size up to 1024 px.
  */
 object ArtCaps {
     fun of(slot: ArtSlot): ArtCap = when (slot) {
@@ -68,6 +70,7 @@ object ArtCaps {
         ArtSlot.SCREENSHOT -> ArtCap(1280, 960)                           // as the source: pixel art stays lossless
         ArtSlot.GRID -> ArtCap(512, 768, ArtEncoding.JPEG, 85)
         ArtSlot.HERO -> ArtCap(1440, 480, ArtEncoding.JPEG, 85)
+        ArtSlot.SQUARE -> ArtCap(1024, 1024)
     }
 }
 

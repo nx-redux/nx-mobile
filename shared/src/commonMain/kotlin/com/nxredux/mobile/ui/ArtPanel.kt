@@ -45,6 +45,7 @@ data class ArtSection(val slot: ArtSlot, val title: String, val columns: Int, va
         ArtSlot.SCREENSHOT -> 4f / 3f
         ArtSlot.WHEEL -> 2f
         ArtSlot.MIX -> MixCompositor.W.toFloat() / MixCompositor.H
+        ArtSlot.SQUARE -> 1f
         else -> 3f / 4f
     }
 }
@@ -56,6 +57,7 @@ private val SECTIONS = listOf(
     Triple(ArtSlot.BOX_3D, "3D box", 3),
     Triple(ArtSlot.WHEEL, "Wheel", 2),
     Triple(ArtSlot.MIX, "Mix", 2),
+    Triple(ArtSlot.SQUARE, "Square", 3),
 )
 
 /** [tiles] in their sections by file slot ([ArtSlot.fileSlot]: a grid is a 2D box, a hero a screenshot), each as found; empty ones left out. */
@@ -199,6 +201,7 @@ internal fun artTileLabel(o: ArtOption): String {
     val extra = when {
         o.source == SourceId.SGDB && o.slot == ArtSlot.GRID -> "Grid"
         o.source == SourceId.SGDB && o.slot == ArtSlot.HERO -> "Hero"
+        o.source == SourceId.SGDB && o.slot == ArtSlot.SQUARE -> "Square"
         else -> o.note?.takeIf { it.isNotBlank() }
     }
     return if (extra == null) name else "$name · $extra"

@@ -151,6 +151,7 @@ class ScrapeEngine(
             return ArtRefs(
                 boxart = pick(ArtSlot.BOX_3D, c.boxart, before.boxart, after.boxart), box2d = pick(ArtSlot.BOX_2D, c.box2d, before.box2d, after.box2d),
                 screenshot = shot, wheel = pick(ArtSlot.WHEEL, c.wheel, before.wheel, after.wheel), mix = pick(ArtSlot.MIX, c.mix, before.mix, after.mix),
+                square = pick(ArtSlot.SQUARE, c.square, before.square, after.square),
                 heroShot = if (shot == after.screenshot) after.heroShot else c.heroShot,
             )
         }
@@ -472,7 +473,8 @@ class ScrapeEngine(
             guard { logged.hero((t.segments(ArtSlot.SCREENSHOT) + shot.name).joinToString("/")) } == true
         return ArtRefs(
             boxart = slot(ArtSlot.BOX_3D.folder), box2d = slot(ArtSlot.BOX_2D.folder) ?: slot(LEGACY_BOX2D_FOLDER),
-            screenshot = shot?.ref?.value, wheel = slot(ArtSlot.WHEEL.folder), mix = slot(ArtSlot.MIX.folder), heroShot = heroShot,
+            screenshot = shot?.ref?.value, wheel = slot(ArtSlot.WHEEL.folder), mix = slot(ArtSlot.MIX.folder), square = slot(ArtSlot.SQUARE.folder),
+            heroShot = heroShot,
         )
     }
 
@@ -552,6 +554,8 @@ class ScrapeEngine(
         // The extras: without Replace only when the index and the disk have none.
         var want2d = ex.box2d && (replace || !(ref.have.box2d || onDisk.box2d))
         var wantWheel = ex.wheel && (replace || !(ref.have.wheel || onDisk.wheel))
+        // The square rides along with a game that is fetched anyway; it is never a reason to fetch one.
+        var wantSquare = replace || !(ref.art.square != null || before.square != null)
         if (!replace) {
             if (onDisk.box) needBox = false
             if (onDisk.screenshot) needShot = false
@@ -573,6 +577,7 @@ class ScrapeEngine(
             }
             if (ArtSlot.WHEEL in p) wantWheel = false
             if (ArtSlot.MIX in p) wantMix = false
+            if (ArtSlot.SQUARE in p) wantSquare = false
         }
         applyPicks(picks)
         /** The picks at the game's start: a pick made since has changed the folder under this run's listings. */
@@ -681,6 +686,7 @@ class ScrapeEngine(
                     // others), unless the wide pass asks it now anyway.
                     if (wantWheel && ArtSlot.WHEEL in src.slots && (!src.wheelLast || isNotEmpty() || wide)) add(ArtSlot.WHEEL)
                     if (wantMix && ArtSlot.MIX in src.slots) add(ArtSlot.MIX)
+                    if (wantSquare && ArtSlot.SQUARE in src.slots && isNotEmpty()) add(ArtSlot.SQUARE)
                 }
                 // The wide pass's slots ride on this call (a second lookup could cost another request): their hits are
                 // only recorded, the writes below stay gated by what the game lacks, and a source asked only for them
@@ -725,6 +731,9 @@ class ScrapeEngine(
                 // The source's mix, placed on the mix canvas; the app builds none then.
                 if (!storageFailed && wantMix) firstWritten(hits.filter { it.slot == ArtSlot.MIX })?.let {
                     wantMix = false; mixFetched = true; writers += src.shortLabel
+                }
+                if (!storageFailed && wantSquare && ArtSlot.SQUARE in usual) firstWritten(hits.filter { it.slot == ArtSlot.SQUARE })?.let {
+                    wantSquare = false; writers += src.shortLabel
                 }
                 if (!storageFailed && wantWheel) {
                     val wheels = hits.filter { it.slot == ArtSlot.WHEEL }

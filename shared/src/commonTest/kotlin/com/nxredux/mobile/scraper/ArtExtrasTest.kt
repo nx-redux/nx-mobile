@@ -50,6 +50,27 @@ class ArtExtrasTest {
         assertNull(rig.fs.bytesAt("$media/mix/Tetris.png"))
     }
 
+    @Test fun a_square_hit_is_written_to_square_and_indexed() = runTest {
+        val a = FakeSource("sgdb", slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.SQUARE)).apply {
+            offer("Tetris.gb", ArtSlot.BOX_2D, "https://a/2d"); offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://a/ss"); offer("Tetris.gb", ArtSlot.SQUARE, "https://a/sq")
+        }
+        val rig = Rig(a)
+        rig.http.on("https://a/", Scrape.png(1))
+        assertEquals(ItemStatus.DONE, rig.run(listOf(tetris)).items.single().status)
+        assertNotNull(rig.fs.bytesAt("$media/square/Tetris.png"))
+        assertEquals("$media/square/Tetris.png", rig.arts.single().second.square)
+    }
+
+    @Test fun a_missing_square_never_makes_a_game_incomplete() = runTest {
+        val a = FakeSource("sgdb", slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.SQUARE)).apply { offer("Tetris.gb", ArtSlot.SQUARE, "https://a/sq") }
+        val rig = Rig(a)
+        rig.http.on("https://a/", Scrape.png(1))
+        assertTrue(ArtHave.of(ArtRefs(box2d = "b", screenshot = "s")).complete)
+        val item = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART))).items.single()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, item.status to item.reason)
+        assertTrue(a.asked.isEmpty())
+    }
+
     @Test fun box2dOnIsFetchedBesideThe3dBox() = runTest {
         val a = ss().apply { offer("Tetris.gb", ArtSlot.BOX_3D, "https://a/3d"); offer("Tetris.gb", ArtSlot.BOX_2D, "https://a/2d"); offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://a/ss") }
         val rig = Rig(a, extras = ArtExtras(box2d = true))

@@ -59,6 +59,7 @@ data class GameEntry(
     val box2dRef: ContentRef? = null,      // .media/boxart2d/<name>, else the legacy .media/box2d/<name> (2D front cover)
     val wheelRef: ContentRef? = null,      // .media/wheel/<name> (known, not shown)
     val mixRef: ContentRef? = null,        // .media/mix/<name> (known, not shown: Mix's has-art rule)
+    val squareRef: ContentRef? = null,     // .media/square/<name> (Grid and Carousel tiles)
     val heroShot: Boolean = false,         // the screenshot is a SteamGridDB hero ([IndexedGame.heroShot])
     val folder: ContentRef,
     val sourceId: String,
@@ -130,6 +131,7 @@ class LibraryScanner(
         val box3d: Map<String, ContentRef>, val box2d: Map<String, ContentRef>, val screenshot: Map<String, ContentRef>,
         val names: Map<String, String>,
         val wheel: Map<String, ContentRef> = emptyMap(), val mix: Map<String, ContentRef> = emptyMap(),
+        val square: Map<String, ContentRef> = emptyMap(),
         /** The names in [screenshot] whose file is a SteamGridDB hero ([heroShots]); an extra folder's own files never are. */
         val heroes: Set<String> = emptySet(),
         /** An extra folder's home mirror alone ([withMirror]), for a game's picked slots. */
@@ -152,7 +154,7 @@ class LibraryScanner(
             return ArtRefs(
                 boxart = slot(ArtSlot.BOX_3D, box3d, m?.box3d), box2d = slot(ArtSlot.BOX_2D, box2d, m?.box2d),
                 screenshot = mirrorName?.let { m?.screenshot?.get(it) }?.value ?: shotName?.let { screenshot[it] }?.value,
-                wheel = slot(ArtSlot.WHEEL, wheel, m?.wheel), mix = slot(ArtSlot.MIX, mix, m?.mix),
+                wheel = slot(ArtSlot.WHEEL, wheel, m?.wheel), mix = slot(ArtSlot.MIX, mix, m?.mix), square = slot(ArtSlot.SQUARE, square, m?.square),
                 heroShot = if (mirrorName != null) mirrorName in m?.heroes.orEmpty() else shotName != null && shotName in heroes,
             )
         }
@@ -538,7 +540,7 @@ class LibraryScanner(
         // The extra folder's own `.media` wins per typed folder; the home mirror fills only the names it lacks there.
         return FolderLookup(
             mirror.box3d + own.box3d, mirror.box2d + own.box2d, mirror.screenshot + own.screenshot, own.names,
-            mirror.wheel + own.wheel, mirror.mix + own.mix,
+            mirror.wheel + own.wheel, mirror.mix + own.mix, mirror.square + own.square,
             heroes = own.heroes + (mirror.heroes - own.screenshot.keys), mirror = mirror,
         )
     }
@@ -607,7 +609,7 @@ class LibraryScanner(
         val legacyBox = if (extraOwn) sub("grid") else emptyMap()
         val legacyShots = if (extraOwn) art.subArtFiles(media, "hero", artMaps, reuse).mapValues { it.value.ref } else emptyMap()
         return FolderLookup(
-            sub("boxart"), legacyBox + sub("box2d") + sub("boxart2d"), legacyShots + shotFiles.mapValues { it.value.ref }, names, sub("wheel"), sub("mix"),
+            sub("boxart"), legacyBox + sub("box2d") + sub("boxart2d"), legacyShots + shotFiles.mapValues { it.value.ref }, names, sub("wheel"), sub("mix"), sub("square"),
             heroes = hero,
         )
     }

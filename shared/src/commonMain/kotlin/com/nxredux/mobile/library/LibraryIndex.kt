@@ -98,6 +98,7 @@ data class IndexedGame(
     val screenshot: String? = null,
     val wheel: String? = null,
     val mix: String? = null,
+    val square: String? = null,
     val heroShot: Boolean = false,
     /** Where its art and `map.txt` name live: [dir], or for a disc folder the folder around it. */
     val lookupDir: String = dir,
@@ -150,7 +151,7 @@ fun LibraryIndex.toSystems(hidden: Set<String> = emptySet()): List<SystemFolder>
                 ref = ContentRef(g.ref), fileName = g.file, shownName = g.name,
                 boxartRef = g.boxart?.let { ContentRef(it) }, screenshotRef = g.screenshot?.let { ContentRef(it) },
                 box2dRef = g.box2d?.let { ContentRef(it) }, heroShot = g.heroShot,
-                wheelRef = g.wheel?.let { ContentRef(it) }, mixRef = g.mix?.let { ContentRef(it) },
+                wheelRef = g.wheel?.let { ContentRef(it) }, mixRef = g.mix?.let { ContentRef(it) }, squareRef = g.square?.let { ContentRef(it) },
                 folder = ContentRef(g.folder), sourceId = g.source, relativeDir = g.dir, lookupDir = g.lookupDir,
                 subtitle = if (s.unassigned) g.dir.ifEmpty { "/" } else g.subtitle,
                 firstSeen = g.firstSeen,
@@ -220,6 +221,7 @@ fun LibraryIndex.setBadgeChoice(game: GameEntry, choice: String?): LibraryIndex 
 data class ArtRefs(
     val boxart: String? = null, val box2d: String? = null, val screenshot: String? = null,
     val wheel: String? = null, val mix: String? = null, val heroShot: Boolean = false,
+    val square: String? = null,
 )
 
 /** [game] with all its art refs replaced by [art]; other fields and order kept. Unchanged (same instance) when [game] is not in the index. */
@@ -240,14 +242,14 @@ typealias ArtKey = Triple<String, String, String>
 fun artKey(game: IndexedGame): ArtKey = Triple(game.source, game.dir, game.file)
 
 /** [IndexedGame]'s art refs as [ArtRefs]. */
-val IndexedGame.artRefs: ArtRefs get() = ArtRefs(boxart, box2d, screenshot, wheel, mix, heroShot)
+val IndexedGame.artRefs: ArtRefs get() = ArtRefs(boxart, box2d, screenshot, wheel, mix, heroShot, square)
 
 /**
  * This game with all its art refs replaced by [a], every other field kept. With [artRefs] and [ArtRefs] itself, the
  * only places that name each art kind: a new kind is added here, not at every copy.
  */
 fun IndexedGame.withArt(a: ArtRefs): IndexedGame =
-    copy(boxart = a.boxart, box2d = a.box2d, screenshot = a.screenshot, wheel = a.wheel, mix = a.mix, heroShot = a.heroShot)
+    copy(boxart = a.boxart, box2d = a.box2d, screenshot = a.screenshot, wheel = a.wheel, mix = a.mix, square = a.square, heroShot = a.heroShot)
 
 /**
  * Each game in [art] with its art refs replaced by its entry there (a game not in [art] keeps its own); other fields and
