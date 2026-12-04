@@ -93,6 +93,8 @@ class ScrapeEngine(
         const val MIX_ORIGIN = "device"
         /** A mix input larger than this is not read (the app's own art is far smaller). */
         private const val MIX_INPUT_MAX = 32 * 1024 * 1024
+        /** A file larger than this is not optimized (the largest SteamGridDB art is a few megabytes). */
+        private const val OPTIMIZE_INPUT_MAX = 32 * 1024 * 1024
 
         /**
          * A Done game's reason: the sources that wrote its files ([ArtSource.shortLabel], in the order they wrote),
@@ -376,6 +378,76 @@ class ScrapeEngine(
 
     /** The bytes the Android games console's stored picture of [appId] in [slot] takes (0: none, or no store). */
     suspend fun androidArtSize(appId: String, slot: ArtSlot): Long = androidArt?.let { s -> guard { s.size(appId, slot) } } ?: 0L
+
+    /** What [optimizeFile] or [optimizeAndroid] did with one image; [saved] bytes when [CONVERTED]. */
+    enum class Optimized { CONVERTED, KEPT, SKIPPED }
+    class OptimizedImage(val outcome: Optimized, val saved: Long = 0L)
+
+    /**
+     * Writes the app's file at the home-relative [path] (a [kind] file, as fetched before its cap or encoding changed)
+     * again fitted to [kind]'s cap ([ArtCaps]) when that is smaller: the new file first (logged with the old one's
+     * origin), then the old one deleted and dropped from the written-art log, so a crash in between loses no art. A
+     * different extension has to replace it: the scanner reads `.png`, `.jpg` and `.jpeg` before `.webp`. KEPT when it
+     * would not get smaller or a hand-placed file already has the new name; SKIPPED when it cannot be read, decoded
+     * or written (left as it is).
+     */
+    suspend fun optimizeFile(path: String, kind: ArtSlot): OptimizedImage = pickWrites.withLock {
+        guard { optimizeFileLocked(path, kind) } ?: OptimizedImage(Optimized.SKIPPED)
+    }
+
+    private suspend fun optimizeFileLocked(path: String, kind: ArtSlot): OptimizedImage {
+        val skipped = OptimizedImage(Optimized.SKIPPED)
+        val parts = path.split('/')
+        val name = parts.last()
+        val dir = source.findDir(home, parts.dropLast(1)) ?: return skipped
+        val file = source.child(dir, name)?.takeIf { !it.isDirectory } ?: return skipped
+        val old = lenient { source.readHead(file.ref, OPTIMIZE_INPUT_MAX) }?.takeIf { it.isNotEmpty() && it.size < OPTIMIZE_INPUT_MAX } ?: return skipped
+        val fitted = lenient { fitter.fit(old, ArtCaps.of(kind)) } ?: return skipped
+        if (fitted.bytes.size >= old.size) return OptimizedImage(Optimized.KEPT)
+        val newName = "${name.substringBeforeLast('.')}.${fitted.encoding.ext}"
+        val newPath = (parts.dropLast(1) + newName).joinToString("/")
+        val inPlace = newName.equals(name, ignoreCase = true)
+        val newLogged = logged.contains(newPath)
+        if (!inPlace && source.child(dir, newName) != null && !newLogged) return OptimizedImage(Optimized.KEPT)
+        onWritten(listOf(newPath to logged.origin(path)))
+        if (!source.writeBytes(dir, newName, fitted.bytes)) {
+            if (!inPlace && !newLogged) logged.remove(newPath)
+            return skipped
+        }
+        diskGeneration++
+        if (!inPlace) {
+            if (!source.delete(dir, name)) {
+                // The old file would still be the one shown: the new one goes again.
+                source.delete(dir, newName)
+                if (!newLogged) logged.remove(newPath)
+                return skipped
+            }
+            logged.remove(path)
+        }
+        return OptimizedImage(Optimized.CONVERTED, (old.size - fitted.bytes.size).toLong())
+    }
+
+    /** The type of the Android games console's stored picture of [appId] in [slot]; null when none is stored. */
+    suspend fun androidArtType(appId: String, slot: ArtSlot): ImageType? =
+        androidArt?.let { s -> guard { s.read(appId, slot) } }?.takeIf { it.isNotEmpty() }?.let(::imageTypeOf)
+
+    /** As [optimizeFile] for the Android games console's stored picture of [appId] in [slot]; a WebP one is KEPT. */
+    suspend fun optimizeAndroid(appId: String, slot: ArtSlot): OptimizedImage {
+        val skipped = OptimizedImage(Optimized.SKIPPED)
+        val store = androidArt ?: return skipped
+        return pickWrites.withLock {
+            val old = guard { store.read(appId, slot) }?.takeIf { it.isNotEmpty() } ?: return@withLock skipped
+            if (imageTypeOf(old) == ImageType.WEBP) return@withLock OptimizedImage(Optimized.KEPT)
+            val fitted = lenient { fitter.fit(old, ArtCaps.of(slot)) } ?: return@withLock skipped
+            if (fitted.bytes.size >= old.size) return@withLock OptimizedImage(Optimized.KEPT)
+            guard { store.write(appId, slot, fitted.bytes) } ?: return@withLock skipped
+            diskGeneration++
+            OptimizedImage(Optimized.CONVERTED, (old.size - fitted.bytes.size).toLong())
+        }
+    }
+
+    /** The Android games console is rebuilt from its stored pictures ([onAndroidArt]), after [optimizeAndroid]s. */
+    suspend fun androidArtChanged() = withContext(NonCancellable) { onAndroidArt() }
 
     /**
      * After a Reset of [paths] (home-relative art and info files): removes each slot folder of theirs (`.media/<slot>/`,

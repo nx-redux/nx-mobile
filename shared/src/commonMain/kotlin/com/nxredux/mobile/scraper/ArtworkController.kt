@@ -62,6 +62,8 @@ class ArtworkController(
         /** Change art previews downloaded at once, at most. */
         const val PREVIEW_DOWNLOADS = 3
         /** The file slots an option is picked into ([ArtSlot.fileSlot] of [OPTION_SLOTS]). */
+        /** The kinds now written as WebP: Optimize images converts the app's older files of them. */
+        val OPTIMIZE_KINDS: List<ArtSlot> = ArtSlot.entries.filter { ArtCaps.of(it).force == ArtEncoding.WEBP }
         private val PICK_SLOTS = listOf(
             ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT,
         )
@@ -951,6 +953,84 @@ class ArtworkController(
         }
         ResetSizes(kinds, sizes.values.sum() + android)
     }
+
+    /** One image Optimize images would convert: a logged home-relative [path], else an Android game's stored picture. */
+    private class OptimizeItem(val kind: ArtSlot, val bytes: Long, val path: String? = null, val appId: String? = null)
+
+    /**
+     * The images Optimize images converts: the app's logged files (the home tree and the extras' mirrors, never a
+     * hand-placed file or an extra folder's own) of the kinds now written as WebP ([OPTIMIZE_KINDS]) that are not WebP
+     * yet and are still on disk, then the library's Android games' stored pictures of those kinds that are not WebP.
+     */
+    private suspend fun optimizeItems(): List<OptimizeItem> {
+        val logged = log.read { l ->
+            l.entries.mapNotNull { p -> loggedKind(p)?.takeIf { it in OPTIMIZE_KINDS && !p.endsWith(".${ArtEncoding.WEBP.ext}", ignoreCase = true) }?.let { p to it } }
+        }
+        val sizes = engine.fileSizes(logged.map { it.first })
+        val files = logged.mapNotNull { (p, kind) -> sizes[p]?.let { OptimizeItem(kind, it, path = p) } }
+        val apps = host.libraryGames().filter { it.android }.distinctBy { it.fileName }.flatMap { g ->
+            OPTIMIZE_KINDS.filter { it in AndroidArtStore.STORED }.mapNotNull { slot ->
+                val type = engine.androidArtType(g.fileName, slot)
+                if (type == null || type == ImageType.WEBP) null else OptimizeItem(slot, engine.androidArtSize(g.fileName, slot), appId = g.fileName)
+            }
+        }
+        return files + apps
+    }
+
+    /** What [optimizeArt] would convert now ([OptimizePlan]), sized as Reset artwork sizes them. */
+    suspend fun optimizePlan(): OptimizePlan = withContext(work) {
+        val items = optimizeItems()
+        OptimizePlan(items.size, items.sumOf { it.bytes })
+    }
+
+    /**
+     * Optimize images: each of [optimizeItems] written again within its kind's cap and encoding when that is smaller
+     * ([ScrapeEngine.optimizeFile], [ScrapeEngine.optimizeAndroid]), the index updated per converted file (as a pick
+     * does) and the Android games console rebuilt once. [progress] after each image (and once at the start, with 0);
+     * [stop] is asked before each image: the one under way finishes, whatever was done stays. Refused while an art fetch
+     * runs; holds the locks a fetch, a pick and Reset take, so a fetch started meanwhile waits for it to end.
+     */
+    suspend fun optimizeArt(stop: () -> Boolean = { false }, progress: suspend (done: Int, total: Int) -> Unit = { _, _ -> }): OptimizeResult =
+        withContext(work) {
+            singleLock.withLock { pickLock.withLock {
+                if (haltLock.withLock { lock.withLock { job != null } }) return@withLock OptimizeResult(0, 0, refused = true)
+                val items = optimizeItems()
+                val games = if (items.none { it.path != null }) emptyList() else host.allLibraryGames().distinctBy { it.gamePath }
+                val byPath = HashMap<String, LibraryGameRef>()
+                for (g in games) for (p in artPaths(g)) byPath.getOrPut(p) { g }
+                var converted = 0; var saved = 0L; var skipped = 0; var apps = 0; var stopped = false
+                progress(0, items.size)
+                try {
+                    for ((i, item) in items.withIndex()) {
+                        if (stop()) { stopped = true; break }
+                        withContext(NonCancellable) {
+                            val path = item.path
+                            val r = if (path != null) {
+                                val g = byPath[path]
+                                val before = g?.let { engine.artOnDisk(it, heroes = false) }
+                                engine.optimizeFile(path, item.kind).also { r ->
+                                    if (r.outcome == ScrapeEngine.Optimized.CONVERTED && g != null && before != null) {
+                                        tryQuietly { host.applyArt(g.gamePath, ScrapeEngine.indexArt(g, before, engine.artOnDisk(g))) }
+                                    }
+                                }
+                            } else {
+                                engine.optimizeAndroid(item.appId!!, item.kind).also { if (it.outcome == ScrapeEngine.Optimized.CONVERTED) apps++ }
+                            }
+                            when (r.outcome) {
+                                ScrapeEngine.Optimized.CONVERTED -> { converted++; saved += r.saved }
+                                ScrapeEngine.Optimized.SKIPPED -> skipped++
+                                ScrapeEngine.Optimized.KEPT -> Unit
+                            }
+                        }
+                        progress(i + 1, items.size)
+                    }
+                } finally {
+                    if (apps > 0) tryQuietly { engine.androidArtChanged() }
+                    flushArt()
+                }
+                OptimizeResult(converted, saved, skipped, stopped = stopped)
+            } }
+        }
 
     /**
      * The file slot of a logged home-relative path (`…/.media/<slot folder>/<name>`; the legacy `box2d/` is the 2D box,
