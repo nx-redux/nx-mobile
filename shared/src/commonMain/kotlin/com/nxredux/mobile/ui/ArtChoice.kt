@@ -90,9 +90,9 @@ data class TileArt(val url: String, val fit: TileFit)
 /**
  * A Grid, Carousel or Home pin game tile's picture: its [square] art in any tile, else the screenshot (never a box);
  * wide art in its place ([heroShot], [shotArt]) drawn [TileFit.HERO] in a [width] x [height] tile wider than tall,
- * skipped in a taller or square one; last, the game's generated [abstract] picture, so a tile is never a plain title tile. An unmeasured
- * tile (0 x 0) takes only square art or a plain screenshot. The Home Continue card has its own chain
- * ([continuePictures]); RetroAchievements and Game Time stay screenshot-only.
+ * skipped in a taller or square one; last, the game's generated [abstract] picture, so a tile is never a plain title
+ * tile. An unmeasured tile (0 x 0) takes only square art or a plain screenshot. The Home Continue card has its own
+ * chain ([continuePictures]); RetroAchievements and Game Time stay screenshot-only.
  */
 internal fun tileArt(width: Float, height: Float, screenshot: String?, heroShot: Boolean, abstract: String? = null, square: String? = null): TileArt? {
     if (square != null) return TileArt(square, TileFit.CROP)

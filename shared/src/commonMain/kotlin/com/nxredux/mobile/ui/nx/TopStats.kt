@@ -37,6 +37,7 @@ import com.nxredux.mobile.ui.abstractArtFor
 import com.nxredux.mobile.ui.gamesLabel
 import com.nxredux.mobile.ui.nowMs
 import com.nxredux.mobile.ui.panelArt
+import com.nxredux.mobile.ui.shotArt
 import com.nxredux.mobile.ui.whenText
 
 /** A game on the stats page's shelf: its play time ([ms], 0 for a newest-added one filling the shelf), its [resume] picture once read. */
@@ -252,7 +253,7 @@ private fun Shelf(stats: TopStats, captions: Boolean, gap: Dp, prefer: BackdropA
 @Composable
 private fun ShelfPicture(game: ShelfGame, prefer: BackdropArt, modifier: Modifier) {
     val e = game.entry
-    TopPicture(e, shelfImage(e.game.screenshotRef?.value, game.resume, panelArt(prefer, e.game) ?: abstractArtFor(e)), modifier)
+    TopPicture(e, shelfImage(e.game.shotArt.url, game.resume, panelArt(prefer, e.game) ?: abstractArtFor(e)), modifier)
 }
 
 private const val TS_TILE_GAP = 0.04f       // between the shelf's tiles, of its width

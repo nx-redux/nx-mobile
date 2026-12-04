@@ -41,8 +41,7 @@ data class ArtTile(val option: ArtOption, val label: String, val image: ContentR
 
 /**
  * One art kind's tab: its file [slot] (SCREENSHOT, BOX_3D, BOX_2D, WHEEL, MIX, SQUARE, LANDSCAPE or PORTRAIT), its
- * [title], the file [inUse]
- * (null: none, or deleted), and its choices ([tiles]), each shaped to the art ([aspect]).
+ * [title], the file [inUse] (null: none, or deleted), and its choices ([tiles]), each shaped to the art ([aspect]).
  */
 data class ArtTab(val slot: ArtSlot, val title: String, val inUse: ContentRef?, val tiles: List<ArtTile>) {
     /**

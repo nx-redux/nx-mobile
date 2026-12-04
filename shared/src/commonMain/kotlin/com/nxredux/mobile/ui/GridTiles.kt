@@ -13,8 +13,8 @@ sealed interface GridTile {
     /**
      * null urls: a plain title tile ([appId]: an Android game's, its app icon until the tile is measured); [heroShot]:
      * the picture is wide art, landscape art or a SteamGridDB hero ([tileArt]: wide tiles only); [abstractUrl]: its
-     * generated picture ([abstractArtFor]), the tile's last fallback, drawn as a screenshot; [squareUrl]: its square art, drawn first in
-     * any tile (none on a resume frame, which comes first).
+     * generated picture ([abstractArtFor]), the tile's last fallback, drawn as a screenshot; [squareUrl]: its square
+     * art, drawn first in any tile (none on a resume frame, which comes first).
      */
     data class Game(
         val screenshotUrl: String?, val title: String, val appId: String? = null, val heroShot: Boolean = false,
@@ -163,7 +163,7 @@ data class BackdropGame(
 internal fun backdropGames(entries: List<Listed>, art: BackdropArt = BackdropArt.BOX3D): List<BackdropGame> =
     entries.map {
         BackdropGame(
-            it.game.boxartRef?.value, it.game.screenshotRef?.value, it.shown, it.system.tag, it.appId,
+            it.game.boxartRef?.value, it.game.shotArt.url, it.shown, it.system.tag, it.appId,
             box2dUrl = it.game.box2dRef?.value, abstractUrl = abstractArtFor(it),
             wheelUrl = it.game.wheelRef?.value, art = art,
         )
