@@ -139,6 +139,17 @@ class GridTilesTest {
         assertEquals(false, (gridTiles(listOf(MainRow.Pin(zelda, "frame.png"))).single() as GridTile.Game).heroShot)
     }
 
+    // A game's square art travels to its tile; Home's resume frame (Save & Quit's) still beats it.
+    @Test fun continue_keeps_the_resume_frame() {
+        val zelda = listed("Zelda", shot = "s/zelda.png").let { it.copy(game = it.game.copy(squareRef = ContentRef("q/zelda.png"))) }
+        assertEquals("q/zelda.png", gameGridTiles(listOf(zelda)).single().squareUrl)
+        val pin = gridTiles(listOf(MainRow.Pin(zelda, "frame.png"))).single() as GridTile.Game
+        assertEquals("frame.png", pin.screenshotUrl)
+        assertEquals(TileArt("frame.png", TileFit.CROP), tileArt(140f, 154f, pin.screenshotUrl, pin.heroShot, pin.abstractUrl, pin.squareUrl))
+        val shelf = gridTiles(listOf(MainRow.Pin(zelda))).single() as GridTile.Game
+        assertEquals(TileArt("q/zelda.png", TileFit.CROP), tileArt(140f, 154f, shelf.screenshotUrl, shelf.heroShot, shelf.abstractUrl, shelf.squareUrl))
+    }
+
     // A pinned tool on Home is the Tools tab's tile.
     @Test fun aPinnedToolIsTheToolTile() {
         val tool = ToolRow(ToolKind.RETRO_ACHIEVEMENTS, "RetroAchievements", null)

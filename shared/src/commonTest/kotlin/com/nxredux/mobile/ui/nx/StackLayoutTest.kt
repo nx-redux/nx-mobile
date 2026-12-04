@@ -104,6 +104,22 @@ class StackLayoutTest {
         assertEquals(61.5f, 172f - (r.dx - land.slotH * land.scale / 2), 0.2f)
     }
 
+    // A game list's vertical Carousel stands square cards on end: the wide card's height, as wide as it is tall, the
+    // caption beside it from the narrower card's edge.
+    @Test fun the_vertical_stack_card_is_square() {
+        for (f in alignScreens) {
+            for (a in VerticalListAlignment.entries) {
+                val wide = carouselStackGeometry(f.w, f.h, f.sw, f.sh, f.pad, f.gutter, a)
+                val sq = carouselStackGeometry(f.w, f.h, f.sw, f.sh, f.pad, f.gutter, a, square = true)
+                assertEquals(sq.slotH, sq.slotW, "$f $a")
+                assertEquals(wide.slotH, sq.slotH, "$f $a")
+                assertEquals(wide.scale, sq.scale); assertEquals(wide.gap, sq.gap)
+            }
+        }
+        // Landscape 960 × 432: the 189 card, the same margin, the caption 32 past it.
+        assertEquals(listOf(189f, 189f, 190.5f, 172f, 317f, 96f), row(carouselStackGeometry(960f, 344f, 960f, 432f, false, 24f, square = true)))
+    }
+
     @Test fun landscapeStacksKeepOneMarginBothSides() {
         for (g in listOf(carouselStackGeometry(960f, 344f, 960f, 432f, false, 24f), backdropStackGeometry(960f, 344f, 960f, 432f, false, 24f))) {
             assertEquals(96f, g.centreX - g.slotW / 2)   // round(0.1 · 960)

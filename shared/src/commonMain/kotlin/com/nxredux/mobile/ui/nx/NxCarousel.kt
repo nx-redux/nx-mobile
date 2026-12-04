@@ -104,7 +104,7 @@ fun NxCarousel(
         val need = if (gameList) rememberCaptionNeed(nameStyle, infoStyle) else null
         val (g, top, capped) = carouselRowPlace(
             maxHeight.value, room, bodyW = maxWidth.value,   // held to a share of the width: the neighbours show
-            maxItemH = need?.let { carouselItemHMax(maxHeight.value, it) },
+            maxItemH = need?.let { carouselItemHMax(maxHeight.value, it) }, square = gameList,   // square cards for square art
         )
         // Capped, the tile and its caption keep the breathing room the cap reserved over and under them
         // ([carouselMargins]).

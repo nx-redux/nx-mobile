@@ -357,6 +357,25 @@ class RowLayoutTest {
         assertEquals(spec, carouselRowPlace(500f, 60f, bodyW = 900f).g)
     }
 
+    // A game list's Carousel card is square: today's height in the same room, as wide as it is tall; the caption room,
+    // side scale and taper are the wide card's.
+    @Test fun a_game_list_carousel_card_is_square() {
+        for ((box, w, cap) in listOf(Triple(500f, null, null), Triple(500f, 411f, null), Triple(900f, 2000f, null), Triple(236f, 300f, null), Triple(500f, 900f, 180f))) {
+            val wide = carouselRowPlace(box, 60f, bodyW = w, maxItemH = cap)
+            val sq = carouselRowPlace(box, 60f, bodyW = w, maxItemH = cap, square = true)
+            assertEquals(sq.g.itemH, sq.g.itemW, 1e-4f)
+            assertEquals(wide.g.itemH, sq.g.itemH, 1e-4f)
+            assertEquals(wide.copy(g = wide.g.copy(itemW = wide.g.itemH)), sq)
+            assertTrue(sq.g.itemW <= CAROUSEL_MAX_W && (w == null || sq.g.itemW <= CAROUSEL_TILE_MAX_SHARE * w + 1e-3f))
+        }
+    }
+
+    // Consoles, Collections and Tools carousels (not game art) keep the 340:240 card.
+    @Test fun other_carousels_keep_their_shape() {
+        assertEquals(carouselRowPlace(500f, 60f, bodyW = 411f), carouselRowPlace(500f, 60f, bodyW = 411f, square = false))
+        assertEquals(340f / 240f, carouselRowPlace(500f, 60f).g.let { it.itemW / it.itemH }, 1e-4f)
+    }
+
     // A Carousel (Home's and a game list's): the first neighbour at 0.75 of the selection, each further one 0.8 of the
     // one before (0.6, 0.48), held from there; the gaps edge to edge stay the row's.
     @Test fun aCarouselTapersItsNeighboursOutwards() {
