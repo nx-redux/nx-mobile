@@ -23,30 +23,11 @@ class ArtOptimizeTest {
     private val zelda = Scrape.homeGame("Zelda.gb")
     private val media = "Home/Roms/GB/.media"
 
-    /**
-     * Fits every forced-WebP cap to [WEBP] (12 bytes) and anything else as it came, as [FakeFitter]; [undecodable] ones
-     * are null; [webp] false: SteamGridDB's kinds come out as PNG, as before WebP. [wait]: virtual time per fit.
-     */
-    private class ShrinkFitter(var undecodable: (ByteArray) -> Boolean = { false }) : ImageFitter {
-        var webp = true
-        var wait = 0L
-        val fitted = mutableListOf<ByteArray>()
-        override suspend fun fit(image: ByteArray, cap: ArtCap): FittedImage? {
-            if (wait > 0) delay(wait)
-            if (image.isEmpty() || undecodable(image)) return null
-            fitted += image
-            if (cap.force == ArtEncoding.WEBP) return if (webp) FittedImage(WEBP, ArtEncoding.WEBP) else FittedImage(image, ArtEncoding.PNG)
-            val type = imageTypeOf(image)
-            return FittedImage(image, ArtFit.encoding(type, hasAlpha = type != ImageType.JPEG, cap))
-        }
-        companion object { val WEBP = "RIFF\u0000\u0000\u0000\u0000WEBP".encodeToByteArray() }
-    }
-
     private class Rig(scope: TestScope, games: List<LibraryGameRef>, val fs: FakeRomsSource = Scrape.homeTree(), more: List<ArtSource> = emptyList(), creds: FakeCredentials = FakeCredentials()) {
         val http = FakeHttp().apply { clock = { scope.testScheduler.currentTime } }
         val host = FakeHost(games)
         val art = FakeArtStore()
-        val fitter = ShrinkFitter()
+        val fitter = WebpFitter()
         var androidRefreshed = 0
         val controller = ArtworkController(
             host,
@@ -62,14 +43,13 @@ class ArtOptimizeTest {
         fun logged(): Map<String, ArtOrigin?> = WrittenArtLog.decode(host.files[ArtworkController.LOG_FILE]).let { l -> l.entries.associateWith { l.origin(it) } }
     }
 
-    /** A large PNG: 40 bytes, more than [ShrinkFitter.WEBP]. */
-    private fun bigPng(b: Int) = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47) + ByteArray(36) { b.toByte() }
+    private fun bigPng(b: Int) = WebpFitter.bigPng(b)
 
     @Test fun the_plan_counts_only_the_apps_steamgriddb_art_that_is_not_webp_yet() = runTest {
         val rig = Rig(this, listOf(tetris, zelda))
         rig.fs.putMedia("square", "Tetris.png", bigPng(1))
         rig.fs.putMedia("portrait", "Tetris.jpg", bigPng(2))
-        rig.fs.putMedia("landscape", "Tetris.webp", ShrinkFitter.WEBP)   // already WebP
+        rig.fs.putMedia("landscape", "Tetris.webp", WebpFitter.WEBP)   // already WebP
         rig.fs.putMedia("screenshot", "Tetris.png", bigPng(3))           // not a WebP kind
         rig.fs.putMedia("square", "Zelda.png", bigPng(4))                // hand-placed: never logged
         rig.log(
@@ -96,10 +76,10 @@ class ArtOptimizeTest {
         )
         val steps = mutableListOf<Pair<Int, Int>>()
         val r = rig.controller.optimizeArt { done, total -> steps += done to total }
-        assertEquals(OptimizeResult(converted = 2, saved = 2L * (40 - ShrinkFitter.WEBP.size)), r)
+        assertEquals(OptimizeResult(converted = 2, saved = 2L * (40 - WebpFitter.WEBP.size)), r)
         assertEquals(listOf(0 to 2, 1 to 2, 2 to 2), steps)
-        assertContentEquals(ShrinkFitter.WEBP, rig.fs.bytesAt("$media/square/Tetris.webp"))
-        assertContentEquals(ShrinkFitter.WEBP, rig.fs.bytesAt("$media/portrait/Tetris.webp"))
+        assertContentEquals(WebpFitter.WEBP, rig.fs.bytesAt("$media/square/Tetris.webp"))
+        assertContentEquals(WebpFitter.WEBP, rig.fs.bytesAt("$media/portrait/Tetris.webp"))
         assertNull(rig.fs.bytesAt("$media/square/Tetris.png"))
         assertNull(rig.fs.bytesAt("$media/portrait/Tetris.jpg"))
         assertContentEquals(bigPng(3), rig.fs.bytesAt("$media/screenshot/Tetris.png"))
@@ -164,7 +144,7 @@ class ArtOptimizeTest {
         rig.log("Roms/.sources/x1/Genesis/.media/portrait/Ecco.png\tsteamgriddb\t5\t6")
         assertEquals(1, rig.controller.optimizeArt().converted)
         assertContentEquals(bigPng(5), tree.bytesAt(own))
-        assertContentEquals(ShrinkFitter.WEBP, tree.bytesAt("Home/Roms/.sources/x1/Genesis/.media/portrait/Ecco.webp"))
+        assertContentEquals(WebpFitter.WEBP, tree.bytesAt("Home/Roms/.sources/x1/Genesis/.media/portrait/Ecco.webp"))
         assertEquals("Home/Roms/.sources/x1/Genesis/.media/portrait/Ecco.webp", rig.host.games.first { it.gamePath == ecco.gamePath }.art.portrait)
         assertEquals(own, rig.host.games.first { it.gamePath == sonic.gamePath }.art.square)
     }
@@ -176,7 +156,7 @@ class ArtOptimizeTest {
         rig.log("Roms/GB/.media/square/Tetris.png\tsteamgriddb\t5\t6", "Roms/GB/.media/square/Zelda.png\tsteamgriddb\t5\t7")
         var stop = false
         val r = rig.controller.optimizeArt(stop = { stop }) { done, _ -> if (done == 1) stop = true }
-        assertEquals(OptimizeResult(converted = 1, saved = 40L - ShrinkFitter.WEBP.size, stopped = true), r)
+        assertEquals(OptimizeResult(converted = 1, saved = 40L - WebpFitter.WEBP.size, stopped = true), r)
         assertEquals(1, listOf("Tetris", "Zelda").count { rig.fs.bytesAt("$media/square/$it.webp") != null })
         assertEquals(1, listOf("Tetris", "Zelda").count { rig.fs.bytesAt("$media/square/$it.png") != null })
         assertEquals(1, rig.controller.optimizePlan().files)
@@ -222,12 +202,12 @@ class ArtOptimizeTest {
         val a = Scrape.androidGame("com.a", "A", hasShot = true)
         val rig = Rig(this, listOf(a))
         rig.art.others["com.a" to ArtSlot.SQUARE] = bigPng(1)
-        rig.art.others["com.a" to ArtSlot.PORTRAIT] = ShrinkFitter.WEBP   // already WebP
+        rig.art.others["com.a" to ArtSlot.PORTRAIT] = WebpFitter.WEBP   // already WebP
         rig.art.others["com.a" to ArtSlot.WHEEL] = bigPng(2)               // not a WebP kind
         rig.art.files["com.a"] = bigPng(3)
         assertEquals(OptimizePlan(1, 40), rig.controller.optimizePlan())
         assertEquals(1, rig.controller.optimizeArt().converted)
-        assertContentEquals(ShrinkFitter.WEBP, rig.art.others["com.a" to ArtSlot.SQUARE])
+        assertContentEquals(WebpFitter.WEBP, rig.art.others["com.a" to ArtSlot.SQUARE])
         assertContentEquals(bigPng(2), rig.art.others["com.a" to ArtSlot.WHEEL])
         assertContentEquals(bigPng(3), rig.art.files["com.a"])
         assertEquals(1, rig.androidRefreshed)   // the console shows the new pictures

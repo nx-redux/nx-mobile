@@ -15,7 +15,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.nxredux.mobile.scraper.OptimizePlan
+import com.nxredux.mobile.tryOrAny
+import kotlin.concurrent.Volatile
+import kotlin.coroutines.ContinuationInterceptor
+import kotlin.coroutines.EmptyCoroutineContext
 
 /** What the Artwork pages need from [AppState]: its notice, the Tools page and the library as it stands. */
 internal interface ArtworkScreenHost {
@@ -53,6 +60,7 @@ internal class ArtworkScreenController(
 
     fun open() {
         showPage(null)
+        loadOptimizePlan()
         // The SteamGridDB kinds games were found to have none of are in their info files: read before the counts need
         // them (Fetch missing's "every game has art", Fetch by console).
         if (controller.available) scope.launch {
@@ -74,7 +82,7 @@ internal class ArtworkScreenController(
     private fun page(progress: Boolean = false): Screen.Artwork {
         val state = controller.state.value
         val rows = artworkRows(controller.available, state, settings.artReplaceExisting, progress)
-        return Screen.Artwork(artworkDetails(controller.available, state), rows, tip = keyTip())
+        return Screen.Artwork(artworkDetails(controller.available, state), rows, tip = keyTip(), optimize = optimizePlan)
     }
 
     private fun keyTip() = controller.available && controller.sgdbAvailable && !controller.sgdbKeySet && !settings.sgdbTipHidden
@@ -123,6 +131,7 @@ internal class ArtworkScreenController(
             }
             is Screen.ArtworkSettings -> more.refreshSettings()
             is Screen.ArtworkReset -> more.refreshReset()
+            is Screen.ArtworkOptimize -> refreshOptimize(s)
             else -> Unit
         }
     }
@@ -139,6 +148,7 @@ internal class ArtworkScreenController(
                 when (row.action) {
                     ArtworkAction.FETCH_MISSING -> fetchMissing()
                     ArtworkAction.FETCH_BY_CONSOLE -> openConsoles()
+                    ArtworkAction.OPTIMIZE -> openOptimize()
                     ArtworkAction.PROGRESS -> openProgress()
                     ArtworkAction.SETTINGS -> more.openSettings()
                 }
@@ -327,6 +337,91 @@ internal class ArtworkScreenController(
         }
     }
 
+    // --- Optimize images ---
+
+    /** What Optimize images would convert, as last counted (null before): the page and its preview start from it. */
+    private var optimizePlan: OptimizePlan? = null
+    /** Set by B while Optimize images runs: it stops after the current image. */
+    @Volatile private var optimizeStop = false
+
+    private fun jobRunning() = controller.state.value.phase == JobPhase.RUNNING
+
+    private fun openOptimize() {
+        screen.value = Screen.ArtworkOptimize(plan = optimizePlan, fetching = jobRunning())
+        selection.value = ListSelection(0, 1)
+        loadOptimizePlan()
+    }
+
+    /** Counts what Optimize images would convert, off the main thread; the open page (or the Artwork page) shows it. */
+    private fun loadOptimizePlan() {
+        if (!controller.available) return
+        scope.launch {
+            val plan = tryOrAny({ null }) { controller.optimizePlan() } ?: return@launch
+            optimizePlan = plan
+            when (val s = screen.value) {
+                is Screen.ArtworkOptimize -> if (s.progress == null) screen.value = s.copy(plan = plan)
+                is Screen.Artwork -> refreshPage()
+                else -> Unit
+            }
+        }
+    }
+
+    /** The job moved on: the page follows whether a fetch runs (a confirm open as one starts closes). */
+    private fun refreshOptimize(s: Screen.ArtworkOptimize) {
+        val fetching = jobRunning()
+        if (fetching != s.fetching) screen.value = s.copy(fetching = fetching, confirm = s.confirm && !fetching)
+    }
+
+    private fun onOptimizeButton(s: Screen.ArtworkOptimize, button: NxButton) {
+        if (s.progress != null) {
+            if (button == NxButton.B && !s.stopping) { optimizeStop = true; screen.value = s.copy(stopping = true) }
+            return
+        }
+        if (s.confirm) {
+            when (button) {
+                NxButton.LEFT -> screen.value = s.copy(choice = 0)
+                NxButton.RIGHT -> screen.value = s.copy(choice = OPTIMIZE_CHOICES.lastIndex)
+                NxButton.A -> if (s.choice == 0 && optimizeEnabled(s)) runOptimize(s) else screen.value = s.copy(confirm = false)
+                NxButton.B -> screen.value = s.copy(confirm = false)
+                else -> Unit
+            }
+            return
+        }
+        when (button) {
+            NxButton.A -> if (optimizeEnabled(s)) screen.value = s.copy(confirm = true, choice = 0)
+            NxButton.B -> showPage(ArtworkAction.OPTIMIZE)
+            else -> Unit
+        }
+    }
+
+    /** A tap on the confirm's button [choice] ([OPTIMIZE_CHOICES]). */
+    fun chooseOptimize(choice: Int) {
+        val s = screen.value as? Screen.ArtworkOptimize ?: return
+        if (s.confirm) onOptimizeButton(s.copy(choice = choice), NxButton.A)
+    }
+
+    /**
+     * Runs Optimize images with its progress on the page (moved on here, on the page's own dispatcher), then its notice
+     * and the count again. B meanwhile stops it after the current image.
+     */
+    private fun runOptimize(s: Screen.ArtworkOptimize) {
+        optimizeStop = false
+        screen.value = s.copy(confirm = false, progress = 0 to (s.plan?.files ?: 0), stopping = false)
+        scope.launch {
+            val ui = currentCoroutineContext()[ContinuationInterceptor] ?: EmptyCoroutineContext
+            guardArtwork(error) {
+                val result = controller.optimizeArt(stop = { optimizeStop }) { done, total ->
+                    withContext(ui) {
+                        (screen.value as? Screen.ArtworkOptimize)?.takeIf { it.progress != null }?.let { screen.value = it.copy(progress = done to total) }
+                    }
+                }
+                host.showNotice(optimizeResultText(result))
+            }
+            (screen.value as? Screen.ArtworkOptimize)?.let { screen.value = it.copy(progress = null, stopping = false, fetching = jobRunning()) }
+            loadOptimizePlan()
+        }
+    }
+
     // --- Settings' wide stage ([artworkSplitView]) ---
 
     /** The words last drawn beside a page ([stagePage]): a word tap finds its word by what it does there. */
@@ -342,6 +437,7 @@ internal class ArtworkScreenController(
     /** The stage's word lit for page [s] (open grey, with its "›"): Reset is under Settings. Null on the root and elsewhere. */
     fun wordOf(s: Screen): ArtworkAction? = when (s) {
         is Screen.ArtworkConsoles -> ArtworkAction.FETCH_BY_CONSOLE
+        is Screen.ArtworkOptimize -> ArtworkAction.OPTIMIZE
         is Screen.ArtworkProgress -> ArtworkAction.PROGRESS
         is Screen.ArtworkSettings, is Screen.ArtworkReset -> ArtworkAction.SETTINGS
         else -> null
@@ -380,10 +476,11 @@ internal class ArtworkScreenController(
 
     /**
      * The page the root previews in the right frame while [action] is highlighted: Fetch by console's consoles,
-     * Progress, the Settings rows. Fetch missing art and Resume have no page: null (an empty frame).
+     * Optimize images (as last counted), Progress, the Settings rows. Fetch missing art and Resume have no page: null (an empty frame).
      */
     fun preview(action: ArtworkAction): Screen? = when (action) {
         ArtworkAction.FETCH_BY_CONSOLE -> Screen.ArtworkConsoles(consoleRows())
+        ArtworkAction.OPTIMIZE -> Screen.ArtworkOptimize(plan = optimizePlan, fetching = jobRunning())
         ArtworkAction.PROGRESS -> Screen.ArtworkProgress(controller.state.value)
         ArtworkAction.SETTINGS -> more.settingsPage()
         ArtworkAction.FETCH_MISSING -> null
@@ -405,6 +502,7 @@ internal class ArtworkScreenController(
         pageSelection = selection.value
         when (action) {
             ArtworkAction.FETCH_BY_CONSOLE -> { openConsoles(); selectRow(row) }
+            ArtworkAction.OPTIMIZE -> { openOptimize(); selectRow(row) }
             ArtworkAction.PROGRESS -> { openProgress(); selectRow(row) }
             ArtworkAction.SETTINGS -> more.openSettings(more.settingsPage().rows.getOrNull(row)?.kind)
             ArtworkAction.FETCH_MISSING -> Unit
@@ -419,6 +517,7 @@ internal class ArtworkScreenController(
         is Screen.ArtworkSettings -> s.dialogOpen
         is Screen.ArtworkReset -> s.confirm
         is Screen.ArtworkProgress -> s.confirmCancel
+        is Screen.ArtworkOptimize -> s.confirm || s.progress != null
         else -> false
     }
 
@@ -432,6 +531,7 @@ internal class ArtworkScreenController(
             is Screen.ArtworkProgress -> onProgressButton(s, button)
             is Screen.ArtworkSettings -> more.onSettingsButton(s, button)
             is Screen.ArtworkReset -> more.onResetButton(s, button)
+            is Screen.ArtworkOptimize -> onOptimizeButton(s, button)
             else -> return false
         }
         return true

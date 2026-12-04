@@ -7,6 +7,7 @@ import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.options.EmulatorPage
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.ui.nx.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -103,9 +104,10 @@ class SettingsSplitTest {
         val pages = listOf(
             Screen.Artwork(emptyList(), emptyList()),
             Screen.ArtworkConsoles(emptyList()), Screen.ArtworkProgress(com.nxredux.mobile.scraper.ScrapeState()), settings,
-            settings.copy(signingIn = true), Screen.ArtworkReset(emptyList()),
+            settings.copy(signingIn = true), Screen.ArtworkReset(emptyList()), Screen.ArtworkOptimize(),
         )
         for (s in pages) {
+            assertTrue(followsButtonHints(s))
             assertTrue(artworkSplitView(DpSize(933.dp, 704.dp), s))      // the unfolded Fold, landscape
             assertTrue(artworkSplitView(DpSize(840.dp, 360.dp), s))
             assertFalse(artworkSplitView(DpSize(704.dp, 933.dp), s))     // portrait: one page
@@ -113,6 +115,17 @@ class SettingsSplitTest {
             assertFalse(twoPaneView(DpSize(933.dp, 704.dp), s))          // Settings' background: no centred watermark to move
         }
         assertFalse(artworkSplitView(DpSize(933.dp, 704.dp), Screen.RetroAchievements))
+    }
+
+    @Test fun optimizeImagesOpensWithRightAndLeftGoesBackUnlessItAsksOrRuns() {
+        val page = Screen.Artwork(emptyList(), listOf(ArtworkRow(ArtworkAction.FETCH_MISSING, "Fetch missing art"), ArtworkRow(ArtworkAction.OPTIMIZE, "Optimize images")))
+        assertEquals(NxButton.A, artworkTwoPaneButton(page, NxButton.RIGHT, 1))
+        assertEquals(NxButton.RIGHT, artworkTwoPaneButton(page, NxButton.RIGHT, 0))
+        val optimize = Screen.ArtworkOptimize()
+        assertTrue(artworkSplitLevel(optimize))
+        assertEquals(NxButton.B, artworkTwoPaneButton(optimize, NxButton.LEFT, 0))
+        assertEquals(NxButton.LEFT, artworkTwoPaneButton(optimize.copy(confirm = true), NxButton.LEFT, 0))
+        assertEquals(NxButton.LEFT, artworkTwoPaneButton(optimize.copy(progress = 1 to 2), NxButton.LEFT, 0))
     }
 
     @Test fun theWatermarkCentresOnTheRightPaneWhenSplit() {

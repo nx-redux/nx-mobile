@@ -6,6 +6,9 @@ import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.KeyResult
 import com.nxredux.mobile.scraper.JobPhase
 import com.nxredux.mobile.scraper.ResetResult
+import com.nxredux.mobile.scraper.OptimizeResult
+import com.nxredux.mobile.ui.nx.Hint
+import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.scraper.ScrapeEngine
 import com.nxredux.mobile.scraper.ScrapeItem
 import com.nxredux.mobile.scraper.inFlightOrWaiting
@@ -15,7 +18,7 @@ import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.scraper.SsQuota
 
 /** The Artwork page's rows. */
-enum class ArtworkAction { FETCH_MISSING, FETCH_BY_CONSOLE, PROGRESS, SETTINGS }
+enum class ArtworkAction { FETCH_MISSING, FETCH_BY_CONSOLE, OPTIMIZE, PROGRESS, SETTINGS }
 
 /** Where a free SteamGridDB API key is made. */
 const val SGDB_KEY_URL = "https://www.steamgriddb.com/profile/preferences/api"
@@ -169,6 +172,7 @@ internal fun artworkRows(available: Boolean, state: ScrapeState, replace: Boolea
     if (!available) { add(ArtworkRow(ArtworkAction.SETTINGS, "Settings")); return@buildList }
     add(ArtworkRow(ArtworkAction.FETCH_MISSING, if (replace) "Fetch all art" else "Fetch missing art"))
     add(ArtworkRow(ArtworkAction.FETCH_BY_CONSOLE, "Fetch by console"))
+    add(ArtworkRow(ArtworkAction.OPTIMIZE, OPTIMIZE_TITLE))
     if (state.phase != JobPhase.IDLE || progress) add(ArtworkRow(ArtworkAction.PROGRESS, "Progress"))
     add(ArtworkRow(ArtworkAction.SETTINGS, "Settings"))
 }
@@ -250,3 +254,44 @@ internal fun keyResultText(r: KeyResult): String = when (r) {
 /** The notice after Reset artwork; refused while an art fetch ran ([ResetResult.refused]). */
 internal fun resetText(r: ResetResult): String =
     if (r.refused) RESET_RUNNING_LINE else if (r.deleted == 1) "Deleted 1 file" else "Deleted ${r.deleted} files"
+
+/** Optimize images: its row and page title, its line, its one row, the confirm's buttons (Optimize first). */
+internal const val OPTIMIZE_TITLE = "Optimize images"
+internal const val OPTIMIZE_LINE = "Shrinks the art this app downloaded. Art you added yourself is kept."
+internal const val OPTIMIZE_ROW = "Art this app downloaded"
+internal const val OPTIMIZE_NOTHING = "Nothing to optimize"
+internal const val OPTIMIZE_CONFIRM_TITLE = "Optimize images?"
+internal val OPTIMIZE_CHOICES = listOf("Optimize", "Cancel")
+
+private fun images(n: Int) = if (n == 1) "1 image" else "$n images"
+
+/** The page's lines: the progress while it runs, why it can't while an art fetch runs, else what it does. */
+internal fun optimizeDetails(s: Screen.ArtworkOptimize): List<String> = when {
+    s.progress != null -> listOf("Optimizing… ${s.progress.first} / ${s.progress.second}")
+    s.fetching -> listOf(RESET_RUNNING_LINE)
+    else -> listOf(OPTIMIZE_LINE)
+}
+
+/** What it would convert: "…" while counting, [OPTIMIZE_NOTHING], else "120 images · 234.0 MB". */
+internal fun optimizeSizeText(s: Screen.ArtworkOptimize): String {
+    val plan = s.plan ?: return "…"
+    return if (plan.files == 0) OPTIMIZE_NOTHING else "${images(plan.files)} · ${formatBytes(plan.bytes)}"
+}
+
+/** A can start it: something to convert, no art fetch running, not running already. */
+internal fun optimizeEnabled(s: Screen.ArtworkOptimize): Boolean =
+    !s.fetching && s.progress == null && (s.plan?.files ?: 0) > 0
+
+internal fun optimizeConfirmText(s: Screen.ArtworkOptimize): String = "${optimizeSizeText(s)}. Art you added yourself is kept."
+
+/** While it runs only B (stop); otherwise A Optimize and B Back. */
+internal fun optimizeHints(s: Screen.ArtworkOptimize): List<Hint> =
+    if (s.progress != null) listOf(Hint(NxButton.B, "Stop")) else listOf(Hint(NxButton.A, "Optimize"), Hint(NxButton.B, "Back"))
+
+/** The notice after Optimize images. */
+internal fun optimizeResultText(r: OptimizeResult): String {
+    if (r.refused) return RESET_RUNNING_LINE
+    if (r.converted == 0 && !r.stopped) return "No image got smaller" + (if (r.skipped > 0) " · ${r.skipped} skipped" else "")
+    val done = "optimized ${images(r.converted)} · saved ${formatBytes(r.saved)}" + (if (r.skipped > 0) " · ${r.skipped} skipped" else "")
+    return if (r.stopped) "Stopped · $done" else done.replaceFirstChar(Char::uppercaseChar)
+}

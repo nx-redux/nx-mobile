@@ -212,8 +212,12 @@ sealed interface Screen {
     /**
      * Tools -> Artwork: its status lines ([artworkDetails]), then the rows ([ArtworkScreenController]); [tip]: the
      * SteamGridDB key card above them; [tipFocus]: the card's button the pad is on ([SGDB_TIP_BUTTONS]), -1 on the rows.
+     * [optimize]: what Optimize images would convert, as last counted (its preview on the wide stage).
      */
-    data class Artwork(val details: List<String>, val rows: List<ArtworkRow>, val tip: Boolean = false, val tipFocus: Int = -1) : Screen
+    data class Artwork(
+        val details: List<String>, val rows: List<ArtworkRow>, val tip: Boolean = false, val tipFocus: Int = -1,
+        val optimize: com.nxredux.mobile.scraper.OptimizePlan? = null,
+    ) : Screen
     /** Artwork -> Fetch by console: one row per main-menu console group with a supported game. */
     data class ArtworkConsoles(val rows: List<ArtworkConsole>) : Screen
     /**
@@ -247,6 +251,15 @@ sealed interface Screen {
      * [kind] (null: All art), [stillOn] while that kind is on in Art to fetch (its text says so), [choice] its button the
      * pad is on ([RESET_CHOICES]).
      */
+    /**
+     * Artwork -> Optimize images: what it would convert ([plan], null while counted); [fetching]: an art fetch runs, so
+     * it can't; [confirm] its dialog with [choice] the button the pad is on ([OPTIMIZE_CHOICES]); [progress] images done
+     * and in all while it runs; [stopping]: B asked it to stop after the current image.
+     */
+    data class ArtworkOptimize(
+        val plan: com.nxredux.mobile.scraper.OptimizePlan? = null, val fetching: Boolean = false,
+        val confirm: Boolean = false, val choice: Int = 0, val progress: Pair<Int, Int>? = null, val stopping: Boolean = false,
+    ) : Screen
     data class ArtworkReset(
         val offered: List<ArtSlot> = RESET_KINDS, val sizes: com.nxredux.mobile.scraper.ResetSizes? = null, val running: Boolean = false,
         val confirm: Boolean = false, val kind: ArtSlot? = null, val stillOn: Boolean = false, val choice: Int = 0,

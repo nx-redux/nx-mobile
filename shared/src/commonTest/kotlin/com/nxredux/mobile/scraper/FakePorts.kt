@@ -48,6 +48,27 @@ class FakeFitter(var undecodable: (ByteArray) -> Boolean = { false }) : ImageFit
 }
 
 /**
+ * Fits every forced-WebP cap to [WEBP] (12 bytes) and anything else as it came, as [FakeFitter]; [undecodable] ones
+ * are null; [webp] false: SteamGridDB's kinds come out as PNG, as before WebP. [wait]: virtual time per fit.
+ */
+class WebpFitter(var undecodable: (ByteArray) -> Boolean = { false }) : ImageFitter {
+    var webp = true
+    var wait = 0L
+    override suspend fun fit(image: ByteArray, cap: ArtCap): FittedImage? {
+        if (wait > 0) delay(wait)
+        if (image.isEmpty() || undecodable(image)) return null
+        if (cap.force == ArtEncoding.WEBP) return if (webp) FittedImage(WEBP, ArtEncoding.WEBP) else FittedImage(image, ArtEncoding.PNG)
+        val type = imageTypeOf(image)
+        return FittedImage(image, ArtFit.encoding(type, hasAlpha = type != ImageType.JPEG, cap))
+    }
+    companion object {
+        val WEBP = "RIFF\u0000\u0000\u0000\u0000WEBP".encodeToByteArray()
+        /** A 40-byte PNG: larger than [WEBP]. */
+        fun bigPng(b: Int) = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47) + ByteArray(36) { b.toByte() }
+    }
+}
+
+/**
  * The mix's codec without pixels: a download "decodes" to a 1x1 image whose pixel is its first byte ([decoded]: every
  * input, in order; [undecodable] ones are null); [encodePng] gives PNG's magic and "MIX" plus the pixels, or null when [failEncode].
  */

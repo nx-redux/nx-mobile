@@ -71,7 +71,8 @@ fun followsButtonHints(screen: Screen): Boolean = when (screen) {
     Screen.RetroAchievements, is Screen.RaDownload, Screen.RaProfile, is Screen.RaConsoles, is Screen.RaGames, is Screen.RaGame,
     is Screen.RaAchievement, is Screen.RaSettings,
     is Screen.GameTime, is Screen.GameTimeSessions,
-    is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings, is Screen.ArtworkReset -> true
+    is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings, is Screen.ArtworkReset,
+    is Screen.ArtworkOptimize -> true
     is Screen.EmulatorOptions -> !gameSettingsModal(screen)
     else -> false
 }
@@ -140,7 +141,7 @@ fun artworkSplitView(window: DpSize, screen: Screen): Boolean =
     settingsSplit(window) && (screen is Screen.Artwork || artworkSplitLevel(screen))
 
 /** The Artwork page's words whose page opens in the right frame: RIGHT goes into it, as A. Fetch missing art has none. */
-private val ARTWORK_OPENS = setOf(ArtworkAction.FETCH_BY_CONSOLE, ArtworkAction.PROGRESS, ArtworkAction.SETTINGS)
+private val ARTWORK_OPENS = setOf(ArtworkAction.FETCH_BY_CONSOLE, ArtworkAction.OPTIMIZE, ArtworkAction.PROGRESS, ArtworkAction.SETTINGS)
 
 /**
  * [button] as an Artwork page hears it on the split stage ([artworkSplitView]), as the two-pane Settings: RIGHT on a word
@@ -153,12 +154,15 @@ internal fun artworkTwoPaneButton(screen: Screen, button: NxButton, selected: In
     is Screen.ArtworkConsoles -> if (button == NxButton.LEFT) NxButton.B else button
     is Screen.ArtworkProgress -> if (button == NxButton.LEFT && !screen.confirmCancel) NxButton.B else button
     is Screen.ArtworkReset -> if (button == NxButton.LEFT && !screen.confirm) NxButton.B else button
+    // While it runs LEFT is not B: B stops it.
+    is Screen.ArtworkOptimize -> if (button == NxButton.LEFT && !screen.confirm && screen.progress == null) NxButton.B else button
     else -> button
 }
 
 /** Whether [screen] is a page under the Artwork page, drawn in the stage's right frame when the window splits ([artworkSplitView]). */
 fun artworkSplitLevel(screen: Screen): Boolean =
-    screen is Screen.ArtworkConsoles || screen is Screen.ArtworkProgress || screen is Screen.ArtworkSettings || screen is Screen.ArtworkReset
+    screen is Screen.ArtworkConsoles || screen is Screen.ArtworkProgress || screen is Screen.ArtworkSettings || screen is Screen.ArtworkReset ||
+        screen is Screen.ArtworkOptimize
 
 /**
  * Whether [screen] is drawn as two panes in [window]: the two-pane Settings or a column browser (RetroAchievements,

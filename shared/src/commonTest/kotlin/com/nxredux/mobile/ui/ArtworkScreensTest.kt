@@ -21,6 +21,9 @@ import com.nxredux.mobile.scraper.HttpResult
 import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.JobPhase
 import com.nxredux.mobile.scraper.ResetResult
+import com.nxredux.mobile.scraper.OptimizePlan
+import com.nxredux.mobile.scraper.OptimizeResult
+import com.nxredux.mobile.scraper.WebpFitter
 import com.nxredux.mobile.scraper.ScrapeItem
 import com.nxredux.mobile.scraper.ScrapeState
 import com.nxredux.mobile.scraper.Scrape
@@ -110,6 +113,8 @@ class ArtworkScreensTest {
         mixEngine: Boolean = false,   // the engine reads Settings' Mix and has a codec, as the app's
         info: Boolean = false,   // the engine keeps game info (in [files])
         stored: Settings.() -> Unit = {},   // settings as an earlier version left them, before the first load
+        media: Map<String, ByteArray> = emptyMap(),   // more art files in GB's .media, by "<slot>/<file>"
+        fitter: com.nxredux.mobile.scraper.ImageFitter = FakeFitter(),
     ): Rig {
         val source = FakeRomsSource(
             dirs = mapOf(
@@ -118,12 +123,13 @@ class ArtworkScreensTest {
                 "Home/Roms/Arcade (FBN)" to listOf("sf2.zip"),
                 "sd/Loose" to listOf("Mystery.7z"),
                 "Home/Roms/Game Boy (GB)" to listOf("Tetris.gb", "Zelda.gb", ".media"),
-                "Home/Roms/Game Boy (GB)/.media" to listOf("Tetris.png", "box2d", "screenshot"),   // Tetris's NX Redux mix is not art
+                "Home/Roms/Game Boy (GB)/.media" to listOf("Tetris.png", "box2d", "screenshot") + media.keys.map { it.substringBefore('/') }.distinct(),   // Tetris's NX Redux mix is not art
                 "Home/Roms/Game Boy (GB)/.media/box2d" to listOf("Zelda.jpg"),
                 "Home/Roms/Game Boy (GB)/.media/screenshot" to listOf("Zelda.jpg"),     // a box and a screenshot: Zelda has art
                 "Home/Roms/Game Boy Advance (GBA)" to listOf("Mario.gba"),
                 "Home/Roms/Sega Genesis (MD)" to listOf("Sonic.md"),
-            ),
+            ) + media.keys.groupBy({ "Home/Roms/Game Boy (GB)/.media/" + it.substringBefore('/') }, { it.substringAfter('/') }),
+            bytes = media.mapKeys { "Home/Roms/Game Boy (GB)/.media/${it.key}" },
         )
         val settings = Settings().apply {
             if (unassigned) extraFolders = listOf(ExtraFolder("x1", ContentRef("sd/Loose")))
@@ -144,7 +150,7 @@ class ArtworkScreensTest {
                         if (sgdb) com.nxredux.mobile.scraper.SteamGridDbSource(http, { settings.sgdbApiKey }, now) { delay(it) } else null,
                     )
                     ssEngine(
-                        http, FakeFitter(), FakeHasher(), source, ContentRef("Home"), auth, { testScheduler.currentTime }, { delay(it) }, onArt, onWritten, artStore, onAndroidArt, more, logged, onOptions, picked,
+                        http, fitter, FakeHasher(), source, ContentRef("Home"), auth, { testScheduler.currentTime }, { delay(it) }, onArt, onWritten, artStore, onAndroidArt, more, logged, onOptions, picked,
                         extras = { com.nxredux.mobile.scraper.ArtExtras(box2d = settings.artBox2d, mix = mixEngine && settings.artMix) }, pixels = if (mixEngine) FakePixels() else null,
                         infoFiles = if (info) files else null,
                     )
@@ -253,7 +259,7 @@ class ArtworkScreensTest {
         val page = assertIs<Screen.Artwork>(r.state.screen.value)
         assertEquals(emptyList(), page.details)
         assertEquals(
-            listOf(ArtworkAction.FETCH_MISSING, ArtworkAction.FETCH_BY_CONSOLE, ArtworkAction.SETTINGS),
+            listOf(ArtworkAction.FETCH_MISSING, ArtworkAction.FETCH_BY_CONSOLE, ArtworkAction.OPTIMIZE, ArtworkAction.SETTINGS),
             page.rows.map { it.action },
         )
         r.state.onButton(NxButton.B)
@@ -266,7 +272,7 @@ class ArtworkScreensTest {
         r.http.latency = 5_000
         fun words() = assertIs<Screen.Artwork>(r.state.screen.value).rows.map { it.label }
         r.state.openArtwork()
-        assertEquals(listOf("Fetch missing art", "Fetch by console", "Settings"), words())
+        assertEquals(listOf("Fetch missing art", "Fetch by console", "Optimize images", "Settings"), words())
         r.state.onButton(NxButton.B)
         r.settings.artReplaceExisting = true
         r.state.openArtwork()
@@ -276,7 +282,7 @@ class ArtworkScreensTest {
 
         r.state.pick(ArtworkAction.FETCH_MISSING)
         r.state.onButton(NxButton.B)
-        assertEquals(listOf("Fetch missing art", "Fetch by console", "Progress", "Settings"), words())
+        assertEquals(listOf("Fetch missing art", "Fetch by console", "Optimize images", "Progress", "Settings"), words())
 
         r.state.pick(ArtworkAction.PROGRESS)
         r.state.onButton(NxButton.Y); runCurrent()
@@ -284,7 +290,7 @@ class ArtworkScreensTest {
         assertEquals(JobPhase.PAUSED, job.phase)
         r.state.onButton(NxButton.B)
         // Paused: no row of its own; Progress resumes it (Y).
-        assertEquals(listOf("Fetch missing art", "Fetch by console", "Progress", "Settings"), words())
+        assertEquals(listOf("Fetch missing art", "Fetch by console", "Optimize images", "Progress", "Settings"), words())
 
         r.state.pick(ArtworkAction.PROGRESS)
         r.state.onButton(NxButton.Y); runCurrent()
@@ -294,7 +300,7 @@ class ArtworkScreensTest {
         r.state.pick(ArtworkAction.PROGRESS)
         assertEquals(JobPhase.DONE, assertIs<Screen.ArtworkProgress>(r.state.screen.value).job.phase)
         r.state.onButton(NxButton.A); runCurrent()   // Done clears it
-        assertEquals(listOf("Fetch missing art", "Fetch by console", "Settings"), words())
+        assertEquals(listOf("Fetch missing art", "Fetch by console", "Optimize images", "Settings"), words())
     }
 
     // The status lines at the top of the page are its details: no job line (Progress shows it), no counts, no source credit.
@@ -779,7 +785,7 @@ class ArtworkScreensTest {
         val page = assertIs<Screen.Artwork>(r.state.screen.value)
         assertTrue(page.tip)
         assertEquals(-1, page.tipFocus)                                                   // the page opens on its rows
-        assertEquals(listOf("Fetch missing art", "Fetch by console", "Settings"), page.rows.map { it.label })
+        assertEquals(listOf("Fetch missing art", "Fetch by console", "Optimize images", "Settings"), page.rows.map { it.label })
         assertTrue(page.details.none { "SteamGridDB" in it })
         assertEquals(ArtworkAction.FETCH_MISSING, page.rows[r.state.selection.value.index].action)
         assertEquals(SETTINGS_ROOT_HINTS, artworkPageHints(page))
@@ -1327,7 +1333,7 @@ class ArtworkScreensTest {
         r.state.pick(ArtworkAction.SETTINGS)
         assertEquals(ArtworkAction.SETTINGS, r.state.artworkWord(r.state.screen.value))
         // The words beside Settings are the page as it stands (its rows), not a stale copy.
-        assertEquals(listOf("Fetch missing art", "Fetch by console", "Settings"), r.state.artworkStagePage(r.state.screen.value).rows.map { it.label })
+        assertEquals(listOf("Fetch missing art", "Fetch by console", "Optimize images", "Settings"), r.state.artworkStagePage(r.state.screen.value).rows.map { it.label })
         r.state.openReset()
         assertEquals(ArtworkAction.SETTINGS, r.state.artworkWord(assertIs<Screen.ArtworkReset>(r.state.screen.value)))
         r.state.onButton(NxButton.B); r.state.onButton(NxButton.B)
@@ -1681,7 +1687,7 @@ class ArtworkScreensTest {
         r.state.openArtwork()
         val page = assertIs<Screen.Artwork>(r.state.screen.value)
         assertEquals(
-            listOf(ArtworkAction.FETCH_MISSING, ArtworkAction.FETCH_BY_CONSOLE, ArtworkAction.SETTINGS),
+            listOf(ArtworkAction.FETCH_MISSING, ArtworkAction.FETCH_BY_CONSOLE, ArtworkAction.OPTIMIZE, ArtworkAction.SETTINGS),
             page.rows.map { it.action },
         )
         r.state.pick(ArtworkAction.SETTINGS)
@@ -1856,5 +1862,169 @@ class ArtworkScreensTest {
         assertEquals(listOf("Game Boy" to 0, "Game Boy Advance" to 1, "Sega Genesis" to 1), consoles.map { it.name to it.missing })
         r.state.onButton(NxButton.B)
         assertEquals(0, gbMissing())
+    }
+
+    // --- Optimize images ---
+
+    /** Tetris's logged square and portrait (PNG and JPEG, as fetched before WebP), with a fitter that shrinks them. */
+    private fun TestScope.optimizeRig(fitter: WebpFitter = WebpFitter(), onHost: (com.nxredux.mobile.scraper.ArtworkHost) -> Unit = {}): Rig {
+        val files = MemoryPrivateFiles()
+        files.files[ArtworkController.LOG_FILE] =
+            "Roms/Game Boy (GB)/.media/square/Tetris.png\tsteamgriddb\t5\t6\nRoms/Game Boy (GB)/.media/portrait/Tetris.jpg\tsteamgriddb\t5\t7\n"
+        return rig(
+            files = files, fitter = fitter, onHost = onHost,
+            media = mapOf("square/Tetris.png" to WebpFitter.bigPng(1), "portrait/Tetris.jpg" to WebpFitter.bigPng(2), "square/Zelda.png" to WebpFitter.bigPng(3)),
+        )
+    }
+
+    private fun AppState.optimizeScreen() = assertIs<Screen.ArtworkOptimize>(screen.value)
+
+    @Test fun optimize_images_sits_after_fetch_by_console_and_shows_what_it_would_shrink() = runTest {
+        val r = optimizeRig()
+        r.state.openArtwork()
+        assertEquals("Optimize images", assertIs<Screen.Artwork>(r.state.screen.value).rows[2].label)
+        r.state.pick(ArtworkAction.OPTIMIZE)
+        val loading = r.state.optimizeScreen()
+        assertEquals("Optimize images", toolPageTitleHead(loading, split = true))
+        advanceUntilIdle()
+        val s = r.state.optimizeScreen()
+        assertEquals(OptimizePlan(2, 2), s.plan)   // the hand-placed Zelda.png is not the app's
+        assertEquals(listOf("Shrinks the art this app downloaded. Art you added yourself is kept."), optimizeDetails(s))
+        assertEquals("2 images · 2 B", optimizeSizeText(s))
+        assertTrue(optimizeEnabled(s))
+        assertEquals(listOf(Hint(NxButton.A, "Optimize"), Hint(NxButton.B, "Back")), optimizeHints(s))
+        r.state.onButton(NxButton.B)
+        assertEquals(ArtworkAction.OPTIMIZE, assertIs<Screen.Artwork>(r.state.screen.value).rows[r.state.selection.value.index].action)
+    }
+
+    @Test fun optimize_asks_first_then_converts_and_reports_what_it_saved() = runTest {
+        var host: com.nxredux.mobile.scraper.ArtworkHost? = null
+        val r = optimizeRig(onHost = { host = it })
+        r.state.openArtwork()
+        r.state.pick(ArtworkAction.OPTIMIZE)
+        advanceUntilIdle()
+        r.state.onButton(NxButton.A)
+        assertTrue(r.state.optimizeScreen().confirm)
+        assertEquals(listOf("Optimize", "Cancel"), OPTIMIZE_CHOICES)
+        assertEquals("Optimize images?", OPTIMIZE_CONFIRM_TITLE)
+        assertEquals("2 images · 2 B. Art you added yourself is kept.", optimizeConfirmText(r.state.optimizeScreen()))
+        r.state.onButton(NxButton.RIGHT); r.state.onButton(NxButton.A)   // Cancel
+        advanceUntilIdle()
+        assertFalse(r.state.optimizeScreen().confirm)
+        assertEquals(OptimizePlan(2, 2), r.state.optimizeScreen().plan)
+        r.state.onButton(NxButton.A); r.state.onButton(NxButton.A)       // Optimize
+        advanceUntilIdle()
+        assertTrue("Optimized 2 images · saved 56 B" in r.notices, "${r.notices}")
+        val after = r.state.optimizeScreen()
+        assertNull(after.progress)
+        assertEquals("Nothing to optimize", optimizeSizeText(after))
+        assertFalse(optimizeEnabled(after))
+        r.state.onButton(NxButton.A)
+        assertFalse(r.state.optimizeScreen().confirm)                    // nothing to do: A does nothing
+        // The library shows the new files without a rescan.
+        val tetris = assertNotNull(host).allLibraryGames().first { it.fileName == "Tetris.gb" }.art
+        assertEquals("Home/Roms/Game Boy (GB)/.media/square/Tetris.webp", tetris.square)
+        assertEquals("Home/Roms/Game Boy (GB)/.media/portrait/Tetris.webp", tetris.portrait)
+    }
+
+    @Test fun optimize_shows_its_progress_and_b_stops_it_after_the_current_image() = runTest {
+        val fitter = WebpFitter().apply { wait = 1_000 }
+        val r = optimizeRig(fitter)
+        r.state.openArtwork()
+        r.state.pick(ArtworkAction.OPTIMIZE)
+        advanceUntilIdle()
+        r.state.onButton(NxButton.A); r.state.onButton(NxButton.A)
+        runCurrent()
+        val running = r.state.optimizeScreen()
+        assertEquals(0 to 2, running.progress)
+        assertEquals("Optimizing… 0 / 2", optimizeDetails(running).first())
+        assertEquals(listOf(Hint(NxButton.B, "Stop")), optimizeHints(running))
+        val seen = ArrayList<Pair<Int, Int>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            r.state.screen.collect { (it as? Screen.ArtworkOptimize)?.progress?.let { p -> if (seen.lastOrNull() != p) seen += p } }
+        }
+        r.state.onButton(NxButton.LEFT); r.state.onButton(NxButton.UP)   // nothing else while it runs
+        assertIs<Screen.ArtworkOptimize>(r.state.screen.value)
+        advanceTimeBy(500); runCurrent()
+        r.state.onButton(NxButton.B)                                     // during the first image
+        assertTrue(r.state.optimizeScreen().stopping)
+        r.state.onButton(NxButton.B)                                     // once is enough: B does not leave meanwhile
+        assertIs<Screen.ArtworkOptimize>(r.state.screen.value)
+        advanceUntilIdle()
+        assertEquals(listOf(0 to 2, 1 to 2), seen)
+        assertTrue(r.notices.any { it.startsWith("Stopped · optimized 1 image · saved 28 B") }, "${r.notices}")
+        assertEquals(OptimizePlan(1, 1), r.state.optimizeScreen().plan)
+        r.state.onButton(NxButton.B)
+        assertIs<Screen.Artwork>(r.state.screen.value)
+    }
+
+    @Test fun nothing_to_optimize_says_so_and_a_does_nothing() = runTest {
+        val r = rig()
+        r.state.openArtwork()
+        r.state.pick(ArtworkAction.OPTIMIZE)
+        advanceUntilIdle()
+        val s = r.state.optimizeScreen()
+        assertEquals("Nothing to optimize", optimizeSizeText(s))
+        assertFalse(optimizeEnabled(s))
+        r.state.onButton(NxButton.A)
+        assertFalse(r.state.optimizeScreen().confirm)
+        assertEquals("…", optimizeSizeText(Screen.ArtworkOptimize()))
+    }
+
+    @Test fun optimize_is_off_while_art_is_being_fetched() = runTest {
+        val r = optimizeRig()
+        r.http.latency = 5_000
+        r.http.on("romnom=", Scrape.found("ss" to "https://m/t-ss.png"))
+        r.http.on("https://m/", Scrape.OK_PNG)
+        r.state.openArtwork()
+        r.state.pick(ArtworkAction.FETCH_MISSING)
+        runCurrent()
+        r.state.onButton(NxButton.B)
+        r.state.pick(ArtworkAction.OPTIMIZE)
+        runCurrent()
+        val s = r.state.optimizeScreen()
+        assertTrue(s.fetching)
+        assertEquals(listOf(RESET_RUNNING_LINE), optimizeDetails(s))
+        assertFalse(optimizeEnabled(s))
+        r.state.onButton(NxButton.A)
+        assertFalse(r.state.optimizeScreen().confirm)
+        advanceUntilIdle()                                                   // the fetch ends: it can run
+        assertFalse(r.state.optimizeScreen().fetching)
+        assertTrue(optimizeEnabled(r.state.optimizeScreen()))
+    }
+
+    @Test fun optimize_result_texts() {
+        assertEquals("Optimized 1 image · saved 2.0 KB", optimizeResultText(OptimizeResult(1, 2048)))
+        assertEquals("Optimized 3 images · saved 1.0 MB · 2 skipped", optimizeResultText(OptimizeResult(3, 1_048_576, skipped = 2)))
+        assertEquals("No image got smaller", optimizeResultText(OptimizeResult(0, 0)))
+        assertEquals("Stopped · optimized 1 image · saved 28 B", optimizeResultText(OptimizeResult(1, 28, stopped = true)))
+        assertEquals(RESET_RUNNING_LINE, optimizeResultText(OptimizeResult(0, 0, refused = true)))
+        assertEquals("1 image · 512 B", optimizeSizeText(Screen.ArtworkOptimize(plan = OptimizePlan(1, 512))))
+    }
+
+    @Test fun optimize_on_the_split_stage_previews_opens_with_right_and_goes_back_with_left() = runTest {
+        val r = optimizeRig()
+        r.state.onSettingsSplit(true)
+        r.state.openArtwork()
+        advanceUntilIdle()
+        val preview = assertIs<Screen.ArtworkOptimize>(r.state.artworkPreview(ArtworkAction.OPTIMIZE))
+        assertEquals(OptimizePlan(2, 2), preview.plan)
+        val at = assertIs<Screen.Artwork>(r.state.screen.value).rows.indexOfFirst { it.action == ArtworkAction.OPTIMIZE }
+        r.state.select(at); r.state.onButton(NxButton.RIGHT)
+        assertIs<Screen.ArtworkOptimize>(r.state.screen.value)
+        assertEquals(ArtworkAction.OPTIMIZE, r.state.artworkWord(r.state.screen.value))
+        advanceUntilIdle()
+        r.state.onButton(NxButton.A)                                         // the confirm keeps LEFT / RIGHT
+        r.state.onButton(NxButton.LEFT)
+        assertTrue(r.state.optimizeScreen().confirm)
+        r.state.onButton(NxButton.B)
+        r.state.onButton(NxButton.LEFT)
+        assertEquals(ArtworkAction.OPTIMIZE, assertIs<Screen.Artwork>(r.state.screen.value).rows[r.state.selection.value.index].action)
+        // A preview tap opens it; a second acts (the confirm).
+        r.state.artworkPreviewTap(0)
+        assertIs<Screen.ArtworkOptimize>(r.state.screen.value)
+        advanceUntilIdle()
+        r.state.artworkPreviewTap(0)
+        assertTrue(r.state.optimizeScreen().confirm)
     }
 }

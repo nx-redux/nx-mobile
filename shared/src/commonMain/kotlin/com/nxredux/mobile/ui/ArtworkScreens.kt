@@ -197,6 +197,13 @@ internal fun ArtworkPageBody(
                 onTruncated = onTruncated, onHint = onHint, preview = !focused,
             )
         }
+        is Screen.ArtworkOptimize -> NxDetailListBody(
+            toRow = true,
+            title = toolPageTitle(screen, split).orEmpty(), details = optimizeDetails(screen),
+            rows = listOf(NxRow(OPTIMIZE_ROW, enabled = optimizeEnabled(screen), secondary = optimizeSizeText(screen))),
+            selectedIndex = selectedIndex, headline = false,
+            hints = hints(optimizeHints(screen)), onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint,
+        )
         is Screen.ArtworkReset -> NxDetailListBody(
             toRow = true,
             title = toolPageTitle(screen, split).orEmpty(), details = listOf(if (screen.running) RESET_RUNNING_LINE else RESET_LINE),
@@ -212,7 +219,7 @@ internal fun ArtworkPageBody(
 }
 
 /**
- * An Artwork page's open dialog or prompt (Settings' sign-in, key prompt and logout confirm; Reset's and Progress's
+ * An Artwork page's open dialog or prompt (Settings' sign-in, key prompt and logout confirm; Reset's, Optimize images' and Progress's
  * confirms): over the page, or over the whole wide stage ([SettingsStage]'s over).
  */
 @Composable
@@ -251,6 +258,12 @@ internal fun ArtworkDialogs(screen: Screen, state: AppState, onHint: (NxButton) 
                 resetConfirmTitle(screen.kind), resetConfirmText(resetSizeText(screen, row).orEmpty(), screen.kind, screen.stillOn),
                 RESET_CHOICES, screen.choice,
                 onChoose = state::artworkResetChoose, onCancel = { onHint(NxButton.B) },
+            )
+        }
+        is Screen.ArtworkOptimize -> if (screen.confirm) {
+            NxChoiceDialog(
+                OPTIMIZE_CONFIRM_TITLE, optimizeConfirmText(screen), OPTIMIZE_CHOICES, screen.choice,
+                onChoose = state::artworkOptimizeChoose, onCancel = { onHint(NxButton.B) },
             )
         }
         is Screen.ArtworkProgress -> if (screen.confirmCancel) {
