@@ -210,11 +210,10 @@ class ScrapeEngine(
         return RIDE_ALONG.filterTo(HashSet()) { k -> ex.fetches(k) && k in sg.slots && ref.art.of(k) == null && k !in picks && k !in none }
     }
 
-    /** [sgdbWants] with the memory read from [ref]'s info file (only when it lacks any kind before it). */
-    private suspend fun sgdbLacks(ref: LibraryGameRef, picks: Set<ArtSlot>): Set<ArtSlot> {
-        val lacks = sgdbWants(ref, picks = picks)
-        if (lacks.isEmpty()) return lacks
-        return lacks - (info?.sgdbNone(ref) ?: emptySet())
+    /** [sgdbWants] with the user's picks and the memory in [ref]'s info file, both read only when it lacks a kind. */
+    private suspend fun sgdbLacks(ref: LibraryGameRef): Set<ArtSlot> {
+        if (sgdbWants(ref).isEmpty()) return emptySet()
+        return sgdbWants(ref, info?.sgdbNone(ref) ?: emptySet(), picked(ref.gamePath))
     }
 
     /**
@@ -1068,7 +1067,7 @@ class ScrapeEngine(
      */
     private suspend fun hasArt(ref: LibraryGameRef): Boolean =
         if (ref.android) androidHave(ref)?.complete == true
-        else ref.have.copy(needMix = mixMade()).complete && sgdbLacks(ref, picked(ref.gamePath)).isEmpty()
+        else ref.have.copy(needMix = mixMade()).complete && sgdbLacks(ref).isEmpty()
 
     /** Mix is on and the app can make one (a [pixels] codec). */
     private fun mixMade(): Boolean = extras().mix && pixels != null
