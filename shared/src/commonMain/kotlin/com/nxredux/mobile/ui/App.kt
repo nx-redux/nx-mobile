@@ -205,6 +205,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
     val screen by state.screen.collectAsState()
     val error by state.error.collectAsState()
     val androidGamesAsk by state.androidGamesAsk.collectAsState()
+    val downloadPlayAsk by state.downloadPlayAsk.collectAsState()
     val firstTip by state.firstTip.collectAsState()
     val updatePopup by state.updatePopup.collectAsState()
     val chooser by state.chooser.collectAsState()   // touch only: a value row's chooser
@@ -307,6 +308,12 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             androidGamesAsk?.let { ask ->
                                 NxDialog(ask.title, ask.text, onConfirm = { state.answerAndroidGames(true) }, confirmLabel = "Yes",
                                     onCancel = { state.answerAndroidGames(false) }, cancelLabel = "Not now", scrimDismisses = false)
+                            }
+                            // "Keep Download Play?" over an empty DS or 3DS console. It lights its own button: B closes it
+                            // unanswered (asked again next visit), so neither B nor a scrim tap may mean Hide.
+                            downloadPlayAsk?.let { ask ->
+                                NxDialog(ask.title, ask.text, onConfirm = { state.answerDownloadPlay(keep = true) }, confirmLabel = DownloadPlayAsk.KEEP,
+                                    onCancel = { state.answerDownloadPlay(keep = false) }, cancelLabel = DownloadPlayAsk.HIDE, scrimDismisses = false, buttonFocus = ask.focus)
                             }
                             // A first-launch tip ([FirstTip]): Got it until the next launch, or Don't show again.
                             firstTip?.let { tip ->

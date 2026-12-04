@@ -111,6 +111,8 @@ internal interface SettingsRowsHost {
     fun settingsTablet(): Boolean
     fun showNotice(text: String)
     fun refreshSettings()
+    /** A Download Play switch changed: the empty DS / 3DS consoles and the main menu follow. */
+    suspend fun downloadPlayChanged()
     /** Rebuilds the Settings rows when one of [sections] is the open page. */
     fun refreshSettingsOn(vararg sections: SettingsSection)
     fun showSettingsOn(section: SettingsSection, kind: SettingsKind)
@@ -145,6 +147,8 @@ internal class SettingsRows(
             deps.gpuDrivers?.let { store -> gpuDriverRow(store.unavailableReason(), deps.settings.gpuDriver, store::installed)?.let(::add) }
             add(SettingsRow(SettingsKind.SAVE_ON_QUIT, "Save on quit", onOff(deps.settings.saveOnQuit)))
             add(SettingsRow(SettingsKind.A_RESUMES, "A resumes", onOff(deps.settings.aResumes)))
+            if (deps.ndsDownloadPlay) add(SettingsRow(SettingsKind.DOWNLOAD_PLAY, DownloadPlayAsk.switchLabel("NDS"), onOff("NDS" !in deps.settings.downloadPlayOff), consoleId = "NDS"))
+            if (deps.n3dsDownloadPlay) add(SettingsRow(SettingsKind.DOWNLOAD_PLAY, DownloadPlayAsk.switchLabel("3DS"), onOff("3DS" !in deps.settings.downloadPlayOff), consoleId = "3DS"))
         }
         SettingsSection.SECOND_SCREEN -> listOf(
             SettingsRow(SettingsKind.SECOND_SCREEN_ENABLE, "Enable", onOff(deps.settings.secondScreen)),
@@ -451,6 +455,13 @@ internal class SettingsRows(
             // Home's tiles hold the hidden state's frames read when built: rebuilt so none outlives the switch.
             SettingsKind.SAVE_ON_QUIT -> flip(s.saveOnQuit, after = { host.refreshSettings(); scope.launch { host.refreshMainRows() } }) { s.saveOnQuit = it }
             SettingsKind.A_RESUMES -> flip(s.aResumes) { s.aResumes = it }
+            // A console's Download Play: set here, it is never asked about again ([DownloadPlayAsk]).
+            SettingsKind.DOWNLOAD_PLAY -> row.consoleId?.let { tag ->
+                flip(tag !in s.downloadPlayOff, after = { host.refreshSettings(); scope.launch { host.downloadPlayChanged() } }) { on ->
+                    s.downloadPlayOff = if (on) s.downloadPlayOff - tag else s.downloadPlayOff + tag
+                    s.downloadPlayAsked = s.downloadPlayAsked + tag
+                }
+            }
             SettingsKind.SAVE_FORMAT -> cycle(SaveFormat.entries, s.saveFormat, { it.label }) { s.saveFormat = it }
             SettingsKind.STATE_FORMAT -> cycle(StateFormat.entries, s.stateFormat, { it.label }) { s.stateFormat = it }
             SettingsKind.EXTRACTED_NAME -> flip(s.useExtractedFileName) { s.useExtractedFileName = it }

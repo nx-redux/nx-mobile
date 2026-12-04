@@ -2390,8 +2390,8 @@ class AppStateTest {
         assertEquals(2, runner.launched.size)
     }
 
-    private fun TestScope.state(settings: MemorySettings, src: RomsSource = source, picker: NoopPicker = NoopPicker(), runner: RecordingRunner = RecordingRunner(), data: UserDataStore = NoUserData, store: LibraryIndexStore = MemoryLibraryIndexStore(), now: (() -> Long)? = null, gameTime: GameTimeData? = null, calendar: LocalCalendar = FixedOffsetCalendar(), launcher: AppLauncher? = null, rumblePreview: (GameRumble) -> Unit = {}, skinEditor: SkinEditorLauncher? = null, saveTransfer: SaveTransfer? = null, allFiles: AllFilesAccess? = null, mic: com.nxredux.mobile.runner.MicAccess? = null, localFiles: LocalFiles? = null, notifications: NotificationAccess? = null, builtInSecond: () -> Boolean = { false }, ownKeyboard: Boolean = false, onSecond: () -> Boolean = { false }, topFacts: TopFactsPlatform? = null, linkRomCache: com.nxredux.mobile.netplay.cablelink.LinkRomCache? = null, gpuDrivers: GpuDriverStore? = null, biosIntake: com.nxredux.mobile.bios.BiosIntake? = null, screenRotates: () -> Boolean = { true }, windowPx: () -> Pair<Int, Int>? = { null }, n3dsDownloadPlay: Boolean = false) =
-        AppState(AppDeps(settings, src, runner, picker, data, n3dsDownloadPlay = n3dsDownloadPlay, gpuDrivers = gpuDrivers, topFacts = topFacts, ownKeyboard = ownKeyboard, promptOnSecondDisplay = onSecond, recents = RecentsRecorder(data, CoroutineScope(UnconfinedTestDispatcher(testScheduler))).also { runner.menu = it }, indexStore = store, now = now, gameTime = gameTime, compute = UnconfinedTestDispatcher(testScheduler), calendar = calendar, launcher = launcher, rumblePreview = rumblePreview, skinEditor = skinEditor, saveTransfer = saveTransfer, biosIntake = biosIntake, allFilesAccess = allFiles, micAccess = mic, linkRomCache = linkRomCache, localFiles = localFiles, notificationAccess = notifications, builtInSecondScreen = builtInSecond, screenRotates = screenRotates, windowPx = windowPx), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+    private fun TestScope.state(settings: MemorySettings, src: RomsSource = source, picker: NoopPicker = NoopPicker(), runner: RecordingRunner = RecordingRunner(), data: UserDataStore = NoUserData, store: LibraryIndexStore = MemoryLibraryIndexStore(), now: (() -> Long)? = null, gameTime: GameTimeData? = null, calendar: LocalCalendar = FixedOffsetCalendar(), launcher: AppLauncher? = null, rumblePreview: (GameRumble) -> Unit = {}, skinEditor: SkinEditorLauncher? = null, saveTransfer: SaveTransfer? = null, allFiles: AllFilesAccess? = null, mic: com.nxredux.mobile.runner.MicAccess? = null, localFiles: LocalFiles? = null, notifications: NotificationAccess? = null, builtInSecond: () -> Boolean = { false }, ownKeyboard: Boolean = false, onSecond: () -> Boolean = { false }, topFacts: TopFactsPlatform? = null, linkRomCache: com.nxredux.mobile.netplay.cablelink.LinkRomCache? = null, gpuDrivers: GpuDriverStore? = null, biosIntake: com.nxredux.mobile.bios.BiosIntake? = null, screenRotates: () -> Boolean = { true }, windowPx: () -> Pair<Int, Int>? = { null }, n3dsDownloadPlay: Boolean = false, ndsDownloadPlay: Boolean = false) =
+        AppState(AppDeps(settings, src, runner, picker, data, n3dsDownloadPlay = n3dsDownloadPlay, ndsDownloadPlay = ndsDownloadPlay, gpuDrivers = gpuDrivers, topFacts = topFacts, ownKeyboard = ownKeyboard, promptOnSecondDisplay = onSecond, recents = RecentsRecorder(data, CoroutineScope(UnconfinedTestDispatcher(testScheduler))).also { runner.menu = it }, indexStore = store, now = now, gameTime = gameTime, compute = UnconfinedTestDispatcher(testScheduler), calendar = calendar, launcher = launcher, rumblePreview = rumblePreview, skinEditor = skinEditor, saveTransfer = saveTransfer, biosIntake = biosIntake, allFilesAccess = allFiles, micAccess = mic, linkRomCache = linkRomCache, localFiles = localFiles, notificationAccess = notifications, builtInSecondScreen = builtInSecond, screenRotates = screenRotates, windowPx = windowPx), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
 
     /** What a scan of [src] for [settings] stores, built without an AppState (so without the skeleton). */
     private suspend fun scannedIndex(settings: MemorySettings, src: RomsSource = source): LibraryIndex =
@@ -8814,6 +8814,106 @@ class AppStateTest {
         val state = state(MemorySettings(ContentRef("Home")), n3dsDownloadPlay = true)
         state.load()
         assertEquals(listOf("games", "GB", "GBA", "3DS", "NDS", "tools"), rowKinds(state))
+    }
+
+    private fun open3ds(state: AppState) {
+        val n3ds = assertIs<Screen.Systems>(state.screen.value).tabs.flatMap { it.rows }.filterIsInstance<MainRow.System>().first { it.system.tag == "3DS" }
+        state.openList(ListSource.Console(n3ds.systems))
+    }
+
+    // The empty console asks once whether to keep it; Keep stops the question and leaves everything as it was.
+    @Test fun an_empty_3ds_console_asks_to_keep_download_play_and_keep_stops_asking() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = state(settings, n3dsDownloadPlay = true)
+        state.load()
+        open3ds(state)
+        assertEquals(DownloadPlayAsk("3DS"), state.downloadPlayAsk.value)
+        state.onButton(NxButton.A)                                       // the A that opened it: ignored
+        assertEquals(DownloadPlayAsk("3DS"), state.downloadPlayAsk.value)
+        advanceTimeBy(ANDROID_ASK_GUARD_MILLIS + 1); runCurrent()
+        state.onButton(NxButton.A)                                       // Keep, lit first
+        assertNull(state.downloadPlayAsk.value)
+        assertEquals(setOf("3DS"), settings.downloadPlayAsked)
+        assertTrue(settings.downloadPlayOff.isEmpty())
+        state.onButton(NxButton.B)
+        open3ds(state)
+        assertNull(state.downloadPlayAsk.value)
+        assertEquals(listOf("games", "GB", "GBA", "3DS", "NDS", "tools"), rowKinds(state.also { it.onButton(NxButton.B) }))
+    }
+
+    @Test fun hide_drops_the_empty_3ds_console_and_says_where_to_turn_it_back_on() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = state(settings, n3dsDownloadPlay = true)
+        state.load()
+        open3ds(state)
+        advanceTimeBy(ANDROID_ASK_GUARD_MILLIS + 1); runCurrent()
+        state.onButton(NxButton.RIGHT)
+        assertEquals(1, state.downloadPlayAsk.value?.focus)
+        state.onButton(NxButton.A)                                       // Hide
+        runCurrent()
+        assertNull(state.downloadPlayAsk.value)
+        assertEquals(setOf("3DS"), settings.downloadPlayOff)
+        assertEquals(listOf("games", "GB", "GBA", "NDS", "tools"), rowKinds(state))   // back on the menu, the console gone
+        assertEquals("3DS Download Play is off. Turn it back on in Settings → Emulators.", state.notice.value)
+    }
+
+    @Test fun b_closes_the_download_play_question_unanswered_so_it_asks_again() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = state(settings, n3dsDownloadPlay = true)
+        state.load()
+        open3ds(state)
+        state.onButton(NxButton.B)
+        assertNull(state.downloadPlayAsk.value)
+        assertIs<Screen.Games>(state.screen.value)                        // the list stays under it
+        assertTrue(settings.downloadPlayAsked.isEmpty())
+        state.onButton(NxButton.B)
+        open3ds(state)
+        assertEquals(DownloadPlayAsk("3DS"), state.downloadPlayAsk.value)
+    }
+
+    @Test fun a_ds_console_with_games_never_asks_about_download_play() = runTest {
+        val state = state(MemorySettings(ContentRef("Home")), ndsDownloadPlay = true)
+        state.load()
+        val nds = assertIs<Screen.Systems>(state.screen.value).tabs.flatMap { it.rows }.filterIsInstance<MainRow.System>().first { it.system.tag == "NDS" }
+        state.openList(ListSource.Console(nds.systems))
+        assertNull(state.downloadPlayAsk.value)
+        assertEquals(com.nxredux.mobile.runner.DsMenu.TITLE, assertIs<Screen.Games>(state.screen.value).entries[0].game.shownName)
+    }
+
+    @Test fun only_an_empty_console_with_download_play_on_and_unanswered_is_asked_about() {
+        assertNull(DownloadPlayAsk.askFor(listOf(SystemFolder("Nintendo 3DS", "3DS", null, emptyList())), { true }, setOf("3DS")))
+        assertEquals(DownloadPlayAsk("3DS"), DownloadPlayAsk.askFor(listOf(SystemFolder("Nintendo 3DS", "3DS", null, emptyList())), { true }, emptySet()))
+        assertNull(DownloadPlayAsk.askFor(listOf(SystemFolder("Nintendo 3DS", "3DS", null, emptyList())), { false }, emptySet()))
+    }
+
+    // Emulators' switch: off drops the row and the empty console, on brings them back; either way it is never asked.
+    @Test fun the_emulators_switch_turns_3ds_download_play_off_and_on() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = state(settings, n3dsDownloadPlay = true, ndsDownloadPlay = true)
+        state.load()
+        state.openSettingsMenu()
+        state.onButton(NxButton.DOWN); state.onButton(NxButton.A)       // Emulators
+        val emu = assertIs<Screen.Settings>(state.screen.value)
+        assertEquals(listOf("DS Download Play", "3DS Download Play"), emu.rows.takeLast(2).map { it.label })
+        assertEquals(listOf("On", "On"), emu.rows.takeLast(2).map { it.secondary })
+        repeat(emu.rows.size - 1) { state.onButton(NxButton.DOWN) }
+        state.onButton(NxButton.A); runCurrent()                         // 3DS: off
+        assertEquals(setOf("3DS"), settings.downloadPlayOff)
+        assertEquals(setOf("3DS"), settings.downloadPlayAsked)
+        assertEquals("Off", assertIs<Screen.Settings>(state.screen.value).rows.last().secondary)
+        state.onButton(NxButton.B); state.onButton(NxButton.B); runCurrent()
+        assertEquals(listOf("games", "GB", "GBA", "NDS", "tools"), rowKinds(state))
+        state.openSettingsMenu()
+        repeat(1 - state.selection.value.index) { state.onButton(NxButton.DOWN) }
+        state.onButton(NxButton.A)
+        assertEquals(SettingsSection.EMULATORS, assertIs<Screen.Settings>(state.screen.value).section)
+        repeat(assertIs<Screen.Settings>(state.screen.value).rows.size - 1 - state.selection.value.index) { state.onButton(NxButton.DOWN) }
+        state.onButton(NxButton.A); runCurrent()                         // 3DS: on again
+        assertTrue(settings.downloadPlayOff.isEmpty())
+        state.onButton(NxButton.B); state.onButton(NxButton.B); runCurrent()
+        assertEquals(listOf("games", "GB", "GBA", "3DS", "NDS", "tools"), rowKinds(state))
+        open3ds(state)
+        assertNull(state.downloadPlayAsk.value)                          // set by the switch: not asked
     }
 
     @Test fun a_rescan_after_every_collection_file_went_drops_the_tab() = runTest {

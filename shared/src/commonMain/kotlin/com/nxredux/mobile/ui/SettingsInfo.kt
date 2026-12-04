@@ -65,6 +65,11 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         "Pressing A on a game with a save state continues from it. Turn it off and A starts games fresh; MENU → Resume " +
             "still continues from the save.",
     )
+    SettingsKind.DOWNLOAD_PLAY -> quiet(
+        "Join a friend's Download Play game",
+        "Shows the Download Play row, so you can join a game a friend hosts and play it without owning it. With no games " +
+            "for the console, its console shows just for this row. Turn it off to hide them.",
+    )
     SettingsKind.GPU_DRIVER -> SettingText("Replaces the phone's Vulkan driver in games set to Vulkan", GPU_DRIVER_INFO)
     SettingsKind.GPU_DRIVER_ADD -> SettingText("Install a driver from a zip file")
     SettingsKind.DEFAULT_TAG -> SettingText("")   // a single-emulator console says nothing: its emulator name is all there is

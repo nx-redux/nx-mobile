@@ -547,6 +547,10 @@ class AppState(
     /** The tips shown this launch: Got it closes one until the next launch. */
     private val tipsShown = HashSet<FirstTip>()
     private var tipGuard: Job? = null   // as [androidAskGuard]: a button held from before the tip doesn't answer it
+    private val _downloadPlayAsk = MutableStateFlow<DownloadPlayAsk?>(null)
+    /** "Keep Download Play?" over an empty DS or 3DS console ([DownloadPlayAsk]); null when not showing. */
+    val downloadPlayAsk: StateFlow<DownloadPlayAsk?> = _downloadPlayAsk.asStateFlow()
+    private var downloadPlayGuard: Job? = null   // as [androidAskGuard]: the A that opened the console doesn't answer it
     /**
      * A game list's panel is open (the Details panel or the art panel): on the Games tab the menu is then not free
      * ([menuFree]). Declared before its readers; it follows the panels from where they are built ([artPanel]).
@@ -900,6 +904,7 @@ class AppState(
             override fun netplayAvailable(): Boolean = netplay != null
             override fun settingsTablet(): Boolean = settingsTablet
             override fun showNotice(text: String) = this@AppState.showNotice(text)
+            override suspend fun downloadPlayChanged() = this@AppState.downloadPlayChanged()
             override fun refreshSettings() = settingsUi.refreshSettings()
             override fun refreshSettingsOn(vararg sections: SettingsSection) = this@AppState.refreshSettingsOn(*sections)
             override fun showSettingsOn(section: SettingsSection, kind: SettingsKind) = settingsUi.showSettingsOn(section, kind)
@@ -1668,11 +1673,34 @@ class AppState(
         (gen > systemsWritten).also {
             if (it) {
                 systemsWritten = gen
-                systemsCache = systems.let { if (deps.ndsDownloadPlay) DsMenu.withConsole(it) else it }
-                    .let { if (deps.n3dsDownloadPlay) N3dsDownloadPlay.withConsole(it) else it }
+                scannedSystems = systems
+                systemsCache = withDownloadPlay(systems)
                 topScreen.followTopStats()
             }
         }
+    }
+
+    /** The consoles as last offered ([offerSystems]), before the empty Download Play consoles join them. */
+    private var scannedSystems: List<SystemFolder> = emptyList()
+
+    /** [tag]'s ("NDS", "3DS") Download Play row shows: this platform has it and Settings → Emulators has it on. */
+    private fun downloadPlayOn(tag: String): Boolean = when (tag) {
+        "NDS" -> deps.ndsDownloadPlay
+        "3DS" -> deps.n3dsDownloadPlay
+        else -> false
+    } && tag !in deps.settings.downloadPlayOff
+
+    private fun withDownloadPlay(systems: List<SystemFolder>): List<SystemFolder> =
+        systems.let { if (downloadPlayOn("NDS")) DsMenu.withConsole(it) else it }
+            .let { if (downloadPlayOn("3DS")) N3dsDownloadPlay.withConsole(it) else it }
+
+    /** A Download Play switch changed: the consoles take or drop their empty console, and the main menu follows. */
+    private suspend fun downloadPlayChanged() {
+        systemsLock.withLock {
+            systemsCache = withDownloadPlay(scannedSystems)
+            topScreen.followTopStats()
+        }
+        refreshMainRows()
     }
 
     private suspend fun showSystems(playable: List<SystemFolder>) {
@@ -2749,6 +2777,54 @@ class AppState(
         val source = ListSource.Console(consoleGroup(system) ?: listOf(system))
         val entries = consoleEntries(source.systems)
         showList(source, entries, select?.let { p -> entries.indexOfFirst { it.game.path == p } } ?: 0)
+        maybeAskDownloadPlay(source.systems)
+    }
+
+    /**
+     * Asks "Keep Download Play?" over a DS or 3DS console holding only its Download Play row, once an answer. Not in
+     * Kids Mode (the answer changes a setting), nor over another dialog.
+     */
+    private fun maybeAskDownloadPlay(systems: List<SystemFolder>) {
+        if (!kidsUi.kidsToolsAllowed || _downloadPlayAsk.value != null) return
+        if (_androidGamesAsk.value != null || _firstTip.value != null || _updateConfirm.value != null || _error.value != null) return
+        val ask = DownloadPlayAsk.askFor(systems, ::downloadPlayOn, deps.settings.downloadPlayAsked) ?: return
+        downloadPlayGuard?.cancel()
+        downloadPlayGuard = scope.launch { delay(ANDROID_ASK_GUARD_MILLIS) }
+        _downloadPlayAsk.value = ask
+    }
+
+    /** The Download Play question's pad: LEFT / RIGHT light Keep or Hide, A answers the lit one, B closes it unanswered. */
+    private fun onDownloadPlayAskButton(ask: DownloadPlayAsk, button: NxButton) {
+        when (button) {
+            NxButton.LEFT -> _downloadPlayAsk.value = ask.copy(focus = 0)
+            NxButton.RIGHT -> _downloadPlayAsk.value = ask.copy(focus = 1)
+            NxButton.A -> answerDownloadPlay(keep = ask.focus == 0)
+            NxButton.B -> dismissDownloadPlayAsk()
+            else -> Unit
+        }
+    }
+
+    /** B on the Download Play question: closed with no answer, so the console asks again next time. */
+    fun dismissDownloadPlayAsk() { _downloadPlayAsk.value = null }
+
+    /**
+     * Keep: never asked again. Hide: that console's Download Play goes off (Settings → Emulators turns it back on), its
+     * empty console leaves the menu (its open list goes back), and a notice says where the switch is. Ignored in the
+     * dialog's first [ANDROID_ASK_GUARD_MILLIS], so the A that opened the console doesn't answer it.
+     */
+    fun answerDownloadPlay(keep: Boolean) {
+        if (downloadPlayGuard?.isActive == true) return
+        val ask = _downloadPlayAsk.value ?: return
+        _downloadPlayAsk.value = null
+        deps.settings.downloadPlayAsked = deps.settings.downloadPlayAsked + ask.tag
+        if (keep) return
+        deps.settings.downloadPlayOff = deps.settings.downloadPlayOff + ask.tag
+        val list = _screen.value as? Screen.Games
+        scope.launch {
+            downloadPlayChanged()
+            if (_screen.value === list && (list.source as? ListSource.Console)?.systems?.singleOrNull()?.tag == ask.tag) back()
+            showNotice(ask.hidden)
+        }
     }
 
     /**
@@ -2780,8 +2856,8 @@ class AppState(
     private var consoleEntriesOf: Pair<List<SystemFolder>, HashMap<List<String>, Pair<List<SystemFolder>, List<Listed>>>>? = null
 
     private fun buildConsoleEntries(systems: List<SystemFolder>): List<Listed> =
-        gameEntries(systems).let { if (deps.ndsDownloadPlay) DsMenu.withEntry(systems, it) else it }
-            .let { if (deps.n3dsDownloadPlay) N3dsDownloadPlay.withEntry(systems, it) else it }
+        gameEntries(systems).let { if (downloadPlayOn("NDS")) DsMenu.withEntry(systems, it) else it }
+            .let { if (downloadPlayOn("3DS")) N3dsDownloadPlay.withEntry(systems, it) else it }
 
     private fun gameEntries(systems: List<SystemFolder>): List<Listed> {
         systems.singleOrNull()?.let { s -> return s.games.map { Listed(s, it) } }
@@ -3049,7 +3125,7 @@ class AppState(
     private fun layoutStepBlocked(): Boolean =
         dialogFocus.isOpen || launches.minimalPending || controlBindings.capturingShortcut.value != null ||
             _error.value != null || _message.value != null || _androidGamesAsk.value != null || _firstTip.value != null ||
-            _updateConfirm.value != null || updatePopupShows() || keyboard.entry.value != null || loader.active ||
+            _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || keyboard.entry.value != null || loader.active ||
             netplay?.page?.value != null || homeTab.toolsSheet.value != null || ra.raPanel.value != null || artPanel.value != null
 
     /** The game list's Layout panel closes, an edit in it with it (a tap outside it, its B hint). */
@@ -3606,7 +3682,7 @@ class AppState(
     fun launchFromTop(entry: Listed): Job? {
         if (loader.active || launches.minimalPending || kidsUi.kidsLocked || textEntryOpen) return null
         if (settingsUi.chooser.value != null || settingsUi.settingInfo.value != null || controlBindings.capturingShortcut.value != null) return null
-        if (_androidGamesAsk.value != null || _firstTip.value != null || _updateConfirm.value != null || updatePopupShows() || _error.value != null) return null
+        if (_androidGamesAsk.value != null || _firstTip.value != null || _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || _error.value != null) return null
         if (netplay?.page?.value != null) return null
         val s = _screen.value as? Screen.Systems ?: return null
         if (s.menu != null || s.search != null) return null
@@ -4581,6 +4657,7 @@ class AppState(
             return
         }
         if (_updateConfirm.value != null) { onUpdateDialogButton(button, ::answerUpdateConfirm); return }   // About's confirm: A Update, B Cancel
+        _downloadPlayAsk.value?.let { onDownloadPlayAskButton(it, button); return }
         if (updatePopupShows()) { onUpdateDialogButton(button, ::answerUpdate); return }   // the update dialog: A Update, B Not now
         // An open prompt with the NX keyboard: the keyboard has every press first; the prompt hears only its confirm (A) or
         // cancel (B), so its own handling below runs as it always has.
@@ -4814,6 +4891,7 @@ class AppState(
         if (_androidGamesAsk.value != null) { answerAndroidGames(false); return true }   // the dialog's B: Not now
         if (_firstTip.value != null) { answerTip(hide = true); return true }   // a tip's B: Don't show again
         if (_updateConfirm.value != null) { answerUpdateConfirm(false); return true }   // About's confirm: Cancel
+        if (_downloadPlayAsk.value != null) { dismissDownloadPlayAsk(); return true }   // asked again next visit
         if (updatePopupShows()) { answerUpdate(false); return true }   // the update dialog's B: Not now
         netplay?.takeIf { it.page.value != null }?.let { it.onButton(NxButton.B); return true }   // the Netplay sheet: its own B
         switcher.cancelLoad()   // B while the switcher loads abandons it
@@ -5199,7 +5277,7 @@ class AppState(
      */
     private fun maybeShowTip() {
         if (_firstTip.value != null || onboardingUi.firstSetup || loader.active || kidsUi.kidsLocked) return
-        if (_androidGamesAsk.value != null || _updateConfirm.value != null || updatePopupShows() || _error.value != null) return
+        if (_androidGamesAsk.value != null || _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || _error.value != null) return
         if (netplay?.page?.value != null) return
         val s = _screen.value
         val free = s.contextMenu == null && when (s) {

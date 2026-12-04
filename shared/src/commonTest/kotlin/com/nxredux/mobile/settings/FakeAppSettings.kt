@@ -70,4 +70,6 @@ open class FakeAppSettings(
     override var gameRumble = GameRumble.DEFAULT
     override var accent = AccentPreset.DEFAULT
     override var secondaryAccent: SecondaryAccent = SecondaryAccent.DEFAULT
+    override var downloadPlayOff: Set<String> = emptySet()
+    override var downloadPlayAsked: Set<String> = emptySet()
 }
