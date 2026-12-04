@@ -52,7 +52,7 @@ internal class ArtworkAccountSettings(
     private val signedIn: Boolean get() = settings.ssUsername.isNotEmpty() && settings.ssPassword != null
 
     /**
-     * In groups: Art to fetch (Replace existing art and the optional art: 2D box art, Wheel, Mix, then Fetch art and info when browsing
+     * In groups: Art to fetch (Replace existing art and the optional art: 2D box art, Wheel, Mix, then Fetch while browsing
      * with ScreenScraper; only when fetching is available), then one group per account the build offers: ScreenScraper's
      * login / logout row, the SteamGridDB key row (the key prompt, or once set Remove), each with its sign-up link under it
      * while that account is not set up; then Storage (Clear unused images, Reset artwork).
@@ -64,7 +64,7 @@ internal class ArtworkAccountSettings(
             add(ArtworkSettingRow(ArtworkSettingKind.BOX2D, "2D box art", onOff(settings.artBox2d)))
             add(ArtworkSettingRow(ArtworkSettingKind.WHEEL, "Wheel", onOff(settings.artWheel)))
             add(ArtworkSettingRow(ArtworkSettingKind.MIX, "Mix", onOff(settings.artMix)))
-            if (controller.ssAvailable) add(ArtworkSettingRow(ArtworkSettingKind.FETCH_INFO, "Fetch art and info when browsing", onOff(settings.fetchGameInfo)))
+            if (controller.ssAvailable) add(ArtworkSettingRow(ArtworkSettingKind.FETCH_INFO, "Fetch while browsing", onOff(settings.fetchGameInfo)))
         }
         fun section(label: String) {
             if (isNotEmpty()) add(ArtworkSettingRow(ArtworkSettingKind.GAP, ""))

@@ -302,7 +302,7 @@ interface AppSettings {
     var artWheel: Boolean
         get() = false
         set(value) {}
-    /** Art settings → Fetch art and info when browsing: the top screen fetches a highlighted game's missing art and its info (default on). */
+    /** Art settings → Fetch while browsing: the top screen fetches a highlighted game's missing art and its info (default on). */
     var fetchGameInfo: Boolean
         get() = true
         set(value) {}

@@ -1020,7 +1020,7 @@ class ArtworkScreensTest {
         r.state.openArtSettings()
         fun rows() = assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows
         val at = rows().indexOfFirst { it.kind == ArtworkSettingKind.FETCH_INFO }
-        assertEquals(ArtworkSettingRow(ArtworkSettingKind.FETCH_INFO, "Fetch art and info when browsing", "On"), rows()[at])
+        assertEquals(ArtworkSettingRow(ArtworkSettingKind.FETCH_INFO, "Fetch while browsing", "On"), rows()[at])
         assertEquals(
             "Download a game's missing artwork and look up its synopsis, genre, release year and publisher on ScreenScraper when it's highlighted on the top screen.",
             artworkSettingTouchRow(rows()[at]).detail,
