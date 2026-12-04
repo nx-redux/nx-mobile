@@ -22,6 +22,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -244,7 +245,7 @@ class ArtworkControllerTest {
     @Test fun a_kinds_reset_keeps_info_files_and_clears_only_those_kinds_picks() = runTest {
         val rig = loggedShotWheelMix()
         val info = rig.controller.info!!
-        assertTrue(info.write(tetris, StoredGameInfo(synopsis = "Blocks fall.", ssId = "42", fetchedAt = 1L)))
+        assertTrue(info.put(tetris, StoredGameInfo(synopsis = "Blocks fall.", ssId = "42", fetchedAt = 1L)))
         val store = ArtOptionStore(rig.host)
         store.setPick(tetris.gamePath, ArtSlot.WHEEL, ArtOptionStore.CLEARED)
         store.setPick(tetris.gamePath, ArtSlot.SCREENSHOT, "ss-key")
@@ -256,8 +257,8 @@ class ArtworkControllerTest {
     @Test fun reset_of_every_kind_keeps_only_the_picked_match_ids() = runTest {
         val rig = Rig(this, listOf(tetris, zelda))
         val info = rig.controller.info!!
-        assertTrue(info.write(tetris, StoredGameInfo(synopsis = "Blocks fall.", ssId = "42", fetchedAt = 1L, sgdbId = "7", sgdbPicked = true)))
-        assertTrue(info.write(zelda, StoredGameInfo(synopsis = "A link.", ssId = "9", fetchedAt = 1L)))
+        assertTrue(info.put(tetris, StoredGameInfo(synopsis = "Blocks fall.", ssId = "42", fetchedAt = 1L, sgdbId = "7", sgdbPicked = true)))
+        assertTrue(info.put(zelda, StoredGameInfo(synopsis = "A link.", ssId = "9", fetchedAt = 1L)))
         assertEquals(ResetResult(1), rig.controller.resetArt(setOf("GB")))   // Zelda's; Tetris's is rewritten, not deleted
         assertEquals(StoredGameInfo(sgdbId = "7", sgdbPicked = true), info.read(tetris))
         assertNull(info.read(zelda))
@@ -266,7 +267,7 @@ class ArtworkControllerTest {
 
     @Test fun reset_of_every_kind_keeps_an_info_file_it_cannot_read() = runTest {
         val rig = Rig(this, listOf(tetris))
-        assertTrue(rig.controller.info!!.write(tetris, StoredGameInfo(ssId = "42", ssPicked = true)))
+        assertTrue(rig.controller.info!!.put(tetris, StoredGameInfo(ssId = "42", ssPicked = true)))
         val path = "Home/Roms/GB/.media/info/Tetris.json"
         rig.fs.unreadable += path   // it may hold a picked id: never deleted unseen
         rig.controller.info!!.forgetCached()   // read from disk, not the write's cached copy
@@ -281,8 +282,8 @@ class ArtworkControllerTest {
         val b = Scrape.androidGame("com.b/.Main", "B")
         val rig = Rig(this, listOf(tetris, a, b))
         val info = rig.controller.info!!
-        assertTrue(info.write(a, StoredGameInfo(ssId = "1", ssPicked = true, sgdbId = "2")))
-        assertTrue(info.write(b, StoredGameInfo(ssId = "3", sgdbId = "4")))
+        assertTrue(info.put(a, StoredGameInfo(ssId = "1", ssPicked = true, sgdbId = "2")))
+        assertTrue(info.put(b, StoredGameInfo(ssId = "3", sgdbId = "4")))
         rig.controller.resetArt(setOf(ANDROID_CONSOLE_TAG), setOf(ArtSlot.SCREENSHOT))   // a kinds reset: ids untouched
         assertEquals(StoredGameInfo(ssId = "3", sgdbId = "4"), info.read(b))
         rig.controller.resetArt(setOf(ANDROID_CONSOLE_TAG))
@@ -363,8 +364,8 @@ class ArtworkControllerTest {
         val rig = Rig(this, listOf(tetris, sonic))
         val info = StoredGameInfo("Blocks fall.", "Puzzle", "1989", "Nintendo", "en", "42", 1L)
         val store = rig.controller.info!!
-        assertTrue(store.write(tetris, info))
-        assertTrue(store.write(sonic, info))
+        assertTrue(store.put(tetris, info))
+        assertTrue(store.put(sonic, info))
         val handPlaced = rig.fs.ensurePath(Scrape.home, listOf("Roms", "GB", ".media", "info"))!!
         rig.fs.writeText(handPlaced, "Mine.json", "{}")
         assertEquals(info, store.read(tetris))
@@ -1612,12 +1613,22 @@ class ArtworkControllerTest {
 
     @Test fun game_sources_leave_screenscraper_out_for_android_apps() = runTest {
         val app = Scrape.androidGame("com.a", "A")
-        val (rig, _) = sgRig(listOf(tetris, app))
+        val creds = FakeCredentials().apply { sgdbKey = "KEY" }
+        val rig = Rig(this, listOf(tetris, app), creds, more = listOf(SteamGridDbSource(FakeHttp(), { creds.sgdbKey }, { 0L }) {}))
         assertEquals(listOf(SourceId.SGDB, SourceId.SS), rig.controller.gameSources(tetris.gamePath))
         assertEquals(listOf(SourceId.SGDB), rig.controller.gameSources(app.gamePath))
         rig.creds.sgdbKey = null
         assertEquals(listOf(SourceId.SS), rig.controller.gameSources(tetris.gamePath))
         assertEquals(emptyList(), rig.controller.gameSources(app.gamePath))
+    }
+
+    @Test fun game_sources_list_screenscraper_only_when_it_is_on_and_knows_the_game() = runTest {
+        val unknown = Scrape.homeGame("a.zzz", tag = "NOPE")
+        val on = Rig(this, listOf(tetris, unknown))
+        assertEquals(listOf(SourceId.SS), on.controller.gameSources(tetris.gamePath))
+        assertEquals(emptyList(), on.controller.gameSources(unknown.gamePath))
+        val (off, _) = sgRig(listOf(tetris))
+        assertEquals(listOf(SourceId.SGDB), off.controller.gameSources(tetris.gamePath))
     }
 
     @Test fun a_source_the_game_has_no_list_for_gives_no_choices_and_no_pick() = runTest {
@@ -1722,6 +1733,16 @@ class ArtworkControllerTest {
         assertEquals("The picked one.", stored.synopsis)
         assertEquals("3" to true, stored.ssId to stored.ssPicked)
         assertFalse(info.isMiss(tetris.gamePath))
+    }
+
+    @Test fun the_browsing_info_lookup_asks_by_the_picked_id() = runTest {
+        val rig = Rig(this, listOf(tetris))
+        rig.http.on("gameid=3", Scrape.json("""{"response":{"jeu":{"id":"3","synopsis":[{"langue":"en","text":"The picked one."}],"medias":[]}}}"""))
+        rig.http.on("romnom=Tetris.gb", Scrape.json("""{"response":{"jeu":{"id":"9","synopsis":[{"langue":"en","text":"Another."}],"medias":[]}}}"""))
+        assertTrue(assertNotNull(rig.controller.info).updateMatch(tetris) { it.picked(SourceId.SS, "3") })
+        val r = assertIs<InfoResult.Found>(rig.controller.lookupInfo(tetris))
+        assertEquals("The picked one." to "3", r.info.synopsis to r.ssId)
+        assertEquals(1, rig.http.count("jeuInfos"))
     }
 
     @Test fun delete_removes_the_file_and_sticks() = runTest {

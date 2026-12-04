@@ -49,7 +49,7 @@ class GameMatchTest {
 
     @Test fun ids_written_keep_the_facts() = runTest {
         val rig = Rig(this)
-        assertTrue(rig.store.write(tetris, facts))
+        assertTrue(rig.store.put(tetris, facts))
         assertTrue(rig.store.updateMatch(tetris) { it.found(SourceId.SGDB, "35622") })
         val again = assertNotNull(Rig(this, rig.fs).store.read(tetris))
         assertEquals("Blocks fall.", again.synopsis)

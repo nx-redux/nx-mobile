@@ -139,12 +139,6 @@ interface ArtSource {
     val enabled: Boolean
     /** The slots it can offer. */
     val slots: Set<ArtSlot>
-    /**
-     * Its wheels are the last resort: in turn it is asked for the wheel only beside other slots
-     * (a free extra; it spends no call on it then), and those wheels are tried once every other source has been asked;
-     * when still none is written, it is asked for the wheel alone ([find] with only [ArtSlot.WHEEL]).
-     */
-    val wheelLast: Boolean get() = false
     /** It has a system / platform for [ref] (pure). */
     fun knows(ref: LibraryGameRef): Boolean
     /** Once at the start of each job run, before any [find] (per-job state, an up-front quota read). Throws as [find]. */

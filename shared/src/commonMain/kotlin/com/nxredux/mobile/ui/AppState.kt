@@ -3803,6 +3803,7 @@ class AppState(
         ArtPanelController(
             scope, c, deps.settings, onPicked = { scope.launch { libraryIndex.flushArt() } },
             onAskName = { _artNameDraft.value = it }, resolve = ::resolveOne,
+            onGamePicked = { path -> scope.launch { topScreen.refreshGameMeta(path) } },
         )
     }
     private val noArtPanel = MutableStateFlow<ArtPanel?>(null)

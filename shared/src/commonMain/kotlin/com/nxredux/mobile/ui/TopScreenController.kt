@@ -214,6 +214,12 @@ internal class TopScreenController(
         _topDetails.value = _topDetails.value?.takeIf { sameGame(it.entry, entry) }?.copy(scraped = scraped)
     }
 
+    /** [path]'s game was matched again: the facts shown for the old match are dropped and its info read again. */
+    suspend fun refreshGameMeta(path: String) {
+        _gameMeta.value -= path
+        showFetchedInfo(path)
+    }
+
     /** Whether [a] and [b] are one game: a rebuilt list gives new [Listed]s for the same files. */
     private fun sameGame(a: Listed, b: Listed): Boolean = a.system.tag == b.system.tag && a.game.path == b.game.path
 

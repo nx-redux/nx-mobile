@@ -71,7 +71,7 @@ class FakePixels(var failEncode: Boolean = false, var undecodable: (ByteArray) -
  */
 class FakeSource(
     override val id: String, override val slots: Set<ArtSlot> = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT),
-    var on: Boolean = true, var knowsGame: (LibraryGameRef) -> Boolean = { true }, override val wheelLast: Boolean = false,
+    var on: Boolean = true, var knowsGame: (LibraryGameRef) -> Boolean = { true },
 ) : ArtSource {
     override val label = id
     override val enabled get() = on
@@ -280,3 +280,8 @@ class FakeOptionCache : ArtOptionCache {
 /** Writes [name] into the GB folder's `.media/`[slot] of [Scrape.homeTree], making the folders. */
 suspend fun FakeRomsSource.putMedia(slot: String, name: String, bytes: ByteArray) =
     writeBytes(ensurePath(Scrape.home, listOf("Roms", "GB", ".media", slot))!!, name, bytes)
+
+/** Stores [s] for [ref] through the store's own calls: its facts (when it has any), then its match. */
+suspend fun GameInfoStore.put(ref: LibraryGameRef, s: StoredGameInfo): Boolean =
+    (!s.hasFacts || writeFacts(ref, SsGameInfo(s.synopsis, s.genre, s.year, s.publisher, s.lang), s.ssId, s.fetchedAt)) &&
+        updateMatch(ref) { s.match }

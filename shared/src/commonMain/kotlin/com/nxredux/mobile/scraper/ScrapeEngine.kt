@@ -296,7 +296,7 @@ class ScrapeEngine(
     }
 
     /** [ref] with its saved match, as the sources are given it. */
-    private suspend fun withMatch(ref: LibraryGameRef): LibraryGameRef = info?.match(ref)?.let { ref.copy(match = it) } ?: ref
+    internal suspend fun withMatch(ref: LibraryGameRef): LibraryGameRef = info?.match(ref)?.let { ref.copy(match = it) } ?: ref
 
     /** What a Reset delete did: [DELETED], the file was not there ([ABSENT]), or it is still there ([FAILED]). */
     enum class Deleted { DELETED, ABSENT, FAILED }
@@ -521,8 +521,7 @@ class ScrapeEngine(
      * The extras ([extras], NX Redux's flow): with the 2D box on, a game being fetched also gets its 2D box (a 2D box hit,
      * else a grid) as its own download beside the 3D one (a 2D box written while the game has no box is its box, as
      * without the setting); with the wheel on ([ArtExtras.wheel]) its wheel, from the first source that has
-     * one, a [ArtSource.wheelLast] source's only once every other has been asked (it is asked for the wheel only beside other slots in turn, and for
-     * the wheel alone only when no other source had one). Neither is ever a reason to fetch a game nor counts toward
+     * one. Neither is ever a reason to fetch a game nor counts toward
      * DONE. With Mix on, a game without a mix is fetched (only for what it lacks, so a game with a screenshot and a box
      * asks for the mix alone): each source with the mix slot (ScreenScraper's) is asked for it in the same call as the
      * rest, and its mix is placed on the mix canvas ([fitFor]). Only when no source had one, the app builds it from
@@ -633,10 +632,6 @@ class ScrapeEngine(
         var heroWithheld = false
         /** The sources that wrote a file for this game, in order (the Done reason). */
         val writers = LinkedHashSet<String>()
-        /** A [ArtSource.wheelLast] source's wheels, tried once every source has been asked: (its short label, its hits). */
-        val laterWheels = ArrayList<Pair<String, List<ArtHit>>>()
-        /** The [ArtSource.wheelLast] sources that offered wheels in turn (in [laterWheels]; not asked for the wheel alone). */
-        val wheelsOffered = HashSet<String>()
         /**
          * The user's picks read again right before a write (a pick made while this game is fetched): a slot picked since
          * the check above is no longer wanted, as for a game picked before ([applyPicks]; a counted kind leaves the
@@ -695,9 +690,7 @@ class ScrapeEngine(
                     if (want2d) addAll(src.slots intersect BOX_2D_SLOTS)
                     if (needShot) addAll(src.slots intersect SHOT_SLOTS)
                     else if (heroHere && ArtSlot.SCREENSHOT in src.slots) add(ArtSlot.SCREENSHOT)
-                    // A wheel-last source: never asked in turn for the wheel alone (it would spend calls before the
-                    // others), unless the wide pass asks it now anyway.
-                    if (wantWheel && ArtSlot.WHEEL in src.slots && (!src.wheelLast || isNotEmpty() || wide)) add(ArtSlot.WHEEL)
+                    if (wantWheel && ArtSlot.WHEEL in src.slots) add(ArtSlot.WHEEL)
                     if (wantMix && ArtSlot.MIX in src.slots) add(ArtSlot.MIX)
                     if (wantSquare && ArtSlot.SQUARE in src.slots && isNotEmpty()) add(ArtSlot.SQUARE)
                 }
@@ -748,25 +741,10 @@ class ScrapeEngine(
                 if (!storageFailed && wantSquare && ArtSlot.SQUARE in usual) firstWritten(hits.filter { it.slot == ArtSlot.SQUARE })?.let {
                     wantSquare = false; writers += src.shortLabel
                 }
-                if (!storageFailed && wantWheel) {
-                    val wheels = hits.filter { it.slot == ArtSlot.WHEEL }
-                    if (src.wheelLast) { if (wheels.isNotEmpty()) { laterWheels += src.shortLabel to wheels; wheelsOffered += src.id } }
-                    else if (firstWritten(wheels) != null) { wantWheel = false; writers += src.shortLabel }
+                if (!storageFailed && wantWheel && firstWritten(hits.filter { it.slot == ArtSlot.WHEEL }) != null) {
+                    wantWheel = false; writers += src.shortLabel
                 }
                 if (storageFailed || (!needBox && !needShot && !want2d && !want3d && !wantWheel && !heroHere && !wantMix)) break
-            }
-            for ((label, wheels) in laterWheels) {
-                if (storageFailed || !wantWheel) break
-                if (firstWritten(wheels) != null) { wantWheel = false; writers += label }
-            }
-            // Still no wheel: each wheel-last source not yet heard from is asked for the wheel alone.
-            for (src in known) {
-                if (storageFailed || !wantWheel) break
-                if (!src.wheelLast || ArtSlot.WHEEL !in src.slots || src.id in stopped || src.id in wheelsOffered) continue
-                val hits = try { ask(src, setOf(ArtSlot.WHEEL)) } catch (e: SourceStop) { stop(src, e); continue }
-                val wheels = hits.filter { it.slot == ArtSlot.WHEEL }
-                if (wheels.isNotEmpty() && !notified) { notified = true; downloading() }
-                if (firstWritten(wheels) != null) { wantWheel = false; writers += src.shortLabel }
             }
             // The loop above stops once the other kinds are in, before a later source with squares is reached: each one
             // not asked yet is asked for the square alone, never counting toward the game's status.

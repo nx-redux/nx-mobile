@@ -15,10 +15,10 @@ class ScreenScraperSourceTest {
     private fun info(year: String) = """{"response":{"jeu":{"id":"85118","dates":[{"region":"us","text":"$year-01-01"}],"medias":[]}}}"""
 
     @Test fun a_saved_id_asks_by_gameid() = runTest {
-        http.on("gameid=85118", Scrape.found("ss" to "https://m/ss.png"))
-        val (hits, _) = ss.findWithInfo(saved("85118"), ScraperMedia.SLOTS.toSet())
+        http.on("gameid=42", Scrape.found("ss" to "https://m/ss.png"))
+        val (hits, _) = ss.findWithInfo(saved("42"), ScraperMedia.SLOTS.toSet())
         val first = http.calls.first { it.contains("jeuInfos") }
-        assertTrue(first.contains("gameid=85118") && first.contains("romnom=Tetris.gb") && first.contains("systemeid=9"), first)
+        assertTrue(first.contains("gameid=42") && first.contains("romnom=Tetris.gb") && first.contains("systemeid=9"), first)
         assertEquals(1, http.count("jeuInfos"))
         assertEquals(listOf("https://m/ss.png"), hits.map { it.url })
     }
@@ -44,6 +44,22 @@ class ScreenScraperSourceTest {
         assertIs<InfoResult.Missing>(ss.info(saved("85118", picked = true)))
         assertEquals(1, http.count("jeuInfos"))
         assertTrue(ss.findWithInfo(saved("85118", picked = true), ScraperMedia.SLOTS.toSet()).first.isEmpty())
+    }
+
+    @Test fun an_automatic_id_answered_by_another_game_falls_back() = runTest {
+        http.on("gameid=7", Scrape.json(info("1990")))
+        http.on("romnom=Tetris.gb", Scrape.json(info("1989").replace("85118", "9")))
+        val r = assertIs<InfoResult.Found>(ss.info(saved("7")))
+        assertEquals("9", r.ssId)
+        assertEquals(2, http.count("jeuInfos"))
+        assertTrue(!http.calls.last().contains("gameid="))
+    }
+
+    @Test fun a_picked_id_answered_by_another_game_is_not_found() = runTest {
+        http.on("gameid=7", Scrape.json(info("1990")))
+        assertIs<InfoResult.Missing>(ss.info(saved("7", picked = true)))
+        assertEquals(1, http.count("jeuInfos"))
+        assertTrue(ss.findWithInfo(saved("7", picked = true), ScraperMedia.SLOTS.toSet()).first.isEmpty())
     }
 
     @Test fun games_lists_choices_on_the_system() = runTest {

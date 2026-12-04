@@ -387,7 +387,8 @@ class ArtworkController(
     internal suspend fun lookupInfo(ref: LibraryGameRef): InfoResult? = withContext(work) {
         val ss = engine.ss?.takeIf { !ref.android && it.enabled && it.knows(ref) } ?: return@withContext null
         singleLock.withLock {
-            if (haltLock.withLock { lock.withLock { job != null } }) null else ss.info(ref)
+            // The caller's ref carries no match: a picked id is read from the info file, as a fetch does.
+            if (haltLock.withLock { lock.withLock { job != null } }) null else ss.info(engine.withMatch(ref))
         }
     }
 
@@ -631,8 +632,9 @@ class ArtworkController(
 
     // ScreenScraper's Android lookup goes by the app's label, never a saved id: a game picked there would not apply.
     override suspend fun gameSources(gamePath: String): List<String> = withContext(work) {
-        val android = game(gamePath)?.android == true
-        listOfNotNull(SourceId.SGDB.takeIf { sgdbOn }, SourceId.SS.takeIf { !android })
+        val ref = game(gamePath)
+        val ss = engine.ss?.takeIf { ref != null && !ref.android && it.enabled && it.knows(ref) }
+        listOfNotNull(SourceId.SGDB.takeIf { sgdbOn }, SourceId.SS.takeIf { ss != null })
     }
 
     /**

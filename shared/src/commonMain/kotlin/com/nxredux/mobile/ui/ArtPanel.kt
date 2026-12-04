@@ -117,15 +117,16 @@ internal fun artTabMove(tab: ArtTab, columns: Int, focus: Int, button: NxButton)
     }
 }
 
-/** The game has some art on file: a 3D box, a 2D box, a screenshot or a wheel (Change art, else Fetch art). */
-internal fun hasAnyArt(g: GameEntry): Boolean = g.boxartRef != null || g.box2dRef != null || g.screenshotRef != null || g.wheelRef != null
+/** The game has some art on file: a 3D box, a 2D box, a screenshot, a wheel, a mix or square art (Change art, else Fetch art). */
+internal fun hasAnyArt(g: GameEntry): Boolean =
+    g.boxartRef != null || g.box2dRef != null || g.screenshotRef != null || g.wheelRef != null || g.mixRef != null || g.squareRef != null
 
 /**
  * The art panel over a game list: the game ([gamePath], [title], its [console]'s name), one tab per art kind ([tabs], [tab] the one shown),
  * [focus] over the shown tab's choices, [currentKeys] the option in use per file slot ([ArtOptionStore.CLEARED] for a
  * deleted one), [message] when there is something to say. [searching]: the tiles are the ones found so far, the fetch
  * still runs behind them. [gamePick]: "Which game is this?" over the tabs; [confirmDelete]: the kind whose art in use
- * Delete asks about.
+ * Delete asks about. [canPickGame]: the game has a source to pick it on (Y opens "Which game is this?").
  */
 data class ArtPanel(
     val gamePath: String,
@@ -140,6 +141,7 @@ data class ArtPanel(
     val gamePick: GamePick? = null,
     val confirmDelete: ArtSlot? = null,
     val console: String = "",
+    val canPickGame: Boolean = false,
 ) {
     /** The tab shown; null before the kinds are read. */
     val current: ArtTab? get() = tabs.getOrNull(tab)
@@ -191,6 +193,8 @@ class ArtPanelController(
     private val onAskName: (String) -> Unit = {},
     /** The game as the library shows it now: the art in use after a pick or a game pick. */
     private val resolve: (String) -> Listed? = { null },
+    /** A game pick went through for the game at this path (its stored info may be another game's now). */
+    private val onGamePicked: (String) -> Unit = {},
 ) {
     companion object {
         /** Previews loaded at once, at most. */
@@ -232,6 +236,7 @@ class ArtPanelController(
             val kinds = tryOrAny({ emptyList() }) { port.kindsOn(path) }
             _panel.update { it?.takeIf { p -> p.gamePath == path }?.copy(tabs = kinds.map { k -> ArtTab(k, artTabTitle(k), inUseOf(entry.game, k), emptyList()) }) ?: it }
             sources = tryOrAny({ emptyList() }) { port.gameSources(path) }
+            _panel.update { it?.takeIf { p -> p.gamePath == path }?.copy(canPickGame = sources.isNotEmpty()) ?: it }
             val match = if (!fetchFirst && port.sgdbOn) tryOrAny({ QuietMatch.OFFLINE }) { port.quietMatch(path) } else QuietMatch.NOT_NEEDED
             if (match == QuietMatch.OFFLINE) return@launch list(path, fetchFirst, searchAgain = false, autoSearch = false, offline = true)
             if (match == QuietMatch.NOT_FOUND) _panel.value?.takeIf { it.gamePath == path }?.let { openGamePick(it, SourceId.SGDB) }
@@ -361,7 +366,7 @@ class ArtPanelController(
             message = null, searching = false,
         )
         // Its own job: a close stops the tabs' reload, never the refill half-way.
-        val saving = scope.async { tryOrAny({ false }) { port.pickGame(path, choice) }.also { if (it) onPicked(path) } }
+        val saving = scope.async { tryOrAny({ false }) { port.pickGame(path, choice) }.also { if (it) { onPicked(path); onGamePicked(path) } } }
         load = scope.launch {
             val ok = saving.await()
             if (ok) {

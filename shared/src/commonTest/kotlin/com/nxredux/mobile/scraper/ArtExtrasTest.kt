@@ -168,48 +168,6 @@ class ArtExtrasTest {
         assertTrue(other.asked.isEmpty())
     }
 
-    @Test fun aWheelLastSourceIsAskedForTheWheelAloneOnlyWhenNoOtherHadOne() = runTest {
-        // The other source is wanted for nothing but the wheel: SteamGridDB is asked first; the other source only when it had none.
-        val a = FakeSource("a", slots = setOf(ArtSlot.SCREENSHOT)).apply { offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://a/ss") }
-        fun alt() = FakeSource("alt", slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.WHEEL), wheelLast = true)
-            .apply { offer("Tetris.gb", ArtSlot.WHEEL, "https://t/logo") }
-        val t1 = alt()
-        val sgdb = FakeSource("sgdb", slots = setOf(ArtSlot.GRID, ArtSlot.WHEEL)).apply { offer("Tetris.gb", ArtSlot.WHEEL, "https://s/logo") }
-        val rig = Rig(a, t1, sgdb, extras = ArtExtras(wheel = true))
-        rig.http.on("https://", Scrape.png(5))
-        assertEquals(ItemStatus.DONE, rig.run(listOf(tetris.copy(have = ArtHave(box = true)))).items.single().status)
-        assertTrue(t1.asked.isEmpty())
-        assertEquals("Roms/GB/.media/wheel/Tetris.png" to ArtOrigin("sgdb", "Tetris.gb", "https://s/logo"), rig.written.last())
-        // SteamGridDB without a logo: the other source is asked for the wheel alone, after it.
-        val t2 = alt()
-        val rig2 = Rig(a, t2, FakeSource("sgdb", slots = setOf(ArtSlot.GRID, ArtSlot.WHEEL)), extras = ArtExtras(wheel = true))
-        rig2.http.on("https://", Scrape.png(5))
-        val item = rig2.run(listOf(tetris.copy(have = ArtHave(box = true)))).items.single()
-        assertEquals(ItemStatus.DONE to "a, alt", item.status to item.reason)
-        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.WHEEL)), t2.asked)
-        assertEquals("Roms/GB/.media/wheel/Tetris.png" to ArtOrigin("alt", "Tetris.gb", "https://t/logo"), rig2.written.last())
-    }
-
-    @Test fun aWheelLastSourcesWheelIsTriedOnlyAfterTheOthers() = runTest {
-        // The order: ScreenScraper, then SteamGridDB's logos, then the other source's clear logo (asked earlier for its screenshot).
-        val alt = FakeSource("alt", slots = setOf(ArtSlot.SCREENSHOT, ArtSlot.WHEEL), wheelLast = true)
-            .apply { offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://t/ss"); offer("Tetris.gb", ArtSlot.WHEEL, "https://t/logo") }
-        val sgdb = FakeSource("sgdb", slots = setOf(ArtSlot.GRID, ArtSlot.WHEEL)).apply { offer("Tetris.gb", ArtSlot.WHEEL, "https://s/logo") }
-        val rig = Rig(alt, sgdb, extras = ArtExtras(wheel = true))
-        rig.http.on("https://", Scrape.png(5))
-        rig.run(listOf(tetris.copy(have = ArtHave(box = true))))
-        assertEquals(setOf(ArtSlot.SCREENSHOT, ArtSlot.WHEEL), alt.asked.single().second)
-        assertEquals(setOf(ArtSlot.WHEEL), sgdb.asked.single().second)
-        assertEquals(listOf("https://t/ss", "https://s/logo"), rig.http.calls)
-        // Without a SteamGridDB logo, the other source's is written.
-        val sgdb2 = FakeSource("sgdb", slots = setOf(ArtSlot.GRID, ArtSlot.WHEEL))
-        val rig2 = Rig(alt, sgdb2, extras = ArtExtras(wheel = true))
-        rig2.http.on("https://", Scrape.png(5))
-        assertEquals(ItemStatus.DONE, rig2.run(listOf(tetris.copy(have = ArtHave(box = true)))).items.single().status)
-        assertEquals(listOf("https://t/ss", "https://t/logo"), rig2.http.calls)
-        assertEquals("Roms/GB/.media/wheel/Tetris.png" to ArtOrigin("alt", "Tetris.gb", "https://t/logo"), rig2.written.last())
-    }
-
     @Test fun aGameLackingItsMixAndWheelAsksForBothThenBuildsTheMixWhenNoneCame() = runTest {
         val rig = Rig(ssMix().apply {
             offer("Tetris.gb", ArtSlot.BOX_3D, "https://a/3d"); offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://a/ss"); offer("Tetris.gb", ArtSlot.WHEEL, "https://a/w")

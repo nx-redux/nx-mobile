@@ -166,7 +166,7 @@ private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (
         if (tab != null && (grid.canScrollForward || grid.canScrollBackward)) add(Hint(NxButton.DOWN, "Scroll"))
         if (ready && p.tiles.isNotEmpty()) add(Hint(NxButton.A, "Use"))
         if (ready) add(Hint(NxButton.X, "Search again"))
-        if (ready) add(Hint(NxButton.Y, "Wrong game?"))
+        if (ready && p.canPickGame) add(Hint(NxButton.Y, "Wrong game?"))
         if (ready && tab?.inUse != null) add(Hint(NxButton.MENU, "Delete"))
         add(Hint(NxButton.B, "Back"))
     }

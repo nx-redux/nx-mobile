@@ -271,7 +271,8 @@ class ScreenScraperSource(
     }
 
     /**
-     * The saved game ([LibraryGameRef.match]) by its id first: an automatic id ScreenScraper no longer knows falls back to
+     * The saved game ([LibraryGameRef.match]) by its id first, an answer for another game counting as not found: an
+     * automatic id ScreenScraper no longer knows falls back to
      * the tries below, a picked one never does, and an unreadable answer keeps the id (a failed lookup, not a miss).
      * Try 1 by name; try 2 with CRC + size when try 1 finds nothing (skipped when the ROM can't be hashed, and for a
      * sheet or container ([NOT_HASHED]): its CRC names no game). A console game's zip sends the ROM inside it; its 7z
@@ -283,7 +284,9 @@ class ScreenScraperSource(
         // A folder game is named by its folder: an MSU pack's ROM inside is often an underscored copy of the name.
         val romName = if (ref.folderGame) ref.relativeDir.split('/').last { it.isNotEmpty() } + ".$ext" else ref.fileName
         ref.match.ssId?.let { id ->
-            val saved = answer(api(ScraperRequest.gameInfo(a, romName, systemId, gameId = id)))
+            val asked = answer(api(ScraperRequest.gameInfo(a, romName, systemId, gameId = id)))
+            // An API that ignores the id answers by the ROM name, maybe with another game: only the id's own game counts.
+            val saved = if (asked.found == null || asked.found.id == id) asked else Answer(null, unread = false)
             if (saved.found != null || saved.unread || ref.match.ssPicked) return saved
         }
         val first = answer(api(ScraperRequest.gameInfo(a, romName, systemId)))

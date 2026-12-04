@@ -86,7 +86,7 @@ class GameInfoStore(
         return cacheLock.withLock { cache.getOrPut(key) { info } }
     }
 
-    suspend fun write(ref: LibraryGameRef, info: StoredGameInfo): Boolean = withContext(work) {
+    private suspend fun write(ref: LibraryGameRef, info: StoredGameInfo): Boolean = withContext(work) {
         val key = files.path(ref) ?: return@withContext false
         val ok = tryOrNull { files.write(ref, json.encodeToString(StoredGameInfo.serializer(), info)) } == true
         // A failed write may have left the old file, or none: read it again next time.

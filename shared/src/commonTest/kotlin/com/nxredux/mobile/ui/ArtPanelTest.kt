@@ -33,6 +33,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -457,8 +458,10 @@ class ArtPanelTest {
 
     @Test fun y_does_nothing_without_sources() = runTest {
         val c = opened(FakePort(mixed))
+        assertFalse(c.panel.value!!.canPickGame)   // no "Wrong game?" hint
         c.onButton(NxButton.Y)
         assertNull(c.panel.value!!.gamePick)
+        assertTrue(opened(FakePort(mixed).apply { sources = listOf(SourceId.SS) }).panel.value!!.canPickGame)
     }
 
     @Test fun menu_confirms_then_deletes() = runTest {
@@ -671,6 +674,8 @@ class ArtPanelTest {
         assertTrue(hasAnyArt(g.copy(box2dRef = ContentRef("b"))))
         assertTrue(hasAnyArt(g.copy(screenshotRef = ContentRef("s"))))
         assertTrue(hasAnyArt(g.copy(boxartRef = ContentRef("b"))))
+        assertTrue(hasAnyArt(g.copy(squareRef = ContentRef("q"))))
+        assertTrue(hasAnyArt(g.copy(mixRef = ContentRef("m"))))
     }
 
     @Test fun b_closes() = runTest {

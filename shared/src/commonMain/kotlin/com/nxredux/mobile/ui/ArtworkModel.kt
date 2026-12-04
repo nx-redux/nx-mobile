@@ -28,8 +28,6 @@ data class ArtworkRow(val action: ArtworkAction, val label: String)
 /** A main-menu console group on Fetch by console / Reset artwork: its name, its tags and how many of its games lack art. */
 data class ArtworkConsole(val name: String, val tags: Set<String>, val missing: Int = 0)
 
-/** Whose API key the Settings key prompt edits. */
-
 /**
  * Artwork → Settings' rows: Replace existing art, the optional art (2D box, wheel, mix), the art sources' accounts, Reset
  * artwork; [SECTION] a group's label and [GAP] the space before one, never selected.

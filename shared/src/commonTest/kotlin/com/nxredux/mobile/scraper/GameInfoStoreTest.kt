@@ -28,7 +28,7 @@ class GameInfoStoreTest {
 
     @Test fun write_then_read_round_trips_beside_the_art() = runTest {
         val rig = Rig()
-        assertTrue(rig.store.write(tetris, info))
+        assertTrue(rig.store.put(tetris, info))
         // The same `<name>` and `.media` folder as the box art.
         val box = ArtPaths.target(tetris.sourceId, tetris.relativeDir, tetris.fileName, tetris.folderGame).path(ArtSlot.BOX_2D, ArtEncoding.PNG)
         assertEquals("Roms/GB/.media/boxart2d/Tetris.png", box)
@@ -42,7 +42,7 @@ class GameInfoStoreTest {
 
     @Test fun unwritable_folder_returns_false_and_reads_null() = runTest {
         val rig = Rig(Scrape.homeTree().apply { writable = false })
-        assertFalse(rig.store.write(tetris, info))
+        assertFalse(rig.store.put(tetris, info))
         assertNull(rig.store.read(tetris))
     }
 
@@ -55,10 +55,10 @@ class GameInfoStoreTest {
     @Test fun a_write_replaces_what_was_read() = runTest {
         val rig = Rig()
         assertNull(rig.store.read(tetris))   // absent is cached too
-        assertTrue(rig.store.write(tetris, info))
+        assertTrue(rig.store.put(tetris, info))
         assertEquals(info, rig.store.read(tetris))
         val newer = info.copy(synopsis = "Lines clear.", fetchedAt = 2_000L)
-        assertTrue(rig.store.write(tetris, newer))
+        assertTrue(rig.store.put(tetris, newer))
         assertEquals(newer, rig.store.read(tetris))
     }
 
@@ -94,7 +94,7 @@ class GameInfoStoreTest {
     /** The ROM and its `.media` moved into a subfolder (a rescan): the info is found where its art is now. */
     @Test fun info_follows_the_art_name_after_a_rescan_move() = runTest {
         val rig = Rig()
-        assertTrue(rig.store.write(tetris, info))
+        assertTrue(rig.store.put(tetris, info))
         val text = rig.fs.readText(ContentRef("Home/Roms/GB/.media/info/Tetris.json"))!!
         rig.fs.writeText(rig.fs.ensurePath(Scrape.home, listOf("Roms", "GB", "Puzzle", ".media", "info"))!!, "Tetris.json", text)
         val moved = Scrape.homeGame("Tetris.gb", dir = "Roms/GB/Puzzle")
@@ -108,7 +108,7 @@ class GameInfoStoreTest {
     @Test fun an_extra_folder_game_keeps_its_info_in_the_home_mirror() = runTest {
         val rig = Rig()
         val extra = Scrape.extraGame("Sonic.md", tag = "MD")
-        assertTrue(rig.store.write(extra, info))
+        assertTrue(rig.store.put(extra, info))
         assertNotNull(rig.fs.readText(ContentRef("Home/Roms/.sources/x1/Genesis/.media/info/Sonic.json")))
         assertEquals(info, Rig(rig.fs).store.read(extra))
     }

@@ -296,7 +296,7 @@ class MixRulesTest {
     }
 
     @Test fun withoutScreenScraperAMixOnlyGameIsBuiltLocally() = runTest {
-        fun alt() = FakeSource(SourceId.LIBRETRO, slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.WHEEL), wheelLast = true)
+        fun alt() = FakeSource(SourceId.LIBRETRO, slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.WHEEL))
         val t = alt()
         val rig = Rig(t, extras = ArtExtras(mix = true))
         rig.putBoxAndShot()

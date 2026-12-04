@@ -15,6 +15,7 @@ import com.nxredux.mobile.scraper.SourceStop
 import com.nxredux.mobile.scraper.SsGameInfo
 import com.nxredux.mobile.scraper.SsQuota
 import com.nxredux.mobile.scraper.StoredGameInfo
+import com.nxredux.mobile.scraper.put
 import com.nxredux.mobile.storage.MemoryPrivateFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -54,7 +55,7 @@ class InfoFetcherTest {
         val artless = HashSet<String>()
         val artAsked = mutableListOf<String>()
         /** The quiet art run: by default it stores the info its lookup brings, as the engine does, and finishes. */
-        var artAnswer: suspend (LibraryGameRef) -> QuietArt = { ref -> store.write(ref, StoredGameInfo("Blocks fall.", null, "1989", null, "en", "42", 1L)); QuietArt.DONE }
+        var artAnswer: suspend (LibraryGameRef) -> QuietArt = { ref -> store.put(ref, StoredGameInfo("Blocks fall.", null, "1989", null, "en", "42", 1L)); QuietArt.DONE }
         val fetcher = InfoFetcher(
             CoroutineScope(StandardTestDispatcher(scope.testScheduler)), store,
             lookup = { ref -> asked += ref.gamePath; answer(ref) },

@@ -875,6 +875,35 @@ class ArtworkScreensTest {
         assertEquals(1, r.http.count("jeuInfos"))
     }
 
+    @Test fun a_screenscraper_game_pick_shows_the_picked_games_info() = runTest {
+        val r = rig(info = true)
+        r.http.on("gameid=9", com.nxredux.mobile.scraper.Scrape.json(
+            """{"response":{"jeu":{"id":"9","synopsis":[{"langue":"en","text":"A kart race."}],"dates":[{"region":"us","text":"2001-08-27"}],"medias":[]}}}""",
+        ))
+        r.http.on("jeuRecherche", com.nxredux.mobile.scraper.Scrape.json(
+            """{"response":{"jeux":[{"id":"9","noms":[{"region":"us","text":"Mario Kart"}],"medias":[]}]}}""",
+        ))
+        r.http.on("romnom=Mario.gba", com.nxredux.mobile.scraper.Scrape.json(
+            """{"response":{"jeu":{"id":"7","synopsis":[{"langue":"en","text":"A plumber."}],"dates":[{"region":"us","text":"2001-06-11"}],"medias":[]}}}""",
+        ))
+        r.state.onDualMenu(true); advanceUntilIdle()
+        r.state.openConsole("GBA")
+        advanceUntilIdle()
+        assertEquals("A plumber.", r.state.topDetails.value?.scraped?.synopsis)
+        r.state.onButton(NxButton.MENU)
+        val kinds = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
+        repeat(kinds.indexOfFirst { it == ContextKind.FETCH_ART || it == ContextKind.CHANGE_ART }) { r.state.onButton(NxButton.DOWN) }
+        r.state.onButton(NxButton.A)
+        advanceUntilIdle()
+        r.state.onButton(NxButton.Y)
+        advanceUntilIdle()
+        assertEquals("9", assertNotNull(r.state.artPanel.value?.gamePick).choices.single().id)
+        r.state.onButton(NxButton.A)
+        advanceUntilIdle()
+        assertEquals("A kart race.", r.state.topDetails.value?.scraped?.synopsis)
+        assertEquals("A kart race.", r.state.gameMeta.value.values.single().synopsis)
+    }
+
     // One screen, no top details: the highlighted game of a game list is still looked up once the highlight rests, and
     // its facts land in the game list's meta (a Carousel's caption, a Grid tile's details).
     @Test fun a_game_lists_highlight_is_looked_up_on_one_screen_too() = runTest {
