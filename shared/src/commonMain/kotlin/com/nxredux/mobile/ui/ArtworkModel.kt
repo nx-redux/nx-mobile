@@ -116,16 +116,12 @@ internal fun resetConfirmText(scope: ResetScope, kinds: Set<ArtSlot>, stillOn: L
     return "$text ${joinAnd(names)} $verb still on in Art to fetch, so the next fetch brings them back."
 }
 
-/** The Artwork page's status lines: the job and stopped sources' notes (none while idle), or why the build can't fetch. */
+/** The Artwork page's status lines: the stopped sources' notes, or why the build can't fetch. */
 internal fun artworkDetails(available: Boolean, state: ScrapeState): List<String> = buildList {
     if (!available) { add("Artwork fetching isn't available in this build."); return@buildList }
-    // No per-source account lines (sign-in, quota, keys): the Account page has them, and here they cost rows on a narrow screen.
-    when (state.phase) {
-        JobPhase.RUNNING -> add("Fetching ${state.done} / ${state.total} …")
-        JobPhase.PAUSED -> add("Paused at ${state.done} / ${state.total}")
-        else -> Unit
-    }
-    state.notes.values.forEach(::add)   // each stopped source's note
+    // No job line (Progress and Resume show it) and no per-source account lines (the Account page has them): here they
+    // cost rows on a narrow screen.
+    state.notes.values.forEach(::add)
 }
 
 internal fun quotaText(q: SsQuota): String = "${groupThousands(q.today)} / ${groupThousands(q.max)}"

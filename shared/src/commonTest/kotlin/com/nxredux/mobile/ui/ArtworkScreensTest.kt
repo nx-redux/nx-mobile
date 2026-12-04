@@ -299,7 +299,7 @@ class ArtworkScreensTest {
         assertEquals(listOf("Fetch missing art", "Fetch by console", "Settings"), words())
     }
 
-    // The status lines at the top of the page are its details: the job only; no counts, no source credit.
+    // The status lines at the top of the page are its details: no job line (Progress shows it), no counts, no source credit.
     @Test fun the_page_status_lines_are_the_details() = runTest {
         val r = rig()
         r.http.latency = 5_000
@@ -308,15 +308,16 @@ class ArtworkScreensTest {
         assertEquals(emptyList(), lines())
 
         r.state.pick(ArtworkAction.FETCH_MISSING)
-        val running = assertIs<Screen.ArtworkProgress>(r.state.screen.value).job
+        assertEquals(JobPhase.RUNNING, assertIs<Screen.ArtworkProgress>(r.state.screen.value).job.phase)
         r.state.onButton(NxButton.B)
-        assertEquals("Fetching ${running.done} / ${running.total} …", lines().last())
+        assertEquals(emptyList(), lines())
+        assertTrue(assertIs<Screen.Artwork>(r.state.screen.value).rows.any { it.action == ArtworkAction.PROGRESS })
 
         r.state.pick(ArtworkAction.PROGRESS)
         r.state.onButton(NxButton.Y); runCurrent()
-        val paused = assertIs<Screen.ArtworkProgress>(r.state.screen.value).job
+        assertEquals(JobPhase.PAUSED, assertIs<Screen.ArtworkProgress>(r.state.screen.value).job.phase)
         r.state.onButton(NxButton.B)
-        assertEquals("Paused at ${paused.done} / ${paused.total}", lines().last())
+        assertEquals(emptyList(), lines())
 
         val off = rig(available = false)
         off.state.openArtwork()
@@ -1455,7 +1456,7 @@ class ArtworkScreensTest {
             JobPhase.RUNNING, List(4) { com.nxredux.mobile.scraper.ScrapeItem("/g$it", "GB", "g$it") },
             notes = mapOf("libretro" to "libretro: monthly limit reached"),
         )
-        assertEquals(listOf("Fetching 0 / 4 …", "libretro: monthly limit reached"), artworkDetails(true, state))
+        assertEquals(listOf("libretro: monthly limit reached"), artworkDetails(true, state))
     }
 
     @Test fun noScreenScraperBuildStillFetches() = runTest {
@@ -1632,10 +1633,9 @@ class ArtworkScreensTest {
         val before = job.value
         fun words() = r.state.artworkStagePage(r.state.screen.value)
         assertTrue(words().rows.any { it.action == ArtworkAction.PROGRESS }, "${words().rows}")   // the words gain Progress
-        assertTrue(words().details.any { it.startsWith("Fetching 0 / 3") }, "${words().details}")
+        assertEquals(emptyList(), words().details)                                       // no job line: Progress shows it
         advanceUntilIdle()   // the fetch runs to the end beside Fetch by console
         assertTrue(job.value !== before)   // the stage's key moved on, so its words are drawn again
-        assertTrue(words().details.none { it.startsWith("Fetching") }, "${words().details}")
         assertEquals(emptyList(), words().details)
         // Fetch by console's own counts follow too: Tetris got its art; so does the root's preview of it.
         val consoles = assertIs<Screen.ArtworkConsoles>(r.state.screen.value).rows

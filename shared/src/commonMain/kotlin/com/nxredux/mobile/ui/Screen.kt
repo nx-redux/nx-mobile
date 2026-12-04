@@ -210,7 +210,7 @@ sealed interface Screen {
     /** Game Tracker -> a game: its group's sessions, newest first; [canMerge]: another game to merge into (Merge shows). */
     data class GameTimeSessions(val game: com.nxredux.mobile.gametime.GameTotal, val sessions: com.nxredux.mobile.gametime.GameSessions, val canMerge: Boolean = false) : Screen
     /**
-     * Tools -> Artwork: the counts, account and job lines, then the rows ([ArtworkScreenController]); [tip]: the
+     * Tools -> Artwork: its status lines ([artworkDetails]), then the rows ([ArtworkScreenController]); [tip]: the
      * SteamGridDB key card above them; [tipFocus]: the card's button the pad is on ([SGDB_TIP_BUTTONS]), -1 on the rows.
      */
     data class Artwork(val details: List<String>, val rows: List<ArtworkRow>, val tip: Boolean = false, val tipFocus: Int = -1) : Screen
