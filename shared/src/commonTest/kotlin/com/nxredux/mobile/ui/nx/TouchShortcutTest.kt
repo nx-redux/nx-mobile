@@ -22,6 +22,7 @@ class TouchShortcutTest {
             listOf(ShortcutAction.TOGGLE_FF, ShortcutAction.HOLD_FF, ShortcutAction.TOGGLE_REWIND, ShortcutAction.HOLD_REWIND, ShortcutAction.RESET)
                 .map(::touchShortcutLabel),
         )
+        assertEquals("Turbo L2", touchShortcutLabel(ShortcutAction.TOGGLE_TURBO_L2))
         assertEquals(ShortcutAction.entries.size, ShortcutAction.entries.map(::touchShortcutLabel).toSet().size)
     }
 
@@ -62,5 +63,14 @@ class TouchShortcutTest {
         assertTrue(visibleTouchShortcuts(e, ff, netplay = false).values.none { it.on })
         assertTrue(visibleTouchShortcuts(e, rewinding, netplay = false).values.none { it.on })
         assertTrue(visibleTouchShortcuts(effective(mapOf(TouchSlot.ONE to ShortcutAction.RESET)), ff, netplay = false).values.none { it.on })
+    }
+
+    @Test fun turbo_toggles_show_on_while_their_button_fires_turbo() {
+        val e = effective(mapOf(TouchSlot.ONE to ShortcutAction.TOGGLE_TURBO_A, TouchSlot.TWO to ShortcutAction.TOGGLE_TURBO_B))
+        assertEquals(
+            mapOf(TouchSlot.ONE to TouchShortcut(ShortcutAction.TOGGLE_TURBO_A, true), TouchSlot.TWO to TouchShortcut(ShortcutAction.TOGGLE_TURBO_B, false)),
+            visibleTouchShortcuts(e, idle, netplay = false, turbo = setOf(NxButton.A)),
+        )
+        assertTrue(visibleTouchShortcuts(effective(mapOf(TouchSlot.ONE to ShortcutAction.RESET)), idle, netplay = false, turbo = setOf(NxButton.A)).values.none { it.on })
     }
 }

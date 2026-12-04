@@ -50,11 +50,11 @@ class SystemButtonsSettingsTest {
     /** A press from a device that is no pad ([device]: its name). */
     private fun AppState.tapOther(device: String, code: Int) = systemButtonKey(null, device, code, 0, true, false).also { systemButtonKey(null, device, code, 0, false, false) }
 
-    @Test fun controlsHasSystemButtonsAfterShortcuts() = runTest {
+    @Test fun controlsHasSystemButtonsAfterTurbo() = runTest {
         val s = state()
         s.openSettings(SettingsSection.CONTROLS)
         val labels = s.page().rows.map { it.label }
-        assertEquals(labels.indexOf("Shortcuts") + 1, labels.indexOf("System buttons"))
+        assertEquals(labels.indexOf("Turbo") + 1, labels.indexOf("System buttons"))
     }
 
     @Test fun rowsShowStandardThenBound() = runTest {

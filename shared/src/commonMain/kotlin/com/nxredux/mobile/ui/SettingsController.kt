@@ -45,8 +45,10 @@ internal interface SettingsHost {
     /** The art layout the screens draw follows the settings again. */
     fun syncArtLayout()
     fun rebuildHomeTab()
-    /** Shortcuts' Reset: every binding cleared in the draft (written when the page closes). */
+    /** Shortcuts' Clear all: every binding it lists cleared in the draft (written when the page closes). */
     fun clearShortcuts()
+    /** Turbo's Reset to defaults: its bindings cleared in the draft, its values the defaults. */
+    fun resetTurbo()
     /** System buttons' Reset: the connected pad model's SELECT / START / MENU back to its defaults. */
     fun resetSystemButtons()
 }
@@ -365,6 +367,8 @@ internal class SettingsController(
         val s = deps.settings
         if (section == SettingsSection.SHORTCUTS) {
             host.clearShortcuts()   // Clear all: written with the rest when the page closes
+        } else if (section == SettingsSection.TURBO) {
+            host.resetTurbo()
         } else if (section == SettingsSection.SYSTEM_BUTTONS) {
             host.resetSystemButtons()
         } else if (section == SettingsSection.APPEARANCE) {

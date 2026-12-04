@@ -77,6 +77,10 @@ class SpeedControl {
             }
             ShortcutAction.HOLD_REWIND -> holdRewind = down && rewindOn
             ShortcutAction.TOGGLE_MIC -> return null   // the host handles it before this
+            ShortcutAction.TOGGLE_TURBO_A, ShortcutAction.TOGGLE_TURBO_B, ShortcutAction.TOGGLE_TURBO_X, ShortcutAction.TOGGLE_TURBO_Y,
+            ShortcutAction.TOGGLE_TURBO_L, ShortcutAction.TOGGLE_TURBO_L2, ShortcutAction.TOGGLE_TURBO_R, ShortcutAction.TOGGLE_TURBO_R2,
+            ShortcutAction.HOLD_TURBO,
+            -> return null   // the host handles them before this
         }
         update()
         return null

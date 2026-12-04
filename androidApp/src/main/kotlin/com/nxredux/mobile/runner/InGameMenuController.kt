@@ -39,6 +39,7 @@ import com.nxredux.mobile.options.CoreOptionFilter
 import com.nxredux.mobile.options.FrontendOptions
 import com.nxredux.mobile.options.N3dsOptions
 import com.nxredux.mobile.options.ShaderOptions
+import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_TITLE
 import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.shortcuts.ShortcutOverrides
@@ -184,7 +185,14 @@ internal interface InGameMenuHost : GameScreenHost {
     val shortcutOverrides: ShortcutOverrides
     /** The overrides changed (the Shortcuts page, Restore defaults): the bound keys follow now. */
     fun applyShortcuts(overrides: ShortcutOverrides)
-    /** The Shortcuts page's inputs: Controls → Shortcuts, [shortcutOverrides], the console's hotkeys, whether the core rewinds. */
+    /** This console's or game's turbo values in effect, live edits included. */
+    val turboOverrides: TurboValues
+    /** This console's or game's turbo values replaced by [values]: the game fires with them now. */
+    fun applyTurbo(values: TurboValues)
+    /**
+     * The Shortcuts and Turbo pages' inputs: Controls → Shortcuts and Turbo, [shortcutOverrides], [turboOverrides], the
+     * console's hotkeys, whether the core rewinds.
+     */
     fun publishShortcuts(model: InGameMenuModel)
     /** The panel's Fast forward / Rewind tiles: running now, and rewinding (null: no Rewind tile) ([SpeedController.tiles]). */
     fun speedTiles(): Pair<Boolean, Boolean?>
@@ -648,6 +656,7 @@ internal class InGameMenuController(
             MenuEffect.SaveForGame -> saveOptions(game = true)
             MenuEffect.RestoreDefaults -> restoreOptions()
             is MenuEffect.ShortcutsChanged -> host.applyShortcuts(effect.overrides)
+            is MenuEffect.TurboChanged -> host.applyTurbo(effect.values)
             // The menu released every held game input on opening, so nothing is held under the old map.
             is MenuEffect.SetButtonMap -> host.buttonMap = effect.map
             // A tile: the game runs with it on, so the menu closes.
@@ -719,12 +728,14 @@ internal class InGameMenuController(
                     // fires, so a later Controls → Shortcuts change still reaches the others; a row given back to the
                     // default loses its line ([Shortcuts.droppedOnSave]). The button mapping likewise: a game writes its own
                     // lines only while it differs from the console file's ([ButtonMap.gameConfig]).
+                    // The turbo values as the shortcuts: only those set here ([TurboValues.droppedOnSave]).
                     val overrides = host.shortcutOverrides
+                    val turbo = host.turboOverrides
                     val edited = host.buttonMap
                     val playedAs = if (host.padProfile().kind == PadProfile.Kind.GC) "GC" else host.gameTag
                     val running = all.map { it.key to it.value }.let { if (host.patchesSupported) Ps2Patches.withoutRetired(it) else it }
                     val values = CoreConfig.valuesToSave(running, host.storedValues, host.graphicsForcedOptions + dualForcedOptions()) + host.frontendValuesToSave().toList() +
-                        ShaderOptions.activeParamEntries(renderer.shaderValues, renderer.shaderParams) + Shortcuts.toConfig(overrides) +
+                        ShaderOptions.activeParamEntries(renderer.shaderValues, renderer.shaderParams) + Shortcuts.toConfig(overrides) + TurboValues.toConfig(turbo) +
                         if (game) listOf(FrontendOptions.CHEATS to CheatSet.encode(host.cheatSet.enabledKeys())) else emptyList()
                     // Null while Dolphin's list is not read yet: the stored line stays.
                     val patchValues = host.patchSet.savedKeys()?.takeIf { game && host.patchesSupported }?.let { listOf(FrontendOptions.PATCHES to CheatSet.encode(it)) }.orEmpty()
@@ -732,6 +743,7 @@ internal class InGameMenuController(
                     val patchLine = host.patchSet.savedKeys() ?: (host.patchSet.enabled.toList() + host.patchSet.savedOff.map { Ps2PatchSet.OFF_PREFIX + it })
                     savedRows = if (game) patchLine to host.cheatSet.enabledKeys() else null to null
                     val dropShortcuts = Shortcuts.droppedOnSave(overrides)
+                    val dropTurbo = TurboValues.droppedOnSave(turbo)
                     withContext(Dispatchers.IO) {
                         runCatching {
                             val (consoleFile, gameFile) = store.read()
@@ -740,7 +752,7 @@ internal class InGameMenuController(
                             val map = ButtonMap.toSave(edited, stored, host.gameTag, playedAs)
                             val mapLines = if (game) ButtonMap.gameConfig(map, consoleMap) else ButtonMap.toConfig(map)
                             val dropMap = ButtonMap.droppedOnSave(mapLines)
-                            val drop = { key: String -> dropShortcuts(key) || dropMap(key) }
+                            val drop = { key: String -> dropShortcuts(key) || dropTurbo(key) || dropMap(key) }
                             if (game) store.saveGame(values + mapLines + patchValues, drop) else store.saveConsole(values + mapLines, drop).also { store.deleteGame() }
                         }.onFailure { NxLog.w(TAG_LOG, "saving options failed", it) }.getOrNull()
                     }
@@ -804,6 +816,7 @@ internal class InGameMenuController(
                     host.applyFrontend(FrontendOptions.fromConfig(next.values, host.gameTag))
                     renderer.applyShader(ShaderOptions.fromConfig(next.values))
                     host.applyShortcuts(Shortcuts.fromConfig(next.values))   // the layer fallen back to's, none for defaults
+                    host.applyTurbo(TurboValues.fromConfig(next.values))
                     host.buttonMap = restored.second
                     if (host.dolphinPatchCodes) rowsSaved(Ps2Patches.savedFrom(next.values, next.source) to CheatSet.savedFrom(next.values, next.source))
                 }
