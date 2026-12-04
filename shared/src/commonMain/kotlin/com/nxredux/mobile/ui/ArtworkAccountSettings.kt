@@ -160,13 +160,12 @@ internal class ArtworkAccountSettings(
      */
     private fun submitKey(s: Screen.ArtworkSettings) {
         val key = s.draftKey.trim()
-        val keyFor = s.keyFor
-        if (key.isEmpty()) { error.value = "Enter a ${keyFor.label} API key"; return }
+        if (key.isEmpty()) { error.value = "Enter a SteamGridDB API key"; return }
         closeKey(s)
         loader.start(message = "Checking key…", cancellable = false) {
             guardArtwork(error) {
                 val result = controller.setSgdbKey(key)
-                if (result == KeyResult.OK) host.showNotice(keyResultText(result, keyFor)) else error.value = keyResultText(result, keyFor)
+                if (result == KeyResult.OK) host.showNotice(keyResultText(result)) else error.value = keyResultText(result)
             }
             refreshSettings()
         }
@@ -248,7 +247,7 @@ internal class ArtworkAccountSettings(
                 ArtworkSettingKind.SS_LOGIN ->
                     screen.value = s.copy(signingIn = true, draftUser = settings.ssUsername, draftPassword = "")
                 ArtworkSettingKind.SS_LOGOUT -> screen.value = s.copy(confirmLogout = true)
-                ArtworkSettingKind.SGDB_KEY -> screen.value = s.copy(editingKey = true, draftKey = "", keyFor = ArtKeyFor.SGDB)
+                ArtworkSettingKind.SGDB_KEY -> screen.value = s.copy(editingKey = true, draftKey = "")
                 ArtworkSettingKind.SGDB_REMOVE -> { controller.clearSgdbKey(); refreshSettings(); host.showNotice("SteamGridDB key removed") }
                 ArtworkSettingKind.CLEAR_CACHE -> screen.value = s.copy(confirmClearCache = true)
                 ArtworkSettingKind.RESET -> openReset()

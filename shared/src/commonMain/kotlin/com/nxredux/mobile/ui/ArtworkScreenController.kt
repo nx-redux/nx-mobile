@@ -151,8 +151,8 @@ internal class ArtworkScreenController(
     /** ScreenScraper's sign-in, checked with it ([ArtworkController.signIn]); kept only when it answers OK. */
     suspend fun signIn(user: String, password: String): SignInResult = controller.signIn(user, password)
 
-    /** [key] for [source], checked with it and kept only when it answers OK. */
-    suspend fun setKey(source: ArtKeyFor, key: String): KeyResult = controller.setSgdbKey(key)
+    /** The SteamGridDB [key], checked with it and kept only when it answers OK. */
+    suspend fun setKey(key: String): KeyResult = controller.setSgdbKey(key)
 
     /**
      * Onboarding's Fetch now: the library's art fetched as the Artwork page's Fetch would (every game with Replace

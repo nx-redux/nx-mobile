@@ -63,19 +63,19 @@ class ArtOptionStore(private val host: ArtworkHost, private val name: String = F
             host.writePrivate(BAD_NAME, text)   // keep the unreadable file aside; a throw here: not cached
             emptyMap()
         }
-        map.toMutableMap().also { games = it }
+        map.mapValues { (_, g) -> g.withoutDroppedSources() }.toMutableMap().also { games = it }
+    }
+
+    private fun GameOptions.withoutDroppedSources(): GameOptions {
+        val (kept, dropped) = options.partition { it.source in CURRENT_SOURCES }
+        val droppedKeys = dropped.mapTo(HashSet()) { it.key }
+        return copy(options = kept, picks = picks.filterValues { it !in droppedKeys })
     }
 
     private suspend fun save(map: Map<String, GameOptions>) = host.writePrivate(name, json.encodeToString(serializer, map))
 
-    /** The game's saved options, or null when it has none; options of a source this build no longer has are left out. */
-    suspend fun get(gamePath: String): GameOptions? = mutex.withLock {
-        val saved = load()[gamePath] ?: return@withLock null
-        saved.copy(
-            options = saved.options.filter { it.source in CURRENT_SOURCES },
-            picks = saved.picks.filterValues { it.substringBefore('/') in CURRENT_SOURCES },
-        )
-    }
+    /** The game's saved options, or null when it has none; options of a source this build no longer has, and picks of them, are dropped when loaded. */
+    suspend fun get(gamePath: String): GameOptions? = mutex.withLock { load()[gamePath] }
 
     /** Merges [options] into the game's list by key (new ones last, existing order and picks kept); [wide] sticks once true. */
     suspend fun record(gamePath: String, options: List<ArtOption>, wide: Boolean) = mutex.withLock {

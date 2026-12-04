@@ -22,7 +22,6 @@ data class ArtworkRow(val action: ArtworkAction, val label: String)
 data class ArtworkConsole(val name: String, val tags: Set<String>, val missing: Int = 0)
 
 /** Whose API key the Settings key prompt edits. */
-enum class ArtKeyFor(val label: String) { SGDB("SteamGridDB") }
 
 /**
  * Artwork → Settings' rows: Replace existing art, the optional art (2D box, wheel, mix), the art sources' accounts, Reset
@@ -143,12 +142,12 @@ internal fun signInText(r: SignInResult): String = when (r) {
     SignInResult.BUILD_REFUSED -> ScreenScraperSource.BUILD_REFUSED
 }
 
-/** The notice (OK) or error after a [key] check; the key is saved only on OK. */
-internal fun keyResultText(r: KeyResult, key: ArtKeyFor): String = when (r) {
-    KeyResult.OK -> "${key.label} key saved"
-    KeyResult.BAD_KEY -> "${key.label} rejected this key"
+/** The notice (OK) or error after a SteamGridDB key check; the key is saved only on OK. */
+internal fun keyResultText(r: KeyResult): String = when (r) {
+    KeyResult.OK -> "SteamGridDB key saved"
+    KeyResult.BAD_KEY -> "SteamGridDB rejected this key"
     KeyResult.OFFLINE -> "No connection · key not saved"
-    KeyResult.UNAVAILABLE -> "${key.label} is unavailable right now · key not saved"
+    KeyResult.UNAVAILABLE -> "SteamGridDB is unavailable right now · key not saved"
 }
 
 /** The notice after Reset artwork, noting when it paused a running fetch of the same games ([ResetResult.pausedJob]). */

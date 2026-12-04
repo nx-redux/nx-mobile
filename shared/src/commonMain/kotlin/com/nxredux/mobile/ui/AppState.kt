@@ -1733,7 +1733,7 @@ class AppState(
 
     /** The first of the page's two buttons side by side ([setupButtons]), its row index; null when the page has no pair. */
     private fun setupButtonPair(): Int? = when (val s = _screen.value) {
-        is Screen.Onboarding -> s.touchRows?.takeIf { !s.prompt && !s.artSignIn && s.artKey == null && setupButtons(it, button = true) == 2 }?.let { it.size - 2 }
+        is Screen.Onboarding -> s.touchRows?.takeIf { !s.prompt && !s.artSignIn && !s.artKey && setupButtons(it, button = true) == 2 }?.let { it.size - 2 }
         Screen.AddFirstExtra, is Screen.AndroidGamesStep -> 0
         is Screen.StorageUpgrade -> 0.takeIf { storageUpgradeRows(s).size == 2 }
         is Screen.CopySaves -> 0.takeIf { !s.busy && copySavesRows(s).size == 2 }
@@ -4397,12 +4397,12 @@ class AppState(
             is Screen.Onboarding -> when {
                 s.prompt -> signIn("setup-ra", s.draftUser, s.draftPassword, ::onboardingDraftUser, ::onboardingDraftPassword)
                 s.artSignIn -> signIn("setup-art", s.draftUser, s.draftPassword, ::onboardingDraftUser, ::onboardingDraftPassword)
-                s.artKey != null -> one("setup-key-${s.artKey}", "Key", s.draftKey, ::onboardingDraftKey)
+                s.artKey -> one("setup-key", "Key", s.draftKey, ::onboardingDraftKey)
                 else -> null
             }
             is Screen.ArtworkSettings -> when {
                 s.signingIn -> signIn("art", s.draftUser, s.draftPassword, ::artworkDraftUser, ::artworkDraftPassword)
-                s.editingKey -> one("art-key-${s.keyFor}", "Key", s.draftKey, ::artworkDraftKey)
+                s.editingKey -> one("art-key", "Key", s.draftKey, ::artworkDraftKey)
                 else -> null
             }
             is Screen.FilePicker -> s.prompt?.let { one("folder", "Folder name", it, ::filePickerDraft) }

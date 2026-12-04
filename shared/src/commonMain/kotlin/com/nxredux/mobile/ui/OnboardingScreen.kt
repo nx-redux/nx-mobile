@@ -100,8 +100,8 @@ fun OnboardingScreen(
         screen.draftUser, screen.draftPassword, onDraftUser, onDraftPassword,
         onConfirm = { onHint(NxButton.A) }, onCancel = { onHint(NxButton.B) }, caption = "Sign in to ScreenScraper",
     )
-    screen.artKey?.let { key ->
-        NxTextPrompt("${key.label} API key", screen.draftKey, onDraftKey, onConfirm = { onHint(NxButton.A) }, onCancel = { onHint(NxButton.B) })
+    if (screen.artKey) {
+        NxTextPrompt("SteamGridDB API key", screen.draftKey, onDraftKey, onConfirm = { onHint(NxButton.A) }, onCancel = { onHint(NxButton.B) })
     }
     if (screen.prompt) NxSignInPrompt(
         screen.draftUser, screen.draftPassword, onDraftUser, onDraftPassword,

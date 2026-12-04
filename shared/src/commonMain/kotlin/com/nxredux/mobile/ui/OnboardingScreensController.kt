@@ -217,25 +217,25 @@ internal class OnboardingScreensController(
     private fun submitOnboardingArt(s: Screen.Onboarding) {
         val art = host.artwork() ?: return
         val key = s.artKey
-        val row = s.rows.indexOfFirst { it.label == if (key == null) ART_SCREENSCRAPER else ART_SGDB_KEY }
-        if (key == null && (s.draftUser.isBlank() || s.draftPassword.isBlank())) { error.value = "Enter a username and password"; return }
-        if (key != null && s.draftKey.isBlank()) { error.value = "Enter a ${key.label} API key"; return }
-        screen.value = s.copy(artSignIn = false, artKey = null, draftPassword = "", draftKey = "")
-        loader.start(message = if (key == null) "Signing in…" else "Checking key…", cancellable = false) {
+        val row = s.rows.indexOfFirst { it.label == if (key) ART_SGDB_KEY else ART_SCREENSCRAPER }
+        if (!key && (s.draftUser.isBlank() || s.draftPassword.isBlank())) { error.value = "Enter a username and password"; return }
+        if (key && s.draftKey.isBlank()) { error.value = "Enter a SteamGridDB API key"; return }
+        screen.value = s.copy(artSignIn = false, artKey = false, draftPassword = "", draftKey = "")
+        loader.start(message = if (key) "Checking key…" else "Signing in…", cancellable = false) {
             guardArtwork(error) {
-                if (key == null) {
+                if (!key) {
                     val r = art.signIn(s.draftUser.trim(), s.draftPassword)
                     if (r == SignInResult.OK) host.showNotice(signInText(r)) else error.value = signInText(r)
                 } else {
-                    val r = art.setKey(key, s.draftKey.trim())
-                    if (r == KeyResult.OK) host.showNotice(keyResultText(r, key)) else error.value = keyResultText(r, key)
+                    val r = art.setKey(s.draftKey.trim())
+                    if (r == KeyResult.OK) host.showNotice(keyResultText(r)) else error.value = keyResultText(r)
                 }
             }
             if ((screen.value as? Screen.Onboarding)?.step == OnboardingStep.ARTWORK) showOnboarding(row.coerceAtLeast(0))
         }
     }
 
-    fun onboardingDraftKey(text: String) { (screen.value as? Screen.Onboarding)?.takeIf { it.artKey != null }?.let { screen.value = it.copy(draftKey = text) } }
+    fun onboardingDraftKey(text: String) { (screen.value as? Screen.Onboarding)?.takeIf { it.artKey }?.let { screen.value = it.copy(draftKey = text) } }
 
     /**
      * [rows] of a step as Settings' touch rows: a value row as its Settings row (name, one-line description, control; no
@@ -483,7 +483,7 @@ internal class OnboardingScreensController(
             OnboardingStep.GAME_LISTS -> if (index < s.rows.lastIndex) stepOnboardingLayoutRow(index, 1) else onboardingNext()
             OnboardingStep.ARTWORK -> when (s.rows.getOrNull(index)?.label) {
                 ART_SCREENSCRAPER -> screen.value = s.copy(artSignIn = true, draftUser = deps.settings.ssUsername, draftPassword = "")
-                ART_SGDB_KEY -> screen.value = s.copy(artKey = ArtKeyFor.SGDB, draftKey = "")
+                ART_SGDB_KEY -> screen.value = s.copy(artKey = true, draftKey = "")
                 ART_FETCH_NOW -> { host.artwork()?.fetchInBackground(); onboardingNext() }
                 else -> onboardingNext()   // Skip
             }
@@ -730,10 +730,10 @@ internal class OnboardingScreensController(
 
     /** A pad press on an onboarding step: UP / DOWN move (wrapping), A chooses, B goes back. */
     fun onOnboardingButton(s: Screen.Onboarding, button: NxButton) {
-        if (s.artSignIn || s.artKey != null) {   // the artwork step's prompt: A checks it, B closes it
+        if (s.artSignIn || s.artKey) {   // the artwork step's prompt: A checks it, B closes it
             when (button) {
                 NxButton.A -> submitOnboardingArt(s)
-                NxButton.B -> screen.value = s.copy(artSignIn = false, artKey = null, draftPassword = "", draftKey = "")
+                NxButton.B -> screen.value = s.copy(artSignIn = false, artKey = false, draftPassword = "", draftKey = "")
                 else -> Unit
             }
             return

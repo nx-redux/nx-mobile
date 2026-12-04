@@ -22,6 +22,10 @@ class AndroidAppSettings(context: Context) : AppSettings {
     private val app = context.applicationContext
     private val prefs = Prefs.open(context, PREFS_NAME)
 
+    init {
+        prefs.edit { remove("tgdb_api_key") }   // the TheGamesDB key of an earlier version, no longer used
+    }
+
     private fun bool(key: String, default: Boolean): ReadWriteProperty<Any?, Boolean> = object : ReadWriteProperty<Any?, Boolean> {
         override fun getValue(thisRef: Any?, property: KProperty<*>): Boolean = prefs.getBoolean(key, default)
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: Boolean) = prefs.edit { putBoolean(key, value) }

@@ -31,17 +31,30 @@ class ArtOptionStoreTest {
     }
 
     @Test fun an_option_from_a_dropped_source_is_not_returned() = runTest {
-        val s = ArtOptionStore(host())
-        s.record("g", listOf(ArtOption(ArtSlot.BOX_2D, "https://t/a.png", "thegamesdb"), ArtOption(ArtSlot.BOX_2D, "https://s/b.png", SourceId.SS)), wide = true)
-        assertEquals(listOf(SourceId.SS), s.get("g")!!.options.map { it.source })
+        val h = host()
+        ArtOptionStore(h).record("g", listOf(ArtOption(ArtSlot.BOX_2D, "https://t/a.png", "thegamesdb"), ArtOption(ArtSlot.BOX_2D, "https://s/b.png", SourceId.SS)), wide = true)
+        assertEquals(listOf(SourceId.SS), ArtOptionStore(h).get("g")!!.options.map { it.source })
     }
 
     @Test fun a_pick_on_a_dropped_source_is_not_returned() = runTest {
-        val s = ArtOptionStore(host())
+        val h = host()
+        val s = ArtOptionStore(h)
         val old = ArtOption(ArtSlot.BOX_2D, "https://t/a.png", "thegamesdb")
         s.record("g", listOf(old), wide = false)
         s.setPick("g", ArtSlot.BOX_2D, old.key)
-        assertTrue(s.get("g")!!.picks.isEmpty())
+        assertTrue(ArtOptionStore(h).get("g")!!.picks.isEmpty())
+    }
+
+    @Test fun a_dropped_source_pick_does_not_count_as_picked() = runTest {
+        val h = host()
+        val s = ArtOptionStore(h)
+        val old = ArtOption(ArtSlot.BOX_2D, "https://t/a.png", "thegamesdb")
+        s.record("g", listOf(old), wide = false)
+        s.setPick("g", ArtSlot.BOX_2D, old.key)
+        val fresh = ArtOptionStore(h)   // read back from the saved file
+        assertEquals(emptySet<ArtSlot>(), fresh.pickedSlots("g"))
+        assertFalse(fresh.picked("g", ArtSlot.BOX_2D))
+        assertTrue(fresh.picks().isEmpty())
     }
 
     @Test fun a_grid_and_hero_with_one_asset_id_are_both_kept() = runTest {

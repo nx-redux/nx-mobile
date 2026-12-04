@@ -47,7 +47,7 @@ sealed interface Screen {
         val shot: LayoutShot? = null,   // a layout page's picture of the layout in use
         val touchRows: List<NxSettingRow>? = null,   // its rows as Settings' touch rows, drawn as the Settings rows block (null: WELCOME)
         // The artwork step's prompts over it: ScreenScraper's sign-in (its drafts [draftUser] / [draftPassword]) or a source's key.
-        val artSignIn: Boolean = false, val artKey: ArtKeyFor? = null, val draftKey: String = "",
+        val artSignIn: Boolean = false, val artKey: Boolean = false, val draftKey: String = "",
     ) : Screen
     /** First setup only: offer an existing ROMs folder as an extra source. */
     data object AddFirstExtra : Screen
@@ -221,13 +221,13 @@ sealed interface Screen {
     ) : Screen
     /**
      * Artwork -> Settings: Replace existing art, the art sources' accounts and Reset artwork; [signingIn]: the ScreenScraper
-     * sign-in modal is open with [draftUser] / [draftPassword] as typed; [editingKey]: the [keyFor] key prompt
-     * (SteamGridDB) is open with [draftKey]; [confirmLogout]: the "Log out of ScreenScraper?" dialog is open;
+     * sign-in modal is open with [draftUser] / [draftPassword] as typed; [editingKey]: the SteamGridDB key prompt
+     * is open with [draftKey]; [confirmLogout]: the "Log out of ScreenScraper?" dialog is open;
      * [confirmClearCache]: the "Clear unused images" dialog is open.
      */
     data class ArtworkSettings(
         val rows: List<ArtworkSettingRow>, val signingIn: Boolean = false, val draftUser: String = "", val draftPassword: String = "",
-        val editingKey: Boolean = false, val draftKey: String = "", val keyFor: ArtKeyFor = ArtKeyFor.SGDB,
+        val editingKey: Boolean = false, val draftKey: String = "",
         val confirmLogout: Boolean = false, val confirmClearCache: Boolean = false,
     ) : Screen {
         /** A prompt or dialog is open over the rows: it takes every input. */
@@ -235,7 +235,7 @@ sealed interface Screen {
 
         /** The typed password and key never reach a log or an assertion message. */
         override fun toString(): String =
-            "ArtworkSettings(rows=$rows, signingIn=$signingIn, draftUser=$draftUser, draftPassword=***, editingKey=$editingKey, draftKey=***, keyFor=$keyFor, confirmLogout=$confirmLogout, confirmClearCache=$confirmClearCache)"
+            "ArtworkSettings(rows=$rows, signingIn=$signingIn, draftUser=$draftUser, draftPassword=***, editingKey=$editingKey, draftKey=***, confirmLogout=$confirmLogout, confirmClearCache=$confirmClearCache)"
     }
     /** Settings -> Reset artwork: All or a console; [confirm]: the delete dialog for that scope. */
     data class ArtworkReset(val scopes: List<ResetScope>, val confirm: ResetScope? = null) : Screen
@@ -272,7 +272,7 @@ internal fun isKidsScreen(s: Screen): Boolean = s == Screen.KidsHome || s == Scr
 /** Whether [s] has a text field up ([AppState.textEntryOpen]). */
 internal fun textEntryOpen(s: Screen): Boolean = when (s) {
     is Screen.RaSettings -> s.signingIn
-    is Screen.Onboarding -> s.prompt || s.artSignIn || s.artKey != null   // setup's sign-in and art prompts
+    is Screen.Onboarding -> s.prompt || s.artSignIn || s.artKey   // setup's sign-in and art prompts
     is Screen.ArtworkSettings -> s.signingIn || s.editingKey
     is Screen.FilePicker -> s.prompt != null
     is Screen.Settings -> s.nameDraft != null

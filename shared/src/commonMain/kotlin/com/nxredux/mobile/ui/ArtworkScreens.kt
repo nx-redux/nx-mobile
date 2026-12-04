@@ -125,7 +125,7 @@ internal fun ArtworkDialogs(screen: Screen, state: AppState, onHint: (NxButton) 
             }
             if (screen.editingKey) {
                 NxTextPrompt(
-                    "${screen.keyFor.label} API key", screen.draftKey, state::artworkDraftKey,
+                    "SteamGridDB API key", screen.draftKey, state::artworkDraftKey,
                     onConfirm = { onHint(NxButton.A) }, onCancel = { onHint(NxButton.B) },
                 )
             }
