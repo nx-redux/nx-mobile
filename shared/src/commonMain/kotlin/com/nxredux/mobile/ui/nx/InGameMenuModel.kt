@@ -1632,8 +1632,9 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         return CoreOptionFilter.cycle(CoreOption(key, current, values = values), delta)?.let { setFrontendValue(key, it) }
     }
 
-    /** A shader key's value: stored, else (an unstored parameter) its default, which it cycles from too. */
+    /** A shader key's value: stored, else (an unstored Shader Input or parameter) its default, which it cycles from too. */
     private fun shaderValue(key: String): String? = shaders[key]
+        ?: ShaderOptions.INPUT_AUTO.takeIf { key == ShaderOptions.INPUT }
         ?: params.firstOrNull { ShaderOptions.paramKey(it.id) == key }?.let { ShaderOptions.format2(it.default) }
 
     /** Sets a frontend or shader setting to [value] now; null when it already is. */
@@ -1934,6 +1935,14 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             add(presetRow())
             // Parameters belong to a shader: with the preset None there is nothing to tune or reset.
             if ((shaders[ShaderOptions.PRESET] ?: ShaderOptions.NONE) != ShaderOptions.NONE) {
+                // Only where the picture can be bigger than the console's own: elsewhere both choices feed the same picture.
+                if (Res3dConsole.forTag(frontendTag) != null) {
+                    val input = shaders[ShaderOptions.INPUT] ?: ShaderOptions.INPUT_AUTO
+                    add(MenuRow.Option(
+                        ShaderOptions.INPUT_LABEL, ShaderOptions.INPUT, input,
+                        choices = ShaderOptions.INPUT_VALUES, index = ShaderOptions.INPUT_VALUES.indexOf(input), detail = ShaderOptions.INPUT_INFO,
+                    ))
+                }
                 add(MenuRow.Submenu(ShaderOptions.PARAMS_LABEL, PageKind.ShaderParams))
                 add(MenuRow.Action(ShaderOptions.RESET_LABEL, MenuAction.RESET_SHADER_PARAMS))
             }

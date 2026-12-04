@@ -678,8 +678,11 @@ class InGameMenuModelTest {
     private val mask = com.nxredux.mobile.shaders.ShaderParam("MASK", "Mask", 1f, 0f, 2f, 1f)
     private val presets = listOf("crt/crt-pie.glslp", "nx/line.glslp")
 
-    private fun shadersModel(values: Map<String, String> = mapOf("nx_shader" to "crt/crt-pie.glslp"), params: List<com.nxredux.mobile.shaders.ShaderParam> = listOf(scan, mask)): InGameMenuModel {
-        val m = plain(InGameMenuModel("Game", 9))
+    private fun shadersModel(
+        values: Map<String, String> = mapOf("nx_shader" to "crt/crt-pie.glslp"), params: List<com.nxredux.mobile.shaders.ShaderParam> = listOf(scan, mask),
+        tag: String = plainTag,
+    ): InGameMenuModel {
+        val m = InGameMenuModel("Game", 9).apply { setFrontend(FrontendOptions.defaults(tag), emptyList(), plainLocked, tag) }
         m.setShaders(values, presets, params)
         repeat(4) { m.press(NxButton.DOWN) }   // Options
         m.press(NxButton.A)
@@ -757,6 +760,28 @@ class InGameMenuModelTest {
         assertEquals(PageKind.ShaderParams, m.state.page.kind)
         assertEquals(0, m.state.page.rows.size)
         assertEquals("No settings for this shader.", m.state.page.footer)
+    }
+
+    @Test fun shader_input_row_follows_the_preset_on_upscaling_consoles() {
+        val m = shadersModel(tag = "NDS")
+        val rows = m.state.page.rows
+        assertEquals(listOf("Shader", "Shader Input", "Shader Parameters", "Reset Parameters"), rows.map { it.label })
+        assertEquals("Auto", (rows[1] as MenuRow.Option).valueLabel)
+        m.setShaders(mapOf("nx_shader" to "None"), presets, emptyList())
+        assertEquals(listOf("Shader"), m.state.page.rows.map { it.label })
+    }
+
+    @Test fun no_shader_input_row_where_the_picture_is_native_anyway() {
+        assertEquals(listOf("Shader", "Shader Parameters", "Reset Parameters"), shadersModel(tag = "GBA").state.page.rows.map { it.label })
+    }
+
+    @Test fun shader_input_cycles_auto_native_full() {
+        val m = shadersModel(tag = "PSP")
+        m.press(NxButton.DOWN)
+        assertNull(m.press(NxButton.A))   // A starts changing it, as on any settings row
+        assertEquals(MenuEffect.SetShader("nx_shader_input", "Native"), m.press(NxButton.RIGHT))
+        assertEquals(MenuEffect.SetShader("nx_shader_input", "Full"), m.press(NxButton.RIGHT))
+        assertEquals(MenuEffect.SetShader("nx_shader_input", "Auto"), m.press(NxButton.RIGHT))
     }
 
     @Test fun set_shaders_rebuilds_the_open_params_page() {
