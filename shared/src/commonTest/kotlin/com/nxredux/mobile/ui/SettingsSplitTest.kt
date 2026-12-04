@@ -118,7 +118,7 @@ class SettingsSplitTest {
     }
 
     @Test fun optimizeImagesOpensWithRightAndLeftGoesBackUnlessItAsksOrRuns() {
-        val page = Screen.Artwork(emptyList(), listOf(ArtworkRow(ArtworkAction.FETCH_MISSING, "Fetch missing art"), ArtworkRow(ArtworkAction.OPTIMIZE, "Optimize images")))
+        val page = Screen.Artwork(emptyList(), listOf(ArtworkRow(ArtworkAction.FETCH_MISSING, "Fetch missing details"), ArtworkRow(ArtworkAction.OPTIMIZE, "Optimize images")))
         assertEquals(NxButton.A, artworkTwoPaneButton(page, NxButton.RIGHT, 1))
         assertEquals(NxButton.RIGHT, artworkTwoPaneButton(page, NxButton.RIGHT, 0))
         val optimize = Screen.ArtworkOptimize()

@@ -61,10 +61,10 @@ internal class ArtworkScreenController(
     fun open() {
         showPage(null)
         loadOptimizePlan()
-        // The SteamGridDB kinds games were found to have none of are in their info files: read before the counts need
-        // them (Fetch missing's "every game has art", Fetch by console).
+        // Whether games have their info, and the SteamGridDB kinds they were found to have none of, are in their info
+        // files: read before the counts need them (Fetch missing details' notice, Fetch by console).
         if (controller.available) scope.launch {
-            tryQuietly { controller.loadSgdbMemory(host.games()) }
+            tryQuietly { controller.loadDetailsMemory(host.games()) }
             (screen.value as? Screen.ArtworkConsoles)?.let { consolesInputs = emptyList(); refreshConsoles(it) }
         }
         if (!restored && controller.available) {
@@ -229,7 +229,7 @@ internal class ArtworkScreenController(
 
     private fun fetchMissing() {
         val replace = settings.artReplaceExisting
-        if (!replace && controller.missingCount(host.games()) == 0) { host.showNotice("Every game has art"); return }
+        if (!replace && controller.missingCount(host.games()) == 0) { host.showNotice("Every game has its details"); return }
         startFetch { if (replace) controller.fetchAll(true) else controller.fetchMissing() }
     }
 
@@ -266,12 +266,17 @@ internal class ArtworkScreenController(
         }
     }
 
-    /** The library behind Fetch by console's counts ([ArtworkScreenHost.gamesInputs]); counted again only when it changed. */
+    /**
+     * The library behind Fetch by console's counts ([ArtworkScreenHost.gamesInputs]) and what the info files told of
+     * them ([ArtworkController.detailsChanges]): counted again only when either changed.
+     */
     private var consolesInputs: List<Any?> = emptyList()
+    private var consolesChanges = 0
 
     private fun openConsoles() {
         val rows = consoleRows()
         consolesInputs = host.gamesInputs()
+        consolesChanges = controller.detailsChanges
         screen.value = Screen.ArtworkConsoles(rows)
         selection.value = ListSelection(0, rows.size)
     }
@@ -279,8 +284,10 @@ internal class ArtworkScreenController(
     /** Fetch by console's missing counts follow a running fetch, the highlight kept on the same console. */
     private fun refreshConsoles(s: Screen.ArtworkConsoles) {
         val inputs = host.gamesInputs()
-        if (inputs.size == consolesInputs.size && inputs.indices.all { inputs[it] === consolesInputs[it] }) return
+        val changes = controller.detailsChanges
+        if (changes == consolesChanges && inputs.size == consolesInputs.size && inputs.indices.all { inputs[it] === consolesInputs[it] }) return
         consolesInputs = inputs
+        consolesChanges = changes
         val on = s.rows.getOrNull(selection.value.index)?.name
         val rows = consoleRows()
         screen.value = Screen.ArtworkConsoles(rows)
@@ -295,7 +302,7 @@ internal class ArtworkScreenController(
             NxButton.A -> {
                 val c = s.rows.getOrNull(selection.value.index) ?: return
                 val replace = settings.artReplaceExisting
-                if (!replace && c.missing == 0) { host.showNotice("Every ${c.name} game has art"); return }
+                if (!replace && c.missing == 0) { host.showNotice("Every ${c.name} game has its details"); return }
                 startFetch { controller.fetchConsole(c.tags, replace) }
             }
             NxButton.B -> showPage(ArtworkAction.FETCH_BY_CONSOLE)
@@ -445,7 +452,7 @@ internal class ArtworkScreenController(
 
     /**
      * A tap on the stage's word [index]. On the root it selects and opens the word (as A). On a page that word's page
-     * opens in its place, as B then A would (Fetch missing art starting its job); from Reset, Settings' word goes back
+     * opens in its place, as B then A would (Fetch missing details starting its job); from Reset, Settings' word goes back
      * to the Settings rows on Reset. The word is found by what it does as drawn, so a word gone since (Resume) does
      * nothing. The open page's own word, an open dialog or prompt, or a loading screen do nothing.
      */
@@ -476,7 +483,7 @@ internal class ArtworkScreenController(
 
     /**
      * The page the root previews in the right frame while [action] is highlighted: Fetch by console's consoles,
-     * Optimize images (as last counted), Progress, the Settings rows. Fetch missing art and Resume have no page: null (an empty frame).
+     * Optimize images (as last counted), Progress, the Settings rows. Fetch missing details and Resume have no page: null (an empty frame).
      */
     fun preview(action: ArtworkAction): Screen? = when (action) {
         ArtworkAction.FETCH_BY_CONSOLE -> Screen.ArtworkConsoles(consoleRows())

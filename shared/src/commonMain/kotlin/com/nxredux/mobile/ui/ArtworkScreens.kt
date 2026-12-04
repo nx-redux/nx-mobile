@@ -268,7 +268,7 @@ internal fun ArtworkDialogs(screen: Screen, state: AppState, onHint: (NxButton) 
         }
         is Screen.ArtworkProgress -> if (screen.confirmCancel) {
             NxDialog(
-                "Cancel art fetch?", "Games already fetched keep their art.",
+                "Cancel fetch?", "Games already fetched keep their details.",
                 onConfirm = { onHint(NxButton.A) }, confirmLabel = "Stop", onCancel = { onHint(NxButton.B) },
             )
         }
@@ -279,7 +279,7 @@ internal fun ArtworkDialogs(screen: Screen, state: AppState, onHint: (NxButton) 
 /**
  * Artwork on Settings' wide stage ([artworkSplitView], [SettingsStage]): its words and status lines on the left (the
  * page as it stands, [AppState.artworkStagePage]). On the Artwork page the words have the focus and the right frame
- * previews the highlighted word's page ([AppState.artworkPreview]; empty for Fetch missing art and Resume), undimmed and
+ * previews the highlighted word's page ([AppState.artworkPreview]; empty for Fetch missing details and Resume), undimmed and
  * without hints, a tap opening it on that row ([AppState.artworkPreviewTap]). On a page the right frame is that page
  * and its word drops to the open grey with a "›" ([AppState.artworkWord]; Reset artwork's is Settings); a tap on a
  * word opens it in place ([AppState.artworkWordTap]). The dialogs cover the whole stage.
@@ -364,7 +364,7 @@ private val ART_ON_OFF = listOf("Off", "On")
 internal fun artworkSettingInfo(row: ArtworkSettingRow): SettingText = when (row.kind) {
     ArtworkSettingKind.REPLACE -> quiet(
         "Fetch art again for games that already have it",
-        "Fetch art again for games that already have it. Fetch missing art then reads Fetch all art.",
+        "Fetch art again for games that already have it. Fetch missing details then reads Fetch all details.",
     )
     ArtworkSettingKind.BOX2D -> quiet("Also fetch the flat 2D cover, beside the 3D box")
     ArtworkSettingKind.WHEEL -> quiet("Also fetch the game's logo")

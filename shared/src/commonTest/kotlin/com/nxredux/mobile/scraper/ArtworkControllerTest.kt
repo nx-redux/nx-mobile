@@ -56,6 +56,12 @@ class ArtworkControllerTest {
             creds, runner, scope, clock = jobClock, optionCache = cache,
         )
 
+        /**
+         * [games]' info remembered as ScreenScraper's misses: a game with its art is then missing no details, as before
+         * Fetch missing details looked up info.
+         */
+        suspend fun infoKnown(vararg games: LibraryGameRef) { for (g in games) controller.info!!.markMiss(g.gamePath) }
+
         /** Every game is found with a screenshot and a 2D box, and every picture downloads. */
         fun answerAll() {
             http.on("romnom=", Scrape.BOTH)
@@ -82,7 +88,7 @@ class ArtworkControllerTest {
         assertEquals(0, rig.http.count("romnom=Tetris.gb"))
         assertEquals(JobPhase.DONE, ScrapeJobCodec.decode(rig.host.files.getValue(ArtworkController.JOB_FILE))!!.first.phase)
         assertEquals(zelda.gamePath to ArtRefs(box2d = "Home/Roms/GB/.media/boxart2d/Zelda.png", screenshot = "Home/Roms/GB/.media/screenshot/Zelda.png"), rig.host.applied.single())
-        assertTrue(rig.runner.calls.any { it.first && it.second == "Fetching art 1/2" })
+        assertTrue(rig.runner.calls.any { it.first && it.second == "Fetching details 1/2" })
         assertEquals(false to null, rig.runner.calls.last())
         assertFalse(rig.controller.restorePending())   // a finished job is not offered again
     }
@@ -714,6 +720,7 @@ class ArtworkControllerTest {
 
     @Test fun missingCountAndAppendWhileRunning() = runTest {
         val rig = Rig(this, listOf(tetris, zelda.copy(have = Scrape.HAS_ART), Scrape.homeGame("Doom.sh", tag = "PORTS")))
+        rig.infoKnown(zelda)
         assertEquals(1, rig.controller.missingCount(rig.host.games))
         rig.answerAll()
         rig.http.latency = 100
@@ -728,6 +735,74 @@ class ArtworkControllerTest {
         assertEquals(1, rig.http.count("romnom=Tetris.gb"))
     }
 
+    @Test fun a_game_lacking_only_its_info_is_counted_and_fetched_with_one_info_lookup() = runTest {
+        delay(1_000)   // stored info is told by its fetch time: not the clock's zero
+        val lacking = zelda.copy(have = Scrape.HAS_ART)
+        val rig = Rig(this, listOf(lacking))
+        assertEquals(1, rig.controller.missingCount(rig.host.games))   // not read yet: counted, as SteamGridDB's memory
+        rig.controller.loadDetailsMemory(rig.host.games)
+        assertEquals(1, rig.controller.missingCount(rig.host.games))
+        rig.http.on("romnom=Zelda.gb", withInfo("ss" to "https://m/s.png", "box-2D" to "https://m/b.png"))
+        rig.http.on("https://m/", OK_PNG)
+        rig.controller.fetchMissing()
+        advanceUntilIdle()
+        val end = rig.controller.state.value
+        assertEquals(listOf(zelda.gamePath), end.items.map { it.gamePath })
+        assertEquals(ItemStatus.DONE to ScrapeEngine.INFO, end.items.single().let { it.status to it.reason })
+        assertEquals(1, rig.http.count("jeuInfos"))
+        assertEquals(0, rig.http.count("https://m/"))
+        assertTrue(rig.host.applied.isEmpty())
+        assertEquals("Blocks fall.", rig.controller.info!!.read(lacking)?.synopsis)
+        assertEquals(0, rig.controller.missingCount(rig.host.games))
+    }
+
+    @Test fun an_info_miss_or_stored_info_is_not_missing_details() = runTest {
+        delay(1_000)
+        val missed = zelda.copy(have = Scrape.HAS_ART)
+        val stored = tetris.copy(have = Scrape.HAS_ART)
+        val rig = Rig(this, listOf(missed, stored))
+        val info = rig.controller.info!!
+        info.markMiss(missed.gamePath)
+        assertTrue(info.writeFacts(stored, SsGameInfo("Blocks fall.", null, null, null, null), "42", 1L))
+        assertEquals(0, rig.controller.missingCount(rig.host.games))
+        info.forgetCached()   // its file not read yet: counted until it is
+        assertEquals(1, rig.controller.missingCount(rig.host.games))
+        rig.controller.loadDetailsMemory(rig.host.games)
+        assertEquals(0, rig.controller.missingCount(rig.host.games))
+        rig.controller.fetchMissing()
+        advanceUntilIdle()
+        assertTrue(rig.controller.state.value.items.isEmpty())
+        assertTrue(rig.http.calls.isEmpty(), "${rig.http.calls}")
+    }
+
+    @Test fun info_is_only_missing_where_screenscraper_could_look_it_up() = runTest {
+        val app = Scrape.androidGame("com.a/.Main", "A", hasShot = true)
+        val ported = Scrape.homeGame("Doom.sh", tag = "PORTS", have = Scrape.HAS_ART)
+        val rig = Rig(this, listOf(app, ported))
+        rig.art.files[app.fileName] = byteArrayOf(1)
+        rig.controller.loadDetailsMemory(rig.host.games)
+        assertEquals(0, rig.controller.missingCount(rig.host.games))
+        // SteamGridDB alone, with nothing of its own switched on: the game has its art and no source for its info.
+        val noSs = Rig(
+            this, listOf(zelda.copy(have = Scrape.HAS_ART)), creds = FakeCredentials(devId = "", devPassword = ""), more = listOf(sgFake()),
+            extras = { ArtExtras(square = false, landscape = false, portrait = false) },
+        )
+        assertTrue(noSs.controller.fetchable(zelda))
+        assertEquals(0, noSs.controller.missingCount(noSs.host.games))
+    }
+
+    @Test fun fetch_by_console_counts_and_queues_a_game_lacking_only_its_info() = runTest {
+        val lacking = sonic.copy(have = Scrape.HAS_ART)
+        val rig = Rig(this, listOf(lacking, zelda.copy(have = Scrape.HAS_ART)))
+        rig.controller.loadDetailsMemory(rig.host.games)
+        assertEquals(1, rig.controller.missingCount(listOf(lacking)))
+        rig.controller.fetchConsole(setOf("MD"))
+        advanceUntilIdle()
+        assertEquals(listOf(sonic.gamePath), rig.controller.state.value.items.map { it.gamePath })
+        assertEquals(ItemStatus.NOT_FOUND, rig.controller.state.value.items.single().status)
+        assertEquals(0, rig.controller.missingCount(listOf(lacking)))   // the miss is remembered
+    }
+
     private fun sgFake() = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
     private val allSgdb = ScrapeEngine.RIDE_ALONG.toSet()
 
@@ -736,6 +811,7 @@ class ArtworkControllerTest {
         val done = tetris.copy(have = Scrape.HAS_ART, art = ArtRefs(square = "s", landscape = "l", portrait = "p"))
         val lacking = zelda.copy(have = Scrape.HAS_ART)
         val rig = Rig(this, listOf(done, lacking), more = listOf(sg))
+        rig.infoKnown(done, lacking)
         // Its box and screenshot are on disk, as the index has them.
         rig.fs.putMedia("boxart2d", "Zelda.png", byteArrayOf(1)); rig.fs.putMedia("screenshot", "Zelda.png", byteArrayOf(2))
         assertEquals(1, rig.controller.missingCount(rig.host.games))
@@ -782,7 +858,7 @@ class ArtworkControllerTest {
         rig.art.files[app.fileName] = byteArrayOf(1)
         val info = rig.controller.info!!
         assertTrue(info.updateSgdbNone(app, add = allSgdb))
-        rig.controller.loadSgdbMemory(rig.host.games)
+        rig.controller.loadDetailsMemory(rig.host.games)
         assertEquals(0, rig.controller.missingCount(rig.host.games))
         rig.http.on("jeuInfos", found("ss" to "https://m/ss.png"))
         rig.controller.artOptions(app.gamePath, replaceExisting = false, searchAgain = true)
@@ -825,10 +901,12 @@ class ArtworkControllerTest {
     @Test fun a_steamgriddb_kind_switched_off_is_not_missing() = runTest {
         var extras = ArtExtras(square = false, landscape = false, portrait = false)
         val rig = Rig(this, listOf(zelda.copy(have = Scrape.HAS_ART)), more = listOf(sgFake()), extras = { extras })
+        rig.infoKnown(zelda)
         assertEquals(0, rig.controller.missingCount(rig.host.games))
         extras = ArtExtras(square = false, landscape = false, portrait = true)
         assertEquals(1, rig.controller.missingCount(rig.host.games))
         val noKey = Rig(this, listOf(zelda.copy(have = Scrape.HAS_ART)), more = listOf(sgFake().apply { on = false }))
+        noKey.infoKnown(zelda)
         assertEquals(0, noKey.controller.missingCount(noKey.host.games))
     }
 
@@ -836,9 +914,11 @@ class ArtworkControllerTest {
         val lacking = zelda.copy(have = Scrape.HAS_ART)
         val first = Rig(this, listOf(lacking), more = listOf(sgFake()))
         assertTrue(first.controller.info!!.updateSgdbNone(lacking, add = allSgdb))
+        // Its info is in the same file: the new processes below lack nothing once it is read.
+        assertTrue(first.controller.info!!.writeFacts(lacking, SsGameInfo("Blocks fall.", null, null, null, null), "42", 1L))
         val sg = sgFake()
         val rig = Rig(this, listOf(lacking), more = listOf(sg), fs = first.fs)   // a new process
-        rig.controller.loadSgdbMemory(rig.host.games)
+        rig.controller.loadDetailsMemory(rig.host.games)
         assertEquals(0, rig.controller.missingCount(rig.host.games))
         val again = Rig(this, listOf(lacking), more = listOf(sg), fs = first.fs)
         again.controller.fetchMissing()   // read before the queue is made, not counted
@@ -876,12 +956,13 @@ class ArtworkControllerTest {
 
     @Test fun appendAtRunEndChainsOntoOneJobThatPauses() = runTest {
         val rig = Rig(this, listOf(tetris, zelda.copy(have = Scrape.HAS_ART)))
+        rig.infoKnown(zelda)
         rig.answerAll()
         rig.http.latency = 100
         val fired = mutableSetOf<String>()
         rig.runner.hook = { p ->
-            if (p == "Fetching art 0/1" && fired.add(p)) rig.controller.fetchAll(replaceExisting = true)   // Zelda joins while Tetris runs
-            if (p == "Fetching art 1/2" && fired.add(p)) rig.controller.pause()                            // exactly as Tetris's run ends
+            if (p == "Fetching details 0/1" && fired.add(p)) rig.controller.fetchAll(replaceExisting = true)   // Zelda joins while Tetris runs
+            if (p == "Fetching details 1/2" && fired.add(p)) rig.controller.pause()                            // exactly as Tetris's run ends
         }
         rig.controller.fetchMissing()
         advanceUntilIdle()
@@ -930,9 +1011,10 @@ class ArtworkControllerTest {
             val games = (1..60).map { Scrape.homeGame("G$it.gb", have = Scrape.HAS_ART) }
             var now = 0L
             val rig = Rig(this, games, engineClock = { now += ScrapeEngine.EMIT_EVERY_MS; now })
+            rig.infoKnown(*games.toTypedArray())
             rig.host.yieldOnWrite = true
             rig.host.files[ArtworkController.JOB_FILE] = ScrapeJobCodec.encode(ScrapeState(JobPhase.PAUSED, games.map { Scrape.item(it) }), replace = false)
-            rig.runner.hook = { if (it == "Fetching art 5/60") if (phase == JobPhase.PAUSED) rig.controller.pause() else rig.controller.cancel() }
+            rig.runner.hook = { if (it == "Fetching details 5/60") if (phase == JobPhase.PAUSED) rig.controller.pause() else rig.controller.cancel() }
             assertTrue(rig.controller.restorePending())
             rig.controller.resume()
             advanceUntilIdle()
@@ -956,6 +1038,7 @@ class ArtworkControllerTest {
     @Test fun aHostFailurePausesWithTheGamesFinishedSinceTheLastEmission() = runTest {
         val skipped = listOf(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART), Scrape.homeGame("Zelda.gb", have = Scrape.HAS_ART))
         val rig = Rig(this, skipped + sonic)
+        rig.infoKnown(*skipped.toTypedArray())
         for (folder in listOf("boxart2d", "screenshot")) {
             rig.fs.writeBytes(rig.fs.ensurePath(Scrape.home, listOf("Roms", "MD", ".media", folder))!!, "Sonic.png", OK_PNG.body!!)
         }
@@ -1000,6 +1083,7 @@ class ArtworkControllerTest {
 
     @Test fun restoredJobSkipsArtThatAppearedMeanwhile() = runTest {
         val rig = Rig(this, listOf(tetris.copy(have = Scrape.HAS_ART)))
+        rig.infoKnown(tetris)
         rig.host.files[ArtworkController.JOB_FILE] = ScrapeJobCodec.encode(ScrapeState(JobPhase.PAUSED, listOf(Scrape.item(tetris))), replace = false)
         assertTrue(rig.controller.restorePending())
         rig.controller.resume()
@@ -1022,6 +1106,7 @@ class ArtworkControllerTest {
 
     @Test fun aFailedRunKeepsNoDuplicatesAndResumeScrapesEachGameOnce() = runTest {
         val rig = Rig(this, listOf(tetris, zelda.copy(have = Scrape.HAS_ART)))
+        rig.infoKnown(zelda)
         rig.answerAll()
         rig.http.latency = 100
         rig.host.failApply = { it == tetris.gamePath }
@@ -1081,6 +1166,7 @@ class ArtworkControllerTest {
     @Test fun fetchGameDuringAJobLeavesTheJobsSourcesAsTheyAre() = runTest {
         val other = FakeSource(SourceId.LIBRETRO)
         val rig = Rig(this, listOf(tetris, zelda.copy(have = Scrape.HAS_ART)), more = listOf(other))
+        rig.infoKnown(zelda)
         rig.answerAll()
         rig.http.latency = 100
         rig.controller.fetchMissing()   // Tetris only
@@ -1101,6 +1187,7 @@ class ArtworkControllerTest {
     @Test fun aSingleFetchDuringAStopStartsTheSourcesOnlyOnceTheStoppedRunEnded() = runTest {
         val other = FakeSource(SourceId.LIBRETRO)
         val rig = Rig(this, listOf(tetris, zelda.copy(have = Scrape.HAS_ART)), more = listOf(other))
+        rig.infoKnown(zelda)
         rig.answerAll()
         rig.http.latency = 100
         rig.controller.fetchMissing()   // Tetris only
@@ -1121,6 +1208,7 @@ class ArtworkControllerTest {
         val other = FakeSource(SourceId.LIBRETRO)
         val games = listOf(tetris.copy(have = Scrape.HAS_ART), zelda.copy(have = Scrape.HAS_ART))
         val rig = Rig(this, games, more = listOf(other), engineClock = { 0L })   // no time passes: the skips are never emitted
+        rig.infoKnown(*games.toTypedArray())
         rig.answerAll()
         rig.host.files[ArtworkController.JOB_FILE] = ScrapeJobCodec.encode(ScrapeState(JobPhase.PAUSED, games.map { Scrape.item(it) }), replace = false)
         assertTrue(rig.controller.restorePending())

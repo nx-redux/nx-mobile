@@ -150,4 +150,22 @@ class GameInfoStoreTest {
         assertTrue(rig.store.updateSgdbNone(tetris, remove = setOf(ArtSlot.SQUARE)))
         assertTrue(rig.written.isEmpty())
     }
+
+    @Test fun the_info_state_is_known_without_a_read_once_read_or_written() = runTest {
+        val rig = Rig()
+        assertNull(rig.store.knownFacts(tetris))   // not read yet
+        assertNull(rig.store.knownMiss(tetris.gamePath))
+        val v0 = rig.store.changes
+        assertNull(rig.store.read(tetris))
+        assertFalse(rig.store.isMiss(tetris.gamePath))
+        assertEquals(false, rig.store.knownFacts(tetris))
+        assertEquals(false, rig.store.knownMiss(tetris.gamePath))
+        rig.store.markMiss(tetris.gamePath)
+        assertEquals(true, rig.store.knownMiss(tetris.gamePath))
+        assertTrue(rig.store.writeFacts(tetris, SsGameInfo("Blocks fall.", null, null, null, null), "42", 1L))
+        assertEquals(true, rig.store.knownFacts(tetris))
+        assertTrue(rig.store.changes > v0)
+        rig.store.forgetCached()
+        assertNull(rig.store.knownFacts(tetris))
+    }
 }

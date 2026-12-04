@@ -140,7 +140,7 @@ fun gameTimeSplitView(window: DpSize, screen: Screen): Boolean = settingsSplit(w
 fun artworkSplitView(window: DpSize, screen: Screen): Boolean =
     settingsSplit(window) && (screen is Screen.Artwork || artworkSplitLevel(screen))
 
-/** The Artwork page's words whose page opens in the right frame: RIGHT goes into it, as A. Fetch missing art has none. */
+/** The Artwork page's words whose page opens in the right frame: RIGHT goes into it, as A. Fetch missing details has none. */
 private val ARTWORK_OPENS = setOf(ArtworkAction.FETCH_BY_CONSOLE, ArtworkAction.OPTIMIZE, ArtworkAction.PROGRESS, ArtworkAction.SETTINGS)
 
 /**

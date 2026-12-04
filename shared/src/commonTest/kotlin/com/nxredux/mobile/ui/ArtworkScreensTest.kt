@@ -272,17 +272,17 @@ class ArtworkScreensTest {
         r.http.latency = 5_000
         fun words() = assertIs<Screen.Artwork>(r.state.screen.value).rows.map { it.label }
         r.state.openArtwork()
-        assertEquals(listOf("Fetch missing art", "Fetch by console", "Optimize images", "Settings"), words())
+        assertEquals(listOf("Fetch missing details", "Fetch by console", "Optimize images", "Settings"), words())
         r.state.onButton(NxButton.B)
         r.settings.artReplaceExisting = true
         r.state.openArtwork()
-        assertEquals("Fetch all art", words().first())
+        assertEquals("Fetch all details", words().first())
         r.settings.artReplaceExisting = false
         r.state.onButton(NxButton.B); r.state.openArtwork()
 
         r.state.pick(ArtworkAction.FETCH_MISSING)
         r.state.onButton(NxButton.B)
-        assertEquals(listOf("Fetch missing art", "Fetch by console", "Optimize images", "Progress", "Settings"), words())
+        assertEquals(listOf("Fetch missing details", "Fetch by console", "Optimize images", "Progress", "Settings"), words())
 
         r.state.pick(ArtworkAction.PROGRESS)
         r.state.onButton(NxButton.Y); runCurrent()
@@ -290,7 +290,7 @@ class ArtworkScreensTest {
         assertEquals(JobPhase.PAUSED, job.phase)
         r.state.onButton(NxButton.B)
         // Paused: no row of its own; Progress resumes it (Y).
-        assertEquals(listOf("Fetch missing art", "Fetch by console", "Optimize images", "Progress", "Settings"), words())
+        assertEquals(listOf("Fetch missing details", "Fetch by console", "Optimize images", "Progress", "Settings"), words())
 
         r.state.pick(ArtworkAction.PROGRESS)
         r.state.onButton(NxButton.Y); runCurrent()
@@ -300,7 +300,7 @@ class ArtworkScreensTest {
         r.state.pick(ArtworkAction.PROGRESS)
         assertEquals(JobPhase.DONE, assertIs<Screen.ArtworkProgress>(r.state.screen.value).job.phase)
         r.state.onButton(NxButton.A); runCurrent()   // Done clears it
-        assertEquals(listOf("Fetch missing art", "Fetch by console", "Optimize images", "Settings"), words())
+        assertEquals(listOf("Fetch missing details", "Fetch by console", "Optimize images", "Settings"), words())
     }
 
     // The status lines at the top of the page are its details: no job line (Progress shows it), no counts, no source credit.
@@ -386,7 +386,7 @@ class ArtworkScreensTest {
         assertEquals(listOf("Delete", "Cancel"), RESET_CHOICES)
         assertEquals("Deleted 1 file", resetText(ResetResult(1)))
         assertEquals("Deleted 4 files", resetText(ResetResult(4)))
-        assertEquals("Pause or finish the art fetch first.", resetText(ResetResult(0, refused = true)))
+        assertEquals("Pause or finish the fetch first.", resetText(ResetResult(0, refused = true)))
     }
 
     /** A rig whose Tetris has a fetched screenshot and 2D box (2D box art on), on Reset artwork with its sizes loading. */
@@ -623,6 +623,27 @@ class ArtworkScreensTest {
         assertEquals(JobPhase.DONE, assertIs<Screen.ArtworkProgress>(r.state.screen.value).job.phase)
     }
 
+    @Test fun a_game_lacking_only_its_info_is_counted_fetched_by_console_and_then_has_its_details() = runTest {
+        val png = byteArrayOf(1)
+        val r = rig(info = true, media = mapOf("box2d/Tetris.png" to png, "screenshot/Tetris.png" to png, "box2d/Zelda.jpg" to png, "screenshot/Zelda.jpg" to png))
+        r.state.openArtwork()
+        advanceUntilIdle()
+        r.state.pick(ArtworkAction.FETCH_BY_CONSOLE)
+        val consoles = assertIs<Screen.ArtworkConsoles>(r.state.screen.value).rows
+        assertEquals(2, consoles.first { it.name == "Game Boy" }.missing)   // both have their art, neither its info
+        r.state.pickRow("Game Boy", consoles.map { it.name })
+        advanceUntilIdle()
+        val job = assertIs<Screen.ArtworkProgress>(r.state.screen.value).job
+        assertEquals(listOf(ItemStatus.NOT_FOUND, ItemStatus.NOT_FOUND), job.items.map { it.status })   // ScreenScraper doesn't know them
+        assertEquals(0, r.http.calls.count { !it.contains("jeuInfos") }, "${r.http.calls}")
+        r.state.onButton(NxButton.B)
+        r.state.pick(ArtworkAction.FETCH_BY_CONSOLE)
+        val after = assertIs<Screen.ArtworkConsoles>(r.state.screen.value).rows
+        assertEquals(0, after.first { it.name == "Game Boy" }.missing)   // their misses are remembered
+        r.state.pickRow("Game Boy", after.map { it.name })
+        assertTrue("Every Game Boy game has its details" in r.notices, "${r.notices}")
+    }
+
     @Test fun progress_pauses_resumes_cancels_after_asking_and_goes_back() = runTest {
         val r = rig()
         r.http.latency = 5_000
@@ -785,7 +806,7 @@ class ArtworkScreensTest {
         val page = assertIs<Screen.Artwork>(r.state.screen.value)
         assertTrue(page.tip)
         assertEquals(-1, page.tipFocus)                                                   // the page opens on its rows
-        assertEquals(listOf("Fetch missing art", "Fetch by console", "Optimize images", "Settings"), page.rows.map { it.label })
+        assertEquals(listOf("Fetch missing details", "Fetch by console", "Optimize images", "Settings"), page.rows.map { it.label })
         assertTrue(page.details.none { "SteamGridDB" in it })
         assertEquals(ArtworkAction.FETCH_MISSING, page.rows[r.state.selection.value.index].action)
         assertEquals(SETTINGS_ROOT_HINTS, artworkPageHints(page))
@@ -1065,7 +1086,7 @@ class ArtworkScreensTest {
         r.state.settingEvent(NxSettingEvent.Choose(1, 0)); assertFalse(r.settings.artReplaceExisting)   // already Off: stays
         r.state.onButton(NxButton.A)
         r.state.onButton(NxButton.B)
-        assertEquals("Fetch all art", assertIs<Screen.Artwork>(r.state.screen.value).rows.first { it.action == ArtworkAction.FETCH_MISSING }.label)
+        assertEquals("Fetch all details", assertIs<Screen.Artwork>(r.state.screen.value).rows.first { it.action == ArtworkAction.FETCH_MISSING }.label)
     }
 
     @Test fun generate_mix_users_keep_their_wheel_once() = runTest {
@@ -1333,7 +1354,7 @@ class ArtworkScreensTest {
         r.state.pick(ArtworkAction.SETTINGS)
         assertEquals(ArtworkAction.SETTINGS, r.state.artworkWord(r.state.screen.value))
         // The words beside Settings are the page as it stands (its rows), not a stale copy.
-        assertEquals(listOf("Fetch missing art", "Fetch by console", "Optimize images", "Settings"), r.state.artworkStagePage(r.state.screen.value).rows.map { it.label })
+        assertEquals(listOf("Fetch missing details", "Fetch by console", "Optimize images", "Settings"), r.state.artworkStagePage(r.state.screen.value).rows.map { it.label })
         r.state.openReset()
         assertEquals(ArtworkAction.SETTINGS, r.state.artworkWord(assertIs<Screen.ArtworkReset>(r.state.screen.value)))
         r.state.onButton(NxButton.B); r.state.onButton(NxButton.B)
@@ -1342,7 +1363,7 @@ class ArtworkScreensTest {
         assertTrue(r.state.artworkStagePage(r.state.screen.value).rows.any { it.action == ArtworkAction.PROGRESS })
     }
 
-    // On the root the right frame previews the highlighted word's page; Fetch missing art has none.
+    // On the root the right frame previews the highlighted word's page; Fetch missing details has none.
     @Test fun the_root_previews_the_highlighted_word() = runTest {
         val r = rig()
         r.http.latency = 5_000
@@ -1820,7 +1841,7 @@ class ArtworkScreensTest {
         val starting = assertIs<Screen.ArtworkProgress>(screen.value)
         assertTrue(starting.starting)
         assertTrue(starting.job.items.isEmpty())
-        assertEquals("Starting art fetch…", progressHeader(starting.job, starting.starting))
+        assertEquals("Starting fetch…", progressHeader(starting.job, starting.starting))
         assertEquals(ArtworkAction.PROGRESS, parentRow())
         advanceUntilIdle()
         val first = assertIs<Screen.ArtworkProgress>(screen.value)

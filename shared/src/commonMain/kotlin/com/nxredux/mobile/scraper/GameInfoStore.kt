@@ -79,21 +79,36 @@ class GameInfoStore(
      * cannot wait for a read ([knownSgdbNone]); replaced whole on each change, never changed in place.
      */
     @Volatile private var noneSeen: Map<String, Set<ArtSlot>> = emptyMap()
+    /** Each cached file's [StoredGameInfo.hasFacts] by key, as [noneSeen] ([knownFacts]). */
+    @Volatile private var factsSeen: Map<String, Boolean> = emptyMap()
+
+    /**
+     * Bumped by each change of what [knownFacts], [knownMiss] or [knownSgdbNone] answer: a missing count made from them
+     * is counted again only when it moved.
+     */
+    @Volatile var changes: Int = 0
+        private set
 
     /** Puts [info] in the cache under [key] (the caller holds [cacheLock]). */
     private fun cachePut(key: String, info: StoredGameInfo?) {
         cache[key] = info
         noneSeen = noneSeen + (key to info?.noneKinds.orEmpty())
+        factsSeen = factsSeen + (key to (info?.hasFacts == true))
+        changes++
     }
 
     /** Drops [key] from the cache (the caller holds [cacheLock]). */
     private fun cacheDrop(key: String) {
         cache.remove(key)
         if (key in noneSeen) noneSeen = noneSeen - key
+        if (key in factsSeen) factsSeen = factsSeen - key
+        changes++
     }
 
     private val missLock = Mutex()
     private var misses: LinkedHashSet<String>? = null
+    /** [misses] as a copy for a caller that cannot wait for a read ([knownMiss]); null until it is read. */
+    @Volatile private var missSeen: Set<String>? = null
     /** The miss list could not be read: never saved over, as it may still hold more than this run knows. */
     private var missesUnread = false
 
@@ -188,13 +203,19 @@ class GameInfoStore(
     }
 
     /** Drops every cached read (after a Reset deleted info files, or a Device Sync may have brought some). */
-    suspend fun forgetCached() = cacheLock.withLock { cache.clear(); noneSeen = emptyMap() }
+    suspend fun forgetCached() = cacheLock.withLock { cache.clear(); noneSeen = emptyMap(); factsSeen = emptyMap(); changes++ }
 
     /** The SteamGridDB kinds [ref]'s file remembers none of; none when it has no file or cannot be read. */
     suspend fun sgdbNone(ref: LibraryGameRef): Set<ArtSlot> = read(ref)?.noneKinds.orEmpty()
 
     /** [sgdbNone] as last read or written in this process, without a read; null when the file was not read yet. */
     fun knownSgdbNone(ref: LibraryGameRef): Set<ArtSlot>? = files.path(ref)?.let { noneSeen[it] }
+
+    /** [ref]'s file holds fetched facts ([StoredGameInfo.hasFacts]), as last read or written; null when not read yet. */
+    fun knownFacts(ref: LibraryGameRef): Boolean? = files.path(ref)?.let { factsSeen[it] }
+
+    /** [path] is a remembered miss, as the miss list was last read or changed; null when it was not read yet. */
+    fun knownMiss(path: String): Boolean? = missSeen?.contains(path)
 
     /**
      * Remembers [add] and forgets [remove] among [ref]'s [sgdbNone], keeping the rest of the file; nothing is written
@@ -210,20 +231,25 @@ class GameInfoStore(
         }
     }
 
+    /** Reads the miss list when it was not read yet ([knownMiss] answers after it). */
+    suspend fun readMisses() { withContext(work) { missLock.withLock { loadMisses() } } }
+
     suspend fun isMiss(path: String): Boolean = withContext(work) { missLock.withLock { loadMisses().contains(path) } }
 
     suspend fun markMiss(path: String) = withContext(work) {
-        missLock.withLock { val m = loadMisses(); if (m.add(path)) saveMisses(m) }
+        missLock.withLock { val m = loadMisses(); if (m.add(path)) { saveMisses(m); seeMisses(m) } }
     }
 
     suspend fun clearMiss(path: String) = withContext(work) {
-        missLock.withLock { val m = loadMisses(); if (m.remove(path)) saveMisses(m) }
+        missLock.withLock { val m = loadMisses(); if (m.remove(path)) { saveMisses(m); seeMisses(m) } }
     }
 
     private suspend fun loadMisses(): LinkedHashSet<String> = misses ?: run {
         val text = tryOr({ missesUnread = true; null }) { privateFiles.read(MISS_FILE) }
-        text.orEmpty().lineSequence().map { it.trim() }.filterTo(LinkedHashSet()) { it.isNotEmpty() }.also { misses = it }
+        text.orEmpty().lineSequence().map { it.trim() }.filterTo(LinkedHashSet()) { it.isNotEmpty() }.also { misses = it; seeMisses(it) }
     }
+
+    private fun seeMisses(m: Set<String>) { missSeen = m.toHashSet(); changes++ }
 
     // A failed save keeps the list in memory: this run still skips the miss, a restart may try the game again.
     private suspend fun saveMisses(m: Set<String>) {

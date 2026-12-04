@@ -85,7 +85,7 @@ internal val SGDB_KINDS = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTR
 
 /** Reset artwork's line: what it deletes, or while an art fetch runs why it can't. */
 internal const val RESET_LINE = "Deletes only art this app fetched. Art you added yourself is kept."
-internal const val RESET_RUNNING_LINE = "Pause or finish the art fetch first."
+internal const val RESET_RUNNING_LINE = "Pause or finish the fetch first."
 
 /** The confirm's buttons, Delete first ([Screen.ArtworkReset.choice]). */
 internal val RESET_CHOICES = listOf("Delete", "Cancel")
@@ -170,7 +170,7 @@ internal fun quotaText(q: SsQuota): String = "${groupThousands(q.today)} / ${gro
  */
 internal fun artworkRows(available: Boolean, state: ScrapeState, replace: Boolean, progress: Boolean = false): List<ArtworkRow> = buildList {
     if (!available) { add(ArtworkRow(ArtworkAction.SETTINGS, "Settings")); return@buildList }
-    add(ArtworkRow(ArtworkAction.FETCH_MISSING, if (replace) "Fetch all art" else "Fetch missing art"))
+    add(ArtworkRow(ArtworkAction.FETCH_MISSING, if (replace) "Fetch all details" else "Fetch missing details"))
     add(ArtworkRow(ArtworkAction.FETCH_BY_CONSOLE, "Fetch by console"))
     add(ArtworkRow(ArtworkAction.OPTIMIZE, OPTIMIZE_TITLE))
     if (state.phase != JobPhase.IDLE || progress) add(ArtworkRow(ArtworkAction.PROGRESS, "Progress"))
@@ -182,7 +182,7 @@ private const val SECONDS_PER_GAME = 1.5
 
 /** Progress's header: "d / t · ~M min left", or the phase when the job is not running; [starting]: its job is not there yet. */
 internal fun progressHeader(state: ScrapeState, starting: Boolean = false): String {
-    if (starting) return "Starting art fetch…"
+    if (starting) return "Starting fetch…"
     val count = "${state.done} / ${state.total}"
     return when (state.phase) {
         JobPhase.RUNNING -> {
@@ -193,7 +193,7 @@ internal fun progressHeader(state: ScrapeState, starting: Boolean = false): Stri
         JobPhase.PAUSED -> "$count · paused" + (state.pauseReason?.let { ": $it" } ?: "")
         JobPhase.DONE -> "$count · done"
         JobPhase.CANCELLED -> "$count · cancelled"
-        JobPhase.IDLE -> "No art fetch"
+        JobPhase.IDLE -> "No fetch"
     }
 }
 

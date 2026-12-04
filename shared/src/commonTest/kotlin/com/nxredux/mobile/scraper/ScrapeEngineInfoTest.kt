@@ -12,20 +12,26 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** An Artwork run's game info: only from the art lookup's own answer, never a lookup of its own. */
+/**
+ * An Artwork run's game info: from the art lookup's own answer; in a Fetch missing details run ([ScrapeEngine.run]'s
+ * details), a game with its art but no info gets one info-only lookup.
+ */
 class ScrapeEngineInfoTest {
-    private class Rig(scope: TestScope, withInfo: Boolean = true) {
+    private class Rig(scope: TestScope, withInfo: Boolean = true, more: List<ArtSource> = emptyList()) {
         val http = FakeHttp().apply { clock = { scope.testScheduler.currentTime } }
         val files = MemoryPrivateFiles()
         val engine = ssEngine(
             http, FakeFitter(), FakeHasher(), Scrape.homeTree(), Scrape.home, { ScraperAuth("DEV", "DEVPW") },
             { scope.testScheduler.currentTime }, { delay(it) }, onArt = { _, _ -> }, onWritten = {},
-            infoFiles = if (withInfo) files else null,
+            more = more, infoFiles = if (withInfo) files else null,
         )
         val store get() = engine.info!!
 
-        suspend fun run(vararg games: LibraryGameRef, retryMisses: Boolean = false) =
-            engine.run(ScrapeState(items = games.map { Scrape.item(it) }), { p -> games.firstOrNull { it.gamePath == p } }, retryMisses = retryMisses) {}
+        suspend fun run(vararg games: LibraryGameRef, retryMisses: Boolean = false, details: Boolean = false, replace: Boolean = false) =
+            engine.run(
+                ScrapeState(items = games.map { Scrape.item(it) }), { p -> games.firstOrNull { it.gamePath == p } },
+                replace = replace, retryMisses = retryMisses, details = details,
+            ) {}
     }
 
     private val tetris = Scrape.homeGame("Tetris.gb")
@@ -54,7 +60,7 @@ class ScrapeEngineInfoTest {
         assertEquals(calls[1], calls[0])
     }
 
-    @Test fun an_art_complete_game_is_not_asked_for_its_info() = runTest {
+    @Test fun outside_a_details_run_an_art_complete_game_is_not_asked_for_its_info() = runTest {
         for (retry in listOf(false, true)) {
             val rig = Rig(this)
             rig.http.on("romnom=Tetris.gb", withInfo("ss" to "https://m/s.png", "box-2D" to "https://m/b.png"))
@@ -109,5 +115,129 @@ class ScrapeEngineInfoTest {
             assertFalse(rig.store.isMiss(tetris.gamePath), "retry=$retry")
             assertEquals("Blocks fall.", rig.store.read(tetris)?.synopsis)
         }
+    }
+
+    @Test fun a_game_lacking_only_its_info_gets_one_info_lookup_without_downloads() = runTest {
+        delay(1_000)   // stored info is told by its fetch time ([StoredGameInfo.hasFacts]): not the clock's zero
+        val rig = Rig(this)
+        rig.http.on("romnom=Tetris.gb", withInfo("ss" to "https://m/s.png", "box-2D" to "https://m/b.png"))
+        rig.http.on("https://m/", OK_PNG)
+        val end = rig.run(tetrisHasArt, details = true)
+        assertEquals(ItemStatus.DONE to ScrapeEngine.INFO, end.items.single().let { it.status to it.reason })
+        assertEquals(JobPhase.DONE, end.phase)
+        assertEquals(1, rig.http.count("jeuInfos"))
+        assertEquals(0, rig.http.count("https://m/"))
+        assertEquals("Blocks fall.", rig.store.read(tetris)?.synopsis)
+        // Its info is there now: the next run asks nothing.
+        rig.http.calls.clear()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, rig.run(tetrisHasArt, details = true).items.single().let { it.status to it.reason })
+        assertTrue(rig.http.calls.isEmpty(), "${rig.http.calls}")
+    }
+
+    @Test fun an_info_miss_is_not_found_and_remembered_so_not_asked_again() = runTest {
+        val rig = Rig(this)
+        val end = rig.run(tetrisHasArt, details = true)   // try 1 and try 2 both 404
+        assertEquals(ItemStatus.NOT_FOUND, end.items.single().status)
+        assertTrue(rig.store.isMiss(tetris.gamePath))
+        rig.http.calls.clear()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, rig.run(tetrisHasArt, details = true).items.single().let { it.status to it.reason })
+        assertTrue(rig.http.calls.isEmpty(), "${rig.http.calls}")
+    }
+
+    @Test fun an_unreadable_info_answer_is_an_error_asked_again_next_time() = runTest {
+        val rig = Rig(this)
+        rig.http.on("romnom=Tetris.gb", Scrape.json(ScraperFixtures.GARBAGE))
+        val end = rig.run(tetrisHasArt, details = true)
+        assertEquals(ItemStatus.ERROR to ScrapeEngine.INFO_UNREAD, end.items.single().let { it.status to it.reason })
+        assertFalse(rig.store.isMiss(tetris.gamePath))
+        rig.http.calls.clear()
+        rig.http.set("romnom=Tetris.gb", withInfo())
+        assertEquals(ItemStatus.DONE, rig.run(tetrisHasArt, details = true).items.single().status)
+        assertEquals(1, rig.http.count("romnom=Tetris.gb"))
+    }
+
+    @Test fun screenscraper_stopping_on_an_info_lookup_leaves_the_game_waiting() = runTest {
+        val rig = Rig(this)
+        rig.http.on("romnom=Tetris.gb", HttpResult(430, null))
+        val end = rig.run(tetrisHasArt, details = true)
+        assertEquals(ItemStatus.WAITING, end.items.single().status)
+        assertEquals(JobPhase.PAUSED to ScrapeEngine.ALL_STOPPED, end.phase to end.pauseReason)
+        assertEquals(ScreenScraperSource.DAILY_LIMIT, end.notes[SourceId.SS])
+        assertFalse(rig.store.isMiss(tetris.gamePath))
+        // A later game lacking only its info waits too, without a request.
+        val zelda = Scrape.homeGame("Zelda.gb", have = Scrape.HAS_ART)
+        rig.http.calls.clear()
+        val chained = rig.engine.run(
+            end.copy(items = end.items + Scrape.item(zelda)), { p -> listOf(tetrisHasArt, zelda).firstOrNull { it.gamePath == p } },
+            startSources = false, details = true,
+        ) {}
+        assertEquals(listOf(ItemStatus.WAITING, ItemStatus.WAITING), chained.items.map { it.status })
+        assertTrue(rig.http.calls.isEmpty(), "${rig.http.calls}")
+    }
+
+    @Test fun no_connection_on_an_info_lookup_pauses_the_job() = runTest {
+        val rig = Rig(this)
+        rig.http.on("romnom=Tetris.gb", HttpResult(-1, null))
+        val end = rig.run(tetrisHasArt, details = true)
+        assertEquals(ItemStatus.WAITING, end.items.single().status)
+        assertEquals(JobPhase.PAUSED to ScrapeEngine.NO_CONNECTION, end.phase to end.pauseReason)
+    }
+
+    @Test fun stored_info_or_a_miss_means_no_info_lookup() = runTest {
+        val rig = Rig(this)
+        rig.store.markMiss(tetris.gamePath)
+        assertEquals(ItemStatus.SKIPPED, rig.run(tetrisHasArt, details = true).items.single().status)
+        rig.store.clearMiss(tetris.gamePath)
+        assertTrue(rig.store.writeFacts(tetris, SsGameInfo("x", null, null, null, null), "42", 1L))
+        assertEquals(ItemStatus.SKIPPED, rig.run(tetrisHasArt, details = true).items.single().status)
+        assertTrue(rig.http.calls.isEmpty(), "${rig.http.calls}")
+        // Without info files there is nowhere to keep it: never asked.
+        val none = Rig(this, withInfo = false)
+        assertEquals(ItemStatus.SKIPPED, none.run(tetrisHasArt, details = true).items.single().status)
+        assertTrue(none.http.calls.isEmpty(), "${none.http.calls}")
+    }
+
+    @Test fun a_game_fetched_for_art_is_never_looked_up_again_for_its_info() = runTest {
+        // Info, none (a miss) and an unreadable answer: the art lookup's answer is the only request.
+        for (answer in listOf(withInfo("ss" to "https://m/s.png", "box-2D" to "https://m/b.png"), Scrape.found("ss" to "https://m/s.png", "box-2D" to "https://m/b.png"))) {
+            val rig = Rig(this)
+            rig.http.on("romnom=Tetris.gb", answer)
+            rig.http.on("https://m/", OK_PNG)
+            assertEquals(ItemStatus.DONE, rig.run(tetris, details = true).items.single().status)
+            assertEquals(1, rig.http.count("jeuInfos"))
+        }
+        val rig = Rig(this)
+        rig.http.on("romnom=Tetris.gb", Scrape.json(ScraperFixtures.GARBAGE))
+        rig.run(tetris, details = true)
+        val unreadable = rig.http.count("jeuInfos")
+        val plain = Rig(this)
+        plain.http.on("romnom=Tetris.gb", Scrape.json(ScraperFixtures.GARBAGE))
+        plain.run(tetris)
+        assertEquals(plain.http.count("jeuInfos"), unreadable)
+    }
+
+    @Test fun a_game_fetched_from_steamgriddb_alone_gets_its_info_lookup_too() = runTest {
+        val sg = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://m/sq.png")
+        }
+        val rig = Rig(this, more = listOf(sg))
+        rig.http.on("romnom=Tetris.gb", withInfo("ss" to "https://m/s.png"))
+        rig.http.on("https://m/", OK_PNG)
+        val end = rig.run(tetrisHasArt, details = true)
+        assertEquals(ItemStatus.DONE, end.items.single().status)
+        assertEquals(1, sg.asked.size)
+        assertEquals(1, rig.http.count("jeuInfos"))
+        assertEquals(1, rig.http.count("https://m/"))   // the square only
+        assertEquals("Blocks fall.", rig.store.read(tetris)?.synopsis)
+    }
+
+    @Test fun replace_asks_every_game_once_for_art_and_info() = runTest {
+        val rig = Rig(this)
+        rig.http.on("romnom=Tetris.gb", withInfo("ss" to "https://m/s.png", "box-2D" to "https://m/b.png"))
+        rig.http.on("https://m/", OK_PNG)
+        assertEquals(ItemStatus.DONE, rig.run(tetrisHasArt, details = true, replace = true, retryMisses = true).items.single().status)
+        assertEquals(1, rig.http.count("jeuInfos"))
+        assertEquals(2, rig.http.count("https://m/"))
+        assertEquals("Blocks fall.", rig.store.read(tetris)?.synopsis)
     }
 }

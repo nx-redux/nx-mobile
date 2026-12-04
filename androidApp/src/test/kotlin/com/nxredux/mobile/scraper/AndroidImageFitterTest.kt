@@ -34,12 +34,12 @@ class AndroidImageFitterTest {
     }
 
     @Test fun notificationProgressParsesTheControllerText() {
-        assertEquals(3 to 10, ScrapeNotificationText.progressOf("Fetching art 3/10"))
-        assertEquals(10 to 10, ScrapeNotificationText.progressOf("Fetching art 12/10"))
-        assertNull(ScrapeNotificationText.progressOf("Fetching art 0/0"))
+        assertEquals(3 to 10, ScrapeNotificationText.progressOf("Fetching details 3/10"))
+        assertEquals(10 to 10, ScrapeNotificationText.progressOf("Fetching details 12/10"))
+        assertNull(ScrapeNotificationText.progressOf("Fetching details 0/0"))
         assertNull(ScrapeNotificationText.progressOf(null))
         assertNull(ScrapeNotificationText.progressOf("Starting"))
-        assertEquals("Fetching art 3/10", ScrapeNotificationText.body("Fetching art 3/10"))
+        assertEquals("Fetching details 3/10", ScrapeNotificationText.body("Fetching details 3/10"))
         assertEquals("Starting…", ScrapeNotificationText.body(null))
     }
 }

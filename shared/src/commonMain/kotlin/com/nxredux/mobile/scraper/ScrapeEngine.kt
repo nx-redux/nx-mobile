@@ -83,6 +83,10 @@ class ScrapeEngine(
         const val NO_SOURCE = "No art source for its system"
         /** Skipped: the game has its art already ([ArtHave.complete]; without Replace existing art). */
         const val HAS_ART = "Has art"
+        /** Done: a game lacking only its game info got it from ScreenScraper's info-only lookup. */
+        const val INFO = "Info"
+        /** Error: ScreenScraper's answer to an info-only lookup could not be read (asked again by the next fetch). */
+        const val INFO_UNREAD = "Couldn't read ScreenScraper's answer"
         /** Done with a SteamGridDB hero as the screenshot (no real one), or Partial without a screenshot. */
         const val NO_SCREENSHOT = "no screenshot"
         /** Partial: a screenshot but no box. */
@@ -245,13 +249,16 @@ class ScrapeEngine(
      * still writes the slots the game lacks; the wide pass writes nothing, and a source stopping there never changes
      * the game's status. [found]: each game's options so far, each time a source's answer adds some (the art panel's
      * tiles while the run goes on; nothing is saved by it, [onOptions] still reports the game's list once at its end).
-     * Game info is only what a looked-up game's art answer carries. [retryMisses] (Fetch all, Replace): a game's
+     * A looked-up game's info is what its art answer carries. [retryMisses] (Fetch all, Replace): a game's
      * remembered info miss is forgotten before its lookup, so the top screen asks again when this answer brings none;
-     * otherwise a miss stays until an answer brings info.
+     * otherwise a miss stays until an answer brings info. [details] (Fetch missing details): a game that has its art but
+     * lacks its info ([lacksInfo]) gets one info-only lookup ([lookupInfoOnly]); so does one whose art fetch never asked
+     * ScreenScraper (SteamGridDB's kinds alone). A game whose art lookup asked ScreenScraper keeps that answer's info.
      */
     suspend fun run(
         start: ScrapeState, games: (String) -> LibraryGameRef?, replace: Boolean = false, startSources: Boolean = true,
-        wide: Boolean = false, retryMisses: Boolean = false, found: suspend (gamePath: String, options: List<ArtOption>) -> Unit = { _, _ -> },
+        wide: Boolean = false, retryMisses: Boolean = false, details: Boolean = false,
+        found: suspend (gamePath: String, options: List<ArtOption>) -> Unit = { _, _ -> },
         update: suspend (ScrapeState) -> Unit,
     ): ScrapeState {
         var s = start.inFlightToWaiting().copy(phase = JobPhase.RUNNING, pauseReason = null)
@@ -287,7 +294,16 @@ class ScrapeEngine(
                 }
                 val known = sourcesFor(ref)
                 if (known.isEmpty()) { set(i, ItemStatus.SKIPPED, NO_SOURCE); continue }
-                if (hasArt(ref) && !replace && !wide) { set(i, ItemStatus.SKIPPED, HAS_ART); continue }
+                if (hasArt(ref) && !replace && !wide) {
+                    val ss = ss
+                    if (!details || ss == null || !lacksInfo(ref)) { set(i, ItemStatus.SKIPPED, HAS_ART); continue }
+                    if (ss.id in stopped) { blocked = true; continue }
+                    set(i, ItemStatus.SEARCHING)
+                    val r = lookupInfoOnly(ss, ref, stop, flush)
+                    if (r == null) { blocked = true; set(i, ItemStatus.WAITING); continue }
+                    set(i, r.first, r.second)
+                    continue
+                }
                 // A game lacking only its mix, with no source that has mixes, is made one from its files on disk (no
                 // request); one ScreenScraper would be asked waits while it is stopped, as any other.
                 if (known.all { it.id in stopped } && !(mixOnlyLocal(ref, known) && !replace)) { blocked = true; continue }
@@ -299,7 +315,13 @@ class ScrapeEngine(
                 val result = if (ref.android) scrapeAndroid(ref, stopped, replace, wide, downloading, stop, found, flush) else scrape(ref, known, stopped, replace, wide, listings, downloading, stop, found, flush, onInfo)
                 if (result == null) { blocked = true; set(i, ItemStatus.WAITING); continue }   // every source stopped: Resume retries it
                 artInfo?.let { keepInfo(ref, it) }
-                set(i, result.first, result.second)
+                val ss = ss
+                // ScreenScraper was not asked for its art (SteamGridDB's kinds alone): its info is looked up on its own.
+                val infoAfter = if (details && !replace && !wide && artInfo == null && ss != null && ss.id !in stopped && lacksInfo(ref)) {
+                    lookupInfoOnly(ss, ref, stop, flush)
+                } else null
+                val (status, reason) = if (result.first == ItemStatus.SKIPPED && infoAfter != null) infoAfter else result
+                set(i, status, reason)
             }
             s = current().copy(phase = if (blocked) JobPhase.PAUSED else JobPhase.DONE, pauseReason = if (blocked) ALL_STOPPED else null)
         } catch (p: JobPause) {
@@ -316,6 +338,40 @@ class ScrapeEngine(
         }
         update(s)
         return s
+    }
+
+    /**
+     * ScreenScraper could fill [ref]'s game info: an info store with a place for its file, and an enabled ScreenScraper
+     * that knows the game ([sourcesFor]). Never an Android game: ScreenScraper's lookup by label brings no info.
+     */
+    fun infoAskable(ref: LibraryGameRef): Boolean {
+        if (ref.android || info == null || infoTarget.path(ref) == null) return false
+        val ss = ss ?: return false
+        return ss in sourcesFor(ref)
+    }
+
+    /** [infoAskable], with no info stored and no remembered miss (both read through the store's cache). */
+    private suspend fun lacksInfo(ref: LibraryGameRef): Boolean {
+        val store = info ?: return false
+        return infoAskable(ref) && store.read(ref)?.hasFacts != true && !store.isMiss(ref.gamePath)
+    }
+
+    /**
+     * One info-only lookup of [ref] ([ScreenScraperSource.info]: no media download), kept as an art lookup's info is
+     * ([keepInfo]): DONE ([INFO]) when found, NOT_FOUND for a miss, ERROR ([INFO_UNREAD]) for an answer that could not
+     * be read; null when ScreenScraper stopped ([stop]). A [JobPause] is thrown on, as for art.
+     */
+    private suspend fun lookupInfoOnly(
+        ss: ScreenScraperSource, ref: LibraryGameRef, stop: (ArtSource, SourceStop) -> Unit, flush: suspend () -> Unit,
+    ): Pair<ItemStatus, String?>? {
+        flush()
+        val r = try { ss.info(withMatch(ref)) } catch (e: SourceStop) { stop(ss, e); return null }
+        keepInfo(ref, r)
+        return when (r) {
+            is InfoResult.Found -> ItemStatus.DONE to INFO
+            InfoResult.Missing -> ItemStatus.NOT_FOUND to null
+            InfoResult.Failed -> ItemStatus.ERROR to INFO_UNREAD
+        }
     }
 
     /** Stores [ref]'s game info from its art lookup's answer: found info is written, a plain not-found remembered as a miss. */

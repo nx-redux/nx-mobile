@@ -142,21 +142,36 @@ class ArtworkController(
     private var savedAt = 0L
 
     /**
-     * Games without art (no box or no background, or no mix with Mix on, or a SteamGridDB kind switched on:
-     * [lacksArt]); each is asked only for what it lacks.
+     * Games missing details ([lacksDetails]: art, or game info ScreenScraper could look up); each is asked only for what
+     * it lacks.
      */
-    fun fetchMissing(): Job? = enqueue(false, retry = false) { g, p -> lacksArt(g, p) }
+    fun fetchMissing(): Job? = enqueue(false, retry = false) { g, p -> lacksDetails(g, p) }
     fun fetchConsole(tags: Set<String>, replaceExisting: Boolean = false): Job? {
         val up = tags.mapTo(HashSet()) { it.uppercase() }
-        return enqueue(replaceExisting, retry = replaceExisting) { g, p -> g.tag.uppercase() in up && (replaceExisting || lacksArt(g, p)) }
+        return enqueue(replaceExisting, retry = replaceExisting) { g, p -> g.tag.uppercase() in up && (replaceExisting || lacksDetails(g, p)) }
     }
-    fun fetchAll(replaceExisting: Boolean): Job? = enqueue(replaceExisting, retry = true) { g, p -> replaceExisting || lacksArt(g, p) }
+    fun fetchAll(replaceExisting: Boolean): Job? = enqueue(replaceExisting, retry = true) { g, p -> replaceExisting || lacksDetails(g, p) }
 
     /**
-     * The games of [games] Fetch missing would queue ([lacksArt]). A game whose SteamGridDB memory was not read yet
-     * ([loadSgdbMemory]) is counted when it lacks a kind.
+     * The games of [games] Fetch missing details would queue ([lacksDetails]). A game whose info file or SteamGridDB
+     * memory was not read yet ([loadDetailsMemory]) is counted when it could lack what they hold.
      */
-    fun missingCount(games: List<LibraryGameRef>): Int = games.count { fetchable(it) && lacksArt(it) }
+    fun missingCount(games: List<LibraryGameRef>): Int = games.count { fetchable(it) && lacksDetails(it) }
+
+    /** Moves whenever what [missingCount] reads from the info files may have changed. */
+    val detailsChanges: Int get() = info?.changes ?: 0
+
+    /** [lacksArt], or no game info where ScreenScraper could look it up ([lacksInfo]). */
+    private fun lacksDetails(ref: LibraryGameRef, picks: Set<ArtSlot>? = null): Boolean = lacksArt(ref, picks) || lacksInfo(ref)
+
+    /**
+     * [ref] has no fetched info and is no remembered miss, where ScreenScraper could look it up
+     * ([ScrapeEngine.infoAskable]); a file or miss list not read yet counts as lacking.
+     */
+    private fun lacksInfo(ref: LibraryGameRef): Boolean {
+        val store = info ?: return false
+        return engine.infoAskable(ref) && store.knownFacts(ref) != true && store.knownMiss(ref.gamePath) != true
+    }
 
     /**
      * [ref] (with [picks], the slots the user picked or deleted) lacks art a fetch would ask for: a box, a screenshot or
@@ -170,19 +185,25 @@ class ArtworkController(
     }
 
     /**
-     * Reads the SteamGridDB memory ([GameInfoStore.sgdbNone]) of each of [games] that has its other art and lacks a
-     * SteamGridDB kind, so [missingCount] leaves out those SteamGridDB has none of.
+     * Reads the info file of each of [games] that has its other art and could lack what the file holds (a SteamGridDB
+     * kind it remembers none of, [GameInfoStore.sgdbNone], or game info ScreenScraper could look up), and the info miss
+     * list, so [missingCount] leaves out those that lack nothing. A game lacking art is counted whatever its file holds.
      */
-    suspend fun loadSgdbMemory(games: List<LibraryGameRef>) = withContext(work) {
+    suspend fun loadDetailsMemory(games: List<LibraryGameRef>) = withContext(work) {
         val store = info ?: return@withContext
+        var asked = false
         for (g in games) {
-            if (g.have.complete && store.knownSgdbNone(g) == null && engine.sgdbWants(g).isNotEmpty()) store.read(g)
+            if (!g.have.complete) continue
+            val askable = engine.infoAskable(g)
+            asked = asked || askable
+            if (store.knownSgdbNone(g) == null && (askable || engine.sgdbWants(g).isNotEmpty())) store.read(g)
         }
+        if (asked) store.readMisses()
     }
 
     /**
      * [ref] lacks a box, a screenshot or its mix: the top screen's quiet fetch. A game lacking only SteamGridDB's kinds
-     * waits for Fetch missing art, so browsing never spends requests on them.
+     * waits for Fetch missing details, so browsing never spends requests on them.
      */
     fun wantsArt(ref: LibraryGameRef): Boolean = fetchable(ref) && !ref.have.complete
 
@@ -197,7 +218,7 @@ class ArtworkController(
         return scope.launch(work) {
             val picks = tryOrAny({ emptyMap() }) { store.picks() }
             val games = host.libraryGames()
-            loadSgdbMemory(games)
+            loadDetailsMemory(games)
             val picked = games.filter { fetchable(it) && pick(it, picks[it.gamePath]) }
                 .distinctBy { it.gamePath }.map { ScrapeItem(it.gamePath, it.tag, it.name) }
             haltLock.withLock { lock.withLock {
@@ -260,7 +281,7 @@ class ArtworkController(
                 val refs = host.libraryGames().associateBy { it.gamePath }
                 // Bulk jobs save the options found on the way, never the wide pass.
                 val (rep, retry) = lock.withLock { replace to retryMisses }
-                runEnd = engine.run(start, { refs[it] }, rep, wide = false, retryMisses = retry) { publish(it) }
+                runEnd = engine.run(start, { refs[it] }, rep, wide = false, retryMisses = retry, details = true) { publish(it) }
                 start = lock.withLock {
                     // Stopped since the run returned: [halt] records the phase from [runEnd] once this job is gone.
                     currentCoroutineContext().ensureActive()
@@ -320,7 +341,7 @@ class ArtworkController(
             val before = _state.value.done
             _state.value = shown
             if (shown.done != before && (shown.done - savedDone >= SAVE_EVERY_ITEMS || shown.done < savedDone || clock() - savedAt >= SAVE_EVERY_MS)) persist(shown)
-            "Fetching art ${shown.done}/${shown.total}"
+            "Fetching details ${shown.done}/${shown.total}"
         }
         keepAlive(text)
     }
