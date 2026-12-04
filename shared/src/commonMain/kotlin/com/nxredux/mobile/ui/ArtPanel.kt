@@ -121,7 +121,7 @@ internal fun artTabMove(tab: ArtTab, columns: Int, focus: Int, button: NxButton)
 internal fun hasAnyArt(g: GameEntry): Boolean = g.boxartRef != null || g.box2dRef != null || g.screenshotRef != null || g.wheelRef != null
 
 /**
- * The art panel over a game list: the game ([gamePath], [title]), one tab per art kind ([tabs], [tab] the one shown),
+ * The art panel over a game list: the game ([gamePath], [title], its [console]'s name), one tab per art kind ([tabs], [tab] the one shown),
  * [focus] over the shown tab's choices, [currentKeys] the option in use per file slot ([ArtOptionStore.CLEARED] for a
  * deleted one), [message] when there is something to say. [searching]: the tiles are the ones found so far, the fetch
  * still runs behind them. [gamePick]: "Which game is this?" over the tabs; [confirmDelete]: the kind whose art in use
@@ -139,6 +139,7 @@ data class ArtPanel(
     val searching: Boolean = false,
     val gamePick: GamePick? = null,
     val confirmDelete: ArtSlot? = null,
+    val console: String = "",
 ) {
     /** The tab shown; null before the kinds are read. */
     val current: ArtTab? get() = tabs.getOrNull(tab)
@@ -148,14 +149,17 @@ data class ArtPanel(
     fun isCurrent(t: ArtTile): Boolean = currentKeys[t.option.slot.fileSlot] == t.option.key
 }
 
+/** A source's name as the panel shows it. */
+internal fun artSourceName(source: String): String = when (source) {
+    SourceId.SS -> "ScreenScraper"
+    SourceId.LIBRETRO -> "libretro"
+    SourceId.SGDB -> "SteamGridDB"
+    else -> source
+}
+
 /** A tile's label: the source's name, then the slot for SteamGridDB or the source's note ("ScreenScraper · us"). */
 internal fun artTileLabel(o: ArtOption): String {
-    val name = when (o.source) {
-        SourceId.SS -> "ScreenScraper"
-        SourceId.LIBRETRO -> "libretro"
-        SourceId.SGDB -> "SteamGridDB"
-        else -> o.source
-    }
+    val name = artSourceName(o.source)
     val extra = when {
         o.source == SourceId.SGDB && o.slot == ArtSlot.GRID -> "Grid"
         o.source == SourceId.SGDB && o.slot == ArtSlot.HERO -> "Hero"
@@ -222,7 +226,7 @@ class ArtPanelController(
         val path = entry.game.path
         _panel.value = ArtPanel(
             path, entry.shown, if (fetchFirst) ArtPanelPhase.FETCHING else ArtPanelPhase.LOADING,
-            tabs = emptyList(), tab = 0, focus = 0, currentKeys = emptyMap(), message = null,
+            tabs = emptyList(), tab = 0, focus = 0, currentKeys = emptyMap(), message = null, console = entry.system.displayName,
         )
         load = scope.launch {
             val kinds = tryOrAny({ emptyList() }) { port.kindsOn(path) }

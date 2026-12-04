@@ -143,6 +143,15 @@ class ArtPanelTest {
         assertTrue(settings.showGamesTab)
     }
 
+    @Test fun tab_columns_per_kind() {
+        assertEquals(4, artTabColumns(ArtSlot.SCREENSHOT))
+        assertEquals(5, artTabColumns(ArtSlot.BOX_3D))
+        assertEquals(5, artTabColumns(ArtSlot.BOX_2D))
+        assertEquals(4, artTabColumns(ArtSlot.WHEEL))
+        assertEquals(4, artTabColumns(ArtSlot.MIX))
+        assertEquals(5, artTabColumns(ArtSlot.SQUARE))
+    }
+
     @Test fun fetch_first_runs_wide_fetch_then_lists_screenshot_options() = runTest {
         val port = FakePort(mixed).apply { fetchGate = CompletableDeferred() }
         val c = ArtPanelController(this, port, Settings(), onPicked = {})

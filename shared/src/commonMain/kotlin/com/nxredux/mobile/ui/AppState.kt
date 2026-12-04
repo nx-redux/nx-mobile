@@ -3833,10 +3833,10 @@ class AppState(
         ra.closeRaPanel()
         panels.open(entry, fetchFirst)
     }
-    /** A tap on the art panel's tile [index] (in its game list, a choice): picks it. */
-    fun artPanelTap(index: Int) { artPanels?.tap(index) }
-    /** A tap on the art panel's tab [index]. */
-    fun artPanelTab(index: Int) { artPanels?.selectTab(index) }
+    /** A tap on the art panel's tile [index] (in its game list, a choice): picks it. Not under the name prompt. */
+    fun artPanelTap(index: Int) { if (_artNameDraft.value == null) artPanels?.tap(index) }
+    /** A tap on the art panel's tab [index]. Not under the name prompt. */
+    fun artPanelTab(index: Int) { if (_artNameDraft.value == null) artPanels?.selectTab(index) }
     /** Closes the art panel (a tap beside it). */
     fun closeArtPanel() { _artNameDraft.value = null; artPanels?.close() }
     /** The art panel's name prompt's live text. */
