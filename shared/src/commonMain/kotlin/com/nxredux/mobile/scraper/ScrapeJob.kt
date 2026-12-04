@@ -16,8 +16,6 @@ data class ScrapeState(
     val quota: SsQuota? = null,
     /** Source id -> why that source stopped for this job ([SourceStop.note]); persisted. */
     val notes: Map<String, String> = emptyMap(),
-    /** TheGamesDB's requests left this month as last read (null = unknown or no key); not persisted. */
-    val tgdbLeft: Int? = null,
 ) {
     /** Items with a final status (not waiting or in flight). */
     val done: Int get() = items.count { !it.status.inFlightOrWaiting }

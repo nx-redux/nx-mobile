@@ -372,7 +372,6 @@ Already passed on the Nova:
 Art fetch (real library, a few hundred games):
 - [ ] Change art pick for a game the running job hasn't reached yet is kept (not run 2026-11-22: ScreenScraper quota)
 - [ ] Untagged ROMs still get libretro-thumbnails art through its name list
-- [ ] TheGamesDB: a multi-region or multi-disc set uses fewer requests (allowance before/after)
 - [ ] ScreenScraper: Fetch missing art again on name-miss ROMs starts the hash lookup at once (no re-read of big ROMs)
 - [ ] Fetch all art with Replace existing art: the written-art log only grows by appends; Reset artwork afterwards deletes exactly the app's files (not run 2026-11-22: Reset artwork would delete the user's art)
 

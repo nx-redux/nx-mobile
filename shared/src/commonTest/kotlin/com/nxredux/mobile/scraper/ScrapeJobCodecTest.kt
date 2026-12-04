@@ -33,7 +33,7 @@ class ScrapeJobCodecTest {
     }
 
     @Test fun notesRoundTrip() {
-        val noted = half.copy(notes = mapOf(SourceId.SS to ScreenScraperSource.DAILY_LIMIT, SourceId.TGDB to "TheGamesDB: monthly limit reached"))
+        val noted = half.copy(notes = mapOf(SourceId.SS to ScreenScraperSource.DAILY_LIMIT, SourceId.LIBRETRO to "libretro: monthly limit reached"))
         assertEquals(noted.notes, ScrapeJobCodec.decode(ScrapeJobCodec.encode(noted, replace = false))!!.first.notes)
         // A job saved before notes existed decodes without any.
         val old = """{"version":1,"phase":"PAUSED","replace":false,"items":[{"path":"/Roms/GB/Tetris.gb","tag":"GB","name":"Tetris","status":"WAITING"}]}"""

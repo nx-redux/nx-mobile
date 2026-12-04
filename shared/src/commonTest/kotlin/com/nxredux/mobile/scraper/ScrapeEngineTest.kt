@@ -111,11 +111,11 @@ class ScrapeEngineTest {
     }
 
     @Test fun options_reported_as_each_source_answers() = runTest {
-        val tgdb = FakeSource("tgdb", setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.GRID))
-        tgdb.offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://t/s.png")
+        val alt = FakeSource("alt", setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.GRID))
+        alt.offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://t/s.png")
         val sgdb = FakeSource("sgdb", setOf(ArtSlot.GRID, ArtSlot.HERO))
         sgdb.offer("Tetris.gb", ArtSlot.HERO, "https://g/h.png")
-        val rig = Rig(this, more = listOf(tgdb, sgdb))
+        val rig = Rig(this, more = listOf(alt, sgdb))
         rig.http.on("romnom=Tetris.gb", found("ss" to "https://m/t-ss.png", "box-3D" to "https://m/t-3d.png"))
         rig.http.on("https://m/", OK_PNG)
         rig.run(listOf(tetris), wide = true)
@@ -146,22 +146,22 @@ class ScrapeEngineTest {
     }
 
     @Test fun wide_asks_every_source_for_option_slots_without_writing() = runTest {
-        val tgdb = FakeSource("tgdb", setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.GRID))
-        tgdb.offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://t/s.png"); tgdb.offer("Tetris.gb", ArtSlot.GRID, "https://t/g.png")
+        val alt = FakeSource("alt", setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.GRID))
+        alt.offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://t/s.png"); alt.offer("Tetris.gb", ArtSlot.GRID, "https://t/g.png")
         val sgdb = FakeSource("sgdb", setOf(ArtSlot.GRID, ArtSlot.HERO))
         sgdb.offer("Tetris.gb", ArtSlot.HERO, "https://g/h.png")
-        val rig = Rig(this, more = listOf(tgdb, sgdb))
+        val rig = Rig(this, more = listOf(alt, sgdb))
         rig.http.on("romnom=Tetris.gb", found("ss" to "https://m/t-ss.png", "box-3D" to "https://m/t-3d.png"))
         val end = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), wide = true)
         val item = end.items.single()
         assertTrue(item.status != ItemStatus.SKIPPED || item.reason != ScrapeEngine.HAS_ART, item.toString())
-        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.GRID)), tgdb.asked)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.GRID)), alt.asked)
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), sgdb.asked)
         assertTrue(rig.written.isEmpty() && rig.arts.isEmpty() && rig.http.count("m/t-") == 0, rig.written.toString())
         val (_, options, wide) = rig.options.single()
         assertTrue(wide)
-        assertEquals(setOf(SourceId.SS, "tgdb", "sgdb"), options.map { it.source }.toSet())
-        assertEquals(5, options.size)   // ScreenScraper's screenshot and 3D box, TheGamesDB's two, SteamGridDB's hero
+        assertEquals(setOf(SourceId.SS, "alt", "sgdb"), options.map { it.source }.toSet())
+        assertEquals(5, options.size)   // ScreenScraper's screenshot and 3D box, the other source's two, SteamGridDB's hero
     }
 
     @Test fun widePassAllSlots() = runTest {
@@ -238,7 +238,7 @@ class ScrapeEngineTest {
     }
 
     @Test fun wide_does_not_reask_a_slot_already_asked() = runTest {
-        val src = FakeSource("tgdb", setOf(ArtSlot.SCREENSHOT))
+        val src = FakeSource("alt", setOf(ArtSlot.SCREENSHOT))
         val rig = Rig(this, more = listOf(src))
         rig.run(listOf(tetris.copy(have = ArtHave(box = true))), wide = true)
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SCREENSHOT)), src.asked)
@@ -256,13 +256,13 @@ class ScrapeEngineTest {
     @Test fun wide_source_stop_does_not_mark_wide() = runTest {
         val sgdb = FakeSource("sgdb", setOf(ArtSlot.GRID, ArtSlot.HERO))
         sgdb.fail = { SourceStop("Key refused") }
-        val tgdb = FakeSource("tgdb", setOf(ArtSlot.SCREENSHOT))
-        tgdb.offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://t/s.png")
-        val rig = Rig(this, more = listOf(tgdb, sgdb))
+        val alt = FakeSource("alt", setOf(ArtSlot.SCREENSHOT))
+        alt.offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://t/s.png")
+        val rig = Rig(this, more = listOf(alt, sgdb))
         rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), wide = true)
         val (_, options, wide) = rig.options.single()
         assertEquals(false, wide)
-        assertEquals(listOf("tgdb"), options.map { it.source })
+        assertEquals(listOf("alt"), options.map { it.source })
     }
 
     @Test fun wide_pause_does_not_mark_wide() = runTest {

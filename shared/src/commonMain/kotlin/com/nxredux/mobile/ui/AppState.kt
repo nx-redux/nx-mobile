@@ -3837,7 +3837,7 @@ class AppState(
     /** The Artwork sign-in modal's live username / password (the composable reports every change). */
     fun artworkDraftUser(text: String) { artworkScreens?.draftUser(text) }
     fun artworkDraftPassword(text: String) { artworkScreens?.draftPassword(text) }
-    /** The key prompt's live text (SteamGridDB or TheGamesDB). */
+    /** The key prompt's live text (SteamGridDB). */
     fun artworkDraftKey(text: String) { artworkScreens?.draftKey(text) }
 
     /**

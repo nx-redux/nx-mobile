@@ -78,9 +78,6 @@ class ArtworkScreensTest {
         override var sgdbKey: String?
             get() = s.sgdbApiKey
             set(v) { s.sgdbApiKey = v }
-        override var tgdbUserKey: String?
-            get() = s.tgdbApiKey
-            set(v) { s.tgdbApiKey = v }
     }
 
     /** The installed [apps] (no icons, nothing starts). */
@@ -103,7 +100,7 @@ class ArtworkScreensTest {
         available: Boolean = true, artwork: Boolean = true, files: PrivateFiles = MemoryPrivateFiles(), unassigned: Boolean = false,
         apps: List<InstalledApp>? = null, artStore: FakeArtStore? = null, consoleApps: List<String> = emptyList(),
         arcade: com.nxredux.mobile.library.ArcadeSets? = null, onHost: (com.nxredux.mobile.scraper.ArtworkHost) -> Unit = {},
-        sgdb: Boolean = false, libretro: Boolean = false, tgdbUserKey: String? = null, tgdb: Boolean = false,
+        sgdb: Boolean = false, libretro: Boolean = false,
         onboardingAt: OnboardingStep? = null,   // onboarding to do, resumed at this step
         optionCache: com.nxredux.mobile.scraper.ArtOptionCache = com.nxredux.mobile.scraper.ArtOptionCache.NONE,
         store: com.nxredux.mobile.storage.MemoryLibraryIndexStore = com.nxredux.mobile.storage.MemoryLibraryIndexStore(),
@@ -128,7 +125,6 @@ class ArtworkScreensTest {
         val settings = Settings().apply {
             if (unassigned) extraFolders = listOf(ExtraFolder("x1", ContentRef("sd/Loose")))
             androidConsoleApps = consoleApps; androidGamesAsked = true
-            tgdbApiKey = tgdbUserKey
             if (onboardingAt != null) { onboardingDone = false; onboardingStep = onboardingAt.name }
             stored()
         }
@@ -142,7 +138,6 @@ class ArtworkScreensTest {
                     val now = { testScheduler.currentTime }
                     val more = listOfNotNull(
                         if (libretro) com.nxredux.mobile.scraper.LibretroThumbnails(http, now) { delay(it) } else null,
-                        if (tgdbUserKey != null || tgdb) com.nxredux.mobile.scraper.TheGamesDbSource(http, { settings.tgdbApiKey.orEmpty() }, now) { delay(it) } else null,
                         if (sgdb) com.nxredux.mobile.scraper.SteamGridDbSource(http, { settings.sgdbApiKey }, now) { delay(it) } else null,
                     )
                     ssEngine(
@@ -563,69 +558,13 @@ class ArtworkScreensTest {
         assertNull(r.settings.sgdbApiKey)
     }
 
-    @Test fun account_tgdb_key_is_saved_only_when_valid_and_can_be_removed() = runTest {
-        val r = rig(tgdb = true)   // no TheGamesDB key until the user adds one
+    @Test fun account_rows_name_no_thegamesdb() = runTest {
+        val r = rig(sgdb = true)
         r.state.openArtSettings()
-        val account = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.TGDB_KEY, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.RESET), account.rows.filter { it.selectable }.map { it.kind })
-        assertEquals("TheGamesDB API key" to "Not set", account.rows[9].label to account.rows[9].secondary)
-
-        r.http.on("API/Limit?apikey=WRONGKEY", HttpResult(200, """{"remaining_monthly_allowance":0,"allowance_refresh_timer":0}""".encodeToByteArray()))
-        r.state.select(9); r.state.onButton(NxButton.A)
-        val prompt = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-        assertTrue(prompt.editingKey && prompt.keyFor == ArtKeyFor.TGDB)
-        r.state.artworkDraftKey("WRONGKEY")
-        assertFalse("WRONGKEY" in r.state.screen.value.toString())
-        r.state.onButton(NxButton.A)
-        advanceUntilIdle()
-        assertEquals("TheGamesDB rejected this key", r.state.error.value)
-        assertNull(r.settings.tgdbApiKey)
-        r.state.dismissError()
-
-        r.http.on("API/Limit?apikey=GOODKEY", HttpResult(200, """{"remaining_monthly_allowance":1500,"extra_allowance":0,"allowance_refresh_timer":9}""".encodeToByteArray()))
-        r.state.onButton(NxButton.A)
-        r.state.artworkDraftKey(" GOODKEY ")
-        r.state.onButton(NxButton.A)
-        advanceUntilIdle()
-        assertNull(r.state.error.value)
-        assertTrue("TheGamesDB key saved" in r.notices)
-        assertEquals("GOODKEY", r.settings.tgdbApiKey)
-        val saved = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-        assertTrue(saved.rows.none { it.kind == ArtworkSettingKind.TGDB_KEY })
-        assertEquals("Remove TheGamesDB key", saved.rows.single { it.kind == ArtworkSettingKind.TGDB_REMOVE }.label)
-        assertEquals(ArtworkSettingKind.TGDB_REMOVE, saved.rows[r.state.selection.value.index].kind)
-        assertEquals("TheGamesDB", saved.rows.single { it.kind == ArtworkSettingKind.TGDB_LEFT }.label)
-        assertEquals("1,500 left this month", saved.rows.single { it.kind == ArtworkSettingKind.TGDB_LEFT }.secondary)
-
-        r.state.select(saved.rows.indexOfFirst { it.kind == ArtworkSettingKind.TGDB_REMOVE }); r.state.onButton(NxButton.A)
-        advanceUntilIdle()
-        assertNull(r.settings.tgdbApiKey)
-        assertTrue("TheGamesDB key removed" in r.notices)
-        val removed = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-        assertEquals(ArtworkSettingKind.TGDB_KEY, removed.rows.dropLast(3).last().kind)   // above the gap, Clear unused images and Reset: no allowance row without a key
-        assertEquals("Not set", removed.rows.single { it.kind == ArtworkSettingKind.TGDB_KEY }.secondary)
-        assertEquals(ArtworkSettingKind.TGDB_KEY, removed.rows[r.state.selection.value.index].kind)
-        r.state.onButton(NxButton.B)
-    }
-
-    @Test fun account_tgdb_new_user_key_replaces_the_old_keys_allowance() = runTest {
-        val r = rig(tgdbUserKey = "OLD")
-        r.http.on("API/Limit?apikey=OLD", HttpResult(200, """{"remaining_monthly_allowance":900,"extra_allowance":0}""".encodeToByteArray()))
-        r.http.on("API/Limit?apikey=MINE", HttpResult(200, """{"remaining_monthly_allowance":2000,"extra_allowance":0}""".encodeToByteArray()))
-        r.state.openArtSettings()
-        advanceUntilIdle()
-        var rows = assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows
-        assertEquals("900 left this month", rows.single { it.kind == ArtworkSettingKind.TGDB_LEFT }.secondary)
-        // A set key shows only Remove; the new key goes in once the old one is removed.
-        r.state.select(rows.indexOfFirst { it.kind == ArtworkSettingKind.TGDB_REMOVE }); r.state.onButton(NxButton.A)
-        advanceUntilIdle()
-        rows = assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows
-        r.state.select(rows.indexOfFirst { it.kind == ArtworkSettingKind.TGDB_KEY }); r.state.onButton(NxButton.A)
-        r.state.artworkDraftKey("MINE"); r.state.onButton(NxButton.A)
-        advanceUntilIdle()
-        rows = assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows
-        assertEquals("2,000 left this month", rows.single { it.kind == ArtworkSettingKind.TGDB_LEFT }.secondary)
-        r.state.onButton(NxButton.B)
+        val rows = assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows
+        assertTrue(rows.none { "TheGamesDB" in it.label })
+        val onboarding = rig(sgdb = true, onboardingAt = OnboardingStep.ARTWORK)
+        assertTrue(assertIs<Screen.Onboarding>(onboarding.state.screen.value).rows.none { "TheGamesDB" in it.label })
     }
 
     @Test fun account_sign_in_stores_the_login_or_shows_the_error() = runTest {
@@ -1273,7 +1212,7 @@ class ArtworkScreensTest {
 
     @Test fun detailsLeaveAccountStatusToAccount() {
         // Sign-in, quota and keys are on the Settings page; no counts, no source credit: an idle page has no lines.
-        val state = com.nxredux.mobile.scraper.ScrapeState(quota = com.nxredux.mobile.scraper.SsQuota(1234, 20000), tgdbLeft = 1820)
+        val state = com.nxredux.mobile.scraper.ScrapeState(quota = com.nxredux.mobile.scraper.SsQuota(1234, 20000))
         assertEquals(emptyList(), artworkDetails(true, state))
         assertEquals(listOf("Artwork fetching isn't available in this build."), artworkDetails(false, state))
     }
@@ -1281,9 +1220,9 @@ class ArtworkScreensTest {
     @Test fun stoppedSourceNoteShown() {
         val state = com.nxredux.mobile.scraper.ScrapeState(
             JobPhase.RUNNING, List(4) { com.nxredux.mobile.scraper.ScrapeItem("/g$it", "GB", "g$it") },
-            notes = mapOf("thegamesdb" to "TheGamesDB: monthly limit reached"),
+            notes = mapOf("libretro" to "libretro: monthly limit reached"),
         )
-        assertEquals(listOf("Fetching 0 / 4 …", "TheGamesDB: monthly limit reached"), artworkDetails(true, state))
+        assertEquals(listOf("Fetching 0 / 4 …", "libretro: monthly limit reached"), artworkDetails(true, state))
     }
 
     @Test fun noScreenScraperBuildStillFetches() = runTest {
@@ -1306,24 +1245,6 @@ class ArtworkScreensTest {
         val job = assertIs<Screen.ArtworkProgress>(r.state.screen.value).job
         assertEquals(JobPhase.DONE, job.phase)
         assertEquals(listOf("Done · libretro"), job.items.map { itemStatusText(it.status, it.reason) })
-    }
-
-    @Test fun tgdbRowOnlyWithUserKey() = runTest {
-        val r = rig(tgdbUserKey = "K")
-        r.http.on("API/Limit", HttpResult(200, """{"remaining_monthly_allowance":1820,"extra_allowance":0}""".encodeToByteArray()))
-        r.state.openArtwork()
-        advanceUntilIdle()
-        r.state.pick(ArtworkAction.SETTINGS)
-        advanceUntilIdle()
-        val row = assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows.single { it.kind == ArtworkSettingKind.TGDB_LEFT }
-        assertEquals("TheGamesDB" to "1,820 left this month", row.label to row.secondary)
-        r.state.onButton(NxButton.A)   // read-only
-        assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-
-        val without = rig()
-        without.state.openArtSettings()
-        assertTrue(assertIs<Screen.ArtworkSettings>(without.state.screen.value).rows.none { it.kind == ArtworkSettingKind.TGDB_LEFT })
-        assertEquals(0, without.http.count("API/Limit"))
     }
 
     @Test fun progressReasonNamesSources() {
@@ -1349,19 +1270,13 @@ class ArtworkScreensTest {
     }
 
     @Test fun the_settings_highlight_stays_on_its_row_when_the_rows_change() = runTest {
-        val r = rig(tgdbUserKey = "OLD", sgdb = true)
+        val r = rig(sgdb = true)
         r.settings.sgdbApiKey = "SG"
-        r.http.on("API/Limit?apikey=OLD", HttpResult(200, """{"remaining_monthly_allowance":900,"extra_allowance":0}""".encodeToByteArray()))
         r.state.openArtSettings()
         advanceUntilIdle()
         fun rows() = assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows
         fun lit() = rows()[r.state.selection.value.index].kind
-        // Removing TheGamesDB's key drops its Remove and allowance rows: the highlight lands on its key row, not Reset.
-        r.state.select(rows().indexOfFirst { it.kind == ArtworkSettingKind.TGDB_REMOVE }); r.state.onButton(NxButton.A)
-        advanceUntilIdle()
-        assertTrue(rows().none { it.kind == ArtworkSettingKind.TGDB_REMOVE })
-        assertEquals(ArtworkSettingKind.TGDB_KEY, lit())
-        // The same for SteamGridDB's: on its key row.
+        // Removing SteamGridDB's key drops its Remove row: the highlight lands on its key row, not Reset.
         r.state.select(rows().indexOfFirst { it.kind == ArtworkSettingKind.SGDB_REMOVE }); r.state.onButton(NxButton.A)
         assertEquals(ArtworkSettingKind.SGDB_KEY, lit())
         // A row that stays keeps the highlight through a rebuild.

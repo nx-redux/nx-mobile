@@ -222,7 +222,7 @@ sealed interface Screen {
     /**
      * Artwork -> Settings: Replace existing art, the art sources' accounts and Reset artwork; [signingIn]: the ScreenScraper
      * sign-in modal is open with [draftUser] / [draftPassword] as typed; [editingKey]: the [keyFor] key prompt
-     * (SteamGridDB or TheGamesDB) is open with [draftKey]; [confirmLogout]: the "Log out of ScreenScraper?" dialog is open;
+     * (SteamGridDB) is open with [draftKey]; [confirmLogout]: the "Log out of ScreenScraper?" dialog is open;
      * [confirmClearCache]: the "Clear unused images" dialog is open.
      */
     data class ArtworkSettings(

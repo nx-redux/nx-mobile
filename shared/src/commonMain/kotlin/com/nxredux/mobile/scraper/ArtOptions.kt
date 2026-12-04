@@ -46,6 +46,7 @@ data class GameOptions(val options: List<ArtOption> = emptyList(), val wide: Boo
 class ArtOptionStore(private val host: ArtworkHost, private val name: String = FILE) {
     companion object {
         const val FILE = "art_options2.json"
+        private val CURRENT_SOURCES = setOf(SourceId.SS, SourceId.LIBRETRO, SourceId.SGDB)
     }
 
     private val mutex = Mutex()
@@ -67,8 +68,14 @@ class ArtOptionStore(private val host: ArtworkHost, private val name: String = F
 
     private suspend fun save(map: Map<String, GameOptions>) = host.writePrivate(name, json.encodeToString(serializer, map))
 
-    /** The game's saved options, or null when it has none. */
-    suspend fun get(gamePath: String): GameOptions? = mutex.withLock { load()[gamePath] }
+    /** The game's saved options, or null when it has none; options of a source this build no longer has are left out. */
+    suspend fun get(gamePath: String): GameOptions? = mutex.withLock {
+        val saved = load()[gamePath] ?: return@withLock null
+        saved.copy(
+            options = saved.options.filter { it.source in CURRENT_SOURCES },
+            picks = saved.picks.filterValues { it.substringBefore('/') in CURRENT_SOURCES },
+        )
+    }
 
     /** Merges [options] into the game's list by key (new ones last, existing order and picks kept); [wide] sticks once true. */
     suspend fun record(gamePath: String, options: List<ArtOption>, wide: Boolean) = mutex.withLock {

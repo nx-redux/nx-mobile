@@ -112,7 +112,7 @@ object Sgdb {
  * then `grids/game` when [ArtSlot.GRID] is wanted, `heroes/game` when [ArtSlot.HERO] is (the engine's want rule) and
  * `logos/game` when [ArtSlot.WHEEL] is. 401 / 403 (the key refused) stop the source for the job, as 429 and 5xx do
  * when asked again once after [BUSY_WAIT_MS]; no connection pauses the job. The API publishes no rate limit: paced
- * [RATE_MS] like TheGamesDB. A job asks each request once ([answers]): regional variants share the search and the game.
+ * [RATE_MS]. A job asks each request once ([answers]): regional variants share the search and the game.
  */
 class SteamGridDbSource(
     private val http: ScraperHttp, private val key: () -> String?, now: () -> Long, private val sleep: suspend (Long) -> Unit,

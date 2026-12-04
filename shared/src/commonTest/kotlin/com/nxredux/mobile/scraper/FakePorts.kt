@@ -172,7 +172,6 @@ class FakeCredentials(override val devId: String = "DEV", override val devPasswo
     override var user: String? = null
     override var password: String? = null
     override var sgdbKey: String? = null
-    override var tgdbUserKey: String? = null
 }
 
 class FakeHost(var games: List<LibraryGameRef>, var hidden: List<LibraryGameRef> = emptyList()) : ArtworkHost {

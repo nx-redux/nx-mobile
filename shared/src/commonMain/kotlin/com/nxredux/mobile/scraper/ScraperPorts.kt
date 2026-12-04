@@ -55,15 +55,11 @@ interface ScrapeRunner { fun keepAlive(active: Boolean, progress: String?) }
 
 /**
  * Build-time ScreenScraper dev credentials (empty = ScreenScraper off), the user's optional ScreenScraper login, the
- * user's own TheGamesDB API key ([tgdbUserKey], null = TheGamesDB off; stored only once checked; the app ships none) and
  * the user's own SteamGridDB API key ([sgdbKey], null = SteamGridDB off; stored only once checked).
  */
 interface ScraperCredentials {
     val devId: String
     val devPassword: String
-    var tgdbUserKey: String?
-        get() = null
-        set(value) {}
     var sgdbKey: String?
         get() = null
         set(value) {}

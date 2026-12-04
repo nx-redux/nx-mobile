@@ -433,63 +433,6 @@ class ArtworkControllerTest {
         assertEquals(0, rig.http.count(ScraperRequest.API))   // ScreenScraper is off: never called
     }
 
-    @Test fun tgdbAllowanceIsAFreeReadOnlyWithAKey() = runTest {
-        val tgdbHttp = FakeHttp().apply { on("API/Limit", HttpResult(200, TgdbFixtures.limit(left = 1820).encodeToByteArray())) }
-        val rig = Rig(this, emptyList(), more = listOf(TheGamesDbSource(tgdbHttp, { "K" }, { 0L }) {}))
-        assertTrue(rig.controller.tgdbAvailable)
-        assertEquals(1820, rig.controller.tgdbAllowance())
-        assertEquals(1820, rig.controller.state.value.tgdbLeft)
-        assertEquals(1, tgdbHttp.count("API/Limit"))
-        val none = Rig(this, emptyList())
-        assertFalse(none.controller.tgdbAvailable)
-        assertEquals(null, none.controller.tgdbAllowance())
-        val off = Rig(this, emptyList(), more = listOf(TheGamesDbSource(FakeHttp(), { "" }, { 0L }) {}))
-        assertFalse(off.controller.tgdbAvailable)
-        assertEquals(null, off.controller.tgdbAllowance())
-    }
-
-    @Test fun tgdbKeySavedOnlyWhenValidAndTheSourceIsOffWithoutIt() = runTest {
-        val creds = FakeCredentials()
-        val tgHttp = FakeHttp()
-        val tg = TheGamesDbSource(tgHttp, { creds.tgdbUserKey.orEmpty() }, { 0L }) {}
-        val rig = Rig(this, emptyList(), creds, more = listOf(tg))
-        // No key shipped: the source is there (its Account rows) but off until the user adds one.
-        assertTrue(rig.controller.tgdbSupported)
-        assertFalse(rig.controller.tgdbAvailable)
-        assertFalse(rig.controller.tgdbKeySet)
-        assertNull(rig.controller.tgdbAllowance())
-        for ((answer, result) in listOf(
-            HttpResult(200, TgdbFixtures.unknownKey.encodeToByteArray()) to KeyResult.BAD_KEY, HttpResult(403, null) to KeyResult.BAD_KEY,
-            HttpResult(-1, null) to KeyResult.OFFLINE, HttpResult(503, null) to KeyResult.UNAVAILABLE,
-        )) {
-            tgHttp.set("apikey=BAD", answer)
-            assertEquals(result, rig.controller.setTgdbKey("BAD"))
-            assertNull(creds.tgdbUserKey)
-            assertFalse(rig.controller.tgdbAvailable)
-        }
-        assertEquals(KeyResult.BAD_KEY, rig.controller.setTgdbKey("  "))
-        tgHttp.set("apikey=GOOD", HttpResult(200, TgdbFixtures.limit(left = 2000).encodeToByteArray()))
-        assertEquals(KeyResult.OK, rig.controller.setTgdbKey(" GOOD "))
-        assertEquals("GOOD", creds.tgdbUserKey)
-        assertTrue(rig.controller.tgdbKeySet && rig.controller.tgdbAvailable)
-        assertNull(rig.controller.state.value.tgdbLeft)   // unknown until read
-        assertEquals(2000, rig.controller.tgdbAllowance())
-        assertEquals(2000, rig.controller.state.value.tgdbLeft)
-        // A refused new key leaves the saved one.
-        tgHttp.set("apikey=OTHER", HttpResult(200, TgdbFixtures.unknownKey.encodeToByteArray()))
-        assertEquals(KeyResult.BAD_KEY, rig.controller.setTgdbKey("OTHER"))
-        assertEquals("GOOD", creds.tgdbUserKey)
-        // Removing it turns the source off again and forgets the allowance.
-        rig.controller.clearTgdbKey()
-        assertNull(creds.tgdbUserKey)
-        assertNull(rig.controller.state.value.tgdbLeft)
-        assertFalse(tg.enabled || rig.controller.tgdbAvailable || rig.controller.tgdbKeySet)
-        assertNull(rig.controller.tgdbAllowance())
-        // A build without the source: nothing to check against.
-        assertEquals(KeyResult.UNAVAILABLE, Rig(this, emptyList()).controller.setTgdbKey("K"))
-        assertFalse(Rig(this, emptyList()).controller.tgdbSupported)
-    }
-
     @Test fun sgdbKeySavedOnlyWhenValid() = runTest {
         val creds = FakeCredentials()
         val sgHttp = FakeHttp()
@@ -829,7 +772,7 @@ class ArtworkControllerTest {
     }
 
     @Test fun fetchGameDuringAJobLeavesTheJobsSourcesAsTheyAre() = runTest {
-        val other = FakeSource("other")
+        val other = FakeSource(SourceId.LIBRETRO)
         val rig = Rig(this, listOf(tetris, zelda.copy(have = Scrape.HAS_ART)), more = listOf(other))
         rig.answerAll()
         rig.http.latency = 100
@@ -849,7 +792,7 @@ class ArtworkControllerTest {
 
     // The stopped job's run still holds the shared sources while it winds down: a single fetch then waits for it.
     @Test fun aSingleFetchDuringAStopStartsTheSourcesOnlyOnceTheStoppedRunEnded() = runTest {
-        val other = FakeSource("other")
+        val other = FakeSource(SourceId.LIBRETRO)
         val rig = Rig(this, listOf(tetris, zelda.copy(have = Scrape.HAS_ART)), more = listOf(other))
         rig.answerAll()
         rig.http.latency = 100
@@ -868,7 +811,7 @@ class ArtworkControllerTest {
     // The run returns with games it never emitted (skips inside the emit interval) just as a pause stops it: they stay
     // finished, whether the loop's own merge or the pause records them.
     @Test fun gamesFinishedAsTheRunEndsAtAPauseStayFinished() = runTest {
-        val other = FakeSource("other")
+        val other = FakeSource(SourceId.LIBRETRO)
         val games = listOf(tetris.copy(have = Scrape.HAS_ART), zelda.copy(have = Scrape.HAS_ART))
         val rig = Rig(this, games, more = listOf(other), engineClock = { 0L })   // no time passes: the skips are never emitted
         rig.answerAll()
@@ -957,7 +900,7 @@ class ArtworkControllerTest {
     }
 
     /** A source with one screenshot per game it is given. */
-    private fun shots(vararg files: String) = FakeSource("other", slots = setOf(ArtSlot.SCREENSHOT)).apply {
+    private fun shots(vararg files: String) = FakeSource(SourceId.LIBRETRO, slots = setOf(ArtSlot.SCREENSHOT)).apply {
         for (f in files) offer(f, ArtSlot.SCREENSHOT, "https://o/${f.substringBefore('.')}-ss")
     }
 
@@ -983,7 +926,7 @@ class ArtworkControllerTest {
 
     @Test fun options_from_saved_list_make_no_lookup() = runTest {
         val sg = sgdb("Tetris.gb")
-        val tg = FakeSource(SourceId.TGDB, slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT))
+        val tg = FakeSource(SourceId.LIBRETRO, slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT))
         val rig = Rig(this, listOf(tetris), more = listOf(tg, sg))
         rig.answerAll()
         rig.http.on("https://g/", OK_PNG)
@@ -1027,7 +970,7 @@ class ArtworkControllerTest {
     }
 
     @Test fun a_pick_while_the_panels_fetch_runs_goes_through_at_once_and_wins_its_slot() = runTest {
-        val two = FakeSource("other", slots = setOf(ArtSlot.SCREENSHOT)).apply {
+        val two = FakeSource(SourceId.LIBRETRO, slots = setOf(ArtSlot.SCREENSHOT)).apply {
             offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://o/Tetris-ss1"); offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://o/Tetris-ss2")
         }
         val rig = Rig(this, listOf(tetris), FakeCredentials(devId = ""), more = listOf(two))

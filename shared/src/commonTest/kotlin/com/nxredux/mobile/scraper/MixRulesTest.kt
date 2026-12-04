@@ -286,7 +286,7 @@ class MixRulesTest {
 
     @Test fun aMixOnlyGameWaitsWhenScreenScraperStopsOnIt() = runTest {
         val a = ssMix().apply { fail = { SourceStop("Out of requests for today") } }
-        val rig = Rig(a, FakeSource(SourceId.TGDB, slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT)), extras = ArtExtras(mix = true))
+        val rig = Rig(a, FakeSource(SourceId.LIBRETRO, slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT)), extras = ArtExtras(mix = true))
         rig.putBoxAndShot()
         val end = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)))
         assertEquals(ItemStatus.WAITING, end.items.single().status)
@@ -296,8 +296,8 @@ class MixRulesTest {
     }
 
     @Test fun withoutScreenScraperAMixOnlyGameIsBuiltLocally() = runTest {
-        fun tgdb() = FakeSource(SourceId.TGDB, slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.WHEEL), wheelLast = true)
-        val t = tgdb()
+        fun alt() = FakeSource(SourceId.LIBRETRO, slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.WHEEL), wheelLast = true)
+        val t = alt()
         val rig = Rig(t, extras = ArtExtras(mix = true))
         rig.putBoxAndShot()
         val end = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)))
@@ -306,10 +306,10 @@ class MixRulesTest {
         assertTrue(rig.http.calls.isEmpty())
         assertEquals(MIX_PATH to ArtOrigin(ScrapeEngine.MIX_ORIGIN), rig.written.last())
         // With that source stopped as well: still built, the job not paused.
-        val t2 = tgdb()
+        val t2 = alt()
         val rig2 = Rig(t2, extras = ArtExtras(mix = true))
         rig2.putBoxAndShot()
-        val end2 = rig2.run(listOf(tetris.copy(have = Scrape.HAS_ART)), notes = mapOf(SourceId.TGDB to "Out of requests for today"))
+        val end2 = rig2.run(listOf(tetris.copy(have = Scrape.HAS_ART)), notes = mapOf(SourceId.LIBRETRO to "Out of requests for today"))
         assertEquals(ItemStatus.DONE, end2.items.single().status)
         assertEquals(JobPhase.DONE, end2.phase)
         assertTrue(t2.asked.isEmpty())

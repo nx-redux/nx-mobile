@@ -9,9 +9,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ArtOptionStoreTest {
-    private val a = ArtOption(ArtSlot.SCREENSHOT, "http://x/a", "ss", gameId = "1", assetId = "us")
-    private val b = ArtOption(ArtSlot.SCREENSHOT, "http://x/b", "ss", gameId = "1", assetId = "eu")
-    private val c = ArtOption(ArtSlot.GRID, "http://x/c", "sgdb", assetId = "7")
+    private val a = ArtOption(ArtSlot.SCREENSHOT, "http://x/a", SourceId.SS, gameId = "1", assetId = "us")
+    private val b = ArtOption(ArtSlot.SCREENSHOT, "http://x/b", SourceId.SS, gameId = "1", assetId = "eu")
+    private val c = ArtOption(ArtSlot.GRID, "http://x/c", SourceId.SGDB, assetId = "7")
 
     private fun host() = FakeHost(emptyList())
 
@@ -28,6 +28,20 @@ class ArtOptionStoreTest {
         assertFalse(s.picked("g", ArtSlot.BOX_2D))
         s.record("h", listOf(c), false)
         assertEquals(mapOf("g" to setOf(ArtSlot.SCREENSHOT)), s.picks())
+    }
+
+    @Test fun an_option_from_a_dropped_source_is_not_returned() = runTest {
+        val s = ArtOptionStore(host())
+        s.record("g", listOf(ArtOption(ArtSlot.BOX_2D, "https://t/a.png", "thegamesdb"), ArtOption(ArtSlot.BOX_2D, "https://s/b.png", SourceId.SS)), wide = true)
+        assertEquals(listOf(SourceId.SS), s.get("g")!!.options.map { it.source })
+    }
+
+    @Test fun a_pick_on_a_dropped_source_is_not_returned() = runTest {
+        val s = ArtOptionStore(host())
+        val old = ArtOption(ArtSlot.BOX_2D, "https://t/a.png", "thegamesdb")
+        s.record("g", listOf(old), wide = false)
+        s.setPick("g", ArtSlot.BOX_2D, old.key)
+        assertTrue(s.get("g")!!.picks.isEmpty())
     }
 
     @Test fun a_grid_and_hero_with_one_asset_id_are_both_kept() = runTest {

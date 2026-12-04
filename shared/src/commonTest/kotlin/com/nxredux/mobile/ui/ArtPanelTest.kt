@@ -99,7 +99,7 @@ class ArtPanelTest {
     private val mixed = listOf(
         opt(ArtSlot.SCREENSHOT, SourceId.SS, "s1", note = "us"),
         opt(ArtSlot.GRID, SourceId.SGDB, "g1"),
-        opt(ArtSlot.SCREENSHOT, SourceId.TGDB, "s2"),
+        opt(ArtSlot.SCREENSHOT, SourceId.LIBRETRO, "s2"),
         opt(ArtSlot.SCREENSHOT, SourceId.LIBRETRO, "s3"),
         opt(ArtSlot.HERO, SourceId.SGDB, "h1"),
     )
@@ -126,14 +126,14 @@ class ArtPanelTest {
         assertEquals(ArtPanelPhase.READY, p.phase)
         assertEquals(listOf("fetch wide=true", "options searchAgain=false autoSearch=false"), port.calls)   // no second search
         assertEquals(listOf("s1", "s2", "s3", "h1", "g1"), p.tiles.map { it.option.assetId })   // the screenshots (a hero is one), then the 2D boxes
-        assertEquals(listOf("ScreenScraper · us", "TheGamesDB", "libretro", "SteamGridDB · Hero", "SteamGridDB · Grid"), p.tiles.map { it.label })
+        assertEquals(listOf("ScreenScraper · us", "libretro", "libretro", "SteamGridDB · Hero", "SteamGridDB · Grid"), p.tiles.map { it.label })
         assertEquals(listOf("Screenshot", "2D box"), p.sections.map { it.title })
         assertEquals(ContentRef("file:///cache/s1"), p.tiles[0].image)   // the previews loaded
         assertNull(p.message)
     }
 
     @Test fun change_art_lists_without_a_fetch_and_marks_a_failed_preview() = runTest {
-        val port = FakePort(listOf(opt(ArtSlot.SCREENSHOT, SourceId.SS, "s1"), ArtOption(ArtSlot.SCREENSHOT, "https://m/bad", SourceId.TGDB, assetId = "s2")), currentKey = ArtOption(ArtSlot.SCREENSHOT, "https://m/bad", SourceId.TGDB, assetId = "s2").key)
+        val port = FakePort(listOf(opt(ArtSlot.SCREENSHOT, SourceId.SS, "s1"), ArtOption(ArtSlot.SCREENSHOT, "https://m/bad", SourceId.LIBRETRO, assetId = "s2")), currentKey = ArtOption(ArtSlot.SCREENSHOT, "https://m/bad", SourceId.LIBRETRO, assetId = "s2").key)
         val c = ArtPanelController(this, port, Settings(), onPicked = {})
         c.open(game, fetchFirst = false)
         assertEquals(ArtPanelPhase.LOADING, c.panel.value!!.phase)
@@ -145,7 +145,7 @@ class ArtPanelTest {
     }
 
     @Test fun a_dead_link_leaves_the_panel_an_offline_one_stays_failed() = runTest {
-        val bad = ArtOption(ArtSlot.SCREENSHOT, "https://m/bad", SourceId.TGDB, assetId = "s2")
+        val bad = ArtOption(ArtSlot.SCREENSHOT, "https://m/bad", SourceId.LIBRETRO, assetId = "s2")
         val gone = ArtOption(ArtSlot.SCREENSHOT, "https://m/gone", SourceId.LIBRETRO, assetId = "s3")
         val port = FakePort(listOf(opt(ArtSlot.SCREENSHOT, SourceId.SS, "s1"), gone, bad))
         val c = opened(port)
@@ -229,7 +229,7 @@ class ArtPanelTest {
     @Test fun sectionsInOrder() {
         val given = listOf(
             opt(ArtSlot.WHEEL, SourceId.SS, "w1"), opt(ArtSlot.BOX_3D, SourceId.SS, "b3"), opt(ArtSlot.GRID, SourceId.SGDB, "g1"),
-            opt(ArtSlot.HERO, SourceId.SGDB, "h1"), opt(ArtSlot.BOX_2D, SourceId.TGDB, "b2"), opt(ArtSlot.SCREENSHOT, SourceId.SS, "s1"),
+            opt(ArtSlot.HERO, SourceId.SGDB, "h1"), opt(ArtSlot.BOX_2D, SourceId.LIBRETRO, "b2"), opt(ArtSlot.SCREENSHOT, SourceId.SS, "s1"),
             opt(ArtSlot.MIX, SourceId.SS, "m1"),
         )
         val sections = artSections(given.map { ArtTile(it, artTileLabel(it), null, false) })
@@ -397,8 +397,8 @@ class ArtPanelTest {
     }
 
     @Test fun currentMarkPerSection() = runTest {
-        val s1 = opt(ArtSlot.SCREENSHOT, SourceId.SS, "s1"); val s2 = opt(ArtSlot.SCREENSHOT, SourceId.TGDB, "s2")
-        val b1 = opt(ArtSlot.BOX_2D, SourceId.TGDB, "b1"); val g1 = opt(ArtSlot.GRID, SourceId.SGDB, "g1")
+        val s1 = opt(ArtSlot.SCREENSHOT, SourceId.SS, "s1"); val s2 = opt(ArtSlot.SCREENSHOT, SourceId.LIBRETRO, "s2")
+        val b1 = opt(ArtSlot.BOX_2D, SourceId.LIBRETRO, "b1"); val g1 = opt(ArtSlot.GRID, SourceId.SGDB, "g1")
         val port = FakePort(listOf(s1, s2, b1, g1), currentKeys = mapOf(ArtSlot.SCREENSHOT to s2.key, ArtSlot.BOX_2D to g1.key))
         val c = opened(port)
         val p = assertNotNull(c.panel.value)
@@ -466,7 +466,7 @@ class ArtPanelTest {
         val c = ArtPanelController(this, port, Settings(), onPicked = { picked += it })
         c.open(game, fetchFirst = true)
         runCurrent()
-        c.tap(1)   // TheGamesDB's screenshot, while the fetch still runs
+        c.tap(1)   // libretro's screenshot, while the fetch still runs
         runCurrent()
         assertEquals(listOf(mixed[2]), port.picked)
         assertEquals(listOf(game.game.path), picked)

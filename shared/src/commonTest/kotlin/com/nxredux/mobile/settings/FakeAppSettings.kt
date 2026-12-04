@@ -33,7 +33,6 @@ open class FakeAppSettings(
     override var ssUsername = ""
     override var ssPassword: String? = null
     override var sgdbApiKey: String? = null
-    override var tgdbApiKey: String? = null
     override var artReplaceExisting = false
     override var showHomeTab = true
     override var showConsolesTab = true

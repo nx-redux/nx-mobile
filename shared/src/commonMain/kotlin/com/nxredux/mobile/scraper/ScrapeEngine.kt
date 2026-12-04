@@ -157,9 +157,6 @@ class ScrapeEngine(
     /** ScreenScraper among [sources] (its account calls and the Android games' lookup), or null. */
     val ss: ScreenScraperSource? = sources.firstNotNullOfOrNull { it as? ScreenScraperSource }
 
-    /** TheGamesDB among [sources] (its allowance read for the UI), or null. */
-    val tgdb: TheGamesDbSource? = sources.firstNotNullOfOrNull { it as? TheGamesDbSource }
-
     /** SteamGridDB among [sources] (its key check on save), or null. */
     val sgdb: SteamGridDbSource? = sources.firstNotNullOfOrNull { it as? SteamGridDbSource }
 
@@ -201,10 +198,9 @@ class ScrapeEngine(
         val items = ArrayList(s.items)
         val stopped = HashSet(s.notes.keys)
         fun quota() = ss?.lastQuota ?: s.quota
-        suspend fun tgdbLeft() = tgdb?.left() ?: s.tgdbLeft
         var unshown = false
         var shownAt = 0L
-        suspend fun current(): ScrapeState = s.copy(items = items.toList(), quota = quota(), tgdbLeft = tgdbLeft()).also { s = it }
+        suspend fun current(): ScrapeState = s.copy(items = items.toList(), quota = quota()).also { s = it }
         suspend fun show() { update(current()); unshown = false; shownAt = clock() }
         val flush: suspend () -> Unit = { if (unshown) show() }
         suspend fun set(i: Int, status: ItemStatus, reason: String? = null) {

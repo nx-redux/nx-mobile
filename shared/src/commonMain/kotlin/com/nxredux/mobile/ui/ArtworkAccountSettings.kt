@@ -26,7 +26,7 @@ internal suspend fun guardArtwork(error: MutableStateFlow<String?>, block: suspe
 
 /**
  * Tools → Artwork → Settings: Replace existing art, the optional art (2D box art, Wheel, Mix), the art
- * sources' accounts (ScreenScraper sign-in modal and the SteamGridDB / TheGamesDB key prompt, drafts in the screen, as
+ * sources' accounts (ScreenScraper sign-in modal and the SteamGridDB key prompt, drafts in the screen, as
  * RetroAchievements) and Reset artwork. [showPage] goes back to the Artwork page on a row.
  */
 internal class ArtworkAccountSettings(
@@ -52,8 +52,7 @@ internal class ArtworkAccountSettings(
     /**
      * In groups: Art to fetch (Replace existing art and the optional art: 2D box art, Wheel, Mix, then Fetch art and info when browsing
      * with ScreenScraper; only when fetching is available), then Accounts (ScreenScraper's login / logout row, only in a build with its credentials; the
-     * SteamGridDB key row, one row each: the key prompt, or once set Remove; TheGamesDB's key row likewise and its
-     * read-only allowance for the key in use, only once the user's key is set), and Reset artwork last, after a gap.
+     * SteamGridDB key row: the key prompt, or once set Remove), and Reset artwork last, after a gap.
      */
     private fun settingRows(): List<ArtworkSettingRow> = buildList {
         if (controller.available) {
@@ -64,7 +63,7 @@ internal class ArtworkAccountSettings(
             add(ArtworkSettingRow(ArtworkSettingKind.MIX, "Mix", onOff(settings.artMix)))
             if (controller.ssAvailable) add(ArtworkSettingRow(ArtworkSettingKind.FETCH_INFO, "Fetch art and info when browsing", onOff(settings.fetchGameInfo)))
         }
-        if (controller.ssAvailable || controller.sgdbAvailable || controller.tgdbSupported) {
+        if (controller.ssAvailable || controller.sgdbAvailable) {
             if (isNotEmpty()) add(ArtworkSettingRow(ArtworkSettingKind.GAP, ""))
             add(ArtworkSettingRow(ArtworkSettingKind.SECTION, "Accounts"))
         }
@@ -83,15 +82,6 @@ internal class ArtworkAccountSettings(
             if (set) add(ArtworkSettingRow(ArtworkSettingKind.SGDB_REMOVE, "Remove SteamGridDB key"))
             else add(ArtworkSettingRow(ArtworkSettingKind.SGDB_KEY, "SteamGridDB API key", "Not set"))
         }
-        if (controller.tgdbSupported) {
-            val set = controller.tgdbKeySet
-            if (set) add(ArtworkSettingRow(ArtworkSettingKind.TGDB_REMOVE, "Remove TheGamesDB key"))
-            else add(ArtworkSettingRow(ArtworkSettingKind.TGDB_KEY, "TheGamesDB API key", "Not set"))
-        }
-        if (controller.tgdbAvailable) {
-            val left = controller.state.value.tgdbLeft
-            add(ArtworkSettingRow(ArtworkSettingKind.TGDB_LEFT, "TheGamesDB", left?.let { "${groupThousands(it)} left this month" } ?: "—"))
-        }
         if (isNotEmpty()) add(ArtworkSettingRow(ArtworkSettingKind.GAP, ""))
         add(ArtworkSettingRow(ArtworkSettingKind.CLEAR_CACHE, "Clear unused images", formatBytes(cacheBytes)))
         add(ArtworkSettingRow(ArtworkSettingKind.RESET, "Reset artwork"))
@@ -106,9 +96,8 @@ internal class ArtworkAccountSettings(
         selection.value = ListSelection(on?.let { k -> rows.indexOfFirst { it.kind == k } }?.coerceAtLeast(0) ?: 0, rows.size)
             .landOn { rows[it].selectable }
         refreshCacheSize()
-        // The quota and allowance rows follow through [refreshSettings]; a failed read keeps "—".
+        // The quota row follows through [refreshSettings]; a failed read keeps "—".
         if (controller.ssAvailable && signedIn) scope.launch { quietly { controller.refreshQuota() } }
-        if (controller.tgdbAvailable) scope.launch { quietly { controller.tgdbAllowance() } }
     }
 
     private suspend fun quietly(block: suspend () -> Unit) = tryOrAny({}) { block() }
@@ -128,7 +117,7 @@ internal class ArtworkAccountSettings(
     /**
      * Where the highlight goes when the rows change, so a second A never lands on another action: the same row kind
      * when it is still there; ScreenScraper's login for its logout (and back), a source's key row for its Remove row (and
-     * back); otherwise the nearest row above it that stays (TheGamesDB's allowance), or the first. Never a group label or gap.
+     * back); otherwise the nearest row above it that stays, or the first. Never a group label or gap.
      */
     private fun keepRow(before: List<ArtworkSettingRow>, index: Int, rows: List<ArtworkSettingRow>): Int {
         fun at(kind: ArtworkSettingKind) = rows.indexOfFirst { it.kind == kind && it.selectable }.takeIf { it >= 0 }
@@ -141,8 +130,6 @@ internal class ArtworkAccountSettings(
             ArtworkSettingKind.SS_LOGIN -> at(ArtworkSettingKind.SS_LOGOUT)
             ArtworkSettingKind.SGDB_KEY -> at(ArtworkSettingKind.SGDB_REMOVE)
             ArtworkSettingKind.SGDB_REMOVE -> at(ArtworkSettingKind.SGDB_KEY)
-            ArtworkSettingKind.TGDB_KEY -> at(ArtworkSettingKind.TGDB_REMOVE)
-            ArtworkSettingKind.TGDB_REMOVE -> at(ArtworkSettingKind.TGDB_KEY)
             else -> null
         }?.let { return it }
         return (index - 1 downTo 0).firstNotNullOfOrNull { i -> before[i].takeIf { it.selectable }?.let { at(it.kind) } } ?: first
@@ -169,7 +156,7 @@ internal class ArtworkAccountSettings(
 
     /**
      * Checks the typed key under the loader; the source's answer decides whether it is saved
-     * ([ArtworkController.setSgdbKey] / [ArtworkController.setTgdbKey]). A saved TheGamesDB key's allowance is read next.
+     * ([ArtworkController.setSgdbKey]).
      */
     private fun submitKey(s: Screen.ArtworkSettings) {
         val key = s.draftKey.trim()
@@ -178,17 +165,11 @@ internal class ArtworkAccountSettings(
         closeKey(s)
         loader.start(message = "Checking key…", cancellable = false) {
             guardArtwork(error) {
-                val result = if (keyFor == ArtKeyFor.TGDB) controller.setTgdbKey(key) else controller.setSgdbKey(key)
+                val result = controller.setSgdbKey(key)
                 if (result == KeyResult.OK) host.showNotice(keyResultText(result, keyFor)) else error.value = keyResultText(result, keyFor)
-                if (result == KeyResult.OK && keyFor == ArtKeyFor.TGDB) refreshAllowance()
             }
             refreshSettings()
         }
-    }
-
-    /** Reads the allowance of the key now in use (after a TheGamesDB key change); a failed read keeps "—". */
-    private fun refreshAllowance() {
-        if (controller.tgdbAvailable) scope.launch { quietly { controller.tgdbAllowance() }; refreshSettings() }
     }
 
     private fun closeSignIn(s: Screen.ArtworkSettings) {
@@ -269,13 +250,9 @@ internal class ArtworkAccountSettings(
                 ArtworkSettingKind.SS_LOGOUT -> screen.value = s.copy(confirmLogout = true)
                 ArtworkSettingKind.SGDB_KEY -> screen.value = s.copy(editingKey = true, draftKey = "", keyFor = ArtKeyFor.SGDB)
                 ArtworkSettingKind.SGDB_REMOVE -> { controller.clearSgdbKey(); refreshSettings(); host.showNotice("SteamGridDB key removed") }
-                ArtworkSettingKind.TGDB_KEY -> screen.value = s.copy(editingKey = true, draftKey = "", keyFor = ArtKeyFor.TGDB)
-                ArtworkSettingKind.TGDB_REMOVE -> {
-                    controller.clearTgdbKey(); refreshSettings(); host.showNotice("TheGamesDB key removed"); refreshAllowance()
-                }
                 ArtworkSettingKind.CLEAR_CACHE -> screen.value = s.copy(confirmClearCache = true)
                 ArtworkSettingKind.RESET -> openReset()
-                ArtworkSettingKind.TGDB_LEFT, ArtworkSettingKind.SECTION, ArtworkSettingKind.GAP -> Unit
+                ArtworkSettingKind.SECTION, ArtworkSettingKind.GAP -> Unit
             }
             NxButton.B -> showPage(ArtworkAction.SETTINGS)
             else -> Unit

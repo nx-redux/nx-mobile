@@ -292,8 +292,6 @@ interface AppSettings {
     var ssPassword: String?
     /** SteamGridDB (artwork fetching): the user's own API key, saved only after a check; null = none (source off). */
     var sgdbApiKey: String?
-    /** TheGamesDB (artwork fetching): the user's own API key, saved only after a check; null = none (source off). */
-    var tgdbApiKey: String?
     /** Art settings → Replace existing art: a fetch re-downloads games that already have art (default off). */
     var artReplaceExisting: Boolean
     /** Art settings → 2D box art: a fetch also downloads the flat 2D box art beside the 3D box (default off). */

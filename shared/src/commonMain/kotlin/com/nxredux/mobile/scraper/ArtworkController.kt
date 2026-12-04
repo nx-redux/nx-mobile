@@ -86,8 +86,6 @@ class ArtworkController(
     val available: Boolean get() = engine.sources.any { it.enabled }
     /** ScreenScraper's build credentials are present (its account rows). */
     val ssAvailable: Boolean get() = engine.ss?.enabled == true
-    /** TheGamesDB has the user's key (its allowance line). */
-    val tgdbAvailable: Boolean get() = engine.tgdb?.enabled == true
 
     /** An enabled source knows [ref]'s system (an excluded tag never). */
     fun fetchable(ref: LibraryGameRef): Boolean = engine.sourcesFor(ref).isNotEmpty()
@@ -177,7 +175,7 @@ class ArtworkController(
                         _state.value = s.copy(items = s.items + add)
                     }
                     s.phase == JobPhase.PAUSED -> { replace = replace || replaceExisting; retryMisses = retryMisses || retry; startLocked(s.copy(items = s.items + add)) }
-                    add.isNotEmpty() -> { replace = replaceExisting; retryMisses = retry; startLocked(ScrapeState(JobPhase.RUNNING, add, quota = s.quota, tgdbLeft = s.tgdbLeft)) }
+                    add.isNotEmpty() -> { replace = replaceExisting; retryMisses = retry; startLocked(ScrapeState(JobPhase.RUNNING, add, quota = s.quota)) }
                 }
             } }
         }
@@ -292,7 +290,7 @@ class ArtworkController(
         haltLock.withLock { lock.withLock {
             val s = _state.value
             if (job != null || (s.phase != JobPhase.DONE && s.phase != JobPhase.CANCELLED)) return@withLock
-            val idle = ScrapeState(quota = s.quota, tgdbLeft = s.tgdbLeft)
+            val idle = ScrapeState(quota = s.quota)
             _state.value = idle
             persist(idle)
         } }
@@ -346,7 +344,7 @@ class ArtworkController(
         replace = r
         // Not saved with the job: a restored one asks misses again only when it replaces.
         retryMisses = r
-        _state.value = s.copy(quota = _state.value.quota, tgdbLeft = _state.value.tgdbLeft)
+        _state.value = s.copy(quota = _state.value.quota)
         return true
     }
 
@@ -398,7 +396,6 @@ class ArtworkController(
                 engine.run(one, { if (it == now.gamePath) now else null }, startSources = false) {}.also { e ->
                     // Artwork settings' request counts stay true after browsing fetches.
                     e.quota?.let { q -> _state.update { it.copy(quota = q) } }
-                    e.tgdbLeft?.let { n -> _state.update { it.copy(tgdbLeft = n) } }
                 }
             } finally {
                 // Their per-run answers are let go as after a job; nothing else is held by a run never started.
@@ -434,7 +431,6 @@ class ArtworkController(
                 val end = engine.run(one, { if (it == gamePath) ref else null }, replace = replaceExisting, startSources = !jobLive, wide = wide, found = { _, o -> found(o) }) {}
                 notes = end.notes
                 end.quota?.let { q -> _state.update { it.copy(quota = q) } }
-                end.tgdbLeft?.let { n -> _state.update { it.copy(tgdbLeft = n) } }
                 val item = end.items.single()
                 result = if (item.status == ItemStatus.WAITING) FetchResult(ItemStatus.ERROR, stopReason(end)) else FetchResult(item.status, item.reason)
             } finally {
@@ -631,11 +627,6 @@ class ArtworkController(
         return if (item == null || item.status.inFlightOrWaiting) FetchResult(ItemStatus.ERROR, stopReason(s) ?: "Stopped") else FetchResult(item.status, item.reason)
     }
 
-    /** TheGamesDB's requests left this month, read with the free `API/Limit` (null without a key or when unreadable). */
-    suspend fun tgdbAllowance(): Int? = withContext(work) {
-        engine.tgdb?.takeIf { it.enabled }?.allowance()?.also { n -> _state.update { it.copy(tgdbLeft = n) } }
-    }
-
     /** The build has SteamGridDB (its key rows on Account). */
     val sgdbAvailable: Boolean get() = engine.sgdb != null
     /** The user's SteamGridDB key is set (the source is on). */
@@ -650,30 +641,6 @@ class ArtworkController(
     }
 
     fun clearSgdbKey() { credentials.sgdbKey = null }
-
-    /** The engine has TheGamesDB (its key rows on Account). */
-    val tgdbSupported: Boolean get() = engine.tgdb != null
-    /** The user's own TheGamesDB key is set (TheGamesDB is off without it). */
-    val tgdbKeySet: Boolean get() = !credentials.tgdbUserKey.isNullOrEmpty()
-
-    /**
-     * Checks [key] with TheGamesDB's free `API/Limit` and stores it only when the check answers OK; anything else leaves
-     * the old one. A new key's allowance is unknown until read ([tgdbAllowance]).
-     */
-    suspend fun setTgdbKey(key: String): KeyResult = withContext(work) {
-        val k = key.trim()
-        val tgdb = engine.tgdb ?: return@withContext KeyResult.UNAVAILABLE
-        if (k.isEmpty()) return@withContext KeyResult.BAD_KEY
-        tgdb.check(k).also {
-            if (it == KeyResult.OK) { credentials.tgdbUserKey = k; _state.update { s -> s.copy(tgdbLeft = null) } }
-        }
-    }
-
-    /** Drops the user's TheGamesDB key: TheGamesDB is off again and its allowance forgotten. */
-    fun clearTgdbKey() {
-        credentials.tgdbUserKey = null
-        _state.update { it.copy(tgdbLeft = null) }
-    }
 
     suspend fun refreshQuota(): SsQuota? = withContext(work) {
         engine.ss?.quota()?.also { q -> _state.update { it.copy(quota = q) } }

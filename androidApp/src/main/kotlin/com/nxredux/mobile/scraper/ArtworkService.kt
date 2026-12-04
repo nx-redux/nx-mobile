@@ -64,11 +64,10 @@ object ArtworkService {
         val androidArt = AndroidArtFiles(app)
         val credentials = AndroidScraperCredentials(settings)
         val factory: ScrapeEngineFactory = { auth, onArt, onWritten, onAndroidArt, logged, onOptions, picked ->
-            // The sources in the order they are asked: ScreenScraper, libretro-thumbnails, TheGamesDB, SteamGridDB.
+            // The sources in the order they are asked: ScreenScraper, libretro-thumbnails, SteamGridDB.
             val sources = listOf<ArtSource>(
                 ScreenScraperSource(http, hasher, auth, System::currentTimeMillis) { delay(it) },
                 LibretroThumbnails(http, System::currentTimeMillis) { delay(it) },
-                TheGamesDbSource(http, { credentials.tgdbUserKey.orEmpty() }, System::currentTimeMillis) { delay(it) },
                 SteamGridDbSource(http, { credentials.sgdbKey }, System::currentTimeMillis) { delay(it) },
             )
             ScrapeEngine(

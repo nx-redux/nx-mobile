@@ -201,12 +201,12 @@ private fun ArtworkProgressBody(
     )
 }
 
-/** Rows whose secondary (today's requests, the allowance left) is their description, not a value. */
-private val ART_DESCRIBED_KINDS = setOf(ArtworkSettingKind.SS_LOGOUT, ArtworkSettingKind.TGDB_LEFT)
+/** Rows whose secondary (today's requests) is their description, not a value. */
+private val ART_DESCRIBED_KINDS = setOf(ArtworkSettingKind.SS_LOGOUT)
 
 /**
  * A Settings row as a touch row, as Settings' ([settingsTouchRow]): the On/Off rows (Replace existing art, 2D box art,
- * Wheel, Mix) a switch; ScreenScraper's logout and TheGamesDB's allowance their count as the line; an unset key row
+ * Wheel, Mix) a switch; ScreenScraper's logout its count as the line; an unset key row
  * its Not set (once set it is a Remove row, no value); Reset artwork `›`. A dimmed row is drawn disabled. A group
  * label and a gap as the list's.
  */
@@ -258,12 +258,6 @@ internal fun artworkSettingInfo(row: ArtworkSettingRow): SettingText = when (row
         "SteamGridDB is only used with your own free key from steamgriddb.com. A key is checked before it is saved: if " +
             "SteamGridDB turns it down, it is not saved.",
     )
-    ArtworkSettingKind.TGDB_KEY -> quiet(
-        "Only used with your own free key",
-        "TheGamesDB is only used with your own free key from thegamesdb.net. A key is checked before it is saved: if " +
-            "TheGamesDB turns it down, it is not saved.",
-    )
-    ArtworkSettingKind.TGDB_LEFT -> SettingText(row.secondary.orEmpty(), "The requests your TheGamesDB key has left this month.")
     ArtworkSettingKind.CLEAR_CACHE -> quiet(
         "Delete pictures kept for Change art",
         "Delete the pictures kept for Change art that you aren't using. They download again when you change art.",
@@ -272,12 +266,12 @@ internal fun artworkSettingInfo(row: ArtworkSettingRow): SettingText = when (row
         "Delete art the app fetched",
         "Delete art the app fetched, for every console or one. Art you added yourself is kept.",
     )
-    ArtworkSettingKind.SGDB_REMOVE, ArtworkSettingKind.TGDB_REMOVE, ArtworkSettingKind.SECTION, ArtworkSettingKind.GAP -> SettingText("")
+    ArtworkSettingKind.SGDB_REMOVE, ArtworkSettingKind.SECTION, ArtworkSettingKind.GAP -> SettingText("")
 }
 
 /**
  * Artwork Settings' hints for the highlighted row, as Settings' ([settingsHints]): an On/Off row A Toggle
- * ([valueHints]); TheGamesDB's allowance and a dimmed row Back only; the rest A Select. X Info while its description is cut off
+ * ([valueHints]); a dimmed row Back only; the rest A Select. X Info while its description is cut off
  * or says more ([info]).
  */
 internal fun artworkSettingsHints(row: ArtworkSettingRow?, touch: NxSettingRow?, info: Boolean): List<Hint> {
@@ -285,7 +279,7 @@ internal fun artworkSettingsHints(row: ArtworkSettingRow?, touch: NxSettingRow?,
     val x = if (info) listOf(Hint(NxButton.X, "Info")) else emptyList()
     return when {
         row == null || !row.selectable -> listOf(back)
-        !row.enabled || row.kind == ArtworkSettingKind.TGDB_LEFT -> listOf(back) + x
+        !row.enabled -> listOf(back) + x
         touch?.control == NxSettingControl.SWITCH -> listOf(back) + touch.valueHints + x
         else -> listOf(back, Hint(NxButton.A, "Select")) + x
     }

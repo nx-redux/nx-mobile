@@ -1,7 +1,7 @@
 package com.nxredux.mobile.scraper
 
 /**
- * The looser title tier tried after a source's exact match misses: SteamGridDB and TheGamesDB through [pick],
+ * The looser title tier tried after a source's exact match misses: SteamGridDB through [pick],
  * libretro's name list through [Libretro.bestListed]. Two steps, each only when the one before found nothing:
  * 1. [loose] keys equal: punctuation ignored, `&` = `and`, a leading "The" or a No-Intro trailing article dropped,
  *    trailing version words dropped (`v1.004`, `Rev A`, `Version`), Roman numerals II-IV, VI-IX as digits, a trailing
@@ -72,9 +72,14 @@ internal object TitleMatch {
         return loose(b.substring(0, sep.range.first), tags).takeIf { ' ' in it }
     }
 
-    /** The name a source is searched with: [Tgdb.queryName] without trailing version numbers (`v1.004`, `Rev A`). */
+    private val BRACKETS = Regex("""\s*[(\[][^)\]]*[)\]]""")
+
+    /** The name searched and matched: the shown name without bracketed text (region, revision, dump tags). */
+    fun queryName(name: String): String = name.replace(BRACKETS, "").trim().ifEmpty { name.trim() }
+
+    /** The name a source is searched with: [queryName] without trailing version numbers (`v1.004`, `Rev A`). */
     fun searchTerm(name: String): String {
-        var s = Tgdb.queryName(name)
+        var s = queryName(name)
         while (true) { val t = s.replace(SEARCH_VERSION, "").trim(); if (t == s || t.isEmpty()) return s; s = t }
     }
 
@@ -83,13 +88,13 @@ internal object TitleMatch {
 
     /**
      * An API's search results ([items], in its relevance order) whose [title] matches the user's [name] in the first
-     * tier that has any, in the given order: exact ([normaliseTitle] of [Tgdb.queryName]), then [loose], then [head]
+     * tier that has any, in the given order: exact ([normaliseTitle] of [queryName]), then [loose], then [head]
      * only when the **first** result is a head hit and all head hits are [oneTitle]. Titles keep their groups (tags =
-     * false). The first-result rule keeps fan games and hacks out ("Pokémon FireRed: VR Missions" on TheGamesDB,
-     * "Sonic the Hedgehog 2: Build a Burger" on SteamGridDB, both listed below the search's best answer).
+     * false). The first-result rule keeps fan games and hacks out
+     * ("Sonic the Hedgehog 2: Build a Burger" on SteamGridDB, listed below the search's best answer).
      */
     fun <T> pick(items: List<T>, name: String, title: (T) -> String): List<T> {
-        val exact = normaliseTitle(Tgdb.queryName(name))
+        val exact = normaliseTitle(queryName(name))
         items.filter { normaliseTitle(title(it)) == exact }.let { if (it.isNotEmpty()) return it }
         val want = loose(name).ifEmpty { return emptyList() }
         items.filter { loose(title(it), tags = false) == want }.let { if (it.isNotEmpty()) return it }

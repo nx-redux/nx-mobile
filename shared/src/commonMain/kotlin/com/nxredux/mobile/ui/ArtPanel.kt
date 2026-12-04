@@ -192,7 +192,6 @@ data class ArtPanel(
 internal fun artTileLabel(o: ArtOption): String {
     val name = when (o.source) {
         SourceId.SS -> "ScreenScraper"
-        SourceId.TGDB -> "TheGamesDB"
         SourceId.LIBRETRO -> "libretro"
         SourceId.SGDB -> "SteamGridDB"
         else -> o.source

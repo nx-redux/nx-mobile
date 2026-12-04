@@ -22,14 +22,14 @@ data class ArtworkRow(val action: ArtworkAction, val label: String)
 data class ArtworkConsole(val name: String, val tags: Set<String>, val missing: Int = 0)
 
 /** Whose API key the Settings key prompt edits. */
-enum class ArtKeyFor(val label: String) { SGDB("SteamGridDB"), TGDB("TheGamesDB") }
+enum class ArtKeyFor(val label: String) { SGDB("SteamGridDB") }
 
 /**
  * Artwork → Settings' rows: Replace existing art, the optional art (2D box, wheel, mix), the art sources' accounts, Reset
  * artwork; [SECTION] a group's label and [GAP] the space before one, never selected.
  */
 enum class ArtworkSettingKind {
-    SECTION, GAP, REPLACE, BOX2D, WHEEL, MIX, FETCH_INFO, SS_LOGIN, SS_LOGOUT, SGDB_KEY, SGDB_REMOVE, TGDB_KEY, TGDB_REMOVE, TGDB_LEFT, CLEAR_CACHE, RESET;
+    SECTION, GAP, REPLACE, BOX2D, WHEEL, MIX, FETCH_INFO, SS_LOGIN, SS_LOGOUT, SGDB_KEY, SGDB_REMOVE, CLEAR_CACHE, RESET;
 
     /** The On/Off rows that step on A / LEFT / RIGHT (when enabled). */
     val toggle: Boolean get() = this == REPLACE || this == BOX2D || this == WHEEL || this == MIX || this == FETCH_INFO

@@ -9,8 +9,7 @@ plugins {
 }
 
 // Build-time secrets, env first, then local.properties (gitignored), else "" (that source is off): the ScreenScraper
-// developer credentials (TheGamesDB takes only the user's own key, entered in the app; the app ships none). Values are
-// never printed; they only reach BuildConfig, XOR-encoded (nx-redux's gen-ss-credentials.sh, done here): a `byte[]`
+// developer credentials. Values are never printed; they only reach BuildConfig, XOR-encoded (nx-redux's gen-ss-credentials.sh, done here): a `byte[]`
 // <NAME>_ENC plus its key <NAME>_KEY, decoded at run time by ScraperSecret, so the plain text is not in the dex for
 // `strings` or jadx to find. Obfuscation against casual extraction, not secrecy: the key ships beside it. The key is
 // SHA-256 of a fixed salt, the field name and the value, so it differs per field and per value yet is the same on every

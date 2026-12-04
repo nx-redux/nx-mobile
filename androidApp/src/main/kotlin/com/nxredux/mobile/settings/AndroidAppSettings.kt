@@ -146,7 +146,6 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var ssPassword: String? by nullableString(KEY_SS_PASSWORD)
 
     override var sgdbApiKey: String? by nullableString(KEY_SGDB_KEY)
-    override var tgdbApiKey: String? by nullableString(KEY_TGDB_KEY)
 
     override var artReplaceExisting: Boolean by bool(KEY_ART_REPLACE, false)
     override var artBox2d: Boolean by bool(KEY_ART_BOX2D, false)
@@ -457,7 +456,6 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_MENU_ACCENT = "menu_accent"
         private const val KEY_MENU_ACCENT2 = "menu_accent2"
         private const val KEY_SGDB_KEY = "sgdb_api_key"
-        private const val KEY_TGDB_KEY = "tgdb_api_key"
         private const val KEY_GAME_TIME_DEVICE = "game_time_device_id"
     }
 }

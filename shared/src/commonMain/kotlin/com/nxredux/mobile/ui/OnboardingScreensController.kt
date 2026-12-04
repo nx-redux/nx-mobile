@@ -41,7 +41,6 @@ internal val ONBOARDING_TAB_STEPS = mapOf(
 /** The artwork step's rows: the sources' accounts, then its two buttons. */
 private const val ART_SCREENSCRAPER = "ScreenScraper"
 private const val ART_SGDB_KEY = "SteamGridDB key"
-private const val ART_TGDB_KEY = "TheGamesDB key"
 private const val ART_FETCH_NOW = "Fetch now"
 private const val ART_SKIP = "Skip"
 
@@ -205,13 +204,12 @@ internal class OnboardingScreensController(
         // The artwork step opens on Fetch now (else Skip), past its accounts' rows.
         if (onboarding.step == OnboardingStep.ARTWORK) onboardingArtRows().size else 0
 
-    /** The artwork step's account rows: ScreenScraper's sign-in, the SteamGridDB and TheGamesDB keys, those this build offers. */
+    /** The artwork step's account rows: ScreenScraper's sign-in, the SteamGridDB key, those this build offers. */
     private fun onboardingArtRows(): List<NxRow> {
         val art = host.artwork() ?: return emptyList()
         return listOfNotNull(
             NxRow(ART_SCREENSCRAPER, secondary = art.ssUser ?: "Sign in").takeIf { art.ssOffered },
             NxRow(ART_SGDB_KEY, secondary = if (art.sgdbKeySet) "Set" else "Not set").takeIf { art.sgdbOffered },
-            NxRow(ART_TGDB_KEY, secondary = if (art.tgdbKeySet) "Set" else "Not set").takeIf { art.tgdbOffered },
         )
     }
 
@@ -219,7 +217,7 @@ internal class OnboardingScreensController(
     private fun submitOnboardingArt(s: Screen.Onboarding) {
         val art = host.artwork() ?: return
         val key = s.artKey
-        val row = s.rows.indexOfFirst { it.label == if (key == null) ART_SCREENSCRAPER else if (key == ArtKeyFor.SGDB) ART_SGDB_KEY else ART_TGDB_KEY }
+        val row = s.rows.indexOfFirst { it.label == if (key == null) ART_SCREENSCRAPER else ART_SGDB_KEY }
         if (key == null && (s.draftUser.isBlank() || s.draftPassword.isBlank())) { error.value = "Enter a username and password"; return }
         if (key != null && s.draftKey.isBlank()) { error.value = "Enter a ${key.label} API key"; return }
         screen.value = s.copy(artSignIn = false, artKey = null, draftPassword = "", draftKey = "")
@@ -486,7 +484,6 @@ internal class OnboardingScreensController(
             OnboardingStep.ARTWORK -> when (s.rows.getOrNull(index)?.label) {
                 ART_SCREENSCRAPER -> screen.value = s.copy(artSignIn = true, draftUser = deps.settings.ssUsername, draftPassword = "")
                 ART_SGDB_KEY -> screen.value = s.copy(artKey = ArtKeyFor.SGDB, draftKey = "")
-                ART_TGDB_KEY -> screen.value = s.copy(artKey = ArtKeyFor.TGDB, draftKey = "")
                 ART_FETCH_NOW -> { host.artwork()?.fetchInBackground(); onboardingNext() }
                 else -> onboardingNext()   // Skip
             }
