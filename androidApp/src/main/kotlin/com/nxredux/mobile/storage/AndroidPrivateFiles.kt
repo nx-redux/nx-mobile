@@ -31,6 +31,11 @@ class AndroidPrivateFiles internal constructor(private val dir: File) : PrivateF
         file(name).writeAtomically(text.encodeToByteArray())
     }
 
+    override suspend fun delete(name: String): Boolean = withContext(Dispatchers.IO) {
+        val f = file(name)
+        f.delete() || !f.exists()
+    }
+
     /** Appends in place (created when absent), synced to disk before returning; a failure part-way may tear the last line. */
     override suspend fun append(name: String, text: String) = withContext(Dispatchers.IO) {
         val f = file(name)

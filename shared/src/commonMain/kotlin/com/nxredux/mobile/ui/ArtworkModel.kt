@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.FetchResult
 import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.KeyResult
@@ -48,6 +49,62 @@ data class ArtworkSettingRow(val kind: ArtworkSettingKind, val label: String, va
 
 /** What Reset artwork deletes: every logged file ([tags] null) or a console's. */
 data class ResetScope(val label: String, val tags: Set<String>?)
+
+/** Reset artwork's kinds in row order. Square is offered only while it can be on file ([Screen.ArtworkReset.offered]). */
+internal val RESET_KINDS = listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE)
+
+internal const val RESET_DELETE_ROW = "Delete fetched art ›"
+
+/** The confirm's buttons when a chosen kind is still on in Art to fetch. */
+internal val RESET_TURN_OFF_CHOICES = listOf("Delete", "Delete and turn off")
+
+internal fun resetKindLabel(k: ArtSlot): String = when (k) {
+    ArtSlot.SCREENSHOT, ArtSlot.HERO -> "Screenshot"
+    ArtSlot.BOX_3D -> "3D box"
+    ArtSlot.BOX_2D, ArtSlot.GRID -> "2D box"
+    ArtSlot.WHEEL -> "Wheel"
+    ArtSlot.MIX -> "Mix"
+    ArtSlot.SQUARE -> "Square"
+}
+
+private fun resetKindNoun(k: ArtSlot): String = when (k) {
+    ArtSlot.SCREENSHOT, ArtSlot.HERO -> "screenshots"
+    ArtSlot.BOX_3D -> "3D boxes"
+    ArtSlot.BOX_2D, ArtSlot.GRID -> "2D boxes"
+    ArtSlot.WHEEL -> "wheels"
+    ArtSlot.MIX -> "mixes"
+    ArtSlot.SQUARE -> "square art"
+}
+
+/** "a", "a and b", "a, b and c". */
+private fun joinAnd(items: List<String>): String =
+    if (items.size < 2) items.joinToString() else items.dropLast(1).joinToString(", ") + " and " + items.last()
+
+/** Reset artwork's rows: the console scope, All kinds, one row per offered kind, then the delete. */
+internal sealed interface ResetRow {
+    val label: String
+    data object Consoles : ResetRow { override val label = "Consoles" }
+    data object AllKinds : ResetRow { override val label = "All kinds" }
+    data class Kind(val slot: ArtSlot) : ResetRow { override val label get() = resetKindLabel(slot) }
+    data object Delete : ResetRow { override val label = RESET_DELETE_ROW }
+}
+
+internal fun resetRows(s: Screen.ArtworkReset): List<ResetRow> =
+    listOf(ResetRow.Consoles, ResetRow.AllKinds) + s.offered.map(ResetRow::Kind) + ResetRow.Delete
+
+/**
+ * Reset's confirm: what goes ([kinds] empty: all art) and where ("every console" for All), and the chosen kinds
+ * [stillOn] in Art to fetch, which the next fetch would bring back.
+ */
+internal fun resetConfirmText(scope: ResetScope, kinds: Set<ArtSlot>, stillOn: List<ArtSlot>): String {
+    val what = if (kinds.isEmpty()) "art" else joinAnd(RESET_KINDS.filter { it in kinds }.map(::resetKindNoun))
+    val where = if (scope.tags == null) "every console" else scope.label
+    val text = "Delete fetched $what for $where? Art you added yourself is kept."
+    if (stillOn.isEmpty()) return text
+    val names = stillOn.mapIndexed { i, k -> resetKindLabel(k).let { if (i == 0) it else it.replaceFirstChar(Char::lowercaseChar) } }
+    val verb = if (stillOn.size == 1) "is" else "are"
+    return "$text ${joinAnd(names)} $verb still on in Art to fetch, so the next fetch brings them back."
+}
 
 /** The Artwork page's status lines: the job and stopped sources' notes (none while idle), or why the build can't fetch. */
 internal fun artworkDetails(available: Boolean, state: ScrapeState): List<String> = buildList {

@@ -197,6 +197,98 @@ class ArtworkControllerTest {
         assertEquals(tetris.gamePath to ArtRefs(screenshot = "Home/Roms/GB/.media/screenshot/Tetris.png"), rig.host.applied.single())
     }
 
+    /** Tetris with a logged screenshot, wheel and mix (the app's) on disk. */
+    private suspend fun TestScope.loggedShotWheelMix(): Rig {
+        val rig = Rig(this, listOf(tetris))
+        rig.fs.putMedia("screenshot", "Tetris.png", byteArrayOf(1))
+        rig.fs.putMedia("wheel", "Tetris.png", byteArrayOf(2))
+        rig.fs.putMedia("mix", "Tetris.png", byteArrayOf(3))
+        rig.host.files[ArtworkController.LOG_FILE] =
+            "Roms/GB/.media/screenshot/Tetris.png\tscreenscraper\t42\tss\nRoms/GB/.media/wheel/Tetris.png\tsteamgriddb\t5\t6\n" +
+                "Roms/GB/.media/mix/Tetris.png\tdevice\t\t\n"
+        return rig
+    }
+
+    @Test fun reset_deletes_only_the_chosen_kinds() = runTest {
+        val rig = loggedShotWheelMix()
+        assertEquals(ResetResult(1), rig.controller.resetArt(setOf("GB"), setOf(ArtSlot.WHEEL)))
+        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/wheel/Tetris.png"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"))
+        assertEquals(
+            setOf("Roms/GB/.media/screenshot/Tetris.png", "Roms/GB/.media/mix/Tetris.png"),
+            WrittenArtLog.decode(rig.host.files.getValue(ArtworkController.LOG_FILE)).entries,
+        )
+        // Every console: the same kinds only.
+        assertEquals(ResetResult(1), rig.controller.resetArt(null, setOf(ArtSlot.SCREENSHOT)))
+        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"))
+    }
+
+    @Test fun reset_keeps_hand_placed_art() = runTest {
+        val rig = Rig(this, listOf(tetris, zelda))
+        rig.fs.putMedia("wheel", "Tetris.png", byteArrayOf(1))
+        rig.fs.putMedia("wheel", "Zelda.png", byteArrayOf(2))   // hand-placed: never logged
+        rig.host.files[ArtworkController.LOG_FILE] = "Roms/GB/.media/wheel/Tetris.png\tsteamgriddb\t5\t6\n"
+        assertEquals(ResetResult(1), rig.controller.resetArt(null, setOf(ArtSlot.WHEEL)))
+        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/wheel/Tetris.png"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/wheel/Zelda.png"))
+    }
+
+    @Test fun a_mix_stays_unless_chosen() = runTest {
+        val rig = loggedShotWheelMix()
+        assertEquals(ResetResult(1), rig.controller.resetArt(setOf("GB"), setOf(ArtSlot.SCREENSHOT)))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/mix/Tetris.png"))
+        assertEquals(ResetResult(1), rig.controller.resetArt(setOf("GB"), setOf(ArtSlot.MIX)))
+        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/mix/Tetris.png"))
+    }
+
+    @Test fun a_kinds_reset_keeps_info_files_and_clears_only_those_kinds_picks() = runTest {
+        val rig = loggedShotWheelMix()
+        val info = rig.controller.info!!
+        assertTrue(info.write(tetris, StoredGameInfo(synopsis = "Blocks fall.", ssId = "42", fetchedAt = 1L)))
+        val store = ArtOptionStore(rig.host)
+        store.setPick(tetris.gamePath, ArtSlot.WHEEL, ArtOptionStore.CLEARED)
+        store.setPick(tetris.gamePath, ArtSlot.SCREENSHOT, "ss-key")
+        rig.controller.resetArt(null, setOf(ArtSlot.WHEEL))
+        assertEquals("Blocks fall.", info.read(tetris)?.synopsis)
+        assertEquals(setOf(ArtSlot.SCREENSHOT), ArtOptionStore(rig.host).pickedSlots(tetris.gamePath))
+    }
+
+    @Test fun reset_of_every_kind_keeps_only_the_picked_match_ids() = runTest {
+        val rig = Rig(this, listOf(tetris, zelda))
+        val info = rig.controller.info!!
+        assertTrue(info.write(tetris, StoredGameInfo(synopsis = "Blocks fall.", ssId = "42", fetchedAt = 1L, sgdbId = "7", sgdbPicked = true)))
+        assertTrue(info.write(zelda, StoredGameInfo(synopsis = "A link.", ssId = "9", fetchedAt = 1L)))
+        assertEquals(ResetResult(1), rig.controller.resetArt(setOf("GB")))   // Zelda's; Tetris's is rewritten, not deleted
+        assertEquals(StoredGameInfo(sgdbId = "7", sgdbPicked = true), info.read(tetris))
+        assertNull(info.read(zelda))
+        assertTrue("Roms/GB/.media/info/Tetris.json" in WrittenArtLog.decode(rig.host.files.getValue(ArtworkController.LOG_FILE)).entries)
+    }
+
+    @Test fun reset_of_android_keeps_only_its_picked_match_ids() = runTest {
+        val a = Scrape.androidGame("com.a/.Main", "A")
+        val b = Scrape.androidGame("com.b/.Main", "B")
+        val rig = Rig(this, listOf(tetris, a, b))
+        val info = rig.controller.info!!
+        assertTrue(info.write(a, StoredGameInfo(ssId = "1", ssPicked = true, sgdbId = "2")))
+        assertTrue(info.write(b, StoredGameInfo(ssId = "3", sgdbId = "4")))
+        rig.controller.resetArt(setOf(ANDROID_CONSOLE_TAG), setOf(ArtSlot.SCREENSHOT))   // a kinds reset: ids untouched
+        assertEquals(StoredGameInfo(ssId = "3", sgdbId = "4"), info.read(b))
+        rig.controller.resetArt(setOf(ANDROID_CONSOLE_TAG))
+        assertEquals(StoredGameInfo(ssId = "1", ssPicked = true), info.read(a))
+        assertNull(info.read(b))
+    }
+
+    @Test fun a_kinds_reset_of_android_deletes_only_those_pictures() = runTest {
+        val a = Scrape.androidGame("com.a/.Main", "A")
+        val rig = Rig(this, listOf(tetris, a))
+        rig.art.files[a.fileName] = byteArrayOf(1)
+        rig.art.others[a.fileName to ArtSlot.WHEEL] = byteArrayOf(2)
+        assertEquals(ResetResult(1), rig.controller.resetArt(setOf(ANDROID_CONSOLE_TAG), setOf(ArtSlot.WHEEL)))
+        assertNotNull(rig.art.files[a.fileName])
+        assertNull(rig.art.others[a.fileName to ArtSlot.WHEEL])
+        assertEquals(1, rig.androidRefreshed)
+    }
+
     @Test fun resetRemovesTheSlotFoldersItEmptiedAndMediaWhenNothingIsLeft() = runTest {
         val rig = Rig(this, listOf(tetris, sonic))
         rig.http.on("romnom=", found("ss" to "https://m/ss.png", "box-2D" to "https://m/box.png"))

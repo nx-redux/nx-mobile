@@ -18,6 +18,10 @@ data class GameMatch(
         else -> this
     }
 
+    /** Only the ids the user picked, the automatic ones dropped; null when neither was picked. */
+    fun pickedOnly(): GameMatch? =
+        if (!ssPicked && !sgdbPicked) null else GameMatch(ssId.takeIf { ssPicked }, sgdbId.takeIf { sgdbPicked }, ssPicked, sgdbPicked)
+
     /** [id] picked by the user for [source] ([SourceId]). */
     fun picked(source: String, id: String): GameMatch = when (source) {
         SourceId.SS -> copy(ssId = id, ssPicked = true)

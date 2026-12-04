@@ -5,6 +5,7 @@ import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.tryOrAny
+import com.nxredux.mobile.tryOrNull
 import com.nxredux.mobile.tryQuietly
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -816,22 +817,36 @@ class ArtworkController(
     }
 
     /**
-     * Deletes the logged art files of the games in scope ([tags] null = every logged file: typed art, game info and the
-     * app's legacy untyped mixes; one whose delete failed stays logged and uncounted), removes the slot and `.media` folders
-     * that left empty, and, for Android's scope or All, the Android games console's stored screenshots; then re-reads
-     * what is left on disk for every game whose art paths were touched (hidden games too), so hand-placed art stays in
-     * the index. The scope's Change art lists, picks and previews are forgotten too (All: every preview). A running job
-     * is paused only when it still has games in scope to fetch; an in-flight [fetchGame] finishes first.
+     * Deletes the logged art files of the games in scope ([tags] null = every logged file) of [kinds] (null = every kind:
+     * typed art, game info and the app's legacy untyped mixes; else only those kinds' files, info never), one whose delete
+     * failed staying logged and uncounted; removes the slot and `.media` folders that left empty, and, for Android's
+     * scope or All, the Android games console's stored pictures of those kinds. An info file holding a picked match is
+     * rewritten with only the picked ids instead of deleted, an Android game's too. Then re-reads what is left on disk
+     * for every game whose art paths were touched (hidden games too), so hand-placed art stays in the index. Every
+     * kind: the scope's Change art lists, picks and previews are forgotten (All: every preview); some kinds: only those
+     * kinds' picks, so a fetch may fill them again. A running job is paused only when it still has games in scope to
+     * fetch; an in-flight [fetchGame] finishes first.
      */
-    suspend fun resetArt(tags: Set<String>?): ResetResult = withContext(work) {
+    suspend fun resetArt(tags: Set<String>?, kinds: Set<ArtSlot>? = null): ResetResult = withContext(work) {
         val up = tags?.mapTo(HashSet()) { it.uppercase() }
         val paused = halt(JobPhase.PAUSED) { s -> s.items.any { it.status.inFlightOrWaiting && (up == null || it.tag.uppercase() in up) } }
+        val files = kinds?.mapTo(HashSet()) { it.fileSlot }
         singleLock.withLock { pickLock.withLock {   // a pick going through finishes first
             val games = host.allLibraryGames().distinctBy { it.gamePath }
+            val scopeGames = up?.let { u -> games.filter { g -> g.tag.uppercase() in u } }
             // By console: exactly the art paths of its games (a folder shared with another console's games is not a scope).
-            val scopePaths = up?.let { games.filter { g -> g.tag.uppercase() in it }.flatMapTo(HashSet(), ::artPaths) }
+            val scopePaths = scopeGames?.flatMapTo(HashSet(), ::artPaths)
+            val info = engine.info
+            // The logged info files whose game holds a picked match: rewritten after the deletes, never deleted.
+            val keepInfo = if (files != null || info == null) emptyMap() else {
+                val logged = log.read { it.entries.toHashSet() }
+                (scopeGames ?: games).mapNotNull { g ->
+                    ArtPaths.targetOrNull(g)?.infoPath?.takeIf { it in logged && info.pickedMatch(g) != null }?.let { it to g }
+                }.toMap()
+            }
             val (before, deleted) = log.edit { l ->
-                val inScope = if (scopePaths == null) l.entries.toList() else l.entries.filter { it in scopePaths }
+                val inScope = (if (scopePaths == null) l.entries.toList() else l.entries.filter { it in scopePaths })
+                    .filter { it !in keepInfo && (files == null || loggedKind(it) in files) }
                 val touched = inScope.toSet()
                 // Each touched game's files before the deletes: tells the mirror's refs from an extra folder's own (refs
                 // only: the hero flag would ask the log, whose lock this holds).
@@ -842,24 +857,42 @@ class ArtworkController(
                 engine.removeEmptyArtDirs(inScope)
                 before to results.count { it.value == ScrapeEngine.Deleted.DELETED }
             }
-            engine.info?.forgetCached()
-            // The Android games console's screenshots are app-private, outside the log: Android's scope or All deletes them.
+            info?.forgetCached()
+            for (g in keepInfo.values) tryQuietly { info?.keepPickedOnly(g) }   // after the edit: a write logs its path
+            // The Android games console's pictures and ids are app-private, outside the log: Android's scope or All has them.
             val android = up == null || ANDROID_CONSOLE_TAG in up
-            val androidDeleted = if (android) engine.deleteAndroidArt() else 0
+            val androidGames = if (android) host.libraryGames().filter { it.android } else emptyList()
+            val androidDeleted = when {
+                !android -> 0
+                files == null -> engine.deleteAndroidArt() + if (info == null) 0 else androidGames.count { g -> tryOrNull { info.resetAndroid(g) } == true }
+                else -> engine.deleteAndroidArt(files, androidGames.map { it.fileName })
+            }
             // The scope's Change art lists, picks and previews go too; a failure there never fails the Reset. The Android
             // games are not in [games] (their art is outside the log): their picks would keep a fetch from storing again.
             tryQuietly {
-                val keys = store.forget(up?.let { u ->
-                    val paths = games.filter { g -> g.tag.uppercase() in u }.mapTo(HashSet()) { it.gamePath }
-                    if (android) host.libraryGames().filter { it.android }.mapTo(paths) { it.gamePath }
-                    paths
-                })
-                if (up == null) optionCache.clear() else optionCache.remove(keys.flatMap { (g, ks) -> ks.map { cacheKey(g, it) } })
+                val paths = scopeGames?.mapTo(HashSet()) { it.gamePath }?.also { p -> androidGames.mapTo(p) { it.gamePath } }
+                if (files != null) store.forgetPicks(paths, files) else {
+                    val keys = store.forget(paths)
+                    if (up == null) optionCache.clear() else optionCache.remove(keys.flatMap { (g, ks) -> ks.map { cacheKey(g, it) } })
+                }
             }
             for ((g, was) in before) host.applyArt(g.gamePath, ScrapeEngine.indexArt(g, was, engine.artOnDisk(g)))
             flushArt()   // one index write and one refresh for every game reset
             ResetResult(deleted + androidDeleted, paused)
         } }
+    }
+
+    /**
+     * The file slot of a logged home-relative path (`…/.media/<slot folder>/<name>`; the legacy `box2d/` is the 2D box,
+     * a file right in `.media` the legacy untyped mix); null for the info file or any other.
+     */
+    private fun loggedKind(path: String): ArtSlot? {
+        val parts = path.split('/')
+        if (parts.size >= 2 && parts[parts.size - 2] == ".media") return ArtSlot.MIX
+        if (parts.size < 3 || parts[parts.size - 3] != ".media") return null
+        val folder = parts[parts.size - 2]
+        if (folder == LEGACY_BOX2D_FOLDER) return ArtSlot.BOX_2D
+        return ArtSlot.entries.firstOrNull { it.folder == folder }?.fileSlot
     }
 
     /**

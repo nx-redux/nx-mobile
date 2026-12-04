@@ -362,7 +362,7 @@ internal class ArtworkScreenController(
     /** A dialog or prompt open on an Artwork page: it takes every input, the stage's word and preview taps included. */
     private fun dialogOpen(s: Screen): Boolean = when (s) {
         is Screen.ArtworkSettings -> s.dialogOpen
-        is Screen.ArtworkReset -> s.confirm != null
+        is Screen.ArtworkReset -> s.confirm
         is Screen.ArtworkProgress -> s.confirmCancel
         else -> false
     }
@@ -381,6 +381,9 @@ internal class ArtworkScreenController(
         }
         return true
     }
+
+    /** A tap on Reset artwork's confirm button [choice] ([ArtworkAccountSettings.chooseReset]). */
+    fun chooseReset(choice: Int) { (screen.value as? Screen.ArtworkReset)?.let { more.chooseReset(it, choice) } }
 
     /** A touch on an Artwork Settings row's control ([ArtworkAccountSettings.onSettingEvent]). */
     fun onSettingEvent(s: Screen.ArtworkSettings, event: NxSettingEvent) = more.onSettingEvent(s, event)

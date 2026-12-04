@@ -179,6 +179,25 @@ class ArtworkScreensTest {
     /** The Artwork Settings page's Reset artwork row, pressed. */
     private fun AppState.openReset() = pickRow("Reset artwork", assertIs<Screen.ArtworkSettings>(screen.value).rows.map { it.label })
 
+    private fun AppState.resetScreen() = assertIs<Screen.ArtworkReset>(screen.value)
+
+    /** Reset artwork's row labelled [label], pressed. */
+    private fun AppState.resetRow(label: String) = pickRow(label, resetRows(resetScreen()).map { it.label })
+
+    /** Reset artwork's Consoles row moved on to [scope]. */
+    private fun AppState.resetScope(scope: String) {
+        select(0)
+        repeat(resetScreen().scopes.size) { if (resetScreen().let { it.scopes[it.scope].label } != scope) onButton(NxButton.RIGHT) }
+        assertEquals(scope, resetScreen().let { it.scopes[it.scope].label })
+    }
+
+    /** Reset artwork for [scope] (every kind): its confirm open. */
+    private fun AppState.confirmReset(scope: String = "All") {
+        resetScope(scope)
+        resetRow(RESET_DELETE_ROW)
+        assertTrue(resetScreen().confirm)
+    }
+
     private fun AppState.pick(action: ArtworkAction) {
         val rows = assertIs<Screen.Artwork>(screen.value).rows
         val at = rows.indexOfFirst { it.action == action }; assertTrue(at >= 0, "no $action in $rows")
@@ -344,6 +363,67 @@ class ArtworkScreensTest {
         override fun games(): List<com.nxredux.mobile.scraper.LibraryGameRef> = games
         override fun gamesInputs(): List<Any?> = listOf(Unit)
         override fun consoles(): List<Pair<String, Set<String>>> = emptyList()
+    }
+
+    @Test fun reset_text_names_kinds_and_scope() {
+        val gba = ResetScope("Game Boy Advance", setOf("GBA"))
+        assertEquals("Delete fetched wheels for Game Boy Advance? Art you added yourself is kept.", resetConfirmText(gba, setOf(ArtSlot.WHEEL), emptyList()))
+        assertEquals("Delete fetched art for every console? Art you added yourself is kept.", resetConfirmText(ResetScope("All", null), emptySet(), emptyList()))
+        assertEquals(
+            "Delete fetched screenshots, 2D boxes and mixes for Game Boy Advance? Art you added yourself is kept.",
+            resetConfirmText(gba, setOf(ArtSlot.MIX, ArtSlot.SCREENSHOT, ArtSlot.BOX_2D), emptyList()),
+        )
+        assertEquals(
+            "Delete fetched 3D boxes and square art for Game Boy Advance? Art you added yourself is kept.",
+            resetConfirmText(gba, setOf(ArtSlot.SQUARE, ArtSlot.BOX_3D), emptyList()),
+        )
+        assertEquals(
+            "Delete fetched wheels for Game Boy Advance? Art you added yourself is kept. Wheel is still on in Art to fetch, so the next fetch brings them back.",
+            resetConfirmText(gba, setOf(ArtSlot.WHEEL), listOf(ArtSlot.WHEEL)),
+        )
+        assertEquals(
+            "Delete fetched 2D boxes and wheels for every console? Art you added yourself is kept. 2D box and wheel are still on in Art to fetch, so the next fetch brings them back.",
+            resetConfirmText(ResetScope("All", null), setOf(ArtSlot.BOX_2D, ArtSlot.WHEEL), listOf(ArtSlot.BOX_2D, ArtSlot.WHEEL)),
+        )
+    }
+
+    @Test fun reset_offers_turning_off_a_kind_still_on() = runTest {
+        val r = rig()
+        r.settings.artWheel = true
+        r.state.openArtSettings()
+        r.state.openReset()
+        // No SteamGridDB key and no square art on file: Square is not offered.
+        assertEquals(listOf("Consoles", "All kinds", "Screenshot", "3D box", "2D box", "Wheel", "Mix", RESET_DELETE_ROW), resetRows(r.state.resetScreen()).map { it.label })
+        r.state.resetScope("Game Boy Advance")
+        r.state.resetRow("Wheel")
+        assertEquals(setOf(ArtSlot.WHEEL), r.state.resetScreen().kinds)
+        r.state.resetRow(RESET_DELETE_ROW)
+        val s = r.state.resetScreen()
+        assertEquals(listOf(ArtSlot.WHEEL), s.stillOn)
+        assertEquals(
+            "Delete fetched wheels for Game Boy Advance? Art you added yourself is kept. Wheel is still on in Art to fetch, so the next fetch brings them back.",
+            resetConfirmText(s.scopes[s.scope], s.kinds, s.stillOn),
+        )
+        assertEquals(listOf("Delete", "Delete and turn off"), RESET_TURN_OFF_CHOICES)
+        r.state.onButton(NxButton.RIGHT); r.state.onButton(NxButton.A)
+        advanceUntilIdle()
+        assertFalse(r.settings.artWheel)
+        assertIs<Screen.ArtworkSettings>(r.state.screen.value)
+
+        // Plain Delete leaves the setting on; with every kind the confirm offers nothing to turn off.
+        r.settings.artWheel = true
+        r.state.openReset()
+        r.state.resetRow("Wheel")
+        r.state.resetRow(RESET_DELETE_ROW)
+        r.state.onButton(NxButton.A)
+        advanceUntilIdle()
+        assertTrue(r.settings.artWheel)
+        r.state.openReset()
+        r.state.resetRow("Wheel")
+        r.state.resetRow("All kinds")
+        assertEquals(emptySet(), r.state.resetScreen().kinds)
+        r.state.resetRow(RESET_DELETE_ROW)
+        assertEquals(emptyList(), r.state.resetScreen().stillOn)
     }
 
     @Test fun reset_says_when_it_paused_the_fetch() {
@@ -820,7 +900,7 @@ class ArtworkScreensTest {
         r.http.on("https://m/", Scrape.OK_PNG)
         r.state.openArtSettings()
         r.state.openReset()
-        r.state.onButton(NxButton.A); r.state.onButton(NxButton.A)   // All, then Delete
+        r.state.confirmReset(); r.state.onButton(NxButton.A)   // All, then Delete
         advanceUntilIdle()
         assertEquals(ARTWORK_STORAGE_ERROR, r.state.error.value)
         assertFalse(r.state.loading.value)
@@ -854,8 +934,7 @@ class ArtworkScreensTest {
         r.state.openReset()
         val reset = assertIs<Screen.ArtworkReset>(r.state.screen.value)
         assertEquals(listOf("All", "Game Boy", "Game Boy Advance", "Sega Genesis"), reset.scopes.map { it.label })
-        r.state.pickRow("All", reset.scopes.map { it.label })
-        assertEquals("All", assertIs<Screen.ArtworkReset>(r.state.screen.value).confirm?.label)
+        r.state.confirmReset("All")
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
         assertTrue("Deleted 2 files" in r.notices, "${r.notices}")
@@ -952,10 +1031,9 @@ class ArtworkScreensTest {
         assertEquals(ArtworkSettingKind.RESET, assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows[r.state.selection.value.index].kind)
         // An open dialog takes the taps: the words do nothing under it.
         r.state.onButton(NxButton.A)
-        r.state.onButton(NxButton.A)
-        assertNotNull(assertIs<Screen.ArtworkReset>(r.state.screen.value).confirm)
+        r.state.confirmReset()
         tapWord(ArtworkAction.FETCH_BY_CONSOLE)
-        assertNotNull(assertIs<Screen.ArtworkReset>(r.state.screen.value).confirm)
+        assertTrue(r.state.resetScreen().confirm)
         r.state.onButton(NxButton.B); r.state.onButton(NxButton.B)                          // Settings
         // A word that starts a job: one tap, one job, Progress on the right.
         r.http.latency = 5_000
@@ -1115,8 +1193,7 @@ class ArtworkScreensTest {
         // Reset lists Android like a ROM console, where Fetch lists it; resetting it deletes its stored screenshots.
         val scopes = assertIs<Screen.ArtworkReset>(r.state.screen.value).scopes
         assertEquals(listOf("All", "Android", "Game Boy", "Game Boy Advance", "Sega Genesis"), scopes.map { it.label })
-        r.state.pickRow("Android", scopes.map { it.label })
-        assertEquals("Android", assertIs<Screen.ArtworkReset>(r.state.screen.value).confirm?.label)
+        r.state.confirmReset("Android")
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
         assertTrue("Deleted 1 file" in r.notices, "${r.notices}")
@@ -1194,7 +1271,7 @@ class ArtworkScreensTest {
 
         r.state.pick(ArtworkAction.SETTINGS)
         r.state.openReset()
-        r.state.pickRow("All", assertIs<Screen.ArtworkReset>(r.state.screen.value).scopes.map { it.label })
+        r.state.confirmReset("All")
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
         assertTrue(store.files.isEmpty())

@@ -3856,6 +3856,9 @@ class AppState(
     /** The key prompt's live text (SteamGridDB). */
     fun artworkDraftKey(text: String) { artworkScreens?.draftKey(text) }
 
+    /** A tap on one of Reset artwork's confirm buttons ([RESET_TURN_OFF_CHOICES]). */
+    fun artworkResetChoose(choice: Int) { artworkScreens?.chooseReset(choice) }
+
     /**
      * The art fetch job as it moves (null without a controller): the Artwork stage is drawn again on each emission, so
      * its words, status lines and previews follow a running fetch while the open page stays the same screen.

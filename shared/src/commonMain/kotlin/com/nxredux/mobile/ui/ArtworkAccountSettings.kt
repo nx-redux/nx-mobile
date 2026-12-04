@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.tryOrAny
+import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.ArtworkController
 import com.nxredux.mobile.scraper.JobPhase
 import com.nxredux.mobile.scraper.KeyResult
@@ -288,35 +289,75 @@ internal class ArtworkAccountSettings(
     // --- Reset ---
 
     private fun openReset() {
-        // As Fetch by console: the Android games console is among them when shown (its screenshots go with its scope or All).
+        // As Fetch by console: the Android games console is among them when shown (its pictures go with its scope or All).
         val scopes = listOf(ResetScope("All", null)) + host.consoles().map { (name, tags) -> ResetScope(name, tags) }
-        screen.value = Screen.ArtworkReset(scopes)
-        selection.value = ListSelection(0, scopes.size)
+        // Square is fetched only with a SteamGridDB key; without one it is offered while any game still has some.
+        val square = controller.sgdbKeySet || host.games().any { it.art.square != null }
+        val s = Screen.ArtworkReset(scopes, RESET_KINDS.filter { it != ArtSlot.SQUARE || square })
+        screen.value = s
+        selection.value = ListSelection(0, resetRows(s).size)
+    }
+
+    /** The chosen kinds that Art to fetch still has on (2D box, wheel, mix: the screenshot and 3D box are always fetched). */
+    private fun fetchedOn(kinds: Set<ArtSlot>): List<ArtSlot> = RESET_KINDS.filter { k ->
+        k in kinds && when (k) {
+            ArtSlot.BOX_2D -> settings.artBox2d
+            ArtSlot.WHEEL -> settings.artWheel
+            ArtSlot.MIX -> settings.artMix
+            else -> false
+        }
     }
 
     fun onResetButton(s: Screen.ArtworkReset, button: NxButton) {
-        s.confirm?.let { scope ->
+        if (s.confirm) {
+            val twoWays = s.stillOn.isNotEmpty()
             when (button) {
-                NxButton.A -> {
-                    screen.value = s.copy(confirm = null)
-                    loader.start(message = "Deleting art…", cancellable = false) {
-                        guardArtwork(error) {
-                            host.showNotice(resetText(controller.resetArt(scope.tags)))
-                        }
-                        openSettings(ArtworkSettingKind.RESET)
-                    }
-                }
-                NxButton.B -> screen.value = s.copy(confirm = null)
+                NxButton.LEFT -> if (twoWays) screen.value = s.copy(choice = 0)
+                NxButton.RIGHT -> if (twoWays) screen.value = s.copy(choice = 1)
+                NxButton.A -> runReset(s, turnOff = twoWays && s.choice == 1)
+                NxButton.B -> screen.value = s.copy(confirm = false)
                 else -> Unit
             }
             return
         }
+        val row = resetRows(s).getOrNull(selection.value.index)
+        fun cycle(step: Int) { screen.value = s.copy(scope = (s.scope + step).mod(s.scopes.size)) }
         when (button) {
             NxButton.UP -> selection.value = selection.value.up()
             NxButton.DOWN -> selection.value = selection.value.down()
-            NxButton.A -> s.scopes.getOrNull(selection.value.index)?.let { screen.value = s.copy(confirm = it) }
+            NxButton.LEFT -> if (row == ResetRow.Consoles) cycle(-1)
+            NxButton.RIGHT -> if (row == ResetRow.Consoles) cycle(1)
+            NxButton.A -> when (row) {
+                ResetRow.Consoles -> cycle(1)
+                ResetRow.AllKinds -> screen.value = s.copy(kinds = emptySet())
+                is ResetRow.Kind -> screen.value = s.copy(kinds = if (row.slot in s.kinds) s.kinds - row.slot else s.kinds + row.slot)
+                ResetRow.Delete -> screen.value = s.copy(confirm = true, stillOn = fetchedOn(s.kinds), choice = 0)
+                null -> Unit
+            }
             NxButton.B -> openSettings(ArtworkSettingKind.RESET)
             else -> Unit
+        }
+    }
+
+    /** A tap on the confirm's [choice] ([RESET_TURN_OFF_CHOICES]). */
+    fun chooseReset(s: Screen.ArtworkReset, choice: Int) {
+        if (s.confirm) onResetButton(s.copy(choice = choice), NxButton.A)
+    }
+
+    private fun runReset(s: Screen.ArtworkReset, turnOff: Boolean) {
+        val scope = s.scopes.getOrNull(s.scope) ?: return
+        screen.value = s.copy(confirm = false)
+        if (turnOff) for (k in s.stillOn) when (k) {
+            ArtSlot.BOX_2D -> settings.artBox2d = false
+            ArtSlot.WHEEL -> settings.artWheel = false
+            ArtSlot.MIX -> settings.artMix = false
+            else -> Unit
+        }
+        loader.start(message = "Deleting art…", cancellable = false) {
+            guardArtwork(error) {
+                host.showNotice(resetText(controller.resetArt(scope.tags, s.kinds.takeIf { it.isNotEmpty() })))
+            }
+            openSettings(ArtworkSettingKind.RESET)
         }
     }
 }

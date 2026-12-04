@@ -15,6 +15,8 @@ interface PrivateFiles {
      * may leave with a torn last line.
      */
     suspend fun append(name: String, text: String) = write(name, (read(name) ?: "") + text)
+    /** Deletes the file; true when it is gone (or never was). A store that cannot delete says false. */
+    suspend fun delete(name: String): Boolean = false
 }
 
 /** In memory (tests, previews, a platform without storage). */
@@ -22,4 +24,5 @@ class MemoryPrivateFiles : PrivateFiles {
     val files = HashMap<String, String>()
     override suspend fun read(name: String): String? = files[name]
     override suspend fun write(name: String, text: String) { files[name] = text }
+    override suspend fun delete(name: String): Boolean { files.remove(name); return true }
 }

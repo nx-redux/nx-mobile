@@ -131,6 +131,21 @@ class ArtOptionStore(private val host: ArtworkHost, private val name: String = F
         save(map)
     }
 
+    /**
+     * Drops the given games' picks (null = every game) in [slots]' file slots, [CLEARED] marks too, so a fetch may fill
+     * them again; their options stay.
+     */
+    suspend fun forgetPicks(gamePaths: Set<String>?, slots: Set<ArtSlot>) = mutex.withLock {
+        val map = load()
+        val files = slots.mapTo(HashSet()) { it.fileSlot }
+        var changed = false
+        for (e in map.entries) {
+            if (gamePaths != null && e.key !in gamePaths || e.value.picks.keys.none { it in files }) continue
+            e.setValue(e.value.copy(picks = e.value.picks - files)); changed = true
+        }
+        if (changed) save(map)
+    }
+
     /** Forgets the given games' options (null = every game); returns the forgotten options' keys by game. */
     suspend fun forget(gamePaths: Set<String>?): Map<String, Set<String>> = mutex.withLock {
         val map = load()

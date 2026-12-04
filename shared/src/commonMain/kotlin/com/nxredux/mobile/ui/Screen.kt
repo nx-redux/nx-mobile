@@ -9,6 +9,7 @@ import com.nxredux.mobile.gametime.GameTotal
 import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.options.EmulatorPage
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.settings.AccentPreset
 import com.nxredux.mobile.gpudriver.GpuDriver
 import com.nxredux.mobile.settings.MenuCategory
@@ -237,8 +238,15 @@ sealed interface Screen {
         override fun toString(): String =
             "ArtworkSettings(rows=$rows, signingIn=$signingIn, draftUser=$draftUser, draftPassword=***, editingKey=$editingKey, draftKey=***, confirmLogout=$confirmLogout, confirmClearCache=$confirmClearCache)"
     }
-    /** Settings -> Reset artwork: All or a console; [confirm]: the delete dialog for that scope. */
-    data class ArtworkReset(val scopes: List<ResetScope>, val confirm: ResetScope? = null) : Screen
+    /**
+     * Settings -> Reset artwork: [scope] of [scopes] (All or a console) and the [kinds] chosen of [offered] (empty: All
+     * kinds); [confirm]: the delete dialog, [stillOn] the chosen kinds still on in Art to fetch (then [choice]: Delete or
+     * Delete and turn off, [RESET_TURN_OFF_CHOICES]).
+     */
+    data class ArtworkReset(
+        val scopes: List<ResetScope>, val offered: List<ArtSlot> = RESET_KINDS, val scope: Int = 0, val kinds: Set<ArtSlot> = emptySet(),
+        val confirm: Boolean = false, val stillOn: List<ArtSlot> = emptyList(), val choice: Int = 0,
+    ) : Screen
 }
 
 /** This game list is the main menu's Games tab: every game, under the tab row ([Screen.Games.tabBar]). */

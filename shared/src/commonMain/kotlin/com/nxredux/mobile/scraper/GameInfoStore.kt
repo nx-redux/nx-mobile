@@ -40,6 +40,11 @@ interface GameInfoFiles {
     suspend fun read(ref: LibraryGameRef): String?
     /** Writes the file (logged first, as the art is, so Reset deletes it); false when it cannot be written. */
     suspend fun write(ref: LibraryGameRef, text: String): Boolean
+    /**
+     * Deletes an Android game's app-private file; true when it is gone. A home file is never deleted here: Reset deletes
+     * those through the written-art log.
+     */
+    suspend fun deleteAndroid(ref: LibraryGameRef): Boolean = false
 }
 
 /**
@@ -114,6 +119,41 @@ class GameInfoStore(
         updateLock.withLock {
             val m = tryOr({ return@withContext false }) { load(ref) }?.match ?: GameMatch()
             write(ref, StoredGameInfo.of(info, null, fetchedAt).withMatch(ssId?.let { m.found(SourceId.SS, it) } ?: m))
+        }
+    }
+
+    /** [ref]'s saved match with only its picked ids ([GameMatch.pickedOnly]); null when none is picked or there is no file. */
+    suspend fun pickedMatch(ref: LibraryGameRef): GameMatch? = read(ref)?.match?.pickedOnly()
+
+    /**
+     * Reset's rewrite of an info file holding a picked id: only the picked ids stay (facts and automatic ids go), so the
+     * user's fix survives a Reset. Nothing is written for a file without one, or one that cannot be read.
+     */
+    suspend fun keepPickedOnly(ref: LibraryGameRef): Unit = withContext(work) {
+        updateLock.withLock {
+            val old = tryOr({ return@withContext }) { load(ref) } ?: return@withContext
+            rewritePicked(ref, old)
+        }
+    }
+
+    /** Writes [old] as only its picked ids (unless it is that already); false when it holds none. */
+    private suspend fun rewritePicked(ref: LibraryGameRef, old: StoredGameInfo): Boolean {
+        val kept = StoredGameInfo().withMatch(old.match.pickedOnly() ?: return false)
+        if (kept != old) write(ref, kept)
+        return true
+    }
+
+    /**
+     * Reset of an Android game's app-private file: kept with only its picked ids ([keepPickedOnly]), else deleted; true
+     * when it was deleted.
+     */
+    suspend fun resetAndroid(ref: LibraryGameRef): Boolean = withContext(work) {
+        updateLock.withLock {
+            val old = tryOr({ return@withContext false }) { load(ref) } ?: return@withContext false
+            if (rewritePicked(ref, old)) return@withContext false
+            val gone = tryOrNull { files.deleteAndroid(ref) } == true
+            files.path(ref)?.let { key -> cacheLock.withLock { cache.remove(key) } }
+            gone
         }
     }
 

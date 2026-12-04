@@ -362,11 +362,24 @@ class ScrapeEngine(
             onWritten(listOf(t.infoPath to null))
             source.writeText(dir, t.infoName, text)
         } == true
+
+        override suspend fun deleteAndroid(ref: LibraryGameRef): Boolean {
+            if (!ref.android) return false
+            val p = androidPath(ref) ?: return false
+            return infoPrivate?.delete(p) == true
+        }
     }
 
-    /** Deletes the Android games console's stored pictures (and hero marks), then rebuilds the console when any went; how many. */
-    suspend fun deleteAndroidArt(): Int {
-        val deleted = androidArt?.let { store -> guard { store.deleteAll() } } ?: 0
+    /**
+     * Deletes the Android games console's stored pictures (and hero marks): every one ([slots] null), else [appIds]'
+     * pictures in [slots]' file slots; then rebuilds the console when any went. How many.
+     */
+    suspend fun deleteAndroidArt(slots: Set<ArtSlot>? = null, appIds: Collection<String> = emptyList()): Int {
+        val store = androidArt ?: return 0
+        val deleted = if (slots == null) guard { store.deleteAll() } ?: 0 else {
+            val files = slots.mapTo(HashSet()) { it.fileSlot }.intersect(AndroidArtStore.STORED)
+            appIds.sumOf { id -> files.count { slot -> store.art(id, slot) != null && guard { store.delete(id, slot) } == true } }
+        }
         if (deleted > 0) { diskGeneration++; onAndroidArt() }
         return deleted
     }
