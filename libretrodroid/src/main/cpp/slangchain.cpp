@@ -25,6 +25,7 @@
 #include <stdexcept>
 
 #include "log.h"
+#include "screenregion.h"
 
 namespace libretrodroid {
 
@@ -330,7 +331,9 @@ SlangChainRenderer::Value SlangChainRenderer::valueFor(const std::string& name, 
     if (name == "FinalViewportSize") { value.kind = ValueKind::FinalViewportSize; return value; }
     if (name == "FrameCount") { value.kind = ValueKind::FrameCount; return value; }
     if (name == "FrameDirection") return constant(1.0F);
-    if (name == "OriginalAspect" || name == "OriginalAspectRotated") { value.kind = ValueKind::Aspect; return value; }
+    if (name == "OriginalAspect") { value.kind = ValueKind::Aspect; return value; }
+    if (name == "OriginalAspectRotated") { value.kind = ValueKind::AspectRotated; return value; }
+    if (name == "Rotation") { value.kind = ValueKind::Rotation; return value; }
     if (name == "OriginalFPS") return constant(60.0F);
     if (name == "FrameTimeDelta") return constant(16667.0F);
     if (name == "TotalSubFrames" || name == "CurrentSubFrame") return constant(1.0F);
@@ -353,7 +356,7 @@ SlangChainRenderer::Value SlangChainRenderer::valueFor(const std::string& name, 
             return value;
         }
     }
-    // Rotation, HDR and sensor semantics: nothing to report, zero is their neutral value.
+    // HDR and sensor semantics: nothing to report, zero is their neutral value.
     return value;
 }
 
@@ -615,6 +618,13 @@ unsigned SlangChainRenderer::components(const Value& value, const Frame& frame, 
         case ValueKind::Aspect:
             out[0] = (float) frame.frameW / (float) std::max(frame.frameH, 1U);
             return 1;
+        case ValueKind::AspectRotated:
+            out[0] = frame.rotation % 2 == 1 ? (float) frame.frameH / (float) std::max(frame.frameW, 1U)
+                                             : (float) frame.frameW / (float) std::max(frame.frameH, 1U);
+            return 1;
+        case ValueKind::Rotation:
+            out[0] = (float) frame.rotation;
+            return 1;
         case ValueKind::Parameter:
             out[0] = *value.parameter;
             return 1;
@@ -748,6 +758,10 @@ void SlangChainRenderer::render(
         auto rect = foregroundRect(foreground, screenW, screenH);
         auto viewportW = (unsigned) rect[2];
         auto viewportH = (unsigned) rect[3];
+        // Passes size by the viewport along the frame's own axes, as RetroArch's do; FinalViewportSize stays the screen's.
+        unsigned rotation = quarterTurns(foreground, sourceCoords);
+        unsigned passViewportW = rotation % 2 == 1 ? viewportH : viewportW;
+        unsigned passViewportH = rotation % 2 == 1 ? viewportW : viewportH;
 
         // The picture's corners in the source texture and on screen: its top row is the texture's last with a
         // bottom-left origin, and the layout may have turned the quad.
@@ -789,10 +803,10 @@ void SlangChainRenderer::render(
 
         if (slots.size() <= slotIndex) slots.resize(slotIndex + 1);
         Slot& slot = slots[slotIndex];
-        std::array<unsigned, 4> inputs = { frameW, frameH, viewportW, viewportH };
+        std::array<unsigned, 4> inputs = { frameW, frameH, passViewportW, passViewportH };
         if (slot.sizedFor != inputs) {
             try {
-                resize(slot, frameW, frameH, viewportW, viewportH);
+                resize(slot, frameW, frameH, passViewportW, passViewportH);
             } catch (const std::exception& e) {
                 // Out of texture memory, or no renderable format: not tried again until the sizes change.
                 LOGE("Slang chain could not size its targets: %s", e.what());
@@ -825,7 +839,8 @@ void SlangChainRenderer::render(
 
             for (size_t i = 0; i < passes.size(); ++i) {
                 Pass& pass = passes[i];
-                Frame frame { &slot, i, pass.toScreen ? screenMatrix : targetMatrix, frameW, frameH, viewportW, viewportH, frameCount };
+                Frame frame { &slot, i, pass.toScreen ? screenMatrix : targetMatrix, frameW, frameH, viewportW, viewportH, frameCount,
+                              rotation };
 
                 if (pass.toScreen) {
                     glBindFramebuffer(GL_FRAMEBUFFER, 0);

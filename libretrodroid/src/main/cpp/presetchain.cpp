@@ -24,6 +24,7 @@
 #include <stdexcept>
 
 #include "log.h"
+#include "screenregion.h"
 #include "slangchain.h"
 
 namespace libretrodroid {
@@ -521,8 +522,10 @@ void PresetChainRenderer::render(
     }
 
     auto rect = foregroundRect(foreground, screenW, screenH);
-    auto viewportW = (unsigned) rect[2];
-    auto viewportH = (unsigned) rect[3];
+    // Along the frame's own axes, as RetroArch's slang chains size passes: a quarter-turned picture swaps them.
+    bool sideways = quarterTurns(foreground, sourceCoords) % 2 == 1;
+    auto viewportW = (unsigned) rect[sideways ? 3 : 2];
+    auto viewportH = (unsigned) rect[sideways ? 2 : 3];
     std::array<unsigned, 4> inputs = { frameW, frameH, viewportW, viewportH };
     if (sizedFor != inputs) {
         resize(frameW, frameH, viewportW, viewportH);

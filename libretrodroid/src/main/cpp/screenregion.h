@@ -60,6 +60,11 @@ RegionQuad buildRegionQuad(const ScreenRegion& region, float vpX, float vpY, flo
 // [viewW] x [viewH] view, in either axis: such a region samples linearly so a high-resolution frame doesn't shimmer.
 bool regionDownscales(const RegionQuad& quad, float texW, float texH, float viewW, float viewH);
 
+// The quarter turns, counterclockwise, from a frame to its quad on screen (SET_ROTATION's index, 0..3): which way the
+// frame's x axis runs across the clip-space [vertices], [coordinates] being their texture coordinates. 0 when no two
+// corners share a row.
+unsigned quarterTurns(const std::array<float, 12>& vertices, const std::array<float, 12>& coordinates);
+
 }
 
 #endif //LIBRETRODROID_SCREENREGION_H

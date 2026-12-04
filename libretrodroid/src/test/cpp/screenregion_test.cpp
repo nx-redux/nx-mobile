@@ -110,6 +110,27 @@ int main() {
         near(0.0F, r3.coordinates[0], "r3 top-left u");     near(1.0F, r3.coordinates[1], "r3 top-left v");
     }
 
+    {
+        // quarterTurns reads back the turn whether the coordinates turn (regions) or the vertices do (VideoLayout).
+        ScreenRegion whole { 0.0F, 0.0F, 1.0F, 1.0F,  0.0F, 0.0F, 1.0F, 1.0F,  true, false };
+        for (int k = 0; k < 4; k++) {
+            for (bool bottomLeftOrigin : { false, true }) {
+                RegionQuad q = buildRegionQuad(whole, 0.0F, 0.0F, 1.0F, 1.0F, bottomLeftOrigin, k);
+                check(quarterTurns(q.vertices, q.coordinates) == (unsigned) k, "turned coordinates");
+            }
+            RegionQuad flat = buildRegionQuad(whole, 0.25F, 0.0F, 0.5F, 1.0F, false);
+            std::array<float, 12> turned{};
+            const float c = std::cos((float) k * (float) M_PI / 2.0F), s = std::sin((float) k * (float) M_PI / 2.0F);
+            for (int i = 0; i < 12; i += 2) {
+                turned[i] = c * flat.vertices[i] - s * flat.vertices[i + 1];
+                turned[i + 1] = s * flat.vertices[i] + c * flat.vertices[i + 1];
+            }
+            check(quarterTurns(turned, flat.coordinates) == (unsigned) k, "turned vertices");
+        }
+        std::array<float, 12> point{};
+        check(quarterTurns(point, point) == 0, "no row: no turn");
+    }
+
     if (failures == 0) std::printf("screenregion: all checks passed\n");
     return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
