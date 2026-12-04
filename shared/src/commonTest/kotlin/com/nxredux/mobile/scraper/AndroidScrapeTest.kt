@@ -241,7 +241,8 @@ class AndroidScrapeTest {
         assertTrue(rig.http.calls.any { it.contains("search/autocomplete/Tetris") })
         val (_, options, wide) = rig.options.single()
         assertEquals(true, wide)
-        assertEquals(setOf(ArtSlot.GRID, ArtSlot.HERO, ArtSlot.WHEEL), options.filter { it.source == SourceId.SGDB }.map { it.slot }.toSet())
+        assertEquals(setOf(ArtSlot.HERO, ArtSlot.WHEEL), options.filter { it.source == SourceId.SGDB }.map { it.slot }.toSet())   // no square: the store has none
+        assertEquals(0, rig.http.count("grids/game/"))
         assertTrue(options.any { it.source == SourceId.SS && it.slot == ArtSlot.SCREENSHOT })
         assertContentEquals(byteArrayOf(7), rig.files[tetris.fileName])                    // the wide pass writes nothing
         assertTrue(rig.http.calls.none { it.startsWith("https://m/") || it.startsWith("https://cdn2.") })

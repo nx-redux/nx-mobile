@@ -7,9 +7,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.longOrNull
 
-/** A `search/autocomplete` result. */
-data class SgdbGame(val id: Int, val name: String, val verified: Boolean = false)
+/** A `search/autocomplete` result; [year] from its `release_date`. */
+data class SgdbGame(val id: Int, val name: String, val verified: Boolean = false, val year: String? = null)
 
 /** A grid, hero or logo; absent fields take these defaults (0 width / height fails every shape check); [thumb]: its small version. */
 data class SgdbAsset(
@@ -38,8 +39,8 @@ object Sgdb {
 
     fun search(name: String): String = "$API/search/autocomplete/${Libretro.pathEncode(name)}"
 
-    /** `alternate` grids only (the closest to official covers); no `dimensions` (size never filters). */
-    fun grids(gameId: Int): String = "$API/grids/game/$gameId?styles=alternate&$FILTERS"
+    /** The square grids (both square sizes the site takes), any style. */
+    fun squares(gameId: Int): String = "$API/grids/game/$gameId?dimensions=512x512,1024x1024&$FILTERS"
 
     fun heroes(gameId: Int): String = "$API/heroes/game/$gameId?$FILTERS"
 
@@ -53,8 +54,23 @@ object Sgdb {
     /** A `search/autocomplete` body; anything unreadable (or `success:false`) is empty, never a throw. */
     fun parseGames(body: String?): List<SgdbGame> = data(body).orEmpty().mapNotNull { e ->
         val g = e as? JsonObject ?: return@mapNotNull null
-        SgdbGame(g["id"].int() ?: return@mapNotNull null, g["name"].str() ?: return@mapNotNull null, g["verified"].bool())
+        val released = (g["release_date"] as? JsonPrimitive)?.longOrNull?.takeIf { it > 0 }
+        SgdbGame(g["id"].int() ?: return@mapNotNull null, g["name"].str() ?: return@mapNotNull null, g["verified"].bool(), released?.let { yearOf(it).toString() })
     }
+
+    /** The UTC year of [epochSeconds] (days to civil date, proleptic Gregorian). */
+    private fun yearOf(epochSeconds: Long): Long {
+        val z = epochSeconds.floorDiv(86_400L) + 719_468L
+        val era = z.floorDiv(146_097L)
+        val doe = z - era * 146_097L
+        val yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365
+        val doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+        val mp = (5 * doy + 2) / 153
+        return yoe + era * 400 + if (mp >= 10) 1 else 0
+    }
+
+    /** A grids, heroes or logos answer for a game that exists (a 404 or `success:false` is none). */
+    fun resolves(body: String?): Boolean = data(body) != null
 
     /** A `grids/game`, `heroes/game` or `logos/game` body; anything unreadable (or `success:false`) is empty, never a throw. */
     fun parseAssets(body: String?): List<SgdbAsset> = data(body).orEmpty().mapNotNull { e ->
@@ -88,15 +104,12 @@ object Sgdb {
 
     private val BY_SCORE = compareByDescending<SgdbAsset> { it.score }.thenBy { it.id }
 
-    /** Portrait 2:3-ish: 1.3 <= height / width <= 1.7 (drops the horizontal 920x430 / 460x215 and the square grids). */
-    fun portrait(a: SgdbAsset): Boolean = a.width > 0 && a.height * 10L >= a.width * 13L && a.height * 10L <= a.width * 17L
-
     /** Wide: width / height >= 2. */
     fun wide(a: SgdbAsset): Boolean = a.height > 0 && a.width.toLong() >= a.height * 2L
 
-    /** Alternate style, still, untagged, portrait; score descending, then id ascending. Never by size. */
-    fun rankGrids(assets: List<SgdbAsset>): List<SgdbAsset> =
-        assets.filter { it.style == "alternate" && eligible(it) && portrait(it) }.sortedWith(BY_SCORE)
+    /** Still, untagged, width equal to height (any style); score descending, then id ascending. Never by size. */
+    fun rankSquares(assets: List<SgdbAsset>): List<SgdbAsset> =
+        assets.filter { eligible(it) && it.width > 0 && it.width == it.height }.sortedWith(BY_SCORE)
 
     /** Still, untagged, wide (any hero style); score descending, then id ascending. Never by size. */
     fun rankHeroes(assets: List<SgdbAsset>): List<SgdbAsset> =
@@ -108,10 +121,12 @@ object Sgdb {
 
 /**
  * SteamGridDB as an [ArtSource]: the user's own API key ([key], from Tools → Artwork → Account; none = off), sent only
- * as the `Authorization: Bearer` header (never in a URL, so never logged). Per game one paced `search/autocomplete`,
- * then `grids/game` when [ArtSlot.GRID] is wanted, `heroes/game` when [ArtSlot.HERO] is (the engine's want rule) and
- * `logos/game` when [ArtSlot.WHEEL] is. 401 / 403 (the key refused) stop the source for the job, as 429 and 5xx do
- * when asked again once after [BUSY_WAIT_MS]; no connection pauses the job. The API publishes no rate limit: paced
+ * as the `Authorization: Bearer` header (never in a URL, so never logged). Per game its saved id
+ * ([LibraryGameRef.match]), else one paced `search/autocomplete`; then the square `grids/game` when [ArtSlot.SQUARE] is
+ * wanted, `heroes/game` when [ArtSlot.HERO] is (the engine's want rule) and `logos/game` when [ArtSlot.WHEEL] is. A
+ * saved automatic id the site no longer knows falls back to the name; a picked one never does. 401 / 403 (the key
+ * refused) stop the source for the job, as 429 and 5xx do when asked again once after [BUSY_WAIT_MS]; no connection
+ * pauses the job. The API publishes no rate limit: paced
  * [RATE_MS]. A job asks each request once ([answers]): regional variants share the search and the game.
  */
 class SteamGridDbSource(
@@ -131,7 +146,7 @@ class SteamGridDbSource(
     override val id = SourceId.SGDB
     override val label = "SteamGridDB"
     override val enabled: Boolean get() = !key().isNullOrEmpty()
-    override val slots: Set<ArtSlot> = setOf(ArtSlot.GRID, ArtSlot.HERO, ArtSlot.WHEEL)
+    override val slots: Set<ArtSlot> = setOf(ArtSlot.SQUARE, ArtSlot.HERO, ArtSlot.WHEEL)
     /** SteamGridDB has no platform filter: any ROM game outside the excluded tags. */
     override fun knows(ref: LibraryGameRef): Boolean = !ref.android && ref.tag.trim().uppercase() !in ScraperSystems.EXCLUDED_TAGS
 
@@ -148,16 +163,42 @@ class SteamGridDbSource(
         val k = key()?.ifEmpty { null } ?: return emptyList()
         if (slots.none { it in wanted }) return emptyList()
         pendingStop.throwIfHeld()
-        val game = Sgdb.match(Sgdb.parseGames(api(Sgdb.search(TitleMatch.searchTerm(ref.name)), k)), ref.name) ?: return emptyList()
-        val hits = ArrayList<ArtHit>()
-        suspend fun add(slot: ArtSlot, url: String, rank: (List<SgdbAsset>) -> List<SgdbAsset>) {
-            val body = try { api(url, k) } catch (e: SourceStop) { pendingStop.hold(e, hits); return }
-            rank(Sgdb.parseAssets(body)).mapTo(hits) { ArtHit(slot, it.url, ArtOrigin(SourceId.SGDB, game.id.toString(), it.id.toString()), thumb = it.thumb) }
+        val saved = ref.match.sgdbId?.toIntOrNull()
+        if (saved != null) {
+            assets(saved, wanted, k)?.let { return it }
+            if (ref.match.sgdbPicked) return emptyList()
         }
-        if (ArtSlot.GRID in wanted) add(ArtSlot.GRID, Sgdb.grids(game.id), Sgdb::rankGrids)
-        if (ArtSlot.HERO in wanted && !pendingStop.held()) add(ArtSlot.HERO, Sgdb.heroes(game.id), Sgdb::rankHeroes)
-        if (ArtSlot.WHEEL in wanted && !pendingStop.held()) add(ArtSlot.WHEEL, Sgdb.logos(game.id), Sgdb::rankLogos)
+        val game = Sgdb.match(Sgdb.parseGames(api(Sgdb.search(TitleMatch.searchTerm(ref.name)), k)), ref.name) ?: return emptyList()
+        if (game.id == saved) return emptyList()   // the same game the site just said it has not
+        return assets(game.id, wanted, k).orEmpty()
+    }
+
+    /** [gameId]'s hits in [wanted]; null when its first answer says the site has no such game. */
+    private suspend fun assets(gameId: Int, wanted: Set<ArtSlot>, k: String): List<ArtHit>? {
+        val hits = ArrayList<ArtHit>()
+        var first = true
+        /** False when this is the game's first answer and it does not resolve. */
+        suspend fun add(slot: ArtSlot, url: String, rank: (List<SgdbAsset>) -> List<SgdbAsset>): Boolean {
+            val body = try { api(url, k) } catch (e: SourceStop) { pendingStop.hold(e, hits); return true }
+            if (first && !Sgdb.resolves(body)) return false
+            first = false
+            rank(Sgdb.parseAssets(body)).mapTo(hits) { ArtHit(slot, it.url, ArtOrigin(SourceId.SGDB, gameId.toString(), it.id.toString()), thumb = it.thumb) }
+            return true
+        }
+        if (ArtSlot.SQUARE in wanted && !add(ArtSlot.SQUARE, Sgdb.squares(gameId), Sgdb::rankSquares)) return null
+        if (ArtSlot.HERO in wanted && !pendingStop.held() && !add(ArtSlot.HERO, Sgdb.heroes(gameId), Sgdb::rankHeroes)) return null
+        if (ArtSlot.WHEEL in wanted && !pendingStop.held() && !add(ArtSlot.WHEEL, Sgdb.logos(gameId), Sgdb::rankLogos)) return null
         return hits
+    }
+
+    /**
+     * The games [name] finds, for the user to pick from (not cached: Search again asks again); null when SteamGridDB
+     * could not be asked (no key, no connection, the key refused, busy).
+     */
+    suspend fun games(name: String): List<GameChoice>? {
+        val k = key()?.ifEmpty { null } ?: return null
+        val body = try { get(Sgdb.search(TitleMatch.searchTerm(name)), k) } catch (_: SourceStop) { return null } catch (_: JobPause) { return null }
+        return Sgdb.parseGames(body).map { GameChoice(SourceId.SGDB, it.id.toString(), it.name, it.year) }
     }
 
     /** Checks [candidate] with one paced search: 200 = OK, 401 / 403 = refused; the key is not stored here. */
@@ -172,10 +213,11 @@ class SteamGridDbSource(
     }
 
     /** A paced call with the key's header (once per job: [answers]): the body of a 200, null for a not-found or other answer. */
-    private suspend fun api(url: String, k: String): String? = answers.get("$k $url") {
-        calls.get(
-            url, Sgdb.auth(k), busyNote = { if (it == 429) TOO_MANY else UNAVAILABLE },
-            stop = { if (it == 401 || it == 403) KEY_REFUSED else null },
-        )?.decodeToString()
-    }.first
+    private suspend fun api(url: String, k: String): String? = answers.get("$k $url") { get(url, k) }.first
+
+    /** A paced call with the key's header: the body of a 200, null for a not-found or other answer. */
+    private suspend fun get(url: String, k: String): String? = calls.get(
+        url, Sgdb.auth(k), busyNote = { if (it == 429) TOO_MANY else UNAVAILABLE },
+        stop = { if (it == 401 || it == 403) KEY_REFUSED else null },
+    )?.decodeToString()
 }

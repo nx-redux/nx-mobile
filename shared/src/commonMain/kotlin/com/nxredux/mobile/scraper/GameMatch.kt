@@ -25,3 +25,6 @@ data class GameMatch(
         else -> this
     }
 }
+
+/** A game a source offers for "Which game is this?": [source] ([SourceId]), its [id] there, [name] and [year] if known. */
+data class GameChoice(val source: String, val id: String, val name: String, val year: String?)

@@ -755,6 +755,18 @@ class ScrapeEngine(
                 if (wheels.isNotEmpty() && !notified) { notified = true; downloading() }
                 if (firstWritten(wheels) != null) { wantWheel = false; writers += src.shortLabel }
             }
+            // The loop above stops once the other kinds are in, before a later source with squares is reached: each one
+            // not asked yet is asked for the square alone, never counting toward the game's status.
+            for (src in known) {
+                if (storageFailed || !wantSquare) break
+                if (ArtSlot.SQUARE !in src.slots || src.id in askedSlots || src.id in stopped) continue
+                val hits = try { ask(src, setOf(ArtSlot.SQUARE)) } catch (e: SourceStop) { stop(src, e); continue }
+                askedSlots[src.id] = setOf(ArtSlot.SQUARE)
+                record(hits)
+                val squares = hits.filter { it.slot == ArtSlot.SQUARE }
+                if (squares.isNotEmpty() && !notified) { notified = true; downloading() }
+                if (firstWritten(squares) != null) { wantSquare = false; writers += src.shortLabel }
+            }
             // The wide pass: every option slot a source offers that it was not asked yet (a source the usual flow
             // skipped or stopped at), hits recorded only.
             if (wide && !storageFailed) {
@@ -1026,7 +1038,8 @@ class ScrapeEngine(
                     sg.id in stopped -> false
                     else -> try {
                         flush()
-                        record(sg.find(withMatch(ref), sg.slots).also { noteIds(it, ids) }); true
+                        val slots = sg.slots.filterTo(HashSet()) { it.fileSlot in AndroidArtStore.SLOTS }
+                        record(sg.find(withMatch(ref), slots).also { noteIds(it, ids) }); true
                     } catch (e: SourceStop) { stop(sg, e); false }
                 }
             }

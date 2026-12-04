@@ -1130,10 +1130,10 @@ class ArtworkScreensTest {
         val tetris = InstalledApp("com.tetris.app/.Main", "Tetris", game = true)
         val r = rig(apps = listOf(tetris), artStore = store, consoleApps = listOf(tetris.id), sgdb = true)
         r.settings.sgdbApiKey = "K"
-        r.http.on("jeuInfos", Scrape.found("ss" to "https://m/t-ss.png", "wheel" to "https://m/t-wheel.png"))
+        r.http.on("jeuInfos", Scrape.found("ss" to "https://m/t-ss.png", "wheel" to "https://m/t-wheel.png", "box-2D" to "https://m/t-box.png"))
         r.http.on("https://m/", Scrape.OK_PNG)
         r.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
-        r.http.on("grids/game/", Scrape.json(SgdbFixtures.grids))
+        r.http.on("heroes/game/", Scrape.json(SgdbFixtures.heroes))
         r.http.on("cdn2.steamgriddb.com", Scrape.OK_PNG)
         fun console() = assertIs<Screen.Systems>(r.state.screen.value).tabs.flatMap { it.rows }.filterIsInstance<MainRow.System>().map { it.system }.single { it.android }
         r.state.openSystem(console())
@@ -1147,10 +1147,11 @@ class ArtworkScreensTest {
         assertEquals(ArtPanelPhase.READY, p.phase)
         assertEquals(listOf(tetris.id), store.files.keys.toList())                          // the fetch wrote the screenshot
         val slots = p.tiles.map { it.option.slot }.toSet()
-        assertTrue(setOf(ArtSlot.SCREENSHOT, ArtSlot.GRID).all { it in slots }, "$slots")   // the kinds the panel lists today
-        assertTrue(ArtSlot.BOX_3D !in slots)
-        val grid = p.tiles.indexOfFirst { it.option.slot == ArtSlot.GRID }
-        r.state.artPanelTap(grid)
+        assertTrue(setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.HERO).all { it in slots }, "$slots")   // the kinds the panel lists today
+        assertTrue(ArtSlot.BOX_3D !in slots && ArtSlot.SQUARE !in slots)
+        assertNull(store.art(tetris.id, ArtSlot.BOX_2D))
+        val box = p.tiles.indexOfFirst { it.option.slot == ArtSlot.BOX_2D }
+        r.state.artPanelTap(box)
         advanceUntilIdle()
         assertNotNull(store.art(tetris.id, ArtSlot.BOX_2D))
         assertEquals(ContentRef("file:///art/com.tetris.app.box2d.png"), assertNotNull(r.state.androidConsole).games.single().box2dRef)

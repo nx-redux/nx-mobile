@@ -94,6 +94,27 @@ class ScrapeEngineTest {
         assertEquals(GameMatch(), sgdb.refs.single().match)
     }
 
+    @Test fun a_fetched_game_still_asks_for_its_square_after_earlier_sources_filled_the_rest() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.HERO, ArtSlot.WHEEL)).apply { offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png") }
+        val rig = Rig(this, more = listOf(sgdb))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(tetris)).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE)), sgdb.asked)
+        assertTrue(rig.written.any { it.first == "Roms/GB/.media/square/Tetris.png" }, rig.written.toString())
+        assertEquals("Home/Roms/GB/.media/square/Tetris.png", rig.arts.last().second.square)
+    }
+
+    @Test fun a_finished_game_is_not_asked_for_a_square() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.HERO, ArtSlot.WHEEL)).apply { offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png") }
+        val rig = Rig(this, more = listOf(sgdb))
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART))).items.single()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, item.status to item.reason)
+        assertTrue(sgdb.asked.isEmpty())
+    }
+
     @Test fun records_every_option_slot_hit_it_sees() = runTest {
         val sgdb = FakeSource("sgdb", setOf(ArtSlot.GRID, ArtSlot.HERO))
         sgdb.offer("Tetris.gb", ArtSlot.GRID, "https://g/1.png"); sgdb.offer("Tetris.gb", ArtSlot.GRID, "https://g/2.png")
