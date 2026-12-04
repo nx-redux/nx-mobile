@@ -2,6 +2,7 @@ package com.nxredux.mobile.scraper
 
 import android.content.Context
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.runner.NxStorage
 import com.nxredux.mobile.runner.writeAtomically
 import com.swordfish.libretrodroid.NxLog
 import kotlinx.coroutines.Dispatchers
@@ -12,16 +13,24 @@ import java.io.File
  * The Android games console's pictures at `filesDir/android-art/`, by package (the app id before `/`): the screenshot
  * `<package>.png`, the 2D box `<package>.box2d.png`, the wheel `<package>.wheel.png`, the app-built mix
  * `<package>.mix.png`, SteamGridDB's square, landscape and portrait art `<package>.square.png`, `.landscape.png` and
- * `.portrait.png`, and an empty `<package>.hero` while the screenshot is a SteamGridDB hero. App-private: never
- * the home tree, which holds only ROM data. A stored one's ref is a `file://` uri (Coil's model) with the file's
- * version, `?v=<lastModified>`: a replaced picture gets a new ref, so Coil's memory cache (keyed by the uri) loads it
- * afresh and the console, compared by refs, is rebuilt. Coil opens the uri's path, without the query.
+ * `.portrait.png`, and an empty `<package>.hero` while the screenshot is a SteamGridDB hero; the info files in
+ * [infoDir] as `<package>.json`. Used only without a home tree ([HomeAndroidArt], which moves them in once there is
+ * one). A stored one's ref is a `file://` uri (Coil's model) with the file's version, `?v=<lastModified>`: a replaced
+ * picture gets a new ref, so Coil's memory cache (keyed by the uri) loads it afresh and the console, compared by refs,
+ * is rebuilt. Coil opens the uri's path, without the query.
  */
-class AndroidArtFiles(private val dir: File) : AndroidArtStore {
-    constructor(context: Context) : this(File(context.applicationContext.filesDir, DIR))
+class AndroidArtFiles(private val dir: File, private val infoDir: File) : PrivateAndroidArt {
+    constructor(context: Context) : this(
+        File(context.applicationContext.filesDir, DIR), File(NxStorage.root(context.applicationContext), INFO_DIR),
+    )
 
     companion object {
         const val DIR = "android-art"
+        /** Where older builds kept the info files, beside the artwork job's ([com.nxredux.mobile.storage.AndroidPrivateFiles]). */
+        const val INFO_DIR = ".userdata/android/" + ScrapeEngine.ANDROID_INFO_DIR
+        private const val INFO = ".json"
+        /** [writeAtomically]'s temp files, left by a write the process did not live to finish. */
+        private val TEMP = Regex(".*\\.[0-9a-f]+\\.tmp")
         private const val TAG = "AndroidArtFiles"
         private const val HERO = ".hero"
         private val PACKAGE = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*")
@@ -35,6 +44,9 @@ class AndroidArtFiles(private val dir: File) : AndroidArtStore {
             ArtSlot.PORTRAIT -> ".portrait.png"
             else -> null
         }
+        /** The longest suffix first, so `.box2d.png` is never read as a screenshot's `.png`. */
+        private val SUFFIXES: List<Pair<String, ArtSlot>> =
+            AndroidArtStore.STORED.mapNotNull { s -> suffix(s)?.let { it to s } }.sortedByDescending { it.first.length }
     }
 
     /** [appId]'s package, or null for an id whose package is not a package name (nothing outside [dir] is ever named). */
@@ -93,5 +105,46 @@ class AndroidArtFiles(private val dir: File) : AndroidArtStore {
             if (!gone) NxLog.w(TAG, "delete failed")
             gone && f.name.endsWith(".png")
         }
+    }
+
+    private fun infoFile(appId: String): File? = pkg(appId)?.let { File(infoDir, it + INFO) }
+
+    override suspend fun readInfo(appId: String): String? = withContext(Dispatchers.IO) {
+        val f = infoFile(appId) ?: return@withContext null
+        if (f.isFile) f.readText() else null
+    }
+
+    override suspend fun writeInfo(appId: String, text: String): Boolean = withContext(Dispatchers.IO) {
+        val f = infoFile(appId) ?: return@withContext false
+        runCatching { f.writeAtomically(text.encodeToByteArray()) }
+            .onFailure { NxLog.w(TAG, "info write failed (${it::class.java.simpleName})") }.isSuccess
+    }
+
+    override suspend fun deleteInfo(appId: String): Boolean = withContext(Dispatchers.IO) {
+        val f = infoFile(appId) ?: return@withContext false
+        runCatching { !f.exists() || f.delete() }.getOrDefault(false)
+    }
+
+    override suspend fun stored(): List<PrivateAndroidArt.Stored> = withContext(Dispatchers.IO) {
+        val pictures = dir.listFiles().orEmpty().filter { it.isFile }.mapNotNull { f ->
+            SUFFIXES.firstOrNull { (end, _) -> f.name.endsWith(end) }?.let { (end, slot) ->
+                f.name.removeSuffix(end).takeIf { PACKAGE.matches(it) }?.let { PrivateAndroidArt.Stored(it, slot, f.lastModified()) }
+            }
+        }
+        val infos = infoDir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(INFO) }.mapNotNull { f ->
+            f.name.removeSuffix(INFO).takeIf { PACKAGE.matches(it) }?.let { PrivateAndroidArt.Stored(it, null, f.lastModified()) }
+        }
+        pictures + infos
+    }
+
+    /** Deletes hero marks whose screenshot is gone and interrupted writes' temp files, then each folder left empty. */
+    override suspend fun tidy() = withContext(Dispatchers.IO) {
+        for (f in dir.listFiles().orEmpty()) {
+            if (!f.isFile) continue
+            val strayHero = f.name.endsWith(HERO) && !File(dir, f.name.removeSuffix(HERO) + ".png").isFile
+            if (strayHero || TEMP.matches(f.name)) runCatching { f.delete() }
+        }
+        for (d in listOf(dir, infoDir)) if (d.list()?.isEmpty() == true) runCatching { d.delete() }
+        Unit
     }
 }

@@ -108,7 +108,7 @@ import com.nxredux.mobile.runner.playRumblePreview
 import com.nxredux.mobile.runner.RomCache
 import com.nxredux.mobile.runner.Shaders
 import com.nxredux.mobile.runner.SystemFiles
-import com.nxredux.mobile.scraper.AndroidArtFiles
+import com.nxredux.mobile.scraper.AndroidArtStores
 import com.nxredux.mobile.scraper.ArtworkHost
 import com.nxredux.mobile.scraper.ArtworkService
 import com.nxredux.mobile.settings.AndroidAppSettings
@@ -507,7 +507,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 artwork = { host -> artworkHost = host; ArtworkService.controller(this, host) },
                 privateFiles = AndroidPrivateFiles(this),
                 launcher = launcher,
-                androidArtStore = AndroidArtFiles(this),
+                androidArtStore = AndroidArtStores.of(this),
                 rumblePreview = { playRumblePreview(applicationContext, it) },
                 netplay = AndroidNetplay(this) { DataRoot.of(this) }.also { np ->
                     np.screenOn = { on -> runOnUiThread { keepScreenOn(on) } }

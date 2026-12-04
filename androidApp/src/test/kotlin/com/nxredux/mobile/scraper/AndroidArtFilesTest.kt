@@ -19,7 +19,8 @@ import java.nio.file.Files
 class AndroidArtFilesTest {
     private val tmp = Files.createTempDirectory("art").toFile()
     private val dir = File(tmp, AndroidArtFiles.DIR)
-    private val store = AndroidArtFiles(dir)
+    private val infoDir = File(tmp, "android-info")
+    private val store = AndroidArtFiles(dir, infoDir)
 
     @After fun cleanUp() { tmp.deleteRecursively() }
 
@@ -126,5 +127,52 @@ class AndroidArtFilesTest {
         assertNull(store.read("../escape/.Main", ArtSlot.MIX))
         assertEquals(2, store.deleteAll())                                                     // the mix counts as a picture
         assertNull(store.art("com.a/.Main", ArtSlot.MIX))
+    }
+
+    @Test fun infoFilesByPackage() = runBlocking {
+        assertNull(store.readInfo("com.a/.Main"))
+        assertTrue(store.writeInfo("com.a/.Main", "{}"))
+        assertEquals("{}", File(infoDir, "com.a.json").readText())
+        assertEquals("{}", store.readInfo("com.a/.Other"))
+        assertFalse(store.writeInfo("../x/.Main", "{}"))
+        assertTrue(store.deleteInfo("com.a/.Main"))
+        assertNull(store.readInfo("com.a/.Main"))
+        assertTrue(store.deleteInfo("com.a/.Main"))   // none left
+    }
+
+    @Test fun storedListsEveryPictureAndInfoFileWithItsTime() = runBlocking {
+        store.write("com.a/.Main", ArtSlot.SCREENSHOT, byteArrayOf(1), hero = true)
+        store.write("com.a/.Main", ArtSlot.BOX_2D, byteArrayOf(2))
+        store.write("com.b/.Main", ArtSlot.SQUARE, byteArrayOf(3))
+        store.write("com.b/.Main", ArtSlot.MIX, byteArrayOf(4))
+        store.writeInfo("com.c/.Main", "{}")
+        File(dir, "com.a.png").setLastModified(5_000L)
+        File(dir, "com.d.png.1f.tmp").writeBytes(byteArrayOf(9))
+        val stored = store.stored().toSet()
+        assertEquals(
+            setOf(
+                PrivateAndroidArt.Stored("com.a", ArtSlot.SCREENSHOT, 5_000L),
+                PrivateAndroidArt.Stored("com.a", ArtSlot.BOX_2D, File(dir, "com.a.box2d.png").lastModified()),
+                PrivateAndroidArt.Stored("com.b", ArtSlot.SQUARE, File(dir, "com.b.square.png").lastModified()),
+                PrivateAndroidArt.Stored("com.b", ArtSlot.MIX, File(dir, "com.b.mix.png").lastModified()),
+                PrivateAndroidArt.Stored("com.c", null, File(infoDir, "com.c.json").lastModified()),
+            ),
+            stored,
+        )
+    }
+
+    @Test fun tidyRemovesLeftoversAndEmptyFolders() = runBlocking {
+        store.write("com.a/.Main", ArtSlot.SCREENSHOT, byteArrayOf(1), hero = true)
+        store.write("com.b/.Main", ArtSlot.SCREENSHOT, byteArrayOf(1), hero = true)
+        store.writeInfo("com.a/.Main", "{}")
+        File(dir, "com.a.png").delete()                                // its hero mark is left alone
+        File(dir, "com.d.png.1f.tmp").writeBytes(byteArrayOf(9))
+        store.tidy()
+        assertEquals(setOf("com.b.png", "com.b.hero"), dir.list()!!.toSet())
+        store.delete("com.b/.Main", ArtSlot.SCREENSHOT)
+        store.deleteInfo("com.a/.Main")
+        store.tidy()
+        assertFalse(dir.exists())
+        assertFalse(infoDir.exists())
     }
 }

@@ -61,7 +61,7 @@ object ArtworkService {
         val http = AndroidScraperHttp("nx-mobile/${BuildConfig.VERSION_NAME}")
         val fitter = AndroidImageFitter()
         val hasher = AndroidRomHasher(AndroidRefs(app.contentResolver))
-        val androidArt = AndroidArtFiles(app)
+        val androidArt = AndroidArtStores.of(app)
         val credentials = AndroidScraperCredentials(settings)
         val factory: ScrapeEngineFactory = { auth, onArt, onWritten, onAndroidArt, logged, onOptions, picked ->
             // The sources in the order they are asked: ScreenScraper, libretro-thumbnails, SteamGridDB.

@@ -11,7 +11,7 @@ import java.io.FileOutputStream
 
 /**
  * App-private text files at `filesDir/sd/.userdata/android/<name>` (the artwork job and its written-art log); a name
- * may hold subfolders (`android-info/<package>.json`), never one leaving the folder.
+ * may hold subfolders, never one leaving the folder.
  */
 class AndroidPrivateFiles internal constructor(private val dir: File) : PrivateFiles {
     constructor(context: Context) : this(File(NxStorage.root(context), ".userdata/android"))
