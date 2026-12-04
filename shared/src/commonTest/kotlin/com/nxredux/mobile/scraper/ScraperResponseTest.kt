@@ -136,4 +136,11 @@ class ScraperResponseTest {
         val g = """"genres":[{"id":"5","noms":[{"langue":"fr","text":"Aventure"},{"langue":"en","text":"Adventure"}]},{"id":"6","noms":[{"langue":"en","text":"RPG"}]}]"""
         assertEquals("Adventure", info(g)!!.genre)
     }
+    @Test fun search_results_keep_id_and_year() {
+        val games = ScraperResponse.parseSearch(200, ScreenScraperSourceTest.SEARCH)
+        assertEquals(SsGame(listOf("Tetris"), emptyList(), id = "3", year = "1986"), games[0])
+        assertNull(games[1].year)
+        assertNull(games[2].id)
+        assertEquals("12", ScraperResponse.parseSearch(200, """{"response":{"jeux":[{"id":12,"noms":[{"text":"N"}]}]}}""").single().id)
+    }
 }

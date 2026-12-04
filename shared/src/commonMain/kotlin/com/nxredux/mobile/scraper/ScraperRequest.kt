@@ -63,8 +63,10 @@ object ScraperRequest {
     private fun dev(a: ScraperAuth) = "devid=${ssEncode(a.devId)}&devpassword=${ssEncode(a.devPassword)}&softname=${ssEncode(a.softname)}"
     private fun user(a: ScraperAuth) = if (a.signedIn) "&ssid=${ssEncode(a.user!!)}&sspassword=${ssEncode(a.password!!)}" else ""
 
-    fun gameInfo(auth: ScraperAuth, fileName: String, systemId: Int, crc32: Long? = null, size: Long? = null): String {
-        val base = "$API/jeuInfos.php?${dev(auth)}&romnom=${ssEncode(fileName)}&systemeid=$systemId&output=json${user(auth)}"
+    /** [gameId]: ScreenScraper's game id, which names the game outright (the ROM name and system are still sent). */
+    fun gameInfo(auth: ScraperAuth, fileName: String, systemId: Int, crc32: Long? = null, size: Long? = null, gameId: String? = null): String {
+        val id = gameId?.let { "&gameid=${ssEncode(it)}" }.orEmpty()
+        val base = "$API/jeuInfos.php?${dev(auth)}&romnom=${ssEncode(fileName)}&systemeid=$systemId$id&output=json${user(auth)}"
         return if (crc32 != null && size != null) base + "&crc=${(crc32 and 0xFFFFFFFFL).toString(16).padStart(8, '0')}&romtaille=$size" else base
     }
 

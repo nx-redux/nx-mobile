@@ -201,6 +201,21 @@ class ScreenScraperSource(
         }
     }
 
+    /**
+     * The games [name] finds on [ref]'s system (`jeuRecherche`), for the user to pick from; a game without an id is
+     * left out. Null when ScreenScraper could not be asked (no access, no system, no connection, a refusal).
+     */
+    suspend fun games(ref: LibraryGameRef, name: String): List<GameChoice>? {
+        val systemId = ref.systemId() ?: return null
+        val a = auth().takeIf { it.available } ?: return null
+        val r = try {
+            countLookup()
+            api(ScraperRequest.search(a, TitleMatch.searchTerm(name), systemId))
+        } catch (_: SourceStop) { return null } catch (_: JobPause) { return null }
+        return ScraperResponse.parseSearch(r.status, r.body?.decodeToString())
+            .mapNotNull { g -> GameChoice(SourceId.SS, g.id ?: return@mapNotNull null, g.names.first(), g.year) }
+    }
+
     /** Every [QUOTA_EVERY] games looked up, a signed-in user's quota is read again. */
     private suspend fun countLookup() {
         val due = countLock.withLock {
@@ -256,6 +271,8 @@ class ScreenScraperSource(
     }
 
     /**
+     * The saved game ([LibraryGameRef.match]) by its id first: an automatic id ScreenScraper no longer knows falls back to
+     * the tries below, a picked one never does, and an unreadable answer keeps the id (a failed lookup, not a miss).
      * Try 1 by name; try 2 with CRC + size when try 1 finds nothing (skipped when the ROM can't be hashed, and for a
      * sheet or container ([NOT_HASHED]): its CRC names no game). A console game's zip sends the ROM inside it; its 7z
      * (not read) skips try 2. An arcade set's archive is the game itself and is hashed whole.
@@ -265,6 +282,10 @@ class ScreenScraperSource(
         val ext = ref.fileName.substringAfterLast('.', "").lowercase()
         // A folder game is named by its folder: an MSU pack's ROM inside is often an underscored copy of the name.
         val romName = if (ref.folderGame) ref.relativeDir.split('/').last { it.isNotEmpty() } + ".$ext" else ref.fileName
+        ref.match.ssId?.let { id ->
+            val saved = answer(api(ScraperRequest.gameInfo(a, romName, systemId, gameId = id)))
+            if (saved.found != null || saved.unread || ref.match.ssPicked) return saved
+        }
         val first = answer(api(ScraperRequest.gameInfo(a, romName, systemId)))
         if (first.found != null) return first
         if (ext in NOT_HASHED) return first
