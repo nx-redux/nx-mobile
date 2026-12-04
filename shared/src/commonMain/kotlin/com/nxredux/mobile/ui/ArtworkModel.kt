@@ -131,10 +131,6 @@ internal fun quotaText(q: SsQuota): String = "${groupThousands(q.today)} / ${gro
 /** The Artwork page's rows: [available] false leaves Settings only; Progress once there is a job, or with [progress] (beside a starting one). */
 internal fun artworkRows(available: Boolean, state: ScrapeState, replace: Boolean, progress: Boolean = false, tip: Boolean = false): List<ArtworkRow> = buildList {
     if (!available) { add(ArtworkRow(ArtworkAction.SETTINGS, "Settings")); return@buildList }
-    if (tip) {
-        add(ArtworkRow(ArtworkAction.TIP_ADD_KEY, "Add key"))
-        add(ArtworkRow(ArtworkAction.TIP_NOT_NOW, "Not now"))
-    }
     if (state.phase == JobPhase.PAUSED && state.items.any { it.status == ItemStatus.WAITING }) {
         add(ArtworkRow(ArtworkAction.RESUME, "Resume art fetch (${state.done}/${state.total})"))
     }
@@ -142,6 +138,11 @@ internal fun artworkRows(available: Boolean, state: ScrapeState, replace: Boolea
     add(ArtworkRow(ArtworkAction.FETCH_BY_CONSOLE, "Fetch by console"))
     if (state.phase != JobPhase.IDLE || progress) add(ArtworkRow(ArtworkAction.PROGRESS, "Progress"))
     add(ArtworkRow(ArtworkAction.SETTINGS, "Settings"))
+    // Last, so the fetch rows keep their place whether or not the tip shows.
+    if (tip) {
+        add(ArtworkRow(ArtworkAction.TIP_ADD_KEY, "Add key"))
+        add(ArtworkRow(ArtworkAction.TIP_NOT_NOW, "Not now"))
+    }
 }
 
 /** Seconds per game for the time-left estimate (the 1.2 s pacing plus the downloads). */
