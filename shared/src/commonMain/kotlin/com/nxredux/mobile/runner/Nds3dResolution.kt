@@ -233,9 +233,9 @@ object Nds3dResolution {
 
     /**
      * The scale to send for [mode]: [current] is the shown scale (null: no screens placed yet, so [displayMax] stands in),
-     * [maxScale] the Auto cap and [scale] the Performance pick. [shaded]: a shader preset is on; it is drawn from the native
-     * picture, so Auto draws at 1x rather than render detail the shader shrinks away. Auto is 1x too where
-     * [Res3dConsole.autoNative].
+     * [maxScale] the Auto cap and [scale] the Performance pick. [shaded]: the shader takes the native picture
+     * ([com.nxredux.mobile.options.ShaderOptions.usesNative]), so Auto draws at 1x rather than render detail the shader
+     * shrinks away. Auto is 1x too where [Res3dConsole.autoNative].
      */
     fun value(
         mode: Nds3dMode, maxScale: Int, scale: Int, current: Int?, displayMax: Int, console: Res3dConsole = Res3dConsole.DS,

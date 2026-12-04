@@ -105,8 +105,8 @@ internal interface FrontendHost : LifecycleOwner {
     fun secondRegions(g: FloatArray, ds: List<NdsRegion>?): List<ScreenRegion>
     /** The open in-game menu's shader rows, and its frontend rows (overlay list, locks, overlay availability), again. */
     fun publishMenuShaders()
-    /** A shader preset was turned on or off: the 3D Resolution's Auto follows it ([Nds3dResolution.value]'s shaded). */
-    fun onShaderPresetToggled()
+    /** Whether the shader takes the native picture changed ([ShaderOptions.usesNative]): the 3D Resolution's Auto follows it. */
+    fun onShaderInputChanged()
     fun publishMenuFrontend()
     fun toast(msg: String): android.widget.Toast
     /** The core is held (the in-game menu, another app focused): it makes no new frame meanwhile. */
@@ -358,7 +358,10 @@ internal class FrontendRenderer(
     fun applyShader(values: Map<String, String>) {
         val previous = shaderValues
         shaderValues = values
-        if ((ShaderOptions.preset(previous) != null) != (ShaderOptions.preset(values) != null)) host.onShaderPresetToggled()
+        if (ShaderOptions.usesNative(previous) != ShaderOptions.usesNative(values)) {
+            host.onShaderInputChanged()
+            relayoutFrontend()
+        }
         val view = host.retroView ?: return
         val preset = ShaderOptions.preset(values)
         // Compared with the last request, not the last completed load: any change (None included) must cancel a
@@ -644,6 +647,7 @@ internal class FrontendRenderer(
         val frameHeight = packed[1].roundToInt()
         val map = screenMap
         view.shaderSourceScale = when {
+            !ShaderOptions.usesNative(shaderValues) -> GLRetroView.ShaderSourceScale()
             map != null -> GLRetroView.ShaderSourceScale(map.topScale(n3ds = host.isN3ds))
             isPsp -> GLRetroView.ShaderSourceScale(PspResolution.frameScale(frameHeight), frameHeight)
             isDolphin -> GLRetroView.ShaderSourceScale(DolphinResolution.frameScale(frameHeight), frameHeight)

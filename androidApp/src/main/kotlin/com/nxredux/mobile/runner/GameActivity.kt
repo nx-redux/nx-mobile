@@ -2610,9 +2610,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         withMenu { it.setShaders(renderer.shaderValues, renderer.presetNames, renderer.shaderParams) }
     }
 
-    override val shaderOn: Boolean get() = ShaderOptions.preset(renderer.shaderValues) != null
+    override val shaderNative: Boolean get() = ShaderOptions.usesNative(renderer.shaderValues)
 
-    override fun onShaderPresetToggled() {
+    override fun onShaderInputChanged() {
         if (res3d.applies()) res3d.offer(sizeChange = false)
     }
 
