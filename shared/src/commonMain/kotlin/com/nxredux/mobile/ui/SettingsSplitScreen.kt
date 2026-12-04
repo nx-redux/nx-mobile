@@ -86,13 +86,15 @@ internal fun SettingsSplitScreen(state: AppState, s: Screen, selection: State<Li
  * d-pad move on the root recomposes the words and the preview, not the stage. A tap on a word calls [onWordTap]. The
  * root's hints ([onHint] answers a tap on one) and a page's both sit at the foot of the right side; the word block
  * keeps that row clear under it and sits on it, or rests at the foot with hints hidden ([settingsContentBottom]).
- * [over] is drawn over the whole stage (a dialog's scrim takes every tap).
+ * [over] is drawn over the whole stage (a dialog's scrim takes every tap). [rootHints]: the root's hints; [top]: drawn
+ * above the status lines ([SettingsRootScreen]).
  */
 @Composable
 internal fun SettingsStage(
     title: String, words: List<String>, lines: List<String>, current: () -> Int, root: Boolean,
     onWordTap: (Int) -> Unit, blockPage: Boolean, onHint: (NxButton) -> Unit,
     preview: @Composable () -> Unit, page: @Composable () -> Unit, over: @Composable () -> Unit = {},
+    rootHints: List<Hint> = SETTINGS_ROOT_HINTS, top: (@Composable () -> Unit)? = null,
 ) {
     val gutter = settingsPlateEnd()   // the right side's plate edge: the frame's and the picture's right edge
     val hintEnd = nxPageInset().end   // hints end on the page inset, matching the main menu and the controls' right edge
@@ -109,7 +111,7 @@ internal fun SettingsStage(
                     Box(Modifier.width(if (blockPage) maxOf(left, sectionRight + gutter) else left).fillMaxHeight()) {
                         // On a page it has the focus: the current word drops to the open grey, with its "›" ([openedLabel]).
                         // An empty bar of its own keeps the hints' row clear under the words, so they sit on it.
-                        WithCurrent(current) { SettingsRootScreen(title, words, lines, it, onWordTap, rowsFocused = !root, hintBar = true, hints = emptyList()) }
+                        WithCurrent(current) { SettingsRootScreen(title, words, lines, it, onWordTap, rowsFocused = !root, hintBar = true, hints = emptyList(), top = top) }
                     }
                     Box(Modifier.padding(start = left).fillMaxSize()) {
                         // A page's own hint bar on the right: from its rows' text edge (the left column already keeps the
@@ -123,7 +125,7 @@ internal fun SettingsStage(
                     }
                     if (root) {
                         Box(Modifier.padding(start = left).fillMaxSize()) {
-                            HintsBesideWords(SETTINGS_ROOT_HINTS, onHint, Modifier.align(Alignment.BottomStart))
+                            HintsBesideWords(rootHints, onHint, Modifier.align(Alignment.BottomStart))
                         }
                     }
                 }

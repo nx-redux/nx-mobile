@@ -3876,6 +3876,10 @@ class AppState(
     /** A tap on the stage's word [index]: on the page, select and open it; on a page, that word's page in place ([ArtworkScreenController.wordTap]). */
     fun artworkWordTap(index: Int) { artworkScreens?.wordTap(index) }
 
+    /** A tap on the Artwork page's key card button [index] ([SGDB_TIP_BUTTONS]) or its link ([ArtworkScreenController.tipTap]). */
+    fun artworkTipTap(index: Int) { artworkScreens?.tipTap(index) }
+    fun artworkTipLink() { artworkScreens?.tipLink() }
+
     /** The page the root previews while [action] is highlighted; null for none ([ArtworkScreenController.preview]). */
     fun artworkPreview(action: ArtworkAction): Screen? = artworkScreens?.preview(action)
 

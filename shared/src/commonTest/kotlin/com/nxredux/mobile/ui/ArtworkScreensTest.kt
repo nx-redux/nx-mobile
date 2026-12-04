@@ -663,23 +663,88 @@ class ArtworkScreensTest {
         assertEquals(listOf(SGDB_KEY_URL), r.opened)
     }
 
-    @Test fun the_tip_shows_until_not_now() = runTest {
+    @Test fun the_key_card_shows_above_the_normal_rows_until_not_now() = runTest {
         val r = rig(sgdb = true)
         r.state.openArtwork()
         val page = assertIs<Screen.Artwork>(r.state.screen.value)
-        assertEquals("Better art for Grid and Carousel: add a free SteamGridDB key.", page.details.first())
-        assertEquals(listOf("Add key", "Not now"), page.rows.takeLast(2).map { it.label })
-        assertEquals(ArtworkAction.FETCH_MISSING, page.rows.first().action)
-        assertEquals(0, r.state.selection.value.index)
-        r.state.pick(ArtworkAction.TIP_ADD_KEY)
-        assertTrue(assertIs<Screen.ArtworkSettings>(r.state.screen.value).editingKey)
-        r.state.onButton(NxButton.B)
-        r.state.onButton(NxButton.B)
-        r.state.pick(ArtworkAction.TIP_NOT_NOW)
+        assertTrue(page.tip)
+        assertEquals(-1, page.tipFocus)                                                   // the page opens on its rows
+        assertEquals(listOf("Fetch missing art", "Fetch by console", "Settings"), page.rows.map { it.label })
+        assertTrue(page.details.none { "SteamGridDB" in it })
+        assertEquals(ArtworkAction.FETCH_MISSING, page.rows[r.state.selection.value.index].action)
+        assertEquals(SETTINGS_ROOT_HINTS, artworkPageHints(page))
+        assertEquals("Better art for Grid and Carousel", SGDB_TIP_TITLE)
+        assertEquals("Add a free SteamGridDB key to fetch it. Get one at steamgriddb.com.", SGDB_TIP_DESCRIPTION)
+        assertTrue(SGDB_TIP_LINK in SGDB_TIP_DESCRIPTION)                                // the link is in the text it marks
+
+        r.state.onButton(NxButton.UP)                                                    // into the card, on Add key
+        assertEquals(0, assertIs<Screen.Artwork>(r.state.screen.value).tipFocus)
+        assertEquals(Hint(NxButton.A, "Add key"), artworkPageHints(assertIs(r.state.screen.value)).first())
+        r.state.onButton(NxButton.RIGHT)
+        assertEquals(1, assertIs<Screen.Artwork>(r.state.screen.value).tipFocus)
+        assertEquals(Hint(NxButton.A, "Not now"), artworkPageHints(assertIs(r.state.screen.value)).first())
+        r.state.onButton(NxButton.LEFT)
+        assertEquals(0, assertIs<Screen.Artwork>(r.state.screen.value).tipFocus)
+        r.state.onButton(NxButton.RIGHT)
+        r.state.onButton(NxButton.A)                                                     // Not now
+
         assertTrue(r.settings.sgdbTipHidden)
         val after = assertIs<Screen.Artwork>(r.state.screen.value)
-        assertTrue(after.rows.none { it.action == ArtworkAction.TIP_ADD_KEY || it.action == ArtworkAction.TIP_NOT_NOW })
-        assertTrue(after.details.none { "SteamGridDB" in it })
+        assertFalse(after.tip)
+        assertEquals(-1, after.tipFocus)
+        assertEquals(page.rows, after.rows)
+        assertEquals(0, r.state.selection.value.index)
+        r.state.onButton(NxButton.UP)                                                    // no card: UP wraps as before
+        assertEquals(-1, assertIs<Screen.Artwork>(r.state.screen.value).tipFocus)
+    }
+
+    @Test fun add_key_on_the_card_opens_the_key_prompt() = runTest {
+        val r = rig(sgdb = true)
+        r.state.openArtwork()
+        r.state.onButton(NxButton.UP)
+        r.state.onButton(NxButton.A)
+        assertTrue(assertIs<Screen.ArtworkSettings>(r.state.screen.value).editingKey)
+        assertFalse(r.settings.sgdbTipHidden)
+    }
+
+    @Test fun down_or_b_leave_the_card_for_the_first_row() = runTest {
+        val r = rig(sgdb = true)
+        r.state.openArtwork()
+        r.state.onButton(NxButton.UP)
+        r.state.onButton(NxButton.DOWN)
+        assertEquals(-1, assertIs<Screen.Artwork>(r.state.screen.value).tipFocus)
+        assertEquals(0, r.state.selection.value.index)
+        r.state.onButton(NxButton.UP)
+        r.state.onButton(NxButton.RIGHT)
+        r.state.onButton(NxButton.B)                                                     // the card's B: back to the rows, not to Tools
+        assertEquals(-1, assertIs<Screen.Artwork>(r.state.screen.value).tipFocus)
+        assertEquals(0, r.state.selection.value.index)
+        r.state.onButton(NxButton.B)                                                     // the rows' B: Tools
+        assertIs<Screen.Systems>(r.state.screen.value)
+    }
+
+    @Test fun the_key_cards_taps_press_its_buttons_and_open_its_link() = runTest {
+        val r = rig(sgdb = true)
+        r.state.openArtwork()
+        r.state.artworkTipLink()
+        assertEquals(listOf(SGDB_KEY_URL), r.opened)
+        assertIs<Screen.Artwork>(r.state.screen.value)
+        r.state.artworkTipTap(0)
+        assertTrue(assertIs<Screen.ArtworkSettings>(r.state.screen.value).editingKey)
+        r.state.onButton(NxButton.B); r.state.onButton(NxButton.B)
+        r.state.artworkTipTap(1)
+        assertTrue(r.settings.sgdbTipHidden)
+        assertFalse(assertIs<Screen.Artwork>(r.state.screen.value).tip)
+    }
+
+    @Test fun a_word_tap_while_the_card_has_the_pad_opens_the_word() = runTest {
+        val r = rig(sgdb = true)
+        r.state.openArtwork()
+        r.state.onButton(NxButton.UP)
+        val at = assertIs<Screen.Artwork>(r.state.screen.value).rows.indexOfFirst { it.action == ArtworkAction.SETTINGS }
+        r.state.artworkWordTap(at)
+        assertIs<Screen.ArtworkSettings>(r.state.screen.value)
+        assertFalse(r.settings.sgdbTipHidden)
     }
 
     @Test fun no_recommendation_once_a_key_is_set() = runTest {
@@ -687,7 +752,7 @@ class ArtworkScreensTest {
         r.settings.sgdbApiKey = "KEY"
         r.state.openArtwork()
         val page = assertIs<Screen.Artwork>(r.state.screen.value)
-        assertTrue(page.rows.none { it.action == ArtworkAction.TIP_ADD_KEY })
+        assertFalse(page.tip)
         assertTrue(page.details.none { "SteamGridDB" in it })
         r.state.pick(ArtworkAction.SETTINGS)
         assertTrue(assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows.none { it.kind == ArtworkSettingKind.SGDB_GET })

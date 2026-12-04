@@ -3,6 +3,41 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.ui.nx.valueHints
 import com.nxredux.mobile.ui.nx.HintTouch
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.dp
+import com.nxredux.mobile.ui.nx.LocalNxColors
+import com.nxredux.mobile.ui.nx.LocalNxFont
+import com.nxredux.mobile.ui.nx.ModalActionWeight
+import com.nxredux.mobile.ui.nx.NxModalAction
+import com.nxredux.mobile.ui.nx.NxTextSizes
+import com.nxredux.mobile.ui.nx.nxTextScale
+import com.nxredux.mobile.ui.nx.toolIcon
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -44,11 +79,91 @@ fun ArtworkScreen(
 ) {
     val truncated by state.settingInfoTruncated.collectAsState()   // Settings' selected row's cut-off line: its X Info hint
     Box(modifier.fillMaxSize()) {
-        ArtworkPageBody(
+        // The Settings root's look: the actions as its large words, the details as status lines at the top, the key card
+        // above them; a tap on a word opens it at once.
+        if (screen is Screen.Artwork) SettingsRootScreen(
+            ARTWORK_TITLE, screen.rows.map { it.label }, screen.details, if (screen.tipFocus >= 0) -1 else selectedIndex,
+            onTap = state::artworkWordTap, hintBar = true, onHint = onHint, hints = artworkPageHints(screen),
+            top = artworkKeyCard(screen, state),
+        )
+        else ArtworkPageBody(
             screen, selectedIndex, onSelect, onOpen, onHint, split = split,
             onSetting = state::settingEvent, onTruncated = state::onSettingInfoTruncated, truncated = truncated,
         )
         ArtworkDialogs(screen, state, onHint)
+    }
+}
+
+/** The Artwork page's hints: the root's, or on the key card A presses its lit button and LEFT / RIGHT choose. */
+internal fun artworkPageHints(s: Screen.Artwork): List<Hint> =
+    if (s.tipFocus < 0) SETTINGS_ROOT_HINTS
+    else listOf(Hint(NxButton.A, SGDB_TIP_BUTTONS[s.tipFocus]), Hint(NxButton.LEFT, "Choose"), Hint(NxButton.B, "Back"))
+
+/** [s]'s key card ([ArtworkKeyCard]) for [SettingsRootScreen]'s top, or null while it is not shown. */
+private fun artworkKeyCard(s: Screen.Artwork, state: AppState): (@Composable () -> Unit)? =
+    if (!s.tip) null else { { ArtworkKeyCard(s.tipFocus, state::artworkTipTap, state::artworkTipLink) } }
+
+/** [text] with its first [link] drawn as a link in [accent], underlined, a tap calling [onLink]; plain without one. */
+private fun linked(text: String, link: String, accent: Color, onLink: () -> Unit): AnnotatedString = buildAnnotatedString {
+    val at = text.indexOf(link)
+    if (at < 0) { append(text); return@buildAnnotatedString }
+    append(text.substring(0, at))
+    withLink(LinkAnnotation.Clickable(link, TextLinkStyles(SpanStyle(color = accent, textDecoration = TextDecoration.Underline))) { onLink() }) {
+        append(link)
+    }
+    append(text.substring(at + link.length))
+}
+
+/** Under this width the card's buttons go under its text. */
+private val KEY_CARD_STACKED = 460.dp
+
+/**
+ * The Artwork page's SteamGridDB key card: the accent's icon tile, [SGDB_TIP_TITLE] over [SGDB_TIP_DESCRIPTION] (its
+ * [SGDB_TIP_LINK] a link, [onLink], touch only), and [SGDB_TIP_BUTTONS] as the modal's pills ([NxModalAction]). [focus]: the button the pad is
+ * on (-1: none), lit in the accent and the card ringed in it. A tap on a button calls [onButton] with its index.
+ */
+@Composable
+internal fun ArtworkKeyCard(focus: Int, onButton: (Int) -> Unit, onLink: () -> Unit) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    val scale = nxTextScale()
+    val shape = RoundedCornerShape(12.dp)
+    val focused = focus >= 0
+    // On a short screen the page scrolls: the card comes into view when the pad reaches it.
+    val inView = remember { BringIntoViewRequester() }
+    LaunchedEffect(focused) { if (focused) inView.bringIntoView() }
+    val description = remember(colors.accent) { linked(SGDB_TIP_DESCRIPTION, SGDB_TIP_LINK, colors.accent, onLink) }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 12.dp).bringIntoViewRequester(inView)) {
+        val stacked = maxWidth < KEY_CARD_STACKED
+        val buttons = @Composable {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                SGDB_TIP_BUTTONS.forEachIndexed { i, label ->
+                    val weight = when {
+                        i == focus -> ModalActionWeight.MAIN
+                        i == 0 -> ModalActionWeight.SECOND
+                        else -> ModalActionWeight.QUIET
+                    }
+                    NxModalAction(label, weight, ring = false) { onButton(i) }
+                }
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(shape)
+                .border(if (focused) 2.dp else 1.dp, if (focused) colors.accent else colors.inkLine, shape)
+                .background(colors.inkEdge).padding(horizontal = 14.dp, vertical = 8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(30.dp * scale).clip(RoundedCornerShape(8.dp)).background(colors.accentFaint), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(toolIcon(ToolKind.ARTWORK)), null, tint = colors.accent, modifier = Modifier.size(18.dp * scale))
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    Text(SGDB_TIP_TITLE, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.menuInfo * scale)
+                    Text(description, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.modalSmall * scale, modifier = Modifier.padding(top = 2.dp))
+                }
+                if (!stacked) buttons()
+            }
+            if (stacked) Box(Modifier.align(Alignment.End)) { buttons() }
+        }
     }
 }
 
@@ -65,11 +180,6 @@ internal fun ArtworkPageBody(
 ) {
     fun hints(h: List<Hint>) = if (focused) h else emptyList()
     when (screen) {
-        // The Settings root's look: the actions as its large words, the details as status lines at the top; a tap opens at once.
-        is Screen.Artwork -> SettingsRootScreen(
-            ARTWORK_TITLE, screen.rows.map { it.label }, screen.details, selectedIndex,
-            onTap = { onSelect(it); onOpen(it) }, modifier = modifier, hintBar = focused, onHint = onHint,
-        )
         is Screen.ArtworkConsoles -> NxDetailListBody(
             toRow = true,
             title = toolPageTitle(screen, split).orEmpty(), details = emptyList(),
@@ -176,7 +286,8 @@ internal fun ArtworkStageScreen(state: AppState, s: Screen, selection: State<Lis
     val words = remember(s, job) { state.artworkStagePage(s) }
     val root = s is Screen.Artwork
     // Read where it is drawn (the word block, the preview), so a d-pad move on the root does not recompose the stage.
-    val current = { if (root) selection.value.index else words.rows.indexOfFirst { it.action == state.artworkWord(s) }.coerceAtLeast(0) }
+    // No word lit while the pad is on the key card, so no preview either.
+    val current = { if (root) (if (words.tipFocus >= 0) -1 else selection.value.index) else words.rows.indexOfFirst { it.action == state.artworkWord(s) }.coerceAtLeast(0) }
     val truncated by state.settingInfoTruncated.collectAsState()   // Settings' selected row's cut-off line: its X Info hint
     SettingsStage(
         title = ARTWORK_TITLE, words = words.rows.map { it.label }, lines = words.details, current = current, root = root,
@@ -196,6 +307,7 @@ internal fun ArtworkStageScreen(state: AppState, s: Screen, selection: State<Lis
             }
         },
         over = { ArtworkDialogs(s, state, state::onButton) },
+        rootHints = if (root) artworkPageHints(words) else SETTINGS_ROOT_HINTS, top = artworkKeyCard(words, state),
     )
 }
 

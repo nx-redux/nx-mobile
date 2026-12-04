@@ -44,7 +44,7 @@ internal class ArtworkScreenController(
     private val loader: ScreenLoader,
     private val controller: ArtworkController,
     private val host: ArtworkScreenHost,
-    openUrl: (String) -> Unit,
+    private val openUrl: (String) -> Unit,
 ) {
     private var restored = false
     private var pageSelection = ListSelection(0, 0)
@@ -66,9 +66,8 @@ internal class ArtworkScreenController(
     /** The page as it stands; [progress]: with its Progress row even before the job is there (beside a starting fetch). */
     private fun page(progress: Boolean = false): Screen.Artwork {
         val state = controller.state.value
-        val tip = keyTip()
-        val details = artworkDetails(controller.available, state, tip)
-        return Screen.Artwork(details, artworkRows(controller.available, state, settings.artReplaceExisting, progress, tip))
+        val rows = artworkRows(controller.available, state, settings.artReplaceExisting, progress)
+        return Screen.Artwork(artworkDetails(controller.available, state), rows, tip = keyTip())
     }
 
     private fun keyTip() = controller.available && controller.sgdbAvailable && !controller.sgdbKeySet && !settings.sgdbTipHidden
@@ -93,7 +92,7 @@ internal class ArtworkScreenController(
     private fun refreshPage() {
         val s = screen.value as? Screen.Artwork ?: return
         val on = s.rows.getOrNull(selection.value.index)?.action
-        val p = page()
+        val p = page().let { if (it.tip) it.copy(tipFocus = s.tipFocus) else it }
         screen.value = p
         val at = p.rows.indexOfFirst { it.action == on }
         selection.value = (if (at >= 0) ListSelection(at, p.rows.size) else selection.value).clampedTo(p.rows.size)
@@ -121,15 +120,15 @@ internal class ArtworkScreenController(
     }
 
     private fun onPageButton(s: Screen.Artwork, button: NxButton) {
+        if (s.tipFocus >= 0) return onTipButton(s, button)
         when (button) {
-            NxButton.UP -> selection.value = selection.value.up()
+            // Above the first row is the key card, not the last row.
+            NxButton.UP -> if (s.tip && selection.value.index == 0) screen.value = s.copy(tipFocus = 0) else selection.value = selection.value.up()
             NxButton.DOWN -> selection.value = selection.value.down()
             NxButton.A -> {
                 val row = s.rows.getOrNull(selection.value.index) ?: return
                 pageSelection = selection.value
                 when (row.action) {
-                    ArtworkAction.TIP_ADD_KEY -> more.openKeyPrompt()
-                    ArtworkAction.TIP_NOT_NOW -> { settings.sgdbTipHidden = true; refreshPage() }
                     ArtworkAction.RESUME -> { controller.resume(); openProgress() }
                     ArtworkAction.FETCH_MISSING -> fetchMissing()
                     ArtworkAction.FETCH_BY_CONSOLE -> openConsoles()
@@ -141,6 +140,47 @@ internal class ArtworkScreenController(
             else -> Unit
         }
     }
+
+    /** The key card's buttons: LEFT / RIGHT light one, A presses it; DOWN or B go back to the first row. */
+    private fun onTipButton(s: Screen.Artwork, button: NxButton) {
+        when (button) {
+            NxButton.LEFT -> screen.value = s.copy(tipFocus = 0)
+            NxButton.RIGHT -> screen.value = s.copy(tipFocus = SGDB_TIP_BUTTONS.lastIndex)
+            NxButton.A -> pressTip(s.tipFocus)
+            NxButton.DOWN, NxButton.B -> leaveTip(s)
+            else -> Unit
+        }
+    }
+
+    private fun leaveTip(s: Screen.Artwork) {
+        screen.value = s.copy(tipFocus = -1)
+        selection.value = ListSelection(0, s.rows.size)
+    }
+
+    /** The key card's button [index] ([SGDB_TIP_BUTTONS]): Add key opens the key prompt, Not now hides the card for good. */
+    private fun pressTip(index: Int) {
+        val s = screen.value as? Screen.Artwork ?: return
+        pageSelection = ListSelection(0, s.rows.size)
+        when (index) {
+            0 -> more.openKeyPrompt()
+            1 -> {
+                settings.sgdbTipHidden = true
+                val p = page()
+                screen.value = p
+                selection.value = ListSelection(0, p.rows.size)
+            }
+        }
+    }
+
+    /** A tap on the key card's button [index]; from a page beside it on the wide stage, as on the Artwork page. */
+    fun tipTap(index: Int) {
+        if (loader.active || dialogOpen(screen.value)) return
+        if (screen.value !is Screen.Artwork) showPage(null)
+        pressTip(index)
+    }
+
+    /** A tap on the key card's link: where a key is made. */
+    fun tipLink() = openUrl(SGDB_KEY_URL)
 
     /** Whether any artwork source is set up to fetch from. */
     val available: Boolean get() = controller.available
@@ -311,8 +351,10 @@ internal class ArtworkScreenController(
         when (val here = screen.value) {
             is Screen.Artwork -> {
                 if (index !in here.rows.indices) return
+                val page = here.copy(tipFocus = -1)
+                screen.value = page
                 selection.value = ListSelection(index, here.rows.size)
-                onPageButton(here, NxButton.A)
+                onPageButton(page, NxButton.A)
             }
             else -> {
                 val open = wordOf(here) ?: return
@@ -337,7 +379,7 @@ internal class ArtworkScreenController(
         ArtworkAction.FETCH_BY_CONSOLE -> Screen.ArtworkConsoles(consoleRows())
         ArtworkAction.PROGRESS -> Screen.ArtworkProgress(controller.state.value)
         ArtworkAction.SETTINGS -> more.settingsPage()
-        ArtworkAction.TIP_ADD_KEY, ArtworkAction.TIP_NOT_NOW, ArtworkAction.RESUME, ArtworkAction.FETCH_MISSING -> null
+        ArtworkAction.RESUME, ArtworkAction.FETCH_MISSING -> null
     }
 
     /**
@@ -358,7 +400,7 @@ internal class ArtworkScreenController(
             ArtworkAction.FETCH_BY_CONSOLE -> { openConsoles(); selectRow(row) }
             ArtworkAction.PROGRESS -> { openProgress(); selectRow(row) }
             ArtworkAction.SETTINGS -> more.openSettings(more.settingsPage().rows.getOrNull(row)?.kind)
-            ArtworkAction.TIP_ADD_KEY, ArtworkAction.TIP_NOT_NOW, ArtworkAction.RESUME, ArtworkAction.FETCH_MISSING -> Unit
+            ArtworkAction.RESUME, ArtworkAction.FETCH_MISSING -> Unit
         }
     }
 

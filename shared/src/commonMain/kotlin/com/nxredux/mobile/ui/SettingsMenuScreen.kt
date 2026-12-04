@@ -45,7 +45,8 @@ fun SettingsMenuScreen(
  * A opens, B goes back to Tools. [rowsFocused]: the two-pane stage's left pane while its page has the focus (the current
  * word drops to the open grey with a "›"). [hintBar]: draw the page's [hints] (the root's A/B, [SETTINGS_ROOT_HINTS]) in a
  * row of their own right under the block ([settingsContentBottom]; [onHint] answers a tap on one); a two-pane left pane
- * passes no hints, its empty bar keeping the row its hints are drawn in beside it.
+ * passes no hints, its empty bar keeping the row its hints are drawn in beside it. [top]: drawn above the status lines
+ * (Artwork's key card).
  */
 @Composable
 fun SettingsRootScreen(
@@ -54,6 +55,7 @@ fun SettingsRootScreen(
     rowsFocused: Boolean = false, hintBar: Boolean = false, onHint: ((NxButton) -> Unit)? = null,
     headline: String? = null, description: List<String> = emptyList(),
     hints: List<Hint> = SETTINGS_ROOT_HINTS, extra: (@Composable () -> Unit)? = null,
+    top: (@Composable () -> Unit)? = null,
 ) {
     val barRow = settingsBarRow(hintBar, LocalFooterMode.current, LocalNxHintBarHidden.current)
     Column(modifier.fillMaxSize()) {
@@ -64,14 +66,14 @@ fun SettingsRootScreen(
             Column(
                 Modifier.fillMaxWidth().nxScrollFade(scroll).verticalScroll(scroll)
                     .heightIn(min = maxHeight),
-                verticalArrangement = if (lines.isEmpty()) Arrangement.Bottom else Arrangement.SpaceBetween,
+                verticalArrangement = if (lines.isEmpty() && top == null) Arrangement.Bottom else Arrangement.SpaceBetween,
             ) {
-                if (lines.isNotEmpty()) SettingsStatusLines(
-                    lines,
-                    Modifier.padding(
-                        start = settingsSectionStart(), top = SETTINGS_MARK_TOP, end = settingsPlateEnd(),
-                    ),
-                )
+                if (lines.isNotEmpty() || top != null) Column(
+                    Modifier.padding(start = settingsSectionStart(), top = SETTINGS_MARK_TOP, end = settingsPlateEnd()),
+                ) {
+                    top?.invoke()
+                    if (lines.isNotEmpty()) SettingsStatusLines(lines)
+                }
                 SettingsWordBlock(
                     title, words, selectedIndex, rowsFocused, onTap,
                     // scrolled to its top (a skin's small touch screen), "Settings" as far off the screen's edge as the hints below

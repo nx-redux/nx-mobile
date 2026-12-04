@@ -15,13 +15,19 @@ import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.scraper.SsQuota
 
 /** The Artwork page's rows. */
-enum class ArtworkAction { TIP_ADD_KEY, TIP_NOT_NOW, RESUME, FETCH_MISSING, FETCH_BY_CONSOLE, PROGRESS, SETTINGS }
+enum class ArtworkAction { RESUME, FETCH_MISSING, FETCH_BY_CONSOLE, PROGRESS, SETTINGS }
 
 /** Where a free SteamGridDB API key is made. */
 const val SGDB_KEY_URL = "https://www.steamgriddb.com/profile/preferences/api"
 
-/** The Artwork page's tip while SteamGridDB is offered, no key is set and the tip was not dismissed. */
-internal const val SGDB_TIP_TEXT = "Better art for Grid and Carousel: add a free SteamGridDB key."
+/** The Artwork page's key card (while SteamGridDB is offered, no key is set and the card was not dismissed): its title and description. */
+internal const val SGDB_TIP_TITLE = "Better art for Grid and Carousel"
+internal const val SGDB_TIP_DESCRIPTION = "Add a free SteamGridDB key to fetch it. Get one at steamgriddb.com."
+/** The words in the card's text that link to [SGDB_KEY_URL]. */
+internal const val SGDB_TIP_LINK = "steamgriddb.com"
+
+/** The key card's buttons, left to right: A presses the lit one. */
+internal val SGDB_TIP_BUTTONS = listOf("Add key", "Not now")
 
 data class ArtworkRow(val action: ArtworkAction, val label: String)
 
@@ -111,9 +117,8 @@ internal fun resetConfirmText(scope: ResetScope, kinds: Set<ArtSlot>, stillOn: L
 }
 
 /** The Artwork page's status lines: the job and stopped sources' notes (none while idle), or why the build can't fetch. */
-internal fun artworkDetails(available: Boolean, state: ScrapeState, tip: Boolean = false): List<String> = buildList {
+internal fun artworkDetails(available: Boolean, state: ScrapeState): List<String> = buildList {
     if (!available) { add("Artwork fetching isn't available in this build."); return@buildList }
-    if (tip) add(SGDB_TIP_TEXT)
     // No per-source account lines (sign-in, quota, keys): the Account page has them, and here they cost rows on a narrow screen.
     when (state.phase) {
         JobPhase.RUNNING -> add("Fetching ${state.done} / ${state.total} …")
@@ -127,7 +132,7 @@ internal fun quotaText(q: SsQuota): String = "${groupThousands(q.today)} / ${gro
 
 
 /** The Artwork page's rows: [available] false leaves Settings only; Progress once there is a job, or with [progress] (beside a starting one). */
-internal fun artworkRows(available: Boolean, state: ScrapeState, replace: Boolean, progress: Boolean = false, tip: Boolean = false): List<ArtworkRow> = buildList {
+internal fun artworkRows(available: Boolean, state: ScrapeState, replace: Boolean, progress: Boolean = false): List<ArtworkRow> = buildList {
     if (!available) { add(ArtworkRow(ArtworkAction.SETTINGS, "Settings")); return@buildList }
     if (state.phase == JobPhase.PAUSED && state.items.any { it.status == ItemStatus.WAITING }) {
         add(ArtworkRow(ArtworkAction.RESUME, "Resume art fetch (${state.done}/${state.total})"))
@@ -136,11 +141,6 @@ internal fun artworkRows(available: Boolean, state: ScrapeState, replace: Boolea
     add(ArtworkRow(ArtworkAction.FETCH_BY_CONSOLE, "Fetch by console"))
     if (state.phase != JobPhase.IDLE || progress) add(ArtworkRow(ArtworkAction.PROGRESS, "Progress"))
     add(ArtworkRow(ArtworkAction.SETTINGS, "Settings"))
-    // Last, so the fetch rows keep their place whether or not the tip shows.
-    if (tip) {
-        add(ArtworkRow(ArtworkAction.TIP_ADD_KEY, "Add key"))
-        add(ArtworkRow(ArtworkAction.TIP_NOT_NOW, "Not now"))
-    }
 }
 
 /** Seconds per game for the time-left estimate (the 1.2 s pacing plus the downloads). */
