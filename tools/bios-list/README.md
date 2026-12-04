@@ -12,7 +12,7 @@ What goes in:
 
 - the profiles of the cores CoreRegistry ships (`CORE_PROFILES`); a profile entry's `system` maps to a console tag
   (`SYSTEM_TAGS`), an entry without one takes the core's console (`CORE_DEFAULT`); an unmapped system stops the build;
-- flat files only, plus the `dc/` and `pcsx2/bios/` subfolders the app maps (`FLAT_SUBDIRS`);
+- flat files only, plus the `dc/`, `pcsx2/bios/` and `keropi/` subfolders the app maps (`FLAT_SUBDIRS`);
 - arcade entries as their set archive (`neogeo.zip`), CPS3 game sets left out;
 - every 4 MB `.bin` under the database's `PlayStation 2/` folder (the console dumps, by their own names).
 

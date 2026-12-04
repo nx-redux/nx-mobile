@@ -570,3 +570,17 @@ N64 hi-res packs (#45):
 - [ ] An achievement unlocks (if not: Saturn is show-only).
 - [ ] Saturn on a physical pad: C and Z are reachable.
 - [ ] Device Sync carries a Saturn `.bkr` to another phone.
+
+## Sharp X68000 (PX68K)
+
+- [x] X68000 in Consoles with its logo, games listed from `Roms/Sharp X68000 (X68000)` (RG Cube).
+- [x] No BIOS: refused with the `Bios/X68000/` message; with `iplrom.dat` and `cgrom.dat` there, games boot.
+- [x] `.dim` (R-Type) and `.xdf` (Gradius) boot and play at full speed (RG Cube, Mali-G57).
+- [x] An `.m3u` (Image Fight) and a zip of two disks (Cotton): both disks in FDD0 and FDD1 at boot.
+- [x] Loose `(Disk N of M)` disks: the scan writes their `.m3u` and lists one game.
+- [x] R2 opens the X68000 keyboard, L2 the PX68K menu.
+- [x] Save & Quit writes the auto state; the game resumes from it.
+- [x] Emulator settings list PX68K's options; zips default to Boot Only.
+- [x] Phone touch skin (the Doom layout): L2, R2, L3 and R3 reach the core (1080x2400 emulator, portrait).
+- [ ] A game that writes to its zipped disk keeps the write after a relaunch (the `.pxo` journal in the save dir).
+- [ ] Docs: X68000 page (BIOS names, zip vs loose disk writes, L2 and R2).

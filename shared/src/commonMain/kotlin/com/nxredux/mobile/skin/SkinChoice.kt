@@ -74,6 +74,7 @@ object SkinChoice {
         baseTag in SATURN_TAGS -> SkinVariant.SATURN
         baseTag == "P8" -> SkinVariant.P8   // fake-08: O (B) and X (A), START its pause
         baseTag == "PRBOOM" -> SkinVariant.DOOM   // PrBoom's Classic pad: the standard pad with L2 R2 L3 R3
+        baseTag == "X68000" -> SkinVariant.DOOM   // px68k: L2 R2 open its menu and keyboard, L3 R3 are its mouse buttons
         baseTag == "SMS" || baseTag == "SG1000" -> SkinVariant.SMS   // picodrive: 1 (B), 2 (A), START the pause
         baseTag == "GG" -> SkinVariant.GG
         baseTag == "A7800" -> SkinVariant.A7800   // prosystem: 1 (B), 2 (A), SELECT, START the console's pause

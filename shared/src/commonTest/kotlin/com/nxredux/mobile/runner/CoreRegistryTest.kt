@@ -57,7 +57,7 @@ class CoreRegistryTest {
     @Test fun all_lists_each_core_once() {
         val ids = CoreRegistry.all.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
-        assertEquals(32, ids.size)
+        assertEquals(33, ids.size)
     }
     @Test fun the_bricks_pak_defaults_are_carried() {
         // The second memory card stays out, as on the Brick (upstream's default is a shared card).
@@ -116,7 +116,7 @@ class CoreRegistryTest {
             assertEquals(if (real) LoadMode.REAL_PATH else LoadMode.FILE_DESCRIPTOR, core.loadMode, core.id)
             assertTrue(core.extensions.isNotEmpty(), core.id)
             assertTrue(core.extensions.all { it == it.lowercase() && !it.startsWith(".") }, core.id)
-            if (core.id !in setOf("fbneo", "flycast")) assertTrue(core.extensions.none { it in Names.ARCHIVE_EXTENSIONS }, core.id)
+            if (core.id !in setOf("fbneo", "flycast", "px68k")) assertTrue(core.extensions.none { it in Names.ARCHIVE_EXTENSIONS }, core.id)
         }
     }
     @Test fun ps_uses_the_dualshock() {
@@ -233,6 +233,7 @@ class CoreRegistryTest {
                 "nds", "n64", "psp", "ps2", "ps", "gb", "gbc", "gba", "fc", "sfc", "md",
                 "sms", "gg", "sg1000", "segacd", "fds", "sgb", "ngp", "ngpc", "pce", "vb",
                 "lynx", "a2600", "a5200", "a7800", "pkm", "wsc", "p8", "prboom", "32x", "coleco", "fbn", "dc", "saturn", "3ds", "wii", "gc", "wiiu",
+                "x68000",
             ),
             CoreRegistry.consoles.map { it.id },
         )
@@ -257,6 +258,7 @@ class CoreRegistryTest {
                 "Sega SG-1000", "Sega CD", "Famicom Disk System", "Super Game Boy", "Neo Geo Pocket", "Neo Geo Pocket Color",
                 "TurboGrafx-16", "Virtual Boy", "Atari Lynx", "Atari 2600", "Atari 5200", "Atari 7800", "Pokémon mini",
                 "Wonderswan Color", "Pico-8", "Doom", "Sega 32X", "Colecovision", "Arcade", "Dreamcast", "Sega Saturn", "Nintendo 3DS", "Nintendo Wii", "Nintendo GameCube", "Nintendo Wii U",
+                "Sharp X68000",
             ),
             CoreRegistry.consoles.map { it.displayName },
         )
@@ -350,6 +352,8 @@ class CoreRegistryTest {
             "sg" to "sg1000", "fds" to "fds", "gb" to "gb", "md" to "md", "pbp" to "psp", "nes" to "fc",
             "32x" to "32x", "col" to "coleco", "cv" to "coleco", "gdi" to "dc", "cdi" to "dc",
             "wbfs" to "wii", "wia" to "wii", "rvz" to "wii", "gcm" to "gc", "gcz" to "gc", "tgc" to "gc", "ciso" to "gc",
+            "dim" to "x68000", "d88" to "x68000", "88d" to "x68000", "hdm" to "x68000", "dup" to "x68000", "2hd" to "x68000",
+            "xdf" to "x68000", "hdf" to "x68000",
         )
         for ((ext, id) in unique) assertEquals(listOf(id), CoreRegistry.consolesForExtension(ext).map { it.id }, ext)
         for (ext in listOf("png", "o", "lmp", "exe", "m3u", "chd", "bin", "iso", "cue", "img", "toc", "ccd", "zip", "7z", "rom")) {
@@ -358,7 +362,7 @@ class CoreRegistryTest {
         assertEquals(setOf("bin", "iso", "chd", "cue", "img", "m3u", "toc", "ccd"), CoreRegistry.GENERIC_EXTENSIONS)
     }
     @Test fun core_only_extensions_are_run_but_never_console_owned() {
-        for (ext in listOf("png", "o", "lmp", "exe")) {
+        for (ext in listOf("png", "o", "lmp", "exe", "cmd")) {
             assertTrue(ext in CoreRegistry.coreExtensions, ext)
             assertTrue(CoreRegistry.consoles.none { ext in it.extensions }, ext)
         }

@@ -62,6 +62,7 @@ lists the file names.
 | **Atari 7800** | [ProSystem](https://github.com/libretro/prosystem-libretro) | Optional |
 | **Atari Lynx** | [Handy](https://github.com/libretro/libretro-handy) | Required |
 | **ColecoVision** | [Gearcoleco](https://github.com/drhelius/Gearcoleco) | Required |
+| **Sharp X68000** | [PX68K](https://github.com/libretro/px68k-libretro) | Required |
 | **PICO-8** | [fake-08](https://github.com/jtothebell/fake-08) | None |
 | **Doom** | [PrBoom](https://github.com/libretro/libretro-prboom) | Bundled (your own IWADs) |
 
