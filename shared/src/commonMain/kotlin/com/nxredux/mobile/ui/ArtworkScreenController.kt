@@ -186,7 +186,7 @@ internal class ArtworkScreenController(
     val available: Boolean get() = controller.available
 
     /**
-     * Setup's artwork step: the sources' accounts it offers, as Settings' Accounts group ([ArtworkAccountSettings]):
+     * Setup's artwork step: the sources' accounts it offers, as Settings' account groups ([ArtworkAccountSettings]):
      * ScreenScraper's sign-in (a build with its credentials), the SteamGridDB key.
      */
     val ssOffered: Boolean get() = controller.ssAvailable

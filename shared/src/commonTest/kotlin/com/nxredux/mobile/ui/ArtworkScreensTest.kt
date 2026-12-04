@@ -215,8 +215,8 @@ class ArtworkScreensTest {
         val r = rig(onboardingAt = OnboardingStep.ARTWORK)
         val s = assertIs<Screen.Onboarding>(r.state.screen.value)
         // The source's account above the two buttons; the page opens on Fetch now.
-        assertEquals(listOf("ScreenScraper" to "Sign in", "Fetch now" to null, "Skip" to null), s.rows.map { it.label to it.secondary })
-        assertEquals(1, r.state.selection.value.index)
+        assertEquals(listOf("ScreenScraper" to "Sign in", "Create an account" to null, "Fetch now" to null, "Skip" to null), s.rows.map { it.label to it.secondary })
+        assertEquals(2, r.state.selection.value.index)
         assertTrue(s.details.any { "4 games" in it }, "${s.details}")
         assertTrue(s.details.any { "Signing in is optional" in it }, "${s.details}")   // anonymous fetches still run
         r.state.onButton(NxButton.A)
@@ -596,11 +596,16 @@ class ArtworkScreensTest {
         val r = rig(sgdb = true)
         r.state.openArtSettings()
         val account = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SGDB_KEY, ArtworkSettingKind.SGDB_GET, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.RESET), account.rows.filter { it.selectable }.map { it.kind })
-        assertEquals("Not set", account.rows[9].secondary)
+        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SS_SIGNUP, ArtworkSettingKind.SGDB_KEY, ArtworkSettingKind.SGDB_GET, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.RESET), account.rows.filter { it.selectable }.map { it.kind })
+        // One group per account, each sign-up link under its own row, then Storage.
+        assertEquals(listOf("Art to fetch", "ScreenScraper account", "SteamGridDB account", "Storage"), account.rows.filter { it.kind == ArtworkSettingKind.SECTION }.map { it.label })
+        val keyRow = account.rows.indexOfFirst { it.kind == ArtworkSettingKind.SGDB_KEY }
+        assertEquals(ArtworkSettingKind.SECTION to "SteamGridDB account", account.rows[keyRow - 1].let { it.kind to it.label })
+        assertEquals(ArtworkSettingKind.SGDB_GET, account.rows[keyRow + 1].kind)
+        assertEquals("Not set", account.rows[keyRow].secondary)
 
         r.http.on("search/autocomplete/tetris", HttpResult(401, null))
-        r.state.select(9); r.state.onButton(NxButton.A)
+        r.state.select(keyRow); r.state.onButton(NxButton.A)
         assertTrue(assertIs<Screen.ArtworkSettings>(r.state.screen.value).editingKey)
         assertTrue(r.state.textEntryOpen)
         r.state.artworkDraftKey("WRONGKEY")
@@ -631,7 +636,7 @@ class ArtworkScreensTest {
         assertNull(r.settings.sgdbApiKey)
         assertTrue("SteamGridDB key removed" in r.notices)
         val removedSgdb = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-        assertEquals(ArtworkSettingKind.SGDB_KEY, removedSgdb.rows.dropLast(4).last().kind)   // above Get a key, the gap, Clear unused images and Reset artwork
+        assertEquals(listOf(ArtworkSettingKind.SGDB_KEY, ArtworkSettingKind.SGDB_GET), removedSgdb.rows.filter { it.kind == ArtworkSettingKind.SGDB_KEY || it.kind == ArtworkSettingKind.SGDB_GET }.map { it.kind })   // Get a key back under the key row
         assertEquals("Not set", removedSgdb.rows.single { it.kind == ArtworkSettingKind.SGDB_KEY }.secondary)
         assertEquals(ArtworkSettingKind.SGDB_KEY, removedSgdb.rows[r.state.selection.value.index].kind)
         // B closes the prompt without a check.
@@ -648,6 +653,30 @@ class ArtworkScreensTest {
             rows.single { it.label == "SteamGridDB key" }.secondary,
         )
         assertTrue(rows.any { it.label == "Get a key" })
+    }
+
+    @Test fun create_an_account_opens_screenscrapers_sign_up_while_signed_out() = runTest {
+        val onboarding = rig(onboardingAt = OnboardingStep.ARTWORK)
+        val rows = assertIs<Screen.Onboarding>(onboarding.state.screen.value).rows
+        assertEquals(rows.indexOfFirst { it.label == "ScreenScraper" } + 1, rows.indexOfFirst { it.label == "Create an account" })
+        onboarding.state.select(rows.indexOfFirst { it.label == "Create an account" }); onboarding.state.onButton(NxButton.A)
+        assertEquals(listOf(SS_SIGNUP_URL), onboarding.opened)
+        assertEquals("https://www.screenscraper.fr/membreinscription.php", SS_SIGNUP_URL)
+
+        val r = rig()
+        r.state.openArtSettings()
+        val page = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
+        val at = page.rows.indexOfFirst { it.kind == ArtworkSettingKind.SS_SIGNUP }
+        assertEquals(ArtworkSettingKind.SS_LOGIN, page.rows[at - 1].kind)
+        assertEquals("Create an account", page.rows[at].label)
+        r.state.select(at); r.state.onButton(NxButton.A)
+        assertEquals(listOf(SS_SIGNUP_URL), r.opened)
+
+        val signedIn = rig(onboardingAt = OnboardingStep.ARTWORK, stored = { ssUsername = "me"; ssPassword = "secret" })
+        assertTrue(assertIs<Screen.Onboarding>(signedIn.state.screen.value).rows.none { it.label == "Create an account" })
+        val settingsSignedIn = rig(stored = { ssUsername = "me"; ssPassword = "secret" })
+        settingsSignedIn.state.openArtSettings()
+        assertTrue(assertIs<Screen.ArtworkSettings>(settingsSignedIn.state.screen.value).rows.none { it.kind == ArtworkSettingKind.SS_SIGNUP })
     }
 
     @Test fun get_a_key_opens_the_site() = runTest {
@@ -776,7 +805,7 @@ class ArtworkScreensTest {
         val r = rig()
         r.state.openArtSettings()
         val account = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.RESET), account.rows.filter { it.selectable }.map { it.kind })
+        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SS_SIGNUP, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.RESET), account.rows.filter { it.selectable }.map { it.kind })
 
         r.http.on("ssuserInfos", Scrape.json("""{"response":{}}"""))   // an answer without a user: a bad login
         r.state.select(8); r.state.onButton(NxButton.A)   // ScreenScraper login, under Replace existing art and the optional art
@@ -804,7 +833,7 @@ class ArtworkScreensTest {
         val signedIn = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
         // Signed in, the one row is logout with today's requests; the name is not shown.
         assertEquals("ScreenScraper logout" to "5 / 100 today", signedIn.rows.single { it.kind == ArtworkSettingKind.SS_LOGOUT }.let { it.label to it.secondary })
-        assertTrue(signedIn.rows.none { it.kind == ArtworkSettingKind.SS_LOGIN })
+        assertTrue(signedIn.rows.none { it.kind == ArtworkSettingKind.SS_LOGIN || it.kind == ArtworkSettingKind.SS_SIGNUP })   // no sign-up link once signed in
         r.state.onButton(NxButton.B)
         r.state.pick(ArtworkAction.SETTINGS)
 
@@ -892,7 +921,7 @@ class ArtworkScreensTest {
         val r = rig()
         r.state.openArtSettings()
         fun rows() = assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows
-        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.RESET), rows().filter { it.selectable }.map { it.kind })
+        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SS_SIGNUP, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.RESET), rows().filter { it.selectable }.map { it.kind })
         assertEquals(ArtworkSettingKind.REPLACE, rows()[r.state.selection.value.index].kind)   // opens past the group label
         assertEquals("Off", rows()[1].secondary)
         r.state.onButton(NxButton.A)

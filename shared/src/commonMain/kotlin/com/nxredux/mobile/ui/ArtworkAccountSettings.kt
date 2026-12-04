@@ -53,8 +53,9 @@ internal class ArtworkAccountSettings(
 
     /**
      * In groups: Art to fetch (Replace existing art and the optional art: 2D box art, Wheel, Mix, then Fetch art and info when browsing
-     * with ScreenScraper; only when fetching is available), then Accounts (ScreenScraper's login / logout row, only in a build with its credentials; the
-     * SteamGridDB key row: the key prompt, or once set Remove), and Reset artwork last, after a gap.
+     * with ScreenScraper; only when fetching is available), then one group per account the build offers: ScreenScraper's
+     * login / logout row, the SteamGridDB key row (the key prompt, or once set Remove), each with its sign-up link under it
+     * while that account is not set up; then Storage (Clear unused images, Reset artwork).
      */
     private fun settingRows(): List<ArtworkSettingRow> = buildList {
         if (controller.available) {
@@ -65,21 +66,26 @@ internal class ArtworkAccountSettings(
             add(ArtworkSettingRow(ArtworkSettingKind.MIX, "Mix", onOff(settings.artMix)))
             if (controller.ssAvailable) add(ArtworkSettingRow(ArtworkSettingKind.FETCH_INFO, "Fetch art and info when browsing", onOff(settings.fetchGameInfo)))
         }
-        if (controller.ssAvailable || controller.sgdbAvailable) {
+        fun section(label: String) {
             if (isNotEmpty()) add(ArtworkSettingRow(ArtworkSettingKind.GAP, ""))
-            add(ArtworkSettingRow(ArtworkSettingKind.SECTION, "Accounts"))
+            add(ArtworkSettingRow(ArtworkSettingKind.SECTION, label))
         }
         // ScreenScraper is one row: login, or once signed in logout with today's requests (the name and password not shown).
         if (controller.ssAvailable) {
+            section("ScreenScraper account")
             // Login and logout are dimmed while art is downloading (the job runs under the login it started with).
             val idle = controller.state.value.phase != JobPhase.RUNNING
             if (signedIn) add(ArtworkSettingRow(
                 ArtworkSettingKind.SS_LOGOUT, "ScreenScraper logout", controller.state.value.quota?.let { "${quotaText(it)} today" } ?: "—",
                 enabled = idle,
             ))
-            else add(ArtworkSettingRow(ArtworkSettingKind.SS_LOGIN, "ScreenScraper login", enabled = idle))
+            else {
+                add(ArtworkSettingRow(ArtworkSettingKind.SS_LOGIN, "ScreenScraper login", enabled = idle))
+                add(ArtworkSettingRow(ArtworkSettingKind.SS_SIGNUP, "Create an account"))
+            }
         }
         if (controller.sgdbAvailable) {
+            section("SteamGridDB account")
             val set = controller.sgdbKeySet
             if (set) add(ArtworkSettingRow(ArtworkSettingKind.SGDB_REMOVE, "Remove SteamGridDB key"))
             else {
@@ -87,7 +93,7 @@ internal class ArtworkAccountSettings(
                 add(ArtworkSettingRow(ArtworkSettingKind.SGDB_GET, "Get a key"))
             }
         }
-        if (isNotEmpty()) add(ArtworkSettingRow(ArtworkSettingKind.GAP, ""))
+        if (isNotEmpty()) section("Storage")   // alone on the page it needs no heading
         add(ArtworkSettingRow(ArtworkSettingKind.CLEAR_CACHE, "Clear unused images", formatBytes(cacheBytes)))
         add(ArtworkSettingRow(ArtworkSettingKind.RESET, "Reset artwork"))
     }
@@ -138,7 +144,7 @@ internal class ArtworkAccountSettings(
         at(kind)?.let { return it }
         when (kind) {
             ArtworkSettingKind.SS_LOGOUT -> at(ArtworkSettingKind.SS_LOGIN)
-            ArtworkSettingKind.SS_LOGIN -> at(ArtworkSettingKind.SS_LOGOUT)
+            ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SS_SIGNUP -> at(ArtworkSettingKind.SS_LOGOUT)
             ArtworkSettingKind.SGDB_KEY, ArtworkSettingKind.SGDB_GET -> at(ArtworkSettingKind.SGDB_REMOVE)
             ArtworkSettingKind.SGDB_REMOVE -> at(ArtworkSettingKind.SGDB_KEY)
             else -> null
@@ -259,6 +265,7 @@ internal class ArtworkAccountSettings(
                     screen.value = s.copy(signingIn = true, draftUser = settings.ssUsername, draftPassword = "")
                 ArtworkSettingKind.SS_LOGOUT -> screen.value = s.copy(confirmLogout = true)
                 ArtworkSettingKind.SGDB_KEY -> screen.value = s.copy(editingKey = true, draftKey = "")
+                ArtworkSettingKind.SS_SIGNUP -> openUrl(SS_SIGNUP_URL)
                 ArtworkSettingKind.SGDB_GET -> openUrl(SGDB_KEY_URL)
                 ArtworkSettingKind.SGDB_REMOVE -> { controller.clearSgdbKey(); refreshSettings(); host.showNotice("SteamGridDB key removed") }
                 ArtworkSettingKind.CLEAR_CACHE -> screen.value = s.copy(confirmClearCache = true)

@@ -20,6 +20,9 @@ enum class ArtworkAction { RESUME, FETCH_MISSING, FETCH_BY_CONSOLE, PROGRESS, SE
 /** Where a free SteamGridDB API key is made. */
 const val SGDB_KEY_URL = "https://www.steamgriddb.com/profile/preferences/api"
 
+/** Where a free ScreenScraper account is made. */
+const val SS_SIGNUP_URL = "https://www.screenscraper.fr/membreinscription.php"
+
 /** The Artwork page's key card (while SteamGridDB is offered, no key is set and the card was not dismissed): its title and description. */
 internal const val SGDB_TIP_TITLE = "Better art for Grid and Carousel"
 internal const val SGDB_TIP_DESCRIPTION = "Add a free SteamGridDB key to fetch it. Get one at steamgriddb.com."
@@ -39,7 +42,7 @@ data class ArtworkConsole(val name: String, val tags: Set<String>, val missing: 
  * artwork; [SECTION] a group's label and [GAP] the space before one, never selected.
  */
 enum class ArtworkSettingKind {
-    SECTION, GAP, REPLACE, BOX2D, WHEEL, MIX, FETCH_INFO, SS_LOGIN, SS_LOGOUT, SGDB_KEY, SGDB_GET, SGDB_REMOVE, CLEAR_CACHE, RESET;
+    SECTION, GAP, REPLACE, BOX2D, WHEEL, MIX, FETCH_INFO, SS_LOGIN, SS_LOGOUT, SS_SIGNUP, SGDB_KEY, SGDB_GET, SGDB_REMOVE, CLEAR_CACHE, RESET;
 
     /** The On/Off rows that step on A / LEFT / RIGHT (when enabled). */
     val toggle: Boolean get() = this == REPLACE || this == BOX2D || this == WHEEL || this == MIX || this == FETCH_INFO

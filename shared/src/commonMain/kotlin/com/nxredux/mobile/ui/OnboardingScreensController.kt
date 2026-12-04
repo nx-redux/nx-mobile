@@ -40,6 +40,7 @@ internal val ONBOARDING_TAB_STEPS = mapOf(
 )
 /** The artwork step's rows: the sources' accounts, then its two buttons. */
 private const val ART_SCREENSCRAPER = "ScreenScraper"
+private const val ART_SS_SIGNUP = "Create an account"
 private const val ART_SGDB_KEY = "SteamGridDB key"
 private const val ART_SGDB_GET = "Get a key"
 private const val ART_SGDB_RECOMMENDED = "Recommended: square art for Grid and Carousel. Free key at steamgriddb.com."
@@ -211,6 +212,7 @@ internal class OnboardingScreensController(
         val art = host.artwork() ?: return emptyList()
         return listOfNotNull(
             NxRow(ART_SCREENSCRAPER, secondary = art.ssUser ?: "Sign in").takeIf { art.ssOffered },
+            NxRow(ART_SS_SIGNUP).takeIf { art.ssOffered && art.ssUser == null },
             NxRow(ART_SGDB_KEY, secondary = if (art.sgdbKeySet) "Set" else ART_SGDB_RECOMMENDED).takeIf { art.sgdbOffered },
             NxRow(ART_SGDB_GET).takeIf { art.sgdbOffered && !art.sgdbKeySet },
         )
@@ -487,6 +489,7 @@ internal class OnboardingScreensController(
             OnboardingStep.ARTWORK -> when (s.rows.getOrNull(index)?.label) {
                 ART_SCREENSCRAPER -> screen.value = s.copy(artSignIn = true, draftUser = deps.settings.ssUsername, draftPassword = "")
                 ART_SGDB_KEY -> screen.value = s.copy(artKey = true, draftKey = "")
+                ART_SS_SIGNUP -> deps.openUrl(SS_SIGNUP_URL)
                 ART_SGDB_GET -> deps.openUrl(SGDB_KEY_URL)
                 ART_FETCH_NOW -> { host.artwork()?.fetchInBackground(); onboardingNext() }
                 else -> onboardingNext()   // Skip
