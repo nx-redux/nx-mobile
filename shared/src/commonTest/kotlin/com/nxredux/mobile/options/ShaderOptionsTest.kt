@@ -77,8 +77,8 @@ class ShaderOptionsTest {
     }
 
     @Test fun effect_line_migrates_to_the_line_preset() {
-        assertEquals("nx/line.glslp", ShaderOptions.fromConfig(mapOf("nx_screen_effect" to "Line"))[ShaderOptions.PRESET])
-        assertEquals("nx/grid.glslp", ShaderOptions.fromConfig(mapOf("nx_screen_effect" to "Grid"))[ShaderOptions.PRESET])
+        assertEquals("nx/line-native.glslp", ShaderOptions.fromConfig(mapOf("nx_screen_effect" to "Line"))[ShaderOptions.PRESET])
+        assertEquals("nx/grid-native.glslp", ShaderOptions.fromConfig(mapOf("nx_screen_effect" to "Grid"))[ShaderOptions.PRESET])
         assertEquals("None", ShaderOptions.fromConfig(mapOf("nx_screen_effect" to "None"))[ShaderOptions.PRESET])
         assertEquals("None", ShaderOptions.fromConfig(mapOf("nx_screen_effect" to "Line", "nx_shader" to "None"))[ShaderOptions.PRESET])
         assertEquals(setOf("nx_screen_effect"), ShaderOptions.MIGRATED_KEYS)
@@ -104,10 +104,10 @@ class ShaderOptionsTest {
     }
 
     @Test fun a_replaced_bundled_preset_reads_as_its_slang_version() {
-        assertEquals("slang/crt/crt-geom.slangp", ShaderOptions.fromConfig(mapOf("nx_shader" to "crt/crt-geom.glslp"))["nx_shader"])
-        assertEquals("slang/handheld/lcd3x-classic.slangp", ShaderOptions.preset(mapOf("nx_shader" to "glsl/lcd3x.glsl")))
+        assertEquals("slang/crt/crt-geom-native.slangp", ShaderOptions.fromConfig(mapOf("nx_shader" to "crt/crt-geom.glslp"))["nx_shader"])
+        assertEquals("slang/handheld/lcd3x-classic-native.slangp", ShaderOptions.preset(mapOf("nx_shader" to "glsl/lcd3x.glsl")))
         assertEquals("User/crt/crt-geom.glslp", ShaderOptions.preset(mapOf("nx_shader" to "User/crt/crt-geom.glslp")))
-        assertEquals("nx/line.glslp", ShaderOptions.current("nx/line.glslp"))
+        assertEquals("nx/line-native.glslp", ShaderOptions.current("nx/line-native.glslp"))
         assertEquals(null, ShaderOptions.preset(mapOf("nx_shader" to "None")))
     }
 

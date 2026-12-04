@@ -9,16 +9,16 @@ From nx-redux `skeleton/BASE/Shaders/glsl/` (commit 0b2cb7ff), unmodified unless
 glsl-shaders ports; `crt-perfect`, `dmg-perfect`, `lcd-perfect` and `pixel-perfect` are MIT (sinedied):
 
 - `glsl/barrel-distortion.glsl`
-- `glsl/crt-perfect.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
-- `glsl/dmg-perfect.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
+- `glsl/crt-perfect-native.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
+- `glsl/dmg-perfect-native.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
 - `glsl/fast-sharpen.glsl`
-- `glsl/lcd-perfect.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
-- `glsl/pixel-perfect.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
-- `glsl/pixel_art_AA.glsl`
-- `glsl/sharp-shimmerless-grid.glsl`
-- `glsl/sharp-shimmerless-subpixel-vrgb.glsl`
+- `glsl/lcd-perfect-native.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
+- `glsl/pixel-perfect-native.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
+- `glsl/pixel_art_AA-native.glsl`
+- `glsl/sharp-shimmerless-grid-native.glsl`
+- `glsl/sharp-shimmerless-subpixel-vrgb-native.glsl`
 - `glsl/stock.glsl`
-- `glsl/waterpaint.glsl`
+- `glsl/waterpaint-native.glsl`
 
 ## perfect-retroshaders
 
@@ -28,23 +28,23 @@ From https://github.com/sinedied/perfect-retroshaders (MIT, sinedied; main, comm
 commit's and are kept as they are.
 
 - `glsl/colour-mini.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
-- `glsl/crt-mini.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
-- `glsl/dmg-mini.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
-- `glsl/lcd-mini.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
-- `glsl/unflat-mini.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
+- `glsl/crt-mini-native.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
+- `glsl/dmg-mini-native.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
+- `glsl/lcd-mini-native.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
+- `glsl/unflat-mini-native.glsl` (modified: vertex-stage COMPAT_PRECISION highp)
 
 ## NX Redux
 
 Ports of LibretroDroid's built-in shaders (GPL-3.0, Filippo Scognamiglio; from the `libretrodroid` module's
 `shadermanager.cpp`) to RetroArch's single-file GLSL form:
 
-- `nx/line.glsl`, `nx/line.glslp`: the CRT shader ("Line")
-- `nx/grid.glsl`, `nx/grid.glslp`: the LCD shader ("Grid")
+- `nx/line.glsl`, `nx/line-native.glslp`: the CRT shader ("Line")
+- `nx/grid.glsl`, `nx/grid-native.glslp`: the LCD shader ("Grid")
 
 A slang port of nx-redux's `glsl/lcd3x.glsl` (public domain, Gigaherz), its maths unchanged, with the two
 brightness constants as parameters:
 
-- `slang/handheld/lcd3x-classic.slangp`, `slang/handheld/shaders/lcd3x-classic.slang`
+- `slang/handheld/lcd3x-classic-native.slangp`, `slang/handheld/shaders/lcd3x-classic.slang`
 
 ## libretro slang-shaders
 
@@ -59,21 +59,21 @@ copied under `slang/` with the upstream relative layout:
 - `slang/blurs/shaders/royale/blur9fast-vertical.slang`
 - `slang/blurs/shaders/royale/vertex-shader-blur-fast-horizontal.h`
 - `slang/blurs/shaders/royale/vertex-shader-blur-fast-vertical.h`
-- `slang/crt/crt-aperture.slangp`
-- `slang/crt/crt-consumer.slangp`
-- `slang/crt/crt-easymode.slangp`
-- `slang/crt/crt-gdv-mini.slangp`
-- `slang/crt/crt-geom.slangp`
-- `slang/crt/crt-guest-advanced-fast.slangp`
-- `slang/crt/crt-guest-advanced-hd.slangp`
-- `slang/crt/crt-guest-advanced-ntsc.slangp`
-- `slang/crt/crt-guest-advanced.slangp`
-- `slang/crt/crt-hyllian.slangp`
-- `slang/crt/crt-lottes.slangp`
-- `slang/crt/crt-mattias.slangp`
-- `slang/crt/crt-pi.slangp`
-- `slang/crt/crt-royale.slangp`
-- `slang/crt/newpixie-crt.slangp`
+- `slang/crt/crt-aperture-native.slangp`
+- `slang/crt/crt-consumer-native.slangp`
+- `slang/crt/crt-easymode-native.slangp`
+- `slang/crt/crt-gdv-mini-native.slangp`
+- `slang/crt/crt-geom-native.slangp`
+- `slang/crt/crt-guest-advanced-fast-native.slangp`
+- `slang/crt/crt-guest-advanced-hd-native.slangp`
+- `slang/crt/crt-guest-advanced-ntsc-native.slangp`
+- `slang/crt/crt-guest-advanced-native.slangp`
+- `slang/crt/crt-hyllian-native.slangp`
+- `slang/crt/crt-lottes-native.slangp`
+- `slang/crt/crt-mattias-native.slangp`
+- `slang/crt/crt-pi-native.slangp`
+- `slang/crt/crt-royale-native.slangp`
+- `slang/crt/newpixie-crt-native.slangp`
 - `slang/crt/shaders/crt-aperture.slang`
 - `slang/crt/shaders/crt-consumer.slang`
 - `slang/crt/shaders/crt-easymode.slang`
@@ -168,9 +168,9 @@ copied under `slang/` with the upstream relative layout:
 - `slang/crt/shaders/newpixie/newpixie-crt.slang`
 - `slang/crt/shaders/zfast_crt/zfast_crt_finemask.slang`
 - `slang/crt/shaders/zfast_crt/zfast_crt_impl.inc`
-- `slang/crt/zfast-crt.slangp`
-- `slang/dithering/gdapt.slangp`
-- `slang/dithering/mdapt.slangp`
+- `slang/crt/zfast-crt-native.slangp`
+- `slang/dithering/gdapt-native.slangp`
+- `slang/dithering/mdapt-native.slangp`
 - `slang/dithering/shaders/gdapt/gdapt-pass0.slang`
 - `slang/dithering/shaders/gdapt/gdapt-pass1.slang`
 - `slang/dithering/shaders/mdapt/passes/mdapt-pass0.slang`
@@ -178,26 +178,26 @@ copied under `slang/` with the upstream relative layout:
 - `slang/dithering/shaders/mdapt/passes/mdapt-pass2.slang`
 - `slang/dithering/shaders/mdapt/passes/mdapt-pass3.slang`
 - `slang/dithering/shaders/mdapt/passes/mdapt-pass4.slang`
-- `slang/edge-smoothing/scalefx/scalefx.slangp`
+- `slang/edge-smoothing/scalefx/scalefx-native.slangp`
 - `slang/edge-smoothing/scalefx/shaders/scalefx-pass0.slang`
 - `slang/edge-smoothing/scalefx/shaders/scalefx-pass1.slang`
 - `slang/edge-smoothing/scalefx/shaders/scalefx-pass2.slang`
 - `slang/edge-smoothing/scalefx/shaders/scalefx-pass3.slang`
 - `slang/edge-smoothing/scalefx/shaders/scalefx-pass4.slang`
-- `slang/edge-smoothing/scalenx/scale3x.slangp`
+- `slang/edge-smoothing/scalenx/scale3x-native.slangp`
 - `slang/edge-smoothing/scalenx/shaders/scale3x.slang`
 - `slang/edge-smoothing/xbrz/shaders/xbrz-freescale.slang`
-- `slang/edge-smoothing/xbrz/xbrz-freescale.slangp`
-- `slang/handheld/agb001.slangp`
-- `slang/handheld/authentic_gbc.slangp`
-- `slang/handheld/dot.slangp`
-- `slang/handheld/gameboy-advance-dot-matrix.slangp`
-- `slang/handheld/gameboy.slangp`
-- `slang/handheld/lcd-grid-v2.slangp`
-- `slang/handheld/lcd1x.slangp`
-- `slang/handheld/lcd3x.slangp`
-- `slang/handheld/retro-v2.slangp`
-- `slang/handheld/sameboy-lcd.slangp`
+- `slang/edge-smoothing/xbrz/xbrz-freescale-native.slangp`
+- `slang/handheld/agb001-native.slangp`
+- `slang/handheld/authentic_gbc-native.slangp`
+- `slang/handheld/dot-native.slangp`
+- `slang/handheld/gameboy-advance-dot-matrix-native.slangp`
+- `slang/handheld/gameboy-native.slangp`
+- `slang/handheld/lcd-grid-v2-native.slangp`
+- `slang/handheld/lcd1x-native.slangp`
+- `slang/handheld/lcd3x-native.slangp`
+- `slang/handheld/retro-v2-native.slangp`
+- `slang/handheld/sameboy-lcd-native.slangp`
 - `slang/handheld/shaders/authentic_gbc/authentic_gbc.slang`
 - `slang/handheld/shaders/authentic_gbc/parameters.inc`
 - `slang/handheld/shaders/authentic_gbc/shared.inc`
@@ -223,7 +223,7 @@ copied under `slang/` with the upstream relative layout:
 - `slang/handheld/shaders/retro-v2.slang`
 - `slang/handheld/shaders/sameboy-lcd.slang`
 - `slang/handheld/shaders/zfast_lcd.slang`
-- `slang/handheld/zfast-lcd.slangp`
+- `slang/handheld/zfast-lcd-native.slangp`
 - `slang/include/blur-functions.h`
 - `slang/include/colorspace-tools.h`
 - `slang/include/compat_macros.inc`
@@ -231,8 +231,8 @@ copied under `slang/` with the upstream relative layout:
 - `slang/include/quad-pixel-communication.h`
 - `slang/include/special-functions.h`
 - `slang/include/subpixel_masks.h`
-- `slang/interpolation/bicubic.slangp`
-- `slang/interpolation/jinc2.slangp`
+- `slang/interpolation/bicubic-native.slangp`
+- `slang/interpolation/jinc2-native.slangp`
 - `slang/interpolation/shaders/bicubic.slang`
 - `slang/interpolation/shaders/jinc2.slang`
 - `slang/misc/image-adjustment.slangp`
@@ -245,8 +245,8 @@ copied under `slang/` with the upstream relative layout:
 - `slang/motionblur/response-time.slangp`
 - `slang/motionblur/shaders/mix_frames.slang`
 - `slang/motionblur/shaders/response-time.slang`
-- `slang/ntsc/ntsc-256px-svideo.slangp`
-- `slang/ntsc/ntsc-adaptive.slangp`
+- `slang/ntsc/ntsc-256px-svideo-native.slangp`
+- `slang/ntsc/ntsc-adaptive-native.slangp`
 - `slang/ntsc/shaders/maister/ntsc-decode-filter-3phase.inc`
 - `slang/ntsc/shaders/maister/ntsc-param.inc`
 - `slang/ntsc/shaders/maister/ntsc-pass1-composite-3phase.slang`
@@ -259,25 +259,25 @@ copied under `slang/` with the upstream relative layout:
 - `slang/ntsc/shaders/maister/ntsc-pass2-vertex.inc`
 - `slang/ntsc/shaders/maister/ntsc-rgbyuv.inc`
 - `slang/ntsc/shaders/maister/ntsc-stock.slang`
-- `slang/pixel-art-scaling/edge1pixel.slangp`
-- `slang/pixel-art-scaling/pixellate.slangp`
+- `slang/pixel-art-scaling/edge1pixel-native.slangp`
+- `slang/pixel-art-scaling/pixellate-native.slangp`
 - `slang/pixel-art-scaling/shaders/edge1pixel.slang`
 - `slang/pixel-art-scaling/shaders/pixellate.slang`
 - `slang/pixel-art-scaling/shaders/sharp-bilinear.slang`
 - `slang/pixel-art-scaling/shaders/sharp-shimmerless.slang`
-- `slang/pixel-art-scaling/sharp-bilinear.slangp`
-- `slang/pixel-art-scaling/sharp-shimmerless.slangp`
-- `slang/presets/crt-royale-kurozumi.slangp`
-- `slang/scanlines/res-independent-scanlines.slangp`
-- `slang/scanlines/scanline.slangp`
+- `slang/pixel-art-scaling/sharp-bilinear-native.slangp`
+- `slang/pixel-art-scaling/sharp-shimmerless-native.slangp`
+- `slang/presets/crt-royale-kurozumi-native.slangp`
+- `slang/scanlines/res-independent-scanlines-native.slangp`
+- `slang/scanlines/scanline-native.slangp`
 - `slang/scanlines/shaders/res-independent-scanlines.slang`
 - `slang/scanlines/shaders/scanline.slang`
 - `slang/sharpen/shaders/adaptive-sharpen.slang`
 - `slang/stock.slang`
-- `slang/vhs/ntsc-vcr.slangp`
+- `slang/vhs/ntsc-vcr-native.slangp`
 - `slang/vhs/resources/play.png`
 - `slang/vhs/resources/rew.png`
 - `slang/vhs/shaders/rewind.slang`
 - `slang/vhs/shaders/static.slang`
 - `slang/vhs/shaders/vhs.slang`
-- `slang/vhs/vhs.slangp`
+- `slang/vhs/vhs-native.slangp`

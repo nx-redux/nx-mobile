@@ -11,8 +11,8 @@ object ShaderOptions {
     const val PRESET = "nx_shader"
     const val PARAM_PREFIX = "nx_shader_param_"
     const val NONE = "None"
-    const val LINE_PRESET = "nx/line.glslp"
-    const val GRID_PRESET = "nx/grid.glslp"
+    const val LINE_PRESET = "nx/line-native.glslp"
+    const val GRID_PRESET = "nx/grid-native.glslp"
     /** A preset from the home's own `Shaders/` folder, not the bundled set: "User/" and its path there. */
     const val USER_PREFIX = "User/"
     /** Which picture the shader is fed: Auto goes by the preset's file name ([isNativeTagged]). */
@@ -126,32 +126,92 @@ object ShaderOptions {
     fun preset(values: Map<String, String>): String? = values[PRESET]?.takeIf { it.isNotEmpty() && it != NONE }?.let(::current)
 
     /**
-     * The bundled GLSL presets that ship as their slang versions only, each with the preset that took its place: a
-     * game or console saved with one keeps its shader.
+     * Bundled presets under an earlier name (GLSL ones that ship as their slang versions only, and those since tagged
+     * native), each with the preset that took its place: a game or console saved with one keeps its shader.
      */
     val REPLACED: Map<String, String> = mapOf(
-        "crt/crt-easymode.glslp" to "slang/crt/crt-easymode.slangp",
-        "crt/crt-geom.glslp" to "slang/crt/crt-geom.slangp",
-        "crt/crt-pi.glslp" to "slang/crt/crt-pi.slangp",
-        "crt/zfast-crt.glslp" to "slang/crt/zfast-crt.slangp",
-        "handheld/dot.glslp" to "slang/handheld/dot.slangp",
-        "handheld/gameboy.glslp" to "slang/handheld/gameboy.slangp",
-        "handheld/lcd3x.glslp" to "slang/handheld/lcd3x.slangp",
-        "interpolation/sharp-bilinear.glslp" to "slang/pixel-art-scaling/sharp-bilinear.slangp",
-        "xbrz/xbrz-freescale.glslp" to "slang/edge-smoothing/xbrz/xbrz-freescale.slangp",
+        "crt/crt-easymode.glslp" to "slang/crt/crt-easymode-native.slangp",
+        "crt/crt-geom.glslp" to "slang/crt/crt-geom-native.slangp",
+        "crt/crt-pi.glslp" to "slang/crt/crt-pi-native.slangp",
+        "crt/zfast-crt.glslp" to "slang/crt/zfast-crt-native.slangp",
+        "handheld/dot.glslp" to "slang/handheld/dot-native.slangp",
+        "handheld/gameboy.glslp" to "slang/handheld/gameboy-native.slangp",
+        "handheld/lcd3x.glslp" to "slang/handheld/lcd3x-native.slangp",
+        "interpolation/sharp-bilinear.glslp" to "slang/pixel-art-scaling/sharp-bilinear-native.slangp",
+        "xbrz/xbrz-freescale.glslp" to "slang/edge-smoothing/xbrz/xbrz-freescale-native.slangp",
         "glsl/aa-shader-4.0.glsl" to "slang/anti-aliasing/aa-shader-4.0.slangp",
-        "glsl/bicubic.glsl" to "slang/interpolation/bicubic.slangp",
-        "glsl/edge1pixel.glsl" to "slang/pixel-art-scaling/edge1pixel.slangp",
-        "glsl/lcd1x.glsl" to "slang/handheld/lcd1x.slangp",
+        "glsl/bicubic.glsl" to "slang/interpolation/bicubic-native.slangp",
+        "glsl/edge1pixel.glsl" to "slang/pixel-art-scaling/edge1pixel-native.slangp",
+        "glsl/lcd1x.glsl" to "slang/handheld/lcd1x-native.slangp",
         // The handheld's single-file lcd3x is the older maths (strong scanlines, a faint stripe), not lcd3x.slang's.
-        "glsl/lcd3x.glsl" to "slang/handheld/lcd3x-classic.slangp",
-        "glsl/pixellate.glsl" to "slang/pixel-art-scaling/pixellate.slangp",
-        "glsl/res-independent-scanlines.glsl" to "slang/scanlines/res-independent-scanlines.slangp",
-        "glsl/retro-v2.glsl" to "slang/handheld/retro-v2.slangp",
-        "glsl/scale3x.glsl" to "slang/edge-smoothing/scalenx/scale3x.slangp",
-        "glsl/scanline.glsl" to "slang/scanlines/scanline.slangp",
-        "glsl/sharp-bilinear.glsl" to "slang/pixel-art-scaling/sharp-bilinear.slangp",
-        "glsl/sharp-shimmerless.glsl" to "slang/pixel-art-scaling/sharp-shimmerless.slangp",
+        "glsl/lcd3x.glsl" to "slang/handheld/lcd3x-classic-native.slangp",
+        "glsl/pixellate.glsl" to "slang/pixel-art-scaling/pixellate-native.slangp",
+        "glsl/res-independent-scanlines.glsl" to "slang/scanlines/res-independent-scanlines-native.slangp",
+        "glsl/retro-v2.glsl" to "slang/handheld/retro-v2-native.slangp",
+        "glsl/scale3x.glsl" to "slang/edge-smoothing/scalenx/scale3x-native.slangp",
+        "glsl/scanline.glsl" to "slang/scanlines/scanline-native.slangp",
+        "glsl/sharp-bilinear.glsl" to "slang/pixel-art-scaling/sharp-bilinear-native.slangp",
+        "glsl/sharp-shimmerless.glsl" to "slang/pixel-art-scaling/sharp-shimmerless-native.slangp",
+        "glsl/crt-mini.glsl" to "glsl/crt-mini-native.glsl",
+        "glsl/crt-perfect.glsl" to "glsl/crt-perfect-native.glsl",
+        "glsl/dmg-mini.glsl" to "glsl/dmg-mini-native.glsl",
+        "glsl/dmg-perfect.glsl" to "glsl/dmg-perfect-native.glsl",
+        "glsl/lcd-mini.glsl" to "glsl/lcd-mini-native.glsl",
+        "glsl/lcd-perfect.glsl" to "glsl/lcd-perfect-native.glsl",
+        "glsl/pixel-perfect.glsl" to "glsl/pixel-perfect-native.glsl",
+        "glsl/pixel_art_AA.glsl" to "glsl/pixel_art_AA-native.glsl",
+        "glsl/sharp-shimmerless-grid.glsl" to "glsl/sharp-shimmerless-grid-native.glsl",
+        "glsl/sharp-shimmerless-subpixel-vrgb.glsl" to "glsl/sharp-shimmerless-subpixel-vrgb-native.glsl",
+        "glsl/unflat-mini.glsl" to "glsl/unflat-mini-native.glsl",
+        "glsl/waterpaint.glsl" to "glsl/waterpaint-native.glsl",
+        "nx/grid.glslp" to "nx/grid-native.glslp",
+        "nx/line.glslp" to "nx/line-native.glslp",
+        "slang/crt/crt-aperture.slangp" to "slang/crt/crt-aperture-native.slangp",
+        "slang/crt/crt-consumer.slangp" to "slang/crt/crt-consumer-native.slangp",
+        "slang/crt/crt-easymode.slangp" to "slang/crt/crt-easymode-native.slangp",
+        "slang/crt/crt-gdv-mini.slangp" to "slang/crt/crt-gdv-mini-native.slangp",
+        "slang/crt/crt-geom.slangp" to "slang/crt/crt-geom-native.slangp",
+        "slang/crt/crt-guest-advanced-fast.slangp" to "slang/crt/crt-guest-advanced-fast-native.slangp",
+        "slang/crt/crt-guest-advanced-hd.slangp" to "slang/crt/crt-guest-advanced-hd-native.slangp",
+        "slang/crt/crt-guest-advanced-ntsc.slangp" to "slang/crt/crt-guest-advanced-ntsc-native.slangp",
+        "slang/crt/crt-guest-advanced.slangp" to "slang/crt/crt-guest-advanced-native.slangp",
+        "slang/crt/crt-hyllian.slangp" to "slang/crt/crt-hyllian-native.slangp",
+        "slang/crt/crt-lottes.slangp" to "slang/crt/crt-lottes-native.slangp",
+        "slang/crt/crt-mattias.slangp" to "slang/crt/crt-mattias-native.slangp",
+        "slang/crt/crt-pi.slangp" to "slang/crt/crt-pi-native.slangp",
+        "slang/crt/crt-royale.slangp" to "slang/crt/crt-royale-native.slangp",
+        "slang/crt/newpixie-crt.slangp" to "slang/crt/newpixie-crt-native.slangp",
+        "slang/crt/zfast-crt.slangp" to "slang/crt/zfast-crt-native.slangp",
+        "slang/dithering/gdapt.slangp" to "slang/dithering/gdapt-native.slangp",
+        "slang/dithering/mdapt.slangp" to "slang/dithering/mdapt-native.slangp",
+        "slang/edge-smoothing/scalefx/scalefx.slangp" to "slang/edge-smoothing/scalefx/scalefx-native.slangp",
+        "slang/edge-smoothing/scalenx/scale3x.slangp" to "slang/edge-smoothing/scalenx/scale3x-native.slangp",
+        "slang/edge-smoothing/xbrz/xbrz-freescale.slangp" to "slang/edge-smoothing/xbrz/xbrz-freescale-native.slangp",
+        "slang/handheld/agb001.slangp" to "slang/handheld/agb001-native.slangp",
+        "slang/handheld/authentic_gbc.slangp" to "slang/handheld/authentic_gbc-native.slangp",
+        "slang/handheld/dot.slangp" to "slang/handheld/dot-native.slangp",
+        "slang/handheld/gameboy-advance-dot-matrix.slangp" to "slang/handheld/gameboy-advance-dot-matrix-native.slangp",
+        "slang/handheld/gameboy.slangp" to "slang/handheld/gameboy-native.slangp",
+        "slang/handheld/lcd-grid-v2.slangp" to "slang/handheld/lcd-grid-v2-native.slangp",
+        "slang/handheld/lcd1x.slangp" to "slang/handheld/lcd1x-native.slangp",
+        "slang/handheld/lcd3x-classic.slangp" to "slang/handheld/lcd3x-classic-native.slangp",
+        "slang/handheld/lcd3x.slangp" to "slang/handheld/lcd3x-native.slangp",
+        "slang/handheld/retro-v2.slangp" to "slang/handheld/retro-v2-native.slangp",
+        "slang/handheld/sameboy-lcd.slangp" to "slang/handheld/sameboy-lcd-native.slangp",
+        "slang/handheld/zfast-lcd.slangp" to "slang/handheld/zfast-lcd-native.slangp",
+        "slang/interpolation/bicubic.slangp" to "slang/interpolation/bicubic-native.slangp",
+        "slang/interpolation/jinc2.slangp" to "slang/interpolation/jinc2-native.slangp",
+        "slang/ntsc/ntsc-256px-svideo.slangp" to "slang/ntsc/ntsc-256px-svideo-native.slangp",
+        "slang/ntsc/ntsc-adaptive.slangp" to "slang/ntsc/ntsc-adaptive-native.slangp",
+        "slang/pixel-art-scaling/edge1pixel.slangp" to "slang/pixel-art-scaling/edge1pixel-native.slangp",
+        "slang/pixel-art-scaling/pixellate.slangp" to "slang/pixel-art-scaling/pixellate-native.slangp",
+        "slang/pixel-art-scaling/sharp-bilinear.slangp" to "slang/pixel-art-scaling/sharp-bilinear-native.slangp",
+        "slang/pixel-art-scaling/sharp-shimmerless.slangp" to "slang/pixel-art-scaling/sharp-shimmerless-native.slangp",
+        "slang/presets/crt-royale-kurozumi.slangp" to "slang/presets/crt-royale-kurozumi-native.slangp",
+        "slang/scanlines/res-independent-scanlines.slangp" to "slang/scanlines/res-independent-scanlines-native.slangp",
+        "slang/scanlines/scanline.slangp" to "slang/scanlines/scanline-native.slangp",
+        "slang/vhs/ntsc-vcr.slangp" to "slang/vhs/ntsc-vcr-native.slangp",
+        "slang/vhs/vhs.slangp" to "slang/vhs/vhs-native.slangp",
     )
 
     /** The stored preset [value] as it is offered now ([REPLACED]); any other value as it is. */
