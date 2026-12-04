@@ -139,17 +139,49 @@ class ArtworkController(
     private var savedDone = 0
     private var savedAt = 0L
 
-    /** Games without art (no box or no background, or no mix with Mix on); each is asked only for what it lacks. */
-    fun fetchMissing(): Job? = enqueue(false, retry = false) { !it.have.complete }
+    /**
+     * Games without art (no box or no background, or no mix with Mix on, or a SteamGridDB kind switched on:
+     * [lacksArt]); each is asked only for what it lacks.
+     */
+    fun fetchMissing(): Job? = enqueue(false, retry = false) { g, p -> lacksArt(g, p) }
     fun fetchConsole(tags: Set<String>, replaceExisting: Boolean = false): Job? {
         val up = tags.mapTo(HashSet()) { it.uppercase() }
-        return enqueue(replaceExisting, retry = replaceExisting) { it.tag.uppercase() in up && (replaceExisting || !it.have.complete) }
+        return enqueue(replaceExisting, retry = replaceExisting) { g, p -> g.tag.uppercase() in up && (replaceExisting || lacksArt(g, p)) }
     }
-    fun fetchAll(replaceExisting: Boolean): Job? = enqueue(replaceExisting, retry = true) { replaceExisting || !it.have.complete }
+    fun fetchAll(replaceExisting: Boolean): Job? = enqueue(replaceExisting, retry = true) { g, p -> replaceExisting || lacksArt(g, p) }
 
-    fun missingCount(games: List<LibraryGameRef>): Int = games.count(::wantsArt)
+    /**
+     * The games of [games] Fetch missing would queue ([lacksArt]). A game whose SteamGridDB memory was not read yet
+     * ([loadSgdbMemory]) is counted when it lacks a kind.
+     */
+    fun missingCount(games: List<LibraryGameRef>): Int = games.count { fetchable(it) && lacksArt(it) }
 
-    /** [ref] lacks art a fetch would ask for: as Fetch missing picks its games. */
+    /**
+     * [ref] (with [picks], the slots the user picked or deleted) lacks art a fetch would ask for: a box, a screenshot or
+     * the mix ([ArtHave.complete]), or a SteamGridDB kind SteamGridDB was not found to have none of
+     * ([ScrapeEngine.sgdbWants]).
+     */
+    private fun lacksArt(ref: LibraryGameRef, picks: Set<ArtSlot>? = null): Boolean {
+        val r = ref.withPicks(picks)
+        if (!r.have.complete) return true
+        return engine.sgdbWants(r, info?.knownSgdbNone(r).orEmpty(), picks.orEmpty()).isNotEmpty()
+    }
+
+    /**
+     * Reads the SteamGridDB memory ([GameInfoStore.sgdbNone]) of each of [games] that has its other art and lacks a
+     * SteamGridDB kind, so [missingCount] leaves out those SteamGridDB has none of.
+     */
+    suspend fun loadSgdbMemory(games: List<LibraryGameRef>) = withContext(work) {
+        val store = info ?: return@withContext
+        for (g in games) {
+            if (g.have.complete && store.knownSgdbNone(g) == null && engine.sgdbWants(g).isNotEmpty()) store.read(g)
+        }
+    }
+
+    /**
+     * [ref] lacks a box, a screenshot or its mix: the top screen's quiet fetch. A game lacking only SteamGridDB's kinds
+     * waits for Fetch missing art, so browsing never spends requests on them.
+     */
     fun wantsArt(ref: LibraryGameRef): Boolean = fetchable(ref) && !ref.have.complete
 
     /**
@@ -158,11 +190,13 @@ class ArtworkController(
      * restore has run merges into it instead of overwriting the saved queue. Returns the queuing (null when unavailable):
      * once it ends, [state] shows the job the games went into (Progress waits on it).
      */
-    private fun enqueue(replaceExisting: Boolean, retry: Boolean, pick: (LibraryGameRef) -> Boolean): Job? {
+    private fun enqueue(replaceExisting: Boolean, retry: Boolean, pick: (LibraryGameRef, Set<ArtSlot>?) -> Boolean): Job? {
         if (!available) return null
         return scope.launch(work) {
             val picks = tryOrAny({ emptyMap() }) { store.picks() }
-            val picked = host.libraryGames().filter { fetchable(it) && pick(it.withPicks(picks[it.gamePath])) }
+            val games = host.libraryGames()
+            loadSgdbMemory(games)
+            val picked = games.filter { fetchable(it) && pick(it, picks[it.gamePath]) }
                 .distinctBy { it.gamePath }.map { ScrapeItem(it.gamePath, it.tag, it.name) }
             haltLock.withLock { lock.withLock {
                 if (job == null && _state.value.phase == JobPhase.IDLE) {
@@ -188,7 +222,8 @@ class ArtworkController(
 
     /**
      * This game with each slot the user picked or deleted counted as had: no fetch fills such a slot, so it never makes
-     * the game lack art (a deleted screenshot, box or mix would queue it in every Fetch missing).
+     * the game lack art (a deleted screenshot, box or mix would queue it in every Fetch missing; SteamGridDB's kinds are
+     * left out in [lacksArt]).
      */
     private fun LibraryGameRef.withPicks(p: Set<ArtSlot>?): LibraryGameRef {
         if (p.isNullOrEmpty()) return this
@@ -470,6 +505,8 @@ class ArtworkController(
         var saved = store.get(gamePath)
         var note: String? = null
         if (searchAgain || (autoSearch && (saved == null || !saved.wide))) {
+            // Searching again may find what SteamGridDB had none of before: Fetch missing asks for it again.
+            if (searchAgain) forgetSgdbNone(gamePath)
             val (r, notes) = fetchOne(gamePath, replaceExisting, wide = true, found)
             note = notes.values.joinToString(" · ").ifEmpty { null }
                 ?: r.reason.takeIf { r.status == ItemStatus.ERROR || r.status == ItemStatus.SKIPPED }
@@ -654,6 +691,12 @@ class ArtworkController(
         QuietMatch.MATCHED
     }
 
+    /** Forgets the SteamGridDB kinds [gamePath]'s game was remembered to have none of ([GameInfoStore.sgdbNone]). */
+    private suspend fun forgetSgdbNone(gamePath: String) {
+        val ref = game(gamePath)?.takeIf { !it.android } ?: return
+        withContext(NonCancellable) { tryQuietly { info?.updateSgdbNone(ref, remove = ScrapeEngine.RIDE_ALONG.toSet()) } }
+    }
+
     override suspend fun gameChoices(gamePath: String, source: String, name: String?): GameChoicesResult = withContext(work) {
         val ref = game(gamePath)?.takeIf { source in gameSources(gamePath) } ?: return@withContext GameChoicesResult(emptyList(), null)
         val m = info?.match(ref) ?: GameMatch()
@@ -680,6 +723,7 @@ class ArtworkController(
         val ref = game(gamePath)?.takeIf { choice.source in gameSources(gamePath) } ?: return@withContext false
         if (!withContext(NonCancellable) { infos.updateMatch(ref) { it.picked(choice.source, choice.id) } }) return@withContext false
         if (choice.source == SourceId.SS) infos.clearMiss(gamePath)
+        if (choice.source == SourceId.SGDB) forgetSgdbNone(gamePath)
         var found: List<ArtOption> = emptyList()
         fetchOne(gamePath, replaceExisting = false, wide = true) { found = it }
         if (found.any { it.source == choice.source }) store.dropOtherGames(gamePath, choice.source, choice.id)
@@ -864,6 +908,15 @@ class ArtworkController(
             }
             info?.forgetCached()
             for (g in keepInfo.values) tryQuietly { info?.keepPickedOnly(g) }   // after the edit: a write logs its path
+            // A SteamGridDB kind reset is asked for again, even of games SteamGridDB had none of it for (every kind's
+            // Reset deletes or rewrites the info files, the memory with them).
+            val noneKinds = kinds.orEmpty() intersect ScrapeEngine.RIDE_ALONG.toSet()
+            if (info != null && noneKinds.isNotEmpty()) {
+                val logged = log.read { it.entries.toHashSet() }
+                for (g in scopeGames ?: games) {
+                    if (ArtPaths.targetOrNull(g)?.infoPath in logged) tryQuietly { info.updateSgdbNone(g, remove = noneKinds) }
+                }
+            }
             // The Android games console's pictures and ids are app-private, outside the log: Android's scope or All has them.
             val android = up == null || ANDROID_CONSOLE_TAG in up
             val androidGames = if (android) host.libraryGames().filter { it.android } else emptyList()

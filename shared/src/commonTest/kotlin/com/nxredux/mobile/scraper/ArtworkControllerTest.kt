@@ -705,6 +705,85 @@ class ArtworkControllerTest {
         assertEquals(1, rig.http.count("romnom=Tetris.gb"))
     }
 
+    private fun sgFake() = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
+    private val allSgdb = ScrapeEngine.RIDE_ALONG.toSet()
+
+    @Test fun a_game_lacking_only_a_steamgriddb_kind_is_counted_and_fetched_from_steamgriddb_alone() = runTest {
+        val sg = sgFake().apply { offer("Zelda.gb", ArtSlot.SQUARE, "https://m/sq.png") }
+        val done = tetris.copy(have = Scrape.HAS_ART, art = ArtRefs(square = "s", landscape = "l", portrait = "p"))
+        val lacking = zelda.copy(have = Scrape.HAS_ART)
+        val app = Scrape.androidGame("com.a/.Main", "A", hasShot = true)
+        val rig = Rig(this, listOf(done, lacking, app), more = listOf(sg))
+        // Its box and screenshot are on disk, as the index has them.
+        rig.fs.putMedia("boxart2d", "Zelda.png", byteArrayOf(1)); rig.fs.putMedia("screenshot", "Zelda.png", byteArrayOf(2))
+        assertEquals(1, rig.controller.missingCount(rig.host.games))   // the Android app's kinds are as before
+        rig.http.on("https://m/", OK_PNG)
+        rig.controller.fetchMissing()
+        advanceUntilIdle()
+        val end = rig.controller.state.value
+        assertEquals(listOf(zelda.gamePath), end.items.map { it.gamePath })
+        assertEquals(ItemStatus.DONE, end.items.single().status)
+        assertEquals(0, rig.http.count("romnom="))
+        assertEquals(listOf("Zelda.gb" to allSgdb), sg.asked)
+        // SteamGridDB had no landscape or portrait: remembered, so the game is no longer missing art.
+        assertEquals(0, rig.controller.missingCount(rig.host.games))
+        rig.controller.fetchMissing()
+        advanceUntilIdle()
+        assertEquals(1, sg.asked.size)
+    }
+
+    @Test fun a_steamgriddb_kind_switched_off_is_not_missing() = runTest {
+        var extras = ArtExtras(square = false, landscape = false, portrait = false)
+        val rig = Rig(this, listOf(zelda.copy(have = Scrape.HAS_ART)), more = listOf(sgFake()), extras = { extras })
+        assertEquals(0, rig.controller.missingCount(rig.host.games))
+        extras = ArtExtras(square = false, landscape = false, portrait = true)
+        assertEquals(1, rig.controller.missingCount(rig.host.games))
+        val noKey = Rig(this, listOf(zelda.copy(have = Scrape.HAS_ART)), more = listOf(sgFake().apply { on = false }))
+        assertEquals(0, noKey.controller.missingCount(noKey.host.games))
+    }
+
+    @Test fun the_steamgriddb_memory_is_read_from_the_info_file_before_counting_and_queuing() = runTest {
+        val lacking = zelda.copy(have = Scrape.HAS_ART)
+        val first = Rig(this, listOf(lacking), more = listOf(sgFake()))
+        assertTrue(first.controller.info!!.updateSgdbNone(lacking, add = allSgdb))
+        val sg = sgFake()
+        val rig = Rig(this, listOf(lacking), more = listOf(sg), fs = first.fs)   // a new process
+        rig.controller.loadSgdbMemory(rig.host.games)
+        assertEquals(0, rig.controller.missingCount(rig.host.games))
+        val again = Rig(this, listOf(lacking), more = listOf(sg), fs = first.fs)
+        again.controller.fetchMissing()   // read before the queue is made, not counted
+        advanceUntilIdle()
+        assertTrue(again.controller.state.value.items.isEmpty())
+        assertTrue(sg.asked.isEmpty())
+    }
+
+    @Test fun search_again_and_a_steamgriddb_game_pick_forget_the_memory() = runTest {
+        val lacking = zelda.copy(have = Scrape.HAS_ART)
+        val creds = FakeCredentials().apply { sgdbKey = "KEY" }
+        val rig = Rig(this, listOf(lacking), creds, more = listOf(sgFake()))
+        val info = rig.controller.info!!
+        assertTrue(info.updateSgdbNone(lacking, add = allSgdb))
+        rig.controller.artOptions(zelda.gamePath, replaceExisting = false, searchAgain = true)
+        assertEquals(emptySet(), info.sgdbNone(lacking))
+        assertEquals(1, rig.controller.missingCount(rig.host.games))
+        assertTrue(info.updateSgdbNone(lacking, add = allSgdb))
+        assertTrue(rig.controller.pickGame(zelda.gamePath, GameChoice(SourceId.SGDB, "2", "Zelda", null)))
+        assertEquals(emptySet(), info.sgdbNone(lacking))
+    }
+
+    @Test fun a_kinds_reset_and_an_all_reset_forget_the_memory() = runTest {
+        val lacking = zelda.copy(have = Scrape.HAS_ART)
+        val rig = Rig(this, listOf(lacking), more = listOf(sgFake()))
+        val info = rig.controller.info!!
+        assertTrue(info.updateSgdbNone(lacking, add = allSgdb))
+        rig.controller.resetArt(null, setOf(ArtSlot.LANDSCAPE))
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT), info.sgdbNone(lacking))
+        rig.controller.resetArt(setOf("GB"), setOf(ArtSlot.WHEEL))
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT), info.sgdbNone(lacking))   // another kind's Reset keeps it
+        rig.controller.resetArt(null)
+        assertEquals(emptySet(), info.sgdbNone(lacking))
+    }
+
     @Test fun appendAtRunEndChainsOntoOneJobThatPauses() = runTest {
         val rig = Rig(this, listOf(tetris, zelda.copy(have = Scrape.HAS_ART)))
         rig.answerAll()

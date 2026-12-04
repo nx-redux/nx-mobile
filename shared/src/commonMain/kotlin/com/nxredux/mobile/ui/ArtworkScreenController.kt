@@ -7,6 +7,7 @@ import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.scraper.LibraryGameRef
 import com.nxredux.mobile.scraper.ScrapeState
 import com.nxredux.mobile.settings.AppSettings
+import com.nxredux.mobile.tryQuietly
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxSettingEvent
@@ -52,6 +53,12 @@ internal class ArtworkScreenController(
 
     fun open() {
         showPage(null)
+        // The SteamGridDB kinds games were found to have none of are in their info files: read before the counts need
+        // them (Fetch missing's "every game has art", Fetch by console).
+        if (controller.available) scope.launch {
+            tryQuietly { controller.loadSgdbMemory(host.games()) }
+            (screen.value as? Screen.ArtworkConsoles)?.let { consolesInputs = emptyList(); refreshConsoles(it) }
+        }
         if (!restored && controller.available) {
             restored = true
             scope.launch {   // a persisted paused job: its Resume row

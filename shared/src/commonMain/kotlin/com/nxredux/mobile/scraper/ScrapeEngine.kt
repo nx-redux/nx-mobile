@@ -576,7 +576,10 @@ class ScrapeEngine(
      * one. Neither is ever a reason to fetch a game nor counts toward
      * DONE. SteamGridDB's square, landscape and portrait art ride along the same way, each only while its switch is on
      * ([ArtExtras.fetches]): one switched off is neither asked for (not even by the wide pass) nor written, and its
-     * files already on disk are kept. With Mix on, a game without a mix is fetched (only for what it lacks, so a game
+     * files already on disk are kept. A game lacking only those kinds asks SteamGridDB alone, only for them: DONE when
+     * one was written, NOT_FOUND when none was (the kinds SteamGridDB answered it has none of are remembered,
+     * [GameInfoStore.sgdbNone], and not asked for again without Replace), null while SteamGridDB is stopped. With Mix
+     * on, a game without a mix is fetched (only for what it lacks, so a game
      * with a screenshot and a box asks for the mix alone): each source with the mix slot (ScreenScraper's) is asked for it in the same call as the
      * rest, and its mix is placed on the mix canvas ([fitFor]). Only when no source had one, the app builds it from
      * what the game has then ([makeMix]), never over a downloaded, picked or hand-placed mix (Replace included), and not
