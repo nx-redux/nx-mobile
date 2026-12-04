@@ -8,18 +8,22 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlin.concurrent.Volatile
 import kotlinx.serialization.json.Json
 import kotlin.coroutines.CoroutineContext
 
 /**
  * A game's info file (`.media/info/<name>.json`): ScreenScraper's facts and when they were fetched (epoch millis; 0 =
  * never, a file holding only the game's [match]), and its ScreenScraper and SteamGridDB game ids ([GameMatch]).
+ * [sgdbNone]: the SteamGridDB kinds ([ArtSlot.name]) SteamGridDB answered it has none of for this game, so a Fetch
+ * missing art stops asking for them.
  */
 @Serializable
 data class StoredGameInfo(
     val synopsis: String? = null, val genre: String? = null, val year: String? = null, val publisher: String? = null,
     val lang: String? = null, val ssId: String? = null, val fetchedAt: Long = 0L,
     val sgdbId: String? = null, val ssPicked: Boolean = false, val sgdbPicked: Boolean = false,
+    val sgdbNone: List<String> = emptyList(),
 ) {
     companion object {
         fun of(info: SsGameInfo, ssId: String?, fetchedAt: Long) =
@@ -28,6 +32,9 @@ data class StoredGameInfo(
 
     val match: GameMatch get() = GameMatch(ssId, sgdbId, ssPicked, sgdbPicked)
     val hasFacts: Boolean get() = fetchedAt > 0L
+
+    /** [sgdbNone] as kinds; a name this build does not know is left out. */
+    val noneKinds: Set<ArtSlot> get() = sgdbNone.mapNotNullTo(HashSet()) { n -> ArtSlot.entries.firstOrNull { it.name == n } }
 
     fun withMatch(m: GameMatch) = copy(ssId = m.ssId, sgdbId = m.sgdbId, ssPicked = m.ssPicked, sgdbPicked = m.sgdbPicked)
 }
@@ -67,6 +74,23 @@ class GameInfoStore(
     private val updateLock = Mutex()
     // Absent files are cached too: a highlight of a game without info must not query the provider each time.
     private val cache = HashMap<String, StoredGameInfo?>()
+    /**
+     * Each cached file's [StoredGameInfo.noneKinds] by key (empty for a file without any, or no file), for a caller that
+     * cannot wait for a read ([knownSgdbNone]); replaced whole on each change, never changed in place.
+     */
+    @Volatile private var noneSeen: Map<String, Set<ArtSlot>> = emptyMap()
+
+    /** Puts [info] in the cache under [key] (the caller holds [cacheLock]). */
+    private fun cachePut(key: String, info: StoredGameInfo?) {
+        cache[key] = info
+        noneSeen = noneSeen + (key to info?.noneKinds.orEmpty())
+    }
+
+    /** Drops [key] from the cache (the caller holds [cacheLock]). */
+    private fun cacheDrop(key: String) {
+        cache.remove(key)
+        if (key in noneSeen) noneSeen = noneSeen - key
+    }
 
     private val missLock = Mutex()
     private var misses: LinkedHashSet<String>? = null
@@ -83,14 +107,14 @@ class GameInfoStore(
         val key = files.path(ref) ?: return null
         cacheLock.withLock { if (cache.containsKey(key)) return cache[key] }
         val info = files.read(ref)?.let { text -> tryOrNull { json.decodeFromString(StoredGameInfo.serializer(), text) } }
-        return cacheLock.withLock { cache.getOrPut(key) { info } }
+        return cacheLock.withLock { if (cache.containsKey(key)) cache[key] else info.also { cachePut(key, it) } }
     }
 
     private suspend fun write(ref: LibraryGameRef, info: StoredGameInfo): Boolean = withContext(work) {
         val key = files.path(ref) ?: return@withContext false
         val ok = tryOrNull { files.write(ref, json.encodeToString(StoredGameInfo.serializer(), info)) } == true
         // A failed write may have left the old file, or none: read it again next time.
-        cacheLock.withLock { if (ok) cache[key] = info else cache.remove(key) }
+        cacheLock.withLock { if (ok) cachePut(key, info) else cacheDrop(key) }
         ok
     }
 
@@ -117,8 +141,10 @@ class GameInfoStore(
      */
     suspend fun writeFacts(ref: LibraryGameRef, info: SsGameInfo, ssId: String?, fetchedAt: Long): Boolean = withContext(work) {
         updateLock.withLock {
-            val m = tryOr({ return@withContext false }) { load(ref) }?.match ?: GameMatch()
-            write(ref, StoredGameInfo.of(info, null, fetchedAt).withMatch(ssId?.let { m.found(SourceId.SS, it) } ?: m))
+            val old = tryOr({ return@withContext false }) { load(ref) }
+            val m = old?.match ?: GameMatch()
+            val next = StoredGameInfo.of(info, null, fetchedAt).withMatch(ssId?.let { m.found(SourceId.SS, it) } ?: m)
+            write(ref, next.copy(sgdbNone = old?.sgdbNone.orEmpty()))
         }
     }
 
@@ -156,13 +182,33 @@ class GameInfoStore(
             val old = tryOr({ return@withContext false }) { load(ref) } ?: return@withContext false
             if (rewritePicked(ref, old)) return@withContext false
             val gone = tryOrNull { files.deleteAndroid(ref) } == true
-            files.path(ref)?.let { key -> cacheLock.withLock { cache.remove(key) } }
+            files.path(ref)?.let { key -> cacheLock.withLock { cacheDrop(key) } }
             gone
         }
     }
 
     /** Drops every cached read (after a Reset deleted info files, or a Device Sync may have brought some). */
-    suspend fun forgetCached() = cacheLock.withLock { cache.clear() }
+    suspend fun forgetCached() = cacheLock.withLock { cache.clear(); noneSeen = emptyMap() }
+
+    /** The SteamGridDB kinds [ref]'s file remembers none of; none when it has no file or cannot be read. */
+    suspend fun sgdbNone(ref: LibraryGameRef): Set<ArtSlot> = read(ref)?.noneKinds.orEmpty()
+
+    /** [sgdbNone] as last read or written in this process, without a read; null when the file was not read yet. */
+    fun knownSgdbNone(ref: LibraryGameRef): Set<ArtSlot>? = files.path(ref)?.let { noneSeen[it] }
+
+    /**
+     * Remembers [add] and forgets [remove] among [ref]'s [sgdbNone], keeping the rest of the file; nothing is written
+     * when that changes nothing (no file is made to remember nothing). False when it could not be written, or the file
+     * could not be read (it is left as it is).
+     */
+    suspend fun updateSgdbNone(ref: LibraryGameRef, add: Set<ArtSlot> = emptySet(), remove: Set<ArtSlot> = emptySet()): Boolean = withContext(work) {
+        updateLock.withLock {
+            val old = tryOr({ return@withContext false }) { load(ref) }
+            val was = old?.noneKinds.orEmpty()
+            val now = was - remove + add
+            now == was || write(ref, (old ?: StoredGameInfo()).copy(sgdbNone = ArtSlot.entries.filter { it in now }.map { it.name }))
+        }
+    }
 
     suspend fun isMiss(path: String): Boolean = withContext(work) { missLock.withLock { loadMisses().contains(path) } }
 

@@ -112,4 +112,42 @@ class GameInfoStoreTest {
         assertNotNull(rig.fs.readText(ContentRef("Home/Roms/.sources/x1/Genesis/.media/info/Sonic.json")))
         assertEquals(info, Rig(rig.fs).store.read(extra))
     }
+    @Test fun an_info_file_without_the_steamgriddb_memory_still_reads() = runTest {
+        val fs = Scrape.homeTree()
+        fs.writeText(fs.ensurePath(Scrape.home, listOf("Roms", "GB", ".media", "info"))!!, "Tetris.json", """{"ssId":"42","fetchedAt":5}""")
+        val store = Rig(fs).store
+        assertEquals(StoredGameInfo(ssId = "42", fetchedAt = 5L), store.read(tetris))
+        assertEquals(emptySet(), store.sgdbNone(tetris))
+    }
+
+    @Test fun steamgriddb_none_is_remembered_per_kind_and_kept_by_facts_and_match_writes() = runTest {
+        val rig = Rig()
+        assertNull(rig.store.knownSgdbNone(tetris))   // not read yet
+        assertTrue(rig.store.updateSgdbNone(tetris, add = setOf(ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)))
+        assertEquals(setOf(ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT), rig.store.knownSgdbNone(tetris))
+        assertTrue(rig.store.writeFacts(tetris, SsGameInfo("Blocks fall.", null, null, null, null), "42", 1L))
+        assertTrue(rig.store.updateMatch(tetris) { it.picked(SourceId.SGDB, "7") })
+        assertTrue(rig.store.updateSgdbNone(tetris, remove = setOf(ArtSlot.PORTRAIT)))
+        // A new process reads it from the file.
+        val again = Rig(rig.fs).store
+        assertEquals(setOf(ArtSlot.LANDSCAPE), again.sgdbNone(tetris))
+        assertEquals(setOf(ArtSlot.LANDSCAPE), again.knownSgdbNone(tetris))
+        assertEquals("Blocks fall.", again.read(tetris)?.synopsis)
+    }
+
+    @Test fun steamgriddb_memory_is_not_written_over_a_file_it_cannot_read() = runTest {
+        val rig = Rig()
+        assertTrue(rig.store.put(tetris, info))
+        rig.store.forgetCached()
+        rig.fs.unreadable += "Home/Roms/GB/.media/info/Tetris.json"
+        assertFalse(rig.store.updateSgdbNone(tetris, add = setOf(ArtSlot.SQUARE)))
+        rig.fs.unreadable -= "Home/Roms/GB/.media/info/Tetris.json"
+        assertEquals(info, Rig(rig.fs).store.read(tetris))
+    }
+
+    @Test fun nothing_to_remember_writes_no_file() = runTest {
+        val rig = Rig()
+        assertTrue(rig.store.updateSgdbNone(tetris, remove = setOf(ArtSlot.SQUARE)))
+        assertTrue(rig.written.isEmpty())
+    }
 }
