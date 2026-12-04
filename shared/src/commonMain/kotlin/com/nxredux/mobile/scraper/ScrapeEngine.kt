@@ -113,10 +113,11 @@ class ScrapeEngine(
         private fun ArtHit.asHero() = ArtHit(ArtSlot.HERO, url, origin, bytes, note, thumb)
 
         /**
-         * The kinds fetched only beside a game fetched anyway, never a reason to fetch one; none is asked for in the
-         * status's count, though landscape art on file stands in for a screenshot none of the sources had ([ArtHave]).
+         * SteamGridDB's kinds: fetched beside a game fetched anyway, and on their own for a game lacking only them
+         * ([sgdbWants]); none is asked for in the status's count, though landscape art on file stands in for a screenshot
+         * none of the sources had ([ArtHave]).
          */
-        private val RIDE_ALONG = listOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)
+        internal val RIDE_ALONG = listOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)
         /** The box chain's order where box art is drawn: boxart, then box2d. */
         private val BOX_CHAIN = listOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D)
         /** The slots a mix is made from ([makeMix]); writing one of them makes the app's own mix again. */
@@ -194,6 +195,26 @@ class ScrapeEngine(
         ref.tag.isBlank() -> emptyList()
         ref.tag.trim().uppercase() in ScraperSystems.EXCLUDED_TAGS -> emptyList()
         else -> sources.filter { it.enabled && it.knows(ref) }
+    }
+
+    /**
+     * The SteamGridDB kinds ([RIDE_ALONG]) [ref] lacks that a fetch would ask SteamGridDB for: switched on
+     * ([ArtExtras.fetches]), offered by an enabled SteamGridDB that knows the game (never an Android app), with no file
+     * in the index (a hand-placed one or an extra folder's own counts), not picked or deleted by the user ([picks]) and
+     * not remembered as one SteamGridDB has none of ([none], [GameInfoStore.sgdbNone]).
+     */
+    internal fun sgdbWants(ref: LibraryGameRef, none: Set<ArtSlot> = emptySet(), picks: Set<ArtSlot> = emptySet()): Set<ArtSlot> {
+        if (ref.android) return emptySet()
+        val sg = sourcesFor(ref).firstOrNull { it.id == SourceId.SGDB } ?: return emptySet()
+        val ex = extras()
+        return RIDE_ALONG.filterTo(HashSet()) { k -> ex.fetches(k) && k in sg.slots && ref.art.of(k) == null && k !in picks && k !in none }
+    }
+
+    /** [sgdbWants] with the memory read from [ref]'s info file (only when it lacks any kind before it). */
+    private suspend fun sgdbLacks(ref: LibraryGameRef, picks: Set<ArtSlot>): Set<ArtSlot> {
+        val lacks = sgdbWants(ref, picks = picks)
+        if (lacks.isEmpty()) return lacks
+        return lacks - (info?.sgdbNone(ref) ?: emptySet())
     }
 
     /**
@@ -575,6 +596,9 @@ class ScrapeEngine(
         val ids = LinkedHashMap<String, String>()
         /** [ref] with its saved match, read at the first ask (a game skipped never reads its info file). */
         var matched: LibraryGameRef? = null
+        /** The SteamGridDB kinds ([RIDE_ALONG]) SteamGridDB answered for, and those it had hits of. */
+        val sgAnswered = HashSet<ArtSlot>()
+        val sgHad = HashSet<ArtSlot>()
         /**
          * A source's answer (ScreenScraper's game info from it to [onInfo]), its game ids noted; the job's state is
          * shown first, as the call may take a while.
@@ -582,7 +606,15 @@ class ScrapeEngine(
         suspend fun ask(src: ArtSource, slots: Set<ArtSlot>): List<ArtHit> {
             flush()
             val r = matched ?: withMatch(ref).also { matched = it }
-            if (src !is ScreenScraperSource) return src.find(r, slots).also { noteIds(it, ids) }
+            if (src !is ScreenScraperSource) {
+                val a = src.findAnswered(r, slots)
+                if (src.id == SourceId.SGDB) {
+                    a.answered.filterTo(sgAnswered) { it in RIDE_ALONG }
+                    a.hits.mapNotNullTo(sgHad) { h -> h.slot.takeIf { it in RIDE_ALONG } }
+                }
+                noteIds(a.hits, ids)
+                return a.hits
+            }
             val (hits, info) = src.findWithInfo(r, slots)
             info?.let(onInfo)
             noteIds(hits, ids)
@@ -599,8 +631,12 @@ class ScrapeEngine(
         // The extras: without Replace only when the index and the disk have none.
         var want2d = ex.box2d && (replace || !(ref.have.box2d || onDisk.box2d))
         var wantWheel = ex.wheel && (replace || !(ref.have.wheel || onDisk.wheel))
-        // The ride-along kinds (square, landscape, portrait) come with a game that is fetched anyway ([RIDE_ALONG]).
-        val wantRide = RIDE_ALONG.filterTo(HashSet()) { k -> ex.fetches(k) && (replace || (ref.art.of(k) == null && before.of(k) == null)) }
+        // SteamGridDB's kinds (square, landscape, portrait) a source here offers ([RIDE_ALONG]); without Replace, not one
+        // already on file or that SteamGridDB said it has none of for this game.
+        val wantRide = RIDE_ALONG.filterTo(HashSet()) { k ->
+            ex.fetches(k) && known.any { k in it.slots } && (replace || (ref.art.of(k) == null && before.of(k) == null))
+        }
+        if (!replace && !wide && wantRide.isNotEmpty()) info?.let { wantRide -= it.sgdbNone(ref) }
         // A kind switched off is not asked for even as a Change art choice: its tab is hidden, and each costs SteamGridDB
         // a request of its own.
         val optionSlots = OPTION_SLOTS.filterTo(HashSet()) { ex.fetches(it) }
@@ -637,10 +673,14 @@ class ScrapeEngine(
             (ref.have.mixInput || onDisk.mixInput || needBox || needShot)
         /** A source's mix was written for this game (never rebuilt by the app). */
         var mixFetched = false
-        if (!replace && !wide && !needBox && !needShot && !wantMix) {
+        // A game lacking only SteamGridDB's kinds asks SteamGridDB for them alone (the ride-along pass below): no other
+        // source, and no optional extra it would not be fetched for.
+        val sgdbOnly = !replace && !wide && !needBox && !needShot && !wantMix
+        if (sgdbOnly && wantRide.isEmpty()) {
             withContext(NonCancellable) { onArt(ref.gamePath, indexArt(ref, before, before)) }
             return ItemStatus.SKIPPED to HAS_ART
         }
+        if (sgdbOnly) { want2d = false; wantWheel = false }
         var wantedCount = listOf(needBox, needShot).count { it }
         var got = 0
         var offered = false
@@ -720,6 +760,8 @@ class ScrapeEngine(
         val wideRides = HashMap<String, List<ArtHit>>()
         /** The wide pass ran to its end: no pause, no storage failure, no source stopped that it needed. */
         var wideDone = false
+        /** A source offered a SteamGridDB kind in the ride-along pass. */
+        var rideOffered = false
         try {
             for (src in known) {
                 val usual = buildSet {
@@ -800,7 +842,7 @@ class ScrapeEngine(
                     record(got)
                     got
                 }
-                if (hits.any { it.slot in slots } && !notified) { notified = true; downloading() }
+                if (hits.any { it.slot in slots }) { rideOffered = true; if (!notified) { notified = true; downloading() } }
                 for (k in RIDE_ALONG) if (!storageFailed && k in slots && firstWritten(hits.filter { it.slot == k }) != null) {
                     wantRide -= k; writers += src.shortLabel
                 }
@@ -819,6 +861,13 @@ class ScrapeEngine(
             }
         } catch (p: JobPause) { paused = p }
         saveIds(ref, ids)
+        // What SteamGridDB answered is remembered (a stop or a pause before its answer is not): a kind it has none of is
+        // not asked for again until Search again or a Reset; one it had is no longer remembered as none.
+        if (!wide && sgAnswered.isNotEmpty()) info?.let { store ->
+            if (infoTarget.path(ref) != null) withContext(NonCancellable) {
+                store.updateSgdbNone(ref, add = sgAnswered - sgHad, remove = sgAnswered intersect sgHad)
+            }
+        }
         if (options.isNotEmpty() || wide) withContext(NonCancellable) { onOptions(ref.gamePath, options, wide && wideDone) }
         // No source's mix: the app builds one from what the game has after the fetch, once nothing paused (a paused
         // game is fetched again, its mix with it) and no source with mixes stopped (it is asked again later). Never over
@@ -853,6 +902,12 @@ class ScrapeEngine(
         val landscape = ref.art.landscape != null || before.landscape != null || ArtSlot.LANDSCAPE in wrote
         val realShot = (before.screenshot != null && !before.heroShot) || (ref.art.screenshot != null && !ref.art.heroShot)
         if (needShot && landscape && !realShot) { needShot = false; got++; standInOnly = true }
+        // SteamGridDB stopped before it answered: asked again later. A game it had nothing for is remembered above, so
+        // it is not queued again.
+        if (sgdbOnly && writers.isEmpty()) return when {
+            SourceId.SGDB in stopped -> null
+            else -> ItemStatus.NOT_FOUND to (if (rideOffered) "No artwork" else null)
+        }
         return when {
             got == wantedCount && (wantedCount > 0 || !wantMix || mixDone) -> ItemStatus.DONE to doneReason(writers, standInOnly)
             got > 0 || writers.isNotEmpty() -> ItemStatus.PARTIAL to (if (needBox) NO_BOX else if (needShot) NO_SCREENSHOT else NO_MIX)
@@ -1004,12 +1059,13 @@ class ScrapeEngine(
     } ?: false
 
     /**
-     * A ROM's art as the host saw it ([ArtHave.complete], the mix needed when Mix is on and a mix can be made); an
-     * Android game's as the store has it ([androidHave]: a screenshot, and its mix when one is needed and can be made).
+     * A ROM's art as the host saw it ([ArtHave.complete], the mix needed when Mix is on and a mix can be made) with
+     * every SteamGridDB kind a fetch would ask for ([sgdbLacks]); an Android game's as the store has it ([androidHave]:
+     * a screenshot, and its mix when one is needed and can be made).
      */
     private suspend fun hasArt(ref: LibraryGameRef): Boolean =
         if (ref.android) androidHave(ref)?.complete == true
-        else ref.have.copy(needMix = mixMade()).complete
+        else ref.have.copy(needMix = mixMade()).complete && sgdbLacks(ref, picked(ref.gamePath)).isEmpty()
 
     /** Mix is on and the app can make one (a [pixels] codec). */
     private fun mixMade(): Boolean = extras().mix && pixels != null
@@ -1073,11 +1129,11 @@ class ScrapeEngine(
     }
 
     /**
-     * A ROM with a box and a screenshot whose mix is all it lacks ([hasArt] false), and none of [known] has mixes (no
+     * A ROM with a box and a screenshot whose mix is all it lacks (of the kinds [ArtHave] counts), and none of [known] has mixes (no
      * ScreenScraper): its mix is built from its files without asking any source.
      */
     private suspend fun mixOnlyLocal(ref: LibraryGameRef, known: List<ArtSource>): Boolean =
-        !ref.android && ref.have.box && ref.have.screenshot && !hasArt(ref) && known.none { ArtSlot.MIX in it.slots }
+        !ref.android && ref.have.box && ref.have.screenshot && !ref.have.copy(needMix = mixMade()).complete && known.none { ArtSlot.MIX in it.slots }
 
     /**
      * An Android game: ScreenScraper's lookup ([ScreenScraperSource.androidScreenshot]), its `ss` screenshot fitted to

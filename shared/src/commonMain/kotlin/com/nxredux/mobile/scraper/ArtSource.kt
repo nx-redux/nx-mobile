@@ -147,4 +147,12 @@ interface ArtSource {
     suspend fun endJob() {}
     /** Ranked hits for [wanted]; empty = not found. Throws [SourceStop] or [JobPause]. */
     suspend fun find(ref: LibraryGameRef, wanted: Set<ArtSlot>): List<ArtHit>
+    /**
+     * [find]'s hits with the slots of [wanted] it got an answer for: a slot it has no hit in is one the source has none
+     * of only when answered (a stop met part way leaves the slots after it unasked). Throws as [find].
+     */
+    suspend fun findAnswered(ref: LibraryGameRef, wanted: Set<ArtSlot>): SourceAnswer = SourceAnswer(find(ref, wanted), wanted)
 }
+
+/** A source's [hits] for a game and the slots it [answered] ([ArtSource.findAnswered]). */
+class SourceAnswer(val hits: List<ArtHit>, val answered: Set<ArtSlot>)

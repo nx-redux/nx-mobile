@@ -180,29 +180,35 @@ class SteamGridDbSource(
     override suspend fun startJob() { pendingStop.clear(); answers.clear() }
     override suspend fun endJob() { answers.clear() }
 
-    override suspend fun find(ref: LibraryGameRef, wanted: Set<ArtSlot>): List<ArtHit> {
-        val k = key()?.ifEmpty { null } ?: return emptyList()
-        if (slots.none { it in wanted }) return emptyList()
+    override suspend fun find(ref: LibraryGameRef, wanted: Set<ArtSlot>): List<ArtHit> = findAnswered(ref, wanted).hits
+
+    override suspend fun findAnswered(ref: LibraryGameRef, wanted: Set<ArtSlot>): SourceAnswer {
+        val k = key()?.ifEmpty { null } ?: return SourceAnswer(emptyList(), emptySet())
+        if (slots.none { it in wanted }) return SourceAnswer(emptyList(), emptySet())
         pendingStop.throwIfHeld()
+        // The site has no such game: it has none of any kind.
+        val none = SourceAnswer(emptyList(), wanted intersect slots)
         val saved = ref.match.sgdbId?.toIntOrNull()
         if (saved != null) {
             assets(saved, wanted, k)?.let { return it }
-            if (ref.match.sgdbPicked) return emptyList()
+            if (ref.match.sgdbPicked) return none
         }
-        val game = Sgdb.match(Sgdb.parseGames(api(Sgdb.search(TitleMatch.searchTerm(ref.name)), k)), ref.name) ?: return emptyList()
-        if (game.id == saved) return emptyList()   // the same game the site just said it has not
-        return assets(game.id, wanted, k).orEmpty()
+        val game = Sgdb.match(Sgdb.parseGames(api(Sgdb.search(TitleMatch.searchTerm(ref.name)), k)), ref.name) ?: return none
+        if (game.id == saved) return none   // the same game the site just said it has not
+        return assets(game.id, wanted, k) ?: none
     }
 
-    /** [gameId]'s hits in [wanted]; null when its first answer says the site has no such game. */
-    private suspend fun assets(gameId: Int, wanted: Set<ArtSlot>, k: String): List<ArtHit>? {
+    /** [gameId]'s hits in [wanted] and the kinds answered; null when its first answer says the site has no such game. */
+    private suspend fun assets(gameId: Int, wanted: Set<ArtSlot>, k: String): SourceAnswer? {
         val hits = ArrayList<ArtHit>()
+        val answered = HashSet<ArtSlot>()
         var first = true
         /** False when this is the game's first answer and it does not resolve. */
         suspend fun add(slot: ArtSlot, url: String, rank: (List<SgdbAsset>) -> List<SgdbAsset>): Boolean {
             val body = try { api(url, k) } catch (e: SourceStop) { pendingStop.hold(e, hits); return true }
             if (first && !Sgdb.resolves(body)) return false
             first = false
+            answered += slot
             rank(Sgdb.parseAssets(body)).mapTo(hits) { ArtHit(slot, it.url, ArtOrigin(SourceId.SGDB, gameId.toString(), it.id.toString()), thumb = it.thumb) }
             return true
         }
@@ -210,7 +216,7 @@ class SteamGridDbSource(
             if (slot in wanted && !pendingStop.held() && !add(slot, url(gameId), rank)) return null
         }
         if (ArtSlot.WHEEL in wanted && !pendingStop.held() && !add(ArtSlot.WHEEL, Sgdb.logos(gameId), Sgdb::rankLogos)) return null
-        return hits
+        return SourceAnswer(hits, answered)
     }
 
     /**

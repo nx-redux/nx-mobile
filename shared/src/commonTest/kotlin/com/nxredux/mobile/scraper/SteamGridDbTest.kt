@@ -335,6 +335,27 @@ class SteamGridDbTest {
         assertTrue(r.src.find(tetris.copy(name = "Zelda"), setOf(ArtSlot.GRID, ArtSlot.BOX_2D)).isEmpty())
     }
 
+    @Test fun a_kind_cut_short_by_a_stop_is_not_answered() = runTest {
+        val r = Rig()
+        r.http.on("dimensions=920x430", HttpResult(429, null))
+        r.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
+        r.http.on("grids/game/", Scrape.json(SgdbFixtures.grids))
+        val a = r.src.findAnswered(tetris, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
+        assertTrue(a.hits.isNotEmpty() && a.hits.all { it.slot == ArtSlot.SQUARE })
+        // Landscape stopped and portrait was never asked: neither is a "none".
+        assertEquals(setOf(ArtSlot.SQUARE), a.answered)
+    }
+
+    @Test fun a_game_steamgriddb_does_not_know_answers_every_kind() = runTest {
+        val r = Rig()
+        r.http.on("search/autocomplete/", Scrape.json("""{"success":true,"data":[]}"""))
+        val a = r.src.findAnswered(tetris, setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT))
+        assertTrue(a.hits.isEmpty())
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT), a.answered)
+        val all = Rig().apply { answerAll() }.src.findAnswered(tetris, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE))
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE), all.answered)
+    }
+
     @Test fun an_automatic_id_that_404s_falls_back_to_the_name() = runTest {
         val r = Rig()
         r.http.on("grids/game/1?", HttpResult(404, """{"success":false,"errors":["Game not found"]}""".encodeToByteArray()))

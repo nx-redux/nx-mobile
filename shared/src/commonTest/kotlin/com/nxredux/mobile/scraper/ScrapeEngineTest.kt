@@ -107,13 +107,16 @@ class ScrapeEngineTest {
         assertEquals("Home/Roms/GB/.media/square/Tetris.png", rig.arts.last().second.square)
     }
 
-    @Test fun a_finished_game_is_not_asked_for_a_square() = runTest {
+    @Test fun a_finished_game_without_its_square_asks_steamgriddb_alone_for_it() = runTest {
         val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.HERO, ArtSlot.WHEEL)).apply { offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png") }
-        val rig = Rig(this, more = listOf(sgdb))
+        val rig = Rig(this, more = listOf(sgdb), extras = ArtExtras(wheel = true, box2d = true))
         rig.http.on("https://", OK_PNG)
         val item = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART))).items.single()
-        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, item.status to item.reason)
-        assertTrue(sgdb.asked.isEmpty())
+        assertEquals(ItemStatus.DONE to sgdb.shortLabel, item.status to item.reason)
+        // Only the kind it lacks: no wheel or 2D box it would not be fetched for, and ScreenScraper is not asked.
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE)), sgdb.asked)
+        assertEquals(0, rig.http.count("romnom="))
+        assertEquals(listOf("Roms/GB/.media/square/Tetris.png"), rig.written.map { it.first }.filter { !it.contains("/info/") })
     }
 
     @Test fun a_fetched_game_asks_once_for_its_missing_square_landscape_and_portrait() = runTest {
@@ -147,11 +150,11 @@ class ScrapeEngineTest {
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT)), sgdb.asked)
     }
 
-    @Test fun a_finished_game_is_not_asked_for_landscape_or_portrait() = runTest {
+    @Test fun a_finished_game_is_not_asked_for_kinds_switched_off() = runTest {
         val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
             offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png"); offer("Tetris.gb", ArtSlot.PORTRAIT, "https://g/po.png")
         }
-        val rig = Rig(this, more = listOf(sgdb))
+        val rig = Rig(this, more = listOf(sgdb), extras = ArtExtras(square = false, landscape = false, portrait = false))
         rig.http.on("https://", OK_PNG)
         assertTrue(ArtHave.of(ArtRefs(box2d = "b", screenshot = "s")).complete)   // neither counts toward having art
         val item = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART))).items.single()
@@ -170,7 +173,7 @@ class ScrapeEngineTest {
 
     @Test fun a_game_with_its_box_and_landscape_art_is_not_fetched_again() = runTest {
         val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
-        val rig = Rig(this, more = listOf(sgdb))
+        val rig = Rig(this, more = listOf(sgdb), extras = ArtExtras(square = false, portrait = false))
         rig.fs.putMedia("boxart2d", "Tetris.png", byteArrayOf(1)); rig.fs.putMedia("landscape", "Tetris.png", byteArrayOf(2))
         rig.http.on("https://", OK_PNG)
         val art = ArtRefs(box2d = "Home/Roms/GB/.media/boxart2d/Tetris.png", landscape = "Home/Roms/GB/.media/landscape/Tetris.png")
@@ -178,6 +181,98 @@ class ScrapeEngineTest {
         assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, item.status to item.reason)
         assertTrue(sgdb.asked.isEmpty())
         assertEquals(0, rig.http.count("romnom="))
+    }
+
+    private fun lacksSgdbOnly(g: LibraryGameRef) = g.copy(have = Scrape.HAS_ART)
+
+    @Test fun a_complete_game_asks_only_steamgriddb_and_only_for_the_kinds_it_lacks() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL)).apply {
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png"); offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        rig.fs.putMedia("portrait", "Tetris.png", byteArrayOf(1))   // hand-placed: had
+        rig.http.on("romnom=", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(lacksSgdbOnly(tetris))).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE)), sgdb.asked)
+        assertEquals(0, rig.http.count("romnom="))   // no ScreenScraper request, no quota spent
+        val art = rig.arts.last().second
+        assertEquals("Home/Roms/GB/.media/square/Tetris.png", art.square)
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", art.landscape)
+        assertTrue(rig.written.none { it.first.contains("/boxart") || it.first.contains("/screenshot/") }, rig.written.toString())
+    }
+
+    @Test fun kinds_steamgriddb_has_none_of_are_remembered_and_not_asked_again() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        rig.http.on("https://", OK_PNG)
+        assertEquals(ItemStatus.DONE, rig.run(listOf(lacksSgdbOnly(tetris))).items.single().status)
+        assertEquals(setOf(ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT), rig.engine.info!!.sgdbNone(tetris))
+        val sq = ArtRefs(square = "Home/Roms/GB/.media/square/Tetris.png")
+        val again = rig.run(listOf(lacksSgdbOnly(tetris).copy(art = sq))).items.single()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, again.status to again.reason)
+        assertEquals(1, sgdb.asked.size)
+    }
+
+    @Test fun a_game_steamgriddb_has_nothing_for_is_not_found_once_and_then_skipped() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        val end = rig.run(listOf(lacksSgdbOnly(tetris)))
+        assertEquals(JobPhase.DONE, end.phase)
+        assertEquals(ItemStatus.NOT_FOUND, end.items.single().status)
+        assertEquals(ScrapeEngine.RIDE_ALONG.toSet(), rig.engine.info!!.sgdbNone(tetris))
+        assertEquals(ItemStatus.SKIPPED, rig.run(listOf(lacksSgdbOnly(tetris))).items.single().status)
+        assertEquals(1, sgdb.asked.size)
+    }
+
+    @Test fun a_steamgriddb_stop_is_not_remembered_and_the_game_waits() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            fail = { SourceStop("busy") }
+        }
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        val end = rig.run(listOf(lacksSgdbOnly(tetris)))
+        assertEquals(JobPhase.PAUSED, end.phase)
+        assertEquals(ItemStatus.WAITING, end.items.single().status)
+        assertEquals(emptySet(), rig.engine.info!!.sgdbNone(tetris))
+        sgdb.fail = { null }
+        rig.run(listOf(lacksSgdbOnly(tetris)))   // a later run asks again
+        assertEquals(2, sgdb.asked.size)
+    }
+
+    @Test fun a_game_fetched_for_its_box_does_not_ask_steamgriddb_for_kinds_remembered_as_none() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        assertTrue(rig.engine.info!!.updateSgdbNone(tetris, add = setOf(ArtSlot.LANDSCAPE)))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        rig.run(listOf(tetris))
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT)), sgdb.asked)
+    }
+
+    @Test fun replace_asks_every_kind_again_and_refreshes_the_memory() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        assertTrue(rig.engine.info!!.updateSgdbNone(tetris, add = setOf(ArtSlot.LANDSCAPE, ArtSlot.SQUARE)))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        rig.run(listOf(lacksSgdbOnly(tetris)), replace = true)
+        assertTrue(sgdb.asked.all { ArtSlot.LANDSCAPE in it.second }, sgdb.asked.toString())
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT), rig.engine.info!!.sgdbNone(tetris))
+    }
+
+    @Test fun an_android_game_is_never_asked_for_steamgriddb_kinds() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
+        val rig = Rig(this, more = listOf(sgdb))
+        assertEquals(emptySet(), rig.engine.sgdbWants(Scrape.androidGame("com.a/.Main", "A")))
+        assertEquals(ScrapeEngine.RIDE_ALONG.toSet(), rig.engine.sgdbWants(tetris))
+        assertEquals(setOf(ArtSlot.SQUARE), rig.engine.sgdbWants(tetris, none = setOf(ArtSlot.PORTRAIT), picks = setOf(ArtSlot.LANDSCAPE)))
+        sgdb.on = false
+        assertEquals(emptySet(), rig.engine.sgdbWants(tetris))   // no key: SteamGridDB off
     }
 
     @Test fun landscape_art_fetched_with_no_screenshot_found_makes_the_game_done() = runTest {
