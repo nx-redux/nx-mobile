@@ -313,18 +313,17 @@ class ArtworkController(
 
     /**
      * Stops a running job (its in-flight item goes back to waiting) and records [phase]; a paused job can be cancelled.
-     * [only] (checked under the lock) limits it to a running job it accepts. True when it stopped or cancelled a job.
+     * True when it stopped or cancelled a job.
      * The job is waited for outside [lock]: its cancellation emits the games it finished since its last emission
      * ([publish] takes [lock]), and those are in the phase recorded; a run that had already returned left them in
      * [runEnd] instead.
      */
-    private suspend fun halt(phase: JobPhase, only: ((ScrapeState) -> Boolean)? = null): Boolean = haltLock.withLock {
+    private suspend fun halt(phase: JobPhase): Boolean = haltLock.withLock {
         var running: Job? = null
         val stop = lock.withLock {
             running = job
             when {
                 job == null -> phase == JobPhase.CANCELLED && _state.value.phase == JobPhase.PAUSED
-                only != null && !only(_state.value) -> false
                 else -> { job = null; running?.cancel(); true }
             }
         }
@@ -826,14 +825,15 @@ class ArtworkController(
      * rewritten with only the picked ids instead of deleted, an Android game's too. Then re-reads what is left on disk
      * for every game whose art paths were touched (hidden games too), so hand-placed art stays in the index. Every
      * kind: the scope's Change art lists, picks and previews are forgotten (All: every preview); some kinds: only those
-     * kinds' picks, so a fetch may fill them again. A running job is paused only when it still has games in scope to
-     * fetch; an in-flight [fetchGame] finishes first.
+     * kinds' picks, so a fetch may fill them again. Refused while an art fetch runs (or winds down); an in-flight
+     * [fetchGame] finishes first.
      */
     suspend fun resetArt(tags: Set<String>?, kinds: Set<ArtSlot>? = null): ResetResult = withContext(work) {
         val up = tags?.mapTo(HashSet()) { it.uppercase() }
-        val paused = halt(JobPhase.PAUSED) { s -> s.items.any { it.status.inFlightOrWaiting && (up == null || it.tag.uppercase() in up) } }
         val files = kinds?.mapTo(HashSet()) { it.fileSlot }
         singleLock.withLock { pickLock.withLock {   // a pick going through finishes first
+            // A job started after this check waits for [singleLock] before its run, so it never runs beside the deletes.
+            if (haltLock.withLock { lock.withLock { job != null } }) return@withLock ResetResult(0, refused = true)
             val games = host.allLibraryGames().distinctBy { it.gamePath }
             val scopeGames = up?.let { u -> games.filter { g -> g.tag.uppercase() in u } }
             // By console: exactly the art paths of its games (a folder shared with another console's games is not a scope).
@@ -881,8 +881,24 @@ class ArtworkController(
             }
             for ((g, was) in before) host.applyArt(g.gamePath, ScrapeEngine.indexArt(g, was, engine.artOnDisk(g)))
             flushArt()   // one index write and one refresh for every game reset
-            ResetResult(deleted + androidDeleted, paused)
+            ResetResult(deleted + androidDeleted)
         } }
+    }
+
+    /**
+     * What [resetArt] of every console would delete, per kind and in all ([ResetSizes]): the logged files still on disk
+     * (the home tree and the extras' mirrors), and the library's Android games' stored pictures.
+     */
+    suspend fun resetSizes(): ResetSizes = withContext(work) {
+        val sizes = engine.fileSizes(log.read { it.entries.toList() })
+        val kinds = HashMap<ArtSlot, Long>()
+        for ((path, n) in sizes) loggedKind(path)?.let { kinds[it] = (kinds[it] ?: 0L) + n }
+        var android = 0L
+        for (g in host.libraryGames().filter { it.android }) for (slot in AndroidArtStore.STORED) {
+            val n = engine.androidArtSize(g.fileName, slot)
+            if (n > 0) { kinds[slot] = (kinds[slot] ?: 0L) + n; android += n }
+        }
+        ResetSizes(kinds, sizes.values.sum() + android)
     }
 
     /**

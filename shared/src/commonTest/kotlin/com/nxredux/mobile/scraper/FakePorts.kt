@@ -169,6 +169,7 @@ class FakeArtStore(var fail: Boolean = false) : AndroidArtStore {
         if (slot == ArtSlot.SCREENSHOT) { files.remove(appId); heroes -= appId } else others.remove(appId to slot)
         return true
     }
+    override suspend fun size(appId: String, slot: ArtSlot): Long = read(appId, slot)?.size?.toLong() ?: 0L
     override suspend fun deleteAll(): Int = (files.size + others.size).also { files.clear(); others.clear(); heroes.clear() }
 }
 

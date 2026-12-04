@@ -60,16 +60,17 @@ data class ArtworkSettingRow(val kind: ArtworkSettingKind, val label: String, va
     val selectable: Boolean get() = kind != ArtworkSettingKind.SECTION && kind != ArtworkSettingKind.GAP
 }
 
-/** What Reset artwork deletes: every logged file ([tags] null) or a console's. */
-data class ResetScope(val label: String, val tags: Set<String>?)
-
 /** Reset artwork's kinds in row order. Square is offered only while it can be on file ([Screen.ArtworkReset.offered]). */
 internal val RESET_KINDS = listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE)
 
-internal const val RESET_DELETE_ROW = "Delete fetched art ›"
+/** Reset artwork's line: what it deletes, or while an art fetch runs why it can't. */
+internal const val RESET_LINE = "Deletes only art this app fetched. Art you added yourself is kept."
+internal const val RESET_RUNNING_LINE = "Pause or finish the art fetch first."
 
-/** The confirm's buttons when a chosen kind is still on in Art to fetch. */
-internal val RESET_TURN_OFF_CHOICES = listOf("Delete", "Delete and turn off")
+/** The confirm's buttons; Delete and turn off only while the kind is still on in Art to fetch. */
+internal const val RESET_DELETE = "Delete"
+internal const val RESET_TURN_OFF = "Delete and turn off"
+internal const val RESET_CANCEL = "Cancel"
 
 internal fun resetKindLabel(k: ArtSlot): String = when (k) {
     ArtSlot.SCREENSHOT, ArtSlot.HERO -> "Screenshot"
@@ -89,35 +90,50 @@ private fun resetKindNoun(k: ArtSlot): String = when (k) {
     ArtSlot.SQUARE -> "square art"
 }
 
-/** "a", "a and b", "a, b and c". */
-private fun joinAnd(items: List<String>): String =
-    if (items.size < 2) items.joinToString() else items.dropLast(1).joinToString(", ") + " and " + items.last()
-
-/** Reset artwork's rows: the console scope, All kinds, one row per offered kind, then the delete. */
+/** Reset artwork's rows: one per offered kind, a gap, then All art. */
 internal sealed interface ResetRow {
     val label: String
-    data object Consoles : ResetRow { override val label = "Consoles" }
-    data object AllKinds : ResetRow { override val label = "All kinds" }
-    data class Kind(val slot: ArtSlot) : ResetRow { override val label get() = resetKindLabel(slot) }
-    data object Delete : ResetRow { override val label = RESET_DELETE_ROW }
+    data class Kind(val slot: ArtSlot) : ResetRow { override val label get() = resetKindNoun(slot).replaceFirstChar(Char::uppercaseChar) }
+    data object Gap : ResetRow { override val label = "" }
+    data object All : ResetRow { override val label = "All art" }
 }
 
-internal fun resetRows(s: Screen.ArtworkReset): List<ResetRow> =
-    listOf(ResetRow.Consoles, ResetRow.AllKinds) + s.offered.map(ResetRow::Kind) + ResetRow.Delete
+internal fun resetRows(s: Screen.ArtworkReset): List<ResetRow> = s.offered.map(ResetRow::Kind) + ResetRow.Gap + ResetRow.All
+
+/** [row]'s bytes, or null while the sizes load (or for the gap). */
+internal fun resetBytes(s: Screen.ArtworkReset, row: ResetRow): Long? = when (row) {
+    is ResetRow.Kind -> s.sizes?.of(row.slot)
+    ResetRow.All -> s.sizes?.all
+    ResetRow.Gap -> null
+}
+
+/** [row]'s size: "…" while the sizes load, "None" when it has nothing to delete. */
+internal fun resetSizeText(s: Screen.ArtworkReset, row: ResetRow): String? {
+    if (row == ResetRow.Gap) return null
+    val n = resetBytes(s, row) ?: return "…"
+    return if (n == 0L) "None" else formatBytes(n)
+}
+
+/** [row] can be deleted now: its size is known and not none, and no art fetch runs. */
+internal fun resetEnabled(s: Screen.ArtworkReset, row: ResetRow): Boolean =
+    row != ResetRow.Gap && !s.running && (resetBytes(s, row) ?: 0L) > 0L
+
+/** The confirm's title: "Delete fetched screenshots?"; All: "Delete all fetched art?". */
+internal fun resetConfirmTitle(kind: ArtSlot?): String = if (kind == null) "Delete all fetched art?" else "Delete fetched ${resetKindNoun(kind)}?"
 
 /**
- * Reset's confirm: what goes ([kinds] empty: all art) and where ("every console" for All), and the chosen kinds
- * [stillOn] in Art to fetch, which the next fetch would bring back.
+ * The confirm's text: [size] for every console, and for a kind still on in Art to fetch ([stillOn]) that the next
+ * fetch would bring it back.
  */
-internal fun resetConfirmText(scope: ResetScope, kinds: Set<ArtSlot>, stillOn: List<ArtSlot>): String {
-    val what = if (kinds.isEmpty()) "art" else joinAnd(RESET_KINDS.filter { it in kinds }.map(::resetKindNoun))
-    val where = if (scope.tags == null) "every console" else scope.label
-    val text = "Delete fetched $what for $where? Art you added yourself is kept."
-    if (stillOn.isEmpty()) return text
-    val names = stillOn.mapIndexed { i, k -> resetKindLabel(k).let { if (i == 0) it else it.replaceFirstChar(Char::lowercaseChar) } }
-    val verb = if (stillOn.size == 1) "is" else "are"
-    return "$text ${joinAnd(names)} $verb still on in Art to fetch, so the next fetch brings them back."
+internal fun resetConfirmText(size: String, kind: ArtSlot?, stillOn: Boolean): String {
+    val text = "$size for every console. Art you added yourself is kept."
+    if (kind == null || !stillOn) return text
+    return "$text ${resetKindLabel(kind)} is still on in Art to fetch, so the next fetch brings them back."
 }
+
+/** The confirm's buttons: Delete, Delete and turn off while the kind is still on in Art to fetch, Cancel. */
+internal fun resetChoices(stillOn: Boolean): List<String> =
+    if (stillOn) listOf(RESET_DELETE, RESET_TURN_OFF, RESET_CANCEL) else listOf(RESET_DELETE, RESET_CANCEL)
 
 /** The Artwork page's status lines: the stopped sources' notes, or why the build can't fetch. */
 internal fun artworkDetails(available: Boolean, state: ScrapeState): List<String> = buildList {
@@ -216,6 +232,6 @@ internal fun keyResultText(r: KeyResult): String = when (r) {
     KeyResult.UNAVAILABLE -> "SteamGridDB is unavailable right now · key not saved"
 }
 
-/** The notice after Reset artwork, noting when it paused a running fetch of the same games ([ResetResult.pausedJob]). */
+/** The notice after Reset artwork; refused while an art fetch ran ([ResetResult.refused]). */
 internal fun resetText(r: ResetResult): String =
-    (if (r.deleted == 1) "Deleted 1 file" else "Deleted ${r.deleted} files") + (if (r.pausedJob) " · art fetch paused" else "")
+    if (r.refused) RESET_RUNNING_LINE else if (r.deleted == 1) "Deleted 1 file" else "Deleted ${r.deleted} files"

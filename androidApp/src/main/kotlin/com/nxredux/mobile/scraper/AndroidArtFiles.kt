@@ -74,6 +74,10 @@ class AndroidArtFiles(private val dir: File) : AndroidArtStore {
         true
     }
 
+    override suspend fun size(appId: String, slot: ArtSlot): Long = withContext(Dispatchers.IO) {
+        file(appId, slot)?.takeIf { it.isFile }?.length() ?: 0L
+    }
+
     /**
      * Deletes every file in [dir] (hero marks, and a temp file left by an interrupted write, too); counts only the
      * pictures deleted (`.png`: screenshots, 2D boxes, wheels and mixes).

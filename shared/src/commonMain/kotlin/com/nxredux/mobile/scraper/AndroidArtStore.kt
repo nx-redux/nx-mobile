@@ -41,6 +41,9 @@ interface AndroidArtStore {
      */
     suspend fun delete(appId: String, slot: ArtSlot): Boolean = false
 
+    /** The bytes [appId]'s stored picture in [slot] takes; 0 when none is stored. */
+    suspend fun size(appId: String, slot: ArtSlot): Long = 0L
+
     /** Deletes every stored picture and hero mark (Tools -> Artwork -> Reset of Android or All); how many pictures went. */
     suspend fun deleteAll(): Int
 }

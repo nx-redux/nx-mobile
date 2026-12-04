@@ -242,13 +242,14 @@ sealed interface Screen {
             "ArtworkSettings(rows=$rows, signingIn=$signingIn, draftUser=$draftUser, draftPassword=***, editingKey=$editingKey, draftKey=***, confirmLogout=$confirmLogout, confirmClearCache=$confirmClearCache)"
     }
     /**
-     * Settings -> Reset artwork: [scope] of [scopes] (All or a console) and the [kinds] chosen of [offered] (empty: All
-     * kinds); [confirm]: the delete dialog, [stillOn] the chosen kinds still on in Art to fetch (then [choice]: Delete or
-     * Delete and turn off, [RESET_TURN_OFF_CHOICES]).
+     * Settings -> Reset artwork: one row per kind of [offered], then All art, each with what it would delete ([sizes],
+     * null while they load); [running]: an art fetch runs, so nothing can be deleted. [confirm]: the delete dialog for
+     * [kind] (null: All art), [stillOn] while that kind is on in Art to fetch, [choice] its button the pad is on
+     * ([resetChoices]).
      */
     data class ArtworkReset(
-        val scopes: List<ResetScope>, val offered: List<ArtSlot> = RESET_KINDS, val scope: Int = 0, val kinds: Set<ArtSlot> = emptySet(),
-        val confirm: Boolean = false, val stillOn: List<ArtSlot> = emptyList(), val choice: Int = 0,
+        val offered: List<ArtSlot> = RESET_KINDS, val sizes: com.nxredux.mobile.scraper.ResetSizes? = null, val running: Boolean = false,
+        val confirm: Boolean = false, val kind: ArtSlot? = null, val stillOn: Boolean = false, val choice: Int = 0,
     ) : Screen
 }
 

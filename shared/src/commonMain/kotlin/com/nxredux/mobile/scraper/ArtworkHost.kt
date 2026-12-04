@@ -137,8 +137,16 @@ interface ArtOptionsPort {
     suspend fun kindsOn(gamePath: String): List<ArtSlot>
 }
 
-/** A Reset artwork: how many files it deleted and whether it paused the running fetch (it had games in scope). */
-data class ResetResult(val deleted: Int, val pausedJob: Boolean = false)
+/** A Reset artwork: how many files it deleted; [refused]: an art fetch was running, so nothing was deleted. */
+data class ResetResult(val deleted: Int, val refused: Boolean = false)
+
+/**
+ * What a Reset artwork would delete, in bytes: [kinds] by file slot ([ArtSlot.fileSlot]), [all] everything a Reset of
+ * every kind deletes (the info files too).
+ */
+data class ResetSizes(val kinds: Map<ArtSlot, Long>, val all: Long) {
+    fun of(kind: ArtSlot): Long = kinds[kind.fileSlot] ?: 0L
+}
 
 /**
  * The [WrittenArtLog] kept in the app-private file [name], loaded once. New entries and removals are appended

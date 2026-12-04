@@ -185,18 +185,11 @@ class ArtworkScreensTest {
     /** Reset artwork's row labelled [label], pressed. */
     private fun AppState.resetRow(label: String) = pickRow(label, resetRows(resetScreen()).map { it.label })
 
-    /** Reset artwork's Consoles row moved on to [scope]. */
-    private fun AppState.resetScope(scope: String) {
-        select(0)
-        repeat(resetScreen().scopes.size) { if (resetScreen().let { it.scopes[it.scope].label } != scope) onButton(NxButton.RIGHT) }
-        assertEquals(scope, resetScreen().let { it.scopes[it.scope].label })
-    }
-
-    /** Reset artwork for [scope] (every kind): its confirm open. */
-    private fun AppState.confirmReset(scope: String = "All") {
-        resetScope(scope)
-        resetRow(RESET_DELETE_ROW)
-        assertTrue(resetScreen().confirm)
+    /** Reset artwork's [label] row (All art by default) pressed once its sizes are in: its confirm open. */
+    private fun TestScope.confirmReset(state: AppState, label: String = "All art") {
+        advanceUntilIdle()
+        state.resetRow(label)
+        assertTrue(state.resetScreen().confirm)
     }
 
     private fun AppState.pick(action: ArtworkAction) {
@@ -367,70 +360,140 @@ class ArtworkScreensTest {
         override fun consoles(): List<Pair<String, Set<String>>> = emptyList()
     }
 
-    @Test fun reset_text_names_kinds_and_scope() {
-        val gba = ResetScope("Game Boy Advance", setOf("GBA"))
-        assertEquals("Delete fetched wheels for Game Boy Advance? Art you added yourself is kept.", resetConfirmText(gba, setOf(ArtSlot.WHEEL), emptyList()))
-        assertEquals("Delete fetched art for every console? Art you added yourself is kept.", resetConfirmText(ResetScope("All", null), emptySet(), emptyList()))
+    @Test fun reset_texts_name_the_kind_and_its_size() {
+        assertEquals("Delete fetched screenshots?", resetConfirmTitle(ArtSlot.SCREENSHOT))
+        assertEquals("Delete fetched square art?", resetConfirmTitle(ArtSlot.SQUARE))
+        assertEquals("Delete all fetched art?", resetConfirmTitle(null))
+        assertEquals("212 MB for every console. Art you added yourself is kept.", resetConfirmText("212 MB", ArtSlot.SCREENSHOT, stillOn = false))
         assertEquals(
-            "Delete fetched screenshots, 2D boxes and mixes for Game Boy Advance? Art you added yourself is kept.",
-            resetConfirmText(gba, setOf(ArtSlot.MIX, ArtSlot.SCREENSHOT, ArtSlot.BOX_2D), emptyList()),
+            "41 MB for every console. Art you added yourself is kept. Wheel is still on in Art to fetch, so the next fetch brings them back.",
+            resetConfirmText("41 MB", ArtSlot.WHEEL, stillOn = true),
         )
-        assertEquals(
-            "Delete fetched 3D boxes and square art for Game Boy Advance? Art you added yourself is kept.",
-            resetConfirmText(gba, setOf(ArtSlot.SQUARE, ArtSlot.BOX_3D), emptyList()),
-        )
-        assertEquals(
-            "Delete fetched wheels for Game Boy Advance? Art you added yourself is kept. Wheel is still on in Art to fetch, so the next fetch brings them back.",
-            resetConfirmText(gba, setOf(ArtSlot.WHEEL), listOf(ArtSlot.WHEEL)),
-        )
-        assertEquals(
-            "Delete fetched 2D boxes and wheels for every console? Art you added yourself is kept. 2D box and wheel are still on in Art to fetch, so the next fetch brings them back.",
-            resetConfirmText(ResetScope("All", null), setOf(ArtSlot.BOX_2D, ArtSlot.WHEEL), listOf(ArtSlot.BOX_2D, ArtSlot.WHEEL)),
-        )
+        assertEquals("554 MB for every console. Art you added yourself is kept.", resetConfirmText("554 MB", null, stillOn = false))
+        assertEquals(listOf("Delete", "Cancel"), resetChoices(stillOn = false))
+        assertEquals(listOf("Delete", "Delete and turn off", "Cancel"), resetChoices(stillOn = true))
+        assertEquals("Deleted 1 file", resetText(ResetResult(1)))
+        assertEquals("Deleted 4 files", resetText(ResetResult(4)))
+        assertEquals("Pause or finish the art fetch first.", resetText(ResetResult(0, refused = true)))
+    }
+
+    /** A rig whose Tetris has a fetched screenshot and 2D box (2D box art on), on Reset artwork with its sizes loading. */
+    private fun TestScope.resetRig(): Rig {
+        val r = rig()
+        r.settings.artBox2d = true
+        r.http.on("romnom=Tetris.gb", Scrape.found("ss" to "https://m/t-ss.png", "box-2D" to "https://m/t-box.png"))
+        r.http.on("https://m/", Scrape.OK_PNG)
+        r.state.openArtwork()
+        r.state.pick(ArtworkAction.FETCH_MISSING)
+        advanceUntilIdle()
+        r.state.onButton(NxButton.B)
+        r.state.pick(ArtworkAction.SETTINGS)
+        r.state.openReset()
+        return r
+    }
+
+    private fun AppState.resetSizes() = resetScreen().let { s -> resetRows(s).associate { it.label to resetSizeText(s, it) } }
+
+    @Test fun reset_lists_each_kind_with_its_size() = runTest {
+        val r = resetRig()
+        // No SteamGridDB key and no square art on file: Square is not offered. No Consoles row: every reset is for all consoles.
+        assertEquals(listOf("Screenshots", "3D boxes", "2D boxes", "Wheels", "Mixes", "", "All art"), resetRows(r.state.resetScreen()).map { it.label })
+        assertEquals("Deletes only art this app fetched. Art you added yourself is kept.", RESET_LINE)
+        // Before the sizes are in: "…", and nothing to confirm.
+        val loading = Screen.ArtworkReset(sizes = null)
+        assertEquals("…", resetSizeText(loading, ResetRow.Kind(ArtSlot.SCREENSHOT)))
+        assertEquals("…", resetSizeText(loading, ResetRow.All))
+        assertFalse(resetEnabled(loading, ResetRow.All))
+        advanceUntilIdle()
+        val sizes = r.state.resetSizes()
+        assertEquals("1 B", sizes["Screenshots"]); assertEquals("1 B", sizes["2D boxes"])
+        assertEquals("None", sizes["3D boxes"]); assertEquals("None", sizes["Wheels"]); assertEquals("None", sizes["Mixes"])
+        assertTrue(sizes.getValue("All art")!! != "None" && sizes.getValue("All art") != "…")
+        val s = r.state.resetScreen()
+        assertFalse(resetEnabled(s, ResetRow.Kind(ArtSlot.BOX_3D)))                         // None: dimmed, A does nothing
+        r.state.resetRow("3D boxes")
+        assertFalse(r.state.resetScreen().confirm)
+        assertTrue(resetEnabled(s, ResetRow.Kind(ArtSlot.SCREENSHOT)))
+        // The pad skips the gap.
+        r.state.select(resetRows(s).indexOf(ResetRow.Kind(ArtSlot.MIX)))
+        r.state.onButton(NxButton.DOWN)
+        assertEquals(ResetRow.All, resetRows(s)[r.state.selection.value.index])
+    }
+
+    @Test fun reset_deletes_only_the_kind_for_every_console() = runTest {
+        val r = resetRig()
+        confirmReset(r.state, "Screenshots")
+        val s = r.state.resetScreen()
+        assertEquals("Delete fetched screenshots?", resetConfirmTitle(s.kind))
+        assertEquals("1 B for every console. Art you added yourself is kept.", resetConfirmText(resetSizeText(s, ResetRow.Kind(ArtSlot.SCREENSHOT))!!, s.kind, s.stillOn))
+        assertEquals(listOf("Delete", "Cancel"), resetChoices(s.stillOn))
+        r.state.onButton(NxButton.A)
+        advanceUntilIdle()
+        assertTrue("Deleted 1 file" in r.notices, "${r.notices}")
+        assertIs<Screen.ArtworkReset>(r.state.screen.value)                                  // stays on Reset, its sizes read again
+        assertEquals("None", r.state.resetSizes()["Screenshots"])
+        assertEquals("1 B", r.state.resetSizes()["2D boxes"])                                // the other kind stays
+        // Cancel closes the confirm, deleting nothing.
+        confirmReset(r.state, "2D boxes")
+        repeat(2) { r.state.onButton(NxButton.RIGHT) }
+        r.state.onButton(NxButton.A)
+        advanceUntilIdle()
+        assertFalse(r.state.resetScreen().confirm)
+        assertEquals("1 B", r.state.resetSizes()["2D boxes"])
     }
 
     @Test fun reset_offers_turning_off_a_kind_still_on() = runTest {
-        val r = rig()
-        r.settings.artWheel = true
-        r.state.openArtSettings()
-        r.state.openReset()
-        // No SteamGridDB key and no square art on file: Square is not offered.
-        assertEquals(listOf("Consoles", "All kinds", "Screenshot", "3D box", "2D box", "Wheel", "Mix", RESET_DELETE_ROW), resetRows(r.state.resetScreen()).map { it.label })
-        r.state.resetScope("Game Boy Advance")
-        r.state.resetRow("Wheel")
-        assertEquals(setOf(ArtSlot.WHEEL), r.state.resetScreen().kinds)
-        r.state.resetRow(RESET_DELETE_ROW)
+        val r = resetRig()
+        confirmReset(r.state, "2D boxes")
         val s = r.state.resetScreen()
-        assertEquals(listOf(ArtSlot.WHEEL), s.stillOn)
+        assertTrue(s.stillOn)
         assertEquals(
-            "Delete fetched wheels for Game Boy Advance? Art you added yourself is kept. Wheel is still on in Art to fetch, so the next fetch brings them back.",
-            resetConfirmText(s.scopes[s.scope], s.kinds, s.stillOn),
+            "1 B for every console. Art you added yourself is kept. 2D box is still on in Art to fetch, so the next fetch brings them back.",
+            resetConfirmText(resetSizeText(s, ResetRow.Kind(ArtSlot.BOX_2D))!!, s.kind, s.stillOn),
         )
-        assertEquals(listOf("Delete", "Delete and turn off"), RESET_TURN_OFF_CHOICES)
-        r.state.onButton(NxButton.RIGHT); r.state.onButton(NxButton.A)
+        r.state.onButton(NxButton.RIGHT); r.state.onButton(NxButton.A)                      // Delete and turn off
         advanceUntilIdle()
-        assertFalse(r.settings.artWheel)
-        assertIs<Screen.ArtworkSettings>(r.state.screen.value)
+        assertFalse(r.settings.artBox2d)
+        assertEquals("None", r.state.resetSizes()["2D boxes"])
 
-        // Plain Delete leaves the setting on; with every kind the confirm offers nothing to turn off.
-        r.settings.artWheel = true
-        r.state.openReset()
-        r.state.resetRow("Wheel")
-        r.state.resetRow(RESET_DELETE_ROW)
+        // All art: one confirm, nothing to turn off.
+        confirmReset(r.state)
+        assertEquals("Delete all fetched art?", resetConfirmTitle(r.state.resetScreen().kind))
+        assertFalse(r.state.resetScreen().stillOn)
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
-        assertTrue(r.settings.artWheel)
-        r.state.openReset()
-        r.state.resetRow("Wheel")
-        r.state.resetRow("All kinds")
-        assertEquals(emptySet(), r.state.resetScreen().kinds)
-        r.state.resetRow(RESET_DELETE_ROW)
-        assertEquals(emptyList(), r.state.resetScreen().stillOn)
+        assertEquals("None", r.state.resetSizes()["All art"])
     }
 
-    @Test fun reset_says_when_it_paused_the_fetch() {
-        assertEquals("Deleted 1 file", resetText(ResetResult(1)))
-        assertEquals("Deleted 4 files · art fetch paused", resetText(ResetResult(4, pausedJob = true)))
+    @Test fun reset_is_off_while_art_is_being_fetched() = runTest {
+        val r = rig()
+        r.http.latency = 5_000
+        r.http.on("romnom=Tetris.gb", Scrape.found("ss" to "https://m/t-ss.png"))
+        r.http.on("https://m/", Scrape.OK_PNG)
+        r.state.openArtwork()
+        r.state.pick(ArtworkAction.FETCH_MISSING)
+        runCurrent()
+        assertEquals(JobPhase.RUNNING, assertIs<Screen.ArtworkProgress>(r.state.screen.value).job.phase)
+        r.state.onButton(NxButton.Y); runCurrent()                                          // paused: Reset works
+        r.state.onButton(NxButton.B)
+        r.state.pick(ArtworkAction.SETTINGS)
+        r.state.openReset()
+        runCurrent()
+        assertFalse(r.state.resetScreen().running)
+
+        r.state.onButton(NxButton.B); r.state.onButton(NxButton.B)
+        r.state.pick(ArtworkAction.RESUME); runCurrent()                                      // running again
+        r.state.onButton(NxButton.B)
+        r.state.pick(ArtworkAction.SETTINGS)
+        r.state.openReset()
+        runCurrent()
+        val running = r.state.resetScreen()
+        assertTrue(running.running)
+        assertTrue(resetRows(running).none { resetEnabled(running, it) })                     // every row dimmed
+        r.state.resetRow("All art")
+        assertFalse(r.state.resetScreen().confirm)
+        advanceUntilIdle()                                                                    // the fetch ends: the rows come back live
+        assertFalse(r.state.resetScreen().running)
     }
 
     @Test fun an_unavailable_build_keeps_only_art_settings() = runTest {
@@ -1083,12 +1146,11 @@ class ArtworkScreensTest {
         r.http.on("https://m/", Scrape.OK_PNG)
         r.state.openArtSettings()
         r.state.openReset()
-        r.state.confirmReset(); r.state.onButton(NxButton.A)   // All, then Delete
         advanceUntilIdle()
-        assertEquals(ARTWORK_STORAGE_ERROR, r.state.error.value)
-        assertFalse(r.state.loading.value)
-        assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-        r.state.dismissError()
+        // The log can't be read: nothing to delete, every row None, and no crash.
+        assertEquals("None", resetSizeText(r.state.resetScreen(), ResetRow.All))
+        assertNull(r.state.error.value)
+        r.state.onButton(NxButton.B)
 
         r.state.openTools()
         r.state.openConsole("GB")
@@ -1115,14 +1177,12 @@ class ArtworkScreensTest {
 
         r.state.pick(ArtworkAction.SETTINGS)
         r.state.openReset()
-        val reset = assertIs<Screen.ArtworkReset>(r.state.screen.value)
-        assertEquals(listOf("All", "Game Boy", "Game Boy Advance", "Sega Genesis"), reset.scopes.map { it.label })
-        r.state.confirmReset("All")
+        confirmReset(r.state)
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
         assertTrue("Deleted 2 files" in r.notices, "${r.notices}")
-        assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-        r.state.onButton(NxButton.B)
+        assertIs<Screen.ArtworkReset>(r.state.screen.value)
+        r.state.onButton(NxButton.B); r.state.onButton(NxButton.B)
         assertEquals(3, r.missing())   // Zelda's own art stays
     }
 
@@ -1213,11 +1273,11 @@ class ArtworkScreensTest {
         tapWord(ArtworkAction.SETTINGS)                                                     // from Reset: back to the Settings rows, on Reset
         assertEquals(ArtworkSettingKind.RESET, assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows[r.state.selection.value.index].kind)
         // An open dialog takes the taps: the words do nothing under it.
-        r.state.onButton(NxButton.A)
-        r.state.confirmReset()
+        fun settingsPage() = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
+        r.state.select(settingsPage().rows.indexOfFirst { it.kind == ArtworkSettingKind.CLEAR_CACHE }); r.state.onButton(NxButton.A)
         tapWord(ArtworkAction.FETCH_BY_CONSOLE)
-        assertTrue(r.state.resetScreen().confirm)
-        r.state.onButton(NxButton.B); r.state.onButton(NxButton.B)                          // Settings
+        assertTrue(settingsPage().confirmClearCache)
+        r.state.onButton(NxButton.B)                                                        // Settings
         // A word that starts a job: one tap, one job, Progress on the right.
         r.http.latency = 5_000
         tapWord(ArtworkAction.FETCH_MISSING)
@@ -1373,17 +1433,15 @@ class ArtworkScreensTest {
         assertEquals(3, r.missing())
         r.state.pick(ArtworkAction.SETTINGS)
         r.state.openReset()
-        // Reset lists Android like a ROM console, where Fetch lists it; resetting it deletes its stored screenshots.
-        val scopes = assertIs<Screen.ArtworkReset>(r.state.screen.value).scopes
-        assertEquals(listOf("All", "Android", "Game Boy", "Game Boy Advance", "Sega Genesis"), scopes.map { it.label })
-        r.state.confirmReset("Android")
+        // The Android games' stored screenshots count among Screenshots, and go with them.
+        confirmReset(r.state, "Screenshots")
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
         assertTrue("Deleted 1 file" in r.notices, "${r.notices}")
-        assertIs<Screen.ArtworkSettings>(r.state.screen.value)
+        assertIs<Screen.ArtworkReset>(r.state.screen.value)
         assertTrue(store.files.isEmpty())
         assertNull(assertNotNull(r.state.androidConsole).games.single().screenshotRef)   // the tile falls back to the app icon
-        r.state.onButton(NxButton.B)
+        r.state.onButton(NxButton.B); r.state.onButton(NxButton.B)
         assertEquals(4, r.missing())   // Zelda's own art stays
     }
 
@@ -1454,7 +1512,7 @@ class ArtworkScreensTest {
 
         r.state.pick(ArtworkAction.SETTINGS)
         r.state.openReset()
-        r.state.confirmReset("All")
+        confirmReset(r.state)
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
         assertTrue(store.files.isEmpty())
@@ -1467,10 +1525,6 @@ class ArtworkScreensTest {
         r.state.openArtwork()
         r.state.pick(ArtworkAction.FETCH_BY_CONSOLE)
         assertEquals(listOf("Game Boy", "Game Boy Advance", "Sega Genesis"), assertIs<Screen.ArtworkConsoles>(r.state.screen.value).rows.map { it.name })
-        r.state.onButton(NxButton.B)
-        r.state.pick(ArtworkAction.SETTINGS)
-        r.state.openReset()
-        assertEquals(listOf("All", "Game Boy", "Game Boy Advance", "Sega Genesis"), assertIs<Screen.ArtworkReset>(r.state.screen.value).scopes.map { it.label })
     }
 
     @Test fun detailsLeaveAccountStatusToAccount() {

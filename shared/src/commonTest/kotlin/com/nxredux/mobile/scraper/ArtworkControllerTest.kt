@@ -465,37 +465,50 @@ class ArtworkControllerTest {
         assertEquals(mapOf(ArtSlot.BOX_2D to box.key), r.currentKeys)
     }
 
-    @Test fun resetPausesAnAndroidJobForTheAndroidScope() = runTest {
-        val pgo = Scrape.androidGame("com.nianticlabs.pokemongo/com.unity.Main", "Pokémon GO")
-        val rig = Rig(this, listOf(tetris, pgo))
-        rig.http.on("romnom=", Scrape.BOTH)
-        rig.http.latency = 100
-        rig.controller.fetchConsole(setOf(ANDROID_CONSOLE_TAG))
-        testScheduler.runCurrent()
-        assertEquals(JobPhase.RUNNING, rig.controller.state.value.phase)
-        assertEquals(ResetResult(0, pausedJob = true), rig.controller.resetArt(setOf(ANDROID_CONSOLE_TAG)))
-        assertEquals(JobPhase.PAUSED, rig.controller.state.value.phase)
-    }
-
-    @Test fun resetPausesOnlyAJobWithGamesInScope() = runTest {
+    @Test fun resetIsRefusedWhileAJobRuns() = runTest {
         val rig = Rig(this, listOf(tetris, zelda, sonic))
         rig.answerAll()
         rig.http.latency = 100
         rig.controller.fetchConsole(setOf("MD"))
         testScheduler.runCurrent()
         assertEquals(JobPhase.RUNNING, rig.controller.state.value.phase)
-        assertEquals(ResetResult(0, pausedJob = false), rig.controller.resetArt(setOf("GB")))
-        assertEquals(JobPhase.RUNNING, rig.controller.state.value.phase)   // an MD job is left alone
+        assertEquals(ResetResult(0, refused = true), rig.controller.resetArt(null))
+        assertEquals(ResetResult(0, refused = true), rig.controller.resetArt(setOf("GB"), setOf(ArtSlot.SCREENSHOT)))
+        assertEquals(JobPhase.RUNNING, rig.controller.state.value.phase)   // left running
         advanceUntilIdle()
         assertEquals(JobPhase.DONE, rig.controller.state.value.phase)
-        assertEquals(ItemStatus.DONE, rig.controller.state.value.items.single().status)
+        assertEquals(ResetResult(3), rig.controller.resetArt(null))   // Sonic's box, screenshot and info file; nothing running
+    }
 
+    @Test fun resetWorksWhileAJobIsPaused() = runTest {
+        val rig = Rig(this, listOf(tetris, sonic))
+        rig.answerAll()
+        rig.http.latency = 100
+        rig.controller.fetchConsole(setOf("MD"))
+        advanceUntilIdle()
         rig.controller.fetchConsole(setOf("GB"))
         testScheduler.runCurrent()
-        assertEquals(JobPhase.RUNNING, rig.controller.state.value.phase)
-        assertEquals(ResetResult(0, pausedJob = true), rig.controller.resetArt(setOf("gb")))
+        rig.controller.pause(); testScheduler.runCurrent()
         assertEquals(JobPhase.PAUSED, rig.controller.state.value.phase)
-        assertEquals(ResetResult(3, pausedJob = false), rig.controller.resetArt(null))   // Sonic's box, screenshot and info file; nothing running
+        assertTrue(rig.controller.resetArt(null).let { !it.refused && it.deleted > 0 })
+        assertEquals(JobPhase.PAUSED, rig.controller.state.value.phase)
+    }
+
+    @Test fun resetSizesSumTheLoggedFilesByKind() = runTest {
+        val rig = Rig(this, listOf(tetris, sonic))
+        rig.answerAll()
+        assertEquals(ResetSizes(emptyMap(), 0), rig.controller.resetSizes())
+        rig.controller.fetchMissing()
+        advanceUntilIdle()
+        val sizes = rig.controller.resetSizes()
+        assertTrue(sizes.of(ArtSlot.SCREENSHOT) > 0, "$sizes")
+        assertEquals(0L, sizes.of(ArtSlot.WHEEL))
+        assertEquals(sizes.of(ArtSlot.HERO), sizes.of(ArtSlot.SCREENSHOT))   // a hero is a screenshot on file
+        assertTrue(sizes.all >= sizes.kinds.values.sum(), "$sizes")         // All counts the info files too
+        rig.controller.resetArt(null, setOf(ArtSlot.SCREENSHOT))
+        assertEquals(0L, rig.controller.resetSizes().of(ArtSlot.SCREENSHOT))
+        rig.controller.resetArt(null)
+        assertEquals(0L, rig.controller.resetSizes().all)
     }
 
     @Test fun aFetchBeforeTheRestoreMergesIntoTheSavedPausedJob() = runTest {

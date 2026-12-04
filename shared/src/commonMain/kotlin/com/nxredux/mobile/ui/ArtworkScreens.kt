@@ -61,7 +61,6 @@ import com.nxredux.mobile.ui.nx.control
 import com.nxredux.mobile.ui.nx.NxSignInPrompt
 import com.nxredux.mobile.ui.nx.NxTextPrompt
 
-private val selectBack = listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back"))
 
 /** The Artwork page's label above its words, as "Settings" above Settings' ([SettingsRootScreen]). */
 internal const val ARTWORK_TITLE = "Artwork"
@@ -200,17 +199,13 @@ internal fun ArtworkPageBody(
         }
         is Screen.ArtworkReset -> NxDetailListBody(
             toRow = true,
-            title = toolPageTitle(screen, split).orEmpty(), details = listOf("Deletes only art this app fetched. Art you added yourself is kept."),
+            title = toolPageTitle(screen, split).orEmpty(), details = listOf(if (screen.running) RESET_RUNNING_LINE else RESET_LINE),
             rows = resetRows(screen).map { row ->
-                when (row) {
-                    ResetRow.Consoles -> NxRow(row.label, secondary = screen.scopes.getOrNull(screen.scope)?.label)
-                    ResetRow.AllKinds -> NxRow(row.label, secondary = onOff(screen.kinds.isEmpty()))
-                    is ResetRow.Kind -> NxRow(row.label, secondary = onOff(row.slot in screen.kinds))
-                    ResetRow.Delete -> NxRow(row.label)
-                }
+                if (row == ResetRow.Gap) NxRow("", spacer = true)
+                else NxRow(row.label, enabled = resetEnabled(screen, row), secondary = resetSizeText(screen, row))
             },
             selectedIndex = selectedIndex, headline = false,
-            hints = hints(selectBack), onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint,
+            hints = hints(listOf(Hint(NxButton.A, "Delete"), Hint(NxButton.B, "Back"))), onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint,
         )
         else -> Unit
     }
@@ -250,15 +245,12 @@ internal fun ArtworkDialogs(screen: Screen, state: AppState, onHint: (NxButton) 
             }
         }
         is Screen.ArtworkReset -> if (screen.confirm) {
-            val text = resetConfirmText(screen.scopes[screen.scope], screen.kinds, screen.stillOn)
-            // A kind still on in Art to fetch: two ways to delete, B cancels; the pad's choice is held in the screen.
-            if (screen.stillOn.isNotEmpty()) NxChoiceDialog(
-                "Reset artwork?", text, RESET_TURN_OFF_CHOICES, screen.choice,
+            val row = screen.kind?.let(ResetRow::Kind) ?: ResetRow.All
+            // Delete, Delete and turn off (a kind still on in Art to fetch), Cancel; the pad's choice is held in the screen.
+            NxChoiceDialog(
+                resetConfirmTitle(screen.kind), resetConfirmText(resetSizeText(screen, row).orEmpty(), screen.kind, screen.stillOn),
+                resetChoices(screen.stillOn), screen.choice,
                 onChoose = state::artworkResetChoose, onCancel = { onHint(NxButton.B) },
-            )
-            else NxDialog(
-                "Reset artwork?", text,
-                onConfirm = { onHint(NxButton.A) }, confirmLabel = "Delete", onCancel = { onHint(NxButton.B) },
             )
         }
         is Screen.ArtworkProgress -> if (screen.confirmCancel) {

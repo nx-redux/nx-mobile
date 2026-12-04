@@ -313,6 +313,23 @@ class ScrapeEngine(
     } ?: Deleted.FAILED
 
     /**
+     * The sizes of those of [paths] (home-relative files) still in the home tree, each folder listed once; a folder that
+     * cannot be listed leaves its files out.
+     */
+    suspend fun fileSizes(paths: Collection<String>): Map<String, Long> {
+        val out = HashMap<String, Long>()
+        for ((dir, inDir) in paths.groupBy { it.split('/').dropLast(1) }) {
+            val entries = guard { source.findDir(home, dir)?.let { source.listChildren(it) } } ?: continue
+            val files = entries.filter { !it.isDirectory }.associateBy { it.name }
+            for (p in inDir) files[p.substringAfterLast('/')]?.let { out[p] = it.sizeBytes ?: 0L }
+        }
+        return out
+    }
+
+    /** The bytes the Android games console's stored picture of [appId] in [slot] takes (0: none, or no store). */
+    suspend fun androidArtSize(appId: String, slot: ArtSlot): Long = androidArt?.let { s -> guard { s.size(appId, slot) } } ?: 0L
+
+    /**
      * After a Reset of [paths] (home-relative art and info files): removes each slot folder of theirs (`.media/<slot>/`,
      * `.media/info/`) that is left empty, then each of their `.media` folders left empty (NX Redux's `rmdir` after its
      * deletes). A folder that still holds anything is never removed.

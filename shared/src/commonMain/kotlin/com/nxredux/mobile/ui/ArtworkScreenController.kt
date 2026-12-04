@@ -115,6 +115,7 @@ internal class ArtworkScreenController(
                 selection.value = selection.value.clampedTo(artworkProgressRows(state).size)
             }
             is Screen.ArtworkSettings -> more.refreshSettings()
+            is Screen.ArtworkReset -> more.refreshReset()
             else -> Unit
         }
     }

@@ -3858,7 +3858,7 @@ class AppState(
     /** The key prompt's live text (SteamGridDB). */
     fun artworkDraftKey(text: String) { artworkScreens?.draftKey(text) }
 
-    /** A tap on one of Reset artwork's confirm buttons ([RESET_TURN_OFF_CHOICES]). */
+    /** A tap on one of Reset artwork's confirm buttons ([resetChoices]). */
     fun artworkResetChoose(choice: Int) { artworkScreens?.chooseReset(choice) }
 
     /**
