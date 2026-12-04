@@ -9,12 +9,15 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 
-/** App-private text files at `filesDir/sd/.userdata/android/<name>` (the artwork job and its written-art log). */
+/**
+ * App-private text files at `filesDir/sd/.userdata/android/<name>` (the artwork job and its written-art log); a name
+ * may hold subfolders (`android-info/<package>.json`), never one leaving the folder.
+ */
 class AndroidPrivateFiles internal constructor(private val dir: File) : PrivateFiles {
     constructor(context: Context) : this(File(NxStorage.root(context), ".userdata/android"))
 
     private fun file(name: String): File {
-        require(name.isNotEmpty() && '/' !in name && name != "." && name != "..") { "bad private file name" }
+        require(name.split('/').all { it.isNotEmpty() && it != "." && it != ".." }) { "bad private file name" }
         return File(dir, name)
     }
 

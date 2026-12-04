@@ -99,10 +99,11 @@ data class ArtHave(
  * stored or not, from a screenshot that is not a hero or a 2D box): looked up by label and stored in the
  * [AndroidArtStore]. [datTitle]: an arcade set's raw DAT title (fbneo's table, or flycast's for a DC zip/7z;
  * libretro-thumbnails names arcade art by it), null otherwise. [art]: the index's current art refs (an extra folder's
- * own `.media` refs among them, which the engine keeps when it reports the game's art).
+ * own `.media` refs among them, which the engine keeps when it reports the game's art). [match]: the game's saved
+ * match ([GameInfoStore.match]), set by the engine before it asks the sources.
  */
 data class LibraryGameRef(
     val gamePath: String, val tag: String, val name: String, val fileName: String, val rom: ContentRef,
     val sourceId: String, val relativeDir: String, val folderGame: Boolean, val have: ArtHave,
-    val android: Boolean = false, val datTitle: String? = null, val art: ArtRefs = ArtRefs(),
+    val android: Boolean = false, val datTitle: String? = null, val art: ArtRefs = ArtRefs(), val match: GameMatch = GameMatch(),
 )

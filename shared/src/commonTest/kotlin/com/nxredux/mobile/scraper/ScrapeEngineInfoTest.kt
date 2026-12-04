@@ -73,7 +73,9 @@ class ScrapeEngineInfoTest {
             rig.http.on("https://m/", OK_PNG)
             rig.run(tetris)
             assertTrue(rig.store.isMiss(tetris.gamePath), "$answer")
-            assertNull(rig.store.read(tetris))
+            // Found without info: only the game's id is kept.
+            assertEquals(answer?.let { GameMatch(ssId = "42") }, rig.store.read(tetris)?.match)
+            assertFalse(rig.store.read(tetris)?.hasFacts == true)
         }
         // A 5xx, no connection and an unreadable answer: never a miss.
         for (answer in listOf(HttpResult(500, null), HttpResult(-1, null), Scrape.json(ScraperFixtures.GARBAGE))) {

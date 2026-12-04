@@ -119,6 +119,12 @@ class ScrapeEngine(
          * call or a download the state is always emitted, so the game being fetched is shown while it waits.
          */
         const val EMIT_EVERY_MS = 150L
+        /** The app-private folder of the Android games' info files (their ids), by package: `<package>.json`. */
+        const val ANDROID_INFO_DIR = "android-info"
+        /** A package name, as the Android art store names its files: nothing outside [ANDROID_INFO_DIR] is ever named. */
+        private val PACKAGE = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*")
+        /** The sources whose game ids a run saves ([GameMatch]). */
+        private val MATCH_SOURCES = setOf(SourceId.SS, SourceId.SGDB)
         /** The extensions a typed file is read with, as the scanner does (any case; `.png`, then `.jpg`, then `.jpeg`). */
         private val DISK_EXTS = listOf("png", "jpg", "jpeg")
 
@@ -150,8 +156,12 @@ class ScrapeEngine(
         }
     }
 
+    private val infoPrivate: PrivateFiles? = infoFiles
     private val infoTarget = InfoFiles()
-    /** Game info beside each game's art (`.media/info/<name>.json`), or null without [infoFiles]. */
+    /**
+     * Game info beside each game's art (`.media/info/<name>.json`; an Android game's ids app-private, in
+     * [ANDROID_INFO_DIR]), or null without [infoFiles].
+     */
     val info: GameInfoStore? = infoFiles?.let { GameInfoStore(infoTarget, it, infoWork) }
 
     /** ScreenScraper among [sources] (its account calls and the Android games' lookup), or null. */
@@ -263,11 +273,29 @@ class ScrapeEngine(
         val ss = ss ?: return
         infoTarget.path(ref) ?: return
         when (r) {
-            is InfoResult.Found -> { store.write(ref, StoredGameInfo.of(r.info, r.ssId, ss.now())); store.clearMiss(ref.gamePath) }
+            is InfoResult.Found -> { store.writeFacts(ref, r.info, r.ssId, ss.now()); store.clearMiss(ref.gamePath) }
             InfoResult.Missing -> store.markMiss(ref.gamePath)
             InfoResult.Failed -> Unit
         }
     }
+
+    /** The first game id each of [MATCH_SOURCES] answered with in [hits], into [ids] (one already there stays). */
+    private fun noteIds(hits: List<ArtHit>, ids: MutableMap<String, String>) {
+        for (h in hits) {
+            val id = h.origin.gameId ?: continue
+            if (h.origin.source in MATCH_SOURCES && h.origin.source !in ids) ids[h.origin.source] = id
+        }
+    }
+
+    /** Saves [ids] (by source) as [ref]'s automatic match, never over a picked one; whatever the info setting. */
+    private suspend fun saveIds(ref: LibraryGameRef, ids: Map<String, String>) {
+        val store = info ?: return
+        if (ids.isEmpty()) return
+        withContext(NonCancellable) { store.updateMatch(ref) { m -> ids.entries.fold(m) { acc, (src, id) -> acc.found(src, id) } } }
+    }
+
+    /** [ref] with its saved match, as the sources are given it. */
+    private suspend fun withMatch(ref: LibraryGameRef): LibraryGameRef = info?.match(ref)?.let { ref.copy(match = it) } ?: ref
 
     /** What a Reset delete did: [DELETED], the file was not there ([ABSENT]), or it is still there ([FAILED]). */
     enum class Deleted { DELETED, ABSENT, FAILED }
@@ -306,15 +334,26 @@ class ScrapeEngine(
         private fun target(ref: LibraryGameRef): ArtTarget? =
             if (ref.android) null else ArtPaths.targetOrNull(ref)
 
-        override fun path(ref: LibraryGameRef): String? = target(ref)?.infoPath
+        /** An Android game's file in [infoPrivate], by its package (the app id before `/`). */
+        private fun androidPath(ref: LibraryGameRef): String? =
+            ref.fileName.substringBefore('/').takeIf { PACKAGE.matches(it) }?.let { "$ANDROID_INFO_DIR/$it.json" }
+
+        override fun path(ref: LibraryGameRef): String? = if (ref.android) androidPath(ref) else target(ref)?.infoPath
 
         override suspend fun read(ref: LibraryGameRef): String? = guard {
+            if (ref.android) return@guard androidPath(ref)?.let { p -> infoPrivate?.read(p) }
             val t = target(ref) ?: return@guard null
             val dir = Listings().dir(t.infoSegments) ?: return@guard null
             source.child(dir, t.infoName)?.takeIf { !it.isDirectory }?.let { source.readText(it.ref) }
         }
 
         override suspend fun write(ref: LibraryGameRef, text: String): Boolean = guard {
+            if (ref.android) {
+                val p = androidPath(ref) ?: return@guard false
+                val files = infoPrivate ?: return@guard false
+                files.write(p, text)
+                return@guard true
+            }
             val t = target(ref) ?: return@guard false
             val dir = Listings().ensure(t.infoSegments) ?: return@guard false
             onWritten(listOf(t.infoPath to null))
@@ -483,12 +522,21 @@ class ScrapeEngine(
         found: suspend (gamePath: String, options: List<ArtOption>) -> Unit, flush: suspend () -> Unit,
         onInfo: (InfoResult) -> Unit = {},
     ): Pair<ItemStatus, String?>? {
-        /** A source's answer (ScreenScraper's game info from it to [onInfo]); the job's state is shown first, as the call may take a while. */
+        /** The game ids its hits came from, saved once the sources have answered. */
+        val ids = LinkedHashMap<String, String>()
+        /** [ref] with its saved match, read at the first ask (a game skipped never reads its info file). */
+        var matched: LibraryGameRef? = null
+        /**
+         * A source's answer (ScreenScraper's game info from it to [onInfo]), its game ids noted; the job's state is
+         * shown first, as the call may take a while.
+         */
         suspend fun ask(src: ArtSource, slots: Set<ArtSlot>): List<ArtHit> {
             flush()
-            if (src !is ScreenScraperSource) return src.find(ref, slots)
-            val (hits, info) = src.findWithInfo(ref, slots)
+            val r = matched ?: withMatch(ref).also { matched = it }
+            if (src !is ScreenScraperSource) return src.find(r, slots).also { noteIds(it, ids) }
+            val (hits, info) = src.findWithInfo(r, slots)
             info?.let(onInfo)
+            noteIds(hits, ids)
             return hits
         }
         val target = ArtPaths.targetOrNull(ref)
@@ -709,6 +757,7 @@ class ScrapeEngine(
                 wideDone = complete
             }
         } catch (p: JobPause) { paused = p }
+        saveIds(ref, ids)
         if (options.isNotEmpty() || wide) withContext(NonCancellable) { onOptions(ref.gamePath, options, wide && wideDone) }
         // No source's mix: the app builds one from what the game has after the fetch, once nothing paused (a paused
         // game is fetched again, its mix with it) and no source with mixes stopped (it is asked again later). Never over
@@ -950,12 +999,13 @@ class ScrapeEngine(
         var result: Pair<ItemStatus, String?>? = null
         /** Records [hits] and reports the options so far ([found]) when they added any. */
         suspend fun record(hits: List<ArtHit>) { if (recordOptions(hits, options)) found(ref.gamePath, options.toList()) }
+        val ids = LinkedHashMap<String, String>()
         try {
             flush()
             val hit = try { ss.androidScreenshot(ref.name) } catch (e: SourceStop) { stop(ss, e); return null }
             when (hit) {
-                is AndroidHit.Screenshot -> record(ss.androidHits(hit.medias, hit.gameId))
-                is AndroidHit.NoScreenshot -> record(ss.androidHits(hit.medias, hit.gameId))
+                is AndroidHit.Screenshot -> { hit.gameId?.let { ids[SourceId.SS] = it }; record(ss.androidHits(hit.medias, hit.gameId)) }
+                is AndroidHit.NoScreenshot -> { hit.gameId?.let { ids[SourceId.SS] = it }; record(ss.androidHits(hit.medias, hit.gameId)) }
                 AndroidHit.None -> {}
             }
             if (wide) {
@@ -963,7 +1013,10 @@ class ScrapeEngine(
                 wideDone = when {
                     sg == null -> true
                     sg.id in stopped -> false
-                    else -> try { flush(); record(sg.find(ref, sg.slots)); true } catch (e: SourceStop) { stop(sg, e); false }
+                    else -> try {
+                        flush()
+                        record(sg.find(withMatch(ref), sg.slots).also { noteIds(it, ids) }); true
+                    } catch (e: SourceStop) { stop(sg, e); false }
                 }
             }
             val picked = ArtSlot.SCREENSHOT in picked(ref.gamePath)
@@ -976,6 +1029,7 @@ class ScrapeEngine(
                 else -> ItemStatus.NOT_FOUND to "No artwork"
             }
         } catch (p: JobPause) { paused = p }
+        saveIds(ref, ids)
         if (options.isNotEmpty() || wide) withContext(NonCancellable) { onOptions(ref.gamePath, options, wide && wideDone && paused == null) }
         paused?.let { throw it }
         return result

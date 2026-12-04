@@ -80,8 +80,10 @@ class FakeSource(
     var ends = 0
     var fail: (LibraryGameRef) -> Exception? = { null }
     private val hits = mutableMapOf<String, List<ArtHit>>()
-    fun offer(file: String, slot: ArtSlot, url: String, assetId: String = url, thumb: String? = null) {
-        hits[file] = hits[file].orEmpty() + ArtHit(slot, url, ArtOrigin(id, file, assetId), thumb = thumb)
+    /** Each ref [find] was given, in order. */
+    val refs = mutableListOf<LibraryGameRef>()
+    fun offer(file: String, slot: ArtSlot, url: String, assetId: String = url, thumb: String? = null, gameId: String = file) {
+        hits[file] = hits[file].orEmpty() + ArtHit(slot, url, ArtOrigin(id, gameId, assetId), thumb = thumb)
     }
     override fun knows(ref: LibraryGameRef) = knowsGame(ref)
     /** "start" and "end" per [startJob] and [endJob], in order. */
@@ -92,6 +94,7 @@ class FakeSource(
     override suspend fun endJob() { ends++; events += "end"; onEnd() }
     override suspend fun find(ref: LibraryGameRef, wanted: Set<ArtSlot>): List<ArtHit> {
         asked += ref.fileName to wanted
+        refs += ref
         fail(ref)?.let { throw it }
         return hits[ref.fileName].orEmpty().filter { it.slot in wanted }
     }

@@ -148,16 +148,17 @@ class ArtworkControllerTest {
         advanceUntilIdle()
         assertEquals(JobPhase.DONE, rig.controller.state.value.phase)
         val logged = rig.host.files.getValue(ArtworkController.LOG_FILE).lines().filter { it.isNotBlank() }
-        assertEquals(4, logged.size)
+        assertEquals(6, logged.size)   // two pictures and the info file (its saved match) per game
         assertTrue("Roms/GB/.media/boxart2d/Tetris.png\tscreenscraper\t42\tbox-2D/us" in logged, "$logged")
+        assertTrue("Roms/GB/.media/info/Tetris.json" in logged, "$logged")
 
-        assertEquals(ResetResult(2), rig.controller.resetArt(setOf("MD")))
+        assertEquals(ResetResult(3), rig.controller.resetArt(setOf("MD")))
         assertNull(rig.fs.bytesAt("Home/Roms/MD/.media/boxart2d/Sonic.png"))
         assertNull(rig.fs.bytesAt("Home/Roms/MD/.media/screenshot/Sonic.png"))
         assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart2d/Tetris.png"))
         assertEquals(sonic.gamePath to ArtRefs(), rig.host.applied.last())
 
-        assertEquals(ResetResult(2), rig.controller.resetArt(null))
+        assertEquals(ResetResult(3), rig.controller.resetArt(null))
         assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"))
         assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart2d/Tetris.png"))
         assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/Other.png"))
@@ -203,7 +204,7 @@ class ArtworkControllerTest {
         rig.fs.putMedia("screenshot", "Mine.png", byteArrayOf(1))   // hand-placed
         rig.controller.fetchMissing()
         advanceUntilIdle()
-        assertEquals(ResetResult(4), rig.controller.resetArt(null))
+        assertEquals(ResetResult(6), rig.controller.resetArt(null))   // with each game's info file
         fun names(path: String) = rig.fs.childNames(path)
         assertEquals(listOf("Sonic.md"), names("Home/Roms/MD"))           // MD's .media held only art: gone
         assertEquals(listOf("screenshot"), names(gbMedia.value))          // boxart2d/ emptied and removed; the user's file kept
@@ -289,7 +290,7 @@ class ArtworkControllerTest {
         rig.host.hidden = listOf(mario); rig.host.games = rig.host.games - mario
         rig.host.applied.clear()
 
-        assertEquals(ResetResult(2), rig.controller.resetArt(setOf("GB")))   // Tetris's and hidden Mario's screenshot
+        assertEquals(ResetResult(4), rig.controller.resetArt(setOf("GB")))   // Tetris's and hidden Mario's screenshot and info file
         assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Zelda.png"))
         assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"))
         assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Mario.png"))
@@ -299,7 +300,7 @@ class ArtworkControllerTest {
             rig.host.applied.toSet(),   // the hand-placed box stays in the index; the GBC game is not touched
         )
         assertEquals(
-            setOf("Roms/GB/.media/screenshot/Zelda.png"),
+            setOf("Roms/GB/.media/screenshot/Zelda.png", "Roms/GB/.media/info/Zelda.json"),
             WrittenArtLog.decode(rig.host.files.getValue(ArtworkController.LOG_FILE)).entries,
         )
     }
@@ -388,7 +389,7 @@ class ArtworkControllerTest {
         assertEquals(JobPhase.RUNNING, rig.controller.state.value.phase)
         assertEquals(ResetResult(0, pausedJob = true), rig.controller.resetArt(setOf("gb")))
         assertEquals(JobPhase.PAUSED, rig.controller.state.value.phase)
-        assertEquals(ResetResult(2, pausedJob = false), rig.controller.resetArt(null))   // Sonic's box and screenshot; nothing running
+        assertEquals(ResetResult(3, pausedJob = false), rig.controller.resetArt(null))   // Sonic's box, screenshot and info file; nothing running
     }
 
     @Test fun aFetchBeforeTheRestoreMergesIntoTheSavedPausedJob() = runTest {
@@ -865,7 +866,7 @@ class ArtworkControllerTest {
         rig.controller.fetchMissing()
         advanceUntilIdle()
         assertEquals(sonic.gamePath to ArtRefs(boxart = own, screenshot = "Home/Roms/.sources/x1/Genesis/.media/screenshot/Sonic.png"), rig.host.applied.last())
-        assertEquals(ResetResult(1), rig.controller.resetArt(null))
+        assertEquals(ResetResult(2), rig.controller.resetArt(null))   // the screenshot and the info file
         assertEquals(sonic.gamePath to ArtRefs(boxart = own), rig.host.applied.last())
     }
 

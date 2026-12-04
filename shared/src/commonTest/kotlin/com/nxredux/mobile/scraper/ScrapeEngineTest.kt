@@ -8,6 +8,8 @@ import com.nxredux.mobile.library.ensurePath
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.Scrape.OK_PNG
 import com.nxredux.mobile.scraper.Scrape.found
+import com.nxredux.mobile.storage.MemoryPrivateFiles
+import com.nxredux.mobile.storage.PrivateFiles
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -23,7 +25,7 @@ class ScrapeEngineTest {
         scope: TestScope, val fs: FakeRomsSource = Scrape.homeTree(), val hasher: FakeHasher = FakeHasher(), more: List<ArtSource> = emptyList(),
         logged: MutableSet<String> = mutableSetOf(), picked: Set<ArtSlot> = emptySet(),
         pickedBy: suspend (String) -> Set<ArtSlot> = { picked }, var extras: ArtExtras = ArtExtras(),
-        source: RomsSource = fs,
+        source: RomsSource = fs, infoFiles: PrivateFiles? = null,
     ) {
         val options = mutableListOf<Triple<String, List<ArtOption>, Boolean>>()
         /** Each early report ([ScrapeEngine.run]'s found) with the full-size downloads made by then. */
@@ -36,7 +38,7 @@ class ScrapeEngineTest {
         val engine = ssEngine(
             http, fitter, hasher, source, Scrape.home, { auth }, { scope.testScheduler.currentTime }, { delay(it) },
             onArt = { p, a -> arts += p to a }, onWritten = { written += it }, more = more, logged = FakeLoggedArt(logged),
-            onOptions = { p, o, w -> options += Triple(p, o, w) }, picked = pickedBy, extras = { extras },
+            onOptions = { p, o, w -> options += Triple(p, o, w) }, picked = pickedBy, extras = { extras }, infoFiles = infoFiles,
         )
 
         suspend fun run(games: List<LibraryGameRef>, start: ScrapeState = ScrapeState(items = games.map { Scrape.item(it) }), replace: Boolean = false, wide: Boolean = false) =
@@ -61,6 +63,35 @@ class ScrapeEngineTest {
         assertTrue(rig.http.times[second] >= rig.http.times[first] + ScreenScraperSource.RATE_MS)
         assertEquals(rig.http.times[first], rig.http.times[tImage])     // images follow at once
         assertEquals(rig.http.times[second], rig.http.times[zImage])
+    }
+
+    @Test fun a_run_saves_the_ids_its_hits_came_from() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.GRID, ArtSlot.HERO))
+        sgdb.offer("Tetris.gb", ArtSlot.GRID, "https://g/1.png", gameId = "35622")
+        sgdb.offer("Tetris.gb", ArtSlot.HERO, "https://g/h.png", gameId = "999")
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        rig.http.on("romnom=Tetris.gb", found("ss" to "https://m/t-ss.png"))
+        rig.http.on("https://", OK_PNG)
+        rig.run(listOf(tetris))
+        assertEquals(GameMatch(ssId = "42", sgdbId = "35622"), rig.engine.info!!.match(tetris))
+    }
+
+    @Test fun a_run_passes_the_saved_match_to_sources() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.GRID, ArtSlot.HERO))
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        assertTrue(rig.engine.info!!.updateMatch(tetris) { it.found(SourceId.SGDB, "35622") })
+        rig.run(listOf(tetris))
+        assertEquals("35622", sgdb.refs.single().match.sgdbId)
+    }
+
+    @Test fun a_run_without_game_info_saves_no_ids() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.GRID, ArtSlot.HERO))
+        sgdb.offer("Tetris.gb", ArtSlot.GRID, "https://g/1.png", gameId = "35622")
+        val rig = Rig(this, more = listOf(sgdb))
+        rig.http.on("https://", OK_PNG)
+        rig.run(listOf(tetris))
+        assertTrue(rig.written.none { it.first.contains("/info/") }, "${rig.written}")
+        assertEquals(GameMatch(), sgdb.refs.single().match)
     }
 
     @Test fun records_every_option_slot_hit_it_sees() = runTest {

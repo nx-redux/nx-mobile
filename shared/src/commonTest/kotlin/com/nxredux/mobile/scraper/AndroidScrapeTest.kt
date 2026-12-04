@@ -4,6 +4,7 @@ import com.nxredux.mobile.library.ArtRefs
 import com.nxredux.mobile.scraper.Scrape.OK_PNG
 import com.nxredux.mobile.scraper.Scrape.found
 import com.nxredux.mobile.scraper.Scrape.search
+import com.nxredux.mobile.storage.MemoryPrivateFiles
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -18,7 +19,7 @@ import kotlin.test.assertTrue
 
 /** Tools -> Artwork for the Android games console: lookup by label, then search; only `ss`, written to the art store. */
 class AndroidScrapeTest {
-    private class Rig(scope: TestScope, val store: AndroidArtStore? = FakeArtStore(), sgdbKey: String? = null, var mix: Boolean = false, auth: ScraperAuth = ScraperAuth("DEV", "DEVPW")) {
+    private class Rig(scope: TestScope, val store: AndroidArtStore? = FakeArtStore(), sgdbKey: String? = null, var mix: Boolean = false, auth: ScraperAuth = ScraperAuth("DEV", "DEVPW"), val infoFiles: MemoryPrivateFiles? = null) {
         val http = FakeHttp().apply { clock = { scope.testScheduler.currentTime } }
         val options = mutableListOf<Triple<String, List<ArtOption>, Boolean>>()
         /** Each early report ([ScrapeEngine.run]'s found) with the full-size downloads made by then. */
@@ -36,7 +37,7 @@ class AndroidScrapeTest {
             androidArt = store, onAndroidArt = { refreshed++ },
             more = listOfNotNull(sgdbKey?.let { k -> SteamGridDbSource(http, { k }, { scope.testScheduler.currentTime }) { delay(it) } }),
             onOptions = { p, o, w -> options += Triple(p, o, w) }, picked = { picks[it].orEmpty() },
-            extras = { ArtExtras(mix = mix) }, pixels = pixels,
+            extras = { ArtExtras(mix = mix) }, pixels = pixels, infoFiles = infoFiles,
         )
         val files get() = (store as FakeArtStore).files
         val others get() = (store as FakeArtStore).others
@@ -71,6 +72,16 @@ class AndroidScrapeTest {
         assertEquals(63, ScraperSystems.ANDROID)
         assertNull(Scrape.homeGame("Thing.apk", tag = "ANDROID").systemId())   // a ROM folder tagged ANDROID is not this console
         assertNull(ScraperSystems.baseIdFor("ANDROID"))
+    }
+
+    @Test fun android_game_ids_are_kept_app_private() = runTest {
+        val rig = Rig(this, infoFiles = MemoryPrivateFiles())
+        rig.http.on("jeuInfos", found("ss" to "https://m/pgo-ss.png"))
+        rig.http.on("https://m/", OK_PNG)
+        rig.run(listOf(pgo))
+        assertEquals(GameMatch(ssId = "42"), rig.engine.info!!.match(pgo))
+        assertNotNull(rig.infoFiles!!.files["android-info/com.nianticlabs.pokemongo.json"])
+        assertTrue(rig.written.isEmpty())   // never the home tree
     }
 
     @Test fun nameLookupHitIsUsedAndOnlyItsScreenshotStored() = runTest {

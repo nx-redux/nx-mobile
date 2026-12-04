@@ -11,16 +11,25 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.coroutines.CoroutineContext
 
-/** A game's info file (`.media/info/<name>.json`): ScreenScraper's facts, its game id and when they were fetched (epoch millis). */
+/**
+ * A game's info file (`.media/info/<name>.json`): ScreenScraper's facts and when they were fetched (epoch millis; 0 =
+ * never, a file holding only the game's [match]), and its ScreenScraper and SteamGridDB game ids ([GameMatch]).
+ */
 @Serializable
 data class StoredGameInfo(
-    val synopsis: String?, val genre: String?, val year: String?, val publisher: String?, val lang: String?,
-    val ssId: String?, val fetchedAt: Long,
+    val synopsis: String? = null, val genre: String? = null, val year: String? = null, val publisher: String? = null,
+    val lang: String? = null, val ssId: String? = null, val fetchedAt: Long = 0L,
+    val sgdbId: String? = null, val ssPicked: Boolean = false, val sgdbPicked: Boolean = false,
 ) {
     companion object {
         fun of(info: SsGameInfo, ssId: String?, fetchedAt: Long) =
             StoredGameInfo(info.synopsis, info.genre, info.year, info.publisher, info.lang, ssId, fetchedAt)
     }
+
+    val match: GameMatch get() = GameMatch(ssId, sgdbId, ssPicked, sgdbPicked)
+    val hasFacts: Boolean get() = fetchedAt > 0L
+
+    fun withMatch(m: GameMatch) = copy(ssId = m.ssId, sgdbId = m.sgdbId, ssPicked = m.ssPicked, sgdbPicked = m.sgdbPicked)
 }
 
 /** Where the info files are: [ScrapeEngine]'s art-target resolution, so a game's info sits beside its art. */
@@ -49,6 +58,8 @@ class GameInfoStore(
     }
 
     private val cacheLock = Mutex()
+    /** Held across a read-modify-write, so a match saved and facts fetched at once both stay. */
+    private val updateLock = Mutex()
     // Absent files are cached too: a highlight of a game without info must not query the provider each time.
     private val cache = HashMap<String, StoredGameInfo?>()
 
@@ -70,6 +81,30 @@ class GameInfoStore(
         // A failed write may have left the old file, or none: read it again next time.
         cacheLock.withLock { if (ok) cache[key] = info else cache.remove(key) }
         ok
+    }
+
+    /** [ref]'s saved match; none without an info file. */
+    suspend fun match(ref: LibraryGameRef): GameMatch = read(ref)?.match ?: GameMatch()
+
+    /**
+     * Saves [change] of [ref]'s match, keeping the file's facts (an ids-only file when there is none); nothing is
+     * written when the match stays the same. False when it could not be written.
+     */
+    suspend fun updateMatch(ref: LibraryGameRef, change: (GameMatch) -> GameMatch): Boolean = withContext(work) {
+        updateLock.withLock {
+            val old = read(ref)
+            val m = old?.match ?: GameMatch()
+            val next = change(m)
+            next == m || write(ref, (old ?: StoredGameInfo()).withMatch(next))
+        }
+    }
+
+    /** Saves fetched facts for [ref], keeping its saved match; [ssId] is the match ScreenScraper found ([GameMatch.found]). */
+    suspend fun writeFacts(ref: LibraryGameRef, info: SsGameInfo, ssId: String?, fetchedAt: Long): Boolean = withContext(work) {
+        updateLock.withLock {
+            val m = read(ref)?.match ?: GameMatch()
+            write(ref, StoredGameInfo.of(info, null, fetchedAt).withMatch(ssId?.let { m.found(SourceId.SS, it) } ?: m))
+        }
     }
 
     /** Drops every cached read (after a Reset deleted info files, or a Device Sync may have brought some). */

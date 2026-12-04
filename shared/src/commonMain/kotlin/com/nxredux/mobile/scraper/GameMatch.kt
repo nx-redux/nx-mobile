@@ -1,0 +1,27 @@
+package com.nxredux.mobile.scraper
+
+import kotlinx.serialization.Serializable
+
+/**
+ * The game ids a game was matched to at ScreenScraper and SteamGridDB, kept in its info file. A picked id is the
+ * user's choice: an automatic match ([found]) never replaces it.
+ */
+@Serializable
+data class GameMatch(
+    val ssId: String? = null, val sgdbId: String? = null,
+    val ssPicked: Boolean = false, val sgdbPicked: Boolean = false,
+) {
+    /** [id] found automatically by [source] ([SourceId]); a picked id, or another source's, stays. */
+    fun found(source: String, id: String): GameMatch = when (source) {
+        SourceId.SS -> if (ssPicked) this else copy(ssId = id)
+        SourceId.SGDB -> if (sgdbPicked) this else copy(sgdbId = id)
+        else -> this
+    }
+
+    /** [id] picked by the user for [source] ([SourceId]). */
+    fun picked(source: String, id: String): GameMatch = when (source) {
+        SourceId.SS -> copy(ssId = id, ssPicked = true)
+        SourceId.SGDB -> copy(sgdbId = id, sgdbPicked = true)
+        else -> this
+    }
+}
