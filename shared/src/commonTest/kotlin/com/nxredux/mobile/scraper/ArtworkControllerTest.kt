@@ -1653,4 +1653,44 @@ class ArtworkControllerTest {
         assertContentEquals(byteArrayOf(7), tree.bytesAt(own))
         assertTrue(ArtOptionStore(rig.host).pickedSlots(sonic.gamePath).isEmpty())   // not marked deleted
     }
+
+    @Test fun a_deleted_android_mix_is_not_built_again_nor_queued() = runTest {
+        // As the Android console shows it: Mix on, a screenshot and no mix.
+        val app = Scrape.androidGame("com.a", "A", hasShot = true).copy(have = ArtHave(box = true, screenshot = true, needMix = true, mix = true))
+        val pixels = FakePixels()
+        val rig = Rig(this, listOf(app), pixels = pixels, extras = { ArtExtras(mix = true) })
+        rig.art.files["com.a"] = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 1)
+        rig.art.others["com.a" to ArtSlot.MIX] = FakePixels.MIX_PNG
+        assertTrue(rig.controller.deleteArt(app.gamePath, ArtSlot.MIX))
+        assertNull(rig.art.others["com.a" to ArtSlot.MIX])
+        rig.host.games = listOf(app.copy(have = app.have.copy(mix = false)))
+        assertEquals(1, rig.controller.missingCount(rig.host.games))   // the index still says it lacks its mix
+        rig.controller.fetchMissing()
+        advanceUntilIdle()
+        assertTrue(rig.controller.state.value.items.isEmpty())   // not queued for it
+        rig.http.on("jeuInfos", found("ss" to "https://m/a-ss.png"))
+        rig.http.on("https://m/", OK_PNG)
+        rig.controller.fetchGame(app.gamePath)
+        assertTrue(rig.controller.pickOption(app.gamePath, ArtOption(ArtSlot.SCREENSHOT, "https://m/a-ss2.png", SourceId.SS, assetId = "ss/eu")))
+        assertContentEquals(OK_PNG.body, rig.art.files["com.a"])   // the pick went through
+        assertNull(rig.art.others["com.a" to ArtSlot.MIX])
+        assertTrue(pixels.encoded.isEmpty())
+    }
+
+    @Test fun a_game_pick_never_puts_a_hero_over_a_real_screenshot() = runTest {
+        val sg = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.HERO, ArtSlot.SQUARE)).apply {
+            byMatch = true
+            offer("Tetris.gb", ArtSlot.HERO, "https://g/2-hero", gameId = "2")
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://g/2-sq", gameId = "2")
+        }
+        val creds = FakeCredentials(devId = "").apply { sgdbKey = "KEY" }
+        val real = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 42)
+        val rig = Rig(this, listOf(tetris.copy(have = ArtHave(screenshot = true), art = ArtRefs(screenshot = shotPath))), creds, more = listOf(sg))
+        rig.fs.putMedia("screenshot", "Tetris.png", real)
+        rig.http.on("https://g/", OK_PNG)
+        assertTrue(rig.controller.pickGame(tetris.gamePath, GameChoice(SourceId.SGDB, "2", "Tetris", null)))
+        assertContentEquals(real, rig.fs.bytesAt(shotPath))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.png"))
+        assertEquals(0, rig.http.count("2-hero"))
+    }
 }

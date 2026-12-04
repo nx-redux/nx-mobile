@@ -964,7 +964,7 @@ class ScrapeEngine(
      * A ROM's art as the host saw it ([ArtHave.complete], the mix needed when Mix is on and a mix can be made); an
      * Android game's as the store has it ([androidHave]: a screenshot, and its mix when one is needed and can be made).
      */
-    private fun hasArt(ref: LibraryGameRef): Boolean =
+    private suspend fun hasArt(ref: LibraryGameRef): Boolean =
         if (ref.android) androidHave(ref)?.complete == true
         else ref.have.copy(needMix = mixMade()).complete
 
@@ -973,21 +973,22 @@ class ScrapeEngine(
 
     /**
      * [ref]'s (an Android game's) pictures as [androidArt] has them: a box always (it never wants one, and no 3D box:
-     * so its mix input is a screenshot that is not a hero, or a 2D box), the mix needed when [mixMade]; null without a store
-     * or when it cannot be read.
+     * so its mix input is a screenshot that is not a hero, or a 2D box), the mix needed when [mixMade] and the user has
+     * not deleted it (a pick of the mix slot); null without a store or when it cannot be read.
      */
-    private fun androidHave(ref: LibraryGameRef): ArtHave? = androidArt?.let { store ->
+    private suspend fun androidHave(ref: LibraryGameRef): ArtHave? = androidArt?.let { store ->
+        val needMix = mixMade() && ArtSlot.MIX !in picked(ref.gamePath)
         guard {
             ArtHave(
                 box = true, boxart = false, screenshot = store.art(ref.fileName, ArtSlot.SCREENSHOT) != null,
                 box2d = store.art(ref.fileName, ArtSlot.BOX_2D) != null, wheel = store.art(ref.fileName, ArtSlot.WHEEL) != null,
-                mix = store.art(ref.fileName, ArtSlot.MIX) != null, needMix = mixMade(), heroShot = store.heroShot(ref.fileName),
+                mix = store.art(ref.fileName, ArtSlot.MIX) != null, needMix = needMix, heroShot = store.heroShot(ref.fileName),
             )
         }
     }
 
     /** An Android game with a stored screenshot whose mix is all it lacks: Mix is on, no mix stored, an input there. */
-    private fun androidMixOnly(ref: LibraryGameRef): Boolean = androidHave(ref)?.let { it.screenshot && !it.complete } == true
+    private suspend fun androidMixOnly(ref: LibraryGameRef): Boolean = androidHave(ref)?.let { it.screenshot && !it.complete } == true
 
     /**
      * Builds [ref]'s (an Android game's) mix when one is needed and missing and it has an input ([androidHave]), under
@@ -1032,7 +1033,7 @@ class ScrapeEngine(
      * A ROM with a box and a screenshot whose mix is all it lacks ([hasArt] false), and none of [known] has mixes (no
      * ScreenScraper): its mix is built from its files without asking any source.
      */
-    private fun mixOnlyLocal(ref: LibraryGameRef, known: List<ArtSource>): Boolean =
+    private suspend fun mixOnlyLocal(ref: LibraryGameRef, known: List<ArtSource>): Boolean =
         !ref.android && ref.have.box && ref.have.screenshot && !hasArt(ref) && known.none { ArtSlot.MIX in it.slots }
 
     /**

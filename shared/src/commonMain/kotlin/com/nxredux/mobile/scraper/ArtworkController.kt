@@ -157,7 +157,8 @@ class ArtworkController(
     private fun enqueue(replaceExisting: Boolean, retry: Boolean, pick: (LibraryGameRef) -> Boolean): Job? {
         if (!available) return null
         return scope.launch(work) {
-            val picked = host.libraryGames().filter { fetchable(it) && pick(it) }
+            val picks = tryOrAny({ emptyMap() }) { store.picks() }
+            val picked = host.libraryGames().filter { fetchable(it) && pick(it.withPicks(picks[it.gamePath])) }
                 .distinctBy { it.gamePath }.map { ScrapeItem(it.gamePath, it.tag, it.name) }
             haltLock.withLock { lock.withLock {
                 if (job == null && _state.value.phase == JobPhase.IDLE) {
@@ -179,6 +180,18 @@ class ArtworkController(
                 }
             } }
         }
+    }
+
+    /**
+     * This game with each slot the user picked or deleted counted as had: no fetch fills such a slot, so it never makes
+     * the game lack art (a deleted screenshot, box or mix would queue it in every Fetch missing).
+     */
+    private fun LibraryGameRef.withPicks(p: Set<ArtSlot>?): LibraryGameRef {
+        if (p.isNullOrEmpty()) return this
+        return copy(have = have.copy(
+            box = have.box || ArtSlot.BOX_3D in p || ArtSlot.BOX_2D in p, screenshot = have.screenshot || ArtSlot.SCREENSHOT in p,
+            needMix = have.needMix && ArtSlot.MIX !in p,
+        ))
     }
 
     private suspend fun startLocked(s: ScrapeState) {
@@ -672,11 +685,13 @@ class ArtworkController(
             val saved = store.get(gamePath)
             val options = found.ifEmpty { saved?.options.orEmpty() }
             val current = currentKeys(now, saved)
+            // As in a fetch, a SteamGridDB hero never replaces a real screenshot.
+            val realShot = now.art.screenshot != null && !now.art.heroShot
             // An extra folder's own file stays in use over the mirror's, so writing there would change nothing shown.
             val kept = store.pickedSlots(gamePath) + extraOwn(now, kinds)
             for (kind in kinds) {
                 if (kind in kept) continue
-                for (o in options.filter { it.slot.fileSlot == kind }) {
+                for (o in options.filter { it.slot.fileSlot == kind && !(realShot && it.slot == ArtSlot.HERO) }) {
                     if (o.key == current[kind]) break
                     val bytes = fullImage(gamePath, o) ?: continue
                     if (withContext(NonCancellable) { writeOption(game(gamePath) ?: now, bytes, o) }) break
