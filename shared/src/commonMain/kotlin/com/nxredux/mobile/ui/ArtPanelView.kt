@@ -89,13 +89,18 @@ private val ART_PANEL_EDGE = 10.dp
 /** The panel's inset from its sides: the tabs, the game's name, the art and the hints line up on it. */
 private val ART_PANEL_GUTTER = 24.dp
 private val ART_TILE_GAP = 10.dp
-/** The grid's common columns: a 4-column tab's tile spans 5, a 5-column one's 4. */
-private const val ART_GRID_COLUMNS = 20
-/** The art in use: its share of the room's height, kept between these, and at most this share of its width. */
-private const val IN_USE_HEIGHT_SHARE = 0.34f
-private val IN_USE_MIN_HEIGHT = 90.dp
-private val IN_USE_MAX_HEIGHT = 200.dp
+/** A row of choices (with its labels): at most this share of the room's height. */
+private const val TILE_ROW_SHARE = 0.34f
+/** The art in use: at most this share of the room's height, and of the rows' width. */
+private const val IN_USE_HEIGHT_SHARE = 0.5f
 private const val IN_USE_MAX_WIDTH_SHARE = 0.55f
+/** The art in use's least height when the room is short. */
+private val IN_USE_FLOOR = 48.dp
+/** The room under the art in use, and above and under the grid. */
+private val IN_USE_BOTTOM = 6.dp
+private val GRID_PAD = 8.dp
+/** A tile label's line as a share of its text size. */
+private const val TILE_LABEL_LINE = 1.4f
 /** The gap between the L1 and R1 glyphs. */
 private val SHOULDER_GAP = 6.dp
 /** The gap between the game list's source words. */
@@ -213,11 +218,18 @@ private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp,
     val focusItem = first + p.focus
     val topItem = if (p.focus < columns) 0 else focusItem   // a first-row tile brings the art in use (and message) too
     val fadePx = with(LocalDensity.current) { NX_SCROLL_FADE.roundToPx() }
-    LaunchedEffect(p.tab) { grid.scrollToItem(0) }
-    // A d-pad move past the viewport scrolls just far enough to show the focused item whole, clear of the fade, with the
-    // row past it in view ([nxKeepRoom]; a neighbour not laid out yet taken as the focused row).
+    var shownTab by remember { mutableStateOf(p.tab) }
+    // One effect, so a new tab's jump to the top and the keep-in-view after it never race. A first-row tile keeps the
+    // art in use in view (its block is sized to leave that row clear of the fade). Past it, a d-pad move scrolls just
+    // far enough to show the focused item whole, clear of the fade, with the row past it in view ([nxKeepRoom]; a
+    // neighbour not laid out yet taken as the focused row).
     LaunchedEffect(focusItem, p.tab, tab.tiles.size) {
+        if (shownTab != p.tab) { shownTab = p.tab; grid.scrollToItem(0) }
         if (!ready || tab.tiles.isEmpty()) return@LaunchedEffect
+        if (p.focus < columns) {
+            if (grid.firstVisibleItemIndex != 0 || grid.firstVisibleItemScrollOffset != 0) grid.animateScrollToItem(0)
+            return@LaunchedEffect
+        }
         val info = grid.layoutInfo
         val item = info.visibleItemsInfo.firstOrNull { it.index == focusItem }
         val head = info.visibleItemsInfo.firstOrNull { it.index == topItem }
@@ -237,12 +249,22 @@ private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp,
             }
         }
     }
-    // A wide kind's box is narrowed to its share of the width, its height following.
-    val boxHeight = (height * IN_USE_HEIGHT_SHARE).coerceIn(IN_USE_MIN_HEIGHT, IN_USE_MAX_HEIGHT)
-    val boxWidth = minOf(boxHeight * tab.aspect, (width - ART_PANEL_GUTTER * 2) * IN_USE_MAX_WIDTH_SHARE)
+    // The choices are at most a share of the room tall, so the art in use stays the large one: on a wide screen the
+    // rows stop short of the right edge. The art in use then takes what is left above the first row, which stays
+    // clear of the bottom fade with its labels.
+    val inner = width - ART_PANEL_GUTTER * 2
+    val label = with(LocalDensity.current) { nxModalSmall().toDp() } * TILE_LABEL_LINE + 4.dp
+    val fullTile = (inner - ART_TILE_GAP * (columns - 1)) / columns
+    val tileWidth = minOf(fullTile, ((height * TILE_ROW_SHARE) - label).coerceAtLeast(0.dp) * tab.aspect)
+    val gridWidth = tileWidth * columns + ART_TILE_GAP * (columns - 1)
+    val tileRow = tileWidth / tab.aspect + label
+    val messageRow = if (message != null) with(LocalDensity.current) { nxModalSmall().toDp() } * TILE_LABEL_LINE + ART_TILE_GAP else 0.dp
+    val room = height - GRID_PAD * 2 - IN_USE_BOTTOM - ART_TILE_GAP - messageRow - tileRow - NX_SCROLL_FADE
+    val boxHeight = minOf(height * IN_USE_HEIGHT_SHARE, room).coerceAtLeast(IN_USE_FLOOR)
+    val boxWidth = minOf(boxHeight * tab.aspect, gridWidth * IN_USE_MAX_WIDTH_SHARE)
     LazyVerticalGrid(
-        GridCells.Fixed(ART_GRID_COLUMNS), Modifier.fillMaxSize().nxScrollFade(grid, strong = true), state = grid,
-        contentPadding = PaddingValues(horizontal = ART_PANEL_GUTTER, vertical = 8.dp),
+        GridCells.Fixed(columns), Modifier.fillMaxSize().nxScrollFade(grid, strong = true), state = grid,
+        contentPadding = PaddingValues(start = ART_PANEL_GUTTER, end = ART_PANEL_GUTTER + (inner - gridWidth), top = GRID_PAD, bottom = GRID_PAD),
         horizontalArrangement = Arrangement.spacedBy(ART_TILE_GAP), verticalArrangement = Arrangement.spacedBy(ART_TILE_GAP),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "in-use-${tab.slot}") {
@@ -264,8 +286,7 @@ private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp,
                 Text(line, color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp))
             }
         } else {
-            val span = ART_GRID_COLUMNS / columns
-            itemsIndexed(tab.tiles, key = { _, t -> t.option.key }, span = { _, _ -> GridItemSpan(span) }) { i, t ->
+            itemsIndexed(tab.tiles, key = { _, t -> t.option.key }) { i, t ->
                 ArtTileView(t, tab.aspect, lit = i == p.focus, current = p.isCurrent(t)) { onTap(i) }
             }
         }
@@ -282,7 +303,7 @@ private fun InUseHeader(p: ArtPanel, tab: ArtTab, boxWidth: Dp, boxHeight: Dp) {
     val font = LocalNxFont.current
     val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
     val inUse = tab.inUse
-    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth().padding(bottom = IN_USE_BOTTOM), verticalAlignment = Alignment.Bottom) {
         Box(
             Modifier.size(boxWidth, boxHeight).clip(shape).background(colors.pictureGround)
                 .then(if (inUse == null) Modifier.border(1.dp, colors.inkEdge, shape) else Modifier),
@@ -345,7 +366,7 @@ private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolea
                 t.failed -> Text("Couldn't load", Modifier.alpha(0.6f), color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center)   // role: a preview that would not load, dimmed
                 else -> Box(Modifier.size(22.dp).clip(CircleShape).background(colors.inkEdge))   // loading
             }
-            if (current) InUseBadge(Modifier.align(Alignment.TopStart).padding(5.dp))
+            if (current) InUseBadge(Modifier.align(Alignment.TopStart).padding(4.dp))
         }
         Text(
             t.label, Modifier.fillMaxWidth().padding(top = 4.dp), color = if (lit) colors.listText else colors.hint, fontFamily = font,
@@ -359,8 +380,8 @@ private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolea
 private fun InUseBadge(modifier: Modifier) {
     val colors = LocalNxColors.current
     Text(
-        "In use", modifier.background(colors.accent, RoundedCornerShape(3.dp)).padding(horizontal = 4.dp, vertical = 1.dp),
-        color = colors.onAccent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = 9.sp * nxTextScale(), maxLines = 1,
+        "In use", modifier.background(colors.accent, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp, vertical = 1.dp),
+        color = colors.onAccent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = 8.sp * nxTextScale(), maxLines = 1, softWrap = false,
     )
 }
 
@@ -373,13 +394,30 @@ private fun ArtPanelMessage(text: String) {
 /**
  * "Which game is this?" over the panel: the game, its sources (L1 / R1, or a tap on one), then the source's games
  * (name, year, MATCHED on the one the game is matched to now) and "Search another name…" last. A tap on a row picks it
- * ([onTap] with its index, the search row's being the choices' count); B or the scrim goes back.
+ * ([onTap] with its index, the search row's being the choices' count); B or the scrim goes back. Its hints under the
+ * card: A This one, Y Search, B Back, and Scroll while the list runs past its room.
  */
 @Composable
 private fun GamePickSheet(p: ArtPanel, g: GamePick, onTap: (Int) -> Unit, onHint: (NxButton) -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    NxModal(caption = "Which game is this?", kind = ModalKind.MENU, onButton = onHint) {
+    val rows = g.choices.map { c -> NxRow(c.name, secondary = c.year, tag = "MATCHED".takeIf { c.id == g.current }, tagAfter = true) } + NxRow("Search another name…")
+    val rowHeight = PICK_ROW * nxTextScale()
+    val content = rowHeight * rows.size
+    val hints = buildList {
+        if (content > PICK_LIST_MAX) add(Hint(NxButton.DOWN, "Scroll"))
+        if (!g.loading) add(Hint(NxButton.A, "This one"))
+        add(Hint(NxButton.Y, "Search"))
+        add(Hint(NxButton.B, "Back"))
+    }
+    NxModal(
+        caption = "Which game is this?", kind = ModalKind.MENU, onButton = onHint,
+        below = {
+            CompositionLocalProvider(LocalNxHintBarStart provides 8.dp, LocalNxHintBarEnd provides 8.dp) {
+                NxHintBar(hints, onHint = onHint, scrim = Color.Transparent)
+            }
+        },
+    ) {
         Text(gameLine(p), color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
         SourceRow(g, onHint)
@@ -391,9 +429,6 @@ private fun GamePickSheet(p: ArtPanel, g: GamePick, onTap: (Int) -> Unit, onHint
         }
         status?.let { Text(it, Modifier.padding(vertical = 6.dp), color = colors.hint, fontFamily = font, fontSize = nxModalSmall()) }
         Spacer(Modifier.height(6.dp))
-        val rows = g.choices.map { c -> NxRow(c.name, secondary = c.year, tag = "MATCHED".takeIf { c.id == g.current }, tagAfter = true) } + NxRow("Search another name…")
-        val rowHeight = PICK_ROW * nxTextScale()
-        val content = rowHeight * rows.size
         NxList(
             rows, g.focus.coerceIn(0, rows.size - 1), onSelect = onTap, onOpen = onTap, listState = rememberLazyListState(),
             modifier = Modifier.fillMaxWidth().height(minOf(content, PICK_LIST_MAX)),
