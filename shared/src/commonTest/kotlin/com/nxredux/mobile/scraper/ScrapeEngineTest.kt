@@ -262,7 +262,7 @@ class ScrapeEngineTest {
         rig.http.on("https://", OK_PNG)
         rig.run(listOf(lacksSgdbOnly(tetris)), replace = true)
         assertTrue(sgdb.asked.all { ArtSlot.LANDSCAPE in it.second }, sgdb.asked.toString())
-        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT), rig.engine.info!!.sgdbNone(tetris))
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT), rig.engine.info.sgdbNone(tetris))
     }
 
     @Test fun an_android_game_is_never_asked_for_steamgriddb_kinds() = runTest {
