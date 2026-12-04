@@ -140,7 +140,7 @@ class FakeHasher(var result: Pair<Long, Long>? = 0x1234L to 100L, var inZip: Pai
 
 /**
  * The Android games' pictures in memory: [files] the screenshots (by app id), [slots] every slot's picture, [heroes] the
- * app ids whose screenshot is a hero. A stored one's ref is `file:///art/<package>.png` (`.box2d.png`, `.wheel.png`).
+ * app ids whose screenshot is a hero. A stored one's ref is `file:///art/<package>.png` (`.box2d.png`, else `.<slot folder>.png`).
  * [fail]: writes fail.
  */
 class FakeArtStore(var fail: Boolean = false) : AndroidArtStore {
@@ -150,7 +150,7 @@ class FakeArtStore(var fail: Boolean = false) : AndroidArtStore {
     private fun has(appId: String, slot: ArtSlot) = if (slot == ArtSlot.SCREENSHOT) appId in files else (appId to slot) in others
     override fun art(appId: String, slot: ArtSlot): ContentRef? {
         if (!has(appId, slot)) return null
-        val suffix = when (slot) { ArtSlot.BOX_2D -> ".box2d"; ArtSlot.WHEEL -> ".wheel"; ArtSlot.MIX -> ".mix"; else -> "" }
+        val suffix = when (slot) { ArtSlot.SCREENSHOT -> ""; ArtSlot.BOX_2D -> ".box2d"; else -> ".${slot.folder}" }
         return ContentRef("file:///art/${appId.substringBefore('/')}$suffix.png")
     }
     override fun heroShot(appId: String): Boolean = appId in heroes
@@ -158,7 +158,7 @@ class FakeArtStore(var fail: Boolean = false) : AndroidArtStore {
         if (fail) return null
         when (slot) {
             ArtSlot.SCREENSHOT -> { files[appId] = bytes; if (hero) heroes += appId else heroes -= appId }
-            ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX -> others[appId to slot] = bytes
+            in AndroidArtStore.STORED -> others[appId to slot] = bytes
             else -> return null
         }
         return art(appId, slot)

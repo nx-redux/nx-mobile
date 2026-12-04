@@ -96,6 +96,22 @@ class AndroidArtFilesTest {
         assertEquals(listOf("com.a.mix.png"), dir.list()!!.toList())
     }
 
+    @Test fun steamGridDbKindsHaveFilesOfTheirOwn() = runBlocking {
+        store.write("com.a/.Main", ArtSlot.SCREENSHOT, byteArrayOf(1), hero = true)
+        for ((slot, b) in listOf(ArtSlot.SQUARE to 2, ArtSlot.LANDSCAPE to 3, ArtSlot.PORTRAIT to 4)) {
+            assertNotNull(store.write("com.a/.Main", slot, byteArrayOf(b.toByte())))
+            assertArrayEquals(byteArrayOf(b.toByte()), store.read("com.a/.Main", slot))
+            assertEquals(1L, store.size("com.a/.Main", slot))
+        }
+        assertArrayEquals(byteArrayOf(3), File(dir, "com.a.landscape.png").readBytes())
+        assertTrue(File(dir, "com.a.square.png").isFile && File(dir, "com.a.portrait.png").isFile)
+        assertTrue(store.heroShot("com.a/.Main"))                                   // the stored hero screenshot stays
+        assertTrue(store.delete("com.a/.Main", ArtSlot.LANDSCAPE))
+        assertNull(store.art("com.a/.Main", ArtSlot.LANDSCAPE))
+        assertTrue(store.heroShot("com.a/.Main"))
+        assertEquals(3, store.deleteAll())                                           // screenshot, square, portrait
+    }
+
     @Test fun mixIsStoredBesideTheOthers() = runBlocking {
         assertNull(store.read("com.a/.Main", ArtSlot.MIX))                                      // none yet
         store.write("com.a/.Main", ArtSlot.SCREENSHOT, byteArrayOf(1))

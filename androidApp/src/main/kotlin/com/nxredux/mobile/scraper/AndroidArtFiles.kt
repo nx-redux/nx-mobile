@@ -11,7 +11,8 @@ import java.io.File
 /**
  * The Android games console's pictures at `filesDir/android-art/`, by package (the app id before `/`): the screenshot
  * `<package>.png`, the 2D box `<package>.box2d.png`, the wheel `<package>.wheel.png`, the app-built mix
- * `<package>.mix.png`, and an empty `<package>.hero` while the screenshot is a SteamGridDB hero. App-private: never
+ * `<package>.mix.png`, SteamGridDB's square, landscape and portrait art `<package>.square.png`, `.landscape.png` and
+ * `.portrait.png`, and an empty `<package>.hero` while the screenshot is a SteamGridDB hero. App-private: never
  * the home tree, which holds only ROM data. A stored one's ref is a `file://` uri (Coil's model) with the file's
  * version, `?v=<lastModified>`: a replaced picture gets a new ref, so Coil's memory cache (keyed by the uri) loads it
  * afresh and the console, compared by refs, is rebuilt. Coil opens the uri's path, without the query.
@@ -29,6 +30,9 @@ class AndroidArtFiles(private val dir: File) : AndroidArtStore {
             ArtSlot.BOX_2D -> ".box2d.png"
             ArtSlot.WHEEL -> ".wheel.png"
             ArtSlot.MIX -> ".mix.png"
+            ArtSlot.SQUARE -> ".square.png"
+            ArtSlot.LANDSCAPE -> ".landscape.png"
+            ArtSlot.PORTRAIT -> ".portrait.png"
             else -> null
         }
     }
@@ -80,7 +84,7 @@ class AndroidArtFiles(private val dir: File) : AndroidArtStore {
 
     /**
      * Deletes every file in [dir] (hero marks, and a temp file left by an interrupted write, too); counts only the
-     * pictures deleted (`.png`: screenshots, 2D boxes, wheels and mixes).
+     * pictures deleted (`.png`: every slot's picture).
      */
     override suspend fun deleteAll(): Int = withContext(Dispatchers.IO) {
         val files = dir.listFiles().orEmpty().filter { it.isFile }
