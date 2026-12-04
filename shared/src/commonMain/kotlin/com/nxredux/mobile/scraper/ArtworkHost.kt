@@ -108,12 +108,20 @@ interface ArtOptionsPort {
     val sgdbOn: Boolean
     /** Without a saved SteamGridDB id, matches the game by its name (the strict tier) and saves the id found, not as picked. */
     suspend fun quietMatch(gamePath: String): QuietMatch
-    /** The games [source] ([SourceId]) finds for [name] (null: the game's own name), and the game's saved id there. */
+    /**
+     * The sources "Which game is this?" lists for the game, in tab order: SteamGridDB while it is on, then ScreenScraper
+     * for a ROM game (never an Android app).
+     */
+    suspend fun gameSources(gamePath: String): List<String>
+    /**
+     * The games [source] ([SourceId]) finds for [name] (null: the game's own name), and the game's saved id there; none
+     * for a source not in [gameSources].
+     */
     suspend fun gameChoices(gamePath: String, source: String, name: String? = null): GameChoicesResult
     /**
      * Saves [choice] as the game's picked match at its source, searches its options again, and puts each art kind on
-     * ([kindsOn]) that the user has not picked or deleted to the new game's top choice; false when the match could not
-     * be saved.
+     * ([kindsOn]) that the user has not picked or deleted to the new game's top choice; false for a source not in
+     * [gameSources] or when the match could not be saved.
      */
     suspend fun pickGame(gamePath: String, choice: GameChoice): Boolean
     /**
@@ -123,7 +131,8 @@ interface ArtOptionsPort {
     suspend fun deleteArt(gamePath: String, slot: ArtSlot): Boolean
     /**
      * The art kinds Change art shows for the game, in tab order: screenshot, 3D box, then the 2D box, wheel and mix as
-     * Artwork settings have them on, then the square while SteamGridDB is on (never for an Android app).
+     * Artwork settings have them on, then the square while SteamGridDB is on. An Android app: only what its art store
+     * holds (screenshot, 2D box, then the wheel and mix as set).
      */
     suspend fun kindsOn(gamePath: String): List<ArtSlot>
 }

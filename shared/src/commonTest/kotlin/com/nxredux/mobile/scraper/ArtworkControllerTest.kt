@@ -1495,12 +1495,39 @@ class ArtworkControllerTest {
         rig.creds.sgdbKey = "KEY"
         assertTrue(rig.controller.sgdbOn)
         assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SQUARE), rig.controller.kindsOn(tetris.gamePath))
-        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D), rig.controller.kindsOn(app.gamePath))
-        val (all, _) = sgRig(listOf(tetris), extras = ArtExtras(box2d = true, wheel = true, mix = true))
+        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D), rig.controller.kindsOn(app.gamePath))   // no 3D box, no square
+        val (all, _) = sgRig(listOf(tetris, app), extras = ArtExtras(box2d = true, wheel = true, mix = true))
         assertEquals(
             listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE),
             all.controller.kindsOn(tetris.gamePath),
         )
+        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX), all.controller.kindsOn(app.gamePath))
+        val (none, _) = sgRig(listOf(app), key = null)
+        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D), none.controller.kindsOn(app.gamePath))   // its box always
+    }
+
+    @Test fun game_sources_leave_screenscraper_out_for_android_apps() = runTest {
+        val app = Scrape.androidGame("com.a", "A")
+        val (rig, _) = sgRig(listOf(tetris, app))
+        assertEquals(listOf(SourceId.SGDB, SourceId.SS), rig.controller.gameSources(tetris.gamePath))
+        assertEquals(listOf(SourceId.SGDB), rig.controller.gameSources(app.gamePath))
+        rig.creds.sgdbKey = null
+        assertEquals(listOf(SourceId.SS), rig.controller.gameSources(tetris.gamePath))
+        assertEquals(emptyList(), rig.controller.gameSources(app.gamePath))
+    }
+
+    @Test fun a_source_the_game_has_no_list_for_gives_no_choices_and_no_pick() = runTest {
+        val app = Scrape.androidGame("com.a", "A")
+        val rig = Rig(this, listOf(app))
+        rig.http.on("jeuRecherche", Scrape.search(listOf("A") to emptyList()))
+        assertEquals(GameChoicesResult(emptyList(), null), rig.controller.gameChoices(app.gamePath, SourceId.SS))
+        assertFalse(rig.controller.pickGame(app.gamePath, GameChoice(SourceId.SS, "3", "A", null)))
+        assertTrue(rig.http.calls.isEmpty())
+        assertNull(assertNotNull(rig.controller.info).match(app).ssId)
+        val (sg, sgHttp) = sgRig(listOf(tetris), key = null)   // SteamGridDB off
+        assertEquals(GameChoicesResult(emptyList(), null), sg.controller.gameChoices(tetris.gamePath, SourceId.SGDB))
+        assertFalse(sg.controller.pickGame(tetris.gamePath, GameChoice(SourceId.SGDB, "5247", "Tetris", null)))
+        assertTrue(sgHttp.calls.isEmpty())
     }
 
     @Test fun quiet_match_saves_an_unpicked_id() = runTest {

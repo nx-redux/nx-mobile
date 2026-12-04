@@ -86,6 +86,7 @@ class ArtPanelTest {
         }
         override val sgdbOn = false
         override suspend fun quietMatch(gamePath: String) = QuietMatch.NOT_NEEDED
+        override suspend fun gameSources(gamePath: String) = emptyList<String>()
         override suspend fun gameChoices(gamePath: String, source: String, name: String?) = GameChoicesResult(emptyList(), null)
         override suspend fun pickGame(gamePath: String, choice: GameChoice) = false
         override suspend fun deleteArt(gamePath: String, slot: ArtSlot) = false

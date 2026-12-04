@@ -605,11 +605,20 @@ class ArtworkController(
 
     override suspend fun kindsOn(gamePath: String): List<ArtSlot> = withContext(work) {
         val ex = engine.extras()
-        val android = game(gamePath)?.android == true
+        // An Android app's art store has no 3D box or square; its 2D box is its box, so always shown.
+        if (game(gamePath)?.android == true) {
+            return@withContext listOfNotNull(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.WHEEL.takeIf { ex.wheel }, ArtSlot.MIX.takeIf { ex.mix })
+        }
         listOfNotNull(
             ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D.takeIf { ex.box2d }, ArtSlot.WHEEL.takeIf { ex.wheel },
-            ArtSlot.MIX.takeIf { ex.mix }, ArtSlot.SQUARE.takeIf { sgdbOn && !android },
+            ArtSlot.MIX.takeIf { ex.mix }, ArtSlot.SQUARE.takeIf { sgdbOn },
         )
+    }
+
+    // ScreenScraper's Android lookup goes by the app's label, never a saved id: a game picked there would not apply.
+    override suspend fun gameSources(gamePath: String): List<String> = withContext(work) {
+        val android = game(gamePath)?.android == true
+        listOfNotNull(SourceId.SGDB.takeIf { sgdbOn }, SourceId.SS.takeIf { !android })
     }
 
     /**
@@ -629,7 +638,7 @@ class ArtworkController(
     }
 
     override suspend fun gameChoices(gamePath: String, source: String, name: String?): GameChoicesResult = withContext(work) {
-        val ref = game(gamePath) ?: return@withContext GameChoicesResult(emptyList(), null)
+        val ref = game(gamePath)?.takeIf { source in gameSources(gamePath) } ?: return@withContext GameChoicesResult(emptyList(), null)
         val m = info?.match(ref) ?: GameMatch()
         val current = when (source) { SourceId.SS -> m.ssId; SourceId.SGDB -> m.sgdbId; else -> null }
         val asked = name ?: ref.name
@@ -651,7 +660,7 @@ class ArtworkController(
      */
     override suspend fun pickGame(gamePath: String, choice: GameChoice): Boolean = withContext(work) {
         val infos = info ?: return@withContext false
-        val ref = game(gamePath) ?: return@withContext false
+        val ref = game(gamePath)?.takeIf { choice.source in gameSources(gamePath) } ?: return@withContext false
         if (!withContext(NonCancellable) { infos.updateMatch(ref) { it.picked(choice.source, choice.id) } }) return@withContext false
         if (choice.source == SourceId.SS) infos.clearMiss(gamePath)
         var found: List<ArtOption> = emptyList()
