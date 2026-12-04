@@ -87,7 +87,7 @@ import kotlin.math.abs
 /** The room above the panel's tab row and under its hints. */
 private val ART_PANEL_EDGE = 10.dp
 /** The panel's inset from its sides: the tabs, the game's name, the art and the hints line up on it. */
-private val ART_PANEL_GUTTER = 16.dp
+private val ART_PANEL_GUTTER = 24.dp
 private val ART_TILE_GAP = 10.dp
 /** The grid's common columns: a 4-column tab's tile spans 5, a 5-column one's 4. */
 private const val ART_GRID_COLUMNS = 20
@@ -105,11 +105,11 @@ private val PICK_ROW = 40.dp
 private val PICK_LIST_MAX = 280.dp
 
 /**
- * The art panel ([ArtPanel]) sliding in from the right over a game list: its tabs across the top (L1 / R1, or a tap on
+ * The art panel ([ArtPanel]) sliding in from the right over the whole game list: its tabs across the top (L1 / R1, or a tap on
  * a word), the game and its console, then the shown tab's art in use large with "In use" and its source beside it, and
  * its choices in rows below (previews shaped to the art, "In use" on the one in use, the source under each), fading
  * where more scrolls in; the hints along the bottom. "Which game is this?" ([GamePick]) and the Delete confirm show
- * over it. A tap on the scrim closes it ([onDismiss]); a tap on a tile or a game list row picks it ([onTap]); a tap on
+ * over it. B or the system back closes it ([onDismiss] stays for the panel frame's scrim); a tap on a tile or a game list row picks it ([onTap]); a tap on
  * a tab shows it ([onTab]); a tap on a hint sends its button ([onHint]).
  */
 @Composable
@@ -119,7 +119,7 @@ fun ArtPanelOverlay(
     // The last panel shown, so it slides out with its content after it closed.
     var last by remember { mutableStateOf(panel) }
     if (panel != null) last = panel
-    SlidePanel(panel != null, onDismiss) {
+    SlidePanel(panel != null, onDismiss, fullWidth = true) {
         last?.let { ArtPanelBody(it, onTap, onTab, onHint) }
     }
     panel?.confirmDelete?.let { slot ->
@@ -391,7 +391,7 @@ private fun GamePickSheet(p: ArtPanel, g: GamePick, onTap: (Int) -> Unit, onHint
         }
         status?.let { Text(it, Modifier.padding(vertical = 6.dp), color = colors.hint, fontFamily = font, fontSize = nxModalSmall()) }
         Spacer(Modifier.height(6.dp))
-        val rows = g.choices.map { c -> NxRow(c.name, secondary = c.year, tag = "MATCHED".takeIf { c.id == g.current }) } + NxRow("Search another name…")
+        val rows = g.choices.map { c -> NxRow(c.name, secondary = c.year, tag = "MATCHED".takeIf { c.id == g.current }, tagAfter = true) } + NxRow("Search another name…")
         val rowHeight = PICK_ROW * nxTextScale()
         val content = rowHeight * rows.size
         NxList(

@@ -39,9 +39,10 @@ internal fun slidePanelWidthDp(pageDp: Float, share: Float): Float =
  * (a tap on the scrim calls [onDismiss]), the panel 60% of a portrait screen's width and 45% of a landscape one's, but at
  * least 360 dp and at most 80% of the width it slides over (see [slidePanelWidthDp]).
  * Taps inside stay inside. [content] keeps drawing while it slides out, so the caller keeps what it last showed.
+ * [fullWidth]: the panel takes the whole width it slides over (a page of pictures that wants the room).
  */
 @Composable
-fun SlidePanel(visible: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun SlidePanel(visible: Boolean, onDismiss: () -> Unit, fullWidth: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     // The modals' scrim over the list behind; a tap on it closes the panel, as on a modal.
     AnimatedVisibility(visible, modifier = Modifier.fillMaxSize(), enter = fadeIn(tween(SLIDE_MS)), exit = fadeOut(tween(SLIDE_MS))) {
         Box(Modifier.fillMaxSize().background(LocalNxColors.current.scrimModal).pointerInput(Unit) { detectTapGestures { onDismiss() } })
@@ -54,9 +55,11 @@ fun SlidePanel(visible: Boolean, onDismiss: () -> Unit, content: @Composable Col
             // The device's orientation, not this box's shape: a portrait page above the menu pad (or on a near-square
             // screen) is wide and short, yet a portrait one.
             val share = if (LocalPortrait.current) PANEL_SHARE_PORTRAIT else PANEL_SHARE_LANDSCAPE
+            val width = if (fullWidth) maxWidth else slidePanelWidthDp(maxWidth.value, share).dp
+            val corner = if (fullWidth) 0.dp else 16.dp
             Column(
-                Modifier.align(Alignment.TopEnd).width(slidePanelWidthDp(maxWidth.value, share).dp).fillMaxHeight()
-                    .background(LocalNxColors.current.modalPanel, RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp))
+                Modifier.align(Alignment.TopEnd).width(width).fillMaxHeight()
+                    .background(LocalNxColors.current.modalPanel, RoundedCornerShape(topStart = corner, bottomStart = corner))
                     .pointerInput(Unit) { detectTapGestures { } },   // taps inside stay inside
                 content = content,
             )
