@@ -253,7 +253,8 @@ internal fun settingsRowAction(row: SettingsRow, section: SettingsSection?): Str
     SettingsKind.CLEAR_LINK_ROMS, SettingsKind.CLEAR_DOWNLOAD_PLAY -> "Clear"
     SettingsKind.APP_UPDATE -> appUpdateHint(row.label)
     SettingsKind.RESET_DEFAULTS -> if (section == SettingsSection.SHORTCUTS) "Clear all" else "Reset"
-    SettingsKind.BUTTON_LAYOUT_RESET -> "Reset"
+    SettingsKind.BUTTON_LAYOUT_RESET, SettingsKind.MOONLIGHT_RESET_STREAMING, SettingsKind.MOONLIGHT_RESET_OSC -> "Reset"
+    SettingsKind.MOONLIGHT_PAD_BUTTONS -> "Open"
     SettingsKind.EXTRA -> "Remove"
     SettingsKind.GPU_DRIVER_ITEM -> if (row.gpuDriver == com.nxredux.mobile.gpudriver.GpuDriverChoice.SYSTEM) (if (row.current) null else "Use") else "Options"
     SettingsKind.KIDS_GUARD, SettingsKind.KIDS_ALARMS -> "Grant"
@@ -279,6 +280,12 @@ internal fun settingsResetAsk(page: Screen.Settings, selected: Int): SettingsRes
     }
     SettingsKind.CLEAR_DOWNLOAD_PLAY -> SettingsResetAsk(
         "Clear Download Play data?", "The games kept from DS and 3DS Download Play are deleted. Joining one downloads it again.", "Clear",
+    )
+    SettingsKind.MOONLIGHT_RESET_STREAMING -> SettingsResetAsk(
+        "Reset streaming settings?", "Resolution, frame rate, bitrate, video format, HDR, Unlock FPS and Full range go back to Moonlight's defaults.", "Reset",
+    )
+    SettingsKind.MOONLIGHT_RESET_OSC -> SettingsResetAsk(
+        "Reset layout?", "Are you sure you want to delete your saved on-screen controls layout?", "Reset",
     )
     SettingsKind.BUTTON_LAYOUT_RESET -> {
         val console = page.rows.firstOrNull { it.kind == SettingsKind.BUTTON_LAYOUT_CONSOLE }?.secondary ?: "This console"
@@ -356,6 +363,7 @@ internal fun settingsNxRow(row: SettingsRow): NxRow = NxRow(
     row.label, enabled = row.enabled, secondary = row.secondary,
     cycleable = row.enabled && when (row.kind) {
         SettingsKind.PAD_SKIN, SettingsKind.PAD_THEME,
+        SettingsKind.MOONLIGHT_OPTION,
         SettingsKind.DEFAULT_TAG, SettingsKind.MENU_STYLE, SettingsKind.GAME_LIST_STYLE,
         SettingsKind.MENU_ORIENTATION, SettingsKind.GAME_LIST_ORIENTATION, SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT,
         SettingsKind.CONTROLLER_ART, SettingsKind.TAB_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.HINT_SHOWN, SettingsKind.LIST_ART, SettingsKind.BACKDROP_ART, SettingsKind.PAGE_TITLE, SettingsKind.BUTTON_HINTS, SettingsKind.EXTRA_INFO, SettingsKind.GAME_INFO, SettingsKind.HOME_STATS, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL, SettingsKind.SWITCHER_LAYOUT, SettingsKind.PAD_VIBRATION, SettingsKind.GAME_RUMBLE, SettingsKind.BUTTON_LAYOUT_CONSOLE, SettingsKind.BUTTON_LAYOUT_WII_PAD, SettingsKind.BUTTON_LAYOUT_N3DS_PAD, SettingsKind.BUTTON_LAYOUT_SEGA_PAD, SettingsKind.SHORTCUT_TOUCH, SettingsKind.ACCENT, SettingsKind.SECONDARY_ACCENT, SettingsKind.TEXT_SIZE, SettingsKind.UNSELECTED_ART, SettingsKind.APP_ICONS, SettingsKind.DEBUG_LOG, SettingsKind.KEYBOARD, SettingsKind.CABLE_LINK_DELAY, SettingsKind.CABLE_LINK_DELAY_OVERLAY, SettingsKind.SECOND_SCREEN_ENABLE, SettingsKind.BOTTOM_SCREEN, SettingsKind.PAUSE_UNFOCUSED, SettingsKind.SCREEN_CARE, SettingsKind.SAVE_ON_QUIT, SettingsKind.A_RESUMES, SettingsKind.SAVE_FORMAT, SettingsKind.STATE_FORMAT, SettingsKind.EXTRACTED_NAME -> true

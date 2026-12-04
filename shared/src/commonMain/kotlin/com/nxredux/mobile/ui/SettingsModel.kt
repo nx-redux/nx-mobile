@@ -29,7 +29,10 @@ enum class SettingsKind { PLAYER_NAME, HOME, ADD_EXTRA, EXTRA, RESCAN, HIDDEN, U
     TEXT, LICENSES_LINK,
     // Settings -> Kids Mode: the page itself, On / Off, Change PIN, a day's play time, Allowed apps, the two missing
     // permissions' warnings and Forgot PIN?.
-    KIDS_MODE, KIDS_ENABLE, KIDS_PIN, KIDS_DAY, KIDS_APPS, KIDS_GUARD, KIDS_ALARMS, KIDS_HOME, KIDS_FORGOT, UNSELECTED_ART, APP_ICONS }
+    KIDS_MODE, KIDS_ENABLE, KIDS_PIN, KIDS_DAY, KIDS_APPS, KIDS_GUARD, KIDS_ALARMS, KIDS_HOME, KIDS_FORGOT, UNSELECTED_ART, APP_ICONS,
+    // Settings -> Moonlight: an option (its key in [SettingsRow.moonlightKey]), the two resets, which ask first, and the row
+    // that opens the bottom screen's buttons (Tools -> Moonlight -> Bottom screen).
+    MOONLIGHT_OPTION, MOONLIGHT_RESET_STREAMING, MOONLIGHT_RESET_OSC, MOONLIGHT_PAD_BUTTONS }
 
 /**
  * A Settings page. [parent] null: a section of the Tools -> Settings menu, in this order; else a sub-page of that
@@ -38,6 +41,8 @@ enum class SettingsKind { PLAYER_NAME, HOME, ADD_EXTRA, EXTRA, RESCAN, HIDDEN, U
  */
 enum class SettingsSection(val label: String, val parent: SettingsSection? = null, val opener: SettingsKind? = null) {
     LIBRARY("Library"), EMULATORS("Emulation"), APPEARANCE("Appearance"), MAIN_MENU("Layouts"), CONTROLS("Controls"),
+    // Only where the platform has Moonlight ([settingsCategories]): its streaming options, as Moonlight groups them.
+    MOONLIGHT("Moonlight"),
     // Only while a second screen is connected: Enable and Bottom screen.
     SECOND_SCREEN("Second screen"),
     // General, Launcher (with a launcher), Developer and About groups on one page; the last category.
@@ -147,7 +152,11 @@ data class SettingsRow(val kind: SettingsKind, val label: String, val secondary:
     /** A GPU driver page row's driver: [GpuDriverChoice.SYSTEM] or an installed driver's id. */
     val gpuDriver: String? = null,
     /** The GPU driver page's driver in use: its row is marked. */
-    val current: Boolean = false)
+    val current: Boolean = false,
+    /** A Moonlight option row's preference key ([com.nxredux.mobile.moonlight.MoonlightOption.key]). */
+    val moonlightKey: String? = null,
+    /** A Moonlight option row's description, behind its info icon. */
+    val info: String? = null)
 
 /** A row the selection lands on: not a group label, the space before one, or a paragraph. */
 val SettingsRow.selectable: Boolean get() = kind != SettingsKind.SECTION && kind != SettingsKind.GAP && kind != SettingsKind.TEXT

@@ -60,6 +60,9 @@ class NxApplication : Application() {
         // installer already took or the user cancelled), then starts moving older private data into the home folder.
         // Not in the game process: the menu process owns this, and a second run would race it.
         val game = AppProcess.isGame()
+        // The streams' bottom screen (trackpad and key buttons) joins Moonlight's Game from here.
+        if (!game) com.nxredux.mobile.moonlight.MoonlightService.installStreamHost(this)
+        if (!game) com.nxredux.mobile.moonlight.MoonlightSplits.install(this)
         // Only the menu lists the row. The stamp check is quick, so the first list already has its art; the copy (once per
         // install or update) runs off the main thread, and lists built after it have the art.
         if (!game) {

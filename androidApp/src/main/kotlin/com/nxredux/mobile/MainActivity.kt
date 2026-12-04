@@ -215,7 +215,24 @@ class MainActivity : ComponentActivity(), FolderPicker {
     /** Every pad event (keys, the hat and stick, the on-screen pad) on its way to the router. */
     private fun pad(event: PadEvent) {
         frameRateBoost.onPad(event)
+        // A stream runs above this window and its Controls page shows: the pad is the PC's controller, MENU alone the menu's.
+        val stream = ::state.isInitialized && state.streamOwnsPad
+        if (stream != padIsStreams) {
+            padIsStreams = stream
+            if (stream) router.releaseAll() else com.nxredux.mobile.moonlight.MoonlightService.gamepad.release()   // nothing held stays held
+        }
+        if (stream && event.button != com.nxredux.mobile.ui.nx.NxButton.MENU) { com.nxredux.mobile.moonlight.MoonlightService.gamepad.onPad(event); return }
         router.onEvent(event)
+    }
+    private var padIsStreams = false
+
+    /** A real controller's own event while the pad is the stream's ([AppState.streamOwnsPad]): it goes there whole (its sticks and triggers too). */
+    private fun KeyEvent.toStream(): Boolean {
+        if (!::state.isInitialized || !state.streamOwnsPad) return false
+        if (source and (InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_JOYSTICK) == 0) return false
+        if (PadKeymap.buttonFor(SystemButtonKeys.translate(this@MainActivity, this).keyCode) == com.nxredux.mobile.ui.nx.NxButton.MENU) return false
+        com.nxredux.mobile.moonlight.MoonlightService.sinkInput.keyEvent(this)
+        return true
     }
 
     private val inputManager: InputManager? by lazy { getSystemService(InputManager::class.java) }
@@ -432,6 +449,8 @@ class MainActivity : ComponentActivity(), FolderPicker {
         installSplashScreen()   // before super.onCreate: swaps Theme.NxMobile.Starting for Theme.NxMobile
         super.onCreate(savedInstanceState)
         live += WeakReference(this)
+        com.nxredux.mobile.moonlight.MoonlightService.menuActivity = WeakReference(this)   // a stream starts from it: in its task, beside it
+        com.nxredux.mobile.moonlight.MoonlightSplits.track(this)
         asHome = intent.hasCategory(Intent.CATEGORY_HOME)
         launcher = AndroidAppLauncher(this) { requestHomeRole.launch(it) }
         if (handOverToHome()) return   // nothing built: onStart/onStop never run for an activity finished in onCreate
@@ -522,6 +541,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 saveTransfer = saveTransfer,
                 biosIntake = biosIntake,
                 deviceSync = DeviceSyncs.get(this),
+                moonlight = com.nxredux.mobile.moonlight.MoonlightService.get(this),
                 updater = AppUpdates.get(this),
                 chdSectors = LibchdrSectors(contentResolver),
                 allFilesAccess = allFiles,
@@ -578,8 +598,15 @@ class MainActivity : ComponentActivity(), FolderPicker {
             BackHandler(enabled = true) { if (!state.back() && !(asHome && launcher.isHome())) finish() }
             // One App at a time: with the menu on the second display ([syncMenuScreen]) this window has the top screen.
             // This window's root gets the insets unconsumed: the pages may pad for the bars at rest ([LocalRestingBars]).
-            CompositionLocalProvider(LocalPosture provides posture.value, LocalFoldInWindow provides foldInWindow.value, LocalRestingBars provides true, LocalSkinPacks provides ::menuSkinPack) { if (menuOnSecond.value) MenuTopScreen(state) else App(state, ::pad, keyboard = true) }
+            // A stream above this window in a half-folded split: the skin is the whole device's, this window its lower part.
+            val splitSkin = com.nxredux.mobile.moonlight.MoonlightSplits.splitSkinFor(androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height)
+            CompositionLocalProvider(LocalPosture provides posture.value, LocalFoldInWindow provides foldInWindow.value, LocalRestingBars provides true, LocalSkinPacks provides ::menuSkinPack, com.nxredux.mobile.ui.nx.LocalSplitSkin provides splitSkin) { if (menuOnSecond.value) MenuTopScreen(state) else App(state, ::pad, keyboard = true) }
         }
+        // The stream's Controls page up: the stream has the whole window (its console skin round it); any other page: the menu
+        // shares the window with the stream. The stream's own menu (its window's) has its rows done here.
+        scope.launch { state.screen.collect { com.nxredux.mobile.moonlight.MoonlightSplits.setMenuShown(it !is com.nxredux.mobile.ui.Screen.MoonlightControls) } }
+        com.nxredux.mobile.moonlight.MoonlightService.streamAction = { action -> runOnUiThread { state.moonlightStreamAction(action) } }
+        com.nxredux.mobile.moonlight.MoonlightService.backToStream = { runOnUiThread { state.backToStream() } }
         keepKeyFocus()
         mainCare = CareLayer(findViewById(android.R.id.content))
         collectPosture()
@@ -756,6 +783,9 @@ class MainActivity : ComponentActivity(), FolderPicker {
         }, onFold = { foldInWindow.value = it }) { next, angle ->
             NxLog.i("NXAPP", "main posture: $next angle=$angle")
             posture.value = next
+            // the whole window's fold, for the device a stream shares with the menu (a split's lower part does not hold it)
+            val splits = com.nxredux.mobile.moonlight.MoonlightSplits
+            if (splits.geometry == null) splits.setHinge((next as? Posture.Tabletop)?.let { (it.hingeTop + it.hingeBottom) / 2f })
         }
         tracker.start()
     }
@@ -1031,6 +1061,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
 
     override fun dispatchKeyEvent(raw: KeyEvent): Boolean {
         if (::state.isInitialized && systemButtonKey(raw)) return true
+        if (raw.toStream()) return true
         val event = SystemButtonKeys.translate(this, raw)
         if (::state.isInitialized && captureKey(event)) return true
         // The NX keyboard types: a physical keyboard's characters, Backspace, Enter and Tab go to it; the pad's keys go to
@@ -1107,6 +1138,10 @@ class MainActivity : ComponentActivity(), FolderPicker {
     }
 
     override fun onGenericMotionEvent(event: MotionEvent?): Boolean {
+        if (event != null && ::state.isInitialized && state.streamOwnsPad && event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK) {
+            com.nxredux.mobile.moonlight.MoonlightService.sinkInput.motionEvent(event)
+            return true
+        }
         if (event != null &&
             event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK &&
             event.action == MotionEvent.ACTION_MOVE

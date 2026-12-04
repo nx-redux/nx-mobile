@@ -98,6 +98,16 @@ val LocalPosture = compositionLocalOf<Posture> { Posture.Flat }
 val LocalFoldInWindow = compositionLocalOf<Boolean?> { null }
 
 /**
+ * This window is the lower part of a taller one that two activities share (a half-folded phone's activity embedding: the stream
+ * above, the menu below): the skin is laid out for the whole [totalHeightPx] and this window shows it from [offsetYPx] down, so the
+ * two halves read as one device with its top screen above and the menu's screen below.
+ */
+class SplitSkin(val totalHeightPx: Int, val offsetYPx: Int, val hingeYPx: Float? = null)
+
+/** Set by the host while its window is a lower part ([SplitSkin]); null otherwise. */
+val LocalSplitSkin = compositionLocalOf<SplitSkin?> { null }
+
+/**
  * Whether the main menu tries its skin ([HandheldShell]): a skin is picked ([skinPicked]) and the pad shown
  * ([showPad], [com.nxredux.mobile.ui.AppState.menuPadShown]), with no controller connected ([controllerConnected]: any
  * gamepad, a clip-on and built-in controls too, as in a game); half-folded ([tabletop]) only for its two-screen layout
@@ -146,23 +156,26 @@ fun HandheldShell(
             // The skin's menu layout for this area (flat, portrait or landscape, with the pad shown only), its picture and its pieces' picture.
             // Half-folded only the two-screen layout (a tablet-class window: the Fold's inner screen, upright or, half-folded,
             // sideways) or a phone's upright one (its screen above the fold, the pad below) keeps the skin, split at the hinge.
-            val hingeY = (posture as? Posture.Tabletop)?.let { (it.hingeTop + it.hingeBottom) / 2f }
+            val split = LocalSplitSkin.current
+            // a lower part of the device ([SplitSkin]) is told the whole device's fold: its own window does not hold it
+            val hingeY = if (split != null) split.hingeYPx else (posture as? Posture.Tabletop)?.let { (it.hingeTop + it.hingeBottom) / 2f }
             // a camera cutout at the bottom (the Fold's inner screen turned so its camera is there): the skin runs down under
             // the strip the caller pads below the shell, as it runs up under the top one; the bars alone stay clear
             val cutoutBelow = WindowInsets.displayCutout.getBottom(density) > 0
             val below = if (cutoutBelow) nxScreenInsets().getBottom(density) else 0
-            val canTwo = top != null && tablet && twoScreens && (portrait || hingeY != null)
+            val tabletClass = tablet || split != null
+            val canTwo = (top != null || split != null) && tabletClass && twoScreens && (portrait || hingeY != null || split != null)
             // App already folds the controller into [showPad] (it needs that for the keyboard's docking too); checked here
             // again so the shell's own rule ([menuSkinShown]) holds for any caller that passes the pad alone.
             val skinPlaced = if (skin != null && menuSkinShown(skinPicked = true, showPad, controllerConnected, canTwo, tabletop = posture is Posture.Tabletop, phoneUpright = portrait && !tablet)) {
                 val w = constraints.maxWidth
                 // the skin runs up under the cutout (the shell starts below it), and down under one below, its screen too: the
                 // frame keeps its own margins and the glass reaches under the camera; the page inside clears it ([cutoutPad] below)
-                val above = topInWindow ?: 0
-                val h = constraints.maxHeight + above + below
+                val above = split?.offsetYPx ?: topInWindow ?: 0
+                val h = split?.totalHeightPx ?: (constraints.maxHeight + above + below)
                 val dpi = (density.density * 160f).roundToInt()
                 remember(skin, w, h, dpi, canTwo, hingeY) {
-                    SkinChoice.placeMenu(skin.manifest, w, h, dpi, foldable = DeviceTraits.canHalfFold, tablet = tablet, hingeY = hingeY, twoScreens = canTwo)
+                    SkinChoice.placeMenu(skin.manifest, w, h, dpi, foldable = DeviceTraits.canHalfFold, tablet = tabletClass, hingeY = hingeY, twoScreens = canTwo)
                         ?.takeIf { posture !is Posture.Tabletop || it.glasses.any { g -> g.id == TOP_GLASS } || it.spec.family == SkinFamily.FLEX }?.let { p ->
                         val parts = p.spec.parts?.let { skin.picture(it) ?: return@let null }
                         skin.picture(p.spec.image)?.takeIf { p.spec.parts == null || parts != null }?.let { Triple(p, it, parts) }
@@ -204,7 +217,7 @@ fun HandheldShell(
                 // The skin round the screen: the screen exactly over the glass's hole.
                 // Placed for the window from its top: drawn that far up, over the bars' strip.
                 val (placement, picture, parts) = skinPlaced
-                val above = topInWindow ?: 0
+                val above = split?.offsetYPx ?: topInWindow ?: 0
                 // two screens: the menu in the touch glass, the [top] screen in the frame above the hinge
                 val menuGlass = placement.glasses.firstOrNull { it.id == MENU_GLASS } ?: placement.glasses.first()
                 val g = menuGlass.rect
@@ -221,7 +234,7 @@ fun HandheldShell(
                     layout(r.width, r.height) { p.place(r.left, r.top - above) }
                 }
                 val skinW = constraints.maxWidth
-                val skinH = constraints.maxHeight + above + below
+                val skinH = split?.totalHeightPx ?: (constraints.maxHeight + above + below)
                 // a glass's px past the shell's bottom (skin px from the window's top): under the strip below, kept clear
                 fun pastBottom(y: Float, height: Float) = with(density) { (y + height - above - constraints.maxHeight).coerceAtLeast(0f).toDp() }
                 skinPad(

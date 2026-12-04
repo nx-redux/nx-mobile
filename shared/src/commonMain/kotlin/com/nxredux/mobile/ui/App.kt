@@ -762,6 +762,21 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         WithIndex(selection) { GameTimeScreen(s, it, state::select, { state.openSelected() }, state::gameTimeSelectModal, onHint = state::onButton) }
                     }
                 }
+                // Moonlight (its PCs, a PC's apps) on the same insets as Game Tracker, the list and hints on the words' edge.
+                is Screen.Moonlight -> Box(Modifier.fillMaxSize().padding(start = settingsPlateStart(), end = settingsPlateEnd())) {
+                    CompositionLocalProvider(LocalNxHintBarStart provides nxListInset()) {
+                        val streaming = state.moonlightController?.input?.streaming?.collectAsState()?.value == true
+                        WithIndex(selection) { MoonlightScreen(s, it, state::select, { state.openSelected() }, state::moonlightSelectModal, state::moonlightDraft, streaming = streaming, onHint = state::onButton) }
+                    }
+                }
+                // Moonlight's Bottom screen buttons, on the same insets.
+                is Screen.MoonlightKeys -> Box(Modifier.fillMaxSize().padding(start = settingsPlateStart(), end = settingsPlateEnd())) {
+                    CompositionLocalProvider(LocalNxHintBarStart provides nxListInset()) {
+                        WithIndex(selection) { MoonlightKeysScreen(s, it, state::select, { state.openSelected() }, state::moonlightKeysSelectModal, state::moonlightKeysDraft, onHint = state::onButton) }
+                    }
+                }
+                // A stream's trackpad and keys, in the menu's window (the lower half of a half-folded phone).
+                Screen.MoonlightControls -> MoonlightControlsPage(state)
                 // A game's sessions: on a split window beside the tracker list (the RetroAchievements column browser's rule); else one page.
                 is Screen.GameTimeSessions ->
                     if (gameTimeSplitView(splitWindow(), s)) GameTimeSplitScreen(state, s, selection)

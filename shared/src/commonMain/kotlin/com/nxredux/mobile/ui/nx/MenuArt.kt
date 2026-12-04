@@ -45,6 +45,7 @@ fun toolIcon(kind: ToolKind): DrawableResource = when (kind) {
     ToolKind.ARTWORK -> Res.drawable.menu_icon_artwork
     ToolKind.CHEAT_DB -> Res.drawable.menu_icon_cheats
     ToolKind.DEVICE_SYNC -> Res.drawable.menu_icon_sync
+    ToolKind.MOONLIGHT -> Res.drawable.menu_icon_moonlight
     ToolKind.SETTINGS -> Res.drawable.menu_icon_settings
     ToolKind.APPS, ToolKind.APP -> Res.drawable.menu_icon_app
     ToolKind.KIDS_LOCK -> Res.drawable.menu_icon_lock

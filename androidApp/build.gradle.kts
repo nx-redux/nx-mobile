@@ -141,7 +141,8 @@ android {
     // useLegacyPackaging: native libraries are compressed in the APK and extracted at install, because the bundled rsync
     // (librsync_exec.so, tools/rsync) must run from nativeLibraryDir: Android executes only files it extracted itself.
     // App-wide: every core then loads from the extracted directory (checked on device).
-    packaging { jniLibs { useLegacyPackaging = true } }
+    // resources: BouncyCastle (Moonlight's pairing) ships duplicate LICENSE.md files.
+    packaging { jniLibs { useLegacyPackaging = true }; resources { excludes += "/META-INF/*.md" } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -157,6 +158,7 @@ dependencies {
     implementation(project(":shared"))
     implementation(project(":libretrodroid"))
     implementation(project(":nexlocal"))
+    implementation(project(":moonlight"))
     implementation(libs.compose.runtime)
     implementation(libs.compose.material3)
     implementation(libs.compose.ui)

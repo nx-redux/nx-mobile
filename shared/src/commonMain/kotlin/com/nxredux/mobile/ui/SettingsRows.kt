@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.moonlight.byGroup
 import com.nxredux.mobile.kids.KidsController
 import com.nxredux.mobile.shortcuts.ShortcutAction
 import com.nxredux.mobile.shortcuts.ShortcutSet
@@ -194,6 +195,32 @@ internal class SettingsRows(
         SettingsSection.SYSTEM -> systemRows()
         SettingsSection.GPU_DRIVER -> deps.gpuDrivers?.let { gpuDriverPageRows(deps.settings.gpuDriver, it.installed()) }.orEmpty()
         SettingsSection.KIDS -> host.kidsRows()
+        SettingsSection.MOONLIGHT -> moonlightRows()
+    }
+
+    /**
+     * Settings -> Moonlight: Moonlight's options as one page, a group label over each group ([MoonlightGroup]) and the two
+     * resets last. Rebuilt from the engine's [com.nxredux.mobile.moonlight.MoonlightSettings.options] on every
+     * republish, so what depends on another option, or on the display, follows a change.
+     */
+    private fun moonlightRows(): List<SettingsRow> {
+        val settings = deps.moonlight?.settings ?: return emptyList()
+        return buildList {
+            settings.options().byGroup().forEachIndexed { i, (group, options) ->
+                if (i > 0) add(SettingsRow(SettingsKind.GAP, ""))
+                add(SettingsRow(SettingsKind.SECTION, group.label))
+                options.forEach { o ->
+                    add(SettingsRow(SettingsKind.MOONLIGHT_OPTION, o.title, o.values.getOrNull(o.current)?.label ?: "—", enabled = o.enabled, moonlightKey = o.key, info = o.info))
+                }
+                if (group == com.nxredux.mobile.moonlight.MoonlightGroup.BOTTOM_SCREEN) {
+                    add(SettingsRow(SettingsKind.MOONLIGHT_PAD_BUTTONS, "Keys and macros"))
+                }
+            }
+            add(SettingsRow(SettingsKind.GAP, ""))
+            add(SettingsRow(SettingsKind.SECTION, "Reset"))
+            add(SettingsRow(SettingsKind.MOONLIGHT_RESET_STREAMING, "Reset streaming settings"))
+            add(SettingsRow(SettingsKind.MOONLIGHT_RESET_OSC, "Reset on-screen controls layout"))
+        }
     }
 
     /**
@@ -433,6 +460,15 @@ internal class SettingsRows(
             // Kids Mode On / Off: the first switch-on runs setup (another screen), so the page is republished only if still up.
             SettingsKind.KIDS_ENABLE -> kids?.let {
                 flip(s.kidsEnabled, after = { host.refreshSettingsOn(SettingsSection.KIDS) }) { on -> host.kidsSetEnabled(on) }
+            }
+            // Moonlight's options step through the values the engine lists (its current one first stepped from), every change
+            // stored at once and the page rebuilt from the engine ([moonlightRows]).
+            SettingsKind.MOONLIGHT_OPTION -> row.moonlightKey?.let { key ->
+                val settings = deps.moonlight?.settings ?: return null
+                val option = settings.options().firstOrNull { it.key == key } ?: return null
+                val ids = option.values.map { it.id }
+                if (ids.isEmpty()) return null
+                cycle(ids, ids.getOrElse(option.current) { ids.first() }, { id -> option.values.first { it.id == id }.label }) { settings.set(key, it) }
             }
             else -> null
         }

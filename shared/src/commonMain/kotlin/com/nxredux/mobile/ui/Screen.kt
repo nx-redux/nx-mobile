@@ -208,6 +208,24 @@ sealed interface Screen {
     data class GameTime(val rows: List<GameTimeRow>, val grandTotalMs: Long, val modal: GameTimeModal? = null, val loading: Boolean = false) : Screen
     /** Game Tracker -> a game: its group's sessions, newest first; [canMerge]: another game to merge into (Merge shows). */
     data class GameTimeSessions(val game: com.nxredux.mobile.gametime.GameTotal, val sessions: com.nxredux.mobile.gametime.GameSessions, val canMerge: Boolean = false) : Screen
+    /**
+     * Tools -> Moonlight: the PCs ([host] null) or [host]'s apps ([apps], [showHidden]: hidden ones too); [modal] is a menu,
+     * pairing PIN, prompt, confirm or message over either ([MoonlightScreenController]).
+     */
+    data class Moonlight(
+        val hosts: List<com.nxredux.mobile.moonlight.MoonlightHost>,
+        val host: com.nxredux.mobile.moonlight.MoonlightHost? = null,
+        val apps: com.nxredux.mobile.moonlight.MoonlightApps? = null,
+        val showHidden: Boolean = false,
+        val modal: MoonlightModal? = null,
+    ) : Screen
+    /**
+     * Tools -> Moonlight -> Bottom screen: the buttons of a stream's bottom screen (its Keys tab); [modal] is a menu, the
+     * label and keys prompts, a confirm or the help over them ([MoonlightKeysController]).
+     */
+    data class MoonlightKeys(val buttons: List<com.nxredux.mobile.moonlight.PadButton>, val modal: MoonlightKeysModal? = null) : Screen
+    /** Tools -> Moonlight while a stream runs: the trackpad and key buttons in the menu's own window ([MoonlightScreenController]). */
+    data object MoonlightControls : Screen
     /** Tools -> Artwork: the counts, account and job lines, then the rows ([ArtworkScreenController]). */
     data class Artwork(val details: List<String>, val rows: List<ArtworkRow>) : Screen
     /** Artwork -> Fetch by console: one row per main-menu console group with a supported game. */
@@ -276,6 +294,8 @@ internal fun textEntryOpen(s: Screen): Boolean = when (s) {
     is Screen.ArtworkSettings -> s.signingIn || s.editingKey
     is Screen.FilePicker -> s.prompt != null
     is Screen.Settings -> s.nameDraft != null
+    is Screen.Moonlight -> s.modal is MoonlightModal.Add
+    is Screen.MoonlightKeys -> s.modal is MoonlightKeysModal.Edit
     is Screen.Systems -> s.search != null || s.menu?.prompt.isTextEntry
     is Screen.Games -> s.search != null || s.menu?.prompt.isTextEntry
     else -> s.contextMenu?.prompt.isTextEntry
