@@ -819,7 +819,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val minimalOpening = state.minimalOpening.collectAsState()   // a Minimal page's row being opened (its page draws the band)
     val raPanel by state.raPanel.collectAsState()   // the Details panel over the list
     val artPanel by state.artPanel.collectAsState()   // the Fetch art / Change art panel over the list
-    val artLayout by state.artLayout.collectAsState()   // Layouts → Backdrop art / List art: the panel's Switch changes them here
+    val artLayout by state.artLayout.collectAsState()   // Layouts → Backdrop art / List art
+    val artNameDraft by state.artNameDraft.collectAsState()   // the art panel game list's name prompt
     val dual by state.dualMenu.collectAsState()   // the menu is on the second display: the top screen has the game's details
     val current = { s.entries.getOrNull(selection.value.index) }
     val chrome = gameListChrome(LocalLauncherChrome.current, dual)
@@ -899,9 +900,12 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     }
     RaPanelOverlay(raPanel.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton, onTab = state::selectRaPanelTab, scroll = state.raPanelScroll)
     ArtPanelOverlay(
-        artPanel.takeIf { state.screen.value === s }, artLayout.backdrop, artLayout.list,
-        onTap = state::artPanelTap, onAnswer = state::artPanelAnswer, onDismiss = state::closeArtPanel,
+        artPanel.takeIf { state.screen.value === s },
+        onTap = state::artPanelTap, onTab = state::artPanelTab, onHint = state::onButton, onDismiss = state::closeArtPanel,
     )
+    artNameDraft?.takeIf { artPanel != null }?.let {
+        NxTextPrompt("Search another name", it, state::artNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) })
+    }
     s.layoutMenu?.let { at ->
         GameListLayoutMenu(
             choices = layoutChoices, current = layoutInUse, highlighted = at,

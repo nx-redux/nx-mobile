@@ -535,6 +535,9 @@ class AppState(
      * ([menuFree]). Declared before its readers; it follows the panels from where they are built ([artPanel]).
      */
     private val _panelOpen = MutableStateFlow(false)
+    /** The art panel game list's "Search another name…" prompt text; null while it is closed. Declared before [closeArtPanel]'s first call. */
+    private val _artNameDraft = MutableStateFlow<String?>(null)
+    val artNameDraft: StateFlow<String?> = _artNameDraft.asStateFlow()
     private var updateAskGuard: Job? = null   // as [androidAskGuard], for the update dialog (declared first: [updatePopup] may set it while built)
     private val _updateScroll = MutableSharedFlow<Int>(extraBufferCapacity = 8)
     /** The update dialog's (or About's confirm's) d-pad up (-1) / down (+1), for notes taller than the dialog. */
@@ -3796,16 +3799,19 @@ class AppState(
      * the flush after it writes anything still batched.
      */
     private val artPanels: ArtPanelController? = artworkController?.let { c ->
-        ArtPanelController(scope, c, deps.settings, onPicked = { scope.launch { libraryIndex.flushArt() } }, onLayoutSwitched = ::syncArtLayout)
+        ArtPanelController(
+            scope, c, deps.settings, onPicked = { scope.launch { libraryIndex.flushArt() } },
+            onAskName = { _artNameDraft.value = it }, resolve = ::resolveOne,
+        )
     }
     private val noArtPanel = MutableStateFlow<ArtPanel?>(null)
     private val _artLayout = MutableStateFlow(ArtLayout(deps.settings.backdropArt, deps.settings.gameListArt))
     /**
      * Layouts → Backdrop art and List art as the screens draw them: the open list, its background, the top screen and
-     * the Game Switcher read this, so a change made over a list (the art panel's Switch) shows at once.
+     * the Game Switcher read this.
      */
     val artLayout: StateFlow<ArtLayout> = _artLayout.asStateFlow()
-    /** [artLayout] follows the settings (after Settings' rows, its reset, and the art panel's Switch). */
+    /** [artLayout] follows the settings (after Settings' rows and its reset). */
     private fun syncArtLayout() { _artLayout.value = ArtLayout(deps.settings.backdropArt, deps.settings.gameListArt) }
     /** The art panel; null while closed (always, without a controller). */
     val artPanel: StateFlow<ArtPanel?> = artPanels?.panel ?: noArtPanel
@@ -3827,12 +3833,22 @@ class AppState(
         ra.closeRaPanel()
         panels.open(entry, fetchFirst)
     }
-    /** A tap on the art panel's tile [index] (Search again at the tiles' count): picks it. */
+    /** A tap on the art panel's tile [index] (in its game list, a choice): picks it. */
     fun artPanelTap(index: Int) { artPanels?.tap(index) }
-    /** A tap on the art panel question's Switch ([switch]) or Keep: Switch writes Layouts → Backdrop art (and List art). */
-    fun artPanelAnswer(switch: Boolean) { artPanels?.answer(switch) }
+    /** A tap on the art panel's tab [index]. */
+    fun artPanelTab(index: Int) { artPanels?.selectTab(index) }
     /** Closes the art panel (a tap beside it). */
-    fun closeArtPanel() { artPanels?.close() }
+    fun closeArtPanel() { _artNameDraft.value = null; artPanels?.close() }
+    /** The art panel's name prompt's live text. */
+    fun artNameDraft(text: String) { if (_artNameDraft.value != null) _artNameDraft.value = text }
+    /** The name prompt's A searches the game list for the name; B (or START) leaves it. */
+    private fun onArtNameButton(draft: String, button: NxButton) {
+        when (button) {
+            NxButton.A -> if (draft.isNotBlank()) { _artNameDraft.value = null; artPanels?.searchName(draft) }
+            NxButton.B, NxButton.START -> _artNameDraft.value = null
+            else -> Unit
+        }
+    }
 
     /** The Artwork sign-in modal's live username / password (the composable reports every change). */
     fun artworkDraftUser(text: String) { artworkScreens?.draftUser(text) }
@@ -4262,6 +4278,7 @@ class AppState(
         (_screen.value as? Screen.Games)?.let { s ->
             s.search?.let { if (s.isTab) onSearchButton(s, it, button) else onListSearchButton(s, it, button); return }   // the tab's is START's
             s.layoutMenu?.let { onLayoutMenuButton(s, it, button); return }
+            _artNameDraft.value?.let { onArtNameButton(it, button); return }
             if (artPanel.value != null) { artPanels?.onButton(button); return }   // the art panel takes every press while open
             ra.raPanel.value?.let { ra.onRaPanelButton(it, button); return }
         }
@@ -4465,7 +4482,8 @@ class AppState(
                 if (s.menu != null) { closeContextMenu(); return true }
                 if (s.search != null) { _screen.value = s.copy(search = null); return true }
                 if (s.layoutMenu != null) { _screen.value = s.copy(layoutMenu = null); return true }
-                if (artPanel.value != null) { artPanels?.onButton(NxButton.B); return true }   // closes it, or keeps on its question
+                if (_artNameDraft.value != null) { _artNameDraft.value = null; return true }
+                if (artPanel.value != null) { artPanels?.onButton(NxButton.B); return true }   // closes its sheet, else it
                 if (ra.backRaPanel()) return true
                 // The Games tab is the main menu: its B is the menu's (nothing to pop), a pushed one's goes back under it.
                 if (s.isTab) return if (s.tabBar?.pushed == true) { popHiddenTab(); true } else false

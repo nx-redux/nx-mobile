@@ -142,7 +142,7 @@ class ArtworkScreensTest {
                     )
                     ssEngine(
                         http, FakeFitter(), FakeHasher(), source, ContentRef("Home"), auth, { testScheduler.currentTime }, { delay(it) }, onArt, onWritten, artStore, onAndroidArt, more, logged, onOptions, picked,
-                        extras = { com.nxredux.mobile.scraper.ArtExtras(mix = mixEngine && settings.artMix) }, pixels = if (mixEngine) FakePixels() else null,
+                        extras = { com.nxredux.mobile.scraper.ArtExtras(box2d = settings.artBox2d, mix = mixEngine && settings.artMix) }, pixels = if (mixEngine) FakePixels() else null,
                         infoFiles = if (info) files else null,
                     )
                 },
@@ -981,6 +981,7 @@ class ArtworkScreensTest {
 
     @Test fun the_context_menu_fetch_art_opens_the_panel_fetches_then_lists_the_options() = runTest {
         val r = rig()
+        r.settings.artBox2d = true   // the 2D box tab shows
         r.http.latency = 500
         r.http.on("romnom=Tetris.gb", Scrape.found("ss" to "https://m/t-ss.png", "box-2D" to "https://m/t-box.png"))
         r.http.on("https://m/", Scrape.OK_PNG)
@@ -999,8 +1000,8 @@ class ArtworkScreensTest {
         advanceUntilIdle()
         val p = assertNotNull(r.state.artPanel.value)
         assertEquals(ArtPanelPhase.READY, p.phase)
-        assertEquals(listOf("ScreenScraper · us", "ScreenScraper · us"), p.tiles.map { it.label })   // the screenshot, then the 2D box
-        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D), p.sections.map { it.slot })
+        assertEquals(listOf("ScreenScraper · us"), p.tiles.map { it.label })   // the Screenshot tab's
+        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D), p.tabs.filter { it.tiles.isNotEmpty() }.map { it.slot })
         assertEquals(p.tiles[0].option.key, p.currentKeys[ArtSlot.SCREENSHOT])                                   // the fetched screenshot is the one in use
         val games = assertIs<Screen.Games>(r.state.screen.value)
         assertEquals(ContentRef("Home/Roms/Game Boy (GB)/.media/screenshot/Tetris.png"), games.entries.first { it.game.fileName == "Tetris.gb" }.game.screenshotRef)
@@ -1014,7 +1015,7 @@ class ArtworkScreensTest {
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
         assertEquals(ArtPanelPhase.READY, assertNotNull(r.state.artPanel.value).phase)   // the saved list: no search
-        assertEquals(2, r.state.artPanel.value!!.tiles.size)
+        assertEquals(2, r.state.artPanel.value!!.tabs.sumOf { it.tiles.size })
         assertNull(r.state.artPanel.value!!.message)
         r.state.back()                                                                      // the system back closes it too
         assertNull(r.state.artPanel.value)
@@ -1028,8 +1029,9 @@ class ArtworkScreensTest {
         assertNull(r.state.artPanel.value)
     }
 
-    @Test fun the_panels_switch_shows_the_new_backdrop_art_on_the_open_list() = runTest {
+    @Test fun a_box_pick_in_the_panel_leaves_layouts_and_shows_the_file_in_use() = runTest {
         val r = rig()
+        r.settings.artBox2d = true
         r.http.on("romnom=Tetris.gb", Scrape.found("ss" to "https://m/t-ss.png", "box-2D" to "https://m/t-box.png"))
         r.http.on("https://m/", Scrape.OK_PNG)
         r.state.openConsole("GB")
@@ -1039,16 +1041,16 @@ class ArtworkScreensTest {
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
         assertEquals(ArtLayout(BackdropArt.BOX3D, GameListArt.SCREENSHOT), r.state.artLayout.value)
-        val box = r.state.artPanel.value!!.tiles.indexOfFirst { it.option.slot == ArtSlot.BOX_2D }
-        r.state.artPanelTap(box)
+        r.state.artPanelTab(r.state.artPanel.value!!.tabs.indexOfFirst { it.slot == ArtSlot.BOX_2D })
+        r.state.artPanelTap(0)
         advanceUntilIdle()
-        assertEquals(LayoutQuestion(BackdropArt.BOX2D, GameListArt.BOX2D, alsoListArt = false, yesFocused = true), r.state.artPanel.value!!.question)
-        r.state.artPanelAnswer(switch = true)
-        assertEquals(BackdropArt.BOX2D, r.state.settings.backdropArt)
-        assertEquals(ArtLayout(BackdropArt.BOX2D, GameListArt.SCREENSHOT), r.state.artLayout.value)   // the open list redraws with it
-        assertIs<Screen.Games>(r.state.screen.value)
-        assertNotNull(r.state.artPanel.value)   // the panel stays open, the question gone
-        assertNull(r.state.artPanel.value!!.question)
+        val p = assertNotNull(r.state.artPanel.value)
+        assertEquals(p.tiles[0].option.key, p.currentKeys[ArtSlot.BOX_2D])
+        assertEquals(ArtLayout(BackdropArt.BOX3D, GameListArt.SCREENSHOT), r.state.artLayout.value)   // no question, no switch
+        assertEquals(BackdropArt.BOX3D, r.state.settings.backdropArt)
+        val games = assertIs<Screen.Games>(r.state.screen.value)
+        assertEquals(games.entries.first { it.game.fileName == "Tetris.gb" }.game.box2dRef, p.current!!.inUse)
+        assertNotNull(p.current!!.inUse)
     }
 
     /** Opens GB, puts the row on [file] and MENU; the art item the menu offers (none, Fetch art or Change art). */
@@ -1146,12 +1148,12 @@ class ArtworkScreensTest {
         val p = assertNotNull(r.state.artPanel.value)
         assertEquals(ArtPanelPhase.READY, p.phase)
         assertEquals(listOf(tetris.id), store.files.keys.toList())                          // the fetch wrote the screenshot
-        val slots = p.tiles.map { it.option.slot }.toSet()
+        val slots = p.tabs.flatMap { it.tiles }.map { it.option.slot }.toSet()
         assertTrue(setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.HERO).all { it in slots }, "$slots")   // the kinds the panel lists today
         assertTrue(ArtSlot.BOX_3D !in slots && ArtSlot.SQUARE !in slots)
         assertNull(store.art(tetris.id, ArtSlot.BOX_2D))
-        val box = p.tiles.indexOfFirst { it.option.slot == ArtSlot.BOX_2D }
-        r.state.artPanelTap(box)
+        r.state.artPanelTab(p.tabs.indexOfFirst { it.slot == ArtSlot.BOX_2D })
+        r.state.artPanelTap(0)
         advanceUntilIdle()
         assertNotNull(store.art(tetris.id, ArtSlot.BOX_2D))
         assertEquals(ContentRef("file:///art/com.tetris.app.box2d.png"), assertNotNull(r.state.androidConsole).games.single().box2dRef)

@@ -6,13 +6,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,7 +41,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,12 +50,10 @@ import coil3.compose.AsyncImage
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NX_TILE_CORNER
+import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.SlidePanel
 import com.nxredux.mobile.ui.nx.nxModalButton
-import com.nxredux.mobile.settings.BackdropArt
-import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.ui.nx.nxModalSmall
-import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
 import com.nxredux.mobile.ui.nx.nxKeepRoom
@@ -66,33 +61,29 @@ import com.nxredux.mobile.ui.nx.nxKeepRoom
 /** The room above the panel's header and under its grid: tighter than the Details panel's, so the art grid gets it. */
 private val ART_PANEL_EDGE = 10.dp
 private val ART_TILE_GAP = 10.dp
-/** The grid's common columns: a 2-column section's tile spans 3, a 3-column one's 2. */
-private const val ART_GRID_COLUMNS = 6
+/** The grid's common columns: a 4-column tab's tile spans 5, a 5-column one's 4. */
+private const val ART_GRID_COLUMNS = 20
 
 /**
- * The art panel ([ArtPanel]) sliding in from the right over a game list: the game's name, then its pictures in one
- * section per art kind (a heading, then previews shaped to the art: landscape screenshots, portrait boxes, wide wheels;
- * a placeholder while one loads, "Couldn't load" dimmed when it could not), each with its source under it and a check
- * on the one in use in its section; Search again below them, the panel's message above. A message instead while the
- * art is fetched or the list read. After a box or wheel pick Layouts does not show, the question card over the
- * pictures ([backdropArt] and [listArt] are Layouts' values now; [onAnswer] with Switch or Keep). A tap on the scrim
- * closes it ([onDismiss]); a tap on a tile or Search again picks it ([onTap]).
+ * The art panel ([ArtPanel]) sliding in from the right over a game list: the game's name, then the shown tab's title
+ * and its choices (previews shaped to the art; a placeholder while one loads, "Couldn't load" dimmed when it could not),
+ * each with its source under it and a check on the one in use. A message instead while the art is fetched or the list
+ * read. A tap on the scrim closes it ([onDismiss]); a tap on a tile picks it ([onTap]).
  */
 @Composable
 fun ArtPanelOverlay(
-    panel: ArtPanel?, backdropArt: BackdropArt, listArt: GameListArt,
-    onTap: (Int) -> Unit, onAnswer: (Boolean) -> Unit, onDismiss: () -> Unit,
+    panel: ArtPanel?, onTap: (Int) -> Unit, onTab: (Int) -> Unit, onHint: (NxButton) -> Unit, onDismiss: () -> Unit,
 ) {
     // The last panel shown, so it slides out with its content after it closed.
     var last by remember { mutableStateOf(panel) }
     if (panel != null) last = panel
     SlidePanel(panel != null, onDismiss) {
-        last?.let { ArtPanelBody(it, backdropArt, listArt, onTap, onAnswer) }
+        last?.let { ArtPanelBody(it, onTap) }
     }
 }
 
 @Composable
-private fun ColumnScope.ArtPanelBody(p: ArtPanel, backdropArt: BackdropArt, listArt: GameListArt, onTap: (Int) -> Unit, onAnswer: (Boolean) -> Unit) {
+private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     Text(
@@ -104,62 +95,33 @@ private fun ColumnScope.ArtPanelBody(p: ArtPanel, backdropArt: BackdropArt, list
         when (p.phase) {
             ArtPanelPhase.FETCHING -> ArtPanelMessage("Fetching art…")
             ArtPanelPhase.LOADING -> ArtPanelMessage("Looking for pictures…")
-            ArtPanelPhase.READY -> ArtGrid(p, Modifier.alpha(if (p.question != null) 0.35f else 1f), onTap)   // role: the pictures dimmed under the question
+            ArtPanelPhase.READY -> p.current?.let { ArtGrid(p, it, onTap) }
         }
-        p.question?.let { q -> LayoutQuestionCard(q, layoutQuestionText(q, backdropArt, listArt), onAnswer, Modifier.align(Alignment.BottomCenter)) }
     }
-}
-
-/**
- * The grid item to bring into view for the flat [focus]: a tile in its section's first row brings the section's
- * heading (above it), the first tile the message too; any other tile, itself; Search again, its own.
- */
-private fun gridTopOf(p: ArtPanel, focus: Int): Int {
-    if (focus == 0) return 0
-    var item = if (p.message != null) 1 else 0
-    var left = focus
-    for (s in p.sections) {
-        if (left < s.tiles.size) return if (left < s.columns) item else item + 1 + left
-        item += 1 + s.tiles.size
-        left -= s.tiles.size
-    }
-    return item
-}
-
-/** The grid item of the flat [focus]: after the message's item, each section's heading and tiles; Search again's after them all. */
-private fun gridItemOf(p: ArtPanel, focus: Int): Int {
-    var item = if (p.message != null) 1 else 0
-    var left = focus
-    for (s in p.sections) {
-        if (left < s.tiles.size) return item + 1 + left
-        item += 1 + s.tiles.size
-        left -= s.tiles.size
-    }
-    return item
 }
 
 @Composable
-private fun ArtGrid(p: ArtPanel, modifier: Modifier, onTap: (Int) -> Unit) {
+private fun ArtGrid(p: ArtPanel, tab: ArtTab, onTap: (Int) -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val grid = rememberLazyGridState()
-    val focusItem = gridItemOf(p, p.focus)   // a tile's item, or Search again's after them
-    val topItem = gridTopOf(p, p.focus)       // the item that must show above it: its heading in a section's first row
-    val tileCount = p.sections.sumOf { it.tiles.size }
+    val columns = artTabColumns(tab.slot)
+    val first = if (p.message != null) 2 else 1   // the message's and the heading's items before the tiles
+    val focusItem = first + p.focus
+    val topItem = if (p.focus < columns) 0 else focusItem   // a first-row tile brings the heading (and message) too
     val fadePx = with(LocalDensity.current) { NX_SCROLL_FADE.roundToPx() }
     // A d-pad move past the viewport scrolls just far enough to show the focused item whole, clear of the fade, with the
     // row past it in view ([nxKeepRoom]; a neighbour not laid out yet taken as the focused row).
-    LaunchedEffect(focusItem, tileCount) {
+    LaunchedEffect(focusItem, p.tab, tab.tiles.size) {
         val info = grid.layoutInfo
         val item = info.visibleItemsInfo.firstOrNull { it.index == focusItem }
         val head = info.visibleItemsInfo.firstOrNull { it.index == topItem }
         val top = info.viewportStartOffset
         val end = info.viewportEndOffset - info.afterContentPadding
         when {
-            // The message and the first heading too when on the first tile; a section's heading with its first row.
             item == null || head == null -> grid.animateScrollToItem(topItem)
             else -> {
-                val h = item.offset.y + item.size.height - head.offset.y   // the heading (if any) and the focused row
+                val h = item.offset.y + item.size.height - head.offset.y
                 val above = if (topItem > 0) info.visibleItemsInfo.lastOrNull { it.offset.y + it.size.height <= head.offset.y }?.size?.height ?: item.size.height else null
                 val below = if (focusItem < info.totalItemsCount - 1) info.visibleItemsInfo.firstOrNull { it.offset.y >= item.offset.y + item.size.height }?.size?.height ?: item.size.height else null
                 val (b, a) = nxKeepRoom(h, above, below, fadePx, end - top)
@@ -171,7 +133,7 @@ private fun ArtGrid(p: ArtPanel, modifier: Modifier, onTap: (Int) -> Unit) {
         }
     }
     LazyVerticalGrid(
-        GridCells.Fixed(ART_GRID_COLUMNS), modifier.fillMaxSize().nxScrollFade(grid, strong = true), state = grid,
+        GridCells.Fixed(ART_GRID_COLUMNS), Modifier.fillMaxSize().nxScrollFade(grid, strong = true), state = grid,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(ART_TILE_GAP), verticalArrangement = Arrangement.spacedBy(ART_TILE_GAP),
     ) {
@@ -180,61 +142,12 @@ private fun ArtGrid(p: ArtPanel, modifier: Modifier, onTap: (Int) -> Unit) {
                 Text(m, color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
             }
         }
-        var first = 0
-        for (section in p.sections) {
-            val base = first
-            item(span = { GridItemSpan(maxLineSpan) }, key = "heading-${section.slot}") {
-                Text(
-                    section.title, Modifier.fillMaxWidth().padding(top = if (base == 0) 0.dp else 8.dp), color = colors.hint, fontFamily = font,
-                    fontSize = nxModalSmall(), fontWeight = FontWeight.SemiBold,
-                )
-            }
-            val span = ART_GRID_COLUMNS / section.columns
-            itemsIndexed(section.tiles, key = { _, t -> t.option.key }, span = { _, _ -> GridItemSpan(span) }) { j, t ->
-                val i = base + j
-                ArtTileView(t, section.aspect, lit = i == p.focus, current = p.isCurrent(t)) { onTap(i) }
-            }
-            first += section.tiles.size
+        item(span = { GridItemSpan(maxLineSpan) }, key = "heading-${tab.slot}") {
+            Text(tab.title, Modifier.fillMaxWidth(), color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), fontWeight = FontWeight.SemiBold)
         }
-        item(span = { GridItemSpan(maxLineSpan) }, key = "search-again") {
-            ArtPanelPill("Search again", p.onSearchAgain, Modifier.fillMaxWidth().padding(top = 4.dp), tileCount) { onTap(tileCount) }
-        }
-    }
-}
-
-/** A pill button of the panel: the lit one in the accent, the other outlined. [key] restarts its tap handler. */
-@Composable
-private fun ArtPanelPill(label: String, lit: Boolean, modifier: Modifier, key: Any, onTap: () -> Unit) {
-    val colors = LocalNxColors.current
-    Text(
-        label, color = if (lit) colors.onAccent else colors.listText, fontFamily = LocalNxFont.current, fontSize = nxModalSmall(),
-        fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-        modifier = modifier.clip(RoundedCornerShape(50))
-            .then(if (lit) Modifier.background(colors.accent) else Modifier.border(1.dp, colors.inkEdge, RoundedCornerShape(50)))
-            .pointerInput(key) { detectTapGestures { onTap() } }
-            .padding(vertical = 9.dp),
-    )
-}
-
-/**
- * The question after a box, wheel or mix pick (a mix's asks about List art only), a card in the panel: "Show this
- * picture?", its [text], then Switch and Keep (the lit one in the accent; a tap answers, [onAnswer] true for Switch).
- */
-@Composable
-private fun LayoutQuestionCard(q: LayoutQuestion, text: String, onAnswer: (Boolean) -> Unit, modifier: Modifier) {
-    val colors = LocalNxColors.current
-    val font = LocalNxFont.current
-    Column(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(12.dp)).background(colors.modalCard)
-            .border(1.dp, colors.inkEdge, RoundedCornerShape(12.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(LAYOUT_QUESTION_TITLE, color = colors.listText, fontFamily = font, fontSize = nxModalButton(), fontWeight = FontWeight.SemiBold)
-        Text(text, color = colors.hint, fontFamily = font, fontSize = nxModalText())
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ART_TILE_GAP)) {
-            for ((label, yes) in listOf(LAYOUT_QUESTION_YES to true, LAYOUT_QUESTION_NO to false)) {
-                ArtPanelPill(label, q.yesFocused == yes, Modifier.weight(1f), yes) { onAnswer(yes) }
-            }
+        val span = ART_GRID_COLUMNS / columns
+        itemsIndexed(tab.tiles, key = { _, t -> t.option.key }, span = { _, _ -> GridItemSpan(span) }) { i, t ->
+            ArtTileView(t, tab.aspect, lit = i == p.focus, current = p.isCurrent(t)) { onTap(i) }
         }
     }
 }
