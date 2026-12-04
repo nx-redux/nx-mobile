@@ -283,11 +283,13 @@ class ArtworkScreensTest {
         val job = assertIs<Screen.ArtworkProgress>(r.state.screen.value).job
         assertEquals(JobPhase.PAUSED, job.phase)
         r.state.onButton(NxButton.B)
-        assertEquals("Resume art fetch (${job.done}/${job.total})", words().first())
+        // Paused: no row of its own; Progress resumes it (Y).
+        assertEquals(listOf("Fetch missing art", "Fetch by console", "Progress", "Settings"), words())
 
-        r.state.pick(ArtworkAction.RESUME); runCurrent()
-        if (r.state.screen.value !is Screen.Artwork) r.state.onButton(NxButton.B)
-        assertTrue(words().none { it.startsWith("Resume") }, "${words()}")
+        r.state.pick(ArtworkAction.PROGRESS)
+        r.state.onButton(NxButton.Y); runCurrent()
+        assertEquals(JobPhase.RUNNING, assertIs<Screen.ArtworkProgress>(r.state.screen.value).job.phase)
+        r.state.onButton(NxButton.B)
         advanceUntilIdle()
         r.state.pick(ArtworkAction.PROGRESS)
         assertEquals(JobPhase.DONE, assertIs<Screen.ArtworkProgress>(r.state.screen.value).job.phase)
@@ -497,7 +499,7 @@ class ArtworkScreensTest {
         assertFalse(r.state.resetScreen().running)
 
         r.state.onButton(NxButton.B); r.state.onButton(NxButton.B)
-        r.state.pick(ArtworkAction.RESUME); runCurrent()                                      // running again
+        r.state.pick(ArtworkAction.PROGRESS); r.state.onButton(NxButton.Y); runCurrent()     // running again
         r.state.onButton(NxButton.B)
         r.state.pick(ArtworkAction.SETTINGS)
         r.state.openReset()
@@ -1334,7 +1336,7 @@ class ArtworkScreensTest {
         assertTrue(r.state.artworkStagePage(r.state.screen.value).rows.any { it.action == ArtworkAction.PROGRESS })
     }
 
-    // On the root the right frame previews the highlighted word's page; Fetch missing art and Resume have none.
+    // On the root the right frame previews the highlighted word's page; Fetch missing art has none.
     @Test fun the_root_previews_the_highlighted_word() = runTest {
         val r = rig()
         r.http.latency = 5_000
@@ -1342,7 +1344,6 @@ class ArtworkScreensTest {
         val consoles = assertIs<Screen.ArtworkConsoles>(r.state.artworkPreview(ArtworkAction.FETCH_BY_CONSOLE))
         val settings = assertIs<Screen.ArtworkSettings>(r.state.artworkPreview(ArtworkAction.SETTINGS))
         assertNull(r.state.artworkPreview(ArtworkAction.FETCH_MISSING))
-        assertNull(r.state.artworkPreview(ArtworkAction.RESUME))
         r.state.pick(ArtworkAction.FETCH_BY_CONSOLE)
         assertEquals(assertIs<Screen.ArtworkConsoles>(r.state.screen.value).rows, consoles.rows)
         r.state.onButton(NxButton.B)
@@ -1415,16 +1416,12 @@ class ArtworkScreensTest {
         tapWord(ArtworkAction.SETTINGS)
         assertTrue(assertIs<Screen.ArtworkProgress>(r.state.screen.value).confirmCancel)
         r.state.onButton(NxButton.B)
-        // Resume gone since the words were drawn: its tap does nothing.
-        r.state.onButton(NxButton.Y); runCurrent()                                         // paused: Resume among the words
+        // Pausing adds no word: the words drawn stay where they were.
         val drawn = r.state.artworkStagePage(r.state.screen.value).rows
-        val resume = drawn.indexOfFirst { it.action == ArtworkAction.RESUME }
-        assertTrue(resume >= 0, "$drawn")
-        r.state.onButton(NxButton.Y); runCurrent()                                         // running again: Resume is gone
-        r.state.select(1)
-        r.state.artworkWordTap(resume)                                                     // not the word now in its place either
+        r.state.onButton(NxButton.Y); runCurrent()
+        assertEquals(drawn, r.state.artworkStagePage(r.state.screen.value).rows)
+        r.state.onButton(NxButton.Y); runCurrent()
         assertEquals(JobPhase.RUNNING, assertIs<Screen.ArtworkProgress>(r.state.screen.value).job.phase)
-        assertEquals(1, r.state.selection.value.index)                                     // Progress not opened again
     }
 
     @Test fun the_context_menu_fetch_art_opens_the_panel_fetches_then_lists_the_options() = runTest {

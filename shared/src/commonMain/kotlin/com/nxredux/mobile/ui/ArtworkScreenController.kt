@@ -137,7 +137,6 @@ internal class ArtworkScreenController(
                 val row = s.rows.getOrNull(selection.value.index) ?: return
                 pageSelection = selection.value
                 when (row.action) {
-                    ArtworkAction.RESUME -> { controller.resume(); openProgress() }
                     ArtworkAction.FETCH_MISSING -> fetchMissing()
                     ArtworkAction.FETCH_BY_CONSOLE -> openConsoles()
                     ArtworkAction.PROGRESS -> openProgress()
@@ -387,7 +386,7 @@ internal class ArtworkScreenController(
         ArtworkAction.FETCH_BY_CONSOLE -> Screen.ArtworkConsoles(consoleRows())
         ArtworkAction.PROGRESS -> Screen.ArtworkProgress(controller.state.value)
         ArtworkAction.SETTINGS -> more.settingsPage()
-        ArtworkAction.RESUME, ArtworkAction.FETCH_MISSING -> null
+        ArtworkAction.FETCH_MISSING -> null
     }
 
     /**
@@ -408,7 +407,7 @@ internal class ArtworkScreenController(
             ArtworkAction.FETCH_BY_CONSOLE -> { openConsoles(); selectRow(row) }
             ArtworkAction.PROGRESS -> { openProgress(); selectRow(row) }
             ArtworkAction.SETTINGS -> more.openSettings(more.settingsPage().rows.getOrNull(row)?.kind)
-            ArtworkAction.RESUME, ArtworkAction.FETCH_MISSING -> Unit
+            ArtworkAction.FETCH_MISSING -> Unit
         }
     }
 

@@ -15,7 +15,7 @@ import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.scraper.SsQuota
 
 /** The Artwork page's rows. */
-enum class ArtworkAction { RESUME, FETCH_MISSING, FETCH_BY_CONSOLE, PROGRESS, SETTINGS }
+enum class ArtworkAction { FETCH_MISSING, FETCH_BY_CONSOLE, PROGRESS, SETTINGS }
 
 /** Where a free SteamGridDB API key is made. */
 const val SGDB_KEY_URL = "https://www.steamgriddb.com/profile/preferences/api"
@@ -153,7 +153,7 @@ internal fun resetConfirmText(size: String, kind: ArtSlot?, stillOn: Boolean): S
 /** The Artwork page's status lines: the stopped sources' notes, or why the build can't fetch. */
 internal fun artworkDetails(available: Boolean, state: ScrapeState): List<String> = buildList {
     if (!available) { add("Artwork fetching isn't available in this build."); return@buildList }
-    // No job line (Progress and Resume show it) and no per-source account lines (the Account page has them): here they
+    // No job line (Progress shows it) and no per-source account lines (the Account page has them): here they
     // cost rows on a narrow screen.
     state.notes.values.forEach(::add)
 }
@@ -161,12 +161,12 @@ internal fun artworkDetails(available: Boolean, state: ScrapeState): List<String
 internal fun quotaText(q: SsQuota): String = "${groupThousands(q.today)} / ${groupThousands(q.max)}"
 
 
-/** The Artwork page's rows: [available] false leaves Settings only; Progress once there is a job, or with [progress] (beside a starting one). */
+/**
+ * The Artwork page's rows: [available] false leaves Settings only; Progress once there is a job, or with [progress]
+ * (beside a starting one). A paused job is resumed from Progress (Y), so it has no row of its own.
+ */
 internal fun artworkRows(available: Boolean, state: ScrapeState, replace: Boolean, progress: Boolean = false): List<ArtworkRow> = buildList {
     if (!available) { add(ArtworkRow(ArtworkAction.SETTINGS, "Settings")); return@buildList }
-    if (state.phase == JobPhase.PAUSED && state.items.any { it.status == ItemStatus.WAITING }) {
-        add(ArtworkRow(ArtworkAction.RESUME, "Resume art fetch (${state.done}/${state.total})"))
-    }
     add(ArtworkRow(ArtworkAction.FETCH_MISSING, if (replace) "Fetch all art" else "Fetch missing art"))
     add(ArtworkRow(ArtworkAction.FETCH_BY_CONSOLE, "Fetch by console"))
     if (state.phase != JobPhase.IDLE || progress) add(ArtworkRow(ArtworkAction.PROGRESS, "Progress"))
