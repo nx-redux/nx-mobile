@@ -4268,7 +4268,8 @@ class AppState(
         (_screen.value as? Screen.Onboarding)?.let { onboardingUi.onOnboardingButton(it, button); return }
         netplay?.takeIf { it.page.value != null }?.let { it.onButton(button); return }   // the Netplay sheet over a game list
         // The row edit takes the press (A first, then LEFT / RIGHT), or on two panes has the page hear LEFT / RIGHT as its own B / A.
-        val heard = settingsUi.onRowEditButton(_screen.value, button) ?: return
+        val edited = settingsUi.onRowEditButton(_screen.value, button) ?: return
+        val heard = if (settingsUi.settingsSplit) artworkTwoPaneButton(_screen.value, edited, _selection.value.index) else edited
         // A held direction turned into B or A acts once: its repeats would climb or open one page per repeat.
         if (repeat && heard != button) return
         onPageButton(heard, repeat)

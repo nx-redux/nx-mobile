@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.nxredux.mobile.ui.nx.NxButton
 
 /** Which pane of the two-pane Settings a screen is: the categories (left) or a category's pages (right). */
 enum class SettingsPane { LEFT, RIGHT }
@@ -137,6 +138,23 @@ fun gameTimeSplitView(window: DpSize, screen: Screen): Boolean = settingsSplit(w
  */
 fun artworkSplitView(window: DpSize, screen: Screen): Boolean =
     settingsSplit(window) && (screen is Screen.Artwork || artworkSplitLevel(screen))
+
+/** The Artwork page's words whose page opens in the right frame: RIGHT goes into it, as A. Fetch missing art has none. */
+private val ARTWORK_OPENS = setOf(ArtworkAction.FETCH_BY_CONSOLE, ArtworkAction.PROGRESS, ArtworkAction.SETTINGS)
+
+/**
+ * [button] as an Artwork page hears it on the split stage ([artworkSplitView]), as the two-pane Settings: RIGHT on a word
+ * whose page opens in the right frame ([selected] row) is A, LEFT on a page under it is B (back a level). Artwork's
+ * Settings rows get theirs from the row edit ([rowEditTwoPane]); a confirm or the key card keeps LEFT / RIGHT.
+ */
+internal fun artworkTwoPaneButton(screen: Screen, button: NxButton, selected: Int): NxButton = when (screen) {
+    is Screen.Artwork ->
+        if (button == NxButton.RIGHT && screen.tipFocus < 0 && screen.rows.getOrNull(selected)?.action in ARTWORK_OPENS) NxButton.A else button
+    is Screen.ArtworkConsoles -> if (button == NxButton.LEFT) NxButton.B else button
+    is Screen.ArtworkProgress -> if (button == NxButton.LEFT && !screen.confirmCancel) NxButton.B else button
+    is Screen.ArtworkReset -> if (button == NxButton.LEFT && !screen.confirm) NxButton.B else button
+    else -> button
+}
 
 /** Whether [screen] is a page under the Artwork page, drawn in the stage's right frame when the window splits ([artworkSplitView]). */
 fun artworkSplitLevel(screen: Screen): Boolean =

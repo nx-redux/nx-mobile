@@ -952,6 +952,33 @@ class ArtworkScreensTest {
         assertTrue("Signed out" in r.notices)
     }
 
+    // Two columns, as Settings: RIGHT opens the highlighted word's page (never starts a fetch), LEFT goes back a level.
+    @Test fun left_and_right_move_between_the_columns_on_a_split_window() = runTest {
+        val r = rig()
+        r.state.onSettingsSplit(true)
+        r.state.openArtwork()
+        fun page() = assertIs<Screen.Artwork>(r.state.screen.value)
+        fun at(a: ArtworkAction) = page().rows.indexOfFirst { it.action == a }
+        r.state.select(at(ArtworkAction.FETCH_MISSING)); r.state.onButton(NxButton.RIGHT)
+        assertIs<Screen.Artwork>(r.state.screen.value)
+        r.state.select(at(ArtworkAction.SETTINGS)); r.state.onButton(NxButton.RIGHT)
+        val settingsPage = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
+        r.state.select(settingsPage.rows.indexOfFirst { it.kind == ArtworkSettingKind.RESET }); r.state.onButton(NxButton.RIGHT)
+        assertIs<Screen.ArtworkReset>(r.state.screen.value)
+        r.state.onButton(NxButton.LEFT)
+        assertIs<Screen.ArtworkSettings>(r.state.screen.value)
+        r.state.onButton(NxButton.LEFT)
+        assertIs<Screen.Artwork>(r.state.screen.value)
+        r.state.select(at(ArtworkAction.FETCH_BY_CONSOLE)); r.state.onButton(NxButton.RIGHT)
+        assertIs<Screen.ArtworkConsoles>(r.state.screen.value)
+        r.state.onButton(NxButton.LEFT)
+        assertIs<Screen.Artwork>(r.state.screen.value)
+
+        r.state.onSettingsSplit(false)   // one page at a time: LEFT / RIGHT do nothing on the page
+        r.state.select(at(ArtworkAction.SETTINGS)); r.state.onButton(NxButton.RIGHT)
+        assertIs<Screen.Artwork>(r.state.screen.value)
+    }
+
     @Test fun steamgriddb_key_removal_is_dimmed_while_art_downloads() = runTest {
         val r = rig(sgdb = true)
         r.settings.ssUsername = "me"; r.settings.ssPassword = "secret"
