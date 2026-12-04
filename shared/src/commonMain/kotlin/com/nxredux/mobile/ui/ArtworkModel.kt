@@ -67,10 +67,8 @@ internal val RESET_KINDS = listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BO
 internal const val RESET_LINE = "Deletes only art this app fetched. Art you added yourself is kept."
 internal const val RESET_RUNNING_LINE = "Pause or finish the art fetch first."
 
-/** The confirm's buttons; Delete and turn off only while the kind is still on in Art to fetch. */
-internal const val RESET_DELETE = "Delete"
-internal const val RESET_TURN_OFF = "Delete and turn off"
-internal const val RESET_CANCEL = "Cancel"
+/** The confirm's buttons, Delete first ([Screen.ArtworkReset.choice]). */
+internal val RESET_CHOICES = listOf("Delete", "Cancel")
 
 internal fun resetKindLabel(k: ArtSlot): String = when (k) {
     ArtSlot.SCREENSHOT, ArtSlot.HERO -> "Screenshot"
@@ -130,10 +128,6 @@ internal fun resetConfirmText(size: String, kind: ArtSlot?, stillOn: Boolean): S
     if (kind == null || !stillOn) return text
     return "$text ${resetKindLabel(kind)} is still on in Art to fetch, so the next fetch brings them back."
 }
-
-/** The confirm's buttons: Delete, Delete and turn off while the kind is still on in Art to fetch, Cancel. */
-internal fun resetChoices(stillOn: Boolean): List<String> =
-    if (stillOn) listOf(RESET_DELETE, RESET_TURN_OFF, RESET_CANCEL) else listOf(RESET_DELETE, RESET_CANCEL)
 
 /** The Artwork page's status lines: the stopped sources' notes, or why the build can't fetch. */
 internal fun artworkDetails(available: Boolean, state: ScrapeState): List<String> = buildList {

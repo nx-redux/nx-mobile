@@ -244,8 +244,8 @@ sealed interface Screen {
     /**
      * Settings -> Reset artwork: one row per kind of [offered], then All art, each with what it would delete ([sizes],
      * null while they load); [running]: an art fetch runs, so nothing can be deleted. [confirm]: the delete dialog for
-     * [kind] (null: All art), [stillOn] while that kind is on in Art to fetch, [choice] its button the pad is on
-     * ([resetChoices]).
+     * [kind] (null: All art), [stillOn] while that kind is on in Art to fetch (its text says so), [choice] its button the
+     * pad is on ([RESET_CHOICES]).
      */
     data class ArtworkReset(
         val offered: List<ArtSlot> = RESET_KINDS, val sizes: com.nxredux.mobile.scraper.ResetSizes? = null, val running: Boolean = false,

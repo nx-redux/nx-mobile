@@ -370,8 +370,7 @@ class ArtworkScreensTest {
             resetConfirmText("41 MB", ArtSlot.WHEEL, stillOn = true),
         )
         assertEquals("554 MB for every console. Art you added yourself is kept.", resetConfirmText("554 MB", null, stillOn = false))
-        assertEquals(listOf("Delete", "Cancel"), resetChoices(stillOn = false))
-        assertEquals(listOf("Delete", "Delete and turn off", "Cancel"), resetChoices(stillOn = true))
+        assertEquals(listOf("Delete", "Cancel"), RESET_CHOICES)
         assertEquals("Deleted 1 file", resetText(ResetResult(1)))
         assertEquals("Deleted 4 files", resetText(ResetResult(4)))
         assertEquals("Pause or finish the art fetch first.", resetText(ResetResult(0, refused = true)))
@@ -426,7 +425,6 @@ class ArtworkScreensTest {
         val s = r.state.resetScreen()
         assertEquals("Delete fetched screenshots?", resetConfirmTitle(s.kind))
         assertEquals("1 B for every console. Art you added yourself is kept.", resetConfirmText(resetSizeText(s, ResetRow.Kind(ArtSlot.SCREENSHOT))!!, s.kind, s.stillOn))
-        assertEquals(listOf("Delete", "Cancel"), resetChoices(s.stillOn))
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
         assertTrue("Deleted 1 file" in r.notices, "${r.notices}")
@@ -435,14 +433,14 @@ class ArtworkScreensTest {
         assertEquals("1 B", r.state.resetSizes()["2D boxes"])                                // the other kind stays
         // Cancel closes the confirm, deleting nothing.
         confirmReset(r.state, "2D boxes")
-        repeat(2) { r.state.onButton(NxButton.RIGHT) }
+        r.state.onButton(NxButton.RIGHT)
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
         assertFalse(r.state.resetScreen().confirm)
         assertEquals("1 B", r.state.resetSizes()["2D boxes"])
     }
 
-    @Test fun reset_offers_turning_off_a_kind_still_on() = runTest {
+    @Test fun reset_says_when_a_kind_is_still_on_in_art_to_fetch() = runTest {
         val r = resetRig()
         confirmReset(r.state, "2D boxes")
         val s = r.state.resetScreen()
@@ -451,12 +449,12 @@ class ArtworkScreensTest {
             "1 B for every console. Art you added yourself is kept. 2D box is still on in Art to fetch, so the next fetch brings them back.",
             resetConfirmText(resetSizeText(s, ResetRow.Kind(ArtSlot.BOX_2D))!!, s.kind, s.stillOn),
         )
-        r.state.onButton(NxButton.RIGHT); r.state.onButton(NxButton.A)                      // Delete and turn off
+        r.state.onButton(NxButton.A)                                                         // Delete: the setting stays on
         advanceUntilIdle()
-        assertFalse(r.settings.artBox2d)
+        assertTrue(r.settings.artBox2d)
         assertEquals("None", r.state.resetSizes()["2D boxes"])
 
-        // All art: one confirm, nothing to turn off.
+        // All art: no kind still on to mention.
         confirmReset(r.state)
         assertEquals("Delete all fetched art?", resetConfirmTitle(r.state.resetScreen().kind))
         assertFalse(r.state.resetScreen().stillOn)

@@ -246,10 +246,10 @@ internal fun ArtworkDialogs(screen: Screen, state: AppState, onHint: (NxButton) 
         }
         is Screen.ArtworkReset -> if (screen.confirm) {
             val row = screen.kind?.let(ResetRow::Kind) ?: ResetRow.All
-            // Delete, Delete and turn off (a kind still on in Art to fetch), Cancel; the pad's choice is held in the screen.
+            // Delete and Cancel; the pad's choice is held in the screen.
             NxChoiceDialog(
                 resetConfirmTitle(screen.kind), resetConfirmText(resetSizeText(screen, row).orEmpty(), screen.kind, screen.stillOn),
-                resetChoices(screen.stillOn), screen.choice,
+                RESET_CHOICES, screen.choice,
                 onChoose = state::artworkResetChoose, onCancel = { onHint(NxButton.B) },
             )
         }

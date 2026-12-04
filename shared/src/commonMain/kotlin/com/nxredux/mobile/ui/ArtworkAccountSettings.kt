@@ -342,15 +342,10 @@ internal class ArtworkAccountSettings(
 
     fun onResetButton(s: Screen.ArtworkReset, button: NxButton) {
         if (s.confirm) {
-            val last = resetChoices(s.stillOn).lastIndex
             when (button) {
-                NxButton.LEFT -> screen.value = s.copy(choice = (s.choice - 1).coerceAtLeast(0))
-                NxButton.RIGHT -> screen.value = s.copy(choice = (s.choice + 1).coerceAtMost(last))
-                NxButton.A -> when (resetChoices(s.stillOn).getOrNull(s.choice)) {
-                    RESET_DELETE -> runReset(s, turnOff = false)
-                    RESET_TURN_OFF -> runReset(s, turnOff = true)
-                    else -> screen.value = s.copy(confirm = false)
-                }
+                NxButton.LEFT -> screen.value = s.copy(choice = 0)
+                NxButton.RIGHT -> screen.value = s.copy(choice = RESET_CHOICES.lastIndex)
+                NxButton.A -> if (s.choice == 0) runReset(s) else screen.value = s.copy(confirm = false)
                 NxButton.B -> screen.value = s.copy(confirm = false)
                 else -> Unit
             }
@@ -369,20 +364,14 @@ internal class ArtworkAccountSettings(
         }
     }
 
-    /** A tap on the confirm's button [choice] ([resetChoices]). */
+    /** A tap on the confirm's button [choice] ([RESET_CHOICES]). */
     fun chooseReset(s: Screen.ArtworkReset, choice: Int) {
         if (s.confirm) onResetButton(s.copy(choice = choice), NxButton.A)
     }
 
-    /** Deletes the confirm's kind (or all art) for every console, then reads the sizes again; [turnOff]: its Art to fetch setting too. */
-    private fun runReset(s: Screen.ArtworkReset, turnOff: Boolean) {
+    /** Deletes the confirm's kind (or all art) for every console, then reads the sizes again. */
+    private fun runReset(s: Screen.ArtworkReset) {
         screen.value = s.copy(confirm = false)
-        if (turnOff) when (s.kind) {
-            ArtSlot.BOX_2D -> settings.artBox2d = false
-            ArtSlot.WHEEL -> settings.artWheel = false
-            ArtSlot.MIX -> settings.artMix = false
-            else -> Unit
-        }
         loader.start(message = "Deleting art…", cancellable = false) {
             guardArtwork(error) {
                 host.showNotice(resetText(controller.resetArt(null, s.kind?.let(::setOf))))
