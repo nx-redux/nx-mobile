@@ -69,7 +69,8 @@ interface ScraperCredentials {
 
 /**
  * Which kinds of art a game has: [box] = boxart or box2d (a SteamGridDB grid is written as the 2D box); a
- * [screenshot] (a SteamGridDB hero is written as one: [heroShot]). It has art ([complete]) with both, and with its [mix]
+ * [screenshot], or a stand-in for one ([heroShot]: a SteamGridDB hero written as one, or landscape art without a real
+ * screenshot, so such a game is not fetched again for it). It has art ([complete]) with both, and with its [mix]
  * when [needMix] (Mix on, [ArtExtras.mix]) and it has something to make one from ([mixInput]); a fetch asks
  * only for what it lacks. [box2d] and [wheel] (the optional extras) never count toward it beyond the box. [boxart]: the
  * 3D box (by default any [box]).
@@ -79,15 +80,18 @@ data class ArtHave(
     val box2d: Boolean = false, val wheel: Boolean = false, val mix: Boolean = false, val needMix: Boolean = false,
     val boxart: Boolean = box, val heroShot: Boolean = false,
 ) {
-    /** A screenshot that is not a hero, or a box (3D or 2D): NX Redux's mix needs one of them, so only then is a mix needed. */
+    /**
+     * A screenshot that is not a stand-in, or a box (3D or 2D): NX Redux's mix needs one of them, so only then is a mix
+     * needed.
+     */
     val mixInput: Boolean get() = (screenshot && !heroShot) || boxart || box2d
     val complete: Boolean get() = box && screenshot && (!needMix || mix || !mixInput)
 
     companion object {
         fun of(art: ArtRefs, needMix: Boolean = false) = ArtHave(
-            box = art.boxart != null || art.box2d != null, screenshot = art.screenshot != null,
+            box = art.boxart != null || art.box2d != null, screenshot = art.screenshot != null || art.landscape != null,
             box2d = art.box2d != null, wheel = art.wheel != null, mix = art.mix != null, needMix = needMix, boxart = art.boxart != null,
-            heroShot = art.heroShot,
+            heroShot = if (art.screenshot != null) art.heroShot else art.landscape != null,
         )
     }
 }

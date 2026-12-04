@@ -833,6 +833,11 @@ class ScrapeEngine(
         if (storageFailed) throw JobPause(STORAGE)
         // Under Replace, a real screenshot kept because only a hero came is the game's screenshot, not a missing one.
         if (needShot && heroWithheld) { needShot = false; got++ }
+        // No real screenshot came: landscape art on file stands in for it, as a hero does, so the game is not left to be
+        // fetched again for one. Never over a real screenshot kept on file.
+        val landscape = ref.art.landscape != null || before.landscape != null || ArtSlot.LANDSCAPE in wrote
+        val realShot = (before.screenshot != null && !before.heroShot) || (ref.art.screenshot != null && !ref.art.heroShot)
+        if (needShot && landscape && !realShot) { needShot = false; got++; standInOnly = true }
         return when {
             got == wantedCount && (wantedCount > 0 || !wantMix || mixDone) -> ItemStatus.DONE to doneReason(writers, standInOnly)
             got > 0 || writers.isNotEmpty() -> ItemStatus.PARTIAL to (if (needBox) NO_BOX else if (needShot) NO_SCREENSHOT else NO_MIX)

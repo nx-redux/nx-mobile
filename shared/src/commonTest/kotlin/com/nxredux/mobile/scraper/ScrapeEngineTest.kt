@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -156,6 +157,58 @@ class ScrapeEngineTest {
         val item = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART))).items.single()
         assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, item.status to item.reason)
         assertTrue(sgdb.asked.isEmpty())
+    }
+
+    @Test fun landscape_art_stands_in_for_a_missing_screenshot_in_completeness() {
+        val have = ArtHave.of(ArtRefs(box2d = "b", landscape = "l"), needMix = true)
+        assertTrue(have.screenshot && have.heroShot)
+        assertTrue(ArtHave.of(ArtRefs(box2d = "b", landscape = "l")).complete)
+        assertFalse(ArtHave.of(ArtRefs(landscape = "l"), needMix = true).mixInput)   // never a mix input
+        // A real screenshot stays the game's screenshot, landscape art or not.
+        assertFalse(ArtHave.of(ArtRefs(box2d = "b", screenshot = "s", landscape = "l")).heroShot)
+    }
+
+    @Test fun a_game_with_its_box_and_landscape_art_is_not_fetched_again() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
+        val rig = Rig(this, more = listOf(sgdb))
+        rig.fs.putMedia("boxart2d", "Tetris.png", byteArrayOf(1)); rig.fs.putMedia("landscape", "Tetris.png", byteArrayOf(2))
+        rig.http.on("https://", OK_PNG)
+        val art = ArtRefs(box2d = "Home/Roms/GB/.media/boxart2d/Tetris.png", landscape = "Home/Roms/GB/.media/landscape/Tetris.png")
+        val item = rig.run(listOf(tetris.copy(have = ArtHave.of(art), art = art))).items.single()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, item.status to item.reason)
+        assertTrue(sgdb.asked.isEmpty())
+        assertEquals(0, rig.http.count("romnom="))
+    }
+
+    @Test fun landscape_art_fetched_with_no_screenshot_found_makes_the_game_done() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb))
+        rig.http.on("romnom=Tetris.gb", found("box-2D" to "https://m/b.png"))
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(tetris)).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertTrue(item.reason!!.contains(ScrapeEngine.NO_SCREENSHOT), item.reason)   // noted as a stand-in, as a hero was
+        val art = rig.arts.last().second
+        assertNull(art.screenshot)
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", art.landscape)
+        assertTrue(ArtHave.of(art).complete)
+    }
+
+    @Test fun replace_still_fetches_a_real_screenshot_beside_landscape_art() = runTest {
+        val rig = Rig(this)
+        rig.fs.putMedia("boxart2d", "Tetris.png", byteArrayOf(1)); rig.fs.putMedia("landscape", "Tetris.png", byteArrayOf(2))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        val art = ArtRefs(box2d = "Home/Roms/GB/.media/boxart2d/Tetris.png", landscape = "Home/Roms/GB/.media/landscape/Tetris.png")
+        val item = rig.run(listOf(tetris.copy(have = ArtHave.of(art), art = art)), replace = true).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertFalse(item.reason.orEmpty().contains(ScrapeEngine.NO_SCREENSHOT), item.reason)
+        val now = rig.arts.last().second
+        assertNotNull(now.screenshot)
+        assertFalse(ArtHave.of(now).heroShot)
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", now.landscape)   // kept beside it
     }
 
     @Test fun records_every_option_slot_hit_it_sees() = runTest {
