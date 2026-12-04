@@ -19,7 +19,11 @@ import kotlin.test.assertTrue
 
 /** Tools -> Artwork for the Android games console: lookup by label, then search; only `ss`, written to the art store. */
 class AndroidScrapeTest {
-    private class Rig(scope: TestScope, val store: AndroidArtStore? = FakeArtStore(), sgdbKey: String? = null, var mix: Boolean = false, auth: ScraperAuth = ScraperAuth("DEV", "DEVPW"), val infoFiles: MemoryPrivateFiles? = null) {
+    private class Rig(
+        scope: TestScope, val store: AndroidArtStore? = FakeArtStore(), sgdbKey: String? = null, var mix: Boolean = false,
+        auth: ScraperAuth = ScraperAuth("DEV", "DEVPW"), val infoFiles: MemoryPrivateFiles? = null, more: List<ArtSource> = emptyList(),
+        var kinds: ArtExtras = ArtExtras(),
+    ) {
         val http = FakeHttp().apply { clock = { scope.testScheduler.currentTime } }
         val options = mutableListOf<Triple<String, List<ArtOption>, Boolean>>()
         /** Each early report ([ScrapeEngine.run]'s found) with the full-size downloads made by then. */
@@ -35,9 +39,9 @@ class AndroidScrapeTest {
             http, fitter, hasher, Scrape.homeTree(), Scrape.home, { auth }, { scope.testScheduler.currentTime }, { delay(it) },
             onArt = { p, a -> arts += p to a }, onWritten = { written += it },
             androidArt = store, onAndroidArt = { refreshed++ },
-            more = listOfNotNull(sgdbKey?.let { k -> SteamGridDbSource(http, { k }, { scope.testScheduler.currentTime }) { delay(it) } }),
+            more = listOfNotNull(sgdbKey?.let { k -> SteamGridDbSource(http, { k }, { scope.testScheduler.currentTime }) { delay(it) } }) + more,
             onOptions = { p, o, w -> options += Triple(p, o, w) }, picked = { picks[it].orEmpty() },
-            extras = { ArtExtras(mix = mix) }, pixels = pixels, infoFiles = infoFiles,
+            extras = { kinds.copy(mix = mix) }, pixels = pixels, infoFiles = infoFiles,
         )
         val files get() = (store as FakeArtStore).files
         val others get() = (store as FakeArtStore).others
@@ -236,21 +240,26 @@ class AndroidScrapeTest {
         rig.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
         rig.http.on("grids/game/", Scrape.json(SgdbFixtures.grids))
         rig.http.on("logos/game/", Scrape.json(SgdbFixtures.logos))
+        rig.http.on("https://cdn2.", OK_PNG)
         rig.run(listOf(tetris), wide = true)
         assertTrue(rig.http.calls.any { it.contains("search/autocomplete/Tetris") })
         val (_, options, wide) = rig.options.single()
         assertEquals(true, wide)
-        // Landscape art offered as the screenshot's stand-in (a hero), and logos; no square or portrait: the store has none.
-        assertEquals(setOf(ArtSlot.HERO, ArtSlot.WHEEL), options.filter { it.source == SourceId.SGDB }.map { it.slot }.toSet())
+        // Each SteamGridDB kind in its own tab, as a ROM game's; logos too. No hero: landscape art has its own slot.
+        assertEquals(
+            setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL),
+            options.filter { it.source == SourceId.SGDB }.map { it.slot }.toSet(),
+        )
         assertEquals(
             listOf("https://cdn2.steamgriddb.com/grid/11.png", "https://cdn2.steamgriddb.com/grid/13.png"),
-            options.filter { it.slot == ArtSlot.HERO }.map { it.url },
+            options.filter { it.slot == ArtSlot.LANDSCAPE }.map { it.url },
         )
-        assertEquals(listOf(Sgdb.landscapes(5247)), rig.http.calls.filter { "grids/game/" in it })
         assertTrue(rig.http.calls.none { "heroes/" in it })
         assertTrue(options.any { it.source == SourceId.SS && it.slot == ArtSlot.SCREENSHOT })
-        assertContentEquals(byteArrayOf(7), rig.files[tetris.fileName])                    // the wide pass writes nothing
-        assertTrue(rig.http.calls.none { it.startsWith("https://m/") || it.startsWith("https://cdn2.") })
+        assertContentEquals(byteArrayOf(7), rig.files[tetris.fileName])                    // the screenshot is kept
+        assertFalse(rig.store.heroShot(tetris.fileName))
+        assertNotNull(rig.store.art(tetris.fileName, ArtSlot.LANDSCAPE))                  // the missing kinds written, as a ROM's
+        assertTrue(rig.http.calls.none { it.startsWith("https://m/") })
     }
 
     @Test fun androidOptionsReportedAsEachSourceAnswers() = runTest {
@@ -271,12 +280,150 @@ class AndroidScrapeTest {
         assertEquals(1, rig.http.count("https://m/pgo-ss.png"))
     }
 
-    @Test fun androidBulkFetchNeverAsksSgdb() = runTest {
-        val rig = Rig(this, sgdbKey = "K")
+    private fun sgFake() = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL))
+
+    @Test fun androidFetchAsksSgdbForTheMissingKindsIntoTheirOwnSlots() = runTest {
+        val sg = sgFake().apply {
+            offer(pgo.fileName, ArtSlot.SQUARE, "https://g/sq.png"); offer(pgo.fileName, ArtSlot.LANDSCAPE, "https://g/la.png")
+            offer(pgo.fileName, ArtSlot.PORTRAIT, "https://g/po.png"); offer(pgo.fileName, ArtSlot.WHEEL, "https://g/wh.png")
+        }
+        val rig = Rig(this, more = listOf(sg))
         rig.http.on("jeuInfos", found("ss" to "https://m/pgo-ss.png"))
-        rig.http.on("https://m/", OK_PNG)
-        rig.run(listOf(pgo))
-        assertTrue(rig.http.calls.none { it.startsWith(Sgdb.API) })
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(pgo)).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertEquals(listOf(pgo.fileName to ScrapeEngine.RIDE_ALONG.toSet()), sg.asked)   // no wheel outside Change art
+        assertContentEquals(OK_PNG.body, rig.files[pgo.fileName])
+        assertFalse(rig.store!!.heroShot(pgo.fileName))
+        for (k in ScrapeEngine.RIDE_ALONG) assertNotNull(rig.store.art(pgo.fileName, k), "$k")
+        assertNull(rig.store.art(pgo.fileName, ArtSlot.WHEEL))
+        assertEquals(listOf(ArtCaps.of(ArtSlot.SCREENSHOT)) + ScrapeEngine.RIDE_ALONG.map { ArtCaps.of(it) }, rig.fitter.caps)
+        assertTrue(rig.arts.isEmpty() && rig.written.isEmpty())                            // never the index or the home tree
+    }
+
+    @Test fun androidLandscapeWithNoScreenshotGoesToItsOwnSlotAndStandsIn() = runTest {
+        val sg = sgFake().apply { offer(pgo.fileName, ArtSlot.LANDSCAPE, "https://g/la.png") }
+        val rig = Rig(this, more = listOf(sg), infoFiles = MemoryPrivateFiles())
+        rig.http.on("jeuInfos", found("box-2D" to "https://m/pgo-box.png"))
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(pgo)).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertTrue(item.reason!!.contains(ScrapeEngine.NO_SCREENSHOT), item.reason)
+        assertNull(rig.store!!.art(pgo.fileName, ArtSlot.SCREENSHOT))                    // never a hero stand-in now
+        assertFalse(rig.store.heroShot(pgo.fileName))
+        assertNotNull(rig.store.art(pgo.fileName, ArtSlot.LANDSCAPE))
+        // Its landscape stands in for the screenshot: the app has art now.
+        val withLandscape = pgo.copy(art = ArtRefs(landscape = "l"), have = ArtHave.of(ArtRefs(landscape = "l")).copy(box = true))
+        assertEquals(ItemStatus.SKIPPED, rig.run(listOf(withLandscape)).items.single().status)
+    }
+
+    @Test fun androidAppLackingOnlySgdbKindsAsksSgdbAloneAndRemembersItsNone() = runTest {
+        val sg = sgFake().apply { offer(pgo.fileName, ArtSlot.SQUARE, "https://g/sq.png") }
+        val rig = Rig(this, more = listOf(sg), infoFiles = MemoryPrivateFiles())
+        val app = pgo.copy(have = ArtHave(box = true, screenshot = true))
+        rig.files[app.fileName] = byteArrayOf(7)
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(app)).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertTrue(rig.api.isEmpty())                                                       // no ScreenScraper request
+        assertEquals(listOf(app.fileName to ScrapeEngine.RIDE_ALONG.toSet()), sg.asked)
+        assertNotNull(rig.store!!.art(app.fileName, ArtSlot.SQUARE))
+        assertContentEquals(byteArrayOf(7), rig.files[app.fileName])
+        assertEquals(setOf(ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT), rig.engine.info!!.sgdbNone(app))
+        assertNotNull(rig.infoFiles!!.files["android-info/com.nianticlabs.pokemongo.json"])
+        // Its square shown now: the kinds SteamGridDB has none of are not asked for again.
+        val again = rig.run(listOf(app.copy(art = ArtRefs(square = "s")))).items.single()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, again.status to again.reason)
+        assertEquals(1, sg.asked.size)
+    }
+
+    @Test fun androidAppSgdbHasNothingForIsNotFoundOnceThenSkipped() = runTest {
+        val sg = sgFake()
+        val rig = Rig(this, more = listOf(sg), infoFiles = MemoryPrivateFiles())
+        val app = pgo.copy(have = ArtHave(box = true, screenshot = true))
+        rig.files[app.fileName] = byteArrayOf(7)
+        assertEquals(ItemStatus.NOT_FOUND, rig.run(listOf(app)).items.single().status)
+        assertEquals(ScrapeEngine.RIDE_ALONG.toSet(), rig.engine.info!!.sgdbNone(app))
+        assertEquals(ItemStatus.SKIPPED, rig.run(listOf(app)).items.single().status)
+        assertEquals(1, sg.asked.size)
+    }
+
+    @Test fun androidSgdbStopWaitsTheAppLackingOnlyItsKinds() = runTest {
+        val sg = sgFake().apply { fail = { SourceStop("busy") } }
+        val rig = Rig(this, more = listOf(sg), infoFiles = MemoryPrivateFiles())
+        val app = pgo.copy(have = ArtHave(box = true, screenshot = true))
+        rig.files[app.fileName] = byteArrayOf(7)
+        val end = rig.run(listOf(app))
+        assertEquals(JobPhase.PAUSED, end.phase)
+        assertEquals(ItemStatus.WAITING, end.items.single().status)
+        assertEquals(emptySet(), rig.engine.info!!.sgdbNone(app))
+    }
+
+    @Test fun androidSgdbKindsFollowTheirSwitchesAndPicks() = runTest {
+        val sg = sgFake()
+        val rig = Rig(this, more = listOf(sg), kinds = ArtExtras(square = false, portrait = false))
+        assertEquals(setOf(ArtSlot.LANDSCAPE), rig.engine.sgdbWants(pgo))
+        assertEquals(emptySet(), rig.engine.sgdbWants(pgo, picks = setOf(ArtSlot.LANDSCAPE)))
+        assertEquals(emptySet(), rig.engine.sgdbWants(pgo.copy(art = ArtRefs(landscape = "l"))))
+        val app = pgo.copy(have = ArtHave(box = true, screenshot = true))
+        rig.files[app.fileName] = byteArrayOf(7)
+        rig.picks[app.gamePath] = setOf(ArtSlot.LANDSCAPE)                                  // deleted by the user: not filled
+        assertEquals(ItemStatus.SKIPPED, rig.run(listOf(app)).items.single().status)
+        assertTrue(sg.asked.isEmpty())
+        sg.on = false
+        assertEquals(emptySet(), rig.engine.sgdbWants(pgo))                                  // no key
+        assertEquals(emptySet(), Rig(this, store = null, more = listOf(sgFake())).engine.sgdbWants(pgo))   // no store
+    }
+
+    @Test fun androidStoredHeroScreenshotStaysWhenLandscapeArrives() = runTest {
+        val sg = sgFake().apply { offer(pgo.fileName, ArtSlot.LANDSCAPE, "https://g/la.png") }
+        val rig = Rig(this, more = listOf(sg))
+        val store = rig.store as FakeArtStore
+        rig.files[pgo.fileName] = byteArrayOf(7); store.heroes += pgo.fileName
+        val app = pgo.copy(have = ArtHave(box = true, screenshot = true, heroShot = true))
+        rig.http.on("https://", OK_PNG)
+        assertEquals(ItemStatus.DONE, rig.run(listOf(app)).items.single().status)
+        assertContentEquals(byteArrayOf(7), rig.files[pgo.fileName])
+        assertTrue(store.heroShot(pgo.fileName))
+        assertNotNull(store.art(pgo.fileName, ArtSlot.LANDSCAPE))
+    }
+
+    @Test fun androidWithSgdbOnlyStillFetchesItsKinds() = runTest {
+        val sg = sgFake().apply { offer(pgo.fileName, ArtSlot.PORTRAIT, "https://g/po.png") }
+        val rig = Rig(this, auth = ScraperAuth("", ""), more = listOf(sg))
+        rig.http.on("https://", OK_PNG)
+        assertEquals(listOf(SourceId.SGDB), rig.engine.sourcesFor(pgo).map { it.id })
+        assertEquals(ItemStatus.PARTIAL, rig.run(listOf(pgo)).items.single().status)
+        assertTrue(rig.api.isEmpty())
+        assertNotNull(rig.store!!.art(pgo.fileName, ArtSlot.PORTRAIT))
+        // Every kind switched off: SteamGridDB has nothing to fetch for the app.
+        rig.kinds = ArtExtras(square = false, landscape = false, portrait = false)
+        assertTrue(rig.engine.sourcesFor(pgo).isEmpty())
+    }
+
+    @Test fun androidPickOfASgdbKindWritesItsSlotAndDeleteClearsIt() = runTest {
+        val rig = Rig(this, mix = true)
+        rig.files[pgo.fileName] = byteArrayOf(7)
+        val option = ArtOption(ArtSlot.LANDSCAPE, "https://cdn2.steamgriddb.com/grid/11.png", SourceId.SGDB, "5247", "11")
+        assertEquals(ArtRefs(), rig.engine.writePick(pgo, ArtSlot.LANDSCAPE, OK_PNG.body!!, option))
+        assertNotNull(rig.store!!.art(pgo.fileName, ArtSlot.LANDSCAPE))
+        assertFalse(rig.store.heroShot(pgo.fileName))
+        assertEquals(listOf(ArtCaps.of(ArtSlot.LANDSCAPE)), rig.fitter.caps)
+        assertTrue(rig.pixels.decoded.isEmpty())                                             // not a mix input
+        assertEquals(1, rig.refreshed)
+        assertEquals(ArtRefs(), rig.engine.deleteSlot(pgo, ArtSlot.LANDSCAPE))
+        assertNull(rig.store.art(pgo.fileName, ArtSlot.LANDSCAPE))
+        assertNotNull(rig.store.art(pgo.fileName, ArtSlot.SCREENSHOT))
+    }
+
+    @Test fun androidKindsResetDeletesOnlyThatKind() = runTest {
+        val rig = Rig(this)
+        rig.files[pgo.fileName] = byteArrayOf(1)
+        rig.others[pgo.fileName to ArtSlot.LANDSCAPE] = byteArrayOf(2); rig.others[pgo.fileName to ArtSlot.SQUARE] = byteArrayOf(3)
+        assertEquals(1, rig.engine.deleteAndroidArt(setOf(ArtSlot.LANDSCAPE), listOf(pgo.fileName)))
+        assertNull(rig.store!!.art(pgo.fileName, ArtSlot.LANDSCAPE))
+        assertNotNull(rig.store.art(pgo.fileName, ArtSlot.SQUARE))
+        assertNotNull(rig.store.art(pgo.fileName, ArtSlot.SCREENSHOT))
     }
 
     @Test fun androidPickBox() = runTest {

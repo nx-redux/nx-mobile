@@ -3690,20 +3690,21 @@ class AppState(
     private fun shownAndroidConsole(): SystemFolder? = androidConsole?.takeIf { it.games.isNotEmpty() }
 
     /**
-     * The Android games console's games for the scraper: by app id and label, "has art" when a screenshot is stored (a
-     * fetch never wants a box) and, while Mix is on, its mix when it has an input, with the store's pictures as their
-     * art. The game path is the entry's own ([path]), as the game menu's art panel names the game by it.
+     * The Android games console's games for the scraper: by app id and label, "has art" when a screenshot is stored
+     * (landscape art standing in for one, as a ROM's does; a fetch never wants a box) and, while Mix is on, its mix
+     * when it has an input, with the store's pictures as their art. The game path is the entry's own ([path]), as the
+     * game menu's art panel names the game by it.
      */
     private fun androidArtworkGames(): List<LibraryGameRef> = shownAndroidConsole()?.games.orEmpty().map { g ->
-        val art = ArtRefs(box2d = g.box2dRef?.value, screenshot = g.screenshotRef?.value, wheel = g.wheelRef?.value, mix = g.mixRef?.value, heroShot = g.heroShot)
+        val art = ArtRefs(
+            box2d = g.box2dRef?.value, screenshot = g.screenshotRef?.value, wheel = g.wheelRef?.value, mix = g.mixRef?.value,
+            heroShot = g.heroShot, square = g.squareRef?.value, landscape = g.landscapeRef?.value, portrait = g.portraitRef?.value,
+        )
         LibraryGameRef(
             gamePath = g.path, tag = ANDROID_TAG, name = g.shownName, fileName = g.fileName, rom = g.ref, sourceId = g.sourceId,
             relativeDir = g.relativeDir, folderGame = false,
             // No 3D box: its mix input is a screenshot that is not a hero, or a 2D box.
-            have = ArtHave(
-                box = true, boxart = false, screenshot = g.screenshotRef != null, box2d = g.box2dRef != null, wheel = g.wheelRef != null,
-                mix = g.mixRef != null, needMix = settings.artMix, heroShot = g.heroShot,
-            ),
+            have = ArtHave.of(art, needMix = settings.artMix).copy(box = true, boxart = false),
             android = true, art = art,
         )
     }

@@ -265,7 +265,7 @@ class ScrapeEngineTest {
         assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT), rig.engine.info.sgdbNone(tetris))
     }
 
-    @Test fun an_android_game_is_never_asked_for_steamgriddb_kinds() = runTest {
+    @Test fun an_android_game_without_an_art_store_is_never_asked_for_steamgriddb_kinds() = runTest {
         val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
         val rig = Rig(this, more = listOf(sgdb))
         assertEquals(emptySet(), rig.engine.sgdbWants(Scrape.androidGame("com.a/.Main", "A")))

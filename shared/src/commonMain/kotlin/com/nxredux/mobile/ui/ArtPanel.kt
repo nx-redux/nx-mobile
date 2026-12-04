@@ -178,7 +178,6 @@ internal fun artTileLabel(o: ArtOption): String {
     val name = artSourceName(o.source)
     val extra = when {
         o.source == SourceId.SGDB && o.slot == ArtSlot.GRID -> "Grid"
-        // Only an Android app is offered a hero: its landscape art, stored as the screenshot's stand-in.
         o.source == SourceId.SGDB && (o.slot == ArtSlot.HERO || o.slot == ArtSlot.LANDSCAPE) -> "Landscape"
         o.source == SourceId.SGDB && o.slot == ArtSlot.SQUARE -> "Square"
         o.source == SourceId.SGDB && o.slot == ArtSlot.PORTRAIT -> "Portrait"

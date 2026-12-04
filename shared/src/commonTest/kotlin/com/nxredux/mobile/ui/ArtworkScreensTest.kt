@@ -1545,10 +1545,15 @@ class ArtworkScreensTest {
         assertEquals(ArtPanelPhase.READY, p.phase)
         assertEquals(listOf(tetris.id), store.files.keys.toList())                          // the fetch wrote the screenshot
         val slots = p.tabs.flatMap { it.tiles }.map { it.option.slot }.toSet()
-        assertTrue(setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.HERO).all { it in slots }, "$slots")   // the kinds the panel lists today
-        assertTrue(ArtSlot.BOX_3D !in slots && ArtSlot.SQUARE !in slots && ArtSlot.LANDSCAPE !in slots && ArtSlot.PORTRAIT !in slots)
-        // Its landscape art is offered in the Screenshot tab, as a hero.
-        assertTrue(p.tabs.single { it.slot == ArtSlot.SCREENSHOT }.tiles.any { it.option.slot == ArtSlot.HERO && it.label == "SteamGridDB · Landscape" })
+        assertTrue(setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT).all { it in slots }, "$slots")
+        assertTrue(ArtSlot.BOX_3D !in slots && ArtSlot.HERO !in slots, "$slots")
+        assertTrue(p.tabs.single { it.slot == ArtSlot.LANDSCAPE }.tiles.any { it.option.slot == ArtSlot.LANDSCAPE })
+        // The fetch wrote its SteamGridDB kinds to their own slots, and the console shows them as a ROM game's.
+        val game = assertNotNull(r.state.androidConsole).games.single()
+        assertEquals(ContentRef("file:///art/com.tetris.app.landscape.png"), game.landscapeRef)
+        assertEquals(ContentRef("file:///art/com.tetris.app.square.png"), game.squareRef)
+        assertEquals(ContentRef("file:///art/com.tetris.app.portrait.png"), game.portraitRef)
+        assertFalse(store.heroShot(tetris.id))
         assertNull(store.art(tetris.id, ArtSlot.BOX_2D))
         r.state.artPanelTab(p.tabs.indexOfFirst { it.slot == ArtSlot.BOX_2D })
         r.state.artPanelTap(0)

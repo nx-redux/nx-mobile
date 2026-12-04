@@ -513,16 +513,14 @@ class ArtworkController(
             saved = store.get(gamePath)
         }
         val ref = host.libraryGames().firstOrNull { it.gamePath == gamePath }
-        ArtOptionsResult(offered(ref, saved?.options.orEmpty()), ref?.let { currentKeys(it, saved) }.orEmpty(), note)
+        ArtOptionsResult(offered(saved?.options.orEmpty()), ref?.let { currentKeys(it, saved) }.orEmpty(), note)
     }
 
     /**
-     * [options] as Change art offers them for [ref]: a ROM game's SteamGridDB heroes, saved by fetches before its
-     * landscape art had a kind of its own, are left out. An Android app's heroes are its landscape art
-     * ([ScrapeEngine]).
+     * [options] as Change art offers them: SteamGridDB heroes, saved by fetches before landscape art had a kind of its
+     * own (an Android app's too), are left out.
      */
-    private fun offered(ref: LibraryGameRef?, options: List<ArtOption>): List<ArtOption> =
-        if (ref?.android == true) options else options.filter { it.slot != ArtSlot.HERO }
+    private fun offered(options: List<ArtOption>): List<ArtOption> = options.filter { it.slot != ArtSlot.HERO }
 
     /**
      * Per file slot, the option [ref]'s file there is: the pick when it is still listed, else the one (of that slot)
@@ -656,14 +654,11 @@ class ArtworkController(
 
     override suspend fun kindsOn(gamePath: String): List<ArtSlot> = withContext(work) {
         val ex = engine.extras()
-        // An Android app's art store has no 3D box, square, landscape or portrait slot (its landscape art is offered as
-        // the screenshot's stand-in); its 2D box is its box, so always shown.
-        if (game(gamePath)?.android == true) {
-            return@withContext listOfNotNull(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.WHEEL.takeIf { ex.wheel }, ArtSlot.MIX.takeIf { ex.mix })
-        }
+        // An Android app's art store has no 3D box; its 2D box is its box, so always shown.
+        val android = game(gamePath)?.android == true
         listOfNotNull(
-            ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D.takeIf { ex.box2d }, ArtSlot.WHEEL.takeIf { ex.wheel },
-            ArtSlot.MIX.takeIf { ex.mix }, ArtSlot.SQUARE.takeIf { sgdbOn && ex.square },
+            ArtSlot.SCREENSHOT, ArtSlot.BOX_3D.takeIf { !android }, ArtSlot.BOX_2D.takeIf { android || ex.box2d },
+            ArtSlot.WHEEL.takeIf { ex.wheel }, ArtSlot.MIX.takeIf { ex.mix }, ArtSlot.SQUARE.takeIf { sgdbOn && ex.square },
             ArtSlot.LANDSCAPE.takeIf { sgdbOn && ex.landscape }, ArtSlot.PORTRAIT.takeIf { sgdbOn && ex.portrait },
         )
     }
@@ -677,7 +672,7 @@ class ArtworkController(
 
     /**
      * SteamGridDB's name match for a game with no saved SteamGridDB id: the strict tier ([Sgdb.match]) over one search,
-     * the id found saved as an automatic match. An Android app has none to make (SteamGridDB has no square art for it).
+     * the id found saved as an automatic match. An Android app has none to make: each fetch looks it up by its label.
      */
     override suspend fun quietMatch(gamePath: String): QuietMatch = withContext(work) {
         val sg = engine.sgdb?.takeIf { it.enabled } ?: return@withContext QuietMatch.NOT_NEEDED
@@ -693,7 +688,7 @@ class ArtworkController(
 
     /** Forgets the SteamGridDB kinds [gamePath]'s game was remembered to have none of ([GameInfoStore.sgdbNone]). */
     private suspend fun forgetSgdbNone(gamePath: String) {
-        val ref = game(gamePath)?.takeIf { !it.android } ?: return
+        val ref = game(gamePath) ?: return
         withContext(NonCancellable) { tryQuietly { info?.updateSgdbNone(ref, remove = ScrapeEngine.RIDE_ALONG.toSet()) } }
     }
 
@@ -731,9 +726,9 @@ class ArtworkController(
         pickLock.withLock {
             val now = game(gamePath) ?: return@withLock
             val saved = store.get(gamePath)
-            val options = offered(now, found.ifEmpty { saved?.options.orEmpty() })
+            val options = offered(found.ifEmpty { saved?.options.orEmpty() })
             val current = currentKeys(now, saved)
-            // As in a fetch, a hero (an Android app's landscape art) never replaces a real screenshot.
+            // As in a fetch, a hero never replaces a real screenshot.
             val realShot = now.art.screenshot != null && !now.art.heroShot
             // An extra folder's own file stays in use over the mirror's, so writing there would change nothing shown.
             val kept = store.pickedSlots(gamePath) + extraOwn(now, kinds)
@@ -925,6 +920,7 @@ class ArtworkController(
                 files == null -> engine.deleteAndroidArt() + if (info == null) 0 else androidGames.count { g -> tryOrNull { info.resetAndroid(g) } == true }
                 else -> engine.deleteAndroidArt(files, androidGames.map { it.fileName })
             }
+            if (info != null && noneKinds.isNotEmpty()) for (g in androidGames) tryQuietly { info.updateSgdbNone(g, remove = noneKinds) }
             // The scope's Change art lists, picks and previews go too; a failure there never fails the Reset. The Android
             // games are not in [games] (their art is outside the log): their picks would keep a fetch from storing again.
             tryQuietly {

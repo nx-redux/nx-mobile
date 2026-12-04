@@ -225,7 +225,8 @@ internal const val ANDROID_SOURCE = "android"
 /**
  * The Android games console for [apps] (the console's members, [androidConsoleMembers]): a synthetic [SystemFolder] with no core,
  * each app a [GameEntry] whose file name is the app id and whose shown name is its label, its screenshot, 2D box,
- * wheel and app-built mix from [store] ([AndroidArtStore.art]; a hero screenshot marked); no 3D box. Null with no app: the console is
+ * wheel, app-built mix and square, landscape and portrait art from [store] ([AndroidArtStore.art]; a hero screenshot
+ * marked); no 3D box. Null with no app: the console is
  * hidden.
  */
 internal fun androidConsoleOf(apps: List<InstalledApp>, store: AndroidArtStore?): SystemFolder? {
@@ -235,6 +236,8 @@ internal fun androidConsoleOf(apps: List<InstalledApp>, store: AndroidArtStore?)
             ref = ContentRef("app:${a.id}"), fileName = a.id, shownName = a.label,
             screenshotRef = store?.art(a.id, ArtSlot.SCREENSHOT), box2dRef = store?.art(a.id, ArtSlot.BOX_2D),
             wheelRef = store?.art(a.id, ArtSlot.WHEEL), mixRef = store?.art(a.id, ArtSlot.MIX), heroShot = store?.heroShot(a.id) == true,
+            squareRef = store?.art(a.id, ArtSlot.SQUARE), landscapeRef = store?.art(a.id, ArtSlot.LANDSCAPE),
+            portraitRef = store?.art(a.id, ArtSlot.PORTRAIT),
             folder = ContentRef("app:"), sourceId = ANDROID_SOURCE, relativeDir = "",
         )
     }

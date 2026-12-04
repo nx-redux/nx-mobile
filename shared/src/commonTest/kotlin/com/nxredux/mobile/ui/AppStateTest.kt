@@ -14599,6 +14599,9 @@ class AppStateTest {
                 slot == ArtSlot.SCREENSHOT -> ContentRef("file:///art/a.png")
                 slot == ArtSlot.BOX_2D -> ContentRef("file:///art/a.box2d.png")
                 slot == ArtSlot.WHEEL -> ContentRef("file:///art/a.wheel.png")
+                slot == ArtSlot.SQUARE -> ContentRef("file:///art/a.square.png")
+                slot == ArtSlot.LANDSCAPE -> ContentRef("file:///art/a.landscape.png")
+                slot == ArtSlot.PORTRAIT -> ContentRef("file:///art/a.portrait.png")
                 else -> null
             }
             override fun heroShot(appId: String): Boolean = appId == "a/A"
@@ -14618,6 +14621,9 @@ class AppStateTest {
         assertEquals(listOf(ContentRef("file:///art/a.wheel.png"), null), games.map { it.wheelRef })
         assertEquals(listOf(true, false), games.map { it.heroShot })
         assertEquals(listOf(null, null), games.map { it.boxartRef })
+        assertEquals(listOf(ContentRef("file:///art/a.square.png"), null), games.map { it.squareRef })
+        assertEquals(listOf(ContentRef("file:///art/a.landscape.png"), null), games.map { it.landscapeRef })
+        assertEquals(listOf(ContentRef("file:///art/a.portrait.png"), null), games.map { it.portraitRef })
     }
 
     @Test fun a_replaced_screenshot_with_a_new_ref_rebuilds_the_console_row() = runTest {
