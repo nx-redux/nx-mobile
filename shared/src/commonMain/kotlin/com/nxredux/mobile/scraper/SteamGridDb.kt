@@ -39,11 +39,17 @@ object Sgdb {
 
     fun search(name: String): String = "$API/search/autocomplete/${Libretro.pathEncode(name)}"
 
-    /**
-     * The game's square (512, 1024), Steam horizontal (920 x 430, 460 x 215) and Steam vertical (600 x 900) grids in
-     * one call, any style: each kind is told apart by its shape ([rankSquares], [rankLandscapes], [rankPortraits]).
-     */
-    fun grids(gameId: Int): String = "$API/grids/game/$gameId?dimensions=512x512,1024x1024,920x430,460x215,600x900&$FILTERS"
+    // SteamGridDB answers at most 50 grids a page: one request for every size would leave a popular game's square
+    // art off the first page behind its portraits, so each kind is asked on its own.
+
+    /** The square grids (both square sizes the site takes), any style. */
+    fun squares(gameId: Int): String = "$API/grids/game/$gameId?dimensions=512x512,1024x1024&$FILTERS"
+
+    /** The Steam horizontal grids (both sizes the site takes), any style. */
+    fun landscapes(gameId: Int): String = "$API/grids/game/$gameId?dimensions=920x430,460x215&$FILTERS"
+
+    /** The Steam vertical grids, any style. */
+    fun portraits(gameId: Int): String = "$API/grids/game/$gameId?dimensions=600x900&$FILTERS"
 
     /** The game's logos (the wheel): still PNGs only (logos come as PNG or WebP), any style. */
     fun logos(gameId: Int): String = "$API/logos/game/$gameId?types=static&mimes=image/png&nsfw=false&humor=false&epilepsy=false"
@@ -130,9 +136,9 @@ object Sgdb {
 /**
  * SteamGridDB as an [ArtSource]: the user's own API key ([key], from Tools → Artwork → Account; none = off), sent only
  * as the `Authorization: Bearer` header (never in a URL, so never logged). Per game its saved id
- * ([LibraryGameRef.match]), else one paced `search/autocomplete`; then one `grids/game` ([Sgdb.grids]) when any of
- * [ArtSlot.SQUARE], [ArtSlot.LANDSCAPE] and [ArtSlot.PORTRAIT] is wanted (the engine's want rule), split by shape into
- * the wanted ones, and `logos/game` when [ArtSlot.WHEEL] is. A
+ * ([LibraryGameRef.match]), else one paced `search/autocomplete`; then a `grids/game` by size for each of
+ * [ArtSlot.SQUARE], [ArtSlot.LANDSCAPE] and [ArtSlot.PORTRAIT] wanted (the engine's want rule), and `logos/game` when
+ * [ArtSlot.WHEEL] is. A
  * saved automatic id the site no longer knows falls back to the name; a picked one never does. 401 / 403 (the key
  * refused) stop the source for the job, as 429 and 5xx do when asked again once after [BUSY_WAIT_MS]; no connection
  * pauses the job. The API publishes no rate limit: paced
@@ -150,9 +156,11 @@ class SteamGridDbSource(
         const val UNAVAILABLE = "SteamGridDB is unavailable right now"
         /** A 429 or 5xx is asked again once after this wait; a second one stops the source for the job. */
         const val BUSY_WAIT_MS = 5_000L
-        /** The kinds one `grids/game` answer holds, in hit order, each with the ranking that picks its shape. */
-        private val GRID_KINDS: List<Pair<ArtSlot, (List<SgdbAsset>) -> List<SgdbAsset>>> = listOf(
-            ArtSlot.SQUARE to Sgdb::rankSquares, ArtSlot.LANDSCAPE to Sgdb::rankLandscapes, ArtSlot.PORTRAIT to Sgdb::rankPortraits,
+        /** Each grid kind in hit order: its request ([Sgdb.squares] and the others) and the ranking that checks its shape. */
+        private val GRID_KINDS: List<Triple<ArtSlot, (Int) -> String, (List<SgdbAsset>) -> List<SgdbAsset>>> = listOf(
+            Triple(ArtSlot.SQUARE, Sgdb::squares, Sgdb::rankSquares),
+            Triple(ArtSlot.LANDSCAPE, Sgdb::landscapes, Sgdb::rankLandscapes),
+            Triple(ArtSlot.PORTRAIT, Sgdb::portraits, Sgdb::rankPortraits),
         )
     }
 
@@ -165,7 +173,7 @@ class SteamGridDbSource(
 
     private val pacer = Pacer(RATE_MS, now, sleep)
     private val calls = PacedGet(pacer, http, sleep, TRIES, BACKOFF, BUSY_WAIT_MS)
-    /** A stop met on a game's logo call after its grids were in hand: that game keeps them, the next call stops. */
+    /** A stop met on a game's later call after other assets were in hand: that game keeps them, the next call stops. */
     private val pendingStop = PendingStop()
     private val answers = JobAnswers()
 
@@ -191,19 +199,17 @@ class SteamGridDbSource(
         val hits = ArrayList<ArtHit>()
         var first = true
         /** False when this is the game's first answer and it does not resolve. */
-        suspend fun add(url: String, kinds: List<Pair<ArtSlot, (List<SgdbAsset>) -> List<SgdbAsset>>>): Boolean {
+        suspend fun add(slot: ArtSlot, url: String, rank: (List<SgdbAsset>) -> List<SgdbAsset>): Boolean {
             val body = try { api(url, k) } catch (e: SourceStop) { pendingStop.hold(e, hits); return true }
             if (first && !Sgdb.resolves(body)) return false
             first = false
-            val assets = Sgdb.parseAssets(body)
-            for ((slot, rank) in kinds) {
-                rank(assets).mapTo(hits) { ArtHit(slot, it.url, ArtOrigin(SourceId.SGDB, gameId.toString(), it.id.toString()), thumb = it.thumb) }
-            }
+            rank(Sgdb.parseAssets(body)).mapTo(hits) { ArtHit(slot, it.url, ArtOrigin(SourceId.SGDB, gameId.toString(), it.id.toString()), thumb = it.thumb) }
             return true
         }
-        val grids = GRID_KINDS.filter { it.first in wanted }
-        if (grids.isNotEmpty() && !add(Sgdb.grids(gameId), grids)) return null
-        if (ArtSlot.WHEEL in wanted && !pendingStop.held() && !add(Sgdb.logos(gameId), listOf(ArtSlot.WHEEL to Sgdb::rankLogos))) return null
+        for ((slot, url, rank) in GRID_KINDS) {
+            if (slot in wanted && !pendingStop.held() && !add(slot, url(gameId), rank)) return null
+        }
+        if (ArtSlot.WHEEL in wanted && !pendingStop.held() && !add(ArtSlot.WHEEL, Sgdb.logos(gameId), Sgdb::rankLogos)) return null
         return hits
     }
 
