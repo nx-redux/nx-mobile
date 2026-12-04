@@ -69,6 +69,7 @@ import com.nxredux.mobile.options.VulkanFallback
 import com.nxredux.mobile.options.WiiOptions
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_COMPANION_NAMES
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_COMPANION_URIS
+import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_DISCS
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_CONTENT_URI
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_CORE_FILE
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_CORE_ID
@@ -549,6 +550,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
         val shaderExtraction: Job,
         val realPath: Boolean,
         val companions: List<Pair<String, ContentRef>>,
+        /** A loose multi-disc set's discs in order, the content first ([com.nxredux.mobile.library.DiscSets]); empty for any other game. */
+        val discs: List<String>,
         /** The file Dolphin loads, once known: an archive's unpacked disc names its built-in cheats ([prepareContent]). */
         val dolphinContent: CompletableDeferred<String>,
         val netplayPad: NetplayPads.Pad?,
@@ -669,6 +672,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             val companionNames = activity.intent.getStringArrayExtra(EXTRA_COMPANION_NAMES) ?: emptyArray()
             val companionUris = activity.intent.getStringArrayExtra(EXTRA_COMPANION_URIS) ?: emptyArray()
             val companions = companionNames.zip(companionUris).map { (name, ref) -> name to ContentRef(ref) }
+            val discs = activity.intent.getStringArrayExtra(EXTRA_DISCS)?.toList() ?: emptyList()
             descriptorDefaults = optionExtras(activity.intent.getStringArrayExtra(EXTRA_OPTIONS) ?: emptyArray())
             // melonDS DS: GPU where the device has GLES 3.2, as a lowest-priority default; a stored value wins, none is written.
             if (coreId == NdsRenderer.CORE_ID_MELONDSDS) {
@@ -873,7 +877,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             val frontend = FrontendSettings.parse(frontendValues)
             return LaunchConfig(
                 coreFile, np, tag, title, coreId, descriptor, players, content, romFileName, home, sessionDir, extraction,
-                shaderExtraction, realPath, companions, dolphinContent, netplayPad, options, linkOptions, frontend,
+                shaderExtraction, realPath, companions, discs, dolphinContent, netplayPad, options, linkOptions, frontend,
             )
         }
     }
@@ -1417,8 +1421,21 @@ internal class LaunchPipeline(private val host: LaunchHost) {
      */
     private fun vfsFiles(cfg: LaunchConfig, fileName: String): List<Pair<String, ContentRef>> {
         val plain = listOf(fileName to cfg.content) + cfg.companions
+        if (cfg.discs.size > 1) return listOf(discPlaylist(cfg.discs)) + plain
         if (cfg.descriptor?.id != SegaPadType.PICODRIVE || CoreRegistry.consoleOf(cfg.tag)?.id != "md") return plain
         return MsuSets.picodriveOrder(fileName, cfg.content, cfg.companions) ?: plain
+    }
+
+    /**
+     * A playlist of a loose multi-disc set's [discs], loaded in place of the first disc so the core can swap discs. It
+     * keeps the first disc's stem: a core that names its own saves after the content (flycast's VMU) finds the ones that
+     * disc made. Written to the cache in its own folder, outside the ROM cache's sweep.
+     */
+    private fun discPlaylist(discs: List<String>): Pair<String, ContentRef> {
+        val name = "${Names.stripExtension(discs.first())}.m3u"
+        val file = File(File(host.activity.cacheDir, "disc-sets").apply { mkdirs() }, name)
+        file.writeText(discs.joinToString("\n", postfix = "\n"))
+        return name to FileRefs.of(file.absolutePath)
     }
 
     private suspend fun attachView(cfg: LaunchConfig, prepared: PreparedContent, data: GLRetroViewData) {

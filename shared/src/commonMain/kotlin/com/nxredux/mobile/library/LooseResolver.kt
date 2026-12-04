@@ -35,6 +35,8 @@ class LooseResolver internal constructor(
     private val probe: (suspend (Entry, List<Entry>) -> String?)? = null,
     /** The sheet and zip head reads, reused across scans while a file is unchanged ([HeadReads]). */
     private val heads: HeadReads = HeadReads(source, emptyList()),
+    /** The disc-set playlists written beside their discs ([DiscSets.write]). */
+    private val playlists: PlaylistWrites = PlaylistWrites(),
 ) {
     /** [skipTop]: lowercase names of folders at [tree]'s root that are not walked (a home's `Roms`, `Bios` ...). */
     suspend fun scan(tree: ContentRef, sourceId: String, skipTop: Set<String> = emptySet()): List<LooseFile> {
@@ -54,6 +56,8 @@ class LooseResolver internal constructor(
         val files = children.filter { !it.isDirectory && !Names.isHidden(it.name) }
         val hidden = DiscSheet.hiddenNamed(files, heads::sheetNames) + MsuSets.hiddenSheets(files)
         val sets = MsuSets.Folder(files.map { it.name })
+        val discSets = DiscSets.groups(files.map { it.name }.filter { it.lowercase() !in hidden })
+        val start = out.size
         for (c in children) {
             if (Names.isHidden(c.name)) continue
             if (c.isDirectory) {
@@ -75,6 +79,25 @@ class LooseResolver internal constructor(
             if (tag == null && !candidate) continue
             out += LooseFile(c, dir, relativeDir, tag, badge = sets.kind(c.name))
         }
+        // A disc set ([DiscSets]) placed on a console whose emulator takes a playlist gets one written beside it and lists
+        // as that; where none can be written, a core that loads through virtual files still lists it once, as its lead.
+        if (discSets.isEmpty()) return
+        val here = out.subList(start, out.size).filter { it.folder == dir && it.lookupFolder == dir }.associateBy { it.entry.name }
+        val drop = HashSet<LooseFile>()
+        for (set in discSets) {
+            val lead = here[set.first()] ?: continue
+            val tag = lead.tag ?: continue
+            val members = set.mapNotNull { here[it] }
+            val playlist = if (DiscSets.playlistFits(tag, set) && playlists.allowed()) DiscSets.write(source, dir, set, children.map { it.name }) else null
+            if (playlist != null) {
+                playlists.made(PlaylistMade(sourceId, relativeDir, dir, tag, lead.entry.name, playlist.name))
+                drop += members
+                out += LooseFile(playlist, dir, relativeDir, tag)
+            } else if (DiscSets.leadsFor(tag, set)) {
+                drop += members.drop(1)
+            }
+        }
+        if (drop.isNotEmpty()) out.subList(start, out.size).removeAll { it in drop }
     }
 
     /** [file] (listed in [siblings]) placed by [probe], for a disc extension only. */

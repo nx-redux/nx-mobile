@@ -58,6 +58,7 @@ import com.nxredux.mobile.library.rename
 import com.nxredux.mobile.library.setBadgeChoice
 import com.nxredux.mobile.library.playableSystems
 import com.nxredux.mobile.library.withFirstSeen
+import com.nxredux.mobile.library.withPlaylists
 import com.nxredux.mobile.options.CoreOptionSource
 import com.nxredux.mobile.options.EmulatorPage
 import com.nxredux.mobile.options.NoCoreOptions
@@ -202,6 +203,8 @@ class AppDeps(
     val coreDefaults: (String) -> Map<String, String> = { emptyMap() },
     /** Tools -> Game Tracker's data (null on a platform without the tracker: no Tools row). */
     val gameTime: GameTimeData? = null,
+    /** Moves a game's saves, states and options to a new file name (a disc set's playlist, [PlaylistMigrator]); null: none to move. */
+    val gameDataRenamer: com.nxredux.mobile.library.GameDataRenamer? = null,
     /** The top screen's details page reads a game's file and BIOS facts here (null on a platform without them). */
     val topFacts: TopFactsPlatform? = null,
     /** The wall clock (epoch ms) that stamps a successful scan for Settings -> Library's "Last scan"; null records none. */
@@ -393,12 +396,16 @@ class AppState(
     private val kids: KidsController? = null,
 ) {
     private val sidecars = Sidecars(deps.source, deps.sidecarStore) { home() }
+    private val playlistMigrator = PlaylistMigrator(deps, sidecars, { collections }, { recentsLock }, { home() }) {
+        deps.gameDataRenamer?.idle() != false && !launches.inFlight
+    }
     private val scanner = LibraryScanner(
         deps.source, sidecars, deps.arcadeSets, deps.naomiSets, compute = deps.compute, chdSectors = deps.chdSectors,
         picks = { artworkController?.picks().orEmpty() },               // a picked extra game slot keeps its mirror file
         heroShots = { artworkController?.heroShots().orEmpty() },       // a SteamGridDB hero screenshot keeps hero drawing
         badgeChoices = { deps.userData.readBadges() },                   // a game's own badge choice wins over its tags
         legacyMove = { legacyArtMove },                                  // old grid/ and hero/ files move once
+        playlists = playlistMigrator.writes,                             // a disc set's game moves to the playlist written for it
     )
 
     /** The Shortcuts and System buttons pages' state and raw keys. Before [_screen]: its watcher reports to it. */
@@ -2044,7 +2051,9 @@ class AppState(
     ): LibraryIndex {
         val fresh = libraryIndex.rebuild { current ->
             val previous = current ?: libraryIndex.readStored()
-            stamped(scanner.scan(root, deps.settings.extraFolders, deps.settings.defaultTags, previous, onExtraError), previous)
+            playlistMigrator.retryPending()
+            val index = scanner.scan(root, deps.settings.extraFolders, deps.settings.defaultTags, previous, onExtraError)
+            stamped(index, previous?.withPlaylists(playlistMigrator.made()))
         }!!   // a scan is always a new index
         lateMountHere = fresh.lateMount
         refresh?.let { afterIndexChange(fresh, it) }

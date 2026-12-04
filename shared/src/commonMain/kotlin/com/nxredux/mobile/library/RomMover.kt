@@ -46,7 +46,8 @@ class RomMover(private val source: RomsSource, private val home: ContentRef) {
                 val all = source.listChildren(f.folder).filter { !it.isDirectory }.map { it.name }
                 items += MoveItem(f.folder, all, target, subdir = f.relativeDir.substringAfterLast('/'), fromParent = f.lookupFolder, relativeDir = f.relativeDir)
             } else {
-                items += MoveItem(f.folder, listOf(f.entry.name) + DiscSheet.loadedNames(source, f.folder, f.entry.name) + MsuSets.loadedNames(source, f.folder, f.entry.name, f.badge), target, relativeDir = f.relativeDir)
+                items += MoveItem(f.folder, (listOf(f.entry.name) + DiscSheet.loadedNames(source, f.folder, f.entry.name) + MsuSets.loadedNames(source, f.folder, f.entry.name, f.badge) +
+                    DiscSets.loadedNames(source, f.folder, f.entry.name, tag)).distinctBy { it.lowercase() }, target, relativeDir = f.relativeDir)
             }
         }
         return items
