@@ -340,11 +340,13 @@ class ScrapeEngine(
 
         override fun path(ref: LibraryGameRef): String? = if (ref.android) androidPath(ref) else target(ref)?.infoPath
 
-        override suspend fun read(ref: LibraryGameRef): String? = guard {
-            if (ref.android) return@guard androidPath(ref)?.let { p -> infoPrivate?.read(p) }
-            val t = target(ref) ?: return@guard null
-            val dir = Listings().dir(t.infoSegments) ?: return@guard null
-            source.child(dir, t.infoName)?.takeIf { !it.isDirectory }?.let { source.readText(it.ref) }
+        // Not guarded: a file there but unreadable must throw, never read as absent ([GameInfoFiles.read]).
+        override suspend fun read(ref: LibraryGameRef): String? {
+            if (ref.android) return androidPath(ref)?.let { p -> infoPrivate?.read(p) }
+            val t = target(ref) ?: return null
+            val dir = Listings().dir(t.infoSegments) ?: return null
+            val file = source.child(dir, t.infoName)?.takeIf { !it.isDirectory } ?: return null
+            return source.readText(file.ref) ?: throw IllegalStateException("info file unreadable")
         }
 
         override suspend fun write(ref: LibraryGameRef, text: String): Boolean = guard {

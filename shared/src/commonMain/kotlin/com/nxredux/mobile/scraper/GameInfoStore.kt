@@ -36,7 +36,7 @@ data class StoredGameInfo(
 interface GameInfoFiles {
     /** The info file's home-relative path for [ref] (the cache key), or null when [ref] has no art target. */
     fun path(ref: LibraryGameRef): String?
-    /** The file's text; null when absent or unreadable. */
+    /** The file's text; null when absent. Throws when the file is there but cannot be read. */
     suspend fun read(ref: LibraryGameRef): String?
     /** Writes the file (logged first, as the art is, so Reset deletes it); false when it cannot be written. */
     suspend fun write(ref: LibraryGameRef, text: String): Boolean
@@ -68,11 +68,17 @@ class GameInfoStore(
     /** The miss list could not be read: never saved over, as it may still hold more than this run knows. */
     private var missesUnread = false
 
-    suspend fun read(ref: LibraryGameRef): StoredGameInfo? = withContext(work) {
-        val key = files.path(ref) ?: return@withContext null
-        cacheLock.withLock { if (cache.containsKey(key)) return@withContext cache[key] }
-        val info = tryOrNull { files.read(ref) }?.let { text -> tryOrNull { json.decodeFromString(StoredGameInfo.serializer(), text) } }
-        cacheLock.withLock { cache.getOrPut(key) { info } }
+    suspend fun read(ref: LibraryGameRef): StoredGameInfo? = withContext(work) { tryOrNull { load(ref) } }
+
+    /**
+     * The file through the cache; an undecodable one is no info. Throws when it is there but cannot be read (not
+     * cached: read again next time), so a read-modify-write never saves over it.
+     */
+    private suspend fun load(ref: LibraryGameRef): StoredGameInfo? {
+        val key = files.path(ref) ?: return null
+        cacheLock.withLock { if (cache.containsKey(key)) return cache[key] }
+        val info = files.read(ref)?.let { text -> tryOrNull { json.decodeFromString(StoredGameInfo.serializer(), text) } }
+        return cacheLock.withLock { cache.getOrPut(key) { info } }
     }
 
     suspend fun write(ref: LibraryGameRef, info: StoredGameInfo): Boolean = withContext(work) {
@@ -88,21 +94,25 @@ class GameInfoStore(
 
     /**
      * Saves [change] of [ref]'s match, keeping the file's facts (an ids-only file when there is none); nothing is
-     * written when the match stays the same. False when it could not be written.
+     * written when the match stays the same. False when it could not be written, or the file could not be read (it is
+     * left as it is).
      */
     suspend fun updateMatch(ref: LibraryGameRef, change: (GameMatch) -> GameMatch): Boolean = withContext(work) {
         updateLock.withLock {
-            val old = read(ref)
+            val old = tryOr({ return@withContext false }) { load(ref) }
             val m = old?.match ?: GameMatch()
             val next = change(m)
             next == m || write(ref, (old ?: StoredGameInfo()).withMatch(next))
         }
     }
 
-    /** Saves fetched facts for [ref], keeping its saved match; [ssId] is the match ScreenScraper found ([GameMatch.found]). */
+    /**
+     * Saves fetched facts for [ref], keeping its saved match; [ssId] is the match ScreenScraper found ([GameMatch.found]).
+     * False, the file left as it is, when it could not be read or written.
+     */
     suspend fun writeFacts(ref: LibraryGameRef, info: SsGameInfo, ssId: String?, fetchedAt: Long): Boolean = withContext(work) {
         updateLock.withLock {
-            val m = read(ref)?.match ?: GameMatch()
+            val m = tryOr({ return@withContext false }) { load(ref) }?.match ?: GameMatch()
             write(ref, StoredGameInfo.of(info, null, fetchedAt).withMatch(ssId?.let { m.found(SourceId.SS, it) } ?: m))
         }
     }

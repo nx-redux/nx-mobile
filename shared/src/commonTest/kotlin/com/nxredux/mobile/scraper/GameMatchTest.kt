@@ -1,6 +1,7 @@
 package com.nxredux.mobile.scraper
 
 import com.nxredux.mobile.library.FakeRomsSource
+import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.library.ensurePath
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.Scrape.OK_PNG
@@ -8,18 +9,20 @@ import com.nxredux.mobile.storage.MemoryPrivateFiles
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GameMatchTest {
-    private class Rig(scope: TestScope, val fs: FakeRomsSource = Scrape.homeTree()) {
+    private class Rig(scope: TestScope, val fs: FakeRomsSource = Scrape.homeTree(), source: RomsSource = fs) {
         val http = FakeHttp().apply { clock = { scope.testScheduler.currentTime } }
         val written = mutableListOf<String>()
         val engine = ssEngine(
-            http, FakeFitter(), FakeHasher(), fs, Scrape.home, { ScraperAuth("DEV", "DEVPW") },
+            http, FakeFitter(), FakeHasher(), source, Scrape.home, { ScraperAuth("DEV", "DEVPW") },
             { scope.testScheduler.currentTime }, { delay(it) }, onArt = { _, _ -> }, onWritten = { w -> written += w.map { it.first } },
             infoFiles = MemoryPrivateFiles(),
         )
@@ -91,6 +94,35 @@ class GameMatchTest {
         rig.written.clear()
         assertTrue(rig.store.updateMatch(tetris) { it.found(SourceId.SS, "85118") })
         assertTrue(rig.written.isEmpty())
+    }
+
+    @Test fun a_file_that_cannot_be_read_is_never_saved_over() = runTest {
+        val writes = mutableListOf<String>()
+        val failing = object : GameInfoFiles {
+            override fun path(ref: LibraryGameRef) = "info/${ref.gamePath}"
+            override suspend fun read(ref: LibraryGameRef): String? = error("I/O error")
+            override suspend fun write(ref: LibraryGameRef, text: String): Boolean { writes += text; return true }
+        }
+        val store = GameInfoStore(failing, MemoryPrivateFiles(), EmptyCoroutineContext)
+        assertFalse(store.updateMatch(tetris) { it.picked(SourceId.SGDB, "1") })
+        assertFalse(store.writeFacts(tetris, SsGameInfo("Blocks fall.", null, null, null, "en"), "9", 1_000L))
+        assertTrue(writes.isEmpty())
+        assertNull(store.read(tetris))   // readers see no info
+    }
+
+    @Test fun an_unreadable_info_file_in_the_library_keeps_its_facts_and_picks() = runTest {
+        val fs = Scrape.homeTree()
+        val text = """{"synopsis":"Blocks fall.","ssId":"85118","fetchedAt":1000,"sgdbId":"1","sgdbPicked":true}"""
+        fs.writeText(fs.ensurePath(Scrape.home, listOf("Roms", "GB", ".media", "info"))!!, "Tetris.json", text)
+        val unreadable = object : RomsSource by fs {
+            override suspend fun readText(file: ContentRef): String? = if (file.value.endsWith(".json")) null else fs.readText(file)
+        }
+        val rig = Rig(this, fs, unreadable)
+        assertFalse(rig.store.updateMatch(tetris) { it.found(SourceId.SGDB, "2") })
+        assertTrue(rig.written.isEmpty())
+        assertEquals(text, fs.readText(ContentRef("Home/Roms/GB/.media/info/Tetris.json")))
+        // Readable again (a failed read is not cached as absent): the saved match is there.
+        assertEquals(GameMatch(ssId = "85118", sgdbId = "1", sgdbPicked = true), Rig(this, fs).store.match(tetris))
     }
 
     @Test fun extra_folder_match_goes_to_the_mirror() = runTest {
