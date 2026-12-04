@@ -31,7 +31,7 @@ import kotlin.time.TimeSource
  *
  * An Android game ([LibraryGameRef.android]) has its own flow ([scrapeAndroid]): ScreenScraper looked up by label for
  * its `ss` screenshot, and SteamGridDB by label for the square, landscape and portrait art it lacks, written only to
- * [androidArt] (app-private, never the home tree or the index), then [onAndroidArt]; its 2D box and wheel come only
+ * [androidArt] (never the index or the written-art log), then [onAndroidArt]; its 2D box and wheel come only
  * from Change art picks. While Mix is on, its mix is built from its pictures ([makeAndroidMix]) and stored beside them.
  * Without [androidArt], or with neither source, Android games are skipped.
  */
@@ -136,9 +136,9 @@ class ScrapeEngine(
          * call or a download the state is always emitted, so the game being fetched is shown while it waits.
          */
         const val EMIT_EVERY_MS = 150L
-        /** The app-private folder of the Android games' info files (their ids), by package: `<package>.json`. */
+        /** The Android games' info files' cache keys, `android-info/<package>.json` (the files are [androidArt]'s). */
         const val ANDROID_INFO_DIR = "android-info"
-        /** A package name, as the Android art store names its files: nothing outside [ANDROID_INFO_DIR] is ever named. */
+        /** A package name, as the Android art store names its files. */
         private val PACKAGE = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*")
         /** The sources whose game ids a run saves ([GameMatch]). */
         private val MATCH_SOURCES = setOf(SourceId.SS, SourceId.SGDB)
@@ -179,11 +179,10 @@ class ScrapeEngine(
         }
     }
 
-    private val infoPrivate: PrivateFiles? = infoFiles
     private val infoTarget = InfoFiles()
     /**
-     * Game info beside each game's art (`.media/info/<name>.json`; an Android game's ids app-private, in
-     * [ANDROID_INFO_DIR]), or null without [infoFiles].
+     * Game info beside each game's art (`.media/info/<name>.json`; an Android game's in [androidArt]), or null without
+     * [infoFiles].
      */
     val info: GameInfoStore? = infoFiles?.let { GameInfoStore(infoTarget, it, infoWork) }
 
@@ -528,7 +527,7 @@ class ScrapeEngine(
         private fun target(ref: LibraryGameRef): ArtTarget? =
             if (ref.android) null else ArtPaths.targetOrNull(ref)
 
-        /** An Android game's file in [infoPrivate], by its package (the app id before `/`). */
+        /** An Android game's cache key, by its package (the app id before `/`); its file is [androidArt]'s. */
         private fun androidPath(ref: LibraryGameRef): String? =
             ref.fileName.substringBefore('/').takeIf { PACKAGE.matches(it) }?.let { "$ANDROID_INFO_DIR/$it.json" }
 
@@ -536,7 +535,7 @@ class ScrapeEngine(
 
         // Not guarded: a file there but unreadable must throw, never read as absent ([GameInfoFiles.read]).
         override suspend fun read(ref: LibraryGameRef): String? {
-            if (ref.android) return androidPath(ref)?.let { p -> infoPrivate?.read(p) }
+            if (ref.android) return androidPath(ref)?.let { androidArt?.readInfo(ref.fileName) }
             val t = target(ref) ?: return null
             val dir = Listings().dir(t.infoSegments) ?: return null
             val file = source.child(dir, t.infoName)?.takeIf { !it.isDirectory } ?: return null
@@ -545,10 +544,8 @@ class ScrapeEngine(
 
         override suspend fun write(ref: LibraryGameRef, text: String): Boolean = guard {
             if (ref.android) {
-                val p = androidPath(ref) ?: return@guard false
-                val files = infoPrivate ?: return@guard false
-                files.write(p, text)
-                return@guard true
+                val store = androidArt ?: return@guard false
+                return@guard androidPath(ref) != null && store.writeInfo(ref.fileName, text)
             }
             val t = target(ref) ?: return@guard false
             val dir = Listings().ensure(t.infoSegments) ?: return@guard false
@@ -557,9 +554,8 @@ class ScrapeEngine(
         } == true
 
         override suspend fun deleteAndroid(ref: LibraryGameRef): Boolean {
-            if (!ref.android) return false
-            val p = androidPath(ref) ?: return false
-            return infoPrivate?.delete(p) == true
+            if (!ref.android || androidPath(ref) == null) return false
+            return androidArt?.deleteInfo(ref.fileName) == true
         }
     }
 
@@ -569,6 +565,7 @@ class ScrapeEngine(
      */
     suspend fun deleteAndroidArt(slots: Set<ArtSlot>? = null, appIds: Collection<String> = emptyList()): Int {
         val store = androidArt ?: return 0
+        guard { store.load() }
         val deleted = if (slots == null) guard { store.deleteAll() } ?: 0 else {
             val files = slots.mapTo(HashSet()) { it.fileSlot }.intersect(AndroidArtStore.STORED)
             appIds.sumOf { id -> files.count { slot -> store.art(id, slot) != null && guard { store.delete(id, slot) } == true } }
@@ -1222,6 +1219,7 @@ class ScrapeEngine(
     private suspend fun androidHave(ref: LibraryGameRef): ArtHave? = androidArt?.let { store ->
         val needMix = mixMade() && ArtSlot.MIX !in picked(ref.gamePath)
         guard {
+            store.load()
             val art = ArtRefs(
                 box2d = store.art(ref.fileName, ArtSlot.BOX_2D)?.value, screenshot = store.art(ref.fileName, ArtSlot.SCREENSHOT)?.value,
                 wheel = store.art(ref.fileName, ArtSlot.WHEEL)?.value, mix = store.art(ref.fileName, ArtSlot.MIX)?.value,
@@ -1290,7 +1288,7 @@ class ScrapeEngine(
      * of without [replace]: [GameInfoStore.sgdbNone]), each written to its own slot; an app with its screenshot (or
      * landscape art standing in for one) asks SteamGridDB alone, as a ROM game lacking only those kinds does. [wide]
      * also records its logos and every switched-on kind as options. A stored hero screenshot is left as it is. A failed
-     * store write is this game's error (app-private storage: not the home tree's pause). Null when the source it waits
+     * store write is this game's error (never the home tree's pause). Null when the source it waits
      * on stopped ([stop]).
      */
     private suspend fun scrapeAndroid(

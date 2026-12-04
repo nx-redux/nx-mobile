@@ -6,11 +6,10 @@ import com.nxredux.mobile.runner.ContentRef
 const val ANDROID_CONSOLE_TAG = "ANDROID"
 
 /**
- * The Android games console's pictures, per app ([com.nxredux.mobile.launcher.InstalledApp.id]): a screenshot, a 2D box,
- * a wheel and SteamGridDB's square, landscape and portrait art ([SLOTS]), and the app-built mix while Mix is on
- * ([STORED]), kept in app-private storage (never the home tree: they are not ROM data). Tools -> Artwork fetches the
- * screenshot from ScreenScraper and the SteamGridDB kinds from SteamGridDB; every slot of [SLOTS] can be picked in
- * Change art; the mix is only ever built from the others.
+ * The Android games console's pictures and info files, per app ([com.nxredux.mobile.launcher.InstalledApp.id]): a
+ * screenshot, a 2D box, a wheel and SteamGridDB's square, landscape and portrait art ([SLOTS]), and the app-built mix
+ * while Mix is on ([STORED]). Tools -> Artwork fetches the screenshot from ScreenScraper and the SteamGridDB kinds from
+ * SteamGridDB; every slot of [SLOTS] can be picked in Change art; the mix is only ever built from the others.
  */
 interface AndroidArtStore {
     companion object {
@@ -22,6 +21,12 @@ interface AndroidArtStore {
         /** The slots the store holds a picture in: [SLOTS] and the app-built mix (never offered or picked). */
         val STORED: Set<ArtSlot> = SLOTS + ArtSlot.MIX
     }
+
+    /**
+     * Reads what is stored, when not read yet for where the store keeps it now, or again when [fresh] (a file manager
+     * may have changed it). [art] and [heroShot] answer from that read.
+     */
+    suspend fun load(fresh: Boolean = false) {}
 
     /** [appId]'s stored picture in [slot], or null when none is stored. A quick lookup the console build calls per game. */
     fun art(appId: String, slot: ArtSlot): ContentRef?
@@ -49,4 +54,24 @@ interface AndroidArtStore {
 
     /** Deletes every stored picture and hero mark (Tools -> Artwork -> Reset of Android or All); how many pictures went. */
     suspend fun deleteAll(): Int
+
+    /** [appId]'s info file ([GameInfoStore]); null when absent. Throws when it is there but cannot be read. */
+    suspend fun readInfo(appId: String): String? = null
+
+    /** Writes [appId]'s info file; false when it cannot be written. */
+    suspend fun writeInfo(appId: String, text: String): Boolean = false
+
+    /** Deletes [appId]'s info file; true when none is left. */
+    suspend fun deleteInfo(appId: String): Boolean = false
+}
+
+/** An app-private [AndroidArtStore] whose files can be listed, so they can move into the home tree ([HomeAndroidArt]). */
+interface PrivateAndroidArt : AndroidArtStore {
+    /** One stored file: a picture in [slot], or the info file when [slot] is null; [modified] in epoch millis. */
+    data class Stored(val pkg: String, val slot: ArtSlot?, val modified: Long)
+
+    suspend fun stored(): List<Stored>
+
+    /** Removes what is left after a move: hero marks without a screenshot, interrupted writes, empty folders. */
+    suspend fun tidy() {}
 }

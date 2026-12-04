@@ -78,13 +78,14 @@ class AndroidScrapeTest {
         assertNull(ScraperSystems.baseIdFor("ANDROID"))
     }
 
-    @Test fun android_game_ids_are_kept_app_private() = runTest {
+    @Test fun androidGameIdsAreKeptInTheArtStore() = runTest {
         val rig = Rig(this, infoFiles = MemoryPrivateFiles())
         rig.http.on("jeuInfos", found("ss" to "https://m/pgo-ss.png"))
         rig.http.on("https://m/", OK_PNG)
         rig.run(listOf(pgo))
         assertEquals(GameMatch(ssId = "42"), rig.engine.info!!.match(pgo))
-        assertNotNull(rig.infoFiles!!.files["android-info/com.nianticlabs.pokemongo.json"])
+        assertNotNull((rig.store as FakeArtStore).infos["com.nianticlabs.pokemongo"])
+        assertTrue(rig.infoFiles!!.files.keys.none { it.endsWith(".json") })
         assertTrue(rig.written.isEmpty())   // never the home tree
     }
 
@@ -330,7 +331,8 @@ class AndroidScrapeTest {
         assertNotNull(rig.store!!.art(app.fileName, ArtSlot.SQUARE))
         assertContentEquals(byteArrayOf(7), rig.files[app.fileName])
         assertEquals(setOf(ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT), rig.engine.info!!.sgdbNone(app))
-        assertNotNull(rig.infoFiles!!.files["android-info/com.nianticlabs.pokemongo.json"])
+        assertNotNull((rig.store as FakeArtStore).infos["com.nianticlabs.pokemongo"])
+        assertTrue(rig.infoFiles!!.files.keys.none { it.endsWith(".json") })
         // Its square shown now: the kinds SteamGridDB has none of are not asked for again.
         val again = rig.run(listOf(app.copy(art = ArtRefs(square = "s")))).items.single()
         assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, again.status to again.reason)

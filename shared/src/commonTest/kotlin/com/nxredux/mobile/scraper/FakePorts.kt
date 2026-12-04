@@ -192,6 +192,11 @@ class FakeArtStore(var fail: Boolean = false) : AndroidArtStore {
     }
     override suspend fun size(appId: String, slot: ArtSlot): Long = read(appId, slot)?.size?.toLong() ?: 0L
     override suspend fun deleteAll(): Int = (files.size + others.size).also { files.clear(); others.clear(); heroes.clear() }
+    /** The info files by package. */
+    val infos = mutableMapOf<String, String>()
+    override suspend fun readInfo(appId: String): String? = infos[appId.substringBefore('/')]
+    override suspend fun writeInfo(appId: String, text: String): Boolean { if (fail) return false; infos[appId.substringBefore('/')] = text; return true }
+    override suspend fun deleteInfo(appId: String): Boolean { infos.remove(appId.substringBefore('/')); return true }
 }
 
 class FakeRunner : ScrapeRunner {

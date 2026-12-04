@@ -48,8 +48,8 @@ interface GameInfoFiles {
     /** Writes the file (logged first, as the art is, so Reset deletes it); false when it cannot be written. */
     suspend fun write(ref: LibraryGameRef, text: String): Boolean
     /**
-     * Deletes an Android game's app-private file; true when it is gone. A home file is never deleted here: Reset deletes
-     * those through the written-art log.
+     * Deletes an Android game's file (its art store's, outside the written-art log); true when it is gone. A ROM game's
+     * file is never deleted here: Reset deletes those through the written-art log.
      */
     suspend fun deleteAndroid(ref: LibraryGameRef): Boolean = false
 }
@@ -189,7 +189,7 @@ class GameInfoStore(
     }
 
     /**
-     * Reset of an Android game's app-private file: kept with only its picked ids ([keepPickedOnly]), else deleted; true
+     * Reset of an Android game's file: kept with only its picked ids ([keepPickedOnly]), else deleted; true
      * when it was deleted.
      */
     suspend fun resetAndroid(ref: LibraryGameRef): Boolean = withContext(work) {

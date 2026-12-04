@@ -549,7 +549,7 @@ class ArtworkController(
      * Per file slot, the option [ref]'s file there is: the pick when it is still listed, else the one (of that slot)
      * matching the written-art log's origin (source and asset id) for the slot's file; no entry for a hand-placed file,
      * an extra folder's own, or none. The 2D box's legacy `box2d/` file is never matched. An Android game's art is
-     * app-private, outside the tree and the log: only its picks.
+     * its art store's, outside the log: only its picks.
      */
     private suspend fun currentKeys(ref: LibraryGameRef, saved: GameOptions?): Map<ArtSlot, String> {
         val options = saved?.options.orEmpty()
@@ -935,7 +935,7 @@ class ArtworkController(
                     if (ArtPaths.targetOrNull(g)?.infoPath in logged) tryQuietly { info.updateSgdbNone(g, remove = noneKinds) }
                 }
             }
-            // The Android games console's pictures and ids are app-private, outside the log: Android's scope or All has them.
+            // The Android games console's pictures and ids are its art store's, outside the log: Android's scope or All has them.
             val android = up == null || ANDROID_CONSOLE_TAG in up
             val androidGames = if (android) host.libraryGames().filter { it.android } else emptyList()
             val androidDeleted = when {
