@@ -952,6 +952,28 @@ class ArtworkScreensTest {
         assertTrue("Signed out" in r.notices)
     }
 
+    @Test fun steamgriddb_key_removal_is_dimmed_while_art_downloads() = runTest {
+        val r = rig(sgdb = true)
+        r.settings.ssUsername = "me"; r.settings.ssPassword = "secret"
+        r.settings.sgdbApiKey = "K"
+        r.http.latency = 5_000
+        r.state.openArtwork()
+        r.state.pick(ArtworkAction.FETCH_MISSING)
+        assertEquals(JobPhase.RUNNING, assertIs<Screen.ArtworkProgress>(r.state.screen.value).job.phase)
+        r.state.onButton(NxButton.B)
+        r.state.pick(ArtworkAction.SETTINGS)
+        fun page() = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
+        fun remove() = page().rows.single { it.kind == ArtworkSettingKind.SGDB_REMOVE }
+        assertFalse(remove().enabled)
+        r.state.select(page().rows.indexOf(remove())); r.state.onButton(NxButton.A)
+        assertEquals("K", r.settings.sgdbApiKey)   // dimmed: A does nothing
+
+        advanceUntilIdle()   // the fetch ends: the row follows
+        assertTrue(remove().enabled)
+        r.state.onButton(NxButton.A)
+        assertEquals("", r.settings.sgdbApiKey.orEmpty())
+    }
+
     @Test fun clear_row_sits_above_reset_with_size() = runTest {
         val cache = com.nxredux.mobile.scraper.FakeOptionCache().apply { files["a"] = ByteArray(1_500_000) }
         val r = rig(optionCache = cache)

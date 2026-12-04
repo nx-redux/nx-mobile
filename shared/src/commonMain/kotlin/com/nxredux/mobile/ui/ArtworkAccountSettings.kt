@@ -116,7 +116,8 @@ internal class ArtworkAccountSettings(
         if (controller.sgdbAvailable) {
             section("SteamGridDB account")
             val set = controller.sgdbKeySet
-            if (set) add(ArtworkSettingRow(ArtworkSettingKind.SGDB_REMOVE, "Remove SteamGridDB key"))
+            // Dimmed while art is downloading, as ScreenScraper's logout: the job is asking SteamGridDB with this key.
+            if (set) add(ArtworkSettingRow(ArtworkSettingKind.SGDB_REMOVE, "Remove SteamGridDB key", enabled = controller.state.value.phase != JobPhase.RUNNING))
             else {
                 add(ArtworkSettingRow(ArtworkSettingKind.SGDB_KEY, "SteamGridDB API key", "Not set"))
                 add(ArtworkSettingRow(ArtworkSettingKind.SGDB_GET, "Get a key"))
