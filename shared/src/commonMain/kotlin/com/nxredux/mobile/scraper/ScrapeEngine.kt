@@ -136,8 +136,11 @@ class ScrapeEngine(
         private val PACKAGE = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*")
         /** The sources whose game ids a run saves ([GameMatch]). */
         private val MATCH_SOURCES = setOf(SourceId.SS, SourceId.SGDB)
-        /** The extensions a typed file is read with, as the scanner does (any case; `.png`, then `.jpg`, then `.jpeg`). */
-        private val DISK_EXTS = listOf("png", "jpg", "jpeg")
+        /**
+         * The extensions a typed file is read with, as the scanner does (any case; `.png`, then `.jpg`, then `.jpeg`,
+         * then `.webp`, as the handheld tries them).
+         */
+        private val DISK_EXTS = listOf("png", "jpg", "jpeg", "webp")
 
         /** [name] is `<base>.<ext>` for one of [DISK_EXTS] (the extension in any case); its rank there, or -1. */
         private fun extRank(name: String, base: String): Int {
@@ -554,8 +557,8 @@ class ScrapeEngine(
     }
 
     /**
-     * [dir]'s files named `<base>.<png|jpg|jpeg>` (the extension in any case, as the scanner matches it), best first
-     * (`.png`, `.jpg`, `.jpeg`), from the run's listing of [dir] ([Listings]). An empty or failed listing (a provider
+     * [dir]'s files named `<base>.<png|jpg|jpeg|webp>` (the extension in any case, as the scanner matches it), best
+     * first (`.png`, `.jpg`, `.jpeg`, `.webp`), from the run's listing of [dir] ([Listings]). An empty or failed listing (a provider
      * fault) falls back to the exact lower-case names.
      */
     private suspend fun filesIn(dir: ContentRef, base: String, ls: Listings): List<Entry> {
@@ -988,7 +991,7 @@ class ScrapeEngine(
     }
 
     /**
-     * Deletes [ref]'s art in the file [slot] (Change art's Delete): every `<base>.<png|jpg|jpeg>` there in the home tree
+     * Deletes [ref]'s art in the file [slot] (Change art's Delete): every `<base>.<png|jpg|jpeg|webp>` there in the home tree
      * (an extra's home mirror; never the extra folder itself), whoever placed it, and for the 2D box its legacy `box2d/`
      * file too; the deleted paths leave the written-art log. An Android game's stored picture instead, the console then
      * rebuilt. The art for the index ([indexArt]); null when a file could not be deleted.

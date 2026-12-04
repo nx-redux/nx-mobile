@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Build
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,6 +20,9 @@ internal object FitterGeometry {
         while (w / (s * 2) >= minW && h / (s * 2) >= minH) s *= 2
         return s
     }
+
+    /** A download written as it came ([ArtFit.passThrough]) is in its own type's encoding; a JPEG never has alpha. */
+    fun passEncoding(type: ImageType, cap: ArtCap): ArtEncoding = ArtFit.encoding(type, hasAlpha = type != ImageType.JPEG, cap)
 }
 
 /**
@@ -27,7 +31,8 @@ internal object FitterGeometry {
  * power-of-two sample, scaled to [ArtFit.size] and encoded per [ArtFit.encoding] (alpha from the decoded bitmap). An
  * image with alpha encoded as JPEG (grid, hero) is first drawn over opaque black: JPEG has no alpha, and black is what
  * the dimmed background those slots are drawn as shows anyway, so transparent parts come out black on purpose, with
- * semi-transparent edges blended rather than left to the encoder. An undecodable download, a failed encode or running
+ * semi-transparent edges blended rather than left to the encoder. WebP is encoded lossy at the cap's quality, alpha
+ * kept. An undecodable download, a failed encode or running
  * out of memory is null. Every bitmap is recycled before returning. The codec decodes to straight-alpha ARGB
  * (`getPixels` unpremultiplies) and encodes a full-colour RGBA PNG.
  */
@@ -74,7 +79,7 @@ class AndroidImageFitter : ImageFitter, PixelCodec {
         val type = imageTypeOf(image)
         // A PNG keeps PNG and a JPEG (never alpha) keeps JPEG unless the cap forces one: alpha does not change the pass.
         if (ArtFit.passThrough(type, w, h, hasAlpha = type != ImageType.JPEG, cap)) {
-            return FittedImage(image, if (type == ImageType.JPEG) ArtEncoding.JPEG else ArtEncoding.PNG)
+            return FittedImage(image, FitterGeometry.passEncoding(type, cap))
         }
         val (fw, fh) = ArtFit.size(w, h, cap)
         val opts = BitmapFactory.Options().apply {
@@ -89,12 +94,13 @@ class AndroidImageFitter : ImageFitter, PixelCodec {
                 val out = ByteArrayOutputStream()
                 val ok = when (encoding) {
                     ArtEncoding.PNG -> scaled.compress(Bitmap.CompressFormat.PNG, 100, out)
-                    ArtEncoding.JPEG -> if (!scaled.hasAlpha()) scaled.compress(Bitmap.CompressFormat.JPEG, cap.jpegQuality, out) else {
+                    ArtEncoding.WEBP -> scaled.compress(webpLossy(), cap.quality, out)
+                    ArtEncoding.JPEG -> if (!scaled.hasAlpha()) scaled.compress(Bitmap.CompressFormat.JPEG, cap.quality, out) else {
                         val opaque = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
                         try {
                             Canvas(opaque).apply { drawColor(Color.BLACK); drawBitmap(scaled, 0f, 0f, null) }
                             opaque.setHasAlpha(false)
-                            opaque.compress(Bitmap.CompressFormat.JPEG, cap.jpegQuality, out)
+                            opaque.compress(Bitmap.CompressFormat.JPEG, cap.quality, out)
                         } finally {
                             opaque.recycle()
                         }
@@ -108,6 +114,11 @@ class AndroidImageFitter : ImageFitter, PixelCodec {
             decoded.recycle()
         }
     }
+
+    /** Lossy WebP: `WEBP_LOSSY` from API 30; before it the old `WEBP`, which is lossy below quality 100. */
+    @Suppress("DEPRECATION")
+    private fun webpLossy(): Bitmap.CompressFormat =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
 
     /** A decode, scale or encode that fails (including running out of memory on a huge download) produces nothing. */
     private inline fun <T> safely(block: () -> T?): T? = try {

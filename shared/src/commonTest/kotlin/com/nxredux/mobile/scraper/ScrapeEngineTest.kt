@@ -103,8 +103,8 @@ class ScrapeEngineTest {
         val item = rig.run(listOf(tetris)).items.single()
         assertEquals(ItemStatus.DONE, item.status)
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE)), sgdb.asked)
-        assertTrue(rig.written.any { it.first == "Roms/GB/.media/square/Tetris.png" }, rig.written.toString())
-        assertEquals("Home/Roms/GB/.media/square/Tetris.png", rig.arts.last().second.square)
+        assertTrue(rig.written.any { it.first == "Roms/GB/.media/square/Tetris.webp" }, rig.written.toString())
+        assertEquals("Home/Roms/GB/.media/square/Tetris.webp", rig.arts.last().second.square)
     }
 
     @Test fun a_finished_game_without_its_square_asks_steamgriddb_alone_for_it() = runTest {
@@ -116,7 +116,7 @@ class ScrapeEngineTest {
         // Only the kind it lacks: no wheel or 2D box it would not be fetched for, and ScreenScraper is not asked.
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE)), sgdb.asked)
         assertEquals(0, rig.http.count("romnom="))
-        assertEquals(listOf("Roms/GB/.media/square/Tetris.png"), rig.written.map { it.first }.filter { !it.contains("/info/") })
+        assertEquals(listOf("Roms/GB/.media/square/Tetris.webp"), rig.written.map { it.first }.filter { !it.contains("/info/") })
     }
 
     @Test fun a_fetched_game_asks_once_for_its_missing_square_landscape_and_portrait() = runTest {
@@ -131,11 +131,11 @@ class ScrapeEngineTest {
         assertEquals(ItemStatus.DONE, item.status)
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)), sgdb.asked)   // one request set
         for (k in listOf("square", "landscape", "portrait")) {
-            assertTrue(rig.written.any { it.first == "Roms/GB/.media/$k/Tetris.png" }, rig.written.toString())
+            assertTrue(rig.written.any { it.first == "Roms/GB/.media/$k/Tetris.webp" }, rig.written.toString())
         }
         val art = rig.arts.last().second
-        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", art.landscape)
-        assertEquals("Home/Roms/GB/.media/portrait/Tetris.png", art.portrait)
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.webp", art.landscape)
+        assertEquals("Home/Roms/GB/.media/portrait/Tetris.webp", art.portrait)
     }
 
     @Test fun only_the_kinds_still_missing_ride_along() = runTest {
@@ -198,8 +198,8 @@ class ScrapeEngineTest {
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE)), sgdb.asked)
         assertEquals(0, rig.http.count("romnom="))   // no ScreenScraper request, no quota spent
         val art = rig.arts.last().second
-        assertEquals("Home/Roms/GB/.media/square/Tetris.png", art.square)
-        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", art.landscape)
+        assertEquals("Home/Roms/GB/.media/square/Tetris.webp", art.square)
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.webp", art.landscape)
         assertTrue(rig.written.none { it.first.contains("/boxart") || it.first.contains("/screenshot/") }, rig.written.toString())
     }
 
@@ -287,7 +287,7 @@ class ScrapeEngineTest {
         assertTrue(item.reason!!.contains(ScrapeEngine.NO_SCREENSHOT), item.reason)   // noted as a stand-in, as a hero was
         val art = rig.arts.last().second
         assertNull(art.screenshot)
-        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", art.landscape)
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.webp", art.landscape)
         assertTrue(ArtHave.of(art).complete)
     }
 
@@ -305,9 +305,9 @@ class ScrapeEngineTest {
         assertEquals(ItemStatus.DONE, item.status)
         assertEquals(1, sgdb.asked.size)
         val art = rig.arts.last().second
-        assertEquals("Home/Roms/GB/.media/square/Tetris.png", art.square)
-        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", art.landscape)
-        assertEquals("Home/Roms/GB/.media/portrait/Tetris.png", art.portrait)
+        assertEquals("Home/Roms/GB/.media/square/Tetris.webp", art.square)
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.webp", art.landscape)
+        assertEquals("Home/Roms/GB/.media/portrait/Tetris.webp", art.portrait)
         assertTrue(rig.options.single().second.any { it.slot == ArtSlot.LANDSCAPE })   // still listed as choices
     }
 
@@ -321,7 +321,7 @@ class ScrapeEngineTest {
         rig.http.on("https://", OK_PNG)
         assertEquals(ItemStatus.DONE, rig.run(listOf(tetris)).items.single().status)
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE)), sgdb.asked)
-        assertTrue(rig.written.any { it.first == "Roms/GB/.media/square/Tetris.png" }, rig.written.toString())
+        assertTrue(rig.written.any { it.first == "Roms/GB/.media/square/Tetris.webp" }, rig.written.toString())
         assertTrue(rig.written.none { it.first.contains("/landscape/") || it.first.contains("/portrait/") }, rig.written.toString())
         assertEquals(0, rig.http.count("https://g/la.png") + rig.http.count("https://g/po.png"))
     }

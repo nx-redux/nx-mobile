@@ -42,8 +42,8 @@ data class ArtExtras(
     }
 }
 
-/** How the app writes a fitted image; [ext] is the file extension. */
-enum class ArtEncoding(val ext: String) { PNG("png"), JPEG("jpg") }
+/** How the app writes a fitted image; [ext] is the file extension. [WEBP] is lossy, alpha kept. */
+enum class ArtEncoding(val ext: String) { PNG("png"), JPEG("jpg"), WEBP("webp") }
 
 enum class ImageType { PNG, JPEG, WEBP, GIF, UNKNOWN }
 
@@ -61,9 +61,9 @@ fun imageTypeOf(bytes: ByteArray): ImageType {
 
 /**
  * Fit within [maxW] x [maxH], never upscaled; [force] = always this encoding, else as the source (PNG unless the source
- * is JPEG without alpha). [jpegQuality] for a JPEG encode.
+ * is JPEG without alpha). [quality] for a lossy encode (JPEG, WebP).
  */
-data class ArtCap(val maxW: Int, val maxH: Int, val force: ArtEncoding? = null, val jpegQuality: Int = 90)
+data class ArtCap(val maxW: Int, val maxH: Int, val force: ArtEncoding? = null, val quality: Int = 90)
 
 /**
  * The per-slot caps. Pixel size never filters or ranks a pick; it only bounds what is written. The 2D box and the wheel
@@ -73,9 +73,12 @@ data class ArtCap(val maxW: Int, val maxH: Int, val force: ArtEncoding? = null, 
  * The rest follow the largest place each is drawn sharp on a 1080-tall screen. A box (3D, or a grid written as the 2D
  * box) is at most the List art's box, 70% of the screen's height: 756 px. A screenshot fills the Game Switcher, a 4:3
  * handheld's whole 1280 x 960. A hero, written as the screenshot, is at most the Details banner's width (1080 px on a
- * phone) where a resume frame is not drawn in its place; its wider uses are dimmed backgrounds. A square is drawn
- * as a Grid or Carousel tile and kept at the source's size up to 1024 px. Landscape and portrait art are kept at
- * SteamGridDB's own largest sizes for them (920 x 430, 600 x 900), never grown.
+ * phone) where a resume frame is not drawn in its place; its wider uses are dimmed backgrounds.
+ *
+ * SteamGridDB's square, portrait and landscape art are lossy WebP (their sources are large PNGs, and art folders are
+ * shared across devices, so one size for all). A square's largest tile (Carousel's selected card) is about 424 px on a
+ * handheld and up to ~740 px on phones: 512 px. Portrait is kept at 400 x 600 and landscape at SteamGridDB's
+ * own 920 x 430; none is ever grown.
  */
 object ArtCaps {
     fun of(slot: ArtSlot): ArtCap = when (slot) {
@@ -85,9 +88,9 @@ object ArtCaps {
         ArtSlot.SCREENSHOT -> ArtCap(1280, 960)                           // as the source: pixel art stays lossless
         ArtSlot.GRID -> ArtCap(512, 768, ArtEncoding.JPEG, 85)
         ArtSlot.HERO -> ArtCap(1440, 480, ArtEncoding.JPEG, 85)
-        ArtSlot.SQUARE -> ArtCap(1024, 1024)
-        ArtSlot.LANDSCAPE -> ArtCap(920, 430)
-        ArtSlot.PORTRAIT -> ArtCap(600, 900)
+        ArtSlot.SQUARE -> ArtCap(512, 512, ArtEncoding.WEBP, 80)
+        ArtSlot.LANDSCAPE -> ArtCap(920, 430, ArtEncoding.WEBP, 80)
+        ArtSlot.PORTRAIT -> ArtCap(400, 600, ArtEncoding.WEBP, 80)
     }
 }
 
@@ -114,6 +117,7 @@ object ArtFit {
         return when (encoding(type, hasAlpha, cap)) {
             ArtEncoding.PNG -> type == ImageType.PNG
             ArtEncoding.JPEG -> type == ImageType.JPEG
+            ArtEncoding.WEBP -> type == ImageType.WEBP
         }
     }
 }

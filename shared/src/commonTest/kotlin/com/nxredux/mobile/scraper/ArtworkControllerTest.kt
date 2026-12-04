@@ -242,6 +242,29 @@ class ArtworkControllerTest {
         assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/portrait/Tetris.png"))
     }
 
+    @Test fun reset_by_console_sizes_and_deletes_logged_webp_art() = runTest {
+        val rig = Rig(this, listOf(tetris))
+        rig.fs.putMedia("square", "Tetris.webp", byteArrayOf(1, 2))
+        rig.fs.putMedia("portrait", "Tetris.webp", byteArrayOf(3))   // hand-placed: never logged
+        rig.host.files[ArtworkController.LOG_FILE] = "Roms/GB/.media/square/Tetris.webp\tsteamgriddb\t5\t6\n"
+        assertTrue(rig.controller.resetSizes().of(ArtSlot.SQUARE) > 0)
+        assertEquals(ResetResult(1), rig.controller.resetArt(setOf("GB"), setOf(ArtSlot.SQUARE)))
+        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.webp"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/portrait/Tetris.webp"))
+        assertEquals("Home/Roms/GB/.media/portrait/Tetris.webp", rig.host.applied.last().second.portrait)
+        assertEquals(listOf("portrait"), rig.fs.childNames("Home/Roms/GB/.media"))   // the emptied square/ went
+    }
+
+    @Test fun delete_removes_every_extension_webp_included() = runTest {
+        val rig = Rig(this, listOf(tetris))
+        rig.fs.putMedia("square", "Tetris.webp", byteArrayOf(1))
+        rig.fs.putMedia("square", "Tetris.png", byteArrayOf(2))
+        assertTrue(rig.controller.deleteArt(tetris.gamePath, ArtSlot.SQUARE))
+        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.webp"))
+        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.png"))
+        assertNull(rig.host.applied.last().second.square)
+    }
+
     @Test fun reset_keeps_hand_placed_art() = runTest {
         val rig = Rig(this, listOf(tetris, zelda))
         rig.fs.putMedia("wheel", "Tetris.png", byteArrayOf(1))
@@ -1383,7 +1406,7 @@ class ArtworkControllerTest {
         val land = before.options.first { it.url == "https://g/Tetris-land2" }
         assertTrue(rig.controller.pickOption(tetris.gamePath, land))
         // Written as the landscape art, in its own folder; the screenshot stays.
-        val landPath = shotPath.replace("/screenshot/", "/landscape/")
+        val landPath = shotPath.replace("/screenshot/", "/landscape/").replace(".png", ".webp")
         assertContentEquals(landBytes, rig.fs.bytesAt(landPath))
         assertContentEquals(OK_PNG.body, rig.fs.bytesAt(shotPath))
         assertEquals(land.key, listed(rig).currentKeys[ArtSlot.LANDSCAPE])
@@ -1914,7 +1937,7 @@ class ArtworkControllerTest {
         assertTrue(rig.controller.pickGame(tetris.gamePath, GameChoice(SourceId.SGDB, "2", "Tetris", null)))
         assertContentEquals(bytes["1-ss2"], rig.fs.bytesAt(shotPath))   // hand-picked: kept
         assertContentEquals(bytes["2-box"], rig.fs.bytesAt("Home/Roms/GB/.media/boxart/Tetris.png"))
-        assertContentEquals(bytes["2-sq"], rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.png"))
+        assertContentEquals(bytes["2-sq"], rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.webp"))
         val m = assertNotNull(rig.controller.info).match(tetris)
         assertEquals("2" to true, m.sgdbId to m.sgdbPicked)
         val after = listed(rig)
@@ -2023,7 +2046,7 @@ class ArtworkControllerTest {
         rig.http.on("https://g/", OK_PNG)
         assertTrue(rig.controller.pickGame(tetris.gamePath, GameChoice(SourceId.SGDB, "2", "Tetris", null)))
         assertContentEquals(real, rig.fs.bytesAt(shotPath))
-        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.png"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.webp"))
         assertEquals(0, rig.http.count("2-hero"))
     }
 }

@@ -57,8 +57,8 @@ class ArtExtrasTest {
         val rig = Rig(a)
         rig.http.on("https://a/", Scrape.png(1))
         assertEquals(ItemStatus.DONE, rig.run(listOf(tetris)).items.single().status)
-        assertNotNull(rig.fs.bytesAt("$media/square/Tetris.png"))
-        assertEquals("$media/square/Tetris.png", rig.arts.single().second.square)
+        assertNotNull(rig.fs.bytesAt("$media/square/Tetris.webp"))
+        assertEquals("$media/square/Tetris.webp", rig.arts.single().second.square)
     }
 
     @Test fun a_missing_square_never_makes_a_game_incomplete() = runTest {
@@ -273,5 +273,32 @@ class ArtExtrasTest {
         rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), replace = true)
         assertNull(rig.fs.bytesAt("$media/box2d/Tetris.jpg"))
         assertEquals("$media/boxart2d/Tetris.jpg", rig.arts.single().second.box2d)
+    }
+
+    @Test fun a_square_written_as_webp_under_replace_removes_the_older_png_and_jpg() = runTest {
+        val a = FakeSource("sgdb", slots = setOf(ArtSlot.SQUARE)).apply { offer("Tetris.gb", ArtSlot.SQUARE, "https://a/sq") }
+        val rig = Rig(a)
+        rig.put("square", "Tetris.png", byteArrayOf(7))()
+        rig.put("square", "Tetris.jpg", byteArrayOf(8))()
+        rig.http.on("https://a/", Scrape.png(1))
+        rig.run(listOf(tetris.copy(have = Scrape.HAS_ART, art = ArtRefs(square = "$media/square/Tetris.png"))), replace = true)
+        assertNotNull(rig.fs.bytesAt("$media/square/Tetris.webp"))
+        assertNull(rig.fs.bytesAt("$media/square/Tetris.png"))
+        assertNull(rig.fs.bytesAt("$media/square/Tetris.jpg"))
+        assertEquals("$media/square/Tetris.webp", rig.arts.single().second.square)
+        assertTrue("Roms/GB/.media/square/Tetris.webp" in rig.written.map { it.first })
+    }
+
+    @Test fun a_webp_square_on_disk_counts_and_png_wins_over_it() = runTest {
+        val a = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.SQUARE)).apply { offer("Tetris.gb", ArtSlot.SQUARE, "https://a/sq") }
+        val rig = Rig(a)
+        rig.put("square", "Tetris.webp", byteArrayOf(7))()
+        rig.http.on("https://a/", Scrape.png(1))
+        rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)))
+        // Without Replace a slot with a file in any read extension is never written over.
+        assertEquals(byteArrayOf(7).toList(), rig.fs.bytesAt("$media/square/Tetris.webp")?.toList())
+        assertEquals("$media/square/Tetris.webp", rig.arts.single().second.square)
+        rig.put("square", "Tetris.png", byteArrayOf(8))()
+        assertEquals("$media/square/Tetris.png", rig.engine.artOnDisk(tetris).square)
     }
 }
