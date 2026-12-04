@@ -90,7 +90,7 @@ class ArtworkScreensTest {
         override fun setHome(on: Boolean) {}
     }
 
-    private class Rig(val state: AppState, val http: FakeHttp, val settings: Settings, val notices: MutableList<String>)
+    private class Rig(val state: AppState, val http: FakeHttp, val settings: Settings, val notices: MutableList<String>, val opened: MutableList<String> = ArrayList())
 
     /**
      * GB (Tetris, Zelda with a mix), GBA (Mario), MD (Sonic); [available] false = a build without dev credentials;
@@ -149,11 +149,12 @@ class ArtworkScreensTest {
                 Credentials(settings, if (available) "DEV" else ""), FakeRunner(), scope, optionCache = optionCache,
             )
         }
+        val opened = ArrayList<String>()
         val state = AppState(
             AppDeps(
                 settings, source, NoopRunner, NoopFolderPicker, artwork = factory, privateFiles = files, indexStore = store,
                 launcher = apps?.let(::Launcher), androidArtStore = artStore, compute = UnconfinedTestDispatcher(testScheduler),
-                arcadeSets = { arcade ?: com.nxredux.mobile.library.ArcadeSets.EMPTY },
+                arcadeSets = { arcade ?: com.nxredux.mobile.library.ArcadeSets.EMPTY }, openUrl = { opened += it },
             ),
             scope,
         )
@@ -161,7 +162,7 @@ class ArtworkScreensTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { state.notice.collect { it?.let(notices::add) } }
         state.load()
         advanceUntilIdle()
-        return Rig(state, http, settings, notices)
+        return Rig(state, http, settings, notices, opened)
     }
 
     private fun AppState.openArtwork() {
@@ -594,7 +595,7 @@ class ArtworkScreensTest {
         val r = rig(sgdb = true)
         r.state.openArtSettings()
         val account = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SGDB_KEY, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.RESET), account.rows.filter { it.selectable }.map { it.kind })
+        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SGDB_KEY, ArtworkSettingKind.SGDB_GET, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.RESET), account.rows.filter { it.selectable }.map { it.kind })
         assertEquals("Not set", account.rows[9].secondary)
 
         r.http.on("search/autocomplete/tetris", HttpResult(401, null))
@@ -629,13 +630,69 @@ class ArtworkScreensTest {
         assertNull(r.settings.sgdbApiKey)
         assertTrue("SteamGridDB key removed" in r.notices)
         val removedSgdb = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-        assertEquals(ArtworkSettingKind.SGDB_KEY, removedSgdb.rows.dropLast(3).last().kind)   // above the gap, Clear unused images and Reset artwork
+        assertEquals(ArtworkSettingKind.SGDB_KEY, removedSgdb.rows.dropLast(4).last().kind)   // above Get a key, the gap, Clear unused images and Reset artwork
         assertEquals("Not set", removedSgdb.rows.single { it.kind == ArtworkSettingKind.SGDB_KEY }.secondary)
         assertEquals(ArtworkSettingKind.SGDB_KEY, removedSgdb.rows[r.state.selection.value.index].kind)
         // B closes the prompt without a check.
         r.state.onButton(NxButton.A); r.state.artworkDraftKey("X"); r.state.onButton(NxButton.B)
         assertFalse(assertIs<Screen.ArtworkSettings>(r.state.screen.value).editingKey)
         assertNull(r.settings.sgdbApiKey)
+    }
+
+    @Test fun onboarding_recommends_a_key_while_none_is_set() = runTest {
+        val r = rig(sgdb = true, onboardingAt = OnboardingStep.ARTWORK)
+        val rows = assertIs<Screen.Onboarding>(r.state.screen.value).rows
+        assertEquals(
+            "Recommended: square art for Grid and Carousel. Free key at steamgriddb.com.",
+            rows.single { it.label == "SteamGridDB key" }.secondary,
+        )
+        assertTrue(rows.any { it.label == "Get a key" })
+    }
+
+    @Test fun get_a_key_opens_the_site() = runTest {
+        val onboarding = rig(sgdb = true, onboardingAt = OnboardingStep.ARTWORK)
+        val rows = assertIs<Screen.Onboarding>(onboarding.state.screen.value).rows
+        onboarding.state.select(rows.indexOfFirst { it.label == "Get a key" }); onboarding.state.onButton(NxButton.A)
+        assertEquals(listOf(SGDB_KEY_URL), onboarding.opened)
+        assertEquals("https://www.steamgriddb.com/profile/preferences/api", SGDB_KEY_URL)
+
+        val r = rig(sgdb = true)
+        r.state.openArtSettings()
+        val at = assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows.indexOfFirst { it.kind == ArtworkSettingKind.SGDB_GET }
+        r.state.select(at); r.state.onButton(NxButton.A)
+        assertEquals(listOf(SGDB_KEY_URL), r.opened)
+    }
+
+    @Test fun the_tip_shows_until_not_now() = runTest {
+        val r = rig(sgdb = true)
+        r.state.openArtwork()
+        val page = assertIs<Screen.Artwork>(r.state.screen.value)
+        assertEquals("Better art for Grid and Carousel: add a free SteamGridDB key.", page.details.first())
+        assertEquals(listOf("Add key", "Not now"), page.rows.take(2).map { it.label })
+        r.state.pick(ArtworkAction.TIP_ADD_KEY)
+        assertTrue(assertIs<Screen.ArtworkSettings>(r.state.screen.value).editingKey)
+        r.state.onButton(NxButton.B)
+        r.state.onButton(NxButton.B)
+        r.state.pick(ArtworkAction.TIP_NOT_NOW)
+        assertTrue(r.settings.sgdbTipHidden)
+        val after = assertIs<Screen.Artwork>(r.state.screen.value)
+        assertTrue(after.rows.none { it.action == ArtworkAction.TIP_ADD_KEY || it.action == ArtworkAction.TIP_NOT_NOW })
+        assertTrue(after.details.none { "SteamGridDB" in it })
+    }
+
+    @Test fun no_recommendation_once_a_key_is_set() = runTest {
+        val r = rig(sgdb = true)
+        r.settings.sgdbApiKey = "KEY"
+        r.state.openArtwork()
+        val page = assertIs<Screen.Artwork>(r.state.screen.value)
+        assertTrue(page.rows.none { it.action == ArtworkAction.TIP_ADD_KEY })
+        assertTrue(page.details.none { "SteamGridDB" in it })
+        r.state.pick(ArtworkAction.SETTINGS)
+        assertTrue(assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows.none { it.kind == ArtworkSettingKind.SGDB_GET })
+        val onboarding = rig(sgdb = true, onboardingAt = OnboardingStep.ARTWORK, stored = { sgdbApiKey = "KEY" })
+        val rows = assertIs<Screen.Onboarding>(onboarding.state.screen.value).rows
+        assertEquals("Set", rows.single { it.label == "SteamGridDB key" }.secondary)
+        assertTrue(rows.none { it.label == "Get a key" })
     }
 
     @Test fun account_rows_name_no_thegamesdb() = runTest {
@@ -1426,7 +1483,7 @@ class ArtworkScreensTest {
         val screen = kotlinx.coroutines.flow.MutableStateFlow<Screen>(Screen.Loading)
         val selection = kotlinx.coroutines.flow.MutableStateFlow(com.nxredux.mobile.ui.nx.ListSelection(0, 0))
         val screens = ArtworkScreenController(
-            scope, screen, selection, kotlinx.coroutines.flow.MutableStateFlow(null), settings, ScreenLoader(scope), controller, host,
+            scope, screen, selection, kotlinx.coroutines.flow.MutableStateFlow(null), settings, ScreenLoader(scope), controller, host, {},
         )
         scope.launch { controller.state.collect { screens.onState(it) } }
         screens.open(); advanceUntilIdle()

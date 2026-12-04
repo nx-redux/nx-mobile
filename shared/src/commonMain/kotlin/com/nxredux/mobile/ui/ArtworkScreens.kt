@@ -273,6 +273,7 @@ internal fun artworkSettingInfo(row: ArtworkSettingRow): SettingText = when (row
         "SteamGridDB is only used with your own free key from steamgriddb.com. A key is checked before it is saved: if " +
             "SteamGridDB turns it down, it is not saved.",
     )
+    ArtworkSettingKind.SGDB_GET -> quiet("Opens steamgriddb.com in the browser")
     ArtworkSettingKind.CLEAR_CACHE -> quiet(
         "Delete pictures kept for Change art",
         "Delete the pictures kept for Change art that you aren't using. They download again when you change art.",

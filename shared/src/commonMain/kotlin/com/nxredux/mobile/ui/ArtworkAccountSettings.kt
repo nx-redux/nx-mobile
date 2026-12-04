@@ -39,6 +39,7 @@ internal class ArtworkAccountSettings(
     private val loader: ScreenLoader,
     private val controller: ArtworkController,
     private val host: ArtworkScreenHost,
+    private val openUrl: (String) -> Unit,
     private val showPage: (ArtworkAction) -> Unit,
 ) {
     /** The Change art preview cache's size, read when the page opens and after a clear (the rows are built synchronously). */
@@ -81,7 +82,10 @@ internal class ArtworkAccountSettings(
         if (controller.sgdbAvailable) {
             val set = controller.sgdbKeySet
             if (set) add(ArtworkSettingRow(ArtworkSettingKind.SGDB_REMOVE, "Remove SteamGridDB key"))
-            else add(ArtworkSettingRow(ArtworkSettingKind.SGDB_KEY, "SteamGridDB API key", "Not set"))
+            else {
+                add(ArtworkSettingRow(ArtworkSettingKind.SGDB_KEY, "SteamGridDB API key", "Not set"))
+                add(ArtworkSettingRow(ArtworkSettingKind.SGDB_GET, "Get a key"))
+            }
         }
         if (isNotEmpty()) add(ArtworkSettingRow(ArtworkSettingKind.GAP, ""))
         add(ArtworkSettingRow(ArtworkSettingKind.CLEAR_CACHE, "Clear unused images", formatBytes(cacheBytes)))
@@ -99,6 +103,12 @@ internal class ArtworkAccountSettings(
         refreshCacheSize()
         // The quota row follows through [refreshSettings]; a failed read keeps "—".
         if (controller.ssAvailable && signedIn) scope.launch { quietly { controller.refreshQuota() } }
+    }
+
+    /** Settings with the SteamGridDB key prompt open, from the Artwork page's tip. */
+    fun openKeyPrompt() {
+        openSettings(ArtworkSettingKind.SGDB_KEY)
+        (screen.value as? Screen.ArtworkSettings)?.let { screen.value = it.copy(editingKey = true, draftKey = "") }
     }
 
     private suspend fun quietly(block: suspend () -> Unit) = tryOrAny({}) { block() }
@@ -129,7 +139,7 @@ internal class ArtworkAccountSettings(
         when (kind) {
             ArtworkSettingKind.SS_LOGOUT -> at(ArtworkSettingKind.SS_LOGIN)
             ArtworkSettingKind.SS_LOGIN -> at(ArtworkSettingKind.SS_LOGOUT)
-            ArtworkSettingKind.SGDB_KEY -> at(ArtworkSettingKind.SGDB_REMOVE)
+            ArtworkSettingKind.SGDB_KEY, ArtworkSettingKind.SGDB_GET -> at(ArtworkSettingKind.SGDB_REMOVE)
             ArtworkSettingKind.SGDB_REMOVE -> at(ArtworkSettingKind.SGDB_KEY)
             else -> null
         }?.let { return it }
@@ -249,6 +259,7 @@ internal class ArtworkAccountSettings(
                     screen.value = s.copy(signingIn = true, draftUser = settings.ssUsername, draftPassword = "")
                 ArtworkSettingKind.SS_LOGOUT -> screen.value = s.copy(confirmLogout = true)
                 ArtworkSettingKind.SGDB_KEY -> screen.value = s.copy(editingKey = true, draftKey = "")
+                ArtworkSettingKind.SGDB_GET -> openUrl(SGDB_KEY_URL)
                 ArtworkSettingKind.SGDB_REMOVE -> { controller.clearSgdbKey(); refreshSettings(); host.showNotice("SteamGridDB key removed") }
                 ArtworkSettingKind.CLEAR_CACHE -> screen.value = s.copy(confirmClearCache = true)
                 ArtworkSettingKind.RESET -> openReset()

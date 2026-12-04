@@ -3790,6 +3790,7 @@ class AppState(
                     return groups.toMutableList().apply { add(at, android.displayName to setOf(ANDROID_TAG)) }
                 }
             },
+            deps.openUrl,
         ).also { screens -> scope.launch { c.state.collect { screens.onState(it) } } }
     }
 

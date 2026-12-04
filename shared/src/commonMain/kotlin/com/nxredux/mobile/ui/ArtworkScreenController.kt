@@ -44,10 +44,11 @@ internal class ArtworkScreenController(
     private val loader: ScreenLoader,
     private val controller: ArtworkController,
     private val host: ArtworkScreenHost,
+    openUrl: (String) -> Unit,
 ) {
     private var restored = false
     private var pageSelection = ListSelection(0, 0)
-    private val more = ArtworkAccountSettings(scope, screen, selection, error, settings, loader, controller, host, ::showPage)
+    private val more = ArtworkAccountSettings(scope, screen, selection, error, settings, loader, controller, host, openUrl, ::showPage)
 
     fun open() {
         showPage(null)
@@ -65,9 +66,12 @@ internal class ArtworkScreenController(
     /** The page as it stands; [progress]: with its Progress row even before the job is there (beside a starting fetch). */
     private fun page(progress: Boolean = false): Screen.Artwork {
         val state = controller.state.value
-        val details = artworkDetails(controller.available, state)
-        return Screen.Artwork(details, artworkRows(controller.available, state, settings.artReplaceExisting, progress))
+        val tip = keyTip()
+        val details = artworkDetails(controller.available, state, tip)
+        return Screen.Artwork(details, artworkRows(controller.available, state, settings.artReplaceExisting, progress, tip))
     }
+
+    private fun keyTip() = controller.available && controller.sgdbAvailable && !controller.sgdbKeySet && !settings.sgdbTipHidden
 
     /** The job as it moves ([AppState.artworkJob]: the stage's words are drawn again on each emission). */
     val job: StateFlow<ScrapeState> get() = controller.state
@@ -124,6 +128,8 @@ internal class ArtworkScreenController(
                 val row = s.rows.getOrNull(selection.value.index) ?: return
                 pageSelection = selection.value
                 when (row.action) {
+                    ArtworkAction.TIP_ADD_KEY -> more.openKeyPrompt()
+                    ArtworkAction.TIP_NOT_NOW -> { settings.sgdbTipHidden = true; refreshPage() }
                     ArtworkAction.RESUME -> { controller.resume(); openProgress() }
                     ArtworkAction.FETCH_MISSING -> fetchMissing()
                     ArtworkAction.FETCH_BY_CONSOLE -> openConsoles()
@@ -331,7 +337,7 @@ internal class ArtworkScreenController(
         ArtworkAction.FETCH_BY_CONSOLE -> Screen.ArtworkConsoles(consoleRows())
         ArtworkAction.PROGRESS -> Screen.ArtworkProgress(controller.state.value)
         ArtworkAction.SETTINGS -> more.settingsPage()
-        ArtworkAction.RESUME, ArtworkAction.FETCH_MISSING -> null
+        ArtworkAction.TIP_ADD_KEY, ArtworkAction.TIP_NOT_NOW, ArtworkAction.RESUME, ArtworkAction.FETCH_MISSING -> null
     }
 
     /**
@@ -352,7 +358,7 @@ internal class ArtworkScreenController(
             ArtworkAction.FETCH_BY_CONSOLE -> { openConsoles(); selectRow(row) }
             ArtworkAction.PROGRESS -> { openProgress(); selectRow(row) }
             ArtworkAction.SETTINGS -> more.openSettings(more.settingsPage().rows.getOrNull(row)?.kind)
-            ArtworkAction.RESUME, ArtworkAction.FETCH_MISSING -> Unit
+            ArtworkAction.TIP_ADD_KEY, ArtworkAction.TIP_NOT_NOW, ArtworkAction.RESUME, ArtworkAction.FETCH_MISSING -> Unit
         }
     }
 

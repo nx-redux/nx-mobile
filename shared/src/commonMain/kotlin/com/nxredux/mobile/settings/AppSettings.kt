@@ -306,6 +306,10 @@ interface AppSettings {
     var fetchGameInfo: Boolean
         get() = true
         set(value) {}
+    /** The Artwork page's SteamGridDB key tip was dismissed with Not now (default shown). */
+    var sgdbTipHidden: Boolean
+        get() = false
+        set(value) {}
     /** Art settings → Mix: fetch the mix picture, else the device makes NX Redux's screenshot + box + wheel one (default off; a game has art only with it). */
     var artMix: Boolean
         get() = false

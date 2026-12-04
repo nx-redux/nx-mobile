@@ -156,6 +156,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var artWheel: Boolean by bool(KEY_ART_WHEEL, false)
     override var artMix: Boolean by bool(KEY_ART_MIX, false)
     override var fetchGameInfo: Boolean by bool(KEY_FETCH_GAME_INFO, true)
+    override var sgdbTipHidden: Boolean by bool(KEY_SGDB_TIP_HIDDEN, false)
     override var artWheelMigrated: Boolean by bool(KEY_ART_WHEEL_MIGRATED, false)
 
     override var showHomeTab: Boolean by bool(KEY_SHOW_HOME_TAB, MenuStyles.DEFAULT_TAB_SHOWN)
@@ -394,6 +395,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_ART_WHEEL = "art_wheel"
         private const val KEY_ART_MIX = "art_mix"
         private const val KEY_FETCH_GAME_INFO = "fetch_game_info"
+        private const val KEY_SGDB_TIP_HIDDEN = "sgdb_tip_hidden"
         private const val KEY_ART_WHEEL_MIGRATED = "art_wheel_migrated"
         private const val KEY_SHOW_HOME_TAB = "show_home_tab"
         private const val KEY_SHOW_CONSOLES_TAB = "show_consoles_tab"
