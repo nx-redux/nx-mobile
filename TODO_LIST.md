@@ -22,12 +22,14 @@ console's list in every layout, the Tools grid and drawer, This month, SELECT + 
 - [ ] The three Consoles Background pictures (`*_background`) are still the older look: the Nova has no console
       bg.png, so Background draws as None there.
 
-## DS Software by default on Adreno 6xx: checks owed
+## DS sprite fix on Adreno 6xx: checks owed
 
-- [ ] An Adreno 6xx phone (the #276 reporter's Retroid Pocket 5): a DS game starts on Software, New Super Mario Bros.
-      sprites draw clean, full speed; Emulator Settings shows Software as the default.
-- [ ] Later: the sprite shaders' sprite table as flat ints (no bool/bvec2, no indexed struct array), sent to the
-      reporter as a test build; if clean on the RP5, Adreno 6xx goes back to OpenGL.
+Checked: the #276 reporter's Retroid Pocket 5 (Adreno 650) draws New Super Mario Bros.' sprites clean in OpenGL with
+this fix; the AYANEO (Mali) and the Nova (Adreno 740) unchanged, 60 fps at 3x.
+
+- [ ] A DS game in OpenGL with mosaic sprites and rotated / scaled sprites (e.g. a boss intro or Mario Kart DS's
+      menus), on the Nova and the AYANEO: drawn as before.
+- [ ] Offer the sprite-shader change to upstream melonDS (desktop build checked first).
 
 ## 3DS Disable Right Eye Render, Accurate Multiplication off: device checks owed
 

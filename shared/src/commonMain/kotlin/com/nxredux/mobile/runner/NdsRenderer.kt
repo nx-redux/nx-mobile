@@ -1,10 +1,8 @@
 package com.nxredux.mobile.runner
 
-import com.nxredux.mobile.layout.DeviceTraits
-
 /**
- * melonDS DS's renderer: GPU by default where the device has GLES 3.2, which the core's GL renderer needs, except on an
- * Adreno 6xx. The default is a load-time one, lowest priority (a stored value wins) and never written.
+ * melonDS DS's renderer: GPU by default where the device has GLES 3.2, which the core's GL renderer needs. The default
+ * is a load-time one, lowest priority (a stored value wins) and never written.
  */
 object NdsRenderer {
     const val CORE_ID_MELONDSDS = "melondsds"
@@ -21,15 +19,7 @@ object NdsRenderer {
      */
     val APPLY_ON_RESTART: Set<String> = setOf(RENDER_MODE)
 
-    /**
-     * [gpu]: GL_RENDERER, null when not read. An Adreno 6xx's OpenGL ES driver garbles the sprites of the GL renderer's
-     * GPU-drawn 2D (New Super Mario Bros. on a Snapdragon 865's Adreno 650; backgrounds and Software are fine), so it
-     * starts on Software, which such a phone runs at full speed.
-     */
-    fun defaults(glesVersion: Int, gpu: String?): Map<String, String> =
-        mapOf(RENDER_MODE to if (glesVersion >= GLES_3_2 && !glSpritesBroken(gpu)) OPENGL else SOFTWARE)
-
-    private fun glSpritesBroken(gpu: String?): Boolean = DeviceTraits.adrenoModel(gpu)?.let { it / 100 == 6 } == true
+    fun defaults(glesVersion: Int): Map<String, String> = mapOf(RENDER_MODE to if (glesVersion >= GLES_3_2) OPENGL else SOFTWARE)
 
     /** OpenGL was asked for but the core's frames are software ones: melonDS DS fell back (it can't start its GL renderer). */
     fun showFallbackNotice(renderMode: String?, hardwareRendered: Boolean): Boolean = renderMode == OPENGL && !hardwareRendered

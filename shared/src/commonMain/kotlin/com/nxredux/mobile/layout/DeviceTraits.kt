@@ -25,16 +25,13 @@ object DeviceTraits {
 
     private val ADRENO = Regex("""Adreno\D*(\d{3})""", RegexOption.IGNORE_CASE)
 
-    /** The Adreno's model number (650 for `Adreno (TM) 650`); null for any other GPU or one not read yet. */
-    fun adrenoModel(gpu: String?): Int? = gpu?.let { ADRENO.find(it) }?.groupValues?.get(1)?.toIntOrNull()
-
     /**
      * A Mali, a PowerVR, or an Adreno below the flagship ones: 640 / 650 / 660 (Snapdragon 855 to 888), 730 and up
      * (8 Gen 1 on), 830 and up (8 Elite on). Any other GPU, or one not read yet (null), is not.
      */
     fun modestGpu(gpu: String?): Boolean {
         if (isMali(gpu) || gpu?.contains("PowerVR", ignoreCase = true) == true) return true
-        val model = adrenoModel(gpu) ?: return false
+        val model = gpu?.let { ADRENO.find(it) }?.groupValues?.get(1)?.toIntOrNull() ?: return false
         return when (model / 100) {
             6 -> model !in setOf(640, 650, 660)
             7 -> model < 730

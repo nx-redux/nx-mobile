@@ -670,12 +670,10 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             val companionUris = activity.intent.getStringArrayExtra(EXTRA_COMPANION_URIS) ?: emptyArray()
             val companions = companionNames.zip(companionUris).map { (name, ref) -> name to ContentRef(ref) }
             descriptorDefaults = optionExtras(activity.intent.getStringArrayExtra(EXTRA_OPTIONS) ?: emptyArray())
-            // melonDS DS: GPU where the device has GLES 3.2 (not an Adreno 6xx), as a lowest-priority default; a stored value
-            // wins, none is written.
+            // melonDS DS: GPU where the device has GLES 3.2, as a lowest-priority default; a stored value wins, none is written.
             if (coreId == NdsRenderer.CORE_ID_MELONDSDS) {
                 val gles = (activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).deviceConfigurationInfo.reqGlEsVersion
-                DeviceTraits.gpu = AndroidDeviceInfo.gpu()
-                descriptorDefaults = NdsRenderer.defaults(gles, DeviceTraits.gpu) + descriptorDefaults
+                descriptorDefaults = NdsRenderer.defaults(gles) + descriptorDefaults
             }
             // Before the frontend values are read: a core that follows the GPU has defaults that do too (Res3dConsole.defaultCap),
             // and so may the options its 3D Resolution sets (Res3dConsole.followsGpu).

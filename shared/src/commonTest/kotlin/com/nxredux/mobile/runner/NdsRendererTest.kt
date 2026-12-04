@@ -11,18 +11,11 @@ class NdsRendererTest {
     }
 
     @Test fun gpu_by_default_from_gles_3_2() {
-        assertEquals(mapOf("melonds_render_mode" to "opengl"), NdsRenderer.defaults(0x30002, null))
-        assertEquals(mapOf("melonds_render_mode" to "opengl"), NdsRenderer.defaults(0x30003, "Adreno (TM) 740"))
-        assertEquals(mapOf("melonds_render_mode" to "software"), NdsRenderer.defaults(0x30001, null))
-        assertEquals(mapOf("melonds_render_mode" to "software"), NdsRenderer.defaults(0x20000, null))
-        assertEquals(mapOf("melonds_render_mode" to "software"), NdsRenderer.defaults(0, null))
-    }
-
-    @Test fun software_by_default_on_an_adreno_6xx() {
-        for (gpu in listOf("Adreno (TM) 650", "Adreno (TM) 618", "Adreno (TM) 660"))
-            assertEquals(mapOf("melonds_render_mode" to "software"), NdsRenderer.defaults(0x30002, gpu), gpu)
-        for (gpu in listOf("Adreno (TM) 740", "Adreno (TM) 830", "Mali-G76 MC4", "ANGLE ((Samsung Xclipse 540) on Vulkan 1.3.279)"))
-            assertEquals(mapOf("melonds_render_mode" to "opengl"), NdsRenderer.defaults(0x30002, gpu), gpu)
+        assertEquals(mapOf("melonds_render_mode" to "opengl"), NdsRenderer.defaults(0x30002))
+        assertEquals(mapOf("melonds_render_mode" to "opengl"), NdsRenderer.defaults(0x30003))
+        assertEquals(mapOf("melonds_render_mode" to "software"), NdsRenderer.defaults(0x30001))
+        assertEquals(mapOf("melonds_render_mode" to "software"), NdsRenderer.defaults(0x20000))
+        assertEquals(mapOf("melonds_render_mode" to "software"), NdsRenderer.defaults(0))
     }
 
     @Test fun the_renderer_applies_on_restart() {
