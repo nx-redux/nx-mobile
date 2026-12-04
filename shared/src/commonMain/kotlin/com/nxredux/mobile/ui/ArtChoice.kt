@@ -53,29 +53,34 @@ internal val GameEntry.androidShot: String? get() = screenshotRef?.value?.takeIf
 internal fun panelArt(prefer: BackdropArt, game: GameEntry): String? =
     panelArt(prefer, game.boxartRef?.value, game.box2dRef?.value, game.wheelRef?.value, game.androidShot)
 
-/** A game's picture where a screenshot is drawn ([shotArt]): its [url], and whether it is wide art drawn as a [hero]. */
-data class ShotArt(val url: String?, val hero: Boolean)
+/**
+ * A game's picture where a screenshot is drawn ([shotArt]): its [url], whether it is wide art drawn as a [hero], and
+ * the real screenshot ([plain]) for a place that cannot draw wide art (a tall tile, a portrait background).
+ */
+data class ShotArt(val url: String?, val hero: Boolean, val plain: String? = null)
 
 /**
- * What [GameEntry] draws where a screenshot goes (tiles, the Details banner, backgrounds): its real screenshot, else its
- * landscape art as a hero, else a SteamGridDB hero saved as the screenshot ([GameEntry.heroShot]), else none.
+ * What [GameEntry] draws where a screenshot goes (tiles, the Details banner, backgrounds): its landscape art as a hero,
+ * as SteamGridDB's is made to be shown and a screenshot is only a frame of play; else its real screenshot; else a
+ * SteamGridDB hero saved as the screenshot ([GameEntry.heroShot]); else none.
  */
 internal val GameEntry.shotArt: ShotArt get() {
     val shot = screenshotRef?.value
+    val real = shot?.takeUnless { heroShot }
     val landscape = landscapeRef?.value
     return when {
-        shot != null && !heroShot -> ShotArt(shot, hero = false)
-        landscape != null -> ShotArt(landscape, hero = true)
+        landscape != null -> ShotArt(landscape, hero = true, plain = real)
+        real != null -> ShotArt(real, hero = false, plain = real)
         else -> ShotArt(shot, heroShot)
     }
 }
 
 /**
  * A full-screen background: the game's screenshot only (no grid stand-in), or wide art in its place ([shotArt]). Wide
- * art ([heroShot]) is never on a [portrait] background, which then is the plain one.
+ * art ([heroShot]) is never on a [portrait] background, which then takes the real screenshot ([plain]) or the plain one.
  */
-internal fun backgroundArt(screenshot: String?, heroShot: Boolean, portrait: Boolean): String? =
-    screenshot?.takeUnless { heroShot && portrait }
+internal fun backgroundArt(screenshot: String?, heroShot: Boolean, portrait: Boolean, plain: String? = null): String? =
+    if (heroShot && portrait) plain else screenshot
 
 /**
  * How a tile draws its picture: [CROP] scales it to fill and centre-crops (a screenshot, the abstract art); [HERO]
@@ -90,16 +95,19 @@ data class TileArt(val url: String, val fit: TileFit)
 /**
  * A Grid, Carousel or Home pin game tile's picture: its [square] art in any tile, else the screenshot (never a box);
  * wide art in its place ([heroShot], [shotArt]) drawn [TileFit.HERO] in a [width] x [height] tile wider than tall,
- * skipped in a taller or square one; last, the game's generated [abstract] picture, so a tile is never a plain title
- * tile. An unmeasured tile (0 x 0) takes only square art or a plain screenshot. The Home Continue card has its own
+ * and in a taller or square one the real screenshot behind it ([plain]); last, the game's generated [abstract]
+ * picture, so a tile is never a plain title tile. An unmeasured tile (0 x 0) takes only square art or a plain screenshot. The Home Continue card has its own
  * chain ([continuePictures]); RetroAchievements and Game Time stay screenshot-only.
  */
-internal fun tileArt(width: Float, height: Float, screenshot: String?, heroShot: Boolean, abstract: String? = null, square: String? = null): TileArt? {
+internal fun tileArt(
+    width: Float, height: Float, screenshot: String?, heroShot: Boolean, abstract: String? = null, square: String? = null,
+    plain: String? = null,
+): TileArt? {
     if (square != null) return TileArt(square, TileFit.CROP)
     if (screenshot != null && !heroShot) return TileArt(screenshot, TileFit.CROP)
-    if (width <= 0f || height <= 0f) return null
+    if (width <= 0f || height <= 0f) return plain?.let { TileArt(it, TileFit.CROP) }
     if (screenshot != null && width > height) return TileArt(screenshot, TileFit.HERO)
-    return abstract?.let { TileArt(it, TileFit.CROP) }
+    return (plain ?: abstract)?.let { TileArt(it, TileFit.CROP) }
 }
 
 /** A Backdrop row's box: [boxShown] by Layouts → Backdrop art ([BackdropGame.art]); [failed]: files that did not load. */

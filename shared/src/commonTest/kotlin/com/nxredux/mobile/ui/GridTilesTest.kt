@@ -10,6 +10,7 @@ import com.nxredux.mobile.ui.nx.consolePad
 import com.nxredux.mobile.ui.nx.homePictures
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -140,9 +141,10 @@ class GridTilesTest {
         assertEquals(false, (gridTiles(listOf(MainRow.Pin(zelda, "frame.png"))).single() as GridTile.Game).heroShot)
     }
 
-    // Without a real screenshot a game's landscape art stands in, drawn as a hero: wide tiles only, landscape
-    // backgrounds only. A real screenshot beats it; an old hero screenshot gives way to it and still works without one.
-    @Test fun landscapeArtStandsInForAMissingScreenshot() {
+    // A game's landscape art goes where a screenshot does, drawn as a hero: wide tiles only, landscape backgrounds only.
+    // It comes before a real screenshot, which a tall or unmeasured tile and a portrait background still draw; an old
+    // hero screenshot gives way to it and still works without one.
+    @Test fun landscapeArtComesBeforeTheScreenshot() {
         val land = listed("Zelda").let { it.copy(game = it.game.copy(landscapeRef = ContentRef("l/zelda.png"))) }
         val tile = gameGridTiles(listOf(land)).single()
         assertEquals("l/zelda.png" to true, tile.screenshotUrl to tile.heroShot)
@@ -154,7 +156,13 @@ class GridTilesTest {
         assertEquals(listOf("l/zelda.png", abstractArtUrl("GBA", "Zelda.gba")), homePictures(MainRow.Pin(land), portrait = false).urls)
 
         val both = land.copy(game = land.game.copy(screenshotRef = ContentRef("s/zelda.png")))
-        assertEquals("s/zelda.png" to false, gameGridTiles(listOf(both)).single().let { it.screenshotUrl to it.heroShot })
+        val bothTile = gameGridTiles(listOf(both)).single()
+        assertEquals(Triple("l/zelda.png", true, "s/zelda.png"), Triple(bothTile.screenshotUrl, bothTile.heroShot, bothTile.plainUrl))
+        assertEquals(TileArt("l/zelda.png", TileFit.HERO), tileArt(340f, 240f, bothTile.screenshotUrl, bothTile.heroShot, bothTile.abstractUrl, plain = bothTile.plainUrl))
+        assertEquals(TileArt("s/zelda.png", TileFit.CROP), tileArt(140f, 154f, bothTile.screenshotUrl, bothTile.heroShot, bothTile.abstractUrl, plain = bothTile.plainUrl))
+        assertEquals(TileArt("s/zelda.png", TileFit.CROP), tileArt(0f, 0f, bothTile.screenshotUrl, bothTile.heroShot, bothTile.abstractUrl, plain = bothTile.plainUrl))
+        assertFalse(bothTile.artLess(140f, 154f))
+        assertEquals("l/zelda.png", gameBackground(both, portrait = false))
         assertEquals("s/zelda.png", gameBackground(both, portrait = true))
 
         val oldHero = both.copy(game = both.game.copy(heroShot = true))

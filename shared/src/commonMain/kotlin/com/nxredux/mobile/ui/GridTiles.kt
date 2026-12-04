@@ -22,6 +22,7 @@ sealed interface GridTile {
         val resumeFrame: Boolean = false,   // the picture is Continue's resume frame: trimmed of its letterbox and zoomed, as Grid Home's card
         val badge: String? = null,   // a pill on its own row over the name ([GameEntry.badge])
         val squareUrl: String? = null,
+        val plainUrl: String? = null,   // the real screenshot behind wide art ([shotArt]): a tall or unmeasured tile's
     ) : GridTile
     // appId: an Android app's, drawn with its own icon; backgroundUrl: abstract art ground (Carousel Home); name: the tool's
     // own, for a title (its [lines] may split a word: "Retro" over "Achievements").
@@ -38,7 +39,7 @@ sealed interface GridTile {
  * tile. Such a tile's caption always shows ([com.nxredux.mobile.ui.nx.NxMenuTile]); one with real art shows it lit only.
  */
 internal fun GridTile.Game.artLess(width: Float, height: Float): Boolean =
-    tileArt(width, height, screenshotUrl, heroShot, square = squareUrl) == null
+    tileArt(width, height, screenshotUrl, heroShot, square = squareUrl, plain = plainUrl) == null
 
 /**
  * A tool's name as a tile shows it: "RetroAchievements" breaks as "Retro / Achievements" and "Cheats & Patches" as
@@ -60,6 +61,7 @@ private fun gameTile(e: Listed, title: String, shot: String? = null) =
         shot ?: e.game.shotArt.url, title, e.appId, heroShot = shot == null && e.game.shotArt.hero, abstractUrl = abstractArtFor(e),
         resumeFrame = shot != null,   // a hidden save state's frame: trimmed and zoomed, as Continue's
         badge = e.game.badge, squareUrl = e.game.squareRef?.value.takeIf { shot == null },
+        plainUrl = e.game.shotArt.plain.takeIf { shot == null && e.game.shotArt.hero },
     )
 
 /**
@@ -87,7 +89,7 @@ internal fun continuePictures(resumeFrame: String?, e: Listed, portrait: Boolean
 
 /** [backgroundArt] of [e]'s picture in the screenshot's place ([shotArt]). */
 internal fun gameShotBackground(e: Listed, portrait: Boolean): String? =
-    e.game.shotArt.let { backgroundArt(it.url, it.hero, portrait) }
+    e.game.shotArt.let { backgroundArt(it.url, it.hero, portrait, it.plain) }
 
 /**
  * A game list's full-screen picture for [e] (the List background, the Backdrop picture, either orientation):

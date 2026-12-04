@@ -280,7 +280,7 @@ private fun GameTile(
         // The square art, else the screenshot (wide art in its place in wide tiles only), else the generated abstract
         // picture ([tileArt]); all drawn as a screenshot (a hero: full height, anchored right), the name only in the
         // caption (or beside the tile).
-        val art = tileArt(tileW, tileH, tile.screenshotUrl, tile.heroShot, tile.abstractUrl, tile.squareUrl)
+        val art = tileArt(tileW, tileH, tile.screenshotUrl, tile.heroShot, tile.abstractUrl, tile.squareUrl, tile.plainUrl)
         val url = art?.url
         // An Android game's picture is its art, else its abstract picture, like any game's; its app icon (centred, full
         // colour) stands in only for one with no abstract picture.
