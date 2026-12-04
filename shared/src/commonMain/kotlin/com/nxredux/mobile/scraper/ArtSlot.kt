@@ -3,10 +3,10 @@ package com.nxredux.mobile.scraper
 /**
  * One kind of typed art and its `.media/<folder>/`. The 2D box is NX Redux's `boxart2d/` (the older `box2d/` is still
  * read, [LEGACY_BOX2D_FOLDER]); the wheel and the device-made mix are optional ([ArtExtras]). [SQUARE], [LANDSCAPE]
- * and [PORTRAIT] are SteamGridDB's grids, each in its own folder. [GRID] and [HERO] are hit kinds written as a 2D box
- * and a screenshot ([fileSlot]): SteamGridDB's earlier kinds, still on file for many users, and a hero is how an Android
- * app is offered its landscape art; their own `grid/` and `hero/` folders are read only by the one-time move
- * ([LegacyArtMove]) and never written.
+ * and [PORTRAIT] are SteamGridDB's grids, each in its own folder; landscape art also stands in for a missing screenshot
+ * ([ArtHave]). [GRID] and [HERO] are hit kinds written as a 2D box and a screenshot ([fileSlot]): SteamGridDB's earlier
+ * kinds, still on file for many users, and a hero is how an Android app is offered its landscape art; their own
+ * `grid/` and `hero/` folders are read only by the one-time move ([LegacyArtMove]) and never written.
  */
 enum class ArtSlot(val folder: String) {
     BOX_3D("boxart"), BOX_2D("boxart2d"), SCREENSHOT("screenshot"), GRID("grid"), HERO("hero"), WHEEL("wheel"), MIX("mix"),

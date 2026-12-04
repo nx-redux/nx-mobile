@@ -246,7 +246,7 @@ class AndroidScrapeTest {
             listOf("https://cdn2.steamgriddb.com/grid/11.png", "https://cdn2.steamgriddb.com/grid/13.png"),
             options.filter { it.slot == ArtSlot.HERO }.map { it.url },
         )
-        assertEquals(listOf(Sgdb.landscapes(5247)), rig.http.calls.filter { "grids/game/" in it })
+        assertEquals(listOf(Sgdb.grids(5247)), rig.http.calls.filter { "grids/game/" in it })
         assertTrue(rig.http.calls.none { "heroes/" in it })
         assertTrue(options.any { it.source == SourceId.SS && it.slot == ArtSlot.SCREENSHOT })
         assertContentEquals(byteArrayOf(7), rig.files[tetris.fileName])                    // the wide pass writes nothing

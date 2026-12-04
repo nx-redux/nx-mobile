@@ -112,7 +112,10 @@ class ScrapeEngine(
         /** This hit as a hero: a landscape stored where the store has room for it, the screenshot slot. */
         private fun ArtHit.asHero() = ArtHit(ArtSlot.HERO, url, origin, bytes, note, thumb)
 
-        /** The kinds fetched only beside a game fetched anyway, never counted toward its status ([ArtHave.complete]). */
+        /**
+         * The kinds fetched only beside a game fetched anyway, never a reason to fetch one; none is asked for in the
+         * status's count, though landscape art on file stands in for a screenshot none of the sources had ([ArtHave]).
+         */
         private val RIDE_ALONG = listOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)
         /** The box chain's order where box art is drawn: boxart, then box2d. */
         private val BOX_CHAIN = listOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D)
@@ -594,8 +597,7 @@ class ScrapeEngine(
         // The extras: without Replace only when the index and the disk have none.
         var want2d = ex.box2d && (replace || !(ref.have.box2d || onDisk.box2d))
         var wantWheel = ex.wheel && (replace || !(ref.have.wheel || onDisk.wheel))
-        // The ride-along kinds (square, landscape, portrait) come with a game that is fetched anyway; none is ever a
-        // reason to fetch one.
+        // The ride-along kinds (square, landscape, portrait) come with a game that is fetched anyway ([RIDE_ALONG]).
         val wantRide = RIDE_ALONG.filterTo(HashSet()) { k -> replace || (ref.art.of(k) == null && before.of(k) == null) }
         if (!replace) {
             if (onDisk.box) needBox = false
@@ -709,6 +711,8 @@ class ScrapeEngine(
         suspend fun record(hits: List<ArtHit>) { if (recordOptions(hits, options)) found(ref.gamePath, options.toList()) }
         /** The slots asked of each source in the usual flow (the wide pass does not ask them again). */
         val askedSlots = HashMap<String, Set<ArtSlot>>()
+        /** Per source, the hits of ride-along kinds its usual-flow call carried only for the wide pass, not yet written. */
+        val wideRides = HashMap<String, List<ArtHit>>()
         /** The wide pass ran to its end: no pause, no storage failure, no source stopped that it needed. */
         var wideDone = false
         try {
@@ -733,6 +737,7 @@ class ScrapeEngine(
                 if (counts) asked++
                 val hits = try { ask(src, wanted) } catch (e: SourceStop) { stop(src, e); if (counts) stoppedHere++; continue }
                 askedSlots[src.id] = wanted   // only once answered: a stop here leaves the wide pass to find it stopped
+                hits.filter { it.slot in wantRide && it.slot !in usual }.takeIf { it.isNotEmpty() }?.let { wideRides[src.id] = it }
                 if (hits.isEmpty()) continue
                 record(hits)
                 if (hits.none { it.slot in usual }) continue
@@ -775,16 +780,21 @@ class ScrapeEngine(
                 }
                 if (storageFailed || (!needBox && !needShot && !want2d && !want3d && !wantWheel && !heroHere && !wantMix)) break
             }
-            // The loop above stops once the other kinds are in, before a later source with ride-along kinds is
-            // reached: each one not asked yet is asked once for those still missing, never counting toward the game's
-            // status.
+            // The loop above stops once the other kinds are in, before a later source with ride-along kinds is reached:
+            // each one not asked yet is asked once for those still missing (a source the wide pass already asked gives
+            // the hits it carried, with no request). Landscape art written here may still stand in for the screenshot.
             for (src in known) {
                 if (storageFailed || wantRide.isEmpty()) break
                 val slots = wantRide intersect src.slots
-                if (slots.isEmpty() || src.id in askedSlots || src.id in stopped) continue
-                val hits = try { ask(src, slots) } catch (e: SourceStop) { stop(src, e); continue }
-                askedSlots[src.id] = slots
-                record(hits)
+                if (slots.isEmpty()) continue
+                val carried = wideRides.remove(src.id)
+                val hits = if (carried != null) carried else {
+                    if (src.id in askedSlots || src.id in stopped) continue
+                    val got = try { ask(src, slots) } catch (e: SourceStop) { stop(src, e); continue }
+                    askedSlots[src.id] = slots
+                    record(got)
+                    got
+                }
                 if (hits.any { it.slot in slots } && !notified) { notified = true; downloading() }
                 for (k in RIDE_ALONG) if (!storageFailed && k in slots && firstWritten(hits.filter { it.slot == k }) != null) {
                     wantRide -= k; writers += src.shortLabel
@@ -833,8 +843,8 @@ class ScrapeEngine(
         if (storageFailed) throw JobPause(STORAGE)
         // Under Replace, a real screenshot kept because only a hero came is the game's screenshot, not a missing one.
         if (needShot && heroWithheld) { needShot = false; got++ }
-        // No real screenshot came: landscape art on file stands in for it, as a hero does, so the game is not left to be
-        // fetched again for one. Never over a real screenshot kept on file.
+        // No real screenshot came: landscape art on file stands in for it, as a hero does, so the game is not left to
+        // be fetched again for one. Never over a real screenshot kept on file.
         val landscape = ref.art.landscape != null || before.landscape != null || ArtSlot.LANDSCAPE in wrote
         val realShot = (before.screenshot != null && !before.heroShot) || (ref.art.screenshot != null && !ref.art.heroShot)
         if (needShot && landscape && !realShot) { needShot = false; got++; standInOnly = true }

@@ -481,7 +481,8 @@ class ArtworkController(
 
     /**
      * [options] as Change art offers them for [ref]: a ROM game's SteamGridDB heroes, saved by fetches before its
-     * landscape art had a kind of its own, are left out. An Android app's heroes are its landscape art ([ScrapeEngine]).
+     * landscape art had a kind of its own, are left out. An Android app's heroes are its landscape art
+     * ([ScrapeEngine]).
      */
     private fun offered(ref: LibraryGameRef?, options: List<ArtOption>): List<ArtOption> =
         if (ref?.android == true) options else options.filter { it.slot != ArtSlot.HERO }

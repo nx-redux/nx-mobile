@@ -196,6 +196,26 @@ class ScrapeEngineTest {
         assertTrue(ArtHave.of(art).complete)
     }
 
+    // A single game's wide fetch (Change art) asks SteamGridDB for every kind it has once: the ride-along kinds it
+    // carried are written from that answer, with no second request, and the landscape stands in for the screenshot.
+    @Test fun a_wide_fetch_writes_the_ride_along_kinds_from_its_one_call() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL)).apply {
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png"); offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png")
+            offer("Tetris.gb", ArtSlot.PORTRAIT, "https://g/po.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb))
+        rig.http.on("romnom=Tetris.gb", found("box-2D" to "https://m/b.png"))
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(tetris), wide = true).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertEquals(1, sgdb.asked.size)
+        val art = rig.arts.last().second
+        assertEquals("Home/Roms/GB/.media/square/Tetris.png", art.square)
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", art.landscape)
+        assertEquals("Home/Roms/GB/.media/portrait/Tetris.png", art.portrait)
+        assertTrue(rig.options.single().second.any { it.slot == ArtSlot.LANDSCAPE })   // still listed as choices
+    }
+
     @Test fun replace_still_fetches_a_real_screenshot_beside_landscape_art() = runTest {
         val rig = Rig(this)
         rig.fs.putMedia("boxart2d", "Tetris.png", byteArrayOf(1)); rig.fs.putMedia("landscape", "Tetris.png", byteArrayOf(2))
