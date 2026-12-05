@@ -12,7 +12,7 @@ class CoreRegistryPlayersTest {
     }
 
     @Test fun two_player_cores() {
-        listOf("FC", "FDS", "SFC", "SUPA", "MD", "SMS", "SG1000", "SEGACD", "GPGX", "32X", "PS", "A2600", "A7800", "A5200", "COLECO")
+        listOf("FC", "FDS", "SFC", "SUPA", "MD", "SMS", "SG1000", "SEGACD", "GPGX", "32X", "PS", "A2600", "A7800", "A5200", "COLECO", "X68000")
             .forEach { assertEquals(2, players(it), it) }
     }
 

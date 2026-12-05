@@ -108,6 +108,8 @@ class PadMap private constructor(
             // The DS has only L and R. L2 and R2 are NX Redux's swap-screens and stylus hotkeys (NdsHotkeys): a controller's
             // still work, and the on-screen pad has STYLUS and SWAP pills for them instead (PadTools).
             "NDS" -> PadMap(labels = mapOf(L1 to "L", R1 to "R"), hidden = setOf(L2, R2))
+            // PX68K's 2-button joystick is the d-pad, A and B; the rest are its Joy2Key defaults (keys, its menu, its keyboard).
+            "X68000" -> PadMap(labels = mapOf(Y to "Z", SELECT to "ESC", START to "XF1", L1 to "OPT.1", R1 to "OPT.2", L2 to "PX68K", R2 to "KEYS"))
             else -> IDENTITY
         }
     }

@@ -16,6 +16,7 @@ class RaConsolesTest {
         // Dreamcast is identified by its disc extensions only (dreamcast_discs_are_console_40).
         for ((tag, id) in expected) assertEquals(id, RaConsoles.consoleId(tag, if (tag == "DC") "game.chd" else "game.bin"), tag)
         assertNull(RaConsoles.consoleId("WIIU", "game.wua"))   // rcheevos has no Wii U hasher
+        assertNull(RaConsoles.consoleId("X68000", "game.dim"))   // nor an X68000 memory map
         assertNull(RaConsoles.consoleId("P8", "x.p8"))
         assertNull(RaConsoles.consoleId("PRBOOM", "x.wad"))
         assertNull(RaConsoles.consoleId("nope", "x.bin"))

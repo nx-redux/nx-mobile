@@ -42,6 +42,7 @@ internal val consolePadsById: Map<String, ConsolePad> = run {
         "fbn" to ConsolePad("fbn", 0.80f), "prboom" to vic20, "p8" to vic20,
         "gc" to ConsolePad("gc", 1.21f), "wii" to ConsolePad("wii", 2.00f),
         "wiiu" to ConsolePad("wiiu", 1.13f),
+        "x68000" to vic20,   // no X68000 art in the set: the home computer Doom and Pico-8 share
     )
 }
 

@@ -32,6 +32,14 @@ class DiscSetsTest {
         assertEquals(true, DiscSets.playlistFits("PS", listOf("A (Disc 1).chd", "A (Disc 2).chd")))
     }
 
+    @Test fun x68000_floppies_form_a_set() {
+        val names = listOf("Ys (1987)(Falcom)(Disk 1 of 2).dim", "Ys (1987)(Falcom)(Disk 2 of 2).dim", "Ys (1987)(Falcom)(Disk 1 of 2).png")
+        val set = listOf("Ys (1987)(Falcom)(Disk 1 of 2).dim", "Ys (1987)(Falcom)(Disk 2 of 2).dim")
+        assertEquals(listOf(set), DiscSets.groups(names))
+        assertEquals(true, DiscSets.playlistFits("X68000", set))
+        assertEquals(setOf("ys (1987)(falcom)(disk 2 of 2).dim"), DiscSets.hidden(names, "X68000"))
+    }
+
     @Test fun a_playlist_is_named_for_the_game_without_its_disc_tag() {
         assertEquals("FF7 (USA).m3u", DiscSets.playlistName("FF7 (USA) (Disc 1).chd"))
         assertEquals("MGS [!].m3u", DiscSets.playlistName("MGS (Disk 1 of 2) [!].chd"))

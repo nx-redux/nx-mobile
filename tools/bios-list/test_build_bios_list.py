@@ -110,6 +110,17 @@ files:
     category: game_data
   - name: prboom.wad
 """,
+    "px68k": """
+systems: [sharp-x68000]
+files:
+  - name: iplrom.dat
+    path: keropi/iplrom.dat
+    size: 131072
+  - name: cgrom.dat
+    path: keropi/cgrom.dat
+    size: 786432
+  - name: hiscore.dat
+""",
 }
 
 DB = [
@@ -177,6 +188,12 @@ class BuildBiosListTest(unittest.TestCase):
         rows = self.build(profiles=nested)
         self.assertFalse([r for r in rows if r.name == "IPL.bin"])
         self.row(rows, "dc_boot.bin", "DC")
+
+    def test_x68000_roms_from_keropi(self):
+        rows = self.build()
+        self.assertEqual({131072}, self.row(rows, "iplrom.dat", "X68000").sizes)
+        self.assertEqual({786432}, self.row(rows, "cgrom.dat", "X68000").sizes)
+        self.assertFalse([r for r in rows if r.name == "hiscore.dat"])
 
     def test_game_data_skipped(self):
         self.assertFalse([r for r in self.build() if r.name == "doom.wad"])
