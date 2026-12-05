@@ -1,12 +1,22 @@
 # Reference screens
 
-Screenshots of agreed layouts, one folder per device or emulator, to compare against when the UI changes.
+Screenshots of agreed layouts, one folder per device or emulator, to compare against when the UI changes. Each emulator
+window is shown on the Mac at the real device's physical size; default text size. The selected game in game list shots
+is Mario Kart - Super Circuit.
 
-## nx_333
-
-Android emulator matching a small 4:3 handheld: 960×720 px at 360 dpi (427×320 dp), shown on the Mac at its physical
-size (403×330 pt window). Default text size.
-
-| File | What it shows |
+| Folder | Screen |
 |---|---|
-| `nx_333/game-list-carousel-portrait.webp` | Game list, Carousel, Art type Portrait art: the small screen's left-anchored layout. The cover with the previous game peeking at the left edge, the name (up to two lines) and the info line resting on the side covers, the next games fading at the right edge. Title to cover, cover to tabs, details to side covers and tabs to the screen's bottom all about 18 dp apart. |
+| `nx_333/` | Small 4:3 handheld: 960×720 px at 360 dpi (427×320 dp) |
+| `nx_phone/` | Phone held sideways: 2400×1080 px at 420 dpi (914×411 dp) |
+| `nx_nova/` | Retroid Pocket Nova, 4.5" 4:3: 1280×960 px at 320 dpi (640×480 dp) |
+| `nx_foldcover/` | Foldable cover screen sideways: 1972×1248 px at 420 dpi (751×475 dp) |
+
+## Game list, Carousel, Portrait art (`game-list-carousel-portrait.webp`)
+
+- **nx_333** (small screen, left-anchored): the cover at the left with the previous game peeking at the left edge, the
+  name (up to two lines) and one info line (first genre · year) resting on the side covers, the next games fading at
+  the right edge. Title to cover, cover to tabs, details to side covers and tabs to the screen's bottom all about 18 dp.
+- **nx_phone** (one info line): the cover centred with neighbours to both edges, the name and one line (genres · year ·
+  publisher) under it; the block evenly spaced between the title and the tabs.
+- **nx_nova**, **nx_foldcover** (several info lines): the name, then the release, then the genre pills last, so the
+  centred lines narrow down; the block centred on the lines the game draws, evenly spaced between title and tabs.
