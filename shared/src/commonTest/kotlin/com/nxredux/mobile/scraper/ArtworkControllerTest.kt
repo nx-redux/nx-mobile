@@ -1383,11 +1383,11 @@ class ArtworkControllerTest {
         val sonic = old.copy(homeFolder = "Sega Genesis (MD)")
         rig.host.games = listOf(sonic)
         assertNotNull(rig.controller.info!!.read(sonic))   // read from the mirror meanwhile
-        assertTrue(rig.controller.moveExtraArt(rig.fs, Scrape.home, setOf("x1")))
+        assertTrue(rig.controller.moveExtraArt(rig.fs, Scrape.home, setOf("x1"), listOf(sonic)))
         assertNotNull(rig.fs.bytesAt("Home/Roms/Sega Genesis (MD)/.media/screenshot/Sonic.png"))
         assertNull(rig.fs.childNames("Home/Roms/.sources/x1/Genesis/.media"))
         assertNotNull(rig.controller.info!!.read(sonic))
-        assertFalse(rig.controller.moveExtraArt(rig.fs, Scrape.home, setOf("x1")))   // done
+        assertFalse(rig.controller.moveExtraArt(rig.fs, Scrape.home, setOf("x1"), listOf(sonic)))   // done
         // Reset finds the moved files as the app's.
         assertEquals(ResetResult(2), rig.controller.resetArt(null))
         assertNull(rig.fs.childNames("Home/Roms/Sega Genesis (MD)/.media"))
@@ -1800,6 +1800,53 @@ class ArtworkControllerTest {
         assertEquals(0L, rig.controller.optionCacheSize())
         assertNotNull(rig.fs.bytesAt(shot))
         assertEquals(shot, rig.host.games.single().art.screenshot)
+    }
+
+    /** Tetris on an extra folder too: its art is the home copy's, in `Roms/GB/.media`. */
+    private val tetrisCopy = Scrape.extraGame("Tetris.gb", "GB", dir = "Handheld").copy(homeFolder = "GB")
+
+    @Test fun a_pick_on_one_copy_is_kept_from_a_replace_of_the_other() = runTest {
+        val rig = Rig(this, listOf(tetris, tetrisCopy), FakeCredentials(devId = ""), more = listOf(shots("Tetris.gb"), sgdb("Tetris.gb")))
+        rig.http.on("Tetris-land2", HttpResult(200, landBytes))
+        rig.http.on("https://", OK_PNG)
+        val land = rig.controller.artOptions(tetrisCopy.gamePath, replaceExisting = false).options.first { it.url == "https://g/Tetris-land2" }
+        assertTrue(rig.controller.pickOption(tetrisCopy.gamePath, land))
+        val landPath = "Home/Roms/GB/.media/landscape/Tetris.png"
+        assertContentEquals(landBytes, rig.fs.bytesAt(landPath))
+        rig.controller.fetchAll(replaceExisting = true)
+        advanceUntilIdle()
+        assertEquals(JobPhase.DONE, rig.controller.state.value.phase)
+        assertContentEquals(landBytes, rig.fs.bytesAt(landPath))
+    }
+
+    @Test fun a_pick_fetch_or_delete_on_one_copy_shows_on_every_copy() = runTest {
+        val rig = Rig(this, listOf(tetris, tetrisCopy), FakeCredentials(devId = ""), more = listOf(shots("Tetris.gb"), sgdb("Tetris.gb")))
+        rig.http.on("Tetris-land2", HttpResult(200, landBytes))
+        rig.http.on("https://", OK_PNG)
+        fun art(g: LibraryGameRef) = rig.host.games.first { it.gamePath == g.gamePath }.art
+        // A fetch of the home copy.
+        rig.controller.fetchGame(tetris.gamePath, replaceExisting = false, wide = false) {}
+        assertEquals(shotPath, art(tetrisCopy).screenshot)
+        // A pick on the extra copy.
+        val land = rig.controller.artOptions(tetrisCopy.gamePath, replaceExisting = false).options.first { it.url == "https://g/Tetris-land2" }
+        assertTrue(rig.controller.pickOption(tetrisCopy.gamePath, land))
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", art(tetris).landscape)
+        // Delete on the home copy.
+        assertTrue(rig.controller.deleteArt(tetris.gamePath, ArtSlot.SCREENSHOT))
+        assertNull(art(tetrisCopy).screenshot)
+    }
+
+    @Test fun change_art_marks_the_current_option_of_art_still_in_the_mirror() = runTest {
+        val old = Scrape.extraGame("Sonic.md", "MD")
+        val rig = Rig(this, listOf(old), FakeCredentials(devId = ""), more = listOf(shots("Sonic.md")))
+        rig.http.on("https://", OK_PNG)
+        rig.controller.fetchMissing()
+        advanceUntilIdle()
+        assertNotNull(rig.fs.bytesAt("Home/Roms/.sources/x1/Genesis/.media/screenshot/Sonic.png"))
+        val sonic = old.copy(homeFolder = "Sega Genesis (MD)", art = ArtRefs(screenshot = "Home/Roms/.sources/x1/Genesis/.media/screenshot/Sonic.png"))
+        rig.host.games = listOf(sonic)
+        val r = rig.controller.artOptions(sonic.gamePath, replaceExisting = false)
+        assertEquals(r.options.first { it.url == "https://o/Sonic-ss" }.key, r.currentKeys[ArtSlot.SCREENSHOT])
     }
 
     private val box2dPath = "Home/Roms/GB/.media/boxart2d/Tetris.jpg"

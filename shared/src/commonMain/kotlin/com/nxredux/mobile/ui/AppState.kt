@@ -57,6 +57,7 @@ import com.nxredux.mobile.library.withArt
 import com.nxredux.mobile.library.rename
 import com.nxredux.mobile.library.setBadgeChoice
 import com.nxredux.mobile.library.playableSystems
+import com.nxredux.mobile.library.toSystems
 import com.nxredux.mobile.library.withFirstSeen
 import com.nxredux.mobile.library.withPlaylists
 import com.nxredux.mobile.options.CoreOptionSource
@@ -3843,9 +3844,9 @@ class AppState(
     private var extraArtMoveStarted = false
 
     /**
-     * Once per start, with the library readable: the extra folders' art still in their older home mirrors moves into
-     * the home console folders ([ArtworkController.moveExtraArt]), in the background; the extras offline or not listed
-     * wait for a later start. Art the move changed is read again ([checkArt]).
+     * Once per start, with the library readable: the extra folders' art still in their home mirrors moves into the home
+     * console folders ([ArtworkController.moveExtraArt]), in the background; the extras offline or not listed wait for
+     * a later start. Art the move changed is read again ([checkArt]).
      */
     private fun moveExtraArtOnce() {
         val c = artworkController ?: return
@@ -3854,9 +3855,18 @@ class AppState(
         extraArtMoveStarted = true
         val listed = index.extras.map { it.id }.toSet() - index.offline.toSet()
         scope.launch(deps.compute) {
-            val moved = tryOrAny({ false }) { c.moveExtraArt(deps.source, ContentRef(index.home), listed) }
+            val moved = tryOrAny({ false }) { c.moveExtraArt(deps.source, ContentRef(index.home), listed, extraFolderGames(index)) }
             if (moved) withContext(uiContext) { checkArt(reuse = false) }
         }
+    }
+
+    /**
+     * Every extra folder game of [index] as the scraper sees it, hidden ones and those of Unassigned (no home console
+     * folder) and of consoles with no emulator included: the art of each is read from its mirror until moved.
+     */
+    private fun extraFolderGames(index: LibraryIndex): List<LibraryGameRef> = index.toSystems().flatMap { s ->
+        val homeFolder = if (s.unassigned) null else ArtPaths.homeConsoleFolder(s.tag, s.folderName)
+        s.games.filter { it.sourceId != GamePath.HOME }.map { g -> artworkRef(s.tag, g, homeFolder = homeFolder) }
     }
 
     /** The artwork controller; null in a build without one (no Tools row, no Fetch art or Change art). */

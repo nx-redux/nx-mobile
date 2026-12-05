@@ -556,7 +556,8 @@ class LibraryScanner(
 
     /**
      * An extra folder's game's art in the home tree: its home console folder's `.media` ([console]), where its art is
-     * written, each name it lacks filled from the extra's older [mirror] (art not moved home yet).
+     * written, each name it lacks filled from the extra's [mirror] (a mirror left from earlier versions, read until its
+     * files are moved home).
      */
     private fun homeArt(console: FolderLookup?, mirror: FolderLookup?): FolderLookup? {
         if (console == null || mirror == null) return console ?: mirror
@@ -653,8 +654,8 @@ class LibraryScanner(
     }
 
     /**
-     * An extra-folder game's art in its older home mirror `<home>/Roms/.sources/<id>/<lookupDir>/.media` (where the
-     * scraper wrote it before extra games' art moved to their home console folder). Null when any segment is missing;
+     * An extra-folder game's art in its home mirror `<home>/Roms/.sources/<id>/<lookupDir>/.media`, read until its files
+     * are moved to the home console folder ([com.nxredux.mobile.scraper.ExtraArtMove]). Null when any segment is missing;
      * names are not read here. Each segment is looked up once per scan ([ScanReads.home]): with no `.sources/<id>`, that
      * extra's folders cost no mirror lookups at all.
      */
@@ -685,7 +686,7 @@ class LibraryScanner(
 
     /**
      * Every indexed game's art read again from its folder's typed `.media` (an extra folder's game: its home console
-     * folder's and its older mirror's too),
+     * folder's and its mirror's too),
      * as [scan] reads it, the rest of the index untouched: art deleted or added outside the app since the scan. Only the
      * `.media` folders of the folders holding games are listed (looked up by name, not by listing the game folder), each
      * once. A folder that won't list (an extra gone offline) keeps its games' art; a hidden listing ([ListingUnavailable])

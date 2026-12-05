@@ -193,6 +193,25 @@ class ScrapeEngine(
             )
         }
 
+        /**
+         * [indexArt] for [ref], a game whose art is the same files as another's that the engine just touched: [before]
+         * the other game's (its home tree's files before), [mirror] [ref]'s own mirror's files now. A ref of [ref]'s
+         * that is either of those is the home tree's (replaced by [after]); any other is its extra folder's own.
+         */
+        internal fun sharedIndexArt(ref: LibraryGameRef, before: ArtRefs, mirror: ArtRefs, after: ArtRefs, picked: Set<ArtSlot> = emptySet()): ArtRefs {
+            fun file(r: String?) = r?.let(FileRefs::unversioned)
+            fun was(slot: ArtSlot): String? {
+                val cur = ref.art.of(slot)
+                return if (cur != null && file(cur) == file(mirror.of(slot))) cur else before.of(slot)
+            }
+            val was = ArtRefs(
+                boxart = was(ArtSlot.BOX_3D), box2d = was(ArtSlot.BOX_2D), screenshot = was(ArtSlot.SCREENSHOT), wheel = was(ArtSlot.WHEEL),
+                mix = was(ArtSlot.MIX), square = was(ArtSlot.SQUARE), landscape = was(ArtSlot.LANDSCAPE), portrait = was(ArtSlot.PORTRAIT),
+                hero = was(ArtSlot.HERO),
+            )
+            return indexArt(ref, was, after, picked)
+        }
+
         /** These refs, each slot without one taking [other]'s (the hero flag going with the screenshot). */
         private fun ArtRefs.orElse(other: ArtRefs) = ArtRefs(
             boxart ?: other.boxart, box2d ?: other.box2d, screenshot ?: other.screenshot, wheel = wheel ?: other.wheel, mix = mix ?: other.mix,
@@ -747,9 +766,19 @@ class ScrapeEngine(
     suspend fun artOnDisk(ref: LibraryGameRef, heroes: Boolean = true): ArtRefs =
         ArtPaths.targetOrNull(ref)?.let { artOnDisk(ref, it, Listings(), heroes) } ?: ArtRefs()
 
+    /** An extra folder's game's files still in its home mirror ([ArtPaths.mirrorOrNull]); none for a home game. */
+    internal suspend fun mirrorOnDisk(ref: LibraryGameRef): ArtRefs =
+        ArtPaths.mirrorOrNull(ref)?.takeIf { it != ArtPaths.targetOrNull(ref) }?.let { artOnDisk(it, Listings(), heroes = false) } ?: ArtRefs()
+
+    /**
+     * Called after a fetch reported [ref]'s art ([onArt]), with [ref]'s home tree art before the fetch's writes: the
+     * controller refreshes the other games whose art is the same files.
+     */
+    internal var onSharedArt: suspend (ref: LibraryGameRef, before: ArtRefs) -> Unit = { _, _ -> }
+
     /**
      * [t]'s slots on disk ([artOnDisk]); for an extra folder's game, each slot [t] has no file in is its home mirror's
-     * ([ArtPaths.mirrorOrNull]): art written there before extra games' art moved home, until it is moved.
+     * ([ArtPaths.mirrorOrNull]), read until its files are moved home ([ExtraArtMove]).
      */
     private suspend fun artOnDisk(ref: LibraryGameRef, t: ArtTarget, ls: Listings, heroes: Boolean = true): ArtRefs {
         val mine = artOnDisk(t, ls, heroes)
@@ -769,6 +798,9 @@ class ScrapeEngine(
      * files made, or still hold ones removed.
      */
     @Volatile private var diskGeneration = 0
+
+    /** Changes with each pick's write, Delete, Reset delete and Optimize conversion ([diskGeneration]). */
+    internal val diskWrites: Long get() = diskGeneration.toLong()
 
     /**
      * One run's slot folders and their listings: each folder is found (a provider query per path segment) and listed at
@@ -1191,6 +1223,7 @@ class ScrapeEngine(
                 val art = indexArt(ref, before, artOnDisk(ref, target, if (now != picksAtStart) Listings() else ls), picked = now - picksAtStart)
                 onArt(ref.gamePath, art)
             }
+            onSharedArt(ref, before)
         }
         paused?.let { throw it }
         if (storageFailed) throw JobPause(STORAGE)

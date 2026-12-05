@@ -35,13 +35,17 @@ class OptimizeKept(private val host: ArtworkHost) {
         all.filter { keyOf(it) !in set }
     }
 
-    /** Each kept image at a path in [paths] now at its value, or forgotten when that is null (deleted). */
-    suspend fun moved(paths: Map<String, String?>) = mutex.withLock {
+    /** A kept image at [from] is kept at [to] too: a copy of it about to land there (same size and time). */
+    suspend fun alsoAt(from: String, to: String) = mutex.withLock {
         val set = load()
-        val hit = set.filter { it.path in paths }
-        if (hit.isEmpty()) return@withLock
-        for (k in hit) { set.remove(k); paths[k.path]?.let { set += k.copy(path = it) } }
-        save(set)
+        val hit = set.filter { it.path == from }
+        if (hit.isNotEmpty() && set.addAll(hit.map { it.copy(path = to) })) save(set)
+    }
+
+    /** The image at [path] is no longer kept (moved away or deleted). */
+    suspend fun forget(path: String) = mutex.withLock {
+        val set = load()
+        if (set.removeAll { it.path == path }) save(set)
     }
 
     suspend fun add(items: List<ScrapeEngine.OptimizeCandidate>) = mutex.withLock {
