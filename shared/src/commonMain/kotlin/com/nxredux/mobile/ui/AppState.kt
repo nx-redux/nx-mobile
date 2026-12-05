@@ -78,6 +78,7 @@ import com.nxredux.mobile.scraper.ArtPaths
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.ArtworkController
 import com.nxredux.mobile.scraper.ArtworkHost
+import com.nxredux.mobile.scraper.ExtraArtMove
 import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.LegacyArtMove
 import com.nxredux.mobile.scraper.LibraryGameRef
@@ -170,6 +171,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 import com.nxredux.mobile.ui.nx.TopDetails
@@ -3905,13 +3907,37 @@ class AppState(
         return ArtActionResult(ok, if (ok) option.key else "the pick failed: ${option.key}", via)
     }
 
-    /** The panel's Fetch art for the game [path] (debug builds' adb hook). */
-    suspend fun artFetchForTest(path: String): ArtActionResult {
+    /** The panel's Fetch art for the game [path], with Replace existing art as [replace] (debug builds' adb hook). */
+    suspend fun artFetchForTest(path: String, replace: Boolean): ArtActionResult {
         val c = artworkController ?: return ArtActionResult(false, "no artwork controller", path)
         val via = artPanelPath(path)
-        val r = c.fetchGame(via, deps.settings.artReplaceExisting, wide = true)
+        val r = c.fetchGame(via, replace, wide = true)
         libraryIndex.flushArt()
         return ArtActionResult(r.status != ItemStatus.ERROR, "${r.status}${r.reason?.let { ": $it" }.orEmpty()}", via)
+    }
+
+    /**
+     * Fetch by console's start for [tag] as the Artwork page runs it (the extra folders' art moves before the queue is
+     * built), then the job is cancelled at once so no request is spent; debug builds' adb hook. [ArtActionResult.detail]
+     * is the queue's size and the phase the job was left in.
+     */
+    suspend fun artBulkForTest(tag: String): ArtActionResult {
+        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", tag)
+        val phase = c.state.value.phase
+        if (phase == com.nxredux.mobile.scraper.JobPhase.RUNNING || phase == com.nxredux.mobile.scraper.JobPhase.PAUSED) {
+            return ArtActionResult(false, "a fetch job is already $phase", tag)
+        }
+        c.fetchConsole(setOf(tag))?.join()
+        val queued = c.state.value.items.size
+        c.cancel()
+        val left = withTimeoutOrNull(15_000) { c.state.first { it.phase != com.nxredux.mobile.scraper.JobPhase.RUNNING } }
+        return ArtActionResult(left != null, "$queued queued, then ${left?.phase ?: "still running"}", tag)
+    }
+
+    /** The app's marker of the extra folders whose art is moved home, as stored; [clear] empties it first (debug builds' adb hook). */
+    suspend fun artMovedForTest(clear: Boolean): String {
+        if (clear) deps.privateFiles.write(ExtraArtMove.MARKER_FILE, "")
+        return deps.privateFiles.read(ExtraArtMove.MARKER_FILE).orEmpty()
     }
 
     /** The panel's Delete of the art in [slot] for the game [path] (debug builds' adb hook). */

@@ -70,7 +70,13 @@ import java.io.File
  *   its art refs as the index holds them; art_dump.json.
  * - ART_PICK (`--es game <game path> --es kind <ArtSlot name> --ei index n`, default 1): the panel's pick of the nth option
  *   of that kind; art_pick.json has the option's key.
- * - ART_FETCH (`--es game <game path>`): the panel's Fetch art for that game; art_fetch.json.
+ * - ART_FETCH (`--es game <game path> --ez replace true|false`, default false): the panel's Fetch art for that game, with
+ *   Replace existing art as given; art_fetch.json.
+ * - ART_BULK (`--es tag <console tag>`): Fetch by console's start for that console, the extra folders' art move before
+ *   its queue included; the job is cancelled as soon as the queue is built, so at most the first game's request is spent;
+ *   art_bulk.json.
+ * - ART_MOVED (`--ez clear true|false`): art_moved.json holds the extra-art marker file; clear empties it first, so the
+ *   next move looks at every extra again.
  * - ART_DELETE (`--es game <game path> --es kind <ArtSlot name>`): the panel's Delete of that kind; art_delete.json.
  * - NETPLAY: one Wi-Fi session through the real handshake, then the game ([NxNetplayHook]). Send it with
  *   `--allow-background-activity-starts`, as GAME.
@@ -124,6 +130,8 @@ class NxTestReceiver : BroadcastReceiver() {
             ACTION_ART_PICK -> NxArtHook.pick(app, scope, intent)
             ACTION_ART_FETCH -> NxArtHook.fetch(app, scope, intent)
             ACTION_ART_DELETE -> NxArtHook.delete(app, scope, intent)
+            ACTION_ART_BULK -> NxArtHook.bulk(app, scope, intent)
+            ACTION_ART_MOVED -> NxArtHook.moved(app, scope, intent)
             ACTION_NETPLAY -> NxNetplayHook.start(
                 app, scope, intent.getStringExtra("role"), intent.getStringExtra("peer"), intent.getStringExtra("path"),
                 intent.getStringExtra("tag"), intent.getStringExtra("core"), intent.getStringExtra("pad"),
@@ -150,6 +158,8 @@ class NxTestReceiver : BroadcastReceiver() {
         const val ACTION_ART_PICK = "com.nxredux.mobile.test.ART_PICK"
         const val ACTION_ART_FETCH = "com.nxredux.mobile.test.ART_FETCH"
         const val ACTION_ART_DELETE = "com.nxredux.mobile.test.ART_DELETE"
+        const val ACTION_ART_BULK = "com.nxredux.mobile.test.ART_BULK"
+        const val ACTION_ART_MOVED = "com.nxredux.mobile.test.ART_MOVED"
         const val ACTION_NETPLAY = "com.nxredux.mobile.test.NETPLAY"
         const val SYNC_TIMEOUT_MS = 20 * 60 * 1000L
 

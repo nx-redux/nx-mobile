@@ -21,6 +21,8 @@ internal object NxArtHook {
     const val PICK = "art_pick"
     const val FETCH = "art_fetch"
     const val DELETE = "art_delete"
+    const val BULK = "art_bulk"
+    const val MOVED = "art_moved"
 
     fun rescan(app: Context, scope: CoroutineScope) = run(app, scope, RESCAN) { state ->
         // The rescan row's tap is a screen action: on the main thread, waited for from here.
@@ -50,13 +52,22 @@ internal object NxArtHook {
 
     fun fetch(app: Context, scope: CoroutineScope, intent: Intent) = run(app, scope, FETCH) { state ->
         val game = intent.getStringExtra("game") ?: return@run fail("game is required")
-        acted(state.artFetchForTest(game))
+        acted(state.artFetchForTest(game, intent.getBooleanExtra("replace", false)))
     }
 
     fun delete(app: Context, scope: CoroutineScope, intent: Intent) = run(app, scope, DELETE) { state ->
         val game = intent.getStringExtra("game") ?: return@run fail("game is required")
         val slot = slotOf(intent.getStringExtra("kind")) ?: return@run fail("kind must be an ArtSlot name")
         acted(state.artDeleteForTest(game, slot))
+    }
+
+    fun bulk(app: Context, scope: CoroutineScope, intent: Intent) = run(app, scope, BULK) { state ->
+        val tag = intent.getStringExtra("tag") ?: return@run fail("tag is required")
+        acted(state.artBulkForTest(tag))
+    }
+
+    fun moved(app: Context, scope: CoroutineScope, intent: Intent) = run(app, scope, MOVED) { state ->
+        arrayOf("marker" to state.artMovedForTest(intent.getBooleanExtra("clear", false)))
     }
 
     private fun slotOf(name: String?): ArtSlot? = ArtSlot.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
