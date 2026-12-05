@@ -223,7 +223,8 @@ private fun GameListCarousel(
 /**
  * A game list's horizontal Carousel on a short box ([carouselLeftAnchored], [leftCarouselPlace]): the selected card at
  * the page's left inset, the games after it in a row of one size to its right, their bottoms on its bottom, faded at
- * the right edge while more follow; the caption (the name on one line, the page title's line under it where it fits)
+ * the right edge while more follow, and the previous game at that size in the inset, cut and faded by the left edge; the
+ * caption (the name on one line, the page title's line under it where it fits)
  * left-aligned above that row. The row slides so the selection is always the card at the left.
  */
 @Composable
@@ -258,7 +259,7 @@ private fun BoxScope.LeftGameListCarousel(
     val logoInset = remember(g) { rowLogoInset(g) }
     val toolSize = carouselToolSize(g)
 
-    Box(Modifier.fillMaxSize().leftRowEndFade(place) { place.moreAfter(pos.value, count) }) {
+    Box(Modifier.fillMaxSize().leftRowEdgeFades(place, { place.moreBefore(pos.value, count) }) { place.moreAfter(pos.value, count) }) {
         NxRow(count, selectedIndex, pos, g, place.selTop, place.selH, onSelect, onOpen, onLongPress, litSelection = { true }, reach = reach) { i, isLit, at, taps ->
             CarouselItem(tiles[i], i, isLit, at, g, place.selTop, place.selTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, null, null, drained, reach, left = place)
         }
@@ -274,18 +275,22 @@ private fun BoxScope.LeftGameListCarousel(
 }
 
 /**
- * A left-anchored Carousel's cue that more games follow: while [more] says so, the side cards (from [place]'s row top
- * to its bottom) fade to nothing over [NX_SCROLL_FADE] at the right edge.
+ * A left-anchored Carousel's cues that more games lie off the screen: while [before] (or [after]) says so, the side
+ * cards (from [place]'s row top to its bottom) fade to nothing over [NX_SCROLL_FADE] at the left (or right) edge.
  */
-private fun Modifier.leftRowEndFade(place: LeftCarouselPlace, more: () -> Boolean): Modifier =
+private fun Modifier.leftRowEdgeFades(place: LeftCarouselPlace, before: () -> Boolean, after: () -> Boolean): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        if (!more()) return@drawWithContent
         val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2)
         val top = place.rowTop.dp.toPx()
-        drawRect(
+        val h = place.selBottom.dp.toPx() - top
+        if (before()) drawRect(
+            Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = f),
+            topLeft = Offset(0f, top), size = Size(f, h), blendMode = BlendMode.DstIn,
+        )
+        if (after()) drawRect(
             Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - f, endX = size.width),
-            topLeft = Offset(size.width - f, top), size = Size(f, place.selBottom.dp.toPx() - top), blendMode = BlendMode.DstIn,
+            topLeft = Offset(size.width - f, top), size = Size(f, h), blendMode = BlendMode.DstIn,
         )
     }
 
@@ -322,7 +327,7 @@ private fun BoxScope.CarouselItem(
                     translationY = (left.itemTop(d) - left.selH * (1f - s) / 2 - bandTop).dp.toPx()
                     scaleX = s
                     scaleY = s
-                    alpha = left.alpha(d)   // role: the card leaving the anchor fades as it slides off
+                    alpha = left.alpha(d)   // role: an item off both edges is hidden; the edges' fades cut the rest
                     return@graphicsLayer
                 }
                 val r = rowItem(RowStyle.CAROUSEL, i - at(), g, reach)

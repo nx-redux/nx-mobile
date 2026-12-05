@@ -155,9 +155,9 @@ internal fun carouselLeftAnchored(areaDp: Float): Boolean = areaDp < CAROUSEL_LE
  * A left-anchored game list Carousel's places, dp in its box: the selected card [selW] × [selH] at ([left], [selTop]),
  * the side cards [side] of its size running to the right with their bottoms on its bottom, the caption from
  * ([captionLeft], [captionTop]) above them with up to [nameLines] name lines and [captionRows] info rows (0 or 1), the body
- * [bodyW] wide.
- * An item [d] steps from the selection (index − position, any sign) moves linearly between the places, so a slide glides;
- * the items before the selection slide off to the left and fade.
+ * [bodyW] wide. The previous game sits as a side card [LEFT_SIDE_GAP] left of the selected card, in the page inset and
+ * cut by the body's left edge, so the row reads as balanced with the cut card on the right.
+ * An item [d] steps from the selection (index − position, any sign) moves linearly between the places, so a slide glides.
  */
 internal data class LeftCarouselPlace(
     val left: Float, val selTop: Float, val selW: Float, val selH: Float, val side: Float,
@@ -167,20 +167,22 @@ internal data class LeftCarouselPlace(
     /** The side cards' top. */
     val rowTop: Float get() = selBottom - selH * side
 
-    fun scale(d: Float): Float = when {
-        d <= 0f -> 1f
-        d < 1f -> 1f + (side - 1f) * d
-        else -> side
-    }
+    fun scale(d: Float): Float = 1f + (side - 1f) * min(kotlin.math.abs(d), 1f)
 
-    fun itemLeft(d: Float): Float =
-        if (d <= 1f) left + d * (selW + LEFT_FIRST_GAP) else left + selW + LEFT_FIRST_GAP + (d - 1f) * (selW * side + LEFT_SIDE_GAP)
+    /** A side card plus its gap: one step between the side places on either side. */
+    private val sideStep: Float get() = selW * side + LEFT_SIDE_GAP
+
+    fun itemLeft(d: Float): Float = when {
+        d <= 0f -> left + d * sideStep
+        d <= 1f -> left + d * (selW + LEFT_FIRST_GAP)
+        else -> left + selW + LEFT_FIRST_GAP + (d - 1f) * sideStep
+    }
 
     fun itemTop(d: Float): Float = selBottom - selH * scale(d)
 
-    fun visible(d: Float): Boolean = d > -1f && itemLeft(d) < bodyW
+    fun visible(d: Float): Boolean = itemLeft(d) + selW * scale(d) > 0f && itemLeft(d) < bodyW
 
-    fun alpha(d: Float): Float = if (!visible(d)) 0f else if (d < 0f) 1f + d else 1f
+    fun alpha(d: Float): Float = if (visible(d)) 1f else 0f
 
     /** The black layer over an item: none on the selection, the side cards' one darkness on all of them. */
     fun dim(d: Float): Float = 0.6f * min(kotlin.math.abs(d), 1f)
@@ -197,6 +199,9 @@ internal data class LeftCarouselPlace(
      * the side cards then fade out over [NX_SCROLL_FADE] there, the app's cue that more follow.
      */
     fun moreAfter(at: Float, count: Int): Boolean = count > 0 && itemLeft(count - 1 - at) + selW * scale(count - 1 - at) > bodyW
+
+    /** Whether a game before the selection runs past the body's left edge with the row at [at]: the left edge fades then. */
+    fun moreBefore(at: Float, count: Int): Boolean = count > 0 && itemLeft(-at) < 0f
 
     /** The row as a [RowGeometry] for a finger's drag: the selected card's size, a side card and the gap per step. */
     fun swipeGeometry(): RowGeometry = RowGeometry(itemW = selW, itemH = selH, scale = side, gap = LEFT_SIDE_GAP, top = selTop)

@@ -74,15 +74,21 @@ class LeftCarouselPlaceTest {
         assertTrue(tight.side < LEFT_SIDE_SCALE, "side ${tight.side}")
     }
 
-    // The selection is drawn at the left anchor; the one before it slides off to the left fading; one step moves an
-    // item smoothly between the anchor and the first side place.
+    // The selection is drawn at the left anchor; one step moves an item smoothly between the anchor and the side places
+    // on either side.
     @Test fun the_row_slides_to_the_anchor() {
         val p = place(CarouselArt.PORTRAIT)
         assertEquals(p.left, p.itemLeft(0f), 1e-3f)
         assertEquals(p.selTop, p.itemTop(0f), 1e-3f)
         assertEquals(1f, p.scale(0f), 1e-3f)
-        assertEquals(0.5f, p.alpha(-0.5f), 1e-3f)
-        assertFalse(p.visible(-1f))
+        // Halfway to the previous place: half shrunk, halfway along, bottom level, fully drawn.
+        assertEquals((1f + p.side) / 2, p.scale(-0.5f), 1e-3f)
+        assertEquals((p.left + p.itemLeft(-1f)) / 2, p.itemLeft(-0.5f), 1e-3f)
+        assertEquals(p.selBottom, p.itemTop(-0.5f) + p.selH * p.scale(-0.5f), 1e-3f)
+        assertEquals(1f, p.alpha(-0.5f), 1e-3f)
+        assertEquals(p.side, p.scale(-1f), 1e-3f)
+        assertTrue(p.visible(-1f))
+        assertFalse(p.visible(-2f))
         val mid = p.itemLeft(0.5f)
         assertTrue(mid > p.left && mid < p.itemLeft(1f))
         assertEquals(p.selBottom, p.itemTop(0.5f) + p.selH * p.scale(0.5f), 1e-3f)
@@ -97,6 +103,34 @@ class LeftCarouselPlaceTest {
         assertTrue(p.moreAfter(5f, 10))
         assertFalse(p.moreAfter(9f, 10))
         assertFalse(p.moreAfter(0f, 2))
+    }
+
+    // The previous game is a side card in the page inset: its bottom on the selected card's, its right edge the side gap
+    // left of it, cut by the left edge (the inset less the gap showing: 26 dp on the 427 dp screen).
+    @Test fun the_previous_game_sits_in_the_inset_cut_by_the_left_edge() {
+        for (art in arts) {
+            val p = place(art)
+            val s = p.scale(-1f)
+            val l = p.itemLeft(-1f)
+            assertEquals(p.side, s, 1e-3f, "$art")
+            assertEquals(p.selBottom, p.itemTop(-1f) + p.selH * s, 1e-3f, "$art")
+            assertEquals(p.left - LEFT_SIDE_GAP, l + p.selW * s, 1e-3f, "$art")
+            assertTrue(l < 0f, "$art: $l")
+            assertEquals(26f, l + p.selW * s, 1e-3f, "$art")
+            assertTrue(p.visible(-1f), "$art")
+        }
+    }
+
+    // The first game has none before it: nothing at the previous place and no left fade; from the second on, the left
+    // edge fades over the previous card.
+    @Test fun the_left_fade_shows_while_a_previous_game_is_cut() {
+        val p = place(CarouselArt.PORTRAIT)
+        assertFalse(p.moreBefore(0f, 10))
+        assertTrue(p.moreBefore(1f, 10))
+        assertTrue(p.moreBefore(9f, 10))
+        assertFalse(p.moreBefore(0f, 0))
+        // With the first game selected, no index lands at the previous place: every item is at d = index ≥ 0.
+        assertTrue((0 until 10).none { p.itemLeft(it - 0f) < p.left })
     }
 
     // At rest the small screen's right edge cuts a side card, part of it showing and part hidden, so the edge's fade
