@@ -115,6 +115,7 @@ class ArtworkScreensTest {
         stored: Settings.() -> Unit = {},   // settings as an earlier version left them, before the first load
         media: Map<String, ByteArray> = emptyMap(),   // more art files in GB's .media, by "<slot>/<file>"
         fitter: com.nxredux.mobile.scraper.ImageFitter = FakeFitter(),
+        zeldaShot: Boolean = true,   // Zelda's hand-placed screenshot
     ): Rig {
         val source = FakeRomsSource(
             dirs = mapOf(
@@ -125,7 +126,7 @@ class ArtworkScreensTest {
                 "Home/Roms/Game Boy (GB)" to listOf("Tetris.gb", "Zelda.gb", ".media"),
                 "Home/Roms/Game Boy (GB)/.media" to listOf("Tetris.png", "box2d", "screenshot") + media.keys.map { it.substringBefore('/') }.distinct(),   // Tetris's NX Redux mix is not art
                 "Home/Roms/Game Boy (GB)/.media/box2d" to listOf("Zelda.jpg"),
-                "Home/Roms/Game Boy (GB)/.media/screenshot" to listOf("Zelda.jpg"),     // a box and a screenshot: Zelda has art
+                "Home/Roms/Game Boy (GB)/.media/screenshot" to listOfNotNull("Zelda.jpg".takeIf { zeldaShot }),     // a box and a screenshot: Zelda has art
                 "Home/Roms/Game Boy Advance (GBA)" to listOf("Mario.gba"),
                 "Home/Roms/Sega Genesis (MD)" to listOf("Sonic.md"),
             ) + media.keys.groupBy({ "Home/Roms/Game Boy (GB)/.media/" + it.substringBefore('/') }, { it.substringAfter('/') }),
@@ -1893,7 +1894,7 @@ class ArtworkScreensTest {
         files.files[ArtworkController.LOG_FILE] =
             "Roms/Game Boy (GB)/.media/square/Tetris.png\tsteamgriddb\t5\t6\nRoms/Game Boy (GB)/.media/portrait/Tetris.jpg\tsteamgriddb\t5\t7\n"
         return rig(
-            files = files, fitter = fitter, onHost = onHost,
+            files = files, fitter = fitter, onHost = onHost, zeldaShot = false,
             media = mapOf("square/Tetris.png" to WebpFitter.bigPng(1), "portrait/Tetris.jpg" to WebpFitter.bigPng(2)),
         )
     }
@@ -1908,7 +1909,7 @@ class ArtworkScreensTest {
         r.state.openArtSettings()
         advanceUntilIdle()
         val info = artworkSettingInfo(r.state.optimizeRow()).detail
-        assertTrue(info.startsWith("Resize Square, Portrait and Landscape art and save it as WebP."), info)
+        assertTrue(info.startsWith("Resize art and save it as WebP."), info)
         assertFalse("downloaded" in info || "added yourself" in info, info)
         assertEquals("1.5 MB. Pictures are resized and saved as WebP.", optimizeConfirmText("1.5 MB"))
     }
@@ -2009,7 +2010,7 @@ class ArtworkScreensTest {
     }
 
     @Test fun nothing_to_optimize_dims_the_row_and_a_does_nothing() = runTest {
-        val r = rig()
+        val r = rig(zeldaShot = false)
         r.state.openArtSettings()
         advanceUntilIdle()
         assertEquals("Nothing to optimize", r.state.optimizeRow().secondary)

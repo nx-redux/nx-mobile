@@ -62,8 +62,8 @@ class ArtworkController(
         /** Change art previews downloaded at once, at most. */
         const val PREVIEW_DOWNLOADS = 3
         /** The file slots an option is picked into ([ArtSlot.fileSlot] of [OPTION_SLOTS]). */
-        /** The kinds now written as WebP: Optimize images converts the app's older files of them. */
-        val OPTIMIZE_KINDS: List<ArtSlot> = ArtSlot.entries.filter { ArtCaps.of(it).force == ArtEncoding.WEBP }
+        /** The kinds with their own folder that are written as WebP: Optimize images converts their older files. */
+        val OPTIMIZE_KINDS: List<ArtSlot> = ArtSlot.entries.filter { it.fileSlot == it && ArtCaps.of(it).force?.webp == true }
         private val PICK_SLOTS = listOf(
             ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT,
         )
@@ -986,7 +986,9 @@ class ArtworkController(
     private suspend fun optimizeItems(): List<ScrapeEngine.OptimizeCandidate> {
         val dirs = LinkedHashSet<List<String>>()
         for (g in host.allLibraryGames()) if (!g.android) ArtPaths.targetOrNull(g)?.let { dirs += it.mediaSegments }
-        log.read { l -> for (p in l.entries) if (loggedKind(p) in OPTIMIZE_KINDS) dirs += p.split('/').dropLast(2) }
+        log.read { l ->
+            for (p in l.entries) if (loggedKind(p) in OPTIMIZE_KINDS) p.split('/').dropLast(2).takeIf { it.lastOrNull() == ".media" }?.let { dirs += it }
+        }
         val all = engine.optimizeCandidates(OPTIMIZE_KINDS, dirs)
         return tryOrNull { kept.filter(all) } ?: all
     }
@@ -1068,6 +1070,6 @@ class ArtworkController(
      */
     private fun artPaths(g: LibraryGameRef): List<String> {
         val t = ArtPaths.targetOrNull(g) ?: return emptyList()
-        return ArtEncoding.entries.flatMap { e -> ArtSlot.entries.map { t.path(it, e) } + t.legacyBox2dPath(e) } + t.legacyMixPath + t.infoPath
+        return ArtEncoding.entries.distinctBy { it.ext }.flatMap { e -> ArtSlot.entries.map { t.path(it, e) } + t.legacyBox2dPath(e) } + t.legacyMixPath + t.infoPath
     }
 }

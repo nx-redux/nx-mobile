@@ -12,7 +12,10 @@ import kotlin.test.assertTrue
 
 /** Tools → Artwork → Settings' optional art (NX Redux `scraper_core.c`): the 2D box beside the 3D one, the wheel, the mix. */
 class ArtExtrasTest {
-    private class Rig(vararg val sources: FakeSource, var extras: ArtExtras = ArtExtras(), val fs: FakeRomsSource = Scrape.homeTree()) {
+    private class Rig(
+        vararg val sources: FakeSource, var extras: ArtExtras = ArtExtras(), val fs: FakeRomsSource = Scrape.homeTree(),
+        fitter: ImageFitter = FakeFitter(),
+    ) {
         val http = FakeHttp()
         val pixels = FakePixels()
         val arts = mutableListOf<Pair<String, ArtRefs>>()
@@ -21,7 +24,7 @@ class ArtExtrasTest {
         val logged = mutableSetOf<String>()
         val log = FakeLoggedArt(logged)
         val engine = ScrapeEngine(
-            http, FakeFitter(), fs, Scrape.home, sources.toList(), onArt = { p, a -> arts += p to a }, onWritten = { written += it; log.record(it) },
+            http, fitter, fs, Scrape.home, sources.toList(), onArt = { p, a -> arts += p to a }, onWritten = { written += it; log.record(it) },
             logged = log, extras = { extras }, pixels = pixels, warn = { warns += it },
         )
 
@@ -54,7 +57,7 @@ class ArtExtrasTest {
         val a = FakeSource("sgdb", slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.SQUARE)).apply {
             offer("Tetris.gb", ArtSlot.BOX_2D, "https://a/2d"); offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://a/ss"); offer("Tetris.gb", ArtSlot.SQUARE, "https://a/sq")
         }
-        val rig = Rig(a)
+        val rig = Rig(a, fitter = WebpFitter())
         rig.http.on("https://a/", Scrape.png(1))
         assertEquals(ItemStatus.DONE, rig.run(listOf(tetris)).items.single().status)
         assertNotNull(rig.fs.bytesAt("$media/square/Tetris.webp"))
@@ -180,10 +183,10 @@ class ArtExtrasTest {
         assertEquals(setOf(ArtSlot.WHEEL, ArtSlot.MIX), rig.sources[0].asked.single().second)   // no mix offered: built
         assertEquals(listOf("https://a/w"), rig.http.calls)                        // no box or screenshot downloaded again
         assertEquals(listOf(listOf<Byte>(12), listOf<Byte>(11), Scrape.png(13).body!!.toList()), rig.pixels.decoded.map { it.toList() })
-        assertContentEquals(FakePixels.MIX_PNG, rig.fs.bytesAt("$media/mix/Tetris.png"))
-        assertEquals("Roms/GB/.media/mix/Tetris.png" to ArtOrigin(ScrapeEngine.MIX_ORIGIN), rig.written.last())
+        assertContentEquals(FakePixels.MIX_WEBP, rig.fs.bytesAt("$media/mix/Tetris.webp"))
+        assertEquals("Roms/GB/.media/mix/Tetris.webp" to ArtOrigin(ScrapeEngine.MIX_ORIGIN), rig.written.last())
         assertEquals(
-            ArtRefs(boxart = "$media/boxart/Tetris.png", screenshot = "$media/screenshot/Tetris.png", wheel = "$media/wheel/Tetris.png", mix = "$media/mix/Tetris.png"),
+            ArtRefs(boxart = "$media/boxart/Tetris.png", screenshot = "$media/screenshot/Tetris.png", wheel = "$media/wheel/Tetris.png", mix = "$media/mix/Tetris.webp"),
             rig.arts.single().second,
         )
         // Now it has its mix: a game with art again.
@@ -199,7 +202,7 @@ class ArtExtrasTest {
         rig.http.on("https://a/3d", Scrape.png(1)); rig.http.on("https://a/2d", Scrape.png(2)); rig.http.on("https://a/ss", Scrape.png(3))
         assertEquals(ItemStatus.DONE, rig.run(listOf(tetris)).items.single().status)
         assertEquals(listOf(Scrape.png(3).body!!.toList(), Scrape.png(1).body!!.toList()), rig.pixels.decoded.map { it.toList() })   // no wheel anywhere: left out
-        assertNotNull(rig.fs.bytesAt("$media/mix/Tetris.png"))
+        assertNotNull(rig.fs.bytesAt("$media/mix/Tetris.webp"))
         // A grid as the box: written as the 2D box, so it is the mix's box layer.
         val grid = FakeSource("sgdb", slots = setOf(ArtSlot.GRID)).apply { offer("Tetris.gb", ArtSlot.GRID, "https://g/1") }
         val shots = FakeSource("b", slots = setOf(ArtSlot.SCREENSHOT)).apply { offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://b/ss") }
@@ -244,7 +247,7 @@ class ArtExtrasTest {
         rig.log.origins["Roms/GB/.media/mix/Tetris.png"] = ArtOrigin(ScrapeEngine.MIX_ORIGIN)
         rig.http.on("https://a/", Scrape.png(1))
         rig.run(listOf(game), replace = true)
-        assertContentEquals(FakePixels.MIX_PNG, rig.fs.bytesAt("$media/mix/Tetris.png"))
+        assertContentEquals(FakePixels.MIX_WEBP, rig.fs.bytesAt("$media/mix/Tetris.webp"))
         // Not in the log: hand-placed, kept (the build never overwrites it, Replace included).
         val rig2 = Rig(source(), extras = ArtExtras(mix = true))
         rig2.put("mix", "Tetris.png", byteArrayOf(9))()
@@ -272,12 +275,12 @@ class ArtExtrasTest {
         rig.http.on("https://g/", Scrape.png(1))
         rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), replace = true)
         assertNull(rig.fs.bytesAt("$media/box2d/Tetris.jpg"))
-        assertEquals("$media/boxart2d/Tetris.jpg", rig.arts.single().second.box2d)
+        assertEquals("$media/boxart2d/Tetris.png", rig.arts.single().second.box2d)
     }
 
     @Test fun a_square_written_as_webp_under_replace_removes_the_older_png_and_jpg() = runTest {
         val a = FakeSource("sgdb", slots = setOf(ArtSlot.SQUARE)).apply { offer("Tetris.gb", ArtSlot.SQUARE, "https://a/sq") }
-        val rig = Rig(a)
+        val rig = Rig(a, fitter = WebpFitter())
         rig.put("square", "Tetris.png", byteArrayOf(7))()
         rig.put("square", "Tetris.jpg", byteArrayOf(8))()
         rig.http.on("https://a/", Scrape.png(1))
@@ -300,5 +303,51 @@ class ArtExtrasTest {
         assertEquals("$media/square/Tetris.webp", rig.arts.single().second.square)
         rig.put("square", "Tetris.png", byteArrayOf(8))()
         assertEquals("$media/square/Tetris.png", rig.engine.artOnDisk(tetris).square)
+    }
+
+    @Test fun screenScrapers_box_wheel_and_screenshot_are_written_as_webp_and_replace_their_older_files() = runTest {
+        val a = ss().apply {
+            offer("Tetris.gb", ArtSlot.BOX_3D, "https://a/3d"); offer("Tetris.gb", ArtSlot.BOX_2D, "https://a/2d")
+            offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://a/ss"); offer("Tetris.gb", ArtSlot.WHEEL, "https://a/w")
+        }
+        val fitter = WebpFitter()
+        val rig = Rig(a, extras = ArtExtras(box2d = true, wheel = true), fitter = fitter)
+        for (folder in listOf("boxart", "boxart2d", "screenshot", "wheel")) rig.put(folder, "Tetris.png", byteArrayOf(9))()
+        rig.put("screenshot", "Tetris.jpg", byteArrayOf(8))()
+        rig.http.on("https://a/", Scrape.png(1))
+        rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), replace = true)
+        for (folder in listOf("boxart", "boxart2d", "screenshot", "wheel")) {
+            assertContentEquals(WebpFitter.WEBP, rig.fs.bytesAt("$media/$folder/Tetris.webp"), folder)
+            assertEquals(listOf("Tetris.webp"), rig.fs.childNames("$media/$folder"), folder)
+        }
+        assertEquals(
+            ArtRefs(boxart = "$media/boxart/Tetris.webp", box2d = "$media/boxart2d/Tetris.webp", screenshot = "$media/screenshot/Tetris.webp", wheel = "$media/wheel/Tetris.webp"),
+            rig.arts.single().second,
+        )
+    }
+
+    @Test fun the_screenshot_is_fitted_lossless_and_the_others_lossy() = runTest {
+        val a = ss().apply { offer("Tetris.gb", ArtSlot.BOX_3D, "https://a/3d"); offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://a/ss") }
+        val fitter = FakeFitter()
+        val rig = Rig(a, fitter = fitter)
+        rig.http.on("https://a/", Scrape.png(1))
+        rig.run(listOf(tetris))
+        assertEquals(setOf(ArtEncoding.WEBP, ArtEncoding.WEBP_LOSSLESS), fitter.caps.mapNotNull { it.force }.toSet())
+        assertEquals(ArtEncoding.WEBP_LOSSLESS, fitter.caps.single { it.maxW == 1280 }.force)
+    }
+
+    @Test fun an_app_built_webp_mix_is_found_as_the_apps_and_made_again_when_an_input_changes() = runTest {
+        val a = ss().apply { offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://a/ss") }
+        val rig = Rig(a, extras = ArtExtras(mix = true))
+        rig.put("boxart", "Tetris.png", byteArrayOf(11))()
+        rig.put("screenshot", "Tetris.png", byteArrayOf(12))()
+        rig.put("mix", "Tetris.webp", FakePixels.MIX_WEBP)()
+        rig.logged += "Roms/GB/.media/mix/Tetris.webp"
+        rig.log.origins["Roms/GB/.media/mix/Tetris.webp"] = ArtOrigin(ScrapeEngine.MIX_ORIGIN)
+        rig.http.on("https://a/ss", Scrape.png(13))
+        rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), replace = true)
+        assertEquals(listOf(Scrape.png(13).body!!.toList(), listOf<Byte>(11)), rig.pixels.decoded.map { it.toList() })
+        assertEquals("Roms/GB/.media/mix/Tetris.webp" to ArtOrigin(ScrapeEngine.MIX_ORIGIN), rig.written.last())
+        assertEquals(listOf("Tetris.webp"), rig.fs.childNames("$media/mix"))
     }
 }

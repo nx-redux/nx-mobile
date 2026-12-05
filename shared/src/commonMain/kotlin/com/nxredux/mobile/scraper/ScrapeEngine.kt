@@ -516,12 +516,15 @@ class ScrapeEngine(
         val file = source.child(dir, name)?.takeIf { !it.isDirectory } ?: return skipped
         val old = lenient { source.readHead(file.ref, OPTIMIZE_INPUT_MAX) } ?: return skipped
         if (old.isEmpty() || old.size >= OPTIMIZE_INPUT_MAX) return undecodable
-        val fitted = lenient { fitter.fit(old, ArtCaps.of(kind)) } ?: return undecodable
+        val mine = logged.contains(path)
+        val hero = kind == ArtSlot.SCREENSHOT && logged.hero(path)
+        // A hand-placed hero is one by its path ([MovedHeroes]): a new name would make it a plain screenshot.
+        if (hero && !mine) return OptimizedImage(Optimized.KEPT)
+        val fitted = lenient { fitter.fit(old, ArtCaps.of(capKind(path, kind, hero))) } ?: return undecodable
         if (fitted.bytes.size >= old.size) return OptimizedImage(Optimized.KEPT)
         val newName = "${name.substringBeforeLast('.')}.${fitted.encoding.ext}"
         val newPath = (parts.dropLast(1) + newName).joinToString("/")
         val inPlace = newName.equals(name, ignoreCase = true)
-        val mine = logged.contains(path)
         val newLogged = logged.contains(newPath)
         if (!inPlace && source.child(dir, newName) != null && !newLogged) return OptimizedImage(Optimized.KEPT)
         if (mine) onWritten(listOf(newPath to logged.origin(path)))
@@ -544,6 +547,13 @@ class ScrapeEngine(
         return OptimizedImage(Optimized.CONVERTED, (old.size - fitted.bytes.size).toLong())
     }
 
+    /** The kind whose cap [path] is fitted to: a hero screenshot and a SteamGridDB 2D box (a grid) keep their hit's. */
+    private suspend fun capKind(path: String, kind: ArtSlot, hero: Boolean): ArtSlot = when {
+        hero -> ArtSlot.HERO
+        kind == ArtSlot.BOX_2D && logged.origin(path)?.source == SourceId.SGDB -> ArtSlot.GRID
+        else -> kind
+    }
+
     /**
      * As [optimizeFile] for the Android games console's picture of [appId] in [slot], the app's or the user's, through
      * its store ([AndroidArtStore.rewrite]: it stays whose it was); a WebP one is KEPT.
@@ -555,7 +565,8 @@ class ScrapeEngine(
             val old = guard { store.read(appId, slot) } ?: return@withLock skipped
             if (old.isEmpty()) return@withLock OptimizedImage(Optimized.SKIPPED, settled = true)
             if (imageTypeOf(old) == ImageType.WEBP) return@withLock OptimizedImage(Optimized.KEPT)
-            val fitted = lenient { fitter.fit(old, ArtCaps.of(slot)) } ?: return@withLock OptimizedImage(Optimized.SKIPPED, settled = true)
+            val capKind = if (slot == ArtSlot.SCREENSHOT && guard { store.heroShot(appId) } == true) ArtSlot.HERO else slot
+            val fitted = lenient { fitter.fit(old, ArtCaps.of(capKind)) } ?: return@withLock OptimizedImage(Optimized.SKIPPED, settled = true)
             if (fitted.bytes.size >= old.size) return@withLock OptimizedImage(Optimized.KEPT)
             guard { store.rewrite(appId, slot, fitted.bytes) } ?: return@withLock skipped
             diskGeneration++
@@ -1240,10 +1251,10 @@ class ScrapeEngine(
         val box = image(ArtSlot.BOX_3D, now.boxart) ?: image(ArtSlot.BOX_2D, now.box2d)
         if (shot == null && box == null) { if (!warned) warn("mix: no screenshot or box for a ${ref.tag} game"); return false }
         val wheel = image(ArtSlot.WHEEL, now.wheel)
-        val png = lenient { MixCompositor.create(shot, box, wheel)?.let { codec.encodePng(it) } }
-        if (png == null) { warn("mix: could not make it for a ${ref.tag} game"); return false }
+        val mix = lenient { MixCompositor.create(shot, box, wheel)?.let { encodeMix(codec, it) } }
+        if (mix == null) { warn("mix: could not make it for a ${ref.tag} game"); return false }
         return try {
-            writeSlot(t, ArtSlot.MIX, FittedImage(png, ArtEncoding.PNG), ArtOrigin(MIX_ORIGIN), replace = true, ls)
+            writeSlot(t, ArtSlot.MIX, mix, ArtOrigin(MIX_ORIGIN), replace = true, ls)
                 .also { if (!it) warn("mix: could not save it for a ${ref.tag} game") }
         } catch (e: JobPause) { throw e } catch (e: CancellationException) { throw e } catch (_: Exception) {
             warn("mix: could not save it for a ${ref.tag} game"); false
@@ -1328,9 +1339,9 @@ class ScrapeEngine(
         val box = image(ArtSlot.BOX_2D)
         if (shot == null && box == null) { if (!warned) warn("mix: no screenshot or box for an Android game"); return false }
         val wheel = image(ArtSlot.WHEEL)
-        val png = lenient { MixCompositor.create(shot, box, wheel)?.let { codec.encodePng(it) } }
-        if (png == null) { warn("mix: could not make it for an Android game"); return false }
-        return (guard { store.write(ref.fileName, ArtSlot.MIX, png) } != null)
+        val mix = lenient { MixCompositor.create(shot, box, wheel)?.let { encodeMix(codec, it) } }
+        if (mix == null) { warn("mix: could not make it for an Android game"); return false }
+        return (guard { store.write(ref.fileName, ArtSlot.MIX, mix.bytes) } != null)
             .also { if (!it) warn("mix: could not save it for an Android game") }
     }
 
@@ -1600,12 +1611,18 @@ class ScrapeEngine(
 
     /**
      * [image] made ready to write as [slot]'s art: a downloaded mix is placed whole on the mix canvas
-     * ([MixCompositor.onCanvas], PNG; null without a pixel codec or on any failure), any other slot is fitted by [fitter].
+     * ([MixCompositor.onCanvas]; null without a pixel codec or on any failure), any other slot is fitted by [fitter].
      */
     private suspend fun fitFor(slot: ArtSlot, image: ByteArray): FittedImage? {
         if (slot != ArtSlot.MIX) return guard { fitter.fit(image, ArtCaps.of(slot)) }
         val codec = pixels ?: return null
-        return lenient { codec.decode(image)?.let { codec.encodePng(MixCompositor.onCanvas(it)) } }?.let { FittedImage(it, ArtEncoding.PNG) }
+        return lenient { codec.decode(image)?.let { encodeMix(codec, MixCompositor.onCanvas(it)) } }
+    }
+
+    /** A mix canvas encoded as the mix's cap has it ([ArtCaps]). */
+    private suspend fun encodeMix(codec: PixelCodec, canvas: ArgbImage): FittedImage? {
+        val cap = ArtCaps.of(ArtSlot.MIX)
+        return codec.encodeWebp(canvas, cap.quality)?.let { FittedImage(it, ArtEncoding.WEBP) }
     }
 
     /**

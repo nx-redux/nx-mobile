@@ -32,9 +32,9 @@ internal object FitterGeometry {
  * image with alpha encoded as JPEG (grid, hero) is first drawn over opaque black: JPEG has no alpha, and black is what
  * the dimmed background those slots are drawn as shows anyway, so transparent parts come out black on purpose, with
  * semi-transparent edges blended rather than left to the encoder. WebP is encoded lossy at the cap's quality, alpha
- * kept. An undecodable download, a failed encode or running
- * out of memory is null. Every bitmap is recycled before returning. The codec decodes to straight-alpha ARGB
- * (`getPixels` unpremultiplies) and encodes a full-colour RGBA PNG.
+ * kept, or lossless. An undecodable download, a failed encode or running out of memory is null. Every bitmap is
+ * recycled before returning. The codec decodes to straight-alpha ARGB (`getPixels` unpremultiplies) and encodes lossy
+ * WebP, alpha kept.
  */
 class AndroidImageFitter : ImageFitter, PixelCodec {
     override suspend fun decode(image: ByteArray): ArgbImage? = withContext(Dispatchers.Default) {
@@ -54,12 +54,12 @@ class AndroidImageFitter : ImageFitter, PixelCodec {
         }
     }
 
-    override suspend fun encodePng(image: ArgbImage): ByteArray? = withContext(Dispatchers.Default) {
+    override suspend fun encodeWebp(image: ArgbImage, quality: Int): ByteArray? = withContext(Dispatchers.Default) {
         safely {
             val b = Bitmap.createBitmap(image.pixels, image.width, image.height, Bitmap.Config.ARGB_8888)
             try {
                 val out = ByteArrayOutputStream()
-                if (b.compress(Bitmap.CompressFormat.PNG, 100, out)) out.toByteArray() else null
+                if (b.compress(webpLossy(), quality, out)) out.toByteArray() else null
             } finally {
                 b.recycle()
             }
@@ -95,6 +95,7 @@ class AndroidImageFitter : ImageFitter, PixelCodec {
                 val ok = when (encoding) {
                     ArtEncoding.PNG -> scaled.compress(Bitmap.CompressFormat.PNG, 100, out)
                     ArtEncoding.WEBP -> scaled.compress(webpLossy(), cap.quality, out)
+                    ArtEncoding.WEBP_LOSSLESS -> scaled.compress(webpLossless(), 100, out)
                     ArtEncoding.JPEG -> if (!scaled.hasAlpha()) scaled.compress(Bitmap.CompressFormat.JPEG, cap.quality, out) else {
                         val opaque = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
                         try {
@@ -119,6 +120,14 @@ class AndroidImageFitter : ImageFitter, PixelCodec {
     @Suppress("DEPRECATION")
     private fun webpLossy(): Bitmap.CompressFormat =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+
+    /**
+     * Lossless WebP: `WEBP_LOSSLESS` from API 30; before it the old `WEBP` at quality 100, lossless from API 29 (on 26-28
+     * the platform has no lossless WebP, and that is its best lossy one).
+     */
+    @Suppress("DEPRECATION")
+    private fun webpLossless(): Bitmap.CompressFormat =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP
 
     /** A decode, scale or encode that fails (including running out of memory on a huge download) produces nothing. */
     private inline fun <T> safely(block: () -> T?): T? = try {

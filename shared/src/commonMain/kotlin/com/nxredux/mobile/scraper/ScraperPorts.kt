@@ -26,10 +26,10 @@ class FittedImage(val bytes: ByteArray, val encoding: ArtEncoding)
  */
 interface ImageFitter { suspend fun fit(image: ByteArray, cap: ArtCap): FittedImage? }
 
-/** The platform's pixels for the mix ([MixCompositor]): a decode to straight-alpha ARGB and a full-colour RGBA PNG encode; null = failed. */
+/** The platform's pixels for the mix ([MixCompositor]): a decode to straight-alpha ARGB and a lossy WebP encode, alpha kept; null = failed. */
 interface PixelCodec {
     suspend fun decode(image: ByteArray): ArgbImage?
-    suspend fun encodePng(image: ArgbImage): ByteArray?
+    suspend fun encodeWebp(image: ArgbImage, quality: Int): ByteArray?
 }
 
 /** A ROM file's size and modified time (epoch millis) as the provider reports them. */

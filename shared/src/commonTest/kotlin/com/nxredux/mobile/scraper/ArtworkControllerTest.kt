@@ -1511,7 +1511,7 @@ class ArtworkControllerTest {
         val land = before.options.first { it.url == "https://g/Tetris-land2" }
         assertTrue(rig.controller.pickOption(tetris.gamePath, land))
         // Written as the landscape art, in its own folder; the screenshot stays.
-        val landPath = shotPath.replace("/screenshot/", "/landscape/").replace(".png", ".webp")
+        val landPath = shotPath.replace("/screenshot/", "/landscape/")
         assertContentEquals(landBytes, rig.fs.bytesAt(landPath))
         assertContentEquals(OK_PNG.body, rig.fs.bytesAt(shotPath))
         assertEquals(land.key, listed(rig).currentKeys[ArtSlot.LANDSCAPE])
@@ -1681,7 +1681,7 @@ class ArtworkControllerTest {
         assertContentEquals(gridBytes, rig.fs.bytesAt(box2dPath))
     }
 
-    private val mixPath = "Home/Roms/GB/.media/mix/Tetris.png"
+    private val mixPath = "Home/Roms/GB/.media/mix/Tetris.webp"
 
     @Test fun pickingAMixWritesTheMixSlotAndProtectsIt() = runTest {
         val mixes = FakeSource(SourceId.SS, slots = setOf(ArtSlot.MIX)).apply { offer("Tetris.gb", ArtSlot.MIX, "https://mx/Tetris-mix") }
@@ -1691,14 +1691,14 @@ class ArtworkControllerTest {
         advanceUntilIdle()
         val mix = listed(rig).options.single { it.slot == ArtSlot.MIX }
         assertTrue(rig.controller.pickOption(tetris.gamePath, mix))
-        assertContentEquals(FakePixels.MIX_PNG, rig.fs.bytesAt(mixPath))   // placed on the mix canvas
+        assertContentEquals(FakePixels.MIX_WEBP, rig.fs.bytesAt(mixPath))   // placed on the mix canvas
         assertEquals(setOf(ArtSlot.MIX), ArtOptionStore(rig.host).pickedSlots(tetris.gamePath))
         assertEquals(mix.key, listed(rig).currentKeys[ArtSlot.MIX])
         assertEquals(mixPath, rig.host.applied.last().second.mix)
         assertEquals(mapOf(tetris.gamePath to setOf(ArtSlot.MIX)), rig.controller.picks())
         rig.controller.fetchAll(replaceExisting = true)
         advanceUntilIdle()
-        assertContentEquals(FakePixels.MIX_PNG, rig.fs.bytesAt(mixPath))
+        assertContentEquals(FakePixels.MIX_WEBP, rig.fs.bytesAt(mixPath))
         assertEquals(mix.key, listed(rig).currentKeys[ArtSlot.MIX])
     }
 
@@ -2042,7 +2042,7 @@ class ArtworkControllerTest {
         assertTrue(rig.controller.pickGame(tetris.gamePath, GameChoice(SourceId.SGDB, "2", "Tetris", null)))
         assertContentEquals(bytes["1-ss2"], rig.fs.bytesAt(shotPath))   // hand-picked: kept
         assertContentEquals(bytes["2-box"], rig.fs.bytesAt("Home/Roms/GB/.media/boxart/Tetris.png"))
-        assertContentEquals(bytes["2-sq"], rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.webp"))
+        assertContentEquals(bytes["2-sq"], rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.png"))
         val m = assertNotNull(rig.controller.info).match(tetris)
         assertEquals("2" to true, m.sgdbId to m.sgdbPicked)
         val after = listed(rig)
@@ -2121,7 +2121,7 @@ class ArtworkControllerTest {
         val pixels = FakePixels()
         val rig = Rig(this, listOf(app), pixels = pixels, extras = { ArtExtras(mix = true) })
         rig.art.files["com.a"] = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 1)
-        rig.art.others["com.a" to ArtSlot.MIX] = FakePixels.MIX_PNG
+        rig.art.others["com.a" to ArtSlot.MIX] = FakePixels.MIX_WEBP
         assertTrue(rig.controller.deleteArt(app.gamePath, ArtSlot.MIX))
         assertNull(rig.art.others["com.a" to ArtSlot.MIX])
         rig.host.games = listOf(app.copy(have = app.have.copy(mix = false)))
@@ -2151,7 +2151,7 @@ class ArtworkControllerTest {
         rig.http.on("https://g/", OK_PNG)
         assertTrue(rig.controller.pickGame(tetris.gamePath, GameChoice(SourceId.SGDB, "2", "Tetris", null)))
         assertContentEquals(real, rig.fs.bytesAt(shotPath))
-        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.webp"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.png"))
         assertEquals(0, rig.http.count("2-hero"))
     }
 }

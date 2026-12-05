@@ -143,7 +143,7 @@ class LegacyArtMove(
         private const val HERO = "hero"
         /** Each legacy folder and where its files go. */
         private val LEGACY = mapOf("grid" to "boxart2d", HERO to "screenshot")
-        private val EXTS = listOf("png", "jpg", "jpeg")
+        private val EXTS = listOf("png", "jpg", "jpeg", "webp")
 
         /** [name]'s base when it is an art file (png, jpg or jpeg in any case), else null. */
         private fun imageBase(name: String): String? {

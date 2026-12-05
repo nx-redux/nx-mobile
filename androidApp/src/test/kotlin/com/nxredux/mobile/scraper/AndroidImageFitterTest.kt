@@ -29,8 +29,8 @@ class AndroidImageFitterTest {
     @Test fun aPassedThroughDownloadKeepsItsOwnEncoding() {
         val square = ArtCaps.of(ArtSlot.SQUARE)
         assertEquals(ArtEncoding.WEBP, FitterGeometry.passEncoding(ImageType.WEBP, square))
-        assertEquals(ArtEncoding.PNG, FitterGeometry.passEncoding(ImageType.PNG, ArtCaps.of(ArtSlot.SCREENSHOT)))
-        assertEquals(ArtEncoding.JPEG, FitterGeometry.passEncoding(ImageType.JPEG, ArtCaps.of(ArtSlot.SCREENSHOT)))
+        assertEquals(ArtEncoding.WEBP_LOSSLESS, FitterGeometry.passEncoding(ImageType.WEBP, ArtCaps.of(ArtSlot.SCREENSHOT)))   // named .webp either way
+        assertEquals(ArtEncoding.WEBP, FitterGeometry.passEncoding(ImageType.WEBP, ArtCaps.of(ArtSlot.BOX_3D)))
     }
 
     @Test fun notificationProgressParsesTheControllerText() {

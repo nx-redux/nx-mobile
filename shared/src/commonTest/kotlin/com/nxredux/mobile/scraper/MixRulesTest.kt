@@ -61,7 +61,10 @@ class MixRulesTest {
     private val oldMix = byteArrayOf(9)
     /** ScreenScraper with its mix slot. */
     private fun ssMix() = FakeSource(SourceId.SS, slots = all + ArtSlot.MIX)
-    private companion object { const val MIX_PATH = "Roms/GB/.media/mix/Tetris.png" }
+    private companion object {
+        const val MIX_PATH = "Roms/GB/.media/mix/Tetris.png"
+        const val MIX_WEBP_PATH = "Roms/GB/.media/mix/Tetris.webp"
+    }
 
     @Test fun theAppsMixIsRemadeWhenARunWritesOneOfItsInputs() = runTest {
         val rig = Rig(ss().apply { offer("Tetris.gb", ArtSlot.BOX_3D, "https://a/3d") })
@@ -71,7 +74,7 @@ class MixRulesTest {
         rig.http.on("https://a/", Scrape.png(1))
         val item = rig.run(listOf(tetris.copy(have = ArtHave(screenshot = true, mix = true)))).items.single()
         assertEquals(ItemStatus.DONE, item.status)
-        assertContentEquals(FakePixels.MIX_PNG, rig.fs.bytesAt("$media/mix/Tetris.png"))
+        assertContentEquals(FakePixels.MIX_WEBP, rig.fs.bytesAt("$media/mix/Tetris.webp"))
         assertEquals(listOf(listOf<Byte>(12), Scrape.png(1).body!!.toList()), rig.pixels.decoded.map { it.toList() })
     }
 
@@ -111,7 +114,7 @@ class MixRulesTest {
         val item = rig.run(listOf(tetris.copy(have = ArtHave(box = true)))).items.single()
         assertEquals(ItemStatus.DONE, item.status)
         assertEquals(listOf(listOf<Byte>(11)), rig.pixels.decoded.map { it.toList() })   // the box alone: the hero is no screenshot input
-        assertContentEquals(FakePixels.MIX_PNG, rig.fs.bytesAt("$media/mix/Tetris.png"))
+        assertContentEquals(FakePixels.MIX_WEBP, rig.fs.bytesAt("$media/mix/Tetris.webp"))
         assertTrue(rig.arts.single().second.heroShot)
     }
 
@@ -137,7 +140,7 @@ class MixRulesTest {
         assertEquals(listOf(Scrape.png(20).body!!.toList()), rig.pixels.decoded.map { it.toList() })
     }
 
-    @Test fun aDownloadedMixIsWrittenOnTheMixCanvasAsPng() = runTest {
+    @Test fun aDownloadedMixIsWrittenOnTheMixCanvasAsWebp() = runTest {
         val a = ssMix().apply { offer("Tetris.gb", ArtSlot.MIX, "https://a/mix") }
         val rig = Rig(a, extras = ArtExtras(mix = true))
         rig.putBoxAndShot()
@@ -145,10 +148,10 @@ class MixRulesTest {
         rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)))
         val placed = rig.pixels.encoded.last()
         assertEquals(MixCompositor.W to MixCompositor.H, placed.width to placed.height)
-        assertContentEquals(FakePixels.MIX_PNG, rig.fs.bytesAt("$media/mix/Tetris.png"))
-        assertEquals(MIX_PATH to ArtOrigin(SourceId.SS, "Tetris.gb", "https://a/mix"), rig.written.last())
-        assertEquals(SourceId.SS, rig.log.origin(MIX_PATH)?.source)
-        assertEquals("$media/mix/Tetris.png", rig.arts.single().second.mix)
+        assertContentEquals(FakePixels.MIX_WEBP, rig.fs.bytesAt("$media/mix/Tetris.webp"))
+        assertEquals(MIX_WEBP_PATH to ArtOrigin(SourceId.SS, "Tetris.gb", "https://a/mix"), rig.written.last())
+        assertEquals(SourceId.SS, rig.log.origin(MIX_WEBP_PATH)?.source)
+        assertEquals("$media/mix/Tetris.webp", rig.arts.single().second.mix)
     }
 
     @Test fun whenScreenScraperHasNoMixTheAppBuildsOne() = runTest {
@@ -159,8 +162,8 @@ class MixRulesTest {
         assertEquals(ItemStatus.DONE, item.status)
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.MIX)), a.asked)
         assertEquals(listOf(listOf<Byte>(12), listOf<Byte>(11)), rig.pixels.decoded.map { it.toList() })
-        assertEquals(MIX_PATH to ArtOrigin(ScrapeEngine.MIX_ORIGIN), rig.written.last())
-        assertContentEquals(FakePixels.MIX_PNG, rig.fs.bytesAt("$media/mix/Tetris.png"))
+        assertEquals(MIX_WEBP_PATH to ArtOrigin(ScrapeEngine.MIX_ORIGIN), rig.written.last())
+        assertContentEquals(FakePixels.MIX_WEBP, rig.fs.bytesAt("$media/mix/Tetris.webp"))
     }
 
     @Test fun aFullFetchGetsScreenScraperMixInTheSameRequest() = runTest {
@@ -172,7 +175,7 @@ class MixRulesTest {
         assertEquals(ItemStatus.DONE, rig.run(listOf(tetris)).items.single().status)
         val wanted = a.asked.single().second
         assertTrue(wanted.containsAll(setOf(ArtSlot.BOX_3D, ArtSlot.SCREENSHOT, ArtSlot.MIX)), "$wanted")
-        assertEquals(SourceId.SS, rig.log.origin(MIX_PATH)?.source)   // not rebuilt from the box and screenshot written
+        assertEquals(SourceId.SS, rig.log.origin(MIX_WEBP_PATH)?.source)   // not rebuilt from the box and screenshot written
         assertTrue(rig.written.none { it.second?.source == ScrapeEngine.MIX_ORIGIN })
     }
 
@@ -204,7 +207,7 @@ class MixRulesTest {
         rig2.http.on("https://a/", Scrape.png(1))
         rig2.run(listOf(game), replace = true)
         assertContentEquals(oldMix, rig2.fs.bytesAt("$media/mix/Tetris.png"))
-        assertTrue(rig2.written.none { it.first == MIX_PATH })
+        assertTrue(rig2.written.none { it.first == MIX_WEBP_PATH })
     }
 
     @Test fun replaceSwapsAnAppBuiltMixForScreenScrapers() = runTest {
@@ -214,8 +217,8 @@ class MixRulesTest {
         rig.logMix(ScrapeEngine.MIX_ORIGIN)
         rig.http.on("https://a/", Scrape.png(20))
         rig.run(listOf(tetris.copy(have = ArtHave(box = true, screenshot = true, mix = true))), replace = true)
-        assertContentEquals(FakePixels.MIX_PNG, rig.fs.bytesAt("$media/mix/Tetris.png"))
-        assertEquals(ArtOrigin(SourceId.SS, "Tetris.gb", "https://a/mix"), rig.log.origin(MIX_PATH))
+        assertContentEquals(FakePixels.MIX_WEBP, rig.fs.bytesAt("$media/mix/Tetris.webp"))
+        assertEquals(ArtOrigin(SourceId.SS, "Tetris.gb", "https://a/mix"), rig.log.origin(MIX_WEBP_PATH))
         assertEquals(listOf(Scrape.png(20).body!!.toList()), rig.pixels.decoded.map { it.toList() })
     }
 
@@ -258,7 +261,7 @@ class MixRulesTest {
         val item = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART))).items.single()
         assertEquals(listOf(setOf(ArtSlot.MIX)), src.asked)
         assertContentEquals(pickedMix, rig.fs.bytesAt("$media/mix/Tetris.png"))
-        assertTrue(rig.written.none { it.first == MIX_PATH }, "${rig.written}")
+        assertTrue(rig.written.none { it.first == MIX_WEBP_PATH }, "${rig.written}")
         assertEquals(ItemStatus.DONE, item.status)
     }
 
@@ -304,7 +307,7 @@ class MixRulesTest {
         assertEquals(ItemStatus.DONE, end.items.single().status)
         assertTrue(t.asked.isEmpty())
         assertTrue(rig.http.calls.isEmpty())
-        assertEquals(MIX_PATH to ArtOrigin(ScrapeEngine.MIX_ORIGIN), rig.written.last())
+        assertEquals(MIX_WEBP_PATH to ArtOrigin(ScrapeEngine.MIX_ORIGIN), rig.written.last())
         // With that source stopped as well: still built, the job not paused.
         val t2 = alt()
         val rig2 = Rig(t2, extras = ArtExtras(mix = true))
@@ -313,7 +316,7 @@ class MixRulesTest {
         assertEquals(ItemStatus.DONE, end2.items.single().status)
         assertEquals(JobPhase.DONE, end2.phase)
         assertTrue(t2.asked.isEmpty())
-        assertContentEquals(FakePixels.MIX_PNG, rig2.fs.bytesAt("$media/mix/Tetris.png"))
+        assertContentEquals(FakePixels.MIX_WEBP, rig2.fs.bytesAt("$media/mix/Tetris.webp"))
     }
 
     @Test fun theWheelIsUsedWhenThereAndLeftOutOtherwise() = runTest {
@@ -327,7 +330,7 @@ class MixRulesTest {
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.MIX)), a.asked)
         assertTrue(rig.http.calls.isEmpty())
         assertEquals(listOf(listOf<Byte>(12), listOf<Byte>(11)), rig.pixels.decoded.map { it.toList() })
-        assertContentEquals(FakePixels.MIX_PNG, rig.fs.bytesAt("$media/mix/Tetris.png"))
+        assertContentEquals(FakePixels.MIX_WEBP, rig.fs.bytesAt("$media/mix/Tetris.webp"))
         val rig2 = Rig(source(), extras = ArtExtras(mix = true))
         rig2.putBoxAndShot()
         rig2.put("wheel", "Tetris.png", byteArrayOf(13))
@@ -340,7 +343,7 @@ class MixRulesTest {
         rig.putBoxAndShot()
         rig.pixels.undecodable = { it.first() == 12.toByte() }
         assertEquals(ItemStatus.DONE, rig.run(listOf(tetris.copy(have = Scrape.HAS_ART))).items.single().status)
-        assertContentEquals(FakePixels.MIX_PNG, rig.fs.bytesAt("$media/mix/Tetris.png"))
+        assertContentEquals(FakePixels.MIX_WEBP, rig.fs.bytesAt("$media/mix/Tetris.webp"))
         assertEquals(1, rig.warns.size)
     }
 
@@ -350,7 +353,7 @@ class MixRulesTest {
         val codec = object : PixelCodec {
             override suspend fun decode(image: ByteArray): ArgbImage? =
                 if (image.first() == 12.toByte()) throw Error("out of memory") else ArgbImage(1, 1, intArrayOf(image.first().toInt()))
-            override suspend fun encodePng(image: ArgbImage): ByteArray = FakePixels.MIX_PNG
+            override suspend fun encodeWebp(image: ArgbImage, quality: Int): ByteArray = FakePixels.MIX_WEBP
         }
         val warns = mutableListOf<String>()
         val engine = ScrapeEngine(
@@ -358,7 +361,7 @@ class MixRulesTest {
         )
         val end = engine.run(ScrapeState(items = listOf(Scrape.item(tetris))), { tetris.copy(have = Scrape.HAS_ART) }) {}
         assertEquals(ItemStatus.DONE, end.items.single().status)
-        assertContentEquals(FakePixels.MIX_PNG, rig.fs.bytesAt("$media/mix/Tetris.png"))
+        assertContentEquals(FakePixels.MIX_WEBP, rig.fs.bytesAt("$media/mix/Tetris.webp"))
         assertEquals(1, warns.size)
     }
 

@@ -397,8 +397,8 @@ internal fun artworkSettingInfo(row: ArtworkSettingRow): SettingText = when (row
         "Delete the pictures kept for Change art that you aren't using. They download again when you change art.",
     )
     ArtworkSettingKind.OPTIMIZE -> quiet(
-        "Shrink Square, Portrait and Landscape art",
-        "Resize Square, Portrait and Landscape art and save it as WebP. Press A again while " +
+        "Shrink art to save space",
+        "Resize art and save it as WebP. Press A again while " +
             "it runs to stop after the current image. Dimmed while art is downloading.",
     )
     ArtworkSettingKind.RESET -> quiet(

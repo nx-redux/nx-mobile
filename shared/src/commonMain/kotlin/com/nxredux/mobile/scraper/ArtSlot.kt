@@ -42,8 +42,12 @@ data class ArtExtras(
     }
 }
 
-/** How the app writes a fitted image; [ext] is the file extension. [WEBP] is lossy, alpha kept. */
-enum class ArtEncoding(val ext: String) { PNG("png"), JPEG("jpg"), WEBP("webp") }
+/** How the app writes a fitted image; [ext] is the file extension. [WEBP] is lossy, alpha kept; [WEBP_LOSSLESS] keeps every pixel. */
+enum class ArtEncoding(val ext: String) {
+    PNG("png"), JPEG("jpg"), WEBP("webp"), WEBP_LOSSLESS("webp");
+
+    val webp: Boolean get() = this == WEBP || this == WEBP_LOSSLESS
+}
 
 enum class ImageType { PNG, JPEG, WEBP, GIF, UNKNOWN }
 
@@ -67,27 +71,28 @@ data class ArtCap(val maxW: Int, val maxH: Int, val force: ArtEncoding? = null, 
 
 /**
  * The per-slot caps. Pixel size never filters or ranks a pick; it only bounds what is written. The 2D box and the wheel
- * as NX Redux stores them (`scraper_compositor.h`: full-colour PNG within 480x576, never grown); the mix is made at
- * exactly its canvas size ([MixCompositor.create], or [MixCompositor.onCanvas] for a downloaded one), so its cap only names the encoding.
+ * within NX Redux's 480x576 (`scraper_compositor.h`), never grown; the mix is made at exactly its canvas size
+ * ([MixCompositor.create], or [MixCompositor.onCanvas] for a downloaded one), so its cap only names the encoding.
+ *
+ * Every kind is written as WebP: far smaller than PNG for the same look, and art folders are shared across devices, so
+ * one size for all. Lossy at quality 80 with alpha kept, but the screenshot: lossless, so pixel art stays sharp. A
+ * source that is WebP already and within the cap is written as it came.
  *
  * The rest follow the largest place each is drawn sharp on a 1080-tall screen. A box (3D, or a grid written as the 2D
  * box) is at most the List art's box, 70% of the screen's height: 756 px. A screenshot fills the Game Switcher, a 4:3
  * handheld's whole 1280 x 960. A hero, written as the screenshot, is at most the Details banner's width (1080 px on a
- * phone) where a resume frame is not drawn in its place; its wider uses are dimmed backgrounds.
- *
- * SteamGridDB's square, portrait and landscape art are lossy WebP (their sources are large PNGs, and art folders are
- * shared across devices, so one size for all). A square's largest tile (Carousel's selected card) is about 424 px on a
- * handheld and up to ~740 px on phones: 512 px. Portrait is kept at 400 x 600 and landscape at SteamGridDB's
- * own 920 x 430; none is ever grown.
+ * phone) where a resume frame is not drawn in its place; its wider uses are dimmed backgrounds. A square's largest
+ * tile (Carousel's selected card) is about 424 px on a handheld and up to ~740 px on phones: 512 px. Portrait is kept
+ * at 400 x 600 and landscape at SteamGridDB's own 920 x 430; none is ever grown.
  */
 object ArtCaps {
     fun of(slot: ArtSlot): ArtCap = when (slot) {
-        ArtSlot.BOX_3D -> ArtCap(768, 768, ArtEncoding.PNG)              // alpha cut-out
-        ArtSlot.BOX_2D, ArtSlot.WHEEL -> ArtCap(480, 576, ArtEncoding.PNG)
-        ArtSlot.MIX -> ArtCap(MixCompositor.W, MixCompositor.H, ArtEncoding.PNG)
-        ArtSlot.SCREENSHOT -> ArtCap(1280, 960)                           // as the source: pixel art stays lossless
-        ArtSlot.GRID -> ArtCap(512, 768, ArtEncoding.JPEG, 85)
-        ArtSlot.HERO -> ArtCap(1440, 480, ArtEncoding.JPEG, 85)
+        ArtSlot.BOX_3D -> ArtCap(768, 768, ArtEncoding.WEBP, 80)          // alpha cut-out
+        ArtSlot.BOX_2D, ArtSlot.WHEEL -> ArtCap(480, 576, ArtEncoding.WEBP, 80)
+        ArtSlot.MIX -> ArtCap(MixCompositor.W, MixCompositor.H, ArtEncoding.WEBP, 80)
+        ArtSlot.SCREENSHOT -> ArtCap(1280, 960, ArtEncoding.WEBP_LOSSLESS)
+        ArtSlot.GRID -> ArtCap(512, 768, ArtEncoding.WEBP, 80)
+        ArtSlot.HERO -> ArtCap(1440, 480, ArtEncoding.WEBP, 80)
         ArtSlot.SQUARE -> ArtCap(512, 512, ArtEncoding.WEBP, 80)
         ArtSlot.LANDSCAPE -> ArtCap(920, 430, ArtEncoding.WEBP, 80)
         ArtSlot.PORTRAIT -> ArtCap(400, 600, ArtEncoding.WEBP, 80)
@@ -117,7 +122,7 @@ object ArtFit {
         return when (encoding(type, hasAlpha, cap)) {
             ArtEncoding.PNG -> type == ImageType.PNG
             ArtEncoding.JPEG -> type == ImageType.JPEG
-            ArtEncoding.WEBP -> type == ImageType.WEBP
+            ArtEncoding.WEBP, ArtEncoding.WEBP_LOSSLESS -> type == ImageType.WEBP
         }
     }
 }

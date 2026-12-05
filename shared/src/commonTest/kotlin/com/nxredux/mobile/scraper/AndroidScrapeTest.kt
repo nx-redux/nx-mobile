@@ -490,7 +490,7 @@ class AndroidScrapeTest {
         rig.http.on("https://m/", OK_PNG)
         assertEquals(ItemStatus.DONE, rig.run(listOf(pgo)).items.single().status)
         assertContentEquals(OK_PNG.body, rig.files[pgo.fileName])
-        assertContentEquals(FakePixels.MIX_PNG, rig.others[pgo.fileName to ArtSlot.MIX])
+        assertContentEquals(FakePixels.MIX_WEBP, rig.others[pgo.fileName to ArtSlot.MIX])
         assertNotNull(rig.store!!.art(pgo.fileName, ArtSlot.MIX))
         assertEquals(listOf(OK_PNG.body!!.toList()), rig.pixels.decoded.map { it.toList() })   // made from the stored screenshot
         assertEquals(1, rig.refreshed)                                                        // the console rebuilt once
@@ -515,7 +515,7 @@ class AndroidScrapeTest {
         val item = rig.run(listOf(pgo)).items.single()
         assertEquals(ItemStatus.DONE to null, item.status to item.reason)
         assertEquals(0, rig.http.calls.size)                                                   // built locally: no request
-        assertContentEquals(FakePixels.MIX_PNG, rig.others[pgo.fileName to ArtSlot.MIX])
+        assertContentEquals(FakePixels.MIX_WEBP, rig.others[pgo.fileName to ArtSlot.MIX])
         assertEquals(1, rig.refreshed)
         assertEquals(ItemStatus.SKIPPED, rig.run(listOf(pgo)).items.single().status)            // now it has art
 
@@ -539,7 +539,7 @@ class AndroidScrapeTest {
         assertEquals(JobPhase.DONE, end.phase)
         assertEquals(ItemStatus.DONE to null, end.items.single().let { it.status to it.reason })
         assertEquals(0, rig.http.calls.size)
-        assertContentEquals(FakePixels.MIX_PNG, rig.others[pgo.fileName to ArtSlot.MIX])
+        assertContentEquals(FakePixels.MIX_WEBP, rig.others[pgo.fileName to ArtSlot.MIX])
         assertEquals(1, rig.refreshed)
         // With Mix off there is nothing to build: still no source.
         val off = Rig(this, auth = ScraperAuth("", ""))
@@ -553,7 +553,7 @@ class AndroidScrapeTest {
         rig.others[pgo.fileName to ArtSlot.MIX] = byteArrayOf(9)
         val option = ArtOption(ArtSlot.GRID, "https://cdn2.steamgriddb.com/grid/10.png", SourceId.SGDB, "5247", "10")
         assertEquals(ArtRefs(), rig.engine.writePick(pgo, ArtSlot.BOX_2D, OK_PNG.body!!, option))
-        assertContentEquals(FakePixels.MIX_PNG, rig.others[pgo.fileName to ArtSlot.MIX])        // built again
+        assertContentEquals(FakePixels.MIX_WEBP, rig.others[pgo.fileName to ArtSlot.MIX])        // built again
         assertEquals(listOf(listOf<Byte>(7), OK_PNG.body.toList()), rig.pixels.decoded.map { it.toList() })   // the screenshot and the new box
         assertEquals(1, rig.refreshed)
 

@@ -17,7 +17,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Settings → Storage → Optimize images: every Square, Portrait and Landscape picture in the home tree re-encoded to the current caps (WebP). */
+/** Settings → Storage → Optimize images: every picture of a kind with its own folder in the home tree re-encoded to the current caps (WebP). */
 class ArtOptimizeTest {
     private val tetris = Scrape.homeGame("Tetris.gb")
     private val zelda = Scrape.homeGame("Zelda.gb")
@@ -45,12 +45,13 @@ class ArtOptimizeTest {
 
     private fun bigPng(b: Int) = WebpFitter.bigPng(b)
 
-    @Test fun the_plan_counts_every_square_portrait_and_landscape_picture_in_the_home_that_is_not_webp_yet() = runTest {
+    @Test fun the_plan_counts_every_picture_in_the_home_that_is_not_webp_yet() = runTest {
         val rig = Rig(this, listOf(tetris, zelda))
         rig.fs.putMedia("square", "Tetris.png", bigPng(1))
         rig.fs.putMedia("portrait", "Tetris.jpg", bigPng(2))
         rig.fs.putMedia("landscape", "Tetris.webp", WebpFitter.WEBP)   // already WebP
-        rig.fs.putMedia("screenshot", "Tetris.png", bigPng(3))           // not a WebP kind
+        rig.fs.putMedia("screenshot", "Tetris.png", bigPng(3))
+        rig.fs.putMedia("box2d", "Tetris.png", bigPng(3))                // the legacy 2D box folder: never written to
         rig.fs.putMedia("square", "Zelda.png", bigPng(4))                // hand-placed: counted too
         rig.log(
             "Roms/GB/.media/square/Tetris.png\tsteamgriddb\t5\t6", "Roms/GB/.media/portrait/Tetris.jpg\tsteamgriddb\t5\t7",
@@ -59,8 +60,8 @@ class ArtOptimizeTest {
         )
         rig.fs.sizes["$media/square/Zelda.png"] = 100
         val plan = rig.controller.optimizePlan()
-        assertEquals(3, plan.files)
-        assertEquals(rig.controller.resetSizes().let { it.of(ArtSlot.SQUARE) + it.of(ArtSlot.PORTRAIT) } + 100, plan.bytes)
+        assertEquals(4, plan.files)
+        assertEquals(rig.controller.resetSizes().let { it.of(ArtSlot.SQUARE) + it.of(ArtSlot.PORTRAIT) + it.of(ArtSlot.SCREENSHOT) } + 100, plan.bytes)
         assertEquals(OptimizePlan(0, 0), Rig(this, listOf(tetris)).controller.optimizePlan())
     }
 
@@ -76,27 +77,28 @@ class ArtOptimizeTest {
         )
         val steps = mutableListOf<Pair<Int, Int>>()
         val r = rig.controller.optimizeArt { done, total -> steps += done to total }
-        assertEquals(OptimizeResult(converted = 3, saved = 3L * (40 - WebpFitter.WEBP.size)), r)
-        assertEquals(listOf(0 to 3, 1 to 3, 2 to 3, 3 to 3), steps)
+        assertEquals(OptimizeResult(converted = 4, saved = 4L * (40 - WebpFitter.WEBP.size)), r)
+        assertEquals(listOf(0 to 4, 1 to 4, 2 to 4, 3 to 4, 4 to 4), steps)
         assertContentEquals(WebpFitter.WEBP, rig.fs.bytesAt("$media/square/Tetris.webp"))
         assertContentEquals(WebpFitter.WEBP, rig.fs.bytesAt("$media/portrait/Tetris.webp"))
         assertNull(rig.fs.bytesAt("$media/square/Tetris.png"))
         assertNull(rig.fs.bytesAt("$media/portrait/Tetris.jpg"))
-        assertContentEquals(bigPng(3), rig.fs.bytesAt("$media/screenshot/Tetris.png"))
+        assertContentEquals(WebpFitter.WEBP, rig.fs.bytesAt("$media/screenshot/Tetris.webp"))   // ScreenScraper's
+        assertNull(rig.fs.bytesAt("$media/screenshot/Tetris.png"))
         assertNull(rig.fs.bytesAt("$media/square/Zelda.png"))
         assertContentEquals(WebpFitter.WEBP, rig.fs.bytesAt("$media/square/Zelda.webp"))   // the user's, still unlogged
         assertEquals(
             mapOf(
                 "Roms/GB/.media/square/Tetris.webp" to ArtOrigin(SourceId.SGDB, "5", "6"),
                 "Roms/GB/.media/portrait/Tetris.webp" to ArtOrigin(SourceId.SGDB, "5", "7"),
-                "Roms/GB/.media/screenshot/Tetris.png" to ArtOrigin(SourceId.SS, "42", "ss"),
+                "Roms/GB/.media/screenshot/Tetris.webp" to ArtOrigin(SourceId.SS, "42", "ss"),
             ),
             rig.logged(),
         )
         val now = rig.host.games.first { it.gamePath == tetris.gamePath }.art
         assertEquals("$media/square/Tetris.webp", now.square)
         assertEquals("$media/portrait/Tetris.webp", now.portrait)
-        assertEquals("$media/screenshot/Tetris.png", now.screenshot)
+        assertEquals("$media/screenshot/Tetris.webp", now.screenshot)
         assertEquals("$media/square/Zelda.webp", rig.host.games.first { it.gamePath == zelda.gamePath }.art.square)
         assertEquals(OptimizePlan(0, 0), rig.controller.optimizePlan())
         assertEquals(OptimizeResult(0, 0), rig.controller.optimizeArt())   // nothing left to do
@@ -256,16 +258,16 @@ class ArtOptimizeTest {
         val rig = Rig(this, listOf(a))
         rig.art.others["com.a" to ArtSlot.SQUARE] = bigPng(1)
         rig.art.others["com.a" to ArtSlot.PORTRAIT] = WebpFitter.WEBP   // already WebP
-        rig.art.others["com.a" to ArtSlot.WHEEL] = bigPng(2)               // not a WebP kind
-        rig.art.files["com.a"] = bigPng(3)
+        rig.art.others["com.a" to ArtSlot.WHEEL] = bigPng(2)
+        rig.art.files["com.a"] = bigPng(3)                                  // the screenshot
         rig.art.others["com.a" to ArtSlot.LANDSCAPE] = bigPng(4)
         rig.art.handPlaced += "com.a" to ArtSlot.LANDSCAPE                 // the user's: converted, still the user's
         rig.art.others["com.gone" to ArtSlot.SQUARE] = bigPng(5)            // no such game in the library
-        assertEquals(OptimizePlan(3, 120), rig.controller.optimizePlan())
-        assertEquals(3, rig.controller.optimizeArt().converted)
+        assertEquals(OptimizePlan(5, 200), rig.controller.optimizePlan())
+        assertEquals(5, rig.controller.optimizeArt().converted)
         assertContentEquals(WebpFitter.WEBP, rig.art.others["com.a" to ArtSlot.SQUARE])
-        assertContentEquals(bigPng(2), rig.art.others["com.a" to ArtSlot.WHEEL])
-        assertContentEquals(bigPng(3), rig.art.files["com.a"])
+        assertContentEquals(WebpFitter.WEBP, rig.art.others["com.a" to ArtSlot.WHEEL])
+        assertContentEquals(WebpFitter.WEBP, rig.art.files["com.a"])
         assertContentEquals(WebpFitter.WEBP, rig.art.others["com.a" to ArtSlot.LANDSCAPE])
         assertContentEquals(WebpFitter.WEBP, rig.art.others["com.gone" to ArtSlot.SQUARE])
         assertTrue(("com.a" to ArtSlot.LANDSCAPE) in rig.art.handPlaced)
@@ -285,6 +287,52 @@ class ArtOptimizeTest {
         rig.fitter.webp = true
         assertEquals(1, rig.controller.optimizeArt().converted)
         assertEquals(key, rig.controller.artOptions(tetris.gamePath, replaceExisting = false).currentKeys[ArtSlot.SQUARE])
+    }
+
+    @Test fun screenScrapers_box_wheel_mix_and_screenshot_are_optimized_and_a_tiny_screenshot_stays_png() = runTest {
+        val rig = Rig(this, listOf(tetris, zelda))
+        val tiny = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 1)   // a small pixel-art PNG: its WebP would be larger
+        for (folder in listOf("boxart", "boxart2d", "wheel", "mix")) rig.fs.putMedia(folder, "Tetris.png", bigPng(1))
+        rig.fs.putMedia("screenshot", "Tetris.png", bigPng(2))
+        rig.fs.putMedia("screenshot", "Zelda.png", tiny)
+        rig.log(
+            "Roms/GB/.media/boxart/Tetris.png\tscreenscraper\t42\tbox-3D", "Roms/GB/.media/mix/Tetris.png\tdevice",
+            "Roms/GB/.media/screenshot/Zelda.png\tscreenscraper\t43\tss",
+        )
+        assertEquals(6, rig.controller.optimizePlan().files)
+        assertEquals(OptimizeResult(converted = 5, saved = 5L * (40 - WebpFitter.WEBP.size)), rig.controller.optimizeArt())
+        for (folder in listOf("boxart", "boxart2d", "wheel", "mix", "screenshot")) {
+            assertEquals(listOf("Tetris.webp"), rig.fs.childNames("$media/$folder")!!.filter { it.startsWith("Tetris") }, folder)
+        }
+        assertContentEquals(tiny, rig.fs.bytesAt("$media/screenshot/Zelda.png"))
+        assertEquals(ArtOrigin(ScrapeEngine.MIX_ORIGIN), rig.logged()["Roms/GB/.media/mix/Tetris.webp"])
+        assertEquals(ArtOrigin(SourceId.SS, "42", "box-3D"), rig.logged()["Roms/GB/.media/boxart/Tetris.webp"])
+        assertTrue("Roms/GB/.media/boxart2d/Tetris.webp" !in rig.logged())   // the user's
+        val art = rig.host.games.first { it.gamePath == tetris.gamePath }.art
+        assertEquals("$media/mix/Tetris.webp", art.mix)
+        assertEquals("$media/screenshot/Tetris.webp", art.screenshot)
+        assertEquals(OptimizePlan(0, 0), rig.controller.optimizePlan())   // the tiny one is remembered
+    }
+
+    @Test fun a_hero_and_a_grid_keep_their_own_caps_and_a_moved_hand_placed_hero_is_left_alone() = runTest {
+        val fitter = object : ImageFitter {
+            val caps = mutableListOf<ArtCap>()
+            override suspend fun fit(image: ByteArray, cap: ArtCap): FittedImage? { caps += cap; return FittedImage(WebpFitter.WEBP, cap.force!!) }
+        }
+        val fs = Scrape.homeTree()
+        val host = FakeHost(listOf(tetris, zelda))
+        val controller = ArtworkController(host, { a, o, w, _, l, op, p ->
+            ssEngine(FakeHttp(), fitter, FakeHasher(), fs, Scrape.home, a, { 0L }, { }, o, w, FakeArtStore(), { }, emptyList(), l, op, p, infoFiles = MemoryPrivateFiles())
+        }, FakeCredentials(), FakeRunner(), this)
+        fs.putMedia("screenshot", "Tetris.jpg", bigPng(1))   // SteamGridDB's hero
+        fs.putMedia("boxart2d", "Tetris.jpg", bigPng(2))     // SteamGridDB's grid
+        fs.putMedia("screenshot", "Zelda.jpg", bigPng(3))    // a hand-placed hero the one-time move kept
+        host.files[ArtworkController.LOG_FILE] = "Roms/GB/.media/screenshot/Tetris.jpg\tsteamgriddb\t5\th\nRoms/GB/.media/boxart2d/Tetris.jpg\tsteamgriddb\t5\tg\n"
+        host.files[MovedHeroes.FILE] = "Roms/GB/.media/screenshot/Zelda.jpg\n"
+        assertEquals(2, controller.optimizeArt().converted)
+        assertEquals(setOf(ArtCaps.of(ArtSlot.HERO), ArtCaps.of(ArtSlot.GRID)), fitter.caps.toSet())
+        assertNotNull(fs.bytesAt("$media/screenshot/Zelda.jpg"))
+        assertEquals(OptimizePlan(0, 0), controller.optimizePlan())
     }
 }
 

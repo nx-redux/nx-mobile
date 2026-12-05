@@ -34,22 +34,28 @@ class FakeHttp(private val routes: MutableMap<String, ArrayDeque<HttpResult>> = 
 }
 
 /**
- * Writes the bytes as downloaded, in the cap's forced encoding, else JPEG for a JPEG download, else PNG (as
- * [ArtFit.encoding] for a source without alpha). [caps]: every cap asked for; [undecodable]: those downloads are null.
+ * Writes the bytes as downloaded, named by their own type (it cannot re-encode): JPEG, WebP, else PNG. [WebpFitter]
+ * stands for the cap's WebP. [caps]: every cap asked for; [undecodable]: those downloads are null.
  */
 class FakeFitter(var undecodable: (ByteArray) -> Boolean = { false }) : ImageFitter {
     val caps = mutableListOf<ArtCap>()
     override suspend fun fit(image: ByteArray, cap: ArtCap): FittedImage? {
         caps += cap
         if (image.isEmpty() || undecodable(image)) return null
-        val type = imageTypeOf(image)
-        return FittedImage(image, ArtFit.encoding(type, hasAlpha = type != ImageType.JPEG, cap))
+        return FittedImage(image, asDownloaded(image))
     }
 }
 
+/** The encoding [image]'s own bytes are in: JPEG, WebP, else PNG. */
+fun asDownloaded(image: ByteArray): ArtEncoding = when (imageTypeOf(image)) {
+    ImageType.JPEG -> ArtEncoding.JPEG
+    ImageType.WEBP -> ArtEncoding.WEBP
+    else -> ArtEncoding.PNG
+}
+
 /**
- * Fits every forced-WebP cap to [WEBP] (12 bytes) and anything else as it came, as [FakeFitter]; [undecodable] ones
- * are null; [webp] false: SteamGridDB's kinds come out as PNG, as before WebP. [wait]: virtual time per fit.
+ * Fits every WebP cap to [WEBP] (12 bytes) and anything else as it came, as [FakeFitter]; [undecodable] ones
+ * are null; [webp] false: every image comes out as it came, as before WebP. [wait]: virtual time per fit.
  */
 class WebpFitter(var undecodable: (ByteArray) -> Boolean = { false }) : ImageFitter {
     var webp = true
@@ -57,9 +63,8 @@ class WebpFitter(var undecodable: (ByteArray) -> Boolean = { false }) : ImageFit
     override suspend fun fit(image: ByteArray, cap: ArtCap): FittedImage? {
         if (wait > 0) delay(wait)
         if (image.isEmpty() || undecodable(image)) return null
-        if (cap.force == ArtEncoding.WEBP) return if (webp) FittedImage(WEBP, ArtEncoding.WEBP) else FittedImage(image, ArtEncoding.PNG)
-        val type = imageTypeOf(image)
-        return FittedImage(image, ArtFit.encoding(type, hasAlpha = type != ImageType.JPEG, cap))
+        if (cap.force?.webp == true) return if (webp) FittedImage(WEBP, cap.force) else FittedImage(image, asDownloaded(image))
+        return FittedImage(image, asDownloaded(image))
     }
     companion object {
         val WEBP = "RIFF\u0000\u0000\u0000\u0000WEBP".encodeToByteArray()
@@ -70,7 +75,7 @@ class WebpFitter(var undecodable: (ByteArray) -> Boolean = { false }) : ImageFit
 
 /**
  * The mix's codec without pixels: a download "decodes" to a 1x1 image whose pixel is its first byte ([decoded]: every
- * input, in order; [undecodable] ones are null); [encodePng] gives PNG's magic and "MIX" plus the pixels, or null when [failEncode].
+ * input, in order; [undecodable] ones are null); [encodeWebp] gives WebP's magic and "MIX", or null when [failEncode].
  */
 class FakePixels(var failEncode: Boolean = false, var undecodable: (ByteArray) -> Boolean = { false }) : PixelCodec {
     val decoded = mutableListOf<ByteArray>()
@@ -79,11 +84,11 @@ class FakePixels(var failEncode: Boolean = false, var undecodable: (ByteArray) -
         decoded += image
         return if (undecodable(image)) null else ArgbImage(1, 1, intArrayOf(image.first().toInt()))
     }
-    override suspend fun encodePng(image: ArgbImage): ByteArray? {
+    override suspend fun encodeWebp(image: ArgbImage, quality: Int): ByteArray? {
         encoded += image
-        return if (failEncode) null else MIX_PNG
+        return if (failEncode) null else MIX_WEBP
     }
-    companion object { val MIX_PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47) + "MIX".encodeToByteArray() }
+    companion object { val MIX_WEBP = "RIFF\u0000\u0000\u0000\u0000WEBPMIX".encodeToByteArray() }
 }
 
 /**

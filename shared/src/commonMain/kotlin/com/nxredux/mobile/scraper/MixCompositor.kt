@@ -13,7 +13,7 @@ class ArgbImage(val width: Int, val height: Int, val pixels: IntArray = IntArray
  * the canvas at the bottom left, the wheel within half its width and 30% of its height at the bottom right, each [PADDING]
  * from the edges over a hard black shadow of its own shape. Every resize is [resizeSharp]. SDL's straight-alpha blend
  * (`SDL_BLENDMODE_BLEND`: colour `src*a + dst*(1-a)`, alpha `a + dst*(1-a)`) and its colour/alpha mod are reproduced
- * with /255 integer maths. Pure: decoding and the PNG encode are the platform's ([PixelCodec]).
+ * with /255 integer maths. Pure: decoding and the WebP encode are the platform's ([PixelCodec]).
  */
 object MixCompositor {
     /** NX Redux's `COMPOSITOR_MIX_W/H`: the List layout's fitted box width, 4:3. */
