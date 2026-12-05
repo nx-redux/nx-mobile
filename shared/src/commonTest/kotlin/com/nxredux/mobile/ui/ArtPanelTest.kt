@@ -73,7 +73,7 @@ class ArtPanelTest {
         var pickedGame: GameChoice? = null
         var deleted: ArtSlot? = null
         var deleteOk = true
-        var kinds = listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX)
+        var kinds = listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.HERO)
         override suspend fun fetchGame(gamePath: String, replaceExisting: Boolean, wide: Boolean, found: suspend (List<ArtOption>) -> Unit): FetchResult {
             calls += "fetch wide=$wide"
             early.forEach { found(it) }
@@ -189,9 +189,10 @@ class ArtPanelTest {
         assertEquals(ArtPanelPhase.READY, p.phase)
         assertEquals(listOf("fetch wide=true", "options searchAgain=false autoSearch=false"), port.calls)   // no second search
         assertEquals(0, p.tab)
-        assertEquals(listOf("s1", "s2", "s3", "h1"), p.tiles.map { it.option.assetId })   // the Screenshot tab: a hero is one
-        // A hero (an Android app's landscape art) is labelled as the landscape art it is.
-        assertEquals(listOf("ScreenScraper · us", "libretro", "libretro", "SteamGridDB · Landscape"), p.tiles.map { it.label })
+        assertEquals(listOf("s1", "s2", "s3"), p.tiles.map { it.option.assetId })   // the Screenshot tab: a hero is not one
+        assertEquals(listOf("ScreenScraper · us", "libretro", "libretro"), p.tiles.map { it.label })
+        assertEquals(listOf("SteamGridDB · Hero"), p.tabOf(ArtSlot.HERO).tiles.map { it.label })   // its own tab
+        assertEquals("Hero", p.tabOf(ArtSlot.HERO).title)
         assertEquals(listOf("SteamGridDB · Grid"), p.tabOf(ArtSlot.BOX_2D).tiles.map { it.label })   // a grid is a 2D box
         assertEquals(ContentRef("file:///cache/s1"), p.tiles[0].image)   // the previews loaded
         assertNull(p.message)
@@ -229,7 +230,7 @@ class ArtPanelTest {
         val c = ArtPanelController(this, port, Settings(), onPicked = { picked += it })
         c.open(game, fetchFirst = false)
         advanceUntilIdle()
-        c.onButton(NxButton.RIGHT); c.onButton(NxButton.RIGHT); c.onButton(NxButton.RIGHT); c.onButton(NxButton.LEFT)
+        c.onButton(NxButton.RIGHT); c.onButton(NxButton.RIGHT); c.onButton(NxButton.RIGHT); c.onButton(NxButton.LEFT); c.onButton(NxButton.RIGHT)
         assertEquals(2, c.panel.value!!.focus)
         c.onButton(NxButton.A)
         advanceUntilIdle()
@@ -270,7 +271,7 @@ class ArtPanelTest {
         val port = FakePort(listOf(opt(ArtSlot.GRID, SourceId.SGDB, "77"), opt(ArtSlot.HERO, SourceId.SGDB, "77")))
         val c = opened(port)
         val p = assertNotNull(c.panel.value)
-        assertEquals(listOf("SteamGridDB · Landscape", "SteamGridDB · Grid"), p.tabs.flatMap { it.tiles }.map { it.label })
+        assertEquals(listOf("SteamGridDB · Grid", "SteamGridDB · Hero"), p.tabs.flatMap { it.tiles }.map { it.label })
         assertEquals(2, p.tabs.flatMap { it.tiles }.map { it.option.key }.toSet().size)
     }
 
@@ -282,7 +283,7 @@ class ArtPanelTest {
         assertEquals(ArtPanelPhase.READY, p.phase)
         assertNull(p.message)   // each tab says "None found"
         assertEquals(0, p.focus)
-        assertEquals(5, p.tabs.size)
+        assertEquals(6, p.tabs.size)
         assertTrue(p.tabs.all { it.tiles.isEmpty() })
     }
 
@@ -295,7 +296,7 @@ class ArtPanelTest {
         ).apply { kinds = listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.SQUARE) }
         val p = assertNotNull(opened(port).panel.value)
         assertEquals(listOf("Screenshot", "3D box", "Square"), p.tabs.map { it.title })
-        assertEquals(listOf(listOf("h1", "s1"), listOf("b3"), listOf("q1")), p.tabs.map { t -> t.tiles.map { it.option.assetId } })   // the wheel's kind is off
+        assertEquals(listOf(listOf("s1"), listOf("b3"), listOf("q1")), p.tabs.map { t -> t.tiles.map { it.option.assetId } })   // the wheel's and the hero's kinds are off
         assertEquals(listOf(4f / 3f, 3f / 4f, 1f), p.tabs.map { it.aspect })
         assertEquals(
             listOf("Screenshot", "3D box", "2D box", "Wheel", "Mix", "Square"),
@@ -312,10 +313,12 @@ class ArtPanelTest {
     }
 
     @Test fun in_use_comes_from_the_game_and_a_cleared_slot_has_none() = runTest {
-        val entry = game.copy(game = game.game.copy(boxartRef = ContentRef("b3"), wheelRef = ContentRef("w"), screenshotRef = ContentRef("s")))
+        val entry = game.copy(game = game.game.copy(
+            boxartRef = ContentRef("b3"), wheelRef = ContentRef("w"), screenshotRef = ContentRef("s"), heroRef = ContentRef("h"),
+        ))
         val port = FakePort(mixed, currentKeys = mapOf(ArtSlot.WHEEL to ArtOptionStore.CLEARED))
         val p = assertNotNull(opened(port, entry).panel.value)
-        assertEquals(listOf(ContentRef("s"), ContentRef("b3"), null, null, null), p.tabs.map { it.inUse })
+        assertEquals(listOf(ContentRef("s"), ContentRef("b3"), null, null, null, ContentRef("h")), p.tabs.map { it.inUse })
     }
 
     @Test fun l1_r1_switch_tabs_and_reset_focus() = runTest {
@@ -327,10 +330,10 @@ class ArtPanelTest {
         c.onButton(NxButton.R1)
         assertEquals(1, c.panel.value!!.tab)
         assertEquals(0, c.panel.value!!.focus)
-        repeat(6) { c.onButton(NxButton.R1) }
-        assertEquals(4, c.panel.value!!.tab)   // the last
+        repeat(7) { c.onButton(NxButton.R1) }
+        assertEquals(5, c.panel.value!!.tab)   // the last
         c.onButton(NxButton.L1)
-        assertEquals(3, c.panel.value!!.tab)
+        assertEquals(4, c.panel.value!!.tab)
         c.selectTab(2)   // a tap on a tab
         assertEquals(2, c.panel.value!!.tab)
         assertEquals(listOf("g1"), c.panel.value!!.tiles.map { it.option.assetId })
@@ -379,7 +382,7 @@ class ArtPanelTest {
         assertEquals(false, pick.loading)
         assertEquals(0, pick.focus)
         assertEquals("quietMatch", port.calls.first())
-        assertEquals(5, p.tabs.size)   // the tabs load behind it
+        assertEquals(6, p.tabs.size)   // the tabs load behind it
     }
 
     @Test fun offline_opens_on_the_tabs_with_a_message() = runTest {
@@ -391,7 +394,7 @@ class ArtPanelTest {
         assertNull(p.gamePick)
         assertEquals("No connection", p.message)
         assertEquals(listOf("quietMatch", "options searchAgain=false autoSearch=false"), port.calls)   // as stored: no fetch, no search
-        assertEquals(4, p.tiles.size)
+        assertEquals(3, p.tiles.size)
     }
 
     @Test fun fetch_art_fetches_without_a_quiet_match() = runTest {
@@ -609,7 +612,8 @@ class ArtPanelTest {
         advanceUntilIdle()
         val q = assertNotNull(c.panel.value)
         assertEquals(ArtPanelPhase.READY, q.phase)
-        assertEquals(listOf("s1", "s2", "s3", "h1"), q.tiles.map { it.option.assetId })
+        assertEquals(listOf("s1", "s2", "s3"), q.tiles.map { it.option.assetId })
+        assertEquals(listOf("h1"), q.tabOf(ArtSlot.HERO).tiles.map { it.option.assetId })
         assertNull(q.message)
         assertTrue(q.tabs.flatMap { it.tiles }.all { it.image != null })
         assertEquals(mixed.map { it.key }.sorted(), port.images.sorted())   // each preview loaded once

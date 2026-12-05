@@ -51,6 +51,9 @@ object Sgdb {
     /** The Steam vertical grids, any style. */
     fun portraits(gameId: Int): String = "$API/grids/game/$gameId?dimensions=600x900&$FILTERS"
 
+    /** The heroes (wide banners: 1920x620, 3840x1240 and 1600x650, the sizes the site takes), any style. */
+    fun heroes(gameId: Int): String = "$API/heroes/game/$gameId?dimensions=1920x620,3840x1240,1600x650&$FILTERS"
+
     /** The game's logos (the wheel): still PNGs only (logos come as PNG or WebP), any style. */
     fun logos(gameId: Int): String = "$API/logos/game/$gameId?types=static&mimes=image/png&nsfw=false&humor=false&epilepsy=false"
 
@@ -117,6 +120,9 @@ object Sgdb {
     /** Portrait: height / width from 1.4 to 1.6 (the Steam vertical grid's 1.5). */
     fun portrait(a: SgdbAsset): Boolean = a.width > 0 && a.height * 10L >= a.width * 14L && a.height * 10L <= a.width * 16L
 
+    /** Hero: width / height from 2.4 to 3.3 (the site's 1600x650 is 2.46, its 1920x620 and 3840x1240 3.1). */
+    fun hero(a: SgdbAsset): Boolean = a.height > 0 && a.width * 10L >= a.height * 24L && a.width * 10L <= a.height * 33L
+
     /** Still, untagged, width equal to height (any style); score descending, then id ascending. Never by size. */
     fun rankSquares(assets: List<SgdbAsset>): List<SgdbAsset> =
         assets.filter { eligible(it) && it.width > 0 && it.width == it.height }.sortedWith(BY_SCORE)
@@ -129,6 +135,10 @@ object Sgdb {
     fun rankPortraits(assets: List<SgdbAsset>): List<SgdbAsset> =
         assets.filter { eligible(it) && portrait(it) }.sortedWith(BY_SCORE)
 
+    /** Still, untagged, hero-shaped (any style); score descending, then id ascending. Never by size. */
+    fun rankHeroes(assets: List<SgdbAsset>): List<SgdbAsset> =
+        assets.filter { eligible(it) && hero(it) }.sortedWith(BY_SCORE)
+
     /** Still, untagged logos of any style and shape; score descending, then id ascending. Never by size. */
     fun rankLogos(assets: List<SgdbAsset>): List<SgdbAsset> = assets.filter { eligible(it) }.sortedWith(BY_SCORE)
 }
@@ -137,7 +147,8 @@ object Sgdb {
  * SteamGridDB as an [ArtSource]: the user's own API key ([key], from Tools → Artwork → Account; none = off), sent only
  * as the `Authorization: Bearer` header (never in a URL, so never logged). Per game its saved id
  * ([LibraryGameRef.match]), else one paced `search/autocomplete`; then a `grids/game` by size for each of
- * [ArtSlot.SQUARE], [ArtSlot.LANDSCAPE] and [ArtSlot.PORTRAIT] wanted (the engine's want rule), and `logos/game` when
+ * [ArtSlot.SQUARE], [ArtSlot.LANDSCAPE] and [ArtSlot.PORTRAIT] wanted (the engine's want rule), `heroes/game` when
+ * [ArtSlot.HERO] is, and `logos/game` when
  * [ArtSlot.WHEEL] is. A
  * saved automatic id the site no longer knows falls back to the name; a picked one never does. 401 / 403 (the key
  * refused) stop the source for the job, as 429 and 5xx do when asked again once after [BUSY_WAIT_MS]; no connection
@@ -156,18 +167,19 @@ class SteamGridDbSource(
         const val UNAVAILABLE = "SteamGridDB is unavailable right now"
         /** A 429 or 5xx is asked again once after this wait; a second one stops the source for the job. */
         const val BUSY_WAIT_MS = 5_000L
-        /** Each grid kind in hit order: its request ([Sgdb.squares] and the others) and the ranking that checks its shape. */
+        /** Each picture kind in hit order: its request ([Sgdb.squares] and the others) and the ranking that checks its shape. */
         private val GRID_KINDS: List<Triple<ArtSlot, (Int) -> String, (List<SgdbAsset>) -> List<SgdbAsset>>> = listOf(
             Triple(ArtSlot.SQUARE, Sgdb::squares, Sgdb::rankSquares),
             Triple(ArtSlot.LANDSCAPE, Sgdb::landscapes, Sgdb::rankLandscapes),
             Triple(ArtSlot.PORTRAIT, Sgdb::portraits, Sgdb::rankPortraits),
+            Triple(ArtSlot.HERO, Sgdb::heroes, Sgdb::rankHeroes),
         )
     }
 
     override val id = SourceId.SGDB
     override val label = "SteamGridDB"
     override val enabled: Boolean get() = !key().isNullOrEmpty()
-    override val slots: Set<ArtSlot> = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL)
+    override val slots: Set<ArtSlot> = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO, ArtSlot.WHEEL)
     /** SteamGridDB has no platform filter: any ROM game outside the excluded tags. */
     override fun knows(ref: LibraryGameRef): Boolean = !ref.android && ref.tag.trim().uppercase() !in ScraperSystems.EXCLUDED_TAGS
 

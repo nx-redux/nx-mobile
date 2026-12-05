@@ -32,13 +32,14 @@ class ArtOptionStoreTest {
         assertEquals(listOf(a, c), s.get("g")!!.options)
     }
 
-    @Test fun an_older_file_marked_wide_reads_as_every_list_complete() = runTest {
+    @Test fun an_older_file_marked_wide_reads_as_every_list_complete_but_the_heroes() = runTest {
         val h = host().apply {
             files["art_options2.json"] = """{"g":{"options":[{"slot":"SCREENSHOT","url":"http://x/a","source":"screenscraper"}],"wide":true},"h":{"options":[],"wide":false}}"""
         }
         val s = ArtOptionStore(h)
         val g = s.get("g")!!
-        for (src in listOf(SourceId.SS, SourceId.LIBRETRO, SourceId.SGDB)) assertEquals(ArtSlot.entries.toSet(), g.complete[src])
+        // SteamGridDB was never asked for heroes then: Change art asks for them.
+        for (src in listOf(SourceId.SS, SourceId.LIBRETRO, SourceId.SGDB)) assertEquals(ArtSlot.entries.toSet() - ArtSlot.HERO, g.complete[src])
         assertEquals(1, g.options.size)
         assertTrue(s.get("h")!!.complete.isEmpty())
         s.record("h", emptyList(), NONE)   // saved in the new shape, read again the same
@@ -122,6 +123,9 @@ class ArtOptionStoreTest {
         assertEquals(setOf(ArtSlot.SCREENSHOT), s.pickedSlots("g"))
         assertEquals(setOf(ArtSlot.SCREENSHOT), ArtOptionStore(h).pickedSlots("g"))
         assertEquals(emptySet<ArtSlot>(), s.pickedSlots("other"))
+        s.setPick("g", ArtSlot.HERO, "k3")   // the hero is its own file slot, not the screenshot's
+        assertEquals(setOf(ArtSlot.SCREENSHOT, ArtSlot.HERO), s.pickedSlots("g"))
+        assertTrue(s.picked("g", ArtSlot.HERO))
     }
 
     @Test fun forget_scope_and_all() = runTest {

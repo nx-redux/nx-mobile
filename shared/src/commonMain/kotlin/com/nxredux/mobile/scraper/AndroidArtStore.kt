@@ -7,7 +7,7 @@ const val ANDROID_CONSOLE_TAG = "ANDROID"
 
 /**
  * The Android games console's pictures and info files, per app ([com.nxredux.mobile.launcher.InstalledApp.id]): a
- * screenshot, a 2D box, a wheel and SteamGridDB's square, landscape and portrait art ([SLOTS]), and the app-built mix
+ * screenshot, a 2D box, a wheel and SteamGridDB's square, landscape, portrait and hero art ([SLOTS]), and the app-built mix
  * while Mix is on ([STORED]). Tools -> Artwork fetches the screenshot from ScreenScraper and the SteamGridDB kinds from
  * SteamGridDB; every slot of [SLOTS] can be picked in Change art; the mix is only ever built from the others.
  */
@@ -15,7 +15,7 @@ interface AndroidArtStore {
     companion object {
         /** The slots an Android game's pictures are fetched, offered and picked in (no 3D box, no mix). */
         val SLOTS: Set<ArtSlot> = setOf(
-            ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT,
+            ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO,
         )
 
         /** The slots the store holds a picture in: [SLOTS] and the app-built mix (never offered or picked). */

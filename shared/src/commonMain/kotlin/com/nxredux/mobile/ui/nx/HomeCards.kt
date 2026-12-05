@@ -39,6 +39,7 @@ import com.nxredux.mobile.ui.Listed
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.abstractArtFor
 import com.nxredux.mobile.ui.gameShotBackground
+import com.nxredux.mobile.ui.listShotBackground
 import com.nxredux.mobile.ui.continueFrame
 import com.nxredux.mobile.ui.continuePictures
 
@@ -59,6 +60,23 @@ internal fun homePictures(row: MainRow, portrait: Boolean): HomePictures = when 
 /** [e]'s pictures with its save frame [shot] first. */
 internal fun gamePictures(e: Listed, shot: String?, portrait: Boolean): HomePictures =
     HomePictures(listOfNotNull(shot, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), shot)
+
+/**
+ * List Home's picture for [row], behind its names: in landscape the game's hero first, then [homePictures]' save frame
+ * (Continue's resume frame, a game's hidden save frame) and the List layout's screenshot ([listShotBackground]: never
+ * landscape art, whose logo would sit under the names), last its abstract picture. Rows with no game: none.
+ */
+internal fun listHomePictures(row: MainRow, portrait: Boolean): HomePictures {
+    val (e, frame) = when (row) {
+        is MainRow.Continue -> row.entry to continueFrame(row)
+        is MainRow.Pin -> row.entry to row.shot
+        is MainRow.Shelf -> row.entry to row.shot
+        else -> return HomePictures(emptyList(), null)
+    }
+    val hero = e.game.heroRef?.value?.takeUnless { portrait }
+    val shot = listShotBackground(Listed(e.system, e.game.copy(heroRef = null), e.label), portrait)
+    return HomePictures(listOfNotNull(hero, frame, shot, abstractArtFor(e)).distinct(), frame)
+}
 
 /**
  * A game tile's pictures ([HomeGameTile]: Home Grid's and Home Carousel's pins and shelves): [gameTilePictures], as the

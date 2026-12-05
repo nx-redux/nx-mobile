@@ -106,16 +106,16 @@ class MixRulesTest {
         assertTrue(ArtHave.of(ArtRefs(boxart = "b.png", screenshot = "s.png", mix = "m.png"), needMix = true).complete)
     }
 
-    @Test fun mixSkipsHeroShot() = runTest {
+    @Test fun mixSkipsTheHero() = runTest {
         val sg = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.GRID, ArtSlot.HERO)).apply { offer("Tetris.gb", ArtSlot.HERO, "https://g/h") }
         val rig = Rig(sg)
         rig.put("boxart", "Tetris.png", byteArrayOf(11))
         rig.http.on("https://g/", Scrape.png(5))
-        val item = rig.run(listOf(tetris.copy(have = ArtHave(box = true)))).items.single()
-        assertEquals(ItemStatus.DONE, item.status)
-        assertEquals(listOf(listOf<Byte>(11)), rig.pixels.decoded.map { it.toList() })   // the box alone: the hero is no screenshot input
+        rig.run(listOf(tetris.copy(have = ArtHave(box = true))))
+        assertNotNull(rig.fs.bytesAt("$media/hero/Tetris.png"))
+        assertEquals(listOf(listOf<Byte>(11)), rig.pixels.decoded.map { it.toList() })   // the box alone: a hero is no mix input
         assertContentEquals(FakePixels.MIX_WEBP, rig.fs.bytesAt("$media/mix/Tetris.webp"))
-        assertTrue(rig.arts.single().second.heroShot)
+        assertFalse(rig.arts.single().second.heroShot)
     }
 
     @Test fun theWheelAloneMakesNoMix() = runTest {

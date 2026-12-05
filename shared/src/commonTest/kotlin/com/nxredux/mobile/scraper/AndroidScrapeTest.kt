@@ -241,25 +241,33 @@ class AndroidScrapeTest {
         rig.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
         rig.http.on("grids/game/", Scrape.json(SgdbFixtures.grids))
         rig.http.on("logos/game/", Scrape.json(SgdbFixtures.logos))
+        rig.http.on("heroes/game/", Scrape.json(SgdbFixtures.heroes))
         rig.http.on("https://cdn2.", OK_PNG)
         rig.run(listOf(tetris), wide = true)
         assertTrue(rig.http.calls.any { it.contains("search/autocomplete/Tetris") })
         val (_, options, complete) = rig.options.single()
-        assertEquals(mapOf(SourceId.SS to ScraperMedia.SLOTS.toSet(), SourceId.SGDB to setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL)), complete)
-        // Each SteamGridDB kind in its own tab, as a ROM game's; logos too. No hero: landscape art has its own slot.
         assertEquals(
-            setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL),
+            mapOf(SourceId.SS to ScraperMedia.SLOTS.toSet(), SourceId.SGDB to setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO, ArtSlot.WHEEL)),
+            complete,
+        )
+        // Each SteamGridDB kind in its own tab, as a ROM game's; logos and heroes too.
+        assertEquals(
+            setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO, ArtSlot.WHEEL),
             options.filter { it.source == SourceId.SGDB }.map { it.slot }.toSet(),
+        )
+        assertEquals(
+            listOf("https://cdn2.steamgriddb.com/hero/60.png", "https://cdn2.steamgriddb.com/hero/61.png"),
+            options.filter { it.slot == ArtSlot.HERO }.map { it.url },
         )
         assertEquals(
             listOf("https://cdn2.steamgriddb.com/grid/11.png", "https://cdn2.steamgriddb.com/grid/13.png"),
             options.filter { it.slot == ArtSlot.LANDSCAPE }.map { it.url },
         )
-        assertTrue(rig.http.calls.none { "heroes/" in it })
         assertTrue(options.any { it.source == SourceId.SS && it.slot == ArtSlot.SCREENSHOT })
         assertContentEquals(byteArrayOf(7), rig.files[tetris.fileName])                    // the screenshot is kept
         assertFalse(rig.store.heroShot(tetris.fileName))
         assertNotNull(rig.store.art(tetris.fileName, ArtSlot.LANDSCAPE))                  // the missing kinds written, as a ROM's
+        assertNotNull(rig.store.art(tetris.fileName, ArtSlot.HERO))
         assertTrue(rig.http.calls.none { it.startsWith("https://m/") })
     }
 
@@ -281,12 +289,13 @@ class AndroidScrapeTest {
         assertEquals(1, rig.http.count("https://m/pgo-ss.png"))
     }
 
-    private fun sgFake() = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL))
+    private fun sgFake() = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO, ArtSlot.WHEEL))
 
     @Test fun androidFetchAsksSgdbForTheMissingKindsIntoTheirOwnSlots() = runTest {
         val sg = sgFake().apply {
             offer(pgo.fileName, ArtSlot.SQUARE, "https://g/sq.png"); offer(pgo.fileName, ArtSlot.LANDSCAPE, "https://g/la.png")
             offer(pgo.fileName, ArtSlot.PORTRAIT, "https://g/po.png"); offer(pgo.fileName, ArtSlot.WHEEL, "https://g/wh.png")
+            offer(pgo.fileName, ArtSlot.HERO, "https://g/he.png")
         }
         val rig = Rig(this, more = listOf(sg))
         rig.http.on("jeuInfos", found("ss" to "https://m/pgo-ss.png"))
@@ -330,7 +339,7 @@ class AndroidScrapeTest {
         assertEquals(listOf(app.fileName to ScrapeEngine.RIDE_ALONG.toSet()), sg.asked)
         assertNotNull(rig.store!!.art(app.fileName, ArtSlot.SQUARE))
         assertContentEquals(byteArrayOf(7), rig.files[app.fileName])
-        assertEquals(setOf(ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT), rig.engine.info!!.sgdbNone(app))
+        assertEquals(setOf(ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO), rig.engine.info!!.sgdbNone(app))
         assertNotNull((rig.store as FakeArtStore).infos["com.nianticlabs.pokemongo"])
         assertTrue(rig.infoFiles!!.files.keys.none { it.endsWith(".json") })
         // Its square shown now: the kinds SteamGridDB has none of are not asked for again.
@@ -363,7 +372,7 @@ class AndroidScrapeTest {
 
     @Test fun androidSgdbKindsFollowTheirSwitchesAndPicks() = runTest {
         val sg = sgFake()
-        val rig = Rig(this, more = listOf(sg), kinds = ArtExtras(square = false, portrait = false))
+        val rig = Rig(this, more = listOf(sg), kinds = ArtExtras(square = false, portrait = false, hero = false))
         assertEquals(setOf(ArtSlot.LANDSCAPE), rig.engine.sgdbWants(pgo))
         assertEquals(emptySet(), rig.engine.sgdbWants(pgo, picks = setOf(ArtSlot.LANDSCAPE)))
         assertEquals(emptySet(), rig.engine.sgdbWants(pgo.copy(art = ArtRefs(landscape = "l"))))
@@ -399,7 +408,7 @@ class AndroidScrapeTest {
         assertTrue(rig.api.isEmpty())
         assertNotNull(rig.store!!.art(pgo.fileName, ArtSlot.PORTRAIT))
         // Every kind switched off: SteamGridDB has nothing to fetch for the app.
-        rig.kinds = ArtExtras(square = false, landscape = false, portrait = false)
+        rig.kinds = ArtExtras(square = false, landscape = false, portrait = false, hero = false)
         assertTrue(rig.engine.sourcesFor(pgo).isEmpty())
     }
 
@@ -439,11 +448,15 @@ class AndroidScrapeTest {
         assertTrue(rig.written.isEmpty())                                                  // never the home tree's log
     }
 
-    @Test fun androidPickHeroMarksTheScreenshot() = runTest {
+    @Test fun androidPickHeroGoesToItsOwnSlot() = runTest {
         val rig = Rig(this)
         val hero = ArtOption(ArtSlot.HERO, "https://cdn2.steamgriddb.com/hero/30.png", SourceId.SGDB, "5247", "30")
-        assertEquals(ArtRefs(), rig.engine.writePick(pgo, ArtSlot.SCREENSHOT, OK_PNG.body!!, hero))
-        assertTrue(rig.store!!.heroShot(pgo.fileName))
+        assertNull(rig.engine.writePick(pgo, ArtSlot.SCREENSHOT, OK_PNG.body!!, hero))   // never the screenshot
+        assertEquals(ArtRefs(), rig.engine.writePick(pgo, ArtSlot.HERO, OK_PNG.body, hero))
+        assertNotNull(rig.store!!.art(pgo.fileName, ArtSlot.HERO))
+        assertNull(rig.store.art(pgo.fileName, ArtSlot.SCREENSHOT))
+        assertFalse(rig.store.heroShot(pgo.fileName))
+        assertEquals(listOf(ArtCaps.of(ArtSlot.HERO)), rig.fitter.caps)
         val shot = ArtOption(ArtSlot.SCREENSHOT, "https://m/pgo-ss.png", SourceId.SS, "42")
         assertNotNull(rig.engine.writePick(pgo, ArtSlot.SCREENSHOT, OK_PNG.body, shot))
         assertFalse(rig.store.heroShot(pgo.fileName))

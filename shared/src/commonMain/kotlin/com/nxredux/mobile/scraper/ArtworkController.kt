@@ -66,12 +66,13 @@ class ArtworkController(
         val OPTIMIZE_KINDS: List<ArtSlot> = ArtSlot.entries.filter { it.fileSlot == it && ArtCaps.of(it).force?.webp == true }
         private val PICK_SLOTS = listOf(
             ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT,
+            ArtSlot.HERO,
         )
     }
 
     private fun auth() = ScraperAuth(credentials.devId, credentials.devPassword, user = credentials.user, password = credentials.password)
     private val log = ArtLogStore(host, LOG_FILE)
-    /** The hand-placed heroes the one-time move put in `screenshot/` (unlogged, still heroes). */
+    /** The hand-placed heroes an earlier one-time move put in `screenshot/` (unlogged, still heroes). */
     private val movedHeroes = MovedHeroes(host)
     /** The images Optimize images left as they are and need not look at again while unchanged. */
     private val kept = OptimizeKept(host)
@@ -557,7 +558,7 @@ class ArtworkController(
             saved = store.get(gamePath)
         }
         val ref = host.libraryGames().firstOrNull { it.gamePath == gamePath }
-        ArtOptionsResult(offered(saved?.options.orEmpty()), ref?.let { currentKeys(it, saved) }.orEmpty(), note)
+        ArtOptionsResult(saved?.options.orEmpty(), ref?.let { currentKeys(it, saved) }.orEmpty(), note)
     }
 
     /** Some source's list of some kind it offers [gamePath]'s game is not in [listed] (not whole yet). */
@@ -565,9 +566,6 @@ class ArtworkController(
         val ref = host.libraryGames().firstOrNull { it.gamePath == gamePath } ?: return true
         return engine.optionLists(ref).any { (src, kinds) -> !listed[src].orEmpty().containsAll(kinds) }
     }
-
-    /** [options] as Change art offers them: no SteamGridDB hero (an Android app's either), as landscape art is that kind. */
-    private fun offered(options: List<ArtOption>): List<ArtOption> = options.filter { it.slot != ArtSlot.HERO }
 
     /**
      * Per file slot, the option [ref]'s file there is: the pick when it is still listed, else the one (of that slot)
@@ -651,7 +649,7 @@ class ArtworkController(
     }
 
     /**
-     * Writes [option] into its file slot ([ArtSlot.fileSlot]: a grid into the 2D box, a hero into the screenshot) and
+     * Writes [option] into its file slot ([ArtSlot.fileSlot]: a grid into the 2D box) and
      * marks it picked there, so no fetch replaces it. Picking the slot's current one only marks it picked (no write).
      * The full image is downloaded ([fullImage]); the pick is marked before the write (a running job reads it) and a
      * failed write puts the previous pick back. False when the image could not be had or written.
@@ -707,6 +705,7 @@ class ArtworkController(
             ArtSlot.SCREENSHOT, ArtSlot.BOX_3D.takeIf { !android }, ArtSlot.BOX_2D.takeIf { android || ex.box2d },
             ArtSlot.WHEEL.takeIf { ex.wheel }, ArtSlot.MIX.takeIf { ex.mix }, ArtSlot.SQUARE.takeIf { sgdbOn && ex.square },
             ArtSlot.LANDSCAPE.takeIf { sgdbOn && ex.landscape }, ArtSlot.PORTRAIT.takeIf { sgdbOn && ex.portrait },
+            ArtSlot.HERO.takeIf { sgdbOn && ex.hero },
         )
     }
 
@@ -779,15 +778,13 @@ class ArtworkController(
         pickLock.withLock {
             val now = game(gamePath) ?: return@withLock
             val saved = store.get(gamePath)
-            val options = offered(found.ifEmpty { saved?.options.orEmpty() })
+            val options = found.ifEmpty { saved?.options.orEmpty() }
             val current = currentKeys(now, saved)
-            // As in a fetch, a hero never replaces a real screenshot.
-            val realShot = now.art.screenshot != null && !now.art.heroShot
             // An extra folder's own file stays in use over the mirror's, so writing there would change nothing shown.
             val kept = store.pickedSlots(gamePath) + extraOwn(now, kinds)
             for (kind in kinds) {
                 if (kind in kept) continue
-                for (o in options.filter { it.slot.fileSlot == kind && !(realShot && it.slot == ArtSlot.HERO) }) {
+                for (o in options.filter { it.slot.fileSlot == kind }) {
                     if (o.key == current[kind]) break
                     val bytes = fullImage(gamePath, o) ?: continue
                     if (withContext(NonCancellable) { writeOption(game(gamePath) ?: now, bytes, o) }) break
@@ -830,10 +827,10 @@ class ArtworkController(
     suspend fun picks(): Map<String, Set<ArtSlot>> = withContext(work) { store.picks() }
 
     /**
-     * The scan's one-time `grid/` and `hero/` move ([LegacyArtMove]) over [source], keeping this controller's
-     * written-art log in step.
+     * The scan's one-time `grid/` move ([LegacyArtMove]) over [source], keeping this controller's written-art log in
+     * step.
      */
-    fun legacyArtMove(source: RomsSource): LegacyArtMove = LegacyArtMove(source, log, host, movedHeroes)
+    fun legacyArtMove(source: RomsSource): LegacyArtMove = LegacyArtMove(source, log, host)
 
     /**
      * The logged screenshots that are SteamGridDB heroes, and the hand-placed heroes the one-time move kept

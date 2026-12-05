@@ -407,10 +407,14 @@ class ArtOptimizeTest {
         fs.putMedia("screenshot", "Tetris.jpg", bigPng(1))   // SteamGridDB's hero
         fs.putMedia("boxart2d", "Tetris.jpg", bigPng(2))     // SteamGridDB's grid
         fs.putMedia("screenshot", "Zelda.jpg", bigPng(3))    // a hand-placed hero the one-time move kept
+        fs.putMedia("hero", "Zelda.png", bigPng(4))          // the hero kind's own file, the user's
         host.files[ArtworkController.LOG_FILE] = "Roms/GB/.media/screenshot/Tetris.jpg\tsteamgriddb\t5\th\nRoms/GB/.media/boxart2d/Tetris.jpg\tsteamgriddb\t5\tg\n"
         host.files[MovedHeroes.FILE] = "Roms/GB/.media/screenshot/Zelda.jpg\n"
-        assertEquals(2, controller.optimizeArt().converted)
-        assertEquals(setOf(ArtCaps.of(ArtSlot.HERO), ArtCaps.of(ArtSlot.GRID)), fitter.caps.toSet())
+        assertEquals(3, controller.optimizeArt().converted)
+        assertEquals(listOf(ArtCaps.of(ArtSlot.GRID), ArtCaps.of(ArtSlot.HERO), ArtCaps.of(ArtSlot.HERO)), fitter.caps.sortedBy { it.maxW })
+        assertEquals(ArtCap(1920, 620, ArtEncoding.WEBP, 80), ArtCaps.of(ArtSlot.HERO))
+        assertNotNull(fs.bytesAt("$media/hero/Zelda.webp"))
+        assertNull(fs.bytesAt("$media/hero/Zelda.png"))
         assertNotNull(fs.bytesAt("$media/screenshot/Zelda.jpg"))
         assertEquals(OptimizePlan(0, 0), controller.optimizePlan())
     }

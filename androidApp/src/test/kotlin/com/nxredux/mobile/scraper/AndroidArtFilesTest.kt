@@ -113,6 +113,21 @@ class AndroidArtFilesTest {
         assertEquals(3, store.deleteAll())                                           // screenshot, square, portrait
     }
 
+    @Test fun heroArtIsAFileOfItsOwnBesideTheHeroMark() = runBlocking {
+        store.write("com.a/.Main", ArtSlot.SCREENSHOT, byteArrayOf(1), hero = true)   // a hero on file as the screenshot
+        assertNotNull(store.write("com.a/.Main", ArtSlot.HERO, byteArrayOf(6)))
+        assertArrayEquals(byteArrayOf(6), File(dir, "com.a.hero.png").readBytes())
+        assertArrayEquals(byteArrayOf(6), store.read("com.a/.Main", ArtSlot.HERO))
+        assertTrue(File(dir, "com.a.hero").isFile && store.heroShot("com.a/.Main"))   // the mark is another file
+        assertEquals(listOf(ArtSlot.HERO, ArtSlot.SCREENSHOT), store.stored().filter { it.pkg == "com.a" }.map { it.slot }.sortedBy { it!!.name })
+        store.tidy()
+        assertTrue(File(dir, "com.a.hero").isFile && File(dir, "com.a.hero.png").isFile)
+        assertTrue(store.delete("com.a/.Main", ArtSlot.HERO))
+        assertNull(store.art("com.a/.Main", ArtSlot.HERO))
+        assertTrue(store.heroShot("com.a/.Main"))
+        assertNotNull(store.art("com.a/.Main", ArtSlot.SCREENSHOT))
+    }
+
     @Test fun mixIsStoredBesideTheOthers() = runBlocking {
         assertNull(store.read("com.a/.Main", ArtSlot.MIX))                                      // none yet
         store.write("com.a/.Main", ArtSlot.SCREENSHOT, byteArrayOf(1))

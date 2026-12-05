@@ -90,7 +90,7 @@ class ArtExtrasTest {
 
     @Test fun box2dOnWithoutA3dBoxIsTheBoxAndNoGridIsAsked() = runTest {
         val a = ss().apply { offer("Tetris.gb", ArtSlot.BOX_2D, "https://a/2d"); offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://a/ss") }
-        val grids = FakeSource("sgdb", slots = setOf(ArtSlot.GRID, ArtSlot.HERO)).apply { offer("Tetris.gb", ArtSlot.GRID, "https://g/1") }
+        val grids = FakeSource("sgdb", slots = setOf(ArtSlot.GRID)).apply { offer("Tetris.gb", ArtSlot.GRID, "https://g/1") }
         val rig = Rig(a, grids, extras = ArtExtras(box2d = true))
         rig.http.on("https://", Scrape.png(1))
         assertEquals(ItemStatus.DONE, rig.run(listOf(tetris)).items.single().status)

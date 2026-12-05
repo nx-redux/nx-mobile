@@ -404,7 +404,7 @@ class AppState(
         picks = { artworkController?.picks().orEmpty() },               // a picked extra game slot keeps its mirror file
         heroShots = { artworkController?.heroShots().orEmpty() },       // a SteamGridDB hero screenshot keeps hero drawing
         badgeChoices = { deps.userData.readBadges() },                   // a game's own badge choice wins over its tags
-        legacyMove = { legacyArtMove },                                  // old grid/ and hero/ files move once
+        legacyMove = { legacyArtMove },                                  // old grid/ files move once
         playlists = playlistMigrator.writes,                             // a disc set's game moves to the playlist written for it
     )
 
@@ -3659,7 +3659,7 @@ class AppState(
         val art = ArtRefs(
             g.boxartRef?.value, g.box2dRef?.value, g.screenshotRef?.value,
             wheel = g.wheelRef?.value, mix = g.mixRef?.value, heroShot = g.heroShot, square = g.squareRef?.value,
-            landscape = g.landscapeRef?.value, portrait = g.portraitRef?.value,
+            landscape = g.landscapeRef?.value, portrait = g.portraitRef?.value, hero = g.heroRef?.value,
         )
         return LibraryGameRef(
             gamePath = g.path, tag = tag, name = g.shownName, fileName = g.fileName, rom = g.ref, sourceId = g.sourceId,
@@ -3699,6 +3699,7 @@ class AppState(
         val art = ArtRefs(
             box2d = g.box2dRef?.value, screenshot = g.screenshotRef?.value, wheel = g.wheelRef?.value, mix = g.mixRef?.value,
             heroShot = g.heroShot, square = g.squareRef?.value, landscape = g.landscapeRef?.value, portrait = g.portraitRef?.value,
+            hero = g.heroRef?.value,
         )
         LibraryGameRef(
             gamePath = g.path, tag = ANDROID_TAG, name = g.shownName, fileName = g.fileName, rom = g.ref, sourceId = g.sourceId,

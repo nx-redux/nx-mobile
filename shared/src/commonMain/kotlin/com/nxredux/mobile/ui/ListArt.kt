@@ -4,7 +4,7 @@ import com.nxredux.mobile.settings.GameListArt
 
 /** What a List-style game list draws behind or beside its names (Layouts → List art). */
 sealed interface ListArtShown {
-    /** The full-screen picture ([gameBackground]); null: the NX mark, as an empty list shows. */
+    /** The full-screen picture ([listBackground]); null: the NX mark, as an empty list shows. */
     data class Full(val url: String?) : ListArtShown
     /** [url] whole, in a box on the right over plain black; [fallback] (the full-screen picture) if it fails to load. */
     data class Boxed(val url: String, val fallback: String?) : ListArtShown
@@ -22,7 +22,7 @@ sealed interface ListArtShown {
 internal fun listArtShown(e: Listed?, art: GameListArt, portrait: Boolean, shot: String? = null): ListArtShown {
     if (art == GameListArt.NONE) return ListArtShown.None
     if (e == null) return ListArtShown.Full(null)
-    val full = shot ?: gameBackground(e, portrait)
+    val full = shot ?: listBackground(e, portrait)
     val g = e.game
     val chain = listOf(g.boxartRef, g.box2dRef, g.wheelRef)
     val boxed = when (art) {

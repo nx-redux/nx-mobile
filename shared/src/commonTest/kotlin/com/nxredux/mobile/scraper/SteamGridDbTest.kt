@@ -39,6 +39,11 @@ object SgdbFixtures {
       ${asset(15, 1024, 1024, 7)},
       ${asset(9, 1200, 1800, 3, mime = "image/jpeg", url = "https://cdn2.steamgriddb.com/grid/9.jpg")}]}"""
 
+    /** `heroes/game`: the same asset shape, wide banners. */
+    val heroes = """{"success":true,"page":0,"total":2,"limit":50,"data":[
+      ${asset(60, 1920, 620, 4, url = "https://cdn2.steamgriddb.com/hero/60.png")},
+      ${asset(61, 1600, 650, 2, url = "https://cdn2.steamgriddb.com/hero/61.png")}]}"""
+
     /** `logos/game`: the same asset shape (styles official, white, black, custom). */
     val logos = """{"success":true,"page":0,"total":4,"limit":50,"data":[
       ${asset(50, 800, 310, 1, style = "official", url = "https://cdn2.steamgriddb.com/logo/50.png")},
@@ -226,12 +231,24 @@ class SteamGridDbTest {
         assertEquals(1, r2.http.count("grids/game/"))
     }
 
-    @Test fun no_heroes_are_asked_any_more() = runTest {
+    @Test fun heroes_are_asked_from_the_heroes_endpoint_and_ranked_by_their_shape() = runTest {
+        val filters = "&types=static&mimes=image/png,image/jpeg&nsfw=false&humor=false&epilepsy=false"
+        assertEquals("https://www.steamgriddb.com/api/v2/heroes/game/5247?dimensions=1920x620,3840x1240,1600x650$filters", Sgdb.heroes(5247))
         val r = Rig()
-        r.answerAll()
-        r.http.on("logos/game/", Scrape.json(SgdbFixtures.logos))
-        assertTrue(r.src.find(tetris, ArtSlot.entries.toSet()).none { it.slot == ArtSlot.HERO })
-        assertTrue(r.http.calls.none { "heroes/" in it }, r.http.calls.toString())
+        r.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
+        r.http.on("heroes/game/", Scrape.json(
+            """{"success":true,"data":[
+              {"id":30,"score":2,"width":1920,"height":620,"mime":"image/png","url":"https://cdn2.steamgriddb.com/hero/30.png"},
+              {"id":31,"score":5,"width":1600,"height":650,"mime":"image/jpeg","url":"https://cdn2.steamgriddb.com/hero/31.jpg"},
+              {"id":32,"score":9,"width":920,"height":430,"mime":"image/png","url":"https://cdn2.steamgriddb.com/hero/32.png"},
+              {"id":33,"score":9,"width":3840,"height":1240,"mime":"image/webp","url":"https://cdn2.steamgriddb.com/hero/33.webp"}]}""".trimIndent(),
+        ))
+        val a = r.src.findAnswered(tetris, setOf(ArtSlot.HERO))
+        // A landscape-shaped one and a WebP are left out; the rest by score.
+        assertEquals(listOf(31, 30), a.hits.map { it.origin.assetId!!.toInt() })
+        assertTrue(a.hits.all { it.slot == ArtSlot.HERO })
+        assertEquals(setOf(ArtSlot.HERO), a.answered)
+        assertEquals(listOf(Sgdb.heroes(5247)), r.http.calls.filter { "/game/" in it })   // one request, nothing else asked
     }
 
     @Test fun badKeyStops() = runTest {
@@ -328,7 +345,7 @@ class SteamGridDbTest {
         val r = Rig()
         r.answerAll()
         r.http.on("logos/game/", Scrape.json(SgdbFixtures.logos))
-        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL), r.src.slots)
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO, ArtSlot.WHEEL), r.src.slots)
         r.src.find(tetris, ArtSlot.entries.toSet())
         assertTrue(r.http.calls.isNotEmpty())
         assertTrue(r.http.calls.none { "styles=alternate" in it }, r.http.calls.toString())
@@ -415,46 +432,59 @@ class SteamGridDbTest {
         for (f in listOf("Tetris.gb", "Zelda.gb")) { offer(f, ArtSlot.GRID, "https://sg/grid-$f"); offer(f, ArtSlot.HERO, "https://sg/hero-$f") }
     }
 
-    @Test fun gridWritesBoxart2d() = runTest {
+    @Test fun gridWritesBoxart2dAndTheHeroItsOwnFolder() = runTest {
         val sg = sgdb()
         val rig = EngineRig(FakeSource("ss"), sg)
         val end = rig.run(Scrape.homeGame("Tetris.gb"))
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), sg.asked)
         val media = "Roms/GB/.media"
-        assertEquals(listOf("$media/boxart2d/Tetris.png", "$media/screenshot/Tetris.png"), rig.written)
-        assertNotNull(rig.fs.bytesAt("Home/$media/boxart2d/Tetris.png"))
-        assertNotNull(rig.fs.bytesAt("Home/$media/screenshot/Tetris.png"))
-        assertTrue(rig.fs.listChildren(ContentRef("Home/$media")).none { it.name == "grid" || it.name == "hero" })
+        assertEquals(listOf("$media/boxart2d/Tetris.png", "$media/hero/Tetris.png"), rig.written)
+        assertNotNull(rig.fs.bytesAt("Home/$media/hero/Tetris.png"))
+        assertNull(rig.fs.bytesAt("Home/$media/screenshot/Tetris.png"))   // a hero is never a screenshot
+        assertTrue(rig.fs.listChildren(ContentRef("Home/$media")).none { it.name == "grid" })
         assertEquals(listOf(SourceId.SGDB, SourceId.SGDB), rig.written.map { rig.log.origins.getValue(it).source })
         val art = rig.arts.single()
         assertEquals("Home/$media/boxart2d/Tetris.png", art.box2d)
-        assertEquals("Home/$media/screenshot/Tetris.png", art.screenshot)
-        assertTrue(art.heroShot)
-        assertTrue(ArtHave.of(art).complete)
+        assertEquals("Home/$media/hero/Tetris.png", art.hero)
+        assertNull(art.screenshot)
+        assertFalse(art.heroShot)
         val item = end.items.single()
-        assertEquals(ItemStatus.DONE, item.status)
-        assertTrue(item.reason!!.contains(ScrapeEngine.NO_SCREENSHOT), item.reason)   // the hero stand-in's note
+        assertEquals(ItemStatus.PARTIAL to ScrapeEngine.NO_SCREENSHOT, item.status to item.reason)
     }
 
-    @Test fun heroOnlyWhenNoScreenshot() = runTest {
-        // An earlier source finds the screenshot: SteamGridDB's hero is never written over it.
+    @Test fun theHeroRidesAlongBesideAnEarlierSourcesScreenshot() = runTest {
         val ss = FakeSource("ss").apply { offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://ss/shot") }
         val sg = sgdb()
         val rig = EngineRig(ss, sg)
         val item = rig.run(Scrape.homeGame("Tetris.gb")).items.single()
-        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID)), sg.asked)   // only the box
-        assertEquals(ItemStatus.DONE to "ss, steamgriddb", item.status to item.reason)   // the sources that wrote
-        val shot = rig.written.single { "/screenshot/" in it }
-        assertEquals("ss", rig.log.origins.getValue(shot).source)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), sg.asked)
+        assertEquals(ItemStatus.DONE to "ss, steamgriddb", item.status to item.reason)
+        assertEquals("ss", rig.log.origins.getValue(rig.written.single { "/screenshot/" in it }).source)
+        assertEquals(SourceId.SGDB, rig.log.origins.getValue("Roms/GB/.media/hero/Tetris.png").source)
         assertFalse(rig.arts.single().heroShot)
-        // A screenshot already (no box): not asked for a hero, only the grid (the box).
+        // Its switch off: never asked, never written.
         val sg2 = sgdb()
-        EngineRig(sg2).run(Scrape.homeGame("Tetris.gb", have = ArtHave(screenshot = true)))
+        val rig2 = EngineRig(ss, sg2, extras = ArtExtras(hero = false))
+        rig2.run(Scrape.homeGame("Tetris.gb"))
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID)), sg2.asked)
-        // Under Replace a hero is fetched again.
-        val sg3 = sgdb()
-        EngineRig(sg3).run(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART), replace = true)
-        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), sg3.asked)
+        assertTrue(rig2.written.none { "/hero/" in it }, rig2.written.toString())
+    }
+
+    @Test fun aGameLackingOnlyItsHeroAsksSteamGridDbAloneForIt() = runTest {
+        val ss = FakeSource("ss").apply { offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://ss/shot") }
+        val sg = sgdb()
+        val rig = EngineRig(ss, sg)
+        val item = rig.run(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART)).items.single()
+        assertTrue(ss.asked.isEmpty())
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.HERO)), sg.asked)
+        assertEquals(ItemStatus.DONE to "steamgriddb", item.status to item.reason)
+        assertEquals(listOf("Roms/GB/.media/hero/Tetris.png"), rig.written)
+        // With its hero on file (the index's ref), the game has its art: skipped.
+        val sg2 = sgdb()
+        val had = Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART).let { it.copy(art = it.art.copy(hero = "Home/Roms/GB/.media/hero/Tetris.png")) }
+        val again = EngineRig(sg2).run(had).items.single()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, again.status to again.reason)
+        assertTrue(sg2.asked.isEmpty())
     }
 
     @Test fun want2dTakesGrid() = runTest {
@@ -464,7 +494,7 @@ class SteamGridDbTest {
         val sg = sgdb()
         val rig = EngineRig(ss, sg, extras = ArtExtras(box2d = true))
         assertEquals(ItemStatus.DONE, rig.run(Scrape.homeGame("Tetris.gb")).items.single().status)
-        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID)), sg.asked)   // the 2D box only
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), sg.asked)   // the 2D box and the hero beside it
         assertEquals("ss", rig.log.origins.getValue("Roms/GB/.media/boxart/Tetris.png").source)
         assertEquals(SourceId.SGDB, rig.log.origins.getValue("Roms/GB/.media/boxart2d/Tetris.png").source)
     }
@@ -474,7 +504,7 @@ class SteamGridDbTest {
         val sg = sgdb()
         val rig = EngineRig(ss, sg)
         assertEquals(ItemStatus.DONE, rig.run(Scrape.homeGame("Tetris.gb")).items.single().status)
-        assertTrue(sg.asked.isEmpty())
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.HERO)), sg.asked)   // only what it alone has
     }
 
     @Test fun aGridInTheOldFolderIsNotABox() = runTest {
@@ -482,8 +512,8 @@ class SteamGridDbTest {
         val rig = EngineRig(sg)
         rig.fs.ensurePath(Scrape.home, listOf("Roms", "GB", ".media", "grid"))?.let { rig.fs.writeBytes(it, "Tetris.jpg", byteArrayOf(1)) }
         rig.run(Scrape.homeGame("Tetris.gb", have = ArtHave(screenshot = true)))
-        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID)), sg.asked)
-        assertEquals(listOf("Roms/GB/.media/boxart2d/Tetris.png"), rig.written)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), sg.asked)
+        assertEquals(listOf("Roms/GB/.media/boxart2d/Tetris.png", "Roms/GB/.media/hero/Tetris.png"), rig.written)
     }
 
     @Test fun replaceWithAGridRemovesTheAppsStale3dBox() = runTest {
@@ -504,70 +534,28 @@ class SteamGridDbTest {
         if (origin != null) log.origins["Roms/GB/.media/screenshot/$name"] = origin
     }
 
-    @Test fun replaceNeverPutsAHeroOverTheAppsScreenshot() = runTest {
-        for (stopped in listOf(false, true)) {
-            val ss = FakeSource("screenscraper").apply { if (stopped) fail = { SourceStop("Quota") } }
+    @Test fun aHeroNeverTouchesTheScreenshotUnderReplace() = runTest {
+        for (handPlaced in listOf(false, true)) {
             val sg = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.HERO)).apply { offer("Tetris.gb", ArtSlot.HERO, "https://sg/hero") }
-            val rig = EngineRig(ss, sg)
-            rig.putShot("Tetris.png", byteArrayOf(7), ArtOrigin("screenscraper"))
+            val rig = EngineRig(sg)
+            rig.putShot("Tetris.png", byteArrayOf(7), if (handPlaced) null else ArtOrigin("screenscraper"))
             rig.run(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART), replace = true)
-            assertContentEquals(byteArrayOf(7), rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"), "stopped=$stopped")
-            assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.jpg"))
-            assertEquals("screenscraper", rig.log.origins.getValue("Roms/GB/.media/screenshot/Tetris.png").source)
-            assertTrue(rig.written.none { "/screenshot/" in it }, rig.written.toString())
+            assertContentEquals(byteArrayOf(7), rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"), "handPlaced=$handPlaced")
+            assertEquals(listOf("Roms/GB/.media/hero/Tetris.png"), rig.written)
+            assertFalse(rig.arts.single().heroShot)
         }
     }
 
-    @Test fun replaceNeverPutsAHeroOverAHandPlacedScreenshot() = runTest {
-        val sg = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.HERO)).apply { offer("Tetris.gb", ArtSlot.HERO, "https://sg/hero") }
-        val rig = EngineRig(sg)
-        rig.putShot("Tetris.png", byteArrayOf(8), origin = null)
-        rig.run(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART), replace = true)
-        assertContentEquals(byteArrayOf(8), rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"))
-        assertTrue(rig.written.isEmpty(), rig.written.toString())
-    }
-
-    @Test fun replaceKeepingARealScreenshotOverAHeroIsNotMissingOne() = runTest {
-        // Only a hero offered for the screenshot: the real one stays, and the game is DONE once its box came.
-        val ss = FakeSource("ss", slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT)).apply { offer("Tetris.gb", ArtSlot.BOX_2D, "https://ss/box") }
-        val sg = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.HERO)).apply { offer("Tetris.gb", ArtSlot.HERO, "https://sg/hero") }
-        val rig = EngineRig(ss, sg)
-        rig.putShot("Tetris.png", byteArrayOf(7), ArtOrigin("screenscraper"))
-        val item = rig.run(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART), replace = true).items.single()
-        assertEquals(ItemStatus.DONE to "ss", item.status to item.reason)
-        assertContentEquals(byteArrayOf(7), rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"))
-        // No box either: only the box is missing.
-        val ss2 = FakeSource("ss", slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT))
-        val sg2 = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.HERO)).apply { offer("Tetris.gb", ArtSlot.HERO, "https://sg/hero") }
-        val rig2 = EngineRig(ss2, sg2)
-        rig2.putShot("Tetris.png", byteArrayOf(7), origin = null)
-        val item2 = rig2.run(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART), replace = true).items.single()
-        assertEquals(ScrapeEngine.NO_BOX, item2.reason)
-    }
-
-    @Test fun replaceMayPutANewHeroOverAHero() = runTest {
+    @Test fun replaceWritesANewHeroOverTheOldOneInEveryExtension() = runTest {
         val sg = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.HERO)).apply { offer("Tetris.gb", ArtSlot.HERO, "https://sg/hero2") }
         val rig = EngineRig(sg)
-        rig.putShot("Tetris.jpg", byteArrayOf(9), ArtOrigin(SourceId.SGDB, "1", "old"))
+        rig.fs.putMedia("hero", "Tetris.jpg", byteArrayOf(9))
+        rig.log.origins["Roms/GB/.media/hero/Tetris.jpg"] = ArtOrigin(SourceId.SGDB, "1", "old")
         rig.run(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART), replace = true)
-        assertContentEquals(OK_PNG.body, rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"))
-        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.jpg"))
-        assertEquals("https://sg/hero2", rig.log.origins.getValue("Roms/GB/.media/screenshot/Tetris.png").assetId)
-        assertTrue(rig.arts.single().heroShot)
-    }
-
-    @Test fun aLaterRealScreenshotReplacesThisRunsHero() = runTest {
-        // SteamGridDB asked first: its hero stands in, then the next source's screenshot replaces it in the same run.
-        val sg = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.HERO)).apply { offer("Tetris.gb", ArtSlot.HERO, "https://sg/hero") }
-        val ss = FakeSource("ss").apply { offer("Tetris.gb", ArtSlot.BOX_2D, "https://ss/box"); offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://ss/shot") }
-        val rig = EngineRig(sg, ss)
-        val item = rig.run(Scrape.homeGame("Tetris.gb")).items.single()
-        assertEquals(ItemStatus.DONE to "steamgriddb, ss", item.status to item.reason)   // no "no screenshot": a real one won
-        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"))
-        assertEquals("ss", rig.log.origins.getValue("Roms/GB/.media/screenshot/Tetris.png").source)   // the hero's file was written over
-        val art = rig.arts.single()
-        assertEquals("Home/Roms/GB/.media/screenshot/Tetris.png", art.screenshot)
-        assertFalse(art.heroShot)
+        assertContentEquals(OK_PNG.body, rig.fs.bytesAt("Home/Roms/GB/.media/hero/Tetris.png"))
+        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/hero/Tetris.jpg"))
+        assertEquals("https://sg/hero2", rig.log.origins.getValue("Roms/GB/.media/hero/Tetris.png").assetId)
+        assertEquals("Home/Roms/GB/.media/hero/Tetris.png", rig.arts.single().hero)
     }
 
     @Test fun want2dWithNo3dBoxTakesTheGridAsTheBox() = runTest {

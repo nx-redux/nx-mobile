@@ -87,6 +87,10 @@ class HomeAndroidArtTest {
         assertNotNull(rig.store.write(app, ArtSlot.MIX, png))
         assertNotNull(rig.store.write(app, ArtSlot.LANDSCAPE, webp))
         assertNotNull(rig.store.write(app, ArtSlot.PORTRAIT, webp))
+        assertNotNull(rig.store.write(app, ArtSlot.HERO, webp))
+        assertContentEquals(webp, rig.fs.bytesAt("$media/hero/com.example.game.webp"))
+        assertEquals(ContentRef("$media/hero/com.example.game.webp"), rig.store.art(app, ArtSlot.HERO))
+        assertFalse(rig.store.heroShot(app))   // the hero kind is no hero screenshot
         assertContentEquals(png, rig.fs.bytesAt("$media/screenshot/com.example.game.png"))
         assertContentEquals(webp, rig.fs.bytesAt("$media/square/com.example.game.webp"))
         assertContentEquals(jpeg, rig.fs.bytesAt("$media/boxart2d/com.example.game.jpg"))

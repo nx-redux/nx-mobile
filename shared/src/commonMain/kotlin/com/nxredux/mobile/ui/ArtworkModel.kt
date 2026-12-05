@@ -40,12 +40,12 @@ data class ArtworkRow(val action: ArtworkAction, val label: String)
 data class ArtworkConsole(val name: String, val tags: Set<String>, val missing: Int = 0)
 
 /**
- * Artwork → Settings' rows: Replace existing art, the optional art (2D box, wheel, mix, SteamGridDB's square, landscape
- * and portrait art), the art sources' accounts, Reset artwork; [SECTION] a group's label and [GAP] the space before one,
+ * Artwork → Settings' rows: Replace existing art, the optional art (2D box, wheel, mix, SteamGridDB's square, landscape,
+ * portrait and hero art), the art sources' accounts, Reset artwork; [SECTION] a group's label and [GAP] the space before one,
  * never selected.
  */
 enum class ArtworkSettingKind {
-    SECTION, GAP, REPLACE, BOX2D, WHEEL, MIX, SQUARE, LANDSCAPE, PORTRAIT, FETCH_INFO,
+    SECTION, GAP, REPLACE, BOX2D, WHEEL, MIX, SQUARE, LANDSCAPE, PORTRAIT, HERO, FETCH_INFO,
     SS_LOGIN, SS_LOGOUT, SS_SIGNUP, SGDB_KEY, SGDB_GET, SGDB_REMOVE, CLEAR_CACHE, OPTIMIZE, RESET;
 
     /** The On/Off rows that step on A / LEFT / RIGHT (when enabled). */
@@ -54,7 +54,8 @@ enum class ArtworkSettingKind {
 
 private val TOGGLES = setOf(
     ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX,
-    ArtworkSettingKind.SQUARE, ArtworkSettingKind.LANDSCAPE, ArtworkSettingKind.PORTRAIT, ArtworkSettingKind.FETCH_INFO,
+    ArtworkSettingKind.SQUARE, ArtworkSettingKind.LANDSCAPE, ArtworkSettingKind.PORTRAIT, ArtworkSettingKind.HERO,
+    ArtworkSettingKind.FETCH_INFO,
 )
 
 /** [bytes] as "512 B", "2.0 KB" or "12.3 MB" (one decimal from a kilobyte up), for the cache size. */
@@ -81,10 +82,11 @@ data class ArtworkSettingRow(
  */
 internal val RESET_KINDS = listOf(
     ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT,
+    ArtSlot.HERO,
 )
 
 /** The kinds only SteamGridDB fetches. */
-internal val SGDB_KINDS = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)
+internal val SGDB_KINDS = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO)
 
 /** Reset artwork's line: what it deletes, or while an art fetch runs why it can't. */
 internal const val RESET_LINE = "Deletes only art this app fetched. Art you added yourself is kept."
@@ -94,7 +96,7 @@ internal const val RESET_RUNNING_LINE = "Pause or finish the fetch first."
 internal val RESET_CHOICES = listOf("Delete", "Cancel")
 
 internal fun resetKindLabel(k: ArtSlot): String = when (k) {
-    ArtSlot.SCREENSHOT, ArtSlot.HERO -> "Screenshot"
+    ArtSlot.SCREENSHOT -> "Screenshot"
     ArtSlot.BOX_3D -> "3D box"
     ArtSlot.BOX_2D, ArtSlot.GRID -> "2D box"
     ArtSlot.WHEEL -> "Wheel"
@@ -102,10 +104,11 @@ internal fun resetKindLabel(k: ArtSlot): String = when (k) {
     ArtSlot.SQUARE -> "Square"
     ArtSlot.LANDSCAPE -> "Landscape"
     ArtSlot.PORTRAIT -> "Portrait"
+    ArtSlot.HERO -> "Hero"
 }
 
 private fun resetKindNoun(k: ArtSlot): String = when (k) {
-    ArtSlot.SCREENSHOT, ArtSlot.HERO -> "screenshots"
+    ArtSlot.SCREENSHOT -> "screenshots"
     ArtSlot.BOX_3D -> "3D boxes"
     ArtSlot.BOX_2D, ArtSlot.GRID -> "2D boxes"
     ArtSlot.WHEEL -> "wheels"
@@ -113,6 +116,7 @@ private fun resetKindNoun(k: ArtSlot): String = when (k) {
     ArtSlot.SQUARE -> "square art"
     ArtSlot.LANDSCAPE -> "landscape art"
     ArtSlot.PORTRAIT -> "portrait art"
+    ArtSlot.HERO -> "hero art"
 }
 
 /** Reset artwork's rows: one per offered kind, a gap, then All art. */

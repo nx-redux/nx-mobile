@@ -104,7 +104,7 @@ class ScrapeEngineTest {
         rig.http.on("https://", OK_PNG)
         val item = rig.run(listOf(tetris)).items.single()
         assertEquals(ItemStatus.DONE, item.status)
-        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE)), sgdb.asked)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.HERO)), sgdb.asked)   // every kind it alone has
         assertTrue(rig.written.any { it.first == "Roms/GB/.media/square/Tetris.png" }, rig.written.toString())
         assertEquals("Home/Roms/GB/.media/square/Tetris.png", rig.arts.last().second.square)
     }
@@ -116,7 +116,7 @@ class ScrapeEngineTest {
         val item = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART))).items.single()
         assertEquals(ItemStatus.DONE to sgdb.shortLabel, item.status to item.reason)
         // Only the kind it lacks: no wheel or 2D box it would not be fetched for, and ScreenScraper is not asked.
-        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE)), sgdb.asked)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.HERO)), sgdb.asked)   // every kind it alone has
         assertEquals(0, rig.http.count("romnom="))
         assertEquals(listOf("Roms/GB/.media/square/Tetris.png"), rig.written.map { it.first }.filter { !it.contains("/info/") })
     }
@@ -220,7 +220,7 @@ class ScrapeEngineTest {
     }
 
     @Test fun a_game_steamgriddb_has_nothing_for_is_not_found_once_and_then_skipped() = runTest {
-        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO))
         val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
         val end = rig.run(listOf(lacksSgdbOnly(tetris)))
         assertEquals(JobPhase.DONE, end.phase)
@@ -268,11 +268,12 @@ class ScrapeEngineTest {
     }
 
     @Test fun an_android_game_without_an_art_store_is_never_asked_for_steamgriddb_kinds() = runTest {
-        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO))
         val rig = Rig(this, more = listOf(sgdb))
         assertEquals(emptySet(), rig.engine.sgdbWants(Scrape.androidGame("com.a/.Main", "A")))
         assertEquals(ScrapeEngine.RIDE_ALONG.toSet(), rig.engine.sgdbWants(tetris))
-        assertEquals(setOf(ArtSlot.SQUARE), rig.engine.sgdbWants(tetris, none = setOf(ArtSlot.PORTRAIT), picks = setOf(ArtSlot.LANDSCAPE)))
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.HERO), rig.engine.sgdbWants(tetris, none = setOf(ArtSlot.PORTRAIT), picks = setOf(ArtSlot.LANDSCAPE)))
+        assertEquals(setOf(ArtSlot.SQUARE), rig.engine.sgdbWants(tetris, none = setOf(ArtSlot.PORTRAIT, ArtSlot.HERO), picks = setOf(ArtSlot.LANDSCAPE)))
         sgdb.on = false
         assertEquals(emptySet(), rig.engine.sgdbWants(tetris))   // no key: SteamGridDB off
     }
@@ -413,13 +414,14 @@ class ScrapeEngineTest {
         rig.http.on("https://m/", OK_PNG)
         val end = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), replace = true)
         assertEquals(ItemStatus.DONE, end.items.single().status)
-        assertTrue(rig.written.none { it.first.contains("screenshot") || it.first.contains("hero") }, rig.written.toString())
+        assertTrue(rig.written.none { it.first.contains("screenshot") }, rig.written.toString())
+        // The hero is its own slot, not the picked screenshot: written beside it.
+        assertTrue(rig.written.any { it.first == "Roms/GB/.media/hero/Tetris.png" }, rig.written.toString())
         assertEquals(1, rig.http.count("t-3d"))   // the box is still fetched again
         assertEquals(0, rig.http.count("t-ss"))
-        // ScreenScraper's one answer still lists its screenshots as choices; SteamGridDB is not asked for a hero.
+        // ScreenScraper's one answer still lists its screenshots as choices.
         val options = rig.options.single().second
         assertTrue(options.any { it.source == SourceId.SS && it.slot == ArtSlot.SCREENSHOT }, "$options")
-        assertTrue(options.none { it.slot == ArtSlot.HERO }, "$options")
     }
 
     @Test fun pick_made_mid_run_is_not_overwritten() = runTest {

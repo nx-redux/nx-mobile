@@ -40,13 +40,13 @@ enum class ArtPanelPhase { FETCHING, LOADING, READY }
 data class ArtTile(val option: ArtOption, val label: String, val image: ContentRef?, val failed: Boolean)
 
 /**
- * One art kind's tab: its file [slot] (SCREENSHOT, BOX_3D, BOX_2D, WHEEL, MIX, SQUARE, LANDSCAPE or PORTRAIT), its
+ * One art kind's tab: its file [slot] (SCREENSHOT, BOX_3D, BOX_2D, WHEEL, MIX, SQUARE, LANDSCAPE, PORTRAIT or HERO), its
  * [title], the file [inUse] (null: none, or deleted), and its choices ([tiles]), each shaped to the art ([aspect]).
  */
 data class ArtTab(val slot: ArtSlot, val title: String, val inUse: ContentRef?, val tiles: List<ArtTile>) {
     /**
      * A tile's picture box, width over height: a screenshot's 4:3, a box's 3:4, a wheel's 2:1, a mix's, a square, a
-     * landscape's 920:430, a portrait's 2:3.
+     * landscape's 920:430, a portrait's 2:3, a hero's 1920:620.
      */
     val aspect: Float get() = when (slot) {
         ArtSlot.SCREENSHOT -> 4f / 3f
@@ -55,6 +55,7 @@ data class ArtTab(val slot: ArtSlot, val title: String, val inUse: ContentRef?, 
         ArtSlot.SQUARE -> 1f
         ArtSlot.LANDSCAPE -> 920f / 430f
         ArtSlot.PORTRAIT -> 2f / 3f
+        ArtSlot.HERO -> 1920f / 620f
         else -> 3f / 4f
     }
 }
@@ -69,11 +70,13 @@ internal fun artTabTitle(slot: ArtSlot): String = when (slot) {
     ArtSlot.SQUARE -> "Square"
     ArtSlot.LANDSCAPE -> "Landscape"
     ArtSlot.PORTRAIT -> "Portrait"
+    ArtSlot.HERO -> "Hero"
     else -> slot.name
 }
 
-/** A tab's choices per row: landscape art 3, the other wide kinds 4, the boxes, squares and portraits 5. */
+/** A tab's choices per row: hero art 2, landscape art 3, the other wide kinds 4, the boxes, squares and portraits 5. */
 internal fun artTabColumns(slot: ArtSlot): Int = when (slot) {
+    ArtSlot.HERO -> 2
     ArtSlot.LANDSCAPE -> 3
     ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SQUARE, ArtSlot.PORTRAIT -> 5
     else -> 4
@@ -89,6 +92,7 @@ private fun inUseOf(g: GameEntry, slot: ArtSlot): ContentRef? = when (slot) {
     ArtSlot.SQUARE -> g.squareRef
     ArtSlot.LANDSCAPE -> g.landscapeRef
     ArtSlot.PORTRAIT -> g.portraitRef
+    ArtSlot.HERO -> g.heroRef
     else -> null
 }
 
@@ -128,12 +132,12 @@ internal fun artTabMove(tab: ArtTab, columns: Int, focus: Int, button: NxButton)
 }
 
 /**
- * The game has some art on file: a 3D box, a 2D box, a screenshot, a wheel, a mix, or square, landscape or portrait art
+ * The game has some art on file: a 3D box, a 2D box, a screenshot, a wheel, a mix, or square, landscape, portrait or hero art
  * (Change art, else Fetch art).
  */
 internal fun hasAnyArt(g: GameEntry): Boolean =
     g.boxartRef != null || g.box2dRef != null || g.screenshotRef != null || g.wheelRef != null || g.mixRef != null ||
-        g.squareRef != null || g.landscapeRef != null || g.portraitRef != null
+        g.squareRef != null || g.landscapeRef != null || g.portraitRef != null || g.heroRef != null
 
 /**
  * The art panel over a game list: the game ([gamePath], [title], its [console]'s name), one tab per art kind ([tabs], [tab] the one shown),
@@ -178,7 +182,8 @@ internal fun artTileLabel(o: ArtOption): String {
     val name = artSourceName(o.source)
     val extra = when {
         o.source == SourceId.SGDB && o.slot == ArtSlot.GRID -> "Grid"
-        o.source == SourceId.SGDB && (o.slot == ArtSlot.HERO || o.slot == ArtSlot.LANDSCAPE) -> "Landscape"
+        o.source == SourceId.SGDB && o.slot == ArtSlot.LANDSCAPE -> "Landscape"
+        o.source == SourceId.SGDB && o.slot == ArtSlot.HERO -> "Hero"
         o.source == SourceId.SGDB && o.slot == ArtSlot.SQUARE -> "Square"
         o.source == SourceId.SGDB && o.slot == ArtSlot.PORTRAIT -> "Portrait"
         else -> o.note?.takeIf { it.isNotBlank() }

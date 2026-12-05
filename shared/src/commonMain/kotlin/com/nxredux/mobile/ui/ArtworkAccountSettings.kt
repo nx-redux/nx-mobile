@@ -36,6 +36,7 @@ internal fun artFetchedOn(kind: ArtSlot?, settings: AppSettings, sgdbKeySet: Boo
     ArtSlot.SQUARE -> sgdbKeySet && settings.artSquare
     ArtSlot.LANDSCAPE -> sgdbKeySet && settings.artLandscape
     ArtSlot.PORTRAIT -> sgdbKeySet && settings.artPortrait
+    ArtSlot.HERO -> sgdbKeySet && settings.artHero
     else -> false
 }
 
@@ -79,8 +80,8 @@ internal class ArtworkAccountSettings(
     private val signedIn: Boolean get() = settings.ssUsername.isNotEmpty() && settings.ssPassword != null
 
     /**
-     * In groups: Art to fetch (Replace existing art and the optional art: 2D box art, Wheel, Mix, then Square, Landscape
-     * and Portrait art when the build offers SteamGridDB, then Fetch while browsing with ScreenScraper; only when fetching
+     * In groups: Art to fetch (Replace existing art and the optional art: 2D box art, Wheel, Mix, then Square, Landscape,
+     * Portrait and Hero art when the build offers SteamGridDB, then Fetch while browsing with ScreenScraper; only when fetching
      * is available), then one group per account the build offers: ScreenScraper's
      * login / logout row, the SteamGridDB key row (the key prompt, or once set Remove), each with its sign-up link under it
      * while that account is not set up; then Storage (Clear unused images, Optimize images when fetching is available, Reset
@@ -101,6 +102,7 @@ internal class ArtworkAccountSettings(
                 sgdbRow(ArtworkSettingKind.SQUARE, "Square art", settings.artSquare)
                 sgdbRow(ArtworkSettingKind.LANDSCAPE, "Landscape art", settings.artLandscape)
                 sgdbRow(ArtworkSettingKind.PORTRAIT, "Portrait art", settings.artPortrait)
+                sgdbRow(ArtworkSettingKind.HERO, "Hero art", settings.artHero)
             }
             if (controller.ssAvailable) add(ArtworkSettingRow(ArtworkSettingKind.FETCH_INFO, "Fetch while browsing", onOff(settings.fetchGameInfo)))
         }
@@ -316,7 +318,8 @@ internal class ArtworkAccountSettings(
             NxButton.UP, NxButton.DOWN -> selection.value = selection.value.step(if (button == NxButton.UP) -1 else 1) { s.rows.getOrNull(it)?.selectable == true }
             NxButton.A -> if (row?.enabled == true) when (row.kind) {
                 ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX,
-                ArtworkSettingKind.SQUARE, ArtworkSettingKind.LANDSCAPE, ArtworkSettingKind.PORTRAIT, ArtworkSettingKind.FETCH_INFO -> toggle(row.kind)
+                ArtworkSettingKind.SQUARE, ArtworkSettingKind.LANDSCAPE, ArtworkSettingKind.PORTRAIT, ArtworkSettingKind.HERO,
+                ArtworkSettingKind.FETCH_INFO -> toggle(row.kind)
                 ArtworkSettingKind.SS_LOGIN ->
                     screen.value = s.copy(signingIn = true, draftUser = settings.ssUsername, draftPassword = "")
                 ArtworkSettingKind.SS_LOGOUT -> screen.value = s.copy(confirmLogout = true)
@@ -358,6 +361,7 @@ internal class ArtworkAccountSettings(
             ArtworkSettingKind.SQUARE -> settings.artSquare = !settings.artSquare
             ArtworkSettingKind.LANDSCAPE -> settings.artLandscape = !settings.artLandscape
             ArtworkSettingKind.PORTRAIT -> settings.artPortrait = !settings.artPortrait
+            ArtworkSettingKind.HERO -> settings.artHero = !settings.artHero
             ArtworkSettingKind.FETCH_INFO -> settings.fetchGameInfo = !settings.fetchGameInfo
             else -> return
         }

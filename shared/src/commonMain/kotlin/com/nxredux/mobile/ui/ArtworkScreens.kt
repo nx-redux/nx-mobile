@@ -372,6 +372,10 @@ internal fun artworkSettingInfo(row: ArtworkSettingRow): SettingText = when (row
         "Also fetch SteamGridDB's landscape art. It stands in for a missing screenshot.",
     )
     ArtworkSettingKind.PORTRAIT -> quiet("Also fetch SteamGridDB's portrait art")
+    ArtworkSettingKind.HERO -> quiet(
+        "Also fetch SteamGridDB's hero art",
+        "Also fetch SteamGridDB's hero art, the wide banner shown behind a game list.",
+    )
     ArtworkSettingKind.FETCH_INFO -> quiet(
         "Download a game's missing artwork and look up its synopsis, genre, release year and publisher on ScreenScraper when it's highlighted on the top screen.",
     )

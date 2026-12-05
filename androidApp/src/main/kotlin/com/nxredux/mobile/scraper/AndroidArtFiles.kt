@@ -12,8 +12,8 @@ import java.io.File
 /**
  * The Android games console's pictures at `filesDir/android-art/`, by package (the app id before `/`): the screenshot
  * `<package>.png`, the 2D box `<package>.box2d.png`, the wheel `<package>.wheel.png`, the app-built mix
- * `<package>.mix.png`, SteamGridDB's square, landscape and portrait art `<package>.square.png`, `.landscape.png` and
- * `.portrait.png`, and an empty `<package>.hero` while the screenshot is a SteamGridDB hero; the info files in
+ * `<package>.mix.png`, SteamGridDB's square, landscape, portrait and hero art `<package>.square.png`, `.landscape.png`,
+ * `.portrait.png` and `.hero.png`, and an empty `<package>.hero` while the screenshot is a SteamGridDB hero; the info files in
  * [infoDir] as `<package>.json`. Used only without a home tree ([HomeAndroidArt], which moves them in once there is
  * one). A stored one's ref is a `file://` uri (Coil's model) with the file's version, `?v=<lastModified>`: a replaced
  * picture gets a new ref, so Coil's memory cache (keyed by the uri) loads it afresh and the console, compared by refs,
@@ -47,6 +47,7 @@ class AndroidArtFiles(
             ArtSlot.SQUARE -> ".square.png"
             ArtSlot.LANDSCAPE -> ".landscape.png"
             ArtSlot.PORTRAIT -> ".portrait.png"
+            ArtSlot.HERO -> ".hero.png"
             else -> null
         }
         /** The longest suffix first, so `.box2d.png` is never read as a screenshot's `.png`. */

@@ -34,9 +34,10 @@ data class ArtOption(
 /**
  * A game's saved options, in the order found; [complete] = per source id, the hit kinds whose whole list it has given
  * (Change art asks it only for the others); [picks] = the picked option's [ArtOption.key] per file slot
- * ([ArtSlot.fileSlot]: SCREENSHOT, BOX_2D, BOX_3D, WHEEL, MIX, SQUARE, LANDSCAPE, PORTRAIT), or
+ * ([ArtSlot.fileSlot]: SCREENSHOT, BOX_2D, BOX_3D, WHEEL, MIX, SQUARE, LANDSCAPE, PORTRAIT, HERO), or
  * [ArtOptionStore.CLEARED] for a slot whose art the user deleted; each protected from fetches. [wide] is only read: an
- * older file's mark that every list was complete, turned into [complete] when loaded.
+ * older file's mark that every list was complete, turned into [complete] when loaded (heroes aside: SteamGridDB was not
+ * asked for them then).
  */
 @Serializable
 data class GameOptions(
@@ -75,7 +76,7 @@ class ArtOptionStore(private val host: ArtworkHost, private val name: String = F
     }
 
     private fun GameOptions.withoutWide(): GameOptions =
-        if (!wide) this else copy(wide = false, complete = CURRENT_SOURCES.associateWith { ArtSlot.entries.toSet() })
+        if (!wide) this else copy(wide = false, complete = CURRENT_SOURCES.associateWith { ArtSlot.entries.toSet() - ArtSlot.HERO })
 
     private fun GameOptions.withoutDroppedSources(): GameOptions {
         val (kept, dropped) = options.partition { it.source in CURRENT_SOURCES }

@@ -550,12 +550,32 @@ class ArtworkControllerTest {
         val sizes = rig.controller.resetSizes()
         assertTrue(sizes.of(ArtSlot.SCREENSHOT) > 0, "$sizes")
         assertEquals(0L, sizes.of(ArtSlot.WHEEL))
-        assertEquals(sizes.of(ArtSlot.HERO), sizes.of(ArtSlot.SCREENSHOT))   // a hero is a screenshot on file
+        assertEquals(0L, sizes.of(ArtSlot.HERO))   // its own kind: the screenshots are never counted as heroes
         assertTrue(sizes.all >= sizes.kinds.values.sum(), "$sizes")         // All counts the info files too
         rig.controller.resetArt(null, setOf(ArtSlot.SCREENSHOT))
         assertEquals(0L, rig.controller.resetSizes().of(ArtSlot.SCREENSHOT))
         rig.controller.resetArt(null)
         assertEquals(0L, rig.controller.resetSizes().all)
+    }
+
+    @Test fun a_hero_reset_deletes_only_the_apps_heroes_and_sizes_them_on_their_own() = runTest {
+        val rig = Rig(this, listOf(tetris, zelda))
+        rig.fs.putMedia("hero", "Tetris.webp", byteArrayOf(1, 2, 3))
+        rig.fs.putMedia("hero", "Zelda.png", byteArrayOf(4))   // the user's
+        rig.fs.putMedia("screenshot", "Tetris.webp", byteArrayOf(5, 6))
+        rig.fs.sizes["Home/Roms/GB/.media/hero/Tetris.webp"] = 3L
+        rig.fs.sizes["Home/Roms/GB/.media/screenshot/Tetris.webp"] = 2L
+        rig.host.files[ArtworkController.LOG_FILE] = logLines(
+            "Roms/GB/.media/hero/Tetris.webp" to ArtOrigin(SourceId.SGDB, "1", "30"),
+            "Roms/GB/.media/screenshot/Tetris.webp" to ArtOrigin(SourceId.SS),
+        )
+        val sizes = rig.controller.resetSizes()
+        assertEquals(3L, sizes.of(ArtSlot.HERO))
+        assertEquals(2L, sizes.of(ArtSlot.SCREENSHOT))
+        assertEquals(ResetResult(1), rig.controller.resetArt(null, setOf(ArtSlot.HERO)))
+        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/hero/Tetris.webp"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/hero/Zelda.png"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.webp"))
     }
 
     @Test fun aFetchBeforeTheRestoreMergesIntoTheSavedPausedJob() = runTest {
@@ -785,7 +805,7 @@ class ArtworkControllerTest {
         // SteamGridDB alone, with nothing of its own switched on: the game has its art and no source for its info.
         val noSs = Rig(
             this, listOf(zelda.copy(have = Scrape.HAS_ART)), creds = FakeCredentials(devId = "", devPassword = ""), more = listOf(sgFake()),
-            extras = { ArtExtras(square = false, landscape = false, portrait = false) },
+            extras = { ArtExtras(square = false, landscape = false, portrait = false, hero = false) },
         )
         assertTrue(noSs.controller.fetchable(zelda))
         assertEquals(0, noSs.controller.missingCount(noSs.host.games))
@@ -803,12 +823,12 @@ class ArtworkControllerTest {
         assertEquals(0, rig.controller.missingCount(listOf(lacking)))   // the miss is remembered
     }
 
-    private fun sgFake() = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
+    private fun sgFake() = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO))
     private val allSgdb = ScrapeEngine.RIDE_ALONG.toSet()
 
     @Test fun a_game_lacking_only_a_steamgriddb_kind_is_counted_and_fetched_from_steamgriddb_alone() = runTest {
         val sg = sgFake().apply { offer("Zelda.gb", ArtSlot.SQUARE, "https://m/sq.png") }
-        val done = tetris.copy(have = Scrape.HAS_ART, art = ArtRefs(square = "s", landscape = "l", portrait = "p"))
+        val done = tetris.copy(have = Scrape.HAS_ART, art = ArtRefs(square = "s", landscape = "l", portrait = "p", hero = "h"))
         val lacking = zelda.copy(have = Scrape.HAS_ART)
         val rig = Rig(this, listOf(done, lacking), more = listOf(sg))
         rig.infoKnown(done, lacking)
@@ -831,10 +851,10 @@ class ArtworkControllerTest {
     }
 
     @Test fun a_steamgriddb_kind_deleted_in_change_art_is_not_missing() = runTest {
-        val game = tetris.copy(have = Scrape.HAS_ART, art = ArtRefs(square = "s", landscape = "l", portrait = "p"))
+        val game = tetris.copy(have = Scrape.HAS_ART, art = ArtRefs(square = "s", landscape = "l", portrait = "p", hero = "h"))
         val rig = Rig(this, listOf(game), more = listOf(sgFake()))
         rig.infoKnown(game)
-        for (folder in listOf("boxart2d", "screenshot", "square", "landscape", "portrait")) rig.fs.putMedia(folder, "Tetris.png", byteArrayOf(1))
+        for (folder in listOf("boxart2d", "screenshot", "square", "landscape", "portrait", "hero")) rig.fs.putMedia(folder, "Tetris.png", byteArrayOf(1))
         assertTrue(rig.controller.deleteArt(game.gamePath, ArtSlot.SQUARE))
         assertNull(rig.host.games.single().art.square)
         rig.controller.loadDetailsMemory(rig.host.games)
@@ -885,9 +905,9 @@ class ArtworkControllerTest {
         assertEquals(emptySet(), info.sgdbNone(app))
         assertTrue(info.updateSgdbNone(app, add = allSgdb))
         rig.controller.resetArt(setOf(ANDROID_CONSOLE_TAG), setOf(ArtSlot.LANDSCAPE))
-        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT), info.sgdbNone(app))
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT, ArtSlot.HERO), info.sgdbNone(app))
         rig.controller.resetArt(setOf("GB"), setOf(ArtSlot.SQUARE))   // another console's Reset keeps it
-        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT), info.sgdbNone(app))
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT, ArtSlot.HERO), info.sgdbNone(app))
         rig.controller.resetArt(null)
         assertEquals(emptySet(), info.sgdbNone(app))
     }
@@ -926,21 +946,21 @@ class ArtworkControllerTest {
         for (slot in AndroidArtStore.STORED - ArtSlot.SCREENSHOT) assertNotNull(rig.art.others[a.fileName to slot], slot.name)
     }
 
-    @Test fun an_android_apps_saved_heroes_are_no_longer_offered() = runTest {
+    @Test fun an_android_apps_saved_heroes_are_offered() = runTest {
         val app = Scrape.androidGame("com.a/.Main", "A")
         val rig = Rig(this, listOf(app))
         val hero = ArtOption(ArtSlot.HERO, "https://g/h.png", SourceId.SGDB, "1", "30")
         val land = ArtOption(ArtSlot.LANDSCAPE, "https://g/l.png", SourceId.SGDB, "1", "31")
         ArtOptionStore(rig.host).record(app.gamePath, listOf(hero, land), ALL_LISTS)
-        assertEquals(listOf(land), rig.controller.artOptions(app.gamePath, replaceExisting = false, autoSearch = false).options)
+        assertEquals(listOf(hero, land), rig.controller.artOptions(app.gamePath, replaceExisting = false, autoSearch = false).options)
     }
 
     @Test fun a_steamgriddb_kind_switched_off_is_not_missing() = runTest {
-        var extras = ArtExtras(square = false, landscape = false, portrait = false)
+        var extras = ArtExtras(square = false, landscape = false, portrait = false, hero = false)
         val rig = Rig(this, listOf(zelda.copy(have = Scrape.HAS_ART)), more = listOf(sgFake()), extras = { extras })
         rig.infoKnown(zelda)
         assertEquals(0, rig.controller.missingCount(rig.host.games))
-        extras = ArtExtras(square = false, landscape = false, portrait = true)
+        extras = ArtExtras(square = false, landscape = false, portrait = false, hero = true)
         assertEquals(1, rig.controller.missingCount(rig.host.games))
         val noKey = Rig(this, listOf(zelda.copy(have = Scrape.HAS_ART)), more = listOf(sgFake().apply { on = false }))
         noKey.infoKnown(zelda)
@@ -984,9 +1004,9 @@ class ArtworkControllerTest {
         val info = rig.controller.info!!
         assertTrue(info.updateSgdbNone(lacking, add = allSgdb))
         rig.controller.resetArt(null, setOf(ArtSlot.LANDSCAPE))
-        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT), info.sgdbNone(lacking))
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT, ArtSlot.HERO), info.sgdbNone(lacking))
         rig.controller.resetArt(setOf("GB"), setOf(ArtSlot.WHEEL))
-        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT), info.sgdbNone(lacking))   // another kind's Reset keeps it
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT, ArtSlot.HERO), info.sgdbNone(lacking))   // another kind's Reset keeps it
         rig.controller.resetArt(null)
         assertEquals(emptySet(), info.sgdbNone(lacking))
     }
@@ -1356,13 +1376,13 @@ class ArtworkControllerTest {
         assertEquals(listOf("https://g/Tetris-grid1", "https://g/Tetris-land1", "https://g/Zelda-grid1", "https://g/Zelda-land1"), rig.http.calls)
     }
 
-    @Test fun a_rom_games_saved_heroes_are_no_longer_offered() = runTest {
+    @Test fun a_rom_games_saved_heroes_are_offered() = runTest {
         val rig = Rig(this, listOf(tetris))
         val hero = ArtOption(ArtSlot.HERO, "https://g/h.png", SourceId.SGDB, "1", "30")
         val land = ArtOption(ArtSlot.LANDSCAPE, "https://g/l.png", SourceId.SGDB, "1", "31")
         val shot = ArtOption(ArtSlot.SCREENSHOT, "https://m/s.png", SourceId.SS, assetId = "ss/us")
         ArtOptionStore(rig.host).record(tetris.gamePath, listOf(hero, land, shot), ALL_LISTS)
-        assertEquals(listOf(land, shot), rig.controller.artOptions(tetris.gamePath, replaceExisting = false, autoSearch = false).options)
+        assertEquals(listOf(hero, land, shot), rig.controller.artOptions(tetris.gamePath, replaceExisting = false, autoSearch = false).options)
     }
 
     @Test fun options_from_saved_list_make_no_lookup() = runTest {
@@ -1821,7 +1841,7 @@ class ArtworkControllerTest {
         rig.host.files[ArtworkController.LOG_FILE] = logLines(
             "Roms/Game Boy (GB)/.media/screenshot/G.jpg" to sgdb,           // under a hand-placed G.png, which is shown
             "Roms/Game Boy (GB)/.media/screenshot/Mario v1.1.png" to sgdb,
-            "Roms/Game Boy (GB)/.media/hero/H.jpg" to sgdb,                 // moved by the scan, its log entry with it
+            "Roms/Game Boy (GB)/.media/hero/H.jpg" to sgdb,                 // the hero kind's own file: never moved
         )
         val move = rig.controller.legacyArtMove(src)
         val home = ContentRef("Home")
@@ -1834,23 +1854,26 @@ class ArtworkControllerTest {
         assertEquals("$gb/.media/screenshot/G.png", games.getValue("G.gb").screenshot)
         assertFalse(games.getValue("G.gb").heroShot)   // as the engine reads the shown file
         assertTrue(games.getValue("Mario v1.1.gb").heroShot)
-        assertEquals("$gb/.media/screenshot/H.jpg", games.getValue("H.gb").screenshot)
-        assertTrue(games.getValue("H.gb").heroShot)
+        assertNull(games.getValue("H.gb").screenshot)
+        assertFalse(games.getValue("H.gb").heroShot)
+        assertEquals("$gb/.media/hero/H.jpg", games.getValue("H.gb").hero)
+        assertEquals(listOf("H.jpg"), src.childNames("$gb/.media/hero"))
         // readArt agrees.
         val art = scanner.readArt(index)
-        assertEquals(listOf(false, true, true), listOf("G.gb", "Mario v1.1.gb", "H.gb").map { art.getValue(Triple("home", "Roms/Game Boy (GB)", it)).heroShot })
+        assertEquals(listOf(false, true, false), listOf("G.gb", "Mario v1.1.gb", "H.gb").map { art.getValue(Triple("home", "Roms/Game Boy (GB)", it)).heroShot })
+        assertEquals("$gb/.media/hero/H.jpg", art.getValue(Triple("home", "Roms/Game Boy (GB)", "H.gb")).hero)
     }
 
-    @Test fun aHandPlacedHeroMovedKeepsHeroDrawingUntilAFetchReplacesIt() = runTest {
+    @Test fun aHandPlacedHeroMovedEarlierKeepsHeroDrawingUntilAFetchReplacesIt() = runTest {
         val rig = Rig(this, listOf(tetris), FakeCredentials(devId = ""), more = listOf(shots("Tetris.gb")))
         rig.http.on("https://", OK_PNG)
         val media = rig.fs.ensurePath(Scrape.home, listOf("Roms", "GB", ".media"))!!
-        rig.fs.writeBytes(rig.fs.ensurePath(media, listOf("hero"))!!, "Tetris.jpg", byteArrayOf(5))
+        // An earlier one-time move put a hand-placed hero in the screenshot slot and listed it.
+        val moved = "Roms/GB/.media/screenshot/Tetris.jpg"
+        rig.fs.writeBytes(rig.fs.ensurePath(media, listOf("screenshot"))!!, "Tetris.jpg", byteArrayOf(5))
+        rig.host.files[MovedHeroes.FILE] = "$moved\n"
         rig.fs.writeBytes(rig.fs.ensurePath(media, listOf("boxart"))!!, "Tetris.png", byteArrayOf(6))
         ArtLogStore(rig.host, ArtworkController.LOG_FILE).add(listOf("Roms/GB/.media/boxart/Tetris.png" to null))   // the app's box
-        assertTrue(rig.controller.legacyArtMove(rig.fs).move(media, rig.fs.listChildren(media), listOf("Roms", "GB", ".media")))
-        val moved = "Roms/GB/.media/screenshot/Tetris.jpg"
-        assertContentEquals(byteArrayOf(5), rig.fs.bytesAt("Home/$moved"))
         assertTrue(moved in rig.controller.heroShots())   // the scan's hero set
         // Reset: never deleted (not logged), and the engine's re-read still draws it as a hero.
         rig.controller.resetArt(setOf("GB"))
@@ -1961,34 +1984,36 @@ class ArtworkControllerTest {
         rig.creds.sgdbKey = "KEY"
         assertTrue(rig.controller.sgdbOn)
         assertEquals(
-            listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT),
+            listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO),
             rig.controller.kindsOn(tetris.gamePath),
         )
         // No 3D box; SteamGridDB's kinds as a ROM game's.
         assertEquals(
-            listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT),
+            listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO),
             rig.controller.kindsOn(app.gamePath),
         )
         val (all, _) = sgRig(listOf(tetris, app), extras = ArtExtras(box2d = true, wheel = true, mix = true, portrait = true))
         assertEquals(
-            listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT),
+            listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO),
             all.controller.kindsOn(tetris.gamePath),
         )
         assertEquals(
-            listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT),
+            listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO),
             all.controller.kindsOn(app.gamePath),
         )
-        val (some, _) = sgRig(listOf(app), extras = ArtExtras(square = false, landscape = true, portrait = false))
+        val (some, _) = sgRig(listOf(app), extras = ArtExtras(square = false, landscape = true, portrait = false, hero = false))
         assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.LANDSCAPE), some.controller.kindsOn(app.gamePath))
         val (none, _) = sgRig(listOf(app), key = null)
         assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D), none.controller.kindsOn(app.gamePath))   // its box always
     }
 
     @Test fun steamgriddb_tabs_follow_their_switches() = runTest {
-        val (rig, _) = sgRig(listOf(tetris), extras = ArtExtras(square = false, landscape = true, portrait = false))
+        val (rig, _) = sgRig(listOf(tetris), extras = ArtExtras(square = false, landscape = true, portrait = false, hero = false))
         assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.LANDSCAPE), rig.controller.kindsOn(tetris.gamePath))
-        val (other, _) = sgRig(listOf(tetris), extras = ArtExtras(square = true, landscape = false, portrait = true))
+        val (other, _) = sgRig(listOf(tetris), extras = ArtExtras(square = true, landscape = false, portrait = true, hero = false))
         assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.SQUARE, ArtSlot.PORTRAIT), other.controller.kindsOn(tetris.gamePath))
+        val (hero, _) = sgRig(listOf(tetris), extras = ArtExtras(square = false, landscape = false, portrait = false, hero = true))
+        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.HERO), hero.controller.kindsOn(tetris.gamePath))
         // Switched on but no key: none.
         val (noKey, _) = sgRig(listOf(tetris), key = null, extras = ArtExtras(square = true, landscape = true, portrait = true))
         assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D), noKey.controller.kindsOn(tetris.gamePath))
@@ -2185,7 +2210,7 @@ class ArtworkControllerTest {
         assertTrue(pixels.encoded.isEmpty())
     }
 
-    @Test fun a_game_pick_never_puts_a_hero_over_a_real_screenshot() = runTest {
+    @Test fun a_game_pick_writes_the_hero_into_its_own_slot_never_over_the_screenshot() = runTest {
         val sg = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.HERO, ArtSlot.SQUARE)).apply {
             byMatch = true
             offer("Tetris.gb", ArtSlot.HERO, "https://g/2-hero", gameId = "2")
@@ -2199,7 +2224,8 @@ class ArtworkControllerTest {
         assertTrue(rig.controller.pickGame(tetris.gamePath, GameChoice(SourceId.SGDB, "2", "Tetris", null)))
         assertContentEquals(real, rig.fs.bytesAt(shotPath))
         assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.png"))
-        assertEquals(0, rig.http.count("2-hero"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/hero/Tetris.webp") ?: rig.fs.bytesAt("Home/Roms/GB/.media/hero/Tetris.png"))
+        assertEquals(1, rig.http.count("2-hero"))
     }
 
     /** ScreenScraper (every kind in its one answer) and SteamGridDB (a request per kind), as the app has them. */
@@ -2209,6 +2235,7 @@ class ArtworkControllerTest {
             on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
             on("grids/game/", Scrape.json(SgdbFixtures.grids))
             on("logos/game/", Scrape.json(SgdbFixtures.logos))
+            on("heroes/game/", Scrape.json(SgdbFixtures.heroes))
             on("https://cdn2.", OK_PNG)
         }
         val rig = Rig(this, games.toList(), creds, more = listOf(SteamGridDbSource(sgHttp, { creds.sgdbKey }, { 0L }) {}))
@@ -2221,14 +2248,19 @@ class ArtworkControllerTest {
     private fun sgApi(http: FakeHttp) = http.calls.filter { it.startsWith(Sgdb.API) }
 
     private val ssWhole = ScraperMedia.SLOTS.toSet()
-    private val sgRide = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)
+    private val sgRide = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO)
 
     @Test fun a_bulk_fetch_saves_screenscrapers_whole_list_and_steamgriddbs_asked_kinds_at_no_extra_request() = runTest {
         val (rig, sgHttp) = ssSgRig(tetris)
         rig.controller.fetchMissing()
         advanceUntilIdle()
         assertEquals(1, rig.http.count("jeuInfos"))
-        assertEquals(listOf("search/autocomplete", "512x512", "920x430", "600x900"), sgApi(sgHttp).map { u -> listOf("search/autocomplete", "512x512", "920x430", "600x900", "logos").first { it in u } })
+        assertEquals(
+            listOf("search/autocomplete", "512x512", "920x430", "600x900", "heroes"),
+            sgApi(sgHttp).map { u -> listOf("search/autocomplete", "512x512", "920x430", "600x900", "heroes", "logos").first { it in u } },
+        )
+        // The hero is saved in the list as the other kinds are.
+        assertTrue(ArtOptionStore(rig.host).get(tetris.gamePath)!!.options.any { it.source == SourceId.SGDB && it.slot == ArtSlot.HERO })
         val saved = assertNotNull(ArtOptionStore(rig.host).get(tetris.gamePath))
         assertEquals(mapOf(SourceId.SS to ssWhole, SourceId.SGDB to sgRide), saved.complete)
         // ScreenScraper's kinds the game was not asked for (the 2D box and wheel are off) are in the list all the same.
@@ -2249,24 +2281,24 @@ class ArtworkControllerTest {
         rig.controller.fetchMissing()
         advanceUntilIdle()
         assertEquals(1, rig.http.count("jeuInfos"))   // the info-only lookup, nothing more
-        assertEquals(4, sgApi(sgHttp).size)   // the search and the three kinds it lacked
+        assertEquals(5, sgApi(sgHttp).size)   // the search and the four kinds it lacked
         val saved = assertNotNull(ArtOptionStore(rig.host).get(had.gamePath))
         assertEquals(mapOf(SourceId.SS to ssWhole, SourceId.SGDB to sgRide), saved.complete)
         assertEquals(setOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.WHEEL), saved.options.filter { it.source == SourceId.SS }.map { it.slot }.toSet())
         rig.controller.artOptions(had.gamePath, replaceExisting = false)
         assertEquals(1, rig.http.count("jeuInfos"))
-        assertEquals(5, sgApi(sgHttp).size)   // the logos
+        assertEquals(6, sgApi(sgHttp).size)   // the logos
     }
 
     @Test fun change_art_on_a_game_never_fetched_asks_every_list() = runTest {
         val (rig, sgHttp) = ssSgRig(tetris)
         rig.controller.artOptions(tetris.gamePath, replaceExisting = false)
         assertEquals(1, rig.http.count("jeuInfos"))
-        assertEquals(5, sgApi(sgHttp).size)   // the search, three grid kinds and the logos
+        assertEquals(6, sgApi(sgHttp).size)   // the search, three grid kinds, the heroes and the logos
         assertEquals(mapOf(SourceId.SS to ssWhole, SourceId.SGDB to sgRide + ArtSlot.WHEEL), ArtOptionStore(rig.host).get(tetris.gamePath)!!.complete)
         rig.controller.artOptions(tetris.gamePath, replaceExisting = false)
         assertEquals(1, rig.http.count("jeuInfos"))
-        assertEquals(5, sgApi(sgHttp).size)
+        assertEquals(6, sgApi(sgHttp).size)
     }
 
     @Test fun picking_another_game_asks_that_source_again() = runTest {

@@ -63,6 +63,7 @@ data class GameEntry(
     val squareRef: ContentRef? = null,     // .media/square/<name> (Grid and Carousel tiles)
     val landscapeRef: ContentRef? = null,  // .media/landscape/<name> (wide tiles and backgrounds without a screenshot)
     val portraitRef: ContentRef? = null,   // .media/portrait/<name> (known, not shown)
+    val heroRef: ContentRef? = null,       // .media/hero/<name> (a game list's background)
     val heroShot: Boolean = false,         // the screenshot is a SteamGridDB hero ([IndexedGame.heroShot])
     val folder: ContentRef,
     val sourceId: String,
@@ -136,6 +137,7 @@ class LibraryScanner(
         val wheel: Map<String, ContentRef> = emptyMap(), val mix: Map<String, ContentRef> = emptyMap(),
         val square: Map<String, ContentRef> = emptyMap(),
         val landscape: Map<String, ContentRef> = emptyMap(), val portrait: Map<String, ContentRef> = emptyMap(),
+        val hero: Map<String, ContentRef> = emptyMap(),
         /** The names in [screenshot] whose file is a SteamGridDB hero ([heroShots]); an extra folder's own files never are. */
         val heroes: Set<String> = emptySet(),
         /** An extra folder's home mirror alone ([withMirror]), for a game's picked slots. */
@@ -160,6 +162,7 @@ class LibraryScanner(
                 screenshot = mirrorName?.let { m?.screenshot?.get(it) }?.value ?: shotName?.let { screenshot[it] }?.value,
                 wheel = slot(ArtSlot.WHEEL, wheel, m?.wheel), mix = slot(ArtSlot.MIX, mix, m?.mix), square = slot(ArtSlot.SQUARE, square, m?.square),
                 landscape = slot(ArtSlot.LANDSCAPE, landscape, m?.landscape), portrait = slot(ArtSlot.PORTRAIT, portrait, m?.portrait),
+                hero = slot(ArtSlot.HERO, hero, m?.hero),
                 heroShot = if (mirrorName != null) mirrorName in m?.heroes.orEmpty() else shotName != null && shotName in heroes,
             )
         }
@@ -548,7 +551,7 @@ class LibraryScanner(
         return FolderLookup(
             mirror.box3d + own.box3d, mirror.box2d + own.box2d, mirror.screenshot + own.screenshot, own.names,
             mirror.wheel + own.wheel, mirror.mix + own.mix, mirror.square + own.square,
-            mirror.landscape + own.landscape, mirror.portrait + own.portrait,
+            mirror.landscape + own.landscape, mirror.portrait + own.portrait, mirror.hero + own.hero,
             heroes = own.heroes + (mirror.heroes - own.screenshot.keys), mirror = mirror,
         )
     }
@@ -599,7 +602,8 @@ class LibraryScanner(
      * Only the typed folders: an untyped `.media/<name>.png` (NX Redux's old mix) is not a game's art. The 2D box is
      * `boxart2d/`, else the legacy `box2d/` per name. An extra folder's own `.media` ([heroDir] null) is only read, never
      * moved to the typed names ([com.nxredux.mobile.scraper.LegacyArtMove]): its legacy `grid/` reads as the 2D box and
-     * `hero/` as the screenshot, each under the typed folder's file of the same name.
+     * its `hero/` also as the screenshot (as it has always been shown), each under the typed folder's file of the same
+     * name. `hero/` is the hero everywhere.
      */
     private suspend fun mediaLookup(
         media: List<Entry>, names: Map<String, String>, reuse: Boolean = false, heroes: HeroShots, heroDir: List<String>?,
@@ -618,7 +622,7 @@ class LibraryScanner(
         val legacyShots = if (extraOwn) art.subArtFiles(media, "hero", artMaps, reuse).mapValues { it.value.ref } else emptyMap()
         return FolderLookup(
             sub("boxart"), legacyBox + sub("box2d") + sub("boxart2d"), legacyShots + shotFiles.mapValues { it.value.ref }, names, sub("wheel"), sub("mix"), sub("square"),
-            sub("landscape"), sub("portrait"),
+            sub("landscape"), sub("portrait"), sub(ArtSlot.HERO.folder),
             heroes = hero,
         )
     }

@@ -76,6 +76,7 @@ object ArtworkService {
                     ArtExtras(
                         settings.artBox2d, settings.artWheel, settings.artMix,
                         square = settings.artSquare, landscape = settings.artLandscape, portrait = settings.artPortrait,
+                        hero = settings.artHero,
                     )
                 },
                 pixels = fitter,

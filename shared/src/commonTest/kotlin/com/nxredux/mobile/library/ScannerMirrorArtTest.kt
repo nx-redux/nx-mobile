@@ -29,7 +29,7 @@ class ScannerMirrorArtTest {
         "Home/Roms/.sources" to listOf("x1"),
         "Home/Roms/.sources/x1" to listOf("My Sega Genesis"),
         "Home/Roms/.sources/x1/My Sega Genesis" to listOf(".media"),
-        mirror to listOf("Sonic.png", "boxart", "box2d", "grid", "hero"),   // grid/ and hero/: not read
+        mirror to listOf("Sonic.png", "boxart", "box2d", "grid", "hero"),   // grid/: not read; hero/: the hero
         "$mirror/boxart" to listOf("Sonic.png"),
         "$mirror/box2d" to listOf("Sonic.jpg"),
         "$mirror/grid" to listOf("Sonic.jpg"),
@@ -47,7 +47,8 @@ class ScannerMirrorArtTest {
         val game = sonic(baseDirs + ("sd/Ext/My Sega Genesis" to listOf("Sonic.md")))
         assertEquals(ContentRef("$mirror/boxart/Sonic.png"), game.boxartRef)
         assertEquals(ContentRef("$mirror/box2d/Sonic.jpg"), game.box2dRef)
-        assertNull(game.screenshotRef)   // the mirror's untyped Sonic.png is not art
+        assertNull(game.screenshotRef)   // the mirror's untyped Sonic.png is not art, nor its hero a screenshot
+        assertEquals(ContentRef("$mirror/hero/Sonic.jpg"), game.heroRef)
     }
 
     @Test fun ownWinsPerTypedSlot() = runTest {
@@ -86,7 +87,8 @@ class ScannerMirrorArtTest {
         val index = LibraryScanner(src, Sidecars(src, MemorySidecarStore()) { home }, legacyMove = { move }).scan(home, listOf(x1), emptyMap())
         val games = index.toSystems().flatMap { it.games }.associateBy { it.fileName }
         assertEquals(ContentRef("$own/grid/Sonic.png"), games.getValue("Sonic.md").box2dRef)
-        assertEquals(ContentRef("$own/hero/Sonic.jpg"), games.getValue("Sonic.md").screenshotRef)
+        assertEquals(ContentRef("$own/hero/Sonic.jpg"), games.getValue("Sonic.md").screenshotRef)   // as it has always been shown
+        assertEquals(ContentRef("$own/hero/Sonic.jpg"), games.getValue("Sonic.md").heroRef)
         assertEquals(ContentRef("$own/boxart2d/Streets.jpg"), games.getValue("Streets.md").box2dRef)   // the new folder's wins
         assertEquals(listOf("grid", "hero", "boxart2d"), src.childNames(own))                         // nothing made or moved
         assertEquals(listOf("Sonic.png", "Streets.png"), src.childNames("$own/grid"))
@@ -232,9 +234,12 @@ class ScannerMirrorArtTest {
         val index = scanner.scan(home, emptyList(), emptyMap())
         val g = index.toSystems().flatMap { it.games }.single { it.fileName == "G.gb" }
         assertEquals(ContentRef("$gb/.media/boxart2d/G.png"), g.box2dRef)
-        assertEquals(ContentRef("$gb/.media/screenshot/G.jpg"), g.screenshotRef)
-        assertTrue(g.heroShot)   // the log as it is after the move
+        // The hero stays in its own folder and is read as the hero: never moved into the screenshot.
+        assertNull(g.screenshotRef)
+        assertFalse(g.heroShot)
+        assertEquals(ContentRef("$gb/.media/hero/G.jpg"), g.heroRef)
         assertNull(src.childNames("$gb/.media/grid"))
-        assertTrue(src.childNames("$gb/.media")!!.none { it == "hero" })
+        assertEquals(listOf("G.jpg"), src.childNames("$gb/.media/hero"))
+        assertTrue(log.contains("Roms/Game Boy (GB)/.media/hero/G.jpg"))
     }
 }

@@ -314,6 +314,10 @@ interface AppSettings {
     var artPortrait: Boolean
         get() = true
         set(value) {}
+    /** Art settings → Hero art: a fetch also downloads SteamGridDB's hero art, with its key (default on). */
+    var artHero: Boolean
+        get() = true
+        set(value) {}
     /** Art settings → Fetch while browsing: the top screen fetches a highlighted game's missing art and its info (default on). */
     var fetchGameInfo: Boolean
         get() = true

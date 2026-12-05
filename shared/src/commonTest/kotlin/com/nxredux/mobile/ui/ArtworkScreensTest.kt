@@ -67,6 +67,7 @@ class ArtworkScreensTest {
         override var artSquare = true
         override var artLandscape = true
         override var artPortrait = true
+        override var artHero = true
         override var artWheelMigrated = false
         override var fetchGameInfo = true
     }
@@ -414,7 +415,7 @@ class ArtworkScreensTest {
         r.state.pick(ArtworkAction.SETTINGS)
         r.state.openReset()
         assertEquals(
-            listOf("Screenshots", "3D boxes", "2D boxes", "Wheels", "Mixes", "Square art", "Landscape art", "Portrait art", "", "All art"),
+            listOf("Screenshots", "3D boxes", "2D boxes", "Wheels", "Mixes", "Square art", "Landscape art", "Portrait art", "Hero art", "", "All art"),
             resetRows(r.state.resetScreen()).map { it.label },
         )
     }
@@ -704,7 +705,7 @@ class ArtworkScreensTest {
         val r = rig(sgdb = true)
         r.state.openArtSettings()
         val account = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.SQUARE, ArtworkSettingKind.LANDSCAPE, ArtworkSettingKind.PORTRAIT, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SS_SIGNUP, ArtworkSettingKind.SGDB_KEY, ArtworkSettingKind.SGDB_GET, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.OPTIMIZE, ArtworkSettingKind.RESET), account.rows.filter { it.selectable }.map { it.kind })
+        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.SQUARE, ArtworkSettingKind.LANDSCAPE, ArtworkSettingKind.PORTRAIT, ArtworkSettingKind.HERO, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SS_SIGNUP, ArtworkSettingKind.SGDB_KEY, ArtworkSettingKind.SGDB_GET, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.OPTIMIZE, ArtworkSettingKind.RESET), account.rows.filter { it.selectable }.map { it.kind })
         // One group per account, each sign-up link under its own row, then Storage.
         assertEquals(listOf("Art to fetch", "ScreenScraper account", "SteamGridDB account", "Storage"), account.rows.filter { it.kind == ArtworkSettingKind.SECTION }.map { it.label })
         val keyRow = account.rows.indexOfFirst { it.kind == ArtworkSettingKind.SGDB_KEY }
@@ -1234,12 +1235,12 @@ class ArtworkScreensTest {
         fun rows() = assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows
         fun row(k: ArtworkSettingKind) = rows().first { it.kind == k }
         fun at(k: ArtworkSettingKind) = rows().indexOfFirst { it.kind == k }
-        val kinds = listOf(ArtworkSettingKind.SQUARE, ArtworkSettingKind.LANDSCAPE, ArtworkSettingKind.PORTRAIT)
+        val kinds = listOf(ArtworkSettingKind.SQUARE, ArtworkSettingKind.LANDSCAPE, ArtworkSettingKind.PORTRAIT, ArtworkSettingKind.HERO)
         assertEquals(
-            listOf("Art to fetch", "Replace existing art", "2D box art", "Wheel", "Mix", "Square art", "Landscape art", "Portrait art", "Fetch while browsing"),
-            rows().take(9).map { it.label },
+            listOf("Art to fetch", "Replace existing art", "2D box art", "Wheel", "Mix", "Square art", "Landscape art", "Portrait art", "Hero art", "Fetch while browsing"),
+            rows().take(10).map { it.label },
         )
-        assertEquals(listOf("On", "On", "On"), kinds.map { row(it).secondary })
+        assertEquals(listOf("On", "On", "On", "On"), kinds.map { row(it).secondary })
         for (k in kinds) {
             assertFalse(row(k).enabled)
             assertEquals("Needs a SteamGridDB key", row(k).hint)
@@ -1267,17 +1268,22 @@ class ArtworkScreensTest {
         assertFalse(r.settings.artSquare); assertEquals("Off", row(ArtworkSettingKind.SQUARE).secondary)
         r.state.settingEvent(NxSettingEvent.Choose(at(ArtworkSettingKind.LANDSCAPE), 0))
         assertFalse(r.settings.artLandscape)
+        r.state.select(at(ArtworkSettingKind.HERO)); r.state.onButton(NxButton.A)
+        assertFalse(r.settings.artHero); assertEquals("Off", row(ArtworkSettingKind.HERO).secondary)
     }
 
     @Test fun no_steamgriddb_kind_rows_in_a_build_without_steamgriddb() = runTest {
         val r = rig()
         r.state.openArtSettings()
         val rows = assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows
-        assertTrue(rows.none { it.kind == ArtworkSettingKind.SQUARE || it.kind == ArtworkSettingKind.LANDSCAPE || it.kind == ArtworkSettingKind.PORTRAIT })
+        assertTrue(rows.none { it.kind == ArtworkSettingKind.SQUARE || it.kind == ArtworkSettingKind.LANDSCAPE || it.kind == ArtworkSettingKind.PORTRAIT || it.kind == ArtworkSettingKind.HERO })
     }
 
     @Test fun reset_names_a_steamgriddb_kind_still_on_only_while_a_key_is_set() {
-        val s = Settings().apply { artSquare = true; artLandscape = false; artPortrait = true }
+        val s = Settings().apply { artSquare = true; artLandscape = false; artPortrait = true; artHero = false }
+        assertFalse(artFetchedOn(ArtSlot.HERO, s, sgdbKeySet = true))
+        assertTrue(artFetchedOn(ArtSlot.HERO, Settings(), sgdbKeySet = true))
+        assertFalse(artFetchedOn(ArtSlot.HERO, Settings(), sgdbKeySet = false))
         assertTrue(artFetchedOn(ArtSlot.SQUARE, s, sgdbKeySet = true))
         assertFalse(artFetchedOn(ArtSlot.LANDSCAPE, s, sgdbKeySet = true))
         assertTrue(artFetchedOn(ArtSlot.PORTRAIT, s, sgdbKeySet = true))

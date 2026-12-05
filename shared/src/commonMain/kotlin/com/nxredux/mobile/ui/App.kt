@@ -1013,11 +1013,12 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
                 Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
                 return
             }
-            // The selected game's own picture ([backgroundArt]): its screenshot, else its landscape art (or SteamGridDB
-            // hero) on a landscape screen. Backdrop: under its shade. List: shifted right of centre so the middle
-            // shows, with the diagonal fade. Any list (Recently Played, a collection, a console): never a folder or console
-            // background. Last its generated abstract picture ([gameBackground]), as a screenshot, an Android game's too.
-            // List: Layouts → List art picks that picture, a boxed one on the right, or none ([listArtShown]).
+            // The selected game's own picture: on a landscape screen its hero, else its screenshot, else (Backdrop
+            // only, [gameBackground]; never List, [listBackground]) its landscape art; on a portrait one its real
+            // screenshot. Backdrop: under its shade. List: shifted right of centre so the middle shows, with the
+            // diagonal fade. Any list (Recently Played, a collection, a console): never a folder or console background.
+            // Last its generated abstract picture, as a screenshot, an Android game's too. List: Layouts → List art
+            // picks that picture, a boxed one on the right, or none ([listArtShown]).
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val portrait = maxHeight > maxWidth
                 if (back == GameListBack.BACKDROP) {

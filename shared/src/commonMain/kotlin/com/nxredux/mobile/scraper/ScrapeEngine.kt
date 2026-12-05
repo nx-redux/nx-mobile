@@ -31,7 +31,7 @@ import kotlin.time.TimeSource
  * sources have all stopped stays WAITING and the run ends PAUSED ([ALL_STOPPED]) so Resume retries it.
  *
  * An Android game ([LibraryGameRef.android]) has its own flow ([scrapeAndroid]): ScreenScraper looked up by label for
- * its `ss` screenshot, and SteamGridDB by label for the square, landscape and portrait art it lacks, written only to
+ * its `ss` screenshot, and SteamGridDB by label for the square, landscape, portrait and hero art it lacks, written only to
  * [androidArt] (never the index or the written-art log), then [onAndroidArt]; its 2D box and wheel come only
  * from Change art picks. While Mix is on, its mix is built from its pictures ([makeAndroidMix]) and stored beside them.
  * Without [androidArt], or with neither source, Android games are skipped.
@@ -92,7 +92,7 @@ class ScrapeEngine(
          * [GameInfoStore.UNREAD_TRIES] in a row make it a miss.
          */
         const val INFO_UNREAD = "Couldn't read ScreenScraper's answer"
-        /** Done with a SteamGridDB hero as the screenshot (no real one), or Partial without a screenshot. */
+        /** Done with landscape art standing in for the screenshot (no real one), or Partial without a screenshot. */
         const val NO_SCREENSHOT = "no screenshot"
         /** Partial: a screenshot but no box. */
         const val NO_BOX = "no box"
@@ -109,7 +109,7 @@ class ScrapeEngine(
 
         /**
          * A Done game's reason: the sources that wrote its files ([ArtSource.shortLabel], in the order they wrote),
-         * then [NO_SCREENSHOT] when the screenshot is a hero; null when nothing names a source.
+         * then [NO_SCREENSHOT] when landscape art stands in for the screenshot; null when nothing names a source.
          */
         internal fun doneReason(writers: Collection<String>, standInOnly: Boolean): String? =
             listOfNotNull(writers.joinToString(", ").ifEmpty { null }, NO_SCREENSHOT.takeIf { standInOnly })
@@ -118,17 +118,15 @@ class ScrapeEngine(
         private val BOX_SLOTS = setOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.GRID)
         /** The 2D box's hit kinds, in the order they are tried: a 2D box, then a grid. */
         private val BOX_2D_SLOTS = listOf(ArtSlot.BOX_2D, ArtSlot.GRID)
-        /** The screenshot's hit kinds, in the order they are tried: a screenshot, then a hero (written as one, [fileSlot]). */
-        private val SHOT_SLOTS = listOf(ArtSlot.SCREENSHOT, ArtSlot.HERO)
         /** SteamGridDB's kinds an Android game is offered in Change art (its store has a slot for each). */
-        private val ANDROID_SGDB_SLOTS = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL)
+        private val ANDROID_SGDB_SLOTS = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO, ArtSlot.WHEEL)
 
         /**
          * SteamGridDB's kinds: fetched beside a game fetched anyway, and on their own for a game lacking only them
          * ([sgdbWants]); none is asked for in the status's count, though landscape art on file stands in for a screenshot
          * none of the sources had ([ArtHave]).
          */
-        internal val RIDE_ALONG = listOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)
+        internal val RIDE_ALONG = listOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO)
         /** The box chain's order where box art is drawn: boxart, then box2d. */
         private val BOX_CHAIN = listOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D)
         /** The slots a mix is made from ([makeMix]); writing one of them makes the app's own mix again. */
@@ -181,6 +179,7 @@ class ScrapeEngine(
                 square = pick(ArtSlot.SQUARE, c.square, before.square, after.square),
                 landscape = pick(ArtSlot.LANDSCAPE, c.landscape, before.landscape, after.landscape),
                 portrait = pick(ArtSlot.PORTRAIT, c.portrait, before.portrait, after.portrait),
+                hero = pick(ArtSlot.HERO, c.hero, before.hero, after.hero),
                 heroShot = if (shot == after.screenshot) after.heroShot else c.heroShot,
             )
         }
@@ -768,7 +767,7 @@ class ScrapeEngine(
     }
 
     /**
-     * [t]'s slots on disk (the 2D box: `boxart2d/`, else the legacy `box2d/`; never `grid/` or `hero/`); the `.media`
+     * [t]'s slots on disk (the 2D box: `boxart2d/`, else the legacy `box2d/`; never `grid/`); the `.media`
      * folder is found once. [ArtRefs.heroShot]: the screenshot is a hero ([LoggedArt.hero]: its written-art origin is
      * SteamGridDB, or a moved hand-placed hero); not looked up without [heroes].
      */
@@ -785,7 +784,8 @@ class ScrapeEngine(
         return ArtRefs(
             boxart = slot(ArtSlot.BOX_3D.folder), box2d = slot(ArtSlot.BOX_2D.folder) ?: slot(LEGACY_BOX2D_FOLDER),
             screenshot = shot?.ref?.value, wheel = slot(ArtSlot.WHEEL.folder), mix = slot(ArtSlot.MIX.folder), square = slot(ArtSlot.SQUARE.folder),
-            landscape = slot(ArtSlot.LANDSCAPE.folder), portrait = slot(ArtSlot.PORTRAIT.folder), heroShot = heroShot,
+            landscape = slot(ArtSlot.LANDSCAPE.folder), portrait = slot(ArtSlot.PORTRAIT.folder), hero = slot(ArtSlot.HERO.folder),
+            heroShot = heroShot,
         )
     }
 
@@ -806,9 +806,8 @@ class ScrapeEngine(
     /**
      * A ROM game: asks [known] in order (those in [stopped] left out) only for the kinds it lacks (box: each source's
      * box slots in its hit order; screenshot), each kind from the first hit that downloads and fits; a source that
-     * throws [SourceStop] is [stop]ped and the next one asked. SteamGridDB's kinds are written into the standard
-     * folders ([fileSlot]): a grid is a 2D box (asked with the box), a hero a screenshot (asked with the screenshot,
-     * tried after a source's screenshots; a hero written is noted [NO_SCREENSHOT] on a DONE). A DONE names the sources
+     * throws [SourceStop] is [stop]ped and the next one asked. A grid is written as the 2D box ([fileSlot], asked with
+     * the box). A DONE names the sources
      * that wrote ([doneReason]); a PARTIAL names what is missing ([NO_BOX], [NO_SCREENSHOT]). Without [replace], art
      * already on disk counts (placed since the last scan: never overwritten, and reported when it completes the game).
      * DONE = every wanted kind written, PARTIAL = some, NOT_FOUND = none; null = nothing written, and every source
@@ -820,7 +819,7 @@ class ScrapeEngine(
      * else a grid) as its own download beside the 3D one (a 2D box written while the game has no box is its box, as
      * without the setting); with the wheel on ([ArtExtras.wheel]) its wheel, from the first source that has
      * one. Neither is ever a reason to fetch a game nor counts toward
-     * DONE. SteamGridDB's square, landscape and portrait art ride along the same way, each only while its switch is on
+     * DONE. SteamGridDB's square, landscape, portrait and hero art ride along the same way, each only while its switch is on
      * ([ArtExtras.fetches]): one switched off is neither asked for (not even by the wide pass) nor written, and its
      * files already on disk are kept. A game lacking only those kinds asks SteamGridDB alone, only for them: DONE when
      * one was written, NOT_FOUND when none was (the kinds SteamGridDB answered it has none of are remembered,
@@ -885,7 +884,7 @@ class ScrapeEngine(
         // The extras: without Replace only when the index and the disk have none.
         var want2d = ex.box2d && (replace || !(ref.have.box2d || onDisk.box2d))
         var wantWheel = ex.wheel && (replace || !(ref.have.wheel || onDisk.wheel))
-        // SteamGridDB's kinds (square, landscape, portrait) a source here offers ([RIDE_ALONG]); without Replace, not one
+        // SteamGridDB's kinds (square, landscape, portrait, hero) a source here offers ([RIDE_ALONG]); without Replace, not one
         // already on file or that SteamGridDB said it has none of for this game.
         val wantRide = RIDE_ALONG.filterTo(HashSet()) { k ->
             ex.fetches(k) && known.any { k in it.slots } && (replace || (ref.art.of(k) == null && before.of(k) == null))
@@ -949,23 +948,14 @@ class ScrapeEngine(
         val wrote = HashSet<ArtSlot>()
         /** The fitted images written for this game, by the folder written (the mix's inputs: never read back from disk). */
         val fresh = HashMap<ArtSlot, ByteArray>()
-        /** The screenshot written is a SteamGridDB hero, not a real screenshot. */
+        /** No real screenshot: landscape art stands in for it. */
         var standInOnly = false
-        /**
-         * A hero may write the screenshot slot only when it holds no file or a hero (never over a real screenshot, the
-         * app's or a hand-placed one, Replace included).
-         */
-        val heroMayWrite = before.screenshot == null || before.heroShot
-        /** A hero was written this run: only a stand-in, so a later source's real screenshot still replaces it. */
-        var heroHere = false
-        /** A hero was offered for a screenshot kept as real ([heroMayWrite] false): the game is not missing one. */
-        var heroWithheld = false
         /** The sources that wrote a file for this game, in order (the Done reason). */
         val writers = LinkedHashSet<String>()
         /**
          * The user's picks read again right before a write (a pick made while this game is fetched): a slot picked since
          * the check above is no longer wanted, as for a game picked before ([applyPicks]; a counted kind leaves the
-         * count), and a hero written here is no longer replaced. [hits] less those whose file slot is picked now.
+         * count). [hits] less those whose file slot is picked now.
          */
         suspend fun pickedSince(hits: List<ArtHit>): List<ArtHit> {
             if (hits.isEmpty()) return hits
@@ -974,7 +964,6 @@ class ScrapeEngine(
                 val counted = listOf(needBox, needShot).count { it }
                 applyPicks(now)
                 wantedCount -= counted - listOf(needBox, needShot).count { it }
-                if (ArtSlot.SCREENSHOT in now) heroHere = false
                 picks = now
             }
             return hits.filter { it.slot.fileSlot !in now }
@@ -983,7 +972,7 @@ class ScrapeEngine(
          * The hit kind of the first hit that downloads, fits (to its kind's cap) and is written (in its [fileSlot]), or
          * null; a failed write stops (the job pauses). A hit whose file slot is picked ([pickedSince]) is never tried.
          */
-        suspend fun firstWritten(all: List<ArtHit>, over: Boolean = replace): ArtSlot? {
+        suspend fun firstWritten(all: List<ArtHit>): ArtSlot? {
             val hits = pickedSince(all)
             for (hit in hits) {
                 val image = hit.bytes?.takeIf { it.isNotEmpty() } ?: run { flush(); download(hit.url) } ?: continue
@@ -992,7 +981,7 @@ class ScrapeEngine(
                 // Read again right before the write (the download may have taken a while): a pick made meanwhile wins.
                 val written = pickWrites.withLock {
                     if (pickedSince(listOf(hit)).isEmpty()) return null
-                    writeSlot(target, hit.slot, fitted, hit.origin, over, ls)
+                    writeSlot(target, hit.slot, fitted, hit.origin, replace, ls)
                 }
                 if (written) {
                     wrote += hit.slot.fileSlot; fresh[hit.slot.fileSlot] = fitted.bytes; return hit.slot
@@ -1020,8 +1009,7 @@ class ScrapeEngine(
                     if (needBox) addAll(src.slots intersect BOX_SLOTS)
                     if (want3d && ArtSlot.BOX_3D in src.slots) add(ArtSlot.BOX_3D)
                     if (want2d) addAll(src.slots intersect BOX_2D_SLOTS)
-                    if (needShot) addAll(src.slots intersect SHOT_SLOTS)
-                    else if (heroHere && ArtSlot.SCREENSHOT in src.slots) add(ArtSlot.SCREENSHOT)
+                    if (needShot && ArtSlot.SCREENSHOT in src.slots) add(ArtSlot.SCREENSHOT)
                     if (wantWheel && ArtSlot.WHEEL in src.slots) add(ArtSlot.WHEEL)
                     if (wantMix && ArtSlot.MIX in src.slots) add(ArtSlot.MIX)
                     if (isNotEmpty()) addAll(wantRide intersect src.slots)
@@ -1063,16 +1051,9 @@ class ScrapeEngine(
                     want2d = false; writers += src.shortLabel
                     if (needBox) { needBox = false; got++; if (replace) removeStaleHigherBoxes(target, ArtSlot.BOX_2D, wrote, picks, ls) }
                 }
-                // The screenshot: a screenshot hit, else a hero (the stand-in noted on a DONE; only where [heroMayWrite]).
-                // A hero written here is replaced by a later source's real screenshot (over it: it is this run's own file).
-                val shotHits = hits.filter { it.slot == ArtSlot.SCREENSHOT } +
-                    (if (needShot && heroMayWrite) hits.filter { it.slot == ArtSlot.HERO } else emptyList())
-                if (needShot && !heroMayWrite && hits.any { it.slot == ArtSlot.HERO }) heroWithheld = true
-                if (!storageFailed && (needShot || heroHere) && shotHits.isNotEmpty()) {
-                    firstWritten(shotHits, over = replace || heroHere)?.let { slot ->
-                        if (needShot) { needShot = false; got++ }
-                        heroHere = slot == ArtSlot.HERO; standInOnly = heroHere; writers += src.shortLabel
-                    }
+                if (!storageFailed && needShot) firstWritten(hits.filter { it.slot == ArtSlot.SCREENSHOT })?.let {
+                    if (needShot) { needShot = false; got++ }
+                    writers += src.shortLabel
                 }
                 // The source's mix, placed on the mix canvas; the app builds none then.
                 if (!storageFailed && wantMix) firstWritten(hits.filter { it.slot == ArtSlot.MIX })?.let {
@@ -1084,7 +1065,7 @@ class ScrapeEngine(
                 if (!storageFailed && wantWheel && firstWritten(hits.filter { it.slot == ArtSlot.WHEEL }) != null) {
                     wantWheel = false; writers += src.shortLabel
                 }
-                if (storageFailed || (!needBox && !needShot && !want2d && !want3d && !wantWheel && !heroHere && !wantMix)) break
+                if (storageFailed || (!needBox && !needShot && !want2d && !want3d && !wantWheel && !wantMix)) break
             }
             // The loop above stops once the other kinds are in, before a later source with ride-along kinds is reached:
             // each one not asked yet is asked once for those still missing (a source the wide pass already asked gives
@@ -1146,10 +1127,8 @@ class ScrapeEngine(
         }
         paused?.let { throw it }
         if (storageFailed) throw JobPause(STORAGE)
-        // Under Replace, a real screenshot kept because only a hero came is the game's screenshot, not a missing one.
-        if (needShot && heroWithheld) { needShot = false; got++ }
-        // No real screenshot came: landscape art on file stands in for it, as a hero does, so the game is not left to
-        // be fetched again for one. Never over a real screenshot kept on file.
+        // No real screenshot came: landscape art on file stands in for it, so the game is not left to be fetched again
+        // for one. Never over a real screenshot kept on file.
         val landscape = ref.art.landscape != null || before.landscape != null || ArtSlot.LANDSCAPE in wrote
         val realShot = (before.screenshot != null && !before.heroShot) || (ref.art.screenshot != null && !ref.art.heroShot)
         if (needShot && landscape && !realShot) { needShot = false; got++; standInOnly = true }
@@ -1205,7 +1184,7 @@ class ScrapeEngine(
 
     /**
      * Writes the user's pick into [ref]'s file [slot] ([ArtSlot.fileSlot] of [option]'s hit kind): [image] fitted to
-     * the hit kind's cap (a grid's, a hero's), replacing the slot's file in every extension, hand-placed or not (only
+     * the hit kind's cap (a grid's), replacing the slot's file in every extension, hand-placed or not (only
      * the user's pick may); a 2D box also drops the app's own legacy `box2d/` file. Logged with [option]'s origin (a
      * SteamGridDB hero in the screenshot slot is one: [ArtRefs.heroShot]); an extra folder's game gets it in its home
      * mirror, never in the folder. An app-built mix ([appMix]) is built again when Mix is on and a mix input changed. The
@@ -1227,8 +1206,7 @@ class ScrapeEngine(
     }
 
     /**
-     * An Android game's pick: [image] fitted to the hit kind's cap, stored in [slot] of [androidArt] (a SteamGridDB
-     * screenshot marked a hero), its mix built again while Mix is on ([makeAndroidMix], under the same lock), then the
+     * An Android game's pick: [image] fitted to the hit kind's cap, stored in [slot] of [androidArt], its mix built again while Mix is on ([makeAndroidMix], under the same lock), then the
      * console rebuilt ([onAndroidArt]). An empty [ArtRefs] (the console reads the
      * store, not the index); null for a slot the store has none of (the 3D box), or when the image cannot be read or
      * stored.
@@ -1237,9 +1215,8 @@ class ScrapeEngine(
         val store = androidArt ?: return null
         if (slot !in AndroidArtStore.SLOTS) return null
         val fitted = fitFor(option.slot, image) ?: return null
-        val hero = slot == ArtSlot.SCREENSHOT && option.source == SourceId.SGDB
         pickWrites.withLock {
-            guard { store.write(ref.fileName, slot, fitted.bytes, hero) } ?: return null
+            guard { store.write(ref.fileName, slot, fitted.bytes) } ?: return null
             if (slot in MIX_INPUTS && androidHave(ref)?.let { it.needMix && it.mixInput } == true) makeAndroidMix(ref, store)
         }
         withContext(NonCancellable) { onAndroidArt() }
@@ -1414,7 +1391,7 @@ class ScrapeEngine(
      * the screenshot cap, stored by app id, then the console refreshed; written only when the store has no screenshot
      * (or under [replace]) and the user has not picked one. While Mix is on, a Done game gets its mix: built again
      * after the screenshot's write, or built when none is stored. The same lookup's screenshots, 2D boxes and wheels are
-     * its options ([onOptions]). SteamGridDB, by the app's label, is asked for the square, landscape and portrait art
+     * its options ([onOptions]). SteamGridDB, by the app's label, is asked for the square, landscape, portrait and hero art
      * the app lacks (each while its switch is on, not picked or deleted by the user, not remembered as one it has none
      * of without [replace]: [GameInfoStore.sgdbNone]), each written to its own slot; an app with its screenshot (or
      * landscape art standing in for one) asks SteamGridDB alone, as a ROM game lacking only those kinds does. [wide]
@@ -1595,7 +1572,7 @@ class ScrapeEngine(
     }
 
     /**
-     * Writes the file of a [kind] hit in its folder ([fileSlot]: a grid is a 2D box, a hero a screenshot) in [img]'s
+     * Writes the file of a [kind] hit in its folder ([fileSlot]: a grid is a 2D box) in [img]'s
      * encoding; logs its path (with [origin]) first, so a write cut short is still
      * resettable. Without [replace] a slot that already has a file (any extension, any case) is never written (the
      * has-art rule keeps such a slot from being asked for; this holds it here too) and counts as written. Under [replace],
