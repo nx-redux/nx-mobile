@@ -20,6 +20,7 @@ class NxPathsTest {
         assertEquals(".userdata/shared/GB-gambatte/Tetris (World).state", p.state(0))
         assertEquals(".userdata/shared/GB-gambatte/Tetris (World).state1", p.state(1))
         assertEquals(".userdata/shared/GB-gambatte/Tetris (World).state7", p.state(7))
+        assertEquals(".userdata/shared/GB-gambatte/Tetris (World).state10", p.state(NxPaths.FIRST_EXTRA_SLOT))
         assertEquals(".userdata/shared/GB-gambatte/Tetris (World).state.auto", p.state(NxPaths.AUTO_SLOT))
     }
 
@@ -59,6 +60,7 @@ class NxPathsTest {
         assertFailsWith<IllegalArgumentException> { p.state(8) }
         assertFailsWith<IllegalArgumentException> { p.state(-1) }
         assertFailsWith<IllegalArgumentException> { p.thumb(8) }
+        assertFailsWith<IllegalArgumentException> { p.state(NxPaths.MANUAL_SLOTS.last() + 1) }
     }
 
     @Test fun rzip_magic_is_detected() {

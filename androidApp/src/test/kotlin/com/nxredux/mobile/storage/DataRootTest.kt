@@ -312,7 +312,7 @@ class DataRootTest {
         val backup = Regex("""\.bak-\d{8}-\d{6}(-\d+)?$""")
         val samples = listOf(NxPaths("GBA", "mgba", "Pokemon (USA).gba"), NxPaths("PS", "swanstation", "FF7.chd", innerFileName = "FF7.bin"))
         for (paths in samples) {
-            val names = paths.saveRamCandidates() + ((0 until NxPaths.SLOT_COUNT) + NxPaths.AUTO_SLOT).flatMap { paths.stateCandidates(it) }
+            val names = paths.saveRamCandidates() + (NxPaths.MANUAL_SLOTS + NxPaths.AUTO_SLOT).flatMap { paths.stateCandidates(it) }
             assertTrue(names.isNotEmpty())
             names.forEach { assertFalse(it, backup.containsMatchIn(it)) }
         }

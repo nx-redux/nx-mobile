@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
@@ -44,7 +45,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -65,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nxredux.mobile.achievements.RaAchievement
+import com.nxredux.mobile.storage.NxPaths
 import com.nxredux.mobile.ui.SETTINGS_SECTION_SIZE
 import com.nxredux.mobile.ui.SETTINGS_SPLIT_LEFT
 import com.nxredux.mobile.ui.SHORTCUT_PROMPT
@@ -1043,6 +1047,32 @@ private val SlotCardPadSide = 8.dp
 private val SlotCardPadTop = 3.dp
 private val SlotCardPadBottom = 5.dp
 private val SlotDotsStrip = 18.dp   // the dot pager's row: 6 above the 9 dp selected dot, 3 below
+private val SlotDot = 7.dp
+private val SlotDotLit = 9.dp
+private val SlotDotGap = 6.dp
+/** The dot pager's dots per page: its first page holds the slots the handheld lists too. */
+private const val SlotDotsPerPage = NxPaths.HANDHELD_SLOT_COUNT
+/** A full page of dots, the selected one included. */
+private val SlotPageWidth = SlotDot * SlotDotsPerPage + SlotDotGap * (SlotDotsPerPage - 1) + (SlotDotLit - SlotDot)
+private val SlotArrowW = 5.dp
+private val SlotArrowH = 8.dp
+private val SlotArrowStroke = 1.5.dp
+private val SlotArrowGap = 8.dp
+
+/** A chevron beside the dot pager pointing [left] or right, to a page of slots there; [shown] false keeps its room empty. */
+@Composable
+private fun SlotPageArrow(left: Boolean, shown: Boolean) {
+    val color = LocalNxColors.current.slotDot
+    Canvas(Modifier.size(SlotArrowW, SlotArrowH)) {
+        if (!shown) return@Canvas
+        val stroke = SlotArrowStroke.toPx()
+        val tip = if (left) stroke / 2 else size.width - stroke / 2
+        val tail = size.width - tip
+        val mid = Offset(tip, size.height / 2)
+        drawLine(color, Offset(tail, stroke / 2), mid, stroke, StrokeCap.Round)
+        drawLine(color, mid, Offset(tail, size.height - stroke / 2), stroke, StrokeCap.Round)
+    }
+}
 
 /** How far one controller UP/DOWN scrolls a message page. */
 private val MessageScrollStep = 66.dp
@@ -1069,10 +1099,10 @@ private fun SlotPreview(
     val small = NxTextSizes.secondary(textSize)
     val occupied = slot?.occupied == true
     // A white "polaroid" card that hugs the screenshot (photo box uses the shot's own aspect, so no
-    // black padding). The top strip shows the save's date/time; the bottom strip holds the dot pager.
+    // black padding). The top strip shows the slot and the save's date/time; the bottom strip holds the dot pager.
     BoxWithConstraints(modifier, contentAlignment = Alignment.TopStart) {
         // The card's own strips, fixed; the screenshot takes the rest of the width (capped), then of the height.
-        val topStrip = if (occupied) with(LocalDensity.current) { small.toDp() } + 4.dp else 5.dp
+        val topStrip = if (slot != null) with(LocalDensity.current) { small.toDp() } + 4.dp else 5.dp
         val chromeHeight = SlotCardPadTop + topStrip + SlotDotsStrip + SlotCardPadBottom
         var photoW = minOf(maxWidth, SlotCardMax) - SlotCardPadSide * 2
         var photoH = photoW / aspect
@@ -1085,9 +1115,9 @@ private fun SlotPreview(
                 .clip(RoundedCornerShape(12.dp)).background(LocalNxColors.current.main)
                 .padding(start = SlotCardPadSide, end = SlotCardPadSide, top = SlotCardPadTop, bottom = SlotCardPadBottom),
         ) {
-            if (slot != null && occupied) {
+            if (slot != null) {
                 Text(
-                    text = slot.subtitle,
+                    text = if (occupied) "${slot.label} · ${slot.subtitle}" else slot.label,
                     color = LocalNxColors.current.slotDate,
                     fontFamily = LocalNxFont.current,
                     fontWeight = FontWeight.SemiBold,
@@ -1098,7 +1128,7 @@ private fun SlotPreview(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                 )
             } else {
-                // No datetime for an empty slot: keep the top border thin, like the sides.
+                // No slot read yet: keep the top border thin, like the sides.
                 Spacer(Modifier.height(5.dp))
             }
             Box(
@@ -1127,14 +1157,27 @@ private fun SlotPreview(
                 Modifier.fillMaxWidth().height(SlotDotsStrip),
                 contentAlignment = Alignment.Center,
             ) {
-                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    repeat(slotCount) { i ->
-                        if (i > 0) Spacer(Modifier.width(6.dp))
-                        Box(
-                            Modifier.size(if (i == slotIndex) 9.dp else 7.dp)
-                                .clip(CircleShape)
-                                .background(if (i == slotIndex) LocalNxColors.current.slotDotLit else LocalNxColors.current.slotDot),
-                        )
+                val first = slotIndex / SlotDotsPerPage * SlotDotsPerPage
+                val paged = slotCount > SlotDotsPerPage
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (paged) {
+                        SlotPageArrow(left = true, shown = first > 0)
+                        Spacer(Modifier.width(SlotArrowGap))
+                    }
+                    // A full page's width on every page: the arrows hold still on a short last page.
+                    Row(Modifier.width(SlotPageWidth), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        for (i in first until minOf(slotCount, first + SlotDotsPerPage)) {
+                            if (i > first) Spacer(Modifier.width(SlotDotGap))
+                            Box(
+                                Modifier.size(if (i == slotIndex) SlotDotLit else SlotDot)
+                                    .clip(CircleShape)
+                                    .background(if (i == slotIndex) LocalNxColors.current.slotDotLit else LocalNxColors.current.slotDot),
+                            )
+                        }
+                    }
+                    if (paged) {
+                        Spacer(Modifier.width(SlotArrowGap))
+                        SlotPageArrow(left = false, shown = first + SlotDotsPerPage < slotCount)
                     }
                 }
             }

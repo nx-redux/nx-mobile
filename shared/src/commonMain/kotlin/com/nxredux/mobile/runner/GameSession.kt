@@ -17,7 +17,7 @@ data class GameSession(
     val folder: ContentRef,
     /** The ROM's real file name (not the map.txt display name); keys all on-disk save data. */
     val fileName: String,
-    /** Save slot to load right after start (0..7 manual, 9 auto); null = start fresh. */
+    /** Save slot to load right after start (a manual disk slot, 9 auto); null = start fresh. */
     val resumeSlot: Int? = null,
     /**
      * Files handed to the core beside [content], from the same folder: the ones a `.cue`/`.m3u`/`.ccd`/`.toc` names, or an
