@@ -15,9 +15,13 @@ import org.junit.Test
 class HostRelayTest {
     private class Host(val name: String) : ArtworkHost {
         val applied = ArrayList<String>()
+        var moves = 0
+        var flushes = 0
         override suspend fun libraryGames(): List<LibraryGameRef> = emptyList()
         override suspend fun allLibraryGames(): List<LibraryGameRef> = emptyList()
         override suspend fun applyArt(gamePath: String, art: ArtRefs) { applied += gamePath }
+        override suspend fun moveExtraArt() { moves++ }
+        override suspend fun flushArt() { flushes++ }
         override suspend fun readPrivate(name: String): String? = error("the relay reads its own files")
         override suspend fun writePrivate(name: String, text: String) = error("the relay writes its own files")
     }
@@ -57,5 +61,14 @@ class HostRelayTest {
         relay.detach(h)
         withTimeout(1_000) { relay.writePrivate("job", "x") }
         assertEquals("x", withTimeout(1_000) { relay.readPrivate("job") })
+    }
+
+    @Test fun theCallsWithDefaultsReachTheHost() = runBlocking {
+        val h = Host("h")
+        val relay = HostRelay(h, Files())
+        relay.moveExtraArt()
+        relay.flushArt()
+        assertEquals(1, h.moves)
+        assertEquals(1, h.flushes)
     }
 }

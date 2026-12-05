@@ -119,6 +119,9 @@ internal class HostRelay(host: ArtworkHost, private val files: PrivateFiles) : A
     override suspend fun libraryGames() = host().libraryGames()
     override suspend fun allLibraryGames() = host().allLibraryGames()
     override suspend fun applyArt(gamePath: String, art: ArtRefs) = host().applyArt(gamePath, art)
+    // No host to show it: a job's end never waits for a menu, and the host's own timed flush saves what it applied.
+    override suspend fun flushArt() { target.value?.flushArt() }
+    override suspend fun moveExtraArt() = host().moveExtraArt()
     override suspend fun refreshAndroidConsole() = host().refreshAndroidConsole()
     override suspend fun readPrivate(name: String) = files.read(name)
     override suspend fun writePrivate(name: String, text: String) = files.write(name, text)
