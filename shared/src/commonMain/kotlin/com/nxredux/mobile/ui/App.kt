@@ -906,12 +906,10 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
         NxTextPrompt("Search another name", it, state::artNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) })
     }
     s.layoutMenu?.let { at ->
-        val look = GameListLook.of(state.settings)
         GameListLayoutPanel(
-            sections = GameListLayouts.sections(look.style, dual), style = look.style,
-            inUse = { GameListLayouts.inUse(it, look).index },
-            highlighted = at,
-            onPick = state::pickLayoutItem, onDismiss = { state.onButton(NxButton.B) }, onLaidOut = state::layoutPanelLaidOut,
+            look = GameListLook.of(state.settings), dual = dual, highlighted = at,
+            onPick = state::pickLayoutItem, onStep = state::stepLayoutRow, onA = { state.onButton(NxButton.A) },
+            onDismiss = state::closeLayoutMenu,
             // every game list keeps its icons where every main menu tab has them
             top = MENU_ICONS_TOP + MENU_ICONS_ROW,
         )

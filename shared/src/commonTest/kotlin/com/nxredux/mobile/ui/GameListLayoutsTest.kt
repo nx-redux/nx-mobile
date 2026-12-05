@@ -22,35 +22,43 @@ class GameListLayoutsTest {
 
     private fun item(section: LayoutSection, i: Int) = LayoutPanelItem(section, i)
 
-    private fun look(style: MenuStyle, orientation: MenuOrientation = MenuOrientation.HORIZONTAL, alignment: VerticalListAlignment = L, art: CarouselArt = CarouselArt.BOX3D, grid: GridArt = GridArt.SQUARE) =
-        GameListLook(style, orientation, alignment, art, grid)
+    private fun look(style: MenuStyle, orientation: MenuOrientation = MenuOrientation.HORIZONTAL, alignment: VerticalListAlignment = L, art: CarouselArt = CarouselArt.BOX3D, grid: GridArt = GridArt.SQUARE, backdrop: Boolean = true) =
+        GameListLook(style, orientation, alignment, art, grid, backdrop)
 
-    @Test fun theSectionsListTheStylesOrientationsAndArtTypes() {
+
+
+
+
+
+
+    @Test fun theRowsListTheirValues() {
         val c = MenuStyle.CAROUSEL
-        assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), GameListLayouts.choices(LayoutSection.LAYOUT, c).map { it.label })
-        assertEquals(listOf("Across", "Left", "Right"), GameListLayouts.choices(LayoutSection.ORIENTATION, c).map { it.label })
-        assertEquals(CarouselArt.entries, GameListLayouts.arts)
+        assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), GameListLayouts.all.map { it.label })
+        assertEquals(listOf("Horizontal", "Vertical left", "Vertical right"), GameListLayouts.values(LayoutSection.ORIENTATION, c))
         assertEquals(
-            listOf("3D box", "2D box", "Wheel", "Mix", "Square", "Landscape", "Portrait"),
-            GameListLayouts.choices(LayoutSection.ART, c).map { it.label },
+            listOf("3D box art", "2D box art", "Wheel", "Mix", "Square art", "Landscape art", "Portrait art"),
+            GameListLayouts.values(LayoutSection.ART, c),
         )
-        assertEquals(listOf("Square", "Landscape"), GameListLayouts.choices(LayoutSection.ART, MenuStyle.GRID).map { it.label })   // the Grid's own
-        assertEquals(listOf("Layout", "Orientation", "Art type"), LayoutSection.entries.map { it.label })
+        assertEquals(listOf("Square art", "Landscape art"), GameListLayouts.values(LayoutSection.ART, MenuStyle.GRID))   // the Grid's own
+        assertEquals(listOf("On", "Off"), GameListLayouts.values(LayoutSection.BACKDROP, c))
+        assertEquals(listOf("Layout", "Orientation", "Art type", "Backdrop"), LayoutSection.entries.map { it.label })
     }
 
-    @Test fun aCarouselAndTheGridShowMoreSectionsAndTwoScreensNoOrientation() {
+    // A Carousel's rows: Orientation (not on two screens), Art type, Backdrop; the Grid's Art type; none for the rest.
+    @Test fun eachStyleShowsItsRowsAndTwoScreensNoOrientation() {
         for (style in listOf(MenuStyle.LIST, MenuStyle.MINIMAL)) {
             for (dual in listOf(false, true)) assertEquals(listOf(LayoutSection.LAYOUT), GameListLayouts.sections(style, dual), "$style $dual")
         }
         for (dual in listOf(false, true)) assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART), GameListLayouts.sections(MenuStyle.GRID, dual))
         assertEquals(LayoutSection.entries, GameListLayouts.sections(MenuStyle.CAROUSEL, dual = false))
-        assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART), GameListLayouts.sections(MenuStyle.CAROUSEL, dual = true))
-        assertEquals(4 + 3 + 7, GameListLayouts.items(MenuStyle.CAROUSEL, dual = false).size)
-        assertEquals(4 + 2, GameListLayouts.items(MenuStyle.GRID, dual = false).size)
-        assertEquals(4, GameListLayouts.items(MenuStyle.LIST, dual = false).size)
+        assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART, LayoutSection.BACKDROP), GameListLayouts.sections(MenuStyle.CAROUSEL, dual = true))
+        assertTrue(GameListLayouts.shows(item(LayoutSection.BACKDROP, 0), MenuStyle.CAROUSEL, dual = true))
+        assertFalse(GameListLayouts.shows(item(LayoutSection.BACKDROP, 0), MenuStyle.GRID, dual = false))
+        assertFalse(GameListLayouts.shows(item(LayoutSection.ORIENTATION, 0), MenuStyle.CAROUSEL, dual = true))
+        assertFalse(GameListLayouts.shows(item(LayoutSection.LAYOUT, 4), MenuStyle.LIST, dual = false))
     }
 
-    @Test fun theChoiceInUseIgnoresWhatItsStyleDoesNotUse() {
+    @Test fun theValueInUseIgnoresWhatItsStyleDoesNotUse() {
         assertEquals(0, GameListLayouts.styleIndex(MenuStyle.LIST))
         assertEquals(2, GameListLayouts.styleIndex(MenuStyle.CAROUSEL))
         assertEquals(3, GameListLayouts.styleIndex(MenuStyle.MINIMAL))
@@ -59,53 +67,66 @@ class GameListLayoutsTest {
         assertEquals(2, GameListLayouts.orientationIndex(MenuOrientation.VERTICAL, R))
         assertEquals(4, GameListLayouts.artIndex(CarouselArt.SQUARE))
         val c = look(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, R, CarouselArt.WHEEL, GridArt.LANDSCAPE)
-        assertEquals(item(LayoutSection.LAYOUT, 2), GameListLayouts.inUse(LayoutSection.LAYOUT, c))
-        assertEquals(item(LayoutSection.ORIENTATION, 2), GameListLayouts.inUse(LayoutSection.ORIENTATION, c))
-        assertEquals(item(LayoutSection.ART, 2), GameListLayouts.inUse(LayoutSection.ART, c))   // the Carousel's
-        assertEquals(item(LayoutSection.ART, 1), GameListLayouts.inUse(LayoutSection.ART, c.copy(style = MenuStyle.GRID)))   // the Grid's
+        assertEquals(2, GameListLayouts.inUse(LayoutSection.LAYOUT, c))
+        assertEquals(2, GameListLayouts.inUse(LayoutSection.ORIENTATION, c))
+        assertEquals(2, GameListLayouts.inUse(LayoutSection.ART, c))   // the Carousel's
+        assertEquals(1, GameListLayouts.inUse(LayoutSection.ART, c.copy(style = MenuStyle.GRID)))   // the Grid's
+        assertEquals(0, GameListLayouts.inUse(LayoutSection.BACKDROP, c))   // On
+        assertEquals(1, GameListLayouts.inUse(LayoutSection.BACKDROP, c.copy(backdrop = false)))
     }
 
-    @Test fun beforeLayoutTheArtPillsWrapThreeToALine() {
-        val rows = GameListLayouts.defaultRows(MenuStyle.CAROUSEL, dual = false)
-        assertEquals(listOf(4, 3, 3, 3, 1), rows.map { it.items.size })
-        assertEquals(listOf(0.25f, 0.5f, 0.75f), rows[1].centres)
-        assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART, LayoutSection.ART, LayoutSection.ART), GameListLayouts.defaultRows(MenuStyle.CAROUSEL, dual = true).map { it.items.first().section })
-        assertEquals(listOf(4, 2), GameListLayouts.defaultRows(MenuStyle.GRID, dual = false).map { it.items.size })
+    // LEFT and RIGHT step a value, wrapping at the ends.
+    @Test fun aValueStepsAndWraps() {
+        val c = look(MenuStyle.CAROUSEL, art = CarouselArt.PORTRAIT)
+        assertEquals(0, GameListLayouts.stepped(LayoutSection.ART, c, 1))
+        assertEquals(5, GameListLayouts.stepped(LayoutSection.ART, c, -1))
+        assertEquals(1, GameListLayouts.stepped(LayoutSection.BACKDROP, c, 1))
+        assertEquals(1, GameListLayouts.stepped(LayoutSection.BACKDROP, c, -1))
+        assertEquals(0, GameListLayouts.stepped(LayoutSection.ART, look(MenuStyle.GRID, grid = GridArt.LANDSCAPE), 1))   // the Grid's two
+        assertEquals(2, GameListLayouts.stepped(LayoutSection.ORIENTATION, c, -1))
     }
 
-    @Test fun theLaidOutLinesCountOnlyWhileTheyHoldWhatShows() {
-        val laidOut = GameListLayouts.defaultRows(MenuStyle.CAROUSEL, dual = false).map { it.copy(centres = it.centres.map { c -> c * 100 }) }
-        assertEquals(laidOut, GameListLayouts.rows(laidOut, MenuStyle.CAROUSEL, dual = false))
-        assertEquals(GameListLayouts.defaultRows(MenuStyle.GRID, dual = false), GameListLayouts.rows(laidOut, MenuStyle.GRID, dual = false))   // Carousel's lines, Grid showing
-        assertEquals(GameListLayouts.defaultRows(MenuStyle.CAROUSEL, dual = true), GameListLayouts.rows(laidOut, MenuStyle.CAROUSEL, dual = true))
-        assertEquals(GameListLayouts.defaultRows(MenuStyle.LIST, dual = false), GameListLayouts.rows(null, MenuStyle.LIST, dual = false))
+    // The pad: LEFT and RIGHT along the style cells (a value row waits for A), UP and DOWN between the cells and the rows,
+    // back up onto the style in use.
+    @Test fun thePadMovesBetweenTheCellsAndTheRows() {
+        val sections = GameListLayouts.sections(MenuStyle.CAROUSEL, dual = false)
+        fun move(at: LayoutPanelItem, b: NxButton) = layoutPanelMove(sections, at, b, styleCell = 2)
+        val cells = { i: Int -> item(LayoutSection.LAYOUT, i) }
+        val orientation = LayoutPanelItem(LayoutSection.ORIENTATION)
+        val backdrop = LayoutPanelItem(LayoutSection.BACKDROP)
+        assertEquals(cells(3), move(cells(2), NxButton.RIGHT))
+        assertEquals(cells(3), move(cells(3), NxButton.RIGHT))   // the line's end: no wrap
+        assertEquals(cells(0), move(cells(0), NxButton.LEFT))
+        assertEquals(cells(1), move(cells(1), NxButton.UP))   // the top: stays
+        assertEquals(orientation, move(cells(1), NxButton.DOWN))
+        assertEquals(cells(2), move(orientation, NxButton.UP))   // onto the style in use
+        assertEquals(LayoutPanelItem(LayoutSection.ART), move(orientation, NxButton.DOWN))
+        assertEquals(orientation, move(orientation, NxButton.LEFT))   // A first
+        assertEquals(orientation, move(orientation, NxButton.RIGHT))
+        assertEquals(backdrop, move(backdrop, NxButton.DOWN))   // the bottom: stays
+        assertEquals(cells(1), layoutPanelMove(GameListLayouts.sections(MenuStyle.LIST, false), cells(1), NxButton.DOWN, 0))   // no rows: stays
+        assertEquals(cells(1), layoutPanelMove(GameListLayouts.sections(MenuStyle.GRID, false), backdrop, NxButton.UP, 1))   // gone: the style in use
+        assertEquals(orientation, move(orientation, NxButton.A))
     }
 
-    @Test fun thePadMovesAlongALineAndToTheNearestItemAcross() {
-        val art = { i: Int -> item(LayoutSection.ART, i) }
-        val rows = listOf(
-            LayoutPanelRow((0..3).map { item(LayoutSection.LAYOUT, it) }, listOf(30f, 80f, 130f, 180f)),
-            LayoutPanelRow((0..2).map { item(LayoutSection.ORIENTATION, it) }, listOf(40f, 105f, 170f)),
-            LayoutPanelRow(listOf(art(0), art(1), art(2)), listOf(40f, 110f, 175f)),   // wrapped pills: each line a row
-            LayoutPanelRow(listOf(art(3), art(4)), listOf(30f, 100f)),
-            LayoutPanelRow(listOf(art(5), art(6)), listOf(50f, 150f)),
-        )
-        fun move(at: LayoutPanelItem, b: NxButton) = layoutPanelMove(rows, at, b)
-        assertEquals(item(LayoutSection.LAYOUT, 3), move(item(LayoutSection.LAYOUT, 2), NxButton.RIGHT))
-        assertEquals(item(LayoutSection.LAYOUT, 3), move(item(LayoutSection.LAYOUT, 3), NxButton.RIGHT))   // the line's end: no wrap
-        assertEquals(item(LayoutSection.LAYOUT, 0), move(item(LayoutSection.LAYOUT, 0), NxButton.LEFT))
-        assertEquals(item(LayoutSection.LAYOUT, 0), move(item(LayoutSection.LAYOUT, 0), NxButton.UP))   // the first line: stays
-        assertEquals(item(LayoutSection.ORIENTATION, 1), move(item(LayoutSection.LAYOUT, 2), NxButton.DOWN))   // 130: 105 is nearest
-        assertEquals(item(LayoutSection.LAYOUT, 3), move(item(LayoutSection.ORIENTATION, 2), NxButton.UP))
-        assertEquals(art(2), move(item(LayoutSection.ORIENTATION, 2), NxButton.DOWN))
-        assertEquals(art(4), move(art(2), NxButton.DOWN))   // into the pills' next line
-        assertEquals(art(5), move(art(3), NxButton.DOWN))
-        assertEquals(art(6), move(art(6), NxButton.DOWN))   // the last line: stays
-        assertEquals(art(1), move(art(4), NxButton.UP))
-        assertEquals(art(1), move(art(1), NxButton.A))
-        // Two as near: the left one.
-        val tie = listOf(LayoutPanelRow(listOf(art(0)), listOf(50f)), LayoutPanelRow(listOf(art(1), art(2)), listOf(25f, 75f)))
-        assertEquals(art(1), layoutPanelMove(tie, art(0), NxButton.DOWN))
+    // The Carousel's cell draws the Orientation row's value (across on two screens); the other cells keep theirs.
+    @Test fun theCarouselCellFollowsTheOrientation() {
+        fun glyph(o: MenuOrientation, a: VerticalListAlignment, dual: Boolean = false) = GameListLayouts.cell(2, look(MenuStyle.LIST, o, a), dual).glyph
+        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, false, LayoutGlyphSide.NONE), glyph(MenuOrientation.HORIZONTAL, R))
+        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.LEFT), glyph(MenuOrientation.VERTICAL, L))
+        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.RIGHT), glyph(MenuOrientation.VERTICAL, R))
+        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, false, LayoutGlyphSide.NONE), glyph(MenuOrientation.VERTICAL, R, dual = true))
+        for (i in listOf(0, 1, 3)) assertEquals(GameListLayouts.all[i], GameListLayouts.cell(i, look(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, L), dual = false))
+    }
+
+    @Test fun aValueRowIsBrightOnlyWhileEdited() {
+        val c = NxColors()
+        assertEquals(c.main, layoutValueInk(c, editing = true))
+        assertEquals(c.hint, layoutValueInk(c, editing = false))
+        assertEquals(c.main, layoutArrowInk(c, editing = true))
+        assertEquals(c.inkIdle, layoutArrowInk(c, editing = false))
+        assertEquals(c.accent.copy(alpha = 0.14f), layoutRowPlate(c, focused = true))
+        assertEquals(androidx.compose.ui.graphics.Color.Transparent, layoutRowPlate(c, focused = false))
     }
 
     @Test fun theIconDrawsTheStyleAsItsArtDrawsIt() {
@@ -148,19 +169,11 @@ class GameListLayoutsTest {
         assertTrue(MenuStyles.tabTurns(MenuCategory.CONSOLES))
     }
     @Test fun every_tab_s_choices_have_distinct_glyphs() {
-        val tabs = listOf(GameListLayouts.all, GameListLayouts.orientations) +
+        val tabs = listOf(GameListLayouts.all) +
             MenuCategory.entries.map(MenuTabLayouts::choices)
         for (choices in tabs) assertEquals(choices.size, choices.map { it.glyph }.toSet().size, choices.map { it.label }.toString())
     }
 
-    @Test fun a_vertical_choice_s_glyph_keeps_its_side() {
-        val byLabel = GameListLayouts.orientations.associateBy { it.label }
-        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.LEFT), byLabel.getValue("Left").glyph)
-        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.RIGHT), byLabel.getValue("Right").glyph)
-        assertEquals(LayoutGlyphSpec(MenuStyle.LIST, false, LayoutGlyphSide.NONE), GameListLayouts.all.first { it.label == "List" }.glyph)
-        val tab = MenuTabLayouts.choices(MenuCategory.CONSOLES).single { it.label == "Carousel, vertical" }
-        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.NONE), tab.glyph)
-    }
 
     @Test fun the_menu_is_three_wide_past_five_choices() {
         assertEquals(3, layoutMenuColumns(9))
