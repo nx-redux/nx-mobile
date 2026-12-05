@@ -173,8 +173,16 @@ internal fun RowCaption(
     GlideCaptionHeight(glide, laid, ROW_SLIDE_MS)
     if (badged != null) {
         Column(
-            Modifier.fillMaxWidth().offset { IntOffset(0, (selTop() + below).dp.roundToPx()) }
-                .then(if (bottomAnchored) Modifier.layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { p.place(0, -p.height) } } else Modifier)
+            Modifier.fillMaxWidth()
+                .then(
+                    // Bottom-anchored, the caption is placed inside the bounds it reports, not above them: a Text that
+                    // ellipsizes clips its drawing, and drawn outside its node's bounds that clip shows nothing.
+                    if (bottomAnchored) Modifier.layout { m, c ->
+                        val p = m.measure(c.copy(minHeight = 0))
+                        val bottom = (selTop() + below).dp.roundToPx()
+                        layout(p.width, max(bottom, p.height)) { p.place(0, (bottom - p.height).coerceAtLeast(0)) }
+                    } else Modifier.offset { IntOffset(0, (selTop() + below).dp.roundToPx()) },
+                )
                 .padding(start = inset.start, end = inset.end).wrapContentWidth(if (alignStart) Alignment.Start else Alignment.CenterHorizontally)
                 .captionTap(),   // the tap target is the text, not the strip
             horizontalAlignment = if (alignStart) Alignment.Start else Alignment.CenterHorizontally,
