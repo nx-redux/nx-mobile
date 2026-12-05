@@ -129,13 +129,16 @@ internal const val LEFT_NAME_LINES = 2
 internal const val LEFT_SIDE_GAP = 12f
 /** dp from the selected card to the first side card, where the caption starts too, so the two line up. */
 internal const val LEFT_FIRST_GAP = 16f
-/** dp the selected card keeps over and under it in the box. */
-internal const val LEFT_CARD_MARGIN = 8f
+/**
+ * dp the selected card keeps over and under it in the box: with [LEFT_CARD_DROP], the title's words to the card and the
+ * card to the tab words are as far apart as the tab words are from the screen's bottom (about 18 dp), one rhythm.
+ */
+internal const val LEFT_CARD_MARGIN = 12.5f
 /**
  * The selected card's drop below the box's centre, dp: the title's words sit low in their row and the tab words high in
  * theirs, so a centred card looks closer to the title; this evens the gaps the eye sees.
  */
-internal const val LEFT_CARD_DROP = 5.5f
+internal const val LEFT_CARD_DROP = 5f
 /** dp the caption starts under the selected card's top, so the name's letters line up with the card's edge. */
 internal const val LEFT_CAPTION_DROP = 6f
 /** dp the caption keeps clear above the side cards. */
