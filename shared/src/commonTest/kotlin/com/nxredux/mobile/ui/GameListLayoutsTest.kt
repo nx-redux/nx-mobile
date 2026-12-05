@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
@@ -18,33 +19,43 @@ class GameListLayoutsTest {
     private val L = VerticalListAlignment.LEFT
     private val R = VerticalListAlignment.RIGHT
 
-    @Test fun nineChoicesEachVerticalOncePerAlignmentMinimalLast() {
+    @Test fun fourStylesCarouselThenAsksOrientationAndArt() {
+        assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), GameListLayouts.all.map { it.label })
+        assertEquals(listOf("Horizontal", "Vertical left", "Vertical right"), GameListLayouts.orientations(dual = false).map { it.label })
+        assertEquals(listOf("Horizontal"), GameListLayouts.orientations(dual = true).map { it.label })   // two screens: no vertical
+        assertEquals(CarouselArt.entries, GameListLayouts.arts)
         assertEquals(
-            listOf("List", "Grid", "Carousel", "Carousel, vertical left", "Carousel, vertical right", "Backdrop", "Backdrop, vertical left", "Backdrop, vertical right", "Minimal"),
-            GameListLayouts.all.map { it.label },
+            listOf("3D box art", "2D box art", "Wheel", "Mix", "Square art", "Landscape art", "Portrait art"),
+            GameListLayouts.choices(LayoutMenuStep.ART, dual = false).map { it.label },
         )
     }
 
-    @Test fun theChoiceInUseIgnoresWhatItsStyleDoesNotUse() {
-        assertEquals(0, GameListLayouts.indexOf(MenuStyle.LIST, MenuOrientation.VERTICAL, R))
-        assertEquals(1, GameListLayouts.indexOf(MenuStyle.GRID, MenuOrientation.VERTICAL, R))
-        assertEquals(2, GameListLayouts.indexOf(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, R))   // a row has no side
-        assertEquals(3, GameListLayouts.indexOf(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, L))
-        assertEquals(4, GameListLayouts.indexOf(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, R))
-        assertEquals(5, GameListLayouts.indexOf(MenuStyle.BACKDROP, MenuOrientation.HORIZONTAL, L))
-        assertEquals(7, GameListLayouts.indexOf(MenuStyle.BACKDROP, MenuOrientation.VERTICAL, R))
-        assertEquals(8, GameListLayouts.indexOf(MenuStyle.MINIMAL, MenuOrientation.VERTICAL, L))
+    @Test fun carouselIsTheOnlyStyleThatAsksMore() {
+        val byLabel = GameListLayouts.all.associateBy { it.label }
+        assertEquals(LayoutMenuStep.ORIENTATION, GameListLayouts.stepAfterStyle(byLabel.getValue("Carousel"), dual = false))
+        assertEquals(LayoutMenuStep.ART, GameListLayouts.stepAfterStyle(byLabel.getValue("Carousel"), dual = true))
+        for (l in listOf("List", "Grid", "Minimal")) assertEquals(null, GameListLayouts.stepAfterStyle(byLabel.getValue(l), dual = false), l)
     }
 
-    @Test fun dual_screen_offers_no_vertical_carousel_or_backdrop() {
-        assertEquals(listOf("List", "Grid", "Carousel", "Backdrop", "Minimal"), GameListLayouts.choices(dual = true).map { it.label })
-        assertEquals(GameListLayouts.all, GameListLayouts.choices(dual = false))
-        // A saved vertical Carousel or Backdrop ticks the horizontal one it is drawn as.
-        assertEquals(3, GameListLayouts.indexOf(MenuStyle.BACKDROP, MenuOrientation.VERTICAL, R, dual = true))
-        assertEquals(3, GameListLayouts.indexOf(MenuStyle.BACKDROP, MenuOrientation.HORIZONTAL, L, dual = true))
-        assertEquals(2, GameListLayouts.indexOf(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, L, dual = true))
-        assertEquals(4, GameListLayouts.indexOf(MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL, L, dual = true))
-        assertEquals(5, GameListLayouts.indexOf(MenuStyle.BACKDROP, MenuOrientation.HORIZONTAL, L, dual = false))
+    @Test fun theChoiceInUseIgnoresWhatItsStyleDoesNotUse() {
+        assertEquals(0, GameListLayouts.styleIndex(MenuStyle.LIST))
+        assertEquals(2, GameListLayouts.styleIndex(MenuStyle.CAROUSEL))
+        assertEquals(3, GameListLayouts.styleIndex(MenuStyle.MINIMAL))
+        assertEquals(0, GameListLayouts.orientationIndex(MenuOrientation.HORIZONTAL, R, dual = false))   // a row has no side
+        assertEquals(1, GameListLayouts.orientationIndex(MenuOrientation.VERTICAL, L, dual = false))
+        assertEquals(2, GameListLayouts.orientationIndex(MenuOrientation.VERTICAL, R, dual = false))
+        assertEquals(0, GameListLayouts.orientationIndex(MenuOrientation.VERTICAL, R, dual = true))
+        assertEquals(4, GameListLayouts.artIndex(CarouselArt.SQUARE))
+    }
+
+    @Test fun theIconDrawsTheStyleAsItsArtDrawsIt() {
+        val box = GameListLayouts.inUse(MenuStyle.CAROUSEL, CarouselArt.BOX3D, MenuOrientation.VERTICAL, R, dual = false)
+        assertEquals(LayoutGlyphSpec(MenuStyle.BACKDROP, true, LayoutGlyphSide.RIGHT), box.glyph)
+        val card = GameListLayouts.inUse(MenuStyle.CAROUSEL, CarouselArt.SQUARE, MenuOrientation.VERTICAL, L, dual = false)
+        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.LEFT), card.glyph)
+        // Two screens run it across; List ignores the orientation.
+        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, false, LayoutGlyphSide.NONE), GameListLayouts.inUse(MenuStyle.CAROUSEL, CarouselArt.SQUARE, MenuOrientation.VERTICAL, L, dual = true).glyph)
+        assertEquals(LayoutGlyphSpec(MenuStyle.LIST, false, LayoutGlyphSide.NONE), GameListLayouts.inUse(MenuStyle.LIST, CarouselArt.SQUARE, MenuOrientation.VERTICAL, L, dual = false).glyph)
     }
 
     @Test fun main_menu_tabs_offer_their_layouts_and_orientation() {
@@ -77,22 +88,24 @@ class GameListLayoutsTest {
         assertTrue(MenuStyles.tabTurns(MenuCategory.CONSOLES))
     }
     @Test fun every_tab_s_choices_have_distinct_glyphs() {
-        val tabs = listOf(GameListLayouts.choices(dual = false), GameListLayouts.choices(dual = true)) +
+        val tabs = listOf(GameListLayouts.all, GameListLayouts.orientations(dual = false)) +
             MenuCategory.entries.map(MenuTabLayouts::choices)
         for (choices in tabs) assertEquals(choices.size, choices.map { it.glyph }.toSet().size, choices.map { it.label }.toString())
     }
 
     @Test fun a_vertical_choice_s_glyph_keeps_its_side() {
-        val byLabel = GameListLayouts.all.associateBy { it.label }
-        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.LEFT), byLabel.getValue("Carousel, vertical left").glyph)
-        assertEquals(LayoutGlyphSpec(MenuStyle.BACKDROP, true, LayoutGlyphSide.RIGHT), byLabel.getValue("Backdrop, vertical right").glyph)
-        assertEquals(LayoutGlyphSpec(MenuStyle.LIST, false, LayoutGlyphSide.NONE), byLabel.getValue("List").glyph)
+        val byLabel = GameListLayouts.orientations(dual = false).associateBy { it.label }
+        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.LEFT), byLabel.getValue("Vertical left").glyph)
+        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.RIGHT), byLabel.getValue("Vertical right").glyph)
+        assertEquals(LayoutGlyphSpec(MenuStyle.LIST, false, LayoutGlyphSide.NONE), GameListLayouts.all.first { it.label == "List" }.glyph)
         val tab = MenuTabLayouts.choices(MenuCategory.CONSOLES).single { it.label == "Carousel, vertical" }
         assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.NONE), tab.glyph)
     }
 
     @Test fun the_menu_is_three_wide_past_five_choices() {
         assertEquals(3, layoutMenuColumns(9))
+        assertEquals(1, GameListLayouts.columns(LayoutMenuStep.ART, 7))   // the art types are rows
+        assertEquals(4, GameListLayouts.columns(LayoutMenuStep.STYLE, 4))
         assertEquals(4, layoutMenuColumns(4))
         assertEquals(5, layoutMenuColumns(5))
     }

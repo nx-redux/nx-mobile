@@ -79,18 +79,20 @@ internal fun layoutMenuMove(index: Int, count: Int, columns: Int, button: NxButt
 /**
  * The Layout icon's dropdown, under the page's icons at its top right ([top]): the [choices]
  * ([GameListLayouts.choices]) as glyphs in a grid ([layoutMenuColumns] wide), [current] (the one in use) the bright glyph
- * ([layoutGlyphInk]), [highlighted] (the d-pad's) on the accent pill and named in the one caption line under the grid. A tap picks a
- * choice ([onPick]); a tap anywhere else closes it ([onDismiss]), as B does.
+ * ([layoutGlyphInk]), [highlighted] (the d-pad's) on the accent pill and named in the one caption line under the grid. With
+ * [rows] the choices are rows named by their labels instead (the art types, which have no glyph). A tap picks a
+ * choice ([onPick]); a tap anywhere else goes back ([onDismiss]), as B does.
  */
 @Composable
 fun GameListLayoutMenu(
     choices: List<GameListLayout>, current: Int, highlighted: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit,
+    rows: Boolean = false,
     top: Dp = MENU_TAB_ROW_HEIGHT,   // the icons' row's bottom: the main menu's ([MENU_ICONS_TOP] + [MENU_ICONS_ROW]) sit lower
 ) {
     if (choices.isEmpty()) return
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val columns = layoutMenuColumns(choices.size)
+    val columns = if (rows) 1 else layoutMenuColumns(choices.size)
     val named = highlighted.coerceIn(choices.indices)
     // A tap gesture, not clickable: no full-screen ripple. Taps inside the panel stay there.
     BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
@@ -104,7 +106,18 @@ fun GameListLayoutMenu(
                 .padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            choices.indices.chunked(columns).forEach { row ->
+            if (rows) choices.indices.forEach { i ->
+                val lit = i == highlighted
+                Text(
+                    choices[i].label, color = layoutGlyphInk(colors, lit, inUse = i == current), fontFamily = font, fontSize = nxModalButton(),
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                        .semantics { role = Role.Button; selected = i == current }
+                        .pointerInput(i) { detectTapGestures { onPick(i) } }
+                        .background(if (lit) colors.accent else Color.Transparent, RoundedCornerShape(50))
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            } else choices.indices.chunked(columns).forEach { row ->
                 Row {
                     row.forEach { i ->
                         val lit = i == highlighted
@@ -122,7 +135,7 @@ fun GameListLayoutMenu(
                 }
             }
             // Every label laid out, only the named one shown: the panel keeps the longest one's width as the d-pad moves.
-            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+            if (!rows) Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
                 choices.forEachIndexed { i, layout ->
                     Text(
                         layout.label, color = colors.listText, fontFamily = font, fontSize = nxModalButton(), fontWeight = FontWeight.SemiBold,

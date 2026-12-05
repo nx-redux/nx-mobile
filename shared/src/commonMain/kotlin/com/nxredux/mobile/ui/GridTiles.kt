@@ -35,9 +35,10 @@ sealed interface GridTile {
 }
 
 /**
- * Whether a game tile [width] x [height] dp shows no real art ([failed]: a card's urls that did not load): [tileArt] without the abstract picture finds nothing (no
- * screenshot, or a hero one in a tile that is not wide), so it draws its abstract picture, an app icon or a title
- * tile. Such a tile's caption always shows ([com.nxredux.mobile.ui.nx.NxMenuTile]); one with real art shows it lit only.
+ * Whether a game tile [width] x [height] dp shows no real art ([failed]: a card's urls that did not load): [tileArt]
+ * without the abstract picture finds nothing (no screenshot, or a hero one in a tile that is not wide), so it draws its
+ * abstract picture, an app icon or a title tile. Such a tile's caption always shows
+ * ([com.nxredux.mobile.ui.nx.NxMenuTile]); one with real art shows it lit only.
  */
 internal fun GridTile.Game.artLess(width: Float, height: Float, failed: Set<String> = emptySet()): Boolean =
     if (card != null) card.shown(failed) == null else tileArt(width, height, screenshotUrl, heroShot, square = squareUrl, plain = plainUrl) == null

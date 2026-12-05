@@ -837,8 +837,13 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val panelShown = state.settings.gameListAchievementsPanel
     val hasDetails = { path: String? -> path != null && panelDetailsShown(storedMeta.value[path], dual)?.isEmpty == false }
     val icons = gameListIcons(s.source, s.isTab, state.canSearch, state.settings.gameListLayoutOptions)
-    val layoutChoices = GameListLayouts.choices(dual)
-    val layoutInUse = GameListLayouts.indexOf(MenuStyles.drawnGameListStyle(state.settings.gameListStyle, state.settings.carouselArt), state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual)
+    val layoutChoices = GameListLayouts.choices(s.layoutStep, dual)
+    val layoutInUse = when (s.layoutStep) {
+        LayoutMenuStep.STYLE -> GameListLayouts.styleIndex(state.settings.gameListStyle)
+        LayoutMenuStep.ORIENTATION -> GameListLayouts.orientationIndex(state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual)
+        LayoutMenuStep.ART -> GameListLayouts.artIndex(state.settings.carouselArt)
+    }
+    val layoutGlyph = GameListLayouts.inUse(state.settings.gameListStyle, state.settings.carouselArt, state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual).glyph
     // The panel is offered for a game with details (from what the menus hold) or achievements to show. Read by the
     // list where its icon, hint and caption tap show ([GameListScreen]'s panelOn), not here.
     val panelIcon = remember(s, selection, allInfo, dual, signedIn, panelShown) {
@@ -890,7 +895,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             // The Games tab's Search icon is START's there: the global search.
             onSearch = (if (s.isTab) state::openSearch else state::openListSearch).takeIf { icons.search },
             onLayout = state::toggleLayoutMenu.takeIf { icons.layout }, layoutOpen = s.layoutMenu != null,
-            layoutGlyph = layoutChoices[layoutInUse].glyph.takeIf { icons.layout },
+            layoutGlyph = layoutGlyph.takeIf { icons.layout },
             // Layouts → Details panel Hide: no icon or hint (X and the game's menu still open it).
             onPanel = state::toggleRaPanel, panelOn = { panelIcon.value }, panelOpen = raPanel != null, panelDual = dual,
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
@@ -908,7 +913,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     }
     s.layoutMenu?.let { at ->
         GameListLayoutMenu(
-            choices = layoutChoices, current = layoutInUse, highlighted = at,
+            choices = layoutChoices, current = layoutInUse, highlighted = at, rows = s.layoutStep == LayoutMenuStep.ART,
             onPick = state::pickLayout, onDismiss = { state.onButton(NxButton.B) },
             // every game list keeps its icons where every main menu tab has them
             top = MENU_ICONS_TOP + MENU_ICONS_ROW,
