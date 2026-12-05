@@ -25,41 +25,34 @@ internal fun gameCaptionH(nameH: Float, rowH: Float, rows: Int): Float = nameH +
 
 /**
  * A game list Carousel's row in its box: the geometry [g], the selected card's [selTop] and the caption's top
- * [captionTop], dp from the box's top.
+ * [captionTop], dp from the box's top; [areaDp] is the box's height.
  */
-internal data class GameCarouselPlace(val g: RowGeometry, val selTop: Float, val captionTop: Float) {
-    /** The row's bottom line, shared by the selected card and every side card: the caption's gap sits under it. */
-    val bottom: Float get() = selTop + g.itemH
-
+internal data class GameCarouselPlace(val g: RowGeometry, val selTop: Float, val captionTop: Float, val areaDp: Float) {
     /**
-     * The top of the card [d] steps (≥ 0) from the selection, so its bottom (its box scaled about its centre by
-     * [sideScale]) stays on [bottom] at rest and while sliding.
+     * The top of the card [d] steps (≥ 0) from the selection (its box scaled about its centre by [RowGeometry.sideScale]):
+     * centred on the box's centre, or higher where that would put its bottom under the selected card's, so a side card
+     * never reaches the caption. Continuous in [d], so a sliding card glides.
      */
-    fun cardTop(d: Float): Float = selTop + g.itemH * (1f - g.sideScale(d)) / 2
+    fun cardTop(d: Float): Float {
+        val h = g.itemH * g.sideScale(d)
+        val centre = minOf(areaDp / 2, selTop + g.itemH - h / 2)
+        return centre - g.itemH / 2
+    }
 }
 
 /**
  * A game list Carousel in a box [areaDp] tall and [bodyW] wide, its cards [cardAspect] ([carouselCardAspect]), with a
- * caption reserve [captionH] ([gameCaptionH]) under it. The first neighbours centre on [centreLine] (the screen's
- * centre line, dp from the box's top; unmeasured, the box's) and the selected card is raised half its caption and gap
- * over them, as the two were centred together; every card then ends on the selected card's bottom, which the caption
- * starts [CAPTION_GAP] under. The card is the row's usual size ([carouselRowPlace]) unless that would put the selection
- * within [CAROUSEL_TOP_BREATH] of the top or the caption's reserve within [CAROUSEL_BOTTOM_BREATH] of the bottom; then
- * the whole row (cards, gaps) shrinks just enough.
+ * caption reserve [captionH] ([gameCaptionH]) under it. The block, the selected card with the caption [CAPTION_GAP]
+ * under it, is centred in the box ([GameCarouselPlace.cardTop] places the side cards). The card is the row's usual
+ * size ([carouselRowPlace]) unless the block would leave less than [CAROUSEL_TOP_BREATH] over it or
+ * [CAROUSEL_BOTTOM_BREATH] under the caption's reserve; then the whole row (cards, gaps) shrinks just enough.
  */
-internal fun gameCarouselPlace(
-    areaDp: Float, bodyW: Float, cardAspect: Float?, captionH: Float, centreLine: Float = areaDp / 2,
-): GameCarouselPlace {
-    val c = centreLine.coerceIn(0f, areaDp)
+internal fun gameCarouselPlace(areaDp: Float, bodyW: Float, cardAspect: Float?, captionH: Float): GameCarouselPlace {
     val base = carouselRowPlace(areaDp, CAPTION_GAP + captionH, bodyW, cardAspect = cardAspect).g
-    val raise = (CAPTION_GAP + captionH) / 2
-    // How far under the centre line the lowest card bottom may reach.
-    val under = areaDp - CAROUSEL_BOTTOM_BREATH - captionH - CAPTION_GAP - c
-    val hMax = minOf(2 * (c - raise - CAROUSEL_TOP_BREATH), 2 * under / base.scale, 2 * (under + raise))
+    val hMax = areaDp - CAROUSEL_TOP_BREATH - CAROUSEL_BOTTOM_BREATH - CAPTION_GAP - captionH
     val g = if (base.itemH > hMax) base.scaledBy((hMax / base.itemH).coerceAtLeast(0f)) else base
-    val nbTop = c - g.itemH / 2
-    val selTop = nbTop - raise
-    return GameCarouselPlace(g, selTop, selTop + g.itemH + CAPTION_GAP)
+    val selTop = (areaDp - g.itemH - CAPTION_GAP - captionH) / 2
+    return GameCarouselPlace(g, selTop, selTop + g.itemH + CAPTION_GAP, areaDp)
 }
 
 /**

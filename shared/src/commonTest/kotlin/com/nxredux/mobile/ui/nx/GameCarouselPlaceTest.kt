@@ -14,10 +14,9 @@ class GameCarouselPlaceTest {
     private val nameH = 21.1f
     private val rowH = 16.9f
 
-    /** A Games tab screen: its box (the screen less the 44 dp title room and the tab row's 36) and its centre line in it. */
+    /** A Games tab screen: its box (the screen less the 44 dp title room and the tab row's 36). */
     private data class Screen(val name: String, val w: Float, val h: Float) {
         val box = h - MENU_TAB_ROW_HEIGHT.value - MENU_BOTTOM_ROW_ROOM.value
-        val centre = h / 2 - MENU_TAB_ROW_HEIGHT.value
     }
 
     private val nova = Screen("Nova", 640f, 480f)
@@ -28,65 +27,70 @@ class GameCarouselPlaceTest {
 
     private fun rows(s: Screen, art: CarouselArt) = gameCaptionRowCount(s.box, s.w, carouselCardAspect(art), nameH, rowH)
     private fun place(s: Screen, art: CarouselArt) =
-        gameCarouselPlace(s.box, s.w, carouselCardAspect(art), gameCaptionH(nameH, rowH, rows(s, art)), s.centre)
+        gameCarouselPlace(s.box, s.w, carouselCardAspect(art), gameCaptionH(nameH, rowH, rows(s, art)))
 
-    /** Every card's bottom for a selection [d] steps away, scaled about its centre as drawn: at rest and between two rests. */
-    private fun bottoms(p: GameCarouselPlace): List<Float> {
-        val g = p.g
-        val out = mutableListOf<Float>()
-        var d = 0f
-        while (d <= 4f) {
-            out += p.cardTop(d) + g.itemH / 2 + g.itemH * rowItem(RowStyle.CAROUSEL, d, g).scale / 2
-            d += 0.05f
-        }
-        return out
-    }
+    /** The centre of the card [d] steps from the selection as drawn: its unscaled box's top, plus half of it (scaled about its centre). */
+    private fun centre(p: GameCarouselPlace, d: Float) = p.cardTop(d) + p.g.itemH / 2
+    private fun bottom(p: GameCarouselPlace, d: Float) = centre(p, d) + p.g.itemH * p.g.sideScale(d) / 2
 
-    // Every card, the selection and both sides, rests and slides on one bottom line, and the caption starts the gap under
-    // it; the caption's reserve ends over the tab row; the selection keeps its ring's room under the title row.
-    @Test fun the_cards_share_one_bottom_and_the_caption_clears_it_and_the_tab_row() {
+    // The selected card and its caption are one block, centred in the box: as much room over the card as under the
+    // caption's reserve; the caption starts the gap under the card and ends over the tab row.
+    @Test fun the_block_is_centred_and_the_caption_follows_the_card() {
         for (s in screens) for (art in arts) {
             val p = place(s, art)
             val label = "${s.name} $art"
             assertTrue(p.g.itemH > 1f, label)
-            for (b in bottoms(p)) assertEquals(p.selTop + p.g.itemH, b, 1e-3f, label)
+            val captionBottom = p.captionTop + gameCaptionH(nameH, rowH, rows(s, art))
+            assertEquals(p.selTop, s.box - captionBottom, 1f, label)
             assertEquals(p.selTop + p.g.itemH + CAPTION_GAP, p.captionTop, 1e-3f, label)
-            val bottom = p.captionTop + gameCaptionH(nameH, rowH, rows(s, art))
-            assertTrue(bottom <= s.box, "$label: caption bottom $bottom over the tab row at ${s.box}")
-            assertTrue(p.selTop >= GRID_RING_ROOM, "$label: selection top ${p.selTop}")
+            assertTrue(captionBottom <= s.box, "$label: caption bottom $captionBottom over the tab row at ${s.box}")
+            assertTrue(p.selTop >= CAROUSEL_TOP_BREATH - 1e-3f, "$label: selection top ${p.selTop}")
         }
     }
 
-    // The selected card keeps its place: raised half its caption and the gap over where the first neighbours' centre
-    // line would put it.
-    @Test fun the_selection_is_raised_over_the_centre_line() {
+    // No side card's bottom is under the selected card's, at rest or sliding, so none reaches the caption; the direct
+    // neighbours sit level with it where the box's centre would put them lower; cards further out stay on the centre.
+    @Test fun the_side_cards_centre_on_the_box_but_never_below_the_selection() {
         for (s in screens) for (art in arts) {
             val p = place(s, art)
-            val raise = (CAPTION_GAP + gameCaptionH(nameH, rowH, rows(s, art))) / 2
-            assertEquals(s.centre - p.g.itemH / 2 - raise, p.selTop, 1e-3f)
+            val label = "${s.name} $art"
+            val selBottom = p.selTop + p.g.itemH
+            assertEquals(p.selTop + p.g.itemH / 2, centre(p, 0f), 1e-3f, label)
+            var d = 0f
+            while (d <= 4f) {
+                assertTrue(bottom(p, d) <= selBottom + 1e-3f, "$label at $d")
+                assertTrue(bottom(p, d) <= p.captionTop - CAPTION_GAP + 1e-3f, "$label at $d")
+                d += 0.05f
+            }
+            val clamped = s.box / 2 + p.g.itemH * p.g.sideScale(1f) / 2 > selBottom
+            if (clamped) assertEquals(selBottom, bottom(p, 1f), 1e-3f, label) else assertEquals(s.box / 2, centre(p, 1f), 1e-3f, label)
+            for (far in listOf(2f, 3f, 3.5f)) {
+                if (bottom(p, far) < selBottom - 1e-3f) assertEquals(s.box / 2, centre(p, far), 1e-3f, "$label at $far")
+            }
         }
     }
 
-    // Where the caption fits, the card keeps the row's usual size: a phone's Portrait card is today's.
+    // Where the caption fits, the card keeps the row's usual size: the Nova's Portrait card is the row's usual.
     @Test fun a_card_shrinks_only_where_the_caption_needs_it() {
-        val p = place(phone, CarouselArt.PORTRAIT)
-        val usual = carouselRowPlace(phone.box, CAPTION_GAP + gameCaptionH(nameH, rowH, rows(phone, CarouselArt.PORTRAIT)), phone.w,
+        val p = place(nova, CarouselArt.PORTRAIT)
+        val usual = carouselRowPlace(nova.box, CAPTION_GAP + gameCaptionH(nameH, rowH, rows(nova, CarouselArt.PORTRAIT)), nova.w,
             cardAspect = carouselCardAspect(CarouselArt.PORTRAIT)).g
         assertEquals(usual, p.g)
-        // The small screen's shrinks, its gaps and neighbours with it.
+        // The small screen's shrinks to fit its block, its gaps and neighbours with it.
         val sm = place(small, CarouselArt.PORTRAIT)
         val smUsual = carouselRowPlace(small.box, CAPTION_GAP + gameCaptionH(nameH, rowH, 1), small.w,
             cardAspect = carouselCardAspect(CarouselArt.PORTRAIT)).g
         assertTrue(sm.g.itemH < smUsual.itemH)
         assertEquals(smUsual.gap / smUsual.itemH, sm.g.gap / sm.g.itemH, 1e-4f)
         assertEquals(smUsual.scale, sm.g.scale)
+        assertTrue(sm.g.itemH < p.g.itemH)
     }
 
-    // The info rows a screen keeps, for Portrait cards: the Nova all three, the phone two, the small screen the title's
+    // The info rows a screen keeps, for Portrait cards: the Nova and the phone all three, the small screen the title's
     // one line. More rows never take the card under its share of the box.
     @Test fun each_screen_keeps_the_rows_it_has_room_for() {
         assertEquals(3, rows(nova, CarouselArt.PORTRAIT))
-        assertEquals(2, rows(phone, CarouselArt.PORTRAIT))
+        assertEquals(3, rows(phone, CarouselArt.PORTRAIT))
         assertEquals(1, rows(small, CarouselArt.PORTRAIT))
         for (s in screens) for (art in arts) {
             val n = rows(s, art)

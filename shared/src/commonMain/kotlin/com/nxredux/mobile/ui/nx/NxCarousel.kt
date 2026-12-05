@@ -10,8 +10,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -146,8 +144,8 @@ fun NxCarousel(
 }
 
 /**
- * A game list's horizontal Carousel ([NxCarousel] with gameList): the neighbours on the screen's centre line, the
- * selection raised over them ([gameCarouselPlace]), the caption under the lowest card: the name on one line, then the
+ * A game list's horizontal Carousel ([NxCarousel] with gameList): the selected card and its caption centred in the box,
+ * the neighbours centred on the box, never lower than the selection ([gameCarouselPlace]), the caption under the selection: the name on one line, then the
  * info rows the screen keeps room for ([gameCaptionRowCount], [gameCaptionRows]: [captionInfo]'s rows cut towards
  * [captionLine]), in the vertical stack's styles. The cards shrink only so the row and that caption fit the box; the
  * neighbours run past both screen edges ([carouselReach]), faded there ([rowEdgeFade]).
@@ -161,9 +159,7 @@ private fun GameListCarousel(
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
-    val screenCentreY = LocalScreenCentreY.current
-    var boxTopY by remember { mutableStateOf<Float?>(null) }   // this box's top in window px, for the screen's centre line
-    BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned { boxTopY = it.positionInWindow().y }) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
         val font = LocalNxFont.current
         // The selected title follows Appearance → Text size, its rows at the vertical stack's share of it ([StackCaption]).
         val nameSize = nxCardTitleSize()
@@ -174,9 +170,7 @@ private fun GameListCarousel(
         val bodyW = maxWidth.value
         val rows = remember(area, bodyW, cardAspect, nameH, rowH) { gameCaptionRowCount(area, bodyW, cardAspect, nameH, rowH) }
         val captionH = gameCaptionH(nameH, rowH, rows)
-        val density = LocalDensity.current.density
-        val centreLine = screenCentreLineTop(screenCentreY, boxTopY, density, 0f) ?: (area / 2)
-        val place = gameCarouselPlace(area, bodyW, cardAspect, captionH, centreLine)
+        val place = gameCarouselPlace(area, bodyW, cardAspect, captionH)
         val g = place.g
         if (g.itemW <= 1f || g.itemH <= 1f || tiles.isEmpty()) return@BoxWithConstraints
 
@@ -188,8 +182,8 @@ private fun GameListCarousel(
         val glide = remember(pos) { CaptionGlide() }
         val nbTop = place.cardTop(1f)
         val selTop = remember(place) { { place.selTop } }
-        val bandTop = place.selTop
-        val bandH = g.itemH
+        val bandTop = minOf(place.selTop, nbTop)
+        val bandH = maxOf(place.selTop, nbTop, place.cardTop(TAPER_STEPS)) + g.itemH - bandTop
         val reach = remember(g, bodyW) { carouselReach(g, bodyW / 2) }
 
         val hasLongPress = onLongPress != null
@@ -239,7 +233,7 @@ private fun BoxScope.CarouselItem(
             .graphicsLayer {
                 val r = rowItem(RowStyle.CAROUSEL, i - at(), g, reach)
                 translationX = r.dx.dp.toPx()
-                // A game list's cards share one bottom line ([GameCarouselPlace.cardTop]); Home's glide between two tops.
+                // A game list's side cards each have their own top ([GameCarouselPlace.cardTop]); Home's glide between two.
                 translationY = ((levelled?.cardTop(abs(i - at())) ?: rowItemTop(nbTop, selTop(), i - at())) - bandTop).dp.toPx()
                 scaleX = r.scale
                 scaleY = r.scale
