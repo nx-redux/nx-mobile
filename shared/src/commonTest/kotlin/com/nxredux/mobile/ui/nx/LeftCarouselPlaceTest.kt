@@ -1,6 +1,8 @@
 package com.nxredux.mobile.ui.nx
 
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.ui.InfoKind
+import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.MENU_BOTTOM_ROW_ROOM
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -95,5 +97,16 @@ class LeftCarouselPlaceTest {
         assertTrue(p.moreAfter(5f, 10))
         assertFalse(p.moreAfter(9f, 10))
         assertFalse(p.moreAfter(0f, 2))
+    }
+
+    // The small screen keeps the first genre and the year: the publisher and further genres don't fit beside the cover.
+    @Test fun the_small_screens_info_line_keeps_the_first_genre_the_year_and_the_count() {
+        val line = listOf(InfoLine(InfoKind.GENRE, "Shooter / Run and Gun"), InfoLine(InfoKind.RELEASE, "1994 · Konami"))
+        assertEquals(listOf(InfoLine(InfoKind.GENRE, "Shooter"), InfoLine(InfoKind.RELEASE, "1994")), leftCaptionLine(line))
+        assertEquals(emptyList(), leftCaptionLine(listOf(InfoLine(InfoKind.RELEASE, "Konami"))))
+        val time = listOf(InfoLine(InfoKind.TIME, "4m 6s · Today"))
+        assertEquals(time, leftCaptionLine(time))
+        val ra = listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 22"), InfoLine(InfoKind.NEXT, "Next: Boss"))
+        assertEquals(listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 22")), leftCaptionLine(ra))
     }
 }

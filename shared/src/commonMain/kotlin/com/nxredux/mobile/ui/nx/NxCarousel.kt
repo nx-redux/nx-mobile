@@ -39,6 +39,7 @@ import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.INFO_SEPARATOR
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.InfoKind
+import com.nxredux.mobile.ui.genreParts
 import com.nxredux.mobile.ui.NO_GENRE
 import kotlin.math.abs
 import kotlin.math.max
@@ -268,7 +269,7 @@ private fun BoxScope.LeftGameListCarousel(
         captionTitle, captionInfo, glide, nameStyle, place.nameLines, infoStyle, captionInset, avail, availPx, 0f,
         captionTop, 0f, colors.accent,
         stackRows = true, rowGap = STACK_CAPTION_GAP, captionBadge = captionBadge,
-        captionLine = captionLine, maxRows = place.captionRows, alignStart = true,
+        captionLine = { leftCaptionLine(captionLine()) }, maxRows = place.captionRows, alignStart = true,
     )
 }
 
@@ -435,3 +436,16 @@ internal fun rememberCaptionHeights(
 private val CAROUSEL_TITLE_SP = 18.sp
 /** The left-anchored layout's name against the caption's: 16 of 18, the page title's size. */
 private const val LEFT_NAME_SHARE = 16f / 18f
+
+/**
+ * The small screen's info line from the page title's [line]: the first genre only, the release year without its
+ * publisher, the achievement count without the next goal, so it fits beside the cover; play time as it is.
+ */
+internal fun leftCaptionLine(line: List<InfoLine>): List<InfoLine> = line.mapNotNull { l ->
+    when (l.kind) {
+        InfoKind.GENRE -> genreParts(l.text).firstOrNull()?.let { InfoLine(InfoKind.GENRE, it) }
+        InfoKind.RELEASE -> l.text.split(INFO_SEPARATOR).first().trim().takeIf { it.length == 4 && it.all(Char::isDigit) }?.let { InfoLine(InfoKind.RELEASE, it) }
+        InfoKind.NEXT -> null
+        else -> l
+    }
+}
