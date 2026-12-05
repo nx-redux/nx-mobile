@@ -212,7 +212,8 @@ sealed interface Screen {
     /**
      * Tools -> Artwork: its status lines ([artworkDetails]), then the rows ([ArtworkScreenController]); [tip]: the
      * SteamGridDB key card above them; [tipFocus]: the card's button the pad is on ([SGDB_TIP_BUTTONS]), -1 on the rows.
-     * [optimize]: what Optimize images would convert, as last counted (its preview on the wide stage).
+     * [optimize]: what Settings' Optimize images would convert, as last counted (the Settings preview on the wide stage
+     * is drawn again when it changes).
      */
     data class Artwork(
         val details: List<String>, val rows: List<ArtworkRow>, val tip: Boolean = false, val tipFocus: Int = -1,
@@ -231,19 +232,19 @@ sealed interface Screen {
      * Artwork -> Settings: Replace existing art, the art sources' accounts and Reset artwork; [signingIn]: the ScreenScraper
      * sign-in modal is open with [draftUser] / [draftPassword] as typed; [editingKey]: the SteamGridDB key prompt
      * is open with [draftKey]; [confirmLogout]: the "Log out of ScreenScraper?" dialog is open;
-     * [confirmClearCache]: the "Clear unused images" dialog is open.
+     * [confirmClearCache]: the "Clear unused images" dialog is open; [confirmOptimize]: the "Optimize images?" one.
      */
     data class ArtworkSettings(
         val rows: List<ArtworkSettingRow>, val signingIn: Boolean = false, val draftUser: String = "", val draftPassword: String = "",
         val editingKey: Boolean = false, val draftKey: String = "",
-        val confirmLogout: Boolean = false, val confirmClearCache: Boolean = false,
+        val confirmLogout: Boolean = false, val confirmClearCache: Boolean = false, val confirmOptimize: Boolean = false,
     ) : Screen {
         /** A prompt or dialog is open over the rows: it takes every input. */
-        val dialogOpen: Boolean get() = signingIn || editingKey || confirmLogout || confirmClearCache
+        val dialogOpen: Boolean get() = signingIn || editingKey || confirmLogout || confirmClearCache || confirmOptimize
 
         /** The typed password and key never reach a log or an assertion message. */
         override fun toString(): String =
-            "ArtworkSettings(rows=$rows, signingIn=$signingIn, draftUser=$draftUser, draftPassword=***, editingKey=$editingKey, draftKey=***, confirmLogout=$confirmLogout, confirmClearCache=$confirmClearCache)"
+            "ArtworkSettings(rows=$rows, signingIn=$signingIn, draftUser=$draftUser, draftPassword=***, editingKey=$editingKey, draftKey=***, confirmLogout=$confirmLogout, confirmClearCache=$confirmClearCache, confirmOptimize=$confirmOptimize)"
     }
     /**
      * Settings -> Reset artwork: one row per kind of [offered], then All art, each with what it would delete ([sizes],
@@ -251,15 +252,6 @@ sealed interface Screen {
      * [kind] (null: All art), [stillOn] while that kind is on in Art to fetch (its text says so), [choice] its button the
      * pad is on ([RESET_CHOICES]).
      */
-    /**
-     * Artwork -> Optimize images: what it would convert ([plan], null while counted); [fetching]: an art fetch runs, so
-     * it can't; [confirm] its dialog with [choice] the button the pad is on ([OPTIMIZE_CHOICES]); [progress] images done
-     * and in all while it runs; [stopping]: B asked it to stop after the current image.
-     */
-    data class ArtworkOptimize(
-        val plan: com.nxredux.mobile.scraper.OptimizePlan? = null, val fetching: Boolean = false,
-        val confirm: Boolean = false, val choice: Int = 0, val progress: Pair<Int, Int>? = null, val stopping: Boolean = false,
-    ) : Screen
     data class ArtworkReset(
         val offered: List<ArtSlot> = RESET_KINDS, val sizes: com.nxredux.mobile.scraper.ResetSizes? = null, val running: Boolean = false,
         val confirm: Boolean = false, val kind: ArtSlot? = null, val stillOn: Boolean = false, val choice: Int = 0,

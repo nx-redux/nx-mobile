@@ -6,9 +6,8 @@ import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.KeyResult
 import com.nxredux.mobile.scraper.JobPhase
 import com.nxredux.mobile.scraper.ResetResult
+import com.nxredux.mobile.scraper.OptimizePlan
 import com.nxredux.mobile.scraper.OptimizeResult
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.scraper.ScrapeEngine
 import com.nxredux.mobile.scraper.ScrapeItem
 import com.nxredux.mobile.scraper.inFlightOrWaiting
@@ -18,7 +17,7 @@ import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.scraper.SsQuota
 
 /** The Artwork page's rows. */
-enum class ArtworkAction { FETCH_MISSING, FETCH_BY_CONSOLE, OPTIMIZE, PROGRESS, SETTINGS }
+enum class ArtworkAction { FETCH_MISSING, FETCH_BY_CONSOLE, PROGRESS, SETTINGS }
 
 /** Where a free SteamGridDB API key is made. */
 const val SGDB_KEY_URL = "https://www.steamgriddb.com/profile/preferences/api"
@@ -47,7 +46,7 @@ data class ArtworkConsole(val name: String, val tags: Set<String>, val missing: 
  */
 enum class ArtworkSettingKind {
     SECTION, GAP, REPLACE, BOX2D, WHEEL, MIX, SQUARE, LANDSCAPE, PORTRAIT, FETCH_INFO,
-    SS_LOGIN, SS_LOGOUT, SS_SIGNUP, SGDB_KEY, SGDB_GET, SGDB_REMOVE, CLEAR_CACHE, RESET;
+    SS_LOGIN, SS_LOGOUT, SS_SIGNUP, SGDB_KEY, SGDB_GET, SGDB_REMOVE, CLEAR_CACHE, OPTIMIZE, RESET;
 
     /** The On/Off rows that step on A / LEFT / RIGHT (when enabled). */
     val toggle: Boolean get() = this in TOGGLES
@@ -65,9 +64,13 @@ internal fun formatBytes(bytes: Long): String = when {
     else -> { val t = (bytes * 10 + 524_288) / 1_048_576; "${t / 10}.${t % 10} MB" }
 }
 
-/** [enabled] false: dimmed and A / LEFT / RIGHT do nothing. [hint]: a line under the label saying why it is dimmed. */
+/**
+ * [enabled] false: dimmed and A / LEFT / RIGHT do nothing. [hint]: a line under the label saying why it is dimmed.
+ * [action]: A's hint word when it is not Select.
+ */
 data class ArtworkSettingRow(
     val kind: ArtworkSettingKind, val label: String, val secondary: String? = null, val enabled: Boolean = true, val hint: String? = null,
+    val action: String? = null,
 ) {
     val selectable: Boolean get() = kind != ArtworkSettingKind.SECTION && kind != ArtworkSettingKind.GAP
 }
@@ -172,7 +175,6 @@ internal fun artworkRows(available: Boolean, state: ScrapeState, replace: Boolea
     if (!available) { add(ArtworkRow(ArtworkAction.SETTINGS, "Settings")); return@buildList }
     add(ArtworkRow(ArtworkAction.FETCH_MISSING, if (replace) "Fetch all details" else "Fetch missing details"))
     add(ArtworkRow(ArtworkAction.FETCH_BY_CONSOLE, "Fetch by console"))
-    add(ArtworkRow(ArtworkAction.OPTIMIZE, OPTIMIZE_TITLE))
     if (state.phase != JobPhase.IDLE || progress) add(ArtworkRow(ArtworkAction.PROGRESS, "Progress"))
     add(ArtworkRow(ArtworkAction.SETTINGS, "Settings"))
 }
@@ -255,38 +257,25 @@ internal fun keyResultText(r: KeyResult): String = when (r) {
 internal fun resetText(r: ResetResult): String =
     if (r.refused) RESET_RUNNING_LINE else if (r.deleted == 1) "Deleted 1 file" else "Deleted ${r.deleted} files"
 
-/** Optimize images: its row and page title, its line, its one row, the confirm's buttons (Optimize first). */
+/** Settings' Optimize images row: its label, what it says with nothing to convert, its confirm's title. */
 internal const val OPTIMIZE_TITLE = "Optimize images"
-internal const val OPTIMIZE_LINE = "Shrinks the art this app downloaded. Art you added yourself is kept."
-internal const val OPTIMIZE_ROW = "Downloaded art"
 internal const val OPTIMIZE_NOTHING = "Nothing to optimize"
 internal const val OPTIMIZE_CONFIRM_TITLE = "Optimize images?"
-internal val OPTIMIZE_CHOICES = listOf("Optimize", "Cancel")
 
 private fun images(n: Int) = if (n == 1) "1 image" else "$n images"
 
-/** The page's lines: the progress while it runs, why it can't while an art fetch runs, else what it does. */
-internal fun optimizeDetails(s: Screen.ArtworkOptimize): List<String> = when {
-    s.progress != null -> listOf("Optimizing… ${s.progress.first} / ${s.progress.second}")
-    s.fetching -> listOf(RESET_RUNNING_LINE)
-    else -> listOf(OPTIMIZE_LINE)
-}
-
-/** What it would convert: "…" while counting, [OPTIMIZE_NOTHING], else "120 images · 234.0 MB". */
-internal fun optimizeSizeText(s: Screen.ArtworkOptimize): String {
-    val plan = s.plan ?: return "…"
+/**
+ * The row's value: "Optimizing… n / m" while it runs ([progress]), else what it would convert: "…" while counting
+ * ([plan] null), [OPTIMIZE_NOTHING], or "120 images · 234.0 MB".
+ */
+internal fun optimizeRowText(plan: OptimizePlan?, progress: Pair<Int, Int>?): String {
+    if (progress != null) return "Optimizing… ${progress.first} / ${progress.second}"
+    plan ?: return "…"
     return if (plan.files == 0) OPTIMIZE_NOTHING else "${images(plan.files)} · ${formatBytes(plan.bytes)}"
 }
 
-/** A can start it: something to convert, no art fetch running, not running already. */
-internal fun optimizeEnabled(s: Screen.ArtworkOptimize): Boolean =
-    !s.fetching && s.progress == null && (s.plan?.files ?: 0) > 0
-
-internal fun optimizeConfirmText(s: Screen.ArtworkOptimize): String = "${optimizeSizeText(s)}. Art you added yourself is kept."
-
-/** While it runs only B (stop); otherwise A Optimize and B Back. */
-internal fun optimizeHints(s: Screen.ArtworkOptimize): List<Hint> =
-    if (s.progress != null) listOf(Hint(NxButton.B, "Stop")) else listOf(Hint(NxButton.A, "Optimize"), Hint(NxButton.B, "Back"))
+/** The confirm's text, from the row's value ([optimizeRowText]). */
+internal fun optimizeConfirmText(size: String): String = "$size. Art you added yourself is kept."
 
 /** The notice after Optimize images. */
 internal fun optimizeResultText(r: OptimizeResult): String {

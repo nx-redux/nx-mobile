@@ -3550,7 +3550,7 @@ class AppState(
             is Screen.GameTime -> gameTimeScreen?.onButton(s, NxButton.A)   // a row tap: its sessions (the options: MENU or a long press)
             is Screen.GameTimeSessions -> Unit   // read-only rows
             is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings,
-            is Screen.ArtworkReset, is Screen.ArtworkOptimize -> artworkScreens?.onButton(s, NxButton.A)
+            is Screen.ArtworkReset -> artworkScreens?.onButton(s, NxButton.A)
         }
     }
 
@@ -3862,9 +3862,6 @@ class AppState(
 
     /** A tap on one of Reset artwork's confirm buttons ([RESET_CHOICES]). */
     fun artworkResetChoose(choice: Int) { artworkScreens?.chooseReset(choice) }
-
-    /** A tap on one of Optimize images' confirm buttons ([OPTIMIZE_CHOICES]). */
-    fun artworkOptimizeChoose(choice: Int) { artworkScreens?.chooseOptimize(choice) }
 
     /**
      * The art fetch job as it moves (null without a controller): the Artwork stage is drawn again on each emission, so
@@ -4573,7 +4570,7 @@ class AppState(
             is Screen.GameTime -> { if (s.modal != null) gameTimeScreen?.back(s) else showTools(); true }
             is Screen.GameTimeSessions -> { gameTimeScreen?.leaveSessions() ?: showTools(); true }
             is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings,
-            is Screen.ArtworkReset, is Screen.ArtworkOptimize -> { artworkScreens?.onButton(s, NxButton.B) ?: showTools(); true }
+            is Screen.ArtworkReset -> { artworkScreens?.onButton(s, NxButton.B) ?: showTools(); true }
             else -> false
         }
     }

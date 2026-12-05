@@ -70,7 +70,6 @@ fun toolPageTitleHead(screen: Screen, split: Boolean = false): String? = when (s
     is Screen.ArtworkConsoles -> subPageTitle(ToolKind.ARTWORK, "Fetch by console", split)
     is Screen.ArtworkSettings -> subPageTitle(ToolKind.ARTWORK, "Settings", split)
     is Screen.ArtworkReset -> subPageTitle(ToolKind.ARTWORK, "Reset artwork", split)
-    is Screen.ArtworkOptimize -> subPageTitle(ToolKind.ARTWORK, OPTIMIZE_TITLE, split)
     is Screen.ArtworkProgress -> subPageTitle(ToolKind.ARTWORK, "Progress", split)
     else -> null
 }

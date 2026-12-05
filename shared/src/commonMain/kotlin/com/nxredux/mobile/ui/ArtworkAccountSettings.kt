@@ -6,14 +6,20 @@ import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.ArtworkController
 import com.nxredux.mobile.scraper.JobPhase
 import com.nxredux.mobile.scraper.KeyResult
+import com.nxredux.mobile.scraper.OptimizePlan
 import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxSettingEvent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
+import kotlin.coroutines.ContinuationInterceptor
+import kotlin.coroutines.EmptyCoroutineContext
 
 /** Under SteamGridDB's kinds in Art to fetch while no key is set. */
 internal const val NEEDS_SGDB_KEY = "Needs a SteamGridDB key"
@@ -47,7 +53,8 @@ internal suspend fun guardArtwork(error: MutableStateFlow<String?>, block: suspe
 /**
  * Tools → Artwork → Settings: Replace existing art, the optional art (2D box art, Wheel, Mix, SteamGridDB's kinds), the art
  * sources' accounts (ScreenScraper sign-in modal and the SteamGridDB key prompt, drafts in the screen, as
- * RetroAchievements) and Reset artwork. [showPage] goes back to the Artwork page on a row.
+ * RetroAchievements), Clear unused images, Optimize images and Reset artwork. [showPage] goes back to the Artwork page on
+ * a row; [pageChanged] redraws the Artwork page when it is open (what Optimize images would convert is in it).
  */
 internal class ArtworkAccountSettings(
     private val scope: CoroutineScope,
@@ -60,6 +67,7 @@ internal class ArtworkAccountSettings(
     private val host: ArtworkScreenHost,
     private val openUrl: (String) -> Unit,
     private val showPage: (ArtworkAction) -> Unit,
+    private val pageChanged: () -> Unit,
 ) {
     /** The Change art preview cache's size, read when the page opens and after a clear (the rows are built synchronously). */
     private var cacheBytes = 0L
@@ -75,8 +83,9 @@ internal class ArtworkAccountSettings(
      * and Portrait art when the build offers SteamGridDB, then Fetch while browsing with ScreenScraper; only when fetching
      * is available), then one group per account the build offers: ScreenScraper's
      * login / logout row, the SteamGridDB key row (the key prompt, or once set Remove), each with its sign-up link under it
-     * while that account is not set up; then Storage (Clear unused images, Reset artwork). SteamGridDB's kinds show
-     * without a key so the switches can be found, dimmed with [NEEDS_SGDB_KEY] under them, as only that key fetches them.
+     * while that account is not set up; then Storage (Clear unused images, Optimize images when fetching is available, Reset
+     * artwork). SteamGridDB's kinds show without a key so the switches can be found, dimmed with [NEEDS_SGDB_KEY] under
+     * them, as only that key fetches them.
      */
     private fun settingRows(): List<ArtworkSettingRow> = buildList {
         if (controller.available) {
@@ -125,6 +134,7 @@ internal class ArtworkAccountSettings(
         }
         if (isNotEmpty()) section("Storage")   // alone on the page it needs no heading
         add(ArtworkSettingRow(ArtworkSettingKind.CLEAR_CACHE, "Clear unused images", formatBytes(cacheBytes)))
+        if (controller.available) add(optimizeRow())
         add(ArtworkSettingRow(ArtworkSettingKind.RESET, "Reset artwork"))
     }
 
@@ -137,6 +147,7 @@ internal class ArtworkAccountSettings(
         selection.value = ListSelection(on?.let { k -> rows.indexOfFirst { it.kind == k } }?.coerceAtLeast(0) ?: 0, rows.size)
             .landOn { rows[it].selectable }
         refreshCacheSize()
+        loadOptimizePlan()
         // The quota row follows through [refreshSettings]; a failed read keeps "—".
         if (controller.ssAvailable && signedIn) scope.launch { quietly { controller.refreshQuota() } }
     }
@@ -152,7 +163,7 @@ internal class ArtworkAccountSettings(
     /** Rebuilds the Settings rows in place (an open modal kept), the highlight kept on its row ([keepRow]). */
     fun refreshSettings() {
         val s = screen.value as? Screen.ArtworkSettings ?: return
-        showRows(s.copy(rows = settingRows()), s.rows)
+        showRows(s.copy(rows = settingRows(), confirmOptimize = s.confirmOptimize && optimizeCanStart()), s.rows)
     }
 
     /** Shows [next], its rows rebuilt from [before]'s, the highlight kept on the same row ([keepRow]). */
@@ -278,6 +289,14 @@ internal class ArtworkAccountSettings(
             }
             return
         }
+        if (s.confirmOptimize) {
+            when (button) {
+                NxButton.A -> { screen.value = s.copy(confirmOptimize = false); if (optimizeCanStart()) runOptimize() }
+                NxButton.B, NxButton.MENU -> screen.value = s.copy(confirmOptimize = false)
+                else -> Unit
+            }
+            return
+        }
         if (s.editingKey) {
             when (button) {
                 NxButton.A -> submitKey(s)
@@ -300,6 +319,7 @@ internal class ArtworkAccountSettings(
                 ArtworkSettingKind.SGDB_GET -> openUrl(SGDB_KEY_URL)
                 ArtworkSettingKind.SGDB_REMOVE -> { controller.clearSgdbKey(); refreshSettings(); host.showNotice("SteamGridDB key removed") }
                 ArtworkSettingKind.CLEAR_CACHE -> screen.value = s.copy(confirmClearCache = true)
+                ArtworkSettingKind.OPTIMIZE -> if (optimizeProgress != null) stopOptimize() else screen.value = s.copy(confirmOptimize = true)
                 ArtworkSettingKind.RESET -> openReset()
                 ArtworkSettingKind.SECTION, ArtworkSettingKind.GAP -> Unit
             }
@@ -336,6 +356,81 @@ internal class ArtworkAccountSettings(
             else -> return
         }
         refreshSettings()
+    }
+
+    // --- Optimize images ---
+
+    /** What Optimize images would convert, as last counted; null before and while counted again. */
+    var optimizePlan: OptimizePlan? = null
+        private set
+    /** Images done and in all while Optimize images runs; null otherwise. */
+    private var optimizeProgress: Pair<Int, Int>? = null
+    /** Set by A on the row while it runs: it stops after the current image. */
+    @Volatile private var optimizeStop = false
+
+    /** Something to convert, no art fetch running and not running already: the row's A asks, the confirm's runs. */
+    private fun optimizeCanStart() = optimizeProgress == null && !jobRunning() && (optimizePlan?.files ?: 0) > 0
+
+    /**
+     * Optimize images in Storage: what it would convert, or its progress while it runs. Dimmed with nothing to convert or
+     * while art is downloading (the run is refused then); while it runs A stops it, dimmed once asked.
+     */
+    private fun optimizeRow(): ArtworkSettingRow {
+        val running = optimizeProgress != null
+        val fetching = !running && jobRunning()
+        return ArtworkSettingRow(
+            ArtworkSettingKind.OPTIMIZE, OPTIMIZE_TITLE, optimizeRowText(optimizePlan, optimizeProgress),
+            enabled = if (running) !optimizeStop else optimizeCanStart(),
+            hint = RESET_RUNNING_LINE.takeIf { fetching }, action = "Stop".takeIf { running },
+        )
+    }
+
+    /**
+     * Counts what Optimize images would convert, off the main thread; Settings or the Artwork page (its Settings preview)
+     * shows it. Not while it runs: the count follows its end.
+     */
+    fun loadOptimizePlan() {
+        if (!controller.available || optimizeProgress != null) return
+        scope.launch {
+            val plan = tryOrAny({ null }) { controller.optimizePlan() } ?: return@launch
+            if (optimizeProgress != null) return@launch
+            optimizePlan = plan
+            refreshSettings()
+            pageChanged()
+        }
+    }
+
+    private fun stopOptimize() {
+        if (optimizeStop) return
+        optimizeStop = true
+        refreshSettings()
+    }
+
+    /**
+     * Runs Optimize images in this controller's scope, so it carries on when Settings is left; its progress moves the row
+     * on (on this scope's own dispatcher). Then its notice, and Storage's sizes read again.
+     */
+    private fun runOptimize() {
+        optimizeStop = false
+        optimizeProgress = 0 to (optimizePlan?.files ?: 0)
+        refreshSettings()
+        scope.launch {
+            val ui = currentCoroutineContext()[ContinuationInterceptor] ?: EmptyCoroutineContext
+            guardArtwork(error) {
+                val result = controller.optimizeArt(stop = { optimizeStop }) { done, total ->
+                    withContext(ui) {
+                        if (optimizeProgress != null) { optimizeProgress = done to total; refreshSettings() }
+                    }
+                }
+                host.showNotice(optimizeResultText(result))
+            }
+            optimizeProgress = null
+            optimizeStop = false
+            optimizePlan = null
+            refreshSettings()
+            refreshCacheSize()
+            loadOptimizePlan()
+        }
     }
 
     // --- Reset ---

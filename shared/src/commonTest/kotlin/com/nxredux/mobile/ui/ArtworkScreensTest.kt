@@ -259,7 +259,7 @@ class ArtworkScreensTest {
         val page = assertIs<Screen.Artwork>(r.state.screen.value)
         assertEquals(emptyList(), page.details)
         assertEquals(
-            listOf(ArtworkAction.FETCH_MISSING, ArtworkAction.FETCH_BY_CONSOLE, ArtworkAction.OPTIMIZE, ArtworkAction.SETTINGS),
+            listOf(ArtworkAction.FETCH_MISSING, ArtworkAction.FETCH_BY_CONSOLE, ArtworkAction.SETTINGS),
             page.rows.map { it.action },
         )
         r.state.onButton(NxButton.B)
@@ -272,7 +272,7 @@ class ArtworkScreensTest {
         r.http.latency = 5_000
         fun words() = assertIs<Screen.Artwork>(r.state.screen.value).rows.map { it.label }
         r.state.openArtwork()
-        assertEquals(listOf("Fetch missing details", "Fetch by console", "Optimize images", "Settings"), words())
+        assertEquals(listOf("Fetch missing details", "Fetch by console", "Settings"), words())
         r.state.onButton(NxButton.B)
         r.settings.artReplaceExisting = true
         r.state.openArtwork()
@@ -282,7 +282,7 @@ class ArtworkScreensTest {
 
         r.state.pick(ArtworkAction.FETCH_MISSING)
         r.state.onButton(NxButton.B)
-        assertEquals(listOf("Fetch missing details", "Fetch by console", "Optimize images", "Progress", "Settings"), words())
+        assertEquals(listOf("Fetch missing details", "Fetch by console", "Progress", "Settings"), words())
 
         r.state.pick(ArtworkAction.PROGRESS)
         r.state.onButton(NxButton.Y); runCurrent()
@@ -290,7 +290,7 @@ class ArtworkScreensTest {
         assertEquals(JobPhase.PAUSED, job.phase)
         r.state.onButton(NxButton.B)
         // Paused: no row of its own; Progress resumes it (Y).
-        assertEquals(listOf("Fetch missing details", "Fetch by console", "Optimize images", "Progress", "Settings"), words())
+        assertEquals(listOf("Fetch missing details", "Fetch by console", "Progress", "Settings"), words())
 
         r.state.pick(ArtworkAction.PROGRESS)
         r.state.onButton(NxButton.Y); runCurrent()
@@ -300,7 +300,7 @@ class ArtworkScreensTest {
         r.state.pick(ArtworkAction.PROGRESS)
         assertEquals(JobPhase.DONE, assertIs<Screen.ArtworkProgress>(r.state.screen.value).job.phase)
         r.state.onButton(NxButton.A); runCurrent()   // Done clears it
-        assertEquals(listOf("Fetch missing details", "Fetch by console", "Optimize images", "Settings"), words())
+        assertEquals(listOf("Fetch missing details", "Fetch by console", "Settings"), words())
     }
 
     // The status lines at the top of the page are its details: no job line (Progress shows it), no counts, no source credit.
@@ -703,7 +703,7 @@ class ArtworkScreensTest {
         val r = rig(sgdb = true)
         r.state.openArtSettings()
         val account = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.SQUARE, ArtworkSettingKind.LANDSCAPE, ArtworkSettingKind.PORTRAIT, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SS_SIGNUP, ArtworkSettingKind.SGDB_KEY, ArtworkSettingKind.SGDB_GET, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.RESET), account.rows.filter { it.selectable }.map { it.kind })
+        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.SQUARE, ArtworkSettingKind.LANDSCAPE, ArtworkSettingKind.PORTRAIT, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SS_SIGNUP, ArtworkSettingKind.SGDB_KEY, ArtworkSettingKind.SGDB_GET, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.OPTIMIZE, ArtworkSettingKind.RESET), account.rows.filter { it.selectable }.map { it.kind })
         // One group per account, each sign-up link under its own row, then Storage.
         assertEquals(listOf("Art to fetch", "ScreenScraper account", "SteamGridDB account", "Storage"), account.rows.filter { it.kind == ArtworkSettingKind.SECTION }.map { it.label })
         val keyRow = account.rows.indexOfFirst { it.kind == ArtworkSettingKind.SGDB_KEY }
@@ -806,7 +806,7 @@ class ArtworkScreensTest {
         val page = assertIs<Screen.Artwork>(r.state.screen.value)
         assertTrue(page.tip)
         assertEquals(-1, page.tipFocus)                                                   // the page opens on its rows
-        assertEquals(listOf("Fetch missing details", "Fetch by console", "Optimize images", "Settings"), page.rows.map { it.label })
+        assertEquals(listOf("Fetch missing details", "Fetch by console", "Settings"), page.rows.map { it.label })
         assertTrue(page.details.none { "SteamGridDB" in it })
         assertEquals(ArtworkAction.FETCH_MISSING, page.rows[r.state.selection.value.index].action)
         assertEquals(SETTINGS_ROOT_HINTS, artworkPageHints(page))
@@ -912,7 +912,7 @@ class ArtworkScreensTest {
         val r = rig()
         r.state.openArtSettings()
         val account = assertIs<Screen.ArtworkSettings>(r.state.screen.value)
-        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SS_SIGNUP, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.RESET), account.rows.filter { it.selectable }.map { it.kind })
+        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SS_SIGNUP, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.OPTIMIZE, ArtworkSettingKind.RESET), account.rows.filter { it.selectable }.map { it.kind })
 
         r.http.on("ssuserInfos", Scrape.json("""{"response":{}}"""))   // an answer without a user: a bad login
         r.state.select(8); r.state.onButton(NxButton.A)   // ScreenScraper login, under Replace existing art and the optional art
@@ -1038,7 +1038,7 @@ class ArtworkScreensTest {
         val i = rows.indexOfFirst { it.kind == ArtworkSettingKind.CLEAR_CACHE }
         assertTrue(i >= 0)
         assertEquals("Clear unused images" to "1.4 MB", rows[i].let { it.label to it.secondary })
-        assertEquals(ArtworkSettingKind.RESET, rows[i + 1].kind)
+        assertEquals(listOf(ArtworkSettingKind.OPTIMIZE, ArtworkSettingKind.RESET), listOf(rows[i + 1].kind, rows[i + 2].kind))
         assertEquals("0 B", formatBytes(0)); assertEquals("512 B", formatBytes(512)); assertEquals("2.0 KB", formatBytes(2048))
     }
 
@@ -1077,7 +1077,7 @@ class ArtworkScreensTest {
         val r = rig()
         r.state.openArtSettings()
         fun rows() = assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows
-        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SS_SIGNUP, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.RESET), rows().filter { it.selectable }.map { it.kind })
+        assertEquals(listOf(ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO, ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SS_SIGNUP, ArtworkSettingKind.CLEAR_CACHE, ArtworkSettingKind.OPTIMIZE, ArtworkSettingKind.RESET), rows().filter { it.selectable }.map { it.kind })
         assertEquals(ArtworkSettingKind.REPLACE, rows()[r.state.selection.value.index].kind)   // opens past the group label
         assertEquals("Off", rows()[1].secondary)
         r.state.onButton(NxButton.A)
@@ -1354,7 +1354,7 @@ class ArtworkScreensTest {
         r.state.pick(ArtworkAction.SETTINGS)
         assertEquals(ArtworkAction.SETTINGS, r.state.artworkWord(r.state.screen.value))
         // The words beside Settings are the page as it stands (its rows), not a stale copy.
-        assertEquals(listOf("Fetch missing details", "Fetch by console", "Optimize images", "Settings"), r.state.artworkStagePage(r.state.screen.value).rows.map { it.label })
+        assertEquals(listOf("Fetch missing details", "Fetch by console", "Settings"), r.state.artworkStagePage(r.state.screen.value).rows.map { it.label })
         r.state.openReset()
         assertEquals(ArtworkAction.SETTINGS, r.state.artworkWord(assertIs<Screen.ArtworkReset>(r.state.screen.value)))
         r.state.onButton(NxButton.B); r.state.onButton(NxButton.B)
@@ -1708,7 +1708,7 @@ class ArtworkScreensTest {
         r.state.openArtwork()
         val page = assertIs<Screen.Artwork>(r.state.screen.value)
         assertEquals(
-            listOf(ArtworkAction.FETCH_MISSING, ArtworkAction.FETCH_BY_CONSOLE, ArtworkAction.OPTIMIZE, ArtworkAction.SETTINGS),
+            listOf(ArtworkAction.FETCH_MISSING, ArtworkAction.FETCH_BY_CONSOLE, ArtworkAction.SETTINGS),
             page.rows.map { it.action },
         )
         r.state.pick(ArtworkAction.SETTINGS)
@@ -1898,101 +1898,121 @@ class ArtworkScreensTest {
         )
     }
 
-    private fun AppState.optimizeScreen() = assertIs<Screen.ArtworkOptimize>(screen.value)
+    private fun AppState.artSettings() = assertIs<Screen.ArtworkSettings>(screen.value)
+    private fun AppState.optimizeRow() = artSettings().rows.single { it.kind == ArtworkSettingKind.OPTIMIZE }
+    private fun AppState.selectOptimize() = select(artSettings().rows.indexOfFirst { it.kind == ArtworkSettingKind.OPTIMIZE })
+    private fun optimizeHints(row: ArtworkSettingRow) = artworkSettingsHints(row, artworkSettingTouchRow(row), info = false)
 
-    @Test fun optimize_images_sits_after_fetch_by_console_and_shows_what_it_would_shrink() = runTest {
+    @Test fun optimize_images_is_in_settings_storage_between_clear_and_reset_not_on_the_artwork_page() = runTest {
         val r = optimizeRig()
         r.state.openArtwork()
-        assertEquals("Optimize images", assertIs<Screen.Artwork>(r.state.screen.value).rows[2].label)
-        r.state.pick(ArtworkAction.OPTIMIZE)
-        val loading = r.state.optimizeScreen()
-        assertEquals("Optimize images", toolPageTitleHead(loading, split = true))
+        assertEquals(
+            listOf(ArtworkAction.FETCH_MISSING, ArtworkAction.FETCH_BY_CONSOLE, ArtworkAction.SETTINGS),
+            assertIs<Screen.Artwork>(r.state.screen.value).rows.map { it.action },
+        )
+        r.state.pick(ArtworkAction.SETTINGS)
+        val rows = r.state.artSettings().rows
+        val storage = rows.indexOfFirst { it.kind == ArtworkSettingKind.SECTION && it.label == "Storage" }
+        assertEquals(listOf("Clear unused images", "Optimize images", "Reset artwork"), rows.drop(storage + 1).map { it.label })
         advanceUntilIdle()
-        val s = r.state.optimizeScreen()
-        assertEquals(OptimizePlan(2, 2), s.plan)   // the hand-placed Zelda.png is not the app's
-        assertEquals(listOf("Shrinks the art this app downloaded. Art you added yourself is kept."), optimizeDetails(s))
-        assertEquals("2 images · 2 B", optimizeSizeText(s))
-        assertTrue(optimizeEnabled(s))
-        assertEquals(listOf(Hint(NxButton.A, "Optimize"), Hint(NxButton.B, "Back")), optimizeHints(s))
-        r.state.onButton(NxButton.B)
-        assertEquals(ArtworkAction.OPTIMIZE, assertIs<Screen.Artwork>(r.state.screen.value).rows[r.state.selection.value.index].action)
+        assertEquals("2 images · 2 B", r.state.optimizeRow().secondary)    // the hand-placed Zelda.png is not the app's
+        assertTrue(r.state.optimizeRow().enabled)
+        assertEquals(listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Select")), optimizeHints(r.state.optimizeRow()))
     }
 
-    @Test fun optimize_asks_first_then_converts_and_reports_what_it_saved() = runTest {
+    @Test fun optimize_asks_in_a_dialog_on_settings_then_converts_and_reports_what_it_saved() = runTest {
         var host: com.nxredux.mobile.scraper.ArtworkHost? = null
         val r = optimizeRig(onHost = { host = it })
-        r.state.openArtwork()
-        r.state.pick(ArtworkAction.OPTIMIZE)
+        r.state.openArtSettings()
         advanceUntilIdle()
-        r.state.onButton(NxButton.A)
-        assertTrue(r.state.optimizeScreen().confirm)
-        assertEquals(listOf("Optimize", "Cancel"), OPTIMIZE_CHOICES)
+        r.state.selectOptimize(); r.state.onButton(NxButton.A)
+        assertTrue(r.state.artSettings().confirmOptimize)
+        assertTrue(r.state.artSettings().dialogOpen)
         assertEquals("Optimize images?", OPTIMIZE_CONFIRM_TITLE)
-        assertEquals("2 images · 2 B. Art you added yourself is kept.", optimizeConfirmText(r.state.optimizeScreen()))
-        r.state.onButton(NxButton.RIGHT); r.state.onButton(NxButton.A)   // Cancel
+        assertEquals("2 images · 2 B. Art you added yourself is kept.", optimizeConfirmText(r.state.optimizeRow().secondary.orEmpty()))
+        r.state.onButton(NxButton.B)                                         // Cancel
         advanceUntilIdle()
-        assertFalse(r.state.optimizeScreen().confirm)
-        assertEquals(OptimizePlan(2, 2), r.state.optimizeScreen().plan)
+        assertFalse(r.state.artSettings().confirmOptimize)
+        assertEquals("2 images · 2 B", r.state.optimizeRow().secondary)
+        assertTrue(r.notices.none { it.startsWith("Optimized") })
         r.state.onButton(NxButton.A); r.state.onButton(NxButton.A)       // Optimize
+        assertFalse(r.state.artSettings().confirmOptimize)
         advanceUntilIdle()
         assertTrue("Optimized 2 images · saved 56 B" in r.notices, "${r.notices}")
-        val after = r.state.optimizeScreen()
-        assertNull(after.progress)
-        assertEquals("Nothing to optimize", optimizeSizeText(after))
-        assertFalse(optimizeEnabled(after))
+        assertEquals("Nothing to optimize", r.state.optimizeRow().secondary)
+        assertFalse(r.state.optimizeRow().enabled)
         r.state.onButton(NxButton.A)
-        assertFalse(r.state.optimizeScreen().confirm)                    // nothing to do: A does nothing
+        assertFalse(r.state.artSettings().confirmOptimize)                  // nothing to do: A does nothing
         // The library shows the new files without a rescan.
         val tetris = assertNotNull(host).allLibraryGames().first { it.fileName == "Tetris.gb" }.art
         assertEquals("Home/Roms/Game Boy (GB)/.media/square/Tetris.webp", tetris.square)
         assertEquals("Home/Roms/Game Boy (GB)/.media/portrait/Tetris.webp", tetris.portrait)
     }
 
-    @Test fun optimize_shows_its_progress_and_b_stops_it_after_the_current_image() = runTest {
+    @Test fun optimize_shows_its_progress_on_the_row_and_a_stops_it_after_the_current_image() = runTest {
         val fitter = WebpFitter().apply { wait = 1_000 }
         val r = optimizeRig(fitter)
-        r.state.openArtwork()
-        r.state.pick(ArtworkAction.OPTIMIZE)
+        r.state.openArtSettings()
         advanceUntilIdle()
-        r.state.onButton(NxButton.A); r.state.onButton(NxButton.A)
+        r.state.selectOptimize(); r.state.onButton(NxButton.A); r.state.onButton(NxButton.A)
         runCurrent()
-        val running = r.state.optimizeScreen()
-        assertEquals(0 to 2, running.progress)
-        assertEquals("Optimizing… 0 / 2", optimizeDetails(running).first())
-        assertEquals(listOf(Hint(NxButton.B, "Stop")), optimizeHints(running))
-        val seen = ArrayList<Pair<Int, Int>>()
+        assertEquals("Optimizing… 0 / 2", r.state.optimizeRow().secondary)
+        assertTrue(r.state.optimizeRow().enabled)
+        assertEquals(listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Stop")), optimizeHints(r.state.optimizeRow()))
+        val seen = ArrayList<String>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            r.state.screen.collect { (it as? Screen.ArtworkOptimize)?.progress?.let { p -> if (seen.lastOrNull() != p) seen += p } }
+            r.state.screen.collect { s ->
+                (s as? Screen.ArtworkSettings)?.rows?.single { it.kind == ArtworkSettingKind.OPTIMIZE }?.secondary
+                    ?.takeIf { it.startsWith("Optimizing") && seen.lastOrNull() != it }?.let(seen::add)
+            }
         }
-        r.state.onButton(NxButton.LEFT); r.state.onButton(NxButton.UP)   // nothing else while it runs
-        assertIs<Screen.ArtworkOptimize>(r.state.screen.value)
         advanceTimeBy(500); runCurrent()
-        r.state.onButton(NxButton.B)                                     // during the first image
-        assertTrue(r.state.optimizeScreen().stopping)
-        r.state.onButton(NxButton.B)                                     // once is enough: B does not leave meanwhile
-        assertIs<Screen.ArtworkOptimize>(r.state.screen.value)
+        r.state.onButton(NxButton.A)                                         // during the first image
+        assertFalse(r.state.optimizeRow().enabled)                          // asked once: dimmed until it stops
+        r.state.onButton(NxButton.A)
+        assertFalse(r.state.artSettings().confirmOptimize)
         advanceUntilIdle()
-        assertEquals(listOf(0 to 2, 1 to 2), seen)
+        assertEquals(listOf("Optimizing… 0 / 2", "Optimizing… 1 / 2"), seen)
         assertTrue(r.notices.any { it.startsWith("Stopped · optimized 1 image · saved 28 B") }, "${r.notices}")
-        assertEquals(OptimizePlan(1, 1), r.state.optimizeScreen().plan)
+        assertEquals("1 image · 1 B", r.state.optimizeRow().secondary)
+        assertTrue(r.state.optimizeRow().enabled)
+    }
+
+    @Test fun optimize_carries_on_when_settings_is_left() = runTest {
+        val fitter = WebpFitter().apply { wait = 1_000 }
+        val r = optimizeRig(fitter)
+        r.state.openArtSettings()
+        advanceUntilIdle()
+        r.state.selectOptimize(); r.state.onButton(NxButton.A); r.state.onButton(NxButton.A)
+        runCurrent()
         r.state.onButton(NxButton.B)
         assertIs<Screen.Artwork>(r.state.screen.value)
-    }
-
-    @Test fun nothing_to_optimize_says_so_and_a_does_nothing() = runTest {
-        val r = rig()
-        r.state.openArtwork()
-        r.state.pick(ArtworkAction.OPTIMIZE)
+        r.state.pick(ArtworkAction.SETTINGS)
+        runCurrent()
+        assertTrue(r.state.optimizeRow().secondary.orEmpty().startsWith("Optimizing… "), r.state.optimizeRow().secondary)
+        r.state.onButton(NxButton.B)
         advanceUntilIdle()
-        val s = r.state.optimizeScreen()
-        assertEquals("Nothing to optimize", optimizeSizeText(s))
-        assertFalse(optimizeEnabled(s))
-        r.state.onButton(NxButton.A)
-        assertFalse(r.state.optimizeScreen().confirm)
-        assertEquals("…", optimizeSizeText(Screen.ArtworkOptimize()))
+        assertTrue("Optimized 2 images · saved 56 B" in r.notices, "${r.notices}")
+        r.state.pick(ArtworkAction.SETTINGS)
+        advanceUntilIdle()
+        assertEquals("Nothing to optimize", r.state.optimizeRow().secondary)
     }
 
-    @Test fun optimize_is_off_while_art_is_being_fetched() = runTest {
+    @Test fun nothing_to_optimize_dims_the_row_and_a_does_nothing() = runTest {
+        val r = rig()
+        r.state.openArtSettings()
+        advanceUntilIdle()
+        assertEquals("Nothing to optimize", r.state.optimizeRow().secondary)
+        assertFalse(r.state.optimizeRow().enabled)
+        assertEquals(listOf(Hint(NxButton.B, "Back")), optimizeHints(r.state.optimizeRow()))
+        r.state.selectOptimize(); r.state.onButton(NxButton.A)
+        assertFalse(r.state.artSettings().confirmOptimize)
+        assertEquals("…", optimizeRowText(null, null))                      // still counting
+        assertEquals("1 image · 512 B", optimizeRowText(OptimizePlan(1, 512), null))
+        assertEquals("Optimizing… 3 / 7", optimizeRowText(OptimizePlan(7, 512), 3 to 7))
+    }
+
+    @Test fun optimize_is_dimmed_while_art_is_being_fetched() = runTest {
         val r = optimizeRig()
         r.http.latency = 5_000
         r.http.on("romnom=", Scrape.found("ss" to "https://m/t-ss.png"))
@@ -2001,17 +2021,18 @@ class ArtworkScreensTest {
         r.state.pick(ArtworkAction.FETCH_MISSING)
         runCurrent()
         r.state.onButton(NxButton.B)
-        r.state.pick(ArtworkAction.OPTIMIZE)
+        r.state.pick(ArtworkAction.SETTINGS)
         runCurrent()
-        val s = r.state.optimizeScreen()
-        assertTrue(s.fetching)
-        assertEquals(listOf(RESET_RUNNING_LINE), optimizeDetails(s))
-        assertFalse(optimizeEnabled(s))
-        r.state.onButton(NxButton.A)
-        assertFalse(r.state.optimizeScreen().confirm)
+        val row = r.state.optimizeRow()
+        assertEquals("2 images · 2 B", row.secondary)
+        assertFalse(row.enabled)
+        assertEquals(RESET_RUNNING_LINE, row.hint)
+        assertEquals(RESET_RUNNING_LINE, artworkSettingTouchRow(row).info)
+        r.state.selectOptimize(); r.state.onButton(NxButton.A)
+        assertFalse(r.state.artSettings().confirmOptimize)
         advanceUntilIdle()                                                   // the fetch ends: it can run
-        assertFalse(r.state.optimizeScreen().fetching)
-        assertTrue(optimizeEnabled(r.state.optimizeScreen()))
+        assertTrue(r.state.optimizeRow().enabled)
+        assertNull(r.state.optimizeRow().hint)
     }
 
     @Test fun optimize_result_texts() {
@@ -2020,32 +2041,25 @@ class ArtworkScreensTest {
         assertEquals("No image got smaller", optimizeResultText(OptimizeResult(0, 0)))
         assertEquals("Stopped · optimized 1 image · saved 28 B", optimizeResultText(OptimizeResult(1, 28, stopped = true)))
         assertEquals(RESET_RUNNING_LINE, optimizeResultText(OptimizeResult(0, 0, refused = true)))
-        assertEquals("1 image · 512 B", optimizeSizeText(Screen.ArtworkOptimize(plan = OptimizePlan(1, 512))))
     }
 
-    @Test fun optimize_on_the_split_stage_previews_opens_with_right_and_goes_back_with_left() = runTest {
+    @Test fun optimize_works_in_settings_right_column_on_the_split_stage() = runTest {
         val r = optimizeRig()
         r.state.onSettingsSplit(true)
         r.state.openArtwork()
         advanceUntilIdle()
-        val preview = assertIs<Screen.ArtworkOptimize>(r.state.artworkPreview(ArtworkAction.OPTIMIZE))
-        assertEquals(OptimizePlan(2, 2), preview.plan)
-        val at = assertIs<Screen.Artwork>(r.state.screen.value).rows.indexOfFirst { it.action == ArtworkAction.OPTIMIZE }
+        // Settings' preview beside the words carries the count.
+        val preview = assertIs<Screen.ArtworkSettings>(r.state.artworkPreview(ArtworkAction.SETTINGS))
+        assertEquals("2 images · 2 B", preview.rows.single { it.kind == ArtworkSettingKind.OPTIMIZE }.secondary)
+        val at = assertIs<Screen.Artwork>(r.state.screen.value).rows.indexOfFirst { it.action == ArtworkAction.SETTINGS }
         r.state.select(at); r.state.onButton(NxButton.RIGHT)
-        assertIs<Screen.ArtworkOptimize>(r.state.screen.value)
-        assertEquals(ArtworkAction.OPTIMIZE, r.state.artworkWord(r.state.screen.value))
+        r.state.artSettings()
         advanceUntilIdle()
-        r.state.onButton(NxButton.A)                                         // the confirm keeps LEFT / RIGHT
-        r.state.onButton(NxButton.LEFT)
-        assertTrue(r.state.optimizeScreen().confirm)
+        r.state.selectOptimize(); r.state.onButton(NxButton.A)
+        assertTrue(r.state.artSettings().confirmOptimize)
         r.state.onButton(NxButton.B)
+        assertFalse(r.state.artSettings().confirmOptimize)
         r.state.onButton(NxButton.LEFT)
-        assertEquals(ArtworkAction.OPTIMIZE, assertIs<Screen.Artwork>(r.state.screen.value).rows[r.state.selection.value.index].action)
-        // A preview tap opens it; a second acts (the confirm).
-        r.state.artworkPreviewTap(0)
-        assertIs<Screen.ArtworkOptimize>(r.state.screen.value)
-        advanceUntilIdle()
-        r.state.artworkPreviewTap(0)
-        assertTrue(r.state.optimizeScreen().confirm)
+        assertEquals(ArtworkAction.SETTINGS, assertIs<Screen.Artwork>(r.state.screen.value).rows[r.state.selection.value.index].action)
     }
 }

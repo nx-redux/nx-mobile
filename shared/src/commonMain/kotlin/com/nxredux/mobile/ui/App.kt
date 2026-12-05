@@ -776,7 +776,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                 // highlighted word's preview on the right); on a narrow or portrait window one page. Either way the Settings
                 // look: the hint bar follows Layouts → Button hints and starts at the words' edge, as Settings'.
                 is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings,
-                is Screen.ArtworkReset, is Screen.ArtworkOptimize ->
+                is Screen.ArtworkReset ->
                     if (artworkSplitView(splitWindow(), s)) SettingsHintBar {
                         ArtworkStageScreen(state, s, selection)
                     }
@@ -1051,7 +1051,6 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
         // stage): the small mark at the top right alone ([SettingsBackground]); the large centred mark is not drawn. RetroAchievements and Cheats & Patches (Settings' root too) and Device Sync (a
         // setup page) have it as well.
         is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings, is Screen.ArtworkReset,
-        is Screen.ArtworkOptimize,
         is Screen.RetroAchievements, is Screen.CheatDb, Screen.DeviceSync -> SettingsBackground()
         // RetroAchievements' levels drawn as the rows block (a narrow window; its detail page keeps its own).
         is Screen.RaConsoles, is Screen.RaGames, is Screen.RaGame, is Screen.RaSettings ->

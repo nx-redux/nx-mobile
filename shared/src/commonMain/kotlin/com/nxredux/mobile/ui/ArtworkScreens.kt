@@ -197,13 +197,6 @@ internal fun ArtworkPageBody(
                 onTruncated = onTruncated, onHint = onHint, preview = !focused,
             )
         }
-        is Screen.ArtworkOptimize -> NxDetailListBody(
-            toRow = true,
-            title = toolPageTitle(screen, split).orEmpty(), details = optimizeDetails(screen),
-            rows = listOf(NxRow(OPTIMIZE_ROW, enabled = optimizeEnabled(screen), secondary = optimizeSizeText(screen))),
-            selectedIndex = selectedIndex, headline = false,
-            hints = hints(optimizeHints(screen)), onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint,
-        )
         is Screen.ArtworkReset -> NxDetailListBody(
             toRow = true,
             title = toolPageTitle(screen, split).orEmpty(), details = listOf(if (screen.running) RESET_RUNNING_LINE else RESET_LINE),
@@ -219,8 +212,8 @@ internal fun ArtworkPageBody(
 }
 
 /**
- * An Artwork page's open dialog or prompt (Settings' sign-in, key prompt and logout confirm; Reset's, Optimize images' and Progress's
- * confirms): over the page, or over the whole wide stage ([SettingsStage]'s over).
+ * An Artwork page's open dialog or prompt (Settings' sign-in, key prompt and logout, Clear unused images and Optimize images
+ * confirms; Reset's and Progress's confirms): over the page, or over the whole wide stage ([SettingsStage]'s over).
  */
 @Composable
 internal fun ArtworkDialogs(screen: Screen, state: AppState, onHint: (NxButton) -> Unit) {
@@ -244,6 +237,13 @@ internal fun ArtworkDialogs(screen: Screen, state: AppState, onHint: (NxButton) 
                     onConfirm = { onHint(NxButton.A) }, confirmLabel = "Delete", onCancel = { onHint(NxButton.B) }, cancelLabel = "Cancel",
                 )
             }
+            if (screen.confirmOptimize) {
+                val size = screen.rows.firstOrNull { it.kind == ArtworkSettingKind.OPTIMIZE }?.secondary.orEmpty()
+                NxDialog(
+                    OPTIMIZE_CONFIRM_TITLE, optimizeConfirmText(size),
+                    onConfirm = { onHint(NxButton.A) }, confirmLabel = "Optimize", onCancel = { onHint(NxButton.B) }, cancelLabel = "Cancel",
+                )
+            }
             if (screen.editingKey) {
                 NxTextPrompt(
                     "SteamGridDB API key", screen.draftKey, state::artworkDraftKey,
@@ -258,12 +258,6 @@ internal fun ArtworkDialogs(screen: Screen, state: AppState, onHint: (NxButton) 
                 resetConfirmTitle(screen.kind), resetConfirmText(resetSizeText(screen, row).orEmpty(), screen.kind, screen.stillOn),
                 RESET_CHOICES, screen.choice,
                 onChoose = state::artworkResetChoose, onCancel = { onHint(NxButton.B) },
-            )
-        }
-        is Screen.ArtworkOptimize -> if (screen.confirm) {
-            NxChoiceDialog(
-                OPTIMIZE_CONFIRM_TITLE, optimizeConfirmText(screen), OPTIMIZE_CHOICES, screen.choice,
-                onChoose = state::artworkOptimizeChoose, onCancel = { onHint(NxButton.B) },
             )
         }
         is Screen.ArtworkProgress -> if (screen.confirmCancel) {
@@ -402,6 +396,11 @@ internal fun artworkSettingInfo(row: ArtworkSettingRow): SettingText = when (row
         "Delete pictures kept for Change art",
         "Delete the pictures kept for Change art that you aren't using. They download again when you change art.",
     )
+    ArtworkSettingKind.OPTIMIZE -> quiet(
+        "Shrink the art this app downloaded",
+        "Write the art this app downloaded again in a smaller format. Art you added yourself is kept. Press A again while " +
+            "it runs to stop after the current image. Dimmed while art is downloading.",
+    )
     ArtworkSettingKind.RESET -> quiet(
         "Delete art the app fetched",
         "Delete art the app fetched, for every console or one. Art you added yourself is kept.",
@@ -411,8 +410,8 @@ internal fun artworkSettingInfo(row: ArtworkSettingRow): SettingText = when (row
 
 /**
  * Artwork Settings' hints for the highlighted row, as Settings' ([settingsHints]): an On/Off row A Toggle
- * ([valueHints]); a dimmed row Back only; the rest A Select. X Info while its description is cut off
- * or says more ([info]).
+ * ([valueHints]); a dimmed row Back only; the rest A Select, or the row's own word ([ArtworkSettingRow.action]: Stop
+ * while Optimize images runs). X Info while its description is cut off or says more ([info]).
  */
 internal fun artworkSettingsHints(row: ArtworkSettingRow?, touch: NxSettingRow?, info: Boolean): List<Hint> {
     val back = Hint(NxButton.B, "Back")
@@ -421,7 +420,7 @@ internal fun artworkSettingsHints(row: ArtworkSettingRow?, touch: NxSettingRow?,
         row == null || !row.selectable -> listOf(back)
         !row.enabled -> listOf(back) + x
         touch?.control == NxSettingControl.SWITCH -> listOf(back) + touch.valueHints + x
-        else -> listOf(back, Hint(NxButton.A, "Select")) + x
+        else -> listOf(back, Hint(NxButton.A, row.action ?: "Select")) + x
     }
 }
 
