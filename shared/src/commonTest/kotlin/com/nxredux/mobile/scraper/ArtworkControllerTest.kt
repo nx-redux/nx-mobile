@@ -1783,6 +1783,25 @@ class ArtworkControllerTest {
         assertEquals(0L, rig.controller.optionCacheSize())
         assertEquals(options, listed(rig).options)
     }
+    @Test fun clear_unused_images_keeps_an_extra_games_art_in_the_home_media() = runTest {
+        // Only Change art previews are cleared: a game's art in use, an extra folder's game's shared one in its home
+        // console folder included, is never an unused image.
+        val sonic = Scrape.extraGame("Sonic.md", "MD", dir = "Sega/Deep").copy(homeFolder = "Sega Genesis (MD)")
+        val rig = Rig(this, listOf(sonic), FakeCredentials(devId = ""), more = listOf(shots("Sonic.md"), sgdb("Sonic.md")))
+        rig.http.on("https://", OK_PNG)
+        rig.controller.fetchMissing()
+        advanceUntilIdle()
+        val shot = "Home/Roms/Sega Genesis (MD)/.media/screenshot/Sonic.png"
+        assertNotNull(rig.fs.bytesAt(shot))
+        val options = rig.controller.artOptions(sonic.gamePath, replaceExisting = false).options
+        for (o in options.take(2)) assertNotNull(rig.controller.optionImage(sonic.gamePath, o).ref)
+        assertTrue(rig.controller.optionCacheSize() > 0)
+        assertTrue(rig.controller.clearOptionCache() > 0)
+        assertEquals(0L, rig.controller.optionCacheSize())
+        assertNotNull(rig.fs.bytesAt(shot))
+        assertEquals(shot, rig.host.games.single().art.screenshot)
+    }
+
     private val box2dPath = "Home/Roms/GB/.media/boxart2d/Tetris.jpg"
     private val gridBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 2)
 
