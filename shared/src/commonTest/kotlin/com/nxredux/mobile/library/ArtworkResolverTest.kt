@@ -47,6 +47,18 @@ class ArtworkResolverTest {
         assertEquals(emptyMap(), resolver.subArtMap(media, "hero"))
     }
 
+    @Test fun a_file_refs_art_carries_its_modified_time_so_a_rewrite_is_a_new_ref() = runTest {
+        val src = FakeRomsSource(dirs = mapOf("file:///h/M" to listOf("square"), "file:///h/M/square" to listOf("a.webp", "b.png")))
+        src.stamps["file:///h/M/square/a.webp"] = 1000L   // b.png: the provider reports no time
+        val media = src.listChildren(ContentRef("file:///h/M"))
+        assertEquals(
+            mapOf("a" to ContentRef("file:///h/M/square/a.webp?v=1000"), "b" to ContentRef("file:///h/M/square/b.png")),
+            ArtworkResolver(src).subArtMap(media, "square"),
+        )
+        src.stamps["file:///h/M/square/a.webp"] = 2000L
+        assertEquals(ContentRef("file:///h/M/square/a.webp?v=2000"), ArtworkResolver(src).subArtMap(media, "square")["a"])
+    }
+
     @Test fun subArtMapPrefersJpgOverJpegWhateverTheListingOrder() = runTest {
         for (names in listOf(listOf("e.jpeg", "e.jpg"), listOf("e.jpg", "e.jpeg"))) {
             val src = FakeRomsSource(dirs = mapOf("M" to listOf("box2d"), "M/box2d" to names))

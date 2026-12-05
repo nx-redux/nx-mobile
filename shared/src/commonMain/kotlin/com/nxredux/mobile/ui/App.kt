@@ -171,8 +171,9 @@ import com.nxredux.mobile.ui.nx.splitWindow
  * and key, and local files (ROM art, save-state screenshots) read by path: its mapper runs before Coil's String mapper,
  * which would parse '#' and '?'. A file's cache key holds its modified time (Coil 3's default leaves it out): the mapper
  * drops a ref's `?v=` version, so a screenshot rewritten under the same name would otherwise show from the memory cache.
- * Art replaced in place by the scraper, Change art, the mix, a game or a file manager keeps its ref, so only that modified
- * time makes it load again. The large bundled pictures load through it too ([BundledPictureFetcher]). Its memory cache
+ * The key alone cannot refresh a picture already shown: an unchanged model is never requested again, so the index's art
+ * refs carry their file's modified time too ([com.nxredux.mobile.library.artRef]) and a rewrite is a new model on every
+ * screen; the key covers a rewrite the index has not seen yet (a file manager's). The large bundled pictures load through it too ([BundledPictureFetcher]). Its memory cache
  * is bounded ([pictureMemory]) and released with the other picture holders.
  */
 internal fun nxImageLoader(context: PlatformContext): ImageLoader =

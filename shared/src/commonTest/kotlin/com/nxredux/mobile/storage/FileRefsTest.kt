@@ -63,6 +63,13 @@ class FileRefsTest {
         assertEquals("/storage/emulated/0/a?v=x.png", FileRefs.artPath("file:///storage/emulated/0/a?v=x.png"))
     }
 
+    @Test fun unversioned_drops_only_a_file_refs_trailing_version() {
+        assertEquals("file:///h/Roms/GB/.media/square/Tetris.webp", FileRefs.unversioned("file:///h/Roms/GB/.media/square/Tetris.webp?v=1000"))
+        assertEquals("file:///h/a?v=x.png", FileRefs.unversioned("file:///h/a?v=x.png"))
+        assertEquals("content://x/document/a.png?v=1", FileRefs.unversioned("content://x/document/a.png?v=1"))
+        assertEquals("Home/Roms/GB/a.png", FileRefs.unversioned("Home/Roms/GB/a.png"))
+    }
+
     @Test fun access_is_off_only_for_a_file_home_without_the_grant() {
         val file = ContentRef("file:///storage/emulated/0/Roms")
         assertTrue(FileRefs.accessOff(file, granted = false))

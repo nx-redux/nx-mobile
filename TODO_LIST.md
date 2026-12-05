@@ -7,8 +7,8 @@
       portrait, Reset artwork by kind (Delete and turn off), the SteamGridDB key tip and its Get a key link, square
       Grid and Carousel tiles (narrower game Carousel cards: spacing, swipe), wide Home tiles taking square art.
 - [ ] ScreenScraper: confirm the live API answers a game lookup by gameid (sent together with romnom + systemeid).
-- [ ] After a Change art pick that rewrites a file at the same path, check other screens (game list, Home) show the
-      new picture, not a cached old one.
+- [ ] Device check (Nova) of fix/change-art-refresh: a Change art pick over the same file (Square, Mario Kart 8) shows
+      the new picture at once in game lists (every art type), Home tiles, the top screen, Game Switcher and backgrounds.
 - [ ] Layouts pictures `onboarding_games_carousel*` re-captured with square cards, only after the user's device review.
 - [ ] Docs (nx-redux-docs): Artwork pages (TheGamesDB gone, SteamGridDB key recommended and what it adds), Change art
       (tabs, Which game is this?, Delete), Reset artwork by kind, square art in Grid and Carousel; the docs Carousel

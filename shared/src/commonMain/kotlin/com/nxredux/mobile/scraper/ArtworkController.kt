@@ -4,6 +4,7 @@ import com.nxredux.mobile.library.ArtRefs
 import com.nxredux.mobile.library.of
 import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.tryOrAny
 import com.nxredux.mobile.tryOrNull
@@ -591,9 +592,9 @@ class ArtworkController(
             if (pick == ArtOptionStore.CLEARED) continue
             pick?.let { p -> if (mine.any { it.key == p }) { out[slot] = p; continue } }
             if (t == null || disk == null) continue
-            val file = disk.of(slot) ?: continue
+            val file = disk.of(slot)?.let(FileRefs::unversioned) ?: continue
             // An extra folder's game: the index's file there is the folder's own, not the mirror's.
-            val shown = ref.art.of(slot)
+            val shown = ref.art.of(slot)?.let(FileRefs::unversioned)
             if (ref.sourceId != GamePath.HOME && shown != null && shown != file) continue
             val enc = ArtEncoding.entries.firstOrNull { it.ext == file.substringAfterLast('.').lowercase() } ?: continue
             val origin = log.origin(t.path(slot, enc)) ?: continue
@@ -698,7 +699,7 @@ class ArtworkController(
     private suspend fun extraOwn(ref: LibraryGameRef, slots: Collection<ArtSlot>): Set<ArtSlot> {
         if (ref.android || ref.sourceId == GamePath.HOME) return emptySet()
         val disk = engine.artOnDisk(ref, heroes = false)
-        return slots.filterTo(HashSet()) { slot -> ref.art.of(slot)?.let { it != disk.of(slot) } == true }
+        return slots.filterTo(HashSet()) { slot -> ref.art.of(slot)?.let { FileRefs.unversioned(it) != disk.of(slot)?.let(FileRefs::unversioned) } == true }
     }
 
     private suspend fun game(gamePath: String): LibraryGameRef? = host.libraryGames().firstOrNull { it.gamePath == gamePath }

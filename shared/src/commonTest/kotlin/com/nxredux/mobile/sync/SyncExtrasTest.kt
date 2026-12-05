@@ -24,6 +24,12 @@ class SyncExtrasTest {
             ".sources/sd/PS/Crash.cue", "Crash.cue", listOf(".sources/sd/PS/.media/boxart/Crash.png"))), m.units)
     }
 
+    @Test fun an_art_refs_modified_time_stamp_is_not_part_of_its_path() = runTest {
+        val art = "file://$homeRoms/.sources/sd/PS/.media/boxart/Crash.png?v=1000"
+        val m = SyncExtras.units(index("PS", g("sd", "PS", "Crash.cue", boxart = art)), roots, homeRoms) { emptyList() }
+        assertEquals(listOf(".sources/sd/PS/.media/boxart/Crash.png"), m.units.single().art)
+    }
+
     @Test fun disc_folder_game_sends_its_folder() = runTest {
         val m = SyncExtras.units(index("DC", g("sd", "DC/Sonic", "Sonic.gdi", lookupDir = "DC")), roots, homeRoms) { error("not asked for a folder game") }
         val u = m.units.single()

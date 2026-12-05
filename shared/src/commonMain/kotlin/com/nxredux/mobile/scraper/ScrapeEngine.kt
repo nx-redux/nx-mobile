@@ -4,10 +4,12 @@ import com.nxredux.mobile.library.ArtRefs
 import com.nxredux.mobile.library.Entry
 import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.library.Sidecars
+import com.nxredux.mobile.library.artRef
 import com.nxredux.mobile.library.ensurePath
 import com.nxredux.mobile.library.findDir
 import com.nxredux.mobile.library.of
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.storage.PrivateFiles
 import com.nxredux.mobile.tryOrNull
@@ -169,15 +171,16 @@ class ScrapeEngine(
         /**
          * The art to put in the index for [ref] once the engine has touched its folder: [after] (what the home tree, or
          * an extra's home mirror, holds after the run), except where the index holds an extra folder's own `.media`
-         * file - a ref that is neither the mirror's file [before] the run nor after it - which wins per slot as in the
-         * scan. A slot in [picked] (the user picked it for this game) takes [after]'s ref over an extra folder's own
-         * file. [ArtRefs.heroShot] follows the screenshot ref chosen.
+         * file - a ref that is neither the mirror's file [before] the run nor after it, whatever their modified-time
+         * stamps ([artRef]) - which wins per slot as in the scan. A slot in [picked] (the user picked it for this game)
+         * takes [after]'s ref over an extra folder's own file. [ArtRefs.heroShot] follows the screenshot ref chosen.
          */
         internal fun indexArt(ref: LibraryGameRef, before: ArtRefs, after: ArtRefs, picked: Set<ArtSlot> = emptySet()): ArtRefs {
             if (ref.android || ref.sourceId == GamePath.HOME) return after
             val c = ref.art
+            fun file(r: String?) = r?.let(FileRefs::unversioned)
             fun pick(slot: ArtSlot, cur: String?, b: String?, a: String?) =
-                if (slot !in picked && cur != null && cur != b && cur != a) cur else a
+                if (slot !in picked && cur != null && file(cur) != file(b) && file(cur) != file(a)) cur else a
             val shot = pick(ArtSlot.SCREENSHOT, c.screenshot, before.screenshot, after.screenshot)
             return ArtRefs(
                 boxart = pick(ArtSlot.BOX_3D, c.boxart, before.boxart, after.boxart), box2d = pick(ArtSlot.BOX_2D, c.box2d, before.box2d, after.box2d),
@@ -820,13 +823,13 @@ class ScrapeEngine(
             val dir = ls.dir(t.mediaSegments + folder) ?: return@guard null
             filesIn(dir, t.base, ls).firstOrNull()
         }
-        suspend fun slot(folder: String): String? = entry(folder)?.ref?.value
+        suspend fun slot(folder: String): String? = entry(folder)?.artRef()?.value
         val shot = entry(ArtSlot.SCREENSHOT.folder)
         val heroShot = heroes && shot != null &&
             guard { logged.hero((t.segments(ArtSlot.SCREENSHOT) + shot.name).joinToString("/")) } == true
         return ArtRefs(
             boxart = slot(ArtSlot.BOX_3D.folder), box2d = slot(ArtSlot.BOX_2D.folder) ?: slot(LEGACY_BOX2D_FOLDER),
-            screenshot = shot?.ref?.value, wheel = slot(ArtSlot.WHEEL.folder), mix = slot(ArtSlot.MIX.folder), square = slot(ArtSlot.SQUARE.folder),
+            screenshot = shot?.artRef()?.value, wheel = slot(ArtSlot.WHEEL.folder), mix = slot(ArtSlot.MIX.folder), square = slot(ArtSlot.SQUARE.folder),
             landscape = slot(ArtSlot.LANDSCAPE.folder), portrait = slot(ArtSlot.PORTRAIT.folder), hero = slot(ArtSlot.HERO.folder),
             heroShot = heroShot,
         )
@@ -1317,7 +1320,7 @@ class ScrapeEngine(
         var warned = false
         suspend fun image(slot: ArtSlot, onDisk: String?): ArgbImage? {
             val bytes = fresh[slot] ?: onDisk?.let { v ->
-                lenient { source.readHead(ContentRef(v), MIX_INPUT_MAX) }?.takeIf { it.isNotEmpty() && it.size < MIX_INPUT_MAX }
+                lenient { source.readHead(ContentRef(FileRefs.unversioned(v)), MIX_INPUT_MAX) }?.takeIf { it.isNotEmpty() && it.size < MIX_INPUT_MAX }
                     ?: run { warn("mix: could not read the ${slot.folder} of a ${ref.tag} game"); warned = true; null }
             } ?: return null
             return lenient { codec.decode(bytes) }
