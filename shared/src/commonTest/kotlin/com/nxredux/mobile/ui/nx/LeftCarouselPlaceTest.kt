@@ -44,6 +44,7 @@ class LeftCarouselPlaceTest {
             assertEquals(p.left + p.selW + LEFT_FIRST_GAP, p.captionLeft, 1e-3f, label)
             assertEquals(p.captionLeft, p.itemLeft(1f), 1e-3f, label)
             assertEquals(p.selTop + LEFT_CAPTION_DROP, p.captionTop, 1e-3f, label)
+            assertEquals(p.rowTop - LEFT_CAPTION_ROW_GAP, p.captionBottom, 1e-3f, label)   // the caption sits on the side cards
             assertTrue(p.side >= LEFT_SIDE_MIN - 1e-3f && p.side <= LEFT_SIDE_SCALE + 1e-3f, label)
             for (d in 1..4) {
                 val dd = d.toFloat()

@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
@@ -150,6 +151,7 @@ internal fun RowCaption(
     captionLine: (() -> List<InfoLine>)? = null,
     maxRows: Int = Int.MAX_VALUE,
     alignStart: Boolean = false,   // left-aligned from [inset]'s start instead of centred
+    bottomAnchored: Boolean = false,   // [selTop] + [below] is where the caption ends, not where it starts
 ) {
     val title = captionTitle()
     fun rowsOf(info: List<InfoLine>): List<List<InfoLine>> {
@@ -171,6 +173,7 @@ internal fun RowCaption(
     if (badged != null) {
         Column(
             Modifier.fillMaxWidth().offset { IntOffset(0, (selTop() + below).dp.roundToPx()) }
+                .then(if (bottomAnchored) Modifier.layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { p.place(0, -p.height) } } else Modifier)
                 .padding(start = inset.start, end = inset.end).wrapContentWidth(if (alignStart) Alignment.Start else Alignment.CenterHorizontally)
                 .captionTap(),   // the tap target is the text, not the strip
             horizontalAlignment = if (alignStart) Alignment.Start else Alignment.CenterHorizontally,

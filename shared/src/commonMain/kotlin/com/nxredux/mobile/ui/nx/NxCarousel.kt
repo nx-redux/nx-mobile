@@ -265,12 +265,12 @@ private fun BoxScope.LeftGameListCarousel(
         }
     }
 
-    val captionTop = remember(place) { { place.captionTop } }
+    val captionBottom = remember(place) { { place.captionBottom } }
     RowCaption(
         captionTitle, captionInfo, glide, nameStyle, place.nameLines, infoStyle, captionInset, avail, availPx, 0f,
-        captionTop, 0f, colors.accent,
+        captionBottom, 0f, colors.accent,
         stackRows = true, rowGap = STACK_CAPTION_GAP, captionBadge = captionBadge,
-        captionLine = { leftCaptionLine(captionLine()) }, maxRows = place.captionRows, alignStart = true,
+        captionLine = { leftCaptionLine(captionLine()) }, maxRows = place.captionRows, alignStart = true, bottomAnchored = true,
     )
 }
 

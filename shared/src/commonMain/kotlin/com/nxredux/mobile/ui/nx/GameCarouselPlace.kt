@@ -141,8 +141,11 @@ internal const val LEFT_CARD_MARGIN = 12.5f
 internal const val LEFT_CARD_DROP = 5f
 /** dp the caption starts under the selected card's top, so the name's letters line up with the card's edge. */
 internal const val LEFT_CAPTION_DROP = 6f
-/** dp the caption keeps clear above the side cards. */
-internal const val LEFT_CAPTION_ROW_GAP = 6f
+/**
+ * dp from the caption's last line box to the side cards: with the space under that line's letters, the details' words
+ * sit as far above the side cards as the title's words above the selected card.
+ */
+internal const val LEFT_CAPTION_ROW_GAP = 13.5f
 /** The selected card is at most this share of the body's width, so a Landscape card leaves its caption room. */
 internal const val LEFT_CARD_MAX_SHARE = 0.5f
 /**
@@ -169,6 +172,9 @@ internal data class LeftCarouselPlace(
     val selBottom: Float get() = selTop + selH
     /** The side cards' top. */
     val rowTop: Float get() = selBottom - selH * side
+
+    /** Where the caption ends: it sits on the side cards, so a one-line name leaves the gap above them unchanged. */
+    val captionBottom: Float get() = rowTop - LEFT_CAPTION_ROW_GAP
 
     fun scale(d: Float): Float = 1f + (side - 1f) * min(kotlin.math.abs(d), 1f)
 
