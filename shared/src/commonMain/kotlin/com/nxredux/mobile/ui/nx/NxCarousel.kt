@@ -40,6 +40,7 @@ import com.nxredux.mobile.ui.INFO_SEPARATOR
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.NO_GENRE
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -185,10 +186,10 @@ private fun GameListCarousel(
         val count = tiles.size
         val pos = rememberRowPosition(selectedIndex, count, layoutKey, tiles)
         val glide = remember(pos) { CaptionGlide() }
-        val nbTop = place.nbTop
+        val nbTop = place.cardTop(1f)
         val selTop = remember(place) { { place.selTop } }
-        val bandTop = min(nbTop, place.selTop)
-        val bandH = nbTop + g.itemH - bandTop
+        val bandTop = place.selTop
+        val bandH = g.itemH
         val reach = remember(g, bodyW) { carouselReach(g, bodyW / 2) }
 
         val hasLongPress = onLongPress != null
@@ -197,7 +198,7 @@ private fun GameListCarousel(
 
         Box(Modifier.fillMaxSize().rowEdgeFade()) {
             NxRow(count, selectedIndex, pos, g, bandTop, bandH, onSelect, onOpen, onLongPress, litSelection = { true }, reach = reach) { i, isLit, at, taps ->
-                CarouselItem(tiles[i], i, isLit, at, g, nbTop, bandTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, null, null, drained, reach)
+                CarouselItem(tiles[i], i, isLit, at, g, nbTop, bandTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, null, null, drained, reach, place)
             }
         }
 
@@ -228,6 +229,7 @@ private fun BoxScope.CarouselItem(
     tile: GridTile, i: Int, lit: Boolean, at: () -> Float, g: RowGeometry, nbTop: Float, bandTop: Float, selTop: () -> Float,
     logoInset: Pair<Float, Float>, toolSize: ToolTileSize, portrait: Boolean, taps: ItemTaps, hasLongPress: Boolean,
     badge: String?, cardInfo: ((Int) -> List<InfoLine>)?, drained: Boolean, reach: Float = ROW_REACH,
+    levelled: GameCarouselPlace? = null,
 ) {
     val colors = LocalNxColors.current
     val geometry by rememberUpdatedState(g)
@@ -237,7 +239,8 @@ private fun BoxScope.CarouselItem(
             .graphicsLayer {
                 val r = rowItem(RowStyle.CAROUSEL, i - at(), g, reach)
                 translationX = r.dx.dp.toPx()
-                translationY = (rowItemTop(nbTop, selTop(), i - at()) - bandTop).dp.toPx()
+                // A game list's cards share one bottom line ([GameCarouselPlace.cardTop]); Home's glide between two tops.
+                translationY = ((levelled?.cardTop(abs(i - at())) ?: rowItemTop(nbTop, selTop(), i - at())) - bandTop).dp.toPx()
                 scaleX = r.scale
                 scaleY = r.scale
                 alpha = if (r.visible) r.alpha.coerceIn(0f, 1f) else 0f

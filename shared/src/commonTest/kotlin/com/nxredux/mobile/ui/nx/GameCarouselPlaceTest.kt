@@ -30,41 +30,40 @@ class GameCarouselPlaceTest {
     private fun place(s: Screen, art: CarouselArt) =
         gameCarouselPlace(s.box, s.w, carouselCardAspect(art), gameCaptionH(nameH, rowH, rows(s, art)), s.centre)
 
-    /** The lowest card bottom anywhere in a slide: the selection, its neighbours, and every item between two rests. */
-    private fun lowestBottom(p: GameCarouselPlace): Float {
+    /** Every card's bottom for a selection [d] steps away, scaled about its centre as drawn: at rest and between two rests. */
+    private fun bottoms(p: GameCarouselPlace): List<Float> {
         val g = p.g
-        var lowest = 0f
+        val out = mutableListOf<Float>()
         var d = 0f
         while (d <= 4f) {
-            val top = rowItemTop(p.nbTop, p.selTop, d)
-            val scale = rowItem(RowStyle.CAROUSEL, d, g).scale
-            lowest = maxOf(lowest, top + g.itemH / 2 + g.itemH * scale / 2)
+            out += p.cardTop(d) + g.itemH / 2 + g.itemH * rowItem(RowStyle.CAROUSEL, d, g).scale / 2
             d += 0.05f
         }
-        return lowest
+        return out
     }
 
-    // The caption starts the gap under the lowest card, selection or side card, at rest or sliding, on every screen and
-    // card shape; its reserve ends over the tab row; the selection keeps its ring's room under the title row.
-    @Test fun the_caption_clears_every_card_and_the_tab_row() {
+    // Every card, the selection and both sides, rests and slides on one bottom line, and the caption starts the gap under
+    // it; the caption's reserve ends over the tab row; the selection keeps its ring's room under the title row.
+    @Test fun the_cards_share_one_bottom_and_the_caption_clears_it_and_the_tab_row() {
         for (s in screens) for (art in arts) {
             val p = place(s, art)
             val label = "${s.name} $art"
             assertTrue(p.g.itemH > 1f, label)
-            assertTrue(p.captionTop >= lowestBottom(p) + CAPTION_GAP - 1e-3f, "$label: ${p.captionTop} vs ${lowestBottom(p)}")
+            for (b in bottoms(p)) assertEquals(p.selTop + p.g.itemH, b, 1e-3f, label)
+            assertEquals(p.selTop + p.g.itemH + CAPTION_GAP, p.captionTop, 1e-3f, label)
             val bottom = p.captionTop + gameCaptionH(nameH, rowH, rows(s, art))
             assertTrue(bottom <= s.box, "$label: caption bottom $bottom over the tab row at ${s.box}")
             assertTrue(p.selTop >= GRID_RING_ROOM, "$label: selection top ${p.selTop}")
         }
     }
 
-    // The row keeps its place: the neighbours centred on the screen's centre line, the selection raised half its caption
-    // and the gap over them.
-    @Test fun the_neighbours_sit_on_the_centre_line_and_the_selection_is_raised() {
+    // The selected card keeps its place: raised half its caption and the gap over where the first neighbours' centre
+    // line would put it.
+    @Test fun the_selection_is_raised_over_the_centre_line() {
         for (s in screens) for (art in arts) {
             val p = place(s, art)
-            assertEquals(s.centre, p.nbTop + p.g.itemH / 2, 1e-3f)
-            assertEquals((CAPTION_GAP + gameCaptionH(nameH, rowH, rows(s, art))) / 2, p.nbTop - p.selTop, 1e-3f)
+            val raise = (CAPTION_GAP + gameCaptionH(nameH, rowH, rows(s, art))) / 2
+            assertEquals(s.centre - p.g.itemH / 2 - raise, p.selTop, 1e-3f)
         }
     }
 
