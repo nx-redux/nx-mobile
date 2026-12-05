@@ -48,19 +48,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nxredux.mobile.ui.nx.HINT_GLYPH_SIZE
-import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_HEIGHT
 import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_WIDTH
 import com.nxredux.mobile.ui.nx.LayoutGlyph
-import com.nxredux.mobile.ui.nx.LocalHintGlyphs
-import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxColors
-import com.nxredux.mobile.ui.nx.NxHintItem
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.nxModalButton
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -231,14 +226,13 @@ internal fun layoutArrowInk(colors: NxColors, focused: Boolean): Color = if (foc
  * cells (a glyph over its name; the Carousel's glyph in the stored orientation, [GameListLayouts.cell]),
  * then a value row per option of the stored style ([GameListLayouts.sections]), its name left and its value between ◀ and
  * ▶ right. The style in use is bright, the pad's [highlighted] cell on the accent or row on a faint plate, its value and
- * arrows bright while it is the pad's. Under them the A and B hints at the right, while Layouts → Button hints shows hints. A tap
- * on a cell applies it ([onPick]), on an arrow steps its row ([onStep]); the panel stays. A tap anywhere else closes it
+ * arrows bright while it is the pad's. A tap on a cell applies it ([onPick]), on an arrow steps its row ([onStep]); the panel stays. A tap anywhere else closes it
  * ([onDismiss]). It scrolls when taller than the screen, keeping the highlighted item in view.
  */
 @Composable
 fun GameListLayoutPanel(
     look: GameListLook, dual: Boolean, highlighted: LayoutPanelItem,
-    onPick: (LayoutPanelItem) -> Unit, onStep: (LayoutSection, Int) -> Unit, onA: () -> Unit, onDismiss: () -> Unit, top: Dp,
+    onPick: (LayoutPanelItem) -> Unit, onStep: (LayoutSection, Int) -> Unit, onDismiss: () -> Unit, top: Dp,
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -293,21 +287,6 @@ fun GameListLayoutPanel(
                                 focused = item == lit, Modifier.placed(item),
                             ) { onStep(section, it) }
                         }
-                    }
-                }
-            }
-            if (LocalLauncherChrome.current.buttonHints) {
-                val glyphs = LocalHintGlyphs.current
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    listOf(Hint(NxButton.A, if (highlighted.section == LayoutSection.LAYOUT) "Pick" else "Change") to onA, Hint(NxButton.B, "Close") to onDismiss).forEach { (hint, tap) ->
-                        NxHintItem(
-                            hint, glyphs.glyphFor(hint.button), HINT_GLYPH_SIZE * scale, 12.sp * scale,
-                            Modifier.pointerInput(hint) { detectTapGestures { tap() } },
-                            glyphTint = colors.main, labelColor = colors.hint, gap = 6.dp, labelLineHeight = 18.sp * scale,
-                        )
                     }
                 }
             }
