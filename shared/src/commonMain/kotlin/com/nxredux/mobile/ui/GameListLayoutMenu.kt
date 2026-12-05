@@ -127,7 +127,7 @@ fun GameListLayoutMenu(
     val columns = layoutMenuColumns(choices.size)
     val named = highlighted.coerceIn(choices.indices)
     // A tap gesture, not clickable: no full-screen ripple. Taps inside the panel stay there.
-    BoxWithConstraints(Modifier.fillMaxSize().background(LocalNxColors.current.scrimLayout).pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(LocalNxColors.current.scrimModal).pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
         Column(
             Modifier.align(Alignment.TopEnd)
                 .padding(top = top, end = nxPageInset().end - TOP_ICON_INSET)
@@ -251,7 +251,7 @@ fun GameListLayoutPanel(
     }
     fun Modifier.placed(item: LayoutPanelItem) = onGloballyPositioned { placed[item] = it }
     // A tap gesture, not clickable: no full-screen ripple. Taps inside the panel stay there.
-    BoxWithConstraints(Modifier.fillMaxSize().background(LocalNxColors.current.scrimLayout).pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(LocalNxColors.current.scrimModal).pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
         Column(
             Modifier.align(Alignment.TopEnd)
                 .padding(top = top, end = nxPageInset().end - TOP_ICON_INSET)
