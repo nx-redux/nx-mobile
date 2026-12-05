@@ -3034,12 +3034,12 @@ class AppState(
         // at once and a step back undoes it, so an edit mode would only add a press.
         val onValueRow = at.section != LayoutSection.LAYOUT
         when (button) {
-            NxButton.LEFT, NxButton.RIGHT -> if (onValueRow) stepLayoutRow(at.section, if (button == NxButton.LEFT) -1 else 1)
-                else _screen.value = s.copy(layoutMenu = layoutPanelMove(GameListLayouts.sections(deps.settings.gameListStyle, _dualMenu.value), at, button, GameListLayouts.styleIndex(deps.settings.gameListStyle)))
-            NxButton.UP, NxButton.DOWN -> {
-                val style = deps.settings.gameListStyle
-                _screen.value = s.copy(layoutMenu = layoutPanelMove(GameListLayouts.sections(style, _dualMenu.value), at, button, GameListLayouts.styleIndex(style)))
-            }
+            NxButton.LEFT, NxButton.RIGHT, NxButton.UP, NxButton.DOWN ->
+                if (onValueRow && (button == NxButton.LEFT || button == NxButton.RIGHT)) stepLayoutRow(at.section, if (button == NxButton.LEFT) -1 else 1)
+                else {
+                    val style = deps.settings.gameListStyle
+                    _screen.value = s.copy(layoutMenu = layoutPanelMove(GameListLayouts.sections(style, _dualMenu.value), at, button, GameListLayouts.styleIndex(style)))
+                }
             NxButton.A -> if (onValueRow) stepLayoutRow(at.section, 1) else pickLayoutItem(at)
             NxButton.B -> _screen.value = s.copy(layoutMenu = null)
             else -> Unit

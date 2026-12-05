@@ -78,9 +78,15 @@ class AndroidArtOptionCacheTest {
 
     @Test fun theRefIsStableWithinADay() = runBlocking {
         val c = timed()
-        val first = c.write("k", byteArrayOf(1))
+        c.write("k", byteArrayOf(1))
+        fileOf("k").setLastModified(clock)
+        val first = c.ref("k")
         clock += day / 2
         assertEquals(first, c.ref("k"))
+        clock += day / 2
+        val renewed = c.ref("k")
+        assertTrue(renewed != first)
+        assertEquals(clock, fileOf("k").lastModified())
     }
 
     @Test fun aWritePastTheCapEvictsTheLongestUnseen() = runBlocking {
@@ -91,15 +97,5 @@ class AndroidArtOptionCacheTest {
         assertTrue(!fileOf("a").exists())
         assertTrue(fileOf("b").exists() && fileOf("c").exists())
         assertEquals(8L, c.size())
-    }
-
-    @Test fun clearAndRemoveKeepTheTrackedSizeRight() = runBlocking {
-        val c = timed(max = 10)
-        c.write("a", ByteArray(6)); c.remove(listOf("a"))
-        c.write("b", ByteArray(6))
-        assertTrue(fileOf("b").exists())
-        c.clear()
-        c.write("c", ByteArray(9))
-        assertTrue(fileOf("c").exists())
     }
 }

@@ -21,11 +21,9 @@ class AndroidArtOptionCache(
 ) : ArtOptionCache {
     constructor(context: Context) : this(File(context.applicationContext.filesDir, DIR))
 
-    /** The bytes held, counted from the folder once and then kept up to date, so a write needn't list it; -1 until counted. */
-    private var tracked = -1L
-    private val lock = Any()
-
     companion object {
+        /** One lock for every instance: the startup trim and the artwork controller's cache work over the same folder. */
+        private val lock = Any()
         const val DIR = "art-options"
         private const val TAG = "AndroidArtOptionCache"
     }
@@ -55,15 +53,10 @@ class AndroidArtOptionCache(
 
     override suspend fun write(key: String, bytes: ByteArray): ContentRef? = withContext(Dispatchers.IO) {
         val f = file(key)
-        val before = if (f.isFile) f.length() else 0L
         runCatching { f.writeAtomically(bytes) }
             .onFailure { NxLog.w(TAG, "write failed (${it::class.java.simpleName})") }
             .getOrNull() ?: return@withContext null
-        val over = synchronized(lock) {
-            if (tracked < 0) tracked = listed().sumOf { it.length() } else tracked += f.length() - before
-            tracked > maxBytes
-        }
-        if (over) trim()
+        if (listed().sumOf { it.length() } > maxBytes) trim()
         ref(key)
     }
 
@@ -76,7 +69,6 @@ class AndroidArtOptionCache(
             val doomed = ArtOptionCachePolicy.evict(files.map { ArtOptionCachePolicy.Entry(it.name, it.length(), it.lastModified()) }, now(), maxBytes)
                 .toSet()
             for (f in files) if (f.name in doomed && !runCatching { f.delete() }.getOrDefault(false)) NxLog.w(TAG, "delete failed")
-            tracked = listed().sumOf { it.length() }
         }
     }
 
@@ -88,9 +80,7 @@ class AndroidArtOptionCache(
         synchronized(lock) {
             keys.forEach { k ->
                 val f = file(k)
-                val len = f.length()
-                if (!f.exists()) return@forEach
-                if (runCatching { f.delete() }.getOrDefault(false)) { if (tracked >= 0) tracked -= len } else NxLog.w(TAG, "delete failed")
+                if (f.exists() && !runCatching { f.delete() }.getOrDefault(false)) NxLog.w(TAG, "delete failed")
             }
         }
     }
@@ -103,7 +93,6 @@ class AndroidArtOptionCache(
                 val len = f.length()
                 if (runCatching { f.delete() }.getOrDefault(false)) freed += len else NxLog.w(TAG, "delete failed")
             }
-            tracked = listed().sumOf { it.length() }
             freed
         }
     }

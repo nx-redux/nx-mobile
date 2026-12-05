@@ -33,13 +33,15 @@ class GamesGridTest {
         assertEquals(nova.span(2), nova.span(gamesGridTileUnits(GridArt.SQUARE)), 0.01f)
     }
 
-    // The columns a Grid gets: the Nova's 4 square become 2 landscape; a phone's 5 become 2; a Pocket's 3 become 1; a tablet's 6 become 3.
+    // The columns a Grid gets: the Nova's 4 square become 2 landscape; a phone's 5 become 2; a tablet's 6 become 3.
     @Test fun landscapeColumnsOnTheTestDevices() {
         fun cols(w: Float, h: Float, inset: Float, art: GridArt) = gamesGridColumns(homeUnits(HomeFrame(w, h, false, insetStart = inset, insetEnd = inset)).cols, art)
         assertEquals(4 to 2, cols(640f, 436f, 38f, GridArt.SQUARE) to cols(640f, 436f, 38f, GridArt.LANDSCAPE))   // Nova
         assertEquals(5 to 2, cols(844f, 346f, 38f, GridArt.SQUARE) to cols(844f, 346f, 38f, GridArt.LANDSCAPE))   // a phone, landscape
-        assertEquals(3 to 1, cols(480f, 316f, 30f, GridArt.SQUARE) to cols(480f, 316f, 30f, GridArt.LANDSCAPE))   // a Pocket
         assertEquals(6 to 3, cols(1316f, 779f, 38f, GridArt.SQUARE) to cols(1316f, 779f, 38f, GridArt.LANDSCAPE))   // a tablet
+        // A Pocket's 3 squares become 2 smaller landscape tiles (the shipped Grid goes through gamesGridUnits).
+        val pocket = homeUnits(HomeFrame(480f, 316f, false, insetStart = 30f, insetEnd = 30f))
+        assertEquals(3 to 2, gamesGridColumns(pocket.cols, GridArt.SQUARE) to gamesGridColumns(gamesGridUnits(pocket, GridArt.LANDSCAPE).cols, GridArt.LANDSCAPE))
         assertEquals(2 to 1, gamesGridColumns(4, GridArt.SQUARE) to gamesGridColumns(4, GridArt.LANDSCAPE))   // the narrowest grid still fits one
     }
 

@@ -1,5 +1,18 @@
 # TODO list
 
+## Layout panel and Art types (feat/carousel-art-types): checks and follow-ups owed
+
+- [ ] Device checks: Fold cover and inner, two screens, a tablet, an upright phone's Landscape Grid, and migration from
+      a stored Backdrop / Carousel style (the Layout panel, its Art type rows and the Backdrop switch pick up the old choice).
+- [ ] Docs (nx-redux-docs): Layouts, Layout panel, Art type, Backdrop, Grid Landscape art.
+- [ ] Layouts onboarding pictures re-captured, including a Landscape Grid one.
+- [ ] `androidApp/src/main/baseline-prof.txt`: regenerate; it still lists symbols the Layout panel work renamed or removed.
+- [ ] Landscape Grid: a 10-unit grid (phone sideways) leaves ~20% blank on the right; fit whole tiles to the width
+      (card size tuning branch).
+- [ ] Change art refresh for SAF (`content://`) homes and extras: a pick over the same name keeps its ref, so the old
+      picture stays in the memory cache (the `?v=` stamp covers `file://` only; a stamped content uri would need the
+      mapper to strip the query).
+
 ## Scraper matches, tabbed Change art, square art (feat/scraper-matches): checks and follow-ups owed
 
 - [ ] Device review by the user first (Nova, then Fold and AYANEO): Change art tabs per kind (L1/R1, the hint row,
@@ -8,7 +21,8 @@
       Grid and Carousel tiles (narrower game Carousel cards: spacing, swipe), wide Home tiles taking square art.
 - [ ] ScreenScraper: confirm the live API answers a game lookup by gameid (sent together with romnom + systemeid).
 - [ ] Device check (Nova) of fix/change-art-refresh: a Change art pick over the same file (Square, Mario Kart 8) shows
-      the new picture at once in game lists (every art type), Home tiles, the top screen, Game Switcher and backgrounds.
+      the new picture at once in game lists (every art type), Home tiles, the top screen, Game Switcher and backgrounds
+      (file homes only; see the SAF follow-up in the Art type section). Extra folders' own art is not covered.
 - [ ] Layouts pictures `onboarding_games_carousel*` re-captured with square cards, only after the user's device review.
 - [ ] Docs (nx-redux-docs): Artwork pages (TheGamesDB gone, SteamGridDB key recommended and what it adds), Change art
       (tabs, Which game is this?, Delete), Reset artwork by kind, square art in Grid and Carousel; the docs Carousel

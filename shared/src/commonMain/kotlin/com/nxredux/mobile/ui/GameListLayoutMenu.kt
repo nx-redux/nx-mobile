@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -47,7 +48,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.ui.nx.HINT_GLYPH_SIZE
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_HEIGHT
@@ -164,15 +164,21 @@ fun GameListLayoutMenu(
 @Composable
 private fun LayoutGlyphCell(choice: GameListLayout, lit: Boolean, inUse: Boolean, onTap: () -> Unit) {
     val colors = LocalNxColors.current
+    // The touch area is the outer box, at least a finger's target; the filled cell inside keeps the dropdown's look.
     Box(
-        Modifier.semantics { contentDescription = choice.label; role = Role.Button; selected = inUse }
-            .pointerInput(choice) { detectTapGestures { onTap() } }
-            .padding(2.dp)
-            .background(if (lit) colors.accent else Color.Transparent, CELL_SHAPE)
-            .padding(horizontal = 5.dp, vertical = 6.dp),
+        Modifier.sizeIn(minWidth = CELL, minHeight = CELL)
+            .semantics { contentDescription = choice.label; role = Role.Button; selected = inUse }
+            .pointerInput(choice) { detectTapGestures { onTap() } },
         contentAlignment = Alignment.Center,
     ) {
-        LayoutGlyph(choice.glyph, layoutGlyphInk(colors, lit, inUse), Modifier.size(LAYOUT_GLYPH_WIDTH, LAYOUT_GLYPH_HEIGHT))
+        Box(
+            Modifier.padding(2.dp)
+                .background(if (lit) colors.accent else Color.Transparent, CELL_SHAPE)
+                .padding(horizontal = 5.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            LayoutGlyph(choice.glyph, layoutGlyphInk(colors, lit, inUse), Modifier.size(LAYOUT_GLYPH_WIDTH, LAYOUT_GLYPH_HEIGHT))
+        }
     }
 }
 

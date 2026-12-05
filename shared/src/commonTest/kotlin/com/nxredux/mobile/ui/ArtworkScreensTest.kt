@@ -8,6 +8,7 @@ import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.FakeAppSettings
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.scraper.ArtworkController
@@ -1520,13 +1521,13 @@ class ArtworkScreensTest {
         repeat(kinds.indexOf(ContextKind.FETCH_ART)) { r.state.onButton(NxButton.DOWN) }
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
-        assertEquals(ArtLayout(BackdropArt.BOX3D, GameListArt.SCREENSHOT, CarouselArt.BOX3D, true), r.state.artLayout.value)
+        assertEquals(ArtLayout(BackdropArt.BOX3D, GameListArt.SCREENSHOT, CarouselArt.BOX3D, true, GridArt.DEFAULT), r.state.artLayout.value)
         r.state.artPanelTab(r.state.artPanel.value!!.tabs.indexOfFirst { it.slot == ArtSlot.BOX_2D })
         r.state.artPanelTap(0)
         advanceUntilIdle()
         val p = assertNotNull(r.state.artPanel.value)
         assertEquals(p.tiles[0].option.key, p.currentKeys[ArtSlot.BOX_2D])
-        assertEquals(ArtLayout(BackdropArt.BOX3D, GameListArt.SCREENSHOT, CarouselArt.BOX3D, true), r.state.artLayout.value)   // no question, no switch
+        assertEquals(ArtLayout(BackdropArt.BOX3D, GameListArt.SCREENSHOT, CarouselArt.BOX3D, true, GridArt.DEFAULT), r.state.artLayout.value)   // no question, no switch
         assertEquals(CarouselArt.BOX3D, r.state.settings.carouselArt)
         val games = assertIs<Screen.Games>(r.state.screen.value)
         assertEquals(games.entries.first { it.game.fileName == "Tetris.gb" }.game.box2dRef, p.current!!.inUse)
