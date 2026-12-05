@@ -221,8 +221,8 @@ internal fun layoutValueInk(colors: NxColors, focused: Boolean): Color = if (foc
 internal fun layoutArrowInk(colors: NxColors, focused: Boolean): Color = if (focused) colors.main else colors.inkIdle
 
 /**
- * The game list's Layout panel, under the page's icons at its top right ([top]), on the modal panels' grey: "Layout" over
- * the four style cells (a glyph over its name; the Carousel's glyph in the stored orientation, [GameListLayouts.cell]),
+ * The game list's Layout panel, under the page's icons at its top right ([top]), on the modal panels' grey: the four style
+ * cells (a glyph over its name; the Carousel's glyph in the stored orientation, [GameListLayouts.cell]),
  * then a value row per option of the stored style ([GameListLayouts.sections]), its name left and its value between ◀ and
  * ▶ right. The style in use is bright, the pad's [highlighted] cell on the accent or row on a faint plate, its value and
  * arrows bright while it is the pad's. Under them the A and B hints at the right, while Layouts → Button hints shows hints. A tap
@@ -268,11 +268,6 @@ fun GameListLayoutPanel(
                     .nxScrollFade(scroll).verticalScroll(scroll),
             ) {
                 Column(Modifier.onGloballyPositioned { content[0] = it }, verticalArrangement = Arrangement.spacedBy(PANEL_GAP)) {
-                    Text(
-                        LayoutSection.LAYOUT.label, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp * scale, lineHeight = 18.sp * scale, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                     val styleInUse = GameListLayouts.inUse(LayoutSection.LAYOUT, look)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GameListLayouts.all.indices.forEach { i ->
