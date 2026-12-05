@@ -2,17 +2,13 @@
 
 ## Extra folder games' art in the home console folder (feat/extra-art-home-media): checks and follow-ups owed
 
-- [ ] Device check (Nova, extra folder on the SD card): an extra game's Fetch art, Change art pick, Delete and Reset
-      write and remove only in `Roms/<Console (TAG)>/.media` (a console with no home folder yet gets `<Name> (<TAG>)`,
-      which lists as no console while it holds only `.media`); nothing is written in the extra folder.
-- [ ] Device check: two copies of a game (the home and an extra, or two extras) share one set of art: a pick, fetch,
-      Delete or Optimize on one shows on the other at once, and a fetch with Replace on the other copy keeps the pick.
-- [ ] Device check: migration of existing `Roms/.sources/<id>/…/.media` art on the first start after the update
-      (back up `.userdata/android/written_art.txt` and the `.sources` tree first): files move home, a home file of the
-      same kind and name wins, only the file shown per kind moves (a hidden one beside it stays in the mirror), `map.txt`
-      stays, Reset afterwards still deletes the moved files, a moved hero stays a hero, Change art stays usable during
-      the move, and a second start does nothing (`extra_art_moved.txt`). Also with an extra offline at the first start:
-      its art moves on a later start once it is back.
+- [x] Device checks on the Nova (2026-12-05, `tools/device-checks/extra-art-check.sh`): a home copy and an SD copy of
+      a game share the home `.media` art; a Square pick on the SD copy shows on both; a missing hero is fetched into the
+      home `.media`; nothing is written under `.sources`. The move itself took 2,859 `.sources` files home (42 orphans of
+      games no longer in the library were left, then removed by hand).
+- [ ] Device check: the move runs only after Settings → Library → Rescan or before a bulk fetch (never on start,
+      resume or an automatic scan); an extra offline then moves on the next user rescan or bulk fetch; a Replace fetch
+      on one copy keeps a pick made on the other.
 - [ ] Firmware parity (nx-redux): the handheld scraper (`scraper_scan.c`) still writes an extra folder's art to the
       `.sources` mirror; make it write the home console folder's `.media` as the app now does (the app reads the home
       `.media` first and the mirror only as a fallback).
@@ -21,7 +17,8 @@
       there once.
 - [ ] Left as it is: an extra game whose console has two home folders gets its art in the one the library names the
       console by; a home game in the other folder keeps its own. Unassigned extra games keep their mirror art (still
-      shown); their extra is looked at again each start until they have a console.
+      shown); their extra is looked at again on each user rescan or bulk fetch until they have a console.
+- [ ] Idea: remove `.sources` art of games no longer in the library on a user rescan (risk: a renamed ROM loses its art).
 
 ## Layout panel and Art types (feat/carousel-art-types): checks and follow-ups owed
 
