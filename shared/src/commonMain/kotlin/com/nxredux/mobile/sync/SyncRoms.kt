@@ -59,8 +59,11 @@ object SyncRoms {
     /** Art moves only in the art runs, which never replace a file. */
     private const val MEDIA = "/.media/"
     private const val SOURCES = ".sources/"
-    /** Art slots only the phone shows; a handheld never gets them (nor are they listed for one: DeviceSyncController). */
-    val PHONE_ONLY_SLOTS = listOf("grid", "hero")
+    /**
+     * Art slots a handheld never gets (nor are they listed for one: DeviceSyncController): `grid/` is only read by the
+     * phone's one-time move into the 2D box. A hero goes as every other kind: a handheld ignores a folder it does not read.
+     */
+    val PHONE_ONLY_SLOTS = listOf("grid")
 
     /**
      * A backslash before each of `\ * ? [` when [name] holds a wildcard (`*`, `?` or `[`): rsync reads such a pattern as a
@@ -73,7 +76,7 @@ object SyncRoms {
      * Every push (step 8) of every pair, then every pull (step 9). [homeNames]: the top-level names in this phone's
      * `Roms/<folder>/` for each paired folder and its siblings; a name there wins over an extra copy. [remoteNames]: the
      * peer's top-level names (lowercase) of each paired folder that has siblings there, and of those siblings (a
-     * handheld's: every folder of a mapped console). [peerIsPhone]: phone-only art slots (`grid/`, `hero/`) go to it; a
+     * handheld's: every folder of a mapped console). [peerIsPhone]: phone-only art slots (`grid/`) go to it; a
      * handheld never gets them. Art (`.media/`) moves in its own runs that never replace a file. Units are untrusted (the
      * peer's manifest): any with an unsafe path are dropped ([safe]). Every run carries its pair's [ConsolePair.key].
      *

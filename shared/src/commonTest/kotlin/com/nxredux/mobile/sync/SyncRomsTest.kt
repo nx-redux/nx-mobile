@@ -11,7 +11,7 @@ class SyncRomsTest {
         ExtraUnit(extra, tag, parent, names, landing, ".sources/x/$landing", landing, art)
     private val home = listOf("/.retroachievements/hashes.json", "/.media/")
     private fun artPush(p: ConsolePair, phone: Boolean = false) = RomRun(SyncStep.SEND_ROMS, p.local, RomEnd.Home("${p.local}/.media"),
-        RomEnd.Peer("roms", "${p.remote}/.media"), excludes = if (phone) emptyList() else listOf("/grid/", "/hero/"), ignoreExisting = true, pair = p.key)
+        RomEnd.Peer("roms", "${p.remote}/.media"), excludes = if (phone) emptyList() else listOf("/grid/"), ignoreExisting = true, pair = p.key)
     private fun artPull(p: ConsolePair) = RomRun(SyncStep.RECEIVE_ROMS, p.local, RomEnd.Peer("roms", "${p.remote}/.media"),
         RomEnd.Home("${p.local}/.media"), ignoreExisting = true, pair = p.key)
 
@@ -201,14 +201,15 @@ class SyncRomsTest {
         assertTrue(artPull(gb) in runs)
     }
 
-    @Test fun grid_and_hero_go_to_a_phone_but_not_to_a_handheld() {
+    // A hero goes to a handheld too (it ignores the folder); a grid never does.
+    @Test fun grid_goes_to_a_phone_but_not_to_a_handheld_and_hero_to_both() {
         val art = listOf(".sources/y/.media/boxart/c.png", ".sources/y/.media/grid/c.png", ".sources/y/.media/hero/c.png")
         val own = ExtrasManifest(units = listOf(unit(1, "", "c.gb", art = art), unit(1, "", "d.gb", art = listOf(".sources/z/.media/hero/d.png"))))
         val pairing = Pairing(listOf(gb), emptyList())
         val toHandheld = SyncRoms.plan(pairing, own, ExtrasManifest(), mapOf(gb.local to emptySet()), peerIsPhone = false)
         assertTrue(artPush(gb) in toHandheld)
-        assertEquals(listOf(listOf("boxart/c.png")), toHandheld.filter { it.from == RomEnd.Home(".sources/y/.media") }.map { it.filesFrom })
-        assertTrue(toHandheld.none { it.from == RomEnd.Home(".sources/z/.media") })
+        assertEquals(listOf(listOf("boxart/c.png", "hero/c.png")), toHandheld.filter { it.from == RomEnd.Home(".sources/y/.media") }.map { it.filesFrom })
+        assertEquals(listOf(listOf("hero/d.png")), toHandheld.filter { it.from == RomEnd.Home(".sources/z/.media") }.map { it.filesFrom })
         val toPhone = SyncRoms.plan(pairing, own, ExtrasManifest(), mapOf(gb.local to emptySet()), peerIsPhone = true)
         assertTrue(artPush(gb, phone = true) in toPhone)
         assertTrue(RomRun(SyncStep.SEND_ROMS, gb.local, RomEnd.Home(".sources/y/.media"), RomEnd.Peer("roms", "${gb.remote}/.media"),
