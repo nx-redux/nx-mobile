@@ -59,6 +59,21 @@ internal fun gamesGridTileUnits(art: GridArt): Int = if (art == GridArt.LANDSCAP
 /** The games across a row of [cols] units at [art]'s width ([gamesGridTileUnits]); one at least. */
 internal fun gamesGridColumns(cols: Int, art: GridArt = GridArt.SQUARE): Int = (cols / gamesGridTileUnits(art)).coerceAtLeast(1)
 
+/** The fewest landscape games across a game list's Grid. */
+internal const val GRID_MIN_LANDSCAPE_COLUMNS = 2
+
+/**
+ * The unit grid a game list's Grid of [art] lays its games on: Home's [u], but for Landscape art where fewer than
+ * [GRID_MIN_LANDSCAPE_COLUMNS] fit (an upright phone, a Pocket), smaller units over the same width, so that many fit with
+ * the same gap and each tile keeps its shape (two squares and their gap wide, one square tall).
+ */
+internal fun gamesGridUnits(u: HomeUnits, art: GridArt): HomeUnits {
+    val units = gamesGridTileUnits(art)
+    if (art != GridArt.LANDSCAPE || u.cols / units >= GRID_MIN_LANDSCAPE_COLUMNS) return u
+    val cols = GRID_MIN_LANDSCAPE_COLUMNS * units
+    return u.copy(cols = cols, unit = (u.span(u.cols) - (cols - 1) * u.gap) / cols)
+}
+
 /** Game [index]'s cell in a grid of [cols] units with [art]'s tiles. */
 internal fun gamesGridCell(index: Int, cols: Int, art: GridArt = GridArt.SQUARE): HomeCell {
     val across = gamesGridColumns(cols, art)
@@ -94,7 +109,8 @@ internal fun GamesGridScreen(
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
-        val u = remember(frame) { homeUnits(frame) }
+        val home = remember(frame) { homeUnits(frame) }
+        val u = remember(home, art) { gamesGridUnits(home, art) }
         LaunchedEffect(u.cols, layoutKey, onColumns, art) { onColumns(gamesGridColumns(u.cols, art)) }
         // Home's handheld placing on every screen: the top block above, no strip or dock below.
         val g = remember(u) { HomeGridGeometry(HOME_GRID_TOP, HOME_VIEW_TOP, u.h) }
