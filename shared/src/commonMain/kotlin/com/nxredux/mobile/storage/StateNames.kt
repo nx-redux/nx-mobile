@@ -5,7 +5,8 @@ data class StateName(val stem: String, val slot: Int)
 
 /** Reads the three state naming schemes ([NxPaths]) back into a stem and slot, renames between slots, and finds free slots. */
 object StateNames {
-    private const val RETROARCH_AUTO_OFFSET = 100
+    /** Lifts a RetroArch number that is no manual slot past every slot. */
+    private val RETROARCH_AUTO_OFFSET = NxPaths.MANUAL_SLOTS.last() + 1
 
     /** A state name's scheme; [AUTO] is `.state.auto`, which both RetroArch schemes write. */
     private enum class Scheme { MINUI, RETROARCH_ISH, RETROARCH, AUTO }
@@ -15,26 +16,26 @@ object StateNames {
 
     /**
      * Parses a MinUI (`<rom.ext>.st<n>`), Retroarch-ish (`<stem>.state.<n>`, `.state.auto`) or RetroArch (`<stem>.state`,
-     * `<stem>.state<n>`) name, suffixes case-insensitive. RetroArch slots 8 and up come back as `n + 100` so `.state9`
-     * never lands on [NxPaths.AUTO_SLOT]. Anything else (thumbnails included) is null.
+     * `<stem>.state<n>`) name, suffixes case-insensitive. A RetroArch number that is no manual slot comes back past
+     * every slot so `.state9` never lands on [NxPaths.AUTO_SLOT]. Anything else (thumbnails included) is null.
      */
     fun parse(fileName: String): StateName? {
         val p = split(fileName) ?: return null
         return when (p.scheme) {
             Scheme.AUTO -> StateName(p.prefix, NxPaths.AUTO_SLOT)
             Scheme.RETROARCH_ISH -> StateName(p.prefix, p.n)
-            Scheme.RETROARCH -> StateName(p.prefix, if (p.n >= NxPaths.SLOT_COUNT) p.n + RETROARCH_AUTO_OFFSET else p.n)
+            Scheme.RETROARCH -> StateName(p.prefix, if (NxPaths.isManualSlot(p.n)) p.n else p.n + RETROARCH_AUTO_OFFSET)
             Scheme.MINUI -> StateName(minarchStem(p.prefix), p.n)
         }
     }
 
     /**
-     * [fileName] (a name [parse] reads) renamed to [slot] (0..7 or auto) in its own scheme: `X.state` → `X.state1`,
+     * [fileName] (a name [parse] reads) renamed to [slot] (a manual slot or auto) in its own scheme: `X.state` → `X.state1`,
      * `X.state.2` → `X.state.0`, `X.gba.st0` → `X.gba.st1`. A `.state.auto` name moves in [auto]'s RetroArch scheme
      * (both write that name). Null when [fileName] is not a state name.
      */
     fun withSlot(fileName: String, slot: Int, auto: StateFormat = StateFormat.DEFAULT): String? {
-        require(slot in 0 until NxPaths.SLOT_COUNT || slot == NxPaths.AUTO_SLOT) { "slot $slot" }
+        require(NxPaths.isSlot(slot)) { "slot $slot" }
         val p = split(fileName) ?: return null
         val scheme = if (p.scheme != Scheme.AUTO) p.scheme
             else if (auto == StateFormat.RETROARCH_ISH || auto == StateFormat.RETROARCH_ISH_COMPRESSED) Scheme.RETROARCH_ISH
@@ -52,22 +53,21 @@ object StateNames {
      */
     fun picture(fileName: String): StateName? {
         val m = PICTURE.matchEntire(fileName) ?: return null
-        val slot = m.groupValues[2].toInt()
-        if (slot !in 0 until NxPaths.SLOT_COUNT && slot != NxPaths.AUTO_SLOT) return null
+        val slot = m.groupValues[2].toIntOrNull() ?: return null
+        if (!NxPaths.isSlot(slot)) return null
         return StateName(minarchStem(m.groupValues[1]), slot)
     }
 
     /**
-     * The slot to store a state wanted in [wanted]: that slot when it is real (0..7 or auto) and not in [taken], else the
-     * lowest free of 0..7, else null.
+     * The slot to store a state wanted in [wanted]: that slot when it is real (a manual slot or auto) and not in [taken],
+     * else the first free manual slot in menu order, else null.
      */
     fun place(wanted: Int, taken: Set<Int>): Int? {
-        val real = wanted in 0 until NxPaths.SLOT_COUNT || wanted == NxPaths.AUTO_SLOT
-        if (real && wanted !in taken) return wanted
-        return (0 until NxPaths.SLOT_COUNT).firstOrNull { it !in taken }
+        if (NxPaths.isSlot(wanted) && wanted !in taken) return wanted
+        return NxPaths.MANUAL_SLOTS.firstOrNull { it !in taken }
     }
 
-    private val PICTURE = Regex("""(.+)\.([0-9])\.bmp""", RegexOption.IGNORE_CASE)
+    private val PICTURE = Regex("""(.+)\.([0-9]+)\.bmp""", RegexOption.IGNORE_CASE)
 
     // Case-insensitive matches on the name itself: indices into a lowercased copy shift where a character lowercases
     // to several ('İ').

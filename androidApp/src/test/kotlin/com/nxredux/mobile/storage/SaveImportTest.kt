@@ -501,10 +501,10 @@ class SaveImportTest {
     @Test fun full_slots_skip() {
         val src = tmp.newFolder("ra"); val sd = tmp.newFolder("sd")
         bytes(src, "states/mGBA/Pokemon - Lazarus.state", Rzip.encode(raw))
-        for (n in 0..7) file(sd, "$states/Pokemon - Lazarus.state${if (n == 0) "" else "$n"}", "mine $n")
+        for (n in NxPaths.MANUAL_SLOTS) file(sd, "$states/Pokemon - Lazarus.state${if (n == 0) "" else "$n"}", "mine $n")
         val summary = importRa(src, sd)
         assertEquals(ImportSummary(skipped = listOf(SkippedFile("Pokemon - Lazarus.state", SkipReason.NO_FREE_SLOT))), summary)
-        assertEquals(8, File(sd, states).list()!!.size)
+        assertEquals(NxPaths.SLOT_COUNT, File(sd, states).list()!!.size)
         assertEquals("mine 0", File(sd, "$states/Pokemon - Lazarus.state").readText())
     }
 
@@ -571,6 +571,21 @@ class SaveImportTest {
         assertEquals("its picture", File(sd, ".userdata/shared/.minui/MGBA/X.gba.1.bmp").readText())
         assertEquals(ImportSummary(states = 1, markers = 1, stateEmulators = setOf("mGBA")), summary)
         assertFalse(File(sd, ".userdata/android/.import-staging").exists())
+    }
+
+    @Test fun a_phone_only_slot_state_moves_with_its_picture() {
+        val sd = tmp.newFolder("sd")
+        val extra = NxPaths.FIRST_EXTRA_SLOT
+        for (n in 0 until NxPaths.HANDHELD_SLOT_COUNT) file(sd, "$states/X.state${if (n == 0) "" else "$n"}", "mine $n")
+        file(sd, "$states/X.state$extra", "mine $extra")
+        val zip = zipOf(
+            Triple(".userdata/shared/.minui/MGBA/X.gba.$extra.bmp", "its picture", t0),
+            Triple("$states/X.state$extra", "incoming", t0),
+        )
+        val summary = SaveImporter(sd, now = { t0 }).run(ZipImportFiles { ByteArrayInputStream(zip) })
+        assertEquals("incoming", File(sd, "$states/X.state${extra + 1}").readText())
+        assertEquals("its picture", File(sd, ".userdata/shared/.minui/MGBA/X.gba.${extra + 1}.bmp").readText())
+        assertEquals(ImportSummary(states = 1, markers = 1, stateEmulators = setOf("mGBA")), summary)
     }
 
     @Test fun a_nextui_state_keeps_its_own_format_when_it_moves() {
