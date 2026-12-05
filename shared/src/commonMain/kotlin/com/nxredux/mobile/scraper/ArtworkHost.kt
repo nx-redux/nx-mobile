@@ -140,7 +140,7 @@ interface ArtOptionsPort {
 /** A Reset artwork: how many files it deleted; [refused]: an art fetch was running, so nothing was deleted. */
 data class ResetResult(val deleted: Int, val refused: Boolean = false)
 
-/** What Optimize images would convert: how many of the app's images, and the bytes they take now. */
+/** What Optimize images would convert: how many images, and the bytes they take now. */
 data class OptimizePlan(val files: Int, val bytes: Long)
 
 /**

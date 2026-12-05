@@ -194,6 +194,15 @@ class FakeArtStore(var fail: Boolean = false) : AndroidArtStore {
     /** The pictures the user put there by hand ([appWritten] false): a store's Reset keeps them. */
     val handPlaced = mutableSetOf<Pair<String, ArtSlot>>()
     override suspend fun appWritten(appId: String, slot: ArtSlot): Boolean = has(appId, slot) && (appId to slot) !in handPlaced
+    override suspend fun rewrite(appId: String, slot: ArtSlot, bytes: ByteArray): ContentRef? =
+        write(appId, slot, bytes, hero = slot == ArtSlot.SCREENSHOT && appId in heroes)
+    override suspend fun homePictures(slot: ArtSlot): List<AndroidArtStore.HomePicture> {
+        val stored = if (slot == ArtSlot.SCREENSHOT) files.map { it.key to it.value } else others.filterKeys { it.second == slot }.map { it.key.first to it.value }
+        return stored.map { (id, b) ->
+            val ext = when (imageTypeOf(b)) { ImageType.WEBP -> "webp"; ImageType.JPEG -> "jpg"; else -> "png" }
+            AndroidArtStore.HomePicture(id, "Roms/Android (ANDROID)/.media/${slot.folder}/$id.$ext", b.size.toLong(), null)
+        }
+    }
     override suspend fun deleteAll(): Int {
         val shot = files.keys.filter { (it to ArtSlot.SCREENSHOT) !in handPlaced }
         val rest = others.keys.filter { it !in handPlaced }

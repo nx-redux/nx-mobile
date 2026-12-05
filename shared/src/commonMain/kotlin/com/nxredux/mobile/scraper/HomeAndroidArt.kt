@@ -32,7 +32,8 @@ const val ANDROID_ART_FOLDER = "Android ($ANDROID_CONSOLE_TAG)"
  *
  * Reset deletes only what the app wrote, as for ROM art: each path this store writes (moved-in files too) is kept in
  * its own written-art log ([LOG_FILE] in [logFiles]), and [appWritten] answers from it. A picture the user put in the
- * folder by hand is shown but never Reset, sized for Reset or optimized; Change art's Delete still takes it.
+ * folder by hand is shown but never Reset or sized for Reset (Optimize images keeps it the user's); Change art's Delete
+ * still takes it.
  *
  * What is stored is read once per home ([load]) and kept up to date by this store's own writes, so the console build's
  * per-game [art] lookups never touch storage. One instance per process, so every caller sees the same.
@@ -194,11 +195,28 @@ class HomeAndroidArt(
         }
     }
 
+    override suspend fun rewrite(appId: String, slot: ArtSlot, bytes: ByteArray): ContentRef? = withContext(work) {
+        lock.withLock {
+            val l = current()
+            val h = l.home ?: return@withLock privateStore.rewrite(appId, slot, bytes)
+            val p = pkg(appId) ?: return@withLock null
+            val mine = l.files[Key(p, slot)]?.let { logged(pathOf(slot.folder, it.name)) } ?: true
+            writeHome(h, p, slot, bytes, hero = slot == ArtSlot.SCREENSHOT && p in l.heroes, log = mine)
+        }
+    }
+
+    override suspend fun homePictures(slot: ArtSlot): List<AndroidArtStore.HomePicture> = withContext(work) {
+        val l = lock.withLock { current() }
+        if (l.home == null) return@withContext emptyList()
+        l.files.filterKeys { it.slot == slot }.map { (k, e) -> AndroidArtStore.HomePicture(k.pkg, pathOf(slot.folder, e.name), e.sizeBytes ?: 0L, e.lastModified) }
+    }
+
     /**
      * Writes [bytes] as [p]'s picture in [slot] named by their type, then deletes its other extensions there (one picture
-     * per slot), and sets or clears the hero mark of a screenshot. The caller holds [lock].
+     * per slot), and sets or clears the hero mark of a screenshot. [log] false: the picture stays the user's (unlogged).
+     * The caller holds [lock].
      */
-    private suspend fun writeHome(h: ContentRef, p: String, slot: ArtSlot, bytes: ByteArray, hero: Boolean): ContentRef? {
+    private suspend fun writeHome(h: ContentRef, p: String, slot: ArtSlot, bytes: ByteArray, hero: Boolean, log: Boolean = true): ContentRef? {
         if (slot !in AndroidArtStore.STORED) return null
         val dir = source.ensurePath(h, MEDIA + slot.folder) ?: return null
         val name = "$p.${extOf(bytes)}"
@@ -207,9 +225,9 @@ class HomeAndroidArt(
         val path = pathOf(slot.folder, name)
         // Logged before the write, as ROM art is: a write cut short is still the app's to Reset.
         val wasLogged = logged(path)
-        logEdit(add = listOf(path))
+        if (log) logEdit(add = listOf(path)) else logEdit(remove = listOf(path))
         if (!source.writeBytes(dir, name, bytes)) {
-            if (!wasLogged && source.child(dir, name) == null) logEdit(remove = listOf(path))
+            if (log && !wasLogged && source.child(dir, name) == null) logEdit(remove = listOf(path))
             // The write may have taken the old file with it.
             if (old != null && source.child(dir, old.name) == null) update { f, _ -> f.remove(key) }
             return null

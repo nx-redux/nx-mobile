@@ -3,6 +3,7 @@ package com.nxredux.mobile.scraper
 import com.nxredux.mobile.library.ArtRefs
 import com.nxredux.mobile.library.Entry
 import com.nxredux.mobile.library.RomsSource
+import com.nxredux.mobile.library.Sidecars
 import com.nxredux.mobile.library.ensurePath
 import com.nxredux.mobile.library.findDir
 import com.nxredux.mobile.library.of
@@ -99,6 +100,8 @@ class ScrapeEngine(
         private const val MIX_INPUT_MAX = 32 * 1024 * 1024
         /** A file larger than this is not optimized (the largest SteamGridDB art is a few megabytes). */
         private const val OPTIMIZE_INPUT_MAX = 32 * 1024 * 1024
+        /** The extensions Optimize images converts (any case): WebP is what it writes. */
+        private val OPTIMIZE_EXTS = setOf("png", "jpg", "jpeg")
 
         /**
          * A Done game's reason: the sources that wrote its files ([ArtSource.shortLabel], in the order they wrote),
@@ -439,17 +442,66 @@ class ScrapeEngine(
         guard { if (s.appWritten(appId, slot)) s.size(appId, slot) else 0L }
     } ?: 0L
 
-    /** What [optimizeFile] or [optimizeAndroid] did with one image; [saved] bytes when [CONVERTED]. */
-    enum class Optimized { CONVERTED, KEPT, SKIPPED }
-    class OptimizedImage(val outcome: Optimized, val saved: Long = 0L)
+    /**
+     * A picture Optimize images may convert: the home-relative [path] of a [kind] file, its [bytes] and [modified] time
+     * as listed; [appId] for an Android game's picture (converted through its store).
+     */
+    data class OptimizeCandidate(val path: String, val kind: ArtSlot, val bytes: Long, val modified: Long?, val appId: String? = null)
 
     /**
-     * Writes the app's file at the home-relative [path] (a [kind] file, as fetched before its cap or encoding changed)
-     * again fitted to [kind]'s cap ([ArtCaps]) when that is smaller: the new file first (logged with the old one's
-     * origin), then the old one deleted and dropped from the written-art log, so a crash in between loses no art. A
-     * different extension has to replace it: the scanner reads `.png`, `.jpg` and `.jpeg` before `.webp`. KEPT when it
-     * would not get smaller or a hand-placed file already has the new name; SKIPPED when it cannot be read, decoded
-     * or written (left as it is).
+     * Every picture of [kinds] in the home tree that is not WebP yet, the app's or the user's: in each console's
+     * `Roms/<console>/.media`, each extra folder's mirror `Roms/.sources/<id>/<console>/.media`, the [mediaDirs] given
+     * (home-relative `.media` folders, e.g. of games in subfolders), and the Android games' folder (through its store,
+     * which keeps its own listing and log). Never an extra folder's own files: only the home tree is listed.
+     */
+    suspend fun optimizeCandidates(kinds: Collection<ArtSlot>, mediaDirs: Collection<List<String>>): List<OptimizeCandidate> {
+        val dirs = LinkedHashSet<List<String>>()
+        val roms = listOf("Roms")
+        val consoles = guard { source.findDir(home, roms)?.let { source.listChildren(it) } }.orEmpty()
+        for (c in consoles) {
+            if (!c.isDirectory || c.name == ANDROID_ART_FOLDER) continue
+            if (c.name == Sidecars.SOURCES) {
+                for (id in guard { source.listChildren(c.ref) }.orEmpty()) if (id.isDirectory) {
+                    for (m in guard { source.listChildren(id.ref) }.orEmpty()) if (m.isDirectory) dirs += listOf("Roms", Sidecars.SOURCES, id.name, m.name, ".media")
+                }
+            } else if (!c.name.startsWith('.')) dirs += listOf("Roms", c.name, ".media")
+        }
+        for (d in mediaDirs) if (d.firstOrNull() == "Roms" && d.getOrNull(1) != ANDROID_ART_FOLDER) dirs += d
+        val out = ArrayList<OptimizeCandidate>()
+        for (d in dirs) {
+            val media = guard { source.findDir(home, d) } ?: continue
+            for (kind in kinds) {
+                val dir = guard { source.child(media, kind.folder) }?.takeIf { it.isDirectory } ?: continue
+                for (e in guard { source.listChildren(dir.ref) }.orEmpty()) {
+                    if (e.isDirectory || e.name.substringAfterLast('.', "").lowercase() !in OPTIMIZE_EXTS) continue
+                    out += OptimizeCandidate((d + kind.folder + e.name).joinToString("/"), kind, e.sizeBytes ?: 0L, e.lastModified)
+                }
+            }
+        }
+        androidArt?.let { store ->
+            for (kind in kinds) if (kind in AndroidArtStore.STORED) for (p in guard { store.homePictures(kind) }.orEmpty()) {
+                if (p.path.substringAfterLast('.').lowercase() !in OPTIMIZE_EXTS) continue
+                out += OptimizeCandidate(p.path, kind, p.bytes, p.modified, appId = p.appId)
+            }
+        }
+        return out
+    }
+
+    /**
+     * What [optimizeFile] or [optimizeAndroid] did with one image; [saved] bytes when [CONVERTED]. [settled]: the file
+     * as it is will never convert (it would not get smaller, cannot be decoded, or its new name is taken), so it is not
+     * looked at again until it changes; a failed read or write is not settled.
+     */
+    enum class Optimized { CONVERTED, KEPT, SKIPPED }
+    class OptimizedImage(val outcome: Optimized, val saved: Long = 0L, val settled: Boolean = outcome == Optimized.KEPT)
+
+    /**
+     * Writes the file at the home-relative [path] (a [kind] file, the app's or the user's) again fitted to [kind]'s cap
+     * ([ArtCaps]) when that is smaller: the new file first, then the old one deleted, so a crash in between loses no
+     * art. The app's file (logged) stays the app's: the new one is logged with its origin and the old entry dropped; the
+     * user's stays the user's, unlogged, so Reset keeps it. A different extension has to replace it: the scanner reads
+     * `.png`, `.jpg` and `.jpeg` before `.webp`. KEPT when it would not get smaller or a hand-placed file already has
+     * the new name; SKIPPED when it cannot be read, decoded or written (left as it is).
      */
     suspend fun optimizeFile(path: String, kind: ArtSlot): OptimizedImage = pickWrites.withLock {
         guard { optimizeFileLocked(path, kind) } ?: OptimizedImage(Optimized.SKIPPED)
@@ -457,21 +509,24 @@ class ScrapeEngine(
 
     private suspend fun optimizeFileLocked(path: String, kind: ArtSlot): OptimizedImage {
         val skipped = OptimizedImage(Optimized.SKIPPED)
+        val undecodable = OptimizedImage(Optimized.SKIPPED, settled = true)
         val parts = path.split('/')
         val name = parts.last()
         val dir = source.findDir(home, parts.dropLast(1)) ?: return skipped
         val file = source.child(dir, name)?.takeIf { !it.isDirectory } ?: return skipped
-        val old = lenient { source.readHead(file.ref, OPTIMIZE_INPUT_MAX) }?.takeIf { it.isNotEmpty() && it.size < OPTIMIZE_INPUT_MAX } ?: return skipped
-        val fitted = lenient { fitter.fit(old, ArtCaps.of(kind)) } ?: return skipped
+        val old = lenient { source.readHead(file.ref, OPTIMIZE_INPUT_MAX) } ?: return skipped
+        if (old.isEmpty() || old.size >= OPTIMIZE_INPUT_MAX) return undecodable
+        val fitted = lenient { fitter.fit(old, ArtCaps.of(kind)) } ?: return undecodable
         if (fitted.bytes.size >= old.size) return OptimizedImage(Optimized.KEPT)
         val newName = "${name.substringBeforeLast('.')}.${fitted.encoding.ext}"
         val newPath = (parts.dropLast(1) + newName).joinToString("/")
         val inPlace = newName.equals(name, ignoreCase = true)
+        val mine = logged.contains(path)
         val newLogged = logged.contains(newPath)
         if (!inPlace && source.child(dir, newName) != null && !newLogged) return OptimizedImage(Optimized.KEPT)
-        onWritten(listOf(newPath to logged.origin(path)))
+        if (mine) onWritten(listOf(newPath to logged.origin(path)))
         if (!source.writeBytes(dir, newName, fitted.bytes)) {
-            if (!inPlace && !newLogged) logged.remove(newPath)
+            if (mine && !inPlace && !newLogged) logged.remove(newPath)
             return skipped
         }
         diskGeneration++
@@ -479,32 +534,30 @@ class ScrapeEngine(
             if (!source.delete(dir, name)) {
                 // The old file would still be the one shown: the new one goes again.
                 source.delete(dir, newName)
-                if (!newLogged) logged.remove(newPath)
+                if (mine && !newLogged) logged.remove(newPath)
                 return skipped
             }
-            logged.remove(path)
+            if (mine) logged.remove(path)
         }
+        // The user's picture took the place of an app file of the new name: it is the user's now.
+        if (!mine && newLogged) logged.remove(newPath)
         return OptimizedImage(Optimized.CONVERTED, (old.size - fitted.bytes.size).toLong())
     }
 
     /**
-     * The type of the Android games console's picture of [appId] in [slot] when the app wrote it
-     * ([AndroidArtStore.appWritten]); null for none or one the user put there by hand.
+     * As [optimizeFile] for the Android games console's picture of [appId] in [slot], the app's or the user's, through
+     * its store ([AndroidArtStore.rewrite]: it stays whose it was); a WebP one is KEPT.
      */
-    suspend fun androidArtType(appId: String, slot: ArtSlot): ImageType? =
-        androidArt?.let { s -> guard { if (s.appWritten(appId, slot)) s.read(appId, slot) else null } }?.takeIf { it.isNotEmpty() }?.let(::imageTypeOf)
-
-    /** As [optimizeFile] for the Android games console's picture of [appId] in [slot]; a WebP one, or the user's own, is KEPT. */
     suspend fun optimizeAndroid(appId: String, slot: ArtSlot): OptimizedImage {
         val skipped = OptimizedImage(Optimized.SKIPPED)
         val store = androidArt ?: return skipped
         return pickWrites.withLock {
-            if (guard { store.appWritten(appId, slot) } != true) return@withLock OptimizedImage(Optimized.KEPT)
-            val old = guard { store.read(appId, slot) }?.takeIf { it.isNotEmpty() } ?: return@withLock skipped
+            val old = guard { store.read(appId, slot) } ?: return@withLock skipped
+            if (old.isEmpty()) return@withLock OptimizedImage(Optimized.SKIPPED, settled = true)
             if (imageTypeOf(old) == ImageType.WEBP) return@withLock OptimizedImage(Optimized.KEPT)
-            val fitted = lenient { fitter.fit(old, ArtCaps.of(slot)) } ?: return@withLock skipped
+            val fitted = lenient { fitter.fit(old, ArtCaps.of(slot)) } ?: return@withLock OptimizedImage(Optimized.SKIPPED, settled = true)
             if (fitted.bytes.size >= old.size) return@withLock OptimizedImage(Optimized.KEPT)
-            guard { store.write(appId, slot, fitted.bytes) } ?: return@withLock skipped
+            guard { store.rewrite(appId, slot, fitted.bytes) } ?: return@withLock skipped
             diskGeneration++
             OptimizedImage(Optimized.CONVERTED, (old.size - fitted.bytes.size).toLong())
         }

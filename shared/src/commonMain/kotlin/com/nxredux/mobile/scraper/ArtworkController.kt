@@ -73,6 +73,8 @@ class ArtworkController(
     private val log = ArtLogStore(host, LOG_FILE)
     /** The hand-placed heroes the one-time move put in `screenshot/` (unlogged, still heroes). */
     private val movedHeroes = MovedHeroes(host)
+    /** The images Optimize images left as they are and need not look at again while unchanged. */
+    private val kept = OptimizeKept(host)
     /** The log as the engine reads it: a moved hand-placed hero is a hero too, as the scan has it ([heroShots]). */
     private val engineLog = object : LoggedArt by log {
         override suspend fun hero(path: String): Boolean = log.origin(path)?.source == SourceId.SGDB || movedHeroes.contains(path)
@@ -975,30 +977,21 @@ class ArtworkController(
         ResetSizes(kinds, sizes.values.sum() + android)
     }
 
-    /** One image Optimize images would convert: a logged home-relative [path], else an Android game's stored picture. */
-    private class OptimizeItem(val kind: ArtSlot, val bytes: Long, val path: String? = null, val appId: String? = null)
-
     /**
-     * The images Optimize images converts: the app's logged files (the home tree and the extras' mirrors, never a
-     * hand-placed file or an extra folder's own) of the kinds now written as WebP ([OPTIMIZE_KINDS]) that are not WebP
-     * yet and are still on disk, then the library's Android games' pictures the app wrote of those kinds that are not WebP.
+     * The images Optimize images converts ([ScrapeEngine.optimizeCandidates]): every picture of the kinds now written as
+     * WebP ([OPTIMIZE_KINDS]) in the home tree that is not WebP yet, the app's or the user's, but those that would not
+     * convert as they are ([OptimizeKept]). Besides each console's `.media`, the `.media` folders of the library's games
+     * (subfolders, extras' mirrors) and of the logged files are looked in.
      */
-    private suspend fun optimizeItems(): List<OptimizeItem> {
-        val logged = log.read { l ->
-            l.entries.mapNotNull { p -> loggedKind(p)?.takeIf { it in OPTIMIZE_KINDS && !p.endsWith(".${ArtEncoding.WEBP.ext}", ignoreCase = true) }?.let { p to it } }
-        }
-        val sizes = engine.fileSizes(logged.map { it.first })
-        val files = logged.mapNotNull { (p, kind) -> sizes[p]?.let { OptimizeItem(kind, it, path = p) } }
-        val apps = host.libraryGames().filter { it.android }.distinctBy { it.fileName }.flatMap { g ->
-            OPTIMIZE_KINDS.filter { it in AndroidArtStore.STORED }.mapNotNull { slot ->
-                val type = engine.androidArtType(g.fileName, slot)
-                if (type == null || type == ImageType.WEBP) null else OptimizeItem(slot, engine.androidArtSize(g.fileName, slot), appId = g.fileName)
-            }
-        }
-        return files + apps
+    private suspend fun optimizeItems(): List<ScrapeEngine.OptimizeCandidate> {
+        val dirs = LinkedHashSet<List<String>>()
+        for (g in host.allLibraryGames()) if (!g.android) ArtPaths.targetOrNull(g)?.let { dirs += it.mediaSegments }
+        log.read { l -> for (p in l.entries) if (loggedKind(p) in OPTIMIZE_KINDS) dirs += p.split('/').dropLast(2) }
+        val all = engine.optimizeCandidates(OPTIMIZE_KINDS, dirs)
+        return tryOrNull { kept.filter(all) } ?: all
     }
 
-    /** What [optimizeArt] would convert now ([OptimizePlan]), sized as Reset artwork sizes them. */
+    /** What [optimizeArt] would convert now ([OptimizePlan]), sized as listed. */
     suspend fun optimizePlan(): OptimizePlan = withContext(work) {
         val items = optimizeItems()
         OptimizePlan(items.size, items.sumOf { it.bytes })
@@ -1016,37 +1009,40 @@ class ArtworkController(
             singleLock.withLock { pickLock.withLock {
                 if (haltLock.withLock { lock.withLock { job != null } }) return@withLock OptimizeResult(0, 0, refused = true)
                 val items = optimizeItems()
-                val games = if (items.none { it.path != null }) emptyList() else host.allLibraryGames().distinctBy { it.gamePath }
+                val games = if (items.all { it.appId != null }) emptyList() else host.allLibraryGames().distinctBy { it.gamePath }
                 val byPath = HashMap<String, LibraryGameRef>()
                 for (g in games) for (p in artPaths(g)) byPath.getOrPut(p) { g }
                 var converted = 0; var saved = 0L; var skipped = 0; var apps = 0; var stopped = false
+                val settled = ArrayList<ScrapeEngine.OptimizeCandidate>()
                 progress(0, items.size)
                 try {
                     for ((i, item) in items.withIndex()) {
                         if (stop()) { stopped = true; break }
                         withContext(NonCancellable) {
-                            val path = item.path
-                            val r = if (path != null) {
-                                val g = byPath[path]
+                            val appId = item.appId
+                            val r = if (appId == null) {
+                                val g = byPath[item.path]
                                 val before = g?.let { engine.artOnDisk(it, heroes = false) }
-                                engine.optimizeFile(path, item.kind).also { r ->
+                                engine.optimizeFile(item.path, item.kind).also { r ->
                                     if (r.outcome == ScrapeEngine.Optimized.CONVERTED && g != null && before != null) {
                                         tryQuietly { host.applyArt(g.gamePath, ScrapeEngine.indexArt(g, before, engine.artOnDisk(g))) }
                                     }
                                 }
                             } else {
-                                engine.optimizeAndroid(item.appId!!, item.kind).also { if (it.outcome == ScrapeEngine.Optimized.CONVERTED) apps++ }
+                                engine.optimizeAndroid(appId, item.kind).also { if (it.outcome == ScrapeEngine.Optimized.CONVERTED) apps++ }
                             }
                             when (r.outcome) {
                                 ScrapeEngine.Optimized.CONVERTED -> { converted++; saved += r.saved }
                                 ScrapeEngine.Optimized.SKIPPED -> skipped++
                                 ScrapeEngine.Optimized.KEPT -> Unit
                             }
+                            if (r.settled) settled += item
                         }
                         progress(i + 1, items.size)
                     }
                 } finally {
                     if (apps > 0) tryQuietly { engine.androidArtChanged() }
+                    if (settled.isNotEmpty()) tryQuietly { kept.add(settled) }
                     flushArt()
                 }
                 OptimizeResult(converted, saved, skipped, stopped = stopped)

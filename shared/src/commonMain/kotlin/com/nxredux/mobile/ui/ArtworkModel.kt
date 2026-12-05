@@ -275,7 +275,7 @@ internal fun optimizeRowText(plan: OptimizePlan?, progress: Pair<Int, Int>?): St
 }
 
 /** The confirm's text, from the row's value ([optimizeRowText]). */
-internal fun optimizeConfirmText(size: String): String = "$size. Art you added yourself is kept."
+internal fun optimizeConfirmText(size: String): String = "$size. Pictures are resized and saved as WebP."
 
 /** The notice after Optimize images. */
 internal fun optimizeResultText(r: OptimizeResult): String {

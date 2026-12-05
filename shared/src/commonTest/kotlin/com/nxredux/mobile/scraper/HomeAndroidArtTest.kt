@@ -349,6 +349,23 @@ class HomeAndroidArtTest {
         assertNull(rig.fs.childNames("$media/square"))
     }
 
+    @Test fun aRewriteKeepsAPictureWhoseItWasAndHomePicturesListsBoth() = runTest {
+        val rig = Rig(handPlacedHome())
+        rig.store.load()
+        rig.store.write("com.a", ArtSlot.SQUARE, png)
+        assertEquals(
+            setOf("com.a" to "Roms/Android (ANDROID)/.media/square/com.a.png", "com.h" to "Roms/Android (ANDROID)/.media/square/com.h.png"),
+            rig.store.homePictures(ArtSlot.SQUARE).map { it.appId to it.path }.toSet(),
+        )
+        assertNotNull(rig.store.rewrite("com.h", ArtSlot.SQUARE, webp))
+        assertNotNull(rig.store.rewrite("com.a", ArtSlot.SQUARE, webp))
+        assertEquals(listOf("com.h.webp", "com.a.webp"), rig.fs.childNames("$media/square"))
+        assertFalse(rig.store.appWritten("com.h", ArtSlot.SQUARE))   // still the user's: Reset keeps it
+        assertTrue(rig.store.appWritten("com.a", ArtSlot.SQUARE))
+        assertEquals(1, rig.store.deleteAll())
+        assertEquals(listOf("com.h.webp"), rig.fs.childNames("$media/square"))
+    }
+
     @Test fun movedInFilesCountAsTheApps() = runTest {
         val rig = Rig()
         rig.private.pics["com.a" to ArtSlot.WHEEL] = png

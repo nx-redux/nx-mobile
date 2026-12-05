@@ -1894,7 +1894,7 @@ class ArtworkScreensTest {
             "Roms/Game Boy (GB)/.media/square/Tetris.png\tsteamgriddb\t5\t6\nRoms/Game Boy (GB)/.media/portrait/Tetris.jpg\tsteamgriddb\t5\t7\n"
         return rig(
             files = files, fitter = fitter, onHost = onHost,
-            media = mapOf("square/Tetris.png" to WebpFitter.bigPng(1), "portrait/Tetris.jpg" to WebpFitter.bigPng(2), "square/Zelda.png" to WebpFitter.bigPng(3)),
+            media = mapOf("square/Tetris.png" to WebpFitter.bigPng(1), "portrait/Tetris.jpg" to WebpFitter.bigPng(2)),
         )
     }
 
@@ -1902,6 +1902,16 @@ class ArtworkScreensTest {
     private fun AppState.optimizeRow() = artSettings().rows.single { it.kind == ArtworkSettingKind.OPTIMIZE }
     private fun AppState.selectOptimize() = select(artSettings().rows.indexOfFirst { it.kind == ArtworkSettingKind.OPTIMIZE })
     private fun optimizeHints(row: ArtworkSettingRow) = artworkSettingsHints(row, artworkSettingTouchRow(row), info = false)
+
+    @Test fun optimize_texts_no_longer_say_only_the_apps_art() = runTest {
+        val r = optimizeRig()
+        r.state.openArtSettings()
+        advanceUntilIdle()
+        val info = artworkSettingInfo(r.state.optimizeRow()).detail
+        assertTrue(info.startsWith("Resize Square, Portrait and Landscape art and save it as WebP."), info)
+        assertFalse("downloaded" in info || "added yourself" in info, info)
+        assertEquals("1.5 MB. Pictures are resized and saved as WebP.", optimizeConfirmText("1.5 MB"))
+    }
 
     @Test fun optimize_images_is_in_settings_storage_between_clear_and_reset_not_on_the_artwork_page() = runTest {
         val r = optimizeRig()
@@ -1915,7 +1925,7 @@ class ArtworkScreensTest {
         val storage = rows.indexOfFirst { it.kind == ArtworkSettingKind.SECTION && it.label == "Storage" }
         assertEquals(listOf("Clear unused images", "Optimize images", "Reset artwork"), rows.drop(storage + 1).map { it.label })
         advanceUntilIdle()
-        assertEquals("2 B", r.state.optimizeRow().secondary)    // the hand-placed Zelda.png is not the app's
+        assertEquals("2 B", r.state.optimizeRow().secondary)
         assertTrue(r.state.optimizeRow().enabled)
         assertEquals(listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Select")), optimizeHints(r.state.optimizeRow()))
     }
@@ -1929,7 +1939,7 @@ class ArtworkScreensTest {
         assertTrue(r.state.artSettings().confirmOptimize)
         assertTrue(r.state.artSettings().dialogOpen)
         assertEquals("Optimize images?", OPTIMIZE_CONFIRM_TITLE)
-        assertEquals("2 B. Art you added yourself is kept.", optimizeConfirmText(r.state.optimizeRow().secondary.orEmpty()))
+        assertEquals("2 B. Pictures are resized and saved as WebP.", optimizeConfirmText(r.state.optimizeRow().secondary.orEmpty()))
         r.state.onButton(NxButton.B)                                         // Cancel
         advanceUntilIdle()
         assertFalse(r.state.artSettings().confirmOptimize)

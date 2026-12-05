@@ -54,7 +54,7 @@ interface AndroidArtStore {
 
     /**
      * [appId]'s stored picture in [slot] is one the app wrote (fetched, picked, made or moved in), not one the user put
-     * there by hand: only those are Reset, sized for Reset and optimized. False when none is stored.
+     * there by hand: only those are Reset and sized for Reset. False when none is stored.
      */
     suspend fun appWritten(appId: String, slot: ArtSlot): Boolean = art(appId, slot) != null
 
@@ -63,6 +63,19 @@ interface AndroidArtStore {
      * Android or All); how many pictures went. One the user put there by hand is kept.
      */
     suspend fun deleteAll(): Int
+
+    /** A picture stored in the home tree: [appId]'s in its slot, at the home-relative [path], [bytes] and [modified] as listed. */
+    data class HomePicture(val appId: String, val path: String, val bytes: Long, val modified: Long?)
+
+    /** Every picture in [slot] this store keeps in the home tree, the app's and the user's; none without a home. */
+    suspend fun homePictures(slot: ArtSlot): List<HomePicture> = emptyList()
+
+    /**
+     * Stores [bytes] as [appId]'s picture in [slot] in place of the one there, which stays the app's or the user's as it
+     * was ([appWritten]): Optimize images re-encodes a picture without taking it over.
+     */
+    suspend fun rewrite(appId: String, slot: ArtSlot, bytes: ByteArray): ContentRef? =
+        write(appId, slot, bytes, hero = slot == ArtSlot.SCREENSHOT && heroShot(appId))
 
     /** [appId]'s info file ([GameInfoStore]); null when absent. Throws when it is there but cannot be read. */
     suspend fun readInfo(appId: String): String? = null
