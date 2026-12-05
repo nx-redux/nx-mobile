@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+<style>
+  body { width: 1280px; height: 600px; position: relative;
+    background: radial-gradient(ellipse 520px 420px at 930px 330px, #1c1c1f 0%, #000 70%); }
+  .left { position: absolute; left: 64px; top: 0; bottom: 0; width: 600px;
+    display: flex; flex-direction: column; justify-content: center; }
+  .brand { display: flex; align-items: center; gap: 16px; font-size: 24px; margin-bottom: 44px; }
+  .brand svg { width: 36px; height: 36px; }
+  h1 { font-size: 66px; line-height: 1.08; letter-spacing: -1px; }
+  .sub { margin-top: 26px; font-size: 23px; line-height: 1.5; color: var(--hint); font-weight: 400; }
+  .pill { margin-top: 40px; align-self: flex-start; display: flex; align-items: center; gap: 14px;
+    background: var(--text); color: var(--bg); border-radius: 999px; padding: 10px 26px; font-size: 32px; }
+
+  .device { position: absolute; left: 760px; top: 48px; width: 340px; height: 506px;
+    transform: rotate(6deg); filter: drop-shadow(0 30px 50px #000); }
+  .device .frame { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .device .screen { position: absolute; left: 5.6%; top: 3.4%; width: 89.8%; height: 95.2%;
+    object-fit: cover; border-radius: 6px; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="brand">
+      <svg viewBox="100 105 312 302"><g fill="none" stroke="#fff" stroke-width="20" stroke-linejoin="round"><path d="M110.3 115.7 H147.7 L356.8 328.2 V183.8 L147.7 396.3 H110.3 Z"/><path d="M401.7 115.7 H364.3 L155.2 328.2 V183.8 L364.3 396.3 H401.7 Z"/></g></svg>
+      NX Redux Mobile
+    </div>
+    <h1>Emulators built in.<br>Just add games.</h1>
+    <p class="sub">No RetroArch tinkering, no extra emulator apps to install: play solo or together, out of the box. Free for Android phones, tablets and handhelds.</p>
+    <div class="pill">Android 8.0+</div>
+  </div>
+  <div class="device">
+    <img class="screen" src="src/skin-home.webp">
+    <img class="frame" src="src/zfold8.webp">
+  </div>
+</body>
+</html>
