@@ -1,5 +1,27 @@
 # TODO list
 
+## Extra folder games' art in the home console folder (feat/extra-art-home-media): checks and follow-ups owed
+
+- [ ] Device check (Nova, extra folder on the SD card): an extra game's Fetch art, Change art pick, Delete and Reset
+      write and remove only in `Roms/<Console (TAG)>/.media` (a console with no home folder yet gets `<Name> (<TAG>)`,
+      which lists as no console while it holds only `.media`); nothing is written in the extra folder.
+- [ ] Device check: two copies of a game (the home and an extra, or two extras) share one set of art: a pick on one
+      shows on the other; a fetch with Replace on the other copy may replace that pick (picks are kept per game path).
+- [ ] Device check: migration of existing `Roms/.sources/<id>/…/.media` art on the first start after the update
+      (back up `.userdata/android/written_art.txt` and the `.sources` tree first): files move home, a home file of the
+      same kind and name wins, the emptied mirror `.media` folders go and `map.txt` stays, Reset afterwards still deletes
+      the moved files, and a second start does nothing (`extra_art_moved.txt`). Also with an extra offline at the first
+      start: its art moves on a later start once it is back.
+- [ ] Firmware parity (nx-redux): the handheld scraper (`scraper_scan.c`) still writes an extra folder's art to the
+      `.sources` mirror; make it write the home console folder's `.media` as the app now does (the app reads the home
+      `.media` first and the mirror only as a fallback).
+- [ ] Docs (nx-redux-docs): Artwork pages, where art lives: an extra folder's games' art and info are in the home
+      console folder's `.media` (shared by every copy of a game under one console); the old `.sources` mirror is moved
+      there once.
+- [ ] Left as it is: an extra game whose console has two home folders gets its art in the one the library names the
+      console by; a home game in the other folder keeps its own. Games of a console with no emulator (not in Artwork)
+      keep their mirror art, still shown.
+
 ## Layout panel and Art types (feat/carousel-art-types): checks and follow-ups owed
 
 - [ ] Device checks: Fold cover and inner, two screens, a tablet, an upright phone's Landscape Grid, and migration from
@@ -41,8 +63,8 @@
 
 - [ ] A PS1 set with disc 1 already played (back up its save, state and resume pointer first): after a rescan it lists
       once, Continue resumes disc 1's state, the memory card holds disc 1's saves, the in-game Disc row swaps to disc 2.
-- [ ] The same in an extra folder (the .m3u is written there; art comes from the home mirror), and in a read-only extra
-      (one game, discs swap through the launch-time playlist).
+- [ ] The same in an extra folder (the .m3u is written there; art comes from the home console folder), and in a
+      read-only extra (one game, discs swap through the launch-time playlist).
 - [ ] A Saturn or Dreamcast set: the written .m3u boots and swaps discs; the DC VMU and Saturn .bkr follow it.
 - [ ] Device Sync to the Brick: the .m3u and the renamed saves arrive, and the Brick lists the game once.
 - [ ] Left open: a launch of disc 1 from a list already on screen while a scan moves its data can start without it
