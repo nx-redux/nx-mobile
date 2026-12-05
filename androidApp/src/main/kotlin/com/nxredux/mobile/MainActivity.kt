@@ -449,6 +449,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         if (savedInstanceState == null) {   // once per launch, not per rotation; archive extractions and real-path copies
             val app = applicationContext
             thread(name = "nx-rom-cache-sweep") { RomCache.sweep(app) }
+            thread(name = "nx-art-option-trim") { com.nxredux.mobile.scraper.AndroidArtOptionCache(app).trim() }
         }
         thread(name = "nx-overlays") { Overlays.extractBundled(this) }
         thread(name = "nx-shaders") { Shaders.extractBundled(this) }
