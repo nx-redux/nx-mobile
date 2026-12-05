@@ -258,7 +258,7 @@ internal fun resetText(r: ResetResult): String =
 /** Optimize images: its row and page title, its line, its one row, the confirm's buttons (Optimize first). */
 internal const val OPTIMIZE_TITLE = "Optimize images"
 internal const val OPTIMIZE_LINE = "Shrinks the art this app downloaded. Art you added yourself is kept."
-internal const val OPTIMIZE_ROW = "Art this app downloaded"
+internal const val OPTIMIZE_ROW = "Downloaded art"
 internal const val OPTIMIZE_NOTHING = "Nothing to optimize"
 internal const val OPTIMIZE_CONFIRM_TITLE = "Optimize images?"
 internal val OPTIMIZE_CHOICES = listOf("Optimize", "Cancel")
