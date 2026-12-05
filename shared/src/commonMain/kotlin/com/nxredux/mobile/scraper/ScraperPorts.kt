@@ -24,7 +24,15 @@ class FittedImage(val bytes: ByteArray, val encoding: ArtEncoding)
  * Decodes a download, downscales it to [ArtCap] (never up) and encodes it per [ArtFit.encoding]; a download already
  * within the cap and in its target encoding comes back as is ([ArtFit.passThrough]). Null = undecodable.
  */
-interface ImageFitter { suspend fun fit(image: ByteArray, cap: ArtCap): FittedImage? }
+interface ImageFitter {
+    suspend fun fit(image: ByteArray, cap: ArtCap): FittedImage?
+
+    /**
+     * [ArtEncoding.WEBP_LOSSLESS] keeps every pixel here. Where it cannot (Android 8 and 9), a screenshot is fitted as
+     * PNG instead, and Optimize images leaves screenshots as they are: a re-encode would gain nothing lossless.
+     */
+    val losslessWebp: Boolean get() = true
+}
 
 /** The platform's pixels for the mix ([MixCompositor]): a decode to straight-alpha ARGB and a lossy WebP encode, alpha kept; null = failed. */
 interface PixelCodec {

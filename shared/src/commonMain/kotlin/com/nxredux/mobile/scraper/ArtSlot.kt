@@ -75,8 +75,9 @@ data class ArtCap(val maxW: Int, val maxH: Int, val force: ArtEncoding? = null, 
  * ([MixCompositor.create], or [MixCompositor.onCanvas] for a downloaded one), so its cap only names the encoding.
  *
  * Every kind is written as WebP: far smaller than PNG for the same look, and art folders are shared across devices, so
- * one size for all. Lossy at quality 80 with alpha kept, but the screenshot: lossless, so pixel art stays sharp. A
- * source that is WebP already and within the cap is written as it came.
+ * one size for all. Lossy at quality 80 with alpha kept, but the screenshot: lossless, so pixel art stays sharp (PNG
+ * where the platform has no lossless WebP, [ImageFitter.losslessWebp]). A source that is WebP already and within the
+ * cap is written as it came.
  *
  * The rest follow the largest place each is drawn sharp on a 1080-tall screen. A box (3D, or a grid written as the 2D
  * box) is at most the List art's box, 70% of the screen's height: 756 px. A screenshot fills the Game Switcher, a 4:3

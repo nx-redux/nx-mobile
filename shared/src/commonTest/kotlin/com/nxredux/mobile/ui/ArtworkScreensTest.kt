@@ -1931,6 +1931,16 @@ class ArtworkScreensTest {
         assertEquals(listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Select")), optimizeHints(r.state.optimizeRow()))
     }
 
+    @Test fun the_artwork_page_counts_what_optimize_would_convert_only_once_settings_is_previewed() = runTest {
+        val r = optimizeRig()
+        r.state.openArtwork()
+        advanceUntilIdle()
+        assertNull(assertIs<Screen.Artwork>(r.state.screen.value).optimize)
+        r.state.artworkPreview(ArtworkAction.SETTINGS)
+        advanceUntilIdle()
+        assertEquals(2, assertIs<Screen.Artwork>(r.state.screen.value).optimize?.files)
+    }
+
     @Test fun optimize_asks_in_a_dialog_on_settings_then_converts_and_reports_what_it_saved() = runTest {
         var host: com.nxredux.mobile.scraper.ArtworkHost? = null
         val r = optimizeRig(onHost = { host = it })

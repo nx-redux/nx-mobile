@@ -60,6 +60,8 @@ fun asDownloaded(image: ByteArray): ArtEncoding = when (imageTypeOf(image)) {
 class WebpFitter(var undecodable: (ByteArray) -> Boolean = { false }) : ImageFitter {
     var webp = true
     var wait = 0L
+    var lossless = true
+    override val losslessWebp: Boolean get() = lossless
     override suspend fun fit(image: ByteArray, cap: ArtCap): FittedImage? {
         if (wait > 0) delay(wait)
         if (image.isEmpty() || undecodable(image)) return null

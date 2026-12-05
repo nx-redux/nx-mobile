@@ -19,9 +19,14 @@ import java.io.File
  * picture gets a new ref, so Coil's memory cache (keyed by the uri) loads it afresh and the console, compared by refs,
  * is rebuilt. Coil opens the uri's path, without the query.
  */
-class AndroidArtFiles(private val dir: File, private val infoDir: File) : PrivateAndroidArt {
+class AndroidArtFiles(
+    private val dir: File, private val infoDir: File,
+    /** A package is installed: tells which app a file name read more than one way belongs to ([stored]). */
+    private val installed: (String) -> Boolean = { false },
+) : PrivateAndroidArt {
     constructor(context: Context) : this(
         File(context.applicationContext.filesDir, DIR), File(NxStorage.root(context.applicationContext), INFO_DIR),
+        context.applicationContext.packageManager.let { pm -> { pkg: String -> runCatching { pm.getApplicationInfo(pkg, 0) }.isSuccess } },
     )
 
     companion object {
@@ -125,11 +130,18 @@ class AndroidArtFiles(private val dir: File, private val infoDir: File) : Privat
         runCatching { !f.exists() || f.delete() }.getOrDefault(false)
     }
 
+    /**
+     * Every stored file. A name that reads more than one way (`com.foo.wheel.png`: com.foo's wheel, or the screenshot
+     * of an app named com.foo.wheel) is the installed app's, each reading listed when both are installed (the store
+     * showed it for both); with neither installed, the longest suffix's.
+     */
     override suspend fun stored(): List<PrivateAndroidArt.Stored> = withContext(Dispatchers.IO) {
-        val pictures = dir.listFiles().orEmpty().filter { it.isFile }.mapNotNull { f ->
-            SUFFIXES.firstOrNull { (end, _) -> f.name.endsWith(end) }?.let { (end, slot) ->
-                f.name.removeSuffix(end).takeIf { PACKAGE.matches(it) }?.let { PrivateAndroidArt.Stored(it, slot, f.lastModified()) }
+        val pictures = dir.listFiles().orEmpty().filter { it.isFile }.flatMap { f ->
+            val readings = SUFFIXES.filter { (end, _) -> f.name.endsWith(end) }.mapNotNull { (end, slot) ->
+                f.name.removeSuffix(end).takeIf { PACKAGE.matches(it) }?.let { it to slot }
             }
+            val chosen = if (readings.size <= 1) readings else readings.filter { installed(it.first) }.ifEmpty { readings.take(1) }
+            chosen.map { (p, slot) -> PrivateAndroidArt.Stored(p, slot, f.lastModified(), f.name.takeIf { chosen.size > 1 }) }
         }
         val infos = infoDir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(INFO) }.mapNotNull { f ->
             f.name.removeSuffix(INFO).takeIf { PACKAGE.matches(it) }?.let { PrivateAndroidArt.Stored(it, null, f.lastModified()) }

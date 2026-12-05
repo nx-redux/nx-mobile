@@ -830,6 +830,26 @@ class ArtworkControllerTest {
         assertEquals(1, sg.asked.size)
     }
 
+    @Test fun a_steamgriddb_kind_deleted_in_change_art_is_not_missing() = runTest {
+        val game = tetris.copy(have = Scrape.HAS_ART, art = ArtRefs(square = "s", landscape = "l", portrait = "p"))
+        val rig = Rig(this, listOf(game), more = listOf(sgFake()))
+        rig.infoKnown(game)
+        for (folder in listOf("boxart2d", "screenshot", "square", "landscape", "portrait")) rig.fs.putMedia(folder, "Tetris.png", byteArrayOf(1))
+        assertTrue(rig.controller.deleteArt(game.gamePath, ArtSlot.SQUARE))
+        assertNull(rig.host.games.single().art.square)
+        rig.controller.loadDetailsMemory(rig.host.games)
+        assertEquals(0, rig.controller.missingCount(rig.host.games))
+    }
+
+    @Test fun fetch_by_console_reads_only_that_consoles_info_files() = runTest {
+        val lacking = sonic.copy(have = Scrape.HAS_ART)
+        val other = zelda.copy(have = Scrape.HAS_ART)
+        val rig = Rig(this, listOf(lacking, other))
+        rig.controller.fetchConsole(setOf("MD"))
+        advanceUntilIdle()
+        assertNull(rig.controller.info!!.knownFacts(other))
+    }
+
     @Test fun an_android_app_lacking_a_steamgriddb_kind_is_counted_and_fetched_from_steamgriddb_alone() = runTest {
         val app = Scrape.androidGame("com.a/.Main", "A", hasShot = true)
         val sg = sgFake().apply { offer(app.fileName, ArtSlot.SQUARE, "https://m/sq.png") }

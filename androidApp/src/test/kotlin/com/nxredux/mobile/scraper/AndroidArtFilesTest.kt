@@ -175,4 +175,17 @@ class AndroidArtFilesTest {
         assertFalse(dir.exists())
         assertFalse(infoDir.exists())
     }
+
+    @Test fun aNameReadTwoWaysIsTheInstalledAppsOrBoth() = runBlocking {
+        dir.mkdirs()
+        File(dir, "com.foo.wheel.png").writeBytes(byteArrayOf(1))
+        fun readings(installed: Set<String>) =
+            AndroidArtFiles(dir, infoDir) { it in installed }.let { s -> runBlocking { s.stored() } }.map { it.pkg to it.slot }.toSet()
+        assertEquals(setOf("com.foo" to ArtSlot.WHEEL), readings(emptySet()))
+        assertEquals(setOf("com.foo" to ArtSlot.WHEEL), readings(setOf("com.foo")))
+        assertEquals(setOf("com.foo.wheel" to ArtSlot.SCREENSHOT), readings(setOf("com.foo.wheel")))
+        assertEquals(setOf("com.foo" to ArtSlot.WHEEL, "com.foo.wheel" to ArtSlot.SCREENSHOT), readings(setOf("com.foo", "com.foo.wheel")))
+        val both = AndroidArtFiles(dir, infoDir) { true }.stored()
+        assertEquals(setOf("com.foo.wheel.png"), both.map { it.file }.toSet())
+    }
 }

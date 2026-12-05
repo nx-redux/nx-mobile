@@ -26,6 +26,22 @@ class GameInfoStoreTest {
         val store = engine.info!!
     }
 
+    @Test fun filling_the_cache_for_a_large_library_takes_time_in_line_with_its_size() = runTest {
+        val files = object : GameInfoFiles {
+            override fun path(ref: LibraryGameRef) = ref.gamePath
+            override suspend fun read(ref: LibraryGameRef) = "{}"
+            override suspend fun write(ref: LibraryGameRef, text: String) = true
+        }
+        val store = GameInfoStore(files, MemoryPrivateFiles(), kotlin.coroutines.EmptyCoroutineContext)
+        val games = (0 until 40_000).map { Scrape.homeGame("G$it.gb") }
+        val start = kotlin.time.TimeSource.Monotonic.markNow()
+        for (g in games) store.read(g)
+        val took = start.elapsedNow()
+        assertTrue(took.inWholeSeconds < 5, "$took")
+        assertEquals(false, store.knownFacts(games.last()))
+        assertEquals(emptySet(), store.knownSgdbNone(games.first()))
+    }
+
     @Test fun write_then_read_round_trips_beside_the_art() = runTest {
         val rig = Rig()
         assertTrue(rig.store.put(tetris, info))

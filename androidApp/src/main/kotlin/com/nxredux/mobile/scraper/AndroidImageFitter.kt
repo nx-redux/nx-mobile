@@ -21,6 +21,13 @@ internal object FitterGeometry {
         return s
     }
 
+    /** Lossless WebP keeps every pixel from Android 10 (API 29); before it the platform's WebP is always lossy. */
+    fun losslessWebp(sdk: Int): Boolean = sdk >= Build.VERSION_CODES.Q
+
+    /** [cap] as [sdk] can keep it: without lossless WebP ([losslessWebp]) a lossless cap is written as PNG. */
+    fun platformCap(cap: ArtCap, sdk: Int): ArtCap =
+        if (cap.force == ArtEncoding.WEBP_LOSSLESS && !losslessWebp(sdk)) cap.copy(force = ArtEncoding.PNG) else cap
+
     /** A download written as it came ([ArtFit.passThrough]) is in its own type's encoding; a JPEG never has alpha. */
     fun passEncoding(type: ImageType, cap: ArtCap): ArtEncoding = ArtFit.encoding(type, hasAlpha = type != ImageType.JPEG, cap)
 }
@@ -66,8 +73,10 @@ class AndroidImageFitter : ImageFitter, PixelCodec {
         }
     }
 
+    override val losslessWebp: Boolean get() = FitterGeometry.losslessWebp(Build.VERSION.SDK_INT)
+
     override suspend fun fit(image: ByteArray, cap: ArtCap): FittedImage? = withContext(Dispatchers.Default) {
-        safely { fitNow(image, cap) }
+        safely { fitNow(image, FitterGeometry.platformCap(cap, Build.VERSION.SDK_INT)) }
     }
 
     private fun fitNow(image: ByteArray, cap: ArtCap): FittedImage? {
@@ -122,8 +131,8 @@ class AndroidImageFitter : ImageFitter, PixelCodec {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
 
     /**
-     * Lossless WebP: `WEBP_LOSSLESS` from API 30; before it the old `WEBP` at quality 100, lossless from API 29 (on 26-28
-     * the platform has no lossless WebP, and that is its best lossy one).
+     * Lossless WebP: `WEBP_LOSSLESS` from API 30; before it the old `WEBP` at quality 100, lossless from API 29. Below
+     * that a lossless cap is never asked for ([FitterGeometry.platformCap]).
      */
     @Suppress("DEPRECATION")
     private fun webpLossless(): Bitmap.CompressFormat =

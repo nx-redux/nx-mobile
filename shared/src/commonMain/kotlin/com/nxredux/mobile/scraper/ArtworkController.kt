@@ -150,7 +150,7 @@ class ArtworkController(
     fun fetchMissing(): Job? = enqueue(false, retry = false) { g, p -> lacksDetails(g, p) }
     fun fetchConsole(tags: Set<String>, replaceExisting: Boolean = false): Job? {
         val up = tags.mapTo(HashSet()) { it.uppercase() }
-        return enqueue(replaceExisting, retry = replaceExisting) { g, p -> g.tag.uppercase() in up && (replaceExisting || lacksDetails(g, p)) }
+        return enqueue(replaceExisting, retry = replaceExisting, among = { it.tag.uppercase() in up }) { g, p -> replaceExisting || lacksDetails(g, p) }
     }
     fun fetchAll(replaceExisting: Boolean): Job? = enqueue(replaceExisting, retry = true) { g, p -> replaceExisting || lacksDetails(g, p) }
 
@@ -158,7 +158,13 @@ class ArtworkController(
      * The games of [games] Fetch missing details would queue ([lacksDetails]). A game whose info file or SteamGridDB
      * memory was not read yet ([loadDetailsMemory]) is counted when it could lack what they hold.
      */
-    fun missingCount(games: List<LibraryGameRef>): Int = games.count { fetchable(it) && lacksDetails(it) }
+    fun missingCount(games: List<LibraryGameRef>): Int {
+        val picks = picksSeen
+        return games.count { fetchable(it) && lacksDetails(it, picks[it.gamePath]) }
+    }
+
+    /** The picks as [loadDetailsMemory] last read them, for [missingCount], which cannot wait for a read. */
+    @Volatile private var picksSeen: Map<String, Set<ArtSlot>> = emptyMap()
 
     /** Moves whenever what [missingCount] reads from the info files may have changed. */
     val detailsChanges: Int get() = info?.changes ?: 0
@@ -192,6 +198,7 @@ class ArtworkController(
      * list, so [missingCount] leaves out those that lack nothing. A game lacking art is counted whatever its file holds.
      */
     suspend fun loadDetailsMemory(games: List<LibraryGameRef>) = withContext(work) {
+        tryOrNull { store.picks() }?.let { picksSeen = it }
         val store = info ?: return@withContext
         var asked = false
         for (g in games) {
@@ -215,11 +222,14 @@ class ArtworkController(
      * restore has run merges into it instead of overwriting the saved queue. Returns the queuing (null when unavailable):
      * once it ends, [state] shows the job the games went into (Progress waits on it).
      */
-    private fun enqueue(replaceExisting: Boolean, retry: Boolean, pick: (LibraryGameRef, Set<ArtSlot>?) -> Boolean): Job? {
+    private fun enqueue(
+        replaceExisting: Boolean, retry: Boolean, among: (LibraryGameRef) -> Boolean = { true }, pick: (LibraryGameRef, Set<ArtSlot>?) -> Boolean,
+    ): Job? {
         if (!available) return null
         return scope.launch(work) {
             val picks = tryOrAny({ emptyMap() }) { store.picks() }
-            val games = host.libraryGames()
+            // Only the games it may queue: each one's info file is read for [pick].
+            val games = host.libraryGames().filter(among)
             loadDetailsMemory(games)
             val picked = games.filter { fetchable(it) && pick(it, picks[it.gamePath]) }
                 .distinctBy { it.gamePath }.map { ScrapeItem(it.gamePath, it.tag, it.name) }
@@ -541,10 +551,7 @@ class ArtworkController(
         ArtOptionsResult(offered(saved?.options.orEmpty()), ref?.let { currentKeys(it, saved) }.orEmpty(), note)
     }
 
-    /**
-     * [options] as Change art offers them: SteamGridDB heroes, saved by fetches before landscape art had a kind of its
-     * own (an Android app's too), are left out.
-     */
+    /** [options] as Change art offers them: no SteamGridDB hero (an Android app's either), as landscape art is that kind. */
     private fun offered(options: List<ArtOption>): List<ArtOption> = options.filter { it.slot != ArtSlot.HERO }
 
     /**
@@ -989,7 +996,9 @@ class ArtworkController(
         log.read { l ->
             for (p in l.entries) if (loggedKind(p) in OPTIMIZE_KINDS) p.split('/').dropLast(2).takeIf { it.lastOrNull() == ".media" }?.let { dirs += it }
         }
-        val all = engine.optimizeCandidates(OPTIMIZE_KINDS, dirs)
+        // Without lossless WebP a screenshot would only be made lossy ([ImageFitter.losslessWebp]).
+        val kinds = if (engine.losslessWebp) OPTIMIZE_KINDS else OPTIMIZE_KINDS - ArtSlot.SCREENSHOT
+        val all = engine.optimizeCandidates(kinds, dirs)
         return tryOrNull { kept.filter(all) } ?: all
     }
 
@@ -1004,52 +1013,60 @@ class ArtworkController(
      * ([ScrapeEngine.optimizeFile], [ScrapeEngine.optimizeAndroid]), the index updated per converted file (as a pick
      * does) and the Android games console rebuilt once. [progress] after each image (and once at the start, with 0);
      * [stop] is asked before each image: the one under way finishes, whatever was done stays. Refused while an art fetch
-     * runs; holds the locks a fetch, a pick and Reset take, so a fetch started meanwhile waits for it to end.
+     * runs. The locks a fetch, a pick and Reset take are held per image, so each of those waits for one image at most;
+     * an art fetch started meanwhile ends the run (stopped) after the image under way, and the two never run together.
      */
     suspend fun optimizeArt(stop: () -> Boolean = { false }, progress: suspend (done: Int, total: Int) -> Unit = { _, _ -> }): OptimizeResult =
         withContext(work) {
-            singleLock.withLock { pickLock.withLock {
-                if (haltLock.withLock { lock.withLock { job != null } }) return@withLock OptimizeResult(0, 0, refused = true)
-                val items = optimizeItems()
-                val games = if (items.all { it.appId != null }) emptyList() else host.allLibraryGames().distinctBy { it.gamePath }
-                val byPath = HashMap<String, LibraryGameRef>()
-                for (g in games) for (p in artPaths(g)) byPath.getOrPut(p) { g }
-                var converted = 0; var saved = 0L; var skipped = 0; var apps = 0; var stopped = false
-                val settled = ArrayList<ScrapeEngine.OptimizeCandidate>()
-                progress(0, items.size)
-                try {
-                    for ((i, item) in items.withIndex()) {
-                        if (stop()) { stopped = true; break }
-                        withContext(NonCancellable) {
-                            val appId = item.appId
-                            val r = if (appId == null) {
-                                val g = byPath[item.path]
-                                val before = g?.let { engine.artOnDisk(it, heroes = false) }
-                                engine.optimizeFile(item.path, item.kind).also { r ->
-                                    if (r.outcome == ScrapeEngine.Optimized.CONVERTED && g != null && before != null) {
-                                        tryQuietly { host.applyArt(g.gamePath, ScrapeEngine.indexArt(g, before, engine.artOnDisk(g))) }
-                                    }
-                                }
-                            } else {
-                                engine.optimizeAndroid(appId, item.kind).also { if (it.outcome == ScrapeEngine.Optimized.CONVERTED) apps++ }
-                            }
-                            when (r.outcome) {
-                                ScrapeEngine.Optimized.CONVERTED -> { converted++; saved += r.saved }
-                                ScrapeEngine.Optimized.SKIPPED -> skipped++
-                                ScrapeEngine.Optimized.KEPT -> Unit
-                            }
-                            if (r.settled) settled += item
-                        }
-                        progress(i + 1, items.size)
+            if (fetching()) return@withContext OptimizeResult(0, 0, refused = true)
+            val items = optimizeItems()
+            val games = if (items.all { it.appId != null }) emptyList() else host.allLibraryGames().distinctBy { it.gamePath }
+            // By name without its extension, any case: a converted `.jpeg` or `.PNG` is found as the `.webp` is.
+            val byStem = HashMap<String, LibraryGameRef>()
+            for (g in games) for (p in artPaths(g)) byStem.getOrPut(stemOf(p)) { g }
+            var converted = 0; var saved = 0L; var skipped = 0; var apps = 0; var stopped = false
+            val settled = ArrayList<ScrapeEngine.OptimizeCandidate>()
+            progress(0, items.size)
+            try {
+                for ((i, item) in items.withIndex()) {
+                    if (stop()) { stopped = true; break }
+                    val r = singleLock.withLock { pickLock.withLock {
+                        if (fetching()) null else withContext(NonCancellable) { optimizeOne(item, byStem[stemOf(item.path)]) }
+                    } }
+                    if (r == null) { stopped = true; break }
+                    if (item.appId != null && r.outcome == ScrapeEngine.Optimized.CONVERTED) apps++
+                    when (r.outcome) {
+                        ScrapeEngine.Optimized.CONVERTED -> { converted++; saved += r.saved }
+                        ScrapeEngine.Optimized.SKIPPED -> skipped++
+                        ScrapeEngine.Optimized.KEPT -> Unit
                     }
-                } finally {
-                    if (apps > 0) tryQuietly { engine.androidArtChanged() }
-                    if (settled.isNotEmpty()) tryQuietly { kept.add(settled) }
-                    flushArt()
+                    if (r.settled) settled += item
+                    progress(i + 1, items.size)
                 }
-                OptimizeResult(converted, saved, skipped, stopped = stopped)
-            } }
+            } finally {
+                if (apps > 0) tryQuietly { engine.androidArtChanged() }
+                if (settled.isNotEmpty()) tryQuietly { kept.add(settled) }
+                flushArt()
+            }
+            OptimizeResult(converted, saved, skipped, stopped = stopped)
         }
+
+    /** An art fetch job is live (or winding down). */
+    private suspend fun fetching(): Boolean = haltLock.withLock { lock.withLock { job != null } }
+
+    /** One image of [optimizeArt], the index of [g] (its game, when known) updated when it converted. */
+    private suspend fun optimizeOne(item: ScrapeEngine.OptimizeCandidate, g: LibraryGameRef?): ScrapeEngine.OptimizedImage {
+        val appId = item.appId
+        if (appId != null) return engine.optimizeAndroid(appId, item.kind)
+        val before = g?.let { engine.artOnDisk(it, heroes = false) }
+        return engine.optimizeFile(item.path, item.kind).also { r ->
+            if (r.outcome == ScrapeEngine.Optimized.CONVERTED && g != null && before != null) {
+                tryQuietly { host.applyArt(g.gamePath, ScrapeEngine.indexArt(g, before, engine.artOnDisk(g))) }
+            }
+        }
+    }
+
+    private fun stemOf(path: String): String = path.substringBeforeLast('.').lowercase()
 
     /**
      * The file slot of a logged home-relative path (`…/.media/<slot folder>/<name>`; the legacy `box2d/` is the 2D box,

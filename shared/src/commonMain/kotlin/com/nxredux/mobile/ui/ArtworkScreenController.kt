@@ -53,7 +53,6 @@ internal class ArtworkScreenController(
 
     fun open() {
         showPage(null)
-        more.loadOptimizePlan()   // for Settings' preview on the wide stage
         // Whether games have their info, and the SteamGridDB kinds they were found to have none of, are in their info
         // files: read before the counts need them (Fetch missing details' notice, Fetch by console).
         if (controller.available) scope.launch {
@@ -62,7 +61,7 @@ internal class ArtworkScreenController(
         }
         if (!restored && controller.available) {
             restored = true
-            scope.launch {   // a persisted paused job: its Resume row
+            scope.launch {   // a persisted paused job: its Progress row
                 guardArtwork(error) { controller.restorePending() }
                 refreshPage()
             }
@@ -358,7 +357,7 @@ internal class ArtworkScreenController(
     /**
      * A tap on the stage's word [index]. On the root it selects and opens the word (as A). On a page that word's page
      * opens in its place, as B then A would (Fetch missing details starting its job); from Reset, Settings' word goes back
-     * to the Settings rows on Reset. The word is found by what it does as drawn, so a word gone since (Resume) does
+     * to the Settings rows on Reset. The word is found by what it does as drawn, so a word gone since (Progress) does
      * nothing. The open page's own word, an open dialog or prompt, or a loading screen do nothing.
      */
     fun wordTap(index: Int) {
@@ -388,7 +387,7 @@ internal class ArtworkScreenController(
 
     /**
      * The page the root previews in the right frame while [action] is highlighted: Fetch by console's consoles,
-     * Progress, the Settings rows. Fetch missing details and Resume have no page: null (an empty frame).
+     * Progress, the Settings rows. Fetch missing details has no page: null (an empty frame).
      */
     fun preview(action: ArtworkAction): Screen? = when (action) {
         ArtworkAction.FETCH_BY_CONSOLE -> Screen.ArtworkConsoles(consoleRows())

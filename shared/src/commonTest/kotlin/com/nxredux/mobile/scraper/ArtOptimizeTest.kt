@@ -233,24 +233,104 @@ class ArtOptimizeTest {
         assertEquals(1, rig.controller.optimizeArt().converted)
     }
 
-    @Test fun a_fetch_asked_for_while_optimizing_waits_for_it_to_end() = runTest {
+    @Test fun a_fetch_started_while_optimizing_stops_it_after_the_current_image() = runTest {
         val rig = Rig(this, listOf(tetris.copy(have = Scrape.HAS_ART), zelda))
         rig.http.on("romnom=", Scrape.BOTH)
         rig.http.on("https://m/", Scrape.OK_PNG)
         rig.fs.putMedia("square", "Tetris.png", bigPng(1))
-        rig.log("Roms/GB/.media/square/Tetris.png\tsteamgriddb\t5\t6")
+        rig.fs.putMedia("portrait", "Tetris.png", bigPng(2))
+        rig.log("Roms/GB/.media/square/Tetris.png\tsteamgriddb\t5\t6", "Roms/GB/.media/portrait/Tetris.png\tsteamgriddb\t5\t7")
         rig.fitter.wait = 1_000
-        var ended = -1L
-        launch { rig.controller.optimizeArt(); ended = testScheduler.currentTime }
+        var result: OptimizeResult? = null
+        launch { result = rig.controller.optimizeArt() }
         testScheduler.runCurrent()
         rig.controller.fetchMissing()
-        testScheduler.advanceTimeBy(500); testScheduler.runCurrent()
-        assertTrue(rig.http.calls.isEmpty(), "${rig.http.calls}")   // the job waits
         advanceUntilIdle()
-        assertTrue(ended >= 1_000)
-        assertTrue(rig.http.times.isNotEmpty() && rig.http.times.first() >= ended, "${rig.http.times} after $ended")
+        assertEquals(OptimizeResult(converted = 1, saved = 40L - WebpFitter.WEBP.size, stopped = true), result)
+        assertTrue(rig.http.times.isNotEmpty() && rig.http.times.first() in 1_000L until 2_000L, "${rig.http.times}")
         assertEquals(JobPhase.DONE, rig.controller.state.value.phase)
-        assertNotNull(rig.fs.bytesAt("$media/square/Tetris.webp"))
+        assertEquals(1, rig.controller.optimizePlan().files)
+    }
+
+    @Test fun reset_asked_for_while_optimizing_waits_only_for_the_current_image() = runTest {
+        val rig = Rig(this, listOf(tetris, zelda))
+        rig.fs.putMedia("square", "Tetris.png", bigPng(1))
+        rig.fs.putMedia("square", "Zelda.png", bigPng(2))
+        rig.fs.putMedia("portrait", "Zelda.png", bigPng(3))
+        rig.log(
+            "Roms/GB/.media/square/Tetris.png\tsteamgriddb\t5\t6", "Roms/GB/.media/square/Zelda.png\tsteamgriddb\t5\t7",
+            "Roms/GB/.media/portrait/Zelda.png\tsteamgriddb\t5\t8",
+        )
+        rig.fitter.wait = 1_000
+        var result: OptimizeResult? = null
+        launch { result = rig.controller.optimizeArt() }
+        testScheduler.runCurrent()
+        var resetAt = -1L
+        launch { rig.controller.resetArt(null); resetAt = testScheduler.currentTime }
+        advanceUntilIdle()
+        assertEquals(1_000L, resetAt)
+        // The files the Reset deleted are not counted as failures.
+        assertEquals(OptimizeResult(converted = 1, saved = 40L - WebpFitter.WEBP.size), result)
+        assertTrue(rig.logged().isEmpty(), "${rig.logged()}")
+    }
+
+    @Test fun a_change_art_fetch_while_optimizing_waits_only_for_the_current_image() = runTest {
+        val rig = Rig(this, listOf(tetris, zelda))
+        rig.http.on("romnom=", Scrape.BOTH)
+        rig.http.on("https://m/", Scrape.OK_PNG)
+        rig.fs.putMedia("square", "Tetris.png", bigPng(1))
+        rig.fs.putMedia("portrait", "Tetris.png", bigPng(2))
+        rig.fitter.wait = 1_000
+        var result: OptimizeResult? = null
+        launch { result = rig.controller.optimizeArt() }
+        testScheduler.runCurrent()
+        launch { rig.controller.fetchGame(zelda.gamePath, replaceExisting = false, wide = false) {} }
+        advanceUntilIdle()
+        assertTrue(rig.http.times.isNotEmpty() && rig.http.times.first() in 1_000L until 2_000L, "${rig.http.times}")
+        assertEquals(2, result?.converted)
+    }
+
+    @Test fun a_picture_with_another_non_webp_file_of_its_name_is_left_as_it_is() = runTest {
+        val rig = Rig(this, listOf(tetris))
+        rig.fs.putMedia("square", "Tetris.png", bigPng(1))     // shown
+        rig.fs.putMedia("square", "Tetris.jpg", bigPng(2))     // shown in place of a new WebP once the .png went
+        rig.fs.putMedia("portrait", "Tetris.jpg", bigPng(3))
+        rig.fs.putMedia("portrait", "Tetris.JPEG", bigPng(4))
+        rig.log("Roms/GB/.media/square/Tetris.png\tsteamgriddb\t5\t6", "Roms/GB/.media/portrait/Tetris.jpg\tsteamgriddb\t5\t7")
+        assertEquals(OptimizePlan(0, 0), rig.controller.optimizePlan())
+        assertEquals(OptimizeResult(0, 0), rig.controller.optimizeArt())
+        assertContentEquals(bigPng(1), rig.fs.bytesAt("$media/square/Tetris.png"))
+        assertContentEquals(bigPng(2), rig.fs.bytesAt("$media/square/Tetris.jpg"))
+        assertContentEquals(bigPng(3), rig.fs.bytesAt("$media/portrait/Tetris.jpg"))
+        assertContentEquals(bigPng(4), rig.fs.bytesAt("$media/portrait/Tetris.JPEG"))
+        assertNull(rig.fs.bytesAt("$media/square/Tetris.webp"))
+        assertNull(rig.fs.bytesAt("$media/portrait/Tetris.webp"))
+    }
+
+    @Test fun a_jpeg_or_upper_case_picture_converted_is_shown_as_its_webp_at_once() = runTest {
+        val t = tetris.copy(art = ArtRefs(square = "$media/square/Tetris.jpeg", portrait = "$media/portrait/Tetris.PNG"))
+        val rig = Rig(this, listOf(t))
+        rig.fs.putMedia("square", "Tetris.jpeg", bigPng(1))
+        rig.fs.putMedia("portrait", "Tetris.PNG", bigPng(2))
+        assertEquals(2, rig.controller.optimizeArt().converted)
+        val now = rig.host.games.first { it.gamePath == t.gamePath }.art
+        assertEquals("$media/square/Tetris.webp", now.square)
+        assertEquals("$media/portrait/Tetris.webp", now.portrait)
+    }
+
+    @Test fun without_lossless_webp_screenshots_are_left_as_they_are() = runTest {
+        val rig = Rig(this, listOf(tetris))
+        rig.fitter.lossless = false
+        rig.fs.putMedia("screenshot", "Tetris.png", bigPng(1))
+        rig.fs.putMedia("square", "Tetris.png", bigPng(2))
+        rig.log("Roms/GB/.media/screenshot/Tetris.png\tscreenscraper\t42\tss")
+        assertEquals(1, rig.controller.optimizePlan().files)
+        assertEquals(1, rig.controller.optimizeArt().converted)
+        assertContentEquals(bigPng(1), rig.fs.bytesAt("$media/screenshot/Tetris.png"))
+        assertNull(rig.fs.bytesAt("$media/screenshot/Tetris.webp"))
+        // Not remembered as kept: with lossless WebP it converts.
+        rig.fitter.lossless = true
+        assertEquals(1, rig.controller.optimizePlan().files)
     }
 
     @Test fun android_games_pictures_are_converted_too_and_stay_whose_they_were() = runTest {

@@ -31,6 +31,8 @@ class HomeAndroidArtTest {
         val stamps = HashMap<Pair<String, ArtSlot?>, Long>()
         val failRead = HashSet<Pair<String, ArtSlot>>()
         val failDelete = HashSet<Pair<String, ArtSlot>>()
+        /** The file a picture is kept in, when two readings of one file name share it (a delete of either takes both). */
+        val sharedFile = HashMap<Pair<String, ArtSlot>, String>()
         var tidied = 0
         private fun pkg(id: String) = id.substringBefore('/')
         override fun art(appId: String, slot: ArtSlot) = pics[pkg(appId) to slot]?.let { ContentRef("file:///private/${pkg(appId)}.${slot.folder}") }
@@ -43,7 +45,9 @@ class HomeAndroidArtTest {
         override suspend fun read(appId: String, slot: ArtSlot) = if ((pkg(appId) to slot) in failRead) null else pics[pkg(appId) to slot]
         override suspend fun delete(appId: String, slot: ArtSlot): Boolean {
             if ((pkg(appId) to slot) in failDelete) return false
+            val file = sharedFile[pkg(appId) to slot]
             pics.remove(pkg(appId) to slot); if (slot == ArtSlot.SCREENSHOT) heroes -= pkg(appId)
+            if (file != null) sharedFile.filterValues { it == file }.keys.forEach { pics.remove(it) }
             return true
         }
         override suspend fun size(appId: String, slot: ArtSlot) = pics[pkg(appId) to slot]?.size?.toLong() ?: 0L
@@ -52,7 +56,7 @@ class HomeAndroidArtTest {
         override suspend fun writeInfo(appId: String, text: String): Boolean { infos[pkg(appId)] = text; return true }
         override suspend fun deleteInfo(appId: String): Boolean { infos.remove(pkg(appId)); return true }
         override suspend fun stored(): List<PrivateAndroidArt.Stored> =
-            pics.keys.map { (p, s) -> PrivateAndroidArt.Stored(p, s, stamps[p to s] ?: 0L) } +
+            pics.keys.map { (p, s) -> PrivateAndroidArt.Stored(p, s, stamps[p to s] ?: 0L, sharedFile[p to s]) } +
                 infos.keys.map { p -> PrivateAndroidArt.Stored(p, null, stamps[p to null] ?: 0L) }
         override suspend fun tidy() { tidied++ }
     }
@@ -380,5 +384,65 @@ class HomeAndroidArtTest {
         val rig = Rig(homeRef = null)
         rig.store.write(app, ArtSlot.WHEEL, png)
         assertTrue(rig.store.appWritten(app, ArtSlot.WHEEL))
+    }
+
+    @Test fun aFileReadTwoWaysIsMovedUnderBothBeforeItIsDeleted() = runTest {
+        val rig = Rig()
+        val p = rig.private
+        // `com.foo.wheel.png`: com.foo's wheel, or the screenshot of an app named com.foo.wheel.
+        p.pics["com.foo" to ArtSlot.WHEEL] = png; p.pics["com.foo.wheel" to ArtSlot.SCREENSHOT] = png
+        p.sharedFile["com.foo" to ArtSlot.WHEEL] = "com.foo.wheel.png"; p.sharedFile["com.foo.wheel" to ArtSlot.SCREENSHOT] = "com.foo.wheel.png"
+        p.failRead += "com.foo.wheel" to ArtSlot.SCREENSHOT
+        rig.store.load()
+        assertNotNull(rig.fs.bytesAt("$media/wheel/com.foo.png"))
+        assertTrue(("com.foo.wheel" to ArtSlot.SCREENSHOT) in p.pics)   // not moved yet: the file stays
+        p.failRead.clear()
+        rig.store.load(fresh = true)
+        assertContentEquals(png, rig.fs.bytesAt("$media/screenshot/com.foo.wheel.png"))
+        assertTrue(p.pics.isEmpty())
+    }
+
+    @Test fun aWriteNeverDeletesACaseVariantOfItsOwnName() = runTest {
+        // On case-insensitive storage `com.h.WEBP` is the very file the write just made.
+        val fs = FakeRomsSource(
+            dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to listOf("Android (ANDROID)"), "Home/Roms/Android (ANDROID)" to listOf(".media"),
+                media to listOf("square"), "$media/square" to listOf("com.h.WEBP")),
+            bytes = mapOf("$media/square/com.h.WEBP" to webp),
+        )
+        val rig = Rig(fs)
+        rig.store.load()
+        assertNotNull(rig.store.write("com.h", ArtSlot.SQUARE, webp))
+        assertNotNull(fs.bytesAt("$media/square/com.h.WEBP"))
+    }
+
+    @Test fun aKindsResetDeletesOnlyTheAppsFilesWhateverIsShown() = runTest {
+        val rig = Rig()
+        rig.store.load()
+        rig.store.write("com.a", ArtSlot.LANDSCAPE, png)                                 // the app's
+        rig.fs.writeBytes(ContentRef("$media/landscape"), "com.a.jpg", jpeg)              // then the user's beside it
+        rig.store.load(fresh = true)
+        assertEquals(1, rig.store.deleteWritten("com.a", ArtSlot.LANDSCAPE))
+        assertEquals(listOf("com.a.jpg"), rig.fs.childNames("$media/landscape"))
+        assertNotNull(rig.store.art("com.a", ArtSlot.LANDSCAPE))
+        // The user's .png is shown before the app's .webp: the app's still goes.
+        val fs = FakeRomsSource(
+            dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to listOf("Android (ANDROID)"), "Home/Roms/Android (ANDROID)" to listOf(".media"),
+                media to listOf("square"), "$media/square" to listOf("com.h.png", "com.h.webp")),
+            bytes = mapOf("$media/square/com.h.png" to png, "$media/square/com.h.webp" to webp),
+        )
+        val logFiles = MemoryPrivateFiles().apply { files[HomeAndroidArt.LOG_FILE] = "Roms/Android (ANDROID)/.media/square/com.h.webp\n" }
+        val other = Rig(fs, logFiles = logFiles)
+        other.store.load()
+        assertEquals(1, other.store.deleteWritten("com.h", ArtSlot.SQUARE))
+        assertEquals(listOf("com.h.png"), fs.childNames("$media/square"))
+        assertEquals(0, other.store.deleteWritten("com.h", ArtSlot.SQUARE))
+    }
+
+    @Test fun homePicturesLeaveOutAPictureWithAnotherNonWebpFileOfItsName() = runTest {
+        val rig = Rig(handPlacedHome())
+        rig.fs.writeBytes(ContentRef("$media/square"), "com.h.jpg", jpeg)   // shown once the .png became WebP
+        rig.store.load()
+        assertTrue(rig.store.homePictures(ArtSlot.SQUARE).isEmpty())
+        assertEquals(listOf("com.h"), rig.store.homePictures(ArtSlot.WHEEL).map { it.appId })
     }
 }

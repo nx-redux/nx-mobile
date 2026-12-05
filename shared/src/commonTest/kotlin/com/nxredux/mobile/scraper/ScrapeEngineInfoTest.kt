@@ -156,6 +156,31 @@ class ScrapeEngineInfoTest {
         assertEquals(1, rig.http.count("romnom=Tetris.gb"))
     }
 
+    @Test fun an_info_answer_unreadable_three_times_is_remembered_as_a_miss() = runTest {
+        val rig = Rig(this)
+        rig.http.on("romnom=Tetris.gb", Scrape.json(ScraperFixtures.GARBAGE))
+        repeat(3) {
+            assertFalse(rig.store.isMiss(tetris.gamePath))
+            assertEquals(ItemStatus.ERROR to ScrapeEngine.INFO_UNREAD, rig.run(tetrisHasArt, details = true).items.single().let { it.status to it.reason })
+        }
+        assertTrue(rig.store.isMiss(tetris.gamePath))
+        rig.http.calls.clear()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, rig.run(tetrisHasArt, details = true).items.single().let { it.status to it.reason })
+        assertTrue(rig.http.calls.isEmpty(), "${rig.http.calls}")
+    }
+
+    @Test fun a_readable_answer_between_unreadable_ones_starts_the_count_again() = runTest {
+        val rig = Rig(this)
+        rig.http.on("romnom=Tetris.gb", Scrape.json(ScraperFixtures.GARBAGE))
+        repeat(2) { rig.run(tetrisHasArt, details = true) }
+        rig.http.set("romnom=Tetris.gb", HttpResult(404, null))
+        rig.run(tetrisHasArt, details = true)   // a miss
+        rig.store.clearMiss(tetris.gamePath)
+        rig.http.set("romnom=Tetris.gb", Scrape.json(ScraperFixtures.GARBAGE))
+        rig.run(tetrisHasArt, details = true)
+        assertFalse(rig.store.isMiss(tetris.gamePath))
+    }
+
     @Test fun screenscraper_stopping_on_an_info_lookup_leaves_the_game_waiting() = runTest {
         val rig = Rig(this)
         rig.http.on("romnom=Tetris.gb", HttpResult(430, null))

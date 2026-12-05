@@ -73,8 +73,11 @@ class HomeAndroidArt(
 
     private data class Key(val pkg: String, val slot: ArtSlot)
 
-    /** What [home] held at the last [load]: [home] null = no home, [privateStore] in use. */
-    private class Loaded(val home: ContentRef?, val files: Map<Key, Entry>, val heroes: Set<String>)
+    /**
+     * What [home] held at the last [load]: [home] null = no home, [privateStore] in use. [crowded]: the pictures with
+     * another non-WebP file of their name, which Optimize images leaves alone ([homePictures]).
+     */
+    private class Loaded(val home: ContentRef?, val files: Map<Key, Entry>, val heroes: Set<String>, val crowded: Set<Key> = emptySet())
 
     @Volatile private var loaded: Loaded? = null
     private val lock = Mutex()
@@ -118,11 +121,13 @@ class HomeAndroidArt(
     private suspend fun list(h: ContentRef): Loaded {
         val files = HashMap<Key, Entry>()
         val heroes = HashSet<String>()
+        val crowded = HashSet<Key>()
         val media = source.findDir(h, MEDIA) ?: return Loaded(h, files, heroes)
         for (slot in AndroidArtStore.STORED) {
             val dir = source.child(media, slot.folder)?.takeIf { it.isDirectory } ?: continue
             val entries = tryOr({ emptyList() }) { source.listChildren(dir.ref) }
             val ranks = HashMap<String, Int>()
+            val notWebp = HashMap<String, Int>()
             for (e in entries) {
                 if (e.isDirectory) continue
                 val base = e.name.substringBeforeLast('.')
@@ -130,17 +135,22 @@ class HomeAndroidArt(
                 val ext = e.name.substringAfterLast('.').lowercase()
                 if (slot == ArtSlot.SCREENSHOT && ext == HERO_EXT) { heroes += base; continue }
                 val rank = EXTS.indexOf(ext).takeIf { it >= 0 } ?: continue
+                if (ext != ArtEncoding.WEBP.ext) {
+                    val n = (notWebp[base] ?: 0) + 1
+                    notWebp[base] = n
+                    if (n > 1) crowded += Key(base, slot)
+                }
                 if (rank < (ranks[base] ?: Int.MAX_VALUE)) { ranks[base] = rank; files[Key(base, slot)] = e }
             }
         }
-        return Loaded(h, files, heroes)
+        return Loaded(h, files, heroes, crowded)
     }
 
     private fun update(change: (MutableMap<Key, Entry>, MutableSet<String>) -> Unit) {
         val l = loaded ?: return
         val files = HashMap(l.files); val heroes = HashSet(l.heroes)
         change(files, heroes)
-        loaded = Loaded(l.home, files, heroes)
+        loaded = Loaded(l.home, files, heroes, l.crowded)
     }
 
     /**
@@ -151,28 +161,32 @@ class HomeAndroidArt(
     private suspend fun migrate(h: ContentRef) {
         val stored = tryOr({ emptyList() }) { privateStore.stored() }
         if (stored.isEmpty()) return
-        for (s in stored) tryQuietly {
-            val slot = s.slot
-            if (slot == null) {
-                val have = source.findDir(h, MEDIA + INFO_FOLDER)?.let { source.child(it, "${s.pkg}.$INFO_EXT") }
-                if (have == null || (have.lastModified ?: Long.MAX_VALUE) < s.modified) {
-                    val text = privateStore.readInfo(s.pkg) ?: return@tryQuietly
-                    if (!writeHomeInfo(h, s.pkg, text)) return@tryQuietly
-                }
-                privateStore.deleteInfo(s.pkg)
-                return@tryQuietly
-            }
-            val have = loaded?.files?.get(Key(s.pkg, slot))
+        for (s in stored) if (s.slot == null) tryQuietly {
+            val have = source.findDir(h, MEDIA + INFO_FOLDER)?.let { source.child(it, "${s.pkg}.$INFO_EXT") }
             if (have == null || (have.lastModified ?: Long.MAX_VALUE) < s.modified) {
-                val bytes = privateStore.read(s.pkg, slot) ?: return@tryQuietly
-                if (bytes.isNotEmpty()) {
-                    val hero = slot == ArtSlot.SCREENSHOT && privateStore.heroShot(s.pkg)
-                    writeHome(h, s.pkg, slot, bytes, hero) ?: return@tryQuietly
-                }
+                val text = privateStore.readInfo(s.pkg) ?: return@tryQuietly
+                if (!writeHomeInfo(h, s.pkg, text)) return@tryQuietly
             }
-            privateStore.delete(s.pkg, slot)
+            privateStore.deleteInfo(s.pkg)
+        }
+        // A file read as more than one app's picture is deleted only once every reading has its home copy: the first
+        // delete would take the others' source with it.
+        val pictures = stored.filter { it.slot != null }.groupBy { it.file ?: "${it.pkg}\u0000${it.slot}" }.values
+        for (readings in pictures) {
+            val moved = readings.all { s -> tryOr({ false }) { moveIn(h, s.pkg, s.slot!!, s.modified) } }
+            if (moved) for (s in readings) tryQuietly { privateStore.delete(s.pkg, s.slot!!) }
         }
         tryQuietly { privateStore.tidy() }
+    }
+
+    /** [privateStore]'s picture of [p] in [slot] has its home copy now: written, or one as new or newer was there. */
+    private suspend fun moveIn(h: ContentRef, p: String, slot: ArtSlot, modified: Long): Boolean {
+        val have = loaded?.files?.get(Key(p, slot))
+        if (have != null && (have.lastModified ?: Long.MAX_VALUE) >= modified) return true
+        val bytes = privateStore.read(p, slot) ?: return false
+        if (bytes.isEmpty()) return true
+        val hero = slot == ArtSlot.SCREENSHOT && privateStore.heroShot(p)
+        return writeHome(h, p, slot, bytes, hero) != null
     }
 
     override fun art(appId: String, slot: ArtSlot): ContentRef? {
@@ -208,7 +222,8 @@ class HomeAndroidArt(
     override suspend fun homePictures(slot: ArtSlot): List<AndroidArtStore.HomePicture> = withContext(work) {
         val l = lock.withLock { current() }
         if (l.home == null) return@withContext emptyList()
-        l.files.filterKeys { it.slot == slot }.map { (k, e) -> AndroidArtStore.HomePicture(k.pkg, pathOf(slot.folder, e.name), e.sizeBytes ?: 0L, e.lastModified) }
+        l.files.filterKeys { it.slot == slot && it !in l.crowded }
+            .map { (k, e) -> AndroidArtStore.HomePicture(k.pkg, pathOf(slot.folder, e.name), e.sizeBytes ?: 0L, e.lastModified) }
     }
 
     /**
@@ -233,7 +248,8 @@ class HomeAndroidArt(
             return null
         }
         val entry = source.child(dir, name) ?: return null
-        val others = (EXTS.map { "$p.$it" } + listOfNotNull(old?.name)).filter { it != name }.toSet()
+        // Never a case variant of [name]: on case-insensitive storage that is the file just written.
+        val others = (EXTS.map { "$p.$it" } + listOfNotNull(old?.name)).filter { !it.equals(name, ignoreCase = true) }.toSet()
         for (n in others) if (source.child(dir, n) != null && source.delete(dir, n)) logEdit(remove = listOf(pathOf(slot.folder, n)))
         var marked = loaded?.heroes?.contains(p) == true
         if (slot == ArtSlot.SCREENSHOT) {
@@ -308,6 +324,31 @@ class HomeAndroidArt(
             loaded = list(h)
             prune(h, folders.keys)
             count + tryOr({ 0 }) { privateStore.deleteAll() }
+        }
+    }
+
+    override suspend fun deleteWritten(appId: String, slot: ArtSlot): Int = withContext(work) {
+        lock.withLock {
+            val h = current().home ?: return@withLock privateStore.deleteWritten(appId, slot)
+            val p = pkg(appId) ?: return@withLock 0
+            if (slot !in AndroidArtStore.STORED) return@withLock 0
+            val dir = source.findDir(h, MEDIA + slot.folder) ?: return@withLock 0
+            var count = 0
+            val gone = ArrayList<String>()
+            for (n in EXTS.map { "$p.$it" }) {
+                val path = pathOf(slot.folder, n)
+                if (!logged(path)) continue
+                if (source.child(dir, n) == null) { gone += path; continue }
+                if (!tryOr({ false }) { source.delete(dir, n) }) continue   // stays logged: a later Reset tries again
+                gone += path
+                count++
+            }
+            if (gone.isEmpty()) return@withLock 0
+            logEdit(remove = gone)
+            if (slot == ArtSlot.SCREENSHOT && count > 0) tryQuietly { source.delete(dir, "$p.$HERO_EXT") }
+            loaded = list(h)
+            prune(h, listOf(slot.folder))
+            count
         }
     }
 

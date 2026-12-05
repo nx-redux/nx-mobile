@@ -273,7 +273,7 @@ internal fun ArtworkDialogs(screen: Screen, state: AppState, onHint: (NxButton) 
 /**
  * Artwork on Settings' wide stage ([artworkSplitView], [SettingsStage]): its words and status lines on the left (the
  * page as it stands, [AppState.artworkStagePage]). On the Artwork page the words have the focus and the right frame
- * previews the highlighted word's page ([AppState.artworkPreview]; empty for Fetch missing details and Resume), undimmed and
+ * previews the highlighted word's page ([AppState.artworkPreview]; empty for Fetch missing details), undimmed and
  * without hints, a tap opening it on that row ([AppState.artworkPreviewTap]). On a page the right frame is that page
  * and its word drops to the open grey with a "›" ([AppState.artworkWord]; Reset artwork's is Settings); a tap on a
  * word opens it in place ([AppState.artworkWordTap]). The dialogs cover the whole stage.

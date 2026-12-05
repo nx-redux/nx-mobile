@@ -59,6 +59,12 @@ interface AndroidArtStore {
     suspend fun appWritten(appId: String, slot: ArtSlot): Boolean = art(appId, slot) != null
 
     /**
+     * Deletes [appId]'s pictures in [slot] the app wrote, whatever their extension, and leaves the user's (Reset of one
+     * kind); how many went.
+     */
+    suspend fun deleteWritten(appId: String, slot: ArtSlot): Int = if (appWritten(appId, slot) && delete(appId, slot)) 1 else 0
+
+    /**
      * Deletes every stored picture the app wrote ([appWritten]) and their hero marks (Tools -> Artwork -> Reset of
      * Android or All); how many pictures went. One the user put there by hand is kept.
      */
@@ -89,8 +95,12 @@ interface AndroidArtStore {
 
 /** An app-private [AndroidArtStore] whose files can be listed, so they can move into the home tree ([HomeAndroidArt]). */
 interface PrivateAndroidArt : AndroidArtStore {
-    /** One stored file: a picture in [slot], or the info file when [slot] is null; [modified] in epoch millis. */
-    data class Stored(val pkg: String, val slot: ArtSlot?, val modified: Long)
+    /**
+     * One stored file: a picture in [slot], or the info file when [slot] is null; [modified] in epoch millis. [file]: its
+     * name, when one name is read as more than one app's picture (each reading is listed; the file is deleted once all
+     * of them moved).
+     */
+    data class Stored(val pkg: String, val slot: ArtSlot?, val modified: Long, val file: String? = null)
 
     suspend fun stored(): List<Stored>
 

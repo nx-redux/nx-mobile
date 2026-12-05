@@ -86,7 +86,10 @@ class ScrapeEngine(
         const val HAS_ART = "Has art"
         /** Done: a game lacking only its game info got it from ScreenScraper's info-only lookup. */
         const val INFO = "Info"
-        /** Error: ScreenScraper's answer to an info-only lookup could not be read (asked again by the next fetch). */
+        /**
+         * Error: ScreenScraper's answer to an info-only lookup could not be read: asked again by the next fetch, until
+         * [GameInfoStore.UNREAD_TRIES] in a row make it a miss.
+         */
         const val INFO_UNREAD = "Couldn't read ScreenScraper's answer"
         /** Done with a SteamGridDB hero as the screenshot (no real one), or Partial without a screenshot. */
         const val NO_SCREENSHOT = "no screenshot"
@@ -384,8 +387,19 @@ class ScrapeEngine(
         when (r) {
             is InfoResult.Found -> { store.writeFacts(ref, r.info, r.ssId, ss.now()); store.clearMiss(ref.gamePath) }
             InfoResult.Missing -> store.markMiss(ref.gamePath)
-            InfoResult.Failed -> Unit
+            InfoResult.Failed -> store.noteUnread(ref.gamePath)
         }
+    }
+
+    /**
+     * Remembers the SteamGridDB kinds of [ref] it [answered] for (a stop or a pause before its answer is not): one it
+     * has none of is not asked for again until Search again or a Reset; one it [had] is no longer remembered as none.
+     */
+    private suspend fun rememberSgdbAnswer(ref: LibraryGameRef, answered: Set<ArtSlot>, had: Set<ArtSlot>) {
+        if (answered.isEmpty()) return
+        val store = info ?: return
+        if (infoTarget.path(ref) == null) return
+        withContext(NonCancellable) { store.updateSgdbNone(ref, add = answered - had, remove = answered intersect had) }
     }
 
     /** The first game id each of [MATCH_SOURCES] answered with in [hits], into [ids] (one already there stays). */
@@ -472,8 +486,12 @@ class ScrapeEngine(
             val media = guard { source.findDir(home, d) } ?: continue
             for (kind in kinds) {
                 val dir = guard { source.child(media, kind.folder) }?.takeIf { it.isDirectory } ?: continue
-                for (e in guard { source.listChildren(dir.ref) }.orEmpty()) {
-                    if (e.isDirectory || e.name.substringAfterLast('.', "").lowercase() !in OPTIMIZE_EXTS) continue
+                val convertible = guard { source.listChildren(dir.ref) }.orEmpty()
+                    .filter { !it.isDirectory && it.name.substringAfterLast('.', "").lowercase() in OPTIMIZE_EXTS }
+                // A name with two such files is left alone: the scanner reads .png, .jpg and .jpeg before .webp, so once
+                // one became WebP the other would be shown in its place.
+                for (same in convertible.groupBy { it.name.substringBeforeLast('.') }.values) {
+                    val e = same.singleOrNull() ?: continue
                     out += OptimizeCandidate((d + kind.folder + e.name).joinToString("/"), kind, e.sizeBytes ?: 0L, e.lastModified)
                 }
             }
@@ -510,10 +528,12 @@ class ScrapeEngine(
     private suspend fun optimizeFileLocked(path: String, kind: ArtSlot): OptimizedImage {
         val skipped = OptimizedImage(Optimized.SKIPPED)
         val undecodable = OptimizedImage(Optimized.SKIPPED, settled = true)
+        // Deleted since it was listed (a Reset or the user's own): nothing to do, and no failure.
+        val gone = OptimizedImage(Optimized.KEPT, settled = false)
         val parts = path.split('/')
         val name = parts.last()
-        val dir = source.findDir(home, parts.dropLast(1)) ?: return skipped
-        val file = source.child(dir, name)?.takeIf { !it.isDirectory } ?: return skipped
+        val dir = source.findDir(home, parts.dropLast(1)) ?: return gone
+        val file = source.child(dir, name)?.takeIf { !it.isDirectory } ?: return gone
         val old = lenient { source.readHead(file.ref, OPTIMIZE_INPUT_MAX) } ?: return skipped
         if (old.isEmpty() || old.size >= OPTIMIZE_INPUT_MAX) return undecodable
         val mine = logged.contains(path)
@@ -573,6 +593,9 @@ class ScrapeEngine(
             OptimizedImage(Optimized.CONVERTED, (old.size - fitted.bytes.size).toLong())
         }
     }
+
+    /** The fitter keeps every pixel of a lossless WebP ([ImageFitter.losslessWebp]). */
+    val losslessWebp: Boolean get() = fitter.losslessWebp
 
     /** The Android games console is rebuilt from its stored pictures ([onAndroidArt]), after [optimizeAndroid]s. */
     suspend fun androidArtChanged() = withContext(NonCancellable) { onAndroidArt() }
@@ -642,7 +665,7 @@ class ScrapeEngine(
         guard { store.load() }
         val deleted = if (slots == null) guard { store.deleteAll() } ?: 0 else {
             val files = slots.mapTo(HashSet()) { it.fileSlot }.intersect(AndroidArtStore.STORED)
-            appIds.sumOf { id -> files.count { slot -> guard { store.appWritten(id, slot) } == true && guard { store.delete(id, slot) } == true } }
+            appIds.sumOf { id -> files.sumOf { slot -> guard { store.deleteWritten(id, slot) } ?: 0 } }
         }
         if (deleted > 0) { diskGeneration++; onAndroidArt() }
         return deleted
@@ -1076,13 +1099,7 @@ class ScrapeEngine(
             }
         } catch (p: JobPause) { paused = p }
         saveIds(ref, ids)
-        // What SteamGridDB answered is remembered (a stop or a pause before its answer is not): a kind it has none of is
-        // not asked for again until Search again or a Reset; one it had is no longer remembered as none.
-        if (!wide && sgAnswered.isNotEmpty()) info?.let { store ->
-            if (infoTarget.path(ref) != null) withContext(NonCancellable) {
-                store.updateSgdbNone(ref, add = sgAnswered - sgHad, remove = sgAnswered intersect sgHad)
-            }
-        }
+        if (!wide) rememberSgdbAnswer(ref, sgAnswered, sgHad)
         if (options.isNotEmpty() || wide) withContext(NonCancellable) { onOptions(ref.gamePath, options, wide && wideDone) }
         // No source's mix: the app builds one from what the game has after the fetch, once nothing paused (a paused
         // game is fetched again, its mix with it) and no source with mixes stopped (it is asked again later). Never over
@@ -1446,12 +1463,7 @@ class ScrapeEngine(
             wideDone = !sgStopped
         } catch (p: JobPause) { paused = p }
         saveIds(ref, ids)
-        // As a ROM game's: what SteamGridDB answered is remembered (a stop or a pause before its answer is not).
-        if (!wide && sgAnswered.isNotEmpty()) info?.let { infos ->
-            if (infoTarget.path(ref) != null) withContext(NonCancellable) {
-                infos.updateSgdbNone(ref, add = sgAnswered - sgHad, remove = sgAnswered intersect sgHad)
-            }
-        }
+        if (!wide) rememberSgdbAnswer(ref, sgAnswered, sgHad)
         if (sgWrote) withContext(NonCancellable) { onAndroidArt() }
         if (options.isNotEmpty() || wide) withContext(NonCancellable) { onOptions(ref.gamePath, options, wide && wideDone && paused == null) }
         paused?.let { throw it }

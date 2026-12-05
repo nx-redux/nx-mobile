@@ -66,6 +66,10 @@ class GameInfoStore(
 ) {
     companion object {
         const val MISS_FILE = "info-misses.txt"
+        /** Games whose answer could not be read, with how many times in a row: a tab, then the game path, per line. */
+        const val UNREAD_FILE = "info-unread.txt"
+        /** Unreadable answers in a row that make a game a miss: a fetch stops asking for it until Fetch all. */
+        const val UNREAD_TRIES = 3
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     }
 
@@ -76,11 +80,11 @@ class GameInfoStore(
     private val cache = HashMap<String, StoredGameInfo?>()
     /**
      * Each cached file's [StoredGameInfo.noneKinds] by key (empty for a file without any, or no file), for a caller that
-     * cannot wait for a read ([knownSgdbNone]); replaced whole on each change, never changed in place.
+     * cannot wait for a read ([knownSgdbNone]); changed under [cacheLock], read from any thread.
      */
-    @Volatile private var noneSeen: Map<String, Set<ArtSlot>> = emptyMap()
+    private val noneSeen = concurrentMap<String, Set<ArtSlot>>()
     /** Each cached file's [StoredGameInfo.hasFacts] by key, as [noneSeen] ([knownFacts]). */
-    @Volatile private var factsSeen: Map<String, Boolean> = emptyMap()
+    private val factsSeen = concurrentMap<String, Boolean>()
 
     /**
      * Bumped by each change of what [knownFacts], [knownMiss] or [knownSgdbNone] answer: a missing count made from them
@@ -92,16 +96,16 @@ class GameInfoStore(
     /** Puts [info] in the cache under [key] (the caller holds [cacheLock]). */
     private fun cachePut(key: String, info: StoredGameInfo?) {
         cache[key] = info
-        noneSeen = noneSeen + (key to info?.noneKinds.orEmpty())
-        factsSeen = factsSeen + (key to (info?.hasFacts == true))
+        noneSeen[key] = info?.noneKinds.orEmpty()
+        factsSeen[key] = info?.hasFacts == true
         changes++
     }
 
     /** Drops [key] from the cache (the caller holds [cacheLock]). */
     private fun cacheDrop(key: String) {
         cache.remove(key)
-        if (key in noneSeen) noneSeen = noneSeen - key
-        if (key in factsSeen) factsSeen = factsSeen - key
+        noneSeen.remove(key)
+        factsSeen.remove(key)
         changes++
     }
 
@@ -203,7 +207,7 @@ class GameInfoStore(
     }
 
     /** Drops every cached read (after a Reset deleted info files, or a Device Sync may have brought some). */
-    suspend fun forgetCached() = cacheLock.withLock { cache.clear(); noneSeen = emptyMap(); factsSeen = emptyMap(); changes++ }
+    suspend fun forgetCached() = cacheLock.withLock { cache.clear(); noneSeen.clear(); factsSeen.clear(); changes++ }
 
     /** The SteamGridDB kinds [ref]'s file remembers none of; none when it has no file or cannot be read. */
     suspend fun sgdbNone(ref: LibraryGameRef): Set<ArtSlot> = read(ref)?.noneKinds.orEmpty()
@@ -237,11 +241,49 @@ class GameInfoStore(
     suspend fun isMiss(path: String): Boolean = withContext(work) { missLock.withLock { loadMisses().contains(path) } }
 
     suspend fun markMiss(path: String) = withContext(work) {
-        missLock.withLock { val m = loadMisses(); if (m.add(path)) { saveMisses(m); seeMisses(m) } }
+        missLock.withLock { forgetUnread(path); val m = loadMisses(); if (m.add(path)) { saveMisses(m); seeMisses(m) } }
     }
 
     suspend fun clearMiss(path: String) = withContext(work) {
-        missLock.withLock { val m = loadMisses(); if (m.remove(path)) { saveMisses(m); seeMisses(m) } }
+        missLock.withLock { forgetUnread(path); val m = loadMisses(); if (m.remove(path)) { saveMisses(m); seeMisses(m) } }
+    }
+
+    /**
+     * ScreenScraper's answer for [path] could not be read: the [UNREAD_TRIES]th time in a row it is remembered as a miss,
+     * so Fetch missing details stops spending a request on it every run (Fetch all asks again).
+     */
+    suspend fun noteUnread(path: String) = withContext(work) {
+        val reached = missLock.withLock {
+            val u = loadUnread()
+            val n = (u[path] ?: 0) + 1
+            if (n < UNREAD_TRIES) { u[path] = n; saveUnread(u) }
+            n >= UNREAD_TRIES
+        }
+        if (reached) markMiss(path)
+    }
+
+    private var unread: LinkedHashMap<String, Int>? = null
+    private var unreadFileLost = false
+
+    /** The caller holds [missLock]. */
+    private suspend fun loadUnread(): LinkedHashMap<String, Int> = unread ?: run {
+        val text = tryOr({ unreadFileLost = true; null }) { privateFiles.read(UNREAD_FILE) }
+        val m = LinkedHashMap<String, Int>()
+        for (line in text.orEmpty().lineSequence()) {
+            val n = line.substringBefore('\t').toIntOrNull() ?: continue
+            m[line.substringAfter('\t')] = n
+        }
+        m.also { unread = it }
+    }
+
+    /** The caller holds [missLock]. */
+    private suspend fun forgetUnread(path: String) {
+        val u = loadUnread()
+        if (u.remove(path) != null) saveUnread(u)
+    }
+
+    private suspend fun saveUnread(u: Map<String, Int>) {
+        if (!unreadFileLost) tryQuietly { privateFiles.write(UNREAD_FILE, u.entries.joinToString("") { "${it.value}\t${it.key}\n" }) }
     }
 
     private suspend fun loadMisses(): LinkedHashSet<String> = misses ?: run {

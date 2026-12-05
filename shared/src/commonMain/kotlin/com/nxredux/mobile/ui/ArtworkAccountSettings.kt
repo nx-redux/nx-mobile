@@ -138,8 +138,14 @@ internal class ArtworkAccountSettings(
         add(ArtworkSettingRow(ArtworkSettingKind.RESET, "Reset artwork"))
     }
 
-    /** The Settings page as it would open now (no modal), for the wide stage's preview ([ArtworkScreenController.preview]). */
-    fun settingsPage(): Screen.ArtworkSettings = Screen.ArtworkSettings(settingRows())
+    /**
+     * The Settings page as it would open now (no modal), for the wide stage's preview ([ArtworkScreenController.preview]).
+     * What Optimize images would convert is counted the first time it is previewed: the count lists every art folder.
+     */
+    fun settingsPage(): Screen.ArtworkSettings {
+        if (optimizePlan == null && !planLoading) loadOptimizePlan()
+        return Screen.ArtworkSettings(settingRows())
+    }
 
     fun openSettings(on: ArtworkSettingKind? = null) {
         val rows = settingRows()
@@ -391,14 +397,22 @@ internal class ArtworkAccountSettings(
      */
     fun loadOptimizePlan() {
         if (!controller.available || optimizeProgress != null) return
+        planLoading = true
         scope.launch {
-            val plan = tryOrAny({ null }) { controller.optimizePlan() } ?: return@launch
+            val plan = try {
+                tryOrAny({ null }) { controller.optimizePlan() }
+            } finally {
+                planLoading = false
+            } ?: return@launch
             if (optimizeProgress != null) return@launch
             optimizePlan = plan
             refreshSettings()
             pageChanged()
         }
     }
+
+    /** [loadOptimizePlan] is counting. */
+    private var planLoading = false
 
     private fun stopOptimize() {
         if (optimizeStop) return
