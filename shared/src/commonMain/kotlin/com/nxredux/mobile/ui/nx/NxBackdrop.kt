@@ -353,7 +353,7 @@ internal fun cutOutRow(band: RowGeometry, boxDp: Float, bodyW: Float, captionH: 
 
 /**
  * A cut-out's drawn width in a [slotW] x [slotH] slot, dp: a picture of [aspect] (width over height) fitted whole,
- * the 2D case ([PLACEHOLDER_ASPECT]) included. Null (not loaded yet): the slot's width.
+ * a 2D box's case of its own shape included. Null (not loaded yet): the slot's width.
  */
 internal fun cutOutDrawnW(slotW: Float, slotH: Float, aspect: Float?): Float =
     if (aspect == null || aspect <= 0f) slotW else min(slotW, slotH * aspect)
@@ -383,12 +383,14 @@ internal fun cutOutKindAspect(art: CarouselArt): Float = when (art) {
 }
 
 /**
- * The shape [game]'s cut-out is taken to have before its picture loads: a cased 2D box or the placeholder is always
- * the case; a picture fitted whole takes its last measured shape ([known], by its ref), else its kind's usual one.
+ * The shape [game]'s cut-out is taken to have before its picture loads: the placeholder is always the case; a 2D box
+ * (in a case of its own shape) or a picture fitted whole takes its last measured shape ([known], by its ref), else its
+ * kind's usual one.
  */
 internal fun cutOutExpectedAspect(game: BackdropGame, known: (String) -> Float?): Float =
     when (val shown = backdropBoxShown(game)) {
-        is BoxShown.Cover, BoxShown.Placeholder -> PLACEHOLDER_ASPECT
+        is BoxShown.Cover -> known(shown.url) ?: PLACEHOLDER_ASPECT
+        BoxShown.Placeholder -> PLACEHOLDER_ASPECT
         is BoxShown.Art3d -> known(shown.url) ?: if (shown.url == game.portraitUrl) PORTRAIT_ART_ASPECT else BOX3D_TYPICAL_ASPECT
         is BoxShown.Wheel -> known(shown.url) ?: WHEEL_TYPICAL_ASPECT
         is BoxShown.Mix -> known(shown.url) ?: MIX_TYPICAL_ASPECT
@@ -805,7 +807,7 @@ private fun LeftCutOutCaption(
 /**
  * A game's box in its slot, by the Art type's chain ([backdropBoxShown]). The 3D box
  * art (or portrait art) cut-out, Fit, frameless, over its drop shadow (a black copy at [SHADOW_ALPHA], [SHADOW_DROP] down, blurred
- * [SHADOW_BLUR], unbounded so nothing clips it); the 2D front Crop-filled into the case ([BoxCover]); the wheel or Mix
+ * [SHADOW_BLUR], unbounded so nothing clips it); the 2D front whole in a case of its own shape ([BoxCover]); the wheel or Mix
  * picture fitted whole, never cased; else the placeholder box ([BoxPlaceholder]).
  * Art that fails to load drops to the next link, so the row has no hole. While loading the slot stays blank.
  */
@@ -814,7 +816,7 @@ internal fun BoxArt(game: BackdropGame, onAspect: ((Float) -> Unit)? = null) {
     val colors = LocalNxColors.current
     var failed by remember(game) { mutableStateOf(emptySet<String>()) }
     val shown = backdropBoxShown(game, failed)
-    if (onAspect != null && (shown is BoxShown.Cover || shown == BoxShown.Placeholder)) {
+    if (onAspect != null && shown == BoxShown.Placeholder) {
         LaunchedEffect(shown) { onAspect(PLACEHOLDER_ASPECT) }
     }
     when (shown) {
@@ -840,8 +842,7 @@ internal fun BoxArt(game: BackdropGame, onAspect: ((Float) -> Unit)? = null) {
             Image(painter = painter, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().then(sizer))
         }
         is BoxShown.Cover -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val (w, h) = placeholderBoxSize(maxWidth.value, maxHeight.value)
-            BoxCover(shown.url, w, h, game.title) { failed = failed + shown.url }
+            BoxCover(shown.url, maxWidth.value, maxHeight.value, game.title, onAspect) { failed = failed + shown.url }
         }
         is BoxShown.Fitted -> InView {
             AsyncImage(
@@ -862,16 +863,32 @@ private fun AsyncImagePainter.State.loadedAspect(): Float? =
         ?.takeIf { it.isSpecified && it.width > 0f && it.height > 0f }?.let { it.width / it.height }
 
 /**
- * A flat cover (a 2D box, a SteamGridDB grid among them) as a game case: [BoxCase] [w] x [h] dp with the cover Crop-filled
- * in under the spine strip and the border (a wide cover loses its sides). [onError]: the cover did not load.
+ * A flat cover's case in a [slotW] x [slotH] slot, (w, h) dp: the cover's own [aspect] fitted whole, so none of it is
+ * cut; a [PLACEHOLDER_ASPECT] case until its shape is known.
+ */
+internal fun coverCaseSize(slotW: Float, slotH: Float, aspect: Float?): Pair<Float, Float> {
+    val a = aspect?.takeIf { it > 0f } ?: return placeholderBoxSize(slotW, slotH)
+    val w = min(slotW, slotH * a)
+    return w to w / a
+}
+
+/**
+ * A flat cover (a 2D box, a SteamGridDB grid among them) as a game case ([coverCaseSize] in a [slotW] x [slotH] slot),
+ * the whole cover under the border, no spine strip over it. [onAspect]: its shape once loaded (kept in [CutOutAspects],
+ * so the next time it is placed by it at once). [onError]: the cover did not load.
  */
 @Composable
-internal fun BoxCover(url: String, w: Float, h: Float, title: String?, onError: () -> Unit) {
-    BoxCase(w, h) {
+internal fun BoxCover(url: String, slotW: Float, slotH: Float, title: String?, onAspect: ((Float) -> Unit)? = null, onError: () -> Unit) {
+    var aspect by remember(url) { mutableStateOf(CutOutAspects.cache[url]) }
+    val (w, h) = coverCaseSize(slotW, slotH, aspect)
+    BoxCase(w, h, spine = false) {
         InView {
             AsyncImage(
-                model = url, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-                onState = { if (it is AsyncImagePainter.State.Error) onError() },
+                model = url, contentDescription = title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+                onState = {
+                    if (it is AsyncImagePainter.State.Error) onError()
+                    it.loadedAspect()?.let { a -> CutOutAspects.record(url, a); aspect = a; onAspect?.invoke(a) }
+                },
             )
         }
     }
@@ -933,7 +950,7 @@ private val PLACEHOLDER_CORNER = 3.dp
  * over everything, so a cover drawn in sits under both. The caller centres it.
  */
 @Composable
-internal fun BoxCase(w: Float, h: Float, content: @Composable () -> Unit) {
+internal fun BoxCase(w: Float, h: Float, spine: Boolean = true, content: @Composable () -> Unit) {
     val colors = LocalNxColors.current
     val shape = RoundedCornerShape(PLACEHOLDER_CORNER)
     Box(Modifier.size(w.dp, h.dp)) {
@@ -942,7 +959,7 @@ internal fun BoxCase(w: Float, h: Float, content: @Composable () -> Unit) {
         )
         Box(Modifier.fillMaxSize().clip(shape).background(colors.background.copy(alpha = 0.85f))) {   // role: the placeholder case's ground, the picture faint through it
             content()
-            Box(Modifier.fillMaxHeight().width((w * SPINE_SHARE).dp).background(colors.inkEdge))
+            if (spine) Box(Modifier.fillMaxHeight().width((w * SPINE_SHARE).dp).background(colors.inkEdge))
             Box(Modifier.fillMaxSize().border(1.dp, colors.inkFaint, shape))
         }
     }

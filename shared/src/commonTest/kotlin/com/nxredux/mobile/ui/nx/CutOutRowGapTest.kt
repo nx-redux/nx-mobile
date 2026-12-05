@@ -79,7 +79,7 @@ class CutOutRowGapTest {
         }
     }
 
-    // Before a picture loads: a cased 2D box (or the placeholder) is the case; a picture fitted whole takes its last
+    // Before a picture loads: the placeholder is the case, a 2D box the case until its shape is known; a picture fitted whole takes its last
     // measured shape, else its kind's usual one (3D box 0.8, portrait 2:3, wheel 2.5, Mix 4:3).
     @Test fun an_unloaded_cut_out_takes_its_known_or_usual_shape() {
         val g = RowGeometry(itemW = 192f, itemH = 195f, scale = 0.62f, gap = 14f, top = 0f)
@@ -87,7 +87,7 @@ class CutOutRowGapTest {
         fun w(game: BackdropGame, known: Map<String, Float> = emptyMap()) = cutOutWidths(g, listOf(game), emptyMap()) { known[it] }[0]
         val box3d = BackdropGame("b3?v=1", null, "G", box2dUrl = "b2?v=1", wheelUrl = "w?v=1", mixUrl = "m?v=1", portraitUrl = "p?v=1")
         assertEquals(case, w(box3d.copy(art = CarouselArt.BOX2D)), 1e-4f)
-        assertEquals(case, w(box3d.copy(art = CarouselArt.BOX2D), mapOf("b2?v=1" to 2f)), 1e-4f)   // the case, whatever the cover
+        assertEquals(min(g.itemW, g.itemH * 1.006f), w(box3d.copy(art = CarouselArt.BOX2D), mapOf("b2?v=1" to 1.006f)), 1e-4f)   // the cover's own shape
         assertEquals(case, w(BackdropGame(null, null, "G")), 1e-4f)   // the placeholder
         assertEquals(g.itemH * BOX3D_TYPICAL_ASPECT, w(box3d), 1e-4f)
         assertEquals(g.itemH * PORTRAIT_ART_ASPECT, w(BackdropGame(null, null, "G", portraitUrl = "p?v=1")), 1e-4f)
@@ -164,5 +164,16 @@ class CutOutRowGapTest {
         val g = RowGeometry(itemW = 150f, itemH = 160f, scale = 0.62f, gap = 14f, top = 0f)
         assertEquals(0.13f, rowItem(RowStyle.BACKDROP, 3.5f, g).alpha, 1e-4f)
         assertTrue(!rowItem(RowStyle.BACKDROP, 4f, g).visible)
+    }
+    // A 2D cover keeps its whole picture: its case takes the cover's own shape (a GBA cover is about square, 480 x 477),
+    // fitted inside the slot, never the portrait case it would be cropped into; a wide or a tall slot alike.
+    @Test fun a_2d_cover_is_never_cropped() {
+        for ((slotW, slotH) in listOf(192f to 195f, 120f to 300f, 300f to 120f)) for (a in listOf(480f / 477f, 0.72f, 0.6f, 1.6f)) {
+            val (w, h) = coverCaseSize(slotW, slotH, a)
+            assertEquals(a, w / h, 1e-3f, "$a in $slotW x $slotH")
+            assertTrue(w <= slotW + 1e-3f && h <= slotH + 1e-3f, "$a in $slotW x $slotH")
+            assertTrue(w >= slotW - 1e-3f || h >= slotH - 1e-3f, "$a fills $slotW x $slotH one way")
+        }
+        assertEquals(placeholderBoxSize(192f, 195f), coverCaseSize(192f, 195f, null))
     }
 }

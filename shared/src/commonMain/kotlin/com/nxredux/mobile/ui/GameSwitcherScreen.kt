@@ -69,7 +69,6 @@ import com.nxredux.mobile.ui.nx.NxHintBar
 import com.nxredux.mobile.ui.nx.NX_SWITCHER_BAR_ALPHA
 import com.nxredux.mobile.ui.nx.NX_EASED_FADE_REACH
 import com.nxredux.mobile.ui.nx.nxTopBandFade
-import com.nxredux.mobile.ui.nx.placeholderBoxSize
 
 /** How far a horizontal swipe travels before it moves to the next or previous game. */
 private val SWIPE_THRESHOLD = 24.dp
@@ -243,8 +242,7 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
                 }
                 box is BoxShown.Art3d -> FitPicture(box.url, Modifier.fillMaxSize()) { failed = failed + it }
                 box is BoxShown.Cover -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    val (w, h) = placeholderBoxSize(maxWidth.value, maxHeight.value * 0.8f)
-                    BoxCover(box.url, w, h, null) { failed = failed + box.url }
+                    BoxCover(box.url, maxWidth.value, maxHeight.value * 0.8f, null) { failed = failed + box.url }
                 }
                 box is BoxShown.Wheel -> FitPicture(box.url, Modifier.fillMaxSize(0.6f).align(Alignment.Center)) { failed = failed + it }
                 androidShot != null -> FitPicture(androidShot, Modifier.fillMaxSize()) { failed = failed + it }
