@@ -13,7 +13,7 @@ No frontend wiring, no RetroArch cores to hunt down, and no separate emulator ap
 
 <table>
   <tr>
-    <td width="33%" valign="top"><b>①&nbsp; Download one app</b><br>All 40 systems, from NES to PS2, Saturn, GameCube, Wii, Wii U and 3DS, are inside one APK.</td>
+    <td width="33%" valign="top"><b>①&nbsp; Download one app</b><br>All 41 systems, from NES to PS2, Saturn, GameCube, Wii, Wii U and 3DS, are inside one APK.</td>
     <td width="33%" valign="top"><b>②&nbsp; Point to your ROMs folder</b><br>Pick your existing folder. It's scanned in place, without moving or renaming files.</td>
     <td width="33%" valign="top"><b>③&nbsp; Start playing</b><br>Per-console pad skins, controllers, local multiplayer, shaders and auto-save already work.</td>
   </tr>
