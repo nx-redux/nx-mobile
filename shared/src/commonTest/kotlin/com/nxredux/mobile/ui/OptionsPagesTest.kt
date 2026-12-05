@@ -39,15 +39,14 @@ class OptionsPagesTest {
         val dimmed = artworkSettingTouchRow(ArtworkSettingRow(ArtworkSettingKind.REPLACE, "Replace existing art", "Off", enabled = false))
         assertTrue(dimmed.choices.isEmpty()); assertEquals("Off", dimmed.value)
         assertTrue(artworkSettingTouchRow(ArtworkSettingRow(ArtworkSettingKind.RESET, "Reset artwork")).opens)
-        // Today's requests and the allowance are the rows' status line, not a value; the key rows show Set / Not set.
+        // Today's requests are the row's status line, not a value; the key rows show Set / Not set.
         val logout = artworkSettingTouchRow(ArtworkSettingRow(ArtworkSettingKind.SS_LOGOUT, "ScreenScraper logout", "5 / 100 today"))
         assertEquals("5 / 100 today", logout.info); assertEquals(null, logout.value)
         assertEquals("Set", artworkSettingTouchRow(ArtworkSettingRow(ArtworkSettingKind.SGDB_KEY, "SteamGridDB API key", "Set")).value)
         assertTrue(artworkSettingTouchRow(ArtworkSettingRow(ArtworkSettingKind.SECTION, "Accounts")).section)
-        // Hints: a switch Toggle, the allowance Back only, the rest Select; X Info when asked.
+        // Hints: a switch Toggle, the rest Select; X Info when asked.
         val back = Hint(NxButton.B, "Back")
         assertEquals(listOf(back, Hint(NxButton.A, "Toggle"), Hint(NxButton.X, "Info")), artworkSettingsHints(ArtworkSettingRow(ArtworkSettingKind.REPLACE, "Replace existing art", "Off"), replace, info = true))
-        assertEquals(listOf(back), artworkSettingsHints(ArtworkSettingRow(ArtworkSettingKind.TGDB_LEFT, "TheGamesDB", "9 left this month"), null, info = false))
         assertEquals(listOf(back, Hint(NxButton.A, "Select")), artworkSettingsHints(ArtworkSettingRow(ArtworkSettingKind.SS_LOGIN, "ScreenScraper login"), null, info = false))
     }
 

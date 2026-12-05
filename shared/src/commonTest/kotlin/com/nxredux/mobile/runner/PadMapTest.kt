@@ -35,7 +35,7 @@ class PadMapTest {
 
     @Test fun every_other_tag_routes_each_button_to_itself() {
         val tags = listOf("SMS", "GG", "SG1000", "NGP", "NGPC", "PCE", "PS", "P8", "A7800", "A2600", "A5200", "COLECO", "LYNX",
-            "PKM", "GB", "GBC", "GBA", "MGBA", "SGB", "VB", "FC", "FDS", "SFC", "SUPA", "FBN", "PRBOOM", "PSP", "WSC", "UNKNOWN", "")
+            "PKM", "GB", "GBC", "GBA", "MGBA", "SGB", "VB", "FC", "FDS", "SFC", "SUPA", "FBN", "PRBOOM", "PSP", "WSC", "X68000", "UNKNOWN", "")
         for (tag in tags) for (b in NxButton.entries) assertEquals(b, PadMap.forTag(tag).sends(b), "$tag $b")
     }
 
@@ -82,6 +82,8 @@ class PadMapTest {
         assertNull(l("SGB", L2))
         assertEquals("Batt", l("VB", X)); assertEquals("R↑", l("VB", L2)); assertEquals("R←", l("VB", R2))
         for (t in listOf("FC", "FDS")) { assertEquals("Side", l(t, L1)); assertEquals("Insert", l(t, R1)); assertEquals("Coin", l(t, R2)) }
+        assertEquals(listOf(null, null, null, "Z", "ESC", "XF1", "OPT.1", "OPT.2", "PX68K", "KEYS"),
+            listOf(A, B, X, Y, SELECT, START, L1, R1, L2, R2).map { l("X68000", it) })
     }
 
     @Test fun identity_consoles_have_no_labels_and_hide_nothing() {

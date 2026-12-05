@@ -8,9 +8,12 @@ import com.nxredux.mobile.library.GameEntry
  */
 data class DetailsArt(val screenshot: String?, val box3d: String?, val box2d: String?, val wheel: String?)
 
-/** [DetailsArt] of [game]'s stored screenshot, boxes and wheel. The mix is never the banner's. */
+/**
+ * [DetailsArt] of [game]'s stored screenshot (or the wide art in its place: [shotArt]), boxes and wheel. The mix is
+ * never the banner's.
+ */
 internal fun detailsArt(game: GameEntry): DetailsArt =
-    DetailsArt(game.screenshotRef?.value, game.boxartRef?.value, game.box2dRef?.value, game.wheelRef?.value)
+    DetailsArt(game.shotArt.url, game.boxartRef?.value, game.box2dRef?.value, game.wheelRef?.value)
 
 /** What sits on the banner's lower-left corner. */
 sealed interface BannerOverlay {

@@ -223,13 +223,13 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
         } else {
             // Tapping the preview resumes; the hint bar drawn on top swallows its own taps (see below).
             Box(Modifier.fillMaxSize().pointerInput(entry) { detectTapGestures { onButton(NxButton.A) } })
-            // The resume preview, else the scraped screenshot ([switcherCardPicture]); else the box chain by Backdrop art
-            // then 3D → 2D → wheel ([boxShown]): the 3D box or a wheel Fit, a 2D front in the case; else an Android game's
-            // screenshot Fit; else "No Preview".
+            // The resume preview, else the scraped screenshot or the wide art in its place ([switcherCardPicture],
+            // [shotArt]); else the box chain by Backdrop art then 3D → 2D → portrait → wheel ([boxShown]): the 3D box,
+            // portrait art or a wheel Fit, a 2D front in the case; else an Android game's screenshot Fit; else "No Preview".
             var failed by remember(entry) { mutableStateOf(emptySet<String>()) }
             val g = entry.game
-            val preview = switcherCardPicture(entry.resume.previewPath, g.screenshotRef?.value, failed)
-            val box = boxShown(backdropArt, g.boxartRef?.value, g.box2dRef?.value, g.wheelRef?.value, failed)
+            val preview = switcherCardPicture(entry.resume.previewPath, g.shotArt.url, failed)
+            val box = boxShown(backdropArt, g.boxartRef?.value, g.box2dRef?.value, g.wheelRef?.value, failed, g.portraitRef?.value)
             val androidShot = g.androidShot?.takeIf { it !in failed }
             when {
                 preview != null -> KeepUntilLoaded(preview) { shown, done ->

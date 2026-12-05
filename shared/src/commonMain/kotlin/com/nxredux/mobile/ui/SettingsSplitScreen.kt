@@ -1,6 +1,8 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
@@ -86,44 +88,49 @@ internal fun SettingsSplitScreen(state: AppState, s: Screen, selection: State<Li
  * d-pad move on the root recomposes the words and the preview, not the stage. A tap on a word calls [onWordTap]. The
  * root's hints ([onHint] answers a tap on one) and a page's both sit at the foot of the right side; the word block
  * keeps that row clear under it and sits on it, or rests at the foot with hints hidden ([settingsContentBottom]).
- * [over] is drawn over the whole stage (a dialog's scrim takes every tap).
+ * [over] is drawn over the whole stage (a dialog's scrim takes every tap). [rootHints]: the root's hints; [top]: drawn
+ * across the whole stage above both sides (Artwork's key card), which take the height left under it.
  */
 @Composable
 internal fun SettingsStage(
     title: String, words: List<String>, lines: List<String>, current: () -> Int, root: Boolean,
     onWordTap: (Int) -> Unit, blockPage: Boolean, onHint: (NxButton) -> Unit,
     preview: @Composable () -> Unit, page: @Composable () -> Unit, over: @Composable () -> Unit = {},
+    rootHints: List<Hint> = SETTINGS_ROOT_HINTS, top: (@Composable () -> Unit)? = null,
 ) {
     val gutter = settingsPlateEnd()   // the right side's plate edge: the frame's and the picture's right edge
     val hintEnd = nxPageInset().end   // hints end on the page inset, matching the main menu and the controls' right edge
     WithSettingsWordBlockWidth(title, words) { blockWidth ->
         val sectionRight = settingsSectionStart() + blockWidth
         Box(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalNxHintBarKeepHeight provides true) {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val left = if (blockPage) settingsFrameLeft(maxWidth, sectionRight, gutter) else maxWidth * SETTINGS_SPLIT_LEFT
-                    // A phone on its side: a Layouts group's picture takes the whole room right of the sections.
-                    val pictureWidth = settingsLayoutPictureWidth(settingsSizeClass(), maxWidth, sectionRight, gutter)
-                    val wideBlock = remember(pictureWidth) { SettingsBlockMode(crumb = null, pictureWidth = pictureWidth) }
-                    // The word block keeps its gutter on the right even when the frame comes within 24 dp of it.
-                    Box(Modifier.width(if (blockPage) maxOf(left, sectionRight + gutter) else left).fillMaxHeight()) {
-                        // On a page it has the focus: the current word drops to the open grey, with its "›" ([openedLabel]).
-                        // An empty bar of its own keeps the hints' row clear under the words, so they sit on it.
-                        WithCurrent(current) { SettingsRootScreen(title, words, lines, it, onWordTap, rowsFocused = !root, hintBar = true, hints = emptyList()) }
-                    }
-                    Box(Modifier.padding(start = left).fillMaxSize()) {
-                        // A page's own hint bar on the right: from its rows' text edge (the left column already keeps the
-                        // room between the panes, so no section-words inset on this side), the gutter on the screen's side.
-                        CompositionLocalProvider(
-                            LocalSettingsBlock provides wideBlock.takeIf { blockPage },
-                            LocalNxHintBarStart provides NxOptionsInnerPad, LocalNxHintBarEnd provides hintEnd,
-                        ) {
-                            if (root) preview() else page()
+            Column(Modifier.fillMaxSize()) {
+                top?.let { Box(Modifier.fillMaxWidth().padding(start = settingsSectionStart(), top = SETTINGS_MARK_TOP, end = gutter)) { it() } }
+                CompositionLocalProvider(LocalNxHintBarKeepHeight provides true) {
+                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                        val left = if (blockPage) settingsFrameLeft(maxWidth, sectionRight, gutter) else maxWidth * SETTINGS_SPLIT_LEFT
+                        // A phone on its side: a Layouts group's picture takes the whole room right of the sections.
+                        val pictureWidth = settingsLayoutPictureWidth(settingsSizeClass(), maxWidth, sectionRight, gutter)
+                        val wideBlock = remember(pictureWidth) { SettingsBlockMode(crumb = null, pictureWidth = pictureWidth) }
+                        // The word block keeps its gutter on the right even when the frame comes within 24 dp of it.
+                        Box(Modifier.width(if (blockPage) maxOf(left, sectionRight + gutter) else left).fillMaxHeight()) {
+                            // On a page it has the focus: the current word drops to the open grey, with its "›" ([openedLabel]).
+                            // An empty bar of its own keeps the hints' row clear under the words, so they sit on it.
+                            WithCurrent(current) { SettingsRootScreen(title, words, lines, it, onWordTap, rowsFocused = !root, hintBar = true, hints = emptyList()) }
                         }
-                    }
-                    if (root) {
                         Box(Modifier.padding(start = left).fillMaxSize()) {
-                            HintsBesideWords(SETTINGS_ROOT_HINTS, onHint, Modifier.align(Alignment.BottomStart))
+                            // A page's own hint bar on the right: from its rows' text edge (the left column already keeps the
+                            // room between the panes, so no section-words inset on this side), the gutter on the screen's side.
+                            CompositionLocalProvider(
+                                LocalSettingsBlock provides wideBlock.takeIf { blockPage },
+                                LocalNxHintBarStart provides NxOptionsInnerPad, LocalNxHintBarEnd provides hintEnd,
+                            ) {
+                                if (root) preview() else page()
+                            }
+                        }
+                        if (root) {
+                            Box(Modifier.padding(start = left).fillMaxSize()) {
+                                HintsBesideWords(rootHints, onHint, Modifier.align(Alignment.BottomStart))
+                            }
                         }
                     }
                 }

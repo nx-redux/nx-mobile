@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
 import kotlin.test.Test
@@ -58,6 +59,18 @@ class BackdropFitTest {
         assertEquals(1f, scaleOf(wide, area), 1e-4f)
         // A screen exactly 4:3 with 4:3 art: full height covers it.
         assertEquals(1080f / 240f, scaleOf(Size(320f, 240f), Size(1440f, 1080f)), 1e-4f)
+    }
+
+    // Wide art on a tall screen fills its height at the one bias (its left cropped), never pushed; a wide screen keeps its fit.
+    @Test fun tallWideArtFillsTheHeightAtTheBias() {
+        val hero = backdropFit(1920f, 620f, 1080f, 2400f, fade = true, centred = false, tallWide = true)
+        assertEquals(ContentScale.FillHeight, hero.scale)
+        assertEquals(BiasAlignment(com.nxredux.mobile.ui.TALL_WIDE_ART_BIAS, 0f), hero.alignment)
+        assertEquals(0f, hero.shift)
+        val wide = backdropFit(1920f, 620f, 2400f, 1080f, fade = true, centred = false, tallWide = true)
+        assertEquals(0f, wide.shift)
+        assertEquals(Alignment.CenterEnd, wide.alignment)
+        assertEquals(0.20f, fit(Size(1920f, 1080f), Size(1080f, 1500f)).shift)                        // a screenshot: pushed, as before
     }
 
     @Test fun portraitConsoleAndMarkFitsAreUnchanged() {

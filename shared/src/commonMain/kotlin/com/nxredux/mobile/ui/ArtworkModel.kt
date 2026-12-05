@@ -1,10 +1,13 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.FetchResult
 import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.KeyResult
 import com.nxredux.mobile.scraper.JobPhase
 import com.nxredux.mobile.scraper.ResetResult
+import com.nxredux.mobile.scraper.OptimizePlan
+import com.nxredux.mobile.scraper.OptimizeResult
 import com.nxredux.mobile.scraper.ScrapeEngine
 import com.nxredux.mobile.scraper.ScrapeItem
 import com.nxredux.mobile.scraper.inFlightOrWaiting
@@ -14,26 +17,46 @@ import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.scraper.SsQuota
 
 /** The Artwork page's rows. */
-enum class ArtworkAction { RESUME, FETCH_MISSING, FETCH_BY_CONSOLE, PROGRESS, SETTINGS }
+enum class ArtworkAction { FETCH_MISSING, FETCH_BY_CONSOLE, PROGRESS, SETTINGS }
+
+/** Where a free SteamGridDB API key is made. */
+const val SGDB_KEY_URL = "https://www.steamgriddb.com/profile/preferences/api"
+
+/** Where a free ScreenScraper account is made. */
+const val SS_SIGNUP_URL = "https://www.screenscraper.fr/membreinscription.php"
+
+/** The Artwork page's key card (while SteamGridDB is offered, no key is set and the card was not dismissed): its title and description. */
+internal const val SGDB_TIP_TITLE = "Better art for Grid and Carousel"
+internal const val SGDB_TIP_DESCRIPTION = "Add a free SteamGridDB key to fetch it. Get one at steamgriddb.com."
+/** The words in the card's text that link to [SGDB_KEY_URL]. */
+internal const val SGDB_TIP_LINK = "steamgriddb.com"
+
+/** The key card's buttons, left to right: A presses the lit one. */
+internal val SGDB_TIP_BUTTONS = listOf("Add key", "Not now")
 
 data class ArtworkRow(val action: ArtworkAction, val label: String)
 
 /** A main-menu console group on Fetch by console / Reset artwork: its name, its tags and how many of its games lack art. */
 data class ArtworkConsole(val name: String, val tags: Set<String>, val missing: Int = 0)
 
-/** Whose API key the Settings key prompt edits. */
-enum class ArtKeyFor(val label: String) { SGDB("SteamGridDB"), TGDB("TheGamesDB") }
-
 /**
- * Artwork → Settings' rows: Replace existing art, the optional art (2D box, wheel, mix), the art sources' accounts, Reset
- * artwork; [SECTION] a group's label and [GAP] the space before one, never selected.
+ * Artwork → Settings' rows: Replace existing art, the optional art (2D box, wheel, mix, SteamGridDB's square, landscape,
+ * portrait and hero art), the art sources' accounts, Reset artwork; [SECTION] a group's label and [GAP] the space before one,
+ * never selected.
  */
 enum class ArtworkSettingKind {
-    SECTION, GAP, REPLACE, BOX2D, WHEEL, MIX, FETCH_INFO, SS_LOGIN, SS_LOGOUT, SGDB_KEY, SGDB_REMOVE, TGDB_KEY, TGDB_REMOVE, TGDB_LEFT, CLEAR_CACHE, RESET;
+    SECTION, GAP, REPLACE, BOX2D, WHEEL, MIX, SQUARE, LANDSCAPE, PORTRAIT, HERO, FETCH_INFO,
+    SS_LOGIN, SS_LOGOUT, SS_SIGNUP, SGDB_KEY, SGDB_GET, SGDB_REMOVE, CLEAR_CACHE, OPTIMIZE, RESET;
 
     /** The On/Off rows that step on A / LEFT / RIGHT (when enabled). */
-    val toggle: Boolean get() = this == REPLACE || this == BOX2D || this == WHEEL || this == MIX || this == FETCH_INFO
+    val toggle: Boolean get() = this in TOGGLES
 }
+
+private val TOGGLES = setOf(
+    ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX,
+    ArtworkSettingKind.SQUARE, ArtworkSettingKind.LANDSCAPE, ArtworkSettingKind.PORTRAIT, ArtworkSettingKind.HERO,
+    ArtworkSettingKind.FETCH_INFO,
+)
 
 /** [bytes] as "512 B", "2.0 KB" or "12.3 MB" (one decimal from a kilobyte up), for the cache size. */
 internal fun formatBytes(bytes: Long): String = when {
@@ -42,36 +65,119 @@ internal fun formatBytes(bytes: Long): String = when {
     else -> { val t = (bytes * 10 + 524_288) / 1_048_576; "${t / 10}.${t % 10} MB" }
 }
 
-/** [enabled] false: dimmed and A / LEFT / RIGHT do nothing. */
-data class ArtworkSettingRow(val kind: ArtworkSettingKind, val label: String, val secondary: String? = null, val enabled: Boolean = true) {
+/**
+ * [enabled] false: dimmed and A / LEFT / RIGHT do nothing. [hint]: a line under the label saying why it is dimmed.
+ * [action]: A's hint word when it is not Select.
+ */
+data class ArtworkSettingRow(
+    val kind: ArtworkSettingKind, val label: String, val secondary: String? = null, val enabled: Boolean = true, val hint: String? = null,
+    val action: String? = null,
+) {
     val selectable: Boolean get() = kind != ArtworkSettingKind.SECTION && kind != ArtworkSettingKind.GAP
 }
 
-/** What Reset artwork deletes: every logged file ([tags] null) or a console's. */
-data class ResetScope(val label: String, val tags: Set<String>?)
+/**
+ * Reset artwork's kinds in row order. SteamGridDB's own kinds ([SGDB_KINDS]) are offered only while they can be on file
+ * ([Screen.ArtworkReset.offered]).
+ */
+internal val RESET_KINDS = listOf(
+    ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT,
+    ArtSlot.HERO,
+)
 
-/** The Artwork page's status lines: the job and stopped sources' notes (none while idle), or why the build can't fetch. */
+/** The kinds only SteamGridDB fetches. */
+internal val SGDB_KINDS = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO)
+
+/** Reset artwork's line: what it deletes, or while an art fetch runs why it can't. */
+internal const val RESET_LINE = "Deletes only art this app fetched. Art you added yourself is kept."
+internal const val RESET_RUNNING_LINE = "Pause or finish the fetch first."
+
+/** The confirm's buttons, Delete first ([Screen.ArtworkReset.choice]). */
+internal val RESET_CHOICES = listOf("Delete", "Cancel")
+
+internal fun resetKindLabel(k: ArtSlot): String = when (k) {
+    ArtSlot.SCREENSHOT -> "Screenshot"
+    ArtSlot.BOX_3D -> "3D box"
+    ArtSlot.BOX_2D, ArtSlot.GRID -> "2D box"
+    ArtSlot.WHEEL -> "Wheel"
+    ArtSlot.MIX -> "Mix"
+    ArtSlot.SQUARE -> "Square"
+    ArtSlot.LANDSCAPE -> "Landscape"
+    ArtSlot.PORTRAIT -> "Portrait"
+    ArtSlot.HERO -> "Hero"
+}
+
+private fun resetKindNoun(k: ArtSlot): String = when (k) {
+    ArtSlot.SCREENSHOT -> "screenshots"
+    ArtSlot.BOX_3D -> "3D boxes"
+    ArtSlot.BOX_2D, ArtSlot.GRID -> "2D boxes"
+    ArtSlot.WHEEL -> "wheels"
+    ArtSlot.MIX -> "mixes"
+    ArtSlot.SQUARE -> "square art"
+    ArtSlot.LANDSCAPE -> "landscape art"
+    ArtSlot.PORTRAIT -> "portrait art"
+    ArtSlot.HERO -> "hero art"
+}
+
+/** Reset artwork's rows: one per offered kind, a gap, then All art. */
+internal sealed interface ResetRow {
+    val label: String
+    data class Kind(val slot: ArtSlot) : ResetRow { override val label get() = resetKindNoun(slot).replaceFirstChar(Char::uppercaseChar) }
+    data object Gap : ResetRow { override val label = "" }
+    data object All : ResetRow { override val label = "All art" }
+}
+
+internal fun resetRows(s: Screen.ArtworkReset): List<ResetRow> = s.offered.map(ResetRow::Kind) + ResetRow.Gap + ResetRow.All
+
+/** [row]'s bytes, or null while the sizes load (or for the gap). */
+internal fun resetBytes(s: Screen.ArtworkReset, row: ResetRow): Long? = when (row) {
+    is ResetRow.Kind -> s.sizes?.of(row.slot)
+    ResetRow.All -> s.sizes?.all
+    ResetRow.Gap -> null
+}
+
+/** [row]'s size: "…" while the sizes load, "None" when it has nothing to delete. */
+internal fun resetSizeText(s: Screen.ArtworkReset, row: ResetRow): String? {
+    if (row == ResetRow.Gap) return null
+    val n = resetBytes(s, row) ?: return "…"
+    return if (n == 0L) "None" else formatBytes(n)
+}
+
+/** [row] can be deleted now: its size is known and not none, and no art fetch runs. */
+internal fun resetEnabled(s: Screen.ArtworkReset, row: ResetRow): Boolean =
+    row != ResetRow.Gap && !s.running && (resetBytes(s, row) ?: 0L) > 0L
+
+/** The confirm's title: "Delete fetched screenshots?"; All: "Delete all fetched art?". */
+internal fun resetConfirmTitle(kind: ArtSlot?): String = if (kind == null) "Delete all fetched art?" else "Delete fetched ${resetKindNoun(kind)}?"
+
+/**
+ * The confirm's text: [size] for every console, and for a kind still on in Art to fetch ([stillOn]) that the next
+ * fetch would bring it back.
+ */
+internal fun resetConfirmText(size: String, kind: ArtSlot?, stillOn: Boolean): String {
+    val text = "$size for every console. Art you added yourself is kept."
+    if (kind == null || !stillOn) return text
+    return "$text ${resetKindLabel(kind)} is still on in Art to fetch, so the next fetch brings them back."
+}
+
+/** The Artwork page's status lines: the stopped sources' notes, or why the build can't fetch. */
 internal fun artworkDetails(available: Boolean, state: ScrapeState): List<String> = buildList {
     if (!available) { add("Artwork fetching isn't available in this build."); return@buildList }
-    // No per-source account lines (sign-in, quota, keys): the Account page has them, and here they cost rows on a narrow screen.
-    when (state.phase) {
-        JobPhase.RUNNING -> add("Fetching ${state.done} / ${state.total} …")
-        JobPhase.PAUSED -> add("Paused at ${state.done} / ${state.total}")
-        else -> Unit
-    }
-    state.notes.values.forEach(::add)   // each stopped source's note
+    // No job line (Progress shows it) and no per-source account lines (the Account page has them): here they
+    // cost rows on a narrow screen.
+    state.notes.values.forEach(::add)
 }
 
 internal fun quotaText(q: SsQuota): String = "${groupThousands(q.today)} / ${groupThousands(q.max)}"
 
 
-/** The Artwork page's rows: [available] false leaves Settings only; Progress once there is a job, or with [progress] (beside a starting one). */
+/**
+ * The Artwork page's rows: [available] false leaves Settings only; Progress once there is a job, or with [progress]
+ * (beside a starting one). A paused job is resumed from Progress (Y), so it has no row of its own.
+ */
 internal fun artworkRows(available: Boolean, state: ScrapeState, replace: Boolean, progress: Boolean = false): List<ArtworkRow> = buildList {
     if (!available) { add(ArtworkRow(ArtworkAction.SETTINGS, "Settings")); return@buildList }
-    if (state.phase == JobPhase.PAUSED && state.items.any { it.status == ItemStatus.WAITING }) {
-        add(ArtworkRow(ArtworkAction.RESUME, "Resume art fetch (${state.done}/${state.total})"))
-    }
-    add(ArtworkRow(ArtworkAction.FETCH_MISSING, if (replace) "Fetch all art" else "Fetch missing art"))
+    add(ArtworkRow(ArtworkAction.FETCH_MISSING, if (replace) "Fetch all details" else "Fetch missing details"))
     add(ArtworkRow(ArtworkAction.FETCH_BY_CONSOLE, "Fetch by console"))
     if (state.phase != JobPhase.IDLE || progress) add(ArtworkRow(ArtworkAction.PROGRESS, "Progress"))
     add(ArtworkRow(ArtworkAction.SETTINGS, "Settings"))
@@ -82,7 +188,7 @@ private const val SECONDS_PER_GAME = 1.5
 
 /** Progress's header: "d / t · ~M min left", or the phase when the job is not running; [starting]: its job is not there yet. */
 internal fun progressHeader(state: ScrapeState, starting: Boolean = false): String {
-    if (starting) return "Starting art fetch…"
+    if (starting) return "Starting fetch…"
     val count = "${state.done} / ${state.total}"
     return when (state.phase) {
         JobPhase.RUNNING -> {
@@ -93,7 +199,7 @@ internal fun progressHeader(state: ScrapeState, starting: Boolean = false): Stri
         JobPhase.PAUSED -> "$count · paused" + (state.pauseReason?.let { ": $it" } ?: "")
         JobPhase.DONE -> "$count · done"
         JobPhase.CANCELLED -> "$count · cancelled"
-        JobPhase.IDLE -> "No art fetch"
+        JobPhase.IDLE -> "No fetch"
     }
 }
 
@@ -143,14 +249,42 @@ internal fun signInText(r: SignInResult): String = when (r) {
     SignInResult.BUILD_REFUSED -> ScreenScraperSource.BUILD_REFUSED
 }
 
-/** The notice (OK) or error after a [key] check; the key is saved only on OK. */
-internal fun keyResultText(r: KeyResult, key: ArtKeyFor): String = when (r) {
-    KeyResult.OK -> "${key.label} key saved"
-    KeyResult.BAD_KEY -> "${key.label} rejected this key"
+/** The notice (OK) or error after a SteamGridDB key check; the key is saved only on OK. */
+internal fun keyResultText(r: KeyResult): String = when (r) {
+    KeyResult.OK -> "SteamGridDB key saved"
+    KeyResult.BAD_KEY -> "SteamGridDB rejected this key"
     KeyResult.OFFLINE -> "No connection · key not saved"
-    KeyResult.UNAVAILABLE -> "${key.label} is unavailable right now · key not saved"
+    KeyResult.UNAVAILABLE -> "SteamGridDB is unavailable right now · key not saved"
 }
 
-/** The notice after Reset artwork, noting when it paused a running fetch of the same games ([ResetResult.pausedJob]). */
+/** The notice after Reset artwork; refused while an art fetch ran ([ResetResult.refused]). */
 internal fun resetText(r: ResetResult): String =
-    (if (r.deleted == 1) "Deleted 1 file" else "Deleted ${r.deleted} files") + (if (r.pausedJob) " · art fetch paused" else "")
+    if (r.refused) RESET_RUNNING_LINE else if (r.deleted == 1) "Deleted 1 file" else "Deleted ${r.deleted} files"
+
+/** Settings' Optimize images row: its label, what it says with nothing to convert, its confirm's title. */
+internal const val OPTIMIZE_TITLE = "Optimize images"
+internal const val OPTIMIZE_NOTHING = "Nothing to optimize"
+internal const val OPTIMIZE_CONFIRM_TITLE = "Optimize images?"
+
+private fun images(n: Int) = if (n == 1) "1 image" else "$n images"
+
+/**
+ * The row's value: "Optimizing… n / m" while it runs ([progress]), else what it would convert: "…" while counting
+ * ([plan] null), [OPTIMIZE_NOTHING], or its size "234.0 MB".
+ */
+internal fun optimizeRowText(plan: OptimizePlan?, progress: Pair<Int, Int>?): String {
+    if (progress != null) return "Optimizing… ${progress.first} / ${progress.second}"
+    plan ?: return "…"
+    return if (plan.files == 0) OPTIMIZE_NOTHING else formatBytes(plan.bytes)
+}
+
+/** The confirm's text, from the row's value ([optimizeRowText]). */
+internal fun optimizeConfirmText(size: String): String = "$size. Pictures are resized and saved as WebP."
+
+/** The notice after Optimize images. */
+internal fun optimizeResultText(r: OptimizeResult): String {
+    if (r.refused) return RESET_RUNNING_LINE
+    if (r.converted == 0 && !r.stopped) return "No image got smaller" + (if (r.skipped > 0) " · ${r.skipped} skipped" else "")
+    val done = "optimized ${images(r.converted)} · saved ${formatBytes(r.saved)}" + (if (r.skipped > 0) " · ${r.skipped} skipped" else "")
+    return if (r.stopped) "Stopped · $done" else done.replaceFirstChar(Char::uppercaseChar)
+}

@@ -25,6 +25,10 @@ class ScraperRequestTest {
     @Test fun signExtendedCrcIsMaskedTo32Bits() = assertTrue(
         ScraperRequest.gameInfo(auth, "a.gb", 9, crc32 = 0xABCDEF01.toInt().toLong(), size = 1).endsWith("&crc=abcdef01&romtaille=1"),
     )
+    @Test fun a_saved_game_is_asked_by_its_id_with_the_rom_name_and_system() = assertEquals(
+        "https://api.screenscraper.fr/api2/jeuInfos.php?devid=DEVID&devpassword=DEVPW&softname=nx-mobile&romnom=a.gb&systemeid=9&gameid=85118&output=json",
+        ScraperRequest.gameInfo(auth, "a.gb", 9, gameId = "85118"),
+    )
     @Test fun userInfoNeedsLogin() = assertEquals(
         "https://api.screenscraper.fr/api2/ssuserInfos.php?devid=DEVID&devpassword=DEVPW&softname=nx-mobile&ssid=me&sspassword=pw&output=json",
         ScraperRequest.userInfo(auth.copy(user = "me", password = "pw")),

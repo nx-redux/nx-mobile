@@ -3,6 +3,41 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.ui.nx.valueHints
 import com.nxredux.mobile.ui.nx.HintTouch
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.dp
+import com.nxredux.mobile.ui.nx.LocalNxColors
+import com.nxredux.mobile.ui.nx.LocalNxFont
+import com.nxredux.mobile.ui.nx.ModalActionWeight
+import com.nxredux.mobile.ui.nx.NxModalAction
+import com.nxredux.mobile.ui.nx.NxTextSizes
+import com.nxredux.mobile.ui.nx.nxTextScale
+import com.nxredux.mobile.ui.nx.toolIcon
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -15,6 +50,7 @@ import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxDetailListBody
+import com.nxredux.mobile.ui.nx.NxChoiceDialog
 import com.nxredux.mobile.ui.nx.NxDialog
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxSettingControl
@@ -25,10 +61,9 @@ import com.nxredux.mobile.ui.nx.control
 import com.nxredux.mobile.ui.nx.NxSignInPrompt
 import com.nxredux.mobile.ui.nx.NxTextPrompt
 
-private val selectBack = listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back"))
 
 /** The Artwork page's label above its words, as "Settings" above Settings' ([SettingsRootScreen]). */
-internal const val ARTWORK_TITLE = "Artwork"
+internal const val ARTWORK_TITLE = "Artwork & Metadata"
 
 /**
  * Tools → Artwork and its pages: the Artwork page in the Settings root's look ([SettingsRootScreen]), the pages under it
@@ -43,11 +78,91 @@ fun ArtworkScreen(
 ) {
     val truncated by state.settingInfoTruncated.collectAsState()   // Settings' selected row's cut-off line: its X Info hint
     Box(modifier.fillMaxSize()) {
-        ArtworkPageBody(
+        // The Settings root's look: the actions as its large words, the details as status lines at the top, the key card
+        // above them; a tap on a word opens it at once.
+        if (screen is Screen.Artwork) SettingsRootScreen(
+            ARTWORK_TITLE, screen.rows.map { it.label }, screen.details, if (screen.tipFocus >= 0) -1 else selectedIndex,
+            onTap = state::artworkWordTap, hintBar = true, onHint = onHint, hints = artworkPageHints(screen),
+            top = artworkKeyCard(screen, state),
+        )
+        else ArtworkPageBody(
             screen, selectedIndex, onSelect, onOpen, onHint, split = split,
             onSetting = state::settingEvent, onTruncated = state::onSettingInfoTruncated, truncated = truncated,
         )
         ArtworkDialogs(screen, state, onHint)
+    }
+}
+
+/** The Artwork page's hints: the root's, or on the key card A presses its lit button and LEFT / RIGHT choose. */
+internal fun artworkPageHints(s: Screen.Artwork): List<Hint> =
+    if (s.tipFocus < 0) SETTINGS_ROOT_HINTS
+    else listOf(Hint(NxButton.A, SGDB_TIP_BUTTONS[s.tipFocus]), Hint(NxButton.LEFT, "Choose"), Hint(NxButton.B, "Back"))
+
+/** [s]'s key card ([ArtworkKeyCard]) for [SettingsRootScreen]'s top, or null while it is not shown. */
+private fun artworkKeyCard(s: Screen.Artwork, state: AppState): (@Composable () -> Unit)? =
+    if (!s.tip) null else { { ArtworkKeyCard(s.tipFocus, state::artworkTipTap, state::artworkTipLink) } }
+
+/** [text] with its first [link] drawn as a link in [accent], underlined, a tap calling [onLink]; plain without one. */
+private fun linked(text: String, link: String, accent: Color, onLink: () -> Unit): AnnotatedString = buildAnnotatedString {
+    val at = text.indexOf(link)
+    if (at < 0) { append(text); return@buildAnnotatedString }
+    append(text.substring(0, at))
+    withLink(LinkAnnotation.Clickable(link, TextLinkStyles(SpanStyle(color = accent, textDecoration = TextDecoration.Underline))) { onLink() }) {
+        append(link)
+    }
+    append(text.substring(at + link.length))
+}
+
+/** Under this width the card's buttons go under its text. */
+private val KEY_CARD_STACKED = 460.dp
+
+/**
+ * The Artwork page's SteamGridDB key card: the accent's icon tile, [SGDB_TIP_TITLE] over [SGDB_TIP_DESCRIPTION] (its
+ * [SGDB_TIP_LINK] a link, [onLink], touch only), and [SGDB_TIP_BUTTONS] as the modal's pills ([NxModalAction]). [focus]: the button the pad is
+ * on (-1: none), lit in the accent and the card ringed in it. A tap on a button calls [onButton] with its index.
+ */
+@Composable
+internal fun ArtworkKeyCard(focus: Int, onButton: (Int) -> Unit, onLink: () -> Unit) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    val scale = nxTextScale()
+    val shape = RoundedCornerShape(12.dp)
+    val focused = focus >= 0
+    // On a short screen the page scrolls: the card comes into view when the pad reaches it.
+    val inView = remember { BringIntoViewRequester() }
+    LaunchedEffect(focused) { if (focused) inView.bringIntoView() }
+    val description = remember(colors.accent) { linked(SGDB_TIP_DESCRIPTION, SGDB_TIP_LINK, colors.accent, onLink) }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 12.dp).bringIntoViewRequester(inView)) {
+        val stacked = maxWidth < KEY_CARD_STACKED
+        val buttons = @Composable {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                SGDB_TIP_BUTTONS.forEachIndexed { i, label ->
+                    val weight = when {
+                        i == focus -> ModalActionWeight.MAIN
+                        i == 0 -> ModalActionWeight.SECOND
+                        else -> ModalActionWeight.QUIET
+                    }
+                    NxModalAction(label, weight, ring = false) { onButton(i) }
+                }
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(shape)
+                .border(if (focused) 2.dp else 1.dp, if (focused) colors.accent else colors.inkLine, shape)
+                .background(colors.inkEdge).padding(horizontal = 14.dp, vertical = 8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(30.dp * scale).clip(RoundedCornerShape(8.dp)).background(colors.accentFaint), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(toolIcon(ToolKind.ARTWORK)), null, tint = colors.accent, modifier = Modifier.size(18.dp * scale))
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    Text(SGDB_TIP_TITLE, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.menuInfo * scale)
+                    Text(description, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.modalSmall * scale, modifier = Modifier.padding(top = 2.dp))
+                }
+                if (!stacked) buttons()
+            }
+            if (stacked) Box(Modifier.align(Alignment.End)) { buttons() }
+        }
     }
 }
 
@@ -64,11 +179,6 @@ internal fun ArtworkPageBody(
 ) {
     fun hints(h: List<Hint>) = if (focused) h else emptyList()
     when (screen) {
-        // The Settings root's look: the actions as its large words, the details as status lines at the top; a tap opens at once.
-        is Screen.Artwork -> SettingsRootScreen(
-            ARTWORK_TITLE, screen.rows.map { it.label }, screen.details, selectedIndex,
-            onTap = { onSelect(it); onOpen(it) }, modifier = modifier, hintBar = focused, onHint = onHint,
-        )
         is Screen.ArtworkConsoles -> NxDetailListBody(
             toRow = true,
             title = toolPageTitle(screen, split).orEmpty(), details = emptyList(),
@@ -89,17 +199,21 @@ internal fun ArtworkPageBody(
         }
         is Screen.ArtworkReset -> NxDetailListBody(
             toRow = true,
-            title = toolPageTitle(screen, split).orEmpty(), details = listOf("Deletes only art this app fetched. Art you added yourself is kept."),
-            rows = screen.scopes.map { NxRow(it.label) }, selectedIndex = selectedIndex, headline = false,
-            hints = hints(selectBack), onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint,
+            title = toolPageTitle(screen, split).orEmpty(), details = listOf(if (screen.running) RESET_RUNNING_LINE else RESET_LINE),
+            rows = resetRows(screen).map { row ->
+                if (row == ResetRow.Gap) NxRow("", spacer = true)
+                else NxRow(row.label, enabled = resetEnabled(screen, row), secondary = resetSizeText(screen, row))
+            },
+            selectedIndex = selectedIndex, headline = false,
+            hints = hints(listOf(Hint(NxButton.A, "Delete"), Hint(NxButton.B, "Back"))), onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint,
         )
         else -> Unit
     }
 }
 
 /**
- * An Artwork page's open dialog or prompt (Settings' sign-in, key prompt and logout confirm; Reset's and Progress's
- * confirms): over the page, or over the whole wide stage ([SettingsStage]'s over).
+ * An Artwork page's open dialog or prompt (Settings' sign-in, key prompt and logout, Clear unused images and Optimize images
+ * confirms; Reset's and Progress's confirms): over the page, or over the whole wide stage ([SettingsStage]'s over).
  */
 @Composable
 internal fun ArtworkDialogs(screen: Screen, state: AppState, onHint: (NxButton) -> Unit) {
@@ -123,22 +237,32 @@ internal fun ArtworkDialogs(screen: Screen, state: AppState, onHint: (NxButton) 
                     onConfirm = { onHint(NxButton.A) }, confirmLabel = "Delete", onCancel = { onHint(NxButton.B) }, cancelLabel = "Cancel",
                 )
             }
+            if (screen.confirmOptimize) {
+                val size = screen.rows.firstOrNull { it.kind == ArtworkSettingKind.OPTIMIZE }?.secondary.orEmpty()
+                NxDialog(
+                    OPTIMIZE_CONFIRM_TITLE, optimizeConfirmText(size),
+                    onConfirm = { onHint(NxButton.A) }, confirmLabel = "Optimize", onCancel = { onHint(NxButton.B) }, cancelLabel = "Cancel",
+                )
+            }
             if (screen.editingKey) {
                 NxTextPrompt(
-                    "${screen.keyFor.label} API key", screen.draftKey, state::artworkDraftKey,
+                    "SteamGridDB API key", screen.draftKey, state::artworkDraftKey,
                     onConfirm = { onHint(NxButton.A) }, onCancel = { onHint(NxButton.B) },
                 )
             }
         }
-        is Screen.ArtworkReset -> screen.confirm?.let { c ->
-            NxDialog(
-                "Reset artwork?", "Delete fetched art for ${c.label}? Art you added yourself is kept.",
-                onConfirm = { onHint(NxButton.A) }, confirmLabel = "Delete", onCancel = { onHint(NxButton.B) },
+        is Screen.ArtworkReset -> if (screen.confirm) {
+            val row = screen.kind?.let(ResetRow::Kind) ?: ResetRow.All
+            // Delete and Cancel; the pad's choice is held in the screen.
+            NxChoiceDialog(
+                resetConfirmTitle(screen.kind), resetConfirmText(resetSizeText(screen, row).orEmpty(), screen.kind, screen.stillOn),
+                RESET_CHOICES, screen.choice,
+                onChoose = state::artworkResetChoose, onCancel = { onHint(NxButton.B) },
             )
         }
         is Screen.ArtworkProgress -> if (screen.confirmCancel) {
             NxDialog(
-                "Cancel art fetch?", "Games already fetched keep their art.",
+                "Cancel fetch?", "Games already fetched keep their details.",
                 onConfirm = { onHint(NxButton.A) }, confirmLabel = "Stop", onCancel = { onHint(NxButton.B) },
             )
         }
@@ -149,7 +273,7 @@ internal fun ArtworkDialogs(screen: Screen, state: AppState, onHint: (NxButton) 
 /**
  * Artwork on Settings' wide stage ([artworkSplitView], [SettingsStage]): its words and status lines on the left (the
  * page as it stands, [AppState.artworkStagePage]). On the Artwork page the words have the focus and the right frame
- * previews the highlighted word's page ([AppState.artworkPreview]; empty for Fetch missing art and Resume), undimmed and
+ * previews the highlighted word's page ([AppState.artworkPreview]; empty for Fetch missing details), undimmed and
  * without hints, a tap opening it on that row ([AppState.artworkPreviewTap]). On a page the right frame is that page
  * and its word drops to the open grey with a "›" ([AppState.artworkWord]; Reset artwork's is Settings); a tap on a
  * word opens it in place ([AppState.artworkWordTap]). The dialogs cover the whole stage.
@@ -161,7 +285,8 @@ internal fun ArtworkStageScreen(state: AppState, s: Screen, selection: State<Lis
     val words = remember(s, job) { state.artworkStagePage(s) }
     val root = s is Screen.Artwork
     // Read where it is drawn (the word block, the preview), so a d-pad move on the root does not recompose the stage.
-    val current = { if (root) selection.value.index else words.rows.indexOfFirst { it.action == state.artworkWord(s) }.coerceAtLeast(0) }
+    // No word lit while the pad is on the key card, so no preview either.
+    val current = { if (root) (if (words.tipFocus >= 0) -1 else selection.value.index) else words.rows.indexOfFirst { it.action == state.artworkWord(s) }.coerceAtLeast(0) }
     val truncated by state.settingInfoTruncated.collectAsState()   // Settings' selected row's cut-off line: its X Info hint
     SettingsStage(
         title = ARTWORK_TITLE, words = words.rows.map { it.label }, lines = words.details, current = current, root = root,
@@ -181,6 +306,7 @@ internal fun ArtworkStageScreen(state: AppState, s: Screen, selection: State<Lis
             }
         },
         over = { ArtworkDialogs(s, state, state::onButton) },
+        rootHints = if (root) artworkPageHints(words) else SETTINGS_ROOT_HINTS, top = artworkKeyCard(words, state),
     )
 }
 
@@ -201,14 +327,14 @@ private fun ArtworkProgressBody(
     )
 }
 
-/** Rows whose secondary (today's requests, the allowance left) is their description, not a value. */
-private val ART_DESCRIBED_KINDS = setOf(ArtworkSettingKind.SS_LOGOUT, ArtworkSettingKind.TGDB_LEFT)
+/** Rows whose secondary (today's requests) is their description, not a value. */
+private val ART_DESCRIBED_KINDS = setOf(ArtworkSettingKind.SS_LOGOUT)
 
 /**
  * A Settings row as a touch row, as Settings' ([settingsTouchRow]): the On/Off rows (Replace existing art, 2D box art,
- * Wheel, Mix) a switch; ScreenScraper's logout and TheGamesDB's allowance their count as the line; an unset key row
- * its Not set (once set it is a Remove row, no value); Reset artwork `›`. A dimmed row is drawn disabled. A group
- * label and a gap as the list's.
+ * Wheel, Mix, SteamGridDB's kinds) a switch; ScreenScraper's logout its count as the line; an unset key row
+ * its Not set (once set it is a Remove row, no value); Reset artwork `›`. A dimmed row is drawn disabled, its
+ * [ArtworkSettingRow.hint] as the line under its name. A group label and a gap as the list's.
  */
 internal fun artworkSettingTouchRow(row: ArtworkSettingRow): NxSettingRow {
     if (row.kind == ArtworkSettingKind.SECTION) return NxSettingRow(row.label, section = true)
@@ -216,7 +342,7 @@ internal fun artworkSettingTouchRow(row: ArtworkSettingRow): NxSettingRow {
     val text = artworkSettingInfo(row)
     val switch = row.kind.toggle && row.enabled
     return NxSettingRow(
-        row.label, info = text.line, detail = text.detail,
+        row.label, info = row.hint ?: text.line, detail = text.detail,
         choices = if (switch) ART_ON_OFF else emptyList(), index = if (switch) (if (row.secondary == "On") 1 else 0) else -1,
         value = if (!switch && row.kind !in ART_DESCRIBED_KINDS) row.secondary else null,
         opens = row.kind == ArtworkSettingKind.RESET, enabled = row.enabled,
@@ -232,13 +358,23 @@ private val ART_ON_OFF = listOf("Off", "On")
 internal fun artworkSettingInfo(row: ArtworkSettingRow): SettingText = when (row.kind) {
     ArtworkSettingKind.REPLACE -> quiet(
         "Fetch art again for games that already have it",
-        "Fetch art again for games that already have it. Fetch missing art then reads Fetch all art.",
+        "Fetch art again for games that already have it. Fetch missing details then reads Fetch all details.",
     )
     ArtworkSettingKind.BOX2D -> quiet("Also fetch the flat 2D cover, beside the 3D box")
     ArtworkSettingKind.WHEEL -> quiet("Also fetch the game's logo")
     ArtworkSettingKind.MIX -> quiet(
         "Fetch the handheld's mix picture",
         "Fetch ScreenScraper's mix picture. When it has none, the app makes one from the screenshot, box and wheel.",
+    )
+    ArtworkSettingKind.SQUARE -> quiet("Also fetch SteamGridDB's square art, for square tiles")
+    ArtworkSettingKind.LANDSCAPE -> quiet(
+        "Also fetch SteamGridDB's landscape art",
+        "Also fetch SteamGridDB's landscape art. It stands in for a missing screenshot.",
+    )
+    ArtworkSettingKind.PORTRAIT -> quiet("Also fetch SteamGridDB's portrait art")
+    ArtworkSettingKind.HERO -> quiet(
+        "Also fetch SteamGridDB's hero art",
+        "Also fetch SteamGridDB's hero art, the wide banner shown behind a game list.",
     )
     ArtworkSettingKind.FETCH_INFO -> quiet(
         "Download a game's missing artwork and look up its synopsis, genre, release year and publisher on ScreenScraper when it's highlighted on the top screen.",
@@ -258,36 +394,37 @@ internal fun artworkSettingInfo(row: ArtworkSettingRow): SettingText = when (row
         "SteamGridDB is only used with your own free key from steamgriddb.com. A key is checked before it is saved: if " +
             "SteamGridDB turns it down, it is not saved.",
     )
-    ArtworkSettingKind.TGDB_KEY -> quiet(
-        "Only used with your own free key",
-        "TheGamesDB is only used with your own free key from thegamesdb.net. A key is checked before it is saved: if " +
-            "TheGamesDB turns it down, it is not saved.",
-    )
-    ArtworkSettingKind.TGDB_LEFT -> SettingText(row.secondary.orEmpty(), "The requests your TheGamesDB key has left this month.")
+    ArtworkSettingKind.SS_SIGNUP -> quiet("Opens screenscraper.fr in the browser")
+    ArtworkSettingKind.SGDB_GET -> quiet("Opens steamgriddb.com in the browser")
     ArtworkSettingKind.CLEAR_CACHE -> quiet(
         "Delete pictures kept for Change art",
         "Delete the pictures kept for Change art that you aren't using. They download again when you change art.",
+    )
+    ArtworkSettingKind.OPTIMIZE -> quiet(
+        "Shrink art to save space",
+        "Resize art and save it as WebP. Press A again while " +
+            "it runs to stop after the current image. Dimmed while art is downloading.",
     )
     ArtworkSettingKind.RESET -> quiet(
         "Delete art the app fetched",
         "Delete art the app fetched, for every console or one. Art you added yourself is kept.",
     )
-    ArtworkSettingKind.SGDB_REMOVE, ArtworkSettingKind.TGDB_REMOVE, ArtworkSettingKind.SECTION, ArtworkSettingKind.GAP -> SettingText("")
+    ArtworkSettingKind.SGDB_REMOVE, ArtworkSettingKind.SECTION, ArtworkSettingKind.GAP -> SettingText("")
 }
 
 /**
  * Artwork Settings' hints for the highlighted row, as Settings' ([settingsHints]): an On/Off row A Toggle
- * ([valueHints]); TheGamesDB's allowance and a dimmed row Back only; the rest A Select. X Info while its description is cut off
- * or says more ([info]).
+ * ([valueHints]); a dimmed row Back only; the rest A Select, or the row's own word ([ArtworkSettingRow.action]: Stop
+ * while Optimize images runs). X Info while its description is cut off or says more ([info]).
  */
 internal fun artworkSettingsHints(row: ArtworkSettingRow?, touch: NxSettingRow?, info: Boolean): List<Hint> {
     val back = Hint(NxButton.B, "Back")
     val x = if (info) listOf(Hint(NxButton.X, "Info")) else emptyList()
     return when {
         row == null || !row.selectable -> listOf(back)
-        !row.enabled || row.kind == ArtworkSettingKind.TGDB_LEFT -> listOf(back) + x
+        !row.enabled -> listOf(back) + x
         touch?.control == NxSettingControl.SWITCH -> listOf(back) + touch.valueHints + x
-        else -> listOf(back, Hint(NxButton.A, "Select")) + x
+        else -> listOf(back, Hint(NxButton.A, row.action ?: "Select")) + x
     }
 }
 

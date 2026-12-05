@@ -7,6 +7,7 @@ import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.scraper.LibraryGameRef
 import com.nxredux.mobile.scraper.ScrapeState
 import com.nxredux.mobile.settings.AppSettings
+import com.nxredux.mobile.tryQuietly
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxSettingEvent
@@ -44,19 +45,23 @@ internal class ArtworkScreenController(
     private val loader: ScreenLoader,
     private val controller: ArtworkController,
     private val host: ArtworkScreenHost,
+    private val openUrl: (String) -> Unit,
 ) {
     private var restored = false
     private var pageSelection = ListSelection(0, 0)
-    private val more = ArtworkAccountSettings(scope, screen, selection, error, settings, loader, controller, host, ::showPage)
+    private val more = ArtworkAccountSettings(scope, screen, selection, error, settings, loader, controller, host, openUrl, ::showPage, ::refreshPage)
 
     fun open() {
         showPage(null)
-        if (controller.tgdbAvailable && controller.state.value.tgdbLeft == null) scope.launch {
-            guardArtwork(error) { controller.tgdbAllowance() }   // the TheGamesDB line follows through [onState]
+        // Whether games have their info, and the SteamGridDB kinds they were found to have none of, are in their info
+        // files: read before the counts need them (Fetch missing details' notice, Fetch by console).
+        if (controller.available) scope.launch {
+            tryQuietly { controller.loadDetailsMemory(host.games()) }
+            (screen.value as? Screen.ArtworkConsoles)?.let { consolesInputs = emptyList(); refreshConsoles(it) }
         }
         if (!restored && controller.available) {
             restored = true
-            scope.launch {   // a persisted paused job: its Resume row
+            scope.launch {   // a persisted paused job: its Progress row
                 guardArtwork(error) { controller.restorePending() }
                 refreshPage()
             }
@@ -68,9 +73,11 @@ internal class ArtworkScreenController(
     /** The page as it stands; [progress]: with its Progress row even before the job is there (beside a starting fetch). */
     private fun page(progress: Boolean = false): Screen.Artwork {
         val state = controller.state.value
-        val details = artworkDetails(controller.available, state)
-        return Screen.Artwork(details, artworkRows(controller.available, state, settings.artReplaceExisting, progress))
+        val rows = artworkRows(controller.available, state, settings.artReplaceExisting, progress)
+        return Screen.Artwork(artworkDetails(controller.available, state), rows, tip = keyTip(), optimize = more.optimizePlan)
     }
+
+    private fun keyTip() = controller.available && controller.sgdbAvailable && !controller.sgdbKeySet && !settings.sgdbTipHidden
 
     /** The job as it moves ([AppState.artworkJob]: the stage's words are drawn again on each emission). */
     val job: StateFlow<ScrapeState> get() = controller.state
@@ -92,7 +99,7 @@ internal class ArtworkScreenController(
     private fun refreshPage() {
         val s = screen.value as? Screen.Artwork ?: return
         val on = s.rows.getOrNull(selection.value.index)?.action
-        val p = page()
+        val p = page().let { if (it.tip) it.copy(tipFocus = s.tipFocus) else it }
         screen.value = p
         val at = p.rows.indexOfFirst { it.action == on }
         selection.value = (if (at >= 0) ListSelection(at, p.rows.size) else selection.value).clampedTo(p.rows.size)
@@ -115,19 +122,21 @@ internal class ArtworkScreenController(
                 selection.value = selection.value.clampedTo(artworkProgressRows(state).size)
             }
             is Screen.ArtworkSettings -> more.refreshSettings()
+            is Screen.ArtworkReset -> more.refreshReset()
             else -> Unit
         }
     }
 
     private fun onPageButton(s: Screen.Artwork, button: NxButton) {
+        if (s.tipFocus >= 0) return onTipButton(s, button)
         when (button) {
-            NxButton.UP -> selection.value = selection.value.up()
+            // Above the first row is the key card, not the last row.
+            NxButton.UP -> if (s.tip && selection.value.index == 0) screen.value = s.copy(tipFocus = 0) else selection.value = selection.value.up()
             NxButton.DOWN -> selection.value = selection.value.down()
             NxButton.A -> {
                 val row = s.rows.getOrNull(selection.value.index) ?: return
                 pageSelection = selection.value
                 when (row.action) {
-                    ArtworkAction.RESUME -> { controller.resume(); openProgress() }
                     ArtworkAction.FETCH_MISSING -> fetchMissing()
                     ArtworkAction.FETCH_BY_CONSOLE -> openConsoles()
                     ArtworkAction.PROGRESS -> openProgress()
@@ -139,26 +148,64 @@ internal class ArtworkScreenController(
         }
     }
 
+    /** The key card's buttons: LEFT / RIGHT light one, A presses it; DOWN or B go back to the first row. */
+    private fun onTipButton(s: Screen.Artwork, button: NxButton) {
+        when (button) {
+            NxButton.LEFT -> screen.value = s.copy(tipFocus = 0)
+            NxButton.RIGHT -> screen.value = s.copy(tipFocus = SGDB_TIP_BUTTONS.lastIndex)
+            NxButton.A -> pressTip(s.tipFocus)
+            NxButton.DOWN, NxButton.B -> leaveTip(s)
+            else -> Unit
+        }
+    }
+
+    private fun leaveTip(s: Screen.Artwork) {
+        screen.value = s.copy(tipFocus = -1)
+        selection.value = ListSelection(0, s.rows.size)
+    }
+
+    /** The key card's button [index] ([SGDB_TIP_BUTTONS]): Add key opens the key prompt, Not now hides the card for good. */
+    private fun pressTip(index: Int) {
+        val s = screen.value as? Screen.Artwork ?: return
+        pageSelection = ListSelection(0, s.rows.size)
+        when (index) {
+            0 -> more.openKeyPrompt()
+            1 -> {
+                settings.sgdbTipHidden = true
+                val p = page()
+                screen.value = p
+                selection.value = ListSelection(0, p.rows.size)
+            }
+        }
+    }
+
+    /** A tap on the key card's button [index]; from a page beside it on the wide stage, as on the Artwork page. */
+    fun tipTap(index: Int) {
+        if (loader.active || dialogOpen(screen.value)) return
+        if (screen.value !is Screen.Artwork) showPage(null)
+        pressTip(index)
+    }
+
+    /** A tap on the key card's link: where a key is made. */
+    fun tipLink() = openUrl(SGDB_KEY_URL)
+
     /** Whether any artwork source is set up to fetch from. */
     val available: Boolean get() = controller.available
 
     /**
-     * Setup's artwork step: the sources' accounts it offers, as Settings' Accounts group ([ArtworkAccountSettings]):
-     * ScreenScraper's sign-in (a build with its credentials), the SteamGridDB and TheGamesDB keys.
+     * Setup's artwork step: the sources' accounts it offers, as Settings' account groups ([ArtworkAccountSettings]):
+     * ScreenScraper's sign-in (a build with its credentials), the SteamGridDB key.
      */
     val ssOffered: Boolean get() = controller.ssAvailable
     val ssUser: String? get() = settings.ssUsername.takeIf { it.isNotEmpty() && settings.ssPassword != null }
     val sgdbOffered: Boolean get() = controller.sgdbAvailable
     val sgdbKeySet: Boolean get() = controller.sgdbKeySet
-    val tgdbOffered: Boolean get() = controller.tgdbSupported
-    val tgdbKeySet: Boolean get() = controller.tgdbKeySet
 
     /** ScreenScraper's sign-in, checked with it ([ArtworkController.signIn]); kept only when it answers OK. */
     suspend fun signIn(user: String, password: String): SignInResult = controller.signIn(user, password)
 
-    /** [key] for [source], checked with it and kept only when it answers OK. */
-    suspend fun setKey(source: ArtKeyFor, key: String): KeyResult =
-        if (source == ArtKeyFor.TGDB) controller.setTgdbKey(key) else controller.setSgdbKey(key)
+    /** The SteamGridDB [key], checked with it and kept only when it answers OK. */
+    suspend fun setKey(key: String): KeyResult = controller.setSgdbKey(key)
 
     /**
      * Onboarding's Fetch now: the library's art fetched as the Artwork page's Fetch would (every game with Replace
@@ -172,7 +219,7 @@ internal class ArtworkScreenController(
 
     private fun fetchMissing() {
         val replace = settings.artReplaceExisting
-        if (!replace && controller.missingCount(host.games()) == 0) { host.showNotice("Every game has art"); return }
+        if (!replace && controller.missingCount(host.games()) == 0) { host.showNotice("Every game has its details"); return }
         startFetch { if (replace) controller.fetchAll(true) else controller.fetchMissing() }
     }
 
@@ -209,12 +256,17 @@ internal class ArtworkScreenController(
         }
     }
 
-    /** The library behind Fetch by console's counts ([ArtworkScreenHost.gamesInputs]); counted again only when it changed. */
+    /**
+     * The library behind Fetch by console's counts ([ArtworkScreenHost.gamesInputs]) and what the info files told of
+     * them ([ArtworkController.detailsChanges]): counted again only when either changed.
+     */
     private var consolesInputs: List<Any?> = emptyList()
+    private var consolesChanges = 0
 
     private fun openConsoles() {
         val rows = consoleRows()
         consolesInputs = host.gamesInputs()
+        consolesChanges = controller.detailsChanges
         screen.value = Screen.ArtworkConsoles(rows)
         selection.value = ListSelection(0, rows.size)
     }
@@ -222,8 +274,10 @@ internal class ArtworkScreenController(
     /** Fetch by console's missing counts follow a running fetch, the highlight kept on the same console. */
     private fun refreshConsoles(s: Screen.ArtworkConsoles) {
         val inputs = host.gamesInputs()
-        if (inputs.size == consolesInputs.size && inputs.indices.all { inputs[it] === consolesInputs[it] }) return
+        val changes = controller.detailsChanges
+        if (changes == consolesChanges && inputs.size == consolesInputs.size && inputs.indices.all { inputs[it] === consolesInputs[it] }) return
         consolesInputs = inputs
+        consolesChanges = changes
         val on = s.rows.getOrNull(selection.value.index)?.name
         val rows = consoleRows()
         screen.value = Screen.ArtworkConsoles(rows)
@@ -238,7 +292,7 @@ internal class ArtworkScreenController(
             NxButton.A -> {
                 val c = s.rows.getOrNull(selection.value.index) ?: return
                 val replace = settings.artReplaceExisting
-                if (!replace && c.missing == 0) { host.showNotice("Every ${c.name} game has art"); return }
+                if (!replace && c.missing == 0) { host.showNotice("Every ${c.name} game has its details"); return }
                 startFetch { controller.fetchConsole(c.tags, replace) }
             }
             NxButton.B -> showPage(ArtworkAction.FETCH_BY_CONSOLE)
@@ -302,8 +356,8 @@ internal class ArtworkScreenController(
 
     /**
      * A tap on the stage's word [index]. On the root it selects and opens the word (as A). On a page that word's page
-     * opens in its place, as B then A would (Fetch missing art starting its job); from Reset, Settings' word goes back
-     * to the Settings rows on Reset. The word is found by what it does as drawn, so a word gone since (Resume) does
+     * opens in its place, as B then A would (Fetch missing details starting its job); from Reset, Settings' word goes back
+     * to the Settings rows on Reset. The word is found by what it does as drawn, so a word gone since (Progress) does
      * nothing. The open page's own word, an open dialog or prompt, or a loading screen do nothing.
      */
     fun wordTap(index: Int) {
@@ -311,8 +365,10 @@ internal class ArtworkScreenController(
         when (val here = screen.value) {
             is Screen.Artwork -> {
                 if (index !in here.rows.indices) return
+                val page = here.copy(tipFocus = -1)
+                screen.value = page
                 selection.value = ListSelection(index, here.rows.size)
-                onPageButton(here, NxButton.A)
+                onPageButton(page, NxButton.A)
             }
             else -> {
                 val open = wordOf(here) ?: return
@@ -331,13 +387,13 @@ internal class ArtworkScreenController(
 
     /**
      * The page the root previews in the right frame while [action] is highlighted: Fetch by console's consoles,
-     * Progress, the Settings rows. Fetch missing art and Resume have no page: null (an empty frame).
+     * Progress, the Settings rows. Fetch missing details has no page: null (an empty frame).
      */
     fun preview(action: ArtworkAction): Screen? = when (action) {
         ArtworkAction.FETCH_BY_CONSOLE -> Screen.ArtworkConsoles(consoleRows())
         ArtworkAction.PROGRESS -> Screen.ArtworkProgress(controller.state.value)
         ArtworkAction.SETTINGS -> more.settingsPage()
-        ArtworkAction.RESUME, ArtworkAction.FETCH_MISSING -> null
+        ArtworkAction.FETCH_MISSING -> null
     }
 
     /**
@@ -358,7 +414,7 @@ internal class ArtworkScreenController(
             ArtworkAction.FETCH_BY_CONSOLE -> { openConsoles(); selectRow(row) }
             ArtworkAction.PROGRESS -> { openProgress(); selectRow(row) }
             ArtworkAction.SETTINGS -> more.openSettings(more.settingsPage().rows.getOrNull(row)?.kind)
-            ArtworkAction.RESUME, ArtworkAction.FETCH_MISSING -> Unit
+            ArtworkAction.FETCH_MISSING -> Unit
         }
     }
 
@@ -368,7 +424,7 @@ internal class ArtworkScreenController(
     /** A dialog or prompt open on an Artwork page: it takes every input, the stage's word and preview taps included. */
     private fun dialogOpen(s: Screen): Boolean = when (s) {
         is Screen.ArtworkSettings -> s.dialogOpen
-        is Screen.ArtworkReset -> s.confirm != null
+        is Screen.ArtworkReset -> s.confirm
         is Screen.ArtworkProgress -> s.confirmCancel
         else -> false
     }
@@ -388,6 +444,9 @@ internal class ArtworkScreenController(
         return true
     }
 
+    /** A tap on Reset artwork's confirm button [choice] ([ArtworkAccountSettings.chooseReset]). */
+    fun chooseReset(choice: Int) { (screen.value as? Screen.ArtworkReset)?.let { more.chooseReset(it, choice) } }
+
     /** A touch on an Artwork Settings row's control ([ArtworkAccountSettings.onSettingEvent]). */
     fun onSettingEvent(s: Screen.ArtworkSettings, event: NxSettingEvent) = more.onSettingEvent(s, event)
 
@@ -395,7 +454,7 @@ internal class ArtworkScreenController(
 
     /**
      * None for a game no enabled art source knows (excluded tags never); Change art when it has any art (3D or 2D
-     * box, screenshot, wheel; written by the app or placed by hand: [hasAnyArt]), else Fetch art.
+     * box, screenshot, wheel, mix, square; written by the app or placed by hand: [hasAnyArt]), else Fetch art.
      */
     fun artMenu(entry: Listed): ArtMenuItem {
         if (!controller.available || entry.system.unassigned || !controller.canFetch(entry.system.tag, entry.game.fileName, entry.system.android)) return ArtMenuItem.NONE

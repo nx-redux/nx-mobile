@@ -9,6 +9,7 @@ import com.nxredux.mobile.gametime.GameTotal
 import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.options.EmulatorPage
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.settings.AccentPreset
 import com.nxredux.mobile.gpudriver.GpuDriver
 import com.nxredux.mobile.settings.MenuCategory
@@ -47,7 +48,7 @@ sealed interface Screen {
         val shot: LayoutShot? = null,   // a layout page's picture of the layout in use
         val touchRows: List<NxSettingRow>? = null,   // its rows as Settings' touch rows, drawn as the Settings rows block (null: WELCOME)
         // The artwork step's prompts over it: ScreenScraper's sign-in (its drafts [draftUser] / [draftPassword]) or a source's key.
-        val artSignIn: Boolean = false, val artKey: ArtKeyFor? = null, val draftKey: String = "",
+        val artSignIn: Boolean = false, val artKey: Boolean = false, val draftKey: String = "",
     ) : Screen
     /** First setup only: offer an existing ROMs folder as an extra source. */
     data object AddFirstExtra : Screen
@@ -208,8 +209,16 @@ sealed interface Screen {
     data class GameTime(val rows: List<GameTimeRow>, val grandTotalMs: Long, val modal: GameTimeModal? = null, val loading: Boolean = false) : Screen
     /** Game Tracker -> a game: its group's sessions, newest first; [canMerge]: another game to merge into (Merge shows). */
     data class GameTimeSessions(val game: com.nxredux.mobile.gametime.GameTotal, val sessions: com.nxredux.mobile.gametime.GameSessions, val canMerge: Boolean = false) : Screen
-    /** Tools -> Artwork: the counts, account and job lines, then the rows ([ArtworkScreenController]). */
-    data class Artwork(val details: List<String>, val rows: List<ArtworkRow>) : Screen
+    /**
+     * Tools -> Artwork: its status lines ([artworkDetails]), then the rows ([ArtworkScreenController]); [tip]: the
+     * SteamGridDB key card above them; [tipFocus]: the card's button the pad is on ([SGDB_TIP_BUTTONS]), -1 on the rows.
+     * [optimize]: what Settings' Optimize images would convert, as last counted (the Settings preview on the wide stage
+     * is drawn again when it changes).
+     */
+    data class Artwork(
+        val details: List<String>, val rows: List<ArtworkRow>, val tip: Boolean = false, val tipFocus: Int = -1,
+        val optimize: com.nxredux.mobile.scraper.OptimizePlan? = null,
+    ) : Screen
     /** Artwork -> Fetch by console: one row per main-menu console group with a supported game. */
     data class ArtworkConsoles(val rows: List<ArtworkConsole>) : Screen
     /**
@@ -221,24 +230,32 @@ sealed interface Screen {
     ) : Screen
     /**
      * Artwork -> Settings: Replace existing art, the art sources' accounts and Reset artwork; [signingIn]: the ScreenScraper
-     * sign-in modal is open with [draftUser] / [draftPassword] as typed; [editingKey]: the [keyFor] key prompt
-     * (SteamGridDB or TheGamesDB) is open with [draftKey]; [confirmLogout]: the "Log out of ScreenScraper?" dialog is open;
-     * [confirmClearCache]: the "Clear unused images" dialog is open.
+     * sign-in modal is open with [draftUser] / [draftPassword] as typed; [editingKey]: the SteamGridDB key prompt
+     * is open with [draftKey]; [confirmLogout]: the "Log out of ScreenScraper?" dialog is open;
+     * [confirmClearCache]: the "Clear unused images" dialog is open; [confirmOptimize]: the "Optimize images?" one.
      */
     data class ArtworkSettings(
         val rows: List<ArtworkSettingRow>, val signingIn: Boolean = false, val draftUser: String = "", val draftPassword: String = "",
-        val editingKey: Boolean = false, val draftKey: String = "", val keyFor: ArtKeyFor = ArtKeyFor.SGDB,
-        val confirmLogout: Boolean = false, val confirmClearCache: Boolean = false,
+        val editingKey: Boolean = false, val draftKey: String = "",
+        val confirmLogout: Boolean = false, val confirmClearCache: Boolean = false, val confirmOptimize: Boolean = false,
     ) : Screen {
         /** A prompt or dialog is open over the rows: it takes every input. */
-        val dialogOpen: Boolean get() = signingIn || editingKey || confirmLogout || confirmClearCache
+        val dialogOpen: Boolean get() = signingIn || editingKey || confirmLogout || confirmClearCache || confirmOptimize
 
         /** The typed password and key never reach a log or an assertion message. */
         override fun toString(): String =
-            "ArtworkSettings(rows=$rows, signingIn=$signingIn, draftUser=$draftUser, draftPassword=***, editingKey=$editingKey, draftKey=***, keyFor=$keyFor, confirmLogout=$confirmLogout, confirmClearCache=$confirmClearCache)"
+            "ArtworkSettings(rows=$rows, signingIn=$signingIn, draftUser=$draftUser, draftPassword=***, editingKey=$editingKey, draftKey=***, confirmLogout=$confirmLogout, confirmClearCache=$confirmClearCache, confirmOptimize=$confirmOptimize)"
     }
-    /** Settings -> Reset artwork: All or a console; [confirm]: the delete dialog for that scope. */
-    data class ArtworkReset(val scopes: List<ResetScope>, val confirm: ResetScope? = null) : Screen
+    /**
+     * Settings -> Reset artwork: one row per kind of [offered], then All art, each with what it would delete ([sizes],
+     * null while they load); [running]: an art fetch runs, so nothing can be deleted. [confirm]: the delete dialog for
+     * [kind] (null: All art), [stillOn] while that kind is on in Art to fetch (its text says so), [choice] its button the
+     * pad is on ([RESET_CHOICES]).
+     */
+    data class ArtworkReset(
+        val offered: List<ArtSlot> = RESET_KINDS, val sizes: com.nxredux.mobile.scraper.ResetSizes? = null, val running: Boolean = false,
+        val confirm: Boolean = false, val kind: ArtSlot? = null, val stillOn: Boolean = false, val choice: Int = 0,
+    ) : Screen
 }
 
 /** This game list is the main menu's Games tab: every game, under the tab row ([Screen.Games.tabBar]). */
@@ -272,7 +289,7 @@ internal fun isKidsScreen(s: Screen): Boolean = s == Screen.KidsHome || s == Scr
 /** Whether [s] has a text field up ([AppState.textEntryOpen]). */
 internal fun textEntryOpen(s: Screen): Boolean = when (s) {
     is Screen.RaSettings -> s.signingIn
-    is Screen.Onboarding -> s.prompt || s.artSignIn || s.artKey != null   // setup's sign-in and art prompts
+    is Screen.Onboarding -> s.prompt || s.artSignIn || s.artKey   // setup's sign-in and art prompts
     is Screen.ArtworkSettings -> s.signingIn || s.editingKey
     is Screen.FilePicker -> s.prompt != null
     is Screen.Settings -> s.nameDraft != null

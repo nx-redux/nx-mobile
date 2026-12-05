@@ -79,7 +79,7 @@ class PicturesDrawnTest {
             val back = games.flatMap { e ->
                 when (gameListBack(style)) {
                     GameListBack.PLAIN -> emptySet()
-                    GameListBack.BACKDROP -> setOfNotNull(BACKGROUND.takeIf { gameBackground(e, portrait = false) != null })
+                    GameListBack.BACKDROP -> setOfNotNull(BACKGROUND.takeIf { gameBackground(e) != null })
                     GameListBack.LIST_ART -> shownKinds(listArtShown(e, listArt, portrait = false))
                 }
             }

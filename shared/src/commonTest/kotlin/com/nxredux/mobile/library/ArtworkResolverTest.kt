@@ -54,4 +54,19 @@ class ArtworkResolverTest {
             assertEquals(mapOf("e" to ContentRef("M/box2d/e.jpg")), map, "$names")
         }
     }
+
+    @Test fun subArtMapReadsWebpAfterPngJpgAndJpeg() = runTest {
+        val names = listOf("a.webp", "a.png", "b.webp", "b.jpg", "c.WEBP", "d.webp", "d.jpeg", "e.webp")
+        for (order in listOf(names, names.reversed())) {
+            val src = FakeRomsSource(dirs = mapOf("M" to listOf("square"), "M/square" to order))
+            val map = ArtworkResolver(src).subArtMap(src.listChildren(ContentRef("M")), "square")
+            assertEquals(
+                mapOf(
+                    "a" to ContentRef("M/square/a.png"), "b" to ContentRef("M/square/b.jpg"), "c" to ContentRef("M/square/c.WEBP"),
+                    "d" to ContentRef("M/square/d.jpeg"), "e" to ContentRef("M/square/e.webp"),
+                ),
+                map, "$order",
+            )
+        }
+    }
 }

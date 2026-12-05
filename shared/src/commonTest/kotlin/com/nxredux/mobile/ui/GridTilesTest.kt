@@ -6,12 +6,16 @@ import com.nxredux.mobile.library.path
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.StoredGameInfo
+import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.ui.nx.consolePad
+import com.nxredux.mobile.ui.nx.homePictures
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class GridTilesTest {
     private val gba = SystemFolder("Game Boy Advance", "GBA", null, emptyList(), null, null, "Game Boy Advance (GBA)", false)
@@ -40,16 +44,14 @@ class GridTilesTest {
     // (a box-only game too: its box stays in the box slot).
     @Test fun backgroundsFallBackToAbstractArt() {
         val boxOnly = listed("Kirby", box = "b/kirby.png")
-        assertEquals(abstractArtUrl("GBA", "Kirby.gba"), gameBackground(boxOnly, portrait = false))
-        assertEquals(abstractArtUrl("GBA", "Kirby.gba"), gameBackground(boxOnly, portrait = true))
-        assertEquals("s/z.png", gameBackground(listed("Zelda", shot = "s/z.png"), portrait = false))
+        assertEquals(abstractArtUrl("GBA", "Kirby.gba"), gameBackground(boxOnly))
+        assertEquals("s/z.png", gameBackground(listed("Zelda", shot = "s/z.png")))
         // An Android game's background: its icon-less form (the cover shows the icon); a ROM's unchanged.
         val app = boxOnly.copy(system = gba.copy(android = true))
-        assertEquals(abstractAppArtUrl("Kirby.gba", icon = false), gameBackground(app, portrait = false))
-        assertEquals("nxabstract://app/Kirby.gba?icon=0", gameBackground(app, portrait = true))
+        assertEquals(abstractAppArtUrl("Kirby.gba", icon = false), gameBackground(app))
         assertEquals(abstractAppArtUrl("Kirby.gba"), abstractArtFor(app))                       // its cover keeps the icon
         assertEquals(abstractArtFor(boxOnly), abstractBackgroundFor(boxOnly))
-        assertEquals("s/a.png", gameBackground(listed("Alpha", shot = "s/a.png").copy(system = gba.copy(android = true)), portrait = false))
+        assertEquals("s/a.png", gameBackground(listed("Alpha", shot = "s/a.png").copy(system = gba.copy(android = true))))
     }
 
     @Test fun rowsMapToTheirTiles() {
@@ -133,10 +135,114 @@ class GridTilesTest {
     @Test fun heroShotTravelsToTheTileAndBackground() {
         val zelda = listed("Zelda", shot = "s/zelda.png").let { it.copy(game = it.game.copy(heroShot = true)) }
         assertEquals(true, gameGridTiles(listOf(zelda)).single().heroShot)
-        assertEquals("s/zelda.png", gameBackground(zelda, portrait = false))
-        assertEquals(abstractBackgroundFor(zelda), gameBackground(zelda, portrait = true))
+        assertEquals("s/zelda.png", gameBackground(zelda))
         // Home's resume frame is never a hero.
         assertEquals(false, (gridTiles(listOf(MainRow.Pin(zelda, "frame.png"))).single() as GridTile.Game).heroShot)
+    }
+
+    // A game's landscape art goes where a screenshot does, drawn as a hero: wide tiles only, landscape backgrounds only.
+    // It comes before a real screenshot, which a tall or unmeasured tile and a portrait background still draw; an old
+    // hero screenshot gives way to it and still works without one.
+    @Test fun landscapeArtComesBeforeTheScreenshot() {
+        val land = listed("Zelda").let { it.copy(game = it.game.copy(landscapeRef = ContentRef("l/zelda.png"))) }
+        val tile = gameGridTiles(listOf(land)).single()
+        assertEquals("l/zelda.png" to true, tile.screenshotUrl to tile.heroShot)
+        assertEquals(TileArt("l/zelda.png", TileFit.HERO), tileArt(340f, 240f, tile.screenshotUrl, tile.heroShot, tile.abstractUrl))
+        assertEquals(TileArt(abstractArtUrl("GBA", "Zelda.gba"), TileFit.CROP), tileArt(140f, 154f, tile.screenshotUrl, tile.heroShot, tile.abstractUrl))
+        assertEquals("l/zelda.png", gameBackground(land))
+        assertEquals(listOf("l/zelda.png", abstractArtUrl("GBA", "Zelda.gba")), continuePictures(null, land))
+        assertEquals(listOf("l/zelda.png", abstractArtUrl("GBA", "Zelda.gba")), homePictures(MainRow.Pin(land), portrait = false).urls)
+
+        val both = land.copy(game = land.game.copy(screenshotRef = ContentRef("s/zelda.png")))
+        val bothTile = gameGridTiles(listOf(both)).single()
+        assertEquals(Triple("l/zelda.png", true, "s/zelda.png"), Triple(bothTile.screenshotUrl, bothTile.heroShot, bothTile.plainUrl))
+        assertEquals(TileArt("l/zelda.png", TileFit.HERO), tileArt(340f, 240f, bothTile.screenshotUrl, bothTile.heroShot, bothTile.abstractUrl, plain = bothTile.plainUrl))
+        assertEquals(TileArt("s/zelda.png", TileFit.CROP), tileArt(140f, 154f, bothTile.screenshotUrl, bothTile.heroShot, bothTile.abstractUrl, plain = bothTile.plainUrl))
+        assertEquals(TileArt("s/zelda.png", TileFit.CROP), tileArt(0f, 0f, bothTile.screenshotUrl, bothTile.heroShot, bothTile.abstractUrl, plain = bothTile.plainUrl))
+        assertFalse(bothTile.artLess(140f, 154f))
+        assertEquals("s/zelda.png", gameBackground(both))   // the Backdrop: a real screenshot before landscape art's logo
+
+        val oldHero = both.copy(game = both.game.copy(heroShot = true))
+        assertEquals("l/zelda.png" to true, gameGridTiles(listOf(oldHero)).single().let { it.screenshotUrl to it.heroShot })
+        val heroOnly = oldHero.copy(game = oldHero.game.copy(landscapeRef = null))
+        assertEquals("s/zelda.png" to true, gameGridTiles(listOf(heroOnly)).single().let { it.screenshotUrl to it.heroShot })
+    }
+
+    // The Backdrop background: hero, then the real screenshot, then landscape art (its logo last), on any screen.
+    @Test fun backdropBackgroundIsHeroThenScreenshotThenLandscape() {
+        val base = listed("Zelda", shot = "s/zelda.png")
+        val all = base.copy(game = base.game.copy(heroRef = ContentRef("h/zelda.png"), landscapeRef = ContentRef("l/zelda.png")))
+        assertEquals("h/zelda.png", gameBackground(all))
+        val noHero = all.copy(game = all.game.copy(heroRef = null))
+        assertEquals("s/zelda.png", gameBackground(noHero))
+        val landOnly = noHero.copy(game = noHero.game.copy(screenshotRef = null))
+        assertEquals("l/zelda.png", gameBackground(landOnly))
+        val heroOnly = listed("Zelda").let { it.copy(game = it.game.copy(heroRef = ContentRef("h/zelda.png"))) }
+        assertEquals("h/zelda.png", gameBackground(heroOnly))
+        // A hero on file as the screenshot: after a real hero.
+        val standIn = landOnly.copy(game = landOnly.game.copy(screenshotRef = ContentRef("s/zelda.png"), heroShot = true))
+        assertEquals("s/zelda.png", gameBackground(standIn))
+        // Every other place keeps its order: wide tiles, Continue, the top screen and the Details banner never take the hero.
+        val tile = gameGridTiles(listOf(all)).single()
+        assertEquals(Triple("l/zelda.png", true, "s/zelda.png"), Triple(tile.screenshotUrl, tile.heroShot, tile.plainUrl))
+        assertEquals("l/zelda.png", all.game.shotArt.url)
+        assertEquals(listOf("l/zelda.png", abstractArtUrl("GBA", "Zelda.gba")), continuePictures(null, all.copy(game = all.game.copy(screenshotRef = null))))
+        assertEquals(listOf("l/zelda.png", abstractArtUrl("GBA", "Zelda.gba")), homePictures(MainRow.Pin(landOnly.copy(game = all.game.copy(screenshotRef = null))), portrait = false).urls)
+    }
+
+    // The List layout: hero, then the screenshot, never landscape art (its logo would sit under the names).
+    @Test fun listBackgroundIsHeroThenScreenshotNeverLandscape() {
+        val base = listed("Zelda", shot = "s/zelda.png")
+        val all = base.copy(game = base.game.copy(heroRef = ContentRef("h/zelda.png"), landscapeRef = ContentRef("l/zelda.png")))
+        assertEquals("h/zelda.png", listBackground(all))
+        val noHero = all.copy(game = all.game.copy(heroRef = null))
+        assertEquals("s/zelda.png", listBackground(noHero))
+        val landOnly = noHero.copy(game = noHero.game.copy(screenshotRef = null))
+        assertEquals(abstractBackgroundFor(landOnly), listBackground(landOnly))   // landscape art is not used
+        assertEquals(ListArtShown.Full("h/zelda.png"), listArtShown(all, com.nxredux.mobile.settings.GameListArt.SCREENSHOT, portrait = false))
+        assertEquals(ListArtShown.Full(abstractBackgroundFor(landOnly)), listArtShown(landOnly, com.nxredux.mobile.settings.GameListArt.SCREENSHOT, portrait = false))
+        // List Home: the save frame first, then the hero and the screenshot; no landscape art; a tall screen the same.
+        for (portrait in listOf(false, true)) assertEquals(
+            listOf("f/save.png", "h/zelda.png", "s/zelda.png", abstractArtUrl("GBA", "Zelda.gba")),
+            com.nxredux.mobile.ui.nx.listHomePictures(MainRow.Pin(all, shot = "f/save.png"), portrait).urls,
+        )
+        assertEquals(
+            listOf(abstractArtUrl("GBA", "Zelda.gba")),
+            com.nxredux.mobile.ui.nx.listHomePictures(MainRow.Pin(landOnly), portrait = false).urls,
+        )
+    }
+
+    // A tall screen shows the same pictures; wide art there fills the height at the one bias, its left cropped.
+    @Test fun tallScreensDrawWideArtFillingTheHeight() {
+        val base = listed("Zelda", shot = "s/zelda.png")
+        val all = base.copy(game = base.game.copy(heroRef = ContentRef("h/zelda.png"), landscapeRef = ContentRef("l/zelda.png"), boxartRef = ContentRef("b/zelda.png")))
+        assertEquals(1f, TALL_WIDE_ART_BIAS)                                                         // right-aligned
+        assertTrue(isWideArt(all, "h/zelda.png") && isWideArt(all, "l/zelda.png"))
+        assertFalse(isWideArt(all, "s/zelda.png") || isWideArt(all, null))
+        assertTrue(isWideArt(base.copy(game = base.game.copy(heroShot = true)), "s/zelda.png"))      // a hero kept as the screenshot
+        val art = com.nxredux.mobile.settings.GameListArt.SCREENSHOT
+        assertEquals(ListArtShown.Full("h/zelda.png", tallWide = true), listArtShown(all, art, portrait = true))
+        assertEquals(ListArtShown.Full("h/zelda.png"), listArtShown(all, art, portrait = false))
+        assertEquals(ListArtShown.Full("s/zelda.png"), listArtShown(base, art, portrait = true))
+        assertEquals(ListArtShown.Boxed("b/zelda.png", "h/zelda.png", fallbackTallWide = true), listArtShown(all, com.nxredux.mobile.settings.GameListArt.BOX3D, portrait = true))
+        assertEquals(ListArtShown.Full("f/save.png"), listArtShown(all, art, portrait = true, shot = "f/save.png"))   // a save frame is no wide art
+        val home = com.nxredux.mobile.ui.nx.listHomePictures(MainRow.Pin(all, shot = "f/save.png"), portrait = true)
+        assertEquals(setOf("h/zelda.png"), home.tallWide)
+        assertEquals(emptySet(), com.nxredux.mobile.ui.nx.listHomePictures(MainRow.Pin(all, shot = "f/save.png"), portrait = false).tallWide)
+        val landOnly = all.copy(game = all.game.copy(heroRef = null, screenshotRef = null))
+        assertEquals("l/zelda.png", gameBackground(landOnly))
+        assertTrue(isWideArt(landOnly, gameBackground(landOnly)))
+    }
+
+    // A game's square art travels to its tile; Home's resume frame (Save & Quit's) still beats it.
+    @Test fun continue_keeps_the_resume_frame() {
+        val zelda = listed("Zelda", shot = "s/zelda.png").let { it.copy(game = it.game.copy(squareRef = ContentRef("q/zelda.png"))) }
+        assertEquals("q/zelda.png", gameGridTiles(listOf(zelda)).single().squareUrl)
+        val pin = gridTiles(listOf(MainRow.Pin(zelda, "frame.png"))).single() as GridTile.Game
+        assertEquals("frame.png", pin.screenshotUrl)
+        assertEquals(TileArt("frame.png", TileFit.CROP), tileArt(140f, 154f, pin.screenshotUrl, pin.heroShot, pin.abstractUrl, pin.squareUrl))
+        val shelf = gridTiles(listOf(MainRow.Pin(zelda))).single() as GridTile.Game
+        assertEquals(TileArt("q/zelda.png", TileFit.CROP), tileArt(140f, 154f, shelf.screenshotUrl, shelf.heroShot, shelf.abstractUrl, shelf.squareUrl))
     }
 
     // A pinned tool on Home is the Tools tab's tile.
@@ -152,6 +258,24 @@ class GridTilesTest {
         assertEquals("b/B", (gridTiles(listOf(MainRow.Tool(app))).single() as GridTile.Tool).appId)
         assertEquals("b/B", (gridTiles(listOf(MainRow.PinnedTool(app))).single() as GridTile.Tool).appId)
         assertNull((gridTiles(listOf(MainRow.Tool(ToolRow(ToolKind.SETTINGS, "Settings", null)))).single() as GridTile.Tool).appId)
+    }
+
+    // Portrait art travels with a ROM and an Android game alike, into the Backdrop box chain after the 2D box.
+    @Test fun backdropGamesCarryPortraitArt() {
+        val zelda = listed("Zelda").let { it.copy(game = it.game.copy(portraitRef = ContentRef("p/zelda.webp"), wheelRef = ContentRef("w/zelda.webp"))) }
+        val rom = backdropGames(listOf(zelda)).single()
+        assertEquals("p/zelda.webp", rom.portraitUrl)
+        assertEquals(BoxShown.Art3d("p/zelda.webp"), backdropBoxShown(rom))
+        assertEquals(BoxShown.Cover("2/zelda.jpg"), backdropBoxShown(rom.copy(box2dUrl = "2/zelda.jpg")))
+        val android = SystemFolder("Android", ANDROID_TAG, null, emptyList(), android = true)
+        val app = Listed(android, GameEntry(
+            ContentRef("app:a/A"), "a/A", "Alpha", portraitRef = ContentRef("file:///art/a.portrait.webp"), wheelRef = ContentRef("file:///art/a.wheel.webp"),
+            folder = ContentRef("app:"), sourceId = "android", relativeDir = "",
+        ))
+        val game = backdropGames(listOf(app)).single()
+        assertEquals(BoxShown.Art3d("file:///art/a.portrait.webp"), backdropBoxShown(game))
+        assertEquals(BoxShown.Wheel("file:///art/a.wheel.webp"), backdropBoxShown(game, failed = setOf("file:///art/a.portrait.webp")))
+        assertEquals("file:///art/a.portrait.webp", panelArt(BackdropArt.BOX3D, app.game))
     }
 
     // An Android game's tile carries its app id (the icon its tile falls back to) and the art store's screenshot, if any.

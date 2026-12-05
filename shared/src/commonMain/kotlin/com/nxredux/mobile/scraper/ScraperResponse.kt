@@ -22,8 +22,8 @@ data class SsGameInfo(val synopsis: String?, val genre: String?, val year: Strin
 
 data class SsQuota(val today: Int, val max: Int)
 
-/** One `jeuRecherche` result: every name ScreenScraper keeps for it (regional pairs included) and its media. */
-data class SsGame(val names: List<String>, val medias: List<SsMedia>)
+/** One `jeuRecherche` result: every name ScreenScraper keeps for it (regional pairs included), its media, its game [id] and earliest release [year]. */
+data class SsGame(val names: List<String>, val medias: List<SsMedia>, val id: String? = null, val year: String? = null)
 
 /** jeuInfos / ssuserInfos parsing (NX Redux `scraper_api.c:181-256, 377-378`); any failure is NotFound / null, never a throw. */
 object ScraperResponse {
@@ -38,7 +38,7 @@ object ScraperResponse {
     fun parseGame(status: Int, body: String?): GameLookup {
         if (status != 200) return GameLookup.NotFound
         val jeu = parse(body)?.obj("response")?.obj("jeu") ?: return GameLookup.NotFound
-        return GameLookup.Found(medias(jeu), jeu["id"].str() ?: jeu["id"].int()?.toString(), parseInfo(jeu))
+        return GameLookup.Found(medias(jeu), id(jeu), parseInfo(jeu))
     }
 
     /** Null when the game carries none of the four facts. */
@@ -46,13 +46,18 @@ object ScraperResponse {
         val syn = localized(jeu["synopsis"])
         val genreNames = ((jeu["genres"] as? JsonArray).orEmpty().firstOrNull() as? JsonObject)?.get("noms")
         val genre = localized(genreNames)
-        val year = (jeu["dates"] as? JsonArray).orEmpty()
-            .mapNotNull { e -> (e as? JsonObject)?.get("text").str()?.trim()?.take(4)?.takeIf { y -> y.length == 4 && y.all(Char::isDigit) } }
-            .minOrNull()
+        val year = year(jeu)
         val publisher = jeu.obj("editeur")?.get("text").str()?.let(::cleanText)?.takeIf { it.isNotEmpty() }
         val info = SsGameInfo(syn?.second, genre?.second, year, publisher, (syn ?: genre)?.first)
         return info.takeUnless { it.empty }
     }
+
+    /** The earliest 4-digit year among the game's `dates`. */
+    private fun year(jeu: JsonObject): String? = (jeu["dates"] as? JsonArray).orEmpty()
+        .mapNotNull { e -> (e as? JsonObject)?.get("text").str()?.trim()?.take(4)?.takeIf { y -> y.length == 4 && y.all(Char::isDigit) } }
+        .minOrNull()
+
+    private fun id(jeu: JsonObject): String? = jeu["id"].str() ?: jeu["id"].int()?.toString()
 
     private val LANG_ORDER = listOf("en", "fr", "ja")
 
@@ -81,7 +86,7 @@ object ScraperResponse {
             val jeu = e as? JsonObject ?: return@mapNotNull null
             val names = (jeu["noms"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.get("text").str() } +
                 listOfNotNull(jeu["nom"].str())
-            if (names.isEmpty()) null else SsGame(names, medias(jeu))
+            if (names.isEmpty()) null else SsGame(names, medias(jeu), id(jeu), year(jeu))
         }
     }
 
@@ -106,14 +111,17 @@ object ScraperResponse {
 object ScraperMedia {
     val REGIONS = listOf("us", "wor", "eu")
 
-    /** The ScreenScraper media types for [slot], best first; empty for the slots ScreenScraper does not fill (grid, hero). */
+    /**
+     * The ScreenScraper media types for [slot], best first; empty for the slots ScreenScraper does not fill (grid, hero,
+     * square, landscape, portrait).
+     */
     fun typesOf(slot: ArtSlot): List<String> = when (slot) {
         ArtSlot.BOX_3D -> listOf("box-3D")
         ArtSlot.BOX_2D -> listOf("box-2D")
         ArtSlot.SCREENSHOT -> listOf("ss")
         ArtSlot.WHEEL -> listOf("wheel-hd", "wheel")
         ArtSlot.MIX -> listOf("mixrbv2", "mixrbv1")   // v2 first, the newer layout
-        ArtSlot.GRID, ArtSlot.HERO -> emptyList()
+        ArtSlot.GRID, ArtSlot.HERO, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT -> emptyList()
     }
 
     /** Every media for [slot], best first: by type, then by region. */

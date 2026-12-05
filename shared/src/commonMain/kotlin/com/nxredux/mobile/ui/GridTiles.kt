@@ -12,14 +12,17 @@ sealed interface GridTile {
     data class Logo(val res: DrawableResource?, val name: String, val count: Int? = null, val pad: ConsolePad? = null, val countLabel: String? = null) : GridTile     // null res: the name as a title tile; count: its games; pad: its controller (Carousel only); countLabel: the words in the count's place ([consoleDownloadPlay])
     /**
      * null urls: a plain title tile ([appId]: an Android game's, its app icon until the tile is measured); [heroShot]:
-     * the screenshot is a SteamGridDB hero ([tileArt]: wide tiles only); [abstractUrl]: its generated picture
-     * ([abstractArtFor]), the tile's last fallback, drawn as a screenshot.
+     * the picture is wide art, landscape art or a SteamGridDB hero ([tileArt]: wide tiles only); [abstractUrl]: its
+     * generated picture ([abstractArtFor]), the tile's last fallback, drawn as a screenshot; [squareUrl]: its square
+     * art, drawn first in any tile (none on a resume frame, which comes first).
      */
     data class Game(
         val screenshotUrl: String?, val title: String, val appId: String? = null, val heroShot: Boolean = false,
         val abstractUrl: String? = null,
         val resumeFrame: Boolean = false,   // the picture is Continue's resume frame: trimmed of its letterbox and zoomed, as Grid Home's card
         val badge: String? = null,   // a pill on its own row over the name ([GameEntry.badge])
+        val squareUrl: String? = null,
+        val plainUrl: String? = null,   // the real screenshot behind wide art ([shotArt]): a tall or unmeasured tile's
     ) : GridTile
     // appId: an Android app's, drawn with its own icon; backgroundUrl: abstract art ground (Carousel Home); name: the tool's
     // own, for a title (its [lines] may split a word: "Retro" over "Achievements").
@@ -36,7 +39,7 @@ sealed interface GridTile {
  * tile. Such a tile's caption always shows ([com.nxredux.mobile.ui.nx.NxMenuTile]); one with real art shows it lit only.
  */
 internal fun GridTile.Game.artLess(width: Float, height: Float): Boolean =
-    tileArt(width, height, screenshotUrl, heroShot) == null
+    tileArt(width, height, screenshotUrl, heroShot, square = squareUrl, plain = plainUrl) == null
 
 /**
  * A tool's name as a tile shows it: "RetroAchievements" breaks as "Retro / Achievements" and "Cheats & Patches" as
@@ -55,9 +58,10 @@ internal fun gameGridTiles(entries: List<Listed>): List<GridTile.Game> = entries
 
 private fun gameTile(e: Listed, title: String, shot: String? = null) =
     GridTile.Game(
-        shot ?: e.game.screenshotRef?.value, title, e.appId, heroShot = shot == null && e.game.heroShot, abstractUrl = abstractArtFor(e),
+        shot ?: e.game.shotArt.url, title, e.appId, heroShot = shot == null && e.game.shotArt.hero, abstractUrl = abstractArtFor(e),
         resumeFrame = shot != null,   // a hidden save state's frame: trimmed and zoomed, as Continue's
-        badge = e.game.badge,
+        badge = e.game.badge, squareUrl = e.game.squareRef?.value.takeIf { shot == null },
+        plainUrl = e.game.shotArt.plain.takeIf { shot == null && e.game.shotArt.hero },
     )
 
 /**
@@ -77,20 +81,41 @@ internal fun continueFrame(row: MainRow.Continue): String? = row.shot ?: row.res
  * Home's Continue card pictures (and the Game Switcher List's background), in fallback order (the next shows when one
  * fails to load): the [resumeFrame] (its hidden save state's frame, else the resume slot's: [continueFrame]), the
  * screenshot, and last the game's abstract picture ([abstractArtFor]); empty only for a game with none, which the card
- * draws as a title card. A hero screenshot ([com.nxredux.mobile.library.GameEntry.heroShot]) is left out when
- * [portrait], as on every portrait background ([backgroundArt]).
+ * draws as a title card. Wide art in the screenshot's place ([shotArt]) is left out when [portrait], as on every
+ * portrait background ([backgroundArt]).
  */
 internal fun continuePictures(resumeFrame: String?, e: Listed, portrait: Boolean = false): List<String> =
-    listOfNotNull(resumeFrame, backgroundArt(e.game.screenshotRef?.value, e.game.heroShot, portrait), abstractArtFor(e)).distinct()
+    listOfNotNull(resumeFrame, gameShotBackground(e, portrait), abstractArtFor(e)).distinct()
+
+/** [backgroundArt] of [e]'s picture in the screenshot's place ([shotArt]). */
+internal fun gameShotBackground(e: Listed, portrait: Boolean): String? =
+    e.game.shotArt.let { backgroundArt(it.url, it.hero, portrait, it.plain) }
 
 /**
- * A game list's full-screen picture for [e] (the List background, the Backdrop picture, either orientation):
- * [backgroundArt] (the screenshot; a hero one only in landscape), else its abstract picture
+ * The Backdrop layout's full-screen picture for [e], on any screen: [listShotBackground] (its hero, then its
+ * screenshot), then its landscape art, last as it usually carries the game's logo; else its abstract picture
  * ([abstractBackgroundFor]: an Android game's without its icon), a box-only game's too (its real box stays in the box
- * slot).
+ * slot). Wide art on a tall screen is drawn at [TALL_WIDE_ART_BIAS] ([isWideArt]).
  */
-internal fun gameBackground(e: Listed, portrait: Boolean): String? =
-    backgroundArt(e.game.screenshotRef?.value, e.game.heroShot, portrait) ?: abstractBackgroundFor(e)
+internal fun gameBackground(e: Listed): String? =
+    listShotBackground(e) ?: e.game.landscapeRef?.value ?: abstractBackgroundFor(e)
+
+/**
+ * A game list's own picture for [e], made to sit behind it, on any screen: its hero ([GameEntry.heroRef]), then what
+ * its screenshot slot holds. Never landscape art: its logo would sit under the List layout's names.
+ */
+internal fun listShotBackground(e: Listed): String? = e.game.let { g -> g.heroRef?.value ?: g.screenshotRef?.value }
+
+/** The List layout's full-screen picture for [e]: [listShotBackground], else its abstract picture ([abstractBackgroundFor]). */
+internal fun listBackground(e: Listed): String? = listShotBackground(e) ?: abstractBackgroundFor(e)
+
+/**
+ * [url] is [e]'s wide art (its hero, its landscape art, or a hero kept as its screenshot): on a background taller
+ * than wide it fills the height at [TALL_WIDE_ART_BIAS], as a sliver of its middle would show nothing of it.
+ */
+internal fun isWideArt(e: Listed, url: String?): Boolean = url != null && e.game.let { g ->
+    url == g.heroRef?.value || url == g.landscapeRef?.value || (g.heroShot && url == g.screenshotRef?.value)
+}
 
 /**
  * A game's abstract picture as a full-screen background ([gameBackground]): an Android game's without its icon
@@ -144,22 +169,22 @@ internal fun homeOnly(row: MainRow): Nothing = error("${row::class.simpleName} i
 
 /**
  * What a Backdrop game shows: its box ([backdropBoxShown]: Backdrop art's kind [art], then the 3D box art, the 2D front
- * [box2dUrl] in the case and the [wheelUrl]) over its screenshot as the backdrop; null urls are drawn plain. [tag]: its system's, for the console
+ * [box2dUrl] in the case, the [portraitUrl] art and the [wheelUrl]) over its screenshot as the backdrop; null urls are drawn plain. [tag]: its system's, for the console
  * logo on the placeholder box of a game without box art. [appId]: an Android game's, whose placeholder box shows the
  * app icon when it has no screenshot. [abstractUrl]: its generated picture ([abstractArtFor]): the placeholder case's cover.
  */
 data class BackdropGame(
     val boxartUrl: String?, val screenshotUrl: String?, val title: String, val tag: String? = null, val appId: String? = null,
     val box2dUrl: String? = null, val abstractUrl: String? = null,
-    val wheelUrl: String? = null, val art: BackdropArt = BackdropArt.BOX3D,
+    val wheelUrl: String? = null, val art: BackdropArt = BackdropArt.BOX3D, val portraitUrl: String? = null,
 )
 
 internal fun backdropGames(entries: List<Listed>, art: BackdropArt = BackdropArt.BOX3D): List<BackdropGame> =
     entries.map {
         BackdropGame(
-            it.game.boxartRef?.value, it.game.screenshotRef?.value, it.shown, it.system.tag, it.appId,
+            it.game.boxartRef?.value, it.game.shotArt.url, it.shown, it.system.tag, it.appId,
             box2dUrl = it.game.box2dRef?.value, abstractUrl = abstractArtFor(it),
-            wheelUrl = it.game.wheelRef?.value, art = art,
+            wheelUrl = it.game.wheelRef?.value, art = art, portraitUrl = it.game.portraitRef?.value,
         )
     }
 

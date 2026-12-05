@@ -17,7 +17,7 @@ import yaml
 CORE_PROFILES = {c: c for c in (
     "a5200 armsx2 azahar fake08 fbneo fceumm flycast gambatte gearcoleco genesis_plus_gx gpsp handy "
     "mednafen_pce_fast mednafen_supafaust mednafen_vb mednafen_wswan mgba mupen64plus_next pcsx_rearmed picodrive "
-    "pokemini ppsspp prboom prosystem race snes9x stella2014 swanstation yabasanshiro"
+    "pokemini ppsspp prboom prosystem px68k race snes9x stella2014 swanstation yabasanshiro"
 ).split()}
 CORE_PROFILES["melondsds"] = "melonds_ds"
 
@@ -27,7 +27,7 @@ CORE_DEFAULT = {
     "fceumm": "FC", "flycast": "DC", "gambatte": "GB", "gearcoleco": "COLECO", "genesis_plus_gx": "MD", "gpsp": "GBA",
     "handy": "LYNX", "mednafen_pce_fast": "PCE", "mednafen_supafaust": "SFC", "mednafen_vb": "VB",
     "mednafen_wswan": "WSC", "mgba": "GBA", "mupen64plus_next": "N64", "pcsx_rearmed": "PS", "picodrive": "MD",
-    "pokemini": "PKM", "ppsspp": "PSP", "prboom": "PRBOOM", "prosystem": "A7800", "race": "NGP", "snes9x": "SFC",
+    "pokemini": "PKM", "ppsspp": "PSP", "prboom": "PRBOOM", "prosystem": "A7800", "px68k": "X68000", "race": "NGP", "snes9x": "SFC",
     "stella2014": "A2600", "swanstation": "PS", "yabasanshiro": "SATURN", "melonds_ds": "NDS",
 }
 
@@ -56,10 +56,13 @@ IGNORED = {
 }
 
 # Folders a core reads under the system dir whose files the user keeps flat in Bios/<TAG>/ (BiosFolders.subdir).
-FLAT_SUBDIRS = ("dc/", "pcsx2/bios/")
+FLAT_SUBDIRS = ("dc/", "pcsx2/bios/", "keropi/")
 
 # Not BIOS: configs, fonts, palettes, samples, text, and a core's own runtime data (PS2 NVRAM / MechaCon).
 NON_BIOS_EXT = {"cfg", "ttf", "otf", "pal", "wav", "txt", "xml", "json", "png", "ini", "dat", "md", "nvm", "mec"}
+
+# BIOS dumps named with one of those extensions: PX68K's IPL and font ROMs.
+BIOS_NAMES = {"iplrom.dat", "iplrom30.dat", "iplromco.dat", "iplromxv.dat", "cgrom.dat"}
 
 # Files a core writes as it runs (flycast's settings and clock): the user's own, never brought in from a pack.
 RUNTIME_DATA = {"dc_nvmem.bin"}
@@ -117,7 +120,7 @@ def ext_of(name):
 
 def looks_like_bios(name):
     """A real file name: no placeholder (<module>), no spaces-only label, an extension that is not config or text."""
-    return "<" not in name and ext_of(name) != "" and ext_of(name) not in NON_BIOS_EXT
+    return "<" not in name and ext_of(name) != "" and (ext_of(name) not in NON_BIOS_EXT or name in BIOS_NAMES)
 
 
 def console_of(core, entry):

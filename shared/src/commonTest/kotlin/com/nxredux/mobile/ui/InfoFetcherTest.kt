@@ -3,16 +3,19 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.gametime.FixedOffsetCalendar
 import com.nxredux.mobile.scraper.GameInfoFiles
 import com.nxredux.mobile.scraper.GameInfoStore
+import com.nxredux.mobile.scraper.GameMatch
 import com.nxredux.mobile.scraper.InfoResult
 import com.nxredux.mobile.scraper.JobPause
 import com.nxredux.mobile.scraper.LibraryGameRef
 import com.nxredux.mobile.scraper.QuietArt
 import com.nxredux.mobile.scraper.Scrape
 import com.nxredux.mobile.scraper.ScreenScraperSource
+import com.nxredux.mobile.scraper.SourceId
 import com.nxredux.mobile.scraper.SourceStop
 import com.nxredux.mobile.scraper.SsGameInfo
 import com.nxredux.mobile.scraper.SsQuota
 import com.nxredux.mobile.scraper.StoredGameInfo
+import com.nxredux.mobile.scraper.put
 import com.nxredux.mobile.storage.MemoryPrivateFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -52,7 +55,7 @@ class InfoFetcherTest {
         val artless = HashSet<String>()
         val artAsked = mutableListOf<String>()
         /** The quiet art run: by default it stores the info its lookup brings, as the engine does, and finishes. */
-        var artAnswer: suspend (LibraryGameRef) -> QuietArt = { ref -> store.write(ref, StoredGameInfo("Blocks fall.", null, "1989", null, "en", "42", 1L)); QuietArt.DONE }
+        var artAnswer: suspend (LibraryGameRef) -> QuietArt = { ref -> store.put(ref, StoredGameInfo("Blocks fall.", null, "1989", null, "en", "42", 1L)); QuietArt.DONE }
         val fetcher = InfoFetcher(
             CoroutineScope(StandardTestDispatcher(scope.testScheduler)), store,
             lookup = { ref -> asked += ref.gamePath; answer(ref) },
@@ -189,6 +192,16 @@ class InfoFetcherTest {
         assertEquals(listOf(game(1).gamePath), rig.fetched)
         rig.fetcher.follow(game(1)); advanceUntilIdle()
         assertEquals(1, rig.asked.size)   // stored: not asked again
+    }
+
+    @Test fun an_ids_only_file_is_still_fetched_and_keeps_its_ids() = runTest {
+        val rig = Rig(this)
+        rig.store.updateMatch(game(1)) { it.picked(SourceId.SGDB, "7") }
+        rig.fetcher.follow(game(1)); advanceUntilIdle()
+        assertEquals(listOf(game(1).gamePath), rig.asked)
+        val stored = rig.store.read(game(1))
+        assertEquals("Blocks fall.", stored?.synopsis)
+        assertEquals(GameMatch(ssId = "42", sgdbId = "7", sgdbPicked = true), stored?.match)
     }
 
     @Test fun a_game_without_its_art_gets_the_art_run_instead_of_the_info_lookup() = runTest {

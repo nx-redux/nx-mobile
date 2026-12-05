@@ -9,7 +9,6 @@ import com.nxredux.mobile.scraper.QuietArt
 import com.nxredux.mobile.scraper.ScreenScraperSource
 import com.nxredux.mobile.scraper.SourceStop
 import com.nxredux.mobile.scraper.SsQuota
-import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.tryOr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -24,11 +23,11 @@ import kotlinx.coroutines.sync.withLock
 /**
  * The top screen's background art and info fetch: the game the highlight rests on for [restMs] gets the quiet art run
  * when it lacks art ([wantsArt]; once per game this process, as art no source has is not asked for on every highlight),
- * its info coming with that lookup; otherwise it is looked up for its info alone when it has none stored and no
- * remembered miss. Scrolling a list asks nothing. One lookup at a time, none while an Artwork run asks
- * ScreenScraper. The daily limit or a lasting refusal (a blocked app) stops it until the next local day, a failure
- * (offline, ScreenScraper unavailable, an unreadable answer) for [RETRY_MS]; silently either way: nothing here throws
- * or tells the user.
+ * its info coming with that lookup; otherwise it is looked up for its info alone when it has none stored (a file with
+ * only its match has none) and no remembered miss. Scrolling a list asks nothing. One lookup at a time, none while an
+ * Artwork run asks ScreenScraper. The daily limit or a lasting refusal (a blocked app) stops it until the next local
+ * day, a failure (offline, ScreenScraper unavailable, an unreadable answer) for [RETRY_MS]; silently either way:
+ * nothing here throws or tells the user.
  *
  * [follow] is called on [scope]'s thread (the UI's), and the state below is only touched there.
  */
@@ -110,17 +109,17 @@ class InfoFetcher(
             if (r == null || r == QuietArt.BUSY) return
             artTried += ref.gamePath
             if (r == QuietArt.DONE) {
-                if (store.read(ref) != null) _fetched.emit(ref.gamePath)
+                if (store.read(ref)?.hasFacts == true) _fetched.emit(ref.gamePath)
                 return
             }
             // Not wanted (the art arrived meanwhile, or the game is hidden): its info alone, as for a game with art.
         }
-        if (ref.gamePath in unstorable || store.read(ref) != null || store.isMiss(ref.gamePath)) return
+        if (ref.gamePath in unstorable || store.read(ref)?.hasFacts == true || store.isMiss(ref.gamePath)) return
         val r = tryOr({ e -> stoppedUntil = stopAfter(e); null }) { lookup(ref) }
         when (r) {
             null -> Unit
             is InfoResult.Found ->
-                if (store.write(ref, StoredGameInfo.of(r.info, r.ssId, now()))) _fetched.emit(ref.gamePath) else unstorable += ref.gamePath
+                if (store.writeFacts(ref, r.info, r.ssId, now())) _fetched.emit(ref.gamePath) else unstorable += ref.gamePath
             InfoResult.Missing -> store.markMiss(ref.gamePath)
             InfoResult.Failed -> stoppedUntil = now() + RETRY_MS
         }

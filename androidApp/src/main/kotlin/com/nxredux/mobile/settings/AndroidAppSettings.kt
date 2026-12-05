@@ -22,6 +22,10 @@ class AndroidAppSettings(context: Context) : AppSettings {
     private val app = context.applicationContext
     private val prefs = Prefs.open(context, PREFS_NAME)
 
+    init {
+        prefs.edit { remove("tgdb_api_key") }   // the TheGamesDB key of an earlier version, no longer used
+    }
+
     private fun bool(key: String, default: Boolean): ReadWriteProperty<Any?, Boolean> = object : ReadWriteProperty<Any?, Boolean> {
         override fun getValue(thisRef: Any?, property: KProperty<*>): Boolean = prefs.getBoolean(key, default)
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: Boolean) = prefs.edit { putBoolean(key, value) }
@@ -146,13 +150,17 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var ssPassword: String? by nullableString(KEY_SS_PASSWORD)
 
     override var sgdbApiKey: String? by nullableString(KEY_SGDB_KEY)
-    override var tgdbApiKey: String? by nullableString(KEY_TGDB_KEY)
 
     override var artReplaceExisting: Boolean by bool(KEY_ART_REPLACE, false)
     override var artBox2d: Boolean by bool(KEY_ART_BOX2D, false)
     override var artWheel: Boolean by bool(KEY_ART_WHEEL, false)
     override var artMix: Boolean by bool(KEY_ART_MIX, false)
+    override var artSquare: Boolean by bool(KEY_ART_SQUARE, true)
+    override var artLandscape: Boolean by bool(KEY_ART_LANDSCAPE, true)
+    override var artPortrait: Boolean by bool(KEY_ART_PORTRAIT, true)
+    override var artHero: Boolean by bool(KEY_ART_HERO, true)
     override var fetchGameInfo: Boolean by bool(KEY_FETCH_GAME_INFO, true)
+    override var sgdbTipHidden: Boolean by bool(KEY_SGDB_TIP_HIDDEN, false)
     override var artWheelMigrated: Boolean by bool(KEY_ART_WHEEL_MIGRATED, false)
 
     override var showHomeTab: Boolean by bool(KEY_SHOW_HOME_TAB, MenuStyles.DEFAULT_TAB_SHOWN)
@@ -390,7 +398,12 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_ART_BOX2D = "art_box2d"
         private const val KEY_ART_WHEEL = "art_wheel"
         private const val KEY_ART_MIX = "art_mix"
+        private const val KEY_ART_SQUARE = "art_square"
+        private const val KEY_ART_LANDSCAPE = "art_landscape"
+        private const val KEY_ART_PORTRAIT = "art_portrait"
+        private const val KEY_ART_HERO = "art_hero"
         private const val KEY_FETCH_GAME_INFO = "fetch_game_info"
+        private const val KEY_SGDB_TIP_HIDDEN = "sgdb_tip_hidden"
         private const val KEY_ART_WHEEL_MIGRATED = "art_wheel_migrated"
         private const val KEY_SHOW_HOME_TAB = "show_home_tab"
         private const val KEY_SHOW_CONSOLES_TAB = "show_consoles_tab"
@@ -457,7 +470,6 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_MENU_ACCENT = "menu_accent"
         private const val KEY_MENU_ACCENT2 = "menu_accent2"
         private const val KEY_SGDB_KEY = "sgdb_api_key"
-        private const val KEY_TGDB_KEY = "tgdb_api_key"
         private const val KEY_GAME_TIME_DEVICE = "game_time_device_id"
     }
 }

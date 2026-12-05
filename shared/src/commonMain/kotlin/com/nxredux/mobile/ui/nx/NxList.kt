@@ -74,6 +74,8 @@ data class NxRow(
      * name over the group's first row ([NX_ROW_HEADER_LINE], [NX_ROW_HEADER_GAP]).
      */
     val header: String? = null,
+    /** [tag] after the label and its secondary instead of before (a game list's "MATCHED"). */
+    val tagAfter: Boolean = false,
 )
 
 /** Aim for ~this physical row height on any display; the row count follows from the list height. A rich row targets 1.5x this. */
@@ -240,24 +242,25 @@ private fun NxListRow(
         if (tag == null && icon == null) NxListRowLabel(row, selected, lit, style, textModifier)
         else Row(textModifier.alpha(if (row.enabled) 1f else NX_DISABLED_ALPHA), verticalAlignment = Alignment.CenterVertically) {   // role: a disabled row
             if (icon != null) NxRowIcon(icon, lit, style)
-            if (tag != null) NxRowTag(tag, lit, style)
+            if (tag != null && !row.tagAfter) NxRowTag(tag, lit, style)
             // The pill wraps the icon, the tag and the label; the label alone scrolls (marquee) or ellipsizes in what's left.
             NxListRowLabel(row.copy(enabled = true), selected, lit, style, Modifier.weight(1f, fill = false))
+            if (tag != null && row.tagAfter) NxRowTag(tag, lit, style, after = true)
         }
     }
 }
 
 /**
  * A row's [NxRow.tag] (List Home's "Continue", as the handheld's `home_list_layout.c` tag): 15 sp on a 20 sp line,
- * padded 2 x 8 dp in a round pill, 10 dp before the label. Unlit: the list text at 14% behind
+ * padded 2 x 8 dp in a round pill, 10 dp before the label ([after]: 10 dp after it). Unlit: the list text at 14% behind
  * the list text; lit: black at 14% over the pill, its text in the on-pill ink.
  */
 @Composable
-private fun NxRowTag(tag: String, lit: Boolean, style: NxListRowStyle) {
+private fun NxRowTag(tag: String, lit: Boolean, style: NxListRowStyle, after: Boolean = false) {
     val colors = style.colors
     val fill = if (lit) Color.Black.copy(alpha = NX_TAG_FILL_ALPHA) else colors.inkFaint   // role: lit, the tag pill on the accent
     Box(
-        Modifier.padding(end = 10.dp).background(fill, RoundedCornerShape(50))
+        Modifier.padding(start = if (after) 10.dp else 0.dp, end = if (after) 0.dp else 10.dp).background(fill, RoundedCornerShape(50))
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Text(

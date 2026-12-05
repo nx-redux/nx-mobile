@@ -404,7 +404,7 @@ class AppState(
         picks = { artworkController?.picks().orEmpty() },               // a picked extra game slot keeps its mirror file
         heroShots = { artworkController?.heroShots().orEmpty() },       // a SteamGridDB hero screenshot keeps hero drawing
         badgeChoices = { deps.userData.readBadges() },                   // a game's own badge choice wins over its tags
-        legacyMove = { legacyArtMove },                                  // old grid/ and hero/ files move once
+        legacyMove = { legacyArtMove },                                  // old grid/ files move once
         playlists = playlistMigrator.writes,                             // a disc set's game moves to the playlist written for it
     )
 
@@ -535,6 +535,9 @@ class AppState(
      * ([menuFree]). Declared before its readers; it follows the panels from where they are built ([artPanel]).
      */
     private val _panelOpen = MutableStateFlow(false)
+    /** The art panel game list's "Search another name…" prompt text; null while it is closed. Declared before [closeArtPanel]'s first call. */
+    private val _artNameDraft = MutableStateFlow<String?>(null)
+    val artNameDraft: StateFlow<String?> = _artNameDraft.asStateFlow()
     private var updateAskGuard: Job? = null   // as [androidAskGuard], for the update dialog (declared first: [updatePopup] may set it while built)
     private val _updateScroll = MutableSharedFlow<Int>(extraBufferCapacity = 8)
     /** The update dialog's (or About's confirm's) d-pad up (-1) / down (+1), for notes taller than the dialog. */
@@ -1164,11 +1167,15 @@ class AppState(
         if (r.ui) withContext(uiContext) { steps() } else steps()
     }
 
-    /** The app left the foreground: art results still waiting are written now, not left to a debounce a kill would lose. */
+    /**
+     * The app left the foreground: art results and a running job's Change art lists still waiting are written now, not
+     * left to a debounce a kill would lose.
+     */
     fun onBackground() {
         kidsUi.kidsCloseUnlock()   // the unlock PIN or sheet never waits behind another app for the kid to come back to
         if ((_screen.value as? Screen.Settings)?.section == SettingsSection.SHORTCUTS) { controlBindings.closeShortcuts(); settingsUi.refreshSettings() }
         scope.launch { libraryIndex.flushArt() }
+        artworkController?.let { c -> scope.launch { c.flushOptions() } }
     }
 
     /**
@@ -1733,7 +1740,7 @@ class AppState(
 
     /** The first of the page's two buttons side by side ([setupButtons]), its row index; null when the page has no pair. */
     private fun setupButtonPair(): Int? = when (val s = _screen.value) {
-        is Screen.Onboarding -> s.touchRows?.takeIf { !s.prompt && !s.artSignIn && s.artKey == null && setupButtons(it, button = true) == 2 }?.let { it.size - 2 }
+        is Screen.Onboarding -> s.touchRows?.takeIf { !s.prompt && !s.artSignIn && !s.artKey && setupButtons(it, button = true) == 2 }?.let { it.size - 2 }
         Screen.AddFirstExtra, is Screen.AndroidGamesStep -> 0
         is Screen.StorageUpgrade -> 0.takeIf { storageUpgradeRows(s).size == 2 }
         is Screen.CopySaves -> 0.takeIf { !s.busy && copySavesRows(s).size == 2 }
@@ -3655,7 +3662,8 @@ class AppState(
     private fun artworkRef(tag: String, g: GameEntry, datTitle: String? = null): LibraryGameRef {
         val art = ArtRefs(
             g.boxartRef?.value, g.box2dRef?.value, g.screenshotRef?.value,
-            wheel = g.wheelRef?.value, mix = g.mixRef?.value, heroShot = g.heroShot,
+            wheel = g.wheelRef?.value, mix = g.mixRef?.value, heroShot = g.heroShot, square = g.squareRef?.value,
+            landscape = g.landscapeRef?.value, portrait = g.portraitRef?.value, hero = g.heroRef?.value,
         )
         return LibraryGameRef(
             gamePath = g.path, tag = tag, name = g.shownName, fileName = g.fileName, rom = g.ref, sourceId = g.sourceId,
@@ -3686,20 +3694,23 @@ class AppState(
     private fun shownAndroidConsole(): SystemFolder? = androidConsole?.takeIf { it.games.isNotEmpty() }
 
     /**
-     * The Android games console's games for the scraper: by app id and label, "has art" when a screenshot is stored (a
-     * fetch never wants a box) and, while Mix is on, its mix when it has an input, with the store's pictures as their
-     * art. The game path is the entry's own ([path]), as the game menu's art panel names the game by it.
+     * The Android games console's games for the scraper: by app id and label, [ArtHave] with a screenshot when one is
+     * stored (landscape art standing in for one, as a ROM's does) and, while Mix is on, its mix when it has an input,
+     * with the store's pictures as their art. Its box is not in [ArtHave] (always "had"): the boxes and wheel an app
+     * lacks are counted by the engine against what ScreenScraper was found to have none of
+     * ([com.nxredux.mobile.scraper.ScrapeEngine.androidWants]). The game path is the entry's own ([path]), as the game
+     * menu's art panel names the game by it.
      */
     private fun androidArtworkGames(): List<LibraryGameRef> = shownAndroidConsole()?.games.orEmpty().map { g ->
-        val art = ArtRefs(box2d = g.box2dRef?.value, screenshot = g.screenshotRef?.value, wheel = g.wheelRef?.value, mix = g.mixRef?.value, heroShot = g.heroShot)
+        val art = ArtRefs(
+            boxart = g.boxartRef?.value, box2d = g.box2dRef?.value, screenshot = g.screenshotRef?.value, wheel = g.wheelRef?.value, mix = g.mixRef?.value,
+            heroShot = g.heroShot, square = g.squareRef?.value, landscape = g.landscapeRef?.value, portrait = g.portraitRef?.value,
+            hero = g.heroRef?.value,
+        )
         LibraryGameRef(
             gamePath = g.path, tag = ANDROID_TAG, name = g.shownName, fileName = g.fileName, rom = g.ref, sourceId = g.sourceId,
             relativeDir = g.relativeDir, folderGame = false,
-            // No 3D box: its mix input is a screenshot that is not a hero, or a 2D box.
-            have = ArtHave(
-                box = true, boxart = false, screenshot = g.screenshotRef != null, box2d = g.box2dRef != null, wheel = g.wheelRef != null,
-                mix = g.mixRef != null, needMix = settings.artMix, heroShot = g.heroShot,
-            ),
+            have = ArtHave.of(art, needMix = settings.artMix).copy(box = true),
             android = true, art = art,
         )
     }
@@ -3787,6 +3798,7 @@ class AppState(
                     return groups.toMutableList().apply { add(at, android.displayName to setOf(ANDROID_TAG)) }
                 }
             },
+            deps.openUrl,
         ).also { screens -> scope.launch { c.state.collect { screens.onState(it) } } }
     }
 
@@ -3796,16 +3808,20 @@ class AppState(
      * the flush after it writes anything still batched.
      */
     private val artPanels: ArtPanelController? = artworkController?.let { c ->
-        ArtPanelController(scope, c, deps.settings, onPicked = { scope.launch { libraryIndex.flushArt() } }, onLayoutSwitched = ::syncArtLayout)
+        ArtPanelController(
+            scope, c, deps.settings, onPicked = { scope.launch { libraryIndex.flushArt() } },
+            onAskName = { _artNameDraft.value = it }, resolve = ::resolveOne,
+            onGamePicked = { path -> scope.launch { topScreen.refreshGameMeta(path) } },
+        )
     }
     private val noArtPanel = MutableStateFlow<ArtPanel?>(null)
     private val _artLayout = MutableStateFlow(ArtLayout(deps.settings.backdropArt, deps.settings.gameListArt))
     /**
      * Layouts → Backdrop art and List art as the screens draw them: the open list, its background, the top screen and
-     * the Game Switcher read this, so a change made over a list (the art panel's Switch) shows at once.
+     * the Game Switcher read this.
      */
     val artLayout: StateFlow<ArtLayout> = _artLayout.asStateFlow()
-    /** [artLayout] follows the settings (after Settings' rows, its reset, and the art panel's Switch). */
+    /** [artLayout] follows the settings (after Settings' rows and its reset). */
     private fun syncArtLayout() { _artLayout.value = ArtLayout(deps.settings.backdropArt, deps.settings.gameListArt) }
     /** The art panel; null while closed (always, without a controller). */
     val artPanel: StateFlow<ArtPanel?> = artPanels?.panel ?: noArtPanel
@@ -3827,18 +3843,31 @@ class AppState(
         ra.closeRaPanel()
         panels.open(entry, fetchFirst)
     }
-    /** A tap on the art panel's tile [index] (Search again at the tiles' count): picks it. */
-    fun artPanelTap(index: Int) { artPanels?.tap(index) }
-    /** A tap on the art panel question's Switch ([switch]) or Keep: Switch writes Layouts → Backdrop art (and List art). */
-    fun artPanelAnswer(switch: Boolean) { artPanels?.answer(switch) }
+    /** A tap on the art panel's tile [index] (in its game list, a choice): picks it. Not under the name prompt. */
+    fun artPanelTap(index: Int) { if (_artNameDraft.value == null) artPanels?.tap(index) }
+    /** A tap on the art panel's tab [index]. Not under the name prompt. */
+    fun artPanelTab(index: Int) { if (_artNameDraft.value == null) artPanels?.selectTab(index) }
     /** Closes the art panel (a tap beside it). */
-    fun closeArtPanel() { artPanels?.close() }
+    fun closeArtPanel() { _artNameDraft.value = null; artPanels?.close() }
+    /** The art panel's name prompt's live text. */
+    fun artNameDraft(text: String) { if (_artNameDraft.value != null) _artNameDraft.value = text }
+    /** The name prompt's A searches the game list for the name; B (or START) leaves it. */
+    private fun onArtNameButton(draft: String, button: NxButton) {
+        when (button) {
+            NxButton.A -> if (draft.isNotBlank()) { _artNameDraft.value = null; artPanels?.searchName(draft) }
+            NxButton.B, NxButton.START -> _artNameDraft.value = null
+            else -> Unit
+        }
+    }
 
     /** The Artwork sign-in modal's live username / password (the composable reports every change). */
     fun artworkDraftUser(text: String) { artworkScreens?.draftUser(text) }
     fun artworkDraftPassword(text: String) { artworkScreens?.draftPassword(text) }
-    /** The key prompt's live text (SteamGridDB or TheGamesDB). */
+    /** The key prompt's live text (SteamGridDB). */
     fun artworkDraftKey(text: String) { artworkScreens?.draftKey(text) }
+
+    /** A tap on one of Reset artwork's confirm buttons ([RESET_CHOICES]). */
+    fun artworkResetChoose(choice: Int) { artworkScreens?.chooseReset(choice) }
 
     /**
      * The art fetch job as it moves (null without a controller): the Artwork stage is drawn again on each emission, so
@@ -3854,6 +3883,10 @@ class AppState(
 
     /** A tap on the stage's word [index]: on the page, select and open it; on a page, that word's page in place ([ArtworkScreenController.wordTap]). */
     fun artworkWordTap(index: Int) { artworkScreens?.wordTap(index) }
+
+    /** A tap on the Artwork page's key card button [index] ([SGDB_TIP_BUTTONS]) or its link ([ArtworkScreenController.tipTap]). */
+    fun artworkTipTap(index: Int) { artworkScreens?.tipTap(index) }
+    fun artworkTipLink() { artworkScreens?.tipLink() }
 
     /** The page the root previews while [action] is highlighted; null for none ([ArtworkScreenController.preview]). */
     fun artworkPreview(action: ArtworkAction): Screen? = artworkScreens?.preview(action)
@@ -4241,7 +4274,8 @@ class AppState(
         (_screen.value as? Screen.Onboarding)?.let { onboardingUi.onOnboardingButton(it, button); return }
         netplay?.takeIf { it.page.value != null }?.let { it.onButton(button); return }   // the Netplay sheet over a game list
         // The row edit takes the press (A first, then LEFT / RIGHT), or on two panes has the page hear LEFT / RIGHT as its own B / A.
-        val heard = settingsUi.onRowEditButton(_screen.value, button) ?: return
+        val edited = settingsUi.onRowEditButton(_screen.value, button) ?: return
+        val heard = if (settingsUi.settingsSplit) artworkTwoPaneButton(_screen.value, edited, _selection.value.index) else edited
         // A held direction turned into B or A acts once: its repeats would climb or open one page per repeat.
         if (repeat && heard != button) return
         onPageButton(heard, repeat)
@@ -4262,6 +4296,7 @@ class AppState(
         (_screen.value as? Screen.Games)?.let { s ->
             s.search?.let { if (s.isTab) onSearchButton(s, it, button) else onListSearchButton(s, it, button); return }   // the tab's is START's
             s.layoutMenu?.let { onLayoutMenuButton(s, it, button); return }
+            _artNameDraft.value?.let { onArtNameButton(it, button); return }
             if (artPanel.value != null) { artPanels?.onButton(button); return }   // the art panel takes every press while open
             ra.raPanel.value?.let { ra.onRaPanelButton(it, button); return }
         }
@@ -4397,12 +4432,12 @@ class AppState(
             is Screen.Onboarding -> when {
                 s.prompt -> signIn("setup-ra", s.draftUser, s.draftPassword, ::onboardingDraftUser, ::onboardingDraftPassword)
                 s.artSignIn -> signIn("setup-art", s.draftUser, s.draftPassword, ::onboardingDraftUser, ::onboardingDraftPassword)
-                s.artKey != null -> one("setup-key-${s.artKey}", "Key", s.draftKey, ::onboardingDraftKey)
+                s.artKey -> one("setup-key", "Key", s.draftKey, ::onboardingDraftKey)
                 else -> null
             }
             is Screen.ArtworkSettings -> when {
                 s.signingIn -> signIn("art", s.draftUser, s.draftPassword, ::artworkDraftUser, ::artworkDraftPassword)
-                s.editingKey -> one("art-key-${s.keyFor}", "Key", s.draftKey, ::artworkDraftKey)
+                s.editingKey -> one("art-key", "Key", s.draftKey, ::artworkDraftKey)
                 else -> null
             }
             is Screen.FilePicker -> s.prompt?.let { one("folder", "Folder name", it, ::filePickerDraft) }
@@ -4465,7 +4500,8 @@ class AppState(
                 if (s.menu != null) { closeContextMenu(); return true }
                 if (s.search != null) { _screen.value = s.copy(search = null); return true }
                 if (s.layoutMenu != null) { _screen.value = s.copy(layoutMenu = null); return true }
-                if (artPanel.value != null) { artPanels?.onButton(NxButton.B); return true }   // closes it, or keeps on its question
+                if (_artNameDraft.value != null) { _artNameDraft.value = null; return true }
+                if (artPanel.value != null) { artPanels?.onButton(NxButton.B); return true }   // closes its sheet, else it
                 if (ra.backRaPanel()) return true
                 // The Games tab is the main menu: its B is the menu's (nothing to pop), a pushed one's goes back under it.
                 if (s.isTab) return if (s.tabBar?.pushed == true) { popHiddenTab(); true } else false
@@ -4603,6 +4639,8 @@ class AppState(
         installedCache = apps
         if (kidsUi.withKidsApps(emptyList()) != appsTab) swapMainRows()   // Kids Mode's Apps tab: an allowed app installed or removed
         onLauncherChanged()
+        // Read again: a file manager or Device Sync may have changed the apps' art folder while the app was away.
+        tryQuietly { deps.androidArtStore?.load(fresh = true) }
         applyAndroidConsole()
         maybeAskAndroidGames()   // a game installed since the menu showed
     }
@@ -4614,11 +4652,12 @@ class AppState(
     }
 
     /**
-     * Rebuilds [androidConsole]; the main menu's rows follow when they were built with another, and so does an open
+     * Rebuilds [androidConsole] (the art store read first, when it was not yet); the main menu's rows follow when they were built with another, and so does an open
      * Android list showing another with no menu over it (an emptied one leaves as B would). Compared with what each
      * shows, not the field's last value, so a refresh cancelled halfway is completed by the next.
      */
     private suspend fun applyAndroidConsole() {
+        tryQuietly { deps.androidArtStore?.load() }
         val next = buildAndroidConsole()
         // Only a changed console replaces the field: an equal rebuild (every return to the app) keeps the Games tab's list.
         if (next != androidConsole) androidConsole = next

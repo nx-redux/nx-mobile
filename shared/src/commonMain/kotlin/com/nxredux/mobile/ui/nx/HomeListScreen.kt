@@ -133,7 +133,7 @@ internal fun HomeListScreen(
 @Composable
 private fun ListHomePicture(games: List<MainRow>, at: () -> Int, portrait: Boolean, from: Float) {
     val row = games.getOrNull(at())
-    val pictures = remember(row, portrait) { row?.let { homePictures(it, portrait) } }
+    val pictures = remember(row, portrait) { row?.let { listHomePictures(it, portrait) } }
     val ground = LocalNxColors.current.background
     Crossfade(pictures, Modifier.fillMaxSize().padding(start = from.dp), animationSpec = tween(LIST_PICTURE_MS), label = "list picture") { p ->
         if (p == null || p.urls.isEmpty()) return@Crossfade

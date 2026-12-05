@@ -8,10 +8,10 @@ import com.nxredux.mobile.NotificationIds
 
 /** The notification's pure parts (unit-tested). */
 internal object ScrapeNotificationText {
-    const val TITLE = "Fetching artwork"
+    const val TITLE = "Fetching game details"
     private val COUNT = Regex("""(\d+)\s*/\s*(\d+)""")
 
-    /** The (done, total) in the controller's progress text ("Fetching art 3/10"), or null. */
+    /** The (done, total) in the controller's progress text ("Fetching details 3/10"), or null. */
     fun progressOf(text: String?): Pair<Int, Int>? {
         val m = text?.let { COUNT.find(it) } ?: return null
         val done = m.groupValues[1].toIntOrNull() ?: return null; val total = m.groupValues[2].toIntOrNull() ?: return null

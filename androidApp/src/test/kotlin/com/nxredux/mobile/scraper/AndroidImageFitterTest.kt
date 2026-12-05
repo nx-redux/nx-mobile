@@ -1,6 +1,7 @@
 package com.nxredux.mobile.scraper
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,13 +27,30 @@ class AndroidImageFitterTest {
         }
     }
 
+    @Test fun aPassedThroughDownloadKeepsItsOwnEncoding() {
+        val square = ArtCaps.of(ArtSlot.SQUARE)
+        assertEquals(ArtEncoding.WEBP, FitterGeometry.passEncoding(ImageType.WEBP, square))
+        assertEquals(ArtEncoding.WEBP_LOSSLESS, FitterGeometry.passEncoding(ImageType.WEBP, ArtCaps.of(ArtSlot.SCREENSHOT)))   // named .webp either way
+        assertEquals(ArtEncoding.WEBP, FitterGeometry.passEncoding(ImageType.WEBP, ArtCaps.of(ArtSlot.BOX_3D)))
+    }
+
+    @Test fun belowAndroid10TheScreenshotIsWrittenAsPngNeverLossyWebp() {
+        val shot = ArtCaps.of(ArtSlot.SCREENSHOT)
+        assertEquals(ArtEncoding.PNG, FitterGeometry.platformCap(shot, 28).force)
+        assertEquals(ArtEncoding.PNG, FitterGeometry.platformCap(shot, 26).force)
+        assertEquals(shot, FitterGeometry.platformCap(shot, 29))
+        for (slot in ArtSlot.entries) if (slot != ArtSlot.SCREENSHOT) assertEquals(ArtCaps.of(slot), FitterGeometry.platformCap(ArtCaps.of(slot), 26))
+        assertFalse(FitterGeometry.losslessWebp(28))
+        assertTrue(FitterGeometry.losslessWebp(29))
+    }
+
     @Test fun notificationProgressParsesTheControllerText() {
-        assertEquals(3 to 10, ScrapeNotificationText.progressOf("Fetching art 3/10"))
-        assertEquals(10 to 10, ScrapeNotificationText.progressOf("Fetching art 12/10"))
-        assertNull(ScrapeNotificationText.progressOf("Fetching art 0/0"))
+        assertEquals(3 to 10, ScrapeNotificationText.progressOf("Fetching details 3/10"))
+        assertEquals(10 to 10, ScrapeNotificationText.progressOf("Fetching details 12/10"))
+        assertNull(ScrapeNotificationText.progressOf("Fetching details 0/0"))
         assertNull(ScrapeNotificationText.progressOf(null))
         assertNull(ScrapeNotificationText.progressOf("Starting"))
-        assertEquals("Fetching art 3/10", ScrapeNotificationText.body("Fetching art 3/10"))
+        assertEquals("Fetching details 3/10", ScrapeNotificationText.body("Fetching details 3/10"))
         assertEquals("Starting…", ScrapeNotificationText.body(null))
     }
 }

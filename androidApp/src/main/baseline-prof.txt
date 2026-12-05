@@ -41032,7 +41032,6 @@ HSPLcom/nxredux/mobile/scraper/AndroidScraperCredentials;->getDevId()Ljava/lang/
 HSPLcom/nxredux/mobile/scraper/AndroidScraperCredentials;->getDevPassword()Ljava/lang/String;
 HSPLcom/nxredux/mobile/scraper/AndroidScraperCredentials;->getPassword()Ljava/lang/String;
 HSPLcom/nxredux/mobile/scraper/AndroidScraperCredentials;->getSgdbKey()Ljava/lang/String;
-HSPLcom/nxredux/mobile/scraper/AndroidScraperCredentials;->getTgdbUserKey()Ljava/lang/String;
 HSPLcom/nxredux/mobile/scraper/AndroidScraperCredentials;->getUser()Ljava/lang/String;
 HSPLcom/nxredux/mobile/scraper/AndroidScraperHttp$Companion;-><init>()V
 HSPLcom/nxredux/mobile/scraper/AndroidScraperHttp$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -41278,11 +41277,6 @@ HSPLcom/nxredux/mobile/scraper/StoredGameInfo$Companion;->serializer()Lkotlinx/s
 HSPLcom/nxredux/mobile/scraper/StoredGameInfo;-><clinit>()V
 HSPLcom/nxredux/mobile/scraper/StoredGameInfo;-><init>(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLkotlinx/serialization/internal/SerializationConstructorMarker;)V
 HSPLcom/nxredux/mobile/scraper/StoredGameInfo;-><init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;J)V
-HSPLcom/nxredux/mobile/scraper/TheGamesDbSource$Companion;-><init>()V
-HSPLcom/nxredux/mobile/scraper/TheGamesDbSource$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-HSPLcom/nxredux/mobile/scraper/TheGamesDbSource;-><clinit>()V
-HSPLcom/nxredux/mobile/scraper/TheGamesDbSource;-><init>(Lcom/nxredux/mobile/scraper/ScraperHttp;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;)V
-HSPLcom/nxredux/mobile/scraper/TheGamesDbSource;->getEnabled()Z
 HSPLcom/nxredux/mobile/settings/AccentPreset$Companion;-><init>()V
 HSPLcom/nxredux/mobile/settings/AccentPreset$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 HSPLcom/nxredux/mobile/settings/AccentPreset$Companion;->fromId(Ljava/lang/String;)Lcom/nxredux/mobile/settings/AccentPreset;
@@ -41383,7 +41377,6 @@ HSPLcom/nxredux/mobile/settings/AndroidAppSettings;->getShowNotStartedShelf()Z
 HSPLcom/nxredux/mobile/settings/AndroidAppSettings;->getShowToolsTab()Z
 HSPLcom/nxredux/mobile/settings/AndroidAppSettings;->getSsPassword()Ljava/lang/String;
 HSPLcom/nxredux/mobile/settings/AndroidAppSettings;->getSsUsername()Ljava/lang/String;
-HSPLcom/nxredux/mobile/settings/AndroidAppSettings;->getTgdbApiKey()Ljava/lang/String;
 HSPLcom/nxredux/mobile/settings/AndroidAppSettings;->getToolApps()Ljava/util/List;
 HSPLcom/nxredux/mobile/settings/AndroidAppSettings;->lines(Ljava/lang/String;)Lkotlin/properties/ReadWriteProperty;
 HSPLcom/nxredux/mobile/settings/AndroidAppSettings;->nullableString(Ljava/lang/String;)Lkotlin/properties/ReadWriteProperty;
@@ -56323,8 +56316,6 @@ Lcom/nxredux/mobile/scraper/SteamGridDbSource;
 Lcom/nxredux/mobile/scraper/StoredGameInfo$$serializer;
 Lcom/nxredux/mobile/scraper/StoredGameInfo$Companion;
 Lcom/nxredux/mobile/scraper/StoredGameInfo;
-Lcom/nxredux/mobile/scraper/TheGamesDbSource$Companion;
-Lcom/nxredux/mobile/scraper/TheGamesDbSource;
 Lcom/nxredux/mobile/settings/AccentPreset$Companion;
 Lcom/nxredux/mobile/settings/AccentPreset;
 Lcom/nxredux/mobile/settings/AndroidAppSettings$$ExternalSyntheticLambda0;

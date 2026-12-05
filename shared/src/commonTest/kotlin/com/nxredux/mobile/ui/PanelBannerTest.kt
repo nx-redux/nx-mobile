@@ -29,6 +29,17 @@ class PanelBannerTest {
         assertEquals(DetailsArt(null, null, null, null), detailsArt(bare))
     }
 
+    // The banner shows the landscape art, before a real screenshot (the screenshot without it), and an old
+    // SteamGridDB hero saved as the screenshot still shows when there is no landscape art.
+    @Test
+    fun landscapeArtIsTheBanner() {
+        val bare = GameEntry(ContentRef("r/a.gba"), "a.gba", "A", folder = ContentRef("r"), sourceId = "home", relativeDir = "Roms/GBA")
+        assertEquals("l.png", detailsArt(bare.copy(landscapeRef = ContentRef("l.png"))).screenshot)
+        assertEquals("l.png", detailsArt(bare.copy(screenshotRef = ContentRef("s.png"), landscapeRef = ContentRef("l.png"))).screenshot)
+        assertEquals("l.png", detailsArt(bare.copy(screenshotRef = ContentRef("h.png"), heroShot = true, landscapeRef = ContentRef("l.png"))).screenshot)
+        assertEquals("h.png", detailsArt(bare.copy(screenshotRef = ContentRef("h.png"), heroShot = true)).screenshot)
+    }
+
     @Test
     fun noScreenshotMeansNoBannerWhateverElseIsStored() {
         assertNull(detailsBanner(all.copy(screenshot = null)))

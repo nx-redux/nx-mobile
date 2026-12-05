@@ -34,22 +34,50 @@ class FakeHttp(private val routes: MutableMap<String, ArrayDeque<HttpResult>> = 
 }
 
 /**
- * Writes the bytes as downloaded, in the cap's forced encoding, else JPEG for a JPEG download, else PNG (as
- * [ArtFit.encoding] for a source without alpha). [caps]: every cap asked for; [undecodable]: those downloads are null.
+ * Writes the bytes as downloaded, named by their own type (it cannot re-encode): JPEG, WebP, else PNG. [WebpFitter]
+ * stands for the cap's WebP. [caps]: every cap asked for; [undecodable]: those downloads are null.
  */
 class FakeFitter(var undecodable: (ByteArray) -> Boolean = { false }) : ImageFitter {
     val caps = mutableListOf<ArtCap>()
     override suspend fun fit(image: ByteArray, cap: ArtCap): FittedImage? {
         caps += cap
         if (image.isEmpty() || undecodable(image)) return null
-        val type = imageTypeOf(image)
-        return FittedImage(image, ArtFit.encoding(type, hasAlpha = type != ImageType.JPEG, cap))
+        return FittedImage(image, asDownloaded(image))
+    }
+}
+
+/** The encoding [image]'s own bytes are in: JPEG, WebP, else PNG. */
+fun asDownloaded(image: ByteArray): ArtEncoding = when (imageTypeOf(image)) {
+    ImageType.JPEG -> ArtEncoding.JPEG
+    ImageType.WEBP -> ArtEncoding.WEBP
+    else -> ArtEncoding.PNG
+}
+
+/**
+ * Fits every WebP cap to [WEBP] (12 bytes) and anything else as it came, as [FakeFitter]; [undecodable] ones
+ * are null; [webp] false: every image comes out as it came, as before WebP. [wait]: virtual time per fit.
+ */
+class WebpFitter(var undecodable: (ByteArray) -> Boolean = { false }) : ImageFitter {
+    var webp = true
+    var wait = 0L
+    var lossless = true
+    override val losslessWebp: Boolean get() = lossless
+    override suspend fun fit(image: ByteArray, cap: ArtCap): FittedImage? {
+        if (wait > 0) delay(wait)
+        if (image.isEmpty() || undecodable(image)) return null
+        if (cap.force?.webp == true) return if (webp) FittedImage(WEBP, cap.force) else FittedImage(image, asDownloaded(image))
+        return FittedImage(image, asDownloaded(image))
+    }
+    companion object {
+        val WEBP = "RIFF\u0000\u0000\u0000\u0000WEBP".encodeToByteArray()
+        /** A 40-byte PNG: larger than [WEBP]. */
+        fun bigPng(b: Int) = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47) + ByteArray(36) { b.toByte() }
     }
 }
 
 /**
  * The mix's codec without pixels: a download "decodes" to a 1x1 image whose pixel is its first byte ([decoded]: every
- * input, in order; [undecodable] ones are null); [encodePng] gives PNG's magic and "MIX" plus the pixels, or null when [failEncode].
+ * input, in order; [undecodable] ones are null); [encodeWebp] gives WebP's magic and "MIX", or null when [failEncode].
  */
 class FakePixels(var failEncode: Boolean = false, var undecodable: (ByteArray) -> Boolean = { false }) : PixelCodec {
     val decoded = mutableListOf<ByteArray>()
@@ -58,11 +86,11 @@ class FakePixels(var failEncode: Boolean = false, var undecodable: (ByteArray) -
         decoded += image
         return if (undecodable(image)) null else ArgbImage(1, 1, intArrayOf(image.first().toInt()))
     }
-    override suspend fun encodePng(image: ArgbImage): ByteArray? {
+    override suspend fun encodeWebp(image: ArgbImage, quality: Int): ByteArray? {
         encoded += image
-        return if (failEncode) null else MIX_PNG
+        return if (failEncode) null else MIX_WEBP
     }
-    companion object { val MIX_PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47) + "MIX".encodeToByteArray() }
+    companion object { val MIX_WEBP = "RIFF\u0000\u0000\u0000\u0000WEBPMIX".encodeToByteArray() }
 }
 
 /**
@@ -71,7 +99,7 @@ class FakePixels(var failEncode: Boolean = false, var undecodable: (ByteArray) -
  */
 class FakeSource(
     override val id: String, override val slots: Set<ArtSlot> = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT),
-    var on: Boolean = true, var knowsGame: (LibraryGameRef) -> Boolean = { true }, override val wheelLast: Boolean = false,
+    var on: Boolean = true, var knowsGame: (LibraryGameRef) -> Boolean = { true },
 ) : ArtSource {
     override val label = id
     override val enabled get() = on
@@ -79,9 +107,13 @@ class FakeSource(
     var starts = 0
     var ends = 0
     var fail: (LibraryGameRef) -> Exception? = { null }
+    /** Answer only the hits of the game id saved for this source ([LibraryGameRef.match]) when there is one. */
+    var byMatch = false
     private val hits = mutableMapOf<String, List<ArtHit>>()
-    fun offer(file: String, slot: ArtSlot, url: String, assetId: String = url, thumb: String? = null) {
-        hits[file] = hits[file].orEmpty() + ArtHit(slot, url, ArtOrigin(id, file, assetId), thumb = thumb)
+    /** Each ref [find] was given, in order. */
+    val refs = mutableListOf<LibraryGameRef>()
+    fun offer(file: String, slot: ArtSlot, url: String, assetId: String = url, thumb: String? = null, gameId: String = file) {
+        hits[file] = hits[file].orEmpty() + ArtHit(slot, url, ArtOrigin(id, gameId, assetId), thumb = thumb)
     }
     override fun knows(ref: LibraryGameRef) = knowsGame(ref)
     /** "start" and "end" per [startJob] and [endJob], in order. */
@@ -92,8 +124,10 @@ class FakeSource(
     override suspend fun endJob() { ends++; events += "end"; onEnd() }
     override suspend fun find(ref: LibraryGameRef, wanted: Set<ArtSlot>): List<ArtHit> {
         asked += ref.fileName to wanted
+        refs += ref
         fail(ref)?.let { throw it }
-        return hits[ref.fileName].orEmpty().filter { it.slot in wanted }
+        val saved = if (!byMatch) null else when (id) { SourceId.SS -> ref.match.ssId; SourceId.SGDB -> ref.match.sgdbId; else -> null }
+        return hits[ref.fileName].orEmpty().filter { it.slot in wanted && (saved == null || it.origin.gameId == saved) }
     }
 }
 
@@ -104,7 +138,7 @@ fun ssEngine(
     onArt: suspend (String, ArtRefs) -> Unit, onWritten: suspend (List<Pair<String, ArtOrigin?>>) -> Unit,
     androidArt: AndroidArtStore? = null, onAndroidArt: suspend () -> Unit = {}, more: List<ArtSource> = emptyList(),
     logged: LoggedArt = LoggedArt.NONE,
-    onOptions: suspend (String, List<ArtOption>, Boolean) -> Unit = { _, _, _ -> }, picked: suspend (String) -> Set<ArtSlot> = { emptySet() },
+    onOptions: suspend (String, List<ArtOption>, Map<String, Set<ArtSlot>>) -> Unit = { _, _, _ -> }, picked: suspend (String) -> Set<ArtSlot> = { emptySet() },
     extras: () -> ArtExtras = { ArtExtras() }, pixels: PixelCodec? = null, warn: (String) -> Unit = {},
     infoFiles: PrivateFiles? = null,
 ) = ScrapeEngine(
@@ -134,7 +168,7 @@ class FakeHasher(var result: Pair<Long, Long>? = 0x1234L to 100L, var inZip: Pai
 
 /**
  * The Android games' pictures in memory: [files] the screenshots (by app id), [slots] every slot's picture, [heroes] the
- * app ids whose screenshot is a hero. A stored one's ref is `file:///art/<package>.png` (`.box2d.png`, `.wheel.png`).
+ * app ids whose screenshot is a hero. A stored one's ref is `file:///art/<package>.png` (`.box2d.png`, else `.<slot folder>.png`).
  * [fail]: writes fail.
  */
 class FakeArtStore(var fail: Boolean = false) : AndroidArtStore {
@@ -144,7 +178,7 @@ class FakeArtStore(var fail: Boolean = false) : AndroidArtStore {
     private fun has(appId: String, slot: ArtSlot) = if (slot == ArtSlot.SCREENSHOT) appId in files else (appId to slot) in others
     override fun art(appId: String, slot: ArtSlot): ContentRef? {
         if (!has(appId, slot)) return null
-        val suffix = when (slot) { ArtSlot.BOX_2D -> ".box2d"; ArtSlot.WHEEL -> ".wheel"; ArtSlot.MIX -> ".mix"; else -> "" }
+        val suffix = when (slot) { ArtSlot.SCREENSHOT -> ""; ArtSlot.BOX_2D -> ".box2d"; else -> ".${slot.folder}" }
         return ContentRef("file:///art/${appId.substringBefore('/')}$suffix.png")
     }
     override fun heroShot(appId: String): Boolean = appId in heroes
@@ -152,13 +186,42 @@ class FakeArtStore(var fail: Boolean = false) : AndroidArtStore {
         if (fail) return null
         when (slot) {
             ArtSlot.SCREENSHOT -> { files[appId] = bytes; if (hero) heroes += appId else heroes -= appId }
-            ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX -> others[appId to slot] = bytes
+            in AndroidArtStore.STORED -> others[appId to slot] = bytes
             else -> return null
         }
         return art(appId, slot)
     }
     override suspend fun read(appId: String, slot: ArtSlot): ByteArray? = if (slot == ArtSlot.SCREENSHOT) files[appId] else others[appId to slot]
-    override suspend fun deleteAll(): Int = (files.size + others.size).also { files.clear(); others.clear(); heroes.clear() }
+    override suspend fun delete(appId: String, slot: ArtSlot): Boolean {
+        if (fail) return false
+        if (slot == ArtSlot.SCREENSHOT) { files.remove(appId); heroes -= appId } else others.remove(appId to slot)
+        return true
+    }
+    override suspend fun size(appId: String, slot: ArtSlot): Long = read(appId, slot)?.size?.toLong() ?: 0L
+    /** The pictures the user put there by hand ([appWritten] false): a store's Reset keeps them. */
+    val handPlaced = mutableSetOf<Pair<String, ArtSlot>>()
+    override suspend fun appWritten(appId: String, slot: ArtSlot): Boolean = has(appId, slot) && (appId to slot) !in handPlaced
+    override suspend fun rewrite(appId: String, slot: ArtSlot, bytes: ByteArray): ContentRef? =
+        write(appId, slot, bytes, hero = slot == ArtSlot.SCREENSHOT && appId in heroes)
+    override suspend fun homePictures(slot: ArtSlot): List<AndroidArtStore.HomePicture> {
+        val stored = if (slot == ArtSlot.SCREENSHOT) files.map { it.key to it.value } else others.filterKeys { it.second == slot }.map { it.key.first to it.value }
+        return stored.map { (id, b) ->
+            val ext = when (imageTypeOf(b)) { ImageType.WEBP -> "webp"; ImageType.JPEG -> "jpg"; else -> "png" }
+            AndroidArtStore.HomePicture(id, "Roms/Android (ANDROID)/.media/${slot.folder}/$id.$ext", b.size.toLong(), null)
+        }
+    }
+    override suspend fun deleteAll(): Int {
+        val shot = files.keys.filter { (it to ArtSlot.SCREENSHOT) !in handPlaced }
+        val rest = others.keys.filter { it !in handPlaced }
+        shot.forEach { files.remove(it); heroes -= it }
+        rest.forEach { others.remove(it) }
+        return shot.size + rest.size
+    }
+    /** The info files by package. */
+    val infos = mutableMapOf<String, String>()
+    override suspend fun readInfo(appId: String): String? = infos[appId.substringBefore('/')]
+    override suspend fun writeInfo(appId: String, text: String): Boolean { if (fail) return false; infos[appId.substringBefore('/')] = text; return true }
+    override suspend fun deleteInfo(appId: String): Boolean { infos.remove(appId.substringBefore('/')); return true }
 }
 
 class FakeRunner : ScrapeRunner {
@@ -172,7 +235,6 @@ class FakeCredentials(override val devId: String = "DEV", override val devPasswo
     override var user: String? = null
     override var password: String? = null
     override var sgdbKey: String? = null
-    override var tgdbUserKey: String? = null
 }
 
 class FakeHost(var games: List<LibraryGameRef>, var hidden: List<LibraryGameRef> = emptyList()) : ArtworkHost {
@@ -270,3 +332,11 @@ class FakeOptionCache : ArtOptionCache {
 /** Writes [name] into the GB folder's `.media/`[slot] of [Scrape.homeTree], making the folders. */
 suspend fun FakeRomsSource.putMedia(slot: String, name: String, bytes: ByteArray) =
     writeBytes(ensurePath(Scrape.home, listOf("Roms", "GB", ".media", slot))!!, name, bytes)
+
+/** Stores [s] for [ref] through the store's own calls: its facts (when it has any), then its match. */
+suspend fun GameInfoStore.put(ref: LibraryGameRef, s: StoredGameInfo): Boolean =
+    (!s.hasFacts || writeFacts(ref, SsGameInfo(s.synopsis, s.genre, s.year, s.publisher, s.lang), s.ssId, s.fetchedAt)) &&
+        updateMatch(ref) { s.match }
+
+/** Every source's list of every kind complete: a saved list Change art asks no one for. */
+val ALL_LISTS: Map<String, Set<ArtSlot>> = listOf(SourceId.SS, SourceId.LIBRETRO, SourceId.SGDB).associateWith { ArtSlot.entries.toSet() }

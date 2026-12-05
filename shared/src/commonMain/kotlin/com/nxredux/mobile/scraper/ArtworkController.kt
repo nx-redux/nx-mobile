@@ -1,10 +1,12 @@
 package com.nxredux.mobile.scraper
 
 import com.nxredux.mobile.library.ArtRefs
+import com.nxredux.mobile.library.of
 import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.tryOrAny
+import com.nxredux.mobile.tryOrNull
 import com.nxredux.mobile.tryQuietly
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -59,25 +61,35 @@ class ArtworkController(
         const val SAVE_EVERY_MS = 5_000L
         /** Change art previews downloaded at once, at most. */
         const val PREVIEW_DOWNLOADS = 3
+        /** The kinds with their own folder that are written as WebP: Optimize images converts their older files. */
+        val OPTIMIZE_KINDS: List<ArtSlot> = ArtSlot.entries.filter { it.fileSlot == it && ArtCaps.of(it).force?.webp == true }
         /** The file slots an option is picked into ([ArtSlot.fileSlot] of [OPTION_SLOTS]). */
-        private val PICK_SLOTS = listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL, ArtSlot.MIX)
+        private val PICK_SLOTS = listOf(
+            ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT,
+            ArtSlot.HERO,
+        )
     }
 
     private fun auth() = ScraperAuth(credentials.devId, credentials.devPassword, user = credentials.user, password = credentials.password)
     private val log = ArtLogStore(host, LOG_FILE)
-    /** The hand-placed heroes the one-time move put in `screenshot/` (unlogged, still heroes). */
+    /** The hand-placed heroes an earlier one-time move put in `screenshot/` (unlogged, still heroes). */
     private val movedHeroes = MovedHeroes(host)
+    /** The images Optimize images left as they are and need not look at again while unchanged. */
+    private val kept = OptimizeKept(host)
     /** The log as the engine reads it: a moved hand-placed hero is a hero too, as the scan has it ([heroShots]). */
     private val engineLog = object : LoggedArt by log {
         override suspend fun hero(path: String): Boolean = log.origin(path)?.source == SourceId.SGDB || movedHeroes.contains(path)
     }
-    /** The Change art option links, recorded by every fetch. */
+    /** The Change art option links, recorded by every fetch; a run's records are saved at its end ([flushArt]). */
     private val store = ArtOptionStore(host)
     private val engine: ScrapeEngine = engine(
         ::auth, host::applyArt, { written -> log.add(written); movedHeroes.overwritten(written.map { it.first }) },
-        host::refreshAndroidConsole, engineLog, store::record, store::pickedSlots,
+        host::refreshAndroidConsole, engineLog, { g, o, c -> store.record(g, o, c, defer = true) }, store::pickedSlots,
     )
     private val previews = Semaphore(PREVIEW_DOWNLOADS)
+
+    /** The app left the foreground: the running job's Change art lists not saved yet are saved now, not lost to a kill. */
+    suspend fun flushOptions() = withContext(work) { withContext(NonCancellable) { tryOrAny({}) { store.flush() } } }
 
     /** Game info beside the art; null when the engine keeps none. */
     val info: GameInfoStore? get() = engine.info
@@ -86,8 +98,6 @@ class ArtworkController(
     val available: Boolean get() = engine.sources.any { it.enabled }
     /** ScreenScraper's build credentials are present (its account rows). */
     val ssAvailable: Boolean get() = engine.ss?.enabled == true
-    /** TheGamesDB has the user's key (its allowance line). */
-    val tgdbAvailable: Boolean get() = engine.tgdb?.enabled == true
 
     /** An enabled source knows [ref]'s system (an excluded tag never). */
     fun fetchable(ref: LibraryGameRef): Boolean = engine.sourcesFor(ref).isNotEmpty()
@@ -137,17 +147,79 @@ class ArtworkController(
     private var savedDone = 0
     private var savedAt = 0L
 
-    /** Games without art (no box or no background, or no mix with Mix on); each is asked only for what it lacks. */
-    fun fetchMissing(): Job? = enqueue(false, retry = false) { !it.have.complete }
+    /**
+     * Games missing details ([lacksDetails]: art, or game info ScreenScraper could look up); each is asked only for what
+     * it lacks.
+     */
+    fun fetchMissing(): Job? = enqueue(false, retry = false) { g, p -> lacksDetails(g, p) }
     fun fetchConsole(tags: Set<String>, replaceExisting: Boolean = false): Job? {
         val up = tags.mapTo(HashSet()) { it.uppercase() }
-        return enqueue(replaceExisting, retry = replaceExisting) { it.tag.uppercase() in up && (replaceExisting || !it.have.complete) }
+        return enqueue(replaceExisting, retry = replaceExisting, among = { it.tag.uppercase() in up }) { g, p -> replaceExisting || lacksDetails(g, p) }
     }
-    fun fetchAll(replaceExisting: Boolean): Job? = enqueue(replaceExisting, retry = true) { replaceExisting || !it.have.complete }
+    fun fetchAll(replaceExisting: Boolean): Job? = enqueue(replaceExisting, retry = true) { g, p -> replaceExisting || lacksDetails(g, p) }
 
-    fun missingCount(games: List<LibraryGameRef>): Int = games.count(::wantsArt)
+    /**
+     * The games of [games] Fetch missing details would queue ([lacksDetails]). A game whose info file or SteamGridDB
+     * memory was not read yet ([loadDetailsMemory]) is counted when it could lack what they hold.
+     */
+    fun missingCount(games: List<LibraryGameRef>): Int {
+        val picks = picksSeen
+        return games.count { fetchable(it) && lacksDetails(it, picks[it.gamePath]) }
+    }
 
-    /** [ref] lacks art a fetch would ask for: as Fetch missing picks its games. */
+    /** The picks as [loadDetailsMemory] last read them, for [missingCount], which cannot wait for a read. */
+    @Volatile private var picksSeen: Map<String, Set<ArtSlot>> = emptyMap()
+
+    /** Moves whenever what [missingCount] reads from the info files may have changed. */
+    val detailsChanges: Int get() = info?.changes ?: 0
+
+    /** [lacksArt], or no game info where ScreenScraper could look it up ([lacksInfo]). */
+    private fun lacksDetails(ref: LibraryGameRef, picks: Set<ArtSlot>? = null): Boolean = lacksArt(ref, picks) || lacksInfo(ref)
+
+    /**
+     * [ref] has no fetched info and is no remembered miss, where ScreenScraper could look it up
+     * ([ScrapeEngine.infoAskable]); a file or miss list not read yet counts as lacking.
+     */
+    private fun lacksInfo(ref: LibraryGameRef): Boolean {
+        val store = info ?: return false
+        return engine.infoAskable(ref) && store.knownFacts(ref) != true && store.knownMiss(ref.gamePath) != true
+    }
+
+    /**
+     * [ref] (with [picks], the slots the user picked or deleted) lacks art a fetch would ask for: a box, a screenshot or
+     * the mix ([ArtHave.complete]), a SteamGridDB kind SteamGridDB was not found to have none of
+     * ([ScrapeEngine.sgdbWants]), or an Android app's box or switched-on 2D box or wheel no source was found to have
+     * none of ([ScrapeEngine.androidWants]).
+     */
+    private fun lacksArt(ref: LibraryGameRef, picks: Set<ArtSlot>? = null): Boolean {
+        val r = ref.withPicks(picks)
+        if (!r.have.complete) return true
+        val none = info?.knownSgdbNone(r).orEmpty()
+        return engine.sgdbWants(r, none, picks.orEmpty()).isNotEmpty() || engine.androidWants(r, none = none, picks = picks.orEmpty()).isNotEmpty()
+    }
+
+    /**
+     * Reads the info file of each of [games] that has its other art and could lack what the file holds (a SteamGridDB
+     * kind it remembers none of, [GameInfoStore.sgdbNone], or game info ScreenScraper could look up), and the info miss
+     * list, so [missingCount] leaves out those that lack nothing. A game lacking art is counted whatever its file holds.
+     */
+    suspend fun loadDetailsMemory(games: List<LibraryGameRef>) = withContext(work) {
+        tryOrNull { store.picks() }?.let { picksSeen = it }
+        val store = info ?: return@withContext
+        var asked = false
+        for (g in games) {
+            if (!g.have.complete) continue
+            val askable = engine.infoAskable(g)
+            asked = asked || askable
+            if (store.knownSgdbNone(g) == null && (askable || engine.sgdbWants(g).isNotEmpty() || engine.androidWants(g).isNotEmpty())) store.read(g)
+        }
+        if (asked) store.readMisses()
+    }
+
+    /**
+     * [ref] lacks a box, a screenshot or its mix: the top screen's quiet fetch. A game lacking only SteamGridDB's kinds
+     * waits for Fetch missing details, so browsing never spends requests on them.
+     */
     fun wantsArt(ref: LibraryGameRef): Boolean = fetchable(ref) && !ref.have.complete
 
     /**
@@ -156,10 +228,16 @@ class ArtworkController(
      * restore has run merges into it instead of overwriting the saved queue. Returns the queuing (null when unavailable):
      * once it ends, [state] shows the job the games went into (Progress waits on it).
      */
-    private fun enqueue(replaceExisting: Boolean, retry: Boolean, pick: (LibraryGameRef) -> Boolean): Job? {
+    private fun enqueue(
+        replaceExisting: Boolean, retry: Boolean, among: (LibraryGameRef) -> Boolean = { true }, pick: (LibraryGameRef, Set<ArtSlot>?) -> Boolean,
+    ): Job? {
         if (!available) return null
         return scope.launch(work) {
-            val picked = host.libraryGames().filter { fetchable(it) && pick(it) }
+            val picks = tryOrAny({ emptyMap() }) { store.picks() }
+            // Only the games it may queue: each one's info file is read for [pick].
+            val games = host.libraryGames().filter(among)
+            loadDetailsMemory(games)
+            val picked = games.filter { fetchable(it) && pick(it, picks[it.gamePath]) }
                 .distinctBy { it.gamePath }.map { ScrapeItem(it.gamePath, it.tag, it.name) }
             haltLock.withLock { lock.withLock {
                 if (job == null && _state.value.phase == JobPhase.IDLE) {
@@ -177,10 +255,23 @@ class ArtworkController(
                         _state.value = s.copy(items = s.items + add)
                     }
                     s.phase == JobPhase.PAUSED -> { replace = replace || replaceExisting; retryMisses = retryMisses || retry; startLocked(s.copy(items = s.items + add)) }
-                    add.isNotEmpty() -> { replace = replaceExisting; retryMisses = retry; startLocked(ScrapeState(JobPhase.RUNNING, add, quota = s.quota, tgdbLeft = s.tgdbLeft)) }
+                    add.isNotEmpty() -> { replace = replaceExisting; retryMisses = retry; startLocked(ScrapeState(JobPhase.RUNNING, add, quota = s.quota)) }
                 }
             } }
         }
+    }
+
+    /**
+     * This game with each slot the user picked or deleted counted as had: no fetch fills such a slot, so it never makes
+     * the game lack art (a deleted screenshot, box or mix would queue it in every Fetch missing; SteamGridDB's kinds are
+     * left out in [lacksArt]).
+     */
+    private fun LibraryGameRef.withPicks(p: Set<ArtSlot>?): LibraryGameRef {
+        if (p.isNullOrEmpty()) return this
+        return copy(have = have.copy(
+            box = have.box || ArtSlot.BOX_3D in p || ArtSlot.BOX_2D in p, screenshot = have.screenshot || ArtSlot.SCREENSHOT in p,
+            needMix = have.needMix && ArtSlot.MIX !in p,
+        ))
     }
 
     private suspend fun startLocked(s: ScrapeState) {
@@ -192,10 +283,11 @@ class ArtworkController(
     }
 
     /**
-     * The host's batched art results written and shown ([ArtworkHost.flushArt]) at a run's end, however it ends; a host
-     * failure there is not the run's.
+     * The host's batched art results written and shown ([ArtworkHost.flushArt]) and the run's Change art lists saved
+     * ([ArtOptionStore.flush]) at a run's end, however it ends; a failure there is not the run's.
      */
     private suspend fun flushArt() = withContext(NonCancellable) {
+        tryOrAny({}) { store.flush() }
         tryOrAny({}) { host.flushArt() }
     }
 
@@ -206,9 +298,9 @@ class ArtworkController(
             while (true) {
                 singleLock.withLock {}   // a fetchGame in flight finishes first: its game is never scraped twice at once
                 val refs = host.libraryGames().associateBy { it.gamePath }
-                // Bulk jobs save the options found on the way, never the wide pass.
+                // Bulk jobs save the options their own requests bring, never the wide pass.
                 val (rep, retry) = lock.withLock { replace to retryMisses }
-                runEnd = engine.run(start, { refs[it] }, rep, wide = false, retryMisses = retry) { publish(it) }
+                runEnd = engine.run(start, { refs[it] }, rep, wide = false, retryMisses = retry, details = true) { publish(it) }
                 start = lock.withLock {
                     // Stopped since the run returned: [halt] records the phase from [runEnd] once this job is gone.
                     currentCoroutineContext().ensureActive()
@@ -268,7 +360,7 @@ class ArtworkController(
             val before = _state.value.done
             _state.value = shown
             if (shown.done != before && (shown.done - savedDone >= SAVE_EVERY_ITEMS || shown.done < savedDone || clock() - savedAt >= SAVE_EVERY_MS)) persist(shown)
-            "Fetching art ${shown.done}/${shown.total}"
+            "Fetching details ${shown.done}/${shown.total}"
         }
         keepAlive(text)
     }
@@ -292,7 +384,7 @@ class ArtworkController(
         haltLock.withLock { lock.withLock {
             val s = _state.value
             if (job != null || (s.phase != JobPhase.DONE && s.phase != JobPhase.CANCELLED)) return@withLock
-            val idle = ScrapeState(quota = s.quota, tgdbLeft = s.tgdbLeft)
+            val idle = ScrapeState(quota = s.quota)
             _state.value = idle
             persist(idle)
         } }
@@ -301,18 +393,17 @@ class ArtworkController(
 
     /**
      * Stops a running job (its in-flight item goes back to waiting) and records [phase]; a paused job can be cancelled.
-     * [only] (checked under the lock) limits it to a running job it accepts. True when it stopped or cancelled a job.
+     * True when it stopped or cancelled a job.
      * The job is waited for outside [lock]: its cancellation emits the games it finished since its last emission
      * ([publish] takes [lock]), and those are in the phase recorded; a run that had already returned left them in
      * [runEnd] instead.
      */
-    private suspend fun halt(phase: JobPhase, only: ((ScrapeState) -> Boolean)? = null): Boolean = haltLock.withLock {
+    private suspend fun halt(phase: JobPhase): Boolean = haltLock.withLock {
         var running: Job? = null
         val stop = lock.withLock {
             running = job
             when {
                 job == null -> phase == JobPhase.CANCELLED && _state.value.phase == JobPhase.PAUSED
-                only != null && !only(_state.value) -> false
                 else -> { job = null; running?.cancel(); true }
             }
         }
@@ -346,7 +437,7 @@ class ArtworkController(
         replace = r
         // Not saved with the job: a restored one asks misses again only when it replaces.
         retryMisses = r
-        _state.value = s.copy(quota = _state.value.quota, tgdbLeft = _state.value.tgdbLeft)
+        _state.value = s.copy(quota = _state.value.quota)
         return true
     }
 
@@ -359,7 +450,7 @@ class ArtworkController(
      * wide pass). [found]: its own run's options so far ([ScrapeEngine.run]'s); none when the job fetched the game.
      */
     override suspend fun fetchGame(gamePath: String, replaceExisting: Boolean, wide: Boolean, found: suspend (List<ArtOption>) -> Unit): FetchResult =
-        fetchOne(gamePath, replaceExisting, wide, found).first
+        fetchOne(gamePath, replaceExisting, wide, found = found).first
 
     /** A job or a single-game fetch is asking the sources (the top screen's info fetch waits it out). */
     val busy: Boolean get() = job != null || single != null || _state.value.phase == JobPhase.RUNNING
@@ -375,7 +466,8 @@ class ArtworkController(
     internal suspend fun lookupInfo(ref: LibraryGameRef): InfoResult? = withContext(work) {
         val ss = engine.ss?.takeIf { !ref.android && it.enabled && it.knows(ref) } ?: return@withContext null
         singleLock.withLock {
-            if (haltLock.withLock { lock.withLock { job != null } }) null else ss.info(ref)
+            // The caller's ref carries no match: a picked id is read from the info file, as a fetch does.
+            if (haltLock.withLock { lock.withLock { job != null } }) null else ss.info(engine.withMatch(ref))
         }
     }
 
@@ -398,7 +490,6 @@ class ArtworkController(
                 engine.run(one, { if (it == now.gamePath) now else null }, startSources = false) {}.also { e ->
                     // Artwork settings' request counts stay true after browsing fetches.
                     e.quota?.let { q -> _state.update { it.copy(quota = q) } }
-                    e.tgdbLeft?.let { n -> _state.update { it.copy(tgdbLeft = n) } }
                 }
             } finally {
                 // Their per-run answers are let go as after a job; nothing else is held by a run never started.
@@ -413,7 +504,8 @@ class ArtworkController(
 
     /** [fetchGame], with the sources' stop notes of its own run (none when the job fetched the game). */
     private suspend fun fetchOne(
-        gamePath: String, replaceExisting: Boolean, wide: Boolean, found: suspend (List<ArtOption>) -> Unit = {},
+        gamePath: String, replaceExisting: Boolean, wide: Boolean, listed: Map<String, Set<ArtSlot>> = emptyMap(),
+        found: suspend (List<ArtOption>) -> Unit = {},
     ): Pair<FetchResult, Map<String, String>> = withContext(work) {
         if (!available) return@withContext FetchResult(ItemStatus.SKIPPED, "Fetching isn't available") to emptyMap()
         val ref = host.libraryGames().firstOrNull { it.gamePath == gamePath }
@@ -431,10 +523,9 @@ class ArtworkController(
             } }
             if (!inJob) try {
                 val one = ScrapeState(items = listOf(ScrapeItem(ref.gamePath, ref.tag, ref.name)))
-                val end = engine.run(one, { if (it == gamePath) ref else null }, replace = replaceExisting, startSources = !jobLive, wide = wide, found = { _, o -> found(o) }) {}
+                val end = engine.run(one, { if (it == gamePath) ref else null }, replace = replaceExisting, startSources = !jobLive, wide = wide, listed = listed, found = { _, o -> found(o) }) {}
                 notes = end.notes
                 end.quota?.let { q -> _state.update { it.copy(quota = q) } }
-                end.tgdbLeft?.let { n -> _state.update { it.copy(tgdbLeft = n) } }
                 val item = end.items.single()
                 result = if (item.status == ItemStatus.WAITING) FetchResult(ItemStatus.ERROR, stopReason(end)) else FetchResult(item.status, item.reason)
             } finally {
@@ -446,18 +537,28 @@ class ArtworkController(
     }
 
     /**
-     * A game's Change art list. The saved list when the wide search ran for it; otherwise (none saved, only a fetch's
-     * links, or [searchAgain]) the game is fetched with the wide search first ([fetchGame], [replaceExisting] as set).
-     * [autoSearch] false: only [searchAgain] searches (the caller has just run the wide fetch itself). [found]: the
-     * search's options so far, as [fetchGame]'s.
+     * A game's Change art list. The saved list when every source's list of every kind it offers is whole
+     * ([GameOptions.complete]); otherwise the game is fetched with the wide search first ([fetchGame], [replaceExisting]
+     * as set), asking only the lists not whole yet, the saved list shown at once ([found]) and the search's options
+     * added after it. [searchAgain]: the wide search asks every list again. [autoSearch] false: only [searchAgain]
+     * searches (the caller has just run the wide fetch itself).
      */
     override suspend fun artOptions(
         gamePath: String, replaceExisting: Boolean, searchAgain: Boolean, autoSearch: Boolean, found: suspend (List<ArtOption>) -> Unit,
     ): ArtOptionsResult = withContext(work) {
         var saved = store.get(gamePath)
         var note: String? = null
-        if (searchAgain || (autoSearch && (saved == null || !saved.wide))) {
-            val (r, notes) = fetchOne(gamePath, replaceExisting, wide = true, found)
+        val listed = if (searchAgain) emptyMap() else saved?.complete.orEmpty()
+        if (searchAgain || (autoSearch && unlisted(gamePath, listed))) {
+            // Searching again may find what SteamGridDB had none of before: Fetch missing asks for it again.
+            if (searchAgain) forgetSgdbNone(gamePath)
+            val before = if (searchAgain) emptyList() else saved?.options.orEmpty()
+            if (before.isNotEmpty()) found(before)
+            val shown: suspend (List<ArtOption>) -> Unit = { o ->
+                val keys = before.mapTo(HashSet()) { it.key }
+                found(before + o.filter { keys.add(it.key) })
+            }
+            val (r, notes) = fetchOne(gamePath, replaceExisting, wide = true, listed, shown)
             note = notes.values.joinToString(" · ").ifEmpty { null }
                 ?: r.reason.takeIf { r.status == ItemStatus.ERROR || r.status == ItemStatus.SKIPPED }
             saved = store.get(gamePath)
@@ -466,11 +567,17 @@ class ArtworkController(
         ArtOptionsResult(saved?.options.orEmpty(), ref?.let { currentKeys(it, saved) }.orEmpty(), note)
     }
 
+    /** Some source's list of some kind it offers [gamePath]'s game is not in [listed] (not whole yet). */
+    private suspend fun unlisted(gamePath: String, listed: Map<String, Set<ArtSlot>>): Boolean {
+        val ref = host.libraryGames().firstOrNull { it.gamePath == gamePath } ?: return true
+        return engine.optionLists(ref).any { (src, kinds) -> !listed[src].orEmpty().containsAll(kinds) }
+    }
+
     /**
      * Per file slot, the option [ref]'s file there is: the pick when it is still listed, else the one (of that slot)
      * matching the written-art log's origin (source and asset id) for the slot's file; no entry for a hand-placed file,
      * an extra folder's own, or none. The 2D box's legacy `box2d/` file is never matched. An Android game's art is
-     * app-private, outside the tree and the log: only its picks.
+     * its art store's, outside the log: only its picks.
      */
     private suspend fun currentKeys(ref: LibraryGameRef, saved: GameOptions?): Map<ArtSlot, String> {
         val options = saved?.options.orEmpty()
@@ -480,7 +587,9 @@ class ArtworkController(
         val out = LinkedHashMap<ArtSlot, String>()
         for (slot in PICK_SLOTS) {
             val mine = options.filter { it.slot.fileSlot == slot }
-            saved?.picks?.get(slot)?.let { p -> if (mine.any { it.key == p }) { out[slot] = p; continue } }
+            val pick = saved?.picks?.get(slot)
+            if (pick == ArtOptionStore.CLEARED) continue
+            pick?.let { p -> if (mine.any { it.key == p }) { out[slot] = p; continue } }
             if (t == null || disk == null) continue
             val file = disk.of(slot) ?: continue
             // An extra folder's game: the index's file there is the folder's own, not the mirror's.
@@ -491,16 +600,6 @@ class ArtworkController(
             mine.firstOrNull { it.source == origin.source && it.assetId != null && it.assetId == origin.assetId }?.let { out[slot] = it.key }
         }
         return out
-    }
-
-    /** The ref of this art's file in the file [slot]. */
-    private fun ArtRefs.of(slot: ArtSlot): String? = when (slot) {
-        ArtSlot.SCREENSHOT -> screenshot
-        ArtSlot.BOX_2D -> box2d
-        ArtSlot.BOX_3D -> boxart
-        ArtSlot.WHEEL -> wheel
-        ArtSlot.MIX -> mix
-        else -> null
     }
 
     /**
@@ -556,7 +655,7 @@ class ArtworkController(
     }
 
     /**
-     * Writes [option] into its file slot ([ArtSlot.fileSlot]: a grid into the 2D box, a hero into the screenshot) and
+     * Writes [option] into its file slot ([ArtSlot.fileSlot]: a grid into the 2D box) and
      * marks it picked there, so no fetch replaces it. Picking the slot's current one only marks it picked (no write).
      * The full image is downloaded ([fullImage]); the pick is marked before the write (a running job reads it) and a
      * failed write puts the previous pick back. False when the image could not be had or written.
@@ -574,12 +673,158 @@ class ArtworkController(
             withContext(NonCancellable) {
                 val previous = saved?.picks?.get(slot)
                 store.setPick(gamePath, slot, option.key)
-                val art = try {
-                    engine.writePick(ref, slot, bytes, option)
+                val written = try {
+                    writeOption(ref, bytes, option)
                 } catch (t: Throwable) {
                     store.setPick(gamePath, slot, previous); throw t
                 }
-                if (art == null) { store.setPick(gamePath, slot, previous); return@withContext false }
+                if (!written) store.setPick(gamePath, slot, previous)
+                written
+            }
+        }
+    }
+
+    /** Writes [option]'s image [bytes] into its file slot and shows it in the index; false when the write failed. */
+    private suspend fun writeOption(ref: LibraryGameRef, bytes: ByteArray, option: ArtOption): Boolean {
+        val art = engine.writePick(ref, option.slot.fileSlot, bytes, option) ?: return false
+        host.applyArt(ref.gamePath, art)
+        flushArt()
+        return true
+    }
+
+    override val sgdbOn: Boolean get() = sgdbKeySet
+
+    /** Those of [slots] whose art in use is [ref]'s extra folder's own file (never written or deleted by the app). */
+    private suspend fun extraOwn(ref: LibraryGameRef, slots: Collection<ArtSlot>): Set<ArtSlot> {
+        if (ref.android || ref.sourceId == GamePath.HOME) return emptySet()
+        val disk = engine.artOnDisk(ref, heroes = false)
+        return slots.filterTo(HashSet()) { slot -> ref.art.of(slot)?.let { it != disk.of(slot) } == true }
+    }
+
+    private suspend fun game(gamePath: String): LibraryGameRef? = host.libraryGames().firstOrNull { it.gamePath == gamePath }
+
+    override suspend fun kindsOn(gamePath: String): List<ArtSlot> = withContext(work) {
+        val ex = engine.extras()
+        // An Android app's box is most often its 2D one (ScreenScraper rarely has an app's 3D box), so always shown.
+        val android = game(gamePath)?.android == true
+        listOfNotNull(
+            ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D.takeIf { android || ex.box2d },
+            ArtSlot.WHEEL.takeIf { ex.wheel }, ArtSlot.MIX.takeIf { ex.mix }, ArtSlot.SQUARE.takeIf { sgdbOn && ex.square },
+            ArtSlot.LANDSCAPE.takeIf { sgdbOn && ex.landscape }, ArtSlot.PORTRAIT.takeIf { sgdbOn && ex.portrait },
+            ArtSlot.HERO.takeIf { sgdbOn && ex.hero },
+        )
+    }
+
+    // ScreenScraper's Android lookup goes by the app's label, never a saved id: a game picked there would not apply.
+    override suspend fun gameSources(gamePath: String): List<String> = withContext(work) {
+        val ref = game(gamePath)
+        val ss = engine.ss?.takeIf { ref != null && !ref.android && it.enabled && it.knows(ref) }
+        listOfNotNull(SourceId.SGDB.takeIf { sgdbOn }, SourceId.SS.takeIf { ss != null })
+    }
+
+    /**
+     * SteamGridDB's name match for a game with no saved SteamGridDB id: the strict tier ([Sgdb.match]) over one search,
+     * the id found saved as an automatic match. An Android app has none to make: each fetch looks it up by its label.
+     */
+    override suspend fun quietMatch(gamePath: String): QuietMatch = withContext(work) {
+        val sg = engine.sgdb?.takeIf { it.enabled } ?: return@withContext QuietMatch.NOT_NEEDED
+        val infos = info ?: return@withContext QuietMatch.NOT_NEEDED
+        val ref = game(gamePath)?.takeIf { sg.knows(it) } ?: return@withContext QuietMatch.NOT_NEEDED
+        if (infos.match(ref).sgdbId != null) return@withContext QuietMatch.NOT_NEEDED
+        val choices = sg.games(ref.name) ?: return@withContext QuietMatch.OFFLINE
+        val games = choices.mapNotNull { c -> c.id.toIntOrNull()?.let { SgdbGame(it, c.name, c.verified, c.year) } }
+        val hit = Sgdb.match(games, ref.name) ?: return@withContext QuietMatch.NOT_FOUND
+        withContext(NonCancellable) {
+            infos.updateMatch(ref) { it.found(SourceId.SGDB, hit.id.toString()) }
+            // Any SteamGridDB list saved was asked without this game: the list is asked again.
+            tryQuietly { store.forgetComplete(gamePath, SourceId.SGDB) }
+        }
+        QuietMatch.MATCHED
+    }
+
+    /** Forgets the SteamGridDB kinds [gamePath]'s game was remembered to have none of ([GameInfoStore.sgdbNone]). */
+    private suspend fun forgetSgdbNone(gamePath: String) {
+        val ref = game(gamePath) ?: return
+        withContext(NonCancellable) { tryQuietly { info?.updateSgdbNone(ref, remove = ScrapeEngine.RIDE_ALONG.toSet()) } }
+    }
+
+    override suspend fun gameChoices(gamePath: String, source: String, name: String?): GameChoicesResult = withContext(work) {
+        val ref = game(gamePath)?.takeIf { source in gameSources(gamePath) } ?: return@withContext GameChoicesResult(emptyList(), null)
+        val m = info?.match(ref) ?: GameMatch()
+        val current = when (source) { SourceId.SS -> m.ssId; SourceId.SGDB -> m.sgdbId; else -> null }
+        val asked = name ?: ref.name
+        val choices = when (source) {
+            SourceId.SS -> engine.ss?.games(ref, asked)
+            SourceId.SGDB -> engine.sgdb?.games(asked)
+            else -> null
+        }
+        choices?.let { GameChoicesResult(it, current) } ?: GameChoicesResult(emptyList(), current, offline = true)
+    }
+
+    /**
+     * Saves [choice] as picked, then the wide search runs again (its lookups by the picked id; ScreenScraper's answer
+     * refreshes the game's info and miss as any fetch's does). That run's options in the order found (the sources'
+     * own ranking) give each kind's top choice; a kind the user picked or deleted ([ArtOptionStore.pickedSlots]) keeps
+     * its art, and a kind already showing its top choice is not written again. The refilled kinds are not marked
+     * picked, so a later game pick refills them too. The picked source's options of other games leave the list once
+     * the search brought the new game's.
+     */
+    override suspend fun pickGame(gamePath: String, choice: GameChoice): Boolean = withContext(work) {
+        val infos = info ?: return@withContext false
+        val ref = game(gamePath)?.takeIf { choice.source in gameSources(gamePath) } ?: return@withContext false
+        if (!withContext(NonCancellable) { infos.updateMatch(ref) { it.picked(choice.source, choice.id) } }) return@withContext false
+        if (choice.source == SourceId.SS) infos.clearMiss(gamePath)
+        if (choice.source == SourceId.SGDB) forgetSgdbNone(gamePath)
+        // The source's lists were of the game before: until this search's answer, Change art asks it again. The other
+        // sources' whole lists are of their own matches, which the pick leaves as they are: not asked again.
+        store.forgetComplete(gamePath, choice.source)
+        val listed = store.get(gamePath)?.complete.orEmpty()
+        var found: List<ArtOption> = emptyList()
+        fetchOne(gamePath, replaceExisting = false, wide = true, listed) { found = it }
+        if (found.any { it.source == choice.source }) store.dropOtherGames(gamePath, choice.source, choice.id)
+        val kinds = kindsOn(gamePath)
+        pickLock.withLock {
+            val now = game(gamePath) ?: return@withLock
+            val saved = store.get(gamePath)
+            // In the sources' order, as one search's answers come: a source not asked again gives its saved list.
+            val asked = found.mapTo(HashSet()) { it.source } + choice.source
+            val options = if (found.isEmpty()) saved?.options.orEmpty() else engine.sources.flatMap { src ->
+                (if (src.id in asked) found else saved?.options.orEmpty()).filter { it.source == src.id }
+            }
+            val current = currentKeys(now, saved)
+            // An extra folder's own file stays in use over the mirror's, so writing there would change nothing shown.
+            val kept = store.pickedSlots(gamePath) + extraOwn(now, kinds)
+            for (kind in kinds) {
+                if (kind in kept) continue
+                for (o in options.filter { it.slot.fileSlot == kind }) {
+                    if (o.key == current[kind]) break
+                    val bytes = fullImage(gamePath, o) ?: continue
+                    if (withContext(NonCancellable) { writeOption(game(gamePath) ?: now, bytes, o) }) break
+                }
+            }
+        }
+        true
+    }
+
+    /**
+     * Deletes the game's file in [slot]'s file slot ([ScrapeEngine.deleteSlot]) and marks the slot
+     * [ArtOptionStore.CLEARED] (before the delete: a running fetch reads it), so no fetch fills it until a pick. An
+     * extra folder's game whose art in use is the folder's own file is left as it is.
+     */
+    override suspend fun deleteArt(gamePath: String, slot: ArtSlot): Boolean = withContext(work) {
+        val ref = game(gamePath) ?: return@withContext false
+        val file = slot.fileSlot
+        pickLock.withLock {
+            if (extraOwn(ref, setOf(file)).isNotEmpty()) return@withLock false
+            withContext(NonCancellable) {
+                val previous = store.get(gamePath)?.picks?.get(file)
+                store.setPick(gamePath, file, ArtOptionStore.CLEARED)
+                val art = try {
+                    engine.deleteSlot(ref, file)
+                } catch (t: Throwable) {
+                    store.setPick(gamePath, file, previous); throw t
+                }
+                if (art == null) { store.setPick(gamePath, file, previous); return@withContext false }
                 host.applyArt(gamePath, art)
                 flushArt()
                 true
@@ -594,10 +839,10 @@ class ArtworkController(
     suspend fun picks(): Map<String, Set<ArtSlot>> = withContext(work) { store.picks() }
 
     /**
-     * The scan's one-time `grid/` and `hero/` move ([LegacyArtMove]) over [source], keeping this controller's
-     * written-art log in step.
+     * The scan's one-time `grid/` move ([LegacyArtMove]) over [source], keeping this controller's written-art log in
+     * step.
      */
-    fun legacyArtMove(source: RomsSource): LegacyArtMove = LegacyArtMove(source, log, host, movedHeroes)
+    fun legacyArtMove(source: RomsSource): LegacyArtMove = LegacyArtMove(source, log, host)
 
     /**
      * The logged screenshots that are SteamGridDB heroes, and the hand-placed heroes the one-time move kept
@@ -631,11 +876,6 @@ class ArtworkController(
         return if (item == null || item.status.inFlightOrWaiting) FetchResult(ItemStatus.ERROR, stopReason(s) ?: "Stopped") else FetchResult(item.status, item.reason)
     }
 
-    /** TheGamesDB's requests left this month, read with the free `API/Limit` (null without a key or when unreadable). */
-    suspend fun tgdbAllowance(): Int? = withContext(work) {
-        engine.tgdb?.takeIf { it.enabled }?.allowance()?.also { n -> _state.update { it.copy(tgdbLeft = n) } }
-    }
-
     /** The build has SteamGridDB (its key rows on Account). */
     val sgdbAvailable: Boolean get() = engine.sgdb != null
     /** The user's SteamGridDB key is set (the source is on). */
@@ -650,30 +890,6 @@ class ArtworkController(
     }
 
     fun clearSgdbKey() { credentials.sgdbKey = null }
-
-    /** The engine has TheGamesDB (its key rows on Account). */
-    val tgdbSupported: Boolean get() = engine.tgdb != null
-    /** The user's own TheGamesDB key is set (TheGamesDB is off without it). */
-    val tgdbKeySet: Boolean get() = !credentials.tgdbUserKey.isNullOrEmpty()
-
-    /**
-     * Checks [key] with TheGamesDB's free `API/Limit` and stores it only when the check answers OK; anything else leaves
-     * the old one. A new key's allowance is unknown until read ([tgdbAllowance]).
-     */
-    suspend fun setTgdbKey(key: String): KeyResult = withContext(work) {
-        val k = key.trim()
-        val tgdb = engine.tgdb ?: return@withContext KeyResult.UNAVAILABLE
-        if (k.isEmpty()) return@withContext KeyResult.BAD_KEY
-        tgdb.check(k).also {
-            if (it == KeyResult.OK) { credentials.tgdbUserKey = k; _state.update { s -> s.copy(tgdbLeft = null) } }
-        }
-    }
-
-    /** Drops the user's TheGamesDB key: TheGamesDB is off again and its allowance forgotten. */
-    fun clearTgdbKey() {
-        credentials.tgdbUserKey = null
-        _state.update { it.copy(tgdbLeft = null) }
-    }
 
     suspend fun refreshQuota(): SsQuota? = withContext(work) {
         engine.ss?.quota()?.also { q -> _state.update { it.copy(quota = q) } }
@@ -705,22 +921,38 @@ class ArtworkController(
     }
 
     /**
-     * Deletes the logged art files of the games in scope ([tags] null = every logged file: typed art, game info and the
-     * app's legacy untyped mixes; one whose delete failed stays logged and uncounted), removes the slot and `.media` folders
-     * that left empty, and, for Android's scope or All, the Android games console's stored screenshots; then re-reads
-     * what is left on disk for every game whose art paths were touched (hidden games too), so hand-placed art stays in
-     * the index. The scope's Change art lists, picks and previews are forgotten too (All: every preview). A running job
-     * is paused only when it still has games in scope to fetch; an in-flight [fetchGame] finishes first.
+     * Deletes the logged art files of the games in scope ([tags] null = every logged file) of [kinds] (null = every kind:
+     * typed art, game info and the app's legacy untyped mixes; else only those kinds' files, info never), one whose delete
+     * failed staying logged and uncounted; removes the slot and `.media` folders that left empty, and, for Android's
+     * scope or All, the Android games console's stored pictures of those kinds. An info file holding a picked match is
+     * rewritten with only the picked ids instead of deleted, an Android game's too. Then re-reads what is left on disk
+     * for every game whose art paths were touched (hidden games too), so hand-placed art stays in the index. Every
+     * kind: the scope's Change art lists, picks and previews are forgotten (All: every preview); some kinds: only those
+     * kinds' picks, so a fetch may fill them again. Refused while an art fetch runs (or winds down); an in-flight
+     * [fetchGame] finishes first.
      */
-    suspend fun resetArt(tags: Set<String>?): ResetResult = withContext(work) {
+    suspend fun resetArt(tags: Set<String>?, kinds: Set<ArtSlot>? = null): ResetResult = withContext(work) {
         val up = tags?.mapTo(HashSet()) { it.uppercase() }
-        val paused = halt(JobPhase.PAUSED) { s -> s.items.any { it.status.inFlightOrWaiting && (up == null || it.tag.uppercase() in up) } }
+        val files = kinds?.mapTo(HashSet()) { it.fileSlot }
         singleLock.withLock { pickLock.withLock {   // a pick going through finishes first
+            // A job started after this check waits for [singleLock] before its run, so it never runs beside the deletes.
+            if (haltLock.withLock { lock.withLock { job != null } }) return@withLock ResetResult(0, refused = true)
             val games = host.allLibraryGames().distinctBy { it.gamePath }
+            val scopeGames = up?.let { u -> games.filter { g -> g.tag.uppercase() in u } }
             // By console: exactly the art paths of its games (a folder shared with another console's games is not a scope).
-            val scopePaths = up?.let { games.filter { g -> g.tag.uppercase() in it }.flatMapTo(HashSet(), ::artPaths) }
+            val scopePaths = scopeGames?.flatMapTo(HashSet(), ::artPaths)
+            val info = engine.info
+            // The logged info files whose game holds a picked match, or may (unreadable): rewritten after the deletes
+            // (an unreadable one left as it is), never deleted.
+            val keepInfo = if (files != null || info == null) emptyMap() else {
+                val logged = log.read { it.entries.toHashSet() }
+                (scopeGames ?: games).mapNotNull { g ->
+                    ArtPaths.targetOrNull(g)?.infoPath?.takeIf { it in logged && info.keptOnReset(g) }?.let { it to g }
+                }.toMap()
+            }
             val (before, deleted) = log.edit { l ->
-                val inScope = if (scopePaths == null) l.entries.toList() else l.entries.filter { it in scopePaths }
+                val inScope = (if (scopePaths == null) l.entries.toList() else l.entries.filter { it in scopePaths })
+                    .filter { it !in keepInfo && (files == null || loggedKind(it) in files) }
                 val touched = inScope.toSet()
                 // Each touched game's files before the deletes: tells the mirror's refs from an extra folder's own (refs
                 // only: the hero flag would ask the log, whose lock this holds).
@@ -731,24 +963,154 @@ class ArtworkController(
                 engine.removeEmptyArtDirs(inScope)
                 before to results.count { it.value == ScrapeEngine.Deleted.DELETED }
             }
-            engine.info?.forgetCached()
-            // The Android games console's screenshots are app-private, outside the log: Android's scope or All deletes them.
+            info?.forgetCached()
+            for (g in keepInfo.values) tryQuietly { info?.keepPickedOnly(g) }   // after the edit: a write logs its path
+            // A SteamGridDB kind reset is asked for again, even of games SteamGridDB had none of it for (every kind's
+            // Reset deletes or rewrites the info files, the memory with them).
+            val noneKinds = kinds.orEmpty() intersect ScrapeEngine.RIDE_ALONG.toSet()
+            if (info != null && noneKinds.isNotEmpty()) {
+                val logged = log.read { it.entries.toHashSet() }
+                for (g in scopeGames ?: games) {
+                    if (ArtPaths.targetOrNull(g)?.infoPath in logged) tryQuietly { info.updateSgdbNone(g, remove = noneKinds) }
+                }
+            }
+            // The Android games console's pictures and ids are its art store's, outside the log: Android's scope or All has them.
             val android = up == null || ANDROID_CONSOLE_TAG in up
-            val androidDeleted = if (android) engine.deleteAndroidArt() else 0
+            val androidGames = if (android) host.libraryGames().filter { it.android } else emptyList()
+            val androidDeleted = when {
+                !android -> 0
+                files == null -> engine.deleteAndroidArt() + if (info == null) 0 else androidGames.count { g -> tryOrNull { info.resetAndroid(g) } == true }
+                else -> engine.deleteAndroidArt(files, androidGames.map { it.fileName })
+            }
+            // An Android app's boxes and wheel are remembered as none too ([ScrapeEngine.androidWants]).
+            val androidNone = kinds.orEmpty() intersect (ScrapeEngine.RIDE_ALONG + ScrapeEngine.ANDROID_SS_KINDS).toSet()
+            if (info != null && androidNone.isNotEmpty()) for (g in androidGames) tryQuietly { info.updateSgdbNone(g, remove = androidNone) }
             // The scope's Change art lists, picks and previews go too; a failure there never fails the Reset. The Android
             // games are not in [games] (their art is outside the log): their picks would keep a fetch from storing again.
             tryQuietly {
-                val keys = store.forget(up?.let { u ->
-                    val paths = games.filter { g -> g.tag.uppercase() in u }.mapTo(HashSet()) { it.gamePath }
-                    if (android) host.libraryGames().filter { it.android }.mapTo(paths) { it.gamePath }
-                    paths
-                })
-                if (up == null) optionCache.clear() else optionCache.remove(keys.flatMap { (g, ks) -> ks.map { cacheKey(g, it) } })
+                val paths = scopeGames?.mapTo(HashSet()) { it.gamePath }?.also { p -> androidGames.mapTo(p) { it.gamePath } }
+                if (files != null) store.forgetPicks(paths, files) else {
+                    val keys = store.forget(paths)
+                    if (up == null) optionCache.clear() else optionCache.remove(keys.flatMap { (g, ks) -> ks.map { cacheKey(g, it) } })
+                }
             }
             for ((g, was) in before) host.applyArt(g.gamePath, ScrapeEngine.indexArt(g, was, engine.artOnDisk(g)))
             flushArt()   // one index write and one refresh for every game reset
-            ResetResult(deleted + androidDeleted, paused)
+            ResetResult(deleted + androidDeleted)
         } }
+    }
+
+    /**
+     * What [resetArt] of every console would delete, per kind and in all ([ResetSizes]): the logged files still on disk
+     * (the home tree and the extras' mirrors), and the library's Android games' pictures the app wrote.
+     */
+    suspend fun resetSizes(): ResetSizes = withContext(work) {
+        val sizes = engine.fileSizes(log.read { it.entries.toList() })
+        val kinds = HashMap<ArtSlot, Long>()
+        for ((path, n) in sizes) loggedKind(path)?.let { kinds[it] = (kinds[it] ?: 0L) + n }
+        var android = 0L
+        for (g in host.libraryGames().filter { it.android }) for (slot in AndroidArtStore.STORED) {
+            val n = engine.androidArtSize(g.fileName, slot)
+            if (n > 0) { kinds[slot] = (kinds[slot] ?: 0L) + n; android += n }
+        }
+        ResetSizes(kinds, sizes.values.sum() + android)
+    }
+
+    /**
+     * The images Optimize images converts ([ScrapeEngine.optimizeCandidates]): every picture of the kinds now written as
+     * WebP ([OPTIMIZE_KINDS]) in the home tree that is not WebP yet, the app's or the user's, but those that would not
+     * convert as they are ([OptimizeKept]). Besides each console's `.media`, the `.media` folders of the library's games
+     * (subfolders, extras' mirrors) and of the logged files are looked in.
+     */
+    private suspend fun optimizeItems(): List<ScrapeEngine.OptimizeCandidate> {
+        val dirs = LinkedHashSet<List<String>>()
+        for (g in host.allLibraryGames()) if (!g.android) ArtPaths.targetOrNull(g)?.let { dirs += it.mediaSegments }
+        log.read { l ->
+            for (p in l.entries) if (loggedKind(p) in OPTIMIZE_KINDS) p.split('/').dropLast(2).takeIf { it.lastOrNull() == ".media" }?.let { dirs += it }
+        }
+        // Without lossless WebP a screenshot would only be made lossy ([ImageFitter.losslessWebp]).
+        val kinds = if (engine.losslessWebp) OPTIMIZE_KINDS else OPTIMIZE_KINDS - ArtSlot.SCREENSHOT
+        val all = engine.optimizeCandidates(kinds, dirs)
+        return tryOrNull { kept.filter(all) } ?: all
+    }
+
+    /** What [optimizeArt] would convert now ([OptimizePlan]), sized as listed. */
+    suspend fun optimizePlan(): OptimizePlan = withContext(work) {
+        val items = optimizeItems()
+        OptimizePlan(items.size, items.sumOf { it.bytes })
+    }
+
+    /**
+     * Optimize images: each of [optimizeItems] written again within its kind's cap and encoding when that is smaller
+     * ([ScrapeEngine.optimizeFile], [ScrapeEngine.optimizeAndroid]), the index updated per converted file (as a pick
+     * does) and the Android games console rebuilt once. [progress] after each image (and once at the start, with 0);
+     * [stop] is asked before each image: the one under way finishes, whatever was done stays. Refused while an art fetch
+     * runs. The locks a fetch, a pick and Reset take are held per image, so each of those waits for one image at most;
+     * an art fetch started meanwhile ends the run (stopped) after the image under way, and the two never run together.
+     */
+    suspend fun optimizeArt(stop: () -> Boolean = { false }, progress: suspend (done: Int, total: Int) -> Unit = { _, _ -> }): OptimizeResult =
+        withContext(work) {
+            if (fetching()) return@withContext OptimizeResult(0, 0, refused = true)
+            val items = optimizeItems()
+            val games = if (items.all { it.appId != null }) emptyList() else host.allLibraryGames().distinctBy { it.gamePath }
+            // By name without its extension, any case: a converted `.jpeg` or `.PNG` is found as the `.webp` is.
+            val byStem = HashMap<String, LibraryGameRef>()
+            for (g in games) for (p in artPaths(g)) byStem.getOrPut(stemOf(p)) { g }
+            var converted = 0; var saved = 0L; var skipped = 0; var apps = 0; var stopped = false
+            val settled = ArrayList<ScrapeEngine.OptimizeCandidate>()
+            progress(0, items.size)
+            try {
+                for ((i, item) in items.withIndex()) {
+                    if (stop()) { stopped = true; break }
+                    val r = singleLock.withLock { pickLock.withLock {
+                        if (fetching()) null else withContext(NonCancellable) { optimizeOne(item, byStem[stemOf(item.path)]) }
+                    } }
+                    if (r == null) { stopped = true; break }
+                    if (item.appId != null && r.outcome == ScrapeEngine.Optimized.CONVERTED) apps++
+                    when (r.outcome) {
+                        ScrapeEngine.Optimized.CONVERTED -> { converted++; saved += r.saved }
+                        ScrapeEngine.Optimized.SKIPPED -> skipped++
+                        ScrapeEngine.Optimized.KEPT -> Unit
+                    }
+                    if (r.settled) settled += item
+                    progress(i + 1, items.size)
+                }
+            } finally {
+                if (apps > 0) tryQuietly { engine.androidArtChanged() }
+                if (settled.isNotEmpty()) tryQuietly { kept.add(settled) }
+                flushArt()
+            }
+            OptimizeResult(converted, saved, skipped, stopped = stopped)
+        }
+
+    /** An art fetch job is live (or winding down). */
+    private suspend fun fetching(): Boolean = haltLock.withLock { lock.withLock { job != null } }
+
+    /** One image of [optimizeArt], the index of [g] (its game, when known) updated when it converted. */
+    private suspend fun optimizeOne(item: ScrapeEngine.OptimizeCandidate, g: LibraryGameRef?): ScrapeEngine.OptimizedImage {
+        val appId = item.appId
+        if (appId != null) return engine.optimizeAndroid(appId, item.kind)
+        val before = g?.let { engine.artOnDisk(it, heroes = false) }
+        return engine.optimizeFile(item.path, item.kind).also { r ->
+            if (r.outcome == ScrapeEngine.Optimized.CONVERTED && g != null && before != null) {
+                tryQuietly { host.applyArt(g.gamePath, ScrapeEngine.indexArt(g, before, engine.artOnDisk(g))) }
+            }
+        }
+    }
+
+    private fun stemOf(path: String): String = path.substringBeforeLast('.').lowercase()
+
+    /**
+     * The file slot of a logged home-relative path (`…/.media/<slot folder>/<name>`; the legacy `box2d/` is the 2D box,
+     * a file right in `.media` the legacy untyped mix); null for the info file or any other.
+     */
+    private fun loggedKind(path: String): ArtSlot? {
+        val parts = path.split('/')
+        if (parts.size >= 2 && parts[parts.size - 2] == ".media") return ArtSlot.MIX
+        if (parts.size < 3 || parts[parts.size - 3] != ".media") return null
+        val folder = parts[parts.size - 2]
+        if (folder == LEGACY_BOX2D_FOLDER) return ArtSlot.BOX_2D
+        return ArtSlot.entries.firstOrNull { it.folder == folder }?.fileSlot
     }
 
     /**
@@ -757,6 +1119,6 @@ class ArtworkController(
      */
     private fun artPaths(g: LibraryGameRef): List<String> {
         val t = ArtPaths.targetOrNull(g) ?: return emptyList()
-        return ArtEncoding.entries.flatMap { e -> ArtSlot.entries.map { t.path(it, e) } + t.legacyBox2dPath(e) } + t.legacyMixPath + t.infoPath
+        return ArtEncoding.entries.distinctBy { it.ext }.flatMap { e -> ArtSlot.entries.map { t.path(it, e) } + t.legacyBox2dPath(e) } + t.legacyMixPath + t.infoPath
     }
 }

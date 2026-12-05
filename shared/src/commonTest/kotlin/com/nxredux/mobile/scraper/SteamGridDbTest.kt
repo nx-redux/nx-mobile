@@ -39,12 +39,10 @@ object SgdbFixtures {
       ${asset(15, 1024, 1024, 7)},
       ${asset(9, 1200, 1800, 3, mime = "image/jpeg", url = "https://cdn2.steamgriddb.com/grid/9.jpg")}]}"""
 
-    val heroes = """{"success":true,"page":0,"total":5,"limit":50,"data":[
-      ${asset(30, 1920, 620, 2, url = "https://cdn2.steamgriddb.com/hero/30.png")},
-      ${asset(31, 3840, 1240, 4, style = "blurred", url = "https://cdn2.steamgriddb.com/hero/31.png")},
-      ${asset(29, 1600, 650, 2, mime = "image/jpeg", url = "https://cdn2.steamgriddb.com/hero/29.jpg")},
-      ${asset(32, 1920, 1080, 9, url = "https://cdn2.steamgriddb.com/hero/32.png")},
-      ${asset(33, 1920, 620, 9, mime = "image/webp", url = "https://cdn2.steamgriddb.com/hero/33.webp")}]}"""
+    /** `heroes/game`: the same asset shape, wide banners. */
+    val heroes = """{"success":true,"page":0,"total":2,"limit":50,"data":[
+      ${asset(60, 1920, 620, 4, url = "https://cdn2.steamgriddb.com/hero/60.png")},
+      ${asset(61, 1600, 650, 2, url = "https://cdn2.steamgriddb.com/hero/61.png")}]}"""
 
     /** `logos/game`: the same asset shape (styles official, white, black, custom). */
     val logos = """{"success":true,"page":0,"total":4,"limit":50,"data":[
@@ -64,22 +62,18 @@ class SteamGridDbTest {
         fun answerAll() {
             http.on("search/autocomplete/", HttpResult(200, SgdbFixtures.autocomplete.encodeToByteArray()))
             http.on("grids/game/", HttpResult(200, SgdbFixtures.grids.encodeToByteArray()))
-            http.on("heroes/game/", HttpResult(200, SgdbFixtures.heroes.encodeToByteArray()))
         }
     }
 
     @Test fun urlsAndBearerHeader() = runTest {
         assertEquals("https://www.steamgriddb.com/api/v2/search/autocomplete/Tom%20%26%20Jerry%3A%20War", Sgdb.search("Tom & Jerry: War"))
-        assertEquals(
-            "https://www.steamgriddb.com/api/v2/heroes/game/5247?types=static&mimes=image/png,image/jpeg&nsfw=false&humor=false&epilepsy=false",
-            Sgdb.heroes(5247),
-        )
         val r = Rig()
         r.answerAll()
-        r.src.find(tetris, setOf(ArtSlot.GRID, ArtSlot.HERO))
+        r.src.find(tetris, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
+        // One grids request per kind: a page holds only 50.
         assertEquals(
-            listOf("search/autocomplete/Tetris", "grids/game/5247", "heroes/game/5247"),
-            r.http.calls.map { it.removePrefix(Sgdb.API + "/").substringBefore('?') },
+            listOf("search/autocomplete/Tetris", Sgdb.squares(5247), Sgdb.landscapes(5247), Sgdb.portraits(5247)).map { it.removePrefix(Sgdb.API + "/") },
+            r.http.calls.map { it.removePrefix(Sgdb.API + "/") },
         )
         assertTrue(r.http.headers.all { it == mapOf("Authorization" to "Bearer K") })
         assertTrue(r.http.calls.none { "K" in it.removePrefix(Sgdb.API) })   // the key is only ever a header
@@ -104,13 +98,25 @@ class SteamGridDbTest {
         assertEquals(ArtOrigin(SourceId.SGDB, "5247", "51"), hits[0].origin)
     }
 
-    @Test fun gridQueryHasAlternateAndNoDimensions() {
-        val url = Sgdb.grids(5247)
-        assertEquals(
-            "https://www.steamgriddb.com/api/v2/grids/game/5247?styles=alternate&types=static&mimes=image/png,image/jpeg&nsfw=false&humor=false&epilepsy=false",
-            url,
-        )
-        assertFalse("dimensions" in url)
+    @Test fun gridQueriesAskEachKindsSizes() {
+        val filters = "&types=static&mimes=image/png,image/jpeg&nsfw=false&humor=false&epilepsy=false"
+        assertEquals("https://www.steamgriddb.com/api/v2/grids/game/5247?dimensions=512x512,1024x1024$filters", Sgdb.squares(5247))
+        assertEquals("https://www.steamgriddb.com/api/v2/grids/game/5247?dimensions=920x430,460x215$filters", Sgdb.landscapes(5247))
+        assertEquals("https://www.steamgriddb.com/api/v2/grids/game/5247?dimensions=600x900$filters", Sgdb.portraits(5247))
+    }
+
+    @Test fun squaresKeptWhenTheLandscapeCallStops() = runTest {
+        val r = Rig()
+        r.http.on("dimensions=920x430", HttpResult(429, null))
+        r.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
+        r.http.on("grids/game/", Scrape.json(SgdbFixtures.grids))
+        val hits = r.src.find(tetris, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
+        assertTrue(hits.isNotEmpty() && hits.all { it.slot == ArtSlot.SQUARE })
+        assertEquals(0, r.http.count("dimensions=600x900"))   // nothing more asked once the source stops
+        assertEquals(SteamGridDbSource.TOO_MANY, assertFailsWith<SourceStop> { r.src.find(tetris, setOf(ArtSlot.SQUARE)) }.note)
+        r.src.startJob()   // a new run asks again
+        r.http.set("dimensions=920x430", Scrape.json(SgdbFixtures.grids))
+        assertTrue(r.src.find(tetris, setOf(ArtSlot.LANDSCAPE)).isNotEmpty())
     }
 
     @Test fun matchPrefersVerified() {
@@ -146,45 +152,44 @@ class SteamGridDbTest {
 
     @Test fun searchDropsAVersionNumber() = runTest {
         val r = Rig()
-        r.src.find(Scrape.homeGame("Crazy Taxi 2 v1.004.cdi", "DC"), setOf(ArtSlot.GRID))
+        r.src.find(Scrape.homeGame("Crazy Taxi 2 v1.004.cdi", "DC"), setOf(ArtSlot.SQUARE))
         assertTrue(r.http.calls.first().endsWith("search/autocomplete/Crazy%20Taxi%202"), r.http.calls.first())
     }
 
-    @Test fun rankGridsAlternatePortraitShapeByScore() {
-        // 10 (600x900, 3) and 9 (1200x1800 JPEG, 3): same score, id ascending; 12 (342x482, h/w 1.41, 3) by id after 10.
-        assertEquals(listOf(9, 10, 12), Sgdb.rankGrids(Sgdb.parseAssets(SgdbFixtures.grids)).map { it.id })
-        val scored = listOf(SgdbAsset(1, "https://x/1.png", 600, 900, "image/png", 1, style = "alternate"), SgdbAsset(2, "https://x/2.png", 600, 900, "image/png", 5, style = "alternate"))
-        assertEquals(listOf(2, 1), Sgdb.rankGrids(scored).map { it.id })
+    @Test fun rankSquaresOnlySquareAnyStyleByScoreThenId() {
+        assertEquals(listOf(15), Sgdb.rankSquares(Sgdb.parseAssets(SgdbFixtures.grids)).map { it.id })
+        fun sq(id: Int, size: Int, score: Int, style: String) = SgdbAsset(id, "https://x/$id.png", size, size, "image/png", score, style = style)
+        assertEquals(listOf(3, 1, 2), Sgdb.rankSquares(listOf(sq(2, 1024, 1, "alternate"), sq(1, 512, 1, "blurred"), sq(3, 512, 4, "material"))).map { it.id })
+        assertTrue(Sgdb.rankSquares(listOf(SgdbAsset(4, "https://x/4.png", 0, 0, "image/png"))).isEmpty())
     }
 
-    @Test fun horizontalGridsDropped() {
-        val ranked = Sgdb.rankGrids(Sgdb.parseAssets(SgdbFixtures.grids)).map { it.id }
-        assertFalse(11 in ranked || 13 in ranked)   // 920x430, 460x215
-        assertFalse(15 in ranked)                   // square
-        assertFalse(14 in ranked)                   // blurred style
-        assertTrue(Sgdb.portrait(SgdbAsset(1, "u", 100, 130)) && Sgdb.portrait(SgdbAsset(1, "u", 100, 170)))
-        assertFalse(Sgdb.portrait(SgdbAsset(1, "u", 100, 129)) || Sgdb.portrait(SgdbAsset(1, "u", 100, 171)) || Sgdb.portrait(SgdbAsset(1, "u", 0, 0)))
+    @Test fun rankLandscapesOnlySteamHorizontalShapes() {
+        // 920x430 and 460x215 (both 2.14:1) by score; the portraits and the square are not landscape.
+        assertEquals(listOf(11, 13), Sgdb.rankLandscapes(Sgdb.parseAssets(SgdbFixtures.grids)).map { it.id })
+        fun a(id: Int, w: Int, h: Int, score: Int = 0, mime: String = "image/png") = SgdbAsset(id, "https://x/$id.png", w, h, mime, score)
+        // A hero's 3:1 and a 16:9 picture are not landscape art; a near 2:1 one is; a WebP never.
+        assertEquals(
+            listOf(4, 3),
+            Sgdb.rankLandscapes(listOf(a(1, 1920, 620), a(2, 1920, 1080), a(3, 900, 450), a(4, 920, 430, score = 2), a(5, 920, 430, mime = "image/webp"))).map { it.id },
+        )
     }
 
-    @Test fun largeAndSmallGridsBothEligible() {
-        val ids = Sgdb.rankGrids(Sgdb.parseAssets(SgdbFixtures.grids)).map { it.id }
-        assertTrue(9 in ids && 12 in ids)   // 1200x1800 and 342x482: size never filters
-    }
-
-    @Test fun rankHeroesSortsByScoreThenId() {
-        // 31 (blurred, 4) first; 29 and 30 tie on 2: id ascending. 32 is 16:9 (not wide), 33 WebP.
-        assertEquals(listOf(31, 29, 30), Sgdb.rankHeroes(Sgdb.parseAssets(SgdbFixtures.heroes)).map { it.id })
+    @Test fun rankPortraitsOnlySteamVerticalShapes() {
+        // 14 (score 5) first; 9, 10 and 12 tie on 3: id ascending. The landscapes and the square are not portrait.
+        assertEquals(listOf(14, 9, 10, 12), Sgdb.rankPortraits(Sgdb.parseAssets(SgdbFixtures.grids)).map { it.id })
+        fun a(id: Int, w: Int, h: Int) = SgdbAsset(id, "https://x/$id.png", w, h, "image/png")
+        assertEquals(listOf(2), Sgdb.rankPortraits(listOf(a(1, 600, 1200), a(2, 600, 900), a(3, 600, 800), a(4, 0, 900))).map { it.id })
     }
 
     @Test fun animatedAndNsfwDropped() {
         fun a(id: Int, url: String = "https://x/$id.png", mime: String? = "image/png", nsfw: Boolean = false, humor: Boolean = false, epilepsy: Boolean = false) =
-            SgdbAsset(id, url, 600, 900, mime, 1, nsfw, humor, epilepsy, "alternate")
+            SgdbAsset(id, url, 512, 512, mime, 1, nsfw, humor, epilepsy, "alternate")
         val all = listOf(
             a(1), a(2, url = "https://x/2.webm", mime = "video/webm"), a(3, url = "https://x/3.gif", mime = "image/gif"),
             a(4, nsfw = true), a(5, humor = true), a(6, epilepsy = true), a(7, mime = "image/webp"), a(8, url = "https://x/8.jpg", mime = null),
             a(9, url = "https://x/9.webm", mime = null),
         )
-        assertEquals(listOf(1, 8), Sgdb.rankGrids(all).map { it.id })
+        assertEquals(listOf(1, 8), Sgdb.rankSquares(all).map { it.id })
     }
 
     @Test fun garbageBodiesAreEmpty() {
@@ -198,45 +203,68 @@ class SteamGridDbTest {
     @Test fun thumbFromAsset() = runTest {
         val r = Rig()
         r.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
-        r.http.on("grids/game/", Scrape.json("""{"success":true,"data":[{"id":7,"score":1,"style":"alternate","width":600,"height":900,"mime":"image/jpeg","url":"https://cdn2.steamgriddb.com/grid/x.jpg","thumb":"https://cdn2.steamgriddb.com/thumb/x.jpg"}]}"""))
-        val hit = r.src.find(tetris, setOf(ArtSlot.GRID)).single()
+        r.http.on("grids/game/", Scrape.json("""{"success":true,"data":[{"id":7,"score":1,"style":"alternate","width":512,"height":512,"mime":"image/jpeg","url":"https://cdn2.steamgriddb.com/grid/x.jpg","thumb":"https://cdn2.steamgriddb.com/thumb/x.jpg"}]}"""))
+        val hit = r.src.find(tetris, setOf(ArtSlot.SQUARE)).single()
         assertEquals("https://cdn2.steamgriddb.com/grid/x.jpg", hit.url)
         assertEquals("https://cdn2.steamgriddb.com/thumb/x.jpg", hit.thumb)
         assertNull(Sgdb.parseAssets("""{"success":true,"data":[{"id":1,"url":"https://x/1.png","thumb":""}]}""").single().thumb)
     }
 
-    @Test fun findReturnsGridsThenHeroesWithOrigins() = runTest {
+    @Test fun findReturnsSquaresLandscapesThenPortraitsWithOrigins() = runTest {
         val r = Rig()
         r.answerAll()
-        val hits = r.src.find(tetris, setOf(ArtSlot.GRID, ArtSlot.HERO))
+        val hits = r.src.find(tetris, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
         assertEquals(
-            listOf(ArtSlot.GRID to "https://cdn2.steamgriddb.com/grid/9.jpg", ArtSlot.GRID to "https://cdn2.steamgriddb.com/grid/10.png", ArtSlot.GRID to "https://cdn2.steamgriddb.com/grid/12.png",
-                ArtSlot.HERO to "https://cdn2.steamgriddb.com/hero/31.png", ArtSlot.HERO to "https://cdn2.steamgriddb.com/hero/29.jpg", ArtSlot.HERO to "https://cdn2.steamgriddb.com/hero/30.png"),
-            hits.map { it.slot to it.url },
+            listOf(
+                ArtSlot.SQUARE to 15, ArtSlot.LANDSCAPE to 11, ArtSlot.LANDSCAPE to 13,
+                ArtSlot.PORTRAIT to 14, ArtSlot.PORTRAIT to 9, ArtSlot.PORTRAIT to 10, ArtSlot.PORTRAIT to 12,
+            ),
+            hits.map { it.slot to it.origin.assetId!!.toInt() },
         )
-        assertEquals(ArtOrigin("steamgriddb", "5247", "9"), hits[0].origin)
+        assertEquals(ArtOrigin("steamgriddb", "5247", "15"), hits[0].origin)
+        assertEquals("https://cdn2.steamgriddb.com/grid/11.png", hits[1].url)
         // Only what is wanted is asked for; no match asks nothing more.
         val r2 = Rig(); r2.answerAll()
-        assertTrue(r2.src.find(tetris, setOf(ArtSlot.HERO)).all { it.slot == ArtSlot.HERO })
-        assertEquals(0, r2.http.count("grids/game/"))
-        r2.src.find(tetris.copy(name = "Nothing Like It"), setOf(ArtSlot.GRID, ArtSlot.HERO))
-        assertEquals(1, r2.http.count("heroes/game/"))
+        assertTrue(r2.src.find(tetris, setOf(ArtSlot.LANDSCAPE)).all { it.slot == ArtSlot.LANDSCAPE })
+        assertEquals(listOf(Sgdb.landscapes(5247)), r2.http.calls.filter { "grids/game/" in it })
+        r2.src.find(tetris.copy(name = "Nothing Like It"), setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE))
+        assertEquals(1, r2.http.count("grids/game/"))
+    }
+
+    @Test fun heroes_are_asked_from_the_heroes_endpoint_and_ranked_by_their_shape() = runTest {
+        val filters = "&types=static&mimes=image/png,image/jpeg&nsfw=false&humor=false&epilepsy=false"
+        assertEquals("https://www.steamgriddb.com/api/v2/heroes/game/5247?dimensions=1920x620,3840x1240,1600x650$filters", Sgdb.heroes(5247))
+        val r = Rig()
+        r.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
+        r.http.on("heroes/game/", Scrape.json(
+            """{"success":true,"data":[
+              {"id":30,"score":2,"width":1920,"height":620,"mime":"image/png","url":"https://cdn2.steamgriddb.com/hero/30.png"},
+              {"id":31,"score":5,"width":1600,"height":650,"mime":"image/jpeg","url":"https://cdn2.steamgriddb.com/hero/31.jpg"},
+              {"id":32,"score":9,"width":920,"height":430,"mime":"image/png","url":"https://cdn2.steamgriddb.com/hero/32.png"},
+              {"id":33,"score":9,"width":3840,"height":1240,"mime":"image/webp","url":"https://cdn2.steamgriddb.com/hero/33.webp"}]}""".trimIndent(),
+        ))
+        val a = r.src.findAnswered(tetris, setOf(ArtSlot.HERO))
+        // A landscape-shaped one and a WebP are left out; the rest by score.
+        assertEquals(listOf(31, 30), a.hits.map { it.origin.assetId!!.toInt() })
+        assertTrue(a.hits.all { it.slot == ArtSlot.HERO })
+        assertEquals(setOf(ArtSlot.HERO), a.answered)
+        assertEquals(listOf(Sgdb.heroes(5247)), r.http.calls.filter { "/game/" in it })   // one request, nothing else asked
     }
 
     @Test fun badKeyStops() = runTest {
         for ((status, note) in listOf(401 to SteamGridDbSource.KEY_REFUSED, 403 to SteamGridDbSource.KEY_REFUSED, 429 to SteamGridDbSource.TOO_MANY, 503 to SteamGridDbSource.UNAVAILABLE)) {
             val r = Rig()
             r.http.on("search/autocomplete/", HttpResult(status, null))
-            assertEquals(note, assertFailsWith<SourceStop> { r.src.find(tetris, setOf(ArtSlot.GRID)) }.note)
+            assertEquals(note, assertFailsWith<SourceStop> { r.src.find(tetris, setOf(ArtSlot.SQUARE)) }.note)
         }
         val off = Rig()
         off.http.on("search/autocomplete/", HttpResult(-1, null))
-        assertEquals(ScrapeEngine.NO_CONNECTION, assertFailsWith<JobPause> { off.src.find(tetris, setOf(ArtSlot.GRID)) }.reason)
+        assertEquals(ScrapeEngine.NO_CONNECTION, assertFailsWith<JobPause> { off.src.find(tetris, setOf(ArtSlot.SQUARE)) }.reason)
         assertEquals(SteamGridDbSource.TRIES, off.http.calls.size)
         // Not found is not a stop.
         val nf = Rig()
         nf.http.on("search/autocomplete/", HttpResult(404, """{"success":false}""".encodeToByteArray()))
-        assertTrue(nf.src.find(tetris, setOf(ArtSlot.GRID)).isEmpty())
+        assertTrue(nf.src.find(tetris, setOf(ArtSlot.SQUARE)).isEmpty())
     }
 
     @Test fun oneServerErrorIsAskedAgainBeforeTheSourceStops() = runTest {
@@ -244,27 +272,27 @@ class SteamGridDbTest {
             val r = Rig()
             r.answerAll()
             r.http.set("search/autocomplete/", HttpResult(status, null), Scrape.json(SgdbFixtures.autocomplete))
-            assertTrue(r.src.find(tetris, setOf(ArtSlot.GRID)).isNotEmpty())
+            assertTrue(r.src.find(tetris, setOf(ArtSlot.SQUARE)).isNotEmpty())
             assertEquals(2, r.http.count("search/autocomplete/"))
             assertTrue(r.clock >= SteamGridDbSource.BUSY_WAIT_MS)
         }
         val r = Rig()
         r.http.on("search/autocomplete/", HttpResult(503, null))
-        assertFailsWith<SourceStop> { r.src.find(tetris, setOf(ArtSlot.GRID)) }
+        assertFailsWith<SourceStop> { r.src.find(tetris, setOf(ArtSlot.SQUARE)) }
         assertEquals(2, r.http.count("search/autocomplete/"))   // twice, never more
     }
 
-    @Test fun gridsKeptWhenTheHeroCallStops() = runTest {
+    @Test fun gridsKeptWhenTheLogoCallStops() = runTest {
         val r = Rig()
+        r.http.on("logos/game/", HttpResult(429, null))
         r.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
         r.http.on("grids/game/", Scrape.json(SgdbFixtures.grids))
-        r.http.on("heroes/game/", HttpResult(429, null))
-        val hits = r.src.find(tetris, setOf(ArtSlot.GRID, ArtSlot.HERO))
-        assertTrue(hits.isNotEmpty() && hits.all { it.slot == ArtSlot.GRID })
-        assertEquals(SteamGridDbSource.TOO_MANY, assertFailsWith<SourceStop> { r.src.find(tetris, setOf(ArtSlot.GRID)) }.note)
+        val hits = r.src.find(tetris, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.WHEEL))
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE), hits.map { it.slot }.toSet())
+        assertEquals(SteamGridDbSource.TOO_MANY, assertFailsWith<SourceStop> { r.src.find(tetris, setOf(ArtSlot.SQUARE)) }.note)
         r.src.startJob()   // a new run asks again
-        r.http.set("heroes/game/", Scrape.json(SgdbFixtures.heroes))
-        assertTrue(r.src.find(tetris, setOf(ArtSlot.HERO)).isNotEmpty())
+        r.http.set("logos/game/", Scrape.json(SgdbFixtures.logos))
+        assertTrue(r.src.find(tetris, setOf(ArtSlot.WHEEL)).isNotEmpty())
     }
 
     @Test fun validateKeyResults() = runTest {
@@ -280,7 +308,7 @@ class SteamGridDbTest {
         for (key in listOf(null, "")) {
             val r = Rig(key = key)
             assertFalse(r.src.enabled)
-            assertTrue(r.src.find(tetris, setOf(ArtSlot.GRID, ArtSlot.HERO)).isEmpty())
+            assertTrue(r.src.find(tetris, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE)).isEmpty())
             assertTrue(r.http.calls.isEmpty())
         }
         val on = Rig().src
@@ -289,6 +317,99 @@ class SteamGridDbTest {
         assertTrue(on.knows(Scrape.homeGame("x.tic", "TIC80")))   // no platform filter
         assertFalse(on.knows(Scrape.homeGame("x.sh", "PORTS")))
         assertFalse(on.knows(Scrape.androidGame("com.x", "X")))
+    }
+
+    private fun Rig.paths() = http.calls.map { it.removePrefix(Sgdb.API + "/") }
+
+    @Test fun a_saved_id_skips_the_search() = runTest {
+        val r = Rig()
+        r.answerAll()
+        val hits = r.src.find(tetris.copy(match = GameMatch(sgdbId = "35622")), setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE))
+        assertEquals(0, r.http.count("search/autocomplete"))
+        assertTrue(r.paths().first().startsWith("grids/game/35622?dimensions=512x512,1024x1024&"), r.paths().toString())
+        assertTrue(hits.isNotEmpty() && hits.all { it.origin.gameId == "35622" })
+    }
+
+    @Test fun square_hits_only_square_assets() = runTest {
+        val r = Rig()
+        r.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
+        r.http.on(
+            "grids/game/",
+            Scrape.json("""{"success":true,"data":[{"id":1,"score":5,"style":"alternate","width":600,"height":900,"mime":"image/png","url":"https://cdn2.steamgriddb.com/grid/1.png"},{"id":2,"score":0,"style":"alternate","width":1024,"height":1024,"mime":"image/png","url":"https://cdn2.steamgriddb.com/grid/2.png"}]}"""),
+        )
+        val hits = r.src.find(tetris, setOf(ArtSlot.SQUARE))
+        assertEquals(listOf(ArtSlot.SQUARE to "https://cdn2.steamgriddb.com/grid/2.png"), hits.map { it.slot to it.url })
+    }
+
+    @Test fun no_portrait_grid_is_asked_any_more() = runTest {
+        val r = Rig()
+        r.answerAll()
+        r.http.on("logos/game/", Scrape.json(SgdbFixtures.logos))
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO, ArtSlot.WHEEL), r.src.slots)
+        r.src.find(tetris, ArtSlot.entries.toSet())
+        assertTrue(r.http.calls.isNotEmpty())
+        assertTrue(r.http.calls.none { "styles=alternate" in it }, r.http.calls.toString())
+        assertTrue(r.src.find(tetris.copy(name = "Zelda"), setOf(ArtSlot.GRID, ArtSlot.BOX_2D)).isEmpty())
+    }
+
+    @Test fun a_kind_cut_short_by_a_stop_is_not_answered() = runTest {
+        val r = Rig()
+        r.http.on("dimensions=920x430", HttpResult(429, null))
+        r.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
+        r.http.on("grids/game/", Scrape.json(SgdbFixtures.grids))
+        val a = r.src.findAnswered(tetris, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
+        assertTrue(a.hits.isNotEmpty() && a.hits.all { it.slot == ArtSlot.SQUARE })
+        // Landscape stopped and portrait was never asked: neither is a "none".
+        assertEquals(setOf(ArtSlot.SQUARE), a.answered)
+    }
+
+    @Test fun a_game_steamgriddb_does_not_know_answers_every_kind() = runTest {
+        val r = Rig()
+        r.http.on("search/autocomplete/", Scrape.json("""{"success":true,"data":[]}"""))
+        val a = r.src.findAnswered(tetris, setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT))
+        assertTrue(a.hits.isEmpty())
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT), a.answered)
+        val all = Rig().apply { answerAll() }.src.findAnswered(tetris, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE))
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE), all.answered)
+    }
+
+    @Test fun an_automatic_id_that_404s_falls_back_to_the_name() = runTest {
+        val r = Rig()
+        r.http.on("grids/game/1?", HttpResult(404, """{"success":false,"errors":["Game not found"]}""".encodeToByteArray()))
+        r.answerAll()
+        val hits = r.src.find(tetris.copy(match = GameMatch(sgdbId = "1")), setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE))
+        assertEquals(1, r.http.count("search/autocomplete/"))
+        assertEquals(1, r.http.count("grids/game/1?"))   // the first answer only
+        assertTrue(hits.isNotEmpty() && hits.all { it.origin.gameId == "5247" }, hits.toString())
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE), hits.map { it.slot }.toSet())
+    }
+
+    @Test fun a_picked_id_that_404s_stays() = runTest {
+        val r = Rig()
+        r.http.on("grids/game/1?", HttpResult(404, """{"success":false,"errors":["Game not found"]}""".encodeToByteArray()))
+        r.answerAll()
+        val hits = r.src.find(tetris.copy(match = GameMatch(sgdbId = "1", sgdbPicked = true)), setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE))
+        assertEquals(0, r.http.count("search/autocomplete"))
+        assertTrue(hits.isEmpty())
+    }
+
+    @Test fun games_lists_name_and_year() = runTest {
+        val r = Rig()
+        r.http.on(
+            "search/autocomplete/Pok",
+            Scrape.json("""{"success":true,"data":[{"id":35622,"name":"Pokémon Black Version","release_date":1284768000,"types":[],"verified":true},{"id":7,"name":"Pokémon Black Fan Edit","verified":false}]}"""),
+        )
+        assertEquals(
+            listOf(GameChoice(SourceId.SGDB, "35622", "Pokémon Black Version", "2010", verified = true), GameChoice(SourceId.SGDB, "7", "Pokémon Black Fan Edit", null)),
+            r.src.games("Pokémon Black Version"),
+        )
+        assertEquals("2010", Sgdb.parseGames("""{"success":true,"data":[{"id":1,"name":"A","release_date":1293839999}]}""").single().year)
+        assertEquals("1970", Sgdb.parseGames("""{"success":true,"data":[{"id":1,"name":"A","release_date":1}]}""").single().year)
+        // Could not ask: no key, offline, the key refused.
+        assertNull(Rig(key = null).src.games("Tetris"))
+        assertNull(Rig().apply { http.on("search/autocomplete/", HttpResult(-1, null)) }.src.games("Tetris"))
+        assertNull(Rig().apply { http.on("search/autocomplete/", HttpResult(401, null)) }.src.games("Tetris"))
+        assertEquals(emptyList<GameChoice>(), Rig().apply { http.on("search/autocomplete/", HttpResult(404, null)) }.src.games("Nothing"))
     }
 
     // --- The engine's want rule, with fake earlier sources and a fake SteamGridDB ---
@@ -311,46 +432,59 @@ class SteamGridDbTest {
         for (f in listOf("Tetris.gb", "Zelda.gb")) { offer(f, ArtSlot.GRID, "https://sg/grid-$f"); offer(f, ArtSlot.HERO, "https://sg/hero-$f") }
     }
 
-    @Test fun gridWritesBoxart2d() = runTest {
+    @Test fun gridWritesBoxart2dAndTheHeroItsOwnFolder() = runTest {
         val sg = sgdb()
         val rig = EngineRig(FakeSource("ss"), sg)
         val end = rig.run(Scrape.homeGame("Tetris.gb"))
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), sg.asked)
         val media = "Roms/GB/.media"
-        assertEquals(listOf("$media/boxart2d/Tetris.jpg", "$media/screenshot/Tetris.jpg"), rig.written)   // a grid's and a hero's cap: JPEG
-        assertNotNull(rig.fs.bytesAt("Home/$media/boxart2d/Tetris.jpg"))
-        assertNotNull(rig.fs.bytesAt("Home/$media/screenshot/Tetris.jpg"))
-        assertTrue(rig.fs.listChildren(ContentRef("Home/$media")).none { it.name == "grid" || it.name == "hero" })
+        assertEquals(listOf("$media/boxart2d/Tetris.png", "$media/hero/Tetris.png"), rig.written)
+        assertNotNull(rig.fs.bytesAt("Home/$media/hero/Tetris.png"))
+        assertNull(rig.fs.bytesAt("Home/$media/screenshot/Tetris.png"))   // a hero is never a screenshot
+        assertTrue(rig.fs.listChildren(ContentRef("Home/$media")).none { it.name == "grid" })
         assertEquals(listOf(SourceId.SGDB, SourceId.SGDB), rig.written.map { rig.log.origins.getValue(it).source })
         val art = rig.arts.single()
-        assertEquals("Home/$media/boxart2d/Tetris.jpg", art.box2d)
-        assertEquals("Home/$media/screenshot/Tetris.jpg", art.screenshot)
-        assertTrue(art.heroShot)
-        assertTrue(ArtHave.of(art).complete)
+        assertEquals("Home/$media/boxart2d/Tetris.png", art.box2d)
+        assertEquals("Home/$media/hero/Tetris.png", art.hero)
+        assertNull(art.screenshot)
+        assertFalse(art.heroShot)
         val item = end.items.single()
-        assertEquals(ItemStatus.DONE, item.status)
-        assertTrue(item.reason!!.contains(ScrapeEngine.NO_SCREENSHOT), item.reason)   // the hero stand-in's note
+        assertEquals(ItemStatus.PARTIAL to ScrapeEngine.NO_SCREENSHOT, item.status to item.reason)
     }
 
-    @Test fun heroOnlyWhenNoScreenshot() = runTest {
-        // An earlier source finds the screenshot: SteamGridDB's hero is never written over it.
+    @Test fun theHeroRidesAlongBesideAnEarlierSourcesScreenshot() = runTest {
         val ss = FakeSource("ss").apply { offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://ss/shot") }
         val sg = sgdb()
         val rig = EngineRig(ss, sg)
         val item = rig.run(Scrape.homeGame("Tetris.gb")).items.single()
-        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID)), sg.asked)   // only the box
-        assertEquals(ItemStatus.DONE to "ss, steamgriddb", item.status to item.reason)   // the sources that wrote
-        val shot = rig.written.single { "/screenshot/" in it }
-        assertEquals("ss", rig.log.origins.getValue(shot).source)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), sg.asked)
+        assertEquals(ItemStatus.DONE to "ss, steamgriddb", item.status to item.reason)
+        assertEquals("ss", rig.log.origins.getValue(rig.written.single { "/screenshot/" in it }).source)
+        assertEquals(SourceId.SGDB, rig.log.origins.getValue("Roms/GB/.media/hero/Tetris.png").source)
         assertFalse(rig.arts.single().heroShot)
-        // A screenshot already (no box): not asked for a hero, only the grid (the box).
+        // Its switch off: never asked, never written.
         val sg2 = sgdb()
-        EngineRig(sg2).run(Scrape.homeGame("Tetris.gb", have = ArtHave(screenshot = true)))
+        val rig2 = EngineRig(ss, sg2, extras = ArtExtras(hero = false))
+        rig2.run(Scrape.homeGame("Tetris.gb"))
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID)), sg2.asked)
-        // Under Replace a hero is fetched again.
-        val sg3 = sgdb()
-        EngineRig(sg3).run(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART), replace = true)
-        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), sg3.asked)
+        assertTrue(rig2.written.none { "/hero/" in it }, rig2.written.toString())
+    }
+
+    @Test fun aGameLackingOnlyItsHeroAsksSteamGridDbAloneForIt() = runTest {
+        val ss = FakeSource("ss").apply { offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://ss/shot") }
+        val sg = sgdb()
+        val rig = EngineRig(ss, sg)
+        val item = rig.run(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART)).items.single()
+        assertTrue(ss.asked.isEmpty())
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.HERO)), sg.asked)
+        assertEquals(ItemStatus.DONE to "steamgriddb", item.status to item.reason)
+        assertEquals(listOf("Roms/GB/.media/hero/Tetris.png"), rig.written)
+        // With its hero on file (the index's ref), the game has its art: skipped.
+        val sg2 = sgdb()
+        val had = Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART).let { it.copy(art = it.art.copy(hero = "Home/Roms/GB/.media/hero/Tetris.png")) }
+        val again = EngineRig(sg2).run(had).items.single()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, again.status to again.reason)
+        assertTrue(sg2.asked.isEmpty())
     }
 
     @Test fun want2dTakesGrid() = runTest {
@@ -360,9 +494,9 @@ class SteamGridDbTest {
         val sg = sgdb()
         val rig = EngineRig(ss, sg, extras = ArtExtras(box2d = true))
         assertEquals(ItemStatus.DONE, rig.run(Scrape.homeGame("Tetris.gb")).items.single().status)
-        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID)), sg.asked)   // the 2D box only
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), sg.asked)   // the 2D box and the hero beside it
         assertEquals("ss", rig.log.origins.getValue("Roms/GB/.media/boxart/Tetris.png").source)
-        assertEquals(SourceId.SGDB, rig.log.origins.getValue("Roms/GB/.media/boxart2d/Tetris.jpg").source)
+        assertEquals(SourceId.SGDB, rig.log.origins.getValue("Roms/GB/.media/boxart2d/Tetris.png").source)
     }
 
     @Test fun notAskedWhenEarlierSourcesFilledEverything() = runTest {
@@ -370,7 +504,7 @@ class SteamGridDbTest {
         val sg = sgdb()
         val rig = EngineRig(ss, sg)
         assertEquals(ItemStatus.DONE, rig.run(Scrape.homeGame("Tetris.gb")).items.single().status)
-        assertTrue(sg.asked.isEmpty())
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.HERO)), sg.asked)   // only what it alone has
     }
 
     @Test fun aGridInTheOldFolderIsNotABox() = runTest {
@@ -378,8 +512,8 @@ class SteamGridDbTest {
         val rig = EngineRig(sg)
         rig.fs.ensurePath(Scrape.home, listOf("Roms", "GB", ".media", "grid"))?.let { rig.fs.writeBytes(it, "Tetris.jpg", byteArrayOf(1)) }
         rig.run(Scrape.homeGame("Tetris.gb", have = ArtHave(screenshot = true)))
-        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID)), sg.asked)
-        assertEquals(listOf("Roms/GB/.media/boxart2d/Tetris.jpg"), rig.written)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), sg.asked)
+        assertEquals(listOf("Roms/GB/.media/boxart2d/Tetris.png", "Roms/GB/.media/hero/Tetris.png"), rig.written)
     }
 
     @Test fun replaceWithAGridRemovesTheAppsStale3dBox() = runTest {
@@ -392,7 +526,7 @@ class SteamGridDbTest {
         val game = Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART)
         engine.run(ScrapeState(items = listOf(Scrape.item(game))), { game }, replace = true) {}
         assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart/Tetris.png"))   // the app's own 3D box would win over the new 2D box
-        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart2d/Tetris.jpg"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart2d/Tetris.png"))
     }
 
     private suspend fun EngineRig.putShot(name: String, bytes: ByteArray, origin: ArtOrigin?) {
@@ -400,69 +534,28 @@ class SteamGridDbTest {
         if (origin != null) log.origins["Roms/GB/.media/screenshot/$name"] = origin
     }
 
-    @Test fun replaceNeverPutsAHeroOverTheAppsScreenshot() = runTest {
-        for (stopped in listOf(false, true)) {
-            val ss = FakeSource("screenscraper").apply { if (stopped) fail = { SourceStop("Quota") } }
+    @Test fun aHeroNeverTouchesTheScreenshotUnderReplace() = runTest {
+        for (handPlaced in listOf(false, true)) {
             val sg = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.HERO)).apply { offer("Tetris.gb", ArtSlot.HERO, "https://sg/hero") }
-            val rig = EngineRig(ss, sg)
-            rig.putShot("Tetris.png", byteArrayOf(7), ArtOrigin("screenscraper"))
+            val rig = EngineRig(sg)
+            rig.putShot("Tetris.png", byteArrayOf(7), if (handPlaced) null else ArtOrigin("screenscraper"))
             rig.run(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART), replace = true)
-            assertContentEquals(byteArrayOf(7), rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"), "stopped=$stopped")
-            assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.jpg"))
-            assertEquals("screenscraper", rig.log.origins.getValue("Roms/GB/.media/screenshot/Tetris.png").source)
-            assertTrue(rig.written.none { "/screenshot/" in it }, rig.written.toString())
+            assertContentEquals(byteArrayOf(7), rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"), "handPlaced=$handPlaced")
+            assertEquals(listOf("Roms/GB/.media/hero/Tetris.png"), rig.written)
+            assertFalse(rig.arts.single().heroShot)
         }
     }
 
-    @Test fun replaceNeverPutsAHeroOverAHandPlacedScreenshot() = runTest {
-        val sg = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.HERO)).apply { offer("Tetris.gb", ArtSlot.HERO, "https://sg/hero") }
-        val rig = EngineRig(sg)
-        rig.putShot("Tetris.png", byteArrayOf(8), origin = null)
-        rig.run(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART), replace = true)
-        assertContentEquals(byteArrayOf(8), rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"))
-        assertTrue(rig.written.isEmpty(), rig.written.toString())
-    }
-
-    @Test fun replaceKeepingARealScreenshotOverAHeroIsNotMissingOne() = runTest {
-        // Only a hero offered for the screenshot: the real one stays, and the game is DONE once its box came.
-        val ss = FakeSource("ss", slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT)).apply { offer("Tetris.gb", ArtSlot.BOX_2D, "https://ss/box") }
-        val sg = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.HERO)).apply { offer("Tetris.gb", ArtSlot.HERO, "https://sg/hero") }
-        val rig = EngineRig(ss, sg)
-        rig.putShot("Tetris.png", byteArrayOf(7), ArtOrigin("screenscraper"))
-        val item = rig.run(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART), replace = true).items.single()
-        assertEquals(ItemStatus.DONE to "ss", item.status to item.reason)
-        assertContentEquals(byteArrayOf(7), rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"))
-        // No box either: only the box is missing.
-        val ss2 = FakeSource("ss", slots = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT))
-        val sg2 = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.HERO)).apply { offer("Tetris.gb", ArtSlot.HERO, "https://sg/hero") }
-        val rig2 = EngineRig(ss2, sg2)
-        rig2.putShot("Tetris.png", byteArrayOf(7), origin = null)
-        val item2 = rig2.run(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART), replace = true).items.single()
-        assertEquals(ScrapeEngine.NO_BOX, item2.reason)
-    }
-
-    @Test fun replaceMayPutANewHeroOverAHero() = runTest {
+    @Test fun replaceWritesANewHeroOverTheOldOneInEveryExtension() = runTest {
         val sg = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.HERO)).apply { offer("Tetris.gb", ArtSlot.HERO, "https://sg/hero2") }
         val rig = EngineRig(sg)
-        rig.putShot("Tetris.jpg", byteArrayOf(9), ArtOrigin(SourceId.SGDB, "1", "old"))
+        rig.fs.putMedia("hero", "Tetris.jpg", byteArrayOf(9))
+        rig.log.origins["Roms/GB/.media/hero/Tetris.jpg"] = ArtOrigin(SourceId.SGDB, "1", "old")
         rig.run(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART), replace = true)
-        assertContentEquals(OK_PNG.body, rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.jpg"))
-        assertEquals("https://sg/hero2", rig.log.origins.getValue("Roms/GB/.media/screenshot/Tetris.jpg").assetId)
-        assertTrue(rig.arts.single().heroShot)
-    }
-
-    @Test fun aLaterRealScreenshotReplacesThisRunsHero() = runTest {
-        // SteamGridDB asked first: its hero stands in, then the next source's screenshot replaces it in the same run.
-        val sg = FakeSource(SourceId.SGDB, slots = setOf(ArtSlot.HERO)).apply { offer("Tetris.gb", ArtSlot.HERO, "https://sg/hero") }
-        val ss = FakeSource("ss").apply { offer("Tetris.gb", ArtSlot.BOX_2D, "https://ss/box"); offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://ss/shot") }
-        val rig = EngineRig(sg, ss)
-        val item = rig.run(Scrape.homeGame("Tetris.gb")).items.single()
-        assertEquals(ItemStatus.DONE to "steamgriddb, ss", item.status to item.reason)   // no "no screenshot": a real one won
-        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"))
-        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.jpg"))         // the hero's file is gone
-        val art = rig.arts.single()
-        assertEquals("Home/Roms/GB/.media/screenshot/Tetris.png", art.screenshot)
-        assertFalse(art.heroShot)
+        assertContentEquals(OK_PNG.body, rig.fs.bytesAt("Home/Roms/GB/.media/hero/Tetris.png"))
+        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/hero/Tetris.jpg"))
+        assertEquals("https://sg/hero2", rig.log.origins.getValue("Roms/GB/.media/hero/Tetris.png").assetId)
+        assertEquals("Home/Roms/GB/.media/hero/Tetris.png", rig.arts.single().hero)
     }
 
     @Test fun want2dWithNo3dBoxTakesTheGridAsTheBox() = runTest {
@@ -471,7 +564,7 @@ class SteamGridDbTest {
         val rig = EngineRig(ss, sg, extras = ArtExtras(box2d = true))
         val item = rig.run(Scrape.homeGame("Tetris.gb")).items.single()
         assertEquals(ItemStatus.DONE to "ss, steamgriddb", item.status to item.reason)   // the grid is the box
-        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart2d/Tetris.jpg"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart2d/Tetris.png"))
         assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart/Tetris.png"))
         assertTrue(ArtHave.of(rig.arts.single()).box)
     }
@@ -481,14 +574,14 @@ class SteamGridDbTest {
         val usa = Scrape.homeGame("Tetris (USA).gb").copy(name = "Tetris (USA)")
         val jpn = Scrape.homeGame("Tetris (Japan).gb").copy(name = "Tetris (Japan)")
         r.src.startJob()
-        val first = r.src.find(usa, setOf(ArtSlot.GRID, ArtSlot.HERO))
-        val second = r.src.find(jpn, setOf(ArtSlot.GRID, ArtSlot.HERO))
+        val first = r.src.find(usa, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE))
+        val second = r.src.find(jpn, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE))
         assertEquals(first.map { it.url }, second.map { it.url })
         assertEquals(1, r.http.count("search/autocomplete/"))
-        assertEquals(1, r.http.count("grids/game/"))
-        assertEquals(1, r.http.count("heroes/game/"))
+        assertEquals(1, r.http.count("dimensions=512x512"))
+        assertEquals(1, r.http.count("dimensions=920x430"))
         r.src.startJob()
-        r.src.find(jpn, setOf(ArtSlot.GRID))
+        r.src.find(jpn, setOf(ArtSlot.SQUARE))
         assertEquals(2, r.http.count("search/autocomplete/"))
     }
 }

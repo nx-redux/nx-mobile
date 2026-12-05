@@ -18,7 +18,10 @@ internal fun LibraryGameRef.systemId(): Int? = when {
  * the Change art options) and its ScreenScraper game id when the answer had one.
  */
 internal sealed interface AndroidHit {
+    /** Every answer was read, and none matched. */
     data object None : AndroidHit
+    /** No match, and an answer could not be read: no proof the app has none. */
+    data object Unread : AndroidHit
     /** A game matched, but none of the matches has a screenshot: the first match's media. */
     data class NoScreenshot(val medias: List<SsMedia>, val gameId: String?) : AndroidHit
     /** The first match with a screenshot: its best `ss` [url] and its media. */
@@ -77,6 +80,7 @@ class ScreenScraperSource(
     override val label = "ScreenScraper"
     override val enabled: Boolean get() = auth().available
     override val slots: Set<ArtSlot> = ScraperMedia.SLOTS.toSet()
+    override val oneAnswer = true
     override fun knows(ref: LibraryGameRef): Boolean = ref.systemId() != null
 
     private val pacer = Pacer(RATE_MS, now, sleep)
@@ -119,10 +123,14 @@ class ScreenScraperSource(
         val systemId = ref.systemId() ?: return emptyList<ArtHit>() to null
         countLookup()
         val answer = lookup(ref, systemId)
-        val found = answer.found ?: return emptyList<ArtHit>() to answer.info()
+        return hitsOf(answer, wanted) to answer.info()
+    }
+
+    /** [answer]'s game's media in [wanted], ranked as [find] gives them. */
+    private fun hitsOf(answer: Answer, wanted: Set<ArtSlot>): List<ArtHit> {
+        val found = answer.found ?: return emptyList()
         val offered = ScraperMedia.alternates(found.medias)
-        val hits = ScraperMedia.SLOTS.filter { it in wanted }.flatMap { s -> offered[s].orEmpty().map { ArtHit(s, it.url, origin(found.id, it), note = it.region, thumb = ScraperRequest.thumb(it.url)) } }
-        return hits to answer.info()
+        return ScraperMedia.SLOTS.filter { it in wanted }.flatMap { s -> offered[s].orEmpty().map { ArtHit(s, it.url, origin(found.id, it), note = it.region, thumb = ScraperRequest.thumb(it.url)) } }
     }
 
     /**
@@ -130,10 +138,14 @@ class ScreenScraperSource(
      * counted and paced as one.
      * Throws [SourceStop] / [JobPause] as [find] does; [InfoResult.Missing] when [ref] has no system.
      */
-    internal suspend fun info(ref: LibraryGameRef): InfoResult {
-        val systemId = ref.systemId() ?: return InfoResult.Missing
+    internal suspend fun info(ref: LibraryGameRef): InfoResult = infoWithHits(ref).first
+
+    /** [info], with every kind of the same answer's media as [find] gives them (no extra request). */
+    internal suspend fun infoWithHits(ref: LibraryGameRef): Pair<InfoResult, List<ArtHit>> {
+        val systemId = ref.systemId() ?: return InfoResult.Missing to emptyList()
         countLookup()
-        return lookup(ref, systemId).info()
+        val answer = lookup(ref, systemId)
+        return answer.info() to hitsOf(answer, slots)
     }
 
     /** The signed-in user's quota (paced), or null when not signed in or the call failed. */
@@ -169,36 +181,56 @@ class ScreenScraperSource(
      * Android's lookup order: `jeuInfos` on Android by `<label>.apk` (ScreenScraper falls back to a name match), then
      * `jeuRecherche` on Android, then on every system; a search keeps only games with a name equal to [label] once
      * normalised ([normaliseTitle]), never the first hit as such. A match without an `ss` screenshot moves on to the
-     * next step (the first match's media are kept: [AndroidHit.NoScreenshot]). Every call is paced; no hashing.
+     * next step (the first match's media are kept: [AndroidHit.NoScreenshot]). No match is [AndroidHit.None] only when
+     * every answer was read ([AndroidHit.Unread] otherwise). Every call is paced; no hashing.
      */
     internal suspend fun androidScreenshot(label: String): AndroidHit {
         countLookup()
         val a = auth()
         var first: AndroidHit.NoScreenshot? = null
-        found(api(ScraperRequest.gameInfo(a, "$label.apk", ScraperSystems.ANDROID)))?.let { hit ->
+        val info = answer(api(ScraperRequest.gameInfo(a, "$label.apk", ScraperSystems.ANDROID)))
+        var unread = info.unread
+        info.found?.let { hit ->
             ScraperMedia.screenshotOnly(hit.medias)?.let { return AndroidHit.Screenshot(it, hit.medias, hit.id) }
             first = AndroidHit.NoScreenshot(hit.medias, hit.id)
         }
         val wanted = normaliseTitle(label)
         for (system in listOf(ScraperSystems.ANDROID, null)) {
             val r = api(ScraperRequest.search(a, label, system))
-            val exact = ScraperResponse.parseSearch(r.status, r.body?.decodeToString())
+            val body = r.body?.decodeToString()
+            if (r.status != 404 && !(r.status == 200 && ScraperResponse.isJson(body))) unread = true
+            val exact = ScraperResponse.parseSearch(r.status, body)
                 .filter { g -> g.names.any { normaliseTitle(it) == wanted } }
             if (first == null) exact.firstOrNull()?.let { first = AndroidHit.NoScreenshot(it.medias, null) }
             exact.firstNotNullOfOrNull { g -> ScraperMedia.screenshotOnly(g.medias)?.let { AndroidHit.Screenshot(it, g.medias, null) } }?.let { return it }
         }
-        return first ?: AndroidHit.None
+        return first ?: if (unread) AndroidHit.Unread else AndroidHit.None
     }
 
     /**
-     * An Android game's options from its lookup's [medias] ([androidScreenshot]): every screenshot, 2D box and wheel
-     * (no 3D box: an Android game has none), as [find] gives them (each with its thumbnail link and origin).
+     * An Android game's options and fetched kinds from its lookup's [medias] ([androidScreenshot]): every 3D box, 2D box,
+     * screenshot and wheel, as [find] gives them (each with its thumbnail link and origin).
      */
     internal fun androidHits(medias: List<SsMedia>, gameId: String?): List<ArtHit> {
         val offered = ScraperMedia.alternates(medias)
         return ScraperMedia.SLOTS.filter { it in AndroidArtStore.SLOTS }.flatMap { s ->
             offered[s].orEmpty().map { ArtHit(s, it.url, origin(gameId, it), note = it.region, thumb = ScraperRequest.thumb(it.url)) }
         }
+    }
+
+    /**
+     * The games [name] finds on [ref]'s system (`jeuRecherche`), for the user to pick from; a game without an id is
+     * left out. Null when ScreenScraper could not be asked (no access, no system, no connection, a refusal).
+     */
+    suspend fun games(ref: LibraryGameRef, name: String): List<GameChoice>? {
+        val systemId = ref.systemId() ?: return null
+        val a = auth().takeIf { it.available } ?: return null
+        val r = try {
+            countLookup()
+            api(ScraperRequest.search(a, TitleMatch.searchTerm(name), systemId))
+        } catch (_: SourceStop) { return null } catch (_: JobPause) { return null }
+        return ScraperResponse.parseSearch(r.status, r.body?.decodeToString())
+            .mapNotNull { g -> GameChoice(SourceId.SS, g.id ?: return@mapNotNull null, g.names.first(), g.year) }
     }
 
     /** Every [QUOTA_EVERY] games looked up, a signed-in user's quota is read again. */
@@ -256,6 +288,9 @@ class ScreenScraperSource(
     }
 
     /**
+     * The saved game ([LibraryGameRef.match]) by its id first, an answer for another game counting as not found: an
+     * automatic id ScreenScraper no longer knows falls back to
+     * the tries below, a picked one never does, and an unreadable answer keeps the id (a failed lookup, not a miss).
      * Try 1 by name; try 2 with CRC + size when try 1 finds nothing (skipped when the ROM can't be hashed, and for a
      * sheet or container ([NOT_HASHED]): its CRC names no game). A console game's zip sends the ROM inside it; its 7z
      * (not read) skips try 2. An arcade set's archive is the game itself and is hashed whole.
@@ -265,6 +300,12 @@ class ScreenScraperSource(
         val ext = ref.fileName.substringAfterLast('.', "").lowercase()
         // A folder game is named by its folder: an MSU pack's ROM inside is often an underscored copy of the name.
         val romName = if (ref.folderGame) ref.relativeDir.split('/').last { it.isNotEmpty() } + ".$ext" else ref.fileName
+        ref.match.ssId?.let { id ->
+            val asked = answer(api(ScraperRequest.gameInfo(a, romName, systemId, gameId = id)))
+            // An API that ignores the id answers by the ROM name, maybe with another game: only the id's own game counts.
+            val saved = if (asked.found == null || asked.found.id == id) asked else Answer(null, unread = false)
+            if (saved.found != null || saved.unread || ref.match.ssPicked) return saved
+        }
         val first = answer(api(ScraperRequest.gameInfo(a, romName, systemId)))
         if (first.found != null) return first
         if (ext in NOT_HASHED) return first
@@ -303,9 +344,6 @@ class ScreenScraperSource(
                 }
             }
     }
-
-    private fun found(r: HttpResult): GameLookup.Found? =
-        ScraperResponse.parseGame(r.status, r.body?.decodeToString()) as? GameLookup.Found
 
     /** The log's origin of a ScreenScraper media: the game id and `<type>/<region>`. */
     private fun origin(gameId: String?, m: SsMedia) = ArtOrigin(SourceId.SS, gameId, m.region?.let { "${m.type}/$it" } ?: m.type)

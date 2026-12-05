@@ -26,20 +26,31 @@ class LegacyArtMoveTest {
 
     private fun Rig.marker(): String? = host.files[LegacyArtMove.MARKER_FILE]
 
-    @Test fun movesIntoEmptyTargets() = runTest {
-        val r = Rig(mapOf(media to listOf("grid", "hero"), "$media/grid" to listOf("A.jpg"), "$media/hero" to listOf("A.jpg")))
-        r.log.add(listOf("Roms/GB/.media/grid/A.jpg" to sgdbGrid, "Roms/GB/.media/hero/A.jpg" to sgdbHero))
+    @Test fun movesGridsIntoEmptyTargets() = runTest {
+        val r = Rig(mapOf(media to listOf("grid"), "$media/grid" to listOf("A.jpg")))
+        r.log.add(listOf("Roms/GB/.media/grid/A.jpg" to sgdbGrid))
         assertTrue(r.run())
         assertEquals(listOf("A.jpg"), r.src.childNames("$media/boxart2d"))
-        assertEquals(listOf("A.jpg"), r.src.childNames("$media/screenshot"))
         assertNull(r.src.childNames("$media/grid"))
-        assertNull(r.src.childNames("$media/hero"))
-        assertFalse(r.src.listChildren(ContentRef(media)).any { it.name == "grid" || it.name == "hero" })
         assertEquals(sgdbGrid, r.log.origin("Roms/GB/.media/boxart2d/A.jpg"))
-        assertEquals(sgdbHero, r.log.origin("Roms/GB/.media/screenshot/A.jpg"))
         assertFalse(r.log.contains("Roms/GB/.media/grid/A.jpg"))
-        assertFalse(r.log.contains("Roms/GB/.media/hero/A.jpg"))
         assertEquals("$media\n", r.marker())
+    }
+
+    // `hero/` is the hero kind's own folder: a fetch writes there in a folder never marked, and nothing may move it.
+    @Test fun heroFilesAreNeverMoved() = runTest {
+        val r = Rig(mapOf(media to listOf("grid", "hero"), "$media/grid" to listOf("A.jpg"), "$media/hero" to listOf("A.webp", "B.jpg")))
+        r.log.add(listOf("Roms/GB/.media/hero/A.webp" to sgdbHero))
+        r.run()
+        assertEquals(listOf("A.webp", "B.jpg"), r.src.childNames("$media/hero"))
+        assertNull(r.src.childNames("$media/screenshot"))
+        assertEquals(sgdbHero, r.log.origin("Roms/GB/.media/hero/A.webp"))
+        assertNull(r.host.files[MovedHeroes.FILE])
+        // A folder with only heroes is not a legacy folder at all: nothing changes, nothing is marked.
+        val h = Rig(mapOf(media to listOf("hero"), "$media/hero" to listOf("A.webp")))
+        assertFalse(h.run())
+        assertEquals(listOf("A.webp"), h.src.childNames("$media/hero"))
+        assertNull(h.marker())
     }
 
     @Test fun targetTakenLoggedDeleted() = runTest {
@@ -64,23 +75,6 @@ class LegacyArtMoveTest {
         assertFalse(r.log.contains("Roms/GB/.media/grid/A.jpg"))
         assertFalse(r.log.contains("Roms/GB/.media/boxart2d/A.jpg"))
         assertEquals("$media\n", r.marker())
-    }
-
-    @Test fun aHandPlacedHeroIsListedALoggedOneIsNot() = runTest {
-        val r = Rig(mapOf(media to listOf("hero"), "$media/hero" to listOf("A.jpg", "B.jpg")))
-        r.log.add(listOf("Roms/GB/.media/hero/B.jpg" to sgdbHero))
-        assertTrue(r.run())
-        assertEquals(listOf("A.jpg", "B.jpg"), r.src.childNames("$media/screenshot"))
-        assertEquals("Roms/GB/.media/screenshot/A.jpg\n", r.host.files[MovedHeroes.FILE])   // never logged: Reset keeps it
-        assertFalse(r.log.contains("Roms/GB/.media/screenshot/A.jpg"))
-        assertEquals(sgdbHero, r.log.origin("Roms/GB/.media/screenshot/B.jpg"))
-    }
-
-    @Test fun aHeroWhoseMoveFailedIsNotListed() = runTest {
-        val r = Rig(mapOf(media to listOf("hero"), "$media/hero" to listOf("A.jpg")))
-        r.src.moveRefused = true
-        assertFalse(r.run())
-        assertEquals("", r.host.files[MovedHeroes.FILE].orEmpty())
     }
 
     @Test fun targetTakenHandPlacedKept() = runTest {
@@ -116,22 +110,22 @@ class LegacyArtMoveTest {
     }
 
     @Test fun failedMoveNoMarker() = runTest {
-        val r = Rig(mapOf(media to listOf("hero"), "$media/hero" to listOf("A.jpg")))
-        r.log.add(listOf("Roms/GB/.media/hero/A.jpg" to sgdbHero))
+        val r = Rig(mapOf(media to listOf("grid"), "$media/grid" to listOf("A.jpg")))
+        r.log.add(listOf("Roms/GB/.media/grid/A.jpg" to sgdbGrid))
         r.src.moveRefused = true
         assertFalse(r.run())
         assertNull(r.marker())
-        assertEquals(listOf("A.jpg"), r.src.childNames("$media/hero"))
-        assertTrue(r.log.contains("Roms/GB/.media/hero/A.jpg"))
+        assertEquals(listOf("A.jpg"), r.src.childNames("$media/grid"))
+        assertTrue(r.log.contains("Roms/GB/.media/grid/A.jpg"))
         r.src.moveRefused = false
         assertTrue(r.run())   // tried again
-        assertEquals(listOf("A.jpg"), r.src.childNames("$media/screenshot"))
-        assertEquals(sgdbHero, r.log.origin("Roms/GB/.media/screenshot/A.jpg"))
+        assertEquals(listOf("A.jpg"), r.src.childNames("$media/boxart2d"))
+        assertEquals(sgdbGrid, r.log.origin("Roms/GB/.media/boxart2d/A.jpg"))
         assertEquals("$media\n", r.marker())
     }
 
     @Test fun aThrowNeverEscapes() = runTest {
-        val r = Rig(mapOf(media to listOf("hero"), "$media/hero" to listOf("A.jpg")))
+        val r = Rig(mapOf(media to listOf("grid"), "$media/grid" to listOf("A.jpg")))
         r.src.moveThrows = true
         assertFalse(r.run())
         assertNull(r.marker())

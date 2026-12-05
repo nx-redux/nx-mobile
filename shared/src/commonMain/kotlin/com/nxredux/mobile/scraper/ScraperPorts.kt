@@ -24,12 +24,20 @@ class FittedImage(val bytes: ByteArray, val encoding: ArtEncoding)
  * Decodes a download, downscales it to [ArtCap] (never up) and encodes it per [ArtFit.encoding]; a download already
  * within the cap and in its target encoding comes back as is ([ArtFit.passThrough]). Null = undecodable.
  */
-interface ImageFitter { suspend fun fit(image: ByteArray, cap: ArtCap): FittedImage? }
+interface ImageFitter {
+    suspend fun fit(image: ByteArray, cap: ArtCap): FittedImage?
 
-/** The platform's pixels for the mix ([MixCompositor]): a decode to straight-alpha ARGB and a full-colour RGBA PNG encode; null = failed. */
+    /**
+     * [ArtEncoding.WEBP_LOSSLESS] keeps every pixel here. Where it cannot (Android 8 and 9), a screenshot is fitted as
+     * PNG instead, and Optimize images leaves screenshots as they are: a re-encode would gain nothing lossless.
+     */
+    val losslessWebp: Boolean get() = true
+}
+
+/** The platform's pixels for the mix ([MixCompositor]): a decode to straight-alpha ARGB and a lossy WebP encode, alpha kept; null = failed. */
 interface PixelCodec {
     suspend fun decode(image: ByteArray): ArgbImage?
-    suspend fun encodePng(image: ArgbImage): ByteArray?
+    suspend fun encodeWebp(image: ArgbImage, quality: Int): ByteArray?
 }
 
 /** A ROM file's size and modified time (epoch millis) as the provider reports them. */
@@ -55,15 +63,11 @@ interface ScrapeRunner { fun keepAlive(active: Boolean, progress: String?) }
 
 /**
  * Build-time ScreenScraper dev credentials (empty = ScreenScraper off), the user's optional ScreenScraper login, the
- * user's own TheGamesDB API key ([tgdbUserKey], null = TheGamesDB off; stored only once checked; the app ships none) and
  * the user's own SteamGridDB API key ([sgdbKey], null = SteamGridDB off; stored only once checked).
  */
 interface ScraperCredentials {
     val devId: String
     val devPassword: String
-    var tgdbUserKey: String?
-        get() = null
-        set(value) {}
     var sgdbKey: String?
         get() = null
         set(value) {}
@@ -73,7 +77,8 @@ interface ScraperCredentials {
 
 /**
  * Which kinds of art a game has: [box] = boxart or box2d (a SteamGridDB grid is written as the 2D box); a
- * [screenshot] (a SteamGridDB hero is written as one: [heroShot]). It has art ([complete]) with both, and with its [mix]
+ * [screenshot], or a stand-in for one ([heroShot]: a SteamGridDB hero written as one, or landscape art without a real
+ * screenshot, so such a game is not fetched again for it). It has art ([complete]) with both, and with its [mix]
  * when [needMix] (Mix on, [ArtExtras.mix]) and it has something to make one from ([mixInput]); a fetch asks
  * only for what it lacks. [box2d] and [wheel] (the optional extras) never count toward it beyond the box. [boxart]: the
  * 3D box (by default any [box]).
@@ -83,15 +88,18 @@ data class ArtHave(
     val box2d: Boolean = false, val wheel: Boolean = false, val mix: Boolean = false, val needMix: Boolean = false,
     val boxart: Boolean = box, val heroShot: Boolean = false,
 ) {
-    /** A screenshot that is not a hero, or a box (3D or 2D): NX Redux's mix needs one of them, so only then is a mix needed. */
+    /**
+     * A screenshot that is not a stand-in, or a box (3D or 2D): NX Redux's mix needs one of them, so only then is a mix
+     * needed.
+     */
     val mixInput: Boolean get() = (screenshot && !heroShot) || boxart || box2d
     val complete: Boolean get() = box && screenshot && (!needMix || mix || !mixInput)
 
     companion object {
         fun of(art: ArtRefs, needMix: Boolean = false) = ArtHave(
-            box = art.boxart != null || art.box2d != null, screenshot = art.screenshot != null,
+            box = art.boxart != null || art.box2d != null, screenshot = art.screenshot != null || art.landscape != null,
             box2d = art.box2d != null, wheel = art.wheel != null, mix = art.mix != null, needMix = needMix, boxart = art.boxart != null,
-            heroShot = art.heroShot,
+            heroShot = if (art.screenshot != null) art.heroShot else art.landscape != null,
         )
     }
 }
@@ -99,14 +107,16 @@ data class ArtHave(
 /**
  * A library game as the scrape engine needs it; built by the host from the library index. [android]: an installed
  * Android game of the Android games console ([fileName] its app id, [name] its label, [gamePath] and [rom] its `app:`
- * ref, [have] `box` always and `screenshot` when one is stored, as it never wants a box, and while Mix is on its mix:
- * stored or not, from a screenshot that is not a hero or a 2D box): looked up by label and stored in the
+ * ref, [have] `box` always (the boxes it lacks are counted apart, [ScrapeEngine.androidWants]) and `screenshot` when one
+ * is stored, and while Mix is on its mix: stored or not, from a screenshot that is not a hero or a box): looked up by
+ * label and stored in the
  * [AndroidArtStore]. [datTitle]: an arcade set's raw DAT title (fbneo's table, or flycast's for a DC zip/7z;
  * libretro-thumbnails names arcade art by it), null otherwise. [art]: the index's current art refs (an extra folder's
- * own `.media` refs among them, which the engine keeps when it reports the game's art).
+ * own `.media` refs among them, which the engine keeps when it reports the game's art). [match]: the game's saved
+ * match ([GameInfoStore.match]), set by the engine before it asks the sources.
  */
 data class LibraryGameRef(
     val gamePath: String, val tag: String, val name: String, val fileName: String, val rom: ContentRef,
     val sourceId: String, val relativeDir: String, val folderGame: Boolean, val have: ArtHave,
-    val android: Boolean = false, val datTitle: String? = null, val art: ArtRefs = ArtRefs(),
+    val android: Boolean = false, val datTitle: String? = null, val art: ArtRefs = ArtRefs(), val match: GameMatch = GameMatch(),
 )
