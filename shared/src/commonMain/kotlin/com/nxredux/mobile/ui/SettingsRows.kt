@@ -21,7 +21,7 @@ import com.nxredux.mobile.gpudriver.GpuDriver
 import com.nxredux.mobile.gpudriver.GpuDriverChoice
 import com.nxredux.mobile.gpudriver.PackageCheck
 import com.nxredux.mobile.settings.PlayerName
-import com.nxredux.mobile.settings.BackdropArt
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.SwitcherLayout
 import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.UnselectedArt
@@ -357,7 +357,7 @@ internal class SettingsRows(
                 }) { s.menuStyles = s.menuStyles + (c to it) }
             }
             // Two screens: from the style drawn, never through Backdrop; the saved one changes only when stepped.
-            SettingsKind.GAME_LIST_STYLE -> cycle(MenuStyles.GAME_LIST_STYLES, host.gameListLayout().first, ::menuStyleLabel) { s.gameListStyle = it }
+            SettingsKind.GAME_LIST_STYLE -> cycle(MenuStyles.GAME_LIST_STYLES, s.gameListStyle, ::menuStyleLabel) { s.gameListStyle = it }
             SettingsKind.MENU_ORIENTATION -> row.category?.let { c ->
                 cycle(MenuOrientation.entries, MenuStyles.orientationOf(s.menuOrientations, c), ::orientationLabel) { s.menuOrientations = s.menuOrientations + (c to it) }
             }
@@ -365,7 +365,7 @@ internal class SettingsRows(
             SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT -> cycle(VerticalListAlignment.entries, s.gameListVerticalAlignment, ::verticalAlignmentLabel) { s.gameListVerticalAlignment = it }
             SettingsKind.CONTROLLER_ART -> cycle(ConsoleArt.entries, s.consoleArt, { it.label }) { s.consoleArt = it }   // Controller, Background, None
             SettingsKind.LIST_ART -> cycle(GameListArt.entries, s.gameListArt, { it.label }) { s.gameListArt = it }
-            SettingsKind.BACKDROP_ART -> cycle(BackdropArt.entries, s.backdropArt, { it.label }) { s.backdropArt = it }
+            SettingsKind.BACKDROP_ART -> cycle(CarouselArt.entries, s.carouselArt, { it.label }) { s.carouselArt = it }
             SettingsKind.SWITCHER_LAYOUT -> cycle(SwitcherLayout.entries, s.switcherLayout, { it.label }) { s.switcherLayout = it }   // Full screen / List
             SettingsKind.TAB_SHOWN -> row.category?.let { c ->
                 flip(tabSetting(c), show = true) { on ->
@@ -626,7 +626,7 @@ internal class SettingsRows(
         return listOfNotNull(
             SettingsRow(SettingsKind.LIST_ART, "List art", s.gameListArt.label).takeIf { list == MenuStyle.LIST },
             // Every layout: it also picks the game panel's header and the Game Switcher's box.
-            SettingsRow(SettingsKind.BACKDROP_ART, "Backdrop art", s.backdropArt.label),
+            SettingsRow(SettingsKind.BACKDROP_ART, "Backdrop art", s.carouselArt.label),
             // A game list's Layout icon (hidden: Layouts only), and its Details panel's icon and X hint (hidden: X and the game's menu).
             SettingsRow(SettingsKind.LAYOUT_OPTIONS, "Layout options", showHide(s.gameListLayoutOptions)),
             SettingsRow(SettingsKind.ACHIEVEMENTS_PANEL, "Details panel", showHide(s.gameListAchievementsPanel)),

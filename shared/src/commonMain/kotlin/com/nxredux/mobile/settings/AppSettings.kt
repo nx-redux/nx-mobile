@@ -181,6 +181,33 @@ enum class BackdropArt(val label: String) {
     }
 }
 
+/**
+ * Layouts → Art type: what a game list's Carousel shows per game. The cut-out types (3D box, 2D box, Wheel, Mix) draw
+ * on the screenshot backdrop; the card types ([card]: Square, Landscape, Portrait) are the Carousel's cards.
+ */
+enum class CarouselArt(val label: String, val card: Boolean) {
+    BOX3D("3D box art", false), BOX2D("2D box art", false), WHEEL("Wheel", false), MIX("Mix", false),
+    SQUARE("Square art", true), LANDSCAPE("Landscape art", true), PORTRAIT("Portrait art", true);
+
+    /** The box kind the game panel's header, the Game Switcher and the top screen show: this type when it is a box kind or Wheel, else 3D box. */
+    val boxPrefer: BackdropArt
+        get() = when (this) {
+            BOX2D -> BackdropArt.BOX2D
+            WHEEL -> BackdropArt.WHEEL
+            else -> BackdropArt.BOX3D
+        }
+
+    /** The value [by] places on, wrapping (LEFT -1, RIGHT and A +1). */
+    fun step(by: Int): CarouselArt = entries.stepFrom(this, by)
+
+    companion object {
+        val DEFAULT = BOX3D
+
+        /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
+        fun fromStored(name: String?): CarouselArt = entries.firstOrNull { it.name == name } ?: DEFAULT
+    }
+}
+
 /** Appearance → Text size: an options row's label as a share of the list label ([ofListLabel]). */
 enum class OptionTextSize(val label: String, val ofListLabel: Float) {
     LARGE("Large", 0.8f), SMALL("Small", 0.6f);
@@ -363,8 +390,10 @@ interface AppSettings {
     var appIconStyle: AppIconStyle
     /** Layouts → List art ([GameListArt.DEFAULT] Screenshot). */
     var gameListArt: GameListArt
-    /** Layouts → Backdrop art ([BackdropArt.DEFAULT] 3D box art). */
-    var backdropArt: BackdropArt
+    /** Layouts → Art type: the game lists' Carousel art ([CarouselArt.DEFAULT] 3D box art). */
+    var carouselArt: CarouselArt
+    /** Layouts → Backdrop: the Carousel's screenshot background (default on). */
+    var gameListBackdrop: Boolean
     /** Layouts → Game Switcher layout ([SwitcherLayout.DEFAULT] Full screen). */
     var switcherLayout: SwitcherLayout
         get() = SwitcherLayout.DEFAULT

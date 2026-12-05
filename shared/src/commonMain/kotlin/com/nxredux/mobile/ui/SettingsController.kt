@@ -1,7 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.AccentPreset
-import com.nxredux.mobile.settings.BackdropArt
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.UnselectedArt
 import com.nxredux.mobile.settings.AppIconStyle
@@ -388,7 +388,7 @@ internal class SettingsController(
             s.showCollectionsTab = MenuStyles.DEFAULT_TAB_SHOWN; s.showToolsTab = MenuStyles.DEFAULT_TAB_SHOWN
             s.showNewShelf = true; s.showNotStartedShelf = true; s.showMostPlayedShelf = true
             s.showNetplayHint = true
-            s.consoleArt = ConsoleArt.DEFAULT; s.gameListArt = GameListArt.DEFAULT; s.backdropArt = BackdropArt.DEFAULT
+            s.consoleArt = ConsoleArt.DEFAULT; s.gameListArt = GameListArt.DEFAULT; s.carouselArt = CarouselArt.DEFAULT; s.gameListBackdrop = true
             host.syncArtLayout()
             s.menuPageTitle = MenuStyles.DEFAULT_PAGE_TITLE
             s.menuButtonHints = MenuStyles.DEFAULT_BUTTON_HINTS

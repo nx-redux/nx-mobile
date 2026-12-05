@@ -570,7 +570,7 @@ internal class OnboardingScreensController(
         val step = onboarding.step ?: return
         val category = ONBOARDING_TAB_STEPS[step]
         if (category == null) {
-            deps.settings.gameListStyle = MenuStyles.GAME_LIST_STYLES.stepFrom(host.gameListLayout().first, by)
+            deps.settings.gameListStyle = MenuStyles.GAME_LIST_STYLES.stepFrom(deps.settings.gameListStyle, by)
             deps.settings.gameListOrientation = MenuStyles.DEFAULT_ORIENTATION
             deps.settings.gameListVerticalAlignment = VerticalListAlignment.DEFAULT
         } else {

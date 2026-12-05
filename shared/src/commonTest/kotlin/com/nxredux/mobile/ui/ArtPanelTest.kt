@@ -20,7 +20,7 @@ import com.nxredux.mobile.scraper.MixCompositor
 import com.nxredux.mobile.scraper.OptionImage
 import com.nxredux.mobile.scraper.QuietMatch
 import com.nxredux.mobile.scraper.SourceId
-import com.nxredux.mobile.settings.BackdropArt
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.FakeAppSettings
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.storage.GamePath
@@ -341,7 +341,7 @@ class ArtPanelTest {
 
     @Test fun a_uses_the_choice_with_no_layout_question() = runTest {
         val box = opt(ArtSlot.BOX_3D, SourceId.SS, "b3")
-        val s = Settings().apply { backdropArt = BackdropArt.WHEEL; gameListArt = GameListArt.BOX2D }
+        val s = Settings().apply { carouselArt = CarouselArt.WHEEL; gameListArt = GameListArt.BOX2D }
         val port = FakePort(listOf(opt(ArtSlot.SCREENSHOT, SourceId.SS, "s1"), box))
         val c = ArtPanelController(this, port, s, onPicked = {})
         c.open(game, fetchFirst = false)
@@ -354,7 +354,7 @@ class ArtPanelTest {
         assertEquals(listOf(box), port.picked)
         assertEquals(box.key, p.currentKeys[ArtSlot.BOX_3D])
         assertEquals(ContentRef("file:///cache/b3"), p.tabOf(ArtSlot.BOX_3D).inUse)   // the index not read here: its preview
-        assertEquals(BackdropArt.WHEEL, s.backdropArt)   // Layouts untouched
+        assertEquals(CarouselArt.WHEEL, s.carouselArt)   // Layouts untouched
         assertEquals(GameListArt.BOX2D, s.gameListArt)
         assertNull(p.gamePick); assertNull(p.confirmDelete)
     }

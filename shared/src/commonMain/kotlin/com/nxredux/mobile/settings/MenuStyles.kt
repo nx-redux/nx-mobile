@@ -7,12 +7,16 @@ package com.nxredux.mobile.settings
 object MenuStyles {
     /** The styles every main menu tab offers, Home's too (Settings → Layouts cycles these, in this order). */
     val MAIN_MENU_STYLES = listOf(MenuStyle.LIST, MenuStyle.GRID, MenuStyle.CAROUSEL, MenuStyle.MINIMAL)
-    /** The game lists' styles: the tabs' and Backdrop, Minimal last as on the tabs. */
-    val GAME_LIST_STYLES = listOf(MenuStyle.LIST, MenuStyle.GRID, MenuStyle.CAROUSEL, MenuStyle.BACKDROP, MenuStyle.MINIMAL)
+    /** The game lists' styles, the tabs' (a Carousel with a cut-out art type draws as [MenuStyle.BACKDROP], see [drawnGameListStyle]). */
+    val GAME_LIST_STYLES = MAIN_MENU_STYLES
+
+    /** The style a game list draws: a Carousel with a cut-out [art] is the drawn Backdrop, with a card art the Carousel. */
+    fun drawnGameListStyle(style: MenuStyle, art: CarouselArt): MenuStyle =
+        if (style == MenuStyle.CAROUSEL && !art.card) MenuStyle.BACKDROP else style
 
     // Layouts' defaults, NX Redux's (menustyle_model.h, config.h CFG_DEFAULT_MENUSTYLE*): a fresh install's, and what
     // Reset to defaults puts back. Every orientation is Horizontal, the vertical alignment [VerticalListAlignment.DEFAULT].
-    val DEFAULT_GAME_LIST_STYLE = MenuStyle.BACKDROP
+    val DEFAULT_GAME_LIST_STYLE = MenuStyle.CAROUSEL
     val DEFAULT_ORIENTATION = MenuOrientation.HORIZONTAL
     /** Layouts → each tab's Show/Hide row: Show. */
     const val DEFAULT_TAB_SHOWN = true

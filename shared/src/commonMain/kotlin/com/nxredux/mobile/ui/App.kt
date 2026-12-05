@@ -838,7 +838,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val hasDetails = { path: String? -> path != null && panelDetailsShown(storedMeta.value[path], dual)?.isEmpty == false }
     val icons = gameListIcons(s.source, s.isTab, state.canSearch, state.settings.gameListLayoutOptions)
     val layoutChoices = GameListLayouts.choices(dual)
-    val layoutInUse = GameListLayouts.indexOf(state.settings.gameListStyle, state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual)
+    val layoutInUse = GameListLayouts.indexOf(MenuStyles.drawnGameListStyle(state.settings.gameListStyle, state.settings.carouselArt), state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual)
     // The panel is offered for a game with details (from what the menus hold) or achievements to show. Read by the
     // list where its icon, hint and caption tap show ([GameListScreen]'s panelOn), not here.
     val panelIcon = remember(s, selection, allInfo, dual, signedIn, panelShown) {

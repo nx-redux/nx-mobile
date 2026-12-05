@@ -88,6 +88,7 @@ import com.nxredux.mobile.settings.SaveTransfer
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.runner.WiiPad
 import com.nxredux.mobile.settings.GameRumble
@@ -2963,7 +2964,7 @@ class AppState(
         when (val s = _screen.value) {
             is Screen.Games -> {
                 if (s.menu != null || s.search != null) return
-                _screen.value = s.copy(layoutMenu = if (s.layoutMenu != null) null else GameListLayouts.indexOf(deps.settings.gameListStyle, deps.settings.gameListOrientation, deps.settings.gameListVerticalAlignment, _dualMenu.value))
+                _screen.value = s.copy(layoutMenu = if (s.layoutMenu != null) null else GameListLayouts.indexOf(MenuStyles.drawnGameListStyle(deps.settings.gameListStyle, deps.settings.carouselArt), deps.settings.gameListOrientation, deps.settings.gameListVerticalAlignment, _dualMenu.value))
             }
             is Screen.Systems -> {
                 val category = s.category ?: return
@@ -2988,7 +2989,7 @@ class AppState(
             is Screen.Games -> {
                 if (s.menu != null || s.search != null || s.layoutMenu != null) return
                 GameListLayouts.choices(_dualMenu.value) to
-                    GameListLayouts.indexOf(deps.settings.gameListStyle, deps.settings.gameListOrientation, deps.settings.gameListVerticalAlignment, _dualMenu.value)
+                    GameListLayouts.indexOf(MenuStyles.drawnGameListStyle(deps.settings.gameListStyle, deps.settings.carouselArt), deps.settings.gameListOrientation, deps.settings.gameListVerticalAlignment, _dualMenu.value)
             }
             is Screen.Systems -> {
                 val category = s.category ?: return
@@ -3049,7 +3050,10 @@ class AppState(
         when (val s = _screen.value) {
             is Screen.Games -> {
                 val layout = GameListLayouts.choices(_dualMenu.value).getOrNull(index) ?: return
-                deps.settings.gameListStyle = layout.style
+                // Backdrop is a Carousel with a cut-out art type, a plain Carousel one with a card type.
+                deps.settings.gameListStyle = if (layout.style == MenuStyle.BACKDROP) MenuStyle.CAROUSEL else layout.style
+                if (layout.style == MenuStyle.BACKDROP && deps.settings.carouselArt.card) deps.settings.carouselArt = CarouselArt.BOX3D
+                if (layout.style == MenuStyle.CAROUSEL && !deps.settings.carouselArt.card) deps.settings.carouselArt = CarouselArt.SQUARE
                 if (MenuStyles.hasOrientation(layout.style)) deps.settings.gameListOrientation = layout.orientation
                 layout.alignment?.let { deps.settings.gameListVerticalAlignment = it }
                 gridColumns = 0   // a Grid reports its own columns on its first layout
@@ -3815,14 +3819,14 @@ class AppState(
         )
     }
     private val noArtPanel = MutableStateFlow<ArtPanel?>(null)
-    private val _artLayout = MutableStateFlow(ArtLayout(deps.settings.backdropArt, deps.settings.gameListArt))
+    private val _artLayout = MutableStateFlow(ArtLayout(deps.settings.carouselArt.boxPrefer, deps.settings.gameListArt))
     /**
      * Layouts → Backdrop art and List art as the screens draw them: the open list, its background, the top screen and
      * the Game Switcher read this.
      */
     val artLayout: StateFlow<ArtLayout> = _artLayout.asStateFlow()
     /** [artLayout] follows the settings (after Settings' rows and its reset). */
-    private fun syncArtLayout() { _artLayout.value = ArtLayout(deps.settings.backdropArt, deps.settings.gameListArt) }
+    private fun syncArtLayout() { _artLayout.value = ArtLayout(deps.settings.carouselArt.boxPrefer, deps.settings.gameListArt) }
     /** The art panel; null while closed (always, without a controller). */
     val artPanel: StateFlow<ArtPanel?> = artPanels?.panel ?: noArtPanel
 
@@ -4125,7 +4129,8 @@ class AppState(
     /** The game lists' style and stored orientation as drawn now: on two screens through [MenuStyles.dualGameListLayout]. */
     private fun gameListLayout(): Pair<MenuStyle, MenuOrientation> {
         val s = deps.settings
-        return if (_dualMenu.value) MenuStyles.dualGameListLayout(s.gameListStyle, s.gameListOrientation) else s.gameListStyle to s.gameListOrientation
+        val style = MenuStyles.drawnGameListStyle(s.gameListStyle, s.carouselArt)
+        return if (_dualMenu.value) MenuStyles.dualGameListLayout(style, s.gameListOrientation) else style to s.gameListOrientation
     }
 
     /** The kinds of picture every tab and the game lists draw in their layouts as set now ([menuPictures]). */

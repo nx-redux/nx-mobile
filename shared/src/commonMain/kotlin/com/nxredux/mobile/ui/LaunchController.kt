@@ -202,7 +202,7 @@ internal class LaunchController(
             host.dropPushedTab()
             switcher.onRunnerCalled(fromSwitcher)   // a refused launch never gets here (the runner keeps the return on disk)
             deps.runner.launch(GameSession(sys.tag, game.shownName, core, game.ref, game.folder, game.fileName, resumeSlot, all, systemSets = systemSets, discs = discs.map { it.name }, gamePath = game.path,
-                artPath = panelArt(deps.settings.backdropArt, game), netplay = netplay, fromSwitcher = fromSwitcher, fresh = fresh, continuing = continuing), recent)
+                artPath = panelArt(deps.settings.carouselArt.boxPrefer, game), netplay = netplay, fromSwitcher = fromSwitcher, fresh = fresh, continuing = continuing), recent)
         }
         launchJob = job
         job.invokeOnCompletion { if (launchJob === job) launchJob = null }
