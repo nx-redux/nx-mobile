@@ -5,13 +5,14 @@
 - [ ] Device check (Nova, extra folder on the SD card): an extra game's Fetch art, Change art pick, Delete and Reset
       write and remove only in `Roms/<Console (TAG)>/.media` (a console with no home folder yet gets `<Name> (<TAG>)`,
       which lists as no console while it holds only `.media`); nothing is written in the extra folder.
-- [ ] Device check: two copies of a game (the home and an extra, or two extras) share one set of art: a pick on one
-      shows on the other; a fetch with Replace on the other copy may replace that pick (picks are kept per game path).
+- [ ] Device check: two copies of a game (the home and an extra, or two extras) share one set of art: a pick, fetch,
+      Delete or Optimize on one shows on the other at once, and a fetch with Replace on the other copy keeps the pick.
 - [ ] Device check: migration of existing `Roms/.sources/<id>/…/.media` art on the first start after the update
       (back up `.userdata/android/written_art.txt` and the `.sources` tree first): files move home, a home file of the
-      same kind and name wins, the emptied mirror `.media` folders go and `map.txt` stays, Reset afterwards still deletes
-      the moved files, and a second start does nothing (`extra_art_moved.txt`). Also with an extra offline at the first
-      start: its art moves on a later start once it is back.
+      same kind and name wins, only the file shown per kind moves (a hidden one beside it stays in the mirror), `map.txt`
+      stays, Reset afterwards still deletes the moved files, a moved hero stays a hero, Change art stays usable during
+      the move, and a second start does nothing (`extra_art_moved.txt`). Also with an extra offline at the first start:
+      its art moves on a later start once it is back.
 - [ ] Firmware parity (nx-redux): the handheld scraper (`scraper_scan.c`) still writes an extra folder's art to the
       `.sources` mirror; make it write the home console folder's `.media` as the app now does (the app reads the home
       `.media` first and the mirror only as a fallback).
@@ -19,8 +20,8 @@
       console folder's `.media` (shared by every copy of a game under one console); the old `.sources` mirror is moved
       there once.
 - [ ] Left as it is: an extra game whose console has two home folders gets its art in the one the library names the
-      console by; a home game in the other folder keeps its own. Games of a console with no emulator (not in Artwork)
-      keep their mirror art, still shown.
+      console by; a home game in the other folder keeps its own. Unassigned extra games keep their mirror art (still
+      shown); their extra is looked at again each start until they have a console.
 
 ## Layout panel and Art types (feat/carousel-art-types): checks and follow-ups owed
 
