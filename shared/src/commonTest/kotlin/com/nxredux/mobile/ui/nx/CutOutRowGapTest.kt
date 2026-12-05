@@ -10,20 +10,19 @@ class CutOutRowGapTest {
     // The default text size's caption measures: 18 sp name lines (≈ 21.1 dp), 14.4 sp info rows (≈ 16.9 dp), 3 dp apart.
     private val nameH = 21.1f
     private val rowH = 16.9f
-    private val backdropCaption = 2 * STACK_CAPTION_GAP.value + nameH + 2 * rowH
-    private val cardRoom = CAPTION_GAP + 2 * nameH
-    private val cardNeed = carouselCaptionNeed(nameH, 2 * nameH, rowH, STACK_CAPTION_GAP.value)
+    private fun captionH(w: Float, h: Float) =
+        gameCaptionH(nameH, rowH, gameCaptionRowCount(h, w, carouselCardAspect(CarouselArt.PORTRAIT), nameH, rowH))
 
     // (body width, box height): the Nova's game list box (its 640 x 436 frame less the title and hint rows), the whole
     // frame, a phone upright and a phone held sideways.
     private val screens = listOf(640f to 312f, 640f to 436f, 411f to 791f, 915f to 287f)
 
     private fun portraitRow(w: Float, h: Float) =
-        carouselRowPlace(h, cardRoom, w, carouselItemHMax(h, cardNeed), cardAspect = carouselCardAspect(CarouselArt.PORTRAIT)).g
+        gameCarouselPlace(h, w, carouselCardAspect(CarouselArt.PORTRAIT), captionH(w, h)).g
 
     private fun cutOutRow(w: Float, h: Float): RowGeometry {
-        val band = backdropRowPlace(BackdropSlot.BOX, true, h, 0f, backdropCaption, bodyW = w).g
-        return band.copy(gap = cutOutRowGap(h, cardRoom, w, carouselItemHMax(h, cardNeed)))
+        val band = backdropRowPlace(BackdropSlot.BOX, true, h, 0f, captionH(w, h), bodyW = w).g
+        return band.copy(gap = cutOutRowGap(h, w, captionH(w, h)))
     }
 
     /** The space between item [a]'s and item [a] + 1's drawn edges with the row at rest on [at]. */

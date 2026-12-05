@@ -343,11 +343,11 @@ internal fun RowGeometry.grown(s: Float): RowGeometry = copy(itemW = itemW * s, 
 
 /**
  * The gap between neighbouring cut-outs in a game list's horizontal Backdrop row: the Portrait card row's on the same
- * box ([carouselRowPlace] with its caption [room], [bodyW] and height cap [maxItemH]), so switching Art type between
- * the two keeps the spacing.
+ * box ([gameCarouselPlace] with its caption reserve [captionH] and [bodyW]), so switching Art type between the two
+ * keeps the spacing.
  */
-internal fun cutOutRowGap(boxDp: Float, room: Float, bodyW: Float, maxItemH: Float?): Float =
-    carouselRowPlace(boxDp, room, bodyW, maxItemH, cardAspect = carouselCardAspect(CarouselArt.PORTRAIT)).g.gap
+internal fun cutOutRowGap(boxDp: Float, bodyW: Float, captionH: Float): Float =
+    gameCarouselPlace(boxDp, bodyW, carouselCardAspect(CarouselArt.PORTRAIT), captionH).g.gap
 
 /**
  * A cut-out's drawn width in a [slotW] x [slotH] slot, dp: a picture of [aspect] (width over height) fitted whole,
@@ -511,6 +511,8 @@ fun NxBackdrop(
     centreShift: Dp = 0.dp,
     // A game list's: the lines the selection is placed by ([RowCaption]'s layoutInfo); null, those drawn.
     captionLayoutInfo: (() -> List<InfoLine>)? = null,
+    // A game list's: the page title's line ([com.nxredux.mobile.ui.gameListHeaderLine]), the caption's last row to stay.
+    captionLine: () -> List<InfoLine> = { emptyList() },
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
@@ -526,12 +528,13 @@ fun NxBackdrop(
             fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center, shadow = shadow,
         )
         val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * 0.8f, textAlign = TextAlign.Center, shadow = shadow)
-        // The game list Carousel's gap before each info row ([STACK_CAPTION_GAP]), so both horizontal lists space a caption alike.
-        val captionH = rememberCaptionRoom(2 * STACK_CAPTION_GAP.value, nameStyle, infoStyle, infoRows = 2, nameLines = 1)
-        // The game list Carousel's caption room and need, in its styles (the same name and info sizes), for the Portrait
-        // card row's gap ([cutOutRowGap]).
-        val cardRoom = rememberCaptionRoom(CAPTION_GAP, nameStyle, infoStyle, infoRows = 0)
-        val cardNeed = rememberCaptionNeed(nameStyle, infoStyle)
+        // A games caption keeps the info rows the game list Carousel keeps on this screen ([gameCaptionRowCount], its
+        // Portrait cards'), so both horizontal drawings read the same; the gap before each row is the Carousel's too.
+        val (nameH, infoRowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
+        val captionRows = if (games != null) remember(maxHeight, maxWidth, nameH, infoRowH) {
+            gameCaptionRowCount(maxHeight.value, maxWidth.value, carouselCardAspect(CarouselArt.PORTRAIT), nameH, infoRowH)
+        } else 2
+        val captionH = gameCaptionH(nameH, infoRowH, captionRows)
 
         // The games slot's band: one size in both orientations, fitted so the box, the gap and the caption reserve fit the
         // body's height, then grown into the body's spare height. The main menu's slots (logo, tool, collection) keep
@@ -587,7 +590,7 @@ fun NxBackdrop(
         val gameWidths = if (games != null) cutOutWidths(g, games, aspects) { known[it] } else null
         val rowLook = when {
             gameWidths != null -> look.copy(
-                g = g.copy(gap = cutOutRowGap(maxHeight.value, cardRoom, maxWidth.value, carouselItemHMax(maxHeight.value, cardNeed))),
+                g = g.copy(gap = cutOutRowGap(maxHeight.value, maxWidth.value, captionH)),
                 widths = gameWidths,
             )
             widths != null -> look.copy(g = g.copy(gap = g.gap * CONTENT_SLOT_GAP_K), widths = widths)
@@ -613,6 +616,7 @@ fun NxBackdrop(
             captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, spare, selTop, rowH + capGap, colors.accent,   // the name in the accent
             rowGap = STACK_CAPTION_GAP, captionBadge = captionBadge, layoutInfo = captionLayoutInfo,
             roomUnder = { laid -> area - CAPTION_SPARE_MARGIN - rowSelectedTop(area, rowH, capGap, laid) - rowH - capGap },
+            captionLine = captionLine, maxRows = captionRows,
         )
     }
 }

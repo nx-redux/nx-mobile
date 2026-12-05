@@ -62,6 +62,7 @@ internal fun NxRow(
     bandTop: Float, bandH: Float,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     litSelection: (() -> Boolean)? = null,
+    reach: Float = ROW_REACH,   // steps out an item is drawn ([rowItem]); a game list Carousel's reaches the screen's edges
     item: @Composable BoxScope.(i: Int, lit: Boolean, at: () -> Float, taps: ItemTaps) -> Unit,
 ) {
     FollowSelection(pos, selectedIndex, count, ROW_SLIDE_MS)
@@ -82,7 +83,7 @@ internal fun NxRow(
                 toValue = { rowSwipeDelta(it, swipeG) }, slope = { rowSwipeSlope(it, swipeG) },
             )
     ) {
-        RowItems(count, selectedIndex, litSelection, at, taps, item)
+        RowItems(count, selectedIndex, litSelection, at, taps, reach, item)
     }
 }
 
@@ -92,16 +93,16 @@ internal fun NxRow(
  */
 @Composable
 private fun BoxScope.RowItems(
-    count: Int, selectedIndex: () -> Int, litSelection: (() -> Boolean)?, at: () -> Float, taps: ItemTaps,
+    count: Int, selectedIndex: () -> Int, litSelection: (() -> Boolean)?, at: () -> Float, taps: ItemTaps, reach: Float,
     item: @Composable BoxScope.(i: Int, lit: Boolean, at: () -> Float, taps: ItemTaps) -> Unit,
 ) {
-    val atPos by remember(at, count) { derivedStateOf { rowComposeWindow(at(), count) } }
+    val atPos by remember(at, count, reach) { derivedStateOf { rowComposeWindow(at(), count, reach) } }
     var sel = -1
     var window = atPos
     if (litSelection != null) {
         val s = selectedIndex().coerceIn(0, count - 1)
         if (litSelection()) sel = s
-        val atTarget = rowComposeWindow(s.toFloat(), count)
+        val atTarget = rowComposeWindow(s.toFloat(), count, reach)
         window = minOf(atPos.first, atTarget.first)..maxOf(atPos.last, atTarget.last)
     }
     val slots = remember { ItemSlots() }.of(window)
@@ -134,7 +135,8 @@ internal fun Modifier.shownItemTaps(i: Int, taps: ItemTaps, hasLongPress: Boolea
  * row is placed by instead of those drawn ([com.nxredux.mobile.ui.captionLayoutInfo]: a game list's with Extra info on
  * and one screen, so those settings never move the selected item); past their height the caption draws only the rows that fit
  * the [roomUnder] the item placed for a caption that tall ([captionDrawLimit]). Reads the caption itself (the info only
- * under a title), so a selection step recomposes only this and the items.
+ * under a title), so a selection step recomposes only this and the items. [captionLine] (a game list's: the page
+ * title's line) and [maxRows]: the rows are cut to what the screen keeps room for ([gameCaptionRows]).
  */
 @Composable
 internal fun RowCaption(
@@ -145,14 +147,20 @@ internal fun RowCaption(
     captionBadge: () -> String? = { null },   // a pill after the name (the game's badge, [com.nxredux.mobile.library.GameEntry.badge])
     layoutInfo: (() -> List<InfoLine>)? = null,
     roomUnder: (Float) -> Float = { Float.POSITIVE_INFINITY },
+    captionLine: (() -> List<InfoLine>)? = null,
+    maxRows: Int = Int.MAX_VALUE,
 ) {
     val title = captionTitle()
+    fun rowsOf(info: List<InfoLine>): List<List<InfoLine>> {
+        val rows = carouselCaptionRows(title, info, gameList = stackRows)
+        return if (title != null && captionLine != null) gameCaptionRows(rows, captionLine(), maxRows) else rows
+    }
     val badged = rememberBadgedTitle(title, captionBadge(), textColor, nameStyle, nameLines, availPx)
-    val infoRows = if (title != null) carouselCaptionRows(title, captionInfo(), gameList = stackRows) else emptyList()
+    val infoRows = if (title != null) rowsOf(captionInfo()) else emptyList()
     val allFitted = rememberFittedCaptionRows(infoRows, infoStyle, 12.dp, avail, spare.dp)
     val (nameH, rowHs) = rememberCaptionHeights(title, nameStyle, nameLines, allFitted, infoStyle, availPx, badged)
     // The height the row is placed by: the caption's own, or as drawn with [layoutInfo]'s lines, measured the same way.
-    val laidRows = if (title != null && layoutInfo != null) carouselCaptionRows(title, layoutInfo(), gameList = stackRows) else infoRows
+    val laidRows = if (title != null && layoutInfo != null) rowsOf(layoutInfo()) else infoRows
     val laidFitted = rememberFittedCaptionRows(laidRows, infoStyle, 12.dp, avail, spare.dp)
     val laidHs = rememberCaptionHeights(title, nameStyle, nameLines, laidFitted, infoStyle, availPx, badged).second
     val laid = if (title == null) 0f else captionDrawnHeight(nameH, laidHs.take(captionRowsWithin(nameH, laidHs, rowGap.value, maxDrawn)), rowGap.value)

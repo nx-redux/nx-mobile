@@ -394,6 +394,7 @@ internal fun GameListFrame(
                     // Carousel and Backdrop: the selected game's name and [info] in the caption at the centre item.
                     MenuStyle.CAROUSEL -> {
                         val tiles = remember(dataKey) { gridTiles() }
+                        val captionLine = headerInfo ?: NoCaptionLine
                         slot { m ->
                             // Vertical: the tiles stacked on end, Backdrop's three-row caption beside them.
                             if (orientation == MenuOrientation.VERTICAL) NxCarouselStack(
@@ -403,12 +404,13 @@ internal fun GameListFrame(
                             ) else NxCarousel(
                                 tiles, selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 captionTitle = captionTitle, captionInfo = info, captionBadge = captionBadge, modifier = m, layoutKey = layoutKey,
-                                gameList = true, drained = true, captionLayoutInfo = captionLayoutInfo, cardAspect = cardAspect,
+                                gameList = true, drained = true, cardAspect = cardAspect, captionLine = captionLine,
                             )
                         }
                     }
                     MenuStyle.BACKDROP -> {
                         val games = remember(dataKey) { backdropGames() }
+                        val captionLine = headerInfo ?: NoCaptionLine
                         slot { m ->
                             // Vertical: the box art stacked on end, the caption beside it; the picture behind is the same.
                             if (orientation == MenuOrientation.VERTICAL) NxBackdropStack(
@@ -418,7 +420,7 @@ internal fun GameListFrame(
                             ) else NxBackdrop(
                                 games, emptyList(), selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 captionTitle = captionTitle, captionInfo = info, captionBadge = captionBadge, modifier = m, layoutKey = layoutKey,
-                                captionLayoutInfo = captionLayoutInfo,
+                                captionLayoutInfo = captionLayoutInfo, captionLine = captionLine,
                             )
                         }
                     }
@@ -585,6 +587,9 @@ internal fun GameHeaderLines(
 @Composable
 private fun GameListHeaderLine(facts: State<List<InfoLine>>, size: TextUnit, lh: Float, pitch: Float) =
     HomeFactsLine(facts.value, size, Modifier.offset(y = (pitch - lh).dp).fillMaxWidth().height(lh.dp))
+
+/** No page title line: a horizontal row's caption keeps the rows that rank first ([com.nxredux.mobile.ui.nx.gameCaptionRows]). */
+private val NoCaptionLine: () -> List<InfoLine> = { emptyList() }
 
 /** The page's icons as they are now ([titleIcons] read here), so icons coming or going recompose only these. */
 @Composable
