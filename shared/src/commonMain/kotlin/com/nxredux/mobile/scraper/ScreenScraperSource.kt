@@ -18,7 +18,10 @@ internal fun LibraryGameRef.systemId(): Int? = when {
  * the Change art options) and its ScreenScraper game id when the answer had one.
  */
 internal sealed interface AndroidHit {
+    /** Every answer was read, and none matched. */
     data object None : AndroidHit
+    /** No match, and an answer could not be read: no proof the app has none. */
+    data object Unread : AndroidHit
     /** A game matched, but none of the matches has a screenshot: the first match's media. */
     data class NoScreenshot(val medias: List<SsMedia>, val gameId: String?) : AndroidHit
     /** The first match with a screenshot: its best `ss` [url] and its media. */
@@ -178,25 +181,30 @@ class ScreenScraperSource(
      * Android's lookup order: `jeuInfos` on Android by `<label>.apk` (ScreenScraper falls back to a name match), then
      * `jeuRecherche` on Android, then on every system; a search keeps only games with a name equal to [label] once
      * normalised ([normaliseTitle]), never the first hit as such. A match without an `ss` screenshot moves on to the
-     * next step (the first match's media are kept: [AndroidHit.NoScreenshot]). Every call is paced; no hashing.
+     * next step (the first match's media are kept: [AndroidHit.NoScreenshot]). No match is [AndroidHit.None] only when
+     * every answer was read ([AndroidHit.Unread] otherwise). Every call is paced; no hashing.
      */
     internal suspend fun androidScreenshot(label: String): AndroidHit {
         countLookup()
         val a = auth()
         var first: AndroidHit.NoScreenshot? = null
-        found(api(ScraperRequest.gameInfo(a, "$label.apk", ScraperSystems.ANDROID)))?.let { hit ->
+        val info = answer(api(ScraperRequest.gameInfo(a, "$label.apk", ScraperSystems.ANDROID)))
+        var unread = info.unread
+        info.found?.let { hit ->
             ScraperMedia.screenshotOnly(hit.medias)?.let { return AndroidHit.Screenshot(it, hit.medias, hit.id) }
             first = AndroidHit.NoScreenshot(hit.medias, hit.id)
         }
         val wanted = normaliseTitle(label)
         for (system in listOf(ScraperSystems.ANDROID, null)) {
             val r = api(ScraperRequest.search(a, label, system))
-            val exact = ScraperResponse.parseSearch(r.status, r.body?.decodeToString())
+            val body = r.body?.decodeToString()
+            if (r.status != 404 && !(r.status == 200 && ScraperResponse.isJson(body))) unread = true
+            val exact = ScraperResponse.parseSearch(r.status, body)
                 .filter { g -> g.names.any { normaliseTitle(it) == wanted } }
             if (first == null) exact.firstOrNull()?.let { first = AndroidHit.NoScreenshot(it.medias, null) }
             exact.firstNotNullOfOrNull { g -> ScraperMedia.screenshotOnly(g.medias)?.let { AndroidHit.Screenshot(it, g.medias, null) } }?.let { return it }
         }
-        return first ?: AndroidHit.None
+        return first ?: if (unread) AndroidHit.Unread else AndroidHit.None
     }
 
     /**
@@ -336,9 +344,6 @@ class ScreenScraperSource(
                 }
             }
     }
-
-    private fun found(r: HttpResult): GameLookup.Found? =
-        ScraperResponse.parseGame(r.status, r.body?.decodeToString()) as? GameLookup.Found
 
     /** The log's origin of a ScreenScraper media: the game id and `<type>/<region>`. */
     private fun origin(gameId: String?, m: SsMedia) = ArtOrigin(SourceId.SS, gameId, m.region?.let { "${m.type}/$it" } ?: m.type)
