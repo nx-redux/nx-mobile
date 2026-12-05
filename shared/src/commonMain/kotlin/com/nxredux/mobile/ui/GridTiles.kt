@@ -177,6 +177,7 @@ data class BackdropGame(
     val boxartUrl: String?, val screenshotUrl: String?, val title: String, val tag: String? = null, val appId: String? = null,
     val box2dUrl: String? = null, val abstractUrl: String? = null,
     val wheelUrl: String? = null, val art: BackdropArt = BackdropArt.BOX3D, val portraitUrl: String? = null,
+    val mixUrl: String? = null, val squareUrl: String? = null, val landscapeUrl: String? = null, val heroUrl: String? = null,
 )
 
 internal fun backdropGames(entries: List<Listed>, art: BackdropArt = BackdropArt.BOX3D): List<BackdropGame> =
@@ -185,6 +186,8 @@ internal fun backdropGames(entries: List<Listed>, art: BackdropArt = BackdropArt
             it.game.boxartRef?.value, it.game.shotArt.url, it.shown, it.system.tag, it.appId,
             box2dUrl = it.game.box2dRef?.value, abstractUrl = abstractArtFor(it),
             wheelUrl = it.game.wheelRef?.value, art = art, portraitUrl = it.game.portraitRef?.value,
+            mixUrl = it.game.mixRef?.value, squareUrl = it.game.squareRef?.value, landscapeUrl = it.game.landscapeRef?.value,
+            heroUrl = it.game.heroRef?.value,
         )
     }
 

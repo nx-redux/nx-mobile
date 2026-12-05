@@ -641,6 +641,12 @@ internal fun BoxArt(game: BackdropGame) {
                 onState = { if (it is AsyncImagePainter.State.Error) failed = failed + shown.url },
             )
         }
+        is BoxShown.Mix -> InView {
+            AsyncImage(
+                model = shown.url, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+                onState = { if (it is AsyncImagePainter.State.Error) failed = failed + shown.url },
+            )
+        }
         BoxShown.Placeholder -> BoxPlaceholder(game)
     }
 }

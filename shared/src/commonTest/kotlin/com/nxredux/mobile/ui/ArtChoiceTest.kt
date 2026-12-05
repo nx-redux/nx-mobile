@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.BackdropArt
+import com.nxredux.mobile.settings.CarouselArt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -71,4 +72,48 @@ class ArtChoiceTest {
         assertNull(tileArt(0f, 0f, null, false, "a"))
         assertNull(tileArt(0f, 0f, "h", true, "a"))   // a hero waits for the tile's shape
     }
+
+    @Test fun portrait_falls_back_to_2d_box_then_placeholder() {
+        assertEquals(TileArt("p", TileFit.CROP), cardArt(CarouselArt.PORTRAIT, "s", "l", "h", "p", "b2", "shot"))
+        assertEquals(TileArt("b2", TileFit.CROP), cardArt(CarouselArt.PORTRAIT, "s", "l", "h", null, "b2", "shot"))
+        assertNull(cardArt(CarouselArt.PORTRAIT, "s", "l", "h", null, null, "shot"))
+    }
+
+    @Test fun landscape_falls_back_to_hero_then_screenshot() {
+        assertEquals(TileArt("l", TileFit.HERO), cardArt(CarouselArt.LANDSCAPE, "s", "l", "h", null, null, "shot"))
+        assertEquals(TileArt("h", TileFit.HERO), cardArt(CarouselArt.LANDSCAPE, null, null, "h", null, null, "shot"))
+        assertEquals(TileArt("shot", TileFit.CROP), cardArt(CarouselArt.LANDSCAPE, null, null, null, null, null, "shot"))
+        assertNull(cardArt(CarouselArt.LANDSCAPE, null, null, null, null, null, null))
+    }
+
+    @Test fun square_falls_back_to_screenshot() {
+        assertEquals(TileArt("s", TileFit.CROP), cardArt(CarouselArt.SQUARE, "s", "l", "h", "p", "b2", "shot"))
+        assertEquals(TileArt("shot", TileFit.CROP), cardArt(CarouselArt.SQUARE, null, "l", "h", "p", "b2", "shot"))
+        assertNull(cardArt(CarouselArt.SQUARE, null, "l", "h", "p", "b2", null))
+    }
+
+    @Test fun cut_out_types_have_no_card() = assertNull(cardArt(CarouselArt.BOX3D, "s", "l", "h", "p", "b2", "shot"))
+
+    @Test fun mix_falls_back_to_3d_2d_portrait() {
+        assertEquals(BoxShown.Mix("m"), cutOutShown(CarouselArt.MIX, "b3", "b2", "w", "m", "p"))
+        assertEquals(BoxShown.Art3d("b3"), cutOutShown(CarouselArt.MIX, "b3", "b2", "w", null, "p"))
+        assertEquals(BoxShown.Cover("b2"), cutOutShown(CarouselArt.MIX, null, "b2", "w", null, "p"))
+        assertEquals(BoxShown.Art3d("p"), cutOutShown(CarouselArt.MIX, null, null, "w", null, "p"))   // never the wheel
+        assertEquals(BoxShown.Placeholder, cutOutShown(CarouselArt.MIX, null, null, "w", null, null))
+    }
+
+    @Test fun wheel_then_3d_2d_portrait() {
+        assertEquals(BoxShown.Wheel("w"), cutOutShown(CarouselArt.WHEEL, "b3", "b2", "w", null, "p"))
+        assertEquals(BoxShown.Art3d("b3"), cutOutShown(CarouselArt.WHEEL, "b3", "b2", null, null, "p"))
+        assertEquals(BoxShown.Art3d("p"), cutOutShown(CarouselArt.WHEEL, null, null, null, null, "p"))
+    }
+
+    @Test fun box_types_fall_to_each_other_then_portrait_then_wheel() {
+        assertEquals(BoxShown.Cover("b2"), cutOutShown(CarouselArt.BOX2D, "b3", "b2", "w", null, "p"))
+        assertEquals(BoxShown.Art3d("b3"), cutOutShown(CarouselArt.BOX2D, "b3", null, "w", null, "p"))
+        assertEquals(BoxShown.Wheel("w"), cutOutShown(CarouselArt.BOX3D, null, null, "w", null, null))
+    }
+
+    @Test fun a_failed_url_falls_to_the_next_link() =
+        assertEquals(BoxShown.Cover("b2"), cutOutShown(CarouselArt.BOX3D, "b3", "b2", null, null, null, failed = setOf("b3")))
 }

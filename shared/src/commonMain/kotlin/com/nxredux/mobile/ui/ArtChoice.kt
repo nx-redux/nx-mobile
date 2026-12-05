@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.settings.BackdropArt
+import com.nxredux.mobile.settings.CarouselArt
 
 /**
  * What a game's box slot draws: the 3D box art (or portrait art, drawn the same way: fitted whole over its shadow, as a
@@ -12,6 +13,8 @@ sealed interface BoxShown {
     data class Cover(val url: String) : BoxShown
     /** A wheel (logo) whole, fitted in the slot: never cut into a case. */
     data class Wheel(val url: String) : BoxShown
+    /** A Mix picture (a composed cut-out) whole, fitted in the slot like a wheel. */
+    data class Mix(val url: String) : BoxShown
     data object Placeholder : BoxShown
 }
 
@@ -38,6 +41,46 @@ internal fun boxShown(
 }
 
 /**
+ * A cut-out [art] type's chain (a card type has none: [cardArt]): the type's own picture, then art of the same shape,
+ * as in the Art type's fallback table. Portrait art draws as the 3D box art does. Mix never falls to the wheel.
+ * [failed]: urls that did not load, skipped so a broken file falls to the next link.
+ */
+internal fun cutOutShown(
+    art: CarouselArt, boxart: String?, box2d: String?, wheel: String?, mix: String?, portrait: String?, failed: Set<String> = emptySet(),
+): BoxShown {
+    fun ok(url: String?) = url?.takeIf { it !in failed }
+    val art3d = ok(boxart)?.let { BoxShown.Art3d(it) }
+    val cover = ok(box2d)?.let { BoxShown.Cover(it) }
+    val tall = ok(portrait)?.let { BoxShown.Art3d(it) }
+    val logo = ok(wheel)?.let { BoxShown.Wheel(it) }
+    val composed = ok(mix)?.let { BoxShown.Mix(it) }
+    val chain = when (art) {
+        CarouselArt.BOX2D -> listOf(cover, art3d, tall, logo)
+        CarouselArt.WHEEL -> listOf(logo, art3d, cover, tall)
+        CarouselArt.MIX -> listOf(composed, art3d, cover, tall)
+        else -> listOf(art3d, cover, tall, logo)
+    }
+    return chain.firstNotNullOfOrNull { it } ?: BoxShown.Placeholder
+}
+
+/**
+ * A card [art] type's picture (a cut-out type has none: [cutOutShown]), or null for the placeholder: Square, then the
+ * screenshot; Landscape, then the hero, then the screenshot; Portrait, then the 2D box. Wide art is [TileFit.HERO].
+ */
+internal fun cardArt(
+    art: CarouselArt, square: String?, landscape: String?, hero: String?, portrait: String?, box2d: String?, screenshot: String?,
+): TileArt? {
+    fun crop(url: String?) = url?.let { TileArt(it, TileFit.CROP) }
+    fun wide(url: String?) = url?.let { TileArt(it, TileFit.HERO) }
+    return when (art) {
+        CarouselArt.SQUARE -> crop(square) ?: crop(screenshot)
+        CarouselArt.LANDSCAPE -> wide(landscape) ?: wide(hero) ?: crop(screenshot)
+        CarouselArt.PORTRAIT -> crop(portrait) ?: crop(box2d)
+        else -> null
+    }
+}
+
+/**
  * The game panel's header picture (the launcher hands it to the game screen): the [boxShown] chain's picture, else
  * [androidShot] (an Android game's screenshot, passed only for one: its single stored picture); null draws the console
  * logo. A ROM's screenshot is never the header.
@@ -49,6 +92,7 @@ internal fun panelArt(
         is BoxShown.Art3d -> shown.url
         is BoxShown.Cover -> shown.url
         is BoxShown.Wheel -> shown.url
+        is BoxShown.Mix -> shown.url
         BoxShown.Placeholder -> androidShot
     }
 
