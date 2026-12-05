@@ -832,6 +832,34 @@ class ScrapeEngineTest {
         )
     }
 
+    @Test fun anExtraGamesArtGoesToItsHomeConsoleFolder() = runTest {
+        val rig = Rig(this)
+        val sonic = Scrape.extraGame("Sonic.md", "MD", dir = "Sega/Deep").copy(homeFolder = "MD")
+        rig.http.on("romnom=Sonic.md", found("ss" to "https://m/s-ss.png", "box-3D" to "https://m/s-3d.png"))
+        rig.http.on("https://m/", OK_PNG)
+        assertEquals(ItemStatus.DONE, rig.run(listOf(sonic)).items.single().status)
+        assertNotNull(rig.fs.bytesAt("Home/Roms/MD/.media/screenshot/Sonic.png"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/MD/.media/boxart/Sonic.png"))
+        assertNull(rig.fs.childNames("Home/Roms/.sources"))
+        assertEquals(setOf("Roms/MD/.media/boxart/Sonic.png", "Roms/MD/.media/screenshot/Sonic.png"), rig.written.map { it.first }.toSet())
+        assertEquals(ArtRefs(boxart = "Home/Roms/MD/.media/boxart/Sonic.png", screenshot = "Home/Roms/MD/.media/screenshot/Sonic.png"), rig.arts.single().second)
+    }
+
+    @Test fun anExtraGamesMirrorArtIsReadUntilMovedAndDeletedWithTheSlot() = runTest {
+        val rig = Rig(this)
+        val sonic = Scrape.extraGame("Sonic.md", "MD").copy(homeFolder = "MD")
+        val mirror = rig.fs.ensurePath(Scrape.home, listOf("Roms", ".sources", "x1", "Genesis", ".media", "wheel"))!!
+        rig.fs.writeBytes(mirror, "Sonic.png", OK_PNG.body!!)
+        rig.fs.writeBytes(rig.fs.ensurePath(Scrape.home, listOf("Roms", ".sources", "x1", "Genesis", ".media", "boxart"))!!, "Sonic.png", OK_PNG.body)
+        rig.fs.writeBytes(rig.fs.ensurePath(Scrape.home, listOf("Roms", "MD", ".media", "boxart"))!!, "Sonic.jpg", OK_PNG.body)
+        val disk = rig.engine.artOnDisk(sonic)
+        assertEquals("Home/Roms/MD/.media/boxart/Sonic.jpg", disk.boxart)   // the home's file wins
+        assertEquals("Home/Roms/.sources/x1/Genesis/.media/wheel/Sonic.png", disk.wheel)
+        val after = assertNotNull(rig.engine.deleteSlot(sonic, ArtSlot.WHEEL))
+        assertNull(after.wheel)
+        assertNull(rig.fs.bytesAt("Home/Roms/.sources/x1/Genesis/.media/wheel/Sonic.png"))
+    }
+
     @Test fun logsOriginPerFile() = runTest {
         val rig = Rig(this)
         rig.http.on("romnom=Tetris.gb", Scrape.json(

@@ -128,6 +128,24 @@ class GameInfoStoreTest {
         assertNotNull(rig.fs.readText(ContentRef("Home/Roms/.sources/x1/Genesis/.media/info/Sonic.json")))
         assertEquals(info, Rig(rig.fs).store.read(extra))
     }
+    @Test fun an_extra_folder_game_keeps_its_info_in_its_home_console_folder() = runTest {
+        val rig = Rig()
+        val extra = Scrape.extraGame("Sonic.md", tag = "MD", dir = "Sega/Deep").copy(homeFolder = "MD")
+        assertTrue(rig.store.put(extra, info))
+        assertNotNull(rig.fs.readText(ContentRef("Home/Roms/MD/.media/info/Sonic.json")))
+        assertEquals(listOf("Roms/MD/.media/info/Sonic.json"), rig.written)
+        // Another folder's copy of the game shares it.
+        assertEquals(info, Rig(rig.fs).store.read(Scrape.extraGame("Sonic.md", tag = "MD", id = "x2", dir = "").copy(homeFolder = "MD")))
+    }
+
+    @Test fun an_extra_folder_games_info_not_moved_yet_is_read_from_the_mirror() = runTest {
+        val rig = Rig()
+        val old = Scrape.extraGame("Sonic.md", tag = "MD")
+        assertTrue(rig.store.put(old, info))   // no console folder: the mirror, where it used to go
+        val extra = old.copy(homeFolder = "MD")
+        assertEquals(info, Rig(rig.fs).store.read(extra))
+    }
+
     @Test fun an_info_file_without_the_steamgriddb_memory_still_reads() = runTest {
         val fs = Scrape.homeTree()
         fs.writeText(fs.ensurePath(Scrape.home, listOf("Roms", "GB", ".media", "info"))!!, "Tetris.json", """{"ssId":"42","fetchedAt":5}""")

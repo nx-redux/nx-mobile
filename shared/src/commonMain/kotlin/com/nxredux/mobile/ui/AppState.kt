@@ -73,6 +73,7 @@ import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.EmulatorRunner
 import com.nxredux.mobile.scraper.AndroidArtStore
 import com.nxredux.mobile.scraper.ArtHave
+import com.nxredux.mobile.scraper.ArtPaths
 import com.nxredux.mobile.scraper.ArtworkController
 import com.nxredux.mobile.scraper.ArtworkHost
 import com.nxredux.mobile.scraper.LegacyArtMove
@@ -399,7 +400,10 @@ class AppState(
     private val kids: KidsController? = null,
 ) {
     private val sidecars = Sidecars(deps.source, deps.sidecarStore) { home() }
-    private val playlistMigrator = PlaylistMigrator(deps, sidecars, { collections }, { recentsLock }, { home() }) {
+    private val playlistMigrator = PlaylistMigrator(
+        deps, sidecars, { collections }, { recentsLock }, { home() },
+        homeFolder = { tag -> homeConsoleFolder(tag) },
+    ) {
         deps.gameDataRenamer?.idle() != false && !launches.inFlight
     }
     private val scanner = LibraryScanner(
@@ -790,7 +794,7 @@ class AppState(
             override suspend fun entriesFor(source: ListSource): List<Listed> = this@AppState.entriesFor(source)
             override fun gameInfoStore(): com.nxredux.mobile.scraper.GameInfoStore? = gameInfoStore
             override fun infoFetcher(): InfoFetcher? = infoFetcher
-            override fun artworkRef(tag: String, g: GameEntry): LibraryGameRef = this@AppState.artworkRef(tag, g)
+            override fun artworkRef(tag: String, g: GameEntry): LibraryGameRef = this@AppState.artworkRef(tag, g, homeFolder = homeConsoleFolder(tag))
         },
     )
     /** The top screen's game details page; null while the top screen shows no game. */
@@ -3718,11 +3722,17 @@ class AppState(
         ix: LibraryIndex?, withHidden: Boolean = false, datTitle: (tag: String, fileName: String) -> String? = { _, _ -> null },
     ): List<LibraryGameRef> =
         ix?.playableSystems(if (withHidden) emptySet() else hiddenPaths.toSet()).orEmpty().flatMap { s ->
-            s.games.map { g -> artworkRef(s.tag, g, datTitle(s.tag, g.fileName)) }
+            // An extra folder's games' art lives in their console's home folder.
+            val homeFolder = if (s.unassigned) null else ArtPaths.homeConsoleFolder(s.tag, s.folderName)
+            s.games.map { g -> artworkRef(s.tag, g, datTitle(s.tag, g.fileName), homeFolder) }
         } + if (withHidden) emptyList() else androidArtworkGames()
 
-    /** A console game [g] (tagged [tag]) as the scraper sees it. */
-    private fun artworkRef(tag: String, g: GameEntry, datTitle: String? = null): LibraryGameRef {
+    /** [tag]'s console's home folder under `Roms/` ([ArtPaths.homeConsoleFolder]), as the index names it. */
+    private fun homeConsoleFolder(tag: String): String? =
+        ArtPaths.homeConsoleFolder(tag, libraryIndex.snapshot?.systems?.firstOrNull { it.tag == tag }?.folderName)
+
+    /** A console game [g] (tagged [tag]) as the scraper sees it; [homeFolder]: its console's home folder ([LibraryGameRef.homeFolder]). */
+    private fun artworkRef(tag: String, g: GameEntry, datTitle: String? = null, homeFolder: String? = null): LibraryGameRef {
         val art = ArtRefs(
             g.boxartRef?.value, g.box2dRef?.value, g.screenshotRef?.value,
             wheel = g.wheelRef?.value, mix = g.mixRef?.value, heroShot = g.heroShot, square = g.squareRef?.value,
@@ -3732,6 +3742,7 @@ class AppState(
             gamePath = g.path, tag = tag, name = g.shownName, fileName = g.fileName, rom = g.ref, sourceId = g.sourceId,
             relativeDir = g.relativeDir, folderGame = g.lookupDir != g.relativeDir,
             have = ArtHave.of(art, needMix = settings.artMix), datTitle = datTitle, art = art,
+            homeFolder = homeFolder.takeIf { g.sourceId != GamePath.HOME },
         )
     }
 

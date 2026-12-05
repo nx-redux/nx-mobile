@@ -29,6 +29,8 @@ internal class PlaylistMigrator(
     private val collections: () -> Collections,
     private val recentsLock: () -> Mutex,
     private val home: () -> ContentRef?,
+    /** A console tag's home folder under `Roms/`, where an extra folder's games' art lives ([ArtPaths.homeConsoleFolder]). */
+    private val homeFolder: (tag: String) -> String? = { null },
     private val idle: () -> Boolean,
 ) {
     private val lock = Mutex()
@@ -69,10 +71,19 @@ internal class PlaylistMigrator(
         return files && lines
     }
 
-    /** The lead's art files in each of its `.media` folders (the home's, or an extra's mirror) take the playlist's base name. */
+    /**
+     * The lead's art files in each of its `.media` folders (the home's; an extra's game's home console folder and its
+     * older mirror) take the playlist's base name.
+     */
     private suspend fun moveArt(m: PlaylistMade) {
         val h = home() ?: return
-        val media = deps.source.findDir(h, ArtPaths.target(m.sourceId, m.relativeDir, m.lead, folderGame = false).mediaSegments) ?: return
+        val target = ArtPaths.target(m.sourceId, m.relativeDir, m.lead, folderGame = false, homeFolder(m.tag))
+        for (t in listOfNotNull(target, ArtPaths.mirror(m.sourceId, m.relativeDir, m.lead, folderGame = false)?.takeIf { it != target })) {
+            deps.source.findDir(h, t.mediaSegments)?.let { moveArt(it, m) }
+        }
+    }
+
+    private suspend fun moveArt(media: ContentRef, m: PlaylistMade) {
         val from = Names.stripExtension(m.lead)
         for (slot in deps.source.listChildren(media).filter { it.isDirectory }) {
             val files = deps.source.listChildren(slot.ref).filter { !it.isDirectory }

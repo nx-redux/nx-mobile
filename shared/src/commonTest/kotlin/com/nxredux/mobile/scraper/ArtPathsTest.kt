@@ -4,6 +4,7 @@ import com.nxredux.mobile.storage.GamePath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class ArtPathsTest {
     @Test fun baseStripsLastExtensionOnly() {
@@ -32,6 +33,35 @@ class ArtPathsTest {
         assertEquals(listOf("Roms", ".sources", "x1", "Genesis", ".media"), t.mediaSegments)
         assertEquals("Roms/.sources/x1/Genesis/.media/boxart2d/Sonic.jpg", t.path(ArtSlot.BOX_2D, ArtEncoding.JPEG))
         assertEquals("Roms/.sources/x1/Genesis/.media/screenshot/Sonic.png", t.path(ArtSlot.SCREENSHOT, ArtEncoding.PNG))
+    }
+    @Test fun extraGameGoesToItsHomeConsoleFolder() {
+        val t = ArtPaths.target("x1", "Genesis", "Sonic.md", folderGame = false, homeFolder = "Sega Genesis (MD)")
+        assertEquals(listOf("Roms", "Sega Genesis (MD)", ".media"), t.mediaSegments)
+        assertEquals("Roms/Sega Genesis (MD)/.media/screenshot/Sonic.png", t.path(ArtSlot.SCREENSHOT, ArtEncoding.PNG))
+        assertEquals("Roms/Sega Genesis (MD)/.media/info/Sonic.json", t.infoPath)
+        // Subfolders inside the extra flatten: the same name in any folder is the same game, with the same art.
+        val deep = ArtPaths.target("x2", "a/b/Sega", "Sonic.md", folderGame = false, homeFolder = "Sega Genesis (MD)")
+        assertEquals(t, deep)
+        // A disc folder's game is named by its folder, as a home one is.
+        val disc = ArtPaths.target("x1", "PS/Final Fantasy VII", "FF7.m3u", folderGame = true, homeFolder = "Sony PlayStation (PS)")
+        assertEquals(ArtTarget(listOf("Roms", "Sony PlayStation (PS)", ".media"), "Final Fantasy VII"), disc)
+        // A home game never takes it.
+        assertEquals(listOf("Roms", "GB", ".media"), ArtPaths.target(GamePath.HOME, "Roms/GB", "Tetris.gb", folderGame = false, homeFolder = "Game Boy (GB)").mediaSegments)
+    }
+    @Test fun mirrorIsTheExtrasOldPlace() {
+        val ref = Scrape.extraGame("Sonic.md", "MD").copy(homeFolder = "Sega Genesis (MD)")
+        assertEquals(listOf("Roms", "Sega Genesis (MD)", ".media"), ArtPaths.targetOrNull(ref)!!.mediaSegments)
+        assertEquals(listOf("Roms", ".sources", "x1", "Genesis", ".media"), ArtPaths.mirrorOrNull(ref)!!.mediaSegments)
+        assertNull(ArtPaths.mirrorOrNull(Scrape.homeGame("Tetris.gb")))
+        // Without a console folder (Unassigned) the mirror is still the place.
+        assertEquals(ArtPaths.mirrorOrNull(ref), ArtPaths.targetOrNull(Scrape.extraGame("Sonic.md", "MD")))
+    }
+    @Test fun homeConsoleFolderIsTheIndexedOneElseTheCanonicalName() {
+        assertEquals("Genesis (MD)", ArtPaths.homeConsoleFolder("MD", "Genesis (MD)"))
+        assertEquals("Sega Genesis (MD)", ArtPaths.homeConsoleFolder("MD", ""))
+        assertEquals("Sega Genesis (MD)", ArtPaths.homeConsoleFolder("GPGX", null))   // the console's first tag names its folder
+        assertNull(ArtPaths.homeConsoleFolder("", null))
+        assertNull(ArtPaths.homeConsoleFolder("NOPE", null))
     }
     @Test fun folderGameUsesParentMediaAndFolderName() {
         // relativeDir is the disc folder itself; art goes to its parent's .media/<slot>/<folder>.<ext>

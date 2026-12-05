@@ -593,7 +593,7 @@ class ArtworkController(
             pick?.let { p -> if (mine.any { it.key == p }) { out[slot] = p; continue } }
             if (t == null || disk == null) continue
             val file = disk.of(slot)?.let(FileRefs::unversioned) ?: continue
-            // An extra folder's game: the index's file there is the folder's own, not the mirror's.
+            // An extra folder's game: the index's file there is the folder's own, not the home tree's.
             val shown = ref.art.of(slot)?.let(FileRefs::unversioned)
             if (ref.sourceId != GamePath.HOME && shown != null && shown != file) continue
             val enc = ArtEncoding.entries.firstOrNull { it.ext == file.substringAfterLast('.').lowercase() } ?: continue
@@ -793,7 +793,7 @@ class ArtworkController(
                 (if (src.id in asked) found else saved?.options.orEmpty()).filter { it.source == src.id }
             }
             val current = currentKeys(now, saved)
-            // An extra folder's own file stays in use over the mirror's, so writing there would change nothing shown.
+            // An extra folder's own file stays in use over the home tree's, so writing there would change nothing shown.
             val kept = store.pickedSlots(gamePath) + extraOwn(now, kinds)
             for (kind in kinds) {
                 if (kind in kept) continue
@@ -835,7 +835,7 @@ class ArtworkController(
 
     /**
      * The picked file slots per game ([GameOptions.picks]): the library scan shows an extra folder game's picked slots
-     * from its home mirror, where the pick is written.
+     * from its home console folder, where the pick is written.
      */
     suspend fun picks(): Map<String, Set<ArtSlot>> = withContext(work) { store.picks() }
 
@@ -947,15 +947,17 @@ class ArtworkController(
             // (an unreadable one left as it is), never deleted.
             val keepInfo = if (files != null || info == null) emptyMap() else {
                 val logged = log.read { it.entries.toHashSet() }
-                (scopeGames ?: games).mapNotNull { g ->
-                    ArtPaths.targetOrNull(g)?.infoPath?.takeIf { it in logged && info.keptOnReset(g) }?.let { it to g }
+                // A mirror's info file not moved home yet is the one read, so it is kept the same way.
+                (scopeGames ?: games).flatMap { g ->
+                    listOfNotNull(ArtPaths.targetOrNull(g), ArtPaths.mirrorOrNull(g)).map { it.infoPath }.distinct()
+                        .filter { it in logged && info.keptOnReset(g) }.map { it to g }
                 }.toMap()
             }
             val (before, deleted) = log.edit { l ->
                 val inScope = (if (scopePaths == null) l.entries.toList() else l.entries.filter { it in scopePaths })
                     .filter { it !in keepInfo && (files == null || loggedKind(it) in files) }
                 val touched = inScope.toSet()
-                // Each touched game's files before the deletes: tells the mirror's refs from an extra folder's own (refs
+                // Each touched game's files before the deletes: tells the home tree's refs from an extra folder's own (refs
                 // only: the hero flag would ask the log, whose lock this holds).
                 val before = games.filter { g -> artPaths(g).any { it in touched } }.map { it to engine.artOnDisk(it, heroes = false) }
                 val results = inScope.associateWith { engine.deleteArt(it) }
@@ -965,7 +967,7 @@ class ArtworkController(
                 before to results.count { it.value == ScrapeEngine.Deleted.DELETED }
             }
             info?.forgetCached()
-            for (g in keepInfo.values) tryQuietly { info?.keepPickedOnly(g) }   // after the edit: a write logs its path
+            for (g in keepInfo.values.distinctBy { it.gamePath }) tryQuietly { info?.keepPickedOnly(g) }   // after the edit: a write logs its path
             // A SteamGridDB kind reset is asked for again, even of games SteamGridDB had none of it for (every kind's
             // Reset deletes or rewrites the info files, the memory with them).
             val noneKinds = kinds.orEmpty() intersect ScrapeEngine.RIDE_ALONG.toSet()
@@ -1116,10 +1118,13 @@ class ArtworkController(
 
     /**
      * Every path the app may have written for [g]: each typed slot (the 2D box, wheel and mix among them) in both
-     * encodings, the 2D box's legacy `box2d/` files, the legacy untyped mix and the game info file.
+     * encodings, the 2D box's legacy `box2d/` files, the legacy untyped mix and the game info file; for an extra
+     * folder's game, in its older mirror too (files not moved home yet).
      */
     private fun artPaths(g: LibraryGameRef): List<String> {
         val t = ArtPaths.targetOrNull(g) ?: return emptyList()
-        return ArtEncoding.entries.distinctBy { it.ext }.flatMap { e -> ArtSlot.entries.map { t.path(it, e) } + t.legacyBox2dPath(e) } + t.legacyMixPath + t.infoPath
+        return listOfNotNull(t, ArtPaths.mirrorOrNull(g)?.takeIf { it != t }).flatMap { at ->
+            ArtEncoding.entries.distinctBy { it.ext }.flatMap { e -> ArtSlot.entries.map { at.path(it, e) } + at.legacyBox2dPath(e) } + at.legacyMixPath + at.infoPath
+        }
     }
 }
