@@ -266,12 +266,12 @@ private fun images(n: Int) = if (n == 1) "1 image" else "$n images"
 
 /**
  * The row's value: "Optimizing… n / m" while it runs ([progress]), else what it would convert: "…" while counting
- * ([plan] null), [OPTIMIZE_NOTHING], or "120 images · 234.0 MB".
+ * ([plan] null), [OPTIMIZE_NOTHING], or its size "234.0 MB".
  */
 internal fun optimizeRowText(plan: OptimizePlan?, progress: Pair<Int, Int>?): String {
     if (progress != null) return "Optimizing… ${progress.first} / ${progress.second}"
     plan ?: return "…"
-    return if (plan.files == 0) OPTIMIZE_NOTHING else "${images(plan.files)} · ${formatBytes(plan.bytes)}"
+    return if (plan.files == 0) OPTIMIZE_NOTHING else formatBytes(plan.bytes)
 }
 
 /** The confirm's text, from the row's value ([optimizeRowText]). */

@@ -1915,7 +1915,7 @@ class ArtworkScreensTest {
         val storage = rows.indexOfFirst { it.kind == ArtworkSettingKind.SECTION && it.label == "Storage" }
         assertEquals(listOf("Clear unused images", "Optimize images", "Reset artwork"), rows.drop(storage + 1).map { it.label })
         advanceUntilIdle()
-        assertEquals("2 images · 2 B", r.state.optimizeRow().secondary)    // the hand-placed Zelda.png is not the app's
+        assertEquals("2 B", r.state.optimizeRow().secondary)    // the hand-placed Zelda.png is not the app's
         assertTrue(r.state.optimizeRow().enabled)
         assertEquals(listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Select")), optimizeHints(r.state.optimizeRow()))
     }
@@ -1929,11 +1929,11 @@ class ArtworkScreensTest {
         assertTrue(r.state.artSettings().confirmOptimize)
         assertTrue(r.state.artSettings().dialogOpen)
         assertEquals("Optimize images?", OPTIMIZE_CONFIRM_TITLE)
-        assertEquals("2 images · 2 B. Art you added yourself is kept.", optimizeConfirmText(r.state.optimizeRow().secondary.orEmpty()))
+        assertEquals("2 B. Art you added yourself is kept.", optimizeConfirmText(r.state.optimizeRow().secondary.orEmpty()))
         r.state.onButton(NxButton.B)                                         // Cancel
         advanceUntilIdle()
         assertFalse(r.state.artSettings().confirmOptimize)
-        assertEquals("2 images · 2 B", r.state.optimizeRow().secondary)
+        assertEquals("2 B", r.state.optimizeRow().secondary)
         assertTrue(r.notices.none { it.startsWith("Optimized") })
         r.state.onButton(NxButton.A); r.state.onButton(NxButton.A)       // Optimize
         assertFalse(r.state.artSettings().confirmOptimize)
@@ -1974,7 +1974,7 @@ class ArtworkScreensTest {
         advanceUntilIdle()
         assertEquals(listOf("Optimizing… 0 / 2", "Optimizing… 1 / 2"), seen)
         assertTrue(r.notices.any { it.startsWith("Stopped · optimized 1 image · saved 28 B") }, "${r.notices}")
-        assertEquals("1 image · 1 B", r.state.optimizeRow().secondary)
+        assertEquals("1 B", r.state.optimizeRow().secondary)
         assertTrue(r.state.optimizeRow().enabled)
     }
 
@@ -2008,7 +2008,7 @@ class ArtworkScreensTest {
         r.state.selectOptimize(); r.state.onButton(NxButton.A)
         assertFalse(r.state.artSettings().confirmOptimize)
         assertEquals("…", optimizeRowText(null, null))                      // still counting
-        assertEquals("1 image · 512 B", optimizeRowText(OptimizePlan(1, 512), null))
+        assertEquals("512 B", optimizeRowText(OptimizePlan(1, 512), null))
         assertEquals("Optimizing… 3 / 7", optimizeRowText(OptimizePlan(7, 512), 3 to 7))
     }
 
@@ -2024,7 +2024,7 @@ class ArtworkScreensTest {
         r.state.pick(ArtworkAction.SETTINGS)
         runCurrent()
         val row = r.state.optimizeRow()
-        assertEquals("2 images · 2 B", row.secondary)
+        assertEquals("2 B", row.secondary)
         assertFalse(row.enabled)
         assertEquals(RESET_RUNNING_LINE, row.hint)
         assertEquals(RESET_RUNNING_LINE, artworkSettingTouchRow(row).info)
@@ -2050,7 +2050,7 @@ class ArtworkScreensTest {
         advanceUntilIdle()
         // Settings' preview beside the words carries the count.
         val preview = assertIs<Screen.ArtworkSettings>(r.state.artworkPreview(ArtworkAction.SETTINGS))
-        assertEquals("2 images · 2 B", preview.rows.single { it.kind == ArtworkSettingKind.OPTIMIZE }.secondary)
+        assertEquals("2 B", preview.rows.single { it.kind == ArtworkSettingKind.OPTIMIZE }.secondary)
         val at = assertIs<Screen.Artwork>(r.state.screen.value).rows.indexOfFirst { it.action == ArtworkAction.SETTINGS }
         r.state.select(at); r.state.onButton(NxButton.RIGHT)
         r.state.artSettings()
