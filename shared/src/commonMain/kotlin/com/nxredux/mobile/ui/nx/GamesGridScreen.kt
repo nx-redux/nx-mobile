@@ -63,14 +63,17 @@ internal fun gamesGridColumns(cols: Int, art: GridArt = GridArt.SQUARE): Int = (
 internal const val GRID_MIN_LANDSCAPE_COLUMNS = 2
 
 /**
- * The unit grid a game list's Grid of [art] lays its games on: Home's [u], but for Landscape art where fewer than
- * [GRID_MIN_LANDSCAPE_COLUMNS] fit (an upright phone, a Pocket), smaller units over the same width, so that many fit with
- * the same gap and each tile keeps its shape (two squares and their gap wide, one square tall).
+ * The unit grid a game list's Grid of [art] lays its games on: Home's [u], but for Landscape art the fewest whole
+ * landscape tiles that fill Home's width ([GRID_MIN_LANDSCAPE_COLUMNS] at least), on smaller units over the same width
+ * where Home's do not divide into them, so the row ends at the grid's edge with the same gap and each tile keeps its
+ * shape (two squares and their gap wide, one square tall).
  */
 internal fun gamesGridUnits(u: HomeUnits, art: GridArt): HomeUnits {
+    if (art != GridArt.LANDSCAPE) return u
     val units = gamesGridTileUnits(art)
-    if (art != GridArt.LANDSCAPE || u.cols / units >= GRID_MIN_LANDSCAPE_COLUMNS) return u
-    val cols = GRID_MIN_LANDSCAPE_COLUMNS * units
+    val across = ((u.cols + units - 1) / units).coerceAtLeast(GRID_MIN_LANDSCAPE_COLUMNS)
+    val cols = across * units
+    if (cols == u.cols) return u
     return u.copy(cols = cols, unit = (u.span(u.cols) - (cols - 1) * u.gap) / cols)
 }
 

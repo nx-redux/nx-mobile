@@ -33,11 +33,12 @@ class GamesGridTest {
         assertEquals(nova.span(2), nova.span(gamesGridTileUnits(GridArt.SQUARE)), 0.01f)
     }
 
-    // The columns a Grid gets: the Nova's 4 square become 2 landscape; a phone's 5 become 2; a tablet's 6 become 3.
+    // The columns a Grid gets: the Nova's 4 square become 2 landscape; a phone's 5 become 3 smaller ones; a tablet's 6 become 3.
     @Test fun landscapeColumnsOnTheTestDevices() {
-        fun cols(w: Float, h: Float, inset: Float, art: GridArt) = gamesGridColumns(homeUnits(HomeFrame(w, h, false, insetStart = inset, insetEnd = inset)).cols, art)
+        fun cols(w: Float, h: Float, inset: Float, art: GridArt) =
+            gamesGridColumns(gamesGridUnits(homeUnits(HomeFrame(w, h, false, insetStart = inset, insetEnd = inset)), art).cols, art)
         assertEquals(4 to 2, cols(640f, 436f, 38f, GridArt.SQUARE) to cols(640f, 436f, 38f, GridArt.LANDSCAPE))   // Nova
-        assertEquals(5 to 2, cols(844f, 346f, 38f, GridArt.SQUARE) to cols(844f, 346f, 38f, GridArt.LANDSCAPE))   // a phone, landscape
+        assertEquals(5 to 3, cols(844f, 346f, 38f, GridArt.SQUARE) to cols(844f, 346f, 38f, GridArt.LANDSCAPE))   // a phone, landscape
         assertEquals(6 to 3, cols(1316f, 779f, 38f, GridArt.SQUARE) to cols(1316f, 779f, 38f, GridArt.LANDSCAPE))   // a tablet
         // A Pocket's 3 squares become 2 smaller landscape tiles (the shipped Grid goes through gamesGridUnits).
         val pocket = homeUnits(HomeFrame(480f, 316f, false, insetStart = 30f, insetEnd = 30f))
@@ -46,7 +47,7 @@ class GamesGridTest {
     }
 
     // Landscape art is two games across at least: an upright phone's and a Pocket's grids (three squares across) take
-    // smaller landscape tiles, the shape kept, the grid as wide; where two or more fit, the tiles keep Home's size.
+    // smaller landscape tiles, the shape kept, the grid as wide; where whole landscape tiles fit, they keep Home's size.
     @Test fun aLandscapeGridIsTwoGamesAcrossAtLeast() {
         fun home(w: Float, h: Float, portrait: Boolean, inset: Float? = null) =
             homeUnits(HomeFrame(w, h, portrait, insetStart = inset, insetEnd = inset))
@@ -64,10 +65,29 @@ class GamesGridTest {
             assertEquals(u, gamesGridUnits(u, GridArt.SQUARE))   // square art unchanged
         }
         fun cols(w: Float, h: Float, inset: Float) = home(w, h, false, inset).let { gamesGridColumns(gamesGridUnits(it, GridArt.LANDSCAPE).cols, GridArt.LANDSCAPE) }
-        assertEquals(listOf(2, 2, 3), listOf(cols(640f, 436f, 38f), cols(844f, 346f, 38f), cols(1316f, 779f, 38f)))   // Nova, a phone, a tablet
-        for ((w, h) in listOf(640f to 436f, 844f to 346f, 1316f to 779f)) {
+        assertEquals(listOf(2, 3, 3), listOf(cols(640f, 436f, 38f), cols(844f, 346f, 38f), cols(1316f, 779f, 38f)))   // Nova, a phone, a tablet
+        for ((w, h) in listOf(640f to 436f, 1316f to 779f)) {
             val u = home(w, h, false, 38f)
             assertEquals(u, gamesGridUnits(u, GridArt.LANDSCAPE))   // as before
         }
+    }
+
+    // Where Home's width is not whole landscape tiles (a landscape phone's 10 units), the next whole number of smaller
+    // tiles fills it: the last tile ends at the grid's edge, the gap and the shape kept.
+    @Test fun aLandscapeRowFillsTheWidth() {
+        val u = homeUnits(HomeFrame(844f, 346f, false, insetStart = 38f, insetEnd = 38f))
+        assertEquals(2, gamesGridColumns(u.cols, GridArt.LANDSCAPE))   // what Home's units would give, a blank edge
+        val g = gamesGridUnits(u, GridArt.LANDSCAPE)
+        val across = gamesGridColumns(g.cols, GridArt.LANDSCAPE)
+        assertEquals(3, across)
+        val tileW = g.span(gamesGridTileUnits(GridArt.LANDSCAPE))
+        val last = gamesGridCell(across - 1, g.cols, GridArt.LANDSCAPE)
+        assertEquals(u.x(u.cols - 1) + u.unit, g.x(last.col) + tileW, 0.01f)   // ends at the grid's edge
+        assertEquals(2 * g.span(2) + g.gap, tileW, 0.01f)
+        assertEquals(g.x(4) - g.x(0) - tileW, g.gap, 0.01f)
+        assertEquals(u.gap, g.gap)
+        assertEquals(0, gamesGridCell(across, g.cols, GridArt.LANDSCAPE).col)   // the next game starts the next row
+        assertEquals(1, gamesGridCell(across, g.cols, GridArt.LANDSCAPE).row)
+        assertEquals(u, gamesGridUnits(u, GridArt.SQUARE))
     }
 }
