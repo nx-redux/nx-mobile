@@ -23,8 +23,8 @@ is Mario Kart - Super Circuit.
 
 ## Game list, Carousel, Square art (`game-list-carousel-square.webp`)
 
-The same layouts as Portrait art with square cards. On nx_333 the square cover is capped at half the body's width, so it
-is shorter than the band and centred in it; the gaps stay even (about 18 dp over and under it).
+The same layouts as Portrait art with square cards. On nx_333 the square cover is drawn at 0.92 of its room (about
+196 dp), centred in the band with even gaps over and under it (about 26 dp), the caption and side cards following it.
 
 ## Game list, Carousel, Landscape art (`game-list-carousel-landscape.webp`)
 
