@@ -1481,7 +1481,7 @@ class AppState(
     private fun keptSearch(prev: Screen, menu: Screen): Screen {
         if (prev is Screen.Games && prev.isTab && prev.layoutMenu != null && menu is Screen.Games && menu.isTab) {
             // On a choice the dropdown still lists ([applyDualMenu] closes it when the choices change, so this only guards).
-            return menu.copy(layoutMenu = prev.layoutMenu.coerceIn(0, GameListLayouts.choices(prev.layoutStep, _dualMenu.value).lastIndex), layoutStep = prev.layoutStep)
+            return menu.copy(layoutMenu = prev.layoutMenu.coerceIn(0, GameListLayouts.choices(prev.layoutStep, _dualMenu.value).lastIndex), layoutStep = prev.layoutStep, layoutOrientation = prev.layoutOrientation)
         }
         if (prev is Screen.Systems && prev.layoutMenu != null && menu is Screen.Systems && prev.category == menu.category) {
             val choices = prev.category?.let(MenuTabLayouts::choices).orEmpty()
@@ -3037,7 +3037,7 @@ class AppState(
             LayoutMenuStep.ORIENTATION -> s.copy(layoutStep = LayoutMenuStep.STYLE, layoutMenu = GameListLayouts.styleIndex(MenuStyle.CAROUSEL))
             LayoutMenuStep.ART ->
                 if (dual) s.copy(layoutStep = LayoutMenuStep.STYLE, layoutMenu = GameListLayouts.styleIndex(MenuStyle.CAROUSEL))
-                else s.copy(layoutStep = LayoutMenuStep.ORIENTATION, layoutMenu = layoutOrientationPick)
+                else s.copy(layoutStep = LayoutMenuStep.ORIENTATION, layoutMenu = s.layoutOrientation)
         }
     }
 
@@ -3052,9 +3052,6 @@ class AppState(
             else -> Unit
         }
     }
-
-    /** The orientation the game list's dropdown picked, kept until the art type step applies it. */
-    private var layoutOrientationPick: Int = 0
 
     /**
      * A pick in the game list's dropdown: a style applies at once, except Carousel, which goes on to its orientation (its
@@ -3077,12 +3074,11 @@ class AppState(
             }
             LayoutMenuStep.ORIENTATION -> {
                 if (index !in GameListLayouts.orientations(dual).indices) return
-                layoutOrientationPick = index
-                _screen.value = s.copy(layoutStep = LayoutMenuStep.ART, layoutMenu = GameListLayouts.artIndex(settings.carouselArt))
+                _screen.value = s.copy(layoutStep = LayoutMenuStep.ART, layoutOrientation = index, layoutMenu = GameListLayouts.artIndex(settings.carouselArt))
             }
             LayoutMenuStep.ART -> {
                 val art = GameListLayouts.arts.getOrNull(index) ?: return
-                val orientation = if (dual) null else GameListLayouts.orientations(false).getOrNull(layoutOrientationPick)
+                val orientation = if (dual) null else GameListLayouts.orientations(false).getOrNull(s.layoutOrientation)
                 applyGameListLayout(MenuStyle.CAROUSEL, orientation, art)
             }
         }
@@ -3156,7 +3152,7 @@ class AppState(
                 // A background refresh (a browsing art fetch landing) must not close what the user has open: actions
                 // that change the list close their menu before refreshing, so whatever is still open here stays.
                 _screen.value = Screen.Games(
-                    freshSource(s.source), entries, menu = keptMenu(s.menu, entries), search = s.search, layoutMenu = s.layoutMenu, layoutStep = s.layoutStep,
+                    freshSource(s.source), entries, menu = keptMenu(s.menu, entries), search = s.search, layoutMenu = s.layoutMenu, layoutStep = s.layoutStep, layoutOrientation = s.layoutOrientation,
                 )
                 _selection.value = ListSelection(index, entries.size).clampedTo(entries.size)
                 refreshResume()
@@ -3875,7 +3871,7 @@ class AppState(
      * Switcher read this.
      */
     val artLayout: StateFlow<ArtLayout> = _artLayout.asStateFlow()
-    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.carouselArt.boxPrefer, s.gameListArt, s.carouselArt, s.gameListBackdrop) }
+    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop) }
     /** [artLayout] follows the settings (after Settings' rows and its reset). */
     private fun syncArtLayout() { _artLayout.value = artLayoutNow() }
     /** The art panel; null while closed (always, without a controller). */

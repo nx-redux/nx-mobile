@@ -624,7 +624,7 @@ internal class SettingsRows(
     private fun layoutGameListRows(): List<SettingsRow> {
         val s = deps.settings
         val (list, orientation) = host.gameListLayout()
-        val carousel = list == MenuStyle.CAROUSEL || list == MenuStyle.BACKDROP
+        val carousel = MenuStyles.isCarousel(list)
         return listOfNotNull(
             SettingsRow(SettingsKind.LIST_ART, "List art", s.gameListArt.label).takeIf { list == MenuStyle.LIST },
             // A game list's Layout icon (hidden: Layouts only), and its Details panel's icon and X hint (hidden: X and the game's menu).

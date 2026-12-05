@@ -14,6 +14,9 @@ object MenuStyles {
     fun drawnGameListStyle(style: MenuStyle, art: CarouselArt): MenuStyle =
         if (style == MenuStyle.CAROUSEL && !art.card) MenuStyle.BACKDROP else style
 
+    /** Whether a drawn game list style is the Carousel, cards or cut-outs. */
+    fun isCarousel(drawn: MenuStyle): Boolean = drawn == MenuStyle.CAROUSEL || drawn == MenuStyle.BACKDROP
+
     // Layouts' defaults, NX Redux's (menustyle_model.h, config.h CFG_DEFAULT_MENUSTYLE*): a fresh install's, and what
     // Reset to defaults puts back. Every orientation is Horizontal, the vertical alignment [VerticalListAlignment.DEFAULT].
     val DEFAULT_GAME_LIST_STYLE = MenuStyle.CAROUSEL

@@ -3,6 +3,7 @@ package com.nxredux.mobile.settings
 import com.nxredux.mobile.settings.GameListCarouselMigration.Result
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class GameListCarouselMigrationTest {
     @Test fun stored_backdrop_becomes_carousel_with_backdrop_and_its_art() {
@@ -27,9 +28,19 @@ class GameListCarouselMigrationTest {
         assertEquals(MenuStyle.GRID, MenuStyles.drawnGameListStyle(MenuStyle.GRID, CarouselArt.BOX3D))
     }
 
-    @Test fun box_prefer_is_the_cut_out_kind_else_3d() {
-        assertEquals(BackdropArt.WHEEL, CarouselArt.WHEEL.boxPrefer); assertEquals(BackdropArt.BOX3D, CarouselArt.MIX.boxPrefer)
-        assertEquals(BackdropArt.BOX3D, CarouselArt.SQUARE.boxPrefer)
+    @Test fun box_kind_is_the_cut_out_kind_and_none_for_a_card() {
+        assertEquals(BackdropArt.WHEEL, CarouselArt.WHEEL.boxKind); assertEquals(BackdropArt.BOX3D, CarouselArt.MIX.boxKind)
+        assertEquals(BackdropArt.BOX2D, CarouselArt.BOX2D.boxKind)
+        assertNull(CarouselArt.SQUARE.boxKind)
+    }
+
+    // A migrated Carousel player keeps the box they chose for the panel header and the Game Switcher while Art type is Square.
+    @Test fun the_box_kind_is_arts_cut_out_else_the_kept_backdrop_art() {
+        val s = FakeAppSettings().apply { backdropArt = BackdropArt.BOX2D }
+        s.carouselArt = CarouselArt.SQUARE; assertEquals(BackdropArt.BOX2D, s.boxKind)
+        s.carouselArt = CarouselArt.PORTRAIT; assertEquals(BackdropArt.BOX2D, s.boxKind)
+        s.carouselArt = CarouselArt.WHEEL; assertEquals(BackdropArt.WHEEL, s.boxKind)
+        s.carouselArt = CarouselArt.MIX; assertEquals(BackdropArt.BOX3D, s.boxKind)
     }
 
     @Test fun art_labels_and_stored_names() {

@@ -15460,6 +15460,14 @@ class AppStateTest {
         assertEquals(BackdropArt.BOX3D, state.artLayout.value.backdrop)
     }
 
+    @Test fun the_art_layout_box_kind_keeps_a_card_art_players_stored_box() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { carouselArt = CarouselArt.SQUARE; backdropArt = BackdropArt.BOX2D }
+        val state = searchState(settings)
+        assertEquals(BackdropArt.BOX2D, state.artLayout.value.backdrop)
+        val wheel = searchState(MemorySettings(ContentRef("Home")).apply { carouselArt = CarouselArt.WHEEL; backdropArt = BackdropArt.BOX2D })
+        assertEquals(BackdropArt.WHEEL, wheel.artLayout.value.backdrop)   // a cut-out Art type wins
+    }
+
     private fun layoutsLabels(state: AppState, section: SettingsSection = SettingsSection.LAYOUT_GAME_LISTS) = state.openLayoutsPage(section).map { it.label to it.secondary }
 
     @Test fun layouts_game_lists_carousel_has_orientation_art_type_and_backdrop_rows() = runTest {

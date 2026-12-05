@@ -48,6 +48,7 @@ open class FakeAppSettings(
     override var gameListArt = GameListArt.DEFAULT
     override var carouselArt = CarouselArt.DEFAULT
     override var gameListBackdrop = true
+    override var backdropArt = BackdropArt.DEFAULT
     override var menuPageTitle = MenuStyles.DEFAULT_PAGE_TITLE
     override var menuButtonHints = MenuStyles.DEFAULT_BUTTON_HINTS
     override var menuExtraInfo = MenuStyles.DEFAULT_EXTRA_INFO

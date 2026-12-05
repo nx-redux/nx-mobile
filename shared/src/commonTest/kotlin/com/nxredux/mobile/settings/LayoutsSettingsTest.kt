@@ -19,7 +19,6 @@ class LayoutsSettingsTest {
         assertEquals(listOf("3D box art", "2D box art", "Wheel"), BackdropArt.entries.map { it.label })
         assertEquals(ConsoleArt.NONE, ConsoleArt.CONTROLLER.step(-1))
         assertEquals(GameListArt.SCREENSHOT, GameListArt.NONE.step(1))
-        assertEquals(BackdropArt.BOX3D, BackdropArt.WHEEL.step(1))
     }
 
     @Test fun defaults_and_stored_names() {

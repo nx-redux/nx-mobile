@@ -110,6 +110,13 @@ class GameListLayoutsTest {
         assertEquals(5, layoutMenuColumns(5))
     }
 
+    @Test fun the_art_rows_scroll_the_least_to_show_the_highlighted_one() {
+        assertEquals(0, scrollToShow(scroll = 0, viewport = 100, top = 40, bottom = 80))   // in view: untouched
+        assertEquals(60, scrollToShow(scroll = 0, viewport = 100, top = 120, bottom = 160))   // below: its bottom at the window's
+        assertEquals(30, scrollToShow(scroll = 90, viewport = 100, top = 30, bottom = 70))   // above: its top at the window's
+        assertEquals(0, scrollToShow(scroll = 0, viewport = 200, top = 0, bottom = 200))   // exactly fitting
+    }
+
     @Test fun the_pad_moves_in_the_grid_and_stops_at_its_edges() {
         fun move(at: Int, b: NxButton, count: Int = 9) = layoutMenuMove(at, count, layoutMenuColumns(count), b)
         assertEquals(5, move(4, NxButton.RIGHT))

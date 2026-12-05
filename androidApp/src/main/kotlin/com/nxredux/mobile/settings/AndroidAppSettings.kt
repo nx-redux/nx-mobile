@@ -1,5 +1,6 @@
 package com.nxredux.mobile.settings
 
+import com.nxredux.mobile.AppProcess
 import com.nxredux.mobile.netplay.NetplayCores
 import com.nxredux.mobile.kids.KidsPin
 import android.content.Context
@@ -24,7 +25,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     init {
         prefs.edit { remove("tgdb_api_key") }   // the TheGamesDB key of an earlier version, no longer used
-        moveGameListStyleToCarouselArt(prefs)
+        if (!AppProcess.isGame()) moveGameListStyleToCarouselArt(prefs)   // the game process only reads: its cached copy may lag and re-run the move over newer picks
     }
 
     private fun bool(key: String, default: Boolean): ReadWriteProperty<Any?, Boolean> = object : ReadWriteProperty<Any?, Boolean> {
@@ -191,6 +192,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         set(value) = prefs.edit { putString(KEY_CAROUSEL_ART, value.name) }
 
     override var gameListBackdrop: Boolean by bool(KEY_GAME_LIST_BACKDROP, true)
+    override val backdropArt: BackdropArt get() = BackdropArt.fromStored(prefs.getString(KEY_BACKDROP_ART, null))
     override var switcherLayout: SwitcherLayout
         get() = SwitcherLayout.fromStored(prefs.getString(KEY_SWITCHER_LAYOUT, null))
         set(value) = prefs.edit { putString(KEY_SWITCHER_LAYOUT, value.name) }
@@ -435,7 +437,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_UNSELECTED_ART = "unselected_art"
         private const val KEY_APP_ICON_STYLE = "app_icon_style"
         private const val KEY_GAME_LIST_ART = "game_list_art"
-        private const val KEY_BACKDROP_ART = "backdrop_art"   // read once by the move to Art type
+        private const val KEY_BACKDROP_ART = "backdrop_art"   // the box kind kept from the old Backdrop art row, read by the move to Art type and as the card types' box kind
         private const val KEY_CAROUSEL_ART = "carousel_art"
         private const val KEY_GAME_LIST_BACKDROP = "game_list_backdrop"
         private const val KEY_SWITCHER_LAYOUT = "switcher_layout"

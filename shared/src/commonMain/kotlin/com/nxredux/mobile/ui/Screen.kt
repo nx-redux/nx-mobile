@@ -128,10 +128,10 @@ sealed interface Screen {
     /**
      * A game list from [source]; each entry carries its system. [menu]: the context menu is open over the list.
      * [search]: the list's own search prompt is up (its draft); [layoutMenu]: the Layout dropdown is open, on that
-     * choice of [GameListLayouts.choices] for its [layoutStep]. [tabBar]: this list is a main menu tab (the Games tab, [isTab]), drawn under
+     * choice of [GameListLayouts.choices] for its [layoutStep]; [layoutOrientation]: the orientation choice picked on the way to the art type step. [tabBar]: this list is a main menu tab (the Games tab, [isTab]), drawn under
      * the tab row; null for every other list.
      */
-    data class Games(val source: ListSource, val entries: List<Listed>, val menu: ContextMenu? = null, val search: String? = null, val layoutMenu: Int? = null, val layoutStep: LayoutMenuStep = LayoutMenuStep.STYLE, val tabBar: TabBar? = null) : Screen
+    data class Games(val source: ListSource, val entries: List<Listed>, val menu: ContextMenu? = null, val search: String? = null, val layoutMenu: Int? = null, val layoutStep: LayoutMenuStep = LayoutMenuStep.STYLE, val tabBar: TabBar? = null, val layoutOrientation: Int = 0) : Screen
     /**
      * [confirmRemove]: the "remove from recents?" dialog is open over the entry at [index]. [list]: Layouts → Game
      * Switcher layout is List (read on opening): a game list's List, UP/DOWN in place of LEFT/RIGHT.

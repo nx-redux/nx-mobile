@@ -190,7 +190,8 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     )
     SettingsKind.CAROUSEL_ART -> quiet(
         "What each game shows in a Carousel",
-        "What each game shows in a Carousel. A game without it shows art of the same shape.",
+        "What each game shows in a Carousel. A game without it shows art of the same shape. When it is a box kind " +
+            "(3D box art, 2D box art, Wheel or Mix), it also chooses the box in the game panel and the Game Switcher.",
     )
     SettingsKind.GAME_LIST_BACKDROP -> quiet("The selected game's picture behind the Carousel.")
     SettingsKind.LAYOUT_OPTIONS -> SettingText(

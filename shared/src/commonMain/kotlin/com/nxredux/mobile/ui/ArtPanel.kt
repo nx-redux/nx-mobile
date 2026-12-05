@@ -114,11 +114,11 @@ data class GamePick(
 
 /**
  * Layouts' art settings together, as the screens draw them ([AppState.artLayout]): the box kind the panel header, the
- * Game Switcher and the top screen show ([backdrop], [CarouselArt.boxPrefer]), List art, the game lists' Art type
+ * Game Switcher and the top screen show ([backdrop], [AppSettings.boxKind]), List art, the game lists' Art type
  * ([carousel]) and their Backdrop switch ([picture]).
  */
 data class ArtLayout(
-    val backdrop: BackdropArt, val list: GameListArt, val carousel: CarouselArt = CarouselArt.DEFAULT, val picture: Boolean = true,
+    val backdrop: BackdropArt, val list: GameListArt, val carousel: CarouselArt, val picture: Boolean,
 )
 
 /**

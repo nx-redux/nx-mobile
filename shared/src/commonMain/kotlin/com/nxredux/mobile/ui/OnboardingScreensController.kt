@@ -530,7 +530,7 @@ internal class OnboardingScreensController(
     }
 
     /** Whether the game lists draw a Carousel, cards or cut-outs (the cut-outs' own style is Backdrop). */
-    private fun gameListCarousel(): Boolean = host.gameListLayout().first.let { it == MenuStyle.CAROUSEL || it == MenuStyle.BACKDROP }
+    private fun gameListCarousel(): Boolean = MenuStyles.isCarousel(host.gameListLayout().first)
 
     /** A layout page's rows: its value rows ([onboardingLayoutKinds]), named without the tab (the page's title says it), then Continue. */
     private fun onboardingLayoutRows(step: OnboardingStep): List<NxRow> {

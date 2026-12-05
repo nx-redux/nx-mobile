@@ -9,18 +9,28 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,6 +51,7 @@ import com.nxredux.mobile.ui.nx.NxColors
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.nxModalButton
 import com.nxredux.mobile.ui.nx.nxPageInset
+import com.nxredux.mobile.ui.nx.nxScrollFade
 
 /** A glyph cell's side: a finger's target. */
 private val CELL = 44.dp
@@ -60,6 +71,13 @@ private val MENU_SIDE_MARGIN = 16.dp
 
 /** The dropdown's columns for [count] choices: one row up to five, past that three wide (the game lists' nine as 3 × 3). */
 internal fun layoutMenuColumns(count: Int): Int = if (count > 5) 3 else count
+
+/** The scroll offset that shows the row spanning [top] to [bottom] in a [viewport]-tall window now at [scroll]: unchanged when it is in view, else the least move. */
+internal fun scrollToShow(scroll: Int, viewport: Int, top: Int, bottom: Int): Int = when {
+    top < scroll -> top
+    bottom > scroll + viewport -> (bottom - viewport).coerceAtLeast(0)
+    else -> scroll
+}
 
 /**
  * The cell the d-pad's [button] moves to from [index] in a grid of [count] choices, [columns] wide: one step in its
@@ -94,6 +112,16 @@ fun GameListLayoutMenu(
     val font = LocalNxFont.current
     val columns = if (rows) 1 else layoutMenuColumns(choices.size)
     val named = highlighted.coerceIn(choices.indices)
+    val scroll = rememberScrollState()
+    val rowSpans = remember(choices.size) { IntArray(choices.size * 2) }   // each row's top and bottom in the scrolled column
+    val viewport = remember { intArrayOf(0) }
+    var measured by remember { mutableIntStateOf(0) }   // bumps when a row or the window measures differently, so the scroll follows the first layout too
+    // The pad's row stays in view as it moves (the art types' seven rows outgrow a short or large-text screen).
+    LaunchedEffect(highlighted, rows, measured) {
+        if (rows && named * 2 + 1 < rowSpans.size && rowSpans[named * 2 + 1] > 0) {
+            scroll.scrollTo(scrollToShow(scroll.value, viewport[0], rowSpans[named * 2], rowSpans[named * 2 + 1]))
+        }
+    }
     // A tap gesture, not clickable: no full-screen ripple. Taps inside the panel stay there.
     BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
         Column(
@@ -101,23 +129,33 @@ fun GameListLayoutMenu(
                 .padding(top = top, end = nxPageInset().end - TOP_ICON_INSET)
                 // as wide as the grid or the longest caption, never past the screen less a margin each side
                 .widthIn(max = (maxWidth - MENU_SIDE_MARGIN * 2).coerceAtLeast(CELL)).width(IntrinsicSize.Max)
+                .heightIn(max = (maxHeight - top - MENU_SIDE_MARGIN).coerceAtLeast(CELL))
                 .background(colors.modalPanel, RoundedCornerShape(16.dp))
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (rows) choices.indices.forEach { i ->
+            if (rows) Column(
+                Modifier.onGloballyPositioned { if (viewport[0] != it.size.height) { viewport[0] = it.size.height; measured++ } }.nxScrollFade(scroll).verticalScroll(scroll),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) { choices.indices.forEach { i ->
                 val lit = i == highlighted
                 Text(
                     choices[i].label, color = layoutGlyphInk(colors, lit, inUse = i == current), fontFamily = font, fontSize = nxModalButton(),
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth()
+                        .onGloballyPositioned {
+                            val top = it.positionInParent().y.toInt()
+                            if (rowSpans[i * 2] != top || rowSpans[i * 2 + 1] != top + it.size.height) {
+                                rowSpans[i * 2] = top; rowSpans[i * 2 + 1] = top + it.size.height; measured++
+                            }
+                        }
                         .semantics { role = Role.Button; selected = i == current }
                         .pointerInput(i) { detectTapGestures { onPick(i) } }
                         .background(if (lit) colors.accent else Color.Transparent, RoundedCornerShape(50))
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 )
-            } else choices.indices.chunked(columns).forEach { row ->
+            } } else choices.indices.chunked(columns).forEach { row ->
                 Row {
                     row.forEach { i ->
                         val lit = i == highlighted
