@@ -163,6 +163,21 @@ internal const val LEFT_CAPTION_DROP = 6f
  * sit as far above the side cards as the title's words above the selected card.
  */
 internal const val LEFT_CAPTION_ROW_GAP = 13.5f
+/**
+ * Under the row ([LeftCarouselPlace.under]), dp from the selected card's bottom to the name's line box: with the room
+ * over the name's letters, the card-to-name gap the eye sees matches the title-to-card one.
+ */
+internal const val LEFT_UNDER_NAME_GAP = 10.5f
+/**
+ * Under the row, dp from the info row's line box to the box's bottom: with the room under its words and over the tab
+ * words, the gap the eye sees matches the title-to-card one.
+ */
+internal const val LEFT_UNDER_BOTTOM = 3f
+/**
+ * Under the row, the selected card's share of the height that would fill the box with the three gaps at the page's
+ * rhythm: a little smaller, so the block breathes, the room it frees spread over the three gaps alike.
+ */
+internal const val LEFT_WIDE_CARD_SHARE = 0.85f
 /** The selected card is at most this share of the body's width, so a Landscape card leaves its caption room. */
 internal const val LEFT_CARD_MAX_SHARE = 0.5f
 /**
@@ -178,13 +193,15 @@ internal fun carouselLeftAnchored(areaDp: Float): Boolean = areaDp < CAROUSEL_LE
  * A left-anchored game list Carousel's places, dp in its box: the selected card [selW] × [selH] at ([left], [selTop]),
  * the side cards [side] of its size running to the right with their bottoms on its bottom, the caption from
  * ([captionLeft], [captionTop]) above them with up to [nameLines] name lines and [captionRows] info rows (0 or 1), the body
- * [bodyW] wide. The previous game sits as a side card [LEFT_SIDE_GAP] left of the selected card, in the page inset and
- * cut by the body's left edge, so the row reads as balanced with the cut card on the right.
+ * [bodyW] wide; [under], a wide card's: the caption from [captionTop] down, under the row at its left. The previous game
+ * sits as a side card [LEFT_SIDE_GAP] left of the selected card, in the page inset and cut by the body's left edge, so
+ * the row reads as balanced with the cut card on the right.
  * An item [d] steps from the selection (index − position, any sign) moves linearly between the places, so a slide glides.
  */
 internal data class LeftCarouselPlace(
     val left: Float, val selTop: Float, val selW: Float, val selH: Float, val side: Float,
     val captionLeft: Float, val captionTop: Float, val captionRows: Int, val bodyW: Float, val nameLines: Int = 1,
+    val under: Boolean = false,   // the caption under the row, from [captionTop] down, instead of beside the card
 ) {
     val selBottom: Float get() = selTop + selH
     /** The side cards' top. */
@@ -237,25 +254,49 @@ internal data class LeftCarouselPlace(
  * A left-anchored game list Carousel ([carouselLeftAnchored]) in a box [areaDp] tall and [bodyW] wide, its cards
  * [cardAspect] (null: the wide card), the page insets [insetStart] and [insetEnd], the caption's name line [nameH] and
  * info row [rowH]. The selected card is as tall as the box less [LEFT_CARD_MARGIN] over and under it, never wider than
- * [LEFT_CARD_MAX_SHARE] of the body, centred in the box. The caption needs its room above the side cards: where the
- * name and the info row don't fit there, the info row goes; where the name alone doesn't, the side cards shrink. The
+ * [LEFT_CARD_MAX_SHARE] of the body, centred in the box. The caption needs its room above the side cards, the name and
+ * the info row; where the info row doesn't fit there, the caption goes under the row instead ([leftUnderPlace]). The
  * side cards shrink too so the right edge cuts one ([leftSidePeekScale]), the next game showing under the edge's fade.
  */
 internal fun leftCarouselPlace(
-    areaDp: Float, bodyW: Float, cardAspect: Float?, insetStart: Float, nameH: Float, rowH: Float,
+    areaDp: Float, bodyW: Float, cardAspect: Float?, insetStart: Float, nameH: Float, rowH: Float, insetEnd: Float = insetStart,
 ): LeftCarouselPlace {
-    val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * bodyW, (areaDp - 2 * LEFT_CARD_MARGIN).coerceAtLeast(0f), cardAspect ?: (340f / 240f))
+    val aspect = cardAspect ?: (340f / 240f)
+    val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * bodyW, (areaDp - 2 * LEFT_CARD_MARGIN).coerceAtLeast(0f), aspect)
     val top = (areaDp - h) / 2 + LEFT_CARD_DROP
     // The caption's room above the side cards, most wanted first: two name lines and the info row, two name lines, one
     // name line and the info row, one name line; the first whose side cards stay at least [LEFT_SIDE_MIN] of the
-    // selected card wins, else one name line with the side cards shrunk to fit it.
+    // selected card wins.
     fun need(lines: Int, info: Int) = LEFT_CAPTION_DROP + lines * nameH + LEFT_CAPTION_ROW_GAP + info * (STACK_CAPTION_GAP.value + rowH)
     fun sideFor(n: Float) = if (h <= 0f) LEFT_SIDE_SCALE else minOf(LEFT_SIDE_SCALE, 1f - n / h)
     val choice = listOf(LEFT_NAME_LINES to 1, LEFT_NAME_LINES to 0, 1 to 1, 1 to 0).firstOrNull { (l, i) -> sideFor(need(l, i)) >= LEFT_SIDE_MIN }
-    val (lines, rows) = choice ?: (1 to 0)
+    // No room beside the card for the info row: the card is too wide for a caption there, so it goes under the row.
+    if (choice == null || choice.second == 0) return leftUnderPlace(areaDp, bodyW, aspect, insetStart, insetEnd, nameH, rowH)
+    val (lines, rows) = choice
     val captionLeft = insetStart + w + LEFT_FIRST_GAP
     val side = leftSidePeekScale(sideFor(need(lines, rows)).coerceAtLeast(0f), w, bodyW - captionLeft)
     return LeftCarouselPlace(insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, rows, bodyW, lines)
+}
+
+/**
+ * [leftCarouselPlace] for a wide card: the selected card at the page inset, under it the caption (one name line and a
+ * kept info row, so the card never moves from game to game). The card fills the box with title-to-card, card-to-name
+ * and info-to-tabs at the page's rhythm, then shrinks to [LEFT_WIDE_CARD_SHARE] of that (never wider than the body
+ * less both insets), the freed room shared by the three gaps alike.
+ */
+private fun leftUnderPlace(
+    areaDp: Float, bodyW: Float, aspect: Float, insetStart: Float, insetEnd: Float, nameH: Float, rowH: Float,
+): LeftCarouselPlace {
+    val top = LEFT_CARD_MARGIN + LEFT_CARD_DROP
+    val caption = LEFT_UNDER_NAME_GAP + nameH + STACK_CAPTION_GAP.value + rowH
+    val fit = (areaDp - top - caption - LEFT_UNDER_BOTTOM).coerceAtLeast(0f)
+    val (w, h) = cardInRoom((bodyW - insetStart - insetEnd).coerceAtLeast(0f), fit * LEFT_WIDE_CARD_SHARE, aspect)
+    val spare = (fit - h) / 3
+    val selTop = top + spare
+    val side = leftSidePeekScale(LEFT_SIDE_SCALE, w, bodyW - (insetStart + w + LEFT_FIRST_GAP))
+    return LeftCarouselPlace(
+        insetStart, selTop, w, h, side, insetStart, selTop + h + spare + LEFT_UNDER_NAME_GAP, 1, bodyW, 1, under = true,
+    )
 }
 
 /**

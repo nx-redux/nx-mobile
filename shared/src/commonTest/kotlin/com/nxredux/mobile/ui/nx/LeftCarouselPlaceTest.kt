@@ -19,6 +19,8 @@ class LeftCarouselPlaceTest {
     private val smallW = 427f
     private val smallBox = box(320f)
     private val arts = CarouselArt.entries.filter { it == CarouselArt.PORTRAIT || it == CarouselArt.SQUARE || it == CarouselArt.LANDSCAPE }
+    // The cards whose caption sits beside them on the small screen.
+    private val besideArts = arts - CarouselArt.LANDSCAPE
 
     private fun place(art: CarouselArt, box: Float = smallBox, w: Float = smallW) =
         leftCarouselPlace(box, w, carouselCardAspect(art), inset, nameH, rowH)
@@ -33,7 +35,7 @@ class LeftCarouselPlaceTest {
     // The selected card fills the box less its margins (held to half the width, then centred), at the
     // page inset; the caption starts beside it, under its top; the side cards all one size, their bottoms on its bottom.
     @Test fun the_small_screens_places() {
-        for (art in arts) {
+        for (art in besideArts) {
             val p = place(art)
             val label = "$art"
             assertEquals(inset, p.left, 1e-3f, label)
@@ -60,19 +62,62 @@ class LeftCarouselPlaceTest {
         assertEquals(1, place(CarouselArt.SQUARE).captionRows)
     }
 
-    // The caption (the name, the info row where it fits) ends above the side cards, on every art and box; short of
-    // room the info row goes first, then the side cards shrink.
+    // A caption beside the card (the name and the info row) ends above the side cards, on every art and box; the side
+    // cards shrink for it.
     @Test fun the_caption_never_overlaps_the_row() {
         for (art in arts) for (box in listOf(smallBox, 200f, 150f, 100f, 70f)) {
             val p = place(art, box)
+            if (p.under) continue
             val captionBottom = p.captionTop + p.nameLines * nameH + p.captionRows * (STACK_CAPTION_GAP.value + rowH)
             assertTrue(captionBottom + LEFT_CAPTION_ROW_GAP <= p.rowTop + 1e-3f, "$art $box: $captionBottom over ${p.rowTop}")
         }
-        val landscape = place(CarouselArt.LANDSCAPE)
-        assertEquals(1, landscape.nameLines)   // a short wide card: one name line, so the side cards stay large enough
-        assertTrue(landscape.side >= LEFT_SIDE_MIN - 1e-3f, "side ${landscape.side}")
-        val tight = place(CarouselArt.LANDSCAPE, w = 300f)
+        val tight = place(CarouselArt.PORTRAIT)   // two name lines and the info row: the side cards shrink for them
+        assertEquals(1, tight.captionRows)
         assertTrue(tight.side < LEFT_SIDE_SCALE, "side ${tight.side}")
+    }
+
+    // A card too wide to leave the info row room beside it takes the caption under the row; Portrait and Square stay
+    // beside on the small screen.
+    @Test fun a_wide_card_takes_the_caption_under_the_row() {
+        assertTrue(place(CarouselArt.LANDSCAPE).under)
+        assertFalse(place(CarouselArt.PORTRAIT).under)
+        assertFalse(place(CarouselArt.SQUARE).under)
+        // The place a beside caption would have had: one name line and no info row.
+        val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * smallW, smallBox - 2 * LEFT_CARD_MARGIN, carouselCardAspect(CarouselArt.LANDSCAPE))
+        assertTrue(w / h > 1f)
+    }
+
+    // Under the row: the card at the inset, a share of the height that fills the box, the caption at its left under it
+    // with one name line and the info row kept, the three gaps (title to card, card to name, info to tabs) alike, the
+    // side cards' bottoms on the card's.
+    @Test fun the_wide_cards_places() {
+        for (box in listOf(smallBox, 220f, 200f)) {
+            val p = place(CarouselArt.LANDSCAPE, box)
+            val label = "box $box"
+            assertTrue(p.under, label)
+            assertEquals(inset, p.left, 1e-3f, label)
+            assertEquals(inset, p.captionLeft, 1e-3f, label)
+            assertEquals(1, p.nameLines, label)
+            assertEquals(1, p.captionRows, label)
+            assertEquals(carouselCardAspect(CarouselArt.LANDSCAPE), p.selW / p.selH, 1e-3f, label)
+            val top = LEFT_CARD_MARGIN + LEFT_CARD_DROP
+            val caption = LEFT_UNDER_NAME_GAP + nameH + STACK_CAPTION_GAP.value + rowH
+            val fit = box - top - caption - LEFT_UNDER_BOTTOM
+            assertEquals(fit * LEFT_WIDE_CARD_SHARE, p.selH, 1e-3f, label)
+            val spare = p.selTop - top
+            assertTrue(spare > 0f, label)
+            assertEquals(spare, p.captionTop - LEFT_UNDER_NAME_GAP - p.selBottom, 1e-3f, label)
+            val captionBottom = p.captionTop + nameH + STACK_CAPTION_GAP.value + rowH
+            assertEquals(spare, box - LEFT_UNDER_BOTTOM - captionBottom, 1e-3f, label)
+            for (d in listOf(-1f, 1f, 2f, 3f)) assertEquals(p.selBottom, p.itemTop(d) + p.selH * p.scale(d), 1e-3f, "$label at $d")
+            assertTrue(p.side >= LEFT_SIDE_MIN - 1e-3f && p.side <= LEFT_SIDE_SCALE + 1e-3f, label)
+        }
+        // The 427 x 320 dp screen's card: about 140 dp tall, the gaps about 8 dp over the page's rhythm each.
+        val p = place(CarouselArt.LANDSCAPE)
+        assertTrue(p.selH in 136f..146f, "card ${p.selH}")
+        // On a narrow body the card is held to the body less both insets.
+        val narrow = place(CarouselArt.LANDSCAPE, w = 300f)
+        assertEquals(300f - 2 * inset, narrow.selW, 1e-3f)
     }
 
     // The selection is drawn at the left anchor; one step moves an item smoothly between the anchor and the side places

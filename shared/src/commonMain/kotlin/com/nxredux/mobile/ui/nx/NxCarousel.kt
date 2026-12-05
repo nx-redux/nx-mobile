@@ -227,7 +227,8 @@ private fun GameListCarousel(
  * the page's left inset, the games after it in a row of one size to its right, their bottoms on its bottom, faded at
  * the right edge while more follow, and the previous game at that size in the inset, cut and faded by the left edge; the
  * caption (the name on one line, the page title's line under it where it fits)
- * left-aligned above that row. The row slides so the selection is always the card at the left.
+ * left-aligned above that row, or under the row for a card too wide to leave it room ([LeftCarouselPlace.under]). The
+ * row slides so the selection is always the card at the left.
  */
 @Composable
 private fun BoxScope.LeftGameListCarousel(
@@ -243,8 +244,8 @@ private fun BoxScope.LeftGameListCarousel(
     val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Start)
     val infoStyle = TextStyle(fontFamily = font, fontSize = infoSize, textAlign = TextAlign.Start)
     val inset = nxPageInset()
-    val place = remember(area, bodyW, cardAspect, inset.start, nameH, rowH) {
-        leftCarouselPlace(area, bodyW, cardAspect, inset.start.value, nameH, rowH)
+    val place = remember(area, bodyW, cardAspect, inset.start, inset.end, nameH, rowH) {
+        leftCarouselPlace(area, bodyW, cardAspect, inset.start.value, nameH, rowH, inset.end.value)
     }
     val g = remember(place) { place.swipeGeometry() }
     if (g.itemW <= 1f || g.itemH <= 1f || tiles.isEmpty()) return
@@ -267,12 +268,13 @@ private fun BoxScope.LeftGameListCarousel(
         }
     }
 
-    val captionBottom = remember(place) { { place.captionBottom } }
+    // Beside the card the caption sits on the side cards, so it ends at its place; under the row it starts at its place.
+    val captionAt = remember(place) { { if (place.under) place.captionTop else place.captionBottom } }
     RowCaption(
         captionTitle, captionInfo, glide, nameStyle, place.nameLines, infoStyle, captionInset, avail, availPx, 0f,
-        captionBottom, 0f, colors.accent,
+        captionAt, 0f, colors.accent,
         stackRows = true, rowGap = STACK_CAPTION_GAP, captionBadge = captionBadge,
-        captionLine = { leftCaptionLine(captionLine()) }, maxRows = place.captionRows, alignStart = true, bottomAnchored = true,
+        captionLine = { leftCaptionLine(captionLine()) }, maxRows = place.captionRows, alignStart = true, bottomAnchored = !place.under,
     )
 }
 
