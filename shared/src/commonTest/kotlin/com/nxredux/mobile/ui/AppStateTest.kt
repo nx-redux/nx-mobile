@@ -5745,7 +5745,7 @@ class AppStateTest {
         assertEquals(ListSelection(3, 6), state.selection.value)
         state.onButton(NxButton.DOWN); state.onButton(NxButton.A)       // Controls
         assertEquals(SettingsSection.CONTROLS, assertIs<Screen.Settings>(state.screen.value).section)
-        assertEquals(listOf("Pad vibration", "Game rumble", "Shortcuts", "System buttons", "Reset to defaults"), assertIs<Screen.Settings>(state.screen.value).rows.map { it.label })
+        assertEquals(listOf("Pad vibration", "Game rumble", "Shortcuts", "Turbo", "System buttons", "Reset to defaults"), assertIs<Screen.Settings>(state.screen.value).rows.map { it.label })
         state.onButton(NxButton.B)
         assertEquals(ListSelection(4, 6), state.selection.value)
         state.onButton(NxButton.DOWN); state.onButton(NxButton.A)       // System, the last
@@ -11952,6 +11952,7 @@ class AppStateTest {
                 SettingsRow(SettingsKind.PAD_VIBRATION, "Pad vibration", "Light"),
                 SettingsRow(SettingsKind.GAME_RUMBLE, "Game rumble", "Medium"),
                 SettingsRow(SettingsKind.SHORTCUTS, "Shortcuts"),
+                SettingsRow(SettingsKind.TURBO, "Turbo"),
                 SettingsRow(SettingsKind.SYSTEM_BUTTONS, "System buttons"),
                 SettingsRow(SettingsKind.RESET_DEFAULTS, "Reset to defaults"),
             ),
@@ -12181,7 +12182,7 @@ class AppStateTest {
         state.padStep(NxButton.RIGHT)
         assertEquals(GameRumble.STRONG, settings.gameRumble)
         assertEquals("Strong", rows()[1].secondary)
-        assertEquals(ListSelection(1, 5), state.selection.value)
+        assertEquals(ListSelection(1, 6), state.selection.value)
         state.padStep(NxButton.RIGHT)                                   // wraps
         assertEquals(GameRumble.OFF, settings.gameRumble)
         assertEquals("Off", rows()[1].secondary)
@@ -13252,7 +13253,7 @@ class AppStateTest {
         state.padStep(NxButton.RIGHT)
         assertEquals(PadVibration.MEDIUM, settings.padVibration)
         assertEquals("Medium", rows()[0].secondary)
-        assertEquals(ListSelection(0, 5), state.selection.value)
+        assertEquals(ListSelection(0, 6), state.selection.value)
         state.padStep(NxButton.RIGHT)
         assertEquals(PadVibration.STRONG, settings.padVibration)
         assertEquals("Strong", rows()[0].secondary)
@@ -13269,7 +13270,7 @@ class AppStateTest {
         val state = state(settings, rumblePreview = { previews += it })
         state.load()
         state.openSettings(SettingsSection.CONTROLS)
-        state.select(4); state.onButton(NxButton.A); state.onButton(NxButton.A)   // asks, then Reset
+        state.select(5); state.onButton(NxButton.A); state.onButton(NxButton.A)   // asks, then Reset
         assertEquals(PadVibration.LIGHT, settings.padVibration)
         assertEquals(GameRumble.MEDIUM, settings.gameRumble)
         assertEquals(false, settings.padSkin)                          // Appearance's stays
@@ -13277,7 +13278,7 @@ class AppStateTest {
         assertEquals(PadTheme.NX_EMBER, settings.padTheme)              // Appearance's stays
         assertEquals(ConsoleArt.NONE, settings.consoleArt)             // Layouts' stays
         assertEquals(SettingsSection.CONTROLS, assertIs<Screen.Settings>(state.screen.value).section)
-        assertEquals(ListSelection(4, 5), state.selection.value)
+        assertEquals(ListSelection(5, 6), state.selection.value)
     }
 
     @Test fun appearance_and_layouts_resets_leave_pad_vibration() = runTest {

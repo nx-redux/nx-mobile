@@ -129,7 +129,20 @@ internal fun emulatorTouchRow(row: EmulatorRow): NxSettingRow = when (row) {
         else NxSettingRow(row.label, value = row.key.label)
     is EmulatorRow.MapCombo -> NxSettingRow(row.label, value = row.keys, enabled = false)
     EmulatorRow.ResetButtonMap -> NxSettingRow(InGameMenuModel.RESET_BUTTON_MAP_LABEL)
+    EmulatorRow.Turbo -> NxSettingRow(InGameMenuModel.TURBO_LABEL, opens = true)
+    is EmulatorRow.TurboBind -> when {
+        row.waiting -> NxSettingRow(row.action.label, info = InGameMenuModel.CAPTURE_LINE, value = SHORTCUT_PROMPT)
+        row.blockedNote != null -> NxSettingRow(row.action.label, info = row.blockedNote, value = InGameMenuModel.UNAVAILABLE)
+        else -> NxSettingRow(row.action.label, value = inherited(row.value, row.inherited))
+    }
+    // The picker shows [NxSettingRow.value] with no current choice: the value with its default mark.
+    is EmulatorRow.TurboValue -> row.option.let { o ->
+        NxSettingRow(o.label, info = o.brief, detail = o.info, choices = o.values.map(o::labelOf), value = inherited(o.labelOf(row.value), row.inherited))
+    }
 }
+
+/** A Turbo list's [value], marked while [inherited] from Controls → Shortcuts or Turbo. */
+private fun inherited(value: String, inherited: Boolean) = if (inherited) value + InGameMenuModel.DEFAULT_SUFFIX else value
 
 /** Reset to defaults' line on the emulator's page (as every Settings page's) and its fuller text. */
 internal const val EMULATOR_RESET_INFO = "Resets every setting on this page"
@@ -152,6 +165,7 @@ internal fun emulatorOptionsTitle(s: Screen.EmulatorOptions): String {
     val p = s.page
     val console = "${CoreRegistry.consoleOf(p.tag)?.displayName ?: p.tag} (${CoreRegistry.handheldTag(p.tag)})"
     if (s.buttonMapping) return "${s.game?.game?.shownName ?: console} › ${InGameMenuModel.BUTTON_MAPPING_LABEL}"
+    if (s.turbo) return "${s.game?.game?.shownName ?: console} › ${InGameMenuModel.TURBO_LABEL}"
     val base = s.game?.game?.shownName ?: "${p.emulator} — $console"
     val category = s.category?.let { key -> p.core.orEmpty().firstOrNull { it.category == key }?.categoryLabel?.ifEmpty { null } ?: key }
     return if (category == null) base else "$base › $category"
@@ -169,9 +183,13 @@ internal fun emulatorOptionsHints(row: EmulatorRow?, touch: NxSettingRow? = null
         is EmulatorRow.Console, is EmulatorRow.Core -> valueRow()
         // A hosted Settings row: a value row hints as a console row; Clear link ROM cache A Select, as on Settings.
         is EmulatorRow.App -> if (touch != null && touch.choices.size >= 2) valueRow() else LIST_HINTS + x
-        is EmulatorRow.Category, EmulatorRow.UseEmulatorSettings, EmulatorRow.ResetDefaults, EmulatorRow.ButtonMapping, EmulatorRow.ResetButtonMap -> LIST_HINTS + x
+        is EmulatorRow.Category, EmulatorRow.UseEmulatorSettings, EmulatorRow.ResetDefaults, EmulatorRow.ButtonMapping, EmulatorRow.ResetButtonMap, EmulatorRow.Turbo -> LIST_HINTS + x
         // Waiting, the pad's B binds and the row's line says Back cancels, so no hints.
         is EmulatorRow.MapBind -> if (row.waiting) emptyList() else if (row.locked) listOf(Hint(NxButton.B, "Back")) else listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Bind"))
+        // Waiting, B cancels; else X None here, Y back to Controls → Shortcuts or Turbo.
+        is EmulatorRow.TurboBind -> if (row.waiting) listOf(Hint(NxButton.B, "Cancel"))
+            else listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Bind"), Hint(NxButton.X, "None"), Hint(NxButton.Y, "Default"))
+        is EmulatorRow.TurboValue -> valueRow() + Hint(NxButton.Y, "Default")
         else -> listOf(Hint(NxButton.B, "Back"))
     }
 }

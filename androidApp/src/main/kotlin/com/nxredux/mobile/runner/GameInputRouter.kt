@@ -67,6 +67,10 @@ internal interface GameInputHost : LifecycleOwner {
     val presentation: SecondScreenPresentation?
     /** The game's controller shortcuts (fast forward, rewind, reset); null before the launch has read them. */
     val shortcutKeys: ShortcutKeys?
+    /** Whether a press of the pad button [button] fires turbo now: pressed and released in turn while held. */
+    fun isTurbo(button: NxButton): Boolean
+    /** The pad button Hold Turbo fires now. */
+    val turboButton: NxButton
     fun padProfile(): PadProfile
     fun publishNotifications()
     fun toggleMenu()
@@ -705,11 +709,12 @@ internal class GameInputRouter(private val host: GameInputHost) {
         val placed = PadKeymap.buttonFor(code)
         val job = placed ?: ndsThumbButton(code) ?: return
         val isTrigger = job == NxButton.L2 || job == NxButton.R2
+        val turbo = down && turboPress(trigger, port)
         when {
-            host.isNds -> if (routeNds(job, down) && !isTrigger) sendTriggerKey(job, down, port)
-            host.isN3ds -> if (placed == null || routeN3ds(placed, down)) sendTriggerKey(job, down)
-            isWiiu && port == 0 && placed != null && !isTrigger -> if (routeWiiu(placed, down)) sendTriggerKey(job, down, port)
-            else -> sendTriggerKey(job, down, port)
+            host.isNds -> if (routeNds(job, down) && !isTrigger) sendJobKey(job, down, port, turbo)
+            host.isN3ds -> if (placed == null || routeN3ds(placed, down)) sendJobKey(job, down, turbo = turbo)
+            isWiiu && port == 0 && placed != null && !isTrigger -> if (routeWiiu(placed, down)) sendJobKey(job, down, port, turbo)
+            else -> sendJobKey(job, down, port, turbo)
         }
     }
 
@@ -749,18 +754,37 @@ internal class GameInputRouter(private val host: GameInputHost) {
     }
 
     /**
-     * A trigger axis's job ([button]) pressed or released in the core, as that key from a physical pad would be sent
-     * ([runnerKey]): by name on N64, else by letter or position through the pad map.
+     * A job ([button]) pressed or released in the core, as that key from a physical pad would be sent ([runnerKey]): by
+     * name on N64, else by letter or position through the pad map. [turbo]: the press pulses.
      */
-    private fun sendTriggerKey(button: NxButton, down: Boolean, port: Int = 0) {
+    private fun sendJobKey(button: NxButton, down: Boolean, port: Int = 0, turbo: Boolean = false) {
         val keyCode = PadKeymap.keyCodeFor(button) ?: return
         val code = when {
             !host.isN64 -> host.padMap.sendKey(PhysicalKeys.toRunner(host.gameTag, keyCode))
             PadKeymap.buttonFor(keyCode) == null -> keyCode   // a stick click goes as itself, as its key does
             else -> N64Input.toRunner(button, keyCode)
         }
-        code?.let { host.retroView?.sendKeyEvent(if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, it, port) }
+        code?.let { host.retroView?.sendKeyEvent(if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, it, port, turbo) }
     }
+
+    // The job Hold Turbo presses, kept for its release.
+    private var heldTurbo: NxButton? = null
+
+    /** Hold Turbo: the game's Turbo Button pressed as turbo on P1's port while [down], as a physical press of it. */
+    fun holdTurbo(down: Boolean) {
+        if (down) {
+            if (heldTurbo != null) return
+            val button = host.turboButton
+            heldTurbo = button
+            sendJobKey(button, down = true, turbo = true)
+        } else {
+            heldTurbo?.let { sendJobKey(it, down = false) }
+            heldTurbo = null
+        }
+    }
+
+    /** Whether a press of the physical or on-screen [button] on [port] goes as turbo: P1's only, as the shortcuts are. */
+    private fun turboPress(button: NxButton?, port: Int): Boolean = port == 0 && button != null && host.isTurbo(button)
 
     /** The activity's onStop: no pen or 3DS hotkey tick in the background; onStart restarts them ([syncPen], [syncN3dsCursor]). */
     fun onStop() {
@@ -821,9 +845,10 @@ internal class GameInputRouter(private val host: GameInputHost) {
 
     /**
      * The shortcut keys' releases will not come here: nothing held, a bound L2/R2 is the game's again ([TriggerAxes.untakeAll]),
-     * and a Hold FF / Hold Rewind ends (a toggled one stays on).
+     * and a Hold FF / Hold Rewind / Hold Turbo ends (a toggled one stays on).
      */
     private fun releaseShortcuts() {
+        holdTurbo(down = false)
         host.shortcutKeys?.releaseAll()
         hatShortcuts.releaseAll()
         inputs[0].triggers.untakeAll()   // a bound L2/R2's pull ends with it: its analog must not stay at rest
@@ -876,7 +901,15 @@ internal class GameInputRouter(private val host: GameInputHost) {
 
     // ------------------------------------------------------------------ on-screen pad input
 
-    fun onPad(event: PadEvent) {
+    fun onPad(event: PadEvent) = padInput(event, turbo = false)
+
+    /** An on-screen press or release of [button] as turbo, whatever its toggle; ignored while the menu is open. */
+    fun onTurboPad(button: NxButton, down: Boolean) {
+        if (!host.menuOpen) padInput(if (down) PadEvent.Down(button) else PadEvent.Up(button), turbo = true)
+    }
+
+    /** An on-screen button's press or release; [turbo]: the press pulses whether or not its button fires turbo. */
+    private fun padInput(event: PadEvent, turbo: Boolean) {
         // The menus follow the letter the on-screen pad shows (Dreamcast draws "A" on NxButton.B); the game gets the raw button.
         host.rumbles.firstOrNull()?.useDevice(null)   // the on-screen pad: the phone in the player's hands takes the rumble
         if (host.menuOpen) {
@@ -908,7 +941,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
                 else PadKeymap.keyCodeFor(host.padMap.sends(btn))
             if (code == null || code == 0) return
             val sent = if (down) padSent.down(btn, code) else padSent.up(btn, code)
-            view.sendKeyEvent(if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, sent)
+            view.sendKeyEvent(if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, sent, turbo = down && (turbo || turboPress(btn, 0)))
         }
     }
 
@@ -1164,7 +1197,8 @@ internal class GameInputRouter(private val host: GameInputHost) {
             if (!routeWiiu(b, down = true, repeat = !first)) return true
         }
         // By letter (or by position on positional consoles) through the console's pad map; N64 by name ([runnerKey]).
-        runnerKey(event, keyCode, mapped, port)?.let { host.retroView?.sendKeyEvent(event.action, it, port) }
+        // Turbo goes by the physical button, whatever job the mapping gives it.
+        runnerKey(event, keyCode, mapped, port)?.let { host.retroView?.sendKeyEvent(event.action, it, port, turboPress(button, port)) }
         return true
     }
 

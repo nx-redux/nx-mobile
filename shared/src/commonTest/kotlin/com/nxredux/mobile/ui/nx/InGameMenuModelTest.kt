@@ -20,6 +20,8 @@ import com.nxredux.mobile.options.SpeedOptions
 import com.nxredux.mobile.options.N3dsOptions
 import com.nxredux.mobile.options.NdsOptions
 import com.nxredux.mobile.options.OptionGroup
+import com.nxredux.mobile.options.TurboOptions
+import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.options.WiiOptions
 import com.nxredux.mobile.runner.ButtonMap
 import com.nxredux.mobile.runner.MapKey
@@ -33,6 +35,7 @@ import com.nxredux.mobile.shortcuts.ShortcutOverrides
 import com.nxredux.mobile.shortcuts.ShortcutSet
 import com.nxredux.mobile.shortcuts.TouchSlot
 import com.nxredux.mobile.ui.SHORTCUTS_NO_CONTROLLER
+import com.nxredux.mobile.ui.TURBO_NO_CONTROLLER
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -515,13 +518,13 @@ class InGameMenuModelTest {
         assertEquals(listOf(true, true, true, true, true, false), m.state.page.rows.map { (it as MenuRow.Option).visual })
     }
 
-    // Controls: the console's pad rows, then the landscape pad opacity every console has, then Button Mapping.
+    // Controls: the console's pad rows, then the landscape pad opacity every console has, then Turbo and Button Mapping.
     @Test fun controls_page_holds_the_landscape_pad_opacity() {
         val m = model().openFrontend()
         m.press(NxButton.B)                                  // back to Options
         assertNull(m.activate(m.optionsRow("Controls")))
         assertEquals(PageKind.Settings(OptionGroup.CONTROLS), m.state.page.kind)
-        assertEquals(listOf("Pad Opacity (landscape)", "Button Mapping"), m.state.page.rows.map { it.label })
+        assertEquals(listOf("Pad Opacity (landscape)", "Turbo", "Button Mapping"), m.state.page.rows.map { it.label })
         val opacity = m.optionRow(0)
         assertEquals(listOf("100%", "60%", "40%", "25%"), opacity.choices)
         assertEquals(1, opacity.index)                       // 60%, the default
@@ -1610,7 +1613,7 @@ class InGameMenuModelTest {
         assertEquals(
             mapOf(
                 "Display" to PICTURE_ROWS,
-                "Controls" to listOf("Pad Opacity (landscape)", "Button Mapping"),
+                "Controls" to listOf("Pad Opacity (landscape)", "Turbo", "Button Mapping"),
                 "Gameplay" to SPEED_ROWS,
                 "Audio" to listOf("Audio Resampling Quality", "Audio Buffer", "Fill Audio Gaps"),
             ),
@@ -3104,10 +3107,13 @@ class InGameMenuModelTest {
         assertNull(m.press(NxButton.Y))                                    // already inherited
     }
 
+    private val TURBO_LABELS = listOf("A", "B", "X", "Y", "L", "L2", "R", "R2").map { "Toggle Turbo $it" } + "Hold Turbo"
+    private val TOUCH_LABELS = listOf("Touch button 1", "Touch button 2", "Touch button 3", "Touch button 4")
+
     @Test fun touchRowsCycleAndUseDefault() {
         val m = shortcuts(canRewind = false)
         m.selectRow("Touch button 1")
-        assertEquals(listOf("None", "Toggle FF", "Hold FF", "Reset Game", "Save State", "Load State"), m.row("Touch button 1").choices)
+        assertEquals(listOf("None", "Toggle FF", "Hold FF", "Reset Game", "Save State", "Load State") + TURBO_LABELS, m.row("Touch button 1").choices)
         assertEquals(MenuEffect.ShortcutsChanged(ShortcutOverrides(touch = mapOf(TouchSlot.ONE to ShortcutAction.TOGGLE_FF))), m.stepRow(1))
         assertEquals("Toggle FF", m.row("Touch button 1").valueLabel)
         assertEquals(MenuEffect.ShortcutsChanged(ShortcutOverrides.NONE), m.press(NxButton.Y))
@@ -3116,11 +3122,11 @@ class InGameMenuModelTest {
 
     @Test fun noRewindRowsWithoutRewind() {
         assertEquals(
-            listOf("Toggle FF", "Hold FF", "Reset Game", "Save State", "Load State", "Save & Quit", "Touch button 1", "Touch button 2", "Touch button 3", "Touch button 4"),
+            listOf("Toggle FF", "Hold FF", "Reset Game", "Save State", "Load State", "Save & Quit") + TOUCH_LABELS,
             shortcuts(canRewind = false).state.page.rows.map { it.label },
         )
         assertEquals(
-            listOf("Toggle FF", "Hold FF", "Toggle Rewind", "Hold Rewind", "Reset Game", "Save State", "Load State", "Save & Quit", "Touch button 1", "Touch button 2", "Touch button 3", "Touch button 4"),
+            listOf("Toggle FF", "Hold FF", "Toggle Rewind", "Hold Rewind", "Reset Game", "Save State", "Load State", "Save & Quit") + TOUCH_LABELS,
             shortcuts(canRewind = true).state.page.rows.map { it.label },
         )
     }
@@ -3139,6 +3145,96 @@ class InGameMenuModelTest {
         m.activate(m.state.page.rows.indexOfFirst { it.label == "Save Changes" })
         assertEquals(MenuEffect.RestoreDefaults, m.activate(m.state.page.rows.indexOfFirst { it.label == "Restore defaults" }))
         assertEquals(ShortcutOverrides.NONE, m.shortcutOverrides)
+    }
+
+    // ------------------------------------------------------------------ Options → Controls → Turbo
+
+    /** The Options → Controls → Turbo page over [base] and [turboBase], with this console's [overrides] and [turbo]. */
+    private fun turbo(
+        base: ShortcutSet = ShortcutSet.EMPTY,
+        overrides: ShortcutOverrides = ShortcutOverrides.NONE,
+        turboBase: TurboValues = TurboValues.NONE,
+        turbo: TurboValues = TurboValues.NONE,
+    ): InGameMenuModel {
+        val m = model().openConsoleSettings(group = OptionGroup.CONTROLS, tag = plainTag)
+        m.setShortcuts(base, overrides, ConsoleHotkeys.claimed(plainTag), canRewind = true)
+        m.setTurbo(turboBase, turbo)
+        assertNull(m.activate(m.state.page.rows.indexOfFirst { it.label == "Turbo" }))
+        assertEquals(PageKind.Turbo, m.state.page.kind)
+        return m
+    }
+
+    private val TOGGLE_TURBO_LABELS = listOf("A", "B", "X", "Y", "L", "L2", "R", "R2").map { "Toggle Turbo $it" }
+
+    @Test fun turboPageHoldsTheTurboShortcutsAndValues() {
+        val m = turbo(base = ShortcutSet(mapOf(ShortcutAction.HOLD_TURBO to r1), emptyMap()), turboBase = TurboValues(mapOf(TurboOptions.PERIOD to "6")))
+        assertEquals(listOf("Hold Turbo", "Turbo Button", "Turbo Period", "Turbo Duty Cycle") + TOGGLE_TURBO_LABELS, m.state.page.rows.map { it.label })
+        assertEquals("R1 (default)", m.row("Hold Turbo").valueLabel)
+        assertEquals("B (default)", m.row("Turbo Button").valueLabel)
+        assertEquals("6 frames (default)", m.row("Turbo Period").valueLabel)        // Controls → Turbo's
+        assertEquals("None (default)", m.row("Toggle Turbo A").valueLabel)
+        assertEquals("Changes here apply to this console or game. Save them with Save Changes.", m.state.page.footer)
+    }
+
+    @Test fun turboValueOverridesAndGoesBackToDefault() {
+        val m = turbo(turboBase = TurboValues(mapOf(TurboOptions.PERIOD to "6")))
+        m.selectRow("Turbo Period")
+        val seven = TurboValues(mapOf(TurboOptions.PERIOD to "7"))
+        assertEquals(MenuEffect.TurboChanged(seven), m.stepRow(1))
+        assertEquals(seven, m.turboOverrides)
+        assertEquals("7 frames", m.row("Turbo Period").valueLabel)
+        assertEquals(MenuEffect.TurboChanged(TurboValues.NONE), m.press(NxButton.Y))
+        assertEquals("6 frames (default)", m.row("Turbo Period").valueLabel)
+        assertNull(m.press(NxButton.Y))                                    // already inherited
+        val b = m.state.page.rows.indexOfFirst { it.label == "Turbo Button" }
+        assertEquals(MenuEffect.TurboChanged(TurboValues(mapOf(TurboOptions.BUTTON to "A"))), m.setChoice(b, 0))
+        assertEquals("A", m.row("Turbo Button").valueLabel)
+    }
+
+    @Test fun turboBindRowsBindAsShortcuts() {
+        val m = turbo(base = ShortcutSet(mapOf(ShortcutAction.HOLD_TURBO to r1), emptyMap()))
+        m.selectRow("Toggle Turbo A")
+        assertNull(m.press(NxButton.A))
+        assertTrue(m.capturingShortcut)
+        val bound = ShortcutOverrides(mapOf(ShortcutAction.TOGGLE_TURBO_A to r2))
+        assertEquals(MenuEffect.ShortcutsChanged(bound), m.captureKey(KeyCodes.BUTTON_R2, down = true))
+        assertEquals("R2", m.row("Toggle Turbo A").valueLabel)
+        m.selectRow("Hold Turbo")
+        assertEquals(MenuEffect.ShortcutsChanged(bound.withBinding(ShortcutAction.HOLD_TURBO, null)), m.press(NxButton.X))
+        assertEquals("None", m.row("Hold Turbo").valueLabel)
+    }
+
+    // X on a value has no None to set: it is the row's info, as on any option row.
+    @Test fun xOnATurboValueSetsNothing() {
+        val m = turbo()
+        m.selectRow("Turbo Period")
+        assertNull(m.press(NxButton.X))
+        assertEquals(TurboValues.NONE, m.turboOverrides)
+        assertEquals(MenuPopup.Info("Turbo Period", TurboOptions.row(TurboOptions.PERIOD)!!.info), m.state.popup)
+    }
+
+    @Test fun turboTouchOnlyKeepsTheValues() {
+        val m = turbo()
+        m.setControllerConnected(false)
+        assertEquals(listOf("Turbo Button", "Turbo Period", "Turbo Duty Cycle"), m.state.page.rows.map { it.label })
+        assertEquals(TURBO_NO_CONTROLLER, m.state.page.intro)
+    }
+
+    @Test fun restoreDefaultsClearsTurbo() {
+        val m = model()
+        m.setTurbo(TurboValues.NONE, TurboValues(mapOf(TurboOptions.PERIOD to "8")))
+        m.select(4); m.activate(4)
+        m.activate(m.state.page.rows.indexOfFirst { it.label == "Save Changes" })
+        assertEquals(MenuEffect.RestoreDefaults, m.activate(m.state.page.rows.indexOfFirst { it.label == "Restore defaults" }))
+        assertEquals(TurboValues.NONE, m.turboOverrides)
+    }
+
+    @Test fun turboHints() {
+        val m = turbo()
+        val bind = listOf(Hint(NxButton.A, "Bind"), Hint(NxButton.X, "None"), Hint(NxButton.Y, "Default"), Hint(NxButton.B, "Back"))
+        assertEquals(bind, hintsFor(m.state.page, m.row("Hold Turbo")))
+        val value = hintsFor(m.state.page, m.row("Turbo Period"))
+        assertEquals(listOf(NxButton.A, NxButton.Y, NxButton.B), value.map { it.button })   // no X None on a value
     }
 
     @Test fun shortcutsHints() {

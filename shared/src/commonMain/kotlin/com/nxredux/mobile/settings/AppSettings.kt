@@ -465,6 +465,13 @@ interface AppSettings {
         get() = ""
         set(@Suppress("UNUSED_PARAMETER") value) {}
     /**
+     * Controls → Turbo: the turbo values every console and game inherits, as
+     * [com.nxredux.mobile.options.TurboValues.encode] writes them. Empty: every row's default. Defaulted, like [shortcuts].
+     */
+    var turbo: String
+        get() = ""
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /**
      * Controls → System buttons: each pad model's SELECT / START / MENU bindings and the models already asked about, as
      * [com.nxredux.mobile.shortcuts.SystemButtons.encode] writes them. Empty: none. Defaulted, like [shortcuts].
      */

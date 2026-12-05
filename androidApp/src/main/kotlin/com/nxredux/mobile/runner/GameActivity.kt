@@ -117,6 +117,7 @@ import com.nxredux.mobile.options.PadOptions
 import com.nxredux.mobile.options.ScreenScaling
 import com.nxredux.mobile.options.SpeedOptions
 import com.nxredux.mobile.options.SpeedSettings
+import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.options.VulkanFallback
 import com.nxredux.mobile.gpudriver.GpuDriver
 import com.nxredux.mobile.gpudriver.GpuDriverChoice
@@ -1845,6 +1846,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         view.audioBufferMs = AudioOptions.bufferMsOf(values, gameTag)   // read when the game's audio starts
         view.fillAudioGaps = AudioOptions.fillGapsOf(values)
         view.frameSkip = FrameSkipOptions.skipOf(values, gameTag)
+        shortcuts.turboSettings.let { view.setTurboCadence(it.period, it.pressedFrames) }
         view.scaleMode = when (s.scaling) {
             ScreenScaling.NATIVE -> ScaleMode.INTEGER
             // Auto: the viewport is the picture (or its overlay box) as the renderer placed it; the game fits it.
@@ -2441,6 +2443,18 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override fun cornerPanel(): (() -> Unit)? = dual.cornerPanel()
 
     override val shortcutKeys: ShortcutKeys? get() = shortcuts.shortcutKeys
+
+    override fun isTurbo(button: NxButton): Boolean = shortcuts.isTurbo(button)
+
+    override fun showNotice(text: String, ms: Long) { input.showNotice(text, ms) }
+
+    override fun holdTurbo(down: Boolean) = input.holdTurbo(down)
+
+    override val turboButton: NxButton get() = shortcuts.turboSettings.button
+
+    override val turboOverrides: TurboValues get() = shortcuts.turboOverrides
+
+    override fun applyTurbo(values: TurboValues) = shortcuts.applyTurbo(values)
 
     override val shortcutOverrides: ShortcutOverrides get() = shortcuts.shortcutOverrides
 

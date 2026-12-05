@@ -65,6 +65,7 @@ import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.options.Ps2Options
 import com.nxredux.mobile.options.PspOptions
 import com.nxredux.mobile.options.ShaderOptions
+import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.options.VulkanFallback
 import com.nxredux.mobile.options.WiiOptions
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_COMPANION_NAMES
@@ -760,7 +761,10 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // The DS menu has none either: a state would hold the game it downloaded, which a relaunch cannot fetch again.
             canSaveStates = descriptor?.saveStates != false && !SystemRows.isRow(content.value)
             speed.setSession(netplay = np != null)   // first: the touch buttons [ShortcutsMicController.launch] builds follow the session
-            shortcuts.launch(microphone = descriptor?.microphone == true, netplay = np != null, tag, Shortcuts.fromConfig(resolved.values), saveStates = canSaveStates)
+            shortcuts.launch(
+                microphone = descriptor?.microphone == true, netplay = np != null, tag, Shortcuts.fromConfig(resolved.values),
+                TurboValues.fromConfig(resolved.values), saveStates = canSaveStates,
+            )
             buttonMap = storedMap
             val netplayPad = if (np != null) NetplayPads.forSession(tag, descriptor?.id, sessionPad) else null
             renderer.shaderValues = ShaderOptions.fromConfig(resolved.values)

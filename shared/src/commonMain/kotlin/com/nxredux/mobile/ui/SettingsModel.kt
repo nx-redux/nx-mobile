@@ -18,6 +18,8 @@ enum class SettingsKind { PLAYER_NAME, HOME, ADD_EXTRA, EXTRA, RESCAN, HIDDEN, U
     GAME_BADGE,
     // Controls -> Shortcuts: its opener, an action's press-to-bind row, a touch button's action.
     SHORTCUTS, SHORTCUT_BIND, SHORTCUT_TOUCH,
+    // Controls -> Turbo: its opener and a turbo value (its shortcuts are SHORTCUT_BIND rows).
+    TURBO, TURBO_VALUE,
     // Controls -> System buttons: its opener and a role's press-to-bind row (SELECT, START, MENU).
     SYSTEM_BUTTONS, SYSTEM_BUTTON_BIND,
     // Emulation -> GPU driver ([GPU_DRIVER] opens it): a driver to use (System driver or an installed one), and Add driver.
@@ -47,6 +49,7 @@ enum class SettingsSection(val label: String, val parent: SettingsSection? = nul
     DEFAULT_EMULATORS("Default emulators", EMULATORS, SettingsKind.DEFAULTS),
     BUTTON_LAYOUT("Button layout", APPEARANCE, SettingsKind.BUTTON_LAYOUT), SAVES("Saves", LIBRARY, SettingsKind.SAVES),
     SHORTCUTS("Shortcuts", CONTROLS, SettingsKind.SHORTCUTS),
+    TURBO("Turbo", CONTROLS, SettingsKind.TURBO),
     SYSTEM_BUTTONS("System buttons", CONTROLS, SettingsKind.SYSTEM_BUTTONS),
     GPU_DRIVER("GPU driver", EMULATORS, SettingsKind.GPU_DRIVER),
     IMPORT_SAVES("Import saves", SAVES, SettingsKind.IMPORT_SAVES),
@@ -140,8 +143,10 @@ data class SettingInfoPopup(val title: String, val text: String, val scrollSeq: 
  * [enabled] false: dimmed and A does nothing (a default emulator of a one-tag console). [category]: a MENU_STYLE row's tab.
  * [warning]: its secondary is a problem (a folder not available), drawn in the warning colour. [shortcut] / [touchSlot]:
  * the action or touch button of a Shortcuts row; [note] on a bind row: it is waiting for a press, and what to do.
+ * [turboKey]: a Turbo value row's [com.nxredux.mobile.options.TurboOptions] key.
  */
 data class SettingsRow(val kind: SettingsKind, val label: String, val secondary: String? = null, val extra: ExtraFolder? = null, val consoleId: String? = null, val enabled: Boolean = true, val category: MenuCategory? = null, val shelf: HomeShelf? = null, val hint: NxButton? = null, val landscape: Boolean? = null, val warning: Boolean = false, val note: String? = null, val shortcut: ShortcutAction? = null, val touchSlot: TouchSlot? = null, val systemRole: SystemRole? = null,
+    val turboKey: String? = null,
     /** A Kids Mode play-time row's ISO day. */
     val day: Int? = null,
     /** A GPU driver page row's driver: [GpuDriverChoice.SYSTEM] or an installed driver's id. */

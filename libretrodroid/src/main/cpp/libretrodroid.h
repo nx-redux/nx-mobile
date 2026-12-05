@@ -144,10 +144,12 @@ public:
     void addVirtualFiles(std::vector<VFSFile> virtualFiles);
 
     // GL thread (queued): the input state is the GL thread's, read by the core inside retro_run.
-    void onKeyEvent(unsigned int port, int action, int keyCode);
+    void onKeyEvent(unsigned int port, int action, int keyCode, bool turbo);
     void onMotionEvent(unsigned int port, unsigned int source, float xAxis, float yAxis);
     void onTouchEvent(float xAxis, float yAxis);
     void onTriggerEvent(unsigned int port, float l2, float r2);
+    // Any thread: sets the turbo keys' cadence (Input::setTurboCadence), kept across input resets.
+    void setTurboCadence(unsigned period, unsigned pressedFrames);
 
     void refreshAspectRatio();
     float getAspectRatio();
@@ -499,6 +501,9 @@ private:
     std::mutex inputLock;
     std::unique_ptr<Input> input;
     std::array<bool, 4> stickyPointers {};   // survive an input reset (pause/resume), see currentInput()
+    // The turbo cadence, carried into every fresh Input as stickyPointers; guarded by inputLock.
+    unsigned turboPeriod = Input::DEFAULT_TURBO_PERIOD;
+    unsigned turboPressedFrames = Input::DEFAULT_TURBO_PERIOD / 2;
     std::unique_ptr<Rumble> rumble;
 
     // Set by pause()/resume() (UI thread): every held key is dropped on the next input access (under inputLock).

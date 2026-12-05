@@ -221,6 +221,10 @@ class AndroidAppSettings(context: Context) : AppSettings {
         get() = prefs.getString(KEY_SHORTCUTS, null) ?: com.nxredux.mobile.shortcuts.Shortcuts.DEFAULT_BASE
         set(value) = prefs.edit { putString(KEY_SHORTCUTS, value) }
 
+    override var turbo: String
+        get() = prefs.getString(KEY_TURBO, null).orEmpty()
+        set(value) = prefs.edit { if (value.isEmpty()) remove(KEY_TURBO) else putString(KEY_TURBO, value) }
+
     override var systemButtons: String
         get() = prefs.getString(KEY_SYSTEM_BUTTONS, null).orEmpty()
         set(value) = prefs.edit { if (value.isEmpty()) remove(KEY_SYSTEM_BUTTONS) else putString(KEY_SYSTEM_BUTTONS, value) }
@@ -456,6 +460,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_GAME_LIST_TIP_HIDDEN = "game_list_tip_hidden"
         private const val KEY_PAD_VIBRATION = "pad_vibration"
         private const val KEY_SHORTCUTS = "shortcuts"
+        private const val KEY_TURBO = "turbo"
         private const val KEY_SYSTEM_BUTTONS = "system_buttons"
         private const val KEY_SKIN_TWEAKS = "skin_tweaks"
         private const val KEY_OVERLAY_TWEAKS = "overlay_tweaks"
