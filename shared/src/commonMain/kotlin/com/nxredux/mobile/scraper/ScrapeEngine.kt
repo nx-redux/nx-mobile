@@ -741,8 +741,8 @@ class ScrapeEngine(
     /**
      * [ref]'s typed art files in the home tree (an extra's: its home console folder's, then its mirror's) as they are,
      * read as the scanner reads them; null when absent (after a Reset). An extra's own `.media` is not read here:
-     * [indexArt] keeps the index's refs to it. [heroes] false: [ArtRefs.heroShot] is not looked up in the written-art log (a caller holding the log's lock,
-     * Reset's before pass, whose refs are only compared).
+     * [indexArt] keeps the index's refs to it. [heroes] false: [ArtRefs.heroShot] is not looked up in the written-art
+     * log (a caller holding the log's lock, Reset's before pass, whose refs are only compared).
      */
     suspend fun artOnDisk(ref: LibraryGameRef, heroes: Boolean = true): ArtRefs =
         ArtPaths.targetOrNull(ref)?.let { artOnDisk(ref, it, Listings(), heroes) } ?: ArtRefs()
@@ -1253,8 +1253,8 @@ class ScrapeEngine(
      * Writes the user's pick into [ref]'s file [slot] ([ArtSlot.fileSlot] of [option]'s hit kind): [image] fitted to
      * the hit kind's cap (a grid's), replacing the slot's file in every extension, hand-placed or not (only
      * the user's pick may); a 2D box also drops the app's own legacy `box2d/` file. Logged with [option]'s origin; an
-     * extra folder's game gets it in its home console folder, never in the folder. An app-built mix ([appMix]) is built again
-     * when Mix is on and a mix input changed. The art for the index ([indexArt], the pick winning its slot); null when
+     * extra folder's game gets it in its home console folder, never in the folder. An app-built mix ([appMix]) is built
+     * again when Mix is on and a mix input changed. The art for the index ([indexArt], the pick winning its slot); null when
      * the image cannot be read or the write failed.
      */
     suspend fun writePick(ref: LibraryGameRef, slot: ArtSlot, image: ByteArray, option: ArtOption): ArtRefs? {
@@ -1291,9 +1291,9 @@ class ScrapeEngine(
 
     /**
      * Deletes [ref]'s art in the file [slot] (Change art's Delete): every `<base>.<png|jpg|jpeg|webp>` there in the home tree
-     * (an extra's home console folder and its mirror; never the extra folder itself), whoever placed it, and for the 2D box its legacy `box2d/`
-     * file too; the deleted paths leave the written-art log. An Android game's stored picture instead, the console then
-     * rebuilt. The art for the index ([indexArt]); null when a file could not be deleted.
+     * (an extra's home console folder and its mirror; never the extra folder itself), whoever placed it, and for the 2D
+     * box its legacy `box2d/` file too; the deleted paths leave the written-art log. An Android game's stored picture
+     * instead, the console then rebuilt. The art for the index ([indexArt]); null when a file could not be deleted.
      */
     suspend fun deleteSlot(ref: LibraryGameRef, slot: ArtSlot): ArtRefs? {
         if (ref.android) {
@@ -1307,7 +1307,7 @@ class ScrapeEngine(
         // An extra folder's game's mirror file not moved home yet is shown too: it goes with the home's.
         val targets = listOfNotNull(target, ArtPaths.mirrorOrNull(ref)?.takeIf { it != target })
         val folders = targets.flatMap { t ->
-            listOf(t.segments(slot) to t.base) + if (slot == ArtSlot.BOX_2D) listOf(t.mediaSegments + LEGACY_BOX2D_FOLDER to t.base) else emptyList()
+            listOf(t.segments(slot)) + if (slot == ArtSlot.BOX_2D) listOf(t.mediaSegments + LEGACY_BOX2D_FOLDER) else emptyList()
         }
         return pickWrites.withLock {
             val ls = Listings()
@@ -1315,9 +1315,9 @@ class ScrapeEngine(
             val gone = ArrayList<String>()
             var failed = false
             try {
-                for ((segments, base) in folders) {
+                for (segments in folders) {
                     val dir = guard { ls.dir(segments) } ?: continue
-                    for (e in guard { filesIn(dir, base, ls) }.orEmpty()) {
+                    for (e in guard { filesIn(dir, target.base, ls) }.orEmpty()) {
                         if (guard { source.delete(dir, e.name) } == true) { ls.deleted(dir, e.name); gone += (segments + e.name).joinToString("/") } else failed = true
                     }
                 }
