@@ -2,9 +2,9 @@
 
 ## Extra folder games' art in the home console folder (feat/extra-art-home-media): checks and follow-ups owed
 
-- [ ] Device check: the move runs only after Settings → Library → Rescan or before a bulk fetch (never on start,
-      resume or an automatic scan); an extra offline then moves on the next user rescan or bulk fetch; a Replace fetch
-      on one copy keeps a pick made on the other.
+- [ ] Device check by hand: an extra offline (SD card ejected) keeps its art in `.sources` through a rescan or a bulk
+      fetch, and moves on the next one once it is back (adb cannot unmount the card; the rest is automated in
+      `tools/device-checks/extra-art-trigger-check.sh`, all passing on the Nova).
 - [ ] Firmware parity (nx-redux): the handheld scraper (`scraper_scan.c`) still writes an extra folder's art to the
       `.sources` mirror; make it write the home console folder's `.media` as the app now does (the app reads the home
       `.media` first and the mirror only as a fallback).
