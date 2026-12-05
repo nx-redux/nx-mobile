@@ -37,12 +37,12 @@ class LeftCarouselPlaceTest {
             assertEquals(inset, p.left, 1e-3f, label)
             assertEquals(p.selW / p.selH, carouselCardAspect(art), 1e-3f, label)
             assertTrue(p.selW <= LEFT_CARD_MAX_SHARE * smallW + 1e-3f, label)
-            assertEquals(smallBox - p.selBottom, p.selTop, 1e-3f, label)
-            if (art == CarouselArt.PORTRAIT) assertEquals(LEFT_CARD_MARGIN, p.selTop, 1e-3f, label)
+            assertEquals(smallBox - p.selBottom + 2 * LEFT_CARD_DROP, p.selTop, 1e-3f, label)   // centred, then dropped
+            if (art == CarouselArt.PORTRAIT) assertEquals(LEFT_CARD_MARGIN + LEFT_CARD_DROP, p.selTop, 1e-3f, label)
             assertEquals(p.left + p.selW + LEFT_FIRST_GAP, p.captionLeft, 1e-3f, label)
             assertEquals(p.captionLeft, p.itemLeft(1f), 1e-3f, label)
             assertEquals(p.selTop + LEFT_CAPTION_DROP, p.captionTop, 1e-3f, label)
-            assertEquals(LEFT_SIDE_SCALE, p.side, 1e-3f, label)
+            assertTrue(p.side >= LEFT_SIDE_MIN - 1e-3f && p.side <= LEFT_SIDE_SCALE + 1e-3f, label)
             for (d in 1..4) {
                 val dd = d.toFloat()
                 assertEquals(p.selBottom, p.itemTop(dd) + p.selH * p.scale(dd), 1e-3f, "$label at $d")
@@ -53,6 +53,7 @@ class LeftCarouselPlaceTest {
         val portrait = place(CarouselArt.PORTRAIT)
         assertEquals(smallBox - 2 * LEFT_CARD_MARGIN, portrait.selH, 1e-3f)
         assertEquals(1, portrait.captionRows)
+        assertEquals(LEFT_NAME_LINES, portrait.nameLines)   // two name lines and the info row
         assertEquals(1, place(CarouselArt.SQUARE).captionRows)
     }
 
@@ -61,12 +62,12 @@ class LeftCarouselPlaceTest {
     @Test fun the_caption_never_overlaps_the_row() {
         for (art in arts) for (box in listOf(smallBox, 200f, 150f, 100f, 70f)) {
             val p = place(art, box)
-            val captionBottom = p.captionTop + nameH + p.captionRows * (STACK_CAPTION_GAP.value + rowH)
+            val captionBottom = p.captionTop + p.nameLines * nameH + p.captionRows * (STACK_CAPTION_GAP.value + rowH)
             assertTrue(captionBottom + LEFT_CAPTION_ROW_GAP <= p.rowTop + 1e-3f, "$art $box: $captionBottom over ${p.rowTop}")
         }
         val landscape = place(CarouselArt.LANDSCAPE)
-        assertEquals(0, landscape.captionRows)
-        assertEquals(LEFT_SIDE_SCALE, landscape.side, 1e-3f)
+        assertEquals(1, landscape.nameLines)   // a short wide card: one name line, so the side cards stay large enough
+        assertTrue(landscape.side >= LEFT_SIDE_MIN - 1e-3f, "side ${landscape.side}")
         val tight = place(CarouselArt.LANDSCAPE, w = 300f)
         assertTrue(tight.side < LEFT_SIDE_SCALE, "side ${tight.side}")
     }

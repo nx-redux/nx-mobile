@@ -171,9 +171,12 @@ private fun GameListCarousel(
         val area = maxHeight.value
         val bodyW = maxWidth.value
         if (carouselLeftAnchored(area)) {
+            // A small screen's name at the page title's size: the caption sits beside the title, not under a card.
+            val leftNameSize = nameSize * LEFT_NAME_SHARE
+            val (leftNameH, leftRowH) = rememberCaptionLineHeights(nameStyle.copy(fontSize = leftNameSize), infoStyle)
             LeftGameListCarousel(
                 tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge,
-                layoutKey, drained, cardAspect, area, bodyW, nameSize, nameH, rowH, constraints.maxWidth,
+                layoutKey, drained, cardAspect, area, bodyW, leftNameSize, nameSize * STACK_INFO_SHARE, leftNameH, leftRowH, constraints.maxWidth,
             )
             return@BoxWithConstraints
         }
@@ -228,13 +231,13 @@ private fun BoxScope.LeftGameListCarousel(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     captionTitle: () -> String?, captionInfo: () -> List<InfoLine>, captionLine: () -> List<InfoLine>,
     captionBadge: () -> String?, layoutKey: Any?, drained: Boolean, cardAspect: Float?,
-    area: Float, bodyW: Float, nameSize: TextUnit, nameH: Float, rowH: Float, maxWidthPx: Int,
+    area: Float, bodyW: Float, nameSize: TextUnit, infoSize: TextUnit, nameH: Float, rowH: Float, maxWidthPx: Int,
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
     val font = LocalNxFont.current
     val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Start)
-    val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * STACK_INFO_SHARE, textAlign = TextAlign.Start)
+    val infoStyle = TextStyle(fontFamily = font, fontSize = infoSize, textAlign = TextAlign.Start)
     val inset = nxPageInset()
     val place = remember(area, bodyW, cardAspect, inset.start, nameH, rowH) {
         leftCarouselPlace(area, bodyW, cardAspect, inset.start.value, nameH, rowH)
@@ -262,7 +265,7 @@ private fun BoxScope.LeftGameListCarousel(
 
     val captionTop = remember(place) { { place.captionTop } }
     RowCaption(
-        captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, captionInset, avail, availPx, 0f,
+        captionTitle, captionInfo, glide, nameStyle, place.nameLines, infoStyle, captionInset, avail, availPx, 0f,
         captionTop, 0f, colors.accent,
         stackRows = true, rowGap = STACK_CAPTION_GAP, captionBadge = captionBadge,
         captionLine = captionLine, maxRows = place.captionRows, alignStart = true,
@@ -430,3 +433,5 @@ internal fun rememberCaptionHeights(
 
 /** The carousel caption's name size; a game list's follows Appearance → Text size ([nxCardTitleSize]). */
 private val CAROUSEL_TITLE_SP = 18.sp
+/** The left-anchored layout's name against the caption's: 16 of 18, the page title's size. */
+private const val LEFT_NAME_SHARE = 16f / 18f

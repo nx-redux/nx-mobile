@@ -121,12 +121,21 @@ internal const val CAROUSEL_LEFT_BOX_MAX = 260f
 
 /** A left-anchored Carousel's side cards, of the selected card's height (the same shape), all one size. */
 internal const val LEFT_SIDE_SCALE = 0.65f
+/** The side cards' smallest share of the selected card's height before the caption's info row is dropped instead. */
+internal const val LEFT_SIDE_MIN = 0.55f
+/** The left-anchored caption's name lines. */
+internal const val LEFT_NAME_LINES = 2
 /** dp between a left-anchored Carousel's side cards. */
 internal const val LEFT_SIDE_GAP = 12f
 /** dp from the selected card to the first side card, where the caption starts too, so the two line up. */
 internal const val LEFT_FIRST_GAP = 16f
 /** dp the selected card keeps over and under it in the box. */
 internal const val LEFT_CARD_MARGIN = 8f
+/**
+ * The selected card's drop below the box's centre, dp: the title's words sit low in their row and the tab words high in
+ * theirs, so a centred card looks closer to the title; this evens the gaps the eye sees.
+ */
+internal const val LEFT_CARD_DROP = 5.5f
 /** dp the caption starts under the selected card's top, so the name's letters line up with the card's edge. */
 internal const val LEFT_CAPTION_DROP = 6f
 /** dp the caption keeps clear above the side cards. */
@@ -140,13 +149,14 @@ internal fun carouselLeftAnchored(areaDp: Float): Boolean = areaDp < CAROUSEL_LE
 /**
  * A left-anchored game list Carousel's places, dp in its box: the selected card [selW] × [selH] at ([left], [selTop]),
  * the side cards [side] of its size running to the right with their bottoms on its bottom, the caption from
- * ([captionLeft], [captionTop]) above them with [captionRows] info rows (0 or 1), the body [bodyW] wide.
+ * ([captionLeft], [captionTop]) above them with up to [nameLines] name lines and [captionRows] info rows (0 or 1), the body
+ * [bodyW] wide.
  * An item [d] steps from the selection (index − position, any sign) moves linearly between the places, so a slide glides;
  * the items before the selection slide off to the left and fade.
  */
 internal data class LeftCarouselPlace(
     val left: Float, val selTop: Float, val selW: Float, val selH: Float, val side: Float,
-    val captionLeft: Float, val captionTop: Float, val captionRows: Int, val bodyW: Float,
+    val captionLeft: Float, val captionTop: Float, val captionRows: Int, val bodyW: Float, val nameLines: Int = 1,
 ) {
     val selBottom: Float get() = selTop + selH
     /** The side cards' top. */
@@ -198,11 +208,15 @@ internal fun leftCarouselPlace(
     areaDp: Float, bodyW: Float, cardAspect: Float?, insetStart: Float, nameH: Float, rowH: Float,
 ): LeftCarouselPlace {
     val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * bodyW, (areaDp - 2 * LEFT_CARD_MARGIN).coerceAtLeast(0f), cardAspect ?: (340f / 240f))
-    val top = (areaDp - h) / 2
-    val nameNeed = LEFT_CAPTION_DROP + nameH + LEFT_CAPTION_ROW_GAP
-    val room = h * (1f - LEFT_SIDE_SCALE)
-    val rows = if (room >= nameNeed + STACK_CAPTION_GAP.value + rowH) 1 else 0
-    val side = if (room >= nameNeed || h <= 0f) LEFT_SIDE_SCALE else (1f - nameNeed / h).coerceAtLeast(0f)
+    val top = (areaDp - h) / 2 + LEFT_CARD_DROP
+    // The caption's room above the side cards, most wanted first: two name lines and the info row, two name lines, one
+    // name line and the info row, one name line; the first whose side cards stay at least [LEFT_SIDE_MIN] of the
+    // selected card wins, else one name line with the side cards shrunk to fit it.
+    fun need(lines: Int, info: Int) = LEFT_CAPTION_DROP + lines * nameH + LEFT_CAPTION_ROW_GAP + info * (STACK_CAPTION_GAP.value + rowH)
+    fun sideFor(n: Float) = if (h <= 0f) LEFT_SIDE_SCALE else minOf(LEFT_SIDE_SCALE, 1f - n / h)
+    val choice = listOf(LEFT_NAME_LINES to 1, LEFT_NAME_LINES to 0, 1 to 1, 1 to 0).firstOrNull { (l, i) -> sideFor(need(l, i)) >= LEFT_SIDE_MIN }
+    val (lines, rows) = choice ?: (1 to 0)
+    val side = sideFor(need(lines, rows)).coerceAtLeast(0f)
     val captionLeft = insetStart + w + LEFT_FIRST_GAP
-    return LeftCarouselPlace(insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, rows, bodyW)
+    return LeftCarouselPlace(insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, rows, bodyW, lines)
 }
