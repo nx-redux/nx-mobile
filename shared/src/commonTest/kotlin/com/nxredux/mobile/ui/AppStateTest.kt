@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.FakeAppSettings
 import com.nxredux.mobile.ui.keyboard.EntryFocus
 import com.nxredux.mobile.ui.keyboard.Key
@@ -1051,6 +1052,16 @@ class AppStateTest {
         state.select(2); state.padStep(NxButton.RIGHT)                    // Right
         assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
         assertEquals(LayoutShot.Games(MenuStyle.BACKDROP, vertical = true, right = true), assertIs<Screen.Onboarding>(state.screen.value).shot)
+    }
+
+    // A game list Carousel offers its orientation whatever its art type: cards and cut-outs both turn.
+    @Test fun the_game_lists_page_offers_orientation_for_every_carousel_art() = runTest {
+        for (art in CarouselArt.entries) {
+            val (state, settings) = atCustomise(controller = true)
+            settings.gameListStyle = MenuStyle.CAROUSEL; settings.carouselArt = art
+            while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+            assertTrue("Orientation" in assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label }, "$art")
+        }
     }
 
     @Test fun the_game_lists_page_steps_through_five_layouts() = runTest {
@@ -15334,6 +15345,37 @@ class AppStateTest {
         assertNull(assertIs<Screen.Games>(state.screen.value).layoutMenu)
         state.toggleLayoutMenu(); state.toggleLayoutMenu()   // the icon again closes it
         assertNull(assertIs<Screen.Games>(state.screen.value).layoutMenu)
+    }
+
+    // A game list Carousel draws its cut-out types as the Backdrop row and its card types as the Carousel row; the Backdrop
+    // switch changes only the picture behind, never the drawing, its orientation or its row.
+    @Test fun a_game_list_carousel_draws_by_art_type_and_the_backdrop_switch_never_moves_it() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.CAROUSEL; gameListOrientation = MenuOrientation.VERTICAL }
+        val state = searchState(settings)
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
+        for (art in CarouselArt.entries) {
+            settings.carouselArt = art
+            val drawn = if (art.card) MenuStyle.CAROUSEL else MenuStyle.BACKDROP
+            for (backdrop in listOf(true, false)) {
+                settings.gameListBackdrop = backdrop
+                assertEquals(drawn, state.currentStyle(), "$art $backdrop")
+                assertEquals(MenuOrientation.VERTICAL, state.currentOrientation(), "$art $backdrop")
+                assertEquals(backdrop, PictureKind.BACKGROUND in state.picturesDrawn().getValue(MenuCategory.GAMES), "$art $backdrop")
+            }
+        }
+        settings.carouselArt = CarouselArt.WHEEL
+        assertEquals(MenuStyle.BACKDROP, state.currentStyle())
+        settings.carouselArt = CarouselArt.LANDSCAPE
+        assertEquals(MenuStyle.CAROUSEL, state.currentStyle())
+    }
+
+    // The screens read the art type and the Backdrop switch with Layouts' other art settings.
+    @Test fun the_art_layout_carries_the_art_type_and_the_backdrop_switch() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { carouselArt = CarouselArt.LANDSCAPE; gameListBackdrop = false }
+        val state = searchState(settings)
+        assertEquals(CarouselArt.LANDSCAPE, state.artLayout.value.carousel)
+        assertFalse(state.artLayout.value.picture)
+        assertEquals(BackdropArt.BOX3D, state.artLayout.value.backdrop)
     }
 
     // The Layout dropdown works on every main menu tab (Home, Consoles, Collections, Tools) and respects Layout options.

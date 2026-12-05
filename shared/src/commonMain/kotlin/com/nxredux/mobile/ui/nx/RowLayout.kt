@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.settings.CarouselArt
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -309,11 +310,11 @@ internal data class CarouselRowPlace(val g: RowGeometry, val top: Float, val cap
  * neighbours are at [CAROUSEL_SIDE_SCALE], each further one [CAROUSEL_TAPER] of the one before. The selection is never
  * wider than [CAROUSEL_MAX_W]. [maxItemH] (a game list's, [carouselItemHMax]): the selection is never taller, the row
  * (its gaps, its neighbours) scaled down with it, and the place says it is [CarouselRowPlace.capped]; null, no such cap
- * (Home's row). [square] (a game list's, for square art): the card keeps the height the wide card gets and is as wide
- * as it is tall, so it is never wider than either cap allows and nothing else in the row moves.
+ * (Home's row). [cardAspect] (a game list's, [carouselCardAspect]): the card takes that shape inside the wide card's
+ * room ([cardInRoom]), so it is never larger than either cap allows and the row's gaps and scales stay; null, the wide card.
  */
 internal fun carouselRowPlace(
-    boxDp: Float, captionDp: Float, bodyW: Float? = null, maxItemH: Float? = null, square: Boolean = false,
+    boxDp: Float, captionDp: Float, bodyW: Float? = null, maxItemH: Float? = null, cardAspect: Float? = null,
 ): CarouselRowPlace {
     val spec = rowGeometry(RowStyle.CAROUSEL, false, boxDp, captionDp)
     val widthCapped = spec.scaledBy(min(1f, CAROUSEL_MAX_W / spec.itemW))
@@ -323,9 +324,26 @@ internal fun carouselRowPlace(
     }
     val cap = maxItemH?.takeIf { uncapped.itemH > it }
     val wide = cap?.let { uncapped.scaledBy(it / uncapped.itemH) } ?: uncapped
-    val g = if (square) wide.copy(itemW = wide.itemH) else wide
+    val g = cardAspect?.let { a -> cardInRoom(wide.itemW, wide.itemH, a).let { (w, h) -> wide.copy(itemW = w, itemH = h) } } ?: wide
     return CarouselRowPlace(g, rowBlockTop(boxDp, g.itemH, captionDp), capped = cap != null)
 }
+
+/**
+ * A game list Carousel card's width over its height for [art]: Square art square, Landscape art SteamGridDB's 920:430,
+ * Portrait art 2:3; a cut-out type (drawn by the Backdrop row, not as a card) square.
+ */
+internal fun carouselCardAspect(art: CarouselArt): Float = when (art) {
+    CarouselArt.LANDSCAPE -> 920f / 430f
+    CarouselArt.PORTRAIT -> 2f / 3f
+    else -> 1f
+}
+
+/**
+ * A card of [aspect] (width over height) inside a [roomW] x [roomH] room, (w, h) dp: a wider shape takes the room's
+ * width, a narrower one its height, so a square card keeps the room's height.
+ */
+internal fun cardInRoom(roomW: Float, roomH: Float, aspect: Float): Pair<Float, Float> =
+    if (aspect >= roomW / roomH) roomW to roomW / aspect else roomH * aspect to roomH
 
 /**
  * A game-list row's tiles in its area ([areaDp] tall: the box, a taken-in title room included, the kept

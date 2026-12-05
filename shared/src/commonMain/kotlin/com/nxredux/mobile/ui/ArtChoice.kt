@@ -11,10 +11,12 @@ import com.nxredux.mobile.settings.CarouselArt
 sealed interface BoxShown {
     data class Art3d(val url: String) : BoxShown
     data class Cover(val url: String) : BoxShown
-    /** A wheel (logo) whole, fitted in the slot: never cut into a case. */
-    data class Wheel(val url: String) : BoxShown
-    /** A Mix picture (a composed cut-out) whole, fitted in the slot like a wheel. */
-    data class Mix(val url: String) : BoxShown
+    /** A picture drawn whole, fitted in the slot, never cut into a case and with no shadow. */
+    sealed interface Fitted : BoxShown { val url: String }
+    /** A wheel (logo). */
+    data class Wheel(override val url: String) : Fitted
+    /** A Mix picture (a composed cut-out). */
+    data class Mix(override val url: String) : Fitted
     data object Placeholder : BoxShown
 }
 
@@ -66,12 +68,14 @@ internal fun cutOutShown(
 /**
  * A card [art] type's picture (a cut-out type has none: [cutOutShown]), or null for the placeholder: Square, then the
  * screenshot; Landscape, then the hero, then the screenshot; Portrait, then the 2D box. Wide art is [TileFit.HERO].
+ * [failed]: urls that did not load, skipped as [cutOutShown] skips them.
  */
 internal fun cardArt(
     art: CarouselArt, square: String?, landscape: String?, hero: String?, portrait: String?, box2d: String?, screenshot: String?,
+    failed: Set<String> = emptySet(),
 ): TileArt? {
-    fun crop(url: String?) = url?.let { TileArt(it, TileFit.CROP) }
-    fun wide(url: String?) = url?.let { TileArt(it, TileFit.HERO) }
+    fun crop(url: String?) = url?.takeIf { it !in failed }?.let { TileArt(it, TileFit.CROP) }
+    fun wide(url: String?) = url?.takeIf { it !in failed }?.let { TileArt(it, TileFit.HERO) }
     return when (art) {
         CarouselArt.SQUARE -> crop(square) ?: crop(screenshot)
         CarouselArt.LANDSCAPE -> wide(landscape) ?: wide(hero) ?: crop(screenshot)
@@ -91,8 +95,7 @@ internal fun panelArt(
     when (val shown = boxShown(prefer, boxart, box2d, wheel, portrait = portrait)) {
         is BoxShown.Art3d -> shown.url
         is BoxShown.Cover -> shown.url
-        is BoxShown.Wheel -> shown.url
-        is BoxShown.Mix -> shown.url
+        is BoxShown.Fitted -> shown.url
         BoxShown.Placeholder -> androidShot
     }
 
@@ -170,6 +173,6 @@ internal fun tileArt(
     return (plain ?: abstract)?.let { TileArt(it, TileFit.CROP) }
 }
 
-/** A Backdrop row's box: [boxShown] by Layouts → Backdrop art ([BackdropGame.art]); [failed]: files that did not load. */
+/** A Backdrop row's box: [cutOutShown] by the Art type ([BackdropGame.art]); [failed]: files that did not load. */
 internal fun backdropBoxShown(game: BackdropGame, failed: Set<String> = emptySet()): BoxShown =
-    boxShown(game.art, game.boxartUrl, game.box2dUrl, game.wheelUrl, failed, game.portraitUrl)
+    cutOutShown(game.art, game.boxartUrl, game.box2dUrl, game.wheelUrl, game.mixUrl, game.portraitUrl, failed)

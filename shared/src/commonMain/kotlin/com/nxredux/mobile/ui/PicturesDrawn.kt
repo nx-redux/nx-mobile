@@ -26,11 +26,15 @@ internal enum class PictureKind {
 /** What a game list draws behind its body. */
 internal enum class GameListBack { PLAIN, BACKDROP, LIST_ART }
 
-/** A game list's background in [style]: the Backdrop picture, the List's List art, else plain (the tiles carry the art; Minimal none). */
-internal fun gameListBack(style: MenuStyle): GameListBack = when (style) {
-    MenuStyle.BACKDROP -> GameListBack.BACKDROP
+/**
+ * A game list's background in its [drawn] style ([MenuStyles.drawnGameListStyle]): a Carousel's, cards or cut-outs, is
+ * the Backdrop picture while Layouts → [backdrop] is on, else plain; the List's List art; plain for the rest (the tiles
+ * carry the art; Minimal none).
+ */
+internal fun gameListBack(drawn: MenuStyle, backdrop: Boolean): GameListBack = when (drawn) {
+    MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> if (backdrop) GameListBack.BACKDROP else GameListBack.PLAIN
     MenuStyle.LIST -> GameListBack.LIST_ART
-    MenuStyle.GRID, MenuStyle.CAROUSEL, MenuStyle.MINIMAL -> GameListBack.PLAIN
+    MenuStyle.GRID, MenuStyle.MINIMAL -> GameListBack.PLAIN
 }
 
 /** What a List's List art ([listArtShown]) can draw: a boxed kind falls back to the full-screen picture for a game without it. */
@@ -49,11 +53,14 @@ private fun consoleArtKinds(art: ConsoleArt): Set<PictureKind> = when (art) {
 
 /**
  * The kinds of picture [category]'s tab can draw in [style] ([MenuCategory.GAMES]: every game list, which share one
- * layout), with Layouts → Consoles background [consoleArt] and List art [listArt]; empty for a layout of names and marks
+ * layout, in its drawn style), with Layouts → Consoles background [consoleArt], List art [listArt] and the game lists'
+ * Backdrop switch [backdrop]; empty for a layout of names and marks
  * alone (Minimal everywhere, a List with its art off, a Grid of logos). A main menu tab is never Backdrop; its arm is the
  * Carousel's body with a plain page, as the main menu draws it. Kids Mode's Apps tab draws its app tiles whatever the style.
  */
-internal fun layoutDraws(category: MenuCategory, style: MenuStyle, consoleArt: ConsoleArt, listArt: GameListArt): Set<PictureKind> = when (category) {
+internal fun layoutDraws(
+    category: MenuCategory, style: MenuStyle, consoleArt: ConsoleArt, listArt: GameListArt, backdrop: Boolean = true,
+): Set<PictureKind> = when (category) {
     // Home's tools strip draws its Android apps' icons in every layout; List Home its game's picture on the right.
     MenuCategory.HOME -> when (style) {
         MenuStyle.LIST -> setOf(PictureKind.BACKGROUND, PictureKind.APP_ICON)
@@ -62,8 +69,9 @@ internal fun layoutDraws(category: MenuCategory, style: MenuStyle, consoleArt: C
     }
     MenuCategory.GAMES -> when (style) {
         MenuStyle.LIST -> listArtKinds(listArt)
-        MenuStyle.GRID, MenuStyle.CAROUSEL -> setOf(PictureKind.TILE_ART)
-        MenuStyle.BACKDROP -> setOf(PictureKind.BACKGROUND, PictureKind.BOX_ART)
+        MenuStyle.GRID -> setOf(PictureKind.TILE_ART)
+        MenuStyle.CAROUSEL -> setOfNotNull(PictureKind.TILE_ART, PictureKind.BACKGROUND.takeIf { backdrop })
+        MenuStyle.BACKDROP -> setOfNotNull(PictureKind.BOX_ART, PictureKind.BACKGROUND.takeIf { backdrop })
         MenuStyle.MINIMAL -> emptySet()
     }
     MenuCategory.CONSOLES -> when (style) {
@@ -79,11 +87,11 @@ internal fun layoutDraws(category: MenuCategory, style: MenuStyle, consoleArt: C
     MenuCategory.APPS -> setOf(PictureKind.APP_ICON)
 }
 
-/** [layoutDraws] for every tab, each in its own style from [styles], the game lists in [gameListStyle]. */
+/** [layoutDraws] for every tab, each in its own style from [styles], the game lists in [gameListStyle] with Backdrop [backdrop]. */
 internal fun menuPictures(
-    styles: Map<MenuCategory, MenuStyle>, gameListStyle: MenuStyle, consoleArt: ConsoleArt, listArt: GameListArt,
+    styles: Map<MenuCategory, MenuStyle>, gameListStyle: MenuStyle, consoleArt: ConsoleArt, listArt: GameListArt, backdrop: Boolean,
 ): Map<MenuCategory, Set<PictureKind>> = MenuCategory.entries.associateWith { c ->
-    layoutDraws(c, if (c == MenuCategory.GAMES) gameListStyle else MenuStyles.styleOf(styles, c), consoleArt, listArt)
+    layoutDraws(c, if (c == MenuCategory.GAMES) gameListStyle else MenuStyles.styleOf(styles, c), consoleArt, listArt, backdrop)
 }
 
 /** What a change of layouts lets go of. */

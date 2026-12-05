@@ -3056,6 +3056,7 @@ class AppState(
                 if (layout.style == MenuStyle.CAROUSEL && !deps.settings.carouselArt.card) deps.settings.carouselArt = CarouselArt.SQUARE
                 if (MenuStyles.hasOrientation(layout.style)) deps.settings.gameListOrientation = layout.orientation
                 layout.alignment?.let { deps.settings.gameListVerticalAlignment = it }
+                syncArtLayout()   // the art type the list's cards or cut-outs draw
                 gridColumns = 0   // a Grid reports its own columns on its first layout
                 _layoutPicks.value++
                 _screen.value = s.copy(layoutMenu = null)   // a new screen: the page redraws in the new style, on the same game
@@ -3819,14 +3820,15 @@ class AppState(
         )
     }
     private val noArtPanel = MutableStateFlow<ArtPanel?>(null)
-    private val _artLayout = MutableStateFlow(ArtLayout(deps.settings.carouselArt.boxPrefer, deps.settings.gameListArt))
+    private val _artLayout = MutableStateFlow(artLayoutNow())
     /**
-     * Layouts → Backdrop art and List art as the screens draw them: the open list, its background, the top screen and
-     * the Game Switcher read this.
+     * Layouts' art settings as the screens draw them: the open list, its background, the top screen and the Game
+     * Switcher read this.
      */
     val artLayout: StateFlow<ArtLayout> = _artLayout.asStateFlow()
+    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.carouselArt.boxPrefer, s.gameListArt, s.carouselArt, s.gameListBackdrop) }
     /** [artLayout] follows the settings (after Settings' rows and its reset). */
-    private fun syncArtLayout() { _artLayout.value = ArtLayout(deps.settings.carouselArt.boxPrefer, deps.settings.gameListArt) }
+    private fun syncArtLayout() { _artLayout.value = artLayoutNow() }
     /** The art panel; null while closed (always, without a controller). */
     val artPanel: StateFlow<ArtPanel?> = artPanels?.panel ?: noArtPanel
 
@@ -4136,7 +4138,7 @@ class AppState(
     /** The kinds of picture every tab and the game lists draw in their layouts as set now ([menuPictures]). */
     internal fun picturesDrawn(): Map<MenuCategory, Set<PictureKind>> {
         val s = deps.settings
-        return menuPictures(s.menuStyles, gameListLayout().first, s.consoleArt, s.gameListArt)
+        return menuPictures(s.menuStyles, gameListLayout().first, s.consoleArt, s.gameListArt, s.gameListBackdrop)
     }
 
     /** Whether the game lists in [style] offer an orientation: not on two screens, where a Carousel only runs across. */

@@ -602,10 +602,10 @@ private fun BoxScope.BackdropRowItem(
 }
 
 /**
- * A game's box in its slot, by Layouts → Backdrop art then 3D → 2D → portrait → wheel ([backdropBoxShown]). The 3D box
+ * A game's box in its slot, by the Art type's chain ([backdropBoxShown]). The 3D box
  * art (or portrait art) cut-out, Fit, frameless, over its drop shadow (a black copy at [SHADOW_ALPHA], [SHADOW_DROP] down, blurred
- * [SHADOW_BLUR], unbounded so nothing clips it); the 2D front Crop-filled into the case ([BoxCover]); the wheel fitted
- * whole, never cased; else the placeholder box ([BoxPlaceholder]).
+ * [SHADOW_BLUR], unbounded so nothing clips it); the 2D front Crop-filled into the case ([BoxCover]); the wheel or Mix
+ * picture fitted whole, never cased; else the placeholder box ([BoxPlaceholder]).
  * Art that fails to load drops to the next link, so the row has no hole. While loading the slot stays blank.
  */
 @Composable
@@ -635,13 +635,7 @@ internal fun BoxArt(game: BackdropGame) {
             val (w, h) = placeholderBoxSize(maxWidth.value, maxHeight.value)
             BoxCover(shown.url, w, h, game.title) { failed = failed + shown.url }
         }
-        is BoxShown.Wheel -> InView {
-            AsyncImage(
-                model = shown.url, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
-                onState = { if (it is AsyncImagePainter.State.Error) failed = failed + shown.url },
-            )
-        }
-        is BoxShown.Mix -> InView {
+        is BoxShown.Fitted -> InView {
             AsyncImage(
                 model = shown.url, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
                 onState = { if (it is AsyncImagePainter.State.Error) failed = failed + shown.url },

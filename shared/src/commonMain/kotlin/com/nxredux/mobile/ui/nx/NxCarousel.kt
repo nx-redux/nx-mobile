@@ -81,6 +81,8 @@ fun NxCarousel(
     drained: Boolean = false,   // Home's: no ring, the selected card in colour and the rest grey ([NxMenuTile]'s drained)
     // A game list's: the lines the selection is placed by ([RowCaption]'s layoutInfo); null, those drawn.
     captionLayoutInfo: (() -> List<InfoLine>)? = null,
+    // A game list's card shape ([carouselCardAspect]), inside the wide card's room; null, the wide card.
+    cardAspect: Float? = null,
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
@@ -104,7 +106,7 @@ fun NxCarousel(
         val need = if (gameList) rememberCaptionNeed(nameStyle, infoStyle) else null
         val (g, top, capped) = carouselRowPlace(
             maxHeight.value, room, bodyW = maxWidth.value,   // held to a share of the width: the neighbours show
-            maxItemH = need?.let { carouselItemHMax(maxHeight.value, it) }, square = gameList,   // square cards for square art
+            maxItemH = need?.let { carouselItemHMax(maxHeight.value, it) }, cardAspect = cardAspect,
         )
         // Capped, the tile and its caption keep the breathing room the cap reserved over and under them
         // ([carouselMargins]).

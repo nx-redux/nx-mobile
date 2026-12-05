@@ -819,7 +819,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val minimalOpening = state.minimalOpening.collectAsState()   // a Minimal page's row being opened (its page draws the band)
     val raPanel by state.raPanel.collectAsState()   // the Details panel over the list
     val artPanel by state.artPanel.collectAsState()   // the Fetch art / Change art panel over the list
-    val artLayout by state.artLayout.collectAsState()   // Layouts → Backdrop art / List art
+    val artLayout by state.artLayout.collectAsState()   // Layouts → Art type, Backdrop, List art
     val artNameDraft by state.artNameDraft.collectAsState()   // the art panel game list's name prompt
     val dual by state.dualMenu.collectAsState()   // the menu is on the second display: the top screen has the game's details
     val current = { s.entries.getOrNull(selection.value.index) }
@@ -886,7 +886,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value, metaAlways) },
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
             artBox = artLayout.list.boxed,
-            backdropArt = artLayout.backdrop,
+            carouselArt = artLayout.carousel, picture = gameListBack(style, artLayout.picture) == GameListBack.BACKDROP,
             // The Games tab's Search icon is START's there: the global search.
             onSearch = (if (s.isTab) state::openSearch else state::openListSearch).takeIf { icons.search },
             onLayout = state::toggleLayoutMenu.takeIf { icons.layout }, layoutOpen = s.layoutMenu != null,
@@ -1007,8 +1007,9 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
             MainMenuBackground(bg, state.artLayout.collectAsState().value.list, pads) { selection.value.index }
         }
         is Screen.Games -> {
-            // Grid and Carousel: plain black, as their tabs (the tiles carry the art). Minimal: the names alone, no art.
-            val back = gameListBack(style)
+            // A Carousel, cards or cut-outs: the selected game's picture while Layouts → Backdrop is on, else plain. Grid:
+            // plain black, as its tab (the tiles carry the art). Minimal: the names alone, no art.
+            val back = gameListBack(style, state.artLayout.collectAsState().value.picture)
             if (back == GameListBack.PLAIN) {
                 Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
                 return

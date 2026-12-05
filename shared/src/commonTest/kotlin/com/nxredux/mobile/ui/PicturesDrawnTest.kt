@@ -3,7 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.settings.BackdropArt
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.MenuCategory
@@ -74,18 +74,19 @@ class PicturesDrawnTest {
      * ([menuBackground], [gameListBack], [listArtShown]) and the tiles each body builds ([gridTiles], [homeCarouselTiles],
      * [gameGridTiles], [backdropGames]). Which body a style picks mirrors the pages' `when`.
      */
-    private fun drawn(category: MenuCategory, style: MenuStyle, consoleArt: ConsoleArt, listArt: GameListArt): Set<PictureKind> {
+    private fun drawn(category: MenuCategory, style: MenuStyle, consoleArt: ConsoleArt, listArt: GameListArt, backdrop: Boolean): Set<PictureKind> {
         if (category == MenuCategory.GAMES) {
             val back = games.flatMap { e ->
-                when (gameListBack(style)) {
+                when (gameListBack(style, backdrop)) {
                     GameListBack.PLAIN -> emptySet()
                     GameListBack.BACKDROP -> setOfNotNull(BACKGROUND.takeIf { gameBackground(e) != null })
                     GameListBack.LIST_ART -> shownKinds(listArtShown(e, listArt, portrait = false))
                 }
             }
             val tiles = when (style) {
-                MenuStyle.GRID, MenuStyle.CAROUSEL -> gameGridTiles(games).flatMap(::tileKinds)
-                MenuStyle.BACKDROP -> BackdropArt.entries.flatMap { art -> backdropGames(games, art).flatMap(::backdropKinds) }
+                MenuStyle.GRID -> gameGridTiles(games).flatMap(::tileKinds)
+                MenuStyle.CAROUSEL -> CarouselArt.entries.filter { it.card }.flatMap { art -> gameGridTiles(games, art).flatMap(::tileKinds) }
+                MenuStyle.BACKDROP -> CarouselArt.entries.filterNot { it.card }.flatMap { art -> backdropGames(games, art).flatMap(::backdropKinds) }
                 MenuStyle.LIST, MenuStyle.MINIMAL -> emptyList()
             }
             return (back + tiles).toSet()
@@ -113,9 +114,24 @@ class PicturesDrawnTest {
 
     // The rule agrees with the pages' deciders ([drawn]): every tab and the game lists, in every style, with every art setting.
     @Test fun every_layout_is_said_to_draw_what_its_page_draws() {
-        for (category in MenuCategory.entries) for (style in MenuStyle.entries) for (consoleArt in ConsoleArt.entries) for (listArt in GameListArt.entries) {
-            assertEquals(drawn(category, style, consoleArt, listArt), layoutDraws(category, style, consoleArt, listArt), "$category $style $consoleArt $listArt")
+        for (category in MenuCategory.entries) for (style in MenuStyle.entries) for (consoleArt in ConsoleArt.entries) for (listArt in GameListArt.entries) for (backdrop in listOf(true, false)) {
+            assertEquals(drawn(category, style, consoleArt, listArt, backdrop), layoutDraws(category, style, consoleArt, listArt, backdrop), "$category $style $consoleArt $listArt $backdrop")
         }
+    }
+
+    // The Backdrop picture goes behind either drawing of a game list Carousel while Backdrop is on; off, the page is plain.
+    @Test fun the_backdrop_picture_follows_the_switch_behind_cards_and_cut_outs() {
+        assertEquals(GameListBack.BACKDROP, gameListBack(MenuStyle.CAROUSEL, true))
+        assertEquals(GameListBack.BACKDROP, gameListBack(MenuStyle.BACKDROP, true))
+        assertEquals(GameListBack.PLAIN, gameListBack(MenuStyle.CAROUSEL, false))
+        assertEquals(GameListBack.PLAIN, gameListBack(MenuStyle.BACKDROP, false))
+        for (backdrop in listOf(true, false)) {
+            assertEquals(GameListBack.LIST_ART, gameListBack(MenuStyle.LIST, backdrop))
+            assertEquals(GameListBack.PLAIN, gameListBack(MenuStyle.GRID, backdrop))
+            assertEquals(GameListBack.PLAIN, gameListBack(MenuStyle.MINIMAL, backdrop))
+        }
+        assertEquals(setOf(TILE_ART, BACKGROUND), layoutDraws(MenuCategory.GAMES, MenuStyle.CAROUSEL, ConsoleArt.CONTROLLER, GameListArt.SCREENSHOT, backdrop = true))
+        assertEquals(setOf(BOX_ART), layoutDraws(MenuCategory.GAMES, MenuStyle.BACKDROP, ConsoleArt.CONTROLLER, GameListArt.SCREENSHOT, backdrop = false))
     }
 
     // Minimal shows names alone on every tab but Apps and Home (its strip's app icons) and on the game lists: no picture of
@@ -136,8 +152,8 @@ class PicturesDrawnTest {
 
     private fun menu(
         styles: Map<MenuCategory, MenuStyle> = emptyMap(), games: MenuStyle = MenuStyle.LIST,
-        consoleArt: ConsoleArt = ConsoleArt.CONTROLLER, listArt: GameListArt = GameListArt.SCREENSHOT,
-    ) = menuPictures(styles, games, consoleArt, listArt)
+        consoleArt: ConsoleArt = ConsoleArt.CONTROLLER, listArt: GameListArt = GameListArt.SCREENSHOT, backdrop: Boolean = true,
+    ) = menuPictures(styles, games, consoleArt, listArt, backdrop)
 
     // Every tab is in the map, the game lists under the Games tab, each by its own style.
     @Test fun the_menu_maps_each_tab_by_its_own_style() {
@@ -155,8 +171,11 @@ class PicturesDrawnTest {
         assertEquals(PictureRelease.ALL, pictureRelease(carousel, minimal))
         assertEquals(PictureRelease.NONE, pictureRelease(minimal, carousel))
         assertEquals(PictureRelease.NONE, pictureRelease(carousel, carousel))
-        // Carousel and Grid draw the same kind of tile picture: the cache's own eviction is enough.
-        assertEquals(PictureRelease.NONE, pictureRelease(menu(games = MenuStyle.CAROUSEL), menu(games = MenuStyle.GRID)))
+        // Backdrop off drops the full-screen pictures; on again releases nothing.
+        assertEquals(PictureRelease.ALL, pictureRelease(carousel, menu(games = MenuStyle.BACKDROP, backdrop = false)))
+        assertEquals(PictureRelease.NONE, pictureRelease(menu(games = MenuStyle.BACKDROP, backdrop = false), carousel))
+        // Carousel without Backdrop and Grid draw the same kind of tile picture: the cache's own eviction is enough.
+        assertEquals(PictureRelease.NONE, pictureRelease(menu(games = MenuStyle.CAROUSEL, backdrop = false), menu(games = MenuStyle.GRID)))
         // A boxed List art still shows the screenshot where a game has no box: nothing lost; back to Screenshot drops the boxes.
         assertEquals(PictureRelease.NONE, pictureRelease(menu(listArt = GameListArt.SCREENSHOT), menu(listArt = GameListArt.BOX3D)))
         assertEquals(PictureRelease.ALL, pictureRelease(menu(listArt = GameListArt.BOX3D), menu(listArt = GameListArt.SCREENSHOT)))

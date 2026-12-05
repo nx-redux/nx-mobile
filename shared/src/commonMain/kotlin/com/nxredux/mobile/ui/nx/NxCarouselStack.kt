@@ -36,6 +36,7 @@ fun NxCarouselStack(
     alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
     onPageRows: ((Int) -> Unit)? = null,   // the items one screen shows (a game list's LEFT / RIGHT page)
     drained: Boolean = false,   // as Grid Home: no ring, the selected tile in colour, the rest grey ([NxMenuTile]'s drained)
+    cardAspect: Float = 1f,   // the card's shape ([carouselCardAspect]), inside the wide card's room
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
@@ -49,7 +50,7 @@ fun NxCarouselStack(
         // The family is the screen's (the whole window), not the body's; a window not yet measured falls back to the body.
         val screenW = if (window.width.value > 0f) window.width.value else bodyW
         val screenH = if (window.height.value > 0f) window.height.value else bodyH
-        val g = carouselStackGeometry(bodyW, bodyH, screenW, screenH, portrait, gutter = inset, alignment = alignment, square = true)
+        val g = carouselStackGeometry(bodyW, bodyH, screenW, screenH, portrait, gutter = inset, alignment = alignment, cardAspect = cardAspect)
             .centredIn(bodyH)
         if (g.slotW <= 1f || g.slotH <= 1f) return@BoxWithConstraints
         if (onPageRows != null) {

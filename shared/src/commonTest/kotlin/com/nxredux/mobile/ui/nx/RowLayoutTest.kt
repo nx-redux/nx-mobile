@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.NO_GENRE
@@ -362,7 +363,7 @@ class RowLayoutTest {
     @Test fun a_game_list_carousel_card_is_square() {
         for ((box, w, cap) in listOf(Triple(500f, null, null), Triple(500f, 411f, null), Triple(900f, 2000f, null), Triple(236f, 300f, null), Triple(500f, 900f, 180f))) {
             val wide = carouselRowPlace(box, 60f, bodyW = w, maxItemH = cap)
-            val sq = carouselRowPlace(box, 60f, bodyW = w, maxItemH = cap, square = true)
+            val sq = carouselRowPlace(box, 60f, bodyW = w, maxItemH = cap, cardAspect = 1f)
             assertEquals(sq.g.itemH, sq.g.itemW, 1e-4f)
             assertEquals(wide.g.itemH, sq.g.itemH, 1e-4f)
             assertEquals(wide.copy(g = wide.g.copy(itemW = wide.g.itemH)), sq)
@@ -370,9 +371,34 @@ class RowLayoutTest {
         }
     }
 
+    @Test fun each_card_art_type_has_its_shape() {
+        assertEquals(1f, carouselCardAspect(CarouselArt.SQUARE))
+        assertEquals(920f / 430f, carouselCardAspect(CarouselArt.LANDSCAPE))
+        assertEquals(2f / 3f, carouselCardAspect(CarouselArt.PORTRAIT))
+    }
+
+    // Landscape and Portrait cards keep inside the wide card's room: Landscape its width, Portrait its height; the row's
+    // side scale, taper and gaps are the wide card's.
+    @Test fun landscape_and_portrait_cards_fit_the_wide_cards_room() {
+        for ((box, w, cap) in listOf(Triple(500f, null, null), Triple(500f, 411f, null), Triple(900f, 2000f, null), Triple(236f, 300f, null), Triple(500f, 900f, 180f))) {
+            val wide = carouselRowPlace(box, 60f, bodyW = w, maxItemH = cap)
+            val land = carouselRowPlace(box, 60f, bodyW = w, maxItemH = cap, cardAspect = carouselCardAspect(CarouselArt.LANDSCAPE))
+            assertEquals(wide.g.itemW, land.g.itemW, 1e-4f)
+            assertEquals(wide.g.itemW * 430f / 920f, land.g.itemH, 1e-3f)
+            val tall = carouselRowPlace(box, 60f, bodyW = w, maxItemH = cap, cardAspect = carouselCardAspect(CarouselArt.PORTRAIT))
+            assertEquals(wide.g.itemH, tall.g.itemH, 1e-4f)
+            assertEquals(wide.g.itemH * 2f / 3f, tall.g.itemW, 1e-3f)
+            for (card in listOf(land, tall)) {
+                assertEquals(wide.g.copy(itemW = card.g.itemW, itemH = card.g.itemH), card.g)
+                assertEquals(rowBlockTop(box, card.g.itemH, 60f), card.top, 1e-3f)
+                assertEquals(wide.capped, card.capped)
+            }
+        }
+    }
+
     // Consoles, Collections and Tools carousels (not game art) keep the 340:240 card.
     @Test fun other_carousels_keep_their_shape() {
-        assertEquals(carouselRowPlace(500f, 60f, bodyW = 411f), carouselRowPlace(500f, 60f, bodyW = 411f, square = false))
+        assertEquals(carouselRowPlace(500f, 60f, bodyW = 411f), carouselRowPlace(500f, 60f, bodyW = 411f, cardAspect = null))
         assertEquals(340f / 240f, carouselRowPlace(500f, 60f).g.let { it.itemW / it.itemH }, 1e-4f)
     }
 

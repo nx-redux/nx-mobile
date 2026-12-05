@@ -116,4 +116,11 @@ class ArtChoiceTest {
 
     @Test fun a_failed_url_falls_to_the_next_link() =
         assertEquals(BoxShown.Cover("b2"), cutOutShown(CarouselArt.BOX3D, "b3", "b2", null, null, null, failed = setOf("b3")))
+
+    // A card whose picture does not load falls to the next link of its chain, as a cut-out does.
+    @Test fun a_card_whose_picture_failed_takes_the_next_link() {
+        assertEquals(TileArt("shot", TileFit.CROP), cardArt(CarouselArt.SQUARE, "s", null, null, null, null, "shot", failed = setOf("s")))
+        assertEquals(TileArt("h", TileFit.HERO), cardArt(CarouselArt.LANDSCAPE, null, "l", "h", null, null, "shot", failed = setOf("l")))
+        assertNull(cardArt(CarouselArt.PORTRAIT, null, null, null, "p", "b2", null, failed = setOf("p", "b2")))
+    }
 }
