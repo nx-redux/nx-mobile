@@ -149,6 +149,7 @@ internal fun RowCaption(
     roomUnder: (Float) -> Float = { Float.POSITIVE_INFINITY },
     captionLine: (() -> List<InfoLine>)? = null,
     maxRows: Int = Int.MAX_VALUE,
+    alignStart: Boolean = false,   // left-aligned from [inset]'s start instead of centred
 ) {
     val title = captionTitle()
     fun rowsOf(info: List<InfoLine>): List<List<InfoLine>> {
@@ -170,8 +171,9 @@ internal fun RowCaption(
     if (badged != null) {
         Column(
             Modifier.fillMaxWidth().offset { IntOffset(0, (selTop() + below).dp.roundToPx()) }
-                .padding(start = inset.start, end = inset.end).wrapContentWidth().captionTap(),   // the tap target is the text, not the strip
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(start = inset.start, end = inset.end).wrapContentWidth(if (alignStart) Alignment.Start else Alignment.CenterHorizontally)
+                .captionTap(),   // the tap target is the text, not the strip
+            horizontalAlignment = if (alignStart) Alignment.Start else Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(rowGap),
         ) {
             Text(badged.text, color = textColor, maxLines = nameLines, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)

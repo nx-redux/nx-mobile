@@ -1,0 +1,98 @@
+package com.nxredux.mobile.ui.nx
+
+import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.ui.MENU_BOTTOM_ROW_ROOM
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class LeftCarouselPlaceTest {
+    // The default text size's caption: an 18 sp name line (≈ 21.1 dp), 14.4 sp info rows (≈ 16.9 dp).
+    private val nameH = 21.1f
+    private val rowH = 16.9f
+    private val inset = PAGE_INSET_SIDEWAYS
+
+    private fun box(h: Float) = h - MENU_TAB_ROW_HEIGHT.value - MENU_BOTTOM_ROW_ROOM.value
+    private val smallW = 427f
+    private val smallBox = box(320f)
+    private val arts = CarouselArt.entries.filter { it == CarouselArt.PORTRAIT || it == CarouselArt.SQUARE || it == CarouselArt.LANDSCAPE }
+
+    private fun place(art: CarouselArt, box: Float = smallBox, w: Float = smallW) =
+        leftCarouselPlace(box, w, carouselCardAspect(art), inset, nameH, rowH)
+
+    // Only the small screen's box is short enough: the phone sideways (its box with and without the title room), the
+    // Nova's frame and its full screen, a tablet keep the centred row.
+    @Test fun only_the_small_screen_is_left_anchored() {
+        assertTrue(carouselLeftAnchored(smallBox))
+        for (h in listOf(box(411f), 287f, 312f, box(480f), box(800f))) assertFalse(carouselLeftAnchored(h), "box $h")
+    }
+
+    // The selected card fills the box less its margins (held to half the width, then centred), at the
+    // page inset; the caption starts beside it, under its top; the side cards all one size, their bottoms on its bottom.
+    @Test fun the_small_screens_places() {
+        for (art in arts) {
+            val p = place(art)
+            val label = "$art"
+            assertEquals(inset, p.left, 1e-3f, label)
+            assertEquals(p.selW / p.selH, carouselCardAspect(art), 1e-3f, label)
+            assertTrue(p.selW <= LEFT_CARD_MAX_SHARE * smallW + 1e-3f, label)
+            assertEquals(smallBox - p.selBottom, p.selTop, 1e-3f, label)
+            if (art == CarouselArt.PORTRAIT) assertEquals(LEFT_CARD_MARGIN, p.selTop, 1e-3f, label)
+            assertEquals(p.left + p.selW + LEFT_FIRST_GAP, p.captionLeft, 1e-3f, label)
+            assertEquals(p.captionLeft, p.itemLeft(1f), 1e-3f, label)
+            assertEquals(p.selTop + LEFT_CAPTION_DROP, p.captionTop, 1e-3f, label)
+            assertEquals(LEFT_SIDE_SCALE, p.side, 1e-3f, label)
+            for (d in 1..4) {
+                val dd = d.toFloat()
+                assertEquals(p.selBottom, p.itemTop(dd) + p.selH * p.scale(dd), 1e-3f, "$label at $d")
+                assertEquals(p.side, p.scale(dd), 1e-3f, "$label at $d")
+                if (d > 1) assertEquals(p.selW * p.side + LEFT_SIDE_GAP, p.itemLeft(dd) - p.itemLeft(dd - 1f), 1e-3f, "$label at $d")
+            }
+        }
+        val portrait = place(CarouselArt.PORTRAIT)
+        assertEquals(smallBox - 2 * LEFT_CARD_MARGIN, portrait.selH, 1e-3f)
+        assertEquals(1, portrait.captionRows)
+        assertEquals(1, place(CarouselArt.SQUARE).captionRows)
+    }
+
+    // The caption (the name, the info row where it fits) ends above the side cards, on every art and box; short of
+    // room the info row goes first, then the side cards shrink.
+    @Test fun the_caption_never_overlaps_the_row() {
+        for (art in arts) for (box in listOf(smallBox, 200f, 150f, 100f, 70f)) {
+            val p = place(art, box)
+            val captionBottom = p.captionTop + nameH + p.captionRows * (STACK_CAPTION_GAP.value + rowH)
+            assertTrue(captionBottom + LEFT_CAPTION_ROW_GAP <= p.rowTop + 1e-3f, "$art $box: $captionBottom over ${p.rowTop}")
+        }
+        val landscape = place(CarouselArt.LANDSCAPE)
+        assertEquals(0, landscape.captionRows)
+        assertEquals(LEFT_SIDE_SCALE, landscape.side, 1e-3f)
+        val tight = place(CarouselArt.LANDSCAPE, w = 300f)
+        assertTrue(tight.side < LEFT_SIDE_SCALE, "side ${tight.side}")
+    }
+
+    // The selection is drawn at the left anchor; the one before it slides off to the left fading; one step moves an
+    // item smoothly between the anchor and the first side place.
+    @Test fun the_row_slides_to_the_anchor() {
+        val p = place(CarouselArt.PORTRAIT)
+        assertEquals(p.left, p.itemLeft(0f), 1e-3f)
+        assertEquals(p.selTop, p.itemTop(0f), 1e-3f)
+        assertEquals(1f, p.scale(0f), 1e-3f)
+        assertEquals(0.5f, p.alpha(-0.5f), 1e-3f)
+        assertFalse(p.visible(-1f))
+        val mid = p.itemLeft(0.5f)
+        assertTrue(mid > p.left && mid < p.itemLeft(1f))
+        assertEquals(p.selBottom, p.itemTop(0.5f) + p.selH * p.scale(0.5f), 1e-3f)
+        // The row runs off the right edge: the last item laid out is past it.
+        assertTrue(p.itemLeft(p.reach - 1f) >= smallW)
+    }
+
+    // The right edge fades while more games follow off the screen, not when the last one is in view.
+    @Test fun the_end_fade_shows_while_the_row_overflows() {
+        val p = place(CarouselArt.PORTRAIT)
+        assertTrue(p.moreAfter(0f, 10))
+        assertTrue(p.moreAfter(5f, 10))
+        assertFalse(p.moreAfter(9f, 10))
+        assertFalse(p.moreAfter(0f, 2))
+    }
+}

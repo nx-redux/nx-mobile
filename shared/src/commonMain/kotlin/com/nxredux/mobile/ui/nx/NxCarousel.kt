@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -168,6 +170,13 @@ private fun GameListCarousel(
         val (nameH, rowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
         val area = maxHeight.value
         val bodyW = maxWidth.value
+        if (carouselLeftAnchored(area)) {
+            LeftGameListCarousel(
+                tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge,
+                layoutKey, drained, cardAspect, area, bodyW, nameSize, nameH, rowH, constraints.maxWidth,
+            )
+            return@BoxWithConstraints
+        }
         val rows = remember(area, bodyW, cardAspect, nameH, rowH) { gameCaptionRowCount(area, bodyW, cardAspect, nameH, rowH) }
         val captionH = gameCaptionH(nameH, rowH, rows)
         val place = gameCarouselPlace(area, bodyW, cardAspect, captionH, gameCaptionH(nameH, rowH, 1))
@@ -207,6 +216,75 @@ private fun GameListCarousel(
     }
 }
 
+/**
+ * A game list's horizontal Carousel on a short box ([carouselLeftAnchored], [leftCarouselPlace]): the selected card at
+ * the page's left inset, the games after it in a row of one size to its right, their bottoms on its bottom, faded at
+ * the right edge while more follow; the caption (the name on one line, the page title's line under it where it fits)
+ * left-aligned above that row. The row slides so the selection is always the card at the left.
+ */
+@Composable
+private fun BoxScope.LeftGameListCarousel(
+    tiles: List<GridTile>, selectedIndex: () -> Int,
+    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
+    captionTitle: () -> String?, captionInfo: () -> List<InfoLine>, captionLine: () -> List<InfoLine>,
+    captionBadge: () -> String?, layoutKey: Any?, drained: Boolean, cardAspect: Float?,
+    area: Float, bodyW: Float, nameSize: TextUnit, nameH: Float, rowH: Float, maxWidthPx: Int,
+) {
+    val colors = LocalNxColors.current
+    val portrait = LocalPortrait.current
+    val font = LocalNxFont.current
+    val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Start)
+    val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * STACK_INFO_SHARE, textAlign = TextAlign.Start)
+    val inset = nxPageInset()
+    val place = remember(area, bodyW, cardAspect, inset.start, nameH, rowH) {
+        leftCarouselPlace(area, bodyW, cardAspect, inset.start.value, nameH, rowH)
+    }
+    val g = remember(place) { place.swipeGeometry() }
+    if (g.itemW <= 1f || g.itemH <= 1f || tiles.isEmpty()) return
+
+    val captionInset = PageInset(place.captionLeft.dp, inset.end)
+    val avail = (bodyW - place.captionLeft).dp - inset.end
+    val availPx = maxWidthPx - with(LocalDensity.current) { place.captionLeft.dp.roundToPx() + inset.end.roundToPx() }
+    val count = tiles.size
+    val pos = rememberRowPosition(selectedIndex, count, layoutKey, tiles)
+    val glide = remember(pos) { CaptionGlide() }
+    val selTop = remember(place) { { place.selTop } }
+    val reach = remember(place) { place.reach }
+    val hasLongPress = onLongPress != null
+    val logoInset = remember(g) { rowLogoInset(g) }
+    val toolSize = carouselToolSize(g)
+
+    Box(Modifier.fillMaxSize().leftRowEndFade(place) { place.moreAfter(pos.value, count) }) {
+        NxRow(count, selectedIndex, pos, g, place.selTop, place.selH, onSelect, onOpen, onLongPress, litSelection = { true }, reach = reach) { i, isLit, at, taps ->
+            CarouselItem(tiles[i], i, isLit, at, g, place.selTop, place.selTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, null, null, drained, reach, left = place)
+        }
+    }
+
+    val captionTop = remember(place) { { place.captionTop } }
+    RowCaption(
+        captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, captionInset, avail, availPx, 0f,
+        captionTop, 0f, colors.accent,
+        stackRows = true, rowGap = STACK_CAPTION_GAP, captionBadge = captionBadge,
+        captionLine = captionLine, maxRows = place.captionRows, alignStart = true,
+    )
+}
+
+/**
+ * A left-anchored Carousel's cue that more games follow: while [more] says so, the side cards (from [place]'s row top
+ * to its bottom) fade to nothing over [NX_SCROLL_FADE] at the right edge.
+ */
+private fun Modifier.leftRowEndFade(place: LeftCarouselPlace, more: () -> Boolean): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        if (!more()) return@drawWithContent
+        val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2)
+        val top = place.rowTop.dp.toPx()
+        drawRect(
+            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - f, endX = size.width),
+            topLeft = Offset(size.width - f, top), size = Size(f, place.selBottom.dp.toPx() - top), blendMode = BlendMode.DstIn,
+        )
+    }
+
 /** A game list Carousel's sides: the row fades to nothing over [NX_SCROLL_FADE] at the left and right edges. */
 private fun Modifier.rowEdgeFade(): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
@@ -224,13 +302,25 @@ private fun BoxScope.CarouselItem(
     logoInset: Pair<Float, Float>, toolSize: ToolTileSize, portrait: Boolean, taps: ItemTaps, hasLongPress: Boolean,
     badge: String?, cardInfo: ((Int) -> List<InfoLine>)?, drained: Boolean, reach: Float = ROW_REACH,
     levelled: GameCarouselPlace? = null,
+    left: LeftCarouselPlace? = null,   // a left-anchored row's places instead ([LeftGameListCarousel])
 ) {
     val colors = LocalNxColors.current
     val geometry by rememberUpdatedState(g)
     val shownAt by rememberUpdatedState(at)
     Box(
-        Modifier.align(Alignment.TopCenter).size(g.itemW.dp, g.itemH.dp)
+        Modifier.align(if (left != null) Alignment.TopStart else Alignment.TopCenter).size(g.itemW.dp, g.itemH.dp)
             .graphicsLayer {
+                if (left != null) {
+                    // Scaled about its centre: the box moves so the scaled card's left and top land on its places.
+                    val d = i - at()
+                    val s = left.scale(d)
+                    translationX = (left.itemLeft(d) - left.selW * (1f - s) / 2).dp.toPx()
+                    translationY = (left.itemTop(d) - left.selH * (1f - s) / 2 - bandTop).dp.toPx()
+                    scaleX = s
+                    scaleY = s
+                    alpha = left.alpha(d)   // role: the card leaving the anchor fades as it slides off
+                    return@graphicsLayer
+                }
                 val r = rowItem(RowStyle.CAROUSEL, i - at(), g, reach)
                 translationX = r.dx.dp.toPx()
                 // A game list's side cards each have their own top ([GameCarouselPlace.cardTop]); Home's glide between two.
@@ -240,7 +330,7 @@ private fun BoxScope.CarouselItem(
                 alpha = if (r.visible) r.alpha.coerceIn(0f, 1f) else 0f
             }
             // The window spans the target too: during a slide an item rowItem hides must not take a touch.
-            .shownItemTaps(i, taps, hasLongPress) { rowItem(RowStyle.CAROUSEL, i - shownAt(), geometry, reach).visible },
+            .shownItemTaps(i, taps, hasLongPress) { left?.visible(i - shownAt()) ?: rowItem(RowStyle.CAROUSEL, i - shownAt(), geometry, reach).visible },
     ) {
         NxMenuTile(
             tile, lit = lit, caption = cardInfo != null,
@@ -254,7 +344,7 @@ private fun BoxScope.CarouselItem(
         val hasArt = tile is GridTile.Game || tile is GridTile.Tool && tile.backgroundUrl != null
         if (!drained || !hasArt) Box(
             Modifier.fillMaxSize().clip(RoundedCornerShape(NX_TILE_CORNER.dp))
-                .graphicsLayer { alpha = rowItem(RowStyle.CAROUSEL, i - at(), g, reach).dim }
+                .graphicsLayer { alpha = left?.dim(i - at()) ?: rowItem(RowStyle.CAROUSEL, i - at(), g, reach).dim }
                 .background(colors.background),
         )
     }

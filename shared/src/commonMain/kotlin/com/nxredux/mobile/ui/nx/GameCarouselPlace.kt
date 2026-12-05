@@ -110,3 +110,99 @@ internal fun carouselReach(g: RowGeometry, halfW: Float): Float {
     while (n < CAROUSEL_MAX_REACH && g.restDx(n.toFloat()) - g.itemW * g.sideScale(n.toFloat()) / 2 < halfW) n++
     return max(ROW_REACH, n + 1f)
 }
+
+/**
+ * Below this box height, dp, a game list's horizontal Carousel anchors the selected card at the left
+ * ([leftCarouselPlace]): a centred card with its caption under it leaves such a short box a card too small to read
+ * (a 427 × 320 dp screen's box is about 240 dp), while a phone held sideways (about 290 dp and up), the Nova and
+ * every larger screen keep the centred row.
+ */
+internal const val CAROUSEL_LEFT_BOX_MAX = 260f
+
+/** A left-anchored Carousel's side cards, of the selected card's height (the same shape), all one size. */
+internal const val LEFT_SIDE_SCALE = 0.65f
+/** dp between a left-anchored Carousel's side cards. */
+internal const val LEFT_SIDE_GAP = 12f
+/** dp from the selected card to the first side card, where the caption starts too, so the two line up. */
+internal const val LEFT_FIRST_GAP = 16f
+/** dp the selected card keeps over and under it in the box. */
+internal const val LEFT_CARD_MARGIN = 8f
+/** dp the caption starts under the selected card's top, so the name's letters line up with the card's edge. */
+internal const val LEFT_CAPTION_DROP = 6f
+/** dp the caption keeps clear above the side cards. */
+internal const val LEFT_CAPTION_ROW_GAP = 6f
+/** The selected card is at most this share of the body's width, so a Landscape card leaves its caption room. */
+internal const val LEFT_CARD_MAX_SHARE = 0.5f
+
+/** Whether a game list Carousel in a box [areaDp] tall is left-anchored ([CAROUSEL_LEFT_BOX_MAX]). */
+internal fun carouselLeftAnchored(areaDp: Float): Boolean = areaDp < CAROUSEL_LEFT_BOX_MAX
+
+/**
+ * A left-anchored game list Carousel's places, dp in its box: the selected card [selW] × [selH] at ([left], [selTop]),
+ * the side cards [side] of its size running to the right with their bottoms on its bottom, the caption from
+ * ([captionLeft], [captionTop]) above them with [captionRows] info rows (0 or 1), the body [bodyW] wide.
+ * An item [d] steps from the selection (index − position, any sign) moves linearly between the places, so a slide glides;
+ * the items before the selection slide off to the left and fade.
+ */
+internal data class LeftCarouselPlace(
+    val left: Float, val selTop: Float, val selW: Float, val selH: Float, val side: Float,
+    val captionLeft: Float, val captionTop: Float, val captionRows: Int, val bodyW: Float,
+) {
+    val selBottom: Float get() = selTop + selH
+    /** The side cards' top. */
+    val rowTop: Float get() = selBottom - selH * side
+
+    fun scale(d: Float): Float = when {
+        d <= 0f -> 1f
+        d < 1f -> 1f + (side - 1f) * d
+        else -> side
+    }
+
+    fun itemLeft(d: Float): Float =
+        if (d <= 1f) left + d * (selW + LEFT_FIRST_GAP) else left + selW + LEFT_FIRST_GAP + (d - 1f) * (selW * side + LEFT_SIDE_GAP)
+
+    fun itemTop(d: Float): Float = selBottom - selH * scale(d)
+
+    fun visible(d: Float): Boolean = d > -1f && itemLeft(d) < bodyW
+
+    fun alpha(d: Float): Float = if (!visible(d)) 0f else if (d < 0f) 1f + d else 1f
+
+    /** The black layer over an item: none on the selection, the side cards' one darkness on all of them. */
+    fun dim(d: Float): Float = 0.6f * min(kotlin.math.abs(d), 1f)
+
+    /** Steps out an item can show: one past the first whose left edge is past the body's right edge. */
+    val reach: Float get() {
+        var n = 1
+        while (n < CAROUSEL_MAX_REACH && itemLeft(n.toFloat()) < bodyW) n++
+        return max(ROW_REACH, n + 1f)
+    }
+
+    /**
+     * Whether the last of [count] games runs past the body's right edge with the row at [at] (the shown position):
+     * the side cards then fade out over [NX_SCROLL_FADE] there, the app's cue that more follow.
+     */
+    fun moreAfter(at: Float, count: Int): Boolean = count > 0 && itemLeft(count - 1 - at) + selW * scale(count - 1 - at) > bodyW
+
+    /** The row as a [RowGeometry] for a finger's drag: the selected card's size, a side card and the gap per step. */
+    fun swipeGeometry(): RowGeometry = RowGeometry(itemW = selW, itemH = selH, scale = side, gap = LEFT_SIDE_GAP, top = selTop)
+}
+
+/**
+ * A left-anchored game list Carousel ([carouselLeftAnchored]) in a box [areaDp] tall and [bodyW] wide, its cards
+ * [cardAspect] (null: the wide card), the page insets [insetStart] and [insetEnd], the caption's name line [nameH] and
+ * info row [rowH]. The selected card is as tall as the box less [LEFT_CARD_MARGIN] over and under it, never wider than
+ * [LEFT_CARD_MAX_SHARE] of the body, centred in the box. The caption needs its room above the side cards: where the
+ * name and the info row don't fit there, the info row goes; where the name alone doesn't, the side cards shrink.
+ */
+internal fun leftCarouselPlace(
+    areaDp: Float, bodyW: Float, cardAspect: Float?, insetStart: Float, nameH: Float, rowH: Float,
+): LeftCarouselPlace {
+    val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * bodyW, (areaDp - 2 * LEFT_CARD_MARGIN).coerceAtLeast(0f), cardAspect ?: (340f / 240f))
+    val top = (areaDp - h) / 2
+    val nameNeed = LEFT_CAPTION_DROP + nameH + LEFT_CAPTION_ROW_GAP
+    val room = h * (1f - LEFT_SIDE_SCALE)
+    val rows = if (room >= nameNeed + STACK_CAPTION_GAP.value + rowH) 1 else 0
+    val side = if (room >= nameNeed || h <= 0f) LEFT_SIDE_SCALE else (1f - nameNeed / h).coerceAtLeast(0f)
+    val captionLeft = insetStart + w + LEFT_FIRST_GAP
+    return LeftCarouselPlace(insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, rows, bodyW)
+}
