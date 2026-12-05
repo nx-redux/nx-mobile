@@ -2011,6 +2011,7 @@ class AppState(
             .onSuccess {
                 libraryDirty = false   // the index is this scan's
                 homeReadable()
+                moveExtraArtOnce()
                 collectionCounter.refreshCollectionsFlag()   // the scan just walked the tree, so the first show can carry the row
                 showSystems(it.playableSystems(readHidden()))
                 then?.invoke(systemsCache)
@@ -2133,6 +2134,7 @@ class AppState(
         homeReadable()
         ensureSkeleton(root)
         collectionCounter.refreshCollectionsFlag()   // the probe showed the tree readable: the Collections row may appear now
+        moveExtraArtOnce()
     }
 
     /**
@@ -3834,6 +3836,26 @@ class AppState(
             val art = tryOrAny({ return@launch }) { scanner.readArt(from, reuse) }
             mutateIndex(IndexRefresh(rows = true, openList = true, ui = true)) { current -> current?.takeIf { it === from }?.withArt(art) } ?: return@launch
             withContext(uiContext) { artworkScreens?.libraryChanged() }
+        }
+    }
+
+    /** [moveExtraArtOnce] ran in this process. */
+    private var extraArtMoveStarted = false
+
+    /**
+     * Once per start, with the library readable: the extra folders' art still in their older home mirrors moves into
+     * the home console folders ([ArtworkController.moveExtraArt]), in the background; the extras offline or not listed
+     * wait for a later start. Art the move changed is read again ([checkArt]).
+     */
+    private fun moveExtraArtOnce() {
+        val c = artworkController ?: return
+        val index = libraryIndex.snapshot ?: return
+        if (extraArtMoveStarted || index.extras.isEmpty()) return
+        extraArtMoveStarted = true
+        val listed = index.extras.map { it.id }.toSet() - index.offline.toSet()
+        scope.launch(deps.compute) {
+            val moved = tryOrAny({ false }) { c.moveExtraArt(deps.source, ContentRef(index.home), listed) }
+            if (moved) withContext(uiContext) { checkArt(reuse = false) }
         }
     }
 

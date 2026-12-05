@@ -1371,6 +1371,28 @@ class ArtworkControllerTest {
         assertEquals(sonic.gamePath to ArtRefs(boxart = own), rig.host.applied.last())
     }
 
+    @Test fun anExtrasMirrorArtAndInfoMoveHomeOnce() = runTest {
+        // Fetched where an earlier version put it (no console folder known: the mirror), then moved home.
+        val old = Scrape.extraGame("Sonic.md", "MD")
+        val rig = Rig(this, listOf(old))
+        rig.http.on("romnom=Sonic.md", found("ss" to "https://m/s-ss.png"))
+        rig.http.on("https://m/", OK_PNG)
+        rig.controller.fetchMissing()
+        advanceUntilIdle()
+        assertNotNull(rig.fs.bytesAt("Home/Roms/.sources/x1/Genesis/.media/screenshot/Sonic.png"))
+        val sonic = old.copy(homeFolder = "Sega Genesis (MD)")
+        rig.host.games = listOf(sonic)
+        assertNotNull(rig.controller.info!!.read(sonic))   // read from the mirror meanwhile
+        assertTrue(rig.controller.moveExtraArt(rig.fs, Scrape.home, setOf("x1")))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/Sega Genesis (MD)/.media/screenshot/Sonic.png"))
+        assertNull(rig.fs.childNames("Home/Roms/.sources/x1/Genesis/.media"))
+        assertNotNull(rig.controller.info!!.read(sonic))
+        assertFalse(rig.controller.moveExtraArt(rig.fs, Scrape.home, setOf("x1")))   // done
+        // Reset finds the moved files as the app's.
+        assertEquals(ResetResult(2), rig.controller.resetArt(null))
+        assertNull(rig.fs.childNames("Home/Roms/Sega Genesis (MD)/.media"))
+    }
+
     @Test fun anErrorOutsideTheEngineEndsTheJobPausedAndStopsKeepAlive() = runTest {
         val rig = Rig(this, listOf(tetris, zelda))
         rig.answerAll()

@@ -846,6 +846,21 @@ class ArtworkController(
     fun legacyArtMove(source: RomsSource): LegacyArtMove = LegacyArtMove(source, log, host)
 
     /**
+     * Moves extra folder games' art and info from their older home mirrors into their home console folders
+     * ([ExtraArtMove]), for the extras in [listed] not done yet, keeping this controller's written-art log, moved heroes
+     * and kept images in step. Not while an art fetch runs, nor beside a pick or a Reset (the next start tries again).
+     * True when any file moved or went: the index's refs to them are stale.
+     */
+    suspend fun moveExtraArt(source: RomsSource, home: ContentRef, listed: Set<String>): Boolean = withContext(work) {
+        singleLock.withLock { pickLock.withLock {
+            if (fetching()) return@withLock false
+            val moved = ExtraArtMove(source, log, movedHeroes, kept, host).run(home, host.allLibraryGames(), listed)
+            if (moved) tryQuietly { info?.forgetCached() }
+            moved
+        } }
+    }
+
+    /**
      * The logged screenshots that are SteamGridDB heroes, and the hand-placed heroes the one-time move kept
      * ([MovedHeroes]), as home-relative file paths (`Roms/GB/.media/screenshot/Tetris.jpg`): the scan's
      * [ArtRefs.heroShot], as the engine's [LoggedArt.hero] reads them.
