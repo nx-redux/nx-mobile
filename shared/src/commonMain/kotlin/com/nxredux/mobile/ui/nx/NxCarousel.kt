@@ -322,7 +322,7 @@ internal fun carouselCaptionNeed(nameH: Float, twoLineNameH: Float, rowH: Float,
  * [rememberCaptionRoom] measures them), a detail row in [info]; so it follows the text size.
  */
 @Composable
-private fun rememberCaptionNeed(name: TextStyle, info: TextStyle): Float {
+internal fun rememberCaptionNeed(name: TextStyle, info: TextStyle): Float {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     return remember(name, info, density) {
