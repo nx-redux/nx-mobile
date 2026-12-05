@@ -630,6 +630,19 @@ object CoreRegistry {
         vulkan = VulkanSwitch(vulkanOnly = true),
     )
 
+    // PX68K (Sharp X68000): IPL and font ROMs from <system>/keropi/. A zip loads as is ([loadsArchive]): the core lists
+    // every disk in it and keeps their writes in the save dir.
+    private val px68k = CoreDescriptor(
+        "px68k", "libpx68k_libretro_android.so", setOf("dim", "img", "d88", "88d", "hdm", "dup", "2hd", "xdf", "hdf", "cmd", "m3u", "zip"),
+        // A zip boots with its first two disks in both drives, as a playlist does.
+        defaultOptions = mapOf("px68k_archive_floppies" to "Boot Only"),
+        biosSubdir = "keropi",
+        biosFiles = listOf("iplrom.dat", "iplrom30.dat", "iplromco.dat", "iplromxv.dat", "cgrom.dat"),
+        players = 2,
+        cheats = false,   // retro_cheat_set is empty
+        name = "PX68K",
+    )
+
     // Canonical descriptors before tag views, so `all` (distinct by id) keeps plain mgba.
     private val byTag: Map<String, CoreDescriptor> = mapOf(
         "NDS" to melondsds,
@@ -663,6 +676,7 @@ object CoreRegistry {
         "WII" to dolphinWii, "GC" to dolphinGc,
         "PS2" to armsx2,
         "WIIU" to cemu,
+        "X68000" to px68k,
     )
 
     /** Extensions too generic to name a console on their own (disc images and sheets shared by many systems). */
@@ -718,6 +732,8 @@ object CoreRegistry {
         Console("wii", "Nintendo Wii", listOf("WII"), setOf("wii", "nintendo wii"), setOf("wbfs", "wia", "rvz"), rawSram = false),
         Console("gc", "Nintendo GameCube", listOf("GC"), setOf("gc", "gamecube", "nintendo gamecube"), setOf("gcm", "gcz", "tgc", "ciso"), rawSram = false),
         Console("wiiu", "Nintendo Wii U", listOf("WIIU"), setOf("wiiu", "wii u", "nintendo wii u"), setOf("wua", "wux", "wud", "rpx", "wuhb"), rawSram = false),
+        // cmd (a command line naming the disks) is left to the folder: too generic to name an X68000 game.
+        Console("x68000", "Sharp X68000", listOf("X68000"), setOf("x68000", "x68k", "sharp x68000"), setOf("dim", "d88", "88d", "hdm", "dup", "2hd", "xdf", "hdf"), rawSram = false),
     )
 
     /** Every extension some tag's core runs, console-owned or not (png, o, lmp, exe only by folder or sidecar). */
@@ -899,6 +915,7 @@ object CoreRegistry {
         "DC" to listOf(BiosNeed(listOf("dc_boot.bin"), setOf("chd", "cdi", "gdi", "cue", "m3u"), hle = HleFallback("reicast_hle_bios", "enabled"))),   // arcade sets bring their own BIOS
         "SATURN" to listOf(BiosNeed(listOf("saturn_bios.bin", "sega_101.bin", "mpr-17933.bin"), hle = HleFallback("yabasanshiro_force_hle_bios", "enabled"), anyRegion = true)),
         "PS2" to listOf(BiosNeed(emptyList(), anySuffix = ".bin")),   // the core's scan takes ".bin" only: .nvm / .mec do not count
+        "X68000" to listOf(BiosNeed(listOf("iplrom.dat", "iplrom30.dat", "iplromco.dat", "iplromxv.dat")), BiosNeed(listOf("cgrom.dat"))),
     )
 
     /** The BIOS a launch under [tag] cannot do without (checked before the core starts); empty for most tags. */

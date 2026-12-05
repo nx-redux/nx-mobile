@@ -19,7 +19,8 @@ object DiscSets {
      * Disc images a set can be made of: what a core opens itself from a playlist. Not an archive (the app unpacks one
      * before the core sees it) nor a disc's side file (`.sbi`, `.sub`).
      */
-    private val IMAGES = setOf("chd", "cue", "iso", "bin", "img", "pbp", "ccd", "toc", "mdf", "cbn", "gdi", "cdi", "cso", "zso", "rvz", "wbfs", "gcz", "ciso", "wia", "gcm")
+    private val IMAGES = setOf("chd", "cue", "iso", "bin", "img", "pbp", "ccd", "toc", "mdf", "cbn", "gdi", "cdi", "cso", "zso", "rvz", "wbfs", "gcz", "ciso", "wia", "gcm") +
+        setOf("dim", "d88", "88d", "hdm", "dup", "2hd", "xdf")   // X68000 floppies: px68k puts a playlist's first two in its drives
 
     /** [tag]'s emulator loads an `.m3u` and every disc of [set]: the scan may write a playlist for it. */
     fun playlistFits(tag: String?, set: List<String>): Boolean {

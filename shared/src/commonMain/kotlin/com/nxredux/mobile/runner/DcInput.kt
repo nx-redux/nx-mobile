@@ -33,7 +33,7 @@ object PhysicalKeys {
     const val BUTTON_Y = 100
 
     private val LETTER_TAGS = setOf("SFC", "SUPA", "FC", "FDS", "GB", "GBC", "GBA", "MGBA", "SGB", "NDS", "3DS", "VB", "LYNX",
-        "PKM", "WSC", "N64", "WII", "WIIU", "GC")
+        "PKM", "WSC", "N64", "WII", "WIIU", "GC", "X68000")
     private val SWAPPED_TAGS = setOf("DC", "NGP", "NGPC")
 
     fun modeFor(tag: String): FaceMode = when (tag.trim().uppercase()) {

@@ -27,6 +27,7 @@ internal val consoleLogosById: Map<String, DrawableResource> = mapOf(
     "gc" to Res.drawable.menu_logo_gc, "wii" to Res.drawable.menu_logo_wii, "ps2" to Res.drawable.menu_logo_ps2,
     "saturn" to Res.drawable.menu_logo_saturn,
     "wiiu" to Res.drawable.menu_logo_wiiu,
+    "x68000" to Res.drawable.menu_logo_x68000,
 )
 
 /**

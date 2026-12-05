@@ -79,7 +79,7 @@ check-tools:
 # flycast, yabasanshiro) has a curated ../LICENSES/<core>.txt instead. check-licenses fails when a core has neither.
 CORES = gambatte fceumm snes9x genesis_plus_gx mgba melondsds mupen64plus_next ppsspp \
   race mednafen_pce_fast mednafen_vb handy stella2014 prosystem a5200 mednafen_wswan mednafen_supafaust pokemini fake08 prboom gpsp pcsx_rearmed \
-  swanstation picodrive gearcoleco fbneo flycast yabasanshiro azahar dolphin armsx2 cemu
+  swanstation picodrive gearcoleco fbneo flycast yabasanshiro azahar dolphin armsx2 cemu px68k
 
 gambatte_REPO = https://github.com/libretro/gambatte-libretro
 gambatte_HASH = 77f2567d718b8973d02caa2daa8dce4953faf811
@@ -601,6 +601,15 @@ cemu_ENV = env -u CC -u CXX ANDROID_NDK_HOME=$(NDK) ANDROID_NDK_ROOT=$(NDK) \
 cemu_FLAGS = -DANDROID_STL=c++_static -DENABLE_LIBRETRO=ON -DENABLE_BLUEZ=OFF -DENABLE_FERAL_GAMEMODE=OFF \
   -DENABLE_WAYLAND=OFF -DENABLE_DISCORD_RPC=OFF -DVCPKG_TARGET_TRIPLET=arm64-android \
   -DVCPKG_HOST_TRIPLET=$(CEMU_HOST_TRIPLET)
+
+# No Brick pak: pinned at upstream HEAD on the day it was added.
+px68k_REPO = https://github.com/libretro/px68k-libretro
+px68k_HASH = 1eb9c3f469b85f7d3560bf5aa8c65f7ebcc25084
+px68k_LICENSE = COPYING midi/mt32emu/munt/mt32emu/COPYING.LESSER.txt m68000/musashi/softfloat/README.txt
+px68k_LICENSE_EXTRA = notices/px68k-musashi.txt notices/px68k-fmgen.txt
+px68k_BUILD_PATH = libretro
+# jni/Android.mk builds the VFS sources but never defines USE_LIBRETRO_VFS.
+px68k_FLAGS = APP_CFLAGS=-DUSE_LIBRETRO_VFS
 
 # Deviation from the generic pattern: ppsspp reads its data files (flash0, fonts,
 # shaders, ...) from <system>/PPSSPP/ at runtime, so stage the repo's assets/ dir

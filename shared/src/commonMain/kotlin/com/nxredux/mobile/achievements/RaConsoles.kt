@@ -23,6 +23,7 @@ object RaConsoles {
         "32X" to SEGA_32X, "COLECO" to COLECOVISION, "FBN" to ARCADE, "DC" to DREAMCAST, "SATURN" to SATURN,
         "WII" to WII, "GC" to GAMECUBE,
         // Wii U is deliberately unmapped: rcheevos has no hasher for its files.
+        // X68000 too: rcheevos names the console but has no memory map for it.
     )
     /**
      * The tag of RetroAchievements console [consoleId]: the first tag that maps to it, or the tag whose discs it is (PC

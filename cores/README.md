@@ -72,6 +72,7 @@ dependencies and Cemu's vcpkg packages are archive downloads, not git, so they a
 | dolphin | libretro/dolphin | 32c61f9d0e933331bb7087ba57e96883241b4960 | cmake 3.30.3 (LTO, GLES, patched; 34 submodules; + system/dolphin-emu/Sys 14 MB; ~15 MB stripped) | 4:09 |
 | armsx2 (PS2) | ARMSX2/ARMSX2 | 6d9511e29e3e00d5ab78899f5292b967ab850ddb (nightly-20261114) | cmake 3.30.3 (thin LTO + upstream's profile; upstream's dependency script into build/armsx2-deps; GLES/Vulkan; page size read at runtime, so 4 KB and 16 KB kernels; games open through the libretro VFS, no ISO copy; + system/pcsx2/resources 11 MB; 33.5 MB stripped) | 5:12 |
 | cemu (Wii U) | WizzardSK/cemu-libretro | dbf18093970bd3091e201a0a893eacd0256f9c26 (libretro branch, upstream Cemu 2.6-411-gb487cb70) | cmake 3.30.3 (Vulkan only, patched: Stacked layout, no cursor, screens keep their last picture; ~95 vcpkg packages built for arm64-android into a binary cache under build/cemu-vcpkg-cache; needs pkg-config and autotools; 22 MB stripped) | 2:09 (packages from the binary cache) |
+| px68k (X68000) | libretro/px68k-libretro | 1eb9c3f469b85f7d3560bf5aa8c65f7ebcc25084 | ndk-build (`libretro`; 2.5 MB stripped) | |
 
 What each patch does is written above its core in `Makefile`; the notes below add what the Makefile does not say.
 
@@ -152,6 +153,11 @@ only, and the arm64 emitter (`cpu/drc/emit_arm64.c`) is in the tree.
 gearcoleco: the core also emulates the ADAM computer (disks, data packs, its EOS and SmartWRITER firmware); the app
 offers cartridges only, so `gearcoleco_cartridge_hardware` and the three `gearcoleco_adam_*` options are locked at
 their defaults (`CoreRegistry`).
+
+px68k (tag X68000) builds from `libretro/jni`, plus `USE_LIBRETRO_VFS` (`px68k_FLAGS`). It reads its IPL and font ROMs
+from `<system>/keropi/` (`biosSubdir`). The app passes a zip as is: the core lists every disk in it, boots with the first
+two (`px68k_archive_floppies`, `CoreRegistry`) and journals their writes in the save dir (`<disk>-<hash>-<size>.pxo`); a
+loose image comes through the runner's read-only VFS, so its disk writes are not kept.
 
 flycast (tag DC) builds the top-level CMake target `flycast_libretro` with flycast's own libretro Android CI flags and
 only the six submodules the Android libretro build uses. `LICENSES/flycast.txt` (flycast's GPL-2.0-or-later text, the
