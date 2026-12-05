@@ -252,10 +252,14 @@ fun GameListLayoutPanel(
     fun Modifier.placed(item: LayoutPanelItem) = onGloballyPositioned { placed[item] = it }
     // A tap gesture, not clickable: no full-screen ripple. Taps inside the panel stay there.
     BoxWithConstraints(Modifier.fillMaxSize().background(LocalNxColors.current.scrimModal).pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
+        // Under the icons where it fits beside the page's edge; on a screen too narrow for that, centred with even margins.
+        val endPad = nxPageInset().end - TOP_ICON_INSET
+        val panelWidth = PANEL_WIDTH.coerceAtMost((maxWidth - MENU_SIDE_MARGIN * 2).coerceAtLeast(CELL))
+        val underIcons = panelWidth + endPad + MENU_SIDE_MARGIN <= maxWidth
         Column(
-            Modifier.align(Alignment.TopEnd)
-                .padding(top = top, end = nxPageInset().end - TOP_ICON_INSET)
-                .width(PANEL_WIDTH.coerceAtMost((maxWidth - MENU_SIDE_MARGIN * 2).coerceAtLeast(CELL)))
+            Modifier.align(if (underIcons) Alignment.TopEnd else Alignment.TopCenter)
+                .padding(top = top, end = if (underIcons) endPad else 0.dp)
+                .width(panelWidth)
                 .heightIn(max = (maxHeight - top - MENU_SIDE_MARGIN).coerceAtLeast(CELL))
                 .background(colors.modalPanel, PANEL_SHAPE)
                 .pointerInput(Unit) { detectTapGestures { } }
