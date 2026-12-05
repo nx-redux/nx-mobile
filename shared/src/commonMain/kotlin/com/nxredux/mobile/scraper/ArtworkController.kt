@@ -281,7 +281,7 @@ class ArtworkController(
         if (!available) return null
         return scope.launch(work) {
             // Before the games are read: the art it moves home is what the queue and the counts must see.
-            tryQuietly { host.moveExtraArt() }
+            tryOrAny({}) { host.moveExtraArt() }   // a failed move never keeps the fetch from starting
             val picks = tryOrAny({ emptyMap() }) { store.picks() }
             refreshSharing()
             // Only the games it may queue: each one's info file is read for [pick].
