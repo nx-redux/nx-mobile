@@ -115,6 +115,8 @@ data class NxColors(
     val scrimModal: Color = Color(0xB3000000)
     /** Around the Settings help note (NxSettingInfoPopup): everything but the focused row, black at 80%. */
     val scrimHelp: Color = Color(0xCC000000)
+    /** Under the Layout panel (GameListLayoutMenu): lighter than [scrimModal], as a pick applies at once and the list behind shows it. */
+    val scrimLayout: Color = Color(0x59000000)
     /** NxLoadingOverlay's scrim: darker than [scrimModal], so its message reads over list text. */
     val scrimLoading: Color = Color(0xE6000000)
     /** A modal's panel: NxModal, GameSettingsModal, GameListLayoutMenu, RaPanelView, NxTouchRows' picker. */
