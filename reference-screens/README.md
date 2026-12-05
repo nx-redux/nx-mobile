@@ -25,3 +25,11 @@ is Mario Kart - Super Circuit.
 
 The same layouts as Portrait art with square cards. On nx_333 the square cover is capped at half the body's width, so it
 is shorter than the band and centred in it; the gaps stay even (about 18 dp over and under it).
+
+## Game list, Carousel, Landscape art (`game-list-carousel-landscape.webp`)
+
+- **nx_333**: a wide card's caption goes under the row, left-aligned at the page inset (one name line, then the first
+  genre · year). The cover is large (about 141 dp tall), the previous and next games peek at the edges with fades, and
+  title to cover, cover to name and info line to tabs are three even gaps (about 24 dp).
+- **nx_phone**, **nx_nova**, **nx_foldcover**: the centred layout with wide cards; the caption is the name, the
+  release, then the genre pills; the block evenly spaced between the title and the tabs.
