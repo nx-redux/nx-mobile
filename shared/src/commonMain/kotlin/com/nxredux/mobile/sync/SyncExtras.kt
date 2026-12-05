@@ -15,7 +15,8 @@ import kotlinx.serialization.json.Json
  * [landing] is the name in the receiving console folder.
  * [key] is the sender's `hashes.json` key (`.sources/<id>/<dir>/<file>`, as `RaFingerprints.of`).
  * [landingKey] is that key after landing (`<file>`, or `<folder>/<file>` for a disc folder).
- * [art] is the art paths relative to the sender's home `Roms/` (`.sources/<id>/…/.media/<slot>/<name>`).
+ * [art] is the art paths relative to the sender's home `Roms/` (`<console folder>/.media/<slot>/<name>`, or the
+ * extra's home mirror `.sources/<id>/…/.media/<slot>/<name>` for art not moved home yet).
  */
 @Serializable
 data class ExtraUnit(
@@ -37,11 +38,11 @@ object SyncExtras {
     /**
      * Every assigned extra-folder game of [index] whose extra is in [roots] (a real path). A disc-folder game
      * (`lookupDir != dir`) is its folder; a loose game is its file plus [companions] (names beside it). Art is every
-     * index art ref under [homeRoms]`/.sources/`, relative to [homeRoms].
+     * index art ref under [homeRoms] (its home console folder's, or its mirror's), relative to [homeRoms].
      */
     suspend fun units(index: LibraryIndex, roots: List<ExtraRoot>, homeRoms: String, companions: suspend (IndexedGame) -> List<String>): ExtrasManifest {
         val byId = roots.associateBy { it.id }
-        val sourcesPrefix = "file://" + homeRoms.trimEnd('/') + "/"
+        val romsPrefix = "file://" + homeRoms.trimEnd('/') + "/"
         val out = ArrayList<ExtraUnit>()
         for (sys in index.systems) {
             if (sys.unassigned) continue
@@ -56,7 +57,7 @@ object SyncExtras {
                 val key = (listOf(".sources", g.source) + dir + g.file).joinToString("/")
                 val landingKey = if (folderGame) "${dir.last()}/${g.file}" else g.file
                 val art = listOfNotNull(g.boxart, g.box2d, g.screenshot, g.wheel, g.mix).map(FileRefs::unversioned)
-                    .filter { it.startsWith("$sourcesPrefix.sources/") }.map { it.removePrefix(sourcesPrefix) }
+                    .filter { it.startsWith(romsPrefix) }.map { it.removePrefix(romsPrefix) }
                 out += ExtraUnit(root.n, sys.tag.uppercase(), parent, names, landing, key, landingKey, art)
             }
         }
