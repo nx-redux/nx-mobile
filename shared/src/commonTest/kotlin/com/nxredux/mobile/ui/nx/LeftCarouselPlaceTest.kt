@@ -204,4 +204,50 @@ class LeftCarouselPlaceTest {
         val ra = listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 22"), InfoLine(InfoKind.NEXT, "Next: Boss"))
         assertEquals(listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 22")), leftCaptionLine(ra))
     }
+    // Cut-outs on the small screen: a box kind takes LEFT_CUTOUT_SHARE of the Portrait card's height, the room it frees
+    // shared over and under it, the caption beside it with one info row; each cut-out is as tall as that place, the next one starting past the selection's drawn
+    // edge, the rest LEFT_SIDE_GAP apart between drawn edges, the previous one LEFT_SIDE_GAP left of it, all bottoms on
+    // the selection's. Equal widths are the card row exactly.
+    @Test fun the_small_screens_cut_outs() {
+        val portrait = place(CarouselArt.PORTRAIT)
+        for (art in listOf(CarouselArt.BOX3D, CarouselArt.BOX2D)) {
+            val p = leftCarouselPlace(smallBox, smallW, cutOutKindAspect(art), inset, nameH, rowH, share = LEFT_CUTOUT_SHARE)
+            assertFalse(p.under, "$art")
+            assertEquals(1, p.captionRows, "$art")
+            assertEquals(portrait.selH * LEFT_CUTOUT_SHARE, p.selH, 1e-3f, "$art")
+            assertEquals(p.selTop - portrait.selTop, portrait.selBottom - p.selBottom, 1e-3f, "$art")
+            assertTrue(p.selTop > portrait.selTop, "$art")
+            val aspects = listOf(0.78f, 0.72f, 0.9f, 2f / 3f, 0.8f, 0.75f, 0.7f)
+            val sizes = aspects.map { p.cutOutSize(it) }
+            for ((a, wh) in aspects.zip(sizes)) {
+                assertEquals(p.selH, wh.second, 1e-3f, "$art $a")
+                assertEquals(p.selH * a, wh.first, 1e-3f, "$art $a")
+            }
+            val widths = FloatArray(sizes.size) { sizes[it].first }
+            for (k in 1..4) {
+                val at = k.toFloat()
+                fun l(i: Int) = p.cutOutLeft(i, at, widths)
+                assertEquals(p.left, l(k), 1e-3f)
+                assertEquals(p.cutOutCaptionLeft(widths[k]), l(k + 1), 1e-3f)
+                assertEquals(p.left + widths[k] + LEFT_FIRST_GAP, l(k + 1), 1e-3f)
+                assertEquals(LEFT_SIDE_GAP, l(k + 2) - (l(k + 1) + widths[k + 1] * p.side), 1e-3f)
+                assertEquals(LEFT_SIDE_GAP, p.left - (l(k - 1) + widths[k - 1] * p.side), 1e-3f)
+                for (i in 0 until sizes.size) {
+                    val d = i - at
+                    assertEquals(p.selBottom, p.cutOutTop(d, sizes[i].second) + sizes[i].second * p.scale(d), 1e-3f)
+                }
+                // Through the rest the edges move on without a jump.
+                for (i in 0 until sizes.size) assertEquals(p.cutOutLeft(i, at - 1e-4f, widths), p.cutOutLeft(i, at + 1e-4f, widths), 0.05f)
+            }
+            val even = FloatArray(6) { p.selW }
+            for (i in 0 until 6) for (at in listOf(0f, 1.5f, 2f, 3.25f)) assertEquals(p.itemLeft(i - at), p.cutOutLeft(i, at, even), 1e-3f)
+        }
+        // A wide kind leaves the caption no room beside it: the caption goes under the row, at its place.
+        for (art in listOf(CarouselArt.WHEEL, CarouselArt.MIX)) {
+            val p = leftCarouselPlace(smallBox, smallW, cutOutKindAspect(art), inset, nameH, rowH, share = LEFT_CUTOUT_SHARE)
+            assertTrue(p.under, "$art")
+            assertEquals(p.captionLeft, p.cutOutCaptionLeft(p.selW * 0.8f), 1e-3f)
+            assertEquals(p.selH, p.cutOutSize(cutOutKindAspect(art)).second, 1e-3f, "$art")
+        }
+    }
 }

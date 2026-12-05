@@ -5,6 +5,7 @@ import com.nxredux.mobile.ui.BackdropGame
 import kotlin.test.Test
 import kotlin.math.min
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class CutOutRowGapTest {
     // The default text size's caption measures: 18 sp name lines (≈ 21.1 dp), 14.4 sp info rows (≈ 16.9 dp), 3 dp apart.
@@ -22,7 +23,7 @@ class CutOutRowGapTest {
 
     private fun cutOutRow(w: Float, h: Float): RowGeometry {
         val band = backdropRowPlace(BackdropSlot.BOX, true, h, 0f, captionH(w, h), bodyW = w).g
-        return band.copy(gap = cutOutRowGap(h, w, captionH(w, h), gameCaptionH(nameH, rowH, 1)))
+        return cutOutRow(band, h, w, captionH(w, h), gameCaptionH(nameH, rowH, 1))
     }
 
     /** The space between item [a]'s and item [a] + 1's drawn edges with the row at rest on [at]. */
@@ -101,5 +102,67 @@ class CutOutRowGapTest {
         assertEquals(g.itemH * BOX3D_TYPICAL_ASPECT, w(box3d.copy(boxartUrl = "b3?v=2"), known), 1e-4f)
         // The loaded shape wins over a cached one.
         assertEquals(g.itemH * 0.6f, cutOutWidths(g, listOf(box3d), mapOf(0 to 0.6f)) { known[it] }[0], 1e-4f)
+    }
+    // The cut-outs step down with distance at the Portrait cards' scales, and each sits as a Portrait card does:
+    // centred a little under the selection's centre, never lower than the selection's bottom.
+    @Test fun the_cut_outs_step_down_as_the_portrait_cards_do() {
+        for ((w, h) in screens) {
+            val p = portraitRow(w, h)
+            val g = cutOutRow(w, h)
+            val selTop = 40f
+            var last = 1f
+            for (d in 1..3) {
+                val s = rowItem(RowStyle.BACKDROP, d.toFloat(), g).scale
+                assertEquals(p.sideScale(d.toFloat()), s, 1e-4f, "step $d on $w x $h")
+                assertTrue(s < last, "step $d on $w x $h smaller than the one before")
+                last = s
+                val centre = carouselSideTop(selTop, g.itemH, s) + g.itemH / 2
+                val dropped = selTop + g.itemH * (0.5f + CAROUSEL_SIDE_DROP)
+                assertEquals(minOf(dropped, selTop + g.itemH - g.itemH * s / 2), centre, 1e-3f, "step $d on $w x $h")
+                assertTrue(centre + g.itemH * s / 2 <= selTop + g.itemH + 1e-3f)
+            }
+            assertEquals(selTop, carouselSideTop(selTop, g.itemH, 1f), 1e-4f)
+            val place = gameCarouselPlace(h, w, carouselCardAspect(CarouselArt.PORTRAIT), captionH(w, h), gameCaptionH(nameH, rowH, 1))
+            for (d in listOf(0f, 0.5f, 1f, 2f, 2.5f, 3f)) {
+                assertEquals(place.cardTop(d), carouselSideTop(place.selTop, place.g.itemH, place.g.sideScale(d)), 1e-4f)
+            }
+        }
+    }
+
+    // A slide glides: each cut-out's place and size change continuously through every rest, whatever the widths.
+    @Test fun a_sliding_cut_out_row_glides() {
+        val (w, h) = screens[0]
+        val g = cutOutRow(w, h)
+        val widths = cutOutWidths(g, row(7), mapOf(0 to 0.7f, 1 to 1f, 2 to 0.6f, 3 to 0.8f, 4 to 0.75f, 5 to 0.9f, 6 to 0.66f))
+        for (k in 1..5) for (i in 0 until 7) {
+            val before = rowItemDxVar(g, i, k - 1e-4f, widths)
+            val after = rowItemDxVar(g, i, k + 1e-4f, widths)
+            assertEquals(before, after, 0.05f, "item $i through rest $k")
+            val sBefore = rowItem(RowStyle.BACKDROP, i - (k - 1e-4f), g).scale
+            val sAfter = rowItem(RowStyle.BACKDROP, i - (k + 1e-4f), g).scale
+            assertEquals(sBefore, sAfter, 1e-3f, "item $i's size through rest $k")
+        }
+    }
+    // The row runs past both screen edges for every cut-out shape: within its reach, at rest, an item drawn (not faded
+    // out) lies wholly past each edge, so the outermost ones on screen are cut by the edge.
+    @Test fun the_cut_out_row_runs_past_both_edges() {
+        val shapes = listOf(PLACEHOLDER_ASPECT, 0.6f, 554f / 705f, 4f / 3f, 3f)
+        for ((w, h) in screens) for (a in shapes) {
+            val g = cutOutRow(w, h)
+            val n = 61
+            val k = 30
+            val widths = cutOutWidths(g, row(n), (0 until n).associateWith { a })
+            val reach = cutOutReach(g, widths, w / 2)
+            fun edge(i: Int, sign: Int) = sign * rowItemDxVar(g, i, k.toFloat(), widths) - widths[i] * rowItem(RowStyle.BACKDROP, (i - k).toFloat(), g, reach).scale / 2
+            for (sign in listOf(1, -1)) {
+                val past = (1 until reach.toInt()).firstOrNull { m -> edge(k + sign * m, sign) >= w / 2 }
+                assertTrue(past != null, "$a on $w x $h, side $sign, reach $reach")
+                assertTrue(rowItem(RowStyle.BACKDROP, past.toFloat(), g, reach).let { it.visible && it.alpha > 0f })
+            }
+        }
+        // The main menu's rows keep their four steps and fade.
+        val g = RowGeometry(itemW = 150f, itemH = 160f, scale = 0.62f, gap = 14f, top = 0f)
+        assertEquals(0.13f, rowItem(RowStyle.BACKDROP, 3.5f, g).alpha, 1e-4f)
+        assertTrue(!rowItem(RowStyle.BACKDROP, 4f, g).visible)
     }
 }

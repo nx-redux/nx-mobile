@@ -54,11 +54,17 @@ internal data class GameCarouselPlace(
      * would put its bottom under the selected card's, so a side card never reaches the caption. Continuous in [d], so a
      * sliding card glides.
      */
-    fun cardTop(d: Float): Float {
-        val h = g.itemH * g.sideScale(d)
-        val centre = minOf(selTop + g.itemH * (0.5f + CAROUSEL_SIDE_DROP), selTop + g.itemH - h / 2)
-        return centre - g.itemH / 2
-    }
+    fun cardTop(d: Float): Float = carouselSideTop(selTop, g.itemH, g.sideScale(d))
+}
+
+/**
+ * The top of an [itemH] tall box scaled about its centre by [scale] in a row whose selection's top is [selTop]: centred
+ * [CAROUSEL_SIDE_DROP] of [itemH] under the selection's centre, or higher where that would put its bottom under the
+ * selection's.
+ */
+internal fun carouselSideTop(selTop: Float, itemH: Float, scale: Float): Float {
+    val centre = minOf(selTop + itemH * (0.5f + CAROUSEL_SIDE_DROP), selTop + itemH - itemH * scale / 2)
+    return centre - itemH / 2
 }
 
 /**
@@ -178,6 +184,11 @@ internal const val LEFT_UNDER_BOTTOM = 3f
  * rhythm: a little smaller, so the block breathes, the room it frees spread over the three gaps alike.
  */
 internal const val LEFT_WIDE_CARD_SHARE = 0.85f
+/**
+ * A cut-out's selected place beside its caption, of the height a card's would get: a 3D box reads larger than a card of
+ * its height, so a smaller one gives the caption, the side items and the gaps more room.
+ */
+internal const val LEFT_CUTOUT_SHARE = 0.88f
 /** The selected card is at most this share of the body's width, so a Landscape card leaves its caption room. */
 internal const val LEFT_CARD_MAX_SHARE = 0.5f
 /**
@@ -202,6 +213,7 @@ internal data class LeftCarouselPlace(
     val left: Float, val selTop: Float, val selW: Float, val selH: Float, val side: Float,
     val captionLeft: Float, val captionTop: Float, val captionRows: Int, val bodyW: Float, val nameLines: Int = 1,
     val under: Boolean = false,   // the caption under the row, from [captionTop] down, instead of beside the card
+    val roomW: Float = selW,   // the most a cut-out ([cutOutSize]) may be wide in the selected place
 ) {
     val selBottom: Float get() = selTop + selH
     /** The side cards' top. */
@@ -248,6 +260,59 @@ internal data class LeftCarouselPlace(
 
     /** The row as a [RowGeometry] for a finger's drag: the selected card's size, a side card and the gap per step. */
     fun swipeGeometry(): RowGeometry = RowGeometry(itemW = selW, itemH = selH, scale = side, gap = LEFT_SIDE_GAP, top = selTop)
+
+    /**
+     * A cut-out of [aspect] (width over height) at full size, (w, h) dp: the selected card's height, as wide as its shape
+     * makes it up to [roomW]; a wider one is that wide and shorter. Sized to its drawn picture, the box has no empty
+     * sides, so the row's gaps are between the edges the eye sees.
+     */
+    fun cutOutSize(aspect: Float): Pair<Float, Float> = cardInRoom(roomW, selH, aspect)
+
+    /** Where the caption starts beside a selected cut-out [selW] wide: [LEFT_FIRST_GAP] past its drawn edge. */
+    fun cutOutCaptionLeft(selW: Float): Float = if (under) captionLeft else left + selW + LEFT_FIRST_GAP
+
+    /** The left edge of cut-out [i] with the selection resting on [k], each [widths] wide at full size. */
+    private fun cutOutRestLeft(k: Int, i: Int, widths: FloatArray): Float {
+        var x = left
+        if (i > k) {
+            x += widths[k] + LEFT_FIRST_GAP
+            for (j in k + 1 until i) x += widths[j] * side + LEFT_SIDE_GAP
+        } else for (j in k - 1 downTo i) x -= widths[j] * side + LEFT_SIDE_GAP
+        return x
+    }
+
+    /**
+     * The left edge of cut-out [i] with the row at [pos], each [widths] wide at full size ([cutOutSize]): at rest the
+     * selection at [left], the next [LEFT_FIRST_GAP] past its drawn edge, the rest [LEFT_SIDE_GAP] apart at the side
+     * scale; between two rests each edge moves linearly, so a slide glides. Equal widths: [itemLeft] exactly.
+     */
+    fun cutOutLeft(i: Int, pos: Float, widths: FloatArray): Float {
+        val n = widths.size
+        if (n <= 1 || i !in 0 until n) return itemLeft(i - pos)
+        val k0 = kotlin.math.floor(pos).toInt().coerceIn(0, n - 2)
+        val f = pos - k0
+        return (1 - f) * cutOutRestLeft(k0, i, widths) + f * cutOutRestLeft(k0 + 1, i, widths)
+    }
+
+    /** The top of a cut-out [h] tall at full size [d] steps from the selection: its bottom on the selected one's. */
+    fun cutOutTop(d: Float, h: Float): Float = selBottom - h * scale(d)
+
+    fun cutOutVisible(i: Int, pos: Float, widths: FloatArray): Boolean {
+        val l = cutOutLeft(i, pos, widths)
+        return l + widths.getOrElse(i) { selW } * scale(i - pos) > 0f && l < bodyW
+    }
+
+    /** [moreAfter] for cut-outs [widths] wide. */
+    fun cutOutMoreAfter(at: Float, widths: FloatArray): Boolean {
+        val last = widths.size - 1
+        return last >= 0 && cutOutLeft(last, at, widths) + widths[last] * scale(last - at) > bodyW
+    }
+
+    /** [moreBefore] for cut-outs [widths] wide. */
+    fun cutOutMoreBefore(at: Float, widths: FloatArray): Boolean = widths.isNotEmpty() && cutOutLeft(0, at, widths) < 0f
+
+    /** [reach] for cut-outs no narrower than [narrowest] at full size. */
+    fun cutOutReach(narrowest: Float): Float = copy(selW = min(selW, narrowest)).reach
 }
 
 /**
@@ -260,9 +325,10 @@ internal data class LeftCarouselPlace(
  */
 internal fun leftCarouselPlace(
     areaDp: Float, bodyW: Float, cardAspect: Float?, insetStart: Float, nameH: Float, rowH: Float, insetEnd: Float = insetStart,
+    share: Float = 1f,   // of the height the card would get beside its caption ([LEFT_CUTOUT_SHARE]), the rest split over and under
 ): LeftCarouselPlace {
     val aspect = cardAspect ?: (340f / 240f)
-    val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * bodyW, (areaDp - 2 * LEFT_CARD_MARGIN).coerceAtLeast(0f), aspect)
+    val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * bodyW, (areaDp - 2 * LEFT_CARD_MARGIN).coerceAtLeast(0f) * share, aspect)
     val top = (areaDp - h) / 2 + LEFT_CARD_DROP
     // The caption's room above the side cards, most wanted first: two name lines and the info row, two name lines, one
     // name line and the info row, one name line; the first whose side cards stay at least [LEFT_SIDE_MIN] of the
@@ -275,7 +341,9 @@ internal fun leftCarouselPlace(
     val (lines, rows) = choice
     val captionLeft = insetStart + w + LEFT_FIRST_GAP
     val side = leftSidePeekScale(sideFor(need(lines, rows)).coerceAtLeast(0f), w, bodyW - captionLeft)
-    return LeftCarouselPlace(insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, rows, bodyW, lines)
+    return LeftCarouselPlace(
+        insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, rows, bodyW, lines, roomW = LEFT_CARD_MAX_SHARE * bodyW,
+    )
 }
 
 /**
@@ -290,12 +358,13 @@ private fun leftUnderPlace(
     val top = LEFT_CARD_MARGIN + LEFT_CARD_DROP
     val caption = LEFT_UNDER_NAME_GAP + nameH + STACK_CAPTION_GAP.value + rowH
     val fit = (areaDp - top - caption - LEFT_UNDER_BOTTOM).coerceAtLeast(0f)
-    val (w, h) = cardInRoom((bodyW - insetStart - insetEnd).coerceAtLeast(0f), fit * LEFT_WIDE_CARD_SHARE, aspect)
+    val roomW = (bodyW - insetStart - insetEnd).coerceAtLeast(0f)
+    val (w, h) = cardInRoom(roomW, fit * LEFT_WIDE_CARD_SHARE, aspect)
     val spare = (fit - h) / 3
     val selTop = top + spare
     val side = leftSidePeekScale(LEFT_SIDE_SCALE, w, bodyW - (insetStart + w + LEFT_FIRST_GAP))
     return LeftCarouselPlace(
-        insetStart, selTop, w, h, side, insetStart, selTop + h + spare + LEFT_UNDER_NAME_GAP, 1, bodyW, 1, under = true,
+        insetStart, selTop, w, h, side, insetStart, selTop + h + spare + LEFT_UNDER_NAME_GAP, 1, bodyW, 1, under = true, roomW = roomW,
     )
 }
 

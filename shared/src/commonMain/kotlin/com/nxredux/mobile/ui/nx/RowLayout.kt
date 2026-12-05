@@ -137,8 +137,9 @@ internal const val CONTENT_SLOT_GAP_K = 2f
 
 /**
  * Item [index]'s centre offset (dp) from the row's centre, as the handheld's Row_itemDxVar, when each item is
- * [widths] dp wide at full size (the Carousel's Tools and Collections, [CONTENT_SLOT_GAP_K]): the selection full size,
- * the others at [RowGeometry.scale], [RowGeometry.gap] between neighbouring edges whatever their widths. At rest on an
+ * [widths] dp wide at full size (the Carousel's Tools and Collections, [CONTENT_SLOT_GAP_K]; a game list's cut-outs):
+ * the selection full size, the others at their step's [RowGeometry.sideScale], [RowGeometry.gap] between neighbouring
+ * edges whatever their widths. At rest on an
  * item it is centred; between two rests either side of [pos] each centre moves linearly (beyond the ends, on along the
  * end pair's line). Equal widths: [rowItem]'s dx exactly. One item (or an index outside) follows [pos] at its width.
  */
@@ -156,8 +157,8 @@ private fun rowRestDx(g: RowGeometry, k: Int, i: Int, widths: FloatArray): Float
     val dir = if (i > k) 1 else -1
     var x = widths[k] / 2 + g.gap
     var j = k + dir
-    while (j != i) { x += widths[j] * g.scale + g.gap; j += dir }
-    return dir * (x + widths[i] * g.scale / 2)
+    while (j != i) { x += widths[j] * g.sideScale(abs(j - k).toFloat()) + g.gap; j += dir }
+    return dir * (x + widths[i] * g.sideScale(abs(i - k).toFloat()) / 2)
 }
 
 /** A tool tile's icon (dp), name (sp) and the gap between them (dp); the pair is centred as one group. */
@@ -191,8 +192,8 @@ internal data class RowItem(val dx: Float, val scale: Float, val dim: Float, val
  * [RowGeometry.scale] one step out, tapering on by [RowGeometry.sideScale]), and how it recedes: Carousel darkens (a black layer 0.45 + 0.15 × d, at most
  * 0.85), Backdrop fades (0.5 one step out, −0.12 per step, never below 0.2). Between three and four steps it fades
  * out (Carousel's tile alpha 4 − d at the capped dim, Backdrop's alpha 0.26 × (4 − d)), so nothing pops; from four
- * steps on it is hidden. A Carousel given a longer [reach] ([carouselReach]) keeps its items to it instead, fading over
- * its last step, past the screen's edges.
+ * steps on it is hidden. A row given a longer [reach] (a game list's: [carouselReach]) keeps its items to it instead,
+ * fading over its last step, past the screen's edges.
  */
 internal fun rowItem(style: RowStyle, distance: Float, g: RowGeometry, reach: Float = ROW_REACH): RowItem {
     val d = abs(distance)
@@ -206,12 +207,13 @@ internal fun rowItem(style: RowStyle, distance: Float, g: RowGeometry, reach: Fl
             RowItem(dx, scale, dim, alpha = if (d <= reach - 1f) 1f else reach - d, visible = d < reach)
         }
         RowStyle.BACKDROP -> {
+            fun receded(at: Float) = max(0.2f, 0.5f - 0.12f * (at - 1f))
             val alpha = when {
                 d <= 1f -> 1f - 0.5f * t
-                d <= 3f -> max(0.2f, 0.5f - 0.12f * (d - 1f))
-                else -> 0.26f * (4f - d)
+                d <= reach - 1f -> receded(d)
+                else -> receded(reach - 1f) * (reach - d)
             }
-            RowItem(dx, scale, dim = 0f, alpha = alpha, visible = d < 4f)
+            RowItem(dx, scale, dim = 0f, alpha = alpha, visible = d < reach)
         }
     }
 }

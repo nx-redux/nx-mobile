@@ -282,7 +282,7 @@ private fun BoxScope.LeftGameListCarousel(
  * A left-anchored Carousel's cues that more games lie off the screen: while [before] (or [after]) says so, the side
  * cards (from [place]'s row top to its bottom) fade to nothing over [NX_SCROLL_FADE] at the left (or right) edge.
  */
-private fun Modifier.leftRowEdgeFades(place: LeftCarouselPlace, before: () -> Boolean, after: () -> Boolean): Modifier =
+internal fun Modifier.leftRowEdgeFades(place: LeftCarouselPlace, before: () -> Boolean, after: () -> Boolean): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2)
@@ -299,7 +299,7 @@ private fun Modifier.leftRowEdgeFades(place: LeftCarouselPlace, before: () -> Bo
     }
 
 /** A game list Carousel's sides: the row fades to nothing over [NX_SCROLL_FADE] at the left and right edges. */
-private fun Modifier.rowEdgeFade(): Modifier =
+internal fun Modifier.rowEdgeFade(): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2)
@@ -454,7 +454,7 @@ internal fun rememberCaptionHeights(
 /** The carousel caption's name size; a game list's follows Appearance → Text size ([nxCardTitleSize]). */
 private val CAROUSEL_TITLE_SP = 18.sp
 /** The left-anchored layout's name against the caption's: 16 of 18, the page title's size. */
-private const val LEFT_NAME_SHARE = 16f / 18f
+internal const val LEFT_NAME_SHARE = 16f / 18f
 
 /**
  * The small screen's info line from the page title's [line]: the first genre only, the release year without its

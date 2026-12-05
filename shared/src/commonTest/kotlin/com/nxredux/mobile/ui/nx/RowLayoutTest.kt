@@ -262,6 +262,16 @@ class RowLayoutTest {
         assertEquals(emptyList(), carouselCaptionRows("Name", emptyList(), gameList = true))
     }
 
+    // Every Art type's horizontal caption, cards and cut-outs alike, reads name, release, then the genre's pills last.
+    @Test fun everyArtTypesCaptionIsThePyramid() {
+        val genre = InfoLine(InfoKind.GENRE, "Racing / Driving")
+        val release = InfoLine(InfoKind.RELEASE, "2001 · Nintendo")
+        for (art in com.nxredux.mobile.settings.CarouselArt.entries) {
+            assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Mario Kart", listOf(genre, release), gameList = true), "$art")
+            assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Mario Kart", listOf(release, genre), gameList = true), "$art")
+        }
+    }
+
     // A game list's horizontal Carousel: the time and achievements in the picture, the game's details under its name.
     @Test fun aGameListCarouselSplitsItsLinesByKind() {
         val time = InfoLine(InfoKind.TIME, "1h")
