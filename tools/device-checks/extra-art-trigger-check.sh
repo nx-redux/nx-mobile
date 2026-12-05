@@ -92,12 +92,21 @@ prep() {
     fi
     [ -n "$h" ] || return 1
     HERO=$h
-    send ART_MOVED art_moved --ez clear true
+    # The hooks answer only with a menu running (an install or a force-stop leaves none): start it and ask again.
+    local i
+    for i in 1 2 3 4 5 6; do
+        send ART_MOVED art_moved --ez clear true && py "sys.exit(0 if j.get('ok') and not j.get('marker') else 1)" && return 0
+        launch_app
+        sleep 5
+    done
+    return 1
 }
 
 # Moved home: the file is in the home folder and not in the mirror, the game's hero ref reads the home folder, the marker lists the extra.
 assert_moved() {
-    local label=$1
+    local label=$1 i
+    # The rescan's move runs in the background after the scan ends: give it time to land.
+    for i in $(seq 1 15); do has_file "$HHERO/$HERO" && ! has_file "$MIRROR/$HERO" && break; sleep 2; done
     if has_file "$HHERO/$HERO" && ! has_file "$MIRROR/$HERO"; then pass "$label: $HERO is in the home .media/hero, gone from the mirror"
     else fail "$label: home has it: $(has_file "$HHERO/$HERO" && echo y || echo n), mirror has it: $(has_file "$MIRROR/$HERO" && echo y || echo n)"; fi
     send ART_DUMP art_dump --es name "$NAME" || fail "$label: ART_DUMP did not answer"
