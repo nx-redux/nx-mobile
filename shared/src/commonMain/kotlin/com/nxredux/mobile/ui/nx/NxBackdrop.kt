@@ -79,6 +79,7 @@ import coil3.compose.rememberConstraintsSizeResolver
 import coil3.compose.useExistingImageAsPlaceholder
 import coil3.request.ImageRequest
 import coil3.size.Scale
+import com.nxredux.mobile.scraper.MixCompositor
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.BoxShown
@@ -355,22 +356,34 @@ internal fun cutOutRowGap(boxDp: Float, room: Float, bodyW: Float, maxItemH: Flo
 internal fun cutOutDrawnW(slotW: Float, slotH: Float, aspect: Float?): Float =
     if (aspect == null || aspect <= 0f) slotW else min(slotW, slotH * aspect)
 
-/**
- * The shape a cut-out of [art] is taken to have before its picture loads: the case for the 2D and 3D box types (most
- * 3D boxes are near it), the slot's own for Wheel and Mix (mostly wide, so drawn the slot's width).
- */
-internal fun cutOutDefaultAspect(art: CarouselArt): Float? = when (art) {
-    CarouselArt.BOX2D, CarouselArt.BOX3D -> PLACEHOLDER_ASPECT
-    else -> null
-}
+/** A 3D box render's usual shape before it loads: a front a little narrower than tall, with some of the spine. */
+internal const val BOX3D_TYPICAL_ASPECT = 0.8f
+/** Portrait art's shape (SteamGridDB's 600 x 900 grids). */
+internal const val PORTRAIT_ART_ASPECT = 2f / 3f
+/** A wheel's usual shape: a wide logo. */
+internal const val WHEEL_TYPICAL_ASPECT = 2.5f
+/** A Mix picture's usual shape: the one the app composes. */
+internal const val MIX_TYPICAL_ASPECT = MixCompositor.W.toFloat() / MixCompositor.H
 
 /**
- * Each game's drawn width at full size in a cut-out row of slot [g] ([cutOutDrawnW]): [aspects] as loaded, else the
- * [art] type's default. The row spaces them by these ([rowItemDxVar]), so the gap seen is the row's gap whatever
- * each picture's shape.
+ * The shape [game]'s cut-out is taken to have before its picture loads: a cased 2D box or the placeholder is always
+ * the case; a picture fitted whole takes its last measured shape ([known], by its ref), else its kind's usual one.
  */
-internal fun cutOutWidths(g: RowGeometry, count: Int, art: CarouselArt, aspects: Map<Int, Float>): FloatArray =
-    FloatArray(count) { i -> cutOutDrawnW(g.itemW, g.itemH, aspects[i] ?: cutOutDefaultAspect(art)) }
+internal fun cutOutExpectedAspect(game: BackdropGame, known: (String) -> Float?): Float =
+    when (val shown = backdropBoxShown(game)) {
+        is BoxShown.Cover, BoxShown.Placeholder -> PLACEHOLDER_ASPECT
+        is BoxShown.Art3d -> known(shown.url) ?: if (shown.url == game.portraitUrl) PORTRAIT_ART_ASPECT else BOX3D_TYPICAL_ASPECT
+        is BoxShown.Wheel -> known(shown.url) ?: WHEEL_TYPICAL_ASPECT
+        is BoxShown.Mix -> known(shown.url) ?: MIX_TYPICAL_ASPECT
+    }
+
+/**
+ * Each game's drawn width at full size in a cut-out row of slot [g] ([cutOutDrawnW]): [aspects] as loaded, else its
+ * expected shape ([cutOutExpectedAspect]), so a row whose pictures were measured before never shifts as they load.
+ * The row spaces them by these ([rowItemDxVar]), so the gap seen is the row's gap whatever each picture's shape.
+ */
+internal fun cutOutWidths(g: RowGeometry, games: List<BackdropGame>, aspects: Map<Int, Float>, known: (String) -> Float? = { null }): FloatArray =
+    FloatArray(games.size) { i -> cutOutDrawnW(g.itemW, g.itemH, aspects[i] ?: cutOutExpectedAspect(games[i], known)) }
 
 /**
  * A game caption's info rows (gameInfoLines' segments), the Backdrop's and the Carousel's ([carouselCaptionRows]):
@@ -570,8 +583,8 @@ fun NxBackdrop(
         // Games: each cut-out spaced by its drawn width (a picture fitted whole is often narrower than the slot), the
         // Portrait card row's gap apart, so the space seen between boxes is the same for every Art type.
         val aspects = remember(games) { mutableStateMapOf<Int, Float>() }
-        val art = games?.firstOrNull()?.art ?: CarouselArt.BOX3D
-        val gameWidths = if (games != null) cutOutWidths(g, count, art, aspects) else null
+        val known = CutOutAspects.cache
+        val gameWidths = if (games != null) cutOutWidths(g, games, aspects) { known[it] } else null
         val rowLook = when {
             gameWidths != null -> look.copy(
                 g = g.copy(gap = cutOutRowGap(maxHeight.value, cardRoom, maxWidth.value, carouselItemHMax(maxHeight.value, cardNeed))),
@@ -680,7 +693,7 @@ internal fun BoxArt(game: BackdropGame, onAspect: ((Float) -> Unit)? = null) {
                 model = request, contentScale = ContentScale.Fit,
                 onState = {
                     if (it is AsyncImagePainter.State.Error) failed = failed + url
-                    it.loadedAspect()?.let { a -> onAspect?.invoke(a) }
+                    it.loadedAspect()?.let { a -> CutOutAspects.record(url, a); onAspect?.invoke(a) }
                 },
             )
             Image(
@@ -699,7 +712,7 @@ internal fun BoxArt(game: BackdropGame, onAspect: ((Float) -> Unit)? = null) {
                 model = shown.url, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
                 onState = {
                     if (it is AsyncImagePainter.State.Error) failed = failed + shown.url
-                    it.loadedAspect()?.let { a -> onAspect?.invoke(a) }
+                    it.loadedAspect()?.let { a -> CutOutAspects.record(shown.url, a); onAspect?.invoke(a) }
                 },
             )
         }

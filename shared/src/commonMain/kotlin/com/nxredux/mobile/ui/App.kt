@@ -5,6 +5,7 @@ import com.nxredux.mobile.ui.keyboard.NxKeyboardBar
 import com.nxredux.mobile.ui.keyboard.PromptKeyboard
 import com.nxredux.mobile.ui.nx.LocalSkinPacks
 import com.nxredux.mobile.ui.nx.SkinPad
+import com.nxredux.mobile.ui.nx.CutOutAspects
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
 import com.nxredux.mobile.ui.nx.LocalNxHintBarHidden
@@ -210,6 +211,9 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
     val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
     val tabletWindow = remember(windowSize) { state.tabletWindow() }   // read again when the window changes (fold, unfold)
     LaunchedEffect(Unit) { state.loadOnce() }   // App may be composed again on the other display (the main menu there)
+    // Read at start, so a game list's first open spaces its cut-outs by their known shapes before they load.
+    val imageContext = LocalPlatformContext.current
+    LaunchedEffect(Unit) { CutOutAspects.loadOnce(imageContext) }
     ReleaseUndrawnPictures(state)
     // Settings are plain properties: every Pad theme change republishes the screen, so re-read it when the screen changes.
     val padTheme = remember(screen) { state.settings.padTheme }

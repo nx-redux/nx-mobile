@@ -1,7 +1,9 @@
 package com.nxredux.mobile.ui.nx
 
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.ui.BackdropGame
 import kotlin.test.Test
+import kotlin.math.min
 import kotlin.test.assertEquals
 
 class CutOutRowGapTest {
@@ -30,6 +32,9 @@ class CutOutRowGapTest {
         return (rowItemDxVar(g, a + 1, at.toFloat(), widths) - half(a + 1)) - (rowItemDxVar(g, a, at.toFloat(), widths) + half(a))
     }
 
+    /** [n] games of [art] with no pictures: the loaded [aspects] the tests pass decide their widths. */
+    private fun row(n: Int, art: CarouselArt = CarouselArt.BOX3D) = List(n) { BackdropGame(null, null, "Game $it", art = art) }
+
     private fun portraitGap(g: RowGeometry, a: Int): Float {
         fun item(d: Int) = rowItem(RowStyle.CAROUSEL, d.toFloat(), g)
         return (item(a + 1).dx - g.itemW * item(a + 1).scale / 2) - (item(a).dx + g.itemW * item(a).scale / 2)
@@ -52,12 +57,12 @@ class CutOutRowGapTest {
             assertEquals(p.gap, first, 1e-3f)
             assertEquals(p.gap, further, 1f)   // the tapered Portrait row's, within a dp
             for ((art, aspects) in shapes) for (a in aspects) {
-                val widths = cutOutWidths(g, 7, art, (0 until 7).associateWith { a })
+                val widths = cutOutWidths(g, row(7, art), (0 until 7).associateWith { a })
                 assertEquals(first, cutOutGap(g, widths, 3, 3), 1e-3f, "$art $a on $w x $h, selection")
                 assertEquals(first, cutOutGap(g, widths, 3, 2), 1e-3f, "$art $a on $w x $h, left")
                 assertEquals(further, cutOutGap(g, widths, 3, 4), 1f, "$art $a on $w x $h, neighbours")
             }
-            val mixed = cutOutWidths(g, 5, CarouselArt.BOX2D, mapOf(0 to PLACEHOLDER_ASPECT, 1 to 2f / 3f, 2 to PLACEHOLDER_ASPECT, 3 to 554f / 705f))
+            val mixed = cutOutWidths(g, row(5, CarouselArt.BOX2D), mapOf(0 to PLACEHOLDER_ASPECT, 1 to 2f / 3f, 2 to PLACEHOLDER_ASPECT, 3 to 554f / 705f))
             for (a in 0 until 4) assertEquals(p.gap, cutOutGap(g, mixed, 2, a), 1e-3f, "mixed $a on $w x $h")
         }
     }
@@ -69,18 +74,33 @@ class CutOutRowGapTest {
             assertEquals(placeholderBoxSize(g.itemW, g.itemH).first, cutOutDrawnW(g.itemW, g.itemH, PLACEHOLDER_ASPECT), 1e-4f)
             assertEquals(g.itemW, cutOutDrawnW(g.itemW, g.itemH, 3f), 1e-4f)          // a wide picture fills the slot's width
             assertEquals(g.itemH * 0.6f, cutOutDrawnW(g.itemW, g.itemH, 0.6f), 1e-4f)  // a tall one its height
-            val widths = cutOutWidths(g, 5, CarouselArt.BOX3D, mapOf(1 to 1f, 2 to 0.6f))
+            val widths = cutOutWidths(g, row(5), mapOf(1 to 1f, 2 to 0.6f))
             for (k in 0 until 5) assertEquals(0f, rowItemDxVar(g, k, k.toFloat(), widths), 1e-4f)
         }
     }
 
-    // Before a picture loads, a 2D or 3D box row takes the case's shape, Wheel and Mix the slot's width.
-    @Test fun an_unloaded_cut_out_takes_its_types_shape() {
+    // Before a picture loads: a cased 2D box (or the placeholder) is the case; a picture fitted whole takes its last
+    // measured shape, else its kind's usual one (3D box 0.8, portrait 2:3, wheel 2.5, Mix 4:3).
+    @Test fun an_unloaded_cut_out_takes_its_known_or_usual_shape() {
         val g = RowGeometry(itemW = 192f, itemH = 195f, scale = 0.62f, gap = 14f, top = 0f)
         val case = placeholderBoxSize(g.itemW, g.itemH).first
-        assertEquals(case, cutOutWidths(g, 1, CarouselArt.BOX2D, emptyMap())[0], 1e-4f)
-        assertEquals(case, cutOutWidths(g, 1, CarouselArt.BOX3D, emptyMap())[0], 1e-4f)
-        assertEquals(g.itemW, cutOutWidths(g, 1, CarouselArt.WHEEL, emptyMap())[0], 1e-4f)
-        assertEquals(g.itemW, cutOutWidths(g, 1, CarouselArt.MIX, emptyMap())[0], 1e-4f)
+        fun w(game: BackdropGame, known: Map<String, Float> = emptyMap()) = cutOutWidths(g, listOf(game), emptyMap()) { known[it] }[0]
+        val box3d = BackdropGame("b3?v=1", null, "G", box2dUrl = "b2?v=1", wheelUrl = "w?v=1", mixUrl = "m?v=1", portraitUrl = "p?v=1")
+        assertEquals(case, w(box3d.copy(art = CarouselArt.BOX2D)), 1e-4f)
+        assertEquals(case, w(box3d.copy(art = CarouselArt.BOX2D), mapOf("b2?v=1" to 2f)), 1e-4f)   // the case, whatever the cover
+        assertEquals(case, w(BackdropGame(null, null, "G")), 1e-4f)   // the placeholder
+        assertEquals(g.itemH * BOX3D_TYPICAL_ASPECT, w(box3d), 1e-4f)
+        assertEquals(g.itemH * PORTRAIT_ART_ASPECT, w(BackdropGame(null, null, "G", portraitUrl = "p?v=1")), 1e-4f)
+        assertEquals(g.itemW, w(box3d.copy(art = CarouselArt.WHEEL)), 1e-4f)
+        assertEquals(min(g.itemW, g.itemH * MIX_TYPICAL_ASPECT), w(box3d.copy(art = CarouselArt.MIX)), 1e-4f)
+        // A cache hit: the shape measured last time, for the 3D box, the wheel and the Mix.
+        val known = mapOf("b3?v=1" to 0.9f, "w?v=1" to 0.5f, "m?v=1" to 0.7f)
+        assertEquals(g.itemH * 0.9f, w(box3d, known), 1e-4f)
+        assertEquals(g.itemH * 0.5f, w(box3d.copy(art = CarouselArt.WHEEL), known), 1e-4f)
+        assertEquals(g.itemH * 0.7f, w(box3d.copy(art = CarouselArt.MIX), known), 1e-4f)
+        // A replaced picture has a new ref: the old shape is not used, the usual one is until it is measured.
+        assertEquals(g.itemH * BOX3D_TYPICAL_ASPECT, w(box3d.copy(boxartUrl = "b3?v=2"), known), 1e-4f)
+        // The loaded shape wins over a cached one.
+        assertEquals(g.itemH * 0.6f, cutOutWidths(g, listOf(box3d), mapOf(0 to 0.6f)) { known[it] }[0], 1e-4f)
     }
 }
