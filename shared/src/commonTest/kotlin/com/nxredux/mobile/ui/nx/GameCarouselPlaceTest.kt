@@ -42,11 +42,11 @@ class GameCarouselPlaceTest {
             val label = "${s.name} $art"
             assertTrue(p.g.itemH > 1f, label)
             val captionBottom = p.captionTop + gameCaptionH(nameH, rowH, rows(s, art))
-            assertEquals(p.selTop, s.box - captionBottom, 1f, label)
+            assertEquals(p.selTop - CAROUSEL_BLOCK_DROP, s.box - captionBottom + CAROUSEL_BLOCK_DROP, 1f, label)   // centred, then dropped
             assertEquals(p.selTop + p.g.itemH + CAPTION_GAP, p.captionTop, 1e-3f, label)
             assertTrue(captionBottom <= s.box, "$label: caption bottom $captionBottom over the tab row at ${s.box}")
-            assertTrue(p.selTop >= CAROUSEL_BLOCK_MARGIN - 1e-3f, "$label: margin over the block ${p.selTop}")
-            assertTrue(s.box - captionBottom >= CAROUSEL_BLOCK_MARGIN - 1e-3f, "$label: margin under the block")
+            assertTrue(p.selTop - CAROUSEL_BLOCK_DROP >= CAROUSEL_BLOCK_MARGIN - 1e-3f, "$label: margin over the block ${p.selTop}")
+            assertTrue(s.box - captionBottom + CAROUSEL_BLOCK_DROP >= CAROUSEL_BLOCK_MARGIN - 1e-3f, "$label: margin under the block")
         }
     }
 
@@ -105,7 +105,7 @@ class GameCarouselPlaceTest {
             val p = place(s, art)
             val label = "${s.name} $art"
             val under = s.box - (p.captionTop + gameCaptionH(nameH, rowH, n))
-            assertTrue(p.selTop >= CAROUSEL_BLOCK_MARGIN - 1e-3f && under >= CAROUSEL_BLOCK_MARGIN - 1e-3f, label)
+            assertTrue(p.selTop - CAROUSEL_BLOCK_DROP >= CAROUSEL_BLOCK_MARGIN - 1e-3f && under + CAROUSEL_BLOCK_DROP >= CAROUSEL_BLOCK_MARGIN - 1e-3f, label)
             val usual = carouselRowPlace(s.box, CAPTION_GAP + gameCaptionH(nameH, rowH, 1), s.w, cardAspect = carouselCardAspect(art)).g
             if (n > 1) assertEquals(usual, p.g, label)
             if (n < GAME_CAPTION_MAX_ROWS) {

@@ -15,6 +15,12 @@ import kotlin.math.min
  */
 internal const val CAROUSEL_BLOCK_MARGIN = 24f
 
+/**
+ * The block's drop below the box's centre, dp: the title's words sit low in their row and the tab words high in theirs,
+ * so a centred block looks high; this evens the gaps the eye sees, as [LEFT_CARD_DROP] does for small screens.
+ */
+internal const val CAROUSEL_BLOCK_DROP = 7f
+
 /** The most info rows a game list caption reserves room for: the stats or the genre, the release, the play time. */
 internal const val GAME_CAPTION_MAX_ROWS = 3
 
@@ -59,7 +65,7 @@ internal fun gameCarouselPlace(
     val base = carouselRowPlace(areaDp, CAPTION_GAP + usualCaptionH, bodyW, cardAspect = cardAspect).g
     val hMax = areaDp - 2 * CAROUSEL_BLOCK_MARGIN - CAPTION_GAP - captionH
     val g = if (base.itemH > hMax) base.scaledBy((hMax / base.itemH).coerceAtLeast(0f)) else base
-    val selTop = (areaDp - g.itemH - CAPTION_GAP - captionH) / 2
+    val selTop = (areaDp - g.itemH - CAPTION_GAP - captionH) / 2 + CAROUSEL_BLOCK_DROP
     return GameCarouselPlace(g, selTop, selTop + g.itemH + CAPTION_GAP)
 }
 
