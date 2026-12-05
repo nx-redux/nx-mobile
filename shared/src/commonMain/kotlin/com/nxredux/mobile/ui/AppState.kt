@@ -1167,11 +1167,15 @@ class AppState(
         if (r.ui) withContext(uiContext) { steps() } else steps()
     }
 
-    /** The app left the foreground: art results still waiting are written now, not left to a debounce a kill would lose. */
+    /**
+     * The app left the foreground: art results and a running job's Change art lists still waiting are written now, not
+     * left to a debounce a kill would lose.
+     */
     fun onBackground() {
         kidsUi.kidsCloseUnlock()   // the unlock PIN or sheet never waits behind another app for the kid to come back to
         if ((_screen.value as? Screen.Settings)?.section == SettingsSection.SHORTCUTS) { controlBindings.closeShortcuts(); settingsUi.refreshSettings() }
         scope.launch { libraryIndex.flushArt() }
+        artworkController?.let { c -> scope.launch { c.flushOptions() } }
     }
 
     /**

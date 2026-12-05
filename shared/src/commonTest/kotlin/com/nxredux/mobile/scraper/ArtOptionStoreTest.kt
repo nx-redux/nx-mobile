@@ -34,12 +34,17 @@ class ArtOptionStoreTest {
 
     @Test fun an_older_file_marked_wide_reads_as_every_list_complete_but_the_heroes() = runTest {
         val h = host().apply {
-            files["art_options2.json"] = """{"g":{"options":[{"slot":"SCREENSHOT","url":"http://x/a","source":"screenscraper"}],"wide":true},"h":{"options":[],"wide":false}}"""
+            files["art_options2.json"] = """{"g":{"options":[{"slot":"SCREENSHOT","url":"http://x/a","source":"screenscraper"}],"wide":true},"h":{"options":[],"wide":false},""" +
+                """"k":{"options":[{"slot":"GRID","url":"http://x/c","source":"steamgriddb"}],"wide":true}}"""
         }
         val s = ArtOptionStore(h)
         val g = s.get("g")!!
         // SteamGridDB was never asked for heroes then: Change art asks for them.
-        for (src in listOf(SourceId.SS, SourceId.LIBRETRO, SourceId.SGDB)) assertEquals(ArtSlot.entries.toSet() - ArtSlot.HERO, g.complete[src])
+        val wide = ArtSlot.entries.toSet() - ArtSlot.HERO
+        assertEquals(mapOf(SourceId.SS to wide), g.complete)
+        // ScreenScraper always (its quota); another source only when the file holds one of its options, as it may
+        // have had no key or no game then.
+        assertEquals(mapOf(SourceId.SS to wide, SourceId.SGDB to wide), s.get("k")!!.complete)
         assertEquals(1, g.options.size)
         assertTrue(s.get("h")!!.complete.isEmpty())
         s.record("h", emptyList(), NONE)   // saved in the new shape, read again the same
@@ -144,6 +149,49 @@ class ArtOptionStoreTest {
         val s = ArtOptionStore(h)
         assertFailsWith<IllegalStateException> { s.record("g", listOf(a), NONE) }
         assertTrue(h.writes.isEmpty())
+    }
+
+    @Test fun a_record_that_adds_nothing_writes_nothing() = runTest {
+        val h = host()
+        val s = ArtOptionStore(h)
+        s.record("g", listOf(a, c), ALL)
+        val writes = h.writes.size
+        s.record("g", listOf(c, a), ALL)
+        s.record("g", listOf(a), NONE)
+        assertEquals(writes, h.writes.size)
+        s.record("g", listOf(b), NONE)
+        assertEquals(writes + 1, h.writes.size)
+    }
+
+    @Test fun deferred_records_are_saved_once_the_interval_passed_or_on_flush() = runTest {
+        val h = host()
+        var now = 0L
+        val s = ArtOptionStore(h, clock = { now })
+        s.record("g", listOf(a), ALL, defer = true)
+        s.record("h", listOf(b), NONE, defer = true)
+        assertTrue(h.writes.isEmpty())
+        assertEquals(listOf(a), s.get("g")!!.options)   // in memory at once
+        now += ArtOptionStore.SAVE_EVERY_MS
+        s.record("k", listOf(c), NONE, defer = true)
+        assertEquals(1, h.writes.size)
+        assertEquals(setOf("g", "h", "k"), listOf("g", "h", "k").filter { ArtOptionStore(h).get(it) != null }.toSet())
+        s.record("g", listOf(b), NONE, defer = true)
+        assertEquals(1, h.writes.size)
+        s.flush()
+        assertEquals(2, h.writes.size)
+        assertEquals(listOf(a, b), ArtOptionStore(h).get("g")!!.options)
+        s.flush()   // nothing new
+        assertEquals(2, h.writes.size)
+    }
+
+    @Test fun any_saving_change_takes_the_deferred_records_with_it() = runTest {
+        val h = host()
+        val s = ArtOptionStore(h, clock = { 0L })
+        s.record("g", listOf(a), NONE, defer = true)
+        s.setPick("h", ArtSlot.BOX_2D, "k")
+        assertEquals(listOf(a), ArtOptionStore(h).get("g")!!.options)
+        s.flush()
+        assertEquals(1, h.writes.size)
     }
 
     @Test fun corrupt_file_is_kept_aside_then_store_starts_empty() = runTest {

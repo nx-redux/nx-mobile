@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlin.time.TimeSource
 
 /** The slots whose candidate images are kept for Change art: every hit kind (the mix too: ScreenScraper's own). */
 val OPTION_SLOTS: Set<ArtSlot> = ArtSlot.entries.toSet()
@@ -47,11 +48,17 @@ data class GameOptions(
 
 /**
  * The per-game option links, one JSON file in app-private storage ([ArtworkHost.writePrivate]), loaded once and saved
- * whole on every change. An absent file is empty; a failed read ([ArtworkHost.readPrivate] throws) is neither cached
- * nor saved over: the call fails and the next one reads again.
+ * whole on every change, but for a deferred [record]: the file grows with the library, so a bulk job's records are saved
+ * at most every [SAVE_EVERY_MS] ([clock]) and at [flush]. An absent file is empty; a failed read
+ * ([ArtworkHost.readPrivate] throws) is neither cached nor saved over: the call fails and the next one reads again.
  */
-class ArtOptionStore(private val host: ArtworkHost, private val name: String = FILE) {
+class ArtOptionStore(
+    private val host: ArtworkHost, private val name: String = FILE,
+    private val clock: () -> Long = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } },
+) {
     companion object {
+        /** A deferred [record] saves once this long passed since the last save. */
+        const val SAVE_EVERY_MS = 60_000L
         const val FILE = "art_options2.json"
         /** The pick of a slot whose art the user deleted: no option is current there, and no fetch fills it. */
         const val CLEARED = ""
@@ -61,6 +68,9 @@ class ArtOptionStore(private val host: ArtworkHost, private val name: String = F
     private val mutex = Mutex()
     private val BAD_NAME = name.removeSuffix(".json") + ".bad.json"
     private var games: MutableMap<String, GameOptions>? = null
+    /** Records in memory that the file lacks yet ([record] deferred). */
+    private var unsaved = false
+    private var savedAt = 0L
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = MapSerializer(String.serializer(), GameOptions.serializer())
 
@@ -72,11 +82,19 @@ class ArtOptionStore(private val host: ArtworkHost, private val name: String = F
             host.writePrivate(BAD_NAME, text)   // keep the unreadable file aside; a throw here: not cached
             emptyMap()
         }
+        savedAt = clock()
         map.mapValues { (_, g) -> g.withoutDroppedSources().withoutWide() }.toMutableMap().also { games = it }
     }
 
-    private fun GameOptions.withoutWide(): GameOptions =
-        if (!wide) this else copy(wide = false, complete = CURRENT_SOURCES.associateWith { ArtSlot.entries.toSet() - ArtSlot.HERO })
+    /**
+     * ScreenScraper's lists always (its quota is the one that counts); another source's only when the file holds one of
+     * its options, as it may have had no key or no game for it then.
+     */
+    private fun GameOptions.withoutWide(): GameOptions {
+        if (!wide) return this
+        val had = options.mapTo(HashSet()) { it.source } + SourceId.SS
+        return copy(wide = false, complete = CURRENT_SOURCES.filter { it in had }.associateWith { ArtSlot.entries.toSet() - ArtSlot.HERO })
+    }
 
     private fun GameOptions.withoutDroppedSources(): GameOptions {
         val (kept, dropped) = options.partition { it.source in CURRENT_SOURCES }
@@ -84,24 +102,41 @@ class ArtOptionStore(private val host: ArtworkHost, private val name: String = F
         return copy(options = kept, picks = picks.filterValues { it !in droppedKeys })
     }
 
-    private suspend fun save(map: Map<String, GameOptions>) = host.writePrivate(name, json.encodeToString(serializer, map))
+    private suspend fun save(map: Map<String, GameOptions>) {
+        host.writePrivate(name, json.encodeToString(serializer, map))
+        unsaved = false
+        savedAt = clock()
+    }
 
     /** The game's saved options, or null when it has none; options of a source this build no longer has, and picks of them, are dropped when loaded. */
     suspend fun get(gamePath: String): GameOptions? = mutex.withLock { load()[gamePath] }
 
     /**
      * Merges [options] into the game's list by key (new ones last, existing order and picks kept), and [complete] (per
-     * source, the kinds whose whole list these are) into its complete lists.
+     * source, the kinds whose whole list these are) into its complete lists. Nothing new: nothing is written. [defer]:
+     * saved with the next save, at most [SAVE_EVERY_MS] from the last one, or at [flush].
      */
-    suspend fun record(gamePath: String, options: List<ArtOption>, complete: Map<String, Set<ArtSlot>>) = mutex.withLock {
+    suspend fun record(gamePath: String, options: List<ArtOption>, complete: Map<String, Set<ArtSlot>>, defer: Boolean = false) = mutex.withLock {
         val map = load()
-        val old = map[gamePath] ?: GameOptions()
-        val known = old.options.mapTo(HashSet()) { it.key }
-        val merged = old.options + options.filter { known.add(it.key) }
-        val lists = old.complete.toMutableMap()
-        for ((src, slots) in complete) if (slots.isNotEmpty()) lists[src] = lists[src].orEmpty() + slots
-        map[gamePath] = old.copy(options = merged, complete = lists)
-        save(map)
+        val old = map[gamePath]
+        val known = old?.options.orEmpty().mapTo(HashSet()) { it.key }
+        val added = options.filter { known.add(it.key) }
+        val lists = old?.complete.orEmpty().toMutableMap()
+        var grew = false
+        for ((src, slots) in complete) {
+            val had = lists[src].orEmpty()
+            if (!had.containsAll(slots)) { lists[src] = had + slots; grew = true }
+        }
+        if (old != null && added.isEmpty() && !grew) return@withLock
+        map[gamePath] = (old ?: GameOptions()).copy(options = old?.options.orEmpty() + added, complete = lists)
+        unsaved = true
+        if (!defer || clock() - savedAt >= SAVE_EVERY_MS) save(map)
+    }
+
+    /** Saves the deferred records ([record]) the file lacks; nothing when it has them all. */
+    suspend fun flush() = mutex.withLock {
+        val map = games ?: return@withLock
+        if (unsaved) save(map)
     }
 
     /** [source]'s lists of the game are no longer complete (its game changed): Change art asks it again. */

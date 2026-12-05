@@ -106,6 +106,35 @@ class ArtworkControllerTest {
         assertEquals(listOf(0, ArtworkController.SAVE_EVERY_ITEMS, 12), jobSaves(rig).map { it.done })
     }
 
+    private fun optionSaves(rig: Rig) = rig.host.writes.count { it.first == ArtOptionStore.FILE }
+
+    @Test fun a_jobs_change_art_lists_are_saved_at_its_end_not_per_game() = runTest {
+        val games = (1..12).map { Scrape.homeGame("G$it.gb") }
+        val rig = Rig(this, games, jobClock = { 0L })
+        rig.answerAll()
+        rig.controller.fetchMissing()
+        advanceUntilIdle()
+        assertEquals(JobPhase.DONE, rig.controller.state.value.phase)
+        assertEquals(1, optionSaves(rig))
+        val store = ArtOptionStore(rig.host)
+        for (g in games) assertNotNull(store.get(g.gamePath), g.gamePath)
+    }
+
+    @Test fun a_running_jobs_change_art_lists_reach_the_file_when_the_app_stops_and_on_pause() = runTest {
+        val rig = Rig(this, listOf(tetris, zelda, sonic), jobClock = { 0L })
+        rig.answerAll()
+        rig.http.latency = 100
+        rig.controller.fetchMissing()
+        while (rig.controller.state.value.done < 1) testScheduler.advanceTimeBy(50)
+        assertEquals(0, optionSaves(rig))
+        rig.controller.flushOptions()
+        assertNotNull(ArtOptionStore(rig.host).get(tetris.gamePath))
+        while (rig.controller.state.value.done < 2) testScheduler.advanceTimeBy(50)
+        rig.controller.pause()
+        advanceUntilIdle()
+        assertNotNull(ArtOptionStore(rig.host).get(zelda.gamePath))
+    }
+
     @Test fun aSlowJobIsSavedAfterSomeSecondsEvenBeforeTenGames() = runTest {
         var now = 0L
         val rig = Rig(this, listOf(tetris, zelda, sonic), jobClock = { now += ArtworkController.SAVE_EVERY_MS; now })   // each game outlasts the interval
@@ -1457,14 +1486,16 @@ class ArtworkControllerTest {
         assertEquals(first.options, ArtOptionStore(rig.host).get(tetris.gamePath)!!.options)
     }
 
-    @Test fun an_older_list_marked_wide_is_shown_without_a_search() = runTest {
+    @Test fun an_older_list_marked_wide_never_asks_screenscraper_again() = runTest {
         val sg = sgdb("Tetris.gb")
         val rig = Rig(this, listOf(tetris), more = listOf(shots("Tetris.gb"), sg))
         rig.host.files[ArtOptionStore.FILE] =
             """{"${tetris.gamePath}":{"options":[{"slot":"SCREENSHOT","url":"https://m/s.png","source":"screenscraper"}],"wide":true}}"""
         val r = rig.controller.artOptions(tetris.gamePath, replaceExisting = false)
-        assertEquals(listOf("https://m/s.png"), r.options.map { it.url })
-        assertTrue(rig.http.calls.isEmpty() && sg.asked.isEmpty(), "${rig.http.calls}")
+        assertEquals("https://m/s.png", r.options.first().url)
+        // ScreenScraper's list is whole; the others hold none of their options, so they may never have been asked.
+        assertTrue(rig.http.calls.none { it.startsWith(ScraperRequest.API) }, "${rig.http.calls}")
+        assertEquals(1, sg.asked.size)
     }
 
     @Test fun a_search_reports_options_as_each_source_answers() = runTest {
@@ -2321,6 +2352,19 @@ class ArtworkControllerTest {
         rig.controller.artOptions(tetris.gamePath, replaceExisting = false)
         assertEquals(1, rig.http.count("jeuInfos"))
         assertEquals(6, sgApi(sgHttp).size)
+    }
+
+    @Test fun picking_a_steamgriddb_game_never_asks_screenscraper_again() = runTest {
+        val (rig, sgHttp) = ssSgRig(tetris)
+        rig.controller.artOptions(tetris.gamePath, replaceExisting = false)
+        assertEquals(1, rig.http.count("jeuInfos"))
+        val asked = sgApi(sgHttp).size
+        assertTrue(rig.controller.pickGame(tetris.gamePath, GameChoice(SourceId.SGDB, "17", "Tetris Effect", null)))
+        assertEquals(1, rig.http.count("jeuInfos"))   // its list is whole and unchanged by the pick
+        assertTrue(sgApi(sgHttp).size > asked)
+        val saved = ArtOptionStore(rig.host).get(tetris.gamePath)!!
+        assertTrue(SourceId.SS in saved.complete && SourceId.SGDB in saved.complete)
+        assertTrue(saved.options.any { it.source == SourceId.SS })
     }
 
     @Test fun picking_another_game_asks_that_source_again() = runTest {

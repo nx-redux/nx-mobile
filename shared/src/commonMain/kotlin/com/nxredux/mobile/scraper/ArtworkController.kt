@@ -61,9 +61,9 @@ class ArtworkController(
         const val SAVE_EVERY_MS = 5_000L
         /** Change art previews downloaded at once, at most. */
         const val PREVIEW_DOWNLOADS = 3
-        /** The file slots an option is picked into ([ArtSlot.fileSlot] of [OPTION_SLOTS]). */
         /** The kinds with their own folder that are written as WebP: Optimize images converts their older files. */
         val OPTIMIZE_KINDS: List<ArtSlot> = ArtSlot.entries.filter { it.fileSlot == it && ArtCaps.of(it).force?.webp == true }
+        /** The file slots an option is picked into ([ArtSlot.fileSlot] of [OPTION_SLOTS]). */
         private val PICK_SLOTS = listOf(
             ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT,
             ArtSlot.HERO,
@@ -80,13 +80,16 @@ class ArtworkController(
     private val engineLog = object : LoggedArt by log {
         override suspend fun hero(path: String): Boolean = log.origin(path)?.source == SourceId.SGDB || movedHeroes.contains(path)
     }
-    /** The Change art option links, recorded by every fetch. */
+    /** The Change art option links, recorded by every fetch; a run's records are saved at its end ([flushArt]). */
     private val store = ArtOptionStore(host)
     private val engine: ScrapeEngine = engine(
         ::auth, host::applyArt, { written -> log.add(written); movedHeroes.overwritten(written.map { it.first }) },
-        host::refreshAndroidConsole, engineLog, store::record, store::pickedSlots,
+        host::refreshAndroidConsole, engineLog, { g, o, c -> store.record(g, o, c, defer = true) }, store::pickedSlots,
     )
     private val previews = Semaphore(PREVIEW_DOWNLOADS)
+
+    /** The app left the foreground: the running job's Change art lists not saved yet are saved now, not lost to a kill. */
+    suspend fun flushOptions() = withContext(work) { withContext(NonCancellable) { tryOrAny({}) { store.flush() } } }
 
     /** Game info beside the art; null when the engine keeps none. */
     val info: GameInfoStore? get() = engine.info
@@ -280,10 +283,11 @@ class ArtworkController(
     }
 
     /**
-     * The host's batched art results written and shown ([ArtworkHost.flushArt]) at a run's end, however it ends; a host
-     * failure there is not the run's.
+     * The host's batched art results written and shown ([ArtworkHost.flushArt]) and the run's Change art lists saved
+     * ([ArtOptionStore.flush]) at a run's end, however it ends; a failure there is not the run's.
      */
     private suspend fun flushArt() = withContext(NonCancellable) {
+        tryOrAny({}) { store.flush() }
         tryOrAny({}) { host.flushArt() }
     }
 
@@ -771,16 +775,22 @@ class ArtworkController(
         if (!withContext(NonCancellable) { infos.updateMatch(ref) { it.picked(choice.source, choice.id) } }) return@withContext false
         if (choice.source == SourceId.SS) infos.clearMiss(gamePath)
         if (choice.source == SourceId.SGDB) forgetSgdbNone(gamePath)
-        // The source's lists were of the game before: until this search's answer, Change art asks it again.
+        // The source's lists were of the game before: until this search's answer, Change art asks it again. The other
+        // sources' whole lists are of their own matches, which the pick leaves as they are: not asked again.
         store.forgetComplete(gamePath, choice.source)
+        val listed = store.get(gamePath)?.complete.orEmpty()
         var found: List<ArtOption> = emptyList()
-        fetchOne(gamePath, replaceExisting = false, wide = true) { found = it }
+        fetchOne(gamePath, replaceExisting = false, wide = true, listed) { found = it }
         if (found.any { it.source == choice.source }) store.dropOtherGames(gamePath, choice.source, choice.id)
         val kinds = kindsOn(gamePath)
         pickLock.withLock {
             val now = game(gamePath) ?: return@withLock
             val saved = store.get(gamePath)
-            val options = found.ifEmpty { saved?.options.orEmpty() }
+            // In the sources' order, as one search's answers come: a source not asked again gives its saved list.
+            val asked = found.mapTo(HashSet()) { it.source } + choice.source
+            val options = if (found.isEmpty()) saved?.options.orEmpty() else engine.sources.flatMap { src ->
+                (if (src.id in asked) found else saved?.options.orEmpty()).filter { it.source == src.id }
+            }
             val current = currentKeys(now, saved)
             // An extra folder's own file stays in use over the mirror's, so writing there would change nothing shown.
             val kept = store.pickedSlots(gamePath) + extraOwn(now, kinds)
