@@ -28,13 +28,13 @@ class GameListLayoutsTest {
     @Test fun theSectionsListTheStylesOrientationsAndArtTypes() {
         val c = MenuStyle.CAROUSEL
         assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), GameListLayouts.choices(LayoutSection.LAYOUT, c).map { it.label })
-        assertEquals(listOf("Horizontal", "Vertical left", "Vertical right"), GameListLayouts.choices(LayoutSection.ORIENTATION, c).map { it.label })
+        assertEquals(listOf("Across", "Left", "Right"), GameListLayouts.choices(LayoutSection.ORIENTATION, c).map { it.label })
         assertEquals(CarouselArt.entries, GameListLayouts.arts)
         assertEquals(
-            listOf("3D box art", "2D box art", "Wheel", "Mix", "Square art", "Landscape art", "Portrait art"),
+            listOf("3D box", "2D box", "Wheel", "Mix", "Square", "Landscape", "Portrait"),
             GameListLayouts.choices(LayoutSection.ART, c).map { it.label },
         )
-        assertEquals(listOf("Square art", "Landscape art"), GameListLayouts.choices(LayoutSection.ART, MenuStyle.GRID).map { it.label })   // the Grid's own
+        assertEquals(listOf("Square", "Landscape"), GameListLayouts.choices(LayoutSection.ART, MenuStyle.GRID).map { it.label })   // the Grid's own
         assertEquals(listOf("Layout", "Orientation", "Art type"), LayoutSection.entries.map { it.label })
     }
 
@@ -63,15 +63,6 @@ class GameListLayoutsTest {
         assertEquals(item(LayoutSection.ORIENTATION, 2), GameListLayouts.inUse(LayoutSection.ORIENTATION, c))
         assertEquals(item(LayoutSection.ART, 2), GameListLayouts.inUse(LayoutSection.ART, c))   // the Carousel's
         assertEquals(item(LayoutSection.ART, 1), GameListLayouts.inUse(LayoutSection.ART, c.copy(style = MenuStyle.GRID)))   // the Grid's
-    }
-
-    @Test fun theSummaryNamesWhatIsInUse() {
-        assertEquals("Carousel · Horizontal · 3D box art", GameListLayouts.summary(look(MenuStyle.CAROUSEL), dual = false))
-        assertEquals("Carousel · Vertical right · Square art", GameListLayouts.summary(look(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, R, CarouselArt.SQUARE), dual = false))
-        assertEquals("Carousel · Square art", GameListLayouts.summary(look(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, R, CarouselArt.SQUARE), dual = true))
-        assertEquals("Grid · Square art", GameListLayouts.summary(look(MenuStyle.GRID, MenuOrientation.VERTICAL, R, CarouselArt.WHEEL), dual = false))
-        assertEquals("Grid · Landscape art", GameListLayouts.summary(look(MenuStyle.GRID, grid = GridArt.LANDSCAPE), dual = true))
-        assertEquals("Minimal", GameListLayouts.summary(look(MenuStyle.MINIMAL), dual = true))
     }
 
     @Test fun beforeLayoutTheArtPillsWrapThreeToALine() {
@@ -164,8 +155,8 @@ class GameListLayoutsTest {
 
     @Test fun a_vertical_choice_s_glyph_keeps_its_side() {
         val byLabel = GameListLayouts.orientations.associateBy { it.label }
-        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.LEFT), byLabel.getValue("Vertical left").glyph)
-        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.RIGHT), byLabel.getValue("Vertical right").glyph)
+        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.LEFT), byLabel.getValue("Left").glyph)
+        assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.RIGHT), byLabel.getValue("Right").glyph)
         assertEquals(LayoutGlyphSpec(MenuStyle.LIST, false, LayoutGlyphSide.NONE), GameListLayouts.all.first { it.label == "List" }.glyph)
         val tab = MenuTabLayouts.choices(MenuCategory.CONSOLES).single { it.label == "Carousel, vertical" }
         assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.NONE), tab.glyph)
@@ -211,10 +202,17 @@ class GameListLayoutsTest {
 
     @Test fun theLayoutInUseIsTheBrightGlyph() {
         val c = NxColors()
-        assertEquals(c.listText, layoutGlyphInk(c, lit = false, inUse = true))
-        assertEquals(c.inkDim, layoutGlyphInk(c, lit = false, inUse = false))
-        // The pad's cell is on the accent pill, in use or not.
+        assertEquals(c.main, layoutGlyphInk(c, lit = false, inUse = true))
+        assertEquals(c.inkIdle, layoutGlyphInk(c, lit = false, inUse = false))
+        // The pad's cell is on the accent, in use or not.
         assertEquals(c.onAccent, layoutGlyphInk(c, lit = true, inUse = true))
         assertEquals(c.onAccent, layoutGlyphInk(c, lit = true, inUse = false))
+    }
+
+    @Test fun theWordInUseIsInkTheRestHintGrey() {
+        val c = NxColors()
+        assertEquals(c.main, layoutWordInk(c, lit = false, inUse = true))
+        assertEquals(c.hint, layoutWordInk(c, lit = false, inUse = false))
+        assertEquals(c.onAccent, layoutWordInk(c, lit = true, inUse = false))
     }
 }

@@ -329,11 +329,16 @@ fun NxHintBar(
     }
 }
 
-/** One hint as a bar draws it: its [glyph] at [glyphSize] (none text-only), then its label in capitals at [labelSize]. */
+/**
+ * One hint as a bar draws it: its [glyph] at [glyphSize] (none text-only), then its label in capitals at [labelSize].
+ * A panel with hints of its own may tint the glyph ([glyphTint]) and label ([labelColor]) and space them ([gap]).
+ */
 @Composable
-internal fun NxHintItem(hint: Hint, glyph: HintGlyph, glyphSize: Dp, labelSize: TextUnit, modifier: Modifier = Modifier) {
-    val colors = LocalNxColors.current
-    val glyphTint = colors.inkDim
+internal fun NxHintItem(
+    hint: Hint, glyph: HintGlyph, glyphSize: Dp, labelSize: TextUnit, modifier: Modifier = Modifier,
+    glyphTint: Color = LocalNxColors.current.inkDim, labelColor: Color = LocalNxColors.current.inkOpen, gap: Dp = 3.dp,
+    labelLineHeight: TextUnit = labelSize,
+) {
     // At least a glyph's height, so a text-only hint's tap target is as tall as the others.
     Row(modifier.heightIn(min = glyphSize), verticalAlignment = Alignment.CenterVertically) {
         when (glyph) {
@@ -342,8 +347,8 @@ internal fun NxHintItem(hint: Hint, glyph: HintGlyph, glyphSize: Dp, labelSize: 
             is HintGlyph.Icon -> NxArtGlyph(glyph.icon.navDrawable(), glyph.icon.label, size = glyphSize, tint = glyphTint)
             HintGlyph.TextOnly -> Unit
         }
-        if (glyph != HintGlyph.TextOnly) Spacer(Modifier.width(3.dp))
-        Text(hint.label.uppercase(), color = colors.inkOpen, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = labelSize, lineHeight = labelSize, maxLines = 1, softWrap = false)
+        if (glyph != HintGlyph.TextOnly) Spacer(Modifier.width(gap))
+        Text(hint.label.uppercase(), color = labelColor, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = labelSize, lineHeight = labelLineHeight, maxLines = 1, softWrap = false)
     }
 }
 

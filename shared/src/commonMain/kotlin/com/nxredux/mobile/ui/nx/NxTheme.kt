@@ -82,6 +82,8 @@ data class NxColors(
      * button and NxTouchRows' segmented control. The [main] ink at 30%.
      */
     val inkRing: Color = main.copy(alpha = 0.30f)
+    /** A Layout panel glyph not in use and the edge of the art pill in use: the [main] ink at 42%. */
+    val inkIdle: Color = main.copy(alpha = 0.42f)
     /** Hairlines: a tile's edge, a placeholder spine, a sheet's edge. The [main] ink at 8%. */
     val inkEdge: Color = main.copy(alpha = 0.08f)
     /** The small NX mark on the top screen (SettingsMark): the [main] ink at 9%. */

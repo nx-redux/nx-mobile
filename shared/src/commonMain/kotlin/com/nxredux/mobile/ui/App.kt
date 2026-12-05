@@ -911,7 +911,6 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             sections = GameListLayouts.sections(look.style, dual), style = look.style,
             inUse = { GameListLayouts.inUse(it, look).index },
             highlighted = at,
-            summary = GameListLayouts.summary(look, dual),
             onPick = state::pickLayoutItem, onDismiss = { state.onButton(NxButton.B) }, onLaidOut = state::layoutPanelLaidOut,
             // every game list keeps its icons where every main menu tab has them
             top = MENU_ICONS_TOP + MENU_ICONS_ROW,

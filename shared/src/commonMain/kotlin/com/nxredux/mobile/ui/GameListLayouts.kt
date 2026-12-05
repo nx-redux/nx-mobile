@@ -34,7 +34,7 @@ enum class LayoutSection(val label: String) { LAYOUT("Layout"), ORIENTATION("Ori
 /** One item of the game list's Layout panel: the [index]th of [section]'s choices ([GameListLayouts.choices]). */
 data class LayoutPanelItem(val section: LayoutSection, val index: Int)
 
-/** What the game lists use, as Layouts stores it: the panel's highlights and summary read it. */
+/** What the game lists use, as Layouts stores it: the panel's highlights read it. */
 data class GameListLook(
     val style: MenuStyle, val orientation: MenuOrientation, val alignment: VerticalListAlignment, val art: CarouselArt, val gridArt: GridArt,
 ) {
@@ -63,20 +63,25 @@ object GameListLayouts {
         GameListLayout(MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL, "Minimal"),
     )
 
-    /** The Orientation section's choices: a row, or the picture on end on either side. */
+    /** The Orientation section's choices: a row, or the picture on end on either side (short words: they sit under a glyph). */
     val orientations: List<GameListLayout> = listOf(
-        GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, "Horizontal"),
-        GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, "Vertical left", VerticalListAlignment.LEFT),
-        GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, "Vertical right", VerticalListAlignment.RIGHT),
+        GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, "Across"),
+        GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, "Left", VerticalListAlignment.LEFT),
+        GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, "Right", VerticalListAlignment.RIGHT),
     )
 
     val arts: List<CarouselArt> = CarouselArt.entries
 
     val gridArts: List<GridArt> = GridArt.entries
 
-    /** The Art type section's choices as pills, named by the art type's label (their glyph is not drawn): a Carousel's, the Grid's. */
-    private val artChoices: List<GameListLayout> = arts.map { GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, it.label) }
-    private val gridArtChoices: List<GameListLayout> = gridArts.map { GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, it.label) }
+    /**
+     * The Art type section's choices as pills (their glyph is not drawn): a Carousel's, the Grid's. Named by the art
+     * type's label without "art", which the section's heading already says.
+     */
+    private val artChoices: List<GameListLayout> = arts.map { GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, pillLabel(it.label)) }
+    private val gridArtChoices: List<GameListLayout> = gridArts.map { GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, pillLabel(it.label)) }
+
+    private fun pillLabel(label: String): String = label.removeSuffix(" art")
 
     /** The choices [section] lists while the game lists' stored [style] is in use (Art type is the Grid's own under Grid). */
     fun choices(section: LayoutSection, style: MenuStyle): List<GameListLayout> = when (section) {
@@ -133,10 +138,6 @@ object GameListLayouts {
                 LayoutSection.ART -> if (look.style == MenuStyle.GRID) gridArts.indexOf(look.gridArt) else artIndex(look.art)
             },
         )
-
-    /** The panel's last line: what the game lists use, with a Carousel's orientation (not on two screens) and the style's art type. */
-    fun summary(look: GameListLook, dual: Boolean): String =
-        sections(look.style, dual).joinToString(" · ") { choices(it, look.style)[inUse(it, look).index].label }
 
     /** The style choice of [style] as stored (a Carousel is one whatever its art). */
     fun styleIndex(style: MenuStyle): Int = all.indexOfFirst { it.style == style }.coerceAtLeast(0)

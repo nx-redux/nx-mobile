@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,30 +47,45 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.settings.MenuStyle
+import com.nxredux.mobile.ui.nx.HINT_GLYPH_SIZE
+import com.nxredux.mobile.ui.nx.Hint
+import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_HEIGHT
+import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_WIDTH
 import com.nxredux.mobile.ui.nx.LayoutGlyph
+import com.nxredux.mobile.ui.nx.LocalHintGlyphs
+import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxColors
+import com.nxredux.mobile.ui.nx.NxHintItem
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.nxModalButton
-import com.nxredux.mobile.ui.nx.nxModalSmall
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
+import com.nxredux.mobile.ui.nx.nxTextScale
 
-/** A glyph cell's side: a finger's target. */
+/** The least side of the layout menus: a finger's target. */
 private val CELL = 44.dp
 
-/** The glyph inside its cell. */
-private val GLYPH = 24.dp
+/** A glyph cell's corners: the cell's own shape, which the accent fills where the pad is. */
+private val CELL_SHAPE = RoundedCornerShape(12.dp)
 
-/** A layout glyph's ink: on the accent pill where the pad is ([lit]), else bright for the layout [inUse] and dim for the rest. */
+/** A layout glyph's ink: on the accent where the pad is ([lit]), else full for the layout [inUse] and faint for the rest. */
 internal fun layoutGlyphInk(colors: NxColors, lit: Boolean, inUse: Boolean): Color = when {
     lit -> colors.onAccent
-    inUse -> colors.listText
-    else -> colors.inkDim
+    inUse -> colors.main
+    else -> colors.inkIdle
+}
+
+/** A glyph cell's or art pill's word: dark on the accent ([lit]), the ink for the one [inUse], else the hint grey. */
+internal fun layoutWordInk(colors: NxColors, lit: Boolean, inUse: Boolean): Color = when {
+    lit -> colors.onAccent
+    inUse -> colors.main
+    else -> colors.hint
 }
 
 /** The least room the layout menu keeps from each side of the screen. */
@@ -124,7 +140,7 @@ internal fun layoutPanelMove(rows: List<LayoutPanelRow>, at: LayoutPanelItem, bu
 /**
  * The main menu tab's Layout icon's dropdown, under the page's icons at its top right ([top]): the [choices]
  * ([MenuTabLayouts.choices]) as glyphs in a grid ([layoutMenuColumns] wide), [current] (the one in use) the bright glyph
- * ([layoutGlyphInk]), [highlighted] (the d-pad's) on the accent pill and named in the one caption line under the grid. A
+ * ([layoutGlyphInk]), [highlighted] (the d-pad's) on the accent and named in the one caption line under the grid. A
  * tap picks a choice ([onPick]); a tap anywhere else closes it ([onDismiss]), as B does.
  */
 @Composable
@@ -166,41 +182,91 @@ fun GameListLayoutMenu(
     }
 }
 
-/** A choice's glyph on a finger-sized cell: the accent pill when [lit], no border otherwise. */
+/** A choice's glyph on its cell, filled with the accent when [lit]: the main menu tab's dropdown, which names it in a caption. */
 @Composable
-private fun LayoutGlyphCell(choice: GameListLayout, lit: Boolean, inUse: Boolean, modifier: Modifier = Modifier, onTap: () -> Unit) {
+private fun LayoutGlyphCell(choice: GameListLayout, lit: Boolean, inUse: Boolean, onTap: () -> Unit) {
     val colors = LocalNxColors.current
     Box(
-        modifier.size(CELL)
-            .semantics { contentDescription = choice.label; role = Role.Button; selected = inUse }
+        Modifier.semantics { contentDescription = choice.label; role = Role.Button; selected = inUse }
             .pointerInput(choice) { detectTapGestures { onTap() } }
             .padding(2.dp)
-            .background(if (lit) colors.accent else Color.Transparent, RoundedCornerShape(50)),
+            .background(if (lit) colors.accent else Color.Transparent, CELL_SHAPE)
+            .padding(horizontal = 6.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
-        LayoutGlyph(choice.glyph, layoutGlyphInk(colors, lit, inUse), GLYPH)
+        LayoutGlyph(choice.glyph, layoutGlyphInk(colors, lit, inUse), Modifier.size(LAYOUT_GLYPH_WIDTH, LAYOUT_GLYPH_HEIGHT))
     }
 }
 
-/** The game list's Layout panel's width: the art pills wrap inside it, two or three to a line. */
-private val PANEL_WIDTH = 264.dp
+/** A choice of the game list's Layout panel: its glyph over its name, the cell filled with the accent when [lit]. */
+@Composable
+private fun LayoutPanelCell(choice: GameListLayout, lit: Boolean, inUse: Boolean, modifier: Modifier, onTap: () -> Unit) {
+    val colors = LocalNxColors.current
+    val scale = nxTextScale()
+    Column(
+        modifier.semantics(mergeDescendants = true) { role = Role.Button; selected = inUse }
+            .pointerInput(choice) { detectTapGestures { onTap() } }
+            .background(if (lit) colors.accent else Color.Transparent, CELL_SHAPE)
+            .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        LayoutGlyph(choice.glyph, layoutGlyphInk(colors, lit, inUse), Modifier.size(LAYOUT_GLYPH_WIDTH, LAYOUT_GLYPH_HEIGHT))
+        Text(
+            choice.label, color = layoutWordInk(colors, lit, inUse), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp * scale, lineHeight = 16.sp * scale, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** An art type's pill: the accent when [lit], a firmer edge for the one [inUse], a faint one for the rest. */
+@Composable
+private fun LayoutArtPill(label: String, lit: Boolean, inUse: Boolean, modifier: Modifier, onTap: () -> Unit) {
+    val colors = LocalNxColors.current
+    val scale = nxTextScale()
+    val edge = when {
+        lit -> colors.accent
+        inUse -> colors.inkIdle
+        else -> colors.inkEdge
+    }
+    Text(
+        label, color = layoutWordInk(colors, lit, inUse), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
+        fontSize = 13.sp * scale, lineHeight = 18.sp * scale, maxLines = 1,
+        modifier = modifier.semantics { role = Role.Button; selected = inUse }
+            .pointerInput(label) { detectTapGestures { onTap() } }
+            .background(if (lit) colors.accent else Color.Transparent, PILL_SHAPE)
+            .border(1.dp, edge, PILL_SHAPE)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    )
+}
+
+private val PILL_SHAPE = RoundedCornerShape(50)
+
+/** The game list's Layout panel's width: four style cells side by side, the art pills two lines or three. */
+private val PANEL_WIDTH = 430.dp
+
+private val PANEL_SHAPE = RoundedCornerShape(16.dp)
+
+/** The space between the panel's blocks: a heading, its cells or pills, the footer. */
+private val PANEL_GAP = 12.dp
 
 /**
  * The game list's Layout panel, under the page's icons at its top right ([top]): its [sections] for the stored [style] top to bottom, each under
- * its small dim heading, a style or orientation as a glyph cell, an art type as a pill, wrapping. Each section's item
- * [inUse] is bright, the rest dim, the pad's [highlighted] on the accent pill; under them the [summary] of what is in use.
- * A tap applies an item ([onPick]) and the panel stays; a tap anywhere else closes it ([onDismiss]), as B does. It
- * scrolls when taller than the screen, keeping the highlighted item in view, and reports its lines as laid out
- * ([onLaidOut]) so the pad moves through the pills as they wrap.
+ * its small grey heading, a style or orientation as a glyph cell over its name, an art type as a pill, wrapping. Each
+ * section's item [inUse] is bright, the rest faint, the pad's [highlighted] on the accent; under them the A and B hints
+ * at the right, while Layouts → Button hints shows hints. A tap applies an item ([onPick]) and the panel stays; a tap anywhere else closes
+ * it ([onDismiss]), as B does. It scrolls when taller than the screen, keeping the highlighted item in view, and reports
+ * its lines as laid out ([onLaidOut]) so the pad moves through the pills as they wrap.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GameListLayoutPanel(
-    sections: List<LayoutSection>, style: MenuStyle, inUse: (LayoutSection) -> Int, highlighted: LayoutPanelItem, summary: String,
+    sections: List<LayoutSection>, style: MenuStyle, inUse: (LayoutSection) -> Int, highlighted: LayoutPanelItem,
     onPick: (LayoutPanelItem) -> Unit, onDismiss: () -> Unit, onLaidOut: (List<LayoutPanelRow>) -> Unit, top: Dp,
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
+    val scale = nxTextScale()
     val scroll = rememberScrollState()
     val placed = remember { mutableMapOf<LayoutPanelItem, LayoutCoordinates>() }
     val content = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -224,10 +290,10 @@ fun GameListLayoutPanel(
         val lit = bounds[highlighted] ?: return@LaunchedEffect
         scroll.scrollTo(scrollToShow(scroll.value, viewport[0], lit.top.toInt(), lit.bottom.toInt()))
     }
-    val label = @Composable { text: String ->
+    val small = @Composable { text: String, modifier: Modifier ->
         Text(
-            text, color = colors.inkDim, fontFamily = font, fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            text, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 13.sp * scale, lineHeight = 18.sp * scale,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier,
         )
     }
     // A tap gesture, not clickable: no full-screen ripple. Taps inside the panel stay there.
@@ -237,51 +303,61 @@ fun GameListLayoutPanel(
                 .padding(top = top, end = nxPageInset().end - TOP_ICON_INSET)
                 .width(PANEL_WIDTH.coerceAtMost((maxWidth - MENU_SIDE_MARGIN * 2).coerceAtLeast(CELL)))
                 .heightIn(max = (maxHeight - top - MENU_SIDE_MARGIN).coerceAtLeast(CELL))
-                .background(colors.modalPanel, RoundedCornerShape(16.dp))
+                .background(colors.background, PANEL_SHAPE)
+                .border(1.dp, colors.inkEdge, PANEL_SHAPE)
                 .pointerInput(Unit) { detectTapGestures { } }
-                .padding(6.dp),
+                .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(PANEL_GAP),
         ) {
             Column(
                 Modifier.weight(1f, fill = false)
                     .onGloballyPositioned { if (viewport[0] != it.size.height) { viewport[0] = it.size.height; measured++ } }
                     .nxScrollFade(scroll).verticalScroll(scroll),
             ) {
-                Column(Modifier.onGloballyPositioned { content[0] = it; placed.toList().forEach { (item, coords) -> place(item, coords) } }) {
+                Column(
+                    Modifier.onGloballyPositioned { content[0] = it; placed.toList().forEach { (item, coords) -> place(item, coords) } },
+                    verticalArrangement = Arrangement.spacedBy(PANEL_GAP),
+                ) {
                     sections.forEach { section ->
                         val used = inUse(section)
                         val choices = GameListLayouts.choices(section, style)
-                        label(section.label)
+                        small(section.label, Modifier.fillMaxWidth())
                         if (section == LayoutSection.ART) {
-                            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 choices.indices.forEach { i ->
                                     val item = LayoutPanelItem(section, i)
-                                    val lit = item == highlighted
-                                    Text(
-                                        choices[i].label, color = layoutGlyphInk(colors, lit, inUse = i == used), fontFamily = font, fontSize = nxModalButton(),
-                                        fontWeight = FontWeight.SemiBold, maxLines = 1,
-                                        modifier = Modifier.onGloballyPositioned { place(item, it) }
-                                            .semantics { role = Role.Button; selected = i == used }
-                                            .pointerInput(item) { detectTapGestures { onPick(item) } }
-                                            .background(if (lit) colors.accent else Color.Transparent, RoundedCornerShape(50))
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    )
+                                    LayoutArtPill(choices[i].label, lit = item == highlighted, inUse = i == used, Modifier.onGloballyPositioned { place(item, it) }) { onPick(item) }
                                 }
                             }
                         } else {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 choices.indices.forEach { i ->
                                     val item = LayoutPanelItem(section, i)
-                                    LayoutGlyphCell(choices[i], lit = item == highlighted, inUse = i == used, Modifier.onGloballyPositioned { place(item, it) }) { onPick(item) }
+                                    LayoutPanelCell(
+                                        choices[i], lit = item == highlighted, inUse = i == used,
+                                        Modifier.weight(1f).onGloballyPositioned { place(item, it) },
+                                    ) { onPick(item) }
                                 }
                             }
                         }
                     }
                 }
             }
-            Text(
-                summary, color = colors.inkDim, fontFamily = font, fontSize = nxModalSmall(),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-            )
+            if (LocalLauncherChrome.current.buttonHints) {
+                val glyphs = LocalHintGlyphs.current
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    listOf(Hint(NxButton.A, "Pick") to { onPick(highlighted) }, Hint(NxButton.B, "Close") to onDismiss).forEach { (hint, tap) ->
+                        NxHintItem(
+                            hint, glyphs.glyphFor(hint.button), HINT_GLYPH_SIZE * scale, 12.sp * scale,
+                            Modifier.pointerInput(hint) { detectTapGestures { tap() } },
+                            glyphTint = colors.main, labelColor = colors.hint, gap = 6.dp, labelLineHeight = 18.sp * scale,
+                        )
+                    }
+                }
+            }
         }
     }
 }

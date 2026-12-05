@@ -1,21 +1,14 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.DrawStyle
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.settings.MenuStyle
 
 /** Where a vertical layout's stack sits: centred, or against the left or right edge. */
@@ -24,59 +17,75 @@ enum class LayoutGlyphSide { NONE, LEFT, RIGHT }
 /** What a layout's [LayoutGlyph] draws: its [style], whether its cards stack top to bottom ([vertical]) and on which [side]. */
 data class LayoutGlyphSpec(val style: MenuStyle, val vertical: Boolean, val side: LayoutGlyphSide)
 
-/** The glyph's drawing grid: every shape below is placed on a 24 × 24 box and scaled to [LayoutGlyph]'s size. */
-private const val GRID = 24f
+/** The glyph's drawing box: every shape below is placed on it, and the box is scaled whole to fit [LayoutGlyph]'s bounds. */
+private const val VIEW_W = 46f
+private const val VIEW_H = 30f
 
-/** A pushed stack keeps this share of its width, so the empty side reads at a glance. */
-private const val SIDE_SQUEEZE = 0.7f
+/** A layout glyph's natural size: one dp per unit of its drawing box. */
+val LAYOUT_GLYPH_WIDTH = 46.dp
+val LAYOUT_GLYPH_HEIGHT = 30.dp
 
-/** A small drawing of a layout in one [ink]: no text and no image, so it follows any theme and reads at a top icon's size (22 dp). */
-@Composable
-fun LayoutGlyph(spec: LayoutGlyphSpec, ink: Color, size: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(size)) {
-        val u = this.size.minDimension / GRID
-        val stroke = Stroke(width = 2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        fun line(y: Float, x0: Float, x1: Float, width: Float = 2f) =
-            drawLine(ink, Offset(x0 * u, y * u), Offset(x1 * u, y * u), strokeWidth = width * u, cap = StrokeCap.Round)
-        when (spec.style) {
-            MenuStyle.LIST -> for (y in listOf(6f, 12f, 18f)) line(y, 4f, 20f)
-            MenuStyle.GRID -> for (x in listOf(4f, 14f)) for (y in listOf(4f, 14f)) box(Rect(x, y, x + 6f, y + 6f), u, ink, stroke)
-            MenuStyle.MINIMAL -> {
-                line(7f, 4f, 20f, width = 4f)
-                line(13f, 4f, 16f)
-                line(18f, 4f, 16f)
-            }
-            MenuStyle.CAROUSEL -> cards(Rect(2f, 2f, 22f, 22f), spec, u, ink, centre = stroke)
-            MenuStyle.BACKDROP -> {
-                box(Rect(3f, 5f, 21f, 19f), u, ink, stroke)
-                cards(Rect(6f, 7f, 18f, 17f), spec, u, ink, centre = Fill)
-            }
-        }
+/** One rounded bar of a glyph, in drawing-box units, at [alpha] of the ink. */
+private data class GlyphBar(val x: Float, val y: Float, val w: Float, val h: Float, val r: Float, val alpha: Float = 1f)
+
+private val LIST = listOf(
+    GlyphBar(4f, 4f, 38f, 5f, 2.5f),
+    GlyphBar(4f, 12.5f, 30f, 5f, 2.5f, 0.5f),
+    GlyphBar(4f, 21f, 34f, 5f, 2.5f, 0.5f),
+)
+
+/** Two rows of three tiles, the first one full. */
+private val GRID = listOf(3f, 17f).flatMap { y -> listOf(5f, 18f, 31f).map { x -> y to x } }
+    .mapIndexed { i, (y, x) -> GlyphBar(x, y, 10f, 11f, 2f, if (i == 0) 1f else 0.5f) }
+
+private val CAROUSEL = listOf(
+    GlyphBar(2f, 9f, 8f, 12f, 2f, 0.45f),
+    GlyphBar(15f, 3f, 16f, 24f, 2.5f),
+    GlyphBar(36f, 9f, 8f, 12f, 2f, 0.45f),
+)
+
+private val MINIMAL = listOf(
+    GlyphBar(8f, 5f, 22f, 3f, 1.5f, 0.45f),
+    GlyphBar(8f, 13f, 30f, 5f, 2.5f),
+    GlyphBar(8f, 23f, 18f, 3f, 1.5f, 0.45f),
+)
+
+/** A vertical stack's cards against the left edge, with the name and facts lines on the open side. */
+private val STACK = listOf(
+    GlyphBar(6f, 1f, 12f, 6f, 1.5f, 0.45f),
+    GlyphBar(3f, 9f, 18f, 12f, 2.5f),
+    GlyphBar(6f, 23f, 12f, 6f, 1.5f, 0.45f),
+)
+private val TEXT = listOf(
+    GlyphBar(25f, 11f, 16f, 3f, 1.5f, 0.7f),
+    GlyphBar(25f, 17f, 11f, 2.5f, 1.25f, 0.45f),
+)
+
+/** [spec]'s shapes. A Backdrop is a Carousel to the player (the panel names it so), so it draws as one. */
+private fun bars(spec: LayoutGlyphSpec): List<GlyphBar> = when (spec.style) {
+    MenuStyle.LIST -> LIST
+    MenuStyle.GRID -> GRID
+    MenuStyle.MINIMAL -> MINIMAL
+    MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> if (!spec.vertical) CAROUSEL else when (spec.side) {
+        LayoutGlyphSide.LEFT -> STACK + TEXT
+        LayoutGlyphSide.RIGHT -> (STACK + TEXT).map { it.copy(x = VIEW_W - it.x - it.w) }
+        LayoutGlyphSide.NONE -> STACK.map { it.copy(x = it.x + 11f) }   // the 18-wide middle card on the box's centre line
     }
 }
 
 /**
- * A carousel's cards in [area]: a tall centre card ([centre]: outlined or filled) with a short filled one each side, or
- * turned for a vertical stack, which a [LayoutGlyphSide] pushes to that edge.
+ * A small drawing of a layout in one [ink], its fainter shapes at a share of it: no text and no image, so it follows
+ * any theme. The 46 × 30 drawing is fitted whole and centred in [modifier]'s bounds.
  */
-private fun DrawScope.cards(area: Rect, spec: LayoutGlyphSpec, u: Float, ink: Color, centre: DrawStyle) {
-    // In the area's own fractions, laid out as a row; a vertical stack swaps the axes.
-    val row = listOf(Rect(0.35f, 0.1f, 0.65f, 0.9f), Rect(0f, 0.25f, 0.2f, 0.75f), Rect(0.8f, 0.25f, 1f, 0.75f))
-    row.forEachIndexed { i, f ->
-        val r = if (spec.vertical) Rect(f.top, f.left, f.bottom, f.right) else f
-        val x = when (spec.side) {
-            LayoutGlyphSide.NONE -> r.left to r.right
-            LayoutGlyphSide.LEFT -> r.left * SIDE_SQUEEZE to r.right * SIDE_SQUEEZE
-            LayoutGlyphSide.RIGHT -> 1f - (1f - r.left) * SIDE_SQUEEZE to 1f - (1f - r.right) * SIDE_SQUEEZE
-        }
-        val placed = Rect(
-            area.left + x.first * area.width, area.top + r.top * area.height,
-            area.left + x.second * area.width, area.top + r.bottom * area.height,
-        )
-        box(placed, u, ink, if (i == 0) centre else Fill)
-    }
+@Composable
+fun LayoutGlyph(spec: LayoutGlyphSpec, ink: Color, modifier: Modifier = Modifier) {
+    val shapes = bars(spec)
+    Canvas(modifier) { shapes.forEach { draw(it, ink) } }
 }
 
-/** [r] (in grid units) as a rounded rectangle. */
-private fun DrawScope.box(r: Rect, u: Float, ink: Color, style: DrawStyle) =
-    drawRoundRect(ink, Offset(r.left * u, r.top * u), Size(r.width * u, r.height * u), CornerRadius(1.5f * u), style = style)
+private fun DrawScope.draw(b: GlyphBar, ink: Color) {
+    val u = minOf(size.width / VIEW_W, size.height / VIEW_H)
+    val ox = (size.width - VIEW_W * u) / 2
+    val oy = (size.height - VIEW_H * u) / 2
+    drawRoundRect(ink, Offset(ox + b.x * u, oy + b.y * u), Size(b.w * u, b.h * u), CornerRadius(b.r * u), alpha = b.alpha)
+}
