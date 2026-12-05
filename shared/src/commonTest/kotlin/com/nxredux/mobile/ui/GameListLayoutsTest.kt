@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
@@ -46,10 +47,12 @@ class GameListLayoutsTest {
 
     // A Carousel's rows: Orientation (not on two screens), Art type, Backdrop; the Grid's Art type; none for the rest.
     @Test fun eachStyleShowsItsRowsAndTwoScreensNoOrientation() {
-        for (style in listOf(MenuStyle.LIST, MenuStyle.MINIMAL)) {
-            for (dual in listOf(false, true)) assertEquals(listOf(LayoutSection.LAYOUT), GameListLayouts.sections(style, dual), "$style $dual")
+        for (dual in listOf(false, true)) assertEquals(listOf(LayoutSection.LAYOUT), GameListLayouts.sections(MenuStyle.MINIMAL, dual), "minimal $dual")
+        for (style in listOf(MenuStyle.GRID, MenuStyle.LIST)) {
+            for (dual in listOf(false, true)) assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART), GameListLayouts.sections(style, dual), "$style $dual")
         }
-        for (dual in listOf(false, true)) assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART), GameListLayouts.sections(MenuStyle.GRID, dual))
+        assertEquals(GameListArt.entries.map { it.label }, GameListLayouts.values(LayoutSection.ART, MenuStyle.LIST))
+        assertEquals(GameListArt.MIX.ordinal, GameListLayouts.inUse(LayoutSection.ART, look(MenuStyle.LIST).copy(listArt = GameListArt.MIX)))
         assertEquals(LayoutSection.entries, GameListLayouts.sections(MenuStyle.CAROUSEL, dual = false))
         assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART, LayoutSection.BACKDROP), GameListLayouts.sections(MenuStyle.CAROUSEL, dual = true))
         assertTrue(GameListLayouts.shows(item(LayoutSection.BACKDROP, 0), MenuStyle.CAROUSEL, dual = true))
@@ -104,7 +107,7 @@ class GameListLayoutsTest {
         assertEquals(orientation, move(orientation, NxButton.LEFT))   // a value row's LEFT and RIGHT step its value, not the pad
         assertEquals(orientation, move(orientation, NxButton.RIGHT))
         assertEquals(backdrop, move(backdrop, NxButton.DOWN))   // the bottom: stays
-        assertEquals(cells(1), layoutPanelMove(GameListLayouts.sections(MenuStyle.LIST, false), cells(1), NxButton.DOWN, 0))   // no rows: stays
+        assertEquals(cells(1), layoutPanelMove(GameListLayouts.sections(MenuStyle.MINIMAL, false), cells(1), NxButton.DOWN, 0))   // no rows: stays
         assertEquals(cells(1), layoutPanelMove(GameListLayouts.sections(MenuStyle.GRID, false), backdrop, NxButton.UP, 1))   // gone: the style in use
         assertEquals(orientation, move(orientation, NxButton.A))
     }

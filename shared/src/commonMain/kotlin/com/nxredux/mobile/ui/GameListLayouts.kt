@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
@@ -44,18 +45,18 @@ data class LayoutPanelItem(val section: LayoutSection, val index: Int = 0)
 /** What the game lists use, as Layouts stores it: the panel's highlights and values read it. */
 data class GameListLook(
     val style: MenuStyle, val orientation: MenuOrientation, val alignment: VerticalListAlignment, val art: CarouselArt, val gridArt: GridArt,
-    val backdrop: Boolean,
+    val backdrop: Boolean, val listArt: GameListArt = GameListArt.DEFAULT,
 ) {
     companion object {
         fun of(s: AppSettings) =
-            GameListLook(s.gameListStyle, s.gameListOrientation, s.gameListVerticalAlignment, s.carouselArt, s.gameListGridArt, s.gameListBackdrop)
+            GameListLook(s.gameListStyle, s.gameListOrientation, s.gameListVerticalAlignment, s.carouselArt, s.gameListGridArt, s.gameListBackdrop, s.gameListArt)
     }
 }
 
 /**
  * The Layout dropdown at a game list's title (touchscreens only): the four styles as glyph cells, then a value row per
  * option of the stored style: a Carousel's Orientation (not on two screens, whose list runs across), Art type and
- * Backdrop, the Grid's own Art type. Every change applies at once to Layouts → Game list style, Game lists orientation,
+ * Backdrop, the Grid's and the List's own Art type. Every change applies at once to Layouts → Game list style, Game lists orientation,
  * Vertical alignment, the style's Art type or Backdrop, so every game list follows.
  */
 object GameListLayouts {
@@ -77,6 +78,8 @@ object GameListLayouts {
 
     val gridArts: List<GridArt> = GridArt.entries
 
+    val listArts: List<GameListArt> = GameListArt.entries
+
     /**
      * The style cell [index] as the panel draws it: the Carousel's in the stored orientation and side ([look]), across on
      * two screens ([dual]), so its glyph shows what the Orientation row picks.
@@ -88,22 +91,26 @@ object GameListLayouts {
         return choice.copy(orientation = o.orientation, alignment = o.alignment)
     }
 
-    /** A value row's values while the game lists' stored [style] is in use (Art type is the Grid's own under Grid). */
+    /** A value row's values while the game lists' stored [style] is in use (Art type is the Grid's or the List's own under those styles). */
     fun values(section: LayoutSection, style: MenuStyle): List<String> = when (section) {
         LayoutSection.LAYOUT -> all.map { it.label }
         LayoutSection.ORIENTATION -> orientations.map { it.label }
-        LayoutSection.ART -> if (style == MenuStyle.GRID) gridArts.map { it.label } else arts.map { it.label }
+        LayoutSection.ART -> when (style) {
+            MenuStyle.GRID -> gridArts.map { it.label }
+            MenuStyle.LIST -> listArts.map { it.label }
+            else -> arts.map { it.label }
+        }
         LayoutSection.BACKDROP -> listOf("On", "Off")
     }
 
     /**
      * The panel's sections while the game lists' stored [style] is in use: the styles, then a Carousel's Orientation (not
-     * on two screens), Art type and Backdrop, the Grid's Art type, nothing more for the rest.
+     * on two screens), Art type and Backdrop, the Grid's and the List's Art type, nothing more for the rest.
      */
     fun sections(style: MenuStyle, dual: Boolean): List<LayoutSection> = when {
         style == MenuStyle.CAROUSEL && !dual -> LayoutSection.entries
         style == MenuStyle.CAROUSEL -> listOf(LayoutSection.LAYOUT, LayoutSection.ART, LayoutSection.BACKDROP)
-        style == MenuStyle.GRID -> listOf(LayoutSection.LAYOUT, LayoutSection.ART)
+        style == MenuStyle.GRID || style == MenuStyle.LIST -> listOf(LayoutSection.LAYOUT, LayoutSection.ART)
         else -> listOf(LayoutSection.LAYOUT)
     }
 
@@ -115,7 +122,11 @@ object GameListLayouts {
     fun inUse(section: LayoutSection, look: GameListLook): Int = when (section) {
         LayoutSection.LAYOUT -> styleIndex(look.style)
         LayoutSection.ORIENTATION -> orientationIndex(look.orientation, look.alignment)
-        LayoutSection.ART -> if (look.style == MenuStyle.GRID) gridArts.indexOf(look.gridArt) else artIndex(look.art)
+        LayoutSection.ART -> when (look.style) {
+            MenuStyle.GRID -> gridArts.indexOf(look.gridArt)
+            MenuStyle.LIST -> listArts.indexOf(look.listArt)
+            else -> artIndex(look.art)
+        }
         LayoutSection.BACKDROP -> if (look.backdrop) 0 else 1
     }
 

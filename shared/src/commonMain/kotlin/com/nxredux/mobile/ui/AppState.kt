@@ -89,6 +89,7 @@ import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.runner.WiiPad
@@ -3059,7 +3060,7 @@ class AppState(
 
     /**
      * A style cell picked in the game list's Layout panel, by A or a tap: the style applies at once and the panel stays open
-     * with the highlight on it; Carousel shows its value rows, Grid its own Art type, any other style hides them. Nothing
+     * with the highlight on it; Carousel shows its value rows, Grid and List their own Art type, any other style hides them. Nothing
      * for a cell the panel does not show.
      */
     fun pickLayoutItem(item: LayoutPanelItem) {
@@ -3082,9 +3083,11 @@ class AppState(
         when (section) {
             LayoutSection.LAYOUT -> Unit
             LayoutSection.ORIENTATION -> applyGameListLayout(row, orientation = GameListLayouts.orientations[next])
-            LayoutSection.ART ->
-                if (look.style == MenuStyle.GRID) applyGameListLayout(row, gridArt = GameListLayouts.gridArts[next])
-                else applyGameListLayout(row, art = GameListLayouts.arts[next])
+            LayoutSection.ART -> when (look.style) {
+                MenuStyle.GRID -> applyGameListLayout(row, gridArt = GameListLayouts.gridArts[next])
+                MenuStyle.LIST -> applyGameListLayout(row, listArt = GameListLayouts.listArts[next])
+                else -> applyGameListLayout(row, art = GameListLayouts.arts[next])
+            }
             LayoutSection.BACKDROP -> applyGameListLayout(row, backdrop = next == 0)
         }
     }
@@ -3095,7 +3098,7 @@ class AppState(
      */
     private fun applyGameListLayout(
         highlight: LayoutPanelItem? = null, style: MenuStyle? = null, orientation: GameListLayout? = null, art: CarouselArt? = null, gridArt: GridArt? = null,
-        backdrop: Boolean? = null,
+        backdrop: Boolean? = null, listArt: GameListArt? = null,
     ) {
         val s = _screen.value as? Screen.Games ?: return
         style?.let { deps.settings.gameListStyle = it }
@@ -3105,6 +3108,7 @@ class AppState(
         }
         art?.let { deps.settings.carouselArt = it }
         gridArt?.let { deps.settings.gameListGridArt = it }
+        listArt?.let { deps.settings.gameListArt = it }
         backdrop?.let { deps.settings.gameListBackdrop = it }
         syncArtLayout()   // the art type the list's cards, cut-outs or Grid tiles draw
         gridColumns = 0   // a Grid reports its own columns on its first layout

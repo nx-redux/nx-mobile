@@ -10223,7 +10223,9 @@ class AppStateTest {
         assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 1), state.gamesTab().layoutMenu)
         assertEquals(at, state.selection.value.index)
         state.onButton(NxButton.LEFT)
-        state.onButton(NxButton.DOWN)                                        // List shows no other section: stays
+        state.onButton(NxButton.DOWN)                                        // List's own Art type row
+        assertEquals(LayoutPanelItem(LayoutSection.ART), state.gamesTab().layoutMenu)
+        state.onButton(NxButton.UP)
         assertEquals(list, state.gamesTab().layoutMenu)
         repeat(2) { state.onButton(NxButton.RIGHT) }
         state.onButton(NxButton.A)                                           // Carousel: applies, the panel stays
@@ -15396,7 +15398,16 @@ class AppStateTest {
         assertEquals(cell(0), panel())   // on the layout in use
         state.onButton(NxButton.UP)
         assertEquals(cell(0), panel())
-        state.onButton(NxButton.DOWN)   // List: the style cells alone
+        state.onButton(NxButton.DOWN)   // List: its own Art type row
+        assertEquals(art, panel())
+        state.onButton(NxButton.RIGHT)   // Mix, at once, into the stored List art and the art flow
+        assertEquals(GameListArt.MIX, settings.gameListArt)
+        assertEquals(GameListArt.MIX, state.artLayout.value.list)
+        assertEquals(CarouselArt.BOX3D, settings.carouselArt)
+        state.stepLayoutRow(LayoutSection.ART, -1)
+        assertEquals(GameListArt.SCREENSHOT, settings.gameListArt)
+        assertEquals(GameListArt.SCREENSHOT, state.artLayout.value.list)
+        state.onButton(NxButton.UP)
         assertEquals(cell(0), panel())
         repeat(2) { state.onButton(NxButton.RIGHT) }
         state.onButton(NxButton.A)   // Carousel applies at once
