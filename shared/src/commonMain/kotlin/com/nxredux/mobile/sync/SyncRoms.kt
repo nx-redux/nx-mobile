@@ -85,8 +85,8 @@ object SyncRoms {
      * under the console's default tag); a pair's home push leaves out every game whose tag is not in its
      * [ConsolePair.pushTags]. [localArt]: per `local` folder, its `.media` files (`<slot>/<file>`, or a top-level
      * `<file>` such as `bg.png`); when a pair's push leaves home games out, its art push sends only the art of the games
-     * it pushes or the peer's folder already has (a file's art is named by the name without its extension, a folder's by
-     * the whole name), plus the top-level files.
+     * it pushes (its extra folder games among them) or the peer's folder already has (a file's art is named by the name
+     * without its extension, a folder's by the whole name), plus the top-level files.
      *
      * Several mapped pairs into one `local` (a handheld's emulator folders of one console): a name more than one of their
      * `remote`s holds is pulled by one pair only ([pulledElsewhere]; [remoteEntries]: each folder's names as the peer
@@ -133,7 +133,8 @@ object SyncRoms {
             val art = localArt[p.local]
             if (art != null && pushSkip.isNotEmpty()) {
                 val skipped = pushSkip.toSet()
-                val stems = (home.filter { it !in skipped } + remoteNames[p.remote].orEmpty())
+                // An extra folder's game this pair pushes keeps its art in the home `.media` too.
+                val stems = (home.filter { it !in skipped } + remoteNames[p.remote].orEmpty() + mine.map { it.landing })
                     .flatMap { listOf(it, Names.stripExtension(it)) }.mapTo(HashSet()) { it.lowercase() }
                 val files = art.filter { f ->
                     val slash = f.indexOf('/')

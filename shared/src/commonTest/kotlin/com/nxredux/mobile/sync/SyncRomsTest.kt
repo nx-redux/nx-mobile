@@ -307,6 +307,14 @@ class SyncRomsTest {
         assertEquals(listOf("boxart/A.png", "boxart/B.png", "screenshot/B.jpg", "bg.png"), artPush(withA, gbaMgba).filesFrom)
     }
 
+    @Test fun an_extra_games_art_in_the_home_media_goes_with_its_game() {
+        val art = mapOf(gbaFolder to listOf("boxart/A.png", "boxart/C.png", "boxart/D.png"))
+        val own = ExtrasManifest(units = listOf(unit(0, "", "C.gba", tag = "MGBA")))
+        val runs = SyncRoms.plan(mapped, own, ExtrasManifest(), mappedHome, gameTags = mappedTags, localArt = art, mapped = true)
+        val push = runs.single { it.step == SyncStep.SEND_ROMS && it.to == RomEnd.Peer("roms", "${mgba.remote}/.media") && it.from == RomEnd.Home("$gbaFolder/.media") }
+        assertEquals(listOf("boxart/C.png"), push.filesFrom)
+    }
+
     /**
      * A game in both handheld GBA folders must not be pulled from each in turn on every sync. One pair pulls it: the one
      * this phone's copy pushes to (A.gba: the default GBA; B.gba: MGBA), else the first that has it.

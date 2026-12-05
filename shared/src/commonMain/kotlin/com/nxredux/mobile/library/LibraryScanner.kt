@@ -5,6 +5,7 @@ import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.CoreDescriptor
 import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.scraper.ANDROID_CONSOLE_TAG
+import com.nxredux.mobile.scraper.ArtPaths
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.LegacyArtMove
 import com.nxredux.mobile.settings.ExtraFolder
@@ -103,13 +104,13 @@ class LibraryScanner(
     /**
      * The Change art picks: per game ([GameEntry.path]) its picked file slots ([ArtSlot.SCREENSHOT], [ArtSlot.BOX_2D],
      * [ArtSlot.BOX_3D], [ArtSlot.WHEEL], [ArtSlot.MIX]), read once per [scan] and [readArt]: an extra folder's game shows a picked
-     * slot's file from its home mirror (where the pick is written) over the folder's own.
+     * slot's file from its home console folder (where the pick is written) over the folder's own.
      */
     private val picks: suspend () -> Map<String, Set<ArtSlot>> = { emptyMap() },
     /**
      * The written-art log's SteamGridDB hero screenshots, as home-relative file paths
-     * (`Roms/GB/.media/screenshot/Tetris.jpg`): a game whose chosen screenshot is the home tree's or its mirror's file at
-     * such a path is [ArtRefs.heroShot]. Read at most once per [scan] and [readArt] (again after a [legacyMove] changed a folder).
+     * (`Roms/GB/.media/screenshot/Tetris.jpg`): a game whose chosen screenshot is the home tree's file at such a path
+     * is [ArtRefs.heroShot]. Read at most once per [scan] and [readArt] (again after a [legacyMove] changed a folder).
      */
     private val heroShots: suspend () -> Set<String> = { emptySet() },
     /** The games' own badge choices (`badges.txt`, [GameBadges.parse]) by game path, read once per [scan]. */
@@ -140,7 +141,7 @@ class LibraryScanner(
         val hero: Map<String, ContentRef> = emptyMap(),
         /** The names in [screenshot] whose file is a SteamGridDB hero ([heroShots]); an extra folder's own files never are. */
         val heroes: Set<String> = emptySet(),
-        /** An extra folder's home mirror alone ([withMirror]), for a game's picked slots. */
+        /** An extra folder's game's art in the home tree alone ([withMirror]), for its picked slots. */
         val mirror: FolderLookup? = null,
     ) {
         /**
@@ -233,11 +234,12 @@ class LibraryScanner(
                 if (f.tag == null) unassigned += ix else byTag.getOrPut(f.tag) { ArrayList() } += ix
             }
         }
-        val lookups = HashMap<ContentRef, FolderLookup>()
+        val lookups = HashMap<Pair<ContentRef, String?>, FolderLookup>()
         val sets = ScanSets()
         val picked = pickedGames()
         val badges = tryOrAny({ emptyMap() }) { badgeChoices() }
         val heroes = HeroShots()
+        val consoles = ConsoleMedia(reads, heroes)
         val extraNames = scanned.associate { it.id to source.displayName(it.ref) }
         val systems = ArrayList<IndexedSystem>()
         for ((tag, files) in byTag) {
@@ -248,10 +250,10 @@ class LibraryScanner(
                 folderName = hf?.folderName ?: "",
                 art = hf?.artRef?.value,
                 bg = hf?.bgRef?.value,
-                games = indexGames(reads, files, lookups, tag, sets, extraNames, picked, badges, heroes),
+                games = indexGames(reads, files, lookups, tag, sets, extraNames, picked, badges, heroes, consoles, ArtPaths.homeConsoleFolder(tag, hf?.folderName)),
             )
         }
-        if (unassigned.isNotEmpty()) systems += IndexedSystem(tag = "", displayName = UNASSIGNED, unassigned = true, games = indexGames(reads, unassigned, lookups, null, sets, extraNames, picked, badges, heroes))
+        if (unassigned.isNotEmpty()) systems += IndexedSystem(tag = "", displayName = UNASSIGNED, unassigned = true, games = indexGames(reads, unassigned, lookups, null, sets, extraNames, picked, badges, heroes, consoles, null))
         LibraryIndex(
             LibraryIndex.VERSION, home.value, scanned.map { IndexedExtra(it.id, it.ref.value) }, defaultTags, systems.inLibraryOrder(), offline, lateMount,
             probes = probes.used, heads = heads.used,
@@ -424,25 +426,28 @@ class LibraryScanner(
      * Runs on [compute] with the rest of the scan.
      */
     private suspend fun indexGames(
-        reads: ScanReads, files: List<IndexedFile>, lookups: MutableMap<ContentRef, FolderLookup>, tag: String?, scanSets: ScanSets, extraNames: Map<String, String>,
-        picked: Map<String, Set<ArtSlot>>, badges: Map<String, String>, heroes: HeroShots,
+        reads: ScanReads, files: List<IndexedFile>, lookups: MutableMap<Pair<ContentRef, String?>, FolderLookup>, tag: String?, scanSets: ScanSets, extraNames: Map<String, String>,
+        picked: Map<String, Set<ArtSlot>>, badges: Map<String, String>, heroes: HeroShots, consoles: ConsoleMedia, consoleFolder: String?,
     ): List<IndexedGame> {
-        for (f in files) if (f.lookupFolder !in lookups) lookups[f.lookupFolder] = lookup(reads, f, heroes)
+        // Read only for a console with extra folder games: a home game's art is in its own folder.
+        val console = if (files.any { it.sourceId != Recents.HOME }) consoles.of(consoleFolder) else null
+        fun key(f: IndexedFile) = f.lookupFolder to (if (f.sourceId == Recents.HOME) null else console?.name)
+        for (f in files) key(f).let { k -> if (k !in lookups) lookups[k] = lookup(reads, f, heroes, console) }
         val core = tag?.let { CoreRegistry.forTag(it)?.id }
         val sets = if (core == ARCADE_CORE && files.isNotEmpty()) scanSets.get() else ArcadeSets.EMPTY
         val naomi = if (core == NAOMI_CORE && files.any { Names.isArchive(it.entry.name) }) scanSets.naomi() else NaomiSets.EMPTY
-        return buildGames(files, lookups, tag, core, sets, naomi, extraNames, picked, badges)
+        return buildGames(files, { f -> lookups.getValue(key(f)) }, tag, core, sets, naomi, extraNames, picked, badges)
     }
 
     private fun buildGames(
-        files: List<IndexedFile>, lookups: Map<ContentRef, FolderLookup>, tag: String?, core: String?, sets: ArcadeSets, naomi: NaomiSets, extraNames: Map<String, String>,
+        files: List<IndexedFile>, lookups: (IndexedFile) -> FolderLookup, tag: String?, core: String?, sets: ArcadeSets, naomi: NaomiSets, extraNames: Map<String, String>,
         picked: Map<String, Set<ArtSlot>>, badges: Map<String, String>,
     ): List<IndexedGame> {
         val out = ArrayList<IndexedGame>()
         val plain = ArrayList<Boolean>()   // per out entry: named by a rule, not an alias
         val arcade = core == ARCADE_CORE
         for (f in files) {
-            val look = lookups.getValue(f.lookupFolder)
+            val look = lookups(f)
             val name = f.entry.name
             val base = Names.stripExtension(name)
             // A disc folder's game is keyed by its folder's name (its sheet matches it in any case).
@@ -534,20 +539,40 @@ class LibraryScanner(
     }
 
     /**
-     * [f]'s folder lookup. An extra folder's lookup failure (a revoked or odd provider) stays inside that extra: its
+     * [f]'s folder lookup; an extra folder's game's with its art in the home tree ([homeArt]: its [console]'s folder,
+     * then its mirror). An extra folder's lookup failure (a revoked or odd provider) stays inside that extra: its
      * games keep their file names and no art. A home failure propagates, since it means the home is unreadable, and so
      * does a hidden listing ([ListingUnavailable]) anywhere.
      */
-    private suspend fun lookup(reads: ScanReads, f: IndexedFile, heroes: HeroShots): FolderLookup {
+    private suspend fun lookup(reads: ScanReads, f: IndexedFile, heroes: HeroShots, console: ConsoleMedia.Folder?): FolderLookup {
         if (f.sourceId == Recents.HOME) return readLookup(reads, f, heroes)
         val own = try { readLookup(reads, f, heroes) } catch (e: CancellationException) { throw e } catch (e: ListingUnavailable) { throw e } catch (e: Throwable) { NO_LOOKUP }
-        return withMirror(own, try { mirrorLookup(reads, f.sourceId, f.lookupDir, heroes) } catch (e: CancellationException) { throw e } catch (e: ListingUnavailable) { throw e } catch (e: Throwable) { null })
+        return withMirror(own, homeArt(console?.lookup, quietly { mirrorLookup(reads, f.sourceId, f.lookupDir, heroes) }))
     }
 
-    /** [own] with an extra folder's home [mirror] art. */
+    /** [block]'s lookup, null when it fails; cancellation and a hidden listing ([ListingUnavailable]) still throw. */
+    private suspend fun quietly(block: suspend () -> FolderLookup?): FolderLookup? =
+        try { block() } catch (e: CancellationException) { throw e } catch (e: ListingUnavailable) { throw e } catch (e: Throwable) { null }
+
+    /**
+     * An extra folder's game's art in the home tree: its home console folder's `.media` ([console]), where its art is
+     * written, each name it lacks filled from the extra's [mirror] (a mirror left from earlier versions, read until its
+     * files are moved home).
+     */
+    private fun homeArt(console: FolderLookup?, mirror: FolderLookup?): FolderLookup? {
+        if (console == null || mirror == null) return console ?: mirror
+        return FolderLookup(
+            mirror.box3d + console.box3d, mirror.box2d + console.box2d, mirror.screenshot + console.screenshot, emptyMap(),
+            mirror.wheel + console.wheel, mirror.mix + console.mix, mirror.square + console.square,
+            mirror.landscape + console.landscape, mirror.portrait + console.portrait, mirror.hero + console.hero,
+            heroes = console.heroes + (mirror.heroes - console.screenshot.keys),
+        )
+    }
+
+    /** [own] with an extra folder's game's art in the home tree ([homeArt]). */
     private fun withMirror(own: FolderLookup, mirror: FolderLookup?): FolderLookup {
         mirror ?: return own
-        // The extra folder's own `.media` wins per typed folder; the home mirror fills only the names it lacks there.
+        // The extra folder's own `.media` wins per typed folder; the home tree fills only the names it lacks there.
         return FolderLookup(
             mirror.box3d + own.box3d, mirror.box2d + own.box2d, mirror.screenshot + own.screenshot, own.names,
             mirror.wheel + own.wheel, mirror.mix + own.mix, mirror.square + own.square,
@@ -595,7 +620,7 @@ class LibraryScanner(
         val media = children.firstOrNull { it.isDirectory && it.name == ".media" }
             ?.let { mediaEntries(reads, it.ref, homeSegments, heroes).first } ?: emptyList()
         val names = reads.sidecars.displayNames(f.sourceId, f.lookupDir, children)   // in-folder map.txt, then an extra's .sources copy
-        return mediaLookup(media, names, heroes = heroes, heroDir = homeSegments)
+        return mediaLookup(reads, media, names, heroes = heroes, heroDir = homeSegments)
     }
 
     /**
@@ -606,10 +631,11 @@ class LibraryScanner(
      * name. `hero/` is the hero everywhere.
      */
     private suspend fun mediaLookup(
-        media: List<Entry>, names: Map<String, String>, reuse: Boolean = false, heroes: HeroShots, heroDir: List<String>?,
+        reads: ScanReads, media: List<Entry>, names: Map<String, String>, reuse: Boolean = false, heroes: HeroShots, heroDir: List<String>?,
     ): FolderLookup {
-        suspend fun sub(name: String) = art.subArtMap(media, name, artMaps, reuse)
-        val shotFiles = art.subArtFiles(media, "screenshot", artMaps, reuse)
+        // Through the scan's listings: a home console folder's art is read for its own games and an extra's alike.
+        suspend fun sub(name: String) = art.subArtMap(media, name, artMaps, reuse, reads::list)
+        val shotFiles = art.subArtFiles(media, "screenshot", artMaps, reuse, reads::list)
         // [heroDir]: this `.media`'s home-relative path, where the log's hero paths are ([heroShots]). Each name's chosen
         // file is checked by its full name, as the engine checks it (a hand-placed G.png beside a logged hero G.jpg is
         // the one shown, and no hero).
@@ -619,7 +645,7 @@ class LibraryScanner(
         }
         val extraOwn = heroDir == null
         val legacyBox = if (extraOwn) sub("grid") else emptyMap()
-        val legacyShots = if (extraOwn) art.subArtFiles(media, "hero", artMaps, reuse).mapValues { it.value.artRef() } else emptyMap()
+        val legacyShots = if (extraOwn) art.subArtFiles(media, "hero", artMaps, reuse, reads::list).mapValues { it.value.artRef() } else emptyMap()
         return FolderLookup(
             sub("boxart"), legacyBox + sub("box2d") + sub("boxart2d"), legacyShots + shotFiles.mapValues { it.value.artRef() }, names, sub("wheel"), sub("mix"), sub("square"),
             sub("landscape"), sub("portrait"), sub(ArtSlot.HERO.folder),
@@ -628,20 +654,39 @@ class LibraryScanner(
     }
 
     /**
-     * An extra-folder game's art in the home mirror `<home>/Roms/.sources/<id>/<lookupDir>/.media` (where the scraper
-     * writes it, since the app never writes inside an extra). Null when any segment is missing; names are not read here.
-     * Each segment is looked up once per scan ([ScanReads.home]): before any scraping there is no `.sources/<id>`, and
-     * that extra's folders then cost no mirror lookups at all.
+     * An extra-folder game's art in its home mirror `<home>/Roms/.sources/<id>/<lookupDir>/.media`, read until its files
+     * are moved to the home console folder ([com.nxredux.mobile.scraper.ExtraArtMove]). Null when any segment is missing;
+     * names are not read here. Each segment is looked up once per scan ([ScanReads.home]): with no `.sources/<id>`, that
+     * extra's folders cost no mirror lookups at all.
      */
-    private suspend fun mirrorLookup(reads: ScanReads, sourceId: String, dir: String, heroes: HeroShots, reuse: Boolean = false): FolderLookup? {
-        val segments = listOf("Roms", Sidecars.SOURCES, sourceId) + dir.split('/').filter { it.isNotEmpty() } + ".media"
+    private suspend fun mirrorLookup(reads: ScanReads, sourceId: String, dir: String, heroes: HeroShots, reuse: Boolean = false): FolderLookup? =
+        homeMediaLookup(reads, listOf("Roms", Sidecars.SOURCES, sourceId) + dir.split('/').filter { it.isNotEmpty() } + ".media", heroes, reuse)
+
+    /** The typed art of the home tree's `.media` folder at [segments]; null when it is not there. */
+    private suspend fun homeMediaLookup(reads: ScanReads, segments: List<String>, heroes: HeroShots, reuse: Boolean): FolderLookup? {
         val dir = reads.home?.dir(segments) ?: return null
         val (media, moved) = mediaEntries(reads, dir, segments, heroes)
-        return mediaLookup(media, emptyMap(), reuse && !moved, heroes, segments)
+        return mediaLookup(reads, media, emptyMap(), reuse && !moved, heroes, segments)
     }
 
     /**
-     * Every indexed game's art read again from its folder's typed `.media` (an extra folder's game: its home mirror too),
+     * The home console folders' `.media` lookups of one scan or [readArt], each read at most once: where an extra
+     * folder's games' art is written ([ArtPaths.homeConsoleFolder]). A folder that fails to read is no art.
+     */
+    private inner class ConsoleMedia(private val reads: ScanReads, private val heroes: HeroShots, private val reuse: Boolean = false) {
+        /** The folder [name] under `Roms/`, and its art ([lookup]; null when it has none). */
+        inner class Folder(val name: String, val lookup: FolderLookup?)
+
+        private val folders = HashMap<String, Folder>()
+
+        suspend fun of(name: String?): Folder? = name?.let { n ->
+            folders[n] ?: Folder(n, quietly { homeMediaLookup(reads, listOf("Roms", n, ".media"), heroes, reuse) }).also { folders[n] = it }
+        }
+    }
+
+    /**
+     * Every indexed game's art read again from its folder's typed `.media` (an extra folder's game: its home console
+     * folder's and its mirror's too),
      * as [scan] reads it, the rest of the index untouched: art deleted or added outside the app since the scan. Only the
      * `.media` folders of the folders holding games are listed (looked up by name, not by listing the game folder), each
      * once. A folder that won't list (an extra gone offline) keeps its games' art; a hidden listing ([ListingUnavailable])
@@ -657,18 +702,27 @@ class LibraryScanner(
         val out = HashMap<ArtKey, ArtRefs>()
         val picked = pickedGames()
         val heroes = HeroShots()
-        val folders = index.systems.flatMap { it.games }.groupBy { it.source to it.lookupDir }
+        val consoles = ConsoleMedia(reads, heroes, reuse)
+        val folders = index.systems.flatMap { s ->
+            val console = if (s.unassigned) null else ArtPaths.homeConsoleFolder(s.tag, s.folderName)
+            s.games.map { g -> Triple(g.source, g.lookupDir, if (g.source == Recents.HOME) null else console) to g }
+        }.groupBy({ it.first }, { it.second })
+        // Each folder's own art and its mirror's, read once however many consoles' games it holds.
+        val read = HashMap<Pair<String, String>, Pair<FolderLookup, FolderLookup?>>()
         for ((at, games) in folders) {
-            val (sourceId, dir) = at
+            val (sourceId, dir, console) = at
             val look = try {
                 val root = roots[sourceId] ?: continue
-                val media = root.dir(dir.split('/').filter { it.isNotEmpty() } + ".media")
-                val homeSegments = homeMedia(sourceId, dir)
-                val own = media?.let {
-                    val (entries, moved) = mediaEntries(reads, it, homeSegments, heroes)
-                    mediaLookup(entries, emptyMap(), reuse && !moved, heroes, homeSegments)
-                } ?: NO_LOOKUP
-                if (sourceId == Recents.HOME) own else withMirror(own, mirrorLookup(reads, sourceId, dir, heroes, reuse))
+                val (own, mirror) = read[sourceId to dir] ?: run {
+                    val media = root.dir(dir.split('/').filter { it.isNotEmpty() } + ".media")
+                    val homeSegments = homeMedia(sourceId, dir)
+                    val own = media?.let {
+                        val (entries, moved) = mediaEntries(reads, it, homeSegments, heroes)
+                        mediaLookup(reads, entries, emptyMap(), reuse && !moved, heroes, homeSegments)
+                    } ?: NO_LOOKUP
+                    (own to if (sourceId == Recents.HOME) null else mirrorLookup(reads, sourceId, dir, heroes, reuse)).also { read[sourceId to dir] = it }
+                }
+                if (sourceId == Recents.HOME) own else withMirror(own, homeArt(consoles.of(console)?.lookup, mirror))
             } catch (e: CancellationException) { throw e } catch (e: ListingUnavailable) { throw e } catch (e: Throwable) { continue }
             for (g in games) {
                 val base = Names.stripExtension(g.file)

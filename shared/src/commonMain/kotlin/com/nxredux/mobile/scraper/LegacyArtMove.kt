@@ -26,6 +26,18 @@ class MovedHeroes(private val host: ArtworkHost) {
 
     suspend fun contains(path: String): Boolean = mutex.withLock { path in load() }
 
+    /** When [from] is listed, [to] (home-relative) is listed too: a copy of it about to land there. */
+    suspend fun alsoAt(from: String, to: String) = mutex.withLock {
+        val set = load()
+        if (from in set && set.add(to)) save(set)
+    }
+
+    /** [path] leaves the list (its file moved away or deleted). */
+    suspend fun forget(path: String) = mutex.withLock {
+        val set = load()
+        if (set.remove(path)) save(set)
+    }
+
     /** [written] files (home-relative) were written: the listed files of their base names are no longer heroes. */
     suspend fun overwritten(written: List<String>) = mutex.withLock {
         val set = load()

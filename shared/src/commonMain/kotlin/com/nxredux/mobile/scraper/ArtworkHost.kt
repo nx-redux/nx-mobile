@@ -15,6 +15,8 @@ interface ArtworkHost {
     suspend fun applyArt(gamePath: String, art: ArtRefs)
     /** Writes and shows the [applyArt] results still waiting: called when a fetch, a single fetch or a Reset ends. */
     suspend fun flushArt() {}
+    /** The extra folders' art not moved home yet moves, and the index reads it ([ArtworkController.moveExtraArt]): a bulk fetch waits for it. */
+    suspend fun moveExtraArt() {}
     /** An Android game's screenshot was stored: the Android games console is rebuilt so its entries show it. */
     suspend fun refreshAndroidConsole() {}
     /**

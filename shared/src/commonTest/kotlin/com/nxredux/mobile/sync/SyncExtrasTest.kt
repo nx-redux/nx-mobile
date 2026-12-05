@@ -30,6 +30,14 @@ class SyncExtrasTest {
         assertEquals(listOf(".sources/sd/PS/.media/boxart/Crash.png"), m.units.single().art)
     }
 
+    @Test fun art_in_the_home_console_folder_travels_and_the_extras_own_does_not() = runTest {
+        val home = "file://$homeRoms/Sony PlayStation (PS)/.media/boxart/Crash.png?v=7"
+        val own = "file:///storage/AAAA-BBBB/Games/PS/.media/screenshot/Crash.png"
+        val g = g("sd", "PS", "Crash.cue", boxart = home).copy(screenshot = own)
+        val m = SyncExtras.units(index("PS", g), roots, homeRoms) { emptyList() }
+        assertEquals(listOf("Sony PlayStation (PS)/.media/boxart/Crash.png"), m.units.single().art)
+    }
+
     @Test fun disc_folder_game_sends_its_folder() = runTest {
         val m = SyncExtras.units(index("DC", g("sd", "DC/Sonic", "Sonic.gdi", lookupDir = "DC")), roots, homeRoms) { error("not asked for a folder game") }
         val u = m.units.single()

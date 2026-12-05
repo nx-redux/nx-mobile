@@ -57,6 +57,7 @@ import com.nxredux.mobile.library.withArt
 import com.nxredux.mobile.library.rename
 import com.nxredux.mobile.library.setBadgeChoice
 import com.nxredux.mobile.library.playableSystems
+import com.nxredux.mobile.library.toSystems
 import com.nxredux.mobile.library.withFirstSeen
 import com.nxredux.mobile.library.withPlaylists
 import com.nxredux.mobile.options.CoreOptionSource
@@ -73,8 +74,12 @@ import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.EmulatorRunner
 import com.nxredux.mobile.scraper.AndroidArtStore
 import com.nxredux.mobile.scraper.ArtHave
+import com.nxredux.mobile.scraper.ArtPaths
+import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.ArtworkController
 import com.nxredux.mobile.scraper.ArtworkHost
+import com.nxredux.mobile.scraper.ExtraArtMove
+import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.LegacyArtMove
 import com.nxredux.mobile.scraper.LibraryGameRef
 import com.nxredux.mobile.settings.migrateMixWheel
@@ -166,11 +171,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 import com.nxredux.mobile.ui.nx.TopDetails
 import com.nxredux.mobile.ui.nx.TopStats
 import com.nxredux.mobile.scraper.StoredGameInfo
+import com.nxredux.mobile.scraper.fileSlot
 
 class AppDeps(
     val settings: AppSettings,
@@ -399,7 +406,10 @@ class AppState(
     private val kids: KidsController? = null,
 ) {
     private val sidecars = Sidecars(deps.source, deps.sidecarStore) { home() }
-    private val playlistMigrator = PlaylistMigrator(deps, sidecars, { collections }, { recentsLock }, { home() }) {
+    private val playlistMigrator = PlaylistMigrator(
+        deps, sidecars, { collections }, { recentsLock }, { home() },
+        homeFolder = { tag -> homeConsoleFolder(tag) },
+    ) {
         deps.gameDataRenamer?.idle() != false && !launches.inFlight
     }
     private val scanner = LibraryScanner(
@@ -790,7 +800,7 @@ class AppState(
             override suspend fun entriesFor(source: ListSource): List<Listed> = this@AppState.entriesFor(source)
             override fun gameInfoStore(): com.nxredux.mobile.scraper.GameInfoStore? = gameInfoStore
             override fun infoFetcher(): InfoFetcher? = infoFetcher
-            override fun artworkRef(tag: String, g: GameEntry): LibraryGameRef = this@AppState.artworkRef(tag, g)
+            override fun artworkRef(tag: String, g: GameEntry): LibraryGameRef = this@AppState.artworkRef(tag, g, homeFolder = homeConsoleFolder(tag))
         },
     )
     /** The top screen's game details page; null while the top screen shows no game. */
@@ -1970,11 +1980,11 @@ class AppState(
     }
 
     /**
-     * The scan behind [load] and [rescan]. A home that fails as gone while its card reports mounted is scanned once more
+     * The scan behind [load] and [rescan] ([moveArt]: the user started it, so the extras' art moves home after it). A home that fails as gone while its card reports mounted is scanned once more
      * after [LibraryScanner.REMOUNT_RETRY_MILLIS] ([retried] false): inside the provider's lag after a mount, even at a
      * cold start with no fitting index, where no offline record gives the home its grace pass. [kept]: see [rescan].
      */
-    private suspend fun scanNow(root: ContentRef, then: ((List<SystemFolder>) -> Unit)?, kept: (() -> Unit)? = null, retried: Boolean = false) {
+    private suspend fun scanNow(root: ContentRef, then: ((List<SystemFolder>) -> Unit)?, kept: (() -> Unit)? = null, retried: Boolean = false, moveArt: Boolean = false) {
         runCatching {
             // Revoked access can list a file home as empty rather than fail: never scan (and so never store) that as an emptied library.
             if (FileRefs.isFile(root) && deps.source.isOffline(root)) throw IllegalStateException(ACCESS_OFF)
@@ -2007,6 +2017,7 @@ class AppState(
             .onSuccess {
                 libraryDirty = false   // the index is this scan's
                 homeReadable()
+                if (moveArt) moveExtraArtInBackground(it)
                 collectionCounter.refreshCollectionsFlag()   // the scan just walked the tree, so the first show can carry the row
                 showSystems(it.playableSystems(readHidden()))
                 then?.invoke(systemsCache)
@@ -2019,7 +2030,7 @@ class AppState(
                 }
                 if (!retried && e !is OldPick && isGone(e) && !deps.source.isOffline(root)) {
                     delay(LibraryScanner.REMOUNT_RETRY_MILLIS)
-                    scanNow(root, then, kept, retried = true)
+                    scanNow(root, then, kept, retried = true, moveArt = moveArt)
                     return
                 }
                 if (e is OldPick) {
@@ -2561,7 +2572,7 @@ class AppState(
      * harmless. B cannot stop it: the scan commits in steps (the in-memory index, the stored copy, then dropped extras
      * and the main rows), so a cancel between them would leave them disagreeing.
      */
-    private fun rescanFromSettings(section: SettingsSection = SettingsSection.LIBRARY, row: SettingsKind = SettingsKind.RESCAN) {
+    private fun rescanFromSettings(section: SettingsSection = SettingsSection.LIBRARY, row: SettingsKind = SettingsKind.RESCAN, byUser: Boolean = false) {
         val root = home() ?: run { showPickFolder(); return }
         dismissNotice()   // a tap reaches openSelected without onButton's dismissal; a notice raised by this scan still wins below
         val backToRow = { settingsUi.showSettingsOn(section, row) }
@@ -2573,6 +2584,7 @@ class AppState(
                     if (_notice.value == null) showNotice("Library rescanned: ${gamesLabel(systems.sumOf { it.gameCount })}")   // a Lost access or not-available notice from this scan wins
                 },
                 kept = backToRow,
+                moveArt = byUser,
             )
         }
     }
@@ -3551,7 +3563,7 @@ class AppState(
                     SettingsKind.HOME -> pickHome()
                     SettingsKind.ADD_EXTRA -> pickExtra()
                     SettingsKind.EXTRA -> settingsUi.refreshSettings(confirm = row.extra)
-                    SettingsKind.RESCAN -> rescanFromSettings()
+                    SettingsKind.RESCAN -> rescanFromSettings(byUser = true)
                     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
                     SettingsKind.LAYOUT_GAME_LISTS, SettingsKind.LAYOUT_TITLE_HINTS, SettingsKind.LAYOUT_SWITCHER ->
                         SettingsSection.entries.firstOrNull { it.opener == row.kind }?.let { settingsUi.openSubPage(s, it) }
@@ -3718,11 +3730,17 @@ class AppState(
         ix: LibraryIndex?, withHidden: Boolean = false, datTitle: (tag: String, fileName: String) -> String? = { _, _ -> null },
     ): List<LibraryGameRef> =
         ix?.playableSystems(if (withHidden) emptySet() else hiddenPaths.toSet()).orEmpty().flatMap { s ->
-            s.games.map { g -> artworkRef(s.tag, g, datTitle(s.tag, g.fileName)) }
+            // An extra folder's games' art lives in their console's home folder.
+            val homeFolder = if (s.unassigned) null else ArtPaths.homeConsoleFolder(s.tag, s.folderName)
+            s.games.map { g -> artworkRef(s.tag, g, datTitle(s.tag, g.fileName), homeFolder) }
         } + if (withHidden) emptyList() else androidArtworkGames()
 
-    /** A console game [g] (tagged [tag]) as the scraper sees it. */
-    private fun artworkRef(tag: String, g: GameEntry, datTitle: String? = null): LibraryGameRef {
+    /** [tag]'s console's home folder under `Roms/` ([ArtPaths.homeConsoleFolder]), as the index names it. */
+    private fun homeConsoleFolder(tag: String): String? =
+        ArtPaths.homeConsoleFolder(tag, libraryIndex.snapshot?.systems?.firstOrNull { it.tag == tag }?.folderName)
+
+    /** A console game [g] (tagged [tag]) as the scraper sees it; [homeFolder]: its console's home folder ([LibraryGameRef.homeFolder]). */
+    private fun artworkRef(tag: String, g: GameEntry, datTitle: String? = null, homeFolder: String? = null): LibraryGameRef {
         val art = ArtRefs(
             g.boxartRef?.value, g.box2dRef?.value, g.screenshotRef?.value,
             wheel = g.wheelRef?.value, mix = g.mixRef?.value, heroShot = g.heroShot, square = g.squareRef?.value,
@@ -3732,6 +3750,7 @@ class AppState(
             gamePath = g.path, tag = tag, name = g.shownName, fileName = g.fileName, rom = g.ref, sourceId = g.sourceId,
             relativeDir = g.relativeDir, folderGame = g.lookupDir != g.relativeDir,
             have = ArtHave.of(art, needMix = settings.artMix), datTitle = datTitle, art = art,
+            homeFolder = homeFolder.takeIf { g.sourceId != GamePath.HOME },
         )
     }
 
@@ -3790,6 +3809,12 @@ class AppState(
 
         override suspend fun flushArt() = libraryIndex.flushArt()
 
+        /** A bulk fetch's queue reads the index: the moved art is read into it first. */
+        override suspend fun moveExtraArt() {
+            val index = libraryIndex.snapshot ?: return
+            if (moveExtraArt(index)) withContext(uiContext) { checkArt(reuse = false) }?.join()
+        }
+
         /** The art store has the new screenshot: the console is rebuilt from it, on the UI's thread. */
         override suspend fun refreshAndroidConsole() = withContext(uiContext) { applyAndroidConsole() }
 
@@ -3810,20 +3835,138 @@ class AppState(
      * lists them all, so its counts never rest on a provider's folder times (it follows a coming-back check in flight, which
      * is let finish: cancelled, it could stop between its index write and the refresh after it).
      */
-    private fun checkArt(reuse: Boolean) {
+    private fun checkArt(reuse: Boolean): Job? {
         val running = artCheck?.takeIf { it.isActive }
-        if (running != null && (reuse || !artCheckReused)) return
+        if (running != null && (reuse || !artCheckReused)) return running
         val phase = artworkScreens?.job?.value?.phase
-        if (phase == com.nxredux.mobile.scraper.JobPhase.RUNNING) return
-        if (libraryIndex.snapshot == null) return
+        if (phase == com.nxredux.mobile.scraper.JobPhase.RUNNING) return null
+        if (libraryIndex.snapshot == null) return null
         artCheckReused = reuse
-        artCheck = scope.launch {
+        val check = scope.launch {
             running?.join()
             val from = libraryIndex.snapshot ?: return@launch
             val art = tryOrAny({ return@launch }) { scanner.readArt(from, reuse) }
             mutateIndex(IndexRefresh(rows = true, openList = true, ui = true)) { current -> current?.takeIf { it === from }?.withArt(art) } ?: return@launch
             withContext(uiContext) { artworkScreens?.libraryChanged() }
         }
+        artCheck = check
+        return check
+    }
+
+    /**
+     * After a scan the user started (Rescan in Settings → Library): the art of the extra folders it listed that are not
+     * done yet moves from their home mirrors into the home console folders ([moveExtraArt]), in the background. Scans the
+     * app starts itself (start, return, a card back, a changed setting) never move files unasked; offline extras wait.
+     */
+    private fun moveExtraArtInBackground(index: LibraryIndex) {
+        if (artworkController == null || index.extras.isEmpty()) return
+        extraArtMove = scope.launch(deps.compute) {
+            if (moveExtraArt(index)) withContext(uiContext) { checkArt(reuse = false) }?.join()
+        }
+    }
+
+    private var extraArtMove: Job? = null
+
+    /** Settings → Library → Rescan as a tap runs it (debug builds' adb hook); returns when the scan and the art move after it have ended. */
+    suspend fun rescanForTest() {
+        rescanFromSettings(byUser = true)
+        loader.join()
+        extraArtMove?.join()
+    }
+
+    /** One library game, or a hidden copy behind a home game ([hidden]: its art is the home game's, the files they share), for the adb hooks. */
+    data class ArtDumpEntry(val gamePath: String, val sourceId: String, val tag: String, val hidden: Boolean, val art: ArtRefs)
+
+    /** Every game of the library index whose file name without its extension is [name] (any case), with its art refs as the index holds them. */
+    fun artDumpForTest(name: String): List<ArtDumpEntry> =
+        libraryIndex.snapshot?.systems.orEmpty().flatMap { s ->
+            s.games.filter { Names.stripExtension(it.file).equals(name, ignoreCase = true) }.flatMap { g ->
+                val art = ArtRefs(g.boxart, g.box2d, g.screenshot, g.wheel, g.mix, g.heroShot, g.square, g.landscape, g.portrait, g.hero)
+                listOf(ArtDumpEntry(GamePath.of(GameRef(g.source, g.dir, g.file)), g.source, s.tag, false, art)) +
+                    g.hiddenCopies.map { c -> ArtDumpEntry(c, GamePath.split(c)?.sourceId ?: "", s.tag, true, art) }
+            }
+        }
+
+    /** What an art hook did: [ok], the [detail] (the option picked, or why not) and [via], the game the panel acts on. */
+    data class ArtActionResult(val ok: Boolean, val detail: String?, val via: String)
+
+    /** The game the art panel opens for [path]: a hidden copy opens by the home game that hides it, as in the lists. */
+    private fun artPanelPath(path: String): String =
+        libraryIndex.snapshot?.systems.orEmpty().firstNotNullOfOrNull { s ->
+            s.games.firstOrNull { path in it.hiddenCopies }?.let { GamePath.of(GameRef(it.source, it.dir, it.file)) }
+        } ?: path
+
+    /** The panel's pick of the [index]th (1-based) option of [slot]'s tab for the game [path] (debug builds' adb hook). */
+    suspend fun artPickForTest(path: String, slot: ArtSlot, index: Int): ArtActionResult {
+        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", path)
+        val via = artPanelPath(path)
+        val options = c.artOptions(via, deps.settings.artReplaceExisting).options.distinctBy { it.key }.filter { it.slot.fileSlot == slot.fileSlot }
+        val option = options.getOrNull(index - 1) ?: return ArtActionResult(false, "${options.size} options, none at $index", via)
+        val ok = c.pickOption(via, option)
+        if (ok) libraryIndex.flushArt()
+        return ArtActionResult(ok, if (ok) option.key else "the pick failed: ${option.key}", via)
+    }
+
+    /** The panel's Fetch art for the game [path], with Replace existing art as [replace] (debug builds' adb hook). */
+    suspend fun artFetchForTest(path: String, replace: Boolean): ArtActionResult {
+        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", path)
+        val via = artPanelPath(path)
+        val r = c.fetchGame(via, replace, wide = true)
+        libraryIndex.flushArt()
+        return ArtActionResult(r.status != ItemStatus.ERROR, "${r.status}${r.reason?.let { ": $it" }.orEmpty()}", via)
+    }
+
+    /**
+     * Fetch by console's start for [tag] as the Artwork page runs it (the extra folders' art moves before the queue is
+     * built), then the job is cancelled at once so no request is spent; debug builds' adb hook. [ArtActionResult.detail]
+     * is the queue's size and the phase the job was left in.
+     */
+    suspend fun artBulkForTest(tag: String): ArtActionResult {
+        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", tag)
+        val phase = c.state.value.phase
+        if (phase == com.nxredux.mobile.scraper.JobPhase.RUNNING || phase == com.nxredux.mobile.scraper.JobPhase.PAUSED) {
+            return ArtActionResult(false, "a fetch job is already $phase", tag)
+        }
+        c.fetchConsole(setOf(tag))?.join()
+        val queued = c.state.value.items.size
+        c.cancel()
+        val left = withTimeoutOrNull(15_000) { c.state.first { it.phase != com.nxredux.mobile.scraper.JobPhase.RUNNING } }
+        return ArtActionResult(left != null, "$queued queued, then ${left?.phase ?: "still running"}", tag)
+    }
+
+    /** The app's marker of the extra folders whose art is moved home, as stored; [clear] empties it first (debug builds' adb hook). */
+    suspend fun artMovedForTest(clear: Boolean): String {
+        if (clear) deps.privateFiles.write(ExtraArtMove.MARKER_FILE, "")
+        return deps.privateFiles.read(ExtraArtMove.MARKER_FILE).orEmpty()
+    }
+
+    /** The panel's Delete of the art in [slot] for the game [path] (debug builds' adb hook). */
+    suspend fun artDeleteForTest(path: String, slot: ArtSlot): ArtActionResult {
+        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", path)
+        val via = artPanelPath(path)
+        val ok = c.deleteArt(via, slot)
+        if (ok) libraryIndex.flushArt()
+        return ArtActionResult(ok, if (ok) "deleted" else "the delete failed", via)
+    }
+
+    /**
+     * Moves the extra folder games' art and info of [index] home ([ArtworkController.moveExtraArt]) for the extras it
+     * listed; a done extra costs one marker read. True when files moved, so the index's art refs are stale.
+     */
+    private suspend fun moveExtraArt(index: LibraryIndex): Boolean {
+        val c = artworkController ?: return false
+        if (index.extras.isEmpty()) return false
+        val listed = index.extras.map { it.id }.toSet() - index.offline.toSet()
+        return tryOrAny({ false }) { c.moveExtraArt(deps.source, ContentRef(index.home), listed, extraFolderGames(index)) }
+    }
+
+    /**
+     * Every extra folder game of [index] as the scraper sees it, hidden ones and those of Unassigned (no home console
+     * folder) and of consoles with no emulator included: the art of each is read from its mirror until moved.
+     */
+    private fun extraFolderGames(index: LibraryIndex): List<LibraryGameRef> = index.toSystems().flatMap { s ->
+        val homeFolder = if (s.unassigned) null else ArtPaths.homeConsoleFolder(s.tag, s.folderName)
+        s.games.filter { it.sourceId != GamePath.HOME }.map { g -> artworkRef(s.tag, g, homeFolder = homeFolder) }
     }
 
     /** The artwork controller; null in a build without one (no Tools row, no Fetch art or Change art). */

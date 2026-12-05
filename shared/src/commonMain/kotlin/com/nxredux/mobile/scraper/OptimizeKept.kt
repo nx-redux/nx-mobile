@@ -35,6 +35,19 @@ class OptimizeKept(private val host: ArtworkHost) {
         all.filter { keyOf(it) !in set }
     }
 
+    /** A kept image at [from] is kept at [to] too: a copy of it about to land there (same size and time). */
+    suspend fun alsoAt(from: String, to: String) = mutex.withLock {
+        val set = load()
+        val hit = set.filter { it.path == from }
+        if (hit.isNotEmpty() && set.addAll(hit.map { it.copy(path = to) })) save(set)
+    }
+
+    /** The image at [path] is no longer kept (moved away or deleted). */
+    suspend fun forget(path: String) = mutex.withLock {
+        val set = load()
+        if (set.removeAll { it.path == path }) save(set)
+    }
+
     suspend fun add(items: List<ScrapeEngine.OptimizeCandidate>) = mutex.withLock {
         val set = load()
         if (set.addAll(items.map(::keyOf))) save(set)

@@ -121,6 +121,29 @@ class AppStatePlaylistTest {
         assertEquals("/Roms/Sony PlayStation (PS)/FF7.m3u", data.recents.first().path)
     }
 
+    @Test fun an_extra_folders_playlist_leaves_the_home_copys_art_in_the_shared_folder() = runTest {
+        val src = FakeRomsSource(
+            dirs = mapOf(
+                "Home" to listOf("Roms"),
+                "Home/Roms" to listOf("Sony PlayStation (PS)"),
+                ps to listOf("FF7 (Disc 1).chd", ".media"),
+                "$ps/.media" to listOf("boxart"),
+                "$ps/.media/boxart" to listOf("FF7 (Disc 1).png"),
+                "sd/Ext" to listOf("PS"),
+                "sd/Ext/PS" to listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd"),
+            ),
+        )
+        val settings = Settings().apply { extraFolders = listOf(com.nxredux.mobile.settings.ExtraFolder("x1", ContentRef("sd/Ext"))) }
+        val deps = AppDeps(settings, src, NoRunner, NoopFolderPicker, Data(), gameDataRenamer = Renamer(), compute = UnconfinedTestDispatcher(testScheduler))
+        val state = AppState(deps, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        state.load(); advanceUntilIdle()
+        state.rescan(); advanceUntilIdle()
+
+        assertEquals("FF7 (Disc 1).chd\nFF7 (Disc 2).chd\n", src.readText(ContentRef("sd/Ext/PS/FF7.m3u")))
+        // The home's own disc 1 still names that art.
+        assertEquals(listOf("FF7 (Disc 1).png"), src.listChildren(ContentRef("$ps/.media/boxart")).map { it.name })
+    }
+
     private companion object {
         const val FF7_DISC1 = "/Roms/Sony PlayStation (PS)/FF7 (Disc 1).chd"
     }

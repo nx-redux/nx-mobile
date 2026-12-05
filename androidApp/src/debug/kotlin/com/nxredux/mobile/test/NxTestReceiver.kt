@@ -64,6 +64,20 @@ import java.io.File
  *   the menu shows it, as the menu does.
  * - GAME_PATCH (`--es name <group> --ez on true|false`): the live PS2 game's Patches-tab switch, as the panel sets it.
  * - GAME_SAVE_OPTIONS (`--es for game|console`): the live game's Save Changes, as the menu's.
+ * - ART_RESCAN: Settings → Library → Rescan as a tap runs it, the extra folders' art move after it included; art_rescan.json
+ *   when both have ended.
+ * - ART_DUMP (`--es name <ROM base name>`): every library game of that name (a hidden extra copy behind its home game too) with
+ *   its art refs as the index holds them; art_dump.json.
+ * - ART_PICK (`--es game <game path> --es kind <ArtSlot name> --ei index n`, default 1): the panel's pick of the nth option
+ *   of that kind; art_pick.json has the option's key.
+ * - ART_FETCH (`--es game <game path> --ez replace true|false`, default false): the panel's Fetch art for that game, with
+ *   Replace existing art as given; art_fetch.json.
+ * - ART_BULK (`--es tag <console tag>`): Fetch by console's start for that console, the extra folders' art move before
+ *   its queue included; the job is cancelled as soon as the queue is built, so at most the first game's request is spent;
+ *   art_bulk.json.
+ * - ART_MOVED (`--ez clear true|false`): art_moved.json holds the extra-art marker file; clear empties it first, so the
+ *   next move looks at every extra again.
+ * - ART_DELETE (`--es game <game path> --es kind <ArtSlot name>`): the panel's Delete of that kind; art_delete.json.
  * - NETPLAY: one Wi-Fi session through the real handshake, then the game ([NxNetplayHook]). Send it with
  *   `--allow-background-activity-starts`, as GAME.
  */
@@ -111,6 +125,13 @@ class NxTestReceiver : BroadcastReceiver() {
                 app.sendBroadcast(Intent(app, NxGameStopReceiver::class.java)
                     .putExtra(NxGameStopReceiver.EXTRA_SAVE_OPTIONS, intent.getStringExtra("for") ?: "game"))
             } else NxLog.w(TAG, "GAME_SAVE_OPTIONS: no live game")
+            ACTION_ART_RESCAN -> NxArtHook.rescan(app, scope)
+            ACTION_ART_DUMP -> NxArtHook.dump(app, scope, intent)
+            ACTION_ART_PICK -> NxArtHook.pick(app, scope, intent)
+            ACTION_ART_FETCH -> NxArtHook.fetch(app, scope, intent)
+            ACTION_ART_DELETE -> NxArtHook.delete(app, scope, intent)
+            ACTION_ART_BULK -> NxArtHook.bulk(app, scope, intent)
+            ACTION_ART_MOVED -> NxArtHook.moved(app, scope, intent)
             ACTION_NETPLAY -> NxNetplayHook.start(
                 app, scope, intent.getStringExtra("role"), intent.getStringExtra("peer"), intent.getStringExtra("path"),
                 intent.getStringExtra("tag"), intent.getStringExtra("core"), intent.getStringExtra("pad"),
@@ -132,6 +153,13 @@ class NxTestReceiver : BroadcastReceiver() {
         const val ACTION_GAME_SLOT = "com.nxredux.mobile.test.GAME_SLOT"
         const val ACTION_GAME_PATCH = "com.nxredux.mobile.test.GAME_PATCH"
         const val ACTION_GAME_SAVE_OPTIONS = "com.nxredux.mobile.test.GAME_SAVE_OPTIONS"
+        const val ACTION_ART_RESCAN = "com.nxredux.mobile.test.ART_RESCAN"
+        const val ACTION_ART_DUMP = "com.nxredux.mobile.test.ART_DUMP"
+        const val ACTION_ART_PICK = "com.nxredux.mobile.test.ART_PICK"
+        const val ACTION_ART_FETCH = "com.nxredux.mobile.test.ART_FETCH"
+        const val ACTION_ART_DELETE = "com.nxredux.mobile.test.ART_DELETE"
+        const val ACTION_ART_BULK = "com.nxredux.mobile.test.ART_BULK"
+        const val ACTION_ART_MOVED = "com.nxredux.mobile.test.ART_MOVED"
         const val ACTION_NETPLAY = "com.nxredux.mobile.test.NETPLAY"
         const val SYNC_TIMEOUT_MS = 20 * 60 * 1000L
 

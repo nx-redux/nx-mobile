@@ -85,8 +85,52 @@ class ArtworkController(
     private val store = ArtOptionStore(host)
     private val engine: ScrapeEngine = engine(
         ::auth, host::applyArt, { written -> log.add(written); movedHeroes.overwritten(written.map { it.first }) },
-        host::refreshAndroidConsole, engineLog, { g, o, c -> store.record(g, o, c, defer = true) }, store::pickedSlots,
-    )
+        host::refreshAndroidConsole, engineLog, { g, o, c -> store.record(g, o, c, defer = true) }, ::sharedPicked,
+    ).also { it.onSharedArt = ::refreshSharers }
+
+    /**
+     * Per game path, the other library games whose art is the same files (an extra folder's game and its console's home
+     * copy, one console folder and base name): read again by each fetch, pick, Delete, Reset and Optimize.
+     */
+    @Volatile private var sharing: Map<String, List<LibraryGameRef>> = emptyMap()
+
+    /** Reads [sharing] again from [games] (null: the library's, hidden ones included). */
+    private suspend fun refreshSharing(games: List<LibraryGameRef>? = null) = tryQuietly {   // unreadable: the last one read
+        val all = (games ?: host.allLibraryGames()).filter { !it.android }.distinctBy { it.gamePath }
+        val out = HashMap<String, List<LibraryGameRef>>()
+        for ((t, group) in all.groupBy { ArtPaths.targetOrNull(it) }) {
+            if (t != null && group.size > 1) for (g in group) out[g.gamePath] = group.filter { it.gamePath != g.gamePath }
+        }
+        sharing = out
+    }
+
+    /**
+     * The file slots picked or deleted for [gamePath]'s game or any game sharing its files ([sharing]): no fetch of any
+     * of them changes such a slot's file. The picks themselves stay per game.
+     */
+    private suspend fun sharedPicked(gamePath: String): Set<ArtSlot> =
+        sharing[gamePath].orEmpty().fold(store.pickedSlots(gamePath)) { p, g -> p + store.pickedSlots(g.gamePath) }
+
+    /** [sharedPicked] from the read [picks]; null when none of them picked anything. */
+    private fun sharedPicks(picks: Map<String, Set<ArtSlot>>, gamePath: String): Set<ArtSlot>? {
+        val others = sharing[gamePath] ?: return picks[gamePath]
+        return others.fold(picks[gamePath].orEmpty()) { p, g -> p + picks[g.gamePath].orEmpty() }.ifEmpty { null }
+    }
+
+    /**
+     * The index entries of the games sharing [ref]'s files ([sharing]) after the engine touched them, in the same
+     * flush as [ref]'s; [before]: [ref]'s home tree art before. Each one's extra folder's own files stay in use.
+     */
+    private suspend fun refreshSharers(ref: LibraryGameRef, before: ArtRefs) {
+        val paths = sharing[ref.gamePath]?.mapTo(HashSet()) { it.gamePath } ?: return
+        // A failure leaves those entries to the next art check, never fails the write that was made.
+        tryQuietly {
+            // The index's current refs, not the ones [sharing] was read with.
+            for (s in host.allLibraryGames().filter { it.gamePath in paths }.distinctBy { it.gamePath }) tryQuietly {
+                host.applyArt(s.gamePath, ScrapeEngine.sharedIndexArt(s, before, engine.mirrorOnDisk(s), engine.artOnDisk(s), store.pickedSlots(s.gamePath)))
+            }
+        }
+    }
     private val previews = Semaphore(PREVIEW_DOWNLOADS)
 
     /** The app left the foreground: the running job's Change art lists not saved yet are saved now, not lost to a kill. */
@@ -136,6 +180,8 @@ class ArtworkController(
     /** The game a [fetchGame] is scraping outside the job (never queued meanwhile). */
     private var single: String? = null
     private val singleLock = Mutex()
+    /** Counts the single-game fetches ([fetchOne], [fetchArtQuietly]): each may have written art (see [moveExtraArt]). */
+    @Volatile private var singleRuns = 0L
     /**
      * One pick at a time, and none during Reset artwork. Not [singleLock]: a pick goes through while the art panel's
      * own fetch runs, as during a job (the engine reads the picks right before each write).
@@ -234,11 +280,14 @@ class ArtworkController(
     ): Job? {
         if (!available) return null
         return scope.launch(work) {
+            // Before the games are read: the art it moves home is what the queue and the counts must see.
+            tryOrAny({}) { host.moveExtraArt() }   // a failed move never keeps the fetch from starting
             val picks = tryOrAny({ emptyMap() }) { store.picks() }
+            refreshSharing()
             // Only the games it may queue: each one's info file is read for [pick].
             val games = host.libraryGames().filter(among)
             loadDetailsMemory(games)
-            val picked = games.filter { fetchable(it) && pick(it, picks[it.gamePath]) }
+            val picked = games.filter { fetchable(it) && pick(it, sharedPicks(picks, it.gamePath)) }
                 .distinctBy { it.gamePath }.map { ScrapeItem(it.gamePath, it.tag, it.name) }
             haltLock.withLock { lock.withLock {
                 if (job == null && _state.value.phase == JobPhase.IDLE) {
@@ -299,6 +348,7 @@ class ArtworkController(
             while (true) {
                 singleLock.withLock {}   // a fetchGame in flight finishes first: its game is never scraped twice at once
                 val refs = host.libraryGames().associateBy { it.gamePath }
+                refreshSharing()
                 // Bulk jobs save the options their own requests bring, never the wide pass.
                 val (rep, retry) = lock.withLock { replace to retryMisses }
                 runEnd = engine.run(start, { refs[it] }, rep, wide = false, retryMisses = retry, details = true) { publish(it) }
@@ -483,6 +533,8 @@ class ArtworkController(
         if (!available) return@withContext QuietArt.NOT_WANTED
         singleLock.withLock {
             if (haltLock.withLock { lock.withLock { job != null || single != null } }) return@withLock QuietArt.BUSY
+            singleRuns++
+            refreshSharing()
             // Read after the wait: a user's fetch of this game that held the lock has written its art by now.
             val now = host.libraryGames().firstOrNull { it.gamePath == ref.gamePath }?.takeIf(::wantsArt) ?: return@withLock QuietArt.NOT_WANTED
             val one = ScrapeState(items = listOf(ScrapeItem(now.gamePath, now.tag, now.name)))
@@ -523,6 +575,8 @@ class ArtworkController(
                 (jobLive && _state.value.items.any { it.gamePath == gamePath && it.status.inFlightOrWaiting }).also { if (!it) single = gamePath }
             } }
             if (!inJob) try {
+                singleRuns++
+                refreshSharing()
                 val one = ScrapeState(items = listOf(ScrapeItem(ref.gamePath, ref.tag, ref.name)))
                 val end = engine.run(one, { if (it == gamePath) ref else null }, replace = replaceExisting, startSources = !jobLive, wide = wide, listed = listed, found = { _, o -> found(o) }) {}
                 notes = end.notes
@@ -585,6 +639,9 @@ class ArtworkController(
         if (options.isEmpty()) return emptyMap()
         val t = if (ref.android) null else ArtPaths.targetOrNull(ref)
         val disk = t?.let { engine.artOnDisk(ref, heroes = false) }
+        // An extra folder's game's art not moved home yet is read from its mirror, logged by its path there.
+        val mirror = ArtPaths.mirrorOrNull(ref)?.takeIf { t != null && it != t }
+        val inMirror = mirror?.let { engine.mirrorOnDisk(ref) }
         val out = LinkedHashMap<ArtSlot, String>()
         for (slot in PICK_SLOTS) {
             val mine = options.filter { it.slot.fileSlot == slot }
@@ -593,11 +650,12 @@ class ArtworkController(
             pick?.let { p -> if (mine.any { it.key == p }) { out[slot] = p; continue } }
             if (t == null || disk == null) continue
             val file = disk.of(slot)?.let(FileRefs::unversioned) ?: continue
-            // An extra folder's game: the index's file there is the folder's own, not the mirror's.
+            // An extra folder's game: the index's file there is the folder's own, not the home tree's.
             val shown = ref.art.of(slot)?.let(FileRefs::unversioned)
             if (ref.sourceId != GamePath.HOME && shown != null && shown != file) continue
             val enc = ArtEncoding.entries.firstOrNull { it.ext == file.substringAfterLast('.').lowercase() } ?: continue
-            val origin = log.origin(t.path(slot, enc)) ?: continue
+            val at = if (mirror != null && file == inMirror?.of(slot)?.let(FileRefs::unversioned)) mirror else t
+            val origin = log.origin(at.path(slot, enc)) ?: continue
             mine.firstOrNull { it.source == origin.source && it.assetId != null && it.assetId == origin.assetId }?.let { out[slot] = it.key }
         }
         return out
@@ -664,6 +722,7 @@ class ArtworkController(
     override suspend fun pickOption(gamePath: String, option: ArtOption): Boolean = withContext(work) {
         val ref = host.libraryGames().firstOrNull { it.gamePath == gamePath } ?: return@withContext false
         pickLock.withLock {
+            refreshSharing()
             val saved = store.get(gamePath)
             val slot = option.slot.fileSlot
             if (option.key == currentKeys(ref, saved)[slot]) {
@@ -687,8 +746,10 @@ class ArtworkController(
 
     /** Writes [option]'s image [bytes] into its file slot and shows it in the index; false when the write failed. */
     private suspend fun writeOption(ref: LibraryGameRef, bytes: ByteArray, option: ArtOption): Boolean {
+        val before = if (ref.gamePath in sharing) engine.artOnDisk(ref, heroes = false) else null
         val art = engine.writePick(ref, option.slot.fileSlot, bytes, option) ?: return false
         host.applyArt(ref.gamePath, art)
+        before?.let { refreshSharers(ref, it) }
         flushArt()
         return true
     }
@@ -785,6 +846,7 @@ class ArtworkController(
         if (found.any { it.source == choice.source }) store.dropOtherGames(gamePath, choice.source, choice.id)
         val kinds = kindsOn(gamePath)
         pickLock.withLock {
+            refreshSharing()
             val now = game(gamePath) ?: return@withLock
             val saved = store.get(gamePath)
             // In the sources' order, as one search's answers come: a source not asked again gives its saved list.
@@ -793,8 +855,8 @@ class ArtworkController(
                 (if (src.id in asked) found else saved?.options.orEmpty()).filter { it.source == src.id }
             }
             val current = currentKeys(now, saved)
-            // An extra folder's own file stays in use over the mirror's, so writing there would change nothing shown.
-            val kept = store.pickedSlots(gamePath) + extraOwn(now, kinds)
+            // An extra folder's own file stays in use over the home tree's, so writing there would change nothing shown.
+            val kept = sharedPicked(gamePath) + extraOwn(now, kinds)
             for (kind in kinds) {
                 if (kind in kept) continue
                 for (o in options.filter { it.slot.fileSlot == kind }) {
@@ -817,7 +879,9 @@ class ArtworkController(
         val file = slot.fileSlot
         pickLock.withLock {
             if (extraOwn(ref, setOf(file)).isNotEmpty()) return@withLock false
+            refreshSharing()
             withContext(NonCancellable) {
+                val before = if (gamePath in sharing) engine.artOnDisk(ref, heroes = false) else null
                 val previous = store.get(gamePath)?.picks?.get(file)
                 store.setPick(gamePath, file, ArtOptionStore.CLEARED)
                 val art = try {
@@ -827,6 +891,7 @@ class ArtworkController(
                 }
                 if (art == null) { store.setPick(gamePath, file, previous); return@withContext false }
                 host.applyArt(gamePath, art)
+                before?.let { refreshSharers(ref, it) }
                 flushArt()
                 true
             }
@@ -835,7 +900,7 @@ class ArtworkController(
 
     /**
      * The picked file slots per game ([GameOptions.picks]): the library scan shows an extra folder game's picked slots
-     * from its home mirror, where the pick is written.
+     * from its home console folder, where the pick is written.
      */
     suspend fun picks(): Map<String, Set<ArtSlot>> = withContext(work) { store.picks() }
 
@@ -844,6 +909,31 @@ class ArtworkController(
      * step.
      */
     fun legacyArtMove(source: RomsSource): LegacyArtMove = LegacyArtMove(source, log, host)
+
+    /**
+     * Moves extra folder games' art and info from their home mirrors into their home console folders ([ExtraArtMove]),
+     * for the extras in [listed] not done yet, of [games] (every indexed extra folder game, hidden, Unassigned and
+     * coreless ones included), keeping this controller's written-art log, moved heroes and kept images in step. Each
+     * file moves under the locks a pick, Delete, Reset and Optimize take, so those wait for one file at most; an art
+     * fetch running or starting stops it (the next start goes on). True when any file moved or went: the index's refs
+     * to them are stale.
+     */
+    suspend fun moveExtraArt(source: RomsSource, home: ContentRef, listed: Set<String>, games: List<LibraryGameRef>): Boolean = withContext(work) {
+        moveLock.withLock {
+            if (fetching()) return@withLock false
+            val move = ExtraArtMove(
+                source, log, movedHeroes, kept, host,
+                locked = { block -> singleLock.withLock { pickLock.withLock { if (fetching()) false else { block(); true } } } },
+                homeEpoch = { engine.diskWrites + singleRuns },
+            )
+            val moved = move.run(home, games, listed)
+            if (moved) tryQuietly { info?.forgetCached() }
+            moved
+        }
+    }
+
+    /** One [moveExtraArt] at a time. */
+    private val moveLock = Mutex()
 
     /**
      * The logged screenshots that are SteamGridDB heroes, and the hand-placed heroes the one-time move kept
@@ -939,6 +1029,7 @@ class ArtworkController(
             // A job started after this check waits for [singleLock] before its run, so it never runs beside the deletes.
             if (haltLock.withLock { lock.withLock { job != null } }) return@withLock ResetResult(0, refused = true)
             val games = host.allLibraryGames().distinctBy { it.gamePath }
+            refreshSharing(games)
             val scopeGames = up?.let { u -> games.filter { g -> g.tag.uppercase() in u } }
             // By console: exactly the art paths of its games (a folder shared with another console's games is not a scope).
             val scopePaths = scopeGames?.flatMapTo(HashSet(), ::artPaths)
@@ -947,15 +1038,17 @@ class ArtworkController(
             // (an unreadable one left as it is), never deleted.
             val keepInfo = if (files != null || info == null) emptyMap() else {
                 val logged = log.read { it.entries.toHashSet() }
-                (scopeGames ?: games).mapNotNull { g ->
-                    ArtPaths.targetOrNull(g)?.infoPath?.takeIf { it in logged && info.keptOnReset(g) }?.let { it to g }
+                // A mirror's info file not moved home yet is the one read, so it is kept the same way.
+                (scopeGames ?: games).flatMap { g ->
+                    listOfNotNull(ArtPaths.targetOrNull(g), ArtPaths.mirrorOrNull(g)).map { it.infoPath }.distinct()
+                        .filter { it in logged && info.keptOnReset(g) }.map { it to g }
                 }.toMap()
             }
             val (before, deleted) = log.edit { l ->
                 val inScope = (if (scopePaths == null) l.entries.toList() else l.entries.filter { it in scopePaths })
                     .filter { it !in keepInfo && (files == null || loggedKind(it) in files) }
                 val touched = inScope.toSet()
-                // Each touched game's files before the deletes: tells the mirror's refs from an extra folder's own (refs
+                // Each touched game's files before the deletes: tells the home tree's refs from an extra folder's own (refs
                 // only: the hero flag would ask the log, whose lock this holds).
                 val before = games.filter { g -> artPaths(g).any { it in touched } }.map { it to engine.artOnDisk(it, heroes = false) }
                 val results = inScope.associateWith { engine.deleteArt(it) }
@@ -965,7 +1058,7 @@ class ArtworkController(
                 before to results.count { it.value == ScrapeEngine.Deleted.DELETED }
             }
             info?.forgetCached()
-            for (g in keepInfo.values) tryQuietly { info?.keepPickedOnly(g) }   // after the edit: a write logs its path
+            for (g in keepInfo.values.distinctBy { it.gamePath }) tryQuietly { info?.keepPickedOnly(g) }   // after the edit: a write logs its path
             // A SteamGridDB kind reset is asked for again, even of games SteamGridDB had none of it for (every kind's
             // Reset deletes or rewrites the info files, the memory with them).
             val noneKinds = kinds.orEmpty() intersect ScrapeEngine.RIDE_ALONG.toSet()
@@ -989,7 +1082,9 @@ class ArtworkController(
             // The scope's Change art lists, picks and previews go too; a failure there never fails the Reset. The Android
             // games are not in [games] (their art is outside the log): their picks would keep a fetch from storing again.
             tryQuietly {
-                val paths = scopeGames?.mapTo(HashSet()) { it.gamePath }?.also { p -> androidGames.mapTo(p) { it.gamePath } }
+                // A game sharing a scope game's files loses its picks too: the files they protected are gone.
+                val paths = scopeGames?.flatMapTo(HashSet()) { g -> listOf(g.gamePath) + sharing[g.gamePath].orEmpty().map { it.gamePath } }
+                    ?.also { p -> androidGames.mapTo(p) { it.gamePath } }
                 if (files != null) store.forgetPicks(paths, files) else {
                     val keys = store.forget(paths)
                     if (up == null) optionCache.clear() else optionCache.remove(keys.flatMap { (g, ks) -> ks.map { cacheKey(g, it) } })
@@ -1054,6 +1149,7 @@ class ArtworkController(
             if (fetching()) return@withContext OptimizeResult(0, 0, refused = true)
             val items = optimizeItems()
             val games = if (items.all { it.appId != null }) emptyList() else host.allLibraryGames().distinctBy { it.gamePath }
+            refreshSharing(games)
             // By name without its extension, any case: a converted `.jpeg` or `.PNG` is found as the `.webp` is.
             val byStem = HashMap<String, LibraryGameRef>()
             for (g in games) for (p in artPaths(g)) byStem.getOrPut(stemOf(p)) { g }
@@ -1095,6 +1191,7 @@ class ArtworkController(
         return engine.optimizeFile(item.path, item.kind).also { r ->
             if (r.outcome == ScrapeEngine.Optimized.CONVERTED && g != null && before != null) {
                 tryQuietly { host.applyArt(g.gamePath, ScrapeEngine.indexArt(g, before, engine.artOnDisk(g))) }
+                refreshSharers(g, before)
             }
         }
     }
@@ -1116,10 +1213,13 @@ class ArtworkController(
 
     /**
      * Every path the app may have written for [g]: each typed slot (the 2D box, wheel and mix among them) in both
-     * encodings, the 2D box's legacy `box2d/` files, the legacy untyped mix and the game info file.
+     * encodings, the 2D box's legacy `box2d/` files, the legacy untyped mix and the game info file; for an extra
+     * folder's game, in its mirror too (files not moved home yet).
      */
     private fun artPaths(g: LibraryGameRef): List<String> {
         val t = ArtPaths.targetOrNull(g) ?: return emptyList()
-        return ArtEncoding.entries.distinctBy { it.ext }.flatMap { e -> ArtSlot.entries.map { t.path(it, e) } + t.legacyBox2dPath(e) } + t.legacyMixPath + t.infoPath
+        return listOfNotNull(t, ArtPaths.mirrorOrNull(g)?.takeIf { it != t }).flatMap { at ->
+            ArtEncoding.entries.distinctBy { it.ext }.flatMap { e -> ArtSlot.entries.map { at.path(it, e) } + at.legacyBox2dPath(e) } + at.legacyMixPath + at.infoPath
+        }
     }
 }

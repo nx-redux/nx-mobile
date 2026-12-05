@@ -1,5 +1,21 @@
 # TODO list
 
+## Extra folder games' art in the home console folder (feat/extra-art-home-media): checks and follow-ups owed
+
+- [ ] Device check by hand: an extra offline (SD card ejected) keeps its art in `.sources` through a rescan or a bulk
+      fetch, and moves on the next one once it is back (adb cannot unmount the card; the rest is automated in
+      `tools/device-checks/extra-art-trigger-check.sh`, all passing on the Nova).
+- [ ] Firmware parity (nx-redux): the handheld scraper (`scraper_scan.c`) still writes an extra folder's art to the
+      `.sources` mirror; make it write the home console folder's `.media` as the app now does (the app reads the home
+      `.media` first and the mirror only as a fallback).
+- [ ] Docs (nx-redux-docs): Artwork pages, where art lives: an extra folder's games' art and info are in the home
+      console folder's `.media` (shared by every copy of a game under one console); the old `.sources` mirror is moved
+      there once.
+- [ ] Left as it is: an extra game whose console has two home folders gets its art in the one the library names the
+      console by; a home game in the other folder keeps its own. Unassigned extra games keep their mirror art (still
+      shown); their extra is looked at again on each user rescan or bulk fetch until they have a console.
+- [ ] Idea: remove `.sources` art of games no longer in the library on a user rescan (risk: a renamed ROM loses its art).
+
 ## Layout panel and Art types (feat/carousel-art-types): checks and follow-ups owed
 
 - [ ] Device checks: Fold cover and inner, two screens, a tablet, an upright phone's Landscape Grid, and migration from
@@ -41,8 +57,8 @@
 
 - [ ] A PS1 set with disc 1 already played (back up its save, state and resume pointer first): after a rescan it lists
       once, Continue resumes disc 1's state, the memory card holds disc 1's saves, the in-game Disc row swaps to disc 2.
-- [ ] The same in an extra folder (the .m3u is written there; art comes from the home mirror), and in a read-only extra
-      (one game, discs swap through the launch-time playlist).
+- [ ] The same in an extra folder (the .m3u is written there; art comes from the home console folder), and in a
+      read-only extra (one game, discs swap through the launch-time playlist).
 - [ ] A Saturn or Dreamcast set: the written .m3u boots and swaps discs; the DC VMU and Saturn .bkr follow it.
 - [ ] Device Sync to the Brick: the .m3u and the renamed saves arrive, and the Brick lists the game once.
 - [ ] Left open: a launch of disc 1 from a list already on screen while a scan moves its data can start without it
@@ -609,14 +625,5 @@ N64 hi-res packs (#45):
 
 ## Sharp X68000 (PX68K)
 
-- [x] X68000 in Consoles with its logo, games listed from `Roms/Sharp X68000 (X68000)` (RG Cube).
-- [x] No BIOS: refused with the `Bios/X68000/` message; with `iplrom.dat` and `cgrom.dat` there, games boot.
-- [x] `.dim` (R-Type) and `.xdf` (Gradius) boot and play at full speed (RG Cube, Mali-G57).
-- [x] An `.m3u` (Image Fight) and a zip of two disks (Cotton): both disks in FDD0 and FDD1 at boot.
-- [x] Loose `(Disk N of M)` disks: the scan writes their `.m3u` and lists one game.
-- [x] R2 opens the X68000 keyboard, L2 the PX68K menu.
-- [x] Save & Quit writes the auto state; the game resumes from it.
-- [x] Emulator settings list PX68K's options; zips default to Boot Only.
-- [x] Phone touch skin (the Doom layout): L2, R2, L3 and R3 reach the core (1080x2400 emulator, portrait).
 - [ ] A game that writes to its zipped disk keeps the write after a relaunch (the `.pxo` journal in the save dir).
 - [ ] Docs: X68000 page (BIOS names, zip vs loose disk writes, L2 and R2).

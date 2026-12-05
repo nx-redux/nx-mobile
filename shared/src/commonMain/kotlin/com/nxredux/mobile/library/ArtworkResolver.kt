@@ -69,14 +69,19 @@ class ArtworkResolver(private val source: RomsSource) {
      * baseName -> ref for the files in `.media/<sub>` (one of [TYPED]): `.png`, else `.jpg`, else `.jpeg`, else `.webp`
      * (the extension in any case), whatever the listing order; the scrape engine reads a slot the same way.
      */
-    suspend fun subArtMap(mediaEntries: List<Entry>, sub: String, maps: SubArtMaps? = null, reuse: Boolean = false): Map<String, ContentRef> =
-        subArtFiles(mediaEntries, sub, maps, reuse).mapValues { it.value.artRef() }
+    suspend fun subArtMap(
+        mediaEntries: List<Entry>, sub: String, maps: SubArtMaps? = null, reuse: Boolean = false,
+        list: suspend (ContentRef) -> List<Entry> = { source.listChildren(it) },
+    ): Map<String, ContentRef> = subArtFiles(mediaEntries, sub, maps, reuse, list).mapValues { it.value.artRef() }
 
-    /** As [subArtMap], with each name's chosen file (its full name: the written-art log's key). */
-    suspend fun subArtFiles(mediaEntries: List<Entry>, sub: String, maps: SubArtMaps? = null, reuse: Boolean = false): Map<String, Entry> {
+    /** As [subArtMap], with each name's chosen file (its full name: the written-art log's key). [list]: as [mediaListing]'s. */
+    suspend fun subArtFiles(
+        mediaEntries: List<Entry>, sub: String, maps: SubArtMaps? = null, reuse: Boolean = false,
+        list: suspend (ContentRef) -> List<Entry> = { source.listChildren(it) },
+    ): Map<String, Entry> {
         val dir = mediaEntries.firstOrNull { it.isDirectory && it.name == sub } ?: return emptyMap()
         if (reuse) maps?.unchanged(dir)?.let { return it }
-        val files = source.listChildren(dir.ref).filter { !it.isDirectory }
+        val files = list(dir.ref).filter { !it.isDirectory }
         fun withExt(ext: String) = files.filter { it.name.endsWith(ext, ignoreCase = true) && it.name.length > ext.length }
             .associateBy { it.name.dropLast(ext.length) }
         // Lowest priority first: each later map overrides the names it shares.
