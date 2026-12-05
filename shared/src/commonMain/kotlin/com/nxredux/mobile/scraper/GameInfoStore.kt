@@ -16,7 +16,8 @@ import kotlin.coroutines.CoroutineContext
  * A game's info file (`.media/info/<name>.json`): ScreenScraper's facts and when they were fetched (epoch millis; 0 =
  * never, a file holding only the game's [match]), and its ScreenScraper and SteamGridDB game ids ([GameMatch]).
  * [sgdbNone]: the SteamGridDB kinds ([ArtSlot.name]) SteamGridDB answered it has none of for this game, so a Fetch
- * missing art stops asking for them.
+ * missing art stops asking for them; an Android app's also holds the boxes and wheel no source had for it
+ * ([ScrapeEngine.ANDROID_SS_KINDS]: ScreenScraper's one answer, and for the wheel SteamGridDB's logos too).
  */
 @Serializable
 data class StoredGameInfo(

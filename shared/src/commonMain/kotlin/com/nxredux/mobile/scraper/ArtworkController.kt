@@ -184,13 +184,15 @@ class ArtworkController(
 
     /**
      * [ref] (with [picks], the slots the user picked or deleted) lacks art a fetch would ask for: a box, a screenshot or
-     * the mix ([ArtHave.complete]), or a SteamGridDB kind SteamGridDB was not found to have none of
-     * ([ScrapeEngine.sgdbWants]).
+     * the mix ([ArtHave.complete]), a SteamGridDB kind SteamGridDB was not found to have none of
+     * ([ScrapeEngine.sgdbWants]), or an Android app's box or switched-on 2D box or wheel no source was found to have
+     * none of ([ScrapeEngine.androidWants]).
      */
     private fun lacksArt(ref: LibraryGameRef, picks: Set<ArtSlot>? = null): Boolean {
         val r = ref.withPicks(picks)
         if (!r.have.complete) return true
-        return engine.sgdbWants(r, info?.knownSgdbNone(r).orEmpty(), picks.orEmpty()).isNotEmpty()
+        val none = info?.knownSgdbNone(r).orEmpty()
+        return engine.sgdbWants(r, none, picks.orEmpty()).isNotEmpty() || engine.androidWants(r, none = none, picks = picks.orEmpty()).isNotEmpty()
     }
 
     /**
@@ -206,7 +208,7 @@ class ArtworkController(
             if (!g.have.complete) continue
             val askable = engine.infoAskable(g)
             asked = asked || askable
-            if (store.knownSgdbNone(g) == null && (askable || engine.sgdbWants(g).isNotEmpty())) store.read(g)
+            if (store.knownSgdbNone(g) == null && (askable || engine.sgdbWants(g).isNotEmpty() || engine.androidWants(g).isNotEmpty())) store.read(g)
         }
         if (asked) store.readMisses()
     }
@@ -699,10 +701,10 @@ class ArtworkController(
 
     override suspend fun kindsOn(gamePath: String): List<ArtSlot> = withContext(work) {
         val ex = engine.extras()
-        // An Android app's art store has no 3D box; its 2D box is its box, so always shown.
+        // An Android app's box is most often its 2D one (ScreenScraper rarely has an app's 3D box), so always shown.
         val android = game(gamePath)?.android == true
         listOfNotNull(
-            ArtSlot.SCREENSHOT, ArtSlot.BOX_3D.takeIf { !android }, ArtSlot.BOX_2D.takeIf { android || ex.box2d },
+            ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D.takeIf { android || ex.box2d },
             ArtSlot.WHEEL.takeIf { ex.wheel }, ArtSlot.MIX.takeIf { ex.mix }, ArtSlot.SQUARE.takeIf { sgdbOn && ex.square },
             ArtSlot.LANDSCAPE.takeIf { sgdbOn && ex.landscape }, ArtSlot.PORTRAIT.takeIf { sgdbOn && ex.portrait },
             ArtSlot.HERO.takeIf { sgdbOn && ex.hero },
@@ -970,7 +972,9 @@ class ArtworkController(
                 files == null -> engine.deleteAndroidArt() + if (info == null) 0 else androidGames.count { g -> tryOrNull { info.resetAndroid(g) } == true }
                 else -> engine.deleteAndroidArt(files, androidGames.map { it.fileName })
             }
-            if (info != null && noneKinds.isNotEmpty()) for (g in androidGames) tryQuietly { info.updateSgdbNone(g, remove = noneKinds) }
+            // An Android app's boxes and wheel are remembered as none too ([ScrapeEngine.androidWants]).
+            val androidNone = kinds.orEmpty() intersect (ScrapeEngine.RIDE_ALONG + ScrapeEngine.ANDROID_SS_KINDS).toSet()
+            if (info != null && androidNone.isNotEmpty()) for (g in androidGames) tryQuietly { info.updateSgdbNone(g, remove = androidNone) }
             // The scope's Change art lists, picks and previews go too; a failure there never fails the Reset. The Android
             // games are not in [games] (their art is outside the log): their picks would keep a fetch from storing again.
             tryQuietly {

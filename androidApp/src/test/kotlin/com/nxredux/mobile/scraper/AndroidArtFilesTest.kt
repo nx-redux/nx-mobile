@@ -89,9 +89,16 @@ class AndroidArtFilesTest {
         assertNull(store.art("com.a/.Main", ArtSlot.BOX_2D))
     }
 
+    @Test fun theBoxArtHasItsOwnFile() = runBlocking {
+        assertNotNull(store.write("com.a/.Main", ArtSlot.BOX_3D, byteArrayOf(3)))
+        assertTrue(File(dir, "com.a.boxart.png").isFile)
+        assertEquals(listOf("com.a" to ArtSlot.BOX_3D), store.stored().map { it.pkg to it.slot })
+        assertNull(store.art("com.a/.Main", ArtSlot.SCREENSHOT))                           // never read as a screenshot
+    }
+
     @Test fun onlyTheStoredSlotsAreWritten() = runBlocking {
-        assertNull(store.write("com.a/.Main", ArtSlot.BOX_3D, byteArrayOf(1)))
-        assertNull(store.art("com.a/.Main", ArtSlot.BOX_3D))
+        assertNull(store.write("com.a/.Main", ArtSlot.GRID, byteArrayOf(1)))
+        assertNull(store.art("com.a/.Main", ArtSlot.GRID))
         assertTrue(!dir.exists() || dir.list()!!.isEmpty())
         assertNotNull(store.write("com.a/.Main", ArtSlot.MIX, byteArrayOf(2)))                    // the mix is stored
         assertEquals(listOf("com.a.mix.png"), dir.list()!!.toList())

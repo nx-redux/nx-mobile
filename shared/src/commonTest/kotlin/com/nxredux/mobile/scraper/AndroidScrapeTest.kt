@@ -182,7 +182,7 @@ class AndroidScrapeTest {
 
     @Test fun storedArtIsSkippedUnlessReplace() = runTest {
         val rig = Rig(this)
-        rig.files[pgo.fileName] = byteArrayOf(7)
+        rig.files[pgo.fileName] = byteArrayOf(7); rig.others[pgo.fileName to ArtSlot.BOX_2D] = byteArrayOf(5)
         rig.http.on("jeuInfos", found("ss" to "https://m/pgo-ss.png"))
         rig.http.on("https://m/", OK_PNG)
         val skipped = rig.run(listOf(pgo)).items.single()
@@ -216,12 +216,12 @@ class AndroidScrapeTest {
         assertEquals(ItemStatus.DONE, rig.run(listOf(pgo)).items.single().status)
         val store = rig.store as FakeArtStore
         assertEquals(setOf(pgo.fileName), rig.files.keys)
-        assertTrue(store.others.isEmpty())                                                // only the screenshot is written
-        assertEquals(listOf("https://m/pgo-ss.png"), rig.http.calls.filter { it.startsWith("https://m/") })
+        assertEquals(setOf(pgo.fileName to ArtSlot.BOX_3D), store.others.keys)              // its box; 2D box and wheel off
+        assertEquals(listOf("https://m/pgo-3d.png", "https://m/pgo-ss.png"), rig.http.calls.filter { it.startsWith("https://m/") })
         val (path, options, complete) = rig.options.single()
         assertEquals(pgo.gamePath, path)
         assertEquals(mapOf(SourceId.SS to ScraperMedia.SLOTS.toSet()), complete)   // its one lookup carries every kind
-        assertEquals(setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.WHEEL), options.map { it.slot }.toSet())   // no 3D box
+        assertEquals(setOf(ArtSlot.BOX_3D, ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.WHEEL), options.map { it.slot }.toSet())
         assertTrue(options.all { it.source == SourceId.SS && it.gameId == "42" && it.thumb != null })
         assertEquals("https://m/pgo-box.png", options.single { it.slot == ArtSlot.BOX_2D }.url)
     }
@@ -331,7 +331,7 @@ class AndroidScrapeTest {
         val sg = sgFake().apply { offer(pgo.fileName, ArtSlot.SQUARE, "https://g/sq.png") }
         val rig = Rig(this, more = listOf(sg), infoFiles = MemoryPrivateFiles())
         val app = pgo.copy(have = ArtHave(box = true, screenshot = true))
-        rig.files[app.fileName] = byteArrayOf(7)
+        rig.files[app.fileName] = byteArrayOf(7); rig.others[app.fileName to ArtSlot.BOX_2D] = byteArrayOf(5)
         rig.http.on("https://", OK_PNG)
         val item = rig.run(listOf(app)).items.single()
         assertEquals(ItemStatus.DONE, item.status)
@@ -352,7 +352,7 @@ class AndroidScrapeTest {
         val sg = sgFake()
         val rig = Rig(this, more = listOf(sg), infoFiles = MemoryPrivateFiles())
         val app = pgo.copy(have = ArtHave(box = true, screenshot = true))
-        rig.files[app.fileName] = byteArrayOf(7)
+        rig.files[app.fileName] = byteArrayOf(7); rig.others[app.fileName to ArtSlot.BOX_2D] = byteArrayOf(5)
         assertEquals(ItemStatus.NOT_FOUND, rig.run(listOf(app)).items.single().status)
         assertEquals(ScrapeEngine.RIDE_ALONG.toSet(), rig.engine.info!!.sgdbNone(app))
         assertEquals(ItemStatus.SKIPPED, rig.run(listOf(app)).items.single().status)
@@ -363,7 +363,7 @@ class AndroidScrapeTest {
         val sg = sgFake().apply { fail = { SourceStop("busy") } }
         val rig = Rig(this, more = listOf(sg), infoFiles = MemoryPrivateFiles())
         val app = pgo.copy(have = ArtHave(box = true, screenshot = true))
-        rig.files[app.fileName] = byteArrayOf(7)
+        rig.files[app.fileName] = byteArrayOf(7); rig.others[app.fileName to ArtSlot.BOX_2D] = byteArrayOf(5)
         val end = rig.run(listOf(app))
         assertEquals(JobPhase.PAUSED, end.phase)
         assertEquals(ItemStatus.WAITING, end.items.single().status)
@@ -377,7 +377,7 @@ class AndroidScrapeTest {
         assertEquals(emptySet(), rig.engine.sgdbWants(pgo, picks = setOf(ArtSlot.LANDSCAPE)))
         assertEquals(emptySet(), rig.engine.sgdbWants(pgo.copy(art = ArtRefs(landscape = "l"))))
         val app = pgo.copy(have = ArtHave(box = true, screenshot = true))
-        rig.files[app.fileName] = byteArrayOf(7)
+        rig.files[app.fileName] = byteArrayOf(7); rig.others[app.fileName to ArtSlot.BOX_2D] = byteArrayOf(5)
         rig.picks[app.gamePath] = setOf(ArtSlot.LANDSCAPE)                                  // deleted by the user: not filled
         assertEquals(ItemStatus.SKIPPED, rig.run(listOf(app)).items.single().status)
         assertTrue(sg.asked.isEmpty())
@@ -460,7 +460,7 @@ class AndroidScrapeTest {
         val shot = ArtOption(ArtSlot.SCREENSHOT, "https://m/pgo-ss.png", SourceId.SS, "42")
         assertNotNull(rig.engine.writePick(pgo, ArtSlot.SCREENSHOT, OK_PNG.body, shot))
         assertFalse(rig.store.heroShot(pgo.fileName))
-        assertNull(rig.engine.writePick(pgo, ArtSlot.BOX_3D, OK_PNG.body, ArtOption(ArtSlot.BOX_3D, "https://m/3d.png", SourceId.SS)))
+        assertNull(rig.engine.writePick(pgo, ArtSlot.MIX, OK_PNG.body, ArtOption(ArtSlot.MIX, "https://m/mix.png", SourceId.SS)))
     }
 
     @Test fun androidPickedShotNotRefetched() = runTest {
@@ -471,7 +471,7 @@ class AndroidScrapeTest {
         rig.http.on("https://m/", OK_PNG)
         rig.run(listOf(pgo), replace = true)
         assertContentEquals(byteArrayOf(7), rig.files[pgo.fileName])
-        assertTrue(rig.http.calls.none { it.startsWith("https://m/") })
+        assertEquals(listOf("https://m/pgo-box.png"), rig.http.calls.filter { it.startsWith("https://m/") })   // its box only
         assertEquals(setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D), rig.options.single().second.map { it.slot }.toSet())
     }
 
@@ -511,20 +511,20 @@ class AndroidScrapeTest {
     }
 
     @Test fun androidMixOffBuildsNone() = runTest {
-        val rig = Rig(this)
+        val rig = Rig(this, infoFiles = MemoryPrivateFiles())
         rig.http.on("jeuInfos", found("ss" to "https://m/pgo-ss.png"))
         rig.http.on("https://m/", OK_PNG)
         assertEquals(ItemStatus.DONE, rig.run(listOf(pgo)).items.single().status)
         assertTrue(pgo.fileName in rig.files)
         assertNull(rig.store!!.art(pgo.fileName, ArtSlot.MIX))
         assertTrue(rig.pixels.decoded.isEmpty())
-        // A stored screenshot without a mix has art while Mix is off.
+        // A stored screenshot without a mix has art while Mix is off (ScreenScraper had no box: remembered).
         assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, rig.run(listOf(pgo)).items.single().let { it.status to it.reason })
     }
 
     @Test fun androidGameWithArtButNoMixGetsOneWithoutARequest() = runTest {
         val rig = Rig(this, mix = true)
-        rig.files[pgo.fileName] = byteArrayOf(7)
+        rig.files[pgo.fileName] = byteArrayOf(7); rig.others[pgo.fileName to ArtSlot.BOX_2D] = byteArrayOf(5)
         val item = rig.run(listOf(pgo)).items.single()
         assertEquals(ItemStatus.DONE to null, item.status to item.reason)
         assertEquals(0, rig.http.calls.size)                                                   // built locally: no request
@@ -534,7 +534,7 @@ class AndroidScrapeTest {
 
         // ScreenScraper stopped for the job: the mix is still built locally.
         val other = Rig(this, mix = true)
-        other.files[pgo.fileName] = byteArrayOf(7)
+        other.files[pgo.fileName] = byteArrayOf(7); other.others[pgo.fileName to ArtSlot.BOX_2D] = byteArrayOf(5)
         val ss = other.engine.sources.first().id
         val end = other.engine.run(ScrapeState(items = listOf(Scrape.item(pgo)), notes = mapOf(ss to "stopped")), { pgo }) {}
         assertEquals(JobPhase.DONE, end.phase)
@@ -586,8 +586,9 @@ class AndroidScrapeTest {
         assertNotNull(store.art(pgo.fileName, ArtSlot.MIX))
 
         // A hero with nothing else is no mix input: the game has art.
-        val lone = Rig(this, mix = true)
+        val lone = Rig(this, mix = true, infoFiles = MemoryPrivateFiles())
         lone.files[pgo.fileName] = byteArrayOf(7); (lone.store as FakeArtStore).heroes += pgo.fileName
+        lone.engine.info!!.updateSgdbNone(pgo, add = setOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D))   // no box to be had
         assertEquals(ItemStatus.SKIPPED, lone.run(listOf(pgo)).items.single().status)
         assertTrue(lone.pixels.decoded.isEmpty())
     }
@@ -601,6 +602,115 @@ class AndroidScrapeTest {
         assertTrue(options.isNotEmpty())
         assertTrue(options.none { it.slot == ArtSlot.MIX }, "$options")
         assertTrue(rig.http.calls.none { it.contains("pgo-mix") })                               // never downloaded
+    }
+
+    /** Only the box kinds' switches: SteamGridDB's own kinds off, so it is asked for nothing but its logos. */
+    private val boxKinds = ArtExtras(box2d = true, wheel = true, square = false, landscape = false, portrait = false, hero = false)
+
+    @Test fun androidFetchWritesEveryKindSwitchedOnFromOneScreenScraperAnswer() = runTest {
+        val sg = sgFake().apply { offer(pgo.fileName, ArtSlot.WHEEL, "https://g/wh.png") }
+        val rig = Rig(this, more = listOf(sg), kinds = boxKinds, mix = true)
+        rig.http.on("jeuInfos", found("ss" to "https://m/ss.png", "box-3D" to "https://m/3d.png", "box-2D" to "https://m/2d.png", "wheel" to "https://m/wh.png"))
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(pgo)).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertEquals(1, rig.api.size)                                                         // one lookup, every kind in it
+        assertTrue(sg.asked.isEmpty())                                                        // ScreenScraper had the wheel: no logos
+        assertContentEquals(OK_PNG.body, rig.files[pgo.fileName])
+        for (k in listOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL)) assertNotNull(rig.store!!.art(pgo.fileName, k), "$k")
+        assertEquals(
+            listOf("https://m/3d.png", "https://m/2d.png", "https://m/wh.png", "https://m/ss.png"),
+            rig.http.calls.filter { it.startsWith("https://m/") },
+        )
+        // The mix once, from the screenshot, the 3D box and the wheel.
+        assertContentEquals(FakePixels.MIX_WEBP, rig.others[pgo.fileName to ArtSlot.MIX])
+        assertEquals(3, rig.pixels.decoded.size)
+        assertEquals(1, rig.refreshed)
+        assertTrue(rig.arts.isEmpty() && rig.written.isEmpty())                               // the art store, never the index
+        assertEquals(ItemStatus.SKIPPED, rig.run(listOf(pgo)).items.single().status)          // nothing lacked now
+        assertEquals(1, rig.api.size)
+    }
+
+    @Test fun androidWheelComesFromSteamGridDbLogosOnlyWhenScreenScraperHasNone() = runTest {
+        val sg = sgFake().apply { offer(pgo.fileName, ArtSlot.WHEEL, "https://g/wh.png") }
+        val rig = Rig(this, more = listOf(sg), kinds = boxKinds.copy(box2d = false))
+        rig.http.on("jeuInfos", found("ss" to "https://m/ss.png", "box-2D" to "https://m/2d.png"))
+        rig.http.on("https://", OK_PNG)
+        assertEquals(ItemStatus.DONE, rig.run(listOf(pgo)).items.single().status)
+        assertEquals(1, rig.api.size)
+        assertEquals(listOf(pgo.fileName to setOf(ArtSlot.WHEEL)), sg.asked)
+        assertNotNull(rig.store!!.art(pgo.fileName, ArtSlot.WHEEL))
+        assertNotNull(rig.store.art(pgo.fileName, ArtSlot.BOX_2D))                          // its box: no 3D one, so the 2D one
+        assertNull(rig.store.art(pgo.fileName, ArtSlot.BOX_3D))
+    }
+
+    @Test fun androidKindsSwitchedOffAreNotWritten() = runTest {
+        val sg = sgFake().apply { offer(pgo.fileName, ArtSlot.WHEEL, "https://g/wh.png") }
+        val rig = Rig(this, more = listOf(sg), kinds = boxKinds.copy(box2d = false, wheel = false, square = true))
+        rig.http.on("jeuInfos", found("ss" to "https://m/ss.png", "box-3D" to "https://m/3d.png", "box-2D" to "https://m/2d.png", "wheel" to "https://m/wh.png"))
+        rig.http.on("https://", OK_PNG)
+        assertEquals(ItemStatus.DONE, rig.run(listOf(pgo)).items.single().status)
+        assertNotNull(rig.store!!.art(pgo.fileName, ArtSlot.BOX_3D))                        // the box is always fetched, as a ROM's
+        assertNull(rig.store.art(pgo.fileName, ArtSlot.BOX_2D))
+        assertNull(rig.store.art(pgo.fileName, ArtSlot.WHEEL))
+        assertEquals(listOf(pgo.fileName to setOf(ArtSlot.SQUARE)), sg.asked)                // never its logos
+        assertTrue(rig.http.calls.none { it.contains("2d.png") || it.contains("wh.png") })
+    }
+
+    @Test fun androidKindsNoSourceHasAreRememberedAndNotAskedAgain() = runTest {
+        val sg = sgFake()
+        val rig = Rig(this, more = listOf(sg), kinds = boxKinds, infoFiles = MemoryPrivateFiles())
+        rig.files[pgo.fileName] = byteArrayOf(7)
+        val app = pgo.copy(have = ArtHave(box = true, screenshot = true))
+        rig.http.on("jeuInfos", found("ss" to "https://m/ss.png"))
+        assertTrue(rig.engine.androidWants(app).containsAll(ScrapeEngine.ANDROID_SS_KINDS))
+        rig.run(listOf(app))
+        assertEquals(1, rig.api.size)
+        assertEquals(listOf(app.fileName to setOf(ArtSlot.WHEEL)), sg.asked)
+        assertEquals(ScrapeEngine.ANDROID_SS_KINDS.toSet(), rig.engine.info!!.sgdbNone(app))
+        assertContentEquals(byteArrayOf(7), rig.files[app.fileName])                          // its screenshot kept
+        val again = rig.run(listOf(app)).items.single()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, again.status to again.reason)
+        assertEquals(1, rig.api.size)
+        assertEquals(1, sg.asked.size)
+        assertEquals(emptySet(), rig.engine.androidWants(app, none = rig.engine.info!!.sgdbNone(app)))
+    }
+
+    @Test fun androidWheelIsNotRememberedWhileSteamGridDbIsUnasked() = runTest {
+        val sg = sgFake().apply { fail = { SourceStop("busy") } }
+        val rig = Rig(this, more = listOf(sg), kinds = boxKinds.copy(box2d = false), infoFiles = MemoryPrivateFiles())
+        rig.files[pgo.fileName] = byteArrayOf(7)
+        rig.http.on("jeuInfos", found("ss" to "https://m/ss.png"))
+        rig.run(listOf(pgo.copy(have = ArtHave(box = true, screenshot = true))))
+        assertEquals(setOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D), rig.engine.info!!.sgdbNone(pgo))   // the boxes only: logos not asked
+    }
+
+    @Test fun androidFetchedBoxRebuildsTheMixFromIt() = runTest {
+        val rig = Rig(this, mix = true)
+        rig.files[pgo.fileName] = byteArrayOf(7)
+        rig.others[pgo.fileName to ArtSlot.MIX] = byteArrayOf(9)                              // made from the screenshot alone
+        rig.http.on("jeuInfos", found("ss" to "https://m/ss.png", "box-2D" to "https://m/2d.png"))
+        rig.http.on("https://m/", OK_PNG)
+        assertEquals(ItemStatus.DONE, rig.run(listOf(pgo.copy(have = ArtHave(box = true, screenshot = true)))).items.single().status)
+        assertEquals(listOf("https://m/2d.png"), rig.http.calls.filter { it.startsWith("https://m/") })   // the screenshot stays
+        assertNotNull(rig.store!!.art(pgo.fileName, ArtSlot.BOX_2D))
+        assertContentEquals(FakePixels.MIX_WEBP, rig.others[pgo.fileName to ArtSlot.MIX])
+        assertEquals(listOf(listOf<Byte>(7), OK_PNG.body!!.toList()), rig.pixels.decoded.map { it.toList() })
+        assertEquals(1, rig.refreshed)
+    }
+
+    @Test fun androidPickOrReplaceOfTheBoxes() = runTest {
+        val rig = Rig(this, kinds = boxKinds.copy(wheel = false))
+        rig.files[pgo.fileName] = byteArrayOf(7)
+        rig.picks[pgo.gamePath] = setOf(ArtSlot.BOX_2D)                                      // deleted by the user: its box is had
+        assertEquals(emptySet(), rig.engine.androidWants(pgo, picks = setOf(ArtSlot.BOX_2D)))
+        assertEquals(ItemStatus.SKIPPED, rig.run(listOf(pgo.copy(have = ArtHave(box = true, screenshot = true)))).items.single().status)
+        assertTrue(rig.api.isEmpty())
+        // A 3D box can be picked and deleted as a ROM's.
+        assertEquals(ArtRefs(), rig.engine.writePick(pgo, ArtSlot.BOX_3D, OK_PNG.body!!, ArtOption(ArtSlot.BOX_3D, "https://m/3d.png", SourceId.SS)))
+        assertNotNull(rig.store!!.art(pgo.fileName, ArtSlot.BOX_3D))
+        assertEquals(ArtRefs(), rig.engine.deleteSlot(pgo, ArtSlot.BOX_3D))
+        assertNull(rig.store.art(pgo.fileName, ArtSlot.BOX_3D))
     }
 
     @Test fun searchResponsesParse() {

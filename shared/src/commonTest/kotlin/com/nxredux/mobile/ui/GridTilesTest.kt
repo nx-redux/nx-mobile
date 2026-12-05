@@ -6,6 +6,7 @@ import com.nxredux.mobile.library.path
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.StoredGameInfo
+import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.ui.nx.consolePad
 import com.nxredux.mobile.ui.nx.homePictures
 import kotlin.test.Test
@@ -249,6 +250,24 @@ class GridTilesTest {
         assertEquals("b/B", (gridTiles(listOf(MainRow.Tool(app))).single() as GridTile.Tool).appId)
         assertEquals("b/B", (gridTiles(listOf(MainRow.PinnedTool(app))).single() as GridTile.Tool).appId)
         assertNull((gridTiles(listOf(MainRow.Tool(ToolRow(ToolKind.SETTINGS, "Settings", null)))).single() as GridTile.Tool).appId)
+    }
+
+    // Portrait art travels with a ROM and an Android game alike, into the Backdrop box chain after the 2D box.
+    @Test fun backdropGamesCarryPortraitArt() {
+        val zelda = listed("Zelda").let { it.copy(game = it.game.copy(portraitRef = ContentRef("p/zelda.webp"), wheelRef = ContentRef("w/zelda.webp"))) }
+        val rom = backdropGames(listOf(zelda)).single()
+        assertEquals("p/zelda.webp", rom.portraitUrl)
+        assertEquals(BoxShown.Art3d("p/zelda.webp"), backdropBoxShown(rom))
+        assertEquals(BoxShown.Cover("2/zelda.jpg"), backdropBoxShown(rom.copy(box2dUrl = "2/zelda.jpg")))
+        val android = SystemFolder("Android", ANDROID_TAG, null, emptyList(), android = true)
+        val app = Listed(android, GameEntry(
+            ContentRef("app:a/A"), "a/A", "Alpha", portraitRef = ContentRef("file:///art/a.portrait.webp"), wheelRef = ContentRef("file:///art/a.wheel.webp"),
+            folder = ContentRef("app:"), sourceId = "android", relativeDir = "",
+        ))
+        val game = backdropGames(listOf(app)).single()
+        assertEquals(BoxShown.Art3d("file:///art/a.portrait.webp"), backdropBoxShown(game))
+        assertEquals(BoxShown.Wheel("file:///art/a.wheel.webp"), backdropBoxShown(game, failed = setOf("file:///art/a.portrait.webp")))
+        assertEquals("file:///art/a.portrait.webp", panelArt(BackdropArt.BOX3D, app.game))
     }
 
     // An Android game's tile carries its app id (the icon its tile falls back to) and the art store's screenshot, if any.

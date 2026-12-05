@@ -100,8 +100,10 @@ class HomeAndroidArtTest {
         assertNotNull(rig.fs.bytesAt("$media/portrait/com.example.game.webp"))
         assertEquals(ContentRef("$media/square/com.example.game.webp"), rig.store.art(app, ArtSlot.SQUARE))
         assertContentEquals(webp, rig.store.read(app, ArtSlot.SQUARE))
-        assertNull(rig.store.write(app, ArtSlot.BOX_3D, png))   // no 3D box for an app
-        assertNull(rig.fs.childNames("$media/boxart"))
+        assertNotNull(rig.store.write(app, ArtSlot.BOX_3D, png))
+        assertNotNull(rig.fs.bytesAt("$media/boxart/com.example.game.png"))
+        assertNull(rig.store.write(app, ArtSlot.GRID, png))   // a hit kind, never a stored one
+        assertNull(rig.fs.childNames("$media/grid"))
     }
 
     @Test fun noFolderUntilTheFirstWrite() = runTest {

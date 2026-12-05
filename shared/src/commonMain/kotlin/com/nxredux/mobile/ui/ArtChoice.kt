@@ -3,7 +3,10 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.settings.BackdropArt
 
-/** What a game's box slot draws: the 3D box art, a flat 2D cover in the case, a wheel fitted whole, or the placeholder case. */
+/**
+ * What a game's box slot draws: the 3D box art (or portrait art, drawn the same way: fitted whole over its shadow, as a
+ * cover that is its own shape), a flat 2D cover in the case, a wheel fitted whole, or the placeholder case.
+ */
 sealed interface BoxShown {
     data class Art3d(val url: String) : BoxShown
     data class Cover(val url: String) : BoxShown
@@ -14,20 +17,24 @@ sealed interface BoxShown {
 
 /**
  * The box chain: the [prefer]red kind (Layouts → Backdrop art) first, then the 3D box art, the 2D box (drawn in the
- * case) and the wheel (fitted whole); none of them, the placeholder. Never the screenshot. [failed]: urls that did not
- * load, skipped so a broken file falls to the next link, never a hole.
+ * case), the [portrait] art (a 2:3 cover, drawn as the 3D box art is: never cut into the case) and the wheel (fitted
+ * whole); none of them, the placeholder. Never the screenshot. [failed]: urls that did not load, skipped so a broken
+ * file falls to the next link, never a hole.
  */
-internal fun boxShown(prefer: BackdropArt, boxart: String?, box2d: String?, wheel: String?, failed: Set<String> = emptySet()): BoxShown {
+internal fun boxShown(
+    prefer: BackdropArt, boxart: String?, box2d: String?, wheel: String?, failed: Set<String> = emptySet(), portrait: String? = null,
+): BoxShown {
     fun ok(url: String?) = url?.takeIf { it !in failed }
     val art3d = ok(boxart)?.let { BoxShown.Art3d(it) }
     val cover = ok(box2d)?.let { BoxShown.Cover(it) }
+    val tall = ok(portrait)?.let { BoxShown.Art3d(it) }
     val logo = ok(wheel)?.let { BoxShown.Wheel(it) }
     val first = when (prefer) {
         BackdropArt.BOX3D -> art3d
         BackdropArt.BOX2D -> cover
         BackdropArt.WHEEL -> logo
     }
-    return first ?: art3d ?: cover ?: logo ?: BoxShown.Placeholder
+    return first ?: art3d ?: cover ?: tall ?: logo ?: BoxShown.Placeholder
 }
 
 /**
@@ -35,8 +42,10 @@ internal fun boxShown(prefer: BackdropArt, boxart: String?, box2d: String?, whee
  * [androidShot] (an Android game's screenshot, passed only for one: its single stored picture); null draws the console
  * logo. A ROM's screenshot is never the header.
  */
-internal fun panelArt(prefer: BackdropArt, boxart: String?, box2d: String?, wheel: String?, androidShot: String? = null): String? =
-    when (val shown = boxShown(prefer, boxart, box2d, wheel)) {
+internal fun panelArt(
+    prefer: BackdropArt, boxart: String?, box2d: String?, wheel: String?, androidShot: String? = null, portrait: String? = null,
+): String? =
+    when (val shown = boxShown(prefer, boxart, box2d, wheel, portrait = portrait)) {
         is BoxShown.Art3d -> shown.url
         is BoxShown.Cover -> shown.url
         is BoxShown.Wheel -> shown.url
@@ -49,9 +58,9 @@ internal fun panelArt(prefer: BackdropArt, boxart: String?, box2d: String?, whee
  */
 internal val GameEntry.androidShot: String? get() = screenshotRef?.value?.takeIf { sourceId == ANDROID_SOURCE }
 
-/** [panelArt] for [game]: its boxes and wheel by [prefer], else its [androidShot]. */
+/** [panelArt] for [game]: its boxes, portrait art and wheel by [prefer], else its [androidShot]. */
 internal fun panelArt(prefer: BackdropArt, game: GameEntry): String? =
-    panelArt(prefer, game.boxartRef?.value, game.box2dRef?.value, game.wheelRef?.value, game.androidShot)
+    panelArt(prefer, game.boxartRef?.value, game.box2dRef?.value, game.wheelRef?.value, game.androidShot, game.portraitRef?.value)
 
 /**
  * A game's picture where a screenshot is drawn ([shotArt]): its [url], whether it is wide art drawn as a [hero], and
@@ -112,4 +121,4 @@ internal fun tileArt(
 
 /** A Backdrop row's box: [boxShown] by Layouts → Backdrop art ([BackdropGame.art]); [failed]: files that did not load. */
 internal fun backdropBoxShown(game: BackdropGame, failed: Set<String> = emptySet()): BoxShown =
-    boxShown(game.art, game.boxartUrl, game.box2dUrl, game.wheelUrl, failed)
+    boxShown(game.art, game.boxartUrl, game.box2dUrl, game.wheelUrl, failed, game.portraitUrl)

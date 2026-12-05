@@ -62,7 +62,7 @@ data class GameEntry(
     val mixRef: ContentRef? = null,        // .media/mix/<name> (known, not shown: Mix's has-art rule)
     val squareRef: ContentRef? = null,     // .media/square/<name> (Grid and Carousel tiles)
     val landscapeRef: ContentRef? = null,  // .media/landscape/<name> (wide tiles and backgrounds without a screenshot)
-    val portraitRef: ContentRef? = null,   // .media/portrait/<name> (known, not shown)
+    val portraitRef: ContentRef? = null,   // .media/portrait/<name> (the box chain after the 2D box)
     val heroRef: ContentRef? = null,       // .media/hero/<name> (a game list's background)
     val heroShot: Boolean = false,         // the screenshot is a SteamGridDB hero ([IndexedGame.heroShot])
     val folder: ContentRef,

@@ -594,8 +594,8 @@ private fun BoxScope.BackdropRowItem(
 }
 
 /**
- * A game's box in its slot, by Layouts → Backdrop art then 3D → 2D → wheel ([backdropBoxShown]). The 3D box art
- * cut-out, Fit, frameless, over its drop shadow (a black copy at [SHADOW_ALPHA], [SHADOW_DROP] down, blurred
+ * A game's box in its slot, by Layouts → Backdrop art then 3D → 2D → portrait → wheel ([backdropBoxShown]). The 3D box
+ * art (or portrait art) cut-out, Fit, frameless, over its drop shadow (a black copy at [SHADOW_ALPHA], [SHADOW_DROP] down, blurred
  * [SHADOW_BLUR], unbounded so nothing clips it); the 2D front Crop-filled into the case ([BoxCover]); the wheel fitted
  * whole, never cased; else the placeholder box ([BoxPlaceholder]).
  * Art that fails to load drops to the next link, so the row has no hole. While loading the slot stays blank.

@@ -796,7 +796,7 @@ class ArtworkControllerTest {
     }
 
     @Test fun info_is_only_missing_where_screenscraper_could_look_it_up() = runTest {
-        val app = Scrape.androidGame("com.a/.Main", "A", hasShot = true)
+        val app = Scrape.androidGame("com.a/.Main", "A", hasShot = true).copy(art = ArtRefs(box2d = "b"))
         val ported = Scrape.homeGame("Doom.sh", tag = "PORTS", have = Scrape.HAS_ART)
         val rig = Rig(this, listOf(app, ported))
         rig.art.files[app.fileName] = byteArrayOf(1)
@@ -871,10 +871,10 @@ class ArtworkControllerTest {
     }
 
     @Test fun an_android_app_lacking_a_steamgriddb_kind_is_counted_and_fetched_from_steamgriddb_alone() = runTest {
-        val app = Scrape.androidGame("com.a/.Main", "A", hasShot = true)
+        val app = Scrape.androidGame("com.a/.Main", "A", hasShot = true).copy(art = ArtRefs(box2d = "b"))
         val sg = sgFake().apply { offer(app.fileName, ArtSlot.SQUARE, "https://m/sq.png") }
         val rig = Rig(this, listOf(app), more = listOf(sg))
-        rig.art.files[app.fileName] = byteArrayOf(1)
+        rig.art.files[app.fileName] = byteArrayOf(1); rig.art.others[app.fileName to ArtSlot.BOX_2D] = byteArrayOf(2)
         assertEquals(1, rig.controller.missingCount(rig.host.games))
         rig.http.on("https://m/", OK_PNG)
         rig.controller.fetchMissing()
@@ -887,12 +887,32 @@ class ArtworkControllerTest {
         assertNotNull(rig.art.art(app.fileName, ArtSlot.SQUARE))
         assertEquals(1, rig.androidRefreshed)
         // The console shows its square now; SteamGridDB had no landscape or portrait: remembered, so nothing is missing.
-        rig.host.games = listOf(app.copy(art = ArtRefs(square = "s")))
+        rig.host.games = listOf(app.copy(art = ArtRefs(box2d = "b", square = "s")))
         assertEquals(0, rig.controller.missingCount(rig.host.games))
     }
 
-    @Test fun an_android_apps_steamgriddb_memory_is_forgotten_by_search_again_and_resets() = runTest {
+    @Test fun an_android_app_lacking_its_box_or_a_kind_switched_on_is_missing_until_had_or_remembered_as_none() = runTest {
         val app = Scrape.androidGame("com.a/.Main", "A", hasShot = true)
+        val rig = Rig(this, listOf(app), extras = { ArtExtras(wheel = true, square = false, landscape = false, portrait = false, hero = false) })
+        rig.art.files[app.fileName] = byteArrayOf(1)
+        val info = rig.controller.info!!
+        rig.controller.loadDetailsMemory(rig.host.games)
+        assertEquals(1, rig.controller.missingCount(rig.host.games))                        // no box
+        rig.host.games = listOf(app.copy(art = ArtRefs(box2d = "b")))
+        assertEquals(1, rig.controller.missingCount(rig.host.games))                        // no wheel, Wheel on
+        assertTrue(info.updateSgdbNone(app, add = setOf(ArtSlot.WHEEL)))
+        assertEquals(0, rig.controller.missingCount(rig.host.games))
+        rig.host.games = listOf(app)
+        assertTrue(info.updateSgdbNone(app, add = setOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D)))   // ScreenScraper had neither box
+        assertEquals(0, rig.controller.missingCount(rig.host.games))
+        // A Reset of the 2D box asks for the boxes again.
+        rig.controller.resetArt(setOf(ANDROID_CONSOLE_TAG), setOf(ArtSlot.BOX_2D))
+        assertEquals(setOf(ArtSlot.BOX_3D, ArtSlot.WHEEL), info.sgdbNone(app))
+        assertEquals(1, rig.controller.missingCount(rig.host.games))
+    }
+
+    @Test fun an_android_apps_steamgriddb_memory_is_forgotten_by_search_again_and_resets() = runTest {
+        val app = Scrape.androidGame("com.a/.Main", "A", hasShot = true).copy(art = ArtRefs(box2d = "b"))
         val creds = FakeCredentials().apply { sgdbKey = "KEY" }
         val rig = Rig(this, listOf(app), creds, more = listOf(sgFake()))
         rig.art.files[app.fileName] = byteArrayOf(1)
@@ -1987,9 +2007,9 @@ class ArtworkControllerTest {
             listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO),
             rig.controller.kindsOn(tetris.gamePath),
         )
-        // No 3D box; SteamGridDB's kinds as a ROM game's.
+        // The 2D box always (most often its box); SteamGridDB's kinds as a ROM game's.
         assertEquals(
-            listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO),
+            listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO),
             rig.controller.kindsOn(app.gamePath),
         )
         val (all, _) = sgRig(listOf(tetris, app), extras = ArtExtras(box2d = true, wheel = true, mix = true, portrait = true))
@@ -1998,13 +2018,13 @@ class ArtworkControllerTest {
             all.controller.kindsOn(tetris.gamePath),
         )
         assertEquals(
-            listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO),
+            listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO),
             all.controller.kindsOn(app.gamePath),
         )
         val (some, _) = sgRig(listOf(app), extras = ArtExtras(square = false, landscape = true, portrait = false, hero = false))
-        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.LANDSCAPE), some.controller.kindsOn(app.gamePath))
+        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.LANDSCAPE), some.controller.kindsOn(app.gamePath))
         val (none, _) = sgRig(listOf(app), key = null)
-        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D), none.controller.kindsOn(app.gamePath))   // its box always
+        assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D), none.controller.kindsOn(app.gamePath))   // its boxes always
     }
 
     @Test fun steamgriddb_tabs_follow_their_switches() = runTest {
@@ -2189,10 +2209,12 @@ class ArtworkControllerTest {
 
     @Test fun a_deleted_android_mix_is_not_built_again_nor_queued() = runTest {
         // As the Android console shows it: Mix on, a screenshot and no mix.
-        val app = Scrape.androidGame("com.a", "A", hasShot = true).copy(have = ArtHave(box = true, screenshot = true, needMix = true, mix = true))
+        val app = Scrape.androidGame("com.a", "A", hasShot = true)
+            .copy(have = ArtHave(box = true, screenshot = true, needMix = true, mix = true), art = ArtRefs(box2d = "b"))
         val pixels = FakePixels()
         val rig = Rig(this, listOf(app), pixels = pixels, extras = { ArtExtras(mix = true) })
         rig.art.files["com.a"] = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 1)
+        rig.art.others["com.a" to ArtSlot.BOX_2D] = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 2)
         rig.art.others["com.a" to ArtSlot.MIX] = FakePixels.MIX_WEBP
         assertTrue(rig.controller.deleteArt(app.gamePath, ArtSlot.MIX))
         assertNull(rig.art.others["com.a" to ArtSlot.MIX])

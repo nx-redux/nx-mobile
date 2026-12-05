@@ -41,6 +41,7 @@ class AndroidArtFiles(
         private val PACKAGE = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*")
         private fun suffix(slot: ArtSlot): String? = when (slot) {
             ArtSlot.SCREENSHOT -> ".png"
+            ArtSlot.BOX_3D -> ".boxart.png"
             ArtSlot.BOX_2D -> ".box2d.png"
             ArtSlot.WHEEL -> ".wheel.png"
             ArtSlot.MIX -> ".mix.png"

@@ -1588,7 +1588,7 @@ class ArtworkScreensTest {
         assertEquals(shot, android.games.single().screenshotRef)
 
         r.state.openArtwork()
-        assertEquals(3, r.missing())
+        assertEquals(4, r.missing())   // the app still lacks a box: this rig keeps no info file to remember ScreenScraper had none
         r.state.pick(ArtworkAction.SETTINGS)
         r.state.openReset()
         // The Android games' stored screenshots count among Screenshots, and go with them.
@@ -1634,7 +1634,7 @@ class ArtworkScreensTest {
         assertEquals(ContentRef("file:///art/com.tetris.app.square.png"), game.squareRef)
         assertEquals(ContentRef("file:///art/com.tetris.app.portrait.png"), game.portraitRef)
         assertFalse(store.heroShot(tetris.id))
-        assertNull(store.art(tetris.id, ArtSlot.BOX_2D))
+        assertNotNull(store.art(tetris.id, ArtSlot.BOX_2D))                                  // its box: ScreenScraper's 2D one
         r.state.artPanelTab(p.tabs.indexOfFirst { it.slot == ArtSlot.BOX_2D })
         r.state.artPanelTap(0)
         advanceUntilIdle()
@@ -1645,7 +1645,7 @@ class ArtworkScreensTest {
     @Test fun android_mix_shows_as_the_consoles_mix_and_counts_as_missing_until_built() = runTest {
         val store = FakeArtStore()
         val pgo = InstalledApp("com.nianticlabs.pokemongo/com.unity.Main", "Pokémon GO", game = true)
-        store.files[pgo.id] = byteArrayOf(7)
+        store.files[pgo.id] = byteArrayOf(7); store.others[pgo.id to ArtSlot.BOX_2D] = byteArrayOf(5)
         val r = rig(apps = listOf(pgo), artStore = store, consoleApps = listOf(pgo.id), mixEngine = true)
         r.settings.artMix = true
         assertNull(assertNotNull(r.state.androidConsole).games.single().mixRef)

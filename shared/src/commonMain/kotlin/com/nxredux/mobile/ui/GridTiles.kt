@@ -166,14 +166,14 @@ internal fun homeOnly(row: MainRow): Nothing = error("${row::class.simpleName} i
 
 /**
  * What a Backdrop game shows: its box ([backdropBoxShown]: Backdrop art's kind [art], then the 3D box art, the 2D front
- * [box2dUrl] in the case and the [wheelUrl]) over its screenshot as the backdrop; null urls are drawn plain. [tag]: its system's, for the console
+ * [box2dUrl] in the case, the [portraitUrl] art and the [wheelUrl]) over its screenshot as the backdrop; null urls are drawn plain. [tag]: its system's, for the console
  * logo on the placeholder box of a game without box art. [appId]: an Android game's, whose placeholder box shows the
  * app icon when it has no screenshot. [abstractUrl]: its generated picture ([abstractArtFor]): the placeholder case's cover.
  */
 data class BackdropGame(
     val boxartUrl: String?, val screenshotUrl: String?, val title: String, val tag: String? = null, val appId: String? = null,
     val box2dUrl: String? = null, val abstractUrl: String? = null,
-    val wheelUrl: String? = null, val art: BackdropArt = BackdropArt.BOX3D,
+    val wheelUrl: String? = null, val art: BackdropArt = BackdropArt.BOX3D, val portraitUrl: String? = null,
 )
 
 internal fun backdropGames(entries: List<Listed>, art: BackdropArt = BackdropArt.BOX3D): List<BackdropGame> =
@@ -181,7 +181,7 @@ internal fun backdropGames(entries: List<Listed>, art: BackdropArt = BackdropArt
         BackdropGame(
             it.game.boxartRef?.value, it.game.shotArt.url, it.shown, it.system.tag, it.appId,
             box2dUrl = it.game.box2dRef?.value, abstractUrl = abstractArtFor(it),
-            wheelUrl = it.game.wheelRef?.value, art = art,
+            wheelUrl = it.game.wheelRef?.value, art = art, portraitUrl = it.game.portraitRef?.value,
         )
     }
 

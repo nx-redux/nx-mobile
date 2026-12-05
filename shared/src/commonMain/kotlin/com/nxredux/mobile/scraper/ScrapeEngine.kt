@@ -127,6 +127,12 @@ class ScrapeEngine(
          * none of the sources had ([ArtHave]).
          */
         internal val RIDE_ALONG = listOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO)
+        /**
+         * An Android app's kinds from ScreenScraper's one lookup beside its screenshot ([androidWants]): the boxes, and
+         * the wheel (else SteamGridDB's logos). Remembered per app as none, as SteamGridDB's kinds are
+         * ([GameInfoStore.sgdbNone]), once no source asked had one.
+         */
+        internal val ANDROID_SS_KINDS = listOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL)
         /** The box chain's order where box art is drawn: boxart, then box2d. */
         private val BOX_CHAIN = listOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D)
         /** The slots a mix is made from ([makeMix]); writing one of them makes the app's own mix again. */
@@ -202,12 +208,13 @@ class ScrapeEngine(
     private val sgdbSource: ArtSource? = sources.firstOrNull { it.id == SourceId.SGDB }
 
     /**
-     * SteamGridDB for the Android games: on, with an art store, and one of its kinds ([RIDE_ALONG]) switched on, as
-     * nothing else is fetched from it outside Change art. [SteamGridDbSource.knows] leaves Android out: its ROM systems
-     * do not apply to an app.
+     * SteamGridDB for the Android games: on, with an art store, and one of its kinds ([RIDE_ALONG]) or the wheel (its
+     * logos) switched on, as nothing else is fetched from it outside Change art. [SteamGridDbSource.knows] leaves Android
+     * out: its ROM systems do not apply to an app.
      */
     private fun androidSgdb(): ArtSource? = sgdbSource?.takeIf { sg ->
-        sg.enabled && androidArt != null && RIDE_ALONG.any { extras().fetches(it) && it in sg.slots }
+        val ex = extras()
+        sg.enabled && androidArt != null && (RIDE_ALONG.any { ex.fetches(it) && it in sg.slots } || (ex.wheel && ArtSlot.WHEEL in sg.slots))
     }
 
     /**
@@ -239,6 +246,42 @@ class ScrapeEngine(
     private suspend fun sgdbLacks(ref: LibraryGameRef): Set<ArtSlot> {
         if (sgdbWants(ref).isEmpty()) return emptySet()
         return sgdbWants(ref, info?.sgdbNone(ref) ?: emptySet(), picked(ref.gamePath))
+    }
+
+    /**
+     * The boxes and wheel ([ANDROID_SS_KINDS]) an Android app [ref] with the pictures [art] lacks that a fetch would ask
+     * for, by the ROM games' switches: the box always ([ArtSlot.BOX_3D] stands for it: a 3D box, else a 2D one), the 2D
+     * box while 2D box art is on and the wheel while Wheel is on; each only with a source on for it (ScreenScraper; the
+     * wheel SteamGridDB's logos too), not picked or deleted by the user ([picks]) and not remembered as one no source
+     * had ([none], [GameInfoStore.sgdbNone]: the box once neither box was had).
+     */
+    internal fun androidWants(
+        ref: LibraryGameRef, art: ArtRefs = ref.art, none: Set<ArtSlot> = emptySet(), picks: Set<ArtSlot> = emptySet(),
+    ): Set<ArtSlot> {
+        if (!ref.android || androidArt == null) return emptySet()
+        val ex = extras()
+        val ssOn = ss?.enabled == true
+        val logos = sgdbSource?.let { it.enabled && ArtSlot.WHEEL in it.slots } == true
+        val boxPicked = ArtSlot.BOX_3D in picks || ArtSlot.BOX_2D in picks
+        return buildSet {
+            if (ssOn && !boxPicked && art.boxart == null && art.box2d == null && !(ArtSlot.BOX_3D in none && ArtSlot.BOX_2D in none)) add(ArtSlot.BOX_3D)
+            if (ssOn && ex.box2d && ArtSlot.BOX_2D !in picks && art.box2d == null && ArtSlot.BOX_2D !in none) add(ArtSlot.BOX_2D)
+            if ((ssOn || logos) && ex.wheel && ArtSlot.WHEEL !in picks && art.wheel == null && ArtSlot.WHEEL !in none) add(ArtSlot.WHEEL)
+        }
+    }
+
+    /** [androidWants] for [ref] as its art store has it, with the user's picks and its info file's memory. */
+    private suspend fun androidLacks(ref: LibraryGameRef): Set<ArtSlot> {
+        val store = androidArt ?: return emptySet()
+        val art = guard {
+            store.load()
+            ArtRefs(
+                boxart = store.art(ref.fileName, ArtSlot.BOX_3D)?.value, box2d = store.art(ref.fileName, ArtSlot.BOX_2D)?.value,
+                wheel = store.art(ref.fileName, ArtSlot.WHEEL)?.value,
+            )
+        } ?: return emptySet()
+        if (androidWants(ref, art).isEmpty()) return emptySet()
+        return androidWants(ref, art, info?.sgdbNone(ref) ?: emptySet(), picked(ref.gamePath))
     }
 
     /**
@@ -296,7 +339,7 @@ class ScrapeEngine(
                 if (ref == null) { set(i, ItemStatus.SKIPPED, "Not in the library"); continue }
                 // An Android game lacking only its mix is made one from its stored pictures (no request), ScreenScraper
                 // stopped, or not there at all.
-                if (ref.android && androidArt != null && !replace && !wide && androidMixOnly(ref) && sgdbLacks(ref).isEmpty()) {
+                if (ref.android && androidArt != null && !replace && !wide && androidMixOnly(ref) && sgdbLacks(ref).isEmpty() && androidLacks(ref).isEmpty()) {
                     if (ensureAndroidMix(ref)) set(i, ItemStatus.DONE) else set(i, ItemStatus.NOT_FOUND, NO_MIX)
                     continue
                 }
@@ -1309,31 +1352,32 @@ class ScrapeEngine(
     /**
      * A ROM's art as the host saw it ([ArtHave.complete], the mix needed when Mix is on and a mix can be made) with
      * every SteamGridDB kind a fetch would ask for ([sgdbLacks]); an Android game's as the store has it ([androidHave]:
-     * a screenshot, and its mix when one is needed and can be made), with the same SteamGridDB kinds.
+     * a screenshot, and its mix when one is needed and can be made), with the same SteamGridDB kinds and its boxes and
+     * wheel ([androidLacks]).
      */
     private suspend fun hasArt(ref: LibraryGameRef): Boolean =
-        if (ref.android) androidHave(ref)?.complete == true && sgdbLacks(ref).isEmpty()
+        if (ref.android) androidHave(ref)?.complete == true && sgdbLacks(ref).isEmpty() && androidLacks(ref).isEmpty()
         else ref.have.copy(needMix = mixMade()).complete && sgdbLacks(ref).isEmpty()
 
     /** Mix is on and the app can make one (a [pixels] codec). */
     private fun mixMade(): Boolean = extras().mix && pixels != null
 
     /**
-     * [ref]'s (an Android game's) pictures as [androidArt] has them: a box always (it never wants one, and no 3D box:
-     * so its mix input is a screenshot that is not a hero, or a 2D box), landscape art standing in for a missing
-     * screenshot as a ROM's does ([ArtHave.of]), the mix needed when [mixMade] and the user has not deleted it (a pick
-     * of the mix slot); null without a store or when it cannot be read.
+     * [ref]'s (an Android game's) pictures as [androidArt] has them: a box always (the boxes it lacks are
+     * [androidLacks]'s, against what no source had), landscape art standing in for a missing screenshot as a ROM's does
+     * ([ArtHave.of]), the mix needed when [mixMade] and the user has not deleted it (a pick of the mix slot); null
+     * without a store or when it cannot be read.
      */
     private suspend fun androidHave(ref: LibraryGameRef): ArtHave? = androidArt?.let { store ->
         val needMix = mixMade() && ArtSlot.MIX !in picked(ref.gamePath)
         guard {
             store.load()
             val art = ArtRefs(
-                box2d = store.art(ref.fileName, ArtSlot.BOX_2D)?.value, screenshot = store.art(ref.fileName, ArtSlot.SCREENSHOT)?.value,
+                boxart = store.art(ref.fileName, ArtSlot.BOX_3D)?.value, box2d = store.art(ref.fileName, ArtSlot.BOX_2D)?.value, screenshot = store.art(ref.fileName, ArtSlot.SCREENSHOT)?.value,
                 wheel = store.art(ref.fileName, ArtSlot.WHEEL)?.value, mix = store.art(ref.fileName, ArtSlot.MIX)?.value,
                 heroShot = store.heroShot(ref.fileName), landscape = store.art(ref.fileName, ArtSlot.LANDSCAPE)?.value,
             )
-            ArtHave.of(art, needMix).copy(box = true, boxart = false)
+            ArtHave.of(art, needMix).copy(box = true)
         }
     }
 
@@ -1356,7 +1400,7 @@ class ScrapeEngine(
 
     /**
      * Makes and stores [ref]'s (an Android game's) mix ([MixCompositor]) from its stored screenshot (never a hero:
-     * [AndroidArtStore.heroShot]), 2D box and wheel ([AndroidArtStore.read]), a missing one left out and one that cannot
+     * [AndroidArtStore.heroShot]), box (3D, else 2D) and wheel ([AndroidArtStore.read]), a missing one left out and one that cannot
      * be decoded (out of memory included) left out with a [warn]. As [makeMix], none without a screenshot or a box.
      * Only while Mix is on ([mixMade]). False, with a [warn] (no paths), when it could not be made or stored. The caller
      * holds [pickWrites] and rebuilds the console after ([onAndroidArt]).
@@ -1370,7 +1414,7 @@ class ScrapeEngine(
                 ?: run { warn("mix: could not decode the ${slot.folder} of an Android game"); warned = true; null }
         }
         val shot = if (guard { store.heroShot(ref.fileName) } != false) null else image(ArtSlot.SCREENSHOT)
-        val box = image(ArtSlot.BOX_2D)
+        val box = image(ArtSlot.BOX_3D) ?: image(ArtSlot.BOX_2D)
         if (shot == null && box == null) { if (!warned) warn("mix: no screenshot or box for an Android game"); return false }
         val wheel = image(ArtSlot.WHEEL)
         val mix = lenient { MixCompositor.create(shot, box, wheel)?.let { encodeMix(codec, it) } }
@@ -1387,17 +1431,18 @@ class ScrapeEngine(
         !ref.android && ref.have.box && ref.have.screenshot && !ref.have.copy(needMix = mixMade()).complete && known.none { ArtSlot.MIX in it.slots }
 
     /**
-     * An Android game: ScreenScraper's lookup ([ScreenScraperSource.androidScreenshot]), its `ss` screenshot fitted to
-     * the screenshot cap, stored by app id, then the console refreshed; written only when the store has no screenshot
-     * (or under [replace]) and the user has not picked one. While Mix is on, a Done game gets its mix: built again
-     * after the screenshot's write, or built when none is stored. The same lookup's screenshots, 2D boxes and wheels are
-     * its options ([onOptions]). SteamGridDB, by the app's label, is asked for the square, landscape, portrait and hero art
-     * the app lacks (each while its switch is on, not picked or deleted by the user, not remembered as one it has none
-     * of without [replace]: [GameInfoStore.sgdbNone]), each written to its own slot; an app with its screenshot (or
-     * landscape art standing in for one) asks SteamGridDB alone, as a ROM game lacking only those kinds does. [wide]
-     * also records its logos and every switched-on kind as options. A stored hero screenshot is left as it is. A failed
-     * store write is this game's error (never the home tree's pause). Null when the source it waits
-     * on stopped ([stop]).
+     * An Android game: ScreenScraper's lookup ([ScreenScraperSource.androidScreenshot]), then SteamGridDB by the app's
+     * label, writing what the app lacks of every kind switched on, as a ROM game's fetch does and from the same sources
+     * in the same order: from ScreenScraper's one answer its `ss` screenshot, its box (3D, else 2D), its 2D box and its
+     * wheel ([androidWants]); from SteamGridDB the square, landscape, portrait and hero art ([RIDE_ALONG]) and the wheel
+     * still missing (its logos). Each kind only while its switch is on, not picked or deleted by the user, and, without
+     * [replace], not stored and not remembered as one no source had ([GameInfoStore.sgdbNone]: SteamGridDB's kinds as
+     * for a ROM, and the boxes and wheel once ScreenScraper, and for the wheel SteamGridDB too, answered without one). An
+     * app lacking only SteamGridDB's kinds asks SteamGridDB alone. The same lookup's screenshots, boxes and wheels are its
+     * options ([onOptions]); [wide] also records SteamGridDB's logos and every switched-on kind as options. While Mix is
+     * on, the app's mix is built once its kinds are written: again when this run wrote one of its inputs, else when none
+     * is stored. A stored hero screenshot is left as it is. A failed store write is this game's error (never the home
+     * tree's pause). Null when the source it waits on stopped ([stop]).
      */
     private suspend fun scrapeAndroid(
         ref: LibraryGameRef, stopped: Set<String>, replace: Boolean, wide: Boolean, listed: Map<String, Set<ArtSlot>>,
@@ -1410,112 +1455,164 @@ class ScrapeEngine(
         if (ss == null && sg == null) return ItemStatus.SKIPPED to NO_SOURCE
         val ex = extras()
         val picks = picked(ref.gamePath)
+        val none = if (replace || wide) emptySet() else info?.sgdbNone(ref).orEmpty()
+        fun stored(k: ArtSlot) = guard { store.art(ref.fileName, k) } != null
         val wantRide = if (sg == null) HashSet() else RIDE_ALONG.filterTo(HashSet()) { k ->
-            ex.fetches(k) && k in sg.slots && k !in picks && (replace || guard { store.art(ref.fileName, k) } == null)
+            ex.fetches(k) && k in sg.slots && k !in picks && (replace || !stored(k)) && k !in none
         }
-        if (!replace && !wide && wantRide.isNotEmpty()) info?.let { wantRide -= it.sgdbNone(ref) }
-        val sgdbOnly = !replace && !wide && (ArtSlot.SCREENSHOT in picks || androidHave(ref)?.screenshot == true)
-        if (sgdbOnly && wantRide.isEmpty()) { ensureAndroidMix(ref); return ItemStatus.SKIPPED to HAS_ART }
+        // Under Replace every kind switched on, as for a ROM game (a picked one excepted).
+        val lacks = if (replace) androidWants(ref, ArtRefs(), picks = picks) else androidLacksFrom(ref, none, picks, ::stored)
+        var needBox = ArtSlot.BOX_3D in lacks
+        var want2d = ArtSlot.BOX_2D in lacks
+        var wantWheel = ArtSlot.WHEEL in lacks
+        // The 2D box picked: the 3D box beside it under Replace, as for a ROM game.
+        var want3d = replace && ss != null && ArtSlot.BOX_2D in picks && ArtSlot.BOX_3D !in picks
+        val needShot = ArtSlot.SCREENSHOT !in picks && (replace || androidHave(ref)?.screenshot != true)
+        val askSs = ss != null && (if (wide) unlisted(ss, ss.slots, listed).isNotEmpty() else needShot || needBox || want2d || want3d || wantWheel)
+        if (!wide && !askSs && wantRide.isEmpty() && !(wantWheel && sg != null)) { ensureAndroidMix(ref); return ItemStatus.SKIPPED to HAS_ART }
         val options = ArrayList<ArtOption>()
         /** Per source, the kinds it answered for in this run: their lists are whole ([onOptions]). */
         val complete = HashMap<String, Set<ArtSlot>>()
         var paused: JobPause? = null
+        /** ScreenScraper's screenshot result, when it was asked. */
         var result: Pair<ItemStatus, String?>? = null
         /** Records [hits] and reports the options so far ([found]) when they added any. */
         suspend fun record(hits: List<ArtHit>) { if (recordOptions(hits, options)) found(ref.gamePath, options.toList()) }
         val ids = LinkedHashMap<String, String>()
-        /** The SteamGridDB kinds ([RIDE_ALONG]) SteamGridDB answered for, and those it had hits of. */
-        val sgAnswered = HashSet<ArtSlot>()
-        val sgHad = HashSet<ArtSlot>()
+        /** The kinds a source answered for (SteamGridDB's, and [ANDROID_SS_KINDS] once no source left to ask), and those had. */
+        val answered = HashSet<ArtSlot>()
+        val had = HashSet<ArtSlot>()
+        /** ScreenScraper answered without a wheel while one was wanted: SteamGridDB's logos decide whether none is had. */
+        var ssNoWheel = false
+        var ssStopped = false
         var sgStopped = false
-        var sgOffered = false
-        var sgWrote = false
+        var offered = false
         var storeFailed = false
+        /** Kinds written by this run (the screenshot's own write excepted). */
+        val wrote = HashSet<ArtSlot>()
+        var shotWrote = false
+        /** The sources that wrote a kind, in order (the Done reason). */
+        val writers = LinkedHashSet<String>()
+        /** Writes [kind] from the first of [hits] that downloads and fits; true when written. */
+        suspend fun write(kind: ArtSlot, hits: List<ArtHit>, src: ArtSource): Boolean {
+            if (storeFailed || hits.isEmpty()) return false
+            if (!offered) { offered = true; downloading(); flush() }
+            return when (writeAndroidKind(store, ref, kind, hits)) {
+                true -> { wrote += kind; writers += src.shortLabel; true }
+                null -> { storeFailed = true; false }
+                false -> false
+            }
+        }
         try {
-            // Change art with ScreenScraper's list whole already: it is not asked again.
-            if (!sgdbOnly && ss != null && unlisted(ss, ss.slots, listed).isNotEmpty()) {
-                if (ss.id in stopped) return null
-                flush()
-                val hit = try { ss.androidScreenshot(ref.name) } catch (e: SourceStop) { stop(ss, e); return null }
-                complete[ss.id] = ss.slots
-                when (hit) {
-                    is AndroidHit.Screenshot -> { hit.gameId?.let { ids[SourceId.SS] = it }; record(ss.androidHits(hit.medias, hit.gameId)) }
-                    is AndroidHit.NoScreenshot -> { hit.gameId?.let { ids[SourceId.SS] = it }; record(ss.androidHits(hit.medias, hit.gameId)) }
-                    AndroidHit.None -> {}
-                }
-                val has = guard { store.art(ref.fileName, ArtSlot.SCREENSHOT) } != null
-                result = when {
-                    hit == AndroidHit.None -> ItemStatus.NOT_FOUND to null
-                    // Nothing to write: the stored one stays, and gets its mix when it has none.
-                    ArtSlot.SCREENSHOT in picks || (has && !replace) -> { ensureAndroidMix(ref); ItemStatus.DONE to null }
-                    hit is AndroidHit.Screenshot -> writeAndroidShot(store, ref, hit.url, { downloading(); flush() }, ss)
-                    else -> ItemStatus.NOT_FOUND to "No artwork"
+            if (askSs && ss != null) {
+                if (ss.id in stopped) {
+                    // The screenshot waits for it; the other kinds still come from SteamGridDB.
+                    if (needShot) return null
+                    ssStopped = true
+                } else {
+                    flush()
+                    val hit = try { ss.androidScreenshot(ref.name) } catch (e: SourceStop) { stop(ss, e); return null }
+                    complete[ss.id] = ss.slots
+                    val hits = when (hit) {
+                        is AndroidHit.Screenshot -> { hit.gameId?.let { ids[SourceId.SS] = it }; ss.androidHits(hit.medias, hit.gameId) }
+                        is AndroidHit.NoScreenshot -> { hit.gameId?.let { ids[SourceId.SS] = it }; ss.androidHits(hit.medias, hit.gameId) }
+                        AndroidHit.None -> emptyList()
+                    }
+                    record(hits)
+                    fun of(k: ArtSlot) = hits.filter { it.slot == k }
+                    // Its one answer has every media of the app: a box kind it lacks is one it has none of.
+                    answered += ArtSlot.BOX_3D; answered += ArtSlot.BOX_2D
+                    for (k in ANDROID_SS_KINDS) if (of(k).isNotEmpty()) had += k
+                    ssNoWheel = wantWheel && of(ArtSlot.WHEEL).isEmpty()
+                    // As a ROM's box chain: the 3D box, else the 2D one (when the 2D box is not its own download).
+                    if (needBox && (write(ArtSlot.BOX_3D, of(ArtSlot.BOX_3D), ss) || (!want2d && write(ArtSlot.BOX_2D, of(ArtSlot.BOX_2D), ss)))) needBox = false
+                    if (want3d && write(ArtSlot.BOX_3D, of(ArtSlot.BOX_3D), ss)) want3d = false
+                    if (want2d && write(ArtSlot.BOX_2D, of(ArtSlot.BOX_2D), ss)) { want2d = false; needBox = false }
+                    if (wantWheel && write(ArtSlot.WHEEL, of(ArtSlot.WHEEL), ss)) wantWheel = false
+                    result = when {
+                        storeFailed -> ItemStatus.ERROR to "Couldn't save the art"
+                        hit == AndroidHit.None -> ItemStatus.NOT_FOUND to null
+                        // Nothing to write: the stored one stays.
+                        !needShot -> ItemStatus.DONE to null
+                        hit is AndroidHit.Screenshot -> writeAndroidShot(store, ref, hit.url, { downloading(); flush() }, ss).also {
+                            if (it.first == ItemStatus.DONE && it.second != null) { shotWrote = true; writers += ss.shortLabel }
+                        }
+                        else -> ItemStatus.NOT_FOUND to "No artwork"
+                    }
                 }
             }
-            if (sgdbOnly) ensureAndroidMix(ref)
             // The wide pass asks once for every kind offered as an option (its logos too); the kinds lacked are written
             // from that answer.
+            val logos = wantWheel && sg != null && ArtSlot.WHEEL in sg.slots
             val sgSlots = when {
                 sg == null -> emptySet()
                 wide -> unlisted(sg, ANDROID_SGDB_SLOTS.filterTo(HashSet()) { ex.fetches(it) && it in sg.slots }, listed)
+                logos -> wantRide + ArtSlot.WHEEL
                 else -> wantRide
             }
-            if (sg != null && sgSlots.isNotEmpty()) {
+            if (sg != null && sgSlots.isNotEmpty() && !storeFailed) {
                 if (sg.id in stopped) sgStopped = true else try {
                     flush()
                     val a = sg.findAnswered(withMatch(ref), sgSlots)
                     complete[sg.id] = a.answered intersect sgSlots
-                    a.answered.filterTo(sgAnswered) { it in RIDE_ALONG }
-                    a.hits.mapNotNullTo(sgHad) { h -> h.slot.takeIf { it in RIDE_ALONG } }
+                    a.answered.filterTo(answered) { it in RIDE_ALONG }
+                    a.hits.mapNotNullTo(had) { h -> h.slot.takeIf { it in RIDE_ALONG || it == ArtSlot.WHEEL } }
                     noteIds(a.hits, ids)
                     record(a.hits)
-                    for (k in RIDE_ALONG) {
-                        val hits = a.hits.filter { it.slot == k }
-                        if (k !in wantRide || hits.isEmpty() || storeFailed) continue
-                        if (!sgOffered) { sgOffered = true; downloading(); flush() }
-                        when (writeAndroidKind(store, ref, k, hits)) {
-                            true -> sgWrote = true
-                            null -> storeFailed = true
-                            false -> Unit
-                        }
-                    }
+                    for (k in RIDE_ALONG) if (k in wantRide) write(k, a.hits.filter { it.slot == k }, sg)
+                    val wheels = a.hits.filter { it.slot == ArtSlot.WHEEL }
+                    if (wantWheel && write(ArtSlot.WHEEL, wheels, sg)) wantWheel = false
+                    // No wheel from ScreenScraper or SteamGridDB: none to ask for again.
+                    if (ssNoWheel && ArtSlot.WHEEL in a.answered && wheels.isEmpty()) answered += ArtSlot.WHEEL
                 } catch (e: SourceStop) { stop(sg, e); sgStopped = true }
-            }
+            } else if (ssNoWheel && (sg == null || ArtSlot.WHEEL !in sg.slots)) answered += ArtSlot.WHEEL
         } catch (p: JobPause) { paused = p }
         saveIds(ref, ids)
-        if (!wide) rememberSgdbAnswer(ref, sgAnswered, sgHad)
-        if (sgWrote) withContext(NonCancellable) { onAndroidArt() }
+        if (ArtSlot.WHEEL in had) answered += ArtSlot.WHEEL
+        if (!wide) rememberSgdbAnswer(ref, answered, had)
+        // Its mix from what it has now: built again when this run wrote one of its inputs, else only when none is stored.
+        val inputs = shotWrote || wrote.any { it in MIX_INPUTS }
+        val mixed = pickWrites.withLock {
+            androidHave(ref)?.let { it.needMix && it.mixInput && (inputs || !it.mix) } == true && makeAndroidMix(ref, store)
+        }
+        if (shotWrote || wrote.isNotEmpty() || mixed) withContext(NonCancellable) { onAndroidArt() }
         val lists = complete.filterValues { it.isNotEmpty() }
         if (options.isNotEmpty() || lists.isNotEmpty()) withContext(NonCancellable) { onOptions(ref.gamePath, options, lists) }
         paused?.let { throw it }
         if (storeFailed) return ItemStatus.ERROR to "Couldn't save the art"
-        val sgLabel = sg?.shortLabel
-        if (sgdbOnly) return when {
-            sgWrote -> ItemStatus.DONE to doneReason(listOfNotNull(sgLabel), standInOnly = false)
-            sgStopped -> null
-            else -> ItemStatus.NOT_FOUND to (if (sgOffered) "No artwork" else null)
-        }
         val r = result
-        if (r?.first == ItemStatus.DONE) {
-            return ItemStatus.DONE to listOfNotNull(r.second, sgLabel?.takeIf { sgWrote }).joinToString(", ").ifEmpty { null }
-        }
         if (r?.first == ItemStatus.ERROR) return r
+        val reason = writers.joinToString(", ").ifEmpty { null }
+        if (r?.first == ItemStatus.DONE) return ItemStatus.DONE to reason
+        // Its screenshot had: Done when a source wrote a kind it lacked.
+        if (!needShot) return when {
+            writers.isNotEmpty() -> ItemStatus.DONE to reason
+            r != null -> r
+            ssStopped || sgStopped -> null
+            else -> ItemStatus.NOT_FOUND to (if (offered) "No artwork" else null)
+        }
         // No real screenshot came: landscape art stands in for it, as for a ROM game.
-        val landscape = guard { store.art(ref.fileName, ArtSlot.LANDSCAPE) } != null
-        val shot = guard { store.art(ref.fileName, ArtSlot.SCREENSHOT) } != null
+        val landscape = stored(ArtSlot.LANDSCAPE)
+        val shot = stored(ArtSlot.SCREENSHOT)
         return when {
-            landscape && !shot -> ItemStatus.DONE to doneReason(listOfNotNull(sgLabel?.takeIf { sgWrote }), standInOnly = true)
-            sgWrote -> ItemStatus.PARTIAL to NO_SCREENSHOT
+            landscape && !shot -> ItemStatus.DONE to doneReason(writers, standInOnly = true)
+            writers.isNotEmpty() -> ItemStatus.PARTIAL to NO_SCREENSHOT
             r != null -> r
             sgStopped -> null
-            else -> ItemStatus.NOT_FOUND to (if (sgOffered) "No artwork" else null)
+            else -> ItemStatus.NOT_FOUND to (if (offered) "No artwork" else null)
         }
     }
 
+    /** [androidWants] for [ref] with the pictures [stored] says its art store has. */
+    private fun androidLacksFrom(ref: LibraryGameRef, none: Set<ArtSlot>, picks: Set<ArtSlot>, stored: (ArtSlot) -> Boolean): Set<ArtSlot> {
+        fun ref(k: ArtSlot) = if (stored(k)) "" else null
+        return androidWants(ref, ArtRefs(boxart = ref(ArtSlot.BOX_3D), box2d = ref(ArtSlot.BOX_2D), wheel = ref(ArtSlot.WHEEL)), none, picks)
+    }
+
     /**
-     * Writes [ref]'s (an Android game's) SteamGridDB [kind] from the first of [hits] that downloads and fits, unless the
-     * user picked or deleted the kind meanwhile (read under the lock a pick's write takes). True when one was written,
-     * false when none could be had, null when the store could not write it.
+     * Writes [ref]'s (an Android game's) [kind] from the first of [hits] that downloads and fits, unless the user picked
+     * or deleted the kind meanwhile (read under the lock a pick's write takes). True when one was written, false when
+     * none could be had, null when the store could not write it.
      */
     private suspend fun writeAndroidKind(store: AndroidArtStore, ref: LibraryGameRef, kind: ArtSlot, hits: List<ArtHit>): Boolean? {
         for (hit in hits) {
@@ -1530,8 +1627,9 @@ class ScrapeEngine(
     }
 
     /**
-     * Downloads [url], fits it to the screenshot cap and stores it as [ref]'s screenshot (not a hero), builds its mix
-     * again while Mix is on ([makeAndroidMix], under the same lock), then [onAndroidArt].
+     * Downloads [url], fits it to the screenshot cap and stores it as [ref]'s screenshot (not a hero); the caller builds
+     * its mix and refreshes the console. Done with [ss]'s label when written, Done with none when the user picked a
+     * screenshot meanwhile.
      */
     private suspend fun writeAndroidShot(
         store: AndroidArtStore, ref: LibraryGameRef, url: String, downloading: suspend () -> Unit, ss: ScreenScraperSource,
@@ -1539,17 +1637,13 @@ class ScrapeEngine(
         downloading()
         val image = download(url) ?: return ItemStatus.ERROR to "Couldn't download the art"
         val fitted = guard { fitter.fit(image, ArtCaps.of(ArtSlot.SCREENSHOT)) } ?: return ItemStatus.ERROR to "Couldn't make the art"
-        // A pick made while this game was fetched wins its slot (read under the lock its write takes); the game still
-        // gets its mix when it has none.
+        // A pick made while this game was fetched wins its slot (read under the lock its write takes).
         val wrote = pickWrites.withLock {
             if (ArtSlot.SCREENSHOT in picked(ref.gamePath)) return@withLock false
             guard { store.write(ref.fileName, ArtSlot.SCREENSHOT, fitted.bytes) } ?: return ItemStatus.ERROR to "Couldn't save the art"
-            if (androidHave(ref)?.let { it.needMix && it.mixInput } == true) makeAndroidMix(ref, store)
             true
         }
-        if (!wrote) { ensureAndroidMix(ref); return ItemStatus.DONE to null }
-        withContext(NonCancellable) { onAndroidArt() }
-        return ItemStatus.DONE to doneReason(listOf(ss.shortLabel), standInOnly = false)
+        return ItemStatus.DONE to (if (wrote) doneReason(listOf(ss.shortLabel), standInOnly = false) else null)
     }
 
     /**
