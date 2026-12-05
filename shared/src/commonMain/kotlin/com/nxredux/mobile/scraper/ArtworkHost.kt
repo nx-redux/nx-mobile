@@ -85,7 +85,8 @@ data class GameChoicesResult(val choices: List<GameChoice>, val current: String?
 /** What the art panel asks of the artwork controller ([ArtworkController] implements it; the defaults are its own). */
 interface ArtOptionsPort {
     /**
-     * One game's fetch; [wide]: also every source's screenshot, grid and hero candidates. [found]: the options so far,
+     * One game's fetch; [wide]: also every source's candidates of every option kind, but the lists the game already has
+     * whole. [found]: the options so far,
      * each time a source's answer adds some while this call's own run goes on (shown only, not the saved list).
      */
     suspend fun fetchGame(
@@ -131,8 +132,8 @@ interface ArtOptionsPort {
     suspend fun deleteArt(gamePath: String, slot: ArtSlot): Boolean
     /**
      * The art kinds Change art shows for the game, in tab order: screenshot, 3D box, then the 2D box, wheel and mix as
-     * Artwork settings have them on, then square, landscape, portrait and hero while SteamGridDB is on. An Android app: no 3D
-     * box, as its art store holds none, and its 2D box always (its only box).
+     * Artwork settings have them on, then square, landscape, portrait and hero while SteamGridDB is on. An Android app: its
+     * 2D box always, as an app's box is most often a 2D one.
      */
     suspend fun kindsOn(gamePath: String): List<ArtSlot>
 }

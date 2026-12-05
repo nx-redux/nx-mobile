@@ -26,10 +26,6 @@ class MovedHeroes(private val host: ArtworkHost) {
 
     suspend fun contains(path: String): Boolean = mutex.withLock { path in load() }
 
-    suspend fun add(path: String) = mutex.withLock { val set = load(); if (set.add(path)) save(set) }
-
-    suspend fun remove(path: String) = mutex.withLock { val set = load(); if (set.remove(path)) save(set) }
-
     /** [written] files (home-relative) were written: the listed files of their base names are no longer heroes. */
     suspend fun overwritten(written: List<String>) = mutex.withLock {
         val set = load()

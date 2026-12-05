@@ -80,8 +80,7 @@ internal fun listHomePictures(row: MainRow, portrait: Boolean): HomePictures {
         else -> return HomePictures(emptyList(), null)
     }
     val hero = e.game.heroRef?.value
-    val shot = listShotBackground(Listed(e.system, e.game.copy(heroRef = null), e.label))
-    val urls = listOfNotNull(frame, hero, shot, abstractArtFor(e)).distinct()
+    val urls = listOfNotNull(frame, hero, e.game.screenshotRef?.value, abstractArtFor(e)).distinct()
     val wide = if (portrait) urls.filterTo(HashSet()) { it != frame && isWideArt(e, it) } else emptySet()
     return HomePictures(urls, frame, wide)
 }
