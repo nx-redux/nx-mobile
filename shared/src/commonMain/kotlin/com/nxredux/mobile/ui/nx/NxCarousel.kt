@@ -364,12 +364,22 @@ private fun BoxScope.CarouselItem(
 /**
  * The Carousel caption's info rows under a [title], none without either: the achievement count with the next goal
  * on the first row, the play time on the second ([backdropCaptionRows]), an empty row left out; a game list's ([gameList])
- * one line a row, as its vertical stack's caption ([stackCaptionRows]). With Layouts → Extra info hidden the info is
+ * one line a row, as its vertical stack's caption ([stackCaptionRows]) but with the genre last. With Layouts → Extra info hidden the info is
  * empty ([com.nxredux.mobile.ui.launcherGameInfo]), so the caption is the name alone; a game list's place is its
  * screen's whatever is drawn ([gameCarouselPlace]).
  */
 internal fun carouselCaptionRows(title: String?, info: List<InfoLine>, gameList: Boolean = false): List<List<InfoLine>> =
-    if (title == null) emptyList() else if (gameList) stackCaptionRows(info) else backdropCaptionRows(info)
+    if (title == null) emptyList() else if (gameList) pyramidRows(stackCaptionRows(info)) else backdropCaptionRows(info)
+
+/**
+ * A centred caption's [rows] widest first: the stats and the play time, then the release, the genre's pill last, so
+ * the name and the lines under it narrow down like an upside-down pyramid.
+ */
+private fun pyramidRows(rows: List<List<InfoLine>>): List<List<InfoLine>> {
+    fun only(row: List<InfoLine>, kind: InfoKind) = row.size == 1 && row[0].kind == kind
+    val rank = { row: List<InfoLine> -> when { only(row, InfoKind.GENRE) -> 2; only(row, InfoKind.RELEASE) -> 1; else -> 0 } }
+    return rows.sortedBy(rank)
+}
 
 /** A game's lines by kind ([carouselGameLines]): its stats ([picture]) and its details ([underTitle]). */
 internal data class CarouselGameLines(val picture: List<InfoLine>, val underTitle: List<InfoLine>)

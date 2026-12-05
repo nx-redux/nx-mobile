@@ -251,11 +251,14 @@ class RowLayoutTest {
     }
 
     // A game list's horizontal Carousel: the game's details under the name (its stats are in the picture), one line a
-    // row as the vertical stack's caption.
+    // row as the vertical stack's caption, the genre's pill last so the centred lines narrow down.
     @Test fun aGameListCarouselsCaptionHasTheStacksRows() {
-        val details = listOf(InfoLine(InfoKind.GENRE, "Platform"), InfoLine(InfoKind.RELEASE, "1991 · Sega"))
-        assertEquals(stackCaptionRows(details), carouselCaptionRows("Name", details, gameList = true))
-        assertEquals(emptyList(), carouselCaptionRows(null, details, gameList = true))
+        val genre = InfoLine(InfoKind.GENRE, "Platform")
+        val release = InfoLine(InfoKind.RELEASE, "1991 · Sega")
+        val time = InfoLine(InfoKind.TIME, "4m 6s · Today")
+        assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Name", listOf(genre, release), gameList = true))
+        assertEquals(listOf(listOf(time), listOf(release), listOf(genre)), carouselCaptionRows("Name", listOf(genre, release, time), gameList = true))
+        assertEquals(emptyList(), carouselCaptionRows(null, listOf(genre, release), gameList = true))
         assertEquals(emptyList(), carouselCaptionRows("Name", emptyList(), gameList = true))
     }
 
