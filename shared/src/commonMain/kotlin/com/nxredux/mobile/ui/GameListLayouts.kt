@@ -37,9 +37,9 @@ enum class LayoutSection(val label: String) { LAYOUT("Layout"), ORIENTATION("Ori
 
 /**
  * Where the pad is in the game list's Layout panel: the [index]th style cell of [LayoutSection.LAYOUT], or a value row
- * (its [index] unused), [editing] while LEFT and RIGHT step that row's value.
+ * (its [index] unused).
  */
-data class LayoutPanelItem(val section: LayoutSection, val index: Int = 0, val editing: Boolean = false)
+data class LayoutPanelItem(val section: LayoutSection, val index: Int = 0)
 
 /** What the game lists use, as Layouts stores it: the panel's highlights and values read it. */
 data class GameListLook(
@@ -145,8 +145,8 @@ object GameListLayouts {
 }
 
 /**
- * Where the pad goes in the game list's Layout panel of [sections] from [at] (not editing): LEFT and RIGHT along the
- * style cells, stopping at the ends (a value row waits for A); UP and DOWN between the cells' row and the value rows,
+ * Where the pad goes in the game list's Layout panel of [sections] from [at]: LEFT and RIGHT along the
+ * style cells, stopping at the ends (a value row's LEFT and RIGHT step its value instead); UP and DOWN between the cells' row and the value rows,
  * staying put at the top and bottom, back up onto the style in use ([styleCell]). An item no longer shown goes to it.
  */
 internal fun layoutPanelMove(sections: List<LayoutSection>, at: LayoutPanelItem, button: NxButton, styleCell: Int): LayoutPanelItem {

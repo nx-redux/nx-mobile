@@ -3025,26 +3025,21 @@ class AppState(
     private fun layoutPanelOpening(): LayoutPanelItem = LayoutPanelItem(LayoutSection.LAYOUT, GameListLayouts.styleIndex(deps.settings.gameListStyle))
 
     /**
-     * The game list's Layout panel has the buttons: the d-pad moves through it ([layoutPanelMove]); A applies a style cell,
-     * or starts editing a value row, whose LEFT and RIGHT then step its value at once ([stepLayoutRow]) until A or B ends
-     * the edit; B otherwise closes the panel.
+     * The game list's Layout panel has the buttons: the d-pad moves through it ([layoutPanelMove]); A applies a style cell
+     * or steps a value row forward; LEFT and RIGHT on a value row step it at once; B closes the panel.
      */
     private fun onLayoutMenuButton(s: Screen.Games, at: LayoutPanelItem, button: NxButton) {
-        if (at.editing) {
-            when (button) {
-                NxButton.LEFT -> stepLayoutRow(at.section, -1)
-                NxButton.RIGHT -> stepLayoutRow(at.section, 1)
-                NxButton.A, NxButton.B -> _screen.value = s.copy(layoutMenu = at.copy(editing = false))
-                else -> Unit
-            }
-            return
-        }
+        // An exception to A before LEFT / RIGHT (as the in-game menu's root rows): this quick panel shows each change
+        // at once and a step back undoes it, so an edit mode would only add a press.
+        val onValueRow = at.section != LayoutSection.LAYOUT
         when (button) {
-            NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT -> {
+            NxButton.LEFT, NxButton.RIGHT -> if (onValueRow) stepLayoutRow(at.section, if (button == NxButton.LEFT) -1 else 1)
+                else _screen.value = s.copy(layoutMenu = layoutPanelMove(GameListLayouts.sections(deps.settings.gameListStyle, _dualMenu.value), at, button, GameListLayouts.styleIndex(deps.settings.gameListStyle)))
+            NxButton.UP, NxButton.DOWN -> {
                 val style = deps.settings.gameListStyle
                 _screen.value = s.copy(layoutMenu = layoutPanelMove(GameListLayouts.sections(style, _dualMenu.value), at, button, GameListLayouts.styleIndex(style)))
             }
-            NxButton.A -> if (at.section == LayoutSection.LAYOUT) pickLayoutItem(at) else _screen.value = s.copy(layoutMenu = at.copy(editing = true))
+            NxButton.A -> if (onValueRow) stepLayoutRow(at.section, 1) else pickLayoutItem(at)
             NxButton.B -> _screen.value = s.copy(layoutMenu = null)
             else -> Unit
         }
@@ -3070,18 +3065,18 @@ class AppState(
     fun pickLayoutItem(item: LayoutPanelItem) {
         val s = _screen.value as? Screen.Games ?: return
         if (s.layoutMenu == null || item.section != LayoutSection.LAYOUT || !GameListLayouts.shows(item, deps.settings.gameListStyle, _dualMenu.value)) return
-        applyGameListLayout(item.copy(editing = false), style = GameListLayouts.all[item.index].style)
+        applyGameListLayout(item, style = GameListLayouts.all[item.index].style)
     }
 
     /**
-     * A value row of the game list's Layout panel stepped [delta] values (LEFT or RIGHT while editing, or a tap on its
-     * arrows), wrapping: the value applies at once and the highlight is on the row, editing. Nothing for a row the panel
+     * A value row of the game list's Layout panel stepped [delta] values (LEFT, RIGHT or A on it, or a tap on its
+     * arrows), wrapping: the value applies at once and the highlight is on the row. Nothing for a row the panel
      * does not show.
      */
     fun stepLayoutRow(section: LayoutSection, delta: Int) {
         val s = _screen.value as? Screen.Games ?: return
         val look = GameListLook.of(deps.settings)
-        val row = LayoutPanelItem(section, editing = true)
+        val row = LayoutPanelItem(section)
         if (s.layoutMenu == null || section == LayoutSection.LAYOUT || !GameListLayouts.shows(row, look.style, _dualMenu.value)) return
         val next = GameListLayouts.stepped(section, look, delta)
         when (section) {
@@ -4565,8 +4560,7 @@ class AppState(
                 if (s.menu?.busy == true) return true   // a choice is being applied: keep the menu until the new list opens
                 if (s.menu != null) { closeContextMenu(); return true }
                 if (s.search != null) { _screen.value = s.copy(search = null); return true }
-                // The Layout panel: an edit ends first, as B does there.
-                if (s.layoutMenu != null) { _screen.value = s.copy(layoutMenu = s.layoutMenu.takeIf { it.editing }?.copy(editing = false)); return true }
+                if (s.layoutMenu != null) { _screen.value = s.copy(layoutMenu = null); return true }
                 if (_artNameDraft.value != null) { _artNameDraft.value = null; return true }
                 if (artPanel.value != null) { artPanels?.onButton(NxButton.B); return true }   // closes its sheet, else it
                 if (ra.backRaPanel()) return true

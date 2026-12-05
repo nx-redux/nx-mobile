@@ -5033,10 +5033,10 @@ class AppStateTest {
         state.stepLayoutRow(LayoutSection.ART, CarouselArt.SQUARE.ordinal)
         assertEquals(CarouselArt.SQUARE, settings.carouselArt)
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)    // the stored one is kept for one screen
-        assertEquals(LayoutPanelItem(LayoutSection.ART, editing = true), panel())   // still open, on the row
+        assertEquals(LayoutPanelItem(LayoutSection.ART), panel())   // still open, on the row
         state.stepLayoutRow(LayoutSection.ORIENTATION, 1)                    // not shown on two screens: nothing
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
-        state.onButton(NxButton.B); state.onButton(NxButton.B)
+        state.onButton(NxButton.B)
         assertNull(panel())
     }
 
@@ -5050,12 +5050,11 @@ class AppStateTest {
         state.toggleLayoutMenu()
         repeat(3) { state.onButton(NxButton.DOWN) }   // Orientation, Art type, Backdrop
         assertEquals(backdrop, panel())
-        state.onButton(NxButton.A); state.onButton(NxButton.RIGHT)
+        state.onButton(NxButton.RIGHT)
         assertFalse(settings.gameListBackdrop); assertFalse(state.artLayout.value.picture)
-        assertEquals(backdrop.copy(editing = true), panel())   // still open, editing
+        assertEquals(backdrop, panel())   // still open
         state.onButton(NxButton.RIGHT)   // wraps to On
         assertTrue(settings.gameListBackdrop); assertTrue(state.artLayout.value.picture)
-        state.onButton(NxButton.A)
         state.pickLayoutItem(LayoutPanelItem(LayoutSection.LAYOUT, 1))   // Grid: no Backdrop row
         state.stepLayoutRow(LayoutSection.BACKDROP, 1)
         assertTrue(settings.gameListBackdrop)
@@ -5066,7 +5065,7 @@ class AppStateTest {
         state.toggleLayoutMenu()
         state.stepLayoutRow(LayoutSection.BACKDROP, 1)
         assertFalse(settings.gameListBackdrop)
-        assertEquals(backdrop.copy(editing = true), panel())
+        assertEquals(backdrop, panel())
     }
 
     // SELECT + Left / Right: the page's previous or next layout as its Layout dropdown lists them, wrapping, the new one
@@ -10232,9 +10231,8 @@ class AppStateTest {
         assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 2), state.gamesTab().layoutMenu)
         state.onButton(NxButton.DOWN)                                        // onto the Orientation row it shows now
         assertEquals(LayoutPanelItem(LayoutSection.ORIENTATION), state.gamesTab().layoutMenu)
-        state.onButton(NxButton.A)
-        state.onButton(NxButton.LEFT)                                        // wraps back: vertical right
-        assertEquals(LayoutPanelItem(LayoutSection.ORIENTATION, editing = true), state.gamesTab().layoutMenu)
+        state.onButton(NxButton.LEFT)                                        // wraps back: vertical right, at once
+        assertEquals(LayoutPanelItem(LayoutSection.ORIENTATION), state.gamesTab().layoutMenu)
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
         assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
         assertEquals(MenuOrientation.VERTICAL, state.currentOrientation())  // the tab redraws in it
@@ -15382,7 +15380,7 @@ class AppStateTest {
     }
 
     // The Layout panel sets the game list style for every game list at once; a Carousel's Orientation, Art type and
-    // Backdrop rows and the Grid's Art type row are edited as Settings' are: A, then LEFT and RIGHT, then A or B.
+    // Value rows step with LEFT and RIGHT at once (an exception to Settings' A first), A steps forward, UP and DOWN move freely.
     @Test fun the_layout_panel_applies_each_pick_and_stays_open() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.LIST; gameListOrientation = MenuOrientation.HORIZONTAL }
         val state = searchState(settings)
@@ -15406,30 +15404,24 @@ class AppStateTest {
         assertEquals(cell(2), panel())
         state.onButton(NxButton.DOWN)
         assertEquals(orientation, panel())
-        state.onButton(NxButton.RIGHT)   // A first: LEFT and RIGHT wait for it
-        assertEquals(MenuOrientation.HORIZONTAL, settings.gameListOrientation)
+        state.onButton(NxButton.RIGHT)   // Vertical left, at once, no A first
         assertEquals(orientation, panel())
-        state.onButton(NxButton.A)
-        assertEquals(orientation.copy(editing = true), panel())
-        state.onButton(NxButton.RIGHT)   // Vertical left, at once
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
         assertEquals(VerticalListAlignment.LEFT, settings.gameListVerticalAlignment)
         assertEquals(MenuOrientation.VERTICAL, state.currentOrientation())
-        state.onButton(NxButton.DOWN)   // editing: UP and DOWN stay
-        assertEquals(orientation.copy(editing = true), panel())
-        state.onButton(NxButton.A)   // done
+        state.onButton(NxButton.A)   // A steps the value forward
+        assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
+        assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
         assertEquals(orientation, panel())
-        state.onButton(NxButton.DOWN)
+        state.onButton(NxButton.DOWN)   // UP and DOWN are never blocked
         assertEquals(art, panel())
-        state.onButton(NxButton.A); state.onButton(NxButton.RIGHT); state.onButton(NxButton.RIGHT)   // 2D box, Wheel
+        state.onButton(NxButton.RIGHT); state.onButton(NxButton.RIGHT)   // 2D box, Wheel
         assertEquals(CarouselArt.WHEEL, settings.carouselArt)
-        state.onButton(NxButton.B)   // B ends the edit, the panel stays
         assertEquals(art, panel())
         assertEquals(row, state.selection.value.index)   // the same game stays selected
-        state.stepLayoutRow(LayoutSection.ART, -1)   // a tap on ◀: steps at once, the row editing
+        state.stepLayoutRow(LayoutSection.ART, -1)   // a tap on ◀
         assertEquals(CarouselArt.BOX2D, settings.carouselArt)
-        assertEquals(art.copy(editing = true), panel())
-        state.onButton(NxButton.A)
+        assertEquals(art, panel())
         state.onButton(NxButton.DOWN)
         assertEquals(backdrop, panel())
         state.onButton(NxButton.DOWN)   // the last row: stays
@@ -15447,16 +15439,17 @@ class AppStateTest {
         assertEquals(cell(1), panel())
         state.onButton(NxButton.DOWN)   // the Grid's own Art type row
         assertEquals(art, panel())
-        state.onButton(NxButton.A); state.onButton(NxButton.RIGHT)   // the Grid's Landscape art, not the Carousel's
+        state.onButton(NxButton.RIGHT)   // the Grid's Landscape art, not the Carousel's
         assertEquals(GridArt.LANDSCAPE, settings.gameListGridArt)
         assertEquals(CarouselArt.BOX2D, settings.carouselArt)
-        assertTrue(state.back())   // back ends the edit first
         assertEquals(art, panel())
-        state.onButton(NxButton.B)   // then B closes the panel, not the list
+        assertTrue(state.back())   // back closes the panel, not the list
         assertNull(panel())
         state.toggleLayoutMenu()
-        state.onButton(NxButton.DOWN); state.onButton(NxButton.A)
-        state.closeLayoutMenu()   // a tap outside closes it, editing or not
+        state.onButton(NxButton.DOWN); state.onButton(NxButton.B)
+        assertNull(panel())
+        state.toggleLayoutMenu()
+        state.closeLayoutMenu()   // a tap outside closes it
         assertNull(panel())
         // On one screen as well.
         state.onDualMenu(false)

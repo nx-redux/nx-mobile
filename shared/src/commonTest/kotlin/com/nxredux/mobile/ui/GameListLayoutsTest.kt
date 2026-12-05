@@ -86,7 +86,7 @@ class GameListLayoutsTest {
         assertEquals(2, GameListLayouts.stepped(LayoutSection.ORIENTATION, c, -1))
     }
 
-    // The pad: LEFT and RIGHT along the style cells (a value row waits for A), UP and DOWN between the cells and the rows,
+    // The pad: LEFT and RIGHT along the style cells, UP and DOWN between the cells and the rows,
     // back up onto the style in use.
     @Test fun thePadMovesBetweenTheCellsAndTheRows() {
         val sections = GameListLayouts.sections(MenuStyle.CAROUSEL, dual = false)
@@ -101,7 +101,7 @@ class GameListLayoutsTest {
         assertEquals(orientation, move(cells(1), NxButton.DOWN))
         assertEquals(cells(2), move(orientation, NxButton.UP))   // onto the style in use
         assertEquals(LayoutPanelItem(LayoutSection.ART), move(orientation, NxButton.DOWN))
-        assertEquals(orientation, move(orientation, NxButton.LEFT))   // A first
+        assertEquals(orientation, move(orientation, NxButton.LEFT))   // a value row's LEFT and RIGHT step its value, not the pad
         assertEquals(orientation, move(orientation, NxButton.RIGHT))
         assertEquals(backdrop, move(backdrop, NxButton.DOWN))   // the bottom: stays
         assertEquals(cells(1), layoutPanelMove(GameListLayouts.sections(MenuStyle.LIST, false), cells(1), NxButton.DOWN, 0))   // no rows: stays
@@ -119,12 +119,12 @@ class GameListLayoutsTest {
         for (i in listOf(0, 1, 3)) assertEquals(GameListLayouts.all[i], GameListLayouts.cell(i, look(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, L), dual = false))
     }
 
-    @Test fun aValueRowIsBrightOnlyWhileEdited() {
+    @Test fun aValueRowIsBrightOnlyWhileFocused() {
         val c = NxColors()
-        assertEquals(c.main, layoutValueInk(c, editing = true))
-        assertEquals(c.hint, layoutValueInk(c, editing = false))
-        assertEquals(c.main, layoutArrowInk(c, editing = true))
-        assertEquals(c.inkIdle, layoutArrowInk(c, editing = false))
+        assertEquals(c.main, layoutValueInk(c, focused = true))
+        assertEquals(c.hint, layoutValueInk(c, focused = false))
+        assertEquals(c.main, layoutArrowInk(c, focused = true))
+        assertEquals(c.inkIdle, layoutArrowInk(c, focused = false))
         assertEquals(c.accent.copy(alpha = 0.14f), layoutRowPlate(c, focused = true))
         assertEquals(androidx.compose.ui.graphics.Color.Transparent, layoutRowPlate(c, focused = false))
     }

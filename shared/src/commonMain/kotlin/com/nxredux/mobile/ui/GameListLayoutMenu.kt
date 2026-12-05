@@ -169,7 +169,7 @@ private fun LayoutGlyphCell(choice: GameListLayout, lit: Boolean, inUse: Boolean
             .pointerInput(choice) { detectTapGestures { onTap() } }
             .padding(2.dp)
             .background(if (lit) colors.accent else Color.Transparent, CELL_SHAPE)
-            .padding(horizontal = 6.dp, vertical = 7.dp),
+            .padding(horizontal = 5.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         LayoutGlyph(choice.glyph, layoutGlyphInk(colors, lit, inUse), Modifier.size(LAYOUT_GLYPH_WIDTH, LAYOUT_GLYPH_HEIGHT))
@@ -185,14 +185,14 @@ private fun LayoutPanelCell(choice: GameListLayout, lit: Boolean, inUse: Boolean
         modifier.semantics(mergeDescendants = true) { role = Role.Button; selected = inUse }
             .pointerInput(choice) { detectTapGestures { onTap() } }
             .background(if (lit) colors.accent else Color.Transparent, CELL_SHAPE)
-            .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
+            .padding(start = 3.dp, end = 3.dp, top = 6.dp, bottom = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         LayoutGlyph(choice.glyph, layoutGlyphInk(colors, lit, inUse), Modifier.size(LAYOUT_GLYPH_WIDTH, LAYOUT_GLYPH_HEIGHT))
         Text(
             choice.label, color = layoutWordInk(colors, lit, inUse), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-            fontSize = 12.sp * scale, lineHeight = 16.sp * scale, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            fontSize = 11.sp * scale, lineHeight = 14.sp * scale, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
     }
 }
@@ -214,18 +214,18 @@ private val ARROW_SIZE = 14.dp
 internal fun layoutRowPlate(colors: NxColors, focused: Boolean): Color =
     if (focused) colors.accent.copy(alpha = 0.14f) else Color.Transparent   // role: the focused value row's plate, the accent faint on the panel's grey
 
-/** A value row's value: the ink while it is being edited, else the hint grey. */
-internal fun layoutValueInk(colors: NxColors, editing: Boolean): Color = if (editing) colors.main else colors.hint
+/** A value row's value: the ink while the pad is on the row, else the hint grey. */
+internal fun layoutValueInk(colors: NxColors, focused: Boolean): Color = if (focused) colors.main else colors.hint
 
-/** A value row's arrows: the ink while it is being edited, else the faint ink. */
-internal fun layoutArrowInk(colors: NxColors, editing: Boolean): Color = if (editing) colors.main else colors.inkIdle
+/** A value row's arrows: the ink while the pad is on the row, else the faint ink. */
+internal fun layoutArrowInk(colors: NxColors, focused: Boolean): Color = if (focused) colors.main else colors.inkIdle
 
 /**
  * The game list's Layout panel, under the page's icons at its top right ([top]), on the modal panels' grey: "Layout" over
  * the four style cells (a glyph over its name; the Carousel's glyph in the stored orientation, [GameListLayouts.cell]),
  * then a value row per option of the stored style ([GameListLayouts.sections]), its name left and its value between ◀ and
  * ▶ right. The style in use is bright, the pad's [highlighted] cell on the accent or row on a faint plate, its value and
- * arrows bright while editing. Under them the A and B hints at the right, while Layouts → Button hints shows hints. A tap
+ * arrows bright while it is the pad's. Under them the A and B hints at the right, while Layouts → Button hints shows hints. A tap
  * on a cell applies it ([onPick]), on an arrow steps its row ([onStep]); the panel stays. A tap anywhere else closes it
  * ([onDismiss]). It scrolls when taller than the screen, keeping the highlighted item in view.
  */
@@ -243,7 +243,7 @@ fun GameListLayoutPanel(
     val placed = remember { mutableMapOf<LayoutPanelItem, LayoutCoordinates>() }
     val viewport = remember { intArrayOf(0) }
     var measured by remember { mutableIntStateOf(0) }   // bumps when the window lays out differently
-    val lit = highlighted.copy(editing = false)
+    val lit = highlighted
     LaunchedEffect(lit, measured, sections) {
         val coords = placed[lit]?.takeIf { it.isAttached } ?: return@LaunchedEffect
         val bounds = content[0]?.takeIf { it.isAttached }?.localBoundingBoxOf(coords) ?: return@LaunchedEffect
@@ -289,7 +289,7 @@ fun GameListLayoutPanel(
                             val item = LayoutPanelItem(section)
                             LayoutValueRow(
                                 section.label, GameListLayouts.values(section, look.style)[GameListLayouts.inUse(section, look)],
-                                focused = item == lit, editing = item == lit && highlighted.editing, Modifier.placed(item),
+                                focused = item == lit, Modifier.placed(item),
                             ) { onStep(section, it) }
                         }
                     }
@@ -301,7 +301,7 @@ fun GameListLayoutPanel(
                     Modifier.fillMaxWidth().padding(top = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    listOf(Hint(NxButton.A, if (highlighted.editing) "Done" else "Edit") to onA, Hint(NxButton.B, "Close") to onDismiss).forEach { (hint, tap) ->
+                    listOf(Hint(NxButton.A, if (highlighted.section == LayoutSection.LAYOUT) "Pick" else "Change") to onA, Hint(NxButton.B, "Close") to onDismiss).forEach { (hint, tap) ->
                         NxHintItem(
                             hint, glyphs.glyphFor(hint.button), HINT_GLYPH_SIZE * scale, 12.sp * scale,
                             Modifier.pointerInput(hint) { detectTapGestures { tap() } },
@@ -316,10 +316,10 @@ fun GameListLayoutPanel(
 
 /**
  * A value row of the Layout panel, as a Settings row: [label] left, [value] right between ◀ and ▶ (a tap on one steps the
- * value, [onStep] −1 or 1), on a faint plate when [focused], the value and arrows bright while [editing].
+ * value, [onStep] −1 or 1), on a faint plate when [focused], the value and arrows bright while [focused].
  */
 @Composable
-private fun LayoutValueRow(label: String, value: String, focused: Boolean, editing: Boolean, modifier: Modifier, onStep: (Int) -> Unit) {
+private fun LayoutValueRow(label: String, value: String, focused: Boolean, modifier: Modifier, onStep: (Int) -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val scale = nxTextScale()
@@ -334,13 +334,13 @@ private fun LayoutValueRow(label: String, value: String, focused: Boolean, editi
             lineHeight = 20.sp * scale, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            LayoutArrow(left = true, layoutArrowInk(colors, editing), "Previous value") { onStep(-1) }
+            LayoutArrow(left = true, layoutArrowInk(colors, focused), "Previous value") { onStep(-1) }
             Text(
-                value, color = layoutValueInk(colors, editing), fontFamily = font, fontWeight = FontWeight.SemiBold,
+                value, color = layoutValueInk(colors, focused), fontFamily = font, fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp * scale, lineHeight = 20.sp * scale, maxLines = 1, textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(min = VALUE_MIN_WIDTH),
             )
-            LayoutArrow(left = false, layoutArrowInk(colors, editing), "Next value") { onStep(1) }
+            LayoutArrow(left = false, layoutArrowInk(colors, focused), "Next value") { onStep(1) }
         }
     }
 }

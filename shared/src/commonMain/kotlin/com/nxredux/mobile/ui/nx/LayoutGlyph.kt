@@ -21,9 +21,9 @@ data class LayoutGlyphSpec(val style: MenuStyle, val vertical: Boolean, val side
 private const val VIEW_W = 46f
 private const val VIEW_H = 30f
 
-/** A layout glyph's natural size: one dp per unit of its drawing box. */
-val LAYOUT_GLYPH_WIDTH = 46.dp
-val LAYOUT_GLYPH_HEIGHT = 30.dp
+/** A layout glyph's natural size: the drawing box at 80%. */
+val LAYOUT_GLYPH_WIDTH = 37.dp
+val LAYOUT_GLYPH_HEIGHT = 24.dp
 
 /** One rounded bar of a glyph, in drawing-box units, at [alpha] of the ink. */
 private data class GlyphBar(val x: Float, val y: Float, val w: Float, val h: Float, val r: Float, val alpha: Float = 1f)
