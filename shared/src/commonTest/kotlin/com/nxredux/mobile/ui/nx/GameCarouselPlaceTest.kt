@@ -115,6 +115,32 @@ class GameCarouselPlaceTest {
         }
     }
 
+    // A screen keeping more than one row centres the block on the caption the selected game draws: fewer rows drawn
+    // leave as much room over the card as under them, the card's size (the reserve's) unchanged; a one-row screen keeps
+    // its place whatever is drawn.
+    @Test fun the_block_centres_on_the_caption_drawn() {
+        for (s in screens) for (art in arts) {
+            val n = rows(s, art)
+            val p = place(s, art)
+            val label = "${s.name} $art"
+            assertEquals(n > 1, p.perGame, label)
+            assertEquals(0f, p.shift(0f), label)   // nothing measured yet: the reserve's place
+            assertEquals(0f, p.shift(gameCaptionH(nameH, rowH, n)), 1e-4f, label)
+            for (drawn in 0..n) {
+                val h = gameCaptionH(nameH, rowH, drawn)
+                val top = p.selTop + p.shift(h)
+                val over = top - CAROUSEL_BLOCK_DROP
+                val under = s.box - (top + p.g.itemH + CAPTION_GAP + h) + CAROUSEL_BLOCK_DROP
+                if (n > 1) assertEquals(over, under, 1e-3f, "$label drawing $drawn")
+                else assertEquals(0f, p.shift(h), "$label drawing $drawn")
+                assertTrue(under >= CAROUSEL_BLOCK_MARGIN - 1e-3f, "$label drawing $drawn: under $under")
+            }
+        }
+        // The Nova's unplayed game (two rows of three) sits half a row lower than a played one.
+        val p = place(nova, CarouselArt.PORTRAIT)
+        assertEquals((STACK_CAPTION_GAP.value + rowH) / 2, p.shift(gameCaptionH(nameH, rowH, 2)), 1e-3f)
+    }
+
     private val time = InfoLine(InfoKind.TIME, "4m 0s · 2 days ago")
     private val ach = InfoLine(InfoKind.ACHIEVEMENTS, "3 of 20")
     private val next = InfoLine(InfoKind.NEXT, "Next: Boss")

@@ -35,9 +35,19 @@ internal fun gameCaptionH(nameH: Float, rowH: Float, rows: Int): Float = nameH +
 
 /**
  * A game list Carousel's row in its box: the geometry [g], the selected card's [selTop] and the caption's top
- * [captionTop], dp from the box's top.
+ * [captionTop], dp from the box's top, for a caption as tall as its reserve [captionH]. [perGame]: the reserve holds
+ * more than one info row, which not every game fills, so the row moves with the caption drawn ([shift]).
  */
-internal data class GameCarouselPlace(val g: RowGeometry, val selTop: Float, val captionTop: Float) {
+internal data class GameCarouselPlace(
+    val g: RowGeometry, val selTop: Float, val captionTop: Float, val captionH: Float = 0f, val perGame: Boolean = false,
+) {
+    /**
+     * How far, dp, the whole row (cards and caption) sits under its place for a caption [drawnH] tall, so the block
+     * centres on what the selected game draws and its gaps over and under look even: half what the drawn caption falls
+     * short of the reserve. None for a one-row reserve (every game draws its one line) or before a caption is measured.
+     */
+    fun shift(drawnH: Float): Float = if (!perGame || drawnH <= 0f) 0f else (captionH - drawnH) / 2
+
     /**
      * The top of the card [d] steps (≥ 0) from the selection (its box scaled about its centre by [RowGeometry.sideScale]):
      * centred [CAROUSEL_SIDE_DROP] of the selected card's height under the selected card's centre, or higher where that
@@ -54,7 +64,8 @@ internal data class GameCarouselPlace(val g: RowGeometry, val selTop: Float, val
 /**
  * A game list Carousel in a box [areaDp] tall and [bodyW] wide, its cards [cardAspect] ([carouselCardAspect]), with a
  * caption reserve [captionH] ([gameCaptionH]) under it. The block, the selected card with the caption [CAPTION_GAP]
- * under it, is centred in the box ([GameCarouselPlace.cardTop] places the side cards). The card is the row's usual
+ * under it, is centred in the box ([GameCarouselPlace.cardTop] places the side cards; [GameCarouselPlace.shift] moves it
+ * to the caption a game draws). The card is the row's usual
  * size ([carouselRowPlace]) for a caption of [usualCaptionH] (one info row, so the size does not change with the rows)
  * unless the block would leave less than [CAROUSEL_BLOCK_MARGIN] over or under it; then the whole row (cards, gaps)
  * shrinks just enough.
@@ -66,7 +77,7 @@ internal fun gameCarouselPlace(
     val hMax = areaDp - 2 * CAROUSEL_BLOCK_MARGIN - CAPTION_GAP - captionH
     val g = if (base.itemH > hMax) base.scaledBy((hMax / base.itemH).coerceAtLeast(0f)) else base
     val selTop = (areaDp - g.itemH - CAPTION_GAP - captionH) / 2 + CAROUSEL_BLOCK_DROP
-    return GameCarouselPlace(g, selTop, selTop + g.itemH + CAPTION_GAP)
+    return GameCarouselPlace(g, selTop, selTop + g.itemH + CAPTION_GAP, captionH, captionH > usualCaptionH + 0.01f)
 }
 
 /**

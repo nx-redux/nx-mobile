@@ -64,6 +64,7 @@ internal fun NxRow(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     litSelection: (() -> Boolean)? = null,
     reach: Float = ROW_REACH,   // steps out an item is drawn ([rowItem]); a game list Carousel's reaches the screen's edges
+    bandShift: () -> Float = { 0f },   // dp the band and its items sit under [bandTop] (read in placement only)
     item: @Composable BoxScope.(i: Int, lit: Boolean, at: () -> Float, taps: ItemTaps) -> Unit,
 ) {
     FollowSelection(pos, selectedIndex, count, ROW_SLIDE_MS)
@@ -72,7 +73,7 @@ internal fun NxRow(
     val at = rememberShownPosition(pos, dragPos)
     val taps = rememberItemTaps(selectedIndex, count, onSelect, onOpen, onLongPress)
 
-    Box(Modifier.fillMaxWidth().offset(y = bandTop.dp).height(bandH.dp)
+    Box(Modifier.fillMaxWidth().offset { IntOffset(0, (bandTop + bandShift()).dp.roundToPx()) }.height(bandH.dp)
             .horizontalSwipe(
                 key = pos, value = pos, live = dragPos, perDp = -1f / rowSwipeStep(swipeG),
                 lo = 0f, hi = (count - 1).toFloat(), give = 0.5f, ms = ROW_SLIDE_MS,

@@ -147,7 +147,7 @@ fun NxCarousel(
 }
 
 /**
- * A game list's horizontal Carousel ([NxCarousel] with gameList): the selected card and its caption centred in the box,
+ * A game list's horizontal Carousel ([NxCarousel] with gameList): the selected card and the caption it draws centred in the box,
  * the neighbours centred on the box, never lower than the selection ([gameCarouselPlace]), the caption under the selection: the name on one line, then the
  * info rows the screen keeps room for ([gameCaptionRowCount], [gameCaptionRows]: [captionInfo]'s rows cut towards
  * [captionLine]), in the vertical stack's styles. The cards shrink only so the row and that caption fit the box; the
@@ -193,6 +193,7 @@ private fun GameListCarousel(
         val count = tiles.size
         val pos = rememberRowPosition(selectedIndex, count, layoutKey, tiles)
         val glide = remember(pos) { CaptionGlide() }
+        val shift = remember(place, glide) { { place.shift(glide.value()) } }
         val nbTop = place.cardTop(1f)
         val selTop = remember(place) { { place.selTop } }
         val bandTop = minOf(place.selTop, nbTop)
@@ -204,13 +205,14 @@ private fun GameListCarousel(
         val toolSize = carouselToolSize(g)
 
         Box(Modifier.fillMaxSize().rowEdgeFade()) {
-            NxRow(count, selectedIndex, pos, g, bandTop, bandH, onSelect, onOpen, onLongPress, litSelection = { true }, reach = reach) { i, isLit, at, taps ->
+            // The band, with its cards and the swipe over them, follows the caption the selection draws as it glides.
+            NxRow(count, selectedIndex, pos, g, bandTop, bandH, onSelect, onOpen, onLongPress, litSelection = { true }, reach = reach, bandShift = shift) { i, isLit, at, taps ->
                 CarouselItem(tiles[i], i, isLit, at, g, nbTop, bandTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, null, null, drained, reach, place)
             }
         }
 
         // No spare room: a row too long for the width ellipsizes rather than wrap under the reserve.
-        val captionTop = remember(place) { { place.captionTop } }
+        val captionTop = remember(place, shift) { { place.captionTop + shift() } }
         RowCaption(
             captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, 0f,
             captionTop, 0f, colors.accent,   // the selected game's name in the accent, as Home's cards
