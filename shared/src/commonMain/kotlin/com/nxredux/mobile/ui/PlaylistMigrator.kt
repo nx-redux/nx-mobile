@@ -73,12 +73,15 @@ internal class PlaylistMigrator(
 
     /**
      * The lead's art files in each of its `.media` folders (the home's; an extra's game's home console folder and its
-     * older mirror) take the playlist's base name.
+     * mirror) take the playlist's base name. A home console folder holding a home copy of the lead keeps the lead's art
+     * there: it is that copy's too.
      */
     private suspend fun moveArt(m: PlaylistMade) {
         val h = home() ?: return
         val target = ArtPaths.target(m.sourceId, m.relativeDir, m.lead, folderGame = false, homeFolder(m.tag))
-        for (t in listOfNotNull(target, ArtPaths.mirror(m.sourceId, m.relativeDir, m.lead, folderGame = false)?.takeIf { it != target })) {
+        val mirror = ArtPaths.mirror(m.sourceId, m.relativeDir, m.lead, folderGame = false)?.takeIf { it != target }
+        val shared = mirror != null && deps.source.findDir(h, target.mediaSegments.dropLast(1))?.let { deps.source.child(it, m.lead) } != null
+        for (t in listOfNotNull(target.takeIf { !shared }, mirror)) {
             deps.source.findDir(h, t.mediaSegments)?.let { moveArt(it, m) }
         }
     }
