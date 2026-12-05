@@ -92,27 +92,30 @@ internal fun gameShotBackground(e: Listed, portrait: Boolean): String? =
     e.game.shotArt.let { backgroundArt(it.url, it.hero, portrait, it.plain) }
 
 /**
- * The Backdrop layout's full-screen picture for [e]: [listShotBackground] (its hero, then its screenshot), then in
- * landscape its landscape art, last as it usually carries the game's logo; else its abstract picture
+ * The Backdrop layout's full-screen picture for [e], on any screen: [listShotBackground] (its hero, then its
+ * screenshot), then its landscape art, last as it usually carries the game's logo; else its abstract picture
  * ([abstractBackgroundFor]: an Android game's without its icon), a box-only game's too (its real box stays in the box
- * slot).
+ * slot). Wide art on a tall screen is drawn at [TALL_WIDE_ART_BIAS] ([isWideArt]).
  */
-internal fun gameBackground(e: Listed, portrait: Boolean): String? =
-    listShotBackground(e, portrait) ?: e.game.landscapeRef?.value?.takeUnless { portrait } ?: abstractBackgroundFor(e)
+internal fun gameBackground(e: Listed): String? =
+    listShotBackground(e) ?: e.game.landscapeRef?.value ?: abstractBackgroundFor(e)
 
 /**
- * A game list's own picture for [e], made to sit behind it: in landscape its hero ([GameEntry.heroRef]), then what its
- * screenshot slot holds; in [portrait] only a real screenshot, as a banner over three times as wide as tall would
- * show a sliver of its middle there (a hero on file as the screenshot too, [backgroundArt]). Never landscape art: its
- * logo would sit under the List layout's names.
+ * A game list's own picture for [e], made to sit behind it, on any screen: its hero ([GameEntry.heroRef]), then what
+ * its screenshot slot holds. Never landscape art: its logo would sit under the List layout's names.
  */
-internal fun listShotBackground(e: Listed, portrait: Boolean): String? = e.game.let { g ->
-    val shot = g.screenshotRef?.value
-    if (portrait) shot?.takeUnless { g.heroShot } else g.heroRef?.value ?: shot
-}
+internal fun listShotBackground(e: Listed): String? = e.game.let { g -> g.heroRef?.value ?: g.screenshotRef?.value }
 
 /** The List layout's full-screen picture for [e]: [listShotBackground], else its abstract picture ([abstractBackgroundFor]). */
-internal fun listBackground(e: Listed, portrait: Boolean): String? = listShotBackground(e, portrait) ?: abstractBackgroundFor(e)
+internal fun listBackground(e: Listed): String? = listShotBackground(e) ?: abstractBackgroundFor(e)
+
+/**
+ * [url] is [e]'s wide art (its hero, its landscape art, or a hero kept as its screenshot): on a background taller
+ * than wide it fills the height at [TALL_WIDE_ART_BIAS], as a sliver of its middle would show nothing of it.
+ */
+internal fun isWideArt(e: Listed, url: String?): Boolean = url != null && e.game.let { g ->
+    url == g.heroRef?.value || url == g.landscapeRef?.value || (g.heroShot && url == g.screenshotRef?.value)
+}
 
 /**
  * A game's abstract picture as a full-screen background ([gameBackground]): an Android game's without its icon

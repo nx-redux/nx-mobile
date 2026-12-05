@@ -1013,20 +1013,22 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
                 Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
                 return
             }
-            // The selected game's own picture: on a landscape screen its hero, else its screenshot, else (Backdrop
-            // only, [gameBackground]; never List, [listBackground]) its landscape art; on a portrait one its real
-            // screenshot. Backdrop: under its shade. List: shifted right of centre so the middle shows, with the
+            // The selected game's own picture: its hero, else its screenshot, else (Backdrop only, [gameBackground];
+            // never List, [listBackground]) its landscape art; on a portrait screen wide art fills the height at
+            // [TALL_WIDE_ART_BIAS] ([isWideArt]). Backdrop: under its shade. List: shifted right of centre so the middle shows, with the
             // diagonal fade. Any list (Recently Played, a collection, a console): never a folder or console background.
             // Last its generated abstract picture, as a screenshot, an Android game's too. List: Layouts → List art
             // picks that picture, a boxed one on the right, or none ([listArtShown]).
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val portrait = maxHeight > maxWidth
                 if (back == GameListBack.BACKDROP) {
-                    val url by remember(s, portrait, selection) {
-                        derivedStateOf(structuralEqualityPolicy()) { s.entries.getOrNull(selection.value.index)?.let { gameBackground(it, portrait) } }
+                    val picture by remember(s, portrait, selection) {
+                        derivedStateOf(structuralEqualityPolicy()) {
+                            s.entries.getOrNull(selection.value.index)?.let { e -> gameBackground(e).let { it to (portrait && isWideArt(e, it)) } }
+                        }
                     }
                     // In from black on opening; out to black while the page slides away (B back to the tab, the switcher).
-                    NxBackdropPicture(backdropPictureTarget(live.value, url), Modifier.fillMaxSize())
+                    NxBackdropPicture(backdropPictureTarget(live.value, picture?.first), Modifier.fillMaxSize(), tallWide = picture?.second == true)
                 } else {
                     // List: Layouts → List art ([listArtShown]).
                     val art = state.artLayout.collectAsState().value.list
@@ -1082,13 +1084,13 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
             else Box(Modifier.fillMaxSize()) {
                 NxScreenBackground(
                     url = shown.url, fallback = null, fade = true, modifier = Modifier.fillMaxSize(),
-                    decodeShare = DIMMED_ART_DECODE_SHARE,
+                    decodeShare = DIMMED_ART_DECODE_SHARE, tallWide = shown.tallWide,
                 )
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = LIST_ART_DIM)))   // role: a List's game art dim
             }
         is ListArtShown.Boxed -> {
             var failed by remember(shown.url) { mutableStateOf(false) }
-            if (failed) { ListArtBackground(ListArtShown.Full(shown.fallback), width, portrait); return }
+            if (failed) { ListArtBackground(ListArtShown.Full(shown.fallback, shown.fallbackTallWide), width, portrait); return }
             Box(Modifier.fillMaxSize().background(LocalNxColors.current.background)) {
                 InView {
                     AsyncImage(

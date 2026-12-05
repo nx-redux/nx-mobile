@@ -85,6 +85,13 @@ internal val GameEntry.shotArt: ShotArt get() {
 }
 
 /**
+ * Where wide art (a hero, landscape art) sits on a background taller than wide ([isWideArt]): its full height shown,
+ * placed at this horizontal bias (-1 its left edge, 1 its right edge with the left cropped), as a [TileFit.HERO] tile
+ * anchors it where its subject usually is. Every such background reads this one value.
+ */
+internal const val TALL_WIDE_ART_BIAS = 1f
+
+/**
  * A full-screen background: the game's screenshot only (no grid stand-in), or wide art in its place ([shotArt]). Wide
  * art ([heroShot]) is never on a [portrait] background, which then takes the real screenshot ([plain]) or the plain one.
  */

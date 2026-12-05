@@ -40,11 +40,16 @@ import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.abstractArtFor
 import com.nxredux.mobile.ui.gameShotBackground
 import com.nxredux.mobile.ui.listShotBackground
+import com.nxredux.mobile.ui.isWideArt
+import com.nxredux.mobile.ui.TALL_WIDE_ART_BIAS
 import com.nxredux.mobile.ui.continueFrame
 import com.nxredux.mobile.ui.continuePictures
 
-/** A Home picture's sources in fallback order ([urls]), and the one that is a save's frame to trim and zoom ([trimmed]). */
-data class HomePictures(val urls: List<String>, val trimmed: String?)
+/**
+ * A Home picture's sources in fallback order ([urls]), the one that is a save's frame to trim and zoom ([trimmed]), and
+ * those that are wide art on a tall screen, filling its height at [TALL_WIDE_ART_BIAS] ([tallWide]).
+ */
+data class HomePictures(val urls: List<String>, val trimmed: String?, val tallWide: Set<String> = emptySet())
 
 /**
  * [row]'s picture: Continue's resume frame, else a game's hidden save frame, then its screenshot (a hero one not in
@@ -62,9 +67,10 @@ internal fun gamePictures(e: Listed, shot: String?, portrait: Boolean): HomePict
     HomePictures(listOfNotNull(shot, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), shot)
 
 /**
- * List Home's picture for [row], behind its names: in landscape the game's hero first, then [homePictures]' save frame
- * (Continue's resume frame, a game's hidden save frame) and the List layout's screenshot ([listShotBackground]: never
- * landscape art, whose logo would sit under the names), last its abstract picture. Rows with no game: none.
+ * List Home's picture for [row], behind its names: [homePictures]' save frame first (Continue's resume frame, a game's
+ * hidden save frame: where the player left off), then the List layout's picture ([listShotBackground]: its hero, then
+ * its screenshot, never landscape art, whose logo would sit under the names), last its abstract picture. On a
+ * [portrait] screen its wide art fills the height ([HomePictures.tallWide]). Rows with no game: none.
  */
 internal fun listHomePictures(row: MainRow, portrait: Boolean): HomePictures {
     val (e, frame) = when (row) {
@@ -73,9 +79,11 @@ internal fun listHomePictures(row: MainRow, portrait: Boolean): HomePictures {
         is MainRow.Shelf -> row.entry to row.shot
         else -> return HomePictures(emptyList(), null)
     }
-    val hero = e.game.heroRef?.value?.takeUnless { portrait }
-    val shot = listShotBackground(Listed(e.system, e.game.copy(heroRef = null), e.label), portrait)
-    return HomePictures(listOfNotNull(hero, frame, shot, abstractArtFor(e)).distinct(), frame)
+    val hero = e.game.heroRef?.value
+    val shot = listShotBackground(Listed(e.system, e.game.copy(heroRef = null), e.label))
+    val urls = listOfNotNull(frame, hero, shot, abstractArtFor(e)).distinct()
+    val wide = if (portrait) urls.filterTo(HashSet()) { it != frame && isWideArt(e, it) } else emptySet()
+    return HomePictures(urls, frame, wide)
 }
 
 /**
@@ -106,7 +114,8 @@ internal fun HomePicture(pictures: HomePictures, modifier: Modifier = Modifier) 
     }
     InView {
         AsyncImage(
-            model, null, contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, PICTURE_BIAS),
+            model, null, contentScale = ContentScale.Crop,
+            alignment = if (url in pictures.tallWide) BiasAlignment(TALL_WIDE_ART_BIAS, 0f) else BiasAlignment(0f, PICTURE_BIAS),
             modifier = modifier.then(
                 if (frame) Modifier.graphicsLayer {
                     scaleX = HOME_CONTINUE_ZOOM; scaleY = HOME_CONTINUE_ZOOM

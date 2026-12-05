@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -29,6 +30,7 @@ import coil3.request.ImageRequest
 import coil3.size.Precision
 import coil3.size.Scale
 import com.nxredux.mobile.ui.DIMMED_ART_DECODE_SHARE
+import com.nxredux.mobile.ui.TALL_WIDE_ART_BIAS
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -89,14 +91,18 @@ internal fun landscapeBackdropScale(imgW: Float, imgH: Float, areaW: Float, area
  * the area, keeping its TOP band and cropping the overflow, so it fills the full height on any screen. Other game art
  * on a landscape area is right-aligned with no shift and scaled by [landscapeBackdropScale] so its left edge hides
  * under the fade; on a portrait area it fills the height (which always covers the width), right-aligned, pushed 20%
- * so its middle shows. The console background ([fade] false) fills the height, right-aligned.
+ * so its middle shows; wide art there ([tallWide]: a hero, landscape art) fills the height at [TALL_WIDE_ART_BIAS], not
+ * pushed. The console background ([fade] false) fills the height, right-aligned.
  */
-internal fun backdropFit(imgW: Float?, imgH: Float?, areaW: Float, areaH: Float, fade: Boolean, centred: Boolean): BackdropFit {
+internal fun backdropFit(
+    imgW: Float?, imgH: Float?, areaW: Float, areaH: Float, fade: Boolean, centred: Boolean, tallWide: Boolean = false,
+): BackdropFit {
     val known = imgW != null && imgH != null && imgW > 0f && imgH > 0f
     val aspect = if (known) imgW / imgH else 2f
     val tall = fade && aspect < 1.0f
     return when {
         centred -> BackdropFit(ContentScale.Crop, Alignment.Center, 0f)
+        tallWide && areaW <= areaH -> BackdropFit(ContentScale.FillHeight, BiasAlignment(TALL_WIDE_ART_BIAS, 0f), 0f)
         // Crop, not FillWidth: a width-fitted tall shot ends short of the bottom on a tall screen (the Flip).
         tall -> BackdropFit(ContentScale.Crop, Alignment.TopCenter, 0.20f)
         !fade -> BackdropFit(ContentScale.FillHeight, Alignment.CenterEnd, 0f)   // console background: right-aligned, no shift
@@ -130,6 +136,7 @@ fun NxScreenBackground(
     onFailed: (() -> Unit)? = null,   // [url] would not load (the caller moves on to its next picture)
     onLoaded: (() -> Unit)? = null,   // [url] is drawn (a picture kept under it until then can go)
     decodeShare: Float = 1f,   // [url] decoded at this share of the area (a picture under a dim that reads the same enlarged)
+    tallWide: Boolean = false,   // [url] is wide art on a tall screen ([backdropFit])
 ) {
     // A page out of view ([pageInView]) loads nothing; its picture comes as the page does.
     val inView = pageInView()
@@ -177,7 +184,7 @@ fun NxScreenBackground(
         if (painter != null) {
             val isz = painter.intrinsicSize
             val known = isz.isSpecified && isz.height > 0f && isz.width > 0f
-            val fit = backdropFit(if (known) isz.width else null, if (known) isz.height else null, screenW.toFloat(), screenH.toFloat(), fade, centred)
+            val fit = backdropFit(if (known) isz.width else null, if (known) isz.height else null, screenW.toFloat(), screenH.toFloat(), fade, centred, tallWide)
             Image(
                 painter = painter, contentDescription = null,
                 contentScale = fit.scale, alignment = fit.alignment,

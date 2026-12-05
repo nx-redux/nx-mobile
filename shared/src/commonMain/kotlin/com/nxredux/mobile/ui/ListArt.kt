@@ -4,10 +4,13 @@ import com.nxredux.mobile.settings.GameListArt
 
 /** What a List-style game list draws behind or beside its names (Layouts → List art). */
 sealed interface ListArtShown {
-    /** The full-screen picture ([listBackground]); null: the NX mark, as an empty list shows. */
-    data class Full(val url: String?) : ListArtShown
-    /** [url] whole, in a box on the right over plain black; [fallback] (the full-screen picture) if it fails to load. */
-    data class Boxed(val url: String, val fallback: String?) : ListArtShown
+    /**
+     * The full-screen picture ([listBackground]); null: the NX mark, as an empty list shows. [tallWide]: wide art on a
+     * tall screen, filling its height at [TALL_WIDE_ART_BIAS].
+     */
+    data class Full(val url: String?, val tallWide: Boolean = false) : ListArtShown
+    /** [url] whole, in a box on the right over plain black; [fallback] (the full-screen picture, [Full]) if it fails to load. */
+    data class Boxed(val url: String, val fallback: String?, val fallbackTallWide: Boolean = false) : ListArtShown
     /** No picture and no background: plain black. */
     data object None : ListArtShown
 }
@@ -22,7 +25,8 @@ sealed interface ListArtShown {
 internal fun listArtShown(e: Listed?, art: GameListArt, portrait: Boolean, shot: String? = null): ListArtShown {
     if (art == GameListArt.NONE) return ListArtShown.None
     if (e == null) return ListArtShown.Full(null)
-    val full = shot ?: listBackground(e, portrait)
+    val full = shot ?: listBackground(e)
+    val tallWide = portrait && shot == null && isWideArt(e, full)
     val g = e.game
     val chain = listOf(g.boxartRef, g.box2dRef, g.wheelRef)
     val boxed = when (art) {
@@ -32,7 +36,7 @@ internal fun listArtShown(e: Listed?, art: GameListArt, portrait: Boolean, shot:
         GameListArt.WHEEL -> listOf(g.wheelRef) + chain
         GameListArt.SCREENSHOT, GameListArt.NONE -> emptyList()
     }.firstNotNullOfOrNull { it }
-    return boxed?.let { ListArtShown.Boxed(it.value, full) } ?: ListArtShown.Full(full)
+    return boxed?.let { ListArtShown.Boxed(it.value, full, tallWide) } ?: ListArtShown.Full(full, tallWide)
 }
 
 /** The List art box's share of the page's width, on the right. */

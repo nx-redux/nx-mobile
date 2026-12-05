@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -79,6 +80,7 @@ import coil3.size.Scale
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.BoxShown
 import com.nxredux.mobile.ui.DIMMED_ART_DECODE_SHARE
+import com.nxredux.mobile.ui.TALL_WIDE_ART_BIAS
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.isStat
 import com.nxredux.mobile.ui.ownRow
@@ -374,20 +376,22 @@ internal fun backdropPictureDelayMs(shown: String?, next: String?): Long =
  * screenshot, or a page sliding out: [backdropPictureTarget]) is the plain background. A freshly composed picture
  * starts plain and fades its first screenshot in, so opening the list (or coming back to it) doesn't pop. Only the
  * screenshots crossfade; the dim and shade are drawn once above them, fading out with the picture when it goes plain,
- * and a new screenshot waits for the selection to settle ([backdropPictureDelayMs]).
+ * and a new screenshot waits for the selection to settle ([backdropPictureDelayMs]). [tallWide]: [url] is wide art on
+ * a tall screen, filling its height at [TALL_WIDE_ART_BIAS] instead of centred.
  */
 @OptIn(ExperimentalCoilApi::class)
 @Composable
-fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier) {
+fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier, tallWide: Boolean = false) {
     val ground = LocalNxColors.current.background
     val dim = LocalNxColors.current.scrimBackdrop
     val shade = remember(ground) {
         Brush.verticalGradient(*BACKDROP_SHADE.map { (at, alpha) -> at to ground.copy(alpha = alpha) }.toTypedArray())   // role: the shade's gradient stops
     }
-    var target by remember { mutableStateOf<String?>(null) }   // black first; the url a frame later, so it fades in
-    LaunchedEffect(url) {
-        delay(backdropPictureDelayMs(target, url))
-        target = url
+    // Black first; the url a frame later, so it fades in. Each picture keeps its own placing while it crossfades out.
+    var target by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    LaunchedEffect(url, tallWide) {
+        delay(backdropPictureDelayMs(target?.first, url))
+        target = url?.let { it to tallWide }
     }
     val layers by animateFloatAsState(if (target != null) 1f else 0f, tween(FADE_MS, easing = NxMenuEasing), label = "backdropLayers")
     Box(modifier.fillMaxSize().background(ground)) {
@@ -401,13 +405,17 @@ fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier) {
                     val context = LocalPlatformContext.current
                     val w = constraints.maxWidth
                     val h = constraints.maxHeight
-                    val model = remember(shown, w, h, context) {
+                    val (shownUrl, wide) = shown
+                    val model = remember(shownUrl, w, h, context) {
                         val size = backgroundRequestSize(w, h, DIMMED_ART_DECODE_SHARE)
-                        if (size == null) shown
-                        else ImageRequest.Builder(context).data(shown).size(size.width, size.height).scale(Scale.FILL)
+                        if (size == null) shownUrl
+                        else ImageRequest.Builder(context).data(shownUrl).size(size.width, size.height).scale(Scale.FILL)
                             .useExistingImageAsPlaceholder(true).build()
                     }
-                    AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    AsyncImage(
+                        model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                        alignment = if (wide) BiasAlignment(TALL_WIDE_ART_BIAS, 0f) else Alignment.Center,
+                    )
                 }
             }
         }
