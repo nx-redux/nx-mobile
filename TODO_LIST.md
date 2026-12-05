@@ -2,10 +2,6 @@
 
 ## Extra folder games' art in the home console folder (feat/extra-art-home-media): checks and follow-ups owed
 
-- [x] Device checks on the Nova (2026-12-05, `tools/device-checks/extra-art-check.sh`): a home copy and an SD copy of
-      a game share the home `.media` art; a Square pick on the SD copy shows on both; a missing hero is fetched into the
-      home `.media`; nothing is written under `.sources`. The move itself took 2,859 `.sources` files home (42 orphans of
-      games no longer in the library were left, then removed by hand).
 - [ ] Device check: the move runs only after Settings → Library → Rescan or before a bulk fetch (never on start,
       resume or an automatic scan); an extra offline then moves on the next user rescan or bulk fetch; a Replace fetch
       on one copy keeps a pick made on the other.
@@ -629,14 +625,5 @@ N64 hi-res packs (#45):
 
 ## Sharp X68000 (PX68K)
 
-- [x] X68000 in Consoles with its logo, games listed from `Roms/Sharp X68000 (X68000)` (RG Cube).
-- [x] No BIOS: refused with the `Bios/X68000/` message; with `iplrom.dat` and `cgrom.dat` there, games boot.
-- [x] `.dim` (R-Type) and `.xdf` (Gradius) boot and play at full speed (RG Cube, Mali-G57).
-- [x] An `.m3u` (Image Fight) and a zip of two disks (Cotton): both disks in FDD0 and FDD1 at boot.
-- [x] Loose `(Disk N of M)` disks: the scan writes their `.m3u` and lists one game.
-- [x] R2 opens the X68000 keyboard, L2 the PX68K menu.
-- [x] Save & Quit writes the auto state; the game resumes from it.
-- [x] Emulator settings list PX68K's options; zips default to Boot Only.
-- [x] Phone touch skin (the Doom layout): L2, R2, L3 and R3 reach the core (1080x2400 emulator, portrait).
 - [ ] A game that writes to its zipped disk keeps the write after a relaunch (the `.pxo` journal in the save dir).
 - [ ] Docs: X68000 page (BIOS names, zip vs loose disk writes, L2 and R2).
