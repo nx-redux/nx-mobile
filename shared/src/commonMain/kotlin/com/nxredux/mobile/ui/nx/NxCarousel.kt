@@ -245,7 +245,7 @@ private fun BoxScope.LeftGameListCarousel(
     val infoStyle = TextStyle(fontFamily = font, fontSize = infoSize, textAlign = TextAlign.Start)
     val inset = nxPageInset()
     val place = remember(area, bodyW, cardAspect, inset.start, inset.end, nameH, rowH) {
-        leftCarouselPlace(area, bodyW, cardAspect, inset.start.value, nameH, rowH, inset.end.value)
+        leftCarouselPlace(area, bodyW, cardAspect, inset.start.value, nameH, rowH, inset.end.value, if (cardAspect == 1f) LEFT_SQUARE_SHARE else 1f)
     }
     val g = remember(place) { place.swipeGeometry() }
     if (g.itemW <= 1f || g.itemH <= 1f || tiles.isEmpty()) return

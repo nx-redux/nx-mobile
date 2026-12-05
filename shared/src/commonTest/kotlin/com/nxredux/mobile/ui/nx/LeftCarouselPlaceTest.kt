@@ -250,4 +250,13 @@ class LeftCarouselPlaceTest {
             assertEquals(p.selH, p.cutOutSize(cutOutKindAspect(art)).second, 1e-3f, "$art")
         }
     }
+
+    // A square card is drawn a little smaller than its room, the freed height split over and under it.
+    @Test fun a_square_card_takes_its_share() {
+        val full = leftCarouselPlace(smallBox, smallW, 1f, inset, nameH, rowH)
+        val small = leftCarouselPlace(smallBox, smallW, 1f, inset, nameH, rowH, share = LEFT_SQUARE_SHARE)
+        assertEquals(full.selH * LEFT_SQUARE_SHARE, small.selH, 1e-3f)
+        assertEquals(small.selW, small.selH, 1e-3f)
+        assertEquals(smallBox - small.selBottom + 2 * LEFT_CARD_DROP, small.selTop, 1e-3f)
+    }
 }

@@ -189,6 +189,9 @@ internal const val LEFT_WIDE_CARD_SHARE = 0.85f
  * its height, so a smaller one gives the caption, the side items and the gaps more room.
  */
 internal const val LEFT_CUTOUT_SHARE = 0.88f
+
+/** A square card's share on a small screen: at full size it fills the half width and crowds its caption and side cards. */
+internal const val LEFT_SQUARE_SHARE = 0.92f
 /** The selected card is at most this share of the body's width, so a Landscape card leaves its caption room. */
 internal const val LEFT_CARD_MAX_SHARE = 0.5f
 /**
@@ -325,10 +328,10 @@ internal data class LeftCarouselPlace(
  */
 internal fun leftCarouselPlace(
     areaDp: Float, bodyW: Float, cardAspect: Float?, insetStart: Float, nameH: Float, rowH: Float, insetEnd: Float = insetStart,
-    share: Float = 1f,   // of the height the card would get beside its caption ([LEFT_CUTOUT_SHARE]), the rest split over and under
+    share: Float = 1f,   // of the size the card would get beside its caption ([LEFT_CUTOUT_SHARE], [LEFT_SQUARE_SHARE]), the rest split over and under
 ): LeftCarouselPlace {
     val aspect = cardAspect ?: (340f / 240f)
-    val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * bodyW, (areaDp - 2 * LEFT_CARD_MARGIN).coerceAtLeast(0f) * share, aspect)
+    val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * bodyW * share, (areaDp - 2 * LEFT_CARD_MARGIN).coerceAtLeast(0f) * share, aspect)
     val top = (areaDp - h) / 2 + LEFT_CARD_DROP
     // The caption's room above the side cards, most wanted first: two name lines and the info row, two name lines, one
     // name line and the info row, one name line; the first whose side cards stay at least [LEFT_SIDE_MIN] of the
