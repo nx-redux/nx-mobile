@@ -1,0 +1,28 @@
+@font-face {
+  font-family: "MiSans";
+  src: url("../../shared/src/commonMain/composeResources/font/misans_semibold.ttf");
+  font-weight: 600;
+}
+@font-face {
+  font-family: "MiSans";
+  src: url("../../shared/src/commonMain/composeResources/font/misans_regular.ttf");
+  font-weight: 400;
+}
+
+:root {
+  --bg: #000;
+  --text: #fff;
+  --hint: #a1a1aa;
+  --line: #27272a;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "MiSans", sans-serif;
+  font-weight: 600;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
