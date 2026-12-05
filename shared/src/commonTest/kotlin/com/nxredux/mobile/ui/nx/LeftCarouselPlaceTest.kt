@@ -99,6 +99,21 @@ class LeftCarouselPlaceTest {
         assertFalse(p.moreAfter(0f, 2))
     }
 
+    // At rest the small screen's right edge cuts a side card, part of it showing and part hidden, so the edge's fade
+    // lies over the next game, never over a gap or a sliver.
+    @Test fun the_right_edge_cuts_a_side_card() {
+        for (art in arts) {
+            val w = smallW
+            val p = place(art)
+            val cardW = p.selW * p.side
+            val cut = (1..24).first { p.itemLeft(it.toFloat()) + cardW > w }
+            val shown = w - p.itemLeft(cut.toFloat())
+            assertTrue(shown >= LEFT_PEEK - 1e-3f && shown <= cardW - LEFT_PEEK + 1e-3f, "$art $w: $shown of $cardW (side ${p.side})")
+        }
+        // No size from the caption's cap down to the least side card cuts one: the cap stays.
+        assertEquals(LEFT_SIDE_SCALE, leftSidePeekScale(LEFT_SIDE_SCALE, 200f, 146f), 1e-3f)
+    }
+
     // The small screen keeps the first genre and the year: the publisher and further genres don't fit beside the cover.
     @Test fun the_small_screens_info_line_keeps_the_first_genre_the_year_and_the_count() {
         val line = listOf(InfoLine(InfoKind.GENRE, "Shooter / Run and Gun"), InfoLine(InfoKind.RELEASE, "1994 · Konami"))

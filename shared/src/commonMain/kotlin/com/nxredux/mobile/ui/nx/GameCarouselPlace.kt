@@ -142,6 +142,11 @@ internal const val LEFT_CAPTION_DROP = 6f
 internal const val LEFT_CAPTION_ROW_GAP = 6f
 /** The selected card is at most this share of the body's width, so a Landscape card leaves its caption room. */
 internal const val LEFT_CARD_MAX_SHARE = 0.5f
+/**
+ * The least dp of the side card the body's right edge cuts that shows, and that the edge hides: the edge's scroll fade
+ * and a little more, so the fade lies over part of a card that reads as the next game, never over a gap or a sliver.
+ */
+internal val LEFT_PEEK: Float get() = NX_SCROLL_FADE.value + 8f
 
 /** Whether a game list Carousel in a box [areaDp] tall is left-anchored ([CAROUSEL_LEFT_BOX_MAX]). */
 internal fun carouselLeftAnchored(areaDp: Float): Boolean = areaDp < CAROUSEL_LEFT_BOX_MAX
@@ -202,7 +207,8 @@ internal data class LeftCarouselPlace(
  * [cardAspect] (null: the wide card), the page insets [insetStart] and [insetEnd], the caption's name line [nameH] and
  * info row [rowH]. The selected card is as tall as the box less [LEFT_CARD_MARGIN] over and under it, never wider than
  * [LEFT_CARD_MAX_SHARE] of the body, centred in the box. The caption needs its room above the side cards: where the
- * name and the info row don't fit there, the info row goes; where the name alone doesn't, the side cards shrink.
+ * name and the info row don't fit there, the info row goes; where the name alone doesn't, the side cards shrink. The
+ * side cards shrink too so the right edge cuts one ([leftSidePeekScale]), the next game showing under the edge's fade.
  */
 internal fun leftCarouselPlace(
     areaDp: Float, bodyW: Float, cardAspect: Float?, insetStart: Float, nameH: Float, rowH: Float,
@@ -216,7 +222,23 @@ internal fun leftCarouselPlace(
     fun sideFor(n: Float) = if (h <= 0f) LEFT_SIDE_SCALE else minOf(LEFT_SIDE_SCALE, 1f - n / h)
     val choice = listOf(LEFT_NAME_LINES to 1, LEFT_NAME_LINES to 0, 1 to 1, 1 to 0).firstOrNull { (l, i) -> sideFor(need(l, i)) >= LEFT_SIDE_MIN }
     val (lines, rows) = choice ?: (1 to 0)
-    val side = sideFor(need(lines, rows)).coerceAtLeast(0f)
     val captionLeft = insetStart + w + LEFT_FIRST_GAP
+    val side = leftSidePeekScale(sideFor(need(lines, rows)).coerceAtLeast(0f), w, bodyW - captionLeft)
     return LeftCarouselPlace(insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, rows, bodyW, lines)
+}
+
+/**
+ * The side cards' share of a [selW] wide selected card: the largest from [cap] down to [LEFT_SIDE_MIN] at which the
+ * body's right edge, [room] past the first side card's left, cuts a side card with [LEFT_PEEK] of it or more both showing
+ * and hidden; none, [cap].
+ */
+internal fun leftSidePeekScale(cap: Float, selW: Float, room: Float): Float {
+    var s = cap
+    while (s >= LEFT_SIDE_MIN - 1e-4f) {
+        val w = selW * s
+        val shown = room % (w + LEFT_SIDE_GAP)
+        if (shown >= LEFT_PEEK && shown <= w - LEFT_PEEK) return s
+        s -= 0.005f
+    }
+    return cap
 }
