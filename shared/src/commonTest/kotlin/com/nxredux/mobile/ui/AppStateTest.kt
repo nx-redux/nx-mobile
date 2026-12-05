@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.FakeAppSettings
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.ui.keyboard.EntryFocus
 import com.nxredux.mobile.ui.keyboard.Key
 import com.nxredux.mobile.ui.keyboard.KeyPage
@@ -1052,6 +1053,19 @@ class AppStateTest {
         state.select(2); state.padStep(NxButton.RIGHT)                    // Right
         assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
         assertEquals(LayoutShot.Games(MenuStyle.BACKDROP, vertical = true, right = true), assertIs<Screen.Onboarding>(state.screen.value).shot)
+    }
+
+    // The game lists' page under Grid: its art type row, stepping the Grid's own setting.
+    @Test fun the_game_lists_page_offers_the_grids_art_type() = runTest {
+        val (state, settings) = atCustomise(controller = true)
+        settings.gameListStyle = MenuStyle.GRID
+        while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        val rows = { assertIs<Screen.Onboarding>(state.screen.value).rows }
+        assertEquals(listOf("Layout" to "Grid", "Art type" to "Square art", "Games tab" to "Show", "Continue" to null), rows().map { it.label to it.secondary })
+        state.select(1); state.padStep(NxButton.RIGHT)
+        assertEquals(GridArt.LANDSCAPE, settings.gameListGridArt)
+        assertEquals("Landscape art", rows()[1].secondary)
+        assertEquals(CarouselArt.DEFAULT, settings.carouselArt)
     }
 
     // A game list Carousel offers its orientation whatever its art type: cards and cut-outs both turn.
@@ -6240,7 +6254,8 @@ class AppStateTest {
             assertEquals(turns, "Orientation" in labels, "$style $o")
             assertEquals(turns && o == MenuOrientation.VERTICAL, "Alignment" in labels, "$style $o")
             assertEquals(style == MenuStyle.LIST, "List art" in labels, "$style")
-            assertEquals(turns, "Art type" in labels && "Backdrop" in labels, "$style")   // under Carousel only
+            assertEquals(turns, "Backdrop" in labels, "$style")   // under Carousel only
+            assertEquals(turns || style == MenuStyle.GRID, "Art type" in labels, "$style")   // a Carousel's, or the Grid's own
         }
     }
 
@@ -11700,7 +11715,7 @@ class AppStateTest {
         }
         SettingsKind.SHELF_SHOWN, SettingsKind.HOME_STATS -> SettingsSection.LAYOUT_HOME
         SettingsKind.GAME_LIST_STYLE, SettingsKind.GAME_LIST_ORIENTATION, SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT, SettingsKind.LIST_ART,
-        SettingsKind.CAROUSEL_ART, SettingsKind.GAME_LIST_BACKDROP, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL -> SettingsSection.LAYOUT_GAME_LISTS
+        SettingsKind.CAROUSEL_ART, SettingsKind.GRID_ART, SettingsKind.GAME_LIST_BACKDROP, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL -> SettingsSection.LAYOUT_GAME_LISTS
         SettingsKind.PAGE_TITLE, SettingsKind.BUTTON_HINTS, SettingsKind.HINT_SHOWN -> SettingsSection.LAYOUT_TITLE_HINTS
         SettingsKind.SWITCHER_LAYOUT -> SettingsSection.LAYOUT_SWITCHER
         else -> SettingsSection.MAIN_MENU
@@ -15395,11 +15410,16 @@ class AppStateTest {
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
         assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
         assertEquals(CarouselArt.PORTRAIT, settings.carouselArt)
-        state.pickLayoutItem(art(0))   // the art types hidden under Grid: nothing
+        state.pickLayoutItem(art(5))   // past the Grid's two art types: nothing
         assertEquals(CarouselArt.PORTRAIT, settings.carouselArt)
+        assertEquals(GridArt.SQUARE, settings.gameListGridArt)
         assertEquals(item(LayoutSection.LAYOUT, 1), panel())
-        state.onButton(NxButton.DOWN)   // the laid-out lines no longer match what shows: Grid's one line
-        assertEquals(item(LayoutSection.LAYOUT, 1), panel())
+        state.onButton(NxButton.DOWN)   // the laid-out lines no longer match what shows: the Grid's own, its two art types
+        assertEquals(art(0), panel())
+        state.onButton(NxButton.RIGHT); state.onButton(NxButton.A)   // the Grid's Landscape art, not the Carousel's
+        assertEquals(GridArt.LANDSCAPE, settings.gameListGridArt)
+        assertEquals(CarouselArt.PORTRAIT, settings.carouselArt)
+        assertEquals(art(1), panel())
         assertTrue(state.back())   // B closes the panel, not the list
         assertNull(panel())
         state.toggleLayoutMenu()
@@ -15478,8 +15498,60 @@ class AppStateTest {
         for (style in listOf(MenuStyle.LIST, MenuStyle.GRID, MenuStyle.MINIMAL)) {
             settings.gameListStyle = style
             val labels = layoutsLabels(state).map { it.first }
-            assertTrue("Orientation" !in labels && "Art type" !in labels && "Backdrop" !in labels, "$style")
+            assertTrue("Orientation" !in labels && "Backdrop" !in labels, "$style")
+            assertEquals(style == MenuStyle.GRID, "Art type" in labels, "$style")
         }
+    }
+
+    // The Grid's own Art type, right under its Layout row: Square art (the Grid as it was) or Landscape art.
+    @Test fun layouts_game_lists_grid_has_its_art_type_row() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.GRID }
+        val state = state(settings)
+        state.load()
+        assertEquals(
+            listOf("Layout options" to "Show", "Details panel" to "Show", "Layout" to "Grid", "Art type" to "Square art"),
+            layoutsLabels(state),
+        )
+        state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
+        val a = state.selectLayoutsRow(SettingsKind.GRID_ART)
+        assertTrue(settingsNxRow(state.layoutsRows()[a]).cycleable)
+        state.padStep(NxButton.RIGHT)
+        assertEquals(GridArt.LANDSCAPE, settings.gameListGridArt)
+        assertEquals("Landscape art", state.layoutsRows()[a].secondary)
+        assertEquals(GridArt.LANDSCAPE, state.artLayout.value.grid)          // the screens draw what the row says
+        state.padStep(NxButton.RIGHT)
+        assertEquals(GridArt.SQUARE, settings.gameListGridArt)
+        assertEquals(CarouselArt.DEFAULT, settings.carouselArt)              // the Carousel's own is untouched
+        assertEquals(
+            "What each game shows in the Grid. Landscape tiles are two squares wide.",
+            settingsInfo(state.layoutsRows()[a]).detail,
+        )
+        state.padStep(NxButton.RIGHT)
+        assertEquals(GridArt.LANDSCAPE, settings.gameListGridArt)
+        state.openSettings(SettingsSection.MAIN_MENU)
+        state.selectLayoutsRow(SettingsKind.RESET_DEFAULTS); state.onButton(NxButton.A); state.onButton(NxButton.A)   /* asks, then Reset */
+        assertEquals(GridArt.SQUARE, settings.gameListGridArt)               // Reset to defaults puts Square back
+    }
+
+    // A Grid's d-pad steps by the columns it reports; picking an art type in the Layout panel drops the old count, so
+    // the wider tiles' own count takes over once the Grid lays out again.
+    @Test fun the_grid_steps_by_the_columns_of_its_art_type() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.GRID }
+        val state = searchState(settings)
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
+        advanceUntilIdle()
+        state.select(0)
+        state.onGridLayout(2)                                                // as a narrow Grid reports its square tiles
+        state.onButton(NxButton.DOWN)
+        val square = state.selection.value.index
+        state.toggleLayoutMenu()
+        state.pickLayoutItem(LayoutPanelItem(LayoutSection.ART, GridArt.LANDSCAPE.ordinal))
+        assertEquals(GridArt.LANDSCAPE, settings.gameListGridArt)
+        state.onButton(NxButton.B)
+        state.onGridLayout(1)                                                // and its landscape ones, half as many
+        state.select(0)
+        state.onButton(NxButton.DOWN)
+        assertEquals(2 to 1, square to state.selection.value.index)
     }
 
     @Test fun art_type_and_backdrop_rows_step_their_values_and_update_what_the_list_draws() = runTest {

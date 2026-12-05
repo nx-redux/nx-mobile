@@ -553,4 +553,15 @@ class GridTilesTest {
         assertNull(gameGridTiles(listOf(e)).single().card)
         assertEquals(TileArt("l", TileFit.HERO), art(e, null))
     }
+
+    // A landscape Grid tile: the Carousel's Landscape card chain (landscape, hero, the real screenshot), the placeholder last.
+    @Test fun a_landscape_grid_tile_follows_the_landscape_card_chain() {
+        val abstract = TileArt(abstractArtUrl("GBA", "Zelda.gba"), TileFit.CROP)
+        val all = carded(shot = "shot", square = "sq", landscape = "l", hero = "h")
+        assertEquals(TileArt("l", TileFit.HERO), gridLandscapeArt(all))
+        assertEquals(TileArt("h", TileFit.HERO), gridLandscapeArt(all, failed = setOf("l")))
+        assertEquals(TileArt("shot", TileFit.CROP), gridLandscapeArt(all, failed = setOf("l", "h")))
+        assertEquals(abstract, gridLandscapeArt(all, failed = setOf("l", "h", "shot")))
+        assertEquals(abstract, gridLandscapeArt(carded(shot = "hs", heroShot = true)))   // a hero kept as the screenshot is not a real one
+    }
 }

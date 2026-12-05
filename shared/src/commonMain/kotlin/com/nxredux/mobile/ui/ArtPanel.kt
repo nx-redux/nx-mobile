@@ -19,6 +19,7 @@ import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.GameListArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.ui.nx.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -118,7 +119,7 @@ data class GamePick(
  * ([carousel]) and their Backdrop switch ([picture]).
  */
 data class ArtLayout(
-    val backdrop: BackdropArt, val list: GameListArt, val carousel: CarouselArt, val picture: Boolean,
+    val backdrop: BackdropArt, val list: GameListArt, val carousel: CarouselArt, val picture: Boolean, val grid: GridArt = GridArt.DEFAULT,
 )
 
 /**

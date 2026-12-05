@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.ui.nx.LayoutGlyph
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
@@ -185,7 +186,7 @@ private fun LayoutGlyphCell(choice: GameListLayout, lit: Boolean, inUse: Boolean
 private val PANEL_WIDTH = 264.dp
 
 /**
- * The game list's Layout panel, under the page's icons at its top right ([top]): its [sections] top to bottom, each under
+ * The game list's Layout panel, under the page's icons at its top right ([top]): its [sections] for the stored [style] top to bottom, each under
  * its small dim heading, a style or orientation as a glyph cell, an art type as a pill, wrapping. Each section's item
  * [inUse] is bright, the rest dim, the pad's [highlighted] on the accent pill; under them the [summary] of what is in use.
  * A tap applies an item ([onPick]) and the panel stays; a tap anywhere else closes it ([onDismiss]), as B does. It
@@ -195,7 +196,7 @@ private val PANEL_WIDTH = 264.dp
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GameListLayoutPanel(
-    sections: List<LayoutSection>, inUse: (LayoutSection) -> Int, highlighted: LayoutPanelItem, summary: String,
+    sections: List<LayoutSection>, style: MenuStyle, inUse: (LayoutSection) -> Int, highlighted: LayoutPanelItem, summary: String,
     onPick: (LayoutPanelItem) -> Unit, onDismiss: () -> Unit, onLaidOut: (List<LayoutPanelRow>) -> Unit, top: Dp,
 ) {
     val colors = LocalNxColors.current
@@ -206,7 +207,7 @@ fun GameListLayoutPanel(
     val spans = remember { mutableMapOf<LayoutPanelItem, Rect>() }   // each item's last bounds in the scrolled content
     val viewport = remember { intArrayOf(0) }
     var measured by remember { mutableIntStateOf(0) }   // bumps when an item or the window lays out differently
-    val shown = remember(sections) { sections.flatMap { sec -> GameListLayouts.choices(sec).indices.map { LayoutPanelItem(sec, it) } } }
+    val shown = remember(sections, style) { sections.flatMap { sec -> GameListLayouts.choices(sec, style).indices.map { LayoutPanelItem(sec, it) } } }
     fun place(item: LayoutPanelItem, coords: LayoutCoordinates) {
         placed[item] = coords
         val bounds = content[0]?.takeIf { it.isAttached && coords.isAttached }?.localBoundingBoxOf(coords) ?: return
@@ -248,7 +249,7 @@ fun GameListLayoutPanel(
                 Column(Modifier.onGloballyPositioned { content[0] = it; placed.toList().forEach { (item, coords) -> place(item, coords) } }) {
                     sections.forEach { section ->
                         val used = inUse(section)
-                        val choices = GameListLayouts.choices(section)
+                        val choices = GameListLayouts.choices(section, style)
                         label(section.label)
                         if (section == LayoutSection.ART) {
                             FlowRow(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

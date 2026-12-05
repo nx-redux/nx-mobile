@@ -190,6 +190,9 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var carouselArt: CarouselArt
         get() = CarouselArt.fromStored(prefs.getString(KEY_CAROUSEL_ART, null))
         set(value) = prefs.edit { putString(KEY_CAROUSEL_ART, value.name) }
+    override var gameListGridArt: GridArt
+        get() = GridArt.fromStored(prefs.getString(KEY_GAME_LIST_GRID_ART, null))
+        set(value) = prefs.edit { putString(KEY_GAME_LIST_GRID_ART, value.name) }
 
     override var gameListBackdrop: Boolean by bool(KEY_GAME_LIST_BACKDROP, true)
     override val backdropArt: BackdropArt get() = BackdropArt.fromStored(prefs.getString(KEY_BACKDROP_ART, null))
@@ -439,6 +442,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_GAME_LIST_ART = "game_list_art"
         private const val KEY_BACKDROP_ART = "backdrop_art"   // the box kind kept from the old Backdrop art row, read by the move to Art type and as the card types' box kind
         private const val KEY_CAROUSEL_ART = "carousel_art"
+        private const val KEY_GAME_LIST_GRID_ART = "game_list_grid_art"
         private const val KEY_GAME_LIST_BACKDROP = "game_list_backdrop"
         private const val KEY_SWITCHER_LAYOUT = "switcher_layout"
         private const val KEY_OPTION_TEXT_SIZE = "option_text_size"

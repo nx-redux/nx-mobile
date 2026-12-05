@@ -22,6 +22,7 @@ import com.nxredux.mobile.gpudriver.GpuDriverChoice
 import com.nxredux.mobile.gpudriver.PackageCheck
 import com.nxredux.mobile.settings.PlayerName
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.SwitcherLayout
 import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.UnselectedArt
@@ -366,6 +367,7 @@ internal class SettingsRows(
             SettingsKind.CONTROLLER_ART -> cycle(ConsoleArt.entries, s.consoleArt, { it.label }) { s.consoleArt = it }   // Controller, Background, None
             SettingsKind.LIST_ART -> cycle(GameListArt.entries, s.gameListArt, { it.label }) { s.gameListArt = it }
             SettingsKind.CAROUSEL_ART -> cycle(CarouselArt.entries, s.carouselArt, { it.label }) { s.carouselArt = it }
+            SettingsKind.GRID_ART -> cycle(GridArt.entries, s.gameListGridArt, { it.label }) { s.gameListGridArt = it }
             SettingsKind.GAME_LIST_BACKDROP -> flip(s.gameListBackdrop) { s.gameListBackdrop = it }
             SettingsKind.SWITCHER_LAYOUT -> cycle(SwitcherLayout.entries, s.switcherLayout, { it.label }) { s.switcherLayout = it }   // Full screen / List
             SettingsKind.TAB_SHOWN -> row.category?.let { c ->
@@ -619,7 +621,8 @@ internal class SettingsRows(
 
     /**
      * The game lists' group: the options their layout has, the Layout icon and the Details panel, a vertical list's
-     * alignment, then the layout and, under Carousel, its orientation, Art type and Backdrop, last, right above the picture they change.
+     * alignment, then the layout and, under Carousel, its orientation, Art type and Backdrop, under Grid its own Art type,
+     * last, right above the picture they change.
      */
     private fun layoutGameListRows(): List<SettingsRow> {
         val s = deps.settings
@@ -635,6 +638,7 @@ internal class SettingsRows(
                 .takeIf { MenuStyles.effectiveOrientation(list, orientation) == MenuOrientation.VERTICAL },
             SettingsRow(SettingsKind.GAME_LIST_STYLE, "Layout", menuStyleLabel(if (carousel) MenuStyle.CAROUSEL else list)),
             SettingsRow(SettingsKind.GAME_LIST_ORIENTATION, "Orientation", orientationLabel(orientation)).takeIf { host.gameListTurns(list) },
+            SettingsRow(SettingsKind.GRID_ART, "Art type", s.gameListGridArt.label).takeIf { list == MenuStyle.GRID },
             // Under Carousel: what each game shows, and the picture behind it. Cut-outs and cards are one Carousel, so no row says Backdrop.
             SettingsRow(SettingsKind.CAROUSEL_ART, "Art type", s.carouselArt.label).takeIf { carousel },
             SettingsRow(SettingsKind.GAME_LIST_BACKDROP, "Backdrop", onOff(s.gameListBackdrop)).takeIf { carousel },

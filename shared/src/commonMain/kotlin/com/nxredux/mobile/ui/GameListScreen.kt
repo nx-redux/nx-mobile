@@ -16,6 +16,7 @@ import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.ui.nx.touchIcons
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.GridArt
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
@@ -140,6 +141,7 @@ fun GameListScreen(
     layoutKey: Any? = null,               // the list laid out (its source): a Grid re-reports its columns, a Carousel / Backdrop row snaps, for each
     artBox: Boolean = false,   // Layouts → List art is a boxed picture: the names stop short of it
     carouselArt: CarouselArt = CarouselArt.DEFAULT,   // Layouts → Art type: a Carousel's cards or cut-outs
+    gridArt: GridArt = GridArt.DEFAULT,   // Layouts → the Grid's Art type: square or landscape tiles
     picture: Boolean = style == MenuStyle.BACKDROP,   // the selected game's picture is behind the page (Layouts → Backdrop)
     onSearch: (() -> Unit)? = null,       // the list can be searched: the Search icon (touchscreens)
     onLayout: (() -> Unit)? = null,       // the Layout icon (touchscreens), opening its dropdown
@@ -193,7 +195,7 @@ fun GameListScreen(
             homeGrid = { iconsRoom ->
                 GamesGridScreen(
                     entries, { index.value() }, onSelect, onOpen, onLongPress, onGridLayout, headerInfo ?: info,
-                    { placeLabel(index.value(), entries.size) }, iconsRoom, layoutKey = layoutKey,
+                    { placeLabel(index.value(), entries.size) }, iconsRoom, layoutKey = layoutKey, art = gridArt,
                 )
             },
         )

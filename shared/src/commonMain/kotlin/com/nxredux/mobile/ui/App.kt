@@ -885,7 +885,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value, metaAlways) },
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
             artBox = artLayout.list.boxed,
-            carouselArt = artLayout.carousel, picture = gameListBack(style, artLayout.picture) == GameListBack.BACKDROP,
+            carouselArt = artLayout.carousel, gridArt = artLayout.grid, picture = gameListBack(style, artLayout.picture) == GameListBack.BACKDROP,
             // The Games tab's Search icon is START's there: the global search.
             onSearch = (if (s.isTab) state::openSearch else state::openListSearch).takeIf { icons.search },
             onLayout = state::toggleLayoutMenu.takeIf { icons.layout }, layoutOpen = s.layoutMenu != null,
@@ -906,12 +906,12 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
         NxTextPrompt("Search another name", it, state::artNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) })
     }
     s.layoutMenu?.let { at ->
-        val st = state.settings
+        val look = GameListLook.of(state.settings)
         GameListLayoutPanel(
-            sections = GameListLayouts.sections(st.gameListStyle, dual),
-            inUse = { GameListLayouts.inUse(it, st.gameListStyle, st.gameListOrientation, st.gameListVerticalAlignment, st.carouselArt).index },
+            sections = GameListLayouts.sections(look.style, dual), style = look.style,
+            inUse = { GameListLayouts.inUse(it, look).index },
             highlighted = at,
-            summary = GameListLayouts.summary(st.gameListStyle, st.gameListOrientation, st.gameListVerticalAlignment, st.carouselArt, dual),
+            summary = GameListLayouts.summary(look, dual),
             onPick = state::pickLayoutItem, onDismiss = { state.onButton(NxButton.B) }, onLaidOut = state::layoutPanelLaidOut,
             // every game list keeps its icons where every main menu tab has them
             top = MENU_ICONS_TOP + MENU_ICONS_ROW,

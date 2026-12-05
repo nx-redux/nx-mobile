@@ -80,6 +80,13 @@ internal val Listed.appId: String? get() = game.fileName.takeIf { system.android
 internal fun gameGridTiles(entries: List<Listed>, art: CarouselArt? = null): List<GridTile.Game> =
     entries.map { e -> gameTile(e, e.shown).let { t -> if (art?.card == true) t.copy(card = cardPictures(e, art)) else t } }
 
+/**
+ * A landscape Grid tile's picture: the Carousel's Landscape card chain (landscape art, the hero, the real screenshot)
+ * skipping [failed] urls, last the game's abstract picture.
+ */
+internal fun gridLandscapeArt(e: Listed, failed: Set<String> = emptySet()): TileArt =
+    cardPictures(e, CarouselArt.LANDSCAPE).shown(failed) ?: TileArt(abstractArtFor(e), TileFit.CROP)
+
 private fun cardPictures(e: Listed, art: CarouselArt) = e.game.let { g ->
     CardPictures(
         art, g.squareRef?.value, g.landscapeRef?.value, g.heroRef?.value, g.portraitRef?.value, g.box2dRef?.value,

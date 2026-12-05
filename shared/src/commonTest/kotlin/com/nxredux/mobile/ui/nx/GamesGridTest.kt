@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.settings.GridArt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -19,5 +20,25 @@ class GamesGridTest {
     @Test fun aGameTakesTwoUnits() {
         assertEquals(homePack(List(7) { 2 }, 8), (0 until 7).map { gamesGridCell(it, cols = 8) })
         assertEquals(4, gamesGridColumns(8))
+    }
+
+    // A landscape tile is two square tiles and the gap between them wide, as tall: half the games across.
+    @Test fun aLandscapeGameTakesFourUnits() {
+        assertEquals(homePack(List(5) { 4 }, 8), (0 until 5).map { gamesGridCell(it, cols = 8, art = GridArt.LANDSCAPE) })
+        assertEquals(2, gamesGridColumns(8, GridArt.LANDSCAPE))
+        assertEquals(4, gamesGridColumns(8, GridArt.SQUARE))
+        val nova = homeUnits(HomeFrame(640f, 436f, false, insetStart = 38f, insetEnd = 38f))
+        assertEquals(2 * nova.span(2) + nova.gap, nova.span(gamesGridTileUnits(GridArt.LANDSCAPE)), 0.01f)
+        assertEquals(nova.span(2), nova.span(gamesGridTileUnits(GridArt.SQUARE)), 0.01f)
+    }
+
+    // The columns a Grid gets: the Nova's 4 square become 2 landscape; a phone's 5 become 2; a Pocket's 3 become 1; a tablet's 6 become 3.
+    @Test fun landscapeColumnsOnTheTestDevices() {
+        fun cols(w: Float, h: Float, inset: Float, art: GridArt) = gamesGridColumns(homeUnits(HomeFrame(w, h, false, insetStart = inset, insetEnd = inset)).cols, art)
+        assertEquals(4 to 2, cols(640f, 436f, 38f, GridArt.SQUARE) to cols(640f, 436f, 38f, GridArt.LANDSCAPE))   // Nova
+        assertEquals(5 to 2, cols(844f, 346f, 38f, GridArt.SQUARE) to cols(844f, 346f, 38f, GridArt.LANDSCAPE))   // a phone, landscape
+        assertEquals(3 to 1, cols(480f, 316f, 30f, GridArt.SQUARE) to cols(480f, 316f, 30f, GridArt.LANDSCAPE))   // a Pocket
+        assertEquals(6 to 3, cols(1316f, 779f, 38f, GridArt.SQUARE) to cols(1316f, 779f, 38f, GridArt.LANDSCAPE))   // a tablet
+        assertEquals(2 to 1, gamesGridColumns(4, GridArt.SQUARE) to gamesGridColumns(4, GridArt.LANDSCAPE))   // the narrowest grid still fits one
     }
 }

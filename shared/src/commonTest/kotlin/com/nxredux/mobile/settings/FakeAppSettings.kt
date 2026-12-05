@@ -47,6 +47,7 @@ open class FakeAppSettings(
     override var appIconStyle = com.nxredux.mobile.settings.AppIconStyle.DEFAULT
     override var gameListArt = GameListArt.DEFAULT
     override var carouselArt = CarouselArt.DEFAULT
+    override var gameListGridArt = GridArt.DEFAULT
     override var gameListBackdrop = true
     override var backdropArt = BackdropArt.DEFAULT
     override var menuPageTitle = MenuStyles.DEFAULT_PAGE_TITLE

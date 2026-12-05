@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
@@ -21,25 +22,32 @@ class GameListLayoutsTest {
 
     private fun item(section: LayoutSection, i: Int) = LayoutPanelItem(section, i)
 
+    private fun look(style: MenuStyle, orientation: MenuOrientation = MenuOrientation.HORIZONTAL, alignment: VerticalListAlignment = L, art: CarouselArt = CarouselArt.BOX3D, grid: GridArt = GridArt.SQUARE) =
+        GameListLook(style, orientation, alignment, art, grid)
+
     @Test fun theSectionsListTheStylesOrientationsAndArtTypes() {
-        assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), GameListLayouts.choices(LayoutSection.LAYOUT).map { it.label })
-        assertEquals(listOf("Horizontal", "Vertical left", "Vertical right"), GameListLayouts.choices(LayoutSection.ORIENTATION).map { it.label })
+        val c = MenuStyle.CAROUSEL
+        assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), GameListLayouts.choices(LayoutSection.LAYOUT, c).map { it.label })
+        assertEquals(listOf("Horizontal", "Vertical left", "Vertical right"), GameListLayouts.choices(LayoutSection.ORIENTATION, c).map { it.label })
         assertEquals(CarouselArt.entries, GameListLayouts.arts)
         assertEquals(
             listOf("3D box art", "2D box art", "Wheel", "Mix", "Square art", "Landscape art", "Portrait art"),
-            GameListLayouts.choices(LayoutSection.ART).map { it.label },
+            GameListLayouts.choices(LayoutSection.ART, c).map { it.label },
         )
+        assertEquals(listOf("Square art", "Landscape art"), GameListLayouts.choices(LayoutSection.ART, MenuStyle.GRID).map { it.label })   // the Grid's own
         assertEquals(listOf("Layout", "Orientation", "Art type"), LayoutSection.entries.map { it.label })
     }
 
-    @Test fun onlyACarouselShowsMoreSectionsAndTwoScreensNoOrientation() {
-        for (style in listOf(MenuStyle.LIST, MenuStyle.GRID, MenuStyle.MINIMAL)) {
+    @Test fun aCarouselAndTheGridShowMoreSectionsAndTwoScreensNoOrientation() {
+        for (style in listOf(MenuStyle.LIST, MenuStyle.MINIMAL)) {
             for (dual in listOf(false, true)) assertEquals(listOf(LayoutSection.LAYOUT), GameListLayouts.sections(style, dual), "$style $dual")
         }
+        for (dual in listOf(false, true)) assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART), GameListLayouts.sections(MenuStyle.GRID, dual))
         assertEquals(LayoutSection.entries, GameListLayouts.sections(MenuStyle.CAROUSEL, dual = false))
         assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART), GameListLayouts.sections(MenuStyle.CAROUSEL, dual = true))
         assertEquals(4 + 3 + 7, GameListLayouts.items(MenuStyle.CAROUSEL, dual = false).size)
-        assertEquals(4, GameListLayouts.items(MenuStyle.GRID, dual = false).size)
+        assertEquals(4 + 2, GameListLayouts.items(MenuStyle.GRID, dual = false).size)
+        assertEquals(4, GameListLayouts.items(MenuStyle.LIST, dual = false).size)
     }
 
     @Test fun theChoiceInUseIgnoresWhatItsStyleDoesNotUse() {
@@ -50,18 +58,20 @@ class GameListLayoutsTest {
         assertEquals(1, GameListLayouts.orientationIndex(MenuOrientation.VERTICAL, L))
         assertEquals(2, GameListLayouts.orientationIndex(MenuOrientation.VERTICAL, R))
         assertEquals(4, GameListLayouts.artIndex(CarouselArt.SQUARE))
-        val c = MenuStyle.CAROUSEL
-        assertEquals(item(LayoutSection.LAYOUT, 2), GameListLayouts.inUse(LayoutSection.LAYOUT, c, MenuOrientation.VERTICAL, R, CarouselArt.WHEEL))
-        assertEquals(item(LayoutSection.ORIENTATION, 2), GameListLayouts.inUse(LayoutSection.ORIENTATION, c, MenuOrientation.VERTICAL, R, CarouselArt.WHEEL))
-        assertEquals(item(LayoutSection.ART, 2), GameListLayouts.inUse(LayoutSection.ART, c, MenuOrientation.VERTICAL, R, CarouselArt.WHEEL))
+        val c = look(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, R, CarouselArt.WHEEL, GridArt.LANDSCAPE)
+        assertEquals(item(LayoutSection.LAYOUT, 2), GameListLayouts.inUse(LayoutSection.LAYOUT, c))
+        assertEquals(item(LayoutSection.ORIENTATION, 2), GameListLayouts.inUse(LayoutSection.ORIENTATION, c))
+        assertEquals(item(LayoutSection.ART, 2), GameListLayouts.inUse(LayoutSection.ART, c))   // the Carousel's
+        assertEquals(item(LayoutSection.ART, 1), GameListLayouts.inUse(LayoutSection.ART, c.copy(style = MenuStyle.GRID)))   // the Grid's
     }
 
     @Test fun theSummaryNamesWhatIsInUse() {
-        assertEquals("Carousel · Horizontal · 3D box art", GameListLayouts.summary(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, L, CarouselArt.BOX3D, dual = false))
-        assertEquals("Carousel · Vertical right · Square art", GameListLayouts.summary(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, R, CarouselArt.SQUARE, dual = false))
-        assertEquals("Carousel · Square art", GameListLayouts.summary(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, R, CarouselArt.SQUARE, dual = true))
-        assertEquals("Grid", GameListLayouts.summary(MenuStyle.GRID, MenuOrientation.VERTICAL, R, CarouselArt.SQUARE, dual = false))
-        assertEquals("Minimal", GameListLayouts.summary(MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL, L, CarouselArt.BOX3D, dual = true))
+        assertEquals("Carousel · Horizontal · 3D box art", GameListLayouts.summary(look(MenuStyle.CAROUSEL), dual = false))
+        assertEquals("Carousel · Vertical right · Square art", GameListLayouts.summary(look(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, R, CarouselArt.SQUARE), dual = false))
+        assertEquals("Carousel · Square art", GameListLayouts.summary(look(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, R, CarouselArt.SQUARE), dual = true))
+        assertEquals("Grid · Square art", GameListLayouts.summary(look(MenuStyle.GRID, MenuOrientation.VERTICAL, R, CarouselArt.WHEEL), dual = false))
+        assertEquals("Grid · Landscape art", GameListLayouts.summary(look(MenuStyle.GRID, grid = GridArt.LANDSCAPE), dual = true))
+        assertEquals("Minimal", GameListLayouts.summary(look(MenuStyle.MINIMAL), dual = true))
     }
 
     @Test fun beforeLayoutTheArtPillsWrapThreeToALine() {
@@ -69,6 +79,7 @@ class GameListLayoutsTest {
         assertEquals(listOf(4, 3, 3, 3, 1), rows.map { it.items.size })
         assertEquals(listOf(0.25f, 0.5f, 0.75f), rows[1].centres)
         assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART, LayoutSection.ART, LayoutSection.ART), GameListLayouts.defaultRows(MenuStyle.CAROUSEL, dual = true).map { it.items.first().section })
+        assertEquals(listOf(4, 2), GameListLayouts.defaultRows(MenuStyle.GRID, dual = false).map { it.items.size })
     }
 
     @Test fun theLaidOutLinesCountOnlyWhileTheyHoldWhatShows() {

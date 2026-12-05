@@ -89,6 +89,7 @@ import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.runner.WiiPad
 import com.nxredux.mobile.settings.GameRumble
@@ -3051,8 +3052,8 @@ class AppState(
 
     /**
      * A pick in the game list's Layout panel, by A or a tap: [item] applies at once (a style, a Carousel orientation with
-     * its alignment, or an art type) and the panel stays open with the highlight on it; picking Carousel shows its
-     * sections, any other style hides them. Nothing for an item the panel does not show.
+     * its alignment, or the style's art type) and the panel stays open with the highlight on it; picking Carousel shows its
+     * sections, Grid its own art type, any other style hides them. Nothing for an item the panel does not show.
      */
     fun pickLayoutItem(item: LayoutPanelItem) {
         val s = _screen.value as? Screen.Games ?: return
@@ -3060,15 +3061,19 @@ class AppState(
         when (item.section) {
             LayoutSection.LAYOUT -> applyGameListLayout(item, style = GameListLayouts.all[item.index].style)
             LayoutSection.ORIENTATION -> applyGameListLayout(item, orientation = GameListLayouts.orientations[item.index])
-            LayoutSection.ART -> applyGameListLayout(item, art = GameListLayouts.arts[item.index])
+            LayoutSection.ART ->
+                if (deps.settings.gameListStyle == MenuStyle.GRID) applyGameListLayout(item, gridArt = GameListLayouts.gridArts[item.index])
+                else applyGameListLayout(item, art = GameListLayouts.arts[item.index])
         }
     }
 
     /**
-     * What is given of [style], [orientation] (and a vertical one's alignment) and [art], for every game list. An open
+     * What is given of [style], [orientation] (and a vertical one's alignment), [art] and [gridArt], for every game list. An open
      * Layout panel stays open, its highlight on [highlight].
      */
-    private fun applyGameListLayout(highlight: LayoutPanelItem? = null, style: MenuStyle? = null, orientation: GameListLayout? = null, art: CarouselArt? = null) {
+    private fun applyGameListLayout(
+        highlight: LayoutPanelItem? = null, style: MenuStyle? = null, orientation: GameListLayout? = null, art: CarouselArt? = null, gridArt: GridArt? = null,
+    ) {
         val s = _screen.value as? Screen.Games ?: return
         style?.let { deps.settings.gameListStyle = it }
         orientation?.let {
@@ -3076,7 +3081,8 @@ class AppState(
             it.alignment?.let { side -> deps.settings.gameListVerticalAlignment = side }
         }
         art?.let { deps.settings.carouselArt = it }
-        syncArtLayout()   // the art type the list's cards or cut-outs draw
+        gridArt?.let { deps.settings.gameListGridArt = it }
+        syncArtLayout()   // the art type the list's cards, cut-outs or Grid tiles draw
         gridColumns = 0   // a Grid reports its own columns on its first layout
         _layoutPicks.value++   // the page redraws in the new layout, on the same game
         if (s.layoutMenu != null && highlight != null) _screen.value = s.copy(layoutMenu = highlight)
@@ -3850,7 +3856,7 @@ class AppState(
      * Switcher read this.
      */
     val artLayout: StateFlow<ArtLayout> = _artLayout.asStateFlow()
-    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop) }
+    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop, s.gameListGridArt) }
     /** [artLayout] follows the settings (after Settings' rows and its reset). */
     private fun syncArtLayout() { _artLayout.value = artLayoutNow() }
     /** The art panel; null while closed (always, without a controller). */

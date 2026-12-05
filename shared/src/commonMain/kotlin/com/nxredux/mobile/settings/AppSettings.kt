@@ -207,6 +207,24 @@ enum class CarouselArt(val label: String, val card: Boolean) {
     }
 }
 
+/** Layouts → Art type under the game lists' Grid: what each tile shows, and so its shape. */
+enum class GridArt(val label: String) {
+    /** Square tiles of square art, else the screenshot. */
+    SQUARE("Square art"),
+    /** Tiles two squares (and the gap between them) wide: landscape art, else the hero, else the real screenshot. */
+    LANDSCAPE("Landscape art");
+
+    /** The value [by] places on, wrapping (LEFT -1, RIGHT and A +1). */
+    fun step(by: Int): GridArt = entries.stepFrom(this, by)
+
+    companion object {
+        val DEFAULT = SQUARE
+
+        /** The value stored as [name]; missing or unknown reads as [DEFAULT], the Grid as it was before it had a choice. */
+        fun fromStored(name: String?): GridArt = entries.firstOrNull { it.name == name } ?: DEFAULT
+    }
+}
+
 /** Appearance → Text size: an options row's label as a share of the list label ([ofListLabel]). */
 enum class OptionTextSize(val label: String, val ofListLabel: Float) {
     LARGE("Large", 0.8f), SMALL("Small", 0.6f);
@@ -391,6 +409,8 @@ interface AppSettings {
     var gameListArt: GameListArt
     /** Layouts → Art type: the game lists' Carousel art ([CarouselArt.DEFAULT] 3D box art). */
     var carouselArt: CarouselArt
+    /** Layouts → Art type under the game lists' Grid ([GridArt.DEFAULT] Square art). */
+    var gameListGridArt: GridArt
     /** Layouts → Backdrop: the Carousel's screenshot background (default on). */
     var gameListBackdrop: Boolean
     /**

@@ -512,7 +512,8 @@ internal class OnboardingScreensController(
 
     /**
      * A layout page's value rows, the options its picture shows: the layout, then Home's stats, a tab Carousel's
-     * orientation, or a game list Carousel's orientation, its alignment standing on end, then its Art type and Backdrop.
+     * orientation, or a game list Carousel's orientation, its alignment standing on end, then its Art type and Backdrop, or the
+     * Grid's own Art type.
      */
     private fun onboardingLayoutKinds(step: OnboardingStep): List<SettingsKind> {
         val s = deps.settings
@@ -524,6 +525,7 @@ internal class OnboardingScreensController(
             SettingsKind.GAME_LIST_ORIENTATION.takeIf { category == null && host.gameListTurns(host.gameListLayout().first) },
             SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT.takeIf { category == null && settingsContent.gameListsShot().vertical },
             SettingsKind.CAROUSEL_ART.takeIf { category == null && gameListCarousel() },
+            SettingsKind.GRID_ART.takeIf { category == null && host.gameListLayout().first == MenuStyle.GRID },
             SettingsKind.GAME_LIST_BACKDROP.takeIf { category == null && gameListCarousel() },
             SettingsKind.TAB_SHOWN.takeIf { category == null },   // the Games tab, on the Game lists step
         )
@@ -543,6 +545,7 @@ internal class OnboardingScreensController(
                 SettingsKind.GAME_LIST_ORIENTATION -> NxRow("Orientation", secondary = orientationLabel(s.gameListOrientation), cycleable = true)
                 SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT -> NxRow("Alignment", secondary = verticalAlignmentLabel(s.gameListVerticalAlignment), cycleable = true)
                 SettingsKind.CAROUSEL_ART -> NxRow("Art type", secondary = s.carouselArt.label, cycleable = true)
+                SettingsKind.GRID_ART -> NxRow("Art type", secondary = s.gameListGridArt.label, cycleable = true)
                 SettingsKind.GAME_LIST_BACKDROP -> NxRow("Backdrop", secondary = onOff(s.gameListBackdrop), cycleable = true)
                 SettingsKind.TAB_SHOWN -> NxRow("Games tab", secondary = showHide(s.showGamesTab), cycleable = true)
                 else -> NxRow("Layout", secondary = menuStyleLabel(onboardingLayout(step)), cycleable = true)

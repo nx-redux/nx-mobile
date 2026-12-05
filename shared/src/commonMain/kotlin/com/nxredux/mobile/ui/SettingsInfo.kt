@@ -193,6 +193,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         "What each game shows in a Carousel. A game without it shows art of the same shape. When it is a box kind " +
             "(3D box art, 2D box art, Wheel or Mix), it also chooses the box in the game panel and the Game Switcher.",
     )
+    SettingsKind.GRID_ART -> quiet("What each game shows in the Grid", "What each game shows in the Grid. Landscape tiles are two squares wide.")
     SettingsKind.GAME_LIST_BACKDROP -> quiet("The selected game's picture behind the Carousel.")
     SettingsKind.LAYOUT_OPTIONS -> SettingText(
         "The Layout icon on menu tabs and game lists",

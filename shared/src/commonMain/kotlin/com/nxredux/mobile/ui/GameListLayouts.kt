@@ -1,6 +1,8 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
@@ -32,6 +34,15 @@ enum class LayoutSection(val label: String) { LAYOUT("Layout"), ORIENTATION("Ori
 /** One item of the game list's Layout panel: the [index]th of [section]'s choices ([GameListLayouts.choices]). */
 data class LayoutPanelItem(val section: LayoutSection, val index: Int)
 
+/** What the game lists use, as Layouts stores it: the panel's highlights and summary read it. */
+data class GameListLook(
+    val style: MenuStyle, val orientation: MenuOrientation, val alignment: VerticalListAlignment, val art: CarouselArt, val gridArt: GridArt,
+) {
+    companion object {
+        fun of(s: AppSettings) = GameListLook(s.gameListStyle, s.gameListOrientation, s.gameListVerticalAlignment, s.carouselArt, s.gameListGridArt)
+    }
+}
+
 /**
  * One line of the panel as the pad sees it: [items] left to right and each one's [centres] across (any unit, one per
  * item). A section's wrapped art pills make a line each.
@@ -41,8 +52,8 @@ data class LayoutPanelRow(val items: List<LayoutPanelItem>, val centres: List<Fl
 /**
  * The Layout dropdown at a game list's title (touchscreens only): one panel of sections, the four styles first; while
  * the game lists are a Carousel, its orientation (a vertical one once per alignment; not on two screens, whose list runs
- * across) and its art type below. Every pick applies at once to Layouts → Game list style, Game lists orientation,
- * Vertical alignment or Art type, so every game list follows.
+ * across) and its art type below, while they are a Grid, the Grid's own art type. Every pick applies at once to
+ * Layouts → Game list style, Game lists orientation, Vertical alignment or the style's Art type, so every game list follows.
  */
 object GameListLayouts {
     val all: List<GameListLayout> = listOf(
@@ -61,26 +72,32 @@ object GameListLayouts {
 
     val arts: List<CarouselArt> = CarouselArt.entries
 
-    /** The Art type section's choices as pills, named by the art type's label (their glyph is not drawn). */
-    private val artChoices: List<GameListLayout> = arts.map { GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, it.label) }
+    val gridArts: List<GridArt> = GridArt.entries
 
-    /** The choices [section] lists. */
-    fun choices(section: LayoutSection): List<GameListLayout> = when (section) {
+    /** The Art type section's choices as pills, named by the art type's label (their glyph is not drawn): a Carousel's, the Grid's. */
+    private val artChoices: List<GameListLayout> = arts.map { GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, it.label) }
+    private val gridArtChoices: List<GameListLayout> = gridArts.map { GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, it.label) }
+
+    /** The choices [section] lists while the game lists' stored [style] is in use (Art type is the Grid's own under Grid). */
+    fun choices(section: LayoutSection, style: MenuStyle): List<GameListLayout> = when (section) {
         LayoutSection.LAYOUT -> all
         LayoutSection.ORIENTATION -> orientations
-        LayoutSection.ART -> artChoices
+        LayoutSection.ART -> if (style == MenuStyle.GRID) gridArtChoices else artChoices
     }
 
-    /** The panel's sections while the game lists' stored [style] is in use: a Carousel's two only under it, its orientation not on two screens. */
+    /**
+     * The panel's sections while the game lists' stored [style] is in use: a Carousel's orientation (not on two screens)
+     * and art type, the Grid's art type, nothing more for the rest.
+     */
     fun sections(style: MenuStyle, dual: Boolean): List<LayoutSection> = when {
-        style != MenuStyle.CAROUSEL -> listOf(LayoutSection.LAYOUT)
-        dual -> listOf(LayoutSection.LAYOUT, LayoutSection.ART)
-        else -> LayoutSection.entries
+        style == MenuStyle.CAROUSEL && !dual -> LayoutSection.entries
+        style == MenuStyle.CAROUSEL || style == MenuStyle.GRID -> listOf(LayoutSection.LAYOUT, LayoutSection.ART)
+        else -> listOf(LayoutSection.LAYOUT)
     }
 
     /** Every item the panel shows, top to bottom. */
     fun items(style: MenuStyle, dual: Boolean): List<LayoutPanelItem> =
-        sections(style, dual).flatMap { section -> choices(section).indices.map { LayoutPanelItem(section, it) } }
+        sections(style, dual).flatMap { section -> choices(section, style).indices.map { LayoutPanelItem(section, it) } }
 
     /** The art pills a line holds before the UI has measured how they wrap. */
     private const val ART_PER_LINE = 3
@@ -90,7 +107,7 @@ object GameListLayouts {
      * line, each line's items spread evenly across the panel's width (centres as shares of it), as the panel draws them.
      */
     fun defaultRows(style: MenuStyle, dual: Boolean): List<LayoutPanelRow> = sections(style, dual).flatMap { section ->
-        val count = choices(section).size
+        val count = choices(section, style).size
         (0 until count).chunked(if (section == LayoutSection.ART) ART_PER_LINE else count).map { line ->
             LayoutPanelRow(line.map { LayoutPanelItem(section, it) }, line.indices.map { (it + 1f) / (line.size + 1) })
         }
@@ -106,20 +123,20 @@ object GameListLayouts {
         return measured?.takeIf { m -> m.flatMap { it.items }.let { it.size == shown.size && it.toSet() == shown } } ?: fallback
     }
 
-    /** The item each section has in use: the stored style, orientation with its alignment, art type. */
-    fun inUse(section: LayoutSection, style: MenuStyle, orientation: MenuOrientation, alignment: VerticalListAlignment, art: CarouselArt): LayoutPanelItem =
+    /** The item each section has in use in [look]: the stored style, orientation with its alignment, the style's art type. */
+    fun inUse(section: LayoutSection, look: GameListLook): LayoutPanelItem =
         LayoutPanelItem(
             section,
             when (section) {
-                LayoutSection.LAYOUT -> styleIndex(style)
-                LayoutSection.ORIENTATION -> orientationIndex(orientation, alignment)
-                LayoutSection.ART -> artIndex(art)
+                LayoutSection.LAYOUT -> styleIndex(look.style)
+                LayoutSection.ORIENTATION -> orientationIndex(look.orientation, look.alignment)
+                LayoutSection.ART -> if (look.style == MenuStyle.GRID) gridArts.indexOf(look.gridArt) else artIndex(look.art)
             },
         )
 
-    /** The panel's last line: what the game lists use, a Carousel with its orientation (not on two screens) and art type. */
-    fun summary(style: MenuStyle, orientation: MenuOrientation, alignment: VerticalListAlignment, art: CarouselArt, dual: Boolean): String =
-        sections(style, dual).joinToString(" · ") { choices(it)[inUse(it, style, orientation, alignment, art).index].label }
+    /** The panel's last line: what the game lists use, with a Carousel's orientation (not on two screens) and the style's art type. */
+    fun summary(look: GameListLook, dual: Boolean): String =
+        sections(look.style, dual).joinToString(" · ") { choices(it, look.style)[inUse(it, look).index].label }
 
     /** The style choice of [style] as stored (a Carousel is one whatever its art). */
     fun styleIndex(style: MenuStyle): Int = all.indexOfFirst { it.style == style }.coerceAtLeast(0)
