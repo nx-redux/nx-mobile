@@ -139,6 +139,8 @@ interface ArtSource {
     val enabled: Boolean
     /** The slots it can offer. */
     val slots: Set<ArtSlot>
+    /** One answer carries every kind it has: asking it for more kinds costs no request. */
+    val oneAnswer: Boolean get() = false
     /** It has a system / platform for [ref] (pure). */
     fun knows(ref: LibraryGameRef): Boolean
     /** Once at the start of each job run, before any [find] (per-job state, an up-front quota read). Throws as [find]. */

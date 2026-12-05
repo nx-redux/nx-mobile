@@ -291,7 +291,7 @@ class ArtworkController(
             while (true) {
                 singleLock.withLock {}   // a fetchGame in flight finishes first: its game is never scraped twice at once
                 val refs = host.libraryGames().associateBy { it.gamePath }
-                // Bulk jobs save the options found on the way, never the wide pass.
+                // Bulk jobs save the options their own requests bring, never the wide pass.
                 val (rep, retry) = lock.withLock { replace to retryMisses }
                 runEnd = engine.run(start, { refs[it] }, rep, wide = false, retryMisses = retry, details = true) { publish(it) }
                 start = lock.withLock {
@@ -443,7 +443,7 @@ class ArtworkController(
      * wide pass). [found]: its own run's options so far ([ScrapeEngine.run]'s); none when the job fetched the game.
      */
     override suspend fun fetchGame(gamePath: String, replaceExisting: Boolean, wide: Boolean, found: suspend (List<ArtOption>) -> Unit): FetchResult =
-        fetchOne(gamePath, replaceExisting, wide, found).first
+        fetchOne(gamePath, replaceExisting, wide, found = found).first
 
     /** A job or a single-game fetch is asking the sources (the top screen's info fetch waits it out). */
     val busy: Boolean get() = job != null || single != null || _state.value.phase == JobPhase.RUNNING
@@ -497,7 +497,8 @@ class ArtworkController(
 
     /** [fetchGame], with the sources' stop notes of its own run (none when the job fetched the game). */
     private suspend fun fetchOne(
-        gamePath: String, replaceExisting: Boolean, wide: Boolean, found: suspend (List<ArtOption>) -> Unit = {},
+        gamePath: String, replaceExisting: Boolean, wide: Boolean, listed: Map<String, Set<ArtSlot>> = emptyMap(),
+        found: suspend (List<ArtOption>) -> Unit = {},
     ): Pair<FetchResult, Map<String, String>> = withContext(work) {
         if (!available) return@withContext FetchResult(ItemStatus.SKIPPED, "Fetching isn't available") to emptyMap()
         val ref = host.libraryGames().firstOrNull { it.gamePath == gamePath }
@@ -515,7 +516,7 @@ class ArtworkController(
             } }
             if (!inJob) try {
                 val one = ScrapeState(items = listOf(ScrapeItem(ref.gamePath, ref.tag, ref.name)))
-                val end = engine.run(one, { if (it == gamePath) ref else null }, replace = replaceExisting, startSources = !jobLive, wide = wide, found = { _, o -> found(o) }) {}
+                val end = engine.run(one, { if (it == gamePath) ref else null }, replace = replaceExisting, startSources = !jobLive, wide = wide, listed = listed, found = { _, o -> found(o) }) {}
                 notes = end.notes
                 end.quota?.let { q -> _state.update { it.copy(quota = q) } }
                 val item = end.items.single()
@@ -529,26 +530,40 @@ class ArtworkController(
     }
 
     /**
-     * A game's Change art list. The saved list when the wide search ran for it; otherwise (none saved, only a fetch's
-     * links, or [searchAgain]) the game is fetched with the wide search first ([fetchGame], [replaceExisting] as set).
-     * [autoSearch] false: only [searchAgain] searches (the caller has just run the wide fetch itself). [found]: the
-     * search's options so far, as [fetchGame]'s.
+     * A game's Change art list. The saved list when every source's list of every kind it offers is whole
+     * ([GameOptions.complete]); otherwise the game is fetched with the wide search first ([fetchGame], [replaceExisting]
+     * as set), asking only the lists not whole yet, the saved list shown at once ([found]) and the search's options
+     * added after it. [searchAgain]: the wide search asks every list again. [autoSearch] false: only [searchAgain]
+     * searches (the caller has just run the wide fetch itself).
      */
     override suspend fun artOptions(
         gamePath: String, replaceExisting: Boolean, searchAgain: Boolean, autoSearch: Boolean, found: suspend (List<ArtOption>) -> Unit,
     ): ArtOptionsResult = withContext(work) {
         var saved = store.get(gamePath)
         var note: String? = null
-        if (searchAgain || (autoSearch && (saved == null || !saved.wide))) {
+        val listed = if (searchAgain) emptyMap() else saved?.complete.orEmpty()
+        if (searchAgain || (autoSearch && unlisted(gamePath, listed))) {
             // Searching again may find what SteamGridDB had none of before: Fetch missing asks for it again.
             if (searchAgain) forgetSgdbNone(gamePath)
-            val (r, notes) = fetchOne(gamePath, replaceExisting, wide = true, found)
+            val before = if (searchAgain) emptyList() else saved?.options.orEmpty()
+            if (before.isNotEmpty()) found(before)
+            val shown: suspend (List<ArtOption>) -> Unit = { o ->
+                val keys = before.mapTo(HashSet()) { it.key }
+                found(before + o.filter { keys.add(it.key) })
+            }
+            val (r, notes) = fetchOne(gamePath, replaceExisting, wide = true, listed, shown)
             note = notes.values.joinToString(" · ").ifEmpty { null }
                 ?: r.reason.takeIf { r.status == ItemStatus.ERROR || r.status == ItemStatus.SKIPPED }
             saved = store.get(gamePath)
         }
         val ref = host.libraryGames().firstOrNull { it.gamePath == gamePath }
         ArtOptionsResult(offered(saved?.options.orEmpty()), ref?.let { currentKeys(it, saved) }.orEmpty(), note)
+    }
+
+    /** Some source's list of some kind it offers [gamePath]'s game is not in [listed] (not whole yet). */
+    private suspend fun unlisted(gamePath: String, listed: Map<String, Set<ArtSlot>>): Boolean {
+        val ref = host.libraryGames().firstOrNull { it.gamePath == gamePath } ?: return true
+        return engine.optionLists(ref).any { (src, kinds) -> !listed[src].orEmpty().containsAll(kinds) }
     }
 
     /** [options] as Change art offers them: no SteamGridDB hero (an Android app's either), as landscape art is that kind. */
@@ -714,7 +729,11 @@ class ArtworkController(
         val choices = sg.games(ref.name) ?: return@withContext QuietMatch.OFFLINE
         val games = choices.mapNotNull { c -> c.id.toIntOrNull()?.let { SgdbGame(it, c.name, c.verified, c.year) } }
         val hit = Sgdb.match(games, ref.name) ?: return@withContext QuietMatch.NOT_FOUND
-        withContext(NonCancellable) { infos.updateMatch(ref) { it.found(SourceId.SGDB, hit.id.toString()) } }
+        withContext(NonCancellable) {
+            infos.updateMatch(ref) { it.found(SourceId.SGDB, hit.id.toString()) }
+            // Any SteamGridDB list saved was asked without this game: the list is asked again.
+            tryQuietly { store.forgetComplete(gamePath, SourceId.SGDB) }
+        }
         QuietMatch.MATCHED
     }
 
@@ -751,6 +770,8 @@ class ArtworkController(
         if (!withContext(NonCancellable) { infos.updateMatch(ref) { it.picked(choice.source, choice.id) } }) return@withContext false
         if (choice.source == SourceId.SS) infos.clearMiss(gamePath)
         if (choice.source == SourceId.SGDB) forgetSgdbNone(gamePath)
+        // The source's lists were of the game before: until this search's answer, Change art asks it again.
+        store.forgetComplete(gamePath, choice.source)
         var found: List<ArtOption> = emptyList()
         fetchOne(gamePath, replaceExisting = false, wide = true) { found = it }
         if (found.any { it.source == choice.source }) store.dropOtherGames(gamePath, choice.source, choice.id)

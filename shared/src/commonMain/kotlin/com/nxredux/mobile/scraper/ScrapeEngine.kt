@@ -58,10 +58,11 @@ class ScrapeEngine(
     private val warn: (String) -> Unit = {},
     /**
      * Every candidate the sources offered for a game in the option slots ([OPTION_SLOTS]; ScreenScraper links and
-     * thumbnails without their login), once per game; [wide] is true for the wide pass. The Change art list keeps them
-     * as links.
+     * thumbnails without their login), once per game, with [complete]: per source id, the kinds whose whole list it
+     * answered with (every kind of ScreenScraper's one answer; each kind SteamGridDB answered for). The Change art list
+     * keeps them as links.
      */
-    private val onOptions: suspend (gamePath: String, options: List<ArtOption>, wide: Boolean) -> Unit = { _, _, _ -> },
+    private val onOptions: suspend (gamePath: String, options: List<ArtOption>, complete: Map<String, Set<ArtSlot>>) -> Unit = { _, _, _ -> },
     /**
      * The file slots the user picked for this game (SCREENSHOT, BOX_2D, BOX_3D, WHEEL, MIX): no fetch (Replace existing
      * included) writes, replaces or removes a picked slot's file.
@@ -248,12 +249,15 @@ class ScrapeEngine(
      * named in [ScrapeState.notes] of [start] stay stopped (a chained run of the same job); a new job or Resume clears
      * them. [startSources] false: the sources' [ArtSource.startJob] is not called (a single-game fetch while a job runs
      * on the same sources must not reset that job's per-run state). [wide] (a single-game Change art fetch): the has-art
-     * skips are bypassed and every known source is also asked for its screenshot, grid and hero slots (in the usual
-     * flow's call to it, or after the usual flow for a source it did not ask), only to report the options ([onOptions], with wide = true only when that pass finished:
-     * a pause, a storage failure or a stopped source leaves it false, the hits so far still reported). The usual flow
-     * still writes the slots the game lacks; the wide pass writes nothing, and a source stopping there never changes
-     * the game's status. [found]: each game's options so far, each time a source's answer adds some (the art panel's
-     * tiles while the run goes on; nothing is saved by it, [onOptions] still reports the game's list once at its end).
+     * skips are bypassed and every known source is also asked for its other option kinds (in the usual flow's call to
+     * it, or after the usual flow for a source it did not ask), only to report the options ([onOptions]); with
+     * [listed] (per source id, the kinds whose list the game has whole), a source is not asked for those again, and
+     * one with [ArtSource.oneAnswer] not at all once each kind it would be asked is listed. The usual flow still writes
+     * the slots the game lacks; the wide pass writes nothing, and a source stopping there never changes the game's
+     * status. Without [wide], a source with [ArtSource.oneAnswer] asked for some kinds is asked for every option kind in
+     * the same call (no extra request), so the game's list of each is whole. [found]: each game's options so far,
+     * each time a source's answer adds some (the art panel's tiles while the run goes on; nothing is saved by it,
+     * [onOptions] still reports the game's list once at its end).
      * A looked-up game's info is what its art answer carries. [retryMisses] (Fetch all, Replace): a game's
      * remembered info miss is forgotten before its lookup, so the top screen asks again when this answer brings none;
      * otherwise a miss stays until an answer brings info. [details] (Fetch missing details): a game that has its art but
@@ -262,7 +266,7 @@ class ScrapeEngine(
      */
     suspend fun run(
         start: ScrapeState, games: (String) -> LibraryGameRef?, replace: Boolean = false, startSources: Boolean = true,
-        wide: Boolean = false, retryMisses: Boolean = false, details: Boolean = false,
+        wide: Boolean = false, listed: Map<String, Set<ArtSlot>> = emptyMap(), retryMisses: Boolean = false, details: Boolean = false,
         found: suspend (gamePath: String, options: List<ArtOption>) -> Unit = { _, _ -> },
         update: suspend (ScrapeState) -> Unit,
     ): ScrapeState {
@@ -317,7 +321,8 @@ class ScrapeEngine(
                 val downloading: suspend () -> Unit = { set(i, ItemStatus.DOWNLOADING) }
                 var artInfo: InfoResult? = null
                 val onInfo: (InfoResult) -> Unit = { if (artInfo !is InfoResult.Found) artInfo = it }
-                val result = if (ref.android) scrapeAndroid(ref, stopped, replace, wide, downloading, stop, found, flush) else scrape(ref, known, stopped, replace, wide, listings, downloading, stop, found, flush, onInfo)
+                val lists = if (wide) listed else emptyMap()
+                val result = if (ref.android) scrapeAndroid(ref, stopped, replace, wide, lists, downloading, stop, found, flush) else scrape(ref, known, stopped, replace, wide, lists, listings, downloading, stop, found, flush, onInfo)
                 if (result == null) { blocked = true; set(i, ItemStatus.WAITING); continue }   // every source stopped: Resume retries it
                 artInfo?.let { keepInfo(ref, it) }
                 val ss = ss
@@ -362,16 +367,22 @@ class ScrapeEngine(
     }
 
     /**
-     * One info-only lookup of [ref] ([ScreenScraperSource.info]: no media download), kept as an art lookup's info is
-     * ([keepInfo]): DONE ([INFO]) when found, NOT_FOUND for a miss, ERROR ([INFO_UNREAD]) for an answer that could not
-     * be read; null when ScreenScraper stopped ([stop]). A [JobPause] is thrown on, as for art.
+     * One info-only lookup of [ref] ([ScreenScraperSource.infoWithHits]: no media download), kept as an art lookup's
+     * info is ([keepInfo]): DONE ([INFO]) when found, NOT_FOUND for a miss, ERROR ([INFO_UNREAD]) for an answer that
+     * could not be read; null when ScreenScraper stopped ([stop]). An answer read gives the game's whole ScreenScraper
+     * list ([onOptions]), as an art lookup's does. A [JobPause] is thrown on, as for art.
      */
     private suspend fun lookupInfoOnly(
         ss: ScreenScraperSource, ref: LibraryGameRef, stop: (ArtSource, SourceStop) -> Unit, flush: suspend () -> Unit,
     ): Pair<ItemStatus, String?>? {
         flush()
-        val r = try { ss.info(withMatch(ref)) } catch (e: SourceStop) { stop(ss, e); return null }
+        val (r, hits) = try { ss.infoWithHits(withMatch(ref)) } catch (e: SourceStop) { stop(ss, e); return null }
         keepInfo(ref, r)
+        if (r !is InfoResult.Failed) {
+            val options = ArrayList<ArtOption>()
+            recordOptions(hits, options)
+            withContext(NonCancellable) { onOptions(ref.gamePath, options, mapOf(ss.id to ss.slots)) }
+        }
         return when (r) {
             is InfoResult.Found -> ItemStatus.DONE to INFO
             InfoResult.Missing -> ItemStatus.NOT_FOUND to null
@@ -825,8 +836,8 @@ class ScrapeEngine(
      * ([MIX_INPUTS]); a downloaded one never is.
      */
     private suspend fun scrape(
-        ref: LibraryGameRef, known: List<ArtSource>, stopped: Set<String>, replace: Boolean, wide: Boolean, ls: Listings,
-        downloading: suspend () -> Unit, stop: (ArtSource, SourceStop) -> Unit,
+        ref: LibraryGameRef, known: List<ArtSource>, stopped: Set<String>, replace: Boolean, wide: Boolean,
+        listed: Map<String, Set<ArtSlot>>, ls: Listings, downloading: suspend () -> Unit, stop: (ArtSource, SourceStop) -> Unit,
         found: suspend (gamePath: String, options: List<ArtOption>) -> Unit, flush: suspend () -> Unit,
         onInfo: (InfoResult) -> Unit = {},
     ): Pair<ItemStatus, String?>? {
@@ -837,6 +848,8 @@ class ScrapeEngine(
         /** The SteamGridDB kinds ([RIDE_ALONG]) SteamGridDB answered for, and those it had hits of. */
         val sgAnswered = HashSet<ArtSlot>()
         val sgHad = HashSet<ArtSlot>()
+        /** Per source, the kinds it answered for in this run: their lists are whole ([onOptions]). */
+        val complete = HashMap<String, MutableSet<ArtSlot>>()
         /**
          * A source's answer (ScreenScraper's game info from it to [onInfo]), its game ids noted; the job's state is
          * shown first, as the call may take a while.
@@ -850,11 +863,14 @@ class ScrapeEngine(
                     a.answered.filterTo(sgAnswered) { it in RIDE_ALONG }
                     a.hits.mapNotNullTo(sgHad) { h -> h.slot.takeIf { it in RIDE_ALONG } }
                 }
+                complete.getOrPut(src.id) { HashSet() } += a.answered intersect slots
                 noteIds(a.hits, ids)
                 return a.hits
             }
             val (hits, info) = src.findWithInfo(r, slots)
             info?.let(onInfo)
+            // An answer that could not be read is no list.
+            if (info != null && info !is InfoResult.Failed) complete.getOrPut(src.id) { HashSet() } += slots
             noteIds(hits, ids)
             return hits
         }
@@ -996,13 +1012,11 @@ class ScrapeEngine(
         val askedSlots = HashMap<String, Set<ArtSlot>>()
         /** Per source, the hits of ride-along kinds its usual-flow call carried only for the wide pass, not yet written. */
         val wideRides = HashMap<String, List<ArtHit>>()
-        /** The wide pass ran to its end: no pause, no storage failure, no source stopped that it needed. */
-        var wideDone = false
         /** A source offered a SteamGridDB kind in the ride-along pass. */
         var rideOffered = false
         try {
             for (src in known) {
-                val usual = buildSet {
+                val lacked = buildSet {
                     if (needBox) addAll(src.slots intersect BOX_SLOTS)
                     if (want3d && ArtSlot.BOX_3D in src.slots) add(ArtSlot.BOX_3D)
                     if (want2d) addAll(src.slots intersect BOX_2D_SLOTS)
@@ -1012,11 +1026,18 @@ class ScrapeEngine(
                     if (wantMix && ArtSlot.MIX in src.slots) add(ArtSlot.MIX)
                     if (isNotEmpty()) addAll(wantRide intersect src.slots)
                 }
-                // The wide pass's slots ride on this call (a second lookup could cost another request): their hits are
-                // only recorded, the writes below stay gated by what the game lacks, and a source asked only for them
-                // never counts toward the game's status.
-                val wanted = if (wide) usual + (src.slots intersect optionSlots) else usual
+                // The wide pass's slots ride on this call (a second lookup could cost another request), as do every
+                // option kind of a source whose one answer carries them all: their hits are only recorded, the writes
+                // below stay gated by what the game lacks, and a source asked only for them never counts toward the
+                // game's status.
+                val rides = when {
+                    wide -> src.slots intersect optionSlots
+                    src.oneAnswer && lacked.isNotEmpty() -> src.slots intersect optionSlots
+                    else -> emptySet()
+                }
+                val wanted = unlisted(src, lacked + rides, listed)
                 if (wanted.isEmpty()) continue
+                val usual = lacked intersect wanted
                 val counts = usual.isNotEmpty()
                 if (src.id in stopped) { if (counts) stoppedBefore++; continue }
                 if (counts) asked++
@@ -1070,7 +1091,7 @@ class ScrapeEngine(
             // the hits it carried, with no request). Landscape art written here may still stand in for the screenshot.
             for (src in known) {
                 if (storageFailed || wantRide.isEmpty()) break
-                val slots = wantRide intersect src.slots
+                val slots = unlisted(src, wantRide intersect src.slots, listed)
                 if (slots.isEmpty()) continue
                 val carried = wideRides.remove(src.id)
                 val hits = if (carried != null) carried else {
@@ -1088,19 +1109,17 @@ class ScrapeEngine(
             // The wide pass: every option slot a source offers that it was not asked yet (a source the usual flow
             // skipped or stopped at), hits recorded only.
             if (wide && !storageFailed) {
-                var complete = true
                 for (src in known) {
-                    val slots = (src.slots intersect optionSlots) - askedSlots[src.id].orEmpty()
-                    if (slots.isEmpty()) continue
-                    if (src.id in stopped) { complete = false; continue }
-                    record(try { ask(src, slots) } catch (e: SourceStop) { stop(src, e); complete = false; continue })
+                    val slots = unlisted(src, (src.slots intersect optionSlots) - askedSlots[src.id].orEmpty(), listed)
+                    if (slots.isEmpty() || src.id in stopped) continue
+                    record(try { ask(src, slots) } catch (e: SourceStop) { stop(src, e); continue })
                 }
-                wideDone = complete
             }
         } catch (p: JobPause) { paused = p }
         saveIds(ref, ids)
         if (!wide) rememberSgdbAnswer(ref, sgAnswered, sgHad)
-        if (options.isNotEmpty() || wide) withContext(NonCancellable) { onOptions(ref.gamePath, options, wide && wideDone) }
+        val lists = complete.filterValues { it.isNotEmpty() }
+        if (options.isNotEmpty() || lists.isNotEmpty()) withContext(NonCancellable) { onOptions(ref.gamePath, options, lists) }
         // No source's mix: the app builds one from what the game has after the fetch, once nothing paused (a paused
         // game is fetched again, its mix with it) and no source with mixes stopped (it is asked again later). Never over
         // a downloaded, picked or hand-placed mix, Replace included: only where there is none or the app built it.
@@ -1149,6 +1168,27 @@ class ScrapeEngine(
             offered -> ItemStatus.NOT_FOUND to "No artwork"
             else -> ItemStatus.NOT_FOUND to null
         }
+    }
+
+    /**
+     * [slots] less the kinds whose list the game has whole from [src] ([listed]); none at all for a source with
+     * [ArtSource.oneAnswer] once each is listed (asking it any kind gives every one).
+     */
+    private fun unlisted(src: ArtSource, slots: Set<ArtSlot>, listed: Map<String, Set<ArtSlot>>): Set<ArtSlot> {
+        val done = listed[src.id] ?: return slots
+        return if (!src.oneAnswer) slots - done else if (done.containsAll(slots)) emptySet() else slots
+    }
+
+    /**
+     * Per source that would be asked for [ref]'s Change art list (its [sourcesFor]), the option kinds it offers while
+     * switched on: the kinds a wide run asks.
+     */
+    fun optionLists(ref: LibraryGameRef): Map<String, Set<ArtSlot>> {
+        val ex = extras()
+        return sourcesFor(ref).associate { src ->
+            val kinds = if (ref.android && src.id == SourceId.SGDB) ANDROID_SGDB_SLOTS else src.slots
+            src.id to kinds.filterTo(HashSet()) { it in OPTION_SLOTS && ex.fetches(it) && it in src.slots }
+        }.filterValues { it.isNotEmpty() }
     }
 
     /** Adds [hits] in the option slots to [options] (links and thumbnails without a ScreenScraper login); true when any were. */
@@ -1383,7 +1423,7 @@ class ScrapeEngine(
      * on stopped ([stop]).
      */
     private suspend fun scrapeAndroid(
-        ref: LibraryGameRef, stopped: Set<String>, replace: Boolean, wide: Boolean,
+        ref: LibraryGameRef, stopped: Set<String>, replace: Boolean, wide: Boolean, listed: Map<String, Set<ArtSlot>>,
         downloading: suspend () -> Unit, stop: (ArtSource, SourceStop) -> Unit,
         found: suspend (gamePath: String, options: List<ArtOption>) -> Unit, flush: suspend () -> Unit,
     ): Pair<ItemStatus, String?>? {
@@ -1400,7 +1440,8 @@ class ScrapeEngine(
         val sgdbOnly = !replace && !wide && (ArtSlot.SCREENSHOT in picks || androidHave(ref)?.screenshot == true)
         if (sgdbOnly && wantRide.isEmpty()) { ensureAndroidMix(ref); return ItemStatus.SKIPPED to HAS_ART }
         val options = ArrayList<ArtOption>()
-        var wideDone = false
+        /** Per source, the kinds it answered for in this run: their lists are whole ([onOptions]). */
+        val complete = HashMap<String, Set<ArtSlot>>()
         var paused: JobPause? = null
         var result: Pair<ItemStatus, String?>? = null
         /** Records [hits] and reports the options so far ([found]) when they added any. */
@@ -1414,10 +1455,12 @@ class ScrapeEngine(
         var sgWrote = false
         var storeFailed = false
         try {
-            if (!sgdbOnly && ss != null) {
+            // Change art with ScreenScraper's list whole already: it is not asked again.
+            if (!sgdbOnly && ss != null && unlisted(ss, ss.slots, listed).isNotEmpty()) {
                 if (ss.id in stopped) return null
                 flush()
                 val hit = try { ss.androidScreenshot(ref.name) } catch (e: SourceStop) { stop(ss, e); return null }
+                complete[ss.id] = ss.slots
                 when (hit) {
                     is AndroidHit.Screenshot -> { hit.gameId?.let { ids[SourceId.SS] = it }; record(ss.androidHits(hit.medias, hit.gameId)) }
                     is AndroidHit.NoScreenshot -> { hit.gameId?.let { ids[SourceId.SS] = it }; record(ss.androidHits(hit.medias, hit.gameId)) }
@@ -1437,13 +1480,14 @@ class ScrapeEngine(
             // from that answer.
             val sgSlots = when {
                 sg == null -> emptySet()
-                wide -> ANDROID_SGDB_SLOTS.filterTo(HashSet()) { ex.fetches(it) && it in sg.slots }
+                wide -> unlisted(sg, ANDROID_SGDB_SLOTS.filterTo(HashSet()) { ex.fetches(it) && it in sg.slots }, listed)
                 else -> wantRide
             }
             if (sg != null && sgSlots.isNotEmpty()) {
                 if (sg.id in stopped) sgStopped = true else try {
                     flush()
                     val a = sg.findAnswered(withMatch(ref), sgSlots)
+                    complete[sg.id] = a.answered intersect sgSlots
                     a.answered.filterTo(sgAnswered) { it in RIDE_ALONG }
                     a.hits.mapNotNullTo(sgHad) { h -> h.slot.takeIf { it in RIDE_ALONG } }
                     noteIds(a.hits, ids)
@@ -1460,12 +1504,12 @@ class ScrapeEngine(
                     }
                 } catch (e: SourceStop) { stop(sg, e); sgStopped = true }
             }
-            wideDone = !sgStopped
         } catch (p: JobPause) { paused = p }
         saveIds(ref, ids)
         if (!wide) rememberSgdbAnswer(ref, sgAnswered, sgHad)
         if (sgWrote) withContext(NonCancellable) { onAndroidArt() }
-        if (options.isNotEmpty() || wide) withContext(NonCancellable) { onOptions(ref.gamePath, options, wide && wideDone && paused == null) }
+        val lists = complete.filterValues { it.isNotEmpty() }
+        if (options.isNotEmpty() || lists.isNotEmpty()) withContext(NonCancellable) { onOptions(ref.gamePath, options, lists) }
         paused?.let { throw it }
         if (storeFailed) return ItemStatus.ERROR to "Couldn't save the art"
         val sgLabel = sg?.shortLabel

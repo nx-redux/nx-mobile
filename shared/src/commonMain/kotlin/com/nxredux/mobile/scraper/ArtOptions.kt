@@ -32,12 +32,17 @@ data class ArtOption(
 }
 
 /**
- * A game's saved options, in the order found; [wide] = the wide pass ran; [picks] = the picked option's [ArtOption.key]
- * per file slot ([ArtSlot.fileSlot]: SCREENSHOT, BOX_2D, BOX_3D, WHEEL, MIX, SQUARE, LANDSCAPE, PORTRAIT), or
- * [ArtOptionStore.CLEARED] for a slot whose art the user deleted; each protected from fetches.
+ * A game's saved options, in the order found; [complete] = per source id, the hit kinds whose whole list it has given
+ * (Change art asks it only for the others); [picks] = the picked option's [ArtOption.key] per file slot
+ * ([ArtSlot.fileSlot]: SCREENSHOT, BOX_2D, BOX_3D, WHEEL, MIX, SQUARE, LANDSCAPE, PORTRAIT), or
+ * [ArtOptionStore.CLEARED] for a slot whose art the user deleted; each protected from fetches. [wide] is only read: an
+ * older file's mark that every list was complete, turned into [complete] when loaded.
  */
 @Serializable
-data class GameOptions(val options: List<ArtOption> = emptyList(), val wide: Boolean = false, val picks: Map<ArtSlot, String> = emptyMap())
+data class GameOptions(
+    val options: List<ArtOption> = emptyList(), val wide: Boolean = false, val picks: Map<ArtSlot, String> = emptyMap(),
+    val complete: Map<String, Set<ArtSlot>> = emptyMap(),
+)
 
 /**
  * The per-game option links, one JSON file in app-private storage ([ArtworkHost.writePrivate]), loaded once and saved
@@ -66,8 +71,11 @@ class ArtOptionStore(private val host: ArtworkHost, private val name: String = F
             host.writePrivate(BAD_NAME, text)   // keep the unreadable file aside; a throw here: not cached
             emptyMap()
         }
-        map.mapValues { (_, g) -> g.withoutDroppedSources() }.toMutableMap().also { games = it }
+        map.mapValues { (_, g) -> g.withoutDroppedSources().withoutWide() }.toMutableMap().also { games = it }
     }
+
+    private fun GameOptions.withoutWide(): GameOptions =
+        if (!wide) this else copy(wide = false, complete = CURRENT_SOURCES.associateWith { ArtSlot.entries.toSet() })
 
     private fun GameOptions.withoutDroppedSources(): GameOptions {
         val (kept, dropped) = options.partition { it.source in CURRENT_SOURCES }
@@ -80,13 +88,26 @@ class ArtOptionStore(private val host: ArtworkHost, private val name: String = F
     /** The game's saved options, or null when it has none; options of a source this build no longer has, and picks of them, are dropped when loaded. */
     suspend fun get(gamePath: String): GameOptions? = mutex.withLock { load()[gamePath] }
 
-    /** Merges [options] into the game's list by key (new ones last, existing order and picks kept); [wide] sticks once true. */
-    suspend fun record(gamePath: String, options: List<ArtOption>, wide: Boolean) = mutex.withLock {
+    /**
+     * Merges [options] into the game's list by key (new ones last, existing order and picks kept), and [complete] (per
+     * source, the kinds whose whole list these are) into its complete lists.
+     */
+    suspend fun record(gamePath: String, options: List<ArtOption>, complete: Map<String, Set<ArtSlot>>) = mutex.withLock {
         val map = load()
         val old = map[gamePath] ?: GameOptions()
         val known = old.options.mapTo(HashSet()) { it.key }
         val merged = old.options + options.filter { known.add(it.key) }
-        map[gamePath] = old.copy(options = merged, wide = old.wide || wide)
+        val lists = old.complete.toMutableMap()
+        for ((src, slots) in complete) if (slots.isNotEmpty()) lists[src] = lists[src].orEmpty() + slots
+        map[gamePath] = old.copy(options = merged, complete = lists)
+        save(map)
+    }
+
+    /** [source]'s lists of the game are no longer complete (its game changed): Change art asks it again. */
+    suspend fun forgetComplete(gamePath: String, source: String) = mutex.withLock {
+        val map = load()
+        val old = map[gamePath]?.takeIf { source in it.complete } ?: return@withLock
+        map[gamePath] = old.copy(complete = old.complete - source)
         save(map)
     }
 

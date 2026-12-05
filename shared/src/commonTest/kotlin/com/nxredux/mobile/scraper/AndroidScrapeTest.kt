@@ -25,7 +25,7 @@ class AndroidScrapeTest {
         var kinds: ArtExtras = ArtExtras(),
     ) {
         val http = FakeHttp().apply { clock = { scope.testScheduler.currentTime } }
-        val options = mutableListOf<Triple<String, List<ArtOption>, Boolean>>()
+        val options = mutableListOf<Triple<String, List<ArtOption>, Map<String, Set<ArtSlot>>>>()
         /** Each early report ([ScrapeEngine.run]'s found) with the full-size downloads made by then. */
         val found = mutableListOf<Pair<List<ArtOption>, Int>>()
         val picks = mutableMapOf<String, Set<ArtSlot>>()
@@ -218,9 +218,9 @@ class AndroidScrapeTest {
         assertEquals(setOf(pgo.fileName), rig.files.keys)
         assertTrue(store.others.isEmpty())                                                // only the screenshot is written
         assertEquals(listOf("https://m/pgo-ss.png"), rig.http.calls.filter { it.startsWith("https://m/") })
-        val (path, options, wide) = rig.options.single()
+        val (path, options, complete) = rig.options.single()
         assertEquals(pgo.gamePath, path)
-        assertEquals(false, wide)
+        assertEquals(mapOf(SourceId.SS to ScraperMedia.SLOTS.toSet()), complete)   // its one lookup carries every kind
         assertEquals(setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D, ArtSlot.WHEEL), options.map { it.slot }.toSet())   // no 3D box
         assertTrue(options.all { it.source == SourceId.SS && it.gameId == "42" && it.thumb != null })
         assertEquals("https://m/pgo-box.png", options.single { it.slot == ArtSlot.BOX_2D }.url)
@@ -244,8 +244,8 @@ class AndroidScrapeTest {
         rig.http.on("https://cdn2.", OK_PNG)
         rig.run(listOf(tetris), wide = true)
         assertTrue(rig.http.calls.any { it.contains("search/autocomplete/Tetris") })
-        val (_, options, wide) = rig.options.single()
-        assertEquals(true, wide)
+        val (_, options, complete) = rig.options.single()
+        assertEquals(mapOf(SourceId.SS to ScraperMedia.SLOTS.toSet(), SourceId.SGDB to setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL)), complete)
         // Each SteamGridDB kind in its own tab, as a ROM game's; logos too. No hero: landscape art has its own slot.
         assertEquals(
             setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL),

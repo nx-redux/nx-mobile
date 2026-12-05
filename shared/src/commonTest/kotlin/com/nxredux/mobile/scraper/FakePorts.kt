@@ -138,7 +138,7 @@ fun ssEngine(
     onArt: suspend (String, ArtRefs) -> Unit, onWritten: suspend (List<Pair<String, ArtOrigin?>>) -> Unit,
     androidArt: AndroidArtStore? = null, onAndroidArt: suspend () -> Unit = {}, more: List<ArtSource> = emptyList(),
     logged: LoggedArt = LoggedArt.NONE,
-    onOptions: suspend (String, List<ArtOption>, Boolean) -> Unit = { _, _, _ -> }, picked: suspend (String) -> Set<ArtSlot> = { emptySet() },
+    onOptions: suspend (String, List<ArtOption>, Map<String, Set<ArtSlot>>) -> Unit = { _, _, _ -> }, picked: suspend (String) -> Set<ArtSlot> = { emptySet() },
     extras: () -> ArtExtras = { ArtExtras() }, pixels: PixelCodec? = null, warn: (String) -> Unit = {},
     infoFiles: PrivateFiles? = null,
 ) = ScrapeEngine(
@@ -337,3 +337,6 @@ suspend fun FakeRomsSource.putMedia(slot: String, name: String, bytes: ByteArray
 suspend fun GameInfoStore.put(ref: LibraryGameRef, s: StoredGameInfo): Boolean =
     (!s.hasFacts || writeFacts(ref, SsGameInfo(s.synopsis, s.genre, s.year, s.publisher, s.lang), s.ssId, s.fetchedAt)) &&
         updateMatch(ref) { s.match }
+
+/** Every source's list of every kind complete: a saved list Change art asks no one for. */
+val ALL_LISTS: Map<String, Set<ArtSlot>> = listOf(SourceId.SS, SourceId.LIBRETRO, SourceId.SGDB).associateWith { ArtSlot.entries.toSet() }

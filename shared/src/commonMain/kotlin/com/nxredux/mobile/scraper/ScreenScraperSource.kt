@@ -77,6 +77,7 @@ class ScreenScraperSource(
     override val label = "ScreenScraper"
     override val enabled: Boolean get() = auth().available
     override val slots: Set<ArtSlot> = ScraperMedia.SLOTS.toSet()
+    override val oneAnswer = true
     override fun knows(ref: LibraryGameRef): Boolean = ref.systemId() != null
 
     private val pacer = Pacer(RATE_MS, now, sleep)
@@ -119,10 +120,14 @@ class ScreenScraperSource(
         val systemId = ref.systemId() ?: return emptyList<ArtHit>() to null
         countLookup()
         val answer = lookup(ref, systemId)
-        val found = answer.found ?: return emptyList<ArtHit>() to answer.info()
+        return hitsOf(answer, wanted) to answer.info()
+    }
+
+    /** [answer]'s game's media in [wanted], ranked as [find] gives them. */
+    private fun hitsOf(answer: Answer, wanted: Set<ArtSlot>): List<ArtHit> {
+        val found = answer.found ?: return emptyList()
         val offered = ScraperMedia.alternates(found.medias)
-        val hits = ScraperMedia.SLOTS.filter { it in wanted }.flatMap { s -> offered[s].orEmpty().map { ArtHit(s, it.url, origin(found.id, it), note = it.region, thumb = ScraperRequest.thumb(it.url)) } }
-        return hits to answer.info()
+        return ScraperMedia.SLOTS.filter { it in wanted }.flatMap { s -> offered[s].orEmpty().map { ArtHit(s, it.url, origin(found.id, it), note = it.region, thumb = ScraperRequest.thumb(it.url)) } }
     }
 
     /**
@@ -130,10 +135,14 @@ class ScreenScraperSource(
      * counted and paced as one.
      * Throws [SourceStop] / [JobPause] as [find] does; [InfoResult.Missing] when [ref] has no system.
      */
-    internal suspend fun info(ref: LibraryGameRef): InfoResult {
-        val systemId = ref.systemId() ?: return InfoResult.Missing
+    internal suspend fun info(ref: LibraryGameRef): InfoResult = infoWithHits(ref).first
+
+    /** [info], with every kind of the same answer's media as [find] gives them (no extra request). */
+    internal suspend fun infoWithHits(ref: LibraryGameRef): Pair<InfoResult, List<ArtHit>> {
+        val systemId = ref.systemId() ?: return InfoResult.Missing to emptyList()
         countLookup()
-        return lookup(ref, systemId).info()
+        val answer = lookup(ref, systemId)
+        return answer.info() to hitsOf(answer, slots)
     }
 
     /** The signed-in user's quota (paced), or null when not signed in or the call failed. */

@@ -41,7 +41,7 @@ typealias ScrapeEngineFactory = (
     onWritten: suspend (List<Pair<String, ArtOrigin?>>) -> Unit,
     onAndroidArt: suspend () -> Unit,
     logged: LoggedArt,
-    onOptions: suspend (gamePath: String, options: List<ArtOption>, wide: Boolean) -> Unit,
+    onOptions: suspend (gamePath: String, options: List<ArtOption>, complete: Map<String, Set<ArtSlot>>) -> Unit,
     picked: suspend (gamePath: String) -> Set<ArtSlot>,
 ) -> ScrapeEngine
 
@@ -94,7 +94,7 @@ interface ArtOptionsPort {
     /**
      * The game's Change art list; [searchAgain]: the wide search runs again first. [autoSearch] false: the saved list
      * as it is, never searched for (the read right after the panel's own Fetch art). [found]: as [fetchGame]'s, while
-     * the search runs.
+     * the search runs (the saved list first, then the search's additions).
      */
     suspend fun artOptions(
         gamePath: String, replaceExisting: Boolean, searchAgain: Boolean = false, autoSearch: Boolean = true,

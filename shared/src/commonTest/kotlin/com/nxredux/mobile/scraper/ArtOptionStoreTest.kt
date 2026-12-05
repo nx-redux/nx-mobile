@@ -15,24 +15,56 @@ class ArtOptionStoreTest {
 
     private fun host() = FakeHost(emptyList())
 
+    private companion object {
+        val NONE = emptyMap<String, Set<ArtSlot>>()
+        val ALL = mapOf(SourceId.SS to setOf(ArtSlot.SCREENSHOT), SourceId.SGDB to setOf(ArtSlot.GRID))
+    }
+
+    @Test fun complete_lists_merge_per_source_and_kind() = runTest {
+        val h = host()
+        val s = ArtOptionStore(h)
+        s.record("g", listOf(a), mapOf(SourceId.SS to setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D)))
+        s.record("g", listOf(c), mapOf(SourceId.SGDB to setOf(ArtSlot.SQUARE), SourceId.SS to setOf(ArtSlot.WHEEL)))
+        val g = ArtOptionStore(h).get("g")!!   // read back from the saved file
+        assertEquals(mapOf(SourceId.SS to setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.WHEEL), SourceId.SGDB to setOf(ArtSlot.SQUARE)), g.complete)
+        s.forgetComplete("g", SourceId.SGDB)
+        assertEquals(setOf(SourceId.SS), ArtOptionStore(h).get("g")!!.complete.keys)
+        assertEquals(listOf(a, c), s.get("g")!!.options)
+    }
+
+    @Test fun an_older_file_marked_wide_reads_as_every_list_complete() = runTest {
+        val h = host().apply {
+            files["art_options2.json"] = """{"g":{"options":[{"slot":"SCREENSHOT","url":"http://x/a","source":"screenscraper"}],"wide":true},"h":{"options":[],"wide":false}}"""
+        }
+        val s = ArtOptionStore(h)
+        val g = s.get("g")!!
+        for (src in listOf(SourceId.SS, SourceId.LIBRETRO, SourceId.SGDB)) assertEquals(ArtSlot.entries.toSet(), g.complete[src])
+        assertEquals(1, g.options.size)
+        assertTrue(s.get("h")!!.complete.isEmpty())
+        s.record("h", emptyList(), NONE)   // saved in the new shape, read again the same
+        val again = ArtOptionStore(h)
+        assertEquals(g.complete, again.get("g")!!.complete)
+        assertTrue(again.get("h")!!.complete.isEmpty())
+    }
+
     @Test fun record_merges_by_key_keeps_order_and_pick() = runTest {
         val s = ArtOptionStore(host())
-        s.record("g", listOf(a, b), false)
+        s.record("g", listOf(a, b), NONE)
         s.setPick("g", ArtSlot.SCREENSHOT, a.key)
-        s.record("g", listOf(b, c), true)
+        s.record("g", listOf(b, c), ALL)
         val g = s.get("g")!!
         assertEquals(listOf(a, b, c), g.options)
-        assertTrue(g.wide)
+        assertEquals(ALL, g.complete)
         assertEquals(mapOf(ArtSlot.SCREENSHOT to a.key), g.picks)
         assertTrue(s.picked("g", ArtSlot.SCREENSHOT))
         assertFalse(s.picked("g", ArtSlot.BOX_2D))
-        s.record("h", listOf(c), false)
+        s.record("h", listOf(c), NONE)
         assertEquals(mapOf("g" to setOf(ArtSlot.SCREENSHOT)), s.picks())
     }
 
     @Test fun an_option_from_a_dropped_source_is_not_returned() = runTest {
         val h = host()
-        ArtOptionStore(h).record("g", listOf(ArtOption(ArtSlot.BOX_2D, "https://t/a.png", "thegamesdb"), ArtOption(ArtSlot.BOX_2D, "https://s/b.png", SourceId.SS)), wide = true)
+        ArtOptionStore(h).record("g", listOf(ArtOption(ArtSlot.BOX_2D, "https://t/a.png", "thegamesdb"), ArtOption(ArtSlot.BOX_2D, "https://s/b.png", SourceId.SS)), ALL)
         assertEquals(listOf(SourceId.SS), ArtOptionStore(h).get("g")!!.options.map { it.source })
     }
 
@@ -40,7 +72,7 @@ class ArtOptionStoreTest {
         val h = host()
         val s = ArtOptionStore(h)
         val old = ArtOption(ArtSlot.BOX_2D, "https://t/a.png", "thegamesdb")
-        s.record("g", listOf(old), wide = false)
+        s.record("g", listOf(old), NONE)
         s.setPick("g", ArtSlot.BOX_2D, old.key)
         assertTrue(ArtOptionStore(h).get("g")!!.picks.isEmpty())
     }
@@ -49,7 +81,7 @@ class ArtOptionStoreTest {
         val h = host()
         val s = ArtOptionStore(h)
         val old = ArtOption(ArtSlot.BOX_2D, "https://t/a.png", "thegamesdb")
-        s.record("g", listOf(old), wide = false)
+        s.record("g", listOf(old), NONE)
         s.setPick("g", ArtSlot.BOX_2D, old.key)
         val fresh = ArtOptionStore(h)   // read back from the saved file
         assertEquals(emptySet<ArtSlot>(), fresh.pickedSlots("g"))
@@ -60,19 +92,19 @@ class ArtOptionStoreTest {
     @Test fun a_grid_and_hero_with_one_asset_id_are_both_kept() = runTest {
         val s = ArtOptionStore(host())
         val hero = c.copy(slot = ArtSlot.HERO, url = "http://x/h")
-        s.record("g", listOf(c, hero), false)
+        s.record("g", listOf(c, hero), NONE)
         assertEquals(listOf(c, hero), s.get("g")!!.options)
     }
 
     @Test fun persists_across_instances() = runTest {
         val h = host()
-        ArtOptionStore(h).apply { record("g", listOf(a, c), true); setPick("g", ArtSlot.BOX_2D, c.key) }
-        assertEquals(GameOptions(listOf(a, c), true, mapOf(ArtSlot.BOX_2D to c.key)), ArtOptionStore(h).get("g"))
+        ArtOptionStore(h).apply { record("g", listOf(a, c), ALL); setPick("g", ArtSlot.BOX_2D, c.key) }
+        assertEquals(GameOptions(listOf(a, c), picks = mapOf(ArtSlot.BOX_2D to c.key), complete = ALL), ArtOptionStore(h).get("g"))
     }
 
     @Test fun drop_option_clears_pick_when_it_was_the_pick() = runTest {
         val s = ArtOptionStore(host())
-        s.record("g", listOf(a, b), false)
+        s.record("g", listOf(a, b), NONE)
         s.setPick("g", ArtSlot.SCREENSHOT, a.key)
         s.setPick("g", ArtSlot.BOX_2D, c.key)
         s.dropOption("g", a.key)
@@ -94,8 +126,8 @@ class ArtOptionStoreTest {
 
     @Test fun forget_scope_and_all() = runTest {
         val s = ArtOptionStore(host())
-        s.record("g1", listOf(a, b), false)
-        s.record("g2", listOf(c), false)
+        s.record("g1", listOf(a, b), NONE)
+        s.record("g2", listOf(c), NONE)
         assertEquals(mapOf("g1" to setOf(a.key, b.key)), s.forget(setOf("g1")))
         assertNull(s.get("g1"))
         assertEquals(listOf(c), s.get("g2")!!.options)
@@ -106,13 +138,13 @@ class ArtOptionStoreTest {
     @Test fun unreadable_file_is_not_saved_over() = runTest {
         val h = host().apply { failRead = true }
         val s = ArtOptionStore(h)
-        assertFailsWith<IllegalStateException> { s.record("g", listOf(a), false) }
+        assertFailsWith<IllegalStateException> { s.record("g", listOf(a), NONE) }
         assertTrue(h.writes.isEmpty())
     }
 
     @Test fun corrupt_file_is_kept_aside_then_store_starts_empty() = runTest {
         val h = host().apply { files["art_options2.json"] = "not json" }
-        ArtOptionStore(h).record("g", listOf(a), false)
+        ArtOptionStore(h).record("g", listOf(a), NONE)
         assertEquals("not json", h.files["art_options2.bad.json"])
         assertEquals(listOf(a), ArtOptionStore(h).get("g")!!.options)
     }

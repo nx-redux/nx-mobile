@@ -28,7 +28,7 @@ class ScrapeEngineTest {
         pickedBy: suspend (String) -> Set<ArtSlot> = { picked }, var extras: ArtExtras = ArtExtras(),
         source: RomsSource = fs, infoFiles: PrivateFiles? = null,
     ) {
-        val options = mutableListOf<Triple<String, List<ArtOption>, Boolean>>()
+        val options = mutableListOf<Triple<String, List<ArtOption>, Map<String, Set<ArtSlot>>>>()
         /** Each early report ([ScrapeEngine.run]'s found) with the full-size downloads made by then. */
         val found = mutableListOf<Triple<String, List<ArtOption>, Int>>()
         val http = FakeHttp().apply { clock = { scope.testScheduler.currentTime } }
@@ -48,6 +48,8 @@ class ScrapeEngineTest {
 
     private val tetris = Scrape.homeGame("Tetris.gb")
     private val zelda = Scrape.homeGame("Zelda.gb")
+    /** Every kind ScreenScraper's one answer carries: its whole list once it answered. */
+    private val ssAll = ScraperMedia.SLOTS.toSet()
 
     @Test fun pacesApiCallsButNotImages() = runTest {
         val rig = Rig(this)
@@ -393,9 +395,9 @@ class ScrapeEngineTest {
             """{"response":{"jeu":{"id":"42","medias":[{"type":"ss","region":"us","url":"$signed&media=ss(us)"},{"type":"ss","region":"eu","url":"$signed&media=ss(eu)"},{"type":"box-2D","region":"us","url":"https://m/b.png"}]}}}""",
         ))
         rig.run(listOf(tetris))   // nothing downloads (404): every source is asked
-        val (path, options, wide) = rig.options.single()
+        val (path, options, complete) = rig.options.single()
         assertEquals(tetris.gamePath, path)
-        assertEquals(false, wide)
+        assertEquals(mapOf(SourceId.SS to ssAll, "sgdb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), complete)
         assertEquals(listOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.SCREENSHOT, ArtSlot.GRID, ArtSlot.GRID, ArtSlot.HERO), options.map { it.slot })
         val shots = options.filter { it.slot == ArtSlot.SCREENSHOT }
         fun bare(u: String?) = u != null && "devid" !in u && "devpassword" !in u && "ssid" !in u && "sspassword" !in u && "jeuid=42" in u
@@ -414,7 +416,10 @@ class ScrapeEngineTest {
         assertTrue(rig.written.none { it.first.contains("screenshot") || it.first.contains("hero") }, rig.written.toString())
         assertEquals(1, rig.http.count("t-3d"))   // the box is still fetched again
         assertEquals(0, rig.http.count("t-ss"))
-        assertTrue(rig.options.all { o -> o.second.none { it.slot == ArtSlot.SCREENSHOT || it.slot == ArtSlot.HERO } })
+        // ScreenScraper's one answer still lists its screenshots as choices; SteamGridDB is not asked for a hero.
+        val options = rig.options.single().second
+        assertTrue(options.any { it.source == SourceId.SS && it.slot == ArtSlot.SCREENSHOT }, "$options")
+        assertTrue(options.none { it.slot == ArtSlot.HERO }, "$options")
     }
 
     @Test fun pick_made_mid_run_is_not_overwritten() = runTest {
@@ -445,7 +450,41 @@ class ScrapeEngineTest {
         assertEquals(0, rig.found.first().third)
         assertEquals(listOf(SourceId.SS, SourceId.SS), rig.found.first().second.map { it.source })
         assertEquals(rig.options.single().second, rig.found.last().second)   // the end's list is the last one reported
-        assertTrue(rig.options.single().third)
+        assertEquals(setOf(SourceId.SS, "alt", "sgdb"), rig.options.single().third.keys)
+    }
+
+    @Test fun a_bulk_run_lists_every_kind_of_screenscrapers_answer_with_no_extra_request() = runTest {
+        val rig = Rig(this)
+        rig.http.on("romnom=Tetris.gb", found("ss" to "https://m/t-ss.png", "box-3D" to "https://m/t-3d.png", "box-2D" to "https://m/t-2d.png", "wheel" to "https://m/t-w.png", "mixrbv2" to "https://m/t-mix.png"))
+        rig.http.on("https://m/", OK_PNG)
+        rig.run(listOf(tetris.copy(have = ArtHave(box = true))))   // lacks only its screenshot
+        assertEquals(1, rig.http.count("jeuInfos"))
+        assertEquals(listOf("https://m/t-ss.png"), rig.http.calls.filter { it.startsWith("https://m/") })   // only what it lacked is written
+        val (_, options, complete) = rig.options.single()
+        assertEquals(mapOf(SourceId.SS to ssAll), complete)
+        assertEquals(setOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.WHEEL), options.map { it.slot }.toSet() - ArtSlot.MIX)
+    }
+
+    @Test fun a_wide_run_asks_only_the_lists_not_listed_yet() = runTest {
+        val alt = FakeSource("alt", setOf(ArtSlot.SCREENSHOT, ArtSlot.GRID))
+        alt.offer("Tetris.gb", ArtSlot.GRID, "https://t/g.png")
+        val rig = Rig(this, more = listOf(alt))
+        rig.http.on("romnom=Tetris.gb", found("ss" to "https://m/t-ss.png"))
+        val game = tetris.copy(have = Scrape.HAS_ART)
+        // ScreenScraper's whole list and the other source's screenshots are saved: only its grids are asked.
+        rig.engine.run(ScrapeState(items = listOf(Scrape.item(game))), { game }, wide = true, listed = mapOf(SourceId.SS to ssAll, "alt" to setOf(ArtSlot.SCREENSHOT))) {}
+        assertEquals(0, rig.http.count("jeuInfos"))
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID)), alt.asked)
+        assertEquals(mapOf("alt" to setOf(ArtSlot.GRID)), rig.options.single().third)
+        // ScreenScraper with one kind missing from its list is asked for every kind (its answer costs the same).
+        rig.engine.run(ScrapeState(items = listOf(Scrape.item(game))), { game }, wide = true, listed = mapOf(SourceId.SS to ssAll - ArtSlot.WHEEL, "alt" to alt.slots)) {}
+        assertEquals(1, rig.http.count("jeuInfos"))
+        assertEquals(1, alt.asked.size)
+        assertEquals(mapOf(SourceId.SS to ssAll), rig.options.last().third)
+        // Every list whole: no one is asked.
+        rig.engine.run(ScrapeState(items = listOf(Scrape.item(game))), { game }, wide = true, listed = mapOf(SourceId.SS to ssAll, "alt" to alt.slots)) {}
+        assertEquals(1, rig.http.count("jeuInfos"))
+        assertEquals(1, alt.asked.size)
     }
 
     @Test fun bulk_run_reports_nothing_early_without_a_listener() = runTest {
@@ -478,8 +517,8 @@ class ScrapeEngineTest {
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.GRID)), alt.asked)
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), sgdb.asked)
         assertTrue(rig.written.isEmpty() && rig.arts.isEmpty() && rig.http.count("m/t-") == 0, rig.written.toString())
-        val (_, options, wide) = rig.options.single()
-        assertTrue(wide)
+        val (_, options, complete) = rig.options.single()
+        assertEquals(mapOf(SourceId.SS to ssAll, "alt" to alt.slots, "sgdb" to sgdb.slots), complete)
         assertEquals(setOf(SourceId.SS, "alt", "sgdb"), options.map { it.source }.toSet())
         assertEquals(5, options.size)   // ScreenScraper's screenshot and 3D box, the other source's two, SteamGridDB's hero
     }
@@ -489,8 +528,8 @@ class ScrapeEngineTest {
         val signed = "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=D&devpassword=P&ssid=U&sspassword=W&jeuid=42"
         rig.http.on("romnom=Tetris.gb", found("box-3D" to "$signed&media=box-3D", "box-2D" to "$signed&media=box-2D", "ss" to "$signed&media=ss", "wheel" to "$signed&media=wheel"))
         rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), wide = true)
-        val (_, options, wide) = rig.options.single()
-        assertTrue(wide)
+        val (_, options, complete) = rig.options.single()
+        assertEquals(mapOf(SourceId.SS to ssAll), complete)
         assertEquals(setOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.WHEEL), options.map { it.slot }.toSet())
         for (o in options) {
             val thumb = assertNotNull(o.thumb)
@@ -573,30 +612,30 @@ class ScrapeEngineTest {
         assertEquals("Key refused", end.notes["sgdb"])
     }
 
-    @Test fun wide_source_stop_does_not_mark_wide() = runTest {
+    @Test fun wide_source_stop_leaves_its_lists_incomplete() = runTest {
         val sgdb = FakeSource("sgdb", setOf(ArtSlot.GRID, ArtSlot.HERO))
         sgdb.fail = { SourceStop("Key refused") }
         val alt = FakeSource("alt", setOf(ArtSlot.SCREENSHOT))
         alt.offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://t/s.png")
         val rig = Rig(this, more = listOf(alt, sgdb))
         rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), wide = true)
-        val (_, options, wide) = rig.options.single()
-        assertEquals(false, wide)
+        val (_, options, complete) = rig.options.single()
+        assertEquals(setOf(SourceId.SS, "alt"), complete.keys)
         assertEquals(listOf("alt"), options.map { it.source })
     }
 
-    @Test fun wide_pause_does_not_mark_wide() = runTest {
+    @Test fun wide_pause_leaves_the_list_incomplete() = runTest {
         val rig = Rig(this)
         rig.http.on("romnom=Tetris.gb", HttpResult(-1, null))
         val end = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), wide = true)
         assertEquals(JobPhase.PAUSED, end.phase)
-        assertEquals(false, rig.options.single().third)
+        assertTrue(rig.options.none { SourceId.SS in it.third }, "${rig.options}")
     }
 
     @Test fun wide_with_no_hits_reports_empty() = runTest {
         val rig = Rig(this)
         rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), wide = true)
-        assertEquals(Triple(tetris.gamePath, emptyList<ArtOption>(), true), rig.options.single())
+        assertEquals(Triple(tetris.gamePath, emptyList<ArtOption>(), mapOf(SourceId.SS to ssAll)), rig.options.single())
     }
 
     @Test fun write_pick_replaces_screenshot_and_logs_origin() = runTest {
