@@ -1975,11 +1975,11 @@ class AppState(
     }
 
     /**
-     * The scan behind [load] and [rescan]. A home that fails as gone while its card reports mounted is scanned once more
+     * The scan behind [load] and [rescan] ([moveArt]: the user started it, so the extras' art moves home after it). A home that fails as gone while its card reports mounted is scanned once more
      * after [LibraryScanner.REMOUNT_RETRY_MILLIS] ([retried] false): inside the provider's lag after a mount, even at a
      * cold start with no fitting index, where no offline record gives the home its grace pass. [kept]: see [rescan].
      */
-    private suspend fun scanNow(root: ContentRef, then: ((List<SystemFolder>) -> Unit)?, kept: (() -> Unit)? = null, retried: Boolean = false) {
+    private suspend fun scanNow(root: ContentRef, then: ((List<SystemFolder>) -> Unit)?, kept: (() -> Unit)? = null, retried: Boolean = false, moveArt: Boolean = false) {
         runCatching {
             // Revoked access can list a file home as empty rather than fail: never scan (and so never store) that as an emptied library.
             if (FileRefs.isFile(root) && deps.source.isOffline(root)) throw IllegalStateException(ACCESS_OFF)
@@ -2012,7 +2012,7 @@ class AppState(
             .onSuccess {
                 libraryDirty = false   // the index is this scan's
                 homeReadable()
-                moveExtraArtOnce()
+                if (moveArt) moveExtraArtInBackground(it)
                 collectionCounter.refreshCollectionsFlag()   // the scan just walked the tree, so the first show can carry the row
                 showSystems(it.playableSystems(readHidden()))
                 then?.invoke(systemsCache)
@@ -2025,7 +2025,7 @@ class AppState(
                 }
                 if (!retried && e !is OldPick && isGone(e) && !deps.source.isOffline(root)) {
                     delay(LibraryScanner.REMOUNT_RETRY_MILLIS)
-                    scanNow(root, then, kept, retried = true)
+                    scanNow(root, then, kept, retried = true, moveArt = moveArt)
                     return
                 }
                 if (e is OldPick) {
@@ -2135,7 +2135,6 @@ class AppState(
         homeReadable()
         ensureSkeleton(root)
         collectionCounter.refreshCollectionsFlag()   // the probe showed the tree readable: the Collections row may appear now
-        moveExtraArtOnce()
     }
 
     /**
@@ -2568,7 +2567,7 @@ class AppState(
      * harmless. B cannot stop it: the scan commits in steps (the in-memory index, the stored copy, then dropped extras
      * and the main rows), so a cancel between them would leave them disagreeing.
      */
-    private fun rescanFromSettings(section: SettingsSection = SettingsSection.LIBRARY, row: SettingsKind = SettingsKind.RESCAN) {
+    private fun rescanFromSettings(section: SettingsSection = SettingsSection.LIBRARY, row: SettingsKind = SettingsKind.RESCAN, byUser: Boolean = false) {
         val root = home() ?: run { showPickFolder(); return }
         dismissNotice()   // a tap reaches openSelected without onButton's dismissal; a notice raised by this scan still wins below
         val backToRow = { settingsUi.showSettingsOn(section, row) }
@@ -2580,6 +2579,7 @@ class AppState(
                     if (_notice.value == null) showNotice("Library rescanned: ${gamesLabel(systems.sumOf { it.gameCount })}")   // a Lost access or not-available notice from this scan wins
                 },
                 kept = backToRow,
+                moveArt = byUser,
             )
         }
     }
@@ -3558,7 +3558,7 @@ class AppState(
                     SettingsKind.HOME -> pickHome()
                     SettingsKind.ADD_EXTRA -> pickExtra()
                     SettingsKind.EXTRA -> settingsUi.refreshSettings(confirm = row.extra)
-                    SettingsKind.RESCAN -> rescanFromSettings()
+                    SettingsKind.RESCAN -> rescanFromSettings(byUser = true)
                     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
                     SettingsKind.LAYOUT_GAME_LISTS, SettingsKind.LAYOUT_TITLE_HINTS, SettingsKind.LAYOUT_SWITCHER ->
                         SettingsSection.entries.firstOrNull { it.opener == row.kind }?.let { settingsUi.openSubPage(s, it) }
@@ -3804,6 +3804,12 @@ class AppState(
 
         override suspend fun flushArt() = libraryIndex.flushArt()
 
+        /** A bulk fetch's queue reads the index: the moved art is read into it first. */
+        override suspend fun moveExtraArt() {
+            val index = libraryIndex.snapshot ?: return
+            if (moveExtraArt(index)) withContext(uiContext) { checkArt(reuse = false) }?.join()
+        }
+
         /** The art store has the new screenshot: the console is rebuilt from it, on the UI's thread. */
         override suspend fun refreshAndroidConsole() = withContext(uiContext) { applyAndroidConsole() }
 
@@ -3824,40 +3830,45 @@ class AppState(
      * lists them all, so its counts never rest on a provider's folder times (it follows a coming-back check in flight, which
      * is let finish: cancelled, it could stop between its index write and the refresh after it).
      */
-    private fun checkArt(reuse: Boolean) {
+    private fun checkArt(reuse: Boolean): Job? {
         val running = artCheck?.takeIf { it.isActive }
-        if (running != null && (reuse || !artCheckReused)) return
+        if (running != null && (reuse || !artCheckReused)) return running
         val phase = artworkScreens?.job?.value?.phase
-        if (phase == com.nxredux.mobile.scraper.JobPhase.RUNNING) return
-        if (libraryIndex.snapshot == null) return
+        if (phase == com.nxredux.mobile.scraper.JobPhase.RUNNING) return null
+        if (libraryIndex.snapshot == null) return null
         artCheckReused = reuse
-        artCheck = scope.launch {
+        val check = scope.launch {
             running?.join()
             val from = libraryIndex.snapshot ?: return@launch
             val art = tryOrAny({ return@launch }) { scanner.readArt(from, reuse) }
             mutateIndex(IndexRefresh(rows = true, openList = true, ui = true)) { current -> current?.takeIf { it === from }?.withArt(art) } ?: return@launch
             withContext(uiContext) { artworkScreens?.libraryChanged() }
         }
+        artCheck = check
+        return check
     }
 
-    /** [moveExtraArtOnce] ran in this process. */
-    private var extraArtMoveStarted = false
+    /**
+     * After a scan the user started (Rescan in Settings → Library): the art of the extra folders it listed that are not
+     * done yet moves from their home mirrors into the home console folders ([moveExtraArt]), in the background. Scans the
+     * app starts itself (start, return, a card back, a changed setting) never move files unasked; offline extras wait.
+     */
+    private fun moveExtraArtInBackground(index: LibraryIndex) {
+        if (artworkController == null || index.extras.isEmpty()) return
+        scope.launch(deps.compute) {
+            if (moveExtraArt(index)) withContext(uiContext) { checkArt(reuse = false) }
+        }
+    }
 
     /**
-     * Once per start, with the library readable: the extra folders' art still in their home mirrors moves into the home
-     * console folders ([ArtworkController.moveExtraArt]), in the background; the extras offline or not listed wait for
-     * a later start. Art the move changed is read again ([checkArt]).
+     * Moves the extra folder games' art and info of [index] home ([ArtworkController.moveExtraArt]) for the extras it
+     * listed; a done extra costs one marker read. True when files moved, so the index's art refs are stale.
      */
-    private fun moveExtraArtOnce() {
-        val c = artworkController ?: return
-        val index = libraryIndex.snapshot ?: return
-        if (extraArtMoveStarted || index.extras.isEmpty()) return
-        extraArtMoveStarted = true
+    private suspend fun moveExtraArt(index: LibraryIndex): Boolean {
+        val c = artworkController ?: return false
+        if (index.extras.isEmpty()) return false
         val listed = index.extras.map { it.id }.toSet() - index.offline.toSet()
-        scope.launch(deps.compute) {
-            val moved = tryOrAny({ false }) { c.moveExtraArt(deps.source, ContentRef(index.home), listed, extraFolderGames(index)) }
-            if (moved) withContext(uiContext) { checkArt(reuse = false) }
-        }
+        return tryOrAny({ false }) { c.moveExtraArt(deps.source, ContentRef(index.home), listed, extraFolderGames(index)) }
     }
 
     /**

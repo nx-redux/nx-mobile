@@ -99,7 +99,7 @@ class ArtworkScreensTest {
         override fun setHome(on: Boolean) {}
     }
 
-    private class Rig(val state: AppState, val http: FakeHttp, val settings: Settings, val notices: MutableList<String>, val opened: MutableList<String> = ArrayList())
+    private class Rig(val state: AppState, val http: FakeHttp, val settings: Settings, val notices: MutableList<String>, val opened: MutableList<String> = ArrayList(), val source: FakeRomsSource? = null)
 
     /**
      * GB (Tetris, Zelda with a mix), GBA (Mario), MD (Sonic); [available] false = a build without dev credentials;
@@ -119,8 +119,9 @@ class ArtworkScreensTest {
         media: Map<String, ByteArray> = emptyMap(),   // more art files in GB's .media, by "<slot>/<file>"
         fitter: com.nxredux.mobile.scraper.ImageFitter = FakeFitter(),
         zeldaShot: Boolean = true,   // Zelda's hand-placed screenshot
+        unmounted: Boolean = false,   // the extra folder's volume is out
     ): Rig {
-        val source = FakeRomsSource(
+        val fake = FakeRomsSource(
             dirs = mapOf(
                 "Home" to listOf("Roms"),
                 "Home/Roms" to listOf("Game Boy (GB)", "Game Boy Advance (GBA)", "Sega Genesis (MD)") + listOfNotNull(arcade?.let { "Arcade (FBN)" }),
@@ -135,6 +136,10 @@ class ArtworkScreensTest {
             ) + media.keys.groupBy({ "Home/Roms/Game Boy (GB)/.media/" + it.substringBefore('/') }, { it.substringAfter('/') }),
             bytes = media.mapKeys { "Home/Roms/Game Boy (GB)/.media/${it.key}" },
         )
+        val source: com.nxredux.mobile.library.RomsSource = if (!unmounted) fake else object : com.nxredux.mobile.library.RomsSource by fake {
+            override suspend fun listChildren(dir: ContentRef) = if (dir.value == "sd/Loose") throw IllegalArgumentException("gone") else fake.listChildren(dir)
+            override suspend fun isOffline(tree: ContentRef) = tree.value == "sd/Loose"
+        }
         val settings = Settings().apply {
             if (unassigned) extraFolders = listOf(ExtraFolder("x1", ContentRef("sd/Loose")))
             androidConsoleApps = consoleApps; androidGamesAsked = true
@@ -175,7 +180,7 @@ class ArtworkScreensTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { state.notice.collect { it?.let(notices::add) } }
         state.load()
         advanceUntilIdle()
-        return Rig(state, http, settings, notices, opened)
+        return Rig(state, http, settings, notices, opened, fake)
     }
 
     private fun AppState.openArtwork() {
@@ -352,6 +357,60 @@ class ArtworkScreensTest {
         val r = rig(unassigned = true)
         r.state.openArtwork()
         assertEquals(3, r.missing())   // the Unassigned game is in no console's count
+    }
+
+    private val moved = "extra_art_moved.txt"
+    private suspend fun PrivateFiles.marker() = read(moved).orEmpty()
+
+    /** Settings → Library → Rescan, pressed. */
+    private fun TestScope.userRescan(state: AppState) {
+        state.openSettings(SettingsSection.LIBRARY)
+        val rows = assertIs<Screen.Settings>(state.screen.value).rows
+        state.select(rows.indexOfFirst { it.kind == SettingsKind.RESCAN })
+        state.onButton(NxButton.A)
+        advanceUntilIdle()
+    }
+
+    @Test fun the_startup_scan_moves_no_art() = runTest {
+        val files = MemoryPrivateFiles()
+        rig(unassigned = true, files = files)
+        assertEquals("", files.marker())
+    }
+
+    @Test fun a_rescan_the_user_starts_moves_a_listed_extras_art_home() = runTest {
+        val files = MemoryPrivateFiles()
+        val r = rig(unassigned = true, files = files)
+        userRescan(r.state)
+        assertEquals("Home|x1\n", files.marker())
+    }
+
+    @Test fun a_rescan_the_user_starts_leaves_an_offline_extras_art_where_it_is() = runTest {
+        val files = MemoryPrivateFiles()
+        val r = rig(unassigned = true, files = files, unmounted = true)
+        userRescan(r.state)
+        assertEquals("", files.marker())
+    }
+
+    @Test fun starting_on_the_stored_library_moves_nothing_until_a_fetch_starts() = runTest {
+        val store = com.nxredux.mobile.storage.MemoryLibraryIndexStore()
+        rig(unassigned = true, store = store)   // the first start scans and stores the index
+        val files = MemoryPrivateFiles()
+        val r = rig(unassigned = true, store = store, files = files)
+        assertEquals("", files.marker())
+        r.state.openArtwork()
+        assertEquals("", files.marker())
+        r.state.pick(ArtworkAction.FETCH_MISSING)
+        advanceUntilIdle()
+        assertEquals("Home|x1\n", files.marker())
+    }
+
+    @Test fun a_done_extra_costs_no_listing() = runTest {
+        var host: com.nxredux.mobile.scraper.ArtworkHost? = null
+        val r = rig(unassigned = true, onHost = { host = it })
+        userRescan(r.state)
+        val before = r.source!!.listings
+        host!!.moveExtraArt()
+        assertEquals(before, r.source.listings)
     }
 
     /** Fetch by console's missing counts summed (the page shows no counts), back on the page after. */
