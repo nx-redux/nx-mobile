@@ -5006,31 +5006,24 @@ class AppStateTest {
         assertEquals(MenuStyle.MINIMAL, settings.gameListStyle)
     }
 
-    @Test fun the_dual_screen_layout_dropdown_offers_no_vertical_carousel_or_backdrop() = runTest {
+    @Test fun the_dual_screen_layout_panel_has_no_orientation_section() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.CAROUSEL; gameListOrientation = MenuOrientation.VERTICAL }
         val state = searchState(settings)
         state.onDualMenu(true)
         state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
         state.toggleLayoutMenu()
-        assertEquals(2, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // Carousel
+        val panel = { assertIs<Screen.Games>(state.screen.value).layoutMenu }
+        assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 2), panel())   // Carousel
         state.onButton(NxButton.DOWN)
-        assertEquals(2, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // one row: DOWN stays
-        repeat(5) { state.onButton(NxButton.RIGHT) }
-        assertEquals(3, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // Minimal, the last of four
-        state.onButton(NxButton.A)
-        assertEquals(MenuStyle.MINIMAL, settings.gameListStyle)
-        state.toggleLayoutMenu()
-        state.pickLayout(2)                                                      // Carousel: straight to its art type, no orientation
-        assertEquals(LayoutMenuStep.ART, assertIs<Screen.Games>(state.screen.value).layoutStep)
-        assertEquals(CarouselArt.BOX3D.ordinal, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // the art in use
-        state.pickLayout(CarouselArt.SQUARE.ordinal)
-        assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle)
+        assertEquals(LayoutSection.ART, panel()?.section)                 // straight to the art types, no orientation
+        state.pickLayoutItem(LayoutPanelItem(LayoutSection.ART, CarouselArt.SQUARE.ordinal))
         assertEquals(CarouselArt.SQUARE, settings.carouselArt)
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)    // the stored one is kept for one screen
-        state.toggleLayoutMenu()
-        state.pickLayout(2)
-        state.onButton(NxButton.B)                                               // back from the art type: the style step, not an orientation
-        assertEquals(LayoutMenuStep.STYLE, assertIs<Screen.Games>(state.screen.value).layoutStep)
+        assertEquals(LayoutPanelItem(LayoutSection.ART, CarouselArt.SQUARE.ordinal), panel())   // still open, on the pick
+        state.pickLayoutItem(LayoutPanelItem(LayoutSection.ORIENTATION, 0))     // not shown on two screens: nothing
+        assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
+        state.onButton(NxButton.B)
+        assertNull(panel())
     }
 
     // SELECT + Left / Right: the page's previous or next layout as its Layout dropdown lists them, wrapping, the new one
@@ -10170,43 +10163,42 @@ class AppStateTest {
         state.onButton(NxButton.R2)                                          // Bravo
         val at = state.selection.value.index
         state.toggleLayoutMenu()
-        assertEquals(0, state.gamesTab().layoutMenu)                         // on the layout in use
+        val list = LayoutPanelItem(LayoutSection.LAYOUT, 0)
+        assertEquals(list, state.gamesTab().layoutMenu)                      // on the layout in use
         // Open, the tab's keys are the dropdown's: no tab switch, jump, search, menu or panel.
         for (b in listOf(NxButton.R1, NxButton.L1, NxButton.R2, NxButton.L2, NxButton.LEFT, NxButton.START, NxButton.X, NxButton.Y, NxButton.MENU)) {
             state.onButton(b)
             val tab = state.gamesTab()
-            assertEquals(0, tab.layoutMenu, "$b closed the dropdown")
+            assertEquals(list, tab.layoutMenu, "$b closed the dropdown")
             assertNull(tab.search, "$b searched"); assertNull(tab.menu, "$b opened a menu")
             assertEquals(at, state.selection.value.index, "$b moved the highlight")
         }
         assertNull(state.raPanel.value)
         state.swipeTab(1); state.selectTab(2)                                // nor a swipe or a tap on the tab row
-        assertEquals(0, state.gamesTab().layoutMenu)
+        assertEquals(list, state.gamesTab().layoutMenu)
         state.onButton(NxButton.RIGHT)                                       // the next style, not the list's page
-        assertEquals(1, state.gamesTab().layoutMenu)
+        assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 1), state.gamesTab().layoutMenu)
         assertEquals(at, state.selection.value.index)
         state.onButton(NxButton.LEFT)
-        state.onButton(NxButton.DOWN)                                        // one row: stays
-        assertEquals(0, state.gamesTab().layoutMenu)
+        state.onButton(NxButton.DOWN)                                        // List shows no other section: stays
+        assertEquals(list, state.gamesTab().layoutMenu)
         repeat(2) { state.onButton(NxButton.RIGHT) }
-        state.onButton(NxButton.A)                                           // Carousel: asks its orientation next
-        assertEquals(LayoutMenuStep.ORIENTATION, state.gamesTab().layoutStep)
-        assertEquals(MenuStyle.LIST, settings.gameListStyle)                 // nothing applied yet
-        state.onButton(NxButton.RIGHT)
-        state.onButton(NxButton.A)                                           // vertical left: then the art type
-        assertEquals(LayoutMenuStep.ART, state.gamesTab().layoutStep)
-        state.onButton(NxButton.A)                                           // the art in use
-        assertNull(state.gamesTab().layoutMenu)
-        assertEquals(LayoutMenuStep.STYLE, state.gamesTab().layoutStep)
+        state.onButton(NxButton.A)                                           // Carousel: applies, the panel stays
         assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle)
+        assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 2), state.gamesTab().layoutMenu)
+        state.onButton(NxButton.DOWN)                                        // into the orientations it shows now, the nearest across
+        assertEquals(LayoutPanelItem(LayoutSection.ORIENTATION, 1), state.gamesTab().layoutMenu)
+        state.onButton(NxButton.RIGHT)
+        state.onButton(NxButton.A)                                           // vertical right
+        assertEquals(LayoutPanelItem(LayoutSection.ORIENTATION, 2), state.gamesTab().layoutMenu)
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
+        assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
         assertEquals(MenuOrientation.VERTICAL, state.currentOrientation())  // the tab redraws in it
         assertEquals("Bravo", state.highlighted())                           // on the same game
-        state.toggleLayoutMenu()
-        state.pickLayout(1)                                                  // a tap: Grid
+        state.pickLayoutItem(LayoutPanelItem(LayoutSection.LAYOUT, 1))       // a tap: Grid
         assertEquals(MenuStyle.GRID, settings.gameListStyle)
+        assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 1), state.gamesTab().layoutMenu)
         assertEquals("Bravo", state.highlighted())
-        state.toggleLayoutMenu()
         assertTrue(state.back())                                             // B closes the dropdown first
         assertNull(state.gamesTab().layoutMenu)
         state.toggleLayoutMenu()
@@ -10232,7 +10224,8 @@ class AppStateTest {
         val after = state.gamesTab()
         assertNotSame(before.entries, after.entries)
         assertTrue(after.entries.any { it.game.shownName == "Gamma" })
-        assertEquals(1, after.layoutMenu)                                    // still open, on the same choice
+        assertNotNull(after.layoutMenu)
+        assertEquals(before.layoutMenu, after.layoutMenu)                    // still open, on the same choice
     }
 
     @Test fun b_in_the_games_tab_is_the_menus_b() = runTest {
@@ -15344,73 +15337,75 @@ class AppStateTest {
         assertSame(list, state.screen.value)
     }
 
-    // The Layout dropdown sets the game list style and orientation for every game list.
-    @Test fun the_layout_dropdown_sets_every_game_lists_style_and_orientation() = runTest {
+    // The Layout panel sets the game list style, orientation and art type for every game list, each at once.
+    @Test fun the_layout_panel_applies_each_pick_and_stays_open() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.LIST; gameListOrientation = MenuOrientation.HORIZONTAL }
         val state = searchState(settings)
         state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
         state.onButton(NxButton.DOWN)
         val row = state.selection.value.index
+        val panel = { assertIs<Screen.Games>(state.screen.value).layoutMenu }
+        fun item(section: LayoutSection, i: Int) = LayoutPanelItem(section, i)
         state.toggleLayoutMenu()
-        assertEquals(0, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // on the layout in use
-        assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), GameListLayouts.choices(LayoutMenuStep.STYLE, dual = false).map { it.label })
+        assertEquals(item(LayoutSection.LAYOUT, 0), panel())   // on the layout in use
         state.onButton(NxButton.UP)
-        assertEquals(0, assertIs<Screen.Games>(state.screen.value).layoutMenu)
-        state.onButton(NxButton.DOWN)   // one row
-        assertEquals(0, assertIs<Screen.Games>(state.screen.value).layoutMenu)
+        assertEquals(item(LayoutSection.LAYOUT, 0), panel())
+        state.onButton(NxButton.DOWN)   // List: the Layout section alone
+        assertEquals(item(LayoutSection.LAYOUT, 0), panel())
         repeat(2) { state.onButton(NxButton.RIGHT) }
-        state.onButton(NxButton.A)   // Carousel
-        var at = assertIs<Screen.Games>(state.screen.value)
-        assertEquals(LayoutMenuStep.ORIENTATION, at.layoutStep)
-        assertEquals(0, at.layoutMenu)   // the stored orientation: Horizontal
-        assertEquals(MenuStyle.LIST, settings.gameListStyle)
-        state.onButton(NxButton.RIGHT); state.onButton(NxButton.A)   // Vertical left
-        at = assertIs<Screen.Games>(state.screen.value)
-        assertEquals(LayoutMenuStep.ART, at.layoutStep)
-        assertEquals(CarouselArt.BOX3D.ordinal, at.layoutMenu)   // the stored art
-        state.onButton(NxButton.B)   // back to the orientation, on the one picked
-        at = assertIs<Screen.Games>(state.screen.value)
-        assertEquals(LayoutMenuStep.ORIENTATION, at.layoutStep)
-        assertEquals(1, at.layoutMenu)
-        state.onButton(NxButton.A)
-        state.onButton(NxButton.DOWN)   // the art types are one column
-        state.onButton(NxButton.DOWN)
-        assertEquals(2, assertIs<Screen.Games>(state.screen.value).layoutMenu)
-        state.onButton(NxButton.A)   // Wheel: everything applies
-        assertNull(assertIs<Screen.Games>(state.screen.value).layoutMenu)
-        assertEquals(LayoutMenuStep.STYLE, assertIs<Screen.Games>(state.screen.value).layoutStep)
+        state.onButton(NxButton.A)   // Carousel applies at once
         assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle)
+        assertEquals(item(LayoutSection.LAYOUT, 2), panel())
+        state.onButton(NxButton.DOWN)
+        assertEquals(item(LayoutSection.ORIENTATION, 1), panel())   // the nearest across: Vertical left
+        state.onButton(NxButton.A)
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
         assertEquals(VerticalListAlignment.LEFT, settings.gameListVerticalAlignment)
+        assertEquals(item(LayoutSection.ORIENTATION, 1), panel())
+        state.onButton(NxButton.DOWN)   // the art pills, three to a line until laid out
+        assertEquals(item(LayoutSection.ART, CarouselArt.BOX2D.ordinal), panel())
+        state.onButton(NxButton.RIGHT); state.onButton(NxButton.A)   // Wheel
         assertEquals(CarouselArt.WHEEL, settings.carouselArt)
+        assertEquals(item(LayoutSection.ART, CarouselArt.WHEEL.ordinal), panel())
         assertEquals(MenuOrientation.VERTICAL, state.currentOrientation())
         assertEquals(row, state.selection.value.index)   // the same game stays selected
-        state.toggleLayoutMenu()
-        assertEquals(2, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // Carousel, in use
-        state.pickLayout(2)   // taps follow the same steps
-        assertEquals(1, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // the orientation in use
-        state.pickLayout(2)   // vertical right
-        state.pickLayout(CarouselArt.PORTRAIT.ordinal)
-        assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
+        // Laid out two pills to a line: DOWN goes to the line below as drawn.
+        val art = { i: Int -> item(LayoutSection.ART, i) }
+        state.layoutPanelLaidOut(
+            listOf(
+                LayoutPanelRow((0..3).map { item(LayoutSection.LAYOUT, it) }, listOf(30f, 80f, 130f, 180f)),
+                LayoutPanelRow((0..2).map { item(LayoutSection.ORIENTATION, it) }, listOf(40f, 105f, 170f)),
+                LayoutPanelRow(listOf(art(0), art(1)), listOf(50f, 150f)),
+                LayoutPanelRow(listOf(art(2), art(3)), listOf(50f, 150f)),
+                LayoutPanelRow(listOf(art(4), art(5)), listOf(50f, 150f)),
+                LayoutPanelRow(listOf(art(6)), listOf(50f)),
+            ),
+        )
+        state.onButton(NxButton.DOWN)
+        assertEquals(art(4), panel())
+        state.onButton(NxButton.RIGHT); state.onButton(NxButton.RIGHT)   // the line's end: no wrap
+        assertEquals(art(5), panel())
+        state.pickLayoutItem(art(CarouselArt.PORTRAIT.ordinal))   // taps apply too
         assertEquals(CarouselArt.PORTRAIT, settings.carouselArt)
-        state.toggleLayoutMenu()
-        state.pickLayout(1)   // Grid applies at once and keeps the orientation, alignment and art for Carousel
+        assertEquals(art(CarouselArt.PORTRAIT.ordinal), panel())
+        state.pickLayoutItem(item(LayoutSection.ORIENTATION, 2))   // vertical right
+        assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
+        state.pickLayoutItem(item(LayoutSection.LAYOUT, 1))   // Grid keeps the orientation, alignment and art for Carousel
         assertEquals(MenuStyle.GRID, settings.gameListStyle)
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
         assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
         assertEquals(CarouselArt.PORTRAIT, settings.carouselArt)
+        state.pickLayoutItem(art(0))   // the art types hidden under Grid: nothing
+        assertEquals(CarouselArt.PORTRAIT, settings.carouselArt)
+        assertEquals(item(LayoutSection.LAYOUT, 1), panel())
+        state.onButton(NxButton.DOWN)   // the laid-out lines no longer match what shows: Grid's one line
+        assertEquals(item(LayoutSection.LAYOUT, 1), panel())
+        assertTrue(state.back())   // B closes the panel, not the list
+        assertNull(panel())
         state.toggleLayoutMenu()
-        state.pickLayout(2); state.pickLayout(0)   // into the art type step
-        assertTrue(state.back())   // B goes back a step: the orientation, then the style, then closes
-        assertEquals(LayoutMenuStep.ORIENTATION, assertIs<Screen.Games>(state.screen.value).layoutStep)
-        assertTrue(state.back())
-        assertEquals(LayoutMenuStep.STYLE, assertIs<Screen.Games>(state.screen.value).layoutStep)
-        assertNotNull(assertIs<Screen.Games>(state.screen.value).layoutMenu)
-        assertEquals(MenuStyle.GRID, settings.gameListStyle)   // nothing picked applied
-        assertTrue(state.back())   // B closes the dropdown, not the list
-        assertNull(assertIs<Screen.Games>(state.screen.value).layoutMenu)
-        state.toggleLayoutMenu(); state.toggleLayoutMenu()   // the icon again closes it
-        assertNull(assertIs<Screen.Games>(state.screen.value).layoutMenu)
+        assertEquals(item(LayoutSection.LAYOUT, 1), panel())   // reopens on the layout in use
+        state.toggleLayoutMenu()   // the icon again closes it
+        assertNull(panel())
     }
 
     // SELECT + Right from Grid reaches Carousel with the orientation and art it already had.

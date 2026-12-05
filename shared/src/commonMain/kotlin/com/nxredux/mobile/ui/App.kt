@@ -837,12 +837,6 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val panelShown = state.settings.gameListAchievementsPanel
     val hasDetails = { path: String? -> path != null && panelDetailsShown(storedMeta.value[path], dual)?.isEmpty == false }
     val icons = gameListIcons(s.source, s.isTab, state.canSearch, state.settings.gameListLayoutOptions)
-    val layoutChoices = GameListLayouts.choices(s.layoutStep, dual)
-    val layoutInUse = when (s.layoutStep) {
-        LayoutMenuStep.STYLE -> GameListLayouts.styleIndex(state.settings.gameListStyle)
-        LayoutMenuStep.ORIENTATION -> GameListLayouts.orientationIndex(state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual)
-        LayoutMenuStep.ART -> GameListLayouts.artIndex(state.settings.carouselArt)
-    }
     val layoutGlyph = GameListLayouts.inUse(state.settings.gameListStyle, state.settings.carouselArt, state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual).glyph
     // The panel is offered for a game with details (from what the menus hold) or achievements to show. Read by the
     // list where its icon, hint and caption tap show ([GameListScreen]'s panelOn), not here.
@@ -912,9 +906,13 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
         NxTextPrompt("Search another name", it, state::artNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) })
     }
     s.layoutMenu?.let { at ->
-        GameListLayoutMenu(
-            choices = layoutChoices, current = layoutInUse, highlighted = at, rows = s.layoutStep == LayoutMenuStep.ART,
-            onPick = state::pickLayout, onDismiss = { state.onButton(NxButton.B) },
+        val st = state.settings
+        GameListLayoutPanel(
+            sections = GameListLayouts.sections(st.gameListStyle, dual),
+            inUse = { GameListLayouts.inUse(it, st.gameListStyle, st.gameListOrientation, st.gameListVerticalAlignment, st.carouselArt).index },
+            highlighted = at,
+            summary = GameListLayouts.summary(st.gameListStyle, st.gameListOrientation, st.gameListVerticalAlignment, st.carouselArt, dual),
+            onPick = state::pickLayoutItem, onDismiss = { state.onButton(NxButton.B) }, onLaidOut = state::layoutPanelLaidOut,
             // every game list keeps its icons where every main menu tab has them
             top = MENU_ICONS_TOP + MENU_ICONS_ROW,
         )

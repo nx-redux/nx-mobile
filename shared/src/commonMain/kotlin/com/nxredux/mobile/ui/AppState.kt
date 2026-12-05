@@ -711,7 +711,7 @@ class AppState(
         _dualMenu.value = active
         if (active) ra.closeRaPanel()   // the panel is a single-screen overlay: dual mode shows the details on the top screen instead
         // A game list's layout choices and Layouts' game list rows differ on two screens.
-        (_screen.value as? Screen.Games)?.takeIf { it.layoutMenu != null }?.let { _screen.value = it.copy(layoutMenu = null, layoutStep = LayoutMenuStep.STYLE) }
+        (_screen.value as? Screen.Games)?.takeIf { it.layoutMenu != null }?.let { _screen.value = it.copy(layoutMenu = null) }
         if (_screen.value is Screen.Settings) settingsUi.refreshSettings()
         topScreen.followTopDetails()
         topScreen.followTopStats()
@@ -1481,7 +1481,7 @@ class AppState(
     private fun keptSearch(prev: Screen, menu: Screen): Screen {
         if (prev is Screen.Games && prev.isTab && prev.layoutMenu != null && menu is Screen.Games && menu.isTab) {
             // On a choice the dropdown still lists ([applyDualMenu] closes it when the choices change, so this only guards).
-            return menu.copy(layoutMenu = prev.layoutMenu.coerceIn(0, GameListLayouts.choices(prev.layoutStep, _dualMenu.value).lastIndex), layoutStep = prev.layoutStep, layoutOrientation = prev.layoutOrientation)
+            return menu.copy(layoutMenu = prev.layoutMenu.takeIf { it in GameListLayouts.items(deps.settings.gameListStyle, _dualMenu.value) } ?: layoutPanelOpening())
         }
         if (prev is Screen.Systems && prev.layoutMenu != null && menu is Screen.Systems && prev.category == menu.category) {
             val choices = prev.category?.let(MenuTabLayouts::choices).orEmpty()
@@ -2964,8 +2964,7 @@ class AppState(
         when (val s = _screen.value) {
             is Screen.Games -> {
                 if (s.menu != null || s.search != null) return
-                _screen.value = if (s.layoutMenu != null) s.copy(layoutMenu = null, layoutStep = LayoutMenuStep.STYLE)
-                else s.copy(layoutMenu = GameListLayouts.styleIndex(deps.settings.gameListStyle), layoutStep = LayoutMenuStep.STYLE)
+                _screen.value = s.copy(layoutMenu = if (s.layoutMenu != null) null else layoutPanelOpening())
             }
             is Screen.Systems -> {
                 val category = s.category ?: return
@@ -3002,7 +3001,7 @@ class AppState(
         }
         if (choices.isEmpty()) return
         val next = (at + delta).mod(choices.size)
-        if (_screen.value is Screen.Games) applyGameListLayout(choices[next].style) else pickLayout(next)
+        if (_screen.value is Screen.Games) applyGameListLayout(style = choices[next].style) else pickLayout(next)
         showNotice("Layout: ${choices[next].label}")
     }
 
@@ -3016,28 +3015,25 @@ class AppState(
             _updateConfirm.value != null || updatePopupShows() || keyboard.entry.value != null || loader.active ||
             netplay?.page?.value != null || homeTab.toolsSheet.value != null || ra.raPanel.value != null || artPanel.value != null
 
-    /** The Layout dropdown has the buttons: the d-pad moves in its grid ([layoutMenuMove]), A picks, B goes back a step (closes from the style). */
-    private fun onLayoutMenuButton(s: Screen.Games, at: Int, button: NxButton) {
+    /** The game list's Layout panel opens on the layout in use. */
+    private fun layoutPanelOpening(): LayoutPanelItem = LayoutPanelItem(LayoutSection.LAYOUT, GameListLayouts.styleIndex(deps.settings.gameListStyle))
+
+    /** The game list's Layout panel's lines as last laid out ([layoutPanelLaidOut]); the pad moves through them. */
+    private var layoutPanelLines: List<LayoutPanelRow>? = null
+
+    /** The Layout panel reports its lines once laid out: the art pills wrap as the panel's width and the text size allow. */
+    fun layoutPanelLaidOut(rows: List<LayoutPanelRow>) { layoutPanelLines = rows }
+
+    /** The game list's Layout panel has the buttons: the d-pad moves through it ([layoutPanelMove]), A applies, B closes. */
+    private fun onLayoutMenuButton(s: Screen.Games, at: LayoutPanelItem, button: NxButton) {
         when (button) {
             NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT -> {
-                val count = GameListLayouts.choices(s.layoutStep, _dualMenu.value).size
-                _screen.value = s.copy(layoutMenu = layoutMenuMove(at, count, GameListLayouts.columns(s.layoutStep, count), button))
+                val rows = GameListLayouts.rows(layoutPanelLines, deps.settings.gameListStyle, _dualMenu.value)
+                _screen.value = s.copy(layoutMenu = layoutPanelMove(rows, at, button))
             }
-            NxButton.A -> pickGameListLayout(s, at)
-            NxButton.B -> backLayoutMenu(s)
+            NxButton.A -> pickLayoutItem(at)
+            NxButton.B -> _screen.value = s.copy(layoutMenu = null)
             else -> Unit
-        }
-    }
-
-    /** B or a tap outside the game list's Layout dropdown: back to the step before, or closed from the style. */
-    private fun backLayoutMenu(s: Screen.Games) {
-        val dual = _dualMenu.value
-        _screen.value = when (s.layoutStep) {
-            LayoutMenuStep.STYLE -> s.copy(layoutMenu = null)
-            LayoutMenuStep.ORIENTATION -> s.copy(layoutStep = LayoutMenuStep.STYLE, layoutMenu = GameListLayouts.styleIndex(MenuStyle.CAROUSEL))
-            LayoutMenuStep.ART ->
-                if (dual) s.copy(layoutStep = LayoutMenuStep.STYLE, layoutMenu = GameListLayouts.styleIndex(MenuStyle.CAROUSEL))
-                else s.copy(layoutStep = LayoutMenuStep.ORIENTATION, layoutMenu = s.layoutOrientation)
         }
     }
 
@@ -3054,40 +3050,27 @@ class AppState(
     }
 
     /**
-     * A pick in the game list's dropdown: a style applies at once, except Carousel, which goes on to its orientation (its
-     * art type on two screens) and then its art type; the last pick applies all of them.
+     * A pick in the game list's Layout panel, by A or a tap: [item] applies at once (a style, a Carousel orientation with
+     * its alignment, or an art type) and the panel stays open with the highlight on it; picking Carousel shows its
+     * sections, any other style hides them. Nothing for an item the panel does not show.
      */
-    private fun pickGameListLayout(s: Screen.Games, index: Int) {
-        val dual = _dualMenu.value
-        val settings = deps.settings
-        when (s.layoutStep) {
-            LayoutMenuStep.STYLE -> {
-                val layout = GameListLayouts.all.getOrNull(index) ?: return
-                when (GameListLayouts.stepAfterStyle(layout, dual)) {
-                    null -> applyGameListLayout(layout.style)
-                    LayoutMenuStep.ORIENTATION -> _screen.value = s.copy(
-                        layoutStep = LayoutMenuStep.ORIENTATION,
-                        layoutMenu = GameListLayouts.orientationIndex(settings.gameListOrientation, settings.gameListVerticalAlignment, dual),
-                    )
-                    else -> _screen.value = s.copy(layoutStep = LayoutMenuStep.ART, layoutMenu = GameListLayouts.artIndex(settings.carouselArt))
-                }
-            }
-            LayoutMenuStep.ORIENTATION -> {
-                if (index !in GameListLayouts.orientations(dual).indices) return
-                _screen.value = s.copy(layoutStep = LayoutMenuStep.ART, layoutOrientation = index, layoutMenu = GameListLayouts.artIndex(settings.carouselArt))
-            }
-            LayoutMenuStep.ART -> {
-                val art = GameListLayouts.arts.getOrNull(index) ?: return
-                val orientation = if (dual) null else GameListLayouts.orientations(false).getOrNull(s.layoutOrientation)
-                applyGameListLayout(MenuStyle.CAROUSEL, orientation, art)
-            }
+    fun pickLayoutItem(item: LayoutPanelItem) {
+        val s = _screen.value as? Screen.Games ?: return
+        if (s.layoutMenu == null || item !in GameListLayouts.items(deps.settings.gameListStyle, _dualMenu.value)) return
+        when (item.section) {
+            LayoutSection.LAYOUT -> applyGameListLayout(item, style = GameListLayouts.all[item.index].style)
+            LayoutSection.ORIENTATION -> applyGameListLayout(item, orientation = GameListLayouts.orientations[item.index])
+            LayoutSection.ART -> applyGameListLayout(item, art = GameListLayouts.arts[item.index])
         }
     }
 
-    /** [style] for every game list; Carousel also its [orientation] (and a vertical one's alignment) and [art] when given. The dropdown closes. */
-    private fun applyGameListLayout(style: MenuStyle, orientation: GameListLayout? = null, art: CarouselArt? = null) {
+    /**
+     * What is given of [style], [orientation] (and a vertical one's alignment) and [art], for every game list. An open
+     * Layout panel stays open, its highlight on [highlight].
+     */
+    private fun applyGameListLayout(highlight: LayoutPanelItem? = null, style: MenuStyle? = null, orientation: GameListLayout? = null, art: CarouselArt? = null) {
         val s = _screen.value as? Screen.Games ?: return
-        deps.settings.gameListStyle = style
+        style?.let { deps.settings.gameListStyle = it }
         orientation?.let {
             deps.settings.gameListOrientation = it.orientation
             it.alignment?.let { side -> deps.settings.gameListVerticalAlignment = side }
@@ -3095,17 +3078,13 @@ class AppState(
         art?.let { deps.settings.carouselArt = it }
         syncArtLayout()   // the art type the list's cards or cut-outs draw
         gridColumns = 0   // a Grid reports its own columns on its first layout
-        _layoutPicks.value++
-        _screen.value = s.copy(layoutMenu = null, layoutStep = LayoutMenuStep.STYLE)   // a new screen: the page redraws in the new style, on the same game
+        _layoutPicks.value++   // the page redraws in the new layout, on the same game
+        if (s.layoutMenu != null && highlight != null) _screen.value = s.copy(layoutMenu = highlight)
     }
 
-    /**
-     * [index]'s layout for the current main menu tab (Layouts → that tab's layout and orientation), or a tap in a game
-     * list's dropdown ([pickGameListLayout]); the dropdown closes once the pick is complete.
-     */
+    /** [index]'s layout for the current main menu tab (Layouts → that tab's layout and orientation); the dropdown closes. */
     fun pickLayout(index: Int) {
         when (val s = _screen.value) {
-            is Screen.Games -> pickGameListLayout(s, index)
             is Screen.Systems -> {
                 val category = s.category ?: return
                 val layout = MenuTabLayouts.choices(category).getOrNull(index) ?: return
@@ -3152,7 +3131,7 @@ class AppState(
                 // A background refresh (a browsing art fetch landing) must not close what the user has open: actions
                 // that change the list close their menu before refreshing, so whatever is still open here stays.
                 _screen.value = Screen.Games(
-                    freshSource(s.source), entries, menu = keptMenu(s.menu, entries), search = s.search, layoutMenu = s.layoutMenu, layoutStep = s.layoutStep, layoutOrientation = s.layoutOrientation,
+                    freshSource(s.source), entries, menu = keptMenu(s.menu, entries), search = s.search, layoutMenu = s.layoutMenu,
                 )
                 _selection.value = ListSelection(index, entries.size).clampedTo(entries.size)
                 refreshResume()
@@ -4551,7 +4530,7 @@ class AppState(
                 if (s.menu?.busy == true) return true   // a choice is being applied: keep the menu until the new list opens
                 if (s.menu != null) { closeContextMenu(); return true }
                 if (s.search != null) { _screen.value = s.copy(search = null); return true }
-                if (s.layoutMenu != null) { backLayoutMenu(s); return true }
+                if (s.layoutMenu != null) { _screen.value = s.copy(layoutMenu = null); return true }
                 if (_artNameDraft.value != null) { _artNameDraft.value = null; return true }
                 if (artPanel.value != null) { artPanels?.onButton(NxButton.B); return true }   // closes its sheet, else it
                 if (ra.backRaPanel()) return true
