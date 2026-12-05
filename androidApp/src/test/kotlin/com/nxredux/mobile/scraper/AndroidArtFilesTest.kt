@@ -19,7 +19,8 @@ import java.nio.file.Files
 class AndroidArtFilesTest {
     private val tmp = Files.createTempDirectory("art").toFile()
     private val dir = File(tmp, AndroidArtFiles.DIR)
-    private val store = AndroidArtFiles(dir)
+    private val infoDir = File(tmp, "android-info")
+    private val store = AndroidArtFiles(dir, infoDir)
 
     @After fun cleanUp() { tmp.deleteRecursively() }
 
@@ -88,12 +89,50 @@ class AndroidArtFilesTest {
         assertNull(store.art("com.a/.Main", ArtSlot.BOX_2D))
     }
 
+    @Test fun theBoxArtHasItsOwnFile() = runBlocking {
+        assertNotNull(store.write("com.a/.Main", ArtSlot.BOX_3D, byteArrayOf(3)))
+        assertTrue(File(dir, "com.a.boxart.png").isFile)
+        assertEquals(listOf("com.a" to ArtSlot.BOX_3D), store.stored().map { it.pkg to it.slot })
+        assertNull(store.art("com.a/.Main", ArtSlot.SCREENSHOT))                           // never read as a screenshot
+    }
+
     @Test fun onlyTheStoredSlotsAreWritten() = runBlocking {
-        assertNull(store.write("com.a/.Main", ArtSlot.BOX_3D, byteArrayOf(1)))
-        assertNull(store.art("com.a/.Main", ArtSlot.BOX_3D))
+        assertNull(store.write("com.a/.Main", ArtSlot.GRID, byteArrayOf(1)))
+        assertNull(store.art("com.a/.Main", ArtSlot.GRID))
         assertTrue(!dir.exists() || dir.list()!!.isEmpty())
         assertNotNull(store.write("com.a/.Main", ArtSlot.MIX, byteArrayOf(2)))                    // the mix is stored
         assertEquals(listOf("com.a.mix.png"), dir.list()!!.toList())
+    }
+
+    @Test fun steamGridDbKindsHaveFilesOfTheirOwn() = runBlocking {
+        store.write("com.a/.Main", ArtSlot.SCREENSHOT, byteArrayOf(1), hero = true)
+        for ((slot, b) in listOf(ArtSlot.SQUARE to 2, ArtSlot.LANDSCAPE to 3, ArtSlot.PORTRAIT to 4)) {
+            assertNotNull(store.write("com.a/.Main", slot, byteArrayOf(b.toByte())))
+            assertArrayEquals(byteArrayOf(b.toByte()), store.read("com.a/.Main", slot))
+            assertEquals(1L, store.size("com.a/.Main", slot))
+        }
+        assertArrayEquals(byteArrayOf(3), File(dir, "com.a.landscape.png").readBytes())
+        assertTrue(File(dir, "com.a.square.png").isFile && File(dir, "com.a.portrait.png").isFile)
+        assertTrue(store.heroShot("com.a/.Main"))                                   // the stored hero screenshot stays
+        assertTrue(store.delete("com.a/.Main", ArtSlot.LANDSCAPE))
+        assertNull(store.art("com.a/.Main", ArtSlot.LANDSCAPE))
+        assertTrue(store.heroShot("com.a/.Main"))
+        assertEquals(3, store.deleteAll())                                           // screenshot, square, portrait
+    }
+
+    @Test fun heroArtIsAFileOfItsOwnBesideTheHeroMark() = runBlocking {
+        store.write("com.a/.Main", ArtSlot.SCREENSHOT, byteArrayOf(1), hero = true)   // a hero on file as the screenshot
+        assertNotNull(store.write("com.a/.Main", ArtSlot.HERO, byteArrayOf(6)))
+        assertArrayEquals(byteArrayOf(6), File(dir, "com.a.hero.png").readBytes())
+        assertArrayEquals(byteArrayOf(6), store.read("com.a/.Main", ArtSlot.HERO))
+        assertTrue(File(dir, "com.a.hero").isFile && store.heroShot("com.a/.Main"))   // the mark is another file
+        assertEquals(listOf(ArtSlot.HERO, ArtSlot.SCREENSHOT), store.stored().filter { it.pkg == "com.a" }.map { it.slot }.sortedBy { it!!.name })
+        store.tidy()
+        assertTrue(File(dir, "com.a.hero").isFile && File(dir, "com.a.hero.png").isFile)
+        assertTrue(store.delete("com.a/.Main", ArtSlot.HERO))
+        assertNull(store.art("com.a/.Main", ArtSlot.HERO))
+        assertTrue(store.heroShot("com.a/.Main"))
+        assertNotNull(store.art("com.a/.Main", ArtSlot.SCREENSHOT))
     }
 
     @Test fun mixIsStoredBesideTheOthers() = runBlocking {
@@ -110,5 +149,65 @@ class AndroidArtFilesTest {
         assertNull(store.read("../escape/.Main", ArtSlot.MIX))
         assertEquals(2, store.deleteAll())                                                     // the mix counts as a picture
         assertNull(store.art("com.a/.Main", ArtSlot.MIX))
+    }
+
+    @Test fun infoFilesByPackage() = runBlocking {
+        assertNull(store.readInfo("com.a/.Main"))
+        assertTrue(store.writeInfo("com.a/.Main", "{}"))
+        assertEquals("{}", File(infoDir, "com.a.json").readText())
+        assertEquals("{}", store.readInfo("com.a/.Other"))
+        assertFalse(store.writeInfo("../x/.Main", "{}"))
+        assertTrue(store.deleteInfo("com.a/.Main"))
+        assertNull(store.readInfo("com.a/.Main"))
+        assertTrue(store.deleteInfo("com.a/.Main"))   // none left
+    }
+
+    @Test fun storedListsEveryPictureAndInfoFileWithItsTime() = runBlocking {
+        store.write("com.a/.Main", ArtSlot.SCREENSHOT, byteArrayOf(1), hero = true)
+        store.write("com.a/.Main", ArtSlot.BOX_2D, byteArrayOf(2))
+        store.write("com.b/.Main", ArtSlot.SQUARE, byteArrayOf(3))
+        store.write("com.b/.Main", ArtSlot.MIX, byteArrayOf(4))
+        store.writeInfo("com.c/.Main", "{}")
+        File(dir, "com.a.png").setLastModified(5_000L)
+        File(dir, "com.d.png.1f.tmp").writeBytes(byteArrayOf(9))
+        val stored = store.stored().toSet()
+        assertEquals(
+            setOf(
+                PrivateAndroidArt.Stored("com.a", ArtSlot.SCREENSHOT, 5_000L),
+                PrivateAndroidArt.Stored("com.a", ArtSlot.BOX_2D, File(dir, "com.a.box2d.png").lastModified()),
+                PrivateAndroidArt.Stored("com.b", ArtSlot.SQUARE, File(dir, "com.b.square.png").lastModified()),
+                PrivateAndroidArt.Stored("com.b", ArtSlot.MIX, File(dir, "com.b.mix.png").lastModified()),
+                PrivateAndroidArt.Stored("com.c", null, File(infoDir, "com.c.json").lastModified()),
+            ),
+            stored,
+        )
+    }
+
+    @Test fun tidyRemovesLeftoversAndEmptyFolders() = runBlocking {
+        store.write("com.a/.Main", ArtSlot.SCREENSHOT, byteArrayOf(1), hero = true)
+        store.write("com.b/.Main", ArtSlot.SCREENSHOT, byteArrayOf(1), hero = true)
+        store.writeInfo("com.a/.Main", "{}")
+        File(dir, "com.a.png").delete()                                // its hero mark is left alone
+        File(dir, "com.d.png.1f.tmp").writeBytes(byteArrayOf(9))
+        store.tidy()
+        assertEquals(setOf("com.b.png", "com.b.hero"), dir.list()!!.toSet())
+        store.delete("com.b/.Main", ArtSlot.SCREENSHOT)
+        store.deleteInfo("com.a/.Main")
+        store.tidy()
+        assertFalse(dir.exists())
+        assertFalse(infoDir.exists())
+    }
+
+    @Test fun aNameReadTwoWaysIsTheInstalledAppsOrBoth() = runBlocking {
+        dir.mkdirs()
+        File(dir, "com.foo.wheel.png").writeBytes(byteArrayOf(1))
+        fun readings(installed: Set<String>) =
+            AndroidArtFiles(dir, infoDir) { it in installed }.let { s -> runBlocking { s.stored() } }.map { it.pkg to it.slot }.toSet()
+        assertEquals(setOf("com.foo" to ArtSlot.WHEEL), readings(emptySet()))
+        assertEquals(setOf("com.foo" to ArtSlot.WHEEL), readings(setOf("com.foo")))
+        assertEquals(setOf("com.foo.wheel" to ArtSlot.SCREENSHOT), readings(setOf("com.foo.wheel")))
+        assertEquals(setOf("com.foo" to ArtSlot.WHEEL, "com.foo.wheel" to ArtSlot.SCREENSHOT), readings(setOf("com.foo", "com.foo.wheel")))
+        val both = AndroidArtFiles(dir, infoDir) { true }.stored()
+        assertEquals(setOf("com.foo.wheel.png"), both.map { it.file }.toSet())
     }
 }

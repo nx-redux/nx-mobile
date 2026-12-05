@@ -86,6 +86,21 @@ class LibraryScannerTest {
         assertEquals("Nintendo DS (NDS)", systems[4].folderName)
     }
 
+    @Test fun theAndroidAppsArtFolderIsNeitherAConsoleNorUnassigned() = runTest {
+        val src = FakeRomsSource(dirs = mapOf(
+            "Home" to listOf("Roms"),
+            "Home/Roms" to listOf("Android (ANDROID)", "Game Boy (GB)"),
+            "Home/Roms/Android (ANDROID)" to listOf(".media", "stray.apk"),
+            "Home/Roms/Android (ANDROID)/.media" to listOf("screenshot", "info"),
+            "Home/Roms/Android (ANDROID)/.media/screenshot" to listOf("com.example.game.png", "com.example.game.hero"),
+            "Home/Roms/Android (ANDROID)/.media/info" to listOf("com.example.game.json"),
+            "Home/Roms/Game Boy (GB)" to listOf("Tetris.gb"),
+        ))
+        val index = LibraryScanner(src, Sidecars(src, MemorySidecarStore()) { home }).scan(home, emptyList(), emptyMap())
+        assertEquals(listOf("GB"), index.systems.map { it.tag })
+        assertEquals(listOf(1), index.toSystems().map { it.gameCount })
+    }
+
     @Test fun systems_sharing_a_display_name_sort_by_tag_whatever_the_listing_order() = runTest {
         val src = FakeRomsSource(dirs = mapOf(
             "Home" to listOf("Roms"),
@@ -143,6 +158,34 @@ class LibraryScannerTest {
         assertEquals("$gb/mix/Zelda.png", zelda.mixRef?.value)
         val tetris = index.toSystems().single().games.single { it.fileName == "Tetris.gb" }
         assertEquals("$gb/wheel/Tetris.png", tetris.wheelRef?.value)
+    }
+
+    @Test fun the_scanner_reads_square_art() = runTest {
+        val gb = "H/Roms/Game Boy (GB)/.media"
+        val index = scanHome(mapOf(
+            "H/Roms" to listOf("Game Boy (GB)"),
+            "H/Roms/Game Boy (GB)" to listOf("Tetris.gb", ".media"),
+            gb to listOf("square"),
+            "$gb/square" to listOf("Tetris.png"),
+        ))
+        assertEquals("$gb/square/Tetris.png", index.systems.single().games.single().square)
+        assertEquals("$gb/square/Tetris.png", index.toSystems().single().games.single().squareRef?.value)
+    }
+
+    @Test fun the_scanner_reads_landscape_and_portrait_art() = runTest {
+        val gb = "H/Roms/Game Boy (GB)/.media"
+        val index = scanHome(mapOf(
+            "H/Roms" to listOf("Game Boy (GB)"),
+            "H/Roms/Game Boy (GB)" to listOf("Tetris.gb", ".media"),
+            gb to listOf("landscape", "portrait"),
+            "$gb/landscape" to listOf("Tetris.png"),
+            "$gb/portrait" to listOf("Tetris.jpg"),
+        ))
+        val g = index.systems.single().games.single()
+        assertEquals("$gb/landscape/Tetris.png" to "$gb/portrait/Tetris.jpg", g.landscape to g.portrait)
+        assertNull(g.screenshot)   // never read as the screenshot
+        val e = index.toSystems().single().games.single()
+        assertEquals("$gb/landscape/Tetris.png" to "$gb/portrait/Tetris.jpg", e.landscapeRef?.value to e.portraitRef?.value)
     }
 
     // Art deleted or added outside the app after the scan: readArt reads each game's art again from its folder, and the
@@ -232,25 +275,27 @@ class LibraryScannerTest {
         assertEquals("$gb/boxart/Tetris.png", tetris.boxart)
         assertEquals("$gb/box2d/Tetris.jpg", tetris.box2d)   // a .jpg is read
         assertEquals("$gb/screenshot/Tetris.png", tetris.screenshot)
+        assertEquals("$gb/hero/Tetris.jpg", tetris.hero)
         val zelda = games.getValue("Zelda.gb")
-        assertEquals(listOf(null, "$gb/box2d/Zelda.png", null), listOf(zelda.boxart, zelda.box2d, zelda.screenshot))   // its hero is not read
+        assertEquals(listOf(null, "$gb/box2d/Zelda.png", null), listOf(zelda.boxart, zelda.box2d, zelda.screenshot))   // a hero is no screenshot
+        assertEquals("$gb/hero/Zelda.jpeg", zelda.hero)
         val entry = index.toSystems().single().games.single { it.fileName == "Tetris.gb" }   // the lists get every slot
         assertEquals(
-            listOf("$gb/boxart/Tetris.png", "$gb/box2d/Tetris.jpg", "$gb/screenshot/Tetris.png"),
-            listOf(entry.boxartRef, entry.box2dRef, entry.screenshotRef).map { it?.value },
+            listOf("$gb/boxart/Tetris.png", "$gb/box2d/Tetris.jpg", "$gb/screenshot/Tetris.png", "$gb/hero/Tetris.jpg"),
+            listOf(entry.boxartRef, entry.box2dRef, entry.screenshotRef, entry.heroRef).map { it?.value },
         )
     }
 
-    @Test fun gridAndHeroNotRead() = runTest {
+    @Test fun gridNotReadAndHeroOnlyAsTheHero() = runTest {
         val gb = "H/Roms/Game Boy (GB)/.media"
         val index = scanHome(mapOf(
             "H/Roms" to listOf("Game Boy (GB)"),
             "H/Roms/Game Boy (GB)" to listOf("G.gb", ".media"),
             gb to listOf("grid", "hero"),
             "$gb/grid" to listOf("G.png"),
-            "$gb/hero" to listOf("G.png"),
+            "$gb/hero" to listOf("G.webp"),
         ))
-        assertEquals(ArtRefs(), index.systems.single().games.single().artRefs)
+        assertEquals(ArtRefs(hero = "$gb/hero/G.webp"), index.systems.single().games.single().artRefs)
     }
 
     @Test fun systemArtAndBgStillIndexed() = runTest {

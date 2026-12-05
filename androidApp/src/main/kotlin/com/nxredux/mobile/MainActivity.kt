@@ -28,6 +28,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.browser.customtabs.CustomTabColorSchemeParams
+import androidx.browser.customtabs.CustomTabsClient
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.runtime.CompositionLocalProvider
@@ -105,7 +108,7 @@ import com.nxredux.mobile.runner.playRumblePreview
 import com.nxredux.mobile.runner.RomCache
 import com.nxredux.mobile.runner.Shaders
 import com.nxredux.mobile.runner.SystemFiles
-import com.nxredux.mobile.scraper.AndroidArtFiles
+import com.nxredux.mobile.scraper.AndroidArtStores
 import com.nxredux.mobile.scraper.ArtworkHost
 import com.nxredux.mobile.scraper.ArtworkService
 import com.nxredux.mobile.settings.AndroidAppSettings
@@ -489,8 +492,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 deviceName = { AndroidDeviceInfo.deviceName(applicationContext) },
                 deviceGpu = AndroidDeviceInfo::gpu,
                 copyText = { AndroidDeviceInfo.copyText(applicationContext, it) },
-                // A browser's page; none installed: nothing happens.
-                openUrl = { url -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
+                openUrl = ::openLink,
                 recents = processRecents(),
                 arcadeSets = { ArcadeSetsAsset.get(applicationContext) },
                 naomiSets = { NaomiSetsAsset.get(applicationContext) },
@@ -505,7 +507,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 artwork = { host -> artworkHost = host; ArtworkService.controller(this, host) },
                 privateFiles = AndroidPrivateFiles(this),
                 launcher = launcher,
-                androidArtStore = AndroidArtFiles(this),
+                androidArtStore = AndroidArtStores.of(this),
                 rumblePreview = { playRumblePreview(applicationContext, it) },
                 netplay = AndroidNetplay(this) { DataRoot.of(this) }.also { np ->
                     np.screenOn = { on -> runOnUiThread { keepScreenOn(on) } }
@@ -1020,6 +1022,23 @@ class MainActivity : ComponentActivity(), FolderPicker {
      * whatever view it can focus as it leaves touch mode, and drops that press. The content view keeps the focus through
      * touches (and gets it back when a closed text field leaves none), so that first press reaches the menu.
      */
+    /**
+     * [url] in a Custom Tab over the app, dark as the app is; without a browser that offers one (or if it fails to
+     * open) the browser's own page; no browser at all: nothing happens.
+     */
+    private fun openLink(url: String) {
+        val uri = Uri.parse(url)
+        val tab = CustomTabsClient.getPackageName(this, emptyList())?.let {
+            val black = CustomTabColorSchemeParams.Builder().setToolbarColor(android.graphics.Color.BLACK)
+                .setNavigationBarColor(android.graphics.Color.BLACK).build()
+            CustomTabsIntent.Builder().setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK)
+                .setColorSchemeParams(CustomTabsIntent.COLOR_SCHEME_DARK, black).setDefaultColorSchemeParams(black)
+                .setShowTitle(true).build()
+        }
+        if (tab != null && runCatching { tab.launchUrl(this, uri) }.isSuccess) return
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+    }
+
     private fun keepKeyFocus() {
         val root = findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) ?: return
         root.isFocusableInTouchMode = true

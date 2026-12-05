@@ -147,7 +147,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "RetroAchievements progress and next goal, before the play time, when you are signed in and the game has a " +
             "set, else its details. In the Grid, List and Minimal game lists, the line under the title shows a played " +
             "game's play time, else what this picks, or the other when that has nothing. The details come from " +
-            "ScreenScraper (Artwork → Fetch art and info when browsing).",
+            "ScreenScraper (Artwork → Fetch while browsing).",
     )
     SettingsKind.EXTRA_INFO -> SettingText(
         "Additional game info",

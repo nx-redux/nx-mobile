@@ -38,12 +38,18 @@ import com.nxredux.mobile.ui.homeMonthAchievements
 import com.nxredux.mobile.ui.Listed
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.abstractArtFor
-import com.nxredux.mobile.ui.backgroundArt
+import com.nxredux.mobile.ui.gameShotBackground
+import com.nxredux.mobile.ui.listShotBackground
+import com.nxredux.mobile.ui.isWideArt
+import com.nxredux.mobile.ui.TALL_WIDE_ART_BIAS
 import com.nxredux.mobile.ui.continueFrame
 import com.nxredux.mobile.ui.continuePictures
 
-/** A Home picture's sources in fallback order ([urls]), and the one that is a save's frame to trim and zoom ([trimmed]). */
-data class HomePictures(val urls: List<String>, val trimmed: String?)
+/**
+ * A Home picture's sources in fallback order ([urls]), the one that is a save's frame to trim and zoom ([trimmed]), and
+ * those that are wide art on a tall screen, filling its height at [TALL_WIDE_ART_BIAS] ([tallWide]).
+ */
+data class HomePictures(val urls: List<String>, val trimmed: String?, val tallWide: Set<String> = emptySet())
 
 /**
  * [row]'s picture: Continue's resume frame, else a game's hidden save frame, then its screenshot (a hero one not in
@@ -58,7 +64,40 @@ internal fun homePictures(row: MainRow, portrait: Boolean): HomePictures = when 
 
 /** [e]'s pictures with its save frame [shot] first. */
 internal fun gamePictures(e: Listed, shot: String?, portrait: Boolean): HomePictures =
-    HomePictures(listOfNotNull(shot, backgroundArt(e.game.screenshotRef?.value, e.game.heroShot, portrait), abstractArtFor(e)).distinct(), shot)
+    HomePictures(listOfNotNull(shot, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), shot)
+
+/**
+ * List Home's picture for [row], behind its names: [homePictures]' save frame first (Continue's resume frame, a game's
+ * hidden save frame: where the player left off), then the List layout's picture ([listShotBackground]: its hero, then
+ * its screenshot, never landscape art, whose logo would sit under the names), last its abstract picture. On a
+ * [portrait] screen its wide art fills the height ([HomePictures.tallWide]). Rows with no game: none.
+ */
+internal fun listHomePictures(row: MainRow, portrait: Boolean): HomePictures {
+    val (e, frame) = when (row) {
+        is MainRow.Continue -> row.entry to continueFrame(row)
+        is MainRow.Pin -> row.entry to row.shot
+        is MainRow.Shelf -> row.entry to row.shot
+        else -> return HomePictures(emptyList(), null)
+    }
+    val hero = e.game.heroRef?.value
+    val urls = listOfNotNull(frame, hero, e.game.screenshotRef?.value, abstractArtFor(e)).distinct()
+    val wide = if (portrait) urls.filterTo(HashSet()) { it != frame && isWideArt(e, it) } else emptySet()
+    return HomePictures(urls, frame, wide)
+}
+
+/**
+ * A game tile's pictures ([HomeGameTile]: Home Grid's and Home Carousel's pins and shelves): [gameTilePictures], as the
+ * game list's tiles take square art first ([com.nxredux.mobile.ui.tileArt]); Continue keeps [homePictures].
+ */
+internal fun tilePictures(row: MainRow, portrait: Boolean): HomePictures = when (row) {
+    is MainRow.Pin -> gameTilePictures(row.entry, row.shot, portrait)
+    is MainRow.Shelf -> gameTilePictures(row.entry, row.shot, portrait)
+    else -> homePictures(row, portrait)
+}
+
+/** [gamePictures] with [e]'s square art after the save frame [shot]: made for square tiles, where a screenshot is cropped. */
+internal fun gameTilePictures(e: Listed, shot: String?, portrait: Boolean): HomePictures =
+    HomePictures(listOfNotNull(shot, e.game.squareRef?.value, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), shot)
 
 private const val PICTURE_BIAS = -0.2f   // framed at 40% from the top, as Continue's
 
@@ -74,7 +113,8 @@ internal fun HomePicture(pictures: HomePictures, modifier: Modifier = Modifier) 
     }
     InView {
         AsyncImage(
-            model, null, contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, PICTURE_BIAS),
+            model, null, contentScale = ContentScale.Crop,
+            alignment = if (url in pictures.tallWide) BiasAlignment(TALL_WIDE_ART_BIAS, 0f) else BiasAlignment(0f, PICTURE_BIAS),
             modifier = modifier.then(
                 if (frame) Modifier.graphicsLayer {
                     scaleX = HOME_CONTINUE_ZOOM; scaleY = HOME_CONTINUE_ZOOM

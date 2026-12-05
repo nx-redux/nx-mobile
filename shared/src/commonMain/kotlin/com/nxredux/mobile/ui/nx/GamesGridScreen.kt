@@ -130,7 +130,7 @@ internal fun GamesGridScreen(
                             .homeTaps(i, selection, onSelect, onOpen, onLongPress)
                         HomeLitSquare(i, selection) { lit ->
                             val tint = homeArtTint(mode, lit, focusRow == c.row, gameArt = true)
-                            HomeGameTile(remember(entry, portrait) { gamePictures(entry, null, portrait) }, lit, tint, instant = false, radius = 8.dp, modifier = at)
+                            HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = 8.dp, modifier = at)
                         }
                     }
                 }

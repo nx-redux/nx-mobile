@@ -169,7 +169,7 @@ internal fun HomeCarouselScreen(
                     MainRow.MostPlayedCard -> HomeMostPlayedCard(homeTopName(row, stats), view.strip?.most?.time, mostPictures, lit, tint, held(), at)
                     MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, monthCells, lit, at) }
                     MainRow.PickAGame -> HomeWelcomeCard(view.libraryGames, lit, at)
-                    is MainRow.Continue, is MainRow.Pin, is MainRow.Shelf -> HomeGameTile(remember(row, portrait) { homePictures(row, portrait) }, lit, tint, held(), 12.dp, at)
+                    is MainRow.Continue, is MainRow.Pin, is MainRow.Shelf -> HomeGameTile(remember(row, portrait) { tilePictures(row, portrait) }, lit, tint, held(), 12.dp, at)
                     else -> Unit
                 }
             }

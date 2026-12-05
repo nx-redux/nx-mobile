@@ -7,7 +7,6 @@ import kotlinx.coroutines.sync.withLock
 object SourceId {
     const val SS = "screenscraper"
     const val LIBRETRO = "libretro"
-    const val TGDB = "thegamesdb"
     const val SGDB = "steamgriddb"
 }
 
@@ -39,7 +38,7 @@ class Pacer(private val gapMs: Long, private val now: () -> Long, private val sl
 }
 
 /**
- * The paced GET and error table TheGamesDB, SteamGridDB and libretro-thumbnails share (each passes its own constants):
+ * The paced GET and error table SteamGridDB and libretro-thumbnails share (each passes its own constants):
  * no connection (-1) is asked again after each [backoff] wait and pauses the job on the [tries]th try; a 429 or 5xx is
  * asked again once after [busyWaitMs], and a second one stops the source. ScreenScraper keeps its own table
  * ([ScreenScraperSource]'s `api`): a 5xx stops it at once, 430 is a quota answer and every other answer (a 404
@@ -52,7 +51,7 @@ class PacedGet(
     /**
      * The body of a 200 (null when it carries none), null for any other answer. [stop]: the source's own statuses that
      * stop it at once, as their note (null = not a stop); [busyNote]: the note of a second 429 / 5xx by its status;
-     * [before]: run ahead of every try (TheGamesDB stops there once its allowance is spent).
+     * [before]: run ahead of every try.
      */
     suspend fun get(
         url: String, headers: Map<String, String> = emptyMap(), busyNote: (Int) -> String,
@@ -102,8 +101,8 @@ class JobAnswers(private val max: Int = 128, private val maxChars: Int = 2_000_0
 }
 
 /**
- * A stop met on a game's later call once its earlier calls found art (TheGamesDB's screenshot call after the box,
- * SteamGridDB's hero or logo call after the grid): that game keeps what it found, the source's next call stops.
+ * A stop met on a game's later call once its earlier calls found art (SteamGridDB's hero or logo call after the
+ * grid): that game keeps what it found, the source's next call stops.
  */
 class PendingStop {
     private val lock = Mutex()
@@ -132,7 +131,7 @@ class PendingStop {
  */
 interface ArtSource {
     val id: String
-    /** "ScreenScraper", "libretro-thumbnails", "TheGamesDB", "SteamGridDB". */
+    /** "ScreenScraper", "libretro-thumbnails", "SteamGridDB". */
     val label: String
     /** Its name on a Progress row ("Done · ScreenScraper, libretro"); [label] unless shorter is needed. */
     val shortLabel: String get() = label
@@ -140,12 +139,8 @@ interface ArtSource {
     val enabled: Boolean
     /** The slots it can offer. */
     val slots: Set<ArtSlot>
-    /**
-     * Its wheels are the last resort (TheGamesDB's clear logos): in turn it is asked for the wheel only beside other slots
-     * (a free extra; it spends no call on it then), and those wheels are tried once every other source has been asked;
-     * when still none is written, it is asked for the wheel alone ([find] with only [ArtSlot.WHEEL]).
-     */
-    val wheelLast: Boolean get() = false
+    /** One answer carries every kind it has: asking it for more kinds costs no request. */
+    val oneAnswer: Boolean get() = false
     /** It has a system / platform for [ref] (pure). */
     fun knows(ref: LibraryGameRef): Boolean
     /** Once at the start of each job run, before any [find] (per-job state, an up-front quota read). Throws as [find]. */
@@ -154,4 +149,12 @@ interface ArtSource {
     suspend fun endJob() {}
     /** Ranked hits for [wanted]; empty = not found. Throws [SourceStop] or [JobPause]. */
     suspend fun find(ref: LibraryGameRef, wanted: Set<ArtSlot>): List<ArtHit>
+    /**
+     * [find]'s hits with the slots of [wanted] it got an answer for: a slot it has no hit in is one the source has none
+     * of only when answered (a stop met part way leaves the slots after it unasked). Throws as [find].
+     */
+    suspend fun findAnswered(ref: LibraryGameRef, wanted: Set<ArtSlot>): SourceAnswer = SourceAnswer(find(ref, wanted), wanted)
 }
+
+/** A source's [hits] for a game and the slots it [answered] ([ArtSource.findAnswered]). */
+class SourceAnswer(val hits: List<ArtHit>, val answered: Set<ArtSlot>)

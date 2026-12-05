@@ -292,8 +292,6 @@ interface AppSettings {
     var ssPassword: String?
     /** SteamGridDB (artwork fetching): the user's own API key, saved only after a check; null = none (source off). */
     var sgdbApiKey: String?
-    /** TheGamesDB (artwork fetching): the user's own API key, saved only after a check; null = none (source off). */
-    var tgdbApiKey: String?
     /** Art settings → Replace existing art: a fetch re-downloads games that already have art (default off). */
     var artReplaceExisting: Boolean
     /** Art settings → 2D box art: a fetch also downloads the flat 2D box art beside the 3D box (default off). */
@@ -304,9 +302,29 @@ interface AppSettings {
     var artWheel: Boolean
         get() = false
         set(value) {}
-    /** Art settings → Fetch art and info when browsing: the top screen fetches a highlighted game's missing art and its info (default on). */
+    /** Art settings → Square art: a fetch also downloads SteamGridDB's square art, with its key (default on). */
+    var artSquare: Boolean
+        get() = true
+        set(value) {}
+    /** Art settings → Landscape art: a fetch also downloads SteamGridDB's landscape art, with its key (default on). */
+    var artLandscape: Boolean
+        get() = true
+        set(value) {}
+    /** Art settings → Portrait art: a fetch also downloads SteamGridDB's portrait art, with its key (default on). */
+    var artPortrait: Boolean
+        get() = true
+        set(value) {}
+    /** Art settings → Hero art: a fetch also downloads SteamGridDB's hero art, with its key (default on). */
+    var artHero: Boolean
+        get() = true
+        set(value) {}
+    /** Art settings → Fetch while browsing: the top screen fetches a highlighted game's missing art and its info (default on). */
     var fetchGameInfo: Boolean
         get() = true
+        set(value) {}
+    /** The Artwork page's SteamGridDB key tip was dismissed with Not now (default shown). */
+    var sgdbTipHidden: Boolean
+        get() = false
         set(value) {}
     /** Art settings → Mix: fetch the mix picture, else the device makes NX Redux's screenshot + box + wheel one (default off; a game has art only with it). */
     var artMix: Boolean

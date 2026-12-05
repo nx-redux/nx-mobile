@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Per-slot caps, never upscaled, PNG where alpha or lossless pixels matter, JPEG otherwise. */
+/** Per-slot caps, never upscaled; every kind WebP: lossy with alpha kept, the screenshot lossless. */
 class ArtFitTest {
     private val shot = ArtCaps.of(ArtSlot.SCREENSHOT)
     private val hero = ArtCaps.of(ArtSlot.HERO)
@@ -14,13 +14,13 @@ class ArtFitTest {
     private val box2d = ArtCaps.of(ArtSlot.BOX_2D)
 
     @Test fun capsPerSlot() {
-        assertEquals(ArtCap(768, 768, ArtEncoding.PNG), box3d)
-        assertEquals(ArtCap(480, 576, ArtEncoding.PNG), box2d)   // NX Redux's 2D box and wheel: full-colour PNG within 480x576
-        assertEquals(ArtCap(480, 576, ArtEncoding.PNG), ArtCaps.of(ArtSlot.WHEEL))
-        assertEquals(ArtCap(384, 288, ArtEncoding.PNG), ArtCaps.of(ArtSlot.MIX))
-        assertEquals(ArtCap(1280, 960), shot)
-        assertEquals(ArtCap(512, 768, ArtEncoding.JPEG, 85), grid)
-        assertEquals(ArtCap(1440, 480, ArtEncoding.JPEG, 85), hero)
+        assertEquals(ArtCap(768, 768, ArtEncoding.WEBP, 80), box3d)
+        assertEquals(ArtCap(480, 576, ArtEncoding.WEBP, 80), box2d)   // NX Redux's 2D box and wheel size: within 480x576
+        assertEquals(ArtCap(480, 576, ArtEncoding.WEBP, 80), ArtCaps.of(ArtSlot.WHEEL))
+        assertEquals(ArtCap(384, 288, ArtEncoding.WEBP, 80), ArtCaps.of(ArtSlot.MIX))
+        assertEquals(ArtCap(1280, 960, ArtEncoding.WEBP_LOSSLESS), shot)
+        assertEquals(ArtCap(512, 768, ArtEncoding.WEBP, 80), grid)
+        assertEquals(ArtCap(1920, 620, ArtEncoding.WEBP, 80), hero)
     }
 
     @Test fun neverUpscales() {
@@ -30,8 +30,10 @@ class ArtFitTest {
     }
 
     @Test fun fitsHeroCap() {
-        assertEquals(1440 to 465, ArtFit.size(3840, 1240, hero))
-        assertEquals(1440 to 465, ArtFit.size(1920, 620, hero))   // SteamGridDB's own hero size is past the cap
+        assertEquals(1920 to 620, ArtFit.size(3840, 1240, hero))
+        assertEquals(1920 to 620, ArtFit.size(1920, 620, hero))   // SteamGridDB's standard hero is kept whole
+        assertEquals(1526 to 620, ArtFit.size(1600, 650, hero))
+        assertEquals(1440 to 480, ArtFit.size(1440, 480, hero))   // a hero on file as the screenshot is never grown
     }
 
     @Test fun fitsGridCap() {
@@ -54,50 +56,37 @@ class ArtFitTest {
     @Test fun fitKeepsAspectAndAtLeastOnePixel() {
         assertEquals(768 to 384, ArtFit.size(2000, 1000, box3d))
         assertEquals(384 to 768, ArtFit.size(1000, 2000, box3d))
-        assertEquals(1440 to 1, ArtFit.size(100_000, 10, hero))
-        assertEquals(1 to 480, ArtFit.size(10, 100_000, hero))
+        assertEquals(1920 to 1, ArtFit.size(100_000, 10, hero))
+        assertEquals(1 to 620, ArtFit.size(10, 100_000, hero))
     }
 
-    @Test fun box3dAlwaysPng() {
-        assertEquals(ArtEncoding.PNG, ArtFit.encoding(ImageType.JPEG, hasAlpha = false, box3d))
-        assertEquals(ArtEncoding.PNG, ArtFit.encoding(ImageType.PNG, hasAlpha = true, box3d))
-    }
-
-    @Test fun box2dAndWheelAlwaysPngAndShrinkOnly() {
-        assertEquals(ArtEncoding.PNG, ArtFit.encoding(ImageType.JPEG, hasAlpha = false, box2d))
-        assertEquals(ArtEncoding.PNG, ArtFit.encoding(ImageType.JPEG, hasAlpha = false, ArtCaps.of(ArtSlot.WHEEL)))
+    @Test fun boxesWheelMixGridAndHeroAreLossyWebpWithAlphaKept() {
+        for (slot in listOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.GRID, ArtSlot.HERO)) {
+            assertEquals(ArtEncoding.WEBP, ArtFit.encoding(ImageType.JPEG, hasAlpha = false, ArtCaps.of(slot)), slot.name)
+            assertEquals(ArtEncoding.WEBP, ArtFit.encoding(ImageType.PNG, hasAlpha = true, ArtCaps.of(slot)), slot.name)
+        }
         assertEquals(480 to 360, ArtFit.size(1600, 1200, box2d))
         assertEquals(400 to 576, ArtFit.size(1000, 1440, box2d))
         assertEquals(200 to 100, ArtFit.size(200, 100, ArtCaps.of(ArtSlot.WHEEL)))   // never grown
     }
 
-    @Test fun jpegSourceStaysJpeg() {
-        assertEquals(ArtEncoding.JPEG, ArtFit.encoding(ImageType.JPEG, hasAlpha = false, shot))
+    @Test fun theScreenshotIsLosslessWebpWhateverTheSource() {
+        for (type in listOf(ImageType.PNG, ImageType.JPEG, ImageType.WEBP)) {
+            assertEquals(ArtEncoding.WEBP_LOSSLESS, ArtFit.encoding(type, hasAlpha = false, shot))
+        }
+        assertEquals("webp", ArtEncoding.WEBP_LOSSLESS.ext)
+        assertTrue(ArtEncoding.WEBP_LOSSLESS.webp && ArtEncoding.WEBP.webp && !ArtEncoding.PNG.webp && !ArtEncoding.JPEG.webp)
     }
 
-    @Test fun pngWithAlphaStaysPng() {
-        assertEquals(ArtEncoding.PNG, ArtFit.encoding(ImageType.PNG, hasAlpha = false, shot))   // pixel art stays lossless
-        assertEquals(ArtEncoding.PNG, ArtFit.encoding(ImageType.WEBP, hasAlpha = false, shot))
-    }
-
-    @Test fun heroForcedJpeg() {
-        assertEquals(ArtEncoding.JPEG, ArtFit.encoding(ImageType.PNG, hasAlpha = true, hero))
-        assertEquals(ArtEncoding.JPEG, ArtFit.encoding(ImageType.PNG, hasAlpha = false, grid))
-    }
-
-    @Test fun passThroughOnlyWhenWithinCapAndSameEncoding() {
-        assertTrue(ArtFit.passThrough(ImageType.PNG, 256, 224, hasAlpha = false, shot))
-        assertTrue(ArtFit.passThrough(ImageType.JPEG, 1440, 465, hasAlpha = false, hero))
-        assertTrue(ArtFit.passThrough(ImageType.PNG, 768, 768, hasAlpha = true, box3d))
-        assertTrue(ArtFit.passThrough(ImageType.JPEG, 512, 768, hasAlpha = false, grid))
-        assertTrue(ArtFit.passThrough(ImageType.PNG, 1280, 720, hasAlpha = false, shot))
-        assertFalse(ArtFit.passThrough(ImageType.JPEG, 1920, 620, hasAlpha = false, hero))   // past the cap: scaled down
-        assertFalse(ArtFit.passThrough(ImageType.PNG, 900, 900, hasAlpha = true, box3d))
-        assertFalse(ArtFit.passThrough(ImageType.JPEG, 600, 900, hasAlpha = false, grid))
-        assertFalse(ArtFit.passThrough(ImageType.PNG, 3840, 1240, hasAlpha = false, shot))   // too large
-        assertFalse(ArtFit.passThrough(ImageType.PNG, 1920, 620, hasAlpha = false, hero))    // needs JPEG
-        assertFalse(ArtFit.passThrough(ImageType.JPEG, 600, 600, hasAlpha = false, box3d))   // needs PNG
-        assertFalse(ArtFit.passThrough(ImageType.WEBP, 100, 100, hasAlpha = false, shot))    // re-encoded as PNG
+    @Test fun passThroughOnlyForAWebpSourceWithinTheCap() {
+        assertTrue(ArtFit.passThrough(ImageType.WEBP, 256, 224, hasAlpha = false, shot))
+        assertTrue(ArtFit.passThrough(ImageType.WEBP, 1920, 620, hasAlpha = false, hero))
+        assertTrue(ArtFit.passThrough(ImageType.WEBP, 768, 768, hasAlpha = true, box3d))
+        assertFalse(ArtFit.passThrough(ImageType.WEBP, 3840, 1240, hasAlpha = false, hero))   // past the cap: scaled down
+        assertFalse(ArtFit.passThrough(ImageType.WEBP, 900, 900, hasAlpha = true, box3d))
+        assertFalse(ArtFit.passThrough(ImageType.PNG, 256, 224, hasAlpha = false, shot))    // re-encoded as lossless WebP
+        assertFalse(ArtFit.passThrough(ImageType.JPEG, 512, 768, hasAlpha = false, grid))
+        assertFalse(ArtFit.passThrough(ImageType.PNG, 768, 768, hasAlpha = true, box3d))
         assertFalse(ArtFit.passThrough(ImageType.UNKNOWN, 100, 100, hasAlpha = false, shot))
     }
 
@@ -111,5 +100,38 @@ class ArtFitTest {
         assertEquals(ImageType.UNKNOWN, imageTypeOf("<html>".encodeToByteArray()))
         assertEquals(ImageType.UNKNOWN, imageTypeOf(b(0x89, 0x50)))
         assertEquals(ImageType.UNKNOWN, imageTypeOf(ByteArray(0)))
+    }
+
+    @Test fun steamGridDbKindsAreLossyWebpWithinTheirCaps() {
+        assertEquals(ArtCap(512, 512, ArtEncoding.WEBP, 80), ArtCaps.of(ArtSlot.SQUARE))
+        assertEquals(ArtCap(400, 600, ArtEncoding.WEBP, 80), ArtCaps.of(ArtSlot.PORTRAIT))
+        assertEquals(ArtCap(920, 430, ArtEncoding.WEBP, 80), ArtCaps.of(ArtSlot.LANDSCAPE))
+        assertEquals("webp", ArtEncoding.WEBP.ext)
+        assertEquals(460 to 215, ArtFit.size(460, 215, ArtCaps.of(ArtSlot.LANDSCAPE)))   // never grown
+        assertEquals(920 to 430, ArtFit.size(1840, 860, ArtCaps.of(ArtSlot.LANDSCAPE)))
+        assertEquals(400 to 600, ArtFit.size(600, 900, ArtCaps.of(ArtSlot.PORTRAIT)))
+        assertEquals(512 to 512, ArtFit.size(1024, 1024, ArtCaps.of(ArtSlot.SQUARE)))
+        for (slot in listOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT, ArtSlot.LANDSCAPE)) {
+            assertEquals(ArtEncoding.WEBP, ArtFit.encoding(ImageType.PNG, hasAlpha = true, ArtCaps.of(slot)))   // WebP keeps alpha
+            assertEquals(ArtEncoding.WEBP, ArtFit.encoding(ImageType.JPEG, hasAlpha = false, ArtCaps.of(slot)))
+        }
+    }
+
+    @Test fun onlyAWebpSourceWithinTheCapPassesThroughAsWebp() {
+        val square = ArtCaps.of(ArtSlot.SQUARE)
+        assertTrue(ArtFit.passThrough(ImageType.WEBP, 512, 512, hasAlpha = true, square))
+        assertFalse(ArtFit.passThrough(ImageType.WEBP, 1024, 1024, hasAlpha = true, square))
+        assertFalse(ArtFit.passThrough(ImageType.PNG, 256, 256, hasAlpha = true, square))
+        assertFalse(ArtFit.passThrough(ImageType.JPEG, 256, 256, hasAlpha = false, square))
+    }
+
+    @Test fun onlyTheKindsWithTheirOwnFolderAreOptimized() {
+        assertEquals(
+            listOf(
+                ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.HERO, ArtSlot.WHEEL, ArtSlot.MIX, ArtSlot.SQUARE,
+                ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT,
+            ),
+            ArtworkController.OPTIMIZE_KINDS,
+        )
     }
 }

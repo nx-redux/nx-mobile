@@ -14599,6 +14599,9 @@ class AppStateTest {
                 slot == ArtSlot.SCREENSHOT -> ContentRef("file:///art/a.png")
                 slot == ArtSlot.BOX_2D -> ContentRef("file:///art/a.box2d.png")
                 slot == ArtSlot.WHEEL -> ContentRef("file:///art/a.wheel.png")
+                slot == ArtSlot.SQUARE -> ContentRef("file:///art/a.square.png")
+                slot == ArtSlot.LANDSCAPE -> ContentRef("file:///art/a.landscape.png")
+                slot == ArtSlot.PORTRAIT -> ContentRef("file:///art/a.portrait.png")
                 else -> null
             }
             override fun heroShot(appId: String): Boolean = appId == "a/A"
@@ -14618,6 +14621,9 @@ class AppStateTest {
         assertEquals(listOf(ContentRef("file:///art/a.wheel.png"), null), games.map { it.wheelRef })
         assertEquals(listOf(true, false), games.map { it.heroShot })
         assertEquals(listOf(null, null), games.map { it.boxartRef })
+        assertEquals(listOf(ContentRef("file:///art/a.square.png"), null), games.map { it.squareRef })
+        assertEquals(listOf(ContentRef("file:///art/a.landscape.png"), null), games.map { it.landscapeRef })
+        assertEquals(listOf(ContentRef("file:///art/a.portrait.png"), null), games.map { it.portraitRef })
     }
 
     @Test fun a_replaced_screenshot_with_a_new_ref_rebuilds_the_console_row() = runTest {
@@ -14639,6 +14645,30 @@ class AppStateTest {
         ref = ContentRef("file:///art/a.png?v=2")                              // the same file, rewritten (AndroidArtFiles)
         state.onForeground(); advanceUntilIdle()
         assertEquals(ContentRef("file:///art/a.png?v=2"), assertNotNull(androidRow(state)).games.single().screenshotRef)
+    }
+
+    @Test fun the_console_reads_the_art_store_once_loaded_and_loads_it_afresh_on_return() = runTest {
+        val loads = mutableListOf<Boolean>()
+        val art = object : AndroidArtStore {
+            override suspend fun load(fresh: Boolean) { loads += fresh }
+            override fun art(appId: String, slot: ArtSlot): ContentRef? =
+                ContentRef("file:///art/a.png?v=${loads.size}").takeIf { loads.isNotEmpty() && slot == ArtSlot.SCREENSHOT }
+            override fun heroShot(appId: String): Boolean = false
+            override suspend fun write(appId: String, slot: ArtSlot, bytes: ByteArray, hero: Boolean): ContentRef? = null
+            override suspend fun read(appId: String, slot: ArtSlot): ByteArray? = null
+            override suspend fun deleteAll(): Int = 0
+        }
+        val state = AppState(
+            AppDeps(androidSettings("a/A"), androidSource, RecordingRunner(), NoopPicker(), launcher = FakeLauncher(listOf(gAlpha)),
+                compute = UnconfinedTestDispatcher(testScheduler), androidArtStore = art),
+            CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+        )
+        state.load(); advanceUntilIdle()
+        assertNotNull(assertNotNull(androidRow(state)).games.single().screenshotRef)
+        val before = loads.size
+        state.onForeground(); advanceUntilIdle()
+        assertTrue(true in loads.drop(before))   // a file manager may have changed the folder meanwhile
+        assertEquals(ContentRef("file:///art/a.png?v=${loads.size}"), assertNotNull(androidRow(state)).games.single().screenshotRef)
     }
 
     @Test fun android_console_follows_the_settings_and_installs() = runTest {

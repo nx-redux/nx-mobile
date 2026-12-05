@@ -309,9 +309,12 @@ internal data class CarouselRowPlace(val g: RowGeometry, val top: Float, val cap
  * neighbours are at [CAROUSEL_SIDE_SCALE], each further one [CAROUSEL_TAPER] of the one before. The selection is never
  * wider than [CAROUSEL_MAX_W]. [maxItemH] (a game list's, [carouselItemHMax]): the selection is never taller, the row
  * (its gaps, its neighbours) scaled down with it, and the place says it is [CarouselRowPlace.capped]; null, no such cap
- * (Home's row).
+ * (Home's row). [square] (a game list's, for square art): the card keeps the height the wide card gets and is as wide
+ * as it is tall, so it is never wider than either cap allows and nothing else in the row moves.
  */
-internal fun carouselRowPlace(boxDp: Float, captionDp: Float, bodyW: Float? = null, maxItemH: Float? = null): CarouselRowPlace {
+internal fun carouselRowPlace(
+    boxDp: Float, captionDp: Float, bodyW: Float? = null, maxItemH: Float? = null, square: Boolean = false,
+): CarouselRowPlace {
     val spec = rowGeometry(RowStyle.CAROUSEL, false, boxDp, captionDp)
     val widthCapped = spec.scaledBy(min(1f, CAROUSEL_MAX_W / spec.itemW))
     val sides = widthCapped.copy(scale = CAROUSEL_SIDE_SCALE, taper = CAROUSEL_TAPER)
@@ -319,7 +322,8 @@ internal fun carouselRowPlace(boxDp: Float, captionDp: Float, bodyW: Float? = nu
         bodyW?.let { w -> g.scaledBy(min(1f, CAROUSEL_TILE_MAX_SHARE * w / g.itemW)) } ?: g
     }
     val cap = maxItemH?.takeIf { uncapped.itemH > it }
-    val g = cap?.let { uncapped.scaledBy(it / uncapped.itemH) } ?: uncapped
+    val wide = cap?.let { uncapped.scaledBy(it / uncapped.itemH) } ?: uncapped
+    val g = if (square) wide.copy(itemW = wide.itemH) else wide
     return CarouselRowPlace(g, rowBlockTop(boxDp, g.itemH, captionDp), capped = cap != null)
 }
 

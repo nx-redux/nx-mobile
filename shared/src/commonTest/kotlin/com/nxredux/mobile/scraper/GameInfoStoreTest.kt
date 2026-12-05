@@ -26,9 +26,25 @@ class GameInfoStoreTest {
         val store = engine.info!!
     }
 
+    @Test fun filling_the_cache_for_a_large_library_takes_time_in_line_with_its_size() = runTest {
+        val files = object : GameInfoFiles {
+            override fun path(ref: LibraryGameRef) = ref.gamePath
+            override suspend fun read(ref: LibraryGameRef) = "{}"
+            override suspend fun write(ref: LibraryGameRef, text: String) = true
+        }
+        val store = GameInfoStore(files, MemoryPrivateFiles(), kotlin.coroutines.EmptyCoroutineContext)
+        val games = (0 until 40_000).map { Scrape.homeGame("G$it.gb") }
+        val start = kotlin.time.TimeSource.Monotonic.markNow()
+        for (g in games) store.read(g)
+        val took = start.elapsedNow()
+        assertTrue(took.inWholeSeconds < 5, "$took")
+        assertEquals(false, store.knownFacts(games.last()))
+        assertEquals(emptySet(), store.knownSgdbNone(games.first()))
+    }
+
     @Test fun write_then_read_round_trips_beside_the_art() = runTest {
         val rig = Rig()
-        assertTrue(rig.store.write(tetris, info))
+        assertTrue(rig.store.put(tetris, info))
         // The same `<name>` and `.media` folder as the box art.
         val box = ArtPaths.target(tetris.sourceId, tetris.relativeDir, tetris.fileName, tetris.folderGame).path(ArtSlot.BOX_2D, ArtEncoding.PNG)
         assertEquals("Roms/GB/.media/boxart2d/Tetris.png", box)
@@ -42,7 +58,7 @@ class GameInfoStoreTest {
 
     @Test fun unwritable_folder_returns_false_and_reads_null() = runTest {
         val rig = Rig(Scrape.homeTree().apply { writable = false })
-        assertFalse(rig.store.write(tetris, info))
+        assertFalse(rig.store.put(tetris, info))
         assertNull(rig.store.read(tetris))
     }
 
@@ -55,10 +71,10 @@ class GameInfoStoreTest {
     @Test fun a_write_replaces_what_was_read() = runTest {
         val rig = Rig()
         assertNull(rig.store.read(tetris))   // absent is cached too
-        assertTrue(rig.store.write(tetris, info))
+        assertTrue(rig.store.put(tetris, info))
         assertEquals(info, rig.store.read(tetris))
         val newer = info.copy(synopsis = "Lines clear.", fetchedAt = 2_000L)
-        assertTrue(rig.store.write(tetris, newer))
+        assertTrue(rig.store.put(tetris, newer))
         assertEquals(newer, rig.store.read(tetris))
     }
 
@@ -94,7 +110,7 @@ class GameInfoStoreTest {
     /** The ROM and its `.media` moved into a subfolder (a rescan): the info is found where its art is now. */
     @Test fun info_follows_the_art_name_after_a_rescan_move() = runTest {
         val rig = Rig()
-        assertTrue(rig.store.write(tetris, info))
+        assertTrue(rig.store.put(tetris, info))
         val text = rig.fs.readText(ContentRef("Home/Roms/GB/.media/info/Tetris.json"))!!
         rig.fs.writeText(rig.fs.ensurePath(Scrape.home, listOf("Roms", "GB", "Puzzle", ".media", "info"))!!, "Tetris.json", text)
         val moved = Scrape.homeGame("Tetris.gb", dir = "Roms/GB/Puzzle")
@@ -108,8 +124,64 @@ class GameInfoStoreTest {
     @Test fun an_extra_folder_game_keeps_its_info_in_the_home_mirror() = runTest {
         val rig = Rig()
         val extra = Scrape.extraGame("Sonic.md", tag = "MD")
-        assertTrue(rig.store.write(extra, info))
+        assertTrue(rig.store.put(extra, info))
         assertNotNull(rig.fs.readText(ContentRef("Home/Roms/.sources/x1/Genesis/.media/info/Sonic.json")))
         assertEquals(info, Rig(rig.fs).store.read(extra))
+    }
+    @Test fun an_info_file_without_the_steamgriddb_memory_still_reads() = runTest {
+        val fs = Scrape.homeTree()
+        fs.writeText(fs.ensurePath(Scrape.home, listOf("Roms", "GB", ".media", "info"))!!, "Tetris.json", """{"ssId":"42","fetchedAt":5}""")
+        val store = Rig(fs).store
+        assertEquals(StoredGameInfo(ssId = "42", fetchedAt = 5L), store.read(tetris))
+        assertEquals(emptySet(), store.sgdbNone(tetris))
+    }
+
+    @Test fun steamgriddb_none_is_remembered_per_kind_and_kept_by_facts_and_match_writes() = runTest {
+        val rig = Rig()
+        assertNull(rig.store.knownSgdbNone(tetris))   // not read yet
+        assertTrue(rig.store.updateSgdbNone(tetris, add = setOf(ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)))
+        assertEquals(setOf(ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT), rig.store.knownSgdbNone(tetris))
+        assertTrue(rig.store.writeFacts(tetris, SsGameInfo("Blocks fall.", null, null, null, null), "42", 1L))
+        assertTrue(rig.store.updateMatch(tetris) { it.picked(SourceId.SGDB, "7") })
+        assertTrue(rig.store.updateSgdbNone(tetris, remove = setOf(ArtSlot.PORTRAIT)))
+        // A new process reads it from the file.
+        val again = Rig(rig.fs).store
+        assertEquals(setOf(ArtSlot.LANDSCAPE), again.sgdbNone(tetris))
+        assertEquals(setOf(ArtSlot.LANDSCAPE), again.knownSgdbNone(tetris))
+        assertEquals("Blocks fall.", again.read(tetris)?.synopsis)
+    }
+
+    @Test fun steamgriddb_memory_is_not_written_over_a_file_it_cannot_read() = runTest {
+        val rig = Rig()
+        assertTrue(rig.store.put(tetris, info))
+        rig.store.forgetCached()
+        rig.fs.unreadable += "Home/Roms/GB/.media/info/Tetris.json"
+        assertFalse(rig.store.updateSgdbNone(tetris, add = setOf(ArtSlot.SQUARE)))
+        rig.fs.unreadable -= "Home/Roms/GB/.media/info/Tetris.json"
+        assertEquals(info, Rig(rig.fs).store.read(tetris))
+    }
+
+    @Test fun nothing_to_remember_writes_no_file() = runTest {
+        val rig = Rig()
+        assertTrue(rig.store.updateSgdbNone(tetris, remove = setOf(ArtSlot.SQUARE)))
+        assertTrue(rig.written.isEmpty())
+    }
+
+    @Test fun the_info_state_is_known_without_a_read_once_read_or_written() = runTest {
+        val rig = Rig()
+        assertNull(rig.store.knownFacts(tetris))   // not read yet
+        assertNull(rig.store.knownMiss(tetris.gamePath))
+        val v0 = rig.store.changes
+        assertNull(rig.store.read(tetris))
+        assertFalse(rig.store.isMiss(tetris.gamePath))
+        assertEquals(false, rig.store.knownFacts(tetris))
+        assertEquals(false, rig.store.knownMiss(tetris.gamePath))
+        rig.store.markMiss(tetris.gamePath)
+        assertEquals(true, rig.store.knownMiss(tetris.gamePath))
+        assertTrue(rig.store.writeFacts(tetris, SsGameInfo("Blocks fall.", null, null, null, null), "42", 1L))
+        assertEquals(true, rig.store.knownFacts(tetris))
+        assertTrue(rig.store.changes > v0)
+        rig.store.forgetCached()
+        assertNull(rig.store.knownFacts(tetris))
     }
 }

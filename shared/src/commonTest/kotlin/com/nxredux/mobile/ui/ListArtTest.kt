@@ -36,7 +36,7 @@ class ListArtTest {
             assertEquals(ListArtShown.Full("s.png"), listArtShown(shotOnly, art, portrait = true), "$art")
         // No screenshot either: the background chain (its abstract picture), as Screenshot would show.
         val bare = game()
-        assertEquals(ListArtShown.Full(gameBackground(bare, portrait = false)), listArtShown(bare, GameListArt.WHEEL, portrait = false))
+        assertEquals(ListArtShown.Full(gameBackground(bare)), listArtShown(bare, GameListArt.WHEEL, portrait = false))
     }
 
     // A boxed kind the game lacks falls through 3D → 2D → wheel, then the full-screen picture; Mix has no chain.

@@ -86,7 +86,7 @@ class PacedGetTest {
         val p = PendingStop()
         assertFailsWith<SourceStop> { p.hold(SourceStop("cap"), emptyList()) }
         p.throwIfHeld()   // nothing held: no throw
-        p.hold(SourceStop("cap"), listOf(ArtHit(ArtSlot.BOX_2D, "u", ArtOrigin(SourceId.TGDB, "1", "2"))))
+        p.hold(SourceStop("cap"), listOf(ArtHit(ArtSlot.BOX_2D, "u", ArtOrigin(SourceId.LIBRETRO, "1", "2"))))
         assertTrue(p.held())
         assertEquals("cap", assertFailsWith<SourceStop> { p.throwIfHeld() }.note)
         p.clear()

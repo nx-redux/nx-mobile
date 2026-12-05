@@ -8,12 +8,15 @@ import com.nxredux.mobile.library.ensurePath
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.Scrape.OK_PNG
 import com.nxredux.mobile.scraper.Scrape.found
+import com.nxredux.mobile.storage.MemoryPrivateFiles
+import com.nxredux.mobile.storage.PrivateFiles
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -23,9 +26,9 @@ class ScrapeEngineTest {
         scope: TestScope, val fs: FakeRomsSource = Scrape.homeTree(), val hasher: FakeHasher = FakeHasher(), more: List<ArtSource> = emptyList(),
         logged: MutableSet<String> = mutableSetOf(), picked: Set<ArtSlot> = emptySet(),
         pickedBy: suspend (String) -> Set<ArtSlot> = { picked }, var extras: ArtExtras = ArtExtras(),
-        source: RomsSource = fs,
+        source: RomsSource = fs, infoFiles: PrivateFiles? = null,
     ) {
-        val options = mutableListOf<Triple<String, List<ArtOption>, Boolean>>()
+        val options = mutableListOf<Triple<String, List<ArtOption>, Map<String, Set<ArtSlot>>>>()
         /** Each early report ([ScrapeEngine.run]'s found) with the full-size downloads made by then. */
         val found = mutableListOf<Triple<String, List<ArtOption>, Int>>()
         val http = FakeHttp().apply { clock = { scope.testScheduler.currentTime } }
@@ -36,7 +39,7 @@ class ScrapeEngineTest {
         val engine = ssEngine(
             http, fitter, hasher, source, Scrape.home, { auth }, { scope.testScheduler.currentTime }, { delay(it) },
             onArt = { p, a -> arts += p to a }, onWritten = { written += it }, more = more, logged = FakeLoggedArt(logged),
-            onOptions = { p, o, w -> options += Triple(p, o, w) }, picked = pickedBy, extras = { extras },
+            onOptions = { p, o, w -> options += Triple(p, o, w) }, picked = pickedBy, extras = { extras }, infoFiles = infoFiles,
         )
 
         suspend fun run(games: List<LibraryGameRef>, start: ScrapeState = ScrapeState(items = games.map { Scrape.item(it) }), replace: Boolean = false, wide: Boolean = false) =
@@ -45,6 +48,8 @@ class ScrapeEngineTest {
 
     private val tetris = Scrape.homeGame("Tetris.gb")
     private val zelda = Scrape.homeGame("Zelda.gb")
+    /** Every kind ScreenScraper's one answer carries: its whole list once it answered. */
+    private val ssAll = ScraperMedia.SLOTS.toSet()
 
     @Test fun pacesApiCallsButNotImages() = runTest {
         val rig = Rig(this)
@@ -63,6 +68,324 @@ class ScrapeEngineTest {
         assertEquals(rig.http.times[second], rig.http.times[zImage])
     }
 
+    @Test fun a_run_saves_the_ids_its_hits_came_from() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.GRID, ArtSlot.HERO))
+        sgdb.offer("Tetris.gb", ArtSlot.GRID, "https://g/1.png", gameId = "35622")
+        sgdb.offer("Tetris.gb", ArtSlot.HERO, "https://g/h.png", gameId = "999")
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        rig.http.on("romnom=Tetris.gb", found("ss" to "https://m/t-ss.png"))
+        rig.http.on("https://", OK_PNG)
+        rig.run(listOf(tetris))
+        assertEquals(GameMatch(ssId = "42", sgdbId = "35622"), rig.engine.info!!.match(tetris))
+    }
+
+    @Test fun a_run_passes_the_saved_match_to_sources() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.GRID, ArtSlot.HERO))
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        assertTrue(rig.engine.info!!.updateMatch(tetris) { it.found(SourceId.SGDB, "35622") })
+        rig.run(listOf(tetris))
+        assertEquals("35622", sgdb.refs.single().match.sgdbId)
+    }
+
+    @Test fun a_run_without_game_info_saves_no_ids() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.GRID, ArtSlot.HERO))
+        sgdb.offer("Tetris.gb", ArtSlot.GRID, "https://g/1.png", gameId = "35622")
+        val rig = Rig(this, more = listOf(sgdb))
+        rig.http.on("https://", OK_PNG)
+        rig.run(listOf(tetris))
+        assertTrue(rig.written.none { it.first.contains("/info/") }, "${rig.written}")
+        assertEquals(GameMatch(), sgdb.refs.single().match)
+    }
+
+    @Test fun a_fetched_game_still_asks_for_its_square_after_earlier_sources_filled_the_rest() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.HERO, ArtSlot.WHEEL)).apply { offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png") }
+        val rig = Rig(this, more = listOf(sgdb))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(tetris)).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.HERO)), sgdb.asked)   // every kind it alone has
+        assertTrue(rig.written.any { it.first == "Roms/GB/.media/square/Tetris.png" }, rig.written.toString())
+        assertEquals("Home/Roms/GB/.media/square/Tetris.png", rig.arts.last().second.square)
+    }
+
+    @Test fun a_finished_game_without_its_square_asks_steamgriddb_alone_for_it() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.HERO, ArtSlot.WHEEL)).apply { offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png") }
+        val rig = Rig(this, more = listOf(sgdb), extras = ArtExtras(wheel = true, box2d = true))
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART))).items.single()
+        assertEquals(ItemStatus.DONE to sgdb.shortLabel, item.status to item.reason)
+        // Only the kind it lacks: no wheel or 2D box it would not be fetched for, and ScreenScraper is not asked.
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.HERO)), sgdb.asked)   // every kind it alone has
+        assertEquals(0, rig.http.count("romnom="))
+        assertEquals(listOf("Roms/GB/.media/square/Tetris.png"), rig.written.map { it.first }.filter { !it.contains("/info/") })
+    }
+
+    @Test fun a_fetched_game_asks_once_for_its_missing_square_landscape_and_portrait() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL)).apply {
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png"); offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png")
+            offer("Tetris.gb", ArtSlot.PORTRAIT, "https://g/po.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb), extras = ArtExtras(portrait = true))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(tetris)).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)), sgdb.asked)   // one request set
+        for (k in listOf("square", "landscape", "portrait")) {
+            assertTrue(rig.written.any { it.first == "Roms/GB/.media/$k/Tetris.png" }, rig.written.toString())
+        }
+        val art = rig.arts.last().second
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", art.landscape)
+        assertEquals("Home/Roms/GB/.media/portrait/Tetris.png", art.portrait)
+    }
+
+    @Test fun only_the_kinds_still_missing_ride_along() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png"); offer("Tetris.gb", ArtSlot.PORTRAIT, "https://g/po.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb), extras = ArtExtras(portrait = true))
+        rig.fs.putMedia("landscape", "Tetris.png", byteArrayOf(1))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        rig.run(listOf(tetris))
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT)), sgdb.asked)
+    }
+
+    @Test fun a_finished_game_is_not_asked_for_kinds_switched_off() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png"); offer("Tetris.gb", ArtSlot.PORTRAIT, "https://g/po.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb), extras = ArtExtras(square = false, landscape = false, portrait = false))
+        rig.http.on("https://", OK_PNG)
+        assertTrue(ArtHave.of(ArtRefs(box2d = "b", screenshot = "s")).complete)   // neither counts toward having art
+        val item = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART))).items.single()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, item.status to item.reason)
+        assertTrue(sgdb.asked.isEmpty())
+    }
+
+    @Test fun landscape_art_stands_in_for_a_missing_screenshot_in_completeness() {
+        val have = ArtHave.of(ArtRefs(box2d = "b", landscape = "l"), needMix = true)
+        assertTrue(have.screenshot && have.heroShot)
+        assertTrue(ArtHave.of(ArtRefs(box2d = "b", landscape = "l")).complete)
+        assertFalse(ArtHave.of(ArtRefs(landscape = "l"), needMix = true).mixInput)   // never a mix input
+        // A real screenshot stays the game's screenshot, landscape art or not.
+        assertFalse(ArtHave.of(ArtRefs(box2d = "b", screenshot = "s", landscape = "l")).heroShot)
+    }
+
+    @Test fun a_game_with_its_box_and_landscape_art_is_not_fetched_again() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
+        val rig = Rig(this, more = listOf(sgdb), extras = ArtExtras(square = false, portrait = false))
+        rig.fs.putMedia("boxart2d", "Tetris.png", byteArrayOf(1)); rig.fs.putMedia("landscape", "Tetris.png", byteArrayOf(2))
+        rig.http.on("https://", OK_PNG)
+        val art = ArtRefs(box2d = "Home/Roms/GB/.media/boxart2d/Tetris.png", landscape = "Home/Roms/GB/.media/landscape/Tetris.png")
+        val item = rig.run(listOf(tetris.copy(have = ArtHave.of(art), art = art))).items.single()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, item.status to item.reason)
+        assertTrue(sgdb.asked.isEmpty())
+        assertEquals(0, rig.http.count("romnom="))
+    }
+
+    private fun lacksSgdbOnly(g: LibraryGameRef) = g.copy(have = Scrape.HAS_ART)
+
+    @Test fun a_complete_game_asks_only_steamgriddb_and_only_for_the_kinds_it_lacks() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL)).apply {
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png"); offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        rig.fs.putMedia("portrait", "Tetris.png", byteArrayOf(1))   // hand-placed: had
+        rig.http.on("romnom=", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(lacksSgdbOnly(tetris))).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE)), sgdb.asked)
+        assertEquals(0, rig.http.count("romnom="))   // no ScreenScraper request, no quota spent
+        val art = rig.arts.last().second
+        assertEquals("Home/Roms/GB/.media/square/Tetris.png", art.square)
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", art.landscape)
+        assertTrue(rig.written.none { it.first.contains("/boxart") || it.first.contains("/screenshot/") }, rig.written.toString())
+    }
+
+    @Test fun kinds_steamgriddb_has_none_of_are_remembered_and_not_asked_again() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        rig.http.on("https://", OK_PNG)
+        assertEquals(ItemStatus.DONE, rig.run(listOf(lacksSgdbOnly(tetris))).items.single().status)
+        assertEquals(setOf(ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT), rig.engine.info!!.sgdbNone(tetris))
+        val sq = ArtRefs(square = "Home/Roms/GB/.media/square/Tetris.png")
+        val again = rig.run(listOf(lacksSgdbOnly(tetris).copy(art = sq))).items.single()
+        assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, again.status to again.reason)
+        assertEquals(1, sgdb.asked.size)
+    }
+
+    @Test fun a_game_steamgriddb_has_nothing_for_is_not_found_once_and_then_skipped() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO))
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        val end = rig.run(listOf(lacksSgdbOnly(tetris)))
+        assertEquals(JobPhase.DONE, end.phase)
+        assertEquals(ItemStatus.NOT_FOUND, end.items.single().status)
+        assertEquals(ScrapeEngine.RIDE_ALONG.toSet(), rig.engine.info!!.sgdbNone(tetris))
+        assertEquals(ItemStatus.SKIPPED, rig.run(listOf(lacksSgdbOnly(tetris))).items.single().status)
+        assertEquals(1, sgdb.asked.size)
+    }
+
+    @Test fun a_steamgriddb_stop_is_not_remembered_and_the_game_waits() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            fail = { SourceStop("busy") }
+        }
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        val end = rig.run(listOf(lacksSgdbOnly(tetris)))
+        assertEquals(JobPhase.PAUSED, end.phase)
+        assertEquals(ItemStatus.WAITING, end.items.single().status)
+        assertEquals(emptySet(), rig.engine.info!!.sgdbNone(tetris))
+        sgdb.fail = { null }
+        rig.run(listOf(lacksSgdbOnly(tetris)))   // a later run asks again
+        assertEquals(2, sgdb.asked.size)
+    }
+
+    @Test fun a_game_fetched_for_its_box_does_not_ask_steamgriddb_for_kinds_remembered_as_none() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT))
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        assertTrue(rig.engine.info!!.updateSgdbNone(tetris, add = setOf(ArtSlot.LANDSCAPE)))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        rig.run(listOf(tetris))
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT)), sgdb.asked)
+    }
+
+    @Test fun replace_asks_every_kind_again_and_refreshes_the_memory() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb), infoFiles = MemoryPrivateFiles())
+        assertTrue(rig.engine.info!!.updateSgdbNone(tetris, add = setOf(ArtSlot.LANDSCAPE, ArtSlot.SQUARE)))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        rig.run(listOf(lacksSgdbOnly(tetris)), replace = true)
+        assertTrue(sgdb.asked.all { ArtSlot.LANDSCAPE in it.second }, sgdb.asked.toString())
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.PORTRAIT), rig.engine.info.sgdbNone(tetris))
+    }
+
+    @Test fun an_android_game_without_an_art_store_is_never_asked_for_steamgriddb_kinds() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO))
+        val rig = Rig(this, more = listOf(sgdb))
+        assertEquals(emptySet(), rig.engine.sgdbWants(Scrape.androidGame("com.a/.Main", "A")))
+        assertEquals(ScrapeEngine.RIDE_ALONG.toSet(), rig.engine.sgdbWants(tetris))
+        assertEquals(setOf(ArtSlot.SQUARE, ArtSlot.HERO), rig.engine.sgdbWants(tetris, none = setOf(ArtSlot.PORTRAIT), picks = setOf(ArtSlot.LANDSCAPE)))
+        assertEquals(setOf(ArtSlot.SQUARE), rig.engine.sgdbWants(tetris, none = setOf(ArtSlot.PORTRAIT, ArtSlot.HERO), picks = setOf(ArtSlot.LANDSCAPE)))
+        sgdb.on = false
+        assertEquals(emptySet(), rig.engine.sgdbWants(tetris))   // no key: SteamGridDB off
+    }
+
+    @Test fun landscape_art_fetched_with_no_screenshot_found_makes_the_game_done() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb))
+        rig.http.on("romnom=Tetris.gb", found("box-2D" to "https://m/b.png"))
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(tetris)).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertTrue(item.reason!!.contains(ScrapeEngine.NO_SCREENSHOT), item.reason)   // noted as a stand-in, as a hero was
+        val art = rig.arts.last().second
+        assertNull(art.screenshot)
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", art.landscape)
+        assertTrue(ArtHave.of(art).complete)
+    }
+
+    // A single game's wide fetch (Change art) asks SteamGridDB for every kind it has once: the ride-along kinds it
+    // carried are written from that answer, with no second request, and the landscape stands in for the screenshot.
+    @Test fun a_wide_fetch_writes_the_ride_along_kinds_from_its_one_call() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL)).apply {
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png"); offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png")
+            offer("Tetris.gb", ArtSlot.PORTRAIT, "https://g/po.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb), extras = ArtExtras(portrait = true))
+        rig.http.on("romnom=Tetris.gb", found("box-2D" to "https://m/b.png"))
+        rig.http.on("https://", OK_PNG)
+        val item = rig.run(listOf(tetris), wide = true).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertEquals(1, sgdb.asked.size)
+        val art = rig.arts.last().second
+        assertEquals("Home/Roms/GB/.media/square/Tetris.png", art.square)
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", art.landscape)
+        assertEquals("Home/Roms/GB/.media/portrait/Tetris.png", art.portrait)
+        assertTrue(rig.options.single().second.any { it.slot == ArtSlot.LANDSCAPE })   // still listed as choices
+    }
+
+    @Test fun a_ride_along_kind_switched_off_is_neither_asked_for_nor_written() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png"); offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png")
+            offer("Tetris.gb", ArtSlot.PORTRAIT, "https://g/po.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb), extras = ArtExtras(square = true, landscape = false, portrait = false))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        assertEquals(ItemStatus.DONE, rig.run(listOf(tetris)).items.single().status)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SQUARE)), sgdb.asked)
+        assertTrue(rig.written.any { it.first == "Roms/GB/.media/square/Tetris.png" }, rig.written.toString())
+        assertTrue(rig.written.none { it.first.contains("/landscape/") || it.first.contains("/portrait/") }, rig.written.toString())
+        assertEquals(0, rig.http.count("https://g/la.png") + rig.http.count("https://g/po.png"))
+    }
+
+    @Test fun every_ride_along_kind_off_leaves_steamgriddb_unasked() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb), extras = ArtExtras(square = false, landscape = false, portrait = false))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        assertEquals(ItemStatus.DONE, rig.run(listOf(tetris)).items.single().status)
+        assertTrue(sgdb.asked.isEmpty(), sgdb.asked.toString())
+    }
+
+    @Test fun the_ride_along_defaults_are_all_on() {
+        assertEquals(ArtExtras(square = true, landscape = true, portrait = true), ArtExtras())
+    }
+
+    @Test fun a_wide_fetch_does_not_ask_for_a_kind_switched_off() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.WHEEL)).apply {
+            offer("Tetris.gb", ArtSlot.SQUARE, "https://g/sq.png"); offer("Tetris.gb", ArtSlot.LANDSCAPE, "https://g/la.png")
+            offer("Tetris.gb", ArtSlot.PORTRAIT, "https://g/po.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb), extras = ArtExtras(portrait = false))
+        rig.http.on("romnom=Tetris.gb", found("box-2D" to "https://m/b.png"))
+        rig.http.on("https://", OK_PNG)
+        rig.run(listOf(tetris), wide = true)
+        assertTrue(sgdb.asked.isNotEmpty() && sgdb.asked.none { ArtSlot.PORTRAIT in it.second }, sgdb.asked.toString())
+        assertNull(rig.arts.last().second.portrait)
+        assertNotNull(rig.arts.last().second.square)
+    }
+
+    @Test fun switching_a_kind_off_keeps_its_art_on_file_under_replace() = runTest {
+        val sgdb = FakeSource(SourceId.SGDB, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT)).apply {
+            offer("Tetris.gb", ArtSlot.PORTRAIT, "https://g/po.png")
+        }
+        val rig = Rig(this, more = listOf(sgdb), extras = ArtExtras(portrait = false))
+        rig.fs.putMedia("portrait", "Tetris.png", byteArrayOf(7))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        rig.run(listOf(tetris), replace = true)
+        assertTrue(rig.fs.bytesAt("Home/Roms/GB/.media/portrait/Tetris.png")!!.contentEquals(byteArrayOf(7)))
+        assertTrue(sgdb.asked.none { ArtSlot.PORTRAIT in it.second }, sgdb.asked.toString())
+    }
+
+    @Test fun replace_still_fetches_a_real_screenshot_beside_landscape_art() = runTest {
+        val rig = Rig(this)
+        rig.fs.putMedia("boxart2d", "Tetris.png", byteArrayOf(1)); rig.fs.putMedia("landscape", "Tetris.png", byteArrayOf(2))
+        rig.http.on("romnom=Tetris.gb", Scrape.BOTH)
+        rig.http.on("https://", OK_PNG)
+        val art = ArtRefs(box2d = "Home/Roms/GB/.media/boxart2d/Tetris.png", landscape = "Home/Roms/GB/.media/landscape/Tetris.png")
+        val item = rig.run(listOf(tetris.copy(have = ArtHave.of(art), art = art)), replace = true).items.single()
+        assertEquals(ItemStatus.DONE, item.status)
+        assertFalse(item.reason.orEmpty().contains(ScrapeEngine.NO_SCREENSHOT), item.reason)
+        val now = rig.arts.last().second
+        assertNotNull(now.screenshot)
+        assertFalse(ArtHave.of(now).heroShot)
+        assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", now.landscape)   // kept beside it
+    }
+
     @Test fun records_every_option_slot_hit_it_sees() = runTest {
         val sgdb = FakeSource("sgdb", setOf(ArtSlot.GRID, ArtSlot.HERO))
         sgdb.offer("Tetris.gb", ArtSlot.GRID, "https://g/1.png"); sgdb.offer("Tetris.gb", ArtSlot.GRID, "https://g/2.png")
@@ -73,9 +396,9 @@ class ScrapeEngineTest {
             """{"response":{"jeu":{"id":"42","medias":[{"type":"ss","region":"us","url":"$signed&media=ss(us)"},{"type":"ss","region":"eu","url":"$signed&media=ss(eu)"},{"type":"box-2D","region":"us","url":"https://m/b.png"}]}}}""",
         ))
         rig.run(listOf(tetris))   // nothing downloads (404): every source is asked
-        val (path, options, wide) = rig.options.single()
+        val (path, options, complete) = rig.options.single()
         assertEquals(tetris.gamePath, path)
-        assertEquals(false, wide)
+        assertEquals(mapOf(SourceId.SS to ssAll, "sgdb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), complete)
         assertEquals(listOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.SCREENSHOT, ArtSlot.GRID, ArtSlot.GRID, ArtSlot.HERO), options.map { it.slot })
         val shots = options.filter { it.slot == ArtSlot.SCREENSHOT }
         fun bare(u: String?) = u != null && "devid" !in u && "devpassword" !in u && "ssid" !in u && "sspassword" !in u && "jeuid=42" in u
@@ -91,10 +414,14 @@ class ScrapeEngineTest {
         rig.http.on("https://m/", OK_PNG)
         val end = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), replace = true)
         assertEquals(ItemStatus.DONE, end.items.single().status)
-        assertTrue(rig.written.none { it.first.contains("screenshot") || it.first.contains("hero") }, rig.written.toString())
+        assertTrue(rig.written.none { it.first.contains("screenshot") }, rig.written.toString())
+        // The hero is its own slot, not the picked screenshot: written beside it.
+        assertTrue(rig.written.any { it.first == "Roms/GB/.media/hero/Tetris.png" }, rig.written.toString())
         assertEquals(1, rig.http.count("t-3d"))   // the box is still fetched again
         assertEquals(0, rig.http.count("t-ss"))
-        assertTrue(rig.options.all { o -> o.second.none { it.slot == ArtSlot.SCREENSHOT || it.slot == ArtSlot.HERO } })
+        // ScreenScraper's one answer still lists its screenshots as choices.
+        val options = rig.options.single().second
+        assertTrue(options.any { it.source == SourceId.SS && it.slot == ArtSlot.SCREENSHOT }, "$options")
     }
 
     @Test fun pick_made_mid_run_is_not_overwritten() = runTest {
@@ -111,11 +438,11 @@ class ScrapeEngineTest {
     }
 
     @Test fun options_reported_as_each_source_answers() = runTest {
-        val tgdb = FakeSource("tgdb", setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.GRID))
-        tgdb.offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://t/s.png")
+        val alt = FakeSource("alt", setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.GRID))
+        alt.offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://t/s.png")
         val sgdb = FakeSource("sgdb", setOf(ArtSlot.GRID, ArtSlot.HERO))
         sgdb.offer("Tetris.gb", ArtSlot.HERO, "https://g/h.png")
-        val rig = Rig(this, more = listOf(tgdb, sgdb))
+        val rig = Rig(this, more = listOf(alt, sgdb))
         rig.http.on("romnom=Tetris.gb", found("ss" to "https://m/t-ss.png", "box-3D" to "https://m/t-3d.png"))
         rig.http.on("https://m/", OK_PNG)
         rig.run(listOf(tetris), wide = true)
@@ -125,7 +452,41 @@ class ScrapeEngineTest {
         assertEquals(0, rig.found.first().third)
         assertEquals(listOf(SourceId.SS, SourceId.SS), rig.found.first().second.map { it.source })
         assertEquals(rig.options.single().second, rig.found.last().second)   // the end's list is the last one reported
-        assertTrue(rig.options.single().third)
+        assertEquals(setOf(SourceId.SS, "alt", "sgdb"), rig.options.single().third.keys)
+    }
+
+    @Test fun a_bulk_run_lists_every_kind_of_screenscrapers_answer_with_no_extra_request() = runTest {
+        val rig = Rig(this)
+        rig.http.on("romnom=Tetris.gb", found("ss" to "https://m/t-ss.png", "box-3D" to "https://m/t-3d.png", "box-2D" to "https://m/t-2d.png", "wheel" to "https://m/t-w.png", "mixrbv2" to "https://m/t-mix.png"))
+        rig.http.on("https://m/", OK_PNG)
+        rig.run(listOf(tetris.copy(have = ArtHave(box = true))))   // lacks only its screenshot
+        assertEquals(1, rig.http.count("jeuInfos"))
+        assertEquals(listOf("https://m/t-ss.png"), rig.http.calls.filter { it.startsWith("https://m/") })   // only what it lacked is written
+        val (_, options, complete) = rig.options.single()
+        assertEquals(mapOf(SourceId.SS to ssAll), complete)
+        assertEquals(setOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.WHEEL), options.map { it.slot }.toSet() - ArtSlot.MIX)
+    }
+
+    @Test fun a_wide_run_asks_only_the_lists_not_listed_yet() = runTest {
+        val alt = FakeSource("alt", setOf(ArtSlot.SCREENSHOT, ArtSlot.GRID))
+        alt.offer("Tetris.gb", ArtSlot.GRID, "https://t/g.png")
+        val rig = Rig(this, more = listOf(alt))
+        rig.http.on("romnom=Tetris.gb", found("ss" to "https://m/t-ss.png"))
+        val game = tetris.copy(have = Scrape.HAS_ART)
+        // ScreenScraper's whole list and the other source's screenshots are saved: only its grids are asked.
+        rig.engine.run(ScrapeState(items = listOf(Scrape.item(game))), { game }, wide = true, listed = mapOf(SourceId.SS to ssAll, "alt" to setOf(ArtSlot.SCREENSHOT))) {}
+        assertEquals(0, rig.http.count("jeuInfos"))
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID)), alt.asked)
+        assertEquals(mapOf("alt" to setOf(ArtSlot.GRID)), rig.options.single().third)
+        // ScreenScraper with one kind missing from its list is asked for every kind (its answer costs the same).
+        rig.engine.run(ScrapeState(items = listOf(Scrape.item(game))), { game }, wide = true, listed = mapOf(SourceId.SS to ssAll - ArtSlot.WHEEL, "alt" to alt.slots)) {}
+        assertEquals(1, rig.http.count("jeuInfos"))
+        assertEquals(1, alt.asked.size)
+        assertEquals(mapOf(SourceId.SS to ssAll), rig.options.last().third)
+        // Every list whole: no one is asked.
+        rig.engine.run(ScrapeState(items = listOf(Scrape.item(game))), { game }, wide = true, listed = mapOf(SourceId.SS to ssAll, "alt" to alt.slots)) {}
+        assertEquals(1, rig.http.count("jeuInfos"))
+        assertEquals(1, alt.asked.size)
     }
 
     @Test fun bulk_run_reports_nothing_early_without_a_listener() = runTest {
@@ -146,22 +507,22 @@ class ScrapeEngineTest {
     }
 
     @Test fun wide_asks_every_source_for_option_slots_without_writing() = runTest {
-        val tgdb = FakeSource("tgdb", setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.GRID))
-        tgdb.offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://t/s.png"); tgdb.offer("Tetris.gb", ArtSlot.GRID, "https://t/g.png")
+        val alt = FakeSource("alt", setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.GRID))
+        alt.offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://t/s.png"); alt.offer("Tetris.gb", ArtSlot.GRID, "https://t/g.png")
         val sgdb = FakeSource("sgdb", setOf(ArtSlot.GRID, ArtSlot.HERO))
         sgdb.offer("Tetris.gb", ArtSlot.HERO, "https://g/h.png")
-        val rig = Rig(this, more = listOf(tgdb, sgdb))
+        val rig = Rig(this, more = listOf(alt, sgdb))
         rig.http.on("romnom=Tetris.gb", found("ss" to "https://m/t-ss.png", "box-3D" to "https://m/t-3d.png"))
         val end = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), wide = true)
         val item = end.items.single()
         assertTrue(item.status != ItemStatus.SKIPPED || item.reason != ScrapeEngine.HAS_ART, item.toString())
-        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.GRID)), tgdb.asked)
+        assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.GRID)), alt.asked)
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.GRID, ArtSlot.HERO)), sgdb.asked)
         assertTrue(rig.written.isEmpty() && rig.arts.isEmpty() && rig.http.count("m/t-") == 0, rig.written.toString())
-        val (_, options, wide) = rig.options.single()
-        assertTrue(wide)
-        assertEquals(setOf(SourceId.SS, "tgdb", "sgdb"), options.map { it.source }.toSet())
-        assertEquals(5, options.size)   // ScreenScraper's screenshot and 3D box, TheGamesDB's two, SteamGridDB's hero
+        val (_, options, complete) = rig.options.single()
+        assertEquals(mapOf(SourceId.SS to ssAll, "alt" to alt.slots, "sgdb" to sgdb.slots), complete)
+        assertEquals(setOf(SourceId.SS, "alt", "sgdb"), options.map { it.source }.toSet())
+        assertEquals(5, options.size)   // ScreenScraper's screenshot and 3D box, the other source's two, SteamGridDB's hero
     }
 
     @Test fun widePassAllSlots() = runTest {
@@ -169,8 +530,8 @@ class ScrapeEngineTest {
         val signed = "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=D&devpassword=P&ssid=U&sspassword=W&jeuid=42"
         rig.http.on("romnom=Tetris.gb", found("box-3D" to "$signed&media=box-3D", "box-2D" to "$signed&media=box-2D", "ss" to "$signed&media=ss", "wheel" to "$signed&media=wheel"))
         rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), wide = true)
-        val (_, options, wide) = rig.options.single()
-        assertTrue(wide)
+        val (_, options, complete) = rig.options.single()
+        assertEquals(mapOf(SourceId.SS to ssAll), complete)
         assertEquals(setOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.WHEEL), options.map { it.slot }.toSet())
         for (o in options) {
             val thumb = assertNotNull(o.thumb)
@@ -238,7 +599,7 @@ class ScrapeEngineTest {
     }
 
     @Test fun wide_does_not_reask_a_slot_already_asked() = runTest {
-        val src = FakeSource("tgdb", setOf(ArtSlot.SCREENSHOT))
+        val src = FakeSource("alt", setOf(ArtSlot.SCREENSHOT))
         val rig = Rig(this, more = listOf(src))
         rig.run(listOf(tetris.copy(have = ArtHave(box = true))), wide = true)
         assertEquals(listOf("Tetris.gb" to setOf(ArtSlot.SCREENSHOT)), src.asked)
@@ -253,30 +614,30 @@ class ScrapeEngineTest {
         assertEquals("Key refused", end.notes["sgdb"])
     }
 
-    @Test fun wide_source_stop_does_not_mark_wide() = runTest {
+    @Test fun wide_source_stop_leaves_its_lists_incomplete() = runTest {
         val sgdb = FakeSource("sgdb", setOf(ArtSlot.GRID, ArtSlot.HERO))
         sgdb.fail = { SourceStop("Key refused") }
-        val tgdb = FakeSource("tgdb", setOf(ArtSlot.SCREENSHOT))
-        tgdb.offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://t/s.png")
-        val rig = Rig(this, more = listOf(tgdb, sgdb))
+        val alt = FakeSource("alt", setOf(ArtSlot.SCREENSHOT))
+        alt.offer("Tetris.gb", ArtSlot.SCREENSHOT, "https://t/s.png")
+        val rig = Rig(this, more = listOf(alt, sgdb))
         rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), wide = true)
-        val (_, options, wide) = rig.options.single()
-        assertEquals(false, wide)
-        assertEquals(listOf("tgdb"), options.map { it.source })
+        val (_, options, complete) = rig.options.single()
+        assertEquals(setOf(SourceId.SS, "alt"), complete.keys)
+        assertEquals(listOf("alt"), options.map { it.source })
     }
 
-    @Test fun wide_pause_does_not_mark_wide() = runTest {
+    @Test fun wide_pause_leaves_the_list_incomplete() = runTest {
         val rig = Rig(this)
         rig.http.on("romnom=Tetris.gb", HttpResult(-1, null))
         val end = rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), wide = true)
         assertEquals(JobPhase.PAUSED, end.phase)
-        assertEquals(false, rig.options.single().third)
+        assertTrue(rig.options.none { SourceId.SS in it.third }, "${rig.options}")
     }
 
     @Test fun wide_with_no_hits_reports_empty() = runTest {
         val rig = Rig(this)
         rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)), wide = true)
-        assertEquals(Triple(tetris.gamePath, emptyList<ArtOption>(), true), rig.options.single())
+        assertEquals(Triple(tetris.gamePath, emptyList<ArtOption>(), mapOf(SourceId.SS to ssAll)), rig.options.single())
     }
 
     @Test fun write_pick_replaces_screenshot_and_logs_origin() = runTest {
@@ -467,16 +828,13 @@ class ScrapeEngineTest {
         )
     }
 
-    @Test fun jpegWrittenAsJpgButThe2dBoxAlwaysPng() = runTest {
+    @Test fun eachFileIsNamedByTheEncodingTheFitterWrote() = runTest {
         val rig = Rig(this)
         rig.http.on("romnom=Tetris.gb", found("ss" to "https://m/t-ss.jpg", "box-2D" to "https://m/t-box.jpg"))
         rig.http.on("https://m/", Scrape.OK_JPEG)
         assertEquals(ItemStatus.DONE, rig.run(listOf(tetris)).items.single().status)
-        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart2d/Tetris.png"))   // NX Redux's 2D box: full-colour PNG
-        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.jpg"))
-        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart2d/Tetris.jpg"))
-        assertEquals(ArtRefs(box2d = "Home/Roms/GB/.media/boxart2d/Tetris.png", screenshot = "Home/Roms/GB/.media/screenshot/Tetris.jpg"), rig.arts.single().second)
-        assertEquals(setOf("Roms/GB/.media/boxart2d/Tetris.png", "Roms/GB/.media/screenshot/Tetris.jpg"), rig.written.map { it.first }.toSet())
+        assertEquals(ArtRefs(box2d = "Home/Roms/GB/.media/boxart2d/Tetris.jpg", screenshot = "Home/Roms/GB/.media/screenshot/Tetris.jpg"), rig.arts.single().second)
+        assertEquals(setOf("Roms/GB/.media/boxart2d/Tetris.jpg", "Roms/GB/.media/screenshot/Tetris.jpg"), rig.written.map { it.first }.toSet())
     }
 
     @Test fun eachDownloadIsFittedToItsSlotCap() = runTest {
@@ -485,8 +843,7 @@ class ScrapeEngineTest {
         rig.http.on("https://m/", Scrape.OK_JPEG)
         rig.run(listOf(tetris))
         assertEquals(listOf(ArtCaps.of(ArtSlot.BOX_3D), ArtCaps.of(ArtSlot.SCREENSHOT)), rig.fitter.caps)
-        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart/Tetris.png"))   // a 3D box is always PNG
-        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.jpg"))
+        assertEquals(listOf(ArtEncoding.WEBP, ArtEncoding.WEBP_LOSSLESS), rig.fitter.caps.map { it.force })
     }
 
     @Test fun fetchesOnlyMissingKinds() = runTest {

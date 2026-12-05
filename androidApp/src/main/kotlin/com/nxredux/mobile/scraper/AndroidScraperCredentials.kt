@@ -5,7 +5,7 @@ import com.nxredux.mobile.settings.AppSettings
 
 /**
  * ScreenScraper's dev credentials from BuildConfig, XOR-encoded there and decoded once on first use ([ScraperSecret];
- * empty = ScreenScraper off); the user's login and own SteamGridDB / TheGamesDB keys live in [settings].
+ * empty = ScreenScraper off); the user's login and own SteamGridDB key live in [settings].
  */
 class AndroidScraperCredentials(private val settings: AppSettings) : ScraperCredentials {
     override val devId: String by lazy { ScraperSecret.decode(BuildConfig.SS_DEV_ID_ENC, BuildConfig.SS_DEV_ID_KEY) }
@@ -16,9 +16,6 @@ class AndroidScraperCredentials(private val settings: AppSettings) : ScraperCred
     override var password: String?
         get() = settings.ssPassword
         set(value) { settings.ssPassword = value }
-    override var tgdbUserKey: String?
-        get() = settings.tgdbApiKey?.ifEmpty { null }
-        set(value) { settings.tgdbApiKey = value?.ifEmpty { null } }
     override var sgdbKey: String?
         get() = settings.sgdbApiKey?.ifEmpty { null }
         set(value) { settings.sgdbApiKey = value?.ifEmpty { null } }

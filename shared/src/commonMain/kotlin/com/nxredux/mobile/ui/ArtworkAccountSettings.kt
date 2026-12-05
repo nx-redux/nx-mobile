@@ -1,17 +1,44 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.library.of
 import com.nxredux.mobile.tryOrAny
+import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.ArtworkController
 import com.nxredux.mobile.scraper.JobPhase
 import com.nxredux.mobile.scraper.KeyResult
+import com.nxredux.mobile.scraper.OptimizePlan
 import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxSettingEvent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
+import kotlin.coroutines.ContinuationInterceptor
+import kotlin.coroutines.EmptyCoroutineContext
+
+/** Under SteamGridDB's kinds in Art to fetch while no key is set. */
+internal const val NEEDS_SGDB_KEY = "Needs a SteamGridDB key"
+
+/**
+ * Whether Art to fetch still has [kind] on, so Reset's confirm can say the next fetch brings it back: the 2D box, wheel
+ * and mix by their switches; SteamGridDB's kinds by theirs only while its key is set (without one nothing fetches them);
+ * the screenshot and 3D box are always fetched, so never named.
+ */
+internal fun artFetchedOn(kind: ArtSlot?, settings: AppSettings, sgdbKeySet: Boolean): Boolean = when (kind) {
+    ArtSlot.BOX_2D -> settings.artBox2d
+    ArtSlot.WHEEL -> settings.artWheel
+    ArtSlot.MIX -> settings.artMix
+    ArtSlot.SQUARE -> sgdbKeySet && settings.artSquare
+    ArtSlot.LANDSCAPE -> sgdbKeySet && settings.artLandscape
+    ArtSlot.PORTRAIT -> sgdbKeySet && settings.artPortrait
+    ArtSlot.HERO -> sgdbKeySet && settings.artHero
+    else -> false
+}
 
 /** The error shown when an artwork action fails outside the controller's own handling (a full or failing store). */
 internal const val ARTWORK_STORAGE_ERROR = "Couldn't save artwork data"
@@ -25,9 +52,10 @@ internal suspend fun guardArtwork(error: MutableStateFlow<String?>, block: suspe
 }
 
 /**
- * Tools → Artwork → Settings: Replace existing art, the optional art (2D box art, Wheel, Mix), the art
- * sources' accounts (ScreenScraper sign-in modal and the SteamGridDB / TheGamesDB key prompt, drafts in the screen, as
- * RetroAchievements) and Reset artwork. [showPage] goes back to the Artwork page on a row.
+ * Tools → Artwork → Settings: Replace existing art, the optional art (2D box art, Wheel, Mix, SteamGridDB's kinds), the art
+ * sources' accounts (ScreenScraper sign-in modal and the SteamGridDB key prompt, drafts in the screen, as
+ * RetroAchievements), Clear unused images, Optimize images and Reset artwork. [showPage] goes back to the Artwork page on
+ * a row; [pageChanged] redraws the Artwork page when it is open (what Optimize images would convert is in it).
  */
 internal class ArtworkAccountSettings(
     private val scope: CoroutineScope,
@@ -38,7 +66,9 @@ internal class ArtworkAccountSettings(
     private val loader: ScreenLoader,
     private val controller: ArtworkController,
     private val host: ArtworkScreenHost,
+    private val openUrl: (String) -> Unit,
     private val showPage: (ArtworkAction) -> Unit,
+    private val pageChanged: () -> Unit,
 ) {
     /** The Change art preview cache's size, read when the page opens and after a clear (the rows are built synchronously). */
     private var cacheBytes = 0L
@@ -50,10 +80,13 @@ internal class ArtworkAccountSettings(
     private val signedIn: Boolean get() = settings.ssUsername.isNotEmpty() && settings.ssPassword != null
 
     /**
-     * In groups: Art to fetch (Replace existing art and the optional art: 2D box art, Wheel, Mix, then Fetch art and info when browsing
-     * with ScreenScraper; only when fetching is available), then Accounts (ScreenScraper's login / logout row, only in a build with its credentials; the
-     * SteamGridDB key row, one row each: the key prompt, or once set Remove; TheGamesDB's key row likewise and its
-     * read-only allowance for the key in use, only once the user's key is set), and Reset artwork last, after a gap.
+     * In groups: Art to fetch (Replace existing art and the optional art: 2D box art, Wheel, Mix, then Square, Landscape,
+     * Portrait and Hero art when the build offers SteamGridDB, then Fetch while browsing with ScreenScraper; only when fetching
+     * is available), then one group per account the build offers: ScreenScraper's
+     * login / logout row, the SteamGridDB key row (the key prompt, or once set Remove), each with its sign-up link under it
+     * while that account is not set up; then Storage (Clear unused images, Optimize images when fetching is available, Reset
+     * artwork). SteamGridDB's kinds show without a key so the switches can be found, dimmed with [NEEDS_SGDB_KEY] under
+     * them, as only that key fetches them.
      */
     private fun settingRows(): List<ArtworkSettingRow> = buildList {
         if (controller.available) {
@@ -62,43 +95,59 @@ internal class ArtworkAccountSettings(
             add(ArtworkSettingRow(ArtworkSettingKind.BOX2D, "2D box art", onOff(settings.artBox2d)))
             add(ArtworkSettingRow(ArtworkSettingKind.WHEEL, "Wheel", onOff(settings.artWheel)))
             add(ArtworkSettingRow(ArtworkSettingKind.MIX, "Mix", onOff(settings.artMix)))
-            if (controller.ssAvailable) add(ArtworkSettingRow(ArtworkSettingKind.FETCH_INFO, "Fetch art and info when browsing", onOff(settings.fetchGameInfo)))
+            if (controller.sgdbAvailable) {
+                val key = controller.sgdbKeySet
+                fun sgdbRow(kind: ArtworkSettingKind, label: String, on: Boolean) =
+                    add(ArtworkSettingRow(kind, label, onOff(on), enabled = key, hint = NEEDS_SGDB_KEY.takeUnless { key }))
+                sgdbRow(ArtworkSettingKind.SQUARE, "Square art", settings.artSquare)
+                sgdbRow(ArtworkSettingKind.LANDSCAPE, "Landscape art", settings.artLandscape)
+                sgdbRow(ArtworkSettingKind.PORTRAIT, "Portrait art", settings.artPortrait)
+                sgdbRow(ArtworkSettingKind.HERO, "Hero art", settings.artHero)
+            }
+            if (controller.ssAvailable) add(ArtworkSettingRow(ArtworkSettingKind.FETCH_INFO, "Fetch while browsing", onOff(settings.fetchGameInfo)))
         }
-        if (controller.ssAvailable || controller.sgdbAvailable || controller.tgdbSupported) {
+        fun section(label: String) {
             if (isNotEmpty()) add(ArtworkSettingRow(ArtworkSettingKind.GAP, ""))
-            add(ArtworkSettingRow(ArtworkSettingKind.SECTION, "Accounts"))
+            add(ArtworkSettingRow(ArtworkSettingKind.SECTION, label))
         }
         // ScreenScraper is one row: login, or once signed in logout with today's requests (the name and password not shown).
         if (controller.ssAvailable) {
+            section("ScreenScraper account")
             // Login and logout are dimmed while art is downloading (the job runs under the login it started with).
             val idle = controller.state.value.phase != JobPhase.RUNNING
             if (signedIn) add(ArtworkSettingRow(
                 ArtworkSettingKind.SS_LOGOUT, "ScreenScraper logout", controller.state.value.quota?.let { "${quotaText(it)} today" } ?: "—",
                 enabled = idle,
             ))
-            else add(ArtworkSettingRow(ArtworkSettingKind.SS_LOGIN, "ScreenScraper login", enabled = idle))
+            else {
+                add(ArtworkSettingRow(ArtworkSettingKind.SS_LOGIN, "ScreenScraper login", enabled = idle))
+                add(ArtworkSettingRow(ArtworkSettingKind.SS_SIGNUP, "Create an account"))
+            }
         }
         if (controller.sgdbAvailable) {
+            section("SteamGridDB account")
             val set = controller.sgdbKeySet
-            if (set) add(ArtworkSettingRow(ArtworkSettingKind.SGDB_REMOVE, "Remove SteamGridDB key"))
-            else add(ArtworkSettingRow(ArtworkSettingKind.SGDB_KEY, "SteamGridDB API key", "Not set"))
+            // Dimmed while art is downloading, as ScreenScraper's logout: the job is asking SteamGridDB with this key.
+            if (set) add(ArtworkSettingRow(ArtworkSettingKind.SGDB_REMOVE, "Remove SteamGridDB key", enabled = controller.state.value.phase != JobPhase.RUNNING))
+            else {
+                add(ArtworkSettingRow(ArtworkSettingKind.SGDB_KEY, "SteamGridDB API key", "Not set"))
+                add(ArtworkSettingRow(ArtworkSettingKind.SGDB_GET, "Get a key"))
+            }
         }
-        if (controller.tgdbSupported) {
-            val set = controller.tgdbKeySet
-            if (set) add(ArtworkSettingRow(ArtworkSettingKind.TGDB_REMOVE, "Remove TheGamesDB key"))
-            else add(ArtworkSettingRow(ArtworkSettingKind.TGDB_KEY, "TheGamesDB API key", "Not set"))
-        }
-        if (controller.tgdbAvailable) {
-            val left = controller.state.value.tgdbLeft
-            add(ArtworkSettingRow(ArtworkSettingKind.TGDB_LEFT, "TheGamesDB", left?.let { "${groupThousands(it)} left this month" } ?: "—"))
-        }
-        if (isNotEmpty()) add(ArtworkSettingRow(ArtworkSettingKind.GAP, ""))
+        if (isNotEmpty()) section("Storage")   // alone on the page it needs no heading
         add(ArtworkSettingRow(ArtworkSettingKind.CLEAR_CACHE, "Clear unused images", formatBytes(cacheBytes)))
+        if (controller.available) add(optimizeRow())
         add(ArtworkSettingRow(ArtworkSettingKind.RESET, "Reset artwork"))
     }
 
-    /** The Settings page as it would open now (no modal), for the wide stage's preview ([ArtworkScreenController.preview]). */
-    fun settingsPage(): Screen.ArtworkSettings = Screen.ArtworkSettings(settingRows())
+    /**
+     * The Settings page as it would open now (no modal), for the wide stage's preview ([ArtworkScreenController.preview]).
+     * What Optimize images would convert is counted the first time it is previewed: the count lists every art folder.
+     */
+    fun settingsPage(): Screen.ArtworkSettings {
+        if (optimizePlan == null && !planLoading) loadOptimizePlan()
+        return Screen.ArtworkSettings(settingRows())
+    }
 
     fun openSettings(on: ArtworkSettingKind? = null) {
         val rows = settingRows()
@@ -106,9 +155,15 @@ internal class ArtworkAccountSettings(
         selection.value = ListSelection(on?.let { k -> rows.indexOfFirst { it.kind == k } }?.coerceAtLeast(0) ?: 0, rows.size)
             .landOn { rows[it].selectable }
         refreshCacheSize()
-        // The quota and allowance rows follow through [refreshSettings]; a failed read keeps "—".
+        loadOptimizePlan()
+        // The quota row follows through [refreshSettings]; a failed read keeps "—".
         if (controller.ssAvailable && signedIn) scope.launch { quietly { controller.refreshQuota() } }
-        if (controller.tgdbAvailable) scope.launch { quietly { controller.tgdbAllowance() } }
+    }
+
+    /** Settings with the SteamGridDB key prompt open, from the Artwork page's tip. */
+    fun openKeyPrompt() {
+        openSettings(ArtworkSettingKind.SGDB_KEY)
+        (screen.value as? Screen.ArtworkSettings)?.let { screen.value = it.copy(editingKey = true, draftKey = "") }
     }
 
     private suspend fun quietly(block: suspend () -> Unit) = tryOrAny({}) { block() }
@@ -116,7 +171,7 @@ internal class ArtworkAccountSettings(
     /** Rebuilds the Settings rows in place (an open modal kept), the highlight kept on its row ([keepRow]). */
     fun refreshSettings() {
         val s = screen.value as? Screen.ArtworkSettings ?: return
-        showRows(s.copy(rows = settingRows()), s.rows)
+        showRows(s.copy(rows = settingRows(), confirmOptimize = s.confirmOptimize && optimizeCanStart()), s.rows)
     }
 
     /** Shows [next], its rows rebuilt from [before]'s, the highlight kept on the same row ([keepRow]). */
@@ -128,7 +183,7 @@ internal class ArtworkAccountSettings(
     /**
      * Where the highlight goes when the rows change, so a second A never lands on another action: the same row kind
      * when it is still there; ScreenScraper's login for its logout (and back), a source's key row for its Remove row (and
-     * back); otherwise the nearest row above it that stays (TheGamesDB's allowance), or the first. Never a group label or gap.
+     * back); otherwise the nearest row above it that stays, or the first. Never a group label or gap.
      */
     private fun keepRow(before: List<ArtworkSettingRow>, index: Int, rows: List<ArtworkSettingRow>): Int {
         fun at(kind: ArtworkSettingKind) = rows.indexOfFirst { it.kind == kind && it.selectable }.takeIf { it >= 0 }
@@ -138,11 +193,9 @@ internal class ArtworkAccountSettings(
         at(kind)?.let { return it }
         when (kind) {
             ArtworkSettingKind.SS_LOGOUT -> at(ArtworkSettingKind.SS_LOGIN)
-            ArtworkSettingKind.SS_LOGIN -> at(ArtworkSettingKind.SS_LOGOUT)
-            ArtworkSettingKind.SGDB_KEY -> at(ArtworkSettingKind.SGDB_REMOVE)
+            ArtworkSettingKind.SS_LOGIN, ArtworkSettingKind.SS_SIGNUP -> at(ArtworkSettingKind.SS_LOGOUT)
+            ArtworkSettingKind.SGDB_KEY, ArtworkSettingKind.SGDB_GET -> at(ArtworkSettingKind.SGDB_REMOVE)
             ArtworkSettingKind.SGDB_REMOVE -> at(ArtworkSettingKind.SGDB_KEY)
-            ArtworkSettingKind.TGDB_KEY -> at(ArtworkSettingKind.TGDB_REMOVE)
-            ArtworkSettingKind.TGDB_REMOVE -> at(ArtworkSettingKind.TGDB_KEY)
             else -> null
         }?.let { return it }
         return (index - 1 downTo 0).firstNotNullOfOrNull { i -> before[i].takeIf { it.selectable }?.let { at(it.kind) } } ?: first
@@ -169,26 +222,19 @@ internal class ArtworkAccountSettings(
 
     /**
      * Checks the typed key under the loader; the source's answer decides whether it is saved
-     * ([ArtworkController.setSgdbKey] / [ArtworkController.setTgdbKey]). A saved TheGamesDB key's allowance is read next.
+     * ([ArtworkController.setSgdbKey]).
      */
     private fun submitKey(s: Screen.ArtworkSettings) {
         val key = s.draftKey.trim()
-        val keyFor = s.keyFor
-        if (key.isEmpty()) { error.value = "Enter a ${keyFor.label} API key"; return }
+        if (key.isEmpty()) { error.value = "Enter a SteamGridDB API key"; return }
         closeKey(s)
         loader.start(message = "Checking key…", cancellable = false) {
             guardArtwork(error) {
-                val result = if (keyFor == ArtKeyFor.TGDB) controller.setTgdbKey(key) else controller.setSgdbKey(key)
-                if (result == KeyResult.OK) host.showNotice(keyResultText(result, keyFor)) else error.value = keyResultText(result, keyFor)
-                if (result == KeyResult.OK && keyFor == ArtKeyFor.TGDB) refreshAllowance()
+                val result = controller.setSgdbKey(key)
+                if (result == KeyResult.OK) host.showNotice(keyResultText(result)) else error.value = keyResultText(result)
             }
             refreshSettings()
         }
-    }
-
-    /** Reads the allowance of the key now in use (after a TheGamesDB key change); a failed read keeps "—". */
-    private fun refreshAllowance() {
-        if (controller.tgdbAvailable) scope.launch { quietly { controller.tgdbAllowance() }; refreshSettings() }
     }
 
     private fun closeSignIn(s: Screen.ArtworkSettings) {
@@ -251,6 +297,14 @@ internal class ArtworkAccountSettings(
             }
             return
         }
+        if (s.confirmOptimize) {
+            when (button) {
+                NxButton.A -> { screen.value = s.copy(confirmOptimize = false); if (optimizeCanStart()) runOptimize() }
+                NxButton.B, NxButton.MENU -> screen.value = s.copy(confirmOptimize = false)
+                else -> Unit
+            }
+            return
+        }
         if (s.editingKey) {
             when (button) {
                 NxButton.A -> submitKey(s)
@@ -263,19 +317,20 @@ internal class ArtworkAccountSettings(
         when (button) {
             NxButton.UP, NxButton.DOWN -> selection.value = selection.value.step(if (button == NxButton.UP) -1 else 1) { s.rows.getOrNull(it)?.selectable == true }
             NxButton.A -> if (row?.enabled == true) when (row.kind) {
-                ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX, ArtworkSettingKind.FETCH_INFO -> toggle(row.kind)
+                ArtworkSettingKind.REPLACE, ArtworkSettingKind.BOX2D, ArtworkSettingKind.WHEEL, ArtworkSettingKind.MIX,
+                ArtworkSettingKind.SQUARE, ArtworkSettingKind.LANDSCAPE, ArtworkSettingKind.PORTRAIT, ArtworkSettingKind.HERO,
+                ArtworkSettingKind.FETCH_INFO -> toggle(row.kind)
                 ArtworkSettingKind.SS_LOGIN ->
                     screen.value = s.copy(signingIn = true, draftUser = settings.ssUsername, draftPassword = "")
                 ArtworkSettingKind.SS_LOGOUT -> screen.value = s.copy(confirmLogout = true)
-                ArtworkSettingKind.SGDB_KEY -> screen.value = s.copy(editingKey = true, draftKey = "", keyFor = ArtKeyFor.SGDB)
+                ArtworkSettingKind.SGDB_KEY -> screen.value = s.copy(editingKey = true, draftKey = "")
+                ArtworkSettingKind.SS_SIGNUP -> openUrl(SS_SIGNUP_URL)
+                ArtworkSettingKind.SGDB_GET -> openUrl(SGDB_KEY_URL)
                 ArtworkSettingKind.SGDB_REMOVE -> { controller.clearSgdbKey(); refreshSettings(); host.showNotice("SteamGridDB key removed") }
-                ArtworkSettingKind.TGDB_KEY -> screen.value = s.copy(editingKey = true, draftKey = "", keyFor = ArtKeyFor.TGDB)
-                ArtworkSettingKind.TGDB_REMOVE -> {
-                    controller.clearTgdbKey(); refreshSettings(); host.showNotice("TheGamesDB key removed"); refreshAllowance()
-                }
                 ArtworkSettingKind.CLEAR_CACHE -> screen.value = s.copy(confirmClearCache = true)
+                ArtworkSettingKind.OPTIMIZE -> if (optimizeProgress != null) stopOptimize() else screen.value = s.copy(confirmOptimize = true)
                 ArtworkSettingKind.RESET -> openReset()
-                ArtworkSettingKind.TGDB_LEFT, ArtworkSettingKind.SECTION, ArtworkSettingKind.GAP -> Unit
+                ArtworkSettingKind.SECTION, ArtworkSettingKind.GAP -> Unit
             }
             NxButton.B -> showPage(ArtworkAction.SETTINGS)
             else -> Unit
@@ -303,44 +358,165 @@ internal class ArtworkAccountSettings(
             ArtworkSettingKind.BOX2D -> settings.artBox2d = !settings.artBox2d
             ArtworkSettingKind.WHEEL -> settings.artWheel = !settings.artWheel
             ArtworkSettingKind.MIX -> settings.artMix = !settings.artMix
+            ArtworkSettingKind.SQUARE -> settings.artSquare = !settings.artSquare
+            ArtworkSettingKind.LANDSCAPE -> settings.artLandscape = !settings.artLandscape
+            ArtworkSettingKind.PORTRAIT -> settings.artPortrait = !settings.artPortrait
+            ArtworkSettingKind.HERO -> settings.artHero = !settings.artHero
             ArtworkSettingKind.FETCH_INFO -> settings.fetchGameInfo = !settings.fetchGameInfo
             else -> return
         }
         refreshSettings()
     }
 
+    // --- Optimize images ---
+
+    /** What Optimize images would convert, as last counted; null before and while counted again. */
+    var optimizePlan: OptimizePlan? = null
+        private set
+    /** Images done and in all while Optimize images runs; null otherwise. */
+    private var optimizeProgress: Pair<Int, Int>? = null
+    /** Set by A on the row while it runs: it stops after the current image. */
+    @Volatile private var optimizeStop = false
+
+    /** Something to convert, no art fetch running and not running already: the row's A asks, the confirm's runs. */
+    private fun optimizeCanStart() = optimizeProgress == null && !jobRunning() && (optimizePlan?.files ?: 0) > 0
+
+    /**
+     * Optimize images in Storage: what it would convert, or its progress while it runs. Dimmed with nothing to convert or
+     * while art is downloading (the run is refused then); while it runs A stops it, dimmed once asked.
+     */
+    private fun optimizeRow(): ArtworkSettingRow {
+        val running = optimizeProgress != null
+        val fetching = !running && jobRunning()
+        return ArtworkSettingRow(
+            ArtworkSettingKind.OPTIMIZE, OPTIMIZE_TITLE, optimizeRowText(optimizePlan, optimizeProgress),
+            enabled = if (running) !optimizeStop else optimizeCanStart(),
+            hint = RESET_RUNNING_LINE.takeIf { fetching }, action = "Stop".takeIf { running },
+        )
+    }
+
+    /**
+     * Counts what Optimize images would convert, off the main thread; Settings or the Artwork page (its Settings preview)
+     * shows it. Not while it runs: the count follows its end.
+     */
+    fun loadOptimizePlan() {
+        if (!controller.available || optimizeProgress != null) return
+        planLoading = true
+        scope.launch {
+            val plan = try {
+                tryOrAny({ null }) { controller.optimizePlan() }
+            } finally {
+                planLoading = false
+            } ?: return@launch
+            if (optimizeProgress != null) return@launch
+            optimizePlan = plan
+            refreshSettings()
+            pageChanged()
+        }
+    }
+
+    /** [loadOptimizePlan] is counting. */
+    private var planLoading = false
+
+    private fun stopOptimize() {
+        if (optimizeStop) return
+        optimizeStop = true
+        refreshSettings()
+    }
+
+    /**
+     * Runs Optimize images in this controller's scope, so it carries on when Settings is left; its progress moves the row
+     * on (on this scope's own dispatcher). Then its notice, and Storage's sizes read again.
+     */
+    private fun runOptimize() {
+        optimizeStop = false
+        optimizeProgress = 0 to (optimizePlan?.files ?: 0)
+        refreshSettings()
+        scope.launch {
+            val ui = currentCoroutineContext()[ContinuationInterceptor] ?: EmptyCoroutineContext
+            guardArtwork(error) {
+                val result = controller.optimizeArt(stop = { optimizeStop }) { done, total ->
+                    withContext(ui) {
+                        if (optimizeProgress != null) { optimizeProgress = done to total; refreshSettings() }
+                    }
+                }
+                host.showNotice(optimizeResultText(result))
+            }
+            optimizeProgress = null
+            optimizeStop = false
+            optimizePlan = null
+            refreshSettings()
+            refreshCacheSize()
+            loadOptimizePlan()
+        }
+    }
+
     // --- Reset ---
 
     private fun openReset() {
-        // As Fetch by console: the Android games console is among them when shown (its screenshots go with its scope or All).
-        val scopes = listOf(ResetScope("All", null)) + host.consoles().map { (name, tags) -> ResetScope(name, tags) }
-        screen.value = Screen.ArtworkReset(scopes)
-        selection.value = ListSelection(0, scopes.size)
+        // SteamGridDB's kinds are fetched only with its key; without one each is offered while any game still has some.
+        val games = if (controller.sgdbKeySet) emptyList() else host.games()
+        val offered = RESET_KINDS.filter { k -> k !in SGDB_KINDS || controller.sgdbKeySet || games.any { it.art.of(k) != null } }
+        val s = Screen.ArtworkReset(offered, running = jobRunning())
+        screen.value = s
+        selection.value = ListSelection(0, resetRows(s).size)
+        loadResetSizes()
+    }
+
+    private fun jobRunning() = controller.state.value.phase == JobPhase.RUNNING
+
+    /** Reset's sizes, read off the main thread; shown if Reset is still open. */
+    private fun loadResetSizes() {
+        scope.launch {
+            val sizes = tryOrAny({ null }) { controller.resetSizes() } ?: return@launch
+            (screen.value as? Screen.ArtworkReset)?.let { screen.value = it.copy(sizes = sizes) }
+        }
+    }
+
+    /** The job moved on: Reset's rows follow whether a fetch runs (a confirm open as one starts closes). */
+    fun refreshReset() {
+        val s = screen.value as? Screen.ArtworkReset ?: return
+        val running = jobRunning()
+        if (running != s.running) screen.value = s.copy(running = running, confirm = s.confirm && !running)
     }
 
     fun onResetButton(s: Screen.ArtworkReset, button: NxButton) {
-        s.confirm?.let { scope ->
+        if (s.confirm) {
             when (button) {
-                NxButton.A -> {
-                    screen.value = s.copy(confirm = null)
-                    loader.start(message = "Deleting art…", cancellable = false) {
-                        guardArtwork(error) {
-                            host.showNotice(resetText(controller.resetArt(scope.tags)))
-                        }
-                        openSettings(ArtworkSettingKind.RESET)
-                    }
-                }
-                NxButton.B -> screen.value = s.copy(confirm = null)
+                NxButton.LEFT -> screen.value = s.copy(choice = 0)
+                NxButton.RIGHT -> screen.value = s.copy(choice = RESET_CHOICES.lastIndex)
+                NxButton.A -> if (s.choice == 0) runReset(s) else screen.value = s.copy(confirm = false)
+                NxButton.B -> screen.value = s.copy(confirm = false)
                 else -> Unit
             }
             return
         }
+        val rows = resetRows(s)
+        val row = rows.getOrNull(selection.value.index)
         when (button) {
-            NxButton.UP -> selection.value = selection.value.up()
-            NxButton.DOWN -> selection.value = selection.value.down()
-            NxButton.A -> s.scopes.getOrNull(selection.value.index)?.let { screen.value = s.copy(confirm = it) }
+            NxButton.UP, NxButton.DOWN -> selection.value = selection.value.step(if (button == NxButton.UP) -1 else 1) { rows.getOrNull(it) != ResetRow.Gap }
+            NxButton.A -> if (row != null && resetEnabled(s, row)) {
+                val kind = (row as? ResetRow.Kind)?.slot
+                screen.value = s.copy(confirm = true, kind = kind, stillOn = artFetchedOn(kind, settings, controller.sgdbKeySet), choice = 0)
+            }
             NxButton.B -> openSettings(ArtworkSettingKind.RESET)
             else -> Unit
+        }
+    }
+
+    /** A tap on the confirm's button [choice] ([RESET_CHOICES]). */
+    fun chooseReset(s: Screen.ArtworkReset, choice: Int) {
+        if (s.confirm) onResetButton(s.copy(choice = choice), NxButton.A)
+    }
+
+    /** Deletes the confirm's kind (or all art) for every console, then reads the sizes again. */
+    private fun runReset(s: Screen.ArtworkReset) {
+        screen.value = s.copy(confirm = false)
+        loader.start(message = "Deleting art…", cancellable = false) {
+            guardArtwork(error) {
+                host.showNotice(resetText(controller.resetArt(null, s.kind?.let(::setOf))))
+            }
+            loadResetSizes()
         }
     }
 }

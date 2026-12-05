@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.ui.nx.PageInset
+import com.nxredux.mobile.ui.nx.NX_OPTIONS_GAP
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.LocalFooterMode
 import com.nxredux.mobile.ui.nx.LocalNxHintBarHidden
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -494,6 +496,7 @@ internal fun SettingsWordList(
     val tapOpens = LocalNxTapOpens.current
     val tagSize = nxDescSize()   // a Settings row's description size
     val tagFont = LocalNxFontWeights.current
+    val gap = with(LocalDensity.current) { style.lineHeight.toDp() } * NX_OPTIONS_GAP
     NxKeepSelectedInView(listState, selection, rows.size, 1)   // the next row in view past the selection, under the fade
     // Its own height, held to the room: past it the list scrolls, the next row peeking under the fade.
     Box(modifier) {
@@ -502,6 +505,8 @@ internal fun SettingsWordList(
             state = listState, flingBehavior = rememberNxRowSnapFling(listState),
         ) {
             itemsIndexed(rows) { i, row ->
+                // A gap between groups is half a line, as an options list's ([NX_OPTIONS_GAP]): a whole empty line reads as a missing row.
+                if (row.spacer) { Spacer(Modifier.fillMaxWidth().height(gap)); return@itemsIndexed }
                 val selected = i == selection()
                 val text = buildAnnotatedString {
                     append(row.label)

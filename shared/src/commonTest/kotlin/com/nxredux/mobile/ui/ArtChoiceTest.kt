@@ -20,6 +20,19 @@ class ArtChoiceTest {
         assertEquals(BoxShown.Placeholder, boxShown(BackdropArt.BOX3D, "3d", "2d", "w", failed = setOf("3d", "2d", "w")))
     }
 
+    // Portrait art follows the 2D box and comes before the wheel, drawn as the 3D box art is (never cut into the case).
+    @Test fun portraitComesAfterThe2dBoxBeforeTheWheel() {
+        assertEquals(BoxShown.Art3d("p"), boxShown(BackdropArt.BOX3D, null, null, "w", portrait = "p"))
+        assertEquals(BoxShown.Cover("2d"), boxShown(BackdropArt.BOX3D, null, "2d", "w", portrait = "p"))
+        assertEquals(BoxShown.Art3d("3d"), boxShown(BackdropArt.BOX2D, "3d", null, "w", portrait = "p"))
+        assertEquals(BoxShown.Wheel("w"), boxShown(BackdropArt.WHEEL, "3d", "2d", "w", portrait = "p"))   // the preferred kind first
+        assertEquals(BoxShown.Art3d("p"), boxShown(BackdropArt.WHEEL, null, null, "w", failed = setOf("w"), portrait = "p"))
+        assertEquals(BoxShown.Wheel("w"), boxShown(BackdropArt.BOX3D, null, null, "w", failed = setOf("p"), portrait = "p"))
+        assertEquals(BoxShown.Placeholder, boxShown(BackdropArt.BOX3D, null, null, null, failed = setOf("p"), portrait = "p"))
+        assertEquals("p", panelArt(BackdropArt.BOX3D, null, null, "w", androidShot = "s", portrait = "p"))
+        assertEquals("2d", panelArt(BackdropArt.BOX3D, null, "2d", "w", portrait = "p"))
+    }
+
     // The header: the same chain; the screenshot only for an Android game (androidShot), last; null, the console logo.
     @Test fun panelArtNeverScreenshot() {
         assertNull(panelArt(BackdropArt.BOX3D, null, null, null))
@@ -39,6 +52,13 @@ class ArtChoiceTest {
         assertEquals(TileArt("abs", TileFit.CROP), tileArt(140f, 154f, "h", true, "abs"))
         assertEquals(TileArt("h", TileFit.HERO), tileArt(340f, 240f, "h", true))
         assertEquals(TileArt("s", TileFit.CROP), tileArt(340f, 240f, "s", false))
+    }
+
+    // Square art comes first in any tile: square, wide or unmeasured, before a screenshot or a hero.
+    @Test fun square_art_wins_in_any_tile() {
+        assertEquals(TileArt("q.png", TileFit.CROP), tileArt(300f, 200f, "s.png", false, null, square = "q.png"))
+        assertEquals(TileArt("q.png", TileFit.CROP), tileArt(140f, 154f, "h.png", true, "a", square = "q.png"))
+        assertEquals(TileArt("q.png", TileFit.CROP), tileArt(0f, 0f, null, false, "a", square = "q.png"))
     }
 
     // Tiles: the screenshot, else the abstract picture; an unmeasured tile takes only a plain screenshot.

@@ -40,8 +40,10 @@ internal val ONBOARDING_TAB_STEPS = mapOf(
 )
 /** The artwork step's rows: the sources' accounts, then its two buttons. */
 private const val ART_SCREENSCRAPER = "ScreenScraper"
+private const val ART_SS_SIGNUP = "Create an account"
 private const val ART_SGDB_KEY = "SteamGridDB key"
-private const val ART_TGDB_KEY = "TheGamesDB key"
+private const val ART_SGDB_GET = "Get a key"
+private const val ART_SGDB_RECOMMENDED = "Recommended: square art for Grid and Carousel. Free key at steamgriddb.com."
 private const val ART_FETCH_NOW = "Fetch now"
 private const val ART_SKIP = "Skip"
 
@@ -205,13 +207,14 @@ internal class OnboardingScreensController(
         // The artwork step opens on Fetch now (else Skip), past its accounts' rows.
         if (onboarding.step == OnboardingStep.ARTWORK) onboardingArtRows().size else 0
 
-    /** The artwork step's account rows: ScreenScraper's sign-in, the SteamGridDB and TheGamesDB keys, those this build offers. */
+    /** The artwork step's account rows: ScreenScraper's sign-in, the SteamGridDB key, those this build offers. */
     private fun onboardingArtRows(): List<NxRow> {
         val art = host.artwork() ?: return emptyList()
         return listOfNotNull(
             NxRow(ART_SCREENSCRAPER, secondary = art.ssUser ?: "Sign in").takeIf { art.ssOffered },
-            NxRow(ART_SGDB_KEY, secondary = if (art.sgdbKeySet) "Set" else "Not set").takeIf { art.sgdbOffered },
-            NxRow(ART_TGDB_KEY, secondary = if (art.tgdbKeySet) "Set" else "Not set").takeIf { art.tgdbOffered },
+            NxRow(ART_SS_SIGNUP).takeIf { art.ssOffered && art.ssUser == null },
+            NxRow(ART_SGDB_KEY, secondary = if (art.sgdbKeySet) "Set" else ART_SGDB_RECOMMENDED).takeIf { art.sgdbOffered },
+            NxRow(ART_SGDB_GET).takeIf { art.sgdbOffered && !art.sgdbKeySet },
         )
     }
 
@@ -219,25 +222,25 @@ internal class OnboardingScreensController(
     private fun submitOnboardingArt(s: Screen.Onboarding) {
         val art = host.artwork() ?: return
         val key = s.artKey
-        val row = s.rows.indexOfFirst { it.label == if (key == null) ART_SCREENSCRAPER else if (key == ArtKeyFor.SGDB) ART_SGDB_KEY else ART_TGDB_KEY }
-        if (key == null && (s.draftUser.isBlank() || s.draftPassword.isBlank())) { error.value = "Enter a username and password"; return }
-        if (key != null && s.draftKey.isBlank()) { error.value = "Enter a ${key.label} API key"; return }
-        screen.value = s.copy(artSignIn = false, artKey = null, draftPassword = "", draftKey = "")
-        loader.start(message = if (key == null) "Signing in…" else "Checking key…", cancellable = false) {
+        val row = s.rows.indexOfFirst { it.label == if (key) ART_SGDB_KEY else ART_SCREENSCRAPER }
+        if (!key && (s.draftUser.isBlank() || s.draftPassword.isBlank())) { error.value = "Enter a username and password"; return }
+        if (key && s.draftKey.isBlank()) { error.value = "Enter a SteamGridDB API key"; return }
+        screen.value = s.copy(artSignIn = false, artKey = false, draftPassword = "", draftKey = "")
+        loader.start(message = if (key) "Checking key…" else "Signing in…", cancellable = false) {
             guardArtwork(error) {
-                if (key == null) {
+                if (!key) {
                     val r = art.signIn(s.draftUser.trim(), s.draftPassword)
                     if (r == SignInResult.OK) host.showNotice(signInText(r)) else error.value = signInText(r)
                 } else {
-                    val r = art.setKey(key, s.draftKey.trim())
-                    if (r == KeyResult.OK) host.showNotice(keyResultText(r, key)) else error.value = keyResultText(r, key)
+                    val r = art.setKey(s.draftKey.trim())
+                    if (r == KeyResult.OK) host.showNotice(keyResultText(r)) else error.value = keyResultText(r)
                 }
             }
             if ((screen.value as? Screen.Onboarding)?.step == OnboardingStep.ARTWORK) showOnboarding(row.coerceAtLeast(0))
         }
     }
 
-    fun onboardingDraftKey(text: String) { (screen.value as? Screen.Onboarding)?.takeIf { it.artKey != null }?.let { screen.value = it.copy(draftKey = text) } }
+    fun onboardingDraftKey(text: String) { (screen.value as? Screen.Onboarding)?.takeIf { it.artKey }?.let { screen.value = it.copy(draftKey = text) } }
 
     /**
      * [rows] of a step as Settings' touch rows: a value row as its Settings row (name, one-line description, control; no
@@ -485,8 +488,9 @@ internal class OnboardingScreensController(
             OnboardingStep.GAME_LISTS -> if (index < s.rows.lastIndex) stepOnboardingLayoutRow(index, 1) else onboardingNext()
             OnboardingStep.ARTWORK -> when (s.rows.getOrNull(index)?.label) {
                 ART_SCREENSCRAPER -> screen.value = s.copy(artSignIn = true, draftUser = deps.settings.ssUsername, draftPassword = "")
-                ART_SGDB_KEY -> screen.value = s.copy(artKey = ArtKeyFor.SGDB, draftKey = "")
-                ART_TGDB_KEY -> screen.value = s.copy(artKey = ArtKeyFor.TGDB, draftKey = "")
+                ART_SGDB_KEY -> screen.value = s.copy(artKey = true, draftKey = "")
+                ART_SS_SIGNUP -> deps.openUrl(SS_SIGNUP_URL)
+                ART_SGDB_GET -> deps.openUrl(SGDB_KEY_URL)
                 ART_FETCH_NOW -> { host.artwork()?.fetchInBackground(); onboardingNext() }
                 else -> onboardingNext()   // Skip
             }
@@ -733,10 +737,10 @@ internal class OnboardingScreensController(
 
     /** A pad press on an onboarding step: UP / DOWN move (wrapping), A chooses, B goes back. */
     fun onOnboardingButton(s: Screen.Onboarding, button: NxButton) {
-        if (s.artSignIn || s.artKey != null) {   // the artwork step's prompt: A checks it, B closes it
+        if (s.artSignIn || s.artKey) {   // the artwork step's prompt: A checks it, B closes it
             when (button) {
                 NxButton.A -> submitOnboardingArt(s)
-                NxButton.B -> screen.value = s.copy(artSignIn = false, artKey = null, draftPassword = "", draftKey = "")
+                NxButton.B -> screen.value = s.copy(artSignIn = false, artKey = false, draftPassword = "", draftKey = "")
                 else -> Unit
             }
             return

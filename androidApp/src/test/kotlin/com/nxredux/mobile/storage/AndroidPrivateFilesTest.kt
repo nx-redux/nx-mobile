@@ -22,6 +22,22 @@ class AndroidPrivateFilesTest {
         assertEquals("{}", files.read("job.json"))
     }
 
+    @Test fun aFileInASubfolderIsWrittenAndRead() = runBlocking {
+        val files = AndroidPrivateFiles(tmp.root)
+        assertNull(files.read("android-info/com.example.json"))
+        files.write("android-info/com.example.json", "{}")
+        assertEquals("{}", files.read("android-info/com.example.json"))
+    }
+
+    @Test fun aNameLeavingTheFolderIsRefused() = runBlocking {
+        for (name in listOf("../x.json", "a/../../x.json", "/x.json", "a//x.json", "a/")) {
+            try {
+                AndroidPrivateFiles(tmp.root).write(name, "{}")
+                fail("$name must be refused")
+            } catch (_: IllegalArgumentException) {}
+        }
+    }
+
     @Test fun appendCreatesTheFileThenAddsToItsEnd() = runBlocking {
         val files = AndroidPrivateFiles(java.io.File(tmp.root, "nested"))   // the folder is made on the first append
         files.append("art-log.txt", "a\n")

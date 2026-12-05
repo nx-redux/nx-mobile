@@ -5,11 +5,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Art layout inside a folder's `.media`, each `.png`, else `.jpg`:
+ * Art layout inside a folder's `.media`, each `.png`, else `.jpg`, `.jpeg`, `.webp`:
  *   - 3D box art:      .media/boxart/<name>
  *   - 2D front cover:  .media/boxart2d/<name> (NX Redux's folder), else the legacy .media/box2d/<name>
  *   - screenshot:      .media/screenshot/<name>
- *   - SteamGridDB's grids and heroes are written as 2D boxes and screenshots; `.media/grid/` and `.media/hero/` are not read
+ *   - SteamGridDB's square, landscape, portrait and hero art: .media/square/, landscape/, portrait/, hero/<name>
+ *   - SteamGridDB's grids are written as 2D boxes; `.media/grid/` is not read
  *   - wheel (logo):    .media/wheel/<name>  (known, not shown)
  *   - mix:             .media/mix/<name>    (NX Redux's mix; known, not shown)
  *   - folder bg:       .media/bg.png   (key "bg" in the top-level map)
@@ -20,8 +21,9 @@ import kotlinx.coroutines.sync.withLock
 class ArtworkResolver(private val source: RomsSource) {
     companion object {
         /** The typed `.media` subfolders a game's art is read from. */
-        val TYPED = listOf("boxart", "boxart2d", "box2d", "screenshot", "wheel", "mix")
-        private val JPEG = listOf(".jpg", ".jpeg")
+        val TYPED = listOf("boxart", "boxart2d", "box2d", "screenshot", "wheel", "mix", "square", "landscape", "portrait", "hero")
+        /** After `.png`, in this order (the handheld's own order). */
+        private val OTHER_EXTS = listOf(".jpg", ".jpeg", ".webp")
     }
 
     /** Children of a folder's `.media` (listed through [list]: a scan passes its shared listings), or null if there is none. */
@@ -62,8 +64,8 @@ class ArtworkResolver(private val source: RomsSource) {
             .associate { it.name.dropLast(4) to it.ref }
 
     /**
-     * baseName -> ref for the files in `.media/<sub>` (one of [TYPED]): `.png`, else `.jpg`, else `.jpeg` (the extension
-     * in any case), whatever the listing order; the scrape engine reads a slot the same way.
+     * baseName -> ref for the files in `.media/<sub>` (one of [TYPED]): `.png`, else `.jpg`, else `.jpeg`, else `.webp`
+     * (the extension in any case), whatever the listing order; the scrape engine reads a slot the same way.
      */
     suspend fun subArtMap(mediaEntries: List<Entry>, sub: String, maps: SubArtMaps? = null, reuse: Boolean = false): Map<String, ContentRef> =
         subArtFiles(mediaEntries, sub, maps, reuse).mapValues { it.value.ref }
@@ -76,7 +78,7 @@ class ArtworkResolver(private val source: RomsSource) {
         fun withExt(ext: String) = files.filter { it.name.endsWith(ext, ignoreCase = true) && it.name.length > ext.length }
             .associateBy { it.name.dropLast(ext.length) }
         // Lowest priority first: each later map overrides the names it shares.
-        return (JPEG.reversed().fold(emptyMap<String, Entry>()) { m, ext -> m + withExt(ext) } + withExt(".png")).also { maps?.put(dir, it) }
+        return (OTHER_EXTS.reversed().fold(emptyMap<String, Entry>()) { m, ext -> m + withExt(ext) } + withExt(".png")).also { maps?.put(dir, it) }
     }
 
     /** Top-level `.media` map from a folder's already-listed children. */

@@ -103,9 +103,10 @@ class SettingsSplitTest {
         val pages = listOf(
             Screen.Artwork(emptyList(), emptyList()),
             Screen.ArtworkConsoles(emptyList()), Screen.ArtworkProgress(com.nxredux.mobile.scraper.ScrapeState()), settings,
-            settings.copy(signingIn = true), Screen.ArtworkReset(emptyList()),
+            settings.copy(signingIn = true), settings.copy(confirmOptimize = true), Screen.ArtworkReset(emptyList()),
         )
         for (s in pages) {
+            assertTrue(followsButtonHints(s))
             assertTrue(artworkSplitView(DpSize(933.dp, 704.dp), s))      // the unfolded Fold, landscape
             assertTrue(artworkSplitView(DpSize(840.dp, 360.dp), s))
             assertFalse(artworkSplitView(DpSize(704.dp, 933.dp), s))     // portrait: one page

@@ -50,6 +50,7 @@ import com.nxredux.mobile.ui.RaPanelContent
 import com.nxredux.mobile.ui.abstractArtFor
 import com.nxredux.mobile.ui.nowMs
 import com.nxredux.mobile.ui.panelArt
+import com.nxredux.mobile.ui.shotArt
 import com.nxredux.mobile.ui.whenText
 
 /** What the top screen's details know of the game's achievements: nothing, the downloading state, or its [Rows]. */
@@ -246,7 +247,7 @@ private fun DetailsPicture(details: TopDetails, now: Long, prefer: BackdropArt, 
     val colors = LocalNxColors.current
     val e = details.entry
     val resume = details.resume.previewPath
-    val image = detailsImage(resume, e.game.screenshotRef?.value, panelArt(prefer, e.game) ?: abstractArtFor(e))
+    val image = detailsImage(resume, e.game.shotArt.url, panelArt(prefer, e.game) ?: abstractArtFor(e))
     var size by remember(image) { mutableStateOf<Size?>(null) }
     val ratio = detailsPictureRatio(image, size?.width, size?.height)
     Column(modifier) {
