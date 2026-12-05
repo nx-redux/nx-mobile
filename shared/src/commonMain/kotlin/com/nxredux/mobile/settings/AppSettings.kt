@@ -70,9 +70,9 @@ enum class GameRumble(val label: String) {
 enum class MenuCategory { HOME, GAMES, CONSOLES, COLLECTIONS, TOOLS, APPS }
 
 /**
- * How a main menu tab, or a game list, lays out its items (Appearance -> Layouts). BACKDROP is the game lists' only
- * ([MenuStyles.MAIN_MENU_STYLES], [MenuStyles.GAME_LIST_STYLES]); MINIMAL is big names only, the selected one solid and
- * the rest outlined. Stored by name: append, never rename.
+ * How a main menu tab, or a game list, lays out its items (Appearance -> Layouts). BACKDROP is only ever drawn, never
+ * chosen ([MenuStyles.drawnGameListStyle]: a Carousel with cut-out art); MINIMAL is big names only, the selected one
+ * solid and the rest outlined. Stored by name: append, never rename.
  */
 enum class MenuStyle { LIST, GRID, CAROUSEL, BACKDROP, MINIMAL }
 
@@ -164,20 +164,64 @@ enum class GameListArt(val label: String) {
 }
 
 /**
- * Layouts → Backdrop art: the box in a Backdrop row, BOX3D (the default), BOX2D or WHEEL. The background stays the
- * screenshot. In every layout it also sets the game panel's header and the Game Switcher's box.
+ * A box kind: BOX3D (the default), BOX2D or WHEEL. It is what the game panel's header, the Game Switcher's Full screen
+ * box and the top screen show first ([AppSettings.boxKind]).
  */
 enum class BackdropArt(val label: String) {
     BOX3D("3D box art"), BOX2D("2D box art"), WHEEL("Wheel");
-
-    /** The value [by] places on, wrapping (LEFT -1, RIGHT and A +1). */
-    fun step(by: Int): BackdropArt = entries.stepFrom(this, by)
 
     companion object {
         val DEFAULT = BOX3D
 
         /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
         fun fromStored(name: String?): BackdropArt = entries.firstOrNull { it.name == name } ?: DEFAULT
+    }
+}
+
+/**
+ * Layouts → Art type: what a game list's Carousel shows per game. The cut-out types (3D box, 2D box, Wheel, Mix) are
+ * pictures with no card; the card types ([card]: Square, Landscape, Portrait) are the Carousel's cards. The Backdrop
+ * switch puts the screenshot behind either.
+ */
+enum class CarouselArt(val label: String, val card: Boolean) {
+    BOX3D("3D box art", false), BOX2D("2D box art", false), WHEEL("Wheel", false), MIX("Mix", false),
+    SQUARE("Square art", true), LANDSCAPE("Landscape art", true), PORTRAIT("Portrait art", true);
+
+    /** The box kind this type is (Mix is the 3D box); null for a card type. */
+    val boxKind: BackdropArt?
+        get() = when (this) {
+            BOX3D, MIX -> BackdropArt.BOX3D
+            BOX2D -> BackdropArt.BOX2D
+            WHEEL -> BackdropArt.WHEEL
+            else -> null
+        }
+
+    /** The value [by] places on, wrapping (LEFT -1, RIGHT and A +1). */
+    fun step(by: Int): CarouselArt = entries.stepFrom(this, by)
+
+    companion object {
+        val DEFAULT = BOX3D
+
+        /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
+        fun fromStored(name: String?): CarouselArt = entries.firstOrNull { it.name == name } ?: DEFAULT
+    }
+}
+
+/** Layouts → Art type under the game lists' Grid: what each tile shows, and so its shape. */
+enum class GridArt(val label: String) {
+    /** Square tiles of square art, else the screenshot. */
+    SQUARE("Square art"),
+    /** Tiles two squares (and the gap between them) wide: landscape art, else the hero, else the real screenshot. */
+    LANDSCAPE("Landscape art");
+
+    /** The value [by] places on, wrapping (LEFT -1, RIGHT and A +1). */
+    fun step(by: Int): GridArt = entries.stepFrom(this, by)
+
+    companion object {
+        val DEFAULT = SQUARE
+
+        /** The value stored as [name]; missing or unknown reads as [DEFAULT], the Grid as it was before it had a choice. */
+        fun fromStored(name: String?): GridArt = entries.firstOrNull { it.name == name } ?: DEFAULT
     }
 }
 
@@ -241,9 +285,9 @@ interface AppSettings {
      * [MenuStyles.DEFAULT_ORIENTATION] ([MenuStyles.orientationOf]). Kept while the tab is on another style.
      */
     var menuOrientations: Map<MenuCategory, MenuOrientation>
-    /** The game lists' orientation, used while [gameListStyle] is Carousel or Backdrop; kept while it is List or Grid. */
+    /** The game lists' orientation, used while [gameListStyle] is Carousel; kept while it is List, Grid or Minimal. */
     var gameListOrientation: MenuOrientation
-    /** The vertical game lists' side, used while the game lists are a Vertical Carousel or Backdrop; kept otherwise. */
+    /** The vertical game lists' side, used while the game lists are a Vertical Carousel; kept otherwise. */
     var gameListVerticalAlignment: VerticalListAlignment
     /** Android apps shown in the Tools tab ([com.nxredux.mobile.launcher.InstalledApp.id]), in the order added. */
     var toolApps: List<String>
@@ -363,8 +407,19 @@ interface AppSettings {
     var appIconStyle: AppIconStyle
     /** Layouts → List art ([GameListArt.DEFAULT] Screenshot). */
     var gameListArt: GameListArt
-    /** Layouts → Backdrop art ([BackdropArt.DEFAULT] 3D box art). */
-    var backdropArt: BackdropArt
+    /** Layouts → Art type: the game lists' Carousel art ([CarouselArt.DEFAULT] 3D box art). */
+    var carouselArt: CarouselArt
+    /** Layouts → Art type under the game lists' Grid ([GridArt.DEFAULT] Square art). */
+    var gameListGridArt: GridArt
+    /** Layouts → Backdrop: the Carousel's screenshot background (default on). */
+    var gameListBackdrop: Boolean
+    /**
+     * The box kind kept from the old Backdrop art setting (no longer written): the box kind while Art type is a card
+     * type, so a Carousel player's choice for the panel header and the Game Switcher survives.
+     */
+    val backdropArt: BackdropArt
+    /** The box kind the game panel's header, the Game Switcher's Full screen box and the top screen show: Art type's when it is a box kind, else [backdropArt]. */
+    val boxKind: BackdropArt get() = carouselArt.boxKind ?: backdropArt
     /** Layouts → Game Switcher layout ([SwitcherLayout.DEFAULT] Full screen). */
     var switcherLayout: SwitcherLayout
         get() = SwitcherLayout.DEFAULT

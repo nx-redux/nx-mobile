@@ -32,6 +32,9 @@ private val TOP_ICON_TARGET = MENU_TAB_ROW_HEIGHT
 /** The drawn icon inside its target. */
 private val TOP_ICON_SIZE = 22.dp
 
+/** The Layout icon's width over the art icons' side. */
+private const val LAYOUT_ICON_WIDEN = 1.3f
+
 /** How far the drawn icon sits inside its target's edge: the gutter takes this back so the icon ends on it. */
 internal val TOP_ICON_INSET = (TOP_ICON_TARGET - TOP_ICON_SIZE) / 2
 
@@ -56,7 +59,8 @@ private fun TopIcon(action: TopIconAction) {
     Box(Modifier.size(TOP_ICON_TARGET).clip(CircleShape).clickable(onClick = action.onClick), contentAlignment = Alignment.Center) {
         val ink = LocalNxColors.current.let { if (action.lit) it.main else it.inkDim }
         if (action.glyph != null) {
-            LayoutGlyph(action.glyph, ink, TOP_ICON_SIZE, Modifier.semantics { contentDescription = action.description })
+            // wider than the art icons: the glyph is a landscape drawing, and at their square size it reads too small
+            LayoutGlyph(action.glyph, ink, Modifier.size(TOP_ICON_SIZE * LAYOUT_ICON_WIDEN, TOP_ICON_SIZE).semantics { contentDescription = action.description })
         } else {
             Image(
                 painterResource(action.art), contentDescription = action.description,

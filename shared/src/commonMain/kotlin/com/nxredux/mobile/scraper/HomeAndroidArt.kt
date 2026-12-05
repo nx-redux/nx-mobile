@@ -2,10 +2,10 @@ package com.nxredux.mobile.scraper
 
 import com.nxredux.mobile.library.Entry
 import com.nxredux.mobile.library.RomsSource
+import com.nxredux.mobile.library.artRef
 import com.nxredux.mobile.library.ensurePath
 import com.nxredux.mobile.library.findDir
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.PrivateFiles
 import com.nxredux.mobile.tryOr
 import com.nxredux.mobile.tryOrNull
@@ -62,12 +62,6 @@ class HomeAndroidArt(
             ImageType.JPEG -> ArtEncoding.JPEG.ext
             ImageType.WEBP -> ArtEncoding.WEBP.ext
             else -> ArtEncoding.PNG.ext
-        }
-
-        /** A file ref versioned by its modified time, so a replaced picture is a new image model; any other ref as it is. */
-        private fun refOf(e: Entry): ContentRef {
-            val modified = e.lastModified
-            return if (FileRefs.isFile(e.ref) && modified != null) ContentRef(FileRefs.versioned(FileRefs.path(e.ref), modified)) else e.ref
         }
     }
 
@@ -192,7 +186,7 @@ class HomeAndroidArt(
     override fun art(appId: String, slot: ArtSlot): ContentRef? {
         val l = loaded ?: return null
         if (l.home == null) return privateStore.art(appId, slot)
-        return pkg(appId)?.let { l.files[Key(it, slot)] }?.let(::refOf)
+        return pkg(appId)?.let { l.files[Key(it, slot)] }?.artRef()
     }
 
     override fun heroShot(appId: String): Boolean {
@@ -258,7 +252,7 @@ class HomeAndroidArt(
             else !(source.child(dir, mark) == null || source.delete(dir, mark))
         }
         update { f, heroes -> f[key] = entry; if (marked) heroes += p else heroes -= p }
-        return refOf(entry)
+        return entry.artRef()
     }
 
     override suspend fun read(appId: String, slot: ArtSlot): ByteArray? = withContext(work) {

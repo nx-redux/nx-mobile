@@ -1,7 +1,9 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.settings.GridArt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class GamesGridTest {
     // A grid on Home's handheld geometry: 128 dp tiles, 140 dp apart, the view's bottom at 436.
@@ -19,5 +21,53 @@ class GamesGridTest {
     @Test fun aGameTakesTwoUnits() {
         assertEquals(homePack(List(7) { 2 }, 8), (0 until 7).map { gamesGridCell(it, cols = 8) })
         assertEquals(4, gamesGridColumns(8))
+    }
+
+    // A landscape tile is two square tiles and the gap between them wide, as tall: half the games across.
+    @Test fun aLandscapeGameTakesFourUnits() {
+        assertEquals(homePack(List(5) { 4 }, 8), (0 until 5).map { gamesGridCell(it, cols = 8, art = GridArt.LANDSCAPE) })
+        assertEquals(2, gamesGridColumns(8, GridArt.LANDSCAPE))
+        assertEquals(4, gamesGridColumns(8, GridArt.SQUARE))
+        val nova = homeUnits(HomeFrame(640f, 436f, false, insetStart = 38f, insetEnd = 38f))
+        assertEquals(2 * nova.span(2) + nova.gap, nova.span(gamesGridTileUnits(GridArt.LANDSCAPE)), 0.01f)
+        assertEquals(nova.span(2), nova.span(gamesGridTileUnits(GridArt.SQUARE)), 0.01f)
+    }
+
+    // The columns a Grid gets: the Nova's 4 square become 2 landscape; a phone's 5 become 2; a tablet's 6 become 3.
+    @Test fun landscapeColumnsOnTheTestDevices() {
+        fun cols(w: Float, h: Float, inset: Float, art: GridArt) = gamesGridColumns(homeUnits(HomeFrame(w, h, false, insetStart = inset, insetEnd = inset)).cols, art)
+        assertEquals(4 to 2, cols(640f, 436f, 38f, GridArt.SQUARE) to cols(640f, 436f, 38f, GridArt.LANDSCAPE))   // Nova
+        assertEquals(5 to 2, cols(844f, 346f, 38f, GridArt.SQUARE) to cols(844f, 346f, 38f, GridArt.LANDSCAPE))   // a phone, landscape
+        assertEquals(6 to 3, cols(1316f, 779f, 38f, GridArt.SQUARE) to cols(1316f, 779f, 38f, GridArt.LANDSCAPE))   // a tablet
+        // A Pocket's 3 squares become 2 smaller landscape tiles (the shipped Grid goes through gamesGridUnits).
+        val pocket = homeUnits(HomeFrame(480f, 316f, false, insetStart = 30f, insetEnd = 30f))
+        assertEquals(3 to 2, gamesGridColumns(pocket.cols, GridArt.SQUARE) to gamesGridColumns(gamesGridUnits(pocket, GridArt.LANDSCAPE).cols, GridArt.LANDSCAPE))
+        assertEquals(2 to 1, gamesGridColumns(4, GridArt.SQUARE) to gamesGridColumns(4, GridArt.LANDSCAPE))   // the narrowest grid still fits one
+    }
+
+    // Landscape art is two games across at least: an upright phone's and a Pocket's grids (three squares across) take
+    // smaller landscape tiles, the shape kept, the grid as wide; where two or more fit, the tiles keep Home's size.
+    @Test fun aLandscapeGridIsTwoGamesAcrossAtLeast() {
+        fun home(w: Float, h: Float, portrait: Boolean, inset: Float? = null) =
+            homeUnits(HomeFrame(w, h, portrait, insetStart = inset, insetEnd = inset))
+        for (u in listOf(home(411f, 780f, true), home(393f, 700f, true), home(480f, 316f, false, 30f))) {
+            assertEquals(1, gamesGridColumns(u.cols, GridArt.LANDSCAPE))   // what Home's units would give
+            val g = gamesGridUnits(u, GridArt.LANDSCAPE)
+            assertEquals(2, gamesGridColumns(g.cols, GridArt.LANDSCAPE))
+            assertEquals(u.span(u.cols), g.span(g.cols), 0.01f)   // the grid as wide
+            assertEquals(u.gap, g.gap)
+            val tileW = g.span(gamesGridTileUnits(GridArt.LANDSCAPE))
+            val square = g.span(2)
+            assertEquals(2 * square + g.gap, tileW, 0.01f)   // two squares and their gap wide, one square tall
+            assertEquals(g.x(4) - g.x(0) - tileW, g.gap, 0.01f)   // the normal gap between the two
+            assertTrue(tileW < u.span(4))   // smaller than Home's landscape tile there
+            assertEquals(u, gamesGridUnits(u, GridArt.SQUARE))   // square art unchanged
+        }
+        fun cols(w: Float, h: Float, inset: Float) = home(w, h, false, inset).let { gamesGridColumns(gamesGridUnits(it, GridArt.LANDSCAPE).cols, GridArt.LANDSCAPE) }
+        assertEquals(listOf(2, 2, 3), listOf(cols(640f, 436f, 38f), cols(844f, 346f, 38f), cols(1316f, 779f, 38f)))   // Nova, a phone, a tablet
+        for ((w, h) in listOf(640f to 436f, 844f to 346f, 1316f to 779f)) {
+            val u = home(w, h, false, 38f)
+            assertEquals(u, gamesGridUnits(u, GridArt.LANDSCAPE))   // as before
+        }
     }
 }

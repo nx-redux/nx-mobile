@@ -82,6 +82,8 @@ data class NxColors(
      * button and NxTouchRows' segmented control. The [main] ink at 30%.
      */
     val inkRing: Color = main.copy(alpha = 0.30f)
+    /** A Layout panel glyph not in use and the edge of the art pill in use: the [main] ink at 42%. */
+    val inkIdle: Color = main.copy(alpha = 0.42f)
     /** Hairlines: a tile's edge, a placeholder spine, a sheet's edge. The [main] ink at 8%. */
     val inkEdge: Color = main.copy(alpha = 0.08f)
     /** The small NX mark on the top screen (SettingsMark): the [main] ink at 9%. */
@@ -109,7 +111,7 @@ data class NxColors(
     val scrimPaused: Color = Color(0x80000000)
     /** The in-game menu's adjust strip over the paused frame (InGameMenu's AdjustContent). */
     val scrimAdjust: Color = Color(0xD9000000)
-    /** The screen under a modal: NxModal, GameSettingsModal, RaPanelView, NxTouchRows' picker. */
+    /** The screen under a modal: NxModal, GameSettingsModal, GameListLayoutMenu, RaPanelView, NxTouchRows' picker. */
     val scrimModal: Color = Color(0xB3000000)
     /** Around the Settings help note (NxSettingInfoPopup): everything but the focused row, black at 80%. */
     val scrimHelp: Color = Color(0xCC000000)

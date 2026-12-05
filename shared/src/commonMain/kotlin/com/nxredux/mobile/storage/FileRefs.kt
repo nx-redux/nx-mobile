@@ -53,6 +53,9 @@ object FileRefs {
      */
     fun artPath(model: String): String? = model.takeIf { it.startsWith(SCHEME) }?.removePrefix(SCHEME)?.replace(VERSION, "")
 
+    /** [value] without a file ref's [versioned] stamp: the file it names. Any other ref as it is. */
+    fun unversioned(value: String): String = if (value.startsWith(SCHEME)) value.replace(VERSION, "") else value
+
     /** True for a file ref carrying a [versioned] stamp. */
     fun isVersioned(model: String): Boolean = model.startsWith(SCHEME) && VERSION.containsMatchIn(model)
 

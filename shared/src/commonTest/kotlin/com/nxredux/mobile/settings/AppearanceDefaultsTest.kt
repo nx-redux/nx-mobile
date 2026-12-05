@@ -12,7 +12,10 @@ class AppearanceDefaultsTest {
         assertEquals(MenuStyle.GRID, MenuStyles.defaultStyleOf(MenuCategory.TOOLS))
     }
 
-    @Test fun gameListsDefaultToBackdrop() { assertEquals(MenuStyle.BACKDROP, MenuStyles.DEFAULT_GAME_LIST_STYLE) }
+    @Test fun gameListsDefaultToACarouselWithABackdrop() {
+        assertEquals(MenuStyle.CAROUSEL, MenuStyles.DEFAULT_GAME_LIST_STYLE)
+        assertEquals(MenuStyle.BACKDROP, MenuStyles.drawnGameListStyle(MenuStyles.DEFAULT_GAME_LIST_STYLE, CarouselArt.DEFAULT))
+    }
 
     @Test fun gameInfoDefaultsToAchievements() { assertEquals(true, MenuStyles.DEFAULT_INFO_ACHIEVEMENTS) }
 

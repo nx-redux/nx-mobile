@@ -2,6 +2,8 @@ package com.nxredux.mobile.scraper
 
 import com.nxredux.mobile.library.ArtRefs
 import com.nxredux.mobile.library.FakeRomsSource
+import com.nxredux.mobile.library.ensurePath
+import com.nxredux.mobile.runner.ContentRef
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -19,7 +21,10 @@ import kotlin.time.Duration.Companion.seconds
 
 /** When the mix is wanted, remade and made at all (NX Redux `scraper_compositor.c` needs a screenshot or a box). */
 class MixRulesTest {
-    private class Rig(vararg val sources: ArtSource, var extras: ArtExtras = ArtExtras(wheel = true, mix = true), val fs: FakeRomsSource = Scrape.homeTree()) {
+    private class Rig(
+        vararg val sources: ArtSource, var extras: ArtExtras = ArtExtras(wheel = true, mix = true), val fs: FakeRomsSource = Scrape.homeTree(),
+        home: ContentRef = Scrape.home,
+    ) {
         val http = FakeHttp()
         val pixels = FakePixels()
         val arts = mutableListOf<Pair<String, ArtRefs>>()
@@ -30,7 +35,7 @@ class MixRulesTest {
         /** The slots the user picked for the game. */
         var picks: Set<ArtSlot> = emptySet()
         val engine = ScrapeEngine(
-            http, FakeFitter(), fs, Scrape.home, sources.toList(), onArt = { p, a -> arts += p to a }, onWritten = { written += it; log.record(it) },
+            http, FakeFitter(), fs, home, sources.toList(), onArt = { p, a -> arts += p to a }, onWritten = { written += it; log.record(it) },
             logged = log, extras = { extras }, pixels = pixels, warn = { warns += it }, picked = { picks },
         )
 
@@ -249,6 +254,20 @@ class MixRulesTest {
         val asked = mutableListOf<Set<ArtSlot>>()
         override fun knows(ref: LibraryGameRef) = true
         override suspend fun find(ref: LibraryGameRef, wanted: Set<ArtSlot>): List<ArtHit> { asked += wanted; during(); return emptyList() }
+    }
+
+    @Test fun aPicksRemadeMixReadsTheOtherInputsThroughTheirStampedRefs() = runTest {
+        val home = ContentRef("file:///h")
+        val fs = FakeRomsSource(dirs = mapOf("file:///h" to listOf("Roms"), "file:///h/Roms" to listOf("GB"), "file:///h/Roms/GB" to listOf("Tetris.gb")))
+        fs.now = 1000L
+        suspend fun put(folder: String, bytes: ByteArray) = fs.writeBytes(fs.ensurePath(home, listOf("Roms", "GB", ".media", folder))!!, "Tetris.png", bytes)
+        put("boxart", byteArrayOf(11))
+        put("mix", oldMix)
+        val rig = Rig(extras = ArtExtras(mix = true), fs = fs, home = home)
+        rig.logMix(ScrapeEngine.MIX_ORIGIN)
+        assertNotNull(rig.engine.writePick(tetris, ArtSlot.SCREENSHOT, byteArrayOf(12), ArtOption(ArtSlot.SCREENSHOT, "https://x/s", SourceId.SS)))
+        assertEquals(listOf(listOf<Byte>(12), listOf<Byte>(11)), rig.pixels.decoded.map { it.toList() })   // the box on disk read too
+        assertTrue(rig.warns.isEmpty(), "${rig.warns}")
     }
 
     @Test fun aMixPickedDuringTheFetchWinsOverTheBuiltMix() = runTest {

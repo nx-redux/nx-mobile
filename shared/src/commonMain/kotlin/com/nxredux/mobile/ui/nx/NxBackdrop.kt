@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -40,6 +41,7 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -77,6 +79,7 @@ import coil3.compose.rememberConstraintsSizeResolver
 import coil3.compose.useExistingImageAsPlaceholder
 import coil3.request.ImageRequest
 import coil3.size.Scale
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.BoxShown
 import com.nxredux.mobile.ui.DIMMED_ART_DECODE_SHARE
@@ -338,6 +341,38 @@ internal fun RowGeometry.boxCapped(bodyW: Float): RowGeometry {
 internal fun RowGeometry.grown(s: Float): RowGeometry = copy(itemW = itemW * s, itemH = itemH * s, gap = gap * s)
 
 /**
+ * The gap between neighbouring cut-outs in a game list's horizontal Backdrop row: the Portrait card row's on the same
+ * box ([carouselRowPlace] with its caption [room], [bodyW] and height cap [maxItemH]), so switching Art type between
+ * the two keeps the spacing.
+ */
+internal fun cutOutRowGap(boxDp: Float, room: Float, bodyW: Float, maxItemH: Float?): Float =
+    carouselRowPlace(boxDp, room, bodyW, maxItemH, cardAspect = carouselCardAspect(CarouselArt.PORTRAIT)).g.gap
+
+/**
+ * A cut-out's drawn width in a [slotW] x [slotH] slot, dp: a picture of [aspect] (width over height) fitted whole,
+ * the 2D case ([PLACEHOLDER_ASPECT]) included. Null (not loaded yet): the slot's width.
+ */
+internal fun cutOutDrawnW(slotW: Float, slotH: Float, aspect: Float?): Float =
+    if (aspect == null || aspect <= 0f) slotW else min(slotW, slotH * aspect)
+
+/**
+ * The shape a cut-out of [art] is taken to have before its picture loads: the case for the 2D and 3D box types (most
+ * 3D boxes are near it), the slot's own for Wheel and Mix (mostly wide, so drawn the slot's width).
+ */
+internal fun cutOutDefaultAspect(art: CarouselArt): Float? = when (art) {
+    CarouselArt.BOX2D, CarouselArt.BOX3D -> PLACEHOLDER_ASPECT
+    else -> null
+}
+
+/**
+ * Each game's drawn width at full size in a cut-out row of slot [g] ([cutOutDrawnW]): [aspects] as loaded, else the
+ * [art] type's default. The row spaces them by these ([rowItemDxVar]), so the gap seen is the row's gap whatever
+ * each picture's shape.
+ */
+internal fun cutOutWidths(g: RowGeometry, count: Int, art: CarouselArt, aspects: Map<Int, Float>): FloatArray =
+    FloatArray(count) { i -> cutOutDrawnW(g.itemW, g.itemH, aspects[i] ?: cutOutDefaultAspect(art)) }
+
+/**
  * A game caption's info rows (gameInfoLines' segments), the Backdrop's and the Carousel's ([carouselCaptionRows]):
  * first what Layouts → Game info picks, the achievement count with the next goal, or the genre (any other segment
  * joins that first row, or is it) with the release on a row of its own ([InfoLine.ownRow]); then the play time, last,
@@ -480,6 +515,10 @@ fun NxBackdrop(
         val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * 0.8f, textAlign = TextAlign.Center, shadow = shadow)
         // The game list Carousel's gap before each info row ([STACK_CAPTION_GAP]), so both horizontal lists space a caption alike.
         val captionH = rememberCaptionRoom(2 * STACK_CAPTION_GAP.value, nameStyle, infoStyle, infoRows = 2, nameLines = 1)
+        // The game list Carousel's caption room and need, in its styles (the same name and info sizes), for the Portrait
+        // card row's gap ([cutOutRowGap]).
+        val cardRoom = rememberCaptionRoom(CAPTION_GAP, nameStyle, infoStyle, infoRows = 0)
+        val cardNeed = rememberCaptionNeed(nameStyle, infoStyle)
 
         // The games slot's band: one size in both orientations, fitted so the box, the gap and the caption reserve fit the
         // body's height, then grown into the body's spare height. The main menu's slots (logo, tool, collection) keep
@@ -528,7 +567,20 @@ fun NxBackdrop(
         )
         // Tools and Collections take their content's width, up to the slot's, one gap apart (as on the handheld).
         val widths = rememberSlotWidths(if (games == null) tiles else emptyList(), slot, look)
-        val rowLook = if (widths == null) look else look.copy(g = g.copy(gap = g.gap * CONTENT_SLOT_GAP_K), widths = widths)
+        // Games: each cut-out spaced by its drawn width (a picture fitted whole is often narrower than the slot), the
+        // Portrait card row's gap apart, so the space seen between boxes is the same for every Art type.
+        val aspects = remember(games) { mutableStateMapOf<Int, Float>() }
+        val art = games?.firstOrNull()?.art ?: CarouselArt.BOX3D
+        val gameWidths = if (games != null) cutOutWidths(g, count, art, aspects) else null
+        val rowLook = when {
+            gameWidths != null -> look.copy(
+                g = g.copy(gap = cutOutRowGap(maxHeight.value, cardRoom, maxWidth.value, carouselItemHMax(maxHeight.value, cardNeed))),
+                widths = gameWidths,
+            )
+            widths != null -> look.copy(g = g.copy(gap = g.gap * CONTENT_SLOT_GAP_K), widths = widths)
+            else -> look
+        }
+        val onAspect = remember(aspects) { { i: Int, a: Float -> if (aspects[i] != a) aspects[i] = a } }
         // Consoles with their controllers: the pads beside the selection decoded ahead, at the row's pad box.
         if (games == null) {
             val pads = remember(tiles) { tiles.map { (it as? GridTile.Logo)?.pad } }
@@ -536,11 +588,11 @@ fun NxBackdrop(
             PrefetchPads(pads, selectedIndex, padBox.w.dp, padBox.h.dp, CAROUSEL_PAD_DECODE_SHARE)
         }
         // A drag steps by the items' mean width (the row's widths differ; the handheld has no touch to follow).
-        val swipeG = if (widths == null) g else rowLook.g.copy(itemW = widths.average().toFloat())
+        val swipeG = rowLook.widths?.let { w -> rowLook.g.copy(itemW = w.average().toFloat()) } ?: g
 
         // No item lit: the selection shows by its size, so a step recomposes the window only, no item.
         NxRow(count, selectedIndex, pos, swipeG, bandTop, bandH, onSelect, onOpen, onLongPress) { i, _, at, taps ->
-            BackdropRowItem(i, games?.getOrNull(i), if (games == null) tiles.getOrNull(i) else null, at, rowLook, selTop, taps, hasLongPress)
+            BackdropRowItem(i, games?.getOrNull(i), if (games == null) tiles.getOrNull(i) else null, at, rowLook, selTop, taps, hasLongPress, onAspect)
         }
 
         // The achievements with the next goal, then the time, under the name's one line.
@@ -564,7 +616,7 @@ internal data class BackdropItemLook(
 @Composable
 private fun BoxScope.BackdropRowItem(
     i: Int, game: BackdropGame?, tile: GridTile?, at: () -> Float, look: BackdropItemLook, selTop: () -> Float,
-    taps: ItemTaps, hasLongPress: Boolean,
+    taps: ItemTaps, hasLongPress: Boolean, onAspect: (Int, Float) -> Unit,
 ) {
     val g = look.g
     val current by rememberUpdatedState(look)
@@ -586,7 +638,7 @@ private fun BoxScope.BackdropRowItem(
         contentAlignment = Alignment.Center,
     ) {
         // A game list's unselected boxes in greyscale, the colour coming back as one slides into the selection.
-        if (game != null) Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { backdropSaturation(i - at()) }) { BoxArt(game) }
+        if (game != null) Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { backdropSaturation(i - at()) }) { BoxArt(game) { onAspect(i, it) } }
         else if (tile != null) SlotTile(
             tile, look.k, g.itemW, scale = { rowItem(RowStyle.BACKDROP, i - at(), g).scale }, toolLines = look.toolLines,
             toolNameSp = look.toolNameSp, toolNamePad = look.toolNamePad, toolSplit = look.toolSplit, toolGap = look.toolGap,
@@ -602,17 +654,21 @@ private fun BoxScope.BackdropRowItem(
 }
 
 /**
- * A game's box in its slot, by Layouts → Backdrop art then 3D → 2D → portrait → wheel ([backdropBoxShown]). The 3D box
+ * A game's box in its slot, by the Art type's chain ([backdropBoxShown]). The 3D box
  * art (or portrait art) cut-out, Fit, frameless, over its drop shadow (a black copy at [SHADOW_ALPHA], [SHADOW_DROP] down, blurred
- * [SHADOW_BLUR], unbounded so nothing clips it); the 2D front Crop-filled into the case ([BoxCover]); the wheel fitted
- * whole, never cased; else the placeholder box ([BoxPlaceholder]).
+ * [SHADOW_BLUR], unbounded so nothing clips it); the 2D front Crop-filled into the case ([BoxCover]); the wheel or Mix
+ * picture fitted whole, never cased; else the placeholder box ([BoxPlaceholder]).
  * Art that fails to load drops to the next link, so the row has no hole. While loading the slot stays blank.
  */
 @Composable
-internal fun BoxArt(game: BackdropGame) {
+internal fun BoxArt(game: BackdropGame, onAspect: ((Float) -> Unit)? = null) {
     val colors = LocalNxColors.current
     var failed by remember(game) { mutableStateOf(emptySet<String>()) }
-    when (val shown = backdropBoxShown(game, failed)) {
+    val shown = backdropBoxShown(game, failed)
+    if (onAspect != null && (shown is BoxShown.Cover || shown == BoxShown.Placeholder)) {
+        LaunchedEffect(shown) { onAspect(PLACEHOLDER_ASPECT) }
+    }
+    when (shown) {
         is BoxShown.Art3d -> InView {
             val url = shown.url
             // One load drawn twice: the shadow and the box share its bitmap (two loads at once would each decode it),
@@ -622,7 +678,10 @@ internal fun BoxArt(game: BackdropGame) {
             val request = remember(url, context, sizer) { ImageRequest.Builder(context).data(url).size(sizer).build() }
             val painter = rememberAsyncImagePainter(
                 model = request, contentScale = ContentScale.Fit,
-                onState = { if (it is AsyncImagePainter.State.Error) failed = failed + url },
+                onState = {
+                    if (it is AsyncImagePainter.State.Error) failed = failed + url
+                    it.loadedAspect()?.let { a -> onAspect?.invoke(a) }
+                },
             )
             Image(
                 painter = painter, contentDescription = null, contentScale = ContentScale.Fit,
@@ -635,15 +694,23 @@ internal fun BoxArt(game: BackdropGame) {
             val (w, h) = placeholderBoxSize(maxWidth.value, maxHeight.value)
             BoxCover(shown.url, w, h, game.title) { failed = failed + shown.url }
         }
-        is BoxShown.Wheel -> InView {
+        is BoxShown.Fitted -> InView {
             AsyncImage(
                 model = shown.url, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
-                onState = { if (it is AsyncImagePainter.State.Error) failed = failed + shown.url },
+                onState = {
+                    if (it is AsyncImagePainter.State.Error) failed = failed + shown.url
+                    it.loadedAspect()?.let { a -> onAspect?.invoke(a) }
+                },
             )
         }
         BoxShown.Placeholder -> BoxPlaceholder(game)
     }
 }
+
+/** A loaded picture's width over its height; null until it loads. */
+private fun AsyncImagePainter.State.loadedAspect(): Float? =
+    (this as? AsyncImagePainter.State.Success)?.painter?.intrinsicSize
+        ?.takeIf { it.isSpecified && it.width > 0f && it.height > 0f }?.let { it.width / it.height }
 
 /**
  * A flat cover (a 2D box, a SteamGridDB grid among them) as a game case: [BoxCase] [w] x [h] dp with the cover Crop-filled

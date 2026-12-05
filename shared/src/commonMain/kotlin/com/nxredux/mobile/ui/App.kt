@@ -171,8 +171,9 @@ import com.nxredux.mobile.ui.nx.splitWindow
  * and key, and local files (ROM art, save-state screenshots) read by path: its mapper runs before Coil's String mapper,
  * which would parse '#' and '?'. A file's cache key holds its modified time (Coil 3's default leaves it out): the mapper
  * drops a ref's `?v=` version, so a screenshot rewritten under the same name would otherwise show from the memory cache.
- * Art replaced in place by the scraper, Change art, the mix, a game or a file manager keeps its ref, so only that modified
- * time makes it load again. The large bundled pictures load through it too ([BundledPictureFetcher]). Its memory cache
+ * The key alone cannot refresh a picture already shown: an unchanged model is never requested again, so the index's art
+ * refs carry their file's modified time too ([com.nxredux.mobile.library.artRef]) and a rewrite is a new model on every
+ * screen; the key covers a rewrite the index has not seen yet (a file manager's). The large bundled pictures load through it too ([BundledPictureFetcher]). Its memory cache
  * is bounded ([pictureMemory]) and released with the other picture holders.
  */
 internal fun nxImageLoader(context: PlatformContext): ImageLoader =
@@ -819,7 +820,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val minimalOpening = state.minimalOpening.collectAsState()   // a Minimal page's row being opened (its page draws the band)
     val raPanel by state.raPanel.collectAsState()   // the Details panel over the list
     val artPanel by state.artPanel.collectAsState()   // the Fetch art / Change art panel over the list
-    val artLayout by state.artLayout.collectAsState()   // Layouts → Backdrop art / List art
+    val artLayout by state.artLayout.collectAsState()   // Layouts → Art type, Backdrop, List art
     val artNameDraft by state.artNameDraft.collectAsState()   // the art panel game list's name prompt
     val dual by state.dualMenu.collectAsState()   // the menu is on the second display: the top screen has the game's details
     val current = { s.entries.getOrNull(selection.value.index) }
@@ -837,8 +838,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val panelShown = state.settings.gameListAchievementsPanel
     val hasDetails = { path: String? -> path != null && panelDetailsShown(storedMeta.value[path], dual)?.isEmpty == false }
     val icons = gameListIcons(s.source, s.isTab, state.canSearch, state.settings.gameListLayoutOptions)
-    val layoutChoices = GameListLayouts.choices(dual)
-    val layoutInUse = GameListLayouts.indexOf(state.settings.gameListStyle, state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual)
+    val layoutGlyph = GameListLayouts.inUse(state.settings.gameListStyle, state.settings.carouselArt, state.settings.gameListOrientation, state.settings.gameListVerticalAlignment, dual).glyph
     // The panel is offered for a game with details (from what the menus hold) or achievements to show. Read by the
     // list where its icon, hint and caption tap show ([GameListScreen]'s panelOn), not here.
     val panelIcon = remember(s, selection, allInfo, dual, signedIn, panelShown) {
@@ -886,11 +886,11 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value, metaAlways) },
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
             artBox = artLayout.list.boxed,
-            backdropArt = artLayout.backdrop,
+            carouselArt = artLayout.carousel, gridArt = artLayout.grid, picture = gameListBack(style, artLayout.picture) == GameListBack.BACKDROP,
             // The Games tab's Search icon is START's there: the global search.
             onSearch = (if (s.isTab) state::openSearch else state::openListSearch).takeIf { icons.search },
             onLayout = state::toggleLayoutMenu.takeIf { icons.layout }, layoutOpen = s.layoutMenu != null,
-            layoutGlyph = layoutChoices[layoutInUse].glyph.takeIf { icons.layout },
+            layoutGlyph = layoutGlyph.takeIf { icons.layout },
             // Layouts → Details panel Hide: no icon or hint (X and the game's menu still open it).
             onPanel = state::toggleRaPanel, panelOn = { panelIcon.value }, panelOpen = raPanel != null, panelDual = dual,
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
@@ -907,9 +907,10 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
         NxTextPrompt("Search another name", it, state::artNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) })
     }
     s.layoutMenu?.let { at ->
-        GameListLayoutMenu(
-            choices = layoutChoices, current = layoutInUse, highlighted = at,
-            onPick = state::pickLayout, onDismiss = { state.onButton(NxButton.B) },
+        GameListLayoutPanel(
+            look = GameListLook.of(state.settings), dual = dual, highlighted = at,
+            onPick = state::pickLayoutItem, onStep = state::stepLayoutRow,
+            onDismiss = state::closeLayoutMenu,
             // every game list keeps its icons where every main menu tab has them
             top = MENU_ICONS_TOP + MENU_ICONS_ROW,
         )
@@ -1007,13 +1008,14 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
             MainMenuBackground(bg, state.artLayout.collectAsState().value.list, pads) { selection.value.index }
         }
         is Screen.Games -> {
-            // Grid and Carousel: plain black, as their tabs (the tiles carry the art). Minimal: the names alone, no art.
-            val back = gameListBack(style)
+            // A Carousel, cards or cut-outs: the selected game's picture while Layouts → Backdrop is On, else plain. Grid:
+            // plain black, as its tab (the tiles carry the art). Minimal: the names alone, no art.
+            val back = gameListBack(style, state.artLayout.collectAsState().value.picture)
             if (back == GameListBack.PLAIN) {
                 Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
                 return
             }
-            // The selected game's own picture: its hero, else its screenshot, else (Backdrop only, [gameBackground];
+            // The selected game's own picture: its hero, else its screenshot, else (with the Backdrop switch on, [gameBackground];
             // never List, [listBackground]) its landscape art; on a portrait screen wide art fills the height at
             // [TALL_WIDE_ART_BIAS] ([isWideArt]). Backdrop: under its shade. List: shifted right of centre so the middle shows, with the
             // diagonal fade. Any list (Recently Played, a collection, a console): never a folder or console background.

@@ -1,6 +1,9 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.FakeAppSettings
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.ui.keyboard.EntryFocus
 import com.nxredux.mobile.ui.keyboard.Key
 import com.nxredux.mobile.ui.keyboard.KeyPage
@@ -77,7 +80,6 @@ import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.LocalFiles
 import com.nxredux.mobile.storage.SaveFormat
 import com.nxredux.mobile.storage.StateFormat
-import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.MenuCategory
@@ -883,10 +885,10 @@ class AppStateTest {
     // "Use the defaults" writes nothing, even over values an earlier run chose.
     @Test fun customise_no_goes_to_accent_and_writes_nothing() = runTest {
         val (state, settings) = atCustomise(yes = false)
-        settings.menuPageTitle = false; settings.gameListStyle = MenuStyle.BACKDROP; settings.padSkin = false
+        settings.menuPageTitle = false; settings.gameListStyle = MenuStyle.CAROUSEL; settings.carouselArt = CarouselArt.WHEEL; settings.padSkin = false
         state.select(1); state.onButton(NxButton.A)                         // Use the defaults
         assertEquals(OnboardingStep.ACCENT, step(state))
-        assertEquals(false, settings.menuPageTitle); assertEquals(MenuStyle.BACKDROP, settings.gameListStyle); assertEquals(false, settings.padSkin)
+        assertEquals(false, settings.menuPageTitle); assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle); assertEquals(CarouselArt.WHEEL, settings.carouselArt); assertEquals(false, settings.padSkin)
     }
 
     @Test fun customise_walks_its_pages_and_writes_each() = runTest {
@@ -907,13 +909,13 @@ class AppStateTest {
         }
         assertEquals(OnboardingStep.GAME_LISTS, step(state))
         state.select(0)
-        repeat(10) { if (settings.gameListStyle != MenuStyle.BACKDROP) state.padStep(NxButton.RIGHT) }
+        repeat(10) { if (settings.gameListStyle != MenuStyle.CAROUSEL) state.padStep(NxButton.RIGHT) }
         state.select(state.selection.value.count - 1); state.onButton(NxButton.A)   // Continue
         assertEquals(OnboardingStep.ACCENT, step(state))
         assertEquals(true, settings.padSkin); assertEquals(PadTheme.NX_OBSIDIAN, settings.padTheme)
         assertEquals(false, settings.menuPageTitle); assertEquals(true, settings.menuButtonHints)
         for ((_, c) in tabs) assertEquals(MenuStyle.LIST, MenuStyles.styleOf(settings.menuStyles, c))
-        assertEquals(MenuStyle.BACKDROP, settings.gameListStyle)
+        assertEquals(MenuStyle.BACKDROP, MenuStyles.drawnGameListStyle(settings.gameListStyle, settings.carouselArt))
     }
 
     // the pad off (no controller) leaves no buttons: theme, title and hints are skipped.
@@ -1039,21 +1041,64 @@ class AppStateTest {
         assertEquals(1, state.selection.value.index)                       // the row stays selected
     }
 
-    // The game lists' page: orientation for a Carousel or Backdrop, alignment once it stands on end; the picture follows.
+    // The game lists' page: orientation for a Carousel, alignment once it stands on end; the picture follows.
     @Test fun the_game_lists_page_offers_orientation_and_alignment() = runTest {
         val (state, settings) = atCustomise(controller = true)
         while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
         state.select(0)
-        repeat(10) { if (settings.gameListStyle != MenuStyle.BACKDROP) state.padStep(NxButton.RIGHT) }
-        assertEquals(listOf("Layout", "Orientation", "Games tab", "Continue"), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label })
+        repeat(10) { if (settings.gameListStyle != MenuStyle.CAROUSEL) state.padStep(NxButton.RIGHT) }   // the default 3D box art draws it as the Backdrop row
+        assertEquals(listOf("Layout", "Orientation", "Art type", "Backdrop", "Games tab", "Continue"), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label })
         state.select(1); state.padStep(NxButton.RIGHT)                    // Vertical: the alignment row comes
-        assertEquals(listOf("Layout", "Orientation", "Alignment", "Games tab", "Continue"), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label })
+        assertEquals(listOf("Layout", "Orientation", "Alignment", "Art type", "Backdrop", "Games tab", "Continue"), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label })
         state.select(2); state.padStep(NxButton.RIGHT)                    // Right
         assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
         assertEquals(LayoutShot.Games(MenuStyle.BACKDROP, vertical = true, right = true), assertIs<Screen.Onboarding>(state.screen.value).shot)
     }
 
-    @Test fun the_game_lists_page_steps_through_five_layouts() = runTest {
+    // The game lists' page under Grid: its art type row, stepping the Grid's own setting.
+    @Test fun the_game_lists_page_offers_the_grids_art_type() = runTest {
+        val (state, settings) = atCustomise(controller = true)
+        settings.gameListStyle = MenuStyle.GRID
+        while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        val rows = { assertIs<Screen.Onboarding>(state.screen.value).rows }
+        assertEquals(listOf("Layout" to "Grid", "Art type" to "Square art", "Games tab" to "Show", "Continue" to null), rows().map { it.label to it.secondary })
+        state.select(1); state.padStep(NxButton.RIGHT)
+        assertEquals(GridArt.LANDSCAPE, settings.gameListGridArt)
+        assertEquals("Landscape art", rows()[1].secondary)
+        assertEquals(CarouselArt.DEFAULT, settings.carouselArt)
+    }
+
+    // A game list Carousel offers its orientation whatever its art type: cards and cut-outs both turn.
+    @Test fun the_game_lists_page_offers_orientation_for_every_carousel_art() = runTest {
+        for (art in CarouselArt.entries) {
+            val (state, settings) = atCustomise(controller = true)
+            settings.gameListStyle = MenuStyle.CAROUSEL; settings.carouselArt = art
+            while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+            assertTrue("Orientation" in assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label }, "$art")
+        }
+    }
+
+    @Test fun the_game_lists_page_steps_its_art_type_and_backdrop_rows() = runTest {
+        val (state, settings) = atCustomise(controller = true)
+        settings.gameListStyle = MenuStyle.CAROUSEL
+        while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        fun rowOf(label: String) = assertIs<Screen.Onboarding>(state.screen.value).rows.indexOfFirst { it.label == label }
+        assertEquals(CarouselArt.BOX3D, settings.carouselArt)
+        state.select(rowOf("Art type")); state.padStep(NxButton.RIGHT)
+        assertEquals(CarouselArt.BOX2D, settings.carouselArt)
+        state.padStep(NxButton.LEFT); state.padStep(NxButton.LEFT)
+        assertEquals(CarouselArt.PORTRAIT, settings.carouselArt)   // wraps
+        assertEquals("Portrait art", assertIs<Screen.Onboarding>(state.screen.value).rows[rowOf("Art type")].secondary)
+        assertTrue(settings.gameListBackdrop)
+        state.select(rowOf("Backdrop")); state.padStep(NxButton.RIGHT)
+        assertFalse(settings.gameListBackdrop)
+        state.padStep(NxButton.LEFT)
+        assertTrue(settings.gameListBackdrop)
+        state.onButton(NxButton.A)
+        assertFalse(settings.gameListBackdrop)
+    }
+
+    @Test fun the_game_lists_page_steps_through_four_layouts() = runTest {
         val (state, settings) = atCustomise(controller = true)
         while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
         val page = assertIs<Screen.Onboarding>(state.screen.value)
@@ -1110,7 +1155,7 @@ class AppStateTest {
     @Test fun customise_pages_open_on_the_current_values() = runTest {
         val (state, settings) = atCustomise(yes = false)
         settings.padSkin = false; settings.padTheme = PadTheme.NX_EMBER; settings.menuPageTitle = false
-        settings.menuStyles = MenuCategory.entries.associateWith { MenuStyle.LIST }; settings.gameListStyle = MenuStyle.CAROUSEL
+        settings.menuStyles = MenuCategory.entries.associateWith { MenuStyle.LIST }; settings.gameListStyle = MenuStyle.CAROUSEL; settings.carouselArt = CarouselArt.SQUARE
         state.select(0); state.onButton(NxButton.A)                         // Yes
         assertEquals("Off", assertIs<Screen.Onboarding>(state.screen.value).rows[0].secondary)   // PAD shows the value in use
         state.select(0); state.onButton(NxButton.A)                         // On
@@ -4913,7 +4958,7 @@ class AppStateTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = stateWithTools(FakeCheatDbPlatform(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), settings)
         state.onConsoles()
-        settings.gameListStyle = MenuStyle.BACKDROP
+        settings.gameListStyle = MenuStyle.CAROUSEL; settings.carouselArt = CarouselArt.WHEEL
         settings.gameListOrientation = MenuOrientation.VERTICAL
         state.openSelected()
         val list = assertIs<Screen.Games>(state.screen.value)
@@ -4926,13 +4971,14 @@ class AppStateTest {
         assertEquals(MenuOrientation.HORIZONTAL, state.orientationOf(list))
         settings.gameListStyle = MenuStyle.GRID
         assertEquals(MenuStyle.GRID, state.styleOf(list))
-        settings.gameListStyle = MenuStyle.BACKDROP
+        settings.gameListStyle = MenuStyle.CAROUSEL
         assertEquals(MenuStyle.BACKDROP, state.styleOf(list))
         assertEquals(MenuStyle.LIST, state.styleOf(Screen.Systems(emptyList())))   // the main menu tabs are not game lists
         state.onDualMenu(false)
         assertEquals(MenuStyle.BACKDROP, state.styleOf(list))   // the saved layout was never changed
         assertEquals(MenuOrientation.VERTICAL, state.orientationOf(list))
-        assertEquals(MenuStyle.BACKDROP, settings.gameListStyle)
+        assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle)
+        assertEquals(CarouselArt.WHEEL, settings.carouselArt)
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
     }
 
@@ -4941,30 +4987,28 @@ class AppStateTest {
         val state = state(settings)
         state.load()
         fun row(kind: SettingsKind) = state.layoutsRows().firstOrNull { it.kind == kind }
-        for (dual in listOf(false, true)) for (style in MenuStyle.entries) for (o in MenuOrientation.entries) {
+        for (dual in listOf(false, true)) for (art in listOf(CarouselArt.SQUARE, CarouselArt.BOX3D)) for (style in MenuStyles.GAME_LIST_STYLES) for (o in MenuOrientation.entries) {
             state.onDualMenu(dual)
-            settings.gameListStyle = style; settings.gameListOrientation = o
+            settings.gameListStyle = style; settings.carouselArt = art; settings.gameListOrientation = o
             state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
-            val turns = !dual && (style == MenuStyle.CAROUSEL || style == MenuStyle.BACKDROP)
+            val shown = MenuStyles.drawnGameListStyle(style, art)
+            val turns = !dual && MenuStyles.hasOrientation(shown)
             assertEquals(turns, row(SettingsKind.GAME_LIST_ORIENTATION) != null, "dual=$dual $style $o")
             assertEquals(turns && o == MenuOrientation.VERTICAL, row(SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT) != null, "dual=$dual $style $o")
-            val shown = style
-            assertEquals(menuStyleLabel(shown), row(SettingsKind.GAME_LIST_STYLE)?.secondary, "dual=$dual $style $o")
+            assertEquals(menuStyleLabel(style), row(SettingsKind.GAME_LIST_STYLE)?.secondary, "dual=$dual $style $o")
             val vertical = !dual && turns && o == MenuOrientation.VERTICAL
             assertEquals(LayoutShot.Games(shown, vertical), assertIs<Screen.Settings>(state.screen.value).shot, "dual=$dual $style $o")
             assertEquals(style, settings.gameListStyle); assertEquals(o, settings.gameListOrientation)   // showing never saves
         }
-        // Stepping the layout in dual keeps Backdrop: Grid, Carousel, Backdrop, Minimal.
+        // Stepping the layout in dual: Grid, Carousel, Minimal.
         state.onDualMenu(true)
         settings.gameListStyle = MenuStyle.GRID
         state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
         state.select(state.layoutsRows().indexOfFirst { it.kind == SettingsKind.GAME_LIST_STYLE }); state.padStep(NxButton.RIGHT)
         assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle)
         state.padStep(NxButton.RIGHT)
-        assertEquals(MenuStyle.BACKDROP, settings.gameListStyle)
-        state.padStep(NxButton.RIGHT)
         assertEquals(MenuStyle.MINIMAL, settings.gameListStyle)
-        settings.gameListStyle = MenuStyle.BACKDROP
+        settings.gameListStyle = MenuStyle.CAROUSEL
         state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
         state.select(state.layoutsRows().indexOfFirst { it.kind == SettingsKind.GAME_LIST_STYLE }); state.padStep(NxButton.RIGHT)
         assertEquals(MenuStyle.MINIMAL, settings.gameListStyle)
@@ -4973,30 +5017,55 @@ class AppStateTest {
         settings.gameListStyle = MenuStyle.CAROUSEL
         state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
         state.select(state.layoutsRows().indexOfFirst { it.kind == SettingsKind.GAME_LIST_STYLE }); state.padStep(NxButton.RIGHT)
-        assertEquals(MenuStyle.BACKDROP, settings.gameListStyle)
+        assertEquals(MenuStyle.MINIMAL, settings.gameListStyle)
     }
 
-    @Test fun the_dual_screen_layout_dropdown_offers_no_vertical_carousel_or_backdrop() = runTest {
-        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.BACKDROP; gameListOrientation = MenuOrientation.VERTICAL }
+    @Test fun the_dual_screen_layout_panel_has_no_orientation_section() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.CAROUSEL; gameListOrientation = MenuOrientation.VERTICAL }
         val state = searchState(settings)
         state.onDualMenu(true)
         state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
         state.toggleLayoutMenu()
-        assertEquals(3, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // on the Backdrop the list is drawn as (across)
+        val panel = { assertIs<Screen.Games>(state.screen.value).layoutMenu }
+        assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 2), panel())   // Carousel
         state.onButton(NxButton.DOWN)
-        assertEquals(3, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // one row: DOWN stays
-        repeat(5) { state.onButton(NxButton.RIGHT) }
-        assertEquals(4, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // Minimal, the last of five
-        state.onButton(NxButton.A)
-        assertEquals(MenuStyle.MINIMAL, settings.gameListStyle)
+        assertEquals(LayoutPanelItem(LayoutSection.ART), panel())          // straight to the art types, no orientation
+        state.stepLayoutRow(LayoutSection.ART, CarouselArt.SQUARE.ordinal)
+        assertEquals(CarouselArt.SQUARE, settings.carouselArt)
+        assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)    // the stored one is kept for one screen
+        assertEquals(LayoutPanelItem(LayoutSection.ART), panel())   // still open, on the row
+        state.stepLayoutRow(LayoutSection.ORIENTATION, 1)                    // not shown on two screens: nothing
+        assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
+        state.onButton(NxButton.B)
+        assertNull(panel())
+    }
+
+    // A Carousel's Backdrop row: On and Off, last; a step sets it at once with the panel open. The Grid has none.
+    @Test fun the_layout_panel_turns_the_carousel_backdrop_on_and_off() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.CAROUSEL; gameListOrientation = MenuOrientation.HORIZONTAL }
+        val state = searchState(settings)
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
+        val panel = { assertIs<Screen.Games>(state.screen.value).layoutMenu }
+        val backdrop = LayoutPanelItem(LayoutSection.BACKDROP)
         state.toggleLayoutMenu()
-        state.pickLayout(2)
-        assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle)
-        assertEquals(MenuOrientation.HORIZONTAL, settings.gameListOrientation)
+        repeat(3) { state.onButton(NxButton.DOWN) }   // Orientation, Art type, Backdrop
+        assertEquals(backdrop, panel())
+        state.onButton(NxButton.RIGHT)
+        assertFalse(settings.gameListBackdrop); assertFalse(state.artLayout.value.picture)
+        assertEquals(backdrop, panel())   // still open
+        state.onButton(NxButton.RIGHT)   // wraps to On
+        assertTrue(settings.gameListBackdrop); assertTrue(state.artLayout.value.picture)
+        state.pickLayoutItem(LayoutPanelItem(LayoutSection.LAYOUT, 1))   // Grid: no Backdrop row
+        state.stepLayoutRow(LayoutSection.BACKDROP, 1)
+        assertTrue(settings.gameListBackdrop)
+        assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 1), panel())
+        // Two screens keep it.
+        state.pickLayoutItem(LayoutPanelItem(LayoutSection.LAYOUT, 2))
+        state.onDualMenu(true)   // closes the panel: its rows differ there
         state.toggleLayoutMenu()
-        state.pickLayout(3)
-        assertEquals(MenuStyle.BACKDROP, settings.gameListStyle)
-        assertEquals(MenuOrientation.HORIZONTAL, settings.gameListOrientation)
+        state.stepLayoutRow(LayoutSection.BACKDROP, 1)
+        assertFalse(settings.gameListBackdrop)
+        assertEquals(backdrop, panel())
     }
 
     // SELECT + Left / Right: the page's previous or next layout as its Layout dropdown lists them, wrapping, the new one
@@ -5018,8 +5087,8 @@ class AppStateTest {
         repeat(tab.size) { state.stepLayout(1) }
         assertEquals(tab[from].style, MenuStyles.styleOf(settings.menuStyles, cat))   // round to where it started
         state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
-        val lists = GameListLayouts.choices(dual = false)
-        val at = GameListLayouts.indexOf(settings.gameListStyle, settings.gameListOrientation, settings.gameListVerticalAlignment)
+        val lists = GameListLayouts.all
+        val at = GameListLayouts.styleIndex(settings.gameListStyle)
         state.stepLayout(-1)
         val prev = lists[(at - 1).mod(lists.size)]
         assertEquals(prev.style, settings.gameListStyle)
@@ -5386,7 +5455,7 @@ class AppStateTest {
     }
 
     @Test fun backdrop_game_list_stops_at_the_ends() = runTest {
-        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.BACKDROP }
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.CAROUSEL; carouselArt = CarouselArt.WHEEL }
         // The shared fixture has one game per console; a GB home with three games gives the row somewhere to go.
         val state = AppState(AppDeps(settings, gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
@@ -6167,17 +6236,17 @@ class AppStateTest {
         assertEquals(listOf("Visible", "Layout", "App icons"), page(SettingsSection.LAYOUT_TOOLS))
         // Details panel without RetroAchievements too: the details alone are a panel.
         assertEquals(
-            listOf("Backdrop art", "Layout options", "Details panel", "Alignment", "Layout", "Orientation"),   // the layout and its orientation last, over the picture
+            listOf("Layout options", "Details panel", "Alignment", "Layout", "Orientation", "Art type", "Backdrop"),   // the layout, its orientation, art and backdrop last, over the picture
             page(SettingsSection.LAYOUT_GAME_LISTS),
         )
         assertEquals(listOf("Page title", "Button hints"), page(SettingsSection.LAYOUT_TITLE_HINTS))
         assertEquals(listOf("Layout"), page(SettingsSection.LAYOUT_SWITCHER))
         settings.gameListStyle = MenuStyle.LIST
-        assertEquals(listOf("List art", "Backdrop art", "Layout options", "Details panel", "Layout"), page(SettingsSection.LAYOUT_GAME_LISTS))
-        settings.gameListStyle = MenuStyle.BACKDROP
+        assertEquals(listOf("List art", "Layout options", "Details panel", "Layout"), page(SettingsSection.LAYOUT_GAME_LISTS))
+        settings.gameListStyle = MenuStyle.CAROUSEL; settings.carouselArt = CarouselArt.WHEEL
         assertEquals(
-            listOf("Backdrop art", "Layout options", "Details panel", "Alignment", "Layout", "Orientation"),
-            page(SettingsSection.LAYOUT_GAME_LISTS).take(6),
+            listOf("Layout options", "Details panel", "Alignment", "Layout", "Orientation", "Art type", "Backdrop"),
+            page(SettingsSection.LAYOUT_GAME_LISTS).take(7),
         )
     }
 
@@ -6213,7 +6282,8 @@ class AppStateTest {
             assertEquals(turns, "Orientation" in labels, "$style $o")
             assertEquals(turns && o == MenuOrientation.VERTICAL, "Alignment" in labels, "$style $o")
             assertEquals(style == MenuStyle.LIST, "List art" in labels, "$style")
-            assertTrue("Backdrop art" in labels, "$style")   // every layout: it also sets the game panel header and the Switcher box
+            assertEquals(turns, "Backdrop" in labels, "$style")   // under Carousel only
+            assertEquals(turns || style == MenuStyle.GRID, "Art type" in labels, "$style")   // a Carousel's, or the Grid's own
         }
     }
 
@@ -6246,11 +6316,11 @@ class AppStateTest {
         state.padStep(NxButton.LEFT); assertEquals(GameListArt.NONE, settings.gameListArt)
         state.padStep(NxButton.RIGHT); assertEquals(GameListArt.SCREENSHOT, settings.gameListArt)
         assertEquals(i, state.selection.value.index)
-        settings.gameListStyle = MenuStyle.BACKDROP
+        settings.gameListStyle = MenuStyle.CAROUSEL   // the default 3D box art: a cut-out type
         state.openSettings(SettingsSection.MAIN_MENU)
-        val b = state.selectLayoutsRow(SettingsKind.BACKDROP_ART)
-        assertEquals(listOf("2D box art", "Wheel", "3D box art"), List(3) { state.padStep(NxButton.RIGHT); state.layoutsRows()[b].secondary })
-        state.padStep(NxButton.LEFT); assertEquals(BackdropArt.WHEEL, settings.backdropArt)
+        val b = state.selectLayoutsRow(SettingsKind.CAROUSEL_ART)
+        assertEquals(listOf("2D box art", "Wheel", "Mix"), List(3) { state.padStep(NxButton.RIGHT); state.layoutsRows()[b].secondary })
+        state.padStep(NxButton.LEFT); assertEquals(CarouselArt.WHEEL, settings.carouselArt)
     }
 
     @Test fun leaving_list_drops_list_art_and_keeps_the_highlight_on_game_lists_layout() = runTest {
@@ -6367,7 +6437,7 @@ class AppStateTest {
 
     // The game lists' picture follows a Carousel's or Backdrop's orientation and, standing on end, its alignment.
     @Test fun layouts_game_lists_picture_follows_orientation_and_alignment() = runTest {
-        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.BACKDROP }
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.CAROUSEL; carouselArt = CarouselArt.WHEEL }
         val state = state(settings)
         state.load()
         state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
@@ -6410,7 +6480,7 @@ class AppStateTest {
         settings.gameListStyle = MenuStyle.LIST
         state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
         val page = assertIs<Screen.Settings>(state.screen.value)
-        assertEquals(listOf("List art", "Backdrop art", "Layout options", "Details panel", "Layout"), page.rows.map { it.label })
+        assertEquals(listOf("List art", "Layout options", "Details panel", "Layout"), page.rows.map { it.label })
         assertEquals(LayoutShot.Games(MenuStyle.LIST), page.shot)
     }
 
@@ -6547,7 +6617,7 @@ class AppStateTest {
         assertEquals(listOf("Visible" to "Show", "Layout" to "List", "Background" to settings.consoleArt.label), group(SettingsSection.LAYOUT_CONSOLES))
         assertEquals(listOf("Visible" to "Show", "Layout" to "List"), group(SettingsSection.LAYOUT_COLLECTIONS))
         assertEquals(listOf("Visible" to "Show", "Layout" to "List", "App icons" to "Minimal"), group(SettingsSection.LAYOUT_TOOLS))
-        assertEquals(listOf("List art" to "Screenshot", "Backdrop art" to "3D box art", "Layout options" to "Show", "Details panel" to "Show", "Layout" to "List"), group(SettingsSection.LAYOUT_GAME_LISTS))
+        assertEquals(listOf("List art" to "Screenshot", "Layout options" to "Show", "Details panel" to "Show", "Layout" to "List"), group(SettingsSection.LAYOUT_GAME_LISTS))
         assertEquals(
             listOf("Page title" to "Show", "Button hints" to "Show"),
             group(SettingsSection.LAYOUT_TITLE_HINTS),
@@ -10136,35 +10206,43 @@ class AppStateTest {
         state.onButton(NxButton.R2)                                          // Bravo
         val at = state.selection.value.index
         state.toggleLayoutMenu()
-        assertEquals(0, state.gamesTab().layoutMenu)                         // on the layout in use
+        val list = LayoutPanelItem(LayoutSection.LAYOUT, 0)
+        assertEquals(list, state.gamesTab().layoutMenu)                      // on the layout in use
         // Open, the tab's keys are the dropdown's: no tab switch, jump, search, menu or panel.
         for (b in listOf(NxButton.R1, NxButton.L1, NxButton.R2, NxButton.L2, NxButton.LEFT, NxButton.START, NxButton.X, NxButton.Y, NxButton.MENU)) {
             state.onButton(b)
             val tab = state.gamesTab()
-            assertEquals(0, tab.layoutMenu, "$b closed the dropdown")
+            assertEquals(list, tab.layoutMenu, "$b closed the dropdown")
             assertNull(tab.search, "$b searched"); assertNull(tab.menu, "$b opened a menu")
             assertEquals(at, state.selection.value.index, "$b moved the highlight")
         }
         assertNull(state.raPanel.value)
         state.swipeTab(1); state.selectTab(2)                                // nor a swipe or a tap on the tab row
-        assertEquals(0, state.gamesTab().layoutMenu)
-        state.onButton(NxButton.RIGHT)                                       // the grid's next cell, not the list's page
-        assertEquals(1, state.gamesTab().layoutMenu)
+        assertEquals(list, state.gamesTab().layoutMenu)
+        state.onButton(NxButton.RIGHT)                                       // the next style, not the list's page
+        assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 1), state.gamesTab().layoutMenu)
         assertEquals(at, state.selection.value.index)
         state.onButton(NxButton.LEFT)
-        state.onButton(NxButton.DOWN)                                        // three wide: the row below
-        assertEquals(3, state.gamesTab().layoutMenu)
-        state.onButton(NxButton.A)                                           // Carousel, vertical left
-        assertNull(state.gamesTab().layoutMenu)
+        state.onButton(NxButton.DOWN)                                        // List's own Art type row
+        assertEquals(LayoutPanelItem(LayoutSection.ART), state.gamesTab().layoutMenu)
+        state.onButton(NxButton.UP)
+        assertEquals(list, state.gamesTab().layoutMenu)
+        repeat(2) { state.onButton(NxButton.RIGHT) }
+        state.onButton(NxButton.A)                                           // Carousel: applies, the panel stays
         assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle)
+        assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 2), state.gamesTab().layoutMenu)
+        state.onButton(NxButton.DOWN)                                        // onto the Orientation row it shows now
+        assertEquals(LayoutPanelItem(LayoutSection.ORIENTATION), state.gamesTab().layoutMenu)
+        state.onButton(NxButton.LEFT)                                        // wraps back: vertical right, at once
+        assertEquals(LayoutPanelItem(LayoutSection.ORIENTATION), state.gamesTab().layoutMenu)
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
+        assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
         assertEquals(MenuOrientation.VERTICAL, state.currentOrientation())  // the tab redraws in it
         assertEquals("Bravo", state.highlighted())                           // on the same game
-        state.toggleLayoutMenu()
-        state.pickLayout(1)                                                  // a tap: Grid
+        state.pickLayoutItem(LayoutPanelItem(LayoutSection.LAYOUT, 1))       // a tap: Grid
         assertEquals(MenuStyle.GRID, settings.gameListStyle)
+        assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 1), state.gamesTab().layoutMenu)
         assertEquals("Bravo", state.highlighted())
-        state.toggleLayoutMenu()
         assertTrue(state.back())                                             // B closes the dropdown first
         assertNull(state.gamesTab().layoutMenu)
         state.toggleLayoutMenu()
@@ -10190,7 +10268,8 @@ class AppStateTest {
         val after = state.gamesTab()
         assertNotSame(before.entries, after.entries)
         assertTrue(after.entries.any { it.game.shownName == "Gamma" })
-        assertEquals(1, after.layoutMenu)                                    // still open, on the same choice
+        assertNotNull(after.layoutMenu)
+        assertEquals(before.layoutMenu, after.layoutMenu)                    // still open, on the same choice
     }
 
     @Test fun b_in_the_games_tab_is_the_menus_b() = runTest {
@@ -11447,12 +11526,12 @@ class AppStateTest {
         val groups = listOf(SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB, SettingsSection.LAYOUT_CONSOLES, SettingsSection.LAYOUT_COLLECTIONS, SettingsSection.LAYOUT_TOOLS,
             SettingsSection.LAYOUT_GAME_LISTS, SettingsSection.LAYOUT_TITLE_HINTS, SettingsSection.LAYOUT_SWITCHER)
         val rows = groups.flatMap { g -> state.openLayoutsPage(g) }
-        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Stats", "Layout", "Visible", "Visible", "Layout", "Visible", "Layout", "Visible", "Layout", "App icons", "List art", "Backdrop art", "Layout options", "Details panel", "Layout", "Page title", "Button hints", "Layout"), rows.map { it.label })
+        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Stats", "Layout", "Visible", "Visible", "Layout", "Visible", "Layout", "Visible", "Layout", "App icons", "List art", "Layout options", "Details panel", "Layout", "Page title", "Button hints", "Layout"), rows.map { it.label })
         val styles = rows.filter { it.kind == SettingsKind.MENU_STYLE }
         assertEquals(listOf(MenuCategory.HOME, MenuCategory.CONSOLES, MenuCategory.COLLECTIONS, MenuCategory.TOOLS), styles.map { it.category })
         assertTrue(styles.all { it.enabled })
         assertEquals(1, rows.count { it.kind == SettingsKind.GAME_LIST_STYLE })
-        assertEquals(listOf("Show", "Show", "Show", "Show", "Show", "Minimal", "Show", "Show", "Grid", "Show", "Minimal", "Show", "Grid", "Minimal", "Screenshot", "3D box art", "Show", "Show", "List", "Show", "Show", "Full screen"), rows.map { it.secondary })
+        assertEquals(listOf("Show", "Show", "Show", "Show", "Show", "Minimal", "Show", "Show", "Grid", "Show", "Minimal", "Show", "Grid", "Minimal", "Screenshot", "Show", "Show", "List", "Show", "Show", "Full screen"), rows.map { it.secondary })
     }
 
     @Test fun the_games_tabs_layouts_page_has_only_visible() = runTest {
@@ -11504,7 +11583,7 @@ class AppStateTest {
         assertEquals(listOf("Visible", "Layout", "Orientation", "Background"), state.openLayoutsPage(SettingsSection.LAYOUT_CONSOLES).map { it.label })
         assertEquals(listOf("Visible", "Layout"), state.openLayoutsPage(SettingsSection.LAYOUT_COLLECTIONS).map { it.label })
         assertEquals(listOf("Visible", "Layout", "App icons"), state.openLayoutsPage(SettingsSection.LAYOUT_TOOLS).map { it.label })
-        assertEquals(listOf("List art", "Backdrop art", "Layout options", "Details panel", "Layout"), state.openLayoutsPage(SettingsSection.LAYOUT_GAME_LISTS).map { it.label })
+        assertEquals(listOf("List art", "Layout options", "Details panel", "Layout"), state.openLayoutsPage(SettingsSection.LAYOUT_GAME_LISTS).map { it.label })
         // Layouts' group rows carry each layout: Tools' own default is Grid, Home's and Collections' Minimal; the fixture's game list is List.
         assertEquals(listOf("Minimal", "List", "Carousel", "Minimal", "Grid"), state.openLayoutsPage(SettingsSection.MAIN_MENU).take(5).map { it.secondary })
         state.selectLayoutsRow(SettingsKind.MENU_STYLE, MenuCategory.CONSOLES); state.padStep(NxButton.RIGHT)   // Consoles: Carousel to Minimal, no Backdrop
@@ -11514,15 +11593,15 @@ class AppStateTest {
         state.padStep(NxButton.LEFT)
         state.padStep(NxButton.LEFT)
         assertEquals(MenuStyle.CAROUSEL, settings.menuStyles[MenuCategory.CONSOLES])
-        state.selectLayoutsRow(SettingsKind.GAME_LIST_STYLE)             // Game lists: all five
+        state.selectLayoutsRow(SettingsKind.GAME_LIST_STYLE)             // Game lists: all four
         val seen = List(5) { state.padStep(NxButton.RIGHT); rows().first { it.kind == SettingsKind.GAME_LIST_STYLE }.secondary }
-        assertEquals(listOf("Grid", "Carousel", "Backdrop", "Minimal", "List"), seen)
+        assertEquals(listOf("Grid", "Carousel", "Minimal", "List", "Grid"), seen)
     }
 
     @Test fun layouts_page_shows_an_orientation_row_under_carousel_and_backdrop_only() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply {
             menuStyles = LIST_TABS + mapOf(MenuCategory.CONSOLES to MenuStyle.CAROUSEL)
-            gameListStyle = MenuStyle.BACKDROP
+            gameListStyle = MenuStyle.CAROUSEL; carouselArt = CarouselArt.WHEEL
         }
         val state = state(settings)
         state.load()
@@ -11543,10 +11622,10 @@ class AppStateTest {
         }
         val games = state.openLayoutsPage(SettingsSection.LAYOUT_GAME_LISTS)
         assertEquals(
-            listOf(SettingsKind.BACKDROP_ART, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL, SettingsKind.GAME_LIST_STYLE, SettingsKind.GAME_LIST_ORIENTATION),
+            listOf(SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL, SettingsKind.GAME_LIST_STYLE, SettingsKind.GAME_LIST_ORIENTATION, SettingsKind.CAROUSEL_ART, SettingsKind.GAME_LIST_BACKDROP),
             games.map { it.kind },
         )
-        assertEquals(listOf("Backdrop art", "Layout options", "Details panel", "Layout", "Orientation"), games.map { it.label })
+        assertEquals(listOf("Layout options", "Details panel", "Layout", "Orientation", "Art type", "Backdrop"), games.map { it.label })
         assertEquals(listOf("Horizontal", "Horizontal"), (consoles + games).filter { it.label == "Orientation" }.map { it.secondary })   // the default
     }
 
@@ -11665,7 +11744,7 @@ class AppStateTest {
         }
         SettingsKind.SHELF_SHOWN, SettingsKind.HOME_STATS -> SettingsSection.LAYOUT_HOME
         SettingsKind.GAME_LIST_STYLE, SettingsKind.GAME_LIST_ORIENTATION, SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT, SettingsKind.LIST_ART,
-        SettingsKind.BACKDROP_ART, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL -> SettingsSection.LAYOUT_GAME_LISTS
+        SettingsKind.CAROUSEL_ART, SettingsKind.GRID_ART, SettingsKind.GAME_LIST_BACKDROP, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL -> SettingsSection.LAYOUT_GAME_LISTS
         SettingsKind.PAGE_TITLE, SettingsKind.BUTTON_HINTS, SettingsKind.HINT_SHOWN -> SettingsSection.LAYOUT_TITLE_HINTS
         SettingsKind.SWITCHER_LAYOUT -> SettingsSection.LAYOUT_SWITCHER
         else -> SettingsSection.MAIN_MENU
@@ -11737,7 +11816,7 @@ class AppStateTest {
         menuOrientations = mapOf(MenuCategory.CONSOLES to MenuOrientation.VERTICAL, MenuCategory.COLLECTIONS to MenuOrientation.VERTICAL, MenuCategory.TOOLS to MenuOrientation.VERTICAL)
         gameListStyle = MenuStyle.GRID; gameListOrientation = MenuOrientation.VERTICAL
         gameListVerticalAlignment = VerticalListAlignment.RIGHT
-        consoleArt = ConsoleArt.NONE; gameListArt = GameListArt.WHEEL; backdropArt = BackdropArt.BOX2D
+        consoleArt = ConsoleArt.NONE; gameListArt = GameListArt.WHEEL; carouselArt = CarouselArt.BOX2D; gameListBackdrop = false
         showHomeTab = false; showConsolesTab = false; showCollectionsTab = false; showToolsTab = false
         menuPageTitle = false; menuButtonHints = true; menuExtraInfo = false; menuHomeStats = false
     }
@@ -11756,12 +11835,13 @@ class AppStateTest {
         assertEquals(MenuStyle.GRID, MenuStyles.styleOf(settings.menuStyles, MenuCategory.TOOLS))
         for (c in listOf(MenuCategory.CONSOLES, MenuCategory.COLLECTIONS, MenuCategory.TOOLS))
             assertEquals(MenuOrientation.HORIZONTAL, MenuStyles.orientationOf(settings.menuOrientations, c), c.name)
-        assertEquals(MenuStyle.BACKDROP, settings.gameListStyle)
+        assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle)
         assertEquals(MenuOrientation.HORIZONTAL, settings.gameListOrientation)
         assertEquals(VerticalListAlignment.LEFT, settings.gameListVerticalAlignment)
         assertEquals(ConsoleArt.CONTROLLER, settings.consoleArt)
         assertEquals(GameListArt.SCREENSHOT, settings.gameListArt)
-        assertEquals(BackdropArt.BOX3D, settings.backdropArt)
+        assertEquals(CarouselArt.BOX3D, settings.carouselArt)
+        assertTrue(settings.gameListBackdrop)
         assertEquals(listOf(true, true, true, true), listOf(settings.showHomeTab, settings.showConsolesTab, settings.showCollectionsTab, settings.showToolsTab))
         assertEquals(true, settings.menuPageTitle)
         assertEquals(true, settings.menuButtonHints)
@@ -11794,7 +11874,7 @@ class AppStateTest {
         )
         assertEquals(listOf("Visible" to "Show", "Layout" to "Grid", "App icons" to "Minimal"), page(SettingsSection.LAYOUT_TOOLS))
         assertEquals(
-            listOf("Backdrop art" to "3D box art", "Layout options" to "Show", "Details panel" to "Show", "Layout" to "Backdrop", "Orientation" to "Horizontal"),
+            listOf("Layout options" to "Show", "Details panel" to "Show", "Layout" to "Carousel", "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On"),
             page(SettingsSection.LAYOUT_GAME_LISTS),
         )
         assertEquals(
@@ -12585,7 +12665,7 @@ class AppStateTest {
         assertNull(state.chooser.value); assertEquals(accent.step(1), settings.accent)
     }
 
-    // Game lists' layout is segmented (all five styles side by side): A steps it, a segment sets it; Default emulators' rows pick.
+    // Game lists' layout is segmented (all four styles side by side): A steps it, a segment sets it; Default emulators' rows pick.
     @Test fun touch_the_default_emulator_opens_a_chooser_and_game_lists_layout_is_segmented() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)
@@ -12595,12 +12675,12 @@ class AppStateTest {
         val page = assertIs<Screen.Settings>(state.screen.value)
         val layout = page.rows.indexOfFirst { it.kind == SettingsKind.GAME_LIST_STYLE }
         val touch = settingsTouchRow(page.rows[layout], page.choices[layout], page.section)
-        assertEquals(listOf("List", "Grid", "Carousel", "Backdrop", "Minimal"), touch.choices)
+        assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), touch.choices)
         assertEquals(NxSettingControl.SEGMENTED, touch.control)
         state.select(layout); state.openSelected()                        // A: a step, no picker
         assertNull(state.chooser.value); assertEquals(MenuStyle.GRID, settings.gameListStyle)
         state.settingEvent(NxSettingEvent.Choose(assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.kind == SettingsKind.GAME_LIST_STYLE }, 3))   // a segment
-        assertEquals(MenuStyle.BACKDROP, settings.gameListStyle)
+        assertEquals(MenuStyle.MINIMAL, settings.gameListStyle)
         state.openSettings(SettingsSection.DEFAULT_EMULATORS)
         val rows = assertIs<Screen.Settings>(state.screen.value).rows
         val i = rows.indexOfFirst { it.enabled && it.kind == SettingsKind.DEFAULT_TAG && (CoreRegistry.consoles.first { c -> c.id == it.consoleId }.tags.size > 2) }
@@ -12628,7 +12708,7 @@ class AppStateTest {
         assertEquals(SettingChoices(listOf("Off", "On"), 0), choices(SettingsSection.SAVES, SettingsKind.EXTRACTED_NAME))
         assertEquals(SettingChoices(listOf("Off", "On"), 1), choices(SettingsSection.SYSTEM, SettingsKind.PAUSE_UNFOCUSED))
         assertEquals(SettingChoices(listOf("Hide", "Show"), 1), choices(SettingsSection.LAYOUT_TITLE_HINTS, SettingsKind.PAGE_TITLE))
-        assertEquals(SettingChoices(listOf("List", "Grid", "Carousel", "Backdrop", "Minimal"), 0), choices(SettingsSection.LAYOUT_GAME_LISTS, SettingsKind.GAME_LIST_STYLE))
+        assertEquals(SettingChoices(listOf("List", "Grid", "Carousel", "Minimal"), 0), choices(SettingsSection.LAYOUT_GAME_LISTS, SettingsKind.GAME_LIST_STYLE))
         assertEquals(SettingChoices(listOf("Full screen", "List"), 0), choices(SettingsSection.LAYOUT_SWITCHER, SettingsKind.SWITCHER_LAYOUT))
         assertEquals(SettingChoices(listOf("Off", "On"), 1), choices(SettingsSection.SYSTEM, SettingsKind.HOME_SCREEN))   // Android answers it
         assertNull(choices(SettingsSection.APPEARANCE, SettingsKind.BUTTON_LAYOUT))                                          // a page, not a value
@@ -13262,16 +13342,16 @@ class AppStateTest {
         fun at(kind: SettingsKind) = rows().indexOfFirst { it.kind == kind }
         state.selectLayoutsRow(SettingsKind.GAME_LIST_STYLE)
         state.padStep(NxButton.RIGHT); state.padStep(NxButton.RIGHT)   // List, Grid, Carousel
-        assertEquals(rows().lastIndex, at(SettingsKind.GAME_LIST_ORIENTATION))   // the orientation row in, last, under the layout
+        assertEquals(at(SettingsKind.GAME_LIST_BACKDROP) - 2, at(SettingsKind.GAME_LIST_ORIENTATION))   // the orientation row in under the layout, above Art type and Backdrop
         assertEquals(at(SettingsKind.GAME_LIST_STYLE) + 1, at(SettingsKind.GAME_LIST_ORIENTATION))
         assertEquals(at(SettingsKind.GAME_LIST_STYLE), state.selection.value.index)   // List art above went: the highlight follows the row
         state.select(at(SettingsKind.GAME_LIST_ORIENTATION)); state.padStep(NxButton.RIGHT)
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
         assertEquals("Vertical", rows()[at(SettingsKind.GAME_LIST_ORIENTATION)].secondary)
-        state.select(at(SettingsKind.GAME_LIST_STYLE)); state.padStep(NxButton.RIGHT); state.padStep(NxButton.RIGHT)   // Backdrop, then Minimal: the rows go
-        assertEquals(listOf(SettingsKind.BACKDROP_ART, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL, SettingsKind.GAME_LIST_STYLE), rows().map { it.kind })   // Minimal: no List art, no orientation
+        state.select(at(SettingsKind.GAME_LIST_STYLE)); state.padStep(NxButton.RIGHT)   // Minimal: the rows go
+        assertEquals(listOf(SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL, SettingsKind.GAME_LIST_STYLE), rows().map { it.kind })   // Minimal: no List art, no orientation
         state.padStep(NxButton.RIGHT)                                   // List
-        assertEquals(listOf(SettingsKind.LIST_ART, SettingsKind.BACKDROP_ART, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL, SettingsKind.GAME_LIST_STYLE), rows().map { it.kind })
+        assertEquals(listOf(SettingsKind.LIST_ART, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL, SettingsKind.GAME_LIST_STYLE), rows().map { it.kind })
         assertEquals(at(SettingsKind.GAME_LIST_STYLE), state.selection.value.index)
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
     }
@@ -13340,7 +13420,7 @@ class AppStateTest {
         assertEquals(MenuOrientation.HORIZONTAL, state.orientationOf(games))
         settings.gameListStyle = MenuStyle.CAROUSEL
         assertEquals(MenuOrientation.VERTICAL, state.orientationOf(games))
-        settings.gameListStyle = MenuStyle.BACKDROP
+        settings.gameListStyle = MenuStyle.CAROUSEL; settings.carouselArt = CarouselArt.WHEEL
         assertEquals(MenuOrientation.VERTICAL, state.orientationOf(games))
         assertEquals(MenuOrientation.HORIZONTAL, state.orientationOf(Screen.Loading))
     }
@@ -15301,41 +15381,261 @@ class AppStateTest {
         assertSame(list, state.screen.value)
     }
 
-    // The Layout dropdown sets the game list style and orientation for every game list.
-    @Test fun the_layout_dropdown_sets_every_game_lists_style_and_orientation() = runTest {
+    // The Layout panel sets the game list style for every game list at once; a Carousel's Orientation, Art type and
+    // Value rows step with LEFT and RIGHT at once (an exception to Settings' A first), A steps forward, UP and DOWN move freely.
+    @Test fun the_layout_panel_applies_each_pick_and_stays_open() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.LIST; gameListOrientation = MenuOrientation.HORIZONTAL }
         val state = searchState(settings)
         state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
         state.onButton(NxButton.DOWN)
         val row = state.selection.value.index
+        val panel = { assertIs<Screen.Games>(state.screen.value).layoutMenu }
+        fun cell(i: Int) = LayoutPanelItem(LayoutSection.LAYOUT, i)
+        val orientation = LayoutPanelItem(LayoutSection.ORIENTATION)
+        val art = LayoutPanelItem(LayoutSection.ART)
+        val backdrop = LayoutPanelItem(LayoutSection.BACKDROP)
         state.toggleLayoutMenu()
-        assertEquals(0, assertIs<Screen.Games>(state.screen.value).layoutMenu)   // on the layout in use
+        assertEquals(cell(0), panel())   // on the layout in use
         state.onButton(NxButton.UP)
-        assertEquals(0, assertIs<Screen.Games>(state.screen.value).layoutMenu)
-        state.onButton(NxButton.DOWN)   // three wide: the row below
-        assertEquals(3, assertIs<Screen.Games>(state.screen.value).layoutMenu)
-        state.onButton(NxButton.A)   // Carousel, vertical left
-        assertNull(assertIs<Screen.Games>(state.screen.value).layoutMenu)
+        assertEquals(cell(0), panel())
+        state.onButton(NxButton.DOWN)   // List: its own Art type row
+        assertEquals(art, panel())
+        state.onButton(NxButton.RIGHT)   // Mix, at once, into the stored List art and the art flow
+        assertEquals(GameListArt.MIX, settings.gameListArt)
+        assertEquals(GameListArt.MIX, state.artLayout.value.list)
+        assertEquals(CarouselArt.BOX3D, settings.carouselArt)
+        state.stepLayoutRow(LayoutSection.ART, -1)
+        assertEquals(GameListArt.SCREENSHOT, settings.gameListArt)
+        assertEquals(GameListArt.SCREENSHOT, state.artLayout.value.list)
+        state.onButton(NxButton.UP)
+        assertEquals(cell(0), panel())
+        repeat(2) { state.onButton(NxButton.RIGHT) }
+        state.onButton(NxButton.A)   // Carousel applies at once
         assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle)
+        assertEquals(cell(2), panel())
+        state.onButton(NxButton.DOWN)
+        assertEquals(orientation, panel())
+        state.onButton(NxButton.RIGHT)   // Vertical left, at once, no A first
+        assertEquals(orientation, panel())
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
         assertEquals(VerticalListAlignment.LEFT, settings.gameListVerticalAlignment)
         assertEquals(MenuOrientation.VERTICAL, state.currentOrientation())
-        assertEquals(row, state.selection.value.index)   // the same game stays selected
-        state.toggleLayoutMenu()
-        assertEquals(3, assertIs<Screen.Games>(state.screen.value).layoutMenu)
-        state.pickLayout(7)   // a tap on Backdrop, vertical right
-        assertEquals(MenuStyle.BACKDROP, settings.gameListStyle)
-        assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
-        state.toggleLayoutMenu()
-        state.pickLayout(1)   // Grid: the orientation and alignment are kept for Carousel and Backdrop
-        assertEquals(MenuStyle.GRID, settings.gameListStyle)
+        state.onButton(NxButton.A)   // A steps the value forward
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
         assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
+        assertEquals(orientation, panel())
+        state.onButton(NxButton.DOWN)   // UP and DOWN are never blocked
+        assertEquals(art, panel())
+        state.onButton(NxButton.RIGHT); state.onButton(NxButton.RIGHT)   // 2D box, Wheel
+        assertEquals(CarouselArt.WHEEL, settings.carouselArt)
+        assertEquals(art, panel())
+        assertEquals(row, state.selection.value.index)   // the same game stays selected
+        state.stepLayoutRow(LayoutSection.ART, -1)   // a tap on ◀
+        assertEquals(CarouselArt.BOX2D, settings.carouselArt)
+        assertEquals(art, panel())
+        state.onButton(NxButton.DOWN)
+        assertEquals(backdrop, panel())
+        state.onButton(NxButton.DOWN)   // the last row: stays
+        assertEquals(backdrop, panel())
+        repeat(3) { state.onButton(NxButton.UP) }   // back onto the style in use
+        assertEquals(cell(2), panel())
+        state.pickLayoutItem(cell(1))   // Grid keeps the orientation, alignment and art for Carousel
+        assertEquals(MenuStyle.GRID, settings.gameListStyle)
+        assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
+        assertEquals(CarouselArt.BOX2D, settings.carouselArt)
+        state.stepLayoutRow(LayoutSection.ORIENTATION, 1)   // not shown for the Grid: nothing
+        state.stepLayoutRow(LayoutSection.BACKDROP, 1)
+        assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
+        assertTrue(settings.gameListBackdrop)
+        assertEquals(cell(1), panel())
+        state.onButton(NxButton.DOWN)   // the Grid's own Art type row
+        assertEquals(art, panel())
+        state.onButton(NxButton.RIGHT)   // the Grid's Landscape art, not the Carousel's
+        assertEquals(GridArt.LANDSCAPE, settings.gameListGridArt)
+        assertEquals(CarouselArt.BOX2D, settings.carouselArt)
+        assertEquals(art, panel())
+        assertTrue(state.back())   // back closes the panel, not the list
+        assertNull(panel())
         state.toggleLayoutMenu()
-        assertTrue(state.back())   // B closes the dropdown, not the list
-        assertNull(assertIs<Screen.Games>(state.screen.value).layoutMenu)
-        state.toggleLayoutMenu(); state.toggleLayoutMenu()   // the icon again closes it
-        assertNull(assertIs<Screen.Games>(state.screen.value).layoutMenu)
+        state.onButton(NxButton.DOWN); state.onButton(NxButton.B)
+        assertNull(panel())
+        state.toggleLayoutMenu()
+        state.closeLayoutMenu()   // a tap outside closes it
+        assertNull(panel())
+        // On one screen as well.
+        state.onDualMenu(false)
+        settings.gameListStyle = MenuStyle.CAROUSEL
+        state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
+        state.select(state.layoutsRows().indexOfFirst { it.kind == SettingsKind.GAME_LIST_STYLE }); state.padStep(NxButton.RIGHT)
+        assertEquals(MenuStyle.MINIMAL, settings.gameListStyle)
+    }
+
+    // SELECT + Right from Grid reaches Carousel with the orientation and art it already had.
+    @Test fun select_right_from_grid_keeps_the_carousels_orientation_and_art() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply {
+            gameListStyle = MenuStyle.GRID; gameListOrientation = MenuOrientation.VERTICAL
+            gameListVerticalAlignment = VerticalListAlignment.RIGHT; carouselArt = CarouselArt.MIX
+        }
+        val state = searchState(settings)
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
+        state.stepLayout(1)
+        assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle)
+        assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
+        assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
+        assertEquals(CarouselArt.MIX, settings.carouselArt)
+        assertEquals("Layout: Carousel", state.notice.value)
+    }
+
+    // A game list Carousel draws its cut-out types as the Backdrop row and its card types as the Carousel row; the Backdrop
+    // switch changes only the picture behind, never the drawing, its orientation or its row.
+    @Test fun a_game_list_carousel_draws_by_art_type_and_the_backdrop_switch_never_moves_it() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.CAROUSEL; gameListOrientation = MenuOrientation.VERTICAL }
+        val state = searchState(settings)
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
+        for (art in CarouselArt.entries) {
+            settings.carouselArt = art
+            val drawn = if (art.card) MenuStyle.CAROUSEL else MenuStyle.BACKDROP
+            for (backdrop in listOf(true, false)) {
+                settings.gameListBackdrop = backdrop
+                assertEquals(drawn, state.currentStyle(), "$art $backdrop")
+                assertEquals(MenuOrientation.VERTICAL, state.currentOrientation(), "$art $backdrop")
+                assertEquals(backdrop, PictureKind.BACKGROUND in state.picturesDrawn().getValue(MenuCategory.GAMES), "$art $backdrop")
+            }
+        }
+        settings.carouselArt = CarouselArt.WHEEL
+        assertEquals(MenuStyle.BACKDROP, state.currentStyle())
+        settings.carouselArt = CarouselArt.LANDSCAPE
+        assertEquals(MenuStyle.CAROUSEL, state.currentStyle())
+    }
+
+    // The screens read the art type and the Backdrop switch with Layouts' other art settings.
+    @Test fun the_art_layout_carries_the_art_type_and_the_backdrop_switch() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { carouselArt = CarouselArt.LANDSCAPE; gameListBackdrop = false }
+        val state = searchState(settings)
+        assertEquals(CarouselArt.LANDSCAPE, state.artLayout.value.carousel)
+        assertFalse(state.artLayout.value.picture)
+        assertEquals(BackdropArt.BOX3D, state.artLayout.value.backdrop)
+    }
+
+    @Test fun the_art_layout_box_kind_keeps_a_card_art_players_stored_box() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { carouselArt = CarouselArt.SQUARE; backdropArt = BackdropArt.BOX2D }
+        val state = searchState(settings)
+        assertEquals(BackdropArt.BOX2D, state.artLayout.value.backdrop)
+        val wheel = searchState(MemorySettings(ContentRef("Home")).apply { carouselArt = CarouselArt.WHEEL; backdropArt = BackdropArt.BOX2D })
+        assertEquals(BackdropArt.WHEEL, wheel.artLayout.value.backdrop)   // a cut-out Art type wins
+    }
+
+    private fun layoutsLabels(state: AppState, section: SettingsSection = SettingsSection.LAYOUT_GAME_LISTS) = state.openLayoutsPage(section).map { it.label to it.secondary }
+
+    @Test fun layouts_game_lists_carousel_has_orientation_art_type_and_backdrop_rows() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.CAROUSEL }
+        val state = state(settings)
+        state.load()
+        assertEquals(
+            listOf("Layout options" to "Show", "Details panel" to "Show", "Layout" to "Carousel", "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On"),
+            layoutsLabels(state),
+        )
+        settings.carouselArt = CarouselArt.SQUARE   // a card type: still a Carousel
+        assertEquals("Carousel", layoutsLabels(state).first { it.first == "Layout" }.second)
+        for (style in listOf(MenuStyle.LIST, MenuStyle.GRID, MenuStyle.MINIMAL)) {
+            settings.gameListStyle = style
+            val labels = layoutsLabels(state).map { it.first }
+            assertTrue("Orientation" !in labels && "Backdrop" !in labels, "$style")
+            assertEquals(style == MenuStyle.GRID, "Art type" in labels, "$style")
+        }
+    }
+
+    // The Grid's own Art type, right under its Layout row: Square art (the Grid as it was) or Landscape art.
+    @Test fun layouts_game_lists_grid_has_its_art_type_row() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.GRID }
+        val state = state(settings)
+        state.load()
+        assertEquals(
+            listOf("Layout options" to "Show", "Details panel" to "Show", "Layout" to "Grid", "Art type" to "Square art"),
+            layoutsLabels(state),
+        )
+        state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
+        val a = state.selectLayoutsRow(SettingsKind.GRID_ART)
+        assertTrue(settingsNxRow(state.layoutsRows()[a]).cycleable)
+        state.padStep(NxButton.RIGHT)
+        assertEquals(GridArt.LANDSCAPE, settings.gameListGridArt)
+        assertEquals("Landscape art", state.layoutsRows()[a].secondary)
+        assertEquals(GridArt.LANDSCAPE, state.artLayout.value.grid)          // the screens draw what the row says
+        state.padStep(NxButton.RIGHT)
+        assertEquals(GridArt.SQUARE, settings.gameListGridArt)
+        assertEquals(CarouselArt.DEFAULT, settings.carouselArt)              // the Carousel's own is untouched
+        assertEquals(
+            "What each game shows in the Grid. Landscape tiles are two squares wide.",
+            settingsInfo(state.layoutsRows()[a]).detail,
+        )
+        state.padStep(NxButton.RIGHT)
+        assertEquals(GridArt.LANDSCAPE, settings.gameListGridArt)
+        state.openSettings(SettingsSection.MAIN_MENU)
+        state.selectLayoutsRow(SettingsKind.RESET_DEFAULTS); state.onButton(NxButton.A); state.onButton(NxButton.A)   /* asks, then Reset */
+        assertEquals(GridArt.SQUARE, settings.gameListGridArt)               // Reset to defaults puts Square back
+    }
+
+    // A Grid's d-pad steps by the columns it reports; picking an art type in the Layout panel drops the old count, so
+    // the wider tiles' own count takes over once the Grid lays out again.
+    @Test fun the_grid_steps_by_the_columns_of_its_art_type() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.GRID }
+        val state = searchState(settings)
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
+        advanceUntilIdle()
+        state.select(0)
+        state.onGridLayout(2)                                                // as a narrow Grid reports its square tiles
+        state.onButton(NxButton.DOWN)
+        val square = state.selection.value.index
+        state.toggleLayoutMenu()
+        state.stepLayoutRow(LayoutSection.ART, 1)
+        assertEquals(GridArt.LANDSCAPE, settings.gameListGridArt)
+        state.closeLayoutMenu()
+        state.onGridLayout(1)                                                // and its landscape ones, half as many
+        state.select(0)
+        state.onButton(NxButton.DOWN)
+        assertEquals(2 to 1, square to state.selection.value.index)
+    }
+
+    @Test fun art_type_and_backdrop_rows_step_their_values_and_update_what_the_list_draws() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.CAROUSEL }
+        val state = state(settings)
+        state.load()
+        state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
+        val a = state.selectLayoutsRow(SettingsKind.CAROUSEL_ART)
+        val order = listOf("2D box art", "Wheel", "Mix", "Square art", "Landscape art", "Portrait art", "3D box art")
+        assertEquals(order, List(7) { state.padStep(NxButton.RIGHT); state.layoutsRows()[a].secondary })
+        state.padStep(NxButton.LEFT); assertEquals(CarouselArt.PORTRAIT, settings.carouselArt)
+        assertEquals(CarouselArt.PORTRAIT, state.artLayout.value.carousel)   // the screens draw what the row says
+        state.padStep(NxButton.RIGHT); assertEquals(CarouselArt.BOX3D, settings.carouselArt)
+        val b = state.selectLayoutsRow(SettingsKind.GAME_LIST_BACKDROP)
+        assertEquals("On", state.layoutsRows()[b].secondary)
+        state.padStep(NxButton.RIGHT)
+        assertFalse(settings.gameListBackdrop); assertFalse(state.artLayout.value.picture)
+        assertEquals("Off", state.layoutsRows()[b].secondary)
+        state.onButton(NxButton.A)
+        assertTrue(settings.gameListBackdrop); assertTrue(state.artLayout.value.picture)
+    }
+
+    @Test fun the_game_list_style_row_cycles_list_grid_carousel_minimal_never_backdrop() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.LIST }
+        val state = state(settings)
+        state.load()
+        state.openSettings(SettingsSection.LAYOUT_GAME_LISTS)
+        state.selectLayoutsRow(SettingsKind.GAME_LIST_STYLE)
+        assertEquals(listOf("Grid", "Carousel", "Minimal", "List"), List(4) { state.padStep(NxButton.RIGHT); state.layoutsRows().first { it.kind == SettingsKind.GAME_LIST_STYLE }.secondary })
+        assertEquals(MenuStyle.LIST, settings.gameListStyle)
+    }
+
+    @Test fun reset_to_defaults_puts_back_carousel_3d_box_and_backdrop_on() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.CAROUSEL; carouselArt = CarouselArt.WHEEL; gameListBackdrop = false }
+        val state = state(settings)
+        state.load()
+        state.openSettings(SettingsSection.MAIN_MENU)
+        state.select(assertIs<Screen.Settings>(state.screen.value).rows.lastIndex); state.onButton(NxButton.A); state.onButton(NxButton.A)   // asks, then Reset
+        assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle)
+        assertEquals(CarouselArt.BOX3D, settings.carouselArt)
+        assertTrue(settings.gameListBackdrop)
+        assertEquals(CarouselArt.BOX3D, state.artLayout.value.carousel); assertTrue(state.artLayout.value.picture)
     }
 
     // The Layout dropdown works on every main menu tab (Home, Consoles, Collections, Tools) and respects Layout options.

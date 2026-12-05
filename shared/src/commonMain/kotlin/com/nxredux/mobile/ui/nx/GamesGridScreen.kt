@@ -20,13 +20,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -35,20 +43,42 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.library.path
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.ui.InfoLine
+import com.nxredux.mobile.ui.TileFit
+import com.nxredux.mobile.ui.gridLandscapeArt
 import com.nxredux.mobile.ui.Listed
 import kotlin.math.floor
 import kotlinx.coroutines.launch
 
 private const val GRID_SCROLL_MS = 320
 
-/** The games across a row of [cols] units: every game is 2 × 2 units. */
-internal fun gamesGridColumns(cols: Int): Int = (cols / 2).coerceAtLeast(1)
+/** A game's width in units by its [art] type: a square game 2 × 2, a landscape one two squares and their gap, 4 × 2. */
+internal fun gamesGridTileUnits(art: GridArt): Int = if (art == GridArt.LANDSCAPE) 4 else 2
 
-/** Game [index]'s cell in a grid of [cols] units. */
-internal fun gamesGridCell(index: Int, cols: Int): HomeCell {
-    val across = gamesGridColumns(cols)
-    return HomeCell(index, (index % across) * 2, index / across, 2)
+/** The games across a row of [cols] units at [art]'s width ([gamesGridTileUnits]); one at least. */
+internal fun gamesGridColumns(cols: Int, art: GridArt = GridArt.SQUARE): Int = (cols / gamesGridTileUnits(art)).coerceAtLeast(1)
+
+/** The fewest landscape games across a game list's Grid. */
+internal const val GRID_MIN_LANDSCAPE_COLUMNS = 2
+
+/**
+ * The unit grid a game list's Grid of [art] lays its games on: Home's [u], but for Landscape art where fewer than
+ * [GRID_MIN_LANDSCAPE_COLUMNS] fit (an upright phone, a Pocket), smaller units over the same width, so that many fit with
+ * the same gap and each tile keeps its shape (two squares and their gap wide, one square tall).
+ */
+internal fun gamesGridUnits(u: HomeUnits, art: GridArt): HomeUnits {
+    val units = gamesGridTileUnits(art)
+    if (art != GridArt.LANDSCAPE || u.cols / units >= GRID_MIN_LANDSCAPE_COLUMNS) return u
+    val cols = GRID_MIN_LANDSCAPE_COLUMNS * units
+    return u.copy(cols = cols, unit = (u.span(u.cols) - (cols - 1) * u.gap) / cols)
+}
+
+/** Game [index]'s cell in a grid of [cols] units with [art]'s tiles. */
+internal fun gamesGridCell(index: Int, cols: Int, art: GridArt = GridArt.SQUARE): HomeCell {
+    val across = gamesGridColumns(cols, art)
+    val units = gamesGridTileUnits(art)
+    return HomeCell(index, (index % across) * units, index / across, units)
 }
 
 /**
@@ -65,8 +95,8 @@ internal fun gamesGridRowsShown(scroll: Float, rows: Int, g: HomeGridGeometry, t
 /**
  * A game list's Grid (the Games tab's and a console's) as Home's Calm grid: the selected game's name (its [place] in the list beside it), its console and its
  * one-line stats ([line]: [com.nxredux.mobile.ui.gameListHeaderLine], as List's and Minimal's headers) at the top,
- * centred on the icons' line and short of their [iconsRoom]; under it the games 2 × 2 units on Home's unit grid, picture
- * only, the ring on the selection and Row focus greying the other rows' art. No tools strip: the grid runs to the tab
+ * centred on the icons' line and short of their [iconsRoom]; under it the games 2 × 2 units on Home's unit grid (4 × 2
+ * for Landscape [art]: [gridLandscapeArt]'s picture), picture only, the ring on the selection and Row focus greying the other rows' art. No tools strip: the grid runs to the tab
  * row, or a console's list's hint bar. The first row rests at the top; a later one is centred in the view ([homeGridScroll], eased). Reports its games
  * across through [onColumns] (the d-pad steps by them), again for each [layoutKey]. A tap selects, a second opens; a
  * long press calls [onLongPress]; a vertical drag scrolls.
@@ -75,15 +105,16 @@ internal fun gamesGridRowsShown(scroll: Float, rows: Int, g: HomeGridGeometry, t
 internal fun GamesGridScreen(
     entries: List<Listed>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     onColumns: (Int) -> Unit, line: () -> List<InfoLine>, place: () -> String?, iconsRoom: Dp,
-    modifier: Modifier = Modifier, layoutKey: Any? = null,
+    modifier: Modifier = Modifier, layoutKey: Any? = null, art: GridArt = GridArt.SQUARE,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
-        val u = remember(frame) { homeUnits(frame) }
-        LaunchedEffect(u.cols, layoutKey, onColumns) { onColumns(gamesGridColumns(u.cols)) }
+        val home = remember(frame) { homeUnits(frame) }
+        val u = remember(home, art) { gamesGridUnits(home, art) }
+        LaunchedEffect(u.cols, layoutKey, onColumns, art) { onColumns(gamesGridColumns(u.cols, art)) }
         // Home's handheld placing on every screen: the top block above, no strip or dock below.
         val g = remember(u) { HomeGridGeometry(HOME_GRID_TOP, HOME_VIEW_TOP, u.h) }
-        val across = gamesGridColumns(u.cols)
+        val across = gamesGridColumns(u.cols, art)
         val gridRows = (entries.size + across - 1) / across
         val tileH = u.span(2)
         val pitch = tileH + u.gap
@@ -125,12 +156,13 @@ internal fun GamesGridScreen(
                     val i = r * across + k
                     val entry = entries.getOrNull(i) ?: break
                     key(entry.game.path) {
-                        val c = gamesGridCell(i, u.cols)
-                        val at = Modifier.offset(u.x(c.col).dp, (g.top + c.row * pitch).dp).size(u.span(2).dp, tileH.dp)
+                        val c = gamesGridCell(i, u.cols, art)
+                        val at = Modifier.offset(u.x(c.col).dp, (g.top + c.row * pitch).dp).size(u.span(c.units).dp, tileH.dp)
                             .homeTaps(i, selection, onSelect, onOpen, onLongPress)
                         HomeLitSquare(i, selection) { lit ->
                             val tint = homeArtTint(mode, lit, focusRow == c.row, gameArt = true)
-                            HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = 8.dp, modifier = at)
+                            if (art == GridArt.LANDSCAPE) LandscapeGameTile(entry, lit, tint, at)
+                            else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = TILE_RADIUS, modifier = at)
                         }
                     }
                 }
@@ -142,6 +174,31 @@ internal fun GamesGridScreen(
         GamesTopBlock(entries, selection, line, place, u, iconsRoom)
     }
 }
+
+/**
+ * A landscape game tile: [gridLandscapeArt]'s picture, wide art at the tile's full height anchored right as the Carousel's
+ * Landscape card draws it, the next one in the chain when one does not load; the ring or hairline as a square tile's.
+ */
+@Composable
+private fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, modifier: Modifier) {
+    var failed by remember(entry) { mutableStateOf(emptySet<String>()) }
+    val art = gridLandscapeArt(entry, failed)
+    Box(modifier.homeFrame(selected, TILE_RADIUS)) {
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(TILE_RADIUS)).background(LocalNxColors.current.modalPanel)) {
+            InView {
+                val hero = art.fit == TileFit.HERO
+                AsyncImage(
+                    art.url, null, contentScale = if (hero) ContentScale.FillHeight else ContentScale.Crop,
+                    alignment = if (hero) Alignment.CenterEnd else Alignment.Center,
+                    modifier = Modifier.fillMaxSize().homeArt(tint, instant = false),
+                    onState = { if (it is AsyncImagePainter.State.Error) failed = failed + art.url },
+                )
+            }
+        }
+    }
+}
+
+private val TILE_RADIUS = 8.dp
 
 /** The selected game's name in the accent, its place in the list beside it, then its console and its stats line, on the icons' line. */
 @Composable

@@ -2,6 +2,7 @@ package com.nxredux.mobile.sync
 
 import com.nxredux.mobile.library.IndexedGame
 import com.nxredux.mobile.library.LibraryIndex
+import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.GamePath
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -54,7 +55,7 @@ object SyncExtras {
                 val landing = if (folderGame) dir.last() else g.file
                 val key = (listOf(".sources", g.source) + dir + g.file).joinToString("/")
                 val landingKey = if (folderGame) "${dir.last()}/${g.file}" else g.file
-                val art = listOfNotNull(g.boxart, g.box2d, g.screenshot, g.wheel, g.mix)
+                val art = listOfNotNull(g.boxart, g.box2d, g.screenshot, g.wheel, g.mix).map(FileRefs::unversioned)
                     .filter { it.startsWith("$sourcesPrefix.sources/") }.map { it.removePrefix(sourcesPrefix) }
                 out += ExtraUnit(root.n, sys.tag.uppercase(), parent, names, landing, key, landingKey, art)
             }

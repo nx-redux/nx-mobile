@@ -22,7 +22,10 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
@@ -54,6 +57,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.transformations
@@ -70,6 +74,7 @@ import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.artLess
 import com.nxredux.mobile.ui.TileFit
+import com.nxredux.mobile.ui.shownArt
 import com.nxredux.mobile.ui.tileArt
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -274,20 +279,23 @@ private fun GameTile(
     val colors = LocalNxColors.current
     // Grid Home ([drained]): how lit the tile is, 0 to 1, eased as the selection comes and goes ([nxDrain]).
     val litness = nxLitness(lit)
+    // A card's pictures that did not load: its chain moves on to the next, so the row has no hole.
+    var failed by remember(tile) { mutableStateOf(emptySet<String>()) }
     // The tile's face at [tileW] × [tileH] dp. A cell of known size takes it as given: a box that measures first would
     // compose every tile in its own subcomposition at layout time, outside the lazy list's paced precomposition.
     val face: @Composable BoxScope.(tileW: Float, tileH: Float) -> Unit = { tileW, tileH ->
         // The square art, else the screenshot (wide art in its place in wide tiles only), else the generated abstract
-        // picture ([tileArt]); all drawn as a screenshot (a hero: full height, anchored right), the name only in the
-        // caption (or beside the tile).
-        val art = tileArt(tileW, tileH, tile.screenshotUrl, tile.heroShot, tile.abstractUrl, tile.squareUrl, tile.plainUrl)
+        // picture ([tileArt]); a game list Carousel card its art type's chain ([shownArt]). All drawn as a screenshot
+        // (a hero: full height, anchored right), the name only in the caption (or beside the tile).
+        val art = tile.shownArt(tileW, tileH, failed)
         val url = art?.url
+        val onState: (AsyncImagePainter.State) -> Unit = { if (tile.card != null && url != null && it is AsyncImagePainter.State.Error) failed = failed + url }
         // An Android game's picture is its art, else its abstract picture, like any game's; its app icon (centred, full
         // colour) stands in only for one with no abstract picture.
         val icon = if (url == null && tile.abstractUrl == null) rememberAppIcon(tile.appId) else null
         // No real art (the abstract picture, the app icon, or a title tile): the caption always shows, and carries the name.
         // A subtitle (Home's Not started) keeps it always shown too.
-        val artLess = subtitle != null || captionAlways || tile.artLess(tileW, tileH)
+        val artLess = subtitle != null || captionAlways || tile.artLess(tileW, tileH, failed)
         val layers = gameTileLayers(url != null || icon != null, lit, caption, homeCaption, gameFade, artLess)
             .let { l -> if (drained) l - GameTileLayer.EDGE else l }   // Grid Home: no edge, the colour is the selection
         val named = GameTileLayer.TITLE !in layers   // the caption carries the name unless the centred title does
@@ -301,7 +309,7 @@ private fun GameTile(
                 val drain = if (drained) Modifier.nxDrain(litness) else Modifier
                 if (art?.fit == TileFit.HERO) AsyncImage(
                     model = url, contentDescription = null, contentScale = ContentScale.FillHeight, alignment = Alignment.CenterEnd,
-                    modifier = Modifier.fillMaxSize().then(drain),
+                    modifier = Modifier.fillMaxSize().then(drain), onState = onState,
                 ) else if (tile.resumeFrame) {
                     // Continue's resume frame, as Grid Home's card: its letterbox trimmed, zoomed so a screen border falls outside.
                     val context = LocalPlatformContext.current
@@ -313,7 +321,7 @@ private fun GameTile(
                             transformOrigin = TransformOrigin(HOME_CONTINUE_PIVOT_X, HOME_CONTINUE_PIVOT_Y)
                         },
                     )
-                } else AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(drain))
+                } else AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(drain), onState = onState)
             }
             // No screenshot: a plain title tile, so no hole in the grid; the ring still goes round it. On Home the name
             // takes the lines the tile holds, and lit with its info line it keeps clear of it (the bottom's caption room).

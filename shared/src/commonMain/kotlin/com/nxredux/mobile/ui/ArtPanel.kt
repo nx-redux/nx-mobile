@@ -17,7 +17,9 @@ import com.nxredux.mobile.scraper.SourceId
 import com.nxredux.mobile.scraper.fileSlot
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.BackdropArt
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.GameListArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.ui.nx.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -111,8 +113,14 @@ data class GamePick(
     val offline: Boolean,
 )
 
-/** Layouts → Backdrop art and List art together, as the screens draw them ([AppState.artLayout]). */
-data class ArtLayout(val backdrop: BackdropArt, val list: GameListArt)
+/**
+ * Layouts' art settings together, as the screens draw them ([AppState.artLayout]): the box kind the panel header, the
+ * Game Switcher and the top screen show ([backdrop], [AppSettings.boxKind]), List art, the game lists' Art type
+ * ([carousel]), the Grid's Art type ([grid]) and their Backdrop switch ([picture]).
+ */
+data class ArtLayout(
+    val backdrop: BackdropArt, val list: GameListArt, val carousel: CarouselArt, val picture: Boolean, val grid: GridArt,
+)
 
 /**
  * The d-pad over [tab]'s choices in rows of [columns] from [focus]: LEFT / RIGHT within a row, DOWN to the tile below

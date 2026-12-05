@@ -19,7 +19,6 @@ class LayoutsSettingsTest {
         assertEquals(listOf("3D box art", "2D box art", "Wheel"), BackdropArt.entries.map { it.label })
         assertEquals(ConsoleArt.NONE, ConsoleArt.CONTROLLER.step(-1))
         assertEquals(GameListArt.SCREENSHOT, GameListArt.NONE.step(1))
-        assertEquals(BackdropArt.BOX3D, BackdropArt.WHEEL.step(1))
     }
 
     @Test fun defaults_and_stored_names() {
@@ -35,5 +34,16 @@ class LayoutsSettingsTest {
     @Test fun boxed_list_art_is_every_picture_but_the_screenshot_and_none() {
         assertEquals(listOf(GameListArt.MIX, GameListArt.BOX3D, GameListArt.BOX2D, GameListArt.WHEEL), GameListArt.entries.filter { it.boxed })
         assertFalse(GameListArt.SCREENSHOT.boxed)
+    }
+
+    // An install from before the Grid's art type reads Square art: the Grid as it was.
+    @Test fun grid_art_is_square_unless_stored_landscape() {
+        assertEquals(listOf("Square art", "Landscape art"), GridArt.entries.map { it.label })
+        assertEquals(GridArt.SQUARE, GridArt.DEFAULT)
+        assertEquals(GridArt.SQUARE, GridArt.fromStored(null))
+        assertEquals(GridArt.SQUARE, GridArt.fromStored("nope"))
+        assertEquals(GridArt.LANDSCAPE, GridArt.fromStored("LANDSCAPE"))
+        assertEquals(GridArt.SQUARE, GridArt.LANDSCAPE.step(1))
+        assertEquals(GridArt.DEFAULT, FakeAppSettings().gameListGridArt)
     }
 }

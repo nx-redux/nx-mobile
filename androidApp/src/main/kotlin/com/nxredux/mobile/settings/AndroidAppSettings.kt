@@ -1,5 +1,6 @@
 package com.nxredux.mobile.settings
 
+import com.nxredux.mobile.AppProcess
 import com.nxredux.mobile.netplay.NetplayCores
 import com.nxredux.mobile.kids.KidsPin
 import android.content.Context
@@ -24,6 +25,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     init {
         prefs.edit { remove("tgdb_api_key") }   // the TheGamesDB key of an earlier version, no longer used
+        if (!AppProcess.isGame()) moveGameListStyleToCarouselArt(prefs)   // the game process only reads: its cached copy may lag and re-run the move over newer picks
     }
 
     private fun bool(key: String, default: Boolean): ReadWriteProperty<Any?, Boolean> = object : ReadWriteProperty<Any?, Boolean> {
@@ -185,9 +187,15 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var gameListArt: GameListArt
         get() = GameListArt.fromStored(prefs.getString(KEY_GAME_LIST_ART, null))
         set(value) = prefs.edit { putString(KEY_GAME_LIST_ART, value.name) }
-    override var backdropArt: BackdropArt
-        get() = BackdropArt.fromStored(prefs.getString(KEY_BACKDROP_ART, null))
-        set(value) = prefs.edit { putString(KEY_BACKDROP_ART, value.name) }
+    override var carouselArt: CarouselArt
+        get() = CarouselArt.fromStored(prefs.getString(KEY_CAROUSEL_ART, null))
+        set(value) = prefs.edit { putString(KEY_CAROUSEL_ART, value.name) }
+    override var gameListGridArt: GridArt
+        get() = GridArt.fromStored(prefs.getString(KEY_GAME_LIST_GRID_ART, null))
+        set(value) = prefs.edit { putString(KEY_GAME_LIST_GRID_ART, value.name) }
+
+    override var gameListBackdrop: Boolean by bool(KEY_GAME_LIST_BACKDROP, true)
+    override val backdropArt: BackdropArt get() = BackdropArt.fromStored(prefs.getString(KEY_BACKDROP_ART, null))
     override var switcherLayout: SwitcherLayout
         get() = SwitcherLayout.fromStored(prefs.getString(KEY_SWITCHER_LAYOUT, null))
         set(value) = prefs.edit { putString(KEY_SWITCHER_LAYOUT, value.name) }
@@ -357,6 +365,20 @@ class AndroidAppSettings(context: Context) : AppSettings {
         }
 
     companion object {
+        /**
+         * Once, while Art type is unset: the stored game list style and Backdrop art become Carousel's Art type and
+         * Backdrop switch ([GameListCarouselMigration]). The old Backdrop art key stays, never written again.
+         */
+        internal fun moveGameListStyleToCarouselArt(prefs: SharedPreferences) {
+            if (prefs.contains(KEY_CAROUSEL_ART)) return
+            val moved = GameListCarouselMigration.migrate(prefs.getString(KEY_GAME_LIST_STYLE, null), prefs.getString(KEY_BACKDROP_ART, null))
+            prefs.edit {
+                moved.style?.let { putString(KEY_GAME_LIST_STYLE, it.name) }
+                putBoolean(KEY_GAME_LIST_BACKDROP, moved.backdrop)
+                putString(KEY_CAROUSEL_ART, moved.art.name)
+            }
+        }
+
         /** The app's prefs file (SecondScreens reads its debug switch there too). */
         const val PREFS_NAME = "nx-mobile"
         private const val KEY_TREE = "tree_uri"
@@ -418,7 +440,10 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_UNSELECTED_ART = "unselected_art"
         private const val KEY_APP_ICON_STYLE = "app_icon_style"
         private const val KEY_GAME_LIST_ART = "game_list_art"
-        private const val KEY_BACKDROP_ART = "backdrop_art"
+        private const val KEY_BACKDROP_ART = "backdrop_art"   // the box kind kept from the old Backdrop art row, read by the move to Art type and as the card types' box kind
+        private const val KEY_CAROUSEL_ART = "carousel_art"
+        private const val KEY_GAME_LIST_GRID_ART = "game_list_grid_art"
+        private const val KEY_GAME_LIST_BACKDROP = "game_list_backdrop"
         private const val KEY_SWITCHER_LAYOUT = "switcher_layout"
         private const val KEY_OPTION_TEXT_SIZE = "option_text_size"
         private const val KEY_MENU_PAGE_TITLE = "menu_page_title"

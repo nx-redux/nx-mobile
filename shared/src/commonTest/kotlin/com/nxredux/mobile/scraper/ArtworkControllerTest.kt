@@ -6,6 +6,7 @@ import com.nxredux.mobile.library.LibraryScanner
 import com.nxredux.mobile.library.Sidecars
 import com.nxredux.mobile.library.ensurePath
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.scraper.Scrape.OK_PNG
 import com.nxredux.mobile.scraper.Scrape.found
 import com.nxredux.mobile.storage.MemoryPrivateFiles
@@ -37,7 +38,7 @@ class ArtworkControllerTest {
         scope: TestScope, games: List<LibraryGameRef>, val creds: FakeCredentials = FakeCredentials(), more: List<ArtSource> = emptyList(),
         jobClock: () -> Long = { scope.testScheduler.currentTime }, val fs: FakeRomsSource = Scrape.homeTree(),
         pixels: PixelCodec? = null, engineClock: () -> Long = { scope.testScheduler.currentTime },
-        extras: () -> ArtExtras = { ArtExtras() },
+        extras: () -> ArtExtras = { ArtExtras() }, home: ContentRef = Scrape.home,
     ) {
         val http = FakeHttp().apply { clock = { scope.testScheduler.currentTime } }
         val host = FakeHost(games)
@@ -49,7 +50,7 @@ class ArtworkControllerTest {
             host,
             { auth, onArt, onWritten, _, logged, onOptions, picked ->
                 ssEngine(
-                    http, FakeFitter(), FakeHasher(), fs, Scrape.home, auth, engineClock, { delay(it) }, onArt, onWritten,
+                    http, FakeFitter(), FakeHasher(), fs, home, auth, engineClock, { delay(it) }, onArt, onWritten,
                     art, { androidRefreshed++ }, more, logged, onOptions, picked, extras = extras, pixels = pixels, infoFiles = MemoryPrivateFiles(),
                 )
             },
@@ -1615,6 +1616,17 @@ class ArtworkControllerTest {
         val url = rig.http.calls.single()
         assertTrue("devid=DEV" in url, url)
         assertFalse("ssid=" in url, url)
+    }
+
+    @Test fun a_fetched_files_stamped_ref_still_marks_its_option_current() = runTest {
+        val fs = FakeRomsSource(dirs = mapOf("file:///h" to listOf("Roms"), "file:///h/Roms" to listOf("GB"), "file:///h/Roms/GB" to listOf("Tetris.gb")))
+        val rig = Rig(this, listOf(tetris), FakeCredentials(devId = ""), more = listOf(shots("Tetris.gb")), fs = fs, home = ContentRef("file:///h"))
+        rig.http.on("https://", OK_PNG)
+        rig.controller.fetchConsole(setOf("GB"))
+        advanceUntilIdle()
+        assertTrue(FileRefs.isVersioned(assertNotNull(rig.host.applied.last().second.screenshot)))
+        val now = listed(rig)
+        assertEquals(now.options.first { it.url == "https://o/Tetris-ss" }.key, now.currentKeys[ArtSlot.SCREENSHOT])
     }
 
     @Test fun pick_writes_marks_and_survives_bulk_replace() = runTest {

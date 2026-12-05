@@ -38,4 +38,64 @@ class AndroidArtOptionCacheTest {
         assertNull(cache.ref("k2"))
         assertTrue(dir.list()!!.isEmpty())
     }
+
+    private val day = 24L * 60 * 60 * 1000
+    private var clock = 1_000 * day
+    private fun fileOf(key: String) =
+        File(dir, java.security.MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).joinToString("") { "%02x".format(it) })
+    private fun timed(max: Long = ArtOptionCachePolicy.MAX_BYTES) = AndroidArtOptionCache(dir, { clock }, max)
+
+    @Test fun trimDeletesPreviewsNotShownForThirtyDays() = runBlocking {
+        val c = timed()
+        c.write("old", byteArrayOf(1)); c.write("new", byteArrayOf(2))
+        fileOf("old").setLastModified(clock - 31 * day)
+        fileOf("new").setLastModified(clock - 29 * day)
+        c.trim()
+        assertNull(c.ref("old").also { assertTrue(!fileOf("old").exists()) })
+        assertTrue(fileOf("new").exists())
+    }
+
+    @Test fun showingAPreviewKeepsItFromExpiring() = runBlocking {
+        val c = timed()
+        c.write("k", byteArrayOf(1))
+        fileOf("k").setLastModified(clock - 29 * day)
+        assertNotNull(c.ref("k"))
+        clock += 5 * day
+        c.trim()
+        assertTrue(fileOf("k").exists())
+        assertArrayEquals(byteArrayOf(1), c.read("k"))
+    }
+
+    @Test fun readingAlsoCountsAsShown() = runBlocking {
+        val c = timed()
+        c.write("k", byteArrayOf(1))
+        fileOf("k").setLastModified(clock - 29 * day)
+        c.read("k")
+        clock += 5 * day
+        c.trim()
+        assertTrue(fileOf("k").exists())
+    }
+
+    @Test fun theRefIsStableWithinADay() = runBlocking {
+        val c = timed()
+        c.write("k", byteArrayOf(1))
+        fileOf("k").setLastModified(clock)
+        val first = c.ref("k")
+        clock += day / 2
+        assertEquals(first, c.ref("k"))
+        clock += day / 2
+        val renewed = c.ref("k")
+        assertTrue(renewed != first)
+        assertEquals(clock, fileOf("k").lastModified())
+    }
+
+    @Test fun aWritePastTheCapEvictsTheLongestUnseen() = runBlocking {
+        val c = timed(max = 10)
+        c.write("a", ByteArray(4)); fileOf("a").setLastModified(clock - 5 * day)
+        c.write("b", ByteArray(4)); fileOf("b").setLastModified(clock - 2 * day)
+        c.write("c", ByteArray(4))
+        assertTrue(!fileOf("a").exists())
+        assertTrue(fileOf("b").exists() && fileOf("c").exists())
+        assertEquals(8L, c.size())
+    }
 }

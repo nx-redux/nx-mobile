@@ -619,9 +619,9 @@ class LibraryScanner(
         }
         val extraOwn = heroDir == null
         val legacyBox = if (extraOwn) sub("grid") else emptyMap()
-        val legacyShots = if (extraOwn) art.subArtFiles(media, "hero", artMaps, reuse).mapValues { it.value.ref } else emptyMap()
+        val legacyShots = if (extraOwn) art.subArtFiles(media, "hero", artMaps, reuse).mapValues { it.value.artRef() } else emptyMap()
         return FolderLookup(
-            sub("boxart"), legacyBox + sub("box2d") + sub("boxart2d"), legacyShots + shotFiles.mapValues { it.value.ref }, names, sub("wheel"), sub("mix"), sub("square"),
+            sub("boxart"), legacyBox + sub("box2d") + sub("boxart2d"), legacyShots + shotFiles.mapValues { it.value.artRef() }, names, sub("wheel"), sub("mix"), sub("square"),
             sub("landscape"), sub("portrait"), sub(ArtSlot.HERO.folder),
             heroes = hero,
         )

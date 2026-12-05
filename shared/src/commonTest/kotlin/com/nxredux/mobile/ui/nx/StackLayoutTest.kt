@@ -110,14 +110,28 @@ class StackLayoutTest {
         for (f in alignScreens) {
             for (a in VerticalListAlignment.entries) {
                 val wide = carouselStackGeometry(f.w, f.h, f.sw, f.sh, f.pad, f.gutter, a)
-                val sq = carouselStackGeometry(f.w, f.h, f.sw, f.sh, f.pad, f.gutter, a, square = true)
+                val sq = carouselStackGeometry(f.w, f.h, f.sw, f.sh, f.pad, f.gutter, a, cardAspect = 1f)
                 assertEquals(sq.slotH, sq.slotW, "$f $a")
                 assertEquals(wide.slotH, sq.slotH, "$f $a")
                 assertEquals(wide.scale, sq.scale); assertEquals(wide.gap, sq.gap)
             }
         }
         // Landscape 960 × 432: the 189 card, the same margin, the caption 32 past it.
-        assertEquals(listOf(189f, 189f, 190.5f, 172f, 317f, 96f), row(carouselStackGeometry(960f, 344f, 960f, 432f, false, 24f, square = true)))
+        assertEquals(listOf(189f, 189f, 190.5f, 172f, 317f, 96f), row(carouselStackGeometry(960f, 344f, 960f, 432f, false, 24f, cardAspect = 1f)))
+    }
+
+    // Landscape and Portrait cards on end keep inside the wide card's room, the row's scale and gaps; the caption past the card.
+    @Test fun the_vertical_stack_takes_landscape_and_portrait_cards() {
+        for (f in alignScreens) for (a in VerticalListAlignment.entries) {
+            val wide = carouselStackGeometry(f.w, f.h, f.sw, f.sh, f.pad, f.gutter, a)
+            for (aspect in listOf(920f / 430f, 2f / 3f)) {
+                val card = carouselStackGeometry(f.w, f.h, f.sw, f.sh, f.pad, f.gutter, a, cardAspect = aspect)
+                assertTrue(card.slotW <= wide.slotW + 1f && card.slotH <= wide.slotH + 1f, "$f $a $aspect")
+                assertEquals(aspect, card.slotW / card.slotH, 0.02f, "$f $a $aspect")
+                assertEquals(wide.scale, card.scale); assertEquals(wide.gap, card.gap)
+            }
+            assertEquals(wide.slotH, carouselStackGeometry(f.w, f.h, f.sw, f.sh, f.pad, f.gutter, a, cardAspect = 2f / 3f).slotH, "$f $a")
+        }
     }
 
     @Test fun landscapeStacksKeepOneMarginBothSides() {

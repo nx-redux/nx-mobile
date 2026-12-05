@@ -1,6 +1,7 @@
 package com.nxredux.mobile.library
 
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.storage.FileRefs
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -37,7 +38,8 @@ class ArtworkResolver(private val source: RomsSource) {
      * listing gave it then. [subArtMap] with `reuse` takes the kept map while that time is unchanged: a map holds only names
      * and refs, and a file added, deleted or renamed in a folder (a scraper's `.part` swap included) bumps the folder's
      * modified time on the storage the app reads (internal storage and SD cards, through FUSE or SAF's external storage
-     * provider; a file overwritten in place keeps its name and ref, so its map is still right). A folder whose provider reports no time is always listed.
+     * provider). A file overwritten in place without a swap keeps its kept ref ([artRef]'s stamp) until the folder
+     * changes or a full scan lists it again. A folder whose provider reports no time is always listed.
      * Shared by a scan (which fills it) and a later [LibraryScanner.readArt] (which reuses it), so it is locked.
      */
     class SubArtMaps {
@@ -68,7 +70,7 @@ class ArtworkResolver(private val source: RomsSource) {
      * (the extension in any case), whatever the listing order; the scrape engine reads a slot the same way.
      */
     suspend fun subArtMap(mediaEntries: List<Entry>, sub: String, maps: SubArtMaps? = null, reuse: Boolean = false): Map<String, ContentRef> =
-        subArtFiles(mediaEntries, sub, maps, reuse).mapValues { it.value.ref }
+        subArtFiles(mediaEntries, sub, maps, reuse).mapValues { it.value.artRef() }
 
     /** As [subArtMap], with each name's chosen file (its full name: the written-art log's key). */
     suspend fun subArtFiles(mediaEntries: List<Entry>, sub: String, maps: SubArtMaps? = null, reuse: Boolean = false): Map<String, Entry> {
@@ -87,4 +89,14 @@ class ArtworkResolver(private val source: RomsSource) {
 
     fun artFor(map: Map<String, ContentRef>, entryName: String, isDirectory: Boolean): ContentRef? =
         map[if (isDirectory) entryName else Names.stripExtension(entryName)]
+}
+
+/**
+ * A typed art file's ref for the index: a file ref carries its modified time ([FileRefs.versioned]), so a picture
+ * rewritten under the same name (a Change art pick, a fetch, Optimize images) is a new image model on every screen and
+ * loads again; any other ref as it is. [FileRefs.unversioned] gives the file back.
+ */
+fun Entry.artRef(): ContentRef {
+    val modified = lastModified
+    return if (FileRefs.isFile(ref) && modified != null) ContentRef(FileRefs.versioned(FileRefs.path(ref), modified)) else ref
 }

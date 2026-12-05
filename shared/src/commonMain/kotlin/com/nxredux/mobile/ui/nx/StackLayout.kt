@@ -243,19 +243,19 @@ private const val BACKDROP_RIGHT_CAPTION_KEEP = 0.4f
 /**
  * Game-list Carousel-Vertical: the horizontal Carousel's *unscaled* tile geometry for [portrait] (340:240 s 0.62 g 16 carouselH
  * 240, or 256:176 s 0.6 g 12 carouselH 176), cap 0; want = clamp(0.55 · body, 100, carouselH); then [stackSide], on the
- * [alignment] side. [square] (a game list's, for square art): the wide card's height, as wide as it is tall, laid out
- * again so the caption starts past the narrower card.
+ * [alignment] side. [cardAspect] (a game list's, [carouselCardAspect]): the card of that shape inside the wide card's
+ * room ([cardInRoom]), laid out again so the caption starts past the card.
  */
 internal fun carouselStackGeometry(
     bodyW: Float, bodyH: Float, screenW: Float, screenH: Float, portrait: Boolean, gutter: Float,
-    alignment: VerticalListAlignment = VerticalListAlignment.LEFT, square: Boolean = false,
+    alignment: VerticalListAlignment = VerticalListAlignment.LEFT, cardAspect: Float? = null,
 ): StackGeometry {
     val spec = if (portrait) RowGeometry(itemW = 256f, itemH = 176f, scale = 0.6f, gap = 12f, top = 0f)
         else RowGeometry(itemW = 340f, itemH = 240f, scale = 0.62f, gap = 16f, top = 0f)
     val want = (TILE_STACK_SHARE * bodyH).coerceIn(TILE_STACK_MIN, spec.itemH)
     val family = stackPortraitFamily(screenW, screenH, portrait)
     val wide = stackSide(bodyW, family, gutter, want, spec.itemW / spec.itemH)
-    val side = if (square) stackSide(bodyW, family, gutter, wide.h, 1f) else wide
+    val side = cardAspect?.let { a -> stackSide(bodyW, family, gutter, cardInRoom(wide.w, wide.h, a).second, a) } ?: wide
     return side.aligned(alignment, bodyW).geometry(bodyH, scale = spec.scale, gap = spec.gap)
 }
 

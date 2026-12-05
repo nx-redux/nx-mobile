@@ -7,6 +7,7 @@ import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.settings.BackdropArt
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.ui.nx.consolePad
 import com.nxredux.mobile.ui.nx.homePictures
 import kotlin.test.Test
@@ -486,5 +487,81 @@ class GridTilesTest {
         assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT), captionLayoutInfo(signedIn, now, game.game, stored, always = false).map { it.kind })
         assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE), captionLayoutInfo(signedOut, now, game.game, stored, always = false).map { it.kind })
         assertEquals(emptyList(), captionLayoutInfo(signedOut, now, null, stored, always = false))
+    }
+
+    private fun art(e: Listed, art: CarouselArt?, failed: Set<String> = emptySet()) =
+        gameGridTiles(listOf(e), art).single().shownArt(340f, 240f, failed)
+
+    private fun carded(
+        shot: String? = null, heroShot: Boolean = false, square: String? = null, landscape: String? = null, hero: String? = null,
+        portrait: String? = null, box2d: String? = null,
+    ) = Listed(gba, GameEntry(
+        ContentRef("r/Zelda"), "Zelda.gba", "Zelda", screenshotRef = shot?.let(::ContentRef), heroShot = heroShot,
+        squareRef = square?.let(::ContentRef), landscapeRef = landscape?.let(::ContentRef), heroRef = hero?.let(::ContentRef),
+        portraitRef = portrait?.let(::ContentRef), box2dRef = box2d?.let(::ContentRef),
+        folder = ContentRef("f"), sourceId = "home", relativeDir = "Roms/Game Boy Advance (GBA)",
+    ))
+
+    // A game list Carousel's cards follow the art type's chain, of the card's own shape.
+    @Test fun carousel_cards_follow_the_art_types_chain() {
+        val all = carded(shot = "shot", square = "sq", landscape = "l", hero = "h", portrait = "p", box2d = "b2")
+        assertEquals(TileArt("sq", TileFit.CROP), art(all, CarouselArt.SQUARE))
+        assertEquals(TileArt("l", TileFit.HERO), art(all, CarouselArt.LANDSCAPE))
+        assertEquals(TileArt("p", TileFit.CROP), art(all, CarouselArt.PORTRAIT))
+        assertEquals(TileArt("b2", TileFit.CROP), art(carded(shot = "shot", box2d = "b2"), CarouselArt.PORTRAIT))
+        assertEquals(TileArt("h", TileFit.HERO), art(carded(shot = "shot", hero = "h"), CarouselArt.LANDSCAPE))
+    }
+
+    // Square and Landscape fall to the real screenshot, never the landscape art held in its place or a hero kept as one.
+    @Test fun card_fallbacks_take_the_real_screenshot() {
+        assertEquals(TileArt("shot", TileFit.CROP), art(carded(shot = "shot", landscape = "l"), CarouselArt.SQUARE))
+        assertEquals(TileArt("shot", TileFit.CROP), art(carded(shot = "shot"), CarouselArt.LANDSCAPE))
+        val heroAsShot = carded(shot = "hs", heroShot = true)
+        assertEquals(TileArt(abstractArtUrl("GBA", "Zelda.gba"), TileFit.CROP), art(heroAsShot, CarouselArt.SQUARE))
+    }
+
+    // No picture of the chain (or none that loads): the placeholder, the game's abstract picture, as every tile's last.
+    @Test fun a_card_without_its_art_is_the_placeholder() {
+        val abstract = TileArt(abstractArtUrl("GBA", "Zelda.gba"), TileFit.CROP)
+        assertEquals(abstract, art(carded(shot = "shot", landscape = "l"), CarouselArt.PORTRAIT))
+        assertEquals(abstract, art(carded(square = "sq"), CarouselArt.SQUARE, failed = setOf("sq")))
+        assertTrue(gameGridTiles(listOf(carded(shot = "shot", landscape = "l")), CarouselArt.PORTRAIT).single().artLess(340f, 240f))
+        assertFalse(gameGridTiles(listOf(carded(portrait = "p")), CarouselArt.PORTRAIT).single().artLess(340f, 240f))
+    }
+
+    // A card whose whole chain failed to load shows the placeholder, so it counts as art-less and its caption is forced.
+    @Test fun a_card_whose_chain_failed_is_art_less() {
+        val tile = gameGridTiles(listOf(carded(square = "sq")), CarouselArt.SQUARE).single()
+        assertFalse(tile.artLess(240f, 240f))
+        assertTrue(tile.artLess(240f, 240f, failed = setOf("sq")))
+    }
+
+    // Android apps follow the same chains with their stored kinds.
+    @Test fun android_apps_follow_the_same_card_chains() {
+        val app = Listed(gba.copy(displayName = "Android", tag = ANDROID_TAG, android = true), GameEntry(
+            ContentRef("app:com.game"), "com.game", "Game", squareRef = ContentRef("sq"), landscapeRef = ContentRef("l"),
+            folder = ContentRef("app:"), sourceId = ANDROID_SOURCE, relativeDir = "",
+        ))
+        assertEquals(TileArt("sq", TileFit.CROP), art(app, CarouselArt.SQUARE))
+        assertEquals(TileArt("l", TileFit.HERO), art(app, CarouselArt.LANDSCAPE))
+        assertEquals(TileArt(abstractAppArtUrl("com.game"), TileFit.CROP), art(app, CarouselArt.PORTRAIT))
+    }
+
+    // Without an art type (Home, the Grid) a tile keeps its own picture rule.
+    @Test fun tiles_without_an_art_type_keep_their_own_rule() {
+        val e = carded(shot = "shot", landscape = "l")
+        assertNull(gameGridTiles(listOf(e)).single().card)
+        assertEquals(TileArt("l", TileFit.HERO), art(e, null))
+    }
+
+    // A landscape Grid tile: the Carousel's Landscape card chain (landscape, hero, the real screenshot), the placeholder last.
+    @Test fun a_landscape_grid_tile_follows_the_landscape_card_chain() {
+        val abstract = TileArt(abstractArtUrl("GBA", "Zelda.gba"), TileFit.CROP)
+        val all = carded(shot = "shot", square = "sq", landscape = "l", hero = "h")
+        assertEquals(TileArt("l", TileFit.HERO), gridLandscapeArt(all))
+        assertEquals(TileArt("h", TileFit.HERO), gridLandscapeArt(all, failed = setOf("l")))
+        assertEquals(TileArt("shot", TileFit.CROP), gridLandscapeArt(all, failed = setOf("l", "h")))
+        assertEquals(abstract, gridLandscapeArt(all, failed = setOf("l", "h", "shot")))
+        assertEquals(abstract, gridLandscapeArt(carded(shot = "hs", heroShot = true)))   // a hero kept as the screenshot is not a real one
     }
 }

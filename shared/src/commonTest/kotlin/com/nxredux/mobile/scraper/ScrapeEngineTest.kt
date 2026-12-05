@@ -26,7 +26,7 @@ class ScrapeEngineTest {
         scope: TestScope, val fs: FakeRomsSource = Scrape.homeTree(), val hasher: FakeHasher = FakeHasher(), more: List<ArtSource> = emptyList(),
         logged: MutableSet<String> = mutableSetOf(), picked: Set<ArtSlot> = emptySet(),
         pickedBy: suspend (String) -> Set<ArtSlot> = { picked }, var extras: ArtExtras = ArtExtras(),
-        source: RomsSource = fs, infoFiles: PrivateFiles? = null,
+        source: RomsSource = fs, infoFiles: PrivateFiles? = null, home: ContentRef = Scrape.home,
     ) {
         val options = mutableListOf<Triple<String, List<ArtOption>, Map<String, Set<ArtSlot>>>>()
         /** Each early report ([ScrapeEngine.run]'s found) with the full-size downloads made by then. */
@@ -37,7 +37,7 @@ class ScrapeEngineTest {
         val written = mutableListOf<Pair<String, ArtOrigin?>>()
         val fitter = FakeFitter()
         val engine = ssEngine(
-            http, fitter, hasher, source, Scrape.home, { auth }, { scope.testScheduler.currentTime }, { delay(it) },
+            http, fitter, hasher, source, home, { auth }, { scope.testScheduler.currentTime }, { delay(it) },
             onArt = { p, a -> arts += p to a }, onWritten = { written += it }, more = more, logged = FakeLoggedArt(logged),
             onOptions = { p, o, w -> options += Triple(p, o, w) }, picked = pickedBy, extras = { extras }, infoFiles = infoFiles,
         )
@@ -679,6 +679,26 @@ class ScrapeEngineTest {
         rig.fitter.undecodable = { true }
         assertNull(rig.engine.writePick(tetris, ArtSlot.SCREENSHOT, byteArrayOf(1, 2), ArtOption(ArtSlot.SCREENSHOT, "https://x/s", "x")))
         assertTrue(rig.written.isEmpty())
+    }
+
+    @Test fun a_pick_rewriting_the_same_file_gives_the_index_a_new_ref() = runTest {
+        val home = ContentRef("file:///h")
+        val fs = FakeRomsSource(dirs = mapOf("file:///h" to listOf("Roms"), "file:///h/Roms" to listOf("GB"), "file:///h/Roms/GB" to listOf("Tetris.gb")))
+        val rig = Rig(this, fs = fs, home = home)
+        val option = ArtOption(ArtSlot.SQUARE, "https://x/sq", SourceId.SGDB)
+        fs.now = 1000L
+        val first = assertNotNull(rig.engine.writePick(tetris, ArtSlot.SQUARE, OK_PNG.body!!, option)).square
+        fs.now = 2000L
+        val second = assertNotNull(rig.engine.writePick(tetris, ArtSlot.SQUARE, OK_PNG.body, option)).square
+        assertEquals("file:///h/Roms/GB/.media/square/Tetris.png?v=1000", first)
+        assertEquals("file:///h/Roms/GB/.media/square/Tetris.png?v=2000", second)   // the same file: a new ref, so every picture loads it again
+    }
+
+    @Test fun index_art_reads_a_versioned_ref_as_its_file() {
+        val mirror = "file:///h/Roms/.sources/x1/Genesis/.media/screenshot/Sonic.png"
+        val sonic = Scrape.extraGame("Sonic.md", "MD").copy(art = ArtRefs(screenshot = "$mirror?v=1"))
+        // The index's ref is the mirror's file as an older listing stamped it, not the extra folder's own: the new stamp wins.
+        assertEquals("$mirror?v=2", ScrapeEngine.indexArt(sonic, ArtRefs(screenshot = mirror), ArtRefs(screenshot = "$mirror?v=2")).screenshot)
     }
 
     @Test fun index_art_prefers_picked_mirror_screenshot() {

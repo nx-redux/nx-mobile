@@ -15,7 +15,8 @@ import com.nxredux.mobile.ui.nx.touchOnly
 import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.ui.nx.touchIcons
-import com.nxredux.mobile.settings.BackdropArt
+import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.GridArt
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
@@ -83,6 +84,7 @@ import com.nxredux.mobile.ui.nx.NxBackdrop
 import com.nxredux.mobile.ui.nx.NxBackdropStack
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxCarousel
+import com.nxredux.mobile.ui.nx.carouselCardAspect
 import com.nxredux.mobile.ui.nx.NxCarouselStack
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxScreenScaffold
@@ -138,7 +140,9 @@ fun GameListScreen(
     onPageRows: ((Int) -> Unit)? = null,   // a List, Minimal or vertical stack reports the items one screen shows (LEFT / RIGHT page)
     layoutKey: Any? = null,               // the list laid out (its source): a Grid re-reports its columns, a Carousel / Backdrop row snaps, for each
     artBox: Boolean = false,   // Layouts → List art is a boxed picture: the names stop short of it
-    backdropArt: BackdropArt = BackdropArt.BOX3D,   // Layouts → Backdrop art
+    carouselArt: CarouselArt = CarouselArt.DEFAULT,   // Layouts → Art type: a Carousel's cards or cut-outs
+    gridArt: GridArt = GridArt.DEFAULT,   // Layouts → the Grid's Art type: square or landscape tiles
+    picture: Boolean = style == MenuStyle.BACKDROP,   // the selected game's picture is behind the page (Layouts → Backdrop)
     onSearch: (() -> Unit)? = null,       // the list can be searched: the Search icon (touchscreens)
     onLayout: (() -> Unit)? = null,       // the Layout icon (touchscreens), opening its dropdown
     layoutOpen: Boolean = false,          // the dropdown is open: its icon lit
@@ -174,8 +178,9 @@ fun GameListScreen(
     // every style, so a stray tap never plays. Its context menu and dialogs sit outside this and open on one tap.
     CompositionLocalProvider(LocalNxTapOpens provides NxTapNeverOpens) {
         GameListFrame(
-            title, style, hints, { index.value() }, dataKey = listOf(entries, showTag, backdropArt), orientation = orientation, alignment = alignment,
-            gridTiles = { gameGridTiles(entries) }, backdropGames = { backdropGames(entries, backdropArt) },
+            title, style, hints, { index.value() }, dataKey = listOf(entries, showTag, carouselArt), orientation = orientation, alignment = alignment,
+            gridTiles = { gameGridTiles(entries, carouselArt) }, backdropGames = { backdropGames(entries, carouselArt) },
+            cardAspect = carouselCardAspect(carouselArt), picture = picture,
             listRows = { entries.map { NxRow(it.shown, secondary = if (showTag) tagLine(it) else it.game.subtitle, tag = it.game.badge) } },
             minimalRows = { entries.map { NxRow(it.shown) } },
             captionTitle = { entries.getOrNull(index.value())?.shown },
@@ -190,7 +195,7 @@ fun GameListScreen(
             homeGrid = { iconsRoom ->
                 GamesGridScreen(
                     entries, { index.value() }, onSelect, onOpen, onLongPress, onGridLayout, headerInfo ?: info,
-                    { placeLabel(index.value(), entries.size) }, iconsRoom, layoutKey = layoutKey,
+                    { placeLabel(index.value(), entries.size) }, iconsRoom, layoutKey = layoutKey, art = gridArt,
                 )
             },
         )
@@ -267,6 +272,8 @@ internal fun GameListFrame(
     headerInfo: (() -> List<InfoLine>)? = null,   // the header's line under the title; null: [info] as it is
     captionLayoutInfo: (() -> List<InfoLine>)? = null,   // a horizontal row's: the lines its card is placed by; null: [info]
     homeGrid: (@Composable (iconsRoom: Dp) -> Unit)? = null,   // the Grid, Home's, short of the icons' [iconsRoom]
+    cardAspect: Float = 1f,   // a Carousel's card shape ([carouselCardAspect])
+    picture: Boolean = style == MenuStyle.BACKDROP,   // the selected game's picture is behind the page: no top band, the title over art
 ) {
     // Layouts → Page title and Button hints, in effect ([LocalLauncherChrome]): hidden, the title's room and the hint
     // bar's stay, empty ([gameListBody]). The Games tab's as a console list's.
@@ -318,12 +325,12 @@ internal fun GameListFrame(
     CompositionLocalProvider(LocalCaptionTap provides captionTap, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT) {
         Box(modifier.fillMaxSize().onGloballyPositioned { pageBox[0] = it }) {
             // The main menu's top band behind the title, so the rows line up with the tabs' and the grey name reads over art.
-            // Not over a Backdrop picture: its shade does this job, and the two would stack; nor over Minimal's names, which
+            // Not over the Backdrop picture: its shade does this job, and the two would stack; nor over Minimal's names, which
             // stop at their band's edges, faded to nothing before the title. No title, no band, unless a List has
             // the page's icons over its empty title room: they keep the band, as the main menu's List does.
             // As the main menu's, under its icons' room; none over a Grid, Home's, which fades its own rows.
             val bandRoom = MENU_ICONS_TOP + MENU_ICONS_ROW
-            if (place.title != GameListTitle.HOME_GRID && (style != MenuStyle.BACKDROP && style != MenuStyle.MINIMAL && chrome.listTitle || style == MenuStyle.LIST && iconsUp)) Box(Modifier.fillMaxWidth().height(bandRoom + NX_TOP_BAND_REACH).then(fixed).nxTopBandFade(LocalNxColors.current.background))
+            if (place.title != GameListTitle.HOME_GRID && (!picture && style != MenuStyle.MINIMAL && chrome.listTitle || style == MenuStyle.LIST && iconsUp)) Box(Modifier.fillMaxWidth().height(bandRoom + NX_TOP_BAND_REACH).then(fixed).nxTopBandFade(LocalNxColors.current.background))
             Column(Modifier.fillMaxSize()) {
                 // Words and bars on the page inset in every layout, as Home's stats and tab words: the title, its facts line,
                 // the names, the hint bar. Backdrop: the title over the selected game's screenshot.
@@ -354,7 +361,7 @@ internal fun GameListFrame(
                         // The title on the icons' centre, lower than the room's; the body keeps its place.
                         val drop = (HOME_ICONS_CENTRE - MENU_TAB_ROW_HEIGHT.value / 2).dp
                         Box(Modifier.fillMaxWidth().height(place.top.dp)) { WithTitle(titleOf) { title -> MenuTitleRow(
-                            title, modifier = fixed.offset(y = drop), overArt = style == MenuStyle.BACKDROP, textStart = textStart,
+                            title, modifier = fixed.offset(y = drop), overArt = picture, textStart = textStart,
                             textModifier = titleModifier(title, titleStyle),
                             place = { TitlePlace(placeOf, titleStyle) { flown.value >= 1f } },
                         ) } }
@@ -392,11 +399,11 @@ internal fun GameListFrame(
                             if (orientation == MenuOrientation.VERTICAL) NxCarouselStack(
                                 tiles, selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 captionTitle = captionTitle, captionInfo = info, captionBadge = captionBadge, modifier = m, layoutKey = layoutKey, alignment = alignment,
-                                onPageRows = onPageRows, drained = true,
+                                onPageRows = onPageRows, drained = true, cardAspect = cardAspect,
                             ) else NxCarousel(
                                 tiles, selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 captionTitle = captionTitle, captionInfo = info, captionBadge = captionBadge, modifier = m, layoutKey = layoutKey,
-                                gameList = true, drained = true, captionLayoutInfo = captionLayoutInfo,
+                                gameList = true, drained = true, captionLayoutInfo = captionLayoutInfo, cardAspect = cardAspect,
                             )
                         }
                     }
