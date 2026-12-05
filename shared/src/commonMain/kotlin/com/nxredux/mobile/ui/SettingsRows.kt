@@ -348,15 +348,15 @@ internal class SettingsRows(
             SettingsKind.TEXT_SIZE -> cycle(OptionTextSize.entries, s.optionTextSize, { it.label }) { s.optionTextSize = it }
             SettingsKind.UNSELECTED_ART -> cycle(UnselectedArt.entries, s.unselectedArt, { it.label }) { s.unselectedArt = it }
             SettingsKind.APP_ICONS -> cycle(AppIconStyle.entries, s.appIconStyle, { it.label }) { s.appIconStyle = it }
-            // Layouts. A main menu tab cycles List, Grid, Carousel and Minimal ([MenuStyles.MAIN_MENU_STYLES]; Backdrop is a
-            // game-list style only), Home rebuilt in its new one.
+            // Layouts. A main menu tab cycles List, Grid, Carousel and Minimal ([MenuStyles.MAIN_MENU_STYLES]; a cut-out Backdrop is
+            // a game-list Art type only), Home rebuilt in its new one.
             SettingsKind.MENU_STYLE -> row.category?.let { c ->
                 cycle(MenuStyles.MAIN_MENU_STYLES, MenuStyles.styleOf(s.menuStyles, c), ::menuStyleLabel, after = {
                     if (c == MenuCategory.HOME) host.rebuildHomeTab()
                     host.refreshSettings()
                 }) { s.menuStyles = s.menuStyles + (c to it) }
             }
-            // Two screens: from the style drawn, never through Backdrop; the saved one changes only when stepped.
+            // Two screens: from the stored style (List, Grid, Carousel, Minimal), not the one drawn; it changes only when stepped.
             SettingsKind.GAME_LIST_STYLE -> cycle(MenuStyles.GAME_LIST_STYLES, s.gameListStyle, ::menuStyleLabel) { s.gameListStyle = it }
             SettingsKind.MENU_ORIENTATION -> row.category?.let { c ->
                 cycle(MenuOrientation.entries, MenuStyles.orientationOf(s.menuOrientations, c), ::orientationLabel) { s.menuOrientations = s.menuOrientations + (c to it) }
@@ -365,7 +365,8 @@ internal class SettingsRows(
             SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT -> cycle(VerticalListAlignment.entries, s.gameListVerticalAlignment, ::verticalAlignmentLabel) { s.gameListVerticalAlignment = it }
             SettingsKind.CONTROLLER_ART -> cycle(ConsoleArt.entries, s.consoleArt, { it.label }) { s.consoleArt = it }   // Controller, Background, None
             SettingsKind.LIST_ART -> cycle(GameListArt.entries, s.gameListArt, { it.label }) { s.gameListArt = it }
-            SettingsKind.BACKDROP_ART -> cycle(CarouselArt.entries, s.carouselArt, { it.label }) { s.carouselArt = it }
+            SettingsKind.CAROUSEL_ART -> cycle(CarouselArt.entries, s.carouselArt, { it.label }) { s.carouselArt = it }
+            SettingsKind.GAME_LIST_BACKDROP -> flip(s.gameListBackdrop) { s.gameListBackdrop = it }
             SettingsKind.SWITCHER_LAYOUT -> cycle(SwitcherLayout.entries, s.switcherLayout, { it.label }) { s.switcherLayout = it }   // Full screen / List
             SettingsKind.TAB_SHOWN -> row.category?.let { c ->
                 flip(tabSetting(c), show = true) { on ->
@@ -618,23 +619,25 @@ internal class SettingsRows(
 
     /**
      * The game lists' group: the options their layout has, the Layout icon and the Details panel, a vertical list's
-     * alignment, then the layout and its orientation last, right above the picture they change.
+     * alignment, then the layout and, under Carousel, its orientation, Art type and Backdrop, last, right above the picture they change.
      */
     private fun layoutGameListRows(): List<SettingsRow> {
         val s = deps.settings
         val (list, orientation) = host.gameListLayout()
+        val carousel = list == MenuStyle.CAROUSEL || list == MenuStyle.BACKDROP
         return listOfNotNull(
             SettingsRow(SettingsKind.LIST_ART, "List art", s.gameListArt.label).takeIf { list == MenuStyle.LIST },
-            // Every layout: it also picks the game panel's header and the Game Switcher's box.
-            SettingsRow(SettingsKind.BACKDROP_ART, "Backdrop art", s.carouselArt.label),
             // A game list's Layout icon (hidden: Layouts only), and its Details panel's icon and X hint (hidden: X and the game's menu).
             SettingsRow(SettingsKind.LAYOUT_OPTIONS, "Layout options", showHide(s.gameListLayoutOptions)),
             SettingsRow(SettingsKind.ACHIEVEMENTS_PANEL, "Details panel", showHide(s.gameListAchievementsPanel)),
             // A vertical list's alignment: with the layout rows, just above them.
             SettingsRow(SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT, "Alignment", verticalAlignmentLabel(s.gameListVerticalAlignment))
                 .takeIf { MenuStyles.effectiveOrientation(list, orientation) == MenuOrientation.VERTICAL },
-            SettingsRow(SettingsKind.GAME_LIST_STYLE, "Layout", menuStyleLabel(list)),
+            SettingsRow(SettingsKind.GAME_LIST_STYLE, "Layout", menuStyleLabel(if (carousel) MenuStyle.CAROUSEL else list)),
             SettingsRow(SettingsKind.GAME_LIST_ORIENTATION, "Orientation", orientationLabel(orientation)).takeIf { host.gameListTurns(list) },
+            // Under Carousel: what each game shows, and the picture behind it. Cut-outs and cards are one Carousel, so no row says Backdrop.
+            SettingsRow(SettingsKind.CAROUSEL_ART, "Art type", s.carouselArt.label).takeIf { carousel },
+            SettingsRow(SettingsKind.GAME_LIST_BACKDROP, "Backdrop", onOff(s.gameListBackdrop)).takeIf { carousel },
         )
     }
 
@@ -649,7 +652,7 @@ internal class SettingsRows(
         )
     }
 
-    /** The game lists' picture: their layout, stood on end (a Carousel or Backdrop) on the left or the right. */
+    /** The game lists' picture: their layout, stood on end (a Carousel) on the left or the right. */
     fun gameListsShot(): LayoutShot.Games {
         val (style, orientation) = host.gameListLayout()
         val vertical = MenuStyles.effectiveOrientation(style, orientation) == MenuOrientation.VERTICAL && MenuStyles.hasOrientation(style)

@@ -295,7 +295,7 @@ private fun GameTile(
         val icon = if (url == null && tile.abstractUrl == null) rememberAppIcon(tile.appId) else null
         // No real art (the abstract picture, the app icon, or a title tile): the caption always shows, and carries the name.
         // A subtitle (Home's Not started) keeps it always shown too.
-        val artLess = subtitle != null || captionAlways || tile.artLess(tileW, tileH)
+        val artLess = subtitle != null || captionAlways || tile.artLess(tileW, tileH, failed)
         val layers = gameTileLayers(url != null || icon != null, lit, caption, homeCaption, gameFade, artLess)
             .let { l -> if (drained) l - GameTileLayer.EDGE else l }   // Grid Home: no edge, the colour is the selection
         val named = GameTileLayer.TITLE !in layers   // the caption carries the name unless the centred title does

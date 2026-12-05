@@ -100,7 +100,7 @@ internal fun switcherListRows(entries: List<SwitcherEntry>): List<NxRow> {
  * The Game Switcher in its layout (Layouts → Game Switcher layout): [Screen.Switcher.list] a game list's List of the
  * recent games ([GameSwitcherListScreen]), else Full screen. [info]: the selected game's (empty with Extra info hidden);
  * [headerInfo]: its line under the List's title ([gameListHeaderFor]). [dual]: the menu is on the second display.
- * [backdropArt]: Layouts → Backdrop art, the kind Full screen's box shows first ([boxShown]).
+ * [backdropArt]: Layouts → Art type, the kind Full screen's box shows first ([boxShown]).
  */
 @Composable
 fun GameSwitcherScreen(
@@ -224,7 +224,7 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
             // Tapping the preview resumes; the hint bar drawn on top swallows its own taps (see below).
             Box(Modifier.fillMaxSize().pointerInput(entry) { detectTapGestures { onButton(NxButton.A) } })
             // The resume preview, else the scraped screenshot or the wide art in its place ([switcherCardPicture],
-            // [shotArt]); else the box chain by Backdrop art then 3D → 2D → portrait → wheel ([boxShown]): the 3D box,
+            // [shotArt]); else the box chain by Art type then 3D → 2D → portrait → wheel ([boxShown]): the 3D box,
             // portrait art or a wheel Fit, a 2D front in the case; else an Android game's screenshot Fit; else "No Preview".
             var failed by remember(entry) { mutableStateOf(emptySet<String>()) }
             val g = entry.game

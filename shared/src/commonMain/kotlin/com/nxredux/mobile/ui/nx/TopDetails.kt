@@ -166,7 +166,7 @@ internal fun detailsMark(width: Dp, height: Dp): Boolean {
  * The small NX mark sits at the top right where it costs nothing ([detailsMark]).
  * Nothing scrolls; the synopsis takes the lines the rest leaves ([synopsisLines]), and a small screen drops the picture, then
  * the next goal ([detailsFit]). [onAchievements]: the achievements block's clean tap, the only
- * touch here. [prefer]: Layouts → Backdrop art, for a game whose only picture is its box.
+ * touch here. [prefer]: Layouts → Art type, for a game whose only picture is its box.
  */
 @Composable
 fun TopDetailsPage(details: TopDetails, onAchievements: () -> Unit, prefer: BackdropArt = BackdropArt.BOX3D) {

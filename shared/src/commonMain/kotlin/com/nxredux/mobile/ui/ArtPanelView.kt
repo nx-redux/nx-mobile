@@ -320,7 +320,7 @@ private fun InUseHeader(p: ArtPanel, tab: ArtTab, boxWidth: Dp, boxHeight: Dp) {
             source?.let { Text(it, color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), maxLines = 2, overflow = TextOverflow.Ellipsis) }
             boxKind(tab.slot)?.let {
                 Text(
-                    "Shows where Layouts → Backdrop art or List art is $it.", Modifier.padding(top = 6.dp),
+                    "Shows where Layouts → Art type or List art is $it.", Modifier.padding(top = 6.dp),
                     color = colors.inkDim, fontFamily = font, fontSize = nxModalSmall(),
                 )
             }
@@ -328,7 +328,7 @@ private fun InUseHeader(p: ArtPanel, tab: ArtTab, boxWidth: Dp, boxHeight: Dp) {
     }
 }
 
-/** A box tab's kind as Layouts → Backdrop art and List art name it; null for the other kinds. */
+/** A box tab's kind as Layouts → Art type and List art name it; null for the other kinds. */
 private fun boxKind(slot: ArtSlot): String? = when (slot) {
     ArtSlot.BOX_3D -> BackdropArt.BOX3D.label
     ArtSlot.BOX_2D -> BackdropArt.BOX2D.label

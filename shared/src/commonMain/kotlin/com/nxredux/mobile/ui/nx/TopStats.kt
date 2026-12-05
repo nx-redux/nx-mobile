@@ -180,7 +180,7 @@ internal fun statsMark(content: Dp, height: Dp): Boolean = content + TOP_MARK_BA
  * missing) over the shelf, all anchored to the bottom; the shelf is its label over three 16:9 pictures, each captioned
  * with its game's name and play time (or "Not played yet"). Nothing scrolls: a short screen drops the captions, then
  * the shelf ([shelfFit]), and the title block stays at the bottom. The small NX mark sits at the top right where the
- * content leaves it room ([statsMark]). [onLaunch]: a picture's clean tap. [prefer]: Layouts → Backdrop art, for a game whose only picture is
+ * content leaves it room ([statsMark]). [onLaunch]: a picture's clean tap. [prefer]: Layouts → Art type, for a game whose only picture is
  * its box.
  */
 @Composable

@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class ArtChoiceTest {
-    // The preferred kind (Layouts → Backdrop art) first, then 3D → 2D → wheel; nothing, the placeholder.
+    // The preferred kind (Layouts → Art type) first, then 3D → 2D → wheel; nothing, the placeholder.
     @Test fun boxFollowsPreferThenChain() {
         assertEquals(BoxShown.Cover("2d"), boxShown(BackdropArt.BOX2D, "3d", "2d", "w"))
         assertEquals(BoxShown.Art3d("3d"), boxShown(BackdropArt.WHEEL, "3d", null, null))

@@ -180,7 +180,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "Background: the console's own picture (Roms/<console>/.media/bg.png) fills the screen. None: plain black.",
     )
     SettingsKind.GAME_LIST_STYLE -> quiet("How a game list shows its games")
-    SettingsKind.GAME_LIST_ORIENTATION -> quiet("A Carousel or Backdrop scrolls across, or up and down")
+    SettingsKind.GAME_LIST_ORIENTATION -> quiet("A Carousel scrolls across, or up and down")
     SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT -> quiet("The side a vertical game list stands on")
     SettingsKind.LIST_ART -> quiet(
         "The picture a List game list shows",
@@ -188,10 +188,11 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "picture whole, in a box on the right; None shows no picture. A game without the picture shows its " +
             "screenshot instead.",
     )
-    SettingsKind.BACKDROP_ART -> quiet(
-        "The box in a Backdrop row; the background stays the screenshot. In every layout it also sets the game panel's " +
-            "header and the Game Switcher's box.",
+    SettingsKind.CAROUSEL_ART -> quiet(
+        "What each game shows in a Carousel",
+        "What each game shows in a Carousel. A game without it shows art of the same shape.",
     )
+    SettingsKind.GAME_LIST_BACKDROP -> quiet("The selected game's picture behind the Carousel.")
     SettingsKind.LAYOUT_OPTIONS -> SettingText(
         "The Layout icon on menu tabs and game lists",
         "The Layout icon opens a dropdown of every layout for the current tab or game list; picking one updates Settings → Layouts. Hidden, " +

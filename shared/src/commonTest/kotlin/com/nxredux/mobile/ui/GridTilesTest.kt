@@ -529,6 +529,13 @@ class GridTilesTest {
         assertFalse(gameGridTiles(listOf(carded(portrait = "p")), CarouselArt.PORTRAIT).single().artLess(340f, 240f))
     }
 
+    // A card whose whole chain failed to load shows the placeholder, so it counts as art-less and its caption is forced.
+    @Test fun a_card_whose_chain_failed_is_art_less() {
+        val tile = gameGridTiles(listOf(carded(square = "sq")), CarouselArt.SQUARE).single()
+        assertFalse(tile.artLess(240f, 240f))
+        assertTrue(tile.artLess(240f, 240f, failed = setOf("sq")))
+    }
+
     // Android apps follow the same chains with their stored kinds.
     @Test fun android_apps_follow_the_same_card_chains() {
         val app = Listed(gba.copy(displayName = "Android", tag = ANDROID_TAG, android = true), GameEntry(

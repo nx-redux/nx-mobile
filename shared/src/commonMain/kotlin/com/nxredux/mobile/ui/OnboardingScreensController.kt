@@ -508,11 +508,11 @@ internal class OnboardingScreensController(
 
     /** The layout a layout page sets, as it is now. */
     private fun onboardingLayout(step: OnboardingStep): MenuStyle =
-        ONBOARDING_TAB_STEPS[step]?.let { MenuStyles.styleOf(deps.settings.menuStyles, it) } ?: host.gameListLayout().first
+        ONBOARDING_TAB_STEPS[step]?.let { MenuStyles.styleOf(deps.settings.menuStyles, it) } ?: deps.settings.gameListStyle
 
     /**
      * A layout page's value rows, the options its picture shows: the layout, then Home's stats, a tab Carousel's
-     * orientation, or a game list Carousel's or Backdrop's orientation and, standing on end, its alignment.
+     * orientation, or a game list Carousel's orientation, its alignment standing on end, then its Art type and Backdrop.
      */
     private fun onboardingLayoutKinds(step: OnboardingStep): List<SettingsKind> {
         val s = deps.settings
@@ -523,9 +523,14 @@ internal class OnboardingScreensController(
             SettingsKind.MENU_ORIENTATION.takeIf { category != null && MenuStyles.tabTurns(category) && MenuStyles.styleOf(s.menuStyles, category) == MenuStyle.CAROUSEL },
             SettingsKind.GAME_LIST_ORIENTATION.takeIf { category == null && host.gameListTurns(host.gameListLayout().first) },
             SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT.takeIf { category == null && settingsContent.gameListsShot().vertical },
+            SettingsKind.CAROUSEL_ART.takeIf { category == null && gameListCarousel() },
+            SettingsKind.GAME_LIST_BACKDROP.takeIf { category == null && gameListCarousel() },
             SettingsKind.TAB_SHOWN.takeIf { category == null },   // the Games tab, on the Game lists step
         )
     }
+
+    /** Whether the game lists draw a Carousel, cards or cut-outs (the cut-outs' own style is Backdrop). */
+    private fun gameListCarousel(): Boolean = host.gameListLayout().first.let { it == MenuStyle.CAROUSEL || it == MenuStyle.BACKDROP }
 
     /** A layout page's rows: its value rows ([onboardingLayoutKinds]), named without the tab (the page's title says it), then Continue. */
     private fun onboardingLayoutRows(step: OnboardingStep): List<NxRow> {
@@ -537,6 +542,8 @@ internal class OnboardingScreensController(
                 SettingsKind.MENU_ORIENTATION -> NxRow("Orientation", secondary = orientationLabel(MenuStyles.orientationOf(s.menuOrientations, category!!)), cycleable = true)
                 SettingsKind.GAME_LIST_ORIENTATION -> NxRow("Orientation", secondary = orientationLabel(s.gameListOrientation), cycleable = true)
                 SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT -> NxRow("Alignment", secondary = verticalAlignmentLabel(s.gameListVerticalAlignment), cycleable = true)
+                SettingsKind.CAROUSEL_ART -> NxRow("Art type", secondary = s.carouselArt.label, cycleable = true)
+                SettingsKind.GAME_LIST_BACKDROP -> NxRow("Backdrop", secondary = onOff(s.gameListBackdrop), cycleable = true)
                 SettingsKind.TAB_SHOWN -> NxRow("Games tab", secondary = showHide(s.showGamesTab), cycleable = true)
                 else -> NxRow("Layout", secondary = menuStyleLabel(onboardingLayout(step)), cycleable = true)
             }

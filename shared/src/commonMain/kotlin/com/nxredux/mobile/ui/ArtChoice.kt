@@ -21,7 +21,7 @@ sealed interface BoxShown {
 }
 
 /**
- * The box chain: the [prefer]red kind (Layouts → Backdrop art) first, then the 3D box art, the 2D box (drawn in the
+ * The box chain: the [prefer]red kind (Layouts → Art type) first, then the 3D box art, the 2D box (drawn in the
  * case), the [portrait] art (a 2:3 cover, drawn as the 3D box art is: never cut into the case) and the wheel (fitted
  * whole); none of them, the placeholder. Never the screenshot. [failed]: urls that did not load, skipped so a broken
  * file falls to the next link, never a hole.
