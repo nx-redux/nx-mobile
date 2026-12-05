@@ -37,6 +37,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.window.layout.WindowMetricsCalculator
 import com.nxredux.mobile.bios.AndroidBiosIntake
+import com.nxredux.mobile.test.NxTestApp
 import com.nxredux.mobile.runner.goImmersive
 import com.nxredux.mobile.runner.BiosImport
 import com.nxredux.mobile.runner.LaunchRecords
@@ -549,6 +550,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
             scope,
             kids,
         )
+        if (BuildConfig.TEST_HOOKS) NxTestApp.state = state
         // Settings shows the dual-screen rows only with a second screen. Only while started: stop() clears `current`, which is not a removal.
         scope.launch {
             secondScreens.current.collect {
@@ -954,6 +956,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         artworkHost?.let { ArtworkService.detach(it) }; artworkHost = null
         if (DeviceSyncs.onNeedNotificationPermission === syncNotifications) DeviceSyncs.onNeedNotificationPermission = null
         UsbCables.get(this).let { c -> if (c.askConsent === usbConsent) c.askConsent = {} }
+        if (::state.isInitialized && NxTestApp.state === state) NxTestApp.state = null
         if (::state.isInitialized) state.releaseUpdater()   // the updater outlives this activity; a newer instance's hook stays
         runCatching { unregisterReceiver(launchStarted) }   // never registered when finished in onCreate
         scope.cancel(); super.onDestroy()

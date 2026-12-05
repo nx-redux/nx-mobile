@@ -27,6 +27,9 @@ internal class ScreenLoader(private val scope: CoroutineScope, private val delay
 
     val active: Boolean get() = job?.isActive == true
 
+    /** Returns once the load in flight (if any) has ended. */
+    suspend fun join() { job?.join() }
+
     /** Replaces any load in flight (without its [onCancel]); [block] sets the new screen. [onCancel] runs only on a B cancel. */
     fun start(onCancel: () -> Unit = {}, message: String = LOADING, cancellable: Boolean = true, block: suspend CoroutineScope.() -> Unit) {
         job?.cancel()

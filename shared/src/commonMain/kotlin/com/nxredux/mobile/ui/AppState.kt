@@ -75,8 +75,10 @@ import com.nxredux.mobile.runner.EmulatorRunner
 import com.nxredux.mobile.scraper.AndroidArtStore
 import com.nxredux.mobile.scraper.ArtHave
 import com.nxredux.mobile.scraper.ArtPaths
+import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.ArtworkController
 import com.nxredux.mobile.scraper.ArtworkHost
+import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.LegacyArtMove
 import com.nxredux.mobile.scraper.LibraryGameRef
 import com.nxredux.mobile.settings.migrateMixWheel
@@ -173,6 +175,7 @@ import kotlin.coroutines.CoroutineContext
 import com.nxredux.mobile.ui.nx.TopDetails
 import com.nxredux.mobile.ui.nx.TopStats
 import com.nxredux.mobile.scraper.StoredGameInfo
+import com.nxredux.mobile.scraper.fileSlot
 
 class AppDeps(
     val settings: AppSettings,
@@ -3855,9 +3858,69 @@ class AppState(
      */
     private fun moveExtraArtInBackground(index: LibraryIndex) {
         if (artworkController == null || index.extras.isEmpty()) return
-        scope.launch(deps.compute) {
-            if (moveExtraArt(index)) withContext(uiContext) { checkArt(reuse = false) }
+        extraArtMove = scope.launch(deps.compute) {
+            if (moveExtraArt(index)) withContext(uiContext) { checkArt(reuse = false) }?.join()
         }
+    }
+
+    private var extraArtMove: Job? = null
+
+    /** Settings → Library → Rescan as a tap runs it (debug builds' adb hook); returns when the scan and the art move after it have ended. */
+    suspend fun rescanForTest() {
+        rescanFromSettings(byUser = true)
+        loader.join()
+        extraArtMove?.join()
+    }
+
+    /** One library game, or a hidden copy behind a home game ([hidden]: its art is the home game's, the files they share), for the adb hooks. */
+    data class ArtDumpEntry(val gamePath: String, val sourceId: String, val tag: String, val hidden: Boolean, val art: ArtRefs)
+
+    /** Every game of the library index whose file name without its extension is [name] (any case), with its art refs as the index holds them. */
+    fun artDumpForTest(name: String): List<ArtDumpEntry> =
+        libraryIndex.snapshot?.systems.orEmpty().flatMap { s ->
+            s.games.filter { Names.stripExtension(it.file).equals(name, ignoreCase = true) }.flatMap { g ->
+                val art = ArtRefs(g.boxart, g.box2d, g.screenshot, g.wheel, g.mix, g.heroShot, g.square, g.landscape, g.portrait, g.hero)
+                listOf(ArtDumpEntry(GamePath.of(GameRef(g.source, g.dir, g.file)), g.source, s.tag, false, art)) +
+                    g.hiddenCopies.map { c -> ArtDumpEntry(c, GamePath.split(c)?.sourceId ?: "", s.tag, true, art) }
+            }
+        }
+
+    /** What an art hook did: [ok], the [detail] (the option picked, or why not) and [via], the game the panel acts on. */
+    data class ArtActionResult(val ok: Boolean, val detail: String?, val via: String)
+
+    /** The game the art panel opens for [path]: a hidden copy opens by the home game that hides it, as in the lists. */
+    private fun artPanelPath(path: String): String =
+        libraryIndex.snapshot?.systems.orEmpty().firstNotNullOfOrNull { s ->
+            s.games.firstOrNull { path in it.hiddenCopies }?.let { GamePath.of(GameRef(it.source, it.dir, it.file)) }
+        } ?: path
+
+    /** The panel's pick of the [index]th (1-based) option of [slot]'s tab for the game [path] (debug builds' adb hook). */
+    suspend fun artPickForTest(path: String, slot: ArtSlot, index: Int): ArtActionResult {
+        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", path)
+        val via = artPanelPath(path)
+        val options = c.artOptions(via, deps.settings.artReplaceExisting).options.distinctBy { it.key }.filter { it.slot.fileSlot == slot.fileSlot }
+        val option = options.getOrNull(index - 1) ?: return ArtActionResult(false, "${options.size} options, none at $index", via)
+        val ok = c.pickOption(via, option)
+        if (ok) libraryIndex.flushArt()
+        return ArtActionResult(ok, if (ok) option.key else "the pick failed: ${option.key}", via)
+    }
+
+    /** The panel's Fetch art for the game [path] (debug builds' adb hook). */
+    suspend fun artFetchForTest(path: String): ArtActionResult {
+        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", path)
+        val via = artPanelPath(path)
+        val r = c.fetchGame(via, deps.settings.artReplaceExisting, wide = true)
+        libraryIndex.flushArt()
+        return ArtActionResult(r.status != ItemStatus.ERROR, "${r.status}${r.reason?.let { ": $it" }.orEmpty()}", via)
+    }
+
+    /** The panel's Delete of the art in [slot] for the game [path] (debug builds' adb hook). */
+    suspend fun artDeleteForTest(path: String, slot: ArtSlot): ArtActionResult {
+        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", path)
+        val via = artPanelPath(path)
+        val ok = c.deleteArt(via, slot)
+        if (ok) libraryIndex.flushArt()
+        return ArtActionResult(ok, if (ok) "deleted" else "the delete failed", via)
     }
 
     /**
