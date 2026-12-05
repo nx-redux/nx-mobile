@@ -15,6 +15,8 @@ EXTRA_ROM=${3:-/storage/3933-6330/Roms/Game Boy/Alleyway.gb}
 PKG=com.nxredux.mobile.dev
 RECEIVER=$PKG/com.nxredux.mobile.test.NxTestReceiver
 ACTION=com.nxredux.mobile.test
+# The app reports refs by the real path (/storage/emulated/0/...), not the /sdcard link.
+HOME_DIR=$(adb -s "$SERIAL" shell realpath "$HOME_DIR" | tr -d '\r')
 GB_DIR="$HOME_DIR/Roms/Game Boy (GB)"
 MEDIA="$GB_DIR/.media"
 ROM_FILE=$(basename "$EXTRA_ROM")
@@ -33,7 +35,10 @@ WAIT=240
 send() {
     local act=$1 name=$2; shift 2
     adb_ shell "run-as $PKG rm -f files/nxtest/$name.json" >/dev/null 2>&1
-    adb_ shell am broadcast -n "$RECEIVER" -a "$ACTION.$act" "$@" >/dev/null 2>&1
+    # adb shell joins its arguments into one remote command line: quote each, as paths hold spaces.
+    local q=() a
+    for a in "$@"; do q+=("'$a'"); done   # the paths used here hold no single quote
+    adb_ shell "am broadcast -n '$RECEIVER' -a '$ACTION.$act' ${q[*]}" >/dev/null 2>&1
     local end=$((SECONDS + WAIT)) out state
     while [ $SECONDS -lt $end ]; do
         out=$(adb_ exec-out run-as "$PKG" cat "files/nxtest/$name.json" 2>/dev/null | tr -d '\r')
@@ -102,7 +107,12 @@ g = [g for g in j['games'] if g['hidden'] or g['sourceId'] != 'home']
 print(g[0]['gamePath'] if g else '')")
 SQ_BEFORE=$(py "print([g for g in j['games'] if not g['hidden'] and g['sourceId']=='home'][0]['art']['square'])")
 if [ -z "$EXTRA_PATH" ]; then fail "b: no extra copy to pick on"; else
+    # Picking the option already in use writes nothing: option 1, then option 2 when 1 left the square as it was.
     send ART_PICK art_pick --es game "$EXTRA_PATH" --es kind SQUARE --ei index 1 || fail "b: ART_PICK did not finish"
+    dump >/dev/null
+    if [ "$(py "print([g for g in j['games'] if not g['hidden'] and g['sourceId']=='home'][0]['art']['square'])")" = "$SQ_BEFORE" ]; then
+        send ART_PICK art_pick --es game "$EXTRA_PATH" --es kind SQUARE --ei index 2 || fail "b: ART_PICK did not finish"
+    fi
     note "pick: $(printf '%s' "$RESULT" | tr -d '\n')"
     dump
     show_games
@@ -123,32 +133,26 @@ print(rp(sq[0]))
     sh_ "ls -l '$MEDIA/square/' | grep -i '$NAME'"
 fi
 
-# --- c: delete the screenshot on the extra copy, fetch it back
-echo "== c: ART_DELETE screenshot, ART_FETCH on the extra copy"
+# --- c: a missing hero (removed on disk, not a Change art Delete, which keeps fetches off it) is fetched back
+echo "== c: hero file removed on disk, ART_FETCH on the extra copy"
 if [ -z "$EXTRA_PATH" ]; then fail "c: no extra copy"; else
-    send ART_DELETE art_delete --es game "$EXTRA_PATH" --es kind SCREENSHOT || fail "c: ART_DELETE did not finish"
-    note "delete: $(printf '%s' "$RESULT" | tr -d '\n')"
-    sh_ "ls -l '$MEDIA/screenshot/' 2>/dev/null | grep -i '$NAME'" || note "(no screenshot file after the delete)"
+    sh_ "rm -f '$MEDIA/hero/$NAME'.*"
+    send ART_RESCAN art_rescan || fail "c: ART_RESCAN did not finish"
     send ART_FETCH art_fetch --es game "$EXTRA_PATH" || fail "c: ART_FETCH did not finish"
     note "fetch: $(printf '%s' "$RESULT" | tr -d '\n')"
-    dump
+    dump || fail "c: ART_DUMP did not answer"
     show_games
     C=$(py "
 rp = $REFPATH
-sh = [g['art']['screenshot'] for g in j.get('games', [])]
-if len(sh) < 2: print('missing a copy'); sys.exit()
-if not all(sh): print('a copy shows no screenshot: %s' % sh); sys.exit()
-if sh[0] != sh[1]: print('refs differ: %s' % sh); sys.exit()
-print(rp(sh[0]))
-")
+hs = [g['art']['hero'] for g in j.get('games', [])]
+if not all(hs): print('a copy shows no hero: %s' % hs); sys.exit()
+if len(set(hs)) != 1: print('copies differ: %s' % hs); sys.exit()
+print(rp(hs[0]))")
     case "$C" in
-        "$MEDIA/screenshot/"*) if [ "$(sh_ "[ -f '$C' ] && echo y")" = y ]; then pass "c: screenshot fetched back into the home folder, both copies show it: $C"; else fail "c: screenshot file missing: $C"; fi ;;
+        "$MEDIA/hero/"*) if [ "$(sh_ "[ -f '$C' ] && echo y")" = y ]; then pass "c: hero fetched back into the home folder, both copies show it: $C"; else fail "c: hero file missing: $C"; fi ;;
         *) fail "c: $C" ;;
     esac
-    sh_ "ls -l '$MEDIA/screenshot/' | grep -i '$NAME'"
 fi
-
-# --- d: nothing new under .sources
 echo "== d: no new files under Roms/.sources"
 AFTER_SOURCES=$(sources_files)
 NEW=$(comm -13 <(printf '%s\n' "$BEFORE_SOURCES") <(printf '%s\n' "$AFTER_SOURCES") | grep .)
