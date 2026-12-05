@@ -509,7 +509,7 @@ class GridTilesTest {
         assertEquals(TileArt("l", TileFit.HERO), art(all, CarouselArt.LANDSCAPE))
         assertEquals(TileArt("p", TileFit.CROP), art(all, CarouselArt.PORTRAIT))
         assertEquals(TileArt("b2", TileFit.CROP), art(carded(shot = "shot", box2d = "b2"), CarouselArt.PORTRAIT))
-        assertEquals(TileArt("h", TileFit.HERO), art(carded(shot = "shot", hero = "h"), CarouselArt.LANDSCAPE))
+        assertEquals(TileArt("h", TileFit.CROP), art(carded(shot = "shot", hero = "h"), CarouselArt.LANDSCAPE))
     }
 
     // Square and Landscape fall to the real screenshot, never the landscape art held in its place or a hero kept as one.
@@ -559,7 +559,7 @@ class GridTilesTest {
         val abstract = TileArt(abstractArtUrl("GBA", "Zelda.gba"), TileFit.CROP)
         val all = carded(shot = "shot", square = "sq", landscape = "l", hero = "h")
         assertEquals(TileArt("l", TileFit.HERO), gridLandscapeArt(all))
-        assertEquals(TileArt("h", TileFit.HERO), gridLandscapeArt(all, failed = setOf("l")))
+        assertEquals(TileArt("h", TileFit.CROP), gridLandscapeArt(all, failed = setOf("l")))
         assertEquals(TileArt("shot", TileFit.CROP), gridLandscapeArt(all, failed = setOf("l", "h")))
         assertEquals(abstract, gridLandscapeArt(all, failed = setOf("l", "h", "shot")))
         assertEquals(abstract, gridLandscapeArt(carded(shot = "hs", heroShot = true)))   // a hero kept as the screenshot is not a real one
