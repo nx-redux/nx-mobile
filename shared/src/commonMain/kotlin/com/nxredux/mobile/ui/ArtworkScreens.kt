@@ -63,7 +63,7 @@ import com.nxredux.mobile.ui.nx.NxTextPrompt
 
 
 /** The Artwork page's label above its words, as "Settings" above Settings' ([SettingsRootScreen]). */
-internal const val ARTWORK_TITLE = "Artwork"
+internal const val ARTWORK_TITLE = "Artwork & Metadata"
 
 /**
  * Tools → Artwork and its pages: the Artwork page in the Settings root's look ([SettingsRootScreen]), the pages under it
