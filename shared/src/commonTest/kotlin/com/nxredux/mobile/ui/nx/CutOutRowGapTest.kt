@@ -18,11 +18,11 @@ class CutOutRowGapTest {
     private val screens = listOf(640f to 312f, 640f to 436f, 411f to 791f, 915f to 287f)
 
     private fun portraitRow(w: Float, h: Float) =
-        gameCarouselPlace(h, w, carouselCardAspect(CarouselArt.PORTRAIT), captionH(w, h)).g
+        gameCarouselPlace(h, w, carouselCardAspect(CarouselArt.PORTRAIT), captionH(w, h), gameCaptionH(nameH, rowH, 1)).g
 
     private fun cutOutRow(w: Float, h: Float): RowGeometry {
         val band = backdropRowPlace(BackdropSlot.BOX, true, h, 0f, captionH(w, h), bodyW = w).g
-        return band.copy(gap = cutOutRowGap(h, w, captionH(w, h)))
+        return band.copy(gap = cutOutRowGap(h, w, captionH(w, h), gameCaptionH(nameH, rowH, 1)))
     }
 
     /** The space between item [a]'s and item [a] + 1's drawn edges with the row at rest on [at]. */

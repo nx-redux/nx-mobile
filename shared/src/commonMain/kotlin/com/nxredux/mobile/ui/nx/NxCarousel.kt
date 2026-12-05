@@ -170,7 +170,7 @@ private fun GameListCarousel(
         val bodyW = maxWidth.value
         val rows = remember(area, bodyW, cardAspect, nameH, rowH) { gameCaptionRowCount(area, bodyW, cardAspect, nameH, rowH) }
         val captionH = gameCaptionH(nameH, rowH, rows)
-        val place = gameCarouselPlace(area, bodyW, cardAspect, captionH)
+        val place = gameCarouselPlace(area, bodyW, cardAspect, captionH, gameCaptionH(nameH, rowH, 1))
         val g = place.g
         if (g.itemW <= 1f || g.itemH <= 1f || tiles.isEmpty()) return@BoxWithConstraints
 

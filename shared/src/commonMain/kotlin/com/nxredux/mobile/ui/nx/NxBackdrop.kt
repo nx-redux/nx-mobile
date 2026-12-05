@@ -343,11 +343,11 @@ internal fun RowGeometry.grown(s: Float): RowGeometry = copy(itemW = itemW * s, 
 
 /**
  * The gap between neighbouring cut-outs in a game list's horizontal Backdrop row: the Portrait card row's on the same
- * box ([gameCarouselPlace] with its caption reserve [captionH] and [bodyW]), so switching Art type between the two
+ * box ([gameCarouselPlace] with its caption reserve [captionH], the one-row [usualCaptionH] and [bodyW]), so switching Art type between the two
  * keeps the spacing.
  */
-internal fun cutOutRowGap(boxDp: Float, bodyW: Float, captionH: Float): Float =
-    gameCarouselPlace(boxDp, bodyW, carouselCardAspect(CarouselArt.PORTRAIT), captionH).g.gap
+internal fun cutOutRowGap(boxDp: Float, bodyW: Float, captionH: Float, usualCaptionH: Float): Float =
+    gameCarouselPlace(boxDp, bodyW, carouselCardAspect(CarouselArt.PORTRAIT), captionH, usualCaptionH).g.gap
 
 /**
  * A cut-out's drawn width in a [slotW] x [slotH] slot, dp: a picture of [aspect] (width over height) fitted whole,
@@ -590,7 +590,7 @@ fun NxBackdrop(
         val gameWidths = if (games != null) cutOutWidths(g, games, aspects) { known[it] } else null
         val rowLook = when {
             gameWidths != null -> look.copy(
-                g = g.copy(gap = cutOutRowGap(maxHeight.value, maxWidth.value, captionH)),
+                g = g.copy(gap = cutOutRowGap(maxHeight.value, maxWidth.value, captionH, gameCaptionH(nameH, infoRowH, 1))),
                 widths = gameWidths,
             )
             widths != null -> look.copy(g = g.copy(gap = g.gap * CONTENT_SLOT_GAP_K), widths = widths)

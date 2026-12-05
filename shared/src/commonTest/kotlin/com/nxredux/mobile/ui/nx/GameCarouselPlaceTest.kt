@@ -22,12 +22,13 @@ class GameCarouselPlaceTest {
     private val nova = Screen("Nova", 640f, 480f)
     private val phone = Screen("phone", 914f, 411f)
     private val small = Screen("small", 427f, 320f)
-    private val screens = listOf(nova, phone, small)
+    private val tablet = Screen("tablet", 1280f, 800f)
+    private val screens = listOf(nova, phone, small, tablet)
     private val arts = listOf(CarouselArt.PORTRAIT, CarouselArt.SQUARE, CarouselArt.LANDSCAPE)
 
     private fun rows(s: Screen, art: CarouselArt) = gameCaptionRowCount(s.box, s.w, carouselCardAspect(art), nameH, rowH)
     private fun place(s: Screen, art: CarouselArt) =
-        gameCarouselPlace(s.box, s.w, carouselCardAspect(art), gameCaptionH(nameH, rowH, rows(s, art)))
+        gameCarouselPlace(s.box, s.w, carouselCardAspect(art), gameCaptionH(nameH, rowH, rows(s, art)), gameCaptionH(nameH, rowH, 1))
 
     /** The centre of the card [d] steps from the selection as drawn: its unscaled box's top, plus half of it (scaled about its centre). */
     private fun centre(p: GameCarouselPlace, d: Float) = p.cardTop(d) + p.g.itemH / 2
@@ -44,17 +45,19 @@ class GameCarouselPlaceTest {
             assertEquals(p.selTop, s.box - captionBottom, 1f, label)
             assertEquals(p.selTop + p.g.itemH + CAPTION_GAP, p.captionTop, 1e-3f, label)
             assertTrue(captionBottom <= s.box, "$label: caption bottom $captionBottom over the tab row at ${s.box}")
-            assertTrue(p.selTop >= CAROUSEL_TOP_BREATH - 1e-3f, "$label: selection top ${p.selTop}")
+            assertTrue(p.selTop >= CAROUSEL_BLOCK_MARGIN - 1e-3f, "$label: margin over the block ${p.selTop}")
+            assertTrue(s.box - captionBottom >= CAROUSEL_BLOCK_MARGIN - 1e-3f, "$label: margin under the block")
         }
     }
 
-    // No side card's bottom is under the selected card's, at rest or sliding, so none reaches the caption; the direct
-    // neighbours sit level with it where the box's centre would put them lower; cards further out stay on the centre.
-    @Test fun the_side_cards_centre_on_the_box_but_never_below_the_selection() {
-        for (s in screens) for (art in arts) {
+    // Side cards stand centred on a line a little under the selected card's centre, so the smaller the card the higher
+    // its bottom; none is under the selected card's, at rest or sliding, so none reaches the caption.
+    @Test fun the_side_cards_centre_a_little_under_the_selected_cards_centre() {
+        for (s in screens.take(3)) for (art in arts) {
             val p = place(s, art)
             val label = "${s.name} $art"
             val selBottom = p.selTop + p.g.itemH
+            val line = p.selTop + p.g.itemH * (0.5f + CAROUSEL_SIDE_DROP)
             assertEquals(p.selTop + p.g.itemH / 2, centre(p, 0f), 1e-3f, label)
             var d = 0f
             while (d <= 4f) {
@@ -62,11 +65,14 @@ class GameCarouselPlaceTest {
                 assertTrue(bottom(p, d) <= p.captionTop - CAPTION_GAP + 1e-3f, "$label at $d")
                 d += 0.05f
             }
-            val clamped = s.box / 2 + p.g.itemH * p.g.sideScale(1f) / 2 > selBottom
-            if (clamped) assertEquals(selBottom, bottom(p, 1f), 1e-3f, label) else assertEquals(s.box / 2, centre(p, 1f), 1e-3f, label)
-            for (far in listOf(2f, 3f, 3.5f)) {
-                if (bottom(p, far) < selBottom - 1e-3f) assertEquals(s.box / 2, centre(p, far), 1e-3f, "$label at $far")
+            for (n in listOf(1f, 2f, 3f, 3.5f)) assertEquals(line, centre(p, n), 1e-3f, "$label at $n")
+            // The row's scale has a floor past a few steps, where the cards stop shrinking and so stop rising.
+            var last = selBottom
+            for (n in listOf(1f, 2f, 3f)) {
+                assertTrue(bottom(p, n) < last - 1e-3f, "$label at $n: ${bottom(p, n)} not above $last")
+                last = bottom(p, n)
             }
+            assertTrue(bottom(p, 3.5f) <= last + 1e-3f, label)
         }
     }
 
@@ -86,18 +92,25 @@ class GameCarouselPlaceTest {
         assertTrue(sm.g.itemH < p.g.itemH)
     }
 
-    // The info rows a screen keeps, for Portrait cards: the Nova and the phone all three, the small screen the title's
-    // one line. More rows never take the card under its share of the box.
+    // The info rows a screen keeps, for Portrait cards: the phone and the small screen the title's one line, the
+    // Nova and a tablet more. Every screen keeps the margin over and under its block, and the card at its usual size
+    // wherever one row leaves the margin.
     @Test fun each_screen_keeps_the_rows_it_has_room_for() {
-        assertEquals(3, rows(nova, CarouselArt.PORTRAIT))
-        assertEquals(3, rows(phone, CarouselArt.PORTRAIT))
+        assertEquals(1, rows(phone, CarouselArt.PORTRAIT))
         assertEquals(1, rows(small, CarouselArt.PORTRAIT))
+        assertEquals(3, rows(nova, CarouselArt.PORTRAIT))
+        assertTrue(rows(tablet, CarouselArt.PORTRAIT) >= 2)
         for (s in screens) for (art in arts) {
             val n = rows(s, art)
-            if (n > 1) {
-                val one = gameCarouselPlace(s.box, s.w, carouselCardAspect(art), gameCaptionH(nameH, rowH, 1)).g.itemH
-                val h = gameCarouselPlace(s.box, s.w, carouselCardAspect(art), gameCaptionH(nameH, rowH, n)).g.itemH
-                assertTrue(h >= minOf(one, GAME_CARD_MIN_SHARE * s.box) - 0.01f, "${s.name} $art")
+            val p = place(s, art)
+            val label = "${s.name} $art"
+            val under = s.box - (p.captionTop + gameCaptionH(nameH, rowH, n))
+            assertTrue(p.selTop >= CAROUSEL_BLOCK_MARGIN - 1e-3f && under >= CAROUSEL_BLOCK_MARGIN - 1e-3f, label)
+            val usual = carouselRowPlace(s.box, CAPTION_GAP + gameCaptionH(nameH, rowH, 1), s.w, cardAspect = carouselCardAspect(art)).g
+            if (n > 1) assertEquals(usual, p.g, label)
+            if (n < GAME_CAPTION_MAX_ROWS) {
+                val more = (s.box - usual.itemH - CAPTION_GAP - gameCaptionH(nameH, rowH, n + 1)) / 2
+                assertTrue(more < CAROUSEL_BLOCK_MARGIN, "$label: another row would still leave $more")
             }
         }
     }
