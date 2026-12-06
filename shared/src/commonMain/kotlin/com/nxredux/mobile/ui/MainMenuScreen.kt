@@ -52,7 +52,7 @@ import com.nxredux.mobile.ui.nx.HOME_ICONS_CENTRE
 import com.nxredux.mobile.ui.nx.HomeCarouselScreen
 import com.nxredux.mobile.ui.nx.HomeListScreen
 import com.nxredux.mobile.ui.nx.HomeGridScreen
-import com.nxredux.mobile.ui.nx.SmallConsolesGrid
+import com.nxredux.mobile.ui.nx.SmallMenuGrid
 import com.nxredux.mobile.ui.nx.gridTopGap
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.nx.HomeSheetUi
@@ -260,9 +260,10 @@ fun MainMenuScreen(
                                 val whole = homeFrameHere(squareIsPortrait = true)   // Home's own frame, so the header lines up
                                 // At least twice the icons' centre tall, so the title's two lines centre on the icons.
                                 val header = whole?.let { homeStatsHeader(it, GRID_TITLE_LINES, minHeight = 2 * HOME_ICONS_CENTRE) }
-                                // A small screen's consoles as the Games tab's Landscape Grid lays its games.
-                                if (screen.category == MenuCategory.CONSOLES && small) SmallConsolesGrid(
-                                    tiles, selection, onSelect, onOpen, onLongPress, onGridLayout, layoutKey = layoutKey,
+                                // A small screen's tabs as the Games tab's Landscape Grid lays its games, Tools' tiles square.
+                                if (small) SmallMenuGrid(
+                                    tiles, selection, onSelect, onOpen, onLongPress, onGridLayout,
+                                    square = screen.category == MenuCategory.TOOLS, layoutKey = layoutKey,
                                 ) else NxTileGrid(
                                     tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                     onColumns = onGridLayout, tileInfo = tileInfo, layoutKey = layoutKey,

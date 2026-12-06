@@ -124,37 +124,36 @@ internal fun GamesGridScreen(
         UnitTileGrid(
             entries.size, across, gamesGridTileUnits(art), u, g, selection, onSelect, onOpen, onLongPress, layoutKey,
             itemKey = { entries[it].game.path },
-        ) { i, focused, at ->
+        ) { i, lit, focused, at ->
             val entry = entries[i]
-            HomeLitSquare(i, selection) { lit ->
-                val tint = homeArtTint(mode, lit, focused, gameArt = true)
-                if (art == GridArt.LANDSCAPE) LandscapeGameTile(entry, lit, tint, at)
-                else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = TILE_RADIUS, modifier = at)
-            }
+            val tint = homeArtTint(mode, lit, focused, gameArt = true)
+            if (art == GridArt.LANDSCAPE) LandscapeGameTile(entry, lit, tint, at)
+            else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = TILE_RADIUS, modifier = at)
         }
         GamesTopBlock(entries, selection, line, place, u, iconsRoom)
     }
 }
 
 /**
- * The Consoles tab's Grid on a small screen: the console logos as a game list's Landscape Grid lays its games (the same
- * landscape tiles on Home's unit grid, [gamesGridUnits], placed and scrolled as [GamesGridScreen]'s), so the two pages
- * match; the logo is lit on the selection ([MenuMarkCell]). Reports its consoles across through [onColumns].
+ * A main menu tab's Grid on a small screen: its tiles as a game list's Landscape Grid lays its games (the same units,
+ * [gamesGridUnits], placed and scrolled as [GamesGridScreen]'s), so the pages match. Consoles' logos and Collections'
+ * names take the landscape tiles; [square] tiles (Tools' icons) half as wide on the same units, twice as many across.
+ * The mark is lit on the selection ([MenuMarkCell]). Reports its tiles across through [onColumns].
  */
 @Composable
-internal fun SmallConsolesGrid(
+internal fun SmallMenuGrid(
     tiles: List<GridTile>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-    onColumns: (Int) -> Unit, modifier: Modifier = Modifier, layoutKey: Any? = null,
+    onColumns: (Int) -> Unit, square: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
         val u = remember(frame) { gamesGridUnits(homeUnits(frame), GridArt.LANDSCAPE) }
-        val across = gamesGridColumns(u.cols, GridArt.LANDSCAPE)
+        val units = gamesGridTileUnits(if (square) GridArt.SQUARE else GridArt.LANDSCAPE)
+        val across = (u.cols / units).coerceAtLeast(1)
         LaunchedEffect(across, layoutKey, onColumns) { onColumns(across) }
         val g = remember(u) { HomeGridGeometry(HOME_GRID_TOP, HOME_VIEW_TOP, u.h) }
-        val units = gamesGridTileUnits(GridArt.LANDSCAPE)
-        UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, _, at ->
-            HomeLitSquare(i, selection) { lit -> MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at) }
+        UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, lit, _, at ->
+            MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at)
         }
     }
 }
@@ -163,19 +162,22 @@ internal fun SmallConsolesGrid(
  * [count] tiles [units] units wide and two tall, [across] a row, on Home's unit grid [u] placed at [g], as Home's Calm
  * grid scrolls: the first row rests at the top, a later one is centred in the view ([homeGridScroll], eased), a vertical
  * drag scrolls, and the edges fade while more is that way. Only the rows in view (and one either side) are composed.
- * [tile] draws tile i at its place ([at], taps included), [focused] while its row holds the selection; [itemKey] keeps a
- * tile's state with its item.
+ * [tile] draws tile i at its place ([at], taps included), [lit] while selected, [focused] while its row holds the
+ * selection; [itemKey] keeps a tile's state with its item. [selection] is read through its latest value, so a caller
+ * whose reader is not itself observed still moves the grid.
  */
 @Composable
 internal fun UnitTileGrid(
     count: Int, across: Int, units: Int, u: HomeUnits, g: HomeGridGeometry, selection: () -> Int,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, layoutKey: Any?,
-    itemKey: (Int) -> Any, tile: @Composable (i: Int, focused: Boolean, at: Modifier) -> Unit,
+    itemKey: (Int) -> Any, tile: @Composable (i: Int, lit: Boolean, focused: Boolean, at: Modifier) -> Unit,
 ) {
+    val latest = rememberUpdatedState(selection)
+    val selected = remember { { latest.value() } }
     val gridRows = (count + across - 1) / across
     val tileH = u.span(2)
     val pitch = tileH + u.gap
-    val focusRow by remember(across) { derivedStateOf { selection().takeIf { it >= 0 }?.let { it / across } } }
+    val focusRow by remember(across) { derivedStateOf { selected().takeIf { it >= 0 }?.let { it / across } } }
 
     val scroll = remember(layoutKey) { Animatable(0f) }
     val maxScroll = homeGridScrollEnd(gridRows, u, g)
@@ -212,8 +214,9 @@ internal fun UnitTileGrid(
                 if (i >= count) break
                 key(itemKey(i)) {
                     val at = Modifier.offset(u.x(k * units).dp, (g.top + r * pitch).dp).size(u.span(units).dp, tileH.dp)
-                        .homeTaps(i, selection, onSelect, onOpen, onLongPress)
-                    tile(i, focusRow == r, at)
+                        .homeTaps(i, selected, onSelect, onOpen, onLongPress)
+                    val lit by remember(i) { derivedStateOf { selected() == i } }
+                    tile(i, lit, focusRow == r, at)
                 }
             }
         }
