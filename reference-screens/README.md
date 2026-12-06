@@ -90,3 +90,8 @@ takes 38% of the width, 28% on nx_333 so its names reach further.
 
 Advance Wars selected. As with Mix art: the rows narrowed, the selected game's 3D box drawn whole and dimmed in the
 box on the right (38% of the width, 28% on nx_333).
+
+## Game list, List, 2D box art (`game-list-list-2d-box.webp`)
+
+Advance Wars selected. As with 3D box art: the selected game's 2D cover drawn whole and dimmed in the box on the
+right (38% of the width, 28% on nx_333).
