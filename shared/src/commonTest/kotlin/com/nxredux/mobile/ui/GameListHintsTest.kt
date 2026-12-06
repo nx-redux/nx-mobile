@@ -128,6 +128,8 @@ class GameListHintsTest {
                 hasTopIcons = topIconsCoverHints(touchscreen = false, topIcons = parentOnly)),
         )
         assertTrue(topIconsCoverHints(touchscreen = true, topIcons = launcherTopActions(onHint = {}, canSearch = true)))
+        // A small screen keeps the Layout icon alone: Recent and Search stay hints.
+        assertFalse(topIconsCoverHints(touchscreen = true, topIcons = launcherTopActions(onHint = {}, canSearch = true, onLayout = {}, layoutOnly = true)))
         assertFalse(topIconsCoverHints(touchscreen = true, topIcons = emptyList()))
     }
 

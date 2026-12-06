@@ -32,6 +32,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import com.nxredux.mobile.shared.res.Res
+import com.nxredux.mobile.shared.res.nav_icon_recent
+import com.nxredux.mobile.shared.res.nav_icon_search
 import com.nxredux.mobile.shared.res.nav_icon_top_screen
 import org.jetbrains.compose.resources.painterResource
 import com.nxredux.mobile.settings.MenuCategory
@@ -505,9 +507,11 @@ internal fun mainRowHasMenu(row: MainRow?, category: MenuCategory?): Boolean = w
 
 /**
  * Whether the top icons already offer Recent and Search, so the bottom row leaves their hints out: only a touchscreen's
- * do. Without one the Kids Parent icon can stand there alone.
+ * do, and not a small screen's, whose Layout icon stands there alone. Without a touchscreen the Kids Parent icon can
+ * stand there alone.
  */
-internal fun topIconsCoverHints(touchscreen: Boolean, topIcons: List<TopIconAction>): Boolean = touchscreen && topIcons.isNotEmpty()
+internal fun topIconsCoverHints(touchscreen: Boolean, topIcons: List<TopIconAction>): Boolean =
+    touchscreen && topIcons.any { it.art == Res.drawable.nav_icon_recent || it.art == Res.drawable.nav_icon_search }
 
 /**
  * The main menu's bottom-row hints beside the tabs: contextual actions for the highlighted [row] first (Options when
