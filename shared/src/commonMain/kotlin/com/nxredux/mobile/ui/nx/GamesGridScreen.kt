@@ -251,28 +251,24 @@ private fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, m
 
 private val TILE_RADIUS = 8.dp
 
-/** The selected game's name in the accent, its place in the list beside it, then its console and its stats line, on the icons' line. */
+/** The selected game's name in the accent, its place in the list, its console and its stats line, on one line under the tab words. */
 @Composable
 private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, iconsRoom: Dp) {
     val entry = entries.getOrNull(selection()) ?: return
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     Box(
-        Modifier.fillMaxWidth().height((2 * HOME_ICONS_CENTRE).dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp + iconsRoom),
+        Modifier.fillMaxWidth().height(HOME_DETAILS_H.dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp + iconsRoom),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    entry.shown, color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(18f), lineHeight = homeSp(20f),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                )
-                place()?.let { Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(13f), maxLines = 1, softWrap = false) }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(entry.system.displayName, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(12f), lineHeight = homeSp(16f), maxLines = 1, softWrap = false)
-                HomeFactsLine(line(), homeSp(12f), Modifier.weight(1f).height(homeSp(16f).value.dp))
-            }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                entry.shown, color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f), lineHeight = homeSp(20f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            )
+            place()?.let { Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(13f), maxLines = 1, softWrap = false) }
+            Text(entry.system.displayName, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(12f), lineHeight = homeSp(16f), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 4.dp))
+            HomeFactsLine(line(), homeSp(12f), Modifier.weight(1f).height(homeSp(16f).value.dp))
         }
     }
 }

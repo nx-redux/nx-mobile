@@ -27,10 +27,12 @@ private const val HOME_TV_SHORT = 600f
 
 /** The top icons' centre, dp from the body's top: the top block centres on it too. */
 internal const val HOME_ICONS_CENTRE = 38f
-/** The first grid row's top, under the top block. */
-internal const val HOME_GRID_TOP = 84f
+/** The selection's details: one line at the body's top, right under the tab words ([HomeDetailsLine]). */
+internal const val HOME_DETAILS_H = 40f
+/** The first grid row's top, a gap under the details' line. */
+internal const val HOME_GRID_TOP = HOME_DETAILS_H + HOME_GAP
 /** The top of the grid's visible room once it scrolls: a 20 dp fade from here to [HOME_GRID_TOP]. */
-internal const val HOME_VIEW_TOP = 64f
+internal const val HOME_VIEW_TOP = HOME_GRID_TOP - 20f
 /** Solid black between the bottom fade and the tools strip. */
 internal const val HOME_STRIP_MARGIN = 8f
 /** The standard scroll fade. */

@@ -27,9 +27,9 @@ class GridCellWidthTest {
     }
 
     @Test fun underAHeaderTheFirstRowStartsOnHomesLine() {
-        assertEquals(HOME_GRID_TOP - 76f, gridTopGap(header = 76f, tools = false))
+        assertEquals(12f, gridTopGap(header = HOME_DETAILS_H, tools = false))   // the details' line, then Home's gap
         assertEquals(0f, gridTopGap(header = 96f, tools = false))
-        assertEquals(0f, gridTopGap(header = 76f, tools = true))
+        assertEquals(0f, gridTopGap(header = HOME_DETAILS_H, tools = true))
         assertEquals(null, gridTopGap(header = null, tools = false))
     }
 }

@@ -545,7 +545,7 @@ internal fun gameListTitleIcons(
 }
 
 /**
- * A game list's two-line header ([gameListTopStats]), as the main menu's (Consoles' name over its count, [GridTitleLines]):
+ * A game list's two-line header ([gameListTopStats]), as Home List's header:
  * the title in Home's strip type on the first line, the selected game's [facts] on one line under it ([HomeFactsLine]),
  * the block centred in the header as [homeStatsHeader] centres it, short of the [titleIcons] at the right. Its height is
  * the same whatever is selected, so the list never moves. No game selected (no line to show): the title alone, on the icons'

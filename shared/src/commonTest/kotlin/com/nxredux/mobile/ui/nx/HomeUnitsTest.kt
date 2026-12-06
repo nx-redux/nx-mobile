@@ -28,8 +28,8 @@ class HomeUnitsTest {
         val u = homeUnits(frame(933f, 700f, 38f, inSkin = true))
         assertEquals(HomeFace.HANDHELD, u.face); assertEquals(12, u.cols)
     }
-    // A short body (a landscape skin's glass): two more columns, so a whole row and the strip fit under the top block.
-    @Test fun shortSkinLandscapeAddsColumns() = assertEquals(6, homeUnits(frame(427f, 340f, 28f, inSkin = true)).cols)
+    // A short body (a landscape skin's glass): under the one-line details a whole row fits at four columns.
+    @Test fun shortSkinLandscapeKeepsItsColumns() = assertEquals(4, homeUnits(frame(427f, 340f, 28f, inSkin = true)).cols)
     @Test fun tabletIsTv() {
         val u = homeUnits(frame(1316f, 779f, 38f))
         assertEquals(HomeFace.TV, u.face); assertEquals(12, u.cols); assertEquals(196.67f, u.span(2), 0.01f)

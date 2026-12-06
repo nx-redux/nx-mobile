@@ -65,11 +65,10 @@ import com.nxredux.mobile.ui.nx.MinimalSelected
 import androidx.compose.ui.zIndex
 import com.nxredux.mobile.ui.nx.LocalHasTouchscreen
 import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.GridTitleLines
-import com.nxredux.mobile.ui.nx.homeStripPitch
+import com.nxredux.mobile.ui.nx.GridTitleLine
+import com.nxredux.mobile.ui.nx.HOME_DETAILS_H
 import com.nxredux.mobile.ui.nx.titledListTop
 import com.nxredux.mobile.ui.nx.nxTextScale
-import com.nxredux.mobile.ui.nx.homeStripLineH
 import com.nxredux.mobile.ui.nx.homeStatsHeader
 import com.nxredux.mobile.ui.nx.homeFrameHere
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -265,13 +264,12 @@ fun MainMenuScreen(
                         val small = smallScreen()
                         slot { m ->
                             BoxWithConstraints(m) {
-                                // Home's stats header in the room left of Recent and Search ([homeStatsHeader], two
-                                // lines): Consoles and Collections show the selected one's name and count there, Tools
-                                // the selected tool's name and place ([GridTitleLines], [gridTabTitleShown]); every tab's tiles start under
-                                // it, as Home's page does, whatever it shows.
-                                val whole = homeFrameHere(squareIsPortrait = true)   // Home's own frame, so the header lines up
-                                // At least twice the icons' centre tall, so the title's two lines centre on the icons.
-                                val header = whole?.let { homeStatsHeader(it, GRID_TITLE_LINES, minHeight = 2 * HOME_ICONS_CENTRE) }
+                                // The details' line under the tab words, as Home's: Consoles and Collections show the
+                                // selected one's name and count there, Tools the selected tool's name and place
+                                // ([GridTitleLine], [gridTabTitleShown]); every tab's tiles start under it, as Home's
+                                // page does, whatever it shows.
+                                val whole = homeFrameHere(squareIsPortrait = true)   // Home's own frame, so the line lines up
+                                val header = whole?.let { HOME_DETAILS_H }
                                 // A small screen's tabs as the Games tab's Landscape Grid lays its games, Tools' tiles square.
                                 if (small) SmallMenuGrid(
                                     tiles, selection, onSelect, onOpen, onLongPress, onGridLayout,
@@ -279,18 +277,17 @@ fun MainMenuScreen(
                                 ) else NxTileGrid(
                                     tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                     onColumns = onGridLayout, tileInfo = tileInfo, layoutKey = layoutKey,
-                                    modifier = Modifier.padding(top = header?.height?.dp ?: iconsRoom),
+                                    modifier = Modifier.padding(top = header?.dp ?: iconsRoom),
                                     // Consoles' tiles show their logo alone ([GridTileKind.LOGO]).
                                     consoles = screen.category == MenuCategory.CONSOLES,
                                     // Under the header the rows start on Home's line and rest there, as Home's do ([gridTopGap]).
-                                    topGap = gridTopGap(header?.height, screen.category == MenuCategory.TOOLS),
+                                    topGap = gridTopGap(header, screen.category == MenuCategory.TOOLS),
                                     restAtTop = header != null,
                                 )
                                 // Drawn after the grid, so a scrolled grid's top fade does not cover it.
                                 if (whole != null && header != null && gridTabTitleShown(chrome, dual)) {
                                     val inset = nxPageInset()
-                                    val titleWidth = (maxWidth - inset.start - inset.end).value - iconsWidth
-                                    GridTabTitle(tiles, selection, inset.start.value, header.stripTop, titleWidth, homeStripLineH(whole), homeStripPitch(whole))
+                                    GridTabTitle(tiles, selection, inset.start.value, (maxWidth - inset.start - inset.end).value)
                                 }
                             }
                         }
@@ -385,15 +382,15 @@ fun MainMenuScreen(
 }
 
 /**
- * A Grid Consoles or Collections tab's header: the selected tile's name over its count ([gridTitle], [GridTitleLines]);
+ * A Grid Consoles or Collections tab's details' line: the selected tile's name and its count ([gridTitle], [GridTitleLine]);
  * nothing for any other tile. Reads [selection] here, so a step recomposes this header, not the tab's page.
  */
 @Composable
-private fun GridTabTitle(tiles: List<GridTile>, selection: () -> Int, gutter: Float, top: Float, width: Float, lh: Float, pitch: Float) {
+private fun GridTabTitle(tiles: List<GridTile>, selection: () -> Int, gutter: Float, width: Float) {
     val at = selection()
     val title = gridTitle(tiles.getOrNull(at), placeLabel(at, tiles.size)) ?: return
     Box(Modifier.fillMaxSize().pageFixed()) {
-        GridTitleLines(title.name, title.count, title.label, gutter, top, width, lh, pitch)
+        GridTitleLine(title.name, title.count, title.label, gutter, width)
     }
 }
 
@@ -583,9 +580,6 @@ internal fun mainRowTakesTwoTaps(row: MainRow?): Boolean = mainRowLaunchesGame(r
 /** Home's stats and library cards and the tools strip's own squares: opened on a second tap, as a pinned tool. */
 private fun homeSquare(row: MainRow?): Boolean =
     row == MainRow.MonthCard || row == MainRow.MostPlayedCard || row == MainRow.AllGames || row is MainRow.MoreTools
-
-/** The lines of Home's stats header a main menu Grid's title takes: the name, then the count. */
-private const val GRID_TITLE_LINES = 2
 
 /** How much of the bottom tab row's empty top the page above takes: the gap over the tab words, less this. */
 private val TAB_ROW_PULL = MENU_TAB_ROW_PULL

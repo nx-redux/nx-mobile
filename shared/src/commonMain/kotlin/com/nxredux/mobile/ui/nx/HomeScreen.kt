@@ -79,20 +79,20 @@ internal fun BoxWithConstraintsScope.homeFrameHere(squareIsPortrait: Boolean = f
 }
 
 /**
- * A main menu Grid's title in its header ([homeStatsHeader]'s places, the strip's type): the selected console's or
- * collection's [name] on the first line, its game [count] on the second as Home's "5 achievements" (the number bright,
- * the word grey), or the [label] standing in its place, grey; the count's line empty while unknown.
+ * A main menu Grid's title on the details' line under the tab words ([HOME_DETAILS_H], the strip's type): the selected
+ * console's or collection's [name], then its game [count] as Home's "5 achievements" (the number bright, the word grey),
+ * or the [label] standing in its place, grey; nothing after the name while the count is unknown.
  */
 @Composable
-internal fun GridTitleLines(name: String, count: Int?, label: String?, gutter: Float, top: Float, width: Float, lh: Float, pitch: Float) {
+internal fun GridTitleLine(name: String, count: Int?, label: String?, gutter: Float, width: Float) {
     val colors = LocalNxColors.current
-    val line = Modifier.fillMaxWidth().height(lh.dp)
-    Box(Modifier.offset(gutter.dp, top.dp).width(width.coerceAtLeast(0f).dp)) {
-        Row(line, Arrangement.Start, Alignment.CenterVertically) { StripText(name, colors.listText) }
-        if (label != null) Row(line.offset(y = pitch.dp), Arrangement.Start, Alignment.CenterVertically) { StripText(label, colors.hint) }
-        else if (count != null) Row(line.offset(y = pitch.dp), Arrangement.Start, Alignment.CenterVertically) {
-            StripText("$count", colors.listText); StripText(gamesWord(count), colors.hint)
-        }
+    Row(
+        Modifier.offset(gutter.dp, 0.dp).width(width.coerceAtLeast(0f).dp).height(HOME_DETAILS_H.dp),
+        Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+    ) {
+        StripText(name, colors.listText)
+        if (label != null) StripText(label, colors.hint)
+        else if (count != null) { StripText("$count", colors.listText); StripText(gamesWord(count), colors.hint) }
     }
 }
 

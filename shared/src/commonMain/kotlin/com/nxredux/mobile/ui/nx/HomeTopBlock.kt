@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -165,6 +166,23 @@ internal fun HomeKindBadge(kind: HomeKind, size: Dp = 26.dp, toolKind: ToolKind?
     Box(modifier.size(size).clip(CircleShape).background(LocalNxColors.current.accent), contentAlignment = Alignment.Center) {
         if (toolKind != null) Image(painterResource(toolIcon(toolKind)), null, Modifier.size(size * 0.55f), colorFilter = ColorFilter.tint(Color.Black))
         else HomeKindGlyph(kind, size * 0.55f, Color.Black)
+    }
+}
+
+/**
+ * The selection's details on one line under the tab words: a small badge ([kind], [toolKind]), the [name] (16 sp,
+ * accent, ellipsized first) and its [facts] (12 sp, the console alone where the whole line doesn't fit).
+ */
+@Composable
+internal fun HomeDetailsLine(name: String, kind: HomeKind, facts: HomeFacts, modifier: Modifier = Modifier, toolKind: ToolKind? = null) {
+    val colors = LocalNxColors.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HomeKindBadge(kind, size = 16.dp, toolKind = toolKind)
+        Text(
+            name, color = colors.accent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f),
+            lineHeight = homeSp(20f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+        )
+        Box(Modifier.padding(start = 6.dp).weight(1f, fill = false)) { HomeFactsRow(facts, colors.listText) }
     }
 }
 
