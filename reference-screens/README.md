@@ -95,3 +95,8 @@ box on the right (38% of the width, 28% on nx_333).
 
 Advance Wars selected. As with 3D box art: the selected game's 2D cover drawn whole and dimmed in the box on the
 right (38% of the width, 28% on nx_333).
+
+## Game list, List, Wheel art (`game-list-list-wheel.webp`)
+
+Advance Wars selected. The selected game's logo drawn whole and dimmed in the box on the right, centred in its
+height (38% of the width, 28% on nx_333).
