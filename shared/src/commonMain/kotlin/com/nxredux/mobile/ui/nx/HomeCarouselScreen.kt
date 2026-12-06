@@ -116,9 +116,8 @@ internal fun HomeCarouselScreen(
         val tv = u.face == HomeFace.TV
         val end = remember(rows) { homeGridEnd(rows, tv = false) }
         val strip = remember(rows, end) { (end until rows.size).toList() }
-        // The strip's squares: a unit on a handheld, the dock's size on a tablet.
-        val su = if (tv) u.copy(unit = HOME_DOCK_SQUARE) else u
-        val bottom = if (strip.isEmpty()) u.h else homeStripTop(su, hasTools = true) - HOME_STRIP_MARGIN - HOME_FADE
+        // The row's box ends where every page's content does, over the bottom row the tools sit in.
+        val bottom = homeViewBottom(u, strip.isNotEmpty())
         val top = if (tv) HOME_TV_GRID_TOP - 40f else 2 * HOME_ICONS_CENTRE
         // A short box (a small screen): the selected card at the left with its details beside it, as a game list's
         // Carousel there ([HomeLeftCarousel]).
@@ -128,7 +127,7 @@ internal fun HomeCarouselScreen(
                 rows, end, selection, view, held, onSelect, onOpen, onLongPress, gameInfo, signedIn, tabMenu, now, u,
                 (MENU_ICONS_TOP + MENU_ICONS_ROW).value, bottom,
             )
-            HomeToolsStrip(rows, strip, selection, su, centred = true, onSelect, onOpen, onLongPress)
+            HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
             return@BoxWithConstraints
         }
         val card = homeCarouselCard(bottom - top, tv)
@@ -203,7 +202,7 @@ internal fun HomeCarouselScreen(
         Box(Modifier.width(HOME_FADE.dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(ground, ground.copy(alpha = 0f)))))
         // role: the row's side fades into the ground
         Box(Modifier.align(Alignment.TopEnd).width(HOME_FADE.dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(ground.copy(alpha = 0f), ground))))
-        HomeToolsStrip(rows, strip, selection, su, centred = true, onSelect, onOpen, onLongPress)
+        HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
         if (tv) HomeTvDetails(rows, selection, stats, view, gameInfo, stored, signedIn, now, u, monthCells, centred = true)
         else HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, now, iconsWidth)
     }

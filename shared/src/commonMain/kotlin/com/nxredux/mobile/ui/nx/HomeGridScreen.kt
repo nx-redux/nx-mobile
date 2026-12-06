@@ -155,7 +155,7 @@ internal fun HomeGridScreen(
             HomeTvDetails(rows, selection, stats, view, gameInfo, stored, signedIn, now, u, monthCells)
         } else {
             HomeBottomFade(viewBottom)
-            HomeToolsStrip(rows, strip, selection, u, centred = false, onSelect, onOpen, onLongPress)
+            HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
             HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, now, iconsWidth)
         }
     }

@@ -73,6 +73,6 @@ internal fun HomeMinimalScreen(
                 view.strip, remember(stats) { homeMonthCells(stats.days, stats.monthDays) }, homeTopName(MainRow.MostPlayedCard, stats),
                 view.top?.let { gamePictures(it, null, frame.portrait).urls.firstOrNull() }, selection, u, onSelect, onOpen, onLongPress,
             )
-        } else HomeToolsStrip(rows, strip, selection, u, centred = false, onSelect, onOpen, onLongPress)
+        } else HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
     }
 }

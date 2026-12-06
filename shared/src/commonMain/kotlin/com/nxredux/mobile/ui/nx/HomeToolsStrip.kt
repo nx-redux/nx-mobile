@@ -110,26 +110,27 @@ internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, radius: 
 }
 
 /**
- * The tools strip on the tab row: [strip]'s rows (row indices into Home's rows) as unit squares under the grid's
- * columns on [u], from the left, or [centred] (Carousel). Never greyed.
+ * The pinned tools on the bottom row: [strip]'s rows (row indices into Home's rows) as [homeBarSquare] squares from the
+ * page inset ([homeBarX]), centred in the row ([homeStripTop]), in every Home layout. Never greyed.
  */
 @Composable
 internal fun BoxScope.HomeToolsStrip(
-    rows: List<MainRow>, strip: List<Int>, selection: () -> Int, u: HomeUnits, centred: Boolean,
+    rows: List<MainRow>, strip: List<Int>, selection: () -> Int, u: HomeUnits,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
 ) {
     if (strip.isEmpty()) return
-    val run = u.span(strip.size)
-    val start = if (centred) (u.w - run) / 2 else u.insetStart
     val top = homeStripTop(u, hasTools = true)
+    val size = homeBarSquare(u)
     strip.forEachIndexed { k, i ->
         val row = rows.getOrNull(i) ?: return@forEachIndexed
-        val x = start + k * (u.unit + u.gap)
         HomeLitSquare(i, selection) { lit ->
-            HomeStripSquare(row, lit, u.unit.dp, 8.dp, Modifier.offset(x.dp, top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress))
+            HomeStripSquare(row, lit, size.dp, HOME_BAR_RADIUS, Modifier.offset(homeBarX(u, k).dp, top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress))
         }
     }
 }
+
+/** A bottom-row tool square's corners. */
+private val HOME_BAR_RADIUS = 6.dp
 
 /** [content] with whether row [i] is selected, read in this scope only, so a step recomposes the two squares it touches. */
 @Composable
