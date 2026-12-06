@@ -108,6 +108,13 @@ internal fun homeListAnchorUniform(count: Int, pitch: Int, s: Int): Pair<Int, In
 internal fun homeListTopPx(start: Int, band: Int, total: Int, pitch: Int): Int =
     if (total <= band) start + (band / maxOf(1, pitch)) * pitch - total else start
 
+/**
+ * How far an untitled list reaches over its rows' top ([MainListBody]'s riseAbove), px: the whole [pitch] rows of
+ * [want] that fit above [top], so its top edge is a row line and the scroll fade lies over the row there, as at the bottom.
+ */
+internal fun homeListRise(want: Int, top: Int, pitch: Int): Int =
+    if (pitch <= 0) 0 else (minOf(want, top).coerceAtLeast(0) / pitch) * pitch
+
 /** The list's px in a [band] px tall: the whole band while the content ([total]) fits it, else whole [pitch] rows, so none is cut at rest. */
 internal fun homeListViewport(band: Int, total: Int, pitch: Int): Int =
     if (total <= band) band else (band / maxOf(1, pitch)) * pitch
@@ -170,7 +177,8 @@ internal fun MainListBody(
         // [riseAbove]: the list reaches that much higher, its rows padded down to where they were, so the rows above the
         // shown ones scroll on up into it and fade at its top.
         val riseTop = homeListTopPx(with(density) { start.roundToPx() }, band, total, pitchPx)
-        val rise = with(density) { riseAbove.roundToPx() }.coerceAtMost(riseTop).coerceAtLeast(0)
+        // Whole rows only, as the band's bottom: its top on a row line, the scroll fade over the row there.
+        val rise = homeListRise(with(density) { riseAbove.roundToPx() }, riseTop, pitchPx)
         LazyColumn(
             Modifier.align(Alignment.TopStart).padding(top = with(density) { (riseTop - rise).toDp() })
                 .fillMaxWidth().height(with(density) { ((if (fits) total else viewport) + rise).toDp() }).nxScrollFade(state, strong = true)
