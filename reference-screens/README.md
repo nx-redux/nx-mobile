@@ -181,5 +181,6 @@ horizontal row, and only the Layout icon shows.
 ## Consoles, Minimal (`consoles-minimal.webp`)
 
 Game Boy Advance selected, with a game on every console the emulators run (14 or 15 consoles). The console names as a
-list, the selected one larger and in the accent, the others outlined and fading at the top and bottom edges; no
-title, the icons alone at the top right (the Layout icon alone on nx_333).
+list, the selected one larger and in the accent, the others outlined; no title, so the names run on up past the
+icons' row and fade at the page's top (the selection where it is with the title's room), and at the tabs. The icons
+alone at the top right over a dark band (the Layout icon alone on nx_333).
