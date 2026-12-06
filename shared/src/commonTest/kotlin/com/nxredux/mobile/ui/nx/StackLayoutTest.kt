@@ -493,4 +493,15 @@ class StackLayoutTest {
             assertEquals(box.gap, wheel.gap)
         }
     }
+
+    // A small screen's Consoles stack is the horizontal row's smaller console ([SMALL_CONSOLE_SCALE]); its gaps and the
+    // Tools stack as they are.
+    @Test fun a_small_screens_consoles_stack_is_a_little_smaller() {
+        val full = mainMenuStackGeometry(BackdropSlot.LOGO, 427f, 247f, false, 38f)
+        val small = mainMenuStackGeometry(BackdropSlot.LOGO, 427f, 247f, false, 38f, small = true)
+        assertEquals(full.slotW * SMALL_CONSOLE_SCALE, small.slotW, 1e-3f)
+        assertEquals(full.slotH * SMALL_CONSOLE_SCALE, small.slotH, 1e-3f)
+        assertEquals(full.gap, small.gap)
+        assertEquals(mainMenuStackGeometry(BackdropSlot.TOOL, 427f, 247f, false, 38f), mainMenuStackGeometry(BackdropSlot.TOOL, 427f, 247f, false, 38f, small = true))
+    }
 }

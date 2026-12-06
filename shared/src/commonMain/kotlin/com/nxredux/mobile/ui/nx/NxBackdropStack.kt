@@ -18,6 +18,7 @@ import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.InfoLine
+import com.nxredux.mobile.ui.smallScreen
 
 
 /**
@@ -97,7 +98,7 @@ fun NxBackdropStack(
         val slot = backdropSlot(false, tiles)
         // A console's count is part of its footprint: measured, so the gaps hold at any UI and font scale.
         val countLine = stackCountLine(tiles, countLineDp())
-        val g = mainMenuStackGeometry(slot, maxWidth.value, titleRoomSizingBody(maxHeight.value, titleRoom.value), portrait, gutter, countLine)
+        val g = mainMenuStackGeometry(slot, maxWidth.value, titleRoomSizingBody(maxHeight.value, titleRoom.value), portrait, gutter, countLine, smallScreen())
             .centredIn(maxHeight.value)
         if (g.slotW <= 1f || g.slotH <= 1f) return@BoxWithConstraints
         // Consoles: each logo's height as drawn in its slot, so the step to the next one is from the logo and count drawn;

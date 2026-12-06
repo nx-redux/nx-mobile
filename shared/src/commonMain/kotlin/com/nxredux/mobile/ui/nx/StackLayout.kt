@@ -192,6 +192,7 @@ internal fun stackStep(index: Int, count: Int, button: NxButton, fresh: Boolean)
  */
 internal fun mainMenuStackGeometry(
     slot: BackdropSlot, bodyW: Float, bodyH: Float, portrait: Boolean, gutter: Float, countLine: Float = COUNT_LINE_DEFAULT,
+    small: Boolean = false,   // a small screen: the console at [SMALL_CONSOLE_SCALE], as the horizontal row's
 ): StackGeometry {
     require(slot != BackdropSlot.BOX) { "the box art slot is a game list's" }
     data class Spec(val w: Float, val h: Float, val s: Float, val gap: Float, val cap: Float)
@@ -199,6 +200,7 @@ internal fun mainMenuStackGeometry(
         // The horizontal Carousel's logo slot on this body ([backdropSlotGeometry], the width cap too),
         // so a console is the same size, and its pad, whichever way the Carousel runs.
         BackdropSlot.LOGO -> backdropSlotGeometry(BackdropSlot.LOGO, bodyH, portraitW = bodyW)
+            .let { if (small) it.scaledBy(SMALL_CONSOLE_SCALE) else it }
             .let { Spec(it.itemW, it.itemH, 0.5f, 16f, countRoom(1f, countLine)) }
         BackdropSlot.COLLECTION -> Spec(400f, 100f, 0.5f, 14f, 0f)
         else -> Spec(TOOL_SLOT_W, 140f, 0.6f, 10f, 0f)
