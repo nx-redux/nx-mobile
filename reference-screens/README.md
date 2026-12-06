@@ -159,3 +159,8 @@ Mario Kart - Super Circuit selected. Logos stacked on the left in a logo-shaped 
 in this stack (about 310 dp on nx_nova), each centred in it and placed by its drawn height; the selected one in colour
 beside its caption, which starts past it (the name on two lines on nx_333 and nx_nova), the others smaller and greyed.
 A logo's own clear margin can make its gap look a little larger.
+
+## Game list, Carousel Vertical right (`game-list-carousel-vertical-right-<art>.webp`)
+
+Mario Kart - Super Circuit selected. Vertical left mirrored: the stack on the right, the caption to its left,
+right-aligned, ending the caption gap before the stack. One file per art type.
