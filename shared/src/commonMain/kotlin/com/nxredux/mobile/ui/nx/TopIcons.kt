@@ -85,11 +85,12 @@ fun launcherTopActions(
     onLayout: (() -> Unit)? = null,
     layoutOpen: Boolean = false,
     layoutGlyph: LayoutGlyphSpec? = null,
+    layoutOnly: Boolean = false,   // a small screen: no Recent or Search (the pad's SELECT and START), the title gets the width
 ): List<TopIconAction> {
     val hint = onHint ?: return emptyList()
     return buildList {
-        if (recent) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { hint(NxButton.SELECT) })
-        if (canSearch) add(TopIconAction(Res.drawable.nav_icon_search, "Search") { hint(NxButton.START) })
+        if (recent && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { hint(NxButton.SELECT) })
+        if (canSearch && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_search, "Search") { hint(NxButton.START) })
         onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
         onKidsLock?.let { add(TopIconAction(Res.drawable.menu_icon_lock, "Parent", onClick = it)) }
     }

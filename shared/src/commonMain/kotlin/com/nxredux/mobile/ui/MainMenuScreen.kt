@@ -160,7 +160,10 @@ fun MainMenuScreen(
         val layoutIcon = onLayout.takeIf { LocalHasTouchscreen.current }
         val touchscreen = LocalHasTouchscreen.current
         // Without a touchscreen only the Kids Parent icon draws: a play window has no other way to the PIN.
-        val topIcons = if (touchscreen) launcherTopActions(onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph)
+        val topIcons = if (touchscreen) launcherTopActions(
+            onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
+            layoutOnly = smallScreen(),
+        )
             else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
         val iconsWidth = topIcons.size * MENU_TAB_ROW_HEIGHT.value
         val iconBand = topIcons.isNotEmpty() && !(home && style != MenuStyle.LIST)

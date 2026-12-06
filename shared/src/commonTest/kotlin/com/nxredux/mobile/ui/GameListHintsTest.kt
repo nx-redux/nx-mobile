@@ -131,6 +131,14 @@ class GameListHintsTest {
         assertFalse(topIconsCoverHints(touchscreen = true, topIcons = emptyList()))
     }
 
+    // A small screen's main menu keeps the Layout icon (and Kids Mode's Parent) alone, as its game lists do: the pad's
+    // SELECT and START are Recent and Search there.
+    @Test fun aSmallScreensMainMenuKeepsOnlyTheLayoutAndParentIcons() {
+        val icons = launcherTopActions(onHint = {}, canSearch = true, onKidsLock = {}, onLayout = {}, layoutOnly = true)
+        assertEquals(listOf("Layout", "Parent"), icons.map { it.description })
+        assertEquals(listOf("Recent", "Search", "Layout"), launcherTopActions(onHint = {}, canSearch = true, onLayout = {}).map { it.description })
+    }
+
     @Test fun visibleBarHintsOmitsBBackOnly() {
         // B Back is omitted while other B actions (Cancel, Resume) stay in pad order.
         assertEquals(
