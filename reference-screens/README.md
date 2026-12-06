@@ -190,3 +190,9 @@ alone at the top right over a dark band (the Layout icon alone on nx_333).
 Nintendo ES selected. One row per console, the selected one on the accent pill, the selected console's controller
 dimmed on the right. No title: the rows rest where a titled list's do (the selection on the Games tab's lines), the
 rows above them reaching up by whole rows to the page's top, the top row under the scroll fade as the bottom one is.
+
+## Consoles, Grid (`consoles-grid.webp`)
+
+The console logos on tiles, the selected one's logo in the accent; with Page title on, its name and game count at the
+top left (nx_phone, nx_foldcover: Arcade, 1 game), off: no header (nx_333, nx_nova). Three across on nx_333 and
+nx_nova, four on nx_foldcover, five on nx_phone.
