@@ -166,21 +166,22 @@ fun MainMenuScreen(
         // Without a touchscreen only the Kids Parent icon draws: a play window has no other way to the PIN.
         val topIcons = if (touchscreen) launcherTopActions(
             onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
-            layoutOnly = smallScreen(),
+            layoutOnly = topIconsLayoutOnly(smallScreen(), LocalPortrait.current),
         )
             else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
         val iconsWidth = topIcons.size * MENU_TAB_ROW_HEIGHT.value
         val iconBand = topIcons.isNotEmpty() && !(home && style != MenuStyle.LIST)
         // A Minimal tab's names fade on up to the page's top too ([MinimalScreen]'s fadeAbove), under the same band.
         if (iconBand && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL)) {
-            Box(Modifier.fillMaxWidth().height(MENU_ICONS_TOP + MENU_ICONS_ROW + NX_TOP_BAND_REACH).pageFixed().nxTopBandFade(LocalNxColors.current.background))
+            Box(Modifier.fillMaxWidth().height(MENU_TOP_ROW_ROOM + MENU_ICONS_TOP + MENU_ICONS_ROW + NX_TOP_BAND_REACH).pageFixed().nxTopBandFade(LocalNxColors.current.background))
         }
-        Column(Modifier.fillMaxSize()) {
-            val labels = remember(screen.tabs) { screen.tabs.map { it.category.label.uppercase() } }   // the bottom tabs in capitals
-            // No tab row at the body's top (the tabs are at the bottom): a Grid or Carousel takes that room through
-            // [titleRoom], the same in every setting.
-            // One tab: no tab to switch to, so NX Redux's title stands in the row's place (same height: the page below keeps its place).
-            val title = mainMenuTitle(screen)
+        val labels = remember(screen.tabs) { screen.tabs.map { it.category.label.uppercase() } }   // the tab words in capitals
+        // One tab: no tab to switch to, so NX Redux's title stands in the words' place.
+        val title = mainMenuTitle(screen)
+        // Every page one line under the tab words ([MenuTopRow]): its own top (a title on the icons' line, rows rising
+        // under the icons) lands under them unchanged.
+        Column(Modifier.fillMaxSize().padding(top = MENU_TOP_ROW_ROOM)) {
+            // A Grid or Carousel takes the room of a title row at its body's top through [titleRoom], the same in every setting.
             val titleRoom = MENU_TAB_ROW_HEIGHT
             // One tap opens a console, collection or Tools tab tool; a game (Continue, a pin) and a Home pinned tool
             // take two ([mainRowTakesTwoTaps]).
@@ -295,7 +296,10 @@ fun MainMenuScreen(
                         // Centred on the page, not the body: the bottom tabs take their room under it only. From the two
                         // heights, which a sliding page keeps, so the row does not drift while it slides.
                         val bodyHeightPx = remember { mutableIntStateOf(0) }
-                        val shift = mainMenuCarouselShift(pageHeightPx.intValue, bodyHeightPx.intValue, LocalDensity.current.density, titleRoom)
+                        // The page less the top row's room twice: the room over the body is not the bottom row's, so it
+                        // must not move the row down.
+                        val topRoomPx = with(LocalDensity.current) { MENU_TOP_ROW_ROOM.roundToPx() }
+                        val shift = mainMenuCarouselShift(pageHeightPx.intValue - 2 * topRoomPx, bodyHeightPx.intValue, LocalDensity.current.density, titleRoom)
                         slot { body ->
                             val m = body.onSizeChanged { bodyHeightPx.intValue = it.height }
                             if (orientation == MenuOrientation.VERTICAL) NxBackdropStack(
@@ -342,12 +346,9 @@ fun MainMenuScreen(
                     }
                 }
             }
-            // The tabs at the bottom, in the hint bar's place: the selected word lit, no underline. A long press offers the
-            // hidden tabs. One tab or a pushed tab: its title stands there instead.
+            // The hints at the bottom, in the hint bar's place; the tab words are on the top line ([MenuTopRow]).
             val hasTopIcons = topIconsCoverHints(touchscreen, topIcons)
-            MenuBottomRow(
-                labels, screen.tab, onTab, title, onTabMenu, onHint, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen),
-            ) {
+            MenuHintsRow(onHint, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen)) {
                 // Contextual actions for the highlighted row first; Recent and Search only without touchscreen top icons.
                 val currentRow by remember(rows, selection) { derivedStateOf { rows.getOrNull(selection()) } }
                 val netplayNow by remember(canNetplay) { derivedStateOf { canNetplay() } }
@@ -360,6 +361,7 @@ fun MainMenuScreen(
         // eased top band behind them; a Grid keeps their room clear
         // ([mainMenuIconsRoom]) and a Carousel sits below them, so neither has a band dimming its first row's edge (Grid and
         // Carousel Home draw their own, under the stats header's strip).
+        MenuTopRow(labels, screen.tab, onTab, title, onTabMenu, topIcons.size)
         NxTopIcons(
             topIcons,
             Modifier.align(Alignment.TopEnd)
