@@ -57,3 +57,13 @@ floor of a logo-shaped slot, so the caption is the row's gap under it whatever t
   left-aligned, the next logo peeking at the right edge.
 - **nx_phone**, **nx_nova**, **nx_foldcover**: the logo centred (about 295 dp wide on the Nova), the side logos
   stepping down and greyed, the caption under it.
+
+## Game list, Carousel, Mix art (`game-list-carousel-mix.webp`)
+
+Mixes written without the mix canvas's clear sides (after Optimize images), so the row's gaps are between the drawn
+pictures.
+
+- **nx_333**: as Square art, the Mix at the left at the half width's full size, the name (two lines) and one info line
+  beside it resting on the side Mixes, which are a little smaller than a card's side items.
+- **nx_phone**, **nx_nova**, **nx_foldcover**: the Mix in its own shape at a Square card's height, the side Mixes
+  stepping down and greyed, the caption under it.
