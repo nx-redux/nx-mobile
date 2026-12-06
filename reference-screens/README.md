@@ -193,6 +193,7 @@ rows above them reaching up by whole rows to the page's top, the top row under t
 
 ## Consoles, Grid (`consoles-grid.webp`)
 
-The console logos on tiles, the selected one's logo in the accent; with Page title on, its name and game count at the
-top left (nx_phone, nx_foldcover: Arcade, 1 game), off: no header (nx_333, nx_nova). Three across on nx_333 and
-nx_nova, four on nx_foldcover, five on nx_phone.
+The console logos on tiles, the selected one's logo in the accent, its name and game count at the top left (Android on
+nx_333, Arcade on the others). The first row starts on Home's line, with the same room from the header's text to the
+tiles as from the tiles to the tab words. nx_333 (small screen) lays them out as the Games tab's Landscape Grid: two
+across, the third row peeking under the fade. Three across on nx_nova, four on nx_foldcover, five on nx_phone.
