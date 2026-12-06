@@ -42,11 +42,18 @@ internal fun listArtShown(e: Listed?, art: GameListArt, portrait: Boolean, shot:
 /** The List art box's share of the page's width, on the right. */
 internal const val LIST_ART_WIDTH_SHARE = 0.38f
 
+/** On a small screen ([smallScreen]): the names would be cut short beside a box of [LIST_ART_WIDTH_SHARE]. */
+internal const val LIST_ART_SMALL_WIDTH_SHARE = 0.28f
+
+/** The List art box's share of the page's width on a [small] screen or not. */
+internal fun listArtWidthShare(small: Boolean): Float = if (small) LIST_ART_SMALL_WIDTH_SHARE else LIST_ART_WIDTH_SHARE
+
 /** The List art box's share of the page's height, centred. */
 internal const val LIST_ART_HEIGHT_SHARE = 0.7f
 
 /**
- * Where a List's names stop with a boxed List art, in dp from the list's end on a [widthDp] page: the box, the page's
+ * Where a List's names stop with a boxed List art, in dp from the list's end on a [widthDp] page ([small]: a small
+ * screen's, [listArtWidthShare]): the box, the page's
  * end inset it ends on ([insetEnd], [nxPageInset]) and an 8 dp gap. Applied whenever List art is a boxed value, so the names never jump as a game falls back to its screenshot.
  */
-internal fun listArtLabelEnd(widthDp: Float, insetEnd: Float): Float = widthDp * LIST_ART_WIDTH_SHARE + insetEnd + 8f
+internal fun listArtLabelEnd(widthDp: Float, insetEnd: Float, small: Boolean = false): Float = widthDp * listArtWidthShare(small) + insetEnd + 8f

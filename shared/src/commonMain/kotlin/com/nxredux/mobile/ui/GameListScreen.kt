@@ -452,7 +452,7 @@ internal fun GameListFrame(
                         BoxWithConstraints(Modifier.weight(1f)) {
                             MainListBody(
                                 rows, selectedIndex, listTop.top.dp, onSelect, onOpen, onLongPress,
-                                endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value).dp else 0.dp, onPageRows = onPageRows,
+                                endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value, smallScreen()).dp else 0.dp, onPageRows = onPageRows,
                                 gapRows = listTop.gapRows,
                             )
                         }
@@ -470,7 +470,7 @@ internal fun GameListFrame(
                                     BoxWithConstraints(m) {
                                         MainListBody(
                                             rows, selectedIndex, listTop.top.dp, onSelect, onOpen, onLongPress,
-                                            endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value).dp else 0.dp, onPageRows = onPageRows,
+                                            endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value, smallScreen()).dp else 0.dp, onPageRows = onPageRows,
                                             gapRows = listTop.gapRows,
                                         )
                                     }

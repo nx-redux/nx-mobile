@@ -1103,7 +1103,7 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
                         model = shown.url, contentDescription = null, contentScale = ContentScale.Fit, alpha = 1f - LIST_ART_DIM,   // role: a List's game art dim, over black
                         onState = { if (it is AsyncImagePainter.State.Error) failed = true },
                         modifier = Modifier.align(Alignment.CenterEnd).padding(end = nxPageInset().end)   // on the page's end inset
-                            .width(width * LIST_ART_WIDTH_SHARE).fillMaxHeight(LIST_ART_HEIGHT_SHARE),
+                            .width(width * listArtWidthShare(smallScreen())).fillMaxHeight(LIST_ART_HEIGHT_SHARE),
                     )
                 }
             }
