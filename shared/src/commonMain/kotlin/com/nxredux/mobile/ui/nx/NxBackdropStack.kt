@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -68,12 +69,19 @@ fun NxBackdropStack(
                 val report by rememberUpdatedState(onPageRows)
                 LaunchedEffect(shown) { report(shown) }
             }
+            // Each picture placed by its drawn height ([cutOutStackReach]): loaded, else its expected shape.
+            val aspects = remember(games) { mutableStateMapOf<Int, Float>() }
+            val known = CutOutAspects.cache
+            val onAspect = remember(aspects) { { i: Int, a: Float -> if (aspects[i] != a) aspects[i] = a } }
             NxStack(
                 games.size, selectedIndex, g, RowStyle.BACKDROP,
                 onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                 layoutKey = layoutKey, dataKey = games,
+                reach = { i -> cutOutStackReach(g, aspects[i] ?: cutOutExpectedAspect(games[i]) { known[it] }) },
                 // The unselected boxes in greyscale, as the row's ([backdropSaturation]).
-                item = { i, _, distance -> Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { backdropSaturation(distance()) }) { BoxArt(games[i]) } },
+                item = { i, _, distance ->
+                    Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { backdropSaturation(distance()) }) { BoxArt(games[i]) { onAspect(i, it) } }
+                },
                 overlay = { StackCaption(
                     captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = true, nameSp = 18f * nxTextScale(),   // Appearance → Text size
                     alignment = alignment,

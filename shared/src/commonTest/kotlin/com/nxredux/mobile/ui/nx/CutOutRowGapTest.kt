@@ -200,4 +200,18 @@ class CutOutRowGapTest {
             assertEquals(null, cutOutRoom(CarouselArt.BOX3D, h, w, captionH(w, h), gameCaptionH(nameH, rowH, 1)))
         }
     }
+
+    // A game list's vertical stack places each cut-out by its drawn height, as the row does by its drawn width: the gap
+    // seen between two pictures is the stack's gap whatever their shapes (a near-square Mix in a box-tall slot).
+    @Test fun a_stacks_cut_outs_are_the_stacks_gap_apart() {
+        val g = backdropStackGeometry(640f, 312f, 640f, 480f, false, 38f)
+        val aspects = listOf(1f, 0.72f, 1.4f, 1f)
+        val reach = { i: Int -> cutOutStackReach(g, aspects[i]) }
+        for (k in 0..1) {
+            fun top(j: Int) = stackCentreAt(j, k, g, reach) - (if (j == k) reach(j).upSelected() else reach(j).upAt(g.scale))
+            fun bottom(j: Int) = stackCentreAt(j, k, g, reach) + (if (j == k) reach(j).downSelected() else reach(j).downAt(g.scale))
+            for (j in 0 until aspects.size - 1) assertEquals(g.gap, top(j + 1) - bottom(j), 1e-3f)
+        }
+        assertEquals(min(g.slotH, g.slotW / 1.4f) / 2, cutOutStackReach(g, 1.4f).up, 1e-3f)
+    }
 }

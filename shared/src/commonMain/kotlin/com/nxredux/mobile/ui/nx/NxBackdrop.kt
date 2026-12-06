@@ -375,6 +375,15 @@ internal fun cutOutRow(band: RowGeometry, boxDp: Float, bodyW: Float, captionH: 
 internal fun cutOutDrawnW(slotW: Float, slotH: Float, aspect: Float?): Float =
     if (aspect == null || aspect <= 0f) slotW else min(slotW, slotH * aspect)
 
+/**
+ * A cut-out's reach in a game list's vertical stack of slot [g] ([StackReach]): a picture of [aspect] fitted whole,
+ * centred in the slot, so the stack steps from what is drawn and the gap seen is the stack's whatever the shape.
+ */
+internal fun cutOutStackReach(g: StackGeometry, aspect: Float): StackReach {
+    val h = if (aspect <= 0f) g.slotH else min(g.slotH, g.slotW / aspect)
+    return StackReach(h / 2, h / 2)
+}
+
 /** A 3D box render's usual shape before it loads: a front a little narrower than tall, with some of the spine. */
 internal const val BOX3D_TYPICAL_ASPECT = 0.8f
 /** Portrait art's shape (SteamGridDB's 600 x 900 grids). */
