@@ -73,3 +73,10 @@ pictures.
 Advance Wars selected (the list's first game). The selected game's facts (genre pill · year · publisher) under the
 page title; the names as a list, the selected one in the accent and larger, the others outlined and fading toward the
 tabs. On nx_333 the Layout icon alone sits at the title's right and long names end in an ellipsis.
+
+## Game list, List, Screenshot art (`game-list-list-screenshot.webp`)
+
+Advance Wars selected (the list's first game). The selected game's facts under the page title; one row per game with
+its console tag, the selected row on the accent pill; the selected game's screenshot fills the right side behind the
+list, dimmed, and the rows fade toward the tabs. On nx_333 a name too long for the row ends in an ellipsis and its tag
+gives way.
