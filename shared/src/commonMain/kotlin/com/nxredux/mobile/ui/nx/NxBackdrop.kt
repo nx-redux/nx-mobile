@@ -315,10 +315,12 @@ internal data class BackdropRowPlace(val g: RowGeometry, val rowH: Float, val f:
  */
 internal fun backdropRowPlace(
     slot: BackdropSlot, captioned: Boolean, boxDp: Float, titleRoomDp: Float, captionH: Float, portraitW: Float? = null, bodyW: Float? = null,
+    art: CarouselArt? = null,
 ): BackdropRowPlace {
     val body = titleRoomSizingBody(boxDp, titleRoomDp)
     val spec = rowGeometry(RowStyle.BACKDROP, false, body, BACKDROP_ROW_CAPTION_GAP + captionH)
     val band = spec.grown(backdropSlotScale(body, captionH, spec.itemH)).let { b -> bodyW?.let { b.boxCapped(it) } ?: b }
+        .let { b -> if (art == CarouselArt.WHEEL) b.logoRoom() else b }
     val g = if (slot == BackdropSlot.BOX) band else backdropSlotGeometry(slot, body, portraitW = portraitW)
     val rowH = backdropRowHeight(slot, band, g)
     val f = spec.itemH / BOX_SLOT_H
@@ -337,6 +339,12 @@ internal fun RowGeometry.boxCapped(bodyW: Float): RowGeometry {
     if (itemW <= most || itemW <= 0f) return this
     return copy(itemW = most, itemH = min(itemH, most / PLACEHOLDER_ASPECT), gap = gap * most / itemW)
 }
+
+/**
+ * [this] row's slot cut to the usual logo's shape ([WHEEL_TYPICAL_ASPECT]), its width and gap kept: a wide logo fills
+ * its width, so a box-tall slot would leave empty room between the logo and the caption.
+ */
+internal fun RowGeometry.logoRoom(): RowGeometry = copy(itemH = min(itemH, itemW / WHEEL_TYPICAL_ASPECT))
 
 /** [this] row with its slot, its neighbours and its gap grown by [s] (the slot's aspect ratio kept). */
 internal fun RowGeometry.grown(s: Float): RowGeometry = copy(itemW = itemW * s, itemH = itemH * s, gap = gap * s)
@@ -569,7 +577,10 @@ fun NxBackdrop(
         // reserve centred as one block; a main menu row alone. Sized without the taken-in [titleRoom], centred in the
         // whole box ([backdropRowPlace]).
         val captioned = games != null   // the main menu's rows carry no caption block
-        val (g, rowH, f, place) = backdropRowPlace(slot, captioned, maxHeight.value, titleRoom.value, captionH, portraitW = maxWidth.value, bodyW = maxWidth.value)
+        val (g, rowH, f, place) = backdropRowPlace(
+            slot, captioned, maxHeight.value, titleRoom.value, captionH, portraitW = maxWidth.value, bodyW = maxWidth.value,
+            art = games?.firstOrNull()?.art,
+        )
         val count = games?.size ?: tiles.size
         if (g.itemW <= 1f || g.itemH <= 1f || count == 0) return@BoxWithConstraints
         val top = place.rowTop + centreShift.value
@@ -847,6 +858,8 @@ internal fun BoxArt(game: BackdropGame, onAspect: ((Float) -> Unit)? = null) {
         is BoxShown.Fitted -> InView {
             AsyncImage(
                 model = shown.url, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+                // A logo on its slot's floor: the caption under it is the row's gap away whatever the logo's shape.
+                alignment = if (shown is BoxShown.Wheel) Alignment.BottomCenter else Alignment.Center,
                 onState = {
                     if (it is AsyncImagePainter.State.Error) failed = failed + shown.url
                     it.loadedAspect()?.let { a -> CutOutAspects.record(shown.url, a); onAspect?.invoke(a) }

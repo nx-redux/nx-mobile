@@ -176,4 +176,19 @@ class CutOutRowGapTest {
         }
         assertEquals(placeholderBoxSize(192f, 195f), coverCaseSize(192f, 195f, null))
     }
+
+    // A Wheel row's slot is logo-shaped, so the caption sits under the logo, not under a box's height of empty room;
+    // the block stays centred, the logo as wide as a box art row's slot.
+    @Test fun a_wheel_row_is_as_tall_as_a_logo() {
+        for ((w, h) in screens) {
+            val box = backdropRowPlace(BackdropSlot.BOX, true, h, 0f, captionH(w, h), bodyW = w)
+            val wheel = backdropRowPlace(BackdropSlot.BOX, true, h, 0f, captionH(w, h), bodyW = w, art = CarouselArt.WHEEL)
+            assertEquals(box.g.itemW, wheel.g.itemW, 1e-3f)
+            assertEquals(min(box.g.itemH, box.g.itemW / WHEEL_TYPICAL_ASPECT), wheel.g.itemH, 1e-3f)
+            assertEquals(wheel.g.itemH, wheel.rowH, 1e-3f)
+            val above = wheel.place.rowTop
+            val below = h - wheel.place.captionBottom
+            assertEquals(above, below, 1e-2f)
+        }
+    }
 }
