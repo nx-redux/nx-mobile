@@ -100,3 +100,7 @@ right (38% of the width, 28% on nx_333).
 
 Advance Wars selected. The selected game's logo drawn whole and dimmed in the box on the right, centred in its
 height (38% of the width, 28% on nx_333).
+
+## Game list, List, no art (`game-list-list-none.webp`)
+
+Advance Wars selected. Plain black behind the rows, the names reaching the full width.
