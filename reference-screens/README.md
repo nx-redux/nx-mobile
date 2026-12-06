@@ -115,3 +115,9 @@ tabs. Three across on nx_333, four on nx_nova, five on nx_foldcover, six on nx_p
 
 Advance Wars selected. As with Square art, the tiles two squares wide: two across on nx_333 and nx_nova, three on
 nx_phone and nx_foldcover, the grid filling the width between the page insets.
+
+## Game list, Carousel Vertical left, Mix art (`game-list-carousel-vertical-left-mix.webp`)
+
+Advance Wars selected. The Mixes stacked on the left over the selected game's screenshot, the caption (name, genre,
+year · publisher) to the right of the selection; each picture placed by its drawn height, so the next game is the
+stack's gap under the selected Mix.
