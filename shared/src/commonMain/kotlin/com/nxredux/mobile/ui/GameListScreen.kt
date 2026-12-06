@@ -516,14 +516,12 @@ internal fun gameListTitleIcons(
     onKidsLock: (() -> Unit)? = null,   // the Games tab in a Kids play window: the Parent icon, after the rest
     layoutGlyph: LayoutGlyphSpec? = null,
     panelDual: Boolean = false,   // two screens: the panel holds the achievements alone
-    layoutOnly: Boolean = false,   // a small screen ([smallScreen]): the Layout icon alone, the title gets the width
+    layoutOnly: Boolean = false,   // a small screen ([smallScreen]): no Recent or Search (the pad's SELECT and START), the title gets the width
 ): List<TopIconAction> {
     if (onHint == null) return emptyList()
-    val launcher = if (touchscreen && layoutOnly) listOfNotNull(
-        onLayout?.let { TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it) },
-    ) else if (touchscreen) buildList {
-        if (recentIcon) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { onHint(NxButton.SELECT) })
-        onSearch?.let { add(TopIconAction(Res.drawable.nav_icon_search, "Search", onClick = it)) }
+    val launcher = if (touchscreen) buildList {
+        if (recentIcon && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { onHint(NxButton.SELECT) })
+        if (!layoutOnly) onSearch?.let { add(TopIconAction(Res.drawable.nav_icon_search, "Search", onClick = it)) }
         onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
         onPanel?.let {
             val art = if (panelDual) Res.drawable.menu_icon_achievements else Res.drawable.nav_icon_info
