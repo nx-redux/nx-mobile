@@ -104,3 +104,9 @@ height (38% of the width, 28% on nx_333).
 ## Game list, List, no art (`game-list-list-none.webp`)
 
 Advance Wars selected. Plain black behind the rows, the names reaching the full width.
+
+## Game list, Grid, Square art (`game-list-grid-square.webp`)
+
+Advance Wars selected. The selected game's name in the accent as the page title with its position, its console and
+facts under it; square tiles, the selected one ringed and in colour, the others greyed, the last row fading toward the
+tabs. Three across on nx_333, four on nx_nova, five on nx_foldcover, six on nx_phone.
