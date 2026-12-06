@@ -110,3 +110,8 @@ Advance Wars selected. Plain black behind the rows, the names reaching the full 
 Advance Wars selected. The selected game's name in the accent as the page title with its position, its console and
 facts under it; square tiles, the selected one ringed and in colour, the others greyed, the last row fading toward the
 tabs. Three across on nx_333, four on nx_nova, five on nx_foldcover, six on nx_phone.
+
+## Game list, Grid, Landscape art (`game-list-grid-landscape.webp`)
+
+Advance Wars selected. As with Square art, the tiles two squares wide: two across on nx_333 and nx_nova, three on
+nx_phone and nx_foldcover, the grid filling the width between the page insets.
