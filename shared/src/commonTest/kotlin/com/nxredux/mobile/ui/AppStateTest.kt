@@ -10943,7 +10943,7 @@ class AppStateTest {
 
     @Test fun all_pinned_tools_stay_directly_reachable_even_with_tools_tab_hidden() = runTest {
         val state = b2Home(games = 6, tools = 7, hidden = setOf(MenuCategory.TOOLS)); state.load(); advanceUntilIdle()
-        state.onHomeLayout(TALL); advanceUntilIdle()
+        state.onHomeLayout(FOLD); advanceUntilIdle()   // a body wide enough for all seven on the bottom row
         assertTrue(assertIs<Screen.Systems>(state.screen.value).tabs.none { it.category == MenuCategory.TOOLS })
         val settings = state.screen.value.homeRows.indexOfFirst { (it as? MainRow.PinnedTool)?.row?.kind == ToolKind.SETTINGS }
         assertTrue(settings > 0)

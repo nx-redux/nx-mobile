@@ -12,7 +12,7 @@ data class HomeNavShape(val cells: List<HomeCell>, val centres: List<Float>, val
 /** The shape for grid items [widths] units wide (rows 0 until widths.size) and the [strip]'s rows, on [u]. */
 internal fun homeNavShape(widths: List<Int>, strip: List<Int>, u: HomeUnits): HomeNavShape {
     val cells = homePack(widths, u.cols)
-    return HomeNavShape(cells, cells.map { u.x(it.col) + u.span(it.units) / 2 }, strip, strip.indices.map { u.x(it) + u.unit / 2 })
+    return HomeNavShape(cells, cells.map { u.x(it.col) + u.span(it.units) / 2 }, strip, strip.indices.map { homeBarX(u, it) + homeBarSquare(u) / 2 })
 }
 
 /** How far a selected tile's ring reaches outside it (3 dp black and 2 dp accent). */

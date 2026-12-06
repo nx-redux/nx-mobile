@@ -17,9 +17,10 @@ class HomeUnitNavTest {
     }
     @Test fun downFromContinueGoesUnderIt() = assertEquals(HomeMove.To(3), homeGridStep(0, shape, NxButton.DOWN))
     @Test fun upFromFirstRowWrapsToStrip() = assertEquals(HomeMove.To(13), homeGridStep(2, shape, NxButton.UP))
-    @Test fun downFromLastRowGoesToStrip() = assertEquals(HomeMove.To(9), homeGridStep(4, shape, NxButton.DOWN))
+    // The tools step 44 dp from the inset on the bottom row: the one nearest a game in x, not the one under its column.
+    @Test fun downFromLastRowGoesToStrip() = assertEquals(HomeMove.To(11), homeGridStep(4, shape, NxButton.DOWN))
     @Test fun downFromStripWrapsToFirstRow() = assertEquals(HomeMove.To(0), homeGridStep(7, shape, NxButton.DOWN))
-    @Test fun upFromStripGoesToLastRow() = assertEquals(HomeMove.To(6), homeGridStep(13, shape, NxButton.UP))
+    @Test fun upFromStripGoesToLastRow() = assertEquals(HomeMove.To(4), homeGridStep(13, shape, NxButton.UP))
     @Test fun stripLeftRight() {
         assertEquals(HomeMove.To(7), homeGridStep(8, shape, NxButton.LEFT))
         assertEquals(HomeMove.SwitchTab(-1), homeGridStep(7, shape, NxButton.LEFT))
@@ -36,17 +37,18 @@ class HomeUnitNavTest {
         assertEquals(0f, homeGridScroll(0, rows = 4, u = nova, hasTools = true))
         assertEquals(0f, homeGridScroll(null, rows = 4, u = nova, hasTools = true))
     }
-    // Row 2's top 372; the view 64..360 centres a 132 dp tile at 146.
-    @Test fun scrollRowTwoCentres() = assertEquals(226f, homeGridScroll(2, rows = 4, u = nova, hasTools = true), 0.01f)
-    // The last row stops clear of the bottom fade, its ring too: content end 648 − (360 − 20 − 5).
-    @Test fun scrollClampsAtEnd() = assertEquals(313f, homeGridScroll(3, rows = 4, u = nova, hasTools = true), 0.01f)
+    // Row 2's top 372; the view 64..400 centres a 132 dp tile at 166.
+    @Test fun scrollRowTwoCentres() = assertEquals(206f, homeGridScroll(2, rows = 4, u = nova, hasTools = true), 0.01f)
+    // The last row stops clear of the bottom fade, its ring too: content end 648 − (400 − 20 − 5).
+    @Test fun scrollClampsAtEnd() = assertEquals(273f, homeGridScroll(3, rows = 4, u = nova, hasTools = true), 0.01f)
     private val tablet = homeUnits(HomeFrame(1316f, 779f, false, insetStart = 38f, insetEnd = 38f))
-    // The tablet: the first row at 300; a later one centred between the details' fade (294) and the dock's (723 − 28).
+    // The tablet: the first row at 300; a later one centred between the details' fade (294) and the dock's (679 − 28),
+    // the dock a band over the bottom row.
     @Test fun tvScrollCentresBetweenDetailsAndDock() {
         val g = homeGridGeometry(tablet, hasTools = true)
-        assertEquals(300f, g.top); assertEquals(294f, g.viewTop); assertEquals(687f, g.viewBottom)
+        assertEquals(300f, g.top); assertEquals(294f, g.viewTop); assertEquals(651f, g.viewBottom)
         val tile = tablet.span(2)
-        val expected = 300f + tile + 12f - (294f + (687f - 294f - tile) / 2)
+        val expected = 300f + tile + 12f - (294f + (651f - 294f - tile) / 2)
         assertEquals(expected, homeGridScroll(1, rows = 3, u = tablet, hasTools = true), 0.01f)
     }
 }

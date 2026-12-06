@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.SMALL_SCREEN_MAX_H
+import com.nxredux.mobile.ui.MENU_BOTTOM_ROW_ROOM
+import com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM
 import com.nxredux.mobile.ui.MainRow
 import kotlin.math.max
 import kotlin.math.min
@@ -88,17 +91,36 @@ internal fun homePack(widths: List<Int>, cols: Int): List<HomeCell> {
     }
 }
 
+/** The pinned tools' squares on the bottom row, dp; smaller on a small screen ([homeBarSquare]). */
+internal const val HOME_BAR_SQUARE = 36f
+internal const val HOME_BAR_SQUARE_SMALL = 32f
+internal const val HOME_BAR_GAP = 8f
+
 /**
- * The tools strip's top: one unit over the tab row, lifted by the row's pull ([MENU_TAB_ROW_PULL]) so the strip sits as
- * far over the tab words as they sit over the screen's edge; with no tools, the body's end.
+ * The bottom row's room kept for the hints at its right, so the tools never push them however wide they draw: two
+ * hints sideways, one on a page taller than wide ([HOME_BAR_HINTS_ROOM_UPRIGHT]).
  */
-internal fun homeStripTop(u: HomeUnits, hasTools: Boolean): Float = if (hasTools) u.h - MENU_TAB_ROW_PULL.value - u.unit else u.h
+internal const val HOME_BAR_HINTS_ROOM = 200f
+internal const val HOME_BAR_HINTS_ROOM_UPRIGHT = 110f
 
-/** The bottom of the grid's visible room: [HOME_STRIP_MARGIN] over the strip. */
-internal fun homeViewBottom(u: HomeUnits, hasTools: Boolean): Float = if (hasTools) homeStripTop(u, true) - HOME_STRIP_MARGIN else u.h
+/** The tools' square on [u]'s bottom row: [HOME_BAR_SQUARE_SMALL] when the page is a small screen's. */
+internal fun homeBarSquare(u: HomeUnits): Float =
+    if (u.h + MENU_TOP_ROW_ROOM.value < SMALL_SCREEN_MAX_H) HOME_BAR_SQUARE_SMALL else HOME_BAR_SQUARE
 
-/** The tools strip's places on a handheld: a unit square under each column. */
-internal fun homeToolsFit(u: HomeUnits): Int = u.cols
+/** The left edge of the [k]th tool on [u]'s bottom row, from the page inset. */
+internal fun homeBarX(u: HomeUnits, k: Int): Float = u.insetStart + k * (homeBarSquare(u) + HOME_BAR_GAP)
+
+/** The tools' top: centred in the bottom row, the last [MENU_TAB_ROW_HEIGHT] of Home's page; with no tools, the page's end. */
+internal fun homeStripTop(u: HomeUnits, hasTools: Boolean): Float =
+    if (hasTools) u.h - MENU_TAB_ROW_HEIGHT.value / 2 - homeBarSquare(u) / 2 else u.h
+
+/** The bottom of the content's visible room: over the bottom row, where every main menu page's content ends. */
+@Suppress("UNUSED_PARAMETER")
+internal fun homeViewBottom(u: HomeUnits, hasTools: Boolean): Float = u.h - MENU_BOTTOM_ROW_ROOM.value
+
+/** The tools' places on a handheld's bottom row: as many squares as fit beside the hints' room ([HOME_BAR_HINTS_ROOM]); one at least, the rest behind "+N". */
+internal fun homeToolsFit(u: HomeUnits): Int =
+    max(1, ((u.w - u.insetStart - u.insetEnd - (if (u.w < u.h) HOME_BAR_HINTS_ROOM_UPRIGHT else HOME_BAR_HINTS_ROOM) + HOME_BAR_GAP) / (homeBarSquare(u) + HOME_BAR_GAP)).toInt())
 
 /**
  * The TV dock's tool squares: as many as fit left of the two stats [chips] (with none, across the page); one at least,
@@ -124,5 +146,5 @@ internal fun homeDockLefts(dock: List<MainRow>, u: HomeUnits): List<Float> {
 internal fun homeDockCentres(dock: List<MainRow>, u: HomeUnits): List<Float> =
     homeDockLefts(dock, u).zip(dock) { x, r -> x + if (r is MainRow.MonthCard || r is MainRow.MostPlayedCard) HOME_DOCK_CHIP_W / 2 else HOME_DOCK_SQUARE / 2 }
 
-/** The tablet dock's top: its squares on the tab row, lifted as the handheld's strip is ([homeStripTop]). */
-internal fun homeDockTop(u: HomeUnits): Float = u.h - MENU_TAB_ROW_PULL.value - HOME_DOCK_SQUARE
+/** The tablet dock's top: a band over the bottom row, lifted by the row's pull ([MENU_TAB_ROW_PULL]). */
+internal fun homeDockTop(u: HomeUnits): Float = u.h - MENU_BOTTOM_ROW_ROOM.value - MENU_TAB_ROW_PULL.value - HOME_DOCK_SQUARE
