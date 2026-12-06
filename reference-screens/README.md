@@ -146,3 +146,9 @@ centred on it, the name on one line.
 Mario Kart - Super Circuit selected. 3D boxes stacked on the left, each placed by its drawn height, the previous and
 next smaller, greyed and cut by the top and bottom edges; the caption to the right of the selection, centred on it
 (the name on two lines on nx_333).
+
+## Game list, Carousel Vertical left, 2D box art (`game-list-carousel-vertical-left-2d-box.webp`)
+
+Mario Kart - Super Circuit selected. Each cover whole at its own shape (a GBA cover almost square), placed by its
+drawn height, the previous and next smaller and greyed; the caption to the right of the selection, centred on it (the
+name on two lines on nx_333).
