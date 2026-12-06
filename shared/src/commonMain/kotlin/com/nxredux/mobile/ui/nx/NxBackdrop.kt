@@ -90,6 +90,7 @@ import com.nxredux.mobile.ui.isStat
 import com.nxredux.mobile.ui.ownRow
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
+import com.nxredux.mobile.ui.smallScreen
 import com.nxredux.mobile.ui.backdropBoxShown
 import com.nxredux.mobile.ui.gamesLabel
 import kotlinx.coroutines.delay
@@ -316,16 +317,24 @@ internal data class BackdropRowPlace(val g: RowGeometry, val rowH: Float, val f:
 internal fun backdropRowPlace(
     slot: BackdropSlot, captioned: Boolean, boxDp: Float, titleRoomDp: Float, captionH: Float, portraitW: Float? = null, bodyW: Float? = null,
     room: Pair<Float, Float>? = null,   // a games row's own slot (w, h), [cutOutRoom]
+    small: Boolean = false,   // a small screen ([smallScreen]): Consoles' slot at [SMALL_CONSOLE_SCALE]
 ): BackdropRowPlace {
     val body = titleRoomSizingBody(boxDp, titleRoomDp)
     val spec = rowGeometry(RowStyle.BACKDROP, false, body, BACKDROP_ROW_CAPTION_GAP + captionH)
     val band = spec.grown(backdropSlotScale(body, captionH, spec.itemH)).let { b -> bodyW?.let { b.boxCapped(it) } ?: b }
         .let { b -> room?.let { (w, h) -> b.copy(itemW = w, itemH = h) } ?: b }
     val g = if (slot == BackdropSlot.BOX) band else backdropSlotGeometry(slot, body, portraitW = portraitW)
+        .let { if (small && slot == BackdropSlot.LOGO) it.scaledBy(SMALL_CONSOLE_SCALE) else it }
     val rowH = backdropRowHeight(slot, band, g)
     val f = spec.itemH / BOX_SLOT_H
     return BackdropRowPlace(g, rowH, f, backdropPlacement(boxDp, rowH, captionH.takeIf { captioned }, f))
 }
+
+/**
+ * A small screen's Consoles slot, of the one its height fits: at full size the console and its controller crowd the
+ * title and the tabs, and the next console barely shows.
+ */
+internal const val SMALL_CONSOLE_SCALE = 0.85f
 
 /** A game list Backdrop's box art (row or stack) is never wider than this share of the body's width. */
 internal const val BOX_MAX_SHARE = 0.3f
@@ -598,6 +607,7 @@ fun NxBackdrop(
         val (g, rowH, f, place) = backdropRowPlace(
             slot, captioned, maxHeight.value, titleRoom.value, captionH, portraitW = maxWidth.value, bodyW = maxWidth.value,
             room = games?.firstOrNull()?.art?.let { cutOutRoom(it, maxHeight.value, maxWidth.value, captionH, gameCaptionH(nameH, infoRowH, 1)) },
+            small = smallScreen(),
         )
         val count = games?.size ?: tiles.size
         if (g.itemW <= 1f || g.itemH <= 1f || count == 0) return@BoxWithConstraints

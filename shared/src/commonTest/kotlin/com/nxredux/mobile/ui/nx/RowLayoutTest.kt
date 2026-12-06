@@ -491,4 +491,17 @@ class RowLayoutTest {
         assertEquals(1, captionRowsWithin(40f, rows, 3f, captionDrawLimit(1000f, one, 0f)))
         assertEquals(2, captionRowsWithin(40f, rows, 3f, captionDrawLimit(40f + 22f + 22f, one, 1000f)))
     }
+
+    // A small screen's Consoles row: the selected console (logo, controller, count) and its row at [SMALL_CONSOLE_SCALE],
+    // so it doesn't crowd the title and the tabs; the other main menu rows as they are.
+    @Test fun a_small_screens_consoles_row_is_a_little_smaller() {
+        val box = 247f
+        val full = backdropRowPlace(BackdropSlot.LOGO, false, box, 0f, 0f, portraitW = 427f)
+        val small = backdropRowPlace(BackdropSlot.LOGO, false, box, 0f, 0f, portraitW = 427f, small = true)
+        assertEquals(full.g.itemW * SMALL_CONSOLE_SCALE, small.g.itemW, 1e-3f)
+        assertEquals(full.g.itemH * SMALL_CONSOLE_SCALE, small.g.itemH, 1e-3f)
+        assertEquals(small.g.itemH, small.rowH, 1e-3f)
+        val tool = backdropRowPlace(BackdropSlot.TOOL, false, box, 0f, 0f, portraitW = 427f)
+        assertEquals(tool.g, backdropRowPlace(BackdropSlot.TOOL, false, box, 0f, 0f, portraitW = 427f, small = true).g)
+    }
 }
