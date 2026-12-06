@@ -6,6 +6,7 @@ import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.gridTiles
+import com.nxredux.mobile.settings.CarouselArt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -476,5 +477,20 @@ class StackLayoutTest {
             mainMenuStackGeometry(BackdropSlot.LOGO, 960f, 344f, portrait, 24f, stackCountLine(drawn, 18f)),
             mainMenuStackGeometry(BackdropSlot.LOGO, 960f, 344f, portrait, 24f, stackCountLine(off, 18f)),
         )
+    }
+
+    // A vertical Wheel stack's slot is as wide as the Landscape card's in the same stack and a logo's shape, so the logo
+    // outweighs its caption as the horizontal row's does; the caption starts past it, the Backdrop stack's spacing kept.
+    @Test fun a_wheel_stacks_slot_is_a_landscape_card_wide_and_logo_shaped() {
+        for ((w, h) in listOf(640f to 312f, 427f to 220f, 914f to 287f, 751f to 330f)) {
+            val card = carouselStackGeometry(w, h, w, h + 100f, false, 38f, cardAspect = carouselCardAspect(CarouselArt.LANDSCAPE))
+            val box = backdropStackGeometry(w, h, w, h + 100f, false, 38f)
+            val wheel = wheelStackGeometry(w, h, w, h + 100f, false, 38f)
+            assertEquals(card.slotW, wheel.slotW, 1f)
+            assertEquals(wheel.slotW / WHEEL_TYPICAL_ASPECT, wheel.slotH, 1f)
+            assertTrue(wheel.captionX >= wheel.centreX + wheel.slotW / 2)
+            assertEquals(box.scale, wheel.scale)
+            assertEquals(box.gap, wheel.gap)
+        }
     }
 }

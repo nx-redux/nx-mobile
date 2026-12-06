@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.GridTile
 import kotlin.math.ceil
@@ -235,6 +236,21 @@ internal fun backdropStackGeometry(
         if (bodyW - side.captionRight - boxLeft >= BACKDROP_RIGHT_CAPTION_KEEP * mirrored) side.copy(captionX = boxLeft) else side
     } else side
     return placed.geometry(bodyH, scale = 0.5f, gap = 16f)
+}
+
+/**
+ * A game list's vertical Wheel stack: a logo-shaped slot ([WHEEL_TYPICAL_ASPECT]) as wide as the Landscape card's in
+ * the same stack ([carouselStackGeometry]), so the logo outweighs its caption as the horizontal row's does
+ * ([cutOutRoom]); laid out by [stackSide] (the caption past it), mirrored for RIGHT, the Backdrop stack's scale and gap.
+ */
+internal fun wheelStackGeometry(
+    bodyW: Float, bodyH: Float, screenW: Float, screenH: Float, portrait: Boolean, gutter: Float,
+    alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
+): StackGeometry {
+    val card = carouselStackGeometry(bodyW, bodyH, screenW, screenH, portrait, gutter, cardAspect = carouselCardAspect(CarouselArt.LANDSCAPE))
+    val family = stackPortraitFamily(screenW, screenH, portrait)
+    val side = stackSide(bodyW, family, gutter, card.slotW / WHEEL_TYPICAL_ASPECT, WHEEL_TYPICAL_ASPECT)
+    return side.aligned(alignment, bodyW).geometry(bodyH, scale = 0.5f, gap = 16f)
 }
 
 /** Backdrop RIGHT: the caption's least width with LEFT's box margin, of its mirrored width (else it keeps the mirror). */

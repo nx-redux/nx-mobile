@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.BackdropGame
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.InfoLine
@@ -62,8 +63,9 @@ fun NxBackdropStack(
             // The family is the screen's (the whole window), not the body's; a window not yet measured falls back to the body.
             val screenW = if (window.width.value > 0f) window.width.value else bodyW
             val screenH = if (window.height.value > 0f) window.height.value else bodyH
-            val g = backdropStackGeometry(bodyW, titleRoomSizingBody(bodyH, titleRoom.value), screenW, screenH, portrait, gutter, alignment = alignment)
-                .centredIn(bodyH)
+            val sizingH = titleRoomSizingBody(bodyH, titleRoom.value)
+            val g = (if (games.first().art == CarouselArt.WHEEL) wheelStackGeometry(bodyW, sizingH, screenW, screenH, portrait, gutter, alignment)
+                else backdropStackGeometry(bodyW, sizingH, screenW, screenH, portrait, gutter, alignment = alignment)).centredIn(bodyH)
             if (onPageRows != null) {
                 val shown = stackPageItems(RowStyle.BACKDROP, g, bodyH)
                 val report by rememberUpdatedState(onPageRows)
