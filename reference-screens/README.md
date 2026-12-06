@@ -164,3 +164,9 @@ A logo's own clear margin can make its gap look a little larger.
 
 Mario Kart - Super Circuit selected. Vertical left mirrored: the stack on the right, the caption to its left,
 right-aligned, ending the caption gap before the stack. One file per art type.
+
+## Consoles, Carousel horizontal (`consoles-carousel-horizontal.webp`)
+
+Nintendo 3DS selected (its count line reads "3DS Download Play": no games, Download Play kept). The console logos in a
+row, the selected one in the accent over its controller, the others grey with their game counts, the row running past
+both edges; the title row holds only the icons.
