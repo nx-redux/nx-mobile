@@ -118,6 +118,7 @@ nx_phone and nx_foldcover, the grid filling the width between the page insets.
 
 ## Game list, Carousel Vertical left, Mix art (`game-list-carousel-vertical-left-mix.webp`)
 
-Advance Wars selected. The Mixes stacked on the left over the selected game's screenshot, the caption (name, genre,
-year · publisher) to the right of the selection; each picture placed by its drawn height, so the next game is the
-stack's gap under the selected Mix.
+Mario Kart - Super Circuit selected. The Mixes stacked on the left over the selected game's picture (none here: the
+plain background), the previous and next games greyed above and below and fading at the edges; the caption (name,
+genre pills, year · publisher) to the right of the selection. Each picture is placed by its drawn height, so the
+neighbours are the stack's gap from the selected Mix.
