@@ -167,7 +167,8 @@ fun MainMenuScreen(
             else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
         val iconsWidth = topIcons.size * MENU_TAB_ROW_HEIGHT.value
         val iconBand = topIcons.isNotEmpty() && !(home && style != MenuStyle.LIST)
-        if (iconBand && style == MenuStyle.LIST) {
+        // A Minimal tab's names fade on up to the page's top too ([MinimalScreen]'s fadeAbove), under the same band.
+        if (iconBand && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL)) {
             Box(Modifier.fillMaxWidth().height(MENU_ICONS_TOP + MENU_ICONS_ROW + NX_TOP_BAND_REACH).pageFixed().nxTopBandFade(LocalNxColors.current.background))
         }
         Column(Modifier.fillMaxSize()) {
@@ -296,12 +297,12 @@ fun MainMenuScreen(
                         }
                     }
                     // Minimal: the names alone, as Minimal Home's without its strip and tags, in the band from under the page's
-                    // icons down to the tab row's top (the box's bottom).
+                    // icons down to the tab row's top (the box's bottom); no title, so they fade on up to the page's top.
                     MenuStyle.MINIMAL -> {
                         val names = remember(rows) { minimalTabRows(rows) }
                         MinimalScreen(
                             names, selection, emptyList(), onSelect, onOpen, onLongPress, onHint, minimalSelected,
-                            Modifier.weight(1f).zIndex(-1f), top = iconsRoom.value,
+                            Modifier.weight(1f).zIndex(-1f), top = iconsRoom.value, fadeAbove = iconsRoom,
                             toBoxBottom = true, layoutKey = layoutKey, leaving = minimalOpening != null, onSwipeSelect = onSwipeSelect,
                         )
                     }
