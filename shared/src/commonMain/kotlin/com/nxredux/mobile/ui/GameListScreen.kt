@@ -337,7 +337,7 @@ internal fun GameListFrame(
             // the page's icons over its empty title room: they keep the band, as the main menu's List does.
             // As the main menu's, under its icons' room; none over a Grid, Home's, which fades its own rows.
             val bandRoom = MENU_ICONS_TOP + MENU_ICONS_ROW
-            if (place.title != GameListTitle.HOME_GRID && (!picture && style != MenuStyle.MINIMAL && chrome.listTitle || style == MenuStyle.LIST && iconsUp)) Box(Modifier.fillMaxWidth().height(bandRoom + NX_TOP_BAND_REACH).then(fixed).nxTopBandFade(LocalNxColors.current.background))
+            if (place.title != GameListTitle.HOME_GRID && (!picture && style != MenuStyle.MINIMAL && chrome.listTitle || (style == MenuStyle.LIST || style == MenuStyle.MINIMAL) && iconsUp)) Box(Modifier.fillMaxWidth().height(bandRoom + NX_TOP_BAND_REACH).then(fixed).nxTopBandFade(LocalNxColors.current.background))
             Column(Modifier.fillMaxSize()) {
                 // Words and bars on the page inset in every layout, as Home's stats and tab words: the title, its facts line,
                 // the names, the hint bar. Backdrop: the title over the selected game's screenshot.
@@ -349,6 +349,9 @@ internal fun GameListFrame(
                 }.graphicsLayer { alpha = if (flown.value < 1f) 0f else 1f }
                 // A List's rows where Home's are, right under the icons' room, whatever the title and its header show.
                 val listTop = ListTop(place.top, 0f, 0f)
+                // Page title off on a List or Minimal: their box takes the title's room in, the rows' place kept.
+                val untitled = place.title == GameListTitle.NONE && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL)
+                val rise = if (untitled) place.top else 0f
                 when (place.title) {
                     // The main menu's two-line header ([GameListHeader]), the page's icons at its right; with the line
                     // off (Extra info off, two screens), the title where and as it is with the line ([gameListTitleTop]).
@@ -374,8 +377,9 @@ internal fun GameListFrame(
                         ) } }
                     }
                     // Page title off: the title's room stays, empty but for the page's icons where they show. A
-                    // Backdrop's picture behind stays full-bleed.
-                    GameListTitle.NONE -> Spacer(Modifier.height(place.top.dp))
+                    // Backdrop's picture behind stays full-bleed. A List's and Minimal's names take it in ([untitled]):
+                    // they rest where they were and the ones above run on up to the page's top before they fade.
+                    GameListTitle.NONE -> if (!untitled) Spacer(Modifier.height(place.top.dp))
                     GameListTitle.HOME_GRID -> Unit
                 }
                 // A Grid, Carousel or Backdrop body in the scaffold's slot (a Grid's game info is in its header, a
@@ -438,7 +442,7 @@ internal fun GameListFrame(
                         WithHints(barHints) { shownHints ->
                             MinimalScreen(
                                 names, selectedIndex, shownHints, onSelect, onOpen, onLongPress, onHint, minimalSelected,
-                                Modifier.weight(1f).zIndex(-1f), hideHints = place.hintsHidden, toBoxBottom = !place.keepBarRoom,
+                                Modifier.weight(1f).zIndex(-1f), top = rise, fadeAbove = rise.dp, hideHints = place.hintsHidden, toBoxBottom = !place.keepBarRoom,
                                 barRoom = place.barRoom?.dp,
                                 layoutKey = layoutKey, leaving = minimalOpening != null, tapOpens = LocalNxTapOpens.current,
                                 onPageRows = onPageRows,
@@ -451,9 +455,9 @@ internal fun GameListFrame(
                         val rows = remember(dataKey) { listRows() }
                         BoxWithConstraints(Modifier.weight(1f)) {
                             MainListBody(
-                                rows, selectedIndex, listTop.top.dp, onSelect, onOpen, onLongPress,
+                                rows, selectedIndex, (listTop.top + rise).dp, onSelect, onOpen, onLongPress,
                                 endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value, smallScreen()).dp else 0.dp, onPageRows = onPageRows,
-                                gapRows = listTop.gapRows,
+                                gapRows = listTop.gapRows, riseAbove = rise.dp,
                             )
                         }
                     } else {
@@ -469,9 +473,9 @@ internal fun GameListFrame(
                                 grid = { m ->
                                     BoxWithConstraints(m) {
                                         MainListBody(
-                                            rows, selectedIndex, listTop.top.dp, onSelect, onOpen, onLongPress,
+                                            rows, selectedIndex, (listTop.top + rise).dp, onSelect, onOpen, onLongPress,
                                             endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value, smallScreen()).dp else 0.dp, onPageRows = onPageRows,
-                                            gapRows = listTop.gapRows,
+                                            gapRows = listTop.gapRows, riseAbove = rise.dp,
                                         )
                                     }
                                 },
