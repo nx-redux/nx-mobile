@@ -184,3 +184,9 @@ Game Boy Advance selected, with a game on every console the emulators run (14 or
 list, the selected one larger and in the accent, the others outlined; no title, so the names run on up past the
 icons' row and fade at the page's top (the selection where it is with the title's room), and at the tabs. The icons
 alone at the top right over a dark band (the Layout icon alone on nx_333).
+
+## Consoles, List (`consoles-list.webp`)
+
+Nintendo ES selected. One row per console, the selected one on the accent pill, the selected console's controller
+dimmed on the right. No title: the rows rest where a titled list's do (the selection on the Games tab's lines), the
+rows above them reaching up by whole rows to the page's top, the top row under the scroll fade as the bottom one is.
