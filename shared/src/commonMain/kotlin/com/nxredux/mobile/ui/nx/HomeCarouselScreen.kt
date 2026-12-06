@@ -296,15 +296,17 @@ private fun HomeLeftCarousel(
             }
         }
     }
-    // The details beside the card, their last line on the side cards' gap; the selection's, or the card the strip left.
+    // The details beside the card, their last line on the side cards' gap; or, with no room beside it (a short box: the
+    // tools strip under it), under the row from its place. The selection's, or the card the strip left.
     val row = rows.getOrNull(focus) ?: return
     if (homeKindOf(row) == null) return
     val facts = homeFacts(row, gameInfo(row), stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName, now())
     val colors = LocalNxColors.current
+    val captionBox = if (place.under) Modifier.fillMaxWidth().padding(top = (top + place.captionTop).dp)
+        else Modifier.fillMaxWidth().height((top + place.captionBottom).dp)
     Box(
-        Modifier.fillMaxWidth().height((top + place.captionBottom).dp)
-            .padding(start = place.captionLeft.dp, end = u.insetEnd.dp),
-        contentAlignment = Alignment.BottomStart,
+        captionBox.padding(start = place.captionLeft.dp, end = u.insetEnd.dp),
+        contentAlignment = if (place.under) Alignment.TopStart else Alignment.BottomStart,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(STACK_CAPTION_GAP)) {
             Text(
