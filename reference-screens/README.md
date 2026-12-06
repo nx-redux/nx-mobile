@@ -175,4 +175,5 @@ icon shows.
 ## Consoles, Carousel vertical (`consoles-carousel-vertical.webp`)
 
 Nintendo 3DS selected. The console logos stacked down the middle, the selected one in the accent over its controller,
-the others grey with their counts, fading at the top and bottom edges.
+the others grey with their counts, fading at the top and bottom edges. On nx_333 the stack is at 85%, as its
+horizontal row, and only the Layout icon shows.
