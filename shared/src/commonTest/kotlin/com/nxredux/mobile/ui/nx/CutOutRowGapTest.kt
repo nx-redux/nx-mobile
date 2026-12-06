@@ -177,16 +177,27 @@ class CutOutRowGapTest {
         assertEquals(placeholderBoxSize(192f, 195f), coverCaseSize(192f, 195f, null))
     }
 
-    // A Wheel row's slot is a Landscape card's width and a logo's shape: the logo outweighs its caption, and the caption
-    // sits under the logo, not under a box's height of empty room; the block stays centred.
-    @Test fun a_wheel_row_is_a_landscape_card_wide_and_a_logo_tall() {
+    // A Wheel row's slot is a Landscape card's width and a logo's shape, a Mix row's a Square card's height and the
+    // Mix's shape: neither picture is outweighed by its caption, and the caption sits under it, not under a box's height
+    // of empty room; the block stays centred.
+    @Test fun wheel_and_mix_rows_take_their_own_shape_at_a_cards_size() {
         for ((w, h) in screens) {
-            val card = gameCarouselPlace(h, w, carouselCardAspect(CarouselArt.LANDSCAPE), captionH(w, h), gameCaptionH(nameH, rowH, 1)).g
-            val wheel = backdropRowPlace(BackdropSlot.BOX, true, h, 0f, captionH(w, h), bodyW = w, logoW = card.itemW)
-            assertEquals(card.itemW, wheel.g.itemW, 1e-3f)
-            assertEquals(card.itemW / WHEEL_TYPICAL_ASPECT, wheel.g.itemH, 1e-3f)
-            assertEquals(wheel.g.itemH, wheel.rowH, 1e-3f)
-            assertEquals(wheel.place.rowTop, h - wheel.place.captionBottom, 1e-2f)
+            fun card(a: CarouselArt) = gameCarouselPlace(h, w, carouselCardAspect(a), captionH(w, h), gameCaptionH(nameH, rowH, 1)).g
+            fun row(a: CarouselArt) = backdropRowPlace(
+                BackdropSlot.BOX, true, h, 0f, captionH(w, h), bodyW = w,
+                room = cutOutRoom(a, h, w, captionH(w, h), gameCaptionH(nameH, rowH, 1)),
+            )
+            val wheel = row(CarouselArt.WHEEL)
+            assertEquals(card(CarouselArt.LANDSCAPE).itemW, wheel.g.itemW, 1e-3f)
+            assertEquals(wheel.g.itemW / WHEEL_TYPICAL_ASPECT, wheel.g.itemH, 1e-3f)
+            val mix = row(CarouselArt.MIX)
+            assertEquals(card(CarouselArt.SQUARE).itemH, mix.g.itemH, 1e-3f)
+            assertEquals(mix.g.itemH * MIX_TYPICAL_ASPECT, mix.g.itemW, 1e-3f)
+            for (r in listOf(wheel, mix)) {
+                assertEquals(r.g.itemH, r.rowH, 1e-3f)
+                assertEquals(r.place.rowTop, h - r.place.captionBottom, 1e-2f)
+            }
+            assertEquals(null, cutOutRoom(CarouselArt.BOX3D, h, w, captionH(w, h), gameCaptionH(nameH, rowH, 1)))
         }
     }
 }

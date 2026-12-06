@@ -315,12 +315,12 @@ internal data class BackdropRowPlace(val g: RowGeometry, val rowH: Float, val f:
  */
 internal fun backdropRowPlace(
     slot: BackdropSlot, captioned: Boolean, boxDp: Float, titleRoomDp: Float, captionH: Float, portraitW: Float? = null, bodyW: Float? = null,
-    logoW: Float? = null,   // a Wheel row's slot width ([logoRoom])
+    room: Pair<Float, Float>? = null,   // a games row's own slot (w, h), [cutOutRoom]
 ): BackdropRowPlace {
     val body = titleRoomSizingBody(boxDp, titleRoomDp)
     val spec = rowGeometry(RowStyle.BACKDROP, false, body, BACKDROP_ROW_CAPTION_GAP + captionH)
     val band = spec.grown(backdropSlotScale(body, captionH, spec.itemH)).let { b -> bodyW?.let { b.boxCapped(it) } ?: b }
-        .let { b -> logoW?.let { b.logoRoom(it) } ?: b }
+        .let { b -> room?.let { (w, h) -> b.copy(itemW = w, itemH = h) } ?: b }
     val g = if (slot == BackdropSlot.BOX) band else backdropSlotGeometry(slot, body, portraitW = portraitW)
     val rowH = backdropRowHeight(slot, band, g)
     val f = spec.itemH / BOX_SLOT_H
@@ -341,10 +341,19 @@ internal fun RowGeometry.boxCapped(bodyW: Float): RowGeometry {
 }
 
 /**
- * [this] row's slot for logos: [w] wide (a Landscape card's, so the logo outweighs its caption) and the usual logo's
- * shape ([WHEEL_TYPICAL_ASPECT]), as a box-tall slot would leave empty room between the logo and the caption.
+ * A cut-out row's slot (w, h) for an Art type whose picture is wide, in a box [boxDp] tall and [bodyW] wide with the
+ * caption reserve [captionH] (one row: [usualCaptionH]); null keeps the box art slot. A box-shaped slot would draw a wide
+ * picture small with empty room between it and the caption, so each takes its own shape at a card's size: a Wheel logo
+ * a Landscape card's width, a Mix a Square card's height, so neither is outweighed by its caption.
  */
-internal fun RowGeometry.logoRoom(w: Float): RowGeometry = copy(itemW = w, itemH = w / WHEEL_TYPICAL_ASPECT)
+internal fun cutOutRoom(art: CarouselArt, boxDp: Float, bodyW: Float, captionH: Float, usualCaptionH: Float): Pair<Float, Float>? {
+    fun card(a: CarouselArt) = gameCarouselPlace(boxDp, bodyW, carouselCardAspect(a), captionH, usualCaptionH).g
+    return when (art) {
+        CarouselArt.WHEEL -> card(CarouselArt.LANDSCAPE).itemW.let { w -> w to w / WHEEL_TYPICAL_ASPECT }
+        CarouselArt.MIX -> card(CarouselArt.SQUARE).itemH.let { h -> h * MIX_TYPICAL_ASPECT to h }
+        else -> null
+    }
+}
 
 /** [this] row with its slot, its neighbours and its gap grown by [s] (the slot's aspect ratio kept). */
 internal fun RowGeometry.grown(s: Float): RowGeometry = copy(itemW = itemW * s, itemH = itemH * s, gap = gap * s)
@@ -579,11 +588,7 @@ fun NxBackdrop(
         val captioned = games != null   // the main menu's rows carry no caption block
         val (g, rowH, f, place) = backdropRowPlace(
             slot, captioned, maxHeight.value, titleRoom.value, captionH, portraitW = maxWidth.value, bodyW = maxWidth.value,
-            logoW = if (games?.firstOrNull()?.art == CarouselArt.WHEEL) {
-                gameCarouselPlace(
-                    maxHeight.value, maxWidth.value, carouselCardAspect(CarouselArt.LANDSCAPE), captionH, gameCaptionH(nameH, infoRowH, 1),
-                ).g.itemW
-            } else null,
+            room = games?.firstOrNull()?.art?.let { cutOutRoom(it, maxHeight.value, maxWidth.value, captionH, gameCaptionH(nameH, infoRowH, 1)) },
         )
         val count = games?.size ?: tiles.size
         if (g.itemW <= 1f || g.itemH <= 1f || count == 0) return@BoxWithConstraints
