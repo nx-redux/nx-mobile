@@ -85,3 +85,8 @@ game's screenshot fills the right side behind the list, dimmed, and the rows fad
 Advance Wars selected. The same rows as with Screenshot art, the list narrowed to leave the right side to the
 selected game's Mix, drawn whole beside it, dimmed; a name too long for the narrowed row ends in an ellipsis. The box
 takes 38% of the width, 28% on nx_333 so its names reach further.
+
+## Game list, List, 3D box art (`game-list-list-3d-box.webp`)
+
+Advance Wars selected. As with Mix art: the rows narrowed, the selected game's 3D box drawn whole and dimmed in the
+box on the right (38% of the width, 28% on nx_333).
