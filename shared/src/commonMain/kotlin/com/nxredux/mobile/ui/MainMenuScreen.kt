@@ -178,6 +178,15 @@ fun MainMenuScreen(
         val labels = remember(screen.tabs) { screen.tabs.map { it.category.label.uppercase() } }   // the tab words in capitals
         // One tab: no tab to switch to, so NX Redux's title stands in the words' place.
         val title = mainMenuTitle(screen)
+        val hasTopIcons = topIconsCoverHints(touchscreen, topIcons)
+        @Composable fun hintsRow(m: Modifier) = MenuHintsRow(onHint, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen), modifier = m) {
+            // Contextual actions for the highlighted row first; Recent and Search only without touchscreen top icons.
+            val currentRow by remember(rows, selection) { derivedStateOf { rows.getOrNull(selection()) } }
+            val netplayNow by remember(canNetplay) { derivedStateOf { canNetplay() } }
+            remember(currentRow, screen.category, tabMenu, shown.netplayHint, netplayNow, canSearch, hasTopIcons) {
+                mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons)
+            }
+        }
         // Every page one line under the tab words ([MenuTopRow]): its own top (a title on the icons' line, rows rising
         // under the icons) lands under them unchanged.
         Column(Modifier.fillMaxSize().padding(top = MENU_TOP_ROW_ROOM)) {
@@ -347,16 +356,10 @@ fun MainMenuScreen(
                 }
             }
             // The hints at the bottom, in the hint bar's place; the tab words are on the top line ([MenuTopRow]).
-            val hasTopIcons = topIconsCoverHints(touchscreen, topIcons)
-            MenuHintsRow(onHint, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen)) {
-                // Contextual actions for the highlighted row first; Recent and Search only without touchscreen top icons.
-                val currentRow by remember(rows, selection) { derivedStateOf { rows.getOrNull(selection()) } }
-                val netplayNow by remember(canNetplay) { derivedStateOf { canNetplay() } }
-                remember(currentRow, screen.category, tabMenu, shown.netplayHint, netplayNow, canSearch, hasTopIcons) {
-                    mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons)
-                }
-            }
+            if (!home) hintsRow(Modifier)
         }
+        // Home's page runs to the screen's bottom, its pinned tools in the bottom row ([HomeToolsStrip]): the hints over it.
+        if (home) hintsRow(Modifier.align(Alignment.BottomStart))
         // Recent and Search keep their icons at the top right corner. A List has the
         // eased top band behind them; a Grid keeps their room clear
         // ([mainMenuIconsRoom]) and a Carousel sits below them, so neither has a band dimming its first row's edge (Grid and
