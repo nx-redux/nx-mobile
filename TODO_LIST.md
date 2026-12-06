@@ -23,11 +23,24 @@
 - [ ] Docs (nx-redux-docs): Layouts, Layout panel, Art type, Backdrop, Grid Landscape art.
 - [ ] Layouts onboarding pictures re-captured, including a Landscape Grid one.
 - [ ] `androidApp/src/main/baseline-prof.txt`: regenerate; it still lists symbols the Layout panel work renamed or removed.
-- [ ] Landscape Grid: a 10-unit grid (phone sideways) leaves ~20% blank on the right; fit whole tiles to the width
-      (card size tuning branch).
 - [ ] Change art refresh for SAF (`content://`) homes and extras: a pick over the same name keeps its ref, so the old
       picture stays in the memory cache (the `?v=` stamp covers `file://` only; a stamped content uri would need the
       mapper to strip the query).
+
+## Card sizes, cut-out rows, small screens (feat/card-size-tuning): checks and follow-ups owed
+
+- [ ] Device checks: the Nova (with its second screen), the Fold cover and inner, the tablet; Carousel, List and Grid in
+      every art type against `reference-screens/`; the main menu Layout panel on each tab (Consoles' Orientation row).
+- [ ] Optimize images on a real library: Mixes trimmed of their clear edges in place, nothing lost on a SAF home.
+- [ ] Optimize images counts Mixes a download already trimmed until a run finds them tight; a fetch could add what it
+      writes to the kept list ([OptimizeKept]) so the row's count is right before the first run.
+- [ ] Small-screen Carousel Home: the facts line beside the card fits only the console; the band over the card is empty.
+- [ ] Small-screen cut-out Carousel: the caption takes the new selection's width at once while the row still slides.
+- [ ] Games tab with Page title off: nothing shows a game's console now that its rows carry no console tag.
+- [ ] Docs (nx-redux-docs): the main menu Layout panel, small-screen layouts (Carousel, Grid, Layout icon alone).
+- [ ] `androidApp/src/main/baseline-prof.txt`: regenerate after this branch too.
+- [ ] Next: tabs at the top on every main menu page, the details under them, pinned tools on the bottom row
+      (design canvas "Home Grid: tabs on top"); a plan first.
 
 ## Scraper matches, tabbed Change art, square art (feat/scraper-matches): checks and follow-ups owed
 
