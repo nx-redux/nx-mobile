@@ -701,12 +701,11 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         layoutGlyph = layoutInUse?.takeIf { canLayout }?.let { layoutChoices[it].glyph },
                     )
                     s.layoutMenu?.let { at ->
-                        if (layoutInUse != null) {
-                            GameListLayoutMenu(
-                                choices = layoutChoices,
-                                current = layoutInUse,
-                                highlighted = at,
-                                onPick = state::pickLayout,
+                        if (category != null && layoutInUse != null) {
+                            MenuTabLayoutPanel(
+                                category, MenuStyles.styleOf(state.settings.menuStyles, category),
+                                MenuStyles.orientationOf(state.settings.menuOrientations, category), highlighted = at,
+                                onPick = state::pickMenuLayoutItem, onStep = state::stepMenuLayoutRow,
                                 onDismiss = { state.onButton(NxButton.B) },
                                 top = MENU_ICONS_TOP + MENU_ICONS_ROW,
                             )

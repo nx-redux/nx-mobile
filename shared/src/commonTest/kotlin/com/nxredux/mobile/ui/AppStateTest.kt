@@ -15638,48 +15638,56 @@ class AppStateTest {
         assertEquals(CarouselArt.BOX3D, state.artLayout.value.carousel); assertTrue(state.artLayout.value.picture)
     }
 
-    // The Layout dropdown works on every main menu tab (Home, Consoles, Collections, Tools) and respects Layout options.
-    @Test fun the_layout_dropdown_switches_every_main_menu_tabs_layout() = runTest {
+    // The Layout panel works on every main menu tab (Home, Consoles, Collections, Tools) and respects Layout options.
+    @Test fun the_layout_panel_switches_every_main_menu_tabs_layout() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { menuStyles = emptyMap(); gameListLayoutOptions = true }
         val state = searchState(settings)
-        // Home: default Minimal (index 3) -> Carousel (index 2) via d-pad, then List (index 0) via tap.
+        fun panel() = assertIs<Screen.Systems>(state.screen.value).layoutMenu
+        fun cell(i: Int) = LayoutPanelItem(LayoutSection.LAYOUT, i)
+        // Home: default Minimal (cell 3) -> Carousel (cell 2) via d-pad, then List (cell 0) via tap.
         assertEquals(MenuCategory.HOME, assertIs<Screen.Systems>(state.screen.value).category)
         state.toggleLayoutMenu()
-        assertEquals(3, assertIs<Screen.Systems>(state.screen.value).layoutMenu)
-        state.onButton(NxButton.R1)   // tab switching blocked while dropdown is open
+        assertEquals(cell(3), panel())
+        state.onButton(NxButton.R1)   // tab switching blocked while the panel is open
         assertEquals(MenuCategory.HOME, assertIs<Screen.Systems>(state.screen.value).category)
-        state.openSearch()            // search blocked while dropdown is open
+        state.openSearch()            // search blocked while the panel is open
         assertNull(assertIs<Screen.Systems>(state.screen.value).search)
-        state.onButton(NxButton.UP)   // one row: UP stays
-        assertEquals(3, assertIs<Screen.Systems>(state.screen.value).layoutMenu)
+        state.onButton(NxButton.DOWN) // Home has no value rows: DOWN stays
+        assertEquals(cell(3), panel())
         state.onButton(NxButton.LEFT)
-        assertEquals(2, assertIs<Screen.Systems>(state.screen.value).layoutMenu)
-        state.onButton(NxButton.A)    // Carousel
-        assertNull(assertIs<Screen.Systems>(state.screen.value).layoutMenu)
+        assertEquals(cell(2), panel())
+        state.onButton(NxButton.A)    // Carousel, and the panel stays open on it
+        assertEquals(cell(2), panel())
         assertEquals(MenuStyle.CAROUSEL, settings.menuStyles[MenuCategory.HOME])
         assertEquals(MenuStyle.CAROUSEL, state.currentStyle())
-        state.toggleLayoutMenu()
-        assertEquals(2, assertIs<Screen.Systems>(state.screen.value).layoutMenu)
-        state.pickLayout(0)           // List
+        state.pickMenuLayoutItem(cell(0))   // List
         assertEquals(MenuStyle.LIST, settings.menuStyles[MenuCategory.HOME])
-        // Consoles: Carousel -> Carousel, vertical (index 3), then B dismisses without changing.
+        state.onButton(NxButton.B)
+        assertNull(panel())
+        // Consoles: Carousel's Orientation row turns it on end; B closes.
         val consolesIdx = assertIs<Screen.Systems>(state.screen.value).tabs.indexOfFirst { it.category == MenuCategory.CONSOLES }
         state.selectTab(consolesIdx)
         state.toggleLayoutMenu()
-        assertEquals(2, assertIs<Screen.Systems>(state.screen.value).layoutMenu)   // default Carousel horizontal
+        assertEquals(cell(2), panel())   // default Carousel
+        state.onButton(NxButton.DOWN)
+        assertEquals(LayoutPanelItem(LayoutSection.ORIENTATION), panel())
         state.onButton(NxButton.RIGHT)
-        assertEquals(3, assertIs<Screen.Systems>(state.screen.value).layoutMenu)   // Carousel, vertical
-        state.onButton(NxButton.A)
-        assertEquals(MenuStyle.CAROUSEL, settings.menuStyles[MenuCategory.CONSOLES])
+        assertEquals(MenuStyle.CAROUSEL, settings.menuStyles[MenuCategory.CONSOLES] ?: MenuStyle.CAROUSEL)
         assertEquals(MenuOrientation.VERTICAL, settings.menuOrientations[MenuCategory.CONSOLES])
         assertEquals(MenuOrientation.VERTICAL, state.currentOrientation())
-        state.toggleLayoutMenu()
+        assertEquals(LayoutPanelItem(LayoutSection.ORIENTATION), panel())
+        state.onButton(NxButton.UP)
+        assertEquals(cell(2), panel())
+        state.onButton(NxButton.LEFT); state.onButton(NxButton.A)   // Grid: no Orientation row
+        assertEquals(MenuStyle.GRID, settings.menuStyles[MenuCategory.CONSOLES])
+        state.onButton(NxButton.DOWN)
+        assertEquals(cell(1), panel())
         assertTrue(state.back())
-        assertNull(assertIs<Screen.Systems>(state.screen.value).layoutMenu)
-        // Layout options off: dropdown does not open on main tabs either.
+        assertNull(panel())
+        // Layout options off: the panel does not open on main tabs either.
         settings.gameListLayoutOptions = false
         state.toggleLayoutMenu()
-        assertNull(assertIs<Screen.Systems>(state.screen.value).layoutMenu)
+        assertNull(panel())
     }
 
     @Test fun search_lists_matches_across_consoles_and_a_launches() = runTest {

@@ -161,6 +161,22 @@ class GameListLayoutsTest {
         assertEquals(2, MenuTabLayouts.indexOf(MenuCategory.COLLECTIONS, MenuStyle.CAROUSEL, MenuOrientation.VERTICAL))
     }
 
+    // A main menu tab's Layout panel: the four styles everywhere, Consoles' Carousel cell drawn in its orientation and
+    // its Orientation row under the Carousel only.
+    @Test fun main_menu_panels_show_four_styles_and_consoles_orientation() {
+        for (c in listOf(MenuCategory.HOME, MenuCategory.CONSOLES, MenuCategory.COLLECTIONS, MenuCategory.TOOLS)) {
+            assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), MenuTabLayouts.cells(c, MenuOrientation.HORIZONTAL).map { it.label }, "$c")
+            assertEquals(listOf(LayoutSection.LAYOUT), MenuTabLayouts.sections(c, MenuStyle.GRID), "$c")
+        }
+        assertEquals(MenuOrientation.VERTICAL, MenuTabLayouts.cells(MenuCategory.CONSOLES, MenuOrientation.VERTICAL)[2].orientation)
+        assertEquals(MenuOrientation.HORIZONTAL, MenuTabLayouts.cells(MenuCategory.HOME, MenuOrientation.VERTICAL)[2].orientation)
+        assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION), MenuTabLayouts.sections(MenuCategory.CONSOLES, MenuStyle.CAROUSEL))
+        assertEquals(listOf(LayoutSection.LAYOUT), MenuTabLayouts.sections(MenuCategory.HOME, MenuStyle.CAROUSEL))
+        assertEquals(listOf("Horizontal", "Vertical"), MenuTabLayouts.orientations.map { it.label })
+        assertEquals(1, MenuTabLayouts.orientationIndex(MenuOrientation.VERTICAL))
+        assertEquals(2, MenuTabLayouts.styleIndex(MenuStyle.CAROUSEL))
+    }
+
     // A vertical orientation stored for Collections or Tools (from before) reads as horizontal; Consoles keeps its own.
     @Test fun only_consoles_keeps_a_vertical_carousel() {
         val stored = MenuCategory.entries.associateWith { MenuOrientation.VERTICAL }
@@ -178,42 +194,11 @@ class GameListLayoutsTest {
     }
 
 
-    @Test fun the_menu_is_three_wide_past_five_choices() {
-        assertEquals(3, layoutMenuColumns(9))
-        assertEquals(4, layoutMenuColumns(4))
-        assertEquals(5, layoutMenuColumns(5))
-    }
-
     @Test fun the_panel_scrolls_the_least_to_show_the_highlighted_item() {
         assertEquals(0, scrollToShow(scroll = 0, viewport = 100, top = 40, bottom = 80))   // in view: untouched
         assertEquals(60, scrollToShow(scroll = 0, viewport = 100, top = 120, bottom = 160))   // below: its bottom at the window's
         assertEquals(30, scrollToShow(scroll = 90, viewport = 100, top = 30, bottom = 70))   // above: its top at the window's
         assertEquals(0, scrollToShow(scroll = 0, viewport = 200, top = 0, bottom = 200))   // exactly fitting
-    }
-
-    @Test fun the_pad_moves_in_the_grid_and_stops_at_its_edges() {
-        fun move(at: Int, b: NxButton, count: Int = 9) = layoutMenuMove(at, count, layoutMenuColumns(count), b)
-        assertEquals(5, move(4, NxButton.RIGHT))
-        assertEquals(3, move(4, NxButton.LEFT))
-        assertEquals(1, move(4, NxButton.UP))
-        assertEquals(7, move(4, NxButton.DOWN))
-        assertEquals(3, move(3, NxButton.LEFT))   // the row's first: no wrap to the row above
-        assertEquals(5, move(5, NxButton.RIGHT))   // the row's last: no wrap to the row below
-        assertEquals(2, move(2, NxButton.UP))
-        assertEquals(8, move(8, NxButton.DOWN))
-        assertEquals(4, move(4, NxButton.A))
-        // One row: UP and DOWN stay; LEFT and RIGHT stop at the ends.
-        assertEquals(2, move(2, NxButton.DOWN, count = 5))
-        assertEquals(0, move(0, NxButton.LEFT, count = 5))
-        assertEquals(4, move(4, NxButton.RIGHT, count = 5))
-        assertEquals(3, move(2, NxButton.RIGHT, count = 4))
-    }
-
-    @Test fun down_into_a_short_last_row_stays_put() {
-        // 7 choices, three wide: the last row holds only index 6.
-        assertEquals(6, layoutMenuMove(3, 7, 3, NxButton.DOWN))
-        assertEquals(4, layoutMenuMove(4, 7, 3, NxButton.DOWN))
-        assertEquals(6, layoutMenuMove(6, 7, 3, NxButton.RIGHT))
     }
 
     @Test fun theLayoutInUseIsTheBrightGlyph() {

@@ -175,9 +175,10 @@ internal fun layoutPanelMove(sections: List<LayoutSection>, at: LayoutPanelItem,
 }
 
 /**
- * The Layout dropdown at a main menu tab's top right (touchscreens only): every style the tab offers
- * ([MenuStyles.MAIN_MENU_STYLES]), with Carousel once per orientation on the tab that turns ([MenuStyles.tabTurns]:
- * Consoles; the others' Carousel is horizontal only). Picking one sets that tab's layout (and orientation for Carousel) in Settings → Layouts.
+ * A main menu tab's layouts. The Layout panel at its top right (touchscreens only) shows the four styles
+ * ([MenuStyles.MAIN_MENU_STYLES]) and, on the tab that turns ([MenuStyles.tabTurns]: Consoles), the Carousel's Orientation
+ * row; each change sets that tab's layout in Settings → Layouts. [choices] lists every layout one by one, Carousel once
+ * per orientation where the tab turns, for SELECT + Left / Right and the Layout icon's glyph.
  */
 object MenuTabLayouts {
     private val across: List<GameListLayout> = listOf(
@@ -195,12 +196,36 @@ object MenuTabLayouts {
         GameListLayout(MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL, "Minimal"),
     )
 
-    /** The choices the dropdown lists for [category] (empty for Apps, which has a fixed grid, and Games, which uses [GameListLayouts]). */
+    /** Every layout of [category] one by one (empty for Apps, which has a fixed grid, and Games, which uses [GameListLayouts]). */
     fun choices(category: MenuCategory): List<GameListLayout> = when (category) {
         MenuCategory.CONSOLES -> turning
         MenuCategory.HOME, MenuCategory.COLLECTIONS, MenuCategory.TOOLS -> across
         MenuCategory.GAMES, MenuCategory.APPS -> emptyList()
     }
+
+    /** The Orientation row's values on the tab that turns ([MenuStyles.tabTurns]): a row, or the items stood on end. */
+    val orientations: List<GameListLayout> = listOf(
+        GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, "Horizontal"),
+        GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, "Vertical"),
+    )
+
+    /**
+     * The Layout panel's style cells on [category]: the four styles, the Carousel's in the tab's stored [orientation]
+     * where the tab turns, so its glyph shows what the Orientation row picks.
+     */
+    fun cells(category: MenuCategory, orientation: MenuOrientation): List<GameListLayout> =
+        across.map { if (it.style == MenuStyle.CAROUSEL && MenuStyles.tabTurns(category)) it.copy(orientation = orientation) else it }
+
+    /** The panel's sections on [category] while [style] is stored: the styles, then the Carousel's Orientation where the tab turns. */
+    fun sections(category: MenuCategory, style: MenuStyle): List<LayoutSection> =
+        if (style == MenuStyle.CAROUSEL && MenuStyles.tabTurns(category)) listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION)
+        else listOf(LayoutSection.LAYOUT)
+
+    /** The style cell of [style] (a Carousel is one whatever its orientation). */
+    fun styleIndex(style: MenuStyle): Int = across.indexOfFirst { it.style == style }.coerceAtLeast(0)
+
+    /** The Orientation row's value for [orientation]. */
+    fun orientationIndex(orientation: MenuOrientation): Int = orientations.indexOfFirst { it.orientation == orientation }.coerceAtLeast(0)
 
     /** The choice of [choices] that [category] in [style] and [orientation] is drawn as. */
     fun indexOf(category: MenuCategory, style: MenuStyle, orientation: MenuOrientation): Int {
