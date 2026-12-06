@@ -33,3 +33,20 @@ The same layouts as Portrait art with square cards. On nx_333 the square cover i
   title to cover, cover to name and info line to tabs are three even gaps (about 24 dp).
 - **nx_phone**, **nx_nova**, **nx_foldcover**: the centred layout with wide cards; the caption is the name, the
   release, then the genre pills; the block evenly spaced between the title and the tabs.
+
+## Game list, Carousel, 2D box art (`game-list-carousel-2d-box.webp`)
+
+Cut-outs: each cover whole at its own shape (a GBA cover is almost square), never cropped into a portrait case, the
+row's gaps measured between the covers' drawn edges. On nx_333 the cover sits at the left with the caption beside it,
+as with Portrait art; the others step the side covers down as the Portrait row does, the row running past both edges
+with fades.
+
+## Game list, Carousel, Wheel art (`game-list-carousel-wheel.webp`)
+
+The game's logo, the name kept under it. The logo is as wide as a Landscape card on the same screen and sits on the
+floor of a logo-shaped slot, so the caption is the row's gap under it whatever the logo's shape.
+
+- **nx_333**: the logo at the page inset (about 298 dp wide, the Landscape card's width), the caption under the row,
+  left-aligned, the next logo peeking at the right edge.
+- **nx_phone**, **nx_nova**: the logo centred (about 295 dp wide on the Nova), the side logos stepping down and greyed,
+  the caption under it. No nx_foldcover shot yet.
