@@ -178,6 +178,7 @@ fun MainMenuScreen(
         // One tab: no tab to switch to, so NX Redux's title stands in the words' place.
         val title = mainMenuTitle(screen)
         val hasTopIcons = topIconsCoverHints(touchscreen, topIcons)
+        val homeHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen)
         @Composable fun hintsRow(m: Modifier) = MenuHintsRow(onHint, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen), modifier = m) {
             // Contextual actions for the highlighted row first; Recent and Search only without touchscreen top icons.
             val currentRow by remember(rows, selection) { derivedStateOf { rows.getOrNull(selection()) } }
@@ -213,7 +214,7 @@ fun MainMenuScreen(
                         MenuStyle.LIST -> HomeListScreen(
                             rows, selection, homeView, onSelect, onOpen, onLongPress, onHint, onHomeLayout,
                             Modifier.weight(1f), tabMenu = tabMenu, iconsRoom = iconsRoom, layoutKey = layoutKey,
-                            gameLine = homeGameLine, iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp),
+                            gameLine = homeGameLine, iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp), hintsShown = homeHints,
                         )
                         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
                             val carousel = @Composable { m: Modifier ->
@@ -235,13 +236,14 @@ fun MainMenuScreen(
                             rows, selection, homeView, onSelect, onOpen, onLongPress, onHint,
                             minimalSelected, onHomeLayout, modifier = Modifier.weight(1f).zIndex(-1f),   // its band ends on the tab row's top
                             leaving = minimalOpening != null, iconsRoom = iconsRoom, layoutKey = layoutKey,
-                            gameLine = homeGameLine, iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp),
+                            gameLine = homeGameLine, iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp), hintsShown = homeHints,
                         )
                         MenuStyle.GRID -> slot { m ->
                             HomeGridScreen(
                                 rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 onLayout = onHomeLayout, gameInfo = homeGameInfo, signedIn = raSignedIn, modifier = m, layoutKey = layoutKey,
                                 stored = homeStored, now = homeNow, iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp),
+                                hintsShown = homeHints,
                             )
                         }
                     }
@@ -324,7 +326,7 @@ fun MainMenuScreen(
                         val names = remember(rows) { minimalTabRows(rows) }
                         MinimalScreen(
                             names, selection, emptyList(), onSelect, onOpen, onLongPress, onHint, minimalSelected,
-                            Modifier.weight(1f).zIndex(-1f), top = iconsRoom.value, fadeAbove = iconsRoom,
+                            Modifier.weight(1f).zIndex(-1f), top = iconsRoom.value, fadeAbove = (iconsRoom - MENU_TOP_ROW_COVER).coerceAtLeast(0.dp),
                             toBoxBottom = true, layoutKey = layoutKey, leaving = minimalOpening != null, onSwipeSelect = onSwipeSelect,
                         )
                     }
@@ -347,7 +349,7 @@ fun MainMenuScreen(
                             listRows, selection, (listTop.top + listTop.room).dp,
                             onSelect, onOpen, onLongPress, Modifier.weight(1f),
                             gapRows = listTop.gapRows,
-                            riseAbove = listTop.room.dp,
+                            riseAbove = (listTop.room.dp - MENU_TOP_ROW_COVER).coerceAtLeast(0.dp),
                         )
                     }
                 }
@@ -441,6 +443,12 @@ internal fun MenuHintsRow(
 
 /** How far a tabbed page's body starts below the page's top: the tab words' line ([MenuTopRow]). */
 internal val MENU_TOP_ROW_ROOM: Dp = MENU_TAB_ROW_HEIGHT
+
+/**
+ * How far into a tabbed page's body the tab words' row still reaches: rows that rise into an empty title's room stop,
+ * faded out, under it rather than behind the words.
+ */
+internal val MENU_TOP_ROW_COVER: Dp get() = MENU_TOP_WORDS_TOP + MENU_TAB_ROW_HEIGHT - MENU_TOP_ROW_ROOM
 
 /** The tab words' row top: the row centred on the icons' line ([HOME_ICONS_CENTRE]). */
 internal val MENU_TOP_WORDS_TOP: Dp = HOME_ICONS_CENTRE.dp - MENU_TAB_ROW_HEIGHT / 2

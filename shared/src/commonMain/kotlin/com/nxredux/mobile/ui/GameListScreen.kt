@@ -358,6 +358,8 @@ internal fun GameListFrame(
                 // Page title off on a List or Minimal: their box takes the title's room in, the rows' place kept.
                 val untitled = untitledNames
                 val rise = if (untitled) place.top else 0f
+                // On the Games tab the rise stops under the tab words' row ([MENU_TOP_ROW_COVER]).
+                val reach = if (tabbed) (rise - MENU_TOP_ROW_COVER.value).coerceAtLeast(0f) else rise
                 when (place.title) {
                     // The main menu's two-line header ([GameListHeader]), the page's icons at its right; with the line
                     // off (Extra info off, two screens), the title where and as it is with the line ([gameListTitleTop]).
@@ -448,7 +450,7 @@ internal fun GameListFrame(
                         WithHints(barHints) { shownHints ->
                             MinimalScreen(
                                 names, selectedIndex, shownHints, onSelect, onOpen, onLongPress, onHint, minimalSelected,
-                                Modifier.weight(1f).zIndex(-1f), top = rise, fadeAbove = rise.dp, hideHints = place.hintsHidden, toBoxBottom = !place.keepBarRoom,
+                                Modifier.weight(1f).zIndex(-1f), top = rise, fadeAbove = reach.dp, hideHints = place.hintsHidden, toBoxBottom = !place.keepBarRoom,
                                 barRoom = place.barRoom?.dp,
                                 layoutKey = layoutKey, leaving = minimalOpening != null, tapOpens = LocalNxTapOpens.current,
                                 onPageRows = onPageRows,
@@ -463,7 +465,7 @@ internal fun GameListFrame(
                             MainListBody(
                                 rows, selectedIndex, (listTop.top + rise).dp, onSelect, onOpen, onLongPress,
                                 endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value, smallScreen()).dp else 0.dp, onPageRows = onPageRows,
-                                gapRows = listTop.gapRows, riseAbove = rise.dp,
+                                gapRows = listTop.gapRows, riseAbove = reach.dp,
                             )
                         }
                     } else {
@@ -481,7 +483,7 @@ internal fun GameListFrame(
                                         MainListBody(
                                             rows, selectedIndex, (listTop.top + rise).dp, onSelect, onOpen, onLongPress,
                                             endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value, smallScreen()).dp else 0.dp, onPageRows = onPageRows,
-                                            gapRows = listTop.gapRows, riseAbove = rise.dp,
+                                            gapRows = listTop.gapRows, riseAbove = reach.dp,
                                         )
                                     }
                                 },
