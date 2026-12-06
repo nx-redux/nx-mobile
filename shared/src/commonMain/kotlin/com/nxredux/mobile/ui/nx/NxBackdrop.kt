@@ -719,7 +719,7 @@ private fun BoxScope.BackdropRowItem(
         contentAlignment = Alignment.Center,
     ) {
         // A game list's unselected boxes in greyscale, the colour coming back as one slides into the selection.
-        if (game != null) Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { backdropSaturation(i - at()) }) { BoxArt(game) { onAspect(i, it) } }
+        if (game != null) Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { backdropSaturation(i - at()) }) { BoxArt(game, logoOnFloor = true) { onAspect(i, it) } }
         else if (tile != null) SlotTile(
             tile, look.k, g.itemW, scale = { rowItem(RowStyle.BACKDROP, i - at(), g).scale }, toolLines = look.toolLines,
             toolNameSp = look.toolNameSp, toolNamePad = look.toolNamePad, toolSplit = look.toolSplit, toolGap = look.toolGap,
@@ -843,7 +843,7 @@ private fun LeftCutOutCaption(
  * Art that fails to load drops to the next link, so the row has no hole. While loading the slot stays blank.
  */
 @Composable
-internal fun BoxArt(game: BackdropGame, onAspect: ((Float) -> Unit)? = null) {
+internal fun BoxArt(game: BackdropGame, logoOnFloor: Boolean = false, onAspect: ((Float) -> Unit)? = null) {
     val colors = LocalNxColors.current
     var failed by remember(game) { mutableStateOf(emptySet<String>()) }
     val shown = backdropBoxShown(game, failed)
@@ -878,8 +878,9 @@ internal fun BoxArt(game: BackdropGame, onAspect: ((Float) -> Unit)? = null) {
         is BoxShown.Fitted -> InView {
             AsyncImage(
                 model = shown.url, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
-                // A logo on its slot's floor: the caption under it is the row's gap away whatever the logo's shape.
-                alignment = if (shown is BoxShown.Wheel) Alignment.BottomCenter else Alignment.Center,
+                // [logoOnFloor]: the horizontal row's logo on its slot's floor, so the caption under it is the row's gap
+                // away whatever the logo's shape; elsewhere centred, where the item is placed by its drawn height.
+                alignment = if (logoOnFloor && shown is BoxShown.Wheel) Alignment.BottomCenter else Alignment.Center,
                 onState = {
                     if (it is AsyncImagePainter.State.Error) failed = failed + shown.url
                     it.loadedAspect()?.let { a -> CutOutAspects.record(shown.url, a); onAspect?.invoke(a) }
