@@ -163,6 +163,7 @@ fun GameListScreen(
     jumpHint: Boolean = false,            // the Games tab: L2 Jump leads the hints
     // The Games tab: the main menu's bottom row in the hint bar's place, given the hints ([GameListFrame]'s tabRow).
     tabRow: (@Composable (hints: State<List<Hint>>) -> Unit)? = null,
+    topTabs: (@Composable (iconCount: Int) -> Unit)? = null,   // the Games tab: the tab words on the top line ([MenuTopRow])
     onKidsLock: (() -> Unit)? = null,     // the Games tab in a Kids play window: the lock icon, as the main menu's
     titleFor: (() -> String)? = null,     // the Games tab: its title as it is now (the highlighted game's console), read where drawn
 ) {
@@ -196,7 +197,7 @@ fun GameListScreen(
             emptyText = emptyText.takeIf { entries.isEmpty() }, artBox = artBox,
             onSearch = onSearch, onLayout = onLayout, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
             onPanel = onPanel, panelOn = panelLatest, panelOpen = panelOpen, minimalOpening = minimalOpening,
-            tabRow = tabRow, onKidsLock = onKidsLock, titleFor = titleFor, panelDual = panelDual, headerInfo = headerInfo,
+            tabRow = tabRow, topTabs = topTabs, onKidsLock = onKidsLock, titleFor = titleFor, panelDual = panelDual, headerInfo = headerInfo,
             captionLayoutInfo = captionLayoutInfo, placeOf = { placeLabel(index.value(), entries.size) },
             homeGrid = { iconsRoom ->
                 GamesGridScreen(
@@ -244,8 +245,8 @@ internal fun gamesTabHintCandidates(offered: List<Hint>): List<Hint> =
  * A game list's page under its grey [title], in its [style]: the body of [GameListScreen]. The Games tab ([tabRow]) has
  * a console list's top: the title row ([titleFor]: the highlighted game's console, read where it is drawn), the
  * selected game's info under it, the same icons (and, in a Kids play window, the main menu's lock), all following
- * Layouts → Page title as a console list's; and the main menu's bottom row ([MenuBottomRow], given the [hints]) where
- * a game list has its hint bar, its tabs always shown. The style's items are built only for the style shown,
+ * Layouts → Page title as a console list's, one line under the tab words ([topTabs], [MenuTopRow]); and the main
+ * menu's bottom row ([MenuHintsRow], given the [hints]) where a game list has its hint bar. The style's items are built only for the style shown,
  * once per [dataKey]: [gridTiles] (Carousel), [homeGrid] (Grid), [backdropGames] (Backdrop's games row), [listRows] (List; App draws the selected
  * game's screenshot behind it) and [minimalRows] (Minimal: the names alone, on plain black).
  */
@@ -271,6 +272,7 @@ internal fun GameListFrame(
     panelOn: () -> Boolean = { true },   // [onPanel]'s icon and caption tap show on the highlighted game
     minimalOpening: MinimalOpening? = null,   // Minimal: this list's selected row opening as a folder: the others fade
     tabRow: (@Composable (hints: State<List<Hint>>) -> Unit)? = null,   // the Games tab: the main menu's bottom row, no hint bar
+    topTabs: (@Composable (iconCount: Int) -> Unit)? = null,   // the Games tab: the tab words on the top line
     onKidsLock: (() -> Unit)? = null,   // the Games tab: the main menu's lock icon (a Kids play window)
     titleFor: (() -> String)? = null,   // the Games tab: [title] as it is now, read only where it is drawn
     placeOf: () -> String? = { null },   // the selected game's place in the list ([placeLabel]), after the title; read only where drawn
@@ -295,11 +297,12 @@ internal fun GameListFrame(
         derivedStateOf(structuralEqualityPolicy()) { if (touch) hints.value.filter { it.touch is HintTouch.Icon } else emptyList() }
     }
     val small = smallScreen()
-    val titleIcons = remember(iconHints, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel, panelNow, panelOpen, onKidsLock, layoutGlyph, panelDual, small) {
+    val portraitNow = LocalPortrait.current
+    val titleIcons = remember(iconHints, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel, panelNow, panelOpen, onKidsLock, layoutGlyph, panelDual, small, portraitNow) {
         derivedStateOf {
             gameListTitleIcons(
                 iconHints.value, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel?.takeIf { panelNow.value }, panelOpen, onKidsLock, layoutGlyph,
-                panelDual = panelDual, layoutOnly = small,
+                panelDual = panelDual, layoutOnly = topIconsLayoutOnly(small, portraitNow),
             )
         }
     }
@@ -338,9 +341,10 @@ internal fun GameListFrame(
             // stop at their band's edges, faded to nothing before the title. No title, no band, unless a List has
             // the page's icons over its empty title room: they keep the band, as the main menu's List does.
             // As the main menu's, under its icons' room; none over a Grid, Home's, which fades its own rows.
-            val bandRoom = MENU_ICONS_TOP + MENU_ICONS_ROW
+            val bandRoom = MENU_ICONS_TOP + MENU_ICONS_ROW + if (tabbed) MENU_TOP_ROW_ROOM else 0.dp
             if (place.title != GameListTitle.HOME_GRID && (!picture && style != MenuStyle.MINIMAL && chrome.listTitle || (style == MenuStyle.LIST || style == MenuStyle.MINIMAL) && iconsUp)) Box(Modifier.fillMaxWidth().height(bandRoom + NX_TOP_BAND_REACH).then(fixed).nxTopBandFade(LocalNxColors.current.background))
-            Column(Modifier.fillMaxSize()) {
+            // The Games tab one line under its tab words ([MenuTopRow]), as every main menu page.
+            Column(Modifier.fillMaxSize().padding(top = if (tabbed) MENU_TOP_ROW_ROOM else 0.dp)) {
                 // Words and bars on the page inset in every layout, as Home's stats and tab words: the title, its facts line,
                 // the names, the hint bar. Backdrop: the title over the selected game's screenshot.
                 val textStart = inset.start
@@ -365,7 +369,7 @@ internal fun GameListFrame(
                         }
                         GameListHeader(
                             frame, facts, line, titleOf, placeOf, titleIcons, fixed, inset.start, inset.end,
-                            { t, st -> titleModifier(t, st) }, { flown.value >= 1f },
+                            { t, st -> titleModifier(t, st) }, { flown.value >= 1f }, iconsHere = !tabbed,
                         )
                     }
                     GameListTitle.TITLE -> {
@@ -490,7 +494,8 @@ internal fun GameListFrame(
             }
             // Beside a title row or Home's grid, or with Page title Off, the page's icons at its top right over the body, where
             // every main menu tab has them ([MENU_ICONS_TOP]), ending on the page inset; a header draws its own.
-            if (iconsUp || place.title == GameListTitle.TITLE || place.title == GameListTitle.HOME_GRID) TitleIcons(
+            if (topTabs != null) topTabs(titleIcons.value.size)
+            if (tabbed || iconsUp || place.title == GameListTitle.TITLE || place.title == GameListTitle.HOME_GRID) TitleIcons(
                 titleIcons,
                 Modifier.align(Alignment.TopEnd).then(fixed).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = inset.end - TOP_ICON_INSET),
                 scrim = untitledNames,   // the names run on up under them
@@ -552,6 +557,7 @@ private fun GameListHeader(
     frame: HomeFrame, facts: State<List<InfoLine>>, line: Boolean, titleOf: () -> String, placeOf: () -> String?,
     titleIcons: State<List<TopIconAction>>, fixed: Modifier, start: Dp, end: Dp,
     titleModifier: (String, TextStyle) -> Modifier, landed: () -> Boolean,
+    iconsHere: Boolean = true,   // false: the page draws them on the top line, above a body pushed down
 ) {
     val height = gamesTabHeaderHeight(frame)
     val icons = titleIcons.value
@@ -570,7 +576,7 @@ private fun GameListHeader(
                 }
             }
         }
-        NxTopIcons(icons, Modifier.align(Alignment.TopEnd).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = end - TOP_ICON_INSET))
+        if (iconsHere) NxTopIcons(icons, Modifier.align(Alignment.TopEnd).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = end - TOP_ICON_INSET))
     }
 }
 

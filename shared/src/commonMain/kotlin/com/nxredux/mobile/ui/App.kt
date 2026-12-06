@@ -860,7 +860,12 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val showBarHints = menuRowHintsShown(chrome.buttonHints, chrome.noBar, s)
     val tabRow: (@Composable (State<List<Hint>>) -> Unit)? = remember(bar, labels, showBarHints, state) {
         if (bar == null) null else { hints ->
-            MenuBottomRow(labels, bar.index, state::selectTab, tabBarTitle(bar), state::openTabMenu.takeIf { bar.hidden.isNotEmpty() }, state::onButton, showHints = showBarHints, gamesTab = true) { hints.value }
+            MenuHintsRow(state::onButton, showHints = showBarHints, gamesTab = true) { hints.value }
+        }
+    }
+    val topTabs: (@Composable (Int) -> Unit)? = remember(bar, labels, state) {
+        if (bar == null) null else { icons ->
+            MenuTopRow(labels, bar.index, state::selectTab, tabBarTitle(bar), state::openTabMenu.takeIf { bar.hidden.isNotEmpty() }, icons)
         }
     }
     // A finger's swipe: List, Minimal, Grid and the vertical stacks scroll vertically, so a sideways swipe moves between the
@@ -897,7 +902,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             // Layouts → Details panel Hide: no icon or hint (X and the game's menu still open it).
             onPanel = state::toggleRaPanel, panelOn = { panelIcon.value }, panelOpen = raPanel != null, panelDual = dual,
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
-            jumpHint = s.isTab, tabRow = tabRow,
+            jumpHint = s.isTab, tabRow = tabRow, topTabs = topTabs,
             onKidsLock = state::kidsParentPressed.takeIf { s.isTab && kidsOpen }, titleFor = titleFor,
         )
     }

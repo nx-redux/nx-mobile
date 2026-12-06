@@ -395,36 +395,6 @@ private fun GridTabTitle(tiles: List<GridTile>, selection: () -> Int, gutter: Fl
 }
 
 /**
- * The main menu's bottom row, in the hint bar's place: the tabs ([labels], [selected] lit, no underline; a long press
- * [onTabMenu]), or the [title] standing there instead (one tab, a pushed tab). Still while the page slides between tabs;
- * it changes when a swipe commits ([pageFixed]). Its words on the page inset in every layout, as the names and tiles
- * ([nxPageInset]). It takes [MENU_BOTTOM_ROW_ROOM] from the page above ([bottomRowRoom]): the words stay put, every
- * layout's content ends that much nearer them. With Button hints on and buttons to press ([showHints]: the chrome in effect's, not
- * the body's, and no prompt typing on the page: [menuRowHintsShown]), a few of [hints] at the row's right (the main menu has no bar): one upright, two sideways, and only as
- * many as the words leave room for. The main menu's own and the Games tab's ([GameListScreen]'s tabRow). The Games tab
- * ([gamesTab]) offers its list's hints by priority instead ([gamesTabHintCandidates]): up to three, as many as fit.
- */
-@Composable
-internal fun MenuBottomRow(
-    labels: List<String>, selected: Int, onTab: (Int) -> Unit, title: String?, onTabMenu: (() -> Unit)?, onHint: ((NxButton) -> Unit)?,
-    showHints: Boolean, modifier: Modifier = Modifier, gamesTab: Boolean = false, hints: @Composable () -> List<Hint> = { emptyList() },
-) {
-    val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
-    Box(Modifier.bottomRowRoom(MENU_BOTTOM_ROW_ROOM).pageFixed().then(modifier)) {
-        val barHints = if (!showHints) null else {
-            val all = hints()
-            val portrait = LocalPortrait.current
-            remember(all, portrait, gamesTab) { if (gamesTab) gamesTabHintCandidates(all) else all.take(if (portrait) 1 else 2).inPadOrder() }
-        }
-        if (title == null) MenuTabRow(
-            labels, selected, onTab, onLongPress = onTabMenu, underline = false, labelSize = nxHintLabelSize(),   // a hint's size, as the game lists' bar in its place
-            hints = barHints?.let { h -> { room -> if (gamesTab) NxPriorityHints(h, room, onHint) else NxFittedHints(h, room, onHint) } },
-        )
-        else MenuTitleRow(title, modifier = longPress, textStart = nxPageInset().start)
-    }
-}
-
-/**
  * The main menu's and the Games tab's tab words on the top line, on the icons' line ([MENU_TOP_WORDS_TOP]), ending
  * short of the page's [iconCount] icons ([menuTopWordsEnd]): the selected word lit, no underline; a long press offers
  * the hidden tabs ([onTabMenu]). One tab or a pushed tab: its [title] stands there instead. Still while the page slides
@@ -486,7 +456,7 @@ internal fun menuTopWordsEnd(iconCount: Int, insetEnd: Dp): Dp =
 internal fun topIconsLayoutOnly(small: Boolean, portrait: Boolean): Boolean = small || portrait
 
 /**
- * Whether the main menu's bottom row ([MenuBottomRow]) shows hints on [page]: Button hints on ([buttonHints]), a bar's
+ * Whether the main menu's bottom row ([MenuHintsRow]) shows hints on [page]: Button hints on ([buttonHints]), a bar's
  * buttons to press (not [noBar]), and no typed prompt open on the page ([textEntryOpen]: a search, a rename), whose
  * keyboard docks right under the row; the tab words stay either way. Read from the page's own screen, so the row
  * follows the prompt in the same recomposition that draws it.
@@ -617,7 +587,7 @@ private const val GRID_TITLE_LINES = 2
 /** How much of the bottom tab row's empty top the page above takes: the gap over the tab words, less this. */
 private val TAB_ROW_PULL = MENU_TAB_ROW_PULL
 
-/** The room the main menu's bottom row ([MenuBottomRow]) takes from the page above: the row less [TAB_ROW_PULL]. */
+/** The room the main menu's bottom row ([MenuHintsRow]) takes from the page above: the row less [TAB_ROW_PULL]. */
 internal val MENU_BOTTOM_ROW_ROOM: Dp = MENU_TAB_ROW_HEIGHT - TAB_ROW_PULL
 
 /** Floats over the main menu while there are actions on the apps on the two screens: a tap opens them. */
