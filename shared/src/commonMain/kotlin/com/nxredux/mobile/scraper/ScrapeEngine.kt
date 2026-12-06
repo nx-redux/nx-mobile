@@ -724,7 +724,11 @@ class ScrapeEngine(
                 if (!m.trimmed && fitted.bytes.size >= old.size) return@withLock OptimizedImage(Optimized.KEPT)
                 guard { store.rewrite(appId, slot, fitted.bytes) } ?: return@withLock skipped
                 diskGeneration++
-                return@withLock OptimizedImage(Optimized.CONVERTED, (old.size - fitted.bytes.size).toLong().coerceAtLeast(0L))
+                // Kept as written, as a home Mix is: tight now, so the next run need not decode it again.
+                val keep = guard { store.homePictures(slot) }?.firstOrNull { it.appId == appId }?.let {
+                    OptimizeCandidate(it.path, slot, it.bytes, it.modified, appId = appId, trim = true)
+                }
+                return@withLock OptimizedImage(Optimized.CONVERTED, (old.size - fitted.bytes.size).toLong().coerceAtLeast(0L), keep = keep)
             }
             if (imageTypeOf(old) == ImageType.WEBP) return@withLock OptimizedImage(Optimized.KEPT)
             val capKind = if (slot == ArtSlot.SCREENSHOT && guard { store.heroShot(appId) } == true) ArtSlot.HERO else slot
