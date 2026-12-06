@@ -143,8 +143,11 @@ interface ArtOptionsPort {
 /** A Reset artwork: how many files it deleted; [refused]: an art fetch was running, so nothing was deleted. */
 data class ResetResult(val deleted: Int, val refused: Boolean = false)
 
-/** What Optimize images would convert: how many images, and the bytes they take now. */
-data class OptimizePlan(val files: Int, val bytes: Long)
+/**
+ * What Optimize images would convert: how many images, and the bytes those it converts take now; [trims] of the images
+ * are Mixes already in WebP, looked at only to cut their clear sides (not in [bytes]: they save next to nothing).
+ */
+data class OptimizePlan(val files: Int, val bytes: Long, val trims: Int = 0)
 
 /**
  * An Optimize images run: [converted] images written smaller, [saved] bytes less; [skipped] could not be read or

@@ -381,7 +381,7 @@ internal const val BOX3D_TYPICAL_ASPECT = 0.8f
 internal const val PORTRAIT_ART_ASPECT = 2f / 3f
 /** A wheel's usual shape: a wide logo. */
 internal const val WHEEL_TYPICAL_ASPECT = 2.5f
-/** A Mix picture's usual shape: the one the app composes. */
+/** A Mix picture's usual shape: the mix canvas's (written without its clear sides, most are a little narrower). */
 internal const val MIX_TYPICAL_ASPECT = MixCompositor.W.toFloat() / MixCompositor.H
 
 /**

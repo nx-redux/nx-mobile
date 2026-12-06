@@ -23,7 +23,10 @@ class ArtOptimizeTest {
     private val zelda = Scrape.homeGame("Zelda.gb")
     private val media = "Home/Roms/GB/.media"
 
-    private class Rig(scope: TestScope, games: List<LibraryGameRef>, val fs: FakeRomsSource = Scrape.homeTree(), more: List<ArtSource> = emptyList(), creds: FakeCredentials = FakeCredentials()) {
+    private class Rig(
+        scope: TestScope, games: List<LibraryGameRef>, val fs: FakeRomsSource = Scrape.homeTree(), more: List<ArtSource> = emptyList(),
+        creds: FakeCredentials = FakeCredentials(), pixels: PixelCodec? = null,
+    ) {
         val http = FakeHttp().apply { clock = { scope.testScheduler.currentTime } }
         val host = FakeHost(games)
         val art = FakeArtStore()
@@ -34,7 +37,7 @@ class ArtOptimizeTest {
             { auth, onArt, onWritten, _, logged, onOptions, picked ->
                 ssEngine(
                     http, fitter, FakeHasher(), fs, Scrape.home, auth, { scope.testScheduler.currentTime }, { delay(it) }, onArt, onWritten,
-                    art, { androidRefreshed++ }, more, logged, onOptions, picked, infoFiles = MemoryPrivateFiles(),
+                    art, { androidRefreshed++ }, more, logged, onOptions, picked, infoFiles = MemoryPrivateFiles(), pixels = pixels,
                 )
             },
             creds, FakeRunner(), scope, clock = { scope.testScheduler.currentTime },
@@ -417,6 +420,55 @@ class ArtOptimizeTest {
         assertNull(fs.bytesAt("$media/hero/Zelda.png"))
         assertNotNull(fs.bytesAt("$media/screenshot/Zelda.jpg"))
         assertEquals(OptimizePlan(0, 0), controller.optimizePlan())
+    }
+
+    /**
+     * Mix pictures by their last byte: [MARGINS] decodes to a Mix with clear sides, [TIGHT] to one without; what it
+     * encodes is [TRIMMED], a WebP that decodes tight.
+     */
+    private class MixPixels : PixelCodec {
+        val encoded = mutableListOf<ArgbImage>()
+        override suspend fun decode(image: ByteArray): ArgbImage {
+            val img = ArgbImage(MixCompositor.W, MixCompositor.H)
+            val margin = if (image.last() == MARGINS) 40 else 0
+            for (y in 0 until img.height) for (x in margin until img.width - margin) img.pixels[y * img.width + x] = -1
+            return img
+        }
+        override suspend fun encodeWebp(image: ArgbImage, quality: Int): ByteArray { encoded += image; return TRIMMED }
+        companion object {
+            const val MARGINS: Byte = 'M'.code.toByte()
+            const val TIGHT: Byte = 'T'.code.toByte()
+            fun webp(last: Byte) = WebpFitter.WEBP + ByteArray(30) + last
+            val TRIMMED = webp(TIGHT)
+        }
+    }
+
+    // An already-WebP Mix is looked at only for its clear sides: counted apart from the bytes to save, trimmed in place
+    // when it has them, and remembered either way so the next run doesn't decode it again.
+    @Test fun a_webp_mix_is_trimmed_in_place_once_and_remembered() = runTest {
+        val pixels = MixPixels()
+        val rig = Rig(this, listOf(tetris, zelda), pixels = pixels)
+        rig.fs.putMedia("mix", "Tetris.webp", MixPixels.webp(MixPixels.MARGINS))
+        rig.fs.putMedia("mix", "Zelda.webp", MixPixels.webp(MixPixels.TIGHT))
+        assertEquals(OptimizePlan(2, 0, trims = 2), rig.controller.optimizePlan())
+        val r = rig.controller.optimizeArt()
+        assertEquals(1, r.converted)
+        assertContentEquals(MixPixels.TRIMMED, rig.fs.bytesAt("$media/mix/Tetris.webp"))
+        assertEquals(MixCompositor.W - 80, pixels.encoded.single().width)
+        assertContentEquals(MixPixels.webp(MixPixels.TIGHT), rig.fs.bytesAt("$media/mix/Zelda.webp"))   // never re-encoded
+        assertEquals(listOf("Tetris.webp", "Zelda.webp"), rig.fs.childNames("$media/mix")!!.sorted())
+        assertEquals(OptimizePlan(0, 0), rig.controller.optimizePlan())
+    }
+
+    // A Mix in PNG is placed on the mix canvas, its clear sides cut, and saved as WebP.
+    @Test fun a_png_mix_becomes_a_trimmed_webp() = runTest {
+        val pixels = MixPixels()
+        val rig = Rig(this, listOf(tetris), pixels = pixels)
+        rig.fs.putMedia("mix", "Tetris.png", bigPng(1) + MixPixels.MARGINS)
+        assertEquals(1, rig.controller.optimizeArt().converted)
+        assertEquals(listOf("Tetris.webp"), rig.fs.childNames("$media/mix"))
+        assertEquals(MixCompositor.W - 80, pixels.encoded.single().width)
+        assertEquals(OptimizePlan(0, 0), rig.controller.optimizePlan())
     }
 }
 

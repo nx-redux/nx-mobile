@@ -540,9 +540,12 @@ class ScrapeEngine(
 
     /**
      * A picture Optimize images may convert: the home-relative [path] of a [kind] file, its [bytes] and [modified] time
-     * as listed; [appId] for an Android game's picture (converted through its store).
+     * as listed; [appId] for an Android game's picture (converted through its store). [trim]: a Mix already in WebP,
+     * looked at only for its clear sides ([MixCompositor.trimClear]).
      */
-    data class OptimizeCandidate(val path: String, val kind: ArtSlot, val bytes: Long, val modified: Long?, val appId: String? = null)
+    data class OptimizeCandidate(
+        val path: String, val kind: ArtSlot, val bytes: Long, val modified: Long?, val appId: String? = null, val trim: Boolean = false,
+    )
 
     /**
      * Every picture of [kinds] in the home tree that is not WebP yet, the app's or the user's: in each console's
@@ -576,12 +579,23 @@ class ScrapeEngine(
                     val e = same.singleOrNull() ?: continue
                     out += OptimizeCandidate((d + kind.folder + e.name).joinToString("/"), kind, e.sizeBytes ?: 0L, e.lastModified)
                 }
+                // A Mix in WebP may still have its canvas's clear sides (written before they were cut); one with a
+                // convertible twin is left to it.
+                if (kind == ArtSlot.MIX && pixels != null) {
+                    val stems = convertible.mapTo(HashSet()) { it.name.substringBeforeLast('.') }
+                    for (e in guard { source.listChildren(dir.ref) }.orEmpty()) {
+                        if (e.isDirectory || e.name.substringAfterLast('.', "").lowercase() != "webp" || e.name.substringBeforeLast('.') in stems) continue
+                        out += OptimizeCandidate((d + kind.folder + e.name).joinToString("/"), kind, e.sizeBytes ?: 0L, e.lastModified, trim = true)
+                    }
+                }
             }
         }
         androidArt?.let { store ->
             for (kind in kinds) if (kind in AndroidArtStore.STORED) for (p in guard { store.homePictures(kind) }.orEmpty()) {
-                if (p.path.substringAfterLast('.').lowercase() !in OPTIMIZE_EXTS) continue
-                out += OptimizeCandidate(p.path, kind, p.bytes, p.modified, appId = p.appId)
+                val ext = p.path.substringAfterLast('.').lowercase()
+                val trim = kind == ArtSlot.MIX && pixels != null && ext == "webp"
+                if (ext !in OPTIMIZE_EXTS && !trim) continue
+                out += OptimizeCandidate(p.path, kind, p.bytes, p.modified, appId = p.appId, trim = trim)
             }
         }
         return out
@@ -593,7 +607,10 @@ class ScrapeEngine(
      * looked at again until it changes; a failed read or write is not settled.
      */
     enum class Optimized { CONVERTED, KEPT, SKIPPED }
-    class OptimizedImage(val outcome: Optimized, val saved: Long = 0L, val settled: Boolean = outcome == Optimized.KEPT)
+    /** [keep]: the file as written, already as Optimize images would leave it (a trimmed Mix), so it isn't looked at again. */
+    class OptimizedImage(
+        val outcome: Optimized, val saved: Long = 0L, val settled: Boolean = outcome == Optimized.KEPT, val keep: OptimizeCandidate? = null,
+    )
 
     /**
      * Writes the file at the home-relative [path] (a [kind] file, the app's or the user's) again fitted to [kind]'s cap
@@ -622,8 +639,18 @@ class ScrapeEngine(
         val hero = kind == ArtSlot.SCREENSHOT && logged.hero(path)
         // A hand-placed hero is one by its path ([MovedHeroes]): a new name would make it a plain screenshot.
         if (hero && !mine) return OptimizedImage(Optimized.KEPT)
-        val fitted = lenient { fitter.fit(old, ArtCaps.of(capKind(path, kind, hero))) } ?: return undecodable
-        if (fitted.bytes.size >= old.size) return OptimizedImage(Optimized.KEPT)
+        val mix = if (kind == ArtSlot.MIX) pixels else null
+        val trimmed: Boolean
+        val fitted = if (mix != null) {
+            val m = optimizedMix(mix, old) ?: return undecodable
+            if (m == MixRewrite.Tight) return OptimizedImage(Optimized.KEPT)
+            trimmed = m.trimmed
+            m.fitted ?: return skipped
+        } else {
+            trimmed = false
+            lenient { fitter.fit(old, ArtCaps.of(capKind(path, kind, hero))) } ?: return undecodable
+        }
+        if (!trimmed && fitted.bytes.size >= old.size) return OptimizedImage(Optimized.KEPT)
         val newName = "${name.substringBeforeLast('.')}.${fitted.encoding.ext}"
         val newPath = (parts.dropLast(1) + newName).joinToString("/")
         val inPlace = newName.equals(name, ignoreCase = true)
@@ -646,7 +673,30 @@ class ScrapeEngine(
         }
         // The user's picture took the place of an app file of the new name: it is the user's now.
         if (!mine && newLogged) logged.remove(newPath)
-        return OptimizedImage(Optimized.CONVERTED, (old.size - fitted.bytes.size).toLong())
+        val keep = if (mix == null) null else guard { source.child(dir, newName) }?.let {
+            OptimizeCandidate(newPath, kind, it.sizeBytes ?: 0L, it.lastModified, trim = true)
+        }
+        return OptimizedImage(Optimized.CONVERTED, (old.size - fitted.bytes.size).toLong().coerceAtLeast(0L), keep = keep)
+    }
+
+    /** What Optimize images makes of a Mix ([optimizedMix]). */
+    private class MixRewrite(val fitted: FittedImage?, val trimmed: Boolean) {
+        companion object { val Tight = MixRewrite(null, false) }
+    }
+
+    /**
+     * A Mix [old] as Optimize images writes it: a WebP one only when it has clear sides to cut ([MixRewrite.Tight]:
+     * left as it is, no second lossy encode); any other placed on the mix canvas as a download is, its clear sides cut,
+     * as WebP. Null: undecodable; [MixRewrite.fitted] null: the encode failed.
+     */
+    private suspend fun optimizedMix(codec: PixelCodec, old: ByteArray): MixRewrite? {
+        val img = lenient { codec.decode(old) } ?: return null
+        val webp = imageTypeOf(old) == ImageType.WEBP
+        val base = if (webp) img else MixCompositor.onCanvas(img)
+        val cut = MixCompositor.trimClear(base)
+        if (webp && cut == null) return MixRewrite.Tight
+        val bytes = lenient { codec.encodeWebp(cut ?: base, ArtCaps.of(ArtSlot.MIX).quality) }
+        return MixRewrite(bytes?.let { FittedImage(it, ArtEncoding.WEBP) }, cut != null)
     }
 
     /** The kind whose cap [path] is fitted to: a hero screenshot and a SteamGridDB 2D box (a grid) keep their hit's. */
@@ -666,6 +716,16 @@ class ScrapeEngine(
         return pickWrites.withLock {
             val old = guard { store.read(appId, slot) } ?: return@withLock skipped
             if (old.isEmpty()) return@withLock OptimizedImage(Optimized.SKIPPED, settled = true)
+            val mix = if (slot == ArtSlot.MIX) pixels else null
+            if (mix != null) {
+                val m = optimizedMix(mix, old) ?: return@withLock OptimizedImage(Optimized.SKIPPED, settled = true)
+                if (m == MixRewrite.Tight) return@withLock OptimizedImage(Optimized.KEPT)
+                val fitted = m.fitted ?: return@withLock skipped
+                if (!m.trimmed && fitted.bytes.size >= old.size) return@withLock OptimizedImage(Optimized.KEPT)
+                guard { store.rewrite(appId, slot, fitted.bytes) } ?: return@withLock skipped
+                diskGeneration++
+                return@withLock OptimizedImage(Optimized.CONVERTED, (old.size - fitted.bytes.size).toLong().coerceAtLeast(0L))
+            }
             if (imageTypeOf(old) == ImageType.WEBP) return@withLock OptimizedImage(Optimized.KEPT)
             val capKind = if (slot == ArtSlot.SCREENSHOT && guard { store.heroShot(appId) } == true) ArtSlot.HERO else slot
             val fitted = lenient { fitter.fit(old, ArtCaps.of(capKind)) } ?: return@withLock OptimizedImage(Optimized.SKIPPED, settled = true)
@@ -1826,10 +1886,10 @@ class ScrapeEngine(
         return lenient { codec.decode(image)?.let { encodeMix(codec, MixCompositor.onCanvas(it)) } }
     }
 
-    /** A mix canvas encoded as the mix's cap has it ([ArtCaps]). */
+    /** A mix canvas encoded as the mix's cap has it ([ArtCaps]), its clear sides cut off ([MixCompositor.trimClear]). */
     private suspend fun encodeMix(codec: PixelCodec, canvas: ArgbImage): FittedImage? {
         val cap = ArtCaps.of(ArtSlot.MIX)
-        return codec.encodeWebp(canvas, cap.quality)?.let { FittedImage(it, ArtEncoding.WEBP) }
+        return codec.encodeWebp(MixCompositor.trimClear(canvas) ?: canvas, cap.quality)?.let { FittedImage(it, ArtEncoding.WEBP) }
     }
 
     /**

@@ -71,8 +71,9 @@ data class ArtCap(val maxW: Int, val maxH: Int, val force: ArtEncoding? = null, 
 
 /**
  * The per-slot caps. Pixel size never filters or ranks a pick; it only bounds what is written. The 2D box and the wheel
- * within NX Redux's 480x576 (`scraper_compositor.h`), never grown; the mix is made at exactly its canvas size
- * ([MixCompositor.create], or [MixCompositor.onCanvas] for a downloaded one), so its cap only names the encoding.
+ * within NX Redux's 480x576 (`scraper_compositor.h`), never grown; the mix is made on its canvas
+ * ([MixCompositor.create], or [MixCompositor.onCanvas] for a downloaded one) and written with the canvas's clear sides
+ * cut off ([MixCompositor.trimClear]), so its cap only names the encoding.
  *
  * Every kind is written as WebP: far smaller than PNG for the same look, and art folders are shared across devices, so
  * one size for all. Lossy at quality 80 with alpha kept, but the screenshot: lossless, so pixel art stays sharp (PNG

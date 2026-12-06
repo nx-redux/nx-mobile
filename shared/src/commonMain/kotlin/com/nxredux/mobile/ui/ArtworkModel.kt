@@ -270,16 +270,27 @@ private fun images(n: Int) = if (n == 1) "1 image" else "$n images"
 
 /**
  * The row's value: "Optimizing… n / m" while it runs ([progress]), else what it would convert: "…" while counting
- * ([plan] null), [OPTIMIZE_NOTHING], or its size "234.0 MB".
+ * ([plan] null), [OPTIMIZE_NOTHING], its size "234.0 MB", or with only Mixes to trim their count "12 Mix pictures".
  */
 internal fun optimizeRowText(plan: OptimizePlan?, progress: Pair<Int, Int>?): String {
     if (progress != null) return "Optimizing… ${progress.first} / ${progress.second}"
     plan ?: return "…"
-    return if (plan.files == 0) OPTIMIZE_NOTHING else formatBytes(plan.bytes)
+    return when {
+        plan.files == 0 -> OPTIMIZE_NOTHING
+        plan.files == plan.trims -> mixPictures(plan.trims)
+        else -> formatBytes(plan.bytes)
+    }
 }
 
+private fun mixPictures(n: Int) = if (n == 1) "1 $MIX_PICTURE" else "$n ${MIX_PICTURE}s"
+private const val MIX_PICTURE = "Mix picture"
+
 /** The confirm's text, from the row's value ([optimizeRowText]). */
-internal fun optimizeConfirmText(size: String): String = "$size. Pictures are resized and saved as WebP."
+internal fun optimizeConfirmText(size: String): String = when {
+    size.endsWith(MIX_PICTURE) -> "$size loses its clear edges."
+    size.endsWith("${MIX_PICTURE}s") -> "$size lose their clear edges."
+    else -> "$size. Pictures are resized and saved as WebP."
+}
 
 /** The notice after Optimize images. */
 internal fun optimizeResultText(r: OptimizeResult): String {
