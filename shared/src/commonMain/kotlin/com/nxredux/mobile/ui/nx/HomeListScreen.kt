@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -91,6 +93,9 @@ internal fun HomeListScreen(
             { val s = selection(); if (s in games.indices) s.also { parked[0] = it } else parked[0].coerceIn(0, (games.size - 1).coerceAtLeast(0)) }
         }
         ListHomePicture(games, gameAt, frame.portrait, frame.w * if (tv) LIST_PICTURE_FROM_TV else LIST_PICTURE_FROM)
+        // The main menu's top band, over the picture and under the rows, as a game list's List has it: the page's icons
+        // read over the picture, and rows scrolled up pass over the band.
+        if (iconsRoom > 0.dp) Box(Modifier.fillMaxWidth().height(iconsRoom + NX_TOP_BAND_REACH).nxTopBandFade(LocalNxColors.current.background))
         val bottom = when {
             tv -> u.h - homeDockTop(u) + HOME_STRIP_MARGIN + HOME_FADE
             strip.isNotEmpty() -> u.h - homeViewBottom(u, hasTools = true)
