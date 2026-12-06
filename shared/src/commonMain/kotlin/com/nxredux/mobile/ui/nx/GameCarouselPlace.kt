@@ -191,6 +191,12 @@ internal const val LEFT_WIDE_CARD_SHARE = 0.85f
  */
 internal const val LEFT_CUTOUT_SHARE = 0.88f
 
+/**
+ * A Mix's side items' least share on a small screen: a Mix is wider than a card of its height, so at [LEFT_SIDE_MIN] its
+ * caption would go under the row; a little smaller keeps it beside the Mix, over them, as a Square card's is.
+ */
+internal const val LEFT_MIX_SIDE_MIN = 0.47f
+
 /** A square card's share on a small screen: at full size it fills the half width and crowds its caption and side cards. */
 internal const val LEFT_SQUARE_SHARE = 0.92f
 /** The selected card is at most this share of the body's width, so a Landscape card leaves its caption room. */
@@ -330,6 +336,7 @@ internal data class LeftCarouselPlace(
 internal fun leftCarouselPlace(
     areaDp: Float, bodyW: Float, cardAspect: Float?, insetStart: Float, nameH: Float, rowH: Float, insetEnd: Float = insetStart,
     share: Float = 1f,   // of the size the card would get beside its caption ([LEFT_CUTOUT_SHARE], [LEFT_SQUARE_SHARE]), the rest split over and under
+    sideMin: Float = LEFT_SIDE_MIN,   // the side items' least share before the caption goes under the row ([LEFT_MIX_SIDE_MIN])
 ): LeftCarouselPlace {
     val aspect = cardAspect ?: (340f / 240f)
     val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * bodyW * share, (areaDp - 2 * LEFT_CARD_MARGIN).coerceAtLeast(0f) * share, aspect)
@@ -339,12 +346,12 @@ internal fun leftCarouselPlace(
     // selected card wins.
     fun need(lines: Int, info: Int) = LEFT_CAPTION_DROP + lines * nameH + LEFT_CAPTION_ROW_GAP + info * (STACK_CAPTION_GAP.value + rowH)
     fun sideFor(n: Float) = if (h <= 0f) LEFT_SIDE_SCALE else minOf(LEFT_SIDE_SCALE, 1f - n / h)
-    val choice = listOf(LEFT_NAME_LINES to 1, LEFT_NAME_LINES to 0, 1 to 1, 1 to 0).firstOrNull { (l, i) -> sideFor(need(l, i)) >= LEFT_SIDE_MIN }
+    val choice = listOf(LEFT_NAME_LINES to 1, LEFT_NAME_LINES to 0, 1 to 1, 1 to 0).firstOrNull { (l, i) -> sideFor(need(l, i)) >= sideMin }
     // No room beside the card for the info row: the card is too wide for a caption there, so it goes under the row.
     if (choice == null || choice.second == 0) return leftUnderPlace(areaDp, bodyW, aspect, insetStart, insetEnd, nameH, rowH)
     val (lines, rows) = choice
     val captionLeft = insetStart + w + LEFT_FIRST_GAP
-    val side = leftSidePeekScale(sideFor(need(lines, rows)).coerceAtLeast(0f), w, bodyW - captionLeft)
+    val side = leftSidePeekScale(sideFor(need(lines, rows)).coerceAtLeast(0f), w, bodyW - captionLeft, sideMin)
     return LeftCarouselPlace(
         insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, rows, bodyW, lines, roomW = LEFT_CARD_MAX_SHARE * bodyW,
     )
@@ -375,13 +382,13 @@ private fun leftUnderPlace(
 }
 
 /**
- * The side cards' share of a [selW] wide selected card: the largest from [cap] down to [LEFT_SIDE_MIN] at which the
+ * The side cards' share of a [selW] wide selected card: the largest from [cap] down to [min] at which the
  * body's right edge, [room] past the first side card's left, cuts a side card with [LEFT_PEEK] of it or more both showing
  * and hidden; none, [cap].
  */
-internal fun leftSidePeekScale(cap: Float, selW: Float, room: Float): Float {
+internal fun leftSidePeekScale(cap: Float, selW: Float, room: Float, min: Float = LEFT_SIDE_MIN): Float {
     var s = cap
-    while (s >= LEFT_SIDE_MIN - 1e-4f) {
+    while (s >= min - 1e-4f) {
         val w = selW * s
         val shown = room % (w + LEFT_SIDE_GAP)
         if (shown >= LEFT_PEEK && shown <= w - LEFT_PEEK) return s

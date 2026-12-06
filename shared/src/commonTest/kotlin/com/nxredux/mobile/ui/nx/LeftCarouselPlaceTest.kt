@@ -269,4 +269,17 @@ class LeftCarouselPlaceTest {
         assertEquals(card.selW, wheel.cutOutSize(3.5f).first, 1e-3f)   // a wider logo than the usual too
         assertEquals(smallBox - wheel.captionTop, smallBox - card.captionTop + (card.selH - wheel.selH) / 3, 1e-3f)
     }
+
+    // A Mix keeps its caption beside it as a Square card does: at the half width's full size, the side items a little
+    // smaller than a card's ([LEFT_MIX_SIDE_MIN]) so the two name lines and the info line fit over them.
+    @Test fun a_mix_takes_the_caption_beside_it() {
+        val p = leftCarouselPlace(
+            smallBox, smallW, cutOutKindAspect(CarouselArt.MIX), inset, nameH, rowH, sideMin = LEFT_MIX_SIDE_MIN,
+        )
+        assertFalse(p.under)
+        assertEquals(LEFT_CARD_MAX_SHARE * smallW, p.selW, 1e-3f)
+        assertEquals(LEFT_NAME_LINES, p.nameLines)
+        assertEquals(1, p.captionRows)
+        assertTrue(p.side >= LEFT_MIX_SIDE_MIN - 1e-4f)
+    }
 }
