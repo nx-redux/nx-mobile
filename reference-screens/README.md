@@ -128,3 +128,9 @@ neighbours are the stack's gap from the selected Mix.
 Mario Kart - Super Circuit selected. Square cards stacked on the left, the selected one large and in colour, the
 previous and next smaller, greyed and cut by the top and bottom edges; the caption (name, genre pills, year ·
 publisher) to the right of the selection, centred on it.
+
+## Game list, Carousel Vertical left, Landscape art (`game-list-carousel-vertical-left-landscape.webp`)
+
+Mario Kart - Super Circuit selected. Wide cards stacked on the left, the selected one large and in colour, the
+previous and next smaller and greyed; the caption to the right of the selection, centred on it (the name on two lines
+on nx_333 and nx_nova, where the wide card leaves it less room).
