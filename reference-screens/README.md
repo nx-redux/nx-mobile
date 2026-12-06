@@ -134,3 +134,9 @@ publisher) to the right of the selection, centred on it.
 Mario Kart - Super Circuit selected. Wide cards stacked on the left, the selected one large and in colour, the
 previous and next smaller and greyed; the caption to the right of the selection, centred on it (the name on two lines
 on nx_333 and nx_nova, where the wide card leaves it less room).
+
+## Game list, Carousel Vertical left, Portrait art (`game-list-carousel-vertical-left-portrait.webp`)
+
+Mario Kart - Super Circuit selected. Tall cards stacked on the left, the selected one large and in colour, the
+previous and next smaller, greyed and cut by the top and bottom edges; the caption to the right of the selection,
+centred on it, the name on one line.
