@@ -152,3 +152,9 @@ next smaller, greyed and cut by the top and bottom edges; the caption to the rig
 Mario Kart - Super Circuit selected. Each cover whole at its own shape (a GBA cover almost square), placed by its
 drawn height, the previous and next smaller and greyed; the caption to the right of the selection, centred on it (the
 name on two lines on nx_333).
+
+## Game list, Carousel Vertical left, Wheel art (`game-list-carousel-vertical-left-wheel.webp`)
+
+Mario Kart - Super Circuit selected. Logos stacked on the left, each centred in its slot and placed by its drawn
+height, the selected one in colour beside its caption, the others smaller and greyed; a logo's own clear margin can
+make its gap look a little larger.
