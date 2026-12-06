@@ -119,6 +119,12 @@ internal fun tagLine(listed: Listed): String? =
     else listOfNotNull(CoreRegistry.handheldTag(listed.system.tag), listed.game.subtitle).joinToString(" · ")
 
 /**
+ * Whether a list of [source] shows each game's console tag ([tagLine]): only a mixed list whose title doesn't name the
+ * selected game's console. The Games tab's does ([gamesTabTitle]), a search's and the hidden list's don't.
+ */
+internal fun listShowsConsoleTag(source: ListSource): Boolean = source == ListSource.Hidden || source is ListSource.Search
+
+/**
  * A game list under its [title] (the console's or collection's name, grey), where the main menu has its tab row. The
  * selection-dependent inputs ([selectedIndex], [canResume], [canOpen], [info]) are lambdas read only where
  * they show (the row or list, the caption, the header, the hints), so a selection change recomposes those alone.

@@ -879,7 +879,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             openLabel = if (s.source == ListSource.Hidden) "Unhide" else "Open",
             onSelect = state::select, onOpen = { state.openSelected() }, onHint = state::onButton,
             onLongPress = { state.openContextMenu(it) }, modifier = swipe,
-            showTag = s.source == ListSource.Hidden || s.source is ListSource.Search || s.source == ListSource.AllGames,   // a search, and every game, mix consoles
+            showTag = listShowsConsoleTag(s.source),
             emptyText = if (s.source is ListSource.Search || s.source is ListSource.Filtered) "No results" else null,
             // The selected game's info as Layouts → Game info picks it: the captions and the header's fallback.
             info = { gameInfoFor(listInfo, now, current()?.game, full = true, meta()) },
