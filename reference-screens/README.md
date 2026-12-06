@@ -67,3 +67,9 @@ pictures.
   beside it resting on the side Mixes, which are a little smaller than a card's side items.
 - **nx_phone**, **nx_nova**, **nx_foldcover**: the Mix in its own shape at a Square card's height, the side Mixes
   stepping down and greyed, the caption under it.
+
+## Game list, Minimal (`game-list-minimal.webp`)
+
+Advance Wars selected (the list's first game). The selected game's facts (genre pill · year · publisher) under the
+page title; the names as a list, the selected one in the accent and larger, the others outlined and fading toward the
+tabs. On nx_333 the Layout icon alone sits at the title's right and long names end in an ellipsis.
