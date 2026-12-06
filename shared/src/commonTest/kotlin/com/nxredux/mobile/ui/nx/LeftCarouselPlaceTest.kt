@@ -259,4 +259,14 @@ class LeftCarouselPlaceTest {
         assertEquals(small.selW, small.selH, 1e-3f)
         assertEquals(smallBox - small.selBottom + 2 * LEFT_CARD_DROP, small.selTop, 1e-3f)
     }
+
+    // A logo wider than a Landscape card is no wider than one, so it reads at the Landscape card's size, not the width's.
+    @Test fun a_wheel_is_no_wider_than_a_landscape_card() {
+        val card = place(CarouselArt.LANDSCAPE)
+        val wheel = leftCarouselPlace(smallBox, smallW, cutOutKindAspect(CarouselArt.WHEEL), inset, nameH, rowH, share = LEFT_CUTOUT_SHARE)
+        assertEquals(card.selW, wheel.selW, 1e-3f)
+        assertEquals(card.selW / WHEEL_TYPICAL_ASPECT, wheel.selH, 1e-3f)
+        assertEquals(card.selW, wheel.cutOutSize(3.5f).first, 1e-3f)   // a wider logo than the usual too
+        assertEquals(smallBox - wheel.captionTop, smallBox - card.captionTop + (card.selH - wheel.selH) / 3, 1e-3f)
+    }
 }

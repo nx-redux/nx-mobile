@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.isStat
@@ -362,12 +363,14 @@ private fun leftUnderPlace(
     val caption = LEFT_UNDER_NAME_GAP + nameH + STACK_CAPTION_GAP.value + rowH
     val fit = (areaDp - top - caption - LEFT_UNDER_BOTTOM).coerceAtLeast(0f)
     val roomW = (bodyW - insetStart - insetEnd).coerceAtLeast(0f)
-    val (w, h) = cardInRoom(roomW, fit * LEFT_WIDE_CARD_SHARE, aspect)
+    // Never wider than a Landscape card here: a wide logo filling the width would outweigh its caption.
+    val cardW = cardInRoom(roomW, fit * LEFT_WIDE_CARD_SHARE, carouselCardAspect(CarouselArt.LANDSCAPE)).first
+    val (w, h) = cardInRoom(cardW, fit * LEFT_WIDE_CARD_SHARE, aspect)
     val spare = (fit - h) / 3
     val selTop = top + spare
     val side = leftSidePeekScale(LEFT_SIDE_SCALE, w, bodyW - (insetStart + w + LEFT_FIRST_GAP))
     return LeftCarouselPlace(
-        insetStart, selTop, w, h, side, insetStart, selTop + h + spare + LEFT_UNDER_NAME_GAP, 1, bodyW, 1, under = true, roomW = roomW,
+        insetStart, selTop, w, h, side, insetStart, selTop + h + spare + LEFT_UNDER_NAME_GAP, 1, bodyW, 1, under = true, roomW = cardW,
     )
 }
 
