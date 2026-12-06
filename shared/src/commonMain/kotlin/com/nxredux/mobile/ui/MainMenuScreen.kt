@@ -353,6 +353,8 @@ fun MainMenuScreen(
             Modifier.align(Alignment.TopEnd)
                 .pageFixed()   // still while the page slides between tabs, as the tab row is
                 .padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = nxPageInset().end - TOP_ICON_INSET),
+            // A List's or Minimal's names run on up under them on the tabs with no title (not Home: its header is there).
+            scrim = !home && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL),
         )
         // Over everything, the tab row too: a tap outside it closes it.
         // Its tools take two taps, as the same tools in the strip do: the first selects.

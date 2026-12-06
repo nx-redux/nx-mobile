@@ -329,6 +329,8 @@ internal fun GameListFrame(
     val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = nxTextScale())
     // The body's place and what fills the title's room ([gameListBody]): the settings change only the latter.
     val place = gameListBody(style, frame, tabbed, chrome)
+    // Page title off on a List or Minimal: their names take the title's room in, running on up under the page's icons.
+    val untitledNames = place.title == GameListTitle.NONE && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL)
     CompositionLocalProvider(LocalCaptionTap provides captionTap, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT) {
         Box(modifier.fillMaxSize().onGloballyPositioned { pageBox[0] = it }) {
             // The main menu's top band behind the title, so the rows line up with the tabs' and the grey name reads over art.
@@ -350,7 +352,7 @@ internal fun GameListFrame(
                 // A List's rows where Home's are, right under the icons' room, whatever the title and its header show.
                 val listTop = ListTop(place.top, 0f, 0f)
                 // Page title off on a List or Minimal: their box takes the title's room in, the rows' place kept.
-                val untitled = place.title == GameListTitle.NONE && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL)
+                val untitled = untitledNames
                 val rise = if (untitled) place.top else 0f
                 when (place.title) {
                     // The main menu's two-line header ([GameListHeader]), the page's icons at its right; with the line
@@ -491,6 +493,7 @@ internal fun GameListFrame(
             if (iconsUp || place.title == GameListTitle.TITLE || place.title == GameListTitle.HOME_GRID) TitleIcons(
                 titleIcons,
                 Modifier.align(Alignment.TopEnd).then(fixed).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = inset.end - TOP_ICON_INSET),
+                scrim = untitledNames,   // the names run on up under them
             )
             emptyText?.let {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -605,7 +608,7 @@ private val NoCaptionLine: () -> List<InfoLine> = { emptyList() }
 
 /** The page's icons as they are now ([titleIcons] read here), so icons coming or going recompose only these. */
 @Composable
-private fun TitleIcons(titleIcons: State<List<TopIconAction>>, modifier: Modifier) = NxTopIcons(titleIcons.value, modifier)
+private fun TitleIcons(titleIcons: State<List<TopIconAction>>, modifier: Modifier, scrim: Boolean = false) = NxTopIcons(titleIcons.value, modifier, scrim)
 
 /** [content] given the hints as they are now ([hints] read here), so a change of hints recomposes only this. */
 @Composable
