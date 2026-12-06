@@ -155,6 +155,7 @@ name on two lines on nx_333).
 
 ## Game list, Carousel Vertical left, Wheel art (`game-list-carousel-vertical-left-wheel.webp`)
 
-Mario Kart - Super Circuit selected. Logos stacked on the left, each centred in its slot and placed by its drawn
-height, the selected one in colour beside its caption, the others smaller and greyed; a logo's own clear margin can
-make its gap look a little larger.
+Mario Kart - Super Circuit selected. Logos stacked on the left in a logo-shaped slot as wide as the Landscape card's
+in this stack (about 310 dp on nx_nova), each centred in it and placed by its drawn height; the selected one in colour
+beside its caption, which starts past it (the name on two lines on nx_333 and nx_nova), the others smaller and greyed.
+A logo's own clear margin can make its gap look a little larger.
