@@ -423,6 +423,67 @@ internal fun MenuBottomRow(
 }
 
 /**
+ * The main menu's and the Games tab's tab words on the top line, on the icons' line ([MENU_TOP_WORDS_TOP]), ending
+ * short of the page's [iconCount] icons ([menuTopWordsEnd]): the selected word lit, no underline; a long press offers
+ * the hidden tabs ([onTabMenu]). One tab or a pushed tab: its [title] stands there instead. Still while the page slides
+ * between tabs ([pageFixed]).
+ */
+@Composable
+internal fun MenuTopRow(
+    labels: List<String>, selected: Int, onTab: (Int) -> Unit, title: String?, onTabMenu: (() -> Unit)?, iconCount: Int,
+    modifier: Modifier = Modifier,
+) {
+    val inset = nxPageInset()
+    val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
+    Box(
+        modifier.pageFixed().fillMaxWidth().padding(top = MENU_TOP_WORDS_TOP).height(MENU_TAB_ROW_HEIGHT)
+            .padding(end = menuTopWordsEnd(iconCount, inset.end) - inset.end),
+    ) {
+        if (title == null) MenuTabRow(labels, selected, onTab, onLongPress = onTabMenu, underline = false, labelSize = nxHintLabelSize())
+        else MenuTitleRow(title, modifier = longPress, textStart = inset.start)
+    }
+}
+
+/**
+ * The main menu's and the Games tab's bottom row with the tab words on the top line ([MenuTopRow]): the hints alone, at
+ * its right end on the page inset, as many as fit (one upright, two sideways; the Games tab's by priority,
+ * [gamesTabHintCandidates]). It takes [MENU_BOTTOM_ROW_ROOM] from the page above, as the row with the words did, so
+ * every layout's content ends where it did.
+ */
+@Composable
+internal fun MenuHintsRow(
+    onHint: ((NxButton) -> Unit)?, showHints: Boolean, modifier: Modifier = Modifier, gamesTab: Boolean = false,
+    hints: @Composable () -> List<Hint>,
+) {
+    Box(Modifier.bottomRowRoom(MENU_BOTTOM_ROW_ROOM).pageFixed().then(modifier)) {
+        if (!showHints) return@Box
+        val all = hints()
+        val portrait = LocalPortrait.current
+        val shown = remember(all, portrait, gamesTab) { if (gamesTab) gamesTabHintCandidates(all) else all.take(if (portrait) 1 else 2).inPadOrder() }
+        val inset = nxPageInset()
+        BoxWithConstraints(Modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT).padding(start = inset.start, end = inset.end), contentAlignment = Alignment.CenterEnd) {
+            if (gamesTab) NxPriorityHints(shown, maxWidth, onHint) else NxFittedHints(shown, maxWidth, onHint)
+        }
+    }
+}
+
+/** How far a tabbed page's body starts below the page's top: the tab words' line ([MenuTopRow]). */
+internal val MENU_TOP_ROW_ROOM: Dp = MENU_TAB_ROW_HEIGHT
+
+/** The tab words' row top: the row centred on the icons' line ([HOME_ICONS_CENTRE]). */
+internal val MENU_TOP_WORDS_TOP: Dp = HOME_ICONS_CENTRE.dp - MENU_TAB_ROW_HEIGHT / 2
+
+/** The room between the last tab word and the first icon. */
+private val MENU_TOP_WORDS_GAP = 12.dp
+
+/** Where the tab words end from the page's right edge: short of [iconCount] icons ([TOP_ICON_INSET] in the inset [insetEnd]), else on the inset. */
+internal fun menuTopWordsEnd(iconCount: Int, insetEnd: Dp): Dp =
+    if (iconCount <= 0) insetEnd else insetEnd - TOP_ICON_INSET + MENU_TAB_ROW_HEIGHT * iconCount + MENU_TOP_WORDS_GAP
+
+/** The top line keeps the Layout icon alone on a [small] screen or an upright ([portrait]) phone: the tab words take the width. */
+internal fun topIconsLayoutOnly(small: Boolean, portrait: Boolean): Boolean = small || portrait
+
+/**
  * Whether the main menu's bottom row ([MenuBottomRow]) shows hints on [page]: Button hints on ([buttonHints]), a bar's
  * buttons to press (not [noBar]), and no typed prompt open on the page ([textEntryOpen]: a search, a rename), whose
  * keyboard docks right under the row; the tab words stay either way. Read from the page's own screen, so the row
