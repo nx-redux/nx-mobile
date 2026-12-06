@@ -318,11 +318,14 @@ fun MainMenuScreen(
                         // ([titledListTop], under the icon row), so they stay put between tabs; the room over them is empty.
                         val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = nxTextScale())
                         val listTop = titledListTop(frame)
-                        Spacer(Modifier.height(listTop.room.dp))
+                        // No title: the list's box runs to the page's top, as a Minimal tab's names do, its rows resting as far
+                        // down as the titled lists' and the rows above them scrolling on up into the title's room (and past
+                        // the icons, under their band) before they fade at the top.
                         MainListBody(
-                            listRows, selection, listTop.top.dp,
+                            listRows, selection, (listTop.top + listTop.room).dp,
                             onSelect, onOpen, onLongPress, Modifier.weight(1f),
                             gapRows = listTop.gapRows,
+                            riseAbove = listTop.room.dp,
                         )
                     }
                 }

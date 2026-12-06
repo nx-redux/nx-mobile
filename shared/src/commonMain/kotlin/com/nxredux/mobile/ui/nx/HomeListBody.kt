@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -125,6 +126,7 @@ internal fun MainListBody(
     endRoom: Dp = 0.dp,   // room kept clear on the right (a game list's boxed List art): the names stop short of it
     onPageRows: ((Int) -> Unit)? = null,   // told the whole rows it shows (a game list pages LEFT / RIGHT by them)
     lit: () -> Boolean = { true },   // false: the selection stays in place without its pill (Home's tools strip has it)
+    riseAbove: Dp = 0.dp,   // room over [top] the rows scroll on up into before they fade (an untitled tab's, to the page's top); they rest where they were
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -165,11 +167,16 @@ internal fun MainListBody(
         val selectionState = rememberUpdatedState(selection)
         val shownState = rememberUpdatedState(lit())
         val shown = shownState.value
+        // [riseAbove]: the list reaches that much higher, its rows padded down to where they were, so the rows above the
+        // shown ones scroll on up into it and fade at its top.
+        val riseTop = homeListTopPx(with(density) { start.roundToPx() }, band, total, pitchPx)
+        val rise = with(density) { riseAbove.roundToPx() }.coerceAtMost(riseTop).coerceAtLeast(0)
         LazyColumn(
-            Modifier.align(Alignment.TopStart).padding(top = with(density) { homeListTopPx(start.roundToPx(), band, total, pitchPx).toDp() })
-                .fillMaxWidth().height(with(density) { (if (fits) total else viewport).toDp() }).nxScrollFade(state, strong = true)
-                .then(if (shown) Modifier.nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart) else Modifier),
+            Modifier.align(Alignment.TopStart).padding(top = with(density) { (riseTop - rise).toDp() })
+                .fillMaxWidth().height(with(density) { ((if (fits) total else viewport) + rise).toDp() }).nxScrollFade(state, strong = true)
+                .then(if (shown) Modifier.nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart, topPad = rise.toFloat()) else Modifier),
             state = state, verticalArrangement = Arrangement.Bottom, flingBehavior = rememberNxRowSnapFling(state),
+            contentPadding = PaddingValues(top = with(density) { rise.toDp() }),
         ) {
             itemsIndexed(names) { r, name ->
                 // Unlit (Home's strip has the selection), the row in its place is not the selection: a tap selects it.
