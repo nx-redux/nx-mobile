@@ -122,3 +122,9 @@ Mario Kart - Super Circuit selected. The Mixes stacked on the left over the sele
 plain background), the previous and next games greyed above and below and fading at the edges; the caption (name,
 genre pills, year · publisher) to the right of the selection. Each picture is placed by its drawn height, so the
 neighbours are the stack's gap from the selected Mix.
+
+## Game list, Carousel Vertical left, Square art (`game-list-carousel-vertical-left-square.webp`)
+
+Mario Kart - Super Circuit selected. Square cards stacked on the left, the selected one large and in colour, the
+previous and next smaller, greyed and cut by the top and bottom edges; the caption (name, genre pills, year ·
+publisher) to the right of the selection, centred on it.
