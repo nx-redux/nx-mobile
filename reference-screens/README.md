@@ -171,3 +171,8 @@ Nintendo 3DS selected (its count line reads "3DS Download Play": no games, Downl
 row, the selected one in the accent over its controller, the others grey with their game counts, the row running past
 both edges; the title row holds only the icons. On nx_333 (Android selected) the row is at 85% and only the Layout
 icon shows.
+
+## Consoles, Carousel vertical (`consoles-carousel-vertical.webp`)
+
+Nintendo 3DS selected. The console logos stacked down the middle, the selected one in the accent over its controller,
+the others grey with their counts, fading at the top and bottom edges.
