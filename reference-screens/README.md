@@ -41,6 +41,13 @@ row's gaps measured between the covers' drawn edges. On nx_333 the cover sits at
 as with Portrait art; the others step the side covers down as the Portrait row does, the row running past both edges
 with fades.
 
+## Game list, Carousel, 3D box art (`game-list-carousel-3d-box.webp`)
+
+Cut-outs with their drop shadow, spaced by their drawn widths. On nx_333 the box sits at the left at 0.88 of a card's
+place, the name (two lines) and one info line beside it resting on the side boxes, the next game fading at the right
+edge (a game without 3D box art shows the plain case). The others step the side boxes down as the Portrait row does,
+the row running past both edges with fades, the caption under the selection.
+
 ## Game list, Carousel, Wheel art (`game-list-carousel-wheel.webp`)
 
 The game's logo, the name kept under it. The logo is as wide as a Landscape card on the same screen and sits on the
@@ -48,5 +55,5 @@ floor of a logo-shaped slot, so the caption is the row's gap under it whatever t
 
 - **nx_333**: the logo at the page inset (about 298 dp wide, the Landscape card's width), the caption under the row,
   left-aligned, the next logo peeking at the right edge.
-- **nx_phone**, **nx_nova**: the logo centred (about 295 dp wide on the Nova), the side logos stepping down and greyed,
-  the caption under it. No nx_foldcover shot yet.
+- **nx_phone**, **nx_nova**, **nx_foldcover**: the logo centred (about 295 dp wide on the Nova), the side logos
+  stepping down and greyed, the caption under it.
