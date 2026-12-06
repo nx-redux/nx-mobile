@@ -1,7 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -477,8 +477,8 @@ internal fun backdropPictureDelayMs(shown: String?, next: String?): Long =
  * ([BACKDROP_SHADE], of the theme's background), crossfading (0.35 s, [NxMenuEasing]) when it changes. A null [url] (no
  * screenshot, or a page sliding out: [backdropPictureTarget]) is the plain background. A freshly composed picture
  * starts plain and fades its first screenshot in, so opening the list (or coming back to it) doesn't pop. Only the
- * screenshots crossfade; the dim and shade are drawn once above them, fading out with the picture when it goes plain,
- * and a new screenshot waits for the selection to settle ([backdropPictureDelayMs]). [tallWide]: [url] is wide art on
+ * screenshots crossfade; the dim and shade are drawn once above them, whole before the first screenshot fades in and
+ * fading out only once the picture has gone plain, and a new screenshot waits for the selection to settle ([backdropPictureDelayMs]). [tallWide]: [url] is wide art on
  * a tall screen, filling its height at [TALL_WIDE_ART_BIAS] instead of centred.
  */
 @OptIn(ExperimentalCoilApi::class)
@@ -495,7 +495,14 @@ fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier, tallWide: Boo
         delay(backdropPictureDelayMs(target?.first, url))
         target = url?.let { it to tallWide }
     }
-    val layers by animateFloatAsState(if (target != null) 1f else 0f, tween(FADE_MS, easing = NxMenuEasing), label = "backdropLayers")
+    // The dim and shade are whole before a picture shows and stay until it has gone: fading with it, a half-faded
+    // picture would show through a half-faded dim, brighter than it ever rests.
+    val layersAnim = remember { Animatable(0f) }
+    LaunchedEffect(target != null) {
+        if (target != null) layersAnim.snapTo(1f)
+        else layersAnim.animateTo(0f, tween(FADE_MS, delayMillis = FADE_MS, easing = NxMenuEasing))
+    }
+    val layers by layersAnim.asState()
     Box(modifier.fillMaxSize().background(ground)) {
         Crossfade(targetState = target, animationSpec = tween(FADE_MS, easing = NxMenuEasing), modifier = Modifier.fillMaxSize()) { shown ->
             // A page out of view keeps its dim and shade but holds no picture; it is back in place as the page comes.
