@@ -152,6 +152,16 @@ internal fun HomeBottomFade(bottom: Float, modifier: Modifier = Modifier) {
 }
 
 /**
+ * The bottom row's band over Home's page while it holds something ([shown]: pinned tools or the hints): the content's
+ * 20 dp fade into solid ground over the row, so the tools and hints never sit on art. Without it the page runs to the
+ * screen's edge, laid out the same.
+ */
+@Composable
+internal fun HomeBottomBand(u: HomeUnits, shown: Boolean) {
+    if (shown) HomeBottomFade(homeViewBottom(u, hasTools = true))
+}
+
+/**
  * The top block's band once the grid scrolls: solid black to [viewTop], then the 20 dp fade, so rows never show
  * through the text.
  */

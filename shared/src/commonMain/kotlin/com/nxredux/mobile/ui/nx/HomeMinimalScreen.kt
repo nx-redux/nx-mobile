@@ -36,6 +36,7 @@ internal fun HomeMinimalScreen(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onHint: ((NxButton) -> Unit)?,
     selected: MinimalSelected, onLayout: (HomeFrame) -> Unit, modifier: Modifier = Modifier, leaving: Boolean = false,
     iconsRoom: Dp = 0.dp, layoutKey: Any? = null, gameLine: (GameEntry) -> List<InfoLine> = { emptyList() }, iconsWidth: Dp = 0.dp,
+    hintsShown: Boolean = false,   // the bottom row's hints: with pinned tools, the bottom band shows ([HomeBottomBand])
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
@@ -50,17 +51,15 @@ internal fun HomeMinimalScreen(
         val nameAt = remember(names) {
             { val s = selection(); if (s in names.indices) s.also { parked[0] = it } else parked[0].coerceIn(0, (names.size - 1).coerceAtLeast(0)) }
         }
-        val bottom = when {
-            tv -> u.h - homeDockTop(u) + HOME_STRIP_MARGIN + HOME_FADE
-            strip.isNotEmpty() -> u.h - homeViewBottom(u, hasTools = true)
-            else -> 0f
-        }
+        // A handheld's names run on to the screen's edge whatever the bottom row holds: its band is drawn over them
+        // ([HomeBottomBand]), so pinning a tool or showing the hints never moves them.
+        val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN + HOME_FADE else 0f
         val top = homeListTop(frame, tv, iconsRoom.value)
         MinimalScreen(
             names, nameAt, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
             Modifier.fillMaxSize().padding(bottom = bottom.dp).zIndex(-1f), top = top,
             toBoxBottom = true, leaving = leaving, nameSize = HOME_MINIMAL_TV_NAME.takeIf { tv }, sizeRoomBelow = bottom.dp,
-            // The selection on the other tabs' line: the strip is short, not part of the page (the tablet's dock is).
+            // The selection on the other tabs' line: the bottom row is not part of the page (the tablet's dock is).
             lineRoomBelow = if (tv) 0.dp else bottom.dp, lit = { selection() in names.indices },
         )
         if (homeGameHeaderShown(LocalLauncherChrome.current, tv)) HomeGameHeaderBlock(frame, top, { homeGameHeader(rows.getOrNull(selection()), gameLine) }, iconsWidth)
@@ -73,6 +72,9 @@ internal fun HomeMinimalScreen(
                 view.strip, remember(stats) { homeMonthCells(stats.days, stats.monthDays) }, homeTopName(MainRow.MostPlayedCard, stats),
                 view.top?.let { gamePictures(it, null, frame.portrait).urls.firstOrNull() }, selection, u, onSelect, onOpen, onLongPress,
             )
-        } else HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
+        } else {
+            HomeBottomBand(u, shown = strip.isNotEmpty() || hintsShown)
+            HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
+        }
     }
 }

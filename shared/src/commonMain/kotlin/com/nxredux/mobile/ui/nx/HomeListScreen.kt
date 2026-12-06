@@ -78,6 +78,7 @@ internal fun HomeListScreen(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onHint: ((NxButton) -> Unit)?,
     onLayout: (HomeFrame) -> Unit, modifier: Modifier = Modifier, tabMenu: Boolean = false, iconsRoom: Dp = 0.dp, layoutKey: Any? = null,
     gameLine: (GameEntry) -> List<InfoLine> = { emptyList() }, iconsWidth: Dp = 0.dp,
+    hintsShown: Boolean = false,   // the bottom row's hints: with pinned tools, the bottom band shows ([HomeBottomBand])
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
@@ -96,11 +97,9 @@ internal fun HomeListScreen(
         // The main menu's top band, over the picture and under the rows, as a game list's List has it: the page's icons
         // read over the picture, and rows scrolled up pass over the band.
         if (iconsRoom > 0.dp) Box(Modifier.fillMaxWidth().height(iconsRoom + NX_TOP_BAND_REACH).nxTopBandFade(LocalNxColors.current.background))
-        val bottom = when {
-            tv -> u.h - homeDockTop(u) + HOME_STRIP_MARGIN + HOME_FADE
-            strip.isNotEmpty() -> u.h - homeViewBottom(u, hasTools = true)
-            else -> 0f
-        }
+        // A handheld's names run on to the screen's edge whatever the bottom row holds: its band is drawn over them
+        // ([HomeBottomBand]), so pinning a tool or showing the hints never moves them.
+        val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN + HOME_FADE else 0f
         if (games == listOf(MainRow.PickAGame)) {
             // Nothing played yet: the Pick a game card fills the body (the selection is always on it).
             val inset = nxPageInset()
@@ -126,7 +125,10 @@ internal fun HomeListScreen(
                 view.strip, remember(stats) { homeMonthCells(stats.days, stats.monthDays) }, homeTopName(MainRow.MostPlayedCard, stats),
                 view.top?.let { gamePictures(it, null, frame.portrait).urls.firstOrNull() }, selection, u, onSelect, onOpen, onLongPress,
             )
-        } else HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
+        } else {
+            HomeBottomBand(u, shown = strip.isNotEmpty() || hintsShown)
+            HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
+        }
     }
 }
 

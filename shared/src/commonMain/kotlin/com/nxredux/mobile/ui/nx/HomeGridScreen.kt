@@ -64,6 +64,7 @@ internal fun HomeGridScreen(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onLayout: (HomeFrame) -> Unit,
     gameInfo: (MainRow) -> GameInfo?, signedIn: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
     stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L }, iconsWidth: Dp = 0.dp,
+    hintsShown: Boolean = false,   // the bottom row's hints: with pinned tools, the bottom band shows ([HomeBottomBand])
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
@@ -117,7 +118,8 @@ internal fun HomeGridScreen(
 
         val mode = LocalUnselectedArt.current
         // The grid, clipped at the strip's margin: rows scroll under the top block and into the bottom fade.
-        Box(Modifier.fillMaxWidth().height(viewBottom.dp).clipToBounds().then(drag)) {
+        // A handheld's rows run on to the screen's edge, under the bottom band when it shows; the scroll keeps to [viewBottom].
+        Box(Modifier.fillMaxWidth().height((if (tv) viewBottom else u.h).dp).clipToBounds().then(drag)) {
             Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.dp.toPx() }) {
                 cells.forEach { c ->
                     val i = c.index
@@ -154,7 +156,8 @@ internal fun HomeGridScreen(
             )
             HomeTvDetails(rows, selection, stats, view, gameInfo, stored, signedIn, now, u, monthCells)
         } else {
-            HomeBottomFade(viewBottom)
+            HomeBottomFade(u.h)   // the standard fade at the screen's edge
+            HomeBottomBand(u, shown = strip.isNotEmpty() || hintsShown)
             HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
             HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, now, iconsWidth)
         }
