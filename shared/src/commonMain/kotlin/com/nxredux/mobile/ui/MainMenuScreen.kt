@@ -52,6 +52,8 @@ import com.nxredux.mobile.ui.nx.HOME_ICONS_CENTRE
 import com.nxredux.mobile.ui.nx.HomeCarouselScreen
 import com.nxredux.mobile.ui.nx.HomeListScreen
 import com.nxredux.mobile.ui.nx.HomeGridScreen
+import com.nxredux.mobile.ui.nx.SmallConsolesGrid
+import com.nxredux.mobile.ui.nx.gridTopGap
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.nx.HomeSheetUi
 import com.nxredux.mobile.ui.nx.PinnedToolsSheet
@@ -248,6 +250,7 @@ fun MainMenuScreen(
                 when (style) {
                     MenuStyle.GRID -> {
                         val tiles = remember(rows) { gridTiles(rows) }
+                        val small = smallScreen()
                         slot { m ->
                             BoxWithConstraints(m) {
                                 // Home's stats header in the room left of Recent and Search ([homeStatsHeader], two
@@ -257,19 +260,25 @@ fun MainMenuScreen(
                                 val whole = homeFrameHere(squareIsPortrait = true)   // Home's own frame, so the header lines up
                                 // At least twice the icons' centre tall, so the title's two lines centre on the icons.
                                 val header = whole?.let { homeStatsHeader(it, GRID_TITLE_LINES, minHeight = 2 * HOME_ICONS_CENTRE) }
-                                if (whole != null && header != null && gridTabTitleShown(chrome, dual)) {
-                                    val inset = nxPageInset()
-                                    val titleWidth = (maxWidth - inset.start - inset.end).value - iconsWidth
-                                    GridTabTitle(tiles, selection, inset.start.value, header.stripTop, titleWidth, homeStripLineH(whole), homeStripPitch(whole))
-                                }
-                                NxTileGrid(
+                                // A small screen's consoles as the Games tab's Landscape Grid lays its games.
+                                if (screen.category == MenuCategory.CONSOLES && small) SmallConsolesGrid(
+                                    tiles, selection, onSelect, onOpen, onLongPress, onGridLayout, layoutKey = layoutKey,
+                                ) else NxTileGrid(
                                     tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                     onColumns = onGridLayout, tileInfo = tileInfo, layoutKey = layoutKey,
                                     modifier = Modifier.padding(top = header?.height?.dp ?: iconsRoom),
                                     // Consoles' tiles show their logo alone ([GridTileKind.LOGO]).
                                     consoles = screen.category == MenuCategory.CONSOLES,
-                                    topGap = screen.category != MenuCategory.TOOLS,   // nothing above Tools' tiles but the icons' row
+                                    // Under the header the rows start on Home's line and rest there, as Home's do ([gridTopGap]).
+                                    topGap = gridTopGap(header?.height, screen.category == MenuCategory.TOOLS),
+                                    restAtTop = header != null,
                                 )
+                                // Drawn after the grid, so a scrolled grid's top fade does not cover it.
+                                if (whole != null && header != null && gridTabTitleShown(chrome, dual)) {
+                                    val inset = nxPageInset()
+                                    val titleWidth = (maxWidth - inset.start - inset.end).value - iconsWidth
+                                    GridTabTitle(tiles, selection, inset.start.value, header.stripTop, titleWidth, homeStripLineH(whole), homeStripPitch(whole))
+                                }
                             }
                         }
                     }

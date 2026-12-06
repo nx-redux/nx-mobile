@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.settings.GridArt
+import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.TileFit
 import com.nxredux.mobile.ui.gridLandscapeArt
@@ -118,64 +119,108 @@ internal fun GamesGridScreen(
         // Home's handheld placing on every screen: the top block above, no strip or dock below.
         val g = remember(u) { HomeGridGeometry(HOME_GRID_TOP, HOME_VIEW_TOP, u.h) }
         val across = gamesGridColumns(u.cols, art)
-        val gridRows = (entries.size + across - 1) / across
-        val tileH = u.span(2)
-        val pitch = tileH + u.gap
-        val focusRow by remember(across) { derivedStateOf { selection().takeIf { it >= 0 }?.let { it / across } } }
         val portrait = frame.portrait
-
-        val scroll = remember(layoutKey) { Animatable(0f) }
-        val maxScroll = homeGridScrollEnd(gridRows, u, g)
-        LaunchedEffect(focusRow, u, gridRows, scroll) {
-            val to = homeGridScroll(focusRow, gridRows, u, g)
-            if (to != scroll.value) scroll.animateTo(to, tween(GRID_SCROLL_MS, easing = NxMenuEasing))
-        }
-        val scope = rememberCoroutineScope()
-        val decay = rememberSplineBasedDecay<Float>()
-        val maxNow by rememberUpdatedState(maxScroll)
-        val drag = Modifier.pointerInput(scroll) {
-            val tracker = VelocityTracker()
-            detectVerticalDragGestures(
-                onDragStart = { tracker.resetTracking(); scope.launch { scroll.stop() } },
-                onDragEnd = {
-                    val v = -tracker.calculateVelocity().y / density
-                    scope.launch {
-                        scroll.updateBounds(0f, maxNow)
-                        try { scroll.animateDecay(v, decay) } finally { scroll.updateBounds(null, null) }
-                    }
-                },
-            ) { change, dy ->
-                change.consume(); tracker.addPosition(change.uptimeMillis, change.position)
-                scope.launch { scroll.snapTo((scroll.value - dy / density).coerceIn(0f, maxNow)) }
+        val mode = LocalUnselectedArt.current
+        UnitTileGrid(
+            entries.size, across, gamesGridTileUnits(art), u, g, selection, onSelect, onOpen, onLongPress, layoutKey,
+            itemKey = { entries[it].game.path },
+        ) { i, focused, at ->
+            val entry = entries[i]
+            HomeLitSquare(i, selection) { lit ->
+                val tint = homeArtTint(mode, lit, focused, gameArt = true)
+                if (art == GridArt.LANDSCAPE) LandscapeGameTile(entry, lit, tint, at)
+                else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = TILE_RADIUS, modifier = at)
             }
         }
-        // Only the rows in view (and one either side) are composed; the window moves a row at a time, not every frame.
-        val shown by remember(scroll, gridRows, g, tileH, pitch) { derivedStateOf { gamesGridRowsShown(scroll.value, gridRows, g, tileH, pitch) } }
+        GamesTopBlock(entries, selection, line, place, u, iconsRoom)
+    }
+}
 
-        val mode = LocalUnselectedArt.current
-        Box(Modifier.fillMaxWidth().height(g.viewBottom.dp).clipToBounds().then(drag)) {
-            Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.dp.toPx() }) {
-                for (r in shown) for (k in 0 until across) {
-                    val i = r * across + k
-                    val entry = entries.getOrNull(i) ?: break
-                    key(entry.game.path) {
-                        val c = gamesGridCell(i, u.cols, art)
-                        val at = Modifier.offset(u.x(c.col).dp, (g.top + c.row * pitch).dp).size(u.span(c.units).dp, tileH.dp)
-                            .homeTaps(i, selection, onSelect, onOpen, onLongPress)
-                        HomeLitSquare(i, selection) { lit ->
-                            val tint = homeArtTint(mode, lit, focusRow == c.row, gameArt = true)
-                            if (art == GridArt.LANDSCAPE) LandscapeGameTile(entry, lit, tint, at)
-                            else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = TILE_RADIUS, modifier = at)
-                        }
-                    }
+/**
+ * The Consoles tab's Grid on a small screen: the console logos as a game list's Landscape Grid lays its games (the same
+ * landscape tiles on Home's unit grid, [gamesGridUnits], placed and scrolled as [GamesGridScreen]'s), so the two pages
+ * match; the logo is lit on the selection ([MenuMarkCell]). Reports its consoles across through [onColumns].
+ */
+@Composable
+internal fun SmallConsolesGrid(
+    tiles: List<GridTile>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
+    onColumns: (Int) -> Unit, modifier: Modifier = Modifier, layoutKey: Any? = null,
+) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+        val u = remember(frame) { gamesGridUnits(homeUnits(frame), GridArt.LANDSCAPE) }
+        val across = gamesGridColumns(u.cols, GridArt.LANDSCAPE)
+        LaunchedEffect(across, layoutKey, onColumns) { onColumns(across) }
+        val g = remember(u) { HomeGridGeometry(HOME_GRID_TOP, HOME_VIEW_TOP, u.h) }
+        val units = gamesGridTileUnits(GridArt.LANDSCAPE)
+        UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, _, at ->
+            HomeLitSquare(i, selection) { lit -> MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at) }
+        }
+    }
+}
+
+/**
+ * [count] tiles [units] units wide and two tall, [across] a row, on Home's unit grid [u] placed at [g], as Home's Calm
+ * grid scrolls: the first row rests at the top, a later one is centred in the view ([homeGridScroll], eased), a vertical
+ * drag scrolls, and the edges fade while more is that way. Only the rows in view (and one either side) are composed.
+ * [tile] draws tile i at its place ([at], taps included), [focused] while its row holds the selection; [itemKey] keeps a
+ * tile's state with its item.
+ */
+@Composable
+internal fun UnitTileGrid(
+    count: Int, across: Int, units: Int, u: HomeUnits, g: HomeGridGeometry, selection: () -> Int,
+    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, layoutKey: Any?,
+    itemKey: (Int) -> Any, tile: @Composable (i: Int, focused: Boolean, at: Modifier) -> Unit,
+) {
+    val gridRows = (count + across - 1) / across
+    val tileH = u.span(2)
+    val pitch = tileH + u.gap
+    val focusRow by remember(across) { derivedStateOf { selection().takeIf { it >= 0 }?.let { it / across } } }
+
+    val scroll = remember(layoutKey) { Animatable(0f) }
+    val maxScroll = homeGridScrollEnd(gridRows, u, g)
+    LaunchedEffect(focusRow, u, gridRows, scroll) {
+        val to = homeGridScroll(focusRow, gridRows, u, g)
+        if (to != scroll.value) scroll.animateTo(to, tween(GRID_SCROLL_MS, easing = NxMenuEasing))
+    }
+    val scope = rememberCoroutineScope()
+    val decay = rememberSplineBasedDecay<Float>()
+    val maxNow by rememberUpdatedState(maxScroll)
+    val drag = Modifier.pointerInput(scroll) {
+        val tracker = VelocityTracker()
+        detectVerticalDragGestures(
+            onDragStart = { tracker.resetTracking(); scope.launch { scroll.stop() } },
+            onDragEnd = {
+                val v = -tracker.calculateVelocity().y / density
+                scope.launch {
+                    scroll.updateBounds(0f, maxNow)
+                    try { scroll.animateDecay(v, decay) } finally { scroll.updateBounds(null, null) }
+                }
+            },
+        ) { change, dy ->
+            change.consume(); tracker.addPosition(change.uptimeMillis, change.position)
+            scope.launch { scroll.snapTo((scroll.value - dy / density).coerceIn(0f, maxNow)) }
+        }
+    }
+    // The window of rows moves a row at a time, not every frame.
+    val shown by remember(scroll, gridRows, g, tileH, pitch) { derivedStateOf { gamesGridRowsShown(scroll.value, gridRows, g, tileH, pitch) } }
+
+    Box(Modifier.fillMaxWidth().height(g.viewBottom.dp).clipToBounds().then(drag)) {
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.dp.toPx() }) {
+            for (r in shown) for (k in 0 until across) {
+                val i = r * across + k
+                if (i >= count) break
+                key(itemKey(i)) {
+                    val at = Modifier.offset(u.x(k * units).dp, (g.top + r * pitch).dp).size(u.span(units).dp, tileH.dp)
+                        .homeTaps(i, selection, onSelect, onOpen, onLongPress)
+                    tile(i, focusRow == r, at)
                 }
             }
         }
-        val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
-        if (scrolled) HomeTopFade(g.viewTop)
-        HomeBottomFade(g.viewBottom)
-        GamesTopBlock(entries, selection, line, place, u, iconsRoom)
     }
+    val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
+    if (scrolled) HomeTopFade(g.viewTop)
+    HomeBottomFade(g.viewBottom)
 }
 
 /**

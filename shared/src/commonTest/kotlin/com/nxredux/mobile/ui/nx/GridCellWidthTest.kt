@@ -19,4 +19,17 @@ class GridCellWidthTest {
     @Test fun aCellPastTheRowsEndHasNoWidth() {
         assertEquals(0, gridCellWidthPx(3, tilePx = 101, gapPx = 10, rowPx = 322))
     }
+
+    @Test fun cappedTilesKeepHalfTheBandsSpareRoomUnderThem() {
+        assertEquals(15, gridBandSlackPx(band = 630, bandRows = 3, pitchPx = 200))
+        assertEquals(0, gridBandSlackPx(band = 600, bandRows = 3, pitchPx = 200))
+        assertEquals(0, gridBandSlackPx(band = 590, bandRows = 3, pitchPx = 200))
+    }
+
+    @Test fun underAHeaderTheFirstRowStartsOnHomesLine() {
+        assertEquals(HOME_GRID_TOP - 76f, gridTopGap(header = 76f, tools = false))
+        assertEquals(0f, gridTopGap(header = 96f, tools = false))
+        assertEquals(0f, gridTopGap(header = 76f, tools = true))
+        assertEquals(null, gridTopGap(header = null, tools = false))
+    }
 }
