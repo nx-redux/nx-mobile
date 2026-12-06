@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
@@ -62,6 +63,8 @@ internal fun NxRow(
     bandTop: Float, bandH: Float,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     litSelection: (() -> Boolean)? = null,
+    reach: Float = ROW_REACH,   // steps out an item is drawn ([rowItem]); a game list Carousel's reaches the screen's edges
+    bandShift: () -> Float = { 0f },   // dp the band and its items sit under [bandTop] (read in placement only)
     item: @Composable BoxScope.(i: Int, lit: Boolean, at: () -> Float, taps: ItemTaps) -> Unit,
 ) {
     FollowSelection(pos, selectedIndex, count, ROW_SLIDE_MS)
@@ -70,7 +73,7 @@ internal fun NxRow(
     val at = rememberShownPosition(pos, dragPos)
     val taps = rememberItemTaps(selectedIndex, count, onSelect, onOpen, onLongPress)
 
-    Box(Modifier.fillMaxWidth().offset(y = bandTop.dp).height(bandH.dp)
+    Box(Modifier.fillMaxWidth().offset { IntOffset(0, (bandTop + bandShift()).dp.roundToPx()) }.height(bandH.dp)
             .horizontalSwipe(
                 key = pos, value = pos, live = dragPos, perDp = -1f / rowSwipeStep(swipeG),
                 lo = 0f, hi = (count - 1).toFloat(), give = 0.5f, ms = ROW_SLIDE_MS,
@@ -82,7 +85,7 @@ internal fun NxRow(
                 toValue = { rowSwipeDelta(it, swipeG) }, slope = { rowSwipeSlope(it, swipeG) },
             )
     ) {
-        RowItems(count, selectedIndex, litSelection, at, taps, item)
+        RowItems(count, selectedIndex, litSelection, at, taps, reach, item)
     }
 }
 
@@ -92,16 +95,16 @@ internal fun NxRow(
  */
 @Composable
 private fun BoxScope.RowItems(
-    count: Int, selectedIndex: () -> Int, litSelection: (() -> Boolean)?, at: () -> Float, taps: ItemTaps,
+    count: Int, selectedIndex: () -> Int, litSelection: (() -> Boolean)?, at: () -> Float, taps: ItemTaps, reach: Float,
     item: @Composable BoxScope.(i: Int, lit: Boolean, at: () -> Float, taps: ItemTaps) -> Unit,
 ) {
-    val atPos by remember(at, count) { derivedStateOf { rowComposeWindow(at(), count) } }
+    val atPos by remember(at, count, reach) { derivedStateOf { rowComposeWindow(at(), count, reach) } }
     var sel = -1
     var window = atPos
     if (litSelection != null) {
         val s = selectedIndex().coerceIn(0, count - 1)
         if (litSelection()) sel = s
-        val atTarget = rowComposeWindow(s.toFloat(), count)
+        val atTarget = rowComposeWindow(s.toFloat(), count, reach)
         window = minOf(atPos.first, atTarget.first)..maxOf(atPos.last, atTarget.last)
     }
     val slots = remember { ItemSlots() }.of(window)
@@ -134,7 +137,8 @@ internal fun Modifier.shownItemTaps(i: Int, taps: ItemTaps, hasLongPress: Boolea
  * row is placed by instead of those drawn ([com.nxredux.mobile.ui.captionLayoutInfo]: a game list's with Extra info on
  * and one screen, so those settings never move the selected item); past their height the caption draws only the rows that fit
  * the [roomUnder] the item placed for a caption that tall ([captionDrawLimit]). Reads the caption itself (the info only
- * under a title), so a selection step recomposes only this and the items.
+ * under a title), so a selection step recomposes only this and the items. [captionLine] (a game list's: the page
+ * title's line) and [maxRows]: the rows are cut to what the screen keeps room for ([gameCaptionRows]).
  */
 @Composable
 internal fun RowCaption(
@@ -145,14 +149,22 @@ internal fun RowCaption(
     captionBadge: () -> String? = { null },   // a pill after the name (the game's badge, [com.nxredux.mobile.library.GameEntry.badge])
     layoutInfo: (() -> List<InfoLine>)? = null,
     roomUnder: (Float) -> Float = { Float.POSITIVE_INFINITY },
+    captionLine: (() -> List<InfoLine>)? = null,
+    maxRows: Int = Int.MAX_VALUE,
+    alignStart: Boolean = false,   // left-aligned from [inset]'s start instead of centred
+    bottomAnchored: Boolean = false,   // [selTop] + [below] is where the caption ends, not where it starts
 ) {
     val title = captionTitle()
+    fun rowsOf(info: List<InfoLine>): List<List<InfoLine>> {
+        val rows = carouselCaptionRows(title, info, gameList = stackRows)
+        return if (title != null && captionLine != null) gameCaptionRows(rows, captionLine(), maxRows) else rows
+    }
     val badged = rememberBadgedTitle(title, captionBadge(), textColor, nameStyle, nameLines, availPx)
-    val infoRows = if (title != null) carouselCaptionRows(title, captionInfo(), gameList = stackRows) else emptyList()
+    val infoRows = if (title != null) rowsOf(captionInfo()) else emptyList()
     val allFitted = rememberFittedCaptionRows(infoRows, infoStyle, 12.dp, avail, spare.dp)
     val (nameH, rowHs) = rememberCaptionHeights(title, nameStyle, nameLines, allFitted, infoStyle, availPx, badged)
     // The height the row is placed by: the caption's own, or as drawn with [layoutInfo]'s lines, measured the same way.
-    val laidRows = if (title != null && layoutInfo != null) carouselCaptionRows(title, layoutInfo(), gameList = stackRows) else infoRows
+    val laidRows = if (title != null && layoutInfo != null) rowsOf(layoutInfo()) else infoRows
     val laidFitted = rememberFittedCaptionRows(laidRows, infoStyle, 12.dp, avail, spare.dp)
     val laidHs = rememberCaptionHeights(title, nameStyle, nameLines, laidFitted, infoStyle, availPx, badged).second
     val laid = if (title == null) 0f else captionDrawnHeight(nameH, laidHs.take(captionRowsWithin(nameH, laidHs, rowGap.value, maxDrawn)), rowGap.value)
@@ -161,9 +173,19 @@ internal fun RowCaption(
     GlideCaptionHeight(glide, laid, ROW_SLIDE_MS)
     if (badged != null) {
         Column(
-            Modifier.fillMaxWidth().offset { IntOffset(0, (selTop() + below).dp.roundToPx()) }
-                .padding(start = inset.start, end = inset.end).wrapContentWidth().captionTap(),   // the tap target is the text, not the strip
-            horizontalAlignment = Alignment.CenterHorizontally,
+            Modifier.fillMaxWidth()
+                .then(
+                    // Bottom-anchored, the caption is placed inside the bounds it reports, not above them: a Text that
+                    // ellipsizes clips its drawing, and drawn outside its node's bounds that clip shows nothing.
+                    if (bottomAnchored) Modifier.layout { m, c ->
+                        val p = m.measure(c.copy(minHeight = 0))
+                        val bottom = (selTop() + below).dp.roundToPx()
+                        layout(p.width, max(bottom, p.height)) { p.place(0, (bottom - p.height).coerceAtLeast(0)) }
+                    } else Modifier.offset { IntOffset(0, (selTop() + below).dp.roundToPx()) },
+                )
+                .padding(start = inset.start, end = inset.end).wrapContentWidth(if (alignStart) Alignment.Start else Alignment.CenterHorizontally)
+                .captionTap(),   // the tap target is the text, not the strip
+            horizontalAlignment = if (alignStart) Alignment.Start else Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(rowGap),
         ) {
             Text(badged.text, color = textColor, maxLines = nameLines, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)

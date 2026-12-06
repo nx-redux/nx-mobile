@@ -251,12 +251,25 @@ class RowLayoutTest {
     }
 
     // A game list's horizontal Carousel: the game's details under the name (its stats are in the picture), one line a
-    // row as the vertical stack's caption.
+    // row as the vertical stack's caption, the genre's pill last so the centred lines narrow down.
     @Test fun aGameListCarouselsCaptionHasTheStacksRows() {
-        val details = listOf(InfoLine(InfoKind.GENRE, "Platform"), InfoLine(InfoKind.RELEASE, "1991 · Sega"))
-        assertEquals(stackCaptionRows(details), carouselCaptionRows("Name", details, gameList = true))
-        assertEquals(emptyList(), carouselCaptionRows(null, details, gameList = true))
+        val genre = InfoLine(InfoKind.GENRE, "Platform")
+        val release = InfoLine(InfoKind.RELEASE, "1991 · Sega")
+        val time = InfoLine(InfoKind.TIME, "4m 6s · Today")
+        assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Name", listOf(genre, release), gameList = true))
+        assertEquals(listOf(listOf(time), listOf(release), listOf(genre)), carouselCaptionRows("Name", listOf(genre, release, time), gameList = true))
+        assertEquals(emptyList(), carouselCaptionRows(null, listOf(genre, release), gameList = true))
         assertEquals(emptyList(), carouselCaptionRows("Name", emptyList(), gameList = true))
+    }
+
+    // Every Art type's horizontal caption, cards and cut-outs alike, reads name, release, then the genre's pills last.
+    @Test fun everyArtTypesCaptionIsThePyramid() {
+        val genre = InfoLine(InfoKind.GENRE, "Racing / Driving")
+        val release = InfoLine(InfoKind.RELEASE, "2001 · Nintendo")
+        for (art in com.nxredux.mobile.settings.CarouselArt.entries) {
+            assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Mario Kart", listOf(genre, release), gameList = true), "$art")
+            assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Mario Kart", listOf(release, genre), gameList = true), "$art")
+        }
     }
 
     // A game list's horizontal Carousel: the time and achievements in the picture, the game's details under its name.
@@ -274,15 +287,6 @@ class RowLayoutTest {
         // No details stored: the genre pill's stand-in ([NO_GENRE]) is not a detail, nothing goes under the name.
         assertEquals(CarouselGameLines(listOf(time), emptyList()), carouselGameLines(listOf(time, InfoLine(InfoKind.GENRE, NO_GENRE))))
         assertEquals(listOf(InfoLine(InfoKind.GENRE, NO_GENRE), release), carouselGameLines(listOf(InfoLine(InfoKind.GENRE, NO_GENRE), release)).underTitle)
-    }
-
-    // The caption's room under the selected tile: what is left of the box once the tile sits at its highest (its ring's
-    // room from the top, or the neighbours' top if higher), less the gap and a margin over the bottom row.
-    @Test fun aCarouselCaptionMayTakeWhatIsLeftUnderTheTileAtItsHighest() {
-        val e = 0.01f
-        assertEquals(300f - 120f - GRID_RING_ROOM - CAPTION_GAP - CAPTION_SPARE_MARGIN, carouselCaptionMax(300f, 120f), e)
-        // A box the tile nearly fills: the neighbours' top is the higher, and nothing is left below zero.
-        assertEquals(0f, carouselCaptionMax(124f, 120f), e)
     }
 
     // Whole info rows, in order, while the name and the rows (each with the gap before it) fit; the name always shows.
@@ -445,163 +449,6 @@ class RowLayoutTest {
         assertEquals(300f * 240f / 340f, carouselRowPlace(900f, 30f).g.itemH, 1e-3f)
     }
 
-    // The cases, each box ≈ the screen less ~124 dp of title and bottom rows (measured on the cover screen's capture; a
-    // game list's hint bar is the tab row's 44 dp, so a console list's box is the Games tab's), the caption room the
-    // default text size's two 18 sp name lines (≈ 21.1 dp each) and the caption gap, the need a name line and two 14.4 sp
-    // detail rows (≈ 16.9 dp) 3 dp apart.
-    private val capRoom = CAPTION_GAP + 2 * 21.1f
-    private val capName = 21.1f
-    private val capDetails = listOf(16.9f, 16.9f)
-    private val capNeed = carouselCaptionNeed(capName, 2 * capName, capDetails[0], STACK_CAPTION_GAP.value)
-
-    private fun capped(box: Float, bodyW: Float? = null) = carouselRowPlace(box, capRoom, bodyW, maxItemH = carouselItemHMax(box, capNeed))
-    private fun rowsUnder(box: Float, place: CarouselRowPlace, nameH: Float = capName): Int {
-        val m = carouselMargins(box, place.g.itemH, capNeed, place.capped)
-        return captionRowsWithin(nameH, capDetails, STACK_CAPTION_GAP.value, carouselCaptionMax(box, place.g.itemH, m))
-    }
-
-    // The need: a name line and both detail rows, or a two-line name and one row, whichever is taller.
-    @Test fun aCarouselCaptionsNeedIsTheTallerOfOneNameLineWithTwoRowsAndTwoWithOne() {
-        val gap = STACK_CAPTION_GAP.value
-        assertEquals(2 * 21.1f + gap + 16.9f, carouselCaptionNeed(21.1f, 42.2f, 16.9f, gap), 1e-4f)
-        assertEquals(10f + 2 * (gap + 30f), carouselCaptionNeed(10f, 20f, 30f, gap), 1e-4f)
-    }
-
-    // Capped, a one-line name keeps both detail rows and a two-line name exactly one, at the default text size and at
-    // Small (0.75: 15.8 dp name lines, 12.7 dp rows), on the cover glass (as estimated, and as the capture suggests),
-    // 480 × 360 (and a phone in landscape) and 427 × 320.
-    @Test fun aCappedCaptionKeepsTwoRowsUnderOneNameLineAndOneUnderTwo() {
-        val gap = STACK_CAPTION_GAP.value
-        for ((name, row) in listOf(21.1f to 16.9f, 15.8f to 12.7f)) {
-            val need = carouselCaptionNeed(name, 2 * name, row, gap)
-            val room = CAPTION_GAP + 2 * name
-            for (box in listOf(276f, 256f, 236f, 196f)) {
-                val place = carouselRowPlace(box, room, maxItemH = carouselItemHMax(box, need))
-                val max = carouselCaptionMax(box, place.g.itemH, carouselMargins(box, place.g.itemH, need, place.capped))
-                assertEquals(2, captionRowsWithin(name, listOf(row, row), gap, max), "$name/$box one line")
-                assertEquals(1, captionRowsWithin(2 * name, listOf(row, row), gap, max), "$name/$box two lines")
-            }
-        }
-    }
-
-    // A box too short for the need: the tile held at the 40% floor, the caption keeps what fits under it, from the first
-    // row: a 120 dp box, a 48 dp tile, 44 dp of caption: a one-line name and its genre, a two-line name alone.
-    @Test fun atTheFloorTheCaptionKeepsTheRowsThatFit() {
-        val box = 120f
-        val g = capped(box).g
-        assertEquals(CAROUSEL_MIN_HEIGHT_SHARE * box, g.itemH, 1e-3f)
-        assertTrue(carouselRowPlace(box, capRoom).g.itemH > g.itemH)            // the floor binds, below the uncapped tile
-        assertEquals(1, rowsUnder(box, capped(box)))
-        assertEquals(0, rowsUnder(box, capped(box), nameH = 2 * capName))
-    }
-
-    // The tallest tile that leaves its caption the need under it at its highest, with the breathing room over the tile
-    // and under the caption (and a dp's slack), never below the floor.
-    @Test fun aCarouselItemsHeightIsCappedToLeaveItsCaptionTheNeed() {
-        for (box in listOf(196f, 236f, 256f, 356f, 636f)) {
-            val h = carouselItemHMax(box, capNeed)
-            assertEquals(capNeed + CAPTION_NEED_SLACK, carouselCaptionMax(box, h, carouselMargins(box, h, capNeed, capped = true)), 1e-3f, "$box")
-        }
-        assertEquals(CAROUSEL_MIN_HEIGHT_SHARE * 100f, carouselItemHMax(100f, capNeed), 1e-3f)   // a box too short: the floor
-    }
-
-    // Cover glass (≈ 440 × 380, laid out landscape), the 3.33" 960 × 720 handheld at density 2 (480 × 360) and 2.25
-    // (≈ 427 × 320), and a phone in landscape (800 × 360, the 480 × 360 box): uncapped the caption has room for the name
-    // alone; capped, the tile keeps its shape, its gaps and neighbours scale with it, and both detail rows fit.
-    @Test fun aGameListCarouselLeavesItsCaptionRoomForTheNameAndTwoDetailRows() {
-        for (box in listOf(380f - 124f, 360f - 124f, 320f - 124f)) {
-            val before = carouselRowPlace(box, capRoom)
-            val after = capped(box)
-            assertEquals(0, rowsUnder(box, before), "$box before")
-            assertEquals(2, rowsUnder(box, after), "$box after")
-            assertTrue(after.g.itemH < before.g.itemH, "$box")
-            val k = after.g.itemH / before.g.itemH
-            assertEquals(before.g.itemW / before.g.itemH, after.g.itemW / after.g.itemH, 1e-4f)
-            assertEquals(before.g.gap * k, after.g.gap, 1e-3f)
-            assertEquals(before.g.top * k, after.g.top, 1e-3f)
-            assertEquals(before.g.scale, after.g.scale)
-            assertEquals(before.g.taper, after.g.taper)
-            assertEquals(rowBlockTop(box, after.g.itemH, capRoom), after.top, 1e-4f)
-        }
-    }
-
-    // Where the area already leaves the need, nothing changes: a phone in portrait (393 × ~760, its tile held by the
-    // width), the 640 × 480 handheld, a tall body; and no cap (Home's row) is the plain row.
-    @Test fun theCarouselHeightCapChangesNothingWhereTheCaptionFits() {
-        assertEquals(carouselRowPlace(636f, capRoom, bodyW = 393f), capped(636f, bodyW = 393f))
-        assertEquals(carouselRowPlace(356f, capRoom), capped(356f))
-        assertEquals(2, rowsUnder(356f, capped(356f)))
-        assertEquals(carouselRowPlace(900f, capRoom), capped(900f))
-        assertEquals(carouselRowPlace(256f, capRoom), carouselRowPlace(256f, capRoom, maxItemH = null))
-    }
-
-    // Breathing room: in a capped box the selected tile, at its highest, sits at least [CAROUSEL_TOP_BREATH] under the top
-    // row and its caption's last row at least [CAROUSEL_BOTTOM_BREATH] over the bottom row, the rows the cap reserved room
-    // for kept (one-line name: both; two-line: one), at Large and Small, wherever the screen's centre line falls; with the
-    // caption at its need the two gaps come out about equal.
-    @Test fun aCappedCarouselBreathesAboveAndBelow() {
-        val gap = STACK_CAPTION_GAP.value
-        for ((name, row) in listOf(21.1f to 16.9f, 15.8f to 12.7f)) {
-            val need = carouselCaptionNeed(name, 2 * name, row, gap)
-            val room = CAPTION_GAP + 2 * name
-            for (box in listOf(276f, 256f, 236f, 196f)) {
-                val place = carouselRowPlace(box, room, maxItemH = carouselItemHMax(box, need))
-                assertTrue(place.capped, "$box")
-                val h = place.g.itemH
-                val m = carouselMargins(box, h, need, capped = true)
-                assertEquals(CAROUSEL_TOP_BREATH, m.top, 1e-3f)
-                assertEquals(CAROUSEL_BOTTOM_BREATH, m.bottom, 1e-3f)
-                val max = carouselCaptionMax(box, h, m)
-                for ((nameH, rows) in listOf(name to 2, 2 * name to 1)) {
-                    assertEquals(rows, captionRowsWithin(nameH, listOf(row, row), gap, max), "$name/$box/$nameH")
-                    val drawn = captionDrawnHeight(nameH, List(rows) { row }, gap)
-                    for (line in listOf(box / 2 - 30f, box / 2, box / 2 + 30f)) {
-                        val top = rowSelectedTopOn(line, box, h, CAPTION_GAP, drawn, m.top, m.bottom)
-                        val bottom = box - (top + h + CAPTION_GAP + drawn)
-                        assertTrue(top >= CAROUSEL_TOP_BREATH - 1e-3f, "$name/$box/$nameH/$line top $top")
-                        assertTrue(bottom >= CAROUSEL_BOTTOM_BREATH - 1e-3f, "$name/$box/$nameH/$line bottom $bottom")
-                    }
-                }
-                val full = rowSelectedTopOn(box / 2, box, h, CAPTION_GAP, need, m.top, m.bottom)
-                assertEquals(full, box - (full + h + CAPTION_GAP + need), 1.5f)                                   // about equal
-            }
-        }
-    }
-
-    // Where the cap does not bind, the margins are the plain ones: the ring's room at the top, [CAPTION_SPARE_MARGIN] at the
-    // bottom; and the phone in portrait and the 640 × 480 handheld stay uncapped with the breathing room reserved.
-    @Test fun anUncappedCarouselKeepsTodaysMargins() {
-        assertFalse(capped(636f, bodyW = 393f).capped)
-        assertFalse(capped(356f).capped)
-        val h = capped(356f).g.itemH
-        assertEquals(CaptionMargins(GRID_RING_ROOM, CAPTION_SPARE_MARGIN), carouselMargins(356f, h, capNeed, capped = false))
-        assertEquals(carouselCaptionMax(356f, h), carouselCaptionMax(356f, h, carouselMargins(356f, h, capNeed, capped = false)), 1e-4f)
-        // The default placement (no margins) is the same.
-        assertEquals(rowSelectedTopOn(300f, 600f, 200f, 8f, 40f), rowSelectedTopOn(300f, 600f, 200f, 8f, 40f, null, 0f), 1e-4f)
-    }
-
-    // At the 40% floor the breathing room gives way first, down to the plain margins, before a row is cut: a 120 dp box
-    // keeps 4 dp over the tile and 8 under the caption, 44 dp of caption, a one-line name and its genre.
-    @Test fun atTheFloorTheBreathingRoomGivesWayBeforeTheRows() {
-        val box = 120f
-        val place = capped(box)
-        assertTrue(place.capped)
-        val m = carouselMargins(box, place.g.itemH, capNeed, capped = true)
-        assertEquals(CaptionMargins(GRID_RING_ROOM, CAPTION_SPARE_MARGIN), m)
-        assertEquals(box - CAROUSEL_MIN_HEIGHT_SHARE * box - GRID_RING_ROOM - CAPTION_GAP - CAPTION_SPARE_MARGIN, carouselCaptionMax(box, place.g.itemH, m), 1e-3f)
-        // Between: a box with half the breathing room to spare keeps margins between the plain and the full ones.
-        val mid = carouselMargins(200f, 200f - CAPTION_GAP - capNeed - CAPTION_NEED_SLACK - 18f, capNeed, capped = true)
-        assertEquals(18f, mid.top + mid.bottom, 1e-3f)
-        assertTrue(mid.top > GRID_RING_ROOM && mid.top < CAROUSEL_TOP_BREATH)
-    }
-
-    // A game list's selection and its caption (gap 8 + 40 drawn) centred on the screen's line, 300 dp down its 600 dp box;
-    // kept inside the box when the line is near an edge.
-    @Test fun rowSelectedTopOnCentresTheTileAndCaptionOnTheLine() {
-        assertEquals(300f - (200f + 48f) / 2, rowSelectedTopOn(300f, 600f, 200f, 8f, 40f), 1e-4f)
-        assertEquals(600f - 248f, rowSelectedTopOn(560f, 600f, 200f, 8f, 40f), 1e-4f)
-    }
-
     // A game list Carousel's neighbours centre on the screen's centre line, wherever their box starts; unmeasured, none.
     @Test fun screenCentreLineTopCentresTheTileOnTheScreen() {
         // A screen 1000 px tall from y 100 (centre 600), the box from y 250, 2.5 px per dp: the centre 140 dp down the box,
@@ -643,5 +490,18 @@ class RowLayoutTest {
         assertEquals(2, captionRowsWithin(40f, rows, 3f, captionDrawLimit(1000f, one, 40f + 22f + 22f)))
         assertEquals(1, captionRowsWithin(40f, rows, 3f, captionDrawLimit(1000f, one, 0f)))
         assertEquals(2, captionRowsWithin(40f, rows, 3f, captionDrawLimit(40f + 22f + 22f, one, 1000f)))
+    }
+
+    // A small screen's Consoles row: the selected console (logo, controller, count) and its row at [SMALL_CONSOLE_SCALE],
+    // so it doesn't crowd the title and the tabs; the other main menu rows as they are.
+    @Test fun a_small_screens_consoles_row_is_a_little_smaller() {
+        val box = 247f
+        val full = backdropRowPlace(BackdropSlot.LOGO, false, box, 0f, 0f, portraitW = 427f)
+        val small = backdropRowPlace(BackdropSlot.LOGO, false, box, 0f, 0f, portraitW = 427f, small = true)
+        assertEquals(full.g.itemW * SMALL_CONSOLE_SCALE, small.g.itemW, 1e-3f)
+        assertEquals(full.g.itemH * SMALL_CONSOLE_SCALE, small.g.itemH, 1e-3f)
+        assertEquals(small.g.itemH, small.rowH, 1e-3f)
+        val tool = backdropRowPlace(BackdropSlot.TOOL, false, box, 0f, 0f, portraitW = 427f)
+        assertEquals(tool.g, backdropRowPlace(BackdropSlot.TOOL, false, box, 0f, 0f, portraitW = 427f, small = true).g)
     }
 }

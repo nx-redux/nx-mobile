@@ -265,6 +265,7 @@ internal fun MinimalScreen(
     sizeRoomBelow: Dp = 0.dp,   // room under the box the size still counts as the band's: Home's tools strip never shrinks the names
     lit: () -> Boolean = { true },   // false: the selection stays in place, outlined as the others (Home's tools strip has it)
     lineRoomBelow: Dp = 0.dp,   // room under the box the selection's line still counts as the band's ([minimalAnchor]'s roomBelow)
+    fadeAbove: Dp = 0.dp,   // the names show and fade this far over the band's top ([minimalFadeTop]); the line and size keep the band
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val inset = nxPageInset()   // the names on it, as every page's words
@@ -304,7 +305,7 @@ internal fun MinimalScreen(
             CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
                 MinimalNames(
                     names, a, boxH, size, selection, onSelect, onOpen, onLongPress, selected, inset, layoutKey, motion, page, onSwipeSelect, onPageRows,
-                    with(density) { lineRoomBelow.toPx() }, lit,
+                    with(density) { lineRoomBelow.toPx() }, lit, with(density) { fadeAbove.toPx() },
                 )
             }
         }
@@ -360,6 +361,9 @@ private class MinimalTexts(
  */
 private const val MINIMAL_ANCHOR_SHARE = .33f
 
+/** Where the names fade at the top: [abovePx] over the band's [bandTop] (a page with no title: up to its top), never past the box's. */
+internal fun minimalFadeTop(bandTop: Float, abovePx: Float): Float = (bandTop - abovePx).coerceAtLeast(0f)
+
 internal fun minimalAnchor(bandTop: Float, bandBottom: Float, halfPitch: Float = 0f, roomBelow: Float = 0f): Float =
     (bandTop + MINIMAL_ANCHOR_SHARE * (bandBottom + roomBelow - bandTop)).coerceAtLeast(bandTop + halfPitch)
 
@@ -374,7 +378,7 @@ private fun MinimalNames(
     names: List<NxRow>, area: Rect, boxH: Float, size: Float, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
     onLongPress: ((Int) -> Unit)?, selected: MinimalSelected, inset: PageInset, layoutKey: Any?,
     motion: MinimalMotion, page: MinimalPage?, onSwipeSelect: ((Int) -> Unit)?, onPageRows: ((Int) -> Unit)?,
-    lineRoomBelowPx: Float = 0f, lit: () -> Boolean = { true },
+    lineRoomBelowPx: Float = 0f, lit: () -> Boolean = { true }, fadeAbovePx: Float = 0f,
 ) {
     val count = names.size
     if (count == 0) return
@@ -456,7 +460,8 @@ private fun MinimalNames(
     val y = { i: Int -> anchorPx + (i - at()) * pitchPx + grown(i) }
     // The ladder's D above the line and below it (to the band's edges, and half a row past them), and its exponent from
     // the rows below the line (a short band's gentler fall).
-    val reachUp = minimalLadderReach(line - area.top, pitchPx)
+    val fadeTop = minimalFadeTop(area.top, fadeAbovePx)
+    val reachUp = minimalLadderReach(line - fadeTop, pitchPx)
     val reachDown = minimalLadderReach(area.bottom - line, pitchPx)
     val exponent = minimalLadderExponent((area.bottom - line) / pitchPx)
     val maskPx = with(density) { MINIMAL_EDGE_MASK.toPx() }
@@ -486,7 +491,7 @@ private fun MinimalNames(
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
-                drawRect(minimalEdgeMask(area.top, area.bottom, maskPx, this.size.height), blendMode = BlendMode.DstIn)
+                drawRect(minimalEdgeMask(fadeTop, area.bottom, maskPx, this.size.height), blendMode = BlendMode.DstIn)
             },
     ) {
         for (i in window) key(slots.getValue(i)) {

@@ -6,6 +6,7 @@ import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.gridTiles
+import com.nxredux.mobile.settings.CarouselArt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -476,5 +477,31 @@ class StackLayoutTest {
             mainMenuStackGeometry(BackdropSlot.LOGO, 960f, 344f, portrait, 24f, stackCountLine(drawn, 18f)),
             mainMenuStackGeometry(BackdropSlot.LOGO, 960f, 344f, portrait, 24f, stackCountLine(off, 18f)),
         )
+    }
+
+    // A vertical Wheel stack's slot is as wide as the Landscape card's in the same stack and a logo's shape, so the logo
+    // outweighs its caption as the horizontal row's does; the caption starts past it, the Backdrop stack's spacing kept.
+    @Test fun a_wheel_stacks_slot_is_a_landscape_card_wide_and_logo_shaped() {
+        for ((w, h) in listOf(640f to 312f, 427f to 220f, 914f to 287f, 751f to 330f)) {
+            val card = carouselStackGeometry(w, h, w, h + 100f, false, 38f, cardAspect = carouselCardAspect(CarouselArt.LANDSCAPE))
+            val box = backdropStackGeometry(w, h, w, h + 100f, false, 38f)
+            val wheel = wheelStackGeometry(w, h, w, h + 100f, false, 38f)
+            assertEquals(card.slotW, wheel.slotW, 1f)
+            assertEquals(wheel.slotW / WHEEL_TYPICAL_ASPECT, wheel.slotH, 1f)
+            assertTrue(wheel.captionX >= wheel.centreX + wheel.slotW / 2)
+            assertEquals(box.scale, wheel.scale)
+            assertEquals(box.gap, wheel.gap)
+        }
+    }
+
+    // A small screen's Consoles stack is the horizontal row's smaller console ([SMALL_CONSOLE_SCALE]); its gaps and the
+    // Tools stack as they are.
+    @Test fun a_small_screens_consoles_stack_is_a_little_smaller() {
+        val full = mainMenuStackGeometry(BackdropSlot.LOGO, 427f, 247f, false, 38f)
+        val small = mainMenuStackGeometry(BackdropSlot.LOGO, 427f, 247f, false, 38f, small = true)
+        assertEquals(full.slotW * SMALL_CONSOLE_SCALE, small.slotW, 1e-3f)
+        assertEquals(full.slotH * SMALL_CONSOLE_SCALE, small.slotH, 1e-3f)
+        assertEquals(full.gap, small.gap)
+        assertEquals(mainMenuStackGeometry(BackdropSlot.TOOL, 427f, 247f, false, 38f), mainMenuStackGeometry(BackdropSlot.TOOL, 427f, 247f, false, 38f, small = true))
     }
 }

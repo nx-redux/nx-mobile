@@ -91,7 +91,7 @@ internal fun rowGeometry(style: RowStyle, logoSlot: Boolean, bodyH: Float, capti
 internal fun rowFactor(itemH: Float, bodyH: Float, captionDp: Float): Float =
     ((bodyH - GRID_RING_ROOM - captionDp) / itemH).coerceIn(0f, 1f)
 
-private fun RowGeometry.scaledBy(f: Float): RowGeometry = copy(itemW = itemW * f, itemH = itemH * f, gap = gap * f, top = top * f)
+internal fun RowGeometry.scaledBy(f: Float): RowGeometry = copy(itemW = itemW * f, itemH = itemH * f, gap = gap * f, top = top * f)
 
 /**
  * A Backdrop row's slot: games' box art, the wide logo slot (Consoles), the tool slot (Tools), or the collection slot
@@ -137,8 +137,9 @@ internal const val CONTENT_SLOT_GAP_K = 2f
 
 /**
  * Item [index]'s centre offset (dp) from the row's centre, as the handheld's Row_itemDxVar, when each item is
- * [widths] dp wide at full size (the Carousel's Tools and Collections, [CONTENT_SLOT_GAP_K]): the selection full size,
- * the others at [RowGeometry.scale], [RowGeometry.gap] between neighbouring edges whatever their widths. At rest on an
+ * [widths] dp wide at full size (the Carousel's Tools and Collections, [CONTENT_SLOT_GAP_K]; a game list's cut-outs):
+ * the selection full size, the others at their step's [RowGeometry.sideScale], [RowGeometry.gap] between neighbouring
+ * edges whatever their widths. At rest on an
  * item it is centred; between two rests either side of [pos] each centre moves linearly (beyond the ends, on along the
  * end pair's line). Equal widths: [rowItem]'s dx exactly. One item (or an index outside) follows [pos] at its width.
  */
@@ -156,8 +157,8 @@ private fun rowRestDx(g: RowGeometry, k: Int, i: Int, widths: FloatArray): Float
     val dir = if (i > k) 1 else -1
     var x = widths[k] / 2 + g.gap
     var j = k + dir
-    while (j != i) { x += widths[j] * g.scale + g.gap; j += dir }
-    return dir * (x + widths[i] * g.scale / 2)
+    while (j != i) { x += widths[j] * g.sideScale(abs(j - k).toFloat()) + g.gap; j += dir }
+    return dir * (x + widths[i] * g.sideScale(abs(i - k).toFloat()) / 2)
 }
 
 /** A tool tile's icon (dp), name (sp) and the gap between them (dp); the pair is centred as one group. */
@@ -191,9 +192,10 @@ internal data class RowItem(val dx: Float, val scale: Float, val dim: Float, val
  * [RowGeometry.scale] one step out, tapering on by [RowGeometry.sideScale]), and how it recedes: Carousel darkens (a black layer 0.45 + 0.15 × d, at most
  * 0.85), Backdrop fades (0.5 one step out, −0.12 per step, never below 0.2). Between three and four steps it fades
  * out (Carousel's tile alpha 4 − d at the capped dim, Backdrop's alpha 0.26 × (4 − d)), so nothing pops; from four
- * steps on it is hidden.
+ * steps on it is hidden. A row given a longer [reach] (a game list's: [carouselReach]) keeps its items to it instead,
+ * fading over its last step, past the screen's edges.
  */
-internal fun rowItem(style: RowStyle, distance: Float, g: RowGeometry): RowItem {
+internal fun rowItem(style: RowStyle, distance: Float, g: RowGeometry, reach: Float = ROW_REACH): RowItem {
     val d = abs(distance)
     val sign = if (distance < 0) -1f else 1f
     val t = min(d, 1f)
@@ -202,15 +204,16 @@ internal fun rowItem(style: RowStyle, distance: Float, g: RowGeometry): RowItem 
     return when (style) {
         RowStyle.CAROUSEL -> {
             val dim = if (d <= 1f) 0.60f * t else min(0.85f, 0.45f + 0.15f * d)
-            RowItem(dx, scale, dim, alpha = if (d <= 3f) 1f else 4f - d, visible = d < 4f)
+            RowItem(dx, scale, dim, alpha = if (d <= reach - 1f) 1f else reach - d, visible = d < reach)
         }
         RowStyle.BACKDROP -> {
+            fun receded(at: Float) = max(0.2f, 0.5f - 0.12f * (at - 1f))
             val alpha = when {
                 d <= 1f -> 1f - 0.5f * t
-                d <= 3f -> max(0.2f, 0.5f - 0.12f * (d - 1f))
-                else -> 0.26f * (4f - d)
+                d <= reach - 1f -> receded(d)
+                else -> receded(reach - 1f) * (reach - d)
             }
-            RowItem(dx, scale, dim = 0f, alpha = alpha, visible = d < 4f)
+            RowItem(dx, scale, dim = 0f, alpha = alpha, visible = d < reach)
         }
     }
 }
@@ -241,7 +244,7 @@ internal const val MENU_FAR_ALPHA = 0.2f
  * The indices a row composes around the animated position [pos]: those less than four steps away (the only ones
  * [rowItem] shows), clamped to `0 until count`. Empty for no items.
  */
-internal fun rowWindow(pos: Float, count: Int, reach: Float = 4f): IntRange {
+internal fun rowWindow(pos: Float, count: Int, reach: Float = ROW_REACH): IntRange {
     if (count <= 0) return IntRange.EMPTY
     val first = (floor(pos - reach).toInt() + 1).coerceIn(0, count - 1)
     val last = (ceil(pos + reach).toInt() - 1).coerceIn(0, count - 1)
@@ -255,8 +258,15 @@ internal fun rowWindow(pos: Float, count: Int, reach: Float = 4f): IntRange {
  */
 internal const val ROW_COMPOSE_REACH = 5f
 
-/** The indices a row composes around [pos]: [rowWindow] at [ROW_COMPOSE_REACH]; the ones past four steps stay hidden. */
-internal fun rowComposeWindow(pos: Float, count: Int): IntRange = rowWindow(pos, count, ROW_COMPOSE_REACH)
+/**
+ * The indices a row composes around [pos]: [rowWindow] at [ROW_COMPOSE_REACH], or one past a longer [reach]; the ones
+ * past the reach stay hidden.
+ */
+internal fun rowComposeWindow(pos: Float, count: Int, reach: Float = ROW_REACH): IntRange =
+    rowWindow(pos, count, ROW_COMPOSE_REACH + (reach - ROW_REACH))
+
+/** Steps out from which a row's items are hidden ([rowItem]), unless a Carousel reaches further ([carouselReach]). */
+internal const val ROW_REACH = 4f
 
 /**
  * A console logo's inset in a Carousel tile, (sides, top and bottom) in dp: the Grid's 22 × 30 dp, scaled by the row's
@@ -298,7 +308,7 @@ internal const val CAROUSEL_MAX_W = 300f
 
 /**
  * A Carousel row's geometry (Home's and a game list's) and its top in its box ([carouselRowPlace]); [capped]: a game
- * list's height cap ([carouselItemHMax]) shrank it.
+ * list's height cap shrank it.
  */
 internal data class CarouselRowPlace(val g: RowGeometry, val top: Float, val capped: Boolean = false)
 
@@ -308,7 +318,7 @@ internal data class CarouselRowPlace(val g: RowGeometry, val top: Float, val cap
  * pad skin's touch screen), the selected tile (and the row's gaps) is shrunk to at most [CAROUSEL_TILE_MAX_SHARE] of
  * it, so its neighbours show either side; a wide body leaves it at [CAROUSEL_MAX_W]. The first
  * neighbours are at [CAROUSEL_SIDE_SCALE], each further one [CAROUSEL_TAPER] of the one before. The selection is never
- * wider than [CAROUSEL_MAX_W]. [maxItemH] (a game list's, [carouselItemHMax]): the selection is never taller, the row
+ * wider than [CAROUSEL_MAX_W]. [maxItemH] (a height cap): the selection is never taller, the row
  * (its gaps, its neighbours) scaled down with it, and the place says it is [CarouselRowPlace.capped]; null, no such cap
  * (Home's row). [cardAspect] (a game list's, [carouselCardAspect]): the card takes that shape inside the wide card's
  * room ([cardInRoom]), so it is never larger than either cap allows and the row's gaps and scales stay; null, the wide card.
@@ -361,21 +371,6 @@ internal fun rowNeighbourTop(areaDp: Float, itemH: Float): Float = (areaDp - ite
 internal fun rowSelectedTop(areaDp: Float, itemH: Float, captionGap: Float, drawnCaptionDp: Float): Float {
     val under = if (drawnCaptionDp > 0f) captionGap + drawnCaptionDp else 0f
     return ((areaDp - itemH - under) / 2).coerceAtLeast(min(GRID_RING_ROOM, rowNeighbourTop(areaDp, itemH)))
-}
-
-/**
- * A game list Carousel's selected tile top (dp, in its box) for the tile and its drawn caption ([rowSelectedTop]'s) to
- * sit centred on the screen's centre line [centreLine] (dp from the box's top), kept inside the box [areaDp]: at least
- * [minTop] from its top (null: the ring's room, or the neighbours' top if higher) and, room allowing, [bottomMargin]
- * from its bottom (a capped game list's breathing room, [carouselMargins]).
- */
-internal fun rowSelectedTopOn(
-    centreLine: Float, areaDp: Float, itemH: Float, captionGap: Float, drawnCaptionDp: Float,
-    minTop: Float? = null, bottomMargin: Float = 0f,
-): Float {
-    val under = if (drawnCaptionDp > 0f) captionGap + drawnCaptionDp else 0f
-    val lo = minTop ?: min(GRID_RING_ROOM, rowNeighbourTop(areaDp, itemH))
-    return (centreLine - (itemH + under) / 2).coerceAtMost(areaDp - itemH - under - bottomMargin).coerceAtLeast(lo)
 }
 
 /**

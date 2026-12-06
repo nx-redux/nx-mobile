@@ -52,6 +52,27 @@ object MixCompositor {
         return canvas
     }
 
+    /**
+     * [src] without its clear sides: cut to the smallest rectangle holding every pixel above [CLEAR_ALPHA] (a lossy
+     * encode's faint alpha noise is not drawn). Null when nothing is clear at the edges, or nothing is drawn. A Mix is
+     * written trimmed, so the game list spaces and sizes what is drawn (the canvas's clear room differs from one to the next).
+     */
+    fun trimClear(src: ArgbImage): ArgbImage? {
+        val w = src.width; val h = src.height
+        fun drawn(x: Int, y: Int) = (src.pixels[y * w + x] ushr 24) > CLEAR_ALPHA
+        val top = (0 until h).firstOrNull { y -> (0 until w).any { drawn(it, y) } } ?: return null
+        val bottom = (h - 1 downTo top).first { y -> (0 until w).any { drawn(it, y) } } + 1
+        val left = (0 until w).first { x -> (top until bottom).any { drawn(x, it) } }
+        val right = (w - 1 downTo left).first { x -> (top until bottom).any { drawn(x, it) } } + 1
+        if (left == 0 && top == 0 && right == w && bottom == h) return null
+        val out = ArgbImage(right - left, bottom - top)
+        for (y in top until bottom) src.pixels.copyInto(out.pixels, (y - top) * out.width, y * w + left, y * w + right)
+        return out
+    }
+
+    /** At or under this alpha a pixel counts as clear ([trimClear]). */
+    private const val CLEAR_ALPHA = 8
+
     /** `fitSize`: [sw] x [sh] within [maxW] x [maxH], aspect kept, truncated, at least 1x1; [grow] false caps the scale at 1. */
     fun fitSize(sw: Int, sh: Int, maxW: Int, maxH: Int, grow: Boolean): Pair<Int, Int> {
         var scale = minOf(maxW.toDouble() / sw, maxH.toDouble() / sh)

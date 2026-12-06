@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.GridTile
 import kotlin.math.ceil
@@ -191,6 +192,7 @@ internal fun stackStep(index: Int, count: Int, button: NxButton, fresh: Boolean)
  */
 internal fun mainMenuStackGeometry(
     slot: BackdropSlot, bodyW: Float, bodyH: Float, portrait: Boolean, gutter: Float, countLine: Float = COUNT_LINE_DEFAULT,
+    small: Boolean = false,   // a small screen: the console at [SMALL_CONSOLE_SCALE], as the horizontal row's
 ): StackGeometry {
     require(slot != BackdropSlot.BOX) { "the box art slot is a game list's" }
     data class Spec(val w: Float, val h: Float, val s: Float, val gap: Float, val cap: Float)
@@ -198,6 +200,7 @@ internal fun mainMenuStackGeometry(
         // The horizontal Carousel's logo slot on this body ([backdropSlotGeometry], the width cap too),
         // so a console is the same size, and its pad, whichever way the Carousel runs.
         BackdropSlot.LOGO -> backdropSlotGeometry(BackdropSlot.LOGO, bodyH, portraitW = bodyW)
+            .let { if (small) it.scaledBy(SMALL_CONSOLE_SCALE) else it }
             .let { Spec(it.itemW, it.itemH, 0.5f, 16f, countRoom(1f, countLine)) }
         BackdropSlot.COLLECTION -> Spec(400f, 100f, 0.5f, 14f, 0f)
         else -> Spec(TOOL_SLOT_W, 140f, 0.6f, 10f, 0f)
@@ -235,6 +238,21 @@ internal fun backdropStackGeometry(
         if (bodyW - side.captionRight - boxLeft >= BACKDROP_RIGHT_CAPTION_KEEP * mirrored) side.copy(captionX = boxLeft) else side
     } else side
     return placed.geometry(bodyH, scale = 0.5f, gap = 16f)
+}
+
+/**
+ * A game list's vertical Wheel stack: a logo-shaped slot ([WHEEL_TYPICAL_ASPECT]) as wide as the Landscape card's in
+ * the same stack ([carouselStackGeometry]), so the logo outweighs its caption as the horizontal row's does
+ * ([cutOutRoom]); laid out by [stackSide] (the caption past it), mirrored for RIGHT, the Backdrop stack's scale and gap.
+ */
+internal fun wheelStackGeometry(
+    bodyW: Float, bodyH: Float, screenW: Float, screenH: Float, portrait: Boolean, gutter: Float,
+    alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
+): StackGeometry {
+    val card = carouselStackGeometry(bodyW, bodyH, screenW, screenH, portrait, gutter, cardAspect = carouselCardAspect(CarouselArt.LANDSCAPE))
+    val family = stackPortraitFamily(screenW, screenH, portrait)
+    val side = stackSide(bodyW, family, gutter, card.slotW / WHEEL_TYPICAL_ASPECT, WHEEL_TYPICAL_ASPECT)
+    return side.aligned(alignment, bodyW).geometry(bodyH, scale = 0.5f, gap = 16f)
 }
 
 /** Backdrop RIGHT: the caption's least width with LEFT's box margin, of its mirrored width (else it keeps the mirror). */

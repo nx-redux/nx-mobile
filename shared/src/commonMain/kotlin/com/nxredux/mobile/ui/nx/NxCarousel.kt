@@ -10,8 +10,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,7 +17,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -34,14 +39,16 @@ import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.INFO_SEPARATOR
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.InfoKind
+import com.nxredux.mobile.ui.genreParts
 import com.nxredux.mobile.ui.NO_GENRE
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
 internal const val CAPTION_GAP = 16f     // dp between the centre tile's bottom edge and the caption
 /** The Carousel caption's info rows ([carouselCaptionRows]): the trophies with the next goal, then the time. */
 private const val CAROUSEL_INFO_ROWS = 2
-/** The dp a game caption's extra lines ([CaptionInfoRows]) keep clear above the body's bottom (the hint bar). */
+/** The dp a caption's extra lines ([CaptionInfoRows]) keep clear above the body's bottom (the hint bar). */
 internal const val CAPTION_SPARE_MARGIN = 8f
 
 /**
@@ -51,9 +58,8 @@ internal const val CAPTION_SPARE_MARGIN = 8f
  * a console's or a collection's name; null for a tool, whose tile shows its name) and [captionInfo] (the game's info
  * line, the console's or collection's game count) are centred under the centre tile.
  * The tile and the caption's room (kept on every tab, so the row sits at the same height on every tab) size the row
- * ([carouselRowPlace]), but the tiles are placed by what is drawn: a neighbour centred alone, the selection with its
- * caption as a game list places it ([captionLayoutInfo]: as drawn with Extra info on and one screen), else as drawn
- * ([rowSelectedTop]), gliding between the two with the slide ([rowItemTop]).
+ * ([carouselRowPlace]); a neighbour is centred alone, the selection with its caption as drawn ([rowSelectedTop]),
+ * gliding between the two with the slide ([rowItemTop]).
  * A tap on a side item selects it, a tap on the centre item opens it, a long press calls [onLongPress]; only items
  * [rowItem] shows take touches. A horizontal drag moves the row live ([rowSwipeDelta]) and, on release, selects the
  * item nearest where it would come to rest ([rowSwipeTarget]). [layoutKey]: the current Screen instance; a new key
@@ -63,6 +69,7 @@ internal const val CAPTION_SPARE_MARGIN = 8f
  * [lit]: false draws no tile lit; the row's place and dimming stay.
  * [cardInfo] (the Carousel Home): the caption goes inside the cards instead ([NxMenuTile]'s homeCaption), and the row
  * keeps no caption room, so the cards take it. Null (game lists): the caption under the row.
+ * [gameList]: a game list's row instead ([GameListCarousel]).
  */
 @Composable
 fun NxCarousel(
@@ -75,43 +82,29 @@ fun NxCarousel(
     badge: (Int) -> String? = { null },
     lit: () -> Boolean = { true },
     cardInfo: ((Int) -> List<InfoLine>)? = null,
-    // A game list: the neighbours on the screen's centre line, the game's lines ([captionInfo]) under its name in the
-    // vertical stack's styles ([StackCaption]).
     gameList: Boolean = false,
     drained: Boolean = false,   // Home's: no ring, the selected card in colour and the rest grey ([NxMenuTile]'s drained)
-    // A game list's: the lines the selection is placed by ([RowCaption]'s layoutInfo); null, those drawn.
-    captionLayoutInfo: (() -> List<InfoLine>)? = null,
     // A game list's card shape ([carouselCardAspect]), inside the wide card's room; null, the wide card.
     cardAspect: Float? = null,
+    // A game list's: the page title's line ([com.nxredux.mobile.ui.gameListHeaderLine]), the caption's last row to stay.
+    captionLine: () -> List<InfoLine> = { emptyList() },
 ) {
+    if (gameList) {
+        GameListCarousel(tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge, modifier, layoutKey, drained, cardAspect)
+        return
+    }
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
-    val screenCentreY = LocalScreenCentreY.current
-    var boxTopY by remember { mutableStateOf<Float?>(null) }   // this box's top in window px, for the screen's centre line
-    BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned { boxTopY = it.positionInWindow().y }) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
         // The caption's room: the gap, two lines of the name and the info line, measured in the caption's own styles.
         // The room follows the caption's sizes (and the system font), so the row's height fit does too.
         val font = LocalNxFont.current
-        // A game list's selected title follows Appearance → Text size (the room below follows it too).
-        val nameSize = if (gameList) nxCardTitleSize() else CAROUSEL_TITLE_SP
-        val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center)
-        // A game list's details at 80% of its name, as the vertical stack's lines ([StackCaption]).
-        val infoStyle = TextStyle(fontFamily = font, fontSize = if (gameList) nameSize * STACK_INFO_SHARE else 14.sp, textAlign = TextAlign.Center)
-        val room = rememberCaptionRoom(CAPTION_GAP, nameStyle, infoStyle, infoRows = if (gameList) 0 else CAROUSEL_INFO_ROWS).takeIf { cardInfo == null } ?: 0f
+        val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = CAROUSEL_TITLE_SP, textAlign = TextAlign.Center)
+        val infoStyle = TextStyle(fontFamily = font, fontSize = 14.sp, textAlign = TextAlign.Center)
+        val room = rememberCaptionRoom(CAPTION_GAP, nameStyle, infoStyle, infoRows = CAROUSEL_INFO_ROWS).takeIf { cardInfo == null } ?: 0f
         // One size in both orientations, shrunk only so the tile and the caption room fit the body's height, the block
         // centred in the box.
-        // A game list's selection is capped so its caption has room for a name line and two detail rows under it, or a
-        // two-line name and one ([carouselCaptionNeed], [carouselItemHMax]), measured in their styles, whatever the
-        // settings show. Where the box leaves that room already, nothing changes.
-        val need = if (gameList) rememberCaptionNeed(nameStyle, infoStyle) else null
-        val (g, top, capped) = carouselRowPlace(
-            maxHeight.value, room, bodyW = maxWidth.value,   // held to a share of the width: the neighbours show
-            maxItemH = need?.let { carouselItemHMax(maxHeight.value, it) }, cardAspect = cardAspect,
-        )
-        // Capped, the tile and its caption keep the breathing room the cap reserved over and under them
-        // ([carouselMargins]).
-        val margins = carouselMargins(maxHeight.value, g.itemH, need ?: 0f, capped)
-        val captionMax = carouselCaptionMax(maxHeight.value, g.itemH, margins)
+        val (g, top) = carouselRowPlace(maxHeight.value, room, bodyW = maxWidth.value, cardAspect = cardAspect)   // held to a share of the width: the neighbours show
         if (g.itemW <= 1f || g.itemH <= 1f || tiles.isEmpty()) return@BoxWithConstraints
 
         val inset = nxPageInset()   // the caption's text inside it
@@ -123,30 +116,16 @@ fun NxCarousel(
         // The animated position, in items ([rememberRowPosition]: a new screen or a new list snaps).
         val pos = rememberRowPosition(selectedIndex, count, layoutKey, tiles)
 
-        // The tiles centred in the box, not the reserved block ([rowNeighbourTop], [rowSelectedTop]): a
-        // neighbour by itself, the selection with its caption as placed ([captionLayoutInfo]; else as drawn), the
-        // caption's height gliding with the slide (a new screen snaps), each tile between the two by its distance
-        // ([rowItemTop], the scale's weight).
+        // The tiles centred in the box, not the reserved block ([rowNeighbourTop], [rowSelectedTop]): a neighbour by
+        // itself, the selection with its caption as drawn, the caption's height gliding with the slide (a new screen
+        // snaps), each tile between the two by its distance ([rowItemTop], the scale's weight).
         val area = maxHeight.value
-        // A neighbour's top: centred in the box by itself, or a game list's on the screen's centre line (the box sits
-        // between the title and the hint bar, so its own centre is lower), kept inside the box.
-        val density = LocalDensity.current.density
-        val nbTop = (if (gameList) screenCentreLineTop(screenCentreY, boxTopY, density, g.itemH) else null)
-            ?.coerceIn(0f, (area - g.itemH).coerceAtLeast(0f)) ?: rowNeighbourTop(area, g.itemH)
+        val nbTop = rowNeighbourTop(area, g.itemH)
         val glide = remember(pos) { CaptionGlide() }
-        // A game list's selection, with its name under it, centred on the screen's centre line too, not the box's.
-        val centreLine = if (gameList) screenCentreLineTop(screenCentreY, boxTopY, density, 0f) else null
-        fun selectedTop(drawn: Float) = when {
-            capped -> rowSelectedTopOn(centreLine ?: (area / 2), area, g.itemH, CAPTION_GAP, drawn, margins.top, margins.bottom)
-            centreLine != null -> rowSelectedTopOn(centreLine, area, g.itemH, CAPTION_GAP, drawn)
-            else -> rowSelectedTop(area, g.itemH, CAPTION_GAP, drawn)
-        }
-        val selTop = remember(glide, area, g.itemH, centreLine, capped, margins) { { selectedTop(glide.value()) } }
-        // The swipe band: from the highest a selected tile goes (its name's two lines, the info and every spare line; a
-        // game list's caption up to [carouselCaptionMax], its rows cut to that) down to the neighbours' bottom, so it
-        // covers every drawn tile.
-        val tallest = room - CAPTION_GAP + spare
-        val bandTop = min(nbTop, selectedTop(if (gameList) max(tallest, captionMax) else tallest))
+        val selTop = remember(glide, area, g.itemH) { { rowSelectedTop(area, g.itemH, CAPTION_GAP, glide.value()) } }
+        // The swipe band: from the highest a selected tile goes (its name's two lines, the info and every spare line)
+        // down to the neighbours' bottom, so it covers every drawn tile.
+        val bandTop = min(nbTop, rowSelectedTop(area, g.itemH, CAPTION_GAP, room - CAPTION_GAP + spare))
         val bandH = nbTop + g.itemH - bandTop
 
         val hasLongPress = onLongPress != null
@@ -158,39 +137,213 @@ fun NxCarousel(
             CarouselItem(tiles[i], i, isLit, at, g, nbTop, bandTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, badge(i), cardInfo, drained)
         }
 
-        // The selected item's name and info under the card (following Layouts → Game info: details or achievements),
-        // capped on game lists so the caption never reaches the bottom row.
+        // The selected item's name and info under the card (following Layouts → Game info: details or achievements).
         if (cardInfo == null) RowCaption(
             captionTitle, captionInfo, glide, nameStyle, 2, infoStyle, inset, avail, availPx, spare,
             selTop, g.itemH + CAPTION_GAP, colors.accent,   // the selected game's name in the accent, as Home's cards
-            stackRows = false, rowGap = if (gameList) STACK_CAPTION_GAP else 0.dp,
-            maxDrawn = if (gameList) captionMax else Float.POSITIVE_INFINITY, captionBadge = captionBadge,
-            layoutInfo = captionLayoutInfo, roomUnder = { laid -> area - margins.bottom - selectedTop(laid) - g.itemH - CAPTION_GAP },
+            captionBadge = captionBadge,
         )
     }
 }
+
+/**
+ * A game list's horizontal Carousel ([NxCarousel] with gameList): the selected card and the caption it draws centred in the box,
+ * the neighbours centred on the box, never lower than the selection ([gameCarouselPlace]), the caption under the selection: the name on one line, then the
+ * info rows the screen keeps room for ([gameCaptionRowCount], [gameCaptionRows]: [captionInfo]'s rows cut towards
+ * [captionLine]), in the vertical stack's styles. The cards shrink only so the row and that caption fit the box; the
+ * neighbours run past both screen edges ([carouselReach]), faded there ([rowEdgeFade]).
+ */
+@Composable
+private fun GameListCarousel(
+    tiles: List<GridTile>, selectedIndex: () -> Int,
+    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
+    captionTitle: () -> String?, captionInfo: () -> List<InfoLine>, captionLine: () -> List<InfoLine>,
+    captionBadge: () -> String?, modifier: Modifier, layoutKey: Any?, drained: Boolean, cardAspect: Float?,
+) {
+    val colors = LocalNxColors.current
+    val portrait = LocalPortrait.current
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val font = LocalNxFont.current
+        // The selected title follows Appearance → Text size, its rows at the vertical stack's share of it ([StackCaption]).
+        val nameSize = nxCardTitleSize()
+        val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center)
+        val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * STACK_INFO_SHARE, textAlign = TextAlign.Center)
+        val (nameH, rowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
+        val area = maxHeight.value
+        val bodyW = maxWidth.value
+        if (carouselLeftAnchored(area)) {
+            // A small screen's name at the page title's size: the caption sits beside the title, not under a card.
+            val leftNameSize = nameSize * LEFT_NAME_SHARE
+            val (leftNameH, leftRowH) = rememberCaptionLineHeights(nameStyle.copy(fontSize = leftNameSize), infoStyle)
+            LeftGameListCarousel(
+                tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge,
+                layoutKey, drained, cardAspect, area, bodyW, leftNameSize, nameSize * STACK_INFO_SHARE, leftNameH, leftRowH, constraints.maxWidth,
+            )
+            return@BoxWithConstraints
+        }
+        val rows = remember(area, bodyW, cardAspect, nameH, rowH) { gameCaptionRowCount(area, bodyW, cardAspect, nameH, rowH) }
+        val captionH = gameCaptionH(nameH, rowH, rows)
+        val place = gameCarouselPlace(area, bodyW, cardAspect, captionH, gameCaptionH(nameH, rowH, 1))
+        val g = place.g
+        if (g.itemW <= 1f || g.itemH <= 1f || tiles.isEmpty()) return@BoxWithConstraints
+
+        val inset = nxPageInset()   // the caption's text inside it
+        val avail = maxWidth - inset.start - inset.end
+        val availPx = constraints.maxWidth - with(LocalDensity.current) { inset.start.roundToPx() + inset.end.roundToPx() }
+        val count = tiles.size
+        val pos = rememberRowPosition(selectedIndex, count, layoutKey, tiles)
+        val glide = remember(pos) { CaptionGlide() }
+        val shift = remember(place, glide) { { place.shift(glide.value()) } }
+        val nbTop = place.cardTop(1f)
+        val selTop = remember(place) { { place.selTop } }
+        val bandTop = minOf(place.selTop, nbTop)
+        val bandH = maxOf(place.selTop, nbTop, place.cardTop(TAPER_STEPS)) + g.itemH - bandTop
+        val reach = remember(g, bodyW) { carouselReach(g, bodyW / 2) }
+
+        val hasLongPress = onLongPress != null
+        val logoInset = remember(g) { rowLogoInset(g) }
+        val toolSize = carouselToolSize(g)
+
+        Box(Modifier.fillMaxSize().rowEdgeFade()) {
+            // The band, with its cards and the swipe over them, follows the caption the selection draws as it glides.
+            NxRow(count, selectedIndex, pos, g, bandTop, bandH, onSelect, onOpen, onLongPress, litSelection = { true }, reach = reach, bandShift = shift) { i, isLit, at, taps ->
+                CarouselItem(tiles[i], i, isLit, at, g, nbTop, bandTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, null, null, drained, reach, place)
+            }
+        }
+
+        // No spare room: a row too long for the width ellipsizes rather than wrap under the reserve.
+        val captionTop = remember(place, shift) { { place.captionTop + shift() } }
+        RowCaption(
+            captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, 0f,
+            captionTop, 0f, colors.accent,   // the selected game's name in the accent, as Home's cards
+            stackRows = true, rowGap = STACK_CAPTION_GAP, captionBadge = captionBadge,
+            captionLine = captionLine, maxRows = rows,
+        )
+    }
+}
+
+/**
+ * A game list's horizontal Carousel on a short box ([carouselLeftAnchored], [leftCarouselPlace]): the selected card at
+ * the page's left inset, the games after it in a row of one size to its right, their bottoms on its bottom, faded at
+ * the right edge while more follow, and the previous game at that size in the inset, cut and faded by the left edge; the
+ * caption (the name on one line, the page title's line under it where it fits)
+ * left-aligned above that row, or under the row for a card too wide to leave it room ([LeftCarouselPlace.under]). The
+ * row slides so the selection is always the card at the left.
+ */
+@Composable
+private fun BoxScope.LeftGameListCarousel(
+    tiles: List<GridTile>, selectedIndex: () -> Int,
+    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
+    captionTitle: () -> String?, captionInfo: () -> List<InfoLine>, captionLine: () -> List<InfoLine>,
+    captionBadge: () -> String?, layoutKey: Any?, drained: Boolean, cardAspect: Float?,
+    area: Float, bodyW: Float, nameSize: TextUnit, infoSize: TextUnit, nameH: Float, rowH: Float, maxWidthPx: Int,
+) {
+    val colors = LocalNxColors.current
+    val portrait = LocalPortrait.current
+    val font = LocalNxFont.current
+    val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Start)
+    val infoStyle = TextStyle(fontFamily = font, fontSize = infoSize, textAlign = TextAlign.Start)
+    val inset = nxPageInset()
+    val place = remember(area, bodyW, cardAspect, inset.start, inset.end, nameH, rowH) {
+        leftCarouselPlace(area, bodyW, cardAspect, inset.start.value, nameH, rowH, inset.end.value, if (cardAspect == 1f) LEFT_SQUARE_SHARE else 1f)
+    }
+    val g = remember(place) { place.swipeGeometry() }
+    if (g.itemW <= 1f || g.itemH <= 1f || tiles.isEmpty()) return
+
+    val captionInset = PageInset(place.captionLeft.dp, inset.end)
+    val avail = (bodyW - place.captionLeft).dp - inset.end
+    val availPx = maxWidthPx - with(LocalDensity.current) { place.captionLeft.dp.roundToPx() + inset.end.roundToPx() }
+    val count = tiles.size
+    val pos = rememberRowPosition(selectedIndex, count, layoutKey, tiles)
+    val glide = remember(pos) { CaptionGlide() }
+    val selTop = remember(place) { { place.selTop } }
+    val reach = remember(place) { place.reach }
+    val hasLongPress = onLongPress != null
+    val logoInset = remember(g) { rowLogoInset(g) }
+    val toolSize = carouselToolSize(g)
+
+    Box(Modifier.fillMaxSize().leftRowEdgeFades(place, { place.moreBefore(pos.value, count) }) { place.moreAfter(pos.value, count) }) {
+        NxRow(count, selectedIndex, pos, g, place.selTop, place.selH, onSelect, onOpen, onLongPress, litSelection = { true }, reach = reach) { i, isLit, at, taps ->
+            CarouselItem(tiles[i], i, isLit, at, g, place.selTop, place.selTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, null, null, drained, reach, left = place)
+        }
+    }
+
+    // Beside the card the caption sits on the side cards, so it ends at its place; under the row it starts at its place.
+    val captionAt = remember(place) { { if (place.under) place.captionTop else place.captionBottom } }
+    RowCaption(
+        captionTitle, captionInfo, glide, nameStyle, place.nameLines, infoStyle, captionInset, avail, availPx, 0f,
+        captionAt, 0f, colors.accent,
+        stackRows = true, rowGap = STACK_CAPTION_GAP, captionBadge = captionBadge,
+        captionLine = { leftCaptionLine(captionLine()) }, maxRows = place.captionRows, alignStart = true, bottomAnchored = !place.under,
+    )
+}
+
+/**
+ * A left-anchored Carousel's cues that more games lie off the screen: while [before] (or [after]) says so, the side
+ * cards (from [place]'s row top to its bottom) fade to nothing over [NX_SCROLL_FADE] at the left (or right) edge.
+ */
+internal fun Modifier.leftRowEdgeFades(place: LeftCarouselPlace, before: () -> Boolean, after: () -> Boolean): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2)
+        val top = place.rowTop.dp.toPx()
+        val h = place.selBottom.dp.toPx() - top
+        if (before()) drawRect(
+            Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = f),
+            topLeft = Offset(0f, top), size = Size(f, h), blendMode = BlendMode.DstIn,
+        )
+        if (after()) drawRect(
+            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - f, endX = size.width),
+            topLeft = Offset(size.width - f, top), size = Size(f, h), blendMode = BlendMode.DstIn,
+        )
+    }
+
+/** A game list Carousel's sides: the row fades to nothing over [NX_SCROLL_FADE] at the left and right edges. */
+internal fun Modifier.rowEdgeFade(): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2)
+        drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = f), blendMode = BlendMode.DstIn)
+        drawRect(
+            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - f, endX = size.width), blendMode = BlendMode.DstIn,
+        )
+    }
 
 @Composable
 private fun BoxScope.CarouselItem(
     tile: GridTile, i: Int, lit: Boolean, at: () -> Float, g: RowGeometry, nbTop: Float, bandTop: Float, selTop: () -> Float,
     logoInset: Pair<Float, Float>, toolSize: ToolTileSize, portrait: Boolean, taps: ItemTaps, hasLongPress: Boolean,
-    badge: String?, cardInfo: ((Int) -> List<InfoLine>)?, drained: Boolean,
+    badge: String?, cardInfo: ((Int) -> List<InfoLine>)?, drained: Boolean, reach: Float = ROW_REACH,
+    levelled: GameCarouselPlace? = null,
+    left: LeftCarouselPlace? = null,   // a left-anchored row's places instead ([LeftGameListCarousel])
 ) {
     val colors = LocalNxColors.current
     val geometry by rememberUpdatedState(g)
     val shownAt by rememberUpdatedState(at)
     Box(
-        Modifier.align(Alignment.TopCenter).size(g.itemW.dp, g.itemH.dp)
+        Modifier.align(if (left != null) Alignment.TopStart else Alignment.TopCenter).size(g.itemW.dp, g.itemH.dp)
             .graphicsLayer {
-                val r = rowItem(RowStyle.CAROUSEL, i - at(), g)
+                if (left != null) {
+                    // Scaled about its centre: the box moves so the scaled card's left and top land on its places.
+                    val d = i - at()
+                    val s = left.scale(d)
+                    translationX = (left.itemLeft(d) - left.selW * (1f - s) / 2).dp.toPx()
+                    translationY = (left.itemTop(d) - left.selH * (1f - s) / 2 - bandTop).dp.toPx()
+                    scaleX = s
+                    scaleY = s
+                    alpha = left.alpha(d)   // role: an item off both edges is hidden; the edges' fades cut the rest
+                    return@graphicsLayer
+                }
+                val r = rowItem(RowStyle.CAROUSEL, i - at(), g, reach)
                 translationX = r.dx.dp.toPx()
-                translationY = (rowItemTop(nbTop, selTop(), i - at()) - bandTop).dp.toPx()
+                // A game list's side cards each have their own top ([GameCarouselPlace.cardTop]); Home's glide between two.
+                translationY = ((levelled?.cardTop(abs(i - at())) ?: rowItemTop(nbTop, selTop(), i - at())) - bandTop).dp.toPx()
                 scaleX = r.scale
                 scaleY = r.scale
                 alpha = if (r.visible) r.alpha.coerceIn(0f, 1f) else 0f
             }
             // The window spans the target too: during a slide an item rowItem hides must not take a touch.
-            .shownItemTaps(i, taps, hasLongPress) { rowItem(RowStyle.CAROUSEL, i - shownAt(), geometry).visible },
+            .shownItemTaps(i, taps, hasLongPress) { left?.visible(i - shownAt()) ?: rowItem(RowStyle.CAROUSEL, i - shownAt(), geometry, reach).visible },
     ) {
         NxMenuTile(
             tile, lit = lit, caption = cardInfo != null,
@@ -204,7 +357,7 @@ private fun BoxScope.CarouselItem(
         val hasArt = tile is GridTile.Game || tile is GridTile.Tool && tile.backgroundUrl != null
         if (!drained || !hasArt) Box(
             Modifier.fillMaxSize().clip(RoundedCornerShape(NX_TILE_CORNER.dp))
-                .graphicsLayer { alpha = rowItem(RowStyle.CAROUSEL, i - at(), g).dim }
+                .graphicsLayer { alpha = left?.dim(i - at()) ?: rowItem(RowStyle.CAROUSEL, i - at(), g, reach).dim }
                 .background(colors.background),
         )
     }
@@ -213,12 +366,22 @@ private fun BoxScope.CarouselItem(
 /**
  * The Carousel caption's info rows under a [title], none without either: the achievement count with the next goal
  * on the first row, the play time on the second ([backdropCaptionRows]), an empty row left out; a game list's ([gameList])
- * one line a row, as its vertical stack's caption ([stackCaptionRows]). With Layouts → Extra info hidden the info is
- * empty ([com.nxredux.mobile.ui.launcherGameInfo]), so the caption is the name alone; a game list's selection keeps the
- * place Extra info on gives it ([com.nxredux.mobile.ui.captionLayoutInfo]).
+ * one line a row, as its vertical stack's caption ([stackCaptionRows]) but with the genre last. With Layouts → Extra info hidden the info is
+ * empty ([com.nxredux.mobile.ui.launcherGameInfo]), so the caption is the name alone; a game list's place is its
+ * screen's whatever is drawn ([gameCarouselPlace]).
  */
 internal fun carouselCaptionRows(title: String?, info: List<InfoLine>, gameList: Boolean = false): List<List<InfoLine>> =
-    if (title == null) emptyList() else if (gameList) stackCaptionRows(info) else backdropCaptionRows(info)
+    if (title == null) emptyList() else if (gameList) pyramidRows(stackCaptionRows(info)) else backdropCaptionRows(info)
+
+/**
+ * A centred caption's [rows] widest first: the stats and the play time, then the release, the genre's pill last, so
+ * the name and the lines under it narrow down like an upside-down pyramid.
+ */
+private fun pyramidRows(rows: List<List<InfoLine>>): List<List<InfoLine>> {
+    fun only(row: List<InfoLine>, kind: InfoKind) = row.size == 1 && row[0].kind == kind
+    val rank = { row: List<InfoLine> -> when { only(row, InfoKind.GENRE) -> 2; only(row, InfoKind.RELEASE) -> 1; else -> 0 } }
+    return rows.sortedBy(rank)
+}
 
 /** A game's lines by kind ([carouselGameLines]): its stats ([picture]) and its details ([underTitle]). */
 internal data class CarouselGameLines(val picture: List<InfoLine>, val underTitle: List<InfoLine>)
@@ -236,64 +399,6 @@ internal fun carouselGameLines(lines: List<InfoLine>): CarouselGameLines {
 }
 
 /**
- * The room a game list Carousel keeps over its selected tile at its highest ([top], from the box's top: the top row) and
- * under its caption's last row ([bottom], over the box's bottom: the tab row or hint bar), dp.
- */
-internal data class CaptionMargins(val top: Float, val bottom: Float)
-
-/**
- * The margin a capped game list Carousel keeps between its box's top and its selected tile at its highest, dp
- * ([carouselMargins]). The visible gap to the top row is larger: that row carries its own empty room.
- */
-internal const val CAROUSEL_TOP_BREATH = 12f
-/**
- * The margin a capped game list Carousel keeps between its caption's last row and its box's bottom, dp. The visible gap
- * to the bottom row (the tab row, the hint bar) is larger: that row carries its own empty room.
- */
-internal const val CAROUSEL_BOTTOM_BREATH = 12f
-
-/** The dp [carouselItemHMax] (and so [carouselMargins]) leaves over a caption's need, so a rounding never cuts a row. */
-internal const val CAPTION_NEED_SLACK = 1f
-
-/**
- * A game list Carousel's [CaptionMargins] in a box [areaDp] tall with tiles [itemH] tall. Uncapped (![capped]):
- * the ring's room at the top (or the neighbours' top if that is higher) and [CAPTION_SPARE_MARGIN] at the bottom.
- * Capped ([carouselItemHMax] reserved it), [CAROUSEL_TOP_BREATH] and [CAROUSEL_BOTTOM_BREATH]; at the
- * [CAROUSEL_MIN_HEIGHT_SHARE] floor, where the box is short of that room once the caption's [needDp] is under the tile,
- * the breathing room gives way first, both margins back towards the uncapped ones in step, before [captionRowsWithin] cuts a row.
- */
-internal fun carouselMargins(areaDp: Float, itemH: Float, needDp: Float, capped: Boolean): CaptionMargins {
-    val tight = CaptionMargins(min(GRID_RING_ROOM, rowNeighbourTop(areaDp, itemH)), CAPTION_SPARE_MARGIN)
-    if (!capped) return tight
-    val spare = areaDp - itemH - CAPTION_GAP - needDp - CAPTION_NEED_SLACK
-    val least = tight.top + tight.bottom
-    val t = ((spare - least) / (CAROUSEL_TOP_BREATH + CAROUSEL_BOTTOM_BREATH - least)).coerceIn(0f, 1f)
-    return CaptionMargins(tight.top + (CAROUSEL_TOP_BREATH - tight.top) * t, tight.bottom + (CAROUSEL_BOTTOM_BREATH - tight.bottom) * t)
-}
-
-/**
- * The most a game list Carousel's caption may take under its selected tile, dp, in a box [areaDp] tall with tiles
- * [itemH] tall: what is left once the tile sits at its highest ([margins]' top: by default its ring's room, or the
- * neighbours' top if that is higher), less the gap over the caption and the [margins]' bottom over the bottom row (the
- * hint bar, the tab row).
- */
-internal fun carouselCaptionMax(areaDp: Float, itemH: Float, margins: CaptionMargins = carouselMargins(areaDp, itemH, 0f, false)): Float =
-    (areaDp - itemH - margins.top - CAPTION_GAP - margins.bottom).coerceAtLeast(0f)
-
-/** A game list Carousel's selected tile is never capped below this share of its box's height ([carouselItemHMax]). */
-internal const val CAROUSEL_MIN_HEIGHT_SHARE = 0.4f
-
-/**
- * The tallest a game list Carousel's selected tile may be in a box [areaDp] tall for its caption to have [needDp] under
- * it ([carouselCaptionNeed]: the name and its detail rows) with [CAROUSEL_TOP_BREATH] over the tile and
- * [CAROUSEL_BOTTOM_BREATH] under the caption ([carouselMargins]), and [CAPTION_NEED_SLACK] more, so a rounding of the
- * drawn heights never cuts the last row. Never below [CAROUSEL_MIN_HEIGHT_SHARE] of the box (a box too short for all
- * of it keeps a tile; the breathing room gives way first, then the rows are cut to what fits).
- */
-internal fun carouselItemHMax(areaDp: Float, needDp: Float): Float =
-    max(areaDp - CAROUSEL_TOP_BREATH - CAPTION_GAP - CAROUSEL_BOTTOM_BREATH - needDp - CAPTION_NEED_SLACK, CAROUSEL_MIN_HEIGHT_SHARE * areaDp)
-
-/**
  * A row's caption room in dp: [gap] under the slot, [nameLines] lines of the name in [name] (its most: the Carousel's
  * two, Backdrop's one) and [infoRows] info lines in [info] (two for both), measured in those styles, so it follows the
  * font and the font scale. Kept on every tab, captioned or not.
@@ -308,30 +413,13 @@ internal fun rememberCaptionRoom(gap: Float, name: TextStyle, info: TextStyle, i
     }
 }
 
-/**
- * A game list Carousel caption's need in dp ([carouselItemHMax]), the taller of a one-line name ([nameH]) with both detail
- * rows ([rowH], [gap] before each) and a two-line name ([twoLineNameH]) with one, so a long name keeps its genre. The
- * need is the list's, not the selected game's or the settings': a game with no details, or Extra info off, keeps the
- * same need, so the tile never resizes.
- */
-internal fun carouselCaptionNeed(nameH: Float, twoLineNameH: Float, rowH: Float, gap: Float): Float =
-    max(captionDrawnHeight(nameH, listOf(rowH, rowH), gap), captionDrawnHeight(twoLineNameH, listOf(rowH), gap))
-
-/**
- * [carouselCaptionNeed] measured in the caption's styles: one and two lines of the name in [name] (as
- * [rememberCaptionRoom] measures them), a detail row in [info]; so it follows the text size.
- */
+/** A game list caption's name line and info row heights, dp, measured in [name] and [info], so they follow the text size. */
 @Composable
-internal fun rememberCaptionNeed(name: TextStyle, info: TextStyle): Float {
+internal fun rememberCaptionLineHeights(name: TextStyle, info: TextStyle): Pair<Float, Float> {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     return remember(name, info, density) {
-        with(density) {
-            val nameH = measurer.measure("A", name).size.height.toDp().value
-            val twoLines = measurer.measure("A\nA", name, maxLines = 2).size.height.toDp().value
-            val rowH = measurer.measure("A", info).size.height.toDp().value
-            carouselCaptionNeed(nameH, twoLines, rowH, STACK_CAPTION_GAP.value)
-        }
+        with(density) { measurer.measure("A", name).size.height.toDp().value to measurer.measure("A", info).size.height.toDp().value }
     }
 }
 
@@ -365,3 +453,18 @@ internal fun rememberCaptionHeights(
 
 /** The carousel caption's name size; a game list's follows Appearance → Text size ([nxCardTitleSize]). */
 private val CAROUSEL_TITLE_SP = 18.sp
+/** The left-anchored layout's name against the caption's: 16 of 18, the page title's size. */
+internal const val LEFT_NAME_SHARE = 16f / 18f
+
+/**
+ * The small screen's info line from the page title's [line]: the first genre only, the release year without its
+ * publisher, the achievement count without the next goal, so it fits beside the cover; play time as it is.
+ */
+internal fun leftCaptionLine(line: List<InfoLine>): List<InfoLine> = line.mapNotNull { l ->
+    when (l.kind) {
+        InfoKind.GENRE -> genreParts(l.text).firstOrNull()?.let { InfoLine(InfoKind.GENRE, it) }
+        InfoKind.RELEASE -> l.text.split(INFO_SEPARATOR).first().trim().takeIf { it.length == 4 && it.all(Char::isDigit) }?.let { InfoLine(InfoKind.RELEASE, it) }
+        InfoKind.NEXT -> null
+        else -> l
+    }
+}

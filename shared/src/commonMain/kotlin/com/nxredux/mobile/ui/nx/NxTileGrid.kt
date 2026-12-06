@@ -56,8 +56,9 @@ private val NoTileInfoAt: (Int) -> List<InfoLine> = { emptyList() }
  * A game is drawn in colour while selected, the rest grey ([NxMenuTile]'s drained); a console, collection or tool as its
  * mark ([MenuMarkCell]), a console's logo alone on the Consoles tab ([consoles]). A tap selects, a tap on the selected one opens it, a long press calls
  * [onLongPress]. [games]: a game list's wide tiles, the bottom shade on the lit game with art.
- * [layoutKey]: the owner of this grid; a new key re-reports the columns. [topGap] false: no gap under the box's top (Tools,
- * whose tiles start right under the top icons' row, nothing of their own above them).
+ * [layoutKey]: the owner of this grid; a new key re-reports the columns. [topGap]: the dp under the box's top, null for
+ * the grid's own gap. [restAtTop]: the rows start right under that gap whether or not they fit, any room left going
+ * under the last row, as Home's unit grid does.
  */
 @Composable
 fun NxTileGrid(
@@ -69,7 +70,8 @@ fun NxTileGrid(
     layoutKey: Any? = null,
     games: Boolean = false,
     consoles: Boolean = false,
-    topGap: Boolean = true,
+    topGap: Float? = null,
+    restAtTop: Boolean = false,
 ) {
     val portrait = LocalPortrait.current
     // In a pad skin the glass is the screen turned sideways for the matched rows, not the whole window round it.
@@ -111,7 +113,7 @@ fun NxTileGrid(
         // Whole px, from the band itself: [gridVertical]'s rows fill it exactly, so a row a fraction of a px too tall
         // (rounding its dp) would drop the last one from view.
         val gapPx = with(density) { g.gap.dp.roundToPx() }
-        val topPx = if (topGap) gapPx else 0
+        val topPx = with(density) { (topGap ?: g.gap).dp.roundToPx() }
         // A gap under the box's top; at its bottom the fixed [GRID_TAB_GAP], the last row's own gap part of it.
         val tabGapPx = with(density) { gridBandUnder(g.gap).dp.roundToPx() }
         val band = (constraints.maxHeight - topPx - tabGapPx).coerceAtLeast(g.rows)
@@ -128,14 +130,27 @@ fun NxTileGrid(
         val viewport = if (roomy) whole else band
         GridFollow(state, selection, columns, rows, pitchPx, viewport, roomy)
         val hasLongPress = onLongPress != null
+        // The band's room past the rows in view, shared over and under them so the room over the tiles matches the room
+        // under them: a grid that fits leaves it when its tiles are held to their own height (from the rows the band
+        // holds, not the rows there are, so a short grid's rows stay where a full one's are), a scrolling one past its
+        // whole rows. Rows resting at the top leave it all under them.
+        val slackPx = when {
+            fixed || restAtTop -> 0
+            fits -> gridBandSlackPx(band, g.rows, pitchPx)
+            else -> (band - viewport) / 2
+        }
+        val onBottom = fits && !fixed && !restAtTop
         LazyColumn(
-            // A grid that fits sits on the box's bottom; Tools' fixed tiles start at its top, as the app drawer's.
-            Modifier.align(if (fits && !fixed) Alignment.BottomStart else Alignment.TopStart)
-                .padding(top = if (fits && !fixed) 0.dp else with(density) { topPx.toDp() }, bottom = if (fits && !fixed) with(density) { tabGapPx.toDp() } else 0.dp)
-                .fillMaxWidth().height(with(density) { viewport.toDp() })
+            // A grid that fits sits on the box's bottom; Tools' fixed tiles and resting rows start at its top.
+            Modifier.align(if (onBottom) Alignment.BottomStart else Alignment.TopStart)
+                .padding(
+                    top = if (onBottom) 0.dp else with(density) { (topPx + slackPx).toDp() },
+                    bottom = if (onBottom) with(density) { (tabGapPx + slackPx).toDp() } else 0.dp,
+                )
+                .fillMaxWidth().height(with(density) { (viewport - if (onBottom) slackPx else 0).toDp() })
                 .nxScrollFade(state),
             // Tools that fit: centred in the box (a scrolling drawer starts at its top).
-            state = state, verticalArrangement = if (fixed) (if (fits) Arrangement.Center else Arrangement.Top) else Arrangement.Bottom,
+            state = state, verticalArrangement = if (fixed) (if (fits) Arrangement.Center else Arrangement.Top) else if (restAtTop) Arrangement.Top else Arrangement.Bottom,
             flingBehavior = if (roomy) rememberNxRowSnapFling(state) else rememberSnapFlingBehavior(state, SnapPosition.Center),
         ) {
             items(rows) { r ->
@@ -157,6 +172,9 @@ fun NxTileGrid(
         }
     }
 }
+
+/** Half the px a band of [band] has beyond its [bandRows] rows at [pitchPx]: the room a Grid that fits keeps under its rows. */
+internal fun gridBandSlackPx(band: Int, bandRows: Int, pitchPx: Int): Int = ((band - bandRows * pitchPx) / 2).coerceAtLeast(0)
 
 /**
  * The px width of the cell in [column] of a grid row [rowPx] wide inside its gutters: the tile's width in whole px

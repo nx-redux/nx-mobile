@@ -67,7 +67,8 @@ internal fun cutOutShown(
 
 /**
  * A card [art] type's picture (a cut-out type has none: [cutOutShown]), or null for the placeholder: Square, then the
- * screenshot; Landscape, then the hero, then the screenshot; Portrait, then the 2D box. Wide art is [TileFit.HERO].
+ * screenshot; Landscape, then the hero, then the screenshot; Portrait, then the 2D box. Landscape art is
+ * [TileFit.HERO]; a hero, far wider than a Landscape card, is centre-cropped so both its ends lose the same.
  * [failed]: urls that did not load, skipped as [cutOutShown] skips them.
  */
 internal fun cardArt(
@@ -78,7 +79,7 @@ internal fun cardArt(
     fun wide(url: String?) = url?.takeIf { it !in failed }?.let { TileArt(it, TileFit.HERO) }
     return when (art) {
         CarouselArt.SQUARE -> crop(square) ?: crop(screenshot)
-        CarouselArt.LANDSCAPE -> wide(landscape) ?: wide(hero) ?: crop(screenshot)
+        CarouselArt.LANDSCAPE -> wide(landscape) ?: crop(hero) ?: crop(screenshot)
         CarouselArt.PORTRAIT -> crop(portrait) ?: crop(box2d)
         else -> null
     }

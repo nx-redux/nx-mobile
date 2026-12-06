@@ -5,6 +5,7 @@ import com.nxredux.mobile.ui.keyboard.NxKeyboardBar
 import com.nxredux.mobile.ui.keyboard.PromptKeyboard
 import com.nxredux.mobile.ui.nx.LocalSkinPacks
 import com.nxredux.mobile.ui.nx.SkinPad
+import com.nxredux.mobile.ui.nx.CutOutAspects
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
 import com.nxredux.mobile.ui.nx.LocalNxHintBarHidden
@@ -210,6 +211,9 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
     val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
     val tabletWindow = remember(windowSize) { state.tabletWindow() }   // read again when the window changes (fold, unfold)
     LaunchedEffect(Unit) { state.loadOnce() }   // App may be composed again on the other display (the main menu there)
+    // Read at start, so a game list's first open spaces its cut-outs by their known shapes before they load.
+    val imageContext = LocalPlatformContext.current
+    LaunchedEffect(Unit) { CutOutAspects.loadOnce(imageContext) }
     ReleaseUndrawnPictures(state)
     // Settings are plain properties: every Pad theme change republishes the screen, so re-read it when the screen changes.
     val padTheme = remember(screen) { state.settings.padTheme }
@@ -697,12 +701,11 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         layoutGlyph = layoutInUse?.takeIf { canLayout }?.let { layoutChoices[it].glyph },
                     )
                     s.layoutMenu?.let { at ->
-                        if (layoutInUse != null) {
-                            GameListLayoutMenu(
-                                choices = layoutChoices,
-                                current = layoutInUse,
-                                highlighted = at,
-                                onPick = state::pickLayout,
+                        if (category != null && layoutInUse != null) {
+                            MenuTabLayoutPanel(
+                                category, MenuStyles.styleOf(state.settings.menuStyles, category),
+                                MenuStyles.orientationOf(state.settings.menuOrientations, category), highlighted = at,
+                                onPick = state::pickMenuLayoutItem, onStep = state::stepMenuLayoutRow,
                                 onDismiss = { state.onButton(NxButton.B) },
                                 top = MENU_ICONS_TOP + MENU_ICONS_ROW,
                             )
@@ -875,7 +878,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             openLabel = if (s.source == ListSource.Hidden) "Unhide" else "Open",
             onSelect = state::select, onOpen = { state.openSelected() }, onHint = state::onButton,
             onLongPress = { state.openContextMenu(it) }, modifier = swipe,
-            showTag = s.source == ListSource.Hidden || s.source is ListSource.Search || s.source == ListSource.AllGames,   // a search, and every game, mix consoles
+            showTag = listShowsConsoleTag(s.source),
             emptyText = if (s.source is ListSource.Search || s.source is ListSource.Filtered) "No results" else null,
             // The selected game's info as Layouts → Game info picks it: the captions and the header's fallback.
             info = { gameInfoFor(listInfo, now, current()?.game, full = true, meta()) },
@@ -1099,7 +1102,7 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
                         model = shown.url, contentDescription = null, contentScale = ContentScale.Fit, alpha = 1f - LIST_ART_DIM,   // role: a List's game art dim, over black
                         onState = { if (it is AsyncImagePainter.State.Error) failed = true },
                         modifier = Modifier.align(Alignment.CenterEnd).padding(end = nxPageInset().end)   // on the page's end inset
-                            .width(width * LIST_ART_WIDTH_SHARE).fillMaxHeight(LIST_ART_HEIGHT_SHARE),
+                            .width(width * listArtWidthShare(smallScreen())).fillMaxHeight(LIST_ART_HEIGHT_SHARE),
                     )
                 }
             }

@@ -2098,6 +2098,10 @@ class ArtworkScreensTest {
         assertEquals("…", optimizeRowText(null, null))                      // still counting
         assertEquals("512 B", optimizeRowText(OptimizePlan(1, 512), null))
         assertEquals("Optimizing… 3 / 7", optimizeRowText(OptimizePlan(7, 512), 3 to 7))
+        assertEquals("2 Mix pictures", optimizeRowText(OptimizePlan(2, 0, trims = 2), null))   // only Mixes to trim
+        assertEquals("512 B", optimizeRowText(OptimizePlan(3, 512, trims = 2), null))
+        assertEquals("2 Mix pictures lose their clear edges.", optimizeConfirmText("2 Mix pictures"))
+        assertEquals("1 Mix picture loses its clear edges.", optimizeConfirmText(optimizeRowText(OptimizePlan(1, 0, trims = 1), null)))
     }
 
     @Test fun optimize_is_dimmed_while_art_is_being_fetched() = runTest {

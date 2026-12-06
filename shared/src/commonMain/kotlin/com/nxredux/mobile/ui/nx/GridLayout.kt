@@ -208,6 +208,18 @@ internal const val GRID_TAB_GAP = 15f
 /** How far over the box's bottom a Grid's rows end: [GRID_TAB_GAP] less the last row's own [gap] (the ring's room). */
 internal fun gridBandUnder(gap: Float): Float = GRID_TAB_GAP - gap
 
+/**
+ * A main menu Grid's room under its box's top, dp, the box starting [header] dp down the page (null: no header): under a
+ * header the first row starts where Home's does ([HOME_GRID_TOP]), so every Grid page's tiles start on one line;
+ * none for [tools] (their tiles start right under the top icons' row, nothing of their own above them); else null for
+ * the grid's own gap.
+ */
+internal fun gridTopGap(header: Float?, tools: Boolean): Float? = when {
+    tools -> 0f
+    header != null -> (HOME_GRID_TOP - header).coerceAtLeast(0f)
+    else -> null
+}
+
 /** The fewest rows a Grid shows with the pad under it upright ([gridMatched]'s fixed-height tiles). */
 internal const val GRID_PAD_MIN_ROWS = 2
 

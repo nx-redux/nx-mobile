@@ -1,0 +1,205 @@
+package com.nxredux.mobile.ui.nx
+
+import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.ui.InfoKind
+import com.nxredux.mobile.ui.InfoLine
+import com.nxredux.mobile.ui.MENU_BOTTOM_ROW_ROOM
+import com.nxredux.mobile.ui.gameListHeaderLine
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class GameCarouselPlaceTest {
+    // The default text size's caption: an 18 sp name line (≈ 21.1 dp), 14.4 sp info rows (≈ 16.9 dp).
+    private val nameH = 21.1f
+    private val rowH = 16.9f
+
+    /** A Games tab screen: its box (the screen less the 44 dp title room and the tab row's 36). */
+    private data class Screen(val name: String, val w: Float, val h: Float) {
+        val box = h - MENU_TAB_ROW_HEIGHT.value - MENU_BOTTOM_ROW_ROOM.value
+    }
+
+    private val nova = Screen("Nova", 640f, 480f)
+    private val phone = Screen("phone", 914f, 411f)
+    private val small = Screen("small", 427f, 320f)
+    private val tablet = Screen("tablet", 1280f, 800f)
+    private val screens = listOf(nova, phone, small, tablet)
+    private val arts = listOf(CarouselArt.PORTRAIT, CarouselArt.SQUARE, CarouselArt.LANDSCAPE)
+
+    private fun rows(s: Screen, art: CarouselArt) = gameCaptionRowCount(s.box, s.w, carouselCardAspect(art), nameH, rowH)
+    private fun place(s: Screen, art: CarouselArt) =
+        gameCarouselPlace(s.box, s.w, carouselCardAspect(art), gameCaptionH(nameH, rowH, rows(s, art)), gameCaptionH(nameH, rowH, 1))
+
+    /** The centre of the card [d] steps from the selection as drawn: its unscaled box's top, plus half of it (scaled about its centre). */
+    private fun centre(p: GameCarouselPlace, d: Float) = p.cardTop(d) + p.g.itemH / 2
+    private fun bottom(p: GameCarouselPlace, d: Float) = centre(p, d) + p.g.itemH * p.g.sideScale(d) / 2
+
+    // The selected card and its caption are one block, centred in the box: as much room over the card as under the
+    // caption's reserve; the caption starts the gap under the card and ends over the tab row.
+    @Test fun the_block_is_centred_and_the_caption_follows_the_card() {
+        for (s in screens) for (art in arts) {
+            val p = place(s, art)
+            val label = "${s.name} $art"
+            assertTrue(p.g.itemH > 1f, label)
+            val captionBottom = p.captionTop + gameCaptionH(nameH, rowH, rows(s, art))
+            assertEquals(p.selTop - CAROUSEL_BLOCK_DROP, s.box - captionBottom + CAROUSEL_BLOCK_DROP, 1f, label)   // centred, then dropped
+            assertEquals(p.selTop + p.g.itemH + CAPTION_GAP, p.captionTop, 1e-3f, label)
+            assertTrue(captionBottom <= s.box, "$label: caption bottom $captionBottom over the tab row at ${s.box}")
+            assertTrue(p.selTop - CAROUSEL_BLOCK_DROP >= CAROUSEL_BLOCK_MARGIN - 1e-3f, "$label: margin over the block ${p.selTop}")
+            assertTrue(s.box - captionBottom + CAROUSEL_BLOCK_DROP >= CAROUSEL_BLOCK_MARGIN - 1e-3f, "$label: margin under the block")
+        }
+    }
+
+    // Side cards stand centred on a line a little under the selected card's centre, so the smaller the card the higher
+    // its bottom; none is under the selected card's, at rest or sliding, so none reaches the caption.
+    @Test fun the_side_cards_centre_a_little_under_the_selected_cards_centre() {
+        for (s in screens.take(3)) for (art in arts) {
+            val p = place(s, art)
+            val label = "${s.name} $art"
+            val selBottom = p.selTop + p.g.itemH
+            val line = p.selTop + p.g.itemH * (0.5f + CAROUSEL_SIDE_DROP)
+            assertEquals(p.selTop + p.g.itemH / 2, centre(p, 0f), 1e-3f, label)
+            var d = 0f
+            while (d <= 4f) {
+                assertTrue(bottom(p, d) <= selBottom + 1e-3f, "$label at $d")
+                assertTrue(bottom(p, d) <= p.captionTop - CAPTION_GAP + 1e-3f, "$label at $d")
+                d += 0.05f
+            }
+            for (n in listOf(1f, 2f, 3f, 3.5f)) assertEquals(line, centre(p, n), 1e-3f, "$label at $n")
+            // The row's scale has a floor past a few steps, where the cards stop shrinking and so stop rising.
+            var last = selBottom
+            for (n in listOf(1f, 2f, 3f)) {
+                assertTrue(bottom(p, n) < last - 1e-3f, "$label at $n: ${bottom(p, n)} not above $last")
+                last = bottom(p, n)
+            }
+            assertTrue(bottom(p, 3.5f) <= last + 1e-3f, label)
+        }
+    }
+
+    // Where the caption fits, the card keeps the row's usual size: the Nova's Portrait card is the row's usual.
+    @Test fun a_card_shrinks_only_where_the_caption_needs_it() {
+        val p = place(nova, CarouselArt.PORTRAIT)
+        val usual = carouselRowPlace(nova.box, CAPTION_GAP + gameCaptionH(nameH, rowH, rows(nova, CarouselArt.PORTRAIT)), nova.w,
+            cardAspect = carouselCardAspect(CarouselArt.PORTRAIT)).g
+        assertEquals(usual, p.g)
+        // The small screen's shrinks to fit its block, its gaps and neighbours with it.
+        val sm = place(small, CarouselArt.PORTRAIT)
+        val smUsual = carouselRowPlace(small.box, CAPTION_GAP + gameCaptionH(nameH, rowH, 1), small.w,
+            cardAspect = carouselCardAspect(CarouselArt.PORTRAIT)).g
+        assertTrue(sm.g.itemH < smUsual.itemH)
+        assertEquals(smUsual.gap / smUsual.itemH, sm.g.gap / sm.g.itemH, 1e-4f)
+        assertEquals(smUsual.scale, sm.g.scale)
+        assertTrue(sm.g.itemH < p.g.itemH)
+    }
+
+    // The info rows a screen keeps, for Portrait cards: the phone and the small screen the title's one line, the
+    // Nova and a tablet more. Every screen keeps the margin over and under its block, and the card at its usual size
+    // wherever one row leaves the margin.
+    @Test fun each_screen_keeps_the_rows_it_has_room_for() {
+        assertEquals(1, rows(phone, CarouselArt.PORTRAIT))
+        assertEquals(1, rows(small, CarouselArt.PORTRAIT))
+        assertEquals(3, rows(nova, CarouselArt.PORTRAIT))
+        assertTrue(rows(tablet, CarouselArt.PORTRAIT) >= 2)
+        for (s in screens) for (art in arts) {
+            val n = rows(s, art)
+            val p = place(s, art)
+            val label = "${s.name} $art"
+            val under = s.box - (p.captionTop + gameCaptionH(nameH, rowH, n))
+            assertTrue(p.selTop - CAROUSEL_BLOCK_DROP >= CAROUSEL_BLOCK_MARGIN - 1e-3f && under + CAROUSEL_BLOCK_DROP >= CAROUSEL_BLOCK_MARGIN - 1e-3f, label)
+            val usual = carouselRowPlace(s.box, CAPTION_GAP + gameCaptionH(nameH, rowH, 1), s.w, cardAspect = carouselCardAspect(art)).g
+            if (n > 1) assertEquals(usual, p.g, label)
+            if (n < GAME_CAPTION_MAX_ROWS) {
+                val more = (s.box - usual.itemH - CAPTION_GAP - gameCaptionH(nameH, rowH, n + 1)) / 2
+                assertTrue(more < CAROUSEL_BLOCK_MARGIN, "$label: another row would still leave $more")
+            }
+        }
+    }
+
+    // A screen keeping more than one row centres the block on the caption the selected game draws: fewer rows drawn
+    // leave as much room over the card as under them, the card's size (the reserve's) unchanged; a one-row screen keeps
+    // its place whatever is drawn.
+    @Test fun the_block_centres_on_the_caption_drawn() {
+        for (s in screens) for (art in arts) {
+            val n = rows(s, art)
+            val p = place(s, art)
+            val label = "${s.name} $art"
+            assertEquals(n > 1, p.perGame, label)
+            assertEquals(0f, p.shift(0f), label)   // nothing measured yet: the reserve's place
+            assertEquals(0f, p.shift(gameCaptionH(nameH, rowH, n)), 1e-4f, label)
+            for (drawn in 0..n) {
+                val h = gameCaptionH(nameH, rowH, drawn)
+                val top = p.selTop + p.shift(h)
+                val over = top - CAROUSEL_BLOCK_DROP
+                val under = s.box - (top + p.g.itemH + CAPTION_GAP + h) + CAROUSEL_BLOCK_DROP
+                if (n > 1) assertEquals(over, under, 1e-3f, "$label drawing $drawn")
+                else assertEquals(0f, p.shift(h), "$label drawing $drawn")
+                assertTrue(under >= CAROUSEL_BLOCK_MARGIN - 1e-3f, "$label drawing $drawn: under $under")
+            }
+        }
+        // The Nova's unplayed game (two rows of three) sits half a row lower than a played one.
+        val p = place(nova, CarouselArt.PORTRAIT)
+        assertEquals((STACK_CAPTION_GAP.value + rowH) / 2, p.shift(gameCaptionH(nameH, rowH, 2)), 1e-3f)
+    }
+
+    private val time = InfoLine(InfoKind.TIME, "4m 0s · 2 days ago")
+    private val ach = InfoLine(InfoKind.ACHIEVEMENTS, "3 of 20")
+    private val next = InfoLine(InfoKind.NEXT, "Next: Boss")
+    private val genre = InfoLine(InfoKind.GENRE, "Platform")
+    private val release = InfoLine(InfoKind.RELEASE, "2003 · Konami")
+
+    private fun shown(info: List<InfoLine>, facts: List<InfoLine>, achievements: Boolean, max: Int) =
+        gameCaptionRows(stackCaptionRows(info), gameListHeaderLine(facts, achievements), max)
+
+    // At one row the caption is the page title's line: played, the play time; else Game info's choice, the
+    // achievements, or the details where the achievements have none; nothing known, the "Game" tag.
+    @Test fun one_row_is_the_page_titles_line() {
+        val facts = listOf(ach, next, genre, release)
+        assertEquals(listOf(listOf(time)), shown(listOf(ach, next, time), facts + time, achievements = true, max = 1))
+        assertEquals(listOf(listOf(ach, next)), shown(listOf(ach, next), facts, achievements = true, max = 1))
+        assertEquals(listOf(listOf(genre, release)), shown(listOf(genre, release), facts, achievements = false, max = 1))
+        assertEquals(listOf(listOf(genre, release)), shown(emptyList(), listOf(genre, release), achievements = true, max = 1))
+        assertEquals(listOf(listOf(InfoLine(InfoKind.GENRE, "Game"))), shown(emptyList(), emptyList(), achievements = false, max = 1))
+    }
+
+    // Short of room the release goes first, then the genre; the play time and the achievements stay; all fit, all show.
+    @Test fun the_details_go_before_the_stats() {
+        val details = listOf(genre, release, time)
+        val facts = listOf(genre, release, time)
+        assertEquals(listOf(listOf(genre), listOf(release), listOf(time)), shown(details, facts, achievements = false, max = 3))
+        assertEquals(listOf(listOf(genre), listOf(time)), shown(details, facts, achievements = false, max = 2))
+        // Unplayed: the details are the title's line, both kept.
+        assertEquals(listOf(listOf(genre), listOf(release)), shown(listOf(genre, release), listOf(genre, release), achievements = false, max = 2))
+        // Achievements and the play time: two rows, both kept at two.
+        assertEquals(listOf(listOf(ach, next), listOf(time)), shown(listOf(ach, next, time), listOf(ach, next, time), achievements = true, max = 2))
+    }
+
+    // Extra info off: no info and no line, so the caption is the name alone at any row count.
+    @Test fun extra_info_off_draws_the_name_alone() {
+        for (max in 1..3) assertEquals(emptyList(), gameCaptionRows(emptyList(), emptyList(), max))
+    }
+
+    // On the phone the row runs past both edges: an item drawn at rest reaches past the screen's edge, more than
+    // the three a side the row used to stop at, and the last one drawn is off the screen.
+    @Test fun the_phones_neighbours_reach_both_edges() {
+        val g = place(phone, CarouselArt.PORTRAIT).g
+        val half = phone.w / 2
+        val reach = carouselReach(g, half)
+        assertTrue(reach > ROW_REACH, "reach $reach")
+        val outer = (1 until reach.toInt()).filter { d -> rowItem(RowStyle.CAROUSEL, d.toFloat(), g, reach).let { it.visible && it.alpha == 1f } }
+        assertTrue(outer.any { d -> g.restDx(d.toFloat()) + g.itemW * g.sideScale(d.toFloat()) / 2 >= half })
+        val last = reach.toInt() - 1
+        assertTrue(g.restDx(last.toFloat()) - g.itemW * g.sideScale(last.toFloat()) / 2 >= half)
+        assertTrue(!rowItem(RowStyle.CAROUSEL, reach, g, reach).visible)
+    }
+
+    // Home's Carousel and the main menu's rows keep their own layout.
+    @Test fun home_and_main_menu_rows_are_unchanged() {
+        assertEquals(176f, homeCarouselX(1f, 200f, 120f), 1e-4f)
+        assertEquals(312f, homeCarouselX(2f, 200f, 120f), 1e-4f)
+        val g = RowGeometry(itemW = 200f, itemH = 140f, scale = 0.75f, gap = 16f, top = 0f, taper = 0.8f)
+        assertTrue(rowItem(RowStyle.CAROUSEL, 3.5f, g).visible)
+        assertEquals(0.5f, rowItem(RowStyle.CAROUSEL, 3.5f, g).alpha, 1e-4f)
+        assertTrue(!rowItem(RowStyle.CAROUSEL, 4f, g).visible)
+        assertEquals(0..7, rowComposeWindow(3f, 20))
+    }
+}

@@ -11,6 +11,11 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -49,10 +54,30 @@ data class TopIconAction(val art: DrawableResource, val description: String, val
  * game list's title. In the unselected tab words' [NxColors.inkDim]; a lit one in the full ink.
  */
 @Composable
-fun NxTopIcons(actions: List<TopIconAction>, modifier: Modifier = Modifier) {
+fun NxTopIcons(actions: List<TopIconAction>, modifier: Modifier = Modifier, scrim: Boolean = false) {
     if (actions.isEmpty()) return
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) { actions.forEach { TopIcon(it) } }
+    val ground = LocalNxColors.current.background
+    Row(
+        modifier.then(if (scrim) Modifier.topIconsScrim(ground) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { actions.forEach { TopIcon(it) } }
 }
+
+/**
+ * [scrim]: rows that scroll on up under the icons (an untitled List's or Minimal's) would cross them, so the icons sit on
+ * the ground colour, faded in over [TOP_ICONS_SCRIM_FADE] from their left so a passing name dims rather than stops.
+ */
+private fun Modifier.topIconsScrim(ground: Color): Modifier = drawBehind {
+    val fade = TOP_ICONS_SCRIM_FADE.toPx()
+    val solid = ground.copy(alpha = TOP_ICONS_SCRIM_ALPHA)   // role: the top icons' scrim over names passing under them
+    drawRect(
+        Brush.horizontalGradient(0f to Color.Transparent, fade / (size.width + fade) to solid, 1f to solid, startX = -fade, endX = size.width),
+        topLeft = Offset(-fade, 0f), size = Size(size.width + fade, size.height),
+    )
+}
+
+private val TOP_ICONS_SCRIM_FADE = 32.dp
+private const val TOP_ICONS_SCRIM_ALPHA = 0.85f
 
 @Composable
 private fun TopIcon(action: TopIconAction) {
@@ -85,11 +110,12 @@ fun launcherTopActions(
     onLayout: (() -> Unit)? = null,
     layoutOpen: Boolean = false,
     layoutGlyph: LayoutGlyphSpec? = null,
+    layoutOnly: Boolean = false,   // a small screen: no Recent or Search (the pad's SELECT and START), the title gets the width
 ): List<TopIconAction> {
     val hint = onHint ?: return emptyList()
     return buildList {
-        if (recent) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { hint(NxButton.SELECT) })
-        if (canSearch) add(TopIconAction(Res.drawable.nav_icon_search, "Search") { hint(NxButton.START) })
+        if (recent && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { hint(NxButton.SELECT) })
+        if (canSearch && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_search, "Search") { hint(NxButton.START) })
         onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
         onKidsLock?.let { add(TopIconAction(Res.drawable.menu_icon_lock, "Parent", onClick = it)) }
     }

@@ -31,6 +31,7 @@ import com.nxredux.mobile.ui.SettingsBlockMode
 import com.nxredux.mobile.ui.SettingsRowsBlock
 import com.nxredux.mobile.ui.SettingsWordList
 import com.nxredux.mobile.ui.listArtLabelEnd
+import com.nxredux.mobile.ui.smallScreen
 import com.nxredux.mobile.ui.bottomRowRoom
 
 /**
@@ -134,7 +135,7 @@ fun NxScreenScaffold(
                                     nxLabelEndPad(listWidth, insets.getLeft(this, dir).toDp(), insets.getRight(this, dir).toDp(), nxListInset())
                                 }
                                 NxList(rows, listSelection, onSelect, onOpen, Modifier.fillMaxSize(), listState = listState, rowHeightOverride = rowHeight, onLongPress = onLongPress, edgeMargin = 1,
-                                    endPadOverride = if (artBox) maxOf(endPad, listArtLabelEnd(listWidth.value, nxPageInset().end.value).dp) else endPad)
+                                    endPadOverride = if (artBox) maxOf(endPad, listArtLabelEnd(listWidth.value, nxPageInset().end.value, smallScreen()).dp) else endPad)
                             }
                         }
                     }

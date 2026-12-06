@@ -1133,7 +1133,7 @@ class ArtworkController(
     /** What [optimizeArt] would convert now ([OptimizePlan]), sized as listed. */
     suspend fun optimizePlan(): OptimizePlan = withContext(work) {
         val items = optimizeItems()
-        OptimizePlan(items.size, items.sumOf { it.bytes })
+        OptimizePlan(items.size, items.filter { !it.trim }.sumOf { it.bytes }, trims = items.count { it.trim })
     }
 
     /**
@@ -1170,6 +1170,7 @@ class ArtworkController(
                         ScrapeEngine.Optimized.KEPT -> Unit
                     }
                     if (r.settled) settled += item
+                    r.keep?.let { settled += it }
                     progress(i + 1, items.size)
                 }
             } finally {

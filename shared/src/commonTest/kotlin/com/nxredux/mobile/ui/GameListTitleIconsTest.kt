@@ -54,4 +54,15 @@ class GameListTitleIconsTest {
             assertEquals(art, icon.art)
         }
     }
+
+    // A small screen's title keeps the row: only the Layout icon stays (Recent, Search and the panel have their buttons).
+    @Test fun aSmallScreenKeepsOnlyTheLayoutAndInfoIcons() {
+        val icons = gameListTitleIcons(
+            emptyList(), {}, recentIcon = true, touch = false, touchscreen = true, onSearch = {}, onLayout = {}, onPanel = {},
+            layoutOnly = true,
+        )
+        assertEquals(listOf("Layout", panelLabel(false)), icons.map { it.description })
+        val kids = gameListTitleIcons(emptyList(), {}, recentIcon = true, touch = false, touchscreen = true, onLayout = {}, onKidsLock = {}, layoutOnly = true)
+        assertEquals(listOf("Layout", "Parent"), kids.map { it.description })
+    }
 }

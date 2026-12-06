@@ -4,16 +4,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -29,14 +26,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -52,12 +47,12 @@ import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_HEIGHT
 import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_WIDTH
 import com.nxredux.mobile.ui.nx.LayoutGlyph
 import com.nxredux.mobile.ui.nx.LocalNxColors
+import com.nxredux.mobile.settings.MenuCategory
+import com.nxredux.mobile.settings.MenuOrientation
+import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
-import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxColors
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
-import com.nxredux.mobile.ui.nx.nxModalButton
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.nxTextScale
@@ -85,96 +80,11 @@ internal fun layoutWordInk(colors: NxColors, lit: Boolean, inUse: Boolean): Colo
 /** The least room the layout menu keeps from each side of the screen. */
 private val MENU_SIDE_MARGIN = 16.dp
 
-/** The dropdown's columns for [count] choices: one row up to five, past that three wide (the game lists' nine as 3 × 3). */
-internal fun layoutMenuColumns(count: Int): Int = if (count > 5) 3 else count
-
 /** The scroll offset that shows the row spanning [top] to [bottom] in a [viewport]-tall window now at [scroll]: unchanged when it is in view, else the least move. */
 internal fun scrollToShow(scroll: Int, viewport: Int, top: Int, bottom: Int): Int = when {
     top < scroll -> top
     bottom > scroll + viewport -> (bottom - viewport).coerceAtLeast(0)
     else -> scroll
-}
-
-/**
- * The cell the d-pad's [button] moves to from [index] in a grid of [count] choices, [columns] wide: one step in its
- * direction, staying put at an edge (no wrap) or where the row below has no cell under it; other buttons stay put.
- */
-internal fun layoutMenuMove(index: Int, count: Int, columns: Int, button: NxButton): Int {
-    val col = index % columns
-    return when (button) {
-        NxButton.LEFT -> if (col > 0) index - 1 else index
-        NxButton.RIGHT -> if (col < columns - 1 && index + 1 < count) index + 1 else index
-        NxButton.UP -> if (index - columns >= 0) index - columns else index
-        NxButton.DOWN -> if (index + columns < count) index + columns else index
-        else -> index
-    }
-}
-
-/**
- * The main menu tab's Layout icon's dropdown, under the page's icons at its top right ([top]): the [choices]
- * ([MenuTabLayouts.choices]) as glyphs in a grid ([layoutMenuColumns] wide), [current] (the one in use) the bright glyph
- * ([layoutGlyphInk]), [highlighted] (the d-pad's) on the accent and named in the one caption line under the grid. A
- * tap picks a choice ([onPick]); a tap anywhere else closes it ([onDismiss]), as B does.
- */
-@Composable
-fun GameListLayoutMenu(
-    choices: List<GameListLayout>, current: Int, highlighted: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit,
-    top: Dp = MENU_TAB_ROW_HEIGHT,   // the icons' row's bottom: the main menu's ([MENU_ICONS_TOP] + [MENU_ICONS_ROW]) sit lower
-) {
-    if (choices.isEmpty()) return
-    val colors = LocalNxColors.current
-    val font = LocalNxFont.current
-    val columns = layoutMenuColumns(choices.size)
-    val named = highlighted.coerceIn(choices.indices)
-    // A tap gesture, not clickable: no full-screen ripple. Taps inside the panel stay there.
-    BoxWithConstraints(Modifier.fillMaxSize().background(LocalNxColors.current.scrimModal).pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
-        Column(
-            Modifier.align(Alignment.TopEnd)
-                .padding(top = top, end = nxPageInset().end - TOP_ICON_INSET)
-                // as wide as the grid or the longest caption, never past the screen less a margin each side
-                .widthIn(max = (maxWidth - MENU_SIDE_MARGIN * 2).coerceAtLeast(CELL)).width(IntrinsicSize.Max)
-                .background(colors.modalPanel, RoundedCornerShape(16.dp))
-                .pointerInput(Unit) { detectTapGestures { } }
-                .padding(6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            choices.indices.chunked(columns).forEach { row ->
-                Row { row.forEach { i -> LayoutGlyphCell(choices[i], lit = i == highlighted, inUse = i == current) { onPick(i) } } }
-            }
-            // Every label laid out, only the named one shown: the panel keeps the longest one's width as the d-pad moves.
-            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-                choices.forEachIndexed { i, layout ->
-                    Text(
-                        layout.label, color = colors.listText, fontFamily = font, fontSize = nxModalButton(), fontWeight = FontWeight.SemiBold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                        modifier = if (i == named) Modifier else Modifier.alpha(0f).clearAndSetSemantics { },   // role: an unseen label holding the caption's width
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** A choice's glyph on its cell, filled with the accent when [lit]: the main menu tab's dropdown, which names it in a caption. */
-@Composable
-private fun LayoutGlyphCell(choice: GameListLayout, lit: Boolean, inUse: Boolean, onTap: () -> Unit) {
-    val colors = LocalNxColors.current
-    // The touch area is the outer box, at least a finger's target; the filled cell inside keeps the dropdown's look.
-    Box(
-        Modifier.sizeIn(minWidth = CELL, minHeight = CELL)
-            .semantics { contentDescription = choice.label; role = Role.Button; selected = inUse }
-            .pointerInput(choice) { detectTapGestures { onTap() } },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.padding(2.dp)
-                .background(if (lit) colors.accent else Color.Transparent, CELL_SHAPE)
-                .padding(horizontal = 5.dp, vertical = 6.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            LayoutGlyph(choice.glyph, layoutGlyphInk(colors, lit, inUse), Modifier.size(LAYOUT_GLYPH_WIDTH, LAYOUT_GLYPH_HEIGHT))
-        }
-    }
 }
 
 /** A choice of the game list's Layout panel: its glyph over its name, the cell filled with the accent when [lit]. */
@@ -190,7 +100,7 @@ private fun LayoutPanelCell(choice: GameListLayout, lit: Boolean, inUse: Boolean
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        LayoutGlyph(choice.glyph, layoutGlyphInk(colors, lit, inUse), Modifier.size(LAYOUT_GLYPH_WIDTH, LAYOUT_GLYPH_HEIGHT))
+        LayoutGlyph(choice.glyph, layoutGlyphInk(colors, lit, inUse), Modifier.size(LAYOUT_GLYPH_WIDTH * GLYPH_SCALE, LAYOUT_GLYPH_HEIGHT * GLYPH_SCALE))
         Text(
             choice.label, color = layoutWordInk(colors, lit, inUse), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
             fontSize = 11.sp * scale, lineHeight = 14.sp * scale, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
@@ -199,17 +109,25 @@ private fun LayoutPanelCell(choice: GameListLayout, lit: Boolean, inUse: Boolean
 }
 
 /** The game list's Layout panel's width: four style cells side by side. */
-private val PANEL_WIDTH = 430.dp
+private val PANEL_WIDTH = 300.dp
 
 private val PANEL_SHAPE = RoundedCornerShape(16.dp)
 
 /** The space between the panel's blocks: the heading, the style cells, the value rows, the footer. */
 private val PANEL_GAP = 12.dp
 
-private val VALUE_ROW_HEIGHT = 36.dp
+private val VALUE_ROW_HEIGHT = 28.dp
+
+/** A value row's label and value, sp, a step over the style cells' words; and its line height. */
+private const val VALUE_TEXT = 12f
+private const val VALUE_LINE = 16f
+
 private val VALUE_ROW_SHAPE = RoundedCornerShape(50)
-private val VALUE_MIN_WIDTH = 118.dp
-private val ARROW_SIZE = 14.dp
+private val VALUE_MIN_WIDTH = 88.dp
+private val ARROW_SIZE = 12.dp
+
+/** The style cells' glyphs at this share of their size, to sit with the rows' text. */
+private const val GLYPH_SCALE = 0.8f
 
 /** A value row's plate: the accent faint where the pad is, else none, so the row sits on the panel's grey. */
 internal fun layoutRowPlate(colors: NxColors, focused: Boolean): Color =
@@ -222,29 +140,62 @@ internal fun layoutValueInk(colors: NxColors, focused: Boolean): Color = if (foc
 internal fun layoutArrowInk(colors: NxColors, focused: Boolean): Color = if (focused) colors.main else colors.inkIdle
 
 /**
- * The game list's Layout panel, under the page's icons at its top right ([top]), on the modal panels' grey: the four style
- * cells (a glyph over its name; the Carousel's glyph in the stored orientation, [GameListLayouts.cell]),
- * then a value row per option of the stored style ([GameListLayouts.sections]), its name left and its value between ◀ and
- * ▶ right. The style in use is bright, the pad's [highlighted] cell on the accent or row on a faint plate, its value and
- * arrows bright while it is the pad's. A tap on a cell applies it ([onPick]), on an arrow steps its row ([onStep]); the panel stays. A tap anywhere else closes it
- * ([onDismiss]). It scrolls when taller than the screen, keeping the highlighted item in view.
+ * The game list's Layout panel ([LayoutPanel]): the four styles (the Carousel's glyph in the stored orientation,
+ * [GameListLayouts.cell]), then a value row per option of the stored style ([GameListLayouts.sections]).
  */
 @Composable
 fun GameListLayoutPanel(
     look: GameListLook, dual: Boolean, highlighted: LayoutPanelItem,
     onPick: (LayoutPanelItem) -> Unit, onStep: (LayoutSection, Int) -> Unit, onDismiss: () -> Unit, top: Dp,
 ) {
-    val colors = LocalNxColors.current
-    val font = LocalNxFont.current
-    val scale = nxTextScale()
-    val scroll = rememberScrollState()
     val sections = GameListLayouts.sections(look.style, dual)
+    LayoutPanel(
+        cells = GameListLayouts.all.indices.map { GameListLayouts.cell(it, look, dual) },
+        cellInUse = GameListLayouts.inUse(LayoutSection.LAYOUT, look),
+        rows = sections.filter { it != LayoutSection.LAYOUT }.map { it to GameListLayouts.values(it, look.style)[GameListLayouts.inUse(it, look)] },
+        highlighted, onPick, onStep, onDismiss, top,
+    )
+}
+
+/**
+ * A main menu tab's Layout panel ([LayoutPanel]): the four styles (the Carousel's glyph in the tab's orientation where it
+ * turns, [MenuTabLayouts.cells]), then the Consoles tab's Carousel Orientation row ([MenuTabLayouts.sections]).
+ */
+@Composable
+fun MenuTabLayoutPanel(
+    category: MenuCategory, style: MenuStyle, orientation: MenuOrientation, highlighted: LayoutPanelItem,
+    onPick: (LayoutPanelItem) -> Unit, onStep: (LayoutSection, Int) -> Unit, onDismiss: () -> Unit, top: Dp,
+) {
+    LayoutPanel(
+        cells = MenuTabLayouts.cells(category, orientation),
+        cellInUse = MenuTabLayouts.styleIndex(style),
+        rows = MenuTabLayouts.sections(category, style).filter { it != LayoutSection.LAYOUT }
+            .map { it to MenuTabLayouts.orientations[MenuTabLayouts.orientationIndex(orientation)].label },
+        highlighted, onPick, onStep, onDismiss, top,
+    )
+}
+
+/**
+ * A Layout panel, under the page's icons at its top right ([top]), on the modal panels' grey: the style [cells] (a glyph
+ * over its name), then the value [rows] (a section and its value in use), each its name left and its value between ◀
+ * and ▶ right. The style in use ([cellInUse]) is bright, the pad's [highlighted] cell on the accent or row on a faint
+ * plate, its value and arrows bright while it is the pad's. A tap on a cell applies it ([onPick]), on an arrow steps its
+ * row ([onStep]); the panel stays. A tap anywhere else closes it ([onDismiss]). It scrolls when taller than the screen,
+ * keeping the highlighted item in view.
+ */
+@Composable
+private fun LayoutPanel(
+    cells: List<GameListLayout>, cellInUse: Int, rows: List<Pair<LayoutSection, String>>, highlighted: LayoutPanelItem,
+    onPick: (LayoutPanelItem) -> Unit, onStep: (LayoutSection, Int) -> Unit, onDismiss: () -> Unit, top: Dp,
+) {
+    val colors = LocalNxColors.current
+    val scroll = rememberScrollState()
     val content = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val placed = remember { mutableMapOf<LayoutPanelItem, LayoutCoordinates>() }
     val viewport = remember { intArrayOf(0) }
     var measured by remember { mutableIntStateOf(0) }   // bumps when the window lays out differently
     val lit = highlighted
-    LaunchedEffect(lit, measured, sections) {
+    LaunchedEffect(lit, measured, rows.size) {
         val coords = placed[lit]?.takeIf { it.isAttached } ?: return@LaunchedEffect
         val bounds = content[0]?.takeIf { it.isAttached }?.localBoundingBoxOf(coords) ?: return@LaunchedEffect
         scroll.scrollTo(scrollToShow(scroll.value, viewport[0], bounds.top.toInt(), bounds.bottom.toInt()))
@@ -252,10 +203,14 @@ fun GameListLayoutPanel(
     fun Modifier.placed(item: LayoutPanelItem) = onGloballyPositioned { placed[item] = it }
     // A tap gesture, not clickable: no full-screen ripple. Taps inside the panel stay there.
     BoxWithConstraints(Modifier.fillMaxSize().background(LocalNxColors.current.scrimModal).pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
+        // Under the icons where it fits beside the page's edge; on a screen too narrow for that, centred with even margins.
+        val endPad = nxPageInset().end - TOP_ICON_INSET
+        val panelWidth = PANEL_WIDTH.coerceAtMost((maxWidth - MENU_SIDE_MARGIN * 2).coerceAtLeast(CELL))
+        val underIcons = panelWidth + endPad + MENU_SIDE_MARGIN <= maxWidth
         Column(
-            Modifier.align(Alignment.TopEnd)
-                .padding(top = top, end = nxPageInset().end - TOP_ICON_INSET)
-                .width(PANEL_WIDTH.coerceAtMost((maxWidth - MENU_SIDE_MARGIN * 2).coerceAtLeast(CELL)))
+            Modifier.align(if (underIcons) Alignment.TopEnd else Alignment.TopCenter)
+                .padding(top = top, end = if (underIcons) endPad else 0.dp)
+                .width(panelWidth)
                 .heightIn(max = (maxHeight - top - MENU_SIDE_MARGIN).coerceAtLeast(CELL))
                 .background(colors.modalPanel, PANEL_SHAPE)
                 .pointerInput(Unit) { detectTapGestures { } }
@@ -268,24 +223,16 @@ fun GameListLayoutPanel(
                     .nxScrollFade(scroll).verticalScroll(scroll),
             ) {
                 Column(Modifier.onGloballyPositioned { content[0] = it }, verticalArrangement = Arrangement.spacedBy(PANEL_GAP)) {
-                    val styleInUse = GameListLayouts.inUse(LayoutSection.LAYOUT, look)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GameListLayouts.all.indices.forEach { i ->
+                        cells.forEachIndexed { i, cell ->
                             val item = LayoutPanelItem(LayoutSection.LAYOUT, i)
-                            LayoutPanelCell(
-                                GameListLayouts.cell(i, look, dual), lit = item == lit, inUse = i == styleInUse,
-                                Modifier.weight(1f).placed(item),
-                            ) { onPick(item) }
+                            LayoutPanelCell(cell, lit = item == lit, inUse = i == cellInUse, Modifier.weight(1f).placed(item)) { onPick(item) }
                         }
                     }
-                    val rows = sections.filter { it != LayoutSection.LAYOUT }
                     if (rows.isNotEmpty()) Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        rows.forEach { section ->
+                        rows.forEach { (section, value) ->
                             val item = LayoutPanelItem(section)
-                            LayoutValueRow(
-                                section.label, GameListLayouts.values(section, look.style)[GameListLayouts.inUse(section, look)],
-                                focused = item == lit, Modifier.placed(item),
-                            ) { onStep(section, it) }
+                            LayoutValueRow(section.label, value, focused = item == lit, Modifier.placed(item)) { onStep(section, it) }
                         }
                     }
                 }
@@ -303,6 +250,8 @@ private fun LayoutValueRow(label: String, value: String, focused: Boolean, modif
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val scale = nxTextScale()
+    val textSize = VALUE_TEXT.sp * scale
+    val lineHeight = VALUE_LINE.sp * scale
     Row(
         modifier.fillMaxWidth().heightIn(min = VALUE_ROW_HEIGHT)
             .background(layoutRowPlate(colors, focused), VALUE_ROW_SHAPE)
@@ -310,28 +259,28 @@ private fun LayoutValueRow(label: String, value: String, focused: Boolean, modif
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            label, color = colors.main, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 16.sp * scale,
-            lineHeight = 20.sp * scale, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            label, color = colors.main, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = textSize,
+            lineHeight = lineHeight, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            LayoutArrow(left = true, layoutArrowInk(colors, focused), "Previous value") { onStep(-1) }
+            LayoutArrow(left = true, layoutArrowInk(colors, focused), "Previous value", ARROW_SIZE) { onStep(-1) }
             Text(
                 value, color = layoutValueInk(colors, focused), fontFamily = font, fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp * scale, lineHeight = 20.sp * scale, maxLines = 1, textAlign = TextAlign.Center,
+                fontSize = textSize, lineHeight = lineHeight, maxLines = 1, textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(min = VALUE_MIN_WIDTH),
             )
-            LayoutArrow(left = false, layoutArrowInk(colors, focused), "Next value") { onStep(1) }
+            LayoutArrow(left = false, layoutArrowInk(colors, focused), "Next value", ARROW_SIZE) { onStep(1) }
         }
     }
 }
 
-/** A value row's ◀ or ▶: a 14 dp chevron in [ink], a tap target 4 dp round it. */
+/** A value row's ◀ or ▶: an [arrowSize] chevron in [ink], a tap target 4 dp round it. */
 @Composable
-private fun LayoutArrow(left: Boolean, ink: Color, description: String, onTap: () -> Unit) {
+private fun LayoutArrow(left: Boolean, ink: Color, description: String, arrowSize: Dp, onTap: () -> Unit) {
     Canvas(
         Modifier.semantics { contentDescription = description; role = Role.Button }
             .pointerInput(left) { detectTapGestures { onTap() } }
-            .padding(4.dp).size(ARROW_SIZE),
+            .padding(4.dp).size(arrowSize),
     ) {
         val u = size.width / 14f
         val path = Path().apply {

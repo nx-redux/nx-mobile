@@ -1496,8 +1496,11 @@ class AppState(
             return menu.copy(layoutMenu = prev.layoutMenu.takeIf { GameListLayouts.shows(it, deps.settings.gameListStyle, _dualMenu.value) } ?: layoutPanelOpening())
         }
         if (prev is Screen.Systems && prev.layoutMenu != null && menu is Screen.Systems && prev.category == menu.category) {
-            val choices = prev.category?.let(MenuTabLayouts::choices).orEmpty()
-            if (choices.isNotEmpty()) return menu.copy(layoutMenu = prev.layoutMenu.coerceIn(0, choices.lastIndex))
+            val category = prev.category
+            if (category != null && MenuTabLayouts.choices(category).isNotEmpty()) {
+                val sections = MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category))
+                return menu.copy(layoutMenu = prev.layoutMenu.takeIf { it.section in sections } ?: menuPanelOpening(category))
+            }
         }
         val draft = when (prev) {
             is Screen.Systems -> prev.search
@@ -2983,9 +2986,7 @@ class AppState(
             is Screen.Systems -> {
                 val category = s.category ?: return
                 if (s.menu != null || s.search != null || MenuTabLayouts.choices(category).isEmpty()) return
-                val style = MenuStyles.styleOf(deps.settings.menuStyles, category)
-                val orientation = MenuStyles.orientationOf(deps.settings.menuOrientations, category)
-                _screen.value = s.copy(layoutMenu = if (s.layoutMenu != null) null else MenuTabLayouts.indexOf(category, style, orientation))
+                _screen.value = s.copy(layoutMenu = if (s.layoutMenu != null) null else menuPanelOpening(category))
             }
             else -> Unit
         }
@@ -3058,16 +3059,59 @@ class AppState(
         }
     }
 
-    /** The main menu tab's Layout dropdown has the buttons: the d-pad moves in its grid ([layoutMenuMove]), A picks, B closes. */
-    private fun onLayoutMenuButton(s: Screen.Systems, at: Int, button: NxButton) {
-        val count = s.category?.let(MenuTabLayouts::choices)?.size ?: 0
+    /** A main menu tab's Layout panel opens on its layout in use. */
+    private fun menuPanelOpening(category: MenuCategory): LayoutPanelItem =
+        LayoutPanelItem(LayoutSection.LAYOUT, MenuTabLayouts.styleIndex(MenuStyles.styleOf(deps.settings.menuStyles, category)))
+
+    /**
+     * A main menu tab's Layout panel has the buttons, as the game list's: the d-pad moves through it ([layoutPanelMove]);
+     * A applies a style cell or steps a value row forward; LEFT and RIGHT on a value row step it at once; B closes the panel.
+     */
+    private fun onLayoutMenuButton(s: Screen.Systems, at: LayoutPanelItem, button: NxButton) {
+        val category = s.category ?: return
+        val style = MenuStyles.styleOf(deps.settings.menuStyles, category)
+        val onValueRow = at.section != LayoutSection.LAYOUT
         when (button) {
-            NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT ->
-                if (count > 0) _screen.value = s.copy(layoutMenu = layoutMenuMove(at, count, layoutMenuColumns(count), button))
-            NxButton.A -> pickLayout(at)
+            NxButton.LEFT, NxButton.RIGHT, NxButton.UP, NxButton.DOWN ->
+                if (onValueRow && (button == NxButton.LEFT || button == NxButton.RIGHT)) stepMenuLayoutRow(at.section, if (button == NxButton.LEFT) -1 else 1)
+                else _screen.value = s.copy(layoutMenu = layoutPanelMove(MenuTabLayouts.sections(category, style), at, button, MenuTabLayouts.styleIndex(style)))
+            NxButton.A -> if (onValueRow) stepMenuLayoutRow(at.section, 1) else pickMenuLayoutItem(at)
             NxButton.B -> _screen.value = s.copy(layoutMenu = null)
             else -> Unit
         }
+    }
+
+    /**
+     * A style cell picked in a main menu tab's Layout panel, by A or a tap: the tab's layout applies at once (a Carousel in
+     * its stored orientation) and the panel stays open on it, the Consoles tab's Carousel showing its Orientation row.
+     */
+    fun pickMenuLayoutItem(item: LayoutPanelItem) {
+        val s = _screen.value as? Screen.Systems ?: return
+        val category = s.category ?: return
+        if (s.layoutMenu == null || item.section != LayoutSection.LAYOUT) return
+        val cell = MenuTabLayouts.cells(category, MenuStyles.orientationOf(deps.settings.menuOrientations, category)).getOrNull(item.index) ?: return
+        applyMenuTabLayout(s, category, item, style = cell.style)
+    }
+
+    /** A main menu tab's Layout panel's value row stepped [delta] values (LEFT, RIGHT or A on it, or a tap on its arrows), wrapping. */
+    fun stepMenuLayoutRow(section: LayoutSection, delta: Int) {
+        val s = _screen.value as? Screen.Systems ?: return
+        val category = s.category ?: return
+        if (s.layoutMenu == null || section !in MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category))) return
+        if (section != LayoutSection.ORIENTATION) return
+        val now = MenuTabLayouts.orientationIndex(MenuStyles.orientationOf(deps.settings.menuOrientations, category))
+        val next = MenuTabLayouts.orientations[(now + delta).mod(MenuTabLayouts.orientations.size)]
+        applyMenuTabLayout(s, category, LayoutPanelItem(section), orientation = next.orientation)
+    }
+
+    /** [category]'s [style] and [orientation] as given, in Settings → Layouts; the open panel stays, its highlight on [highlight]. */
+    private fun applyMenuTabLayout(s: Screen.Systems, category: MenuCategory, highlight: LayoutPanelItem, style: MenuStyle? = null, orientation: MenuOrientation? = null) {
+        style?.let { deps.settings.menuStyles = deps.settings.menuStyles + (category to it) }
+        orientation?.let { deps.settings.menuOrientations = deps.settings.menuOrientations + (category to it) }
+        gridColumns = 0   // a Grid reports its own columns on its first layout
+        _layoutPicks.value++
+        _screen.value = s.copy(layoutMenu = highlight)
+        if (category == MenuCategory.HOME) rebuildHomeTab()
     }
 
     /**
