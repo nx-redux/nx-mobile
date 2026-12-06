@@ -177,3 +177,8 @@ icon shows.
 Nintendo 3DS selected. The console logos stacked down the middle, the selected one in the accent over its controller,
 the others grey with their counts, fading at the top and bottom edges. On nx_333 the stack is at 85%, as its
 horizontal row, and only the Layout icon shows.
+
+## Consoles, Minimal (`consoles-minimal.webp`)
+
+Game Boy Advance selected. The console names as a list, the selected one larger and in the accent, the others
+outlined; no title, the icons alone at the top right (the Layout icon alone on nx_333).
