@@ -220,7 +220,7 @@ internal fun HomeTopDetails(
     val facts = homeFacts(row, gameInfo(row), stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName, now())
     val tool = (row as? MainRow.PinnedTool)?.row?.kind
     Box(
-        Modifier.fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp),
+        Modifier.fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed().padding(bottom = HOME_NAME_PAD.dp, start = u.insetStart.dp, end = u.insetEnd.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         HomeDetailsLine(homeTopName(row, stats), kind, facts, toolKind = tool, nameOnly = smallScreen())

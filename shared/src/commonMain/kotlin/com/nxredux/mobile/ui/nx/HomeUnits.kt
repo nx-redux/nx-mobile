@@ -47,22 +47,23 @@ internal const val HOME_VIEW_TOP = HOME_GRID_TOP - 20f
 internal const val HOME_TOP_ROW = 35f
 
 /** The room between the name's line and the grid: the selection ring's reach and more. */
-private const val HOME_NAME_GAP = 14f
+private const val HOME_NAME_GAP = 10f
 
 /** The name's line's top in a tabbed page's body (which starts [MENU_TOP_ROW_ROOM] down): right under the top row. */
 internal fun homeDetailsTop(u: HomeUnits): Float = u.edge + HOME_TOP_ROW - MENU_TOP_ROW_ROOM.value
 
-/** The name's line's height. */
+/** The name's line's height: the name centred in its top 20, [HOME_NAME_PAD] under it. */
 @Suppress("UNUSED_PARAMETER")
 internal fun homeDetailsHeight(u: HomeUnits): Float = HOME_NAME_H
-private const val HOME_NAME_H = 20f
+private const val HOME_NAME_H = 24f
+/** Under the name, inside its line: the name sits nearer the tabs than the grid. */
+internal const val HOME_NAME_PAD = 4f
 
 /** The foot of the name's line in [u]'s body. */
 private fun homeNameFoot(u: HomeUnits): Float = homeDetailsTop(u) + HOME_NAME_H
 
 /**
- * The first grid row's top in [u]'s body: [HOME_NAME_GAP] under the name's line, about the room between the tab
- * words and the name, so the name sits evenly between them.
+ * The first grid row's top in [u]'s body: [HOME_NAME_GAP] under the name's line, room for the selection ring.
  */
 internal fun homeGridTop(u: HomeUnits): Float = homeNameFoot(u) + HOME_NAME_GAP
 

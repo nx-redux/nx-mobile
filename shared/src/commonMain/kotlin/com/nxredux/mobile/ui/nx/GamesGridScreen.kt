@@ -263,7 +263,7 @@ private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () 
     val font = LocalNxFont.current
     val nameOnly = smallScreen()
     Box(
-        Modifier.fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp + iconsRoom),
+        Modifier.fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed().padding(bottom = HOME_NAME_PAD.dp, start = u.insetStart.dp, end = u.insetEnd.dp + iconsRoom),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

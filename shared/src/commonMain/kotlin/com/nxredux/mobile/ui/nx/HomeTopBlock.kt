@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.Layout
@@ -182,6 +184,8 @@ internal fun HomeDetailsLine(name: String, kind: HomeKind, facts: HomeFacts, mod
         Text(
             name, color = colors.accent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f),
             lineHeight = homeSp(20f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            // The line's spare height split evenly over and under the glyphs, so the name sits in the middle of its line.
+            style = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
         )
         if (!nameOnly) Box(Modifier.padding(start = 6.dp).weight(1f, fill = false)) { HomeFactsRow(facts, colors.listText) }
     }

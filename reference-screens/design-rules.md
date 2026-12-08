@@ -88,15 +88,17 @@ Every Home layout and the Games tab share one frame, top to bottom:
 |---|---|---|
 | Top edge | 12 touch-only, 0 framed ([SCREEN_EDGE], [menuEdge]) | nothing |
 | Top row (overlay) | 35 ([HOME_TOP_ROW]) | the tab words, the icons |
-| Name line | 20 ([HOME_NAME_H]), right under the top row | the selection's details |
-| Gap | 14 ([HOME_NAME_GAP]) | nothing; the selection ring fits in it |
+| Name line | 24 ([HOME_NAME_H]): the name in its top 20, 4 padding under ([HOME_NAME_PAD]) | the selection's details |
+| Gap | 10 ([HOME_NAME_GAP]) | nothing; the selection ring fits in it |
 | Content | the rest | the grid, list or carousel |
 | Bottom fade | 20 ([HOME_FADE]), where the bottom overlay begins | the content fading into black |
 | Bottom row (overlay) | 44 with tools; 36 with only hints; none when empty | pinned tools and button hints |
 | Bottom edge | 12 touch-only, 0 framed; 12 on every device when the bottom row is dropped ([HOME_EMPTY_ROW_EDGE]) | nothing |
 
 - The frame is the same on every screen size.
-- The name sits evenly between the tab words and the first row of the content.
+- The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the
+  tab words than the content. Its text splits its spare line height evenly over and under the letters, so the badge,
+  the name and the facts share one centre.
 
 ## 2.2 Name line
 
@@ -144,20 +146,20 @@ Adds to Parts 1 and 2.
 
 ## 3.2 Where it starts
 
-- The first row (Continue) starts at top row 35 + name 20 + gap 14 = **69** below the top edge (81 on a touch-only
+- The first row (Continue) starts at top row 35 + name 24 + gap 10 = **69** below the top edge (81 on a touch-only
   device, with the 12 edge). The ring clears the name.
 
 ## 3.3 Scrolling
 
 - The first row rests at the top.
-- Any later row is centred in the visible room: from under the name to the bottom row's top (the screen's bottom less
-  12 when the bottom row is dropped). So the centred place follows the bottom row's state; the rows, tiles and start do
-  not.
+- Any later row is centred in the visible room: from the name line's foot (its padding included) to the bottom row's
+  top (the screen's bottom less 12 when the bottom row is dropped). So the centred place follows the bottom row's
+  state; the rows, tiles and start do not.
 - The last row stops with its ring clear of the bottom fade.
 
 ## 3.4 Fades
 
-- The top fade (20, from under the name) shows only once the grid has scrolled.
+- The top fade (20, from the name line's foot, its padding included) shows only once the grid has scrolled.
 - The bottom fade is always there: the content fades out over its last 20 dp, then solid black runs to the screen's
   bottom.
 - Rows scroll under both fades.
