@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.smallScreen
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
@@ -117,7 +118,7 @@ internal fun GamesGridScreen(
         val u = remember(home, art) { gamesGridUnits(home, art) }
         LaunchedEffect(u.cols, layoutKey, onColumns, art) { onColumns(gamesGridColumns(u.cols, art)) }
         // Home's handheld placing on every screen: the top block above, no strip or dock below.
-        val g = remember(u) { HomeGridGeometry(HOME_GRID_TOP, HOME_VIEW_TOP, u.h) }
+        val g = remember(u) { homeHandheldGeometry(u, u.h) }
         val across = gamesGridColumns(u.cols, art)
         val portrait = frame.portrait
         val mode = LocalUnselectedArt.current
@@ -251,14 +252,18 @@ private fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, m
 
 private val TILE_RADIUS = 8.dp
 
-/** The selected game's name in the accent, its place in the list, its console and its stats line, on one line under the tab words. */
+/**
+ * The selected game's name in the accent, its place in the list, its console and its stats line, on one line under the
+ * tab words; on a small screen the name alone, which they would crowd out.
+ */
 @Composable
 private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, iconsRoom: Dp) {
     val entry = entries.getOrNull(selection()) ?: return
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
+    val nameOnly = smallScreen()
     Box(
-        Modifier.fillMaxWidth().height(HOME_DETAILS_H.dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp + iconsRoom),
+        Modifier.fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp + iconsRoom),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -266,6 +271,7 @@ private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () 
                 entry.shown, color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f), lineHeight = homeSp(20f),
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
             )
+            if (nameOnly) return@Row
             place()?.let { Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(13f), maxLines = 1, softWrap = false) }
             Text(entry.system.displayName, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(12f), lineHeight = homeSp(16f), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 4.dp))
             HomeFactsLine(line(), homeSp(12f), Modifier.weight(1f).height(homeSp(16f).value.dp))

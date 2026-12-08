@@ -499,7 +499,7 @@ internal fun GameListFrame(
             if (topTabs != null) topTabs(titleIcons.value.size)
             if (tabbed || iconsUp || place.title == GameListTitle.TITLE || place.title == GameListTitle.HOME_GRID) TitleIcons(
                 titleIcons,
-                Modifier.align(Alignment.TopEnd).then(fixed).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = inset.end - TOP_ICON_INSET),
+                Modifier.align(Alignment.TopEnd).then(fixed).offset(y = -menuTopLift()).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = inset.end - TOP_ICON_INSET),
                 scrim = untitledNames,   // the names run on up under them
             )
             emptyText?.let {

@@ -707,7 +707,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                                 MenuStyles.orientationOf(state.settings.menuOrientations, category), highlighted = at,
                                 onPick = state::pickMenuLayoutItem, onStep = state::stepMenuLayoutRow,
                                 onDismiss = { state.onButton(NxButton.B) },
-                                top = MENU_ICONS_TOP + MENU_ICONS_ROW,
+                                top = MENU_ICONS_TOP + MENU_ICONS_ROW - menuTopLift(),
                             )
                         }
                     }
@@ -919,8 +919,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             look = GameListLook.of(state.settings), dual = dual, highlighted = at,
             onPick = state::pickLayoutItem, onStep = state::stepLayoutRow,
             onDismiss = state::closeLayoutMenu,
-            // every game list keeps its icons where every main menu tab has them
-            top = MENU_ICONS_TOP + MENU_ICONS_ROW,
+            // under the icons, wherever the top row puts them ([menuTopLift]), as on every main menu tab
+            top = MENU_ICONS_TOP + MENU_ICONS_ROW - menuTopLift(),
         )
     }
     // The Games tab's is START's global search (the main menu's prompt); any other list's is its own search.

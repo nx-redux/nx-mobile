@@ -78,7 +78,6 @@ internal fun HomeListScreen(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onHint: ((NxButton) -> Unit)?,
     onLayout: (HomeFrame) -> Unit, modifier: Modifier = Modifier, tabMenu: Boolean = false, iconsRoom: Dp = 0.dp, layoutKey: Any? = null,
     gameLine: (GameEntry) -> List<InfoLine> = { emptyList() }, iconsWidth: Dp = 0.dp,
-    hintsShown: Boolean = false,   // the bottom row's hints: with pinned tools, the bottom band shows ([HomeBottomBand])
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
@@ -126,7 +125,7 @@ internal fun HomeListScreen(
                 view.top?.let { gamePictures(it, null, frame.portrait).urls.firstOrNull() }, selection, u, onSelect, onOpen, onLongPress,
             )
         } else {
-            HomeBottomBand(u, shown = strip.isNotEmpty() || hintsShown)
+            HomeBottomBand(u, hasTools = strip.isNotEmpty())
             HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
         }
     }

@@ -118,7 +118,7 @@ internal fun HomeCarouselScreen(
         val strip = remember(rows, end) { (end until rows.size).toList() }
         // The row's box ends where every page's content does, over the bottom row the tools sit in.
         val bottom = homeViewBottom(u, strip.isNotEmpty())
-        val top = if (tv) HOME_TV_GRID_TOP - 40f else HOME_DETAILS_H
+        val top = if (tv) HOME_TV_GRID_TOP - 40f else homeGridTop(u)
         // A short box (a small screen): the selected card at the left with its details beside it, as a game list's
         // Carousel there ([HomeLeftCarousel]).
         if (!tv && carouselLeftAnchored(bottom - top)) {

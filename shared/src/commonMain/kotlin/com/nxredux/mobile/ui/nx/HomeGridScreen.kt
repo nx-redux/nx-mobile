@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.smallScreen
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
@@ -64,7 +65,6 @@ internal fun HomeGridScreen(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onLayout: (HomeFrame) -> Unit,
     gameInfo: (MainRow) -> GameInfo?, signedIn: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
     stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L }, iconsWidth: Dp = 0.dp,
-    hintsShown: Boolean = false,   // the bottom row's hints: with pinned tools, the bottom band shows ([HomeBottomBand])
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
@@ -157,7 +157,7 @@ internal fun HomeGridScreen(
             HomeTvDetails(rows, selection, stats, view, gameInfo, stored, signedIn, now, u, monthCells)
         } else {
             HomeBottomFade(u.h)   // the standard fade at the screen's edge
-            HomeBottomBand(u, shown = strip.isNotEmpty() || hintsShown)
+            HomeBottomBand(u, hasTools = strip.isNotEmpty())
             HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
             HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, now, iconsWidth)
         }
@@ -220,9 +220,9 @@ internal fun HomeTopDetails(
     val facts = homeFacts(row, gameInfo(row), stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName, now())
     val tool = (row as? MainRow.PinnedTool)?.row?.kind
     Box(
-        Modifier.fillMaxWidth().height(HOME_DETAILS_H.dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp),
+        Modifier.fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        HomeDetailsLine(homeTopName(row, stats), kind, facts, toolKind = tool)
+        HomeDetailsLine(homeTopName(row, stats), kind, facts, toolKind = tool, nameOnly = smallScreen())
     }
 }

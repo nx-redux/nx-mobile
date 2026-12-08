@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import kotlin.math.floor
@@ -13,10 +14,10 @@ enum class HomeShelf(val label: String) { NEW("New"), NOT_STARTED("Not started")
 internal const val HOME_PAGE_MARGIN = 8f
 private const val RING_ROOM = NX_TILE_RING   // clear above and below the tiles, for the selected game's ring
 /** Home's tiles' start, dp from the body's left: the page inset on that side ([HomeFrame.insetStart]). */
-internal fun homeInsetStart(f: HomeFrame): Float = f.insetStart ?: pageInset(f.portrait)
+internal fun homeInsetStart(f: HomeFrame): Float = f.insetStart ?: PAGE_INSET_TOUCH
 
 /** Home's tiles' end, dp from the body's right ([HomeFrame.insetEnd]). */
-internal fun homeInsetEnd(f: HomeFrame): Float = f.insetEnd ?: pageInset(f.portrait)
+internal fun homeInsetEnd(f: HomeFrame): Float = f.insetEnd ?: PAGE_INSET_TOUCH
 
 /**
  * Home's body as last laid out: [w] × [h] dp between the bars, the [portrait] type, and the menu area's [menuRatio].
@@ -33,8 +34,12 @@ internal fun homeInsetEnd(f: HomeFrame): Float = f.insetEnd ?: pageInset(f.portr
 data class HomeFrame(
     val w: Float, val h: Float, val portrait: Boolean, val menuRatio: Float? = null, val textScale: Float = 1f,
     val titleHidden: Boolean = false, val statsHidden: Boolean = false, val stripScale: Float = 1f,
-    val insetStart: Float? = null, val insetEnd: Float? = null, val inSkin: Boolean = false,
+    val insetStart: Float? = null, val insetEnd: Float? = null, val inSkin: Boolean = false, val edge: Float = 0f,
+    val hints: Boolean = true,
 )
+
+/** Whether the main menu's bottom row shows button hints ([HomeFrame.hints]); the main menu provides it. */
+val LocalBottomHints = compositionLocalOf { true }
 
 /** The top tab row's room Home's body takes with none there ([HomeFrame.titleHidden]). */
 private val HOME_TITLE_ROOM = MENU_TAB_ROW_HEIGHT.value

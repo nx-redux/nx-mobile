@@ -13,21 +13,20 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /**
- * Every screen's side inset, dp, upright, sideways and on a tablet-class window (short side 600 dp or more): a gutter
- * plus a list row's inset ([nxListInset]: 16 + 14, 24 + 14, 48 + 14).
+ * The margin a touch-only phone's screen keeps from the device's edge, dp, which runs nearly to it; with a controller
+ * ([LocalControllerConnected]: a handheld's own, or one the phone clips into) the screen sits in a frame already, so
+ * its pages go without it: above and below the main menu's rows, and at the sides ([PAGE_INSET_FRAMED]).
  */
-internal const val PAGE_INSET_UPRIGHT = 30f
-internal const val PAGE_INSET_SIDEWAYS = 38f
-internal const val PAGE_INSET_TABLET = 62f
-/** Inside a pad skin's frame: half the upright inset, the frame and its bezel being a margin already. */
-internal const val PAGE_INSET_SKIN = 15f
+internal const val SCREEN_EDGE = 12f
 
-/** The page inset, dp, before any camera cutout: [tablet], else [portrait] or not. */
-internal fun pageInset(portrait: Boolean, tablet: Boolean = false): Float = when {
-    tablet -> PAGE_INSET_TABLET
-    portrait -> PAGE_INSET_UPRIGHT
-    else -> PAGE_INSET_SIDEWAYS
-}
+/**
+ * With a controller or inside a pad skin's frame, on any screen: the frame and its bezel being a margin already, only
+ * a highlight's room ([nxListInset]) and a hair.
+ */
+internal const val PAGE_INSET_FRAMED = 15f
+
+/** A touch-only device's side inset, dp, on any screen: the framed one and [SCREEN_EDGE], the margin on every side. */
+internal const val PAGE_INSET_TOUCH = PAGE_INSET_FRAMED + SCREEN_EDGE
 
 /** One side's inset from the screen's edge, dp: the page [inset], or the camera [cutout] on that side when deeper. */
 internal fun pageInsetSide(inset: Float, cutout: Float): Float = maxOf(inset, cutout)
@@ -45,18 +44,16 @@ internal data class PageInset(val start: Dp, val end: Dp) {
 }
 
 /**
- * Every screen's side insets (the in-game menu's too, not the game screen's), from the screen's edge: [pageInset] on
- * each side, or the camera cutout on that side when deeper ([pageInsetSide]; the Fold cover held sideways: 40 dp on the
- * camera's side, 38 dp on the other; upright the hole is in the status bar, 30 dp both). The page roots pad only the
- * vertical cutout ([nxScreenInsets]), so the side cutout counts here, once. Inside a pad skin's frame ([LocalInSkin]):
- * [PAGE_INSET_SKIN], the frame being a margin already. A 3-button navigation bar on a side is a
+ * Every screen's side insets (the in-game menu's too, not the game screen's), from the screen's edge: [PAGE_INSET_TOUCH]
+ * on each side, or inside a pad skin's frame ([LocalInSkin]) or with a controller [PAGE_INSET_FRAMED]; or the camera
+ * cutout on that side when deeper ([pageInsetSide]; upright the hole is in the status bar). The page roots pad only the
+ * vertical cutout ([nxScreenInsets]), so the side cutout counts here, once. A 3-button navigation bar on a side is a
  * visible edge the roots pad by: the inset is measured from it, and the cutout counts past it.
  */
 @Composable
 internal fun nxPageInset(): PageInset {
-    val window = LocalWindowSize.current
     val inSkin = LocalInSkin.current
-    val inset = if (inSkin) PAGE_INSET_SKIN else pageInset(LocalPortrait.current, tablet = minOf(window.width, window.height) >= 600.dp)
+    val inset = if (inSkin || LocalControllerConnected.current) PAGE_INSET_FRAMED else PAGE_INSET_TOUCH
     val density = LocalDensity.current
     val dir = LocalLayoutDirection.current
     val cutout = WindowInsets.displayCutout

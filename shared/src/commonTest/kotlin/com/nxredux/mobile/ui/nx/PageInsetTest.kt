@@ -5,28 +5,19 @@ import kotlin.test.assertEquals
 
 /** Every screen's side inset ([nxPageInset]): Home List's, with the camera cutout counted inside it. */
 class PageInsetTest {
-    @Test fun the_inset_is_home_lists_old_gutter_plus_the_row_inset() {
-        assertEquals(30f, pageInset(portrait = true))
-        assertEquals(38f, pageInset(portrait = false))
-        assertEquals(62f, pageInset(portrait = true, tablet = true))
-        assertEquals(62f, pageInset(portrait = false, tablet = true))
+    @Test fun a_touch_only_device_keeps_the_screen_edge_beyond_the_framed_inset() {
+        assertEquals(15f, PAGE_INSET_FRAMED)
+        assertEquals(27f, PAGE_INSET_TOUCH)
     }
 
     @Test fun sideways_the_camera_side_takes_the_cutout_when_deeper() {
         // The Fold cover held sideways: a 40 dp cutout on one side, none on the other.
-        val inset = pageInset(portrait = false)
-        assertEquals(40f, pageInsetSide(inset, cutout = 40f))
-        assertEquals(38f, pageInsetSide(inset, cutout = 0f))
+        assertEquals(40f, pageInsetSide(PAGE_INSET_TOUCH, cutout = 40f))
+        assertEquals(27f, pageInsetSide(PAGE_INSET_TOUCH, cutout = 0f))
     }
 
     @Test fun a_shallow_cutout_sits_inside_the_inset() {
-        val inset = pageInset(portrait = false)
-        assertEquals(38f, pageInsetSide(inset, cutout = 20f))
-    }
-
-    @Test fun upright_the_hole_is_in_the_status_bar() {
-        val inset = pageInset(portrait = true)
-        assertEquals(30f, pageInsetSide(inset, cutout = 0f))
+        assertEquals(27f, pageInsetSide(PAGE_INSET_TOUCH, cutout = 20f))
     }
 
     @Test fun a_highlight_reaches_the_row_inset_outside() {

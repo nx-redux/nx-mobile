@@ -171,18 +171,19 @@ internal fun HomeKindBadge(kind: HomeKind, size: Dp = 26.dp, toolKind: ToolKind?
 
 /**
  * The selection's details on one line under the tab words: a small badge ([kind], [toolKind]), the [name] (16 sp,
- * accent, ellipsized first) and its [facts] (12 sp, the console alone where the whole line doesn't fit).
+ * accent, ellipsized first) and its [facts] (12 sp, the console alone where the whole line doesn't fit). [nameOnly]: a
+ * small screen, where the badge and facts crowd the name out.
  */
 @Composable
-internal fun HomeDetailsLine(name: String, kind: HomeKind, facts: HomeFacts, modifier: Modifier = Modifier, toolKind: ToolKind? = null) {
+internal fun HomeDetailsLine(name: String, kind: HomeKind, facts: HomeFacts, modifier: Modifier = Modifier, toolKind: ToolKind? = null, nameOnly: Boolean = false) {
     val colors = LocalNxColors.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        HomeKindBadge(kind, size = 16.dp, toolKind = toolKind)
+        if (!nameOnly) HomeKindBadge(kind, size = 16.dp, toolKind = toolKind)
         Text(
             name, color = colors.accent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f),
             lineHeight = homeSp(20f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
         )
-        Box(Modifier.padding(start = 6.dp).weight(1f, fill = false)) { HomeFactsRow(facts, colors.listText) }
+        if (!nameOnly) Box(Modifier.padding(start = 6.dp).weight(1f, fill = false)) { HomeFactsRow(facts, colors.listText) }
     }
 }
 

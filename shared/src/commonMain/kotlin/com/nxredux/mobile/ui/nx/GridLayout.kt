@@ -113,7 +113,7 @@ internal fun gridVertical(
  */
 internal fun gridMatched(
     bodyW: Float, bodyH: Float, windowW: Float, windowH: Float, kind: GridTileKind, portrait: Boolean,
-    insetStart: Float = pageInset(portrait), insetEnd: Float = insetStart, skin: Boolean = false,
+    insetStart: Float = PAGE_INSET_TOUCH, insetEnd: Float = insetStart, skin: Boolean = false,
 ): GridGeometry {
     if (!portrait) {
         // A skin's near-square glass (the folded Fold upright) is not a phone held sideways: [GRID_SKIN_SQUARE_COLUMNS]
@@ -123,7 +123,7 @@ internal fun gridMatched(
         return if (skin) skinShaped(g, bodyH, kind) else g
     }
     val side = gridVertical(
-        max(windowW, windowH) - (windowW - bodyW), min(windowW, windowH) - (windowH - bodyH), kind, landscape = true, gutter = pageInset(false),
+        max(windowW, windowH) - (windowW - bodyW), min(windowW, windowH) - (windowH - bodyH), kind, landscape = true, gutter = PAGE_INSET_TOUCH,
     )
     // A skin's tall glass (the folded Fold sideways) is a small screen: two across at least, not one banner a row.
     val own = gridVertical(bodyW, bodyH, kind, landscape = false, gutter = insetStart, gutterEnd = insetEnd, minColumns = if (skin) GRID_SKIN_SQUARE_COLUMNS else 1)

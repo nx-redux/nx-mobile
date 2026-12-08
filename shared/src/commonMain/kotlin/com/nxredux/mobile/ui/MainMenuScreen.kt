@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.LocalControllerConnected
+import com.nxredux.mobile.ui.nx.LocalInSkin
+import com.nxredux.mobile.ui.nx.SCREEN_EDGE
 import androidx.compose.runtime.getValue
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import androidx.compose.runtime.Composable
@@ -67,6 +71,8 @@ import com.nxredux.mobile.ui.nx.LocalHasTouchscreen
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.GridTitleLine
 import com.nxredux.mobile.ui.nx.HOME_DETAILS_H
+import com.nxredux.mobile.ui.nx.HOME_TOP_ROW
+import com.nxredux.mobile.ui.nx.LocalBottomHints
 import com.nxredux.mobile.ui.nx.titledListTop
 import com.nxredux.mobile.ui.nx.nxTextScale
 import com.nxredux.mobile.ui.nx.homeStatsHeader
@@ -179,7 +185,12 @@ fun MainMenuScreen(
         val title = mainMenuTitle(screen)
         val hasTopIcons = topIconsCoverHints(touchscreen, topIcons)
         val homeHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen)
-        @Composable fun hintsRow(m: Modifier) = MenuHintsRow(onHint, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen), modifier = m) {
+        // Home with no pinned tools: the hints alone, from the start.
+        val homeTools = home && rows.any { it is MainRow.PinnedTool || it is MainRow.MoreTools }
+        @Composable fun hintsRow(m: Modifier) = MenuHintsRow(
+            onHint, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen), modifier = m,
+            alone = home && !homeTools,
+        ) {
             // Contextual actions for the highlighted row first; Recent and Search only without touchscreen top icons.
             val currentRow by remember(rows, selection) { derivedStateOf { rows.getOrNull(selection()) } }
             val netplayNow by remember(canNetplay) { derivedStateOf { canNetplay() } }
@@ -195,7 +206,7 @@ fun MainMenuScreen(
             // One tap opens a console, collection or Tools tab tool; a game (Continue, a pin) and a Home pinned tool
             // take two ([mainRowTakesTwoTaps]).
             val tapOpens = remember(rows) { { i: Int -> !mainRowTakesTwoTaps(rows.getOrNull(i)) } }
-            CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
+            CompositionLocalProvider(LocalNxTapOpens provides tapOpens, LocalBottomHints provides homeHints) {
                 val iconsRoom = mainMenuIconsRoom(topIcons.isNotEmpty())
                 // A Grid or Carousel body in the scaffold's slot (a Grid's game info is in its tile, a row's under its
                 // centre item), down to the scaffold's bar row, empty here (the hints are the tab row's). The scaffold
@@ -214,7 +225,7 @@ fun MainMenuScreen(
                         MenuStyle.LIST -> HomeListScreen(
                             rows, selection, homeView, onSelect, onOpen, onLongPress, onHint, onHomeLayout,
                             Modifier.weight(1f), tabMenu = tabMenu, iconsRoom = iconsRoom, layoutKey = layoutKey,
-                            gameLine = homeGameLine, iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp), hintsShown = homeHints,
+                            gameLine = homeGameLine, iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp),
                         )
                         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
                             val carousel = @Composable { m: Modifier ->
@@ -236,14 +247,13 @@ fun MainMenuScreen(
                             rows, selection, homeView, onSelect, onOpen, onLongPress, onHint,
                             minimalSelected, onHomeLayout, modifier = Modifier.weight(1f).zIndex(-1f),   // its band ends on the tab row's top
                             leaving = minimalOpening != null, iconsRoom = iconsRoom, layoutKey = layoutKey,
-                            gameLine = homeGameLine, iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp), hintsShown = homeHints,
+                            gameLine = homeGameLine, iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp),
                         )
                         MenuStyle.GRID -> slot { m ->
                             HomeGridScreen(
                                 rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 onLayout = onHomeLayout, gameInfo = homeGameInfo, signedIn = raSignedIn, modifier = m, layoutKey = layoutKey,
                                 stored = homeStored, now = homeNow, iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp),
-                                hintsShown = homeHints,
                             )
                         }
                     }
@@ -358,7 +368,7 @@ fun MainMenuScreen(
             if (!home) hintsRow(Modifier)
         }
         // Home's page runs to the screen's bottom, its pinned tools in the bottom row ([HomeToolsStrip]): the hints over it.
-        if (home) hintsRow(Modifier.align(Alignment.BottomStart))
+        if (home) hintsRow(Modifier.align(Alignment.BottomStart).padding(bottom = menuEdge()))
         // Recent and Search keep their icons at the top right corner. A List has the
         // eased top band behind them; a Grid keeps their room clear
         // ([mainMenuIconsRoom]) and a Carousel sits below them, so neither has a band dimming its first row's edge (Grid and
@@ -368,7 +378,7 @@ fun MainMenuScreen(
             topIcons,
             Modifier.align(Alignment.TopEnd)
                 .pageFixed()   // still while the page slides between tabs, as the tab row is
-                .padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = nxPageInset().end - TOP_ICON_INSET),
+                .offset(y = -menuTopLift()).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = nxPageInset().end - TOP_ICON_INSET),
             // A List's or Minimal's names run on up under them on the tabs with no title (not Home: its header is there).
             scrim = !home && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL),
         )
@@ -410,7 +420,7 @@ internal fun MenuTopRow(
     val inset = nxPageInset()
     val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
     Box(
-        modifier.pageFixed().fillMaxWidth().padding(top = MENU_TOP_WORDS_TOP).height(MENU_TAB_ROW_HEIGHT)
+        modifier.pageFixed().fillMaxWidth().offset(y = -menuTopLift()).padding(top = MENU_TOP_WORDS_TOP).height(MENU_TAB_ROW_HEIGHT)
             .padding(end = menuTopWordsEnd(iconCount, inset.end) - inset.end),
     ) {
         if (title == null) MenuTabRow(labels, selected, onTab, onLongPress = onTabMenu, underline = false, labelSize = nxHintLabelSize())
@@ -420,14 +430,14 @@ internal fun MenuTopRow(
 
 /**
  * The main menu's and the Games tab's bottom row with the tab words on the top line ([MenuTopRow]): the hints alone, at
- * its right end on the page inset, as many as fit (one upright, two sideways; the Games tab's by priority,
+ * its right end on the page inset (Home with no tools pinned, [alone]: at its start), as many as fit (one upright, two sideways; the Games tab's by priority,
  * [gamesTabHintCandidates]). It takes [MENU_BOTTOM_ROW_ROOM] from the page above, as the row with the words did, so
  * every layout's content ends where it did.
  */
 @Composable
 internal fun MenuHintsRow(
     onHint: ((NxButton) -> Unit)?, showHints: Boolean, modifier: Modifier = Modifier, gamesTab: Boolean = false,
-    hints: @Composable () -> List<Hint>,
+    alone: Boolean = false, hints: @Composable () -> List<Hint>,
 ) {
     Box(Modifier.bottomRowRoom(MENU_BOTTOM_ROW_ROOM).pageFixed().then(modifier)) {
         if (!showHints) return@Box
@@ -435,7 +445,10 @@ internal fun MenuHintsRow(
         val portrait = LocalPortrait.current
         val shown = remember(all, portrait, gamesTab) { if (gamesTab) gamesTabHintCandidates(all) else all.take(if (portrait) 1 else 2).inPadOrder() }
         val inset = nxPageInset()
-        BoxWithConstraints(Modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT).padding(start = inset.start, end = inset.end), contentAlignment = Alignment.CenterEnd) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT).padding(start = inset.start, end = inset.end),
+            contentAlignment = if (alone) Alignment.CenterStart else Alignment.CenterEnd,
+        ) {
             if (gamesTab) NxPriorityHints(shown, maxWidth, onHint) else NxFittedHints(shown, maxWidth, onHint)
         }
     }
@@ -452,6 +465,14 @@ internal val MENU_TOP_ROW_COVER: Dp get() = MENU_TOP_WORDS_TOP + MENU_TAB_ROW_HE
 
 /** The tab words' row top: the row centred on the icons' line ([HOME_ICONS_CENTRE]). */
 internal val MENU_TOP_WORDS_TOP: Dp = HOME_ICONS_CENTRE.dp - MENU_TAB_ROW_HEIGHT / 2
+
+/** How far the top line rises from the icons' line: centred in a [HOME_TOP_ROW] row [menuEdge] under the page's top. */
+@Composable
+internal fun menuTopLift(): Dp = (HOME_ICONS_CENTRE - HOME_TOP_ROW / 2).dp - menuEdge()
+
+/** The margin above the main menu's top row and below its bottom row ([SCREEN_EDGE]); a pad skin's frame is one already. */
+@Composable
+internal fun menuEdge(): Dp = if (LocalControllerConnected.current || LocalInSkin.current) 0.dp else SCREEN_EDGE.dp
 
 /** The room between the last tab word and the first icon. */
 private val MENU_TOP_WORDS_GAP = 12.dp

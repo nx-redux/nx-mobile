@@ -309,7 +309,7 @@ private val SETUP_BLOCK_BOTTOM = 32.dp
 
 /**
  * The blocks' bottom inset here ([SETUP_BLOCK_BOTTOM]): half of it inside a pad skin's frame, as the side inset
- * ([com.nxredux.mobile.ui.nx.PAGE_INSET_SKIN]), the frame and its bezel being a margin already.
+ * ([com.nxredux.mobile.ui.nx.PAGE_INSET_FRAMED]), the frame and its bezel being a margin already.
  */
 @Composable
 private fun setupBlockBottom(): Dp = if (LocalInSkin.current) SETUP_BLOCK_BOTTOM / 2 else SETUP_BLOCK_BOTTOM

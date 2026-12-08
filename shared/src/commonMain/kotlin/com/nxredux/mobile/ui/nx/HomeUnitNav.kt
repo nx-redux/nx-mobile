@@ -73,7 +73,7 @@ private const val HOME_TV_DOCK_ROOM = HOME_STRIP_MARGIN + HOME_FADE
 
 /** [u]'s grid geometry: the handheld's under the top block, the tablet's under the details area and over the dock. */
 internal fun homeGridGeometry(u: HomeUnits, hasTools: Boolean): HomeGridGeometry = when (u.face) {
-    HomeFace.HANDHELD -> HomeGridGeometry(HOME_GRID_TOP, HOME_VIEW_TOP, homeViewBottom(u, hasTools))
+    HomeFace.HANDHELD -> homeHandheldGeometry(u, homeViewBottom(u, hasTools))
     HomeFace.TV -> HomeGridGeometry(HOME_TV_GRID_TOP, HOME_TV_VIEW_TOP, homeDockTop(u) - HOME_TV_DOCK_ROOM)
 }
 

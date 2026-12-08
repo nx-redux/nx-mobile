@@ -13,7 +13,7 @@ class LeftCarouselPlaceTest {
     // The default text size's caption: an 18 sp name line (≈ 21.1 dp), 14.4 sp info rows (≈ 16.9 dp).
     private val nameH = 21.1f
     private val rowH = 16.9f
-    private val inset = PAGE_INSET_SIDEWAYS
+    private val inset = PAGE_INSET_TOUCH
 
     private fun box(h: Float) = h - MENU_TAB_ROW_HEIGHT.value - MENU_BOTTOM_ROW_ROOM.value
     private val smallW = 427f

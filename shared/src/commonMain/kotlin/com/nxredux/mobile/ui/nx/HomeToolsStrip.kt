@@ -51,10 +51,10 @@ private val RING_WIDTH = 2.dp
 
 /**
  * Home's tile frame at corner [radius]: [selected], the selection ring outside the tile (3 dp black, then 2 dp
- * accent, in the gap); else the hairline over the content.
+ * accent, in the gap); else the hairline over the content, none when [bare].
  */
 @Composable
-internal fun Modifier.homeFrame(selected: Boolean, radius: Dp, ringGround: Color = Color.Black): Modifier {
+internal fun Modifier.homeFrame(selected: Boolean, radius: Dp, ringGround: Color = Color.Black, bare: Boolean = false): Modifier {
     val accent = LocalNxColors.current.accent
     val ink = LocalNxColors.current.listText.copy(alpha = HOME_HAIRLINE_ALPHA)   // role: a Home tile's hairline
     return drawWithContent {
@@ -66,7 +66,7 @@ internal fun Modifier.homeFrame(selected: Boolean, radius: Dp, ringGround: Color
             drawRoundRect(ringGround, Offset(-gap / 2, -gap / 2), Size(size.width + gap, size.height + gap), CornerRadius(r + gap / 2), style = Stroke(gap))
             val o = gap + w / 2
             drawRoundRect(accent, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), CornerRadius(r + o), style = Stroke(w))
-        } else {
+        } else if (!bare) {
             val w = 1.dp.toPx()
             drawRoundRect(ink, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(r - w / 2), style = Stroke(w))
         }
@@ -91,17 +91,19 @@ internal fun Modifier.homeTaps(i: Int, selection: () -> Int, onSelect: (Int) -> 
 
 /** One square of the tools strip or the dock: a pinned tool's icon or "+N", [size] across. */
 @Composable
-internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, radius: Dp, modifier: Modifier = Modifier, ringGround: Color = Color.Black) {
+internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, radius: Dp, modifier: Modifier = Modifier, ringGround: Color = Color.Black, bare: Boolean = false) {
     val colors = LocalNxColors.current
+    // [bare]: no hairline, the icon nearly the square's size, so it reads on its own; the ring still marks the selection.
+    val share = if (bare) 0.9f else 0.46f
     when (row) {
-        is MainRow.PinnedTool -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround), contentAlignment = Alignment.Center) {
+        is MainRow.PinnedTool -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround, bare = bare), contentAlignment = Alignment.Center) {
             val tool = row.row
             val app = rememberAppIcon(tool.appId)
             // An Android app keeps its own colours; a tool's glyph is in the ink.
-            if (app != null) Image(app, tool.label, Modifier.size(size * 0.46f), contentScale = ContentScale.Fit)
-            else ToolIcon(toolIcon(tool.kind), tool.appId, colors.listText, Modifier.size(size * 0.43f))
+            if (app != null) Image(app, tool.label, Modifier.size(size * share), contentScale = ContentScale.Fit)
+            else ToolIcon(toolIcon(tool.kind), tool.appId, colors.listText, Modifier.size(size * (share - 0.03f)))
         }
-        is MainRow.MoreTools -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround), contentAlignment = Alignment.Center) {
+        is MainRow.MoreTools -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround, bare = bare), contentAlignment = Alignment.Center) {
             // role: the strip's "+N" count
             Text("+${row.count}", color = colors.listText.copy(alpha = 0.7f), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(15f))
         }
@@ -124,7 +126,7 @@ internal fun BoxScope.HomeToolsStrip(
     strip.forEachIndexed { k, i ->
         val row = rows.getOrNull(i) ?: return@forEachIndexed
         HomeLitSquare(i, selection) { lit ->
-            HomeStripSquare(row, lit, size.dp, HOME_BAR_RADIUS, Modifier.offset(homeBarX(u, k).dp, top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress))
+            HomeStripSquare(row, lit, size.dp, HOME_BAR_RADIUS, Modifier.offset(homeBarX(u, k).dp, top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress), bare = true)
         }
     }
 }
@@ -152,13 +154,12 @@ internal fun HomeBottomFade(bottom: Float, modifier: Modifier = Modifier) {
 }
 
 /**
- * The bottom row's band over Home's page while it holds something ([shown]: pinned tools or the hints): the content's
- * 20 dp fade into solid ground over the row, so the tools and hints never sit on art. Without it the page runs to the
- * screen's edge, laid out the same.
+ * The bottom row's band over Home's page: the content's 20 dp fade into solid ground over the row, so the tools and
+ * hints never sit on art. An empty row keeps its room too, as every other tab's does: the page never runs to the edge.
  */
 @Composable
-internal fun HomeBottomBand(u: HomeUnits, shown: Boolean) {
-    if (shown) HomeBottomFade(homeViewBottom(u, hasTools = true))
+internal fun HomeBottomBand(u: HomeUnits, hasTools: Boolean) {
+    HomeBottomFade(homeViewBottom(u, hasTools))
 }
 
 /**
