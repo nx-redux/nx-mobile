@@ -2,7 +2,7 @@
 
 Screenshots of agreed layouts, one folder per device or emulator, to compare against when the UI changes. Each emulator
 window is shown on the Mac at the real device's physical size; default text size. The selected game in game list shots
-is Mario Kart - Super Circuit.
+is Mario Kart - Super Circuit. The rules the layouts follow are in [design-rules.md](design-rules.md).
 
 | Folder | Screen |
 |---|---|
