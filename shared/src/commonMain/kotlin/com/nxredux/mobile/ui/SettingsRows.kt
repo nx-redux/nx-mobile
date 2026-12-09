@@ -619,11 +619,13 @@ internal class SettingsRows(
             SettingsRow(SettingsKind.HOME_LIST_ART, "List art", s.homeListArt.label).takeIf { on && home && style == MenuStyle.LIST },
             // Home Grid's own Art type, apart from the game lists'.
             SettingsRow(SettingsKind.HOME_GRID_ART, "Art type", s.homeGridArt.label).takeIf { on && home && style == MenuStyle.GRID },
-            // Carousel Home's own Art type and Backdrop, apart from the game lists'.
+            // Carousel Home's orientation, then its own Art type and Backdrop, apart from the game lists'.
+            SettingsRow(SettingsKind.MENU_ORIENTATION, "Orientation", orientationLabel(MenuStyles.orientationOf(s.menuOrientations, c)), category = c)
+                .takeIf { on && home && style == MenuStyle.CAROUSEL },
             SettingsRow(SettingsKind.HOME_CAROUSEL_ART, "Art type", s.homeCarouselArt.label).takeIf { on && home && MenuStyles.isCarousel(style) },
             SettingsRow(SettingsKind.HOME_CAROUSEL_BACKDROP, "Backdrop", onOff(s.homeCarouselBackdrop)).takeIf { on && home && MenuStyles.isCarousel(style) },
             SettingsRow(SettingsKind.MENU_ORIENTATION, "Orientation", orientationLabel(MenuStyles.orientationOf(s.menuOrientations, c)), category = c)
-                .takeIf { on && MenuStyles.tabTurns(c) && style == MenuStyle.CAROUSEL },
+                .takeIf { on && !home && MenuStyles.tabTurns(c) && style == MenuStyle.CAROUSEL },
             SettingsRow(SettingsKind.CONTROLLER_ART, "Background", s.consoleArt.label, category = c)
                 .takeIf { on && c == MenuCategory.CONSOLES && style != MenuStyle.GRID && style != MenuStyle.MINIMAL },   // List and Carousel; the Grid has no controllers, Minimal no art
             SettingsRow(SettingsKind.APP_ICONS, "App icons", s.appIconStyle.label).takeIf { c == MenuCategory.TOOLS },

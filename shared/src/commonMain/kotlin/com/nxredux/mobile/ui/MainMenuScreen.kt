@@ -231,6 +231,7 @@ fun MainMenuScreen(
                                     onLongPress = onLongPress, onLayout = onHomeLayout, gameInfo = homeGameInfo, signedIn = raSignedIn,
                                     modifier = m, layoutKey = layoutKey, tabMenu = tabMenu, stored = homeStored, now = homeNow,
                                     iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp), art = homeCarouselArt,
+                                    vertical = orientation == MenuOrientation.VERTICAL,
                                 )
                             }
                             // No hint bar on the main pages and no room kept for one: the body runs down to the tab row.

@@ -26,9 +26,10 @@ class HomeUnitNavTest {
         assertEquals(HomeMove.SwitchTab(-1), homeGridStep(7, shape, NxButton.LEFT))
         assertEquals(HomeMove.SwitchTab(1), homeGridStep(13, shape, NxButton.RIGHT))
     }
-    @Test fun noStripUpStays() {
-        assertEquals(HomeMove.Stay, homeGridStep(1, bare, NxButton.UP))
-        assertEquals(HomeMove.Stay, homeGridStep(5, bare, NxButton.DOWN))
+    // No pinned tools: the grid wraps on itself, UP from the first row to the last, DOWN from the last to the first.
+    @Test fun noStripWrapsTheGrid() {
+        assertEquals(HomeMove.To(5), homeGridStep(1, bare, NxButton.UP))
+        assertEquals(HomeMove.To(1), homeGridStep(5, bare, NxButton.DOWN))
         assertEquals(HomeMove.To(5), homeGridStep(1, bare, NxButton.DOWN))
     }
     @Test fun otherButtonsStay() = assertEquals(HomeMove.Stay, homeGridStep(1, shape, NxButton.A))

@@ -28,7 +28,8 @@ sealed interface HomeMove {
 /**
  * The d-pad on the Calm grid. LEFT / RIGHT walk a grid row or the strip, and past either end switch tab. UP / DOWN go to
  * the next grid row's item nearest in x (a tie to the left one). The strip sits under the last row and wraps: UP from
- * the first row and DOWN from the last reach it, DOWN from it returns to the first row and UP to the last.
+ * the first row and DOWN from the last reach it, DOWN from it returns to the first row and UP to the last. With no
+ * strip (no pinned tools) the grid wraps on itself: UP from the first row to the last, DOWN from the last to the first.
  */
 internal fun homeGridStep(index: Int, shape: HomeNavShape, button: NxButton): HomeMove {
     val slot = shape.strip.indexOf(index)
@@ -57,8 +58,8 @@ internal fun homeGridStep(index: Int, shape: HomeNavShape, button: NxButton): Ho
     return when (button) {
         NxButton.LEFT -> row.lastOrNull { it.col < c.col }?.let { HomeMove.To(it.index) } ?: HomeMove.SwitchTab(-1)
         NxButton.RIGHT -> row.firstOrNull { it.col > c.col }?.let { HomeMove.To(it.index) } ?: HomeMove.SwitchTab(1)
-        NxButton.UP -> if (c.row > 0) inRow(c.row - 1, x) else inStrip(x)
-        NxButton.DOWN -> if (c.row < lastRow) inRow(c.row + 1, x) else inStrip(x)
+        NxButton.UP -> if (c.row > 0) inRow(c.row - 1, x) else if (shape.strip.isEmpty()) inRow(lastRow, x) else inStrip(x)
+        NxButton.DOWN -> if (c.row < lastRow) inRow(c.row + 1, x) else if (shape.strip.isEmpty()) inRow(0, x) else inStrip(x)
         else -> HomeMove.Stay
     }
 }

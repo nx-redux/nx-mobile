@@ -102,7 +102,7 @@ internal fun homeCarouselSettle(pos: Float, throwCards: Float, count: Int): Int 
 
 /**
  * Home in the Carousel style, drawn as a game list's Carousel ([NxCarousel] for card art, [NxBackdrop] for cut-outs, by
- * Home's own [art]; small screens left-anchored as theirs): All games, Most played and This month as Home's own cards
+ * Home's own [art]; small screens left-anchored as theirs; [vertical], stood on end as their stacks): All games, Most played and This month as Home's own cards
  * ([HomeAllGamesCard] and the like, through the carousel's itemOverride), then Continue, the pinned games and the
  * shelves' games, opening on Continue. Under the selection its name and why it is on Home ([homeReason]), in the game
  * lists' caption. The row's box is the content area, from the body's top to the bottom row's top; the tools sit in the
@@ -117,6 +117,7 @@ internal fun HomeCarouselScreen(
     gameInfo: (MainRow) -> GameInfo?, signedIn: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
     tabMenu: Boolean = false, stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L }, iconsWidth: Dp = 0.dp,
     art: CarouselArt = CarouselArt.DEFAULT,
+    vertical: Boolean = false,   // Layouts → Home → Orientation: Vertical, the cards stood on end ([NxCarouselStack], [NxBackdropStack])
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere() ?: return@BoxWithConstraints
@@ -183,21 +184,28 @@ internal fun HomeCarouselScreen(
         }
         // The row's box: the content area, ending on the bottom row's top.
         val box = Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u, strip.isNotEmpty())).dp)
+        val rowFocused = { selection() < end }
         if (art.card) {
             val tiles = remember(items, art) { items.map { r -> r.listed()?.let { gameGridTiles(listOf(it), art).first() } ?: GridTile.Collection("") } }
-            NxCarousel(
+            if (vertical) NxCarouselStack(
+                tiles, focus, onSelect = onSelect, onOpen = onOpen, onLongPress = longPress, captionTitle = title, captionInfo = info,
+                modifier = box, layoutKey = layoutKey, drained = true, cardAspect = carouselCardAspect(art), itemOverride = override, rowFocused = rowFocused,
+            ) else NxCarousel(
                 tiles, focus, onSelect = onSelect, onOpen = onOpen, onLongPress = longPress, captionTitle = title, captionInfo = info,
                 modifier = box, layoutKey = layoutKey, gameList = true, drained = true, cardAspect = carouselCardAspect(art), itemOverride = override,
-                captionLine = reasonLine, rowFocused = { selection() < end },
+                captionLine = reasonLine, rowFocused = rowFocused,
             )
         } else {
             val games = remember(items, art) {
                 items.map { r -> r.listed()?.let { backdropGames(listOf(it), art).first() } ?: BackdropGame(null, null, "", art = art) }
             }
-            NxBackdrop(
+            if (vertical) NxBackdropStack(
+                games, emptyList(), focus, onSelect = onSelect, onOpen = onOpen, onLongPress = longPress, captionTitle = title, captionInfo = info,
+                modifier = box, layoutKey = layoutKey, itemOverride = override, rowFocused = rowFocused,
+            ) else NxBackdrop(
                 games, emptyList(), focus, onSelect = onSelect, onOpen = onOpen, onLongPress = longPress, captionTitle = title, captionInfo = info,
                 modifier = box, layoutKey = layoutKey, itemOverride = override,
-                captionLine = reasonLine, rowFocused = { selection() < end },
+                captionLine = reasonLine, rowFocused = rowFocused,
             )
         }
         HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = false)

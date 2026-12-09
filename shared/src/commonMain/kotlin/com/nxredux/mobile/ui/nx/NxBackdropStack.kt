@@ -3,6 +3,9 @@ package com.nxredux.mobile.ui.nx
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,8 +51,13 @@ fun NxBackdropStack(
     alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
     titleRoom: Dp = 0.dp,
     onPageRows: ((Int) -> Unit)? = null,   // the items one screen shows (a game list's LEFT / RIGHT page)
+    // Home's: an item drawn in its own way (a stat card) in a square of the slot in place of its box art; null, the box art.
+    itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
+    // Whether the stack holds the selection (Home's: not while its bottom row does), for Appearance → Unselected art.
+    rowFocused: () -> Boolean = { true },
 ) {
     val portrait = LocalPortrait.current
+    val grey = unselectedGreys(LocalUnselectedArt.current, rowFocused())
     val window = LocalWindowSize.current
     // The geometry is laid out for the left and mirrored for the right: the deeper side's inset, so it clears the camera either way.
     val gutter = nxPageInset().let { maxOf(it.start, it.end).value }
@@ -73,7 +81,9 @@ fun NxBackdropStack(
                 LaunchedEffect(shown) { report(shown) }
             }
             // Each picture placed by its drawn height ([cutOutStackReach]): loaded, else its expected shape.
-            val aspects = remember(games) { mutableStateMapOf<Int, Float>() }
+            val aspects = remember(games) {
+                mutableStateMapOf<Int, Float>().apply { if (itemOverride != null) for (i in games.indices) if (itemOverride(i) != null) put(i, 1f) }
+            }
             val known = CutOutAspects.cache
             val onAspect = remember(aspects) { { i: Int, a: Float -> if (aspects[i] != a) aspects[i] = a } }
             NxStack(
@@ -83,7 +93,10 @@ fun NxBackdropStack(
                 reach = { i -> cutOutStackReach(g, aspects[i] ?: cutOutExpectedAspect(games[i]) { known[it] }) },
                 // The unselected boxes in greyscale, as the row's ([backdropSaturation]).
                 item = { i, _, distance ->
-                    Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { backdropSaturation(distance()) }) { BoxArt(games[i]) { onAspect(i, it) } }
+                    val override = itemOverride?.invoke(i)
+                    Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey) backdropSaturation(distance()) else 1f }, contentAlignment = Alignment.Center) {
+                        if (override != null) Box(Modifier.fillMaxHeight().aspectRatio(1f)) { override() } else BoxArt(games[i]) { onAspect(i, it) }
+                    }
                 },
                 overlay = { StackCaption(
                     captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = true, nameSp = 18f * nxTextScale(),   // Appearance → Text size

@@ -143,9 +143,10 @@ class GameListLayoutsTest {
     }
 
     @Test fun main_menu_tabs_offer_their_layouts_and_orientation() {
-        assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), MenuTabLayouts.choices(MenuCategory.HOME).map { it.label })
-        // Only Consoles turns its Carousel on end; Collections and Tools offer Home's four.
-        assertEquals(listOf("List", "Grid", "Carousel", "Carousel, vertical", "Minimal"), MenuTabLayouts.choices(MenuCategory.CONSOLES).map { it.label })
+        // Home and Consoles turn their Carousel on end; Collections and Tools offer the four across.
+        for (c in listOf(MenuCategory.HOME, MenuCategory.CONSOLES)) {
+            assertEquals(listOf("List", "Grid", "Carousel", "Carousel, vertical", "Minimal"), MenuTabLayouts.choices(c).map { it.label }, "$c")
+        }
         for (c in listOf(MenuCategory.COLLECTIONS, MenuCategory.TOOLS)) {
             assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), MenuTabLayouts.choices(c).map { it.label }, "$c")
         }
@@ -153,8 +154,8 @@ class GameListLayoutsTest {
         assertEquals(emptyList(), MenuTabLayouts.choices(MenuCategory.GAMES))
 
         assertEquals(0, MenuTabLayouts.indexOf(MenuCategory.HOME, MenuStyle.LIST, MenuOrientation.VERTICAL))
-        assertEquals(2, MenuTabLayouts.indexOf(MenuCategory.HOME, MenuStyle.CAROUSEL, MenuOrientation.VERTICAL))
-        assertEquals(3, MenuTabLayouts.indexOf(MenuCategory.HOME, MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL))
+        assertEquals(3, MenuTabLayouts.indexOf(MenuCategory.HOME, MenuStyle.CAROUSEL, MenuOrientation.VERTICAL))
+        assertEquals(4, MenuTabLayouts.indexOf(MenuCategory.HOME, MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL))
         assertEquals(2, MenuTabLayouts.indexOf(MenuCategory.CONSOLES, MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL))
         assertEquals(3, MenuTabLayouts.indexOf(MenuCategory.CONSOLES, MenuStyle.CAROUSEL, MenuOrientation.VERTICAL))
         assertEquals(3, MenuTabLayouts.indexOf(MenuCategory.TOOLS, MenuStyle.MINIMAL, MenuOrientation.VERTICAL))
@@ -172,23 +173,26 @@ class GameListLayoutsTest {
         }
         assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART), MenuTabLayouts.sections(MenuCategory.HOME, MenuStyle.LIST))
         assertEquals(MenuOrientation.VERTICAL, MenuTabLayouts.cells(MenuCategory.CONSOLES, MenuOrientation.VERTICAL)[2].orientation)
-        assertEquals(MenuOrientation.HORIZONTAL, MenuTabLayouts.cells(MenuCategory.HOME, MenuOrientation.VERTICAL)[2].orientation)
+        assertEquals(MenuOrientation.VERTICAL, MenuTabLayouts.cells(MenuCategory.HOME, MenuOrientation.VERTICAL)[2].orientation)   // Home turns too
+        assertEquals(MenuOrientation.HORIZONTAL, MenuTabLayouts.cells(MenuCategory.TOOLS, MenuOrientation.VERTICAL)[2].orientation)
         assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION), MenuTabLayouts.sections(MenuCategory.CONSOLES, MenuStyle.CAROUSEL))
-        assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART, LayoutSection.BACKDROP), MenuTabLayouts.sections(MenuCategory.HOME, MenuStyle.CAROUSEL))   // Home's own
+        assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION, LayoutSection.ART, LayoutSection.BACKDROP), MenuTabLayouts.sections(MenuCategory.HOME, MenuStyle.CAROUSEL))   // Home's own
         assertEquals(listOf("Horizontal", "Vertical"), MenuTabLayouts.orientations.map { it.label })
         assertEquals(1, MenuTabLayouts.orientationIndex(MenuOrientation.VERTICAL))
         assertEquals(2, MenuTabLayouts.styleIndex(MenuStyle.CAROUSEL))
     }
 
-    // A vertical orientation stored for Collections or Tools (from before) reads as horizontal; Consoles keeps its own.
-    @Test fun only_consoles_keeps_a_vertical_carousel() {
+    // A vertical orientation stored for Collections or Tools (from before) reads as horizontal; Consoles and Home keep theirs.
+    @Test fun only_consoles_and_home_keep_a_vertical_carousel() {
         val stored = MenuCategory.entries.associateWith { MenuOrientation.VERTICAL }
-        assertEquals(MenuOrientation.VERTICAL, MenuStyles.orientationOf(stored, MenuCategory.CONSOLES))
-        for (c in listOf(MenuCategory.COLLECTIONS, MenuCategory.TOOLS, MenuCategory.HOME)) {
+        for (c in listOf(MenuCategory.CONSOLES, MenuCategory.HOME)) {
+            assertEquals(MenuOrientation.VERTICAL, MenuStyles.orientationOf(stored, c), "$c")
+            assertTrue(MenuStyles.tabTurns(c), "$c")
+        }
+        for (c in listOf(MenuCategory.COLLECTIONS, MenuCategory.TOOLS)) {
             assertEquals(MenuOrientation.HORIZONTAL, MenuStyles.orientationOf(stored, c), "$c")
             assertFalse(MenuStyles.tabTurns(c), "$c")
         }
-        assertTrue(MenuStyles.tabTurns(MenuCategory.CONSOLES))
     }
     @Test fun every_tab_s_choices_have_distinct_glyphs() {
         val tabs = listOf(GameListLayouts.all) +

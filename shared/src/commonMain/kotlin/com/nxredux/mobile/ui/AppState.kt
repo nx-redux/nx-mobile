@@ -607,6 +607,8 @@ class AppState(
             override fun refreshResume() = this@AppState.refreshResume()
             override fun switchTab(step: Int) = this@AppState.switchTab(step)
             override fun homeCards(): Boolean = deps.settings.menuHomeStats
+            override fun homeVertical(): Boolean =
+                MenuStyles.orientationOf(deps.settings.menuOrientations, MenuCategory.HOME) == MenuOrientation.VERTICAL
             override fun libraryCounts(): Pair<Int, Int> =
                 allGames().size to systemsCache.filter { !it.unassigned }.distinctBy { it.displayName }.size
             override fun openPinnedTool(row: ToolRow) { rememberMenuSelection(); openTool(row) }
@@ -4421,7 +4423,7 @@ class AppState(
      * is Carousel or Backdrop, else HORIZONTAL (List, Grid, Home and every other screen).
      */
     internal fun orientationOf(screen: Screen): MenuOrientation = when (val s = screen) {
-        is Screen.Systems -> s.category?.takeIf { it != MenuCategory.HOME }?.let {
+        is Screen.Systems -> s.category?.let {
             MenuStyles.effectiveOrientation(styleOf(s), MenuStyles.orientationOf(deps.settings.menuOrientations, it))
         } ?: MenuOrientation.HORIZONTAL
         is Screen.Games -> gameListLayout().let { (style, o) -> MenuStyles.effectiveOrientation(style, o) }

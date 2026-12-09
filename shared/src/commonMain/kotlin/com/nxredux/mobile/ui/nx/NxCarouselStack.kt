@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -37,6 +38,10 @@ fun NxCarouselStack(
     onPageRows: ((Int) -> Unit)? = null,   // the items one screen shows (a game list's LEFT / RIGHT page)
     drained: Boolean = false,   // as Grid Home: no ring, the selected tile in colour, the rest grey ([NxMenuTile]'s drained)
     cardAspect: Float = 1f,   // the card's shape ([carouselCardAspect]), inside the wide card's room
+    // Home's: an item drawn in its own way (a stat card) in its card's place; null, the tile.
+    itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
+    // Whether the stack holds the selection (Home's: not while its bottom row does), for Appearance → Unselected art.
+    rowFocused: () -> Boolean = { true },
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
@@ -67,11 +72,15 @@ fun NxCarouselStack(
             onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
             layoutKey = layoutKey, dataKey = tiles,
             item = { i, selected, distance ->
-                NxMenuTile(
-                    tiles[i], lit = selected, caption = false,
-                    info = NoTileInfo, logoInset = logoInset, portrait = portrait,
-                    modifier = Modifier.fillMaxSize(), toolSize = toolSize, drained = drained,
-                )
+                val override = itemOverride?.invoke(i)
+                if (override != null) override()
+                else CompositionLocalProvider(LocalDrainGrey provides unselectedGreys(LocalUnselectedArt.current, rowFocused())) {
+                    NxMenuTile(
+                        tiles[i], lit = selected, caption = false,
+                        info = NoTileInfo, logoInset = logoInset, portrait = portrait,
+                        modifier = Modifier.fillMaxSize(), toolSize = toolSize, drained = drained,
+                    )
+                }
                 // The neighbour's black layer, on the tile's own rounded shape (the ring outside stays bright). Drained, the
                 // greyscale dims the neighbours already.
                 if (!drained) Box(

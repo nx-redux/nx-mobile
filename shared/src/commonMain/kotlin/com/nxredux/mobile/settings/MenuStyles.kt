@@ -59,8 +59,8 @@ object MenuStyles {
     /** As stored; a line naming a style a tab doesn't offer (not one of [MAIN_MENU_STYLES]) reads as none stored. */
     fun decode(text: String?): Map<MenuCategory, MenuStyle> = decodeLines(text, MAIN_MENU_STYLES)
 
-    /** Whether [category]'s Carousel can stand on end: Consoles alone (Home, Collections and Tools run across). */
-    fun tabTurns(category: MenuCategory): Boolean = category == MenuCategory.CONSOLES
+    /** Whether [category]'s Carousel can stand on end: Consoles and Home (Collections and Tools run across). */
+    fun tabTurns(category: MenuCategory): Boolean = category == MenuCategory.CONSOLES || category == MenuCategory.HOME
 
     /** [category]'s orientation: [DEFAULT_ORIENTATION] when it has none stored; across on a tab that never turns ([tabTurns]). */
     fun orientationOf(orientations: Map<MenuCategory, MenuOrientation>, category: MenuCategory): MenuOrientation =
@@ -90,9 +90,9 @@ object MenuStyles {
     fun encodeOrientations(orientations: Map<MenuCategory, MenuOrientation>): String =
         MenuCategory.entries.mapNotNull { c -> orientations[c]?.let { "${c.name}=${it.name}" } }.joinToString("\n")
 
-    /** As [decode]; a HOME line is dropped too (Home has no orientation: its Carousel is always a row). */
+    /** As [decode]: each tab's stored orientation ([orientationOf] reads one only for a tab that turns). */
     fun decodeOrientations(text: String?): Map<MenuCategory, MenuOrientation> =
-        decodeLines(text, MenuOrientation.entries) - MenuCategory.HOME
+        decodeLines(text, MenuOrientation.entries)
 
     private fun <E : Enum<E>> decodeLines(text: String?, values: List<E>): Map<MenuCategory, E> =
         text.orEmpty().lineSequence().mapNotNull { line ->

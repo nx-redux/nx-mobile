@@ -198,8 +198,8 @@ object MenuTabLayouts {
 
     /** Every layout of [category] one by one (empty for Apps, which has a fixed grid, and Games, which uses [GameListLayouts]). */
     fun choices(category: MenuCategory): List<GameListLayout> = when (category) {
-        MenuCategory.CONSOLES -> turning
-        MenuCategory.HOME, MenuCategory.COLLECTIONS, MenuCategory.TOOLS -> across
+        MenuCategory.CONSOLES, MenuCategory.HOME -> turning
+        MenuCategory.COLLECTIONS, MenuCategory.TOOLS -> across
         MenuCategory.GAMES, MenuCategory.APPS -> emptyList()
     }
 
@@ -221,8 +221,9 @@ object MenuTabLayouts {
      * tab turns, or Home's own Art type under List or Grid, and its Art type and Backdrop under Carousel.
      */
     fun sections(category: MenuCategory, style: MenuStyle): List<LayoutSection> = when {
+        (style == MenuStyle.CAROUSEL || style == MenuStyle.BACKDROP) && category == MenuCategory.HOME ->
+            listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION, LayoutSection.ART, LayoutSection.BACKDROP)
         style == MenuStyle.CAROUSEL && MenuStyles.tabTurns(category) -> listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION)
-        (style == MenuStyle.CAROUSEL || style == MenuStyle.BACKDROP) && category == MenuCategory.HOME -> listOf(LayoutSection.LAYOUT, LayoutSection.ART, LayoutSection.BACKDROP)
         (style == MenuStyle.LIST || style == MenuStyle.GRID) && category == MenuCategory.HOME -> listOf(LayoutSection.LAYOUT, LayoutSection.ART)
         else -> listOf(LayoutSection.LAYOUT)
     }

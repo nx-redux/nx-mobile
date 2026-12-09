@@ -141,7 +141,9 @@ Every Home layout and the Games tab share one frame, top to bottom:
   console), then the 4 padding; the grid starts 16 lower there (85 below the top edge).
 - Carousel Home is drawn as the game lists' Carousel (cards or cut-outs, the small-screen left-anchored row too), by
   Home's own Art type and Backdrop ([AppSettings.homeCarouselArt], [AppSettings.homeCarouselBackdrop]; Home's
-  Layout panel and Layouts → Home). All games, Most played and This month stay Home's own cards, before Continue.
+  Layout panel and Layouts → Home), and its Orientation as Consoles' (Vertical: the game lists' stacks; UP / DOWN
+  along the stack, DOWN past its end to the bottom row, LEFT / RIGHT switch tab). All games, Most played and This
+  month stay Home's own cards, before Continue.
   Under the selection the game lists' caption: the name, then the console and the reason, as Grid's line. On a small
   screen the console and the reason take a line each, the reason the line that stays where only one fits beside the
   card. Its box is the content area; the tools in the bottom row.
@@ -202,6 +204,8 @@ Adds to Parts 1 and 2.
   top (the screen's bottom less 12 when the bottom row is dropped). So the centred place follows the bottom row's
   state; the rows, tiles and start do not.
 - The last row stops with its ring clear of the bottom fade.
+- The d-pad: UP from the first row and DOWN from the last reach the bottom row's tools; with no tools pinned the grid
+  wraps on itself, UP from the first row to the last and DOWN from the last to the first.
 
 ## 3.4 Fades
 

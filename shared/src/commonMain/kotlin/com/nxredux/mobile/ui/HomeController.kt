@@ -94,6 +94,8 @@ internal interface HomeHost {
     fun switchTab(step: Int)
     /** Layouts → Home stats: the This month and Most played cards show. */
     fun homeCards(): Boolean = true
+    /** Carousel Home stood on end (Layouts → Home → Orientation: Vertical). */
+    fun homeVertical(): Boolean = false
     /** The library's games and consoles, for All games and Welcome. */
     fun libraryCounts(): Pair<Int, Int> = 0 to 0
     /** The four games added last to the library, newest first: All games' mosaic. */
@@ -430,8 +432,11 @@ internal class HomeController(
         val cards = homeGridEnd(s.rows, tv = false)
         val strip = cards until s.rows.size
         if (sel.index < cards) carouselBack = sel.index
-        if (repeat && (button == NxButton.UP || button == NxButton.DOWN)) return true   // a held key never crosses to or from the strip
-        when (val m = homeCarouselStep(sel.index, cards, button, strip, carouselBack)) {
+        val vertical = host.homeVertical()
+        val m = homeCarouselStep(sel.index, cards, button, strip, carouselBack, vertical)
+        // A held key never crosses to or from the strip.
+        if (repeat && m is HomeCarouselMove.To && (m.index in strip) != (sel.index in strip)) return true
+        when (m) {
             is HomeCarouselMove.To -> if (m.index != sel.index) { selection.value = sel.copy(index = m.index); noteHomeFocus(m.index, s.rows); host.refreshResume() }
             is HomeCarouselMove.SwitchTab -> if (!repeat) host.switchTab(m.step)
             HomeCarouselMove.Stay -> Unit
