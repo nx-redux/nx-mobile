@@ -164,6 +164,12 @@ Adds to Parts 1 and 2.
   - The grid takes the most columns whose unit is still 56 or more ([HOME_MIN_UNIT]).
   - On a body too short for the top block, a row and the bottom row, it adds two columns at a time, down to a 40 unit.
 - A game is 2 × 2 units, Continue 4 × 2. The This month and Most played cards come right after Continue.
+- **Art type** (Home's own, [AppSettings.homeGridArt], in Home's Layout panel and Layouts → Home): Square art (the
+  default), each game 2 × 2 of its square art; Landscape art, each game 4 × 2 (two squares and their gap wide) of its
+  landscape art, else its hero, else its screenshot, as the game lists' landscape Grid. The stat cards go 4 × 2 too
+  (This month's day grid on the right, as tall as the card, its title and play time on the left);
+  the grid takes whole landscape tiles across its width ([gamesGridUnits]: a multiple of 4 units, 8 at least), so a
+  row of games ends at the grid's edge. The tablet keeps its square games.
 - Every tile fills its room. The selected one does not grow: a ring marks it, 3 black then 2 accent outside the tile
   ([HOME_RING_OUT] = 5).
 

@@ -143,6 +143,7 @@ fun MainMenuScreen(
     homeStored: (MainRow) -> StoredGameInfo? = { null },   // Home on a tablet: a game's genre, year and publisher
     homeNow: () -> Long = { 0L },         // Home: the clock, for "last played"
     homeListBoxed: Boolean = false,       // List Home: its List art is a boxed picture on the right, the names stopping short of it
+    homeGridLandscape: Boolean = false,   // Home Grid: Art type Landscape, the games two squares wide
 ) {
     val rows = screen.rows
     val home = screen.category == MenuCategory.HOME   // the Home tab: [HomeListScreen], [HomeGridScreen] (Grid), [HomeCarouselScreen] or [HomeMinimalScreen] by its own style
@@ -247,6 +248,7 @@ fun MainMenuScreen(
                                 rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 onLayout = onHomeLayout, gameInfo = homeGameInfo, signedIn = raSignedIn, modifier = m, layoutKey = layoutKey,
                                 stored = homeStored, now = homeNow, iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp),
+                                landscape = homeGridLandscape,
                             )
                         }
                     }

@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui.nx
 import com.nxredux.mobile.ui.SMALL_SCREEN_MAX_H
 import com.nxredux.mobile.ui.MENU_BOTTOM_ROW_ROOM
 import com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.ui.MainRow
 import kotlin.math.max
 import kotlin.math.min
@@ -18,6 +19,7 @@ data class HomeUnits(
     val face: HomeFace, val cols: Int, val unit: Float, val gap: Float, val insetStart: Float, val insetEnd: Float, val w: Float, val h: Float,
     val edge: Float = 0f,   // the margin above the top row and below the bottom row ([menuEdge])
     val hints: Boolean = true,   // the bottom row's button hints ([homeViewBottom])
+    val landscape: Boolean = false,   // Home Grid's games two squares wide ([homeItemUnits])
 )
 
 internal const val HOME_GAP = 12f
@@ -120,7 +122,9 @@ internal fun homeUnits(f: HomeFrame): HomeUnits {
         while (homeFirstScreen(unitFor(w, n)) > f.h && unitFor(w, n + 2) >= HOME_SHORT_MIN_UNIT) n += 2
         n
     }
-    return HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints)
+    val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints)
+    // Landscape games: the game lists' landscape grid on Home's width, so whole two-square tiles fill each row.
+    return if (f.landscape && !tv) gamesGridUnits(units, GridArt.LANDSCAPE).copy(landscape = true) else units
 }
 
 /** Column [col]'s left edge. */

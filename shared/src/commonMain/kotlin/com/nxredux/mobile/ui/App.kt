@@ -120,6 +120,7 @@ import com.nxredux.mobile.ui.nx.LocalUnselectedArt
 import com.nxredux.mobile.ui.nx.HomeSheetUi
 import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.settings.GameListArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
@@ -680,6 +681,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         homeStored = { r -> r.game()?.let { storedMeta.value[it.path] } },
                         homeNow = { now },
                         homeListBoxed = state.artLayout.collectAsState().value.homeList.boxed,
+                        homeGridLandscape = state.artLayout.collectAsState().value.homeGrid == GridArt.LANDSCAPE,
                         // Extra info off: no line, not the genre's "Game" stand-in.
                         homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
@@ -709,6 +711,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                                 onDismiss = { state.onButton(NxButton.B) },
                                 top = MENU_ICONS_TOP + MENU_ICONS_ROW - menuTopLift(),
                                 listArt = state.artLayout.collectAsState().value.homeList,
+                                gridArt = state.artLayout.collectAsState().value.homeGrid,
                             )
                         }
                     }

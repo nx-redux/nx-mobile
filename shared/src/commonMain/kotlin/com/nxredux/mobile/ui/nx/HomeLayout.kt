@@ -36,6 +36,7 @@ data class HomeFrame(
     val titleHidden: Boolean = false, val statsHidden: Boolean = false, val stripScale: Float = 1f,
     val insetStart: Float? = null, val insetEnd: Float? = null, val inSkin: Boolean = false, val edge: Float = 0f,
     val hints: Boolean = true,
+    val landscape: Boolean = false,   // Home Grid's Art type Landscape: its games two squares wide ([homeUnits])
 )
 
 /** Whether the main menu's bottom row shows button hints ([HomeFrame.hints]); the main menu provides it. */

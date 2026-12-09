@@ -166,8 +166,11 @@ class GameListLayoutsTest {
     @Test fun main_menu_panels_show_four_styles_and_consoles_orientation() {
         for (c in listOf(MenuCategory.HOME, MenuCategory.CONSOLES, MenuCategory.COLLECTIONS, MenuCategory.TOOLS)) {
             assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), MenuTabLayouts.cells(c, MenuOrientation.HORIZONTAL).map { it.label }, "$c")
-            assertEquals(listOf(LayoutSection.LAYOUT), MenuTabLayouts.sections(c, MenuStyle.GRID), "$c")
+            // Home's Grid and List have Home's own Art type; the other tabs' Grid none.
+            val art = if (c == MenuCategory.HOME) listOf(LayoutSection.LAYOUT, LayoutSection.ART) else listOf(LayoutSection.LAYOUT)
+            assertEquals(art, MenuTabLayouts.sections(c, MenuStyle.GRID), "$c")
         }
+        assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART), MenuTabLayouts.sections(MenuCategory.HOME, MenuStyle.LIST))
         assertEquals(MenuOrientation.VERTICAL, MenuTabLayouts.cells(MenuCategory.CONSOLES, MenuOrientation.VERTICAL)[2].orientation)
         assertEquals(MenuOrientation.HORIZONTAL, MenuTabLayouts.cells(MenuCategory.HOME, MenuOrientation.VERTICAL)[2].orientation)
         assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION), MenuTabLayouts.sections(MenuCategory.CONSOLES, MenuStyle.CAROUSEL))

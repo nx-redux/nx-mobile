@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.listed
 import com.nxredux.mobile.ui.smallScreen
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -65,16 +66,17 @@ internal fun HomeGridScreen(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onLayout: (HomeFrame) -> Unit,
     gameInfo: (MainRow) -> GameInfo?, signedIn: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
     stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L }, iconsWidth: Dp = 0.dp,
+    landscape: Boolean = false,   // Art type Landscape: the games two squares wide, their landscape art
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+        val frame = homeFrameHere(squareIsPortrait = true)?.copy(landscape = landscape) ?: return@BoxWithConstraints
         LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
         val u = remember(frame) { homeUnits(frame) }
         val tv = u.face == HomeFace.TV
         val end = remember(rows, tv) { homeGridEnd(rows, tv) }
         val grid = remember(rows, end) { rows.take(end) }
         val strip = remember(rows, end) { (end until rows.size).toList() }
-        val cells = remember(grid, u.cols, tv) { homePack(grid.map { homeItemUnits(it, tv) }, u.cols) }
+        val cells = remember(grid, u.cols, tv, u.landscape) { homePack(grid.map { homeItemUnits(it, tv, u.landscape) }, u.cols) }
         val gridRows = (cells.maxOfOrNull { it.row } ?: -1) + 1
         val hasTools = strip.isNotEmpty()
         val g = homeGridGeometry(u, hasTools)
@@ -132,7 +134,9 @@ internal fun HomeGridScreen(
                         val tint = homeArtTint(mode, lit, focusRow == c.row, gameArt = true)
                         when (row) {
                             is MainRow.Continue -> HomeGameTile(remember(row, portrait) { homePictures(row, portrait) }, lit, tint, held(), 12.dp, at)
-                            is MainRow.Pin, is MainRow.Shelf -> HomeGameTile(remember(row, portrait) { tilePictures(row, portrait) }, lit, tint, held(), 8.dp, at)
+                            is MainRow.Pin, is MainRow.Shelf ->
+                                if (u.landscape) row.listed()?.let { LandscapeGameTile(it, lit, tint, at) }
+                                else HomeGameTile(remember(row, portrait) { tilePictures(row, portrait) }, lit, tint, held(), 8.dp, at)
                             MainRow.PickAGame -> HomeWelcomeCard(view.libraryGames, lit, at)
                             MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, monthCells, lit, at) }
                             MainRow.MostPlayedCard -> HomeMostPlayedCard(

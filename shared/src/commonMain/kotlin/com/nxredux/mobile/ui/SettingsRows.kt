@@ -367,6 +367,7 @@ internal class SettingsRows(
             SettingsKind.CONTROLLER_ART -> cycle(ConsoleArt.entries, s.consoleArt, { it.label }) { s.consoleArt = it }   // Controller, Background, None
             SettingsKind.LIST_ART -> cycle(GameListArt.entries, s.gameListArt, { it.label }) { s.gameListArt = it }
             SettingsKind.HOME_LIST_ART -> cycle(GameListArt.entries, s.homeListArt, { it.label }) { s.homeListArt = it }
+            SettingsKind.HOME_GRID_ART -> cycle(GridArt.entries, s.homeGridArt, { it.label }) { s.homeGridArt = it }
             SettingsKind.CAROUSEL_ART -> cycle(CarouselArt.entries, s.carouselArt, { it.label }) { s.carouselArt = it }
             SettingsKind.GRID_ART -> cycle(GridArt.entries, s.gameListGridArt, { it.label }) { s.gameListGridArt = it }
             SettingsKind.GAME_LIST_BACKDROP -> flip(s.gameListBackdrop) { s.gameListBackdrop = it }
@@ -613,6 +614,8 @@ internal class SettingsRows(
             SettingsRow(SettingsKind.HOME_STATS, "Stats", showHide(s.menuHomeStats)).takeIf { on && c == MenuCategory.HOME },
             // List Home's own List art, apart from the game lists'.
             SettingsRow(SettingsKind.HOME_LIST_ART, "List art", s.homeListArt.label).takeIf { on && home && style == MenuStyle.LIST },
+            // Home Grid's own Art type, apart from the game lists'.
+            SettingsRow(SettingsKind.HOME_GRID_ART, "Art type", s.homeGridArt.label).takeIf { on && home && style == MenuStyle.GRID },
             SettingsRow(SettingsKind.MENU_ORIENTATION, "Orientation", orientationLabel(MenuStyles.orientationOf(s.menuOrientations, c)), category = c)
                 .takeIf { on && MenuStyles.tabTurns(c) && style == MenuStyle.CAROUSEL },
             SettingsRow(SettingsKind.CONTROLLER_ART, "Background", s.consoleArt.label, category = c)

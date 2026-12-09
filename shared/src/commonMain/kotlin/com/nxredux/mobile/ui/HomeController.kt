@@ -457,8 +457,16 @@ internal fun homeToolIn(prev: MainRow, rows: List<MainRow>, pinned: List<ToolRow
 /** Whether [row] is one of the tools strip's squares. */
 internal fun homeStripRow(row: MainRow): Boolean = row is MainRow.PinnedTool || row is MainRow.MoreTools
 
-/** A grid item's width in units: Continue (or Welcome) 4, every other 2; on the tablet every game 2, six across. */
-internal fun homeItemUnits(row: MainRow, tv: Boolean = false): Int = if (!tv && (row is MainRow.Continue || row == MainRow.PickAGame)) 4 else 2
+/**
+ * A grid item's width in units: Continue (or Welcome) 4, every other 2; with [landscape] games every game and the
+ * stat cards 4 too; on the tablet every game 2, six across.
+ */
+internal fun homeItemUnits(row: MainRow, tv: Boolean = false, landscape: Boolean = false): Int = when {
+    tv -> 2
+    row is MainRow.Continue || row == MainRow.PickAGame -> 4
+    landscape && (row is MainRow.Pin || row is MainRow.Shelf || row == MainRow.MonthCard || row == MainRow.MostPlayedCard) -> 4
+    else -> 2
+}
 
 /** Where Home's grid items end in [rows]: the first strip square, or on the tablet ([tv]) the first dock chip. */
 internal fun homeGridEnd(rows: List<MainRow>, tv: Boolean): Int =
@@ -469,6 +477,6 @@ internal fun homeGridShape(rows: List<MainRow>, u: HomeUnits): HomeNavShape {
     val tv = u.face == HomeFace.TV
     val end = homeGridEnd(rows, tv)
     val strip = (end until rows.size).toList()
-    val shape = homeNavShape(rows.take(end).map { homeItemUnits(it, tv) }, strip, u)
+    val shape = homeNavShape(rows.take(end).map { homeItemUnits(it, tv, u.landscape) }, strip, u)
     return if (tv) shape.copy(stripX = homeDockCentres(rows.drop(end), u)) else shape
 }

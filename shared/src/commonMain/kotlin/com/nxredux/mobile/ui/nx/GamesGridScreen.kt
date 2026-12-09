@@ -236,7 +236,7 @@ internal fun UnitTileGrid(
  * next one in the chain when one does not load; the ring or hairline as a square tile's.
  */
 @Composable
-private fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, modifier: Modifier) {
+internal fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, modifier: Modifier) {
     var failed by remember(entry) { mutableStateOf(emptySet<String>()) }
     val art = gridLandscapeArt(entry, failed)
     Box(modifier.homeFrame(selected, TILE_RADIUS)) {

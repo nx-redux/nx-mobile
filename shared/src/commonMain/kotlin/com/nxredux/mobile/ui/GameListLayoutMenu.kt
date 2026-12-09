@@ -48,6 +48,7 @@ import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_WIDTH
 import com.nxredux.mobile.ui.nx.LayoutGlyph
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.settings.GameListArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
@@ -168,12 +169,13 @@ fun MenuTabLayoutPanel(
     category: MenuCategory, style: MenuStyle, orientation: MenuOrientation, highlighted: LayoutPanelItem,
     onPick: (LayoutPanelItem) -> Unit, onStep: (LayoutSection, Int) -> Unit, onDismiss: () -> Unit, top: Dp,
     listArt: GameListArt = GameListArt.DEFAULT,   // List Home's own Art type
+    gridArt: GridArt = GridArt.DEFAULT,   // Home Grid's own Art type
 ) {
     LayoutPanel(
         cells = MenuTabLayouts.cells(category, orientation),
         cellInUse = MenuTabLayouts.styleIndex(style),
         rows = MenuTabLayouts.sections(category, style).filter { it != LayoutSection.LAYOUT }.map {
-            it to if (it == LayoutSection.ART) listArt.label else MenuTabLayouts.orientations[MenuTabLayouts.orientationIndex(orientation)].label
+            it to if (it == LayoutSection.ART) (if (style == MenuStyle.GRID) gridArt.label else listArt.label) else MenuTabLayouts.orientations[MenuTabLayouts.orientationIndex(orientation)].label
         },
         highlighted, onPick, onStep, onDismiss, top,
     )

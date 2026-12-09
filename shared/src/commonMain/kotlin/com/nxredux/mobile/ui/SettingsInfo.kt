@@ -194,6 +194,11 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "screenshot; Mix, 3D box art, 2D box art or Wheel show that picture whole, in a box on the right; None " +
             "shows no picture.",
     )
+    SettingsKind.HOME_GRID_ART -> quiet(
+        "How Home's Grid shows its games",
+        "Square art: each game a square of its square art, else its screenshot. Landscape art: each game two squares " +
+            "wide, its landscape art, else its hero, else its screenshot.",
+    )
     SettingsKind.CAROUSEL_ART -> quiet(
         "What each game shows in a Carousel",
         "What each game shows in a Carousel. A game without it shows art of the same shape. When it is a box kind " +

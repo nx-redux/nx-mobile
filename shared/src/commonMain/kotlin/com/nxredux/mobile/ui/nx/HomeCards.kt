@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -169,7 +170,8 @@ private fun CardTopFade() {
 
 /**
  * This month: its title at the top, the month's day grid as the background (7 a row), a bottom fade under the play
- * time and the achievements. Selected, the played days take the accent. Never greyed.
+ * time and the achievements; on a landscape card the grid on the right beside them instead. Selected, the played days
+ * take the accent. Never greyed.
  */
 @Composable
 internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selected: Boolean, modifier: Modifier = Modifier) {
@@ -179,9 +181,17 @@ internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selecte
         val small = maxWidth < 150.dp
         val pad = 10.dp
         val gap = 3.dp
-        val cell = (maxWidth - pad * 2 - gap * 6) / 7
-        HomeMonthGrid(cells, selected, cell, gap, Modifier.padding(start = pad, top = 28.dp).fillMaxSize())
-        CardFade(Modifier.align(Alignment.BottomCenter))
+        // A landscape card (Home Grid's Art type Landscape): the day grid on the right, centred top to bottom, the
+        // title and the play time beside it on the left; a square one: the grid across, the text over its foot.
+        val wide = maxWidth > maxHeight * 1.4f
+        if (wide) {
+            val cell = (maxHeight - CARD_ART_TOP - pad - gap * 4) / 5
+            HomeMonthGrid(cells, selected, cell, gap, Modifier.align(Alignment.CenterEnd).padding(end = pad).width(cell * 7 + gap * 6).height(cell * 5 + gap * 4))
+        } else {
+            val cell = (maxWidth - pad * 2 - gap * 6) / 7
+            HomeMonthGrid(cells, selected, cell, gap, Modifier.padding(start = pad, top = 28.dp).fillMaxSize())
+            CardFade(Modifier.align(Alignment.BottomCenter))
+        }
         CardTitle("This month", small, Modifier.padding(start = pad, top = pad))
         Column(Modifier.align(Alignment.BottomStart).padding(pad)) {
             Text(strip.played, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(if (small) 17f else 20f), maxLines = 1, overflow = TextOverflow.Ellipsis)
