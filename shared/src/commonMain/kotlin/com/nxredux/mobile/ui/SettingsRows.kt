@@ -384,14 +384,14 @@ internal class SettingsRows(
                     }
                 }
             }
-            // New shelf / Not started shelf: Home is rebuilt without (or with) it. Pick up again has no setting.
+            // A shelf's Show / Hide: Home is rebuilt without (or with) it.
             SettingsKind.SHELF_SHOWN -> row.shelf?.let { shelf ->
                 flip(shelfShown(shelf), show = true, after = { host.rebuildHomeTab(); host.refreshSettings() }) { on ->
                     when (shelf) {
                         HomeShelf.NEW -> s.showNewShelf = on
                         HomeShelf.NOT_STARTED -> s.showNotStartedShelf = on
                         HomeShelf.MOST_PLAYED -> s.showMostPlayedShelf = on
-                        HomeShelf.PICK_UP -> Unit
+                        HomeShelf.PICK_UP -> s.showPickUpShelf = on
                     }
                 }
             }
@@ -610,6 +610,7 @@ internal class SettingsRows(
             SettingsRow(SettingsKind.SHELF_SHOWN, "New shelf", showHide(s.showNewShelf), shelf = HomeShelf.NEW).takeIf { on && c == MenuCategory.HOME },
             SettingsRow(SettingsKind.SHELF_SHOWN, "Not started shelf", showHide(s.showNotStartedShelf), shelf = HomeShelf.NOT_STARTED).takeIf { on && c == MenuCategory.HOME },
             SettingsRow(SettingsKind.SHELF_SHOWN, "Most played shelf", showHide(s.showMostPlayedShelf), shelf = HomeShelf.MOST_PLAYED).takeIf { on && c == MenuCategory.HOME },
+            SettingsRow(SettingsKind.SHELF_SHOWN, "Pick up again shelf", showHide(s.showPickUpShelf), shelf = HomeShelf.PICK_UP).takeIf { on && c == MenuCategory.HOME },
             // Home's This month and Most played cards (the tablet's dock chips).
             SettingsRow(SettingsKind.HOME_STATS, "Stats", showHide(s.menuHomeStats)).takeIf { on && c == MenuCategory.HOME },
             // List Home's own List art, apart from the game lists'.
@@ -706,12 +707,12 @@ internal class SettingsRows(
         MenuCategory.APPS -> true   // shown whenever Kids Mode puts it in ([KidsScreensController.withKidsApps])
     }
 
-    /** Whether Layouts shows [shelf] on Home: New and Not started by their settings; Pick up again always. */
+    /** Whether Layouts shows [shelf] on Home, by its setting. */
     fun shelfShown(shelf: HomeShelf): Boolean = when (shelf) {
         HomeShelf.NEW -> deps.settings.showNewShelf
         HomeShelf.NOT_STARTED -> deps.settings.showNotStartedShelf
         HomeShelf.MOST_PLAYED -> deps.settings.showMostPlayedShelf
-        HomeShelf.PICK_UP -> true
+        HomeShelf.PICK_UP -> deps.settings.showPickUpShelf
     }
 
     /**

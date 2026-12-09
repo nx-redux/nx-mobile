@@ -20,6 +20,7 @@ data class HomeUnits(
     val edge: Float = 0f,   // the margin above the top row and below the bottom row ([menuEdge])
     val hints: Boolean = true,   // the bottom row's button hints ([homeViewBottom])
     val landscape: Boolean = false,   // Home Grid's games two squares wide ([homeItemUnits])
+    val twoLineName: Boolean = false,   // the name over its reason, a taller name line ([homeDetailsHeight])
 )
 
 internal const val HOME_GAP = 12f
@@ -54,15 +55,19 @@ private const val HOME_NAME_GAP = 10f
 /** The name's line's top in a tabbed page's body (which starts [MENU_TOP_ROW_ROOM] down): right under the top row. */
 internal fun homeDetailsTop(u: HomeUnits): Float = u.edge + HOME_TOP_ROW - MENU_TOP_ROW_ROOM.value
 
-/** The name's line's height: the name centred in its top 20, [HOME_NAME_PAD] under it. */
-@Suppress("UNUSED_PARAMETER")
-internal fun homeDetailsHeight(u: HomeUnits): Float = HOME_NAME_H
+/**
+ * The name's line's height: the name centred in its top 20, [HOME_NAME_PAD] under it; with [HomeUnits.twoLineName]
+ * (Home Grid on a small screen) its reason's 16 under the name too.
+ */
+internal fun homeDetailsHeight(u: HomeUnits): Float = if (u.twoLineName) HOME_NAME_H + HOME_REASON_H else HOME_NAME_H
 private const val HOME_NAME_H = 24f
+/** The reason's line under the name on a small screen (12 sp on 16). */
+private const val HOME_REASON_H = 16f
 /** Under the name, inside its line: the name sits nearer the tabs than the grid. */
 internal const val HOME_NAME_PAD = 4f
 
 /** The foot of the name's line in [u]'s body. */
-private fun homeNameFoot(u: HomeUnits): Float = homeDetailsTop(u) + HOME_NAME_H
+private fun homeNameFoot(u: HomeUnits): Float = homeDetailsTop(u) + homeDetailsHeight(u)
 
 /**
  * The first grid row's top in [u]'s body: [HOME_NAME_GAP] under the name's line, room for the selection ring.
@@ -122,7 +127,7 @@ internal fun homeUnits(f: HomeFrame): HomeUnits {
         while (homeFirstScreen(unitFor(w, n)) > f.h && unitFor(w, n + 2) >= HOME_SHORT_MIN_UNIT) n += 2
         n
     }
-    val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints)
+    val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints, twoLineName = f.twoLineName && !tv)
     // Landscape games: the game lists' landscape grid on Home's width, so whole two-square tiles fill each row.
     return if (f.landscape && !tv) gamesGridUnits(units, GridArt.LANDSCAPE).copy(landscape = true) else units
 }

@@ -39,16 +39,19 @@ import com.nxredux.mobile.ui.gameListHeaderHeight
 private const val CONTINUE_TAG = "Continue"
 
 /**
- * List Home's rows for Home's games ([rows]: Continue or Pick a game, the pinned games, the shelves' games): a game
- * wears why it is on Home as its [NxRow.tag], Continue, New or Not started, never its play time (a game on Most played
- * or Pick up again, a pinned game, its name alone).
+ * List Home's rows for Home's games ([rows], in Home's order: Continue or Pick a game, the pinned games, then Most
+ * played, New, Not started and Pick up again): a game wears why it is on Home as its [NxRow.tag], Continue, New or Not
+ * started, a Most played game its play time, a Pick up again game when it was last played; a pinned game its name alone.
  */
 internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { r ->
     when (r) {
         is MainRow.Continue -> NxRow(r.entry.game.shownName, tag = CONTINUE_TAG)
         MainRow.PickAGame -> NxRow(PICK_A_GAME)
         is MainRow.Pin -> NxRow(r.entry.game.shownName)
-        is MainRow.Shelf -> NxRow(r.entry.game.shownName, tag = r.shelf.label.takeIf { r.shelf == HomeShelf.NEW || r.shelf == HomeShelf.NOT_STARTED })
+        is MainRow.Shelf -> NxRow(r.entry.game.shownName, tag = when (r.shelf) {
+            HomeShelf.NEW, HomeShelf.NOT_STARTED -> r.shelf.label
+            HomeShelf.MOST_PLAYED, HomeShelf.PICK_UP -> r.tag   // its play time, or when it was last played, so each shelf reads apart
+        })
         is MainRow.PinnedTool -> NxRow(r.row.label)
         is MainRow.System, is MainRow.Collection, is MainRow.Tool -> null
         MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, is MainRow.MoreTools -> null

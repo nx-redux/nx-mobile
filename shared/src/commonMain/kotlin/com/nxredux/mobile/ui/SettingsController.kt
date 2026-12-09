@@ -387,7 +387,7 @@ internal class SettingsController(
             s.gameListVerticalAlignment = VerticalListAlignment.DEFAULT
             s.showHomeTab = MenuStyles.DEFAULT_TAB_SHOWN; s.showConsolesTab = MenuStyles.DEFAULT_TAB_SHOWN; s.showGamesTab = MenuStyles.DEFAULT_TAB_SHOWN
             s.showCollectionsTab = MenuStyles.DEFAULT_TAB_SHOWN; s.showToolsTab = MenuStyles.DEFAULT_TAB_SHOWN
-            s.showNewShelf = true; s.showNotStartedShelf = true; s.showMostPlayedShelf = true
+            s.showNewShelf = true; s.showNotStartedShelf = true; s.showMostPlayedShelf = true; s.showPickUpShelf = true
             s.showNetplayHint = true
             s.consoleArt = ConsoleArt.DEFAULT; s.gameListArt = GameListArt.DEFAULT; s.homeListArt = GameListArt.DEFAULT; s.homeGridArt = GridArt.DEFAULT; s.carouselArt = CarouselArt.DEFAULT; s.gameListGridArt = GridArt.DEFAULT; s.gameListBackdrop = true
             host.syncArtLayout()

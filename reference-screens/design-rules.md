@@ -114,6 +114,10 @@ Every Home layout and the Games tab share one frame, top to bottom:
   fades ([HomeTopFade] from the top row's foot, the bottom row's [HomeBottomBand] fade), over the names and the
   picture alike, each only while rows lie beyond that edge; the names draw no fades of their own. A list that fits starts at the top, never dropped to the bottom. A tablet keeps its own layout.
 - With no name line, a selected pinned tool shows as its icon only; nothing names it.
+- List's order: Continue, the pinned games, then the shelves Most played, New, Not started (and Pick up again). Each
+  row's tag after its name, a thin outlined pill, says why it is there: Continue, New, Not started; a Most played game
+  its play time, a Pick up again game when it was last played (e.g. "3 weeks ago"). Pinned games have none. Every
+  shelf has a Show / Hide in Layouts → Home, Pick up again too.
 - List's picture is the page's background, the lowest layer, drawn as the Games tab's List draws it, by Home's own
   List art ([AppSettings.homeListArt], Layouts → Home and Home's Layout panel, apart from the game lists'):
   Screenshot fills the screen with the long diagonal fade, dimmed under the names; Mix, 3D box art, 2D box art and
@@ -125,10 +129,14 @@ Every Home layout and the Games tab share one frame, top to bottom:
 
 ## 2.2 Name line (Grid and Carousel)
 
-- Home Grid and Carousel: a kind badge (16 dp icon) and the selected item's name, then its facts (console, play time,
-  last played).
-- On a small screen, only the badge and the name; the console and the facts are hidden. The Games tab's line does the
-  same.
+- Home Grid: the selected item's name, its console, then why it is on Home ([homeReason]), not its details (the Games
+  tab has those); no badge. Continue "Pick up where you left off", a pin "Pinned", Most played "Most played · 3h 32m",
+  New "Added 3 days ago", Not started "Not started yet", Pick up again "Last played 3 weeks ago", the Most played
+  card "Most played this month · 15m 40s", This month "Played on 2 of 9 days", a pinned tool "Pinned tool".
+  On a small screen the line is two lines, 40 tall ([homeDetailsHeight]): the name (20) over the reason (16, no
+  console), then the 4 padding; the grid starts 16 lower there (85 below the top edge).
+- Carousel: a kind badge (16 dp icon) and the selected item's name, then its facts (console, play time, last played).
+- On a small screen the Carousel and the Games tab show only the badge and the name.
 
 ## 2.3 Bottom row: three states
 

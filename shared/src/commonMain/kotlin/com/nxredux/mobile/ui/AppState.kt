@@ -597,8 +597,12 @@ class AppState(
             override fun resolveOne(path: String): Listed? = this@AppState.resolveOne(path)
             override fun shelvesFor(inputs: HomeInputs): List<Pair<HomeShelf, List<Listed>>> = this@AppState.shelvesFor(inputs)
             // Most played wears its game's play time ("12h 30m"), as the shelf orders them.
-            override fun shelfTag(shelf: HomeShelf, game: Listed): String? =
-                if (shelf != HomeShelf.MOST_PLAYED) null else _gameInfo.value[game.game.path]?.totalMs?.let(com.nxredux.mobile.gametime.GameTimeFormat::duration)
+            // Most played: its play time; Pick up again: when it was last played.
+            override fun shelfTag(shelf: HomeShelf, game: Listed): String? = when (shelf) {
+                HomeShelf.MOST_PLAYED -> _gameInfo.value[game.game.path]?.totalMs?.let(com.nxredux.mobile.gametime.GameTimeFormat::duration)
+                HomeShelf.PICK_UP -> _gameInfo.value[game.game.path]?.lastPlayedAt?.let { whenText(clockNow(), it) }
+                else -> null
+            }
             override fun rebuildHomeTab() = this@AppState.rebuildHomeTab()
             override fun refreshResume() = this@AppState.refreshResume()
             override fun switchTab(step: Int) = this@AppState.switchTab(step)

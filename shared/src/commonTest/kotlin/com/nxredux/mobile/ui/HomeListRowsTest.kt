@@ -102,9 +102,9 @@ class HomeListRowsTest {
         assertEquals(listOf("Continue", null, null, null), rows.map { it.tag })
     }
 
-    // List Home's tags say why a game is there, never its play time: Most played's shelf games stand alone.
-    @Test fun play_time_tag_dropped() {
+    // List Home's tags say why a game is there; a Most played game's is its play time, so the shelf reads apart from the pins.
+    @Test fun most_played_shows_its_play_time() {
         val rows = homeListRows(listOf(MainRow.Shelf(a, HomeShelf.MOST_PLAYED, "2h"), MainRow.Shelf(c, HomeShelf.NEW, "5m"), MainRow.Shelf(a, HomeShelf.NOT_STARTED)))
-        assertEquals(listOf(null, "New", "Not started"), rows.map { it.tag })
+        assertEquals(listOf("2h", "New", "Not started"), rows.map { it.tag })
     }
 }

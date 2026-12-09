@@ -69,7 +69,7 @@ internal fun HomeGridScreen(
     landscape: Boolean = false,   // Art type Landscape: the games two squares wide, their landscape art
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val frame = homeFrameHere(squareIsPortrait = true)?.copy(landscape = landscape) ?: return@BoxWithConstraints
+        val frame = homeFrameHere(squareIsPortrait = true)?.copy(landscape = landscape, twoLineName = smallScreen()) ?: return@BoxWithConstraints
         LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
         val u = remember(frame) { homeUnits(frame) }
         val tv = u.face == HomeFace.TV
@@ -223,12 +223,19 @@ internal fun HomeTopDetails(
 ) {
     val row = rows.getOrNull(selection()) ?: return
     val kind = homeKindOf(row) ?: return
-    val facts = homeFacts(row, gameInfo(row), stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName, now())
+    // Why the row is on Home, not its details (the Games tab has those); This month and the like keep their facts.
+    val info = gameInfo(row)
+    val topConsole = view.top?.system?.displayName
+    val details = homeFacts(row, info, stats, signedIn, view.libraryGames, view.libraryConsoles, topConsole, now())
+    val small = smallScreen()
+    val facts = homeReasonFacts(row, homeReason(row, info, stats, now()), details, topConsole, small)
     val tool = (row as? MainRow.PinnedTool)?.row?.kind
     Box(
         Modifier.fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed().padding(bottom = HOME_NAME_PAD.dp, start = u.insetStart.dp, end = u.insetEnd.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        HomeDetailsLine(homeTopName(row, stats), kind, facts, toolKind = tool, nameOnly = smallScreen())
+        // A small screen: the name over its reason (no console); a row with only details keeps the name alone there.
+        if (u.twoLineName) HomeNameOverReason(homeTopName(row, stats), facts.takeIf { it !== details })
+        else HomeDetailsLine(homeTopName(row, stats), kind, facts, toolKind = tool, badge = false)
     }
 }

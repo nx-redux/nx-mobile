@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -277,15 +279,23 @@ private fun NameAndTag(name: @Composable ((TextLayoutResult) -> Unit) -> Unit, t
     }
 }
 
-/** A game's reason tag, [HOME_LIST_TAG_GAP] after its name: a plain word in inkDim; on the accent pill, dark. */
+/**
+ * A game's reason tag, [HOME_LIST_TAG_GAP] after its name: its word in a thin outlined pill, no fill, the outline and
+ * the word in inkDim; on the accent pill, both dark.
+ */
 @Composable
 private fun HomeListTag(tag: String, selected: Boolean, size: TextUnit, font: androidx.compose.ui.text.font.FontFamily) {
     val colors = LocalNxColors.current
+    val ink = if (selected) colors.onAccent.copy(alpha = HOME_LIST_TEXT_ON_PILL) else colors.inkDim   // role: the tag word on the accent
     Text(
-        tag, color = if (selected) colors.onAccent.copy(alpha = HOME_LIST_TEXT_ON_PILL) else colors.inkDim,   // role: the tag word on the accent
-        fontFamily = font, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size * 1.3f, maxLines = 1,
+        tag, color = ink, fontFamily = font, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size * 1.3f, maxLines = 1,
+        modifier = Modifier.border(HOME_LIST_TAG_LINE, ink, RoundedCornerShape(percent = 50)).padding(horizontal = HOME_LIST_TAG_PAD_X, vertical = HOME_LIST_TAG_PAD_Y),
     )
 }
+
+private val HOME_LIST_TAG_LINE = 1.dp
+private val HOME_LIST_TAG_PAD_X = 8.dp
+private val HOME_LIST_TAG_PAD_Y = 1.dp
 
 /** One run of List Home's facts line ([homeCaptionParts]): a value, a label (a separator too), the trophy, the clock or a [genre] pill. */
 internal data class CaptionPart(val text: String, val value: Boolean, val trophy: Boolean = false, val genre: Boolean = false, val clock: Boolean = false)

@@ -390,11 +390,15 @@ interface AppSettings {
         set(value) {}
     var showCollectionsTab: Boolean
     var showToolsTab: Boolean
-    /** Layouts → New shelf, Not started shelf: Home shows that shelf (true, the default) or not. Pick up again always shows. */
+    /** Layouts → New shelf, Not started shelf: Home shows that shelf (true, the default) or not. */
     var showNewShelf: Boolean
     var showNotStartedShelf: Boolean
     /** Layouts → Most played shelf: Home shows it (true, the default) or not. */
     var showMostPlayedShelf: Boolean
+        get() = true
+        set(value) {}
+    /** Layouts → Pick up again shelf: Home shows it (true, the default) or not. */
+    var showPickUpShelf: Boolean
         get() = true
         set(value) {}
     /** Layouts → Netplay hint: Y Netplay shows in a game list's hint bar (true, the default) or not; hidden, it leads a game's context menu. */

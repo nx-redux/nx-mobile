@@ -73,7 +73,7 @@ sealed interface MainRow {
     }
     /**
      * Home on the large face: a game on a discovery shelf ([HomeShelf]); A launches it, as a pin. [tag]: its own badge
-     * (Most played: its play time), else the shelf's reason where it has one ([homeShelfBadge]).
+     * (Most played: its play time; Pick up again: when it was last played), else none.
      */
     data class Shelf(val entry: Listed, val shelf: HomeShelf, val tag: String? = null) : MainRow, HomeShot {
         override var shot: String? = null; private set

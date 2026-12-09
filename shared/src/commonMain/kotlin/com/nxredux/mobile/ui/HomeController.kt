@@ -85,7 +85,7 @@ internal interface HomeHost {
     fun resolveOne(path: String): Listed?
     /** Home's shelves for [inputs] now ([AppState]'s shelvesFor). */
     fun shelvesFor(inputs: HomeInputs): List<Pair<HomeShelf, List<Listed>>>
-    /** A shelf game's own badge ([MainRow.Shelf.tag]): Most played's play time; null for the rest. */
+    /** A shelf game's own badge ([MainRow.Shelf.tag]): Most played's play time, Pick up again's last played; null for the rest. */
     fun shelfTag(shelf: HomeShelf, game: Listed): String? = null
     /** The Home tab rebuilt from what it was last built from (new stats). */
     fun rebuildHomeTab()
