@@ -6230,7 +6230,7 @@ class AppStateTest {
             listOf("Home", "Games", "Consoles", "Collections", "Tools", "Game lists", "Title and hints", "Game Switcher", "Extra info", "Game info", "Reset to defaults"),
             page(SettingsSection.MAIN_MENU),
         )
-        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Stats", "Layout"), page(SettingsSection.LAYOUT_HOME))   // Home never has an orientation row
+        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Pick up again shelf", "Stats", "Layout"), page(SettingsSection.LAYOUT_HOME))   // Home never has an orientation row
         assertEquals(listOf("Visible", "Layout", "Orientation", "Background"), page(SettingsSection.LAYOUT_CONSOLES))
         assertEquals(listOf("Visible", "Layout"), page(SettingsSection.LAYOUT_COLLECTIONS))   // only Consoles' Carousel turns
         assertEquals(listOf("Visible", "Layout", "App icons"), page(SettingsSection.LAYOUT_TOOLS))
@@ -6343,17 +6343,20 @@ class AppStateTest {
         state.openSettings(SettingsSection.LAYOUT_HOME)
         val page = assertIs<Screen.Settings>(state.screen.value)
         assertEquals(SettingsRow(SettingsKind.TAB_SHOWN, "Visible", "Show", category = MenuCategory.HOME), page.rows[0])
-        val layout = page.rows.lastIndex                                     // Home layout: the last row, over the picture
-        assertEquals("Layout", page.rows[layout].label)
-        assertEquals("Grid", page.rows[layout].secondary)
-        state.select(layout); state.padStep(NxButton.RIGHT)
+        // Home layout: the last row, over the picture; the art row over it comes and goes with the style, so the row is
+        // found again after each step.
+        fun layout() = assertIs<Screen.Settings>(state.screen.value).rows.last()
+        fun step() { state.select(assertIs<Screen.Settings>(state.screen.value).rows.lastIndex); state.padStep(NxButton.RIGHT) }
+        assertEquals("Layout", layout().label)
+        assertEquals("Grid", layout().secondary)
+        step()
         assertEquals(MenuStyle.CAROUSEL, MenuStyles.styleOf(settings.menuStyles, MenuCategory.HOME))
-        state.padStep(NxButton.RIGHT)
+        step()
         assertEquals(MenuStyle.MINIMAL, MenuStyles.styleOf(settings.menuStyles, MenuCategory.HOME))
-        assertEquals("Minimal", assertIs<Screen.Settings>(state.screen.value).rows[layout].secondary)
-        state.padStep(NxButton.RIGHT)
+        assertEquals("Minimal", layout().secondary)
+        step()
         assertEquals(MenuStyle.LIST, MenuStyles.styleOf(settings.menuStyles, MenuCategory.HOME))
-        assertEquals("List", assertIs<Screen.Settings>(state.screen.value).rows[layout].secondary)
+        assertEquals("List", layout().secondary)
     }
 
     // Layouts groups its options: a row per tab, the game lists, the title and hints and the Game Switcher, each a page.
@@ -6386,7 +6389,7 @@ class AppStateTest {
         state.select(0); state.onButton(NxButton.A)
         val page = assertIs<Screen.Settings>(state.screen.value)
         assertEquals(SettingsSection.LAYOUT_HOME, page.section)
-        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Stats", "Layout"), page.rows.map { it.label })
+        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Pick up again shelf", "Stats", "Art type", "Layout"), page.rows.map { it.label })   // Grid: its own Art type
         assertEquals(LayoutShot.Tab(MenuCategory.HOME, MenuStyle.GRID), page.shot)
         state.select(page.rows.lastIndex); state.padStep(NxButton.RIGHT)    // Home layout, Grid -> Carousel: the picture follows
         assertEquals(LayoutShot.Tab(MenuCategory.HOME, MenuStyle.CAROUSEL), assertIs<Screen.Settings>(state.screen.value).shot)
@@ -6586,7 +6589,7 @@ class AppStateTest {
         state.openSettings(SettingsSection.LAYOUT_HOME)
         val rows = assertIs<Screen.Settings>(state.screen.value).rows
         val home = rows.indexOfFirst { it.kind == SettingsKind.HOME_STATS }
-        assertEquals(rows.indexOfFirst { it.label == "Most played shelf" } + 1, home)
+        assertEquals(rows.indexOfFirst { it.label == "Pick up again shelf" } + 1, home)
         assertEquals(SettingsRow(SettingsKind.HOME_STATS, "Stats", "Show"), rows[home])
         assertTrue(settingsNxRow(rows[home]).cycleable)
         state.select(home); state.onButton(NxButton.A)
@@ -6613,7 +6616,7 @@ class AppStateTest {
             page.rows.map { it.label to it.secondary },
         )
         fun group(section: SettingsSection) = state.openLayoutsPage(section).map { it.label to it.secondary }
-        assertEquals(listOf("Visible" to "Show", "New shelf" to "Show", "Not started shelf" to "Show", "Most played shelf" to "Show", "Stats" to "Show", "Layout" to "Grid"), group(SettingsSection.LAYOUT_HOME))
+        assertEquals(listOf("Visible" to "Show", "New shelf" to "Show", "Not started shelf" to "Show", "Most played shelf" to "Show", "Pick up again shelf" to "Show", "Stats" to "Show", "Art type" to "Square art", "Layout" to "Grid"), group(SettingsSection.LAYOUT_HOME))
         assertEquals(listOf("Visible" to "Show", "Layout" to "List", "Background" to settings.consoleArt.label), group(SettingsSection.LAYOUT_CONSOLES))
         assertEquals(listOf("Visible" to "Show", "Layout" to "List"), group(SettingsSection.LAYOUT_COLLECTIONS))
         assertEquals(listOf("Visible" to "Show", "Layout" to "List", "App icons" to "Minimal"), group(SettingsSection.LAYOUT_TOOLS))
@@ -11526,12 +11529,12 @@ class AppStateTest {
         val groups = listOf(SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB, SettingsSection.LAYOUT_CONSOLES, SettingsSection.LAYOUT_COLLECTIONS, SettingsSection.LAYOUT_TOOLS,
             SettingsSection.LAYOUT_GAME_LISTS, SettingsSection.LAYOUT_TITLE_HINTS, SettingsSection.LAYOUT_SWITCHER)
         val rows = groups.flatMap { g -> state.openLayoutsPage(g) }
-        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Stats", "Layout", "Visible", "Visible", "Layout", "Visible", "Layout", "Visible", "Layout", "App icons", "List art", "Layout options", "Details panel", "Layout", "Page title", "Button hints", "Layout"), rows.map { it.label })
+        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Pick up again shelf", "Stats", "Layout", "Visible", "Visible", "Layout", "Visible", "Layout", "Visible", "Layout", "App icons", "List art", "Layout options", "Details panel", "Layout", "Page title", "Button hints", "Layout"), rows.map { it.label })
         val styles = rows.filter { it.kind == SettingsKind.MENU_STYLE }
         assertEquals(listOf(MenuCategory.HOME, MenuCategory.CONSOLES, MenuCategory.COLLECTIONS, MenuCategory.TOOLS), styles.map { it.category })
         assertTrue(styles.all { it.enabled })
         assertEquals(1, rows.count { it.kind == SettingsKind.GAME_LIST_STYLE })
-        assertEquals(listOf("Show", "Show", "Show", "Show", "Show", "Minimal", "Show", "Show", "Grid", "Show", "Minimal", "Show", "Grid", "Minimal", "Screenshot", "Show", "Show", "List", "Show", "Show", "Full screen"), rows.map { it.secondary })
+        assertEquals(listOf("Show", "Show", "Show", "Show", "Show", "Show", "Minimal", "Show", "Show", "Grid", "Show", "Minimal", "Show", "Grid", "Minimal", "Screenshot", "Show", "Show", "List", "Show", "Show", "Full screen"), rows.map { it.secondary })
     }
 
     @Test fun the_games_tabs_layouts_page_has_only_visible() = runTest {
@@ -11579,7 +11582,7 @@ class AppStateTest {
         val state = state(settings)
         state.load()
         fun rows() = assertIs<Screen.Settings>(state.screen.value).rows
-        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Stats", "Layout"), state.openLayoutsPage(SettingsSection.LAYOUT_HOME).map { it.label })
+        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Pick up again shelf", "Stats", "Layout"), state.openLayoutsPage(SettingsSection.LAYOUT_HOME).map { it.label })
         assertEquals(listOf("Visible", "Layout", "Orientation", "Background"), state.openLayoutsPage(SettingsSection.LAYOUT_CONSOLES).map { it.label })
         assertEquals(listOf("Visible", "Layout"), state.openLayoutsPage(SettingsSection.LAYOUT_COLLECTIONS).map { it.label })
         assertEquals(listOf("Visible", "Layout", "App icons"), state.openLayoutsPage(SettingsSection.LAYOUT_TOOLS).map { it.label })
@@ -11607,7 +11610,7 @@ class AppStateTest {
         state.load()
         val home = state.openLayoutsPage(SettingsSection.LAYOUT_HOME)
         assertEquals(
-            listOf(SettingsKind.TAB_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.HOME_STATS, SettingsKind.MENU_STYLE),
+            listOf(SettingsKind.TAB_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.HOME_STATS, SettingsKind.HOME_GRID_ART, SettingsKind.MENU_STYLE),
             home.map { it.kind },
         )
         val consoles = state.openLayoutsPage(SettingsSection.LAYOUT_CONSOLES)
@@ -11864,7 +11867,7 @@ class AppStateTest {
             page(SettingsSection.MAIN_MENU),
         )
         assertEquals(
-            listOf("Visible" to "Show", "New shelf" to "Show", "Not started shelf" to "Show", "Most played shelf" to "Show", "Stats" to "Show", "Layout" to "Minimal"),
+            listOf("Visible" to "Show", "New shelf" to "Show", "Not started shelf" to "Show", "Most played shelf" to "Show", "Pick up again shelf" to "Show", "Stats" to "Show", "Layout" to "Minimal"),
             page(SettingsSection.LAYOUT_HOME),
         )
         assertEquals(listOf("Visible" to "Show", "Layout" to "Carousel", "Orientation" to "Horizontal", "Background" to "Controller"), page(SettingsSection.LAYOUT_CONSOLES))
@@ -13509,7 +13512,7 @@ class AppStateTest {
         assertEquals(listOf(HomeShelf.NOT_STARTED to 3), state.homeView.value.shelves)
         state.openSettings(SettingsSection.LAYOUT_HOME)
         fun rows() = assertIs<Screen.Settings>(state.screen.value).rows
-        assertEquals(listOf("New shelf", "Not started shelf", "Most played shelf"), rows().filter { it.kind == SettingsKind.SHELF_SHOWN }.map { it.label })
+        assertEquals(listOf("New shelf", "Not started shelf", "Most played shelf", "Pick up again shelf"), rows().filter { it.kind == SettingsKind.SHELF_SHOWN }.map { it.label })
         val i = rows().indexOfFirst { it.shelf == HomeShelf.NOT_STARTED }
         state.select(i); state.padStep(NxButton.RIGHT); advanceUntilIdle()
         assertFalse(settings.showNotStartedShelf)

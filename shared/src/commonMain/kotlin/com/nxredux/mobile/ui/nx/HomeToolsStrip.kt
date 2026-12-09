@@ -145,7 +145,7 @@ internal fun HomeLitSquare(i: Int, selection: () -> Int, content: @Composable (B
  */
 @Composable
 internal fun HomeBottomFade(bottom: Float, modifier: Modifier = Modifier, fade: Boolean = true) {
-    val row = LocalNxColors.current.background.copy(alpha = MENU_TOP_ROW_ALPHA)
+    val row = LocalNxColors.current.background.copy(alpha = MENU_TOP_ROW_ALPHA)   // role: the top and bottom rows' ground
     Column(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height((bottom - if (fade) HOME_FADE else 0f).coerceAtLeast(0f).dp))
         // role: the scroll fade's clear end
@@ -170,7 +170,7 @@ internal fun HomeBottomBand(u: HomeUnits, hasTools: Boolean, fade: Boolean = tru
  */
 @Composable
 internal fun HomeTopFade(viewTop: Float, modifier: Modifier = Modifier, top: Float = 0f) {
-    val row = LocalNxColors.current.background.copy(alpha = MENU_TOP_ROW_ALPHA)
+    val row = LocalNxColors.current.background.copy(alpha = MENU_TOP_ROW_ALPHA)   // role: the top and bottom rows' ground
     Column(modifier.fillMaxWidth().offset(y = top.dp)) {
         Box(Modifier.fillMaxWidth().height((viewTop - top).coerceAtLeast(0f).dp).background(row))
         // role: the scroll fade's clear end

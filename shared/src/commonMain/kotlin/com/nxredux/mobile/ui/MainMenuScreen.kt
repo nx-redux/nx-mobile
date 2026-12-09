@@ -413,6 +413,7 @@ internal fun MenuTopRow(
     val inset = nxPageInset()
     val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
     // The top row's ground, from the screen's top to its foot: the same on every tab, whatever passes under it.
+    // role: the top row's ground, black at MENU_TOP_ROW_ALPHA
     Box(Modifier.pageFixed().fillMaxWidth().height(menuEdge() + HOME_TOP_ROW.dp).background(LocalNxColors.current.background.copy(alpha = MENU_TOP_ROW_ALPHA)))
     Box(
         modifier.pageFixed().fillMaxWidth().offset(y = -menuTopLift()).padding(top = MENU_TOP_WORDS_TOP).height(MENU_TAB_ROW_HEIGHT)

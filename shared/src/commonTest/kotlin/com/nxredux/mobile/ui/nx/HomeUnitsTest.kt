@@ -45,17 +45,18 @@ class HomeUnitsTest {
     )
     @Test fun packSkin() = assertEquals(listOf(0 to 0, 0 to 1, 2 to 1), homePack(listOf(4, 2, 2), 4).map { it.col to it.row })
 
-    // The tools sit in the bottom row, centred in it; the content ends where every main menu page's does.
+    // The tools' 32 dp squares centred in the 44 dp bottom row (436 − 22 − 16); the content area ends on the row's top
+    // with tools (436 − 44), 36 up with the hints alone, where every main menu page's ends.
     @Test fun stripTopNova() {
         val u = homeUnits(frame(640f, 436f, 38f))
-        assertEquals(396f, homeStripTop(u, hasTools = true), 0.01f); assertEquals(436f, homeStripTop(u, hasTools = false), 0.01f)
-        assertEquals(400f, homeViewBottom(u, hasTools = true), 0.01f); assertEquals(400f, homeViewBottom(u, hasTools = false), 0.01f)
+        assertEquals(398f, homeStripTop(u, hasTools = true), 0.01f); assertEquals(436f, homeStripTop(u, hasTools = false), 0.01f)
+        assertEquals(392f, homeViewBottom(u, hasTools = true), 0.01f); assertEquals(400f, homeViewBottom(u, hasTools = false), 0.01f)
     }
-    // As many 36 dp squares as fit beside the hints' room: the same however wide the hints draw.
-    @Test fun toolsFitBesideTheHints() = assertEquals(8, homeToolsFit(homeUnits(frame(640f, 436f, 38f))))
+    // As many 32 dp squares, 8 apart, as fit beside the hints' room: the same however wide the hints draw.
+    @Test fun toolsFitBesideTheHints() = assertEquals(9, homeToolsFit(homeUnits(frame(640f, 436f, 38f))))
     @Test fun barSquaresStepFromTheInset() {
         val u = homeUnits(frame(640f, 436f, 38f))
-        assertEquals(36f, homeBarSquare(u)); assertEquals(38f + 2 * 44f, homeBarX(u, 2), 0.01f)
+        assertEquals(32f, homeBarSquare(u)); assertEquals(38f + 2 * 40f, homeBarX(u, 2), 0.01f)
     }
     @Test fun aSmallScreensSquaresAreSmaller() = assertEquals(32f, homeBarSquare(homeUnits(frame(427f, 240f, 38f))))
     @Test fun dockFitTablet() {

@@ -152,7 +152,7 @@ class LeftCarouselPlaceTest {
     }
 
     // The previous game is a side card in the page inset: its bottom on the selected card's, its right edge the side gap
-    // left of it, cut by the left edge (the inset less the gap showing: 26 dp on the 427 dp screen).
+    // left of it, cut by the left edge (the inset less the gap showing: 15 dp, the 27 dp touch-only inset less 12).
     @Test fun the_previous_game_sits_in_the_inset_cut_by_the_left_edge() {
         for (art in arts) {
             val p = place(art)
@@ -162,7 +162,7 @@ class LeftCarouselPlaceTest {
             assertEquals(p.selBottom, p.itemTop(-1f) + p.selH * s, 1e-3f, "$art")
             assertEquals(p.left - LEFT_SIDE_GAP, l + p.selW * s, 1e-3f, "$art")
             assertTrue(l < 0f, "$art: $l")
-            assertEquals(26f, l + p.selW * s, 1e-3f, "$art")
+            assertEquals(inset - LEFT_SIDE_GAP, l + p.selW * s, 1e-3f, "$art")
             assertTrue(p.visible(-1f), "$art")
         }
     }
