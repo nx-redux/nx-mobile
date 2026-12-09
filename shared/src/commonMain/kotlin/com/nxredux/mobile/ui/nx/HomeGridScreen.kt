@@ -119,8 +119,10 @@ internal fun HomeGridScreen(
         val mode = LocalUnselectedArt.current
         // The grid, clipped at the strip's margin: rows scroll under the top block and into the bottom fade.
         // A handheld's rows run on to the screen's edge, under the bottom band when it shows; the scroll keeps to [viewBottom].
-        Box(Modifier.fillMaxWidth().height((if (tv) viewBottom else u.h).dp).clipToBounds().then(drag)) {
-            Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.dp.toPx() }) {
+        // Its clip starts at the screen's top ([homeGridClipTop]): rows pass on under the name and the top row.
+        val clipTop = if (tv) 0f else homeGridClipTop(u)
+        Box(Modifier.fillMaxWidth().height((if (tv) viewBottom else u.h).dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
+            Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-scroll.value - clipTop).dp.toPx() }) {
                 cells.forEach { c ->
                     val i = c.index
                     val row = grid[i]
@@ -142,9 +144,10 @@ internal fun HomeGridScreen(
                 }
             }
         }
-        // Rows leaving upward pass under the top block: solid black, then the 20 dp fade, once the grid has scrolled.
+        // The grid's two fades, each only with more of it beyond: rows above (scrolled) and rows below (short of the end).
         val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
-        if (scrolled) HomeTopFade(g.viewTop)
+        val more by remember(scroll, maxScroll) { derivedStateOf { scroll.value < maxScroll - 0.5f } }
+        if (scrolled) HomeTopFade(g.viewTop, top = if (tv) 0f else homeDetailsTop(u))
         if (tv) {
             HomeBottomFade(homeDockTop(u) - HOME_STRIP_MARGIN)
             val dock = rows.drop(end)
@@ -156,8 +159,7 @@ internal fun HomeGridScreen(
             )
             HomeTvDetails(rows, selection, stats, view, gameInfo, stored, signedIn, now, u, monthCells)
         } else {
-            HomeBottomFade(u.h)   // the standard fade at the screen's edge
-            HomeBottomBand(u, hasTools = strip.isNotEmpty())
+            HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = more)
             HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
             HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, now, iconsWidth)
         }

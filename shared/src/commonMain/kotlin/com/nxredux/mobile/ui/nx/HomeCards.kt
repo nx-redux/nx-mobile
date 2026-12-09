@@ -19,8 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -151,7 +151,8 @@ private fun CardTitle(title: String, small: Boolean, modifier: Modifier = Modifi
 private fun CardFade(modifier: Modifier) {
     val ground = LocalNxColors.current.background
     // role: the card fade's clear end, then 85% partway, then the ground at the foot
-    Box(modifier.fillMaxWidth().fillMaxHeight(CARD_FADE_SHARE).background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.55f to ground.copy(alpha = 0.85f), 1f to ground)))
+    val stops = listOf(0f to ground.copy(alpha = 0f), 0.55f to ground.copy(alpha = 0.85f), 1f to ground)
+    Box(modifier.fillMaxWidth().fillMaxHeight(CARD_FADE_SHARE).drawBehind { drawDitheredVerticalGradient(stops, 0f, size.height) })
 }
 
 private val CARD_ART_TOP = 26.dp
@@ -162,7 +163,8 @@ private val CARD_TOP_FADE = 28.dp
 private fun CardTopFade() {
     val ground = LocalNxColors.current.background
     // role: the card top fade: the ground, 60% partway, then clear
-    Box(Modifier.padding(top = CARD_ART_TOP).fillMaxWidth().height(CARD_TOP_FADE).background(Brush.verticalGradient(0f to ground, 0.45f to ground.copy(alpha = 0.6f), 1f to ground.copy(alpha = 0f))))
+    val stops = listOf(0f to ground, 0.45f to ground.copy(alpha = 0.6f), 1f to ground.copy(alpha = 0f))
+    Box(Modifier.padding(top = CARD_ART_TOP).fillMaxWidth().height(CARD_TOP_FADE).drawBehind { drawDitheredVerticalGradient(stops, 0f, size.height) })
 }
 
 /**

@@ -68,6 +68,19 @@ private fun homeNameFoot(u: HomeUnits): Float = homeDetailsTop(u) + HOME_NAME_H
 internal fun homeGridTop(u: HomeUnits): Float = homeNameFoot(u) + HOME_NAME_GAP
 
 /**
+ * Where a grid's clip starts in a tabbed page's body: the screen's top, [MENU_TOP_ROW_ROOM] above it, so rows run on
+ * under the top row's ground as under the bottom row's.
+ */
+@Suppress("UNUSED_PARAMETER")
+internal fun homeGridClipTop(u: HomeUnits): Float = -MENU_TOP_ROW_ROOM.value
+
+/**
+ * List and Minimal Home's first row's top from the page's top (the body lifted [MENU_TOP_ROW_ROOM] to it): right
+ * under the top row, with no name line (the pill or the big name names the selection) and no gap.
+ */
+internal fun homeUntitledTop(u: HomeUnits): Float = u.edge + HOME_TOP_ROW
+
+/**
  * Where [u]'s grid shows from once it scrolls: the name's foot, its fade over the rows' first 20 dp, so the gap is
  * there only while the grid is scrolled, not at rest.
  */

@@ -3098,10 +3098,20 @@ class AppState(
         val s = _screen.value as? Screen.Systems ?: return
         val category = s.category ?: return
         if (s.layoutMenu == null || section !in MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category))) return
-        if (section != LayoutSection.ORIENTATION) return
-        val now = MenuTabLayouts.orientationIndex(MenuStyles.orientationOf(deps.settings.menuOrientations, category))
-        val next = MenuTabLayouts.orientations[(now + delta).mod(MenuTabLayouts.orientations.size)]
-        applyMenuTabLayout(s, category, LayoutPanelItem(section), orientation = next.orientation)
+        when (section) {
+            LayoutSection.ORIENTATION -> {
+                val now = MenuTabLayouts.orientationIndex(MenuStyles.orientationOf(deps.settings.menuOrientations, category))
+                val next = MenuTabLayouts.orientations[(now + delta).mod(MenuTabLayouts.orientations.size)]
+                applyMenuTabLayout(s, category, LayoutPanelItem(section), orientation = next.orientation)
+            }
+            // List Home's own List art.
+            LayoutSection.ART -> {
+                deps.settings.homeListArt = deps.settings.homeListArt.step(delta)
+                syncArtLayout()
+                applyMenuTabLayout(s, category, LayoutPanelItem(section))
+            }
+            else -> Unit
+        }
     }
 
     /** [category]'s [style] and [orientation] as given, in Settings → Layouts; the open panel stays, its highlight on [highlight]. */
@@ -4071,7 +4081,7 @@ class AppState(
      * Switcher read this.
      */
     val artLayout: StateFlow<ArtLayout> = _artLayout.asStateFlow()
-    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop, s.gameListGridArt) }
+    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop, s.gameListGridArt, s.homeListArt) }
     /** [artLayout] follows the settings (after Settings' rows and its reset). */
     private fun syncArtLayout() { _artLayout.value = artLayoutNow() }
     /** The art panel; null while closed (always, without a controller). */
@@ -4383,7 +4393,7 @@ class AppState(
     /** The kinds of picture every tab and the game lists draw in their layouts as set now ([menuPictures]). */
     internal fun picturesDrawn(): Map<MenuCategory, Set<PictureKind>> {
         val s = deps.settings
-        return menuPictures(s.menuStyles, gameListLayout().first, s.consoleArt, s.gameListArt, s.gameListBackdrop)
+        return menuPictures(s.menuStyles, gameListLayout().first, s.consoleArt, s.gameListArt, s.gameListBackdrop, s.homeListArt)
     }
 
     /** Whether the game lists in [style] offer an orientation: not on two screens, where a Carousel only runs across. */

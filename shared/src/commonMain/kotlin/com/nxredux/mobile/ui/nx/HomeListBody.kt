@@ -134,6 +134,7 @@ internal fun MainListBody(
     onPageRows: ((Int) -> Unit)? = null,   // told the whole rows it shows (a game list pages LEFT / RIGHT by them)
     lit: () -> Boolean = { true },   // false: the selection stays in place without its pill (Home's tools strip has it)
     riseAbove: Dp = 0.dp,   // room over [top] the rows scroll on up into before they fade (an untitled tab's, to the page's top); they rest where they were
+    fitsAtTop: Boolean = false,   // a list that fits starts at [top] (Home's content area) instead of ending on the band's last row
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -176,7 +177,8 @@ internal fun MainListBody(
         val shown = shownState.value
         // [riseAbove]: the list reaches that much higher, its rows padded down to where they were, so the rows above the
         // shown ones scroll on up into it and fade at its top.
-        val riseTop = homeListTopPx(with(density) { start.roundToPx() }, band, total, pitchPx)
+        val startPx = with(density) { start.roundToPx() }
+        val riseTop = if (fitsAtTop) startPx else homeListTopPx(startPx, band, total, pitchPx)
         // Whole rows only, as the band's bottom: its top on a row line, the scroll fade over the row there.
         val rise = homeListRise(with(density) { riseAbove.roundToPx() }, riseTop, pitchPx)
         LazyColumn(

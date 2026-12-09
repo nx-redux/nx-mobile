@@ -216,10 +216,15 @@ object MenuTabLayouts {
     fun cells(category: MenuCategory, orientation: MenuOrientation): List<GameListLayout> =
         across.map { if (it.style == MenuStyle.CAROUSEL && MenuStyles.tabTurns(category)) it.copy(orientation = orientation) else it }
 
-    /** The panel's sections on [category] while [style] is stored: the styles, then the Carousel's Orientation where the tab turns. */
-    fun sections(category: MenuCategory, style: MenuStyle): List<LayoutSection> =
-        if (style == MenuStyle.CAROUSEL && MenuStyles.tabTurns(category)) listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION)
-        else listOf(LayoutSection.LAYOUT)
+    /**
+     * The panel's sections on [category] while [style] is stored: the styles, then the Carousel's Orientation where the
+     * tab turns, or List Home's own Art type.
+     */
+    fun sections(category: MenuCategory, style: MenuStyle): List<LayoutSection> = when {
+        style == MenuStyle.CAROUSEL && MenuStyles.tabTurns(category) -> listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION)
+        style == MenuStyle.LIST && category == MenuCategory.HOME -> listOf(LayoutSection.LAYOUT, LayoutSection.ART)
+        else -> listOf(LayoutSection.LAYOUT)
+    }
 
     /** The style cell of [style] (a Carousel is one whatever its orientation). */
     fun styleIndex(style: MenuStyle): Int = across.indexOfFirst { it.style == style }.coerceAtLeast(0)

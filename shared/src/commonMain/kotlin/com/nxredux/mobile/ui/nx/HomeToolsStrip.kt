@@ -24,12 +24,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import com.nxredux.mobile.ui.MENU_TOP_ROW_ALPHA
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -139,40 +140,41 @@ private val HOME_BAR_RADIUS = 6.dp
 internal fun HomeLitSquare(i: Int, selection: () -> Int, content: @Composable (Boolean) -> Unit) = content(selection() == i)
 
 /**
- * The bottom block's fade: from [bottom] − 20 dp clear to black at [bottom] (the view's end), then solid black to the
- * body's end, so rows scroll under the tools strip.
+ * The content area's end over [bottom] (the view's end): with [fade], the content fading over its last 20 dp into
+ * the bottom row's ground, black at [MENU_TOP_ROW_ALPHA] as the top row's, which then runs to the body's end.
  */
 @Composable
-internal fun HomeBottomFade(bottom: Float, modifier: Modifier = Modifier) {
-    val ground = LocalNxColors.current.background
+internal fun HomeBottomFade(bottom: Float, modifier: Modifier = Modifier, fade: Boolean = true) {
+    val row = LocalNxColors.current.background.copy(alpha = MENU_TOP_ROW_ALPHA)
     Column(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height((bottom - HOME_FADE).coerceAtLeast(0f).dp))
+        Box(Modifier.fillMaxWidth().height((bottom - if (fade) HOME_FADE else 0f).coerceAtLeast(0f).dp))
         // role: the scroll fade's clear end
-        Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).background(Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground))))
-        Box(Modifier.fillMaxWidth().weight(1f).background(ground))
+        if (fade) Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).drawBehind { drawDitheredVerticalGradient(smoothFadeStops(row, 0f, row.alpha), 0f, size.height) })
+        Box(Modifier.fillMaxWidth().weight(1f).background(row))
     }
 }
 
 /**
- * The bottom row's band over Home's page: the content's 20 dp fade into solid ground over the row, so the tools and
- * hints never sit on art. An empty row keeps its room too, as every other tab's does: the page never runs to the edge.
+ * The bottom row's ground under Home's content area: the grid's 20 dp fade ([fade]: only with more of it below; a List
+ * or Minimal fades its own end) and the row's [MENU_TOP_ROW_ALPHA] black. A dropped row leaves only the screen's [HOME_EMPTY_ROW_EDGE].
  */
 @Composable
-internal fun HomeBottomBand(u: HomeUnits, hasTools: Boolean) {
-    HomeBottomFade(homeViewBottom(u, hasTools))
+internal fun HomeBottomBand(u: HomeUnits, hasTools: Boolean, fade: Boolean = true) {
+    HomeBottomFade(homeViewBottom(u, hasTools), fade = fade)
 }
 
 /**
- * The top block's band once the grid scrolls: solid black to [viewTop], then the 20 dp fade, so rows never show
- * through the text.
+ * The top block's band once the grid scrolls: from [top] (the top row's foot, where its own ground ends; above the
+ * body's top where the row is shorter than the body's room) the rows' ground, black at [MENU_TOP_ROW_ALPHA] as the top row's, to [viewTop], then
+ * the 20 dp fade from it to clear.
  */
 @Composable
-internal fun HomeTopFade(viewTop: Float, modifier: Modifier = Modifier) {
-    val ground = LocalNxColors.current.background
-    Column(modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(viewTop.dp).background(ground))
+internal fun HomeTopFade(viewTop: Float, modifier: Modifier = Modifier, top: Float = 0f) {
+    val row = LocalNxColors.current.background.copy(alpha = MENU_TOP_ROW_ALPHA)
+    Column(modifier.fillMaxWidth().offset(y = top.dp)) {
+        Box(Modifier.fillMaxWidth().height((viewTop - top).coerceAtLeast(0f).dp).background(row))
         // role: the scroll fade's clear end
-        Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).background(Brush.verticalGradient(listOf(ground, ground.copy(alpha = 0f)))))
+        Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).drawBehind { drawDitheredVerticalGradient(smoothFadeStops(row, row.alpha, 0f), 0f, size.height) })
     }
 }
 

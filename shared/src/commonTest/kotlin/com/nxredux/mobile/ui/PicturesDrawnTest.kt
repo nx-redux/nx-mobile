@@ -98,8 +98,8 @@ class PicturesDrawnTest {
             return (art + tabRows.mapNotNull { r -> APP_ICON.takeIf { (r as? MainRow.PinnedTool)?.row?.appId != null } }).toSet()
         }
         if (category == MenuCategory.HOME && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL)) {
-            // List and Minimal Home: the strip's app icons; List Home the selected game's picture too ([HomeListScreen]).
-            val pictures = if (style == MenuStyle.LIST) tabRows.flatMap { r -> setOfNotNull(BACKGROUND.takeIf { homePictures(r, portrait = false).urls.isNotEmpty() }) } else emptyList()
+            // List and Minimal Home: the strip's app icons; List Home its page background too, by its List art ([menuBackground]).
+            val pictures = if (style == MenuStyle.LIST) tabRows.flatMap { backgroundKinds(menuBackground(style, category, it, consoleArt), listArt) } else emptyList()
             return (pictures + tabRows.mapNotNull { r -> APP_ICON.takeIf { (r as? MainRow.PinnedTool)?.row?.appId != null } }).toSet()
         }
         if (category == MenuCategory.APPS) return tabRows.flatMap { r -> setOfNotNull(APP_ICON.takeIf { (r as? MainRow.Tool)?.row?.appId != null }) }.toSet()

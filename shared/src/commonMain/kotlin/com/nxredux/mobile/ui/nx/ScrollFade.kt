@@ -3,10 +3,7 @@ package com.nxredux.mobile.ui.nx
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -30,31 +27,18 @@ fun Modifier.nxScrollFade(state: ScrollableState, strong: Boolean = false): Modi
         .drawWithContent {
             drawContent()
             val fade = NX_SCROLL_FADE.toPx().coerceAtMost(size.height / 2)
-            if (state.canScrollBackward) {
-                drawRect(
-                    brush = Brush.verticalGradient(*fadeStops(strong, toEdge = false), startY = 0f, endY = fade),
-                    size = Size(size.width, fade),
-                    blendMode = BlendMode.DstIn,
-                )
-            }
-            if (state.canScrollForward) {
-                drawRect(
-                    brush = Brush.verticalGradient(*fadeStops(strong, toEdge = true), startY = size.height - fade, endY = size.height),
-                    topLeft = Offset(0f, size.height - fade),
-                    size = Size(size.width, fade),
-                    blendMode = BlendMode.DstIn,
-                )
-            }
+            if (state.canScrollBackward) drawDitheredVerticalGradient(fadeStops(strong, toEdge = false), 0f, fade, BlendMode.DstIn)
+            if (state.canScrollForward) drawDitheredVerticalGradient(fadeStops(strong, toEdge = true), size.height - fade, fade, BlendMode.DstIn)
         }
 
 /**
  * The fade's alpha from its edge in: linear, or [strong] (ease-in, alpha the square of the distance: a quarter at half
  * the height), sampled finely so it has no visible kink. [toEdge]: running towards the edge.
  */
-private fun fadeStops(strong: Boolean, toEdge: Boolean): Array<Pair<Float, Color>> {
+private fun fadeStops(strong: Boolean, toEdge: Boolean): List<Pair<Float, Color>> {
     val fromEdge = if (strong) (0..STRONG_STEPS).map { i -> (i.toFloat() / STRONG_STEPS).let { t -> t to t * t } } else listOf(0f to 0f, 1f to 1f)
     val stops = fromEdge.map { (at, a) -> (if (toEdge) 1f - at else at) to Color.Black.copy(alpha = a) }   // role: a fade mask's stops
-    return (if (toEdge) stops.reversed() else stops).toTypedArray()
+    return if (toEdge) stops.reversed() else stops
 }
 
 /** The ease-in fade's stops. */

@@ -34,11 +34,17 @@ The rules are in three layers, each adding to the one above:
   emulator fakes one with `adb shell setprop debug.nxredux.controller 1`, then a restart of the app.
 
 **Layout.**
-- On/off settings (Page title, Button hints, Extra info, Home stats) never move a layout. Top and bottom rows are
-  overlays on a content area that keeps its start and sizes, so removing one only shows more of the content.
+- The content area is the screen less the margins, the top row and the bottom row. On/off settings (Page title,
+  Button hints, Extra info, Home stats) never move where a layout starts or resize its tiles and rows; a setting that
+  drops the bottom row makes the content area taller, so its end (and anything centred in it) follows.
 
 **Scrolling.**
-- One standard 20 dp gradient scroll fade on every scroll edge with more beyond it. Rows are never dimmed instead.
+- A layout has only two fades, top and bottom: the standard 20 dp gradient, each shown only while more content lies
+  beyond that edge. A fade runs from clear to the rows' ground (black at 90%), so it meets the top or bottom row's
+  ground without a step. Content that fits shows neither; its ends are sharp. Rows are never dimmed instead.
+- Every fade over art is dithered ([drawDitheredVerticalGradient]): a 20 dp fade over a dark picture spans only a few
+  of the screen's shades, which a plain gradient shows as bands. The scroll fade, the grid's fades and the stat cards'
+  fades all draw this way.
 
 **Input.**
 - Value rows change only after A. LEFT / RIGHT never change a value on their own.
@@ -53,6 +59,8 @@ The rules are in three layers, each adding to the one above:
 ## 1.2 Every main menu tab (and the Games tab)
 
 **Top row** (35, [HOME_TOP_ROW]), from the top edge:
+- Its ground: plain black at 90% ([MENU_TOP_ROW_ALPHA]) from the screen's top to the row's foot, on every tab and
+  layout, whatever passes under it. No eased band or icon scrim below it.
 - The tab words from the start side's margin; the selected tab in the accent colour.
 - The icons at the end side's margin: Recent, Search and Layout on a wide screen; only Layout on a small screen or a
   phone held upright. A small screen is a window under 360 dp tall ([SMALL_SCREEN_MAX_H]).
@@ -78,29 +86,43 @@ Adds to Part 1.
 
 ## 2.1 The frame
 
-**The content area covers the whole screen, less the margins** (1.1). The top row and the bottom row are overlays on
-it, on solid black with the content fading under them. Each layout has a fixed place where its content starts and fixed
-sizes, worked out from the screen alone; no setting moves or resizes them.
+**The content area is the screen less the margins (1.1), the top row and the bottom row.** It runs from the top row's
+foot to the bottom row's top (12 above the screen's bottom when the bottom row is dropped), and ends in the standard
+20 fade. Each layout has a fixed place where its content starts and fixed sizes, worked out from the screen alone; only
+the content area's end follows the bottom row's state.
 
 Every Home layout and the Games tab share one frame, top to bottom:
 
 | Band | Size | Holds |
 |---|---|---|
 | Top edge | 12 touch-only, 0 framed ([SCREEN_EDGE], [menuEdge]) | nothing |
-| Top row (overlay) | 35 ([HOME_TOP_ROW]) | the tab words, the icons |
-| Name line | 24 ([HOME_NAME_H]): the name in its top 20, 4 padding under ([HOME_NAME_PAD]) | the selection's details |
+| Top row | 35 ([HOME_TOP_ROW]) | the tab words, the icons |
+| Name line (Grid, Carousel) | 24 ([HOME_NAME_H]): the name in its top 20, 4 padding under ([HOME_NAME_PAD]) | the selection's details |
 | Gap | 10 ([HOME_NAME_GAP]) | nothing; the selection ring fits in it |
 | Content | the rest | the grid, list or carousel |
-| Bottom fade | 20 ([HOME_FADE]), where the bottom overlay begins | the content fading into black |
-| Bottom row (overlay) | 44 with tools; 36 with only hints; none when empty | pinned tools and button hints |
+| Bottom fade | 20 ([HOME_FADE]), the content area's last 20 | the content fading into black |
+| Bottom row | 44 with tools; 36 with only hints; none when empty | pinned tools and button hints |
 | Bottom edge | 12 touch-only, 0 framed; 12 on every device when the bottom row is dropped ([HOME_EMPTY_ROW_EDGE]) | nothing |
 
+- The top row and the bottom row both stand on black at 90% ([MENU_TOP_ROW_ALPHA]), from the screen's edge to the
+  content area. Every layout ends sharp at the content area's end unless more lies below (1.1).
 - The frame is the same on every screen size.
+- **List and Minimal have no name line**: the pill (List) or the big name (Minimal) already names the selection, so
+  the console and stats are not shown, and there is no gap. Their content starts right at the top row's foot
+  ([homeUntitledTop]): List's first row, its pill inside it; Minimal's band, the selected name a third of the way
+  down it. They end sharply at the content area's end; a list fades its last row (20) only while more rows lie below
+  it, as every scroll edge does. A list that fits starts at the top, never dropped to the bottom. A tablet keeps its own layout.
+- With no name line, a selected pinned tool shows as its icon only; nothing names it.
+- List's picture is the page's background, the lowest layer, drawn as the Games tab's List draws it, by Home's own
+  List art ([AppSettings.homeListArt], Layouts → Home and Home's Layout panel, apart from the game lists'):
+  Screenshot fills the screen with the long diagonal fade, dimmed under the names; Mix, 3D box art, 2D box art and
+  Wheel sit whole in a box on the right at full strength, with no fade or dim, the names stopping short of it; None
+  is plain. The top and bottom rows' 90% grounds sit over it. A pinned tool or Pick a game selected: plain black.
 - The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the
   tab words than the content. Its text splits its spare line height evenly over and under the letters, so the badge,
   the name and the facts share one centre.
 
-## 2.2 Name line
+## 2.2 Name line (Grid and Carousel)
 
 - Home Grid and Carousel: a kind badge (16 dp icon) and the selected item's name, then its facts (console, play time,
   last played).
@@ -160,9 +182,12 @@ Adds to Parts 1 and 2.
 ## 3.4 Fades
 
 - The top fade (20, from the name line's foot, its padding included) shows only once the grid has scrolled.
-- The bottom fade is always there: the content fades out over its last 20 dp, then solid black runs to the screen's
-  bottom.
-- Rows scroll under both fades.
+- The bottom fade (20, over the content area's end) shows only while rows lie below; a grid that fits, or one
+  scrolled to its end, ends sharp.
+- Both fades follow a smoothstep curve ([smoothFadeStops]), flat at each end, so neither shows an edge where it meets
+  the clear rows or the 90% ground.
+- Rows scroll under both fades and on under the top and bottom rows to the screen's edges ([homeGridClipTop]), so they
+  show faintly through the rows' 90% grounds; behind the name line, once scrolled, the same 90% ground.
 
 ---
 

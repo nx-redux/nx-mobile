@@ -679,8 +679,8 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { gameInfo[it.path] } },
                         homeStored = { r -> r.game()?.let { storedMeta.value[it.path] } },
                         homeNow = { now },
+                        homeListBoxed = state.artLayout.collectAsState().value.homeList.boxed,
                         // Extra info off: no line, not the genre's "Game" stand-in.
-                        homeGameLine = { g -> if (extraInfo) gameListHeaderFor(gameInfo, now, g, meta(), achievements = !metaAlways) else emptyList() },
                         homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
                         raSignedIn = state.settings.raToken != null,
@@ -708,6 +708,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                                 onPick = state::pickMenuLayoutItem, onStep = state::stepMenuLayoutRow,
                                 onDismiss = { state.onButton(NxButton.B) },
                                 top = MENU_ICONS_TOP + MENU_ICONS_ROW - menuTopLift(),
+                                listArt = state.artLayout.collectAsState().value.homeList,
                             )
                         }
                     }
@@ -1013,7 +1014,9 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
                 remember(s.rows) { s.rows.map { r -> (r as? MainRow.System)?.systems?.firstNotNullOfOrNull { consolePad(it.tag) } } }
             } else null
             // Grid and Carousel: plain, as menuBackground gives every non-List style (a Carousel Consoles tab on Background aside).
-            MainMenuBackground(bg, state.artLayout.collectAsState().value.list, pads) { selection.value.index }
+            // List Home's picture by its own List art; a Consoles List's by the game lists' (they show no game).
+            val art = state.artLayout.collectAsState().value
+            MainMenuBackground(bg, if (category == MenuCategory.HOME) art.homeList else art.list, pads) { selection.value.index }
         }
         is Screen.Games -> {
             // A Carousel, cards or cut-outs: the selected game's picture while Layouts → Backdrop is On, else plain. Grid:
@@ -1081,9 +1084,8 @@ private fun MarkBackground(s: Screen) = NxScreenBackground(
 
 /**
  * A List's background ([ListArtShown]; a game list's and List Home's): the full-screen picture (shifted right of
- * centre, the diagonal fade), the NX mark for none; a boxed picture whole on the right over plain black, the game's
- * picture either way dimmed by [LIST_ART_DIM], falling back to the full-screen picture
- * when it fails to load; or plain black.
+ * centre, the diagonal fade, dimmed by [LIST_ART_DIM]), the NX mark for none; a boxed picture whole on the right over
+ * plain black at full strength, falling back to the full-screen picture when it fails to load; or plain black.
  */
 @Composable
 private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean) {
@@ -1104,7 +1106,8 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
             Box(Modifier.fillMaxSize().background(LocalNxColors.current.background)) {
                 InView {
                     AsyncImage(
-                        model = shown.url, contentDescription = null, contentScale = ContentScale.Fit, alpha = 1f - LIST_ART_DIM,   // role: a List's game art dim, over black
+                        // Full strength: the names stop short of the box, so nothing reads over it.
+                        model = shown.url, contentDescription = null, contentScale = ContentScale.Fit,
                         onState = { if (it is AsyncImagePainter.State.Error) failed = true },
                         modifier = Modifier.align(Alignment.CenterEnd).padding(end = nxPageInset().end)   // on the page's end inset
                             .width(width * listArtWidthShare(smallScreen())).fillMaxHeight(LIST_ART_HEIGHT_SHARE),

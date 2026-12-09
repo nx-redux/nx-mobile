@@ -208,8 +208,10 @@ internal fun UnitTileGrid(
     // The window of rows moves a row at a time, not every frame.
     val shown by remember(scroll, gridRows, g, tileH, pitch) { derivedStateOf { gamesGridRowsShown(scroll.value, gridRows, g, tileH, pitch) } }
 
-    Box(Modifier.fillMaxWidth().height(g.viewBottom.dp).clipToBounds().then(drag)) {
-        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.dp.toPx() }) {
+    // The clip starts at the screen's top ([homeGridClipTop]): rows pass on under the name and the top row.
+    val clipTop = homeGridClipTop(u)
+    Box(Modifier.fillMaxWidth().height(g.viewBottom.dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-scroll.value - clipTop).dp.toPx() }) {
             for (r in shown) for (k in 0 until across) {
                 val i = r * across + k
                 if (i >= count) break
@@ -222,9 +224,11 @@ internal fun UnitTileGrid(
             }
         }
     }
+    // The two fades, each only with more of the grid beyond it.
     val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
-    if (scrolled) HomeTopFade(g.viewTop)
-    HomeBottomFade(g.viewBottom)
+    val more by remember(scroll, maxScroll) { derivedStateOf { scroll.value < maxScroll - 0.5f } }
+    if (scrolled) HomeTopFade(g.viewTop, top = homeDetailsTop(u))
+    HomeBottomFade(g.viewBottom, fade = more)
 }
 
 /**

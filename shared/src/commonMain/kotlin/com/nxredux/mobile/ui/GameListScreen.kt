@@ -342,7 +342,7 @@ internal fun GameListFrame(
             // the page's icons over its empty title room: they keep the band, as the main menu's List does.
             // As the main menu's, under its icons' room; none over a Grid, Home's, which fades its own rows.
             val bandRoom = MENU_ICONS_TOP + MENU_ICONS_ROW + if (tabbed) MENU_TOP_ROW_ROOM else 0.dp
-            if (place.title != GameListTitle.HOME_GRID && (!picture && style != MenuStyle.MINIMAL && chrome.listTitle || (style == MenuStyle.LIST || style == MenuStyle.MINIMAL) && iconsUp)) Box(Modifier.fillMaxWidth().height(bandRoom + NX_TOP_BAND_REACH).then(fixed).nxTopBandFade(LocalNxColors.current.background))
+            if (!tabbed && place.title != GameListTitle.HOME_GRID && (!picture && style != MenuStyle.MINIMAL && chrome.listTitle || (style == MenuStyle.LIST || style == MenuStyle.MINIMAL) && iconsUp)) Box(Modifier.fillMaxWidth().height(bandRoom + NX_TOP_BAND_REACH).then(fixed).nxTopBandFade(LocalNxColors.current.background))
             // The Games tab one line under its tab words ([MenuTopRow]), as every main menu page.
             Column(Modifier.fillMaxSize().padding(top = if (tabbed) MENU_TOP_ROW_ROOM else 0.dp)) {
                 // Words and bars on the page inset in every layout, as Home's stats and tab words: the title, its facts line,
@@ -500,7 +500,7 @@ internal fun GameListFrame(
             if (tabbed || iconsUp || place.title == GameListTitle.TITLE || place.title == GameListTitle.HOME_GRID) TitleIcons(
                 titleIcons,
                 Modifier.align(Alignment.TopEnd).then(fixed).offset(y = -menuTopLift()).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = inset.end - TOP_ICON_INSET),
-                scrim = untitledNames,   // the names run on up under them
+                scrim = untitledNames && !tabbed,   // the names run on up under them; a tab's top row has its own ground
             )
             emptyText?.let {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

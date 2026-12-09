@@ -407,6 +407,8 @@ interface AppSettings {
     var appIconStyle: AppIconStyle
     /** Layouts → List art ([GameListArt.DEFAULT] Screenshot). */
     var gameListArt: GameListArt
+    /** Layouts → Home → List art: List Home's picture, apart from the game lists' ([GameListArt.DEFAULT] Screenshot). */
+    var homeListArt: GameListArt
     /** Layouts → Art type: the game lists' Carousel art ([CarouselArt.DEFAULT] 3D box art). */
     var carouselArt: CarouselArt
     /** Layouts → Art type under the game lists' Grid ([GridArt.DEFAULT] Square art). */

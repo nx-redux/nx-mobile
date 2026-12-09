@@ -50,7 +50,7 @@ internal fun menuBackground(
         else MenuBackground.Plain
     }
     if (style != MenuStyle.LIST) return MenuBackground.Plain
-    if (category == MenuCategory.HOME) return MenuBackground.Plain   // List Home draws its game's picture itself
+    if (category == MenuCategory.HOME) return listHomeBackground(row)
     val system = row as? MainRow.System ?: return MenuBackground.Plain
     return when (consoleArt) {
         ConsoleArt.NONE -> MenuBackground.Plain
@@ -59,6 +59,14 @@ internal fun menuBackground(
         ConsoleArt.CONTROLLER -> system.systems.firstNotNullOfOrNull { consolePad(it.tag) }?.let { MenuBackground.Pad(it) }
             ?: system.systems.firstNotNullOfOrNull { consoleLogo(it.tag) }?.let(MenuBackground::Logo) ?: MenuBackground.Plain
     }
+}
+
+/** List Home's background: the selected game's, as a game list's List shows it; plain for Pick a game or a pinned tool. */
+private fun listHomeBackground(row: MainRow?): MenuBackground = when (row) {
+    is MainRow.Continue -> MenuBackground.Game(row.entry, continueFrame(row))
+    is MainRow.Pin -> MenuBackground.Game(row.entry, row.shot)
+    is MainRow.Shelf -> MenuBackground.Game(row.entry, row.shot)
+    else -> MenuBackground.Plain
 }
 
 /** A console row's own `.media/bg.png`: the row's default tag's, else any of its systems'. */

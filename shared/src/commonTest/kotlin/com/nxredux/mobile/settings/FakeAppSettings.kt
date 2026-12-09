@@ -46,6 +46,7 @@ open class FakeAppSettings(
     override var unselectedArt = com.nxredux.mobile.settings.UnselectedArt.DEFAULT
     override var appIconStyle = com.nxredux.mobile.settings.AppIconStyle.DEFAULT
     override var gameListArt = GameListArt.DEFAULT
+    override var homeListArt = GameListArt.DEFAULT
     override var carouselArt = CarouselArt.DEFAULT
     override var gameListGridArt = GridArt.DEFAULT
     override var gameListBackdrop = true

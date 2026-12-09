@@ -11,11 +11,15 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import com.nxredux.mobile.ui.listArtLabelEnd
+import com.nxredux.mobile.ui.smallScreen
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
@@ -56,28 +60,24 @@ internal fun homeMinimalRows(rows: List<MainRow>): List<NxRow> =
 /** The room between List Home's header and its first game, in row pitches; a List game list keeps it under its stats line too. */
 internal const val HOME_LIST_GAP_ROWS = 0.5f
 
-/** List Home's picture: from this share of the width to the right edge (a tablet's a little narrower). */
-private const val LIST_PICTURE_FROM = 0.42f
-private const val LIST_PICTURE_FROM_TV = 0.45f
-private const val LIST_PICTURE_BRIGHTNESS = 0.42f
-private const val LIST_PICTURE_MS = 200
 private val NO_STATS = HomeStats(null, null, signedIn = false, top = null, computed = false)
 
 /**
- * Home in the List style (Layouts → Home layout: List): Home's games ([homeListRows]) under the selected game's
- * console and line ([HomeGameHeaderBlock], its [gameLine]; centred on the page's icons, short of their [iconsWidth]) in one list ([MainListBody]: the accent pill, the selection moving freely, the list scrolling two rows
- * from an edge), down to the fade over the tools strip; the selected game's picture on the right, fading into black
- * ([ListHomePicture]). On a tablet the dock holds the tools and the stats chips. While the strip holds the selection,
- * the list and the picture stay on the game last selected, the list unlit, and the header names the tool. A fresh install's only row, Pick a game, is its card filling
- * the body instead. Reports its [HomeFrame] through [onLayout] (the strip's places follow it). A long press on any row
- * calls [onLongPress], on the Pick a game card only when [tabMenu] (a hidden tab to offer from MENU).
+ * Home in the List style (Layouts → Home layout: List): Home's games ([homeListRows]) in one list ([MainListBody]: the
+ * accent pill, the selection moving freely, the list scrolling two rows from an edge), on a handheld with no name line
+ * (the pill names the selection), the first row right under the top row ([homeUntitledTop]), the rows running on
+ * under the bottom row. The selected game's picture is the page's background, as the Games tab's List
+ * has it ([menuBackground]). On a tablet the dock holds the tools and the stats chips, its names under its header. While the
+ * bottom row holds the selection, the list stays on the game last selected, unlit, and the background goes plain. A fresh install's only row, Pick a game, is its card filling the body instead. Reports its
+ * [HomeFrame] through [onLayout] (the bottom row's places follow it). A long press on any row calls [onLongPress], on
+ * the Pick a game card only when [tabMenu] (a hidden tab to offer from MENU).
  */
 @Composable
 internal fun HomeListScreen(
     rows: List<MainRow>, selection: () -> Int, view: HomeView,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onHint: ((NxButton) -> Unit)?,
     onLayout: (HomeFrame) -> Unit, modifier: Modifier = Modifier, tabMenu: Boolean = false, iconsRoom: Dp = 0.dp, layoutKey: Any? = null,
-    gameLine: (GameEntry) -> List<InfoLine> = { emptyList() }, iconsWidth: Dp = 0.dp,
+    artBox: Boolean = false,   // its List art is a boxed picture on the right: the names stop short of it, as a game list's
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
@@ -87,18 +87,14 @@ internal fun HomeListScreen(
         val end = remember(rows, tv) { homeGridEnd(rows, tv) }
         val games = remember(rows, end) { rows.take(end) }
         val strip = remember(rows, end) { (end until rows.size).toList() }
-        // The strip's square selected: the list and the picture stay on the game they left.
+        // The strip's square selected: the list stays on the game it left.
         val parked = remember { intArrayOf(0) }
         val gameAt = remember(games) {
             { val s = selection(); if (s in games.indices) s.also { parked[0] = it } else parked[0].coerceIn(0, (games.size - 1).coerceAtLeast(0)) }
         }
-        ListHomePicture(games, gameAt, frame.portrait, frame.w * if (tv) LIST_PICTURE_FROM_TV else LIST_PICTURE_FROM)
-        // The main menu's top band, over the picture and under the rows, as a game list's List has it: the page's icons
-        // read over the picture, and rows scrolled up pass over the band.
-        if (iconsRoom > 0.dp) Box(Modifier.fillMaxWidth().height(iconsRoom + NX_TOP_BAND_REACH).nxTopBandFade(LocalNxColors.current.background))
-        // A handheld's names run on to the screen's edge whatever the bottom row holds: its band is drawn over them
-        // ([HomeBottomBand]), so pinning a tool or showing the hints never moves them.
-        val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN + HOME_FADE else 0f
+        // A handheld's content area: from the top row's foot to the bottom row's top ([homeViewBottom]).
+        val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN + HOME_FADE else u.h - homeViewBottom(u, strip.isNotEmpty())
+        if (tv && iconsRoom > 0.dp) Box(Modifier.fillMaxWidth().height(iconsRoom + NX_TOP_BAND_REACH).nxTopBandFade(LocalNxColors.current.background))
         if (games == listOf(MainRow.PickAGame)) {
             // Nothing played yet: the Pick a game card fills the body (the selection is always on it).
             val inset = nxPageInset()
@@ -108,12 +104,14 @@ internal fun HomeListScreen(
             )
         } else {
             val names = remember(games) { homeListRows(games) }
-            val top = homeListTop(frame, tv, iconsRoom.value)
+            // A handheld: no name line (the pill names the selection), the first pill right under the top row.
+            val top = if (tv) homeListTop(frame, tv, iconsRoom.value) else homeUntitledTop(u)
             MainListBody(
-                names, gameAt, top.dp, onSelect, onOpen, onLongPress, Modifier.fillMaxSize().padding(bottom = bottom.dp),
-                lit = { selection() in games.indices },
+                names, gameAt, top.dp, onSelect, onOpen, onLongPress,
+                Modifier.fillMaxSize().padding(bottom = bottom.dp).then(if (tv) Modifier else Modifier.liftedBy(MENU_TOP_ROW_ROOM)),
+                lit = { selection() in games.indices }, fitsAtTop = !tv,
+                endRoom = if (artBox) listArtLabelEnd(frame.w, nxPageInset().end.value, smallScreen()).dp else 0.dp,
             )
-            if (homeGameHeaderShown(LocalLauncherChrome.current, tv)) HomeGameHeaderBlock(frame, top, { homeGameHeader(rows.getOrNull(selection()), gameLine) }, iconsWidth)
         }
         if (tv) {
             val stats = view.stats ?: NO_STATS
@@ -125,30 +123,9 @@ internal fun HomeListScreen(
                 view.top?.let { gamePictures(it, null, frame.portrait).urls.firstOrNull() }, selection, u, onSelect, onOpen, onLongPress,
             )
         } else {
-            HomeBottomBand(u, hasTools = strip.isNotEmpty())
+            // The list fades its own end, only with more rows below.
+            HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = false)
             HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
-        }
-    }
-}
-
-/**
- * The selected game's picture on List Home, from [from] dp to the right edge at [LIST_PICTURE_BRIGHTNESS], fading into
- * black to the left (over its first 55%), the top and the bottom; a new game's crossfades in. Nothing for a row without
- * a picture (Pick a game).
- */
-@Composable
-private fun ListHomePicture(games: List<MainRow>, at: () -> Int, portrait: Boolean, from: Float) {
-    val row = games.getOrNull(at())
-    val pictures = remember(row, portrait) { row?.let { listHomePictures(it, portrait) } }
-    val ground = LocalNxColors.current.background
-    Crossfade(pictures, Modifier.fillMaxSize().padding(start = from.dp), animationSpec = tween(LIST_PICTURE_MS), label = "list picture") { p ->
-        if (p == null || p.urls.isEmpty()) return@Crossfade
-        Box(Modifier.fillMaxSize()) {
-            HomePicture(p, Modifier.fillMaxSize().homeArt(ArtTint(1f, LIST_PICTURE_BRIGHTNESS), instant = true))
-            // role: the picture's fades into the ground, to the left and at the top and bottom
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to ground, 0.55f to ground.copy(alpha = 0f))))
-            // role: the picture's fades into the ground, at the top and bottom
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to ground, 0.18f to ground.copy(alpha = 0f), 0.7f to ground.copy(alpha = 0f), 1f to ground)))
         }
     }
 }
@@ -192,3 +169,13 @@ internal data class ListTop(val room: Float, val top: Float, val gapRows: Float)
  * screens and Home stats never move the rows, so they stay put between tabs and as the settings change.
  */
 internal fun titledListTop(f: HomeFrame): ListTop = ListTop(gameListHeaderHeight(f), 0f, HOME_LIST_GAP_ROWS)
+
+/**
+ * Lays the content out [lift] higher than its box, its height grown by as much: a handheld List or Minimal Home measures
+ * from the page's top, so its rows can start right under the top row, which reaches below the body's top.
+ */
+internal fun Modifier.liftedBy(lift: Dp): Modifier = layout { m, c ->
+    val px = lift.roundToPx()
+    val p = m.measure(if (c.hasBoundedHeight) c.copy(minHeight = c.minHeight + px, maxHeight = c.maxHeight + px) else c)
+    layout(p.width, (p.height - px).coerceAtLeast(0)) { p.place(0, -px) }
+}

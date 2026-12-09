@@ -188,6 +188,12 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "picture whole, in a box on the right; None shows no picture. A game without the picture shows its " +
             "screenshot instead.",
     )
+    SettingsKind.HOME_LIST_ART -> quiet(
+        "The picture List Home shows",
+        "As a game list's List art, for Home alone: Screenshot fills the background with the selected game's " +
+            "screenshot; Mix, 3D box art, 2D box art or Wheel show that picture whole, in a box on the right; None " +
+            "shows no picture.",
+    )
     SettingsKind.CAROUSEL_ART -> quiet(
         "What each game shows in a Carousel",
         "What each game shows in a Carousel. A game without it shows art of the same shape. When it is a box kind " +

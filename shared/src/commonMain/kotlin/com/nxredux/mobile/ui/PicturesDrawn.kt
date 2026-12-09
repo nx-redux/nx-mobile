@@ -60,10 +60,11 @@ private fun consoleArtKinds(art: ConsoleArt): Set<PictureKind> = when (art) {
  */
 internal fun layoutDraws(
     category: MenuCategory, style: MenuStyle, consoleArt: ConsoleArt, listArt: GameListArt, backdrop: Boolean = true,
+    homeListArt: GameListArt = listArt,
 ): Set<PictureKind> = when (category) {
-    // Home's tools strip draws its Android apps' icons in every layout; List Home its game's picture on the right.
+    // Home's tools strip draws its Android apps' icons in every layout; List Home its game's picture by its own List art.
     MenuCategory.HOME -> when (style) {
-        MenuStyle.LIST -> setOf(PictureKind.BACKGROUND, PictureKind.APP_ICON)
+        MenuStyle.LIST -> listArtKinds(homeListArt) + PictureKind.APP_ICON
         MenuStyle.GRID, MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> setOf(PictureKind.TILE_ART, PictureKind.APP_ICON)
         MenuStyle.MINIMAL -> setOf(PictureKind.APP_ICON)
     }
@@ -90,8 +91,9 @@ internal fun layoutDraws(
 /** [layoutDraws] for every tab, each in its own style from [styles], the game lists in [gameListStyle] with Backdrop [backdrop]. */
 internal fun menuPictures(
     styles: Map<MenuCategory, MenuStyle>, gameListStyle: MenuStyle, consoleArt: ConsoleArt, listArt: GameListArt, backdrop: Boolean,
+    homeListArt: GameListArt = listArt,
 ): Map<MenuCategory, Set<PictureKind>> = MenuCategory.entries.associateWith { c ->
-    layoutDraws(c, if (c == MenuCategory.GAMES) gameListStyle else MenuStyles.styleOf(styles, c), consoleArt, listArt, backdrop)
+    layoutDraws(c, if (c == MenuCategory.GAMES) gameListStyle else MenuStyles.styleOf(styles, c), consoleArt, listArt, backdrop, homeListArt)
 }
 
 /** What a change of layouts lets go of. */
