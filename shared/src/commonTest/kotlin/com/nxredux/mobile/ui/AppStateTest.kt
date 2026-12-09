@@ -6230,7 +6230,7 @@ class AppStateTest {
             listOf("Home", "Games", "Consoles", "Collections", "Tools", "Game lists", "Title and hints", "Game Switcher", "Extra info", "Game info", "Reset to defaults"),
             page(SettingsSection.MAIN_MENU),
         )
-        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Pick up again shelf", "Stats", "Layout"), page(SettingsSection.LAYOUT_HOME))   // Home never has an orientation row
+        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Pick up again shelf", "Stats", "Art type", "Backdrop", "Layout"), page(SettingsSection.LAYOUT_HOME))   // Home never has an orientation row; its Carousel its own Art type and Backdrop
         assertEquals(listOf("Visible", "Layout", "Orientation", "Background"), page(SettingsSection.LAYOUT_CONSOLES))
         assertEquals(listOf("Visible", "Layout"), page(SettingsSection.LAYOUT_COLLECTIONS))   // only Consoles' Carousel turns
         assertEquals(listOf("Visible", "Layout", "App icons"), page(SettingsSection.LAYOUT_TOOLS))

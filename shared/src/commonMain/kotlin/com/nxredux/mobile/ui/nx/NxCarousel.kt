@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -88,9 +89,15 @@ fun NxCarousel(
     cardAspect: Float? = null,
     // A game list's: the page title's line ([com.nxredux.mobile.ui.gameListHeaderLine]), the caption's last row to stay.
     captionLine: () -> List<InfoLine> = { emptyList() },
+    // Home's: an item drawn in its own way (a stat card) in its card's place; null, the tile (game lists only).
+    itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
+    // Whether the row holds the selection (Home's: not while its bottom row does), for Appearance → Unselected art.
+    rowFocused: () -> Boolean = { true },
 ) {
     if (gameList) {
-        GameListCarousel(tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge, modifier, layoutKey, drained, cardAspect)
+        CompositionLocalProvider(LocalDrainGrey provides unselectedGreys(LocalUnselectedArt.current, rowFocused())) {
+            GameListCarousel(tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge, modifier, layoutKey, drained, cardAspect, itemOverride)
+        }
         return
     }
     val colors = LocalNxColors.current
@@ -159,6 +166,7 @@ private fun GameListCarousel(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     captionTitle: () -> String?, captionInfo: () -> List<InfoLine>, captionLine: () -> List<InfoLine>,
     captionBadge: () -> String?, modifier: Modifier, layoutKey: Any?, drained: Boolean, cardAspect: Float?,
+    itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
@@ -177,7 +185,7 @@ private fun GameListCarousel(
             val (leftNameH, leftRowH) = rememberCaptionLineHeights(nameStyle.copy(fontSize = leftNameSize), infoStyle)
             LeftGameListCarousel(
                 tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge,
-                layoutKey, drained, cardAspect, area, bodyW, leftNameSize, nameSize * STACK_INFO_SHARE, leftNameH, leftRowH, constraints.maxWidth,
+                layoutKey, drained, cardAspect, area, bodyW, leftNameSize, nameSize * STACK_INFO_SHARE, leftNameH, leftRowH, constraints.maxWidth, itemOverride,
             )
             return@BoxWithConstraints
         }
@@ -207,7 +215,7 @@ private fun GameListCarousel(
         Box(Modifier.fillMaxSize().rowEdgeFade()) {
             // The band, with its cards and the swipe over them, follows the caption the selection draws as it glides.
             NxRow(count, selectedIndex, pos, g, bandTop, bandH, onSelect, onOpen, onLongPress, litSelection = { true }, reach = reach, bandShift = shift) { i, isLit, at, taps ->
-                CarouselItem(tiles[i], i, isLit, at, g, nbTop, bandTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, null, null, drained, reach, place)
+                CarouselItem(tiles[i], i, isLit, at, g, nbTop, bandTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, null, null, drained, reach, place, override = itemOverride?.invoke(i))
             }
         }
 
@@ -237,6 +245,7 @@ private fun BoxScope.LeftGameListCarousel(
     captionTitle: () -> String?, captionInfo: () -> List<InfoLine>, captionLine: () -> List<InfoLine>,
     captionBadge: () -> String?, layoutKey: Any?, drained: Boolean, cardAspect: Float?,
     area: Float, bodyW: Float, nameSize: TextUnit, infoSize: TextUnit, nameH: Float, rowH: Float, maxWidthPx: Int,
+    itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
@@ -264,7 +273,7 @@ private fun BoxScope.LeftGameListCarousel(
 
     Box(Modifier.fillMaxSize().leftRowEdgeFades(place, { place.moreBefore(pos.value, count) }) { place.moreAfter(pos.value, count) }) {
         NxRow(count, selectedIndex, pos, g, place.selTop, place.selH, onSelect, onOpen, onLongPress, litSelection = { true }, reach = reach) { i, isLit, at, taps ->
-            CarouselItem(tiles[i], i, isLit, at, g, place.selTop, place.selTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, null, null, drained, reach, left = place)
+            CarouselItem(tiles[i], i, isLit, at, g, place.selTop, place.selTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, null, null, drained, reach, left = place, override = itemOverride?.invoke(i))
         }
     }
 
@@ -316,6 +325,7 @@ private fun BoxScope.CarouselItem(
     badge: String?, cardInfo: ((Int) -> List<InfoLine>)?, drained: Boolean, reach: Float = ROW_REACH,
     levelled: GameCarouselPlace? = null,
     left: LeftCarouselPlace? = null,   // a left-anchored row's places instead ([LeftGameListCarousel])
+    override: (@Composable () -> Unit)? = null,   // Home's stat card, drawn in the tile's place
 ) {
     val colors = LocalNxColors.current
     val geometry by rememberUpdatedState(g)
@@ -345,7 +355,8 @@ private fun BoxScope.CarouselItem(
             // The window spans the target too: during a slide an item rowItem hides must not take a touch.
             .shownItemTaps(i, taps, hasLongPress) { left?.visible(i - shownAt()) ?: rowItem(RowStyle.CAROUSEL, i - shownAt(), geometry, reach).visible },
     ) {
-        NxMenuTile(
+        if (override != null) override()
+        else NxMenuTile(
             tile, lit = lit, caption = cardInfo != null,
             info = remember(cardInfo, i) { cardInfo?.let { ci -> { ci(i) } } ?: NoTileInfo }, logoInset = logoInset, portrait = portrait,
             modifier = Modifier.fillMaxSize(), toolSize = toolSize, homeCaption = cardInfo != null,

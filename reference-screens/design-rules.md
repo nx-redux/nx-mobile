@@ -54,7 +54,9 @@ The rules are in three layers, each adding to the one above:
 - Pure black ground, one accent colour.
 - No gradients inside tiles; the stat cards' bottom fade is the exception.
 - The unselected art setting (Row focus / Full colour / Greyscale) greys game art only. It never greys tools, text cards
-  or the stats' text.
+  or the stats' text. It holds on the grids and on every Carousel (cards and cut-outs, Home's and the game lists'):
+  Full colour never greys the side items, Greyscale always does, Row focus only while the row does not hold the
+  selection (Home's bottom row does) ([unselectedGreys]).
 
 ## 1.2 Every main menu tab (and the Games tab)
 
@@ -67,7 +69,8 @@ The rules are in three layers, each adding to the one above:
 - The tab words and the icons sit on one line and never jump between tabs. Nothing is placed by the old icons' line
   (38); the top row moves the icons with the words ([menuTopLift]).
 - The tabs are visible at all times. The tab row keeps no pad focus: L1 / R1 switch tabs.
-- The Layout panel opens right under the icons, wherever the top row puts them.
+- The Layout panel opens right under the icons, wherever the top row puts them. Its option rows sit 6 under the layout
+  cells, 2 apart.
 
 **Bottom row** (the hints row, 44, [MENU_TAB_ROW_HEIGHT]):
 - Its content ends 36 above the bottom ([MENU_BOTTOM_ROW_ROOM]).
@@ -133,11 +136,16 @@ Every Home layout and the Games tab share one frame, top to bottom:
 - Home Grid: the selected item's name, its console, then why it is on Home ([homeReason]), not its details (the Games
   tab has those); no badge. Continue "Pick up where you left off", a pin "Pinned", Most played "Most played · 3h 32m",
   New "Added 3 days ago", Not started "Not started yet", Pick up again "Last played 3 weeks ago", the Most played
-  card "Most played this month · 15m 40s", This month "Played on 2 of 9 days", a pinned tool "Pinned tool".
+  card "Most played this month" (its time is on the card), This month "Played on 2 of 9 days", a pinned tool "Pinned tool".
   On a small screen the line is two lines, 40 tall ([homeDetailsHeight]): the name (20) over the reason (16, no
   console), then the 4 padding; the grid starts 16 lower there (85 below the top edge).
-- Carousel: a kind badge (16 dp icon) and the selected item's name, then its facts (console, play time, last played).
-- On a small screen the Carousel and the Games tab show only the badge and the name.
+- Carousel Home is drawn as the game lists' Carousel (cards or cut-outs, the small-screen left-anchored row too), by
+  Home's own Art type and Backdrop ([AppSettings.homeCarouselArt], [AppSettings.homeCarouselBackdrop]; Home's
+  Layout panel and Layouts → Home). All games, Most played and This month stay Home's own cards, before Continue.
+  Under the selection the game lists' caption: the name, then the console and the reason, as Grid's line. On a small
+  screen the console and the reason take a line each, the reason the line that stays where only one fits beside the
+  card. Its box is the content area; the tools in the bottom row.
+- On a small screen the Games tab shows only the badge and the name.
 
 ## 2.3 Bottom row: three states
 

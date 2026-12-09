@@ -218,10 +218,11 @@ object MenuTabLayouts {
 
     /**
      * The panel's sections on [category] while [style] is stored: the styles, then the Carousel's Orientation where the
-     * tab turns, or Home's own Art type under List or Grid.
+     * tab turns, or Home's own Art type under List or Grid, and its Art type and Backdrop under Carousel.
      */
     fun sections(category: MenuCategory, style: MenuStyle): List<LayoutSection> = when {
         style == MenuStyle.CAROUSEL && MenuStyles.tabTurns(category) -> listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION)
+        (style == MenuStyle.CAROUSEL || style == MenuStyle.BACKDROP) && category == MenuCategory.HOME -> listOf(LayoutSection.LAYOUT, LayoutSection.ART, LayoutSection.BACKDROP)
         (style == MenuStyle.LIST || style == MenuStyle.GRID) && category == MenuCategory.HOME -> listOf(LayoutSection.LAYOUT, LayoutSection.ART)
         else -> listOf(LayoutSection.LAYOUT)
     }

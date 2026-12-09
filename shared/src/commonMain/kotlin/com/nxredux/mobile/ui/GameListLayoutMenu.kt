@@ -47,6 +47,7 @@ import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_HEIGHT
 import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_WIDTH
 import com.nxredux.mobile.ui.nx.LayoutGlyph
 import com.nxredux.mobile.ui.nx.LocalNxColors
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
@@ -117,6 +118,8 @@ private val PANEL_SHAPE = RoundedCornerShape(16.dp)
 
 /** The space between the panel's blocks: the heading, the style cells, the value rows, the footer. */
 private val PANEL_GAP = 12.dp
+/** Between the layout cells and the option rows under them: close, so the options read as the layout's. */
+private val CELLS_ROWS_GAP = 6.dp
 
 private val VALUE_ROW_HEIGHT = 28.dp
 
@@ -170,12 +173,18 @@ fun MenuTabLayoutPanel(
     onPick: (LayoutPanelItem) -> Unit, onStep: (LayoutSection, Int) -> Unit, onDismiss: () -> Unit, top: Dp,
     listArt: GameListArt = GameListArt.DEFAULT,   // List Home's own Art type
     gridArt: GridArt = GridArt.DEFAULT,   // Home Grid's own Art type
+    carouselArt: CarouselArt = CarouselArt.DEFAULT,   // Carousel Home's own Art type
+    backdrop: Boolean = true,   // Carousel Home's own Backdrop
 ) {
     LayoutPanel(
         cells = MenuTabLayouts.cells(category, orientation),
         cellInUse = MenuTabLayouts.styleIndex(style),
         rows = MenuTabLayouts.sections(category, style).filter { it != LayoutSection.LAYOUT }.map {
-            it to if (it == LayoutSection.ART) (if (style == MenuStyle.GRID) gridArt.label else listArt.label) else MenuTabLayouts.orientations[MenuTabLayouts.orientationIndex(orientation)].label
+            it to when {
+                it == LayoutSection.BACKDROP -> if (backdrop) "On" else "Off"
+                it == LayoutSection.ART -> when (style) { MenuStyle.GRID -> gridArt.label; MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> carouselArt.label; else -> listArt.label }
+                else -> MenuTabLayouts.orientations[MenuTabLayouts.orientationIndex(orientation)].label
+            }
         },
         highlighted, onPick, onStep, onDismiss, top,
     )
@@ -228,14 +237,14 @@ private fun LayoutPanel(
                     .onGloballyPositioned { if (viewport[0] != it.size.height) { viewport[0] = it.size.height; measured++ } }
                     .nxScrollFade(scroll).verticalScroll(scroll),
             ) {
-                Column(Modifier.onGloballyPositioned { content[0] = it }, verticalArrangement = Arrangement.spacedBy(PANEL_GAP)) {
+                Column(Modifier.onGloballyPositioned { content[0] = it }, verticalArrangement = Arrangement.spacedBy(CELLS_ROWS_GAP)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         cells.forEachIndexed { i, cell ->
                             val item = LayoutPanelItem(LayoutSection.LAYOUT, i)
                             LayoutPanelCell(cell, lit = item == lit, inUse = i == cellInUse, Modifier.weight(1f).placed(item)) { onPick(item) }
                         }
                     }
-                    if (rows.isNotEmpty()) Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (rows.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         rows.forEach { (section, value) ->
                             val item = LayoutPanelItem(section)
                             LayoutValueRow(section.label, value, focused = item == lit, Modifier.placed(item)) { onStep(section, it) }

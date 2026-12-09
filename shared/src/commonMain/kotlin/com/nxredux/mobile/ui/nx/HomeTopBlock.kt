@@ -132,7 +132,8 @@ private fun gameTime(info: GameInfo?): String? = info?.totalMs?.takeIf { it > 0L
 /**
  * Why [row] is on Home, for Home Grid's name line in place of its details (the Games tab has those): Continue, a pin,
  * a shelf's reason with the one fact that backs it (Most played's play time, when a New game was added, when a Pick
- * up again game was last played, at [now]), the Most played card's month, This month's days played, a pinned tool.
+ * up again game was last played, at [now]), the Most played card's (its time is on the card), This month's days
+ * played, a pinned tool.
  * Null for the rest (All games, Pick a game, "+N"), which keep their facts.
  */
 internal fun homeReason(row: MainRow, info: GameInfo?, stats: HomeStats, now: Long): String? = when (row) {
@@ -144,7 +145,7 @@ internal fun homeReason(row: MainRow, info: GameInfo?, stats: HomeStats, now: Lo
         HomeShelf.NOT_STARTED -> "Not started yet"
         HomeShelf.PICK_UP -> info?.lastPlayedAt?.let { "Last played " + whenText(now, it).lowerFirst() } ?: HomeShelf.PICK_UP.label
     }
-    MainRow.MostPlayedCard -> listOfNotNull("Most played this month", homeStrip(stats).most?.time).joinToString(INFO_SEPARATOR)
+    MainRow.MostPlayedCard -> "Most played this month"   // the card shows the month's time
     // The card shows the month's time; its line says how often.
     MainRow.MonthCard -> "Played on ${stats.days.count { it > 0L }} of ${stats.days.size} days"
     is MainRow.PinnedTool -> "Pinned tool"

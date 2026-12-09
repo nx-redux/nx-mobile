@@ -209,7 +209,7 @@ private fun TileContent(
                 InView {
                     AsyncImage(
                         model = tile.backgroundUrl, contentDescription = null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().then(if (drained) Modifier.nxDrain(litness) else Modifier),
+                        modifier = Modifier.fillMaxSize().then(if (drained && LocalDrainGrey.current) Modifier.nxDrain(litness) else Modifier),
                     )
                 }
                 ToolIcon(
@@ -303,10 +303,10 @@ private fun GameTile(
             GameTileLayer.PICTURE -> if (icon != null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Image(
                     icon, contentDescription = null, contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(APP_ICON_SHARE).then(if (drained) Modifier.graphicsLayer { alpha = nxDimInk(litness()) } else Modifier),
+                    modifier = Modifier.fillMaxSize(APP_ICON_SHARE).then(if (drained && LocalDrainGrey.current) Modifier.graphicsLayer { alpha = nxDimInk(litness()) } else Modifier),
                 )
             } else InView {
-                val drain = if (drained) Modifier.nxDrain(litness) else Modifier
+                val drain = if (drained && LocalDrainGrey.current) Modifier.nxDrain(litness) else Modifier
                 if (art?.fit == TileFit.HERO) AsyncImage(
                     model = url, contentDescription = null, contentScale = ContentScale.FillHeight, alignment = Alignment.CenterEnd,
                     modifier = Modifier.fillMaxSize().then(drain), onState = onState,

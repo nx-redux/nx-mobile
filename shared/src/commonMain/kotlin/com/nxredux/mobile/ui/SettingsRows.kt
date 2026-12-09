@@ -368,6 +368,8 @@ internal class SettingsRows(
             SettingsKind.LIST_ART -> cycle(GameListArt.entries, s.gameListArt, { it.label }) { s.gameListArt = it }
             SettingsKind.HOME_LIST_ART -> cycle(GameListArt.entries, s.homeListArt, { it.label }) { s.homeListArt = it }
             SettingsKind.HOME_GRID_ART -> cycle(GridArt.entries, s.homeGridArt, { it.label }) { s.homeGridArt = it }
+            SettingsKind.HOME_CAROUSEL_ART -> cycle(CarouselArt.entries, s.homeCarouselArt, { it.label }) { s.homeCarouselArt = it }
+            SettingsKind.HOME_CAROUSEL_BACKDROP -> flip(s.homeCarouselBackdrop) { s.homeCarouselBackdrop = it }
             SettingsKind.CAROUSEL_ART -> cycle(CarouselArt.entries, s.carouselArt, { it.label }) { s.carouselArt = it }
             SettingsKind.GRID_ART -> cycle(GridArt.entries, s.gameListGridArt, { it.label }) { s.gameListGridArt = it }
             SettingsKind.GAME_LIST_BACKDROP -> flip(s.gameListBackdrop) { s.gameListBackdrop = it }
@@ -617,6 +619,9 @@ internal class SettingsRows(
             SettingsRow(SettingsKind.HOME_LIST_ART, "List art", s.homeListArt.label).takeIf { on && home && style == MenuStyle.LIST },
             // Home Grid's own Art type, apart from the game lists'.
             SettingsRow(SettingsKind.HOME_GRID_ART, "Art type", s.homeGridArt.label).takeIf { on && home && style == MenuStyle.GRID },
+            // Carousel Home's own Art type and Backdrop, apart from the game lists'.
+            SettingsRow(SettingsKind.HOME_CAROUSEL_ART, "Art type", s.homeCarouselArt.label).takeIf { on && home && MenuStyles.isCarousel(style) },
+            SettingsRow(SettingsKind.HOME_CAROUSEL_BACKDROP, "Backdrop", onOff(s.homeCarouselBackdrop)).takeIf { on && home && MenuStyles.isCarousel(style) },
             SettingsRow(SettingsKind.MENU_ORIENTATION, "Orientation", orientationLabel(MenuStyles.orientationOf(s.menuOrientations, c)), category = c)
                 .takeIf { on && MenuStyles.tabTurns(c) && style == MenuStyle.CAROUSEL },
             SettingsRow(SettingsKind.CONTROLLER_ART, "Background", s.consoleArt.label, category = c)

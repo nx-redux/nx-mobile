@@ -415,6 +415,10 @@ interface AppSettings {
     var homeListArt: GameListArt
     /** Layouts → Home → Art type: Home Grid's game tiles, square or landscape, apart from the game lists' ([GridArt.DEFAULT] Square art). */
     var homeGridArt: GridArt
+    /** Layouts → Home → Art type under Carousel: Carousel Home's cards or cut-outs, apart from the game lists' ([CarouselArt.DEFAULT]). */
+    var homeCarouselArt: CarouselArt
+    /** Layouts → Home → Backdrop: the selected game's picture behind Carousel Home (default on), apart from the game lists'. */
+    var homeCarouselBackdrop: Boolean
     /** Layouts → Art type: the game lists' Carousel art ([CarouselArt.DEFAULT] 3D box art). */
     var carouselArt: CarouselArt
     /** Layouts → Art type under the game lists' Grid ([GridArt.DEFAULT] Square art). */

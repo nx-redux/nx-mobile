@@ -122,6 +122,8 @@ data class ArtLayout(
     val backdrop: BackdropArt, val list: GameListArt, val carousel: CarouselArt, val picture: Boolean, val grid: GridArt,
     val homeList: GameListArt = GameListArt.DEFAULT,   // List Home's own List art ([AppSettings.homeListArt])
     val homeGrid: GridArt = GridArt.DEFAULT,   // Home Grid's own Art type ([AppSettings.homeGridArt])
+    val homeCarousel: CarouselArt = CarouselArt.DEFAULT,   // Carousel Home's own Art type ([AppSettings.homeCarouselArt])
+    val homeBackdrop: Boolean = true,   // Carousel Home's own Backdrop ([AppSettings.homeCarouselBackdrop])
 )
 
 /**

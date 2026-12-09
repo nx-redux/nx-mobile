@@ -682,6 +682,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         homeNow = { now },
                         homeListBoxed = state.artLayout.collectAsState().value.homeList.boxed,
                         homeGridLandscape = state.artLayout.collectAsState().value.homeGrid == GridArt.LANDSCAPE,
+                        homeCarouselArt = state.artLayout.collectAsState().value.homeCarousel,
                         // Extra info off: no line, not the genre's "Game" stand-in.
                         homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
@@ -712,6 +713,8 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                                 top = MENU_ICONS_TOP + MENU_ICONS_ROW - menuTopLift(),
                                 listArt = state.artLayout.collectAsState().value.homeList,
                                 gridArt = state.artLayout.collectAsState().value.homeGrid,
+                                carouselArt = state.artLayout.collectAsState().value.homeCarousel,
+                                backdrop = state.artLayout.collectAsState().value.homeBackdrop,
                             )
                         }
                     }
@@ -1009,8 +1012,9 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
             val portrait = LocalPortrait.current   // List Home's game picture: the screen's shape picks its art
             // Keyed on [selection] too: a page laid out beside the one showing reads a still copy of its row, and swaps
             // to the live one when it starts showing, which the picture must then follow.
-            val bg by remember(s, style, consoleArt, portrait, selection) {
-                derivedStateOf(structuralEqualityPolicy()) { menuBackground(style, category, s.rows.getOrNull(selection.value.index), consoleArt, portrait) }
+            val homeBackdrop = state.artLayout.collectAsState().value.homeBackdrop
+            val bg by remember(s, style, consoleArt, portrait, selection, homeBackdrop) {
+                derivedStateOf(structuralEqualityPolicy()) { menuBackground(style, category, s.rows.getOrNull(selection.value.index), consoleArt, portrait, homeBackdrop) }
             }
             // A List Consoles tab with its controllers: the rows' pads, the ones beside the selection decoded ahead.
             val pads = if (style == MenuStyle.LIST && category != MenuCategory.HOME && consoleArt == ConsoleArt.CONTROLLER) {

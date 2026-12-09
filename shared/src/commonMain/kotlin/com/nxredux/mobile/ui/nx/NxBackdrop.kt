@@ -575,14 +575,20 @@ fun NxBackdrop(
     captionLayoutInfo: (() -> List<InfoLine>)? = null,
     // A game list's: the page title's line ([com.nxredux.mobile.ui.gameListHeaderLine]), the caption's last row to stay.
     captionLine: () -> List<InfoLine> = { emptyList() },
+    // Home's: an item drawn in its own way (a stat card) in a square slot in place of its box art; null, the box art.
+    itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
+    // Whether the row holds the selection (Home's: not while its bottom row does), for Appearance → Unselected art.
+    rowFocused: () -> Boolean = { true },
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
+    // The side boxes' greying, by Appearance → Unselected art.
+    val grey = unselectedGreys(LocalUnselectedArt.current, rowFocused())
     BoxWithConstraints(modifier.fillMaxSize()) {
         if (games != null && carouselLeftAnchored(maxHeight.value)) {
             LeftCutOutRow(
                 games, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge,
-                layoutKey, maxHeight.value, maxWidth.value, constraints.maxWidth,
+                layoutKey, maxHeight.value, maxWidth.value, constraints.maxWidth, itemOverride, grey,
             )
             return@BoxWithConstraints
         }
@@ -659,7 +665,7 @@ fun NxBackdrop(
         val widths = rememberSlotWidths(if (games == null) tiles else emptyList(), slot, look)
         // Games: each cut-out spaced by its drawn width (a picture fitted whole is often narrower than the slot), the
         // Portrait card row's gap apart and stepping down as its cards do, so the row reads the same for every Art type.
-        val aspects = remember(games) { mutableStateMapOf<Int, Float>() }
+        val aspects = remember(games) { overriddenSquares(games?.size ?: 0, itemOverride) }
         val known = CutOutAspects.cache
         val gameWidths = if (games != null) cutOutWidths(g, games, aspects) { known[it] } else null
         val rowLook = when {
@@ -683,7 +689,7 @@ fun NxBackdrop(
         // Games run past both screen edges, faded there, as the card row does.
         Box(if (gameWidths != null) Modifier.fillMaxSize().rowEdgeFade() else Modifier.fillMaxSize()) {
             NxRow(count, selectedIndex, pos, swipeG, bandTop, bandH, onSelect, onOpen, onLongPress, reach = rowLook.reach) { i, _, at, taps ->
-                BackdropRowItem(i, games?.getOrNull(i), if (games == null) tiles.getOrNull(i) else null, at, rowLook, selTop, taps, hasLongPress, onAspect)
+                BackdropRowItem(i, games?.getOrNull(i), if (games == null) tiles.getOrNull(i) else null, at, rowLook, selTop, taps, hasLongPress, onAspect, itemOverride?.invoke(i), grey)
             }
         }
 
@@ -695,6 +701,11 @@ fun NxBackdrop(
             captionLine = captionLine, maxRows = captionRows,
         )
     }
+}
+
+/** The cut-out row's known aspects to start from: an overridden item ([NxBackdrop]'s itemOverride) is square. */
+private fun overriddenSquares(count: Int, itemOverride: ((Int) -> (@Composable () -> Unit)?)?) = mutableStateMapOf<Int, Float>().apply {
+    if (itemOverride != null) for (i in 0 until count) if (itemOverride(i) != null) put(i, 1f)
 }
 
 /** What every item of one Backdrop row shares: its geometry and placement, its fade, and its slot's content sizes. */
@@ -713,7 +724,8 @@ internal data class BackdropItemLook(
 @Composable
 private fun BoxScope.BackdropRowItem(
     i: Int, game: BackdropGame?, tile: GridTile?, at: () -> Float, look: BackdropItemLook, selTop: () -> Float,
-    taps: ItemTaps, hasLongPress: Boolean, onAspect: (Int, Float) -> Unit,
+    taps: ItemTaps, hasLongPress: Boolean, onAspect: (Int, Float) -> Unit, override: (@Composable () -> Unit)? = null,
+    grey: Boolean = true,   // the side boxes go grey ([unselectedGreys])
 ) {
     val g = look.g
     val current by rememberUpdatedState(look)
@@ -735,8 +747,10 @@ private fun BoxScope.BackdropRowItem(
             },
         contentAlignment = Alignment.Center,
     ) {
+        // An overridden item (Home's stat card) in a square of the slot's height, greyed with the boxes.
+        if (override != null) Box(Modifier.size(minOf(g.itemW, g.itemH).dp).nxSaturation(0.dp) { if (grey) backdropSaturation(i - at()) else 1f }) { override() }
         // A game list's unselected boxes in greyscale, the colour coming back as one slides into the selection.
-        if (game != null) Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { backdropSaturation(i - at()) }) { BoxArt(game, logoOnFloor = true) { onAspect(i, it) } }
+        else if (game != null) Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey) backdropSaturation(i - at()) else 1f }) { BoxArt(game, logoOnFloor = true) { onAspect(i, it) } }
         else if (tile != null) SlotTile(
             tile, look.k, g.itemW, scale = { rowItem(RowStyle.BACKDROP, i - at(), g).scale }, toolLines = look.toolLines,
             toolNameSp = look.toolNameSp, toolNamePad = look.toolNamePad, toolSplit = look.toolSplit, toolGap = look.toolGap,
@@ -763,6 +777,8 @@ private fun BoxScope.LeftCutOutRow(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     captionTitle: () -> String?, captionInfo: () -> List<InfoLine>, captionLine: () -> List<InfoLine>,
     captionBadge: () -> String?, layoutKey: Any?, area: Float, bodyW: Float, maxWidthPx: Int,
+    itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
+    grey: Boolean = true,   // the side boxes go grey ([unselectedGreys])
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -782,7 +798,7 @@ private fun BoxScope.LeftCutOutRow(
     val count = games.size
     if (place.selW <= 1f || place.selH <= 1f || count == 0) return
 
-    val aspects = remember(games) { mutableStateMapOf<Int, Float>() }
+    val aspects = remember(games) { overriddenSquares(count, itemOverride) }
     val known = CutOutAspects.cache
     val widths = FloatArray(count)
     val heights = FloatArray(count)
@@ -818,8 +834,9 @@ private fun BoxScope.LeftCutOutRow(
                     }
                     .shownItemTaps(i, taps, hasLongPress) { place.cutOutVisible(i, shownAt(), sizes) },
             ) {
-                Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { backdropSaturation(i - at()) }) {
-                    BoxArt(games[i]) { onAspect(i, it) }
+                Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey) backdropSaturation(i - at()) else 1f }) {
+                    val override = itemOverride?.invoke(i)
+                    if (override != null) override() else BoxArt(games[i]) { onAspect(i, it) }
                 }
             }
         }

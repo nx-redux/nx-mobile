@@ -1,5 +1,15 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.smallScreen
+import com.nxredux.mobile.ui.GridTile
+import com.nxredux.mobile.ui.BackdropGame
+import com.nxredux.mobile.ui.backdropGames
+import com.nxredux.mobile.ui.gameGridTiles
+import com.nxredux.mobile.ui.listed
+import com.nxredux.mobile.ui.InfoLine
+import com.nxredux.mobile.ui.InfoKind
+import com.nxredux.mobile.ui.INFO_SEPARATOR
+import com.nxredux.mobile.settings.CarouselArt
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
@@ -91,16 +101,14 @@ internal fun homeCarouselWindow(pos: Float, count: Int, width: Float, side: Floa
 internal fun homeCarouselSettle(pos: Float, throwCards: Float, count: Int): Int = (pos + throwCards).roundToInt().coerceIn(0, max(0, count - 1))
 
 /**
- * Home in the Carousel style: one row of square cards (All games, Most played, This month, Continue, the pinned games,
- * the shelves' games), opening on Continue; the selected card larger ([homeCarouselCard]) and centred, its neighbours
- * [HOME_CAROUSEL_SIDE] of it, sliding to a new selection, with the standard fade at the screen's left and right edges.
- * Everything to read sits at the top ([HomeTopDetails]; a tablet's details area centred over the card) and the tools
- * strip is centred under the card on the tab row (UP or DOWN reach it, [homeCarouselStep]). A sideways drag moves the
- * row with the finger and, let go, it carries on with the throw's inertia and settles on a card, selected
- * ([homeCarouselSettle]). Row focus greys the row
- * only while the strip holds the selection; [held] snaps it.
- * Reports its [HomeFrame] through [onLayout], again for each [layoutKey]. A long press on a row with a menu
- * ([homeCarouselMenu]) calls [onLongPress].
+ * Home in the Carousel style, drawn as a game list's Carousel ([NxCarousel] for card art, [NxBackdrop] for cut-outs, by
+ * Home's own [art]; small screens left-anchored as theirs): All games, Most played and This month as Home's own cards
+ * ([HomeAllGamesCard] and the like, through the carousel's itemOverride), then Continue, the pinned games and the
+ * shelves' games, opening on Continue. Under the selection its name and why it is on Home ([homeReason]), in the game
+ * lists' caption. The row's box is the content area, from the body's top to the bottom row's top; the tools sit in the
+ * bottom row (UP or DOWN reach them, [homeCarouselStep]), the row staying on the card it was left from. The Backdrop
+ * picture behind is the page's ([com.nxredux.mobile.ui.menuBackground]). Reports its [HomeFrame] through [onLayout],
+ * again for each [layoutKey]. A long press on a row with a menu ([homeCarouselMenu]) calls [onLongPress].
  */
 @Composable
 internal fun HomeCarouselScreen(
@@ -108,105 +116,97 @@ internal fun HomeCarouselScreen(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onLayout: (HomeFrame) -> Unit,
     gameInfo: (MainRow) -> GameInfo?, signedIn: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
     tabMenu: Boolean = false, stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L }, iconsWidth: Dp = 0.dp,
+    art: CarouselArt = CarouselArt.DEFAULT,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere() ?: return@BoxWithConstraints
         LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
         val u = remember(frame) { homeUnits(frame) }
-        val tv = u.face == HomeFace.TV
         val end = remember(rows) { homeGridEnd(rows, tv = false) }
         val strip = remember(rows, end) { (end until rows.size).toList() }
-        // The row's box ends where every page's content does, over the bottom row the tools sit in.
-        val bottom = homeViewBottom(u, strip.isNotEmpty())
-        val top = if (tv) HOME_TV_GRID_TOP - 40f else homeGridTop(u)
-        // A short box (a small screen): the selected card at the left with its details beside it, as a game list's
-        // Carousel there ([HomeLeftCarousel]).
-        if (!tv && carouselLeftAnchored(bottom - top)) {
-            // Its box from under the icons' row, as a game list's: the details move beside the card, freeing the top block's room.
-            HomeLeftCarousel(
-                rows, end, selection, view, held, onSelect, onOpen, onLongPress, gameInfo, signedIn, tabMenu, now, u,
-                (MENU_ICONS_TOP + MENU_ICONS_ROW).value, bottom,
-            )
+        val items = remember(rows, end) { rows.take(end) }
+        if (items.isEmpty()) {
+            HomeBottomBand(u, hasTools = strip.isNotEmpty())
             HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
             return@BoxWithConstraints
         }
-        val card = homeCarouselCard(bottom - top, tv)
-        val side = card * HOME_CAROUSEL_SIDE
-        val centreY = (top + bottom) / 2
-        // The card shown centred: the selection's, or the one the strip was entered from while the strip holds it.
+        // The card shown: the selection's, or the one the strip was entered from while the strip holds it.
         val parked = remember { intArrayOf(0) }
-        val focus by remember(end) { derivedStateOf { selection().let { if (it < end) it.also { parked[0] = it } else parked[0] } } }
-        val pos = remember { Animatable(focus.toFloat()) }
-        LaunchedEffect(focus) { if (held()) pos.snapTo(focus.toFloat()) else pos.animateTo(focus.toFloat(), tween(CAROUSEL_MS, easing = NxMenuEasing)) }
-        val inRow by remember(end) { derivedStateOf { selection() < end } }
-        val mode = LocalUnselectedArt.current
+        val focus = remember(end) { { selection().let { if (it < end) it.also { parked[0] = it } else parked[0].coerceIn(0, end - 1) } } }
         val stats = view.stats ?: NO_STATS
-        val monthCells = remember(stats) { homeMonthCells(stats.days, stats.monthDays) }
+        val mode = LocalUnselectedArt.current
         val portrait = frame.portrait
+        val monthCells = remember(stats) { homeMonthCells(stats.days, stats.monthDays) }
         val mostPictures = remember(view.top, portrait) { view.top?.let { gamePictures(it, null, portrait) } ?: HomePictures(emptyList(), null) }
         val mosaic = remember(view.newest, portrait) { view.newest.map { gamePictures(it, null, portrait) } }
         val longPress = onLongPress?.let { lp -> remember(rows, lp, tabMenu) { { i: Int -> if (homeCarouselMenu(rows.getOrNull(i), tabMenu)) lp(i) } } }
-        // The cards drawn change only as the row passes whole cards; each slides and scales at draw time, so a slide
-        // relayouts and redraws them without recomposing the screen.
-        val window by remember(end, u.w, side) { derivedStateOf { homeCarouselWindow(pos.value, end, u.w, side) } }
-        // A sideways drag slides the row under the finger (a side card's pitch per card); let go, the throw carries it on
-        // ([rememberSplineBasedDecay], as a list's fling) and it settles on the card it reaches, which is then selected.
-        val scope = rememberCoroutineScope()
-        val decay = rememberSplineBasedDecay<Float>()
-        val pitchPx = with(LocalDensity.current) { (side + CAROUSEL_GAP).dp.toPx() }
-        val select by rememberUpdatedState(onSelect)
-        val drag = Modifier.pointerInput(end, pitchPx) {
-            val tracker = VelocityTracker()
-            fun settle(velocity: Float) {
-                val target = homeCarouselSettle(pos.value, decay.calculateTargetValue(0f, -velocity) / pitchPx, end)
-                scope.launch {
-                    pos.animateTo(target.toFloat(), spring(Spring.DampingRatioNoBouncy, Spring.StiffnessLow), initialVelocity = -velocity / pitchPx)
-                    select(target)
-                }
-            }
-            detectHorizontalDragGestures(
-                onDragStart = { tracker.resetTracking(); scope.launch { pos.stop() } },
-                onDragEnd = { settle(tracker.calculateVelocity().x) },
-                onDragCancel = { settle(0f) },
-            ) { change, dx ->
-                change.consume()
-                tracker.addPosition(change.uptimeMillis, change.position)
-                // A little past either end, no further.
-                scope.launch { pos.snapTo((pos.value - dx / pitchPx).coerceIn(-CAROUSEL_OVERSCROLL, end - 1 + CAROUSEL_OVERSCROLL)) }
+        // The caption: the name, then the console and why the row is on Home, as Grid's name line: on one line, or on a
+        // small screen (its caption beside the card, narrow) a line each.
+        val small = smallScreen()
+        val title = remember(items, stats) { { items.getOrNull(focus())?.let { homeTopName(it, stats) } } }
+        // On a small screen the reason is the line that stays where only one fits beside the card.
+        val reasonLine = remember(items, stats, small) {
+            {
+                if (!small) emptyList()
+                else items.getOrNull(focus())?.let { r -> homeReason(r, gameInfo(r), stats, now()) }?.let { listOf(InfoLine(InfoKind.COUNT, it)) }.orEmpty()
             }
         }
-        Box(Modifier.fillMaxSize().then(drag)) {
-        for (i in window) key(rows[i]) {
-            val row = rows[i]
-            val at = Modifier
-                .offset { IntOffset((u.w / 2 + homeCarouselX(i - pos.value, card, side) - card / 2).dp.roundToPx(), (centreY - card / 2).dp.roundToPx()) }
-                .size(card.dp)
-                .graphicsLayer { val k = abs(i - pos.value).coerceAtMost(1f); val scale = 1f + (HOME_CAROUSEL_SIDE - 1f) * k; scaleX = scale; scaleY = scale }
-                .homeTaps(i, selection, onSelect, onOpen, longPress)
-            HomeLitSquare(i, selection) { lit ->
-                val tint = homeArtTint(mode, lit, inRow, gameArt = true)
-                when (row) {
-                    MainRow.AllGames -> HomeAllGamesCard(view.libraryGames, view.libraryConsoles, mosaic, lit, tint, held(), at)
-                    MainRow.MostPlayedCard -> HomeMostPlayedCard(homeTopName(row, stats), view.strip?.most?.time, mostPictures, lit, tint, held(), at)
-                    MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, monthCells, lit, at) }
-                    MainRow.PickAGame -> HomeWelcomeCard(view.libraryGames, lit, at)
-                    is MainRow.Continue, is MainRow.Pin, is MainRow.Shelf -> HomeGameTile(remember(row, portrait) { tilePictures(row, portrait) }, lit, tint, held(), 12.dp, at)
-                    else -> Unit
+        val info = remember(items, stats, small) {
+            {
+                items.getOrNull(focus())?.let { r ->
+                    val console = r.listed()?.system?.displayName ?: view.top?.system?.displayName.takeIf { r == MainRow.MostPlayedCard }
+                    val reason = homeReason(r, gameInfo(r), stats, now())
+                    val parts = listOfNotNull(console, reason)
+                    (if (small) parts else listOf(parts.joinToString(INFO_SEPARATOR))).filter { it.isNotEmpty() }.map { InfoLine(InfoKind.COUNT, it) }
+                }.orEmpty()
+            }
+        }
+        // Home's own cards in the row, drawn as on Grid Home in the carousel's place for them.
+        val override: (Int) -> (@Composable () -> Unit)? = remember(items, view, stats, monthCells, mostPictures, mosaic, mode) {
+            { i ->
+                when (items.getOrNull(i)) {
+                    MainRow.AllGames, MainRow.MostPlayedCard, MainRow.MonthCard, MainRow.PickAGame -> homeCardDrawing {
+                        HomeLitSquare(i, selection) { lit ->
+                            val tint = homeArtTint(mode, lit, selection() < end, gameArt = true)
+                            val at = Modifier.fillMaxSize()
+                            when (val row = items[i]) {
+                                MainRow.AllGames -> HomeAllGamesCard(view.libraryGames, view.libraryConsoles, mosaic, lit, tint, held(), at)
+                                MainRow.MostPlayedCard -> HomeMostPlayedCard(homeTopName(row, stats), view.strip?.most?.time, mostPictures, lit, tint, held(), at)
+                                MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, monthCells, lit, at) }
+                                else -> HomeWelcomeCard(view.libraryGames, lit, at)
+                            }
+                        }
+                    }
+                    else -> null
                 }
             }
         }
+        // The row's box: the content area, ending on the bottom row's top.
+        val box = Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u, strip.isNotEmpty())).dp)
+        if (art.card) {
+            val tiles = remember(items, art) { items.map { r -> r.listed()?.let { gameGridTiles(listOf(it), art).first() } ?: GridTile.Collection("") } }
+            NxCarousel(
+                tiles, focus, onSelect = onSelect, onOpen = onOpen, onLongPress = longPress, captionTitle = title, captionInfo = info,
+                modifier = box, layoutKey = layoutKey, gameList = true, drained = true, cardAspect = carouselCardAspect(art), itemOverride = override,
+                captionLine = reasonLine, rowFocused = { selection() < end },
+            )
+        } else {
+            val games = remember(items, art) {
+                items.map { r -> r.listed()?.let { backdropGames(listOf(it), art).first() } ?: BackdropGame(null, null, "", art = art) }
+            }
+            NxBackdrop(
+                games, emptyList(), focus, onSelect = onSelect, onOpen = onOpen, onLongPress = longPress, captionTitle = title, captionInfo = info,
+                modifier = box, layoutKey = layoutKey, itemOverride = override,
+                captionLine = reasonLine, rowFocused = { selection() < end },
+            )
         }
-        // The standard fade at the screen's left and right edges: the row runs on past them.
-        val ground = LocalNxColors.current.background
-        // role: the row's side fades into the ground
-        Box(Modifier.width(HOME_FADE.dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(ground, ground.copy(alpha = 0f)))))
-        // role: the row's side fades into the ground
-        Box(Modifier.align(Alignment.TopEnd).width(HOME_FADE.dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(ground.copy(alpha = 0f), ground))))
+        HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = false)
         HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
-        if (tv) HomeTvDetails(rows, selection, stats, view, gameInfo, stored, signedIn, now, u, monthCells, centred = true)
-        else HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, now, iconsWidth)
     }
 }
+
+/** [content] as a composable drawing, for the carousel's itemOverride. */
+private fun homeCardDrawing(content: @Composable () -> Unit): @Composable () -> Unit = content
 
 /**
  * Whether a Carousel Home [row] takes a long press (its menu): not Pick a game, as on Grid Home, unless
@@ -215,109 +215,4 @@ internal fun HomeCarouselScreen(
 internal fun homeCarouselMenu(row: MainRow?, tabMenu: Boolean = false): Boolean =
     row != null && (tabMenu || row != MainRow.PickAGame)
 
-/**
- * Carousel Home on a short box (a small screen, [carouselLeftAnchored]), laid out as a game list's Carousel there
- * ([leftCarouselPlace], square cards): the selected card at the page's left inset in the box from [top] to [bottom], the
- * cards after it in a row of one size to its right, their bottoms on its bottom, and the one before it in the inset, cut
- * by the edge, both edges fading while more is that way ([leftRowEdgeFades]); the selection's name (two lines at most)
- * and facts left-aligned above the row, beside the card, in place of the top block. The row slides so the selection is
- * always the card at the left; a sideways drag moves it and, let go, it settles on a card, selected.
- */
-@Composable
-private fun HomeLeftCarousel(
-    rows: List<MainRow>, end: Int, selection: () -> Int, view: HomeView, held: () -> Boolean,
-    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, gameInfo: (MainRow) -> GameInfo?,
-    signedIn: Boolean, tabMenu: Boolean, now: () -> Long, u: HomeUnits, top: Float, bottom: Float,
-) {
-    val fs = LocalDensity.current.fontScale * nxTextScale()
-    val place = remember(u, top, bottom, fs) {
-        leftCarouselPlace(bottom - top, u.w, 1f, u.insetStart, LEFT_NAME_H * fs, LEFT_FACTS_H * fs, u.insetEnd, LEFT_SQUARE_SHARE)
-    }
-    val parked = remember { intArrayOf(0) }
-    val focus by remember(end) { derivedStateOf { selection().let { if (it < end) it.also { parked[0] = it } else parked[0] } } }
-    val pos = remember { Animatable(focus.toFloat()) }
-    LaunchedEffect(focus) { if (held()) pos.snapTo(focus.toFloat()) else pos.animateTo(focus.toFloat(), tween(CAROUSEL_MS, easing = NxMenuEasing)) }
-    val inRow by remember(end) { derivedStateOf { selection() < end } }
-    val mode = LocalUnselectedArt.current
-    val stats = view.stats ?: NO_STATS
-    val monthCells = remember(stats) { homeMonthCells(stats.days, stats.monthDays) }
-    val portrait = LocalPortrait.current
-    val mostPictures = remember(view.top, portrait) { view.top?.let { gamePictures(it, null, portrait) } ?: HomePictures(emptyList(), null) }
-    val mosaic = remember(view.newest, portrait) { view.newest.map { gamePictures(it, null, portrait) } }
-    val longPress = onLongPress?.let { lp -> remember(rows, lp, tabMenu) { { i: Int -> if (homeCarouselMenu(rows.getOrNull(i), tabMenu)) lp(i) } } }
-    // The cards drawn change only as the row passes whole cards.
-    val window by remember(end, place) { derivedStateOf { (0 until end).filter { place.visible(it - pos.value) } } }
-    val scope = rememberCoroutineScope()
-    val decay = rememberSplineBasedDecay<Float>()
-    val pitchPx = with(LocalDensity.current) { (place.selW * place.side + LEFT_SIDE_GAP).dp.toPx() }
-    val select by rememberUpdatedState(onSelect)
-    val drag = Modifier.pointerInput(end, pitchPx) {
-        val tracker = VelocityTracker()
-        fun settle(velocity: Float) {
-            val target = homeCarouselSettle(pos.value, decay.calculateTargetValue(0f, -velocity) / pitchPx, end)
-            scope.launch {
-                pos.animateTo(target.toFloat(), spring(Spring.DampingRatioNoBouncy, Spring.StiffnessLow), initialVelocity = -velocity / pitchPx)
-                select(target)
-            }
-        }
-        detectHorizontalDragGestures(
-            onDragStart = { tracker.resetTracking(); scope.launch { pos.stop() } },
-            onDragEnd = { settle(tracker.calculateVelocity().x) },
-            onDragCancel = { settle(0f) },
-        ) { change, dx ->
-            change.consume()
-            tracker.addPosition(change.uptimeMillis, change.position)
-            scope.launch { pos.snapTo((pos.value - dx / pitchPx).coerceIn(-CAROUSEL_OVERSCROLL, end - 1 + CAROUSEL_OVERSCROLL)) }
-        }
-    }
-    val card = place.selW
-    Box(
-        Modifier.fillMaxWidth().height((bottom - top).dp).offset(y = top.dp).then(drag)
-            .leftRowEdgeFades(place, { pos.value > 0.01f && place.visible(-1f) }) { end - 1 - pos.value > 0.01f && place.visible(end - 1 - pos.value) },
-    ) {
-        for (i in window) key(rows[i]) {
-            val row = rows[i]
-            val at = Modifier
-                .offset { IntOffset(place.itemLeft(i - pos.value).dp.roundToPx(), place.selTop.dp.roundToPx()) }
-                .size(card.dp)
-                .graphicsLayer { val k = place.scale(i - pos.value); scaleX = k; scaleY = k; transformOrigin = TransformOrigin(0f, 1f) }
-                .homeTaps(i, selection, onSelect, onOpen, longPress)
-            HomeLitSquare(i, selection) { lit ->
-                val tint = homeArtTint(mode, lit, inRow, gameArt = true)
-                when (row) {
-                    MainRow.AllGames -> HomeAllGamesCard(view.libraryGames, view.libraryConsoles, mosaic, lit, tint, held(), at)
-                    MainRow.MostPlayedCard -> HomeMostPlayedCard(homeTopName(row, stats), view.strip?.most?.time, mostPictures, lit, tint, held(), at)
-                    MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, monthCells, lit, at) }
-                    MainRow.PickAGame -> HomeWelcomeCard(view.libraryGames, lit, at)
-                    is MainRow.Continue, is MainRow.Pin, is MainRow.Shelf -> HomeGameTile(remember(row, portrait) { tilePictures(row, portrait) }, lit, tint, held(), 12.dp, at)
-                    else -> Unit
-                }
-            }
-        }
-    }
-    // The details beside the card, their last line on the side cards' gap; or, with no room beside it (a short box: the
-    // tools strip under it), under the row from its place. The selection's, or the card the strip left.
-    val row = rows.getOrNull(focus) ?: return
-    if (homeKindOf(row) == null) return
-    val facts = homeFacts(row, gameInfo(row), stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName, now())
-    val colors = LocalNxColors.current
-    val captionBox = if (place.under) Modifier.fillMaxWidth().padding(top = (top + place.captionTop).dp)
-        else Modifier.fillMaxWidth().height((top + place.captionBottom).dp)
-    Box(
-        captionBox.padding(start = place.captionLeft.dp, end = u.insetEnd.dp),
-        contentAlignment = if (place.under) Alignment.TopStart else Alignment.BottomStart,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(STACK_CAPTION_GAP)) {
-            Text(
-                homeTopName(row, stats), color = colors.accent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-                fontSize = homeSp(18f), lineHeight = homeSp(LEFT_NAME_H), maxLines = place.nameLines, overflow = TextOverflow.Ellipsis,
-            )
-            if (place.captionRows > 0) HomeFactsRow(facts, colors.listText)
-        }
-    }
-}
-
-/** Carousel Home's left-anchored details: the name's line and the facts line, dp at a text scale of 1. */
-private const val LEFT_NAME_H = 20f
-private const val LEFT_FACTS_H = 16f
 

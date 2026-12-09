@@ -3108,10 +3108,19 @@ class AppState(
                 val next = MenuTabLayouts.orientations[(now + delta).mod(MenuTabLayouts.orientations.size)]
                 applyMenuTabLayout(s, category, LayoutPanelItem(section), orientation = next.orientation)
             }
-            // Home's own art: the Grid's Art type, List's List art.
+            // Home's own art: the Grid's and the Carousel's Art type, List's List art.
             LayoutSection.ART -> {
-                if (MenuStyles.styleOf(deps.settings.menuStyles, category) == MenuStyle.GRID) deps.settings.homeGridArt = deps.settings.homeGridArt.step(delta)
-                else deps.settings.homeListArt = deps.settings.homeListArt.step(delta)
+                when (MenuStyles.styleOf(deps.settings.menuStyles, category)) {
+                    MenuStyle.GRID -> deps.settings.homeGridArt = deps.settings.homeGridArt.step(delta)
+                    MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> deps.settings.homeCarouselArt = deps.settings.homeCarouselArt.step(delta)
+                    else -> deps.settings.homeListArt = deps.settings.homeListArt.step(delta)
+                }
+                syncArtLayout()
+                applyMenuTabLayout(s, category, LayoutPanelItem(section))
+            }
+            // Carousel Home's own Backdrop.
+            LayoutSection.BACKDROP -> {
+                deps.settings.homeCarouselBackdrop = !deps.settings.homeCarouselBackdrop
                 syncArtLayout()
                 applyMenuTabLayout(s, category, LayoutPanelItem(section))
             }
@@ -4086,7 +4095,7 @@ class AppState(
      * Switcher read this.
      */
     val artLayout: StateFlow<ArtLayout> = _artLayout.asStateFlow()
-    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop, s.gameListGridArt, s.homeListArt, s.homeGridArt) }
+    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop, s.gameListGridArt, s.homeListArt, s.homeGridArt, s.homeCarouselArt, s.homeCarouselBackdrop) }
     /** [artLayout] follows the settings (after Settings' rows and its reset). */
     private fun syncArtLayout() { _artLayout.value = artLayoutNow() }
     /** The art panel; null while closed (always, without a controller). */
