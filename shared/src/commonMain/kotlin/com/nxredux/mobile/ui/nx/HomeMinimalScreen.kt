@@ -27,7 +27,7 @@ private const val HOME_MINIMAL_TV_NAME = 50f
 private val NO_STATS = HomeStats(null, null, signedIn = false, top = null, computed = false)
 
 /**
- * Home in the Minimal style: Home's games as big names ([homeMinimalRows]: only Continue keeps its tag) in the shared
+ * Home in the Minimal style: Home's games as big names ([homeMinimalRows]: each with its tag, as List's) in the shared
  * Minimal layout ([MinimalScreen]), on a handheld from right under the top row ([homeUntitledTop]: no name line, the
  * selected name is the big one) down to the fade over the bottom row, the
  * strip on the tab row. On a tablet the names are 50 dp and the dock holds the tools and the stats chips. While the

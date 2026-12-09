@@ -118,6 +118,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
   row's tag after its name, a thin outlined pill, says why it is there: Continue, New, Not started; a Most played game
   its play time, a Pick up again game when it was last played (e.g. "3 weeks ago"). Pinned games have none. Every
   shelf has a Show / Hide in Layouts → Home, Pick up again too.
+- Minimal's names carry the same tags as List's, in the same thin outlined pill (the tag's own grey), after the name.
 - List's picture is the page's background, the lowest layer, drawn as the Games tab's List draws it, by Home's own
   List art ([AppSettings.homeListArt], Layouts → Home and Home's Layout panel, apart from the game lists'):
   Screenshot fills the screen with the long diagonal fade, dimmed under the names; Mix, 3D box art, 2D box art and

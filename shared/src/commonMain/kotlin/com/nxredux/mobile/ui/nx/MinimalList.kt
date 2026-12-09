@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Text
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.CompositionLocalProvider
@@ -117,6 +119,7 @@ private const val MINIMAL_TAG_PAD_X = 8f
 private const val MINIMAL_TAG_PAD_Y = 2f
 private const val MINIMAL_TAG_H = MINIMAL_TAG_LINE_SP + 2 * MINIMAL_TAG_PAD_Y
 private const val MINIMAL_TAG_GAP = 12f
+private const val MINIMAL_TAG_LINE = 1f
 /** The name font's x-height as a share of its size (MiSans), where the tag centres. */
 private const val MINIMAL_X_HEIGHT = .52f
 private const val MINIMAL_TAG_INLINE = "tag"
@@ -537,7 +540,9 @@ private fun MinimalNames(
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
                             Box(
                                 Modifier.width(boxW).height(MINIMAL_TAG_H.dp)
-                                    .graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop },
+                                    .graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop }
+                                    // A thin outlined pill, as List Home's tags.
+                                    .border(MINIMAL_TAG_LINE.dp, tagStyle.color, RoundedCornerShape(percent = 50)),
                                 contentAlignment = Alignment.Center,
                             ) { Text(it, style = tagStyle, maxLines = 1) }
                         }
