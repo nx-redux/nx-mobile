@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -42,6 +45,7 @@ internal fun HomeMinimalScreen(
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
         LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
         val u = remember(frame) { homeUnits(frame) }
+        var more by remember { mutableStateOf(false to false) }   // names above, names below the content area
         val tv = u.face == HomeFace.TV
         val end = remember(rows, tv) { homeGridEnd(rows, tv) }
         val names = remember(rows, end) { homeMinimalRows(rows.take(end)) }
@@ -62,6 +66,7 @@ internal fun HomeMinimalScreen(
             toBoxBottom = true, leaving = leaving, nameSize = HOME_MINIMAL_TV_NAME.takeIf { tv }, sizeRoomBelow = bottom.dp,
             // The selection on the other tabs' line: the bottom row is not part of the page (the tablet's dock is).
             lineRoomBelow = if (tv) 0.dp else bottom.dp, lit = { selection() in names.indices },
+            onMore = if (tv) null else { a, b -> more = a to b },
         )
         if (tv) {
             val stats = view.stats ?: NO_STATS
@@ -73,7 +78,9 @@ internal fun HomeMinimalScreen(
                 view.top?.let { gamePictures(it, null, frame.portrait).urls.firstOrNull() }, selection, u, onSelect, onOpen, onLongPress,
             )
         } else {
-            HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = false)   // the names fade their own ends
+            // The grid's two overlay fades, each only with names beyond it.
+            if (more.first) HomeTopFade(homeDetailsTop(u), top = homeDetailsTop(u))
+            HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = more.second)
             HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
         }
     }

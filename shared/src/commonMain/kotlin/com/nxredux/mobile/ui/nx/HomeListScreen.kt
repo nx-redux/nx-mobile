@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import com.nxredux.mobile.ui.listArtLabelEnd
 import com.nxredux.mobile.ui.smallScreen
 import androidx.compose.runtime.LaunchedEffect
@@ -83,6 +85,7 @@ internal fun HomeListScreen(
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
         LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
         val u = remember(frame) { homeUnits(frame) }
+        var more by remember { mutableStateOf(false to false) }   // rows above, rows below the content area
         val tv = u.face == HomeFace.TV
         val end = remember(rows, tv) { homeGridEnd(rows, tv) }
         val games = remember(rows, end) { rows.take(end) }
@@ -109,7 +112,7 @@ internal fun HomeListScreen(
             MainListBody(
                 names, gameAt, top.dp, onSelect, onOpen, onLongPress,
                 Modifier.fillMaxSize().padding(bottom = bottom.dp).then(if (tv) Modifier else Modifier.liftedBy(MENU_TOP_ROW_ROOM)),
-                lit = { selection() in games.indices }, fitsAtTop = !tv,
+                lit = { selection() in games.indices }, contentArea = !tv, onMore = if (tv) null else { a, b -> more = a to b },
                 endRoom = if (artBox) listArtLabelEnd(frame.w, nxPageInset().end.value, smallScreen()).dp else 0.dp,
             )
         }
@@ -123,8 +126,9 @@ internal fun HomeListScreen(
                 view.top?.let { gamePictures(it, null, frame.portrait).urls.firstOrNull() }, selection, u, onSelect, onOpen, onLongPress,
             )
         } else {
-            // The list fades its own end, only with more rows below.
-            HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = false)
+            // The grid's two overlay fades, over the list and the picture alike, each only with rows beyond it.
+            if (more.first) HomeTopFade(homeDetailsTop(u), top = homeDetailsTop(u))
+            HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = more.second)
             HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
         }
     }

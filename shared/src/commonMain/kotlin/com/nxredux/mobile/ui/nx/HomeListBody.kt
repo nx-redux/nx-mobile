@@ -134,7 +134,8 @@ internal fun MainListBody(
     onPageRows: ((Int) -> Unit)? = null,   // told the whole rows it shows (a game list pages LEFT / RIGHT by them)
     lit: () -> Boolean = { true },   // false: the selection stays in place without its pill (Home's tools strip has it)
     riseAbove: Dp = 0.dp,   // room over [top] the rows scroll on up into before they fade (an untitled tab's, to the page's top); they rest where they were
-    fitsAtTop: Boolean = false,   // a list that fits starts at [top] (Home's content area) instead of ending on the band's last row
+    contentArea: Boolean = false,   // Home's content area: a list that fits starts at [top], and a longer one fills the band to its end, its last row cut by the fade
+    onMore: ((above: Boolean, below: Boolean) -> Unit)? = null,   // told whether rows lie above and below the band; given, the list draws no fades of its own (Home's overlay fades)
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -154,7 +155,7 @@ internal fun MainListBody(
         // Every row its own pitch: a list longer than the band shows the whole rows that fit, never stretched apart.
         val pitch = with(density) { pitchPx.toDp() }
         val total = names.size * pitchPx
-        val viewport = homeListViewport(band, total, pitchPx)
+        val viewport = if (contentArea) band else homeListViewport(band, total, pitchPx)
         if (onPageRows != null) {
             val report by rememberUpdatedState(onPageRows)
             val whole = maxOf(1, band / maxOf(1, pitchPx))
@@ -162,6 +163,10 @@ internal fun MainListBody(
         }
         // The selection kept clear of the fade, a row beyond it in view: it moves freely until the second row from an edge.
         MainListFollow(state, selection, names.size, pitchPx, viewport, with(density) { NX_SCROLL_FADE.roundToPx() })
+        if (onMore != null) {
+            val report by rememberUpdatedState(onMore)
+            LaunchedEffect(state) { snapshotFlow { state.canScrollBackward to state.canScrollForward }.collect { (a, b) -> report(a, b) } }
+        }
         // A list that fits ends on the band's last whole row, the list just its rows tall (the pill counts rows from the
         // list's top, so no empty room above them); a longer one fills it, from right under its top ([homeListTopPx]).
         val fits = total <= band
@@ -178,12 +183,12 @@ internal fun MainListBody(
         // [riseAbove]: the list reaches that much higher, its rows padded down to where they were, so the rows above the
         // shown ones scroll on up into it and fade at its top.
         val startPx = with(density) { start.roundToPx() }
-        val riseTop = if (fitsAtTop) startPx else homeListTopPx(startPx, band, total, pitchPx)
+        val riseTop = if (contentArea) startPx else homeListTopPx(startPx, band, total, pitchPx)
         // Whole rows only, as the band's bottom: its top on a row line, the scroll fade over the row there.
         val rise = homeListRise(with(density) { riseAbove.roundToPx() }, riseTop, pitchPx)
         LazyColumn(
             Modifier.align(Alignment.TopStart).padding(top = with(density) { (riseTop - rise).toDp() })
-                .fillMaxWidth().height(with(density) { ((if (fits) total else viewport) + rise).toDp() }).nxScrollFade(state, strong = true)
+                .fillMaxWidth().height(with(density) { ((if (fits) total else viewport) + rise).toDp() }).nxScrollFade(state, strong = true, start = onMore == null, end = onMore == null)
                 .then(if (shown) Modifier.nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart, topPad = rise.toFloat()) else Modifier),
             state = state, verticalArrangement = Arrangement.Bottom, flingBehavior = rememberNxRowSnapFling(state),
             contentPadding = PaddingValues(top = with(density) { rise.toDp() }),

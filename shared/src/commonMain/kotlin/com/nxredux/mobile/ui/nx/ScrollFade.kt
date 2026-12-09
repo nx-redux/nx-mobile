@@ -22,13 +22,13 @@ val NX_SCROLL_FADE = 20.dp
  * the scrolled content fades, not the surface. [strong]: the fade eases in, so more of it is near-transparent (a list on
  * the page, where a linear fade reads too faint).
  */
-fun Modifier.nxScrollFade(state: ScrollableState, strong: Boolean = false): Modifier =
+fun Modifier.nxScrollFade(state: ScrollableState, strong: Boolean = false, start: Boolean = true, end: Boolean = true): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
             val fade = NX_SCROLL_FADE.toPx().coerceAtMost(size.height / 2)
-            if (state.canScrollBackward) drawDitheredVerticalGradient(fadeStops(strong, toEdge = false), 0f, fade, BlendMode.DstIn)
-            if (state.canScrollForward) drawDitheredVerticalGradient(fadeStops(strong, toEdge = true), size.height - fade, fade, BlendMode.DstIn)
+            if (start && state.canScrollBackward) drawDitheredVerticalGradient(fadeStops(strong, toEdge = false), 0f, fade, BlendMode.DstIn)
+            if (end && state.canScrollForward) drawDitheredVerticalGradient(fadeStops(strong, toEdge = true), size.height - fade, fade, BlendMode.DstIn)
         }
 
 /**

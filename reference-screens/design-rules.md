@@ -110,8 +110,9 @@ Every Home layout and the Games tab share one frame, top to bottom:
 - **List and Minimal have no name line**: the pill (List) or the big name (Minimal) already names the selection, so
   the console and stats are not shown, and there is no gap. Their content starts right at the top row's foot
   ([homeUntitledTop]): List's first row, its pill inside it; Minimal's band, the selected name a third of the way
-  down it. They end sharply at the content area's end; a list fades its last row (20) only while more rows lie below
-  it, as every scroll edge does. A list that fits starts at the top, never dropped to the bottom. A tablet keeps its own layout.
+  down it. They end sharply at the content area's edges; a list runs on to its end. Both use the grid's two overlay
+  fades ([HomeTopFade] from the top row's foot, the bottom row's [HomeBottomBand] fade), over the names and the
+  picture alike, each only while rows lie beyond that edge; the names draw no fades of their own. A list that fits starts at the top, never dropped to the bottom. A tablet keeps its own layout.
 - With no name line, a selected pinned tool shows as its icon only; nothing names it.
 - List's picture is the page's background, the lowest layer, drawn as the Games tab's List draws it, by Home's own
   List art ([AppSettings.homeListArt], Layouts → Home and Home's Layout panel, apart from the game lists'):
