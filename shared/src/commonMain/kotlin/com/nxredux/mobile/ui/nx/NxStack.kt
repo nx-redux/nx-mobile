@@ -222,10 +222,11 @@ internal fun StackCaption(
     ) {
         val widthPx = with(LocalDensity.current) { width.dp.roundToPx() }
         val badged = rememberBadgedTitle(title, badge, colors.accent, nameStyle, 3, widthPx)!!   // [title] is not null here
+        LocalGameCaption.current?.over?.invoke()?.let { CaptionOverLine(it, infoStyle) }
         // the selected game's name in the accent
         Text(badged.text, color = colors.accent, maxLines = 3, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
         // The centred block may grow: "Next: <name>" may take its two lines whatever the body's room.
-        CaptionInfoRows(stackCaptionRows(info), infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp)
+        CaptionInfoRows(if (captionOneRow()) listOf(info).filter { it.isNotEmpty() } else stackCaptionRows(info), infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp)
     }
 }
 

@@ -90,6 +90,14 @@ area's end over the bottom row, the hints over it, the two overlay fades only wi
 has a top row as the tabs': its title and place ("3 / 15") at the start, the page's icons at the end, on the 90%
 ground. Home alone adds its pinned tools, its stat cards and its tags.
 
+**Carousel on the game lists** (the Games tab and a console's list, cards or Backdrop cut-outs, every orientation) is
+Carousel Home's: no header, its box the content area, the hints over the bottom row, a console list's title in its top
+row; a Backdrop's picture full-bleed under the 90% rows. The caption is three lines at most: the console in grey (the Games
+tab's only), the name (up to two lines beside a small screen's card), then the stats on one row, the Grid name line's
+([gameListHeaderLine]: the play time, else achievements, else genre · year · publisher). On a small screen the left-anchored row as Home's: beside a tall card the
+caption sits over the side cards (the name on up to two lines; the side cards shrink a little for the console line),
+under a wide card it goes under the row ([leftCarouselPlace]).
+
 **Grid on every page** shares Home's unit grid and frame: the name line under the top row, the grid to the content area's
 end, the hints over the bottom row. Consoles' logos and Collections' names take two-square tiles, the name line saying
 the name and its games ("34 games"). A collection with games shows its first two games' pictures side by side
@@ -150,7 +158,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
   Wheel sit whole in a box on the right at full strength, with no fade or dim, the names stopping short of it; None
   is plain. The top and bottom rows' 90% grounds sit over it. A pinned tool or Pick a game selected: plain black.
 - On one line, whatever follows the name is at the name's size (16), grey, after the separator dot: "Name · Game Boy
-  Advance · Pick up where you left off", "Game Boy Advance · 34 games", "Name · 4 / 298". A second line (a small
+  Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298". A second line (a small
   screen's reason, a game list's console and stats) stays at 12.
 - The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the
   tab words than the content. Its text splits its spare line height evenly over and under the letters, so the badge,
@@ -159,19 +167,21 @@ Every Home layout and the Games tab share one frame, top to bottom:
 ## 2.2 Name line (Grid and Carousel)
 
 - Home Grid: the selected item's name, its console, then why it is on Home ([homeReason]), not its details (the Games
-  tab has those); no badge. Continue "Pick up where you left off", a pin "Pinned", Most played "Most played · 3h 32m",
+  tab has those); no badge. Continue "Continue playing", a pin "Pinned", Most played "Most played · 3h 32m",
   New "Added 3 days ago", Not started "Not started yet", Pick up again "Last played 3 weeks ago", the Most played
   card "Most played this month" (its time is on the card), This month "Played on 2 of 9 days", a pinned tool "Pinned tool".
   On a small screen the line is two lines, 40 tall ([homeDetailsHeight]): the name (20) over the reason (16, no
   console), then the 4 padding; the grid starts 16 lower there (85 below the top edge).
 - Carousel Home is drawn as the game lists' Carousel (cards or cut-outs, the small-screen left-anchored row too), by
   Home's own Art type and Backdrop ([AppSettings.homeCarouselArt], [AppSettings.homeCarouselBackdrop]; Home's
-  Layout panel and Layouts → Home), and its Orientation as Consoles' (Vertical: the game lists' stacks; UP / DOWN
+  Layout panel and Layouts → Home), and its Orientation as the game lists' (Horizontal, Vertical left or right,
+  [AppSettings.homeCarouselAlignment]; Vertical: the game lists' stacks; UP / DOWN
   along the stack, DOWN past its end to the bottom row, LEFT / RIGHT switch tab). All games, Most played and This
   month stay Home's own cards, before Continue.
-  Under the selection the game lists' caption: the name, then the console and the reason, as Grid's line. On a small
-  screen the console and the reason take a line each, the reason the line that stays where only one fits beside the
-  card. Its box is the content area; the tools in the bottom row.
+  Under the selection the game lists' caption: the console in grey, the name (up to two lines beside a small screen's
+  card), then the reason on one line. Its box is the content area; the tools in the bottom row.
+- The small-screen row is centred in its box, from under the tab words ([carouselBox]) to the bottom row: as far from
+  the tab words as from the hints.
 - On a small screen the Games tab shows only the badge and the name.
 
 ## 2.3 Bottom row: three states
@@ -246,7 +256,7 @@ Adds to Parts 1 and 2.
 # Still open
 
 - **General, not yet applied everywhere:**
-  - Carousel on the other tabs and the game lists still uses the old frame (the last stage).
+  - Carousel on Consoles, Collections and Tools still centres on the whole page, not in the content area.
   - Whether the bottom row's three states (2.3) become a general rule for every tab.
 - Carousel Home has no bottom fade; with no tools, its bottom row is unchecked.
 - Tablet: the dock band for the This month and Most played chips; only the tools moved to the bottom row.

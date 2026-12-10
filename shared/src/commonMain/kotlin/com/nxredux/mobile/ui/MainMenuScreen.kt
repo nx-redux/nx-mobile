@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.ui.nx.TabGridScreen
 import com.nxredux.mobile.ui.nx.TabListScreen
@@ -151,6 +152,7 @@ fun MainMenuScreen(
     homeListBoxed: Boolean = false,       // List Home: its List art is a boxed picture on the right, the names stopping short of it
     homeGridLandscape: Boolean = false,   // Home Grid: Art type Landscape, the games two squares wide
     homeCarouselArt: CarouselArt = CarouselArt.DEFAULT,   // Carousel Home: its own Art type, cut-outs or cards
+    homeCarouselAlignment: VerticalListAlignment = VerticalListAlignment.DEFAULT,   // Carousel Home stood on end: its side
 ) {
     val rows = screen.rows
     val home = screen.category == MenuCategory.HOME   // the Home tab: [HomeListScreen], [HomeGridScreen] (Grid), [HomeCarouselScreen] or [HomeMinimalScreen] by its own style
@@ -239,7 +241,7 @@ fun MainMenuScreen(
                                     onLongPress = onLongPress, onLayout = onHomeLayout, gameInfo = homeGameInfo, signedIn = raSignedIn,
                                     modifier = m, layoutKey = layoutKey, tabMenu = tabMenu, stored = homeStored, now = homeNow,
                                     iconsWidth = (iconsWidth.dp - TOP_ICON_INSET).coerceAtLeast(0.dp), art = homeCarouselArt,
-                                    vertical = orientation == MenuOrientation.VERTICAL,
+                                    vertical = orientation == MenuOrientation.VERTICAL, alignment = homeCarouselAlignment,
                                 )
                             }
                             // No hint bar on the main pages and no room kept for one: the body runs down to the tab row.

@@ -3106,9 +3106,12 @@ class AppState(
         val category = s.category ?: return
         if (s.layoutMenu == null || section !in MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category))) return
         when (section) {
+            // Home's turns to either side, as the game lists' ([GameListLayouts.orientations]).
             LayoutSection.ORIENTATION -> {
-                val now = MenuTabLayouts.orientationIndex(MenuStyles.orientationOf(deps.settings.menuOrientations, category))
-                val next = MenuTabLayouts.orientations[(now + delta).mod(MenuTabLayouts.orientations.size)]
+                val choices = MenuTabLayouts.orientationsOf(category)
+                val now = MenuTabLayouts.orientationIndex(category, MenuStyles.orientationOf(deps.settings.menuOrientations, category), deps.settings.homeCarouselAlignment)
+                val next = choices[(now + delta).mod(choices.size)]
+                next.alignment?.let { deps.settings.homeCarouselAlignment = it; syncArtLayout() }
                 applyMenuTabLayout(s, category, LayoutPanelItem(section), orientation = next.orientation)
             }
             // Home's own art: the Grid's and the Carousel's Art type, List's List art.
@@ -4100,7 +4103,7 @@ class AppState(
      * Switcher read this.
      */
     val artLayout: StateFlow<ArtLayout> = _artLayout.asStateFlow()
-    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop, s.gameListGridArt, s.homeListArt, s.homeGridArt, s.homeCarouselArt, s.homeCarouselBackdrop) }
+    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop, s.gameListGridArt, s.homeListArt, s.homeGridArt, s.homeCarouselArt, s.homeCarouselBackdrop, s.homeCarouselAlignment) }
     /** [artLayout] follows the settings (after Settings' rows and its reset). */
     private fun syncArtLayout() { _artLayout.value = artLayoutNow() }
     /** The art panel; null while closed (always, without a controller). */

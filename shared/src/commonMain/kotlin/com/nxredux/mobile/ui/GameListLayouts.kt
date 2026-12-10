@@ -210,12 +210,23 @@ object MenuTabLayouts {
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, "Vertical"),
     )
 
+    /** [category]'s Orientation values: Home's as the game lists', stood on end on either side; the others' [orientations]. */
+    fun orientationsOf(category: MenuCategory): List<GameListLayout> =
+        if (category == MenuCategory.HOME) GameListLayouts.orientations else orientations
+
+    /** [category]'s Orientation value for [orientation] and, Home's, its [alignment]. */
+    fun orientationIndex(category: MenuCategory, orientation: MenuOrientation, alignment: VerticalListAlignment): Int =
+        orientationsOf(category).indexOfFirst { it.orientation == orientation && (it.alignment == null || it.alignment == alignment) }.coerceAtLeast(0)
+
     /**
      * The Layout panel's style cells on [category]: the four styles, the Carousel's in the tab's stored [orientation]
-     * where the tab turns, so its glyph shows what the Orientation row picks.
+     * (Home's on its [alignment]'s side) where the tab turns, so its glyph shows what the Orientation row picks.
      */
-    fun cells(category: MenuCategory, orientation: MenuOrientation): List<GameListLayout> =
-        across.map { if (it.style == MenuStyle.CAROUSEL && MenuStyles.tabTurns(category)) it.copy(orientation = orientation) else it }
+    fun cells(category: MenuCategory, orientation: MenuOrientation, alignment: VerticalListAlignment = VerticalListAlignment.DEFAULT): List<GameListLayout> =
+        across.map {
+            if (it.style != MenuStyle.CAROUSEL || !MenuStyles.tabTurns(category)) it
+            else it.copy(orientation = orientation, alignment = alignment.takeIf { category == MenuCategory.HOME && orientation == MenuOrientation.VERTICAL })
+        }
 
     /**
      * The panel's sections on [category] while [style] is stored: the styles, then the Carousel's Orientation where the

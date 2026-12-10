@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.settings.VerticalListAlignment
+import com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM
+import androidx.compose.runtime.CompositionLocalProvider
 import com.nxredux.mobile.ui.smallScreen
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.BackdropGame
@@ -118,6 +121,7 @@ internal fun HomeCarouselScreen(
     tabMenu: Boolean = false, stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L }, iconsWidth: Dp = 0.dp,
     art: CarouselArt = CarouselArt.DEFAULT,
     vertical: Boolean = false,   // Layouts → Home → Orientation: Vertical, the cards stood on end ([NxCarouselStack], [NxBackdropStack])
+    alignment: VerticalListAlignment = VerticalListAlignment.DEFAULT,   // stood on end, the side the row is on, as the game lists'
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere() ?: return@BoxWithConstraints
@@ -141,26 +145,13 @@ internal fun HomeCarouselScreen(
         val mostPictures = remember(view.top, portrait) { view.top?.let { gamePictures(it, null, portrait) } ?: HomePictures(emptyList(), null) }
         val mosaic = remember(view.newest, portrait) { view.newest.map { gamePictures(it, null, portrait) } }
         val longPress = onLongPress?.let { lp -> remember(rows, lp, tabMenu) { { i: Int -> if (homeCarouselMenu(rows.getOrNull(i), tabMenu)) lp(i) } } }
-        // The caption: the name, then the console and why the row is on Home, as Grid's name line: on one line, or on a
-        // small screen (its caption beside the card, narrow) a line each.
-        val small = smallScreen()
+        // The caption as the game lists': the console over the name, then why the row is on Home on one line.
         val title = remember(items, stats) { { items.getOrNull(focus())?.let { homeTopName(it, stats) } } }
-        // On a small screen the reason is the line that stays where only one fits beside the card.
-        val reasonLine = remember(items, stats, small) {
-            {
-                if (!small) emptyList()
-                else items.getOrNull(focus())?.let { r -> homeReason(r, gameInfo(r), stats, now()) }?.let { listOf(InfoLine(InfoKind.COUNT, it)) }.orEmpty()
-            }
+        val console = remember(items) {
+            { items.getOrNull(focus())?.let { r -> r.listed()?.system?.displayName ?: view.top?.system?.displayName.takeIf { r == MainRow.MostPlayedCard } } }
         }
-        val info = remember(items, stats, small) {
-            {
-                items.getOrNull(focus())?.let { r ->
-                    val console = r.listed()?.system?.displayName ?: view.top?.system?.displayName.takeIf { r == MainRow.MostPlayedCard }
-                    val reason = homeReason(r, gameInfo(r), stats, now())
-                    val parts = listOfNotNull(console, reason)
-                    (if (small) parts else listOf(parts.joinToString(INFO_SEPARATOR))).filter { it.isNotEmpty() }.map { InfoLine(InfoKind.COUNT, it) }
-                }.orEmpty()
-            }
+        val info = remember(items, stats) {
+            { items.getOrNull(focus())?.let { r -> homeReason(r, gameInfo(r), stats, now()) }?.takeIf { it.isNotEmpty() }?.let { listOf(InfoLine(InfoKind.COUNT, it)) }.orEmpty() }
         }
         // Home's own cards in the row, drawn as on Grid Home in the carousel's place for them.
         val override: (Int) -> (@Composable () -> Unit)? = remember(items, view, stats, monthCells, mostPictures, mosaic, mode) {
@@ -182,18 +173,21 @@ internal fun HomeCarouselScreen(
                 }
             }
         }
-        // The row's box: the content area, ending on the bottom row's top.
-        val box = Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u, strip.isNotEmpty())).dp)
+        val caption = remember(console) { GameCaption(console, oneRow = true) }
+        // The row's box: from just under the tab words, as List's rows start ([homeUntitledTop]), to the bottom row's top,
+        // so the row centres between the words and the hints.
+        val box = carouselBox(u, strip.isNotEmpty())
         val rowFocused = { selection() < end }
+        CompositionLocalProvider(LocalGameCaption provides caption) {
         if (art.card) {
             val tiles = remember(items, art) { items.map { r -> r.listed()?.let { gameGridTiles(listOf(it), art).first() } ?: GridTile.Collection("") } }
             if (vertical) NxCarouselStack(
                 tiles, focus, onSelect = onSelect, onOpen = onOpen, onLongPress = longPress, captionTitle = title, captionInfo = info,
-                modifier = box, layoutKey = layoutKey, drained = true, cardAspect = carouselCardAspect(art), itemOverride = override, rowFocused = rowFocused,
+                modifier = box, layoutKey = layoutKey, alignment = alignment, drained = true, cardAspect = carouselCardAspect(art), itemOverride = override, rowFocused = rowFocused,
             ) else NxCarousel(
                 tiles, focus, onSelect = onSelect, onOpen = onOpen, onLongPress = longPress, captionTitle = title, captionInfo = info,
                 modifier = box, layoutKey = layoutKey, gameList = true, drained = true, cardAspect = carouselCardAspect(art), itemOverride = override,
-                captionLine = reasonLine, rowFocused = rowFocused,
+                rowFocused = rowFocused,
             )
         } else {
             val games = remember(items, art) {
@@ -201,12 +195,12 @@ internal fun HomeCarouselScreen(
             }
             if (vertical) NxBackdropStack(
                 games, emptyList(), focus, onSelect = onSelect, onOpen = onOpen, onLongPress = longPress, captionTitle = title, captionInfo = info,
-                modifier = box, layoutKey = layoutKey, itemOverride = override, rowFocused = rowFocused,
+                modifier = box, layoutKey = layoutKey, alignment = alignment, itemOverride = override, rowFocused = rowFocused,
             ) else NxBackdrop(
                 games, emptyList(), focus, onSelect = onSelect, onOpen = onOpen, onLongPress = longPress, captionTitle = title, captionInfo = info,
-                modifier = box, layoutKey = layoutKey, itemOverride = override,
-                captionLine = reasonLine, rowFocused = rowFocused,
+                modifier = box, layoutKey = layoutKey, itemOverride = override, rowFocused = rowFocused,
             )
+        }
         }
         HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = false)
         HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
@@ -223,4 +217,9 @@ private fun homeCardDrawing(content: @Composable () -> Unit): @Composable () -> 
 internal fun homeCarouselMenu(row: MainRow?, tabMenu: Boolean = false): Boolean =
     row != null && (tabMenu || row != MainRow.PickAGame)
 
-
+/**
+ * A Carousel's box on Home's frame (Home's and the game lists'), in a body under the top row's room: from just under
+ * the tab words ([homeUntitledTop], where List's rows start) to the bottom row's top ([homeViewBottom]).
+ */
+internal fun carouselBox(u: HomeUnits, hasTools: Boolean): Modifier =
+    Modifier.fillMaxSize().liftedBy(MENU_TOP_ROW_ROOM).padding(top = homeUntitledTop(u).dp, bottom = (u.h - homeViewBottom(u, hasTools)).dp)

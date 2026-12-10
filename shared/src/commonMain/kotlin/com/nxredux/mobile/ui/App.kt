@@ -686,6 +686,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         homeListBoxed = state.artLayout.collectAsState().value.homeList.boxed,
                         homeGridLandscape = state.artLayout.collectAsState().value.homeGrid == GridArt.LANDSCAPE,
                         homeCarouselArt = state.artLayout.collectAsState().value.homeCarousel,
+                        homeCarouselAlignment = state.artLayout.collectAsState().value.homeAlignment,
                         // Extra info off: no line, not the genre's "Game" stand-in.
                         homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
@@ -721,6 +722,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                                 gridArt = state.artLayout.collectAsState().value.homeGrid,
                                 carouselArt = state.artLayout.collectAsState().value.homeCarousel,
                                 backdrop = state.artLayout.collectAsState().value.homeBackdrop,
+                                alignment = state.artLayout.collectAsState().value.homeAlignment,
                             )
                         }
                     }

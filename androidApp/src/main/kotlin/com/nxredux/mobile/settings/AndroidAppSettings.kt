@@ -198,6 +198,9 @@ class AndroidAppSettings(context: Context) : AppSettings {
         get() = CarouselArt.fromStored(prefs.getString(KEY_HOME_CAROUSEL_ART, null))
         set(value) = prefs.edit { putString(KEY_HOME_CAROUSEL_ART, value.name) }
     override var homeCarouselBackdrop: Boolean by bool(KEY_HOME_CAROUSEL_BACKDROP, true)
+    override var homeCarouselAlignment: VerticalListAlignment
+        get() = prefs.getString(KEY_HOME_CAROUSEL_ALIGNMENT, null)?.let { runCatching { VerticalListAlignment.valueOf(it) }.getOrNull() } ?: VerticalListAlignment.DEFAULT
+        set(value) = prefs.edit { putString(KEY_HOME_CAROUSEL_ALIGNMENT, value.name) }
     override var carouselArt: CarouselArt
         get() = CarouselArt.fromStored(prefs.getString(KEY_CAROUSEL_ART, null))
         set(value) = prefs.edit { putString(KEY_CAROUSEL_ART, value.name) }
@@ -456,6 +459,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_HOME_GRID_ART = "home_grid_art"
         private const val KEY_HOME_CAROUSEL_ART = "home_carousel_art"
         private const val KEY_HOME_CAROUSEL_BACKDROP = "home_carousel_backdrop"
+        private const val KEY_HOME_CAROUSEL_ALIGNMENT = "home_carousel_alignment"
         private const val KEY_BACKDROP_ART = "backdrop_art"   // the box kind kept from the old Backdrop art row, read by the move to Art type and as the card types' box kind
         private const val KEY_CAROUSEL_ART = "carousel_art"
         private const val KEY_GAME_LIST_GRID_ART = "game_list_grid_art"

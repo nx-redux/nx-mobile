@@ -155,14 +155,20 @@ internal fun RowCaption(
     bottomAnchored: Boolean = false,   // [selTop] + [below] is where the caption ends, not where it starts
 ) {
     val title = captionTitle()
+    val oneRow = captionOneRow()
     fun rowsOf(info: List<InfoLine>): List<List<InfoLine>> {
+        if (oneRow) return listOf(info).filter { title != null && it.isNotEmpty() }   // the Grid name line's one row
         val rows = carouselCaptionRows(title, info, gameList = stackRows)
         return if (title != null && captionLine != null) gameCaptionRows(rows, captionLine(), maxRows) else rows
     }
     val badged = rememberBadgedTitle(title, captionBadge(), textColor, nameStyle, nameLines, availPx)
     val infoRows = if (title != null) rowsOf(captionInfo()) else emptyList()
     val allFitted = rememberFittedCaptionRows(infoRows, infoStyle, 12.dp, avail, spare.dp)
-    val (nameH, rowHs) = rememberCaptionHeights(title, nameStyle, nameLines, allFitted, infoStyle, availPx, badged)
+    val (nameOnlyH, rowHs) = rememberCaptionHeights(title, nameStyle, nameLines, allFitted, infoStyle, availPx, badged)
+    // The Games tab's console over the name ([LocalCaptionOver]), counted with it.
+    val over = LocalGameCaption.current?.over?.invoke()?.takeIf { title != null }
+    val overH = if (over != null) rememberCaptionLineHeights(nameStyle, infoStyle).second + rowGap.value else 0f
+    val nameH = nameOnlyH + overH
     // The height the row is placed by: the caption's own, or as drawn with [layoutInfo]'s lines, measured the same way.
     val laidRows = if (title != null && layoutInfo != null) rowsOf(layoutInfo()) else infoRows
     val laidFitted = rememberFittedCaptionRows(laidRows, infoStyle, 12.dp, avail, spare.dp)
@@ -188,6 +194,7 @@ internal fun RowCaption(
             horizontalAlignment = if (alignStart) Alignment.Start else Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(rowGap),
         ) {
+            over?.let { CaptionOverLine(it, infoStyle) }
             Text(badged.text, color = textColor, maxLines = nameLines, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
             CaptionFittedRows(fitted, infoStyle, 12.dp)
         }

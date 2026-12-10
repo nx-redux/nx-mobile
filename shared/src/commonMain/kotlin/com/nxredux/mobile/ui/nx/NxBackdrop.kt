@@ -605,8 +605,9 @@ fun NxBackdrop(
         val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * 0.8f, textAlign = TextAlign.Center, shadow = shadow)
         // A games caption keeps the info rows the game list Carousel keeps on this screen ([gameCaptionRowCount], its
         // Portrait cards'), so both horizontal drawings read the same; the gap before each row is the Carousel's too.
-        val (nameH, infoRowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
-        val captionRows = if (games != null) remember(maxHeight, maxWidth, nameH, infoRowH) {
+        val (nameOnlyH, infoRowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
+        val nameH = nameOnlyH + captionOverRoom(infoRowH)   // the room kept for the caption holds the line over the name
+        val captionRows = if (games != null && captionOneRow()) 1 else if (games != null) remember(maxHeight, maxWidth, nameH, infoRowH) {
             gameCaptionRowCount(maxHeight.value, maxWidth.value, carouselCardAspect(CarouselArt.PORTRAIT), nameH, infoRowH)
         } else 2
         val captionH = gameCaptionH(nameH, infoRowH, captionRows)
@@ -790,10 +791,11 @@ private fun BoxScope.LeftCutOutRow(
     val (nameH, rowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
     val inset = nxPageInset()
     val art = games.firstOrNull()?.art ?: CarouselArt.BOX3D
-    val place = remember(area, bodyW, art, inset.start, inset.end, nameH, rowH) {
+    val overH = captionOverRoom(rowH)
+    val place = remember(area, bodyW, art, inset.start, inset.end, nameH, rowH, overH) {
         if (art == CarouselArt.MIX) {
-            leftCarouselPlace(area, bodyW, cutOutKindAspect(art), inset.start.value, nameH, rowH, inset.end.value, sideMin = LEFT_MIX_SIDE_MIN)
-        } else leftCarouselPlace(area, bodyW, cutOutKindAspect(art), inset.start.value, nameH, rowH, inset.end.value, LEFT_CUTOUT_SHARE)
+            leftCarouselPlace(area, bodyW, cutOutKindAspect(art), inset.start.value, nameH, rowH, inset.end.value, sideMin = LEFT_MIX_SIDE_MIN, overH = overH)
+        } else leftCarouselPlace(area, bodyW, cutOutKindAspect(art), inset.start.value, nameH, rowH, inset.end.value, LEFT_CUTOUT_SHARE, overH = overH)
     }
     val count = games.size
     if (place.selW <= 1f || place.selH <= 1f || count == 0) return

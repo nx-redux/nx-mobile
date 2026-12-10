@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -176,7 +177,8 @@ private fun GameListCarousel(
         val nameSize = nxCardTitleSize()
         val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center)
         val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * STACK_INFO_SHARE, textAlign = TextAlign.Center)
-        val (nameH, rowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
+        val (nameOnlyH, rowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
+        val nameH = nameOnlyH + captionOverRoom(rowH)   // the room kept for the caption holds the line over the name
         val area = maxHeight.value
         val bodyW = maxWidth.value
         if (carouselLeftAnchored(area)) {
@@ -189,7 +191,8 @@ private fun GameListCarousel(
             )
             return@BoxWithConstraints
         }
-        val rows = remember(area, bodyW, cardAspect, nameH, rowH) { gameCaptionRowCount(area, bodyW, cardAspect, nameH, rowH) }
+        val oneRow = captionOneRow()
+        val rows = remember(area, bodyW, cardAspect, nameH, rowH, oneRow) { if (oneRow) 1 else gameCaptionRowCount(area, bodyW, cardAspect, nameH, rowH) }
         val captionH = gameCaptionH(nameH, rowH, rows)
         val place = gameCarouselPlace(area, bodyW, cardAspect, captionH, gameCaptionH(nameH, rowH, 1))
         val g = place.g
@@ -253,8 +256,9 @@ private fun BoxScope.LeftGameListCarousel(
     val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Start)
     val infoStyle = TextStyle(fontFamily = font, fontSize = infoSize, textAlign = TextAlign.Start)
     val inset = nxPageInset()
-    val place = remember(area, bodyW, cardAspect, inset.start, inset.end, nameH, rowH) {
-        leftCarouselPlace(area, bodyW, cardAspect, inset.start.value, nameH, rowH, inset.end.value, if (cardAspect == 1f) LEFT_SQUARE_SHARE else 1f)
+    val overH = captionOverRoom(rowH)
+    val place = remember(area, bodyW, cardAspect, inset.start, inset.end, nameH, rowH, overH) {
+        leftCarouselPlace(area, bodyW, cardAspect, inset.start.value, nameH, rowH, inset.end.value, if (cardAspect == 1f) LEFT_SQUARE_SHARE else 1f, overH = overH)
     }
     val g = remember(place) { place.swipeGeometry() }
     if (g.itemW <= 1f || g.itemH <= 1f || tiles.isEmpty()) return
@@ -432,6 +436,30 @@ internal fun rememberCaptionLineHeights(name: TextStyle, info: TextStyle): Pair<
     return remember(name, info, density) {
         with(density) { measurer.measure("A", name).size.height.toDp().value to measurer.measure("A", info).size.height.toDp().value }
     }
+}
+
+/** The room a caption keeps over its name for [LocalGameCaption]'s line, dp: an info row ([rowH]) and its gap; 0 without one. */
+@Composable
+internal fun captionOverRoom(rowH: Float): Float = if (LocalGameCaption.current?.over != null) rowH + STACK_CAPTION_GAP.value else 0f
+
+/**
+ * A game list's caption on Home's frame: [over], the line over the name in its info rows' grey (the Games tab's
+ * console; null, none); [oneRow], the info as one row, the Grid name line's ([com.nxredux.mobile.ui.gameListHeaderLine]),
+ * the room kept for one.
+ */
+class GameCaption(val over: (() -> String?)?, val oneRow: Boolean)
+
+/** The [GameCaption] a game list provides its row; null elsewhere (Home's caption). */
+val LocalGameCaption = compositionLocalOf<GameCaption?> { null }
+
+/** Whether the caption here keeps its info to one row ([GameCaption.oneRow]). */
+@Composable
+internal fun captionOneRow(): Boolean = LocalGameCaption.current?.oneRow == true
+
+/** [GameCaption.over]'s line, as a caption draws it over the name. */
+@Composable
+internal fun CaptionOverLine(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    Text(text, color = LocalNxColors.current.hint, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style.copy(fontWeight = FontWeight.SemiBold), modifier = modifier)
 }
 
 /**

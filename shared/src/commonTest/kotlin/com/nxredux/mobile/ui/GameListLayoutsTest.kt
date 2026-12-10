@@ -183,6 +183,19 @@ class GameListLayoutsTest {
     }
 
     // A vertical orientation stored for Collections or Tools (from before) reads as horizontal; Consoles and Home keep theirs.
+    // Home turns to either side as the game lists do; Consoles only stands on end. Its Carousel cell shows the side.
+    @Test fun home_orientation_offers_vertical_left_and_right() {
+        assertEquals(listOf("Horizontal", "Vertical left", "Vertical right"), MenuTabLayouts.orientationsOf(MenuCategory.HOME).map { it.label })
+        assertEquals(listOf("Horizontal", "Vertical"), MenuTabLayouts.orientationsOf(MenuCategory.CONSOLES).map { it.label })
+        assertEquals(2, MenuTabLayouts.orientationIndex(MenuCategory.HOME, MenuOrientation.VERTICAL, VerticalListAlignment.RIGHT))
+        assertEquals(0, MenuTabLayouts.orientationIndex(MenuCategory.HOME, MenuOrientation.HORIZONTAL, VerticalListAlignment.RIGHT))
+        assertEquals(1, MenuTabLayouts.orientationIndex(MenuCategory.CONSOLES, MenuOrientation.VERTICAL, VerticalListAlignment.RIGHT))
+        val home = MenuTabLayouts.cells(MenuCategory.HOME, MenuOrientation.VERTICAL, VerticalListAlignment.RIGHT).first { it.style == MenuStyle.CAROUSEL }
+        assertEquals(VerticalListAlignment.RIGHT, home.alignment)
+        val consoles = MenuTabLayouts.cells(MenuCategory.CONSOLES, MenuOrientation.VERTICAL, VerticalListAlignment.RIGHT).first { it.style == MenuStyle.CAROUSEL }
+        assertEquals(null, consoles.alignment)
+    }
+
     @Test fun only_consoles_and_home_keep_a_vertical_carousel() {
         val stored = MenuCategory.entries.associateWith { MenuOrientation.VERTICAL }
         for (c in listOf(MenuCategory.CONSOLES, MenuCategory.HOME)) {

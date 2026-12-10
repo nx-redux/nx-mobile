@@ -140,7 +140,7 @@ private fun gameTime(info: GameInfo?): String? = info?.totalMs?.takeIf { it > 0L
  * Null for the rest (All games, Pick a game, "+N"), which keep their facts.
  */
 internal fun homeReason(row: MainRow, info: GameInfo?, stats: HomeStats, now: Long): String? = when (row) {
-    is MainRow.Continue -> "Pick up where you left off"
+    is MainRow.Continue -> "Continue playing"
     is MainRow.Pin -> "Pinned"
     is MainRow.Shelf -> when (row.shelf) {
         HomeShelf.MOST_PLAYED -> listOfNotNull("Most played", gameTime(info)).joinToString(INFO_SEPARATOR)

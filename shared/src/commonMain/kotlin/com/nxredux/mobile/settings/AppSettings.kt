@@ -419,6 +419,8 @@ interface AppSettings {
     var homeCarouselArt: CarouselArt
     /** Layouts → Home → Backdrop: the selected game's picture behind Carousel Home (default on), apart from the game lists'. */
     var homeCarouselBackdrop: Boolean
+    /** Home's Layout panel → Orientation Vertical left or right: the side Carousel Home's stood-on-end row is on, apart from the game lists'. */
+    var homeCarouselAlignment: VerticalListAlignment
     /** Layouts → Art type: the game lists' Carousel art ([CarouselArt.DEFAULT] 3D box art). */
     var carouselArt: CarouselArt
     /** Layouts → Art type under the game lists' Grid ([GridArt.DEFAULT] Square art). */

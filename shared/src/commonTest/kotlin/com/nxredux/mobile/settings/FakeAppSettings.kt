@@ -51,6 +51,7 @@ open class FakeAppSettings(
     override var homeGridArt = GridArt.DEFAULT
     override var homeCarouselArt = CarouselArt.DEFAULT
     override var homeCarouselBackdrop = true
+    override var homeCarouselAlignment: VerticalListAlignment = VerticalListAlignment.DEFAULT
     override var carouselArt = CarouselArt.DEFAULT
     override var gameListGridArt = GridArt.DEFAULT
     override var gameListBackdrop = true

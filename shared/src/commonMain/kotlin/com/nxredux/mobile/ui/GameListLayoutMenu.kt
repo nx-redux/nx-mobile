@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.VerticalListAlignment
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -175,15 +176,16 @@ fun MenuTabLayoutPanel(
     gridArt: GridArt = GridArt.DEFAULT,   // Home Grid's own Art type
     carouselArt: CarouselArt = CarouselArt.DEFAULT,   // Carousel Home's own Art type
     backdrop: Boolean = true,   // Carousel Home's own Backdrop
+    alignment: VerticalListAlignment = VerticalListAlignment.DEFAULT,   // Carousel Home's vertical side
 ) {
     LayoutPanel(
-        cells = MenuTabLayouts.cells(category, orientation),
+        cells = MenuTabLayouts.cells(category, orientation, alignment),
         cellInUse = MenuTabLayouts.styleIndex(style),
         rows = MenuTabLayouts.sections(category, style).filter { it != LayoutSection.LAYOUT }.map {
             it to when {
                 it == LayoutSection.BACKDROP -> if (backdrop) "On" else "Off"
                 it == LayoutSection.ART -> when (style) { MenuStyle.GRID -> gridArt.label; MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> carouselArt.label; else -> listArt.label }
-                else -> MenuTabLayouts.orientations[MenuTabLayouts.orientationIndex(orientation)].label
+                else -> MenuTabLayouts.orientationsOf(category)[MenuTabLayouts.orientationIndex(category, orientation, alignment)].label
             }
         },
         highlighted, onPick, onStep, onDismiss, top,

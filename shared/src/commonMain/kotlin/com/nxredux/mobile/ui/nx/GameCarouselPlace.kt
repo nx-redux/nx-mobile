@@ -18,7 +18,7 @@ internal const val CAROUSEL_BLOCK_MARGIN = 24f
 
 /**
  * The block's drop below the box's centre, dp: the title's words sit low in their row and the tab words high in theirs,
- * so a centred block looks high; this evens the gaps the eye sees, as [LEFT_CARD_DROP] does for small screens.
+ * so a centred block looks high; this evens the gaps the eye sees.
  */
 internal const val CAROUSEL_BLOCK_DROP = 7f
 
@@ -154,15 +154,10 @@ internal const val LEFT_SIDE_GAP = 12f
 /** dp from the selected card to the first side card, where the caption starts too, so the two line up. */
 internal const val LEFT_FIRST_GAP = 16f
 /**
- * dp the selected card keeps over and under it in the box: with [LEFT_CARD_DROP], the title's words to the card and the
- * card to the tab words are as far apart as the tab words are from the screen's bottom (about 18 dp), one rhythm.
+ * dp the selected card keeps over and under it in the box, which runs from under the tab words to the bottom row
+ * ([carouselBox]): centred there, the card is as far from the tab words as from the hints.
  */
 internal const val LEFT_CARD_MARGIN = 12.5f
-/**
- * The selected card's drop below the box's centre, dp: the title's words sit low in their row and the tab words high in
- * theirs, so a centred card looks closer to the title; this evens the gaps the eye sees.
- */
-internal const val LEFT_CARD_DROP = 5f
 /** dp the caption starts under the selected card's top, so the name's letters line up with the card's edge. */
 internal const val LEFT_CAPTION_DROP = 6f
 /**
@@ -337,10 +332,11 @@ internal fun leftCarouselPlace(
     areaDp: Float, bodyW: Float, cardAspect: Float?, insetStart: Float, nameH: Float, rowH: Float, insetEnd: Float = insetStart,
     share: Float = 1f,   // of the size the card would get beside its caption ([LEFT_CUTOUT_SHARE], [LEFT_SQUARE_SHARE]), the rest split over and under
     sideMin: Float = LEFT_SIDE_MIN,   // the side items' least share before the caption goes under the row ([LEFT_MIX_SIDE_MIN])
+    overH: Float = 0f,   // a line over the name ([LocalCaptionOver]) with its gap, dp: the side cards shrink for it, the choice is Home's
 ): LeftCarouselPlace {
     val aspect = cardAspect ?: (340f / 240f)
     val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * bodyW * share, (areaDp - 2 * LEFT_CARD_MARGIN).coerceAtLeast(0f) * share, aspect)
-    val top = (areaDp - h) / 2 + LEFT_CARD_DROP
+    val top = (areaDp - h) / 2
     // The caption's room above the side cards, most wanted first: two name lines and the info row, two name lines, one
     // name line and the info row, one name line; the first whose side cards stay at least [LEFT_SIDE_MIN] of the
     // selected card wins.
@@ -348,10 +344,10 @@ internal fun leftCarouselPlace(
     fun sideFor(n: Float) = if (h <= 0f) LEFT_SIDE_SCALE else minOf(LEFT_SIDE_SCALE, 1f - n / h)
     val choice = listOf(LEFT_NAME_LINES to 1, LEFT_NAME_LINES to 0, 1 to 1, 1 to 0).firstOrNull { (l, i) -> sideFor(need(l, i)) >= sideMin }
     // No room beside the card for the info row: the card is too wide for a caption there, so it goes under the row.
-    if (choice == null || choice.second == 0) return leftUnderPlace(areaDp, bodyW, aspect, insetStart, insetEnd, nameH, rowH)
+    if (choice == null || choice.second == 0) return leftUnderPlace(areaDp, bodyW, aspect, insetStart, insetEnd, nameH + overH, rowH)
     val (lines, rows) = choice
     val captionLeft = insetStart + w + LEFT_FIRST_GAP
-    val side = leftSidePeekScale(sideFor(need(lines, rows)).coerceAtLeast(0f), w, bodyW - captionLeft, sideMin)
+    val side = leftSidePeekScale(sideFor(need(lines, rows) + overH).coerceAtLeast(0f), w, bodyW - captionLeft, sideMin)
     return LeftCarouselPlace(
         insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, rows, bodyW, lines, roomW = LEFT_CARD_MAX_SHARE * bodyW,
     )
@@ -366,7 +362,7 @@ internal fun leftCarouselPlace(
 private fun leftUnderPlace(
     areaDp: Float, bodyW: Float, aspect: Float, insetStart: Float, insetEnd: Float, nameH: Float, rowH: Float,
 ): LeftCarouselPlace {
-    val top = LEFT_CARD_MARGIN + LEFT_CARD_DROP
+    val top = LEFT_CARD_MARGIN
     val caption = LEFT_UNDER_NAME_GAP + nameH + STACK_CAPTION_GAP.value + rowH
     val fit = (areaDp - top - caption - LEFT_UNDER_BOTTOM).coerceAtLeast(0f)
     val roomW = (bodyW - insetStart - insetEnd).coerceAtLeast(0f)

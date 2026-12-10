@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.tryOrAny
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.path
@@ -124,6 +125,7 @@ data class ArtLayout(
     val homeGrid: GridArt = GridArt.DEFAULT,   // Home Grid's own Art type ([AppSettings.homeGridArt])
     val homeCarousel: CarouselArt = CarouselArt.DEFAULT,   // Carousel Home's own Art type ([AppSettings.homeCarouselArt])
     val homeBackdrop: Boolean = true,   // Carousel Home's own Backdrop ([AppSettings.homeCarouselBackdrop])
+    val homeAlignment: VerticalListAlignment = VerticalListAlignment.DEFAULT,   // Carousel Home's vertical side ([AppSettings.homeCarouselAlignment])
 )
 
 /**
