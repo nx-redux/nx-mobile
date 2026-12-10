@@ -93,7 +93,10 @@ internal fun homeTopName(row: MainRow, stats: HomeStats): String = when (row) {
  */
 data class HomeFacts(
     val console: String?, val time: String?, val achievements: Pair<Int, Int>?, val extra: List<String> = emptyList(), val played: String? = null,
-)
+) {
+    /** Nothing to show: no console, time, achievements or words. */
+    fun isEmpty(): Boolean = console == null && time == null && achievements == null && extra.isEmpty()
+}
 
 /**
  * [row]'s facts. A game: its console, its play time with when it was last played ([whenText] at [now]; none without
@@ -233,7 +236,16 @@ internal fun HomeDetailsLine(
                     // The line's spare height split evenly over and under the glyphs, so the name sits in the middle of its line.
                     style = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
                 )
-                if (!nameOnly) Box(Modifier.padding(start = 14.dp)) { HomeFactsRow(facts, colors.listText) }
+                // At the name's size: one line, the name told apart by its accent, not by a smaller line beside it, and
+                // parted from it by the separator dot, as the facts' own segments are.
+                if (!nameOnly && !facts.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        INFO_SEPARATOR, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f),
+                        lineHeight = homeSp(20f), maxLines = 1, softWrap = false,
+                        style = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
+                    )
+                    HomeFactsRow(facts, colors.listText, size = 16f)
+                }
             },
         ) { ms, c ->
             // The name takes what it needs, the facts the rest; on a line too short for both, the name keeps at least
@@ -316,9 +328,15 @@ private fun HomeFactsWords(facts: HomeFacts, ink: Color, size: Float) {
     @Composable fun word(text: String, color: Color, modifier: Modifier = Modifier) = Text(
         text, color = color, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(size), lineHeight = homeSp(size + 4),
         maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = modifier,
+        style = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
     )
     val grey = LocalNxColors.current.hint
     @Composable fun icon(kind: ToolKind) = Image(painterResource(toolIcon(kind)), null, Modifier.size(size.dp), colorFilter = ColorFilter.tint(grey))
+    // A reason line ([homeReasonFacts]: words, no time or achievements): the console and the words parted by the dot,
+    // as a caption's segments are.
+    if (facts.console != null && facts.time == null && facts.achievements == null && facts.extra.isNotEmpty()) {
+        return word((listOf(facts.console) + facts.extra).joinToString(INFO_SEPARATOR), grey)
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         facts.console?.let { word(it, grey) }
         facts.time?.let { t ->

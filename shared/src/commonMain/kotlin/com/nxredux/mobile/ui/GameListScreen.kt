@@ -213,7 +213,7 @@ fun GameListScreen(
             homeGrid = { iconsRoom ->
                 GamesGridScreen(
                     entries, { index.value() }, onSelect, onOpen, onLongPress, onGridLayout, headerInfo ?: info,
-                    { placeLabel(index.value(), entries.size) }, iconsRoom, layoutKey = layoutKey, art = gridArt,
+                    { placeLabel(index.value(), entries.size) }, layoutKey = layoutKey, art = gridArt, console = tabRow != null,
                 )
             },
         )

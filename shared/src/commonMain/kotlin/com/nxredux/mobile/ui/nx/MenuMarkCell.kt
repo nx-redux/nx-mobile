@@ -1,5 +1,13 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.COLLECTION_PREVIEWS
+import coil3.compose.AsyncImage
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -81,7 +89,9 @@ internal fun consoleLogoBox(aspect: Float, cellW: Float, cellH: Float): Pair<Flo
  * selection ringed as Home's ([homeFrame]); no game count (it is in the Grid's name line).
  */
 @Composable
-internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Float, modifier: Modifier = Modifier) {
+internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Float, modifier: Modifier = Modifier, focused: Boolean = true) {
+    // A collection with games: its first games' pictures ([CollectionPicturesTile]).
+    if (tile is GridTile.Collection && tile.previews.isNotEmpty()) return CollectionPicturesTile(tile, lit, focused, modifier)
     if (tile is GridTile.Tool) {
         // App icons Original: an app's own colours, which cannot take the accent, so the selection is ringed as Home's.
         if (appIconOriginal(LocalAppIconStyle.current, tile.appId)) {
@@ -177,3 +187,33 @@ internal fun gridTitle(tile: GridTile?, place: String? = null): GridTitle? = whe
 
 /** The word after a game count [n] in the Grid's title, as Home's " achievements": " game" or " games". */
 internal fun gamesWord(n: Int): String = if (n == 1) " game" else " games"
+
+/**
+ * A collection's Grid tile with games ([GridTile.Collection.previews]): its first two games' pictures side by side, 3 dp
+ * of black between them (one alone filling the tile), greyed by Appearance → Unselected art as game art ([homeArtTint],
+ * [focused]: its row holds the selection); its name at the lower left over a bottom fade, as Home's stat cards; ringed
+ * when [lit], as every Grid tile.
+ */
+@Composable
+private fun CollectionPicturesTile(tile: GridTile.Collection, lit: Boolean, focused: Boolean, modifier: Modifier) {
+    val colors = LocalNxColors.current
+    val tint = homeArtTint(LocalUnselectedArt.current, lit, focused, gameArt = true)
+    Box(modifier.fillMaxSize().homeFrame(lit, NX_TILE_CORNER.dp, colors.background, bare = true).clip(RoundedCornerShape(NX_TILE_CORNER.dp)).background(colors.background)) {
+        Row(Modifier.fillMaxSize().homeArt(tint, instant = false), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            tile.previews.take(COLLECTION_PREVIEWS).forEach { url ->
+                Box(Modifier.weight(1f).fillMaxHeight().background(colors.modalPanel)) {
+                    InView { AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                }
+            }
+        }
+        val ground = colors.background
+        // role: the name's bottom fade, as the stat cards'
+        val stops = listOf(0f to ground.copy(alpha = 0f), 0.55f to ground.copy(alpha = 0.85f), 1f to ground)
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f).drawBehind { drawDitheredVerticalGradient(stops, 0f, size.height) })
+        Text(
+            tile.name, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(15f),
+            lineHeight = homeSp(18f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 10.dp, vertical = 8.dp),
+        )
+    }
+}

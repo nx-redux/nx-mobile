@@ -85,7 +85,7 @@ sealed interface MainRow {
         val system: SystemFolder get() = systems.first()
     }
     /** A collection (Collections tab): A opens its list. */
-    data class Collection(val name: String, val count: Int? = null) : MainRow   // count: the games its list shows; null when its file would not read
+    data class Collection(val name: String, val count: Int? = null, val previews: List<String> = emptyList()) : MainRow   // count: the games its list shows; null when its file would not read; previews: its first games' pictures ([resolvedPreviews])
     /** A tool (Tools tab): A opens it. */
     data class Tool(val row: ToolRow) : MainRow
     /** Home: the last played game (resumable or not). */
@@ -150,3 +150,11 @@ internal fun gameLookup(systems: List<SystemFolder>): Map<GameRef, Listed> = Has
 
 /** How many of a collection's [lines] resolve in [lookup] ([playableLookup]): the games its opened list shows. */
 internal fun resolvedCount(lines: List<String>, lookup: Map<GameRef, Listed>): Int = lines.count { l -> GamePath.split(l)?.let(lookup::containsKey) == true }
+
+/** The main menu Grid's collection tile pictures: the first [max] of [lines] that resolve in [lookup], in order, each its square art, else its screenshot, else its abstract picture. */
+internal fun resolvedPreviews(lines: List<String>, lookup: Map<GameRef, Listed>, max: Int = COLLECTION_PREVIEWS): List<String> =
+    lines.asSequence().mapNotNull { l -> GamePath.split(l)?.let(lookup::get) }
+        .mapNotNull { e -> com.nxredux.mobile.ui.nx.gameTilePictures(e, null, portrait = false).urls.firstOrNull() }.take(max).toList()
+
+/** How many of a collection's first games its Grid tile shows. */
+internal const val COLLECTION_PREVIEWS = 2

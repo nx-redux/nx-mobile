@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.INFO_SEPARATOR
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.TextStyle
 import kotlin.math.max
 import com.nxredux.mobile.ui.TOOL_APPS_MIN_TILE
 import com.nxredux.mobile.ui.TOOL_APPS_GAP
@@ -114,11 +117,13 @@ internal fun gamesGridRowsShown(scroll: Float, rows: Int, g: HomeGridGeometry, t
 @Composable
 internal fun GamesGridScreen(
     entries: List<Listed>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-    onColumns: (Int) -> Unit, line: () -> List<InfoLine>, place: () -> String?, iconsRoom: Dp,
+    onColumns: (Int) -> Unit, line: () -> List<InfoLine>, place: () -> String?,
     modifier: Modifier = Modifier, layoutKey: Any? = null, art: GridArt = GridArt.SQUARE,
+    console: Boolean = false,   // the Games tab's: the console in the name line's second line
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+        // The name line two lines: the name whole on the first, the stats under it ([GamesTopBlock]).
+        val frame = homeFrameHere(squareIsPortrait = true)?.copy(twoLineName = true) ?: return@BoxWithConstraints
         val home = remember(frame) { homeUnits(frame) }
         val u = remember(home, art) { gamesGridUnits(home, art) }
         LaunchedEffect(u.cols, layoutKey, onColumns, art) { onColumns(gamesGridColumns(u.cols, art)) }
@@ -137,7 +142,7 @@ internal fun GamesGridScreen(
             if (art == GridArt.LANDSCAPE) LandscapeGameTile(entry, lit, tint, at)
             else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = TILE_RADIUS, modifier = at)
         }
-        GamesTopBlock(entries, selection, line, place, u, iconsRoom)
+        GamesTopBlock(entries, selection, line, place, u, console)
     }
 }
 
@@ -145,7 +150,7 @@ internal fun GamesGridScreen(
  * A main menu tab's Grid (Consoles, Collections, Tools) on Home's frame: its tiles as a game list's Landscape Grid lays
  * its games (the same units, [gamesGridUnits]); Consoles' logos and Collections' names take the landscape tiles; [square]
  * tiles (Tools' icons) the drawer's smaller fixed ones, the fewest columns that fill the rows in view, the block centred
- * ([toolsGridUnits]). The mark is lit on the selection ([MenuMarkCell]). Over the
+ * ([toolsGridUnits]) and, when it fits, from top to bottom too ([toolsCentred]). The mark is lit on the selection ([MenuMarkCell]). Over the
  * grid, in Home's name line, the selected one's name and its count, or a tool's place ([gridTitle]); hidden with [title]
  * off, its room kept. The grid runs to the content area's end over the bottom row. Reports its tiles across through [onColumns].
  */
@@ -161,9 +166,11 @@ internal fun TabGridScreen(
         val units = gamesGridTileUnits(if (square) GridArt.SQUARE else GridArt.LANDSCAPE)
         val across = (u.cols / units).coerceAtLeast(1)
         LaunchedEffect(across, layoutKey, onColumns) { onColumns(across) }
-        val g = remember(u) { homeHandheldGeometry(u, homeViewBottom(u, hasTools = false)) }
-        UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, lit, _, at ->
-            MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at)
+        val g = remember(u, square, tiles.size, across) {
+            homeHandheldGeometry(u, homeViewBottom(u, hasTools = false)).let { if (square) toolsCentred(it, u, tiles.size, across) else it }
+        }
+        UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, lit, focused, at ->
+            MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at, focused)
         }
         if (title) TabGridNameLine(tiles, selection, u)
     }
@@ -184,6 +191,18 @@ internal fun toolsGridUnits(home: HomeUnits, count: Int): HomeUnits {
     val blockW = columns * tile + (columns - 1) * TOOL_APPS_GAP
     val start = home.insetStart + (room - blockW) / 2
     return home.copy(cols = columns * 2, unit = (tile - TOOL_APPS_GAP) / 2, gap = TOOL_APPS_GAP, insetStart = start, insetEnd = home.w - start - blockW)
+}
+
+/**
+ * The Tools grid at [g] moved down so a block of [count] tools, [across] a row, that fits its room sits centred from top
+ * to bottom between the grid's top and the content area's end; a longer one keeps its top and scrolls.
+ */
+internal fun toolsCentred(g: HomeGridGeometry, u: HomeUnits, count: Int, across: Int): HomeGridGeometry {
+    val rows = (count + across - 1) / across.coerceAtLeast(1)
+    if (rows <= 0) return g
+    val blockH = rows * u.span(2) + (rows - 1) * u.gap
+    val room = g.viewBottom - g.top
+    return if (blockH >= room) g else g.copy(top = g.top + (room - blockH) / 2)
 }
 
 /** [TabGridScreen]'s name line: the selected tile's name, then its games or a tool's place, as Home Grid's line. */
@@ -301,28 +320,43 @@ internal fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, 
 private val TILE_RADIUS = 8.dp
 
 /**
- * The selected game's name in the accent, its place in the list, its console and its stats line, on one line under the
- * tab words; on a small screen the name alone, which they would crowd out.
+ * A game list Grid's name line, two lines under the top row ([HomeUnits.twoLineName]): the selected game's name in the
+ * accent and its [place] in the list, then the console ([console]: the Games tab's; a console's list names it in its
+ * title) and its stats line ([line]: achievements, details, play time), so the name keeps the first line whole.
  */
 @Composable
-private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, iconsRoom: Dp) {
+private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, console: Boolean) {
     val entry = entries.getOrNull(selection()) ?: return
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val nameOnly = smallScreen()
     Box(
-        Modifier.fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed().padding(bottom = HOME_NAME_PAD.dp, start = u.insetStart.dp, end = u.insetEnd.dp + iconsRoom),
+        Modifier.fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed().padding(bottom = HOME_NAME_PAD.dp, start = u.insetStart.dp, end = u.insetEnd.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                entry.shown, color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f), lineHeight = homeSp(20f),
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-            )
-            if (nameOnly) return@Row
-            place()?.let { Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(13f), maxLines = 1, softWrap = false) }
-            Text(entry.system.displayName, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(12f), lineHeight = homeSp(16f), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 4.dp))
-            HomeFactsLine(line(), homeSp(12f), Modifier.weight(1f).height(homeSp(16f).value.dp))
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    entry.shown, color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f), lineHeight = homeSp(20f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    style = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
+                )
+                // At the name's size, so the line sits level, after the separator dot.
+                place()?.let {
+                    Text(
+                        INFO_SEPARATOR + it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f), lineHeight = homeSp(20f), maxLines = 1, softWrap = false,
+                        style = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val facts = line()
+                // The console, then the stats after the separator dot, as the stats' own segments are parted.
+                if (console) Text(
+                    entry.system.displayName + if (facts.isNotEmpty()) INFO_SEPARATOR else "", color = colors.hint, fontFamily = font,
+                    fontWeight = FontWeight.SemiBold, fontSize = homeSp(12f), lineHeight = homeSp(16f), maxLines = 1, softWrap = false,
+                )
+                HomeFactsLine(facts, homeSp(12f), Modifier.weight(1f).height(homeSp(16f).value.dp))
+            }
         }
     }
 }

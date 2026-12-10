@@ -1335,7 +1335,7 @@ class AppState(
                 systemsCache.filter { !it.unassigned }.groupBy { it.displayName }.values.map { MainRow.System(it) },
                 androidConsole.also { menuAndroidConsole = it },
             ),
-            collections = collectionCounter.collectionNames.map { MainRow.Collection(it, collectionCounter.countOf(it)) },   // as counted so far; the rest come after
+            collections = collectionCounter.collectionNames.map { MainRow.Collection(it, collectionCounter.countOf(it), collectionCounter.previewsOf(it)) },   // as counted so far; the rest come after
             tools = tools,
             homeStyle = homeStyle(),
             homeRows = homeTab.homeRows(built),

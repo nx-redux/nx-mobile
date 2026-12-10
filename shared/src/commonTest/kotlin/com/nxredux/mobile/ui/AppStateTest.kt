@@ -9257,7 +9257,9 @@ class AppStateTest {
         state.openCollectionsTab()
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         // RPGs: Mario Kart resolves, the missing line does not; Racing is empty; Broken would not read, so no count (not 0).
-        assertEquals(listOf(MainRow.Collection("Broken", null), MainRow.Collection("Racing", 0), MainRow.Collection("RPGs", 1)), rows)
+        assertEquals(listOf(MainRow.Collection("Broken", null), MainRow.Collection("Racing", 0), MainRow.Collection("RPGs", 1)), rows.map { (it as MainRow.Collection).copy(previews = emptyList()) })
+        // The tile shows the first games' pictures: RPGs' one resolved game; none for an empty or unreadable one.
+        assertEquals(listOf(0, 0, 1), rows.map { (it as MainRow.Collection).previews.size })
         assertEquals(emptyList(), collectionInfoLines(rows[0] as MainRow.Collection))
         // A rebuild that changes no collection (a pin) counts from the cache: no collection file is read again.
         val reads = src.calls.count { it.startsWith("readText:Home/Collections/") }
@@ -9583,7 +9585,7 @@ class AppStateTest {
     private fun AppState.collectionsMenu(): ContextMenu = assertNotNull(assertIs<Screen.Systems>(screen.value).menu)
 
     private fun AppState.highlightedCollection(): MainRow.Collection =
-        assertIs<MainRow.Collection>(assertIs<Screen.Systems>(screen.value).rows[selection.value.index])
+        assertIs<MainRow.Collection>(assertIs<Screen.Systems>(screen.value).rows[selection.value.index]).copy(previews = emptyList())
 
     /** On the Collections tab: Rename on the highlighted collection, [text] typed, A pressed. */
     private fun renameCollection(state: AppState, text: String) {
@@ -10759,7 +10761,7 @@ class AppStateTest {
         state.onButton(NxButton.B)
         val back = assertIs<Screen.Systems>(state.screen.value)
         assertEquals(MenuCategory.COLLECTIONS, back.category)
-        assertEquals(MainRow.Collection("Co-op", count = 1), back.rows[state.selection.value.index])   // the count is what the list showed
+        assertEquals(MainRow.Collection("Co-op", count = 1), (back.rows[state.selection.value.index] as MainRow.Collection).copy(previews = emptyList()))   // the count is what the list showed
     }
 
     private fun AppState.pushedMenu(): Screen.Systems = assertIs<Screen.Systems>(screen.value).also { assertTrue(it.pushed, "not pushed") }
@@ -16117,9 +16119,10 @@ private fun Screen.toolRows(): List<ToolRow> =
     assertIs<Screen.Systems>(this).also { assertEquals(MenuCategory.TOOLS, it.category) }.rows.map { (it as MainRow.Tool).row }
 
 /** The main menu's Collections tab rows (it opens that tab). */
+/** The Collections tab's rows, their names and counts (the tiles' pictures are [collectionPreviewsAreTheFirstGames]'s). */
 private fun AppState.collectionRows(): List<MainRow> {
     openCollectionsTab()
-    return assertIs<Screen.Systems>(screen.value).rows
+    return assertIs<Screen.Systems>(screen.value).rows.map { (it as? MainRow.Collection)?.copy(previews = emptyList()) ?: it }
 }
 
 /** The main menu on the Collections tab: its names. */

@@ -87,9 +87,12 @@ ground. Home alone adds its pinned tools, its stat cards and its tags.
 
 **Grid on every page** shares Home's unit grid and frame: the name line under the top row, the grid to the content area's
 end, the hints over the bottom row. Consoles' logos and Collections' names take two-square tiles, the name line saying
-the name and its games ("34 games"). Tools keep the drawer's smaller square tiles in the fewest columns that fill the rows
-in view, the block centred ([toolsGridUnits]), the line saying the tool's place ("3 / 15"). The game lists keep their
-game name line. Every tab's grid wraps UP from its top row to the bottom row. A selected tile is ringed as Home's (3
+the name and its games ("34 games"). A collection with games shows its first two games' pictures side by side
+(their square art, else the screenshot), its name at the lower left over a bottom fade; an empty one keeps its name
+alone. Tools keep the drawer's smaller square tiles in the fewest columns that fill the rows
+in view, the block centred across ([toolsGridUnits]) and, when it fits, from top to bottom ([toolsCentred]), the line saying the tool's place ("3 / 15"). The game lists keep their
+game name line, on two lines on every screen (40 tall, the grid 16 lower): the name and its place ("4 / 298"), then
+the console (the Games tab's) and the stats. Every tab's grid wraps UP from its top row to the bottom row. A selected tile is ringed as Home's (3
 black then 2 accent outside it), its logo, name or icon brightening from dim to full, never tinted the accent.
 
 The Layout panel lists the layouts by name: Carousel, Grid, List, Minimal (Carousel vertical after Carousel where a tab
@@ -141,6 +144,9 @@ Every Home layout and the Games tab share one frame, top to bottom:
   Screenshot fills the screen with the long diagonal fade, dimmed under the names; Mix, 3D box art, 2D box art and
   Wheel sit whole in a box on the right at full strength, with no fade or dim, the names stopping short of it; None
   is plain. The top and bottom rows' 90% grounds sit over it. A pinned tool or Pick a game selected: plain black.
+- On one line, whatever follows the name is at the name's size (16), grey, after the separator dot: "Name · Game Boy
+  Advance · Pick up where you left off", "Game Boy Advance · 34 games", "Name · 4 / 298". A second line (a small
+  screen's reason, a game list's console and stats) stays at 12.
 - The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the
   tab words than the content. Its text splits its spare line height evenly over and under the letters, so the badge,
   the name and the facts share one centre.
