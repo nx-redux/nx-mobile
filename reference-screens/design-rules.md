@@ -74,8 +74,9 @@ The rules are in three layers, each adding to the one above:
 - The Layout panel opens right under the icons, wherever the top row puts them. Its option rows sit 6 under the layout
   cells, 2 apart.
 
-**Bottom row** (the hints row, 44, [MENU_TAB_ROW_HEIGHT]):
-- Its content ends 36 above the bottom ([MENU_BOTTOM_ROW_ROOM]).
+**Bottom row** (the hints row, 44, [MENU_TAB_ROW_HEIGHT]), on every page of the app:
+- 44 tall whenever it shows (tools, hints or both); the content ends on its top. Holding nothing (no tools, Button
+  hints off or a touch-only screen) it is dropped and the content runs to 12 above the bottom (2.3).
 - The hints sit at the start side's margin, in line with the tab words above, on every main menu tab, the Games tab
   and the game lists; only beside Home's pinned tools do they sit at the end. One on a phone held upright, two sideways.
 - A console, collection or tool row says A Open first, then its other hints.
@@ -90,9 +91,14 @@ area's end over the bottom row, the hints over it, the two overlay fades only wi
 has a top row as the tabs': its title and place ("3 / 15") at the start, the page's icons at the end, on the 90%
 ground. Home alone adds its pinned tools, its stat cards and its tags.
 
+**Carousel stood on end** (Vertical, on every page) runs on under the top and bottom rows with the two overlay fades,
+each only with an item beyond ([CarouselGrounds]); a horizontal Carousel has none, nothing passing under the rows.
+
 **Carousel on the game lists** (the Games tab and a console's list, cards or Backdrop cut-outs, every orientation) is
 Carousel Home's: no header, its box the content area, the hints over the bottom row, a console list's title in its top
-row; a Backdrop's picture full-bleed under the 90% rows. The caption is three lines at most: the console in grey (the Games
+row; a Backdrop's picture full-bleed: at 15% opacity between the rows ([BACKDROP_OPACITY], no dim layer or shade),
+full strength under them, which their 90% ground brings to about the page's brightness. Under a showing overlay fade
+the picture's opacity rises along the fade's curve, so the page eases into the row with no seam ([backdropMaskStops]). The caption is three lines at most: the console in grey (the Games
 tab's only), the name (up to two lines beside a small screen's card), then the stats on one row, the Grid name line's
 ([gameListHeaderLine]: the play time, else achievements, else genre · year · publisher). On a small screen the left-anchored row as Home's: beside a tall card the
 caption sits over the side cards (the name on up to two lines; the side cards shrink a little for the console line),
@@ -134,7 +140,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
 | Gap | 10 ([HOME_NAME_GAP]) | nothing; the selection ring fits in it |
 | Content | the rest | the grid, list or carousel |
 | Bottom fade | 20 ([HOME_FADE]), the content area's last 20 | the content fading into black |
-| Bottom row | 44 with tools; 36 with only hints; none when empty | pinned tools and button hints |
+| Bottom row | 44 when it shows; none when empty | pinned tools and button hints |
 | Bottom edge | 12 touch-only, 0 framed; 12 on every device when the bottom row is dropped ([HOME_EMPTY_ROW_EDGE]) | nothing |
 
 - The top row and the bottom row both stand on black at 90% ([MENU_TOP_ROW_ALPHA]), from the screen's edge to the
@@ -184,7 +190,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
   the tab words as from the hints.
 - On a small screen the Games tab shows only the badge and the name.
 
-## 2.3 Bottom row: three states
+## 2.3 Bottom row: three states (every page)
 
 **Tools pinned.** The row is 44 tall ([MENU_TAB_ROW_HEIGHT]).
 - The tools sit from the start side's margin: bare icons, no square border, the icon 0.9 of a 32 square
@@ -197,7 +203,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
 **No tools, hints showing.**
 - The hints sit at the start side's margin, in line with the tab words above, as on every tab.
 - They stay centred on the same 44 line as on every other tab, so they never jump between tabs.
-- The content ends 36 above the bottom ([MENU_BOTTOM_ROW_ROOM]), where every other tab's content ends.
+- The row is 44 tall as with tools: the content ends on its top, where every other page's content ends.
 
 **No tools, no hints.**
 - The bottom row is dropped.
@@ -255,8 +261,5 @@ Adds to Parts 1 and 2.
 
 # Still open
 
-- **General, not yet applied everywhere:**
-  - Whether the bottom row's three states (2.3) become a general rule for every tab.
-- Carousel Home has no bottom fade; with no tools, its bottom row is unchecked.
 - Tablet: the dock band for the This month and Most played chips; only the tools moved to the bottom row.
 - The design system README still says the tab words are at the bottom. It is rewritten when this branch ends.

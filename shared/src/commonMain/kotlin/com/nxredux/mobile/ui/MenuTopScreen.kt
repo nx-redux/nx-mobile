@@ -100,7 +100,7 @@ fun IdleTopScreen(colors: NxColors) {
 private fun Backdrop() {
     Box(Modifier.fillMaxSize()) {
         NxScreenBackground(url = null, fallback = Res.drawable.background, fade = false, modifier = Modifier.fillMaxSize(), centred = true)
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = BACKDROP_DIM)))   // role: the other pages' app backdrop dim, lighter than a game's scrimBackdrop
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = BACKDROP_DIM)))   // role: the other pages' app backdrop dim, lighter than a game's Backdrop (BACKDROP_OPACITY)
         Image(
             painterResource(Res.drawable.nx_logo), contentDescription = null, colorFilter = ColorFilter.tint(LocalNxColors.current.listText),
             modifier = Modifier.align(Alignment.Center).size(width = 96.dp, height = 92.dp),   // the mark's 80:77

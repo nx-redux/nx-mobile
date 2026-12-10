@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui.nx
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
-import com.nxredux.mobile.ui.MENU_BOTTOM_ROW_ROOM
 import com.nxredux.mobile.ui.gameListHeaderLine
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,7 +15,7 @@ class GameCarouselPlaceTest {
 
     /** A Games tab screen: its box (the screen less the 44 dp title room and the tab row's 36). */
     private data class Screen(val name: String, val w: Float, val h: Float) {
-        val box = h - MENU_TAB_ROW_HEIGHT.value - MENU_BOTTOM_ROW_ROOM.value
+        val box = h - HOME_TOP_ROW - MENU_TAB_ROW_HEIGHT.value
     }
 
     private val nova = Screen("Nova", 640f, 480f)

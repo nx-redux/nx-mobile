@@ -46,11 +46,12 @@ class HomeUnitsTest {
     @Test fun packSkin() = assertEquals(listOf(0 to 0, 0 to 1, 2 to 1), homePack(listOf(4, 2, 2), 4).map { it.col to it.row })
 
     // The tools' 32 dp squares centred in the 44 dp bottom row (436 − 22 − 16); the content area ends on the row's top
-    // with tools (436 − 44), 36 up with the hints alone, where every main menu page's ends.
+    // (436 − 44) with the tools or the hints alone; with neither the row is dropped, 12 above the bottom.
     @Test fun stripTopNova() {
         val u = homeUnits(frame(640f, 436f, 38f))
         assertEquals(398f, homeStripTop(u, hasTools = true), 0.01f); assertEquals(436f, homeStripTop(u, hasTools = false), 0.01f)
-        assertEquals(392f, homeViewBottom(u, hasTools = true), 0.01f); assertEquals(400f, homeViewBottom(u, hasTools = false), 0.01f)
+        assertEquals(392f, homeViewBottom(u, hasTools = true), 0.01f); assertEquals(392f, homeViewBottom(u, hasTools = false), 0.01f)
+        assertEquals(424f, homeViewBottom(u.copy(hints = false), hasTools = false), 0.01f)
     }
     // As many 32 dp squares, 8 apart, as fit beside the hints' room: the same however wide the hints draw.
     @Test fun toolsFitBesideTheHints() = assertEquals(9, homeToolsFit(homeUnits(frame(640f, 436f, 38f))))

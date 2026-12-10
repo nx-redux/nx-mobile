@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui.nx
 
-import com.nxredux.mobile.ui.MENU_BOTTOM_ROW_ROOM
 import com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.ui.MainRow
@@ -159,7 +158,7 @@ internal fun homeStripTop(u: HomeUnits, hasTools: Boolean): Float =
  * An empty row (no tools, no hints) is dropped: the content ends [HOME_EMPTY_ROW_EDGE] above the screen's bottom.
  */
 internal fun homeViewBottom(u: HomeUnits, hasTools: Boolean): Float =
-    if (!hasTools && !u.hints) u.h - HOME_EMPTY_ROW_EDGE else u.h - u.edge - homeBottomRow(hasTools)
+    if (!hasTools && !u.hints) u.h - HOME_EMPTY_ROW_EDGE else u.h - u.edge - MENU_TAB_ROW_HEIGHT.value
 
 /** Under the content with the bottom row dropped, dp: past the fade it looks as far off as the top row's words. */
 internal const val HOME_EMPTY_ROW_EDGE = 12f
@@ -167,12 +166,6 @@ internal const val HOME_EMPTY_ROW_EDGE = 12f
 /** A handheld grid on [u], its visible room ending at [viewBottom]. */
 internal fun homeHandheldGeometry(u: HomeUnits, viewBottom: Float): HomeGridGeometry =
     HomeGridGeometry(homeGridTop(u), homeNameFoot(u), viewBottom)
-
-/**
- * How far the bottom row reaches up the page, dp: the tools' row, or with none only the hints' room, where every other
- * tab's page ends ([MENU_BOTTOM_ROW_ROOM]).
- */
-internal fun homeBottomRow(hasTools: Boolean): Float = if (hasTools) MENU_TAB_ROW_HEIGHT.value else MENU_BOTTOM_ROW_ROOM.value
 
 /** The tools' places on a handheld's bottom row: as many squares as fit beside the hints' room ([HOME_BAR_HINTS_ROOM]); one at least, the rest behind "+N". */
 internal fun homeToolsFit(u: HomeUnits): Int =
@@ -202,5 +195,5 @@ internal fun homeDockLefts(dock: List<MainRow>, u: HomeUnits): List<Float> {
 internal fun homeDockCentres(dock: List<MainRow>, u: HomeUnits): List<Float> =
     homeDockLefts(dock, u).zip(dock) { x, r -> x + if (r is MainRow.MonthCard || r is MainRow.MostPlayedCard) HOME_DOCK_CHIP_W / 2 else HOME_DOCK_SQUARE / 2 }
 
-/** The tablet dock's top: a band over the bottom row, lifted by the row's pull ([MENU_TAB_ROW_PULL]). */
-internal fun homeDockTop(u: HomeUnits): Float = u.h - MENU_BOTTOM_ROW_ROOM.value - MENU_TAB_ROW_PULL.value - HOME_DOCK_SQUARE
+/** The tablet dock's top: a band right over the bottom row. */
+internal fun homeDockTop(u: HomeUnits): Float = u.h - MENU_TAB_ROW_HEIGHT.value - HOME_DOCK_SQUARE

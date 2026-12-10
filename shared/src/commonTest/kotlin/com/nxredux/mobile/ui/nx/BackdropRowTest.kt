@@ -157,16 +157,6 @@ class BackdropRowTest {
         assertEquals("u", backdropPictureTarget(true, "u")); assertNull(backdropPictureTarget(false, "u")); assertNull(backdropPictureTarget(true, null))
     }
 
-    // The dim layer (scrimBackdrop, 0xD9 ≈ 0.85: the picture at 15%): pinned, and with the shade the picture is at least 60% dark even in the middle.
-    @Test fun dimLayerDarkensEveryShadeStop() {
-        val dim = NxDefaults.colors.scrimBackdrop.alpha
-        assertEquals(0.85f, dim, 0.002f)
-        for ((at, alpha) in BACKDROP_SHADE) {
-            val dark = 1f - (1f - dim) * (1f - alpha)
-            assertTrue(dark >= 0.60f - 1e-4f, "$at: $dark")
-        }
-    }
-
     // A vertical stack's narrow caption: what Game info picks first (the trophy count with the next goal, or the details
     // a row each), the play time last on its own.
     @Test fun a_vertical_stacks_caption_puts_the_play_time_last() {

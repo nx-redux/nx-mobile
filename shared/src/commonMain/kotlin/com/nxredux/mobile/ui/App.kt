@@ -1,5 +1,9 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.LocalBackdropFades
+import com.nxredux.mobile.ui.nx.BackdropFades
+import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
+import com.nxredux.mobile.ui.nx.HOME_TOP_ROW
 import com.nxredux.mobile.ui.keyboard.LocalPromptKeyboard
 import com.nxredux.mobile.ui.keyboard.NxKeyboardBar
 import com.nxredux.mobile.ui.keyboard.PromptKeyboard
@@ -386,7 +390,9 @@ internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, tou
     val entry by state.textEntry.collectAsState()
     val nx = state.nxKeyboard
     val keyboard = remember(entry, nx) { PromptKeyboard(entry, state::keyboardTapField, state::promptAnswer, state::keyboardToggleReveal, state.textEntryConfirmLabel, nx) }
+    val backdropFades = remember { BackdropFades() }
     CompositionLocalProvider(
+        LocalBackdropFades provides backdropFades,
         LocalPromptKeyboard provides keyboard,
         LocalFooterMode provides footer, LocalLauncherChrome provides chrome, LocalHasTouchscreen provides touchscreen,
         LocalControllerConnected provides controller,
@@ -1042,7 +1048,10 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
             // Grid and Carousel: plain, as menuBackground gives every non-List style (a Carousel Consoles tab on Background aside).
             // List Home's picture by its own List art; a Consoles List's by the game lists' (they show no game).
             val art = state.artLayout.collectAsState().value
-            MainMenuBackground(bg, if (category == MenuCategory.HOME) art.homeList else art.list, pads) { selection.value.index }
+            // The bottom row shows with the hints, or Home's pinned tools.
+            val chrome = LocalLauncherChrome.current
+            val bottomRow = chrome.buttonHints && !chrome.noBar || category == MenuCategory.HOME && s.rows.any { it is MainRow.PinnedTool || it is MainRow.MoreTools }
+            MainMenuBackground(bg, if (category == MenuCategory.HOME) art.homeList else art.list, pads, bottomRow) { selection.value.index }
         }
         is Screen.Games -> {
             // A Carousel, cards or cut-outs: the selected game's picture while Layouts → Backdrop is On, else plain. Grid:
@@ -1067,7 +1076,11 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
                         }
                     }
                     // In from black on opening; out to black while the page slides away (B back to the tab, the switcher).
-                    NxBackdropPicture(backdropPictureTarget(live.value, picture?.first), Modifier.fillMaxSize(), tallWide = picture?.second == true)
+                    val chrome = LocalLauncherChrome.current
+                    NxBackdropPicture(
+                        backdropPictureTarget(live.value, picture?.first), Modifier.fillMaxSize(), tallWide = picture?.second == true,
+                        topRow = menuEdge() + HOME_TOP_ROW.dp, bottomRow = if (chrome.buttonHints && !chrome.noBar) menuEdge() + MENU_TAB_ROW_HEIGHT else 0.dp,
+                    )
                 } else {
                     // List: Layouts → List art ([listArtShown]).
                     val art = state.artLayout.collectAsState().value.list
@@ -1149,7 +1162,7 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
  * or logo, List Home's game picture or tool logo, else plain (a Grid or Carousel tab: [MenuBackground.Plain]).
  */
 @Composable
-private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: List<ConsolePad?>? = null, selected: () -> Int = { 0 }) {
+private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: List<ConsolePad?>? = null, bottomRow: Boolean = true, selected: () -> Int = { 0 }) {
     // Whatever the selected row draws (a console without a controller shows its logo), so the next console's pad is
     // decoded before it is stepped onto.
     if (pads != null) BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -1164,8 +1177,10 @@ private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: L
             val shown = remember(bg, listArt, maxHeight > maxWidth) { listArtShown(bg.entry, listArt, maxHeight > maxWidth, bg.shot) }
             ListArtBackground(shown, maxWidth, LocalPortrait.current)
         }
-        // Carousel Consoles on Background: the console's picture under the Backdrop game list's dim and shade.
-        is MenuBackground.Backdrop -> NxBackdropPicture(bg.url, Modifier.fillMaxSize())
+        // Carousel Home's Backdrop, Carousel Consoles on Background: as a game list's Backdrop.
+        is MenuBackground.Backdrop -> NxBackdropPicture(
+            bg.url, Modifier.fillMaxSize(), topRow = menuEdge() + HOME_TOP_ROW.dp, bottomRow = if (bottomRow) menuEdge() + MENU_TAB_ROW_HEIGHT else 0.dp,
+        )
         is MenuBackground.Logo -> Box(Modifier.fillMaxSize().background(LocalNxColors.current.background)) {
             // The selected console's logo, white at 16% through its mask, 40% wide (44% portrait) and 60% tall,
             // right-aligned; the logos vary in height, so each fits its box.

@@ -1,7 +1,8 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.CarouselGrounds
+import androidx.compose.ui.platform.LocalDensity
 import com.nxredux.mobile.ui.nx.homeUnits
-import com.nxredux.mobile.ui.nx.HomeBottomBand
 import com.nxredux.mobile.ui.nx.carouselBox
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.settings.CarouselArt
@@ -58,7 +59,6 @@ import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.LocalFooterMode
 import com.nxredux.mobile.ui.nx.mainMenuBodyChrome
 import com.nxredux.mobile.ui.nx.HomeFrame
-import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_PULL
 import com.nxredux.mobile.ui.nx.HOME_ICONS_CENTRE
 import com.nxredux.mobile.ui.nx.HomeCarouselScreen
 import com.nxredux.mobile.ui.nx.HomeListScreen
@@ -269,7 +269,7 @@ fun MainMenuScreen(
                                 null, tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 captionTitle = NoCaptionTitle, captionInfo = NoCaptionInfo, modifier = m, layoutKey = layoutKey,
                             )
-                            HomeBottomBand(u, hasTools = false, fade = false)
+                            CarouselGrounds(u, hasTools = false, orientation == MenuOrientation.VERTICAL, selection, tiles.size)
                         }
                     }
                     // Minimal: the names alone, as Minimal Home's without its strip and tags.
@@ -325,9 +325,11 @@ internal fun MenuTopRow(
 ) {
     val inset = nxPageInset()
     val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
-    // The top row's ground, from the screen's top to its foot: the same on every tab, whatever passes under it.
+    // The top row's ground, from the screen's top to its foot: the same on every tab, whatever passes under it. A pixel
+    // past the foot, so the grounds placed from the page under it (the name line's, the top fade) never leave a seam.
+    val groundH = with(LocalDensity.current) { ((menuEdge() + HOME_TOP_ROW.dp).roundToPx() + 1).toDp() }
     // role: the top row's ground, black at MENU_TOP_ROW_ALPHA
-    Box(Modifier.pageFixed().fillMaxWidth().height(menuEdge() + HOME_TOP_ROW.dp).background(LocalNxColors.current.background.copy(alpha = MENU_TOP_ROW_ALPHA)))
+    Box(Modifier.pageFixed().fillMaxWidth().height(groundH).background(LocalNxColors.current.background.copy(alpha = MENU_TOP_ROW_ALPHA)))
     Box(
         modifier.pageFixed().fillMaxWidth().offset(y = -menuTopLift()).padding(top = MENU_TOP_WORDS_TOP).height(MENU_TAB_ROW_HEIGHT)
             .padding(end = menuTopWordsEnd(iconCount, inset.end) - inset.end),
@@ -340,14 +342,14 @@ internal fun MenuTopRow(
 /**
  * The main menu's and the Games tab's bottom row with the tab words on the top line ([MenuTopRow]): the hints alone, from
  * its start on the page inset ([alone]; at its right end only beside Home's pinned tools), as many as fit (one upright, two sideways; the Games tab's by priority,
- * [gamesTabHintCandidates]). It takes [MENU_BOTTOM_ROW_ROOM] from the page above.
+ * [gamesTabHintCandidates]).
  */
 @Composable
 internal fun MenuHintsRow(
     onHint: ((NxButton) -> Unit)?, showHints: Boolean, modifier: Modifier = Modifier, gamesTab: Boolean = false,
     alone: Boolean = false, hints: @Composable () -> List<Hint>,
 ) {
-    Box(Modifier.bottomRowRoom(MENU_BOTTOM_ROW_ROOM).pageFixed().then(modifier)) {
+    Box(Modifier.pageFixed().then(modifier)) {
         if (!showHints) return@Box
         val all = hints()
         val portrait = LocalPortrait.current
@@ -505,8 +507,6 @@ internal fun mainRowTakesTwoTaps(row: MainRow?): Boolean = mainRowLaunchesGame(r
 private fun homeSquare(row: MainRow?): Boolean =
     row == MainRow.MonthCard || row == MainRow.MostPlayedCard || row == MainRow.AllGames || row is MainRow.MoreTools
 
-/** The room the main menu's bottom row ([MenuHintsRow]) takes from the page above: the row less [MENU_TAB_ROW_PULL]. */
-internal val MENU_BOTTOM_ROW_ROOM: Dp = MENU_TAB_ROW_HEIGHT - MENU_TAB_ROW_PULL
 
 /** Floats over the main menu while there are actions on the apps on the two screens: a tap opens them. */
 @Composable

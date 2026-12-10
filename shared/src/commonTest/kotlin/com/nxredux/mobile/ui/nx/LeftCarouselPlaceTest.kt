@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui.nx
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
-import com.nxredux.mobile.ui.MENU_BOTTOM_ROW_ROOM
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -15,7 +14,7 @@ class LeftCarouselPlaceTest {
     private val rowH = 16.9f
     private val inset = PAGE_INSET_TOUCH
 
-    private fun box(h: Float) = h - MENU_TAB_ROW_HEIGHT.value - MENU_BOTTOM_ROW_ROOM.value
+    private fun box(h: Float) = h - HOME_TOP_ROW - MENU_TAB_ROW_HEIGHT.value
     private val smallW = 427f
     private val smallBox = box(320f)
     private val arts = CarouselArt.entries.filter { it == CarouselArt.PORTRAIT || it == CarouselArt.SQUARE || it == CarouselArt.LANDSCAPE }

@@ -1,7 +1,11 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.MENU_TOP_ROW_ALPHA
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -40,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -99,56 +102,6 @@ import kotlin.math.max
 import kotlin.math.min
 import org.jetbrains.compose.resources.painterResource
 
-/**
- * The shade over a Backdrop screenshot, key stops top to bottom: (position, black alpha). Eased at the top and
- * the bottom: light enough that the picture shows, with the tabs still readable (the tab band is
- * not drawn over the picture, and the labels keep their shadows) and the hint bar's own background grounding the bottom.
- */
-internal val BACKDROP_SHADE_KEYS: List<Pair<Float, Float>> =
-    listOf(0f to 0.85f, 0.12f to 0.60f, 0.32f to 0.20f, 0.55f to 0.28f, 0.82f to 0.62f, 1f to 0.80f)
-
-/** The shade's gradient stops: [BACKDROP_SHADE_KEYS] eased ([easedStops]), so the linear gradient shows no kink. */
-internal val BACKDROP_SHADE: List<Pair<Float, Float>> = easedStops(BACKDROP_SHADE_KEYS)
-
-/**
- * A smooth curve through the [keys] (position, value), as linear gradient stops at most [step] apart: a monotone cubic
- * (Fritsch–Carlson), so it passes through every key, never overshoots between two of them, and flattens at a turn (the
- * darkest-to-lightest valley) instead of making a V.
- */
-internal fun easedStops(keys: List<Pair<Float, Float>>, step: Float = 0.02f): List<Pair<Float, Float>> {
-    if (keys.size < 3) return keys
-    val n = keys.size
-    val h = List(n - 1) { keys[it + 1].first - keys[it].first }
-    val d = List(n - 1) { (keys[it + 1].second - keys[it].second) / h[it] }
-    val m = FloatArray(n) { k ->
-        when {
-            k == 0 -> d[0]
-            k == n - 1 -> d[n - 2]
-            d[k - 1] * d[k] <= 0f -> 0f
-            else -> {
-                val w1 = 2 * h[k] + h[k - 1]
-                val w2 = h[k] + 2 * h[k - 1]
-                (w1 + w2) / (w1 / d[k - 1] + w2 / d[k])
-            }
-        }
-    }
-    return buildList {
-        for (i in 0 until n - 1) {
-            val (x0, y0) = keys[i]
-            val y1 = keys[i + 1].second
-            val parts = ceil(h[i] / step - 1e-4f).toInt().coerceAtLeast(1)
-            for (j in 0 until parts) {
-                val t = j.toFloat() / parts
-                val t2 = t * t
-                val t3 = t2 * t
-                val y = (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h[i] * m[i] +
-                    (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * h[i] * m[i + 1]
-                add((if (j == 0) x0 else x0 + t * h[i]) to (if (j == 0) y0 else y))
-            }
-        }
-        add(keys.last())
-    }
-}
 
 private const val FADE_MS = 350         // the picture's crossfade
 private const val SHADOW_ALPHA = 0.5f   // the box art's shadow: a black copy
@@ -288,8 +241,8 @@ internal data class BackdropPlacement(val rowTop: Float, val captionTop: Float, 
 /**
  * The Backdrop row's vertical placement in a body [bodyH] dp tall: one block, the band ([slotH]) and its
  * shadow room ([GRID_RING_ROOM]), a [BACKDROP_ROW_CAPTION_GAP] × [f] gap, then the caption reserve (the name's one line
- * and two info rows, [captionH] dp), centred between the header and the hint bar (the [NxColors.scrimBackdrop] layer keeps the
- * text readable anywhere). A null [captionH] (the main menu's rows: no caption block): the row and its
+ * and two info rows, [captionH] dp), centred between the header and the hint bar (the picture's low opacity,
+ * [BACKDROP_OPACITY], keeps the text readable anywhere). A null [captionH] (the main menu's rows: no caption block): the row and its
  * shadow room alone, centred; the caption's top and bottom are the block's end.
  * A body too short keeps the band [GRID_RING_ROOM] under the header.
  */
@@ -469,39 +422,37 @@ internal fun backdropPictureDelayMs(shown: String?, next: String?): Long =
     if (shown != null && next != null && shown != next) BACKDROP_PICTURE_SETTLE_MS else 0L
 
 /**
- * The Backdrop game tab's full-screen picture: the selected game's screenshot [url] (Crop) under the
- * [NxColors.scrimBackdrop] layer (so the text, the caption included, reads even over bright screenshots) and the shade
- * ([BACKDROP_SHADE], of the theme's background), crossfading (0.35 s, [NxMenuEasing]) when it changes. A null [url] (no
- * screenshot, or a page sliding out: [backdropPictureTarget]) is the plain background. A freshly composed picture
- * starts plain and fades its first screenshot in, so opening the list (or coming back to it) doesn't pop. Only the
- * screenshots crossfade; the dim and shade are drawn once above them, whole before the first screenshot fades in and
- * fading out only once the picture has gone plain, and a new screenshot waits for the selection to settle ([backdropPictureDelayMs]). [tallWide]: [url] is wide art on
- * a tall screen, filling its height at [TALL_WIDE_ART_BIAS] instead of centred.
+ * The Backdrop's full-screen picture: the selected game's screenshot [url] (Crop) at [BACKDROP_OPACITY] on the
+ * theme's background, so the text over it reads; full strength in the [topRow] and [bottomRow] bands, which the
+ * rows' own 90% ground dims to about the page's brightness instead of darkening it twice. It crossfades (0.35 s,
+ * [NxMenuEasing]) when it changes, and a new screenshot waits for the selection to settle ([backdropPictureDelayMs]). A
+ * null [url] (no screenshot, or a page sliding out: [backdropPictureTarget]) is the plain background; a freshly
+ * composed picture starts plain and fades its first screenshot in. [tallWide]: [url] is wide art on a tall screen,
+ * filling its height at [TALL_WIDE_ART_BIAS] instead of centred.
  */
 @OptIn(ExperimentalCoilApi::class)
 @Composable
-fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier, tallWide: Boolean = false) {
+fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier, tallWide: Boolean = false, topRow: Dp = 0.dp, bottomRow: Dp = 0.dp) {
     val ground = LocalNxColors.current.background
-    val dim = LocalNxColors.current.scrimBackdrop
-    val shade = remember(ground) {
-        Brush.verticalGradient(*BACKDROP_SHADE.map { (at, alpha) -> at to ground.copy(alpha = alpha) }.toTypedArray())   // role: the shade's gradient stops
-    }
     // Black first; the url a frame later, so it fades in. Each picture keeps its own placing while it crossfades out.
     var target by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     LaunchedEffect(url, tallWide) {
         delay(backdropPictureDelayMs(target?.first, url))
         target = url?.let { it to tallWide }
     }
-    // The dim and shade are whole before a picture shows and stay until it has gone: fading with it, a half-faded
-    // picture would show through a half-faded dim, brighter than it ever rests.
-    val layersAnim = remember { Animatable(0f) }
-    LaunchedEffect(target != null) {
-        if (target != null) layersAnim.snapTo(1f)
-        else layersAnim.animateTo(0f, tween(FADE_MS, delayMillis = FADE_MS, easing = NxMenuEasing))
-    }
-    val layers by layersAnim.asState()
+    val fades = LocalBackdropFades.current
     Box(modifier.fillMaxSize().background(ground)) {
-        Crossfade(targetState = target, animationSpec = tween(FADE_MS, easing = NxMenuEasing), modifier = Modifier.fillMaxSize()) { shown ->
+        Crossfade(
+            targetState = target, animationSpec = tween(FADE_MS, easing = NxMenuEasing),
+            modifier = Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                drawContent()
+                val stops = backdropMaskStops(
+                    size.height, topRow.toPx(), bottomRow.toPx(), HOME_FADE.dp.toPx(), fades.top, fades.bottom, MENU_TOP_ROW_ALPHA, BACKDROP_OPACITY,
+                )
+                // role: the mask keeping the picture at its opacity
+                drawRect(Brush.verticalGradient(*stops.map { (at, alpha) -> at to Color.Black.copy(alpha = alpha) }.toTypedArray()), blendMode = BlendMode.DstIn)
+            },
+        ) { shown ->
             // A page out of view keeps its dim and shade but holds no picture; it is back in place as the page comes.
             if (shown != null) InView {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -525,15 +476,55 @@ fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier, tallWide: Boo
                 }
             }
         }
-        Box(
-            Modifier.fillMaxSize().drawBehind {
-                if (layers <= 0f) return@drawBehind
-                drawRect(dim, alpha = layers)
-                drawRect(shade, alpha = layers)
-            },
-        )
     }
 }
+
+/** The Backdrop picture's opacity between the rows: on black, as a dim of 85%. */
+internal const val BACKDROP_OPACITY = 0.15f
+
+/**
+ * The Backdrop picture's opacity mask down a screen [h] px tall, as (position, alpha) stops: full under the top row
+ * ([top] px) and the bottom row ([bottom] px from the foot; 0: none), [opacity] between them. Where a row's overlay fade
+ * shows ([fadeTop], [fadeBottom], [fade] px tall, its black rising smoothly to [rowAlpha] at the row), the opacity rises
+ * under it so the fade over the picture eases from the page's brightness to the row's, with no seam at the row's edge.
+ */
+internal fun backdropMaskStops(
+    h: Float, top: Float, bottom: Float, fade: Float, fadeTop: Boolean, fadeBottom: Boolean, rowAlpha: Float, opacity: Float,
+): List<Pair<Float, Float>> {
+    if (h <= 0f) return listOf(0f to opacity, 1f to opacity)
+    val rowLook = 1f - rowAlpha   // a row over the picture at full strength
+    // Under a fade at t (0 at its clear end, 1 at the row): the picture's opacity giving the brightness between the two.
+    fun eased(t: Float): Float {
+        val s = t * t * (3f - 2f * t)
+        return (opacity + (rowLook - opacity) * s) / (1f - rowAlpha * s)
+    }
+    val stops = mutableListOf<Pair<Float, Float>>()
+    fun at(y: Float, a: Float) = stops.add((y / h).coerceIn(0f, 1f) to a.coerceIn(0f, 1f))
+    val bottomEdge = h - bottom
+    if (top > 0f) {
+        at(0f, 1f); at(top, 1f)
+        if (fadeTop) for (i in 0..MASK_STEPS) { val t = i / MASK_STEPS.toFloat(); at(top + t * fade, eased(1f - t)) } else at(top, opacity)
+    } else at(0f, opacity)
+    if (bottom > 0f) {
+        if (fadeBottom) for (i in 0..MASK_STEPS) { val t = i / MASK_STEPS.toFloat(); at(bottomEdge - fade + t * fade, eased(t)) } else at(bottomEdge, opacity)
+        at(bottomEdge, 1f); at(h, 1f)
+    } else at(h, opacity)
+    return stops
+}
+
+private const val MASK_STEPS = 16
+
+/**
+ * Whether a vertical carousel's top and bottom overlay fades show ([CarouselGrounds] sets them), so the Backdrop
+ * picture under them eases into the rows ([backdropMaskStops]).
+ */
+class BackdropFades {
+    var top by mutableStateOf(false)
+    var bottom by mutableStateOf(false)
+}
+
+/** The launcher's [BackdropFades], one for its pages and their picture. */
+val LocalBackdropFades = staticCompositionLocalOf { BackdropFades() }
 
 /**
  * The Backdrop style: a frameless row with the selection full size in the centre, the others smaller and fading with

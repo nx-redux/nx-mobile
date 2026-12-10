@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM
 import androidx.compose.runtime.CompositionLocalProvider
@@ -123,7 +125,7 @@ internal fun HomeCarouselScreen(
             )
         }
         }
-        HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = false)
+        CarouselGrounds(u, hasTools = strip.isNotEmpty(), vertical, focus, items.size)
         HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
     }
 }
@@ -141,3 +143,20 @@ internal fun homeCarouselMenu(row: MainRow?, tabMenu: Boolean = false): Boolean 
 /** A Carousel's box on Home's frame: from just under the tab words ([homeUntitledTop]) to the bottom row's top ([homeViewBottom]). */
 internal fun carouselBox(u: HomeUnits, hasTools: Boolean): Modifier =
     Modifier.fillMaxSize().liftedBy(MENU_TOP_ROW_ROOM).padding(top = homeUntitledTop(u).dp, bottom = (u.h - homeViewBottom(u, hasTools)).dp)
+
+/**
+ * A Carousel's grounds on Home's frame: the bottom row's, and stood on end ([vertical]), where items run on under the
+ * rows, the two overlay fades, each only with an item beyond ([index] of [count]).
+ */
+@Composable
+internal fun CarouselGrounds(u: HomeUnits, hasTools: Boolean, vertical: Boolean, index: () -> Int, count: Int) {
+    val i = index()
+    val top = vertical && i > 0
+    val bottom = vertical && i < count - 1
+    // A Backdrop picture under the fades eases into the rows with them.
+    val fades = LocalBackdropFades.current
+    SideEffect { fades.top = top; fades.bottom = bottom }
+    DisposableEffect(fades) { onDispose { fades.top = false; fades.bottom = false } }
+    if (top) HomeTopFade(homeDetailsTop(u), top = homeDetailsTop(u))
+    HomeBottomBand(u, hasTools, fade = bottom)
+}

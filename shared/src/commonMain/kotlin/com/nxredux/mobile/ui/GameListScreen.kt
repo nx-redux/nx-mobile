@@ -1,8 +1,8 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.CarouselGrounds
 import com.nxredux.mobile.ui.nx.carouselBox
 import androidx.compose.foundation.layout.ColumnScope
-import com.nxredux.mobile.ui.nx.HomeBottomBand
 import com.nxredux.mobile.ui.nx.LocalGameCaption
 import com.nxredux.mobile.ui.nx.GameCaption
 import com.nxredux.mobile.ui.nx.LocalNxHintBarAlignEnd
@@ -323,7 +323,7 @@ internal fun GameListFrame(
                         val tiles = remember(dataKey) { gridTiles() }
                         val statsLine = headerInfo ?: info   // the Grid name line's one row ([gameListHeaderLine])
                         val captionLine = headerInfo ?: NoCaptionLine
-                        FramedRow(titleOf.takeIf { tabbed }) { m ->
+                        FramedRow(titleOf.takeIf { tabbed }, orientation == MenuOrientation.VERTICAL, selectedIndex, tiles.size) { m ->
                             // Vertical: the tiles stacked on end, Backdrop's three-row caption beside them.
                             if (orientation == MenuOrientation.VERTICAL) NxCarouselStack(
                                 tiles, selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
@@ -340,7 +340,7 @@ internal fun GameListFrame(
                         val games = remember(dataKey) { backdropGames() }
                         val statsLine = headerInfo ?: info
                         val captionLine = headerInfo ?: NoCaptionLine
-                        FramedRow(titleOf.takeIf { tabbed }) { m ->
+                        FramedRow(titleOf.takeIf { tabbed }, orientation == MenuOrientation.VERTICAL, selectedIndex, games.size) { m ->
                             // Vertical: the box art stacked on end, the caption beside it; the picture behind is the same.
                             if (orientation == MenuOrientation.VERTICAL) NxBackdropStack(
                                 games, emptyList(), selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
@@ -500,14 +500,14 @@ internal fun Modifier.bottomRowRoom(room: Dp?): Modifier = layout { m, c ->
  * console) over the caption's name, the info one row as the Grid's name line.
  */
 @Composable
-private fun ColumnScope.FramedRow(over: (() -> String)?, body: @Composable (Modifier) -> Unit) {
+private fun ColumnScope.FramedRow(over: (() -> String)?, vertical: Boolean, index: () -> Int, count: Int, body: @Composable (Modifier) -> Unit) {
     BoxWithConstraints(Modifier.weight(1f)) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
         val u = remember(frame) { homeUnits(frame) }
         CompositionLocalProvider(LocalGameCaption provides GameCaption(over, oneRow = true)) {
             body(carouselBox(u, hasTools = false))
         }
-        HomeBottomBand(u, hasTools = false, fade = false)
+        CarouselGrounds(u, hasTools = false, vertical, index, count)
     }
 }
 
