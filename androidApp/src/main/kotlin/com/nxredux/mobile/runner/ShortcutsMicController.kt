@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.nxredux.mobile.R
+import com.nxredux.mobile.options.TurboSettings
+import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.shortcuts.ClaimedInput
 import com.nxredux.mobile.shortcuts.ConsoleHotkeys
@@ -19,8 +21,10 @@ import com.nxredux.mobile.shortcuts.Shortcuts
 import com.nxredux.mobile.shortcuts.SpeedEffect
 import com.nxredux.mobile.shortcuts.TouchSlot
 import com.nxredux.mobile.ui.nx.InGameMenuModel
+import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.PadMic
 import com.nxredux.mobile.ui.nx.TouchShortcut
+import com.nxredux.mobile.ui.nx.touchShortcutLabel
 import com.nxredux.mobile.ui.nx.visibleTouchShortcuts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -42,12 +46,16 @@ internal interface ShortcutsMicHost : GameScreenHost {
     fun quitGame(chosen: Boolean, autoState: Boolean)
     fun saveToSlot(slot: Int)
     fun loadFromSlot(slot: Int)
+    /** Shows [text] over the picture for [ms]. */
+    fun showNotice(text: String, ms: Long)
+    /** Presses the game's Turbo Button as turbo while [down]; the release lets go of what the press pressed. */
+    fun holdTurbo(down: Boolean)
 }
 
 /**
- * The game's shortcuts (bound keys, the touch shortcut buttons, a pad skin's SAVE / LOAD / REWIND / FAST) and the DS / 3DS
- * Mic toggle. Built at launch ([launch]); the actions themselves (speed, reset, quit, slots) stay [host]'s. Main thread.
- * Constructed with the activity: [micPrompt] must be registered before it is created.
+ * The game's shortcuts (bound keys, the touch shortcut buttons, a pad skin's SAVE / LOAD / REWIND / FAST), the DS / 3DS
+ * Mic toggle and the turbo fire toggles. Built at launch ([launch]); the actions themselves (speed, reset, quit, slots)
+ * stay [host]'s. Main thread. Constructed with the activity: [micPrompt] must be registered before it is created.
  */
 internal class ShortcutsMicController(
     private val host: ShortcutsMicHost,
@@ -74,6 +82,8 @@ internal class ShortcutsMicController(
         applyMic()
     }
     private val micAccess by lazy { AndroidMicAccess(host.activity) { micPrompt.launch(android.Manifest.permission.RECORD_AUDIO) } }
+    /** The session's turbo fire ([TurboControl]): none at every launch. */
+    private var turbo = TurboControl()
     // What [applyShortcuts] last built: the touch buttons' actions ([refreshTouchShortcuts]).
     private var effectiveShortcuts: EffectiveShortcuts? = null
     /** The touch shortcut buttons the pads draw: snapshot state, read in the pads' composition. */
@@ -91,15 +101,23 @@ internal class ShortcutsMicController(
     private var shortcutClaimed: List<ClaimedInput> = ConsoleHotkeys.always
     var shortcutOverrides: ShortcutOverrides = ShortcutOverrides.NONE
         private set
+    // Controls → Turbo's values, read at launch, and this console's or game's over them, edited live.
+    private var turboBase = TurboValues.NONE
+    var turboOverrides: TurboValues = TurboValues.NONE
+        private set
+
+    /** Turbo fire as the game reads it now: the cadence and the button Hold Turbo fires. */
+    val turboSettings: TurboSettings get() = turboOverrides.over(turboBase)
 
     /**
      * The launch's shortcuts and Mic toggle. Shortcuts: the base with this console's and game's [overrides], less what a
      * built-in hotkey owns. netplay: they stay bound but do nothing, as fast forward, rewind and reset would desync the
      * players. A link session's end turns them back on ([onSessionEnded]); a lockstep session's does not: the game played
      * on alone after it keeps them off, as it has no save states. DS / 3DS: the Mic toggle, off; netplay hides it (as the
-     * speed shortcuts) until a link session's end.
+     * speed shortcuts) until a link session's end. Turbo fire: none; netplay ignores its toggles until a link session's end;
+     * its values: Controls → Turbo's with this console's and game's [turboValues] over them.
      */
-    fun launch(microphone: Boolean, netplay: Boolean, tag: String, overrides: ShortcutOverrides, saveStates: Boolean) {
+    fun launch(microphone: Boolean, netplay: Boolean, tag: String, overrides: ShortcutOverrides, turboValues: TurboValues, saveStates: Boolean) {
         canMic = microphone
         canSaveStates = saveStates
         mic = if (canMic) MicControl(micAccess.usable).apply {
@@ -107,15 +125,19 @@ internal class ShortcutsMicController(
             setAsked(host.settings.micAsked)
             setSession(netplay = netplay)
         } else null
+        turbo = TurboControl().apply { setSession(netplay = netplay) }
         shortcutBase = Shortcuts.decodeBase(host.settings.shortcuts)
         shortcutClaimed = ConsoleHotkeys.claimed(tag)
+        turboBase = TurboValues.decode(host.settings.turbo)
         applyShortcuts(overrides)
+        applyTurbo(turboValues)
         applyMic()
     }
 
-    /** A link session ended and the game is a local one: the Mic toggle shows again, off. */
+    /** A link session ended and the game is a local one: the Mic toggle shows again, off, and turbo toggles work. */
     fun onSessionEnded() {
         mic?.setSession(netplay = false)
+        turbo.setSession(netplay = false)
         applyMic()
         refreshTouchShortcuts()
     }
@@ -132,6 +154,14 @@ internal class ShortcutsMicController(
             if (down && mic != null) { if (host.settings.micButtonShown) toggleMic() else host.toast("Show the mic button from the Mic tile first") }
             return
         }
+        action.turbo?.let { button ->
+            if (down) toggleTurbo(action, button)
+            return
+        }
+        if (action == ShortcutAction.HOLD_TURBO) {
+            if (!down || turbo.allowed) host.holdTurbo(down)
+            return
+        }
         when (host.speed.onAction(action, down)) {
             SpeedEffect.AskReset -> host.askReset()
             SpeedEffect.SaveAndQuit -> host.quitGame(chosen = true, autoState = true)   // the menu's Save & Quit
@@ -139,6 +169,15 @@ internal class ShortcutsMicController(
             SpeedEffect.LoadState -> quickState(save = false)
             null -> Unit
         }
+    }
+
+    /** Whether [button]'s presses fire turbo now (its Toggle Turbo shortcut turned it on). */
+    fun isTurbo(button: NxButton): Boolean = button in turbo.buttons
+
+    private fun toggleTurbo(action: ShortcutAction, button: NxButton) {
+        val on = turbo.toggle(button) ?: return
+        host.showNotice("${touchShortcutLabel(action)} ${if (on) "on" else "off"}", TURBO_NOTICE_MS)
+        refreshTouchShortcuts()
     }
 
     /** Save state / Load state from a shortcut: the save-state slot last used, as the in-game menu's. */
@@ -209,7 +248,7 @@ internal class ShortcutsMicController(
     fun refreshTouchShortcuts() {
         val speed = host.speed
         val before = touchShortcuts.value.keys
-        touchShortcuts.value = visibleTouchShortcuts(effectiveShortcuts, speed.output, speed.inSession, rewind = speed.rewindShown)
+        touchShortcuts.value = visibleTouchShortcuts(effectiveShortcuts, speed.output, speed.inSession, rewind = speed.rewindShown, turbo = turbo.buttons)
         padLayout.refreshSkinShortcuts()
         dual.refreshDualPanel()   // its touch buttons' tiles
         // A button coming or going changes the landscape pad's second row, so its height and reach: lay out again.
@@ -228,7 +267,17 @@ internal class ShortcutsMicController(
         refreshTouchShortcuts()
     }
 
-    fun publishShortcuts(model: InGameMenuModel) = model.setShortcuts(shortcutBase, shortcutOverrides, shortcutClaimed, host.canRewind, canMic, canSaveStates)
+    /** This console's or game's turbo [values] from now on; the core's cadence follows at once. */
+    fun applyTurbo(values: TurboValues) {
+        turboOverrides = values
+        host.retroView?.let { v -> turboSettings.let { v.setTurboCadence(it.period, it.pressedFrames) } }
+    }
+
+    /** Hands [model] the shortcuts and turbo values in effect: the bases, this console's or game's overrides, the hotkeys. */
+    fun publishShortcuts(model: InGameMenuModel) {
+        model.setShortcuts(shortcutBase, shortcutOverrides, shortcutClaimed, host.canRewind, canMic, canSaveStates)
+        model.setTurbo(turboBase, turboOverrides)
+    }
 
     /**
      * The pad's fixed mic button ([PadMic]): the session's Mic toggle on DS / 3DS while the Mic tile shows it
@@ -284,5 +333,9 @@ internal class ShortcutsMicController(
         padMicState.value = if (m.shown && host.settings.micButtonShown) PadMic(m.on, ::toggleMic) else null
         menu.menuModel?.let(menu::publishSpeed)
         dual.refreshDualPanel()
+    }
+
+    private companion object {
+        const val TURBO_NOTICE_MS = 1500L   // "Turbo A on" / "Turbo A off"
     }
 }

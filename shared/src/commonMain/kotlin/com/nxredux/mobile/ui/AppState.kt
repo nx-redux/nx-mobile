@@ -13,6 +13,7 @@ import com.nxredux.mobile.kids.UnlockChip
 import com.nxredux.mobile.shortcuts.PadModel
 import com.nxredux.mobile.shortcuts.ShortcutAction
 import com.nxredux.mobile.shortcuts.ShortcutSet
+import com.nxredux.mobile.shortcuts.Shortcuts
 import com.nxredux.mobile.shortcuts.TouchSlot
 import com.nxredux.mobile.update.AppRelease
 import com.nxredux.mobile.update.UpdateController
@@ -63,6 +64,7 @@ import com.nxredux.mobile.library.withPlaylists
 import com.nxredux.mobile.options.CoreOptionSource
 import com.nxredux.mobile.options.EmulatorPage
 import com.nxredux.mobile.options.NoCoreOptions
+import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.runner.Console
 import com.nxredux.mobile.runner.DsMenu
@@ -332,6 +334,8 @@ internal const val SYSTEM_BUTTONS_NO_CONTROLLER = "Connect a controller to set i
 internal const val SYSTEM_BUTTON_PROMPT = "Press a button…"
 /** Both Shortcuts pages' line in place of the bind rows while no controller is connected (the on-screen pad binds nothing). */
 internal const val SHORTCUTS_NO_CONTROLLER = "Connect a controller to bind buttons. On the on-screen pad, use Touch button 1 and 2 instead."
+/** Every Turbo page's line in place of its bind rows while no controller is connected; its values stay. */
+internal const val TURBO_NO_CONTROLLER = "Connect a controller to bind buttons. On the on-screen pad, give a touch button a turbo action in Shortcuts."
 
 /** How long a notice stays before it clears itself. */
 private const val NOTICE_MILLIS = 3_000L
@@ -433,6 +437,8 @@ class AppState(
     )
     /** The action a Shortcuts bind row is waiting on a press for; while set the platform hands raw keys to [captureKey] first. */
     val capturingShortcut: StateFlow<ShortcutAction?> get() = controlBindings.capturingShortcut
+    /** A press to bind waits: a Shortcuts or Turbo bind row, here or on an emulator page's Turbo list. */
+    val bindWaits: Boolean get() = controlBindings.capturingShortcut.value != null || emulatorSettings.bindWaits
     /** A picture holder whose release threw ([PictureHolderSet.release]): logged, as the memory callback logs its own. */
     internal fun pictureReleaseFailed(name: String, error: Throwable) = deps.log("picture holder $name did not release: $error")
     /** A raw key from the platform, before it maps to an [NxButton]: true when press to bind (Button Mapping's, then Shortcuts') took it. */
@@ -447,6 +453,7 @@ class AppState(
         if (settingsContent.controllerConnected == connected) return
         settingsContent.controllerConnected = connected
         refreshSettingsOn(SettingsSection.APPEARANCE)
+        emulatorSettings.onControllerConnected(connected)
     }
 
     private val _rowEdit = MutableStateFlow<RowEdit?>(null)
@@ -876,6 +883,9 @@ class AppState(
             override fun kidsRows(): List<SettingsRow> = kidsUi.kidsRows()
             override fun kidsSetEnabled(on: Boolean) = kidsUi.kidsSetEnabled(on)
             override fun shortcutRows(): List<SettingsRow> = controlBindings.shortcutRows()
+            override fun turboRows(): List<SettingsRow> = controlBindings.turboRows()
+            override fun turboValues(): TurboValues = controlBindings.turboValues()
+            override fun setTurboValue(key: String, value: String) = controlBindings.setTurboValue(key, value)
             override fun systemButtonRows(): List<SettingsRow> = controlBindings.systemButtonRows()
             override fun shortcutSet(): ShortcutSet = controlBindings.shortcutSet()
             override fun setTouch(slot: TouchSlot, action: ShortcutAction?) = controlBindings.setTouch(slot, action)
@@ -912,6 +922,7 @@ class AppState(
             override fun syncArtLayout() = this@AppState.syncArtLayout()
             override fun rebuildHomeTab() = this@AppState.rebuildHomeTab()
             override fun clearShortcuts() = controlBindings.clearShortcuts()
+            override fun resetTurbo() = controlBindings.resetTurbo()
             override fun resetSystemButtons() = controlBindings.resetSystemButtons()
         },
     )
@@ -1186,7 +1197,7 @@ class AppState(
      */
     fun onBackground() {
         kidsUi.kidsCloseUnlock()   // the unlock PIN or sheet never waits behind another app for the kid to come back to
-        if ((_screen.value as? Screen.Settings)?.section == SettingsSection.SHORTCUTS) { controlBindings.closeShortcuts(); settingsUi.refreshSettings() }
+        if ((_screen.value as? Screen.Settings)?.section in BIND_PAGES) { controlBindings.closeShortcuts(); settingsUi.refreshSettings() }
         scope.launch { libraryIndex.flushArt() }
         artworkController?.let { c -> scope.launch { c.flushOptions() } }
     }
@@ -2487,6 +2498,8 @@ class AppState(
         val touch = settingsUi.settingTouchRow(_selection.value.index) ?: return false
         return when {
             button == NxButton.A && touch.choices.size >= 2 && touch.control == NxSettingControl.PICKER -> openEmulatorPicker(s)
+            // A Turbo bind row's X is None, not its info.
+            button == NxButton.X && s.rows.getOrNull(_selection.value.index) is EmulatorRow.TurboBind -> false
             button == NxButton.X -> { if (settingsUi.selectedSettingShowsInfo()) showSettingInfo(_selection.value.index); true }
             else -> false
         }
@@ -3629,6 +3642,7 @@ class AppState(
                     SettingsKind.BUTTON_LAYOUT_ORIENTATION -> row.landscape?.let(settingsContent::openSkinEditor)
                     SettingsKind.BUTTON_LAYOUT_RESET -> _screen.value = s.copy(confirmReset = true)   // asks first
                     SettingsKind.SHORTCUTS -> settingsUi.openSubPage(s, SettingsSection.SHORTCUTS)
+                    SettingsKind.TURBO -> settingsUi.openSubPage(s, SettingsSection.TURBO)
                     SettingsKind.SYSTEM_BUTTONS -> settingsUi.openSubPage(s, SettingsSection.SYSTEM_BUTTONS)
                     SettingsKind.GPU_DRIVER -> if (row.enabled) settingsUi.openSubPage(s, SettingsSection.GPU_DRIVER)   // dimmed: the reason is all it says
                     SettingsKind.GPU_DRIVER_ITEM -> row.gpuDriver?.let(settingsContent::gpuDriverRowA)
@@ -3758,6 +3772,9 @@ class AppState(
         gpuDriverCrashed = { path -> GpuDriverCrash.crashed(deps.settings.gpuDriverCrashes, path) },
         clearGpuDriverCrash = { path -> deps.settings.gpuDriverCrashes = GpuDriverCrash.clearGame(deps.settings.gpuDriverCrashes, path).takeIf { it.isNotEmpty() } },
         alwaysListed = { if (deps.linkRomCache != null) listOf(EmulatorRows.CABLE_LINK_TAG) else emptyList() },
+        shortcutBase = { Shortcuts.decodeBase(deps.settings.shortcuts) },
+        turboBase = { TurboValues.decode(deps.settings.turbo) },
+        controllerConnected = { settingsContent.controllerConnected },
     )
 
     // --- Tools -> Artwork: AppState hosts the controller (index writes stay here); the pages live in ArtworkScreenController ---
@@ -4725,6 +4742,7 @@ class AppState(
         if (settingsUi.closePopup()) return true   // a touch chooser or a Settings row's info popup: Back closes it
         if (controlBindings.capturingShortcut.value != null) { controlBindings.cancelCapture(); return true }   // press to bind: Back cancels it, the page stays
         if (emulatorSettings.cancelMapping()) return true   // likewise a Button Mapping wait
+        if (emulatorSettings.cancelBind()) return true   // likewise an emulator page's Turbo bind row
         if (controlBindings.systemButtonWaiting != null) { controlBindings.systemButtonWaiting = null; settingsUi.refreshSettings(); return true }   // likewise System buttons' wait
         if (_androidGamesAsk.value != null) { answerAndroidGames(false); return true }   // the dialog's B: Not now
         if (_firstTip.value != null) { answerTip(hide = true); return true }   // a tip's B: Don't show again

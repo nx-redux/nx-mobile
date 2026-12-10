@@ -18,18 +18,28 @@ import com.nxredux.mobile.gpudriver.GpuDriver
 import com.nxredux.mobile.gpudriver.GpuDriverChoice
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.options.EmulatorSettings
+import com.nxredux.mobile.options.FrontendOption
 import com.nxredux.mobile.options.GpuDriverOptions
 import com.nxredux.mobile.options.GraphicsApiOptions
 import com.nxredux.mobile.options.OptionGroup
 import com.nxredux.mobile.options.Ps2Options
+import com.nxredux.mobile.options.TurboOptions
+import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.runner.ButtonMap
 import com.nxredux.mobile.runner.ButtonMapRows
 import com.nxredux.mobile.runner.CoreDescriptor
 import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.MapKey
 import com.nxredux.mobile.runner.Res3dConsole
+import com.nxredux.mobile.shortcuts.CaptureResult
+import com.nxredux.mobile.shortcuts.ConsoleHotkeys
 import com.nxredux.mobile.shortcuts.KeyCodes
+import com.nxredux.mobile.shortcuts.KeyLabels
+import com.nxredux.mobile.shortcuts.ShortcutAction
 import com.nxredux.mobile.shortcuts.ShortcutCapture
+import com.nxredux.mobile.shortcuts.ShortcutOverrides
+import com.nxredux.mobile.shortcuts.ShortcutSet
+import com.nxredux.mobile.shortcuts.Shortcuts
 import com.nxredux.mobile.storage.EmulatorConfigStore
 import com.nxredux.mobile.ui.nx.InGameMenuModel
 import com.nxredux.mobile.ui.nx.ListSelection
@@ -78,6 +88,17 @@ sealed interface EmulatorRow {
     data class MapCombo(val label: String, val keys: String) : EmulatorRow
     /** The Button Mapping list's last row: every button back on its own key. */
     data object ResetButtonMap : EmulatorRow
+    /** The page's Controls: opens its Turbo list. */
+    data object Turbo : EmulatorRow
+    /**
+     * A Turbo list's bind row: [action] on [value] (its button or combo, None), [inherited] from Controls → Shortcuts;
+     * [waiting] for a press; [blockedNote]: a console hotkey has the button, so it shows Unavailable.
+     */
+    data class TurboBind(
+        val action: ShortcutAction, val value: String, val inherited: Boolean, val waiting: Boolean = false, val blockedNote: String? = null,
+    ) : EmulatorRow
+    /** A Turbo list's value row: [option] on [value], [inherited] from Controls → Turbo. */
+    data class TurboValue(val option: FrontendOption, val value: String, val inherited: Boolean) : EmulatorRow
 }
 
 /** App-wide Settings rows a page shows last, under [label]: Cable Link's on mGBA's page ([EmulatorRows.hostsCableLink]). */
@@ -111,12 +132,13 @@ object EmulatorRows {
         val core = page.core
         if (category != null) return core.orEmpty().let { CoreOptionFilter.inCategory(it, category) }.map { EmulatorRow.Core(it, inCategory = true) }
         // The app's settings by what they are for, a header per group (Display, Controls, Gameplay, Multiplayer, Audio), a gap
-        // between; Controls ends with Button Mapping, the console's or the game's.
+        // between; Controls ends with Turbo and Button Mapping, the console's or the game's.
         val byGroup = OptionGroup.grouped(page.console) { it.option.key }.toMap()
         val mapping = page.mapRows.isNotEmpty()
         val appGroups = OptionGroup.entries.mapNotNull { g ->
+            val controls = listOf(EmulatorRow.Turbo) + if (mapping) listOf(EmulatorRow.ButtonMapping) else emptyList()
             val rows = byGroup[g].orEmpty().map<ConsoleRow, EmulatorRow>(EmulatorRow::Console) +
-                if (g == OptionGroup.CONTROLS && mapping) listOf(EmulatorRow.ButtonMapping) else emptyList()
+                if (g == OptionGroup.CONTROLS) controls else emptyList()
             rows.takeIf { it.isNotEmpty() }?.let { g to it }
         }
         return buildList {
@@ -165,6 +187,26 @@ object EmulatorRows {
             ButtonMapRows.combos(page.tag).map { EmulatorRow.MapCombo(it.label, it.keys(page.buttonMap)) } +
             EmulatorRow.ResetButtonMap
 
+    /**
+     * [page]'s Turbo list: Hold Turbo's bind row, the turbo values, then the Toggle Turbo bind rows, each [inherited] while
+     * the page's file leaves it to [shortcutBase] or [turboBase]; [waiting]'s row waits for a press. Without a
+     * [controller], [TURBO_NO_CONTROLLER] stands in for the bind rows.
+     */
+    fun turbo(page: EmulatorPage, shortcutBase: ShortcutSet, turboBase: TurboValues, waiting: ShortcutAction?, controller: Boolean): List<EmulatorRow> {
+        val effective = Shortcuts.effective(shortcutBase, page.shortcuts, ConsoleHotkeys.claimed(page.tag), canRewind = true)
+        fun bind(a: ShortcutAction) = EmulatorRow.TurboBind(
+            a, effective.bindings[a]?.let(KeyLabels::label) ?: NONE_LABEL, a !in page.shortcuts.bindings, a == waiting, effective.blocked[a]?.note,
+        )
+        val values = TurboOptions.table.map { o -> EmulatorRow.TurboValue(o, turboValue(page, turboBase, o), o.key !in page.turbo.values) }
+        if (!controller) return listOf<EmulatorRow>(EmulatorRow.Notice(TURBO_NO_CONTROLLER)) + values
+        return listOf(bind(ShortcutAction.HOLD_TURBO)) + values + ShortcutAction.entries.filter { it.turbo != null }.map(::bind)
+    }
+
+    /** [o]'s value on [page]: its file's, else [turboBase]'s, else the row default. */
+    fun turboValue(page: EmulatorPage, turboBase: TurboValues, o: FrontendOption): String = page.turbo.values[o.key] ?: turboBase.values[o.key] ?: o.default
+
+    private const val NONE_LABEL = "None"
+
     fun firstSelectable(rows: List<EmulatorRow>): Int = rows.indexOfFirst { it.selectable }.coerceAtLeast(0)
 
     /** The next selectable row [delta] steps from [index], wrapping; [index] itself when none other is. */
@@ -192,6 +234,9 @@ object EmulatorRows {
                 is EmulatorRow.MapBind -> r is EmulatorRow.MapBind && r.job == previous.job
                 is EmulatorRow.MapCombo -> r is EmulatorRow.MapCombo && r.label == previous.label
                 EmulatorRow.ResetButtonMap -> r == EmulatorRow.ResetButtonMap
+                EmulatorRow.Turbo -> r == EmulatorRow.Turbo
+                is EmulatorRow.TurboBind -> r is EmulatorRow.TurboBind && r.action == previous.action
+                is EmulatorRow.TurboValue -> r is EmulatorRow.TurboValue && r.option.key == previous.option.key
                 else -> false
             }
         }
@@ -271,6 +316,11 @@ internal class EmulatorSettingsController(
     private val clearGpuDriverCrash: (gamePath: String) -> Unit = {},
     /** The phone's GPU name (GL_RENDERER; null: unknown), asked once, for a core with a Vulkan path. */
     private val gpuName: suspend () -> String? = { null },
+    /** Controls → Shortcuts and Controls → Turbo as stored: what a page's Turbo list inherits. */
+    private val shortcutBase: () -> ShortcutSet = { ShortcutSet.EMPTY },
+    private val turboBase: () -> TurboValues = { TurboValues.NONE },
+    /** A controller is connected: the Turbo list shows its bind rows only with one. */
+    private val controllerConnected: () -> Boolean = { true },
 ) {
     private var gpu: String? = null   // [gpuName] once it answered
     private val lock = Mutex()
@@ -281,6 +331,9 @@ internal class EmulatorSettingsController(
     private var mapping: MapKey? = null                  // the job whose Button Mapping row waits for a press ([captureKey])
     private var mapRefused = false                       // the wait took a key that can't bind: its row says which can
     private val mapHeld = HashSet<Int>()                 // keys pressed since a wait began: their releases stay the wait's
+    private var binding: ShortcutAction? = null          // the Turbo list's action waiting for a press ([captureKey])
+    private var bindCapture = ShortcutCapture()          // press to bind for it, refusing the console's hotkeys
+    private var bindTag: String? = null                  // the tag [bindCapture] refuses the hotkeys of
 
     companion object {
         /**
@@ -367,6 +420,12 @@ internal class EmulatorSettingsController(
                     screen.value = s.copy(rows = rows, buttonMapping = false)
                     selection.value = ListSelection(rows.indexOf(EmulatorRow.ButtonMapping).coerceAtLeast(0), rows.size)
                 }
+                s.turbo -> {
+                    endBind()
+                    val rows = rows(s.page, null, s.game)
+                    screen.value = s.copy(rows = rows, turbo = false)
+                    selection.value = ListSelection(rows.indexOf(EmulatorRow.Turbo).coerceAtLeast(0), rows.size)
+                }
                 s.category != null -> {
                     val rows = rows(s.page, null, s.game)
                     screen.value = s.copy(rows = rows, category = null)
@@ -409,9 +468,15 @@ internal class EmulatorSettingsController(
     private fun rows(page: EmulatorPage, category: String?, game: Listed?): List<EmulatorRow> =
         EmulatorRows.build(page, category, if (category == null) host.appSection(page, game) else null)
 
-    /** [s]'s rows for [page]: its Button Mapping list while that is open, else [rows]. */
-    private fun rowsOf(s: Screen.EmulatorOptions, page: EmulatorPage): List<EmulatorRow> =
-        if (s.buttonMapping) EmulatorRows.buttonMapping(page, mapping, mapRefused) else rows(page, s.category, s.game)
+    /** [s]'s rows for [page]: its Button Mapping or Turbo list while one is open, else [rows]. */
+    private fun rowsOf(s: Screen.EmulatorOptions, page: EmulatorPage): List<EmulatorRow> = when {
+        s.buttonMapping -> EmulatorRows.buttonMapping(page, mapping, mapRefused)
+        s.turbo -> turboRows(page)
+        else -> rows(page, s.category, s.game)
+    }
+
+    private fun turboRows(page: EmulatorPage): List<EmulatorRow> =
+        EmulatorRows.turbo(page, shortcutBase(), turboBase(), binding, controllerConnected())
 
     private fun build(tag: String, d: CoreDescriptor, game: Listed?, files: Pair<ConfigFile?, ConfigFile?>): EmulatorPage {
         val screen = screenClass()
@@ -479,12 +544,21 @@ internal class EmulatorSettingsController(
         }
         // A pad's keys are the wait's ([captureKey]), so a press here is a touch: it ends the wait, and B does nothing more.
         if (mapping != null) { endMapping(); if (button == NxButton.B) return }
+        if (binding != null) { endBind(); if (button == NxButton.B) return }
         val row = s.rows.getOrNull(selection.value.index)
         when (button) {
             NxButton.UP -> selection.value = ListSelection(EmulatorRows.step(s.rows, selection.value.index, -1), s.rows.size)
             NxButton.DOWN -> selection.value = ListSelection(EmulatorRows.step(s.rows, selection.value.index, 1), s.rows.size)
-            NxButton.LEFT -> if (row is EmulatorRow.App) stepApp(row, -1) else change(s, row) { page, key -> nextValue(page, key, -1) }
-            NxButton.RIGHT -> if (row is EmulatorRow.App) stepApp(row, 1) else change(s, row) { page, key -> nextValue(page, key, 1) }
+            NxButton.LEFT -> when (row) {
+                is EmulatorRow.App -> stepApp(row, -1)
+                is EmulatorRow.TurboValue -> stepTurbo(s, row.option, -1)
+                else -> change(s, row) { page, key -> nextValue(page, key, -1) }
+            }
+            NxButton.RIGHT -> when (row) {
+                is EmulatorRow.App -> stepApp(row, 1)
+                is EmulatorRow.TurboValue -> stepTurbo(s, row.option, 1)
+                else -> change(s, row) { page, key -> nextValue(page, key, 1) }
+            }
             NxButton.A -> when (row) {
                 is EmulatorRow.Console, is EmulatorRow.Core -> change(s, row) { page, key -> nextValue(page, key, 1) }
                 // A value row steps forward, as RIGHT (a picker's A opens it before this: AppState); Clear clears.
@@ -507,6 +581,22 @@ internal class EmulatorSettingsController(
                 }
                 is EmulatorRow.MapBind -> if (!row.locked) { mapping = row.job; mapRefused = false; refreshMapping() }
                 EmulatorRow.ResetButtonMap -> writeMap(s) { ButtonMap.DEFAULT }
+                EmulatorRow.Turbo -> {
+                    val rows = turboRows(s.page)
+                    val open = s.copy(rows = rows, turbo = true)
+                    screen.value = open
+                    selection.value = ListSelection(EmulatorRows.firstSelectable(rows), rows.size)
+                    reload(open)
+                }
+                is EmulatorRow.TurboBind -> startBind(s, row.action)
+                is EmulatorRow.TurboValue -> stepTurbo(s, row.option, 1)
+                else -> Unit
+            }
+            // A Turbo bind row: X None here, Y back to Controls → Shortcuts; a value Y back to Controls → Turbo.
+            NxButton.X -> if (row is EmulatorRow.TurboBind) writeTurbo(s) { p -> p.shortcuts.withBinding(row.action, null) to p.turbo }
+            NxButton.Y -> when (row) {
+                is EmulatorRow.TurboBind -> writeTurbo(s) { p -> p.shortcuts.inheriting(row.action) to p.turbo }
+                is EmulatorRow.TurboValue -> writeTurbo(s) { p -> p.shortcuts to p.turbo.inheriting(row.option.key) }
                 else -> Unit
             }
             NxButton.B -> back(s)
@@ -525,6 +615,7 @@ internal class EmulatorSettingsController(
             Triple(CoreOptionFilter.rowLabel(o, row.inCategory), values.map { v -> CoreOptionFilter.valueLabel(o.copy(value = v)) }, values.indexOf(o.value))
         }
         is EmulatorRow.App -> row.choices?.takeIf { row.row.enabled }?.let { Triple(row.row.label, it.labels, it.index) }
+        is EmulatorRow.TurboValue -> row.option.let { o -> Triple(o.label, o.values.map(o::labelOf), o.values.indexOf(row.value)) }
         else -> null
     }
 
@@ -535,6 +626,7 @@ internal class EmulatorSettingsController(
         val (_, labels, current) = choices(s) ?: return
         if (index !in labels.indices || index == current) return
         if (row is EmulatorRow.App) { host.chooseAppRow(row.row, index); showAppRows(); return }
+        if (row is EmulatorRow.TurboValue) { setTurbo(s, row.option.key, row.option.values[index]); return }
         val value = when (row) {
             is EmulatorRow.Console -> row.row.option.values[index]
             is EmulatorRow.Core -> CoreOptionFilter.visibleValues(row.option)[index]
@@ -600,16 +692,124 @@ internal class EmulatorSettingsController(
         }
     }
 
+    /** A Turbo list's value [key] set to [value] in the page's file. */
+    private fun setTurbo(s: Screen.EmulatorOptions, key: String, value: String) = writeTurbo(s) { p -> p.shortcuts to p.turbo.with(key, value) }
+
+    /** Turbo value [o] stepped [delta] places from what the page shows, wrapping, and written. */
+    private fun stepTurbo(s: Screen.EmulatorOptions, o: FrontendOption, delta: Int) = writeTurbo(s) { p ->
+        val i = o.values.indexOf(EmulatorRows.turboValue(p, turboBase(), o))
+        p.shortcuts to p.turbo.with(o.key, o.values[if (i < 0) 0 else (i + delta).mod(o.values.size)])
+    }
+
+    /**
+     * The page's shortcut overrides and turbo values changed to [next] of what its file has now: written as its
+     * `nx_bind_*` and `nx_turbo_*` lines, the ones it no longer has dropped, then shown. Nothing is written when they stay.
+     */
+    private fun writeTurbo(s: Screen.EmulatorOptions, next: (EmulatorPage) -> Pair<ShortcutOverrides, TurboValues>) {
+        val d = descriptorOf(s) ?: return
+        val tag = s.page.tag
+        val game = s.game
+        val rom = game?.game?.fileName
+        scope.launch {
+            lock.withLock {
+                val page = withContext(work) {
+                    tryOrAny({
+                        error.value = "Could not save the setting"
+                        tryOrNull { readPage(tag, d, game) }
+                    }) {
+                        val files = configs.read(tag, d.id, rom)
+                        val page = build(tag, d, game, files)
+                        val (shortcuts, turbo) = next(page)
+                        if (shortcuts == page.shortcuts && turbo == page.turbo) return@withContext page
+                        val lines = Shortcuts.toConfig(shortcuts) + TurboValues.toConfig(turbo)
+                        val dropBinds = Shortcuts.droppedOnSave(shortcuts)
+                        val dropTurbo = TurboValues.droppedOnSave(turbo)
+                        val drop = { key: String -> dropBinds(key) || dropTurbo(key) }
+                        if (rom == null) {
+                            val text = EmulatorSettings.consoleEdit(files.first, lines, drop)
+                            configs.writeConsole(tag, d.id, text)
+                            build(tag, d, game, CoreConfig.parse(text) to files.second)
+                        } else {
+                            val text = EmulatorSettings.gameEdit(page, files.first, files.second, lines, drop)
+                            configs.writeGame(tag, d.id, rom, text)
+                            build(tag, d, game, files.first to CoreConfig.parse(text))
+                        }
+                    }
+                }
+                page?.let { show(s, it) }
+            }
+        }
+    }
+
+    /** A Turbo bind row waits for a press: the platform hands raw keys to [captureKey] first. */
+    val bindWaits: Boolean get() = binding != null && (screen.value as? Screen.EmulatorOptions)?.turbo == true
+
+    private fun startBind(s: Screen.EmulatorOptions, action: ShortcutAction) {
+        // A new capture only for another console's hotkeys: the old one's held keys must keep their releases swallowed.
+        if (bindTag != s.page.tag) { bindCapture.cancel(); bindCapture = ShortcutCapture(ConsoleHotkeys.claimed(s.page.tag)); bindTag = s.page.tag }
+        bindCapture.start()
+        binding = action
+        refreshTurbo()
+    }
+
+    private fun endBind() {
+        if (binding == null) return
+        binding = null
+        bindCapture.cancel()
+        refreshTurbo()
+    }
+
+    /** Ends a Turbo bind row's wait without a binding (the system Back); false when none waits. */
+    fun cancelBind(): Boolean {
+        if (!bindWaits) return false
+        endBind()
+        return true
+    }
+
+    /** A controller came or went: the open Turbo list shows its bind rows only with one, so a wait ends when it goes. */
+    fun onControllerConnected(connected: Boolean) {
+        if (!connected) endBind()
+        refreshTurbo()
+    }
+
+    /** The open Turbo list redrawn for a wait starting or ending; nothing is read. */
+    private fun refreshTurbo() {
+        val cur = screen.value as? Screen.EmulatorOptions ?: return
+        if (cur.turbo) screen.value = cur.copy(rows = turboRows(cur.page))
+    }
+
+    /**
+     * A raw key while a Turbo bind row waits, and the release of any key pressed since: true when the wait took it. The
+     * press binds the row as Controls → Shortcuts' press to bind does ([ShortcutCapture]); a refused one says why.
+     */
+    private fun captureBindKey(keyCode: Int, down: Boolean): Boolean {
+        val s = screen.value as? Screen.EmulatorOptions
+        if (binding != null && s?.turbo != true) { binding = null; bindCapture.cancel() }   // a stale wait: never another page's keys
+        if (!bindCapture.takes(keyCode, down)) return false
+        val result = bindCapture.onKey(keyCode, down) ?: return true
+        val action = binding ?: return true
+        binding = null
+        refreshTurbo()
+        when (result) {
+            is CaptureResult.Bound -> s?.let { writeTurbo(it) { p -> p.shortcuts.withBinding(action, result.binding) to p.turbo } }
+            is CaptureResult.Refused -> host.showMessage(action.label, result.reason)
+            CaptureResult.Cancelled -> Unit
+        }
+        return true
+    }
+
     /** A Button Mapping row waits for a press: the platform hands raw keys to [captureKey] first. */
     val mappingWaits: Boolean get() = mapping != null && (screen.value as? Screen.EmulatorOptions)?.buttonMapping == true
 
     /**
-     * A raw key from the platform while a Button Mapping row waits, and the release of any key pressed since (system keys
-     * never): true when the wait took it. A pad key ([MapKey]) binds the waiting row, swapping with the key that had the
-     * job ([ButtonMap.bind]); Back cancels, since B is a key to bind here; any other key (START, SELECT, MENU, the d-pad,
-     * and the keys the console keeps: [ButtonMap.binds]) is refused and the wait goes on, its row saying which keys bind.
+     * A raw key from the platform while a Turbo bind row ([captureBindKey]) or a Button Mapping row waits, and the release
+     * of any key pressed since (system keys never): true when the wait took it. On Button Mapping a pad key ([MapKey])
+     * binds the waiting row, swapping with the key that had the job ([ButtonMap.bind]); Back cancels, since B is a key to
+     * bind there; any other key (START, SELECT, MENU, the d-pad, and the keys the console keeps: [ButtonMap.binds]) is
+     * refused and the wait goes on, its row saying which keys bind.
      */
     fun captureKey(keyCode: Int, down: Boolean): Boolean {
+        if (captureBindKey(keyCode, down)) return true
         val s = screen.value as? Screen.EmulatorOptions
         if (mapping != null && s?.buttonMapping != true) mapping = null   // a stale wait: never another page's keys
         if (keyCode in ShortcutCapture.SYSTEM || !(keyCode in mapHeld || (down && mapping != null))) return false

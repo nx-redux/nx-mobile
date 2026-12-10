@@ -1,6 +1,8 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.FakeRomsSource
+import com.nxredux.mobile.options.TurboOptions
+import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.FakeAppSettings
 import com.nxredux.mobile.shortcuts.KeyCodes
@@ -32,6 +34,7 @@ class ShortcutsSettingsTest {
         override var saveOnQuit = true
         override var onboardingStep: String? = null
         override var shortcuts = ""
+        override var turbo = ""
     }
 
     private val source = FakeRomsSource(
@@ -82,7 +85,7 @@ class ShortcutsSettingsTest {
         s.openShortcuts()
         val rows = s.page().rows
         val binds = rows.filter { it.kind == SettingsKind.SHORTCUT_BIND }
-        assertEquals(ShortcutAction.entries.map { it.label }, binds.map { it.label })
+        assertEquals(ShortcutAction.entries.filter { !it.firesTurbo }.map { it.label }, binds.map { it.label })
         assertTrue(binds.all { it.secondary == "None" })
         val touch = rows.filter { it.kind == SettingsKind.SHORTCUT_TOUCH }
         assertEquals(listOf("Touch button 1", "Touch button 2", "Touch button 3", "Touch button 4"), touch.map { it.label })
@@ -96,7 +99,7 @@ class ShortcutsSettingsTest {
         s.openShortcuts()
         val binds = s.page().rows.filter { it.kind == SettingsKind.SHORTCUT_BIND }
         assertEquals("Quit", binds.first { it.shortcut == ShortcutAction.SAVE_AND_QUIT }.label)
-        assertEquals(ShortcutAction.entries.filter { it != ShortcutAction.SAVE_AND_QUIT }.map { it.label },
+        assertEquals(ShortcutAction.entries.filter { it != ShortcutAction.SAVE_AND_QUIT && !it.firesTurbo }.map { it.label },
             binds.filter { it.shortcut != ShortcutAction.SAVE_AND_QUIT }.map { it.label })
     }
 
@@ -364,5 +367,82 @@ class ShortcutsSettingsTest {
         s.openSettings(SettingsSection.APPEARANCE)              // a two-pane category tap, say
         assertNull(s.capturingShortcut.value)
         assertFalse(s.captureKey(KeyCodes.BUTTON_R1, true))
+    }
+
+    // ------------------------------------------------------------------ Controls -> Turbo
+
+    /** Settings -> Controls -> Turbo, by its row. */
+    private fun AppState.openTurbo() {
+        openSettings(SettingsSection.CONTROLS)
+        select(page().rows.indexOfFirst { it.kind == SettingsKind.TURBO }); openSelected()
+        assertEquals(SettingsSection.TURBO, page().section)
+    }
+
+    private val toggleTurbo = ShortcutAction.entries.filter { it.turbo != null }.map { it.label }
+
+    @Test fun controlsHasTurboAfterShortcuts() = runTest {
+        val s = state()
+        s.openSettings(SettingsSection.CONTROLS)
+        val labels = s.page().rows.map { it.label }
+        assertEquals(labels.indexOf("Shortcuts") + 1, labels.indexOf("Turbo"))
+        assertEquals(SettingsKind.TURBO, s.row("Turbo").kind)
+    }
+
+    @Test fun turboPageRows() = runTest {
+        val s = state()
+        s.openTurbo()
+        assertEquals(listOf("Hold Turbo", "Turbo Button", "Turbo Period", "Turbo Duty Cycle") + toggleTurbo + RESET_DEFAULTS_LABEL, s.page().rows.map { it.label })
+        assertEquals(listOf("B", "4 frames", "Half Period"), s.page().rows.filter { it.kind == SettingsKind.TURBO_VALUE }.map { it.secondary })
+        assertTrue(s.page().rows.filter { it.kind == SettingsKind.SHORTCUT_BIND }.all { it.secondary == "None" })
+    }
+
+    @Test fun turboValueWrittenAtOnce() = runTest {
+        val settings = Settings()
+        val s = state(settings)
+        s.openTurbo()
+        s.select(s.page().rows.indexOfFirst { it.label == "Turbo Period" }); s.padStep(NxButton.RIGHT)
+        assertEquals(TurboValues(mapOf(TurboOptions.PERIOD to "5")), TurboValues.decode(settings.turbo))
+        assertEquals("5 frames", s.row("Turbo Period").secondary)
+    }
+
+    @Test fun turboBindingSavedOnClose() = runTest {
+        val settings = Settings()
+        val s = state(settings)
+        s.openTurbo()
+        s.bind(ShortcutAction.HOLD_TURBO); s.press(KeyCodes.BUTTON_R2)
+        assertEquals("R2", s.row("Hold Turbo").secondary)
+        s.onButton(NxButton.B)
+        assertEquals(mapOf(ShortcutAction.HOLD_TURBO to ShortcutBinding(null, KeyCodes.BUTTON_R2)), Shortcuts.decodeBase(settings.shortcuts).bindings)
+    }
+
+    // Each page's reset puts back only what it lists: Shortcuts' Clear all keeps the turbo bindings, Turbo's Reset the others.
+    @Test fun eachResetKeepsTheOtherPage() = runTest {
+        val r1 = ShortcutBinding(null, KeyCodes.BUTTON_R1)
+        val r2 = ShortcutBinding(null, KeyCodes.BUTTON_R2)
+        val settings = Settings().apply {
+            shortcuts = Shortcuts.encodeBase(ShortcutSet(mapOf(ShortcutAction.TOGGLE_FF to r1, ShortcutAction.HOLD_TURBO to r2), emptyMap()))
+            turbo = TurboValues.encode(TurboValues(mapOf(TurboOptions.PERIOD to "6")))
+        }
+        val s = state(settings)
+        s.openShortcuts()
+        s.select(s.page().rows.lastIndex); s.openSelected(); s.onButton(NxButton.A)
+        s.onButton(NxButton.B)
+        assertEquals(mapOf(ShortcutAction.HOLD_TURBO to r2), Shortcuts.decodeBase(settings.shortcuts).bindings)
+        settings.shortcuts = Shortcuts.encodeBase(ShortcutSet(mapOf(ShortcutAction.TOGGLE_FF to r1, ShortcutAction.HOLD_TURBO to r2), emptyMap()))
+        s.openTurbo()
+        s.select(s.page().rows.lastIndex); s.openSelected()
+        assertTrue(s.page().confirmReset)                       // Reset asks first
+        s.onButton(NxButton.A)
+        assertEquals("", settings.turbo)
+        s.onButton(NxButton.B)
+        assertEquals(mapOf(ShortcutAction.TOGGLE_FF to r1), Shortcuts.decodeBase(settings.shortcuts).bindings)
+    }
+
+    @Test fun turboTouchOnlyKeepsTheValues() = runTest {
+        val s = state()
+        s.onControllerConnected(false)
+        s.openTurbo()
+        assertEquals(listOf("Turbo Button", "Turbo Period", "Turbo Duty Cycle", RESET_DEFAULTS_LABEL), s.page().rows.filter { it.selectable }.map { it.label })
+        assertEquals(TURBO_NO_CONTROLLER, s.page().rows.first().label)
     }
 }

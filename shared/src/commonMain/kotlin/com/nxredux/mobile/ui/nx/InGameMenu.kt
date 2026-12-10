@@ -212,10 +212,12 @@ val LocalInGameTouchOnly = compositionLocalOf { false }
 
 /**
  * [hints] reduced to those a touch-only player has no other way to: the Achievements page's Locked only and Mute, a
- * Shortcuts row's None and Default. The rest are a tap on the row (A), the row's value (LEFT / RIGHT) or Back (B).
+ * Shortcuts or Turbo row's None and Default. The rest are a tap on the row (A), the row's value (LEFT / RIGHT) or Back (B).
  */
 internal fun touchOnlyHints(page: MenuPage, hints: List<Hint>): List<Hint> = when (page.kind) {
     PageKind.Achievements, PageKind.Shortcuts -> hints.filter { it.button == NxButton.X || it.button == NxButton.Y }
+    // A turbo value's X is its info, which the row's icon opens.
+    PageKind.Turbo -> hints.filter { it.button == NxButton.Y || it == NONE_HINT }
     else -> emptyList()
 }
 
@@ -968,7 +970,7 @@ private fun pageHints(page: MenuPage, row: MenuRow?, infoTruncated: Boolean, pan
     page.rows.isEmpty() -> listOf(Hint(NxButton.B, "Back"))   // e.g. an empty category: A does nothing
     page.kind == PageKind.Root && row is MenuRow.Slot ->
         listOf(Hint(NxButton.LEFT, "Slot"), Hint(NxButton.A, row.label), Hint(NxButton.B, "Resume"))
-    page.kind == PageKind.Shortcuts && row is MenuRow.Option -> shortcutHints(row)
+    (page.kind == PageKind.Shortcuts || page.kind == PageKind.Turbo) && row is MenuRow.Option -> shortcutHints(row, page.kind == PageKind.Turbo && row.choices.isNotEmpty(), infoTruncated)
     // Waiting for a key, every pad key binds (B too) and the row says Back cancels: no hints.
     page.kind == PageKind.ButtonMapping && row is MenuRow.Option ->
         if (row.valueLabel == SHORTCUT_PROMPT) emptyList() else if (!row.enabled) listOf(Hint(NxButton.B, "Back")) else listOf(Hint(NxButton.A, "Bind"), Hint(NxButton.B, "Back"))
@@ -999,17 +1001,21 @@ private fun pageHints(page: MenuPage, row: MenuRow?, infoTruncated: Boolean, pan
     }
 }
 
+/** X on a Shortcuts or Turbo bind row, or a touch button: None here. */
+private val NONE_HINT = Hint(NxButton.X, "None")
+
 /**
- * An Options → Shortcuts row: waiting for a press, only B Cancel (every other key is the press); a bind row's A Bind, a
- * touch button's Change and Choose; then X None (here) and Y Default (back to Controls → Shortcuts).
+ * An Options → Shortcuts or Turbo row: waiting for a press, only B Cancel (every other key is the press); a bind row's
+ * A Bind, a touch button's or turbo [value]'s Change and Choose; then X None (a value: X Info while [infoTruncated])
+ * and Y Default (back to Controls → Shortcuts or Turbo).
  */
-private fun shortcutHints(row: MenuRow.Option): List<Hint> = buildList {
+private fun shortcutHints(row: MenuRow.Option, value: Boolean, infoTruncated: Boolean): List<Hint> = buildList {
     if (row.valueLabel == SHORTCUT_PROMPT) { add(Hint(NxButton.B, "Cancel")); return@buildList }
     when {
         row.choices.isEmpty() -> add(Hint(NxButton.A, "Bind"))
         else -> add(Hint(NxButton.A, if (row.control == NxSettingControl.PICKER) "Choose" else "Change"))
     }
-    add(Hint(NxButton.X, "None"))
+    if (!value) add(NONE_HINT) else if (infoTruncated) add(Hint(NxButton.X, "Info"))
     add(Hint(NxButton.Y, "Default"))
     add(Hint(NxButton.B, "Back"))
 }
