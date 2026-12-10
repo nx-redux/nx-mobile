@@ -79,7 +79,8 @@ The rules are in three layers, each adding to the one above:
 - The hints sit at the start side's margin, in line with the tab words above, on every main menu tab, the Games tab
   and the game lists; only beside Home's pinned tools do they sit at the end. One on a phone held upright, two sideways.
 - A console, collection or tool row says A Open first, then its other hints.
-- A row of hints alone shows every hint that fits its width, dropping from the end; beside Home's pinned tools, the
+- A row of hints alone shows as many as fit its width, the least wanted left out first (A Open, Options, Details,
+  Netplay, then Recent and Search), drawn in pad order; beside Home's pinned tools, the
   first one (upright) or two.
 - The Games tab picks its hints by priority.
 
@@ -94,7 +95,7 @@ end, the hints over the bottom row. Consoles' logos and Collections' names take 
 the name and its games ("34 games"). A collection with games shows its first two games' pictures side by side
 (their square art, else the screenshot), its name at the lower left over a bottom fade; an empty one keeps its name
 alone. Tools keep the drawer's smaller square tiles in the fewest columns that fill the rows
-in view, the block centred across ([toolsGridUnits]) and, when it fits, from top to bottom ([toolsCentred]), the line saying the tool's place ("3 / 15"). The game lists keep their
+in view (64 wide at least on a small screen, not 80), the block centred across ([toolsGridUnits]) and, when it fits, from top to bottom ([toolsCentred]), the line saying the tool's place ("3 / 15"). The game lists keep their
 game name line, on two lines on every screen (40 tall, the grid 16 lower): the name and its place ("4 / 298"), then
 the console (the Games tab's) and the stats. Every tab's grid wraps UP from its top row to the bottom row. A selected tile is ringed as Home's (3
 black then 2 accent outside it), its logo, name or icon brightening from dim to full, never tinted the accent.

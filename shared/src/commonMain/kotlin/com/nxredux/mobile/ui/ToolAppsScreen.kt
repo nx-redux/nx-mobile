@@ -80,6 +80,7 @@ internal fun toolAppsTitle(pick: AppPick): String = if (pick == AppPick.GAMES) "
 /** The gap between the picker's tiles, dp (its sides are the page inset, [nxPageInset]). */
 internal const val TOOL_APPS_GAP = 8f
 internal const val TOOL_APPS_MIN_TILE = 80f      // a tile's narrowest width, dp
+internal const val TOOL_APPS_SMALL_MIN_TILE = 64f   // the Tools tab grid's on a small screen ([com.nxredux.mobile.ui.nx.toolsGridUnits])
 internal const val TOOL_APPS_ICON_SHARE = 0.6f   // an app icon's side, of its tile's width
 internal const val TOOL_APPS_ICON_MAX = 64f      // dp
 private const val TOOL_APPS_HIDDEN_ALPHA = 0.5f // a hidden app's icon and name: dimmed

@@ -171,9 +171,9 @@ internal const val TOOL_TILE_LINE = 1.15f
  * [TOOL_APPS_GAP] between, stretched to fill the row; each tile square (its icon alone, the selected tool's name in the
  * page's title); as many whole rows in view as the box holds (at least one), the rest scrolls.
  */
-internal fun gridFixedTools(bodyW: Float, bodyH: Float, insetStart: Float, insetEnd: Float): GridGeometry {
+internal fun gridFixedTools(bodyW: Float, bodyH: Float, insetStart: Float, insetEnd: Float, minTile: Float = TOOL_APPS_MIN_TILE): GridGeometry {
     val room = bodyW - insetStart - insetEnd
-    val columns = max(1, floor((room + TOOL_APPS_GAP) / (TOOL_APPS_MIN_TILE + TOOL_APPS_GAP)).toInt())
+    val columns = max(1, floor((room + TOOL_APPS_GAP) / (minTile + TOOL_APPS_GAP)).toInt())
     val tileW = (room - (columns - 1) * TOOL_APPS_GAP) / columns
     val tileH = tileW
     val rows = max(1, floor((bodyH - TOOL_APPS_GAP) / (tileH + TOOL_APPS_GAP)).toInt())

@@ -4572,6 +4572,8 @@ class AppState(
         (_screen.value as? Screen.Systems)?.let { s ->
             s.search?.let { onSearchButton(s, it, button); return }
             s.layoutMenu?.let { onLayoutMenuButton(s, it, button); return }
+            // Home's Details panel takes every press while open, as a game list's: B or X (a tap outside) closes it.
+            ra.raPanel.value?.let { ra.onRaPanelButton(it, button); return }
         }
         (_screen.value as? Screen.Games)?.let { s ->
             s.search?.let { if (s.isTab) onSearchButton(s, it, button) else onListSearchButton(s, it, button); return }   // the tab's is START's

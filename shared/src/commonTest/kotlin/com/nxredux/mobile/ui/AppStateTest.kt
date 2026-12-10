@@ -7436,11 +7436,12 @@ class AppStateTest {
         home: RaHomeTree? = null, index: LibraryIndex? = null, hasher: FakeRaHasher = FakeRaHasher(), roms: FakeRomsSource = source, ownKeyboard: Boolean = false,
         store: FakeRaStore = FakeRaStore(), settings: MemorySettings = MemorySettings(ContentRef("Home")),   // a home, so the main menu (and its Tools tab) is built
         files: PrivateFiles = MemoryPrivateFiles(), log: (String) -> Unit = {}, launcher: AppLauncher? = null,
+        userData: UserDataStore = NoUserData,
     ): RaFixture {
         val http = FakeRaHttp()
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val controller = RaController(if (home == null) fakePlatform(store, http, hasher) else fakePlatform(store, http, hasher, home = home), settings, { index }, scope, now = { 0L })
-        val deps = AppDeps(settings, roms, RecordingRunner(), NoopPicker(), achievements = controller, ownKeyboard = ownKeyboard, compute = UnconfinedTestDispatcher(testScheduler), privateFiles = files, log = log, launcher = launcher)
+        val deps = AppDeps(settings, roms, RecordingRunner(), NoopPicker(), userData, achievements = controller, ownKeyboard = ownKeyboard, compute = UnconfinedTestDispatcher(testScheduler), privateFiles = files, log = log, launcher = launcher)
         return RaFixture(AppState(deps, scope).also { it.load() }, store, http, controller, hasher)
     }
     private fun TestScope.stateWithAchievements(): Pair<AppState, FakeRaStore> = raFixture().let { it.state to it.store }
@@ -7906,14 +7907,30 @@ class AppStateTest {
     // --- The Details panel over a game list (its info icon, X) ---
 
     /** A fixture signed in as "me" with Tetris.gb's two achievements cached, the game info read. */
-    private fun TestScope.panelFixture(signedIn: Boolean = true, index: LibraryIndex? = null, hasher: FakeRaHasher = FakeRaHasher(), roms: FakeRomsSource = source, launcher: AppLauncher? = null, settings: MemorySettings = MemorySettings(ContentRef("Home"))): RaFixture {
-        val f = raFixture(index = index, hasher = hasher, roms = roms, launcher = launcher, settings = settings)
+    private fun TestScope.panelFixture(signedIn: Boolean = true, index: LibraryIndex? = null, hasher: FakeRaHasher = FakeRaHasher(), roms: FakeRomsSource = source, launcher: AppLauncher? = null, settings: MemorySettings = MemorySettings(ContentRef("Home")), userData: UserDataStore = NoUserData): RaFixture {
+        val f = raFixture(index = index, hasher = hasher, roms = roms, launcher = launcher, settings = settings, userData = userData)
         if (signedIn) { f.state.settings.raUsername = "me"; f.state.settings.raToken = "t" }
         val hash = "a".repeat(32)
         f.store.put(RaPaths.sets(hash), setsJson(1, title = "Tetris", achievements = """{"ID":1,"Title":"First","Points":5,"BadgeName":"1"},{"ID":2,"Title":"Second","Points":10,"BadgeName":"2"}"""))
         kotlinx.coroutines.runBlocking { RaGamePointers.write(f.store, hash, RaGamePointer("GB", "home", "Roms/Game Boy (GB)", "Tetris.gb", "Tetris")) }
         f.state.onForeground(); advanceUntilIdle()   // reads the game info (and the panel's hashes) again
         return f
+    }
+
+    @Test fun homes_panel_closes_with_b_and_a_tap_outside() = runTest {
+        val f = panelFixture(userData = FakeUserData(recents = listOf(Recent(GamePath.of(GameRef("home", "Roms/Game Boy (GB)", "Tetris.gb"))))))   // Tetris on Home, its Continue
+        val home = assertIs<Screen.Systems>(f.state.screen.value)
+        assertEquals(MenuCategory.HOME, home.category)
+        assertIs<MainRow.Continue>(home.rows[f.state.selection.value.index])
+        f.state.onButton(NxButton.X); advanceUntilIdle()
+        assertNotNull(f.state.raPanel.value)
+        f.state.onButton(NxButton.B)   // closes the panel, Home stays
+        assertNull(f.state.raPanel.value)
+        assertIs<Screen.Systems>(f.state.screen.value)
+        f.state.toggleRaPanel(); advanceUntilIdle()   // the info icon
+        assertNotNull(f.state.raPanel.value)
+        f.state.onButton(NxButton.X)   // a tap outside the panel
+        assertNull(f.state.raPanel.value)
     }
 
     @Test fun x_opens_the_panel_on_the_highlighted_games_achievements() = runTest {

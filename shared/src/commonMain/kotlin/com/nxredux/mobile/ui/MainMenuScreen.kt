@@ -415,16 +415,17 @@ internal fun MenuHintsRow(
         if (!showHints) return@Box
         val all = hints()
         val portrait = LocalPortrait.current
-        // A row of its own: every hint that fits ([NxFittedHints]); beside Home's pinned tools, the first one or two.
+        // A row of its own: as many as fit, the least wanted left out first ([NxPriorityHints]); beside Home's pinned
+        // tools, the first one or two.
         val shown = remember(all, portrait, gamesTab, alone) {
-            if (gamesTab) gamesTabHintCandidates(all) else (if (alone) all else all.take(if (portrait) 1 else 2)).inPadOrder()
+            if (gamesTab) gamesTabHintCandidates(all) else if (alone) all else all.take(if (portrait) 1 else 2).inPadOrder()
         }
         val inset = nxPageInset()
         BoxWithConstraints(
             Modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT).padding(start = inset.start, end = inset.end),
             contentAlignment = if (alone) Alignment.CenterStart else Alignment.CenterEnd,
         ) {
-            if (gamesTab) NxPriorityHints(shown, maxWidth, onHint) else NxFittedHints(shown, maxWidth, onHint)
+            if (gamesTab || alone) NxPriorityHints(shown, maxWidth, onHint) else NxFittedHints(shown, maxWidth, onHint)
         }
     }
 }

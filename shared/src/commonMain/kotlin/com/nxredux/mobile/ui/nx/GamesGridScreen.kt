@@ -5,6 +5,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.TextStyle
 import kotlin.math.max
 import com.nxredux.mobile.ui.TOOL_APPS_MIN_TILE
+import com.nxredux.mobile.ui.TOOL_APPS_SMALL_MIN_TILE
 import com.nxredux.mobile.ui.TOOL_APPS_GAP
 import com.nxredux.mobile.ui.gamesLabel
 import com.nxredux.mobile.ui.placeLabel
@@ -162,7 +163,8 @@ internal fun TabGridScreen(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
         // Tools: the drawer's smaller fixed tiles, the block centred ([toolsGridUnits]); the rest Home's landscape units.
-        val u = remember(frame, square, tiles.size) { homeUnits(frame).let { if (square) toolsGridUnits(it, tiles.size) else gamesGridUnits(it, GridArt.LANDSCAPE) } }
+        val small = smallScreen()
+        val u = remember(frame, square, tiles.size, small) { homeUnits(frame).let { if (square) toolsGridUnits(it, tiles.size, small) else gamesGridUnits(it, GridArt.LANDSCAPE) } }
         val units = gamesGridTileUnits(if (square) GridArt.SQUARE else GridArt.LANDSCAPE)
         val across = (u.cols / units).coerceAtLeast(1)
         LaunchedEffect(across, layoutKey, onColumns) { onColumns(across) }
@@ -179,11 +181,12 @@ internal fun TabGridScreen(
 /**
  * The Tools grid's units on [home]: square tiles of the drawer's size ([gridFixedTools]: as many [TOOL_APPS_MIN_TILE]
  * columns as fit, [TOOL_APPS_GAP] apart), [count] tools in the fewest columns that fill the rows in Home's content area
- * ([toolsColumns]), the block centred between the page insets; a tile two units wide.
+ * ([toolsColumns]), the block centred between the page insets; a tile two units wide. A [small] screen takes
+ * [TOOL_APPS_SMALL_MIN_TILE] tiles: stretched to its few columns, the drawer's size looks oversized there.
  */
-internal fun toolsGridUnits(home: HomeUnits, count: Int): HomeUnits {
+internal fun toolsGridUnits(home: HomeUnits, count: Int, small: Boolean = false): HomeUnits {
     val room = home.w - home.insetStart - home.insetEnd
-    val g = gridFixedTools(home.w, home.h, home.insetStart, home.insetEnd)
+    val g = gridFixedTools(home.w, home.h, home.insetStart, home.insetEnd, if (small) TOOL_APPS_SMALL_MIN_TILE else TOOL_APPS_MIN_TILE)
     val tile = g.tileW
     val geometry = homeHandheldGeometry(home, homeViewBottom(home, hasTools = false))
     val rowsFit = max(1, floor((geometry.viewBottom - geometry.top + TOOL_APPS_GAP) / (tile + TOOL_APPS_GAP)).toInt())
