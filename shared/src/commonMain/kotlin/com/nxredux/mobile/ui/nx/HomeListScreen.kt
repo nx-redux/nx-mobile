@@ -109,14 +109,11 @@ internal fun HomeListScreen(
             )
         } else {
             val names = remember(games) { homeListRows(games) }
-            // A handheld: no name line (the pill names the selection), the first pill right under the top row.
-            val top = if (tv) homeListTop(frame, tv, iconsRoom.value) else homeUntitledTop(u)
-            MainListBody(
-                names, gameAt, top.dp, onSelect, onOpen, onLongPress,
-                Modifier.fillMaxSize().padding(bottom = bottom.dp).then(if (tv) Modifier else Modifier.liftedBy(MENU_TOP_ROW_ROOM)),
-                lit = { selection() in games.indices }, contentArea = !tv, onMore = if (tv) null else { a, b -> more = a to b },
-                endRoom = if (artBox) listArtLabelEnd(frame.w, nxPageInset().end.value, smallScreen()).dp else 0.dp,
-            )
+            val endRoom = if (artBox) listArtLabelEnd(frame.w, nxPageInset().end.value, smallScreen()).dp else 0.dp
+            if (tv) MainListBody(
+                names, gameAt, homeListTop(frame, tv, iconsRoom.value).dp, onSelect, onOpen, onLongPress,
+                Modifier.fillMaxSize().padding(bottom = bottom.dp), lit = { selection() in games.indices }, endRoom = endRoom,
+            ) else FramedListBody(u, names, gameAt, onSelect, onOpen, onLongPress, hasTools = strip.isNotEmpty(), lit = { selection() in games.indices }, endRoom = endRoom) { more = it }
         }
         if (tv) {
             val stats = view.stats ?: NO_STATS
@@ -128,11 +125,50 @@ internal fun HomeListScreen(
                 view.top?.let { gamePictures(it, null, frame.portrait).urls.firstOrNull() }, selection, u, onSelect, onOpen, onLongPress,
             )
         } else {
-            // The grid's two overlay fades, over the list and the picture alike, each only with rows beyond it.
-            if (more.first) HomeTopFade(homeDetailsTop(u), top = homeDetailsTop(u))
-            HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = more.second)
+            FramedListFades(u, more, hasTools = strip.isNotEmpty())
             HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
         }
+    }
+}
+
+/**
+ * A List on Home's frame, every main menu tab's ([TabListScreen], List Home's): [names] from right under the top row
+ * ([homeUntitledTop]) to the content area's end over the bottom row ([homeViewBottom]: tools, hints, or neither), the
+ * page lifted to its top ([liftedBy]); [onMore] told whether rows lie above and below, for [FramedListFades].
+ */
+@Composable
+internal fun FramedListBody(
+    u: HomeUnits, names: List<NxRow>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
+    hasTools: Boolean, lit: () -> Boolean = { true }, endRoom: Dp = 0.dp, onPageRows: ((Int) -> Unit)? = null,
+    onMore: (Pair<Boolean, Boolean>) -> Unit,
+) = MainListBody(
+    names, selection, homeUntitledTop(u).dp, onSelect, onOpen, onLongPress,
+    Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u, hasTools)).dp).liftedBy(MENU_TOP_ROW_ROOM),
+    lit = lit, contentArea = true, onMore = { a, b -> onMore(a to b) }, endRoom = endRoom, onPageRows = onPageRows,
+)
+
+/** A framed List's two overlay fades ([FramedListBody]), each only with rows beyond it ([more]: above, below), and the bottom row's ground. */
+@Composable
+internal fun FramedListFades(u: HomeUnits, more: Pair<Boolean, Boolean>, hasTools: Boolean) {
+    if (more.first) HomeTopFade(homeDetailsTop(u), top = homeDetailsTop(u))
+    HomeBottomBand(u, hasTools = hasTools, fade = more.second)
+}
+
+/**
+ * A main menu tab's List (Consoles, Collections, Tools) on Home's frame ([FramedListBody]): its [names], the bottom row
+ * holding only the hints. Its background (a console's controller, logo or picture) is the page's.
+ */
+@Composable
+internal fun TabListScreen(
+    names: List<NxRow>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+        val u = remember(frame) { homeUnits(frame) }
+        var more by remember { mutableStateOf(false to false) }
+        FramedListBody(u, names, selection, onSelect, onOpen, onLongPress, hasTools = false) { more = it }
+        FramedListFades(u, more, hasTools = false)
     }
 }
 

@@ -74,12 +74,16 @@ The rules are in three layers, each adding to the one above:
 
 **Bottom row** (the hints row, 44, [MENU_TAB_ROW_HEIGHT]):
 - Its content ends 36 above the bottom ([MENU_BOTTOM_ROW_ROOM]).
-- The hints sit at the end side's margin. One on a phone held upright, two sideways.
+- The hints sit at the start side's margin, in line with the tab words above, on every main menu tab, the Games tab
+  and the game lists; only beside Home's pinned tools do they sit at the end. One on a phone held upright, two sideways.
+- A console, collection or tool row says A Open first, then its other hints.
 - The Games tab picks its hints by priority.
 
-**Content under the tabs:**
-- Pages with no title line (Consoles, Collections and Tools in List or Minimal; game lists with Page title off) start
-  under the tab row.
+**List and Minimal on every page** (Home, Consoles, Collections, Tools, the Games tab and a console's game list) share
+Home's frame ([FramedListBody], [FramedMinimal]): no header, the rows right under the top row, down to the content
+area's end over the bottom row, the hints over it, the two overlay fades only with more beyond. A console's game list
+has a top row as the tabs': its title and place ("3 / 15") at the start, the page's icons at the end, on the 90%
+ground. Home alone adds its pinned tools, its stat cards and its tags.
 
 ---
 
@@ -157,11 +161,10 @@ Every Home layout and the Games tab share one frame, top to bottom:
 - The selected tool's ring stays inside the row, even on the screen's edge.
 - As many tools as fit beside the hints' room (200 sideways, 110 upright). Past that, the last place shows "+N", which
   opens the Pinned tools sheet.
-- The hints, when on, sit at the end side's margin (as on every tab). The tools never push them.
+- The hints, when on, sit at the end side's margin, the tools holding the start. The tools never push them.
 
 **No tools, hints showing.**
-- The hints move to the start side's margin, in line with the tab words above. This is the one place hints leave the
-  end side.
+- The hints sit at the start side's margin, in line with the tab words above, as on every tab.
 - They stay centred on the same 44 line as on every other tab, so they never jump between tabs.
 - The content ends 36 above the bottom ([MENU_BOTTOM_ROW_ROOM]), where every other tab's content ends.
 
@@ -222,10 +225,8 @@ Adds to Parts 1 and 2.
 # Still open
 
 - **General, not yet applied everywhere:**
-  - The other tabs' content under the tabs (Games List, Consoles, Collections, Tools, the small-screen tab grid) still
-    uses the old top. They have not moved up with Home.
+  - Grid and Carousel on the other tabs and the game lists still use the old frame (stages after List and Minimal).
   - Whether the bottom row's three states (2.3) become a general rule for every tab.
-- Console lists (not tabbed): whether their title and rows line up with the Games tab's.
 - Carousel Home has no bottom fade; with no tools, its bottom row is unchecked.
 - Tablet: the dock band for the This month and Most played chips; only the tools moved to the bottom row.
 - The design system README still says the tab words are at the bottom. It is rewritten when this branch ends.

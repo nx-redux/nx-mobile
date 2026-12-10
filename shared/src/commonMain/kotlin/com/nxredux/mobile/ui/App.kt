@@ -867,7 +867,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val showBarHints = menuRowHintsShown(chrome.buttonHints, chrome.noBar, s)
     val tabRow: (@Composable (State<List<Hint>>) -> Unit)? = remember(bar, labels, showBarHints, state) {
         if (bar == null) null else { hints ->
-            MenuHintsRow(state::onButton, showHints = showBarHints, gamesTab = true) { hints.value }
+            MenuHintsRow(state::onButton, showHints = showBarHints, gamesTab = true, alone = true) { hints.value }
         }
     }
     val topTabs: (@Composable (Int) -> Unit)? = remember(bar, labels, state) {

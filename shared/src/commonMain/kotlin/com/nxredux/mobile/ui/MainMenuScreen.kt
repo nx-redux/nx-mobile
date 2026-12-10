@@ -1,6 +1,8 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.ui.nx.TabListScreen
+import com.nxredux.mobile.ui.nx.TabMinimalScreen
 import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalInSkin
 import com.nxredux.mobile.ui.nx.SCREEN_EDGE
@@ -185,9 +187,12 @@ fun MainMenuScreen(
         val homeHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen)
         // Home with no pinned tools: the hints alone, from the start.
         val homeTools = home && rows.any { it is MainRow.PinnedTool || it is MainRow.MoreTools }
+        // Pages on Home's frame (the content area to the screen's bottom, the hints over the bottom row): Home, and the
+        // other tabs' List and Minimal.
+        val framed = home || style == MenuStyle.LIST || style == MenuStyle.MINIMAL
         @Composable fun hintsRow(m: Modifier) = MenuHintsRow(
             onHint, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen), modifier = m,
-            alone = home && !homeTools,
+            alone = !(home && homeTools),   // from the start, as every bottom row's; Home's pinned tools keep the start
         ) {
             // Contextual actions for the highlighted row first; Recent and Search only without touchscreen top icons.
             val currentRow by remember(rows, selection) { derivedStateOf { rows.getOrNull(selection()) } }
@@ -332,10 +337,10 @@ fun MainMenuScreen(
                     // icons down to the tab row's top (the box's bottom); no title, so they fade on up to the page's top.
                     MenuStyle.MINIMAL -> {
                         val names = remember(rows) { minimalTabRows(rows) }
-                        MinimalScreen(
-                            names, selection, emptyList(), onSelect, onOpen, onLongPress, onHint, minimalSelected,
-                            Modifier.weight(1f).zIndex(-1f), top = iconsRoom.value, fadeAbove = (iconsRoom - MENU_TOP_ROW_COVER).coerceAtLeast(0.dp),
-                            toBoxBottom = true, layoutKey = layoutKey, leaving = minimalOpening != null, onSwipeSelect = onSwipeSelect,
+                        // On Home's frame, as Minimal Home's: right under the top row, to the bottom row's top.
+                        TabMinimalScreen(
+                            names, selection, onSelect, onOpen, onLongPress, onHint, minimalSelected, Modifier.weight(1f).zIndex(-1f),
+                            layoutKey = layoutKey, leaving = minimalOpening != null, onSwipeSelect = onSwipeSelect,
                         )
                     }
                     // List: the rows fade where more scrolls in.
@@ -345,28 +350,16 @@ fun MainMenuScreen(
                                 NxRow(mainRowName(r), tag = (r as? MainRow.System)?.system?.takeIf { it.displayName in shared }?.tag)
                             }
                         }
-                        // As List Home's ([MainListBody]): the names on the page inset, on the tab row, the selection free
-                        // until the second row from an edge. The rows start where Home's and the Games tab's do
-                        // ([titledListTop], under the icon row), so they stay put between tabs; the room over them is empty.
-                        val frame = HomeFrame(0f, 0f, LocalPortrait.current, textScale = LocalDensity.current.fontScale, stripScale = nxTextScale())
-                        val listTop = titledListTop(frame)
-                        // No title: the list's box runs to the page's top, as a Minimal tab's names do, its rows resting as far
-                        // down as the titled lists' and the rows above them scrolling on up into the title's room (and past
-                        // the icons, under their band) before they fade at the top.
-                        MainListBody(
-                            listRows, selection, (listTop.top + listTop.room).dp,
-                            onSelect, onOpen, onLongPress, Modifier.weight(1f),
-                            gapRows = listTop.gapRows,
-                            riseAbove = (listTop.room.dp - MENU_TOP_ROW_COVER).coerceAtLeast(0.dp),
-                        )
+                        // On Home's frame, as List Home's: right under the top row, to the bottom row's top.
+                        TabListScreen(listRows, selection, onSelect, onOpen, onLongPress, Modifier.weight(1f))
                     }
                 }
             }
             // The hints at the bottom, in the hint bar's place; the tab words are on the top line ([MenuTopRow]).
-            if (!home) hintsRow(Modifier)
+            if (!framed) hintsRow(Modifier)
         }
-        // Home's page runs to the screen's bottom, its pinned tools in the bottom row ([HomeToolsStrip]): the hints over it.
-        if (home) hintsRow(Modifier.align(Alignment.BottomStart).padding(bottom = menuEdge()))
+        // A page on Home's frame runs to the screen's bottom (Home's pinned tools in the bottom row, [HomeToolsStrip]): the hints over it.
+        if (framed) hintsRow(Modifier.align(Alignment.BottomStart).padding(bottom = menuEdge()))
         // Recent and Search keep their icons at the top right corner. A List has the
         // eased top band behind them; a Grid keeps their room clear
         // ([mainMenuIconsRoom]) and a Carousel sits below them, so neither has a band dimming its first row's edge (Grid and
@@ -412,6 +405,8 @@ private fun GridTabTitle(tiles: List<GridTile>, selection: () -> Int, gutter: Fl
 internal fun MenuTopRow(
     labels: List<String>, selected: Int, onTab: (Int) -> Unit, title: String?, onTabMenu: (() -> Unit)?, iconCount: Int,
     modifier: Modifier = Modifier,
+    titleModifier: Modifier = Modifier,   // on the title's text alone (a game list's: where a Minimal morph lands)
+    titlePlace: (@Composable () -> Unit)? = null,   // after the title (a game list's "3 / 15")
 ) {
     val inset = nxPageInset()
     val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
@@ -423,13 +418,13 @@ internal fun MenuTopRow(
             .padding(end = menuTopWordsEnd(iconCount, inset.end) - inset.end),
     ) {
         if (title == null) MenuTabRow(labels, selected, onTab, onLongPress = onTabMenu, underline = false, labelSize = nxHintLabelSize())
-        else MenuTitleRow(title, modifier = longPress, textStart = inset.start)
+        else MenuTitleRow(title, modifier = longPress, textStart = inset.start, textModifier = titleModifier, place = titlePlace)
     }
 }
 
 /**
- * The main menu's and the Games tab's bottom row with the tab words on the top line ([MenuTopRow]): the hints alone, at
- * its right end on the page inset (Home with no tools pinned, [alone]: at its start), as many as fit (one upright, two sideways; the Games tab's by priority,
+ * The main menu's and the Games tab's bottom row with the tab words on the top line ([MenuTopRow]): the hints alone, from
+ * its start on the page inset ([alone]; at its right end only beside Home's pinned tools), as many as fit (one upright, two sideways; the Games tab's by priority,
  * [gamesTabHintCandidates]). It takes [MENU_BOTTOM_ROW_ROOM] from the page above, as the row with the words did, so
  * every layout's content ends where it did.
  */
@@ -578,7 +573,8 @@ internal fun topIconsCoverHints(touchscreen: Boolean, topIcons: List<TopIconActi
     touchscreen && topIcons.any { it.art == Res.drawable.nav_icon_recent || it.art == Res.drawable.nav_icon_search }
 
 /**
- * The main menu's bottom-row hints beside the tabs: contextual actions for the highlighted [row] first (Options when
+ * The main menu's bottom-row hints beside the tabs: contextual actions for the highlighted [row] first (Open on a
+ * console, collection or tool, Options when
  * the row or hidden tabs open a menu, Netplay on a Home netplay game), falling back to Recent and Search only when
  * touchscreen top icons aren't already showing them ([hasTopIcons] false).
  */
@@ -590,6 +586,8 @@ internal fun mainMenuHints(
     canSearch: Boolean,
     hasTopIcons: Boolean,
 ): List<Hint> = buildList {
+    // A console, collection or tool opens with A: said, so a row with no menu still has a hint.
+    if (row is MainRow.System || row is MainRow.Collection || row is MainRow.Tool) add(Hint(NxButton.A, "Open"))
     if (tabMenu || mainRowHasMenu(row, category)) add(Hint(NxButton.MENU, "Options"))
     if (category == MenuCategory.HOME && netplay) add(Hint(NxButton.Y, "Netplay"))
     if (!hasTopIcons) {

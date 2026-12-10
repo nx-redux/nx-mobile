@@ -60,14 +60,15 @@ internal fun HomeMinimalScreen(
         val contentEnd = if (tv) bottom else u.h - homeViewBottom(u, strip.isNotEmpty())
         // A handheld: no name line (the selected name is the big one), the names right under the top row.
         val top = if (tv) homeListTop(frame, tv, iconsRoom.value) else homeUntitledTop(u)
-        MinimalScreen(
+        if (tv) MinimalScreen(
             names, nameAt, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
-            Modifier.fillMaxSize().padding(bottom = contentEnd.dp).then(if (tv) Modifier else Modifier.liftedBy(MENU_TOP_ROW_ROOM)).zIndex(-1f), top = top,
-            toBoxBottom = true, leaving = leaving, nameSize = HOME_MINIMAL_TV_NAME.takeIf { tv }, sizeRoomBelow = bottom.dp,
-            // The selection on the other tabs' line: the bottom row is not part of the page (the tablet's dock is).
-            lineRoomBelow = if (tv) 0.dp else bottom.dp, lit = { selection() in names.indices },
-            onMore = if (tv) null else { a, b -> more = a to b },
-        )
+            Modifier.fillMaxSize().padding(bottom = contentEnd.dp).zIndex(-1f), top = top,
+            toBoxBottom = true, leaving = leaving, nameSize = HOME_MINIMAL_TV_NAME, sizeRoomBelow = bottom.dp,
+            lit = { selection() in names.indices },
+        ) else FramedMinimal(
+            u, names, nameAt, onSelect, onOpen, onLongPress, onHint, selected, hasTools = strip.isNotEmpty(),
+            leaving = leaving, lit = { selection() in names.indices },
+        ) { more = it }
         if (tv) {
             val stats = view.stats ?: NO_STATS
             val dock = rows.drop(end)
@@ -78,10 +79,45 @@ internal fun HomeMinimalScreen(
                 view.top?.let { gamePictures(it, null, frame.portrait).urls.firstOrNull() }, selection, u, onSelect, onOpen, onLongPress,
             )
         } else {
-            // The grid's two overlay fades, each only with names beyond it.
-            if (more.first) HomeTopFade(homeDetailsTop(u), top = homeDetailsTop(u))
-            HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = more.second)
+            FramedListFades(u, more, hasTools = strip.isNotEmpty())
             HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
         }
+    }
+}
+
+/**
+ * A Minimal on Home's frame, every main menu tab's ([TabMinimalScreen], Minimal Home's): [names] in a band from right
+ * under the top row ([homeUntitledTop]) to the content area's end over the bottom row ([homeViewBottom]), the page
+ * lifted to its top ([liftedBy]); [onMore] told whether names lie above and below, for [FramedListFades].
+ */
+@Composable
+internal fun FramedMinimal(
+    u: HomeUnits, names: List<NxRow>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
+    onHint: ((NxButton) -> Unit)?, selected: MinimalSelected, hasTools: Boolean, layoutKey: Any? = null, leaving: Boolean = false,
+    lit: () -> Boolean = { true }, onSwipeSelect: ((Int) -> Unit)? = null, tapOpens: ((Int) -> Boolean)? = null,
+    onPageRows: ((Int) -> Unit)? = null, onMore: (Pair<Boolean, Boolean>) -> Unit,
+) = MinimalScreen(
+    names, selection, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
+    Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u, hasTools)).dp).liftedBy(MENU_TOP_ROW_ROOM).zIndex(-1f), top = homeUntitledTop(u),
+    toBoxBottom = true, layoutKey = layoutKey, leaving = leaving, onSwipeSelect = onSwipeSelect, lit = lit,
+    tapOpens = tapOpens ?: NxTapNeverOpens, onPageRows = onPageRows, onMore = { a, b -> onMore(a to b) },
+)
+
+/**
+ * A main menu tab's Minimal (Consoles, Collections, Tools) on Home's frame ([FramedMinimal]): its [names], the bottom row
+ * holding only the hints.
+ */
+@Composable
+internal fun TabMinimalScreen(
+    names: List<NxRow>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
+    onHint: ((NxButton) -> Unit)?, selected: MinimalSelected, modifier: Modifier = Modifier, layoutKey: Any? = null,
+    leaving: Boolean = false, onSwipeSelect: ((Int) -> Unit)? = null,
+) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+        val u = remember(frame) { homeUnits(frame) }
+        var more by remember { mutableStateOf(false to false) }
+        FramedMinimal(u, names, selection, onSelect, onOpen, onLongPress, onHint, selected, hasTools = false, layoutKey, leaving, onSwipeSelect = onSwipeSelect) { more = it }
+        FramedListFades(u, more, hasTools = false)
     }
 }

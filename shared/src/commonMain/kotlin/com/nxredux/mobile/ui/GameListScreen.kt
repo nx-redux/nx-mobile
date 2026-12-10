@@ -1,5 +1,16 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.LocalNxHintBarAlignEnd
+import com.nxredux.mobile.ui.nx.LocalBottomHints
+import androidx.compose.ui.graphics.Color
+import com.nxredux.mobile.ui.nx.NxHintBar
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import com.nxredux.mobile.ui.nx.FramedListFades
+import com.nxredux.mobile.ui.nx.FramedListBody
+import com.nxredux.mobile.ui.nx.FramedMinimal
+import com.nxredux.mobile.ui.nx.homeUnits
+import com.nxredux.mobile.ui.nx.homeFrameHere
 import com.nxredux.mobile.ui.nx.HomeFactsLine
 import com.nxredux.mobile.ui.nx.HOME_GRID_HEADER_PAD
 import com.nxredux.mobile.ui.nx.HOME_ICONS_CENTRE
@@ -334,7 +345,12 @@ internal fun GameListFrame(
     val place = gameListBody(style, frame, tabbed, chrome)
     // Page title off on a List or Minimal: their names take the title's room in, running on up under the page's icons.
     val untitledNames = place.title == GameListTitle.NONE && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL)
-    CompositionLocalProvider(LocalCaptionTap provides captionTap, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT) {
+    // List and Minimal on Home's frame: no header, the rows right under the top row (a console list's title in it), the
+    // hints over the bottom row.
+    val framed = style == MenuStyle.LIST || style == MenuStyle.MINIMAL
+    // Whether the bottom row shows hints: a framed List's or Minimal's content area ends over them, or 12 above the bottom.
+    val bottomHints = !(chrome.emptyBarRoom || chrome.noBar)
+    CompositionLocalProvider(LocalCaptionTap provides captionTap, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT, LocalBottomHints provides bottomHints, LocalNxHintBarAlignEnd provides false) {
         Box(modifier.fillMaxSize().onGloballyPositioned { pageBox[0] = it }) {
             // The main menu's top band behind the title, so the rows line up with the tabs' and the grey name reads over art.
             // Not over the Backdrop picture: its shade does this job, and the two would stack; nor over Minimal's names, which
@@ -342,9 +358,9 @@ internal fun GameListFrame(
             // the page's icons over its empty title room: they keep the band, as the main menu's List does.
             // As the main menu's, under its icons' room; none over a Grid, Home's, which fades its own rows.
             val bandRoom = MENU_ICONS_TOP + MENU_ICONS_ROW + if (tabbed) MENU_TOP_ROW_ROOM else 0.dp
-            if (!tabbed && place.title != GameListTitle.HOME_GRID && (!picture && style != MenuStyle.MINIMAL && chrome.listTitle || (style == MenuStyle.LIST || style == MenuStyle.MINIMAL) && iconsUp)) Box(Modifier.fillMaxWidth().height(bandRoom + NX_TOP_BAND_REACH).then(fixed).nxTopBandFade(LocalNxColors.current.background))
+            if (!framed && !tabbed && place.title != GameListTitle.HOME_GRID && (!picture && style != MenuStyle.MINIMAL && chrome.listTitle || (style == MenuStyle.LIST || style == MenuStyle.MINIMAL) && iconsUp)) Box(Modifier.fillMaxWidth().height(bandRoom + NX_TOP_BAND_REACH).then(fixed).nxTopBandFade(LocalNxColors.current.background))
             // The Games tab one line under its tab words ([MenuTopRow]), as every main menu page.
-            Column(Modifier.fillMaxSize().padding(top = if (tabbed) MENU_TOP_ROW_ROOM else 0.dp)) {
+            Column(Modifier.fillMaxSize().padding(top = if (tabbed || framed) MENU_TOP_ROW_ROOM else 0.dp)) {
                 // Words and bars on the page inset in every layout, as Home's stats and tab words: the title, its facts line,
                 // the names, the hint bar. Backdrop: the title over the selected game's screenshot.
                 val textStart = inset.start
@@ -360,7 +376,7 @@ internal fun GameListFrame(
                 val rise = if (untitled) place.top else 0f
                 // On the Games tab the rise stops under the tab words' row ([MENU_TOP_ROW_COVER]).
                 val reach = if (tabbed) (rise - MENU_TOP_ROW_COVER.value).coerceAtLeast(0f) else rise
-                when (place.title) {
+                if (!framed) when (place.title) {
                     // The main menu's two-line header ([GameListHeader]), the page's icons at its right; with the line
                     // off (Extra info off, two screens), the title where and as it is with the line ([gameListTitleTop]).
                     GameListTitle.HEADER -> {
@@ -447,60 +463,65 @@ internal fun GameListFrame(
                     // row (kept with the hints hidden or touch only), or on the Games tab to its tab row.
                     MenuStyle.MINIMAL -> {
                         val names = remember(dataKey) { minimalRows() }
-                        WithHints(barHints) { shownHints ->
-                            MinimalScreen(
-                                names, selectedIndex, shownHints, onSelect, onOpen, onLongPress, onHint, minimalSelected,
-                                Modifier.weight(1f).zIndex(-1f), top = rise, fadeAbove = reach.dp, hideHints = place.hintsHidden, toBoxBottom = !place.keepBarRoom,
-                                barRoom = place.barRoom?.dp,
-                                layoutKey = layoutKey, leaving = minimalOpening != null, tapOpens = LocalNxTapOpens.current,
-                                onPageRows = onPageRows,
-                            )
+                        val tapOpens = LocalNxTapOpens.current
+                        // On Home's frame, as Minimal Home's: right under the top row, to the bottom row's top.
+                        BoxWithConstraints(Modifier.weight(1f)) {
+                            val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+                            val u = remember(frame) { homeUnits(frame) }
+                            var more by remember { mutableStateOf(false to false) }
+                            FramedMinimal(
+                                u, names, selectedIndex, onSelect, onOpen, onLongPress, onHint, minimalSelected, hasTools = false,
+                                layoutKey = layoutKey, leaving = minimalOpening != null, tapOpens = tapOpens, onPageRows = onPageRows,
+                            ) { more = it }
+                            FramedListFades(u, more, hasTools = false)
                         }
                     }
                     // List: the rows fade where more scrolls in (no arrows), between a main menu List's gaps.
                     // The Games tab's List: a console list's rows, down to the tab row in the hint bar's place.
-                    MenuStyle.LIST -> if (tabbed) {
+                    MenuStyle.LIST -> {
                         val rows = remember(dataKey) { listRows() }
+                        // On Home's frame, as List Home's: right under the top row, to the bottom row's top.
                         BoxWithConstraints(Modifier.weight(1f)) {
-                            MainListBody(
-                                rows, selectedIndex, (listTop.top + rise).dp, onSelect, onOpen, onLongPress,
+                            val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+                            val u = remember(frame) { homeUnits(frame) }
+                            var more by remember { mutableStateOf(false to false) }
+                            FramedListBody(
+                                u, rows, selectedIndex, onSelect, onOpen, onLongPress, hasTools = false,
                                 endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value, smallScreen()).dp else 0.dp, onPageRows = onPageRows,
-                                gapRows = listTop.gapRows, riseAbove = reach.dp,
-                            )
-                        }
-                    } else {
-                        val rows = remember(dataKey) { listRows() }
-                        // The rows as the main menu's List draws them ([MainListBody]): the pill on the gutter, edge fades,
-                        // the selection free until the second row from an edge. The bar's row keeps its room shown or hidden
-                        // (hints hidden, touch only), empty when hidden.
-                        WithHints(barHints) { shownHints ->
-                            NxScreenScaffold(
-                                rows = emptyList(), selectedIndex = 0, hints = shownHints,
-                                onSelect = onSelect, onOpen = onOpen, modifier = Modifier.weight(1f), onHint = onHint,
-                                hideHints = place.hintsHidden, keepBarRoom = place.keepBarRoom, barRoom = place.barRoom?.dp,
-                                grid = { m ->
-                                    BoxWithConstraints(m) {
-                                        MainListBody(
-                                            rows, selectedIndex, (listTop.top + rise).dp, onSelect, onOpen, onLongPress,
-                                            endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value, smallScreen()).dp else 0.dp, onPageRows = onPageRows,
-                                            gapRows = listTop.gapRows, riseAbove = reach.dp,
-                                        )
-                                    }
-                                },
-                            )
+                            ) { more = it }
+                            FramedListFades(u, more, hasTools = false)
                         }
                     }
                 }
                 // The Games tab: the main menu's bottom row where the hint bar would be, its tabs always shown.
+                if (tabRow != null && !framed) tabRow(hints)
+            }
+            // On Home's frame the page runs to the screen's bottom, the hints over its bottom row: the Games tab's row, or a
+            // console list's hint bar.
+            if (framed) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = menuEdge())) {
                 if (tabRow != null) tabRow(hints)
+                else if (!place.hintsHidden) WithHints(barHints) { shown -> NxHintBar(shown, Modifier.height(MENU_TAB_ROW_HEIGHT), onHint = onHint, scrim = Color.Transparent) }
+            }
+            // A console list on Home's frame: its title in a top row as the tabs' ([MenuTopRow]), the page's icons at its end.
+            if (framed && !tabbed) WithTitle(titleOf) { title ->
+                val titleStyle = menuTitleStyle()
+                // Where a B morph back to a Minimal tab starts (while this page shows); hidden while the name flies in.
+                val landing = Modifier.onGloballyPositioned {
+                    titleText[0] = it
+                    if (minimalPage?.live?.value == true) morphPlace(it).let { (at, sc) -> minimalPage.morph.title = MorphText(title, at, it.size.width.toFloat(), sc, titleStyle) }
+                }.graphicsLayer { alpha = if (flown.value < 1f) 0f else 1f }
+                MenuTopRow(
+                    emptyList(), 0, {}, title, null, titleIcons.value.size, titleModifier = landing,
+                    titlePlace = { TitlePlace(placeOf, titleStyle) { flown.value >= 1f } },
+                )
             }
             // Beside a title row or Home's grid, or with Page title Off, the page's icons at its top right over the body, where
             // every main menu tab has them ([MENU_ICONS_TOP]), ending on the page inset; a header draws its own.
             if (topTabs != null) topTabs(titleIcons.value.size)
-            if (tabbed || iconsUp || place.title == GameListTitle.TITLE || place.title == GameListTitle.HOME_GRID) TitleIcons(
+            if (tabbed || framed || iconsUp || place.title == GameListTitle.TITLE || place.title == GameListTitle.HOME_GRID) TitleIcons(
                 titleIcons,
                 Modifier.align(Alignment.TopEnd).then(fixed).offset(y = -menuTopLift()).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = inset.end - TOP_ICON_INSET),
-                scrim = untitledNames && !tabbed,   // the names run on up under them; a tab's top row has its own ground
+                scrim = untitledNames && !tabbed && !framed,   // the names run on up under them; a top row has its own ground
             )
             emptyText?.let {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

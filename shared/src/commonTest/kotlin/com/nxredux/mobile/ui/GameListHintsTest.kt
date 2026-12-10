@@ -106,9 +106,9 @@ class GameListHintsTest {
             listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.Y, "Netplay")),
             mainMenuHints(MainRow.PinnedTool(tool.row), MenuCategory.HOME, tabMenu = false, netplay = true, canSearch = true, hasTopIcons = true),
         )
-        // Collections & Tools with top icons: Options alone.
-        assertEquals(listOf(Hint(NxButton.MENU, "Options")), mainMenuHints(collection, MenuCategory.COLLECTIONS, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = true))
-        assertEquals(listOf(Hint(NxButton.MENU, "Options")), mainMenuHints(tool, MenuCategory.TOOLS, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = true))
+        // Collections & Tools with top icons: Open, then Options.
+        assertEquals(listOf(Hint(NxButton.A, "Open"), Hint(NxButton.MENU, "Options")), mainMenuHints(collection, MenuCategory.COLLECTIONS, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = true))
+        assertEquals(listOf(Hint(NxButton.A, "Open"), Hint(NxButton.MENU, "Options")), mainMenuHints(tool, MenuCategory.TOOLS, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = true))
         // Pick a game (no menu, no hidden tabs) with top icons: clean empty right side.
         assertEquals(emptyList(), mainMenuHints(MainRow.PickAGame, MenuCategory.HOME, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = true))
         // Without touchscreen top icons: falls back to Recent and Search.
