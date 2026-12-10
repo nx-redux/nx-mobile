@@ -4440,7 +4440,6 @@ class AppState(
         val s = _screen.value
         if (s !is Screen.Systems && s !is Screen.Games) return false
         val sel = _selection.value
-        if (s is Screen.Systems && button == NxButton.UP && gridAtTop(sel.index, sel.count, gridColumns)) return true
         val next = gridStep(sel.index, sel.count, gridColumns, button)
         if (next == null) {
             // A pushed tab has no tab to switch to: its Grid wraps LEFT / RIGHT at its ends instead (a fresh press only).

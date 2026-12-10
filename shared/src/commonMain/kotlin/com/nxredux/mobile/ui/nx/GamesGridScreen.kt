@@ -1,5 +1,10 @@
 package com.nxredux.mobile.ui.nx
 
+import kotlin.math.max
+import com.nxredux.mobile.ui.TOOL_APPS_MIN_TILE
+import com.nxredux.mobile.ui.TOOL_APPS_GAP
+import com.nxredux.mobile.ui.gamesLabel
+import com.nxredux.mobile.ui.placeLabel
 import com.nxredux.mobile.ui.smallScreen
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -118,7 +123,8 @@ internal fun GamesGridScreen(
         val u = remember(home, art) { gamesGridUnits(home, art) }
         LaunchedEffect(u.cols, layoutKey, onColumns, art) { onColumns(gamesGridColumns(u.cols, art)) }
         // Home's handheld placing on every screen: the top block above, no strip or dock below.
-        val g = remember(u) { homeHandheldGeometry(u, u.h) }
+        // The content area: to the bottom row's top, the hints over it.
+        val g = remember(u) { homeHandheldGeometry(u, homeViewBottom(u, hasTools = false)) }
         val across = gamesGridColumns(u.cols, art)
         val portrait = frame.portrait
         val mode = LocalUnselectedArt.current
@@ -136,26 +142,64 @@ internal fun GamesGridScreen(
 }
 
 /**
- * A main menu tab's Grid on a small screen: its tiles as a game list's Landscape Grid lays its games (the same units,
- * [gamesGridUnits], placed and scrolled as [GamesGridScreen]'s), so the pages match. Consoles' logos and Collections'
- * names take the landscape tiles; [square] tiles (Tools' icons) half as wide on the same units, twice as many across.
- * The mark is lit on the selection ([MenuMarkCell]). Reports its tiles across through [onColumns].
+ * A main menu tab's Grid (Consoles, Collections, Tools) on Home's frame: its tiles as a game list's Landscape Grid lays
+ * its games (the same units, [gamesGridUnits]); Consoles' logos and Collections' names take the landscape tiles; [square]
+ * tiles (Tools' icons) the drawer's smaller fixed ones, the fewest columns that fill the rows in view, the block centred
+ * ([toolsGridUnits]). The mark is lit on the selection ([MenuMarkCell]). Over the
+ * grid, in Home's name line, the selected one's name and its count, or a tool's place ([gridTitle]); hidden with [title]
+ * off, its room kept. The grid runs to the content area's end over the bottom row. Reports its tiles across through [onColumns].
  */
 @Composable
-internal fun SmallMenuGrid(
+internal fun TabGridScreen(
     tiles: List<GridTile>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-    onColumns: (Int) -> Unit, square: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
+    onColumns: (Int) -> Unit, square: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null, title: Boolean = true,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
-        val u = remember(frame) { gamesGridUnits(homeUnits(frame), GridArt.LANDSCAPE) }
+        // Tools: the drawer's smaller fixed tiles, the block centred ([toolsGridUnits]); the rest Home's landscape units.
+        val u = remember(frame, square, tiles.size) { homeUnits(frame).let { if (square) toolsGridUnits(it, tiles.size) else gamesGridUnits(it, GridArt.LANDSCAPE) } }
         val units = gamesGridTileUnits(if (square) GridArt.SQUARE else GridArt.LANDSCAPE)
         val across = (u.cols / units).coerceAtLeast(1)
         LaunchedEffect(across, layoutKey, onColumns) { onColumns(across) }
-        val g = remember(u) { HomeGridGeometry(HOME_GRID_TOP, HOME_VIEW_TOP, u.h) }
+        val g = remember(u) { homeHandheldGeometry(u, homeViewBottom(u, hasTools = false)) }
         UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, lit, _, at ->
             MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at)
         }
+        if (title) TabGridNameLine(tiles, selection, u)
+    }
+}
+
+/**
+ * The Tools grid's units on [home]: square tiles of the drawer's size ([gridFixedTools]: as many [TOOL_APPS_MIN_TILE]
+ * columns as fit, [TOOL_APPS_GAP] apart), [count] tools in the fewest columns that fill the rows in Home's content area
+ * ([toolsColumns]), the block centred between the page insets; a tile two units wide.
+ */
+internal fun toolsGridUnits(home: HomeUnits, count: Int): HomeUnits {
+    val room = home.w - home.insetStart - home.insetEnd
+    val g = gridFixedTools(home.w, home.h, home.insetStart, home.insetEnd)
+    val tile = g.tileW
+    val geometry = homeHandheldGeometry(home, homeViewBottom(home, hasTools = false))
+    val rowsFit = max(1, floor((geometry.viewBottom - geometry.top + TOOL_APPS_GAP) / (tile + TOOL_APPS_GAP)).toInt())
+    val columns = toolsColumns(count, g.columns, rowsFit)
+    val blockW = columns * tile + (columns - 1) * TOOL_APPS_GAP
+    val start = home.insetStart + (room - blockW) / 2
+    return home.copy(cols = columns * 2, unit = (tile - TOOL_APPS_GAP) / 2, gap = TOOL_APPS_GAP, insetStart = start, insetEnd = home.w - start - blockW)
+}
+
+/** [TabGridScreen]'s name line: the selected tile's name, then its games or a tool's place, as Home Grid's line. */
+@Composable
+private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: HomeUnits) {
+    val at = selection()
+    val t = gridTitle(tiles.getOrNull(at), placeLabel(at, tiles.size)) ?: return
+    val after = t.label ?: t.count?.let { gamesLabel(it) }
+    // On the page inset, in line with the tab words (the Tools block may sit further in).
+    val inset = nxPageInset()
+    Box(
+        Modifier.fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed()
+            .padding(bottom = HOME_NAME_PAD.dp, start = inset.start, end = inset.end),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        HomeDetailsLine(t.name, HomeKind.ALL_GAMES, HomeFacts(null, null, null, listOfNotNull(after)), badge = false)
     }
 }
 

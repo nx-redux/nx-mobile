@@ -85,6 +85,16 @@ area's end over the bottom row, the hints over it, the two overlay fades only wi
 has a top row as the tabs': its title and place ("3 / 15") at the start, the page's icons at the end, on the 90%
 ground. Home alone adds its pinned tools, its stat cards and its tags.
 
+**Grid on every page** shares Home's unit grid and frame: the name line under the top row, the grid to the content area's
+end, the hints over the bottom row. Consoles' logos and Collections' names take two-square tiles, the name line saying
+the name and its games ("34 games"). Tools keep the drawer's smaller square tiles in the fewest columns that fill the rows
+in view, the block centred ([toolsGridUnits]), the line saying the tool's place ("3 / 15"). The game lists keep their
+game name line. Every tab's grid wraps UP from its top row to the bottom row. A selected tile is ringed as Home's (3
+black then 2 accent outside it), its logo, name or icon brightening from dim to full, never tinted the accent.
+
+The Layout panel lists the layouts by name: Carousel, Grid, List, Minimal (Carousel vertical after Carousel where a tab
+turns).
+
 ---
 
 # Part 2. Home (every layout)
@@ -225,7 +235,7 @@ Adds to Parts 1 and 2.
 # Still open
 
 - **General, not yet applied everywhere:**
-  - Grid and Carousel on the other tabs and the game lists still use the old frame (stages after List and Minimal).
+  - Carousel on the other tabs and the game lists still uses the old frame (the last stage).
   - Whether the bottom row's three states (2.3) become a general rule for every tab.
 - Carousel Home has no bottom fade; with no tools, its bottom row is unchecked.
 - Tablet: the dock band for the This month and Most played chips; only the tools moved to the bottom row.

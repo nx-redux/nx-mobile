@@ -77,22 +77,22 @@ internal fun consoleLogoBox(aspect: Float, cellW: Float, cellH: Float): Pair<Flo
  * One main menu tile in the Grid, [cellW] × [cellH] dp, as its mark on the ground in a faint edge (no plate or ring): a
  * console's logo ([consoleLogoBox]) or, without one, its name; a collection's name; a tool's icon alone (its name in the
  * Grid's title, [gridTitle]).
- * The mark is the ink at [CONSOLE_DIM_ALPHA], easing to the accent as it is selected ([lit]), in the tile's centre; no
- * game count (the selection's colour alone marks it).
+ * The mark is the ink at [CONSOLE_DIM_ALPHA], easing to full as it is selected ([lit]), in the tile's centre; the
+ * selection ringed as Home's ([homeFrame]); no game count (it is in the Grid's name line).
  */
 @Composable
 internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Float, modifier: Modifier = Modifier) {
     if (tile is GridTile.Tool) {
         // App icons Original: an app's own colours, which cannot take the accent, so the selection is ringed as Home's.
         if (appIconOriginal(LocalAppIconStyle.current, tile.appId)) {
-            ToolTileCell(lit, cellW, modifier, ring = true) { m, ink -> ToolIconOriginal(tile.icon, tile.appId, ink, m) }
+            ToolTileCell(lit, cellW, modifier) { m, ink -> ToolIconOriginal(tile.icon, tile.appId, ink, m) }
         } else ToolTileCell(lit, cellW, modifier) { m, ink -> ToolIcon(tile.icon, tile.appId, ink, m) }
         return
     }
     val colors = LocalNxColors.current
     val litness = nxLitness(lit)
     val dim = colors.main.copy(alpha = CONSOLE_DIM_ALPHA)   // role: an unselected console logo
-    val ink = lerp(dim, colors.accent, litness())
+    val ink = lerp(dim, colors.main, litness())
     val edge = colors.main.copy(alpha = MARK_EDGE_ALPHA)   // role: a Grid mark tile's edge
     // A name broken only between words ([markNameLines]), each line on its own: one wider than the tile ends in "…".
     val nameStyle = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxListLabel(), textAlign = TextAlign.Center)
@@ -107,7 +107,8 @@ internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Flo
         }
     }
     Column(
-        modifier.fillMaxSize().border(1.dp, edge, RoundedCornerShape(NX_TILE_CORNER.dp)).wrapContentHeight(Alignment.CenterVertically),
+        modifier.fillMaxSize().homeFrame(lit, NX_TILE_CORNER.dp, colors.background, bare = true)
+            .border(1.dp, edge, RoundedCornerShape(NX_TILE_CORNER.dp)).wrapContentHeight(Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         when (tile) {
@@ -124,17 +125,17 @@ internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Flo
 
 /**
  * The Tools grid's tile, [cellW] dp wide: [mark] (drawn in the modifier and ink it is given) alone in its middle, in the
- * mark tiles' faint edge (the selected tool's name is in the page's title, [gridTitle]); the ink eases to the accent as
- * it is [lit], and with [ring] (an app in its own colours) the lit tile is ringed in the accent as Home's.
+ * mark tiles' faint edge (the selected tool's name is in the page's title, [gridTitle]); the ink eases to full as it is
+ * [lit], the lit tile ringed in the accent as Home's ([homeFrame]).
  */
 @Composable
-internal fun ToolTileCell(lit: Boolean, cellW: Float, modifier: Modifier = Modifier, ring: Boolean = false, mark: @Composable (Modifier, Color) -> Unit) {
+internal fun ToolTileCell(lit: Boolean, cellW: Float, modifier: Modifier = Modifier, mark: @Composable (Modifier, Color) -> Unit) {
     val colors = LocalNxColors.current
     val litness = nxLitness(lit)
-    val ink = lerp(colors.main.copy(alpha = CONSOLE_DIM_ALPHA), colors.accent, litness())   // role: an unselected tool tile's mark
+    val ink = lerp(colors.main.copy(alpha = CONSOLE_DIM_ALPHA), colors.main, litness())   // role: an unselected tool tile's mark
     val edge = colors.main.copy(alpha = MARK_EDGE_ALPHA)   // role: a Grid mark tile's edge
     Box(
-        modifier.fillMaxSize().then(if (ring && lit) Modifier.homeFrame(true, NX_TILE_CORNER.dp, colors.background) else Modifier)
+        modifier.fillMaxSize().homeFrame(lit, NX_TILE_CORNER.dp, colors.background, bare = true)
             .border(1.dp, edge, RoundedCornerShape(NX_TILE_CORNER.dp)).padding(TOOL_TILE_PAD_V.dp),
         contentAlignment = Alignment.Center,
     ) {

@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.ui.nx.TabGridScreen
 import com.nxredux.mobile.ui.nx.TabListScreen
 import com.nxredux.mobile.ui.nx.TabMinimalScreen
 import com.nxredux.mobile.ui.nx.LocalControllerConnected
@@ -61,7 +62,6 @@ import com.nxredux.mobile.ui.nx.HOME_ICONS_CENTRE
 import com.nxredux.mobile.ui.nx.HomeCarouselScreen
 import com.nxredux.mobile.ui.nx.HomeListScreen
 import com.nxredux.mobile.ui.nx.HomeGridScreen
-import com.nxredux.mobile.ui.nx.SmallMenuGrid
 import com.nxredux.mobile.ui.nx.gridTopGap
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.nx.HomeSheetUi
@@ -188,8 +188,8 @@ fun MainMenuScreen(
         // Home with no pinned tools: the hints alone, from the start.
         val homeTools = home && rows.any { it is MainRow.PinnedTool || it is MainRow.MoreTools }
         // Pages on Home's frame (the content area to the screen's bottom, the hints over the bottom row): Home, and the
-        // other tabs' List and Minimal.
-        val framed = home || style == MenuStyle.LIST || style == MenuStyle.MINIMAL
+        // other tabs' List, Minimal and Grid.
+        val framed = home || style == MenuStyle.LIST || style == MenuStyle.MINIMAL || style == MenuStyle.GRID
         @Composable fun hintsRow(m: Modifier) = MenuHintsRow(
             onHint, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen), modifier = m,
             alone = !(home && homeTools),   // from the start, as every bottom row's; Home's pinned tools keep the start
@@ -276,36 +276,11 @@ fun MainMenuScreen(
                 when (style) {
                     MenuStyle.GRID -> {
                         val tiles = remember(rows) { gridTiles(rows) }
-                        val small = smallScreen()
-                        slot { m ->
-                            BoxWithConstraints(m) {
-                                // The details' line under the tab words, as Home's: Consoles and Collections show the
-                                // selected one's name and count there, Tools the selected tool's name and place
-                                // ([GridTitleLine], [gridTabTitleShown]); every tab's tiles start under it, as Home's
-                                // page does, whatever it shows.
-                                val whole = homeFrameHere(squareIsPortrait = true)   // Home's own frame, so the line lines up
-                                val header = whole?.let { HOME_DETAILS_H }
-                                // A small screen's tabs as the Games tab's Landscape Grid lays its games, Tools' tiles square.
-                                if (small) SmallMenuGrid(
-                                    tiles, selection, onSelect, onOpen, onLongPress, onGridLayout,
-                                    square = screen.category == MenuCategory.TOOLS, layoutKey = layoutKey,
-                                ) else NxTileGrid(
-                                    tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
-                                    onColumns = onGridLayout, tileInfo = tileInfo, layoutKey = layoutKey,
-                                    modifier = Modifier.padding(top = header?.dp ?: iconsRoom),
-                                    // Consoles' tiles show their logo alone ([GridTileKind.LOGO]).
-                                    consoles = screen.category == MenuCategory.CONSOLES,
-                                    // Under the header the rows start on Home's line and rest there, as Home's do ([gridTopGap]).
-                                    topGap = gridTopGap(header, screen.category == MenuCategory.TOOLS),
-                                    restAtTop = header != null,
-                                )
-                                // Drawn after the grid, so a scrolled grid's top fade does not cover it.
-                                if (whole != null && header != null && gridTabTitleShown(chrome, dual)) {
-                                    val inset = nxPageInset()
-                                    GridTabTitle(tiles, selection, inset.start.value, (maxWidth - inset.start - inset.end).value)
-                                }
-                            }
-                        }
+                        // On Home's frame, as Home Grid's: the name line under the tab words, the grid to the bottom row's top.
+                        TabGridScreen(
+                            tiles, selection, onSelect, onOpen, onLongPress, onGridLayout, square = screen.category == MenuCategory.TOOLS,
+                            modifier = Modifier.weight(1f), layoutKey = layoutKey, title = gridTabTitleShown(chrome, dual),
+                        )
                     }
                     // Carousel: Backdrop's frameless row on black (no picture), centred alone with no caption block (a console's
                     // or collection's count is drawn by the row itself). A main menu tab is never Backdrop (a game-list style,

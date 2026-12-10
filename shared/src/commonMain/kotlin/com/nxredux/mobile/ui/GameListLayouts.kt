@@ -60,10 +60,11 @@ data class GameListLook(
  * Vertical alignment, the style's Art type or Backdrop, so every game list follows.
  */
 object GameListLayouts {
+    // The layouts in the Layout panel by name: Carousel, Grid, List, Minimal.
     val all: List<GameListLayout> = listOf(
-        GameListLayout(MenuStyle.LIST, MenuOrientation.HORIZONTAL, "List"),
-        GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, "Grid"),
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, "Carousel"),
+        GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, "Grid"),
+        GameListLayout(MenuStyle.LIST, MenuOrientation.HORIZONTAL, "List"),
         GameListLayout(MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL, "Minimal"),
     )
 
@@ -182,17 +183,17 @@ internal fun layoutPanelMove(sections: List<LayoutSection>, at: LayoutPanelItem,
  */
 object MenuTabLayouts {
     private val across: List<GameListLayout> = listOf(
-        GameListLayout(MenuStyle.LIST, MenuOrientation.HORIZONTAL, "List"),
-        GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, "Grid"),
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, "Carousel"),
+        GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, "Grid"),
+        GameListLayout(MenuStyle.LIST, MenuOrientation.HORIZONTAL, "List"),
         GameListLayout(MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL, "Minimal"),
     )
 
     private val turning: List<GameListLayout> = listOf(
-        GameListLayout(MenuStyle.LIST, MenuOrientation.HORIZONTAL, "List"),
-        GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, "Grid"),
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, "Carousel"),
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, "Carousel, vertical"),
+        GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, "Grid"),
+        GameListLayout(MenuStyle.LIST, MenuOrientation.HORIZONTAL, "List"),
         GameListLayout(MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL, "Minimal"),
     )
 

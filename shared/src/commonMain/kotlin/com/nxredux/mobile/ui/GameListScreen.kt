@@ -345,9 +345,9 @@ internal fun GameListFrame(
     val place = gameListBody(style, frame, tabbed, chrome)
     // Page title off on a List or Minimal: their names take the title's room in, running on up under the page's icons.
     val untitledNames = place.title == GameListTitle.NONE && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL)
-    // List and Minimal on Home's frame: no header, the rows right under the top row (a console list's title in it), the
-    // hints over the bottom row.
-    val framed = style == MenuStyle.LIST || style == MenuStyle.MINIMAL
+    // List, Minimal and Grid on Home's frame: List and Minimal without a header, the rows right under the top row (a
+    // console list's title in it); Grid under its name line; the hints over the bottom row.
+    val framed = style == MenuStyle.LIST || style == MenuStyle.MINIMAL || style == MenuStyle.GRID
     // Whether the bottom row shows hints: a framed List's or Minimal's content area ends over them, or 12 above the bottom.
     val bottomHints = !(chrome.emptyBarRoom || chrome.noBar)
     CompositionLocalProvider(LocalCaptionTap provides captionTap, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT, LocalBottomHints provides bottomHints, LocalNxHintBarAlignEnd provides false) {
@@ -422,10 +422,8 @@ internal fun GameListFrame(
                 }
                 when (style) {
                     // Home's grid, short of the icons; a console's list keeps its hint bar's row under it.
-                    MenuStyle.GRID -> if (homeGrid != null) {
-                        val iconsRoom = MENU_TAB_ROW_HEIGHT * titleIcons.value.size - TOP_ICON_INSET
-                        if (tabbed) Box(Modifier.weight(1f)) { homeGrid(iconsRoom) } else slot { m -> Box(m) { homeGrid(iconsRoom) } }
-                    }
+                    // On Home's frame, as Home Grid's: the icons in the top row, the grid to the bottom row's top.
+                    MenuStyle.GRID -> if (homeGrid != null) Box(Modifier.weight(1f)) { homeGrid(0.dp) }
                     // Carousel and Backdrop: the selected game's name and [info] in the caption at the centre item.
                     MenuStyle.CAROUSEL -> {
                         val tiles = remember(dataKey) { gridTiles() }
