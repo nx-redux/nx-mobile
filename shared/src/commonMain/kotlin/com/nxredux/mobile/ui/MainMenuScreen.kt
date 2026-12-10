@@ -133,6 +133,9 @@ fun MainMenuScreen(
     onKidsLock: (() -> Unit)? = null,     // Kids Mode while games are open: the lock icon after Search (the PIN, for a parent)
     onTopScreen: (() -> Unit)? = null,    // there are actions on the apps on the two screens: the floating button that opens them
     canNetplay: () -> Boolean = { false },   // Home: the selected game has Netplay here (Y opens its sheet): its hint beside the tabs
+    onPanel: (() -> Unit)? = null,   // Home on a game with details: its Details panel (X), the info icon at the top right
+    panelOpen: Boolean = false,      // the Details panel is open: its icon lit
+    panelLabel: String = "Details",
     onTabMenu: (() -> Unit)? = null,      // a long press on the tab row or the single-tab title: the hidden-tab menu
     tabMenu: Boolean = false,             // a hidden tab can be opened from MENU: every row's MENU offers Options, every Home row takes a long press
     minimalOpening: MinimalOpening? = null,   // Minimal: this tab's selected folder being opened: the others fade
@@ -176,7 +179,7 @@ fun MainMenuScreen(
         // Without a touchscreen only the Kids Parent icon draws: a play window has no other way to the PIN.
         val topIcons = if (touchscreen) launcherTopActions(
             onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
-            layoutOnly = topIconsLayoutOnly(smallScreen(), LocalPortrait.current),
+            layoutOnly = topIconsLayoutOnly(smallScreen(), LocalPortrait.current), onPanel = onPanel?.takeIf { home }, panelOpen = panelOpen, panelLabel = panelLabel,
         )
             else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
         val iconsWidth = topIcons.size * MENU_TAB_ROW_HEIGHT.value
@@ -197,8 +200,8 @@ fun MainMenuScreen(
             // Contextual actions for the highlighted row first; Recent and Search only without touchscreen top icons.
             val currentRow by remember(rows, selection) { derivedStateOf { rows.getOrNull(selection()) } }
             val netplayNow by remember(canNetplay) { derivedStateOf { canNetplay() } }
-            remember(currentRow, screen.category, tabMenu, shown.netplayHint, netplayNow, canSearch, hasTopIcons) {
-                mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons)
+            remember(currentRow, screen.category, tabMenu, shown.netplayHint, netplayNow, canSearch, hasTopIcons, onPanel != null, panelLabel) {
+                mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons, details = panelLabel.takeIf { home && onPanel != null })
             }
         }
         // Every page one line under the tab words ([MenuTopRow]): its own top (a title on the icons' line, rows rising
@@ -412,7 +415,10 @@ internal fun MenuHintsRow(
         if (!showHints) return@Box
         val all = hints()
         val portrait = LocalPortrait.current
-        val shown = remember(all, portrait, gamesTab) { if (gamesTab) gamesTabHintCandidates(all) else all.take(if (portrait) 1 else 2).inPadOrder() }
+        // A row of its own: every hint that fits ([NxFittedHints]); beside Home's pinned tools, the first one or two.
+        val shown = remember(all, portrait, gamesTab, alone) {
+            if (gamesTab) gamesTabHintCandidates(all) else (if (alone) all else all.take(if (portrait) 1 else 2)).inPadOrder()
+        }
         val inset = nxPageInset()
         BoxWithConstraints(
             Modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT).padding(start = inset.start, end = inset.end),
@@ -560,10 +566,12 @@ internal fun mainMenuHints(
     netplay: Boolean,
     canSearch: Boolean,
     hasTopIcons: Boolean,
+    details: String? = null,   // Home on a game with details: X and the panel's name
 ): List<Hint> = buildList {
     // A console, collection or tool opens with A: said, so a row with no menu still has a hint.
     if (row is MainRow.System || row is MainRow.Collection || row is MainRow.Tool) add(Hint(NxButton.A, "Open"))
     if (tabMenu || mainRowHasMenu(row, category)) add(Hint(NxButton.MENU, "Options"))
+    details?.let { add(Hint(NxButton.X, it)) }
     if (category == MenuCategory.HOME && netplay) add(Hint(NxButton.Y, "Netplay"))
     if (!hasTopIcons) {
         add(Hint(NxButton.SELECT, "Recent"))

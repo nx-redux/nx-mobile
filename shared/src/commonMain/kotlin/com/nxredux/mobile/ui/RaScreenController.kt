@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.tryOr
 import com.nxredux.mobile.tryOrNull
 import com.nxredux.mobile.achievements.RaAchievementState
@@ -124,6 +125,16 @@ internal class RaScreenController(
         return panelOffered(hasAchievements, hasDetails(path), host.dualMenu(), entry?.system?.android == true, path?.let(host::gameInfo))
     }
 
+    /** Whether [s] takes the panel: a game list, or Home (its games). */
+    private fun panelScreen(s: Screen): Boolean = s is Screen.Games || s is Screen.Systems && s.category == MenuCategory.HOME
+
+    /** The game the panel shows: a game list's highlighted one, or Home's highlighted game (Continue, a pin, a shelf game). */
+    private fun panelEntry(): Listed? = when (val s = screen.value) {
+        is Screen.Games -> s.entries.getOrNull(selection.value.index)
+        is Screen.Systems -> s.rows.getOrNull(selection.value.index).takeIf { s.category == MenuCategory.HOME }.listed()
+        else -> null
+    }
+
     /** The panel's icon: opens the panel on the highlighted game, or closes it. */
     fun toggleRaPanel() { if (_raPanel.value != null) closeRaPanel() else openRaPanel() }
 
@@ -133,9 +144,15 @@ internal class RaScreenController(
      * Layout dropdown.
      */
     fun openRaPanel() {
-        val s = screen.value as? Screen.Games ?: return
-        if (s.menu != null || s.search != null || s.layoutMenu != null) return
-        if (!offersPanel(s.entries.getOrNull(selection.value.index))) return
+        val s = screen.value
+        if (!panelScreen(s)) return
+        val busy = when (s) {
+            is Screen.Games -> s.menu != null || s.search != null || s.layoutMenu != null
+            is Screen.Systems -> s.menu != null || s.search != null || s.layoutMenu != null
+            else -> true
+        }
+        if (busy) return
+        if (!offersPanel(panelEntry())) return
         raFetches.values.removeAll { it is RaGameFetch.Failed }   // opened again: a failed download is tried once more
         _raPanel.value = RaPanel(null, "", RaPanelContent.Loading)
         followRaPanel(force = true)
@@ -179,9 +196,9 @@ internal class RaScreenController(
     /** One feed for both: the panel's ([details] false) or the details'. The details wait [DETAIL_RA_REST_MS] before starting a download. */
     private fun followRa(details: Boolean, force: Boolean, rested: Boolean = false) {
         val target = if (details) _detailsRa else _raPanel
-        val s = screen.value as? Screen.Games
+        val onPanelScreen = panelScreen(screen.value)
         // A Download Play row has no file and no achievements: as no game.
-        val entry = (if (details) detailsEntry?.takeUnless { it.system.android } else s?.entries?.getOrNull(selection.value.index))
+        val entry = (if (details) detailsEntry?.takeUnless { it.system.android } else panelEntry())
             ?.takeUnless { com.nxredux.mobile.runner.SystemRows.isRow(it.game.ref.value) }
         if (details && (entry == null || !hasAchievements)) {
             raDetailJob?.cancel(); raDetailJob = null
@@ -189,7 +206,7 @@ internal class RaScreenController(
             return
         }
         val p = target.value ?: (if (details) RaPanel(null, "", RaPanelContent.Loading) else return)
-        if (!details && s == null) return
+        if (!details && !onPanelScreen) return
         // The selection moved onto a game the panel is not offered for: it closes, unless that hangs on details not
         // read yet (they are read after the highlight lands), which it reads first.
         if (!details && !offersPanel(entry)) {
@@ -257,8 +274,7 @@ internal class RaScreenController(
         raPanelJob?.cancel()
         raPanelJob = scope.launch {
             val stored = host.readStoredGameInfo(entry)
-            val s = screen.value as? Screen.Games ?: return@launch
-            if (s.entries.getOrNull(selection.value.index)?.game?.path != path) return@launch
+            if (panelEntry()?.game?.path != path) return@launch
             val p = _raPanel.value ?: return@launch
             val details = panelDetailsShown(stored, dual = false)?.takeUnless { it.isEmpty }
             if (details == null) { closeRaPanel(); return@launch }

@@ -1044,7 +1044,8 @@ class AppState(
                 topScreen.followTopDetails()
                 topScreen.followTopStats()
                 topScreen.followGameMeta()
-                if (it !is Screen.Games) { ra.closeRaPanel() } else { ra.followRaPanel() }
+                // The Details panel over a game list or Home; anywhere else it closes.
+                if (it is Screen.Games || it is Screen.Systems && it.category == MenuCategory.HOME) ra.followRaPanel() else ra.closeRaPanel()
                 if (it !is Screen.Games) closeArtPanel()   // as the Details panel: only over a game list
             }
         }
@@ -3395,6 +3396,8 @@ class AppState(
     val hasAchievements: Boolean get() = ra.hasAchievements
     /** The panel's icon: opens the Details panel on the highlighted game, or closes it. */
     fun toggleRaPanel() = ra.toggleRaPanel()
+    /** Whether the Details panel opens on [entry] (its icon and X hint on Home). */
+    fun offersPanel(entry: Listed?): Boolean = ra.offersPanel(entry)
     /** X (or the panel's icon) on a game list: the Details panel on its highlighted game. */
     fun openRaPanel() = ra.openRaPanel()
     fun closeRaPanel() = ra.closeRaPanel()
@@ -4628,7 +4631,7 @@ class AppState(
             NxButton.SELECT -> switcher.openSwitcher()
             // A game list searches its own games; the main menu, the Games tab too, every game (START's global search).
             NxButton.START -> if (_screen.value.let { it is Screen.Games && !it.isTab }) openListSearch() else openSearch()
-            NxButton.X -> if (_screen.value is Screen.Games) ra.openRaPanel()   // the highlighted game's panel: its details and achievements
+            NxButton.X -> ra.openRaPanel()   // a game list's or Home's highlighted game: its details and achievements
             NxButton.MENU -> openContextMenu()
             // L1 / R1: the main menu's tabs (on the Games tab a fresh press only, as LEFT / RIGHT); a console's list jumps by letter.
             NxButton.L1, NxButton.R1 -> when (val s = _screen.value) {

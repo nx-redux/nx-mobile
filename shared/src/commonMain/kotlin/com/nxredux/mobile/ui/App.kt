@@ -669,6 +669,9 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     val layoutInUse = category?.takeIf { layoutChoices.isNotEmpty() }?.let {
                         MenuTabLayouts.indexOf(it, MenuStyles.styleOf(state.settings.menuStyles, it), MenuStyles.orientationOf(state.settings.menuOrientations, it))
                     }
+                    val raPanelHome by state.raPanel.collectAsState()
+                    // The Details panel is offered on Home's highlighted game where it has something to show.
+                    val homePanel by remember(s, selection) { derivedStateOf { state.offersPanel(s.rows.getOrNull(selection.value.index).listed()) } }
                     MainMenuScreen(
                         s, index, state::select, { state.openSelected() }, state::selectTab,
                         onSwipeSelect = state::select, onTabSwipe = state::swipeTab, onHint = state::onButton, onLongPress = { state.openContextMenu(it) },
@@ -686,6 +689,9 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         // Extra info off: no line, not the genre's "Game" stand-in.
                         homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
+                        // Home on a game with details: its Details panel, by the info icon or X.
+                        onPanel = state::toggleRaPanel.takeIf { s.category == MenuCategory.HOME && homePanel },
+                        panelOpen = raPanelHome != null, panelLabel = panelLabel(state.dualMenu.collectAsState().value),
                         raSignedIn = state.settings.raToken != null,
                         controllerArt = state.settings.consoleArt == ConsoleArt.CONTROLLER,
                         minimalOpening = minimalOpening.value?.takeIf { s.category != null && it.page == s.category },
@@ -718,6 +724,11 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                             )
                         }
                     }
+                    // Home's Details panel over its page, as a game list's.
+                    if (s.category == MenuCategory.HOME) RaPanelOverlay(
+                        raPanelHome.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton,
+                        onTab = state::selectRaPanelTab, scroll = state.raPanelScroll,
+                    )
                     s.menu?.let { MenuOverlay(state, it) }
                     s.search?.let { NxTextPrompt("Search", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
                 }

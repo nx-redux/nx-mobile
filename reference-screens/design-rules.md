@@ -69,6 +69,8 @@ The rules are in three layers, each adding to the one above:
 - The tab words and the icons sit on one line and never jump between tabs. Nothing is placed by the old icons' line
   (38); the top row moves the icons with the words ([menuTopLift]).
 - The tabs are visible at all times. The tab row keeps no pad focus: L1 / R1 switch tabs.
+- Home on a game (Continue, a pin, a shelf game) with something to show adds the info icon at the end, on a small screen
+  too, and an X Details hint: the game lists' Details panel on that game. A tool or a card selected: no icon, no hint.
 - The Layout panel opens right under the icons, wherever the top row puts them. Its option rows sit 6 under the layout
   cells, 2 apart.
 
@@ -77,6 +79,8 @@ The rules are in three layers, each adding to the one above:
 - The hints sit at the start side's margin, in line with the tab words above, on every main menu tab, the Games tab
   and the game lists; only beside Home's pinned tools do they sit at the end. One on a phone held upright, two sideways.
 - A console, collection or tool row says A Open first, then its other hints.
+- A row of hints alone shows every hint that fits its width, dropping from the end; beside Home's pinned tools, the
+  first one (upright) or two.
 - The Games tab picks its hints by priority.
 
 **List and Minimal on every page** (Home, Consoles, Collections, Tools, the Games tab and a console's game list) share

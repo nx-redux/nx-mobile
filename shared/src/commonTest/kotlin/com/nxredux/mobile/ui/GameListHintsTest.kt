@@ -98,6 +98,19 @@ class GameListHintsTest {
         assertEquals(APP_NAME, tabBarTitle(TabBar(listOf(MenuCategory.GAMES), 0)))  // one tab: the app's name
     }
 
+    // Home on a game with details: X opens its Details panel, after Options and before Netplay; none without details.
+    @Test fun homeGameHintsOfferTheDetailsPanel() {
+        val game = MainRow.PinnedTool(ToolRow(ToolKind.GAME_TIME, "Game Tracker", null))
+        assertEquals(
+            listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.X, "Details"), Hint(NxButton.Y, "Netplay")),
+            mainMenuHints(game, MenuCategory.HOME, tabMenu = false, netplay = true, canSearch = true, hasTopIcons = true, details = "Details"),
+        )
+        assertEquals(
+            listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.Y, "Netplay")),
+            mainMenuHints(game, MenuCategory.HOME, tabMenu = false, netplay = true, canSearch = true, hasTopIcons = true),
+        )
+    }
+
     @Test fun mainMenuHintsAreContextualWhenTopIconsShow() {
         val tool = MainRow.Tool(ToolRow(ToolKind.GAME_TIME, "Game Tracker", null))
         val collection = MainRow.Collection("Favorites", 3)

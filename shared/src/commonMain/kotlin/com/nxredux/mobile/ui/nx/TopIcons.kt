@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.menu_icon_lock
+import com.nxredux.mobile.shared.res.nav_icon_info
 import com.nxredux.mobile.shared.res.nav_icon_layout
 import com.nxredux.mobile.shared.res.nav_icon_recent
 import com.nxredux.mobile.shared.res.nav_icon_search
@@ -132,12 +133,16 @@ fun launcherTopActions(
     layoutOpen: Boolean = false,
     layoutGlyph: LayoutGlyphSpec? = null,
     layoutOnly: Boolean = false,   // a small screen: no Recent or Search (the pad's SELECT and START), the title gets the width
+    onPanel: (() -> Unit)? = null,   // Home on a game: its Details panel (X), on a small screen too
+    panelOpen: Boolean = false,
+    panelLabel: String = "Details",
 ): List<TopIconAction> {
     val hint = onHint ?: return emptyList()
     return buildList {
         if (recent && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { hint(NxButton.SELECT) })
         if (canSearch && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_search, "Search") { hint(NxButton.START) })
         onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
+        onPanel?.let { add(TopIconAction(Res.drawable.nav_icon_info, panelLabel, lit = panelOpen, onClick = it)) }
         onKidsLock?.let { add(TopIconAction(Res.drawable.menu_icon_lock, "Parent", onClick = it)) }
     }
 }
