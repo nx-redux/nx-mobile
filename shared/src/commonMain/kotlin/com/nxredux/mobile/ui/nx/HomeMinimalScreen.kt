@@ -99,7 +99,9 @@ internal fun FramedMinimal(
 ) = MinimalScreen(
     names, selection, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
     Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u, hasTools)).dp).liftedBy(MENU_TOP_ROW_ROOM).zIndex(-1f), top = homeUntitledTop(u),
-    toBoxBottom = true, layoutKey = layoutKey, leaving = leaving, onSwipeSelect = onSwipeSelect, lit = lit,
+    // No hint bar of its own (the bottom row holds the hints): a game list's 44 dp bar would draw its dark ground over
+    // the last names.
+    toBoxBottom = true, hideHints = true, barRoom = 0.dp, layoutKey = layoutKey, leaving = leaving, onSwipeSelect = onSwipeSelect, lit = lit,
     tapOpens = tapOpens ?: NxTapNeverOpens, onPageRows = onPageRows, onMore = { a, b -> onMore(a to b) },
 )
 
