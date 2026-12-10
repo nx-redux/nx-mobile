@@ -179,14 +179,6 @@ internal fun MainRow?.listed(): Listed? = when (this) {
 }
 
 /**
- * The main menu Grid's and Home pins' per-tile info: row index to that row's game's tile info ([gameInfoFor], not
- * full); none for a row without a game. Each tile reads its own lazily, where its caption shows (the selected tile,
- * and an art-less one always), so a selection move computes nothing for the others.
- */
-internal fun rowTileInfo(rows: List<MainRow>, gameInfo: Map<String, GameInfo>, now: Long): (Int) -> List<InfoLine> =
-    { i -> gameInfoFor(gameInfo, now, rows.getOrNull(i).game(), full = false) }
-
-/**
  * [game]'s stats (the time, the achievements: [carouselGameLines]' picture half) and its details (the genre,
  * "<year> · <publisher>": its other half), both whatever Layouts → Game info says, for a game list header's line to
  * pick from ([com.nxredux.mobile.ui.gameListHeaderLine]), falling back to the kind Game info did not pick. Extra info

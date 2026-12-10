@@ -40,7 +40,7 @@ class PicturesDrawnTest {
             MainRow.PinnedTool(appTool), MainRow.PinnedTool(settingsTool), MainRow.PickAGame,
         ),
         MenuCategory.CONSOLES to listOf(MainRow.System(md), MainRow.System(android)),
-        MenuCategory.COLLECTIONS to listOf(MainRow.Collection("Favourites", 3)),
+        MenuCategory.COLLECTIONS to listOf(MainRow.Collection("Favourites", 3, listOf("file:///first.png"))),
         MenuCategory.TOOLS to listOf(MainRow.Tool(appTool), MainRow.Tool(settingsTool)),
         MenuCategory.APPS to listOf(MainRow.Tool(appTool)),
     )
@@ -93,8 +93,10 @@ class PicturesDrawnTest {
         }
         val tabRows = rows.getValue(category)
         if (category == MenuCategory.HOME && (style == MenuStyle.GRID || style == MenuStyle.CAROUSEL || style == MenuStyle.BACKDROP)) {
-            // The Calm grid's and the Carousel's game tiles and cards ([homePictures]), the strip's app icons.
-            val art = tabRows.mapNotNull { r -> TILE_ART.takeIf { homePictures(r, portrait = false).urls.isNotEmpty() } }
+            // The Calm grid's and the Carousel's game tiles and cards ([homePictures]), the strip's app icons; the
+            // Carousel by Home's own Art type and Backdrop, its cut-outs and the game's picture behind too.
+            val art = tabRows.mapNotNull { r -> TILE_ART.takeIf { homePictures(r, portrait = false).urls.isNotEmpty() } } +
+                if (style == MenuStyle.GRID) emptyList() else listOf(BOX_ART, BACKGROUND)
             return (art + tabRows.mapNotNull { r -> APP_ICON.takeIf { (r as? MainRow.PinnedTool)?.row?.appId != null } }).toSet()
         }
         if (category == MenuCategory.HOME && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL)) {
@@ -105,10 +107,11 @@ class PicturesDrawnTest {
         if (category == MenuCategory.APPS) return tabRows.flatMap { r -> setOfNotNull(APP_ICON.takeIf { (r as? MainRow.Tool)?.row?.appId != null }) }.toSet()
         val back = tabRows.flatMap { backgroundKinds(menuBackground(style, category, it, consoleArt), listArt) }
         val tiles = when (style) {
-            MenuStyle.GRID -> gridTiles(tabRows)
-            MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> gridTiles(tabRows, controllerArt = consoleArt == ConsoleArt.CONTROLLER)
+            // A Grid's collection tile draws its first games' pictures ([MenuMarkCell]); the Carousel's its name.
+            MenuStyle.GRID -> gridTiles(tabRows).flatMap { t -> if (t is GridTile.Collection && t.previews.isNotEmpty()) setOf(TILE_ART) else tileKinds(t) }
+            MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> gridTiles(tabRows, controllerArt = consoleArt == ConsoleArt.CONTROLLER).flatMap(::tileKinds)
             MenuStyle.LIST, MenuStyle.MINIMAL -> emptyList()
-        }.flatMap(::tileKinds)
+        }
         return (back + tiles).toSet()
     }
 
@@ -147,7 +150,8 @@ class PicturesDrawnTest {
         assertEquals(emptySet(), layoutDraws(MenuCategory.CONSOLES, MenuStyle.LIST, ConsoleArt.NONE, GameListArt.SCREENSHOT))
         assertEquals(emptySet(), layoutDraws(MenuCategory.GAMES, MenuStyle.LIST, ConsoleArt.CONTROLLER, GameListArt.NONE))
         for (consoleArt in ConsoleArt.entries) assertEquals(emptySet(), layoutDraws(MenuCategory.CONSOLES, MenuStyle.GRID, consoleArt, GameListArt.SCREENSHOT))
-        for (style in MenuStyle.entries) assertEquals(emptySet(), layoutDraws(MenuCategory.COLLECTIONS, style, ConsoleArt.CONTROLLER, GameListArt.SCREENSHOT))
+        for (style in MenuStyle.entries - MenuStyle.GRID) assertEquals(emptySet(), layoutDraws(MenuCategory.COLLECTIONS, style, ConsoleArt.CONTROLLER, GameListArt.SCREENSHOT))
+        assertEquals(setOf(TILE_ART), layoutDraws(MenuCategory.COLLECTIONS, MenuStyle.GRID, ConsoleArt.CONTROLLER, GameListArt.SCREENSHOT))   // a tile's first games
     }
 
     private fun menu(

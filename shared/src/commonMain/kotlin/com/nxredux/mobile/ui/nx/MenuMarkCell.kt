@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -38,7 +37,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.TOOL_APPS_ICON_MAX
 import com.nxredux.mobile.ui.TOOL_APPS_ICON_SHARE
@@ -51,7 +49,7 @@ import kotlin.math.sqrt
  * logo, a collection's name, a tool's icon) inside a faint edge ([MARK_EDGE_ALPHA]), no plate or ring.
  * Every logo fills the same optical area ([consoleLogoBox]), so a thin wordmark and a two-line logo read at one weight.
  * Unselected logos are the ink at [CONSOLE_DIM_ALPHA]; the selected one is the accent; the selection eases over
- * [NX_DRAIN_MS] ([MenuMarkCell]), in the Grid's rows ([NxTileGrid]).
+ * [NX_DRAIN_MS] ([MenuMarkCell]).
  */
 
 private const val CONSOLE_DIM_ALPHA = 0.42f   // role: an unselected console logo
@@ -184,9 +182,6 @@ internal fun gridTitle(tile: GridTile?, place: String? = null): GridTitle? = whe
     is GridTile.Tool -> GridTitle(tile.name, null, place)
     else -> null
 }
-
-/** The word after a game count [n] in the Grid's title, as Home's " achievements": " game" or " games". */
-internal fun gamesWord(n: Int): String = if (n == 1) " game" else " games"
 
 /**
  * A collection's Grid tile with games ([GridTile.Collection.previews]): its first two games' pictures side by side, 3 dp

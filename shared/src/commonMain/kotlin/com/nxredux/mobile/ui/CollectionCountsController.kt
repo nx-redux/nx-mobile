@@ -37,7 +37,7 @@ internal class CollectionCountsController(
     var collectionNames: List<String> = emptyList() // Collections/ as last listed against the tree
         private set
     private val collectionCounts = HashMap<String, Int?>()   // each collection's game count, by name; null: its file would not read
-    private val collectionPreviews = HashMap<String, List<String>>()   // each collection's first games' pictures ([resolvedPreviews])
+    private val collectionPreviews = HashMap<String, List<String>>()   // each collection's first games' lines ([resolvedPreviews])
     private var countsGeneration = 0                          // bumped when counts go stale, so a pass begun before it is dropped
     private var countsJob: Job? = null
     private val countCache = CollectionCountCache(deps.privateFiles, scope, deps.compute)   // the counts between runs, app-private
@@ -149,7 +149,7 @@ internal class CollectionCountsController(
     /** [name]'s game count as counted so far; null: not counted yet, or its file would not read. */
     fun countOf(name: String): Int? = collectionCounts[name]
 
-    /** [name]'s first games' pictures as counted so far ([resolvedPreviews]); none before it is counted. */
+    /** [name]'s first games' lines as counted so far ([resolvedPreviews]); none before it is counted. */
     fun previewsOf(name: String): List<String> = collectionPreviews[name].orEmpty()
 
     /** The stored counts are read (once): the collections listed next show them. */

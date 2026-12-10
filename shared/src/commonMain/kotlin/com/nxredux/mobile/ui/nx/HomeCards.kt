@@ -40,8 +40,6 @@ import com.nxredux.mobile.ui.Listed
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.abstractArtFor
 import com.nxredux.mobile.ui.gameShotBackground
-import com.nxredux.mobile.ui.listShotBackground
-import com.nxredux.mobile.ui.isWideArt
 import com.nxredux.mobile.ui.TALL_WIDE_ART_BIAS
 import com.nxredux.mobile.ui.continueFrame
 import com.nxredux.mobile.ui.continuePictures
@@ -66,25 +64,6 @@ internal fun homePictures(row: MainRow, portrait: Boolean): HomePictures = when 
 /** [e]'s pictures with its save frame [shot] first. */
 internal fun gamePictures(e: Listed, shot: String?, portrait: Boolean): HomePictures =
     HomePictures(listOfNotNull(shot, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), shot)
-
-/**
- * List Home's picture for [row], behind its names: [homePictures]' save frame first (Continue's resume frame, a game's
- * hidden save frame: where the player left off), then the List layout's picture ([listShotBackground]: its hero, then
- * its screenshot, never landscape art, whose logo would sit under the names), last its abstract picture. On a
- * [portrait] screen its wide art fills the height ([HomePictures.tallWide]). Rows with no game: none.
- */
-internal fun listHomePictures(row: MainRow, portrait: Boolean): HomePictures {
-    val (e, frame) = when (row) {
-        is MainRow.Continue -> row.entry to continueFrame(row)
-        is MainRow.Pin -> row.entry to row.shot
-        is MainRow.Shelf -> row.entry to row.shot
-        else -> return HomePictures(emptyList(), null)
-    }
-    val hero = e.game.heroRef?.value
-    val urls = listOfNotNull(frame, hero, e.game.screenshotRef?.value, abstractArtFor(e)).distinct()
-    val wide = if (portrait) urls.filterTo(HashSet()) { it != frame && isWideArt(e, it) } else emptySet()
-    return HomePictures(urls, frame, wide)
-}
 
 /**
  * A game tile's pictures ([HomeGameTile]: Home Grid's and Home Carousel's pins and shelves): [gameTilePictures], as the

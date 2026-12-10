@@ -83,7 +83,6 @@ class MenuStylesTest {
         val m = mapOf(MenuCategory.TOOLS to MenuOrientation.VERTICAL, MenuCategory.CONSOLES to MenuOrientation.HORIZONTAL)
         assertEquals("CONSOLES=HORIZONTAL\nTOOLS=VERTICAL", MenuStyles.encodeOrientations(m))
         assertEquals(m, MenuStyles.decodeOrientations(MenuStyles.encodeOrientations(m)))
-        // Home's Carousel turns: its line is kept.
         assertEquals(
             m + (MenuCategory.HOME to MenuOrientation.VERTICAL),
             MenuStyles.decodeOrientations("CONSOLES=HORIZONTAL\nTOOLS=VERTICAL\nRECENT=VERTICAL\nCOLLECTIONS=SIDEWAYS\nHOME=VERTICAL\njunk"),

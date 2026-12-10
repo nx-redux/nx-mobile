@@ -118,7 +118,6 @@ import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.ui.nx.LocalAppIconStyle
 import com.nxredux.mobile.ui.nx.LocalUnselectedArt
 import com.nxredux.mobile.ui.nx.HomeSheetUi
-import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
@@ -624,7 +623,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
             // A Grid reports its columns only while its page is the one showing (a page sliding out never overwrites the count).
             // Equal, not the same object: a main menu tab's page laid out beside the one showing (its swipe's neighbour) holds an
             // equal copy of the screen, and keeps it once it shows, so an identity check would drop its reports for good.
-            // Keyed on [live] too: the page sends its reports again when it starts showing ([HomeGridScreen], [NxTileGrid]).
+            // Keyed on [live] too: the page sends its reports again when it starts showing ([HomeGridScreen]).
             val shows = live.value
             val onGridLayout: (Int) -> Unit = remember(s, shows) { { columns -> if (state.screen.value == s) state.onGridLayout(columns) } }
             val onHomeLayout: (HomeFrame) -> Unit = remember(s, shows) { { f -> if (state.screen.value == s) state.onHomeLayout(f) } }   // likewise Home's body frame
@@ -670,23 +669,30 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         MenuTabLayouts.indexOf(it, MenuStyles.styleOf(state.settings.menuStyles, it), MenuStyles.orientationOf(state.settings.menuOrientations, it))
                     }
                     val raPanelHome by state.raPanel.collectAsState()
-                    // The Details panel is offered on Home's highlighted game where it has something to show.
-                    val homePanel by remember(s, selection) { derivedStateOf { state.offersPanel(s.rows.getOrNull(selection.value.index).listed()) } }
+                    val homeArt = state.artLayout.collectAsState().value
+                    // The Details panel is offered on Home's highlighted game where it has something to show. Its stored facts
+                    // and achievements land after the highlight: read here as state, so the icon and hint follow them.
+                    val homeMeta = state.gameMeta.collectAsState()
+                    val homeInfo = state.gameInfo.collectAsState()
+                    val homeDual = state.dualMenu.collectAsState()
+                    val homePanel by remember(s, selection) {
+                        derivedStateOf { homeMeta.value; homeInfo.value; homeDual.value; state.offersPanel(s.rows.getOrNull(selection.value.index).listed()) }
+                    }
                     MainMenuScreen(
                         s, index, state::select, { state.openSelected() }, state::selectTab,
                         onSwipeSelect = state::select, onTabSwipe = state::swipeTab, onHint = state::onButton, onLongPress = { state.openContextMenu(it) },
                         style = style, orientation = orientation, onGridLayout = onGridLayout,
-                        tileInfo = remember(s.rows, gameInfo, now) { rowTileInfo(s.rows, gameInfo, now) }, layoutKey = s.category,
+                        layoutKey = s.category,
                         onHomeLayout = onHomeLayout, homeView = homeView.value,
                         homeHeld = { homeHeld.value },
                         // Most played's facts are its game's.
                         homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { gameInfo[it.path] } },
                         homeStored = { r -> r.game()?.let { storedMeta.value[it.path] } },
                         homeNow = { now },
-                        homeListBoxed = state.artLayout.collectAsState().value.homeList.boxed,
-                        homeGridLandscape = state.artLayout.collectAsState().value.homeGrid == GridArt.LANDSCAPE,
-                        homeCarouselArt = state.artLayout.collectAsState().value.homeCarousel,
-                        homeCarouselAlignment = state.artLayout.collectAsState().value.homeAlignment,
+                        homeListBoxed = homeArt.homeList.boxed,
+                        homeGridLandscape = homeArt.homeGrid == GridArt.LANDSCAPE,
+                        homeCarouselArt = homeArt.homeCarousel,
+                        homeCarouselAlignment = homeArt.homeAlignment,
                         // Extra info off: no line, not the genre's "Game" stand-in.
                         homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
@@ -718,11 +724,11 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                                 onPick = state::pickMenuLayoutItem, onStep = state::stepMenuLayoutRow,
                                 onDismiss = { state.onButton(NxButton.B) },
                                 top = MENU_ICONS_TOP + MENU_ICONS_ROW - menuTopLift(),
-                                listArt = state.artLayout.collectAsState().value.homeList,
-                                gridArt = state.artLayout.collectAsState().value.homeGrid,
-                                carouselArt = state.artLayout.collectAsState().value.homeCarousel,
-                                backdrop = state.artLayout.collectAsState().value.homeBackdrop,
-                                alignment = state.artLayout.collectAsState().value.homeAlignment,
+                                listArt = homeArt.homeList,
+                                gridArt = homeArt.homeGrid,
+                                carouselArt = homeArt.homeCarousel,
+                                backdrop = homeArt.homeBackdrop,
+                                alignment = homeArt.homeAlignment,
                             )
                         }
                     }
@@ -914,7 +920,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value, metaAlways) },
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
             artBox = artLayout.list.boxed,
-            carouselArt = artLayout.carousel, gridArt = artLayout.grid, picture = gameListBack(style, artLayout.picture) == GameListBack.BACKDROP,
+            carouselArt = artLayout.carousel, gridArt = artLayout.grid,
             // The Games tab's Search icon is START's there: the global search.
             onSearch = (if (s.isTab) state::openSearch else state::openListSearch).takeIf { icons.search },
             onLayout = state::toggleLayoutMenu.takeIf { icons.layout }, layoutOpen = s.layoutMenu != null,

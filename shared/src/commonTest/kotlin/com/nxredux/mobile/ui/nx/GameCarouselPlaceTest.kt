@@ -192,10 +192,8 @@ class GameCarouselPlaceTest {
         assertTrue(!rowItem(RowStyle.CAROUSEL, reach, g, reach).visible)
     }
 
-    // Home's Carousel and the main menu's rows keep their own layout.
-    @Test fun home_and_main_menu_rows_are_unchanged() {
-        assertEquals(176f, homeCarouselX(1f, 200f, 120f), 1e-4f)
-        assertEquals(312f, homeCarouselX(2f, 200f, 120f), 1e-4f)
+    // The main menu's rows keep their own layout.
+    @Test fun main_menu_rows_are_unchanged() {
         val g = RowGeometry(itemW = 200f, itemH = 140f, scale = 0.75f, gap = 16f, top = 0f, taper = 0.8f)
         assertTrue(rowItem(RowStyle.CAROUSEL, 3.5f, g).visible)
         assertEquals(0.5f, rowItem(RowStyle.CAROUSEL, 3.5f, g).alpha, 1e-4f)

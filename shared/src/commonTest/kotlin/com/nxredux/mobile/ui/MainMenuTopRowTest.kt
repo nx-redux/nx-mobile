@@ -17,7 +17,6 @@ class MainMenuTopRowTest {
     @Test fun theWordsSitOnTheIconsLine() {
         assertEquals(16.dp, MENU_TOP_WORDS_TOP)
         assertEquals(MENU_TAB_ROW_HEIGHT, MENU_TOP_ROW_ROOM)
-        assertEquals(16.dp, MENU_TOP_ROW_COVER)   // the words reach 16 dp into the body pushed one line down
     }
 
     @Test fun anUprightPhoneKeepsOnlyTheLayoutIcon() {

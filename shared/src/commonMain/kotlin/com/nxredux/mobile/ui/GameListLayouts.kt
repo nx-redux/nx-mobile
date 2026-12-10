@@ -60,7 +60,6 @@ data class GameListLook(
  * Vertical alignment, the style's Art type or Backdrop, so every game list follows.
  */
 object GameListLayouts {
-    // The layouts in the Layout panel by name: Carousel, Grid, List, Minimal.
     val all: List<GameListLayout> = listOf(
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, "Carousel"),
         GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, "Grid"),
@@ -182,12 +181,7 @@ internal fun layoutPanelMove(sections: List<LayoutSection>, at: LayoutPanelItem,
  * per orientation where the tab turns, for SELECT + Left / Right and the Layout icon's glyph.
  */
 object MenuTabLayouts {
-    private val across: List<GameListLayout> = listOf(
-        GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, "Carousel"),
-        GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, "Grid"),
-        GameListLayout(MenuStyle.LIST, MenuOrientation.HORIZONTAL, "List"),
-        GameListLayout(MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL, "Minimal"),
-    )
+    private val across: List<GameListLayout> = GameListLayouts.all
 
     private val turning: List<GameListLayout> = listOf(
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, "Carousel"),
@@ -242,9 +236,6 @@ object MenuTabLayouts {
 
     /** The style cell of [style] (a Carousel is one whatever its orientation). */
     fun styleIndex(style: MenuStyle): Int = across.indexOfFirst { it.style == style }.coerceAtLeast(0)
-
-    /** The Orientation row's value for [orientation]. */
-    fun orientationIndex(orientation: MenuOrientation): Int = orientations.indexOfFirst { it.orientation == orientation }.coerceAtLeast(0)
 
     /** The choice of [choices] that [category] in [style] and [orientation] is drawn as. */
     fun indexOf(category: MenuCategory, style: MenuStyle, orientation: MenuOrientation): Int {

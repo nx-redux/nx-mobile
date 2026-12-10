@@ -78,14 +78,6 @@ class HomeListScrollTest {
                 assertSameAsPerRow(count, pitch = 30, selected, viewport, current, margin, clear)
     }
 
-    // A Grid's centred scroll (fewer than three rows in view) lands where the per-row walk anchors it.
-    @Test fun every_centred_grid_scroll_anchors_as_the_per_row_walk() {
-        for (rows in 1..9) for (viewport in listOf(50, 100, 150, 250, 1000)) for (row in 0 until rows) {
-            val s = gridCentredScroll(row, rows, 100, viewport)
-            assertEquals(perRowAnchor(List(rows) { 100 }, s), homeListAnchorUniform(rows, 100, s))
-        }
-    }
-
     // An untitled list reaches up by whole rows only: its top on a row line, so the scroll fade lies over a row there.
     @Test fun an_untitled_list_reaches_up_by_whole_rows() {
         assertEquals(135, homeListRise(want = 170, top = 172, pitch = 45))

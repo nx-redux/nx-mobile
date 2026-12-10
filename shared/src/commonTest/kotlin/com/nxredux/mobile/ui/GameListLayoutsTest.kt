@@ -173,12 +173,11 @@ class GameListLayoutsTest {
         }
         assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART), MenuTabLayouts.sections(MenuCategory.HOME, MenuStyle.LIST))
         assertEquals(MenuOrientation.VERTICAL, MenuTabLayouts.cells(MenuCategory.CONSOLES, MenuOrientation.VERTICAL)[0].orientation)
-        assertEquals(MenuOrientation.VERTICAL, MenuTabLayouts.cells(MenuCategory.HOME, MenuOrientation.VERTICAL)[0].orientation)   // Home turns too
+        assertEquals(MenuOrientation.VERTICAL, MenuTabLayouts.cells(MenuCategory.HOME, MenuOrientation.VERTICAL)[0].orientation)
         assertEquals(MenuOrientation.HORIZONTAL, MenuTabLayouts.cells(MenuCategory.TOOLS, MenuOrientation.VERTICAL)[0].orientation)
         assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION), MenuTabLayouts.sections(MenuCategory.CONSOLES, MenuStyle.CAROUSEL))
-        assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION, LayoutSection.ART, LayoutSection.BACKDROP), MenuTabLayouts.sections(MenuCategory.HOME, MenuStyle.CAROUSEL))   // Home's own
+        assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION, LayoutSection.ART, LayoutSection.BACKDROP), MenuTabLayouts.sections(MenuCategory.HOME, MenuStyle.CAROUSEL))
         assertEquals(listOf("Horizontal", "Vertical"), MenuTabLayouts.orientations.map { it.label })
-        assertEquals(1, MenuTabLayouts.orientationIndex(MenuOrientation.VERTICAL))
         assertEquals(0, MenuTabLayouts.styleIndex(MenuStyle.CAROUSEL))
     }
 

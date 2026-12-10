@@ -25,15 +25,12 @@ internal fun homeInsetEnd(f: HomeFrame): Float = f.insetEnd ?: PAGE_INSET_TOUCH
  * [textScale]: the system font scale the text is drawn at; the strip's line boxes grow with it ([homeStripLineH]).
  * [stripScale]: Appearance → Text size's scale of the strip's text ([nxTextScale]): its ink (and so its centring)
  * follows it; its line boxes, and so the top section, do not.
- * [titleHidden]: no tab row at the body's top (the main menu's tabs are at the bottom), so its [MENU_TAB_ROW_HEIGHT] is
- * in [h], at the top: the stats header takes it.
- * [statsHidden]: the stats strip is drawn elsewhere (in a header over this body, [homeStatsHeader]).
  * [insetStart] / [insetEnd]: the page's side insets, dp ([nxPageInset], the camera cutout counted); null: [pageInset].
  * [inSkin]: the menu is drawn on a pad skin's glass ([LocalInSkin]): never the TV face ([homeUnits]).
  */
 data class HomeFrame(
     val w: Float, val h: Float, val portrait: Boolean, val menuRatio: Float? = null, val textScale: Float = 1f,
-    val titleHidden: Boolean = false, val statsHidden: Boolean = false, val stripScale: Float = 1f,
+    val stripScale: Float = 1f,
     val insetStart: Float? = null, val insetEnd: Float? = null, val inSkin: Boolean = false, val edge: Float = 0f,
     val hints: Boolean = true,
     val landscape: Boolean = false,   // Home Grid's Art type Landscape: its games two squares wide ([homeUnits])
@@ -43,39 +40,13 @@ data class HomeFrame(
 /** Whether the main menu's bottom row shows button hints ([HomeFrame.hints]); the main menu provides it. */
 val LocalBottomHints = compositionLocalOf { true }
 
-/** The top tab row's room Home's body takes with none there ([HomeFrame.titleHidden]). */
-private val HOME_TITLE_ROOM = MENU_TAB_ROW_HEIGHT.value
-
-/**
- * Home with no tab row at its top (Grid, Carousel and List): the stats strip goes in a header in that row's place,
- * [height] dp tall (at least the tab row's, more when the strip's [lines] need it), its lines [stripTop] dp from its top,
- * centred. Grid's header stays put over its scrolling page. The page below is laid out in [body], as under a tab row
- * with the strip hidden.
- */
-internal data class HomeStatsHeader(val height: Float, val lines: Int, val stripTop: Float, val body: HomeFrame)
-
-/**
- * [HomeStatsHeader] for Home's frame [f] and the strip's [stripLines] (0: none), at least [minHeight] tall; null with a
- * tab row at the top.
- */
-internal fun homeStatsHeader(f: HomeFrame, stripLines: Int, minHeight: Float = MENU_TAB_ROW_HEIGHT.value): HomeStatsHeader? {
-    if (!f.titleHidden) return null
-    val lines = homeStripLinesShown(f, stripLines)
-    val block = if (lines == 0) 0f else (lines - 1) * homeStripPitch(f) + homeStripLineH(f)
-    val height = max(minHeight, block + 2 * HOME_GRID_HEADER_PAD)
-    return HomeStatsHeader(height, lines, (height - block) / 2, f.copy(h = f.h - height, titleHidden = false, statsHidden = true))
-}
-
 /** The least room above and below the header's strip. */
 internal const val HOME_GRID_HEADER_PAD = 4f
-
-/** The strip lines laid out on [f]: none while the strip is drawn elsewhere ([HomeFrame.statsHidden]). */
-internal fun homeStripLinesShown(f: HomeFrame, stripLines: Int): Int = if (f.statsHidden) 0 else stripLines
 
 private const val HOME_STRIP_TOP = 2f        // the strip's room over its lines in topY
 private const val HOME_STRIP_LINE_GAP = 2f
 
-/** The stats strip's type: [sp] text on [lineH] dp line boxes. The composable and [homeStatsHeader] both read it. */
+/** The stats strip's type: [sp] text on [lineH] dp line boxes. The composable reads it. */
 internal class HomeStripType(val sp: Float, val lineH: Float)
 
 /** The strip's type at a text scale of 1: 14 sp on 18 dp lines, on both types. */

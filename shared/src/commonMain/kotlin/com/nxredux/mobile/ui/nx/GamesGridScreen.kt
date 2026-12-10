@@ -1,8 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import com.nxredux.mobile.ui.INFO_SEPARATOR
-import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.text.TextStyle
 import kotlin.math.max
 import com.nxredux.mobile.ui.TOOL_APPS_MIN_TILE
 import com.nxredux.mobile.ui.TOOL_APPS_SMALL_MIN_TILE
@@ -14,7 +12,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -23,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,7 +46,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.settings.GridArt
@@ -217,8 +212,7 @@ private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: Home
     // On the page inset, in line with the tab words (the Tools block may sit further in).
     val inset = nxPageInset()
     Box(
-        Modifier.fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed()
-            .padding(bottom = HOME_NAME_PAD.dp, start = inset.start, end = inset.end),
+        Modifier.homeNameLine(u, inset.start, inset.end),
         contentAlignment = Alignment.CenterStart,
     ) {
         HomeDetailsLine(t.name, HomeKind.ALL_GAMES, HomeFacts(null, null, null, listOfNotNull(after)), badge = false)
@@ -274,8 +268,7 @@ internal fun UnitTileGrid(
     // The window of rows moves a row at a time, not every frame.
     val shown by remember(scroll, gridRows, g, tileH, pitch) { derivedStateOf { gamesGridRowsShown(scroll.value, gridRows, g, tileH, pitch) } }
 
-    // The clip starts at the screen's top ([homeGridClipTop]): rows pass on under the name and the top row.
-    val clipTop = homeGridClipTop(u)
+    val clipTop = homeGridClipTop()
     Box(Modifier.fillMaxWidth().height(g.viewBottom.dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-scroll.value - clipTop).dp.toPx() }) {
             for (r in shown) for (k in 0 until across) {
@@ -333,22 +326,15 @@ private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () 
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     Box(
-        Modifier.fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed().padding(bottom = HOME_NAME_PAD.dp, start = u.insetStart.dp, end = u.insetEnd.dp),
+        Modifier.homeNameLine(u, u.insetStart.dp, u.insetEnd.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    entry.shown, color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f), lineHeight = homeSp(20f),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                    style = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
-                )
+                HomeNameText(entry.shown, colors.accent, Modifier.weight(1f, fill = false))
                 // At the name's size, so the line sits level, after the separator dot.
                 place()?.let {
-                    Text(
-                        INFO_SEPARATOR + it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f), lineHeight = homeSp(20f), maxLines = 1, softWrap = false,
-                        style = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
-                    )
+                    HomeNameText(INFO_SEPARATOR + it, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

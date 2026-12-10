@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui.nx
 
-import kotlin.math.min
 
 /** What a d-pad press does on the Carousel Home ([homeCarouselStep]). */
 sealed interface HomeCarouselMove {
@@ -50,9 +49,3 @@ private fun homeStackStep(index: Int, count: Int, button: NxButton, strip: IntRa
         else -> HomeCarouselMove.Stay
     }
 }
-
-/** The selected card's size, dp: 212 (300 on a tablet), less on a short screen so it keeps 8 dp above and below. */
-internal fun homeCarouselCard(roomH: Float, tv: Boolean): Float = min(if (tv) 300f else 212f, roomH - 16f)
-
-/** The cards beside the selected one, as a share of its size. */
-internal const val HOME_CAROUSEL_SIDE = 0.76f

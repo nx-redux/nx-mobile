@@ -146,7 +146,6 @@ import com.nxredux.mobile.ui.nx.control
 import com.nxredux.mobile.ui.nx.launcherChromeFor
 import com.nxredux.mobile.ui.nx.DialogFocus
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.gridAtTop
 import com.nxredux.mobile.ui.nx.gridStep
 import com.nxredux.mobile.ui.nx.rowStep
 import com.nxredux.mobile.ui.nx.stackStep
@@ -596,7 +595,6 @@ class AppState(
             override fun raSignedIn(): Boolean = this@AppState.raSignedIn()
             override fun resolveOne(path: String): Listed? = this@AppState.resolveOne(path)
             override fun shelvesFor(inputs: HomeInputs): List<Pair<HomeShelf, List<Listed>>> = this@AppState.shelvesFor(inputs)
-            // Most played wears its game's play time ("12h 30m"), as the shelf orders them.
             // Most played: its play time; Pick up again: when it was last played.
             override fun shelfTag(shelf: HomeShelf, game: Listed): String? = when (shelf) {
                 HomeShelf.MOST_PLAYED -> _gameInfo.value[game.game.path]?.totalMs?.let(com.nxredux.mobile.gametime.GameTimeFormat::duration)
@@ -1044,8 +1042,10 @@ class AppState(
                 topScreen.followTopDetails()
                 topScreen.followTopStats()
                 topScreen.followGameMeta()
-                // The Details panel over a game list or Home; anywhere else it closes.
-                if (it is Screen.Games || it is Screen.Systems && it.category == MenuCategory.HOME) ra.followRaPanel() else ra.closeRaPanel()
+                // The Details panel follows its own page (a game list, or Home); another page closes it.
+                val page = panelPage(it)
+                if (page != null && page == lastPanelPage) ra.followRaPanel() else ra.closeRaPanel()
+                lastPanelPage = page
                 if (it !is Screen.Games) closeArtPanel()   // as the Details panel: only over a game list
             }
         }
@@ -1336,7 +1336,7 @@ class AppState(
                 systemsCache.filter { !it.unassigned }.groupBy { it.displayName }.values.map { MainRow.System(it) },
                 androidConsole.also { menuAndroidConsole = it },
             ),
-            collections = collectionCounter.collectionNames.map { MainRow.Collection(it, collectionCounter.countOf(it), collectionCounter.previewsOf(it)) },   // as counted so far; the rest come after
+            collections = collectionCounter.collectionNames.map { MainRow.Collection(it, collectionCounter.countOf(it), previewPictures(collectionCounter.previewsOf(it), lookup)) },   // as counted so far; the rest come after
             tools = tools,
             homeStyle = homeStyle(),
             homeRows = homeTab.homeRows(built),
@@ -3399,6 +3399,7 @@ class AppState(
     val hasAchievements: Boolean get() = ra.hasAchievements
     /** The panel's icon: opens the Details panel on the highlighted game, or closes it. */
     fun toggleRaPanel() = ra.toggleRaPanel()
+    private var lastPanelPage: Any? = null   // the page the screen showed last ([panelPage])
     /** Whether the Details panel opens on [entry] (its icon and X hint on Home). */
     fun offersPanel(entry: Listed?): Boolean = ra.offersPanel(entry)
     /** X (or the panel's icon) on a game list: the Details panel on its highlighted game. */
@@ -4439,7 +4440,7 @@ class AppState(
     /**
      * The d-pad on a laid-out Grid (main menu tab or game list) steps by tiles. Past the first / last tile the main menu
      * (the Games tab too) switches tab (a fresh press only, never a key [repeat]: a held key stops at the edge); any other
-     * game list stops. On the main menu UP from the top row ([gridAtTop]) stays instead of wrapping. False when the screen is not a laid-out Grid (the caller does the List step).
+     * game list stops. False when the screen is not a laid-out Grid (the caller does the List step).
      */
     private fun gridMove(button: NxButton, repeat: Boolean = false): Boolean {
         if (gridColumns <= 0 || currentStyle() != MenuStyle.GRID) return false
@@ -4456,6 +4457,7 @@ class AppState(
             if (s.isMainMenu && !repeat) switchTab(if (button == NxButton.RIGHT) 1 else -1)   // the Games tab too
             return true
         }
+        if (repeat && wrapped(button, sel.index, next)) return true   // a held key stops at the edge; a fresh press wraps
         _selection.value = sel.copy(index = next)
         refreshResume()
         return true
@@ -4576,7 +4578,11 @@ class AppState(
             s.search?.let { onSearchButton(s, it, button); return }
             s.layoutMenu?.let { onLayoutMenuButton(s, it, button); return }
             // Home's Details panel takes every press while open, as a game list's: B or X (a tap outside) closes it.
-            ra.raPanel.value?.let { ra.onRaPanelButton(it, button); return }
+            // LEFT / RIGHT move Home's own way; the panel follows the game, closing on a card or tool.
+            ra.raPanel.value?.let {
+                if ((button == NxButton.LEFT || button == NxButton.RIGHT) && homeTab.homeMove(button, repeat)) return
+                ra.onRaPanelButton(it, button); return
+            }
         }
         (_screen.value as? Screen.Games)?.let { s ->
             s.search?.let { if (s.isTab) onSearchButton(s, it, button) else onListSearchButton(s, it, button); return }   // the tab's is START's
@@ -4618,7 +4624,7 @@ class AppState(
             NxButton.UP -> if (!rowMove(button, repeat) && !gridMove(button, repeat)) {
                 if (_screen.value !is Screen.Systems || _selection.value.count > 0) { _selection.value = _selection.value.up(wrap = !repeat || !launcherList()); refreshResume() }
             }
-            NxButton.DOWN -> if (!rowMove(button, repeat) && !gridMove(button)) { _selection.value = _selection.value.down(wrap = !repeat || !launcherList()); refreshResume() }
+            NxButton.DOWN -> if (!rowMove(button, repeat) && !gridMove(button, repeat)) { _selection.value = _selection.value.down(wrap = !repeat || !launcherList()); refreshResume() }
             // The main menu (the Games tab too): LEFT / RIGHT are L1 / R1 (a Grid or row switches only past its ends), on a
             // fresh press only: a held key's repeats never switch tabs. Any other List or Minimal game list pages ([pageMove]).
             NxButton.LEFT, NxButton.RIGHT -> if (!rowMove(button, repeat) && !gridMove(button, repeat)) when {
@@ -5209,3 +5215,9 @@ internal fun permissionRows(s: Screen.PermissionsStep): List<PermissionRow> = li
     PermissionRow.CONTINUE,
 )
 
+/** The page [s] is for the Details panel: a game list's source, Home; null where it never shows. */
+private fun panelPage(s: Screen): Any? = when {
+    s is Screen.Games -> s.source
+    s is Screen.Systems && s.category == MenuCategory.HOME -> MenuCategory.HOME
+    else -> null
+}

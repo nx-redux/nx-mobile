@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui.nx
 
-import com.nxredux.mobile.ui.SMALL_SCREEN_MAX_H
 import com.nxredux.mobile.ui.MENU_BOTTOM_ROW_ROOM
 import com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM
 import com.nxredux.mobile.settings.GridArt
@@ -38,15 +37,8 @@ internal const val HOME_ICONS_CENTRE = 38f
 internal const val HOME_DETAILS_H = 40f
 /** The first grid row's top, a gap under the details' line. */
 internal const val HOME_GRID_TOP = HOME_DETAILS_H + HOME_GAP
-/** The top of the grid's visible room once it scrolls: a 20 dp fade from here to [HOME_GRID_TOP]. */
-internal const val HOME_VIEW_TOP = HOME_GRID_TOP - 20f
 
-/**
- * The top row's height, at the screen's top on every screen: lower than the bottom row's, the name nearer the tabs and
- * further from the grid. Both rows run to the screen's edge, their centred content their own margin; the name sits
- * right under the top row, the grid just under the name, and the grid ends one scroll fade ([HOME_FADE]) over the
- * bottom row.
- */
+/** The top row's height, at the screen's top: lower than the bottom row's, so the name sits nearer the tabs and further from the grid. */
 internal const val HOME_TOP_ROW = 35f
 
 /** The room between the name's line and the grid: the selection ring's reach and more. */
@@ -55,10 +47,7 @@ private const val HOME_NAME_GAP = 10f
 /** The name's line's top in a tabbed page's body (which starts [MENU_TOP_ROW_ROOM] down): right under the top row. */
 internal fun homeDetailsTop(u: HomeUnits): Float = u.edge + HOME_TOP_ROW - MENU_TOP_ROW_ROOM.value
 
-/**
- * The name's line's height: the name centred in its top 20, [HOME_NAME_PAD] under it; with [HomeUnits.twoLineName]
- * (Home Grid on a small screen) its reason's 16 under the name too.
- */
+/** The name line's height; with [HomeUnits.twoLineName] its reason's line under the name too. */
 internal fun homeDetailsHeight(u: HomeUnits): Float = if (u.twoLineName) HOME_NAME_H + HOME_REASON_H else HOME_NAME_H
 private const val HOME_NAME_H = 24f
 /** The reason's line under the name on a small screen (12 sp on 16). */
@@ -69,29 +58,15 @@ internal const val HOME_NAME_PAD = 4f
 /** The foot of the name's line in [u]'s body. */
 private fun homeNameFoot(u: HomeUnits): Float = homeDetailsTop(u) + homeDetailsHeight(u)
 
-/**
- * The first grid row's top in [u]'s body: [HOME_NAME_GAP] under the name's line, room for the selection ring.
- */
+/** The first grid row's top: [HOME_NAME_GAP] under the name's line, room for the selection ring. */
 internal fun homeGridTop(u: HomeUnits): Float = homeNameFoot(u) + HOME_NAME_GAP
 
-/**
- * Where a grid's clip starts in a tabbed page's body: the screen's top, [MENU_TOP_ROW_ROOM] above it, so rows run on
- * under the top row's ground as under the bottom row's.
- */
-@Suppress("UNUSED_PARAMETER")
-internal fun homeGridClipTop(u: HomeUnits): Float = -MENU_TOP_ROW_ROOM.value
+/** Where a grid's clip starts in a tabbed page's body: the screen's top, so rows run on under the top row as under the bottom row. */
+internal fun homeGridClipTop(): Float = -MENU_TOP_ROW_ROOM.value
 
-/**
- * List and Minimal Home's first row's top from the page's top (the body lifted [MENU_TOP_ROW_ROOM] to it): right
- * under the top row, with no name line (the pill or the big name names the selection) and no gap.
- */
+/** List and Minimal Home's first row's top from the page's top: right under the top row, with no name line. */
 internal fun homeUntitledTop(u: HomeUnits): Float = u.edge + HOME_TOP_ROW
 
-/**
- * Where [u]'s grid shows from once it scrolls: the name's foot, its fade over the rows' first 20 dp, so the gap is
- * there only while the grid is scrolled, not at rest.
- */
-internal fun homeViewTop(u: HomeUnits): Float = homeNameFoot(u)
 /** Solid black between the bottom fade and the tools strip. */
 internal const val HOME_STRIP_MARGIN = 8f
 /** The standard scroll fade. */
@@ -191,7 +166,7 @@ internal const val HOME_EMPTY_ROW_EDGE = 12f
 
 /** A handheld grid on [u], its visible room ending at [viewBottom]. */
 internal fun homeHandheldGeometry(u: HomeUnits, viewBottom: Float): HomeGridGeometry =
-    HomeGridGeometry(homeGridTop(u), homeViewTop(u), viewBottom)
+    HomeGridGeometry(homeGridTop(u), homeNameFoot(u), viewBottom)
 
 /**
  * How far the bottom row reaches up the page, dp: the tools' row, or with none only the hints' room, where every other

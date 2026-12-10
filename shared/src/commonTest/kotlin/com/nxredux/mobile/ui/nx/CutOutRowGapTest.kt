@@ -22,7 +22,7 @@ class CutOutRowGapTest {
         gameCarouselPlace(h, w, carouselCardAspect(CarouselArt.PORTRAIT), captionH(w, h), gameCaptionH(nameH, rowH, 1)).g
 
     private fun cutOutRow(w: Float, h: Float): RowGeometry {
-        val band = backdropRowPlace(BackdropSlot.BOX, true, h, 0f, captionH(w, h), bodyW = w).g
+        val band = backdropRowPlace(BackdropSlot.BOX, true, h, captionH(w, h), bodyW = w).g
         return cutOutRow(band, h, w, captionH(w, h), gameCaptionH(nameH, rowH, 1))
     }
 
@@ -184,7 +184,7 @@ class CutOutRowGapTest {
         for ((w, h) in screens) {
             fun card(a: CarouselArt) = gameCarouselPlace(h, w, carouselCardAspect(a), captionH(w, h), gameCaptionH(nameH, rowH, 1)).g
             fun row(a: CarouselArt) = backdropRowPlace(
-                BackdropSlot.BOX, true, h, 0f, captionH(w, h), bodyW = w,
+                BackdropSlot.BOX, true, h, captionH(w, h), bodyW = w,
                 room = cutOutRoom(a, h, w, captionH(w, h), gameCaptionH(nameH, rowH, 1)),
             )
             val wheel = row(CarouselArt.WHEEL)

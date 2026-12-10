@@ -72,9 +72,8 @@ internal fun stackPortraitFamily(screenW: Float, screenH: Float, portrait: Boole
 internal fun stackCentreY(bodyH: Float, cap: Float): Float = bodyH / 2 - cap / 2
 
 /**
- * [this] stack, sized for a body less a taken-in room ([titleRoomSizingBody]), re-centred in its whole box [boxH]:
- * only [StackGeometry.centreY] moves, the selection, its caption and every item together; the slots, scale, gaps and
- * caption column stay. [boxH] the sizing body itself: unchanged.
+ * [this] stack re-centred in a box [boxH] tall: only [StackGeometry.centreY] moves, the selection, its caption and every
+ * item together; the slots, scale, gaps and caption column stay.
  */
 internal fun StackGeometry.centredIn(boxH: Float): StackGeometry = copy(centreY = stackCentreY(boxH, cap))
 

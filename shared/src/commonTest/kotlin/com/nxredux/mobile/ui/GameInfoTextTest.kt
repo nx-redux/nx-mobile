@@ -134,8 +134,6 @@ class GameInfoTextTest {
         assertEquals(emptyMap(), launcherGameInfo(info, extraInfo = false))
         assertEquals(emptyList(), gameInfoFor(launcherGameInfo(info, extraInfo = false), now, g, full = true))
         assertEquals(emptyList(), gameInfoFor(launcherGameInfo(info, extraInfo = false), now, g, full = false))
-        val rows = listOf<MainRow>(MainRow.Pin(Listed(system("SFC", 2), g)))
-        assertEquals(emptyList(), rowTileInfo(rows, launcherGameInfo(info, extraInfo = false), now)(0))
         assertEquals(listOf(InfoLine(InfoKind.COUNT, "2 games")), consoleInfoLines(MainRow.System(system("SFC", 2))))
     }
 }

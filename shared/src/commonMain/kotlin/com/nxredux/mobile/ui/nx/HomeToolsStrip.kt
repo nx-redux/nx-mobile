@@ -41,7 +41,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nxredux.mobile.ui.HomeMonthCell
-import com.nxredux.mobile.ui.HomeStrip
+import com.nxredux.mobile.ui.HomeStats
+import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.homeMonthAchievements
 import com.nxredux.mobile.ui.MainRow
 
@@ -205,15 +206,19 @@ internal fun HomeMonthGrid(cells: List<HomeMonthCell>, lit: Boolean, cell: Dp, g
 }
 
 /**
- * The TV dock on the tab row: [tools] (row indices) as 56 dp squares from the left, then the This month and Most played
- * chips ([monthRow], [mostRow], absent when Home stats is off) at the right; with no tools the chips start at the left.
+ * The TV dock on the tab row: the pinned tools among [rows] from [end] as 56 dp squares from the left, then the This month
+ * and Most played chips (absent when Home stats is off) at the right; with no tools the chips start at the left.
  */
 @Composable
 internal fun BoxScope.HomeDock(
-    rows: List<MainRow>, tools: List<Int>, monthRow: Int?, mostRow: Int?, strip: HomeStrip?, cells: List<HomeMonthCell>,
-    mostName: String?, mostArt: String?, selection: () -> Int, u: HomeUnits,
-    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
+    rows: List<MainRow>, end: Int, view: HomeView, stats: HomeStats, cells: List<HomeMonthCell>, mostArt: String?,
+    selection: () -> Int, u: HomeUnits, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
 ) {
+    val tools = (end until rows.size).filter { rows[it] != MainRow.MonthCard && rows[it] != MainRow.MostPlayedCard }
+    val monthRow = rows.indexOf(MainRow.MonthCard).takeIf { it >= end }
+    val mostRow = rows.indexOf(MainRow.MostPlayedCard).takeIf { it >= end }
+    val strip = view.strip
+    val mostName = homeTopName(MainRow.MostPlayedCard, stats)
     val top = homeDockTop(u)
     tools.forEachIndexed { k, i ->
         val row = rows.getOrNull(i) ?: return@forEachIndexed

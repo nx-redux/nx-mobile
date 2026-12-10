@@ -332,7 +332,7 @@ internal fun leftCarouselPlace(
     areaDp: Float, bodyW: Float, cardAspect: Float?, insetStart: Float, nameH: Float, rowH: Float, insetEnd: Float = insetStart,
     share: Float = 1f,   // of the size the card would get beside its caption ([LEFT_CUTOUT_SHARE], [LEFT_SQUARE_SHARE]), the rest split over and under
     sideMin: Float = LEFT_SIDE_MIN,   // the side items' least share before the caption goes under the row ([LEFT_MIX_SIDE_MIN])
-    overH: Float = 0f,   // a line over the name ([LocalCaptionOver]) with its gap, dp: the side cards shrink for it, the choice is Home's
+    overH: Float = 0f,   // room for the line over the name ([LocalGameCaption]), dp: the side cards shrink for it
 ): LeftCarouselPlace {
     val aspect = cardAspect ?: (340f / 240f)
     val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * bodyW * share, (areaDp - 2 * LEFT_CARD_MARGIN).coerceAtLeast(0f) * share, aspect)

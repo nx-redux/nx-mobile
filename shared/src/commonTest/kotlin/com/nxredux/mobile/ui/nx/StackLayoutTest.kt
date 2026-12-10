@@ -412,43 +412,6 @@ class StackLayoutTest {
     // Page title hidden: a stack takes the title's 44 dp room into its box. Sized from the box less the room (the shown
     // title's body), re-centred in the whole box: only centreY moves, the selection and its caption room centred as one
     // block in the taller box.
-    @Test fun aHiddenTitleKeepsTheStacksAndCentresThemInTheTallerBox() {
-        val e = 0.01f
-        val room = 44f
-        fun check(shown: StackGeometry, hidden: StackGeometry, body: Float) {
-            val box = body + room
-            assertEquals(shown, shown.centredIn(body))                               // the title shown: unchanged
-            assertEquals(shown.copy(centreY = 0f), hidden.copy(centreY = 0f))       // slots, scale, gaps, caption column
-            assertEquals(shown.asRow(), hidden.asRow())                              // so the swipe and the steps too
-            assertEquals(room + shown.centreY - room / 2, hidden.centreY, e)        // half the room higher
-            val top = hidden.centreY - hidden.slotH / 2
-            val bottom = hidden.centreY + hidden.slotH / 2 + hidden.cap
-            assertEquals(top, box - bottom, e)                                       // centred in the whole box
-            assertTrue(top >= -e)
-        }
-        for (body in listOf(291f, 344f, 423f, 616f)) {
-            val box = body + room
-            for (slot in listOf(BackdropSlot.LOGO, BackdropSlot.COLLECTION, BackdropSlot.TOOL)) for (portrait in listOf(true, false)) {
-                val w = if (portrait) 475f else 933f
-                check(
-                    mainMenuStackGeometry(slot, w, body, portrait, 16f),
-                    mainMenuStackGeometry(slot, w, titleRoomSizingBody(box, room), portrait, 16f).centredIn(box), body,
-                )
-            }
-            for (alignment in VerticalListAlignment.entries) for ((win, portrait) in listOf((475f to 751f) to true, (960f to 432f) to false)) {
-                val (sw, sh) = win
-                check(
-                    carouselStackGeometry(sw, body, sw, sh, portrait, 16f, alignment),
-                    carouselStackGeometry(sw, titleRoomSizingBody(box, room), sw, sh, portrait, 16f, alignment).centredIn(box), body,
-                )
-                check(
-                    backdropStackGeometry(sw, body, sw, sh, portrait, 16f, alignment),
-                    backdropStackGeometry(sw, titleRoomSizingBody(box, room), sw, sh, portrait, 16f, alignment).centredIn(box), body,
-                )
-            }
-        }
-    }
-
     // LEFT / RIGHT page a game list's stack by the items it shows: the selection and its neighbours whose centre is in the body.
     @Test fun a_stacks_page_is_the_items_shown_in_its_body() {
         for (bodyH in listOf(344f, 616f, 900f)) for (style in listOf(RowStyle.CAROUSEL, RowStyle.BACKDROP)) {

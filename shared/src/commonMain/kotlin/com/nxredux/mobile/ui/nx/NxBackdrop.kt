@@ -65,7 +65,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -311,19 +310,17 @@ internal data class BackdropRowPlace(val g: RowGeometry, val rowH: Float, val f:
 /**
  * The Backdrop row of [slot] in a box [boxDp] tall, a games caption reserve [captionH] dp under it when [captioned]: the
  * games band fitted to the body and grown into its spare height ([backdropSlotScale]), a main-menu slot fitted
- * ([backdropSlotGeometry]), then the block placed ([backdropPlacement]). Everything is sized from the body less the
- * [titleRoomDp] a main menu row takes into its box ([titleRoomSizingBody]), the block centred in the whole box.
+ * ([backdropSlotGeometry]), then the block placed ([backdropPlacement]).
  */
 internal fun backdropRowPlace(
-    slot: BackdropSlot, captioned: Boolean, boxDp: Float, titleRoomDp: Float, captionH: Float, portraitW: Float? = null, bodyW: Float? = null,
+    slot: BackdropSlot, captioned: Boolean, boxDp: Float, captionH: Float, portraitW: Float? = null, bodyW: Float? = null,
     room: Pair<Float, Float>? = null,   // a games row's own slot (w, h), [cutOutRoom]
     small: Boolean = false,   // a small screen ([smallScreen]): Consoles' slot at [SMALL_CONSOLE_SCALE]
 ): BackdropRowPlace {
-    val body = titleRoomSizingBody(boxDp, titleRoomDp)
-    val spec = rowGeometry(RowStyle.BACKDROP, false, body, BACKDROP_ROW_CAPTION_GAP + captionH)
-    val band = spec.grown(backdropSlotScale(body, captionH, spec.itemH)).let { b -> bodyW?.let { b.boxCapped(it) } ?: b }
+    val spec = rowGeometry(RowStyle.BACKDROP, false, boxDp, BACKDROP_ROW_CAPTION_GAP + captionH)
+    val band = spec.grown(backdropSlotScale(boxDp, captionH, spec.itemH)).let { b -> bodyW?.let { b.boxCapped(it) } ?: b }
         .let { b -> room?.let { (w, h) -> b.copy(itemW = w, itemH = h) } ?: b }
-    val g = if (slot == BackdropSlot.BOX) band else backdropSlotGeometry(slot, body, portraitW = portraitW)
+    val g = if (slot == BackdropSlot.BOX) band else backdropSlotGeometry(slot, boxDp, portraitW = portraitW)
         .let { if (small && slot == BackdropSlot.LOGO) it.scaledBy(SMALL_CONSOLE_SCALE) else it }
     val rowH = backdropRowHeight(slot, band, g)
     val f = spec.itemH / BOX_SLOT_H
@@ -556,9 +553,7 @@ fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier, tallWide: Boo
  * it would come to rest ([rowSwipeTarget]).
  * Only items [rowItem] shows are drawn and take touches. Nothing here clips.
  * The picture behind is [NxBackdropPicture], drawn by the caller. [layoutKey]: the current Screen instance; a new key
- * snaps the row to its selection, as a new list does. [titleRoom]: the room at this box's top a main menu row takes
- * in (no tab row there): sized without it, centred with it ([backdropRowPlace]); the caller's picture doesn't move.
- * [centreShift]: the row moved down this far from that centre (a main menu row centred on the screen, not its body).
+ * snaps the row to its selection, as a new list does.
  */
 @Composable
 fun NxBackdrop(
@@ -569,8 +564,6 @@ fun NxBackdrop(
     captionBadge: () -> String? = { null },   // a pill after the caption's name (the game's badge, [com.nxredux.mobile.library.GameEntry.badge])
     modifier: Modifier = Modifier,
     layoutKey: Any? = null,
-    titleRoom: Dp = 0.dp,
-    centreShift: Dp = 0.dp,
     // A game list's: the lines the selection is placed by ([RowCaption]'s layoutInfo); null, those drawn.
     captionLayoutInfo: (() -> List<InfoLine>)? = null,
     // A game list's: the page title's line ([com.nxredux.mobile.ui.gameListHeaderLine]), the caption's last row to stay.
@@ -615,17 +608,16 @@ fun NxBackdrop(
         // The games slot's band: one size in both orientations, fitted so the box, the gap and the caption reserve fit the
         // body's height, then grown into the body's spare height. The main menu's slots (logo, tool, collection) keep
         // their full size (fitted to the height), each in a row of its height. A games row, the gap and the caption
-        // reserve centred as one block; a main menu row alone. Sized without the taken-in [titleRoom], centred in the
-        // whole box ([backdropRowPlace]).
+        // reserve centred as one block; a main menu row alone ([backdropRowPlace]).
         val captioned = games != null   // the main menu's rows carry no caption block
         val (g, rowH, f, place) = backdropRowPlace(
-            slot, captioned, maxHeight.value, titleRoom.value, captionH, portraitW = maxWidth.value, bodyW = maxWidth.value,
+            slot, captioned, maxHeight.value, captionH, portraitW = maxWidth.value, bodyW = maxWidth.value,
             room = games?.firstOrNull()?.art?.let { cutOutRoom(it, maxHeight.value, maxWidth.value, captionH, gameCaptionH(nameH, infoRowH, 1)) },
             small = smallScreen(),
         )
         val count = games?.size ?: tiles.size
         if (g.itemW <= 1f || g.itemH <= 1f || count == 0) return@BoxWithConstraints
-        val top = place.rowTop + centreShift.value
+        val top = place.rowTop
 
         val inset = nxPageInset()   // the caption's text inside it
         val avail = maxWidth - inset.start - inset.end
@@ -697,7 +689,7 @@ fun NxBackdrop(
         // The achievements with the next goal, then the time, under the name's one line.
         if (captioned) RowCaption(
             captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, spare, selTop, rowH + capGap, colors.accent,   // the name in the accent
-            stackRows = true, rowGap = STACK_CAPTION_GAP, captionBadge = captionBadge, layoutInfo = captionLayoutInfo,
+            captionBadge = captionBadge, layoutInfo = captionLayoutInfo,
             roomUnder = { laid -> area - CAPTION_SPARE_MARGIN - rowSelectedTop(area, rowH, capGap, laid) - drop - rowH - capGap },
             captionLine = captionLine, maxRows = captionRows,
         )
@@ -866,7 +858,7 @@ private fun LeftCutOutCaption(
     RowCaption(
         captionTitle, captionInfo, glide, nameStyle, place.nameLines, infoStyle, PageInset(left.dp, inset.end), avail, availPx, 0f,
         captionAt, 0f, accent,
-        stackRows = true, rowGap = STACK_CAPTION_GAP, captionBadge = captionBadge,
+        captionBadge = captionBadge,
         captionLine = { leftCaptionLine(captionLine()) }, maxRows = place.captionRows, alignStart = true, bottomAnchored = !place.under,
     )
 }

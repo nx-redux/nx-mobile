@@ -4895,7 +4895,7 @@ class AppStateTest {
         assertEquals(1, state.selection.value.index)
         state.onButton(NxButton.UP)                          // row 1 -> row 0
         assertEquals(0, state.selection.value.index)
-        state.onButton(NxButton.UP)                          // the top row: wraps to the last
+        state.onButton(NxButton.UP)   // the top row: wraps to the last
         assertEquals(2, state.selection.value.index)
     }
 
@@ -5325,7 +5325,19 @@ class AppStateTest {
         }
     }
 
-    @Test fun page_title_hidden_up_stays_and_l1_r1_and_edges_still_switch_tabs() = runTest {
+    @Test fun a_held_key_stops_at_a_tab_grids_edge_a_fresh_press_wraps() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + mapOf(MenuCategory.CONSOLES to MenuStyle.GRID) }
+        val state = stateWithTools(FakeCheatDbPlatform(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), settings = settings)
+        state.onConsoles()
+        state.onGridLayout(2)                                            // 0 1 / 2
+        state.onButton(NxButton.RIGHT)
+        state.onButton(NxButton.UP, repeat = true); assertEquals(1, state.selection.value.index)
+        state.onButton(NxButton.UP); assertEquals(2, state.selection.value.index)
+        state.onButton(NxButton.DOWN, repeat = true); assertEquals(2, state.selection.value.index)
+        state.onButton(NxButton.DOWN); assertEquals(0, state.selection.value.index)
+    }
+
+    @Test fun page_title_hidden_up_never_reaches_the_tabs_and_l1_r1_and_edges_still_switch_tabs() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply {
             menuPageTitle = false
             menuStyles = LIST_TABS + mapOf(MenuCategory.CONSOLES to MenuStyle.GRID, MenuCategory.TOOLS to MenuStyle.CAROUSEL)
@@ -5394,7 +5406,7 @@ class AppStateTest {
         state.onButton(NxButton.RIGHT); state.onButton(NxButton.UP)
         assertEquals(2, state.selection.value.index)         // the top row: the last row, clamped to its last tile
         state.onButton(NxButton.UP); assertEquals(0, state.selection.value.index)   // the row above
-        state.onButton(NxButton.UP); assertEquals(2, state.selection.value.index)   // wraps again
+        state.onButton(NxButton.UP); assertEquals(2, state.selection.value.index)
         assertEquals(MenuCategory.CONSOLES, state.category())
     }
 
@@ -6389,7 +6401,7 @@ class AppStateTest {
         state.select(0); state.onButton(NxButton.A)
         val page = assertIs<Screen.Settings>(state.screen.value)
         assertEquals(SettingsSection.LAYOUT_HOME, page.section)
-        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Pick up again shelf", "Stats", "Art type", "Layout"), page.rows.map { it.label })   // Grid: its own Art type
+        assertEquals(listOf("Visible", "New shelf", "Not started shelf", "Most played shelf", "Pick up again shelf", "Stats", "Art type", "Layout"), page.rows.map { it.label })
         assertEquals(LayoutShot.Tab(MenuCategory.HOME, MenuStyle.GRID), page.shot)
         state.select(page.rows.lastIndex); state.padStep(NxButton.RIGHT)    // Home layout, Grid -> Carousel: the picture follows
         assertEquals(LayoutShot.Tab(MenuCategory.HOME, MenuStyle.CAROUSEL), assertIs<Screen.Settings>(state.screen.value).shot)
@@ -7917,6 +7929,16 @@ class AppStateTest {
         return f
     }
 
+    @Test fun the_panel_closes_on_another_page() = runTest {
+        val f = panelFixture(userData = FakeUserData(recents = listOf(Recent(GamePath.of(GameRef("home", "Roms/Game Boy (GB)", "Tetris.gb"))))))
+        f.state.onButton(NxButton.X); advanceUntilIdle()
+        assertNotNull(f.state.raPanel.value)
+        val bar = assertIs<Screen.Systems>(f.state.screen.value).tabs
+        f.state.selectTab(bar.indexOfFirst { it.category == MenuCategory.GAMES })   // a tap on its tab word
+        assertIs<Screen.Games>(f.state.screen.value)
+        assertNull(f.state.raPanel.value)
+    }
+
     @Test fun homes_panel_closes_with_b_and_a_tap_outside() = runTest {
         val f = panelFixture(userData = FakeUserData(recents = listOf(Recent(GamePath.of(GameRef("home", "Roms/Game Boy (GB)", "Tetris.gb"))))))   // Tetris on Home, its Continue
         val home = assertIs<Screen.Systems>(f.state.screen.value)
@@ -7924,10 +7946,10 @@ class AppStateTest {
         assertIs<MainRow.Continue>(home.rows[f.state.selection.value.index])
         f.state.onButton(NxButton.X); advanceUntilIdle()
         assertNotNull(f.state.raPanel.value)
-        f.state.onButton(NxButton.B)   // closes the panel, Home stays
+        f.state.onButton(NxButton.B)
         assertNull(f.state.raPanel.value)
         assertIs<Screen.Systems>(f.state.screen.value)
-        f.state.toggleRaPanel(); advanceUntilIdle()   // the info icon
+        f.state.toggleRaPanel(); advanceUntilIdle()
         assertNotNull(f.state.raPanel.value)
         f.state.onButton(NxButton.X)   // a tap outside the panel
         assertNull(f.state.raPanel.value)
@@ -7952,7 +7974,7 @@ class AppStateTest {
         f.state.onButton(NxButton.B)   // closes the panel, not the list
         assertNull(f.state.raPanel.value)
         assertIs<Screen.Games>(f.state.screen.value)
-        f.state.toggleRaPanel(); advanceUntilIdle()   // the info icon
+        f.state.toggleRaPanel(); advanceUntilIdle()
         assertNotNull(f.state.raPanel.value)
         f.state.openRaPanelRow(1)   // a tap on an achievement: its details
         assertEquals(1 to true, f.state.raPanel.value?.let { it.row to it.detail })
@@ -10229,7 +10251,7 @@ class AppStateTest {
         val at = state.selection.value.index
         state.toggleLayoutMenu()
         val list = LayoutPanelItem(LayoutSection.LAYOUT, 2)
-        assertEquals(list, state.gamesTab().layoutMenu)                      // on the layout in use
+        assertEquals(list, state.gamesTab().layoutMenu)
         // Open, the tab's keys are the dropdown's: no tab switch, jump, search, menu or panel.
         for (b in listOf(NxButton.R1, NxButton.L1, NxButton.R2, NxButton.L2, NxButton.START, NxButton.X, NxButton.Y, NxButton.MENU)) {
             state.onButton(b)
@@ -11840,6 +11862,7 @@ class AppStateTest {
         menuOrientations = mapOf(MenuCategory.CONSOLES to MenuOrientation.VERTICAL, MenuCategory.COLLECTIONS to MenuOrientation.VERTICAL, MenuCategory.TOOLS to MenuOrientation.VERTICAL)
         gameListStyle = MenuStyle.GRID; gameListOrientation = MenuOrientation.VERTICAL
         gameListVerticalAlignment = VerticalListAlignment.RIGHT
+        homeCarouselAlignment = VerticalListAlignment.RIGHT
         consoleArt = ConsoleArt.NONE; gameListArt = GameListArt.WHEEL; carouselArt = CarouselArt.BOX2D; gameListBackdrop = false
         showHomeTab = false; showConsolesTab = false; showCollectionsTab = false; showToolsTab = false
         menuPageTitle = false; menuButtonHints = true; menuExtraInfo = false; menuHomeStats = false
@@ -11862,6 +11885,7 @@ class AppStateTest {
         assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle)
         assertEquals(MenuOrientation.HORIZONTAL, settings.gameListOrientation)
         assertEquals(VerticalListAlignment.LEFT, settings.gameListVerticalAlignment)
+        assertEquals(VerticalListAlignment.LEFT, settings.homeCarouselAlignment)
         assertEquals(ConsoleArt.CONTROLLER, settings.consoleArt)
         assertEquals(GameListArt.SCREENSHOT, settings.gameListArt)
         assertEquals(CarouselArt.BOX3D, settings.carouselArt)
@@ -13962,7 +13986,7 @@ class AppStateTest {
         state.onHomeLayout(PORT); advanceUntilIdle()
         val target = state.screen.value.homeRows.indexOfFirst { (it as? MainRow.PinnedTool)?.row?.label == "Alpha" }
         state.select(target)
-        val hidden = PORT.copy(h = PORT.h + 44f, titleHidden = true)
+        val hidden = PORT.copy(h = PORT.h + 44f)
         state.onHomeLayout(hidden); advanceUntilIdle()
         assertEquals(hidden, state.homeView.value.frame)
         assertEquals(12, state.homeSheetTools().size)
@@ -15419,7 +15443,7 @@ class AppStateTest {
         val art = LayoutPanelItem(LayoutSection.ART)
         val backdrop = LayoutPanelItem(LayoutSection.BACKDROP)
         state.toggleLayoutMenu()
-        assertEquals(cell(2), panel())   // on the layout in use
+        assertEquals(cell(2), panel())
         state.onButton(NxButton.UP)
         assertEquals(cell(2), panel())
         state.onButton(NxButton.DOWN)   // List: its own Art type row
@@ -15692,7 +15716,7 @@ class AppStateTest {
         val consolesIdx = assertIs<Screen.Systems>(state.screen.value).tabs.indexOfFirst { it.category == MenuCategory.CONSOLES }
         state.selectTab(consolesIdx)
         state.toggleLayoutMenu()
-        assertEquals(cell(0), panel())   // default Carousel
+        assertEquals(cell(0), panel())
         state.onButton(NxButton.DOWN)
         assertEquals(LayoutPanelItem(LayoutSection.ORIENTATION), panel())
         state.onButton(NxButton.RIGHT)
@@ -15702,7 +15726,7 @@ class AppStateTest {
         assertEquals(LayoutPanelItem(LayoutSection.ORIENTATION), panel())
         state.onButton(NxButton.UP)
         assertEquals(cell(0), panel())
-        state.onButton(NxButton.RIGHT); state.onButton(NxButton.A)   // Grid: no Orientation row
+        state.onButton(NxButton.RIGHT); state.onButton(NxButton.A)
         assertEquals(MenuStyle.GRID, settings.menuStyles[MenuCategory.CONSOLES])
         state.onButton(NxButton.DOWN)
         assertEquals(cell(1), panel())

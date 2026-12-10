@@ -122,8 +122,8 @@ internal fun homeListViewport(band: Int, total: Int, pitch: Int): Int =
     if (total <= band) band else (band / maxOf(1, pitch)) * pitch
 
 /**
- * A List's rows ([names]: labels and tags) from [top] and [gapRows] row pitches of room under it (half a row under
- * the title's room: [titledListTop]; the fade parts them) down to the box's bottom; the rows' text on the page inset ([nxPageInset]), the pill [nxListInset] outside it. Taps select, a tap on the
+ * A List's rows ([names]: labels and tags) from [top] and [gapRows] row pitches of room under it (the fade
+ * parts them) down to the box's bottom; the rows' text on the page inset ([nxPageInset]), the pill [nxListInset] outside it. Taps select, a tap on the
  * selected row opens ([nxTap]).
  */
 @OptIn(ExperimentalFoundationApi::class)

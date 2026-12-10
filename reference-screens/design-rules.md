@@ -105,7 +105,7 @@ the name and its games ("34 games"). A collection with games shows its first two
 alone. Tools keep the drawer's smaller square tiles in the fewest columns that fill the rows
 in view (64 wide at least on a small screen, not 80), the block centred across ([toolsGridUnits]) and, when it fits, from top to bottom ([toolsCentred]), the line saying the tool's place ("3 / 15"). The game lists keep their
 game name line, on two lines on every screen (40 tall, the grid 16 lower): the name and its place ("4 / 298"), then
-the console (the Games tab's) and the stats. Every tab's grid wraps UP from its top row to the bottom row. A selected tile is ringed as Home's (3
+the console (the Games tab's) and the stats. Every tab's grid wraps UP from its top row to the bottom row on a fresh press; a held key stops at the edge. A selected tile is ringed as Home's (3
 black then 2 accent outside it), its logo, name or icon brightening from dim to full, never tinted the accent.
 
 The Layout panel lists the layouts by name: Carousel, Grid, List, Minimal (Carousel vertical after Carousel where a tab
@@ -256,7 +256,6 @@ Adds to Parts 1 and 2.
 # Still open
 
 - **General, not yet applied everywhere:**
-  - Carousel on Consoles, Collections and Tools still centres on the whole page, not in the content area.
   - Whether the bottom row's three states (2.3) become a general rule for every tab.
 - Carousel Home has no bottom fade; with no tools, its bottom row is unchecked.
 - Tablet: the dock band for the This month and Most played chips; only the tools moved to the bottom row.

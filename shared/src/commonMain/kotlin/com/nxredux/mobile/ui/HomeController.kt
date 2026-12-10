@@ -326,8 +326,9 @@ internal class HomeController(
         val sel = selection.value
         when (val m = homeGridStep(sel.index, shape, button)) {
             is HomeMove.To -> {
-                // A held key stops at the grid's edge: only a fresh press wraps between the grid and the strip.
-                if (repeat && (m.index in shape.strip) != (sel.index in shape.strip)) return true
+                // A held key stops at the grid's edge: only a fresh press wraps, between the grid and the strip or
+                // round from its top to its bottom.
+                if (repeat && ((m.index in shape.strip) != (sel.index in shape.strip) || wrapped(button, sel.index, m.index))) return true
                 if (m.index != sel.index) { selection.value = sel.copy(index = m.index); noteHomeFocus(m.index, s.rows); host.refreshResume() }
             }
             is HomeMove.SwitchTab -> if (!repeat) host.switchTab(m.step)
@@ -485,3 +486,7 @@ internal fun homeGridShape(rows: List<MainRow>, u: HomeUnits): HomeNavShape {
     val shape = homeNavShape(rows.take(end).map { homeItemUnits(it, tv, u.landscape) }, strip, u)
     return if (tv) shape.copy(stripX = homeDockCentres(rows.drop(end), u)) else shape
 }
+
+/** Whether UP from [from] to [to] went down the list, or DOWN went up it: a wrap round its ends. */
+internal fun wrapped(button: NxButton, from: Int, to: Int): Boolean =
+    button == NxButton.UP && to > from || button == NxButton.DOWN && to < from

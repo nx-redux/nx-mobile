@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -215,35 +218,42 @@ internal fun HomeKindBadge(kind: HomeKind, size: Dp = 26.dp, toolKind: ToolKind?
     }
 }
 
+/** The box of the name line under the tab words, [start] and [end] in from the page's sides. */
+@Composable
+internal fun Modifier.homeNameLine(u: HomeUnits, start: Dp, end: Dp): Modifier =
+    fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed().padding(bottom = HOME_NAME_PAD.dp, start = start, end = end)
+
+/** A name-line text: 16 sp on 20, one line, the spare height split evenly over and under the glyphs so it sits in the middle of its line. */
+@Composable
+internal fun HomeNameText(
+    text: String, color: Color, modifier: Modifier = Modifier, softWrap: Boolean = true, overflow: TextOverflow = TextOverflow.Ellipsis,
+) = Text(
+    text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f), lineHeight = homeSp(20f),
+    maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = modifier,
+    style = CENTRED_LINES,
+)
+
+private val CENTRED_LINES = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
+
 /**
  * The selection's details on one line under the tab words: a small badge ([kind], [toolKind]), the [name] (16 sp,
- * accent, ellipsized first) and its [facts] (12 sp, the console alone where the whole line doesn't fit). [nameOnly]: a
- * small screen, where the badge and facts crowd the name out.
+ * accent, ellipsized first) and its [facts] (12 sp, the console alone where the whole line doesn't fit).
  */
 @Composable
 internal fun HomeDetailsLine(
-    name: String, kind: HomeKind, facts: HomeFacts, modifier: Modifier = Modifier, toolKind: ToolKind? = null, nameOnly: Boolean = false,
+    name: String, kind: HomeKind, facts: HomeFacts, modifier: Modifier = Modifier, toolKind: ToolKind? = null,
     badge: Boolean = true,   // false: Home Grid, whose facts say why the row is there in its place
 ) {
     val colors = LocalNxColors.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!nameOnly && badge) HomeKindBadge(kind, size = 16.dp, toolKind = toolKind)
+        if (badge) HomeKindBadge(kind, size = 16.dp, toolKind = toolKind)
         Layout(
             content = {
-                Text(
-                    name, color = colors.accent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f),
-                    lineHeight = homeSp(20f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    // The line's spare height split evenly over and under the glyphs, so the name sits in the middle of its line.
-                    style = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
-                )
+                HomeNameText(name, colors.accent)
                 // At the name's size: one line, the name told apart by its accent, not by a smaller line beside it, and
                 // parted from it by the separator dot, as the facts' own segments are.
-                if (!nameOnly && !facts.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        INFO_SEPARATOR, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f),
-                        lineHeight = homeSp(20f), maxLines = 1, softWrap = false,
-                        style = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
-                    )
+                if (!facts.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    HomeNameText(INFO_SEPARATOR, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
                     HomeFactsRow(facts, colors.listText, size = 16f)
                 }
             },
@@ -273,32 +283,8 @@ internal fun HomeDetailsLine(
 internal fun HomeNameOverReason(name: String, reason: HomeFacts?, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     Column(modifier) {
-        Text(
-            name, color = colors.accent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f),
-            lineHeight = homeSp(20f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
-        )
+        HomeNameText(name, colors.accent)
         if (reason != null) HomeFactsRow(reason, colors.listText)
-    }
-}
-
-/**
- * Everything to read about the selection, at the top: the badge centred across the [name] (18 sp, accent, one line)
- * and its [facts] line (12 sp; values in the ink, the rest grey). [centred]: the Carousel's tablet face, under the card.
- */
-@Composable
-internal fun HomeTopBlock(name: String, kind: HomeKind, facts: HomeFacts, modifier: Modifier = Modifier, toolKind: ToolKind? = null) {
-    val colors = LocalNxColors.current
-    val font = LocalNxFont.current
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        HomeKindBadge(kind, toolKind = toolKind)
-        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(
-                name, color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(18f), lineHeight = homeSp(20f),
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            HomeFactsRow(facts, colors.listText)
-        }
     }
 }
 
@@ -327,8 +313,7 @@ private fun HomeFactsWords(facts: HomeFacts, ink: Color, size: Float) {
     val font = LocalNxFont.current
     @Composable fun word(text: String, color: Color, modifier: Modifier = Modifier) = Text(
         text, color = color, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(size), lineHeight = homeSp(size + 4),
-        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = modifier,
-        style = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
+        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = modifier, style = CENTRED_LINES,
     )
     val grey = LocalNxColors.current.hint
     @Composable fun icon(kind: ToolKind) = Image(painterResource(toolIcon(kind)), null, Modifier.size(size.dp), colorFilter = ColorFilter.tint(grey))

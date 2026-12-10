@@ -14,7 +14,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.settings.CarouselArt
@@ -36,8 +35,6 @@ import com.nxredux.mobile.ui.smallScreen
  * ([backdropStackGeometry]) over the selected game's screenshot (drawn by the caller, as [NxBackdrop]'s), with
  * [captionTitle] / [captionInfo] to its right ([StackCaption]: name, time row, trophy row, Backdrop's text shadow); no
  * edge fade. [alignment] RIGHT (game lists only; Layouts → Vertical alignment) mirrors the stack and the caption.
- * [titleRoom]: the room at this box's top a main menu stack takes in (no tab row there). Either stack is sized without
- * it and centred with it ([StackGeometry.centredIn]); the caller's picture doesn't move.
  */
 @Composable
 fun NxBackdropStack(
@@ -49,7 +46,6 @@ fun NxBackdropStack(
     modifier: Modifier = Modifier,
     layoutKey: Any? = null,
     alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
-    titleRoom: Dp = 0.dp,
     onPageRows: ((Int) -> Unit)? = null,   // the items one screen shows (a game list's LEFT / RIGHT page)
     // Home's: an item drawn in its own way (a stat card) in a square of the slot in place of its box art; null, the box art.
     itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
@@ -72,9 +68,8 @@ fun NxBackdropStack(
             // The family is the screen's (the whole window), not the body's; a window not yet measured falls back to the body.
             val screenW = if (window.width.value > 0f) window.width.value else bodyW
             val screenH = if (window.height.value > 0f) window.height.value else bodyH
-            val sizingH = titleRoomSizingBody(bodyH, titleRoom.value)
-            val g = (if (games.first().art == CarouselArt.WHEEL) wheelStackGeometry(bodyW, sizingH, screenW, screenH, portrait, gutter, alignment)
-                else backdropStackGeometry(bodyW, sizingH, screenW, screenH, portrait, gutter, alignment = alignment)).centredIn(bodyH)
+            val g = (if (games.first().art == CarouselArt.WHEEL) wheelStackGeometry(bodyW, bodyH, screenW, screenH, portrait, gutter, alignment)
+                else backdropStackGeometry(bodyW, bodyH, screenW, screenH, portrait, gutter, alignment = alignment)).centredIn(bodyH)
             if (onPageRows != null) {
                 val shown = stackPageItems(RowStyle.BACKDROP, g, bodyH)
                 val report by rememberUpdatedState(onPageRows)
@@ -111,7 +106,7 @@ fun NxBackdropStack(
         val slot = backdropSlot(false, tiles)
         // A console's count is part of its footprint: measured, so the gaps hold at any UI and font scale.
         val countLine = stackCountLine(tiles, countLineDp())
-        val g = mainMenuStackGeometry(slot, maxWidth.value, titleRoomSizingBody(maxHeight.value, titleRoom.value), portrait, gutter, countLine, smallScreen())
+        val g = mainMenuStackGeometry(slot, maxWidth.value, maxHeight.value, portrait, gutter, countLine, smallScreen())
             .centredIn(maxHeight.value)
         if (g.slotW <= 1f || g.slotH <= 1f) return@BoxWithConstraints
         // Consoles: each logo's height as drawn in its slot, so the step to the next one is from the logo and count drawn;

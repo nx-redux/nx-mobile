@@ -33,7 +33,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.scraper.StoredGameInfo
@@ -41,6 +40,7 @@ import com.nxredux.mobile.ui.HomeMonthCell
 import com.nxredux.mobile.ui.homeGridEnd
 import com.nxredux.mobile.ui.GameInfo
 import com.nxredux.mobile.ui.HomeStats
+import com.nxredux.mobile.ui.NO_STATS
 import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.homeItemUnits
@@ -48,7 +48,6 @@ import com.nxredux.mobile.ui.homeMonthCells
 import kotlinx.coroutines.launch
 
 private const val GRID_SCROLL_MS = 320
-private val NO_STATS = HomeStats(null, null, signedIn = false, top = null, computed = false)
 
 /**
  * Home as the Calm grid: everything to read at the top (the selection's badge, name and facts), the unit grid under it
@@ -65,7 +64,7 @@ internal fun HomeGridScreen(
     rows: List<MainRow>, selection: () -> Int, view: HomeView, held: () -> Boolean,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onLayout: (HomeFrame) -> Unit,
     gameInfo: (MainRow) -> GameInfo?, signedIn: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
-    stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L }, iconsWidth: Dp = 0.dp,
+    stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L },
     landscape: Boolean = false,   // Art type Landscape: the games two squares wide, their landscape art
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -121,8 +120,7 @@ internal fun HomeGridScreen(
         val mode = LocalUnselectedArt.current
         // The grid, clipped at the strip's margin: rows scroll under the top block and into the bottom fade.
         // A handheld's rows run on to the screen's edge, under the bottom band when it shows; the scroll keeps to [viewBottom].
-        // Its clip starts at the screen's top ([homeGridClipTop]): rows pass on under the name and the top row.
-        val clipTop = if (tv) 0f else homeGridClipTop(u)
+        val clipTop = if (tv) 0f else homeGridClipTop()
         Box(Modifier.fillMaxWidth().height((if (tv) viewBottom else u.h).dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
             Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-scroll.value - clipTop).dp.toPx() }) {
                 cells.forEach { c ->
@@ -154,18 +152,12 @@ internal fun HomeGridScreen(
         if (scrolled) HomeTopFade(g.viewTop, top = if (tv) 0f else homeDetailsTop(u))
         if (tv) {
             HomeBottomFade(homeDockTop(u) - HOME_STRIP_MARGIN)
-            val dock = rows.drop(end)
-            HomeDock(
-                rows, strip.filterIndexed { k, _ -> dock[k] != MainRow.MonthCard && dock[k] != MainRow.MostPlayedCard },
-                rows.indexOf(MainRow.MonthCard).takeIf { it >= end }, rows.indexOf(MainRow.MostPlayedCard).takeIf { it >= end },
-                view.strip, monthCells, homeTopName(MainRow.MostPlayedCard, stats), mostPictures.urls.firstOrNull(),
-                selection, u, onSelect, onOpen, onLongPress,
-            )
+            HomeDock(rows, end, view, stats, monthCells, mostPictures.urls.firstOrNull(), selection, u, onSelect, onOpen, onLongPress)
             HomeTvDetails(rows, selection, stats, view, gameInfo, stored, signedIn, now, u, monthCells)
         } else {
             HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = more)
             HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
-            HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, now, iconsWidth)
+            HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, now)
         }
     }
 }
@@ -215,11 +207,11 @@ internal fun HomeTvDetails(
     }
 }
 
-/** The top block for the selected row, centred on the icons' line, short of the icons ([iconsWidth]) at the right. */
+/** The details line for the selected row, under the tab words. */
 @Composable
 internal fun HomeTopDetails(
     rows: List<MainRow>, selection: () -> Int, stats: HomeStats, view: HomeView, gameInfo: (MainRow) -> GameInfo?,
-    signedIn: Boolean, u: HomeUnits, now: () -> Long, iconsWidth: Dp,
+    signedIn: Boolean, u: HomeUnits, now: () -> Long,
 ) {
     val row = rows.getOrNull(selection()) ?: return
     val kind = homeKindOf(row) ?: return
@@ -231,7 +223,7 @@ internal fun HomeTopDetails(
     val facts = homeReasonFacts(row, homeReason(row, info, stats, now()), details, topConsole, small)
     val tool = (row as? MainRow.PinnedTool)?.row?.kind
     Box(
-        Modifier.fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed().padding(bottom = HOME_NAME_PAD.dp, start = u.insetStart.dp, end = u.insetEnd.dp),
+        Modifier.homeNameLine(u, u.insetStart.dp, u.insetEnd.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         // A small screen: the name over its reason (no console); a row with only details keeps the name alone there.

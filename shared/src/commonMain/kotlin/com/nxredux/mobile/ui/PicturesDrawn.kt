@@ -65,7 +65,9 @@ internal fun layoutDraws(
     // Home's tools strip draws its Android apps' icons in every layout; List Home its game's picture by its own List art.
     MenuCategory.HOME -> when (style) {
         MenuStyle.LIST -> listArtKinds(homeListArt) + PictureKind.APP_ICON
-        MenuStyle.GRID, MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> setOf(PictureKind.TILE_ART, PictureKind.APP_ICON)
+        MenuStyle.GRID -> setOf(PictureKind.TILE_ART, PictureKind.APP_ICON)
+        // By Home's own Art type and Backdrop: cards or cut-outs, the game's picture behind.
+        MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> setOf(PictureKind.TILE_ART, PictureKind.BOX_ART, PictureKind.BACKGROUND, PictureKind.APP_ICON)
         MenuStyle.MINIMAL -> setOf(PictureKind.APP_ICON)
     }
     MenuCategory.GAMES -> when (style) {
@@ -80,7 +82,7 @@ internal fun layoutDraws(
         MenuStyle.BACKDROP -> if (consoleArt == ConsoleArt.CONTROLLER) setOf(PictureKind.CONTROLLER) else emptySet()
         MenuStyle.GRID, MenuStyle.MINIMAL -> emptySet()
     }
-    MenuCategory.COLLECTIONS -> emptySet()
+    MenuCategory.COLLECTIONS -> if (style == MenuStyle.GRID) setOf(PictureKind.TILE_ART) else emptySet()   // a tile's first games
     MenuCategory.TOOLS -> when (style) {
         MenuStyle.GRID, MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> setOf(PictureKind.APP_ICON)
         MenuStyle.LIST, MenuStyle.MINIMAL -> emptySet()
