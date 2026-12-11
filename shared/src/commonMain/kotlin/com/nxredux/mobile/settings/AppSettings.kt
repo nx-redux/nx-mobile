@@ -459,6 +459,17 @@ interface AppSettings {
     /** Layouts → Home stats: Home's stats strip (its cards' info follows [menuExtraInfo]); default on. */
     var menuHomeStats: Boolean
     /**
+     * Layouts → each page's Info group: the elements hidden there ([InfoKey]); empty, everything shows. Applies on a
+     * phone's single screen only: a tablet and two screens show everything.
+     */
+    var infoHidden: Set<InfoKey>
+        get() = emptySet()
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → Top row → Tabs: the tab names in the top row; hidden, the row and its icons stay where they are. */
+    var menuTabWords: Boolean
+        get() = MenuStyles.DEFAULT_TAB_WORDS
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /**
      * Layouts → Layout options: a game list's Layout icon and its dropdown (default on). Hidden, the layout changes in
      * Layouts only.
      */

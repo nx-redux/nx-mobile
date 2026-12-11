@@ -25,7 +25,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     init {
         prefs.edit { remove("tgdb_api_key") }   // the TheGamesDB key of an earlier version, no longer used
-        if (!AppProcess.isGame()) moveGameListStyleToCarouselArt(prefs)   // the game process only reads: its cached copy may lag and re-run the move over newer picks
+        if (!AppProcess.isGame()) { moveGameListStyleToCarouselArt(prefs); moveExtraInfoToInfoToggles(prefs) }   // the game process only reads: its cached copy may lag and re-run the move over newer picks
     }
 
     private fun bool(key: String, default: Boolean): ReadWriteProperty<Any?, Boolean> = object : ReadWriteProperty<Any?, Boolean> {
@@ -223,6 +223,10 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     override var menuExtraInfo: Boolean by bool(KEY_MENU_EXTRA_INFO, MenuStyles.DEFAULT_EXTRA_INFO)
     override var menuHomeStats: Boolean by bool(KEY_MENU_HOME_STATS, MenuStyles.DEFAULT_HOME_STATS)
+    override var infoHidden: Set<InfoKey>
+        get() = prefs.getStringSet(KEY_INFO_HIDDEN, null)?.mapNotNullTo(LinkedHashSet(), InfoKey::fromStored) ?: emptySet()
+        set(value) = prefs.edit { putStringSet(KEY_INFO_HIDDEN, value.mapTo(HashSet()) { it.stored }) }
+    override var menuTabWords: Boolean by bool(KEY_MENU_TAB_WORDS, MenuStyles.DEFAULT_TAB_WORDS)
     override var gameListLayoutOptions: Boolean by bool(KEY_GAME_LIST_LAYOUT_OPTIONS, true)
     override var gameListAchievementsPanel: Boolean by bool(KEY_GAME_LIST_ACHIEVEMENTS_PANEL, true)
 
@@ -380,6 +384,16 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     companion object {
         /**
+         * Once, while no Info group has been stored: the old Extra info becomes every page's Info toggles ([InfoToggles]).
+         * Extra info's own key stays.
+         */
+        internal fun moveExtraInfoToInfoToggles(prefs: SharedPreferences) {
+            if (prefs.contains(KEY_INFO_HIDDEN)) return
+            val hidden = InfoToggles.hiddenAfterExtraInfo(prefs.getBoolean(KEY_MENU_EXTRA_INFO, MenuStyles.DEFAULT_EXTRA_INFO))
+            prefs.edit { putStringSet(KEY_INFO_HIDDEN, hidden.mapTo(HashSet()) { it.stored }) }
+        }
+
+        /**
          * Once, while Art type is unset: the stored game list style and Backdrop art become Carousel's Art type and
          * Backdrop switch ([GameListCarouselMigration]). The old Backdrop art key stays, never written again.
          */
@@ -470,6 +484,8 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_MENU_BUTTON_HINTS = "menu_button_hints"
         private const val KEY_MENU_EXTRA_INFO = "menu_extra_info"
         private const val KEY_MENU_HOME_STATS = "menu_home_stats"
+        private const val KEY_INFO_HIDDEN = "info_hidden"
+        private const val KEY_MENU_TAB_WORDS = "menu_tab_words"
         private const val KEY_GAME_LIST_LAYOUT_OPTIONS = "game_list_layout_options"
         private const val KEY_GAME_LIST_ACHIEVEMENTS_PANEL = "game_list_achievements_panel"
         private const val KEY_MAIN_MENU_TIP_HIDDEN = "main_menu_tip_hidden"

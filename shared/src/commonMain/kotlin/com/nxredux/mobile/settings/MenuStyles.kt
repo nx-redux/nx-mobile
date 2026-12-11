@@ -33,6 +33,8 @@ object MenuStyles {
     const val DEFAULT_INFO_ACHIEVEMENTS = true
     /** Layouts → Home stats: Show. */
     const val DEFAULT_HOME_STATS = true
+    /** Layouts → Top row → Tabs: Show. */
+    const val DEFAULT_TAB_WORDS = true
 
     /**
      * [category]'s default style: Grid for Tools and Apps (NX Redux CFG_DEFAULT_MENUSTYLE_TOOLS), Minimal for Home and
