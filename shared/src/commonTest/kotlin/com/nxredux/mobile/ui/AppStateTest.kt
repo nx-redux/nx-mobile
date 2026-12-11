@@ -1030,6 +1030,24 @@ class AppStateTest {
         assertEquals(OnboardingStep.TAB_CONSOLES, step(state))
     }
 
+    // Home's Carousel stands on end on either side in onboarding too: the row names the side, and stepping the layout
+    // puts the side back with the orientation.
+    @Test fun onboarding_home_orientation_names_its_side() = runTest {
+        val (state, settings) = atCustomise(controller = true)
+        state.select(2); state.onButton(NxButton.A)                         // past the page title page
+        assertEquals(OnboardingStep.TAB_HOME, step(state))
+        state.padStep(NxButton.RIGHT)                                      // Grid -> Carousel
+        fun orientation() = assertIs<Screen.Onboarding>(state.screen.value).rows.first { it.label == "Orientation" }
+        assertEquals("Horizontal", orientation().secondary)
+        state.select(assertIs<Screen.Onboarding>(state.screen.value).rows.indexOf(orientation()))
+        state.padStep(NxButton.RIGHT); assertEquals("Vertical left", orientation().secondary)
+        state.padStep(NxButton.RIGHT); assertEquals("Vertical right", orientation().secondary)
+        assertEquals(VerticalListAlignment.RIGHT, settings.homeCarouselAlignment)
+        state.select(0); state.padStep(NxButton.RIGHT); state.padStep(NxButton.LEFT)   // the layout stepped away and back
+        assertEquals(VerticalListAlignment.DEFAULT, settings.homeCarouselAlignment)
+        assertEquals("Horizontal", orientation().secondary)
+    }
+
     // A tab's page: its orientation row while it is a Carousel, the picture standing on end with Vertical.
     @Test fun a_tab_layout_page_offers_the_carousels_orientation() = runTest {
         val (state, settings) = atCustomise(controller = true)
@@ -6349,7 +6367,7 @@ class AppStateTest {
         val state = state(settings)
         state.load()
         for (mode in listOf("tablet", "two screens")) {
-            if (mode == "tablet") state.onPageFrame(TABLET) else { state.onPageFrame(FOLD); state.onDualMenu(true) }
+            if (mode == "tablet") state.onSettingsTablet(true) else { state.onSettingsTablet(false); state.onDualMenu(true) }
             assertEquals(listOf("Pick up again", "Info", "Stats"), state.openLayoutsPage(SettingsSection.LAYOUT_HOME).map { it.label }.takeLast(3), mode)
             assertFalse("Info" in state.openLayoutsPage(SettingsSection.LAYOUT_GAMES_TAB).map { it.label }, mode)
             assertEquals(listOf("Layout"), state.openLayoutsPage(SettingsSection.LAYOUT_SWITCHER).map { it.label }, mode)
@@ -6360,14 +6378,15 @@ class AppStateTest {
     @Test fun info_rows_follow_a_fold_while_the_page_is_open() = runTest {
         val state = state(MemorySettings(ContentRef("Home")))
         state.load()
-        state.onPageFrame(FOLD)
         state.openSettings(SettingsSection.LAYOUT_HOME)
         fun rows() = assertIs<Screen.Settings>(state.screen.value).rows
         state.select(rows().indexOfFirst { it.label == "Play time" })
-        state.onPageFrame(TABLET)
+        state.onSettingsTablet(true)                                        // unfolded with the page open
         assertFalse(rows().any { it.label == "Play time" })
         assertTrue(rows()[state.selection.value.index].selectable)
-        state.onPageFrame(FOLD)
+        state.onSettingsTablet(false)                                       // folded again
+        assertTrue(rows().any { it.label == "Play time" })
+        state.onPageFrame(TABLET)                                           // Home's or a game list's frame does not decide Settings'
         assertTrue(rows().any { it.label == "Play time" })
     }
 

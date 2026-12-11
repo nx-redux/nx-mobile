@@ -21,7 +21,7 @@ internal fun appearanceResetScope(padShown: Boolean): String =
 /** Reset to defaults' line on each page that has one, and the fuller text behind its info icon. */
 private fun resetText(section: SettingsSection?, scope: String?): SettingText = when (section) {
     SettingsSection.APPEARANCE -> SettingText("Resets every setting on this page", "Put ${scope ?: appearanceResetScope(true)} back")
-    SettingsSection.MAIN_MENU -> SettingText("Resets every setting on this page", "Put every Layouts group and Extra info back to their defaults")
+    SettingsSection.MAIN_MENU -> SettingText("Resets every setting on this page", "Put every Layouts page, its Info groups included, back to its defaults")
     SettingsSection.CONTROLS -> SettingText("Resets every setting on this page", "Put Pad vibration and Game rumble back to their defaults")
     SettingsSection.SHORTCUTS -> SettingText("Sets every shortcut to None", "Unbind every action and take both touch buttons off the pad")
     SettingsSection.SYSTEM_BUTTONS -> SettingText("Back to this controller's own buttons", "SELECT, START and MENU go back to the buttons that send them; other controllers keep theirs")
@@ -157,7 +157,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.HOME_STATS -> SettingText(
         "This month and Most played",
         "Hide removes the This month and Most played cards from Home's grid and carousel, and their chips from the dock " +
-            "on a tablet; the games move up into their places. Game cards keep their play time and achievements: Extra info hides those.",
+            "on a tablet; the games move up into their places. Game cards keep their play time and achievements: the Info rows above hide those.",
     )
     SettingsKind.MENU_ORIENTATION -> quiet("A Carousel scrolls across, or up and down")
     SettingsKind.CONTROLLER_ART -> quiet(

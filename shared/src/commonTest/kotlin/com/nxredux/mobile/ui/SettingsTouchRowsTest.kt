@@ -97,6 +97,15 @@ class SettingsTouchRowsTest {
         assertFalse(settingsTouchRow(SettingsRow(SettingsKind.SAVES, "Saves"), null).adds)
     }
 
+    // No help, reset or onboarding text names the Extra info row: each page's Info group took its place.
+    @Test fun noTextNamesTheRemovedExtraInfoRow() {
+        val reset = settingsTouchRow(SettingsRow(SettingsKind.RESET_DEFAULTS, "Reset to defaults"), null, SettingsSection.MAIN_MENU)
+        val stats = settingsTouchRow(SettingsRow(SettingsKind.HOME_STATS, "Stats", "Show"), null, SettingsSection.LAYOUT_HOME)
+        val ask = settingsResetAsk(Screen.Settings(SettingsSection.MAIN_MENU, listOf(SettingsRow(SettingsKind.RESET_DEFAULTS, "Reset to defaults"))), 0)!!
+        for (text in listOf(reset.fullInfo, stats.fullInfo, ask.text)) assertTrue("Extra info" !in text, text)
+        assertTrue("Info groups" in ask.text, ask.text)
+    }
+
     // An Info row says what it hides, and that a tablet and two screens show everything; the Tabs row has its own line.
     @Test fun infoAndTabsRowsDescribeThemselves() {
         for (page in InfoPage.entries) for (e in page.elements) {

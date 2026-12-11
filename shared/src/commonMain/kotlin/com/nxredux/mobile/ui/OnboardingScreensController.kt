@@ -417,7 +417,7 @@ internal class OnboardingScreensController(
         )
         // The page title and the button hints: value rows that flip in place (the picture above shows the pair), then Continue.
         OnboardingStep.TITLE -> Triple(
-            "Page title and button hints", listOf("What the title row shows (a game list's title, Home's stats), and the hints along the bottom. The menu's tabs always show; L1 / R1 switch tabs."),
+            "Page title and button hints", listOf("A console's or collection's game list title, and the hints along the bottom. L1 / R1 switch tabs."),
             listOf(
                 NxRow("Game list title", secondary = showHide(deps.settings.menuPageTitle), cycleable = true),
                 NxRow("Button hints", secondary = showHide(deps.settings.menuButtonHints), cycleable = true),
@@ -540,7 +540,9 @@ internal class OnboardingScreensController(
         return onboardingLayoutKinds(step).map { kind ->
             when (kind) {
                 SettingsKind.HOME_STATS -> NxRow("Stats", secondary = showHide(s.menuHomeStats), cycleable = true)
-                SettingsKind.MENU_ORIENTATION -> NxRow("Orientation", secondary = orientationLabel(MenuStyles.orientationOf(s.menuOrientations, category!!)), cycleable = true)
+                SettingsKind.MENU_ORIENTATION -> NxRow("Orientation", secondary = MenuStyles.orientationOf(s.menuOrientations, category!!).let { o ->
+                    if (category == MenuCategory.HOME) sidedOrientationLabel(o, s.homeCarouselAlignment) else orientationLabel(o)   // Home's stands on end on either side
+                }, cycleable = true)
                 SettingsKind.GAME_LIST_ORIENTATION -> NxRow("Orientation", secondary = sidedOrientationLabel(s.gameListOrientation, s.gameListVerticalAlignment), cycleable = true)
                 SettingsKind.CAROUSEL_ART -> NxRow("Art type", secondary = s.carouselArt.label, cycleable = true)
                 SettingsKind.GRID_ART -> NxRow("Art type", secondary = s.gameListGridArt.label, cycleable = true)
@@ -584,7 +586,7 @@ internal class OnboardingScreensController(
         } else {
             deps.settings.menuStyles = deps.settings.menuStyles + (category to MenuStyles.cycleMainMenu(MenuStyles.styleOf(deps.settings.menuStyles, category), by))
             deps.settings.menuOrientations = deps.settings.menuOrientations - category
-            if (category == MenuCategory.HOME) host.rebuildHomeTab()
+            if (category == MenuCategory.HOME) { deps.settings.homeCarouselAlignment = VerticalListAlignment.DEFAULT; host.rebuildHomeTab() }
         }
         showOnboarding(0)
     }

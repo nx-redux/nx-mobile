@@ -100,8 +100,8 @@ internal interface SettingsRowsHost {
     /** Whether the game lists in [style] offer an orientation. */
     fun gameListTurns(style: MenuStyle): Boolean
     fun netplayAvailable(): Boolean
-    /** The page in view is laid out as a tablet: the Info groups have nothing to set there. */
-    fun pageTablet(): Boolean
+    /** Settings' window is a tablet's: the Info groups have nothing to set there. */
+    fun settingsTablet(): Boolean
     fun showNotice(text: String)
     fun refreshSettings()
     /** Rebuilds the Settings rows when one of [sections] is the open page. */
@@ -679,7 +679,7 @@ internal class SettingsRows(
      * have none (the stored values stay for one screen).
      */
     private fun infoRows(page: InfoPage): List<SettingsRow> {
-        if (host.pageTablet() || dualMenu.value) return emptyList()
+        if (host.settingsTablet() || dualMenu.value) return emptyList()
         return page.elements.map { e ->
             val key = InfoKey(page, e)
             SettingsRow(SettingsKind.INFO_SHOWN, e.label, showHide(deps.settings.infoShown(key)), info = key)
