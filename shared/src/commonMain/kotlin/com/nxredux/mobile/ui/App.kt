@@ -735,7 +735,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                             MenuTabLayoutPanel(
                                 category, MenuStyles.styleOf(state.settings.menuStyles, category),
                                 MenuStyles.orientationOf(state.settings.menuOrientations, category), highlighted = at,
-                                dual = state.dualMenu.collectAsState().value,
+                                dual = state.dualMenu.collectAsState().value.let { state.acrossOnly(category) },   // read so it follows two screens
                                 onPick = state::pickMenuLayoutItem, onStep = state::stepMenuLayoutRow,
                                 onDismiss = { state.onButton(NxButton.B) },
                                 top = MENU_ICONS_TOP + MENU_ICONS_ROW - menuTopLift(),

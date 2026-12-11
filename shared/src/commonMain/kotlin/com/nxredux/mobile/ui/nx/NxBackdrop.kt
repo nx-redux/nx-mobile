@@ -315,7 +315,7 @@ internal fun backdropCaptionGap(boxDp: Float, captionH: Float): Float =
  * picture small with empty room between it and the caption, so each takes its own shape at a card's size: a Wheel logo
  * a Landscape card's width, a Mix a Square card's height, so neither is outweighed by its caption.
  */
-internal fun cutOutRoom(art: CarouselArt, boxDp: Float, bodyW: Float, captionH: Float, usualCaptionH: Float): Pair<Float, Float>? {
+internal fun cutOutRoom(art: CarouselArt, boxDp: Float, bodyW: Float, captionH: Float, usualCaptionH: Float, maxGrow: Float = Float.MAX_VALUE): Pair<Float, Float>? {
     // No caption (two screens): every Art type, box art too, a room of its own shape grown as a captionless card is
     // ([captionlessCarouselPlace]), so the pictures take the box as the cards do.
     if (captionH <= 0f && usualCaptionH <= 0f) {
@@ -324,7 +324,7 @@ internal fun cutOutRoom(art: CarouselArt, boxDp: Float, bodyW: Float, captionH: 
             CarouselArt.MIX -> MIX_TYPICAL_ASPECT
             else -> PLACEHOLDER_ASPECT
         }
-        return captionlessCarouselPlace(boxDp, bodyW, aspect).g.let { it.itemW to it.itemH }
+        return captionlessCarouselPlace(boxDp, bodyW, aspect, maxGrow).g.let { it.itemW to it.itemH }
     }
     // The row's own gap to its caption is wider than the card's: counted in the reserve, so the block keeps its margins.
     val gapMore = (backdropCaptionGap(boxDp, captionH) - CAPTION_GAP).coerceAtLeast(0f)
@@ -344,8 +344,8 @@ internal fun RowGeometry.grown(s: Float): RowGeometry = copy(itemW = itemW * s, 
  * ([gameCarouselPlace] with its caption reserve [captionH], the one-row [usualCaptionH] and [bodyW]), so switching Art
  * type between the two keeps the spacing and the side items step down alike.
  */
-internal fun cutOutRow(band: RowGeometry, boxDp: Float, bodyW: Float, captionH: Float, usualCaptionH: Float): RowGeometry {
-    val p = gameCarouselPlace(boxDp, bodyW, carouselCardAspect(CarouselArt.PORTRAIT), captionH, usualCaptionH).g
+internal fun cutOutRow(band: RowGeometry, boxDp: Float, bodyW: Float, captionH: Float, usualCaptionH: Float, maxGrow: Float = Float.MAX_VALUE): RowGeometry {
+    val p = gameCarouselPlace(boxDp, bodyW, carouselCardAspect(CarouselArt.PORTRAIT), captionH, usualCaptionH, maxGrow).g
     return band.copy(gap = p.gap, scale = p.scale, taper = p.taper)
 }
 
@@ -630,7 +630,10 @@ fun NxBackdrop(
         // A narrow box grows the pictures into the room ([narrowCarouselBox]); a regular one keeps the usual size (the
         // one-row reserve), centred, none drawn.
         val noCaption = games != null && captionHidden()
-        val grow = noCaption && narrowCarouselBox(maxWidth.value, maxHeight.value)
+        // A tablet's (no caption at all, [GameCaption.hidden]) grows a little ([TABLET_CAROUSEL_GROW]).
+        val tablet = noCaption && LocalGameCaption.current?.hidden == true
+        val grow = noCaption && (tablet || narrowCarouselBox(maxWidth.value, maxHeight.value))
+        val maxGrow = if (tablet) TABLET_CAROUSEL_GROW else Float.MAX_VALUE
         val captionH = when {
             grow -> 0f
             noCaption -> gameCaptionH(nameH, infoRowH, 1)
@@ -645,7 +648,7 @@ fun NxBackdrop(
         val captioned = games != null   // the main menu's rows carry no caption block
         val (g, rowH, f, place) = backdropRowPlace(
             slot, captioned, maxHeight.value, captionH, portraitW = maxWidth.value, bodyW = maxWidth.value,
-            room = games?.firstOrNull()?.art?.let { cutOutRoom(it, maxHeight.value, maxWidth.value, captionH, usualCaptionH) },
+            room = games?.firstOrNull()?.art?.let { cutOutRoom(it, maxHeight.value, maxWidth.value, captionH, usualCaptionH, maxGrow) },
             small = smallScreen(),
         )
         val count = games?.size ?: tiles.size
@@ -695,7 +698,7 @@ fun NxBackdrop(
         val known = CutOutAspects.cache
         val gameWidths = if (games != null) cutOutWidths(g, games, aspects) { known[it] } else null
         val rowLook = when {
-            gameWidths != null -> cutOutRow(g, maxHeight.value, maxWidth.value, captionH, usualCaptionH).let { cut ->
+            gameWidths != null -> cutOutRow(g, maxHeight.value, maxWidth.value, captionH, usualCaptionH, maxGrow).let { cut ->
                 look.copy(g = cut, widths = gameWidths, stepped = true, reach = cutOutReach(cut, gameWidths, maxWidth.value / 2))
             }
             widths != null -> look.copy(g = g.copy(gap = g.gap * CONTENT_SLOT_GAP_K), widths = widths)

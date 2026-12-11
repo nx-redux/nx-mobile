@@ -131,4 +131,18 @@ class HomeLayoutsModelTest {
             assertEquals(listOf<MainRow>(cont, MainRow.Pin(a), MainRow.PinnedTool(t1), MainRow.MonthCard, MainRow.MostPlayedCard),
                 homeRows(home, style, toolsFit = 9, tv = true))
     }
+    // The Carousel on a tablet sits in the Grid's frame: its games in the row, the cards the dock's chips after the tools.
+    @Test fun tvCarouselRowsAsTheGrids() {
+        val home = buildHome(cont, listOf(a), listOf(t1), stats)
+        for (style in listOf(MenuStyle.CAROUSEL, MenuStyle.BACKDROP))
+            assertEquals(homeRows(home, MenuStyle.GRID, toolsFit = 9, tv = true), homeRows(home, style, toolsFit = 9, tv = true))   // one game: nothing to balance
+        assertEquals(MainRow.AllGames, homeRows(home, MenuStyle.CAROUSEL, toolsFit = 9).first())   // a handheld keeps All games first
+    }
+    // The games either side of the first row: 1st right, 2nd left, 3rd right, ...
+    @Test fun balancedRowsAlternateSides() {
+        val g = listOf("1", "2", "3", "4", "5").map { MainRow.Pin(listed(it)) }
+        assertEquals(listOf<MainRow>(g[3], g[1], cont, g[0], g[2], g[4]), homeBalanced(listOf<MainRow>(cont) + g))
+        assertEquals(listOf<MainRow>(g[1], cont, g[0]), homeBalanced(listOf<MainRow>(cont) + g.take(2)))
+        assertEquals(listOf<MainRow>(cont, g[0]), homeBalanced(listOf(cont, g[0])))
+    }
 }

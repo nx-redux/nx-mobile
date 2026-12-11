@@ -105,9 +105,9 @@ internal fun carouselSideTop(selTop: Float, itemH: Float, scale: Float): Float {
  * shrinks just enough.
  */
 internal fun gameCarouselPlace(
-    areaDp: Float, bodyW: Float, cardAspect: Float?, captionH: Float, usualCaptionH: Float = captionH,
+    areaDp: Float, bodyW: Float, cardAspect: Float?, captionH: Float, usualCaptionH: Float = captionH, maxGrow: Float = Float.MAX_VALUE,
 ): GameCarouselPlace {
-    if (captionH <= 0f && usualCaptionH <= 0f) return captionlessCarouselPlace(areaDp, bodyW, cardAspect)
+    if (captionH <= 0f && usualCaptionH <= 0f) return captionlessCarouselPlace(areaDp, bodyW, cardAspect, maxGrow)
     val base = carouselRowPlace(areaDp, CAPTION_GAP + usualCaptionH, bodyW, cardAspect = cardAspect).g
     // The drop takes from the margin under the block: kept on both sides, so neither falls under the margin.
     val hMax = areaDp - 2 * (CAROUSEL_BLOCK_MARGIN + CAROUSEL_BLOCK_DROP) - CAPTION_GAP - captionH
@@ -116,15 +116,19 @@ internal fun gameCarouselPlace(
     return GameCarouselPlace(g, selTop, selTop + g.itemH + CAPTION_GAP, captionH, captionH > usualCaptionH + 0.01f)
 }
 
+/** How much a tablet's captionless Carousel grows its card ([captionlessCarouselPlace]): a little, not to the box. */
+internal const val TABLET_CAROUSEL_GROW = 1.25f
+
 /**
  * A game list Carousel with no caption (on two screens, [captionHidden]): the usual card ([carouselRowPlace]) grown, the
  * row with it, into the room a caption would take, as far as [CAROUSEL_TILE_MAX_SHARE] of [bodyW] wide (so neighbours
- * still show) and [CAROUSEL_BLOCK_MARGIN] clear of the box's top and bottom, centred in the box; never smaller.
+ * still show) and [CAROUSEL_BLOCK_MARGIN] clear of the box's top and bottom, [maxGrow] times at most (a tablet's
+ * [TABLET_CAROUSEL_GROW]), centred in the box; never smaller.
  */
-internal fun captionlessCarouselPlace(areaDp: Float, bodyW: Float, cardAspect: Float?): GameCarouselPlace {
+internal fun captionlessCarouselPlace(areaDp: Float, bodyW: Float, cardAspect: Float?, maxGrow: Float = Float.MAX_VALUE): GameCarouselPlace {
     val base = carouselRowPlace(areaDp, 0f, bodyW, cardAspect = cardAspect).g
     if (base.itemW <= 0f || base.itemH <= 0f) return GameCarouselPlace(base, 0f, 0f)
-    val grow = min(CAROUSEL_TILE_MAX_SHARE * bodyW / base.itemW, (areaDp - 2 * CAROUSEL_BLOCK_MARGIN) / base.itemH)
+    val grow = minOf(CAROUSEL_TILE_MAX_SHARE * bodyW / base.itemW, (areaDp - 2 * CAROUSEL_BLOCK_MARGIN) / base.itemH, maxGrow)
     val g = if (grow > 1f) base.scaledBy(grow) else base
     val selTop = (areaDp - g.itemH) / 2
     return GameCarouselPlace(g, selTop, selTop + g.itemH + CAPTION_GAP)

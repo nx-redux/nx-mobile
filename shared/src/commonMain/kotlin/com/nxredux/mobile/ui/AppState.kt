@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.HomeFace
+import com.nxredux.mobile.ui.nx.homeUnits
 import com.nxredux.mobile.settings.stepIn
 import com.nxredux.mobile.settings.offeredListArts
 import com.nxredux.mobile.settings.offeredCarouselArts
@@ -1510,7 +1512,7 @@ class AppState(
         if (prev is Screen.Systems && prev.layoutMenu != null && menu is Screen.Systems && prev.category == menu.category) {
             val category = prev.category
             if (category != null && MenuTabLayouts.choices(category).isNotEmpty()) {
-                val sections = MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category), _dualMenu.value)
+                val sections = MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category), acrossOnly(category))
                 return menu.copy(layoutMenu = prev.layoutMenu.takeIf { it.section in sections } ?: menuPanelOpening(category))
             }
         }
@@ -3086,7 +3088,7 @@ class AppState(
         when (button) {
             NxButton.LEFT, NxButton.RIGHT, NxButton.UP, NxButton.DOWN ->
                 if (onValueRow && (button == NxButton.LEFT || button == NxButton.RIGHT)) stepMenuLayoutRow(at.section, if (button == NxButton.LEFT) -1 else 1)
-                else _screen.value = s.copy(layoutMenu = layoutPanelMove(MenuTabLayouts.sections(category, style, _dualMenu.value), at, button, MenuTabLayouts.styleIndex(style)))
+                else _screen.value = s.copy(layoutMenu = layoutPanelMove(MenuTabLayouts.sections(category, style, acrossOnly(category)), at, button, MenuTabLayouts.styleIndex(style)))
             NxButton.A -> if (onValueRow) stepMenuLayoutRow(at.section, 1) else pickMenuLayoutItem(at)
             NxButton.B -> _screen.value = s.copy(layoutMenu = null)
             else -> Unit
@@ -3109,7 +3111,7 @@ class AppState(
     fun stepMenuLayoutRow(section: LayoutSection, delta: Int) {
         val s = _screen.value as? Screen.Systems ?: return
         val category = s.category ?: return
-        if (s.layoutMenu == null || section !in MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category), _dualMenu.value)) return
+        if (s.layoutMenu == null || section !in MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category), acrossOnly(category))) return
         when (section) {
             // Home's turns to either side, as the game lists' ([GameListLayouts.orientations]).
             LayoutSection.ORIENTATION -> {
@@ -4428,6 +4430,15 @@ class AppState(
 
     /** Whether the game lists in [style] offer an orientation: not on two screens, where a Carousel only runs across. */
     private fun gameListTurns(style: MenuStyle): Boolean = MenuStyles.hasOrientation(style) && !_dualMenu.value
+
+    /**
+     * Whether [category]'s Carousel only runs across, so its Layout panel offers no Orientation: on two screens, and Home on
+     * a tablet, whose Carousel sits in the Grid's frame.
+     */
+    internal fun acrossOnly(category: MenuCategory): Boolean = _dualMenu.value || category == MenuCategory.HOME && homeTablet()
+
+    /** Whether Home is laid out as a tablet ([HomeFace.TV]): its frame as last reported. */
+    internal fun homeTablet(): Boolean = homeTab.homeFrame?.let { homeUnits(it).face == HomeFace.TV } == true
 
     /** The orientation the screen showing now is drawn in ([orientationOf]). */
     internal fun currentOrientation(): MenuOrientation = orientationOf(_screen.value)

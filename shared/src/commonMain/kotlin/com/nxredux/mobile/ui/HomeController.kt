@@ -165,8 +165,8 @@ internal class HomeController(
         val style = host.homeStyle()
         val u = homeUnits(homeFrameNow())
         val tv = u.face == HomeFace.TV
-        // The Carousel keeps its cards in the row on a tablet too: its strip has the tools alone.
-        val chips = host.homeCards() && style != MenuStyle.CAROUSEL && style != MenuStyle.BACKDROP
+        // The cards are the tablet dock's chips, every style there (its Carousel sits in the Grid's frame).
+        val chips = host.homeCards() && (tv || style != MenuStyle.CAROUSEL && style != MenuStyle.BACKDROP)
         return homeRows(built, style, if (tv) homeDockFit(u, chips) else homeToolsFit(u), host.homeCards(), tv)
     }
 
@@ -299,7 +299,7 @@ internal class HomeController(
         if (prev is MainRow.PinnedTool || prev is MainRow.MoreTools) homeToolIn(prev, to.rows, pinnedTools())?.let { return it }
         if (prev is MainRow.Continue || prev == MainRow.PickAGame) return homeInitialIndex(to.rows)
         homeFind(prev, to.rows)?.let { return it }
-        val tv = homeUnits(homeFrameNow()).face == HomeFace.TV && host.homeStyle() != MenuStyle.CAROUSEL && host.homeStyle() != MenuStyle.BACKDROP
+        val tv = homeUnits(homeFrameNow()).face == HomeFace.TV
         val end = homeGridEnd(to.rows, tv)
         val wasGame = at < homeGridEnd(from.rows, tv)
         return when {
@@ -430,10 +430,12 @@ internal class HomeController(
     private fun homeCarouselMove(s: Screen.Systems, button: NxButton, repeat: Boolean): Boolean {
         _homeHeld.value = repeat
         val sel = selection.value
-        val cards = homeGridEnd(s.rows, tv = false)
+        // On a tablet the row is the games, the dock (tools and chips) under it, and it always runs across.
+        val tv = homeUnits(homeFrameNow()).face == HomeFace.TV
+        val cards = homeGridEnd(s.rows, tv)
         val strip = cards until s.rows.size
         if (sel.index < cards) carouselBack = sel.index
-        val vertical = host.homeVertical()
+        val vertical = host.homeVertical() && !tv
         val m = homeCarouselStep(sel.index, cards, button, strip, carouselBack, vertical)
         // A held key never crosses to or from the strip.
         if (repeat && m is HomeCarouselMove.To && (m.index in strip) != (sel.index in strip)) return true

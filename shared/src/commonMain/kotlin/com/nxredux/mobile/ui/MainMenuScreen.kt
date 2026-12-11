@@ -219,7 +219,7 @@ fun MainMenuScreen(
                                     onLongPress = onLongPress, onLayout = onHomeLayout, gameInfo = homeGameInfo,
                                     modifier = m, layoutKey = layoutKey, tabMenu = tabMenu, now = homeNow, art = homeCarouselArt,
                                     vertical = orientation == MenuOrientation.VERTICAL, alignment = homeCarouselAlignment,
-                                    facts = homeFacts, synopsis = homeSynopsis,
+                                    facts = homeFacts, synopsis = homeSynopsis, stored = homeStored, signedIn = raSignedIn,
                                 )
                             }
                             NxScreenScaffold(

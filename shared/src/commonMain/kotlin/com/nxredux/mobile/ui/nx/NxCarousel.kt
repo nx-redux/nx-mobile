@@ -153,6 +153,8 @@ private fun GameListCarousel(
         val oneRowH = gameCaptionH(nameH, rowH, 1)
         val place = when {
             noCaption && narrowCarouselBox(bodyW, area) -> gameCarouselPlace(area, bodyW, cardAspect, 0f, 0f)
+            // A tablet (no caption at all): the card a little larger, not to the box.
+            noCaption && LocalGameCaption.current?.hidden == true -> captionlessCarouselPlace(area, bodyW, cardAspect, TABLET_CAROUSEL_GROW)
             noCaption -> gameCarouselPlace(area, bodyW, cardAspect, oneRowH, oneRowH).let { p ->
                 val top = (area - p.g.itemH) / 2
                 p.copy(selTop = top, captionTop = top + p.g.itemH + CAPTION_GAP, captionH = 0f, perGame = false)
@@ -404,6 +406,7 @@ class GameCaption(
     // The selected game's synopsis: a vertical stack's caption shows it upright ([StackCaption]), a horizontal one where
     // its box keeps room ([gameSynopsisLines]); null, none (Home's).
     val synopsis: (() -> String?)? = null,
+    val hidden: Boolean = false,   // no caption at all: the tablet's Home, whose top area has the details ([captionHidden])
 )
 
 /** The [GameCaption] a game list provides its row; null elsewhere (Home's caption). */
@@ -417,7 +420,7 @@ val LocalDualMenu = compositionLocalOf { false }
  * screen has the game's name and details, so the row keeps no room for one and its art takes the box.
  */
 @Composable
-internal fun captionHidden(): Boolean = LocalDualMenu.current && LocalGameCaption.current != null
+internal fun captionHidden(): Boolean = LocalGameCaption.current.let { c -> c != null && (LocalDualMenu.current || c.hidden) }
 
 /** Whether the caption here keeps its info to one row ([GameCaption.oneRow]). */
 @Composable

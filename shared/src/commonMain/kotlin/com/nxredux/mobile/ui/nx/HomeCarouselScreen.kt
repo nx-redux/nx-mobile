@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM
 import androidx.compose.runtime.CompositionLocalProvider
@@ -47,12 +50,17 @@ internal fun HomeCarouselScreen(
     alignment: VerticalListAlignment = VerticalListAlignment.DEFAULT,   // stood on end, the side the row is on, as the game lists'
     facts: (MainRow) -> List<InfoLine> = { emptyList() },   // a game row's info lines, as a game list's caption has them
     synopsis: (MainRow) -> String? = { null },   // a game row's synopsis, where the caption keeps room for it
+    stored: (MainRow) -> StoredGameInfo? = { null },   // the tablet's top area: a game's genre, year, publisher, synopsis
+    signedIn: Boolean = false,   // the tablet's top area: achievements shown
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere() ?: return@BoxWithConstraints
         LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
         val u = remember(frame) { homeUnits(frame) }
-        val end = remember(rows) { homeGridEnd(rows, tv = false) }
+        // A tablet: the Grid's frame (its details area, the dock), the row across in the grid's room, no caption.
+        val tv = u.face == HomeFace.TV
+        val across = !tv && vertical
+        val end = remember(rows, tv) { homeGridEnd(rows, tv) }
         val strip = remember(rows, end) { (end until rows.size).toList() }
         val items = remember(rows, end) { rows.take(end) }
         if (items.isEmpty()) {
@@ -107,14 +115,14 @@ internal fun HomeCarouselScreen(
                 }
             }
         }
-        val caption = remember(console, synopsis) { GameCaption(console, oneRow = false, synopsis = { items.getOrNull(focus())?.let(synopsis) }) }
-        val box = carouselBox(u, strip.isNotEmpty())
+        val caption = remember(console, synopsis, tv) { GameCaption(console, oneRow = false, synopsis = { items.getOrNull(focus())?.let(synopsis) }, hidden = tv) }
+        val box = if (tv) tvCarouselBox(u) else carouselBox(u, strip.isNotEmpty())
         val rowFocused = { selection() < end }
         // No ring on the cards: the centre one is the selection; each keeps its grey hairline ([LocalHomeRing]).
         CompositionLocalProvider(LocalGameCaption provides caption, LocalHomeRing provides false) {
         if (art.card) {
             val tiles = remember(items, art) { items.map { r -> r.listed()?.let { gameGridTiles(listOf(it), art).first() } ?: GridTile.Collection("") } }
-            if (vertical) NxCarouselStack(
+            if (across) NxCarouselStack(
                 tiles, focus, onSelect = onSelect, onOpen = onOpen, onLongPress = longPress, captionTitle = title, captionInfo = info,
                 modifier = box, layoutKey = layoutKey, alignment = alignment, drained = true, cardAspect = carouselCardAspect(art), itemOverride = override, rowFocused = rowFocused,
             ) else NxCarousel(
@@ -126,7 +134,7 @@ internal fun HomeCarouselScreen(
             val games = remember(items, art) {
                 items.map { r -> r.listed()?.let { backdropGames(listOf(it), art).first() } ?: BackdropGame(null, null, "", art = art) }
             }
-            if (vertical) NxBackdropStack(
+            if (across) NxBackdropStack(
                 games, emptyList(), focus, onSelect = onSelect, onOpen = onOpen, onLongPress = longPress, captionTitle = title, captionInfo = info,
                 modifier = box, layoutKey = layoutKey, alignment = alignment, itemOverride = override, rowFocused = rowFocused,
             ) else NxBackdrop(
@@ -135,10 +143,19 @@ internal fun HomeCarouselScreen(
             )
         }
         }
-        CarouselGrounds(u, hasTools = strip.isNotEmpty(), vertical, focus, items.size)
-        HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
+        if (tv) {
+            HomeDock(rows, end, view, stats, monthCells, mostPictures.urls.firstOrNull(), selection, u, onSelect, onOpen, onLongPress)
+            HomeTvDetails(rows, selection, stats, view, gameInfo, stored, signedIn, now, u, monthCells)
+        } else {
+            CarouselGrounds(u, hasTools = strip.isNotEmpty(), across, focus, items.size)
+            HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
+        }
     }
 }
+
+/** A tablet's Carousel box: the Grid's room, from its first row's top to the dock's margin ([homeTvGridTop], [homeDockTop]). */
+internal fun tvCarouselBox(u: HomeUnits): Modifier =
+    Modifier.fillMaxWidth().padding(top = homeTvGridTop(u).dp).height((homeDockTop(u) - HOME_STRIP_MARGIN - homeTvGridTop(u)).dp)
 
 /** [content] as a composable drawing, for the carousel's itemOverride. */
 private fun homeCardDrawing(content: @Composable () -> Unit): @Composable () -> Unit = content
