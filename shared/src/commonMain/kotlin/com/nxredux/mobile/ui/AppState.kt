@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.stepIn
+import com.nxredux.mobile.settings.offeredListArts
+import com.nxredux.mobile.settings.offeredCarouselArts
 import com.nxredux.mobile.library.LocalRomFinder
 import com.nxredux.mobile.netplay.cablelink.LinkRomCache
 import com.nxredux.mobile.tryOr
@@ -3119,8 +3122,10 @@ class AppState(
             LayoutSection.ART -> {
                 when (MenuStyles.styleOf(deps.settings.menuStyles, category)) {
                     MenuStyle.GRID -> deps.settings.homeGridArt = deps.settings.homeGridArt.step(delta)
-                    MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> deps.settings.homeCarouselArt = deps.settings.homeCarouselArt.step(delta)
-                    else -> deps.settings.homeListArt = deps.settings.homeListArt.step(delta)
+                    // Only the fetched art types ([offeredCarouselArts]), and the one in use.
+                    MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> deps.settings.homeCarouselArt =
+                        deps.settings.offeredCarouselArts(deps.settings.homeCarouselArt).stepIn(deps.settings.homeCarouselArt, delta)
+                    else -> deps.settings.homeListArt = deps.settings.offeredListArts(deps.settings.homeListArt).stepIn(deps.settings.homeListArt, delta)
                 }
                 syncArtLayout()
                 applyMenuTabLayout(s, category, LayoutPanelItem(section))
@@ -3172,8 +3177,8 @@ class AppState(
             LayoutSection.ORIENTATION -> applyGameListLayout(row, orientation = GameListLayouts.orientations[next])
             LayoutSection.ART -> when (look.style) {
                 MenuStyle.GRID -> applyGameListLayout(row, gridArt = GameListLayouts.gridArts[next])
-                MenuStyle.LIST -> applyGameListLayout(row, listArt = GameListLayouts.listArts[next])
-                else -> applyGameListLayout(row, art = GameListLayouts.arts[next])
+                MenuStyle.LIST -> applyGameListLayout(row, listArt = look.listArts[next])
+                else -> applyGameListLayout(row, art = look.arts[next])
             }
             LayoutSection.BACKDROP -> applyGameListLayout(row, backdrop = next == 0)
         }

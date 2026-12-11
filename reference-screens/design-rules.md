@@ -126,8 +126,8 @@ kept for one screen). With landscape-like art (Landscape cards, Wheel: twice as 
 wider than tall (under 1.25: the skin's bottom screen) the Carousel is the lifted row ([RaisedRow]); Square, Portrait,
 box art and Mix keep the row, their card grown: the selection lifted out at 80% of the width, the others in a strip under it at 30% of its size,
 24 below it, the previous ones left of the hole it left and the next ones right; an item rises and grows into the
-selection as the row slides. The top screen's synopsis follows the captions' rule: its first
-paragraph, 10 lines at most. Otherwise the caption is three lines at most, the name at 18 sp and the grey rows at 80% of it; on a small screen
+selection as the row slides. The top screen's synopsis is its first paragraph, 5 lines at most. A Grid on two screens has no name line
+(Home's, the tabs', the game lists'): the grid starts right under the top row ([HomeUnits.nameLine]). Otherwise the caption is three lines at most, the name at 18 sp and the grey rows at 80% of it; on a small screen
 (under 360 dp tall) a centred caption is 16 sp with its rows at 75% ([nxCaptionNameSize], [nxCaptionInfoShare]): the console in grey (the Games
 tab's only), the name (up to two lines beside a small screen's card), then the stats on one row, the Grid name line's
 ([gameListHeaderLine]: the play time, else achievements, else genre · year · publisher). On a small screen the left-anchored row as Home's: beside a tall card the
@@ -146,7 +146,9 @@ the console (the Games tab's) and the stats. Every tab's grid wraps UP from its 
 black then 2 accent outside it), its logo, name or icon brightening from dim to full, never tinted the accent.
 
 The Layout panel lists the layouts by name: Carousel, Grid, List, Minimal (Carousel vertical after Carousel where a tab
-turns).
+turns). Its Art type rows (and Settings → Layouts') offer only the art types whose art is fetched (Tools →
+Artwork → Art to fetch, every switch on by default), plus the one in use; 3D box art, the screenshot and None always,
+the Grid's two (with the screenshot behind them) always.
 
 ---
 

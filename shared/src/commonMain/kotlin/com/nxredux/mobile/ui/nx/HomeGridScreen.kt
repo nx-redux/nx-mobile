@@ -213,6 +213,7 @@ internal fun HomeTopDetails(
     rows: List<MainRow>, selection: () -> Int, stats: HomeStats, view: HomeView, gameInfo: (MainRow) -> GameInfo?,
     signedIn: Boolean, u: HomeUnits, now: () -> Long,
 ) {
+    if (!u.nameLine) return
     val row = rows.getOrNull(selection()) ?: return
     val kind = homeKindOf(row) ?: return
     // Why the row is on Home, not its details (the Games tab has those); This month and the like keep their facts.

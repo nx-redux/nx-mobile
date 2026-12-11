@@ -169,7 +169,7 @@ internal fun TabGridScreen(
         UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, lit, focused, at ->
             MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at, focused)
         }
-        if (title) TabGridNameLine(tiles, selection, u)
+        if (title && u.nameLine) TabGridNameLine(tiles, selection, u)
     }
 }
 
@@ -323,6 +323,7 @@ private val TILE_RADIUS = 8.dp
  */
 @Composable
 private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, console: Boolean) {
+    if (!u.nameLine) return
     val entry = entries.getOrNull(selection()) ?: return
     val colors = LocalNxColors.current
     val font = LocalNxFont.current

@@ -338,13 +338,13 @@ interface AppSettings {
     var sgdbApiKey: String?
     /** Art settings → Replace existing art: a fetch re-downloads games that already have art (default off). */
     var artReplaceExisting: Boolean
-    /** Art settings → 2D box art: a fetch also downloads the flat 2D box art beside the 3D box (default off). */
+    /** Art settings → 2D box art: a fetch also downloads the flat 2D box art beside the 3D box (default on). */
     var artBox2d: Boolean
-        get() = false
+        get() = true
         set(value) {}
-    /** Art settings → Wheel: a fetch also downloads the game's logo (default off). */
+    /** Art settings → Wheel: a fetch also downloads the game's logo (default on). */
     var artWheel: Boolean
-        get() = false
+        get() = true
         set(value) {}
     /** Art settings → Square art: a fetch also downloads SteamGridDB's square art, with its key (default on). */
     var artSquare: Boolean
@@ -370,9 +370,9 @@ interface AppSettings {
     var sgdbTipHidden: Boolean
         get() = false
         set(value) {}
-    /** Art settings → Mix: fetch the mix picture, else the device makes NX Redux's screenshot + box + wheel one (default off; a game has art only with it). */
+    /** Art settings → Mix: fetch the mix picture, else the device makes NX Redux's screenshot + box + wheel one (default on; a game has art only with it). */
     var artMix: Boolean
-        get() = false
+        get() = true
         set(value) {}
     /**
      * [migrateMixWheel] has run: Wheel was switched on once for a user who had Mix on when it forced the wheel.
@@ -755,3 +755,34 @@ interface FolderPicker {
     /** Releases whatever grant the platform holds on [ref] (after the user removed an extra folder). */
     fun forget(ref: ContentRef)
 }
+
+/**
+ * Whether [art]'s pictures are fetched (Tools → Artwork → Art to fetch): 3D box art always, the rest by their switch.
+ * A type whose art is not fetched is not offered where art is picked ([offeredCarouselArts]).
+ */
+fun AppSettings.fetches(art: CarouselArt): Boolean = when (art) {
+    CarouselArt.BOX3D -> true
+    CarouselArt.BOX2D -> artBox2d
+    CarouselArt.WHEEL -> artWheel
+    CarouselArt.MIX -> artMix
+    CarouselArt.SQUARE -> artSquare
+    CarouselArt.LANDSCAPE -> artLandscape
+    CarouselArt.PORTRAIT -> artPortrait
+}
+
+/** Whether [art]'s pictures are fetched or always there: the screenshot, 3D box art and None always; the rest by their switch. */
+fun AppSettings.fetches(art: GameListArt): Boolean = when (art) {
+    GameListArt.SCREENSHOT, GameListArt.BOX3D, GameListArt.NONE -> true
+    GameListArt.BOX2D -> artBox2d
+    GameListArt.WHEEL -> artWheel
+    GameListArt.MIX -> artMix
+}
+
+/** The Carousel art types offered where art is picked: the fetched ones ([fetches]), and [current] whatever it is. */
+fun AppSettings.offeredCarouselArts(current: CarouselArt): List<CarouselArt> = CarouselArt.entries.filter { it == current || fetches(it) }
+
+/** The List art types offered where art is picked: the fetched ones ([fetches]), and [current] whatever it is. */
+fun AppSettings.offeredListArts(current: GameListArt): List<GameListArt> = GameListArt.entries.filter { it == current || fetches(it) }
+
+/** The value [by] places from [current] in [values], wrapping; [current] missing: the first. */
+fun <T> List<T>.stepIn(current: T, by: Int): T = if (isEmpty()) current else this[(indexOf(current).coerceAtLeast(0) + by).mod(size)]

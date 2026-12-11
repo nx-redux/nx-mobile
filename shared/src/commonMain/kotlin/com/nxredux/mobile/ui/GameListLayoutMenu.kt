@@ -158,7 +158,7 @@ fun GameListLayoutPanel(
     LayoutPanel(
         cells = GameListLayouts.all.indices.map { GameListLayouts.cell(it, look, dual) },
         cellInUse = GameListLayouts.inUse(LayoutSection.LAYOUT, look),
-        rows = sections.filter { it != LayoutSection.LAYOUT }.map { it to GameListLayouts.values(it, look.style)[GameListLayouts.inUse(it, look)] },
+        rows = sections.filter { it != LayoutSection.LAYOUT }.map { it to GameListLayouts.values(it, look)[GameListLayouts.inUse(it, look)] },
         highlighted, onPick, onStep, onDismiss, top,
     )
 }

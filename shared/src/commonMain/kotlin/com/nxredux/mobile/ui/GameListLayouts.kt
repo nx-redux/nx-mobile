@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.offeredListArts
+import com.nxredux.mobile.settings.offeredCarouselArts
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.GameListArt
@@ -46,10 +48,14 @@ data class LayoutPanelItem(val section: LayoutSection, val index: Int = 0)
 data class GameListLook(
     val style: MenuStyle, val orientation: MenuOrientation, val alignment: VerticalListAlignment, val art: CarouselArt, val gridArt: GridArt,
     val backdrop: Boolean, val listArt: GameListArt = GameListArt.DEFAULT,
+    // The Art types the panel offers: the fetched ones (Tools → Artwork → Art to fetch) and the one in use.
+    val arts: List<CarouselArt> = CarouselArt.entries, val listArts: List<GameListArt> = GameListArt.entries,
 ) {
     companion object {
-        fun of(s: AppSettings) =
-            GameListLook(s.gameListStyle, s.gameListOrientation, s.gameListVerticalAlignment, s.carouselArt, s.gameListGridArt, s.gameListBackdrop, s.gameListArt)
+        fun of(s: AppSettings) = GameListLook(
+            s.gameListStyle, s.gameListOrientation, s.gameListVerticalAlignment, s.carouselArt, s.gameListGridArt, s.gameListBackdrop, s.gameListArt,
+            s.offeredCarouselArts(s.carouselArt), s.offeredListArts(s.gameListArt),
+        )
     }
 }
 
@@ -92,13 +98,13 @@ object GameListLayouts {
     }
 
     /** A value row's values while the game lists' stored [style] is in use (Art type is the Grid's or the List's own under those styles). */
-    fun values(section: LayoutSection, style: MenuStyle): List<String> = when (section) {
+    fun values(section: LayoutSection, look: GameListLook): List<String> = when (section) {
         LayoutSection.LAYOUT -> all.map { it.label }
         LayoutSection.ORIENTATION -> orientations.map { it.label }
-        LayoutSection.ART -> when (style) {
+        LayoutSection.ART -> when (look.style) {
             MenuStyle.GRID -> gridArts.map { it.label }
-            MenuStyle.LIST -> listArts.map { it.label }
-            else -> arts.map { it.label }
+            MenuStyle.LIST -> look.listArts.map { it.label }
+            else -> look.arts.map { it.label }
         }
         LayoutSection.BACKDROP -> listOf("On", "Off")
     }
@@ -124,15 +130,15 @@ object GameListLayouts {
         LayoutSection.ORIENTATION -> orientationIndex(look.orientation, look.alignment)
         LayoutSection.ART -> when (look.style) {
             MenuStyle.GRID -> gridArts.indexOf(look.gridArt)
-            MenuStyle.LIST -> listArts.indexOf(look.listArt)
-            else -> artIndex(look.art)
+            MenuStyle.LIST -> look.listArts.indexOf(look.listArt).coerceAtLeast(0)
+            else -> look.arts.indexOf(look.art).coerceAtLeast(0)
         }
         LayoutSection.BACKDROP -> if (look.backdrop) 0 else 1
     }
 
     /** [section]'s value [delta] steps from the one in use in [look], wrapping at the ends. */
     fun stepped(section: LayoutSection, look: GameListLook, delta: Int): Int =
-        (inUse(section, look) + delta).mod(values(section, look.style).size)
+        (inUse(section, look) + delta).mod(values(section, look).size)
 
     /** The style choice of [style] as stored (a Carousel is one whatever its art). */
     fun styleIndex(style: MenuStyle): Int = all.indexOfFirst { it.style == style }.coerceAtLeast(0)

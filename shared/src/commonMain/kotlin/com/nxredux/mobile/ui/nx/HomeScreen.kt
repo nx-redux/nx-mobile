@@ -70,7 +70,8 @@ internal fun BoxWithConstraintsScope.homeFrameHere(squareIsPortrait: Boolean = f
     val menuRatio = if (!portrait && window.height.value > 0f) window.width.value / window.height.value else null
     val fontScale = LocalDensity.current.fontScale
     val inset = nxPageInset()
-    return HomeFrame(w, h, portrait, menuRatio, fontScale, stripScale = nxTextScale(), insetStart = inset.start.value, insetEnd = inset.end.value, inSkin = LocalInSkin.current, edge = menuEdge().value, hints = LocalBottomHints.current)
+    return HomeFrame(w, h, portrait, menuRatio, fontScale, stripScale = nxTextScale(), insetStart = inset.start.value, insetEnd = inset.end.value, inSkin = LocalInSkin.current, edge = menuEdge().value, hints = LocalBottomHints.current,
+        nameLine = !LocalDualMenu.current)
 }
 
 /** Grid Home's hero name over the tiles' names, sp. */

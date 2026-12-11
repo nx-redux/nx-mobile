@@ -35,13 +35,15 @@ class GameListLayoutsTest {
     @Test fun theRowsListTheirValues() {
         val c = MenuStyle.CAROUSEL
         assertEquals(listOf("Carousel", "Grid", "List", "Minimal"), GameListLayouts.all.map { it.label })   // by name
-        assertEquals(listOf("Horizontal", "Vertical left", "Vertical right"), GameListLayouts.values(LayoutSection.ORIENTATION, c))
+        assertEquals(listOf("Horizontal", "Vertical left", "Vertical right"), GameListLayouts.values(LayoutSection.ORIENTATION, look(c)))
         assertEquals(
             listOf("3D box art", "2D box art", "Wheel", "Mix", "Square art", "Landscape art", "Portrait art"),
-            GameListLayouts.values(LayoutSection.ART, c),
+            GameListLayouts.values(LayoutSection.ART, look(c)),
         )
-        assertEquals(listOf("Square art", "Landscape art"), GameListLayouts.values(LayoutSection.ART, MenuStyle.GRID))   // the Grid's own
-        assertEquals(listOf("On", "Off"), GameListLayouts.values(LayoutSection.BACKDROP, c))
+        // An art type not fetched is not offered: only the look's own list.
+        assertEquals(listOf("3D box art", "Mix"), GameListLayouts.values(LayoutSection.ART, look(c).copy(arts = listOf(CarouselArt.BOX3D, CarouselArt.MIX))))
+        assertEquals(listOf("Square art", "Landscape art"), GameListLayouts.values(LayoutSection.ART, look(MenuStyle.GRID)))   // the Grid's own
+        assertEquals(listOf("On", "Off"), GameListLayouts.values(LayoutSection.BACKDROP, look(c)))
         assertEquals(listOf("Layout", "Orientation", "Art type", "Backdrop"), LayoutSection.entries.map { it.label })
     }
 
@@ -51,7 +53,7 @@ class GameListLayoutsTest {
         for (style in listOf(MenuStyle.GRID, MenuStyle.LIST)) {
             for (dual in listOf(false, true)) assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART), GameListLayouts.sections(style, dual), "$style $dual")
         }
-        assertEquals(GameListArt.entries.map { it.label }, GameListLayouts.values(LayoutSection.ART, MenuStyle.LIST))
+        assertEquals(GameListArt.entries.map { it.label }, GameListLayouts.values(LayoutSection.ART, look(MenuStyle.LIST)))
         assertEquals(GameListArt.MIX.ordinal, GameListLayouts.inUse(LayoutSection.ART, look(MenuStyle.LIST).copy(listArt = GameListArt.MIX)))
         assertEquals(LayoutSection.entries, GameListLayouts.sections(MenuStyle.CAROUSEL, dual = false))
         assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART, LayoutSection.BACKDROP), GameListLayouts.sections(MenuStyle.CAROUSEL, dual = true))

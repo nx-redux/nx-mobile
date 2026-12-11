@@ -35,6 +35,7 @@ data class HomeFrame(
     val hints: Boolean = true,
     val landscape: Boolean = false,   // Home Grid's Art type Landscape: its games two squares wide ([homeUnits])
     val twoLineName: Boolean = false,   // Home Grid on a small screen: the name over its reason ([homeDetailsHeight])
+    val nameLine: Boolean = true,   // the grids' name line: none on two screens, the top screen has the details
 )
 
 /** Whether the main menu's bottom row shows button hints ([HomeFrame.hints]); the main menu provides it. */

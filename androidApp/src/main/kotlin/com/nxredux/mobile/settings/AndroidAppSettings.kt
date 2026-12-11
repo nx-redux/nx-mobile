@@ -154,9 +154,9 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var sgdbApiKey: String? by nullableString(KEY_SGDB_KEY)
 
     override var artReplaceExisting: Boolean by bool(KEY_ART_REPLACE, false)
-    override var artBox2d: Boolean by bool(KEY_ART_BOX2D, false)
-    override var artWheel: Boolean by bool(KEY_ART_WHEEL, false)
-    override var artMix: Boolean by bool(KEY_ART_MIX, false)
+    override var artBox2d: Boolean by bool(KEY_ART_BOX2D, true)
+    override var artWheel: Boolean by bool(KEY_ART_WHEEL, true)
+    override var artMix: Boolean by bool(KEY_ART_MIX, true)
     override var artSquare: Boolean by bool(KEY_ART_SQUARE, true)
     override var artLandscape: Boolean by bool(KEY_ART_LANDSCAPE, true)
     override var artPortrait: Boolean by bool(KEY_ART_PORTRAIT, true)
