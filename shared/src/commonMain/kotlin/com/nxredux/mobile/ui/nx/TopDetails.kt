@@ -161,13 +161,6 @@ internal fun detailsFit(width: Dp, height: Dp): DetailsFit =
     DetailsFit(picture = width >= TD_PICTURE_MIN_W && height >= TD_PICTURE_MIN_H, next = height >= TD_NEXT_MIN_H)
 
 /**
- * The synopsis lines that fit in the [space] the rest of the details leave (its gap above included), up to
- * [TD_SYNOPSIS_LINES]: a game without achievements, or with a one-line title, has room a fixed rule would not give.
- */
-internal fun synopsisLines(space: Dp, line: Dp): Int =
-    if (line <= 0.dp) 0 else ((space - TD_SYNOPSIS_GAP) / line).toInt().coerceIn(0, TD_SYNOPSIS_LINES)
-
-/**
  * The small mark fits above the details in a [width] x [height] page (inside its padding): only where they keep, in the
  * height its band leaves, all they would keep without it, and at least the next goal.
  */
@@ -183,7 +176,7 @@ internal fun detailsMark(width: Dp, height: Dp): Boolean {
  * resume save only, its picture at its own aspect ([detailsImage], [detailsPictureRatio]), uncaptioned (the play line
  * says when); without one the text takes the width.
  * The small NX mark sits at the top right where it costs nothing ([detailsMark]).
- * Nothing scrolls; the synopsis takes the lines the rest leaves ([synopsisLines]), and a small screen drops the picture, then
+ * Nothing scrolls; the synopsis keeps its 5 lines ([TD_SYNOPSIS_LINES]), and a small screen drops the picture, then
  * the next goal ([detailsFit]). [onAchievements]: the achievements block's clean tap, the only
  * touch here. [prefer]: Layouts → Art type, for a game whose only picture is its box.
  */
@@ -199,11 +192,12 @@ fun TopDetailsPage(details: TopDetails, onAchievements: () -> Unit, prefer: Back
             val mark = detailsMark(maxWidth, maxHeight)
             val fit = detailsFit(maxWidth, if (mark) maxHeight - TOP_MARK_BAND else maxHeight)
             if (mark) TopMark()
-            // The picture only for a game with a resume save to continue; else the text takes the width. The name across the
-            // whole width over both, the mark's band kept clear above them.
+            // The picture only for a game with a resume save to continue; else the text takes the width. The name and its
+            // genre line across the whole width over both, the mark's band kept clear above them.
             val picture = fit.picture && details.resume.previewPath != null
             Column(Modifier.fillMaxSize().padding(top = if (mark) TOP_MARK_BAND else 0.dp), verticalArrangement = Arrangement.Bottom) {
                 TopTitle(details.entry.shown, maxLines = 3)   // a long name wraps, not cut
+                TopLine(genreLine(details.scraped, details.entry.system.displayName), maxLines = 2)   // with the name, across; wraps
                 Row(Modifier.fillMaxWidth().weight(1f, fill = false), verticalAlignment = Alignment.Bottom) {
                     DetailsText(details, now, fit, onAchievements, Modifier.weight(if (picture) TD_TEXT_SHARE else 1f))
                     if (picture) {
@@ -221,17 +215,13 @@ private fun DetailsText(details: TopDetails, now: Long, fit: DetailsFit, onAchie
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     Column(modifier, verticalArrangement = Arrangement.Bottom) {
-        TopLine(genreLine(details.scraped, details.entry.system.displayName), maxLines = 2)   // wraps, not cut
         // Its first paragraph, as the captions' ([firstParagraph]): some synopses run to several.
         firstParagraph(synopsisOf(details.scraped))?.let(::breakAfterHyphens)?.let { synopsis ->
-            // Weighted: measured after the other lines, in the height they leave.
-            BoxWithConstraints(Modifier.weight(1f, fill = false)) {
-                val lines = synopsisLines(maxHeight, with(LocalDensity.current) { TD_SYNOPSIS_LINE_HEIGHT.toDp() })
-                if (lines > 0) Text(
-                    synopsis, color = colors.hint, fontFamily = font, fontSize = 16.sp, lineHeight = TD_SYNOPSIS_LINE_HEIGHT,
-                    maxLines = lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = TD_SYNOPSIS_GAP),
-                )
-            }
+            // Its 5 lines whatever the screen's height (a half-folded screen's too): the details sit over it in the room above.
+            Text(
+                synopsis, color = colors.hint, fontFamily = font, fontSize = 16.sp, lineHeight = TD_SYNOPSIS_LINE_HEIGHT,
+                maxLines = TD_SYNOPSIS_LINES, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = TD_SYNOPSIS_GAP),
+            )
         }
         val achievements = detailsAchievements(details.achievements, details.info?.ra)
         achievements?.let { a ->

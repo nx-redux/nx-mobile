@@ -138,16 +138,6 @@ class TopDetailsTest {
         assertFalse(detailsMark(560.dp, 150.dp))                // too short for the content's least
     }
 
-    // The synopsis takes the lines the other details leave: none below one line, never more than eight.
-    @Test fun the_synopsis_fits_the_space_left() {
-        assertEquals(0, synopsisLines(20.dp, 21.dp))    // the 10 dp gap leaves less than a line
-        assertEquals(1, synopsisLines(31.dp, 21.dp))
-        assertEquals(3, synopsisLines(80.dp, 21.dp))
-        assertEquals(5, synopsisLines(400.dp, 21.dp))
-        assertEquals(0, synopsisLines(0.dp, 21.dp))
-        assertEquals(0, synopsisLines((-5).dp, 21.dp))
-    }
-
     @Test fun a_picture_keeps_its_own_aspect() {
         val shot = ShelfImage.Shot("/x.png")
         assertEquals(4f / 3f, detailsPictureRatio(shot, 640f, 480f))
