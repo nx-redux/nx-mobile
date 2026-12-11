@@ -174,15 +174,16 @@ internal fun TabGridScreen(
 }
 
 /**
- * The Tools grid's units on [home]: square tiles of the drawer's size ([gridFixedTools]: as many [TOOL_APPS_MIN_TILE]
- * columns as fit, [TOOL_APPS_GAP] apart), [count] tools in the fewest columns that fill the rows in Home's content area
+ * The Tools grid's units on [home]: square [TOOL_APPS_MIN_TILE] tiles on every screen, not stretched to the width (a
+ * narrow screen's few columns would grow them, the Fold cover's upright to about 99), [TOOL_APPS_GAP] apart, as many
+ * columns as fit ([gridFixedTools]); [count] tools in the fewest columns that fill the rows in Home's content area
  * ([toolsColumns]), the block centred between the page insets; a tile two units wide. A [small] screen takes
- * [TOOL_APPS_SMALL_MIN_TILE] tiles: stretched to its few columns, the drawer's size looks oversized there.
+ * [TOOL_APPS_SMALL_MIN_TILE] columns stretched to its width: the drawer's size looks oversized there.
  */
 internal fun toolsGridUnits(home: HomeUnits, count: Int, small: Boolean = false): HomeUnits {
     val room = home.w - home.insetStart - home.insetEnd
     val g = gridFixedTools(home.w, home.h, home.insetStart, home.insetEnd, if (small) TOOL_APPS_SMALL_MIN_TILE else TOOL_APPS_MIN_TILE)
-    val tile = g.tileW
+    val tile = if (small) g.tileW else TOOL_APPS_MIN_TILE
     val geometry = homeHandheldGeometry(home, homeViewBottom(home, hasTools = false))
     val rowsFit = max(1, floor((geometry.viewBottom - geometry.top + TOOL_APPS_GAP) / (tile + TOOL_APPS_GAP)).toInt())
     val columns = toolsColumns(count, g.columns, rowsFit)

@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -47,7 +49,7 @@ private const val STACK_SLIDE_MS = 300   // the stack's slide and scale, as the 
 /**
  * A vertical stack (Carousel / Backdrop, orientation Vertical): the horizontal row stood on end ([stackItem] on
  * [StackGeometry.asRow]). The selection full size with its centre at ([StackGeometry.centreX], [StackGeometry.centreY]),
- * the others above and below it, smaller and receding as [style]'s row does, nothing from four steps. It slides (0.3 s,
+ * the others above and below it, smaller and receding as [style]'s row does, out past both edges ([stackSteps]). It slides (0.3 s,
  * [NxMenuEasing]) to keep the selection there; a vertical drag moves it live by its items' positions ([rowSwipeDelta])
  * and, on release, settles on the item nearest where it would rest ([rowSwipeTarget]), the same as the row's on X.
  * A tap on a neighbour selects it, a tap on the selection opens it ([LocalNxTapOpens]), a long press calls [onLongPress].
@@ -71,6 +73,7 @@ internal fun NxStack(
     marks: Boolean = false,
     reach: ((Int) -> StackReach)? = null,
     sideAlpha: ((distance: Float) -> Float)? = null,
+    overSlot: (Int) -> Boolean = { false },   // item i draws past its slot: dimmed per draw, as [marks], so it is not cut
     item: @Composable BoxScope.(i: Int, selected: Boolean, distance: () -> Float) -> Unit,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -86,9 +89,11 @@ internal fun NxStack(
     val hasLongPress = onLongPress != null
     val geometry by rememberUpdatedState(g)
     val row = g.asRow()
+    val density = LocalDensity.current
+    var bodyH by remember { mutableFloatStateOf(0f) }   // dp: how far the stack lays out ([stackSteps])
 
     Box(
-        modifier.fillMaxSize().clipToBounds()
+        modifier.fillMaxSize().onSizeChanged { bodyH = with(density) { it.height.toDp().value } }.clipToBounds()
             .nxStackEdgeFade()
             .axisSwipe(
                 vertical = true, key = pos, value = pos, live = dragPos, perDp = -1f / rowSwipeStep(row),
@@ -101,7 +106,7 @@ internal fun NxStack(
                 toValue = { rowSwipeDelta(it, geometry.asRow()) }, slope = { rowSwipeSlope(it, geometry.asRow()) },
             ),
     ) {
-        StackItems(count, selectedIndex, at, g, style, marks, reach, sideAlpha, taps, hasLongPress, item)
+        StackItems(count, selectedIndex, at, g, style, marks, overSlot, reach, sideAlpha, taps, hasLongPress, bodyH, item)
         Box(Modifier.fillMaxSize()) { overlay() }   // in body coordinates
     }
 }
@@ -115,14 +120,17 @@ internal fun NxStack(
 @Composable
 private fun StackItems(
     count: Int, selectedIndex: () -> Int, at: () -> Float, g: StackGeometry, style: RowStyle, marks: Boolean,
+    overSlot: (Int) -> Boolean,
     reach: ((Int) -> StackReach)?, sideAlpha: ((distance: Float) -> Float)?, taps: ItemTaps, hasLongPress: Boolean,
+    bodyH: Float,
     item: @Composable BoxScope.(i: Int, selected: Boolean, distance: () -> Float) -> Unit,
 ) {
     val sel = selectedIndex().coerceIn(0, count - 1)
-    val window by remember(at, count) { derivedStateOf { rowComposeWindow(at(), count) } }
+    val steps by remember(at, count, g, style, reach, bodyH) { derivedStateOf { stackSteps(at(), count, g, style, reach, bodyH) } }
+    val window by remember(at, count) { derivedStateOf { rowComposeWindow(at(), count, steps) } }
     val slots = remember { ItemSlots() }.of(window)
     for (i in window) {
-        key(slots.getValue(i)) { StackItem(i, i == sel, count, g, style, marks, reach, sideAlpha, at, taps, hasLongPress, item) }
+        key(slots.getValue(i)) { StackItem(i, i == sel, count, g, style, marks || overSlot(i), reach, sideAlpha, at, { steps }, taps, hasLongPress, item) }
     }
 }
 
@@ -130,7 +138,8 @@ private fun StackItems(
 @Composable
 private fun StackItem(
     i: Int, selected: Boolean, count: Int, g: StackGeometry, style: RowStyle, marks: Boolean,
-    reach: ((Int) -> StackReach)?, sideAlpha: ((distance: Float) -> Float)?, at: () -> Float, taps: ItemTaps, hasLongPress: Boolean,
+    reach: ((Int) -> StackReach)?, sideAlpha: ((distance: Float) -> Float)?, at: () -> Float, steps: () -> Float,
+    taps: ItemTaps, hasLongPress: Boolean,
     item: @Composable BoxScope.(i: Int, selected: Boolean, distance: () -> Float) -> Unit,
 ) {
     val geometry by rememberUpdatedState(g)
@@ -141,7 +150,7 @@ private fun StackItem(
             .offset { IntOffset((g.centreX - g.slotW / 2).dp.roundToPx(), (g.centreY - g.slotH / 2).dp.roundToPx()) }
             .size(g.slotW.dp, g.slotH.dp)
             .graphicsLayer {
-                val r = stackItem(style, i - at(), g)
+                val r = stackItem(style, i - at(), g, steps())
                 translationY = (if (reach != null) stackReachDy(i, at(), count, g, reach) else r.dx).dp.toPx()
                 scaleX = r.scale
                 scaleY = r.scale
@@ -149,7 +158,7 @@ private fun StackItem(
                 alpha = if (r.visible) a.coerceIn(0f, 1f) else 0f
                 compositingStrategy = itemCompositing(marks)
             }
-            .shownItemTaps(i, taps, hasLongPress) { stackItem(style, distance(), geometry).visible },
+            .shownItemTaps(i, taps, hasLongPress) { stackItem(style, distance(), geometry, steps()).visible },
         contentAlignment = Alignment.Center,
     ) {
         item(i, selected, distance)

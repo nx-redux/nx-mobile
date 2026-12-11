@@ -422,15 +422,18 @@ class RowLayoutTest {
         assertEquals(null, screenCentreLineTop(600f, null, 2.5f, 100f))
     }
 
-    // A game list Backdrop's box art slot is never wider than 30% of the body, row or stack, any orientation.
+    // A game list Backdrop's box art slot is never wider than 30% of the body: the row, and the stack sideways. Upright the
+    // stack's is the cards' column, as wide as its Carousel card ([carouselStackGeometry]).
     @Test fun backdropBoxArtIsHeldToThirtyPercentOfTheWidth() {
         for ((w, h) in listOf(411f to 620f, 360f to 500f, 900f to 330f, 1200f to 700f)) {
             val row = backdropRowPlace(BackdropSlot.BOX, true, h, 60f, bodyW = w).g
             assertTrue(row.itemW <= 0.3f * w + 1e-3f, "row $w x $h: ${row.itemW}")
             assertTrue(row.itemH <= row.itemW / PLACEHOLDER_ASPECT + 1e-3f)   // a portrait case that wide fits
             for (portrait in listOf(true, false)) {
-                val stack = backdropStackGeometry(w, h, w, h, portrait, if (portrait) 16f else 24f)
-                assertTrue(stack.slotW <= 0.3f * w + 1f, "stack $w x $h: ${stack.slotW}")   // rounded to whole dp
+                val gutter = if (portrait) 16f else 24f
+                val stack = backdropStackGeometry(w, h, w, h, portrait, gutter)
+                val most = if (stackPortraitFamily(w, h, portrait)) carouselStackGeometry(w, h, w, h, portrait, gutter).slotW else 0.3f * w
+                assertTrue(stack.slotW <= most + 1f, "stack $w x $h: ${stack.slotW}")   // rounded to whole dp
             }
         }
         // No width: the band as grown; a body wide enough keeps it.

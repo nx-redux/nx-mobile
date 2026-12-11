@@ -196,7 +196,9 @@ fun GameListScreen(
             homeGrid = {
                 GamesGridScreen(
                     entries, { index.value() }, onSelect, onOpen, onLongPress, onGridLayout, headerInfo ?: info,
-                    { placeLabel(index.value(), entries.size) }, layoutKey = layoutKey, art = gridArt, console = tabRow != null,
+                    // A console or collection list has the place in its top row, after the title: not again here.
+                    { if (tabRow != null) placeLabel(index.value(), entries.size) else null },
+                    layoutKey = layoutKey, art = gridArt, console = tabRow != null,
                 )
             },
         )

@@ -88,11 +88,15 @@ The rules are in three layers, each adding to the one above:
 **List and Minimal on every page** (Home, Consoles, Collections, Tools, the Games tab and a console's game list) share
 Home's frame ([FramedListBody], [FramedMinimal]): no header, the rows right under the top row, down to the content
 area's end over the bottom row, the hints over it, the two overlay fades only with more beyond. A console's game list
-has a top row as the tabs': its title and place ("3 / 15") at the start, the page's icons at the end, on the 90%
+has a top row as the tabs': its title and place ("3 / 15") at the start (on Grid too: its name line then drops the place), the page's icons at the end, on the 90%
 ground. Home alone adds its pinned tools, its stat cards and its tags.
 
 **Carousel stood on end** (Vertical, on every page) runs on under the top and bottom rows with the two overlay fades,
-each only with an item beyond ([CarouselGrounds]); a horizontal Carousel has none, nothing passing under the rows.
+each only with an item beyond ([CarouselGrounds]), laying out every item that fits up to both edges ([stackSteps]). On a
+screen held upright a card taller than Landscape (Portrait, Square) takes the column's width, up to 55% of the body's
+height, not the Landscape card's height, and the box art and Mix slots take that same width, so every Art type is
+one width there; sideways a box keeps its slot (as tall as the cards, never wider than 30% of the body) and Mix takes
+the cards' width ([backdropStackGeometry]); a Wheel stack's stat cards are Landscape cards as wide as the slot; a horizontal Carousel has none, nothing passing under the rows.
 
 **Carousel on the game lists** (the Games tab and a console's list, cards or Backdrop cut-outs, every orientation) is
 Carousel Home's: no header, its box the content area, the hints over the bottom row, a console list's title in its top
@@ -109,9 +113,10 @@ under a wide card it goes under the row ([leftCarouselPlace]).
 end, the hints over the bottom row. Consoles' logos and Collections' names take two-square tiles, the name line saying
 the name and its games ("34 games"). A collection with games shows its first two games' pictures side by side
 (their square art, else the screenshot), its name at the lower left over a bottom fade; an empty one keeps its name
-alone. Tools keep the drawer's smaller square tiles in the fewest columns that fill the rows
-in view (64 wide at least on a small screen, not 80), the block centred across ([toolsGridUnits]) and, when it fits, from top to bottom ([toolsCentred]), the line saying the tool's place ("3 / 15"). The game lists keep their
-game name line, on two lines on every screen (40 tall, the grid 16 lower): the name and its place ("4 / 298"), then
+alone. Tools keep the drawer's smaller square tiles, 80 on every screen and never stretched to the width (so the Fold
+cover upright and the Nova match), in the fewest columns that fill the rows in view (a small screen: 64 wide at least,
+stretched to its width), the block centred across ([toolsGridUnits]) and, when it fits, from top to bottom ([toolsCentred]), the line saying the tool's place ("3 / 15"). The game lists keep their
+game name line, on two lines on every screen (40 tall, the grid 16 lower): the name and its place ("4 / 298"; the Games tab only, a console or collection list has it in its top row), then
 the console (the Games tab's) and the stats. Every tab's grid wraps UP from its top row to the bottom row on a fresh press; a held key stops at the edge. A selected tile is ringed as Home's (3
 black then 2 accent outside it), its logo, name or icon brightening from dim to full, never tinted the accent.
 

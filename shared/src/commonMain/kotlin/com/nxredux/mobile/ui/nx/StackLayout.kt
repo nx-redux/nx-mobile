@@ -7,6 +7,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * The vertical stacks (Carousel / Backdrop, orientation Vertical): the horizontal row stood on end. The sizes are the
@@ -81,8 +82,8 @@ internal fun StackGeometry.centredIn(boxH: Float): StackGeometry = copy(centreY 
  * Item at [distance] (index − pos): rowItem on asRow() (dx is the Y offset), plus (cap − sideCap) · min(1, distance)
  * below the selection: the selection's own caption room in place of a side item's.
  */
-internal fun stackItem(style: RowStyle, distance: Float, g: StackGeometry): RowItem {
-    val r = rowItem(style, distance, g.asRow())
+internal fun stackItem(style: RowStyle, distance: Float, g: StackGeometry, reach: Float = ROW_REACH): RowItem {
+    val r = rowItem(style, distance, g.asRow(), reach)
     val extra = g.cap - g.sideCap
     return if (distance > 0f && extra != 0f) r.copy(dx = r.dx + extra * min(1f, distance)) else r
 }
@@ -93,6 +94,30 @@ internal fun stackItem(style: RowStyle, distance: Float, g: StackGeometry): RowI
  */
 internal fun stackPageItems(style: RowStyle, g: StackGeometry, bodyH: Float): Int =
     (-3..3).count { d -> (g.centreY + stackItem(style, d.toFloat(), g).dx) in 0f..bodyH }
+
+/** The most steps a vertical stack lays out ([stackSteps]), whatever the height. */
+private const val STACK_MAX_REACH = 24
+
+/**
+ * How far a vertical stack lays out its neighbours, in steps ([stackItem]'s reach), at the shown position [pos] in a body
+ * [bodyH] tall: one past the first neighbour each way whose near edge is past the body's edge, so the stack runs into
+ * both fades and an item only appears or fades out of view, as the horizontal Carousel's ([carouselReach]); never under
+ * [ROW_REACH]. [reach]: each item's drawn extent, which places the items closer than their slots ([stackReachDy]).
+ */
+internal fun stackSteps(
+    pos: Float, count: Int, g: StackGeometry, style: RowStyle, reach: ((Int) -> StackReach)?, bodyH: Float,
+): Float {
+    if (bodyH <= 0f || count <= 1) return ROW_REACH
+    val k = pos.roundToInt().coerceIn(0, count - 1)
+    fun centre(d: Int): Float {
+        val i = k + d
+        return g.centreY + if (reach != null && i in 0 until count) stackReachDy(i, pos, count, g, reach) else stackItem(style, (i - pos), g).dx
+    }
+    fun half(d: Int) = g.slotH * stackItem(style, d.toFloat(), g).scale / 2
+    var n = 1
+    while (n < STACK_MAX_REACH && (centre(-n) + half(-n) > 0f || centre(n) - half(n) < bodyH)) n++
+    return max(ROW_REACH, n + 1f)
+}
 
 /** A console's count: 8 dp under its logo, in the item (so scaled with it). */
 internal const val COUNT_UNDER_LOGO = 8f
@@ -214,7 +239,8 @@ internal fun mainMenuStackGeometry(
 
 /**
  * Game-list Backdrop-Vertical: ar 0.75, s 0.5, g 16, cap 0; want = clamp(0.58 · body, 110, 320) (landscape family) or
- * clamp(0.62 · body, 110, 320) (portrait family), the slot never wider than [BOX_MAX_SHARE] of the body; then
+ * clamp(0.62 · body, 110, 320) (portrait family); upright the slot as wide as the cards' column ([carouselStackGeometry]),
+ * sideways a box's never wider than [BOX_MAX_SHARE] of the body and a [wide] (Mix) slot the column's width; then
  * [stackSide], on the [alignment] side. RIGHT: the caption starts where LEFT's selected box is drawn, not on LEFT's
  * caption inset: the [placeholderBoxSize] case (0.72) centred in the 0.75 slot at scale 1, x − 0.36·h. Real box art is
  * Fit and varies per game, so the case stands for it. Landscape 99 (96 + 3), Flip 31.2, Fold cover 49.7, large
@@ -224,14 +250,25 @@ internal fun mainMenuStackGeometry(
 internal fun backdropStackGeometry(
     bodyW: Float, bodyH: Float, screenW: Float, screenH: Float, portrait: Boolean, gutter: Float,
     alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
+    wide: Boolean = false,   // a wide picture (Mix), not a box
 ): StackGeometry {
     val portraitFamily = stackPortraitFamily(screenW, screenH, portrait)
     val share = if (portraitFamily) BOX_STACK_SHARE_PORT else BOX_STACK_SHARE_LAND
-    // Never a slot (so a box) wider than [BOX_MAX_SHARE] of the body, the minimum height giving way.
-    val want = min((share * bodyH).coerceIn(BOX_STACK_MIN, BOX_STACK_MAX), BOX_MAX_SHARE * bodyW / BOX_STACK_AR)
-    val left = stackSide(bodyW, portraitFamily, gutter, want, BOX_STACK_AR)
+    // Upright: as wide as the cards' column in the same stack ([carouselStackGeometry]), so every Art type is one width,
+    // the height giving way. Sideways the height holds: a box is never wider than [BOX_MAX_SHARE] of the body (as tall as
+    // the cards already), while a [wide] picture (Mix) takes the cards' column width at that height.
+    val column = carouselStackGeometry(bodyW, bodyH, screenW, screenH, portrait, gutter).slotW
+    val height = (share * bodyH).coerceIn(BOX_STACK_MIN, BOX_STACK_MAX)
+    val want = when {
+        portraitFamily -> min(height, column / BOX_STACK_AR)
+        wide -> height
+        else -> min(height, BOX_MAX_SHARE * bodyW / BOX_STACK_AR)
+    }
+    val ar = if (!portraitFamily && wide) max(BOX_STACK_AR, column / jsRound(want)) else BOX_STACK_AR
+    val left = stackSide(bodyW, portraitFamily, gutter, want, ar)
     val side = left.aligned(alignment, bodyW)
-    val placed = if (alignment == VerticalListAlignment.RIGHT) {
+    // A wide picture fills its slot: its caption keeps the mirrored inset, not a box's edge.
+    val placed = if (alignment == VerticalListAlignment.RIGHT && !wide) {
         val boxLeft = left.centreX - placeholderBoxSize(left.w, left.h).first / 2
         val mirrored = bodyW - side.captionRight - side.captionX
         if (bodyW - side.captionRight - boxLeft >= BACKDROP_RIGHT_CAPTION_KEEP * mirrored) side.copy(captionX = boxLeft) else side
@@ -261,7 +298,7 @@ private const val BACKDROP_RIGHT_CAPTION_KEEP = 0.4f
  * Game-list Carousel-Vertical: the horizontal Carousel's *unscaled* tile geometry for [portrait] (340:240 s 0.62 g 16 carouselH
  * 240, or 256:176 s 0.6 g 12 carouselH 176), cap 0; want = clamp(0.55 · body, 100, carouselH); then [stackSide], on the
  * [alignment] side. [cardAspect] (a game list's, [carouselCardAspect]): the card of that shape inside the wide card's
- * room ([cardInRoom]), laid out again so the caption starts past the card.
+ * room ([cardInRoom]; upright, as tall as [TILE_STACK_SHARE] of the body), laid out again so the caption starts past the card.
  */
 internal fun carouselStackGeometry(
     bodyW: Float, bodyH: Float, screenW: Float, screenH: Float, portrait: Boolean, gutter: Float,
@@ -272,7 +309,12 @@ internal fun carouselStackGeometry(
     val want = (TILE_STACK_SHARE * bodyH).coerceIn(TILE_STACK_MIN, spec.itemH)
     val family = stackPortraitFamily(screenW, screenH, portrait)
     val wide = stackSide(bodyW, family, gutter, want, spec.itemW / spec.itemH)
-    val side = cardAspect?.let { a -> stackSide(bodyW, family, gutter, cardInRoom(wide.w, wide.h, a).second, a) } ?: wide
+    // Upright, the column's width caps the wide card's height, so a taller card (Portrait, a box) would shrink to it: it
+    // takes the column's width up to the stack's share of the body's height instead.
+    val side = cardAspect?.let { a ->
+        val roomH = if (family) max(wide.h, TILE_STACK_SHARE * bodyH) else wide.h
+        stackSide(bodyW, family, gutter, cardInRoom(wide.w, roomH, a).second, a)
+    } ?: wide
     return side.aligned(alignment, bodyW).geometry(bodyH, scale = spec.scale, gap = spec.gap)
 }
 

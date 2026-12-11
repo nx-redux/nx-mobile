@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,8 +69,9 @@ fun NxBackdropStack(
             // The family is the screen's (the whole window), not the body's; a window not yet measured falls back to the body.
             val screenW = if (window.width.value > 0f) window.width.value else bodyW
             val screenH = if (window.height.value > 0f) window.height.value else bodyH
-            val g = (if (games.first().art == CarouselArt.WHEEL) wheelStackGeometry(bodyW, bodyH, screenW, screenH, portrait, gutter, alignment)
-                else backdropStackGeometry(bodyW, bodyH, screenW, screenH, portrait, gutter, alignment = alignment)).centredIn(bodyH)
+            val wheel = games.first().art == CarouselArt.WHEEL
+            val g = (if (wheel) wheelStackGeometry(bodyW, bodyH, screenW, screenH, portrait, gutter, alignment)
+                else backdropStackGeometry(bodyW, bodyH, screenW, screenH, portrait, gutter, alignment = alignment, wide = games.first().art == CarouselArt.MIX)).centredIn(bodyH)
             if (onPageRows != null) {
                 val shown = stackPageItems(RowStyle.BACKDROP, g, bodyH)
                 val report by rememberUpdatedState(onPageRows)
@@ -81,14 +83,29 @@ fun NxBackdropStack(
             }
             val known = CutOutAspects.cache
             val onAspect = remember(aspects) { { i: Int, a: Float -> if (aspects[i] != a) aspects[i] = a } }
+            // A stat card in a Wheel stack: a Landscape card as wide as the slot, not a square of the short logo slot,
+            // which leaves its words too small to read; the stack steps from the card as drawn.
+            val statCardH = if (wheel) g.slotW / carouselCardAspect(CarouselArt.LANDSCAPE) else null
             NxStack(
                 games.size, selectedIndex, g, RowStyle.BACKDROP,
                 onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                 layoutKey = layoutKey, dataKey = games,
-                reach = { i -> cutOutStackReach(g, aspects[i] ?: cutOutExpectedAspect(games[i]) { known[it] }) },
+                overSlot = { i -> statCardH != null && itemOverride?.invoke(i) != null },
+                reach = { i ->
+                    if (statCardH != null && itemOverride?.invoke(i) != null) StackReach(statCardH / 2, statCardH / 2)
+                    else cutOutStackReach(g, aspects[i] ?: cutOutExpectedAspect(games[i]) { known[it] })
+                },
                 // The unselected boxes in greyscale, as the row's ([backdropSaturation]).
                 item = { i, _, distance ->
                     val override = itemOverride?.invoke(i)
+                    // A Wheel stack's stat card, past the short slot: outside the greyscale layer, which would cut it (a
+                    // text card is never greyed).
+                    if (override != null && statCardH != null) {
+                        Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+                            Box(Modifier.requiredSize(g.slotW.dp, statCardH.dp)) { override() }
+                        }
+                        return@NxStack
+                    }
                     Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey) backdropSaturation(distance()) else 1f }, contentAlignment = Alignment.Center) {
                         if (override != null) Box(Modifier.fillMaxHeight().aspectRatio(1f)) { override() } else BoxArt(games[i]) { onAspect(i, it) }
                     }
