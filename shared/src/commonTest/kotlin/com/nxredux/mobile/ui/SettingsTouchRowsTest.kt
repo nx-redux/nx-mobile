@@ -6,6 +6,9 @@ import com.nxredux.mobile.options.PadOptions
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.HomeShelf
 import com.nxredux.mobile.settings.MenuCategory
+import com.nxredux.mobile.settings.InfoElement
+import com.nxredux.mobile.settings.InfoKey
+import com.nxredux.mobile.settings.InfoPage
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxSettingControl
 import com.nxredux.mobile.ui.nx.NxSettingRow
@@ -92,6 +95,18 @@ class SettingsTouchRowsTest {
         assertTrue(add.adds)
         assertEquals("Scan another folder for games too, such as one on an SD card", add.info)
         assertFalse(settingsTouchRow(SettingsRow(SettingsKind.SAVES, "Saves"), null).adds)
+    }
+
+    // An Info row says what it hides, and that a tablet and two screens show everything; the Tabs row has its own line.
+    @Test fun infoAndTabsRowsDescribeThemselves() {
+        for (page in InfoPage.entries) for (e in page.elements) {
+            val row = settingsTouchRow(SettingsRow(SettingsKind.INFO_SHOWN, e.label, "Show", info = InfoKey(page, e)), null, SettingsSection.LAYOUT_HOME)
+            assertTrue(row.info.isNotEmpty(), "$page $e")
+            assertTrue(row.fullInfo.endsWith("On a tablet and on two screens everything shows."), "$page $e")
+        }
+        val time = settingsTouchRow(SettingsRow(SettingsKind.INFO_SHOWN, "Play time", "Show", info = InfoKey(InfoPage.HOME, InfoElement.PLAY_TIME)), null)
+        assertTrue("Home's reasons leave out the time too" in time.fullInfo)
+        assertEquals("The tab names in the top row", settingsTouchRow(SettingsRow(SettingsKind.TAB_WORDS, "Tabs", "Show"), null).info)
     }
 
     // Layouts' group rows say nothing on the row (no line, no info icon, no X Info); each group's page says it under its title.

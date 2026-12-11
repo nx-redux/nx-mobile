@@ -898,6 +898,7 @@ class AppState(
             override fun gameListLayout(): Pair<MenuStyle, MenuOrientation> = this@AppState.gameListLayout()
             override fun gameListTurns(style: MenuStyle): Boolean = this@AppState.gameListTurns(style)
             override fun netplayAvailable(): Boolean = netplay != null
+            override fun pageTablet(): Boolean = _pageTablet.value
             override fun showNotice(text: String) = this@AppState.showNotice(text)
             override fun refreshSettings() = settingsUi.refreshSettings()
             override fun refreshSettingsOn(vararg sections: SettingsSection) = this@AppState.refreshSettingsOn(*sections)
@@ -4449,7 +4450,10 @@ class AppState(
 
     /** A page's body as laid out (Home's, a game list's Grid or Carousel): whether it is a tablet's ([homeTablet]). */
     fun onPageFrame(frame: HomeFrame) {
-        _pageTablet.value = homeUnits(frame).face == HomeFace.TV
+        val tablet = homeUnits(frame).face == HomeFace.TV
+        if (_pageTablet.value == tablet) return
+        _pageTablet.value = tablet
+        refreshSettingsOn(SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB, SettingsSection.LAYOUT_SWITCHER)   // their Info rows come or go
     }
 
     /** The orientation the screen showing now is drawn in ([orientationOf]). */

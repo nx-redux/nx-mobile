@@ -1,5 +1,9 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.setInfoShown
+import com.nxredux.mobile.settings.infoShown
+import com.nxredux.mobile.settings.InfoPage
+import com.nxredux.mobile.settings.InfoKey
 import com.nxredux.mobile.settings.offeredListArts
 import com.nxredux.mobile.settings.offeredCarouselArts
 import com.nxredux.mobile.kids.KidsController
@@ -96,6 +100,8 @@ internal interface SettingsRowsHost {
     /** Whether the game lists in [style] offer an orientation. */
     fun gameListTurns(style: MenuStyle): Boolean
     fun netplayAvailable(): Boolean
+    /** The page in view is laid out as a tablet: the Info groups have nothing to set there. */
+    fun pageTablet(): Boolean
     fun showNotice(text: String)
     fun refreshSettings()
     /** Rebuilds the Settings rows when one of [sections] is the open page. */
@@ -183,7 +189,7 @@ internal class SettingsRows(
             layoutTabRows(section.tab!!)
         SettingsSection.LAYOUT_TOP_ROW -> layoutTopRowRows()
         SettingsSection.LAYOUT_BUTTON_HINTS -> layoutButtonHintRows(deps.settings.menuButtonHints, host.netplayAvailable(), deps.settings.showNetplayHint)
-        SettingsSection.LAYOUT_SWITCHER -> listOf(SettingsRow(SettingsKind.SWITCHER_LAYOUT, "Layout", deps.settings.switcherLayout.label))
+        SettingsSection.LAYOUT_SWITCHER -> listOf(SettingsRow(SettingsKind.SWITCHER_LAYOUT, "Layout", deps.settings.switcherLayout.label)) + group("Info", infoRows(InfoPage.SWITCHER))
         // The on-screen pad's press tick, then a core's rumble.
         SettingsSection.CONTROLS -> listOf(
             SettingsRow(SettingsKind.PAD_VIBRATION, "Pad vibration", deps.settings.padVibration.label),
@@ -412,6 +418,7 @@ internal class SettingsRows(
             SettingsKind.PAGE_TITLE -> flip(s.menuPageTitle, show = true) { s.menuPageTitle = it }
             SettingsKind.BUTTON_HINTS -> flip(s.menuButtonHints, show = true) { s.menuButtonHints = it }
             SettingsKind.TAB_WORDS -> flip(s.menuTabWords, show = true) { s.menuTabWords = it }
+            SettingsKind.INFO_SHOWN -> row.info?.let { key -> flip(s.infoShown(key), show = true) { s.setInfoShown(key, it) } }
             // Home's rows hold the stats cards (and the tablet dock fits its tools by them): rebuilt, as a shelf's Show / Hide.
             SettingsKind.HOME_STATS -> flip(s.menuHomeStats, show = true, after = { host.rebuildHomeTab(); host.refreshSettings() }) { s.menuHomeStats = it }
             SettingsKind.LAYOUT_OPTIONS -> flip(s.gameListLayoutOptions, show = true) { s.gameListLayoutOptions = it }   // a game list's icons
@@ -608,7 +615,7 @@ internal class SettingsRows(
         val s = deps.settings
         val on = tabSetting(c)
         val visible = SettingsRow(SettingsKind.TAB_SHOWN, "Visible", showHide(on), category = c)
-        if (c == MenuCategory.GAMES) return listOf(visible) + gameListLayoutRows()
+        if (c == MenuCategory.GAMES) return listOf(visible) + gameListLayoutRows() + group("Info", infoRows(InfoPage.GAMES))
         val appIcons = SettingsRow(SettingsKind.APP_ICONS, "App icons", s.appIconStyle.label).takeIf { c == MenuCategory.TOOLS }
         if (!on) return listOfNotNull(visible, appIcons)
         val style = MenuStyles.styleOf(s.menuStyles, c)
@@ -639,8 +646,9 @@ internal class SettingsRows(
         ))
         // Home's This month and Most played cards (the tablet's dock chips).
         val stats = SettingsRow(SettingsKind.HOME_STATS, "Stats", showHide(s.menuHomeStats)).takeIf { c == MenuCategory.HOME }
+        val info = if (c != MenuCategory.HOME) emptyList() else group("Info", infoRows(InfoPage.HOME) + listOfNotNull(stats))
         return listOf(visible, SettingsRow(SettingsKind.MENU_STYLE, "Layout", menuStyleLabel(style), category = c)) +
-            styleGroup(style, options) + shelves + listOfNotNull(stats, appIcons)
+            styleGroup(style, options) + shelves + info + listOfNotNull(appIcons)
     }
 
     /**
@@ -664,6 +672,18 @@ internal class SettingsRows(
             else -> emptyList()
         }
         return listOf(SettingsRow(SettingsKind.GAME_LIST_STYLE, "Layout", menuStyleLabel(if (carousel) MenuStyle.CAROUSEL else list))) + styleGroup(list, options)
+    }
+
+    /**
+     * A page's Info toggles, one per element it shows. A tablet and two screens always show everything, so there they
+     * have none (the stored values stay for one screen).
+     */
+    private fun infoRows(page: InfoPage): List<SettingsRow> {
+        if (host.pageTablet() || dualMenu.value) return emptyList()
+        return page.elements.map { e ->
+            val key = InfoKey(page, e)
+            SettingsRow(SettingsKind.INFO_SHOWN, e.label, showHide(deps.settings.infoShown(key)), info = key)
+        }
     }
 
     /** The top row's group: the tab names, a game list's title, and a game list's two icons. */

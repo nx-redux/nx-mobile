@@ -6,6 +6,7 @@ import com.nxredux.mobile.settings.FakeAppSettings
 import com.nxredux.mobile.settings.InfoElement
 import com.nxredux.mobile.settings.InfoKey
 import com.nxredux.mobile.settings.InfoPage
+import com.nxredux.mobile.settings.infoShown
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.ui.keyboard.EntryFocus
 import com.nxredux.mobile.ui.keyboard.Key
@@ -6245,18 +6246,18 @@ class AppStateTest {
             listOf("Tabs", "Home", "Games", "Consoles", "Collections", "Tools", "Every page", "Top row", "Button hints", "Game Switcher", "Reset to defaults"),
             page(SettingsSection.MAIN_MENU),
         )
-        assertEquals(listOf("Visible", "Layout", "Carousel", "Orientation", "Art type", "Backdrop", "Shelves", "New", "Not started", "Most played", "Pick up again", "Stats"), page(SettingsSection.LAYOUT_HOME))   // Home's Carousel: its orientation, its own Art type and Backdrop
+        assertEquals(listOf("Visible", "Layout", "Carousel", "Orientation", "Art type", "Backdrop", "Shelves", "New", "Not started", "Most played", "Pick up again", "Info", "Details", "Description", "Achievements", "Play time", "Stats"), page(SettingsSection.LAYOUT_HOME))   // Home's Carousel: its orientation, its own Art type and Backdrop
         assertEquals(listOf("Visible", "Layout", "Carousel", "Orientation", "Background"), page(SettingsSection.LAYOUT_CONSOLES))
         assertEquals(listOf("Visible", "Layout"), page(SettingsSection.LAYOUT_COLLECTIONS))   // only Consoles' Carousel turns
         assertEquals(listOf("Visible", "Layout", "App icons"), page(SettingsSection.LAYOUT_TOOLS))
-        assertEquals(listOf("Visible", "Layout", "Carousel", "Orientation", "Art type", "Backdrop"), page(SettingsSection.LAYOUT_GAMES_TAB))
+        assertEquals(listOf("Visible", "Layout", "Carousel", "Orientation", "Art type", "Backdrop", "Info", "Details", "Description", "Achievements", "Play time"), page(SettingsSection.LAYOUT_GAMES_TAB))
         assertEquals(listOf("Tabs", "Game list title", "Layout icon", "Details icon"), page(SettingsSection.LAYOUT_TOP_ROW))
         assertEquals(listOf("Button hints"), page(SettingsSection.LAYOUT_BUTTON_HINTS))
-        assertEquals(listOf("Layout"), page(SettingsSection.LAYOUT_SWITCHER))
+        assertEquals(listOf("Layout", "Info", "Details", "Achievements", "Play time"), page(SettingsSection.LAYOUT_SWITCHER))
         settings.gameListStyle = MenuStyle.LIST
-        assertEquals(listOf("Visible", "Layout", "List", "List art"), page(SettingsSection.LAYOUT_GAMES_TAB))
+        assertEquals(listOf("Visible", "Layout", "List", "List art", "Info", "Details", "Description", "Achievements", "Play time"), page(SettingsSection.LAYOUT_GAMES_TAB))
         settings.gameListStyle = MenuStyle.CAROUSEL; settings.carouselArt = CarouselArt.WHEEL   // cut-outs: still the Carousel's rows
-        assertEquals(listOf("Visible", "Layout", "Carousel", "Orientation", "Art type", "Backdrop"), page(SettingsSection.LAYOUT_GAMES_TAB))
+        assertEquals(listOf("Visible", "Layout", "Carousel", "Orientation", "Art type", "Backdrop", "Info", "Details", "Description", "Achievements", "Play time"), page(SettingsSection.LAYOUT_GAMES_TAB))
     }
 
     // Every tab page: Visible, Layout, then the layout's own options under its name, indented, then the page's own rows.
@@ -6265,7 +6266,7 @@ class AppStateTest {
         val state = state(settings)
         state.load()
         fun page(section: SettingsSection) = state.openLayoutsPage(section).map { it.label }
-        val shelves = listOf("Shelves", "New", "Not started", "Most played", "Pick up again", "Stats")
+        val shelves = listOf("Shelves", "New", "Not started", "Most played", "Pick up again", "Info", "Details", "Description", "Achievements", "Play time", "Stats")
         val home = mapOf(
             MenuStyle.CAROUSEL to listOf("Carousel", "Orientation", "Art type", "Backdrop"),
             MenuStyle.GRID to listOf("Grid", "Art type"),
@@ -6284,7 +6285,7 @@ class AppStateTest {
         )
         for ((style, options) in games) {
             settings.gameListStyle = style
-            assertEquals(listOf("Visible", "Layout") + options, page(SettingsSection.LAYOUT_GAMES_TAB), "Games $style")
+            assertEquals(listOf("Visible", "Layout") + options + listOf("Info", "Details", "Description", "Achievements", "Play time"), page(SettingsSection.LAYOUT_GAMES_TAB), "Games $style")
         }
         for (style in MenuStyles.MAIN_MENU_STYLES) {
             settings.menuStyles = mapOf(MenuCategory.CONSOLES to style, MenuCategory.COLLECTIONS to style, MenuCategory.TOOLS to style)
@@ -6301,8 +6302,73 @@ class AppStateTest {
         settings.menuStyles = mapOf(MenuCategory.HOME to MenuStyle.CAROUSEL)
         val rows = state.openLayoutsPage(SettingsSection.LAYOUT_HOME)
         assertEquals(SettingsKind.SECTION, rows[2].kind)
-        assertEquals(listOf(false, false, false, true, true, true, false, true, true, true, true, false), rows.map { it.indent })
+        assertEquals(listOf(false, false, false, true, true, true, false, true, true, true, true, false, true, true, true, true, true), rows.map { it.indent })
         assertFalse(state.openLayoutsPage(SettingsSection.LAYOUT_TOOLS).last().indent)
+    }
+
+    private val TABLET = HomeFrame(933f, 700f, false, insetStart = 38f, insetEnd = 38f)
+
+    @Test fun home_page_ends_with_its_info_group() = runTest {
+        val state = state(MemorySettings(ContentRef("Home")).apply { menuStyles = mapOf(MenuCategory.HOME to MenuStyle.CAROUSEL) })
+        state.load()
+        val rows = state.openLayoutsPage(SettingsSection.LAYOUT_HOME)
+        assertEquals(listOf("Pick up again", "Info", "Details", "Description", "Achievements", "Play time", "Stats"), rows.map { it.label }.takeLast(7))
+        assertEquals(SettingsKind.SECTION, rows[rows.size - 6].kind)
+        assertTrue(rows.takeLast(5).all { it.indent })
+    }
+
+    @Test fun games_page_ends_with_its_info_group() = runTest {
+        val state = state(MemorySettings(ContentRef("Home")))
+        state.load()
+        assertEquals(listOf("Info", "Details", "Description", "Achievements", "Play time"), state.openLayoutsPage(SettingsSection.LAYOUT_GAMES_TAB).map { it.label }.takeLast(5))
+    }
+
+    @Test fun switcher_page_has_its_info_group() = runTest {
+        val state = state(MemorySettings(ContentRef("Home")))
+        state.load()
+        assertEquals(listOf("Layout", "Info", "Details", "Achievements", "Play time"), state.openLayoutsPage(SettingsSection.LAYOUT_SWITCHER).map { it.label })
+    }
+
+    @Test fun an_info_row_flips_its_own_page_only() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = state(settings)
+        state.load()
+        val rows = state.openLayoutsPage(SettingsSection.LAYOUT_HOME)
+        val at = rows.indexOfFirst { it.label == "Description" }
+        assertEquals(SettingsRow(SettingsKind.INFO_SHOWN, "Description", "Show", info = InfoKey(InfoPage.HOME, InfoElement.DESCRIPTION), indent = true), rows[at])
+        assertTrue(settingsNxRow(rows[at]).cycleable)
+        state.select(at); state.onButton(NxButton.A)
+        assertFalse(settings.infoShown(InfoKey(InfoPage.HOME, InfoElement.DESCRIPTION)))
+        assertTrue(settings.infoShown(InfoKey(InfoPage.GAMES, InfoElement.DESCRIPTION)))
+        assertEquals(at, state.selection.value.index)
+        assertEquals("Hide", state.openLayoutsPage(SettingsSection.LAYOUT_HOME)[at].secondary)
+    }
+
+    @Test fun info_rows_leave_on_a_tablet_and_two_screens() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { infoHidden = setOf(InfoKey(InfoPage.GAMES, InfoElement.DETAILS)) }
+        val state = state(settings)
+        state.load()
+        for (mode in listOf("tablet", "two screens")) {
+            if (mode == "tablet") state.onPageFrame(TABLET) else { state.onPageFrame(FOLD); state.onDualMenu(true) }
+            assertEquals(listOf("Pick up again", "Info", "Stats"), state.openLayoutsPage(SettingsSection.LAYOUT_HOME).map { it.label }.takeLast(3), mode)
+            assertFalse("Info" in state.openLayoutsPage(SettingsSection.LAYOUT_GAMES_TAB).map { it.label }, mode)
+            assertEquals(listOf("Layout"), state.openLayoutsPage(SettingsSection.LAYOUT_SWITCHER).map { it.label }, mode)
+            assertEquals(setOf(InfoKey(InfoPage.GAMES, InfoElement.DETAILS)), settings.infoHidden, mode)   // kept for one screen
+        }
+    }
+
+    @Test fun info_rows_follow_a_fold_while_the_page_is_open() = runTest {
+        val state = state(MemorySettings(ContentRef("Home")))
+        state.load()
+        state.onPageFrame(FOLD)
+        state.openSettings(SettingsSection.LAYOUT_HOME)
+        fun rows() = assertIs<Screen.Settings>(state.screen.value).rows
+        state.select(rows().indexOfFirst { it.label == "Play time" })
+        state.onPageFrame(TABLET)
+        assertFalse(rows().any { it.label == "Play time" })
+        assertTrue(rows()[state.selection.value.index].selectable)
+        state.onPageFrame(FOLD)
+        assertTrue(rows().any { it.label == "Play time" })
     }
 
     @Test fun layouts_a_hidden_tab_keeps_only_visible_but_games_keeps_its_game_list_rows() = runTest {
@@ -6316,7 +6382,7 @@ class AppStateTest {
         settings.showToolsTab = false
         assertEquals(listOf("Visible", "App icons"), state.openLayoutsPage(SettingsSection.LAYOUT_TOOLS).map { it.label })
         settings.showGamesTab = false
-        assertEquals(listOf("Visible" to "Hide", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On"),
+        assertEquals(listOf("Visible" to "Hide", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"),
             state.openLayoutsPage(SettingsSection.LAYOUT_GAMES_TAB).map { it.label to it.secondary })
         val page = assertIs<Screen.Settings>(state.screen.value)
         assertEquals("Also every console's and collection's game list.", page.banner)
@@ -6469,7 +6535,7 @@ class AppStateTest {
         state.select(1); state.onButton(NxButton.A)
         val page = assertIs<Screen.Settings>(state.screen.value)
         assertEquals(SettingsSection.LAYOUT_HOME, page.section)
-        assertEquals(listOf("Visible", "Layout", "Grid", "Art type", "Shelves", "New", "Not started", "Most played", "Pick up again", "Stats"), page.rows.map { it.label })
+        assertEquals(listOf("Visible", "Layout", "Grid", "Art type", "Shelves", "New", "Not started", "Most played", "Pick up again", "Info", "Details", "Description", "Achievements", "Play time", "Stats"), page.rows.map { it.label })
         assertEquals(LayoutShot.Tab(MenuCategory.HOME, MenuStyle.GRID), page.shot)
         state.select(1); state.padStep(NxButton.RIGHT)                       // Home layout, Grid -> Carousel: the picture follows
         assertEquals(LayoutShot.Tab(MenuCategory.HOME, MenuStyle.CAROUSEL), assertIs<Screen.Settings>(state.screen.value).shot)
@@ -6563,7 +6629,7 @@ class AppStateTest {
         settings.gameListStyle = MenuStyle.LIST
         state.openSettings(SettingsSection.LAYOUT_GAMES_TAB)
         val page = assertIs<Screen.Settings>(state.screen.value)
-        assertEquals(listOf("Visible", "Layout", "List", "List art"), page.rows.map { it.label })
+        assertEquals(listOf("Visible", "Layout", "List", "List art", "Info", "Details", "Description", "Achievements", "Play time"), page.rows.map { it.label })
         assertEquals(LayoutShot.Games(MenuStyle.LIST), page.shot)
     }
 
@@ -6587,7 +6653,7 @@ class AppStateTest {
         state.load()
         state.openSettings(SettingsSection.LAYOUT_SWITCHER)
         val page = assertIs<Screen.Settings>(state.screen.value)
-        assertEquals(listOf("Layout"), page.rows.map { it.label })
+        assertEquals(listOf("Layout", "Info", "Details", "Achievements", "Play time"), page.rows.map { it.label })
         assertEquals(LayoutShot.Switcher(SwitcherLayout.FULL), page.shot)
         state.select(0); state.padStep(NxButton.RIGHT)                      // Full screen -> List: the picture follows
         assertEquals(LayoutShot.Switcher(SwitcherLayout.LIST), assertIs<Screen.Settings>(state.screen.value).shot)
@@ -6652,8 +6718,8 @@ class AppStateTest {
         state.openSettings(SettingsSection.LAYOUT_HOME)
         val rows = assertIs<Screen.Settings>(state.screen.value).rows
         val home = rows.indexOfFirst { it.kind == SettingsKind.HOME_STATS }
-        assertEquals(rows.indexOfFirst { it.label == "Pick up again" } + 1, home)
-        assertEquals(SettingsRow(SettingsKind.HOME_STATS, "Stats", "Show"), rows[home])
+        assertEquals(rows.indexOfFirst { it.label == "Play time" } + 1, home)   // last in Home's Info group
+        assertEquals(SettingsRow(SettingsKind.HOME_STATS, "Stats", "Show", indent = true), rows[home])
         assertTrue(settingsNxRow(rows[home]).cycleable)
         state.select(home); state.onButton(NxButton.A)
         assertFalse(settings.menuHomeStats); assertTrue(settings.menuExtraInfo)
@@ -6679,17 +6745,17 @@ class AppStateTest {
             page.rows.map { it.label to it.secondary },
         )
         fun group(section: SettingsSection) = state.openLayoutsPage(section).map { it.label to it.secondary }
-        assertEquals(listOf("Visible" to "Show", "Layout" to "Grid", "Grid" to null, "Art type" to "Square art", "Shelves" to null, "New" to "Show", "Not started" to "Show", "Most played" to "Show", "Pick up again" to "Show", "Stats" to "Show"), group(SettingsSection.LAYOUT_HOME))
+        assertEquals(listOf("Visible" to "Show", "Layout" to "Grid", "Grid" to null, "Art type" to "Square art", "Shelves" to null, "New" to "Show", "Not started" to "Show", "Most played" to "Show", "Pick up again" to "Show", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show", "Stats" to "Show"), group(SettingsSection.LAYOUT_HOME))
         assertEquals(listOf("Visible" to "Show", "Layout" to "List", "List" to null, "Background" to settings.consoleArt.label), group(SettingsSection.LAYOUT_CONSOLES))
         assertEquals(listOf("Visible" to "Show", "Layout" to "List"), group(SettingsSection.LAYOUT_COLLECTIONS))
         assertEquals(listOf("Visible" to "Show", "Layout" to "List", "App icons" to "Minimal"), group(SettingsSection.LAYOUT_TOOLS))
-        assertEquals(listOf("Visible" to "Show", "Layout" to "List", "List" to null, "List art" to "Screenshot"), group(SettingsSection.LAYOUT_GAMES_TAB))
+        assertEquals(listOf("Visible" to "Show", "Layout" to "List", "List" to null, "List art" to "Screenshot", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"), group(SettingsSection.LAYOUT_GAMES_TAB))
         assertEquals(
             listOf("Tabs" to "Show", "Game list title" to "Show", "Layout icon" to "Show", "Details icon" to "Show"),
             group(SettingsSection.LAYOUT_TOP_ROW),
         )
         assertEquals(listOf("Button hints" to "Show"), group(SettingsSection.LAYOUT_BUTTON_HINTS))
-        assertEquals(listOf("Layout" to "Full screen"), group(SettingsSection.LAYOUT_SWITCHER))
+        assertEquals(listOf("Layout" to "Full screen", "Info" to null, "Details" to "Show", "Achievements" to "Show", "Play time" to "Show"), group(SettingsSection.LAYOUT_SWITCHER))
         state.openSettings(SettingsSection.MAIN_MENU)
         state.selectLayoutsRow(SettingsKind.MENU_STYLE, MenuCategory.CONSOLES); state.padStep(NxButton.RIGHT)
         assertEquals(MenuStyle.GRID, MenuStyles.styleOf(settings.menuStyles, MenuCategory.CONSOLES))
@@ -11624,12 +11690,12 @@ class AppStateTest {
         val groups = listOf(SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB, SettingsSection.LAYOUT_CONSOLES, SettingsSection.LAYOUT_COLLECTIONS, SettingsSection.LAYOUT_TOOLS,
             SettingsSection.LAYOUT_TOP_ROW, SettingsSection.LAYOUT_BUTTON_HINTS, SettingsSection.LAYOUT_SWITCHER)
         val rows = groups.flatMap { g -> state.openLayoutsPage(g) }
-        assertEquals(listOf("Visible", "Layout", "Shelves", "New", "Not started", "Most played", "Pick up again", "Stats", "Visible", "Layout", "List", "List art", "Visible", "Layout", "Visible", "Layout", "Visible", "Layout", "App icons", "Tabs", "Game list title", "Layout icon", "Details icon", "Button hints", "Layout"), rows.map { it.label })
+        assertEquals(listOf("Visible", "Layout", "Shelves", "New", "Not started", "Most played", "Pick up again", "Info", "Details", "Description", "Achievements", "Play time", "Stats", "Visible", "Layout", "List", "List art", "Info", "Details", "Description", "Achievements", "Play time", "Visible", "Layout", "Visible", "Layout", "Visible", "Layout", "App icons", "Tabs", "Game list title", "Layout icon", "Details icon", "Button hints", "Layout", "Info", "Details", "Achievements", "Play time"), rows.map { it.label })
         val styles = rows.filter { it.kind == SettingsKind.MENU_STYLE }
         assertEquals(listOf(MenuCategory.HOME, MenuCategory.CONSOLES, MenuCategory.COLLECTIONS, MenuCategory.TOOLS), styles.map { it.category })
         assertTrue(styles.all { it.enabled })
         assertEquals(1, rows.count { it.kind == SettingsKind.GAME_LIST_STYLE })
-        assertEquals(listOf("Show", "Minimal", null, "Show", "Show", "Show", "Show", "Show", "Show", "List", null, "Screenshot", "Show", "Grid", "Show", "Minimal", "Show", "Grid", "Minimal", "Show", "Show", "Show", "Show", "Show", "Full screen"), rows.map { it.secondary })
+        assertEquals(listOf("Show", "Minimal", null, "Show", "Show", "Show", "Show", null, "Show", "Show", "Show", "Show", "Show", "Show", "List", null, "Screenshot", null, "Show", "Show", "Show", "Show", "Show", "Grid", "Show", "Minimal", "Show", "Grid", "Minimal", "Show", "Show", "Show", "Show", "Show", "Full screen", null, "Show", "Show", "Show"), rows.map { it.secondary })
     }
 
     @Test fun the_games_tabs_layouts_page_has_visible_then_the_game_lists_layout() = runTest {
@@ -11663,11 +11729,11 @@ class AppStateTest {
         assertTrue(settings.showGamesTab)   // this fake stores it (its override), starting shown
         assertEquals(state.openLayoutsPage(SettingsSection.LAYOUT_GAMES_TAB).let { assertIs<Screen.Settings>(state.screen.value).shot },
             state.openLayoutsPage(SettingsSection.LAYOUT_GAMES_TAB).let { assertIs<Screen.Settings>(state.screen.value).shot })   // the game lists' picture
-        assertEquals(listOf("Visible", "Layout", "List", "List art"), state.openLayoutsPage(SettingsSection.LAYOUT_GAMES_TAB).map { it.label })
+        assertEquals(listOf("Visible", "Layout", "List", "List art", "Info", "Details", "Description", "Achievements", "Play time"), state.openLayoutsPage(SettingsSection.LAYOUT_GAMES_TAB).map { it.label })
         assertEquals(MenuCategory.GAMES, SettingsSection.LAYOUT_GAMES_TAB.tab)
         state.selectLayoutsRow(SettingsKind.TAB_SHOWN, MenuCategory.GAMES); state.onButton(NxButton.A)
         assertFalse(settings.showGamesTab)
-        assertEquals(listOf("Visible", "Layout", "List", "List art"), assertIs<Screen.Settings>(state.screen.value).rows.map { it.label })
+        assertEquals(listOf("Visible", "Layout", "List", "List art", "Info", "Details", "Description", "Achievements", "Play time"), assertIs<Screen.Settings>(state.screen.value).rows.map { it.label })
         assertNotNull(assertIs<Screen.Settings>(state.screen.value).shot)   // hidden: the game lists still follow it
         assertTrue(settings.menuStyles.isEmpty())
     }
@@ -11677,11 +11743,11 @@ class AppStateTest {
         val state = state(settings)
         state.load()
         fun rows() = assertIs<Screen.Settings>(state.screen.value).rows
-        assertEquals(listOf("Visible", "Layout", "Shelves", "New", "Not started", "Most played", "Pick up again", "Stats"), state.openLayoutsPage(SettingsSection.LAYOUT_HOME).map { it.label })
+        assertEquals(listOf("Visible", "Layout", "Shelves", "New", "Not started", "Most played", "Pick up again", "Info", "Details", "Description", "Achievements", "Play time", "Stats"), state.openLayoutsPage(SettingsSection.LAYOUT_HOME).map { it.label })
         assertEquals(listOf("Visible", "Layout", "Carousel", "Orientation", "Background"), state.openLayoutsPage(SettingsSection.LAYOUT_CONSOLES).map { it.label })
         assertEquals(listOf("Visible", "Layout"), state.openLayoutsPage(SettingsSection.LAYOUT_COLLECTIONS).map { it.label })
         assertEquals(listOf("Visible", "Layout", "App icons"), state.openLayoutsPage(SettingsSection.LAYOUT_TOOLS).map { it.label })
-        assertEquals(listOf("Visible", "Layout", "List", "List art"), state.openLayoutsPage(SettingsSection.LAYOUT_GAMES_TAB).map { it.label })
+        assertEquals(listOf("Visible", "Layout", "List", "List art", "Info", "Details", "Description", "Achievements", "Play time"), state.openLayoutsPage(SettingsSection.LAYOUT_GAMES_TAB).map { it.label })
         // Layouts' group rows carry each layout: Tools' own default is Grid, Home's and Collections' Minimal; the fixture's game list is List.
         assertEquals(listOf("Minimal", "List", "Carousel", "Minimal", "Grid"), state.openLayoutsPage(SettingsSection.MAIN_MENU).drop(1).take(5).map { it.secondary })
         state.selectLayoutsRow(SettingsKind.MENU_STYLE, MenuCategory.CONSOLES); state.padStep(NxButton.RIGHT)   // Consoles: Carousel to Minimal, no Backdrop
@@ -11706,7 +11772,7 @@ class AppStateTest {
         val home = state.openLayoutsPage(SettingsSection.LAYOUT_HOME)
         assertEquals(
             listOf(SettingsKind.TAB_SHOWN, SettingsKind.MENU_STYLE, SettingsKind.SECTION, SettingsKind.HOME_GRID_ART, SettingsKind.SECTION,
-                SettingsKind.SHELF_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.HOME_STATS),
+                SettingsKind.SHELF_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.SECTION, SettingsKind.INFO_SHOWN, SettingsKind.INFO_SHOWN, SettingsKind.INFO_SHOWN, SettingsKind.INFO_SHOWN, SettingsKind.HOME_STATS),
             home.map { it.kind },
         )
         val consoles = state.openLayoutsPage(SettingsSection.LAYOUT_CONSOLES)
@@ -11721,10 +11787,10 @@ class AppStateTest {
         }
         val games = state.openLayoutsPage(SettingsSection.LAYOUT_GAMES_TAB)
         assertEquals(
-            listOf(SettingsKind.TAB_SHOWN, SettingsKind.GAME_LIST_STYLE, SettingsKind.SECTION, SettingsKind.GAME_LIST_ORIENTATION, SettingsKind.CAROUSEL_ART, SettingsKind.GAME_LIST_BACKDROP),
+            listOf(SettingsKind.TAB_SHOWN, SettingsKind.GAME_LIST_STYLE, SettingsKind.SECTION, SettingsKind.GAME_LIST_ORIENTATION, SettingsKind.CAROUSEL_ART, SettingsKind.GAME_LIST_BACKDROP, SettingsKind.SECTION, SettingsKind.INFO_SHOWN, SettingsKind.INFO_SHOWN, SettingsKind.INFO_SHOWN, SettingsKind.INFO_SHOWN),
             games.map { it.kind },
         )
-        assertEquals(listOf("Visible", "Layout", "Carousel", "Orientation", "Art type", "Backdrop"), games.map { it.label })
+        assertEquals(listOf("Visible", "Layout", "Carousel", "Orientation", "Art type", "Backdrop", "Info", "Details", "Description", "Achievements", "Play time"), games.map { it.label })
         assertEquals(listOf("Horizontal", "Horizontal"), (consoles + games).filter { it.label == "Orientation" }.map { it.secondary })   // the default
     }
 
@@ -11738,8 +11804,8 @@ class AppStateTest {
         val chrome = state.openLayoutsPage(SettingsSection.LAYOUT_TOP_ROW) + state.openLayoutsPage(SettingsSection.LAYOUT_BUTTON_HINTS)
         assertEquals(listOf(SettingsKind.TAB_WORDS, SettingsKind.PAGE_TITLE, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL, SettingsKind.BUTTON_HINTS), chrome.map { it.kind })
         val switcher = state.openLayoutsPage(SettingsSection.LAYOUT_SWITCHER)
-        assertEquals(listOf(SettingsKind.SWITCHER_LAYOUT), switcher.map { it.kind })
-        assertTrue((chrome + switcher).all { settingsNxRow(it).cycleable })
+        assertEquals(listOf(SettingsKind.SWITCHER_LAYOUT, SettingsKind.SECTION, SettingsKind.INFO_SHOWN, SettingsKind.INFO_SHOWN, SettingsKind.INFO_SHOWN), switcher.map { it.kind })
+        assertTrue((chrome + switcher).filter { it.selectable }.all { settingsNxRow(it).cycleable })
         val consoles = state.openLayoutsPage(SettingsSection.LAYOUT_CONSOLES)
         val controller = consoles.single { it.kind == SettingsKind.CONTROLLER_ART }
         assertEquals(SettingsRow(SettingsKind.CONTROLLER_ART, "Background", "Controller", category = MenuCategory.CONSOLES, indent = true), controller)
@@ -11968,7 +12034,7 @@ class AppStateTest {
             page(SettingsSection.MAIN_MENU),
         )
         assertEquals(
-            listOf("Visible" to "Show", "Layout" to "Minimal", "Shelves" to null, "New" to "Show", "Not started" to "Show", "Most played" to "Show", "Pick up again" to "Show", "Stats" to "Show"),
+            listOf("Visible" to "Show", "Layout" to "Minimal", "Shelves" to null, "New" to "Show", "Not started" to "Show", "Most played" to "Show", "Pick up again" to "Show", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show", "Stats" to "Show"),
             page(SettingsSection.LAYOUT_HOME),
         )
         assertEquals(listOf("Visible" to "Show", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Background" to "Controller"), page(SettingsSection.LAYOUT_CONSOLES))
@@ -11978,7 +12044,7 @@ class AppStateTest {
         )
         assertEquals(listOf("Visible" to "Show", "Layout" to "Grid", "App icons" to "Minimal"), page(SettingsSection.LAYOUT_TOOLS))
         assertEquals(
-            listOf("Visible" to "Show", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On"),
+            listOf("Visible" to "Show", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"),
             page(SettingsSection.LAYOUT_GAMES_TAB),
         )
         assertEquals(
@@ -11986,7 +12052,7 @@ class AppStateTest {
             page(SettingsSection.LAYOUT_TOP_ROW),
         )
         assertEquals(listOf("Button hints" to "Show"), page(SettingsSection.LAYOUT_BUTTON_HINTS))
-        assertEquals(listOf("Layout" to "Full screen"), page(SettingsSection.LAYOUT_SWITCHER))
+        assertEquals(listOf("Layout" to "Full screen", "Info" to null, "Details" to "Show", "Achievements" to "Show", "Play time" to "Show"), page(SettingsSection.LAYOUT_SWITCHER))
         assertLayoutsAtDefaults(settings)
     }
 
@@ -13454,9 +13520,9 @@ class AppStateTest {
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
         assertEquals("Vertical left", rows()[at(SettingsKind.GAME_LIST_ORIENTATION)].secondary)
         state.select(at(SettingsKind.GAME_LIST_STYLE)); state.padStep(NxButton.RIGHT)   // Minimal: the rows go
-        assertEquals(listOf(SettingsKind.TAB_SHOWN, SettingsKind.GAME_LIST_STYLE), rows().map { it.kind })   // Minimal: no List art, no orientation
+        assertEquals(listOf(SettingsKind.TAB_SHOWN, SettingsKind.GAME_LIST_STYLE, SettingsKind.SECTION, SettingsKind.INFO_SHOWN, SettingsKind.INFO_SHOWN, SettingsKind.INFO_SHOWN, SettingsKind.INFO_SHOWN), rows().map { it.kind })   // Minimal: no List art, no orientation
         state.padStep(NxButton.RIGHT)                                   // List
-        assertEquals(listOf(SettingsKind.TAB_SHOWN, SettingsKind.GAME_LIST_STYLE, SettingsKind.SECTION, SettingsKind.LIST_ART), rows().map { it.kind })
+        assertEquals(listOf(SettingsKind.TAB_SHOWN, SettingsKind.GAME_LIST_STYLE, SettingsKind.SECTION, SettingsKind.LIST_ART, SettingsKind.SECTION, SettingsKind.INFO_SHOWN, SettingsKind.INFO_SHOWN, SettingsKind.INFO_SHOWN, SettingsKind.INFO_SHOWN), rows().map { it.kind })
         assertEquals(at(SettingsKind.GAME_LIST_STYLE), state.selection.value.index)
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
     }
@@ -15593,7 +15659,7 @@ class AppStateTest {
         val state = state(settings)
         state.load()
         assertEquals(
-            listOf("Visible" to "Show", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On"),
+            listOf("Visible" to "Show", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"),
             layoutsLabels(state),
         )
         settings.carouselArt = CarouselArt.SQUARE   // a card type: still a Carousel
@@ -15612,7 +15678,7 @@ class AppStateTest {
         val state = state(settings)
         state.load()
         assertEquals(
-            listOf("Visible" to "Show", "Layout" to "Grid", "Grid" to null, "Art type" to "Square art"),
+            listOf("Visible" to "Show", "Layout" to "Grid", "Grid" to null, "Art type" to "Square art", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"),
             layoutsLabels(state),
         )
         state.openSettings(SettingsSection.LAYOUT_GAMES_TAB)

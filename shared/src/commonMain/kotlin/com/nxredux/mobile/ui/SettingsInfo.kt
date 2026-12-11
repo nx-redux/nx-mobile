@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.InfoElement
 import com.nxredux.mobile.ui.nx.HomeShelf
 import com.nxredux.mobile.ui.nx.NxButton
 
@@ -209,6 +210,16 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         "Show puts the info icon and X hint on game lists. Hide removes them; X still opens the panel and the game's " +
             "MENU menu gains a Details item. Two screens: the trophy and Achievements, for a set.",
     )
+    SettingsKind.INFO_SHOWN -> {
+        val all = " On a tablet and on two screens everything shows."
+        when (row.info?.element) {
+            InfoElement.DETAILS -> SettingText("A game's genre, year and publisher", "A game's genre, year and publisher, from ScreenScraper." + all)
+            InfoElement.DESCRIPTION -> SettingText("A game's description", "The first paragraph of the selected game's description." + all)
+            InfoElement.ACHIEVEMENTS -> SettingText("RetroAchievements progress and the next goal", "A game's RetroAchievements progress and its next goal, when you are signed in and the game has a set." + all)
+            InfoElement.PLAY_TIME -> SettingText("Total play time and when you last played", "Total play time and when you last played. Hidden, Home's reasons leave out the time too." + all)
+            null -> SettingText("")
+        }
+    }
     SettingsKind.TAB_WORDS -> SettingText(
         "The tab names in the top row",
         "Hide leaves the top row and its icons where they are and shows only the current tab's name. L1 and R1 still " +
