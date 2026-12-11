@@ -89,6 +89,16 @@ internal fun genreLine(info: StoredGameInfo?, console: String): String =
 /** [info]'s synopsis, null when there is none (a blank one is none). */
 internal fun synopsisOf(info: StoredGameInfo?): String? = info?.synopsis?.trim()?.ifEmpty { null }
 
+/**
+ * [text] with a break allowed after each hyphen between two letters (a zero-width space after it): the line breaker
+ * does not break inside a hyphenated run, so "an ultra-high-tech-…" would leave "an" alone on its line.
+ */
+internal fun breakAfterHyphens(text: String): String = text.replace(Regex("(?<=\\p{L})-(?=\\p{L})"), "-\u200B")
+
+/** [text]'s first paragraph: up to its first line break, the blank lines before it skipped; null without text. */
+internal fun firstParagraph(text: String?): String? =
+    text?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
+
 private fun String.nonBlank(): String? = trim().ifEmpty { null }
 
 /**

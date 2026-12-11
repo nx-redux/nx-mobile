@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.breakAfterHyphens
+import com.nxredux.mobile.ui.nx.firstParagraph
+import com.nxredux.mobile.ui.nx.synopsisOf
 import com.nxredux.mobile.ui.nx.LocalRowEdges
 import com.nxredux.mobile.ui.nx.RowEdges
 import com.nxredux.mobile.ui.keyboard.LocalPromptKeyboard
@@ -922,6 +925,9 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             headerInfo = { if (extraInfo) gameListHeaderFor(listInfo, now, current()?.game, meta(), achievements = !metaAlways) else emptyList() },
             // A row's card keeps the place Extra info on and one screen give it, whatever those settings are now.
             captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value, metaAlways) },
+            // Extra info on: the selected game's synopsis, its first paragraph (some run long), which a vertical stack's
+            // caption shows where it has room.
+            synopsis = { current()?.game?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
             artBox = artLayout.list.boxed,
             carouselArt = artLayout.carousel, gridArt = artLayout.grid,

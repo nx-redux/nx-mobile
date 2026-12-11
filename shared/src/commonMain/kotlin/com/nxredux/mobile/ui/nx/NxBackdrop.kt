@@ -574,7 +574,16 @@ fun NxBackdrop(
         val captionRows = if (games != null && captionOneRow()) 1 else if (games != null) remember(maxHeight, maxWidth, nameH, infoRowH) {
             gameCaptionRowCount(maxHeight.value, maxWidth.value, carouselCardAspect(CarouselArt.PORTRAIT), nameH, infoRowH)
         } else 2
-        val captionH = gameCaptionH(nameH, infoRowH, captionRows)
+        // A game list's synopsis where the box keeps room for it (as the Carousel's, its Portrait cards'), in the reserve.
+        val synopsisLineH = rememberCaptionLineHeights(nameStyle, infoStyle.copy(lineHeight = infoStyle.fontSize * CAPTION_SYNOPSIS_LINE)).second
+        val hasSynopsis = games != null && LocalGameCaption.current?.synopsis != null
+        val synopsisLines = remember(maxHeight, maxWidth, nameH, infoRowH, captionRows, synopsisLineH, hasSynopsis) {
+            if (!hasSynopsis) 0 else gameSynopsisLines(
+                maxHeight.value, maxWidth.value, carouselCardAspect(CarouselArt.PORTRAIT), gameCaptionH(nameH, infoRowH, captionRows),
+                gameCaptionH(nameH, infoRowH, 1), synopsisLineH,
+            )
+        }
+        val captionH = gameCaptionH(nameH, infoRowH, captionRows) + gameSynopsisH(synopsisLines, synopsisLineH)
 
         // The games slot's band: one size in both orientations, fitted so the box, the gap and the caption reserve fit the
         // body's height, then grown into the body's spare height. The main menu's slots (logo, tool, collection) keep
@@ -662,7 +671,7 @@ fun NxBackdrop(
             captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, spare, selTop, rowH + capGap, colors.accent,   // the name in the accent
             captionBadge = captionBadge, layoutInfo = captionLayoutInfo,
             roomUnder = { laid -> area - CAPTION_SPARE_MARGIN - rowSelectedTop(area, rowH, capGap, laid) - drop - rowH - capGap },
-            captionLine = captionLine, maxRows = captionRows,
+            captionLine = captionLine, maxRows = captionRows, synopsisLines = synopsisLines,
         )
     }
 }

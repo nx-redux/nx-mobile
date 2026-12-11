@@ -114,6 +114,7 @@ fun NxBackdropStack(
                     captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = true, nameSp = 18f * nxTextScale(),   // Appearance → Text size
                     alignment = alignment,
                     badge = captionBadge(),
+                    upright = stackPortraitFamily(screenW, screenH, portrait),
                 ) },
             )
             return@BoxWithConstraints

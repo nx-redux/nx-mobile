@@ -1,5 +1,11 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalDensity
+import com.nxredux.mobile.ui.InfoKind
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -148,6 +154,7 @@ internal fun RowCaption(
     maxRows: Int = Int.MAX_VALUE,
     alignStart: Boolean = false,   // left-aligned from [inset]'s start instead of centred
     bottomAnchored: Boolean = false,   // [selTop] + [below] is where the caption ends, not where it starts
+    synopsisLines: Int = 0,   // the synopsis lines the box keeps room for ([gameSynopsisLines]); 0, none
 ) {
     val title = captionTitle()
     val oneRow = captionOneRow()
@@ -171,7 +178,18 @@ internal fun RowCaption(
     val laid = if (title == null) 0f else captionDrawnHeight(nameH, laidHs, rowGap.value)
     val keep = captionRowsWithin(nameH, rowHs, rowGap.value, captionDrawLimit(laid, roomUnder(laid)))
     val fitted = if (keep < allFitted.size) allFitted.take(keep) else allFitted
-    GlideCaptionHeight(glide, laid, ROW_SLIDE_MS)
+    // The synopsis where the box keeps room: under the details, the trophies and play time after it, its lines as the
+    // text runs (up to the room) and counted in the height the row centres on.
+    val synopsis = LocalGameCaption.current?.synopsis?.takeIf { synopsisLines > 0 && title != null }?.invoke()
+    val synopsisStyle = infoStyle.copy(color = LocalNxColors.current.hint, lineHeight = infoStyle.fontSize * CAPTION_SYNOPSIS_LINE)
+    val (details, played) = fitted.partition { row -> row.lines.all { it.kind == InfoKind.GENRE || it.kind == InfoKind.RELEASE } }
+    // Narrower than the caption's width: a margin each side, and a measure a paragraph reads at on a wide screen.
+    val synopsisW = minOf(avail * CAPTION_SYNOPSIS_WIDTH_SHARE, CAPTION_SYNOPSIS_MAX_WIDTH)
+    val synopsisPx = with(LocalDensity.current) { synopsisW.roundToPx() }
+    val synopsisH = rememberSynopsisHeight(synopsis, synopsisStyle, synopsisLines, synopsisPx)
+    val synopsisRoom = if (synopsis == null || synopsisH <= 0f) 0f
+        else CAPTION_SYNOPSIS_GAP + synopsisH + if (played.isNotEmpty()) CAPTION_SYNOPSIS_GAP - rowGap.value else 0f
+    GlideCaptionHeight(glide, laid + synopsisRoom, ROW_SLIDE_MS)
     if (badged != null) {
         Column(
             Modifier.fillMaxWidth()
@@ -191,7 +209,16 @@ internal fun RowCaption(
         ) {
             over?.let { CaptionOverLine(it, infoStyle) }
             Text(badged.text, color = textColor, maxLines = nameLines, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
-            CaptionFittedRows(fitted, infoStyle, 12.dp)
+            if (synopsisRoom > 0f) {
+                CaptionFittedRows(details, infoStyle, 12.dp)
+                val pad = (CAPTION_SYNOPSIS_GAP - rowGap.value).dp
+                Text(
+                    synopsis!!, style = synopsisStyle.copy(textAlign = if (alignStart) TextAlign.Start else TextAlign.Center),
+                    maxLines = synopsisLines, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = pad, bottom = if (played.isNotEmpty()) pad else 0.dp).width(synopsisW),
+                )
+                CaptionFittedRows(played, infoStyle, 12.dp)
+            } else CaptionFittedRows(fitted, infoStyle, 12.dp)
         }
     }
 }
@@ -220,3 +247,21 @@ internal fun captionDrawLimit(laid: Float, room: Float): Float = max(laid + 0.5f
 
 /** A caption's drawn height, dp: its name ([nameH]), then each of [rowHs] with [gap] before it. */
 internal fun captionDrawnHeight(nameH: Float, rowHs: List<Float>, gap: Float): Float = nameH + rowHs.sumOf { (gap + it).toDouble() }.toFloat()
+
+/** A synopsis' line height against its size, a little open for a paragraph. */
+internal const val CAPTION_SYNOPSIS_LINE = 1.35f
+/** A horizontal caption's synopsis width against the caption's: a tenth kept clear each side. */
+internal const val CAPTION_SYNOPSIS_WIDTH_SHARE = 0.8f
+/** Its widest, so its lines stay a readable length on a tablet. */
+internal val CAPTION_SYNOPSIS_MAX_WIDTH = 560.dp
+
+/** [synopsis]' height in dp as drawn [availPx] wide in [style], [maxLines] at most; 0 without one. */
+@Composable
+internal fun rememberSynopsisHeight(synopsis: String?, style: TextStyle, maxLines: Int, availPx: Int): Float {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(synopsis, style, maxLines, availPx, density) {
+        if (synopsis == null || maxLines <= 0 || availPx <= 0) 0f
+        else with(density) { measurer.measure(synopsis, style, maxLines = maxLines, constraints = Constraints(maxWidth = availPx)).size.height.toDp().value }
+    }
+}

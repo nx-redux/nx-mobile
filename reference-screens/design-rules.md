@@ -96,13 +96,21 @@ each only with an item beyond ([CarouselGrounds]), laying out every item that fi
 screen held upright a card taller than Landscape (Portrait, Square) takes the column's width, up to 55% of the body's
 height, not the Landscape card's height, and the box art and Mix slots take that same width, so every Art type is
 one width there; sideways a box keeps its slot (as tall as the cards, never wider than 30% of the body) and Mix takes
-the cards' width ([backdropStackGeometry]); a Wheel stack's stat cards are Landscape cards as wide as the slot; a horizontal Carousel has none, nothing passing under the rows.
+the cards' width ([backdropStackGeometry]); a Wheel stack's stat cards are Landscape cards as wide as the slot. Its caption shows every info row,
+one a row, never the horizontal caption's one row: the details (genre, year, publisher) under the name, then on a
+game list held upright the selected game's synopsis, then the trophies with the next goal and the play time last;
+the synopsis is its first paragraph in grey at the rows'
+size, as many lines as the block keeps 36 clear of the body's edges, 3 at least (else none) and 10 at most
+([CaptionSynopsis], Extra info on). A horizontal Carousel has no overlay fades, nothing passing under the rows.
 
 **Carousel on the game lists** (the Games tab and a console's list, cards or Backdrop cut-outs, every orientation) is
 Carousel Home's: no header, its box the content area, the hints over the bottom row, a console list's title in its top
 row; a Backdrop's picture full-bleed at 15% opacity ([BACKDROP_OPACITY], no dim layer or shade), the same under the
 rows; over a Backdrop the rows' ground and the fades' row end are 50% black ([BACKDROP_ROW_ALPHA], [rowGroundAlpha]), not 90%, so the
-picture shows through them, easing between the two as a Backdrop page comes or goes, and they still meet with no seam. The caption is three lines at most, the name at 18 sp and the grey rows at 80% of it; on a small screen
+picture shows through them, easing between the two as a Backdrop page comes or goes, and they still meet with no seam. Where its box has the height (a tall or large screen; [gameCaptionRowCount] keeps one row on a handheld) the
+caption takes several rows, not the Grid line's one, and the selected game's synopsis where the box keeps room for 3
+lines or more (5 at most, where the vertical caption takes 10; 80% of the caption's width, 560 at most; [gameSynopsisLines], from the box alone so the card never moves): the details under the
+name, then the synopsis, then the trophies and the play time. Otherwise the caption is three lines at most, the name at 18 sp and the grey rows at 80% of it; on a small screen
 (under 360 dp tall) a centred caption is 16 sp with its rows at 75% ([nxCaptionNameSize], [nxCaptionInfoShare]): the console in grey (the Games
 tab's only), the name (up to two lines beside a small screen's card), then the stats on one row, the Grid name line's
 ([gameListHeaderLine]: the play time, else achievements, else genre · year · publisher). On a small screen the left-anchored row as Home's: beside a tall card the

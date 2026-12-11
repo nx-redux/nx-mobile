@@ -31,6 +31,33 @@ internal const val GAME_CAPTION_MAX_ROWS = 3
  */
 internal const val CAROUSEL_SIDE_DROP = 0.075f
 
+/**
+ * The most lines a game list's horizontal caption keeps for the selected game's synopsis (fewer than the vertical
+ * caption's 10: it sits under the card, across the page); the fewest it keeps room for, else none.
+ */
+internal const val CAPTION_SYNOPSIS_MAX = 5
+internal const val CAPTION_SYNOPSIS_MIN = 3
+/** Before a caption's synopsis and after it (before the trophies and play time), dp. */
+internal const val CAPTION_SYNOPSIS_GAP = 14f
+
+/**
+ * The synopsis lines ([lineH] dp each) a game list's horizontal caption keeps room for in a box [areaDp] tall and
+ * [bodyW] wide, its cards [cardAspect], under a caption reserve [captionH]: from the box alone, so no game moves the
+ * card. What the usual card ([carouselRowPlace] with a one-row caption, [usualCaptionH]) leaves after the reserve, the
+ * synopsis' two gaps and [CAROUSEL_BLOCK_MARGIN] over and under the block, [CAPTION_SYNOPSIS_MAX] at most; 0 under
+ * [CAPTION_SYNOPSIS_MIN], so a handheld-sized box keeps none.
+ */
+internal fun gameSynopsisLines(areaDp: Float, bodyW: Float, cardAspect: Float?, captionH: Float, usualCaptionH: Float, lineH: Float): Int {
+    if (lineH <= 0f) return 0
+    val usual = carouselRowPlace(areaDp, CAPTION_GAP + usualCaptionH, bodyW, cardAspect = cardAspect).g.itemH
+    val free = areaDp - usual - CAPTION_GAP - captionH - 2 * CAROUSEL_BLOCK_MARGIN - 2 * CAPTION_SYNOPSIS_GAP
+    val n = min(CAPTION_SYNOPSIS_MAX, kotlin.math.floor(free / lineH).toInt())
+    return if (n >= CAPTION_SYNOPSIS_MIN) n else 0
+}
+
+/** The room [lines] synopsis lines ([lineH] dp each) add to a caption reserve, its two gaps included; 0 for none. */
+internal fun gameSynopsisH(lines: Int, lineH: Float): Float = if (lines <= 0) 0f else 2 * CAPTION_SYNOPSIS_GAP + lines * lineH
+
 /** A game list caption's reserve, dp: its name's one line ([nameH]) and [rows] info rows ([rowH]), [STACK_CAPTION_GAP] before each. */
 internal fun gameCaptionH(nameH: Float, rowH: Float, rows: Int): Float = nameH + rows * (STACK_CAPTION_GAP.value + rowH)
 

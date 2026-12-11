@@ -94,6 +94,7 @@ fun NxCarouselStack(
                     captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = false, nameSp = nameSp,
                     alignment = alignment,
                     badge = captionBadge(),
+                    upright = stackPortraitFamily(screenW, screenH, portrait),
                 )
             },
         )

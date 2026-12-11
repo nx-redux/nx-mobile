@@ -183,4 +183,17 @@ class TopDetailsTest {
         assertNull(topPictureCacheKey(ShelfImage.Box("https://example.com/box.png")))
         assertNull(topPictureCacheKey(ShelfImage.Placeholder))
     }
+
+    @Test fun firstParagraphIsUpToTheFirstLineBreak() {
+        assertEquals("Mario saves the day.", firstParagraph("Mario saves the day.\n\nBowser returns."))
+        assertEquals("One line.", firstParagraph("\n  One line.  \nTwo."))
+        assertEquals("Only one.", firstParagraph("Only one."))
+        assertEquals(null, firstParagraph("  \n "))
+        assertEquals(null, firstParagraph(null))
+    }
+
+    @Test fun aHyphenBetweenLettersTakesABreak() {
+        assertEquals("an ultra-\u200Bhigh-\u200Btech ship", breakAfterHyphens("an ultra-high-tech ship"))
+        assertEquals("1-2 players - co-\u200Bop", breakAfterHyphens("1-2 players - co-op"))
+    }
 }

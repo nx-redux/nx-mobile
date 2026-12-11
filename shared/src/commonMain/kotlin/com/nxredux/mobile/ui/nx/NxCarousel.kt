@@ -122,7 +122,13 @@ private fun GameListCarousel(
         val oneRow = captionOneRow()
         val rows = remember(area, bodyW, cardAspect, nameH, rowH, oneRow) { if (oneRow) 1 else gameCaptionRowCount(area, bodyW, cardAspect, nameH, rowH) }
         val captionH = gameCaptionH(nameH, rowH, rows)
-        val place = gameCarouselPlace(area, bodyW, cardAspect, captionH, gameCaptionH(nameH, rowH, 1))
+        // A game list's synopsis where the box keeps room for it, from the box alone so no game moves the card.
+        val synopsisLineH = rememberCaptionLineHeights(nameStyle, infoStyle.copy(lineHeight = infoStyle.fontSize * CAPTION_SYNOPSIS_LINE)).second
+        val hasSynopsis = LocalGameCaption.current?.synopsis != null
+        val synopsisLines = remember(area, bodyW, cardAspect, captionH, nameH, rowH, synopsisLineH, hasSynopsis) {
+            if (hasSynopsis) gameSynopsisLines(area, bodyW, cardAspect, captionH, gameCaptionH(nameH, rowH, 1), synopsisLineH) else 0
+        }
+        val place = gameCarouselPlace(area, bodyW, cardAspect, captionH + gameSynopsisH(synopsisLines, synopsisLineH), gameCaptionH(nameH, rowH, 1))
         val g = place.g
         if (g.itemW <= 1f || g.itemH <= 1f || tiles.isEmpty()) return@BoxWithConstraints
 
@@ -156,7 +162,7 @@ private fun GameListCarousel(
             captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, 0f,
             captionTop, 0f, colors.accent,   // the selected game's name in the accent, as Home's cards
             captionBadge = captionBadge,
-            captionLine = captionLine, maxRows = rows,
+            captionLine = captionLine, maxRows = rows, synopsisLines = synopsisLines,
         )
     }
 }
@@ -357,7 +363,12 @@ internal fun captionOverRoom(rowH: Float): Float = if (LocalGameCaption.current?
  * console; null, none); [oneRow], the info as one row, the Grid name line's ([com.nxredux.mobile.ui.gameListHeaderLine]),
  * the room kept for one.
  */
-class GameCaption(val over: (() -> String?)?, val oneRow: Boolean)
+class GameCaption(
+    val over: (() -> String?)?, val oneRow: Boolean,
+    // The selected game's synopsis: a vertical stack's caption shows it upright ([StackCaption]), a horizontal one where
+    // its box keeps room ([gameSynopsisLines]); null, none (Home's).
+    val synopsis: (() -> String?)? = null,
+)
 
 /** The [GameCaption] a game list provides its row; null elsewhere (Home's caption). */
 val LocalGameCaption = compositionLocalOf<GameCaption?> { null }

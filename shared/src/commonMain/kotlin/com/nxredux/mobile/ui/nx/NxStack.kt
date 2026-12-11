@@ -1,5 +1,11 @@
 package com.nxredux.mobile.ui.nx
 
+import kotlin.math.min
+import kotlin.math.floor
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -195,6 +201,16 @@ internal fun stackCaptionRows(lines: List<InfoLine>): List<List<InfoLine>> {
 }
 
 /**
+ * A vertical stack's caption rows in two groups: the details (genre, year, publisher), a row each, under the name; then
+ * the trophy count with its next goal, and the play time last, under the synopsis ([CaptionSynopsis]).
+ */
+internal fun stackCaptionParts(lines: List<InfoLine>): Pair<List<List<InfoLine>>, List<List<InfoLine>>> {
+    val (time, rest) = lines.partition { it.kind == InfoKind.TIME }
+    val (stats, other) = rest.partition { it.isStat }
+    return other.map { listOf(it) } to (listOf(stats) + listOf(time)).filter { it.isNotEmpty() }
+}
+
+/**
  * A game-list stack's caption (Backdrop-Vertical, Carousel-Vertical): Backdrop's three lines in the column from
  * [StackGeometry.captionX] to [bodyW] less [StackGeometry.captionRight], left-aligned ([alignment] LEFT: the text starts
  * the caption gap after the stack) or right-aligned (RIGHT, the mirror: it ends the gap before the stack, so it hugs the
@@ -210,6 +226,7 @@ internal fun StackCaption(
     title: String?, info: List<InfoLine>, g: StackGeometry, bodyW: Float, bodyH: Float, shadow: Boolean, nameSp: Float = 18f,
     alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
     badge: String? = null,      // a pill after the name (the game's badge, [com.nxredux.mobile.library.GameEntry.badge])
+    upright: Boolean = false,   // a screen held upright: the game's synopsis under the rows, where it has room ([CaptionSynopsis])
 ) {
     if (title == null) return
     val end = alignment == VerticalListAlignment.RIGHT
@@ -224,8 +241,20 @@ internal fun StackCaption(
     )
     val infoStyle = TextStyle(fontFamily = font, fontSize = (nameSp * STACK_INFO_SHARE).sp, textAlign = align, shadow = textShadow)
     val width = (bodyW - g.captionRight - g.captionX).coerceAtLeast(0f)
+    val synopsis = if (upright) LocalGameCaption.current?.synopsis?.invoke() else null
+    // A row each, never the horizontal caption's one row ([captionOneRow]): the column has the height. The details
+    // under the name; the trophies and play time last, under the synopsis.
+    val (details, played) = stackCaptionParts(info)
+    val columnAlign = if (end) Alignment.End else Alignment.Start
+    CaptionSynopsis(
+        synopsis, infoStyle.copy(color = colors.hint, lineHeight = (nameSp * STACK_INFO_SHARE * SYNOPSIS_LINE).sp),
+        room = (bodyH - 2 * SYNOPSIS_EDGE).coerceAtLeast(0f).dp,
+        modifier = Modifier.stackCaptionPlace(g).width(width.dp).captionTap(),
+        tail = if (played.isEmpty()) null else { {
+            Column(horizontalAlignment = columnAlign) { CaptionInfoRows(played, infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp) }
+        } },
+    ) {
     Column(
-        Modifier.stackCaptionPlace(g).width(width.dp).captionTap(),
         verticalArrangement = Arrangement.spacedBy(STACK_CAPTION_GAP),
         horizontalAlignment = if (end) Alignment.End else Alignment.Start,
     ) {
@@ -235,9 +264,66 @@ internal fun StackCaption(
         // the selected game's name in the accent
         Text(badged.text, color = colors.accent, maxLines = 3, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
         // The centred block may grow: "Next: <name>" may take its two lines whatever the body's room.
-        CaptionInfoRows(if (captionOneRow()) listOf(info).filter { it.isNotEmpty() } else stackCaptionRows(info), infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp)
+        if (details.isNotEmpty()) CaptionInfoRows(details, infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp)
+    }
     }
 }
+
+/**
+ * [head] (a caption's name and details), then, when there is one, [synopsis] in [style], then [tail] (the trophies and
+ * play time): the synopsis takes as many whole lines as the block keeps inside [room] (the body less its edges),
+ * [SYNOPSIS_MAX_LINES] at most, ended with an ellipsis, and only when [SYNOPSIS_MIN_LINES] fit, so it never shows as a
+ * stub. Measured after the head and the tail, so the block grows by the synopsis alone.
+ */
+@Composable
+private fun CaptionSynopsis(
+    synopsis: String?, style: TextStyle, room: Dp, modifier: Modifier, tail: (@Composable () -> Unit)?, head: @Composable () -> Unit,
+) {
+    val measurer = rememberTextMeasurer()
+    SubcomposeLayout(modifier) { c ->
+        val free = c.copy(minHeight = 0)   // the column's width: a right-aligned caption ends on its edge
+        val top = subcompose("head", head).map { it.measure(free) }
+        val bottom = tail?.let { t -> subcompose("tail", t).map { it.measure(free) } }.orEmpty()
+        val headH = top.sumOf { it.height }
+        val tailH = bottom.sumOf { it.height }
+        val gap = SYNOPSIS_GAP.roundToPx()
+        val rowGap = STACK_CAPTION_GAP.roundToPx()
+        val lineH = style.lineHeight.toPx()
+        val tailGap = if (bottom.isEmpty()) 0 else gap
+        val lines = if (synopsis == null || lineH <= 0f) 0
+            else min(SYNOPSIS_MAX_LINES, floor((room.toPx() - headH - gap - tailGap - tailH) / lineH).toInt())
+        val shown = if (lines >= SYNOPSIS_MIN_LINES && c.hasBoundedWidth) {
+            // A synopsis shorter than the room takes its own lines, not the room's.
+            val used = measurer.measure(synopsis!!, style, constraints = Constraints(maxWidth = c.maxWidth)).lineCount
+            subcompose("synopsis") {
+                Text(synopsis, style = style, maxLines = minOf(lines, used), overflow = TextOverflow.Ellipsis)
+            }.map { it.measure(free) }
+        } else emptyList()
+        val w = (top + shown + bottom).maxOfOrNull { it.width } ?: 0
+        val synH = shown.sumOf { it.height }
+        // Without a synopsis the tail follows the details a row's gap below, as one list.
+        val afterHead = if (shown.isEmpty()) (if (bottom.isEmpty()) 0 else rowGap) else gap + synH + tailGap
+        val h = headH + afterHead + tailH
+        layout(if (c.hasBoundedWidth) c.maxWidth else w, h) {
+            var y = 0
+            top.forEach { it.place(0, y); y += it.height }
+            if (shown.isNotEmpty()) { y += gap; shown.forEach { it.place(0, y); y += it.height }; y += tailGap }
+            else if (bottom.isNotEmpty()) y += rowGap
+            bottom.forEach { it.place(0, y); y += it.height }
+        }
+    }
+}
+
+/** The synopsis' line height against its size, a little open for a paragraph. */
+private const val SYNOPSIS_LINE = 1.35f
+/** The fewest lines a synopsis shows in, else none. */
+private const val SYNOPSIS_MIN_LINES = 3
+/** The most: a long first paragraph ends with an ellipsis there, whatever the room. */
+private const val SYNOPSIS_MAX_LINES = 10
+/** Between the caption's rows and its synopsis. */
+private val SYNOPSIS_GAP = 14.dp
+/** What the caption block keeps clear of the body's top and bottom, past the 20 dp fades. */
+private const val SYNOPSIS_EDGE = 36f
 
 /** Places the measured caption with its left edge at [StackGeometry.captionX] and its middle on [StackGeometry.centreY]. */
 private fun Modifier.stackCaptionPlace(g: StackGeometry): Modifier = layout { measurable, constraints ->

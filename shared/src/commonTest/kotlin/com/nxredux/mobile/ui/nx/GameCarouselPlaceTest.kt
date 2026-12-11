@@ -199,4 +199,18 @@ class GameCarouselPlaceTest {
         assertTrue(!rowItem(RowStyle.CAROUSEL, 4f, g).visible)
         assertEquals(0..7, rowComposeWindow(3f, 20))
     }
+
+    // A horizontal caption keeps synopsis lines only where its box has the room: none on a phone held sideways, some on a
+    // tall box, never more than ten, and a reserve that leaves the usual card its size.
+    @Test fun the_synopsis_room_comes_from_the_box() {
+        val name = 24f; val row = 19f; val line = 26f
+        val one = gameCaptionH(name, row, 1)
+        assertEquals(0, gameSynopsisLines(290f, 914f, 2f / 3f, one, one, line))   // a phone held sideways
+        val tall = gameSynopsisLines(650f, 475f, 2f / 3f, gameCaptionH(name, row, 3), one, line)   // the Fold cover upright
+        assertTrue(tall in CAPTION_SYNOPSIS_MIN..CAPTION_SYNOPSIS_MAX, "$tall")
+        assertEquals(CAPTION_SYNOPSIS_MAX, gameSynopsisLines(2000f, 475f, 2f / 3f, one, one, line))
+        val usual = gameCarouselPlace(650f, 475f, 2f / 3f, gameCaptionH(name, row, 3), one).g.itemH
+        assertEquals(usual, gameCarouselPlace(650f, 475f, 2f / 3f, gameCaptionH(name, row, 3) + gameSynopsisH(tall, line), one).g.itemH)
+        assertEquals(0f, gameSynopsisH(0, line))
+    }
 }
