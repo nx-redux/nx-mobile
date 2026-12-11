@@ -6319,11 +6319,10 @@ class AppStateTest {
             assertEquals(listOf("Visible", "Layout", "Page title", "Name", "Count"), page(SettingsSection.LAYOUT_COLLECTIONS), "Collections $style")
             assertEquals(listOf("Visible", "Layout", "Page title", "Name", "Count", "App icons"), page(SettingsSection.LAYOUT_TOOLS), "Tools $style")
         }
-        // Options and group rows sit in under their label; the label is a group row; App icons is no layout option.
+        // A group's label is a section row.
         settings.menuStyles = mapOf(MenuCategory.HOME to MenuStyle.CAROUSEL)
         val rows = state.openLayoutsPage(SettingsSection.LAYOUT_HOME)
         assertEquals(SettingsKind.SECTION, rows[2].kind)
-        assertFalse(state.openLayoutsPage(SettingsSection.LAYOUT_TOOLS).last().indent)
     }
 
     private val TABLET = HomeFrame(933f, 700f, false, insetStart = 38f, insetEnd = 38f)
@@ -6335,13 +6334,6 @@ class AppStateTest {
             state.openSettings(section)
             assertNull(assertIs<Screen.Settings>(state.screen.value).shot, "$section")
         }
-    }
-
-    @Test fun group_rows_sit_under_their_label_without_an_indent() = runTest {
-        val state = state(MemorySettings(ContentRef("Home")).apply { menuStyles = mapOf(MenuCategory.HOME to MenuStyle.CAROUSEL) })
-        state.load()
-        for (section in SettingsSection.entries.filter { it.layoutGroup && it != SettingsSection.LAYOUT_BUTTON_HINTS })
-            assertTrue(state.openLayoutsPage(section).none { it.indent }, "$section")
     }
 
     // Each page with a title (a game list's name and place, a tab's selected name and count) shows or hides its parts.
@@ -6693,8 +6685,8 @@ class AppStateTest {
         state.onButton(NxButton.A); assertTrue(settings.menuButtonHints)
     }
 
-    @Test fun layouts_netplay_hint_sits_indented_under_button_hints() {
-        assertEquals(listOf("Button hints" to false, "Netplay hint" to true), layoutButtonHintRows(buttonHints = true, netplay = true, netplayHint = true).map { it.label to it.indent })
+    @Test fun layouts_netplay_hint_sits_under_button_hints() {
+        assertEquals(listOf("Button hints", "Netplay hint"), layoutButtonHintRows(buttonHints = true, netplay = true, netplayHint = true).map { it.label })
         assertEquals(listOf("Button hints"), layoutButtonHintRows(buttonHints = false, netplay = true, netplayHint = true).map { it.label })
         assertEquals(listOf("Button hints"), layoutButtonHintRows(buttonHints = true, netplay = false, netplayHint = true).map { it.label })
     }

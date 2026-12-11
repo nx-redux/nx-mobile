@@ -149,8 +149,6 @@ data class SettingsRow(val kind: SettingsKind, val label: String, val secondary:
     val gpuDriver: String? = null,
     /** The GPU driver page's driver in use: its row is marked. */
     val current: Boolean = false,
-    /** Drawn under the row or group label above it, set in from the start. */
-    val indent: Boolean = false,
     /** An Info group row's page and element. */
     val info: InfoKey? = null,
     /** A Page title group row's page and part. */

@@ -840,7 +840,7 @@ private fun keyboardLabel(android: Boolean): String = if (android) "Android" els
  */
 internal fun layoutButtonHintRows(buttonHints: Boolean, netplay: Boolean, netplayHint: Boolean): List<SettingsRow> = listOfNotNull(
     SettingsRow(SettingsKind.BUTTON_HINTS, "Button hints", showHide(buttonHints)),
-    SettingsRow(SettingsKind.HINT_SHOWN, "Netplay hint", showHide(netplayHint), hint = NxButton.Y, indent = true).takeIf { buttonHints && netplay },
+    SettingsRow(SettingsKind.HINT_SHOWN, "Netplay hint", showHide(netplayHint), hint = NxButton.Y).takeIf { buttonHints && netplay },
 )
 
 /** A group label and its rows; nothing when there are no rows. */

@@ -240,7 +240,6 @@ internal fun settingsTouchRow(row: SettingsRow, choices: SettingChoices?, sectio
             else -> null
         }.takeIf { values != null },
         adds = row.kind == SettingsKind.ADD_EXTRA || row.kind == SettingsKind.GPU_DRIVER_ADD,   // Library's Add ROM folder, GPU driver's Add driver: a "+" before its name
-        indent = row.indent,
     )
 }
 

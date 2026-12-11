@@ -92,8 +92,6 @@ data class NxSettingRow(
     val swatches: List<Int>? = null,
     /** An add row (Library's Add ROM folder): a "+" before its name and description, no value. */
     val adds: Boolean = false,
-    /** Under the row or group label above it: set in by [NX_SETTING_INDENT]. */
-    val indent: Boolean = false,
     /**
      * The pad is changing this row ([NxPadA.EDIT]): LEFT / RIGHT step its value until A or B. Drawn with an accent ring
      * round its plate and `<` `>` round its control, so it reads apart from a row only selected.
@@ -481,11 +479,7 @@ private fun NxSettingTouchRow(
         row.label, row.info, row.hasMoreInfo, selected, sizes,
         onTap = onTap, onInfo = info, onTruncated = onTruncated,
         enabled = row.enabled, warning = row.warning, onLongPress = hold, onFits = { cut = !it }, action = row.action,
-        leading = when {
-            row.adds -> { { NxAddGlyph(sizes.label) } }
-            row.indent -> { { Spacer(Modifier.width(NX_SETTING_INDENT)) } }
-            else -> null
-        },
+        leading = if (row.adds) { { NxAddGlyph(sizes.label) } } else null,
         editing = editing,
         below = when {
             !sizes.segmentsBelow(row) -> null
@@ -529,6 +523,3 @@ private fun SettingControlView(
         }
     }
 }
-
-/** How far a row under another row or a group label is set in. */
-internal val NX_SETTING_INDENT = 16.dp
