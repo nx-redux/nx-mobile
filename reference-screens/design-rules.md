@@ -21,9 +21,12 @@ The rules are in three layers, each adding to the one above:
 
 | | Top / bottom edge | Sides |
 |---|---|---|
-| Touch-only (phone, tablet) | 12 ([SCREEN_EDGE]) | 27 ([PAGE_INSET_TOUCH] = 15 + 12) |
-| Framed: a controller | 0 | 15 ([PAGE_INSET_FRAMED]) |
-| Framed: the skin showing | 0 | 15 |
+| Touch-only (phone, tablet) | 12 ([SCREEN_EDGE]) | 27 ([PAGE_INSET_TOUCH] = 12 + 14 + 1) |
+| Framed: a controller | 0 (a 5 dp frame, [FRAMED_SCREEN_EDGE]) | 20 ([PAGE_INSET_FRAMED] = 5 + 14 + 1) |
+| Framed: the skin showing | 0 (the same frame) | 20 |
+
+- Each side margin is the screen's frame, a highlight's room (14, [nxListInset]) and 1 more, so the selection pill
+  always clears the frame.
 
 - One side value on every screen and orientation, the in-game menu and Settings included. The old 30 upright, 38
   sideways and 62 tablet are gone.
