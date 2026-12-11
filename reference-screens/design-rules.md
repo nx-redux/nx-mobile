@@ -126,7 +126,11 @@ kept for one screen). With landscape-like art (Landscape cards, Wheel: twice as 
 wider than tall (under 1.25: the skin's bottom screen) the Carousel is the lifted row ([RaisedRow]); Square, Portrait,
 box art and Mix keep the row, their card grown: the selection lifted out at 80% of the width, the others in a strip under it at 30% of its size,
 24 below it, the previous ones left of the hole it left and the next ones right; an item rises and grows into the
-selection as the row slides. The top screen's synopsis is its first paragraph, 5 lines at most. A Grid on two screens has no name line
+selection as the row slides. The top screen's synopsis is its first paragraph, 5 lines at most. Its name runs across the whole width over the
+details (3 lines at most); its picture on the right shows only for a game with a resume save, uncaptioned (the play line
+says when, from the save's time when there is no play record); without one the details take the width. Its genre line and play line wrap to a
+second line rather than being cut. Behind the details, the game's hero (else its screenshot) as tall as the screen at its own aspect,
+against the right edge, at the Backdrop's 15%, shaded darker towards the bottom left under the details ([TopBackground]). A Grid on two screens has no name line
 (Home's, the tabs', the game lists'): the grid starts right under the top row ([HomeUnits.nameLine]). Otherwise the caption is three lines at most, the name at 18 sp and the grey rows at 80% of it; on a small screen
 (under 360 dp tall) a centred caption is 16 sp with its rows at 75% ([nxCaptionNameSize], [nxCaptionInfoShare]): the console in grey (the Games
 tab's only), the name (up to two lines beside a small screen's card), then the stats on one row, the Grid name line's

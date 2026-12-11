@@ -77,6 +77,9 @@ class TopDetailsTest {
 
     @Test fun a_game_never_played_says_so() {
         assertEquals("Never played", playLine(null, now))
+        // No play record but a resume save: when it was saved, not "Never played".
+        assertEquals("Last played today", playLine(null, now, savedAt = now))
+        assertEquals("Last played today", playLine(GameInfo(now, null, null, null), now, savedAt = now - 40 * day))   // the record wins
         assertEquals("Never played", playLine(GameInfo(null, 0L, null, 0L), now))
         assertEquals("Never played", playLine(GameInfo(null, null, RaProgress(0, 10, "A"), null), now))
     }

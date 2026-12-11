@@ -1,5 +1,12 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.listShotBackground
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,11 +112,12 @@ private fun String.nonBlank(): String? = trim().ifEmpty { null }
  * The play line at [now]: "41 m played · 25 sessions · last played today", each part left out without data (the first
  * capitalised), "Never played" with none.
  */
-internal fun playLine(info: GameInfo?, now: Long): String {
+internal fun playLine(info: GameInfo?, now: Long, savedAt: Long? = null): String {
     val parts = listOfNotNull(
         info?.totalMs?.takeIf { it > 0 }?.let { "${hoursText(it)} played" },
         info?.plays?.takeIf { it > 0 }?.let { if (it == 1L) "1 session" else "$it sessions" },
-        info?.lastPlayedAt?.let { "last played " + whenText(now, it).lowercase() },
+        // No play record (played before play time was kept, or elsewhere): the resume save's time says when.
+        (info?.lastPlayedAt ?: savedAt)?.let { "last played " + whenText(now, it).lowercase() },
     )
     return if (parts.isEmpty()) "Never played" else parts.joinToString(INFO_SEPARATOR).replaceFirstChar { it.uppercase() }
 }
@@ -171,8 +179,9 @@ internal fun detailsMark(width: Dp, height: Dp): Boolean {
 /**
  * The top screen's game details, in the stats page's language: on the left, anchored to the bottom, the title, the
  * genre line, the achievements block (a count, a bar and the next goal) and the play line, as every place orders a
- * game's stats (the achievements first); on the right, one picture
- * at its own aspect ([detailsImage], [detailsPictureRatio]) captioned "Continue · <when>" when it is the resume save's.
+ * game's stats (the achievements first), the title across the whole width over them; on the right, for a game with a
+ * resume save only, its picture at its own aspect ([detailsImage], [detailsPictureRatio]), uncaptioned (the play line
+ * says when); without one the text takes the width.
  * The small NX mark sits at the top right where it costs nothing ([detailsMark]).
  * Nothing scrolls; the synopsis takes the lines the rest leaves ([synopsisLines]), and a small screen drops the picture, then
  * the next goal ([detailsFit]). [onAchievements]: the achievements block's clean tap, the only
@@ -183,22 +192,24 @@ fun TopDetailsPage(details: TopDetails, onAchievements: () -> Unit, prefer: Back
     val colors = LocalNxColors.current
     val now = remember(details) { nowMs() }
     BoxWithConstraints(Modifier.fillMaxSize().background(colors.background)) {
+        TopBackground(listShotBackground(details.entry))
         val pad = topPagePadding(maxWidth, maxHeight)
         val gap = maxWidth * TD_COLUMN_GAP
         BoxWithConstraints(Modifier.fillMaxSize().padding(pad)) {
             val mark = detailsMark(maxWidth, maxHeight)
             val fit = detailsFit(maxWidth, if (mark) maxHeight - TOP_MARK_BAND else maxHeight)
             if (mark) TopMark()
-            // The mark's band keeps the column under it clear: the picture's, beside a text column that keeps the full height
-            // for the synopsis; the text's when it takes the whole width (no picture).
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
-                DetailsText(
-                    details, now, fit, onAchievements,
-                    Modifier.weight(TD_TEXT_SHARE).padding(top = if (mark && !fit.picture) TOP_MARK_BAND else 0.dp),
-                )
-                if (fit.picture) {
-                    Spacer(Modifier.width(gap))
-                    DetailsPicture(details, now, prefer, Modifier.weight(1f - TD_TEXT_SHARE).padding(top = if (mark) TOP_MARK_BAND else 0.dp))
+            // The picture only for a game with a resume save to continue; else the text takes the width. The name across the
+            // whole width over both, the mark's band kept clear above them.
+            val picture = fit.picture && details.resume.previewPath != null
+            Column(Modifier.fillMaxSize().padding(top = if (mark) TOP_MARK_BAND else 0.dp), verticalArrangement = Arrangement.Bottom) {
+                TopTitle(details.entry.shown, maxLines = 3)   // a long name wraps, not cut
+                Row(Modifier.fillMaxWidth().weight(1f, fill = false), verticalAlignment = Alignment.Bottom) {
+                    DetailsText(details, now, fit, onAchievements, Modifier.weight(if (picture) TD_TEXT_SHARE else 1f))
+                    if (picture) {
+                        Spacer(Modifier.width(gap))
+                        DetailsPicture(details, prefer, Modifier.weight(1f - TD_TEXT_SHARE))
+                    }
                 }
             }
         }
@@ -209,9 +220,8 @@ fun TopDetailsPage(details: TopDetails, onAchievements: () -> Unit, prefer: Back
 private fun DetailsText(details: TopDetails, now: Long, fit: DetailsFit, onAchievements: () -> Unit, modifier: Modifier) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
-        TopTitle(details.entry.shown)
-        TopLine(genreLine(details.scraped, details.entry.system.displayName))
+    Column(modifier, verticalArrangement = Arrangement.Bottom) {
+        TopLine(genreLine(details.scraped, details.entry.system.displayName), maxLines = 2)   // wraps, not cut
         // Its first paragraph, as the captions' ([firstParagraph]): some synopses run to several.
         firstParagraph(synopsisOf(details.scraped))?.let(::breakAfterHyphens)?.let { synopsis ->
             // Weighted: measured after the other lines, in the height they leave.
@@ -247,37 +257,26 @@ private fun DetailsText(details: TopDetails, now: Long, fit: DetailsFit, onAchie
         }
         // A Download Play row is a different game each session: a play line for the row itself would mean nothing.
         if (!SystemRows.isRow(details.entry.game.ref.value)) Text(
-            playLine(details.info, now), color = colors.listText, fontFamily = font, fontSize = 18.sp, maxLines = 1,
+            playLine(details.info, now, details.resume.savedAt), color = colors.listText, fontFamily = font, fontSize = 18.sp, maxLines = 2,   // wraps, not cut
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = if (achievements != null) 20.dp else 16.dp),
         )
     }
 }
 
 @Composable
-private fun DetailsPicture(details: TopDetails, now: Long, prefer: BackdropArt, modifier: Modifier) {
-    val colors = LocalNxColors.current
+private fun DetailsPicture(details: TopDetails, prefer: BackdropArt, modifier: Modifier) {
     val e = details.entry
     val resume = details.resume.previewPath
     val image = detailsImage(resume, e.game.shotArt.url, panelArt(prefer, e.game) ?: abstractArtFor(e))
     var size by remember(image) { mutableStateOf<Size?>(null) }
     val ratio = detailsPictureRatio(image, size?.width, size?.height)
+    // No caption: the play line beside it says when it was last played. A tall picture on a short screen shrinks to the
+    // height left, at its aspect.
     Column(modifier) {
-        // Weighted last, the caption is measured first: a tall picture on a short screen shrinks to the height left, at its aspect.
         TopPicture(
             e, image, Modifier.weight(1f, fill = false).aspectRatio(ratio).clip(RoundedCornerShape(8.dp)),
             onShotSize = { if (it.isSpecified) size = it },
         )
-        resumeCaption(image, resume, details.resume.savedAt, now)?.let { caption ->
-            val (head, tail) = caption.substringBefore(INFO_SEPARATOR) to caption.substringAfter(INFO_SEPARATOR, "")
-            Text(
-                buildAnnotatedString {
-                    append(head)
-                    if (tail.isNotEmpty()) withStyle(SpanStyle(color = colors.hint)) { append(INFO_SEPARATOR + tail) }
-                },
-                color = colors.listText, fontFamily = LocalNxFont.current, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
     }
 }
 
@@ -292,3 +291,32 @@ private val TD_NEXT_MIN_H: Dp = 176.dp           // then the next goal
 private const val TD_RATIO_DEFAULT = 16f / 9f
 private const val TD_RATIO_MIN = 1f              // the tallest picture: square
 private const val TD_RATIO_MAX = 2f
+
+/**
+ * The top screen's picture behind the details: the game's hero, else its screenshot ([listShotBackground]), as tall as
+ * the screen at its own aspect, against the right edge, at the Backdrop's opacity ([BACKDROP_OPACITY]); darker towards
+ * the bottom left, where the details sit, so they read over it. None without a picture.
+ */
+@Composable
+private fun TopBackground(url: String?) {
+    url ?: return
+    val ground = LocalNxColors.current.background
+    AsyncImage(
+        model = url, contentDescription = null, contentScale = ContentScale.FillHeight, alignment = Alignment.CenterEnd,
+        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = BACKDROP_OPACITY },
+    )
+    Box(Modifier.fillMaxSize().drawBehind {
+        drawRect(
+            Brush.radialGradient(
+                // role: the top screen picture's shade, deepest at the bottom left under the details
+                0f to ground.copy(alpha = TOP_SHADE_ALPHA), 1f to ground.copy(alpha = 0f),
+                center = Offset(0f, size.height), radius = size.maxDimension * TOP_SHADE_REACH,
+            ),
+        )
+    })
+}
+
+/** The shade's darkness at the bottom left corner. */
+private const val TOP_SHADE_ALPHA = 0.85f
+/** How far the shade reaches from that corner, of the screen's longer side. */
+private const val TOP_SHADE_REACH = 0.9f
