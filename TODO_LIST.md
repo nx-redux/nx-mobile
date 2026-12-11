@@ -1,5 +1,19 @@
 # TODO list
 
+## Layouts settings reorganised (feat/layouts-settings): wiring and checks owed
+
+Settings only so far: the new values are stored, but the menus still read Extra info and Game info as stored.
+
+- [ ] Info toggles into the captions, name lines, game list headers and the Game Switcher, on a phone's single screen only (Home: Details, Description, Achievements, Play time; Games and every game list; Switcher: Details, Achievements, Play time). Nothing moves: lines close up inside the caption box; the one-line name line shows the first one on (Play time, Details, Achievements).
+- [ ] Play time off strips the time out of Home's reasons ("Most played · 3h 32m" → "Most played"); Home's reason itself always shows.
+- [ ] An Info row's flip rebuilds Home, as Stats does, once Home reads the toggles.
+- [ ] Top row → Tabs: hide the tab words, the current tab's name alone in the accent colour; the row and its icons stay. The Top row / Button hints pictures show the tab words hidden.
+- [ ] Swipe at the end of a horizontal Carousel switches tab (a fresh swipe after it settles; edge gestures stay Android's).
+- [ ] Retire menuExtraInfo and menuInfoAchievements from the menus once the toggles drive them.
+- [ ] design-rules.md: the top row always shows, Tabs may hide its words; Extra info references become the Info toggles.
+- [ ] Docs (nx-redux-docs): Layouts section rewritten (Tabs / Every page, Top row, Button hints, Info groups, Games takes Game lists, Orientation's three values).
+- [ ] Device look at the new pages (group labels, indented rows) on the Nova, the Fold folded and unfolded (Info rows leave on the tablet), nx_333.
+
 ## Extra folder games' art in the home console folder (feat/extra-art-home-media): checks and follow-ups owed
 
 - [ ] Device check by hand: an extra offline (SD card ejected) keeps its art in `.sources` through a rescan or a bulk
