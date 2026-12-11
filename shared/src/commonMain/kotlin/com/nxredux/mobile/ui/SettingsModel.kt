@@ -11,6 +11,7 @@ import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.settings.InfoKey
+import com.nxredux.mobile.settings.TitleKey
 import com.nxredux.mobile.ui.nx.HomeShelf
 import com.nxredux.mobile.ui.nx.NxButton
 
@@ -26,6 +27,8 @@ enum class SettingsKind { PLAYER_NAME, HOME, ADD_EXTRA, EXTRA, RESCAN, HIDDEN, U
     LAYOUT_HOME, LAYOUT_GAMES_TAB, LAYOUT_CONSOLES, LAYOUT_COLLECTIONS, LAYOUT_TOOLS, LAYOUT_TOP_ROW, LAYOUT_BUTTON_HINTS, LAYOUT_SWITCHER, TEXT_SIZE,
     // Layouts → Top row → Tabs; an Info group's Show / Hide of one element ([SettingsRow.info]).
     TAB_WORDS, INFO_SHOWN,
+    // Layouts → Top row's Recent and Search icons; a Page title group's Show / Hide of one part ([SettingsRow.title]).
+    RECENT_ICON, SEARCH_ICON, TITLE_SHOWN,
     // A group's label and the space before it (System's General, Launcher, Developer, About, Licenses): never selected.
     SECTION, GAP,
     // System's Licenses group: a paragraph (never selected) and the row that opens the website's full list.
@@ -149,7 +152,9 @@ data class SettingsRow(val kind: SettingsKind, val label: String, val secondary:
     /** Drawn under the row or group label above it, set in from the start. */
     val indent: Boolean = false,
     /** An Info group row's page and element. */
-    val info: InfoKey? = null)
+    val info: InfoKey? = null,
+    /** A Page title group row's page and part. */
+    val title: TitleKey? = null)
 
 /** A row the selection lands on: not a group label, the space before one, or a paragraph. */
 val SettingsRow.selectable: Boolean get() = kind != SettingsKind.SECTION && kind != SettingsKind.GAP && kind != SettingsKind.TEXT

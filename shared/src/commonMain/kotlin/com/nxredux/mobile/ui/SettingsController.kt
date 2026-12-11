@@ -324,7 +324,7 @@ internal class SettingsController(
     /** [section]'s page as it stands now; [confirm]: the remove dialog over it. */
     fun settingsPage(section: SettingsSection, confirm: ExtraFolder? = null): Screen.Settings {
         val rows = content.settingsRows(section)
-        return Screen.Settings(section, rows, confirm, content.settingsDetails(section), content.layoutShot(section), content.settingsBanner(section), rows.map(::settingChoices))
+        return Screen.Settings(section, rows, confirm, content.settingsDetails(section), null, content.settingsBanner(section), rows.map(::settingChoices))
     }
 
     /** [row]'s values for its touch control: its [settingValue]'s labels and current one; Use as home screen's and All files access's Off / On. */
@@ -397,6 +397,8 @@ internal class SettingsController(
             s.menuInfoAchievements = MenuStyles.DEFAULT_INFO_ACHIEVEMENTS
             s.menuTabWords = MenuStyles.DEFAULT_TAB_WORDS
             s.infoHidden = emptySet()
+            s.titleHidden = emptySet()
+            s.menuRecentIcon = true; s.menuSearchIcon = true
             s.menuHomeStats = MenuStyles.DEFAULT_HOME_STATS
             s.gameListLayoutOptions = true
             s.gameListAchievementsPanel = true

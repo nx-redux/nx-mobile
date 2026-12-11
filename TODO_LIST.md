@@ -7,12 +7,13 @@ Settings only so far: the new values are stored, but the menus still read Extra 
 - [ ] Info toggles into the captions, name lines, game list headers and the Game Switcher, on a phone's single screen only (Home: Details, Description, Achievements, Play time; Games and every game list; Switcher: Details, Achievements, Play time). Nothing moves: lines close up inside the caption box; the one-line name line shows the first one on (Play time, Details, Achievements).
 - [ ] Play time off strips the time out of Home's reasons ("Most played · 3h 32m" → "Most played"); Home's reason itself always shows.
 - [ ] An Info row's flip rebuilds Home, as Stats does, once Home reads the toggles.
-- [ ] Top row → Tabs: hide the tab words, the current tab's name alone in the accent colour; the row and its icons stay. The Top row / Button hints pictures show the tab words hidden.
+- [ ] Top row → Tabs: hide the tab words, the current tab's name alone in the accent colour; the row and its icons stay.
+- [ ] Top row → Recent icon / Search icon: hide each icon (SELECT / START still open them).
+- [ ] Page title groups (Games and every game list, Consoles, Collections, Tools): Name and Count each hide their part of the title, room kept; menuPageTitle retires.
 - [ ] Swipe at the end of a horizontal Carousel switches tab (a fresh swipe after it settles; edge gestures stay Android's).
 - [ ] Retire menuExtraInfo and menuInfoAchievements from the menus once the toggles drive them.
 - [ ] design-rules.md: the top row always shows, Tabs may hide its words; Extra info references become the Info toggles.
 - [ ] Docs (nx-redux-docs): Layouts section rewritten (Tabs / Every page, Top row, Button hints, Info groups, Games takes Game lists, Orientation's three values).
-- [ ] Layouts pictures: Home's Carousel picture shows its side (Vertical left / right), as the game lists' does; the Top row picture follows Layout icon and Details icon too.
 - [ ] Settings' tablet check uses the whole window (Home's face rule): check it agrees with Home on the Fold unfolded and a tablet near the 600 dp line.
 - [ ] AppSettings KDoc for menuExtraInfo / menuHomeStats still names the old rows; settle when menuExtraInfo retires. sameSettingsRow could compare SettingsRow.info if rows ever follow an Info group.
 - [ ] Device look at the new pages (group labels, indented rows) on the Nova, the Fold folded and unfolded (Info rows leave on the tablet), nx_333.

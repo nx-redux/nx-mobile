@@ -97,6 +97,12 @@ class SettingsTouchRowsTest {
         assertFalse(settingsTouchRow(SettingsRow(SettingsKind.SAVES, "Saves"), null).adds)
     }
 
+    @Test fun pickUpAgainAndTheTopRowIconsDescribeThemselves() {
+        assertEquals("Games you last played over two weeks ago", settingsTouchRow(SettingsRow(SettingsKind.SHELF_SHOWN, "Pick up again", "Show", shelf = HomeShelf.PICK_UP), null).info)
+        assertTrue("SELECT" in settingsTouchRow(SettingsRow(SettingsKind.RECENT_ICON, "Recent icon", "Show"), null).fullInfo)
+        assertTrue("START" in settingsTouchRow(SettingsRow(SettingsKind.SEARCH_ICON, "Search icon", "Show"), null).fullInfo)
+    }
+
     // No help, reset or onboarding text names the Extra info row: each page's Info group took its place.
     @Test fun noTextNamesTheRemovedExtraInfoRow() {
         val reset = settingsTouchRow(SettingsRow(SettingsKind.RESET_DEFAULTS, "Reset to defaults"), null, SettingsSection.MAIN_MENU)

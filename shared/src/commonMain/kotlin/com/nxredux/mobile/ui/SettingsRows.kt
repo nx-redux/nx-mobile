@@ -1,5 +1,10 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.setTitleShown
+import com.nxredux.mobile.settings.titleShown
+import com.nxredux.mobile.settings.TitlePage
+import com.nxredux.mobile.settings.TitleKey
+import com.nxredux.mobile.settings.TitleElement
 import com.nxredux.mobile.settings.setInfoShown
 import com.nxredux.mobile.settings.infoShown
 import com.nxredux.mobile.settings.InfoPage
@@ -419,6 +424,9 @@ internal class SettingsRows(
             SettingsKind.BUTTON_HINTS -> flip(s.menuButtonHints, show = true) { s.menuButtonHints = it }
             SettingsKind.TAB_WORDS -> flip(s.menuTabWords, show = true) { s.menuTabWords = it }
             SettingsKind.INFO_SHOWN -> row.info?.let { key -> flip(s.infoShown(key), show = true) { s.setInfoShown(key, it) } }
+            SettingsKind.TITLE_SHOWN -> row.title?.let { key -> flip(s.titleShown(key), show = true) { s.setTitleShown(key, it) } }
+            SettingsKind.RECENT_ICON -> flip(s.menuRecentIcon, show = true) { s.menuRecentIcon = it }
+            SettingsKind.SEARCH_ICON -> flip(s.menuSearchIcon, show = true) { s.menuSearchIcon = it }
             // Home's rows hold the stats cards (and the tablet dock fits its tools by them): rebuilt, as a shelf's Show / Hide.
             SettingsKind.HOME_STATS -> flip(s.menuHomeStats, show = true, after = { host.rebuildHomeTab(); host.refreshSettings() }) { s.menuHomeStats = it }
             SettingsKind.LAYOUT_OPTIONS -> flip(s.gameListLayoutOptions, show = true) { s.gameListLayoutOptions = it }   // a game list's icons
@@ -591,7 +599,7 @@ internal class SettingsRows(
             SettingsRow(group.opener!!, group.label, if (!tabSetting(c)) "Hidden"
                 else menuStyleLabel(if (c == MenuCategory.GAMES) host.gameListLayout().first else MenuStyles.styleOf(s.menuStyles, c)))   // Games follows the game lists
         }
-        val topRow = listOf(s.menuTabWords, s.menuPageTitle, s.gameListLayoutOptions, s.gameListAchievementsPanel)
+        val topRow = listOf(s.menuTabWords, s.menuRecentIcon, s.menuSearchIcon, s.gameListLayoutOptions, s.gameListAchievementsPanel)
         val topSummary = when {
             topRow.all { it } -> "Show"
             topRow.none { it } -> "Hide"
@@ -615,7 +623,7 @@ internal class SettingsRows(
         val s = deps.settings
         val on = tabSetting(c)
         val visible = SettingsRow(SettingsKind.TAB_SHOWN, "Visible", showHide(on), category = c)
-        if (c == MenuCategory.GAMES) return listOf(visible) + gameListLayoutRows() + group("Info", infoRows(InfoPage.GAMES))
+        if (c == MenuCategory.GAMES) return listOf(visible) + gameListLayoutRows() + titleRows(TitlePage.GAMES) + group("Info", infoRows(InfoPage.GAMES))
         val appIcons = SettingsRow(SettingsKind.APP_ICONS, "App icons", s.appIconStyle.label).takeIf { c == MenuCategory.TOOLS }
         if (!on) return listOfNotNull(visible, appIcons)
         val style = MenuStyles.styleOf(s.menuStyles, c)
@@ -648,7 +656,7 @@ internal class SettingsRows(
         val stats = SettingsRow(SettingsKind.HOME_STATS, "Stats", showHide(s.menuHomeStats)).takeIf { c == MenuCategory.HOME }
         val info = if (c != MenuCategory.HOME) emptyList() else group("Info", infoRows(InfoPage.HOME) + listOfNotNull(stats))
         return listOf(visible, SettingsRow(SettingsKind.MENU_STYLE, "Layout", menuStyleLabel(style), category = c)) +
-            styleGroup(style, options) + shelves + info + listOfNotNull(appIcons)
+            styleGroup(style, options) + shelves + titleRows(titlePageOf(c)) + info + listOfNotNull(appIcons)
     }
 
     /**
@@ -686,12 +694,27 @@ internal class SettingsRows(
         }
     }
 
-    /** The top row's group: the tab names, a game list's title, and a game list's two icons. */
+    /** A page's Page title group: its name and its count, each shown or hidden; none for a page without a title. */
+    private fun titleRows(page: TitlePage?): List<SettingsRow> = if (page == null) emptyList() else group("Page title", TitleElement.entries.map { e ->
+        val key = TitleKey(page, e)
+        SettingsRow(SettingsKind.TITLE_SHOWN, e.label, showHide(deps.settings.titleShown(key)), title = key)
+    })
+
+    private fun titlePageOf(c: MenuCategory): TitlePage? = when (c) {
+        MenuCategory.GAMES -> TitlePage.GAMES
+        MenuCategory.CONSOLES -> TitlePage.CONSOLES
+        MenuCategory.COLLECTIONS -> TitlePage.COLLECTIONS
+        MenuCategory.TOOLS -> TitlePage.TOOLS
+        else -> null
+    }
+
+    /** The top row's group: the tab names, then its icons in their order there. */
     private fun layoutTopRowRows(): List<SettingsRow> {
         val s = deps.settings
         return listOf(
             SettingsRow(SettingsKind.TAB_WORDS, "Tabs", showHide(s.menuTabWords)),
-            SettingsRow(SettingsKind.PAGE_TITLE, "Game list title", showHide(s.menuPageTitle)),
+            SettingsRow(SettingsKind.RECENT_ICON, "Recent icon", showHide(s.menuRecentIcon)),
+            SettingsRow(SettingsKind.SEARCH_ICON, "Search icon", showHide(s.menuSearchIcon)),
             // Hidden: the layout changes in Layouts only.
             SettingsRow(SettingsKind.LAYOUT_OPTIONS, "Layout icon", showHide(s.gameListLayoutOptions)),
             // Hidden: X and the game's menu still open the Details panel.
@@ -708,21 +731,6 @@ internal class SettingsRows(
 
     /** A tab picture's Consoles background: the setting's on Consoles, the default on the other tabs (they have none). */
     private fun consoleShotArt(c: MenuCategory): ConsoleArt = if (c == MenuCategory.CONSOLES) deps.settings.consoleArt else ConsoleArt.CONTROLLER
-
-    /** A Layouts group's picture of its values: a shown tab's layout, the game lists', the title and hints, the Game Switcher's; else none. */
-    fun layoutShot(section: SettingsSection): LayoutShot? {
-        val s = deps.settings
-        section.tab?.let { c ->
-            if (c == MenuCategory.GAMES) return gameListsShot()   // every game list's layout, never menuStyles; shown with the tab hidden too
-            if (!tabSetting(c)) return null
-            return tabShot(c)
-        }
-        return when (section) {
-            SettingsSection.LAYOUT_TOP_ROW, SettingsSection.LAYOUT_BUTTON_HINTS -> LayoutShot.Chrome(s.menuPageTitle, s.menuButtonHints)
-            SettingsSection.LAYOUT_SWITCHER -> LayoutShot.Switcher(s.switcherLayout)
-            else -> null
-        }
-    }
 
     /** [c]'s tab as its layout rows set it. */
     fun tabShot(c: MenuCategory): LayoutShot.Tab {
@@ -835,9 +843,9 @@ internal fun layoutButtonHintRows(buttonHints: Boolean, netplay: Boolean, netpla
     SettingsRow(SettingsKind.HINT_SHOWN, "Netplay hint", showHide(netplayHint), hint = NxButton.Y, indent = true).takeIf { buttonHints && netplay },
 )
 
-/** A group label and its rows set in under it; nothing when there are no rows. */
+/** A group label and its rows; nothing when there are no rows. */
 internal fun group(label: String, rows: List<SettingsRow>): List<SettingsRow> =
-    if (rows.isEmpty()) emptyList() else listOf(SettingsRow(SettingsKind.SECTION, label)) + rows.map { it.copy(indent = true) }
+    if (rows.isEmpty()) emptyList() else listOf(SettingsRow(SettingsKind.SECTION, label)) + rows
 
 /** A layout's own options under its name: a cut-out Carousel's are the Carousel's. */
 internal fun styleGroup(style: MenuStyle, rows: List<SettingsRow>): List<SettingsRow> =

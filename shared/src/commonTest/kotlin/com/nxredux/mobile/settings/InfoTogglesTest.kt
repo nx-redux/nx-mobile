@@ -34,6 +34,22 @@ class InfoTogglesTest {
         assertNull(InfoKey.fromStored("garbage"))
     }
 
+    @Test fun page_title_keys_round_trip_and_page_title_off_hides_them_all() {
+        val all = TitlePage.entries.flatMap { p -> TitleElement.entries.map { TitleKey(p, it) } }
+        assertEquals(8, all.size)
+        all.forEach { assertEquals(it, TitleKey.fromStored(it.stored)) }
+        assertEquals("TOOLS.COUNT", TitleKey(TitlePage.TOOLS, TitleElement.COUNT).stored)
+        assertNull(TitleKey.fromStored("HOME.NAME"))
+        assertEquals(listOf("Name", "Count"), TitleElement.entries.map { it.label })
+        assertEquals(emptySet(), InfoToggles.titleHiddenAfterPageTitle(true))
+        assertEquals(all.toSet(), InfoToggles.titleHiddenAfterPageTitle(false))
+        val s = FakeAppSettings()
+        assertTrue(s.titleHidden.isEmpty() && s.menuRecentIcon && s.menuSearchIcon)
+        s.setTitleShown(TitleKey(TitlePage.TOOLS, TitleElement.NAME), false)
+        assertFalse(s.titleShown(TitleKey(TitlePage.TOOLS, TitleElement.NAME)))
+        assertTrue(s.titleShown(TitleKey(TitlePage.CONSOLES, TitleElement.NAME)))
+    }
+
     @Test fun fake_defaults_and_one_toggle_flips_alone() {
         val s = FakeAppSettings()
         assertTrue(s.infoHidden.isEmpty())

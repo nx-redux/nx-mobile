@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.TitleElement
 import com.nxredux.mobile.settings.InfoElement
 import com.nxredux.mobile.ui.nx.HomeShelf
 import com.nxredux.mobile.ui.nx.NxButton
@@ -152,6 +153,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         HomeShelf.NEW -> SettingText("Games found in the last 30 days", "Home's shelf of games found in the last 30 days")
         HomeShelf.NOT_STARTED -> SettingText("Games you have never played")   // the line says it all: no info icon
         HomeShelf.MOST_PLAYED -> SettingText("Games you have played the longest")
+        HomeShelf.PICK_UP -> SettingText("Games you last played over two weeks ago")
         else -> SettingText("")
     }
     SettingsKind.HOME_STATS -> SettingText(
@@ -210,6 +212,13 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         "Show puts the info icon and X hint on game lists. Hide removes them; X still opens the panel and the game's " +
             "MENU menu gains a Details item. Two screens: the trophy and Achievements, for a set.",
     )
+    SettingsKind.RECENT_ICON -> SettingText("The Recent icon in the top row", "Hide removes the Recent icon from the top row. SELECT still opens Recent.")
+    SettingsKind.SEARCH_ICON -> SettingText("The Search icon in the top row", "Hide removes the Search icon from the top row. START still opens Search.")
+    SettingsKind.TITLE_SHOWN -> when (row.title?.element) {
+        TitleElement.NAME -> SettingText("The name over the page", "A game list's console or collection name, or the selected item's name on a tab. Its room stays empty, so nothing moves.")
+        TitleElement.COUNT -> SettingText("Where you are in the list", "The place and the total, such as 3 / 15. Its room stays empty, so nothing moves.")
+        null -> SettingText("")
+    }
     SettingsKind.INFO_SHOWN -> {
         val all = " On a tablet and on two screens everything shows."
         when (row.info?.element) {

@@ -227,6 +227,11 @@ class AndroidAppSettings(context: Context) : AppSettings {
         get() = prefs.getStringSet(KEY_INFO_HIDDEN, null)?.mapNotNullTo(LinkedHashSet(), InfoKey::fromStored) ?: emptySet()
         set(value) = prefs.edit { putStringSet(KEY_INFO_HIDDEN, value.mapTo(HashSet()) { it.stored }) }
     override var menuTabWords: Boolean by bool(KEY_MENU_TAB_WORDS, MenuStyles.DEFAULT_TAB_WORDS)
+    override var titleHidden: Set<TitleKey>
+        get() = prefs.getStringSet(KEY_TITLE_HIDDEN, null)?.mapNotNullTo(LinkedHashSet(), TitleKey::fromStored) ?: emptySet()
+        set(value) = prefs.edit { putStringSet(KEY_TITLE_HIDDEN, value.mapTo(HashSet()) { it.stored }) }
+    override var menuRecentIcon: Boolean by bool(KEY_MENU_RECENT_ICON, true)
+    override var menuSearchIcon: Boolean by bool(KEY_MENU_SEARCH_ICON, true)
     override var gameListLayoutOptions: Boolean by bool(KEY_GAME_LIST_LAYOUT_OPTIONS, true)
     override var gameListAchievementsPanel: Boolean by bool(KEY_GAME_LIST_ACHIEVEMENTS_PANEL, true)
 
@@ -384,13 +389,18 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     companion object {
         /**
-         * Once, while no Info group has been stored: the old Extra info becomes every page's Info toggles ([InfoToggles]).
-         * Extra info's own key stays.
+         * Once each, while not stored yet: the old Extra info becomes every page's Info toggles, the old Page title every
+         * page's Page title toggles ([InfoToggles]). The old keys stay.
          */
         internal fun moveExtraInfoToInfoToggles(prefs: SharedPreferences) {
-            if (prefs.contains(KEY_INFO_HIDDEN)) return
-            val hidden = InfoToggles.hiddenAfterExtraInfo(prefs.getBoolean(KEY_MENU_EXTRA_INFO, MenuStyles.DEFAULT_EXTRA_INFO))
-            prefs.edit { putStringSet(KEY_INFO_HIDDEN, hidden.mapTo(HashSet()) { it.stored }) }
+            if (!prefs.contains(KEY_INFO_HIDDEN)) {
+                val hidden = InfoToggles.hiddenAfterExtraInfo(prefs.getBoolean(KEY_MENU_EXTRA_INFO, MenuStyles.DEFAULT_EXTRA_INFO))
+                prefs.edit { putStringSet(KEY_INFO_HIDDEN, hidden.mapTo(HashSet()) { it.stored }) }
+            }
+            if (!prefs.contains(KEY_TITLE_HIDDEN)) {
+                val hidden = InfoToggles.titleHiddenAfterPageTitle(prefs.getBoolean(KEY_MENU_PAGE_TITLE, MenuStyles.DEFAULT_PAGE_TITLE))
+                prefs.edit { putStringSet(KEY_TITLE_HIDDEN, hidden.mapTo(HashSet()) { it.stored }) }
+            }
         }
 
         /**
@@ -486,6 +496,9 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_MENU_HOME_STATS = "menu_home_stats"
         private const val KEY_INFO_HIDDEN = "info_hidden"
         private const val KEY_MENU_TAB_WORDS = "menu_tab_words"
+        private const val KEY_TITLE_HIDDEN = "title_hidden"
+        private const val KEY_MENU_RECENT_ICON = "menu_recent_icon"
+        private const val KEY_MENU_SEARCH_ICON = "menu_search_icon"
         private const val KEY_GAME_LIST_LAYOUT_OPTIONS = "game_list_layout_options"
         private const val KEY_GAME_LIST_ACHIEVEMENTS_PANEL = "game_list_achievements_panel"
         private const val KEY_MAIN_MENU_TIP_HIDDEN = "main_menu_tip_hidden"

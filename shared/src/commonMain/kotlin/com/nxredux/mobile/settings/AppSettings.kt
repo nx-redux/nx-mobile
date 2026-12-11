@@ -465,6 +465,18 @@ interface AppSettings {
     var infoHidden: Set<InfoKey>
         get() = emptySet()
         set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → each page's Page title group: the names and counts hidden there ([TitleKey]); empty, everything shows. */
+    var titleHidden: Set<TitleKey>
+        get() = emptySet()
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → Top row → Recent icon; hidden, SELECT still opens Recent. */
+    var menuRecentIcon: Boolean
+        get() = true
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → Top row → Search icon; hidden, START still opens Search. */
+    var menuSearchIcon: Boolean
+        get() = true
+        set(@Suppress("UNUSED_PARAMETER") value) {}
     /** Layouts → Top row → Tabs: the tab names in the top row; hidden, the row and its icons stay where they are. */
     var menuTabWords: Boolean
         get() = MenuStyles.DEFAULT_TAB_WORDS

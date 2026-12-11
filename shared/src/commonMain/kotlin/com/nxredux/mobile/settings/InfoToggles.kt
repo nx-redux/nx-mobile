@@ -25,14 +25,41 @@ data class InfoKey(val page: InfoPage, val element: InfoElement) {
     }
 }
 
+/** A page with a Page title group: a game list's name and place, or a tab's selected item's name and count. GAMES covers every game list. */
+enum class TitlePage { GAMES, CONSOLES, COLLECTIONS, TOOLS }
+
+enum class TitleElement(val label: String) { NAME("Name"), COUNT("Count") }
+
+data class TitleKey(val page: TitlePage, val element: TitleElement) {
+    val stored: String get() = "${page.name}.${element.name}"
+
+    companion object {
+        fun fromStored(s: String): TitleKey? {
+            val page = TitlePage.entries.firstOrNull { s.startsWith("${it.name}.") } ?: return null
+            val element = TitleElement.entries.firstOrNull { it.name == s.substringAfter('.') } ?: return null
+            return TitleKey(page, element)
+        }
+    }
+}
+
 object InfoToggles {
     /** What a player's old Extra info leaves hidden: with it off, every page's every element, so their menus look the same. */
     fun hiddenAfterExtraInfo(extraInfo: Boolean): Set<InfoKey> =
         if (extraInfo) emptySet() else InfoPage.entries.flatMapTo(LinkedHashSet()) { p -> p.elements.map { InfoKey(p, it) } }
+
+    /** What a player's old Page title leaves hidden: with it off, every page's name and count. */
+    fun titleHiddenAfterPageTitle(pageTitle: Boolean): Set<TitleKey> =
+        if (pageTitle) emptySet() else TitlePage.entries.flatMapTo(LinkedHashSet()) { p -> TitleElement.entries.map { TitleKey(p, it) } }
 }
 
 fun AppSettings.infoShown(key: InfoKey): Boolean = key !in infoHidden
 
 fun AppSettings.setInfoShown(key: InfoKey, on: Boolean) {
     infoHidden = if (on) infoHidden - key else infoHidden + key
+}
+
+fun AppSettings.titleShown(key: TitleKey): Boolean = key !in titleHidden
+
+fun AppSettings.setTitleShown(key: TitleKey, on: Boolean) {
+    titleHidden = if (on) titleHidden - key else titleHidden + key
 }

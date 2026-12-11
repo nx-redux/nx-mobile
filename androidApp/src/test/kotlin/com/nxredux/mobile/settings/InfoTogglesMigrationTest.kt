@@ -39,6 +39,15 @@ class InfoTogglesMigrationTest {
         assertEquals(shownAgain, p.hidden())
     }
 
+    @Test fun pageTitleOffBecomesEveryPageTitleHiddenOnce() {
+        val p = prefs("menu_page_title" to false)
+        AndroidAppSettings.moveExtraInfoToInfoToggles(p)
+        assertEquals(InfoToggles.titleHiddenAfterPageTitle(false).map { it.stored }.toSet(), p.getStringSet("title_hidden", null))
+        p.edit().putStringSet("title_hidden", mutableSetOf()).apply()
+        AndroidAppSettings.moveExtraInfoToInfoToggles(p)
+        assertEquals(emptySet<String>(), p.getStringSet("title_hidden", null))
+    }
+
     @Test fun unsetOrOnExtraInfoLeavesEverythingShownAndMarksTheMoveDone() {
         for (p in listOf(prefs(), prefs("menu_extra_info" to true))) {
             AndroidAppSettings.moveExtraInfoToInfoToggles(p)
