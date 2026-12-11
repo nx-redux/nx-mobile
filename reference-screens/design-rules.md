@@ -98,7 +98,8 @@ each only with an item beyond ([CarouselGrounds]); a horizontal Carousel has non
 Carousel Home's: no header, its box the content area, the hints over the bottom row, a console list's title in its top
 row; a Backdrop's picture full-bleed at 15% opacity ([BACKDROP_OPACITY], no dim layer or shade), the same under the
 rows; over a Backdrop the rows' ground and the fades' row end are 50% black ([BACKDROP_ROW_ALPHA], [rowGroundAlpha]), not 90%, so the
-picture shows through them, easing between the two as a Backdrop page comes or goes, and they still meet with no seam. The caption is three lines at most: the console in grey (the Games
+picture shows through them, easing between the two as a Backdrop page comes or goes, and they still meet with no seam. The caption is three lines at most, the name at 18 sp and the grey rows at 80% of it; on a small screen
+(under 360 dp tall) a centred caption is 16 sp with its rows at 75% ([nxCaptionNameSize], [nxCaptionInfoShare]): the console in grey (the Games
 tab's only), the name (up to two lines beside a small screen's card), then the stats on one row, the Grid name line's
 ([gameListHeaderLine]: the play time, else achievements, else genre · year · publisher). On a small screen the left-anchored row as Home's: beside a tall card the
 caption sits over the side cards (the name on up to two lines; the side cards shrink a little for the console line),

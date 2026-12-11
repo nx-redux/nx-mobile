@@ -100,20 +100,22 @@ private fun GameListCarousel(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val font = LocalNxFont.current
         // The selected title follows Appearance → Text size, its rows at the vertical stack's share of it ([StackCaption]).
-        val nameSize = nxCardTitleSize()
+        val nameSize = nxCaptionNameSize()
+        val infoShare = nxCaptionInfoShare()
         val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center)
-        val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * STACK_INFO_SHARE, textAlign = TextAlign.Center)
+        val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * infoShare, textAlign = TextAlign.Center)
         val (nameOnlyH, rowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
         val nameH = nameOnlyH + captionOverRoom(rowH)   // the room kept for the caption holds the line over the name
         val area = maxHeight.value
         val bodyW = maxWidth.value
         if (carouselLeftAnchored(area)) {
             // A small screen's name at the page title's size: the caption sits beside the title, not under a card.
-            val leftNameSize = nameSize * LEFT_NAME_SHARE
-            val (leftNameH, leftRowH) = rememberCaptionLineHeights(nameStyle.copy(fontSize = leftNameSize), infoStyle)
+            val leftNameSize = nxCardTitleSize() * LEFT_NAME_SHARE
+            val leftInfoSize = nxCardTitleSize() * STACK_INFO_SHARE
+            val (leftNameH, leftRowH) = rememberCaptionLineHeights(nameStyle.copy(fontSize = leftNameSize), infoStyle.copy(fontSize = leftInfoSize))
             LeftGameListCarousel(
                 tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge,
-                layoutKey, drained, cardAspect, area, bodyW, leftNameSize, nameSize * STACK_INFO_SHARE, leftNameH, leftRowH, constraints.maxWidth, itemOverride,
+                layoutKey, drained, cardAspect, area, bodyW, leftNameSize, leftInfoSize, leftNameH, leftRowH, constraints.maxWidth, itemOverride,
             )
             return@BoxWithConstraints
         }

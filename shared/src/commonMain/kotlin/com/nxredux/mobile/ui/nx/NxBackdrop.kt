@@ -435,7 +435,12 @@ internal fun backdropPictureDelayMs(shown: String?, next: String?): Long =
 fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier, tallWide: Boolean = false) {
     val ground = LocalNxColors.current.background
     val edges = LocalRowEdges.current
-    DisposableEffect(edges) { edges.backdrops++; onDispose { edges.backdrops-- } }
+    // Counted only while its page can be seen: the main menu keeps its other tabs composed, hidden.
+    val inView = pageInView()
+    DisposableEffect(edges, inView) {
+        if (inView) edges.backdrops++
+        onDispose { if (inView) edges.backdrops-- }
+    }
     // Black first; the url a frame later, so it fades in. Each picture keeps its own placing while it crossfades out.
     var target by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     LaunchedEffect(url, tallWide) {
@@ -478,7 +483,7 @@ internal const val BACKDROP_OPACITY = 0.15f
 
 /**
  * Where the top row's ground ends, window px ([MenuTopRow] reports it): the page's top fade starts on that pixel
- * ([HomeTopFade]). [backdrops]: Backdrop pictures composed now ([NxBackdropPicture]), which lighten the rows ([rowGroundAlpha]).
+ * ([HomeTopFade]). [backdrops]: Backdrop pictures in view now ([NxBackdropPicture]), which lighten the rows ([rowGroundAlpha]).
  */
 class RowEdges {
     var topRowFoot by mutableFloatStateOf(Float.NaN)
@@ -557,11 +562,11 @@ fun NxBackdrop(
         // so the row does too.
         val font = LocalNxFont.current
         val shadow = Shadow(colors.background, blurRadius = 6f)
-        val nameSize = 18.sp * nxTextScale()
+        val nameSize = nxCaptionNameSize()
         val nameStyle = TextStyle(
             fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center, shadow = shadow,
         )
-        val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * 0.8f, textAlign = TextAlign.Center, shadow = shadow)
+        val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * nxCaptionInfoShare(), textAlign = TextAlign.Center, shadow = shadow)
         // A games caption keeps the info rows the game list Carousel keeps on this screen ([gameCaptionRowCount], its
         // Portrait cards'), so both horizontal drawings read the same; the gap before each row is the Carousel's too.
         val (nameOnlyH, infoRowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
