@@ -85,7 +85,7 @@ internal interface HomeHost {
     fun resolveOne(path: String): Listed?
     /** Home's shelves for [inputs] now ([AppState]'s shelvesFor). */
     fun shelvesFor(inputs: HomeInputs): List<Pair<HomeShelf, List<Listed>>>
-    /** A shelf game's own badge ([MainRow.Shelf.tag]): Most played's play time; null for the rest. */
+    /** A shelf game's own badge ([MainRow.Shelf.tag]): Most played's play time, Pick up again's last played; null for the rest. */
     fun shelfTag(shelf: HomeShelf, game: Listed): String? = null
     /** The Home tab rebuilt from what it was last built from (new stats). */
     fun rebuildHomeTab()
@@ -94,6 +94,8 @@ internal interface HomeHost {
     fun switchTab(step: Int)
     /** Layouts → Home stats: the This month and Most played cards show. */
     fun homeCards(): Boolean = true
+    /** Carousel Home stood on end (Layouts → Home → Orientation: Vertical). */
+    fun homeVertical(): Boolean = false
     /** The library's games and consoles, for All games and Welcome. */
     fun libraryCounts(): Pair<Int, Int> = 0 to 0
     /** The four games added last to the library, newest first: All games' mosaic. */
@@ -163,8 +165,8 @@ internal class HomeController(
         val style = host.homeStyle()
         val u = homeUnits(homeFrameNow())
         val tv = u.face == HomeFace.TV
-        // The Carousel keeps its cards in the row on a tablet too: its strip has the tools alone.
-        val chips = host.homeCards() && style != MenuStyle.CAROUSEL && style != MenuStyle.BACKDROP
+        // The cards are the tablet dock's chips, every style there (its Carousel sits in the Grid's frame).
+        val chips = host.homeCards() && (tv || style != MenuStyle.CAROUSEL && style != MenuStyle.BACKDROP)
         return homeRows(built, style, if (tv) homeDockFit(u, chips) else homeToolsFit(u), host.homeCards(), tv)
     }
 
@@ -297,7 +299,7 @@ internal class HomeController(
         if (prev is MainRow.PinnedTool || prev is MainRow.MoreTools) homeToolIn(prev, to.rows, pinnedTools())?.let { return it }
         if (prev is MainRow.Continue || prev == MainRow.PickAGame) return homeInitialIndex(to.rows)
         homeFind(prev, to.rows)?.let { return it }
-        val tv = homeUnits(homeFrameNow()).face == HomeFace.TV && host.homeStyle() != MenuStyle.CAROUSEL && host.homeStyle() != MenuStyle.BACKDROP
+        val tv = homeUnits(homeFrameNow()).face == HomeFace.TV
         val end = homeGridEnd(to.rows, tv)
         val wasGame = at < homeGridEnd(from.rows, tv)
         return when {
@@ -324,8 +326,9 @@ internal class HomeController(
         val sel = selection.value
         when (val m = homeGridStep(sel.index, shape, button)) {
             is HomeMove.To -> {
-                // A held key stops at the grid's edge: only a fresh press wraps between the grid and the strip.
-                if (repeat && (m.index in shape.strip) != (sel.index in shape.strip)) return true
+                // A held key stops at the grid's edge: only a fresh press wraps, between the grid and the strip or
+                // round from its top to its bottom.
+                if (repeat && ((m.index in shape.strip) != (sel.index in shape.strip) || wrapped(button, sel.index, m.index))) return true
                 if (m.index != sel.index) { selection.value = sel.copy(index = m.index); noteHomeFocus(m.index, s.rows); host.refreshResume() }
             }
             is HomeMove.SwitchTab -> if (!repeat) host.switchTab(m.step)
@@ -427,11 +430,16 @@ internal class HomeController(
     private fun homeCarouselMove(s: Screen.Systems, button: NxButton, repeat: Boolean): Boolean {
         _homeHeld.value = repeat
         val sel = selection.value
-        val cards = homeGridEnd(s.rows, tv = false)
+        // On a tablet the row is the games, the dock (tools and chips) under it, and it always runs across.
+        val tv = homeUnits(homeFrameNow()).face == HomeFace.TV
+        val cards = homeGridEnd(s.rows, tv)
         val strip = cards until s.rows.size
         if (sel.index < cards) carouselBack = sel.index
-        if (repeat && (button == NxButton.UP || button == NxButton.DOWN)) return true   // a held key never crosses to or from the strip
-        when (val m = homeCarouselStep(sel.index, cards, button, strip, carouselBack)) {
+        val vertical = host.homeVertical() && !tv
+        val m = homeCarouselStep(sel.index, cards, button, strip, carouselBack, vertical)
+        // A held key never crosses to or from the strip.
+        if (repeat && m is HomeCarouselMove.To && (m.index in strip) != (sel.index in strip)) return true
+        when (m) {
             is HomeCarouselMove.To -> if (m.index != sel.index) { selection.value = sel.copy(index = m.index); noteHomeFocus(m.index, s.rows); host.refreshResume() }
             is HomeCarouselMove.SwitchTab -> if (!repeat) host.switchTab(m.step)
             HomeCarouselMove.Stay -> Unit
@@ -457,8 +465,16 @@ internal fun homeToolIn(prev: MainRow, rows: List<MainRow>, pinned: List<ToolRow
 /** Whether [row] is one of the tools strip's squares. */
 internal fun homeStripRow(row: MainRow): Boolean = row is MainRow.PinnedTool || row is MainRow.MoreTools
 
-/** A grid item's width in units: Continue (or Welcome) 4, every other 2; on the tablet every game 2, six across. */
-internal fun homeItemUnits(row: MainRow, tv: Boolean = false): Int = if (!tv && (row is MainRow.Continue || row == MainRow.PickAGame)) 4 else 2
+/**
+ * A grid item's width in units: Continue (or Welcome) 4, every other 2; with [landscape] games every game and the
+ * stat cards 4 too; on the tablet every game 2, six across, or with [landscape] games 4, three across.
+ */
+internal fun homeItemUnits(row: MainRow, tv: Boolean = false, landscape: Boolean = false): Int = when {
+    tv -> if (landscape) 4 else 2
+    row is MainRow.Continue || row == MainRow.PickAGame -> 4
+    landscape && (row is MainRow.Pin || row is MainRow.Shelf || row == MainRow.MonthCard || row == MainRow.MostPlayedCard) -> 4
+    else -> 2
+}
 
 /** Where Home's grid items end in [rows]: the first strip square, or on the tablet ([tv]) the first dock chip. */
 internal fun homeGridEnd(rows: List<MainRow>, tv: Boolean): Int =
@@ -469,6 +485,10 @@ internal fun homeGridShape(rows: List<MainRow>, u: HomeUnits): HomeNavShape {
     val tv = u.face == HomeFace.TV
     val end = homeGridEnd(rows, tv)
     val strip = (end until rows.size).toList()
-    val shape = homeNavShape(rows.take(end).map { homeItemUnits(it, tv) }, strip, u)
+    val shape = homeNavShape(rows.take(end).map { homeItemUnits(it, tv, u.landscape) }, strip, u)
     return if (tv) shape.copy(stripX = homeDockCentres(rows.drop(end), u)) else shape
 }
+
+/** Whether UP from [from] to [to] went down the list, or DOWN went up it: a wrap round its ends. */
+internal fun wrapped(button: NxButton, from: Int, to: Int): Boolean =
+    button == NxButton.UP && to > from || button == NxButton.DOWN && to < from

@@ -22,7 +22,7 @@ class CutOutRowGapTest {
         gameCarouselPlace(h, w, carouselCardAspect(CarouselArt.PORTRAIT), captionH(w, h), gameCaptionH(nameH, rowH, 1)).g
 
     private fun cutOutRow(w: Float, h: Float): RowGeometry {
-        val band = backdropRowPlace(BackdropSlot.BOX, true, h, 0f, captionH(w, h), bodyW = w).g
+        val band = backdropRowPlace(BackdropSlot.BOX, true, h, captionH(w, h), bodyW = w).g
         return cutOutRow(band, h, w, captionH(w, h), gameCaptionH(nameH, rowH, 1))
     }
 
@@ -182,9 +182,11 @@ class CutOutRowGapTest {
     // of empty room; the block stays centred.
     @Test fun wheel_and_mix_rows_take_their_own_shape_at_a_cards_size() {
         for ((w, h) in screens) {
-            fun card(a: CarouselArt) = gameCarouselPlace(h, w, carouselCardAspect(a), captionH(w, h), gameCaptionH(nameH, rowH, 1)).g
+            // The card counted with the row's own, wider gap to its caption, so the block keeps the card's margins.
+            val more = (backdropCaptionGap(h, captionH(w, h)) - CAPTION_GAP).coerceAtLeast(0f)
+            fun card(a: CarouselArt) = gameCarouselPlace(h, w, carouselCardAspect(a), captionH(w, h) + more, gameCaptionH(nameH, rowH, 1) + more).g
             fun row(a: CarouselArt) = backdropRowPlace(
-                BackdropSlot.BOX, true, h, 0f, captionH(w, h), bodyW = w,
+                BackdropSlot.BOX, true, h, captionH(w, h), bodyW = w,
                 room = cutOutRoom(a, h, w, captionH(w, h), gameCaptionH(nameH, rowH, 1)),
             )
             val wheel = row(CarouselArt.WHEEL)
@@ -195,6 +197,8 @@ class CutOutRowGapTest {
             assertEquals(mix.g.itemH * MIX_TYPICAL_ASPECT, mix.g.itemW, 1e-3f)
             for (r in listOf(wheel, mix)) {
                 assertEquals(r.g.itemH, r.rowH, 1e-3f)
+                val spare = h - r.rowH - backdropCaptionGap(h, captionH(w, h)) - captionH(w, h)
+                assertTrue(spare >= 2 * (CAROUSEL_BLOCK_MARGIN + CAROUSEL_BLOCK_DROP) - 0.5f || r.rowH >= card(CarouselArt.SQUARE).itemH - 1f, "$w x $h: $spare")
                 assertEquals(r.place.rowTop, h - r.place.captionBottom, 1e-2f)
             }
             assertEquals(null, cutOutRoom(CarouselArt.BOX3D, h, w, captionH(w, h), gameCaptionH(nameH, rowH, 1)))

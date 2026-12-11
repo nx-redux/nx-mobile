@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
+import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.ui.nx.ConsolePad
 import com.nxredux.mobile.ui.nx.consoleLogo
 import com.nxredux.mobile.ui.nx.consolePad
@@ -43,14 +44,19 @@ sealed interface MenuBackground {
  */
 internal fun menuBackground(
     style: MenuStyle, category: MenuCategory, row: MainRow?, consoleArt: ConsoleArt = ConsoleArt.CONTROLLER, portrait: Boolean = false,
+    homeBackdrop: Boolean = false,   // Carousel Home's own Backdrop ([com.nxredux.mobile.settings.AppSettings.homeCarouselBackdrop])
 ): MenuBackground {
+    // Carousel Home: the selected game's picture under the Backdrop dim and shade, as a game list's Carousel; a stat card plain.
+    if (MenuStyles.isCarousel(style) && category == MenuCategory.HOME) {
+        return if (homeBackdrop) row.listed()?.let { gameBackground(it) }?.let(MenuBackground::Backdrop) ?: MenuBackground.Plain else MenuBackground.Plain
+    }
     if (style == MenuStyle.CAROUSEL && category == MenuCategory.CONSOLES) {
         val system = row as? MainRow.System
         return if (system != null && consoleArt == ConsoleArt.BACKGROUND) consoleBg(system)?.let(MenuBackground::Backdrop) ?: MenuBackground.Plain
         else MenuBackground.Plain
     }
     if (style != MenuStyle.LIST) return MenuBackground.Plain
-    if (category == MenuCategory.HOME) return MenuBackground.Plain   // List Home draws its game's picture itself
+    if (category == MenuCategory.HOME) return listHomeBackground(row)
     val system = row as? MainRow.System ?: return MenuBackground.Plain
     return when (consoleArt) {
         ConsoleArt.NONE -> MenuBackground.Plain
@@ -59,6 +65,14 @@ internal fun menuBackground(
         ConsoleArt.CONTROLLER -> system.systems.firstNotNullOfOrNull { consolePad(it.tag) }?.let { MenuBackground.Pad(it) }
             ?: system.systems.firstNotNullOfOrNull { consoleLogo(it.tag) }?.let(MenuBackground::Logo) ?: MenuBackground.Plain
     }
+}
+
+/** List Home's background: the selected game's, as a game list's List shows it; plain for Pick a game or a pinned tool. */
+private fun listHomeBackground(row: MainRow?): MenuBackground = when (row) {
+    is MainRow.Continue -> MenuBackground.Game(row.entry, continueFrame(row))
+    is MainRow.Pin -> MenuBackground.Game(row.entry, row.shot)
+    is MainRow.Shelf -> MenuBackground.Game(row.entry, row.shot)
+    else -> MenuBackground.Plain
 }
 
 /** A console row's own `.media/bg.png`: the row's default tag's, else any of its systems'. */

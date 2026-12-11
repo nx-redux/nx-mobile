@@ -158,15 +158,6 @@ class RowLayoutTest {
         assertEquals(ToolTileSize(38f, 13f, 6f), gridToolSize(portrait = true))
     }
 
-    // Page title hidden: the rows take the title's 44 dp room into their box, sized from the box less the room (the
-    // shown title's body), the block centred in the whole box.
-    @Test fun aHiddenTitleSizesFromTheShownBodyOnly() {
-        val e = 0.01f
-        assertEquals(291f, titleRoomSizingBody(291f, 0f), e)        // the title shown: the box itself
-        assertEquals(291f, titleRoomSizingBody(291f + 44f, 44f), e)
-        assertEquals(0f, titleRoomSizingBody(20f, 44f), e)          // never negative
-    }
-
     @Test fun theCarouselRowIsHeldToItsCapAndCentred() {
         val e = 0.01f
         for (body in listOf(242f, 291f, 344f, 423f, 616f)) for (caption in listOf(0f, 60f, 74f)) {
@@ -175,28 +166,6 @@ class RowLayoutTest {
             assertEquals(min(raw.itemW, CAROUSEL_MAX_W), shown.g.itemW, e)              // held to the Carousel's cap
             assertEquals(raw.itemW / raw.itemH, shown.g.itemW / shown.g.itemH, 1e-4f)
             assertEquals(rowBlockTop(body, shown.g.itemH, caption), shown.top, e)
-        }
-    }
-
-    @Test fun aHiddenTitleKeepsTheBackdropRowAndCentresItInTheTallerBox() {
-        val e = 0.01f
-        val room = 44f
-        for (slot in BackdropSlot.entries) for (body in listOf(291f, 344f, 423f, 616f)) for (captionH in listOf(58f, 66f)) {
-            val captioned = slot == BackdropSlot.BOX
-            val shown = backdropRowPlace(slot, captioned, body, 0f, captionH)
-            val box = body + room
-            val hidden = backdropRowPlace(slot, captioned, box, room, captionH)
-            assertEquals(shown.g, hidden.g)                                  // the same items, neighbours and gap
-            assertEquals(shown.rowH, hidden.rowH, e)
-            assertEquals(shown.f, hidden.f, e)
-            val gap = if (captioned) BACKDROP_ROW_CAPTION_GAP * hidden.f else 0f
-            val block = hidden.rowH + GRID_RING_ROOM + gap + (if (captioned) captionH else 0f)
-            val p = hidden.place
-            assertEquals(p.rowTop, box - (p.rowTop + block), e)              // centred in the whole box
-            assertEquals(room + shown.place.rowTop - room / 2, p.rowTop, e)  // half the room higher than under the spacer
-            assertEquals(room + shown.place.captionTop - room / 2, p.captionTop, e)   // the caption with it
-            assertEquals(p.captionTop - p.rowTop, shown.place.captionTop - shown.place.rowTop, e)
-            assertTrue(p.rowTop >= GRID_RING_ROOM - e)                      // the shadow room inside the box's top
         }
     }
 
@@ -256,10 +225,10 @@ class RowLayoutTest {
         val genre = InfoLine(InfoKind.GENRE, "Platform")
         val release = InfoLine(InfoKind.RELEASE, "1991 · Sega")
         val time = InfoLine(InfoKind.TIME, "4m 6s · Today")
-        assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Name", listOf(genre, release), gameList = true))
-        assertEquals(listOf(listOf(time), listOf(release), listOf(genre)), carouselCaptionRows("Name", listOf(genre, release, time), gameList = true))
-        assertEquals(emptyList(), carouselCaptionRows(null, listOf(genre, release), gameList = true))
-        assertEquals(emptyList(), carouselCaptionRows("Name", emptyList(), gameList = true))
+        assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Name", listOf(genre, release)))
+        assertEquals(listOf(listOf(time), listOf(release), listOf(genre)), carouselCaptionRows("Name", listOf(genre, release, time)))
+        assertEquals(emptyList(), carouselCaptionRows(null, listOf(genre, release)))
+        assertEquals(emptyList(), carouselCaptionRows("Name", emptyList()))
     }
 
     // Every Art type's horizontal caption, cards and cut-outs alike, reads name, release, then the genre's pills last.
@@ -267,8 +236,8 @@ class RowLayoutTest {
         val genre = InfoLine(InfoKind.GENRE, "Racing / Driving")
         val release = InfoLine(InfoKind.RELEASE, "2001 · Nintendo")
         for (art in com.nxredux.mobile.settings.CarouselArt.entries) {
-            assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Mario Kart", listOf(genre, release), gameList = true), "$art")
-            assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Mario Kart", listOf(release, genre), gameList = true), "$art")
+            assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Mario Kart", listOf(genre, release)), "$art")
+            assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Mario Kart", listOf(release, genre)), "$art")
         }
     }
 
@@ -310,12 +279,6 @@ class RowLayoutTest {
     // likewise keep no info room, so a name may take the second line.
     @Test fun noExtraInfoLeavesTheCaptionTheNameAlone() {
         val info = listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 10"), InfoLine(InfoKind.NEXT, "Next: First"), InfoLine(InfoKind.TIME, "1h"))
-        // The trophies with Next, then the time; an empty row left out.
-        assertEquals(listOf(info.take(2), info.drop(2)), carouselCaptionRows("Name", info))
-        assertEquals(listOf(info.take(2)), carouselCaptionRows("Name", info.take(2)))
-        assertEquals(listOf(info.drop(2)), carouselCaptionRows("Name", info.drop(2)))
-        assertEquals(emptyList(), carouselCaptionRows("Name", emptyList()))
-        assertEquals(emptyList(), carouselCaptionRows(null, info))
         assertEquals(2, backdropCaptionRows(info).size)
         assertEquals(emptyList(), backdropCaptionRows(emptyList()))
         assertEquals(emptyList(), fitCaptionRows(emptyList(), emptyList(), 300f, spareLines = 3))
@@ -459,49 +422,48 @@ class RowLayoutTest {
         assertEquals(null, screenCentreLineTop(600f, null, 2.5f, 100f))
     }
 
-    // A game list Backdrop's box art slot is never wider than 30% of the body, row or stack, any orientation.
+    // A game list Backdrop's box art slot is never wider than 30% of the body: the row, and the stack sideways. Upright the
+    // stack's is the cards' column, as wide as its Carousel card ([carouselStackGeometry]).
     @Test fun backdropBoxArtIsHeldToThirtyPercentOfTheWidth() {
         for ((w, h) in listOf(411f to 620f, 360f to 500f, 900f to 330f, 1200f to 700f)) {
-            val row = backdropRowPlace(BackdropSlot.BOX, true, h, 0f, 60f, bodyW = w).g
+            val row = backdropRowPlace(BackdropSlot.BOX, true, h, 60f, bodyW = w).g
             assertTrue(row.itemW <= 0.3f * w + 1e-3f, "row $w x $h: ${row.itemW}")
             assertTrue(row.itemH <= row.itemW / PLACEHOLDER_ASPECT + 1e-3f)   // a portrait case that wide fits
             for (portrait in listOf(true, false)) {
-                val stack = backdropStackGeometry(w, h, w, h, portrait, if (portrait) 16f else 24f)
-                assertTrue(stack.slotW <= 0.3f * w + 1f, "stack $w x $h: ${stack.slotW}")   // rounded to whole dp
+                val gutter = if (portrait) 16f else 24f
+                val stack = backdropStackGeometry(w, h, w, h, portrait, gutter)
+                val most = if (stackPortraitFamily(w, h, portrait)) carouselStackGeometry(w, h, w, h, portrait, gutter).slotW else 0.3f * w
+                assertTrue(stack.slotW <= most + 1f, "stack $w x $h: ${stack.slotW}")   // rounded to whole dp
             }
         }
         // No width: the band as grown; a body wide enough keeps it.
-        val free = backdropRowPlace(BackdropSlot.BOX, true, 620f, 0f, 60f).g
-        assertEquals(free, backdropRowPlace(BackdropSlot.BOX, true, 620f, 0f, 60f, bodyW = 10_000f).g)
+        val free = backdropRowPlace(BackdropSlot.BOX, true, 620f, 60f).g
+        assertEquals(free, backdropRowPlace(BackdropSlot.BOX, true, 620f, 60f, bodyW = 10_000f).g)
     }
 
     // A caption placed by other lines than it draws ([captionDrawLimit]): with the same lines (default settings) it
     // keeps exactly the rows it keeps alone; with more, only those that fit the room under the card.
     @Test fun aCaptionPlacedByItsOwnLinesKeepsItsRows() {
         val rows = listOf(19f, 19f, 35f)
-        for (maxDrawn in listOf(1000f, 40f + 22f + 22f, 40f + 22f + 22f + 37f, 40f)) {
-            val alone = captionRowsWithin(40f, rows, 3f, maxDrawn)
-            val laid = captionDrawnHeight(40f, rows.take(alone), 3f)
-            for (room in listOf(Float.POSITIVE_INFINITY, 0f, laid, laid - 10f, 500f))
-                assertEquals(alone, captionRowsWithin(40f, rows, 3f, captionDrawLimit(maxDrawn, laid, room)), "maxDrawn=$maxDrawn room=$room")
-        }
-        // Placed by one row, three drawn: those that fit the room under the card, never past [maxDrawn].
+        val all = captionDrawnHeight(40f, rows, 3f)
+        for (room in listOf(Float.POSITIVE_INFINITY, 0f, all, all - 10f, 500f))
+            assertEquals(3, captionRowsWithin(40f, rows, 3f, captionDrawLimit(all, room)), "room=$room")
+        // Placed by one row, three drawn: those that fit the room under the card.
         val one = captionDrawnHeight(40f, rows.take(1), 3f)
-        assertEquals(2, captionRowsWithin(40f, rows, 3f, captionDrawLimit(1000f, one, 40f + 22f + 22f)))
-        assertEquals(1, captionRowsWithin(40f, rows, 3f, captionDrawLimit(1000f, one, 0f)))
-        assertEquals(2, captionRowsWithin(40f, rows, 3f, captionDrawLimit(40f + 22f + 22f, one, 1000f)))
+        assertEquals(2, captionRowsWithin(40f, rows, 3f, captionDrawLimit(one, 40f + 22f + 22f)))
+        assertEquals(1, captionRowsWithin(40f, rows, 3f, captionDrawLimit(one, 0f)))
     }
 
     // A small screen's Consoles row: the selected console (logo, controller, count) and its row at [SMALL_CONSOLE_SCALE],
     // so it doesn't crowd the title and the tabs; the other main menu rows as they are.
     @Test fun a_small_screens_consoles_row_is_a_little_smaller() {
         val box = 247f
-        val full = backdropRowPlace(BackdropSlot.LOGO, false, box, 0f, 0f, portraitW = 427f)
-        val small = backdropRowPlace(BackdropSlot.LOGO, false, box, 0f, 0f, portraitW = 427f, small = true)
+        val full = backdropRowPlace(BackdropSlot.LOGO, false, box, 0f, portraitW = 427f)
+        val small = backdropRowPlace(BackdropSlot.LOGO, false, box, 0f, portraitW = 427f, small = true)
         assertEquals(full.g.itemW * SMALL_CONSOLE_SCALE, small.g.itemW, 1e-3f)
         assertEquals(full.g.itemH * SMALL_CONSOLE_SCALE, small.g.itemH, 1e-3f)
         assertEquals(small.g.itemH, small.rowH, 1e-3f)
-        val tool = backdropRowPlace(BackdropSlot.TOOL, false, box, 0f, 0f, portraitW = 427f)
-        assertEquals(tool.g, backdropRowPlace(BackdropSlot.TOOL, false, box, 0f, 0f, portraitW = 427f, small = true).g)
+        val tool = backdropRowPlace(BackdropSlot.TOOL, false, box, 0f, portraitW = 427f)
+        assertEquals(tool.g, backdropRowPlace(BackdropSlot.TOOL, false, box, 0f, portraitW = 427f, small = true).g)
     }
 }

@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.menuEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,11 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -27,10 +25,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -74,59 +70,12 @@ internal fun BoxWithConstraintsScope.homeFrameHere(squareIsPortrait: Boolean = f
     val menuRatio = if (!portrait && window.height.value > 0f) window.width.value / window.height.value else null
     val fontScale = LocalDensity.current.fontScale
     val inset = nxPageInset()
-    // No tab row at the body's top (the tabs are at the bottom): its room is the stats header's.
-    return HomeFrame(w, h, portrait, menuRatio, fontScale, titleHidden = true, stripScale = nxTextScale(), insetStart = inset.start.value, insetEnd = inset.end.value, inSkin = LocalInSkin.current)
+    return HomeFrame(w, h, portrait, menuRatio, fontScale, stripScale = nxTextScale(), insetStart = inset.start.value, insetEnd = inset.end.value, inSkin = LocalInSkin.current, edge = menuEdge().value, hints = LocalBottomHints.current,
+        nameLine = !LocalDualMenu.current)
 }
-
-/**
- * A main menu Grid's title in its header ([homeStatsHeader]'s places, the strip's type): the selected console's or
- * collection's [name] on the first line, its game [count] on the second as Home's "5 achievements" (the number bright,
- * the word grey), or the [label] standing in its place, grey; the count's line empty while unknown.
- */
-@Composable
-internal fun GridTitleLines(name: String, count: Int?, label: String?, gutter: Float, top: Float, width: Float, lh: Float, pitch: Float) {
-    val colors = LocalNxColors.current
-    val line = Modifier.fillMaxWidth().height(lh.dp)
-    Box(Modifier.offset(gutter.dp, top.dp).width(width.coerceAtLeast(0f).dp)) {
-        Row(line, Arrangement.Start, Alignment.CenterVertically) { StripText(name, colors.listText) }
-        if (label != null) Row(line.offset(y = pitch.dp), Arrangement.Start, Alignment.CenterVertically) { StripText(label, colors.hint) }
-        else if (count != null) Row(line.offset(y = pitch.dp), Arrangement.Start, Alignment.CenterVertically) {
-            StripText("$count", colors.listText); StripText(gamesWord(count), colors.hint)
-        }
-    }
-}
-
-/**
- * A Home card's badge, top-left ("Continue", and a shelf game's reason, New or Not started; as the handheld's `drawContinueBadge`):
- * a solid round pill ([homeBadgeFill]), the word in the ink at 12 sp on a 16 sp line ([pinned]: never font-scaled),
- * padded 3 x 9 dp, its corner [inset] dp in from the card's. Not [lit] (an unselected Grid Home tile): its word dimmed
- * with its tile, the pill still solid so the art never shows through it.
- */
-@Composable
-internal fun HomeBadge(text: String, portrait: Boolean, modifier: Modifier = Modifier, lit: Boolean = true) {
-    val inset = if (portrait) 8.dp else 10.dp   // three quarters of Continue's caption inset (10.2 / 13.6 dp)
-    val litness = nxLitness(lit)   // Grid Home: an unselected tile's badge dims with it ([nxDimBadge])
-    val colors = LocalNxColors.current
-    val fill = homeBadgeFill(colors.background)
-    Box(
-        modifier.padding(start = inset, top = inset).background(fill, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 3.dp),
-    ) {
-        val pin = LocalDensity.current.fontScale   // pinned: the sizes divided by the font scale draw at 12 and 16
-        Box(Modifier.graphicsLayer { alpha = nxDimBadge(litness()) }) { HomeText(text, colors.listText, 12f / pin, 16f / pin, maxLines = 1) }
-    }
-}
-
-/**
- * A Home badge's pill: the handheld's translucent black ([HOME_BADGE_ALPHA]) laid on [ground], opaque, so over a picture
- * it looks as it does on the plain ground and its word reads whatever the art.
- */
-internal fun homeBadgeFill(ground: Color): Color = Color.Black.copy(alpha = HOME_BADGE_ALPHA).compositeOver(ground)   // role: a Home badge's pill, the handheld's black
 
 /** Grid Home's hero name over the tiles' names, sp. */
 internal const val HOME_HERO_NAME_PLUS = 4f
-
-/** A [HomeBadge]'s black, as the handheld's (158 of 255). */
-private const val HOME_BADGE_ALPHA = 0.62f
 
 /** A Home card's frame: rounded as the tiles, on the background, with the subtle edge that keeps its shape off a dark picture. */
 private fun Modifier.homeCardFrame(colors: NxColors): Modifier {
@@ -196,7 +145,3 @@ private fun HomeText(
         ),
     )
 }
-
-@Composable
-private fun StripText(text: String, color: Color, modifier: Modifier = Modifier) =
-    nxTextScale().let { k -> HomeText(text, color, HOME_STRIP_TYPE.sp * k, HOME_STRIP_TYPE.lineH, maxLines = 1, modifier = modifier) }   // Appearance → Text size

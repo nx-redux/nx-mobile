@@ -1,0 +1,316 @@
+# Design rules: general, Home, Grid
+
+As agreed up to 2026-12-08 (branch `feat/home-tabs-top`). All sizes are dp. Where a rule has a constant in the code, it
+is named in brackets.
+
+The rules are in three layers, each adding to the one above:
+1. **General**: the whole app, or every main menu tab.
+2. **Home**: every Home layout (Grid, List, Minimal, Carousel).
+3. **Grid**: Home Grid and the Games tab's grid.
+
+---
+
+# Part 1. General rules
+
+## 1.1 Every screen in the app
+
+**Margins: touch-only or framed.**
+- A device is **framed** when a controller is connected (a handheld's own controls, or a phone in a clip-on controller)
+  or the pad skin is showing.
+- Anything else is **touch-only**. Its screen runs nearly to the edge of the device, so everything keeps off the edge.
+
+| | Top / bottom edge | Sides |
+|---|---|---|
+| Touch-only (phone, tablet) | 12 ([SCREEN_EDGE]) | 27 ([PAGE_INSET_TOUCH] = 15 + 12) |
+| Framed: a controller | 0 | 15 ([PAGE_INSET_FRAMED]) |
+| Framed: the skin showing | 0 | 15 |
+
+- One side value on every screen and orientation, the in-game menu and Settings included. The old 30 upright, 38
+  sideways and 62 tablet are gone.
+- A camera cutout on a side wins when it is deeper than the side margin ([pageInsetSide]).
+- A black frame round every page, the opening's corners rounded 16 ([ScreenEdges], [screenFrame]): the edge margins
+  on all four sides (touch-only, 12), or 5 on a framed screen (a controller or the skin), which keeps no margin: a Backdrop picture, the rows' see-through ground and a Carousel stop short of the device's edge;
+  a Carousel's 20 dp side fades start inside them ([rowEdgeFade]).
+- The side margin is where text, tab words, tiles, hints and icons start and end. Only a highlight (the selection ring,
+  a list row's pill) reaches outside it.
+- The controller check is the one the menu already uses for button hints and hiding the skin. A debug build on an
+  emulator fakes one with `adb shell setprop debug.nxredux.controller 1`, then a restart of the app.
+
+**Layout.**
+- The content area is the screen less the margins, the top row and the bottom row. On/off settings (Page title,
+  Button hints, Extra info, Home stats) never move where a layout starts or resize its tiles and rows; a setting that
+  drops the bottom row makes the content area taller, so its end (and anything centred in it) follows.
+
+**Scrolling.**
+- A layout has only two fades, top and bottom: the standard 20 dp gradient, each shown only while more content lies
+  beyond that edge. A fade runs from clear to the rows' ground (black at 90%, 50% over a Backdrop), so it meets the top or bottom row's
+  ground without a step. Content that fits shows neither; its ends are sharp. Rows are never dimmed instead.
+- Every fade over art is dithered ([drawDitheredVerticalGradient]): a 20 dp fade over a dark picture spans only a few
+  of the screen's shades, which a plain gradient shows as bands. The scroll fade, the grid's fades and the stat cards'
+  fades all draw this way.
+
+**Input.**
+- Value rows change only after A. LEFT / RIGHT never change a value on their own.
+- A game opens on the second tap; the first selects it. A pinned tool also takes two taps.
+
+**Look.**
+- Pure black ground, one accent colour.
+- No gradients inside tiles; the stat cards' bottom fade is the exception.
+- The unselected art setting (Row focus / Full colour / Greyscale) greys game art only. It never greys tools, text cards
+  or the stats' text. It holds on the grids and on every Carousel (cards and cut-outs, Home's and the game lists'):
+  Full colour never greys the side items, Greyscale always does, Row focus only while the row does not hold the
+  selection (Home's bottom row does) ([unselectedGreys]).
+
+## 1.2 Every main menu tab (and the Games tab)
+
+**Top row** (35, [HOME_TOP_ROW]), from the top edge:
+- Its ground: plain black at 90% ([MENU_TOP_ROW_ALPHA]) from the screen's top to the row's foot, on every tab and
+  layout, whatever passes under it. No eased band or icon scrim below it.
+- The tab words from the start side's margin; the selected tab in the accent colour.
+- The icons at the end side's margin: Recent, Search and Layout on a wide screen; only Layout on a small screen or a
+  phone held upright. A small screen is a window under 360 dp tall ([SMALL_SCREEN_MAX_H]).
+- The tab words and the icons sit on one line and never jump between tabs. Nothing is placed by the old icons' line
+  (38); the top row moves the icons with the words ([menuTopLift]).
+- The tabs are visible at all times. The tab row keeps no pad focus: L1 / R1 switch tabs.
+- Home on a game (Continue, a pin, a shelf game) with something to show adds the info icon at the end, on a small screen
+  too, and an X Details hint: the game lists' Details panel on that game. A tool or a card selected: no icon, no hint.
+- The Layout panel opens right under the icons, wherever the top row puts them. Its option rows sit 6 under the layout
+  cells, 2 apart.
+
+**Bottom row** (the hints row, 44, [MENU_TAB_ROW_HEIGHT]), on every page of the app:
+- 44 tall whenever it shows (tools, hints or both); the content ends on its top. Holding nothing (no tools, Button
+  hints off or a touch-only screen) it is dropped and the content runs to 12 above the bottom (2.3).
+- The hints sit at the start side's margin, in line with the tab words above, on every main menu tab, the Games tab
+  and the game lists; only beside Home's pinned tools do they sit at the end. One on a phone held upright, two sideways.
+- A console, collection or tool row says A Open first, then its other hints.
+- A row of hints alone shows as many as fit its width, the least wanted left out first (A Open, Options, Details,
+  Netplay, then Recent and Search), drawn in pad order; beside Home's pinned tools, the
+  first one (upright) or two.
+- The Games tab picks its hints by priority.
+
+**List and Minimal on every page** (Home, Consoles, Collections, Tools, the Games tab and a console's game list) share
+Home's frame ([FramedListBody], [FramedMinimal]): no header, the rows right under the top row, down to the content
+area's end over the bottom row, the hints over it, the two overlay fades only with more beyond. A console's game list
+has a top row as the tabs': its title and place ("3 / 15") at the start (on Grid too: its name line then drops the place), the page's icons at the end, on the 90%
+ground. Home alone adds its pinned tools, its stat cards and its tags.
+
+**Carousel stood on end** (Vertical, on every page) runs on under the top and bottom rows with the two overlay fades,
+each only with an item beyond ([CarouselGrounds]), laying out every item that fits up to both edges ([stackSteps]). On a
+screen held upright a card taller than Landscape (Portrait, Square) takes the column's width, up to 55% of the body's
+height, not the Landscape card's height, and the box art and Mix slots take that same width, so every Art type is
+one width there; sideways a box keeps its slot (as tall as the cards, never wider than 30% of the body) and Mix takes
+the cards' width ([backdropStackGeometry]); a Wheel stack's stat cards are Landscape cards as wide as the slot (a horizontal Wheel row's fill its slot's height).
+Carousel Home's stat cards never take the selection ring, the centre card being the selection: each keeps its grey
+hairline ([LocalHomeRing]). Its caption shows every info row,
+one a row, never the horizontal caption's one row: the details (genre, year, publisher) under the name, then on a
+game list held upright the selected game's synopsis, then the trophies with the next goal and the play time last;
+the synopsis is its first paragraph in grey at the rows'
+size, as many lines as the block keeps 36 clear of the body's edges, 3 at least (else none) and 10 at most
+([CaptionSynopsis], Extra info on). A horizontal Carousel has no overlay fades, nothing passing under the rows.
+
+**Carousel on the game lists** (the Games tab and a console's list, cards or Backdrop cut-outs, every orientation) is
+Carousel Home's: no header, its box the content area, the hints over the bottom row, a console list's title in its top
+row; a Backdrop's picture full-bleed at 15% opacity ([BACKDROP_OPACITY], no dim layer or shade), the same under the
+rows; over a Backdrop the rows' ground and the fades' row end are 50% black ([BACKDROP_ROW_ALPHA], [rowGroundAlpha]), not 90%, so the
+picture shows through them, easing between the two as a Backdrop page comes or goes, and they still meet with no seam. Where its box has the height (a tall or large screen; [gameCaptionRowCount] keeps one row on a handheld) the
+caption takes several rows, not the Grid line's one, and the selected game's synopsis where the box keeps room for 3
+lines or more (5 at most, where the vertical caption takes 10; 80% of the caption's width, 560 at most; [gameSynopsisLines], from the box alone so the card never moves): the details under the
+name, then the synopsis, then the trophies and the play time. Carousel Home's caption does the same for a game
+row, its reason first (one row: the reason alone; a reason that says the time leaves out the play time row). On two screens
+(the skin's top screen or a second display has the game's details) a game list's or Home's Carousel shows no caption
+at all ([captionHidden]): on a narrow box (under 1.25 wide to tall: the skin's bottom screen) its art grows into the
+caption's room; on a regular one (a 4:3 bottom screen) it keeps its usual size, centred; and every Carousel runs across, a
+vertical one drawn horizontal with its stored orientation kept for one screen, the Layout panel offering no
+Orientation there; and no Backdrop picture under a game list's or Home's Carousel there, plain black (the setting
+kept for one screen). With landscape-like art (Landscape cards, Wheel: twice as wide as tall or more) on a box not much
+wider than tall (under 1.25: the skin's bottom screen) the Carousel is the lifted row ([RaisedRow]); Square, Portrait,
+box art and Mix keep the row, their card grown: the selection lifted out at 80% of the width, the others in a strip under it at 30% of its size,
+24 below it, the previous ones left of the hole it left and the next ones right; an item rises and grows into the
+selection as the row slides. The top screen's synopsis is its first paragraph, 5 lines at most. Its name (3 lines at most) and its genre line run
+across the whole width over the details; its synopsis keeps 5 lines whatever the screen's height; its picture on the right shows only for a game with a resume save, uncaptioned (the play line
+says when, from the save's time when there is no play record); without one the details take the width. Its genre line and play line wrap to a
+second line rather than being cut. Behind the details, the game's hero (else its screenshot) as tall as the screen at its own aspect,
+against the right edge, at the Backdrop's 15%, shaded darker towards the bottom left under the details ([TopBackground]). A Grid on two screens has no name line
+(Home's, the tabs', the game lists'): the grid starts right under the top row ([HomeUnits.nameLine]). Otherwise the caption is three lines at most, the name at 18 sp and the grey rows at 80% of it; on a small screen
+(under 360 dp tall) a centred caption is 16 sp with its rows at 75% ([nxCaptionNameSize], [nxCaptionInfoShare]): the console in grey (the Games
+tab's only), the name (up to two lines beside a small screen's card), then the stats on one row, the Grid name line's
+([gameListHeaderLine]: the play time, else achievements, else genre · year · publisher). On a small screen the left-anchored row as Home's: beside a tall card the
+caption sits over the side cards (the name on up to two lines; the side cards shrink a little for the console line),
+under a wide card it goes under the row ([leftCarouselPlace]).
+
+**Grid on every page** shares Home's unit grid and frame: the name line under the top row, the grid to the content area's
+end, the hints over the bottom row. Consoles' logos and Collections' names take two-square tiles, the name line saying
+the name and its games ("34 games"). A collection with games shows its first two games' pictures side by side
+(their square art, else the screenshot), its name at the lower left over a bottom fade; an empty one keeps its name
+alone. Tools keep the drawer's smaller square tiles, 80 on every screen and never stretched to the width (so the Fold
+cover upright and the Nova match), in the fewest columns that fill the rows in view (a small screen: 64 wide at least,
+stretched to its width), the block centred across ([toolsGridUnits]) and, when it fits, from top to bottom ([toolsCentred]), the line saying the tool's place ("3 / 15"). The game lists keep their
+game name line, on two lines on every screen (40 tall, the grid 16 lower): the name and its place ("4 / 298"; the Games tab only, a console or collection list has it in its top row), then
+the console (the Games tab's) and the stats. Every tab's grid wraps UP from its top row to the bottom row on a fresh press; a held key stops at the edge. A selected tile is ringed as Home's (3
+black then 2 accent outside it), its logo, name or icon brightening from dim to full, never tinted the accent.
+
+The Layout panel lists the layouts by name: Carousel, Grid, List, Minimal (Carousel vertical after Carousel where a tab
+turns). Its Art type rows (and Settings → Layouts') offer only the art types whose art is fetched (Tools →
+Artwork → Art to fetch, every switch on by default), plus the one in use; 3D box art, the screenshot and None always,
+the Grid's two (with the screenshot behind them) always.
+
+---
+
+# Part 2. Home (every layout)
+
+Adds to Part 1.
+
+## 2.1 The frame
+
+**The content area is the screen less the margins (1.1), the top row and the bottom row.** It runs from the top row's
+foot to the bottom row's top (12 above the screen's bottom when the bottom row is dropped), and ends in the standard
+20 fade. Each layout has a fixed place where its content starts and fixed sizes, worked out from the screen alone; only
+the content area's end follows the bottom row's state.
+
+Every Home layout and the Games tab share one frame, top to bottom:
+
+| Band | Size | Holds |
+|---|---|---|
+| Top edge | 12 touch-only, 0 framed ([SCREEN_EDGE], [menuEdge]) | nothing |
+| Top row | 35 ([HOME_TOP_ROW]) | the tab words, the icons |
+| Name line (Grid, Carousel) | 24 ([HOME_NAME_H]): the name in its top 20, 4 padding under ([HOME_NAME_PAD]) | the selection's details |
+| Gap | 10 ([HOME_NAME_GAP]) | nothing; the selection ring fits in it |
+| Content | the rest | the grid, list or carousel |
+| Bottom fade | 20 ([HOME_FADE]), the content area's last 20 | the content fading into black |
+| Bottom row | 44 when it shows; none when empty | pinned tools and button hints |
+| Bottom edge | 12 touch-only, 0 framed; 12 on every device when the bottom row is dropped ([HOME_EMPTY_ROW_EDGE]) | nothing |
+
+- The top row and the bottom row both stand on black at 90% ([MENU_TOP_ROW_ALPHA]), from the screen's edge to the
+  content area. Every layout ends sharp at the content area's end unless more lies below (1.1).
+- The frame is the same on every screen size.
+- **List and Minimal have no name line**: the pill (List) or the big name (Minimal) already names the selection, so
+  the console and stats are not shown, and there is no gap. Their content starts right at the top row's foot
+  ([homeUntitledTop]): List's first row, its pill inside it; Minimal's band, the selected name a third of the way
+  down it. They end sharply at the content area's edges; a list runs on to its end. Both use the grid's two overlay
+  fades ([HomeTopFade] from the top row's foot, the bottom row's [HomeBottomBand] fade), over the names and the
+  picture alike, each only while rows lie beyond that edge; the names draw no fades of their own. A list that fits starts at the top, never dropped to the bottom. A tablet keeps its own layout.
+- With no name line, a selected pinned tool shows as its icon only; nothing names it.
+- List's order: Continue, the pinned games, then the shelves Most played, New, Not started (and Pick up again). Each
+  row's tag after its name, a thin outlined pill, says why it is there: Continue, New, Not started; a Most played game
+  its play time, a Pick up again game when it was last played (e.g. "3 weeks ago"). Pinned games have none. Every
+  shelf has a Show / Hide in Layouts → Home, Pick up again too.
+- Minimal's names carry the same tags as List's, in the same thin outlined pill (the tag's own grey), after the name.
+- List's picture is the page's background, the lowest layer, drawn as the Games tab's List draws it, by Home's own
+  List art ([AppSettings.homeListArt], Layouts → Home and Home's Layout panel, apart from the game lists'):
+  Screenshot fills the screen with the long diagonal fade, dimmed under the names; Mix, 3D box art, 2D box art and
+  Wheel sit whole in a box on the right at full strength, with no fade or dim, the names stopping short of it; None
+  is plain. The top and bottom rows' 90% grounds sit over it. A pinned tool or Pick a game selected: plain black.
+- On one line, whatever follows the name is at the name's size (16), grey, after the separator dot: "Name · Game Boy
+  Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298". A second line (a small
+  screen's reason, a game list's console and stats) stays at 12.
+- The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the
+  tab words than the content. Its text splits its spare line height evenly over and under the letters, so the badge,
+  the name and the facts share one centre.
+
+## 2.2 Name line (Grid and Carousel)
+
+- Home Grid: the selected item's name, its console, then why it is on Home ([homeReason]), not its details (the Games
+  tab has those); no badge. Continue "Continue playing", a pin "Pinned", Most played "Most played · 3h 32m",
+  New "Added 3 days ago", Not started "Not started yet", Pick up again "Last played 3 weeks ago", the Most played
+  card "Most played this month" (its time is on the card), This month "Played on 2 of 9 days", a pinned tool "Pinned tool".
+  On a small screen the line is two lines, 40 tall ([homeDetailsHeight]): the name (20) over the reason (16, no
+  console), then the 4 padding; the grid starts 16 lower there (85 below the top edge).
+- Carousel Home is drawn as the game lists' Carousel (cards or cut-outs, the small-screen left-anchored row too), by
+  Home's own Art type and Backdrop ([AppSettings.homeCarouselArt], [AppSettings.homeCarouselBackdrop]; Home's
+  Layout panel and Layouts → Home), and its Orientation as the game lists' (Horizontal, Vertical left or right,
+  [AppSettings.homeCarouselAlignment]; Vertical: the game lists' stacks; UP / DOWN
+  along the stack, DOWN past its end to the bottom row, LEFT / RIGHT switch tab). All games, Most played and This
+  month stay Home's own cards, before Continue.
+  Under the selection the game lists' caption: the console in grey, the name (up to two lines beside a small screen's
+  card), then the reason on one line. Its box is the content area; the tools in the bottom row.
+- The small-screen row is centred in its box, from under the tab words ([carouselBox]) to the bottom row: as far from
+  the tab words as from the hints.
+- On a small screen the Games tab shows only the badge and the name.
+
+## 2.3 Bottom row: three states (every page)
+
+**Tools pinned.** The row is 44 tall ([MENU_TAB_ROW_HEIGHT]).
+- The tools sit from the start side's margin: bare icons, no square border, the icon 0.9 of a 32 square
+  ([HOME_BAR_SQUARE]), 8 apart.
+- The selected tool's ring stays inside the row, even on the screen's edge.
+- As many tools as fit beside the hints' room (200 sideways, 110 upright). Past that, the last place shows "+N", which
+  opens the Pinned tools sheet.
+- The hints, when on, sit at the end side's margin, the tools holding the start. The tools never push them.
+
+**No tools, hints showing.**
+- The hints sit at the start side's margin, in line with the tab words above, as on every tab.
+- They stay centred on the same 44 line as on every other tab, so they never jump between tabs.
+- The row is 44 tall as with tools: the content ends on its top, where every other page's content ends.
+
+**No tools, no hints.**
+- The bottom row is dropped.
+- The content (and its 20 fade) ends 12 above the screen's bottom on every device, controller or not
+  ([HOME_EMPTY_ROW_EDGE]).
+- To the eye, this gap matches the space above the tab words.
+
+---
+
+# Part 3. Grid (Home Grid, and the Games tab's grid)
+
+Adds to Parts 1 and 2.
+
+## 3.1 Units and tiles
+
+- A unit grid ([homeUnits]): an even number of square units, 4 at least, 12 apart ([HOME_GAP]).
+  - The grid takes the most columns whose unit is still 56 or more ([HOME_MIN_UNIT]).
+  - On a body too short for the top block, a row and the bottom row, it adds two columns at a time, down to a 40 unit.
+- A game is 2 × 2 units, Continue 4 × 2. The This month and Most played cards come right after Continue.
+- **Art type** (Home's own, [AppSettings.homeGridArt], in Home's Layout panel and Layouts → Home): Square art (the
+  default), each game 2 × 2 of its square art; Landscape art, each game 4 × 2 (two squares and their gap wide) of its
+  landscape art, else its hero, else its screenshot, as the game lists' landscape Grid. The stat cards go 4 × 2 too
+  (This month's day grid on the right, as tall as the card, its title and play time on the left);
+  the grid takes whole landscape tiles across its width ([gamesGridUnits]: a multiple of 4 units, 8 at least), so a
+  row of games ends at the grid's edge. The tablet keeps its square games.
+- Every tile fills its room. The selected one does not grow: a ring marks it, 3 black then 2 accent outside the tile
+  ([HOME_RING_OUT] = 5).
+
+## 3.2 Where it starts
+
+- The first row (Continue) starts at top row 35 + name 24 + gap 10 = **69** below the top edge (81 on a touch-only
+  device, with the 12 edge). The ring clears the name.
+
+## 3.3 Scrolling
+
+- The first row rests at the top.
+- Any later row is centred in the visible room: from the name line's foot (its padding included) to the bottom row's
+  top (the screen's bottom less 12 when the bottom row is dropped). So the centred place follows the bottom row's
+  state; the rows, tiles and start do not.
+- The last row stops with its ring clear of the bottom fade.
+- The d-pad: UP from the first row and DOWN from the last reach the bottom row's tools; with no tools pinned the grid
+  wraps on itself, UP from the first row to the last and DOWN from the last to the first.
+
+## 3.4 Fades
+
+- The top fade (20, from the name line's foot, its padding included) shows only once the grid has scrolled.
+- The bottom fade (20, over the content area's end) shows only while rows lie below; a grid that fits, or one
+  scrolled to its end, ends sharp.
+- Both fades follow a smoothstep curve ([smoothFadeStops]), flat at each end, so neither shows an edge where it meets
+  the clear rows or the 90% ground.
+- Rows scroll under both fades and on under the top and bottom rows to the screen's edges ([homeGridClipTop]), so they
+  show faintly through the rows' 90% grounds; behind the name line, once scrolled, the same 90% ground.
+
+---
+
+# Still open
+
+- Tablet: the dock band for the This month and Most played chips; only the tools moved to the bottom row.
+- Tablet (TV face) Home Grid: the selection's name in the accent, wrapping to 2 lines; a game's synopsis, its first
+  paragraph, under its genre line, 3 lines at most (5 on a tablet 900 or taller, whose grid starts 40 lower), 2 fewer
+  under a 2-line name; the name and synopsis 60% of the width held sideways, 80% upright. Its rows run on under the 20 dp bottom
+  fade (only with more below) to the dock's margin; with no hints the bottom row is dropped and the dock sits 12 over the
+  foot, plus its selection ring's room.
+- Tablet List and Minimal Home: the rows end at the dock's margin, as the grid's, their fade over that end only with
+  more below. Minimal Home's names are the game lists' size ([minimalNameSize]), not larger.
+- Tablet game lists (the Games tab, a console's list): Grid and Carousel under Home's details area (the console over the
+  name, the genre line, the synopsis, the stats), no name line or caption; the Carousel never vertical. Consoles and
+  Collections keep their own layouts.
+- Tablet Home Grid with Art type Landscape: every game four of the twelve units, three across (else two, six across).
+- Tablet Carousel Home: the Grid's frame (the details area at the top, the dock at the bottom with the tools and the stat
+  chips), the row across in the grid's room, no caption under it; never vertical, its Layout panel offering no Orientation. Its
+  card 1.25 times the usual size at most ([TABLET_CAROUSEL_GROW]); its games either side of Continue, the 1st right, the
+  2nd left and so on ([homeBalanced]), so the row opens balanced.

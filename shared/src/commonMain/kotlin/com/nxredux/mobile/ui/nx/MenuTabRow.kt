@@ -68,9 +68,6 @@ import androidx.compose.ui.unit.TextUnit
 /** The tab row's height (the main menu's top band fades from its top edge past it). */
 internal val MENU_TAB_ROW_HEIGHT = 44.dp
 
-/** How much of the main menu's bottom tab row's empty top the page above takes ([MainMenuScreen]'s bottom row room). */
-internal val MENU_TAB_ROW_PULL = 8.dp
-
 /** The room under each tab word, which the selected tab's 3 dp underline sits at the bottom of. */
 private val TAB_WORD_BOTTOM = 7.dp
 

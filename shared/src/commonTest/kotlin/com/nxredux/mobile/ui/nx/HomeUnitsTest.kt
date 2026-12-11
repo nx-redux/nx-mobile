@@ -28,8 +28,8 @@ class HomeUnitsTest {
         val u = homeUnits(frame(933f, 700f, 38f, inSkin = true))
         assertEquals(HomeFace.HANDHELD, u.face); assertEquals(12, u.cols)
     }
-    // A short body (a landscape skin's glass): two more columns, so a whole row and the strip fit under the top block.
-    @Test fun shortSkinLandscapeAddsColumns() = assertEquals(6, homeUnits(frame(427f, 340f, 28f, inSkin = true)).cols)
+    // A short body (a landscape skin's glass): under the one-line details a whole row fits at four columns.
+    @Test fun shortSkinLandscapeKeepsItsColumns() = assertEquals(4, homeUnits(frame(427f, 340f, 28f, inSkin = true)).cols)
     @Test fun tabletIsTv() {
         val u = homeUnits(frame(1316f, 779f, 38f))
         assertEquals(HomeFace.TV, u.face); assertEquals(12, u.cols); assertEquals(196.67f, u.span(2), 0.01f)
@@ -45,13 +45,21 @@ class HomeUnitsTest {
     )
     @Test fun packSkin() = assertEquals(listOf(0 to 0, 0 to 1, 2 to 1), homePack(listOf(4, 2, 2), 4).map { it.col to it.row })
 
-    // The strip sits as far over the tab words as they sit over the screen's edge: 8 dp over the body's end.
+    // The tools' 32 dp squares centred in the 44 dp bottom row (436 − 22 − 16); the content area ends on the row's top
+    // (436 − 44) with the tools or the hints alone; with neither the row is dropped, 12 above the bottom.
     @Test fun stripTopNova() {
         val u = homeUnits(frame(640f, 436f, 38f))
-        assertEquals(368f, homeStripTop(u, hasTools = true), 0.01f); assertEquals(436f, homeStripTop(u, hasTools = false), 0.01f)
-        assertEquals(360f, homeViewBottom(u, hasTools = true), 0.01f); assertEquals(436f, homeViewBottom(u, hasTools = false), 0.01f)
+        assertEquals(398f, homeStripTop(u, hasTools = true), 0.01f); assertEquals(436f, homeStripTop(u, hasTools = false), 0.01f)
+        assertEquals(392f, homeViewBottom(u, hasTools = true), 0.01f); assertEquals(392f, homeViewBottom(u, hasTools = false), 0.01f)
+        assertEquals(424f, homeViewBottom(u.copy(hints = false), hasTools = false), 0.01f)
     }
-    @Test fun toolsFitIsTheColumns() = assertEquals(8, homeToolsFit(homeUnits(frame(640f, 436f, 38f))))
+    // As many 32 dp squares, 8 apart, as fit beside the hints' room: the same however wide the hints draw.
+    @Test fun toolsFitBesideTheHints() = assertEquals(9, homeToolsFit(homeUnits(frame(640f, 436f, 38f))))
+    @Test fun barSquaresStepFromTheInset() {
+        val u = homeUnits(frame(640f, 436f, 38f))
+        assertEquals(32f, homeBarSquare(u)); assertEquals(38f + 2 * 40f, homeBarX(u, 2), 0.01f)
+    }
+    @Test fun aSmallScreensSquaresAreSmaller() = assertEquals(32f, homeBarSquare(homeUnits(frame(427f, 240f, 38f))))
     @Test fun dockFitTablet() {
         val u = homeUnits(frame(1316f, 779f, 38f))
         assertEquals(9, homeDockFit(u, chips = true)); assertEquals(18, homeDockFit(u, chips = false))

@@ -97,14 +97,15 @@ class HomeListRowsTest {
     }
 
     // Minimal Home: only Continue keeps its tag; every other name stands alone.
-    @Test fun minimal_names_tag_only_continue() {
+    // Minimal tags its names as List does: why each game is on Home.
+    @Test fun minimal_names_carry_list_homes_tags() {
         val rows = homeMinimalRows(listOf(cont, MainRow.Pin(a), MainRow.Shelf(c, HomeShelf.NEW), MainRow.Shelf(a, HomeShelf.MOST_PLAYED, "2h")))
-        assertEquals(listOf("Continue", null, null, null), rows.map { it.tag })
+        assertEquals(listOf("Continue", null, "New", "2h"), rows.map { it.tag })
     }
 
-    // List Home's tags say why a game is there, never its play time: Most played's shelf games stand alone.
-    @Test fun play_time_tag_dropped() {
+    // List Home's tags say why a game is there; a Most played game's is its play time, so the shelf reads apart from the pins.
+    @Test fun most_played_shows_its_play_time() {
         val rows = homeListRows(listOf(MainRow.Shelf(a, HomeShelf.MOST_PLAYED, "2h"), MainRow.Shelf(c, HomeShelf.NEW, "5m"), MainRow.Shelf(a, HomeShelf.NOT_STARTED)))
-        assertEquals(listOf(null, "New", "Not started"), rows.map { it.tag })
+        assertEquals(listOf("2h", "New", "Not started"), rows.map { it.tag })
     }
 }

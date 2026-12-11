@@ -5,6 +5,7 @@ import androidx.compose.ui.draw.clip
 import android.content.res.Configuration
 import android.view.Gravity
 import com.nxredux.mobile.options.PxRect
+import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalInSkin
 import kotlin.math.roundToInt
 import android.widget.FrameLayout
@@ -381,7 +382,7 @@ internal class InGameMenuController(
                 val window = frame.window
                 CompositionLocalProvider(
                     LocalHintGlyphs provides hintGlyphs, LocalPortrait provides portraitLayout, LocalPadBelow provides padBelow,
-                    LocalWindowSize provides window, LocalInSkin provides (skinGlass != null),
+                    LocalWindowSize provides window, LocalInSkin provides (skinGlass != null), LocalControllerConnected provides connected,
                     // No controller and no skin round the menu (its picture full screen): no pad to press hints with.
                     LocalInGameTouchOnly provides (footerModeFor(connected, padVisible = skinGlass != null) == FooterMode.BUTTONS),
                     LocalNxOptionText provides host.settings.optionTextSize.ofListLabel,   // Appearance → Text size

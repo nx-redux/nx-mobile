@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.ui.MainRow
 import kotlin.math.max
 import kotlin.math.min
@@ -11,7 +13,14 @@ enum class HomeFace { HANDHELD, TV }
  * Home's unit grid on a body [w] × [h] dp (from the page's top edge to the tab row): [cols] square units of [unit] dp,
  * [gap] apart, from [insetStart]. A game is 2 × 2 units, Continue 4 × 2, a tool 1 × 1.
  */
-data class HomeUnits(val face: HomeFace, val cols: Int, val unit: Float, val gap: Float, val insetStart: Float, val insetEnd: Float, val w: Float, val h: Float)
+data class HomeUnits(
+    val face: HomeFace, val cols: Int, val unit: Float, val gap: Float, val insetStart: Float, val insetEnd: Float, val w: Float, val h: Float,
+    val edge: Float = 0f,   // the margin above the top row and below the bottom row ([menuEdge])
+    val hints: Boolean = true,   // the bottom row's button hints ([homeViewBottom])
+    val landscape: Boolean = false,   // Home Grid's games two squares wide ([homeItemUnits])
+    val twoLineName: Boolean = false,   // the name over its reason, a taller name line ([homeDetailsHeight])
+    val nameLine: Boolean = true,   // a grid's name line at all: none on two screens ([homeDetailsHeight] 0)
+)
 
 internal const val HOME_GAP = 12f
 /** The smallest unit a handheld grid takes: under it the grid drops two columns. */
@@ -24,10 +33,44 @@ private const val HOME_TV_SHORT = 600f
 
 /** The top icons' centre, dp from the body's top: the top block centres on it too. */
 internal const val HOME_ICONS_CENTRE = 38f
-/** The first grid row's top, under the top block. */
-internal const val HOME_GRID_TOP = 84f
-/** The top of the grid's visible room once it scrolls: a 20 dp fade from here to [HOME_GRID_TOP]. */
-internal const val HOME_VIEW_TOP = 64f
+/** The selection's details: one line at the body's top, right under the tab words ([HomeDetailsLine]). */
+internal const val HOME_DETAILS_H = 40f
+/** The first grid row's top, a gap under the details' line. */
+internal const val HOME_GRID_TOP = HOME_DETAILS_H + HOME_GAP
+
+/** The top row's height, at the screen's top: lower than the bottom row's, so the name sits nearer the tabs and further from the grid. */
+internal const val HOME_TOP_ROW = 35f
+
+/** The room between the name's line and the grid: the selection ring's reach and more. */
+private const val HOME_NAME_GAP = 10f
+
+/** The name's line's top in a tabbed page's body (which starts [MENU_TOP_ROW_ROOM] down): right under the top row. */
+internal fun homeDetailsTop(u: HomeUnits): Float = u.edge + HOME_TOP_ROW - MENU_TOP_ROW_ROOM.value
+
+/** The name line's height; with [HomeUnits.twoLineName] its reason's line under the name too. */
+internal fun homeDetailsHeight(u: HomeUnits): Float = when {
+    !u.nameLine -> 0f   // two screens: no name line, the grid right under the top row
+    u.twoLineName -> HOME_NAME_H + HOME_REASON_H
+    else -> HOME_NAME_H
+}
+private const val HOME_NAME_H = 24f
+/** The reason's line under the name on a small screen (12 sp on 16). */
+private const val HOME_REASON_H = 16f
+/** Under the name, inside its line: the name sits nearer the tabs than the grid. */
+internal const val HOME_NAME_PAD = 4f
+
+/** The foot of the name's line in [u]'s body. */
+private fun homeNameFoot(u: HomeUnits): Float = homeDetailsTop(u) + homeDetailsHeight(u)
+
+/** The first grid row's top: [HOME_NAME_GAP] under the name's line, room for the selection ring. */
+internal fun homeGridTop(u: HomeUnits): Float = homeNameFoot(u) + HOME_NAME_GAP
+
+/** Where a grid's clip starts in a tabbed page's body: the screen's top, so rows run on under the top row as under the bottom row. */
+internal fun homeGridClipTop(): Float = -MENU_TOP_ROW_ROOM.value
+
+/** List and Minimal Home's first row's top from the page's top: right under the top row, with no name line. */
+internal fun homeUntitledTop(u: HomeUnits): Float = u.edge + HOME_TOP_ROW
+
 /** Solid black between the bottom fade and the tools strip. */
 internal const val HOME_STRIP_MARGIN = 8f
 /** The standard scroll fade. */
@@ -63,7 +106,14 @@ internal fun homeUnits(f: HomeFrame): HomeUnits {
         while (homeFirstScreen(unitFor(w, n)) > f.h && unitFor(w, n + 2) >= HOME_SHORT_MIN_UNIT) n += 2
         n
     }
-    return HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h)
+    val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints, twoLineName = f.twoLineName && !tv, nameLine = f.nameLine)
+    // Landscape games: the game lists' landscape grid on Home's width, so whole two-square tiles fill each row.
+    // A tablet keeps its twelve columns: a landscape game takes four of them ([homeItemUnits]).
+    return when {
+        f.landscape && !tv -> gamesGridUnits(units, GridArt.LANDSCAPE).copy(landscape = true)
+        f.landscape -> units.copy(landscape = true)
+        else -> units
+    }
 }
 
 /** Column [col]'s left edge. */
@@ -89,16 +139,47 @@ internal fun homePack(widths: List<Int>, cols: Int): List<HomeCell> {
 }
 
 /**
- * The tools strip's top: one unit over the tab row, lifted by the row's pull ([MENU_TAB_ROW_PULL]) so the strip sits as
- * far over the tab words as they sit over the screen's edge; with no tools, the body's end.
+ * A pinned tool's square on the bottom row, dp: small enough that its selection ring ([HOME_RING_OUT] outside it)
+ * stays inside the [MENU_TAB_ROW_HEIGHT] row it is centred in, on the screen's edge.
  */
-internal fun homeStripTop(u: HomeUnits, hasTools: Boolean): Float = if (hasTools) u.h - MENU_TAB_ROW_PULL.value - u.unit else u.h
+internal const val HOME_BAR_SQUARE = 32f
+internal const val HOME_BAR_GAP = 8f
 
-/** The bottom of the grid's visible room: [HOME_STRIP_MARGIN] over the strip. */
-internal fun homeViewBottom(u: HomeUnits, hasTools: Boolean): Float = if (hasTools) homeStripTop(u, true) - HOME_STRIP_MARGIN else u.h
+/**
+ * The bottom row's room kept for the hints at its right, so the tools never push them however wide they draw: two
+ * hints sideways, one on a page taller than wide ([HOME_BAR_HINTS_ROOM_UPRIGHT]).
+ */
+internal const val HOME_BAR_HINTS_ROOM = 200f
+internal const val HOME_BAR_HINTS_ROOM_UPRIGHT = 110f
 
-/** The tools strip's places on a handheld: a unit square under each column. */
-internal fun homeToolsFit(u: HomeUnits): Int = u.cols
+/** The tools' square on [u]'s bottom row ([HOME_BAR_SQUARE]). */
+@Suppress("UNUSED_PARAMETER")
+internal fun homeBarSquare(u: HomeUnits): Float = HOME_BAR_SQUARE
+
+/** The left edge of the [k]th tool on [u]'s bottom row, from the page inset. */
+internal fun homeBarX(u: HomeUnits, k: Int): Float = u.insetStart + k * (homeBarSquare(u) + HOME_BAR_GAP)
+
+/** The tools' top: centred in the bottom row, the last [MENU_TAB_ROW_HEIGHT] of Home's page; with no tools, the page's end. */
+internal fun homeStripTop(u: HomeUnits, hasTools: Boolean): Float =
+    if (hasTools) u.h - u.edge - MENU_TAB_ROW_HEIGHT.value / 2 - homeBarSquare(u) / 2 else u.h
+
+/**
+ * The bottom of the content's visible room: the bottom row's top, so its fade ends clear of the tools centred in it.
+ * An empty row (no tools, no hints) is dropped: the content ends [HOME_EMPTY_ROW_EDGE] above the screen's bottom.
+ */
+internal fun homeViewBottom(u: HomeUnits, hasTools: Boolean): Float =
+    if (!hasTools && !u.hints) u.h - HOME_EMPTY_ROW_EDGE else u.h - u.edge - MENU_TAB_ROW_HEIGHT.value
+
+/** Under the content with the bottom row dropped, dp: past the fade it looks as far off as the top row's words. */
+internal const val HOME_EMPTY_ROW_EDGE = 12f
+
+/** A handheld grid on [u], its visible room ending at [viewBottom]. */
+internal fun homeHandheldGeometry(u: HomeUnits, viewBottom: Float): HomeGridGeometry =
+    HomeGridGeometry(homeGridTop(u), homeNameFoot(u), viewBottom)
+
+/** The tools' places on a handheld's bottom row: as many squares as fit beside the hints' room ([HOME_BAR_HINTS_ROOM]); one at least, the rest behind "+N". */
+internal fun homeToolsFit(u: HomeUnits): Int =
+    max(1, ((u.w - u.insetStart - u.insetEnd - (if (u.w < u.h) HOME_BAR_HINTS_ROOM_UPRIGHT else HOME_BAR_HINTS_ROOM) + HOME_BAR_GAP) / (homeBarSquare(u) + HOME_BAR_GAP)).toInt())
 
 /**
  * The TV dock's tool squares: as many as fit left of the two stats [chips] (with none, across the page); one at least,
@@ -124,5 +205,13 @@ internal fun homeDockLefts(dock: List<MainRow>, u: HomeUnits): List<Float> {
 internal fun homeDockCentres(dock: List<MainRow>, u: HomeUnits): List<Float> =
     homeDockLefts(dock, u).zip(dock) { x, r -> x + if (r is MainRow.MonthCard || r is MainRow.MostPlayedCard) HOME_DOCK_CHIP_W / 2 else HOME_DOCK_SQUARE / 2 }
 
-/** The tablet dock's top: its squares on the tab row, lifted as the handheld's strip is ([homeStripTop]). */
-internal fun homeDockTop(u: HomeUnits): Float = u.h - MENU_TAB_ROW_PULL.value - HOME_DOCK_SQUARE
+/**
+ * The tablet dock's top: a band right over the bottom row's hints; with none ([HomeUnits.hints] off, a touch-only screen)
+ * the row is dropped and the dock sits [HOME_EMPTY_ROW_EDGE] and its ring's room over the body's foot.
+ */
+internal fun homeDockTop(u: HomeUnits): Float =
+    // With none, the selection ring's reach ([HOME_RING_OUT]) and a little air, so it clears the screen's frame.
+    u.h - (if (u.hints) MENU_TAB_ROW_HEIGHT.value else HOME_EMPTY_ROW_EDGE + HOME_RING_OUT + HOME_DOCK_RING_AIR) - HOME_DOCK_SQUARE
+
+/** Between a selected dock item's ring and the screen's frame, dp. */
+private const val HOME_DOCK_RING_AIR = 3f

@@ -1,5 +1,13 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.runtime.staticCompositionLocalOf
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,12 +32,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import com.nxredux.mobile.ui.MENU_TOP_ROW_ALPHA
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,7 +49,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nxredux.mobile.ui.HomeMonthCell
-import com.nxredux.mobile.ui.HomeStrip
+import com.nxredux.mobile.ui.HomeStats
+import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.homeMonthAchievements
 import com.nxredux.mobile.ui.MainRow
 
@@ -50,23 +60,30 @@ private val RING_GAP = 3.dp      // black between a selected tile and its accent
 private val RING_WIDTH = 2.dp
 
 /**
+ * Whether Home's tiles take the selection ring ([homeFrame]): not in Carousel Home, whose centre card is the selection,
+ * where every card keeps its grey hairline.
+ */
+val LocalHomeRing = staticCompositionLocalOf { true }
+
+/**
  * Home's tile frame at corner [radius]: [selected], the selection ring outside the tile (3 dp black, then 2 dp
- * accent, in the gap); else the hairline over the content.
+ * accent, in the gap); else the hairline over the content, none when [bare].
  */
 @Composable
-internal fun Modifier.homeFrame(selected: Boolean, radius: Dp, ringGround: Color = Color.Black): Modifier {
+internal fun Modifier.homeFrame(selected: Boolean, radius: Dp, ringGround: Color = Color.Black, bare: Boolean = false): Modifier {
     val accent = LocalNxColors.current.accent
     val ink = LocalNxColors.current.listText.copy(alpha = HOME_HAIRLINE_ALPHA)   // role: a Home tile's hairline
+    val ringed = selected && LocalHomeRing.current
     return drawWithContent {
         drawContent()
         val r = radius.toPx()
-        if (selected) {
+        if (ringed) {
             val gap = RING_GAP.toPx()
             val w = RING_WIDTH.toPx()
             drawRoundRect(ringGround, Offset(-gap / 2, -gap / 2), Size(size.width + gap, size.height + gap), CornerRadius(r + gap / 2), style = Stroke(gap))
             val o = gap + w / 2
             drawRoundRect(accent, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), CornerRadius(r + o), style = Stroke(w))
-        } else {
+        } else if (!bare) {
             val w = 1.dp.toPx()
             drawRoundRect(ink, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(r - w / 2), style = Stroke(w))
         }
@@ -91,17 +108,19 @@ internal fun Modifier.homeTaps(i: Int, selection: () -> Int, onSelect: (Int) -> 
 
 /** One square of the tools strip or the dock: a pinned tool's icon or "+N", [size] across. */
 @Composable
-internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, radius: Dp, modifier: Modifier = Modifier, ringGround: Color = Color.Black) {
+internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, radius: Dp, modifier: Modifier = Modifier, ringGround: Color = Color.Black, bare: Boolean = false) {
     val colors = LocalNxColors.current
+    // [bare]: no hairline, the icon nearly the square's size, so it reads on its own; the ring still marks the selection.
+    val share = if (bare) 0.9f else 0.46f
     when (row) {
-        is MainRow.PinnedTool -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround), contentAlignment = Alignment.Center) {
+        is MainRow.PinnedTool -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround, bare = bare), contentAlignment = Alignment.Center) {
             val tool = row.row
             val app = rememberAppIcon(tool.appId)
             // An Android app keeps its own colours; a tool's glyph is in the ink.
-            if (app != null) Image(app, tool.label, Modifier.size(size * 0.46f), contentScale = ContentScale.Fit)
-            else ToolIcon(toolIcon(tool.kind), tool.appId, colors.listText, Modifier.size(size * 0.43f))
+            if (app != null) Image(app, tool.label, Modifier.size(size * share), contentScale = ContentScale.Fit)
+            else ToolIcon(toolIcon(tool.kind), tool.appId, colors.listText, Modifier.size(size * (share - 0.03f)))
         }
-        is MainRow.MoreTools -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround), contentAlignment = Alignment.Center) {
+        is MainRow.MoreTools -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround, bare = bare), contentAlignment = Alignment.Center) {
             // role: the strip's "+N" count
             Text("+${row.count}", color = colors.listText.copy(alpha = 0.7f), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(15f))
         }
@@ -110,57 +129,78 @@ internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, radius: 
 }
 
 /**
- * The tools strip on the tab row: [strip]'s rows (row indices into Home's rows) as unit squares under the grid's
- * columns on [u], from the left, or [centred] (Carousel). Never greyed.
+ * The pinned tools on the bottom row: [strip]'s rows (row indices into Home's rows) as [homeBarSquare] squares from the
+ * page inset ([homeBarX]), centred in the row ([homeStripTop]), in every Home layout. Never greyed.
  */
 @Composable
 internal fun BoxScope.HomeToolsStrip(
-    rows: List<MainRow>, strip: List<Int>, selection: () -> Int, u: HomeUnits, centred: Boolean,
+    rows: List<MainRow>, strip: List<Int>, selection: () -> Int, u: HomeUnits,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
 ) {
     if (strip.isEmpty()) return
-    val run = u.span(strip.size)
-    val start = if (centred) (u.w - run) / 2 else u.insetStart
     val top = homeStripTop(u, hasTools = true)
+    val size = homeBarSquare(u)
     strip.forEachIndexed { k, i ->
         val row = rows.getOrNull(i) ?: return@forEachIndexed
-        val x = start + k * (u.unit + u.gap)
         HomeLitSquare(i, selection) { lit ->
-            HomeStripSquare(row, lit, u.unit.dp, 8.dp, Modifier.offset(x.dp, top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress))
+            HomeStripSquare(row, lit, size.dp, HOME_BAR_RADIUS, Modifier.offset(homeBarX(u, k).dp, top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress), bare = true)
         }
     }
 }
+
+/** A bottom-row tool square's corners. */
+private val HOME_BAR_RADIUS = 6.dp
 
 /** [content] with whether row [i] is selected, read in this scope only, so a step recomposes the two squares it touches. */
 @Composable
 internal fun HomeLitSquare(i: Int, selection: () -> Int, content: @Composable (Boolean) -> Unit) = content(selection() == i)
 
 /**
- * The bottom block's fade: from [bottom] − 20 dp clear to black at [bottom] (the view's end), then solid black to the
- * body's end, so rows scroll under the tools strip.
+ * The content area's end over [bottom] (the view's end): with [fade], the content fading over its last 20 dp into
+ * the bottom row's ground, black at [MENU_TOP_ROW_ALPHA] as the top row's, which then runs to the body's end.
  */
 @Composable
-internal fun HomeBottomFade(bottom: Float, modifier: Modifier = Modifier) {
-    val ground = LocalNxColors.current.background
+internal fun HomeBottomFade(bottom: Float, modifier: Modifier = Modifier, fade: Boolean = true) {
+    val row = LocalNxColors.current.background.copy(alpha = rowGroundAlpha())   // role: the top and bottom rows' ground
     Column(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height((bottom - HOME_FADE).coerceAtLeast(0f).dp))
+        Box(Modifier.fillMaxWidth().height((bottom - if (fade) HOME_FADE else 0f).coerceAtLeast(0f).dp))
         // role: the scroll fade's clear end
-        Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).background(Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground))))
-        Box(Modifier.fillMaxWidth().weight(1f).background(ground))
+        if (fade) Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).drawBehind { drawDitheredVerticalGradient(smoothFadeStops(row, 0f, row.alpha), 0f, size.height) })
+        Box(Modifier.fillMaxWidth().weight(1f).background(row))
     }
 }
 
 /**
- * The top block's band once the grid scrolls: solid black to [viewTop], then the 20 dp fade, so rows never show
- * through the text.
+ * The bottom row's ground under Home's content area: the grid's 20 dp fade ([fade]: only with more of it below; a List
+ * or Minimal fades its own end) and the row's [MENU_TOP_ROW_ALPHA] black. A dropped row leaves only the screen's [HOME_EMPTY_ROW_EDGE].
  */
 @Composable
-internal fun HomeTopFade(viewTop: Float, modifier: Modifier = Modifier) {
-    val ground = LocalNxColors.current.background
-    Column(modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(viewTop.dp).background(ground))
-        // role: the scroll fade's clear end
-        Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).background(Brush.verticalGradient(listOf(ground, ground.copy(alpha = 0f)))))
+internal fun HomeBottomBand(u: HomeUnits, hasTools: Boolean, fade: Boolean = true) {
+    HomeBottomFade(homeViewBottom(u, hasTools), fade = fade)
+}
+
+/**
+ * The top block's band once the grid scrolls: from [top] (the top row's foot, where its own ground ends; above the
+ * body's top where the row is shorter than the body's room) the rows' ground, black at [MENU_TOP_ROW_ALPHA] as the top row's, to [viewTop], then
+ * the 20 dp fade from it to clear. Under a top row it starts on the pixel the row's ground reports as its foot, so the
+ * two neither leave a seam nor overlap.
+ */
+@Composable
+internal fun HomeTopFade(viewTop: Float, modifier: Modifier = Modifier, top: Float = 0f) {
+    val row = LocalNxColors.current.background.copy(alpha = rowGroundAlpha())   // role: the top and bottom rows' ground
+    val edges = LocalRowEdges.current
+    var bodyTop by remember { mutableFloatStateOf(Float.NaN) }
+    Box(modifier.fillMaxWidth().onGloballyPositioned { bodyTop = it.positionInWindow().y }) {
+        Column(
+            Modifier.fillMaxWidth().offset {
+                val foot = edges.topRowFoot - bodyTop
+                IntOffset(0, if (top != 0f && foot.isFinite()) foot.roundToInt() else top.dp.roundToPx())
+            },
+        ) {
+            Box(Modifier.fillMaxWidth().height((viewTop - top).coerceAtLeast(0f).dp).background(row))
+            // role: the scroll fade's clear end
+            Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).drawBehind { drawDitheredVerticalGradient(smoothFadeStops(row, row.alpha, 0f), 0f, size.height) })
+        }
     }
 }
 
@@ -191,15 +231,19 @@ internal fun HomeMonthGrid(cells: List<HomeMonthCell>, lit: Boolean, cell: Dp, g
 }
 
 /**
- * The TV dock on the tab row: [tools] (row indices) as 56 dp squares from the left, then the This month and Most played
- * chips ([monthRow], [mostRow], absent when Home stats is off) at the right; with no tools the chips start at the left.
+ * The TV dock on the tab row: the pinned tools among [rows] from [end] as 56 dp squares from the left, then the This month
+ * and Most played chips (absent when Home stats is off) at the right; with no tools the chips start at the left.
  */
 @Composable
 internal fun BoxScope.HomeDock(
-    rows: List<MainRow>, tools: List<Int>, monthRow: Int?, mostRow: Int?, strip: HomeStrip?, cells: List<HomeMonthCell>,
-    mostName: String?, mostArt: String?, selection: () -> Int, u: HomeUnits,
-    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
+    rows: List<MainRow>, end: Int, view: HomeView, stats: HomeStats, cells: List<HomeMonthCell>, mostArt: String?,
+    selection: () -> Int, u: HomeUnits, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
 ) {
+    val tools = (end until rows.size).filter { rows[it] != MainRow.MonthCard && rows[it] != MainRow.MostPlayedCard }
+    val monthRow = rows.indexOf(MainRow.MonthCard).takeIf { it >= end }
+    val mostRow = rows.indexOf(MainRow.MostPlayedCard).takeIf { it >= end }
+    val strip = view.strip
+    val mostName = homeTopName(MainRow.MostPlayedCard, stats)
     val top = homeDockTop(u)
     tools.forEachIndexed { k, i ->
         val row = rows.getOrNull(i) ?: return@forEachIndexed

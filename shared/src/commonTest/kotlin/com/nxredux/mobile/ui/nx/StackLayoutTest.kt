@@ -83,11 +83,32 @@ class StackLayoutTest {
         assertEquals(listOf(108f, 144f, 138f, 124f, 224f, 84f), row(backdropStackGeometry(840f, 248f, 840f, 336f, false, 24f)))
         assertEquals(listOf(240f, 320f, 213f, 308f, 365f, 93f), row(backdropStackGeometry(933f, 616f, 933f, 704f, false, 24f)))
         assertEquals(listOf(135f, 180f, 114.5f, 145.5f, 198f, 16f), row(backdropStackGeometry(475f, 291f, 475f, 379f, true, 16f)))   // Fold cover
-        // The box no wider than 30% of the body (Flip 108 of 360, large portrait 212 of 704, rounded).
-        assertEquals(listOf(108f, 144f, 83f, 211.5f, 153f, 16f), row(backdropStackGeometry(360f, 423f, 360f, 511f, true, 16f)))      // Flip: 30%-capped
-        assertEquals(listOf(212f, 282f, 169.5f, 422.5f, 300f, 24f), row(backdropStackGeometry(704f, 845f, 704f, 933f, false, 24f)))  // large portrait: 30%-capped
+        // Upright the box is the cards' column wide (Flip 150, as its Carousel card); large portrait 212 of 704, rounded.
+        assertEquals(listOf(150f, 200f, 91f, 211.5f, 182f, 16f), row(backdropStackGeometry(360f, 423f, 360f, 511f, true, 16f)))      // Flip: the column
+        assertEquals(listOf(240f, 320f, 169.5f, 422.5f, 314f, 24f), row(backdropStackGeometry(704f, 845f, 704f, 933f, false, 24f)))  // large portrait: the column, 320 tall at most
         val a = backdropStackGeometry(960f, 344f, 960f, 432f, false, 24f)
         assertEquals(0f, a.cap); assertEquals(0.5f, a.scale); assertEquals(16f, a.gap)
+    }
+
+    @Test fun aMixStackIsTheCardsColumnWideSideways() {
+        // Sideways the box keeps its 0.75 slot at the stack's height; a Mix picture takes the cards' column width.
+        val box = backdropStackGeometry(960f, 344f, 960f, 432f, false, 24f)
+        val mix = backdropStackGeometry(960f, 344f, 960f, 432f, false, 24f, wide = true)
+        assertEquals(box.slotH, mix.slotH)
+        assertEquals(carouselStackGeometry(960f, 344f, 960f, 432f, false, 24f).slotW, mix.slotW)
+        // Upright both are the column's width.
+        val up = backdropStackGeometry(360f, 423f, 360f, 511f, true, 16f, wide = true)
+        assertEquals(carouselStackGeometry(360f, 423f, 360f, 511f, true, 16f).slotW, up.slotW)
+    }
+
+    @Test fun carouselStackPortraitCardUpright() {
+        // The Fold cover upright: the column is 180 wide, which caps a wide card at 124 tall; a Portrait card takes the
+        // column's width (up to 55% of the body's height), not the wide card's height.
+        val g = carouselStackGeometry(475f, 650f, 475f, 751f, true, 27f, cardAspect = 2f / 3f)
+        assertEquals(180f, g.slotW); assertEquals(270f, g.slotH)
+        // Sideways the room stays the wide card's.
+        val land = carouselStackGeometry(960f, 344f, 960f, 432f, false, 24f, cardAspect = 2f / 3f)
+        assertEquals(189f, land.slotH)
     }
 
     @Test fun carouselStackEveryScreen() {
@@ -105,15 +126,16 @@ class StackLayoutTest {
         assertEquals(61.5f, 172f - (r.dx - land.slotH * land.scale / 2), 0.2f)
     }
 
-    // A game list's vertical Carousel stands square cards on end: the wide card's height, as wide as it is tall, the
-    // caption beside it from the narrower card's edge.
+    // A game list's vertical Carousel stands square cards on end: sideways the wide card's height, upright the column's
+    // width (up to 55% of the body's height); as wide as it is tall, the caption beside it from the narrower card's edge.
     @Test fun the_vertical_stack_card_is_square() {
         for (f in alignScreens) {
             for (a in VerticalListAlignment.entries) {
                 val wide = carouselStackGeometry(f.w, f.h, f.sw, f.sh, f.pad, f.gutter, a)
                 val sq = carouselStackGeometry(f.w, f.h, f.sw, f.sh, f.pad, f.gutter, a, cardAspect = 1f)
                 assertEquals(sq.slotH, sq.slotW, "$f $a")
-                assertEquals(wide.slotH, sq.slotH, "$f $a")
+                if (f.upright) assertTrue(sq.slotW <= wide.slotW + 1f && sq.slotH <= maxOf(wide.slotH, 0.55f * f.h) + 1f, "$f $a")
+                else assertEquals(wide.slotH, sq.slotH, "$f $a")
                 assertEquals(wide.scale, sq.scale); assertEquals(wide.gap, sq.gap)
             }
         }
@@ -121,17 +143,19 @@ class StackLayoutTest {
         assertEquals(listOf(189f, 189f, 190.5f, 172f, 317f, 96f), row(carouselStackGeometry(960f, 344f, 960f, 432f, false, 24f, cardAspect = 1f)))
     }
 
-    // Landscape and Portrait cards on end keep inside the wide card's room, the row's scale and gaps; the caption past the card.
+    // Landscape and Portrait cards on end keep inside the wide card's room (upright: its width, as tall as 55% of the body),
+    // the row's scale and gaps; the caption past the card.
     @Test fun the_vertical_stack_takes_landscape_and_portrait_cards() {
         for (f in alignScreens) for (a in VerticalListAlignment.entries) {
             val wide = carouselStackGeometry(f.w, f.h, f.sw, f.sh, f.pad, f.gutter, a)
+            val roomH = if (f.upright) maxOf(wide.slotH, 0.55f * f.h) else wide.slotH
             for (aspect in listOf(920f / 430f, 2f / 3f)) {
                 val card = carouselStackGeometry(f.w, f.h, f.sw, f.sh, f.pad, f.gutter, a, cardAspect = aspect)
-                assertTrue(card.slotW <= wide.slotW + 1f && card.slotH <= wide.slotH + 1f, "$f $a $aspect")
+                assertTrue(card.slotW <= wide.slotW + 1f && card.slotH <= roomH + 1f, "$f $a $aspect")
                 assertEquals(aspect, card.slotW / card.slotH, 0.02f, "$f $a $aspect")
                 assertEquals(wide.scale, card.scale); assertEquals(wide.gap, card.gap)
             }
-            assertEquals(wide.slotH, carouselStackGeometry(f.w, f.h, f.sw, f.sh, f.pad, f.gutter, a, cardAspect = 2f / 3f).slotH, "$f $a")
+            if (!f.upright) assertEquals(wide.slotH, carouselStackGeometry(f.w, f.h, f.sw, f.sh, f.pad, f.gutter, a, cardAspect = 2f / 3f).slotH, "$f $a")
         }
     }
 
@@ -146,7 +170,9 @@ class StackLayoutTest {
 
     // Layouts → Vertical alignment. Left (the default) is the unmirrored geometry, value for value; Right mirrors it about the body's middle:
     // the stack at W − x, the caption's two insets swapped (its text starts on the margin the stack had).
-    private data class Frame(val w: Float, val h: Float, val sw: Float, val sh: Float, val pad: Boolean, val gutter: Float)
+    private data class Frame(val w: Float, val h: Float, val sw: Float, val sh: Float, val pad: Boolean, val gutter: Float) {
+        val upright get() = stackPortraitFamily(sw, sh, pad)
+    }
     private val alignScreens = listOf(
         Frame(960f, 344f, 960f, 432f, false, 24f),    // landscape
         Frame(840f, 248f, 840f, 336f, false, 24f),
@@ -172,8 +198,8 @@ class StackLayoutTest {
         // Portrait family: Fold cover, Flip, large portrait; the Carousel's caption starts on the gutter, the Backdrop's
         // where Left's box is drawn (the 0.72 case: Flip's 15.2 in from the gutter; large portrait's 44 in, both 30%-capped).
         assertEquals(listOf(213f, 146f, 352.5f, 145.5f, 16f, 245f), row(carouselStackGeometry(475f, 291f, 475f, 379f, true, 16f, R)))
-        near(listOf(108f, 144f, 277f, 211.5f, 31.16f, 153f), row(backdropStackGeometry(360f, 423f, 360f, 511f, true, 16f, R)))
-        near(listOf(212f, 282f, 534.5f, 422.5f, 67.98f, 300f), row(backdropStackGeometry(704f, 845f, 704f, 933f, false, 24f, R)))
+        near(listOf(150f, 200f, 269f, 211.5f, 19f, 182f), row(backdropStackGeometry(360f, 423f, 360f, 511f, true, 16f, R)))
+        near(listOf(240f, 320f, 534.5f, 422.5f, 54.3f, 314f), row(backdropStackGeometry(704f, 845f, 704f, 933f, false, 24f, R)))
         for ((w, h, sw, sh, pad, gutter) in alignScreens) {
             for ((l, r, backdrop) in listOf(
                 Triple(carouselStackGeometry(w, h, sw, sh, pad, gutter), carouselStackGeometry(w, h, sw, sh, pad, gutter, R), false),
@@ -222,7 +248,7 @@ class StackLayoutTest {
     // the 0.75 slot, not the slot's edge), every family; the mockup's measured case edges.
     @Test fun rightBackdropCaptionStartsOnLeftsBoxMargin() {
         val R = VerticalListAlignment.RIGHT
-        val expected = mapOf(960f to 99f, 840f to 86.2f, 933f to 97.8f, 475f to 49.7f, 360f to 31.2f, 704f to 68f)   // Flip and large portrait 30%-capped
+        val expected = mapOf(960f to 99f, 840f to 86.2f, 933f to 97.8f, 475f to 49.7f, 360f to 19f, 704f to 54.3f)   // upright (Flip, large portrait): the cards' column
         for ((w, h, sw, sh, pad, gutter) in alignScreens) {
             val l = backdropStackGeometry(w, h, sw, sh, pad, gutter)
             val r = backdropStackGeometry(w, h, sw, sh, pad, gutter, R)
@@ -412,43 +438,6 @@ class StackLayoutTest {
     // Page title hidden: a stack takes the title's 44 dp room into its box. Sized from the box less the room (the shown
     // title's body), re-centred in the whole box: only centreY moves, the selection and its caption room centred as one
     // block in the taller box.
-    @Test fun aHiddenTitleKeepsTheStacksAndCentresThemInTheTallerBox() {
-        val e = 0.01f
-        val room = 44f
-        fun check(shown: StackGeometry, hidden: StackGeometry, body: Float) {
-            val box = body + room
-            assertEquals(shown, shown.centredIn(body))                               // the title shown: unchanged
-            assertEquals(shown.copy(centreY = 0f), hidden.copy(centreY = 0f))       // slots, scale, gaps, caption column
-            assertEquals(shown.asRow(), hidden.asRow())                              // so the swipe and the steps too
-            assertEquals(room + shown.centreY - room / 2, hidden.centreY, e)        // half the room higher
-            val top = hidden.centreY - hidden.slotH / 2
-            val bottom = hidden.centreY + hidden.slotH / 2 + hidden.cap
-            assertEquals(top, box - bottom, e)                                       // centred in the whole box
-            assertTrue(top >= -e)
-        }
-        for (body in listOf(291f, 344f, 423f, 616f)) {
-            val box = body + room
-            for (slot in listOf(BackdropSlot.LOGO, BackdropSlot.COLLECTION, BackdropSlot.TOOL)) for (portrait in listOf(true, false)) {
-                val w = if (portrait) 475f else 933f
-                check(
-                    mainMenuStackGeometry(slot, w, body, portrait, 16f),
-                    mainMenuStackGeometry(slot, w, titleRoomSizingBody(box, room), portrait, 16f).centredIn(box), body,
-                )
-            }
-            for (alignment in VerticalListAlignment.entries) for ((win, portrait) in listOf((475f to 751f) to true, (960f to 432f) to false)) {
-                val (sw, sh) = win
-                check(
-                    carouselStackGeometry(sw, body, sw, sh, portrait, 16f, alignment),
-                    carouselStackGeometry(sw, titleRoomSizingBody(box, room), sw, sh, portrait, 16f, alignment).centredIn(box), body,
-                )
-                check(
-                    backdropStackGeometry(sw, body, sw, sh, portrait, 16f, alignment),
-                    backdropStackGeometry(sw, titleRoomSizingBody(box, room), sw, sh, portrait, 16f, alignment).centredIn(box), body,
-                )
-            }
-        }
-    }
-
     // LEFT / RIGHT page a game list's stack by the items it shows: the selection and its neighbours whose centre is in the body.
     @Test fun a_stacks_page_is_the_items_shown_in_its_body() {
         for (bodyH in listOf(344f, 616f, 900f)) for (style in listOf(RowStyle.CAROUSEL, RowStyle.BACKDROP)) {

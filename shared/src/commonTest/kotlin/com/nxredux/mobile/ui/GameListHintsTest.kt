@@ -98,6 +98,19 @@ class GameListHintsTest {
         assertEquals(APP_NAME, tabBarTitle(TabBar(listOf(MenuCategory.GAMES), 0)))  // one tab: the app's name
     }
 
+    // Home on a game with details: X opens its Details panel, after Options and before Netplay; none without details.
+    @Test fun homeGameHintsOfferTheDetailsPanel() {
+        val game = MainRow.PinnedTool(ToolRow(ToolKind.GAME_TIME, "Game Tracker", null))
+        assertEquals(
+            listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.X, "Details"), Hint(NxButton.Y, "Netplay")),
+            mainMenuHints(game, MenuCategory.HOME, tabMenu = false, netplay = true, canSearch = true, hasTopIcons = true, details = "Details"),
+        )
+        assertEquals(
+            listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.Y, "Netplay")),
+            mainMenuHints(game, MenuCategory.HOME, tabMenu = false, netplay = true, canSearch = true, hasTopIcons = true),
+        )
+    }
+
     @Test fun mainMenuHintsAreContextualWhenTopIconsShow() {
         val tool = MainRow.Tool(ToolRow(ToolKind.GAME_TIME, "Game Tracker", null))
         val collection = MainRow.Collection("Favorites", 3)
@@ -106,9 +119,9 @@ class GameListHintsTest {
             listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.Y, "Netplay")),
             mainMenuHints(MainRow.PinnedTool(tool.row), MenuCategory.HOME, tabMenu = false, netplay = true, canSearch = true, hasTopIcons = true),
         )
-        // Collections & Tools with top icons: Options alone.
-        assertEquals(listOf(Hint(NxButton.MENU, "Options")), mainMenuHints(collection, MenuCategory.COLLECTIONS, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = true))
-        assertEquals(listOf(Hint(NxButton.MENU, "Options")), mainMenuHints(tool, MenuCategory.TOOLS, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = true))
+        // Collections & Tools with top icons: Open, then Options.
+        assertEquals(listOf(Hint(NxButton.A, "Open"), Hint(NxButton.MENU, "Options")), mainMenuHints(collection, MenuCategory.COLLECTIONS, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = true))
+        assertEquals(listOf(Hint(NxButton.A, "Open"), Hint(NxButton.MENU, "Options")), mainMenuHints(tool, MenuCategory.TOOLS, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = true))
         // Pick a game (no menu, no hidden tabs) with top icons: clean empty right side.
         assertEquals(emptyList(), mainMenuHints(MainRow.PickAGame, MenuCategory.HOME, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = true))
         // Without touchscreen top icons: falls back to Recent and Search.

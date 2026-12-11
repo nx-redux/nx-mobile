@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -23,6 +27,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.Layout
@@ -90,7 +96,10 @@ internal fun homeTopName(row: MainRow, stats: HomeStats): String = when (row) {
  */
 data class HomeFacts(
     val console: String?, val time: String?, val achievements: Pair<Int, Int>?, val extra: List<String> = emptyList(), val played: String? = null,
-)
+) {
+    /** Nothing to show: no console, time, achievements or words. */
+    fun isEmpty(): Boolean = console == null && time == null && achievements == null && extra.isEmpty()
+}
 
 /**
  * [row]'s facts. A game: its console, its play time with when it was last played ([whenText] at [now]; none without
@@ -125,6 +134,47 @@ internal fun homeFacts(
 }
 
 private fun gameTime(info: GameInfo?): String? = info?.totalMs?.takeIf { it > 0L }?.let(GameTimeFormat::duration)
+
+/**
+ * Why [row] is on Home, for Home Grid's name line in place of its details (the Games tab has those): Continue, a pin,
+ * a shelf's reason with the one fact that backs it (Most played's play time, when a New game was added, when a Pick
+ * up again game was last played, at [now]), the Most played card's (its time is on the card), This month's days
+ * played, a pinned tool.
+ * Null for the rest (All games, Pick a game, "+N"), which keep their facts.
+ */
+internal fun homeReason(row: MainRow, info: GameInfo?, stats: HomeStats, now: Long): String? = when (row) {
+    is MainRow.Continue -> "Continue playing"
+    is MainRow.Pin -> "Pinned"
+    is MainRow.Shelf -> when (row.shelf) {
+        HomeShelf.MOST_PLAYED -> listOfNotNull("Most played", gameTime(info)).joinToString(INFO_SEPARATOR)
+        HomeShelf.NEW -> row.entry.game.firstSeen?.let { "Added " + whenText(now, it).lowerFirst() } ?: HomeShelf.NEW.label
+        HomeShelf.NOT_STARTED -> "Not started yet"
+        HomeShelf.PICK_UP -> info?.lastPlayedAt?.let { "Last played " + whenText(now, it).lowerFirst() } ?: HomeShelf.PICK_UP.label
+    }
+    MainRow.MostPlayedCard -> "Most played this month"   // the card shows the month's time
+    // The card shows the month's time; its line says how often.
+    MainRow.MonthCard -> "Played on ${stats.days.count { it > 0L }} of ${stats.days.size} days"
+    is MainRow.PinnedTool -> "Pinned tool"
+    else -> null
+}
+
+private fun String.lowerFirst(): String = replaceFirstChar { it.lowercase() }
+
+/**
+ * Home Grid's facts for [row]: its console (none on a [small] screen) and [homeReason]; a row without a reason keeps
+ * its [homeFacts] ([details]).
+ */
+internal fun homeReasonFacts(row: MainRow, reason: String?, details: HomeFacts, topConsole: String?, small: Boolean): HomeFacts {
+    reason ?: return details
+    val console = when (row) {
+        is MainRow.Continue -> row.entry.system.displayName
+        is MainRow.Pin -> row.entry.system.displayName
+        is MainRow.Shelf -> row.entry.system.displayName
+        MainRow.MostPlayedCard -> topConsole
+        else -> null
+    }
+    return HomeFacts(console.takeIf { !small }, null, null, listOf(reason))
+}
 
 /** When a played game ([gameTime]) was last played, at [now]; none for a game with no play time. */
 private fun lastPlayed(info: GameInfo?, now: Long?): String? =
@@ -168,23 +218,73 @@ internal fun HomeKindBadge(kind: HomeKind, size: Dp = 26.dp, toolKind: ToolKind?
     }
 }
 
+/** The box of the name line under the tab words, [start] and [end] in from the page's sides. */
+@Composable
+internal fun Modifier.homeNameLine(u: HomeUnits, start: Dp, end: Dp): Modifier =
+    fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed().padding(bottom = HOME_NAME_PAD.dp, start = start, end = end)
+
+/** A name-line text: 16 sp on 20, one line, the spare height split evenly over and under the glyphs so it sits in the middle of its line. */
+@Composable
+internal fun HomeNameText(
+    text: String, color: Color, modifier: Modifier = Modifier, softWrap: Boolean = true, overflow: TextOverflow = TextOverflow.Ellipsis,
+) = Text(
+    text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f), lineHeight = homeSp(20f),
+    maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = modifier,
+    style = CENTRED_LINES,
+)
+
+private val CENTRED_LINES = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
+
 /**
- * Everything to read about the selection, at the top: the badge centred across the [name] (18 sp, accent, one line)
- * and its [facts] line (12 sp; values in the ink, the rest grey). [centred]: the Carousel's tablet face, under the card.
+ * The selection's details on one line under the tab words: a small badge ([kind], [toolKind]), the [name] (16 sp,
+ * accent, ellipsized first) and its [facts] (12 sp, the console alone where the whole line doesn't fit).
  */
 @Composable
-internal fun HomeTopBlock(name: String, kind: HomeKind, facts: HomeFacts, modifier: Modifier = Modifier, toolKind: ToolKind? = null) {
+internal fun HomeDetailsLine(
+    name: String, kind: HomeKind, facts: HomeFacts, modifier: Modifier = Modifier, toolKind: ToolKind? = null,
+    badge: Boolean = true,   // false: Home Grid, whose facts say why the row is there in its place
+) {
     val colors = LocalNxColors.current
-    val font = LocalNxFont.current
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        HomeKindBadge(kind, toolKind = toolKind)
-        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(
-                name, color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(18f), lineHeight = homeSp(20f),
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            HomeFactsRow(facts, colors.listText)
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (badge) HomeKindBadge(kind, size = 16.dp, toolKind = toolKind)
+        Layout(
+            content = {
+                HomeNameText(name, colors.accent)
+                // At the name's size: one line, the name told apart by its accent, not by a smaller line beside it, and
+                // parted from it by the separator dot, as the facts' own segments are.
+                if (!facts.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    HomeNameText(INFO_SEPARATOR, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
+                    HomeFactsRow(facts, colors.listText, size = 16f)
+                }
+            },
+        ) { ms, c ->
+            // The name takes what it needs, the facts the rest; on a line too short for both, the name keeps at least
+            // half and the facts fall back to their short form ([HomeFactsRow]).
+            val room = c.maxWidth
+            val nameWant = ms[0].maxIntrinsicWidth(c.maxHeight)
+            val factsWant = ms.getOrNull(1)?.maxIntrinsicWidth(c.maxHeight) ?: 0
+            val nameMax = if (nameWant + factsWant <= room) nameWant else maxOf(room - factsWant, room / 2).coerceAtMost(nameWant)
+            val n = ms[0].measure(c.copy(minWidth = 0, maxWidth = nameMax.coerceAtLeast(0)))
+            val f = ms.getOrNull(1)?.measure(c.copy(minWidth = 0, maxWidth = (room - n.width).coerceAtLeast(0)))
+            val h = maxOf(n.height, f?.height ?: 0)
+            layout(n.width + (f?.width ?: 0), h) {
+                n.place(0, (h - n.height) / 2)
+                f?.place(n.width, (h - f.height) / 2)
+            }
         }
+    }
+}
+
+/**
+ * Home Grid's name line on a small screen: the [name] (16 sp on 20, accent) over its [reason] facts (12 sp on 16), each
+ * one line, ellipsized; the name alone without a reason.
+ */
+@Composable
+internal fun HomeNameOverReason(name: String, reason: HomeFacts?, modifier: Modifier = Modifier) {
+    val colors = LocalNxColors.current
+    Column(modifier) {
+        HomeNameText(name, colors.accent)
+        if (reason != null) HomeFactsRow(reason, colors.listText)
     }
 }
 
@@ -193,12 +293,14 @@ internal fun homeFactsWhole(fullWidth: Int, room: Int): Boolean = fullWidth <= r
 
 /**
  * [facts] on one line ([HomeFactsWords]); where they don't fit their room ([homeFactsWhole]: a cover screen's narrow
- * top, short of its icons), the console alone. A line with no console keeps its words, the last ellipsizing.
+ * top, short of its icons), the console alone, or for a reason line ([homeReasonFacts]: words, no time) the reason
+ * alone. A line with no console keeps its words, the last ellipsizing.
  */
 @Composable
 internal fun HomeFactsRow(facts: HomeFacts, ink: Color, size: Float = 12f) {
     if (facts.console == null) return HomeFactsWords(facts, ink, size)
-    Layout(content = { HomeFactsWords(facts, ink, size); HomeFactsWords(HomeFacts(facts.console, null, null), ink, size) }) { ms, c ->
+    val short = if (facts.time == null && facts.extra.isNotEmpty()) facts.copy(console = null) else HomeFacts(facts.console, null, null)
+    Layout(content = { HomeFactsWords(facts, ink, size); HomeFactsWords(short, ink, size) }) { ms, c ->
         val whole = homeFactsWhole(ms[0].maxIntrinsicWidth(c.maxHeight), c.maxWidth)
         val shown = ms[if (whole) 0 else 1].measure(c.copy(minWidth = 0))
         layout(shown.width, shown.height) { shown.place(0, 0) }
@@ -211,10 +313,15 @@ private fun HomeFactsWords(facts: HomeFacts, ink: Color, size: Float) {
     val font = LocalNxFont.current
     @Composable fun word(text: String, color: Color, modifier: Modifier = Modifier) = Text(
         text, color = color, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(size), lineHeight = homeSp(size + 4),
-        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = modifier,
+        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = modifier, style = CENTRED_LINES,
     )
     val grey = LocalNxColors.current.hint
     @Composable fun icon(kind: ToolKind) = Image(painterResource(toolIcon(kind)), null, Modifier.size(size.dp), colorFilter = ColorFilter.tint(grey))
+    // A reason line ([homeReasonFacts]: words, no time or achievements): the console and the words parted by the dot,
+    // as a caption's segments are.
+    if (facts.console != null && facts.time == null && facts.achievements == null && facts.extra.isNotEmpty()) {
+        return word((listOf(facts.console) + facts.extra).joinToString(INFO_SEPARATOR), grey)
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         facts.console?.let { word(it, grey) }
         facts.time?.let { t ->

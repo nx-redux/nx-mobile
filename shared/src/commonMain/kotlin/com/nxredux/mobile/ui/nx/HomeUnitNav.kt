@@ -12,7 +12,7 @@ data class HomeNavShape(val cells: List<HomeCell>, val centres: List<Float>, val
 /** The shape for grid items [widths] units wide (rows 0 until widths.size) and the [strip]'s rows, on [u]. */
 internal fun homeNavShape(widths: List<Int>, strip: List<Int>, u: HomeUnits): HomeNavShape {
     val cells = homePack(widths, u.cols)
-    return HomeNavShape(cells, cells.map { u.x(it.col) + u.span(it.units) / 2 }, strip, strip.indices.map { u.x(it) + u.unit / 2 })
+    return HomeNavShape(cells, cells.map { u.x(it.col) + u.span(it.units) / 2 }, strip, strip.indices.map { homeBarX(u, it) + homeBarSquare(u) / 2 })
 }
 
 /** How far a selected tile's ring reaches outside it (3 dp black and 2 dp accent). */
@@ -28,7 +28,8 @@ sealed interface HomeMove {
 /**
  * The d-pad on the Calm grid. LEFT / RIGHT walk a grid row or the strip, and past either end switch tab. UP / DOWN go to
  * the next grid row's item nearest in x (a tie to the left one). The strip sits under the last row and wraps: UP from
- * the first row and DOWN from the last reach it, DOWN from it returns to the first row and UP to the last.
+ * the first row and DOWN from the last reach it, DOWN from it returns to the first row and UP to the last. With no
+ * strip (no pinned tools) the grid wraps on itself: UP from the first row to the last, DOWN from the last to the first.
  */
 internal fun homeGridStep(index: Int, shape: HomeNavShape, button: NxButton): HomeMove {
     val slot = shape.strip.indexOf(index)
@@ -57,8 +58,8 @@ internal fun homeGridStep(index: Int, shape: HomeNavShape, button: NxButton): Ho
     return when (button) {
         NxButton.LEFT -> row.lastOrNull { it.col < c.col }?.let { HomeMove.To(it.index) } ?: HomeMove.SwitchTab(-1)
         NxButton.RIGHT -> row.firstOrNull { it.col > c.col }?.let { HomeMove.To(it.index) } ?: HomeMove.SwitchTab(1)
-        NxButton.UP -> if (c.row > 0) inRow(c.row - 1, x) else inStrip(x)
-        NxButton.DOWN -> if (c.row < lastRow) inRow(c.row + 1, x) else inStrip(x)
+        NxButton.UP -> if (c.row > 0) inRow(c.row - 1, x) else if (shape.strip.isEmpty()) inRow(lastRow, x) else inStrip(x)
+        NxButton.DOWN -> if (c.row < lastRow) inRow(c.row + 1, x) else if (shape.strip.isEmpty()) inRow(0, x) else inStrip(x)
         else -> HomeMove.Stay
     }
 }
@@ -69,13 +70,24 @@ data class HomeGridGeometry(val top: Float, val viewTop: Float, val viewBottom: 
 /** The tablet: the first row under the details area; the room ends the dock's margin and fade over the dock. */
 internal const val HOME_TV_GRID_TOP = 300f
 private const val HOME_TV_VIEW_TOP = 294f
+
+/** A tablet this tall or taller ([HomeUnits.h], dp) keeps room for a longer synopsis in its details area. */
+internal const val HOME_TV_TALL_H = 900f
+/** The synopsis lines a tablet's details area keeps: more on a tall one. */
+internal fun homeTvSynopsisLines(u: HomeUnits): Int = if (u.h >= HOME_TV_TALL_H) 5 else 3
+/** A tablet's details area's height, the grid's top: taller by the extra synopsis lines on a tall one (20 dp each). */
+internal fun homeTvGridTop(u: HomeUnits): Float = HOME_TV_GRID_TOP + (homeTvSynopsisLines(u) - 3) * 20f
 private const val HOME_TV_DOCK_ROOM = HOME_STRIP_MARGIN + HOME_FADE
 
 /** [u]'s grid geometry: the handheld's under the top block, the tablet's under the details area and over the dock. */
 internal fun homeGridGeometry(u: HomeUnits, hasTools: Boolean): HomeGridGeometry = when (u.face) {
-    HomeFace.HANDHELD -> HomeGridGeometry(HOME_GRID_TOP, HOME_VIEW_TOP, homeViewBottom(u, hasTools))
-    HomeFace.TV -> HomeGridGeometry(HOME_TV_GRID_TOP, HOME_TV_VIEW_TOP, homeDockTop(u) - HOME_TV_DOCK_ROOM)
+    HomeFace.HANDHELD -> homeHandheldGeometry(u, homeViewBottom(u, hasTools))
+    HomeFace.TV -> homeTvGridTop(u).let { top -> HomeGridGeometry(top, top - (HOME_TV_GRID_TOP - HOME_TV_VIEW_TOP), homeDockTop(u) - HOME_TV_DOCK_ROOM) }
 }
+
+/** A tablet tab's or game list's grid: under the details area as Home's, its room to the content area's end (no dock). */
+internal fun homeTvListGeometry(u: HomeUnits): HomeGridGeometry =
+    homeTvGridTop(u).let { top -> HomeGridGeometry(top, top - (HOME_TV_GRID_TOP - HOME_TV_VIEW_TOP), homeViewBottom(u, hasTools = false)) }
 
 /**
  * How far the grid is scrolled up with grid [row] selected (null: the strip), in [rows] rows on [u]: the first row rests

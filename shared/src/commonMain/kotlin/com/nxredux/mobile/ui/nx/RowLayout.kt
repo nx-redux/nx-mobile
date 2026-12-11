@@ -289,13 +289,6 @@ internal fun rowBlockTop(bodyDp: Float, itemH: Float, captionDp: Float): Float {
     return max(GRID_RING_ROOM, (bodyDp - block) / 2 + GRID_RING_ROOM)
 }
 
-/**
- * A main menu row or stack with no tab row at its body's top (the tabs are at the bottom) takes that row's room
- * [titleRoomDp] into its own box, [boxDp] tall: its items are sized from this body, the box less the room, and its block
- * centred in the whole box. No room: the box itself.
- */
-internal fun titleRoomSizingBody(boxDp: Float, titleRoomDp: Float): Float = (boxDp - titleRoomDp.coerceAtLeast(0f)).coerceAtLeast(0f)
-
 /** A Carousel's selected tile is at most this share of the body's width ([carouselRowPlace]), so its neighbours show. */
 internal const val CAROUSEL_TILE_MAX_SHARE = 0.6f
 

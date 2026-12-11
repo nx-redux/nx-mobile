@@ -1,5 +1,12 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.TabletGameFacts
+import com.nxredux.mobile.ui.nx.LocalDualMenu
+import com.nxredux.mobile.ui.nx.breakAfterHyphens
+import com.nxredux.mobile.ui.nx.firstParagraph
+import com.nxredux.mobile.ui.nx.synopsisOf
+import com.nxredux.mobile.ui.nx.LocalRowEdges
+import com.nxredux.mobile.ui.nx.RowEdges
 import com.nxredux.mobile.ui.keyboard.LocalPromptKeyboard
 import com.nxredux.mobile.ui.keyboard.NxKeyboardBar
 import com.nxredux.mobile.ui.keyboard.PromptKeyboard
@@ -118,8 +125,8 @@ import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.ui.nx.LocalAppIconStyle
 import com.nxredux.mobile.ui.nx.LocalUnselectedArt
 import com.nxredux.mobile.ui.nx.HomeSheetUi
-import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.settings.GameListArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
@@ -285,6 +292,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                                 // The page sliding out takes no taps: they would act on the page sliding in.
                                 if (!live) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
                             }
+                            ScreenEdges()
                             // The Netplay sheet over the game list it was opened on; it takes every press while it shows.
                             netplayPage?.value?.let { p -> NetplayOverlay(state, p) }
                             if (loading) NxLoadingOverlay(loadingMessage)
@@ -386,12 +394,15 @@ internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, tou
     val entry by state.textEntry.collectAsState()
     val nx = state.nxKeyboard
     val keyboard = remember(entry, nx) { PromptKeyboard(entry, state::keyboardTapField, state::promptAnswer, state::keyboardToggleReveal, state.textEntryConfirmLabel, nx) }
+    val rowEdges = remember { RowEdges() }
     CompositionLocalProvider(
+        LocalRowEdges provides rowEdges,
         LocalPromptKeyboard provides keyboard,
         LocalFooterMode provides footer, LocalLauncherChrome provides chrome, LocalHasTouchscreen provides touchscreen,
         LocalControllerConnected provides controller,
         LocalAppIcons provides state.appIcons, LocalNxOptionText provides look.optionText, LocalDialogFocus provides state.dialogFocus,
         LocalUnselectedArt provides look.unselectedArt, LocalAppIconStyle provides look.appIconStyle,
+        LocalDualMenu provides state.dualMenu.collectAsState().value,
         content = content,
     )
 }
@@ -623,7 +634,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
             // A Grid reports its columns only while its page is the one showing (a page sliding out never overwrites the count).
             // Equal, not the same object: a main menu tab's page laid out beside the one showing (its swipe's neighbour) holds an
             // equal copy of the screen, and keeps it once it shows, so an identity check would drop its reports for good.
-            // Keyed on [live] too: the page sends its reports again when it starts showing ([HomeGridScreen], [NxTileGrid]).
+            // Keyed on [live] too: the page sends its reports again when it starts showing ([HomeGridScreen]).
             val shows = live.value
             val onGridLayout: (Int) -> Unit = remember(s, shows) { { columns -> if (state.screen.value == s) state.onGridLayout(columns) } }
             val onHomeLayout: (HomeFrame) -> Unit = remember(s, shows) { { f -> if (state.screen.value == s) state.onHomeLayout(f) } }   // likewise Home's body frame
@@ -668,21 +679,41 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     val layoutInUse = category?.takeIf { layoutChoices.isNotEmpty() }?.let {
                         MenuTabLayouts.indexOf(it, MenuStyles.styleOf(state.settings.menuStyles, it), MenuStyles.orientationOf(state.settings.menuOrientations, it))
                     }
+                    val raPanelHome by state.raPanel.collectAsState()
+                    val homeArt = state.artLayout.collectAsState().value
+                    // The Details panel is offered on Home's highlighted game where it has something to show. Its stored facts
+                    // and achievements land after the highlight: read here as state, so the icon and hint follow them.
+                    val homeMeta = state.gameMeta.collectAsState()
+                    val homeInfo = state.gameInfo.collectAsState()
+                    val homeDual = state.dualMenu.collectAsState()
+                    val homePanel by remember(s, selection) {
+                        derivedStateOf { homeMeta.value; homeInfo.value; homeDual.value; state.offersPanel(s.rows.getOrNull(selection.value.index).listed()) }
+                    }
                     MainMenuScreen(
                         s, index, state::select, { state.openSelected() }, state::selectTab,
                         onSwipeSelect = state::select, onTabSwipe = state::swipeTab, onHint = state::onButton, onLongPress = { state.openContextMenu(it) },
                         style = style, orientation = orientation, onGridLayout = onGridLayout,
-                        tileInfo = remember(s.rows, gameInfo, now) { rowTileInfo(s.rows, gameInfo, now) }, layoutKey = s.category,
+                        layoutKey = s.category,
                         onHomeLayout = onHomeLayout, homeView = homeView.value,
                         homeHeld = { homeHeld.value },
                         // Most played's facts are its game's.
                         homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { gameInfo[it.path] } },
-                        homeStored = { r -> r.game()?.let { storedMeta.value[it.path] } },
+                        homeStored = { r -> homeRowGame(r, homeView.value)?.let { storedMeta.value[it.path] } },   // Most played's: its game's
+                        // Carousel Home's caption: a game's facts and synopsis as a game list's (Most played's are its game's);
+                        // none on two screens, where the top screen has the game's details (the reason line stays).
+                        homeFacts = { r -> if (homeDual.value) emptyList() else gameInfoFor(gameInfo, now, homeRowGame(r, homeView.value), full = true, meta()) },
+                        homeSynopsis = { r -> if (homeDual.value) null else homeRowGame(r, homeView.value)?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
                         homeNow = { now },
+                        homeListBoxed = homeArt.homeList.boxed,
+                        homeGridLandscape = homeArt.homeGrid == GridArt.LANDSCAPE,
+                        homeCarouselArt = homeArt.homeCarousel,
+                        homeCarouselAlignment = homeArt.homeAlignment,
                         // Extra info off: no line, not the genre's "Game" stand-in.
-                        homeGameLine = { g -> if (extraInfo) gameListHeaderFor(gameInfo, now, g, meta(), achievements = !metaAlways) else emptyList() },
                         homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
+                        // Home on a game with details: its Details panel, by the info icon or X.
+                        onPanel = state::toggleRaPanel.takeIf { s.category == MenuCategory.HOME && homePanel },
+                        panelOpen = raPanelHome != null, panelLabel = panelLabel(state.dualMenu.collectAsState().value),
                         raSignedIn = state.settings.raToken != null,
                         controllerArt = state.settings.consoleArt == ConsoleArt.CONTROLLER,
                         minimalOpening = minimalOpening.value?.takeIf { s.category != null && it.page == s.category },
@@ -705,12 +736,23 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                             MenuTabLayoutPanel(
                                 category, MenuStyles.styleOf(state.settings.menuStyles, category),
                                 MenuStyles.orientationOf(state.settings.menuOrientations, category), highlighted = at,
+                                dual = state.dualMenu.collectAsState().value.let { state.acrossOnly(category) },   // read so it follows two screens
                                 onPick = state::pickMenuLayoutItem, onStep = state::stepMenuLayoutRow,
                                 onDismiss = { state.onButton(NxButton.B) },
-                                top = MENU_ICONS_TOP + MENU_ICONS_ROW,
+                                top = MENU_ICONS_TOP + MENU_ICONS_ROW - menuTopLift(),
+                                listArt = homeArt.homeList,
+                                gridArt = homeArt.homeGrid,
+                                carouselArt = homeArt.homeCarousel,
+                                backdrop = homeArt.homeBackdrop,
+                                alignment = homeArt.homeAlignment,
                             )
                         }
                     }
+                    // Home's Details panel over its page, as a game list's.
+                    if (s.category == MenuCategory.HOME) RaPanelOverlay(
+                        raPanelHome.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton,
+                        onTab = state::selectRaPanelTab, scroll = state.raPanelScroll,
+                    )
                     s.menu?.let { MenuOverlay(state, it) }
                     s.search?.let { NxTextPrompt("Search", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
                 }
@@ -812,7 +854,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
 internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSelection>, resume: State<ResumeInfo>, gameInfo: Map<String, GameInfo>, now: Long, live: Boolean = true) {
     state.layoutPicks.collectAsState().value   // read so the page redraws in a layout just picked ([AppState.styleOf])
     val style = state.styleOf(s)
-    val orientation = state.orientationOf(s)
+    val orientation = state.pageTablet.collectAsState().value.let { state.orientationOf(s) }   // read so a fold or turn redraws it
     // A Grid reports its columns only while its page is the one showing (a page sliding out never overwrites the count).
     // The Games tab, as a main menu tab: its page beside the one showing in the pager holds an equal copy of the screen and
     // keeps it once it shows, so an equal screen counts, and new reporters when it starts showing make it report again.
@@ -860,7 +902,12 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val showBarHints = menuRowHintsShown(chrome.buttonHints, chrome.noBar, s)
     val tabRow: (@Composable (State<List<Hint>>) -> Unit)? = remember(bar, labels, showBarHints, state) {
         if (bar == null) null else { hints ->
-            MenuBottomRow(labels, bar.index, state::selectTab, tabBarTitle(bar), state::openTabMenu.takeIf { bar.hidden.isNotEmpty() }, state::onButton, showHints = showBarHints, gamesTab = true) { hints.value }
+            MenuHintsRow(state::onButton, showHints = showBarHints, gamesTab = true, alone = true) { hints.value }
+        }
+    }
+    val topTabs: (@Composable (Int) -> Unit)? = remember(bar, labels, state) {
+        if (bar == null) null else { icons ->
+            MenuTopRow(labels, bar.index, state::selectTab, tabBarTitle(bar), state::openTabMenu.takeIf { bar.hidden.isNotEmpty() }, icons)
         }
     }
     // A finger's swipe: List, Minimal, Grid and the vertical stacks scroll vertically, so a sideways swipe moves between the
@@ -887,9 +934,15 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             headerInfo = { if (extraInfo) gameListHeaderFor(listInfo, now, current()?.game, meta(), achievements = !metaAlways) else emptyList() },
             // A row's card keeps the place Extra info on and one screen give it, whatever those settings are now.
             captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value, metaAlways) },
+            // Extra info on: the selected game's synopsis, its first paragraph (some run long), which a vertical stack's
+            // caption shows where it has room.
+            synopsis = { current()?.game?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
+            // A tablet's details area over the Grid and the Carousel, as Home's.
+            tablet = remember(allInfo, signedIn, now) { TabletGameFacts({ allInfo[it.game.path] }, { storedMeta.value[it.game.path] }, signedIn, { now }) },
+            onFrame = state::onPageFrame,
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
             artBox = artLayout.list.boxed,
-            carouselArt = artLayout.carousel, gridArt = artLayout.grid, picture = gameListBack(style, artLayout.picture) == GameListBack.BACKDROP,
+            carouselArt = artLayout.carousel, gridArt = artLayout.grid,
             // The Games tab's Search icon is START's there: the global search.
             onSearch = (if (s.isTab) state::openSearch else state::openListSearch).takeIf { icons.search },
             onLayout = state::toggleLayoutMenu.takeIf { icons.layout }, layoutOpen = s.layoutMenu != null,
@@ -897,7 +950,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             // Layouts → Details panel Hide: no icon or hint (X and the game's menu still open it).
             onPanel = state::toggleRaPanel, panelOn = { panelIcon.value }, panelOpen = raPanel != null, panelDual = dual,
             minimalOpening = minimalOpening.value?.takeIf { it.page == s.source },
-            jumpHint = s.isTab, tabRow = tabRow,
+            jumpHint = s.isTab, tabRow = tabRow, topTabs = topTabs,
             onKidsLock = state::kidsParentPressed.takeIf { s.isTab && kidsOpen }, titleFor = titleFor,
         )
     }
@@ -911,11 +964,11 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     }
     s.layoutMenu?.let { at ->
         GameListLayoutPanel(
-            look = GameListLook.of(state.settings), dual = dual, highlighted = at,
+            look = GameListLook.of(state.settings), dual = dual || state.gameListsAcross(), highlighted = at,
             onPick = state::pickLayoutItem, onStep = state::stepLayoutRow,
             onDismiss = state::closeLayoutMenu,
-            // every game list keeps its icons where every main menu tab has them
-            top = MENU_ICONS_TOP + MENU_ICONS_ROW,
+            // under the icons, wherever the top row puts them ([menuTopLift]), as on every main menu tab
+            top = MENU_ICONS_TOP + MENU_ICONS_ROW - menuTopLift(),
         )
     }
     // The Games tab's is START's global search (the main menu's prompt); any other list's is its own search.
@@ -1000,20 +1053,24 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
             val portrait = LocalPortrait.current   // List Home's game picture: the screen's shape picks its art
             // Keyed on [selection] too: a page laid out beside the one showing reads a still copy of its row, and swaps
             // to the live one when it starts showing, which the picture must then follow.
-            val bg by remember(s, style, consoleArt, portrait, selection) {
-                derivedStateOf(structuralEqualityPolicy()) { menuBackground(style, category, s.rows.getOrNull(selection.value.index), consoleArt, portrait) }
+            // On two screens no Backdrop picture under the bottom screen's Carousel (its setting kept for one screen).
+            val homeBackdrop = state.artLayout.collectAsState().value.homeBackdrop && !LocalDualMenu.current
+            val bg by remember(s, style, consoleArt, portrait, selection, homeBackdrop) {
+                derivedStateOf(structuralEqualityPolicy()) { menuBackground(style, category, s.rows.getOrNull(selection.value.index), consoleArt, portrait, homeBackdrop) }
             }
             // A List Consoles tab with its controllers: the rows' pads, the ones beside the selection decoded ahead.
             val pads = if (style == MenuStyle.LIST && category != MenuCategory.HOME && consoleArt == ConsoleArt.CONTROLLER) {
                 remember(s.rows) { s.rows.map { r -> (r as? MainRow.System)?.systems?.firstNotNullOfOrNull { consolePad(it.tag) } } }
             } else null
             // Grid and Carousel: plain, as menuBackground gives every non-List style (a Carousel Consoles tab on Background aside).
-            MainMenuBackground(bg, state.artLayout.collectAsState().value.list, pads) { selection.value.index }
+            // List Home's picture by its own List art; a Consoles List's by the game lists' (they show no game).
+            val art = state.artLayout.collectAsState().value
+            MainMenuBackground(bg, if (category == MenuCategory.HOME) art.homeList else art.list, pads) { selection.value.index }
         }
         is Screen.Games -> {
             // A Carousel, cards or cut-outs: the selected game's picture while Layouts → Backdrop is On, else plain. Grid:
             // plain black, as its tab (the tiles carry the art). Minimal: the names alone, no art.
-            val back = gameListBack(style, state.artLayout.collectAsState().value.picture)
+            val back = gameListBack(style, state.artLayout.collectAsState().value.picture && !LocalDualMenu.current)   // none on two screens
             if (back == GameListBack.PLAIN) {
                 Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
                 return
@@ -1076,9 +1133,8 @@ private fun MarkBackground(s: Screen) = NxScreenBackground(
 
 /**
  * A List's background ([ListArtShown]; a game list's and List Home's): the full-screen picture (shifted right of
- * centre, the diagonal fade), the NX mark for none; a boxed picture whole on the right over plain black, the game's
- * picture either way dimmed by [LIST_ART_DIM], falling back to the full-screen picture
- * when it fails to load; or plain black.
+ * centre, the diagonal fade, dimmed by [LIST_ART_DIM]), the NX mark for none; a boxed picture whole on the right over
+ * plain black at full strength, falling back to the full-screen picture when it fails to load; or plain black.
  */
 @Composable
 private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean) {
@@ -1099,7 +1155,8 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
             Box(Modifier.fillMaxSize().background(LocalNxColors.current.background)) {
                 InView {
                     AsyncImage(
-                        model = shown.url, contentDescription = null, contentScale = ContentScale.Fit, alpha = 1f - LIST_ART_DIM,   // role: a List's game art dim, over black
+                        // Full strength: the names stop short of the box, so nothing reads over it.
+                        model = shown.url, contentDescription = null, contentScale = ContentScale.Fit,
                         onState = { if (it is AsyncImagePainter.State.Error) failed = true },
                         modifier = Modifier.align(Alignment.CenterEnd).padding(end = nxPageInset().end)   // on the page's end inset
                             .width(width * listArtWidthShare(smallScreen())).fillMaxHeight(LIST_ART_HEIGHT_SHARE),
@@ -1130,7 +1187,7 @@ private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: L
             val shown = remember(bg, listArt, maxHeight > maxWidth) { listArtShown(bg.entry, listArt, maxHeight > maxWidth, bg.shot) }
             ListArtBackground(shown, maxWidth, LocalPortrait.current)
         }
-        // Carousel Consoles on Background: the console's picture under the Backdrop game list's dim and shade.
+        // Carousel Home's Backdrop, Carousel Consoles on Background: as a game list's Backdrop.
         is MenuBackground.Backdrop -> NxBackdropPicture(bg.url, Modifier.fillMaxSize())
         is MenuBackground.Logo -> Box(Modifier.fillMaxSize().background(LocalNxColors.current.background)) {
             // The selected console's logo, white at 16% through its mask, 40% wide (44% portrait) and 60% tall,

@@ -31,7 +31,7 @@ sealed interface GridTile {
         val icon: DrawableResource, val lines: List<String>, val appId: String? = null, val backgroundUrl: String? = null,
         val name: String = lines.joinToString(" "),
     ) : GridTile
-    data class Collection(val name: String, val count: Int? = null) : GridTile   // count: its games; null when unknown
+    data class Collection(val name: String, val count: Int? = null, val previews: List<String> = emptyList()) : GridTile   // count: its games; null when unknown; previews: its first games' pictures
 }
 
 /**
@@ -183,7 +183,7 @@ internal fun gridTiles(rows: List<MainRow>, controllerArt: Boolean = false, coun
         // Home's pinned and shelf games: their hidden save state's frame (Save & Quit's) first, else their screenshot.
         is MainRow.Pin -> gameTile(r.entry, r.entry.game.shownName, r.shot)
         is MainRow.Shelf -> gameTile(r.entry, r.entry.game.shownName, r.shot)
-        is MainRow.Collection -> GridTile.Collection(r.name, r.count.takeIf { counts })
+        is MainRow.Collection -> GridTile.Collection(r.name, r.count.takeIf { counts }, r.previews)
         is MainRow.Tool -> GridTile.Tool(toolIcon(r.row.kind), toolDisplayLines(r.row.label), r.row.appId, name = r.row.label)
         is MainRow.PinnedTool -> GridTile.Tool(toolIcon(r.row.kind), toolDisplayLines(r.row.label), r.row.appId, name = r.row.label)
         is MainRow.Continue, MainRow.PickAGame, MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, is MainRow.MoreTools -> homeOnly(r)

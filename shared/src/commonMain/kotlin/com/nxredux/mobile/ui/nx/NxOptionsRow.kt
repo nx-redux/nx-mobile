@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.smallScreen
 import com.nxredux.mobile.ui.LocalSettingsBlock
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -71,6 +72,20 @@ fun nxTextScale(): Float = nxTextScale(LocalNxOptionText.current)
 /** A game card's name (the game list Carousel's selected one, Home's cards): 18 sp at Large, under Text size. */
 @Composable
 internal fun nxCardTitleSize(): TextUnit = 18.sp * nxTextScale()
+
+/**
+ * A centred caption's name under a horizontal Carousel: [nxCardTitleSize], on a small screen ([smallScreen]) the
+ * left-anchored row's 16 of 18 ([LEFT_NAME_SHARE]), so the caption doesn't crowd the card.
+ */
+@Composable
+internal fun nxCaptionNameSize(): TextUnit = if (smallScreen()) nxCardTitleSize() * LEFT_NAME_SHARE else nxCardTitleSize()
+
+/** A centred caption's info rows against its name: [STACK_INFO_SHARE], on a small screen [SMALL_CAPTION_INFO_SHARE]. */
+@Composable
+internal fun nxCaptionInfoShare(): Float = if (smallScreen()) SMALL_CAPTION_INFO_SHARE else STACK_INFO_SHARE
+
+/** The info rows' share of the name on a small screen: a step further under the name, still readable at about 12 sp. */
+internal const val SMALL_CAPTION_INFO_SHARE = 0.75f
 
 /** A game card's stats and info lines: 80% of its name ([nxCardTitleSize]). */
 @Composable

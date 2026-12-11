@@ -18,7 +18,7 @@ internal const val CAROUSEL_BLOCK_MARGIN = 24f
 
 /**
  * The block's drop below the box's centre, dp: the title's words sit low in their row and the tab words high in theirs,
- * so a centred block looks high; this evens the gaps the eye sees, as [LEFT_CARD_DROP] does for small screens.
+ * so a centred block looks high; this evens the gaps the eye sees.
  */
 internal const val CAROUSEL_BLOCK_DROP = 7f
 
@@ -30,6 +30,33 @@ internal const val GAME_CAPTION_MAX_ROWS = 3
  * cards read as standing on a line a little under the middle, so a smaller card ends higher.
  */
 internal const val CAROUSEL_SIDE_DROP = 0.075f
+
+/**
+ * The most lines a game list's horizontal caption keeps for the selected game's synopsis (fewer than the vertical
+ * caption's 10: it sits under the card, across the page); the fewest it keeps room for, else none.
+ */
+internal const val CAPTION_SYNOPSIS_MAX = 5
+internal const val CAPTION_SYNOPSIS_MIN = 3
+/** Before a caption's synopsis and after it (before the trophies and play time), dp. */
+internal const val CAPTION_SYNOPSIS_GAP = 14f
+
+/**
+ * The synopsis lines ([lineH] dp each) a game list's horizontal caption keeps room for in a box [areaDp] tall and
+ * [bodyW] wide, its cards [cardAspect], under a caption reserve [captionH]: from the box alone, so no game moves the
+ * card. What the usual card ([carouselRowPlace] with a one-row caption, [usualCaptionH]) leaves after the reserve, the
+ * synopsis' two gaps and [CAROUSEL_BLOCK_MARGIN] over and under the block, [CAPTION_SYNOPSIS_MAX] at most; 0 under
+ * [CAPTION_SYNOPSIS_MIN], so a handheld-sized box keeps none.
+ */
+internal fun gameSynopsisLines(areaDp: Float, bodyW: Float, cardAspect: Float?, captionH: Float, usualCaptionH: Float, lineH: Float): Int {
+    if (lineH <= 0f) return 0
+    val usual = carouselRowPlace(areaDp, CAPTION_GAP + usualCaptionH, bodyW, cardAspect = cardAspect).g.itemH
+    val free = areaDp - usual - CAPTION_GAP - captionH - 2 * (CAROUSEL_BLOCK_MARGIN + CAROUSEL_BLOCK_DROP) - 2 * CAPTION_SYNOPSIS_GAP
+    val n = min(CAPTION_SYNOPSIS_MAX, kotlin.math.floor(free / lineH).toInt())
+    return if (n >= CAPTION_SYNOPSIS_MIN) n else 0
+}
+
+/** The room [lines] synopsis lines ([lineH] dp each) add to a caption reserve, its two gaps included; 0 for none. */
+internal fun gameSynopsisH(lines: Int, lineH: Float): Float = if (lines <= 0) 0f else 2 * CAPTION_SYNOPSIS_GAP + lines * lineH
 
 /** A game list caption's reserve, dp: its name's one line ([nameH]) and [rows] info rows ([rowH]), [STACK_CAPTION_GAP] before each. */
 internal fun gameCaptionH(nameH: Float, rowH: Float, rows: Int): Float = nameH + rows * (STACK_CAPTION_GAP.value + rowH)
@@ -78,13 +105,33 @@ internal fun carouselSideTop(selTop: Float, itemH: Float, scale: Float): Float {
  * shrinks just enough.
  */
 internal fun gameCarouselPlace(
-    areaDp: Float, bodyW: Float, cardAspect: Float?, captionH: Float, usualCaptionH: Float = captionH,
+    areaDp: Float, bodyW: Float, cardAspect: Float?, captionH: Float, usualCaptionH: Float = captionH, maxGrow: Float = Float.MAX_VALUE,
 ): GameCarouselPlace {
+    if (captionH <= 0f && usualCaptionH <= 0f) return captionlessCarouselPlace(areaDp, bodyW, cardAspect, maxGrow)
     val base = carouselRowPlace(areaDp, CAPTION_GAP + usualCaptionH, bodyW, cardAspect = cardAspect).g
-    val hMax = areaDp - 2 * CAROUSEL_BLOCK_MARGIN - CAPTION_GAP - captionH
+    // The drop takes from the margin under the block: kept on both sides, so neither falls under the margin.
+    val hMax = areaDp - 2 * (CAROUSEL_BLOCK_MARGIN + CAROUSEL_BLOCK_DROP) - CAPTION_GAP - captionH
     val g = if (base.itemH > hMax) base.scaledBy((hMax / base.itemH).coerceAtLeast(0f)) else base
     val selTop = (areaDp - g.itemH - CAPTION_GAP - captionH) / 2 + CAROUSEL_BLOCK_DROP
     return GameCarouselPlace(g, selTop, selTop + g.itemH + CAPTION_GAP, captionH, captionH > usualCaptionH + 0.01f)
+}
+
+/** How much a tablet's captionless Carousel grows its card ([captionlessCarouselPlace]): a little, not to the box. */
+internal const val TABLET_CAROUSEL_GROW = 1.25f
+
+/**
+ * A game list Carousel with no caption (on two screens, [captionHidden]): the usual card ([carouselRowPlace]) grown, the
+ * row with it, into the room a caption would take, as far as [CAROUSEL_TILE_MAX_SHARE] of [bodyW] wide (so neighbours
+ * still show) and [CAROUSEL_BLOCK_MARGIN] clear of the box's top and bottom, [maxGrow] times at most (a tablet's
+ * [TABLET_CAROUSEL_GROW]), centred in the box; never smaller.
+ */
+internal fun captionlessCarouselPlace(areaDp: Float, bodyW: Float, cardAspect: Float?, maxGrow: Float = Float.MAX_VALUE): GameCarouselPlace {
+    val base = carouselRowPlace(areaDp, 0f, bodyW, cardAspect = cardAspect).g
+    if (base.itemW <= 0f || base.itemH <= 0f) return GameCarouselPlace(base, 0f, 0f)
+    val grow = minOf(CAROUSEL_TILE_MAX_SHARE * bodyW / base.itemW, (areaDp - 2 * CAROUSEL_BLOCK_MARGIN) / base.itemH, maxGrow)
+    val g = if (grow > 1f) base.scaledBy(grow) else base
+    val selTop = (areaDp - g.itemH) / 2
+    return GameCarouselPlace(g, selTop, selTop + g.itemH + CAPTION_GAP)
 }
 
 /**
@@ -95,7 +142,7 @@ internal fun gameCarouselPlace(
 internal fun gameCaptionRowCount(areaDp: Float, bodyW: Float, cardAspect: Float?, nameH: Float, rowH: Float): Int {
     val usual = carouselRowPlace(areaDp, CAPTION_GAP + gameCaptionH(nameH, rowH, 1), bodyW, cardAspect = cardAspect).g.itemH
     for (rows in GAME_CAPTION_MAX_ROWS downTo 2) {
-        if ((areaDp - usual - CAPTION_GAP - gameCaptionH(nameH, rowH, rows)) / 2 >= CAROUSEL_BLOCK_MARGIN - 0.01f) return rows
+        if ((areaDp - usual - CAPTION_GAP - gameCaptionH(nameH, rowH, rows)) / 2 >= CAROUSEL_BLOCK_MARGIN + CAROUSEL_BLOCK_DROP - 0.01f) return rows
     }
     return 1
 }
@@ -154,15 +201,10 @@ internal const val LEFT_SIDE_GAP = 12f
 /** dp from the selected card to the first side card, where the caption starts too, so the two line up. */
 internal const val LEFT_FIRST_GAP = 16f
 /**
- * dp the selected card keeps over and under it in the box: with [LEFT_CARD_DROP], the title's words to the card and the
- * card to the tab words are as far apart as the tab words are from the screen's bottom (about 18 dp), one rhythm.
+ * dp the selected card keeps over and under it in the box, which runs from under the tab words to the bottom row
+ * ([carouselBox]): centred there, the card is as far from the tab words as from the hints.
  */
 internal const val LEFT_CARD_MARGIN = 12.5f
-/**
- * The selected card's drop below the box's centre, dp: the title's words sit low in their row and the tab words high in
- * theirs, so a centred card looks closer to the title; this evens the gaps the eye sees.
- */
-internal const val LEFT_CARD_DROP = 5f
 /** dp the caption starts under the selected card's top, so the name's letters line up with the card's edge. */
 internal const val LEFT_CAPTION_DROP = 6f
 /**
@@ -337,10 +379,11 @@ internal fun leftCarouselPlace(
     areaDp: Float, bodyW: Float, cardAspect: Float?, insetStart: Float, nameH: Float, rowH: Float, insetEnd: Float = insetStart,
     share: Float = 1f,   // of the size the card would get beside its caption ([LEFT_CUTOUT_SHARE], [LEFT_SQUARE_SHARE]), the rest split over and under
     sideMin: Float = LEFT_SIDE_MIN,   // the side items' least share before the caption goes under the row ([LEFT_MIX_SIDE_MIN])
+    overH: Float = 0f,   // room for the line over the name ([LocalGameCaption]), dp: the side cards shrink for it
 ): LeftCarouselPlace {
     val aspect = cardAspect ?: (340f / 240f)
     val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * bodyW * share, (areaDp - 2 * LEFT_CARD_MARGIN).coerceAtLeast(0f) * share, aspect)
-    val top = (areaDp - h) / 2 + LEFT_CARD_DROP
+    val top = (areaDp - h) / 2
     // The caption's room above the side cards, most wanted first: two name lines and the info row, two name lines, one
     // name line and the info row, one name line; the first whose side cards stay at least [LEFT_SIDE_MIN] of the
     // selected card wins.
@@ -348,10 +391,10 @@ internal fun leftCarouselPlace(
     fun sideFor(n: Float) = if (h <= 0f) LEFT_SIDE_SCALE else minOf(LEFT_SIDE_SCALE, 1f - n / h)
     val choice = listOf(LEFT_NAME_LINES to 1, LEFT_NAME_LINES to 0, 1 to 1, 1 to 0).firstOrNull { (l, i) -> sideFor(need(l, i)) >= sideMin }
     // No room beside the card for the info row: the card is too wide for a caption there, so it goes under the row.
-    if (choice == null || choice.second == 0) return leftUnderPlace(areaDp, bodyW, aspect, insetStart, insetEnd, nameH, rowH)
+    if (choice == null || choice.second == 0) return leftUnderPlace(areaDp, bodyW, aspect, insetStart, insetEnd, nameH + overH, rowH)
     val (lines, rows) = choice
     val captionLeft = insetStart + w + LEFT_FIRST_GAP
-    val side = leftSidePeekScale(sideFor(need(lines, rows)).coerceAtLeast(0f), w, bodyW - captionLeft, sideMin)
+    val side = leftSidePeekScale(sideFor(need(lines, rows) + overH).coerceAtLeast(0f), w, bodyW - captionLeft, sideMin)
     return LeftCarouselPlace(
         insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, rows, bodyW, lines, roomW = LEFT_CARD_MAX_SHARE * bodyW,
     )
@@ -366,7 +409,7 @@ internal fun leftCarouselPlace(
 private fun leftUnderPlace(
     areaDp: Float, bodyW: Float, aspect: Float, insetStart: Float, insetEnd: Float, nameH: Float, rowH: Float,
 ): LeftCarouselPlace {
-    val top = LEFT_CARD_MARGIN + LEFT_CARD_DROP
+    val top = LEFT_CARD_MARGIN
     val caption = LEFT_UNDER_NAME_GAP + nameH + STACK_CAPTION_GAP.value + rowH
     val fit = (areaDp - top - caption - LEFT_UNDER_BOTTOM).coerceAtLeast(0f)
     val roomW = (bodyW - insetStart - insetEnd).coerceAtLeast(0f)

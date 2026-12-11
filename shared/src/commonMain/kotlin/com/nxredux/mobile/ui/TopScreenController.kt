@@ -35,6 +35,8 @@ internal interface TopScreenHost {
     /** The stored ScreenScraper info; null on a platform without artwork. */
     fun gameInfoStore(): GameInfoStore?
     fun infoFetcher(): InfoFetcher?
+    /** Home's Most played card's game ([HomeView.top]), whose details the card shows. */
+    fun mostPlayed(): Listed?
     fun artworkRef(tag: String, g: GameEntry): LibraryGameRef
 }
 
@@ -88,7 +90,7 @@ internal class TopScreenController(
      * that computation, and one that ends anyway writes only while it is still the latest ([topStatsFor]).
      */
     fun followTopStats() {
-        val top = if (dualMenu.value) DualMenu.top(screen.value, selection.value.index) else TopContent.Backdrop
+        val top = if (dualMenu.value) DualMenu.top(screen.value, selection.value.index, host.mostPlayed()) else TopContent.Backdrop
         val key = statsKey(top)
         if (key == null) {
             topStatsJob?.cancel(); topStatsJob = null; topStatsFor = null
@@ -150,7 +152,7 @@ internal class TopScreenController(
      * back from a game).
      */
     fun followTopDetails(reread: Boolean = false) {
-        val entry = (if (dualMenu.value) DualMenu.top(screen.value, selection.value.index) as? TopContent.GameDetails else null)?.entry
+        val entry = (if (dualMenu.value) DualMenu.top(screen.value, selection.value.index, host.mostPlayed()) as? TopContent.GameDetails else null)?.entry
         ra.followRaDetails(entry?.takeIf { !SystemRows.isRow(it.game.ref.value) })   // a Download Play row has no achievements to look up
         if (entry == null) {
             topDetailsJob?.cancel(); topDetailsJob = null
@@ -181,7 +183,7 @@ internal class TopScreenController(
      * the top screen's details would show ([DualMenu.top]).
      */
     fun followGameMeta() {
-        val entry = (DualMenu.top(screen.value, selection.value.index) as? TopContent.GameDetails)?.entry
+        val entry = (DualMenu.top(screen.value, selection.value.index, host.mostPlayed()) as? TopContent.GameDetails)?.entry
         val rowInfo = entry?.let { SystemRows.info(it.game.ref.value) }
         if (entry != null && rowInfo != null) {
             val menuPath = entry.game.path
@@ -208,7 +210,7 @@ internal class TopScreenController(
 
     /** [path]'s info was just fetched: the details page shows it when that game is still on it. */
     suspend fun showFetchedInfo(path: String) {
-        val entry = (DualMenu.top(screen.value, selection.value.index) as? TopContent.GameDetails)?.entry?.takeIf { it.game.path == path } ?: return
+        val entry = (DualMenu.top(screen.value, selection.value.index, host.mostPlayed()) as? TopContent.GameDetails)?.entry?.takeIf { it.game.path == path } ?: return
         val scraped = infoRef(entry)?.let { r -> host.gameInfoStore()?.read(r) } ?: return
         _gameMeta.value += path to scraped
         _topDetails.value = _topDetails.value?.takeIf { sameGame(it.entry, entry) }?.copy(scraped = scraped)

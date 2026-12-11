@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.offeredListArts
+import com.nxredux.mobile.settings.offeredCarouselArts
 import com.nxredux.mobile.kids.KidsController
 import com.nxredux.mobile.shortcuts.ShortcutAction
 import com.nxredux.mobile.shortcuts.ShortcutSet
@@ -365,8 +367,13 @@ internal class SettingsRows(
             SettingsKind.GAME_LIST_ORIENTATION -> if (dualMenu.value) null else cycle(MenuOrientation.entries, s.gameListOrientation, ::orientationLabel) { s.gameListOrientation = it }
             SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT -> cycle(VerticalListAlignment.entries, s.gameListVerticalAlignment, ::verticalAlignmentLabel) { s.gameListVerticalAlignment = it }
             SettingsKind.CONTROLLER_ART -> cycle(ConsoleArt.entries, s.consoleArt, { it.label }) { s.consoleArt = it }   // Controller, Background, None
-            SettingsKind.LIST_ART -> cycle(GameListArt.entries, s.gameListArt, { it.label }) { s.gameListArt = it }
-            SettingsKind.CAROUSEL_ART -> cycle(CarouselArt.entries, s.carouselArt, { it.label }) { s.carouselArt = it }
+            // Art types: only the fetched ones (Tools → Artwork → Art to fetch), and the one in use.
+            SettingsKind.LIST_ART -> cycle(s.offeredListArts(s.gameListArt), s.gameListArt, { it.label }) { s.gameListArt = it }
+            SettingsKind.HOME_LIST_ART -> cycle(s.offeredListArts(s.homeListArt), s.homeListArt, { it.label }) { s.homeListArt = it }
+            SettingsKind.HOME_GRID_ART -> cycle(GridArt.entries, s.homeGridArt, { it.label }) { s.homeGridArt = it }
+            SettingsKind.HOME_CAROUSEL_ART -> cycle(s.offeredCarouselArts(s.homeCarouselArt), s.homeCarouselArt, { it.label }) { s.homeCarouselArt = it }
+            SettingsKind.HOME_CAROUSEL_BACKDROP -> flip(s.homeCarouselBackdrop) { s.homeCarouselBackdrop = it }
+            SettingsKind.CAROUSEL_ART -> cycle(s.offeredCarouselArts(s.carouselArt), s.carouselArt, { it.label }) { s.carouselArt = it }
             SettingsKind.GRID_ART -> cycle(GridArt.entries, s.gameListGridArt, { it.label }) { s.gameListGridArt = it }
             SettingsKind.GAME_LIST_BACKDROP -> flip(s.gameListBackdrop) { s.gameListBackdrop = it }
             SettingsKind.SWITCHER_LAYOUT -> cycle(SwitcherLayout.entries, s.switcherLayout, { it.label }) { s.switcherLayout = it }   // Full screen / List
@@ -382,14 +389,14 @@ internal class SettingsRows(
                     }
                 }
             }
-            // New shelf / Not started shelf: Home is rebuilt without (or with) it. Pick up again has no setting.
+            // A shelf's Show / Hide: Home is rebuilt without (or with) it.
             SettingsKind.SHELF_SHOWN -> row.shelf?.let { shelf ->
                 flip(shelfShown(shelf), show = true, after = { host.rebuildHomeTab(); host.refreshSettings() }) { on ->
                     when (shelf) {
                         HomeShelf.NEW -> s.showNewShelf = on
                         HomeShelf.NOT_STARTED -> s.showNotStartedShelf = on
                         HomeShelf.MOST_PLAYED -> s.showMostPlayedShelf = on
-                        HomeShelf.PICK_UP -> Unit
+                        HomeShelf.PICK_UP -> s.showPickUpShelf = on
                     }
                 }
             }
@@ -608,10 +615,20 @@ internal class SettingsRows(
             SettingsRow(SettingsKind.SHELF_SHOWN, "New shelf", showHide(s.showNewShelf), shelf = HomeShelf.NEW).takeIf { on && c == MenuCategory.HOME },
             SettingsRow(SettingsKind.SHELF_SHOWN, "Not started shelf", showHide(s.showNotStartedShelf), shelf = HomeShelf.NOT_STARTED).takeIf { on && c == MenuCategory.HOME },
             SettingsRow(SettingsKind.SHELF_SHOWN, "Most played shelf", showHide(s.showMostPlayedShelf), shelf = HomeShelf.MOST_PLAYED).takeIf { on && c == MenuCategory.HOME },
+            SettingsRow(SettingsKind.SHELF_SHOWN, "Pick up again shelf", showHide(s.showPickUpShelf), shelf = HomeShelf.PICK_UP).takeIf { on && c == MenuCategory.HOME },
             // Home's This month and Most played cards (the tablet's dock chips).
             SettingsRow(SettingsKind.HOME_STATS, "Stats", showHide(s.menuHomeStats)).takeIf { on && c == MenuCategory.HOME },
+            // List Home's own List art, apart from the game lists'.
+            SettingsRow(SettingsKind.HOME_LIST_ART, "List art", s.homeListArt.label).takeIf { on && home && style == MenuStyle.LIST },
+            // Home Grid's own Art type, apart from the game lists'.
+            SettingsRow(SettingsKind.HOME_GRID_ART, "Art type", s.homeGridArt.label).takeIf { on && home && style == MenuStyle.GRID },
+            // Carousel Home's orientation, then its own Art type and Backdrop, apart from the game lists'.
             SettingsRow(SettingsKind.MENU_ORIENTATION, "Orientation", orientationLabel(MenuStyles.orientationOf(s.menuOrientations, c)), category = c)
-                .takeIf { on && MenuStyles.tabTurns(c) && style == MenuStyle.CAROUSEL },
+                .takeIf { on && home && style == MenuStyle.CAROUSEL },
+            SettingsRow(SettingsKind.HOME_CAROUSEL_ART, "Art type", s.homeCarouselArt.label).takeIf { on && home && MenuStyles.isCarousel(style) },
+            SettingsRow(SettingsKind.HOME_CAROUSEL_BACKDROP, "Backdrop", onOff(s.homeCarouselBackdrop)).takeIf { on && home && MenuStyles.isCarousel(style) },
+            SettingsRow(SettingsKind.MENU_ORIENTATION, "Orientation", orientationLabel(MenuStyles.orientationOf(s.menuOrientations, c)), category = c)
+                .takeIf { on && !home && MenuStyles.tabTurns(c) && style == MenuStyle.CAROUSEL },
             SettingsRow(SettingsKind.CONTROLLER_ART, "Background", s.consoleArt.label, category = c)
                 .takeIf { on && c == MenuCategory.CONSOLES && style != MenuStyle.GRID && style != MenuStyle.MINIMAL },   // List and Carousel; the Grid has no controllers, Minimal no art
             SettingsRow(SettingsKind.APP_ICONS, "App icons", s.appIconStyle.label).takeIf { c == MenuCategory.TOOLS },
@@ -700,12 +717,12 @@ internal class SettingsRows(
         MenuCategory.APPS -> true   // shown whenever Kids Mode puts it in ([KidsScreensController.withKidsApps])
     }
 
-    /** Whether Layouts shows [shelf] on Home: New and Not started by their settings; Pick up again always. */
+    /** Whether Layouts shows [shelf] on Home, by its setting. */
     fun shelfShown(shelf: HomeShelf): Boolean = when (shelf) {
         HomeShelf.NEW -> deps.settings.showNewShelf
         HomeShelf.NOT_STARTED -> deps.settings.showNotStartedShelf
         HomeShelf.MOST_PLAYED -> deps.settings.showMostPlayedShelf
-        HomeShelf.PICK_UP -> true
+        HomeShelf.PICK_UP -> deps.settings.showPickUpShelf
     }
 
     /**

@@ -15,6 +15,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.semantics.contentDescription
@@ -22,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.menu_icon_lock
+import com.nxredux.mobile.shared.res.nav_icon_info
 import com.nxredux.mobile.shared.res.nav_icon_layout
 import com.nxredux.mobile.shared.res.nav_icon_recent
 import com.nxredux.mobile.shared.res.nav_icon_search
@@ -65,18 +70,35 @@ fun NxTopIcons(actions: List<TopIconAction>, modifier: Modifier = Modifier, scri
 
 /**
  * [scrim]: rows that scroll on up under the icons (an untitled List's or Minimal's) would cross them, so the icons sit on
- * the ground colour, faded in over [TOP_ICONS_SCRIM_FADE] from their left so a passing name dims rather than stops.
+ * the ground colour, solid behind them and fading out on every side but the right, which runs past the screen's edge:
+ * in from their left over [TOP_ICONS_SCRIM_FADE] and down over [TOP_ICONS_SCRIM_FADE_DOWN], so a passing name dims
+ * rather than stops and no edge shows.
  */
 private fun Modifier.topIconsScrim(ground: Color): Modifier = drawBehind {
     val fade = TOP_ICONS_SCRIM_FADE.toPx()
+    val left = -fade
+    val right = size.width + TOP_ICONS_SCRIM_END.toPx()
+    val top = -TOP_ICONS_SCRIM_UP.toPx()
+    val bottom = size.height + TOP_ICONS_SCRIM_FADE_DOWN.toPx()
     val solid = ground.copy(alpha = TOP_ICONS_SCRIM_ALPHA)   // role: the top icons' scrim over names passing under them
-    drawRect(
-        Brush.horizontalGradient(0f to Color.Transparent, fade / (size.width + fade) to solid, 1f to solid, startX = -fade, endX = size.width),
-        topLeft = Offset(-fade, 0f), size = Size(size.width + fade, size.height),
-    )
+    val box = Size(right - left, bottom - top)
+    drawIntoCanvas { canvas ->
+        canvas.saveLayer(Rect(left, top, right, bottom), Paint())
+        drawRect(Brush.horizontalGradient(0f to Color.Transparent, fade / box.width to solid, 1f to solid, startX = left, endX = right), Offset(left, top), box)
+        // The bottom edge fades out: kept whole down to the icons' row's end, clear at [bottom].
+        drawRect(
+            Brush.verticalGradient(0f to Color.Black, (size.height - top) / box.height to Color.Black, 1f to Color.Transparent, startY = top, endY = bottom),
+            Offset(left, top), box, blendMode = BlendMode.DstIn,
+        )
+        canvas.restore()
+    }
 }
 
 private val TOP_ICONS_SCRIM_FADE = 32.dp
+/** How far the scrim reaches past the icons' row: to the screen's right edge, over its top, and its fade under it. */
+private val TOP_ICONS_SCRIM_END = 64.dp
+private val TOP_ICONS_SCRIM_UP = 16.dp
+private val TOP_ICONS_SCRIM_FADE_DOWN = 24.dp
 private const val TOP_ICONS_SCRIM_ALPHA = 0.85f
 
 @Composable
@@ -111,12 +133,16 @@ fun launcherTopActions(
     layoutOpen: Boolean = false,
     layoutGlyph: LayoutGlyphSpec? = null,
     layoutOnly: Boolean = false,   // a small screen: no Recent or Search (the pad's SELECT and START), the title gets the width
+    onPanel: (() -> Unit)? = null,   // Home on a game: its Details panel (X), on a small screen too
+    panelOpen: Boolean = false,
+    panelLabel: String = "Details",
 ): List<TopIconAction> {
     val hint = onHint ?: return emptyList()
     return buildList {
         if (recent && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { hint(NxButton.SELECT) })
         if (canSearch && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_search, "Search") { hint(NxButton.START) })
         onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
+        onPanel?.let { add(TopIconAction(Res.drawable.nav_icon_info, panelLabel, lit = panelOpen, onClick = it)) }
         onKidsLock?.let { add(TopIconAction(Res.drawable.menu_icon_lock, "Parent", onClick = it)) }
     }
 }

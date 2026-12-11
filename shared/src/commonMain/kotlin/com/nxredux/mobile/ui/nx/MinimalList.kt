@@ -23,7 +23,10 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Text
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -116,6 +119,7 @@ private const val MINIMAL_TAG_PAD_X = 8f
 private const val MINIMAL_TAG_PAD_Y = 2f
 private const val MINIMAL_TAG_H = MINIMAL_TAG_LINE_SP + 2 * MINIMAL_TAG_PAD_Y
 private const val MINIMAL_TAG_GAP = 12f
+private const val MINIMAL_TAG_LINE = 1f
 /** The name font's x-height as a share of its size (MiSans), where the tag centres. */
 private const val MINIMAL_X_HEIGHT = .52f
 private const val MINIMAL_TAG_INLINE = "tag"
@@ -266,6 +270,7 @@ internal fun MinimalScreen(
     lit: () -> Boolean = { true },   // false: the selection stays in place, outlined as the others (Home's tools strip has it)
     lineRoomBelow: Dp = 0.dp,   // room under the box the selection's line still counts as the band's ([minimalAnchor]'s roomBelow)
     fadeAbove: Dp = 0.dp,   // the names show and fade this far over the band's top ([minimalFadeTop]); the line and size keep the band
+    onMore: ((above: Boolean, below: Boolean) -> Unit)? = null,   // told whether names lie past the band's top and bottom; given, the names stop sharp at its edges (Home's overlay fades)
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val inset = nxPageInset()   // the names on it, as every page's words
@@ -305,7 +310,7 @@ internal fun MinimalScreen(
             CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
                 MinimalNames(
                     names, a, boxH, size, selection, onSelect, onOpen, onLongPress, selected, inset, layoutKey, motion, page, onSwipeSelect, onPageRows,
-                    with(density) { lineRoomBelow.toPx() }, lit, with(density) { fadeAbove.toPx() },
+                    with(density) { lineRoomBelow.toPx() }, lit, with(density) { fadeAbove.toPx() }, onMore,
                 )
             }
         }
@@ -378,7 +383,7 @@ private fun MinimalNames(
     names: List<NxRow>, area: Rect, boxH: Float, size: Float, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
     onLongPress: ((Int) -> Unit)?, selected: MinimalSelected, inset: PageInset, layoutKey: Any?,
     motion: MinimalMotion, page: MinimalPage?, onSwipeSelect: ((Int) -> Unit)?, onPageRows: ((Int) -> Unit)?,
-    lineRoomBelowPx: Float = 0f, lit: () -> Boolean = { true }, fadeAbovePx: Float = 0f,
+    lineRoomBelowPx: Float = 0f, lit: () -> Boolean = { true }, fadeAbovePx: Float = 0f, onMore: ((Boolean, Boolean) -> Unit)? = null,
 ) {
     val count = names.size
     if (count == 0) return
@@ -464,7 +469,14 @@ private fun MinimalNames(
     val reachUp = minimalLadderReach(line - fadeTop, pitchPx)
     val reachDown = minimalLadderReach(area.bottom - line, pitchPx)
     val exponent = minimalLadderExponent((area.bottom - line) / pitchPx)
-    val maskPx = with(density) { MINIMAL_EDGE_MASK.toPx() }
+    val maskPx = if (onMore != null) 0f else with(density) { MINIMAL_EDGE_MASK.toPx() }
+    if (onMore != null) {
+        // Names past the band's edges: the first above its top, the last below its bottom.
+        val report by rememberUpdatedState(onMore)
+        LaunchedEffect(count, area) {
+            snapshotFlow { (y(0) < fadeTop - 0.5f) to (y(count - 1) + pitchPx > area.bottom + 0.5f) }.collect { (a, b) -> report(a, b) }
+        }
+    }
     // The names in view: a screen's rows above the selection's place and below it, around the shown position and the
     // selection (so a step's incoming name is there before it glides in).
     val above = ceil(anchorPx / pitchPx).toInt() + 1
@@ -528,7 +540,9 @@ private fun MinimalNames(
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
                             Box(
                                 Modifier.width(boxW).height(MINIMAL_TAG_H.dp)
-                                    .graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop },
+                                    .graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop }
+                                    // A thin outlined pill, as List Home's tags.
+                                    .border(MINIMAL_TAG_LINE.dp, tagStyle.color, RoundedCornerShape(percent = 50)),
                                 contentAlignment = Alignment.Center,
                             ) { Text(it, style = tagStyle, maxLines = 1) }
                         }

@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.offeredListArts
+import com.nxredux.mobile.settings.offeredCarouselArts
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.GameListArt
@@ -46,10 +48,14 @@ data class LayoutPanelItem(val section: LayoutSection, val index: Int = 0)
 data class GameListLook(
     val style: MenuStyle, val orientation: MenuOrientation, val alignment: VerticalListAlignment, val art: CarouselArt, val gridArt: GridArt,
     val backdrop: Boolean, val listArt: GameListArt = GameListArt.DEFAULT,
+    // The Art types the panel offers: the fetched ones (Tools → Artwork → Art to fetch) and the one in use.
+    val arts: List<CarouselArt> = CarouselArt.entries, val listArts: List<GameListArt> = GameListArt.entries,
 ) {
     companion object {
-        fun of(s: AppSettings) =
-            GameListLook(s.gameListStyle, s.gameListOrientation, s.gameListVerticalAlignment, s.carouselArt, s.gameListGridArt, s.gameListBackdrop, s.gameListArt)
+        fun of(s: AppSettings) = GameListLook(
+            s.gameListStyle, s.gameListOrientation, s.gameListVerticalAlignment, s.carouselArt, s.gameListGridArt, s.gameListBackdrop, s.gameListArt,
+            s.offeredCarouselArts(s.carouselArt), s.offeredListArts(s.gameListArt),
+        )
     }
 }
 
@@ -61,9 +67,9 @@ data class GameListLook(
  */
 object GameListLayouts {
     val all: List<GameListLayout> = listOf(
-        GameListLayout(MenuStyle.LIST, MenuOrientation.HORIZONTAL, "List"),
-        GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, "Grid"),
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, "Carousel"),
+        GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, "Grid"),
+        GameListLayout(MenuStyle.LIST, MenuOrientation.HORIZONTAL, "List"),
         GameListLayout(MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL, "Minimal"),
     )
 
@@ -92,13 +98,13 @@ object GameListLayouts {
     }
 
     /** A value row's values while the game lists' stored [style] is in use (Art type is the Grid's or the List's own under those styles). */
-    fun values(section: LayoutSection, style: MenuStyle): List<String> = when (section) {
+    fun values(section: LayoutSection, look: GameListLook): List<String> = when (section) {
         LayoutSection.LAYOUT -> all.map { it.label }
         LayoutSection.ORIENTATION -> orientations.map { it.label }
-        LayoutSection.ART -> when (style) {
+        LayoutSection.ART -> when (look.style) {
             MenuStyle.GRID -> gridArts.map { it.label }
-            MenuStyle.LIST -> listArts.map { it.label }
-            else -> arts.map { it.label }
+            MenuStyle.LIST -> look.listArts.map { it.label }
+            else -> look.arts.map { it.label }
         }
         LayoutSection.BACKDROP -> listOf("On", "Off")
     }
@@ -124,15 +130,15 @@ object GameListLayouts {
         LayoutSection.ORIENTATION -> orientationIndex(look.orientation, look.alignment)
         LayoutSection.ART -> when (look.style) {
             MenuStyle.GRID -> gridArts.indexOf(look.gridArt)
-            MenuStyle.LIST -> listArts.indexOf(look.listArt)
-            else -> artIndex(look.art)
+            MenuStyle.LIST -> look.listArts.indexOf(look.listArt).coerceAtLeast(0)
+            else -> look.arts.indexOf(look.art).coerceAtLeast(0)
         }
         LayoutSection.BACKDROP -> if (look.backdrop) 0 else 1
     }
 
     /** [section]'s value [delta] steps from the one in use in [look], wrapping at the ends. */
     fun stepped(section: LayoutSection, look: GameListLook, delta: Int): Int =
-        (inUse(section, look) + delta).mod(values(section, look.style).size)
+        (inUse(section, look) + delta).mod(values(section, look).size)
 
     /** The style choice of [style] as stored (a Carousel is one whatever its art). */
     fun styleIndex(style: MenuStyle): Int = all.indexOfFirst { it.style == style }.coerceAtLeast(0)
@@ -181,25 +187,20 @@ internal fun layoutPanelMove(sections: List<LayoutSection>, at: LayoutPanelItem,
  * per orientation where the tab turns, for SELECT + Left / Right and the Layout icon's glyph.
  */
 object MenuTabLayouts {
-    private val across: List<GameListLayout> = listOf(
-        GameListLayout(MenuStyle.LIST, MenuOrientation.HORIZONTAL, "List"),
-        GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, "Grid"),
-        GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, "Carousel"),
-        GameListLayout(MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL, "Minimal"),
-    )
+    private val across: List<GameListLayout> = GameListLayouts.all
 
     private val turning: List<GameListLayout> = listOf(
-        GameListLayout(MenuStyle.LIST, MenuOrientation.HORIZONTAL, "List"),
-        GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, "Grid"),
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, "Carousel"),
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, "Carousel, vertical"),
+        GameListLayout(MenuStyle.GRID, MenuOrientation.HORIZONTAL, "Grid"),
+        GameListLayout(MenuStyle.LIST, MenuOrientation.HORIZONTAL, "List"),
         GameListLayout(MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL, "Minimal"),
     )
 
     /** Every layout of [category] one by one (empty for Apps, which has a fixed grid, and Games, which uses [GameListLayouts]). */
     fun choices(category: MenuCategory): List<GameListLayout> = when (category) {
-        MenuCategory.CONSOLES -> turning
-        MenuCategory.HOME, MenuCategory.COLLECTIONS, MenuCategory.TOOLS -> across
+        MenuCategory.CONSOLES, MenuCategory.HOME -> turning
+        MenuCategory.COLLECTIONS, MenuCategory.TOOLS -> across
         MenuCategory.GAMES, MenuCategory.APPS -> emptyList()
     }
 
@@ -209,23 +210,42 @@ object MenuTabLayouts {
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, "Vertical"),
     )
 
+    /** [category]'s Orientation values: Home's as the game lists', stood on end on either side; the others' [orientations]. */
+    fun orientationsOf(category: MenuCategory): List<GameListLayout> =
+        if (category == MenuCategory.HOME) GameListLayouts.orientations else orientations
+
+    /** [category]'s Orientation value for [orientation] and, Home's, its [alignment]. */
+    fun orientationIndex(category: MenuCategory, orientation: MenuOrientation, alignment: VerticalListAlignment): Int =
+        orientationsOf(category).indexOfFirst { it.orientation == orientation && (it.alignment == null || it.alignment == alignment) }.coerceAtLeast(0)
+
     /**
      * The Layout panel's style cells on [category]: the four styles, the Carousel's in the tab's stored [orientation]
-     * where the tab turns, so its glyph shows what the Orientation row picks.
+     * (Home's on its [alignment]'s side) where the tab turns, so its glyph shows what the Orientation row picks.
      */
-    fun cells(category: MenuCategory, orientation: MenuOrientation): List<GameListLayout> =
-        across.map { if (it.style == MenuStyle.CAROUSEL && MenuStyles.tabTurns(category)) it.copy(orientation = orientation) else it }
+    fun cells(category: MenuCategory, orientation: MenuOrientation, alignment: VerticalListAlignment = VerticalListAlignment.DEFAULT): List<GameListLayout> =
+        across.map {
+            if (it.style != MenuStyle.CAROUSEL || !MenuStyles.tabTurns(category)) it
+            else it.copy(orientation = orientation, alignment = alignment.takeIf { category == MenuCategory.HOME && orientation == MenuOrientation.VERTICAL })
+        }
 
-    /** The panel's sections on [category] while [style] is stored: the styles, then the Carousel's Orientation where the tab turns. */
-    fun sections(category: MenuCategory, style: MenuStyle): List<LayoutSection> =
-        if (style == MenuStyle.CAROUSEL && MenuStyles.tabTurns(category)) listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION)
-        else listOf(LayoutSection.LAYOUT)
+    /**
+     * The panel's sections on [category] while [style] is stored: the styles, then the Carousel's Orientation where the
+     * tab turns, or Home's own Art type under List or Grid, and its Art type and Backdrop under Carousel. On two screens
+     * ([dual]) no Orientation: a Carousel only runs across there ([com.nxredux.mobile.ui.AppState.orientationOf]).
+     */
+    fun sections(category: MenuCategory, style: MenuStyle, dual: Boolean = false): List<LayoutSection> =
+        storedSections(category, style).filter { !dual || it != LayoutSection.ORIENTATION }
+
+    private fun storedSections(category: MenuCategory, style: MenuStyle): List<LayoutSection> = when {
+        (style == MenuStyle.CAROUSEL || style == MenuStyle.BACKDROP) && category == MenuCategory.HOME ->
+            listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION, LayoutSection.ART, LayoutSection.BACKDROP)
+        style == MenuStyle.CAROUSEL && MenuStyles.tabTurns(category) -> listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION)
+        (style == MenuStyle.LIST || style == MenuStyle.GRID) && category == MenuCategory.HOME -> listOf(LayoutSection.LAYOUT, LayoutSection.ART)
+        else -> listOf(LayoutSection.LAYOUT)
+    }
 
     /** The style cell of [style] (a Carousel is one whatever its orientation). */
     fun styleIndex(style: MenuStyle): Int = across.indexOfFirst { it.style == style }.coerceAtLeast(0)
-
-    /** The Orientation row's value for [orientation]. */
-    fun orientationIndex(orientation: MenuOrientation): Int = orientations.indexOfFirst { it.orientation == orientation }.coerceAtLeast(0)
 
     /** The choice of [choices] that [category] in [style] and [orientation] is drawn as. */
     fun indexOf(category: MenuCategory, style: MenuStyle, orientation: MenuOrientation): Int {

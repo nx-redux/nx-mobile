@@ -154,9 +154,9 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var sgdbApiKey: String? by nullableString(KEY_SGDB_KEY)
 
     override var artReplaceExisting: Boolean by bool(KEY_ART_REPLACE, false)
-    override var artBox2d: Boolean by bool(KEY_ART_BOX2D, false)
-    override var artWheel: Boolean by bool(KEY_ART_WHEEL, false)
-    override var artMix: Boolean by bool(KEY_ART_MIX, false)
+    override var artBox2d: Boolean by bool(KEY_ART_BOX2D, true)
+    override var artWheel: Boolean by bool(KEY_ART_WHEEL, true)
+    override var artMix: Boolean by bool(KEY_ART_MIX, true)
     override var artSquare: Boolean by bool(KEY_ART_SQUARE, true)
     override var artLandscape: Boolean by bool(KEY_ART_LANDSCAPE, true)
     override var artPortrait: Boolean by bool(KEY_ART_PORTRAIT, true)
@@ -173,6 +173,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var showNewShelf: Boolean by bool(KEY_SHOW_NEW_SHELF, true)
     override var showNotStartedShelf: Boolean by bool(KEY_SHOW_NOT_STARTED_SHELF, true)
     override var showMostPlayedShelf: Boolean by bool(KEY_SHOW_MOST_PLAYED_SHELF, true)
+    override var showPickUpShelf: Boolean by bool(KEY_SHOW_PICK_UP_SHELF, true)
     override var showNetplayHint: Boolean by bool(KEY_SHOW_NETPLAY_HINT, true)
 
     override var consoleArt: ConsoleArt
@@ -187,6 +188,19 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var gameListArt: GameListArt
         get() = GameListArt.fromStored(prefs.getString(KEY_GAME_LIST_ART, null))
         set(value) = prefs.edit { putString(KEY_GAME_LIST_ART, value.name) }
+    override var homeListArt: GameListArt
+        get() = GameListArt.fromStored(prefs.getString(KEY_HOME_LIST_ART, null))
+        set(value) = prefs.edit { putString(KEY_HOME_LIST_ART, value.name) }
+    override var homeGridArt: GridArt
+        get() = GridArt.fromStored(prefs.getString(KEY_HOME_GRID_ART, null))
+        set(value) = prefs.edit { putString(KEY_HOME_GRID_ART, value.name) }
+    override var homeCarouselArt: CarouselArt
+        get() = CarouselArt.fromStored(prefs.getString(KEY_HOME_CAROUSEL_ART, null))
+        set(value) = prefs.edit { putString(KEY_HOME_CAROUSEL_ART, value.name) }
+    override var homeCarouselBackdrop: Boolean by bool(KEY_HOME_CAROUSEL_BACKDROP, true)
+    override var homeCarouselAlignment: VerticalListAlignment
+        get() = prefs.getString(KEY_HOME_CAROUSEL_ALIGNMENT, null)?.let { runCatching { VerticalListAlignment.valueOf(it) }.getOrNull() } ?: VerticalListAlignment.DEFAULT
+        set(value) = prefs.edit { putString(KEY_HOME_CAROUSEL_ALIGNMENT, value.name) }
     override var carouselArt: CarouselArt
         get() = CarouselArt.fromStored(prefs.getString(KEY_CAROUSEL_ART, null))
         set(value) = prefs.edit { putString(KEY_CAROUSEL_ART, value.name) }
@@ -435,11 +449,17 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_SHOW_NEW_SHELF = "show_new_shelf"
         private const val KEY_SHOW_NOT_STARTED_SHELF = "show_not_started_shelf"
         private const val KEY_SHOW_MOST_PLAYED_SHELF = "show_most_played_shelf"
+        private const val KEY_SHOW_PICK_UP_SHELF = "show_pick_up_shelf"
         private const val KEY_SHOW_NETPLAY_HINT = "show_netplay_hint"
         private const val KEY_CONSOLE_ART = "console_art"
         private const val KEY_UNSELECTED_ART = "unselected_art"
         private const val KEY_APP_ICON_STYLE = "app_icon_style"
         private const val KEY_GAME_LIST_ART = "game_list_art"
+        private const val KEY_HOME_LIST_ART = "home_list_art"
+        private const val KEY_HOME_GRID_ART = "home_grid_art"
+        private const val KEY_HOME_CAROUSEL_ART = "home_carousel_art"
+        private const val KEY_HOME_CAROUSEL_BACKDROP = "home_carousel_backdrop"
+        private const val KEY_HOME_CAROUSEL_ALIGNMENT = "home_carousel_alignment"
         private const val KEY_BACKDROP_ART = "backdrop_art"   // the box kind kept from the old Backdrop art row, read by the move to Art type and as the card types' box kind
         private const val KEY_CAROUSEL_ART = "carousel_art"
         private const val KEY_GAME_LIST_GRID_ART = "game_list_grid_art"

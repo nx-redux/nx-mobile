@@ -157,16 +157,6 @@ class BackdropRowTest {
         assertEquals("u", backdropPictureTarget(true, "u")); assertNull(backdropPictureTarget(false, "u")); assertNull(backdropPictureTarget(true, null))
     }
 
-    // The dim layer (scrimBackdrop, 0xD9 ≈ 0.85: the picture at 15%): pinned, and with the shade the picture is at least 60% dark even in the middle.
-    @Test fun dimLayerDarkensEveryShadeStop() {
-        val dim = NxDefaults.colors.scrimBackdrop.alpha
-        assertEquals(0.85f, dim, 0.002f)
-        for ((at, alpha) in BACKDROP_SHADE) {
-            val dark = 1f - (1f - dim) * (1f - alpha)
-            assertTrue(dark >= 0.60f - 1e-4f, "$at: $dark")
-        }
-    }
-
     // A vertical stack's narrow caption: what Game info picks first (the trophy count with the next goal, or the details
     // a row each), the play time last on its own.
     @Test fun a_vertical_stacks_caption_puts_the_play_time_last() {
@@ -176,6 +166,15 @@ class BackdropRowTest {
         assertEquals(listOf(listOf(genre), listOf(release), listOf(time)), stackCaptionRows(listOf(genre, release, time)))
         assertEquals(listOf(listOf(time)), stackCaptionRows(listOf(time)))
         assertEquals(emptyList(), stackCaptionRows(emptyList()))
+    }
+
+    // Its two groups: the details under the name; the trophies with the next goal, then the play time, under the synopsis.
+    @Test fun a_vertical_stacks_caption_puts_trophies_and_time_after_the_details() {
+        val time = InfoLine(InfoKind.TIME, "10m 14s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 12"); val next = InfoLine(InfoKind.NEXT, "Next: Seven Lucky Paddles")
+        val genre = InfoLine(InfoKind.GENRE, "Action"); val release = InfoLine(InfoKind.RELEASE, "1989 · Nintendo")
+        assertEquals(listOf(listOf(genre), listOf(release)) to listOf(listOf(ach, next), listOf(time)), stackCaptionParts(listOf(ach, next, genre, release, time)))
+        assertEquals(emptyList<List<InfoLine>>() to listOf(listOf(time)), stackCaptionParts(listOf(time)))
+        assertEquals(listOf(listOf(genre)) to emptyList<List<InfoLine>>(), stackCaptionParts(listOf(genre)))
     }
 
     // The rows: the trophies with the next goal, or the genre (the release on a row of its own), as Game info picks;

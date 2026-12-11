@@ -69,9 +69,24 @@ internal fun homeRows(home: Home, style: MenuStyle, toolsFit: Int, cards: Boolea
     return when (style) {
         // The tablet: the cards are the dock's chips, after its tools.
         MenuStyle.GRID -> if (tv) top + games + strip + month + most else top + month + most + games + strip
-        MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> listOf(MainRow.AllGames) + most + month + top + games + strip
+        // The tablet's Carousel sits in the Grid's frame: its games in the row, the cards the dock's chips after its tools.
+        // On it the games sit either side of Continue ([homeBalanced]), so the row opens balanced.
+        MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> if (tv) homeBalanced(top + games) + strip + month + most else listOf(MainRow.AllGames) + most + month + top + games + strip
         MenuStyle.LIST, MenuStyle.MINIMAL -> if (tv) top + games + strip + month + most else top + games + strip
     }
+}
+
+/**
+ * [rows] (Continue or Pick a game first, then the games in order) with the games either side of the first: the 1st to
+ * its right, the 2nd to its left, the 3rd to its right and so on, so the nearest are the most relevant and a row opened
+ * on it is balanced.
+ */
+internal fun homeBalanced(rows: List<MainRow>): List<MainRow> {
+    if (rows.size < 3) return rows
+    val rest = rows.drop(1)
+    val right = rest.filterIndexed { i, _ -> i % 2 == 0 }
+    val left = rest.filterIndexed { i, _ -> i % 2 == 1 }.reversed()
+    return left + rows.first() + right
 }
 
 /**

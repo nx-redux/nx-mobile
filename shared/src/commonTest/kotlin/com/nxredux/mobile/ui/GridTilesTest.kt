@@ -202,15 +202,6 @@ class GridTilesTest {
         assertEquals(abstractBackgroundFor(landOnly), listBackground(landOnly))   // landscape art is not used
         assertEquals(ListArtShown.Full("h/zelda.png"), listArtShown(all, com.nxredux.mobile.settings.GameListArt.SCREENSHOT, portrait = false))
         assertEquals(ListArtShown.Full(abstractBackgroundFor(landOnly)), listArtShown(landOnly, com.nxredux.mobile.settings.GameListArt.SCREENSHOT, portrait = false))
-        // List Home: the save frame first, then the hero and the screenshot; no landscape art; a tall screen the same.
-        for (portrait in listOf(false, true)) assertEquals(
-            listOf("f/save.png", "h/zelda.png", "s/zelda.png", abstractArtUrl("GBA", "Zelda.gba")),
-            com.nxredux.mobile.ui.nx.listHomePictures(MainRow.Pin(all, shot = "f/save.png"), portrait).urls,
-        )
-        assertEquals(
-            listOf(abstractArtUrl("GBA", "Zelda.gba")),
-            com.nxredux.mobile.ui.nx.listHomePictures(MainRow.Pin(landOnly), portrait = false).urls,
-        )
     }
 
     // A tall screen shows the same pictures; wide art there fills the height at the one bias, its left cropped.
@@ -227,9 +218,6 @@ class GridTilesTest {
         assertEquals(ListArtShown.Full("s/zelda.png"), listArtShown(base, art, portrait = true))
         assertEquals(ListArtShown.Boxed("b/zelda.png", "h/zelda.png", fallbackTallWide = true), listArtShown(all, com.nxredux.mobile.settings.GameListArt.BOX3D, portrait = true))
         assertEquals(ListArtShown.Full("f/save.png"), listArtShown(all, art, portrait = true, shot = "f/save.png"))   // a save frame is no wide art
-        val home = com.nxredux.mobile.ui.nx.listHomePictures(MainRow.Pin(all, shot = "f/save.png"), portrait = true)
-        assertEquals(setOf("h/zelda.png"), home.tallWide)
-        assertEquals(emptySet(), com.nxredux.mobile.ui.nx.listHomePictures(MainRow.Pin(all, shot = "f/save.png"), portrait = false).tallWide)
         val landOnly = all.copy(game = all.game.copy(heroRef = null, screenshotRef = null))
         assertEquals("l/zelda.png", gameBackground(landOnly))
         assertTrue(isWideArt(landOnly, gameBackground(landOnly)))
@@ -355,24 +343,6 @@ class GridTilesTest {
         assertEquals(true, hero.artLess(140f, 154f))                                        // tall: never a hero, the abstract picture
         assertEquals(true, hero.artLess(0f, 0f))                                            // unmeasured: a hero waits for the shape
         assertEquals(true, bare.artLess(0f, 0f))                                            // unmeasured, no screenshot: a title tile
-    }
-
-    // The per-tile info lookups hand each tile its own game's info (the Grid's count-only form), none for a row without one.
-    @Test fun eachTileLooksUpItsOwnGamesInfo() {
-        val zelda = listed("Zelda")
-        val kirby = listed("Kirby")
-        val day = 86_400_000L
-        val now = 10 * day
-        val info = mapOf(
-            zelda.game.path to GameInfo(now - day, null, null),
-            kirby.game.path to GameInfo(now, null, RaProgress(3, 35, next = "Next one")),
-        )
-        val rows = listOf(MainRow.Collection("Favourites", 2), MainRow.Pin(zelda), MainRow.Pin(kirby))
-        val byRow = rowTileInfo(rows, info, now)
-        assertEquals(emptyList(), byRow(0))
-        assertEquals(emptyList(), byRow(1))   // last played, no play time: nothing
-        assertEquals(listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 35")), byRow(2))   // no Next: not full
-        assertEquals(emptyList(), byRow(3))
     }
 
     // Layouts → Game info preferring achievements: for the game list header's line to fall back on ([gameInfoApart]),

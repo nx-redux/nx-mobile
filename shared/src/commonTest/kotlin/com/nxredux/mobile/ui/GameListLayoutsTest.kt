@@ -34,14 +34,16 @@ class GameListLayoutsTest {
 
     @Test fun theRowsListTheirValues() {
         val c = MenuStyle.CAROUSEL
-        assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), GameListLayouts.all.map { it.label })
-        assertEquals(listOf("Horizontal", "Vertical left", "Vertical right"), GameListLayouts.values(LayoutSection.ORIENTATION, c))
+        assertEquals(listOf("Carousel", "Grid", "List", "Minimal"), GameListLayouts.all.map { it.label })   // by name
+        assertEquals(listOf("Horizontal", "Vertical left", "Vertical right"), GameListLayouts.values(LayoutSection.ORIENTATION, look(c)))
         assertEquals(
             listOf("3D box art", "2D box art", "Wheel", "Mix", "Square art", "Landscape art", "Portrait art"),
-            GameListLayouts.values(LayoutSection.ART, c),
+            GameListLayouts.values(LayoutSection.ART, look(c)),
         )
-        assertEquals(listOf("Square art", "Landscape art"), GameListLayouts.values(LayoutSection.ART, MenuStyle.GRID))   // the Grid's own
-        assertEquals(listOf("On", "Off"), GameListLayouts.values(LayoutSection.BACKDROP, c))
+        // An art type not fetched is not offered: only the look's own list.
+        assertEquals(listOf("3D box art", "Mix"), GameListLayouts.values(LayoutSection.ART, look(c).copy(arts = listOf(CarouselArt.BOX3D, CarouselArt.MIX))))
+        assertEquals(listOf("Square art", "Landscape art"), GameListLayouts.values(LayoutSection.ART, look(MenuStyle.GRID)))   // the Grid's own
+        assertEquals(listOf("On", "Off"), GameListLayouts.values(LayoutSection.BACKDROP, look(c)))
         assertEquals(listOf("Layout", "Orientation", "Art type", "Backdrop"), LayoutSection.entries.map { it.label })
     }
 
@@ -51,7 +53,7 @@ class GameListLayoutsTest {
         for (style in listOf(MenuStyle.GRID, MenuStyle.LIST)) {
             for (dual in listOf(false, true)) assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART), GameListLayouts.sections(style, dual), "$style $dual")
         }
-        assertEquals(GameListArt.entries.map { it.label }, GameListLayouts.values(LayoutSection.ART, MenuStyle.LIST))
+        assertEquals(GameListArt.entries.map { it.label }, GameListLayouts.values(LayoutSection.ART, look(MenuStyle.LIST)))
         assertEquals(GameListArt.MIX.ordinal, GameListLayouts.inUse(LayoutSection.ART, look(MenuStyle.LIST).copy(listArt = GameListArt.MIX)))
         assertEquals(LayoutSection.entries, GameListLayouts.sections(MenuStyle.CAROUSEL, dual = false))
         assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART, LayoutSection.BACKDROP), GameListLayouts.sections(MenuStyle.CAROUSEL, dual = true))
@@ -62,15 +64,15 @@ class GameListLayoutsTest {
     }
 
     @Test fun theValueInUseIgnoresWhatItsStyleDoesNotUse() {
-        assertEquals(0, GameListLayouts.styleIndex(MenuStyle.LIST))
-        assertEquals(2, GameListLayouts.styleIndex(MenuStyle.CAROUSEL))
+        assertEquals(2, GameListLayouts.styleIndex(MenuStyle.LIST))
+        assertEquals(0, GameListLayouts.styleIndex(MenuStyle.CAROUSEL))
         assertEquals(3, GameListLayouts.styleIndex(MenuStyle.MINIMAL))
         assertEquals(0, GameListLayouts.orientationIndex(MenuOrientation.HORIZONTAL, R))   // a row has no side
         assertEquals(1, GameListLayouts.orientationIndex(MenuOrientation.VERTICAL, L))
         assertEquals(2, GameListLayouts.orientationIndex(MenuOrientation.VERTICAL, R))
         assertEquals(4, GameListLayouts.artIndex(CarouselArt.SQUARE))
         val c = look(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, R, CarouselArt.WHEEL, GridArt.LANDSCAPE)
-        assertEquals(2, GameListLayouts.inUse(LayoutSection.LAYOUT, c))
+        assertEquals(0, GameListLayouts.inUse(LayoutSection.LAYOUT, c))
         assertEquals(2, GameListLayouts.inUse(LayoutSection.ORIENTATION, c))
         assertEquals(2, GameListLayouts.inUse(LayoutSection.ART, c))   // the Carousel's
         assertEquals(1, GameListLayouts.inUse(LayoutSection.ART, c.copy(style = MenuStyle.GRID)))   // the Grid's
@@ -114,12 +116,12 @@ class GameListLayoutsTest {
 
     // The Carousel's cell draws the Orientation row's value (across on two screens); the other cells keep theirs.
     @Test fun theCarouselCellFollowsTheOrientation() {
-        fun glyph(o: MenuOrientation, a: VerticalListAlignment, dual: Boolean = false) = GameListLayouts.cell(2, look(MenuStyle.LIST, o, a), dual).glyph
+        fun glyph(o: MenuOrientation, a: VerticalListAlignment, dual: Boolean = false) = GameListLayouts.cell(0, look(MenuStyle.LIST, o, a), dual).glyph
         assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, false, LayoutGlyphSide.NONE), glyph(MenuOrientation.HORIZONTAL, R))
         assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.LEFT), glyph(MenuOrientation.VERTICAL, L))
         assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, true, LayoutGlyphSide.RIGHT), glyph(MenuOrientation.VERTICAL, R))
         assertEquals(LayoutGlyphSpec(MenuStyle.CAROUSEL, false, LayoutGlyphSide.NONE), glyph(MenuOrientation.VERTICAL, R, dual = true))
-        for (i in listOf(0, 1, 3)) assertEquals(GameListLayouts.all[i], GameListLayouts.cell(i, look(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, L), dual = false))
+        for (i in listOf(1, 2, 3)) assertEquals(GameListLayouts.all[i], GameListLayouts.cell(i, look(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, L), dual = false))
     }
 
     @Test fun aValueRowIsBrightOnlyWhileFocused() {
@@ -143,49 +145,68 @@ class GameListLayoutsTest {
     }
 
     @Test fun main_menu_tabs_offer_their_layouts_and_orientation() {
-        assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), MenuTabLayouts.choices(MenuCategory.HOME).map { it.label })
-        // Only Consoles turns its Carousel on end; Collections and Tools offer Home's four.
-        assertEquals(listOf("List", "Grid", "Carousel", "Carousel, vertical", "Minimal"), MenuTabLayouts.choices(MenuCategory.CONSOLES).map { it.label })
+        // Home and Consoles turn their Carousel on end; Collections and Tools offer the four across.
+        for (c in listOf(MenuCategory.HOME, MenuCategory.CONSOLES)) {
+            assertEquals(listOf("Carousel", "Carousel, vertical", "Grid", "List", "Minimal"), MenuTabLayouts.choices(c).map { it.label }, "$c")
+        }
         for (c in listOf(MenuCategory.COLLECTIONS, MenuCategory.TOOLS)) {
-            assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), MenuTabLayouts.choices(c).map { it.label }, "$c")
+            assertEquals(listOf("Carousel", "Grid", "List", "Minimal"), MenuTabLayouts.choices(c).map { it.label }, "$c")
         }
         assertEquals(emptyList(), MenuTabLayouts.choices(MenuCategory.APPS))
         assertEquals(emptyList(), MenuTabLayouts.choices(MenuCategory.GAMES))
 
-        assertEquals(0, MenuTabLayouts.indexOf(MenuCategory.HOME, MenuStyle.LIST, MenuOrientation.VERTICAL))
-        assertEquals(2, MenuTabLayouts.indexOf(MenuCategory.HOME, MenuStyle.CAROUSEL, MenuOrientation.VERTICAL))
-        assertEquals(3, MenuTabLayouts.indexOf(MenuCategory.HOME, MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL))
-        assertEquals(2, MenuTabLayouts.indexOf(MenuCategory.CONSOLES, MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL))
-        assertEquals(3, MenuTabLayouts.indexOf(MenuCategory.CONSOLES, MenuStyle.CAROUSEL, MenuOrientation.VERTICAL))
+        assertEquals(3, MenuTabLayouts.indexOf(MenuCategory.HOME, MenuStyle.LIST, MenuOrientation.VERTICAL))
+        assertEquals(1, MenuTabLayouts.indexOf(MenuCategory.HOME, MenuStyle.CAROUSEL, MenuOrientation.VERTICAL))
+        assertEquals(4, MenuTabLayouts.indexOf(MenuCategory.HOME, MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL))
+        assertEquals(0, MenuTabLayouts.indexOf(MenuCategory.CONSOLES, MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL))
+        assertEquals(1, MenuTabLayouts.indexOf(MenuCategory.CONSOLES, MenuStyle.CAROUSEL, MenuOrientation.VERTICAL))
         assertEquals(3, MenuTabLayouts.indexOf(MenuCategory.TOOLS, MenuStyle.MINIMAL, MenuOrientation.VERTICAL))
-        assertEquals(2, MenuTabLayouts.indexOf(MenuCategory.COLLECTIONS, MenuStyle.CAROUSEL, MenuOrientation.VERTICAL))
+        assertEquals(0, MenuTabLayouts.indexOf(MenuCategory.COLLECTIONS, MenuStyle.CAROUSEL, MenuOrientation.VERTICAL))
     }
 
     // A main menu tab's Layout panel: the four styles everywhere, Consoles' Carousel cell drawn in its orientation and
     // its Orientation row under the Carousel only.
     @Test fun main_menu_panels_show_four_styles_and_consoles_orientation() {
         for (c in listOf(MenuCategory.HOME, MenuCategory.CONSOLES, MenuCategory.COLLECTIONS, MenuCategory.TOOLS)) {
-            assertEquals(listOf("List", "Grid", "Carousel", "Minimal"), MenuTabLayouts.cells(c, MenuOrientation.HORIZONTAL).map { it.label }, "$c")
-            assertEquals(listOf(LayoutSection.LAYOUT), MenuTabLayouts.sections(c, MenuStyle.GRID), "$c")
+            assertEquals(listOf("Carousel", "Grid", "List", "Minimal"), MenuTabLayouts.cells(c, MenuOrientation.HORIZONTAL).map { it.label }, "$c")
+            // Home's Grid and List have Home's own Art type; the other tabs' Grid none.
+            val art = if (c == MenuCategory.HOME) listOf(LayoutSection.LAYOUT, LayoutSection.ART) else listOf(LayoutSection.LAYOUT)
+            assertEquals(art, MenuTabLayouts.sections(c, MenuStyle.GRID), "$c")
         }
-        assertEquals(MenuOrientation.VERTICAL, MenuTabLayouts.cells(MenuCategory.CONSOLES, MenuOrientation.VERTICAL)[2].orientation)
-        assertEquals(MenuOrientation.HORIZONTAL, MenuTabLayouts.cells(MenuCategory.HOME, MenuOrientation.VERTICAL)[2].orientation)
+        assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART), MenuTabLayouts.sections(MenuCategory.HOME, MenuStyle.LIST))
+        assertEquals(MenuOrientation.VERTICAL, MenuTabLayouts.cells(MenuCategory.CONSOLES, MenuOrientation.VERTICAL)[0].orientation)
+        assertEquals(MenuOrientation.VERTICAL, MenuTabLayouts.cells(MenuCategory.HOME, MenuOrientation.VERTICAL)[0].orientation)
+        assertEquals(MenuOrientation.HORIZONTAL, MenuTabLayouts.cells(MenuCategory.TOOLS, MenuOrientation.VERTICAL)[0].orientation)
         assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION), MenuTabLayouts.sections(MenuCategory.CONSOLES, MenuStyle.CAROUSEL))
-        assertEquals(listOf(LayoutSection.LAYOUT), MenuTabLayouts.sections(MenuCategory.HOME, MenuStyle.CAROUSEL))
+        assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION, LayoutSection.ART, LayoutSection.BACKDROP), MenuTabLayouts.sections(MenuCategory.HOME, MenuStyle.CAROUSEL))
         assertEquals(listOf("Horizontal", "Vertical"), MenuTabLayouts.orientations.map { it.label })
-        assertEquals(1, MenuTabLayouts.orientationIndex(MenuOrientation.VERTICAL))
-        assertEquals(2, MenuTabLayouts.styleIndex(MenuStyle.CAROUSEL))
+        assertEquals(0, MenuTabLayouts.styleIndex(MenuStyle.CAROUSEL))
     }
 
-    // A vertical orientation stored for Collections or Tools (from before) reads as horizontal; Consoles keeps its own.
-    @Test fun only_consoles_keeps_a_vertical_carousel() {
+    // A vertical orientation stored for Collections or Tools (from before) reads as horizontal; Consoles and Home keep theirs.
+    // Home turns to either side as the game lists do; Consoles only stands on end. Its Carousel cell shows the side.
+    @Test fun home_orientation_offers_vertical_left_and_right() {
+        assertEquals(listOf("Horizontal", "Vertical left", "Vertical right"), MenuTabLayouts.orientationsOf(MenuCategory.HOME).map { it.label })
+        assertEquals(listOf("Horizontal", "Vertical"), MenuTabLayouts.orientationsOf(MenuCategory.CONSOLES).map { it.label })
+        assertEquals(2, MenuTabLayouts.orientationIndex(MenuCategory.HOME, MenuOrientation.VERTICAL, VerticalListAlignment.RIGHT))
+        assertEquals(0, MenuTabLayouts.orientationIndex(MenuCategory.HOME, MenuOrientation.HORIZONTAL, VerticalListAlignment.RIGHT))
+        assertEquals(1, MenuTabLayouts.orientationIndex(MenuCategory.CONSOLES, MenuOrientation.VERTICAL, VerticalListAlignment.RIGHT))
+        val home = MenuTabLayouts.cells(MenuCategory.HOME, MenuOrientation.VERTICAL, VerticalListAlignment.RIGHT).first { it.style == MenuStyle.CAROUSEL }
+        assertEquals(VerticalListAlignment.RIGHT, home.alignment)
+        val consoles = MenuTabLayouts.cells(MenuCategory.CONSOLES, MenuOrientation.VERTICAL, VerticalListAlignment.RIGHT).first { it.style == MenuStyle.CAROUSEL }
+        assertEquals(null, consoles.alignment)
+    }
+
+    @Test fun only_consoles_and_home_keep_a_vertical_carousel() {
         val stored = MenuCategory.entries.associateWith { MenuOrientation.VERTICAL }
-        assertEquals(MenuOrientation.VERTICAL, MenuStyles.orientationOf(stored, MenuCategory.CONSOLES))
-        for (c in listOf(MenuCategory.COLLECTIONS, MenuCategory.TOOLS, MenuCategory.HOME)) {
+        for (c in listOf(MenuCategory.CONSOLES, MenuCategory.HOME)) {
+            assertEquals(MenuOrientation.VERTICAL, MenuStyles.orientationOf(stored, c), "$c")
+            assertTrue(MenuStyles.tabTurns(c), "$c")
+        }
+        for (c in listOf(MenuCategory.COLLECTIONS, MenuCategory.TOOLS)) {
             assertEquals(MenuOrientation.HORIZONTAL, MenuStyles.orientationOf(stored, c), "$c")
             assertFalse(MenuStyles.tabTurns(c), "$c")
         }
-        assertTrue(MenuStyles.tabTurns(MenuCategory.CONSOLES))
     }
     @Test fun every_tab_s_choices_have_distinct_glyphs() {
         val tabs = listOf(GameListLayouts.all) +

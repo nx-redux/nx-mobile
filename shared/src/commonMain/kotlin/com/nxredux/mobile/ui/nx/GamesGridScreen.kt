@@ -1,10 +1,19 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.scraper.StoredGameInfo
+import com.nxredux.mobile.ui.GameInfo
+import com.nxredux.mobile.ui.INFO_SEPARATOR
+import kotlin.math.max
+import com.nxredux.mobile.ui.TOOL_APPS_MIN_TILE
+import com.nxredux.mobile.ui.TOOL_APPS_SMALL_MIN_TILE
+import com.nxredux.mobile.ui.TOOL_APPS_GAP
+import com.nxredux.mobile.ui.gamesLabel
+import com.nxredux.mobile.ui.placeLabel
+import com.nxredux.mobile.ui.smallScreen
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +48,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.settings.GridArt
@@ -108,16 +115,26 @@ internal fun gamesGridRowsShown(scroll: Float, rows: Int, g: HomeGridGeometry, t
 @Composable
 internal fun GamesGridScreen(
     entries: List<Listed>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-    onColumns: (Int) -> Unit, line: () -> List<InfoLine>, place: () -> String?, iconsRoom: Dp,
+    onColumns: (Int) -> Unit, line: () -> List<InfoLine>, place: () -> String?,
     modifier: Modifier = Modifier, layoutKey: Any? = null, art: GridArt = GridArt.SQUARE,
+    console: Boolean = false,   // the Games tab's: the console in the name line's second line
+    tablet: TabletGameFacts? = null,   // a tablet: Home's details area over the grid ([TabletGameDetails]), no name line
+    onFrame: (HomeFrame) -> Unit = {},  // the body's frame as laid out: whether this page is a tablet's
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+        // The name line two lines: the name whole on the first, the stats under it ([GamesTopBlock]).
+        val frame = homeFrameHere(squareIsPortrait = true)?.copy(twoLineName = true) ?: return@BoxWithConstraints
+        LaunchedEffect(frame, onFrame) { onFrame(frame) }
         val home = remember(frame) { homeUnits(frame) }
         val u = remember(home, art) { gamesGridUnits(home, art) }
         LaunchedEffect(u.cols, layoutKey, onColumns, art) { onColumns(gamesGridColumns(u.cols, art)) }
         // Home's handheld placing on every screen: the top block above, no strip or dock below.
-        val g = remember(u) { HomeGridGeometry(HOME_GRID_TOP, HOME_VIEW_TOP, u.h) }
+        // The content area: to the bottom row's top, the hints over it.
+        val tv = tablet != null && u.face == HomeFace.TV
+        val g = remember(u, tv) {
+            if (tv) homeTvListGeometry(u)
+            else homeHandheldGeometry(u, homeViewBottom(u, hasTools = false))
+        }
         val across = gamesGridColumns(u.cols, art)
         val portrait = frame.portrait
         val mode = LocalUnselectedArt.current
@@ -130,31 +147,109 @@ internal fun GamesGridScreen(
             if (art == GridArt.LANDSCAPE) LandscapeGameTile(entry, lit, tint, at)
             else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = TILE_RADIUS, modifier = at)
         }
-        GamesTopBlock(entries, selection, line, place, u, iconsRoom)
+        if (tv) entries.getOrNull(selection())?.let { TabletGameDetails(it, tablet!!, u) }
+        else GamesTopBlock(entries, selection, line, place, u, console)
+    }
+}
+
+/** What a tablet's details area shows for a game list's game ([TabletGameDetails]): its play stats and stored facts. */
+class TabletGameFacts(
+    val info: (Listed) -> GameInfo?, val stored: (Listed) -> StoredGameInfo?, val signedIn: Boolean, val now: () -> Long,
+)
+
+/**
+ * A game list's tablet details area for [entry], as Home's ([TvDetailsBlock]): its console over the name, then the genre
+ * · year · publisher line, the synopsis and the three big stats. [centred]: over a Carousel's centred card.
+ */
+@Composable
+internal fun TabletGameDetails(entry: Listed, facts: TabletGameFacts, u: HomeUnits, centred: Boolean = false) {
+    val stored = facts.stored(entry)
+    val colors = LocalNxColors.current
+    TvDetailsBlock(
+        u, name = entry.shown, line = homeTvLine(null, stored),
+        synopsis = firstParagraph(synopsisOf(stored))?.let(::breakAfterHyphens),
+        stats = homeTvStats(facts.info(entry), facts.signedIn, facts.now()), centred = centred,
+        head = {
+            Text(entry.system.displayName, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(14f), maxLines = 1)
+        },
+    )
+}
+
+/**
+ * A main menu tab's Grid (Consoles, Collections, Tools) on Home's frame: its tiles as a game list's Landscape Grid lays
+ * its games (the same units, [gamesGridUnits]); Consoles' logos and Collections' names take the landscape tiles; [square]
+ * tiles (Tools' icons) the drawer's smaller fixed ones, the fewest columns that fill the rows in view, the block centred
+ * ([toolsGridUnits]) and, when it fits, from top to bottom too ([toolsCentred]). The mark is lit on the selection ([MenuMarkCell]). Over the
+ * grid, in Home's name line, the selected one's name and its count, or a tool's place ([gridTitle]); hidden with [title]
+ * off, its room kept. The grid runs to the content area's end over the bottom row. Reports its tiles across through [onColumns].
+ */
+@Composable
+internal fun TabGridScreen(
+    tiles: List<GridTile>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
+    onColumns: (Int) -> Unit, square: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null, title: Boolean = true,
+) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+        // Tools: the drawer's smaller fixed tiles, the block centred ([toolsGridUnits]); the rest Home's landscape units.
+        val small = smallScreen()
+        val u = remember(frame, square, tiles.size, small) { homeUnits(frame).let { if (square) toolsGridUnits(it, tiles.size, small) else gamesGridUnits(it, GridArt.LANDSCAPE) } }
+        val units = gamesGridTileUnits(if (square) GridArt.SQUARE else GridArt.LANDSCAPE)
+        val across = (u.cols / units).coerceAtLeast(1)
+        LaunchedEffect(across, layoutKey, onColumns) { onColumns(across) }
+        val g = remember(u, square, tiles.size, across) {
+            homeHandheldGeometry(u, homeViewBottom(u, hasTools = false)).let { if (square) toolsCentred(it, u, tiles.size, across) else it }
+        }
+        UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, lit, focused, at ->
+            MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at, focused)
+        }
+        if (title && u.nameLine) TabGridNameLine(tiles, selection, u)
     }
 }
 
 /**
- * A main menu tab's Grid on a small screen: its tiles as a game list's Landscape Grid lays its games (the same units,
- * [gamesGridUnits], placed and scrolled as [GamesGridScreen]'s), so the pages match. Consoles' logos and Collections'
- * names take the landscape tiles; [square] tiles (Tools' icons) half as wide on the same units, twice as many across.
- * The mark is lit on the selection ([MenuMarkCell]). Reports its tiles across through [onColumns].
+ * The Tools grid's units on [home]: square [TOOL_APPS_MIN_TILE] tiles on every screen, not stretched to the width (a
+ * narrow screen's few columns would grow them, the Fold cover's upright to about 99), [TOOL_APPS_GAP] apart, as many
+ * columns as fit ([gridFixedTools]); [count] tools in the fewest columns that fill the rows in Home's content area
+ * ([toolsColumns]), the block centred between the page insets; a tile two units wide. A [small] screen takes
+ * [TOOL_APPS_SMALL_MIN_TILE] columns stretched to its width: the drawer's size looks oversized there.
  */
+internal fun toolsGridUnits(home: HomeUnits, count: Int, small: Boolean = false): HomeUnits {
+    val room = home.w - home.insetStart - home.insetEnd
+    val g = gridFixedTools(home.w, home.h, home.insetStart, home.insetEnd, if (small) TOOL_APPS_SMALL_MIN_TILE else TOOL_APPS_MIN_TILE)
+    val tile = if (small) g.tileW else TOOL_APPS_MIN_TILE
+    val geometry = homeHandheldGeometry(home, homeViewBottom(home, hasTools = false))
+    val rowsFit = max(1, floor((geometry.viewBottom - geometry.top + TOOL_APPS_GAP) / (tile + TOOL_APPS_GAP)).toInt())
+    val columns = toolsColumns(count, g.columns, rowsFit)
+    val blockW = columns * tile + (columns - 1) * TOOL_APPS_GAP
+    val start = home.insetStart + (room - blockW) / 2
+    return home.copy(cols = columns * 2, unit = (tile - TOOL_APPS_GAP) / 2, gap = TOOL_APPS_GAP, insetStart = start, insetEnd = home.w - start - blockW)
+}
+
+/**
+ * The Tools grid at [g] moved down so a block of [count] tools, [across] a row, that fits its room sits centred from top
+ * to bottom between the grid's top and the content area's end; a longer one keeps its top and scrolls.
+ */
+internal fun toolsCentred(g: HomeGridGeometry, u: HomeUnits, count: Int, across: Int): HomeGridGeometry {
+    val rows = (count + across - 1) / across.coerceAtLeast(1)
+    if (rows <= 0) return g
+    val blockH = rows * u.span(2) + (rows - 1) * u.gap
+    val room = g.viewBottom - g.top
+    return if (blockH >= room) g else g.copy(top = g.top + (room - blockH) / 2)
+}
+
+/** [TabGridScreen]'s name line: the selected tile's name, then its games or a tool's place, as Home Grid's line. */
 @Composable
-internal fun SmallMenuGrid(
-    tiles: List<GridTile>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-    onColumns: (Int) -> Unit, square: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
-) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
-        val u = remember(frame) { gamesGridUnits(homeUnits(frame), GridArt.LANDSCAPE) }
-        val units = gamesGridTileUnits(if (square) GridArt.SQUARE else GridArt.LANDSCAPE)
-        val across = (u.cols / units).coerceAtLeast(1)
-        LaunchedEffect(across, layoutKey, onColumns) { onColumns(across) }
-        val g = remember(u) { HomeGridGeometry(HOME_GRID_TOP, HOME_VIEW_TOP, u.h) }
-        UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, lit, _, at ->
-            MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at)
-        }
+private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: HomeUnits) {
+    val at = selection()
+    val t = gridTitle(tiles.getOrNull(at), placeLabel(at, tiles.size)) ?: return
+    val after = t.label ?: t.count?.let { gamesLabel(it) }
+    // On the page inset, in line with the tab words (the Tools block may sit further in).
+    val inset = nxPageInset()
+    Box(
+        Modifier.homeNameLine(u, inset.start, inset.end),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        HomeDetailsLine(t.name, HomeKind.ALL_GAMES, HomeFacts(null, null, null, listOfNotNull(after)), badge = false)
     }
 }
 
@@ -207,8 +302,9 @@ internal fun UnitTileGrid(
     // The window of rows moves a row at a time, not every frame.
     val shown by remember(scroll, gridRows, g, tileH, pitch) { derivedStateOf { gamesGridRowsShown(scroll.value, gridRows, g, tileH, pitch) } }
 
-    Box(Modifier.fillMaxWidth().height(g.viewBottom.dp).clipToBounds().then(drag)) {
-        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.dp.toPx() }) {
+    val clipTop = homeGridClipTop()
+    Box(Modifier.fillMaxWidth().height(g.viewBottom.dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-scroll.value - clipTop).dp.toPx() }) {
             for (r in shown) for (k in 0 until across) {
                 val i = r * across + k
                 if (i >= count) break
@@ -221,9 +317,11 @@ internal fun UnitTileGrid(
             }
         }
     }
+    // The two fades, each only with more of the grid beyond it.
     val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
-    if (scrolled) HomeTopFade(g.viewTop)
-    HomeBottomFade(g.viewBottom)
+    val more by remember(scroll, maxScroll) { derivedStateOf { scroll.value < maxScroll - 0.5f } }
+    if (scrolled) HomeTopFade(g.viewTop, top = homeDetailsTop(u))
+    HomeBottomFade(g.viewBottom, fade = more)
 }
 
 /**
@@ -231,7 +329,7 @@ internal fun UnitTileGrid(
  * next one in the chain when one does not load; the ring or hairline as a square tile's.
  */
 @Composable
-private fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, modifier: Modifier) {
+internal fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, modifier: Modifier) {
     var failed by remember(entry) { mutableStateOf(emptySet<String>()) }
     val art = gridLandscapeArt(entry, failed)
     Box(modifier.homeFrame(selected, TILE_RADIUS)) {
@@ -251,27 +349,37 @@ private fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, m
 
 private val TILE_RADIUS = 8.dp
 
-/** The selected game's name in the accent, its place in the list beside it, then its console and its stats line, on the icons' line. */
+/**
+ * A game list Grid's name line, two lines under the top row ([HomeUnits.twoLineName]): the selected game's name in the
+ * accent and its [place] in the list, then the console ([console]: the Games tab's; a console's list names it in its
+ * title) and its stats line ([line]: achievements, details, play time), so the name keeps the first line whole.
+ */
 @Composable
-private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, iconsRoom: Dp) {
+private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, console: Boolean) {
+    if (!u.nameLine) return
     val entry = entries.getOrNull(selection()) ?: return
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     Box(
-        Modifier.fillMaxWidth().height((2 * HOME_ICONS_CENTRE).dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp + iconsRoom),
+        Modifier.homeNameLine(u, u.insetStart.dp, u.insetEnd.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    entry.shown, color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(18f), lineHeight = homeSp(20f),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                )
-                place()?.let { Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(13f), maxLines = 1, softWrap = false) }
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HomeNameText(entry.shown, colors.accent, Modifier.weight(1f, fill = false))
+                // At the name's size, so the line sits level, after the separator dot.
+                place()?.let {
+                    HomeNameText(INFO_SEPARATOR + it, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
+                }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(entry.system.displayName, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(12f), lineHeight = homeSp(16f), maxLines = 1, softWrap = false)
-                HomeFactsLine(line(), homeSp(12f), Modifier.weight(1f).height(homeSp(16f).value.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val facts = line()
+                // The console, then the stats after the separator dot, as the stats' own segments are parted.
+                if (console) Text(
+                    entry.system.displayName + if (facts.isNotEmpty()) INFO_SEPARATOR else "", color = colors.hint, fontFamily = font,
+                    fontWeight = FontWeight.SemiBold, fontSize = homeSp(12f), lineHeight = homeSp(16f), maxLines = 1, softWrap = false,
+                )
+                HomeFactsLine(facts, homeSp(12f), Modifier.weight(1f).height(homeSp(16f).value.dp))
             }
         }
     }

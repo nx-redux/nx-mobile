@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.VerticalListAlignment
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -47,6 +48,9 @@ import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_HEIGHT
 import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_WIDTH
 import com.nxredux.mobile.ui.nx.LayoutGlyph
 import com.nxredux.mobile.ui.nx.LocalNxColors
+import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.GameListArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
@@ -115,6 +119,8 @@ private val PANEL_SHAPE = RoundedCornerShape(16.dp)
 
 /** The space between the panel's blocks: the heading, the style cells, the value rows, the footer. */
 private val PANEL_GAP = 12.dp
+/** Between the layout cells and the option rows under them: close, so the options read as the layout's. */
+private val CELLS_ROWS_GAP = 6.dp
 
 private val VALUE_ROW_HEIGHT = 28.dp
 
@@ -152,25 +158,37 @@ fun GameListLayoutPanel(
     LayoutPanel(
         cells = GameListLayouts.all.indices.map { GameListLayouts.cell(it, look, dual) },
         cellInUse = GameListLayouts.inUse(LayoutSection.LAYOUT, look),
-        rows = sections.filter { it != LayoutSection.LAYOUT }.map { it to GameListLayouts.values(it, look.style)[GameListLayouts.inUse(it, look)] },
+        rows = sections.filter { it != LayoutSection.LAYOUT }.map { it to GameListLayouts.values(it, look)[GameListLayouts.inUse(it, look)] },
         highlighted, onPick, onStep, onDismiss, top,
     )
 }
 
 /**
  * A main menu tab's Layout panel ([LayoutPanel]): the four styles (the Carousel's glyph in the tab's orientation where it
- * turns, [MenuTabLayouts.cells]), then the Consoles tab's Carousel Orientation row ([MenuTabLayouts.sections]).
+ * turns, [MenuTabLayouts.cells]), then the Consoles tab's Carousel Orientation row or List Home's Art type ([listArt],
+ * [MenuTabLayouts.sections]).
  */
 @Composable
 fun MenuTabLayoutPanel(
     category: MenuCategory, style: MenuStyle, orientation: MenuOrientation, highlighted: LayoutPanelItem,
     onPick: (LayoutPanelItem) -> Unit, onStep: (LayoutSection, Int) -> Unit, onDismiss: () -> Unit, top: Dp,
+    listArt: GameListArt = GameListArt.DEFAULT,   // List Home's own Art type
+    gridArt: GridArt = GridArt.DEFAULT,   // Home Grid's own Art type
+    carouselArt: CarouselArt = CarouselArt.DEFAULT,   // Carousel Home's own Art type
+    backdrop: Boolean = true,   // Carousel Home's own Backdrop
+    alignment: VerticalListAlignment = VerticalListAlignment.DEFAULT,   // Carousel Home's vertical side
+    dual: Boolean = false,   // on two screens: no Orientation, the Carousel drawn across
 ) {
     LayoutPanel(
-        cells = MenuTabLayouts.cells(category, orientation),
+        cells = MenuTabLayouts.cells(category, if (dual) MenuOrientation.HORIZONTAL else orientation, alignment),
         cellInUse = MenuTabLayouts.styleIndex(style),
-        rows = MenuTabLayouts.sections(category, style).filter { it != LayoutSection.LAYOUT }
-            .map { it to MenuTabLayouts.orientations[MenuTabLayouts.orientationIndex(orientation)].label },
+        rows = MenuTabLayouts.sections(category, style, dual).filter { it != LayoutSection.LAYOUT }.map {
+            it to when {
+                it == LayoutSection.BACKDROP -> if (backdrop) "On" else "Off"
+                it == LayoutSection.ART -> when (style) { MenuStyle.GRID -> gridArt.label; MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> carouselArt.label; else -> listArt.label }
+                else -> MenuTabLayouts.orientationsOf(category)[MenuTabLayouts.orientationIndex(category, orientation, alignment)].label
+            }
+        },
         highlighted, onPick, onStep, onDismiss, top,
     )
 }
@@ -222,14 +240,14 @@ private fun LayoutPanel(
                     .onGloballyPositioned { if (viewport[0] != it.size.height) { viewport[0] = it.size.height; measured++ } }
                     .nxScrollFade(scroll).verticalScroll(scroll),
             ) {
-                Column(Modifier.onGloballyPositioned { content[0] = it }, verticalArrangement = Arrangement.spacedBy(PANEL_GAP)) {
+                Column(Modifier.onGloballyPositioned { content[0] = it }, verticalArrangement = Arrangement.spacedBy(CELLS_ROWS_GAP)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         cells.forEachIndexed { i, cell ->
                             val item = LayoutPanelItem(LayoutSection.LAYOUT, i)
                             LayoutPanelCell(cell, lit = item == lit, inUse = i == cellInUse, Modifier.weight(1f).placed(item)) { onPick(item) }
                         }
                     }
-                    if (rows.isNotEmpty()) Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (rows.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         rows.forEach { (section, value) ->
                             val item = LayoutPanelItem(section)
                             LayoutValueRow(section.label, value, focused = item == lit, Modifier.placed(item)) { onStep(section, it) }

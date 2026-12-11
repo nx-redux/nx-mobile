@@ -1,5 +1,15 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import com.nxredux.mobile.ui.listed
+import com.nxredux.mobile.ui.smallScreen
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
@@ -31,7 +41,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.scraper.StoredGameInfo
@@ -39,6 +48,7 @@ import com.nxredux.mobile.ui.HomeMonthCell
 import com.nxredux.mobile.ui.homeGridEnd
 import com.nxredux.mobile.ui.GameInfo
 import com.nxredux.mobile.ui.HomeStats
+import com.nxredux.mobile.ui.NO_STATS
 import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.homeItemUnits
@@ -46,7 +56,6 @@ import com.nxredux.mobile.ui.homeMonthCells
 import kotlinx.coroutines.launch
 
 private const val GRID_SCROLL_MS = 320
-private val NO_STATS = HomeStats(null, null, signedIn = false, top = null, computed = false)
 
 /**
  * Home as the Calm grid: everything to read at the top (the selection's badge, name and facts), the unit grid under it
@@ -63,17 +72,18 @@ internal fun HomeGridScreen(
     rows: List<MainRow>, selection: () -> Int, view: HomeView, held: () -> Boolean,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onLayout: (HomeFrame) -> Unit,
     gameInfo: (MainRow) -> GameInfo?, signedIn: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
-    stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L }, iconsWidth: Dp = 0.dp,
+    stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L },
+    landscape: Boolean = false,   // Art type Landscape: the games two squares wide, their landscape art
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+        val frame = homeFrameHere(squareIsPortrait = true)?.copy(landscape = landscape, twoLineName = smallScreen()) ?: return@BoxWithConstraints
         LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
         val u = remember(frame) { homeUnits(frame) }
         val tv = u.face == HomeFace.TV
         val end = remember(rows, tv) { homeGridEnd(rows, tv) }
         val grid = remember(rows, end) { rows.take(end) }
         val strip = remember(rows, end) { (end until rows.size).toList() }
-        val cells = remember(grid, u.cols, tv) { homePack(grid.map { homeItemUnits(it, tv) }, u.cols) }
+        val cells = remember(grid, u.cols, tv, u.landscape) { homePack(grid.map { homeItemUnits(it, tv, u.landscape) }, u.cols) }
         val gridRows = (cells.maxOfOrNull { it.row } ?: -1) + 1
         val hasTools = strip.isNotEmpty()
         val g = homeGridGeometry(u, hasTools)
@@ -117,8 +127,11 @@ internal fun HomeGridScreen(
 
         val mode = LocalUnselectedArt.current
         // The grid, clipped at the strip's margin: rows scroll under the top block and into the bottom fade.
-        Box(Modifier.fillMaxWidth().height(viewBottom.dp).clipToBounds().then(drag)) {
-            Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.dp.toPx() }) {
+        // A handheld's rows run on to the screen's edge, under the bottom band when it shows; the scroll keeps to [viewBottom].
+        val clipTop = if (tv) 0f else homeGridClipTop()
+        // A tablet's rows run on under the bottom fade to the dock's margin, so the fade has them to fade over.
+        Box(Modifier.fillMaxWidth().height((if (tv) homeDockTop(u) - HOME_STRIP_MARGIN else u.h).dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
+            Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-scroll.value - clipTop).dp.toPx() }) {
                 cells.forEach { c ->
                     val i = c.index
                     val row = grid[i]
@@ -128,7 +141,9 @@ internal fun HomeGridScreen(
                         val tint = homeArtTint(mode, lit, focusRow == c.row, gameArt = true)
                         when (row) {
                             is MainRow.Continue -> HomeGameTile(remember(row, portrait) { homePictures(row, portrait) }, lit, tint, held(), 12.dp, at)
-                            is MainRow.Pin, is MainRow.Shelf -> HomeGameTile(remember(row, portrait) { tilePictures(row, portrait) }, lit, tint, held(), 8.dp, at)
+                            is MainRow.Pin, is MainRow.Shelf ->
+                                if (u.landscape) row.listed()?.let { LandscapeGameTile(it, lit, tint, at) }
+                                else HomeGameTile(remember(row, portrait) { tilePictures(row, portrait) }, lit, tint, held(), 8.dp, at)
                             MainRow.PickAGame -> HomeWelcomeCard(view.libraryGames, lit, at)
                             MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, monthCells, lit, at) }
                             MainRow.MostPlayedCard -> HomeMostPlayedCard(
@@ -140,23 +155,18 @@ internal fun HomeGridScreen(
                 }
             }
         }
-        // Rows leaving upward pass under the top block: solid black, then the 20 dp fade, once the grid has scrolled.
+        // The grid's two fades, each only with more of it beyond: rows above (scrolled) and rows below (short of the end).
         val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
-        if (scrolled) HomeTopFade(g.viewTop)
+        val more by remember(scroll, maxScroll) { derivedStateOf { scroll.value < maxScroll - 0.5f } }
+        if (scrolled) HomeTopFade(g.viewTop, top = if (tv) 0f else homeDetailsTop(u))
         if (tv) {
-            HomeBottomFade(homeDockTop(u) - HOME_STRIP_MARGIN)
-            val dock = rows.drop(end)
-            HomeDock(
-                rows, strip.filterIndexed { k, _ -> dock[k] != MainRow.MonthCard && dock[k] != MainRow.MostPlayedCard },
-                rows.indexOf(MainRow.MonthCard).takeIf { it >= end }, rows.indexOf(MainRow.MostPlayedCard).takeIf { it >= end },
-                view.strip, monthCells, homeTopName(MainRow.MostPlayedCard, stats), mostPictures.urls.firstOrNull(),
-                selection, u, onSelect, onOpen, onLongPress,
-            )
+            HomeBottomFade(homeDockTop(u) - HOME_STRIP_MARGIN, fade = more)
+            HomeDock(rows, end, view, stats, monthCells, mostPictures.urls.firstOrNull(), selection, u, onSelect, onOpen, onLongPress)
             HomeTvDetails(rows, selection, stats, view, gameInfo, stored, signedIn, now, u, monthCells)
         } else {
-            HomeBottomFade(viewBottom)
-            HomeToolsStrip(rows, strip, selection, u, centred = false, onSelect, onOpen, onLongPress)
-            HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, now, iconsWidth)
+            HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = more)
+            HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
+            HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, now)
         }
     }
 }
@@ -177,24 +187,65 @@ internal fun HomeTvDetails(
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val facts = homeFacts(row, gameInfo(row), stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName)
-    val game = row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf
+    // A game's details: a game row's, and the Most played card's game's (its facts and stored info are that game's).
+    val game = row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf || row == MainRow.MostPlayedCard
     val line = if (game) homeTvLine(facts.console, stored(row)) else listOfNotNull(facts.console, facts.time).plus(facts.extra).joinToString(" · ")
-    Box(Modifier.fillMaxWidth().height(HOME_TV_GRID_TOP.dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp, top = 24.dp)) {
+    TvDetailsBlock(
+        u, name = homeTopName(row, stats), line = line,
+        synopsis = if (game) firstParagraph(synopsisOf(stored(row)))?.let(::breakAfterHyphens) else null,
+        stats = if (game) homeTvStats(gameInfo(row), signedIn, now()) else null, centred = centred,
+        head = {
+            HomeKindBadge(kind, toolKind = (row as? MainRow.PinnedTool)?.row?.kind)
+            Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(14f), maxLines = 1)
+        },
+    ) {
+        if (row == MainRow.MonthCard && !centred) HomeMonthGrid(monthCells, lit = true, cell = 22.dp, gap = 5.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp).size((7 * 22 + 6 * 5).dp, (5 * 22 + 4 * 5).dp))
+    }
+}
+
+/**
+ * A tablet's details area at the top ([homeTvGridTop] tall), on black: [head] (Home's badge and word, a game list's
+ * console and place), the 40 sp [name] in the accent (wrapping to a second line), the grey [line], the [synopsis] and the
+ * big [stats]. The name and synopsis take 60% of the width held sideways, 80% upright; the synopsis takes
+ * [homeTvSynopsisLines], two fewer under a 2-line name, so the area keeps its height over the grid. [centred]: the
+ * Carousel's, over its centred card. [extra]: drawn in the area's box (Home's month grid).
+ */
+@Composable
+internal fun TvDetailsBlock(
+    u: HomeUnits, name: String, line: String, synopsis: String?, stats: List<Pair<String, String>>?, centred: Boolean = false,
+    head: @Composable RowScope.() -> Unit, extra: @Composable BoxScope.() -> Unit = {},
+) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    val textW = u.w * if (u.w > u.h) HOME_TV_TEXT_SHARE_WIDE else HOME_TV_TEXT_SHARE_TALL
+    val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(40f), lineHeight = homeSp(46f))
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val nameLines = remember(name, nameStyle, textW, density) {
+        measurer.measure(name, nameStyle, constraints = Constraints(maxWidth = with(density) { textW.dp.roundToPx() })).lineCount.coerceIn(1, 2)
+    }
+    val synopsisLines = (homeTvSynopsisLines(u) - (nameLines - 1) * 2).coerceAtLeast(1)
+    Box(Modifier.fillMaxWidth().height(homeTvGridTop(u).dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp, top = 24.dp)) {
         Column(
-            if (centred) Modifier.align(Alignment.TopCenter).padding(horizontal = 140.dp) else Modifier.padding(end = 140.dp),
+            (if (centred) Modifier.align(Alignment.TopCenter) else Modifier).width(textW.dp),
             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HomeKindBadge(kind, toolKind = (row as? MainRow.PinnedTool)?.row?.kind)
-                Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(14f), maxLines = 1)
-            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), content = head)
             Text(
-                homeTopName(row, stats), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(40f),
-                lineHeight = homeSp(46f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp),
+                name, color = colors.accent, style = nameStyle,   // the selection's name in the accent, as the handheld's
+                textAlign = if (centred) TextAlign.Center else TextAlign.Start,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp),
             )
-            Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(15f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-            if (game) Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
-                homeTvStats(gameInfo(row), signedIn, now()).forEach { (label, value) ->
+            if (line.isNotEmpty()) Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(15f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            synopsis?.let {
+                Text(
+                    it, color = colors.hint, fontFamily = font, fontSize = homeSp(15f), lineHeight = homeSp(20f),
+                    maxLines = synopsisLines, overflow = TextOverflow.Ellipsis,
+                    textAlign = if (centred) TextAlign.Center else TextAlign.Start, modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+            if (stats != null) Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
+                stats.forEach { (label, value) ->
                     Column {
                         Text(value, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(26f), maxLines = 1)
                         Text(label, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(11f), letterSpacing = 1.sp, maxLines = 1)
@@ -202,25 +253,36 @@ internal fun HomeTvDetails(
                 }
             }
         }
-        if (row == MainRow.MonthCard && !centred) HomeMonthGrid(monthCells, lit = true, cell = 22.dp, gap = 5.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp).size((7 * 22 + 6 * 5).dp, (5 * 22 + 4 * 5).dp))
+        extra()
     }
 }
 
-/** The top block for the selected row, centred on the icons' line, short of the icons ([iconsWidth]) at the right. */
+/** The details line for the selected row, under the tab words. */
 @Composable
 internal fun HomeTopDetails(
     rows: List<MainRow>, selection: () -> Int, stats: HomeStats, view: HomeView, gameInfo: (MainRow) -> GameInfo?,
-    signedIn: Boolean, u: HomeUnits, now: () -> Long, iconsWidth: Dp,
+    signedIn: Boolean, u: HomeUnits, now: () -> Long,
 ) {
+    if (!u.nameLine) return
     val row = rows.getOrNull(selection()) ?: return
     val kind = homeKindOf(row) ?: return
-    val facts = homeFacts(row, gameInfo(row), stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName, now())
+    // Why the row is on Home, not its details (the Games tab has those); This month and the like keep their facts.
+    val info = gameInfo(row)
+    val topConsole = view.top?.system?.displayName
+    val details = homeFacts(row, info, stats, signedIn, view.libraryGames, view.libraryConsoles, topConsole, now())
+    val small = smallScreen()
+    val facts = homeReasonFacts(row, homeReason(row, info, stats, now()), details, topConsole, small)
     val tool = (row as? MainRow.PinnedTool)?.row?.kind
     Box(
-        Modifier.fillMaxWidth().height((2 * HOME_ICONS_CENTRE).dp).pageFixed()
-            .padding(start = u.insetStart.dp, end = u.insetEnd.dp + iconsWidth + HOME_GAP.dp),
+        Modifier.homeNameLine(u, u.insetStart.dp, u.insetEnd.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        HomeTopBlock(homeTopName(row, stats), kind, facts, toolKind = tool)
+        // A small screen: the name over its reason (no console); a row with only details keeps the name alone there.
+        if (u.twoLineName) HomeNameOverReason(homeTopName(row, stats), facts.takeIf { it !== details })
+        else HomeDetailsLine(homeTopName(row, stats), kind, facts, toolKind = tool, badge = false)
     }
 }
+
+/** The tablet details' name and synopsis width, of the screen's: held sideways, upright. */
+private const val HOME_TV_TEXT_SHARE_WIDE = 0.6f
+private const val HOME_TV_TEXT_SHARE_TALL = 0.8f

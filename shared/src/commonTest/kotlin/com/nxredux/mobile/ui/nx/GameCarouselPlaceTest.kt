@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui.nx
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
-import com.nxredux.mobile.ui.MENU_BOTTOM_ROW_ROOM
 import com.nxredux.mobile.ui.gameListHeaderLine
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,7 +15,7 @@ class GameCarouselPlaceTest {
 
     /** A Games tab screen: its box (the screen less the 44 dp title room and the tab row's 36). */
     private data class Screen(val name: String, val w: Float, val h: Float) {
-        val box = h - MENU_TAB_ROW_HEIGHT.value - MENU_BOTTOM_ROW_ROOM.value
+        val box = h - HOME_TOP_ROW - MENU_TAB_ROW_HEIGHT.value
     }
 
     private val nova = Screen("Nova", 640f, 480f)
@@ -192,14 +191,40 @@ class GameCarouselPlaceTest {
         assertTrue(!rowItem(RowStyle.CAROUSEL, reach, g, reach).visible)
     }
 
-    // Home's Carousel and the main menu's rows keep their own layout.
-    @Test fun home_and_main_menu_rows_are_unchanged() {
-        assertEquals(176f, homeCarouselX(1f, 200f, 120f), 1e-4f)
-        assertEquals(312f, homeCarouselX(2f, 200f, 120f), 1e-4f)
+    // The main menu's rows keep their own layout.
+    @Test fun main_menu_rows_are_unchanged() {
         val g = RowGeometry(itemW = 200f, itemH = 140f, scale = 0.75f, gap = 16f, top = 0f, taper = 0.8f)
         assertTrue(rowItem(RowStyle.CAROUSEL, 3.5f, g).visible)
         assertEquals(0.5f, rowItem(RowStyle.CAROUSEL, 3.5f, g).alpha, 1e-4f)
         assertTrue(!rowItem(RowStyle.CAROUSEL, 4f, g).visible)
         assertEquals(0..7, rowComposeWindow(3f, 20))
+    }
+
+    // A horizontal caption keeps synopsis lines only where its box has the room: none on a phone held sideways, some on a
+    // tall box, never more than ten, and a reserve that leaves the usual card its size.
+    @Test fun the_synopsis_room_comes_from_the_box() {
+        val name = 24f; val row = 19f; val line = 26f
+        val one = gameCaptionH(name, row, 1)
+        assertEquals(0, gameSynopsisLines(290f, 914f, 2f / 3f, one, one, line))   // a phone held sideways
+        val tall = gameSynopsisLines(650f, 475f, 2f / 3f, gameCaptionH(name, row, 3), one, line)   // the Fold cover upright
+        assertTrue(tall in CAPTION_SYNOPSIS_MIN..CAPTION_SYNOPSIS_MAX, "$tall")
+        assertEquals(CAPTION_SYNOPSIS_MAX, gameSynopsisLines(2000f, 475f, 2f / 3f, one, one, line))
+        val usual = gameCarouselPlace(650f, 475f, 2f / 3f, gameCaptionH(name, row, 3), one).g.itemH
+        assertEquals(usual, gameCarouselPlace(650f, 475f, 2f / 3f, gameCaptionH(name, row, 3) + gameSynopsisH(tall, line), one).g.itemH)
+        assertEquals(0f, gameSynopsisH(0, line))
+    }
+
+    // With no caption (two screens) the card grows into the caption's room: larger than with one, never wider than the
+    // tile share of the body, clear of the box's margins, centred.
+    @Test fun a_captionless_card_takes_the_caption_room() {
+        for ((area, w) in listOf(560f to 300f, 340f to 914f, 700f to 420f)) for (aspect in listOf(920f / 430f, 1f, 2f / 3f)) {
+            val one = gameCaptionH(24f, 19f, 1)
+            val with = gameCarouselPlace(area, w, aspect, one, one).g
+            val none = gameCarouselPlace(area, w, aspect, 0f, 0f)
+            assertTrue(none.g.itemH >= with.itemH - 0.01f, "$area $w $aspect")
+            assertTrue(none.g.itemW <= maxOf(CAROUSEL_TILE_MAX_SHARE * w, with.itemW) + 0.01f, "$area $w $aspect")
+            assertTrue(none.g.itemH <= maxOf(area - 2 * CAROUSEL_BLOCK_MARGIN, with.itemH) + 0.01f, "$area $w $aspect")
+            assertEquals((area - none.g.itemH) / 2, none.selTop, 0.01f)
+        }
     }
 }

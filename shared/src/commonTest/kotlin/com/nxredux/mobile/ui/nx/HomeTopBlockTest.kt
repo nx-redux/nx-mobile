@@ -52,35 +52,12 @@ class HomeTopBlockTest {
         // No play time: no last-played word either.
         assertEquals(HomeFacts("Game Boy Advance", null, null), homeFacts(MainRow.Pin(aw), GameInfo(10 * day, null, null), stats, signedIn = true, now = 11 * day))
     }
-    // List and Minimal Home's header: the selected game's console over its line; no header for a row without a game.
-    @Test fun homeGameHeaderIsTheGamesConsoleAndLine() {
-        val line = listOf(com.nxredux.mobile.ui.InfoLine(com.nxredux.mobile.ui.InfoKind.TIME, "3h · Today"))
-        assertEquals(HomeGameHeader("Game Boy Advance", line), homeGameHeader(MainRow.Continue(aw, ResumeInfo(1, null))) { line })
-        assertEquals(HomeGameHeader("Game Boy Advance", line), homeGameHeader(MainRow.Shelf(aw, HomeShelf.NEW)) { line })
-        assertEquals(null, homeGameHeader(MainRow.PickAGame) { line })
-        assertEquals(null, homeGameHeader(null) { line })
-    }
-
     // The facts line shows whole where it fits its room; else the console alone (a cover screen's narrow top).
     @Test fun homeFactsFallBackToTheConsole() {
         assertEquals(true, homeFactsWhole(fullWidth = 300, room = 300))
         assertEquals(false, homeFactsWhole(fullWidth = 301, room = 300))
     }
 
-    // List and Minimal Home's header follows Layouts → Page title (its room stays, so the names never move); a tablet has none.
-    @Test fun homeGameHeaderFollowsPageTitle() {
-        assertEquals(true, homeGameHeaderShown(launcherChromeFor(true, true, FooterMode.HINTS), tv = false))
-        assertEquals(false, homeGameHeaderShown(launcherChromeFor(false, true, FooterMode.HINTS), tv = false))
-        assertEquals(false, homeGameHeaderShown(launcherChromeFor(true, true, FooterMode.HINTS), tv = true))
-    }
-
-    // The tools strip selected: the pinned tool's name alone (an app's too), "Pinned tools" on the strip's "+N".
-    @Test fun homeGameHeaderNamesASelectedTool() {
-        val line = listOf(com.nxredux.mobile.ui.InfoLine(com.nxredux.mobile.ui.InfoKind.TIME, "3h · Today"))
-        assertEquals(HomeGameHeader("Maps", emptyList()), homeGameHeader(MainRow.PinnedTool(ToolRow(ToolKind.APP, "Maps", null, appId = "m/M"))) { line })
-        assertEquals(HomeGameHeader("Cheats & Patches", emptyList()), homeGameHeader(MainRow.PinnedTool(ToolRow(ToolKind.CHEAT_DB, "Cheats & Patches", null))) { line })
-        assertEquals(HomeGameHeader("Pinned tools", emptyList()), homeGameHeader(MainRow.MoreTools(3)) { line })
-    }
     // The names start under the header, the Games tab's height (the icons' room on the Nova); a tablet keeps the icons' room.
     @Test fun homeListTopIsTheGamesTabHeader() {
         val nova = HomeFrame(640f, 480f, false)

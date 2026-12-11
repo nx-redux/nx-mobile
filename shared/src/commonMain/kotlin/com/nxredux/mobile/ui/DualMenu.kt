@@ -16,12 +16,16 @@ sealed interface TopContent {
 
 /** The main menu on the second display: which content the top screen shows, from the screen and the bottom's highlight. */
 object DualMenu {
-    /** [index]: the bottom screen's highlighted index ([AppState.selection]). */
-    fun top(screen: Screen, index: Int): TopContent = when {
+    /**
+     * [index]: the bottom screen's highlighted index ([AppState.selection]). [mostPlayed]: Home's Most played card's game
+     * ([HomeView.top]): the card shows its details, as a game row does.
+     */
+    fun top(screen: Screen, index: Int, mostPlayed: Listed? = null): TopContent = when {
         isKidsScreen(screen) -> TopContent.Backdrop   // Kids Mode's tiles and PIN: nothing game-related up there
         screen is Screen.Games -> screen.entries.getOrNull(index)?.let(TopContent::GameDetails) ?: TopContent.Backdrop
         screen is Screen.Systems -> when (val row = screen.rows.getOrNull(index)) {
             is MainRow.Pin, is MainRow.Shelf, is MainRow.Continue -> row.listed()?.let(TopContent::GameDetails) ?: TopContent.Backdrop
+            MainRow.MostPlayedCard -> mostPlayed?.let(TopContent::GameDetails) ?: TopContent.Backdrop
             is MainRow.System -> TopContent.ConsoleStats(row.systems)
             is MainRow.Collection -> TopContent.CollectionStats(row.name)
             else -> TopContent.Backdrop

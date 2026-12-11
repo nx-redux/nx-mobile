@@ -188,6 +188,26 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "picture whole, in a box on the right; None shows no picture. A game without the picture shows its " +
             "screenshot instead.",
     )
+    SettingsKind.HOME_LIST_ART -> quiet(
+        "The picture List Home shows",
+        "As a game list's List art, for Home alone: Screenshot fills the background with the selected game's " +
+            "screenshot; Mix, 3D box art, 2D box art or Wheel show that picture whole, in a box on the right; None " +
+            "shows no picture.",
+    )
+    SettingsKind.HOME_GRID_ART -> quiet(
+        "How Home's Grid shows its games",
+        "Square art: each game a square of its square art, else its screenshot. Landscape art: each game two squares " +
+            "wide, its landscape art, else its hero, else its screenshot.",
+    )
+    SettingsKind.HOME_CAROUSEL_ART -> quiet(
+        "What each game shows in Home's Carousel",
+        "As a game list's Carousel Art type, for Home alone: 3D box art, 2D box art, Wheel or Mix as cut-outs; Square, " +
+            "Landscape or Portrait art as cards. The stat cards before Continue stay cards.",
+    )
+    SettingsKind.HOME_CAROUSEL_BACKDROP -> quiet(
+        "The selected game's picture behind Home's Carousel",
+        "On: the selected game's picture fills the background, as a game list's Carousel. Off: plain black.",
+    )
     SettingsKind.CAROUSEL_ART -> quiet(
         "What each game shows in a Carousel",
         "What each game shows in a Carousel. A game without it shows art of the same shape. When it is a box kind " +

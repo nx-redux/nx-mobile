@@ -26,12 +26,6 @@ class GridTitleTest {
         assertEquals(GridTitle("RPGs", null), gridTitle(GridTile.Collection("RPGs")))
     }
 
-    // The count's word after its number, as Home's "5 achievements".
-    @Test fun theCountsWordFollowsItsNumber() {
-        assertEquals(" games", gamesWord(74))
-        assertEquals(" game", gamesWord(1))
-    }
-
     // The Tools grid's tiles carry no names: the selected tool's name (its lines as one) over its place in the grid.
     @Test fun aToolShowsItsNameAndPlace() {
         assertEquals(

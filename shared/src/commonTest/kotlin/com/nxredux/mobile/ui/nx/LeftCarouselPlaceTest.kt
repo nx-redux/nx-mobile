@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui.nx
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
-import com.nxredux.mobile.ui.MENU_BOTTOM_ROW_ROOM
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -13,9 +12,9 @@ class LeftCarouselPlaceTest {
     // The default text size's caption: an 18 sp name line (≈ 21.1 dp), 14.4 sp info rows (≈ 16.9 dp).
     private val nameH = 21.1f
     private val rowH = 16.9f
-    private val inset = PAGE_INSET_SIDEWAYS
+    private val inset = PAGE_INSET_TOUCH
 
-    private fun box(h: Float) = h - MENU_TAB_ROW_HEIGHT.value - MENU_BOTTOM_ROW_ROOM.value
+    private fun box(h: Float) = h - HOME_TOP_ROW - MENU_TAB_ROW_HEIGHT.value
     private val smallW = 427f
     private val smallBox = box(320f)
     private val arts = CarouselArt.entries.filter { it == CarouselArt.PORTRAIT || it == CarouselArt.SQUARE || it == CarouselArt.LANDSCAPE }
@@ -41,8 +40,8 @@ class LeftCarouselPlaceTest {
             assertEquals(inset, p.left, 1e-3f, label)
             assertEquals(p.selW / p.selH, carouselCardAspect(art), 1e-3f, label)
             assertTrue(p.selW <= LEFT_CARD_MAX_SHARE * smallW + 1e-3f, label)
-            assertEquals(smallBox - p.selBottom + 2 * LEFT_CARD_DROP, p.selTop, 1e-3f, label)   // centred, then dropped
-            if (art == CarouselArt.PORTRAIT) assertEquals(LEFT_CARD_MARGIN + LEFT_CARD_DROP, p.selTop, 1e-3f, label)
+            assertEquals(smallBox - p.selBottom, p.selTop, 1e-3f, label)   // centred
+            if (art == CarouselArt.PORTRAIT) assertEquals(LEFT_CARD_MARGIN, p.selTop, 1e-3f, label)
             assertEquals(p.left + p.selW + LEFT_FIRST_GAP, p.captionLeft, 1e-3f, label)
             assertEquals(p.captionLeft, p.itemLeft(1f), 1e-3f, label)
             assertEquals(p.selTop + LEFT_CAPTION_DROP, p.captionTop, 1e-3f, label)
@@ -100,7 +99,7 @@ class LeftCarouselPlaceTest {
             assertEquals(1, p.nameLines, label)
             assertEquals(1, p.captionRows, label)
             assertEquals(carouselCardAspect(CarouselArt.LANDSCAPE), p.selW / p.selH, 1e-3f, label)
-            val top = LEFT_CARD_MARGIN + LEFT_CARD_DROP
+            val top = LEFT_CARD_MARGIN
             val caption = LEFT_UNDER_NAME_GAP + nameH + STACK_CAPTION_GAP.value + rowH
             val fit = box - top - caption - LEFT_UNDER_BOTTOM
             assertEquals(fit * LEFT_WIDE_CARD_SHARE, p.selH, 1e-3f, label)
@@ -112,9 +111,9 @@ class LeftCarouselPlaceTest {
             for (d in listOf(-1f, 1f, 2f, 3f)) assertEquals(p.selBottom, p.itemTop(d) + p.selH * p.scale(d), 1e-3f, "$label at $d")
             assertTrue(p.side >= LEFT_SIDE_MIN - 1e-3f && p.side <= LEFT_SIDE_SCALE + 1e-3f, label)
         }
-        // The 427 x 320 dp screen's card: about 140 dp tall, the gaps about 8 dp over the page's rhythm each.
+        // The 427 x 320 dp screen's card: about 147 dp tall, the gaps about 8 dp over the page's rhythm each.
         val p = place(CarouselArt.LANDSCAPE)
-        assertTrue(p.selH in 136f..146f, "card ${p.selH}")
+        assertTrue(p.selH in 142f..152f, "card ${p.selH}")
         // On a narrow body the card is held to the body less both insets.
         val narrow = place(CarouselArt.LANDSCAPE, w = 300f)
         assertEquals(300f - 2 * inset, narrow.selW, 1e-3f)
@@ -152,7 +151,7 @@ class LeftCarouselPlaceTest {
     }
 
     // The previous game is a side card in the page inset: its bottom on the selected card's, its right edge the side gap
-    // left of it, cut by the left edge (the inset less the gap showing: 26 dp on the 427 dp screen).
+    // left of it, cut by the left edge (the inset less the gap showing: 15 dp, the 27 dp touch-only inset less 12).
     @Test fun the_previous_game_sits_in_the_inset_cut_by_the_left_edge() {
         for (art in arts) {
             val p = place(art)
@@ -162,7 +161,7 @@ class LeftCarouselPlaceTest {
             assertEquals(p.selBottom, p.itemTop(-1f) + p.selH * s, 1e-3f, "$art")
             assertEquals(p.left - LEFT_SIDE_GAP, l + p.selW * s, 1e-3f, "$art")
             assertTrue(l < 0f, "$art: $l")
-            assertEquals(26f, l + p.selW * s, 1e-3f, "$art")
+            assertEquals(inset - LEFT_SIDE_GAP, l + p.selW * s, 1e-3f, "$art")
             assertTrue(p.visible(-1f), "$art")
         }
     }
@@ -257,7 +256,7 @@ class LeftCarouselPlaceTest {
         val small = leftCarouselPlace(smallBox, smallW, 1f, inset, nameH, rowH, share = LEFT_SQUARE_SHARE)
         assertEquals(full.selH * LEFT_SQUARE_SHARE, small.selH, 1e-3f)
         assertEquals(small.selW, small.selH, 1e-3f)
-        assertEquals(smallBox - small.selBottom + 2 * LEFT_CARD_DROP, small.selTop, 1e-3f)
+        assertEquals(smallBox - small.selBottom, small.selTop, 1e-3f)
     }
 
     // A logo wider than a Landscape card is no wider than one, so it reads at the Landscape card's size, not the width's.

@@ -27,6 +27,17 @@
       picture stays in the memory cache (the `?v=` stamp covers `file://` only; a stamped content uri would need the
       mapper to strip the query).
 
+## Tabs on top, Home's frame on every page (feat/home-tabs-top): checks and follow-ups owed
+
+- [ ] Device checks: the tablet Games tab and console lists (Grid, Carousel) on the Fold inner screen; the Nova's two
+      screens after the latest top-screen changes (hero background, synopsis, play line); a real tablet (Tab S10 FE).
+- [ ] Art to fetch: 2D box, Wheel and Mix now default on, for existing installs too (never set before): their next
+      missing-art fetch also gets those kinds. Say so in the release notes.
+- [ ] Tablet List and Minimal game lists don't report their frame: after a fold or turn on them, the Layout panel's
+      Orientation row follows the last Grid or Carousel page until one is shown.
+- [ ] Next branch: onboarding Layouts pictures, docs screenshots (every page on Home's frame, two screens, tablet),
+      Layout option tweaks.
+
 ## Card sizes, cut-out rows, small screens (feat/card-size-tuning): checks and follow-ups owed
 
 - [ ] Device checks: the Nova (with its second screen), the Fold cover and inner, the tablet; Carousel, List and Grid in
@@ -39,8 +50,6 @@
 - [ ] Games tab with Page title off: nothing shows a game's console now that its rows carry no console tag.
 - [ ] Docs (nx-redux-docs): the main menu Layout panel, small-screen layouts (Carousel, Grid, Layout icon alone).
 - [ ] `androidApp/src/main/baseline-prof.txt`: regenerate after this branch too.
-- [ ] Next: tabs at the top on every main menu page, the details under them, pinned tools on the bottom row
-      (design canvas "Home Grid: tabs on top"); a plan first.
 
 ## Scraper matches, tabbed Change art, square art (feat/scraper-matches): checks and follow-ups owed
 
