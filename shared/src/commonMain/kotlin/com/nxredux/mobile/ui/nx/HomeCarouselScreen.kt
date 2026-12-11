@@ -45,6 +45,8 @@ internal fun HomeCarouselScreen(
     art: CarouselArt = CarouselArt.DEFAULT,
     vertical: Boolean = false,   // Layouts → Home → Orientation: Vertical, the cards stood on end ([NxCarouselStack], [NxBackdropStack])
     alignment: VerticalListAlignment = VerticalListAlignment.DEFAULT,   // stood on end, the side the row is on, as the game lists'
+    facts: (MainRow) -> List<InfoLine> = { emptyList() },   // a game row's info lines, as a game list's caption has them
+    synopsis: (MainRow) -> String? = { null },   // a game row's synopsis, where the caption keeps room for it
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere() ?: return@BoxWithConstraints
@@ -73,8 +75,17 @@ internal fun HomeCarouselScreen(
         val console = remember(items) {
             { items.getOrNull(focus())?.let { r -> r.listed()?.system?.displayName ?: view.top?.system?.displayName.takeIf { r == MainRow.MostPlayedCard } } }
         }
-        val info = remember(items, stats) {
+        val reason = remember(items, stats) {
             { items.getOrNull(focus())?.let { r -> homeReason(r, gameInfo(r), stats, now()) }?.takeIf { it.isNotEmpty() }?.let { listOf(InfoLine(InfoKind.COUNT, it)) }.orEmpty() }
+        }
+        // Why the row is on Home first, then the game's facts where the caption has the rows (a reason that already
+        // says the time or when it was last played leaves out the play time row).
+        val info = remember(items, stats, reason, facts) {
+            {
+                val r = items.getOrNull(focus())
+                val more = r?.let(facts).orEmpty().filterNot { it.kind == InfoKind.TIME && homeReasonHasTime(r) }
+                reason() + more
+            }
         }
         // Home's own cards in the row, drawn as on Grid Home in the carousel's place for them.
         val override: (Int) -> (@Composable () -> Unit)? = remember(items, view, stats, monthCells, mostPictures, mosaic, mode) {
@@ -96,7 +107,7 @@ internal fun HomeCarouselScreen(
                 }
             }
         }
-        val caption = remember(console) { GameCaption(console, oneRow = true) }
+        val caption = remember(console, synopsis) { GameCaption(console, oneRow = false, synopsis = { items.getOrNull(focus())?.let(synopsis) }) }
         val box = carouselBox(u, strip.isNotEmpty())
         val rowFocused = { selection() < end }
         CompositionLocalProvider(LocalGameCaption provides caption) {
@@ -108,7 +119,7 @@ internal fun HomeCarouselScreen(
             ) else NxCarousel(
                 tiles, focus, onSelect = onSelect, onOpen = onOpen, onLongPress = longPress, captionTitle = title, captionInfo = info,
                 modifier = box, layoutKey = layoutKey, drained = true, cardAspect = carouselCardAspect(art), itemOverride = override,
-                rowFocused = rowFocused,
+                rowFocused = rowFocused, captionLine = reason,   // one row: the reason
             )
         } else {
             val games = remember(items, art) {
@@ -119,7 +130,7 @@ internal fun HomeCarouselScreen(
                 modifier = box, layoutKey = layoutKey, alignment = alignment, itemOverride = override, rowFocused = rowFocused,
             ) else NxBackdrop(
                 games, emptyList(), focus, onSelect = onSelect, onOpen = onOpen, onLongPress = longPress, captionTitle = title, captionInfo = info,
-                modifier = box, layoutKey = layoutKey, itemOverride = override, rowFocused = rowFocused,
+                modifier = box, layoutKey = layoutKey, itemOverride = override, rowFocused = rowFocused, captionLine = reason,
             )
         }
         }
@@ -152,3 +163,7 @@ internal fun CarouselGrounds(u: HomeUnits, hasTools: Boolean, vertical: Boolean,
     if (vertical && i > 0) HomeTopFade(homeDetailsTop(u), top = homeDetailsTop(u))
     HomeBottomBand(u, hasTools, fade = vertical && i < count - 1)
 }
+
+/** Whether [row]'s [homeReason] already says its play time or when it was last played (Most played, Pick up again). */
+internal fun homeReasonHasTime(row: MainRow?): Boolean =
+    row is MainRow.Shelf && (row.shelf == HomeShelf.MOST_PLAYED || row.shelf == HomeShelf.PICK_UP)

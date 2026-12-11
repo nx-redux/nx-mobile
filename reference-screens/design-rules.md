@@ -110,7 +110,8 @@ rows; over a Backdrop the rows' ground and the fades' row end are 50% black ([BA
 picture shows through them, easing between the two as a Backdrop page comes or goes, and they still meet with no seam. Where its box has the height (a tall or large screen; [gameCaptionRowCount] keeps one row on a handheld) the
 caption takes several rows, not the Grid line's one, and the selected game's synopsis where the box keeps room for 3
 lines or more (5 at most, where the vertical caption takes 10; 80% of the caption's width, 560 at most; [gameSynopsisLines], from the box alone so the card never moves): the details under the
-name, then the synopsis, then the trophies and the play time. Otherwise the caption is three lines at most, the name at 18 sp and the grey rows at 80% of it; on a small screen
+name, then the synopsis, then the trophies and the play time. Carousel Home's caption does the same for a game
+row, its reason first (one row: the reason alone; a reason that says the time leaves out the play time row). Otherwise the caption is three lines at most, the name at 18 sp and the grey rows at 80% of it; on a small screen
 (under 360 dp tall) a centred caption is 16 sp with its rows at 75% ([nxCaptionNameSize], [nxCaptionInfoShare]): the console in grey (the Games
 tab's only), the name (up to two lines beside a small screen's card), then the stats on one row, the Grid name line's
 ([gameListHeaderLine]: the play time, else achievements, else genre · year · publisher). On a small screen the left-anchored row as Home's: beside a tall card the

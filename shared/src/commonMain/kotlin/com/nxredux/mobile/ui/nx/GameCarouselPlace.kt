@@ -50,7 +50,7 @@ internal const val CAPTION_SYNOPSIS_GAP = 14f
 internal fun gameSynopsisLines(areaDp: Float, bodyW: Float, cardAspect: Float?, captionH: Float, usualCaptionH: Float, lineH: Float): Int {
     if (lineH <= 0f) return 0
     val usual = carouselRowPlace(areaDp, CAPTION_GAP + usualCaptionH, bodyW, cardAspect = cardAspect).g.itemH
-    val free = areaDp - usual - CAPTION_GAP - captionH - 2 * CAROUSEL_BLOCK_MARGIN - 2 * CAPTION_SYNOPSIS_GAP
+    val free = areaDp - usual - CAPTION_GAP - captionH - 2 * (CAROUSEL_BLOCK_MARGIN + CAROUSEL_BLOCK_DROP) - 2 * CAPTION_SYNOPSIS_GAP
     val n = min(CAPTION_SYNOPSIS_MAX, kotlin.math.floor(free / lineH).toInt())
     return if (n >= CAPTION_SYNOPSIS_MIN) n else 0
 }
@@ -108,7 +108,8 @@ internal fun gameCarouselPlace(
     areaDp: Float, bodyW: Float, cardAspect: Float?, captionH: Float, usualCaptionH: Float = captionH,
 ): GameCarouselPlace {
     val base = carouselRowPlace(areaDp, CAPTION_GAP + usualCaptionH, bodyW, cardAspect = cardAspect).g
-    val hMax = areaDp - 2 * CAROUSEL_BLOCK_MARGIN - CAPTION_GAP - captionH
+    // The drop takes from the margin under the block: kept on both sides, so neither falls under the margin.
+    val hMax = areaDp - 2 * (CAROUSEL_BLOCK_MARGIN + CAROUSEL_BLOCK_DROP) - CAPTION_GAP - captionH
     val g = if (base.itemH > hMax) base.scaledBy((hMax / base.itemH).coerceAtLeast(0f)) else base
     val selTop = (areaDp - g.itemH - CAPTION_GAP - captionH) / 2 + CAROUSEL_BLOCK_DROP
     return GameCarouselPlace(g, selTop, selTop + g.itemH + CAPTION_GAP, captionH, captionH > usualCaptionH + 0.01f)
@@ -122,7 +123,7 @@ internal fun gameCarouselPlace(
 internal fun gameCaptionRowCount(areaDp: Float, bodyW: Float, cardAspect: Float?, nameH: Float, rowH: Float): Int {
     val usual = carouselRowPlace(areaDp, CAPTION_GAP + gameCaptionH(nameH, rowH, 1), bodyW, cardAspect = cardAspect).g.itemH
     for (rows in GAME_CAPTION_MAX_ROWS downTo 2) {
-        if ((areaDp - usual - CAPTION_GAP - gameCaptionH(nameH, rowH, rows)) / 2 >= CAROUSEL_BLOCK_MARGIN - 0.01f) return rows
+        if ((areaDp - usual - CAPTION_GAP - gameCaptionH(nameH, rowH, rows)) / 2 >= CAROUSEL_BLOCK_MARGIN + CAROUSEL_BLOCK_DROP - 0.01f) return rows
     }
     return 1
 }

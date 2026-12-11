@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.isStat
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.platform.LocalDensity
 import com.nxredux.mobile.ui.InfoKind
@@ -182,7 +183,8 @@ internal fun RowCaption(
     // text runs (up to the room) and counted in the height the row centres on.
     val synopsis = LocalGameCaption.current?.synopsis?.takeIf { synopsisLines > 0 && title != null }?.invoke()
     val synopsisStyle = infoStyle.copy(color = LocalNxColors.current.hint, lineHeight = infoStyle.fontSize * CAPTION_SYNOPSIS_LINE)
-    val (details, played) = fitted.partition { row -> row.lines.all { it.kind == InfoKind.GENRE || it.kind == InfoKind.RELEASE } }
+    // The trophies and the play time go under the synopsis; the rest (Home's reason, the details) stay over it.
+    val (played, details) = fitted.partition { row -> row.lines.any { it.isStat || it.kind == InfoKind.TIME } }
     // Narrower than the caption's width: a margin each side, and a measure a paragraph reads at on a wide screen.
     val synopsisW = minOf(avail * CAPTION_SYNOPSIS_WIDTH_SHARE, CAPTION_SYNOPSIS_MAX_WIDTH)
     val synopsisPx = with(LocalDensity.current) { synopsisW.roundToPx() }

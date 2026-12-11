@@ -695,6 +695,9 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         // Most played's facts are its game's.
                         homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { gameInfo[it.path] } },
                         homeStored = { r -> r.game()?.let { storedMeta.value[it.path] } },
+                        // Carousel Home's caption: a game's facts and synopsis as a game list's (Most played's are its game's).
+                        homeFacts = { r -> gameInfoFor(gameInfo, now, homeRowGame(r, homeView.value), full = true, meta()) },
+                        homeSynopsis = { r -> homeRowGame(r, homeView.value)?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
                         homeNow = { now },
                         homeListBoxed = homeArt.homeList.boxed,
                         homeGridLandscape = homeArt.homeGrid == GridArt.LANDSCAPE,

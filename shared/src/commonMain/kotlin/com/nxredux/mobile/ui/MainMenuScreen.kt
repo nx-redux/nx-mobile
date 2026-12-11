@@ -134,6 +134,8 @@ fun MainMenuScreen(
     homeGameInfo: (MainRow) -> GameInfo? = { null },   // Home: a game row's play time and achievements, for its facts line
     homeSheet: HomeSheetUi? = null,       // Home: the Pinned tools sheet, open over it
     homeStored: (MainRow) -> StoredGameInfo? = { null },   // Home on a tablet: a game's genre, year and publisher
+    homeFacts: (MainRow) -> List<InfoLine> = { emptyList() },   // Carousel Home: a game row's info lines, for its caption's rows
+    homeSynopsis: (MainRow) -> String? = { null },   // Carousel Home: a game row's synopsis, where the caption keeps room
     homeNow: () -> Long = { 0L },         // Home: the clock, for "last played"
     homeListBoxed: Boolean = false,       // List Home: its List art is a boxed picture on the right, the names stopping short of it
     homeGridLandscape: Boolean = false,   // Home Grid: Art type Landscape, the games two squares wide
@@ -211,6 +213,7 @@ fun MainMenuScreen(
                                     onLongPress = onLongPress, onLayout = onHomeLayout, gameInfo = homeGameInfo,
                                     modifier = m, layoutKey = layoutKey, tabMenu = tabMenu, now = homeNow, art = homeCarouselArt,
                                     vertical = orientation == MenuOrientation.VERTICAL, alignment = homeCarouselAlignment,
+                                    facts = homeFacts, synopsis = homeSynopsis,
                                 )
                             }
                             NxScreenScaffold(

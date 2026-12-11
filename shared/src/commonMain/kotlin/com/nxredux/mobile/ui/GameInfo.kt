@@ -189,3 +189,7 @@ internal fun gameInfoApart(gameInfo: Map<String, GameInfo>, now: Long, game: Gam
     val details = if (!meta.shown) emptyList() else carouselGameLines(gameInfoFor(gameInfo, now, game, full = true, meta.copy(always = true))).underTitle
     return stats + details
 }
+
+/** A Home row's game for its facts: a game row's own, the Most played card's top game; null for any other row. */
+internal fun homeRowGame(row: MainRow, view: HomeView): GameEntry? =
+    if (row == MainRow.MostPlayedCard) view.top?.game else row.game()

@@ -301,13 +301,22 @@ internal fun RowGeometry.boxCapped(bodyW: Float): RowGeometry {
 }
 
 /**
+ * A games row's gap from its selected slot to its caption, dp, in a box [boxDp] tall over a caption reserve [captionH]:
+ * the ring's room and [BACKDROP_ROW_CAPTION_GAP] at the row's scale ([backdropRowPlace]'s f).
+ */
+internal fun backdropCaptionGap(boxDp: Float, captionH: Float): Float =
+    GRID_RING_ROOM + BACKDROP_ROW_CAPTION_GAP * rowGeometry(RowStyle.BACKDROP, false, boxDp, BACKDROP_ROW_CAPTION_GAP + captionH).itemH / BOX_SLOT_H
+
+/**
  * A cut-out row's slot (w, h) for an Art type whose picture is wide, in a box [boxDp] tall and [bodyW] wide with the
  * caption reserve [captionH] (one row: [usualCaptionH]); null keeps the box art slot. A box-shaped slot would draw a wide
  * picture small with empty room between it and the caption, so each takes its own shape at a card's size: a Wheel logo
  * a Landscape card's width, a Mix a Square card's height, so neither is outweighed by its caption.
  */
 internal fun cutOutRoom(art: CarouselArt, boxDp: Float, bodyW: Float, captionH: Float, usualCaptionH: Float): Pair<Float, Float>? {
-    fun card(a: CarouselArt) = gameCarouselPlace(boxDp, bodyW, carouselCardAspect(a), captionH, usualCaptionH).g
+    // The row's own gap to its caption is wider than the card's: counted in the reserve, so the block keeps its margins.
+    val gapMore = (backdropCaptionGap(boxDp, captionH) - CAPTION_GAP).coerceAtLeast(0f)
+    fun card(a: CarouselArt) = gameCarouselPlace(boxDp, bodyW, carouselCardAspect(a), captionH + gapMore, usualCaptionH + gapMore).g
     return when (art) {
         CarouselArt.WHEEL -> card(CarouselArt.LANDSCAPE).itemW.let { w -> w to w / WHEEL_TYPICAL_ASPECT }
         CarouselArt.MIX -> card(CarouselArt.SQUARE).itemH.let { h -> h * MIX_TYPICAL_ASPECT to h }
