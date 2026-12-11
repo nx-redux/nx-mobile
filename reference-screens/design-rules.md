@@ -304,6 +304,12 @@ Adds to Parts 1 and 2.
   under a 2-line name; the name and synopsis 60% of the width held sideways, 80% upright. Its rows run on under the 20 dp bottom
   fade (only with more below) to the dock's margin; with no hints the bottom row is dropped and the dock sits 12 over the
   foot, plus its selection ring's room.
+- Tablet List and Minimal Home: the rows end at the dock's margin, as the grid's, their fade over that end only with
+  more below. Minimal Home's names are the game lists' size ([minimalNameSize]), not larger.
+- Tablet game lists (the Games tab, a console's list): Grid and Carousel under Home's details area (the console over the
+  name, the genre line, the synopsis, the stats), no name line or caption; the Carousel never vertical. Consoles and
+  Collections keep their own layouts.
+- Tablet Home Grid with Art type Landscape: every game four of the twelve units, three across (else two, six across).
 - Tablet Carousel Home: the Grid's frame (the details area at the top, the dock at the bottom with the tools and the stat
   chips), the row across in the grid's room, no caption under it; never vertical, its Layout panel offering no Orientation. Its
   card 1.25 times the usual size at most ([TABLET_CAROUSEL_GROW]); its games either side of Continue, the 1st right, the

@@ -145,4 +145,10 @@ class HomeLayoutsModelTest {
         assertEquals(listOf<MainRow>(g[1], cont, g[0]), homeBalanced(listOf<MainRow>(cont) + g.take(2)))
         assertEquals(listOf<MainRow>(cont, g[0]), homeBalanced(listOf(cont, g[0])))
     }
+    // The tablet's games: 2 units, six across; Art type Landscape makes them 4, three across.
+    @Test fun tvLandscapeGamesTakeFourUnits() {
+        assertEquals(2, homeItemUnits(MainRow.Pin(a), tv = true))
+        assertEquals(4, homeItemUnits(MainRow.Pin(a), tv = true, landscape = true))
+        assertEquals(4, homeItemUnits(cont, tv = true, landscape = true))
+    }
 }

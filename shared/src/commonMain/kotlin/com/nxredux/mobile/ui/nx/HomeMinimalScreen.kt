@@ -20,12 +20,9 @@ import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.homeGridEnd
 import com.nxredux.mobile.ui.homeMonthCells
 
-/** Minimal Home's names on a tablet, dp. */
-private const val HOME_MINIMAL_TV_NAME = 50f
-
 /**
  * Home in the Minimal style: Home's games as big names ([homeMinimalRows]) in the shared Minimal layout ([MinimalScreen]),
- * on a handheld with no name line. On a tablet the names are 50 dp and the dock holds the tools and the stats chips.
+ * on a handheld with no name line. On a tablet the names are the game lists' size and the dock holds the tools and the stats chips.
  * While the strip holds the selection the names keep the game last selected in its place, unlit. Reports its
  * [HomeFrame] through [onLayout]. [selected] keeps the selected name as laid out, where B's morph lands.
  */
@@ -50,13 +47,14 @@ internal fun HomeMinimalScreen(
         val nameAt = remember(names) {
             { val s = selection(); if (s in names.indices) s.also { parked[0] = it } else parked[0].coerceIn(0, (names.size - 1).coerceAtLeast(0)) }
         }
-        val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN + HOME_FADE else 0f
+        // A tablet's names end at the dock's margin: their own fade sits over that end, only with more below.
+        val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN else 0f
         val contentEnd = if (tv) bottom else u.h - homeViewBottom(u, strip.isNotEmpty())
         val top = if (tv) homeListTop(frame, tv, iconsRoom.value) else homeUntitledTop(u)
         if (tv) MinimalScreen(
             names, nameAt, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
             Modifier.fillMaxSize().padding(bottom = contentEnd.dp).zIndex(-1f), top = top,
-            toBoxBottom = true, leaving = leaving, nameSize = HOME_MINIMAL_TV_NAME, sizeRoomBelow = bottom.dp,
+            toBoxBottom = true, leaving = leaving, sizeRoomBelow = bottom.dp,   // the game lists' size ([minimalNameSize])
             lit = { selection() in names.indices },
         ) else FramedMinimal(
             u, names, nameAt, onSelect, onOpen, onLongPress, onHint, selected, hasTools = strip.isNotEmpty(),

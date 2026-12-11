@@ -85,6 +85,10 @@ internal fun homeGridGeometry(u: HomeUnits, hasTools: Boolean): HomeGridGeometry
     HomeFace.TV -> homeTvGridTop(u).let { top -> HomeGridGeometry(top, top - (HOME_TV_GRID_TOP - HOME_TV_VIEW_TOP), homeDockTop(u) - HOME_TV_DOCK_ROOM) }
 }
 
+/** A tablet tab's or game list's grid: under the details area as Home's, its room to the content area's end (no dock). */
+internal fun homeTvListGeometry(u: HomeUnits): HomeGridGeometry =
+    homeTvGridTop(u).let { top -> HomeGridGeometry(top, top - (HOME_TV_GRID_TOP - HOME_TV_VIEW_TOP), homeViewBottom(u, hasTools = false)) }
+
 /**
  * How far the grid is scrolled up with grid [row] selected (null: the strip), in [rows] rows on [u]: the first row rests
  * at the top; any later one is centred in the visible room ([homeGridGeometry]), never past where the last row, its

@@ -467,10 +467,10 @@ internal fun homeStripRow(row: MainRow): Boolean = row is MainRow.PinnedTool || 
 
 /**
  * A grid item's width in units: Continue (or Welcome) 4, every other 2; with [landscape] games every game and the
- * stat cards 4 too; on the tablet every game 2, six across.
+ * stat cards 4 too; on the tablet every game 2, six across, or with [landscape] games 4, three across.
  */
 internal fun homeItemUnits(row: MainRow, tv: Boolean = false, landscape: Boolean = false): Int = when {
-    tv -> 2
+    tv -> if (landscape) 4 else 2
     row is MainRow.Continue || row == MainRow.PickAGame -> 4
     landscape && (row is MainRow.Pin || row is MainRow.Shelf || row == MainRow.MonthCard || row == MainRow.MostPlayedCard) -> 4
     else -> 2

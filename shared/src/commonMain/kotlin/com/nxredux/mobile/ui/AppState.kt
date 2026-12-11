@@ -1507,7 +1507,7 @@ class AppState(
     private fun keptSearch(prev: Screen, menu: Screen): Screen {
         if (prev is Screen.Games && prev.isTab && prev.layoutMenu != null && menu is Screen.Games && menu.isTab) {
             // On a choice the dropdown still lists ([applyDualMenu] closes it when the choices change, so this only guards).
-            return menu.copy(layoutMenu = prev.layoutMenu.takeIf { GameListLayouts.shows(it, deps.settings.gameListStyle, _dualMenu.value) } ?: layoutPanelOpening())
+            return menu.copy(layoutMenu = prev.layoutMenu.takeIf { GameListLayouts.shows(it, deps.settings.gameListStyle, gameListsAcross()) } ?: layoutPanelOpening())
         }
         if (prev is Screen.Systems && prev.layoutMenu != null && menu is Screen.Systems && prev.category == menu.category) {
             val category = prev.category
@@ -3065,7 +3065,7 @@ class AppState(
                 if (onValueRow && (button == NxButton.LEFT || button == NxButton.RIGHT)) stepLayoutRow(at.section, if (button == NxButton.LEFT) -1 else 1)
                 else {
                     val style = deps.settings.gameListStyle
-                    _screen.value = s.copy(layoutMenu = layoutPanelMove(GameListLayouts.sections(style, _dualMenu.value), at, button, GameListLayouts.styleIndex(style)))
+                    _screen.value = s.copy(layoutMenu = layoutPanelMove(GameListLayouts.sections(style, gameListsAcross()), at, button, GameListLayouts.styleIndex(style)))
                 }
             NxButton.A -> if (onValueRow) stepLayoutRow(at.section, 1) else pickLayoutItem(at)
             NxButton.B -> _screen.value = s.copy(layoutMenu = null)
@@ -3160,7 +3160,7 @@ class AppState(
      */
     fun pickLayoutItem(item: LayoutPanelItem) {
         val s = _screen.value as? Screen.Games ?: return
-        if (s.layoutMenu == null || item.section != LayoutSection.LAYOUT || !GameListLayouts.shows(item, deps.settings.gameListStyle, _dualMenu.value)) return
+        if (s.layoutMenu == null || item.section != LayoutSection.LAYOUT || !GameListLayouts.shows(item, deps.settings.gameListStyle, gameListsAcross())) return
         applyGameListLayout(item, style = GameListLayouts.all[item.index].style)
     }
 
@@ -3173,7 +3173,7 @@ class AppState(
         val s = _screen.value as? Screen.Games ?: return
         val look = GameListLook.of(deps.settings)
         val row = LayoutPanelItem(section)
-        if (s.layoutMenu == null || section == LayoutSection.LAYOUT || !GameListLayouts.shows(row, look.style, _dualMenu.value)) return
+        if (s.layoutMenu == null || section == LayoutSection.LAYOUT || !GameListLayouts.shows(row, look.style, gameListsAcross())) return
         val next = GameListLayouts.stepped(section, look, delta)
         when (section) {
             LayoutSection.LAYOUT -> Unit
@@ -4419,7 +4419,7 @@ class AppState(
     private fun gameListLayout(): Pair<MenuStyle, MenuOrientation> {
         val s = deps.settings
         val style = MenuStyles.drawnGameListStyle(s.gameListStyle, s.carouselArt)
-        return if (_dualMenu.value) MenuStyles.dualGameListLayout(style, s.gameListOrientation) else style to s.gameListOrientation
+        return if (gameListsAcross()) MenuStyles.dualGameListLayout(style, s.gameListOrientation) else style to s.gameListOrientation
     }
 
     /** The kinds of picture every tab and the game lists draw in their layouts as set now ([menuPictures]). */
@@ -4429,7 +4429,10 @@ class AppState(
     }
 
     /** Whether the game lists in [style] offer an orientation: not on two screens, where a Carousel only runs across. */
-    private fun gameListTurns(style: MenuStyle): Boolean = MenuStyles.hasOrientation(style) && !_dualMenu.value
+    private fun gameListTurns(style: MenuStyle): Boolean = MenuStyles.hasOrientation(style) && !gameListsAcross()
+
+    /** Whether the game lists' Carousel only runs across: on two screens, and on a tablet, where it sits in Home's frame. */
+    internal fun gameListsAcross(): Boolean = _dualMenu.value || homeTablet()
 
     /**
      * Whether [category]'s Carousel only runs across, so its Layout panel offers no Orientation: on two screens, and Home on

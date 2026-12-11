@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
@@ -188,10 +190,34 @@ internal fun HomeTvDetails(
     // A game's details: a game row's, and the Most played card's game's (its facts and stored info are that game's).
     val game = row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf || row == MainRow.MostPlayedCard
     val line = if (game) homeTvLine(facts.console, stored(row)) else listOfNotNull(facts.console, facts.time).plus(facts.extra).joinToString(" · ")
-    // The name and synopsis take 60% of the width held sideways, 80% upright; a name too long wraps to a second line,
-    // which the synopsis gives two of its lines back for, so the area keeps its height over the grid.
+    TvDetailsBlock(
+        u, name = homeTopName(row, stats), line = line,
+        synopsis = if (game) firstParagraph(synopsisOf(stored(row)))?.let(::breakAfterHyphens) else null,
+        stats = if (game) homeTvStats(gameInfo(row), signedIn, now()) else null, centred = centred,
+        head = {
+            HomeKindBadge(kind, toolKind = (row as? MainRow.PinnedTool)?.row?.kind)
+            Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(14f), maxLines = 1)
+        },
+    ) {
+        if (row == MainRow.MonthCard && !centred) HomeMonthGrid(monthCells, lit = true, cell = 22.dp, gap = 5.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp).size((7 * 22 + 6 * 5).dp, (5 * 22 + 4 * 5).dp))
+    }
+}
+
+/**
+ * A tablet's details area at the top ([homeTvGridTop] tall), on black: [head] (Home's badge and word, a game list's
+ * console and place), the 40 sp [name] in the accent (wrapping to a second line), the grey [line], the [synopsis] and the
+ * big [stats]. The name and synopsis take 60% of the width held sideways, 80% upright; the synopsis takes
+ * [homeTvSynopsisLines], two fewer under a 2-line name, so the area keeps its height over the grid. [centred]: the
+ * Carousel's, over its centred card. [extra]: drawn in the area's box (Home's month grid).
+ */
+@Composable
+internal fun TvDetailsBlock(
+    u: HomeUnits, name: String, line: String, synopsis: String?, stats: List<Pair<String, String>>?, centred: Boolean = false,
+    head: @Composable RowScope.() -> Unit, extra: @Composable BoxScope.() -> Unit = {},
+) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
     val textW = u.w * if (u.w > u.h) HOME_TV_TEXT_SHARE_WIDE else HOME_TV_TEXT_SHARE_TALL
-    val name = homeTopName(row, stats)
     val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(40f), lineHeight = homeSp(46f))
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -204,26 +230,22 @@ internal fun HomeTvDetails(
             (if (centred) Modifier.align(Alignment.TopCenter) else Modifier).width(textW.dp),
             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HomeKindBadge(kind, toolKind = (row as? MainRow.PinnedTool)?.row?.kind)
-                Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(14f), maxLines = 1)
-            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), content = head)
             Text(
                 name, color = colors.accent, style = nameStyle,   // the selection's name in the accent, as the handheld's
                 textAlign = if (centred) TextAlign.Center else TextAlign.Start,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp),
             )
-            Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(15f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-            // A game's synopsis, its first paragraph, 3 lines at most (5 on a tall tablet, [homeTvSynopsisLines]): the area keeps room.
-            if (game) firstParagraph(synopsisOf(stored(row)))?.let(::breakAfterHyphens)?.let { synopsis ->
+            if (line.isNotEmpty()) Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(15f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            synopsis?.let {
                 Text(
-                    synopsis, color = colors.hint, fontFamily = font, fontSize = homeSp(15f), lineHeight = homeSp(20f),
+                    it, color = colors.hint, fontFamily = font, fontSize = homeSp(15f), lineHeight = homeSp(20f),
                     maxLines = synopsisLines, overflow = TextOverflow.Ellipsis,
                     textAlign = if (centred) TextAlign.Center else TextAlign.Start, modifier = Modifier.padding(top = 10.dp),
                 )
             }
-            if (game) Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
-                homeTvStats(gameInfo(row), signedIn, now()).forEach { (label, value) ->
+            if (stats != null) Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
+                stats.forEach { (label, value) ->
                     Column {
                         Text(value, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(26f), maxLines = 1)
                         Text(label, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(11f), letterSpacing = 1.sp, maxLines = 1)
@@ -231,7 +253,7 @@ internal fun HomeTvDetails(
                 }
             }
         }
-        if (row == MainRow.MonthCard && !centred) HomeMonthGrid(monthCells, lit = true, cell = 22.dp, gap = 5.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp).size((7 * 22 + 6 * 5).dp, (5 * 22 + 4 * 5).dp))
+        extra()
     }
 }
 

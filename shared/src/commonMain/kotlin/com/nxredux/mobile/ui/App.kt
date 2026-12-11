@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.TabletGameFacts
 import com.nxredux.mobile.ui.nx.LocalDualMenu
 import com.nxredux.mobile.ui.nx.breakAfterHyphens
 import com.nxredux.mobile.ui.nx.firstParagraph
@@ -936,6 +937,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             // Extra info on: the selected game's synopsis, its first paragraph (some run long), which a vertical stack's
             // caption shows where it has room.
             synopsis = { current()?.game?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
+            // A tablet's details area over the Grid and the Carousel, as Home's.
+            tablet = remember(allInfo, signedIn) { TabletGameFacts({ allInfo[it.game.path] }, { storedMeta.value[it.game.path] }, signedIn, { now }) },
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
             artBox = artLayout.list.boxed,
             carouselArt = artLayout.carousel, gridArt = artLayout.grid,
@@ -960,7 +963,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     }
     s.layoutMenu?.let { at ->
         GameListLayoutPanel(
-            look = GameListLook.of(state.settings), dual = dual, highlighted = at,
+            look = GameListLook.of(state.settings), dual = dual || state.gameListsAcross(), highlighted = at,
             onPick = state::pickLayoutItem, onStep = state::stepLayoutRow,
             onDismiss = state::closeLayoutMenu,
             // under the icons, wherever the top row puts them ([menuTopLift]), as on every main menu tab

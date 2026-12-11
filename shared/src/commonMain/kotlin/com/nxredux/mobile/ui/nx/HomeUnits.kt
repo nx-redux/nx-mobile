@@ -108,7 +108,12 @@ internal fun homeUnits(f: HomeFrame): HomeUnits {
     }
     val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints, twoLineName = f.twoLineName && !tv, nameLine = f.nameLine)
     // Landscape games: the game lists' landscape grid on Home's width, so whole two-square tiles fill each row.
-    return if (f.landscape && !tv) gamesGridUnits(units, GridArt.LANDSCAPE).copy(landscape = true) else units
+    // A tablet keeps its twelve columns: a landscape game takes four of them ([homeItemUnits]).
+    return when {
+        f.landscape && !tv -> gamesGridUnits(units, GridArt.LANDSCAPE).copy(landscape = true)
+        f.landscape -> units.copy(landscape = true)
+        else -> units
+    }
 }
 
 /** Column [col]'s left edge. */

@@ -154,6 +154,11 @@ internal fun HomeCarouselScreen(
 }
 
 /** A tablet's Carousel box: the Grid's room, from its first row's top to the dock's margin ([homeTvGridTop], [homeDockTop]). */
+/** A tablet's tab or game list Carousel box, with no dock: under the details area, to the content area's end. */
+internal fun tvListCarouselBox(u: HomeUnits): Modifier =
+    Modifier.fillMaxWidth().padding(top = homeTvGridTop(u).dp).height((homeViewBottom(u, hasTools = false) - homeTvGridTop(u)).dp)
+
+/** Home's tablet Carousel's box: under the details area, to the dock's margin. */
 internal fun tvCarouselBox(u: HomeUnits): Modifier =
     Modifier.fillMaxWidth().padding(top = homeTvGridTop(u).dp).height((homeDockTop(u) - HOME_STRIP_MARGIN - homeTvGridTop(u)).dp)
 

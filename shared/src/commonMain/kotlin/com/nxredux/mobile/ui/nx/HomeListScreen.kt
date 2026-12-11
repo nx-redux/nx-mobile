@@ -84,7 +84,8 @@ internal fun HomeListScreen(
         val gameAt = remember(games) {
             { val s = selection(); if (s in games.indices) s.also { parked[0] = it } else parked[0].coerceIn(0, (games.size - 1).coerceAtLeast(0)) }
         }
-        val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN + HOME_FADE else u.h - homeViewBottom(u, strip.isNotEmpty())
+        // A tablet's rows end at the dock's margin: their own fade sits over that end, only with more below.
+        val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN else u.h - homeViewBottom(u, strip.isNotEmpty())
         if (tv && iconsRoom > 0.dp) Box(Modifier.fillMaxWidth().height(iconsRoom + NX_TOP_BAND_REACH).nxTopBandFade(LocalNxColors.current.background))
         if (games == listOf(MainRow.PickAGame)) {
             // Nothing played yet: the Pick a game card fills the body (the selection is always on it).

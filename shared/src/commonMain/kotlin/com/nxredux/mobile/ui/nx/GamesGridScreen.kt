@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.scraper.StoredGameInfo
+import com.nxredux.mobile.ui.GameInfo
 import com.nxredux.mobile.ui.INFO_SEPARATOR
 import kotlin.math.max
 import com.nxredux.mobile.ui.TOOL_APPS_MIN_TILE
@@ -116,6 +118,7 @@ internal fun GamesGridScreen(
     onColumns: (Int) -> Unit, line: () -> List<InfoLine>, place: () -> String?,
     modifier: Modifier = Modifier, layoutKey: Any? = null, art: GridArt = GridArt.SQUARE,
     console: Boolean = false,   // the Games tab's: the console in the name line's second line
+    tablet: TabletGameFacts? = null,   // a tablet: Home's details area over the grid ([TabletGameDetails]), no name line
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         // The name line two lines: the name whole on the first, the stats under it ([GamesTopBlock]).
@@ -125,7 +128,11 @@ internal fun GamesGridScreen(
         LaunchedEffect(u.cols, layoutKey, onColumns, art) { onColumns(gamesGridColumns(u.cols, art)) }
         // Home's handheld placing on every screen: the top block above, no strip or dock below.
         // The content area: to the bottom row's top, the hints over it.
-        val g = remember(u) { homeHandheldGeometry(u, homeViewBottom(u, hasTools = false)) }
+        val tv = tablet != null && u.face == HomeFace.TV
+        val g = remember(u, tv) {
+            if (tv) homeTvListGeometry(u)
+            else homeHandheldGeometry(u, homeViewBottom(u, hasTools = false))
+        }
         val across = gamesGridColumns(u.cols, art)
         val portrait = frame.portrait
         val mode = LocalUnselectedArt.current
@@ -138,8 +145,32 @@ internal fun GamesGridScreen(
             if (art == GridArt.LANDSCAPE) LandscapeGameTile(entry, lit, tint, at)
             else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = TILE_RADIUS, modifier = at)
         }
-        GamesTopBlock(entries, selection, line, place, u, console)
+        if (tv) entries.getOrNull(selection())?.let { TabletGameDetails(it, tablet!!, u) }
+        else GamesTopBlock(entries, selection, line, place, u, console)
     }
+}
+
+/** What a tablet's details area shows for a game list's game ([TabletGameDetails]): its play stats and stored facts. */
+class TabletGameFacts(
+    val info: (Listed) -> GameInfo?, val stored: (Listed) -> StoredGameInfo?, val signedIn: Boolean, val now: () -> Long,
+)
+
+/**
+ * A game list's tablet details area for [entry], as Home's ([TvDetailsBlock]): its console over the name, then the genre
+ * · year · publisher line, the synopsis and the three big stats. [centred]: over a Carousel's centred card.
+ */
+@Composable
+internal fun TabletGameDetails(entry: Listed, facts: TabletGameFacts, u: HomeUnits, centred: Boolean = false) {
+    val stored = facts.stored(entry)
+    val colors = LocalNxColors.current
+    TvDetailsBlock(
+        u, name = entry.shown, line = homeTvLine(null, stored),
+        synopsis = firstParagraph(synopsisOf(stored))?.let(::breakAfterHyphens),
+        stats = homeTvStats(facts.info(entry), facts.signedIn, facts.now()), centred = centred,
+        head = {
+            Text(entry.system.displayName, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(14f), maxLines = 1)
+        },
+    )
 }
 
 /**
