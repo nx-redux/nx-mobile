@@ -697,7 +697,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         homeHeld = { homeHeld.value },
                         // Most played's facts are its game's.
                         homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { gameInfo[it.path] } },
-                        homeStored = { r -> r.game()?.let { storedMeta.value[it.path] } },
+                        homeStored = { r -> homeRowGame(r, homeView.value)?.let { storedMeta.value[it.path] } },   // Most played's: its game's
                         // Carousel Home's caption: a game's facts and synopsis as a game list's (Most played's are its game's);
                         // none on two screens, where the top screen has the game's details (the reason line stays).
                         homeFacts = { r -> if (homeDual.value) emptyList() else gameInfoFor(gameInfo, now, homeRowGame(r, homeView.value), full = true, meta()) },

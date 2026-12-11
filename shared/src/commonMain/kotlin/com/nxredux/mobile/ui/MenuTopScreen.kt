@@ -63,7 +63,7 @@ fun MenuTopScreen(state: AppState, inSkin: Boolean = false) {
             ) {
                 // No HandheldShell here: the screen's own shape and size, as the shell gives App's pages.
                 CompositionLocalProvider(LocalPortrait provides (maxHeight > maxWidth), LocalWindowSize provides DpSize(maxWidth, maxHeight)) {
-                    when (val top = menuTop(dual, screen, selection.index)) {
+                    when (val top = menuTop(dual, screen, selection.index, state.homeView.collectAsState().value.top)) {
                         // The feed may lag the highlight by a frame: never another game's page meanwhile.
                         is TopContent.GameDetails -> details?.takeIf { it.entry.game.path == top.entry.game.path }
                             ?.let { TopDetailsPage(it, onAchievements = state::openRaPanel, prefer = artLayout.backdrop) } ?: Backdrop()
@@ -79,8 +79,8 @@ fun MenuTopScreen(state: AppState, inSkin: Boolean = false) {
 }
 
 /** [DualMenu.top] while the menu is on the second display ([dual]); else the backdrop. */
-internal fun menuTop(dual: Boolean, screen: Screen, index: Int): TopContent =
-    if (dual) DualMenu.top(screen, index) else TopContent.Backdrop
+internal fun menuTop(dual: Boolean, screen: Screen, index: Int, mostPlayed: Listed? = null): TopContent =
+    if (dual) DualMenu.top(screen, index, mostPlayed) else TopContent.Backdrop
 
 /**
  * What the menu's top screen shows with nothing to say ([Backdrop]), in [colors], for a window that is not the menu's:

@@ -806,6 +806,7 @@ class AppState(
             override fun systems(): List<SystemFolder> = systemsCache
             override fun consoleEntries(systems: List<SystemFolder>): List<Listed> = this@AppState.consoleEntries(systems)
             override suspend fun entriesFor(source: ListSource): List<Listed> = this@AppState.entriesFor(source)
+            override fun mostPlayed(): Listed? = homeView.value.top
             override fun gameInfoStore(): com.nxredux.mobile.scraper.GameInfoStore? = gameInfoStore
             override fun infoFetcher(): InfoFetcher? = infoFetcher
             override fun artworkRef(tag: String, g: GameEntry): LibraryGameRef = this@AppState.artworkRef(tag, g, homeFolder = homeConsoleFolder(tag))
@@ -3600,7 +3601,7 @@ class AppState(
         val s = _screen.value as? Screen.Systems ?: return null
         if (s.menu != null || s.search != null) return null
         val stats = topScreen.topStats.value ?: return null
-        if (stats.key != statsKey(DualMenu.top(s, _selection.value.index))) return null
+        if (stats.key != statsKey(DualMenu.top(s, _selection.value.index, homeView.value.top))) return null
         if (stats.shelf.none { it.entry.game.path == entry.game.path }) return null
         return launchPinned(entry)
     }

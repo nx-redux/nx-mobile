@@ -70,12 +70,19 @@ data class HomeGridGeometry(val top: Float, val viewTop: Float, val viewBottom: 
 /** The tablet: the first row under the details area; the room ends the dock's margin and fade over the dock. */
 internal const val HOME_TV_GRID_TOP = 300f
 private const val HOME_TV_VIEW_TOP = 294f
+
+/** A tablet this tall or taller ([HomeUnits.h], dp) keeps room for a longer synopsis in its details area. */
+internal const val HOME_TV_TALL_H = 900f
+/** The synopsis lines a tablet's details area keeps: more on a tall one. */
+internal fun homeTvSynopsisLines(u: HomeUnits): Int = if (u.h >= HOME_TV_TALL_H) 5 else 3
+/** A tablet's details area's height, the grid's top: taller by the extra synopsis lines on a tall one (20 dp each). */
+internal fun homeTvGridTop(u: HomeUnits): Float = HOME_TV_GRID_TOP + (homeTvSynopsisLines(u) - 3) * 20f
 private const val HOME_TV_DOCK_ROOM = HOME_STRIP_MARGIN + HOME_FADE
 
 /** [u]'s grid geometry: the handheld's under the top block, the tablet's under the details area and over the dock. */
 internal fun homeGridGeometry(u: HomeUnits, hasTools: Boolean): HomeGridGeometry = when (u.face) {
     HomeFace.HANDHELD -> homeHandheldGeometry(u, homeViewBottom(u, hasTools))
-    HomeFace.TV -> HomeGridGeometry(HOME_TV_GRID_TOP, HOME_TV_VIEW_TOP, homeDockTop(u) - HOME_TV_DOCK_ROOM)
+    HomeFace.TV -> homeTvGridTop(u).let { top -> HomeGridGeometry(top, top - (HOME_TV_GRID_TOP - HOME_TV_VIEW_TOP), homeDockTop(u) - HOME_TV_DOCK_ROOM) }
 }
 
 /**

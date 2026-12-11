@@ -200,5 +200,13 @@ internal fun homeDockLefts(dock: List<MainRow>, u: HomeUnits): List<Float> {
 internal fun homeDockCentres(dock: List<MainRow>, u: HomeUnits): List<Float> =
     homeDockLefts(dock, u).zip(dock) { x, r -> x + if (r is MainRow.MonthCard || r is MainRow.MostPlayedCard) HOME_DOCK_CHIP_W / 2 else HOME_DOCK_SQUARE / 2 }
 
-/** The tablet dock's top: a band right over the bottom row. */
-internal fun homeDockTop(u: HomeUnits): Float = u.h - MENU_TAB_ROW_HEIGHT.value - HOME_DOCK_SQUARE
+/**
+ * The tablet dock's top: a band right over the bottom row's hints; with none ([HomeUnits.hints] off, a touch-only screen)
+ * the row is dropped (2.3) and the dock sits [HOME_EMPTY_ROW_EDGE] and its ring's room over the body's foot.
+ */
+internal fun homeDockTop(u: HomeUnits): Float =
+    // With none, the selection ring's reach ([HOME_RING_OUT]) and a little air, so it clears the screen's frame.
+    u.h - (if (u.hints) MENU_TAB_ROW_HEIGHT.value else HOME_EMPTY_ROW_EDGE + HOME_RING_OUT + HOME_DOCK_RING_AIR) - HOME_DOCK_SQUARE
+
+/** Between a selected dock item's ring and the screen's frame, dp. */
+private const val HOME_DOCK_RING_AIR = 3f

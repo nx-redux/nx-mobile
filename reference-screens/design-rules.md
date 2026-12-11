@@ -299,3 +299,8 @@ Adds to Parts 1 and 2.
 # Still open
 
 - Tablet: the dock band for the This month and Most played chips; only the tools moved to the bottom row.
+- Tablet (TV face) Home Grid: the selection's name in the accent, wrapping to 2 lines; a game's synopsis, its first
+  paragraph, under its genre line, 3 lines at most (5 on a tablet 900 or taller, whose grid starts 40 lower), 2 fewer
+  under a 2-line name; the name and synopsis 60% of the width held sideways, 80% upright. Its rows run on under the 20 dp bottom
+  fade (only with more below) to the dock's margin; with no hints the bottom row is dropped and the dock sits 12 over the
+  foot, plus its selection ring's room.

@@ -1,5 +1,11 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import com.nxredux.mobile.ui.listed
 import com.nxredux.mobile.ui.smallScreen
 import androidx.compose.animation.core.Animatable
@@ -121,7 +127,8 @@ internal fun HomeGridScreen(
         // The grid, clipped at the strip's margin: rows scroll under the top block and into the bottom fade.
         // A handheld's rows run on to the screen's edge, under the bottom band when it shows; the scroll keeps to [viewBottom].
         val clipTop = if (tv) 0f else homeGridClipTop()
-        Box(Modifier.fillMaxWidth().height((if (tv) viewBottom else u.h).dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
+        // A tablet's rows run on under the bottom fade to the dock's margin, so the fade has them to fade over.
+        Box(Modifier.fillMaxWidth().height((if (tv) homeDockTop(u) - HOME_STRIP_MARGIN else u.h).dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
             Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-scroll.value - clipTop).dp.toPx() }) {
                 cells.forEach { c ->
                     val i = c.index
@@ -151,7 +158,7 @@ internal fun HomeGridScreen(
         val more by remember(scroll, maxScroll) { derivedStateOf { scroll.value < maxScroll - 0.5f } }
         if (scrolled) HomeTopFade(g.viewTop, top = if (tv) 0f else homeDetailsTop(u))
         if (tv) {
-            HomeBottomFade(homeDockTop(u) - HOME_STRIP_MARGIN)
+            HomeBottomFade(homeDockTop(u) - HOME_STRIP_MARGIN, fade = more)
             HomeDock(rows, end, view, stats, monthCells, mostPictures.urls.firstOrNull(), selection, u, onSelect, onOpen, onLongPress)
             HomeTvDetails(rows, selection, stats, view, gameInfo, stored, signedIn, now, u, monthCells)
         } else {
@@ -178,11 +185,23 @@ internal fun HomeTvDetails(
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val facts = homeFacts(row, gameInfo(row), stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName)
-    val game = row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf
+    // A game's details: a game row's, and the Most played card's game's (its facts and stored info are that game's).
+    val game = row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf || row == MainRow.MostPlayedCard
     val line = if (game) homeTvLine(facts.console, stored(row)) else listOfNotNull(facts.console, facts.time).plus(facts.extra).joinToString(" · ")
-    Box(Modifier.fillMaxWidth().height(HOME_TV_GRID_TOP.dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp, top = 24.dp)) {
+    // The name and synopsis take 60% of the width held sideways, 80% upright; a name too long wraps to a second line,
+    // which the synopsis gives two of its lines back for, so the area keeps its height over the grid.
+    val textW = u.w * if (u.w > u.h) HOME_TV_TEXT_SHARE_WIDE else HOME_TV_TEXT_SHARE_TALL
+    val name = homeTopName(row, stats)
+    val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(40f), lineHeight = homeSp(46f))
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val nameLines = remember(name, nameStyle, textW, density) {
+        measurer.measure(name, nameStyle, constraints = Constraints(maxWidth = with(density) { textW.dp.roundToPx() })).lineCount.coerceIn(1, 2)
+    }
+    val synopsisLines = (homeTvSynopsisLines(u) - (nameLines - 1) * 2).coerceAtLeast(1)
+    Box(Modifier.fillMaxWidth().height(homeTvGridTop(u).dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp, top = 24.dp)) {
         Column(
-            if (centred) Modifier.align(Alignment.TopCenter).padding(horizontal = 140.dp) else Modifier.padding(end = 140.dp),
+            (if (centred) Modifier.align(Alignment.TopCenter) else Modifier).width(textW.dp),
             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -190,10 +209,19 @@ internal fun HomeTvDetails(
                 Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(14f), maxLines = 1)
             }
             Text(
-                homeTopName(row, stats), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(40f),
-                lineHeight = homeSp(46f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp),
+                name, color = colors.accent, style = nameStyle,   // the selection's name in the accent, as the handheld's
+                textAlign = if (centred) TextAlign.Center else TextAlign.Start,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp),
             )
             Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(15f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            // A game's synopsis, its first paragraph, 3 lines at most (5 on a tall tablet, [homeTvSynopsisLines]): the area keeps room.
+            if (game) firstParagraph(synopsisOf(stored(row)))?.let(::breakAfterHyphens)?.let { synopsis ->
+                Text(
+                    synopsis, color = colors.hint, fontFamily = font, fontSize = homeSp(15f), lineHeight = homeSp(20f),
+                    maxLines = synopsisLines, overflow = TextOverflow.Ellipsis,
+                    textAlign = if (centred) TextAlign.Center else TextAlign.Start, modifier = Modifier.padding(top = 10.dp),
+                )
+            }
             if (game) Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
                 homeTvStats(gameInfo(row), signedIn, now()).forEach { (label, value) ->
                     Column {
@@ -232,3 +260,7 @@ internal fun HomeTopDetails(
         else HomeDetailsLine(homeTopName(row, stats), kind, facts, toolKind = tool, badge = false)
     }
 }
+
+/** The tablet details' name and synopsis width, of the screen's: held sideways, upright. */
+private const val HOME_TV_TEXT_SHARE_WIDE = 0.6f
+private const val HOME_TV_TEXT_SHARE_TALL = 0.8f
