@@ -161,6 +161,7 @@ fun GameListScreen(
     captionLayoutInfo: (() -> List<InfoLine>)? = null,   // the selected game's lines a row's card is placed by ([captionLayoutInfo])
     synopsis: () -> String? = { null },   // the selected game's synopsis, for a vertical stack's caption ([StackCaption])
     tablet: TabletGameFacts? = null,   // a tablet: Home's details area over the Grid and the Carousel ([TabletGameDetails])
+    onFrame: (HomeFrame) -> Unit = {},   // the Grid's or Carousel's body frame as laid out: whether this page is a tablet's
     minimalOpening: MinimalOpening? = null,   // Minimal: this list's selected row opening as a folder: the others fade
     jumpHint: Boolean = false,            // the Games tab: L2 Jump leads the hints
     // The Games tab: the main menu's bottom row in the hint bar's place, given the hints ([GameListFrame]'s tabRow).
@@ -200,13 +201,13 @@ fun GameListScreen(
             onSearch = onSearch, onLayout = onLayout, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
             onPanel = onPanel, panelOn = panelLatest, panelOpen = panelOpen, minimalOpening = minimalOpening,
             tabRow = tabRow, topTabs = topTabs, onKidsLock = onKidsLock, titleFor = titleFor, panelDual = panelDual, headerInfo = headerInfo,
-            captionLayoutInfo = captionLayoutInfo, synopsis = synopsis, tablet = tablet, entryAt = { entries.getOrNull(it) }, placeOf = { placeLabel(index.value(), entries.size) },
+            captionLayoutInfo = captionLayoutInfo, synopsis = synopsis, tablet = tablet, onFrame = onFrame, entryAt = { entries.getOrNull(it) }, placeOf = { placeLabel(index.value(), entries.size) },
             homeGrid = {
                 GamesGridScreen(
                     entries, { index.value() }, onSelect, onOpen, onLongPress, onGridLayout, headerInfo ?: info,
                     // A console or collection list has the place in its top row, after the title: not again here.
                     { if (tabRow != null) placeLabel(index.value(), entries.size) else null },
-                    layoutKey = layoutKey, art = gridArt, console = tabRow != null, tablet = tablet,
+                    layoutKey = layoutKey, art = gridArt, console = tabRow != null, tablet = tablet, onFrame = onFrame,
                 )
             },
         )
@@ -283,6 +284,7 @@ internal fun GameListFrame(
     captionLayoutInfo: (() -> List<InfoLine>)? = null,   // a horizontal row's: the lines its card is placed by; null: [info]
     synopsis: () -> String? = { null },
     tablet: TabletGameFacts? = null,
+    onFrame: (HomeFrame) -> Unit = {},
     entryAt: (Int) -> Listed? = { null },
     homeGrid: (@Composable () -> Unit)? = null,   // the Grid, Home's
     cardAspect: Float = 1f,   // a Carousel's card shape ([carouselCardAspect])
@@ -336,7 +338,7 @@ internal fun GameListFrame(
                         val tiles = remember(dataKey) { gridTiles() }
                         val statsLine = headerInfo ?: info   // the Grid name line's one row ([gameListHeaderLine])
                         val captionLine = headerInfo ?: NoCaptionLine
-                        FramedRow(titleOf.takeIf { tabbed }, synopsis, tablet, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, tiles.size) { m ->
+                        FramedRow(titleOf.takeIf { tabbed }, synopsis, tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, tiles.size) { m ->
                             // Vertical: the tiles stacked on end, Backdrop's three-row caption beside them.
                             if (orientation == MenuOrientation.VERTICAL) NxCarouselStack(
                                 tiles, selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
@@ -354,7 +356,7 @@ internal fun GameListFrame(
                         val games = remember(dataKey) { backdropGames() }
                         val statsLine = headerInfo ?: info
                         val captionLine = headerInfo ?: NoCaptionLine
-                        FramedRow(titleOf.takeIf { tabbed }, synopsis, tablet, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, games.size) { m ->
+                        FramedRow(titleOf.takeIf { tabbed }, synopsis, tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, games.size) { m ->
                             // Vertical: the box art stacked on end, the caption beside it; the picture behind is the same.
                             if (orientation == MenuOrientation.VERTICAL) NxBackdropStack(
                                 games, emptyList(), selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
@@ -516,11 +518,12 @@ internal fun Modifier.bottomRowRoom(room: Dp?): Modifier = layout { m, c ->
  */
 @Composable
 private fun ColumnScope.FramedRow(
-    over: (() -> String)?, synopsis: () -> String?, tablet: TabletGameFacts?, entryAt: (Int) -> Listed?,
+    over: (() -> String)?, synopsis: () -> String?, tablet: TabletGameFacts?, onFrame: (HomeFrame) -> Unit, entryAt: (Int) -> Listed?,
     vertical: Boolean, index: () -> Int, count: Int, body: @Composable (Modifier) -> Unit,
 ) {
     BoxWithConstraints(Modifier.weight(1f)) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+        LaunchedEffect(frame, onFrame) { onFrame(frame) }
         val u = remember(frame) { homeUnits(frame) }
         // A tablet: Home's details area over the row, the row in the grid's room, no caption under it.
         val tv = tablet != null && u.face == HomeFace.TV

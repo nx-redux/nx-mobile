@@ -207,7 +207,7 @@ internal fun homeDockCentres(dock: List<MainRow>, u: HomeUnits): List<Float> =
 
 /**
  * The tablet dock's top: a band right over the bottom row's hints; with none ([HomeUnits.hints] off, a touch-only screen)
- * the row is dropped (2.3) and the dock sits [HOME_EMPTY_ROW_EDGE] and its ring's room over the body's foot.
+ * the row is dropped and the dock sits [HOME_EMPTY_ROW_EDGE] and its ring's room over the body's foot.
  */
 internal fun homeDockTop(u: HomeUnits): Float =
     // With none, the selection ring's reach ([HOME_RING_OUT]) and a little air, so it clears the screen's frame.

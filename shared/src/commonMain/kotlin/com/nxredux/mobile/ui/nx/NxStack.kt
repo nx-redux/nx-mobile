@@ -247,7 +247,7 @@ internal fun StackCaption(
     val (details, played) = stackCaptionParts(info)
     val columnAlign = if (end) Alignment.End else Alignment.Start
     CaptionSynopsis(
-        synopsis, infoStyle.copy(color = colors.hint, lineHeight = (nameSp * STACK_INFO_SHARE * SYNOPSIS_LINE).sp),
+        synopsis, infoStyle.copy(color = colors.hint, lineHeight = (nameSp * STACK_INFO_SHARE * CAPTION_SYNOPSIS_LINE).sp),
         room = (bodyH - 2 * SYNOPSIS_EDGE).coerceAtLeast(0f).dp,
         modifier = Modifier.stackCaptionPlace(g).width(width.dp).captionTap(),
         tail = if (played.isEmpty()) null else { {
@@ -286,7 +286,7 @@ private fun CaptionSynopsis(
         val bottom = tail?.let { t -> subcompose("tail", t).map { it.measure(free) } }.orEmpty()
         val headH = top.sumOf { it.height }
         val tailH = bottom.sumOf { it.height }
-        val gap = SYNOPSIS_GAP.roundToPx()
+        val gap = CAPTION_SYNOPSIS_GAP.dp.roundToPx()
         val rowGap = STACK_CAPTION_GAP.roundToPx()
         val lineH = style.lineHeight.toPx()
         val tailGap = if (bottom.isEmpty()) 0 else gap
@@ -314,14 +314,10 @@ private fun CaptionSynopsis(
     }
 }
 
-/** The synopsis' line height against its size, a little open for a paragraph. */
-private const val SYNOPSIS_LINE = 1.35f
 /** The fewest lines a synopsis shows in, else none. */
 private const val SYNOPSIS_MIN_LINES = 3
 /** The most: a long first paragraph ends with an ellipsis there, whatever the room. */
 private const val SYNOPSIS_MAX_LINES = 10
-/** Between the caption's rows and its synopsis. */
-private val SYNOPSIS_GAP = 14.dp
 /** What the caption block keeps clear of the body's top and bottom, past the 20 dp fades. */
 private const val SYNOPSIS_EDGE = 36f
 

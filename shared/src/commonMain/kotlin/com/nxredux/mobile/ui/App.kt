@@ -854,7 +854,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
 internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSelection>, resume: State<ResumeInfo>, gameInfo: Map<String, GameInfo>, now: Long, live: Boolean = true) {
     state.layoutPicks.collectAsState().value   // read so the page redraws in a layout just picked ([AppState.styleOf])
     val style = state.styleOf(s)
-    val orientation = state.orientationOf(s)
+    val orientation = state.pageTablet.collectAsState().value.let { state.orientationOf(s) }   // read so a fold or turn redraws it
     // A Grid reports its columns only while its page is the one showing (a page sliding out never overwrites the count).
     // The Games tab, as a main menu tab: its page beside the one showing in the pager holds an equal copy of the screen and
     // keeps it once it shows, so an equal screen counts, and new reporters when it starts showing make it report again.
@@ -938,7 +938,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             // caption shows where it has room.
             synopsis = { current()?.game?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
             // A tablet's details area over the Grid and the Carousel, as Home's.
-            tablet = remember(allInfo, signedIn) { TabletGameFacts({ allInfo[it.game.path] }, { storedMeta.value[it.game.path] }, signedIn, { now }) },
+            tablet = remember(allInfo, signedIn, now) { TabletGameFacts({ allInfo[it.game.path] }, { storedMeta.value[it.game.path] }, signedIn, { now }) },
+            onFrame = state::onPageFrame,
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
             artBox = artLayout.list.boxed,
             carouselArt = artLayout.carousel, gridArt = artLayout.grid,

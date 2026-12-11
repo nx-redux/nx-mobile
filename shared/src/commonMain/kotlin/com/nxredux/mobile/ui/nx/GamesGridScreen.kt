@@ -119,10 +119,12 @@ internal fun GamesGridScreen(
     modifier: Modifier = Modifier, layoutKey: Any? = null, art: GridArt = GridArt.SQUARE,
     console: Boolean = false,   // the Games tab's: the console in the name line's second line
     tablet: TabletGameFacts? = null,   // a tablet: Home's details area over the grid ([TabletGameDetails]), no name line
+    onFrame: (HomeFrame) -> Unit = {},  // the body's frame as laid out: whether this page is a tablet's
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         // The name line two lines: the name whole on the first, the stats under it ([GamesTopBlock]).
         val frame = homeFrameHere(squareIsPortrait = true)?.copy(twoLineName = true) ?: return@BoxWithConstraints
+        LaunchedEffect(frame, onFrame) { onFrame(frame) }
         val home = remember(frame) { homeUnits(frame) }
         val u = remember(home, art) { gamesGridUnits(home, art) }
         LaunchedEffect(u.cols, layoutKey, onColumns, art) { onColumns(gamesGridColumns(u.cols, art)) }

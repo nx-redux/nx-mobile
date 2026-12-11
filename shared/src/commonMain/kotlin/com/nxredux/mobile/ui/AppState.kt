@@ -683,6 +683,9 @@ class AppState(
     val layoutPicks: StateFlow<Int> = _layoutPicks.asStateFlow()
 
     private val _dualMenu = MutableStateFlow(false)
+    private val _pageTablet = MutableStateFlow(false)
+    /** [homeTablet] to observe: a fold or a turn changes it on whichever page is showing. */
+    val pageTablet: StateFlow<Boolean> = _pageTablet.asStateFlow()
     /**
      * The main menu is on two screens: a second display ([onDualMenu]) or the skin's two screens ([onSkinDualMenu]). The
      * preview and the game list's details live on the top one.
@@ -1381,6 +1384,7 @@ class AppState(
      * ([swapMainRows] waits while one is open); closing the menu does that too ([ContextMenuHost.menuClosed]).
      */
     fun onHomeLayout(frame: HomeFrame) {
+        onPageFrame(frame)
         if (frame == homeTab.homeFrame) { val s = _screen.value as? Screen.Systems ?: return; if (s.menu == null && menuStale(s)) swapMainRows(); return }
         homeTab.homeFrame = frame
         rebuildHomeTab()
@@ -4440,8 +4444,13 @@ class AppState(
      */
     internal fun acrossOnly(category: MenuCategory): Boolean = _dualMenu.value || category == MenuCategory.HOME && homeTablet()
 
-    /** Whether Home is laid out as a tablet ([HomeFace.TV]): its frame as last reported. */
-    internal fun homeTablet(): Boolean = homeTab.homeFrame?.let { homeUnits(it).face == HomeFace.TV } == true
+    /** Whether the page in view is laid out as a tablet ([HomeFace.TV]): the frame Home or a game list last reported. */
+    internal fun homeTablet(): Boolean = _pageTablet.value
+
+    /** A page's body as laid out (Home's, a game list's Grid or Carousel): whether it is a tablet's ([homeTablet]). */
+    fun onPageFrame(frame: HomeFrame) {
+        _pageTablet.value = homeUnits(frame).face == HomeFace.TV
+    }
 
     /** The orientation the screen showing now is drawn in ([orientationOf]). */
     internal fun currentOrientation(): MenuOrientation = orientationOf(_screen.value)
