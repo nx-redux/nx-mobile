@@ -20,6 +20,7 @@ import com.nxredux.mobile.ui.nx.TabListScreen
 import com.nxredux.mobile.ui.nx.TabMinimalScreen
 import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalInSkin
+import com.nxredux.mobile.ui.nx.FRAMED_SCREEN_EDGE
 import com.nxredux.mobile.ui.nx.SCREEN_EDGE
 import androidx.compose.runtime.getValue
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -405,10 +406,7 @@ internal fun menuEdge(): Dp = if (LocalControllerConnected.current || LocalInSki
  * touch-only), else, with a controller or the pad skin (no margin), a thin one ([FRAMED_SCREEN_EDGE]).
  */
 @Composable
-internal fun screenFrame(): Dp = menuEdge().takeIf { it > 0.dp } ?: FRAMED_SCREEN_EDGE
-
-/** The frame on a framed screen (a controller or the pad skin), which keeps no edge margin. */
-private val FRAMED_SCREEN_EDGE = 5.dp
+internal fun screenFrame(): Dp = menuEdge().takeIf { it > 0.dp } ?: FRAMED_SCREEN_EDGE.dp
 
 /**
  * The screen's frame over every page, all four sides ([screenFrame]), solid ground with the opening's

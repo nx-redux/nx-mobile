@@ -6,8 +6,14 @@ import kotlin.test.assertEquals
 /** Every screen's side inset ([nxPageInset]): Home List's, with the camera cutout counted inside it. */
 class PageInsetTest {
     @Test fun a_touch_only_device_keeps_the_screen_edge_beyond_the_framed_inset() {
-        assertEquals(15f, PAGE_INSET_FRAMED)
+        assertEquals(20f, PAGE_INSET_FRAMED)
         assertEquals(27f, PAGE_INSET_TOUCH)
+    }
+
+    @Test fun a_highlight_clears_the_screen_frame_with_or_without_a_controller() {
+        // The pill reaches nxListInset outside the text; the frame (ScreenEdges) would cover what sits under it.
+        assertEquals(1f, PAGE_INSET_FRAMED - nxListInset().value - FRAMED_SCREEN_EDGE)
+        assertEquals(1f, PAGE_INSET_TOUCH - nxListInset().value - SCREEN_EDGE)
     }
 
     @Test fun sideways_the_camera_side_takes_the_cutout_when_deeper() {
