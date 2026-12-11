@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.ui.unit.Dp
+import com.nxredux.mobile.ui.screenFrame
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -149,7 +151,7 @@ private fun GameListCarousel(
         val logoInset = remember(g) { rowLogoInset(g) }
         val toolSize = carouselToolSize(g)
 
-        Box(Modifier.fillMaxSize().rowEdgeFade()) {
+        Box(Modifier.fillMaxSize().rowEdgeFade(screenFrame())) {
             // The band, with its cards and the swipe over them, follows the caption the selection draws as it glides.
             NxRow(count, selectedIndex, pos, g, bandTop, bandH, onSelect, onOpen, onLongPress, litSelection = { true }, reach = reach, bandShift = shift) { i, isLit, at, taps ->
                 CarouselItem(tiles[i], i, isLit, at, g, nbTop, bandTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, drained, reach, place, override = itemOverride?.invoke(i))
@@ -209,7 +211,7 @@ private fun BoxScope.LeftGameListCarousel(
     val logoInset = remember(g) { rowLogoInset(g) }
     val toolSize = carouselToolSize(g)
 
-    Box(Modifier.fillMaxSize().leftRowEdgeFades(place, { place.moreBefore(pos.value, count) }) { place.moreAfter(pos.value, count) }) {
+    Box(Modifier.fillMaxSize().leftRowEdgeFades(place, screenFrame(), { place.moreBefore(pos.value, count) }) { place.moreAfter(pos.value, count) }) {
         NxRow(count, selectedIndex, pos, g, place.selTop, place.selH, onSelect, onOpen, onLongPress, litSelection = { true }, reach = reach) { i, isLit, at, taps ->
             CarouselItem(tiles[i], i, isLit, at, g, place.selTop, place.selTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, drained, reach, left = place, override = itemOverride?.invoke(i))
         }
@@ -229,30 +231,36 @@ private fun BoxScope.LeftGameListCarousel(
  * A left-anchored Carousel's cues that more games lie off the screen: while [before] (or [after]) says so, the side
  * cards (from [place]'s row top to its bottom) fade to nothing over [NX_SCROLL_FADE] at the left (or right) edge.
  */
-internal fun Modifier.leftRowEdgeFades(place: LeftCarouselPlace, before: () -> Boolean, after: () -> Boolean): Modifier =
+internal fun Modifier.leftRowEdgeFades(place: LeftCarouselPlace, edge: Dp, before: () -> Boolean, after: () -> Boolean): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2)
+        // Inside the screen's edge margins, as [rowEdgeFade]'s.
+        val e = edge.toPx().coerceAtMost(size.width / 4)
+        val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2 - e)
         val top = place.rowTop.dp.toPx()
         val h = place.selBottom.dp.toPx() - top
         if (before()) drawRect(
-            Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = f),
-            topLeft = Offset(0f, top), size = Size(f, h), blendMode = BlendMode.DstIn,
+            Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = e, endX = e + f),
+            topLeft = Offset(0f, top), size = Size(e + f, h), blendMode = BlendMode.DstIn,
         )
         if (after()) drawRect(
-            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - f, endX = size.width),
-            topLeft = Offset(size.width - f, top), size = Size(f, h), blendMode = BlendMode.DstIn,
+            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - e - f, endX = size.width - e),
+            topLeft = Offset(size.width - e - f, top), size = Size(e + f, h), blendMode = BlendMode.DstIn,
         )
     }
 
-/** A game list Carousel's sides: the row fades to nothing over [NX_SCROLL_FADE] at the left and right edges. */
-internal fun Modifier.rowEdgeFade(): Modifier =
+/**
+ * A game list Carousel's sides: the row fades to nothing over [NX_SCROLL_FADE] inside the screen's [edge] margins
+ * ([com.nxredux.mobile.ui.menuEdge], solid black: [com.nxredux.mobile.ui.ScreenEdges]), nothing drawn in them.
+ */
+internal fun Modifier.rowEdgeFade(edge: Dp = 0.dp): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2)
-        drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = f), blendMode = BlendMode.DstIn)
+        val e = edge.toPx().coerceAtMost(size.width / 4)
+        val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2 - e)
+        drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = e, endX = e + f), blendMode = BlendMode.DstIn)
         drawRect(
-            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - f, endX = size.width), blendMode = BlendMode.DstIn,
+            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - e - f, endX = size.width - e), blendMode = BlendMode.DstIn,
         )
     }
 

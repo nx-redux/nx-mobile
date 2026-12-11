@@ -1,5 +1,11 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.nxredux.mobile.ui.nx.LocalRowEdges
@@ -393,6 +399,40 @@ internal fun menuTopLift(): Dp = (HOME_ICONS_CENTRE - HOME_TOP_ROW / 2).dp - men
 /** The margin above the main menu's top row and below its bottom row ([SCREEN_EDGE]); a pad skin's frame is one already. */
 @Composable
 internal fun menuEdge(): Dp = if (LocalControllerConnected.current || LocalInSkin.current) 0.dp else SCREEN_EDGE.dp
+
+/**
+ * The black frame round every page ([ScreenEdges]): the screen's edge margins where it has them ([menuEdge],
+ * touch-only), else, with a controller or the pad skin (no margin), a thin one ([FRAMED_SCREEN_EDGE]).
+ */
+@Composable
+internal fun screenFrame(): Dp = menuEdge().takeIf { it > 0.dp } ?: FRAMED_SCREEN_EDGE
+
+/** The frame on a framed screen (a controller or the pad skin), which keeps no edge margin. */
+private val FRAMED_SCREEN_EDGE = 5.dp
+
+/**
+ * The screen's frame over every page, all four sides ([screenFrame]), solid ground with the opening's
+ * corners rounded ([SCREEN_EDGE_CORNER]), as a screen's own: nothing is placed there (a highlight reaches the side
+ * ones' inner edge at most), and a Backdrop picture under the rows' see-through ground, or a Carousel running past the
+ * sides, would otherwise run on to the device's edge.
+ */
+@Composable
+internal fun ScreenEdges() {
+    val edge = screenFrame()
+    val ground = LocalNxColors.current.background   // role: the screen's edge margins, solid
+    Canvas(Modifier.fillMaxSize()) {
+        val e = edge.toPx()
+        val frame = Path().apply {
+            fillType = PathFillType.EvenOdd
+            addRect(Rect(0f, 0f, size.width, size.height))
+            addRoundRect(RoundRect(e, e, size.width - e, size.height - e, CornerRadius(SCREEN_EDGE_CORNER.toPx())))
+        }
+        drawPath(frame, ground)
+    }
+}
+
+/** The rounding of the opening inside the screen's edge margins ([ScreenEdges]). */
+private val SCREEN_EDGE_CORNER = 16.dp
 
 /** The room between the last tab word and the first icon. */
 private val MENU_TOP_WORDS_GAP = 12.dp

@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.ui.unit.Dp
+import com.nxredux.mobile.ui.screenFrame
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.DisposableEffect
@@ -669,7 +671,7 @@ fun NxBackdrop(
 
         // No item lit: the selection shows by its size, so a step recomposes the window only, no item.
         // Games run past both screen edges, faded there, as the card row does.
-        Box(if (gameWidths != null) Modifier.fillMaxSize().rowEdgeFade() else Modifier.fillMaxSize()) {
+        Box(if (gameWidths != null) Modifier.fillMaxSize().rowEdgeFade(screenFrame()) else Modifier.fillMaxSize()) {
             NxRow(count, selectedIndex, pos, swipeG, bandTop, bandH, onSelect, onOpen, onLongPress, reach = rowLook.reach) { i, _, at, taps ->
                 BackdropRowItem(i, games?.getOrNull(i), if (games == null) tiles.getOrNull(i) else null, at, rowLook, selTop, taps, hasLongPress, onAspect, itemOverride?.invoke(i), grey)
             }
@@ -798,7 +800,7 @@ private fun BoxScope.LeftCutOutRow(
     val swipeG = place.swipeGeometry().copy(itemW = widths.average().toFloat())
     val hasLongPress = onLongPress != null
 
-    Box(Modifier.fillMaxSize().leftRowEdgeFades(place, { place.cutOutMoreBefore(pos.value, sizes) }) { place.cutOutMoreAfter(pos.value, sizes) }) {
+    Box(Modifier.fillMaxSize().leftRowEdgeFades(place, screenFrame(), { place.cutOutMoreBefore(pos.value, sizes) }) { place.cutOutMoreAfter(pos.value, sizes) }) {
         NxRow(count, selectedIndex, pos, swipeG, place.selTop, place.selH, onSelect, onOpen, onLongPress, reach = reach) { i, _, at, taps ->
             val w = widths[i]
             val h = heights[i]
