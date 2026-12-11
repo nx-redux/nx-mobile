@@ -99,7 +99,9 @@ each only with an item beyond ([CarouselGrounds]), laying out every item that fi
 screen held upright a card taller than Landscape (Portrait, Square) takes the column's width, up to 55% of the body's
 height, not the Landscape card's height, and the box art and Mix slots take that same width, so every Art type is
 one width there; sideways a box keeps its slot (as tall as the cards, never wider than 30% of the body) and Mix takes
-the cards' width ([backdropStackGeometry]); a Wheel stack's stat cards are Landscape cards as wide as the slot. Its caption shows every info row,
+the cards' width ([backdropStackGeometry]); a Wheel stack's stat cards are Landscape cards as wide as the slot (a horizontal Wheel row's fill its slot's height).
+Carousel Home's stat cards never take the selection ring, the centre card being the selection: each keeps its grey
+hairline ([LocalHomeRing]). Its caption shows every info row,
 one a row, never the horizontal caption's one row: the details (genre, year, publisher) under the name, then on a
 game list held upright the selected game's synopsis, then the trophies with the next goal and the play time last;
 the synopsis is its first paragraph in grey at the rows'
@@ -114,7 +116,18 @@ picture shows through them, easing between the two as a Backdrop page comes or g
 caption takes several rows, not the Grid line's one, and the selected game's synopsis where the box keeps room for 3
 lines or more (5 at most, where the vertical caption takes 10; 80% of the caption's width, 560 at most; [gameSynopsisLines], from the box alone so the card never moves): the details under the
 name, then the synopsis, then the trophies and the play time. Carousel Home's caption does the same for a game
-row, its reason first (one row: the reason alone; a reason that says the time leaves out the play time row). Otherwise the caption is three lines at most, the name at 18 sp and the grey rows at 80% of it; on a small screen
+row, its reason first (one row: the reason alone; a reason that says the time leaves out the play time row). On two screens
+(the skin's top screen or a second display has the game's details) a game list's or Home's Carousel shows no caption
+at all ([captionHidden]): on a narrow box (under 1.25 wide to tall: the skin's bottom screen) its art grows into the
+caption's room; on a regular one (a 4:3 bottom screen) it keeps its usual size, centred; and every Carousel runs across, a
+vertical one drawn horizontal with its stored orientation kept for one screen, the Layout panel offering no
+Orientation there; and no Backdrop picture under a game list's or Home's Carousel there, plain black (the setting
+kept for one screen). With landscape-like art (Landscape cards, Wheel: twice as wide as tall or more) on a box not much
+wider than tall (under 1.25: the skin's bottom screen) the Carousel is the lifted row ([RaisedRow]); Square, Portrait,
+box art and Mix keep the row, their card grown: the selection lifted out at 80% of the width, the others in a strip under it at 30% of its size,
+24 below it, the previous ones left of the hole it left and the next ones right; an item rises and grows into the
+selection as the row slides. The top screen's synopsis follows the captions' rule: its first
+paragraph, 10 lines at most. Otherwise the caption is three lines at most, the name at 18 sp and the grey rows at 80% of it; on a small screen
 (under 360 dp tall) a centred caption is 16 sp with its rows at 75% ([nxCaptionNameSize], [nxCaptionInfoShare]): the console in grey (the Games
 tab's only), the name (up to two lines beside a small screen's card), then the stats on one row, the Grid name line's
 ([gameListHeaderLine]: the play time, else achievements, else genre · year · publisher). On a small screen the left-anchored row as Home's: beside a tall card the

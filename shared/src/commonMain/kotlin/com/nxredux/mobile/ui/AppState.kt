@@ -605,7 +605,8 @@ class AppState(
             override fun refreshResume() = this@AppState.refreshResume()
             override fun switchTab(step: Int) = this@AppState.switchTab(step)
             override fun homeCards(): Boolean = deps.settings.menuHomeStats
-            override fun homeVertical(): Boolean =
+            // As drawn: on two screens Home's Carousel runs across ([orientationOf]), so its keys do too.
+            override fun homeVertical(): Boolean = !_dualMenu.value &&
                 MenuStyles.orientationOf(deps.settings.menuOrientations, MenuCategory.HOME) == MenuOrientation.VERTICAL
             override fun libraryCounts(): Pair<Int, Int> =
                 allGames().size to systemsCache.filter { !it.unassigned }.distinctBy { it.displayName }.size
@@ -1505,7 +1506,7 @@ class AppState(
         if (prev is Screen.Systems && prev.layoutMenu != null && menu is Screen.Systems && prev.category == menu.category) {
             val category = prev.category
             if (category != null && MenuTabLayouts.choices(category).isNotEmpty()) {
-                val sections = MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category))
+                val sections = MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category), _dualMenu.value)
                 return menu.copy(layoutMenu = prev.layoutMenu.takeIf { it.section in sections } ?: menuPanelOpening(category))
             }
         }
@@ -3081,7 +3082,7 @@ class AppState(
         when (button) {
             NxButton.LEFT, NxButton.RIGHT, NxButton.UP, NxButton.DOWN ->
                 if (onValueRow && (button == NxButton.LEFT || button == NxButton.RIGHT)) stepMenuLayoutRow(at.section, if (button == NxButton.LEFT) -1 else 1)
-                else _screen.value = s.copy(layoutMenu = layoutPanelMove(MenuTabLayouts.sections(category, style), at, button, MenuTabLayouts.styleIndex(style)))
+                else _screen.value = s.copy(layoutMenu = layoutPanelMove(MenuTabLayouts.sections(category, style, _dualMenu.value), at, button, MenuTabLayouts.styleIndex(style)))
             NxButton.A -> if (onValueRow) stepMenuLayoutRow(at.section, 1) else pickMenuLayoutItem(at)
             NxButton.B -> _screen.value = s.copy(layoutMenu = null)
             else -> Unit
@@ -3104,7 +3105,7 @@ class AppState(
     fun stepMenuLayoutRow(section: LayoutSection, delta: Int) {
         val s = _screen.value as? Screen.Systems ?: return
         val category = s.category ?: return
-        if (s.layoutMenu == null || section !in MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category))) return
+        if (s.layoutMenu == null || section !in MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category), _dualMenu.value)) return
         when (section) {
             // Home's turns to either side, as the game lists' ([GameListLayouts.orientations]).
             LayoutSection.ORIENTATION -> {
@@ -4430,7 +4431,9 @@ class AppState(
      * is Carousel or Backdrop, else HORIZONTAL (List, Grid, Home and every other screen).
      */
     internal fun orientationOf(screen: Screen): MenuOrientation = when (val s = screen) {
-        is Screen.Systems -> s.category?.let {
+        // On two screens a tab's Carousel runs across, as the game lists' ([MenuStyles.dualGameListLayout]): the top screen
+        // has the details a vertical one's caption column would hold. The stored orientation is kept for one screen.
+        is Screen.Systems -> s.category?.takeIf { !_dualMenu.value }?.let {
             MenuStyles.effectiveOrientation(styleOf(s), MenuStyles.orientationOf(deps.settings.menuOrientations, it))
         } ?: MenuOrientation.HORIZONTAL
         is Screen.Games -> gameListLayout().let { (style, o) -> MenuStyles.effectiveOrientation(style, o) }

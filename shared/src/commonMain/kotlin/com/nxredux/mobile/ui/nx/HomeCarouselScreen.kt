@@ -110,7 +110,8 @@ internal fun HomeCarouselScreen(
         val caption = remember(console, synopsis) { GameCaption(console, oneRow = false, synopsis = { items.getOrNull(focus())?.let(synopsis) }) }
         val box = carouselBox(u, strip.isNotEmpty())
         val rowFocused = { selection() < end }
-        CompositionLocalProvider(LocalGameCaption provides caption) {
+        // No ring on the cards: the centre one is the selection; each keeps its grey hairline ([LocalHomeRing]).
+        CompositionLocalProvider(LocalGameCaption provides caption, LocalHomeRing provides false) {
         if (art.card) {
             val tiles = remember(items, art) { items.map { r -> r.listed()?.let { gameGridTiles(listOf(it), art).first() } ?: GridTile.Collection("") } }
             if (vertical) NxCarouselStack(

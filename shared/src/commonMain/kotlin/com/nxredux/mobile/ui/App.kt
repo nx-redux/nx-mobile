@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.LocalDualMenu
 import com.nxredux.mobile.ui.nx.breakAfterHyphens
 import com.nxredux.mobile.ui.nx.firstParagraph
 import com.nxredux.mobile.ui.nx.synopsisOf
@@ -400,6 +401,7 @@ internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, tou
         LocalControllerConnected provides controller,
         LocalAppIcons provides state.appIcons, LocalNxOptionText provides look.optionText, LocalDialogFocus provides state.dialogFocus,
         LocalUnselectedArt provides look.unselectedArt, LocalAppIconStyle provides look.appIconStyle,
+        LocalDualMenu provides state.dualMenu.collectAsState().value,
         content = content,
     )
 }
@@ -696,9 +698,10 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         // Most played's facts are its game's.
                         homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { gameInfo[it.path] } },
                         homeStored = { r -> r.game()?.let { storedMeta.value[it.path] } },
-                        // Carousel Home's caption: a game's facts and synopsis as a game list's (Most played's are its game's).
-                        homeFacts = { r -> gameInfoFor(gameInfo, now, homeRowGame(r, homeView.value), full = true, meta()) },
-                        homeSynopsis = { r -> homeRowGame(r, homeView.value)?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
+                        // Carousel Home's caption: a game's facts and synopsis as a game list's (Most played's are its game's);
+                        // none on two screens, where the top screen has the game's details (the reason line stays).
+                        homeFacts = { r -> if (homeDual.value) emptyList() else gameInfoFor(gameInfo, now, homeRowGame(r, homeView.value), full = true, meta()) },
+                        homeSynopsis = { r -> if (homeDual.value) null else homeRowGame(r, homeView.value)?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
                         homeNow = { now },
                         homeListBoxed = homeArt.homeList.boxed,
                         homeGridLandscape = homeArt.homeGrid == GridArt.LANDSCAPE,
@@ -732,6 +735,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                             MenuTabLayoutPanel(
                                 category, MenuStyles.styleOf(state.settings.menuStyles, category),
                                 MenuStyles.orientationOf(state.settings.menuOrientations, category), highlighted = at,
+                                dual = state.dualMenu.collectAsState().value,
                                 onPick = state::pickMenuLayoutItem, onStep = state::stepMenuLayoutRow,
                                 onDismiss = { state.onButton(NxButton.B) },
                                 top = MENU_ICONS_TOP + MENU_ICONS_ROW - menuTopLift(),
@@ -1045,7 +1049,8 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
             val portrait = LocalPortrait.current   // List Home's game picture: the screen's shape picks its art
             // Keyed on [selection] too: a page laid out beside the one showing reads a still copy of its row, and swaps
             // to the live one when it starts showing, which the picture must then follow.
-            val homeBackdrop = state.artLayout.collectAsState().value.homeBackdrop
+            // On two screens no Backdrop picture under the bottom screen's Carousel (its setting kept for one screen).
+            val homeBackdrop = state.artLayout.collectAsState().value.homeBackdrop && !LocalDualMenu.current
             val bg by remember(s, style, consoleArt, portrait, selection, homeBackdrop) {
                 derivedStateOf(structuralEqualityPolicy()) { menuBackground(style, category, s.rows.getOrNull(selection.value.index), consoleArt, portrait, homeBackdrop) }
             }
@@ -1061,7 +1066,7 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
         is Screen.Games -> {
             // A Carousel, cards or cut-outs: the selected game's picture while Layouts → Backdrop is On, else plain. Grid:
             // plain black, as its tab (the tiles carry the art). Minimal: the names alone, no art.
-            val back = gameListBack(style, state.artLayout.collectAsState().value.picture)
+            val back = gameListBack(style, state.artLayout.collectAsState().value.picture && !LocalDualMenu.current)   // none on two screens
             if (back == GameListBack.PLAIN) {
                 Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
                 return

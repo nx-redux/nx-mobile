@@ -51,6 +51,8 @@ import kotlin.math.max
 internal const val CAPTION_GAP = 16f     // dp between the centre tile's bottom edge and the caption
 /** The dp a caption's extra lines ([CaptionInfoRows]) keep clear above the body's bottom (the hint bar). */
 internal const val CAPTION_SPARE_MARGIN = 8f
+/** The Carousel's wide card, width over height (its unscaled 340 x 240). */
+internal const val CAROUSEL_WIDE_ASPECT = 340f / 240f
 
 /**
  * A game list's and Home's Carousel row: [tiles] in one row with the selection large in the centre, its neighbours
@@ -110,6 +112,22 @@ private fun GameListCarousel(
         val nameH = nameOnlyH + captionOverRoom(rowH)   // the room kept for the caption holds the line over the name
         val area = maxHeight.value
         val bodyW = maxWidth.value
+        // Two screens on a narrow box: the selection lifted out above a strip of the others ([RaisedRow]).
+        if (raisedRowShown(bodyW, area, cardAspect ?: CAROUSEL_WIDE_ASPECT)) {
+            val rg = remember(area, bodyW, cardAspect) { raisedGeometry(area, bodyW, cardAspect ?: CAROUSEL_WIDE_ASPECT) }
+            val tileG = remember(rg) { RowGeometry(itemW = rg.bigW, itemH = rg.bigH, scale = 1f, gap = 0f, top = 0f) }
+            val logoInset = remember(tileG) { rowLogoInset(tileG) }
+            val toolSize = carouselToolSize(tileG)
+            RaisedRow(tiles.size, selectedIndex, rg, bodyW, onSelect, onOpen, onLongPress, layoutKey, tiles) { i, lit, _ ->
+                val override = itemOverride?.invoke(i)
+                if (override != null) override()
+                else NxMenuTile(
+                    tiles[i], lit = lit, caption = false, info = NoTileInfo, logoInset = logoInset, portrait = portrait,
+                    modifier = Modifier.fillMaxSize(), toolSize = toolSize, statsSize = 13.sp, drained = drained,
+                )
+            }
+            return@BoxWithConstraints
+        }
         if (carouselLeftAnchored(area)) {
             // A small screen's name at the page title's size: the caption sits beside the title, not under a card.
             val leftNameSize = nxCardTitleSize() * LEFT_NAME_SHARE
@@ -130,7 +148,17 @@ private fun GameListCarousel(
         val synopsisLines = remember(area, bodyW, cardAspect, captionH, nameH, rowH, synopsisLineH, hasSynopsis) {
             if (hasSynopsis) gameSynopsisLines(area, bodyW, cardAspect, captionH, gameCaptionH(nameH, rowH, 1), synopsisLineH) else 0
         }
-        val place = gameCarouselPlace(area, bodyW, cardAspect, captionH + gameSynopsisH(synopsisLines, synopsisLineH), gameCaptionH(nameH, rowH, 1))
+        // No caption (two screens): a narrow box grows the card into its room; a regular one keeps the usual card, centred.
+        val noCaption = captionHidden()
+        val oneRowH = gameCaptionH(nameH, rowH, 1)
+        val place = when {
+            noCaption && narrowCarouselBox(bodyW, area) -> gameCarouselPlace(area, bodyW, cardAspect, 0f, 0f)
+            noCaption -> gameCarouselPlace(area, bodyW, cardAspect, oneRowH, oneRowH).let { p ->
+                val top = (area - p.g.itemH) / 2
+                p.copy(selTop = top, captionTop = top + p.g.itemH + CAPTION_GAP, captionH = 0f, perGame = false)
+            }
+            else -> gameCarouselPlace(area, bodyW, cardAspect, captionH + gameSynopsisH(synopsisLines, synopsisLineH), oneRowH)
+        }
         val g = place.g
         if (g.itemW <= 1f || g.itemH <= 1f || tiles.isEmpty()) return@BoxWithConstraints
 
@@ -160,7 +188,7 @@ private fun GameListCarousel(
 
         // No spare room: a row too long for the width ellipsizes rather than wrap under the reserve.
         val captionTop = remember(place, shift) { { place.captionTop + shift() } }
-        RowCaption(
+        if (!noCaption) RowCaption(
             captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, 0f,
             captionTop, 0f, colors.accent,   // the selected game's name in the accent, as Home's cards
             captionBadge = captionBadge,
@@ -380,6 +408,16 @@ class GameCaption(
 
 /** The [GameCaption] a game list provides its row; null elsewhere (Home's caption). */
 val LocalGameCaption = compositionLocalOf<GameCaption?> { null }
+
+/** Whether the menu is on two screens ([com.nxredux.mobile.ui.AppState.dualMenu]): the top screen has the game's details. */
+val LocalDualMenu = compositionLocalOf { false }
+
+/**
+ * Whether a game caption is left out here: a game list's or Home's ([LocalGameCaption]) on two screens, where the top
+ * screen has the game's name and details, so the row keeps no room for one and its art takes the box.
+ */
+@Composable
+internal fun captionHidden(): Boolean = LocalDualMenu.current && LocalGameCaption.current != null
 
 /** Whether the caption here keeps its info to one row ([GameCaption.oneRow]). */
 @Composable

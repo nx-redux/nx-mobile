@@ -212,7 +212,8 @@ private fun DetailsText(details: TopDetails, now: Long, fit: DetailsFit, onAchie
     Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
         TopTitle(details.entry.shown)
         TopLine(genreLine(details.scraped, details.entry.system.displayName))
-        synopsisOf(details.scraped)?.let { synopsis ->
+        // Its first paragraph, as the captions' ([firstParagraph]): some synopses run to several.
+        firstParagraph(synopsisOf(details.scraped))?.let(::breakAfterHyphens)?.let { synopsis ->
             // Weighted: measured after the other lines, in the height they leave.
             BoxWithConstraints(Modifier.weight(1f, fill = false)) {
                 val lines = synopsisLines(maxHeight, with(LocalDensity.current) { TD_SYNOPSIS_LINE_HEIGHT.toDp() })
@@ -284,7 +285,7 @@ private const val TD_TEXT_SHARE = 0.55f          // the text column's share of t
 private const val TD_COLUMN_GAP = 0.05f          // between the columns, of the screen's width
 private val TD_PICTURE_MIN_W: Dp = 400.dp        // narrower: the text takes the width
 private val TD_PICTURE_MIN_H: Dp = 220.dp        // shorter: the picture goes first
-private const val TD_SYNOPSIS_LINES = 8
+private const val TD_SYNOPSIS_LINES = 10   // as a vertical caption's synopsis
 private val TD_SYNOPSIS_GAP: Dp = 10.dp
 private val TD_SYNOPSIS_LINE_HEIGHT = 21.sp
 private val TD_NEXT_MIN_H: Dp = 176.dp           // then the next goal

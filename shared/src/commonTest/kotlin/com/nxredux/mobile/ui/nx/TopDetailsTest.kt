@@ -140,7 +140,7 @@ class TopDetailsTest {
         assertEquals(0, synopsisLines(20.dp, 21.dp))    // the 10 dp gap leaves less than a line
         assertEquals(1, synopsisLines(31.dp, 21.dp))
         assertEquals(3, synopsisLines(80.dp, 21.dp))
-        assertEquals(8, synopsisLines(400.dp, 21.dp))
+        assertEquals(10, synopsisLines(400.dp, 21.dp))
         assertEquals(0, synopsisLines(0.dp, 21.dp))
         assertEquals(0, synopsisLines((-5).dp, 21.dp))
     }

@@ -213,4 +213,18 @@ class GameCarouselPlaceTest {
         assertEquals(usual, gameCarouselPlace(650f, 475f, 2f / 3f, gameCaptionH(name, row, 3) + gameSynopsisH(tall, line), one).g.itemH)
         assertEquals(0f, gameSynopsisH(0, line))
     }
+
+    // With no caption (two screens) the card grows into the caption's room: larger than with one, never wider than the
+    // tile share of the body, clear of the box's margins, centred.
+    @Test fun a_captionless_card_takes_the_caption_room() {
+        for ((area, w) in listOf(560f to 300f, 340f to 914f, 700f to 420f)) for (aspect in listOf(920f / 430f, 1f, 2f / 3f)) {
+            val one = gameCaptionH(24f, 19f, 1)
+            val with = gameCarouselPlace(area, w, aspect, one, one).g
+            val none = gameCarouselPlace(area, w, aspect, 0f, 0f)
+            assertTrue(none.g.itemH >= with.itemH - 0.01f, "$area $w $aspect")
+            assertTrue(none.g.itemW <= maxOf(CAROUSEL_TILE_MAX_SHARE * w, with.itemW) + 0.01f, "$area $w $aspect")
+            assertTrue(none.g.itemH <= maxOf(area - 2 * CAROUSEL_BLOCK_MARGIN, with.itemH) + 0.01f, "$area $w $aspect")
+            assertEquals((area - none.g.itemH) / 2, none.selTop, 0.01f)
+        }
+    }
 }

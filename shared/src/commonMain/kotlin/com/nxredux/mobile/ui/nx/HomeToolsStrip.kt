@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.layout.positionInWindow
@@ -59,6 +60,12 @@ private val RING_GAP = 3.dp      // black between a selected tile and its accent
 private val RING_WIDTH = 2.dp
 
 /**
+ * Whether Home's tiles take the selection ring ([homeFrame]): not in Carousel Home, whose centre card is the selection,
+ * where every card keeps its grey hairline.
+ */
+val LocalHomeRing = staticCompositionLocalOf { true }
+
+/**
  * Home's tile frame at corner [radius]: [selected], the selection ring outside the tile (3 dp black, then 2 dp
  * accent, in the gap); else the hairline over the content, none when [bare].
  */
@@ -66,10 +73,11 @@ private val RING_WIDTH = 2.dp
 internal fun Modifier.homeFrame(selected: Boolean, radius: Dp, ringGround: Color = Color.Black, bare: Boolean = false): Modifier {
     val accent = LocalNxColors.current.accent
     val ink = LocalNxColors.current.listText.copy(alpha = HOME_HAIRLINE_ALPHA)   // role: a Home tile's hairline
+    val ringed = selected && LocalHomeRing.current
     return drawWithContent {
         drawContent()
         val r = radius.toPx()
-        if (selected) {
+        if (ringed) {
             val gap = RING_GAP.toPx()
             val w = RING_WIDTH.toPx()
             drawRoundRect(ringGround, Offset(-gap / 2, -gap / 2), Size(size.width + gap, size.height + gap), CornerRadius(r + gap / 2), style = Stroke(gap))

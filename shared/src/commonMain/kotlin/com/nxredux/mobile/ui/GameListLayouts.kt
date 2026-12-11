@@ -224,9 +224,13 @@ object MenuTabLayouts {
 
     /**
      * The panel's sections on [category] while [style] is stored: the styles, then the Carousel's Orientation where the
-     * tab turns, or Home's own Art type under List or Grid, and its Art type and Backdrop under Carousel.
+     * tab turns, or Home's own Art type under List or Grid, and its Art type and Backdrop under Carousel. On two screens
+     * ([dual]) no Orientation: a Carousel only runs across there ([com.nxredux.mobile.ui.AppState.orientationOf]).
      */
-    fun sections(category: MenuCategory, style: MenuStyle): List<LayoutSection> = when {
+    fun sections(category: MenuCategory, style: MenuStyle, dual: Boolean = false): List<LayoutSection> =
+        storedSections(category, style).filter { !dual || it != LayoutSection.ORIENTATION }
+
+    private fun storedSections(category: MenuCategory, style: MenuStyle): List<LayoutSection> = when {
         (style == MenuStyle.CAROUSEL || style == MenuStyle.BACKDROP) && category == MenuCategory.HOME ->
             listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION, LayoutSection.ART, LayoutSection.BACKDROP)
         style == MenuStyle.CAROUSEL && MenuStyles.tabTurns(category) -> listOf(LayoutSection.LAYOUT, LayoutSection.ORIENTATION)

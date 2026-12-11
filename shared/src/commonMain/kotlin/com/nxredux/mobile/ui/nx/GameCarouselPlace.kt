@@ -107,12 +107,27 @@ internal fun carouselSideTop(selTop: Float, itemH: Float, scale: Float): Float {
 internal fun gameCarouselPlace(
     areaDp: Float, bodyW: Float, cardAspect: Float?, captionH: Float, usualCaptionH: Float = captionH,
 ): GameCarouselPlace {
+    if (captionH <= 0f && usualCaptionH <= 0f) return captionlessCarouselPlace(areaDp, bodyW, cardAspect)
     val base = carouselRowPlace(areaDp, CAPTION_GAP + usualCaptionH, bodyW, cardAspect = cardAspect).g
     // The drop takes from the margin under the block: kept on both sides, so neither falls under the margin.
     val hMax = areaDp - 2 * (CAROUSEL_BLOCK_MARGIN + CAROUSEL_BLOCK_DROP) - CAPTION_GAP - captionH
     val g = if (base.itemH > hMax) base.scaledBy((hMax / base.itemH).coerceAtLeast(0f)) else base
     val selTop = (areaDp - g.itemH - CAPTION_GAP - captionH) / 2 + CAROUSEL_BLOCK_DROP
     return GameCarouselPlace(g, selTop, selTop + g.itemH + CAPTION_GAP, captionH, captionH > usualCaptionH + 0.01f)
+}
+
+/**
+ * A game list Carousel with no caption (on two screens, [captionHidden]): the usual card ([carouselRowPlace]) grown, the
+ * row with it, into the room a caption would take, as far as [CAROUSEL_TILE_MAX_SHARE] of [bodyW] wide (so neighbours
+ * still show) and [CAROUSEL_BLOCK_MARGIN] clear of the box's top and bottom, centred in the box; never smaller.
+ */
+internal fun captionlessCarouselPlace(areaDp: Float, bodyW: Float, cardAspect: Float?): GameCarouselPlace {
+    val base = carouselRowPlace(areaDp, 0f, bodyW, cardAspect = cardAspect).g
+    if (base.itemW <= 0f || base.itemH <= 0f) return GameCarouselPlace(base, 0f, 0f)
+    val grow = min(CAROUSEL_TILE_MAX_SHARE * bodyW / base.itemW, (areaDp - 2 * CAROUSEL_BLOCK_MARGIN) / base.itemH)
+    val g = if (grow > 1f) base.scaledBy(grow) else base
+    val selTop = (areaDp - g.itemH) / 2
+    return GameCarouselPlace(g, selTop, selTop + g.itemH + CAPTION_GAP)
 }
 
 /**
