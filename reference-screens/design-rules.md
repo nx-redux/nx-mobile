@@ -40,7 +40,7 @@ The rules are in three layers, each adding to the one above:
 
 **Scrolling.**
 - A layout has only two fades, top and bottom: the standard 20 dp gradient, each shown only while more content lies
-  beyond that edge. A fade runs from clear to the rows' ground (black at 90%), so it meets the top or bottom row's
+  beyond that edge. A fade runs from clear to the rows' ground (black at 90%, 50% over a Backdrop), so it meets the top or bottom row's
   ground without a step. Content that fits shows neither; its ends are sharp. Rows are never dimmed instead.
 - Every fade over art is dithered ([drawDitheredVerticalGradient]): a 20 dp fade over a dark picture spans only a few
   of the screen's shades, which a plain gradient shows as bands. The scroll fade, the grid's fades and the stat cards'
@@ -263,4 +263,3 @@ Adds to Parts 1 and 2.
 # Still open
 
 - Tablet: the dock band for the This month and Most played chips; only the tools moved to the bottom row.
-- The design system README still says the tab words are at the bottom. It is rewritten when this branch ends.
