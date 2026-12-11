@@ -181,7 +181,6 @@ internal class SettingsRows(
         SettingsSection.MAIN_MENU -> layoutsRows()
         SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB, SettingsSection.LAYOUT_CONSOLES, SettingsSection.LAYOUT_COLLECTIONS, SettingsSection.LAYOUT_TOOLS ->
             layoutTabRows(section.tab!!)
-        SettingsSection.LAYOUT_GAME_LISTS -> layoutGameListRows()
         SettingsSection.LAYOUT_TOP_ROW -> layoutTopRowRows()
         SettingsSection.LAYOUT_BUTTON_HINTS -> layoutButtonHintRows(deps.settings.menuButtonHints, host.netplayAvailable(), deps.settings.showNetplayHint)
         SettingsSection.LAYOUT_SWITCHER -> listOf(SettingsRow(SettingsKind.SWITCHER_LAYOUT, "Layout", deps.settings.switcherLayout.label))
@@ -362,11 +361,18 @@ internal class SettingsRows(
             }
             // Two screens: from the stored style (List, Grid, Carousel, Minimal), not the one drawn; it changes only when stepped.
             SettingsKind.GAME_LIST_STYLE -> cycle(MenuStyles.GAME_LIST_STYLES, s.gameListStyle, ::menuStyleLabel) { s.gameListStyle = it }
+            // Home's Carousel stands on end on either side; the other tabs' turns without one.
             SettingsKind.MENU_ORIENTATION -> row.category?.let { c ->
-                cycle(MenuOrientation.entries, MenuStyles.orientationOf(s.menuOrientations, c), ::orientationLabel) { s.menuOrientations = s.menuOrientations + (c to it) }
+                if (c == MenuCategory.HOME) cycle(GameListLayouts.orientations, sidedOrientation(MenuStyles.orientationOf(s.menuOrientations, c), s.homeCarouselAlignment), { it.label }) { o ->
+                    s.menuOrientations = s.menuOrientations + (c to o.orientation)
+                    o.alignment?.let { s.homeCarouselAlignment = it }
+                }
+                else cycle(MenuOrientation.entries, MenuStyles.orientationOf(s.menuOrientations, c), ::orientationLabel) { s.menuOrientations = s.menuOrientations + (c to it) }
             }
-            SettingsKind.GAME_LIST_ORIENTATION -> if (dualMenu.value) null else cycle(MenuOrientation.entries, s.gameListOrientation, ::orientationLabel) { s.gameListOrientation = it }
-            SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT -> cycle(VerticalListAlignment.entries, s.gameListVerticalAlignment, ::verticalAlignmentLabel) { s.gameListVerticalAlignment = it }
+            SettingsKind.GAME_LIST_ORIENTATION -> if (dualMenu.value) null else cycle(GameListLayouts.orientations, sidedOrientation(s.gameListOrientation, s.gameListVerticalAlignment), { it.label }) { o ->
+                s.gameListOrientation = o.orientation
+                o.alignment?.let { s.gameListVerticalAlignment = it }
+            }
             SettingsKind.CONTROLLER_ART -> cycle(ConsoleArt.entries, s.consoleArt, { it.label }) { s.consoleArt = it }   // Controller, Background, None
             // Art types: only the fetched ones (Tools → Artwork → Art to fetch), and the one in use.
             SettingsKind.LIST_ART -> cycle(s.offeredListArts(s.gameListArt), s.gameListArt, { it.label }) { s.gameListArt = it }
@@ -450,7 +456,7 @@ internal class SettingsRows(
 
     /** A page's note under its title ([Screen.Settings.banner]): Saves', where they live. */
     fun settingsBanner(section: SettingsSection): String? {
-        if (section == SettingsSection.LAYOUT_GAMES_TAB) return "Its layout follows Layouts \u2192 Game lists."
+        if (section == SettingsSection.LAYOUT_GAMES_TAB) return "Also every console's and collection's game list."
         if (section == SettingsSection.GPU_DRIVER) return GPU_DRIVER_INFO
         if (section != SettingsSection.SAVES) return null
         val home = host.home()
@@ -585,7 +591,6 @@ internal class SettingsRows(
             else -> "Custom"
         }
         return listOf(SettingsRow(SettingsKind.SECTION, "Tabs")) + tabs + listOf(
-            SettingsRow(SettingsKind.LAYOUT_GAME_LISTS, SettingsSection.LAYOUT_GAME_LISTS.label, menuStyleLabel(host.gameListLayout().first)),
             SettingsRow(SettingsKind.SECTION, "Every page"),
             SettingsRow(SettingsKind.LAYOUT_TOP_ROW, SettingsSection.LAYOUT_TOP_ROW.label, topSummary),
             SettingsRow(SettingsKind.LAYOUT_BUTTON_HINTS, SettingsSection.LAYOUT_BUTTON_HINTS.label, showHide(s.menuButtonHints)),
@@ -595,68 +600,70 @@ internal class SettingsRows(
     }
 
     /**
-     * A tab's group: its Show / Hide (Visible), and while shown its layout and the options that layout has. On a group's
-     * page the rows don't repeat its name (the page title says it): Visible, Layout, Orientation, Background, Stats. Home's layout row comes
-     * last, right above the picture it changes (after its shelves and stats); the other tabs' follows the Show / Hide. Tools ends
-     * with App icons, shown with the tab hidden too (it sets the app drawer's icons, reached without the tab).
+     * A tab's page, the same order on every tab: Visible, Layout, the layout's own options under its name ([styleGroup]),
+     * then the tab's own rows. A hidden tab keeps only Visible (Tools also App icons: it sets the app drawer too), but
+     * Games keeps its layout's rows, which every console's and collection's game list follows.
      */
     private fun layoutTabRows(c: MenuCategory): List<SettingsRow> {
         val s = deps.settings
         val on = tabSetting(c)
-        // The Games tab's layout is the game lists' (Layouts -> Game lists): its page has the one row.
-        if (c == MenuCategory.GAMES) return listOf(SettingsRow(SettingsKind.TAB_SHOWN, "Visible", showHide(on), category = c))
+        val visible = SettingsRow(SettingsKind.TAB_SHOWN, "Visible", showHide(on), category = c)
+        if (c == MenuCategory.GAMES) return listOf(visible) + gameListLayoutRows()
+        val appIcons = SettingsRow(SettingsKind.APP_ICONS, "App icons", s.appIconStyle.label).takeIf { c == MenuCategory.TOOLS }
+        if (!on) return listOfNotNull(visible, appIcons)
         val style = MenuStyles.styleOf(s.menuStyles, c)
-        val home = c == MenuCategory.HOME
-        val layout = SettingsRow(SettingsKind.MENU_STYLE, "Layout", menuStyleLabel(style), category = c).takeIf { on }
-        return listOfNotNull(
-            SettingsRow(SettingsKind.TAB_SHOWN, "Visible", showHide(on), category = c),
-            layout.takeIf { !home },
-            // Home's New and Not started shelves, Show / Hide, while the Home tab shows.
-            SettingsRow(SettingsKind.SHELF_SHOWN, "New shelf", showHide(s.showNewShelf), shelf = HomeShelf.NEW).takeIf { on && c == MenuCategory.HOME },
-            SettingsRow(SettingsKind.SHELF_SHOWN, "Not started shelf", showHide(s.showNotStartedShelf), shelf = HomeShelf.NOT_STARTED).takeIf { on && c == MenuCategory.HOME },
-            SettingsRow(SettingsKind.SHELF_SHOWN, "Most played shelf", showHide(s.showMostPlayedShelf), shelf = HomeShelf.MOST_PLAYED).takeIf { on && c == MenuCategory.HOME },
-            SettingsRow(SettingsKind.SHELF_SHOWN, "Pick up again shelf", showHide(s.showPickUpShelf), shelf = HomeShelf.PICK_UP).takeIf { on && c == MenuCategory.HOME },
-            // Home's This month and Most played cards (the tablet's dock chips).
-            SettingsRow(SettingsKind.HOME_STATS, "Stats", showHide(s.menuHomeStats)).takeIf { on && c == MenuCategory.HOME },
-            // List Home's own List art, apart from the game lists'.
-            SettingsRow(SettingsKind.HOME_LIST_ART, "List art", s.homeListArt.label).takeIf { on && home && style == MenuStyle.LIST },
-            // Home Grid's own Art type, apart from the game lists'.
-            SettingsRow(SettingsKind.HOME_GRID_ART, "Art type", s.homeGridArt.label).takeIf { on && home && style == MenuStyle.GRID },
-            // Carousel Home's orientation, then its own Art type and Backdrop, apart from the game lists'.
-            SettingsRow(SettingsKind.MENU_ORIENTATION, "Orientation", orientationLabel(MenuStyles.orientationOf(s.menuOrientations, c)), category = c)
-                .takeIf { on && home && style == MenuStyle.CAROUSEL },
-            SettingsRow(SettingsKind.HOME_CAROUSEL_ART, "Art type", s.homeCarouselArt.label).takeIf { on && home && MenuStyles.isCarousel(style) },
-            SettingsRow(SettingsKind.HOME_CAROUSEL_BACKDROP, "Backdrop", onOff(s.homeCarouselBackdrop)).takeIf { on && home && MenuStyles.isCarousel(style) },
-            SettingsRow(SettingsKind.MENU_ORIENTATION, "Orientation", orientationLabel(MenuStyles.orientationOf(s.menuOrientations, c)), category = c)
-                .takeIf { on && !home && MenuStyles.tabTurns(c) && style == MenuStyle.CAROUSEL },
-            SettingsRow(SettingsKind.CONTROLLER_ART, "Background", s.consoleArt.label, category = c)
-                .takeIf { on && c == MenuCategory.CONSOLES && style != MenuStyle.GRID && style != MenuStyle.MINIMAL },   // List and Carousel; the Grid has no controllers, Minimal no art
-            SettingsRow(SettingsKind.APP_ICONS, "App icons", s.appIconStyle.label).takeIf { c == MenuCategory.TOOLS },
-            layout.takeIf { home },
-        )
+        val orientation = SettingsRow(SettingsKind.MENU_ORIENTATION, "Orientation", "", category = c)
+        val options = when (c) {
+            MenuCategory.HOME -> when {
+                style == MenuStyle.LIST -> listOf(SettingsRow(SettingsKind.HOME_LIST_ART, "List art", s.homeListArt.label))
+                style == MenuStyle.GRID -> listOf(SettingsRow(SettingsKind.HOME_GRID_ART, "Art type", s.homeGridArt.label))
+                MenuStyles.isCarousel(style) -> listOfNotNull(
+                    orientation.copy(secondary = sidedOrientation(MenuStyles.orientationOf(s.menuOrientations, c), s.homeCarouselAlignment).label).takeIf { style == MenuStyle.CAROUSEL },
+                    SettingsRow(SettingsKind.HOME_CAROUSEL_ART, "Art type", s.homeCarouselArt.label),
+                    SettingsRow(SettingsKind.HOME_CAROUSEL_BACKDROP, "Backdrop", onOff(s.homeCarouselBackdrop)),
+                )
+                else -> emptyList()
+            }
+            else -> listOfNotNull(
+                orientation.copy(secondary = orientationLabel(MenuStyles.orientationOf(s.menuOrientations, c))).takeIf { MenuStyles.tabTurns(c) && style == MenuStyle.CAROUSEL },
+                // List and Carousel; the Grid has no controllers, Minimal no art.
+                SettingsRow(SettingsKind.CONTROLLER_ART, "Background", s.consoleArt.label, category = c)
+                    .takeIf { c == MenuCategory.CONSOLES && style != MenuStyle.GRID && style != MenuStyle.MINIMAL },
+            )
+        }
+        val shelves = if (c != MenuCategory.HOME) emptyList() else group("Shelves", listOf(
+            SettingsRow(SettingsKind.SHELF_SHOWN, "New", showHide(s.showNewShelf), shelf = HomeShelf.NEW),
+            SettingsRow(SettingsKind.SHELF_SHOWN, "Not started", showHide(s.showNotStartedShelf), shelf = HomeShelf.NOT_STARTED),
+            SettingsRow(SettingsKind.SHELF_SHOWN, "Most played", showHide(s.showMostPlayedShelf), shelf = HomeShelf.MOST_PLAYED),
+            SettingsRow(SettingsKind.SHELF_SHOWN, "Pick up again", showHide(s.showPickUpShelf), shelf = HomeShelf.PICK_UP),
+        ))
+        // Home's This month and Most played cards (the tablet's dock chips).
+        val stats = SettingsRow(SettingsKind.HOME_STATS, "Stats", showHide(s.menuHomeStats)).takeIf { c == MenuCategory.HOME }
+        return listOf(visible, SettingsRow(SettingsKind.MENU_STYLE, "Layout", menuStyleLabel(style), category = c)) +
+            styleGroup(style, options) + shelves + listOfNotNull(stats, appIcons)
     }
 
     /**
-     * The game lists' group: the options their layout has, the Layout icon and the Details panel, a vertical list's
-     * alignment, then the layout and, under Carousel, its orientation, Art type and Backdrop, under Grid its own Art type,
-     * last, right above the picture they change.
+     * The game lists' layout: Layout, then under its name a Carousel's orientation (none on two screens, where they run
+     * across), Art type and Backdrop, the Grid's own Art type, or the List's art.
      */
-    private fun layoutGameListRows(): List<SettingsRow> {
+    private fun gameListLayoutRows(): List<SettingsRow> {
         val s = deps.settings
         val (list, orientation) = host.gameListLayout()
         val carousel = MenuStyles.isCarousel(list)
-        return listOfNotNull(
-            SettingsRow(SettingsKind.LIST_ART, "List art", s.gameListArt.label).takeIf { list == MenuStyle.LIST },
-            // A vertical list's alignment: with the layout rows, just above them.
-            SettingsRow(SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT, "Alignment", verticalAlignmentLabel(s.gameListVerticalAlignment))
-                .takeIf { MenuStyles.effectiveOrientation(list, orientation) == MenuOrientation.VERTICAL },
-            SettingsRow(SettingsKind.GAME_LIST_STYLE, "Layout", menuStyleLabel(if (carousel) MenuStyle.CAROUSEL else list)),
-            SettingsRow(SettingsKind.GAME_LIST_ORIENTATION, "Orientation", orientationLabel(orientation)).takeIf { host.gameListTurns(list) },
-            SettingsRow(SettingsKind.GRID_ART, "Art type", s.gameListGridArt.label).takeIf { list == MenuStyle.GRID },
-            // Under Carousel: what each game shows, and the picture behind it. Cut-outs and cards are one Carousel, so no row says Backdrop.
-            SettingsRow(SettingsKind.CAROUSEL_ART, "Art type", s.carouselArt.label).takeIf { carousel },
-            SettingsRow(SettingsKind.GAME_LIST_BACKDROP, "Backdrop", onOff(s.gameListBackdrop)).takeIf { carousel },
-        )
+        val options = when {
+            carousel -> listOfNotNull(
+                SettingsRow(SettingsKind.GAME_LIST_ORIENTATION, "Orientation", sidedOrientation(orientation, s.gameListVerticalAlignment).label)
+                    .takeIf { host.gameListTurns(list) && !dualMenu.value },
+                // Cut-outs and cards are one Carousel, so no row says Backdrop for the style.
+                SettingsRow(SettingsKind.CAROUSEL_ART, "Art type", s.carouselArt.label),
+                SettingsRow(SettingsKind.GAME_LIST_BACKDROP, "Backdrop", onOff(s.gameListBackdrop)),
+            )
+            list == MenuStyle.GRID -> listOf(SettingsRow(SettingsKind.GRID_ART, "Art type", s.gameListGridArt.label))
+            list == MenuStyle.LIST -> listOf(SettingsRow(SettingsKind.LIST_ART, "List art", s.gameListArt.label))
+            else -> emptyList()
+        }
+        return listOf(SettingsRow(SettingsKind.GAME_LIST_STYLE, "Layout", menuStyleLabel(if (carousel) MenuStyle.CAROUSEL else list))) + styleGroup(list, options)
     }
 
     /** The top row's group: the tab names, a game list's title, and a game list's two icons. */
@@ -686,12 +693,11 @@ internal class SettingsRows(
     fun layoutShot(section: SettingsSection): LayoutShot? {
         val s = deps.settings
         section.tab?.let { c ->
+            if (c == MenuCategory.GAMES) return gameListsShot()   // every game list's layout, never menuStyles; shown with the tab hidden too
             if (!tabSetting(c)) return null
-            if (c == MenuCategory.GAMES) return gameListsShot()   // follows Layouts -> Game lists, never menuStyles
             return tabShot(c)
         }
         return when (section) {
-            SettingsSection.LAYOUT_GAME_LISTS -> gameListsShot()
             SettingsSection.LAYOUT_TOP_ROW, SettingsSection.LAYOUT_BUTTON_HINTS -> LayoutShot.Chrome(s.menuPageTitle, s.menuButtonHints)
             SettingsSection.LAYOUT_SWITCHER -> LayoutShot.Switcher(s.switcherLayout)
             else -> null
@@ -808,3 +814,17 @@ internal fun layoutButtonHintRows(buttonHints: Boolean, netplay: Boolean, netpla
     SettingsRow(SettingsKind.BUTTON_HINTS, "Button hints", showHide(buttonHints)),
     SettingsRow(SettingsKind.HINT_SHOWN, "Netplay hint", showHide(netplayHint), hint = NxButton.Y, indent = true).takeIf { buttonHints && netplay },
 )
+
+/** A group label and its rows set in under it; nothing when there are no rows. */
+internal fun group(label: String, rows: List<SettingsRow>): List<SettingsRow> =
+    if (rows.isEmpty()) emptyList() else listOf(SettingsRow(SettingsKind.SECTION, label)) + rows.map { it.copy(indent = true) }
+
+/** A layout's own options under its name: a cut-out Carousel's are the Carousel's. */
+internal fun styleGroup(style: MenuStyle, rows: List<SettingsRow>): List<SettingsRow> =
+    group(menuStyleLabel(if (MenuStyles.isCarousel(style)) MenuStyle.CAROUSEL else style), rows)
+
+/** A Carousel that stands on end on either side: Horizontal, Vertical left or Vertical right. */
+internal fun sidedOrientation(orientation: MenuOrientation, alignment: VerticalListAlignment): GameListLayout =
+    GameListLayouts.orientations[GameListLayouts.orientationIndex(orientation, alignment)]
+
+internal fun sidedOrientationLabel(orientation: MenuOrientation, alignment: VerticalListAlignment): String = sidedOrientation(orientation, alignment).label

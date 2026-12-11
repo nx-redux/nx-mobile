@@ -364,7 +364,7 @@ sealed interface LayoutShot {
         val category: MenuCategory, val style: MenuStyle, val stats: Boolean = true, val vertical: Boolean = false,
         val art: ConsoleArt = ConsoleArt.CONTROLLER,
     ) : LayoutShot
-    /** [vertical]: a Carousel or Backdrop stood on end; [right]: then on the right (Layouts → Game lists alignment). */
+    /** [vertical]: a Carousel or Backdrop stood on end; [right]: then on the right (Layouts → Games → Orientation). */
     data class Games(val style: MenuStyle, val vertical: Boolean = false, val right: Boolean = false) : LayoutShot
     data class Chrome(val title: Boolean, val hints: Boolean) : LayoutShot
     data class Switcher(val layout: SwitcherLayout) : LayoutShot

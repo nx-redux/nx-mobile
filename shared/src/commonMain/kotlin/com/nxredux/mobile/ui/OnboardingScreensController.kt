@@ -523,7 +523,6 @@ internal class OnboardingScreensController(
             SettingsKind.HOME_STATS.takeIf { category == MenuCategory.HOME },
             SettingsKind.MENU_ORIENTATION.takeIf { category != null && MenuStyles.tabTurns(category) && MenuStyles.styleOf(s.menuStyles, category) == MenuStyle.CAROUSEL },
             SettingsKind.GAME_LIST_ORIENTATION.takeIf { category == null && host.gameListTurns(host.gameListLayout().first) },
-            SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT.takeIf { category == null && settingsContent.gameListsShot().vertical },
             SettingsKind.CAROUSEL_ART.takeIf { category == null && gameListCarousel() },
             SettingsKind.GRID_ART.takeIf { category == null && host.gameListLayout().first == MenuStyle.GRID },
             SettingsKind.GAME_LIST_BACKDROP.takeIf { category == null && gameListCarousel() },
@@ -542,8 +541,7 @@ internal class OnboardingScreensController(
             when (kind) {
                 SettingsKind.HOME_STATS -> NxRow("Stats", secondary = showHide(s.menuHomeStats), cycleable = true)
                 SettingsKind.MENU_ORIENTATION -> NxRow("Orientation", secondary = orientationLabel(MenuStyles.orientationOf(s.menuOrientations, category!!)), cycleable = true)
-                SettingsKind.GAME_LIST_ORIENTATION -> NxRow("Orientation", secondary = orientationLabel(s.gameListOrientation), cycleable = true)
-                SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT -> NxRow("Alignment", secondary = verticalAlignmentLabel(s.gameListVerticalAlignment), cycleable = true)
+                SettingsKind.GAME_LIST_ORIENTATION -> NxRow("Orientation", secondary = sidedOrientationLabel(s.gameListOrientation, s.gameListVerticalAlignment), cycleable = true)
                 SettingsKind.CAROUSEL_ART -> NxRow("Art type", secondary = s.carouselArt.label, cycleable = true)
                 SettingsKind.GRID_ART -> NxRow("Art type", secondary = s.gameListGridArt.label, cycleable = true)
                 SettingsKind.GAME_LIST_BACKDROP -> NxRow("Backdrop", secondary = onOff(s.gameListBackdrop), cycleable = true)

@@ -140,7 +140,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.RESET_DEFAULTS -> resetText(section, row.note)
     // Layouts' group rows: no text on the row (their pages' rows say what each group holds).
     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
-    SettingsKind.LAYOUT_GAME_LISTS, SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER -> SettingText("")
+    SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER -> SettingText("")
     SettingsKind.TAB_SHOWN -> quiet(
         "The ${row.category?.label ?: "tab"} tab in the tab row",
         "Hide takes the tab out of the tab row. A hidden tab is still one press away: MENU on any main menu item offers " +
@@ -166,7 +166,6 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     )
     SettingsKind.GAME_LIST_STYLE -> quiet("How a game list shows its games")
     SettingsKind.GAME_LIST_ORIENTATION -> quiet("A Carousel scrolls across, or up and down")
-    SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT -> quiet("The side a vertical game list stands on")
     SettingsKind.LIST_ART -> quiet(
         "The picture a List game list shows",
         "Screenshot fills the background with the game's screenshot; Mix, 3D box art, 2D box art or Wheel show that " +
