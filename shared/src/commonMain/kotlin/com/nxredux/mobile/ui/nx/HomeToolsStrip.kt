@@ -1,5 +1,12 @@
 package com.nxredux.mobile.ui.nx
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -146,7 +153,7 @@ internal fun HomeLitSquare(i: Int, selection: () -> Int, content: @Composable (B
  */
 @Composable
 internal fun HomeBottomFade(bottom: Float, modifier: Modifier = Modifier, fade: Boolean = true) {
-    val row = LocalNxColors.current.background.copy(alpha = MENU_TOP_ROW_ALPHA)   // role: the top and bottom rows' ground
+    val row = LocalNxColors.current.background.copy(alpha = rowGroundAlpha())   // role: the top and bottom rows' ground
     Column(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height((bottom - if (fade) HOME_FADE else 0f).coerceAtLeast(0f).dp))
         // role: the scroll fade's clear end
@@ -167,15 +174,25 @@ internal fun HomeBottomBand(u: HomeUnits, hasTools: Boolean, fade: Boolean = tru
 /**
  * The top block's band once the grid scrolls: from [top] (the top row's foot, where its own ground ends; above the
  * body's top where the row is shorter than the body's room) the rows' ground, black at [MENU_TOP_ROW_ALPHA] as the top row's, to [viewTop], then
- * the 20 dp fade from it to clear.
+ * the 20 dp fade from it to clear. Under a top row it starts on the pixel the row's ground reports as its foot, so the
+ * two neither leave a seam nor overlap.
  */
 @Composable
 internal fun HomeTopFade(viewTop: Float, modifier: Modifier = Modifier, top: Float = 0f) {
-    val row = LocalNxColors.current.background.copy(alpha = MENU_TOP_ROW_ALPHA)   // role: the top and bottom rows' ground
-    Column(modifier.fillMaxWidth().offset(y = top.dp)) {
-        Box(Modifier.fillMaxWidth().height((viewTop - top).coerceAtLeast(0f).dp).background(row))
-        // role: the scroll fade's clear end
-        Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).drawBehind { drawDitheredVerticalGradient(smoothFadeStops(row, row.alpha, 0f), 0f, size.height) })
+    val row = LocalNxColors.current.background.copy(alpha = rowGroundAlpha())   // role: the top and bottom rows' ground
+    val edges = LocalRowEdges.current
+    var bodyTop by remember { mutableFloatStateOf(Float.NaN) }
+    Box(modifier.fillMaxWidth().onGloballyPositioned { bodyTop = it.positionInWindow().y }) {
+        Column(
+            Modifier.fillMaxWidth().offset {
+                val foot = edges.topRowFoot - bodyTop
+                IntOffset(0, if (top != 0f && foot.isFinite()) foot.roundToInt() else top.dp.roundToPx())
+            },
+        ) {
+            Box(Modifier.fillMaxWidth().height((viewTop - top).coerceAtLeast(0f).dp).background(row))
+            // role: the scroll fade's clear end
+            Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).drawBehind { drawDitheredVerticalGradient(smoothFadeStops(row, row.alpha, 0f), 0f, size.height) })
+        }
     }
 }
 

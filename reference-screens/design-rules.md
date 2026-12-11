@@ -96,9 +96,9 @@ each only with an item beyond ([CarouselGrounds]); a horizontal Carousel has non
 
 **Carousel on the game lists** (the Games tab and a console's list, cards or Backdrop cut-outs, every orientation) is
 Carousel Home's: no header, its box the content area, the hints over the bottom row, a console list's title in its top
-row; a Backdrop's picture full-bleed: at 15% opacity between the rows ([BACKDROP_OPACITY], no dim layer or shade),
-full strength under them, which their 90% ground brings to about the page's brightness. Under a showing overlay fade
-the picture's opacity rises along the fade's curve, so the page eases into the row with no seam ([backdropMaskStops]). The caption is three lines at most: the console in grey (the Games
+row; a Backdrop's picture full-bleed at 15% opacity ([BACKDROP_OPACITY], no dim layer or shade), the same under the
+rows; over a Backdrop the rows' ground and the fades' row end are 50% black ([BACKDROP_ROW_ALPHA], [rowGroundAlpha]), not 90%, so the
+picture shows through them, easing between the two as a Backdrop page comes or goes, and they still meet with no seam. The caption is three lines at most: the console in grey (the Games
 tab's only), the name (up to two lines beside a small screen's card), then the stats on one row, the Grid name line's
 ([gameListHeaderLine]: the play time, else achievements, else genre · year · publisher). On a small screen the left-anchored row as Home's: beside a tall card the
 caption sits over the side cards (the name on up to two lines; the side cards shrink a little for the console line),

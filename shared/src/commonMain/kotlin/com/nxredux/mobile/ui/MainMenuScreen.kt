@@ -1,7 +1,10 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.nxredux.mobile.ui.nx.LocalRowEdges
+import com.nxredux.mobile.ui.nx.rowGroundAlpha
 import com.nxredux.mobile.ui.nx.CarouselGrounds
-import androidx.compose.ui.platform.LocalDensity
 import com.nxredux.mobile.ui.nx.homeUnits
 import com.nxredux.mobile.ui.nx.carouselBox
 import com.nxredux.mobile.settings.VerticalListAlignment
@@ -325,11 +328,14 @@ internal fun MenuTopRow(
 ) {
     val inset = nxPageInset()
     val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
-    // The top row's ground, from the screen's top to its foot: the same on every tab, whatever passes under it. A pixel
-    // past the foot, so the grounds placed from the page under it (the name line's, the top fade) never leave a seam.
-    val groundH = with(LocalDensity.current) { ((menuEdge() + HOME_TOP_ROW.dp).roundToPx() + 1).toDp() }
-    // role: the top row's ground, black at MENU_TOP_ROW_ALPHA
-    Box(Modifier.pageFixed().fillMaxWidth().height(groundH).background(LocalNxColors.current.background.copy(alpha = MENU_TOP_ROW_ALPHA)))
+    // The top row's ground, from the screen's top to its foot: the same on every tab, whatever passes under it. Its foot
+    // is reported: the page's top fade starts on that pixel.
+    val edges = LocalRowEdges.current
+    Box(
+        // role: the top row's ground, black at rowGroundAlpha
+        Modifier.pageFixed().fillMaxWidth().height(menuEdge() + HOME_TOP_ROW.dp).background(LocalNxColors.current.background.copy(alpha = rowGroundAlpha()))
+            .onGloballyPositioned { edges.topRowFoot = it.boundsInWindow().bottom },
+    )
     Box(
         modifier.pageFixed().fillMaxWidth().offset(y = -menuTopLift()).padding(top = MENU_TOP_WORDS_TOP).height(MENU_TAB_ROW_HEIGHT)
             .padding(end = menuTopWordsEnd(iconCount, inset.end) - inset.end),
