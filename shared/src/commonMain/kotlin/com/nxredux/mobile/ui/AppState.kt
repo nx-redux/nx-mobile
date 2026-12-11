@@ -3655,7 +3655,7 @@ class AppState(
                     SettingsKind.EXTRA -> settingsUi.refreshSettings(confirm = row.extra)
                     SettingsKind.RESCAN -> rescanFromSettings(byUser = true)
                     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
-                    SettingsKind.LAYOUT_GAME_LISTS, SettingsKind.LAYOUT_TITLE_HINTS, SettingsKind.LAYOUT_SWITCHER ->
+                    SettingsKind.LAYOUT_GAME_LISTS, SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER ->
                         SettingsSection.entries.firstOrNull { it.opener == row.kind }?.let { settingsUi.openSubPage(s, it) }
                     SettingsKind.DEFAULTS -> settingsUi.openSubPage(s, SettingsSection.DEFAULT_EMULATORS)
                     SettingsKind.SAVES -> settingsUi.openSubPage(s, SettingsSection.SAVES)

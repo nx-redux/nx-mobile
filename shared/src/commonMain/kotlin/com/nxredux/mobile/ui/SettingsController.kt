@@ -395,6 +395,8 @@ internal class SettingsController(
             s.menuButtonHints = MenuStyles.DEFAULT_BUTTON_HINTS
             s.menuExtraInfo = MenuStyles.DEFAULT_EXTRA_INFO
             s.menuInfoAchievements = MenuStyles.DEFAULT_INFO_ACHIEVEMENTS
+            s.menuTabWords = MenuStyles.DEFAULT_TAB_WORDS
+            s.infoHidden = emptySet()
             s.menuHomeStats = MenuStyles.DEFAULT_HOME_STATS
             s.gameListLayoutOptions = true
             s.gameListAchievementsPanel = true

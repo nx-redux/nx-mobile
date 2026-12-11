@@ -182,7 +182,8 @@ internal class SettingsRows(
         SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB, SettingsSection.LAYOUT_CONSOLES, SettingsSection.LAYOUT_COLLECTIONS, SettingsSection.LAYOUT_TOOLS ->
             layoutTabRows(section.tab!!)
         SettingsSection.LAYOUT_GAME_LISTS -> layoutGameListRows()
-        SettingsSection.LAYOUT_TITLE_HINTS -> layoutTitleHintRows()
+        SettingsSection.LAYOUT_TOP_ROW -> layoutTopRowRows()
+        SettingsSection.LAYOUT_BUTTON_HINTS -> layoutButtonHintRows(deps.settings.menuButtonHints, host.netplayAvailable(), deps.settings.showNetplayHint)
         SettingsSection.LAYOUT_SWITCHER -> listOf(SettingsRow(SettingsKind.SWITCHER_LAYOUT, "Layout", deps.settings.switcherLayout.label))
         // The on-screen pad's press tick, then a core's rumble.
         SettingsSection.CONTROLS -> listOf(
@@ -404,8 +405,7 @@ internal class SettingsRows(
             SettingsKind.HINT_SHOWN -> if (row.hint == NxButton.Y) flip(s.showNetplayHint, show = true) { s.showNetplayHint = it } else null
             SettingsKind.PAGE_TITLE -> flip(s.menuPageTitle, show = true) { s.menuPageTitle = it }
             SettingsKind.BUTTON_HINTS -> flip(s.menuButtonHints, show = true) { s.menuButtonHints = it }
-            SettingsKind.EXTRA_INFO -> flip(s.menuExtraInfo, show = true) { s.menuExtraInfo = it }
-            SettingsKind.GAME_INFO -> cycle(listOf(false, true), s.menuInfoAchievements, ::gameInfoLabel) { s.menuInfoAchievements = it }
+            SettingsKind.TAB_WORDS -> flip(s.menuTabWords, show = true) { s.menuTabWords = it }
             // Home's rows hold the stats cards (and the tablet dock fits its tools by them): rebuilt, as a shelf's Show / Hide.
             SettingsKind.HOME_STATS -> flip(s.menuHomeStats, show = true, after = { host.rebuildHomeTab(); host.refreshSettings() }) { s.menuHomeStats = it }
             SettingsKind.LAYOUT_OPTIONS -> flip(s.gameListLayoutOptions, show = true) { s.gameListLayoutOptions = it }   // a game list's icons
@@ -568,8 +568,8 @@ internal class SettingsRows(
     }
 
     /**
-     * Layouts: a row per group (its page: a tab's, the game lists', the page title's and hints', the Game Switcher's), each
-     * with what it is now (a shown tab its layout, a hidden one Hidden), then Extra info and Reset to defaults.
+     * Layouts: the tabs' pages under Tabs, then under Every page the top row's, the hints' and the Game Switcher's, each
+     * with what it is now (a shown tab its layout, a hidden one Hidden), then Reset to defaults.
      */
     private fun layoutsRows(): List<SettingsRow> {
         val s = deps.settings
@@ -578,18 +578,18 @@ internal class SettingsRows(
             SettingsRow(group.opener!!, group.label, if (!tabSetting(c)) "Hidden"
                 else menuStyleLabel(if (c == MenuCategory.GAMES) host.gameListLayout().first else MenuStyles.styleOf(s.menuStyles, c)))   // Games follows the game lists
         }
-        val chrome = when {
-            s.menuPageTitle && s.menuButtonHints -> "Show"
-            s.menuPageTitle -> "Title only"
-            s.menuButtonHints -> "Hints only"
-            else -> "Hide"
+        val topRow = listOf(s.menuTabWords, s.menuPageTitle, s.gameListLayoutOptions, s.gameListAchievementsPanel)
+        val topSummary = when {
+            topRow.all { it } -> "Show"
+            topRow.none { it } -> "Hide"
+            else -> "Custom"
         }
-        return tabs + listOf(
+        return listOf(SettingsRow(SettingsKind.SECTION, "Tabs")) + tabs + listOf(
             SettingsRow(SettingsKind.LAYOUT_GAME_LISTS, SettingsSection.LAYOUT_GAME_LISTS.label, menuStyleLabel(host.gameListLayout().first)),
-            SettingsRow(SettingsKind.LAYOUT_TITLE_HINTS, SettingsSection.LAYOUT_TITLE_HINTS.label, chrome),
+            SettingsRow(SettingsKind.SECTION, "Every page"),
+            SettingsRow(SettingsKind.LAYOUT_TOP_ROW, SettingsSection.LAYOUT_TOP_ROW.label, topSummary),
+            SettingsRow(SettingsKind.LAYOUT_BUTTON_HINTS, SettingsSection.LAYOUT_BUTTON_HINTS.label, showHide(s.menuButtonHints)),
             SettingsRow(SettingsKind.LAYOUT_SWITCHER, SettingsSection.LAYOUT_SWITCHER.label, s.switcherLayout.label),
-            SettingsRow(SettingsKind.EXTRA_INFO, "Extra info", showHide(s.menuExtraInfo)),
-            SettingsRow(SettingsKind.GAME_INFO, "Game info", gameInfoLabel(s.menuInfoAchievements)),
             SettingsRow(SettingsKind.RESET_DEFAULTS, RESET_DEFAULTS_LABEL),
         )
     }
@@ -647,9 +647,6 @@ internal class SettingsRows(
         val carousel = MenuStyles.isCarousel(list)
         return listOfNotNull(
             SettingsRow(SettingsKind.LIST_ART, "List art", s.gameListArt.label).takeIf { list == MenuStyle.LIST },
-            // A game list's Layout icon (hidden: Layouts only), and its Details panel's icon and X hint (hidden: X and the game's menu).
-            SettingsRow(SettingsKind.LAYOUT_OPTIONS, "Layout options", showHide(s.gameListLayoutOptions)),
-            SettingsRow(SettingsKind.ACHIEVEMENTS_PANEL, "Details panel", showHide(s.gameListAchievementsPanel)),
             // A vertical list's alignment: with the layout rows, just above them.
             SettingsRow(SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT, "Alignment", verticalAlignmentLabel(s.gameListVerticalAlignment))
                 .takeIf { MenuStyles.effectiveOrientation(list, orientation) == MenuOrientation.VERTICAL },
@@ -662,14 +659,16 @@ internal class SettingsRows(
         )
     }
 
-    /** The page title's and hints' group: the two, and each hint on its own while the bar shows. */
-    private fun layoutTitleHintRows(): List<SettingsRow> {
+    /** The top row's group: the tab names, a game list's title, and a game list's two icons. */
+    private fun layoutTopRowRows(): List<SettingsRow> {
         val s = deps.settings
-        return listOfNotNull(
-            SettingsRow(SettingsKind.PAGE_TITLE, "Page title", showHide(s.menuPageTitle)),
-            SettingsRow(SettingsKind.BUTTON_HINTS, "Button hints", showHide(s.menuButtonHints)),
-            // Each hint on its own, while the bar shows (hidden: Netplay in the context menu, Recent and Search as icons).
-            SettingsRow(SettingsKind.HINT_SHOWN, "Netplay hint", showHide(s.showNetplayHint), hint = NxButton.Y).takeIf { s.menuButtonHints && host.netplayAvailable() },
+        return listOf(
+            SettingsRow(SettingsKind.TAB_WORDS, "Tabs", showHide(s.menuTabWords)),
+            SettingsRow(SettingsKind.PAGE_TITLE, "Game list title", showHide(s.menuPageTitle)),
+            // Hidden: the layout changes in Layouts only.
+            SettingsRow(SettingsKind.LAYOUT_OPTIONS, "Layout icon", showHide(s.gameListLayoutOptions)),
+            // Hidden: X and the game's menu still open the Details panel.
+            SettingsRow(SettingsKind.ACHIEVEMENTS_PANEL, "Details icon", showHide(s.gameListAchievementsPanel)),
         )
     }
 
@@ -693,7 +692,7 @@ internal class SettingsRows(
         }
         return when (section) {
             SettingsSection.LAYOUT_GAME_LISTS -> gameListsShot()
-            SettingsSection.LAYOUT_TITLE_HINTS -> LayoutShot.Chrome(s.menuPageTitle, s.menuButtonHints)
+            SettingsSection.LAYOUT_TOP_ROW, SettingsSection.LAYOUT_BUTTON_HINTS -> LayoutShot.Chrome(s.menuPageTitle, s.menuButtonHints)
             SettingsSection.LAYOUT_SWITCHER -> LayoutShot.Switcher(s.switcherLayout)
             else -> null
         }
@@ -800,3 +799,12 @@ private const val N3DS_CONSOLE = "3ds"
 private val SEGA_PAD_CONSOLES = setOf("md", "segacd", "32x")
 
 private fun keyboardLabel(android: Boolean): String = if (android) "Android" else "NX"
+
+/**
+ * The hints' group: Button hints, and under it each hint of its own while the bar shows and the hint exists (Netplay;
+ * hidden, Netplay leads the game's menu; Recent and Search are always icons).
+ */
+internal fun layoutButtonHintRows(buttonHints: Boolean, netplay: Boolean, netplayHint: Boolean): List<SettingsRow> = listOfNotNull(
+    SettingsRow(SettingsKind.BUTTON_HINTS, "Button hints", showHide(buttonHints)),
+    SettingsRow(SettingsKind.HINT_SHOWN, "Netplay hint", showHide(netplayHint), hint = NxButton.Y, indent = true).takeIf { buttonHints && netplay },
+)

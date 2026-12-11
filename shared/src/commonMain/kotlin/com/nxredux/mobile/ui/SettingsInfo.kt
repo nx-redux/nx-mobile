@@ -140,22 +140,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.RESET_DEFAULTS -> resetText(section, row.note)
     // Layouts' group rows: no text on the row (their pages' rows say what each group holds).
     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
-    SettingsKind.LAYOUT_GAME_LISTS, SettingsKind.LAYOUT_TITLE_HINTS, SettingsKind.LAYOUT_SWITCHER -> SettingText("")
-    SettingsKind.GAME_INFO -> SettingText(
-        "A game's details or its achievements",
-        "What a game's caption shows beside its play time. Details: its genre, year and publisher. Achievements: its " +
-            "RetroAchievements progress and next goal, before the play time, when you are signed in and the game has a " +
-            "set, else its details. In the Grid, List and Minimal game lists, the line under the title shows a played " +
-            "game's play time, else what this picks, or the other when that has nothing. The details come from " +
-            "ScreenScraper (Artwork → Fetch while browsing).",
-    )
-    SettingsKind.EXTRA_INFO -> SettingText(
-        "Additional game info",
-        "The info under a game: its play time, its genre, year and publisher, and its achievements (Game info picks " +
-            "which). Hide removes it from the main menu, the game lists and the Game Switcher, for a cleaner look; its " +
-            "room stays empty, so nothing moves. It works in every mode. A console's or collection's game count stays, and the in-game menu, the Game Tracker " +
-            "and RetroAchievements keep all their info.",
-    )
+    SettingsKind.LAYOUT_GAME_LISTS, SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER -> SettingText("")
     SettingsKind.TAB_SHOWN -> quiet(
         "The ${row.category?.label ?: "tab"} tab in the tab row",
         "Hide takes the tab out of the tab row. A hidden tab is still one press away: MENU on any main menu item offers " +
@@ -225,11 +210,15 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         "Show puts the info icon and X hint on game lists. Hide removes them; X still opens the panel and the game's " +
             "MENU menu gains a Details item. Two screens: the trophy and Achievements, for a set.",
     )
+    SettingsKind.TAB_WORDS -> SettingText(
+        "The tab names in the top row",
+        "Hide leaves the top row and its icons where they are and shows only the current tab's name. L1 and R1 still " +
+            "switch tabs, and so does a sideways swipe.",
+    )
     SettingsKind.PAGE_TITLE -> SettingText(
-        "What the title row shows",
-        "Hide removes what the title row shows: a game list's title and the game info under it, Home's stats, and the " +
-            "selected console's or collection's name and count above a Grid. Their room stays empty, so nothing moves. " +
-            "The main menu's tabs always show, and L1 / R1 switch tabs.",
+        "A console's or collection's game list title",
+        "Hide removes a console's or collection's game list title and its place in the list from the top row. Its " +
+            "room stays empty, so nothing moves.",
     )
     SettingsKind.BUTTON_HINTS -> quiet(
         "Hints beside the main menu's tabs and along game lists",

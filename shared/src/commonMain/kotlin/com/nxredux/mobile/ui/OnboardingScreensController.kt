@@ -419,7 +419,7 @@ internal class OnboardingScreensController(
         OnboardingStep.TITLE -> Triple(
             "Page title and button hints", listOf("What the title row shows (a game list's title, Home's stats), and the hints along the bottom. The menu's tabs always show; L1 / R1 switch tabs."),
             listOf(
-                NxRow("Page title", secondary = showHide(deps.settings.menuPageTitle), cycleable = true),
+                NxRow("Game list title", secondary = showHide(deps.settings.menuPageTitle), cycleable = true),
                 NxRow("Button hints", secondary = showHide(deps.settings.menuButtonHints), cycleable = true),
                 NxRow("Continue"),
             ),
