@@ -230,7 +230,7 @@ class SaveImporter(
         val written = e.open().use { input -> file.outputStream().use { input.copyTo(it) } }
         check(e.size == null || written == e.size) { "short copy of $path: $written of ${e.size} bytes" }
         val name = path.substringAfterLast('/')
-        return StagedPicture(path, file, e.mtime ?: now(), written, name.dropLast(".0.bmp".length), slotKey)
+        return StagedPicture(path, file, e.mtime ?: now(), written, name.substringBeforeLast('.').substringBeforeLast('.'), slotKey)
     }
 
     private fun slotKey(tag: String, stem: String, slot: Int) = "$tag/$slot/$stem"

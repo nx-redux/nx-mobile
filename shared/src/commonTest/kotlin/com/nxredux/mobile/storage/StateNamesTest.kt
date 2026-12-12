@@ -2,16 +2,19 @@ package com.nxredux.mobile.storage
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class StateNamesTest {
     private val auto = NxPaths.AUTO_SLOT
+    private val extra = NxPaths.FIRST_EXTRA_SLOT
+    private val past = NxPaths.MANUAL_SLOTS.last() + 1
 
     @Test
     fun parses_retroarch() {
         assertEquals(StateName("Pokemon - Lazarus", 0), StateNames.parse("Pokemon - Lazarus.state"))
         assertEquals(3, StateNames.parse("X.state3")!!.slot)
-        assertEquals(109, StateNames.parse("X.state9")!!.slot)
+        assertFalse(NxPaths.isSlot(StateNames.parse("X.state9")!!.slot))
         assertEquals(auto, StateNames.parse("X.state.auto")!!.slot)
     }
 
@@ -20,6 +23,15 @@ class StateNamesTest {
         assertEquals(4, StateNames.parse("X.state.4")!!.slot)
         assertEquals(StateName("X", 2), StateNames.parse("X.gba.st2"))
         assertEquals(auto, StateNames.parse("X.gba.st9")!!.slot)
+    }
+
+    @Test
+    fun parses_phone_only_slots() {
+        assertEquals(extra, StateNames.parse("X.state$extra")!!.slot)
+        assertEquals(extra, StateNames.parse("X.state.$extra")!!.slot)
+        assertEquals(extra, StateNames.parse("X.gba.st$extra")!!.slot)
+        assertFalse(NxPaths.isSlot(StateNames.parse("X.state$past")!!.slot))
+        assertFalse(NxPaths.isSlot(StateNames.parse("X.state8")!!.slot))
     }
 
     @Test
@@ -50,8 +62,11 @@ class StateNamesTest {
         assertEquals(1, StateNames.place(2, setOf(0, 2)))
         assertEquals(0, StateNames.place(auto, setOf(auto)))
         assertEquals(auto, StateNames.place(auto, emptySet()))
-        assertEquals(1, StateNames.place(109, setOf(0)))
-        assertEquals(null, StateNames.place(3, (0..7).toSet()))
+        assertEquals(1, StateNames.place(StateNames.parse("X.state9")!!.slot, setOf(0)))
+        assertEquals(extra, StateNames.place(3, (0 until NxPaths.HANDHELD_SLOT_COUNT).toSet()))
+        assertEquals(extra, StateNames.place(extra, emptySet()))
+        assertEquals(0, StateNames.place(past, emptySet()))
+        assertEquals(null, StateNames.place(3, NxPaths.MANUAL_SLOTS.toSet()))
     }
 
     @Test
@@ -78,7 +93,7 @@ class StateNamesTest {
     @Test
     fun with_slot_round_trips_through_parse() {
         for (name in listOf("A - B.state", "A - B.state.4", "A - B.gba.st2", "A - B.state.auto")) {
-            for (slot in listOf(0, 1, 7, auto)) {
+            for (slot in listOf(0, 1, 7, auto, extra, past - 1)) {
                 assertEquals(StateName(StateNames.parse(name)!!.stem, slot), StateNames.parse(StateNames.withSlot(name, slot)!!))
             }
         }
@@ -89,7 +104,9 @@ class StateNamesTest {
         assertEquals(StateName("X", 0), StateNames.picture("X.gba.0.bmp"))
         assertEquals(StateName("X", auto), StateNames.picture("X.gba.9.bmp"))
         assertEquals(StateName("Pokemon - Crystal", 1), StateNames.picture("Pokemon - Crystal.gbc.1.BMP"))
+        assertEquals(StateName("X", extra), StateNames.picture("X.gba.$extra.bmp"))
         assertNull(StateNames.picture("X.gba.8.bmp"))
+        assertNull(StateNames.picture("X.gba.$past.bmp"))
         assertNull(StateNames.picture("X.gba.txt"))
         assertNull(StateNames.picture("X.bmp"))
     }

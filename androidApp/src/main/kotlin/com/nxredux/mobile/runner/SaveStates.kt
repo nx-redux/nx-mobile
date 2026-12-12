@@ -11,7 +11,7 @@ import java.io.IOException
 
 /**
  * Per-game save-state slots in minarch's layout ([NxPaths]). The UI numbers slots 1..[SLOT_COUNT];
- * on disk they are 0-based. A slot is "occupied" when its state file exists; its timestamp is that
+ * on disk each is its [NxPaths.MANUAL_SLOTS] entry. A slot is "occupied" when its state file exists; its timestamp is that
  * file's last-modified time. Names and encoding follow Settings -> Library -> Saves; loading falls back to the
  * other names (every format, both Use extracted file name settings; the next one when a file is damaged), and reads
  * take RZIP or raw states with a RetroArch RASTATE header skipped. Screenshots are PNG data under minarch's `.bmp`
@@ -48,10 +48,10 @@ class SaveStates(private val root: File, private val paths: NxPaths) {
     /** As minarch reads a state (ma_saves.c): RZIP or raw, a RetroArch RASTATE header skipped; null when malformed. */
     private fun decode(raw: ByteArray): ByteArray? = Rzip.decode(raw)?.let(StateBytes::stripRaStateHeader)
 
-    fun stateFile(slot: Int) = File(root, paths.state(slot - 1))   // where a save writes
-    fun thumbFile(slot: Int) = File(root, paths.thumb(slot - 1))
+    fun stateFile(slot: Int) = File(root, paths.state(diskSlot(slot)))   // where a save writes
+    fun thumbFile(slot: Int) = File(root, paths.thumb(diskSlot(slot)))
 
-    fun slots(): List<Slot> = (1..SLOT_COUNT).map { i -> slot(i, i - 1) }
+    fun slots(): List<Slot> = NxPaths.MANUAL_SLOTS.mapIndexed { i, disk -> slot(i + 1, disk) }
 
     /** Disk [diskSlot]'s state and thumbnail as the slot numbered [index]. */
     private fun slot(index: Int, diskSlot: Int): Slot {
@@ -66,16 +66,16 @@ class SaveStates(private val root: File, private val paths: NxPaths) {
         rememberSlot(slot)
     }
 
-    /** Records UI [slot] (1..[SLOT_COUNT]) as the last used one, 0-based on disk; minarch does this on save and load. */
+    /** Records UI [slot] (1..[SLOT_COUNT]) as the last used one, by its disk number; minarch does this on save and load. */
     fun rememberSlot(slot: Int) {
-        synchronized(slotPointerLock) { File(root, paths.lastSlot).writeAtomically((slot - 1).toString().encodeToByteArray()) }
+        synchronized(slotPointerLock) { File(root, paths.lastSlot).writeAtomically(diskSlot(slot).toString().encodeToByteArray()) }
     }
 
-    fun readState(slot: Int): ByteArray? = readFirst(slot - 1)
+    fun readState(slot: Int): ByteArray? = readFirst(diskSlot(slot))
 
     fun writeThumb(slot: Int, bitmap: Bitmap) = thumbFile(slot).writeAtomically(pngBytes(bitmap))
 
-    /** The state for a disk slot (0..7 manual, [NxPaths.AUTO_SLOT] = auto-resume), or null if absent. */
+    /** The state for a disk slot (a manual one, [NxPaths.AUTO_SLOT] = auto-resume), or null if absent. */
     fun readSlotState(diskSlot: Int): ByteArray? =
         runCatching { readFirst(diskSlot) }.getOrNull()
 
@@ -136,10 +136,13 @@ class SaveStates(private val root: File, private val paths: NxPaths) {
 
     /** The last-used UI slot (1..[SLOT_COUNT]); 1 when unknown or when it was the auto-resume slot. */
     fun lastSlot(): Int = runCatching { File(root, paths.lastSlot).readText().trim().toInt() }
-        .getOrNull()?.takeIf { it in 0 until SLOT_COUNT }?.plus(1) ?: 1
+        .getOrNull()?.let { NxPaths.MANUAL_SLOTS.indexOf(it) }?.takeIf { it >= 0 }?.plus(1) ?: 1
 
     companion object {
         const val SLOT_COUNT = NxPaths.SLOT_COUNT
+
+        /** UI [slot]'s disk number. */
+        private fun diskSlot(slot: Int): Int = NxPaths.MANUAL_SLOTS[slot - 1]
 
         /** The long side a saved screenshot is scaled down to (never up): nx-redux's largest screen, 1280x720. */
         const val THUMB_MAX_EDGE = 1280

@@ -61,9 +61,9 @@ class NxPaths(
 
     private fun batteryName(format: SaveFormat, alt: String): String = SaveKeys.batteryName(format, alt)
 
-    /** minarch `SavePaths_state` (ma_save_paths.c:14-41); disk slots 0..7, auto = [AUTO_SLOT]. */
+    /** minarch `SavePaths_state` (ma_save_paths.c:14-41); disk slots [MANUAL_SLOTS], auto = [AUTO_SLOT]. */
     private fun stateName(format: StateFormat, slot: Int, alt: String = saveName): String {
-        require(slot in 0 until SLOT_COUNT || slot == AUTO_SLOT) { "slot $slot" }
+        require(isSlot(slot)) { "slot $slot" }
         val stem = minarchStem(alt)
         return when (format) {
             StateFormat.MINUI -> "$alt.st$slot"
@@ -79,7 +79,7 @@ class NxPaths(
 
     val minuiDir = ".userdata/shared/.minui/${CoreRegistry.handheldTag(tag)}"
     fun thumb(slot: Int): String {
-        require(slot in 0 until SLOT_COUNT || slot == AUTO_SLOT) { "slot $slot" }
+        require(isSlot(slot)) { "slot $slot" }
         return "$minuiDir/$romFileName.$slot.bmp"
     }
     val lastSlot = "$minuiDir/$romFileName.txt"
@@ -90,8 +90,21 @@ class NxPaths(
     val gameConfig = "$configDir/$romFileName.cfg"
 
     companion object {
-        const val SLOT_COUNT = 8
+        /** How many manual slots the handheld's menu lists (minarch's MENU_SLOT_COUNT), on disk 0 until this. */
+        const val HANDHELD_SLOT_COUNT = 8
+        /** How many manual slots the menu lists: the handheld's, then the phone-only ones. */
+        const val SLOT_COUNT = 99
+        /** How many phone-only manual slots follow, on disk from [FIRST_EXTRA_SLOT]; the handheld neither lists nor resumes them. */
+        const val EXTRA_SLOT_COUNT = SLOT_COUNT - HANDHELD_SLOT_COUNT
         const val AUTO_SLOT = 9
+        /** The first phone-only disk slot: past the numbers minarch keeps hidden, its RESUME_SLOT_DEFAULT and [AUTO_SLOT]. */
+        const val FIRST_EXTRA_SLOT = AUTO_SLOT + 1
+        /** The manual slots' disk numbers in menu order: the menu's slot n is entry n - 1. */
+        val MANUAL_SLOTS: List<Int> = (0 until HANDHELD_SLOT_COUNT) + (FIRST_EXTRA_SLOT until FIRST_EXTRA_SLOT + EXTRA_SLOT_COUNT)
+
+        fun isManualSlot(slot: Int): Boolean = slot in MANUAL_SLOTS
+        /** Whether a state or its picture may be named for disk [slot]: a manual slot or [AUTO_SLOT]. */
+        fun isSlot(slot: Int): Boolean = isManualSlot(slot) || slot == AUTO_SLOT
         const val PLATFORM = "android"
         const val RECENTS = ".userdata/shared/.minui/recent.txt"
         const val GAME_TIME_DB = ".userdata/shared/game_time.db"
