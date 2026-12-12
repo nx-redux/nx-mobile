@@ -303,7 +303,7 @@ internal fun UnitTileGrid(
     // The window of rows moves a row at a time, not every frame.
     val shown by remember(scroll, gridRows, g, tileH, pitch) { derivedStateOf { gamesGridRowsShown(scroll.value, gridRows, g, tileH, pitch) } }
 
-    val clipTop = homeGridClipTop()
+    val clipTop = homeGridClipTop(u)
     Box(Modifier.fillMaxWidth().height(g.viewBottom.dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-scroll.value - clipTop).dp.toPx() }) {
             for (r in shown) for (k in 0 until across) {

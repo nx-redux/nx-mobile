@@ -66,6 +66,7 @@ import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
 import com.nxredux.mobile.ui.nx.LauncherChrome
 import com.nxredux.mobile.ui.nx.TitleShown
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
+import com.nxredux.mobile.ui.nx.LocalTopRow
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.LocalFooterMode
 import com.nxredux.mobile.ui.nx.mainMenuBodyChrome
@@ -161,9 +162,14 @@ fun MainMenuScreen(
     // mode). Button hints ([LocalLauncherChrome]) shows or hides the hints in the bottom row.
     val shown = LocalLauncherChrome.current
     val chrome = remember(shown) { mainMenuBodyChrome(shown) }
+    // The top row, dropped with nothing in it ([LayoutToggles.topRowShown]): one tab's title, the tab words or name, an icon.
+    val topRow = shown.toggles.topRowShown(
+        words = mainMenuTitle(screen) != null || shown.toggles.tabWords || shown.toggles.tabName,
+        touchscreen = LocalHasTouchscreen.current, small = topIconsLayoutOnly(smallScreen(), LocalPortrait.current), kidsLock = onKidsLock != null,
+    )
     // A Minimal tab's selected name as last laid out: where B's morph lands.
     val minimalSelected = remember { MinimalSelected() }
-    CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS) {
+    CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS, LocalTopRow provides topRow) {
     // List, Minimal, Grid and a Carousel stood on end scroll vertically: a sideways swipe moves between the tabs
     // ([tabSwipe]). Home's Carousel and a horizontal one keep the swipe for their row, but one on past its end,
     // settled there, moves to the tab that way ([rememberCarouselEnds]); Home's row ends where its tools strip starts.
@@ -201,7 +207,7 @@ fun MainMenuScreen(
             }
         }
         // Every page one line under the tab words ([MenuTopRow]).
-        Column(Modifier.fillMaxSize().padding(top = MENU_TOP_ROW_ROOM)) {
+        Column(Modifier.fillMaxSize().padding(top = menuTopRowRoom())) {
             // One tap opens a console, collection or Tools tab tool; a game (Continue, a pin) and a Home pinned tool
             // take two ([mainRowTakesTwoTaps]).
             val tapOpens = remember(rows) { { i: Int -> !mainRowTakesTwoTaps(rows.getOrNull(i)) } }
@@ -345,6 +351,7 @@ internal fun MenuTopRow(
     titleModifier: Modifier = Modifier,   // on the title's text alone (a game list's: where a Minimal morph lands)
     titlePlace: (@Composable () -> Unit)? = null,   // after the title (a game list's "3 / 15")
 ) {
+    if (!LocalTopRow.current) return   // nothing in it: dropped, its room the content's
     val inset = nxPageInset()
     val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
     // The top row's ground, from the screen's top to its foot: the same on every tab, whatever passes under it. Its foot
@@ -414,6 +421,10 @@ internal const val MENU_TOP_ROW_ALPHA = 0.9f
 
 /** How far a tabbed page's body starts below the page's top: the tab words' line ([MenuTopRow]). */
 internal val MENU_TOP_ROW_ROOM: Dp = MENU_TAB_ROW_HEIGHT
+
+/** [MENU_TOP_ROW_ROOM] while the page has its top row ([LocalTopRow]); dropped, none: the body starts at the top. */
+@Composable
+internal fun menuTopRowRoom(): Dp = if (LocalTopRow.current) MENU_TOP_ROW_ROOM else 0.dp
 
 /** The tab words' row top: the row centred on the icons' line ([HOME_ICONS_CENTRE]). */
 internal val MENU_TOP_WORDS_TOP: Dp = HOME_ICONS_CENTRE.dp - MENU_TAB_ROW_HEIGHT / 2

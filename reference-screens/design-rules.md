@@ -74,8 +74,11 @@ The rules are in three layers, each adding to the one above:
   phone held upright. A small screen is a window under 360 dp tall ([SMALL_SCREEN_MAX_H]).
 - The tab words and the icons sit on one line and never jump between tabs. Nothing is placed by the old icons' line
   (38); the top row moves the icons with the words ([menuTopLift]).
-- The top row is visible at all times; Top row → Tabs may hide the tab words (the current tab's name stays, lit),
-  never the row, and Recent icon / Search icon may hide those icons. The tab row keeps no pad focus: L1 / R1 switch
+- The top row shows while anything is in it. Top row → Tabs may hide the tab words (the current tab's name stays,
+  lit, unless Tab name hides it too), and Recent / Search / Layout / Details icon may hide those icons. With nothing
+  left in it (no word, no icon the device draws, no Kids Mode lock; on a console's list no title name or count either)
+  the row is dropped as an empty bottom row is: the content starts 12 under the screen's edge ([HOME_EMPTY_ROW_EDGE]).
+  Settings decide this, never the selection, so moving never makes the content jump. The tab row keeps no pad focus: L1 / R1 switch
   tabs.
 - Each page's Info group (Home, Games and every game list, the Game Switcher) hides game info element by element on a
   phone's single screen only; on a tablet and on two screens everything shows. A hidden title part (Page title group)

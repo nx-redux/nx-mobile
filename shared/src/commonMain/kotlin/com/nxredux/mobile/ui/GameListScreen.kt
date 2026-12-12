@@ -84,6 +84,7 @@ import com.nxredux.mobile.shared.res.nav_icon_info
 import com.nxredux.mobile.shared.res.nav_icon_recent
 import com.nxredux.mobile.shared.res.nav_icon_search
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
+import com.nxredux.mobile.ui.nx.LocalTopRow
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
@@ -331,9 +332,17 @@ internal fun GameListFrame(
     // The hint bar as the main menu's tab row: on the page inset both sides, the tab row's height.
     val inset = nxPageInset()
     val bottomHints = !(chrome.emptyBarRoom || chrome.noBar)
-    CompositionLocalProvider(LocalCaptionTap provides captionTap, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT, LocalBottomHints provides bottomHints, LocalNxHintBarAlignEnd provides false) {
+    // The top row, dropped with nothing in it ([LayoutToggles.topRowShown]): the tab words or name on the Games tab, a
+    // console list's title, an icon.
+    val topRow = chrome.toggles.let { t ->
+        t.topRowShown(
+            words = if (tabbed) t.tabWords || t.tabName else titleShown.name || titleShown.count,
+            touchscreen = touchscreen, small = topIconsLayoutOnly(small, portraitNow), kidsLock = onKidsLock != null,
+        )
+    }
+    CompositionLocalProvider(LocalTopRow provides topRow, LocalCaptionTap provides captionTap, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT, LocalBottomHints provides bottomHints, LocalNxHintBarAlignEnd provides false) {
         Box(modifier.fillMaxSize().onGloballyPositioned { pageBox[0] = it }) {
-            Column(Modifier.fillMaxSize().padding(top = MENU_TOP_ROW_ROOM)) {
+            Column(Modifier.fillMaxSize().padding(top = menuTopRowRoom())) {
                 when (style) {
                     MenuStyle.GRID -> if (homeGrid != null) Box(Modifier.weight(1f)) { homeGrid() }
                     // Carousel and Backdrop: the selected game's name and [info] in the caption at the centre item

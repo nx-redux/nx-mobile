@@ -385,7 +385,10 @@ internal fun rememberMenuLook(state: AppState, screen: Screen): MenuLook {
         MenuLook(
             colors, st.menuButtonHints, st.menuHomeStats,
             st.showNetplayHint, st.optionTextSize.ofListLabel, st.unselectedArt, st.appIconStyle,
-            layoutToggles(st.infoHidden, st.titleHidden, st.menuTabWords, st.menuRecentIcon, st.menuSearchIcon, st.menuTabName),
+            layoutToggles(
+                st.infoHidden, st.titleHidden, st.menuTabWords, st.menuRecentIcon, st.menuSearchIcon, st.menuTabName,
+                st.gameListLayoutOptions, st.gameListAchievementsPanel,
+            ),
         )
     }
 }
@@ -720,7 +723,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
                         // Home on a game with details: its Details panel, by the info icon or X.
-                        onPanel = state::toggleRaPanel.takeIf { s.category == MenuCategory.HOME && homePanel },
+                        onPanel = state::toggleRaPanel.takeIf { s.category == MenuCategory.HOME && homePanel && toggles.detailsIcon },   // Top row → Details icon
                         panelOpen = raPanelHome != null, panelLabel = panelLabel(state.dualMenu.collectAsState().value),
                         raSignedIn = state.settings.raToken != null,
                         controllerArt = state.settings.consoleArt == ConsoleArt.CONTROLLER,

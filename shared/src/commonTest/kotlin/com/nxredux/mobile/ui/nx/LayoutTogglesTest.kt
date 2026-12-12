@@ -37,4 +37,19 @@ class LayoutTogglesTest {
         assertEquals(listOf(InfoShown.ALL, InfoShown.ALL, InfoShown.ALL), listOf(off.home, off.games, off.switcher))
         assertEquals(false, off.tabWords)
     }
+
+    // The top row stays while anything in it shows: a word (the tabs, the tab's name, a list's title), an icon the
+    // device draws (touchscreen only; Recent and Search not on a small screen), or Kids Mode's lock. Settings decide,
+    // never the selection, so the content never jumps as the selection moves.
+    @Test fun the_top_row_drops_only_with_nothing_in_it() {
+        val none = LayoutToggles.ALL.copy(tabWords = false, tabName = false, recentIcon = false, searchIcon = false, layoutIcon = false, detailsIcon = false)
+        assertEquals(false, none.topRowShown(words = false, touchscreen = true, small = false, kidsLock = false))
+        assertEquals(true, none.topRowShown(words = true, touchscreen = true, small = false, kidsLock = false))
+        assertEquals(true, none.topRowShown(words = false, touchscreen = true, small = false, kidsLock = true))
+        assertEquals(true, none.copy(detailsIcon = true).topRowShown(words = false, touchscreen = true, small = false, kidsLock = false))
+        assertEquals(false, none.copy(detailsIcon = true).topRowShown(words = false, touchscreen = false, small = false, kidsLock = false))   // no icons drawn
+        assertEquals(false, none.copy(recentIcon = true, searchIcon = true).topRowShown(words = false, touchscreen = true, small = true, kidsLock = false))
+        assertEquals(true, none.copy(searchIcon = true).topRowShown(words = false, touchscreen = true, small = false, kidsLock = false))
+        assertEquals(true, LayoutToggles.ALL.topRowShown(words = false, touchscreen = true, small = false, kidsLock = false))
+    }
 }

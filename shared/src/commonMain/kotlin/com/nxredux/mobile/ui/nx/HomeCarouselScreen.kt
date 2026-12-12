@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.settings.VerticalListAlignment
-import com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM
 import androidx.compose.runtime.CompositionLocalProvider
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.BackdropGame
@@ -177,7 +176,7 @@ internal fun homeCarouselMenu(row: MainRow?, tabMenu: Boolean = false): Boolean 
 
 /** A Carousel's box on Home's frame: from just under the tab words ([homeUntitledTop]) to the bottom row's top ([homeViewBottom]). */
 internal fun carouselBox(u: HomeUnits, hasTools: Boolean): Modifier =
-    Modifier.fillMaxSize().liftedBy(MENU_TOP_ROW_ROOM).padding(top = homeUntitledTop(u).dp, bottom = (u.h - homeViewBottom(u, hasTools)).dp)
+    Modifier.fillMaxSize().liftedBy(homeTopRowRoom(u).dp).padding(top = homeUntitledTop(u).dp, bottom = (u.h - homeViewBottom(u, hasTools)).dp)
 
 /**
  * A Carousel's grounds on Home's frame: the bottom row's, and stood on end ([vertical]), where items run on under the

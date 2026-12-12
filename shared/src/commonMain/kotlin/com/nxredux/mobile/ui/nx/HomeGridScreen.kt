@@ -128,7 +128,7 @@ internal fun HomeGridScreen(
         val mode = LocalUnselectedArt.current
         // The grid, clipped at the strip's margin: rows scroll under the top block and into the bottom fade.
         // A handheld's rows run on to the screen's edge, under the bottom band when it shows; the scroll keeps to [viewBottom].
-        val clipTop = if (tv) 0f else homeGridClipTop()
+        val clipTop = if (tv) 0f else homeGridClipTop(u)
         // A tablet's rows run on under the bottom fade to the dock's margin, so the fade has them to fade over.
         Box(Modifier.fillMaxWidth().height((if (tv) homeDockTop(u) - HOME_STRIP_MARGIN else u.h).dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
             Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-scroll.value - clipTop).dp.toPx() }) {
