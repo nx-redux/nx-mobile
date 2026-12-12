@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
@@ -165,9 +166,11 @@ internal fun SetupBlockPage(
                                     Spacer(Modifier.height(if (lines.isNotEmpty()) SETUP_ROWS_GAP - 16.dp else SETUP_ROWS_GAP - 12.dp))
                                     Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                                         val listState = rememberLazyListState()
-                                        // The pad's steps through the picture under the rows: a third of the room a step.
+                                        // The pad's steps through the picture under the rows: a third of the room a step. Each
+                                        // its own job: a scroll the list starts (keeping a newly selected row in view) cancels
+                                        // a step under way, and that must not end the collecting.
                                         LaunchedEffect(listState, pictureScroll) {
-                                            pictureScroll?.collect { dir -> listState.animateScrollBy(dir * listState.layoutInfo.viewportSize.height / 3f) }
+                                            pictureScroll?.collect { dir -> launch { listState.animateScrollBy(dir * listState.layoutInfo.viewportSize.height / 3f) } }
                                         }
                                         LaunchedEffect(listState, list.size) {
                                             snapshotFlow {
@@ -177,9 +180,7 @@ internal fun SetupBlockPage(
                                             }.collect(onPictureView)
                                         }
                                         NxSettingsList(
-                                            // The pad on the bottom row's buttons: the picture under the rows comes into view
-                                            // (the list keeps its footer item in view, no row lit), as a touch scroll would bring it.
-                                            list, if (selected >= list.size && picture != null && !side) list.size else listSelected, onSelect, onRow, onSetting,
+                                            list, listSelected, onSelect, onRow, onSetting,
                                             footer = picture?.takeIf { !side }?.let { layoutPictureFooter(it, pictureAspect) }, listState = listState,
                                         )
                                     }
