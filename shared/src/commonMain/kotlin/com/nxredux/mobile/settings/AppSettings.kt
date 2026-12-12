@@ -645,8 +645,9 @@ interface AppSettings {
         set(@Suppress("UNUSED_PARAMETER") value) {}
 
     /**
-     * The DS / 3DS pad's mic button shown (the in-game Mic tile): hidden, the row closes up without it and the game hears
-     * nothing. Off by default. Defaulted, like [debugLog].
+     * The one switch for every DS / 3DS game's mic button, before it became each game's Game Settings → Audio row: only
+     * read, as those games' default ([com.nxredux.mobile.options.AudioOptions.micButtonDefaults]), so a button turned on
+     * stays shown. Defaulted, like [debugLog].
      */
     var micButtonShown: Boolean
         get() = false

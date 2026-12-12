@@ -1,5 +1,6 @@
 package com.nxredux.mobile.runner
 
+import com.nxredux.mobile.options.AudioOptions
 import com.nxredux.mobile.layout.DeviceTraits
 import android.app.ActivityManager
 import android.content.Context
@@ -697,7 +698,9 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     n3dsDownloadPlayConfigs(rowDefaults, console, perGame)
                 }
                 // The mapping reads both files: a game file without its own lines keeps the console's.
-                CoreConfig.resolve(descriptorDefaults, consoleFile, gameFile, forcedOptions, hiddenValues) to ButtonMap.fromFiles(perGame, console, tag)
+                // The retired mic button switch stands in for a DS / 3DS game with no choice of its own.
+                CoreConfig.resolve(descriptorDefaults + AudioOptions.micButtonDefaults(tag, settings.micButtonShown), consoleFile, gameFile, forcedOptions, hiddenValues) to
+                    ButtonMap.fromFiles(perGame, console, tag)
             }
             configSource = resolved.source
             lockedOptions = resolved.locked

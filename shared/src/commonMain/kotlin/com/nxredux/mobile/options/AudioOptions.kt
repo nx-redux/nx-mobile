@@ -90,6 +90,13 @@ object AudioOptions {
     /** Whether saved [values] show the pad's mic button. */
     fun micButtonShown(values: Map<String, String>): Boolean = values[MIC_BUTTON] == MIC_SHOW
 
+    /**
+     * The retired one-for-every-game switch as a default: on ([legacyShown]), a DS / 3DS game without its own choice shows
+     * the button, as it did; else nothing (the row's Hide).
+     */
+    fun micButtonDefaults(tag: String, legacyShown: Boolean): Map<String, String> =
+        if (legacyShown && (NdsOptions.appliesTo(tag) || N3dsOptions.appliesTo(tag))) mapOf(MIC_BUTTON to MIC_SHOW) else emptyMap()
+
     /** The stored Mic button value for [shown]. */
     fun micButtonToggled(shown: Boolean): String = if (shown) MIC_SHOW else MIC_HIDE
 

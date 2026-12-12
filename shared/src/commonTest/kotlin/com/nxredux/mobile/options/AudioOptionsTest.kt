@@ -74,4 +74,15 @@ class AudioOptionsTest {
         assertEquals("show", AudioOptions.micButtonToggled(true))
         assertEquals("hide", AudioOptions.micButtonToggled(false))
     }
+
+    // The old switch (one for every DS / 3DS game) on: games without their own choice show the button, as before.
+    @Test fun the_old_switch_on_seeds_show() {
+        assertEquals(mapOf(AudioOptions.MIC_BUTTON to "show"), AudioOptions.micButtonDefaults("NDS", legacyShown = true))
+        assertEquals(mapOf(AudioOptions.MIC_BUTTON to "show"), AudioOptions.micButtonDefaults("3DS", legacyShown = true))
+        assertEquals(emptyMap(), AudioOptions.micButtonDefaults("NDS", legacyShown = false))
+        assertEquals(emptyMap(), AudioOptions.micButtonDefaults("GBA", legacyShown = true))
+        val ds = com.nxredux.mobile.runner.CoreRegistry.forTag("NDS")!!
+        val page = EmulatorSettings.page("NDS", ds, null, ds.defaultOptions + AudioOptions.micButtonDefaults("NDS", true), null, null, forGame = true)
+        assertEquals("show", page.console.first { it.option.key == AudioOptions.MIC_BUTTON }.value)
+    }
 }
