@@ -219,7 +219,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         val kept = " Its room stays empty, so nothing moves."
         when (row.title?.element) {
             TitleElement.NAME -> SettingText("The name over the page", when (row.title.page) {
-                TitlePage.GAMES -> "The selected game's console over its name on the Games tab, and the title of a list such as Recent or a search."
+                TitlePage.GAMES -> "On the Games tab the selected game's name over the Grid and its console over a Carousel's name, and the title of a list such as Recent or a search."
                 TitlePage.CONSOLES -> "The selected console's name on the tab, and the title of a console's game list."
                 TitlePage.COLLECTIONS -> "The selected collection's name on the tab, and the title of a collection's game list."
                 TitlePage.TOOLS -> "The selected tool's name on the tab."

@@ -207,12 +207,13 @@ fun GameListScreen(
             tabRow = tabRow, topTabs = topTabs, onKidsLock = onKidsLock, titleFor = titleFor, titlePage = titlePage, panelDual = panelDual, headerInfo = headerInfo,
             captionLayoutInfo = captionLayoutInfo, synopsis = synopsis, tablet = tablet, onFrame = onFrame, entryAt = { entries.getOrNull(it) }, placeOf = { placeLabel(index.value(), entries.size) },
             homeGrid = {
-                val countShown = LocalLauncherChrome.current.toggles.title(com.nxredux.mobile.settings.TitlePage.GAMES).count
+                val games = LocalLauncherChrome.current.toggles.title(TitlePage.GAMES)
+                val countShown = games.count
                 GamesGridScreen(
                     entries, { index.value() }, onSelect, onOpen, onLongPress, onGridLayout, headerInfo ?: info,
                     // A console or collection list has the place in its top row, after the title: not again here.
                     { if (tabRow != null && countShown) placeLabel(index.value(), entries.size) else null },
-                    layoutKey = layoutKey, art = gridArt, console = tabRow != null, tablet = tablet, onFrame = onFrame,
+                    layoutKey = layoutKey, art = gridArt, console = tabRow != null, nameShown = gamesGridNameShown(tabRow != null, games), tablet = tablet, onFrame = onFrame,
                 )
             },
         )
@@ -605,6 +606,12 @@ internal fun listTitlePage(source: ListSource): TitlePage = when (source) {
     is ListSource.Filtered -> listTitlePage(source.parent)
     else -> TitlePage.GAMES
 }
+
+/**
+ * Whether the Games tab's Grid draws the selected game's name over it: the Games page's Name ([games]) decides on the
+ * tab; a console's or collection's list keeps it (its Name hides the list's own title).
+ */
+internal fun gamesGridNameShown(tab: Boolean, games: com.nxredux.mobile.ui.nx.TitleShown): Boolean = !tab || games.name
 
 /** A game list's chrome on two screens ([dual]): Extra info off, since the top screen shows the selected game's stats. */
 internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChrome =

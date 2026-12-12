@@ -118,6 +118,7 @@ internal fun GamesGridScreen(
     onColumns: (Int) -> Unit, line: () -> List<InfoLine>, place: () -> String?,
     modifier: Modifier = Modifier, layoutKey: Any? = null, art: GridArt = GridArt.SQUARE,
     console: Boolean = false,   // the Games tab's: the console in the name line's second line
+    nameShown: Boolean = true,   // the selected game's name drawn (Page title → Name; hidden, its room kept)
     tablet: TabletGameFacts? = null,   // a tablet: Home's details area over the grid ([TabletGameDetails]), no name line
     onFrame: (HomeFrame) -> Unit = {},  // the body's frame as laid out: whether this page is a tablet's
 ) {
@@ -148,7 +149,7 @@ internal fun GamesGridScreen(
             else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = TILE_RADIUS, modifier = at)
         }
         if (tv) entries.getOrNull(selection())?.let { TabletGameDetails(it, tablet!!, u) }
-        else GamesTopBlock(entries, selection, line, place, u, console)
+        else GamesTopBlock(entries, selection, line, place, u, console, nameShown)
     }
 }
 
@@ -356,7 +357,9 @@ private val TILE_RADIUS = 8.dp
  * title) and its stats line ([line]: achievements, details, play time), so the name keeps the first line whole.
  */
 @Composable
-private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, console: Boolean) {
+private fun GamesTopBlock(
+    entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, console: Boolean, nameShown: Boolean,
+) {
     if (!u.nameLine) return
     val entry = entries.getOrNull(selection()) ?: return
     val colors = LocalNxColors.current
@@ -367,7 +370,7 @@ private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () 
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                HomeNameText(entry.shown, colors.accent, Modifier.weight(1f, fill = false))
+                HomeNameText(entry.shown, colors.accent, Modifier.weight(1f, fill = false).graphicsLayer { alpha = if (nameShown) 1f else 0f })
                 // At the name's size, so the line sits level, after the separator dot.
                 place()?.let {
                     HomeNameText(INFO_SEPARATOR + it, colors.hint, softWrap = false, overflow = TextOverflow.Clip)

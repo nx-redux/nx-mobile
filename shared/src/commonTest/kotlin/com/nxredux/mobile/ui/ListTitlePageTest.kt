@@ -16,4 +16,13 @@ class ListTitlePageTest {
         assertEquals(TitlePage.GAMES, listTitlePage(ListSource.Recent))
         assertEquals(TitlePage.GAMES, listTitlePage(ListSource.Search("zel")))
     }
+
+    // The Games tab's Grid is titled by the selected game's name: the Games page's Name hides it, its room kept. A
+    // console's or collection's list keeps it there (its Name hides the list's own title).
+    @Test fun the_games_tab_grid_name_follows_the_games_page_name() {
+        val hidden = com.nxredux.mobile.ui.nx.TitleShown(name = false, count = true)
+        assertEquals(false, gamesGridNameShown(tab = true, games = hidden))
+        assertEquals(true, gamesGridNameShown(tab = true, games = com.nxredux.mobile.ui.nx.TitleShown.ALL))
+        assertEquals(true, gamesGridNameShown(tab = false, games = hidden))
+    }
 }
