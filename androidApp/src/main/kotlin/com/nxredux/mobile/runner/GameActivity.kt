@@ -2616,6 +2616,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         if (res3d.applies()) res3d.offer(sizeChange = false)
     }
 
+    override val wholePictureScale: Int?
+        get() = res3d.value?.takeIf { res3d.console == Res3dConsole.PS1 || res3d.console == Res3dConsole.PS2 || res3d.console == Res3dConsole.SATURN }
+
     override fun publishMenuFrontend() {
         withMenu {
             it.setFrontend(frontendValues, renderer.overlayNames(), menuLocked(), gameTag, overlayAvailable = !renderer.ndsSplit)
