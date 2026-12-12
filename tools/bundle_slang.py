@@ -5,7 +5,7 @@
 
 Each preset in PRESETS is copied to androidApp/src/main/assets/shaders/slang/ with every file it needs (its passes,
 their #includes, its lookup textures, the presets it #references), unmodified and in the upstream layout; the folder
-is rebuilt whole. A preset made for the console's own picture (all but FULL) is saved as <name>-native.slangp: the app
+is rebuilt whole, but for the files another section of LICENSES.md lists under `slang/` (added by hand). A preset made for the console's own picture (all but FULL) is saved as <name>-native.slangp: the app
 feeds it the native picture by that word. The "libretro slang-shaders" section of the shaders' LICENSES.md is rewritten to list the files and
 the checkout's commit. BundledSlangTest then checks every preset is complete.
 """
@@ -81,18 +81,22 @@ def main():
     for preset in PRESETS:
         closure(library, preset + ".slangp", seen)
     native = {p + ".slangp": p + "-native.slangp" for p in PRESETS if p not in FULL}
+    licenses = os.path.join(SHADERS, "LICENSES.md")
+    text = open(licenses).read()
+    head = text[:text.index(SECTION)] if SECTION in text else text.rstrip("\n") + "\n\n"
     out = os.path.join(SHADERS, "slang")
+    kept = {p: open(os.path.join(out, p), "rb").read() for p in re.findall(r"`slang/([^`]+)`", head) if os.path.isfile(os.path.join(out, p))}
     if os.path.isdir(out):
         shutil.rmtree(out)
+    for path, data in kept.items():
+        os.makedirs(os.path.dirname(os.path.join(out, path)), exist_ok=True)
+        open(os.path.join(out, path), "wb").write(data)
     for path in sorted(seen):
         dest = os.path.join(out, native.get(path, path))
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         shutil.copyfile(os.path.join(library, path), dest)
     shipped = sorted(native.get(p, p) for p in seen)
 
-    licenses = os.path.join(SHADERS, "LICENSES.md")
-    text = open(licenses).read()
-    head = text[:text.index(SECTION)] if SECTION in text else text.rstrip("\n") + "\n\n"
     section = "%s\n\nFrom https://github.com/libretro/slang-shaders (master, commit %s),\ncopied under `slang/` with " \
               "the upstream relative layout:\n\n%s" % (SECTION, commit, "".join("- `slang/%s`\n" % p for p in shipped))
     open(licenses, "w").write(head + section)
