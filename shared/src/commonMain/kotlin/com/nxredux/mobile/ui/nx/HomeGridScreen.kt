@@ -158,7 +158,7 @@ internal fun HomeGridScreen(
         // The grid's two fades, each only with more of it beyond: rows above (scrolled) and rows below (short of the end).
         val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
         val more by remember(scroll, maxScroll) { derivedStateOf { scroll.value < maxScroll - 0.5f } }
-        if (scrolled) HomeTopFade(g.viewTop, top = if (tv) 0f else homeDetailsTop(u))
+        if (scrolled) HomeTopFade(g.viewTop, top = if (tv) 0f else homeTopFadeTop(u))
         if (tv) {
             HomeBottomFade(homeDockTop(u) - HOME_STRIP_MARGIN, fade = more)
             HomeDock(rows, end, view, stats, monthCells, mostPictures.urls.firstOrNull(), selection, u, onSelect, onOpen, onLongPress)

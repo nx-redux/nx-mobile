@@ -129,7 +129,7 @@ internal fun FramedListBody(
 /** A framed List's two overlay fades ([FramedListBody]), each only with rows beyond it ([more]: above, below), and the bottom row's ground. */
 @Composable
 internal fun FramedListFades(u: HomeUnits, more: Pair<Boolean, Boolean>, hasTools: Boolean) {
-    if (more.first) HomeTopFade(homeDetailsTop(u), top = homeDetailsTop(u))
+    if (more.first) HomeTopFade(homeDetailsTop(u), top = homeTopFadeTop(u))
     HomeBottomBand(u, hasTools = hasTools, fade = more.second)
 }
 

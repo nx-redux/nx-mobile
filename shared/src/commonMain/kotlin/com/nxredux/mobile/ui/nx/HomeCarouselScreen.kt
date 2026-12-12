@@ -185,7 +185,7 @@ internal fun carouselBox(u: HomeUnits, hasTools: Boolean): Modifier =
 @Composable
 internal fun CarouselGrounds(u: HomeUnits, hasTools: Boolean, vertical: Boolean, index: () -> Int, count: Int) {
     val i = index()
-    if (vertical && i > 0) HomeTopFade(homeDetailsTop(u), top = homeDetailsTop(u))
+    if (vertical && i > 0) HomeTopFade(homeDetailsTop(u), top = homeTopFadeTop(u))
     HomeBottomBand(u, hasTools, fade = vertical && i < count - 1)
 }
 

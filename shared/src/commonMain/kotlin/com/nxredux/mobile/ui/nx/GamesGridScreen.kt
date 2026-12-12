@@ -321,7 +321,7 @@ internal fun UnitTileGrid(
     // The two fades, each only with more of the grid beyond it.
     val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
     val more by remember(scroll, maxScroll) { derivedStateOf { scroll.value < maxScroll - 0.5f } }
-    if (scrolled) HomeTopFade(g.viewTop, top = homeDetailsTop(u))
+    if (scrolled) HomeTopFade(g.viewTop, top = homeTopFadeTop(u))
     HomeBottomFade(g.viewBottom, fade = more)
 }
 

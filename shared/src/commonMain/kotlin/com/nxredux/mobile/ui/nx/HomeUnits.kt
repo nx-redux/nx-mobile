@@ -69,6 +69,12 @@ private fun homeNameFoot(u: HomeUnits): Float = homeDetailsTop(u) + homeDetailsH
 /** The first grid row's top: [HOME_NAME_GAP] under the name's line, room for the selection ring. */
 internal fun homeGridTop(u: HomeUnits): Float = homeNameFoot(u) + HOME_NAME_GAP
 
+/**
+ * Where a tabbed page's top fade's ground starts in its body ([HomeTopFade]'s top): on the top row's foot, or with the
+ * row dropped at the body's top, so nothing shows unfaded between the screen's edge and the fade.
+ */
+internal fun homeTopFadeTop(u: HomeUnits): Float = if (u.topRow) homeDetailsTop(u) else 0f
+
 /** Where a grid's clip starts in a tabbed page's body: the screen's top, so rows run on under the top row as under the bottom row. */
 internal fun homeGridClipTop(u: HomeUnits): Float = if (u.topRow) -MENU_TOP_ROW_ROOM.value else 0f
 

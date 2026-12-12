@@ -92,4 +92,13 @@ class PinnedSheetColsTest {
         assertEquals(-com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM.value, homeGridClipTop(shown))
         assertTrue(homeGridTop(dropped) + homeTopRowRoom(dropped) < homeGridTop(shown) + homeTopRowRoom(shown))   // the grid starts higher on the page
     }
+
+    // The top fade's ground starts on the top row's foot; with the row dropped, at the body's top, so nothing shows
+    // unfaded between the screen's edge and the fade.
+    @Test fun a_dropped_top_row_starts_the_top_fade_at_the_top() {
+        val shown = homeUnits(HomeFrame(400f, 800f, true, edge = 12f))
+        val dropped = homeUnits(HomeFrame(400f, 800f, true, edge = 12f, topRow = false))
+        assertEquals(homeDetailsTop(shown), homeTopFadeTop(shown))
+        assertEquals(0f, homeTopFadeTop(dropped))
+    }
 }
