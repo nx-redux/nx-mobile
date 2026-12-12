@@ -70,4 +70,12 @@ class GameListTopStatsTest {
         assertFalse(gameCaptionEmpty(tab = true, title = none, info = off.copy(description = true)))
         assertFalse(gameCaptionEmpty(tab = true, title = none, info = off.copy(playTime = true)))
     }
+
+    // A Consoles, Collections or Tools Grid's name line goes with its Name and Count both hidden.
+    @Test fun a_tab_grid_name_line_goes_with_its_name_and_count_hidden() {
+        val none = com.nxredux.mobile.ui.nx.TitleShown(name = false, count = false)
+        assertFalse(com.nxredux.mobile.ui.nx.tabGridNameLineShown(none))
+        assertTrue(com.nxredux.mobile.ui.nx.tabGridNameLineShown(none.copy(name = true)))
+        assertTrue(com.nxredux.mobile.ui.nx.tabGridNameLineShown(none.copy(count = true)))
+    }
 }

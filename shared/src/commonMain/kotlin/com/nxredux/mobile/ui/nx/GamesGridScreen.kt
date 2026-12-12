@@ -193,7 +193,9 @@ internal fun TabGridScreen(
     titleShown: TitleShown = TitleShown.ALL,   // the tab's Page title: its name and count
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+        // The name line goes with its Name and Count both hidden, the grid taking its room.
+        val frame = homeFrameHere(squareIsPortrait = true)?.let { it.copy(nameLine = it.nameLine && tabGridNameLineShown(titleShown)) }
+            ?: return@BoxWithConstraints
         // Tools: the drawer's smaller fixed tiles, the block centred ([toolsGridUnits]); the rest Home's landscape units.
         val small = smallScreen()
         val u = remember(frame, square, tiles.size, small) { homeUnits(frame).let { if (square) toolsGridUnits(it, tiles.size, small) else gamesGridUnits(it, GridArt.LANDSCAPE) } }
@@ -240,6 +242,9 @@ internal fun toolsCentred(g: HomeGridGeometry, u: HomeUnits, count: Int, across:
     val room = g.viewBottom - g.top
     return if (blockH >= room) g else g.copy(top = g.top + (room - blockH) / 2)
 }
+
+/** Whether a Consoles, Collections or Tools Grid keeps its name line: its Name or its Count shows. */
+internal fun tabGridNameLineShown(shown: TitleShown): Boolean = shown.name || shown.count
 
 /** [TabGridScreen]'s name line: the selected tile's name, then its games or a tool's place, as Home Grid's line. */
 @Composable
