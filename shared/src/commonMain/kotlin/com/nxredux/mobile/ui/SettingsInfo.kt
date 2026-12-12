@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.TitleElement
+import com.nxredux.mobile.settings.TitlePage
 import com.nxredux.mobile.settings.InfoElement
 import com.nxredux.mobile.ui.nx.HomeShelf
 import com.nxredux.mobile.ui.nx.NxButton
@@ -214,10 +215,23 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     )
     SettingsKind.RECENT_ICON -> SettingText("The Recent icon in the top row", "Hide removes the Recent icon from the top row. SELECT still opens Recent.")
     SettingsKind.SEARCH_ICON -> SettingText("The Search icon in the top row", "Hide removes the Search icon from the top row. START still opens Search.")
-    SettingsKind.TITLE_SHOWN -> when (row.title?.element) {
-        TitleElement.NAME -> SettingText("The name over the page", "A game list's console or collection name, or the selected item's name on a tab. Its room stays empty, so nothing moves.")
-        TitleElement.COUNT -> SettingText("Where you are in the list", "The place and the total, such as 3 / 15, or a console's or collection's game count. Its room stays empty, so nothing moves.")
-        null -> SettingText("")
+    SettingsKind.TITLE_SHOWN -> {
+        val kept = " Its room stays empty, so nothing moves."
+        when (row.title?.element) {
+            TitleElement.NAME -> SettingText("The name over the page", when (row.title.page) {
+                TitlePage.GAMES -> "The selected game's console over its name on the Games tab, and the title of a list such as Recent or a search."
+                TitlePage.CONSOLES -> "The selected console's name on the tab, and the title of a console's game list."
+                TitlePage.COLLECTIONS -> "The selected collection's name on the tab, and the title of a collection's game list."
+                TitlePage.TOOLS -> "The selected tool's name on the tab."
+            } + kept)
+            TitleElement.COUNT -> SettingText("Where you are in the list", when (row.title.page) {
+                TitlePage.GAMES -> "Your place and the total, such as 3 / 15, on the Games tab and lists such as Recent or a search."
+                TitlePage.CONSOLES -> "A console's game count on the tab, and your place in its game list, such as 3 / 15."
+                TitlePage.COLLECTIONS -> "A collection's game count on the tab, and your place in its game list, such as 3 / 15."
+                TitlePage.TOOLS -> "Your place and the total, such as 3 / 15."
+            } + kept)
+            null -> SettingText("")
+        }
     }
     SettingsKind.INFO_SHOWN -> {
         val all = " On a tablet and on two screens everything shows."

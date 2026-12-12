@@ -106,6 +106,11 @@ class SettingsTouchRowsTest {
         assertTrue("START" in settingsTouchRow(SettingsRow(SettingsKind.SEARCH_ICON, "Search icon", "Show"), null).fullInfo)
         val count = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, "Count", "Show", title = TitleKey(TitlePage.CONSOLES, TitleElement.COUNT)), null)
         assertTrue("game count" in count.fullInfo, count.fullInfo)
+        // A collection's Name covers its game list's title too; the Games page's only the Games tab's.
+        val name = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, "Name", "Show", title = TitleKey(TitlePage.COLLECTIONS, TitleElement.NAME)), null)
+        assertTrue("collection's game list" in name.fullInfo, name.fullInfo)
+        val games = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, "Name", "Show", title = TitleKey(TitlePage.GAMES, TitleElement.NAME)), null)
+        assertTrue("Games tab" in games.fullInfo, games.fullInfo)
     }
 
     // No help, reset or onboarding text names the Extra info row: each page's Info group took its place.

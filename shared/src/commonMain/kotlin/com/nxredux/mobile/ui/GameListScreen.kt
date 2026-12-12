@@ -85,6 +85,7 @@ import com.nxredux.mobile.shared.res.nav_icon_recent
 import com.nxredux.mobile.shared.res.nav_icon_search
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.LocalTopRow
+import com.nxredux.mobile.settings.TitlePage
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
@@ -171,6 +172,7 @@ fun GameListScreen(
     topTabs: (@Composable (iconCount: Int) -> Unit)? = null,   // the Games tab: the tab words on the top line ([MenuTopRow])
     onKidsLock: (() -> Unit)? = null,     // the Games tab in a Kids play window: the lock icon, as the main menu's
     titleFor: (() -> String)? = null,     // the Games tab: its title as it is now (the highlighted game's console), read where drawn
+    titlePage: TitlePage = TitlePage.GAMES,   // the Page title group its title follows ([listTitlePage])
 ) {
     val index = rememberUpdatedState(selectedIndex)
     val resume = rememberUpdatedState(canResume)
@@ -202,7 +204,7 @@ fun GameListScreen(
             emptyText = emptyText.takeIf { entries.isEmpty() }, artBox = artBox,
             onSearch = onSearch, onLayout = onLayout, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
             onPanel = onPanel, panelOn = panelLatest, panelOpen = panelOpen, minimalOpening = minimalOpening,
-            tabRow = tabRow, topTabs = topTabs, onKidsLock = onKidsLock, titleFor = titleFor, panelDual = panelDual, headerInfo = headerInfo,
+            tabRow = tabRow, topTabs = topTabs, onKidsLock = onKidsLock, titleFor = titleFor, titlePage = titlePage, panelDual = panelDual, headerInfo = headerInfo,
             captionLayoutInfo = captionLayoutInfo, synopsis = synopsis, tablet = tablet, onFrame = onFrame, entryAt = { entries.getOrNull(it) }, placeOf = { placeLabel(index.value(), entries.size) },
             homeGrid = {
                 val countShown = LocalLauncherChrome.current.toggles.title(com.nxredux.mobile.settings.TitlePage.GAMES).count
@@ -281,6 +283,7 @@ internal fun GameListFrame(
     topTabs: (@Composable (iconCount: Int) -> Unit)? = null,   // the Games tab: the tab words on the top line
     onKidsLock: (() -> Unit)? = null,   // the Games tab: the main menu's lock icon (a Kids play window)
     titleFor: (() -> String)? = null,   // the Games tab: [title] as it is now, read only where it is drawn
+    titlePage: TitlePage = TitlePage.GAMES,   // the Page title group its title follows ([listTitlePage])
     placeOf: () -> String? = { null },   // the selected game's place in the list ([placeLabel]), after the title; read only where drawn
     panelDual: Boolean = false,   // two screens: the panel's icon is the trophy ([gameListTitleIcons])
     headerInfo: (() -> List<InfoLine>)? = null,   // the header's line under the title; null: [info] as it is
@@ -295,8 +298,8 @@ internal fun GameListFrame(
     val chrome = LocalLauncherChrome.current
     val tabbed = tabRow != null
     val titleOf = remember(title, titleFor) { titleFor ?: { title } }
-    // Every game list's Page title (the Games page's): each part hidden keeps its room.
-    val titleShown = chrome.toggles.title(com.nxredux.mobile.settings.TitlePage.GAMES)
+    // The list's Page title ([listTitlePage]): each part hidden keeps its room.
+    val titleShown = chrome.toggles.title(titlePage)
     // Read only where drawn, and rebuilt only when the panel's icon or a hint's own icon comes or goes, not on every step.
     val touch = touchOnly()
     val touchscreen = LocalHasTouchscreen.current
@@ -591,6 +594,17 @@ internal fun gameListHeaderLine(facts: List<InfoLine>): List<InfoLine> {
  */
 internal fun gameListHeaderFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta, shown: com.nxredux.mobile.ui.nx.InfoShown): List<InfoLine> =
     game?.let { gameListHeaderLine(shownInfo(gameInfoFor(gameInfo, now, it, full = true, meta), shown)) }.orEmpty()
+
+/**
+ * The Page title group a game list's title follows: a console's list is named after the console, a collection's after
+ * the collection, so each follows that tab's (Name its title, Count its place); every other list the Games page's.
+ */
+internal fun listTitlePage(source: ListSource): TitlePage = when (source) {
+    is ListSource.Console -> TitlePage.CONSOLES
+    is ListSource.Collection -> TitlePage.COLLECTIONS
+    is ListSource.Filtered -> listTitlePage(source.parent)
+    else -> TitlePage.GAMES
+}
 
 /** A game list's chrome on two screens ([dual]): Extra info off, since the top screen shows the selected game's stats. */
 internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChrome =
