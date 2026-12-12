@@ -33,7 +33,7 @@ object ConsoleSettings {
         WiiuOptions.appliesTo(tag) -> WiiuOptions.tableFor(wiiuWide) + WiiuOptions.motionRow + resolutionRows(Res3dConsole.CEMU, displayMax) + WiiuOptions.localOnlineRow
         Ps2Options.appliesTo(tag) -> Ps2Options.rowsFor(biosFiles) + Ps2Options.resolutionRows(displayMax)
         else -> emptyList()
-    } + graphicsRows(tag, gpuDrivers, autoVulkan, mali, adreno) + BottomScreenOptions.row + PadOptions.tableFor(tag) + SpeedOptions.table + AudioOptions.rows + FrameSkipOptions.rowsFor(tag)
+    } + graphicsRows(tag, gpuDrivers, autoVulkan, mali, adreno) + BottomScreenOptions.row + PadOptions.tableFor(tag) + SpeedOptions.table + AudioOptions.rowsFor(tag) + FrameSkipOptions.rowsFor(tag)
 
     /**
      * The row and the value it shows for [value] (stored, else the row default). Only the 3D Resolution scales differ: a
@@ -65,5 +65,5 @@ object ConsoleSettings {
 
     /** Every console's rows (keys are unique across them); built when read, as [NdsOptions.table]. */
     val all: List<FrontendOption> get() =
-        NdsOptions.table + NdsOptions.localWirelessRow + N3dsOptions.layoutRows + N3dsOptions.resolutionRows(null) + N3dsOptions.newControlsRow + N3dsOptions.localWirelessRow + PspOptions.localWirelessRow + WiiOptions.table + DolphinOptions.resolutionRows(null) + Ps1Options.allResolutionRows + DcOptions.resolutionRows(null) + N64Options.resolutionRows(null) + SaturnOptions.resolutionRows(null) + WiiuOptions.table + WiiuOptions.motionRow + resolutionRows(Res3dConsole.CEMU, null) + WiiuOptions.localOnlineRow + Ps2Options.biosRow(emptyList()) + Ps2Options.resolutionRows(null) + GraphicsApiOptions.row + GpuDriverOptions.row(emptyList()) + BottomScreenOptions.row + PadOptions.all + SpeedOptions.table + AudioOptions.rows + FrameSkipOptions.row
+        NdsOptions.table + NdsOptions.localWirelessRow + N3dsOptions.layoutRows + N3dsOptions.resolutionRows(null) + N3dsOptions.newControlsRow + N3dsOptions.localWirelessRow + PspOptions.localWirelessRow + WiiOptions.table + DolphinOptions.resolutionRows(null) + Ps1Options.allResolutionRows + DcOptions.resolutionRows(null) + N64Options.resolutionRows(null) + SaturnOptions.resolutionRows(null) + WiiuOptions.table + WiiuOptions.motionRow + resolutionRows(Res3dConsole.CEMU, null) + WiiuOptions.localOnlineRow + Ps2Options.biosRow(emptyList()) + Ps2Options.resolutionRows(null) + GraphicsApiOptions.row + GpuDriverOptions.row(emptyList()) + BottomScreenOptions.row + PadOptions.all + SpeedOptions.table + AudioOptions.rows + AudioOptions.micButtonRow + FrameSkipOptions.row
 }
