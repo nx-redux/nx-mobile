@@ -19,6 +19,8 @@ import com.nxredux.mobile.ui.nx.NxDetailListBody
 import com.nxredux.mobile.ui.nx.NxDialog
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxTextPrompt
+import com.nxredux.mobile.ui.nx.touchOnly
+import androidx.compose.ui.unit.dp
 
 /** The list-style picker's hints for the [selected] row: New folder only inside a folder and never when picking a zip. */
 internal fun filePickerHints(s: Screen.FilePicker, selected: Int = -1): List<Hint> = buildList {
@@ -79,7 +81,8 @@ fun FilePickerScreen(
             actionsSideBySide = true,   // the actions as a modal footer: side by side, the first on the accent, the next outlined
             quietRows = true,   // unlit folders in inkName
             fromLine = 0.5f,   // from half the body down, as setup's pages; its actions stay at the bottom
-            modifier = Modifier.padding(start = inset.pillStart, end = inset.pillEnd),
+            // Touch only there is no hint bar under the actions: the setup pages' bottom inset keeps them off the edge.
+            modifier = Modifier.padding(start = inset.pillStart, end = inset.pillEnd, bottom = if (touchOnly()) setupBlockBottom() else 0.dp),
         ) }
         screen.prompt?.let { NxTextPrompt("New folder", it, onDraft, onConfirm = { onHint(NxButton.A) }, onCancel = { onHint(NxButton.B) }) }
         screen.replace?.let { target ->

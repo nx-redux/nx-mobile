@@ -308,4 +308,4 @@ private val SETUP_BLOCK_BOTTOM = 32.dp
  * ([com.nxredux.mobile.ui.nx.PAGE_INSET_FRAMED]), the frame and its bezel being a margin already.
  */
 @Composable
-private fun setupBlockBottom(): Dp = if (LocalInSkin.current) SETUP_BLOCK_BOTTOM / 2 else SETUP_BLOCK_BOTTOM
+internal fun setupBlockBottom(): Dp = if (LocalInSkin.current) SETUP_BLOCK_BOTTOM / 2 else SETUP_BLOCK_BOTTOM
