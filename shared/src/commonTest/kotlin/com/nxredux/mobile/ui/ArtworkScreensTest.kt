@@ -819,11 +819,11 @@ class ArtworkScreensTest {
 
     @Test fun onboarding_recommends_a_key_while_none_is_set() = runTest {
         val r = rig(sgdb = true, onboardingAt = OnboardingStep.ARTWORK)
-        val rows = assertIs<Screen.Onboarding>(r.state.screen.value).rows
-        assertEquals(
-            "Recommended: square art for Grid and Carousel. Free key at steamgriddb.com.",
-            rows.single { it.label == "SteamGridDB key" }.secondary,
-        )
+        val page = assertIs<Screen.Onboarding>(r.state.screen.value)
+        val rows = page.rows
+        // The row's value stays short ("Add"); the recommendation is in the page's lines, where it has room.
+        assertEquals("Add", rows.single { it.label == "SteamGridDB key" }.secondary)
+        assertTrue(page.details.any { "A free SteamGridDB key adds square art for Grid and Carousel." in it }, "${page.details}")
         assertTrue(rows.any { it.label == "Get a SteamGridDB key" })
     }
 
