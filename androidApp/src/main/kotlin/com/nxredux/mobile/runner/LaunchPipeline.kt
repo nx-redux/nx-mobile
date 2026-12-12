@@ -680,6 +680,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 val gles = (activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).deviceConfigurationInfo.reqGlEsVersion
                 descriptorDefaults = NdsRenderer.defaults(gles) + descriptorDefaults
             }
+            // A DS / 3DS game with no Mic button choice of its own: the app-wide switch's (so Restore Defaults reads it too).
+            descriptorDefaults = AudioOptions.micButtonDefaults(tag, settings.micButtonShown) + descriptorDefaults
             // Before the frontend values are read: a core that follows the GPU has defaults that do too (Res3dConsole.defaultCap),
             // and so may the options its 3D Resolution sets (Res3dConsole.followsGpu).
             if (descriptor?.vulkan?.followsGpu == true || Res3dConsole.forTag(tag)?.takeIf { it.coreId == coreId }?.followsGpu == true) {
@@ -698,9 +700,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     n3dsDownloadPlayConfigs(rowDefaults, console, perGame)
                 }
                 // The mapping reads both files: a game file without its own lines keeps the console's.
-                // The retired mic button switch stands in for a DS / 3DS game with no choice of its own.
-                CoreConfig.resolve(descriptorDefaults + AudioOptions.micButtonDefaults(tag, settings.micButtonShown), consoleFile, gameFile, forcedOptions, hiddenValues) to
-                    ButtonMap.fromFiles(perGame, console, tag)
+                CoreConfig.resolve(descriptorDefaults, consoleFile, gameFile, forcedOptions, hiddenValues) to ButtonMap.fromFiles(perGame, console, tag)
             }
             configSource = resolved.source
             lockedOptions = resolved.locked

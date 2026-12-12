@@ -236,8 +236,8 @@ internal class ShortcutsMicController(
     fun publishShortcuts(model: InGameMenuModel) = model.setShortcuts(shortcutBase, shortcutOverrides, shortcutClaimed, host.canRewind, canMic, canSaveStates)
 
     /**
-     * The pad's fixed mic button ([PadMic]): the session's Mic toggle on DS / 3DS while the Mic tile shows it
-     * (the game's Mic button row, [AudioOptions.MIC_BUTTON]), hidden in netplay; null otherwise.
+     * The pad's fixed mic button ([PadMic]): the session's Mic toggle on DS / 3DS while the game's Mic button row
+     * ([AudioOptions.MIC_BUTTON]) shows it, hidden in netplay; null otherwise.
      */
     fun padMic(): PadMic? = padMicState.value
 
@@ -250,7 +250,7 @@ internal class ShortcutsMicController(
     /** The Mic tile: the game's Mic button row set to [shown] and saved to the game, as the row itself would be. */
     fun setMicButton(shown: Boolean) {
         if (mic == null) return
-        val value = AudioOptions.micButtonToggled(shown)
+        val value = AudioOptions.micButtonValue(shown)
         host.applyFrontend(host.frontendValues + (AudioOptions.MIC_BUTTON to value))
         host.persistGameKey(AudioOptions.MIC_BUTTON, value, "Could not save the mic button")
     }

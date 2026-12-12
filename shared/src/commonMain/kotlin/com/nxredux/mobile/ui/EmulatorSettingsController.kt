@@ -272,7 +272,7 @@ internal class EmulatorSettingsController(
     private val clearGpuDriverCrash: (gamePath: String) -> Unit = {},
     /** The phone's GPU name (GL_RENDERER; null: unknown), asked once, for a core with a Vulkan path. */
     private val gpuName: suspend () -> String? = { null },
-    // The retired mic button switch, read as the DS / 3DS default ([AudioOptions.micButtonDefaults]).
+    /** The app-wide mic button switch, read as the DS / 3DS default ([AudioOptions.micButtonDefaults]). */
     private val micButtonLegacy: () -> Boolean = { false },
 ) {
     private var gpu: String? = null   // [gpuName] once it answered

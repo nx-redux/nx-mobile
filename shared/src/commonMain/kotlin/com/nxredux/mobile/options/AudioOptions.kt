@@ -84,24 +84,25 @@ object AudioOptions {
     )
 
     /** [tag]'s Audio rows: [rows], and on the consoles with a mic (DS, 3DS) [micButtonRow]. */
-    fun rowsFor(tag: String): List<FrontendOption> =
-        if (NdsOptions.appliesTo(tag) || N3dsOptions.appliesTo(tag)) rows + micButtonRow else rows
+    fun rowsFor(tag: String): List<FrontendOption> = if (hasMic(tag)) rows + micButtonRow else rows
+
+    private fun hasMic(tag: String) = NdsOptions.appliesTo(tag) || N3dsOptions.appliesTo(tag)
 
     /** Whether saved [values] show the pad's mic button. */
     fun micButtonShown(values: Map<String, String>): Boolean = values[MIC_BUTTON] == MIC_SHOW
 
     /**
-     * The retired one-for-every-game switch as a default: on ([legacyShown]), a DS / 3DS game without its own choice shows
-     * the button, as it did; else nothing (the row's Hide).
+     * [legacyShown] (the app-wide switch, AppSettings.micButtonShown) on: a DS / 3DS game without its own choice shows the
+     * button; else nothing (the row's Hide).
      */
     fun micButtonDefaults(tag: String, legacyShown: Boolean): Map<String, String> =
-        if (legacyShown && (NdsOptions.appliesTo(tag) || N3dsOptions.appliesTo(tag))) mapOf(MIC_BUTTON to MIC_SHOW) else emptyMap()
+        if (legacyShown && hasMic(tag)) mapOf(MIC_BUTTON to MIC_SHOW) else emptyMap()
 
     /** [values] as a save for the console writes them: without the Mic button, a game's choice only. */
     fun forConsoleSave(values: List<Pair<String, String>>): List<Pair<String, String>> = values.filter { it.first != MIC_BUTTON }
 
     /** The stored Mic button value for [shown]. */
-    fun micButtonToggled(shown: Boolean): String = if (shown) MIC_SHOW else MIC_HIDE
+    fun micButtonValue(shown: Boolean): String = if (shown) MIC_SHOW else MIC_HIDE
 
     /** Auto's Audio Buffer on the heavy consoles' cores (Wii, GameCube, PS2), in ms. */
     const val HEAVY_BUFFER_MS = 50

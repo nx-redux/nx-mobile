@@ -2,7 +2,7 @@
 
 ## Mic button per game (feat/mic-button-setting): checks and follow-ups owed
 
-DS and 3DS games have a Mic button row in Game Settings → Audio (per game, default Hide; the retired one switch stands in as the default for a player who had it on); the Mic tile and the Toggle mic binding follow it.
+DS and 3DS games have a Mic button row in Game Settings → Audio (per game, default Hide; the old app-wide switch is the default for a player who had it on); the Mic tile and the Toggle mic binding follow it.
 
 - [ ] Device: the Fold cover (no game panel beside the menu): Game Settings → Audio → Mic button → Show, the pad draws the button; the Mic tile agrees on the Nova's dual screen; Hide turns the mic off.
 - [ ] Docs (nx-redux-docs): the DS / 3DS mic page names the Game Settings row.

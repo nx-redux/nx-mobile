@@ -71,11 +71,11 @@ class AudioOptionsTest {
         assertFalse(AudioOptions.micButtonShown(emptyMap()))
         assertFalse(AudioOptions.micButtonShown(mapOf(AudioOptions.MIC_BUTTON to "hide")))
         assertTrue(AudioOptions.micButtonShown(mapOf(AudioOptions.MIC_BUTTON to "show")))
-        assertEquals("show", AudioOptions.micButtonToggled(true))
-        assertEquals("hide", AudioOptions.micButtonToggled(false))
+        assertEquals("show", AudioOptions.micButtonValue(true))
+        assertEquals("hide", AudioOptions.micButtonValue(false))
     }
 
-    // The old switch (one for every DS / 3DS game) on: games without their own choice show the button, as before.
+    // The app-wide switch on: DS / 3DS games without their own choice show the button.
     @Test fun the_old_switch_on_seeds_show() {
         assertEquals(mapOf(AudioOptions.MIC_BUTTON to "show"), AudioOptions.micButtonDefaults("NDS", legacyShown = true))
         assertEquals(mapOf(AudioOptions.MIC_BUTTON to "show"), AudioOptions.micButtonDefaults("3DS", legacyShown = true))

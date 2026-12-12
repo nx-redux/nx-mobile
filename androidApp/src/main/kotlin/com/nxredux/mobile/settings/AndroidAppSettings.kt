@@ -100,7 +100,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     override var androidGamesAsked: Boolean by bool(KEY_ANDROID_GAMES_ASKED, false)
     override var micAsked: Boolean by bool(KEY_MIC_ASKED, false)
-    override var micButtonShown: Boolean by bool(KEY_MIC_BUTTON_SHOWN, false)
+    override val micButtonShown: Boolean by bool(KEY_MIC_BUTTON_SHOWN, false)
     override var layoutTipHidden: Boolean by bool(KEY_LAYOUT_TIP_HIDDEN, false)
     // Falls back to the DS flag (which the 3DS shared before it had its own) until this one is written.
     override var layoutTipHidden3ds: Boolean
