@@ -277,7 +277,7 @@ private fun SetupGroupRoom(line: Dp, modifier: Modifier, content: @Composable ()
 /** Where a setup page's step group starts, either way up: this share of the body down. */
 private const val SETUP_LINE = 0.5f
 /** A setup page's lines (or title) down to its first row. */
-private val SETUP_ROWS_GAP = 24.dp
+private val SETUP_ROWS_GAP = 16.dp
 
 /**
  * How many of [rows]' last are a setup page's buttons: none without [button]; the two last when they are plain actions
@@ -294,7 +294,7 @@ internal fun setupButtons(rows: List<NxSettingRow>, button: Boolean): Int {
 private val SETUP_SIDE_PICTURE_MIN_WIDTH = 600.dp
 
 /** Between the step group (or a side picture) and the bottom row. */
-private val SETUP_BLOCK_GAP = 12.dp
+private val SETUP_BLOCK_GAP = 4.dp
 
 /** A setup page's bottom row off the screen's bottom edge: the screen's frame ([screenFrame]) and a little more. */
 @Composable
