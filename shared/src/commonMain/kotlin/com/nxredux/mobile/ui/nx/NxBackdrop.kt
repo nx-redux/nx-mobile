@@ -629,10 +629,12 @@ fun NxBackdrop(
         // On two screens no caption ([captionHidden]): no room kept, the art takes the box.
         // A narrow box grows the pictures into the room ([narrowCarouselBox]); a regular one keeps the usual size (the
         // one-row reserve), centred, none drawn.
-        val noCaption = games != null && captionHidden()
+        // The settings leaving it nothing to draw ([captionEmpty]): as with none, at the usual size.
+        val hiddenCaption = games != null && captionHidden()
+        val noCaption = hiddenCaption || games != null && captionEmpty()
         // A tablet's (no caption at all, [GameCaption.hidden]) grows a little ([TABLET_CAROUSEL_GROW]).
-        val tablet = noCaption && LocalGameCaption.current?.hidden == true
-        val grow = noCaption && (tablet || narrowCarouselBox(maxWidth.value, maxHeight.value))
+        val tablet = hiddenCaption && LocalGameCaption.current?.hidden == true
+        val grow = hiddenCaption && (tablet || narrowCarouselBox(maxWidth.value, maxHeight.value))
         val maxGrow = if (tablet) TABLET_CAROUSEL_GROW else Float.MAX_VALUE
         val captionH = when {
             grow -> 0f

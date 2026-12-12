@@ -357,7 +357,7 @@ internal fun GameListFrame(
                         val tiles = remember(dataKey) { gridTiles() }
                         val statsLine = headerInfo ?: info   // the Grid name line's one row ([gameListHeaderLine])
                         val captionLine = headerInfo ?: NoCaptionLine
-                        FramedRow(consoleOver(tabbed, titleOf, gameTitle.console), synopsis, chrome.toggles.games.description, captionLayoutInfo, gameNameShown, tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, tiles.size) { m ->
+                        FramedRow(consoleOver(tabbed, titleOf, gameTitle.console), synopsis, chrome.toggles.games.description, captionLayoutInfo, gameNameShown, gameCaptionEmpty(tabbed, gameTitle, chrome.toggles.games), tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, tiles.size) { m ->
                             // Vertical: the tiles stacked on end, Backdrop's three-row caption beside them.
                             if (orientation == MenuOrientation.VERTICAL) NxCarouselStack(
                                 tiles, selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
@@ -375,7 +375,7 @@ internal fun GameListFrame(
                         val games = remember(dataKey) { backdropGames() }
                         val statsLine = headerInfo ?: info
                         val captionLine = headerInfo ?: NoCaptionLine
-                        FramedRow(consoleOver(tabbed, titleOf, gameTitle.console), synopsis, chrome.toggles.games.description, captionLayoutInfo, gameNameShown, tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, games.size) { m ->
+                        FramedRow(consoleOver(tabbed, titleOf, gameTitle.console), synopsis, chrome.toggles.games.description, captionLayoutInfo, gameNameShown, gameCaptionEmpty(tabbed, gameTitle, chrome.toggles.games), tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, games.size) { m ->
                             // Vertical: the box art stacked on end, the caption beside it; the picture behind is the same.
                             if (orientation == MenuOrientation.VERTICAL) NxBackdropStack(
                                 games, emptyList(), selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
@@ -545,7 +545,7 @@ internal fun Modifier.bottomRowRoom(room: Dp?): Modifier = layout { m, c ->
 @Composable
 private fun ColumnScope.FramedRow(
     over: (() -> String?)?, synopsis: () -> String?, synopsisShown: Boolean, layoutInfo: (() -> List<InfoLine>)?, nameShown: Boolean,
-    tablet: TabletGameFacts?, onFrame: (HomeFrame) -> Unit, entryAt: (Int) -> Listed?,
+    empty: Boolean, tablet: TabletGameFacts?, onFrame: (HomeFrame) -> Unit, entryAt: (Int) -> Listed?,
     vertical: Boolean, index: () -> Int, count: Int, body: @Composable (Modifier) -> Unit,
 ) {
     BoxWithConstraints(Modifier.weight(1f)) {
@@ -554,7 +554,7 @@ private fun ColumnScope.FramedRow(
         val u = remember(frame) { homeUnits(frame) }
         // A tablet: Home's details area over the row, the row in the grid's room, no caption under it.
         val tv = tablet != null && u.face == HomeFace.TV
-        CompositionLocalProvider(LocalGameCaption provides GameCaption(over, oneRow = false, synopsis = synopsis, hidden = tv, synopsisShown = synopsisShown, layoutInfo = layoutInfo, nameShown = nameShown)) {
+        CompositionLocalProvider(LocalGameCaption provides GameCaption(over, oneRow = false, synopsis = synopsis, hidden = tv, synopsisShown = synopsisShown, layoutInfo = layoutInfo, nameShown = nameShown, empty = empty)) {
             body(
                 if (tv) tvListCarouselBox(u) else carouselBox(u, hasTools = false),
             )
@@ -606,6 +606,14 @@ internal fun gameListHeaderFor(gameInfo: Map<String, GameInfo>, now: Long, game:
  */
 internal fun gamesHeaderShown(tab: Boolean, title: com.nxredux.mobile.ui.nx.TitleShown, info: com.nxredux.mobile.ui.nx.InfoShown): Boolean =
     title.name || tab && (title.count || title.console) || info.details || info.achievements || info.playTime
+
+/**
+ * Whether the settings leave a game list's Carousel or Backdrop caption nothing to draw: the game's name, on the Games
+ * tab ([tab]) its console, and every Info element a caption draws off. The settings decide, never the game, so the
+ * card never jumps as the selection moves; empty, the card is centred as with no caption.
+ */
+internal fun gameCaptionEmpty(tab: Boolean, title: com.nxredux.mobile.ui.nx.TitleShown, info: com.nxredux.mobile.ui.nx.InfoShown): Boolean =
+    !title.name && !(tab && title.console) && !info.details && !info.achievements && !info.playTime && !info.description
 
 /** A game list's chrome on two screens ([dual]): Extra info off, since the top screen shows the selected game's stats. */
 internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChrome =

@@ -57,4 +57,17 @@ class GameListTopStatsTest {
         assertTrue(gamesHeaderShown(tab = false, title = none, info = off.copy(playTime = true)))
         assertFalse(gamesHeaderShown(tab = true, title = none, info = off.copy(description = true)))   // the synopsis is not in the header
     }
+
+    // A Carousel's caption is empty when the settings leave nothing in it (never the game, so the card never jumps):
+    // the game's name, on the Games tab its console, and the Info elements a caption draws, the description included.
+    @Test fun the_caption_is_empty_with_everything_in_it_hidden() {
+        val none = com.nxredux.mobile.ui.nx.TitleShown(name = false, count = true, console = false)
+        val off = com.nxredux.mobile.ui.nx.InfoShown.NONE
+        assertTrue(gameCaptionEmpty(tab = true, title = none, info = off))   // Count is not in the caption
+        assertFalse(gameCaptionEmpty(tab = true, title = none.copy(name = true), info = off))
+        assertFalse(gameCaptionEmpty(tab = true, title = none.copy(console = true), info = off))
+        assertTrue(gameCaptionEmpty(tab = false, title = none.copy(console = true), info = off))   // no console line off the tab
+        assertFalse(gameCaptionEmpty(tab = true, title = none, info = off.copy(description = true)))
+        assertFalse(gameCaptionEmpty(tab = true, title = none, info = off.copy(playTime = true)))
+    }
 }

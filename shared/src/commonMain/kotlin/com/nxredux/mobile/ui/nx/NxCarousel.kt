@@ -155,7 +155,7 @@ private fun GameListCarousel(
             noCaption && narrowCarouselBox(bodyW, area) -> gameCarouselPlace(area, bodyW, cardAspect, 0f, 0f)
             // A tablet (no caption at all): the card a little larger, not to the box.
             noCaption && LocalGameCaption.current?.hidden == true -> captionlessCarouselPlace(area, bodyW, cardAspect, TABLET_CAROUSEL_GROW)
-            noCaption -> gameCarouselPlace(area, bodyW, cardAspect, oneRowH, oneRowH).let { p ->
+            noCaption || captionEmpty() -> gameCarouselPlace(area, bodyW, cardAspect, oneRowH, oneRowH).let { p ->
                 val top = (area - p.g.itemH) / 2
                 p.copy(selTop = top, captionTop = top + p.g.itemH + CAPTION_GAP, captionH = 0f, perGame = false)
             }
@@ -415,6 +415,9 @@ class GameCaption(
     val hidden: Boolean = false,   // no caption at all: the tablet's Home, whose top area has the details ([captionHidden])
     // The selected game's name under its card drawn (the Games page's Page title → Name); hidden, its row left out.
     val nameShown: Boolean = true,
+    // The settings leave nothing in the caption ([com.nxredux.mobile.ui.gameCaptionEmpty]): the card centred in the
+    // box as with no caption at all, at its usual size.
+    val empty: Boolean = false,
 )
 
 /** The [GameCaption] a game list provides its row; null elsewhere (Home's caption). */
@@ -429,6 +432,10 @@ val LocalDualMenu = compositionLocalOf { false }
  */
 @Composable
 internal fun captionHidden(): Boolean = LocalGameCaption.current.let { c -> c != null && (LocalDualMenu.current || c.hidden) }
+
+/** Whether the settings leave the caption here nothing to draw ([GameCaption.empty]). */
+@Composable
+internal fun captionEmpty(): Boolean = LocalGameCaption.current?.empty == true
 
 /** Whether the caption here keeps its info to one row ([GameCaption.oneRow]). */
 @Composable
