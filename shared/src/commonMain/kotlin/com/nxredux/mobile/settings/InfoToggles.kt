@@ -32,6 +32,8 @@ enum class TitleElement(val label: String) { CONSOLE("Console"), NAME("Name"), C
  * game list (the selected game's name, the place) and the Games tab's console over the game, it listing every console.
  */
 enum class TitlePage(val elements: List<TitleElement>) {
+    // Home's selected row's name and its game's console; no count (its rows are shelves, not a list counted through).
+    HOME(listOf(TitleElement.CONSOLE, TitleElement.NAME)),
     GAMES(listOf(TitleElement.CONSOLE, TitleElement.NAME, TitleElement.COUNT)),
     CONSOLES(listOf(TitleElement.NAME, TitleElement.COUNT)),
     COLLECTIONS(listOf(TitleElement.NAME, TitleElement.COUNT)),
@@ -62,7 +64,8 @@ object InfoToggles {
     fun titleHiddenAfterPageTitle(pageTitle: Boolean): Set<TitleKey> =
         if (pageTitle) emptySet()
         else TitlePage.entries.flatMapTo(LinkedHashSet()) { p -> p.elements.map { TitleKey(p, it) } } -
-            setOf(TitleKey(TitlePage.GAMES, TitleElement.NAME), TitleKey(TitlePage.GAMES, TitleElement.CONSOLE))
+            setOf(TitleKey(TitlePage.GAMES, TitleElement.NAME), TitleKey(TitlePage.GAMES, TitleElement.CONSOLE)) -
+            TitlePage.HOME.elements.map { TitleKey(TitlePage.HOME, it) }.toSet()
 }
 
 fun AppSettings.infoShown(key: InfoKey): Boolean = key !in infoHidden
@@ -77,8 +80,9 @@ fun AppSettings.setTitleShown(key: TitleKey, on: Boolean) {
     titleHidden = if (on) titleHidden - key else titleHidden + key
 }
 
-/** A tab's Page title group: every game list's is the Games page's; Home has none. */
+/** A tab's Page title group: every game list's is the Games page's. */
 fun titlePageOf(c: MenuCategory): TitlePage? = when (c) {
+    MenuCategory.HOME -> TitlePage.HOME
     MenuCategory.GAMES -> TitlePage.GAMES
     MenuCategory.CONSOLES -> TitlePage.CONSOLES
     MenuCategory.COLLECTIONS -> TitlePage.COLLECTIONS

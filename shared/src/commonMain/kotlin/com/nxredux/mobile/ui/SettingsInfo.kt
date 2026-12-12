@@ -219,18 +219,23 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         val kept = " The rest of its line closes up."
         when (row.title?.element) {
             TitleElement.NAME -> SettingText("The name over the page", when (row.title.page) {
+                TitlePage.HOME -> "The selected row's name: over Grid Home and under a Carousel's card. Why it is on Home stays."
                 TitlePage.GAMES -> "The selected game's name, over the Grid and under a Carousel's card, on the Games tab and every console's and collection's game list."
                 TitlePage.CONSOLES -> "The selected console's name on the tab."
                 TitlePage.COLLECTIONS -> "The selected collection's name on the tab."
                 TitlePage.TOOLS -> "The selected tool's name on the tab."
             } + kept)
             TitleElement.COUNT -> SettingText("Where you are in the list", when (row.title.page) {
+                TitlePage.HOME -> ""
                 TitlePage.GAMES -> "Your place and the total, such as 3 / 15, on the Games tab and every game list."
                 TitlePage.CONSOLES -> "A console's game count on the tab."
                 TitlePage.COLLECTIONS -> "A collection's game count on the tab."
                 TitlePage.TOOLS -> "Your place and the total, such as 3 / 15."
             } + kept)
-            TitleElement.CONSOLE -> SettingText("The console over the game", "The selected game's console on the Games tab, over its name under a Carousel's card and before its facts over the Grid." + kept)
+            TitleElement.CONSOLE -> SettingText("The console over the game", when (row.title.page) {
+                TitlePage.HOME -> "The selected game's console on Home, over its name under a Carousel's card and before why it is on Home over the Grid."
+                else -> "The selected game's console on the Games tab, over its name under a Carousel's card and before its facts over the Grid."
+            } + kept)
             null -> SettingText("")
         }
     }

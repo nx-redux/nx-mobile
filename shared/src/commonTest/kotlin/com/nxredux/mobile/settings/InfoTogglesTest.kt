@@ -36,17 +36,19 @@ class InfoTogglesTest {
 
     @Test fun page_title_keys_round_trip_and_page_title_off_hides_them_all() {
         val all = TitlePage.entries.flatMap { p -> p.elements.map { TitleKey(p, it) } }
-        assertEquals(9, all.size)   // Name and Count each, and the Games page's Console
+        assertEquals(11, all.size)   // Name and Count each, the Games page's Console, and Home's Console and Name
+        assertEquals(listOf(TitleElement.CONSOLE, TitleElement.NAME), TitlePage.HOME.elements)
+        assertNull(TitleKey.fromStored("HOME.COUNT"))
         assertEquals(listOf(TitleElement.CONSOLE, TitleElement.NAME, TitleElement.COUNT), TitlePage.GAMES.elements)
         assertNull(TitleKey.fromStored("TOOLS.CONSOLE"))
         all.forEach { assertEquals(it, TitleKey.fromStored(it.stored)) }
         assertEquals("TOOLS.COUNT", TitleKey(TitlePage.TOOLS, TitleElement.COUNT).stored)
-        assertNull(TitleKey.fromStored("HOME.NAME"))
         assertEquals(listOf("Console", "Name", "Count"), TitleElement.entries.map { it.label })
         assertEquals(emptySet(), InfoToggles.titleHiddenAfterPageTitle(true))
         // The old Page title hid a list's title and place and a tab Grid's name and count, never a game's name.
         assertEquals(
-            all.toSet() - TitleKey(TitlePage.GAMES, TitleElement.NAME) - TitleKey(TitlePage.GAMES, TitleElement.CONSOLE),
+            all.toSet() - TitleKey(TitlePage.GAMES, TitleElement.NAME) - TitleKey(TitlePage.GAMES, TitleElement.CONSOLE) -
+                TitleKey(TitlePage.HOME, TitleElement.NAME) - TitleKey(TitlePage.HOME, TitleElement.CONSOLE),
             InfoToggles.titleHiddenAfterPageTitle(false),
         )
         val s = FakeAppSettings()
@@ -74,6 +76,7 @@ class InfoTogglesTest {
         assertEquals(TitlePage.CONSOLES, titlePageOf(MenuCategory.CONSOLES))
         assertEquals(TitlePage.COLLECTIONS, titlePageOf(MenuCategory.COLLECTIONS))
         assertEquals(TitlePage.TOOLS, titlePageOf(MenuCategory.TOOLS))
-        assertEquals(null, titlePageOf(MenuCategory.HOME))
+        assertEquals(TitlePage.HOME, titlePageOf(MenuCategory.HOME))
+        assertEquals(null, titlePageOf(MenuCategory.APPS))
     }
 }

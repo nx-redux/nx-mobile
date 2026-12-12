@@ -117,7 +117,14 @@ internal fun HomeCarouselScreen(
                 }
             }
         }
-        val caption = remember(console, synopsis, tv, shown, allInfo) { GameCaption(console, oneRow = false, synopsis = { items.getOrNull(focus())?.let(synopsis) }, hidden = tv, synopsisShown = shown.description, layoutInfo = allInfo) }
+        // Home's Page title: the row's name and its game's console, each row left out hidden; the reason stays.
+        val homeTitle = LocalLauncherChrome.current.toggles.title(com.nxredux.mobile.settings.TitlePage.HOME)
+        val caption = remember(console, synopsis, tv, shown, allInfo, homeTitle) {
+            GameCaption(
+                if (homeTitle.console) console else { { null } }, oneRow = false, synopsis = { items.getOrNull(focus())?.let(synopsis) }, hidden = tv,
+                synopsisShown = shown.description, layoutInfo = allInfo, nameShown = homeTitle.name,
+            )
+        }
         val box = if (tv) tvCarouselBox(u) else carouselBox(u, strip.isNotEmpty())
         val rowFocused = { selection() < end }
         // No ring on the cards: the centre one is the selection; each keeps its grey hairline ([LocalHomeRing]).

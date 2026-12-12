@@ -175,16 +175,16 @@ internal fun homeShownGame(info: GameInfo?, shown: InfoShown): GameInfo? = info?
  * Home Grid's facts for [row]: its console (none on a [small] screen) and [homeReason]; a row without a reason keeps
  * its [homeFacts] ([details]).
  */
-internal fun homeReasonFacts(row: MainRow, reason: String?, details: HomeFacts, topConsole: String?, small: Boolean): HomeFacts {
+internal fun homeReasonFacts(row: MainRow, reason: String?, details: HomeFacts, topConsole: String?, small: Boolean, console: Boolean = true): HomeFacts {
     reason ?: return details
-    val console = when (row) {
+    val name = when (row) {
         is MainRow.Continue -> row.entry.system.displayName
         is MainRow.Pin -> row.entry.system.displayName
         is MainRow.Shelf -> row.entry.system.displayName
         MainRow.MostPlayedCard -> topConsole
         else -> null
     }
-    return HomeFacts(console.takeIf { !small }, null, null, listOf(reason))
+    return HomeFacts(name.takeIf { !small && console }, null, null, listOf(reason))
 }
 
 /** When a played game ([gameTime]) was last played, at [now]; none for a game with no play time. */
@@ -292,10 +292,10 @@ internal fun HomeDetailsLine(
  * one line, ellipsized; the name alone without a reason.
  */
 @Composable
-internal fun HomeNameOverReason(name: String, reason: HomeFacts?, modifier: Modifier = Modifier) {
+internal fun HomeNameOverReason(name: String, reason: HomeFacts?, modifier: Modifier = Modifier, nameShown: Boolean = true) {
     val colors = LocalNxColors.current
     Column(modifier) {
-        HomeNameText(name, colors.accent)
+        if (nameShown) HomeNameText(name, colors.accent)
         if (reason != null) HomeFactsRow(reason, colors.listText)
     }
 }

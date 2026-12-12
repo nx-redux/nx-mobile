@@ -271,15 +271,17 @@ internal fun HomeTopDetails(
     val topConsole = view.top?.system?.displayName
     val details = homeFacts(row, info, stats, signedIn, view.libraryGames, view.libraryConsoles, topConsole, now())
     val small = smallScreen()
-    val facts = homeReasonFacts(row, homeReason(row, info, stats, now()), details, topConsole, small)
+    // Home's Page title: the row's name and its game's console; the reason stays.
+    val title = LocalLauncherChrome.current.toggles.title(com.nxredux.mobile.settings.TitlePage.HOME)
+    val facts = homeReasonFacts(row, homeReason(row, info, stats, now()), details, topConsole, small, console = title.console)
     val tool = (row as? MainRow.PinnedTool)?.row?.kind
     Box(
         Modifier.homeNameLine(u, u.insetStart.dp, u.insetEnd.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         // A small screen: the name over its reason (no console); a row with only details keeps the name alone there.
-        if (u.twoLineName) HomeNameOverReason(homeTopName(row, stats), facts.takeIf { it !== details })
-        else HomeDetailsLine(homeTopName(row, stats), kind, facts, toolKind = tool, badge = false)
+        if (u.twoLineName) HomeNameOverReason(homeTopName(row, stats), facts.takeIf { it !== details }, nameShown = title.name)
+        else HomeDetailsLine(homeTopName(row, stats), kind, facts, toolKind = tool, badge = false, shown = TitleShown(name = title.name, count = true))
     }
 }
 

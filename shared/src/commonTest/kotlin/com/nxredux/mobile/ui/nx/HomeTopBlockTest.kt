@@ -122,4 +122,11 @@ class HomeTopBlockTest {
         assertEquals(info.copy(totalMs = null, lastPlayedAt = null), homeShownGame(info, InfoShown.ALL.copy(playTime = false)))
         assertEquals(null, homeShownGame(null, InfoShown.ALL))
     }
+
+    // Home's Page title → Console takes the console out of Home Grid's line; the reason stays.
+    @Test fun home_console_hidden_leaves_the_reason() {
+        val row = MainRow.Pin(aw)
+        assertEquals(HomeFacts("Game Boy Advance", null, null, listOf("Pinned")), homeReasonFacts(row, "Pinned", HomeFacts(null, null, null), null, small = false))
+        assertEquals(HomeFacts(null, null, null, listOf("Pinned")), homeReasonFacts(row, "Pinned", HomeFacts(null, null, null), null, small = false, console = false))
+    }
 }
