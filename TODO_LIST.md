@@ -156,9 +156,9 @@ console's list in every layout, the Tools grid and drawer, This month, SELECT + 
 Checked: the #276 reporter's Retroid Pocket 5 (Adreno 650) draws New Super Mario Bros.' sprites clean in OpenGL with
 this fix; the AYANEO (Mali) and the Nova (Adreno 740) unchanged, 60 fps at 3x.
 
-- [ ] A DS game in OpenGL with mosaic sprites and rotated / scaled sprites (e.g. a boss intro or Mario Kart DS's
-      menus), on the Nova and the AYANEO: drawn as before.
-- [ ] Offer the sprite-shader change to upstream melonDS (desktop build checked first).
+- [x] Mosaic and rotated / scaled sprites in OpenGL on the Nova: a test ROM with every sprite kind draws the same as
+      desktop melonDS's OpenGL renderer.
+- [ ] The same on the AYANEO (Mali): drawn as before.
 
 ## 3DS Disable Right Eye Render, Accurate Multiplication off: device checks owed
 
@@ -170,6 +170,13 @@ Checked on the Nova: the option reads back from the probe; Mario Kart 7 holds 60
 - [ ] A game with Accurate Multiplication off: no new lighting or shadow glitches (saved per-game configs keep it on).
 - [ ] Graphics API Auto on an Adreno phone (system driver, then a custom one): the 3DS starts on Vulkan; a game that
       fails there falls back to OpenGL ES.
+
+## DS / 3DS suggestions from #276: later
+
+- [ ] Custom screen sizes: a bigger main screen and a smaller second one than the layouts offer now, without switching
+      layouts (asked for small phones).
+- [ ] PNG overlays (CRT frames and the like) on DS and 3DS: hidden today because the app places the two screens itself.
+      Unlike a shader they stack with 3D Resolution.
 
 ## Shrunk release build: device checks owed
 
