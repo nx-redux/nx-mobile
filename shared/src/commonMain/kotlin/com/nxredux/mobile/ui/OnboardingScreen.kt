@@ -1,14 +1,14 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.LocalFooterMode
+import com.nxredux.mobile.ui.nx.LocalNxHintBarHidden
+import com.nxredux.mobile.ui.nx.hintBarDrawn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
-import com.nxredux.mobile.ui.nx.LocalInSkin
 import com.nxredux.mobile.ui.nx.LocalPortrait
-import com.nxredux.mobile.ui.nx.LocalPadBelow
 import com.nxredux.mobile.ui.nx.NxListFooter
-import com.nxredux.mobile.ui.nx.NxOptionsSidePad
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,47 +108,28 @@ fun OnboardingScreen(
 /**
  * A setup page (onboarding's steps, first setup's folder steps): the step group (the [counter], [headline], [lines] and
  * touch [rows], [picture] (a layout's) under the rows) and the last [buttons] rows (Continue, Skip, Pick folder; two for
- * a real choice: Add folder / Skip) as words pinned to the bottom ([SetupButtons]), in the same place on every step. The
- * rows keep the touch rows' selected plate; the buttons are a modal footer's ([SetupButtons]). Either way
- * up the group's top sits on a fixed line ([SETUP_LINE] of the body) and grows down, so the counter, title and rows are
- * level from step to step; a group that would come within [SETUP_BUTTON_GAP] of the button moves up instead, and past
- * the top its rows scroll under the rows block's fades.
+ * a real choice: Add folder / Skip) as words in the bottom row ([SetupButtons]), at its start where the hints leave it
+ * empty, so they stay put on every step and apart from the rows, which scroll. The group's top sits on a fixed line
+ * ([SETUP_LINE] of the body) and grows down, so the counter, title and rows are level from step to step; a group too
+ * tall moves up instead, and past the top its rows scroll under the rows block's fades.
  * [lineBreaks]: each line on its own (a list). [onMore]: an info icon after the first line, a tap on it this (the
- * page's fuller text, in the app's message dialog). [pinButtons]: the buttons stay at the bottom over the menu pad too.
+ * page's fuller text, in the app's message dialog).
  */
 @Composable
 internal fun SetupBlockPage(
     counter: String, headline: String, lines: List<String>, rows: List<NxSettingRow>, buttons: Int,
     selected: Int, hints: List<Hint>, onSelect: (Int) -> Unit, onRow: (Int) -> Unit, onHint: (NxButton) -> Unit,
     modifier: Modifier = Modifier, onSetting: (NxSettingEvent) -> Unit = {}, picture: DrawableResource? = null, lineBreaks: Boolean = false,
-    onMore: (() -> Unit)? = null, pinButtons: Boolean = false, pictureAspect: Float = LAYOUT_PICTURE_AR,
+    onMore: (() -> Unit)? = null, pictureAspect: Float = LAYOUT_PICTURE_AR,
 ) {
     val shown = buttons.coerceIn(0, rows.size)
     val list = rows.dropLast(shown)
-    val density = LocalDensity.current
-    // The words' line box and the room a 48 dp tap target leaves round it, above and below.
     val word = NxTextSizes.listLabel(NxListPitch) * nxTextScale()
-    val extra = ((SETUP_BUTTON_TAP - with(density) { (word * SETUP_WORD_LINE).toDp() }) / 2).coerceAtLeast(0.dp)
-    // The group to the button's pill (its word's line box and 4 dp each side), as seen: what the list (~6 dp under its last
-    // row) or the lines (~8 dp) leave and the tap target's room above the pill come off SETUP_BUTTON_GAP; past nothing,
-    // the group overlaps the target's empty top.
-    val gap = SETUP_BUTTON_GAP - (if (list.isEmpty() && picture == null) 8.dp else 6.dp) - extra * 2 + 4.dp
     val listSelected = selected.takeIf { it < list.size } ?: -1
-    // The menu pad under the page (setup's pad step) leaves a short body: the buttons go under the rows, scrolling with
-    // them (the list keeps a selected one in view), so the head and the rows keep their room.
-    val scrollActions = !pinButtons && LocalPadBelow.current && shown > 0 && list.isNotEmpty()
-    // Bled out past the list's start by its side pad and the pad ring's room twice (the pill sits a ring's room left of its
-    // box, the ring round it another), so the list, which clips its footer to its own width, keeps the whole pill.
     val plateStart = settingsPlateStart()
     // On a narrow page edge (a pad skin's glass) the pill and its pad ring would reach past the page and be cut: the
-    // words step in by what is missing, as the pinned buttons below do.
+    // words step in by what is missing.
     val ringStep = (NxPadRingRoom * 2 - plateStart).coerceAtLeast(0.dp)
-    val actionsFooter = NxListFooter(bleedStart = NxOptionsSidePad + NxPadRingRoom * 2, height = { SETUP_SCROLLED_BUTTON_GAP + SETUP_BUTTON_TAP }) {
-        // The word on the rows' text edge: the list's side pad back out ([nxListInset] is it plus the rows' own inset).
-        Box(Modifier.padding(top = SETUP_SCROLLED_BUTTON_GAP, start = NxPadRingRoom * 2 + ringStep)) {
-            SetupButtons(rows.takeLast(shown).map { it.label }, list.size, selected, word, onSelect, onRow)
-        }
-    }
     val gutter = settingsPlateEnd()   // the right side's plate edge
     // The rows block's list (its fades, its row pitch) and the hints on the rows' text edge, as Settings' ([settingsSectionStart]).
     CompositionLocalProvider(LocalSettingsBlock provides SettingsBlockMode(crumb = counter), LocalNxHintBarStart provides settingsSectionStart()) {
@@ -160,12 +141,12 @@ internal fun SetupBlockPage(
                     // The line, from the body's top; the group's room starts [SETTINGS_ROWS_TOP] down it.
                     val line = maxHeight * SETUP_LINE - SETTINGS_ROWS_TOP
                     // At most the Settings rows block's width ([SETTINGS_FRAME_MAX]), from the start gutter: the lines wrap in it and a
-                    // row's control stays near its label; the button on the rows' left edge under it.
+                    // row's control stays near its label.
                     Column(
-                        Modifier.fillMaxHeight().padding(start = plateStart, end = gutter, top = SETTINGS_ROWS_TOP, bottom = setupBlockBottom())
+                        Modifier.fillMaxHeight().padding(start = plateStart, end = gutter, top = SETTINGS_ROWS_TOP, bottom = SETUP_BLOCK_GAP)
                             .widthIn(max = SETTINGS_FRAME_MAX).fillMaxWidth(),
                     ) {
-                        SetupGroupRoom(line, if (shown > 0) (-gap).coerceAtLeast(0.dp) else 0.dp, Modifier.weight(1f).fillMaxWidth()) {
+                        SetupGroupRoom(line, Modifier.weight(1f).fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth()) {
                                 SetupHeader(counter, headline)
                                 // The gaps as seen (glyph to glyph, or plate): the line boxes add ~16 dp under the title (the
@@ -175,32 +156,35 @@ internal fun SetupBlockPage(
                                     Spacer(Modifier.height(if (lines.isNotEmpty()) SETUP_ROWS_GAP - 16.dp else SETUP_ROWS_GAP - 12.dp))
                                     Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                                         NxSettingsList(
-                                            list, if (scrollActions) selected.coerceAtMost(list.size) else listSelected, onSelect, onRow, onSetting,
-                                            footer = if (scrollActions) actionsFooter else picture?.takeIf { !side }?.let { layoutPictureFooter(it, pictureAspect) },
+                                            list, listSelected, onSelect, onRow, onSetting,
+                                            footer = picture?.takeIf { !side }?.let { layoutPictureFooter(it, pictureAspect) },
                                         )
                                     }
                                 }
                             }
                         }
-                        if (shown > 0 && !scrollActions) {
-                            Spacer(Modifier.height(gap.coerceAtLeast(0.dp)))
-                            // The word's line box on the block's bottom ([SETUP_BLOCK_BOTTOM] up),
-                            // its tap target's room below it hanging into that inset.
-                            // The words on the rows' text edge ([nxListInset] in): their pill boxes start at the block's edge, an inset before them.
-                            // On a narrow page edge (the Fold's panel between the pad's clusters) the pill and its pad ring would
-                            // reach past the page and be cut: the words step in by what is missing.
-                            Box(Modifier.offset(y = extra).padding(start = ringStep)) {
-                                SetupButtons(rows.takeLast(shown).map { it.label }, list.size, selected, word, onSelect, onRow)
-                            }
-                        }
                     }
                 }
                 if (side) BoxWithConstraints(
-                    Modifier.weight(1f).fillMaxHeight().padding(top = SETTINGS_ROWS_TOP, bottom = setupBlockBottom(), end = gutter),
+                    Modifier.weight(1f).fillMaxHeight().padding(top = SETTINGS_ROWS_TOP, bottom = SETUP_BLOCK_GAP, end = gutter),
                     contentAlignment = Alignment.Center,
                 ) { FramedPictureFit(picture, pictureAspect, maxWidth, maxHeight) }
             }
-            NxHintBar(hints, onHint = onHint)
+            // The bottom row: the buttons at its start, on the rows' text edge, the hints at its end in what they leave
+            // (one that no longer fits is left out, as the bar does). Touch only there are no hints: the buttons alone,
+            // kept off the screen's bottom edge.
+            val bar = hintBarDrawn(LocalFooterMode.current, LocalNxHintBarHidden.current, always = false)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = SETUP_BUTTON_TAP).padding(bottom = if (bar) 0.dp else SETUP_TOUCH_BOTTOM),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (shown > 0) Box(Modifier.padding(start = plateStart + ringStep)) {
+                    SetupButtons(rows.takeLast(shown).map { it.label }, list.size, selected, word, onSelect, onRow)
+                }
+                CompositionLocalProvider(LocalNxHintBarStart provides if (shown > 0) SETUP_BAR_GAP else settingsSectionStart()) {
+                    NxHintBar(hints, Modifier.weight(1f), onHint = onHint)
+                }
+            }
         }
     }
 }
@@ -258,7 +242,6 @@ internal fun SetupButtons(
 }
 
 /** Above buttons scrolled under the rows: with the tap target's own room round the pill and the list's under its last row, ~24 dp as seen. */
-private val SETUP_SCROLLED_BUTTON_GAP = 4.dp
 /** A setup button's tap target's height. */
 private val SETUP_BUTTON_TAP = 48.dp
 /** Between two setup buttons' words. */
@@ -267,16 +250,15 @@ private val SETUP_BUTTON_SPACE = 32.dp
 private const val SETUP_WORD_LINE = 1.25f
 
 /**
- * The step group's room above the button: the group (its one child) placed with its top on [line] (from the room's top),
- * or as low as it fits when it is taller than the room below the line, [overlap] past the room's bottom allowed (the
- * button's tap target's empty top). The child gets the whole room as its most, so a taller group scrolls its rows.
+ * The step group's room above the bottom row: the group (its one child) placed with its top on [line] (from the room's
+ * top), or as low as it fits when it is taller than the room below the line. The child gets the whole room as its most,
+ * so a taller group scrolls its rows.
  */
 @Composable
-private fun SetupGroupRoom(line: Dp, overlap: Dp, modifier: Modifier, content: @Composable () -> Unit) {
+private fun SetupGroupRoom(line: Dp, modifier: Modifier, content: @Composable () -> Unit) {
     Layout(content, modifier) { measurables, c ->
-        val over = overlap.roundToPx()
-        val group = measurables.first().measure(c.copy(minHeight = 0, maxHeight = c.maxHeight + over))
-        val lowest = (c.maxHeight + over - group.height).coerceAtLeast(0)
+        val group = measurables.first().measure(c.copy(minHeight = 0))
+        val lowest = (c.maxHeight - group.height).coerceAtLeast(0)
         val y = minOf(line.roundToPx().coerceAtLeast(0), lowest)
         layout(c.maxWidth, c.maxHeight) { group.place(0, y) }
     }
@@ -284,8 +266,6 @@ private fun SetupGroupRoom(line: Dp, overlap: Dp, modifier: Modifier, content: @
 
 /** Where a setup page's step group starts, either way up: this share of the body down. */
 private const val SETUP_LINE = 0.5f
-/** The least room between the step group and the button under it, as seen. */
-private val SETUP_BUTTON_GAP = 24.dp
 /** A setup page's lines (or title) down to its first row. */
 private val SETUP_ROWS_GAP = 24.dp
 
@@ -300,15 +280,11 @@ internal fun setupButtons(rows: List<NxSettingRow>, button: Boolean): Int {
     return if (plain == 2 && (rows.size == 2 || rows[rows.size - 3].value != null)) 2 else 1
 }
 
-/**
- * Setup's blocks' bottom inset inside the screen slot. App already pads the shell by the system bars (the gesture bar
- * included) and HandheldShell puts the slot above the on-screen pad, so this is all that is added here.
- */
-private val SETUP_BLOCK_BOTTOM = 32.dp
+/** Between the step group (or a side picture) and the bottom row. */
+private val SETUP_BLOCK_GAP = 12.dp
 
-/**
- * The blocks' bottom inset here ([SETUP_BLOCK_BOTTOM]): half of it inside a pad skin's frame, as the side inset
- * ([com.nxredux.mobile.ui.nx.PAGE_INSET_FRAMED]), the frame and its bezel being a margin already.
- */
-@Composable
-internal fun setupBlockBottom(): Dp = if (LocalInSkin.current) SETUP_BLOCK_BOTTOM / 2 else SETUP_BLOCK_BOTTOM
+/** Touch only (no hints in the bottom row): its buttons' room off the screen's bottom edge. */
+internal val SETUP_TOUCH_BOTTOM = 16.dp
+
+/** Between the buttons and the first hint the bottom row has room for. */
+private val SETUP_BAR_GAP = 16.dp
