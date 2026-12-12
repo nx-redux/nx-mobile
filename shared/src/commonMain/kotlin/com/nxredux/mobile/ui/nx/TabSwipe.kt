@@ -267,6 +267,8 @@ internal fun Modifier.tabSwipe(enabled: Boolean, onStep: (Int) -> Unit, ends: ((
     val dir = LocalLayoutDirection.current
     val edges = WindowInsets.systemGestures
     val step by rememberUpdatedState(onStep)
+    // Read as each finger lands: a layout or orientation change in place (a second screen attaching) swaps the row.
+    val endsNow by rememberUpdatedState(ends)
     val scope = rememberCoroutineScope()
     return pointerInput(swipe) {
         val lock = TAB_SWIPE_LOCK_DP * density.density
@@ -276,7 +278,7 @@ internal fun Modifier.tabSwipe(enabled: Boolean, onStep: (Int) -> Unit, ends: ((
             val left = edges.getLeft(density, dir)
             val right = edges.getRight(density, dir)
             if (down.position.x < left || down.position.x > size.width - right) return@awaitEachGesture
-            val atEnds = ends?.invoke()
+            val atEnds = endsNow?.invoke()
             if (atEnds != null && !atEnds.first && !atEnds.second) return@awaitEachGesture   // mid-row: the row's own
             var only = 0   // a Carousel's end: the one way the pages may move (1 next, −1 previous); 0 either
             val tracker = VelocityTracker().apply { addPointerInputChange(down) }

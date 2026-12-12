@@ -88,13 +88,16 @@ internal fun HomeCarouselScreen(
         }
         // Why the row is on Home first, then the game's facts where the caption has the rows (a reason that already
         // says the time or when it was last played leaves out the play time row).
-        val info = remember(items, stats, reason, facts) {
+        // Home's Info group picks the facts drawn; the card is placed by every one ([GameCaption.layoutInfo]).
+        val shown = LocalLauncherChrome.current.toggles.home
+        val allInfo = remember(items, stats, reason, facts) {
             {
                 val r = items.getOrNull(focus())
                 val more = r?.let(facts).orEmpty().filterNot { it.kind == InfoKind.TIME && homeReasonHasTime(r) }
                 reason() + more
             }
         }
+        val info = remember(allInfo, shown) { { com.nxredux.mobile.ui.shownInfo(allInfo(), shown) } }
         // Home's own cards in the row, drawn as on Grid Home in the carousel's place for them.
         val override: (Int) -> (@Composable () -> Unit)? = remember(items, view, stats, monthCells, mostPictures, mosaic, mode) {
             { i ->
@@ -115,7 +118,7 @@ internal fun HomeCarouselScreen(
                 }
             }
         }
-        val caption = remember(console, synopsis, tv) { GameCaption(console, oneRow = false, synopsis = { items.getOrNull(focus())?.let(synopsis) }, hidden = tv) }
+        val caption = remember(console, synopsis, tv, shown, allInfo) { GameCaption(console, oneRow = false, synopsis = { items.getOrNull(focus())?.let(synopsis) }, hidden = tv, synopsisShown = shown.description, layoutInfo = allInfo) }
         val box = if (tv) tvCarouselBox(u) else carouselBox(u, strip.isNotEmpty())
         val rowFocused = { selection() < end }
         // No ring on the cards: the centre one is the selection; each keeps its grey hairline ([LocalHomeRing]).

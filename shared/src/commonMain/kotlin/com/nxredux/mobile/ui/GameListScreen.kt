@@ -342,7 +342,7 @@ internal fun GameListFrame(
                         val tiles = remember(dataKey) { gridTiles() }
                         val statsLine = headerInfo ?: info   // the Grid name line's one row ([gameListHeaderLine])
                         val captionLine = headerInfo ?: NoCaptionLine
-                        FramedRow(overTitle(tabbed, titleOf, titleShown), synopsis, tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, tiles.size) { m ->
+                        FramedRow(overTitle(tabbed, titleOf, titleShown), synopsis, chrome.toggles.games.description, captionLayoutInfo, tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, tiles.size) { m ->
                             // Vertical: the tiles stacked on end, Backdrop's three-row caption beside them.
                             if (orientation == MenuOrientation.VERTICAL) NxCarouselStack(
                                 tiles, selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
@@ -360,7 +360,7 @@ internal fun GameListFrame(
                         val games = remember(dataKey) { backdropGames() }
                         val statsLine = headerInfo ?: info
                         val captionLine = headerInfo ?: NoCaptionLine
-                        FramedRow(overTitle(tabbed, titleOf, titleShown), synopsis, tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, games.size) { m ->
+                        FramedRow(overTitle(tabbed, titleOf, titleShown), synopsis, chrome.toggles.games.description, captionLayoutInfo, tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, games.size) { m ->
                             // Vertical: the box art stacked on end, the caption beside it; the picture behind is the same.
                             if (orientation == MenuOrientation.VERTICAL) NxBackdropStack(
                                 games, emptyList(), selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
@@ -415,7 +415,7 @@ internal fun GameListFrame(
                 // Where a B morph back to a Minimal tab starts (while this page shows); hidden while the name flies in.
                 val landing = Modifier.onGloballyPositioned {
                     titleText[0] = it
-                    if (minimalPage?.live?.value == true) morphPlace(it).let { (at, sc) -> minimalPage.morph.title = MorphText(title, at, it.size.width.toFloat(), sc, titleStyle) }
+                    if (minimalPage?.live?.value == true && titleShown.name) morphPlace(it).let { (at, sc) -> minimalPage.morph.title = MorphText(title, at, it.size.width.toFloat(), sc, titleStyle) }
                 }.graphicsLayer { alpha = if (flown.value < 1f || !titleShown.name) 0f else 1f }
                 MenuTopRow(
                     emptyList(), 0, {}, title, null, titleIcons.value.size, titleModifier = landing,
@@ -529,7 +529,7 @@ internal fun Modifier.bottomRowRoom(room: Dp?): Modifier = layout { m, c ->
  */
 @Composable
 private fun ColumnScope.FramedRow(
-    over: (() -> String?)?, synopsis: () -> String?, tablet: TabletGameFacts?, onFrame: (HomeFrame) -> Unit, entryAt: (Int) -> Listed?,
+    over: (() -> String?)?, synopsis: () -> String?, synopsisShown: Boolean, layoutInfo: (() -> List<InfoLine>)?, tablet: TabletGameFacts?, onFrame: (HomeFrame) -> Unit, entryAt: (Int) -> Listed?,
     vertical: Boolean, index: () -> Int, count: Int, body: @Composable (Modifier) -> Unit,
 ) {
     BoxWithConstraints(Modifier.weight(1f)) {
@@ -538,7 +538,7 @@ private fun ColumnScope.FramedRow(
         val u = remember(frame) { homeUnits(frame) }
         // A tablet: Home's details area over the row, the row in the grid's room, no caption under it.
         val tv = tablet != null && u.face == HomeFace.TV
-        CompositionLocalProvider(LocalGameCaption provides GameCaption(over, oneRow = false, synopsis = synopsis, hidden = tv)) {
+        CompositionLocalProvider(LocalGameCaption provides GameCaption(over, oneRow = false, synopsis = synopsis, hidden = tv, synopsisShown = synopsisShown, layoutInfo = layoutInfo)) {
             body(
                 if (tv) tvListCarouselBox(u) else carouselBox(u, hasTools = false),
             )

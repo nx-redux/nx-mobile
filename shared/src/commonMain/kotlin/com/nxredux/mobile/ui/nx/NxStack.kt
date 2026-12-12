@@ -241,7 +241,7 @@ internal fun StackCaption(
     )
     val infoStyle = TextStyle(fontFamily = font, fontSize = (nameSp * STACK_INFO_SHARE).sp, textAlign = align, shadow = textShadow)
     val width = (bodyW - g.captionRight - g.captionX).coerceAtLeast(0f)
-    val synopsis = if (upright) LocalGameCaption.current?.synopsis?.invoke() else null
+    val synopsis = if (upright) LocalGameCaption.current?.takeIf { it.synopsisShown }?.synopsis?.invoke() else null
     // A row each, never the horizontal caption's one row ([captionOneRow]): the column has the height. The details
     // under the name; the trophies and play time last, under the synopsis.
     val (details, played) = stackCaptionParts(info)
@@ -260,7 +260,7 @@ internal fun StackCaption(
     ) {
         val widthPx = with(LocalDensity.current) { width.dp.roundToPx() }
         val badged = rememberBadgedTitle(title, badge, colors.accent, nameStyle, 3, widthPx)!!   // [title] is not null here
-        LocalGameCaption.current?.over?.invoke()?.let { CaptionOverLine(it, infoStyle) }
+        LocalGameCaption.current.takeIf { captionOverReserved(it, title) }?.let { CaptionOverSlot(it, infoStyle) }
         // the selected game's name in the accent
         Text(badged.text, color = colors.accent, maxLines = 3, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
         // The centred block may grow: "Next: <name>" may take its two lines whatever the body's room.

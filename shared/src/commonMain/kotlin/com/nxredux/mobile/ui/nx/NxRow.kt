@@ -169,11 +169,13 @@ internal fun RowCaption(
     val allFitted = rememberFittedCaptionRows(infoRows, infoStyle, 12.dp, avail, spare.dp)
     val (nameOnlyH, rowHs) = rememberCaptionHeights(title, nameStyle, nameLines, allFitted, infoStyle, availPx, badged)
     // The Games tab's console over the name ([LocalGameCaption]), counted with it.
-    val over = LocalGameCaption.current?.over?.invoke()?.takeIf { title != null }
-    val overH = if (over != null) rememberCaptionLineHeights(nameStyle, infoStyle).second + rowGap.value else 0f
+    val caption = LocalGameCaption.current
+    val overShown = captionOverReserved(caption, title)
+    val overH = if (overShown) rememberCaptionLineHeights(nameStyle, infoStyle).second + rowGap.value else 0f
     val nameH = nameOnlyH + overH
     // The height the row is placed by: the caption's own, or as drawn with [layoutInfo]'s lines, measured the same way.
-    val laidRows = if (title != null && layoutInfo != null) rowsOf(layoutInfo()) else infoRows
+    val placedBy = layoutInfo ?: caption?.layoutInfo
+    val laidRows = if (title != null && placedBy != null) rowsOf(placedBy()) else infoRows
     val laidFitted = rememberFittedCaptionRows(laidRows, infoStyle, 12.dp, avail, spare.dp)
     val laidHs = rememberCaptionHeights(title, nameStyle, nameLines, laidFitted, infoStyle, availPx, badged).second
     val laid = if (title == null) 0f else captionDrawnHeight(nameH, laidHs, rowGap.value)
@@ -209,9 +211,10 @@ internal fun RowCaption(
             horizontalAlignment = if (alignStart) Alignment.Start else Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(rowGap),
         ) {
-            over?.let { CaptionOverLine(it, infoStyle) }
+            if (overShown) CaptionOverSlot(caption, infoStyle)
             Text(badged.text, color = textColor, maxLines = nameLines, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
-            if (synopsisRoom > 0f) {
+            // Description off: its room still counts in the height the row is placed by; the rows close up under the name.
+            if (synopsisRoom > 0f && caption?.synopsisShown != false) {
                 CaptionFittedRows(details, infoStyle, 12.dp)
                 val pad = (CAPTION_SYNOPSIS_GAP - rowGap.value).dp
                 Text(

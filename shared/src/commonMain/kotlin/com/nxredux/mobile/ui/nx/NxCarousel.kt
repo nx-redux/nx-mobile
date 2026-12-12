@@ -406,6 +406,12 @@ class GameCaption(
     // The selected game's synopsis: a vertical stack's caption shows it upright ([StackCaption]), a horizontal one where
     // its box keeps room ([gameSynopsisLines]); null, none (Home's).
     val synopsis: (() -> String?)? = null,
+    // The page's Description on: the synopsis drawn. Off, a horizontal caption still counts its room, so the row
+    // never moves.
+    val synopsisShown: Boolean = true,
+    // The lines the row's card is placed by: every element on ([com.nxredux.mobile.ui.captionLayoutInfo]), so an Info
+    // toggle changes what the caption draws, never where the card sits; null, those drawn.
+    val layoutInfo: (() -> List<InfoLine>)? = null,
     val hidden: Boolean = false,   // no caption at all: the tablet's Home, whose top area has the details ([captionHidden])
 )
 
@@ -425,6 +431,19 @@ internal fun captionHidden(): Boolean = LocalGameCaption.current.let { c -> c !=
 /** Whether the caption here keeps its info to one row ([GameCaption.oneRow]). */
 @Composable
 internal fun captionOneRow(): Boolean = LocalGameCaption.current?.oneRow == true
+
+/**
+ * Whether a caption keeps the Games tab's console line over its name ([GameCaption.over]): while the caption has a
+ * name, whatever the line says now (Page title → Name hidden draws it empty, its room kept).
+ */
+internal fun captionOverReserved(caption: GameCaption?, title: String?): Boolean = caption?.over != null && title != null
+
+/** [caption]'s console line over the name ([captionOverReserved]), see-through while its text is hidden. */
+@Composable
+internal fun CaptionOverSlot(caption: GameCaption?, style: TextStyle) {
+    val text = caption?.over?.invoke()
+    CaptionOverLine(text ?: " ", style, Modifier.graphicsLayer { alpha = if (text == null) 0f else 1f })
+}
 
 /** [GameCaption.over]'s line, as a caption draws it over the name. */
 @Composable

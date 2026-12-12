@@ -708,10 +708,10 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { homeShownGame(gameInfo[it.path], toggles.home) } },
                         homeStored = { r -> homeRowGame(r, homeView.value)?.let { storedMeta.value[it.path] } },   // Most played's: its game's
                         // Carousel Home's caption: a game's facts and synopsis as a game list's (Most played's are its game's),
-                        // as Home's Info group lets them; none on two screens, where the top screen has the game's details
-                        // (the reason line stays).
-                        homeFacts = { r -> if (homeDual.value) emptyList() else shownInfo(gameInfoFor(gameInfo, now, homeRowGame(r, homeView.value), full = true, meta()), toggles.home) },
-                        homeSynopsis = { r -> if (homeDual.value || !toggles.home.description) null else homeRowGame(r, homeView.value)?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
+                        // every element: Home's Info group picks what it draws, the rest placing the card; none on two
+                        // screens, where the top screen has the game's details (the reason line stays).
+                        homeFacts = { r -> if (homeDual.value) emptyList() else gameInfoFor(gameInfo, now, homeRowGame(r, homeView.value), full = true, meta()) },
+                        homeSynopsis = { r -> if (homeDual.value) null else homeRowGame(r, homeView.value)?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
                         homeNow = { now },
                         homeListBoxed = homeArt.homeList.boxed,
                         homeGridLandscape = homeArt.homeGrid == GridArt.LANDSCAPE,
@@ -946,7 +946,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value) },
             // Description on: the selected game's synopsis, its first paragraph (some run long), which a vertical stack's
             // caption shows where it has room.
-            synopsis = { current()?.game?.takeIf { shown.description }?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
+            synopsis = { current()?.game?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
             // A tablet's details area over the Grid and the Carousel, as Home's.
             tablet = remember(allInfo, signedIn, now) { TabletGameFacts({ allInfo[it.game.path] }, { storedMeta.value[it.game.path] }, signedIn, { now }) },
             onFrame = state::onPageFrame,
