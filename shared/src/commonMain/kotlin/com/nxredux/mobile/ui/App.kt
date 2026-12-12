@@ -139,7 +139,7 @@ import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalFooterMode
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.launcherChromeFor
-import com.nxredux.mobile.ui.nx.InfoShown
+import com.nxredux.mobile.ui.nx.homeShownGame
 import com.nxredux.mobile.ui.nx.LayoutToggles
 import com.nxredux.mobile.ui.nx.layoutToggles
 import com.nxredux.mobile.ui.nx.LocalNxColors
@@ -627,9 +627,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
     // The stored facts land as each game is first highlighted: read only where a caption shows them, not by the page.
     val storedMeta = state.gameMeta.collectAsState()
     val toggles = LocalLauncherChrome.current.toggles
-    val homeShown = toggles.home != InfoShown.NONE
-    val homeGames = if (homeShown) gameInfo else emptyMap()
-    val meta = { GameMeta(storedMeta.value, shown = homeShown) }
+    val meta = { GameMeta(storedMeta.value, shown = true) }
     val frozen = remember(under) { under?.let { mutableStateOf(it.second) } }
     val selection: State<ListSelection> = frozen ?: pageSelection
     // One rule for every pane of a Settings or Tools page: Button hints hidden, no bar and no room kept for one.
@@ -706,18 +704,18 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         onHomeLayout = onHomeLayout, homeView = homeView.value,
                         homeHeld = { homeHeld.value },
                         // Most played's facts are its game's.
-                        homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { homeGames[it.path] } },
+                        homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { homeShownGame(gameInfo[it.path], toggles.home) } },
                         homeStored = { r -> homeRowGame(r, homeView.value)?.let { storedMeta.value[it.path] } },   // Most played's: its game's
-                        // Carousel Home's caption: a game's facts and synopsis as a game list's (Most played's are its game's);
-                        // none on two screens, where the top screen has the game's details (the reason line stays).
-                        homeFacts = { r -> if (homeDual.value) emptyList() else gameInfoFor(homeGames, now, homeRowGame(r, homeView.value), full = true, meta()) },
-                        homeSynopsis = { r -> if (homeDual.value) null else homeRowGame(r, homeView.value)?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
+                        // Carousel Home's caption: a game's facts and synopsis as a game list's (Most played's are its game's),
+                        // as Home's Info group lets them; none on two screens, where the top screen has the game's details
+                        // (the reason line stays).
+                        homeFacts = { r -> if (homeDual.value) emptyList() else shownInfo(gameInfoFor(gameInfo, now, homeRowGame(r, homeView.value), full = true, meta()), toggles.home) },
+                        homeSynopsis = { r -> if (homeDual.value || !toggles.home.description) null else homeRowGame(r, homeView.value)?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
                         homeNow = { now },
                         homeListBoxed = homeArt.homeList.boxed,
                         homeGridLandscape = homeArt.homeGrid == GridArt.LANDSCAPE,
                         homeCarouselArt = homeArt.homeCarousel,
                         homeCarouselAlignment = homeArt.homeAlignment,
-                        // Extra info off: no line, not the genre's "Game" stand-in.
                         homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
                         // Home on a game with details: its Details panel, by the info icon or X.

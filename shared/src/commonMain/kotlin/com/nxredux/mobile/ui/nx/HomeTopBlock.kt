@@ -161,6 +161,17 @@ internal fun homeReason(row: MainRow, info: GameInfo?, stats: HomeStats, now: Lo
 private fun String.lowerFirst(): String = replaceFirstChar { it.lowercase() }
 
 /**
+ * A Home game's [info] as Home's Info group [shown] lets it: Achievements off drops its progress, Play time off its time
+ * and last play, so the reasons built from it ([homeReason]) keep their words without the time.
+ */
+internal fun homeShownGame(info: GameInfo?, shown: InfoShown): GameInfo? = info?.let {
+    it.copy(
+        ra = it.ra.takeIf { shown.achievements },
+        totalMs = it.totalMs.takeIf { shown.playTime }, lastPlayedAt = it.lastPlayedAt.takeIf { shown.playTime },
+    )
+}
+
+/**
  * Home Grid's facts for [row]: its console (none on a [small] screen) and [homeReason]; a row without a reason keeps
  * its [homeFacts] ([details]).
  */
