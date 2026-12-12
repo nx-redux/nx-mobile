@@ -52,4 +52,21 @@ class LayoutTogglesTest {
         assertEquals(true, none.copy(searchIcon = true).topRowShown(words = false, touchscreen = true, small = false, kidsLock = false))
         assertEquals(true, LayoutToggles.ALL.topRowShown(words = false, touchscreen = true, small = false, kidsLock = false))
     }
+
+    // A console's or collection's game list: its name in the top row follows Top row → Tab name, as a tab's name does;
+    // its place ("3 / 15") the Games page's Count, as every game list's.
+    @Test fun a_game_lists_top_row_title_follows_tab_name_and_its_place_the_games_count() {
+        val games = mapOf(TitlePage.GAMES to TitleShown(name = true, count = false))
+        assertEquals(TitleShown(name = false, count = false), LayoutToggles(titles = games, tabName = false).listTitle())
+        assertEquals(TitleShown(name = true, count = true), LayoutToggles(tabName = true).listTitle())
+        // The Games page's Name is the selected game's, not the list's title.
+        assertEquals(true, LayoutToggles(titles = mapOf(TitlePage.GAMES to TitleShown(name = false, count = true))).listTitle().name)
+    }
+
+    // The Games page's Console: the Games tab's console over the game, apart from its Name.
+    @Test fun the_games_console_hides_apart_from_its_name() {
+        val t = layoutToggles(emptySet(), setOf(TitleKey(TitlePage.GAMES, TitleElement.CONSOLE)), tabWords = true, recentIcon = true, searchIcon = true)
+        assertEquals(TitleShown(name = true, count = true, console = false), t.title(TitlePage.GAMES))
+        assertEquals(TitleShown.ALL, t.title(TitlePage.CONSOLES))
+    }
 }

@@ -16,8 +16,8 @@ data class InfoShown(val details: Boolean, val description: Boolean, val achieve
     }
 }
 
-/** One page's Page title group: whether its name and its count draw (hidden, their room stays). */
-data class TitleShown(val name: Boolean, val count: Boolean) {
+/** One page's Page title group: whether its name, its count and (the Games tab's) console draw (hidden, their room stays). */
+data class TitleShown(val name: Boolean, val count: Boolean, val console: Boolean = true) {
     companion object { val ALL = TitleShown(name = true, count = true) }
 }
 
@@ -44,6 +44,12 @@ data class LayoutToggles(
     fun topRowShown(words: Boolean, touchscreen: Boolean, small: Boolean, kidsLock: Boolean): Boolean =
         words || kidsLock || touchscreen && (layoutIcon || detailsIcon || !small && (recentIcon || searchIcon))
 
+    /**
+     * A game list's top row title: its name (a console's, a collection's) follows [tabName], as a tab's name does; its
+     * place ("3 / 15") the Games page's Count, as every game list's.
+     */
+    fun listTitle(): TitleShown = TitleShown(name = tabName, count = title(TitlePage.GAMES).count)
+
     companion object { val ALL = LayoutToggles() }
 }
 
@@ -58,6 +64,9 @@ fun layoutToggles(
         fun on(e: InfoElement) = InfoKey(page, e) !in infoHidden
         return InfoShown(on(InfoElement.DETAILS), on(InfoElement.DESCRIPTION), on(InfoElement.ACHIEVEMENTS), on(InfoElement.PLAY_TIME))
     }
-    val titles = TitlePage.entries.associateWith { p -> TitleShown(TitleKey(p, TitleElement.NAME) !in titleHidden, TitleKey(p, TitleElement.COUNT) !in titleHidden) }
+    val titles = TitlePage.entries.associateWith { p ->
+        fun on(e: TitleElement) = TitleKey(p, e) !in titleHidden
+        TitleShown(on(TitleElement.NAME), on(TitleElement.COUNT), on(TitleElement.CONSOLE))
+    }
     return LayoutToggles(info(InfoPage.HOME), info(InfoPage.GAMES), info(InfoPage.SWITCHER), titles, tabWords, recentIcon, searchIcon, tabName, layoutIcon, detailsIcon)
 }

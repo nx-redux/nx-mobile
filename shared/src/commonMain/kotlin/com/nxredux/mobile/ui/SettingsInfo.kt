@@ -219,17 +219,18 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         val kept = " Its room stays empty, so nothing moves."
         when (row.title?.element) {
             TitleElement.NAME -> SettingText("The name over the page", when (row.title.page) {
-                TitlePage.GAMES -> "On the Games tab the selected game's name over the Grid and its console over a Carousel's name, and the title of a list such as Recent or a search."
-                TitlePage.CONSOLES -> "The selected console's name on the tab, and the title of a console's game list."
-                TitlePage.COLLECTIONS -> "The selected collection's name on the tab, and the title of a collection's game list."
+                TitlePage.GAMES -> "The selected game's name, over the Grid and under a Carousel's card, on the Games tab and every console's and collection's game list."
+                TitlePage.CONSOLES -> "The selected console's name on the tab."
+                TitlePage.COLLECTIONS -> "The selected collection's name on the tab."
                 TitlePage.TOOLS -> "The selected tool's name on the tab."
             } + kept)
             TitleElement.COUNT -> SettingText("Where you are in the list", when (row.title.page) {
-                TitlePage.GAMES -> "Your place and the total, such as 3 / 15, on the Games tab and lists such as Recent or a search."
-                TitlePage.CONSOLES -> "A console's game count on the tab, and your place in its game list, such as 3 / 15."
-                TitlePage.COLLECTIONS -> "A collection's game count on the tab, and your place in its game list, such as 3 / 15."
+                TitlePage.GAMES -> "Your place and the total, such as 3 / 15, on the Games tab and every game list."
+                TitlePage.CONSOLES -> "A console's game count on the tab."
+                TitlePage.COLLECTIONS -> "A collection's game count on the tab."
                 TitlePage.TOOLS -> "Your place and the total, such as 3 / 15."
             } + kept)
+            TitleElement.CONSOLE -> SettingText("The console over the game", "The selected game's console on the Games tab, over its name under a Carousel's card and before its facts over the Grid." + kept)
             null -> SettingText("")
         }
     }
@@ -249,8 +250,9 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "hide that too). L1 and R1 still switch tabs, and so does a sideways swipe.",
     )
     SettingsKind.TAB_NAME -> SettingText(
-        "The current tab's name, with the tabs hidden",
-        "Hide leaves the top row with its icons alone. L1 and R1 still switch tabs, and so does a sideways swipe.",
+        "The page's name in the top row",
+        "The current tab's name while the tabs are hidden, and a console's or collection's name over its game list. " +
+            "Hide leaves the top row with its icons alone.",
     )
     SettingsKind.PAGE_TITLE -> SettingText(
         "A console's or collection's game list title",

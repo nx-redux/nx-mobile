@@ -119,6 +119,7 @@ internal fun GamesGridScreen(
     modifier: Modifier = Modifier, layoutKey: Any? = null, art: GridArt = GridArt.SQUARE,
     console: Boolean = false,   // the Games tab's: the console in the name line's second line
     nameShown: Boolean = true,   // the selected game's name drawn (Page title → Name; hidden, its room kept)
+    consoleShown: Boolean = true,   // the Games tab's console before the facts drawn (Page title → Console; hidden, its room kept)
     tablet: TabletGameFacts? = null,   // a tablet: Home's details area over the grid ([TabletGameDetails]), no name line
     onFrame: (HomeFrame) -> Unit = {},  // the body's frame as laid out: whether this page is a tablet's
 ) {
@@ -149,7 +150,7 @@ internal fun GamesGridScreen(
             else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = TILE_RADIUS, modifier = at)
         }
         if (tv) entries.getOrNull(selection())?.let { TabletGameDetails(it, tablet!!, u) }
-        else GamesTopBlock(entries, selection, line, place, u, console, nameShown)
+        else GamesTopBlock(entries, selection, line, place, u, console, nameShown, consoleShown)
     }
 }
 
@@ -358,7 +359,7 @@ private val TILE_RADIUS = 8.dp
  */
 @Composable
 private fun GamesTopBlock(
-    entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, console: Boolean, nameShown: Boolean,
+    entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, console: Boolean, nameShown: Boolean, consoleShown: Boolean,
 ) {
     if (!u.nameLine) return
     val entry = entries.getOrNull(selection()) ?: return
@@ -382,6 +383,7 @@ private fun GamesTopBlock(
                 if (console) Text(
                     entry.system.displayName + if (facts.isNotEmpty()) INFO_SEPARATOR else "", color = colors.hint, fontFamily = font,
                     fontWeight = FontWeight.SemiBold, fontSize = homeSp(12f), lineHeight = homeSp(16f), maxLines = 1, softWrap = false,
+                    modifier = Modifier.graphicsLayer { alpha = if (consoleShown) 1f else 0f },
                 )
                 HomeFactsLine(facts, homeSp(12f), Modifier.weight(1f).height(homeSp(16f).value.dp))
             }

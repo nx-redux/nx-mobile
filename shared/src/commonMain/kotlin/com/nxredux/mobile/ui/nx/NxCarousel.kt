@@ -413,6 +413,8 @@ class GameCaption(
     // toggle changes what the caption draws, never where the card sits; null, those drawn.
     val layoutInfo: (() -> List<InfoLine>)? = null,
     val hidden: Boolean = false,   // no caption at all: the tablet's Home, whose top area has the details ([captionHidden])
+    // The selected game's name under its card drawn (the Games page's Page title → Name); hidden, its room kept.
+    val nameShown: Boolean = true,
 )
 
 /** The [GameCaption] a game list provides its row; null elsewhere (Home's caption). */

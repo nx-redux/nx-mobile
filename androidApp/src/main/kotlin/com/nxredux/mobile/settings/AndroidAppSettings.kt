@@ -399,8 +399,12 @@ class AndroidAppSettings(context: Context) : AppSettings {
                 prefs.edit { putStringSet(KEY_INFO_HIDDEN, hidden.mapTo(HashSet()) { it.stored }) }
             }
             if (!prefs.contains(KEY_TITLE_HIDDEN)) {
-                val hidden = InfoToggles.titleHiddenAfterPageTitle(prefs.getBoolean(KEY_MENU_PAGE_TITLE, MenuStyles.DEFAULT_PAGE_TITLE))
-                prefs.edit { putStringSet(KEY_TITLE_HIDDEN, hidden.mapTo(HashSet()) { it.stored }) }
+                val pageTitle = prefs.getBoolean(KEY_MENU_PAGE_TITLE, MenuStyles.DEFAULT_PAGE_TITLE)
+                val hidden = InfoToggles.titleHiddenAfterPageTitle(pageTitle)
+                prefs.edit {
+                    putStringSet(KEY_TITLE_HIDDEN, hidden.mapTo(HashSet()) { it.stored })
+                    if (!pageTitle) putBoolean(KEY_MENU_TAB_NAME, false)   // a list's title follows Tab name
+                }
             }
         }
 

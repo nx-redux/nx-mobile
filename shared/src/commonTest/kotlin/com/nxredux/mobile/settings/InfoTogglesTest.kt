@@ -35,14 +35,20 @@ class InfoTogglesTest {
     }
 
     @Test fun page_title_keys_round_trip_and_page_title_off_hides_them_all() {
-        val all = TitlePage.entries.flatMap { p -> TitleElement.entries.map { TitleKey(p, it) } }
-        assertEquals(8, all.size)
+        val all = TitlePage.entries.flatMap { p -> p.elements.map { TitleKey(p, it) } }
+        assertEquals(9, all.size)   // Name and Count each, and the Games page's Console
+        assertEquals(listOf(TitleElement.CONSOLE, TitleElement.NAME, TitleElement.COUNT), TitlePage.GAMES.elements)
+        assertNull(TitleKey.fromStored("TOOLS.CONSOLE"))
         all.forEach { assertEquals(it, TitleKey.fromStored(it.stored)) }
         assertEquals("TOOLS.COUNT", TitleKey(TitlePage.TOOLS, TitleElement.COUNT).stored)
         assertNull(TitleKey.fromStored("HOME.NAME"))
-        assertEquals(listOf("Name", "Count"), TitleElement.entries.map { it.label })
+        assertEquals(listOf("Console", "Name", "Count"), TitleElement.entries.map { it.label })
         assertEquals(emptySet(), InfoToggles.titleHiddenAfterPageTitle(true))
-        assertEquals(all.toSet(), InfoToggles.titleHiddenAfterPageTitle(false))
+        // The old Page title hid a list's title and place and a tab Grid's name and count, never a game's name.
+        assertEquals(
+            all.toSet() - TitleKey(TitlePage.GAMES, TitleElement.NAME) - TitleKey(TitlePage.GAMES, TitleElement.CONSOLE),
+            InfoToggles.titleHiddenAfterPageTitle(false),
+        )
         val s = FakeAppSettings()
         assertTrue(s.titleHidden.isEmpty() && s.menuRecentIcon && s.menuSearchIcon)
         s.setTitleShown(TitleKey(TitlePage.TOOLS, TitleElement.NAME), false)

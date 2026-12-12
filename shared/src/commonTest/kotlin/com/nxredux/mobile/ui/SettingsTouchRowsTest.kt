@@ -106,11 +106,11 @@ class SettingsTouchRowsTest {
         assertTrue("START" in settingsTouchRow(SettingsRow(SettingsKind.SEARCH_ICON, "Search icon", "Show"), null).fullInfo)
         val count = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, "Count", "Show", title = TitleKey(TitlePage.CONSOLES, TitleElement.COUNT)), null)
         assertTrue("game count" in count.fullInfo, count.fullInfo)
-        // A collection's Name covers its game list's title too; the Games page's only the Games tab's.
-        val name = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, "Name", "Show", title = TitleKey(TitlePage.COLLECTIONS, TitleElement.NAME)), null)
-        assertTrue("collection's game list" in name.fullInfo, name.fullInfo)
+        // The Games page's Name is the selected game's, on every game list.
         val games = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, "Name", "Show", title = TitleKey(TitlePage.GAMES, TitleElement.NAME)), null)
-        assertTrue("Games tab" in games.fullInfo, games.fullInfo)
+        assertTrue("selected game's name" in games.fullInfo, games.fullInfo)
+        val console = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, "Console", "Show", title = TitleKey(TitlePage.GAMES, TitleElement.CONSOLE)), null)
+        assertEquals("The console over the game", console.info)
     }
 
     // No help, reset or onboarding text names the Extra info row: each page's Info group took its place.
@@ -132,7 +132,8 @@ class SettingsTouchRowsTest {
         val time = settingsTouchRow(SettingsRow(SettingsKind.INFO_SHOWN, "Play time", "Show", info = InfoKey(InfoPage.HOME, InfoElement.PLAY_TIME)), null)
         assertTrue("Home's reasons leave out the time too" in time.fullInfo)
         assertEquals("The tab names in the top row", settingsTouchRow(SettingsRow(SettingsKind.TAB_WORDS, "Tabs", "Show"), null).info)
-        assertEquals("The current tab's name, with the tabs hidden", settingsTouchRow(SettingsRow(SettingsKind.TAB_NAME, "Tab name", "Show"), null).info)
+        assertEquals("The page's name in the top row", settingsTouchRow(SettingsRow(SettingsKind.TAB_NAME, "Tab name", "Show"), null).info)
+        assertTrue("collection's name over its game list" in settingsTouchRow(SettingsRow(SettingsKind.TAB_NAME, "Tab name", "Show"), null).fullInfo)
     }
 
     // Layouts' group rows say nothing on the row (no line, no info icon, no X Info); each group's page says it under its title.

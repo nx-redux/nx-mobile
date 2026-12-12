@@ -422,7 +422,7 @@ internal class SettingsRows(
             }
             // Netplay hint: the Show / Hide of Y's hint (Recent and Search are always icons).
             SettingsKind.HINT_SHOWN -> if (row.hint == NxButton.Y) flip(s.showNetplayHint, show = true) { s.showNetplayHint = it } else null
-            SettingsKind.PAGE_TITLE -> flip(s.titleHidden.isEmpty(), show = true) { s.titleHidden = InfoToggles.titleHiddenAfterPageTitle(it) }
+            SettingsKind.PAGE_TITLE -> flip(s.menuTabName, show = true) { s.menuTabName = it; s.titleHidden = InfoToggles.titleHiddenAfterPageTitle(it) }
             SettingsKind.BUTTON_HINTS -> flip(s.menuButtonHints, show = true) { s.menuButtonHints = it }
             SettingsKind.TAB_WORDS -> flip(s.menuTabWords, show = true) { s.menuTabWords = it }
             SettingsKind.TAB_NAME -> flip(s.menuTabName, show = true) { s.menuTabName = it }
@@ -602,7 +602,7 @@ internal class SettingsRows(
             SettingsRow(group.opener!!, group.label, if (!tabSetting(c)) "Hidden"
                 else menuStyleLabel(if (c == MenuCategory.GAMES) host.gameListLayout().first else MenuStyles.styleOf(s.menuStyles, c)))   // Games follows the game lists
         }
-        val topRow = listOf(s.menuTabWords, s.menuTabWords || s.menuTabName, s.menuRecentIcon, s.menuSearchIcon, s.gameListLayoutOptions, s.gameListAchievementsPanel)
+        val topRow = listOf(s.menuTabWords, s.menuTabName, s.menuRecentIcon, s.menuSearchIcon, s.gameListLayoutOptions, s.gameListAchievementsPanel)
         val topSummary = when {
             topRow.all { it } -> "Show"
             topRow.none { it } -> "Hide"
@@ -698,18 +698,18 @@ internal class SettingsRows(
     }
 
     /** A page's Page title group: its name and its count, each shown or hidden; none for a page without a title. */
-    private fun titleRows(page: TitlePage?): List<SettingsRow> = if (page == null) emptyList() else group("Page title", TitleElement.entries.map { e ->
+    private fun titleRows(page: TitlePage?): List<SettingsRow> = if (page == null) emptyList() else group("Page title", page.elements.map { e ->
         val key = TitleKey(page, e)
         SettingsRow(SettingsKind.TITLE_SHOWN, e.label, showHide(deps.settings.titleShown(key)), title = key)
     })
 
 
-    /** The top row's group: the tab names (with them hidden, the current one's), then its icons in their order there. */
+    /** The top row's group: the tab names, the current tab's or list's name, then its icons in their order there. */
     private fun layoutTopRowRows(): List<SettingsRow> {
         val s = deps.settings
-        return listOfNotNull(
+        return listOf(
             SettingsRow(SettingsKind.TAB_WORDS, "Tabs", showHide(s.menuTabWords)),
-            SettingsRow(SettingsKind.TAB_NAME, "Tab name", showHide(s.menuTabName)).takeIf { !s.menuTabWords },
+            SettingsRow(SettingsKind.TAB_NAME, "Tab name", showHide(s.menuTabName)),
             SettingsRow(SettingsKind.RECENT_ICON, "Recent icon", showHide(s.menuRecentIcon)),
             SettingsRow(SettingsKind.SEARCH_ICON, "Search icon", showHide(s.menuSearchIcon)),
             // Hidden: the layout changes in Layouts only.

@@ -259,10 +259,13 @@ internal fun StackCaption(
         horizontalAlignment = if (end) Alignment.End else Alignment.Start,
     ) {
         val widthPx = with(LocalDensity.current) { width.dp.roundToPx() }
+        val nameShown = LocalGameCaption.current?.nameShown != false   // the Games page's Name; hidden, its room kept
         val badged = rememberBadgedTitle(title, badge, colors.accent, nameStyle, 3, widthPx)!!   // [title] is not null here
         LocalGameCaption.current.takeIf { captionOverReserved(it, title) }?.let { CaptionOverSlot(it, infoStyle) }
         // the selected game's name in the accent
-        Text(badged.text, color = colors.accent, maxLines = 3, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
+        Text(badged.text, color = colors.accent, maxLines = 3, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent,
+            modifier = Modifier.graphicsLayer { alpha = if (nameShown) 1f else 0f },
+        )
         // The centred block may grow: "Next: <name>" may take its two lines whatever the body's room.
         if (details.isNotEmpty()) CaptionInfoRows(details, infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp)
     }
