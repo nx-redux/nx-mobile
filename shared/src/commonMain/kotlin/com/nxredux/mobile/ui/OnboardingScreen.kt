@@ -1,5 +1,10 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.flow.Flow
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +78,7 @@ fun OnboardingScreen(
     onSetting: (NxSettingEvent) -> Unit = {},
     onDraftKey: (String) -> Unit = {},
     editing: Int = -1,   // the row the pad is changing ([AppState.rowEdit], [rowEditIndex]); -1 none
+    pictureScroll: Flow<Int>? = null, onPictureView: (PictureView) -> Unit = {},   // a layout page's pad steps through its picture
 ) {
     // A value row says what A does to it (Toggle, Choose, Change); the last page: START finishes too, as Press Start does.
     val hints = if (editing >= 0) NX_EDIT_HINTS else listOfNotNull(
@@ -89,6 +95,7 @@ fun OnboardingScreen(
         SetupBlockPage(
             screen.title, screen.details.firstOrNull().orEmpty(), screen.details.drop(1), rows, setupButtons(rows, button = true),
             selected, hints, onSelect, onRow, onHint, modifier, onSetting, picture?.first, pictureAspect = picture?.second ?: LAYOUT_PICTURE_AR,
+            pictureScroll = pictureScroll, onPictureView = onPictureView,
         )
     }
     if (screen.artSignIn) NxSignInPrompt(
@@ -120,6 +127,7 @@ internal fun SetupBlockPage(
     selected: Int, hints: List<Hint>, onSelect: (Int) -> Unit, onRow: (Int) -> Unit, onHint: (NxButton) -> Unit,
     modifier: Modifier = Modifier, onSetting: (NxSettingEvent) -> Unit = {}, picture: DrawableResource? = null, lineBreaks: Boolean = false,
     onMore: (() -> Unit)? = null, pictureAspect: Float = LAYOUT_PICTURE_AR,
+    pictureScroll: Flow<Int>? = null, onPictureView: (PictureView) -> Unit = {},
 ) {
     val shown = buttons.coerceIn(0, rows.size)
     val list = rows.dropLast(shown)
@@ -156,11 +164,23 @@ internal fun SetupBlockPage(
                                 if (list.isNotEmpty() || picture != null) {
                                     Spacer(Modifier.height(if (lines.isNotEmpty()) SETUP_ROWS_GAP - 16.dp else SETUP_ROWS_GAP - 12.dp))
                                     Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                                        val listState = rememberLazyListState()
+                                        // The pad's steps through the picture under the rows: a third of the room a step.
+                                        LaunchedEffect(listState, pictureScroll) {
+                                            pictureScroll?.collect { dir -> listState.animateScrollBy(dir * listState.layoutInfo.viewportSize.height / 3f) }
+                                        }
+                                        LaunchedEffect(listState, list.size) {
+                                            snapshotFlow {
+                                                val last = list.lastIndex
+                                                val first = listState.firstVisibleItemIndex
+                                                PictureView(more = listState.canScrollForward, past = first > last || first == last && listState.firstVisibleItemScrollOffset > 0)
+                                            }.collect(onPictureView)
+                                        }
                                         NxSettingsList(
                                             // The pad on the bottom row's buttons: the picture under the rows comes into view
                                             // (the list keeps its footer item in view, no row lit), as a touch scroll would bring it.
                                             list, if (selected >= list.size && picture != null && !side) list.size else listSelected, onSelect, onRow, onSetting,
-                                            footer = picture?.takeIf { !side }?.let { layoutPictureFooter(it, pictureAspect) },
+                                            footer = picture?.takeIf { !side }?.let { layoutPictureFooter(it, pictureAspect) }, listState = listState,
                                         )
                                     }
                                 }
@@ -177,6 +197,9 @@ internal fun SetupBlockPage(
         } }
     }
 }
+
+/** How a setup page's list shows the picture under its rows: [more] of it below, [past] its last row scrolled out of view. */
+data class PictureView(val more: Boolean = false, val past: Boolean = false)
 
 /**
  * A setup page's bottom row: its buttons ([labels], rows [first] on; [SetupButtons]) at its start, [start] in, and the

@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui
 
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import com.nxredux.mobile.kids.KidsController
 import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.scraper.KeyResult
@@ -321,6 +323,16 @@ internal class OnboardingScreensController(
     fun refreshPadContext() {
         onboarding.context = onboarding.context.copy(padPage = !padController)
     }
+
+    /** D-pad steps for a layout page's rows and picture (-1 up, +1 down), as [SetupBlockPage] scrolls them. */
+    private val pictureSteps = MutableSharedFlow<Int>(extraBufferCapacity = 8)
+    val pictureScroll: SharedFlow<Int> = pictureSteps
+
+    /** How the layout page's list shows its picture now, as the page reports it ([onPictureView]). */
+    private var pictureView = PictureView()
+
+    /** The layout page's list as laid out: [PictureView.more] below, [PictureView.past] its last row scrolled out of view. */
+    fun onPictureView(view: PictureView) { pictureView = view }
 
     /** A step's title, details and rows. */
     private fun onboardingPage(step: OnboardingStep, error: String?): Triple<String, List<String>, List<NxRow>> = when (step) {
@@ -748,9 +760,12 @@ internal class OnboardingScreensController(
         if (s.step == OnboardingStep.DONE && button == NxButton.START) return onboardingRow(0)
         // A value row changes as Settings' do: A first, then LEFT / RIGHT, until A or B ([SettingsController.onRowEditButton]).
         val heard = settingsUi.onRowEditButton(s, button) ?: return
+        // On a layout page's last row the picture under the rows scrolls a step at a time first ([pictureScroll]):
+        // down while more of it is below, back up while the row is scrolled out of view.
+        val onLastRow = s.step in ONBOARDING_LAYOUT_STEPS && s.shot != null && selection.value.index == s.rows.lastIndex - 1
         when (heard) {
-            NxButton.UP -> selection.value = selection.value.up(wrap = true)
-            NxButton.DOWN -> selection.value = selection.value.down(wrap = true)
+            NxButton.UP -> if (onLastRow && pictureView.past) pictureSteps.tryEmit(-1) else selection.value = selection.value.up(wrap = true)
+            NxButton.DOWN -> if (onLastRow && pictureView.more) pictureSteps.tryEmit(1) else selection.value = selection.value.down(wrap = true)
             NxButton.LEFT, NxButton.RIGHT -> when (s.step) {
                 OnboardingStep.SAVE_FORMATS -> stepOnboardingValue(OnboardingStep.SAVE_FORMATS, selection.value.index, if (heard == NxButton.LEFT) -1 else 1)
                 OnboardingStep.PAD, OnboardingStep.ACCENT, OnboardingStep.TEXT_SIZE -> if (selection.value.index < s.rows.lastIndex) stepOnboardingValue(onboarding.step, selection.value.index, if (heard == NxButton.LEFT) -1 else 1)

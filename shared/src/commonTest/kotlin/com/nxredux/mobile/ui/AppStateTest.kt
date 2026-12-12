@@ -1027,6 +1027,28 @@ class AppStateTest {
         assertEquals(OnboardingStep.TAB_CONSOLES, step(state))
     }
 
+    // On a layout page's last row the d-pad scrolls the picture under the rows first: DOWN while more of it is below,
+    // UP while the row is scrolled out of view; then the selection moves as usual.
+    @Test fun a_layout_pages_last_row_steps_through_its_picture_first() = runTest {
+        val (state, _) = atCustomise(controller = true)
+        assertEquals(OnboardingStep.TAB_HOME, step(state))
+        val last = assertIs<Screen.Onboarding>(state.screen.value).rows.lastIndex - 1   // Layout (Grid: no Orientation)
+        state.select(last)
+        state.onOnboardingPictureView(PictureView(more = true))
+        state.onButton(NxButton.DOWN)
+        assertEquals(last, state.selection.value.index)                   // the picture stepped, the row kept
+        state.onOnboardingPictureView(PictureView(more = false, past = true))
+        state.onButton(NxButton.DOWN)
+        assertEquals(last + 1, state.selection.value.index)               // its end in view: on to Continue
+        state.onButton(NxButton.UP)
+        assertEquals(last, state.selection.value.index)
+        state.onButton(NxButton.UP)
+        assertEquals(last, state.selection.value.index)                   // the row scrolled out: the picture steps back first
+        state.onOnboardingPictureView(PictureView())
+        state.onButton(NxButton.UP)
+        assertEquals(if (last > 0) last - 1 else last + 1, state.selection.value.index)   // the row in view: up as usual (wrapping)
+    }
+
     // Home's Carousel stands on end on either side in onboarding too: the row names the side, and stepping the layout
     // puts the side back with the orientation.
     @Test fun onboarding_home_orientation_names_its_side() = runTest {
