@@ -1,5 +1,15 @@
 # TODO list
 
+## Mic button per game (feat/mic-button-setting): checks and follow-ups owed
+
+DS and 3DS games have a Mic button row in Game Settings → Audio (per game, default Hide; the old app-wide switch is the default for a player who had it on); the Mic tile and the Toggle mic binding follow it.
+
+- [ ] Device: the Fold cover (no game panel beside the menu): Game Settings → Audio → Mic button → Show, the pad draws the button; the Mic tile agrees on the Nova's dual screen; Hide turns the mic off.
+- [ ] Docs (nx-redux-docs): the DS / 3DS mic page names the Game Settings row.
+- [ ] GameCube mic later: Dolphin's GameCube Microphone (`dolphin_enable_gamecube_mic`, slot B, its `dolphin_hotkey_activate_microphone`); mark Dolphin `microphone = true`; a Microphone row; the GameCube skins have no MIC cap.
+- [ ] Wii mics later: Dolphin's Wii Speak and Logitech USB microphone options (which games use which).
+- [ ] Wii U: Cemu's libretro build has no mic input (its mic reads cubeb); only with core work.
+
 ## Layouts settings reorganised (feat/layouts-settings): checks owed
 
 Wired: each page's Info group (phone single screen only), Page title groups, Top row Tabs / Recent / Search, the Carousel end swipe; Extra info, Game info and Page title retired from the menus (kept only for the one-time migration). Setup simplified on the same branch: no page title / hints page, layout pages with only Layout, Orientation and Art type and the nx_nova reference screens as pictures, buttons in the bottom row, the menu pad hidden until its page, the d-pad stepping through a layout picture.

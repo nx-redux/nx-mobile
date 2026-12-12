@@ -645,12 +645,12 @@ interface AppSettings {
         set(@Suppress("UNUSED_PARAMETER") value) {}
 
     /**
-     * The DS / 3DS pad's mic button shown (the in-game Mic tile): hidden, the row closes up without it and the game hears
-     * nothing. Off by default. Defaulted, like [debugLog].
+     * The app-wide mic button switch, read only as the DS / 3DS Mic button default
+     * ([com.nxredux.mobile.options.AudioOptions.micButtonDefaults]), so a player who showed the button keeps it shown.
+     * Defaulted, like [debugLog].
      */
-    var micButtonShown: Boolean
+    val micButtonShown: Boolean
         get() = false
-        set(@Suppress("UNUSED_PARAMETER") value) {}
 
     /** The DS layout chord's tip ([com.nxredux.mobile.runner.LayoutTip]) hidden for good from its button. Defaulted, like [debugLog]. */
     var layoutTipHidden: Boolean

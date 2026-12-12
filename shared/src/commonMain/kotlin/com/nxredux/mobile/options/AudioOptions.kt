@@ -68,6 +68,40 @@ object AudioOptions {
     /** Every console's Audio rows, in order. */
     val rows: List<FrontendOption> = listOf(row, bufferRow, fillGapsRow)
 
+    const val MIC_BUTTON = "nx_mic_button"
+    const val MIC_HIDE = "hide"
+    const val MIC_SHOW = "show"
+
+    /**
+     * Mic button: the pad's mic button on a DS or 3DS game, per game (not every game uses the mic); the Mic tile changes
+     * it too. Hidden, the mic stays off.
+     */
+    val micButtonRow = FrontendOption(
+        MIC_BUTTON, "Mic button", listOf(MIC_HIDE, MIC_SHOW), MIC_HIDE,
+        "The mic button on the on-screen pad, for this game. Press it to let the game hear the phone's mic, and again to " +
+            "stop. Hidden, the mic stays off. The Mic tile in the game's panel changes it too; Save for Console makes it the " +
+            "choice of every game that has none of its own.",
+        visual = false, valueLabels = listOf("Hide", "Show"),
+    )
+
+    /** [tag]'s Audio rows: [rows], and on the consoles with a mic (DS, 3DS) [micButtonRow]. */
+    fun rowsFor(tag: String): List<FrontendOption> = if (hasMic(tag)) rows + micButtonRow else rows
+
+    private fun hasMic(tag: String) = NdsOptions.appliesTo(tag) || N3dsOptions.appliesTo(tag)
+
+    /** Whether saved [values] show the pad's mic button. */
+    fun micButtonShown(values: Map<String, String>): Boolean = values[MIC_BUTTON] == MIC_SHOW
+
+    /**
+     * [legacyShown] (the app-wide switch, AppSettings.micButtonShown) on: a DS / 3DS game without its own choice shows the
+     * button; else nothing (the row's Hide).
+     */
+    fun micButtonDefaults(tag: String, legacyShown: Boolean): Map<String, String> =
+        if (legacyShown && hasMic(tag)) mapOf(MIC_BUTTON to MIC_SHOW) else emptyMap()
+
+    /** The stored Mic button value for [shown]. */
+    fun micButtonValue(shown: Boolean): String = if (shown) MIC_SHOW else MIC_HIDE
+
     /** Auto's Audio Buffer on the heavy consoles' cores (Wii, GameCube, PS2), in ms. */
     const val HEAVY_BUFFER_MS = 50
     private val heavyCores = setOf("dolphin", "armsx2")

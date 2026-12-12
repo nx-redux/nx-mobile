@@ -34,7 +34,7 @@ object EmulatorSettings {
      * console file ([CoreConfig.resolve]: one file, never both), over [defaults] (the descriptor's and any platform
      * ones), over the table's defaults. A stored value the table doesn't list is kept as an extra choice. The
      * descriptor's [CoreDescriptor.offlineHiddenOptions] and table keys in the frontend namespace never appear; console
-     * rows locked in the cfg are hidden, as on the in-game Console Settings page. [secondScreen] false (none connected) hides Bottom screen, its value kept. [vulkanFailed]: Vulkan failed for the
+     * rows locked in the cfg are hidden, as on the in-game Console Settings page; the Mic button only on a game's page (a game's choice). [secondScreen] false (none connected) hides Bottom screen, its value kept. [vulkanFailed]: Vulkan failed for the
      * core on this phone ([VulkanFallback]), noted on the Graphics API row. [screen]: the window's [ScreenClass] (null:
      * unknown), which shapes the DS and 3DS layout rows ([ConsoleSettings.tableFor]); [wiiuWide] the Wii U's. [displayMax]: the biggest DS or 3DS 3D scale the display reaches (null:
      * unknown), which shapes the 3D Resolution scales. [biosFiles]: the ".bin" names in the PS2 BIOS folder, the PS2 BIOS row's choices.
@@ -56,7 +56,7 @@ object EmulatorSettings {
             forced = descriptor.lockedOptions, hidden = descriptor.hiddenValues,
         )
         val software = resolved.values[NdsRenderer.RENDER_MODE] == NdsRenderer.SOFTWARE
-        val consoleRows = ConsoleSettings.tableFor(tag, screen, displayMax, biosFiles, gpuDrivers, autoVulkan, mali, wiiuWide = wiiuWide, adreno = adreno).filter { it.key !in resolved.locked && (descriptor.rewind || it.key !in SpeedOptions.REWIND_KEYS) && (secondScreen || it.key != BottomScreenOptions.KEY) }
+        val consoleRows = ConsoleSettings.tableFor(tag, screen, displayMax, biosFiles, gpuDrivers, autoVulkan, mali, wiiuWide = wiiuWide, adreno = adreno).filter { it.key !in resolved.locked && (descriptor.rewind || it.key !in SpeedOptions.REWIND_KEYS) && (secondScreen || it.key != BottomScreenOptions.KEY) && (forGame || it.key != AudioOptions.MIC_BUTTON) }
             .shownFor(resolved.values)
             .map {
                 // The DS and 3DS layout rows read their old keys too, as the game does (no pick: the row default).

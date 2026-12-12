@@ -131,8 +131,8 @@ class SkinLayoutActivity : ComponentActivity() {
         // The game's own checks that this can't make are left out: a game starts every Dual screen mode with the skin
         // allowed ([com.nxredux.mobile.skin.SkinDual.skinAllowed]; only flipping the panel up drops it), and its hinge
         // is placed only while half-folded in a game. The title says which layout this is ([SkinLayoutEdit.title]).
-        // as the game draws it: SWAP in the strip, the mic button gone while the game hides it, so a nudge saved here
-        // is keyed on the group the game draws
+        // as a game draws it: SWAP in the strip, the mic button as a game with no Mic button choice of its own shows it
+        // (opened with no game), so a nudge saved here is keyed on the group that game draws
         val manifest = if (ds) pack.manifest.withStripSwap(micHidden = !settings.micButtonShown) else pack.manifest
         val skin = if (!settings.padSkin) null else SkinChoice.place(
             manifest, w, h, dpi, tablet, ds, picture, hingeY = null, topInset = 0, foldable = DeviceTraits.canHalfFold, variant = variant,

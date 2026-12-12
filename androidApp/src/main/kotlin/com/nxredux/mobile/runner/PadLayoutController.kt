@@ -1,5 +1,6 @@
 package com.nxredux.mobile.runner
 
+import com.nxredux.mobile.options.AudioOptions
 import com.nxredux.mobile.layout.DeviceTraits
 import android.content.res.Configuration
 import android.os.Build
@@ -203,7 +204,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
     /**
      * [variant]: the layout set (a Wii pad resolving changes it); [tweaks] / [overlayTweaks]: the stored player tweaks
      * for the skin and for its bare buttons ([SkinTweaks.decode]). [micHidden]: a DS / 3DS pad drawn without its mic
-     * button ([com.nxredux.mobile.settings.AppSettings.micButtonShown] off), its row closed up.
+     * button (the game's Mic button row, [AudioOptions.MIC_BUTTON], on Hide), its row closed up.
      */
     private data class SkinKey(
         val w: Int, val h: Int, val dpi: Int, val tablet: Boolean, val tag: String, val aspect: Float?, val hinge: Float?,
@@ -447,7 +448,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         // the Wii U's frame cut to what it shows: the player's layout on a regular phone sideways, else the TV over the GamePad
         val stackAspect = WiiuOptions.skinLayout(host.frontendValues, host.isLandscape(resources.configuration.orientation), activity.windowShape().screenClass)
             ?.takeIf { WiiuOptions.appliesTo(tag) }?.let { WiiuLayout.skinAspect(it) } ?: SkinChoice.WIIU_STACK_ASPECT
-        return SkinKey(w, h, resources.displayMetrics.densityDpi, tablet, tag, aspect, hinge, variant, settings.skinTweaks, settings.overlayTweaks, micHidden = ds && !settings.micButtonShown, stackAspect = stackAspect)
+        return SkinKey(w, h, resources.displayMetrics.densityDpi, tablet, tag, aspect, hinge, variant, settings.skinTweaks, settings.overlayTweaks, micHidden = ds && !AudioOptions.micButtonShown(host.frontendValues), stackAspect = stackAspect)
     }
 
     /** [pack]'s layout for [key] before any tweak ([SkinChoice.place], or [SkinChoice.placeClosest] when [closest]; [ds]: a DS, 3DS or Wii U). */

@@ -1,5 +1,6 @@
 package com.nxredux.mobile.runner
 
+import com.nxredux.mobile.options.AudioOptions
 import com.nxredux.mobile.layout.DeviceTraits
 import android.app.ActivityManager
 import android.content.Context
@@ -679,6 +680,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 val gles = (activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).deviceConfigurationInfo.reqGlEsVersion
                 descriptorDefaults = NdsRenderer.defaults(gles) + descriptorDefaults
             }
+            // A DS / 3DS game with no Mic button choice of its own: the app-wide switch's (so Restore Defaults reads it too).
+            descriptorDefaults = AudioOptions.micButtonDefaults(tag, settings.micButtonShown) + descriptorDefaults
             // Before the frontend values are read: a core that follows the GPU has defaults that do too (Res3dConsole.defaultCap),
             // and so may the options its 3D Resolution sets (Res3dConsole.followsGpu).
             if (descriptor?.vulkan?.followsGpu == true || Res3dConsole.forTag(tag)?.takeIf { it.coreId == coreId }?.followsGpu == true) {
