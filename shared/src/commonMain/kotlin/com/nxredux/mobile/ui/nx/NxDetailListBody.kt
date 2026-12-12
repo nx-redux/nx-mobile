@@ -174,7 +174,12 @@ fun NxDetailListBody(
                     val tailStart = body.size - tail.size
                     // Quiet actions: the word alone while unlit, the selected one on the pill (touch too).
                     val tailLit = if (listSelected < 0) -1 else listSelected - tailStart
-                    if (actionsSideBySide) Box(Modifier.fillMaxWidth().height(tailHeight), contentAlignment = Alignment.CenterStart) {
+                    // The body starts on the page's pill edge: on a framed screen the pad ring would reach under the frame,
+                    // so the words step in by what is missing (as setup's buttons).
+                    if (actionsSideBySide) Box(
+                        Modifier.fillMaxWidth().height(tailHeight).padding(start = (NxPadRingRoom * 2 - nxPageInset().pillStart).coerceAtLeast(0.dp)),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
                         SetupButtons(tail.map { it.label }, tailStart, listSelected, label, onSelect, onOpen)
                     } else NxList(
                         tail, tailLit, { onSelect(it + tailStart) }, { onOpen(it + tailStart) },
