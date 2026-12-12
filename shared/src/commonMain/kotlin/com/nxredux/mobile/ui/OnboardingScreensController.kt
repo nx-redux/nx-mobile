@@ -156,20 +156,10 @@ internal class OnboardingScreensController(
     }
 
     /**
-     * Whether the main menu's pad skin shows now: Appearance → Pad skin, except during first setup and onboarding, which show it
-     * on the PAD page only (its value applies at once there) and give every other page, the folder steps and their
-     * pickers too, the full height. The menu after setup follows the choice.
+     * Whether the main menu's pad skin shows now: Appearance → Pad skin, all through setup too (on by default, so a
+     * touch-only device has its pad from the welcome on); turned off on setup's PAD page, it goes at once.
      */
-    fun menuPadShown(): Boolean {
-        when (screen.value) {
-            is Screen.PermissionsStep, Screen.PickFolder, Screen.AddFirstExtra, is Screen.AndroidGamesStep, is Screen.FolderSummary, is Screen.StorageUpgrade -> return false
-            else -> Unit
-        }
-        // First setup between the welcome and HANDHELD (the folder steps and their pickers): not asked yet.
-        val step = onboarding.step ?: return deps.settings.padSkin && deps.settings.onboardingDone != false
-        // Setup shows it on its own page only (the choice, live); every other page keeps the full height.
-        return step == OnboardingStep.PAD && deps.settings.padSkin
-    }
+    fun menuPadShown(): Boolean = deps.settings.padSkin
 
     /**
      * The page title onboarding's current step shows: its place in first setup's one count ([setupCounter]): Text size,

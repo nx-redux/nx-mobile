@@ -406,7 +406,7 @@ class AppStateTest {
         assertEquals(true, assertIs<Screen.Onboarding>(state.screen.value).canGoBack)
         state.onButton(NxButton.B)
         assertIs<Screen.AddFirstExtra>(state.screen.value)
-        assertEquals(false, state.menuPadShown())
+        assertEquals(settings.padSkin, state.menuPadShown())
         state.onButton(NxButton.B)
         assertEquals(Recents.HOME, assertIs<Screen.FolderSummary>(state.screen.value).extraId)   // the home's page
         state.onButton(NxButton.B)
@@ -553,18 +553,18 @@ class AppStateTest {
         assertTrue(assertIs<Screen.Onboarding>(state.screen.value).details.none { "text size" in it.lowercase() })
     }
 
-    // The menu pad stays hidden through the welcome, the folder steps and onboarding up to its own step.
-    @Test fun the_menu_pad_is_hidden_until_onboarding_asks_about_it() = runTest {
+    // A touch-only device has the menu pad through all of setup: the welcome, the folder steps and onboarding.
+    @Test fun the_menu_pad_shows_through_setup() = runTest {
         val settings = freshInstall().apply { padSkin = true }
         val state = state(settings)
         state.load()
-        assertEquals(false, state.menuPadShown())                          // welcome
+        assertEquals(true, state.menuPadShown())                           // welcome
         state.getStarted()
         assertIs<Screen.PickFolder>(state.screen.value)
-        assertEquals(false, state.menuPadShown())
+        assertEquals(true, state.menuPadShown())
         state.setHomePast(ContentRef("Home")); state.skipFirstExtra()
         assertEquals(OnboardingStep.HANDHELD, assertIs<Screen.Onboarding>(state.screen.value).step)
-        assertEquals(false, state.menuPadShown())
+        assertEquals(true, state.menuPadShown())
     }
 
     /** First setup up to "Add a ROMs folder?", then sd/Loose added: its summary page. */
@@ -735,7 +735,7 @@ class AppStateTest {
         // Only read: no Move, Continue alone (and selected).
         assertEquals(listOf(SummaryRowKind.CONTINUE), folderSummaryRows(s).map { it.kind })
         assertEquals(ListSelection(0, 1), state.selection.value)
-        assertEquals(false, state.menuPadShown())
+        assertEquals(state.settings.padSkin, state.menuPadShown())
     }
 
     // Continue goes on, the folder exactly as it was: an extra folder is only read.
@@ -802,13 +802,13 @@ class AppStateTest {
         assertTrue(answers.all { it.choices.isEmpty() })
     }
 
-    // RetroAchievements comes right after artwork (its download runs while the layout is picked): no menu pad there yet.
+    // RetroAchievements comes right after artwork (its download runs while the layout is picked), the pad already showing.
     @Test fun retroachievements_follows_artwork_before_the_menu_pad_step() = runTest {
         val (state, settings) = atOnboardingStep(OnboardingStep.ARTWORK)
         settings.padSkin = true
         state.select(1); state.onButton(NxButton.A)                       // Later
         assertEquals(OnboardingStep.RA_SIGN_IN, assertIs<Screen.Onboarding>(state.screen.value).step)
-        assertEquals(false, state.menuPadShown())
+        assertEquals(true, state.menuPadShown())
     }
 
     @Test fun yes_on_the_handheld_step_shows_its_formats_and_they_are_saved() = runTest {
@@ -976,19 +976,22 @@ class AppStateTest {
         assertTrue(line !in assertIs<Screen.Onboarding>(state.screen.value).details)
     }
 
-    // Setup shows the menu pad on its own page only: every other page has the full height; the menu then follows the choice.
-    @Test fun the_menu_pad_shows_only_on_the_pad_page_during_setup() = runTest {
+    // The pad stays through setup's pages; turned off on its own page it is gone for the rest of setup and after.
+    @Test fun the_menu_pad_follows_the_pad_page_through_setup() = runTest {
         val (state, settings) = atCustomise()
         assertEquals(true, settings.padSkin)
         assertEquals(true, state.menuPadShown())                           // PAD
-        state.select(2); state.onButton(NxButton.A)                         // Continue
+        state.select(2); state.onButton(NxButton.A)                         // Continue, the pad on
         assertEquals(OnboardingStep.TAB_HOME, step(state))
-        assertEquals(false, state.menuPadShown())
-        while (step(state) != OnboardingStep.DONE) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
-        assertEquals(false, state.menuPadShown())                          // DONE too
+        assertEquals(true, state.menuPadShown())
+        state.onButton(NxButton.B)                                          // back to PAD: off
+        state.select(0); state.onButton(NxButton.A)
+        assertEquals(false, settings.padSkin)
+        state.select(state.selection.value.count - 1); state.onButton(NxButton.A)
+        while (step(state) != OnboardingStep.DONE) { assertEquals(false, state.menuPadShown()); state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
         state.onButton(NxButton.A)
         assertIs<Screen.Systems>(state.screen.value)
-        assertEquals(true, state.menuPadShown())                           // the menu: the choice
+        assertEquals(false, state.menuPadShown())                          // the menu: the choice
     }
 
     // A layout page: the layout row above one picture of it. A then LEFT / RIGHT step the layout in place (applied at once,
@@ -2822,17 +2825,17 @@ class AppStateTest {
         assertEquals(false, state.menuPadShown())                          // off is off there too
     }
 
-    // First setup's in-app folder picker is before onboarding asks about the menu pad: no pad there either.
-    @Test fun the_menu_pad_stays_hidden_in_first_setups_folder_picker() = runTest {
+    // First setup's in-app folder picker has the menu pad too, before onboarding asks about it.
+    @Test fun the_menu_pad_shows_in_first_setups_folder_picker() = runTest {
         val settings = MemorySettings().apply { allFilesAsked = true; onboardingDone = null; padSkin = true }
         val st = state(settings, fileSource(), allFiles = FakeAllFilesAccess(isGranted = true), localFiles = localFiles())
         st.load()
         st.getStarted()                                   // Get started
         st.onButton(NxButton.A)                                   // Pick folder
         assertIs<Screen.FilePicker>(st.screen.value)
-        assertEquals(false, st.menuPadShown())
+        assertEquals(true, st.menuPadShown())
         pickRow(st, "NXRedux")                                    // one storage: the picker opens in it
-        assertEquals(false, st.menuPadShown())
+        assertEquals(true, st.menuPadShown())
     }
 
     @Test fun b_out_of_the_picker_returns_to_the_pick_screen_with_nothing_set() = runTest {
