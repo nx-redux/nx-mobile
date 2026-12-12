@@ -1884,16 +1884,21 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     /**
      * Group [group]'s page ([OptionGroup]): its rows of this console's ([consoleRows]: the DS screens, the 3DS and Wii
      * controls, the graphics API, the pad, speed, audio) then of the frontend's ([frontendRows]), locked ones hidden.
-     * Display ends with Shaders, which holds Shader Screens.
+     * Display holds Shaders (with Shader Screens), above Debug HUD, which stays last.
      */
     private fun groupPage(group: OptionGroup) = MenuPage(
         PageKind.Settings(group), group.label,
-        settingRows().filter { OptionGroup.of(it.key) == group && it.key != NdsOptions.SHADER_SCREENS }.map(::frontendRow) +
-            (if (group == OptionGroup.DISPLAY) listOf(MenuRow.Submenu("Shaders", PageKind.Shaders)) else emptyList()) +
+        settingRows().filter { OptionGroup.of(it.key) == group && it.key != NdsOptions.SHADER_SCREENS }.map(::frontendRow)
+            .let { rows -> if (group == OptionGroup.DISPLAY) withShaders(rows) else rows } +
             (if (group == OptionGroup.CONTROLS) listOf(MenuRow.Submenu(BUTTON_MAPPING_LABEL, PageKind.ButtonMapping)) else emptyList()) +
             // Controls ends with Adjust buttons, only while the pad skin's buttons are drawn (a controller draws none)
             (if (group == OptionGroup.CONTROLS && adjustable()) listOf(MenuRow.Action(ADJUST_BUTTONS_LABEL, MenuAction.ADJUST_BUTTONS)) else emptyList()),
     )
+
+    private fun withShaders(rows: List<MenuRow>): List<MenuRow> {
+        val hud = rows.indexOfFirst { (it as? MenuRow.Option)?.key == FrontendOptions.DEBUG_HUD }.let { if (it < 0) rows.size else it }
+        return rows.take(hud) + MenuRow.Submenu("Shaders", PageKind.Shaders) + rows.drop(hud)
+    }
 
     /** Adjust buttons is offered: the pad skin or its bare buttons are drawn and no controller is attached. */
     private fun adjustable() = padDrawn && !controllerConnected

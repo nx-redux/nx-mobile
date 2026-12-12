@@ -508,13 +508,13 @@ class InGameMenuModelTest {
         val m = model().openFrontend()
         assertEquals("Display", m.state.page.title)
         assertEquals(
-            listOf("Screen Scaling", "Screen Sharpness", "Overlay", "Offset screen X", "Offset screen Y", "Debug HUD", "Shaders"),
+            listOf("Screen Scaling", "Screen Sharpness", "Overlay", "Offset screen X", "Offset screen Y", "Shaders", "Debug HUD"),
             m.state.page.rows.map { it.label },
         )
         val options = m.state.page.rows.filterIsInstance<MenuRow.Option>()
         assertEquals(listOf("Auto", "NEAREST", "None", "0", "0", "Off"), options.map { it.valueLabel })
         assertEquals(listOf(true, true, true, true, true, false), options.map { it.visual })
-        assertEquals(PageKind.Shaders, (m.state.page.rows.last() as MenuRow.Submenu).target)
+        assertEquals(PageKind.Shaders, (m.state.page.rows[5] as MenuRow.Submenu).target)
     }
 
     // Controls: the console's pad rows, then the landscape pad opacity every console has, then Button Mapping.
@@ -543,10 +543,10 @@ class InGameMenuModelTest {
         assertEquals("Native", m.optionRow(0).valueLabel)
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.SCALING, "Auto"), m.press(NxButton.LEFT))
         m.press(NxButton.B)
-        m.select(5)
+        m.select(6)
         assertNull(m.press(NxButton.RIGHT))                                // a setting: RIGHT changes nothing
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.DEBUG_HUD, "On"), m.press(NxButton.A))   // A flips the switch
-        assertEquals("On", m.optionRow(5).valueLabel)                      // not a visual row: in place
+        assertEquals("On", m.optionRow(6).valueLabel)                      // not a visual row: in place
         assertNull(m.press(NxButton.LEFT))                                 // LEFT goes back to Options
         assertEquals(PageKind.Options, m.state.page.kind)
     }
@@ -598,8 +598,8 @@ class InGameMenuModelTest {
 
     @Test fun a_on_debug_hud_flips_its_switch() {
         val m = model().openFrontend()
-        m.select(5)
-        assertEquals(NxSettingControl.SWITCH, m.optionRow(5).control)
+        m.select(6)
+        assertEquals(NxSettingControl.SWITCH, m.optionRow(6).control)
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.DEBUG_HUD, "On"), m.press(NxButton.A))
         assertEquals(DISPLAY, m.state.page.kind)
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.DEBUG_HUD, "Off"), m.press(NxButton.A))
@@ -659,7 +659,7 @@ class InGameMenuModelTest {
     @Test fun locked_frontend_keys_are_hidden_and_skipped_in_adjust() {
         val m = model().openFrontend(locked = setOf(FrontendOptions.SHARPNESS))
         assertEquals(
-            listOf("Screen Scaling", "Overlay", "Offset screen X", "Offset screen Y", "Debug HUD", "Shaders"),
+            listOf("Screen Scaling", "Overlay", "Offset screen X", "Offset screen Y", "Shaders", "Debug HUD"),
             m.state.page.rows.map { it.label },
         )
         m.press(NxButton.A)                                  // adjust Screen Scaling
@@ -785,11 +785,11 @@ class InGameMenuModelTest {
         assertEquals("Both screens", (m.state.page.rows[m.optionsRow("Shader Screens")] as MenuRow.Option).valueLabel)
     }
 
-    @Test fun display_ends_with_shaders_and_no_longer_lists_shader_screens() {
+    @Test fun display_lists_shaders_above_debug_hud_and_no_longer_lists_shader_screens() {
         val m = shadersModel(tag = "NDS")
         m.press(NxButton.B)
         assertEquals(DISPLAY, m.state.page.kind)
-        assertEquals("Shaders", m.state.page.rows.last().label)
+        assertEquals(listOf("Shaders", "Debug HUD"), m.state.page.rows.takeLast(2).map { it.label })
         assertEquals("Shaders", m.state.page.rows[m.state.page.selected].label)
         assertTrue(m.state.page.rows.none { it.label == "Shader Screens" })
     }
@@ -1616,7 +1616,7 @@ class InGameMenuModelTest {
         val m = model().openFrontend(values = FrontendOptions.defaults("NDS"), tag = "NDS")
         val labels = m.state.page.rows.map { it.label }
         assertEquals("Layout (portrait)", labels.first())
-        assertEquals(listOf("Screen Scaling", "Screen Sharpness", "Overlay", "Offset screen X", "Offset screen Y", "Debug HUD", "Shaders"), labels.takeLast(7))
+        assertEquals(listOf("Screen Scaling", "Screen Sharpness", "Overlay", "Offset screen X", "Offset screen Y", "Shaders", "Debug HUD"), labels.takeLast(7))
     }
 
     /** The DS's [group] page (Display: the screens first). */
@@ -1653,7 +1653,7 @@ class InGameMenuModelTest {
         }
     }
 
-    private val PICTURE_ROWS = listOf("Screen Scaling", "Screen Sharpness", "Overlay", "Offset screen X", "Offset screen Y", "Debug HUD", "Shaders")
+    private val PICTURE_ROWS = listOf("Screen Scaling", "Screen Sharpness", "Overlay", "Offset screen X", "Offset screen Y", "Shaders", "Debug HUD")
     private val SPEED_ROWS = listOf("Max FF Speed", "Fast Forward Audio", "Rewind", "Rewind Audio")
 
     @Test fun a_plain_console_groups_its_rows_by_what_they_are_for() {
@@ -1777,7 +1777,7 @@ class InGameMenuModelTest {
         assertEquals(
             listOf(
                 "Layout (portrait)", "Layout (portrait, controller)", "Layout (landscape)", "3D Resolution", "Max Scale", "Big Screen", "Inset Corner", "Inset Size",
-                "Inset Opacity", "Screen Scaling", "Screen Sharpness", "Debug HUD", "Shaders",
+                "Inset Opacity", "Screen Scaling", "Screen Sharpness", "Shaders", "Debug HUD",
             ),
             m.state.page.rows.map { it.label },
         )
@@ -2161,13 +2161,13 @@ class InGameMenuModelTest {
 
     @Test fun one_page_left_right_leave_a_switch_alone_and_a_toggles_it() {
         val m = model().openFrontend()   // not split: one page
-        m.select(5)                                                            // Debug HUD, a switch
+        m.select(6)                                                            // Debug HUD, a switch
         val kind = m.state.page.kind
         assertNull(m.press(NxButton.RIGHT)); assertNull(m.press(NxButton.LEFT))   // no change, no page left
-        assertEquals(kind, m.state.page.kind); assertEquals(0, m.optionRow(5).index)
+        assertEquals(kind, m.state.page.kind); assertEquals(0, m.optionRow(6).index)
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.DEBUG_HUD, "On"), m.press(NxButton.A))
         assertFalse(m.state.editing)
-        assertEquals(listOf(Hint(NxButton.A, "Toggle"), Hint(NxButton.B, "Back")), hintsFor(m.state.page, m.state.page.rows[5]))
+        assertEquals(listOf(Hint(NxButton.A, "Toggle"), Hint(NxButton.B, "Back")), hintsFor(m.state.page, m.state.page.rows[6]))
     }
 
     @Test fun one_page_a_starts_changing_segments_and_b_stops() {
