@@ -166,6 +166,7 @@ fun MainMenuScreen(
     val topRow = shown.toggles.topRowShown(
         words = mainMenuTitle(screen) != null || shown.toggles.tabWords || shown.toggles.tabName,
         touchscreen = LocalHasTouchscreen.current, small = topIconsLayoutOnly(smallScreen(), LocalPortrait.current), kidsLock = onKidsLock != null,
+        details = home && shown.toggles.detailsIcon,   // the setting, not the selection: Home's icon comes and goes by game
     )
     // A Minimal tab's selected name as last laid out: where B's morph lands.
     val minimalSelected = remember { MinimalSelected() }

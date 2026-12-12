@@ -229,8 +229,8 @@ class GameCarouselPlaceTest {
 
     // The Games tab's console line over a caption's name keeps its room while its Name is hidden (drawn empty), so the
     // name and the card never move; off the tab, or with no name, there is none.
-    @Test fun a_hidden_console_line_keeps_its_room() {
-        assertEquals(true, captionOverReserved(GameCaption(over = { null }, oneRow = false), title = "Sonic"))
+    @Test fun a_row_without_a_console_line_keeps_no_room() {
+        assertEquals(false, captionOverReserved(GameCaption(over = { null }, oneRow = false), title = "Sonic"))   // Home's All games card
         assertEquals(true, captionOverReserved(GameCaption(over = { "Mega Drive" }, oneRow = false), title = "Sonic"))
         assertEquals(false, captionOverReserved(GameCaption(over = null, oneRow = false), title = "Sonic"))
         assertEquals(false, captionOverReserved(null, title = "Sonic"))

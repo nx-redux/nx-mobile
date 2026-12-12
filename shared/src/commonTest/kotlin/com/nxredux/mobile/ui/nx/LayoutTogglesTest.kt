@@ -43,14 +43,16 @@ class LayoutTogglesTest {
     // never the selection, so the content never jumps as the selection moves.
     @Test fun the_top_row_drops_only_with_nothing_in_it() {
         val none = LayoutToggles.ALL.copy(tabWords = false, tabName = false, recentIcon = false, searchIcon = false, layoutIcon = false, detailsIcon = false)
-        assertEquals(false, none.topRowShown(words = false, touchscreen = true, small = false, kidsLock = false))
-        assertEquals(true, none.topRowShown(words = true, touchscreen = true, small = false, kidsLock = false))
-        assertEquals(true, none.topRowShown(words = false, touchscreen = true, small = false, kidsLock = true))
-        assertEquals(true, none.copy(detailsIcon = true).topRowShown(words = false, touchscreen = true, small = false, kidsLock = false))
-        assertEquals(false, none.copy(detailsIcon = true).topRowShown(words = false, touchscreen = false, small = false, kidsLock = false))   // no icons drawn
-        assertEquals(false, none.copy(recentIcon = true, searchIcon = true).topRowShown(words = false, touchscreen = true, small = true, kidsLock = false))
-        assertEquals(true, none.copy(searchIcon = true).topRowShown(words = false, touchscreen = true, small = false, kidsLock = false))
-        assertEquals(true, LayoutToggles.ALL.topRowShown(words = false, touchscreen = true, small = false, kidsLock = false))
+        assertEquals(false, none.topRowShown(words = false, touchscreen = true, small = false, kidsLock = false, details = false))
+        assertEquals(true, none.topRowShown(words = true, touchscreen = true, small = false, kidsLock = false, details = false))
+        assertEquals(true, none.topRowShown(words = false, touchscreen = true, small = false, kidsLock = true, details = false))
+        assertEquals(true, none.topRowShown(words = false, touchscreen = true, small = false, kidsLock = false, details = true))
+        // A page without a details icon (the Consoles tab) drops the row whatever Home's Details icon is.
+        assertEquals(false, none.copy(detailsIcon = true).topRowShown(words = false, touchscreen = true, small = false, kidsLock = false, details = false))
+        assertEquals(false, none.topRowShown(words = false, touchscreen = false, small = false, kidsLock = false, details = true))   // no icons drawn
+        assertEquals(false, none.copy(recentIcon = true, searchIcon = true).topRowShown(words = false, touchscreen = true, small = true, kidsLock = false, details = false))
+        assertEquals(true, none.copy(searchIcon = true).topRowShown(words = false, touchscreen = true, small = false, kidsLock = false, details = false))
+        assertEquals(true, LayoutToggles.ALL.topRowShown(words = false, touchscreen = true, small = false, kidsLock = false, details = false))
     }
 
     // A console's or collection's game list: its name in the top row follows Top row → Tab name, as a tab's name does;

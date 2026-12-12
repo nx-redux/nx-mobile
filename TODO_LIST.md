@@ -9,6 +9,8 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
 - [ ] sameSettingsRow could compare SettingsRow.info / title if rows ever follow an Info or Page title group.
 - [ ] Device look on the Nova, the Fold folded and unfolded (Info rows leave on the tablet), nx_333: Info toggles in captions and name lines, Home's reasons without time, title parts hidden in place, the lone tab word, hidden Recent / Search icons, the Carousel end swipe (Home, a tab, the Games tab).
 - [ ] Carousel end swipe "settled" is the selection resting 350 ms (CAROUSEL_SETTLE_MS): tune on the device if a long glide lets a swipe through.
+- [ ] A game with an RA set and no stored genre, Details on and Achievements off: no "Game" stand-in, so its caption and header line are empty (gameInfoLines decides the stand-in before the Info filter).
+- [ ] Home's Carousel end count uses the whole-window tablet check (MainMenuScreen) while Home's face uses the body frame: near the 600 dp line the end swipe may fire a card early or late.
 
 ## Extra folder games' art in the home console folder (feat/extra-art-home-media): checks and follow-ups owed
 

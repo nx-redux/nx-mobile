@@ -422,7 +422,7 @@ internal class SettingsRows(
             }
             // Netplay hint: the Show / Hide of Y's hint (Recent and Search are always icons).
             SettingsKind.HINT_SHOWN -> if (row.hint == NxButton.Y) flip(s.showNetplayHint, show = true) { s.showNetplayHint = it } else null
-            SettingsKind.PAGE_TITLE -> flip(s.menuTabName, show = true) { s.menuTabName = it; s.titleHidden = InfoToggles.titleHiddenAfterPageTitle(it) }
+            SettingsKind.PAGE_TITLE -> flip(s.menuTabName, show = true) { s.menuTabName = it; s.titleHidden = InfoToggles.titleHiddenWithPageTitle(s.titleHidden, it) }
             SettingsKind.BUTTON_HINTS -> flip(s.menuButtonHints, show = true) { s.menuButtonHints = it }
             SettingsKind.TAB_WORDS -> flip(s.menuTabWords, show = true) { s.menuTabWords = it }
             SettingsKind.TAB_NAME -> flip(s.menuTabName, show = true) { s.menuTabName = it }

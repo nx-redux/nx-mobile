@@ -427,9 +427,9 @@ internal fun captionOneRow(): Boolean = LocalGameCaption.current?.oneRow == true
 
 /**
  * Whether a caption keeps the console line over its name ([GameCaption.over], null where the settings hide it): while
- * the caption has a name, whatever the line says for this game, so a row without one doesn't move the card.
+ * the caption has a name and the row a console (Home's cards have none).
  */
-internal fun captionOverReserved(caption: GameCaption?, title: String?): Boolean = caption?.over != null && title != null
+internal fun captionOverReserved(caption: GameCaption?, title: String?): Boolean = title != null && caption?.over?.invoke() != null
 
 /** Which of a caption's own rows draw: the Games tab's console line over the name, and the game's name. */
 data class CaptionLines(val over: Boolean, val name: Boolean)

@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import kotlinx.coroutines.flow.drop
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -238,10 +239,11 @@ internal const val CAROUSEL_SETTLE_MS = 350L
 
 /**
  * Whether a Carousel of [count] items is settled on its first or last item: the [selection] there and unmoved for
- * [CAROUSEL_SETTLE_MS] ([msSinceMove]), so the swipe that brought it there, and its glide, never also switch tab.
+ * [CAROUSEL_SETTLE_MS] ([msSinceMove]), so the swipe that brought it there, and its glide, never also switch tab. An
+ * empty row is at both ends: nothing to swipe through.
  */
 internal fun carouselEnds(selection: Int, count: Int, msSinceMove: Long): Pair<Boolean, Boolean> =
-    if (count <= 0 || msSinceMove < CAROUSEL_SETTLE_MS) false to false else (selection == 0) to (selection == count - 1)
+    if (count <= 0) true to true else if (msSinceMove < CAROUSEL_SETTLE_MS) false to false else (selection == 0) to (selection == count - 1)
 
 /** [carouselEnds] for a row whose selection is [selection] and size [count], read when a finger lands. */
 @Composable
@@ -250,7 +252,7 @@ internal fun rememberCarouselEnds(selection: () -> Int, count: () -> Int): () ->
     val clock = remember { kotlin.time.TimeSource.Monotonic.markNow() }
     val sel by rememberUpdatedState(selection)
     val size by rememberUpdatedState(count)
-    LaunchedEffect(Unit) { snapshotFlow { sel() }.collect { moved[0] = clock.elapsedNow().inWholeMilliseconds } }
+    LaunchedEffect(Unit) { snapshotFlow { sel() }.drop(1).collect { moved[0] = clock.elapsedNow().inWholeMilliseconds } }
     return remember { { carouselEnds(sel(), size(), clock.elapsedNow().inWholeMilliseconds - moved[0]) } }
 }
 

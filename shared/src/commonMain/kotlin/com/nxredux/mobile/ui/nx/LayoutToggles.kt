@@ -38,11 +38,12 @@ data class LayoutToggles(
 
     /**
      * Whether the top row stays: anything in it shows, a word ([words]: the tabs, the tab's name, a list's title), an
-     * icon the device draws (with a [touchscreen]; Recent and Search not on a [small] screen) or Kids Mode's lock. The
-     * settings decide, never the selection, so the content never jumps as the selection moves.
+     * icon the device draws (with a [touchscreen]; Recent and Search not on a [small] screen; the page's [details] icon,
+     * where it has one) or Kids Mode's lock. The settings decide, never the selection, so the content never jumps as the
+     * selection moves.
      */
-    fun topRowShown(words: Boolean, touchscreen: Boolean, small: Boolean, kidsLock: Boolean): Boolean =
-        words || kidsLock || touchscreen && (layoutIcon || detailsIcon || !small && (recentIcon || searchIcon))
+    fun topRowShown(words: Boolean, touchscreen: Boolean, small: Boolean, kidsLock: Boolean, details: Boolean): Boolean =
+        words || kidsLock || touchscreen && (layoutIcon || details || !small && (recentIcon || searchIcon))
 
     /**
      * A game list's top row title: its name (a console's, a collection's) follows [tabName], as a tab's name does; its

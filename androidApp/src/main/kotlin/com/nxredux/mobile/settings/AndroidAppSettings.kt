@@ -387,12 +387,14 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     companion object {
         /**
-         * Once each, while not stored yet: the old Extra info becomes every page's Info toggles, the old Page title every
+         * Once each, while not stored yet: the old Extra info and Game info become every page's Info toggles, the old Page title every
          * page's Page title toggles ([InfoToggles]). The old keys stay.
          */
         internal fun moveExtraInfoToInfoToggles(prefs: SharedPreferences) {
             if (!prefs.contains(KEY_INFO_HIDDEN)) {
-                val hidden = InfoToggles.hiddenAfterExtraInfo(prefs.getBoolean(KEY_MENU_EXTRA_INFO, MenuStyles.DEFAULT_EXTRA_INFO))
+                val hidden = InfoToggles.hiddenAfterExtraInfo(
+                    prefs.getBoolean(KEY_MENU_EXTRA_INFO, MenuStyles.DEFAULT_EXTRA_INFO), prefs.getBoolean(KEY_MENU_INFO_ACHIEVEMENTS, true),
+                )
                 prefs.edit { putStringSet(KEY_INFO_HIDDEN, hidden.mapTo(HashSet()) { it.stored }) }
             }
             if (!prefs.contains(KEY_TITLE_HIDDEN)) {
@@ -494,6 +496,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_OPTION_TEXT_SIZE = "option_text_size"
         private const val KEY_MENU_PAGE_TITLE = "menu_page_title"
         private const val KEY_MENU_BUTTON_HINTS = "menu_button_hints"
+        private const val KEY_MENU_INFO_ACHIEVEMENTS = "menu_info_achievements"
         private const val KEY_MENU_EXTRA_INFO = "menu_extra_info"
         private const val KEY_MENU_HOME_STATS = "menu_home_stats"
         private const val KEY_INFO_HIDDEN = "info_hidden"

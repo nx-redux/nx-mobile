@@ -39,6 +39,12 @@ class InfoTogglesMigrationTest {
         assertEquals(shownAgain, p.hidden())
     }
 
+    @Test fun gameInfoOnDetailsHidesTheAchievements() {
+        val p = prefs("menu_info_achievements" to false)
+        AndroidAppSettings.moveExtraInfoToInfoToggles(p)
+        assertEquals(InfoToggles.hiddenAfterExtraInfo(true, achievements = false).map { it.stored }.toSet(), p.hidden())
+    }
+
     @Test fun pageTitleOffBecomesEveryPageTitleHiddenOnce() {
         val p = prefs("menu_page_title" to false)
         AndroidAppSettings.moveExtraInfoToInfoToggles(p)

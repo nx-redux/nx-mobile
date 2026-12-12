@@ -344,6 +344,7 @@ internal fun GameListFrame(
         t.topRowShown(
             words = if (tabbed) t.tabWords || t.tabName else titleShown.name || titleShown.count,
             touchscreen = touchscreen, small = topIconsLayoutOnly(small, portraitNow), kidsLock = onKidsLock != null,
+            details = onPanel != null,
         )
     }
     CompositionLocalProvider(LocalTopRow provides topRow, LocalCaptionTap provides captionTap, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT, LocalBottomHints provides bottomHints, LocalNxHintBarAlignEnd provides false) {

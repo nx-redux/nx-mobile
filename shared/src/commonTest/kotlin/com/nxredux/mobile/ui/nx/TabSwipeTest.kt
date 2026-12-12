@@ -140,6 +140,6 @@ class TabSwipeTest {
         assertEquals(true to false, carouselEnds(selection = 0, count = 5, msSinceMove = 10_000))
         assertEquals(false to false, carouselEnds(selection = 4, count = 5, msSinceMove = CAROUSEL_SETTLE_MS - 1))
         assertEquals(false to false, carouselEnds(selection = 2, count = 5, msSinceMove = 10_000))
-        assertEquals(false to false, carouselEnds(selection = 0, count = 0, msSinceMove = 10_000))
+        assertEquals(true to true, carouselEnds(selection = 0, count = 0, msSinceMove = 0))   // nothing to swipe through
     }
 }

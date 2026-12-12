@@ -12,6 +12,19 @@ class InfoTogglesTest {
     @Test fun extra_info_shown_hides_nothing() =
         assertEquals(emptySet(), InfoToggles.hiddenAfterExtraInfo(true))
 
+    // The old Game info on Details showed a game's details in place of its achievements: every page hides them.
+    @Test fun game_info_on_details_hides_the_achievements() {
+        assertEquals(InfoPage.entries.map { InfoKey(it, InfoElement.ACHIEVEMENTS) }.toSet(), InfoToggles.hiddenAfterExtraInfo(true, achievements = false))
+        assertEquals(allKeys.toSet(), InfoToggles.hiddenAfterExtraInfo(false, achievements = false))
+    }
+
+    // Turning the onboarding's title row off or on changes only what the old Page title covered; the rest stays.
+    @Test fun the_page_title_flip_keeps_other_choices() {
+        val own = setOf(TitleKey(TitlePage.HOME, TitleElement.NAME), TitleKey(TitlePage.GAMES, TitleElement.CONSOLE))
+        assertEquals(own + InfoToggles.titleHiddenAfterPageTitle(false), InfoToggles.titleHiddenWithPageTitle(own, pageTitle = false))
+        assertEquals(own, InfoToggles.titleHiddenWithPageTitle(own + InfoToggles.titleHiddenAfterPageTitle(false), pageTitle = true))
+    }
+
     @Test fun extra_info_hidden_hides_every_toggle() {
         val hidden = InfoToggles.hiddenAfterExtraInfo(false)
         assertEquals(11, hidden.size)

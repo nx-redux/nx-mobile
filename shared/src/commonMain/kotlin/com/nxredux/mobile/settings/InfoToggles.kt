@@ -53,9 +53,14 @@ data class TitleKey(val page: TitlePage, val element: TitleElement) {
 }
 
 object InfoToggles {
-    /** What a player's old Extra info leaves hidden: with it off, every page's every element, so their menus look the same. */
-    fun hiddenAfterExtraInfo(extraInfo: Boolean): Set<InfoKey> =
-        if (extraInfo) emptySet() else InfoPage.entries.flatMapTo(LinkedHashSet()) { p -> p.elements.map { InfoKey(p, it) } }
+    /**
+     * What a player's old Extra info and Game info leave hidden, so their menus look the same: with Extra info off,
+     * every page's every element; with Game info on Details ([achievements] false), every page's achievements.
+     */
+    fun hiddenAfterExtraInfo(extraInfo: Boolean, achievements: Boolean = true): Set<InfoKey> =
+        if (!extraInfo) InfoPage.entries.flatMapTo(LinkedHashSet()) { p -> p.elements.map { InfoKey(p, it) } }
+        else if (!achievements) InfoPage.entries.mapTo(LinkedHashSet()) { InfoKey(it, InfoElement.ACHIEVEMENTS) }
+        else emptySet()
 
     /**
      * What a player's old Page title leaves hidden: with it off, the tabs' names and counts and the game lists' place;
@@ -66,6 +71,10 @@ object InfoToggles {
         else TitlePage.entries.flatMapTo(LinkedHashSet()) { p -> p.elements.map { TitleKey(p, it) } } -
             setOf(TitleKey(TitlePage.GAMES, TitleElement.NAME), TitleKey(TitlePage.GAMES, TitleElement.CONSOLE)) -
             TitlePage.HOME.elements.map { TitleKey(TitlePage.HOME, it) }.toSet()
+
+    /** [hidden] with the onboarding's title row set to [pageTitle]: only what the old Page title covered changes. */
+    fun titleHiddenWithPageTitle(hidden: Set<TitleKey>, pageTitle: Boolean): Set<TitleKey> =
+        if (pageTitle) hidden - titleHiddenAfterPageTitle(false) else hidden + titleHiddenAfterPageTitle(false)
 }
 
 fun AppSettings.infoShown(key: InfoKey): Boolean = key !in infoHidden
