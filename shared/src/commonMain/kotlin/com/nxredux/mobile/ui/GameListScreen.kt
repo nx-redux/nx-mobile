@@ -554,26 +554,23 @@ internal fun gameListBlockTop(height: Float, block: Float, centre: Float?): Floa
     if (centre != null) maxOf(0f, centre - block / 2) else (height - block) / 2
 
 /**
- * A game list header's one line under the title, of the selected game's [facts] (its stats and its details, both kinds
- * whatever Layouts → Game info says: [gameInfoApart]). A played game: its play time. Any other: the kind Game info
- * picks ([achievements]: the count with its next goal; else the genre with "<year> · <publisher>"), the details where
- * the achievements have nothing for the game (no set, signed out), else the stand-in genre tag ([NO_GENRE]), so a
- * game's line is never empty and the title keeps its place.
+ * A game list header's one line under the title, of the selected game's [facts] as its page shows them
+ * ([shownInfo]): the first element the game has, in the order Play time, Details (the genre with "<year> ·
+ * <publisher>"), Achievements (the count with its next goal); none with nothing on, its room kept.
  */
-internal fun gameListHeaderLine(facts: List<InfoLine>, achievements: Boolean): List<InfoLine> {
+internal fun gameListHeaderLine(facts: List<InfoLine>): List<InfoLine> {
     val time = facts.filter { it.kind == InfoKind.TIME }
-    if (time.isNotEmpty()) return time
-    val ra = facts.filter { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.NEXT }
     val details = facts.filter { it.kind == InfoKind.GENRE || it.kind == InfoKind.RELEASE }
-    return (if (achievements) ra.ifEmpty { details } else details).ifEmpty { listOf(InfoLine(InfoKind.GENRE, NO_GENRE)) }
+    val ra = facts.filter { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.NEXT }
+    return time.ifEmpty { details }.ifEmpty { ra }
 }
 
 /**
- * A game list header's line ([gameListHeaderLine]) for [game] (none: no line), from the list's [gameInfo] and [meta];
- * [achievements]: Layouts → Game info picks achievements. Every list with that header uses it, the Game Switcher's too.
+ * A game list header's line ([gameListHeaderLine]) for [game] (none: no line), from the list's [gameInfo] and [meta]
+ * as the page's Info group [shown] lets them. Every list with that header uses it, the Game Switcher's too.
  */
-internal fun gameListHeaderFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta, achievements: Boolean): List<InfoLine> =
-    game?.let { gameListHeaderLine(gameInfoApart(gameInfo, now, it, meta), achievements) }.orEmpty()
+internal fun gameListHeaderFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta, shown: com.nxredux.mobile.ui.nx.InfoShown): List<InfoLine> =
+    game?.let { gameListHeaderLine(shownInfo(gameInfoFor(gameInfo, now, it, full = true, meta), shown)) }.orEmpty()
 
 /** A game list's chrome on two screens ([dual]): Extra info off, since the top screen shows the selected game's stats. */
 internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChrome =

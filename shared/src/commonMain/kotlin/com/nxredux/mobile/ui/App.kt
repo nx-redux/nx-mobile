@@ -139,6 +139,7 @@ import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalFooterMode
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.launcherChromeFor
+import com.nxredux.mobile.ui.nx.InfoShown
 import com.nxredux.mobile.ui.nx.LayoutToggles
 import com.nxredux.mobile.ui.nx.layoutToggles
 import com.nxredux.mobile.ui.nx.LocalNxColors
@@ -621,15 +622,14 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
     // (the same composition group, so its list state survives the modal), on the selection it had; the modal goes on top.
     val under = if (gameSettingsModal(page)) state.gameSettingsUnder() else null
     val s = under?.first ?: page
-    // Layouts → Extra info: the launcher menus' (the main menu, Home included, and the game lists) game stats all come
-    // from this map, so hidden, every layout's info lines are empty ([launcherGameInfo]); counts stay. Home's stats strip
-    // follows Layouts → Home stats instead.
-    val gameInfo = launcherGameInfo(allInfo, LocalLauncherChrome.current.extraInfo)
+    // Every page draws from the whole game info; each page's Info group picks what shows ([shownInfo]).
+    val gameInfo = allInfo
     // The stored facts land as each game is first highlighted: read only where a caption shows them, not by the page.
     val storedMeta = state.gameMeta.collectAsState()
-    val metaAlways = remember(page) { !state.settings.menuInfoAchievements }
-    val extraInfo = LocalLauncherChrome.current.extraInfo
-    val meta = { launcherGameMeta(storedMeta.value, metaAlways, extraInfo) }
+    val toggles = LocalLauncherChrome.current.toggles
+    val homeShown = toggles.home != InfoShown.NONE
+    val homeGames = if (homeShown) gameInfo else emptyMap()
+    val meta = { GameMeta(storedMeta.value, shown = homeShown) }
     val frozen = remember(under) { under?.let { mutableStateOf(it.second) } }
     val selection: State<ListSelection> = frozen ?: pageSelection
     // One rule for every pane of a Settings or Tools page: Button hints hidden, no bar and no room kept for one.
@@ -706,11 +706,11 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         onHomeLayout = onHomeLayout, homeView = homeView.value,
                         homeHeld = { homeHeld.value },
                         // Most played's facts are its game's.
-                        homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { gameInfo[it.path] } },
+                        homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { homeGames[it.path] } },
                         homeStored = { r -> homeRowGame(r, homeView.value)?.let { storedMeta.value[it.path] } },   // Most played's: its game's
                         // Carousel Home's caption: a game's facts and synopsis as a game list's (Most played's are its game's);
                         // none on two screens, where the top screen has the game's details (the reason line stays).
-                        homeFacts = { r -> if (homeDual.value) emptyList() else gameInfoFor(gameInfo, now, homeRowGame(r, homeView.value), full = true, meta()) },
+                        homeFacts = { r -> if (homeDual.value) emptyList() else gameInfoFor(homeGames, now, homeRowGame(r, homeView.value), full = true, meta()) },
                         homeSynopsis = { r -> if (homeDual.value) null else homeRowGame(r, homeView.value)?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
                         homeNow = { now },
                         homeListBoxed = homeArt.homeList.boxed,
@@ -766,11 +766,12 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     s.search?.let { NxTextPrompt("Search", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
                 }
                 is Screen.Games -> GamesPage(state, s, selection, resume, gameInfo, now, shows)
-                // Its info follows Extra info, as the menus', read where it is drawn; the List's header takes a console
-                // list's line. List: a row tap selects, a second tap resumes.
+                // Its info follows its own Info group, read where it is drawn; the List's header takes a console list's
+                // line. List: a row tap selects, a second tap resumes.
                 is Screen.Switcher -> GameSwitcherScreen(
-                    s, state::onButton, info = { gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, meta()) },
-                    headerInfo = { if (extraInfo) gameListHeaderFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, meta(), achievements = !metaAlways) else emptyList() },
+                    s, state::onButton,
+                    info = { shownInfo(gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, GameMeta(storedMeta.value, shown = true)), toggles.switcher) },
+                    headerInfo = { gameListHeaderFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, GameMeta(storedMeta.value, shown = true), toggles.switcher) },
                     onSelect = state::selectSwitcherRow, onOpen = { state.selectSwitcherRow(it); state.openSelected() },
                     backdropArt = state.artLayout.collectAsState().value.backdrop, dual = state.dualMenu.collectAsState().value,
                 )
@@ -853,8 +854,8 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
 /**
  * A game list page ([Screen.Games]) with all its overlays: the list in the game list style, the Details panel, the
  * Layout dropdown, the search prompt and the context menu (with its rename / new collection drafts). The single screen's
- * page, and the second display's top screen while the main menu is there ([MenuTopScreen]). [gameInfo]: the launcher's
- * ([launcherGameInfo]); [now]: [rememberNow]'s clock; [live]: the page is the one showing.
+ * page, and the second display's top screen while the main menu is there ([MenuTopScreen]). [gameInfo]: every game's
+ * info, unfiltered; [now]: [rememberNow]'s clock; [live]: the page is the one showing.
  * The Games tab ([Screen.Games.isTab]) is drawn as a game list over the main menu's bottom row ([GameListFrame]): the
  * tab row (or the menu's title row, pushed or alone), a console list's top titled by the highlighted game's console
  * ([gamesTabTitle]), START's prompt (and the Search icon) the main menu's global search, L2 Jump first in the hints.
@@ -879,14 +880,13 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     val dual by state.dualMenu.collectAsState()   // the menu is on the second display: the top screen has the game's details
     val current = { s.entries.getOrNull(selection.value.index) }
     val chrome = gameListChrome(LocalLauncherChrome.current, dual)
-    val listInfo = launcherGameInfo(gameInfo, chrome.extraInfo)
+    // The Games page's Info group (every game list's); on two screens none, the top screen holding the game's stats.
+    val shown = chrome.toggles.games
     // The stored facts land as each game is first highlighted: read only where the header, caption, tile or panel's
     // icon shows them, so a game's facts landing recomposes those, not this page.
     val storedMeta = state.gameMeta.collectAsState()
-    val metaAlways = remember(s) { !state.settings.menuInfoAchievements }
-    val extraInfo = chrome.extraInfo
-    val meta = { launcherGameMeta(storedMeta.value, metaAlways, extraInfo) }
-    // Unfiltered by Extra info: whether the highlighted game has a set decides the dual trophy, not what the list shows.
+    val meta = { GameMeta(storedMeta.value, shown = true) }
+    // Unfiltered by the Info toggles: whether the highlighted game has a set decides the dual trophy, not what the list shows.
     val allInfo by state.gameInfo.collectAsState()
     val signedIn = state.hasAchievements
     val panelShown = state.settings.gameListAchievementsPanel
@@ -936,16 +936,15 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             onLongPress = { state.openContextMenu(it) }, modifier = swipe,
             showTag = listShowsConsoleTag(s.source),
             emptyText = if (s.source is ListSource.Search || s.source is ListSource.Filtered) "No results" else null,
-            // The selected game's info as Layouts → Game info picks it: the captions and the header's fallback.
-            info = { gameInfoFor(listInfo, now, current()?.game, full = true, meta()) },
-            // The header's one line picks from both kinds, so Game info's choice falls back to the other kind.
-            // Extra info off (or two screens): no line, not the genre's "Game" stand-in.
-            headerInfo = { if (extraInfo) gameListHeaderFor(listInfo, now, current()?.game, meta(), achievements = !metaAlways) else emptyList() },
-            // A row's card keeps the place Extra info on and one screen give it, whatever those settings are now.
-            captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value, metaAlways) },
-            // Extra info on: the selected game's synopsis, its first paragraph (some run long), which a vertical stack's
+            // The selected game's info as the Games page's Info group lets it: the captions and the header's fallback.
+            info = { shownInfo(gameInfoFor(gameInfo, now, current()?.game, full = true, meta()), shown) },
+            // The header's one line: the first element on that the game has ([gameListHeaderLine]).
+            headerInfo = { gameListHeaderFor(gameInfo, now, current()?.game, meta(), shown) },
+            // A row's card keeps the place every element on and one screen give it, whatever the toggles are now.
+            captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value) },
+            // Description on: the selected game's synopsis, its first paragraph (some run long), which a vertical stack's
             // caption shows where it has room.
-            synopsis = { current()?.game?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
+            synopsis = { current()?.game?.takeIf { shown.description }?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
             // A tablet's details area over the Grid and the Carousel, as Home's.
             tablet = remember(allInfo, signedIn, now) { TabletGameFacts({ allInfo[it.game.path] }, { storedMeta.value[it.game.path] }, signedIn, { now }) },
             onFrame = state::onPageFrame,

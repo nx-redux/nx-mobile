@@ -78,23 +78,24 @@ class GameInfoTextTest {
         assertEquals(listOf(time, InfoLine(InfoKind.GENRE, "Sports")), firstGenre(listOf(time, InfoLine(InfoKind.GENRE, "Sports / Soccer"))))
     }
 
-    // No achievements to show: the stored genre and release take their place; Details shows them for every game.
-    @Test fun a_game_without_achievements_shows_its_genre_and_release() {
+    // A caption holds the details, then the achievements, then the play time: both kinds when the game has them.
+    @Test fun a_caption_holds_details_then_achievements_then_time() {
         val now = 1_000_000_000_000L
         val meta = com.nxredux.mobile.scraper.StoredGameInfo(synopsis = null, genre = "Action", year = "1989", publisher = "Nintendo", lang = null, ssId = null, fetchedAt = 0)
         val ra = RaProgress(0, 35, "That Was Easy")
-        // Details first, the play time last.
+        assertEquals(
+            listOf(InfoKind.GENRE, InfoKind.RELEASE, InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME),
+            gameInfoLines(GameInfo(now, 91_000, ra), now, full = true, meta).map { it.kind },
+        )
         assertEquals(listOf("Action", "1989 · Nintendo", "1m 31s · Today"), gameInfoLines(GameInfo(now, 91_000, null), now, full = true, meta).map { it.text })
-        assertEquals(listOf("Action", "1989 · Nintendo", "1m 31s · Today"), gameInfoLines(GameInfo(now, 91_000, ra), now, full = true, meta, metaAlways = true).map { it.text })
-        // Achievements picked, none to show: the details instead.
-        assertEquals(listOf("Action", "1989 · Nintendo"), gameInfoLines(GameInfo(null, null, RaProgress(0, 0, null)), now, full = true, meta).map { it.text })
+        assertEquals(listOf("Action", "1989 · Nintendo"), gameInfoLines(GameInfo(null, null, RaProgress(0, 0, null)), now, full = true, meta).map { it.text })   // no set
         assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE), gameInfoLines(null, now, full = true, meta).map { it.kind })   // never played
-        assertEquals(listOf("Game", "1989"), gameInfoLines(null, now, full = true, meta.copy(genre = " ", publisher = null), noGenre = NO_GENRE).map { it.text })   // no genre: the fixed word
-        assertEquals(listOf("0 of 35", "Next: That Was Easy"), gameInfoLines(GameInfo(null, null, ra), now, full = true, meta).map { it.text })
-        assertEquals(listOf("Action", "1989 · Nintendo"), gameInfoLines(GameInfo(null, null, ra), now, full = true, meta, metaAlways = true).map { it.text })
-        assertEquals(listOf("Game"), gameInfoLines(GameInfo(null, null, ra), now, full = true, null, metaAlways = true, noGenre = NO_GENRE).map { it.text })   // nothing stored yet
-        assertEquals(emptyList(), gameInfoLines(null, now, full = true, null))   // not shown (Extra info hidden): no pill
-        assertEquals(listOf("0 of 35"), gameInfoLines(GameInfo(null, null, ra), now, full = false, meta, metaAlways = true).map { it.text })   // a grid tile keeps its count
+        // No genre stored and no achievements: the stand-in word keeps the pill; with achievements it is not needed.
+        assertEquals(listOf("Game", "1989"), gameInfoLines(null, now, full = true, meta.copy(genre = " ", publisher = null), noGenre = NO_GENRE).map { it.text })
+        assertEquals(listOf("Game"), gameInfoLines(null, now, full = true, null, noGenre = NO_GENRE).map { it.text })
+        assertEquals(listOf("0 of 35", "Next: That Was Easy"), gameInfoLines(GameInfo(null, null, ra), now, full = true, null, noGenre = NO_GENRE).map { it.text })
+        assertEquals(emptyList(), gameInfoLines(null, now, full = true, null))   // nothing known, no stand-in asked: no pill
+        assertEquals(listOf("0 of 35"), gameInfoLines(GameInfo(null, null, ra), now, full = false, meta).map { it.text })   // a grid tile keeps its count
         assertEquals(emptyList(), gameInfoLines(null, now, full = false, meta))
     }
 
@@ -124,16 +125,21 @@ class GameInfoTextTest {
         assertEquals(emptyList(), collectionInfoLines(MainRow.Collection("Unread", count = null)))   // an unreadable file: no count, not 0
     }
 
-    // Layouts → Extra info hidden: the launcher menus' info map is empty, so every game's info lines (the
-    // time, the achievements, the next goal; a tile's and a caption's alike) are none, while a console's count stays.
-    @Test fun extraInfoHiddenLeavesNoGameInfoButKeepsCounts() {
-        val g = system("SFC", 2).games[0]
-        val info = mapOf(g.path to GameInfo(now - day, 3_600_000L, RaProgress(3, 10, "First")))
-        assertEquals(3, gameInfoFor(launcherGameInfo(info, extraInfo = true), now, g, full = true).size)
-        assertEquals(info, launcherGameInfo(info, extraInfo = true))
-        assertEquals(emptyMap(), launcherGameInfo(info, extraInfo = false))
-        assertEquals(emptyList(), gameInfoFor(launcherGameInfo(info, extraInfo = false), now, g, full = true))
-        assertEquals(emptyList(), gameInfoFor(launcherGameInfo(info, extraInfo = false), now, g, full = false))
-        assertEquals(listOf(InfoLine(InfoKind.COUNT, "2 games")), consoleInfoLines(MainRow.System(system("SFC", 2))))
+    // Each Info toggle drops its own lines from a caption; a console's or collection's count is no game info and stays.
+    @Test fun each_toggle_drops_its_own_lines() {
+        val all = listOf(
+            InfoLine(InfoKind.GENRE, "Action"), InfoLine(InfoKind.RELEASE, "1989"), InfoLine(InfoKind.ACHIEVEMENTS, "3 of 10"),
+            InfoLine(InfoKind.NEXT, "Next: First"), InfoLine(InfoKind.TIME, "1h"),
+        )
+        val on = com.nxredux.mobile.ui.nx.InfoShown.ALL
+        fun kinds(shown: com.nxredux.mobile.ui.nx.InfoShown) = shownInfo(all, shown).map { it.kind }
+        assertEquals(all.map { it.kind }, kinds(on))
+        assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME), kinds(on.copy(details = false)))
+        assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE, InfoKind.TIME), kinds(on.copy(achievements = false)))
+        assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE, InfoKind.ACHIEVEMENTS, InfoKind.NEXT), kinds(on.copy(playTime = false)))
+        assertEquals(all.map { it.kind }, kinds(on.copy(description = false)))   // the synopsis is no info line
+        assertEquals(emptyList(), kinds(com.nxredux.mobile.ui.nx.InfoShown.NONE))
+        val count = listOf(InfoLine(InfoKind.COUNT, "2 games"))
+        assertEquals(count, shownInfo(count, com.nxredux.mobile.ui.nx.InfoShown.NONE))
     }
 }

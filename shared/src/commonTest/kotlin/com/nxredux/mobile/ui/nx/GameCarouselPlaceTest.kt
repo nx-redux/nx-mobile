@@ -146,34 +146,33 @@ class GameCarouselPlaceTest {
     private val genre = InfoLine(InfoKind.GENRE, "Platform")
     private val release = InfoLine(InfoKind.RELEASE, "2003 · Konami")
 
-    private fun shown(info: List<InfoLine>, facts: List<InfoLine>, achievements: Boolean, max: Int) =
-        gameCaptionRows(stackCaptionRows(info), gameListHeaderLine(facts, achievements), max)
+    private fun shown(info: List<InfoLine>, facts: List<InfoLine>, max: Int) =
+        gameCaptionRows(stackCaptionRows(info), gameListHeaderLine(facts), max)
 
-    // At one row the caption is the page title's line: played, the play time; else Game info's choice, the
-    // achievements, or the details where the achievements have none; nothing known, the "Game" tag.
+    // At one row the caption is the page title's line: played, the play time; else the details, else the
+    // achievements; nothing on, the name alone.
     @Test fun one_row_is_the_page_titles_line() {
-        val facts = listOf(ach, next, genre, release)
-        assertEquals(listOf(listOf(time)), shown(listOf(ach, next, time), facts + time, achievements = true, max = 1))
-        assertEquals(listOf(listOf(ach, next)), shown(listOf(ach, next), facts, achievements = true, max = 1))
-        assertEquals(listOf(listOf(genre, release)), shown(listOf(genre, release), facts, achievements = false, max = 1))
-        assertEquals(listOf(listOf(genre, release)), shown(emptyList(), listOf(genre, release), achievements = true, max = 1))
-        assertEquals(listOf(listOf(InfoLine(InfoKind.GENRE, "Game"))), shown(emptyList(), emptyList(), achievements = false, max = 1))
+        val facts = listOf(genre, release, ach, next)
+        assertEquals(listOf(listOf(time)), shown(listOf(genre, release, ach, next, time), facts + time, max = 1))
+        assertEquals(listOf(listOf(genre, release)), shown(listOf(genre, release, ach, next), facts, max = 1))
+        assertEquals(listOf(listOf(ach, next)), shown(listOf(ach, next), listOf(ach, next), max = 1))
+        assertEquals(emptyList(), shown(emptyList(), emptyList(), max = 1))
     }
 
     // Short of room the release goes first, then the genre; the play time and the achievements stay; all fit, all show.
     @Test fun the_details_go_before_the_stats() {
         val details = listOf(genre, release, time)
         val facts = listOf(genre, release, time)
-        assertEquals(listOf(listOf(genre), listOf(release), listOf(time)), shown(details, facts, achievements = false, max = 3))
-        assertEquals(listOf(listOf(genre), listOf(time)), shown(details, facts, achievements = false, max = 2))
+        assertEquals(listOf(listOf(genre), listOf(release), listOf(time)), shown(details, facts, max = 3))
+        assertEquals(listOf(listOf(genre), listOf(time)), shown(details, facts, max = 2))
         // Unplayed: the details are the title's line, both kept.
-        assertEquals(listOf(listOf(genre), listOf(release)), shown(listOf(genre, release), listOf(genre, release), achievements = false, max = 2))
+        assertEquals(listOf(listOf(genre), listOf(release)), shown(listOf(genre, release), listOf(genre, release), max = 2))
         // Achievements and the play time: two rows, both kept at two.
-        assertEquals(listOf(listOf(ach, next), listOf(time)), shown(listOf(ach, next, time), listOf(ach, next, time), achievements = true, max = 2))
+        assertEquals(listOf(listOf(ach, next), listOf(time)), shown(listOf(ach, next, time), listOf(ach, next, time), max = 2))
     }
 
-    // Extra info off: no info and no line, so the caption is the name alone at any row count.
-    @Test fun extra_info_off_draws_the_name_alone() {
+    // Every Info toggle off: no info and no line, so the caption is the name alone at any row count.
+    @Test fun every_toggle_off_draws_the_name_alone() {
         for (max in 1..3) assertEquals(emptyList(), gameCaptionRows(emptyList(), emptyList(), max))
     }
 

@@ -56,23 +56,24 @@ internal const val INFO_SEPARATOR = " · "
 data class InfoLine(val kind: InfoKind, val text: String)
 
 /**
- * The selected game's info segments, each left out without data: what Layouts → Game info picks first, the play time
- * (its whole play time, Game Tracker's duration, then [whenText] of its last play: "3h 16m · Yesterday") last.
- * Achievements: "n of m" and "Next: <title>". Details ([metaAlways], the default), or a game with no achievements to show (signed out, or no set): its stored ScreenScraper
- * facts ([meta]), its genre ([noGenre] without one: [NO_GENRE] in the menus, so every caption keeps its pill), then
- * "<year> · <publisher>". [full] false (a grid tile): the achievement count without the next goal, no details.
+ * The selected game's info segments, each left out without data, in the caption's order: its details (the stored
+ * ScreenScraper facts, [meta]: its genre, then "<year> · <publisher>"), its achievements ("n of m", "Next: <title>"),
+ * then the play time (its whole play time, Game Tracker's duration, then [whenText] of its last play: "3h 16m ·
+ * Yesterday"). A game with no genre and no achievements to show gets [noGenre] ([NO_GENRE] in the menus) so its
+ * caption keeps its pill. [full] false (a grid tile): the achievement count without the next goal, no details.
  */
 internal fun gameInfoLines(
-    info: GameInfo?, now: Long, full: Boolean, meta: StoredGameInfo? = null, metaAlways: Boolean = false, noGenre: String? = null,
+    info: GameInfo?, now: Long, full: Boolean, meta: StoredGameInfo? = null, noGenre: String? = null,
 ): List<InfoLine> = buildList {
-    val ra = info?.ra?.takeIf { it.total > 0 }?.takeUnless { full && metaAlways }
+    val ra = info?.ra?.takeIf { it.total > 0 }
+    if (full) {
+        (meta?.genre?.trim()?.ifEmpty { null } ?: noGenre?.takeIf { ra == null })?.let { add(InfoLine(InfoKind.GENRE, it)) }
+        val release = listOfNotNull(meta?.year?.trim()?.ifEmpty { null }, meta?.publisher?.trim()?.ifEmpty { null }).joinToString(INFO_SEPARATOR)
+        if (release.isNotEmpty()) add(InfoLine(InfoKind.RELEASE, release))
+    }
     if (ra != null) {
         add(InfoLine(InfoKind.ACHIEVEMENTS, "${ra.unlocked} of ${ra.total}"))
         if (full && ra.next != null) add(InfoLine(InfoKind.NEXT, "Next: ${ra.next}"))
-    } else if (full) {
-        (meta?.genre?.trim()?.ifEmpty { null } ?: noGenre)?.let { add(InfoLine(InfoKind.GENRE, it)) }
-        val release = listOfNotNull(meta?.year?.trim()?.ifEmpty { null }, meta?.publisher?.trim()?.ifEmpty { null }).joinToString(INFO_SEPARATOR)
-        if (release.isNotEmpty()) add(InfoLine(InfoKind.RELEASE, release))
     }
     info?.totalMs?.takeIf { it > 0L }?.let { ms ->
         add(InfoLine(InfoKind.TIME, listOfNotNull(GameTimeFormat.duration(ms), info.lastPlayedAt?.let { whenText(now, it) }).joinToString(INFO_SEPARATOR)))
@@ -80,11 +81,10 @@ internal fun gameInfoLines(
 }
 
 /**
- * The games' stored ScreenScraper facts by path ([AppState.gameMeta]) and Layouts → Game info ([always]: they show in
- * the achievements' place for every game, not only one without achievements). [shown]: the menus show them (Extra
- * info), so a game without a genre gets [NO_GENRE].
+ * The games' stored ScreenScraper facts by path ([AppState.gameMeta]). [shown]: the menus show them, so a game
+ * without a genre gets [NO_GENRE].
  */
-internal data class GameMeta(val byPath: Map<String, StoredGameInfo> = emptyMap(), val always: Boolean = false, val shown: Boolean = false) {
+internal data class GameMeta(val byPath: Map<String, StoredGameInfo> = emptyMap(), val shown: Boolean = false) {
     companion object { val NONE = GameMeta() }
 }
 
@@ -142,30 +142,28 @@ internal fun placeLabel(index: Int, count: Int): String? = if (count <= 0) null 
 internal fun switcherSubtitle(systemName: String, index: Int, count: Int): String =
     placeLabel(index, count)?.let { "$systemName   $it" } ?: systemName
 
-/**
- * The game info the launcher menus (the main menu, Home included, and the game lists) draw from: [gameInfo],
- * or none while Layouts → Extra info hides it ([extraInfo] false), so every layout's play time, achievements and next
- * goal go at once ([gameInfoFor] gives none) while a console's or collection's game count ([consoleInfoLines]) stays.
- */
-internal fun launcherGameInfo(gameInfo: Map<String, GameInfo>, extraInfo: Boolean): Map<String, GameInfo> =
-    if (extraInfo) gameInfo else emptyMap()
-
 /** A game's info segments ([gameInfoLines]) from [gameInfo] and [meta] at [now]; none for no game. [full] false: a grid tile's. */
 internal fun gameInfoFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, full: Boolean, meta: GameMeta = GameMeta.NONE): List<InfoLine> =
-    game?.let { gameInfoLines(gameInfo[it.path], now, full, meta.byPath[it.path], meta.always, NO_GENRE.takeIf { meta.shown }) }.orEmpty()
+    game?.let { gameInfoLines(gameInfo[it.path], now, full, meta.byPath[it.path], NO_GENRE.takeIf { meta.shown }) }.orEmpty()
+
+/** [lines] as a page's Info group shows them ([shown]): each element off drops its own segments; a count stays. */
+internal fun shownInfo(lines: List<InfoLine>, shown: com.nxredux.mobile.ui.nx.InfoShown): List<InfoLine> = lines.filter {
+    when (it.kind) {
+        InfoKind.GENRE, InfoKind.RELEASE -> shown.details
+        InfoKind.ACHIEVEMENTS, InfoKind.NEXT -> shown.achievements
+        InfoKind.TIME -> shown.playTime
+        InfoKind.COUNT -> true
+    }
+}
 
 /**
  * The lines a game list row places its selected card by ([com.nxredux.mobile.ui.nx.RowCaption]'s layoutInfo): [game]'s
- * caption as it draws with Extra info on and one screen, from the unfiltered [gameInfo] (achievements as signed in or
- * out now) and the [stored] facts, as Layouts → Game info picks them ([always]); none for no game. Extra info and two
- * screens change what the caption draws, never where the card sits.
+ * caption with every element on and one screen, from the unfiltered [gameInfo] (achievements as signed in or out
+ * now) and the [stored] facts; none for no game. The Info toggles and two screens change what the caption draws,
+ * never where the card sits.
  */
-internal fun captionLayoutInfo(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, stored: Map<String, StoredGameInfo>, always: Boolean): List<InfoLine> =
-    gameInfoFor(gameInfo, now, game, full = true, launcherGameMeta(stored, always, extraInfo = true))
-
-/** [GameMeta] for the launcher menus: none while Layouts → Extra info hides the game info ([launcherGameInfo]). */
-internal fun launcherGameMeta(byPath: Map<String, StoredGameInfo>, always: Boolean, extraInfo: Boolean): GameMeta =
-    if (extraInfo) GameMeta(byPath, always, shown = true) else GameMeta.NONE
+internal fun captionLayoutInfo(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, stored: Map<String, StoredGameInfo>): List<InfoLine> =
+    gameInfoFor(gameInfo, now, game, full = true, GameMeta(stored, shown = true))
 
 /** A main menu row's game (a pin's, a shelf game's or Continue's); null for any other row. */
 internal fun MainRow?.game(): GameEntry? = listed()?.game
@@ -176,18 +174,6 @@ internal fun MainRow?.listed(): Listed? = when (this) {
     is MainRow.Shelf -> entry
     is MainRow.Continue -> entry
     else -> null
-}
-
-/**
- * [game]'s stats (the time, the achievements: [carouselGameLines]' picture half) and its details (the genre,
- * "<year> · <publisher>": its other half), both whatever Layouts → Game info says, for a game list header's line to
- * pick from ([com.nxredux.mobile.ui.gameListHeaderLine]), falling back to the kind Game info did not pick. Extra info
- * off ([meta] not shown): no details.
- */
-internal fun gameInfoApart(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta): List<InfoLine> {
-    val stats = carouselGameLines(gameInfoFor(gameInfo, now, game, full = true, meta.copy(always = false))).picture
-    val details = if (!meta.shown) emptyList() else carouselGameLines(gameInfoFor(gameInfo, now, game, full = true, meta.copy(always = true))).underTitle
-    return stats + details
 }
 
 /** A Home row's game for its facts: a game row's own, the Most played card's top game; null for any other row. */
