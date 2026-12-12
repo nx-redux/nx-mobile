@@ -97,6 +97,9 @@ object AudioOptions {
     fun micButtonDefaults(tag: String, legacyShown: Boolean): Map<String, String> =
         if (legacyShown && (NdsOptions.appliesTo(tag) || N3dsOptions.appliesTo(tag))) mapOf(MIC_BUTTON to MIC_SHOW) else emptyMap()
 
+    /** [values] as a save for the console writes them: without the Mic button, a game's choice only. */
+    fun forConsoleSave(values: List<Pair<String, String>>): List<Pair<String, String>> = values.filter { it.first != MIC_BUTTON }
+
     /** The stored Mic button value for [shown]. */
     fun micButtonToggled(shown: Boolean): String = if (shown) MIC_SHOW else MIC_HIDE
 

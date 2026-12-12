@@ -1,5 +1,6 @@
 package com.nxredux.mobile.runner
 
+import com.nxredux.mobile.options.AudioOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import android.content.res.Configuration
@@ -727,6 +728,8 @@ internal class InGameMenuController(
                     val values = CoreConfig.valuesToSave(running, host.storedValues, host.graphicsForcedOptions + dualForcedOptions()) + host.frontendValuesToSave().toList() +
                         ShaderOptions.activeParamEntries(renderer.shaderValues, renderer.shaderParams) + Shortcuts.toConfig(overrides) +
                         if (game) listOf(FrontendOptions.CHEATS to CheatSet.encode(host.cheatSet.enabledKeys())) else emptyList()
+                    // Save for Console: the Mic button stays a game's choice ([AudioOptions.forConsoleSave]).
+                    val consoleValues = AudioOptions.forConsoleSave(values)
                     // Null while Dolphin's list is not read yet: the stored line stays.
                     val patchValues = host.patchSet.savedKeys()?.takeIf { game && host.patchesSupported }?.let { listOf(FrontendOptions.PATCHES to CheatSet.encode(it)) }.orEmpty()
                     // What a fresh start will read; before Dolphin's list the stored line stays, and the set still holds that line's names.
@@ -742,7 +745,7 @@ internal class InGameMenuController(
                             val mapLines = if (game) ButtonMap.gameConfig(map, consoleMap) else ButtonMap.toConfig(map)
                             val dropMap = ButtonMap.droppedOnSave(mapLines)
                             val drop = { key: String -> dropShortcuts(key) || dropMap(key) }
-                            if (game) store.saveGame(values + mapLines + patchValues, drop) else store.saveConsole(values + mapLines, drop).also { store.deleteGame() }
+                            if (game) store.saveGame(values + mapLines + patchValues, drop) else store.saveConsole(consoleValues + mapLines, drop).also { store.deleteGame() }
                         }.onFailure { NxLog.w(TAG_LOG, "saving options failed", it) }.getOrNull()
                     }
                 }
