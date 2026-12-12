@@ -1,6 +1,5 @@
 package com.nxredux.mobile.runner
 
-import com.nxredux.mobile.options.AudioOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import android.content.res.Configuration
@@ -743,7 +742,7 @@ internal class InGameMenuController(
                             val mapLines = if (game) ButtonMap.gameConfig(map, consoleMap) else ButtonMap.toConfig(map)
                             val dropMap = ButtonMap.droppedOnSave(mapLines)
                             val drop = { key: String -> dropShortcuts(key) || dropMap(key) }
-                            if (game) store.saveGame(values + mapLines + patchValues, drop) else store.saveConsole(AudioOptions.forConsoleSave(values) + mapLines, drop).also { store.deleteGame() }
+                            if (game) store.saveGame(values + mapLines + patchValues, drop) else store.saveConsole(values + mapLines, drop).also { store.deleteGame() }
                         }.onFailure { NxLog.w(TAG_LOG, "saving options failed", it) }.getOrNull()
                     }
                 }

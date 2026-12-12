@@ -85,11 +85,4 @@ class AudioOptionsTest {
         val page = EmulatorSettings.page("NDS", ds, null, ds.defaultOptions + AudioOptions.micButtonDefaults("NDS", true), null, null, forGame = true)
         assertEquals("show", page.console.first { it.option.key == AudioOptions.MIC_BUTTON }.value)
     }
-
-    // The Mic button is a game's choice: a save for the console (the in-game Save for Console) leaves it out, so no
-    // console-wide value the Emulator Settings page can't show is written.
-    @Test fun a_console_save_leaves_the_mic_button_out() {
-        val values = listOf(AudioOptions.RESAMPLING to "High", AudioOptions.MIC_BUTTON to "hide")
-        assertEquals(listOf(AudioOptions.RESAMPLING to "High"), AudioOptions.forConsoleSave(values))
-    }
 }

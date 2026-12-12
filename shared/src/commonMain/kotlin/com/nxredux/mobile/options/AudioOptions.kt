@@ -79,7 +79,8 @@ object AudioOptions {
     val micButtonRow = FrontendOption(
         MIC_BUTTON, "Mic button", listOf(MIC_HIDE, MIC_SHOW), MIC_HIDE,
         "The mic button on the on-screen pad, for this game. Press it to let the game hear the phone's mic, and again to " +
-            "stop. Hidden, the mic stays off. The Mic tile in the game's panel changes it too.",
+            "stop. Hidden, the mic stays off. The Mic tile in the game's panel changes it too; Save for Console makes it the " +
+            "choice of every game that has none of its own.",
         visual = false, valueLabels = listOf("Hide", "Show"),
     )
 
@@ -97,9 +98,6 @@ object AudioOptions {
      */
     fun micButtonDefaults(tag: String, legacyShown: Boolean): Map<String, String> =
         if (legacyShown && hasMic(tag)) mapOf(MIC_BUTTON to MIC_SHOW) else emptyMap()
-
-    /** [values] as a save for the console writes them: without the Mic button, a game's choice only. */
-    fun forConsoleSave(values: List<Pair<String, String>>): List<Pair<String, String>> = values.filter { it.first != MIC_BUTTON }
 
     /** The stored Mic button value for [shown]. */
     fun micButtonValue(shown: Boolean): String = if (shown) MIC_SHOW else MIC_HIDE
