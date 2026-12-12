@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.setTitleShown
 import com.nxredux.mobile.settings.titleShown
+import com.nxredux.mobile.settings.titlePageOf
 import com.nxredux.mobile.settings.TitlePage
 import com.nxredux.mobile.settings.TitleKey
 import com.nxredux.mobile.settings.TitleElement
@@ -700,13 +701,6 @@ internal class SettingsRows(
         SettingsRow(SettingsKind.TITLE_SHOWN, e.label, showHide(deps.settings.titleShown(key)), title = key)
     })
 
-    private fun titlePageOf(c: MenuCategory): TitlePage? = when (c) {
-        MenuCategory.GAMES -> TitlePage.GAMES
-        MenuCategory.CONSOLES -> TitlePage.CONSOLES
-        MenuCategory.COLLECTIONS -> TitlePage.COLLECTIONS
-        MenuCategory.TOOLS -> TitlePage.TOOLS
-        else -> null
-    }
 
     /** The top row's group: the tab names, then its icons in their order there. */
     private fun layoutTopRowRows(): List<SettingsRow> {

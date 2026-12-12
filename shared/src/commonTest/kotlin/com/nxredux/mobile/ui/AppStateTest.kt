@@ -6706,7 +6706,7 @@ class AppStateTest {
         state.select(home); state.onButton(NxButton.A)
         assertFalse(settings.menuHomeStats); assertTrue(settings.menuExtraInfo)
         assertEquals("Hide", assertIs<Screen.Settings>(state.screen.value).rows[home].secondary)
-        assertFalse(state.launcherChrome().homeStats); assertTrue(state.launcherChrome().extraInfo)
+        assertFalse(state.launcherChrome().homeStats)
         state.onFooterMode(FooterMode.BUTTONS); assertFalse(state.launcherChrome().homeStats)   // touch only too
         state.padStep(NxButton.RIGHT); assertTrue(settings.menuHomeStats)
         assertEquals(home, state.selection.value.index)

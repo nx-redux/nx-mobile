@@ -64,6 +64,7 @@ import com.nxredux.mobile.ui.nx.launcherTopActions
 import com.nxredux.mobile.ui.nx.TopIconAction
 import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
 import com.nxredux.mobile.ui.nx.LauncherChrome
+import com.nxredux.mobile.ui.nx.TitleShown
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.LocalFooterMode
@@ -261,7 +262,8 @@ fun MainMenuScreen(
                         val tiles = remember(rows) { gridTiles(rows) }
                         TabGridScreen(
                             tiles, selection, onSelect, onOpen, onLongPress, onGridLayout, square = screen.category == MenuCategory.TOOLS,
-                            modifier = Modifier.weight(1f), layoutKey = layoutKey, title = gridTabTitleShown(chrome, dual),
+                            modifier = Modifier.weight(1f), layoutKey = layoutKey, title = gridTabTitleShown(dual),
+                            titleShown = screen.category?.let { com.nxredux.mobile.settings.titlePageOf(it) }?.let { chrome.toggles.title(it) } ?: TitleShown.ALL,
                         )
                     }
                     // Carousel: Backdrop's frameless row on black, with no caption block (a console's or collection's count is
@@ -466,10 +468,10 @@ internal val MENU_ICONS_TOP = 10.dp
 internal val MENU_ICONS_ROW = 56.dp
 
 /**
- * Whether a main menu Grid's header shows the selected console's or collection's name and count: Page title on (it
- * hides what the title row shows) and one screen (on two the top screen shows them). The room stays either way.
+ * Whether a main menu Grid's header shows the selected console's or collection's name and count: one screen (on two
+ * the top screen shows them); its Page title hides each part in place. The room stays either way.
  */
-internal fun gridTabTitleShown(chrome: LauncherChrome, dual: Boolean): Boolean = chrome.listTitle && !dual
+internal fun gridTabTitleShown(dual: Boolean): Boolean = !dual
 
 /** What stands where the tab row is: null for the tab row (two tabs or more); a pushed tab's label; else (one tab) the app's name. */
 internal fun mainMenuTitle(screen: Screen.Systems): String? = when {

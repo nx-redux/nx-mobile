@@ -9,6 +9,9 @@ import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.InfoElement
 import com.nxredux.mobile.settings.InfoKey
 import com.nxredux.mobile.settings.InfoPage
+import com.nxredux.mobile.settings.TitleElement
+import com.nxredux.mobile.settings.TitleKey
+import com.nxredux.mobile.settings.TitlePage
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxSettingControl
 import com.nxredux.mobile.ui.nx.NxSettingRow
@@ -101,6 +104,8 @@ class SettingsTouchRowsTest {
         assertEquals("Games you last played over two weeks ago", settingsTouchRow(SettingsRow(SettingsKind.SHELF_SHOWN, "Pick up again", "Show", shelf = HomeShelf.PICK_UP), null).info)
         assertTrue("SELECT" in settingsTouchRow(SettingsRow(SettingsKind.RECENT_ICON, "Recent icon", "Show"), null).fullInfo)
         assertTrue("START" in settingsTouchRow(SettingsRow(SettingsKind.SEARCH_ICON, "Search icon", "Show"), null).fullInfo)
+        val count = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, "Count", "Show", title = TitleKey(TitlePage.CONSOLES, TitleElement.COUNT)), null)
+        assertTrue("game count" in count.fullInfo, count.fullInfo)
     }
 
     // No help, reset or onboarding text names the Extra info row: each page's Info group took its place.

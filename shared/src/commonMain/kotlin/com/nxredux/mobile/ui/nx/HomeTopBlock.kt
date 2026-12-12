@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -254,16 +255,17 @@ private val CENTRED_LINES = TextStyle(lineHeightStyle = LineHeightStyle(LineHeig
 internal fun HomeDetailsLine(
     name: String, kind: HomeKind, facts: HomeFacts, modifier: Modifier = Modifier, toolKind: ToolKind? = null,
     badge: Boolean = true,   // false: Home Grid, whose facts say why the row is there in its place
+    shown: TitleShown = TitleShown.ALL,   // a tab's Page title: a hidden name or count drawn see-through, its room kept
 ) {
     val colors = LocalNxColors.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (badge) HomeKindBadge(kind, size = 16.dp, toolKind = toolKind)
         Layout(
             content = {
-                HomeNameText(name, colors.accent)
+                Box(Modifier.graphicsLayer { alpha = if (shown.name) 1f else 0f }) { HomeNameText(name, colors.accent) }
                 // At the name's size: one line, the name told apart by its accent, not by a smaller line beside it, and
                 // parted from it by the separator dot, as the facts' own segments are.
-                if (!facts.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!facts.isEmpty()) Row(Modifier.graphicsLayer { alpha = if (shown.count) 1f else 0f }, verticalAlignment = Alignment.CenterVertically) {
                     HomeNameText(INFO_SEPARATOR, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
                     HomeFactsRow(facts, colors.listText, size = 16f)
                 }

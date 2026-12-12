@@ -61,4 +61,13 @@ class InfoTogglesTest {
         s.setInfoShown(home, true)
         assertTrue(s.infoShown(home))
     }
+
+    // Every game list takes the Games page's Page title; the other tabs their own; Home has none.
+    @Test fun each_tab_has_its_title_page() {
+        assertEquals(TitlePage.GAMES, titlePageOf(MenuCategory.GAMES))
+        assertEquals(TitlePage.CONSOLES, titlePageOf(MenuCategory.CONSOLES))
+        assertEquals(TitlePage.COLLECTIONS, titlePageOf(MenuCategory.COLLECTIONS))
+        assertEquals(TitlePage.TOOLS, titlePageOf(MenuCategory.TOOLS))
+        assertEquals(null, titlePageOf(MenuCategory.HOME))
+    }
 }

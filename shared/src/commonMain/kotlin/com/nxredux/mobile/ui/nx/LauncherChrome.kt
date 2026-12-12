@@ -20,12 +20,6 @@ data class LauncherChrome(
 ) {
     /** Button hints Off with buttons to press: the bar's hints hidden, its room empty. False on touch, which has no hints to hide. */
     val emptyBarRoom: Boolean get() = !buttonHints && !noBar
-
-    /** A game list's title (the Games page's Page title name). */
-    val listTitle: Boolean get() = toggles.title(com.nxredux.mobile.settings.TitlePage.GAMES).name
-
-    /** Any of the Games page's info shows. */
-    val extraInfo: Boolean get() = toggles.games != InfoShown.NONE
 }
 
 /**

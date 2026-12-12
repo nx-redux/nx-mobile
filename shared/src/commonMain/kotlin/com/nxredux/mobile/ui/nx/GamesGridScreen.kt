@@ -187,6 +187,7 @@ internal fun TabletGameDetails(entry: Listed, facts: TabletGameFacts, u: HomeUni
 internal fun TabGridScreen(
     tiles: List<GridTile>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     onColumns: (Int) -> Unit, square: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null, title: Boolean = true,
+    titleShown: TitleShown = TitleShown.ALL,   // the tab's Page title: its name and count
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
@@ -202,7 +203,7 @@ internal fun TabGridScreen(
         UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, lit, focused, at ->
             MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at, focused)
         }
-        if (title && u.nameLine) TabGridNameLine(tiles, selection, u)
+        if (title && u.nameLine) TabGridNameLine(tiles, selection, u, titleShown)
     }
 }
 
@@ -239,7 +240,7 @@ internal fun toolsCentred(g: HomeGridGeometry, u: HomeUnits, count: Int, across:
 
 /** [TabGridScreen]'s name line: the selected tile's name, then its games or a tool's place, as Home Grid's line. */
 @Composable
-private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: HomeUnits) {
+private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: HomeUnits, shown: TitleShown) {
     val at = selection()
     val t = gridTitle(tiles.getOrNull(at), placeLabel(at, tiles.size)) ?: return
     val after = t.label ?: t.count?.let { gamesLabel(it) }
@@ -249,7 +250,7 @@ private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: Home
         Modifier.homeNameLine(u, inset.start, inset.end),
         contentAlignment = Alignment.CenterStart,
     ) {
-        HomeDetailsLine(t.name, HomeKind.ALL_GAMES, HomeFacts(null, null, null, listOfNotNull(after)), badge = false)
+        HomeDetailsLine(t.name, HomeKind.ALL_GAMES, HomeFacts(null, null, null, listOfNotNull(after)), badge = false, shown = shown)
     }
 }
 

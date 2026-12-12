@@ -216,7 +216,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.SEARCH_ICON -> SettingText("The Search icon in the top row", "Hide removes the Search icon from the top row. START still opens Search.")
     SettingsKind.TITLE_SHOWN -> when (row.title?.element) {
         TitleElement.NAME -> SettingText("The name over the page", "A game list's console or collection name, or the selected item's name on a tab. Its room stays empty, so nothing moves.")
-        TitleElement.COUNT -> SettingText("Where you are in the list", "The place and the total, such as 3 / 15. Its room stays empty, so nothing moves.")
+        TitleElement.COUNT -> SettingText("Where you are in the list", "The place and the total, such as 3 / 15, or a console's or collection's game count. Its room stays empty, so nothing moves.")
         null -> SettingText("")
     }
     SettingsKind.INFO_SHOWN -> {

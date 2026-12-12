@@ -63,3 +63,12 @@ fun AppSettings.titleShown(key: TitleKey): Boolean = key !in titleHidden
 fun AppSettings.setTitleShown(key: TitleKey, on: Boolean) {
     titleHidden = if (on) titleHidden - key else titleHidden + key
 }
+
+/** A tab's Page title group: every game list's is the Games page's; Home has none. */
+fun titlePageOf(c: MenuCategory): TitlePage? = when (c) {
+    MenuCategory.GAMES -> TitlePage.GAMES
+    MenuCategory.CONSOLES -> TitlePage.CONSOLES
+    MenuCategory.COLLECTIONS -> TitlePage.COLLECTIONS
+    MenuCategory.TOOLS -> TitlePage.TOOLS
+    else -> null
+}
