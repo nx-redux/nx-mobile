@@ -921,7 +921,7 @@ class AppStateTest {
         state.select(state.selection.value.count - 1); state.onButton(NxButton.A)   // Continue
         assertEquals(OnboardingStep.ACCENT, step(state))
         assertEquals(true, settings.padSkin); assertEquals(PadTheme.NX_OBSIDIAN, settings.padTheme)
-        assertEquals(false, settings.menuPageTitle); assertEquals(true, settings.menuButtonHints)
+        assertEquals(8, settings.titleHidden.size); assertEquals(true, settings.menuButtonHints)
         for ((_, c) in tabs) assertEquals(MenuStyle.LIST, MenuStyles.styleOf(settings.menuStyles, c))
         assertEquals(MenuStyle.BACKDROP, MenuStyles.drawnGameListStyle(settings.gameListStyle, settings.carouselArt))
     }
@@ -986,13 +986,25 @@ class AppStateTest {
         assertEquals(OnboardingStep.TITLE, step(state))
         assertEquals(listOf("Game list title" to "Show", "Button hints" to "Show", "Continue" to null), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label to it.secondary })
         state.select(0); state.onButton(NxButton.A)
-        assertEquals(false, settings.menuPageTitle)
+        assertEquals(com.nxredux.mobile.settings.InfoToggles.titleHiddenAfterPageTitle(false), settings.titleHidden)
         state.select(1); state.padStep(NxButton.RIGHT)
         assertEquals(false, settings.menuButtonHints)
         assertEquals(OnboardingStep.TITLE, step(state))
         assertEquals(1, state.selection.value.index)                       // the row stays selected
         state.select(2); state.onButton(NxButton.A)
         assertEquals(OnboardingStep.TAB_HOME, step(state))
+    }
+
+    // Setup's Game list title row hides, or shows, every page's Page title name and count at once.
+    @Test fun onboarding_game_list_title_hides_every_name_and_count() = runTest {
+        val (state, settings) = atCustomise(controller = true)
+        assertEquals(OnboardingStep.TITLE, step(state))
+        state.select(0); state.onButton(NxButton.A)
+        assertEquals(8, settings.titleHidden.size)
+        assertEquals("Hide", assertIs<Screen.Onboarding>(state.screen.value).rows[0].secondary)
+        state.select(0); state.onButton(NxButton.A)
+        assertEquals(emptySet(), settings.titleHidden)
+        assertEquals("Show", assertIs<Screen.Onboarding>(state.screen.value).rows[0].secondary)
     }
 
     // Setup shows the menu pad on its own page only: every other page has the full height; the menu then follows the choice.
@@ -1181,7 +1193,7 @@ class AppStateTest {
     // each page opens on the value in use.
     @Test fun customise_pages_open_on_the_current_values() = runTest {
         val (state, settings) = atCustomise(yes = false)
-        settings.padSkin = false; settings.padTheme = PadTheme.NX_EMBER; settings.menuPageTitle = false
+        settings.padSkin = false; settings.padTheme = PadTheme.NX_EMBER; settings.titleHidden = com.nxredux.mobile.settings.InfoToggles.titleHiddenAfterPageTitle(false)
         settings.menuStyles = MenuCategory.entries.associateWith { MenuStyle.LIST }; settings.gameListStyle = MenuStyle.CAROUSEL; settings.carouselArt = CarouselArt.SQUARE
         state.select(0); state.onButton(NxButton.A)                         // Yes
         assertEquals("Off", assertIs<Screen.Onboarding>(state.screen.value).rows[0].secondary)   // PAD shows the value in use
@@ -11969,7 +11981,7 @@ class AppStateTest {
         homeCarouselAlignment = VerticalListAlignment.RIGHT
         consoleArt = ConsoleArt.NONE; gameListArt = GameListArt.WHEEL; carouselArt = CarouselArt.BOX2D; gameListBackdrop = false
         showHomeTab = false; showConsolesTab = false; showCollectionsTab = false; showToolsTab = false
-        menuPageTitle = false; menuButtonHints = true; menuExtraInfo = false; menuHomeStats = false
+        titleHidden = com.nxredux.mobile.settings.InfoToggles.titleHiddenAfterPageTitle(false); menuButtonHints = true; menuHomeStats = false
         menuTabWords = false; infoHidden = setOf(InfoKey(InfoPage.HOME, InfoElement.DESCRIPTION))
     }
 
@@ -11996,9 +12008,9 @@ class AppStateTest {
         assertEquals(CarouselArt.BOX3D, settings.carouselArt)
         assertTrue(settings.gameListBackdrop)
         assertEquals(listOf(true, true, true, true), listOf(settings.showHomeTab, settings.showConsolesTab, settings.showCollectionsTab, settings.showToolsTab))
-        assertEquals(true, settings.menuPageTitle)
+        assertEquals(emptySet(), settings.titleHidden)
         assertEquals(true, settings.menuButtonHints)
-        assertEquals(true, settings.menuExtraInfo)
+        assertEquals(emptySet(), settings.infoHidden)
         assertEquals(true, settings.menuHomeStats)
         assertEquals(true, settings.menuTabWords)
         assertEquals(emptySet(), settings.infoHidden)
@@ -12068,9 +12080,9 @@ class AppStateTest {
         assertAppearanceAtDefaults(settings)
         assertEquals(MenuStyle.GRID, settings.gameListStyle)                // Layouts' options stay
         assertEquals(ConsoleArt.NONE, settings.consoleArt)
-        assertEquals(false, settings.menuPageTitle)
+        assertEquals(com.nxredux.mobile.settings.InfoToggles.titleHiddenAfterPageTitle(false), settings.titleHidden)
         assertEquals(true, settings.menuButtonHints)
-        assertEquals(false, settings.menuExtraInfo)
+        assertEquals(setOf(InfoKey(InfoPage.HOME, InfoElement.DESCRIPTION)), settings.infoHidden)
         val page = assertIs<Screen.Settings>(state.screen.value)
         assertEquals(SettingsSection.APPEARANCE, page.section); assertFalse(page.confirmReset)   // the question gone, no page change
         assertEquals(listOf("On", "NX Carbon", "White"), page.rows.take(3).map { it.secondary })   // the rows re-read
@@ -12999,21 +13011,21 @@ class AppStateTest {
         state.load()
         state.openSettings(SettingsSection.MAIN_MENU)
         fun page() = assertIs<Screen.Settings>(state.screen.value)
-        settings.menuExtraInfo = false
+        settings.infoHidden = com.nxredux.mobile.settings.InfoToggles.hiddenAfterExtraInfo(false)
         val reset = page().rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS }
         labelTap(state, reset)                                                    // a tap: the question, nothing reset
-        assertTrue(page().confirmReset); assertFalse(settings.menuExtraInfo)
+        assertTrue(page().confirmReset); assertTrue(settings.infoHidden.isNotEmpty())
         assertEquals("Reset to defaults?", settingsResetAsk(page(), state.selection.value.index)?.title)
         state.onButton(NxButton.DOWN)                                             // the dialog holds the pad
         assertEquals(reset, state.selection.value.index)
         state.onButton(NxButton.B)                                                // Cancel: kept
-        assertFalse(page().confirmReset); assertFalse(settings.menuExtraInfo)
+        assertFalse(page().confirmReset); assertTrue(settings.infoHidden.isNotEmpty())
         state.onButton(NxButton.A)                                                // A on the row: asks again
         assertTrue(page().confirmReset)
         assertTrue(state.back())                                                  // Back: kept, still on the page
-        assertFalse(page().confirmReset); assertFalse(settings.menuExtraInfo); assertEquals(SettingsSection.MAIN_MENU, page().section)
+        assertFalse(page().confirmReset); assertTrue(settings.infoHidden.isNotEmpty()); assertEquals(SettingsSection.MAIN_MENU, page().section)
         state.onButton(NxButton.A); state.onButton(NxButton.A)                    // ask, then Reset
-        assertFalse(page().confirmReset); assertTrue(settings.menuExtraInfo)
+        assertFalse(page().confirmReset); assertTrue(settings.infoHidden.isEmpty())
         // Shortcuts' Clear all asks with its own words.
         state.openSettings(SettingsSection.SHORTCUTS)
         val clear = page().rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS }

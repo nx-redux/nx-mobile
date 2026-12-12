@@ -40,8 +40,8 @@ The rules are in three layers, each adding to the one above:
   emulator fakes one with `adb shell setprop debug.nxredux.controller 1`, then a restart of the app.
 
 **Layout.**
-- The content area is the screen less the margins, the top row and the bottom row. On/off settings (Page title,
-  Button hints, Extra info, Home stats) never move where a layout starts or resize its tiles and rows; a setting that
+- The content area is the screen less the margins, the top row and the bottom row. On/off settings (the Page title
+  and Info groups, the Top row switches, Button hints, Home stats) never move where a layout starts or resize its tiles and rows; a setting that
   drops the bottom row makes the content area taller, so its end (and anything centred in it) follows.
 
 **Scrolling.**
@@ -74,7 +74,12 @@ The rules are in three layers, each adding to the one above:
   phone held upright. A small screen is a window under 360 dp tall ([SMALL_SCREEN_MAX_H]).
 - The tab words and the icons sit on one line and never jump between tabs. Nothing is placed by the old icons' line
   (38); the top row moves the icons with the words ([menuTopLift]).
-- The tabs are visible at all times. The tab row keeps no pad focus: L1 / R1 switch tabs.
+- The top row is visible at all times; Top row → Tabs may hide the tab words (the current tab's name stays, lit),
+  never the row, and Recent icon / Search icon may hide those icons. The tab row keeps no pad focus: L1 / R1 switch
+  tabs.
+- Each page's Info group (Home, Games and every game list, the Game Switcher) hides game info element by element on a
+  phone's single screen only; on a tablet and on two screens everything shows. A hidden title part (Page title group)
+  keeps its room.
 - Home on a game (Continue, a pin, a shelf game) with something to show adds the info icon at the end, on a small screen
   too, and an X Details hint: the game lists' Details panel on that game. A tool or a card selected: no icon, no hint.
 - The Layout panel opens right under the icons, wherever the top row puts them. Its option rows sit 6 under the layout
@@ -109,7 +114,7 @@ one a row, never the horizontal caption's one row: the details (genre, year, pub
 game list held upright the selected game's synopsis, then the trophies with the next goal and the play time last;
 the synopsis is its first paragraph in grey at the rows'
 size, as many lines as the block keeps 36 clear of the body's edges, 3 at least (else none) and 10 at most
-([CaptionSynopsis], Extra info on). A horizontal Carousel has no overlay fades, nothing passing under the rows.
+([CaptionSynopsis], the page's Description on). A horizontal Carousel has no overlay fades, nothing passing under the rows.
 
 **Carousel on the game lists** (the Games tab and a console's list, cards or Backdrop cut-outs, every orientation) is
 Carousel Home's: no header, its box the content area, the hints over the bottom row, a console list's title in its top

@@ -391,10 +391,7 @@ internal class SettingsController(
             s.showNetplayHint = true
             s.consoleArt = ConsoleArt.DEFAULT; s.gameListArt = GameListArt.DEFAULT; s.homeListArt = GameListArt.DEFAULT; s.homeGridArt = GridArt.DEFAULT; s.homeCarouselArt = CarouselArt.DEFAULT; s.homeCarouselBackdrop = true; s.carouselArt = CarouselArt.DEFAULT; s.gameListGridArt = GridArt.DEFAULT; s.gameListBackdrop = true
             host.syncArtLayout()
-            s.menuPageTitle = MenuStyles.DEFAULT_PAGE_TITLE
             s.menuButtonHints = MenuStyles.DEFAULT_BUTTON_HINTS
-            s.menuExtraInfo = MenuStyles.DEFAULT_EXTRA_INFO
-            s.menuInfoAchievements = MenuStyles.DEFAULT_INFO_ACHIEVEMENTS
             s.menuTabWords = MenuStyles.DEFAULT_TAB_WORDS
             s.infoHidden = emptySet()
             s.titleHidden = emptySet()

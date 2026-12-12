@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.settings.setTitleShown
 import com.nxredux.mobile.settings.titleShown
 import com.nxredux.mobile.settings.titlePageOf
+import com.nxredux.mobile.settings.InfoToggles
 import com.nxredux.mobile.settings.TitlePage
 import com.nxredux.mobile.settings.TitleKey
 import com.nxredux.mobile.settings.TitleElement
@@ -421,7 +422,7 @@ internal class SettingsRows(
             }
             // Netplay hint: the Show / Hide of Y's hint (Recent and Search are always icons).
             SettingsKind.HINT_SHOWN -> if (row.hint == NxButton.Y) flip(s.showNetplayHint, show = true) { s.showNetplayHint = it } else null
-            SettingsKind.PAGE_TITLE -> flip(s.menuPageTitle, show = true) { s.menuPageTitle = it }
+            SettingsKind.PAGE_TITLE -> flip(s.titleHidden.isEmpty(), show = true) { s.titleHidden = InfoToggles.titleHiddenAfterPageTitle(it) }
             SettingsKind.BUTTON_HINTS -> flip(s.menuButtonHints, show = true) { s.menuButtonHints = it }
             SettingsKind.TAB_WORDS -> flip(s.menuTabWords, show = true) { s.menuTabWords = it }
             SettingsKind.INFO_SHOWN -> row.info?.let { key -> flip(s.infoShown(key), show = true) { s.setInfoShown(key, it) } }
