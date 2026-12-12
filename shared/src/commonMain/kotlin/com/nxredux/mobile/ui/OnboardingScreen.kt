@@ -168,7 +168,7 @@ internal fun SetupBlockPage(
                 }
                 if (side) BoxWithConstraints(
                     Modifier.weight(1f).fillMaxHeight().padding(top = SETTINGS_ROWS_TOP, bottom = SETUP_BLOCK_GAP, end = gutter),
-                    contentAlignment = Alignment.Center,
+                    contentAlignment = Alignment.BottomCenter,   // on the bottom row, as the buttons under the rows
                 ) { FramedPictureFit(picture, pictureAspect, maxWidth, maxHeight) }
             }
             SetupBottomRow(rows.takeLast(shown).map { it.label }, list.size, selected, word, onSelect, onRow, hints, onHint, start = plateStart + ringStep)
