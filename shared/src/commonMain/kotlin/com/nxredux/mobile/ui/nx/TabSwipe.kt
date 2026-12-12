@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -220,9 +223,44 @@ internal fun Modifier.pageFixed(): Modifier {
     return graphicsLayer { translationX = -slide.shift(slide.width()); alpha = if (slide.fixedShown()) 1f else 0f }
 }
 
-/** The tab swipe on a main menu page ([enabled]); a settled commit calls [onStep] with 1 (next) or −1 (previous). */
+/**
+ * A horizontal Carousel's swipe at one of its ends: toward the next item from the last ([atLast]) goes to the next tab
+ * (1), back from the first ([atFirst]) to the previous (−1); anything else is the row's own scroll (null).
+ */
+internal fun endSwipeStep(atFirst: Boolean, atLast: Boolean, towardNext: Boolean): Int? = when {
+    towardNext && atLast -> 1
+    !towardNext && atFirst -> -1
+    else -> null
+}
+
+/** How long a Carousel's selection rests before the row counts as settled on it ([carouselEnds]). */
+internal const val CAROUSEL_SETTLE_MS = 350L
+
+/**
+ * Whether a Carousel of [count] items is settled on its first or last item: the [selection] there and unmoved for
+ * [CAROUSEL_SETTLE_MS] ([msSinceMove]), so the swipe that brought it there, and its glide, never also switch tab.
+ */
+internal fun carouselEnds(selection: Int, count: Int, msSinceMove: Long): Pair<Boolean, Boolean> =
+    if (count <= 0 || msSinceMove < CAROUSEL_SETTLE_MS) false to false else (selection == 0) to (selection == count - 1)
+
+/** [carouselEnds] for a row whose selection is [selection] and size [count], read when a finger lands. */
 @Composable
-internal fun Modifier.tabSwipe(enabled: Boolean, onStep: (Int) -> Unit): Modifier {
+internal fun rememberCarouselEnds(selection: () -> Int, count: () -> Int): () -> Pair<Boolean, Boolean> {
+    val moved = remember { longArrayOf(Long.MIN_VALUE / 2) }
+    val clock = remember { kotlin.time.TimeSource.Monotonic.markNow() }
+    val sel by rememberUpdatedState(selection)
+    val size by rememberUpdatedState(count)
+    LaunchedEffect(Unit) { snapshotFlow { sel() }.collect { moved[0] = clock.elapsedNow().inWholeMilliseconds } }
+    return remember { { carouselEnds(sel(), size(), clock.elapsedNow().inWholeMilliseconds - moved[0]) } }
+}
+
+/**
+ * The tab swipe on a main menu page ([enabled]); a settled commit calls [onStep] with 1 (next) or −1 (previous). With
+ * [ends] (a horizontal Carousel), read as the finger lands, only a swipe on past the row's end is the tab's
+ * ([endSwipeStep]), and only toward that side; every other swipe is left to the row.
+ */
+@Composable
+internal fun Modifier.tabSwipe(enabled: Boolean, onStep: (Int) -> Unit, ends: (() -> Pair<Boolean, Boolean>)? = null): Modifier {
     val swipe = LocalTabSwipe.current ?: return this
     if (!enabled) return this
     val density = LocalDensity.current
@@ -238,6 +276,9 @@ internal fun Modifier.tabSwipe(enabled: Boolean, onStep: (Int) -> Unit): Modifie
             val left = edges.getLeft(density, dir)
             val right = edges.getRight(density, dir)
             if (down.position.x < left || down.position.x > size.width - right) return@awaitEachGesture
+            val atEnds = ends?.invoke()
+            if (atEnds != null && !atEnds.first && !atEnds.second) return@awaitEachGesture   // mid-row: the row's own
+            var only = 0   // a Carousel's end: the one way the pages may move (1 next, −1 previous); 0 either
             val tracker = VelocityTracker().apply { addPointerInputChange(down) }
             var total = Offset.Zero
             var horizontal: Boolean? = null
@@ -256,6 +297,9 @@ internal fun Modifier.tabSwipe(enabled: Boolean, onStep: (Int) -> Unit): Modifie
                 if (horizontal == null) {
                     horizontal = tabSwipeAxis(total.x, total.y, lock)
                     if (horizontal == false) return@awaitEachGesture   // the list's scroll
+                    if (horizontal == true && atEnds != null) {
+                        only = endSwipeStep(atEnds.first, atEnds.second, towardNext = total.x < 0f) ?: return@awaitEachGesture
+                    }
                     if (horizontal == true) {
                         swipe.cancelSettle()
                         base = swipe.drag
@@ -264,13 +308,13 @@ internal fun Modifier.tabSwipe(enabled: Boolean, onStep: (Int) -> Unit): Modifie
                 }
                 if (horizontal == true) {
                     change.consume()   // the list under it never sees it
-                    swipe.drag = if (w > 0f) (base + (total.x - lockX)).coerceIn(-w, w) else 0f
+                    swipe.drag = if (w > 0f) (base + (total.x - lockX)).coerceIn(if (only == -1) 0f else -w, if (only == 1) 0f else w) else 0f
                 }
             }
             if (horizontal != true || w <= 0f) return@awaitEachGesture
             val velocity = tracker.calculateVelocity().x
             val effectiveDrag = if (swipe.drag != 0f) swipe.drag else total.x
-            val s = tabSwipeStep(effectiveDrag, w, velocity, fling)
+            val s = tabSwipeStep(effectiveDrag, w, velocity, fling).takeIf { only == 0 || it == only } ?: 0
             val target = tabSwipeTarget(s, w)
             swipe.launchSettle(swipe.scope ?: scope, target, velocity, commitStep = s, onCommit = if (s != 0) ({ step(s) }) else null)
         }

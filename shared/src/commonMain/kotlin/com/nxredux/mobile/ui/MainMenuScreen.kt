@@ -100,6 +100,8 @@ import com.nxredux.mobile.ui.nx.NxBackdropStack
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxScreenScaffold
+import com.nxredux.mobile.ui.nx.rememberCarouselEnds
+import com.nxredux.mobile.ui.nx.splitWindow
 import com.nxredux.mobile.ui.nx.tabSwipe
 import com.nxredux.mobile.ui.nx.pageFixed
 import androidx.compose.foundation.background
@@ -163,10 +165,14 @@ fun MainMenuScreen(
     val minimalSelected = remember { MinimalSelected() }
     CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS) {
     // List, Minimal, Grid and a Carousel stood on end scroll vertically: a sideways swipe moves between the tabs
-    // ([tabSwipe]); a horizontal Carousel (Home's always is) keeps it for its own row.
+    // ([tabSwipe]). Home's Carousel and a horizontal one keep the swipe for their row, but one on past its end,
+    // settled there, moves to the tab that way ([rememberCarouselEnds]); Home's row ends where its tools strip starts.
     val swipeable = style == MenuStyle.LIST || style == MenuStyle.MINIMAL || style == MenuStyle.GRID ||
         (style == MenuStyle.CAROUSEL && orientation == MenuOrientation.VERTICAL && !home)
-    Box(modifier.fillMaxSize().tabSwipe(swipeable && screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null && homeSheet == null, onTabSwipe)) {
+    val tablet = settingsTablet(splitWindow())
+    val rowEnds = rememberCarouselEnds(selection) { if (home) homeGridEnd(rows, tablet) else rows.size }
+    val ends = rowEnds.takeIf { !swipeable && style == MenuStyle.CAROUSEL }
+    Box(modifier.fillMaxSize().tabSwipe((swipeable || ends != null) && screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null && homeSheet == null, onTabSwipe, ends)) {
         val layoutIcon = onLayout.takeIf { LocalHasTouchscreen.current }
         val touchscreen = LocalHasTouchscreen.current
         // Without a touchscreen only the Kids Parent icon draws: a play window has no other way to the PIN.
