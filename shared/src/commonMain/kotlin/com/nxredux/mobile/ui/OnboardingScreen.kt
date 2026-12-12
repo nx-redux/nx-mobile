@@ -157,7 +157,9 @@ internal fun SetupBlockPage(
                                     Spacer(Modifier.height(if (lines.isNotEmpty()) SETUP_ROWS_GAP - 16.dp else SETUP_ROWS_GAP - 12.dp))
                                     Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                                         NxSettingsList(
-                                            list, listSelected, onSelect, onRow, onSetting,
+                                            // The pad on the bottom row's buttons: the picture under the rows comes into view
+                                            // (the list keeps its footer item in view, no row lit), as a touch scroll would bring it.
+                                            list, if (selected >= list.size && picture != null && !side) list.size else listSelected, onSelect, onRow, onSetting,
                                             footer = picture?.takeIf { !side }?.let { layoutPictureFooter(it, pictureAspect) },
                                         )
                                     }
