@@ -43,4 +43,18 @@ class GameListTopStatsTest {
         assertEquals(listOf(genre), gameListHeaderLine(listOf(genre, count)))
         assertEquals(emptyList(), gameListHeaderLine(emptyList()))
     }
+
+    // The Grid's header goes with everything in it hidden (the settings decide, never the game, so the grid never
+    // jumps): the game's name, on the Games tab its place and console, and the facts line's Info elements.
+    @Test fun the_grid_header_goes_with_everything_in_it_hidden() {
+        val none = com.nxredux.mobile.ui.nx.TitleShown(name = false, count = false, console = false)
+        val off = com.nxredux.mobile.ui.nx.InfoShown.NONE
+        assertFalse(gamesHeaderShown(tab = true, title = none, info = off))
+        assertTrue(gamesHeaderShown(tab = true, title = none.copy(name = true), info = off))
+        assertTrue(gamesHeaderShown(tab = true, title = none.copy(count = true), info = off))
+        assertTrue(gamesHeaderShown(tab = true, title = none.copy(console = true), info = off))
+        assertFalse(gamesHeaderShown(tab = false, title = none.copy(count = true, console = true), info = off))   // a list's place is in its top row
+        assertTrue(gamesHeaderShown(tab = false, title = none, info = off.copy(playTime = true)))
+        assertFalse(gamesHeaderShown(tab = true, title = none, info = off.copy(description = true)))   // the synopsis is not in the header
+    }
 }

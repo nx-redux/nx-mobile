@@ -120,12 +120,13 @@ internal fun GamesGridScreen(
     console: Boolean = false,   // the Games tab's: the console in the name line's second line
     nameShown: Boolean = true,   // the selected game's name drawn (Page title → Name; hidden, left out)
     consoleShown: Boolean = true,   // the Games tab's console before the facts drawn (Page title → Console; hidden, left out)
+    header: Boolean = true,   // the name line at all: with everything in it hidden it goes and the grid takes its room
     tablet: TabletGameFacts? = null,   // a tablet: Home's details area over the grid ([TabletGameDetails]), no name line
     onFrame: (HomeFrame) -> Unit = {},  // the body's frame as laid out: whether this page is a tablet's
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         // The name line two lines: the name whole on the first, the stats under it ([GamesTopBlock]).
-        val frame = homeFrameHere(squareIsPortrait = true)?.copy(twoLineName = true) ?: return@BoxWithConstraints
+        val frame = homeFrameHere(squareIsPortrait = true)?.let { it.copy(twoLineName = true, nameLine = it.nameLine && header) } ?: return@BoxWithConstraints
         LaunchedEffect(frame, onFrame) { onFrame(frame) }
         val home = remember(frame) { homeUnits(frame) }
         val u = remember(home, art) { gamesGridUnits(home, art) }

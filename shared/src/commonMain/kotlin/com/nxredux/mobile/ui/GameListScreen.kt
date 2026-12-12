@@ -212,7 +212,8 @@ fun GameListScreen(
                     entries, { index.value() }, onSelect, onOpen, onLongPress, onGridLayout, headerInfo ?: info,
                     // A console or collection list has the place in its top row, after the title: not again here.
                     { if (tabRow != null && countShown) placeLabel(index.value(), entries.size) else null },
-                    layoutKey = layoutKey, art = gridArt, console = tabRow != null, nameShown = games.name, consoleShown = games.console, tablet = tablet, onFrame = onFrame,
+                    layoutKey = layoutKey, art = gridArt, console = tabRow != null, nameShown = games.name, consoleShown = games.console,
+                    header = gamesHeaderShown(tabRow != null, games, LocalLauncherChrome.current.toggles.games), tablet = tablet, onFrame = onFrame,
                 )
             },
         )
@@ -597,6 +598,14 @@ internal fun gameListHeaderLine(facts: List<InfoLine>): List<InfoLine> {
  */
 internal fun gameListHeaderFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta, shown: com.nxredux.mobile.ui.nx.InfoShown): List<InfoLine> =
     game?.let { gameListHeaderLine(shownInfo(gameInfoFor(gameInfo, now, it, full = true, meta), shown)) }.orEmpty()
+
+/**
+ * Whether a game list's Grid keeps its header: anything in it may show — the game's name, on the Games tab ([tab]) its
+ * place and console, or one of the facts line's Info elements. The settings decide, never the game, so the grid never
+ * jumps as the selection moves.
+ */
+internal fun gamesHeaderShown(tab: Boolean, title: com.nxredux.mobile.ui.nx.TitleShown, info: com.nxredux.mobile.ui.nx.InfoShown): Boolean =
+    title.name || tab && (title.count || title.console) || info.details || info.achievements || info.playTime
 
 /** A game list's chrome on two screens ([dual]): Extra info off, since the top screen shows the selected game's stats. */
 internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChrome =
