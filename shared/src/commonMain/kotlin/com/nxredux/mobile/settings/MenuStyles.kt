@@ -23,14 +23,12 @@ object MenuStyles {
     val DEFAULT_ORIENTATION = MenuOrientation.HORIZONTAL
     /** Layouts → each tab's Show/Hide row: Show. */
     const val DEFAULT_TAB_SHOWN = true
-    /** Layouts → Page title: Show. */
+    /** The stored page title switch's default, read by the Info toggles migration. */
     const val DEFAULT_PAGE_TITLE = true
     /** Layouts → Button hints: Show. */
     const val DEFAULT_BUTTON_HINTS = true
-    /** Layouts → Extra info: Show. */
+    /** The stored extra info switch's default, read by the Info toggles migration. */
     const val DEFAULT_EXTRA_INFO = true
-    /** Layouts → Game info: a game's achievements under its play time (where it has some), else its genre and release. */
-    const val DEFAULT_INFO_ACHIEVEMENTS = true
     /** Layouts → Home stats: Show. */
     const val DEFAULT_HOME_STATS = true
     /** Layouts → Top row → Tabs: Show. */

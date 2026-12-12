@@ -413,7 +413,7 @@ internal fun cutOutWidths(g: RowGeometry, games: List<BackdropGame>, aspects: Ma
 
 /**
  * A game caption's info rows (gameInfoLines' segments), the Backdrop's and the Carousel's ([carouselCaptionRows]):
- * first what Layouts → Game info picks, the achievement count with the next goal, or the genre (any other segment
+ * first the achievement count with the next goal, or the genre (any other segment
  * joins that first row, or is it) with the release on a row of its own ([InfoLine.ownRow]); then the play time, last,
  * on its own row. A row without data is left out. Each row is joined and drawn by [infoText]; a next goal too long for
  * the caption wraps onto the room under it ([fitCaptionRows]).

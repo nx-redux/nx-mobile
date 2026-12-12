@@ -137,7 +137,7 @@ internal fun Modifier.shownItemTaps(i: Int, taps: ItemTaps, hasLongPress: Boolea
  * each, [rowGap] apart, [below] dp under the selected item's top ([selTop]). Measured as drawn so the row is placed right
  * on the first frame ([GlideCaptionHeight] glides [glide] to it); too long for the width, "Next: <name>" takes the room
  * under the reserve, down to the body's bottom less a margin ([spare]). [layoutInfo]: the lines the row is placed by
- * instead of those drawn ([com.nxredux.mobile.ui.captionLayoutInfo]), so Extra info and the screen count never move the
+ * instead of those drawn ([com.nxredux.mobile.ui.captionLayoutInfo]), so the selected game's missing facts and the screen count never move the
  * selected item; past their height the caption draws only the rows that fit the [roomUnder] the item placed for it
  * ([captionDrawLimit]). Reads the caption itself, so a selection step recomposes only this and the items.
  * [captionLine] and [maxRows]: the rows are cut to what the screen keeps room for ([gameCaptionRows]).

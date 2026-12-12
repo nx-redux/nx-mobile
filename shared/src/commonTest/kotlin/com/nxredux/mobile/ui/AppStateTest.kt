@@ -893,10 +893,10 @@ class AppStateTest {
     // "Use the defaults" writes nothing, even over values an earlier run chose.
     @Test fun customise_no_goes_to_accent_and_writes_nothing() = runTest {
         val (state, settings) = atCustomise(yes = false)
-        settings.menuPageTitle = false; settings.gameListStyle = MenuStyle.CAROUSEL; settings.carouselArt = CarouselArt.WHEEL; settings.padSkin = false
+        settings.menuTabName = false; settings.gameListStyle = MenuStyle.CAROUSEL; settings.carouselArt = CarouselArt.WHEEL; settings.padSkin = false
         state.select(1); state.onButton(NxButton.A)                         // Use the defaults
         assertEquals(OnboardingStep.ACCENT, step(state))
-        assertEquals(false, settings.menuPageTitle); assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle); assertEquals(CarouselArt.WHEEL, settings.carouselArt); assertEquals(false, settings.padSkin)
+        assertEquals(false, settings.menuTabName); assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle); assertEquals(CarouselArt.WHEEL, settings.carouselArt); assertEquals(false, settings.padSkin)
     }
 
     @Test fun customise_walks_its_pages_and_writes_each() = runTest {
@@ -5377,9 +5377,9 @@ class AppStateTest {
         state.onButton(NxButton.DOWN); assertEquals(0, state.selection.value.index)
     }
 
-    @Test fun page_title_hidden_up_never_reaches_the_tabs_and_l1_r1_and_edges_still_switch_tabs() = runTest {
+    @Test fun top_row_dropped_up_never_reaches_the_tabs_and_l1_r1_and_edges_still_switch_tabs() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply {
-            menuPageTitle = false
+            menuTabWords = false; menuTabName = false; menuRecentIcon = false; menuSearchIcon = false
             menuStyles = LIST_TABS + mapOf(MenuCategory.CONSOLES to MenuStyle.GRID, MenuCategory.TOOLS to MenuStyle.CAROUSEL)
         }
         val state = stateWithTools(FakeCheatDbPlatform(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), settings = settings)
@@ -6727,7 +6727,7 @@ class AppStateTest {
 
     // Layouts → Home stats, under Home's shelf rows: Home's strip and cards' info, apart from Extra info (the
     // game lists'); every press flips it, in every footer mode.
-    @Test fun layouts_home_stats_row_flips_apart_from_extra_info() = runTest {
+    @Test fun layouts_home_stats_row_flips_on_its_own() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)
         state.load()
@@ -6738,7 +6738,7 @@ class AppStateTest {
         assertEquals(SettingsRow(SettingsKind.HOME_STATS, "Stats", "Show"), rows[home])
         assertTrue(settingsNxRow(rows[home]).cycleable)
         state.select(home); state.onButton(NxButton.A)
-        assertFalse(settings.menuHomeStats); assertTrue(settings.menuExtraInfo)
+        assertFalse(settings.menuHomeStats); assertEquals(emptySet(), settings.infoHidden)
         assertEquals("Hide", assertIs<Screen.Settings>(state.screen.value).rows[home].secondary)
         assertFalse(state.launcherChrome().homeStats)
         state.onFooterMode(FooterMode.BUTTONS); assertFalse(state.launcherChrome().homeStats)   // touch only too

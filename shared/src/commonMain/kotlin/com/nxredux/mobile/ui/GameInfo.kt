@@ -5,7 +5,6 @@ import com.nxredux.mobile.gametime.GameTimeFormat
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.scraper.StoredGameInfo
-import com.nxredux.mobile.ui.nx.carouselGameLines
 
 /** What the menu shows under a selected game: last played and total time (game time), and RetroAchievements progress. */
 data class GameInfo(val lastPlayedAt: Long?, val totalMs: Long?, val ra: RaProgress?, val plays: Long? = null)
@@ -111,7 +110,7 @@ internal fun genresThatFit(widths: List<Float>, gap: Float, room: Float): Int {
 internal fun firstGenre(lines: List<InfoLine>): List<InfoLine> =
     lines.map { l -> if (l.kind == InfoKind.GENRE) l.copy(text = genreParts(l.text).firstOrNull() ?: l.text) else l }
 
-/** Layouts → Game info's value: what a caption shows under the play time. */
+/** The game panel's name for its achievements or details tab. */
 internal fun gameInfoLabel(achievements: Boolean): String = if (achievements) "Achievements" else "Details"
 
 /**

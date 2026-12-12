@@ -40,9 +40,11 @@ The rules are in three layers, each adding to the one above:
   emulator fakes one with `adb shell setprop debug.nxredux.controller 1`, then a restart of the app.
 
 **Layout.**
-- The content area is the screen less the margins, the top row and the bottom row. On/off settings (the Page title
-  and Info groups, the Top row switches, Button hints, Home stats) never move where a layout starts or resize its tiles and rows; a setting that
-  drops the bottom row makes the content area taller, so its end (and anything centred in it) follows.
+- The content area is the screen less the margins, the top row and the bottom row. Moving the selection never moves
+  where a layout starts or resizes its tiles and rows. On/off settings (Button hints, Home stats) keep a layout where
+  it is, but a setting that leaves a row or line empty gives its room back: a dropped top or bottom row makes the
+  content area taller, so its ends (and anything centred in it) follow, and hidden Page title and Info parts close up
+  (Top row, below).
 
 **Scrolling.**
 - A layout has only two fades, top and bottom: the standard 20 dp gradient, each shown only while more content lies

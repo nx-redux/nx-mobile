@@ -189,8 +189,8 @@ internal const val STACK_INFO_SHARE = 0.8f
 internal val STACK_CAPTION_GAP = 3.dp
 
 /**
- * A vertical stack's caption info rows: what Layouts → Game info picks first (the trophy count with the next goal on a
- * row, or each detail on a row of its own), then the play time, last, on its own. The column beside the stack is
+ * A vertical stack's caption info rows: first the trophy count with the next goal on a
+ * row, or each detail on a row of its own, then the play time, last, on its own. The column beside the stack is
  * narrow, so the time and the count together would cut the count short. A game list's horizontal Carousel uses them
  * too ([carouselCaptionRows]).
  */

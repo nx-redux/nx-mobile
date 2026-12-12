@@ -42,7 +42,7 @@ class RaPanelTabsControllerTest {
 
     @Test fun aDetailsOnlyGameInBetweenLeavesTheChosenTab() = runTest {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        val settings = FakeAppSettings(ContentRef("Home")).apply { raUsername = "me"; raToken = "t"; menuInfoAchievements = false }
+        val settings = FakeAppSettings(ContentRef("Home")).apply { raUsername = "me"; raToken = "t" }
         val store = FakeRaStore()
         val index = LibraryIndex(2, "home", emptyList(), emptyMap(), listOf(IndexedSystem("XYZ", "Other", games = listOf(IndexedGame("home", "Roms", "D.xyz", "r", "f", "D")))))
         val ra = RaController(fakePlatform(store), settings, { index }, scope, now = { 0L })

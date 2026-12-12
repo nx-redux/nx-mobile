@@ -97,7 +97,7 @@ internal fun switcherListRows(entries: List<SwitcherEntry>): List<NxRow> {
 
 /**
  * The Game Switcher in its layout (Layouts → Game Switcher layout): [Screen.Switcher.list] a game list's List of the
- * recent games ([GameSwitcherListScreen]), else Full screen. [info]: the selected game's (empty with Extra info hidden);
+ * recent games ([GameSwitcherListScreen]), else Full screen. [info]: the selected game's (kept to its Info group);
  * [headerInfo]: its line under the List's title ([gameListHeaderFor]). [dual]: the menu is on the second display.
  * [backdropArt]: Layouts → Art type, the kind Full screen's box shows first ([boxShown]).
  */
@@ -193,7 +193,7 @@ private fun RemoveDialog(entry: SwitcherEntry, onButton: (NxButton) -> Unit) = N
  * nx-redux's Game Switcher: one recent game at a time — its resume screenshot (or box art) filling the
  * screen, the title on top (the system and n / N under it), the game's info at the start of the hints' row, and
  * B Back · Y Remove · A Resume. LEFT/RIGHT (or a horizontal swipe) moves.
- * Y asks for confirmation first ([Screen.Switcher.confirmRemove]). The info line follows Extra info
+ * Y asks for confirmation first ([Screen.Switcher.confirmRemove]). The info line follows its Info group
  * (the caller's [info]), and with Button hints hidden (where they can be) it moves into the bar's row, over its scrim.
  */
 @Composable

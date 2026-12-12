@@ -217,11 +217,9 @@ class AndroidAppSettings(context: Context) : AppSettings {
         get() = OptionTextSize.fromStored(prefs.getString(KEY_OPTION_TEXT_SIZE, null))
         set(value) = prefs.edit { putString(KEY_OPTION_TEXT_SIZE, value.name) }
 
-    override var menuPageTitle: Boolean by bool(KEY_MENU_PAGE_TITLE, MenuStyles.DEFAULT_PAGE_TITLE)
 
     override var menuButtonHints: Boolean by bool(KEY_MENU_BUTTON_HINTS, MenuStyles.DEFAULT_BUTTON_HINTS)
 
-    override var menuExtraInfo: Boolean by bool(KEY_MENU_EXTRA_INFO, MenuStyles.DEFAULT_EXTRA_INFO)
     override var menuHomeStats: Boolean by bool(KEY_MENU_HOME_STATS, MenuStyles.DEFAULT_HOME_STATS)
     override var infoHidden: Set<InfoKey>
         get() = prefs.getStringSet(KEY_INFO_HIDDEN, null)?.mapNotNullTo(LinkedHashSet(), InfoKey::fromStored) ?: emptySet()
@@ -271,7 +269,6 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     override var pauseWhenUnfocused: Boolean by bool(KEY_PAUSE_UNFOCUSED, true)
 
-    override var menuInfoAchievements: Boolean by bool(KEY_MENU_INFO_ACHIEVEMENTS, MenuStyles.DEFAULT_INFO_ACHIEVEMENTS)
 
     override var screenCare: Boolean by bool(KEY_SCREEN_CARE, true)
 
@@ -535,7 +532,6 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_SCREEN_CARE = "screen_care"
         private const val KEY_SAVE_ON_QUIT = "save_on_quit"
         private const val KEY_A_RESUMES = "a_resumes"
-        private const val KEY_MENU_INFO_ACHIEVEMENTS = "menu_info_achievements"
         private const val KEY_SAVE_FORMAT = "save_format"
         private const val KEY_STATE_FORMAT = "state_format"
         private const val KEY_USE_EXTRACTED_FILE_NAME = "use_extracted_file_name"

@@ -500,8 +500,8 @@ private fun TitleIcons(titleIcons: State<List<TopIconAction>>, modifier: Modifie
 private fun WithHints(hints: () -> List<Hint>, content: @Composable (List<Hint>) -> Unit) = content(hints())
 
 /**
- * The Games tab's console over a Carousel's or Backdrop's name ([GameCaption.over]): none off the tab; with the Games
- * page's Console hidden it draws nothing ([captionLines]) while the card is placed as if it showed.
+ * The Games tab's console over a Carousel's or Backdrop's name ([GameCaption.over]): none off the tab or with the Games
+ * page's Console hidden.
  */
 private fun consoleOver(tabbed: Boolean, titleOf: () -> String, shown: Boolean): (() -> String?)? =
     if (!tabbed || !shown) null else titleOf
@@ -615,7 +615,7 @@ internal fun gamesHeaderShown(tab: Boolean, title: com.nxredux.mobile.ui.nx.Titl
 internal fun gameCaptionEmpty(tab: Boolean, title: com.nxredux.mobile.ui.nx.TitleShown, info: com.nxredux.mobile.ui.nx.InfoShown): Boolean =
     !title.name && !(tab && title.console) && !info.details && !info.achievements && !info.playTime && !info.description
 
-/** A game list's chrome on two screens ([dual]): Extra info off, since the top screen shows the selected game's stats. */
+/** A game list's chrome on two screens ([dual]): every Info element off, since the top screen shows the selected game's stats. */
 internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChrome =
     if (dual) chrome.copy(toggles = chrome.toggles.copy(games = com.nxredux.mobile.ui.nx.InfoShown.NONE)) else chrome
 

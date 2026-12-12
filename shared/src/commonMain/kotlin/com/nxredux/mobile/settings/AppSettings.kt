@@ -442,12 +442,8 @@ interface AppSettings {
     var optionTextSize: OptionTextSize
         get() = OptionTextSize.DEFAULT
         set(value) {}
-    /** The old Layouts → Page title. Retired: read once to seed [titleHidden]; the menus read each page's Page title group. */
-    var menuPageTitle: Boolean
     /** Layouts → Button hints: the main menu's and game lists' hints (default off); hidden only where buttons exist, their room kept. */
     var menuButtonHints: Boolean
-    /** The old Layouts → Extra info. Retired: read once to seed [infoHidden]; the menus read each page's Info group. */
-    var menuExtraInfo: Boolean
     /** Layouts → Home → Stats: Home's stats strip (its cards' info follows Home's Info group); default on. */
     var menuHomeStats: Boolean
     /**
@@ -639,10 +635,6 @@ interface AppSettings {
         get() = true
         set(@Suppress("UNUSED_PARAMETER") value) {}
 
-    /** The old Layouts → Game info. Retired: a caption shows details and achievements both, each by its Info toggle. */
-    var menuInfoAchievements: Boolean
-        get() = MenuStyles.DEFAULT_INFO_ACHIEVEMENTS
-        set(@Suppress("UNUSED_PARAMETER") value) {}
 
     /**
      * The in-game Mic toggle has asked for the microphone permission once (never again from the toggle); Settings →

@@ -44,7 +44,6 @@ import com.nxredux.mobile.ui.INFO_SEPARATOR
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.genreParts
-import com.nxredux.mobile.ui.NO_GENRE
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -352,9 +351,8 @@ private fun BoxScope.CarouselItem(
 
 /**
  * The Carousel caption's info rows under a [title], none without either: the achievement count with the next goal
- * one line a row, as its vertical stack's caption ([stackCaptionRows]) but with the genre last. With Layouts → Extra info
- * hidden the info is empty ([com.nxredux.mobile.ui.launcherGameInfo]), so the caption is the name alone; a game list's
- * place is its screen's whatever is drawn ([gameCarouselPlace]).
+ * one line a row, as its vertical stack's caption ([stackCaptionRows]) but with the genre last. With every Info
+ * element off the info is empty, so the caption is the name alone.
  */
 internal fun carouselCaptionRows(title: String?, info: List<InfoLine>): List<List<InfoLine>> =
     if (title == null) emptyList() else pyramidRows(stackCaptionRows(info))
@@ -367,21 +365,6 @@ private fun pyramidRows(rows: List<List<InfoLine>>): List<List<InfoLine>> {
     fun only(row: List<InfoLine>, kind: InfoKind) = row.size == 1 && row[0].kind == kind
     val rank = { row: List<InfoLine> -> when { only(row, InfoKind.GENRE) -> 2; only(row, InfoKind.RELEASE) -> 1; else -> 0 } }
     return rows.sortedBy(rank)
-}
-
-/** A game's lines by kind ([carouselGameLines]): its stats ([picture]) and its details ([underTitle]). */
-internal data class CarouselGameLines(val picture: List<InfoLine>, val underTitle: List<InfoLine>)
-
-/**
- * A game's [lines] by kind, for a game list header's line to take each kind apart
- * ([com.nxredux.mobile.ui.gameInfoApart]): its stats (the play time, the achievement count, the next goal) and its
- * details (the genre, "<year> · <publisher>": the stored ScreenScraper facts). The genre's stand-in for a game with no
- * genre stored ([NO_GENRE]) alone is no detail.
- */
-internal fun carouselGameLines(lines: List<InfoLine>): CarouselGameLines {
-    val (details, stats) = lines.partition { it.kind == InfoKind.GENRE || it.kind == InfoKind.RELEASE }
-    val shown = details.takeUnless { d -> d.all { it.kind == InfoKind.GENRE && it.text == NO_GENRE } }.orEmpty()
-    return CarouselGameLines(stats, shown)
 }
 
 /** A game list caption's name line and info row heights, dp, measured in [name] and [info], so they follow the text size. */
