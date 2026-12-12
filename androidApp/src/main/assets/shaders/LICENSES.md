@@ -66,8 +66,8 @@ copied under `slang/` with the upstream relative layout:
 - `slang/crt/crt-geom-native.slangp`
 - `slang/crt/crt-guest-advanced-fast-native.slangp`
 - `slang/crt/crt-guest-advanced-hd-native.slangp`
-- `slang/crt/crt-guest-advanced-ntsc-native.slangp`
 - `slang/crt/crt-guest-advanced-native.slangp`
+- `slang/crt/crt-guest-advanced-ntsc-native.slangp`
 - `slang/crt/crt-hyllian-native.slangp`
 - `slang/crt/crt-lottes-native.slangp`
 - `slang/crt/crt-mattias-native.slangp`

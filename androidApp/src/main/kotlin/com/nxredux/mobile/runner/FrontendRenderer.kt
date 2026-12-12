@@ -250,7 +250,7 @@ internal class FrontendRenderer(
     }
 
     // ---- shader presets ----
-    var shaderValues: Map<String, String> = ShaderOptions.fromConfig(emptyMap())   // nx_shader + stored nx_shader_param_*
+    var shaderValues: Map<String, String> = ShaderOptions.fromConfig(emptyMap())   // nx_shader, nx_shader_input + stored nx_shader_param_*
     var shaderParams: List<ShaderParam> = emptyList()                              // of the active preset (empty for None)
     var presetNames: List<String> = emptyList()
     private var shaderGeneration = 0          // drops preset loads overtaken by a newer preset change

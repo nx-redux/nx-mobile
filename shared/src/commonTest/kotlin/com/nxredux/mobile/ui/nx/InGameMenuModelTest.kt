@@ -656,6 +656,11 @@ class InGameMenuModelTest {
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.SCALING, "Auto"), m.press(NxButton.RIGHT))
     }
 
+    @Test fun shaders_ends_display_where_debug_hud_is_locked() {
+        val m = model().openFrontend(locked = setOf(FrontendOptions.DEBUG_HUD))
+        assertEquals(PageKind.Shaders, (m.state.page.rows.last() as MenuRow.Submenu).target)
+    }
+
     @Test fun locked_frontend_keys_are_hidden_and_skipped_in_adjust() {
         val m = model().openFrontend(locked = setOf(FrontendOptions.SHARPNESS))
         assertEquals(

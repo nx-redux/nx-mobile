@@ -6,7 +6,10 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** The in-game Shaders page's keys and value rules: one preset key plus one `nx_shader_param_<id>` per pragma parameter. */
+/**
+ * The in-game Shaders page's keys and value rules: one preset key, Shader Input, and one `nx_shader_param_<id>` per pragma
+ * parameter.
+ */
 object ShaderOptions {
     const val PRESET = "nx_shader"
     const val PARAM_PREFIX = "nx_shader_param_"
