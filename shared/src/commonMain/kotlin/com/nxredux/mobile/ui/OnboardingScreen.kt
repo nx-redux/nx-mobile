@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.nxPageInset
+import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -167,21 +169,31 @@ internal fun SetupBlockPage(
                     contentAlignment = Alignment.Center,
                 ) { FramedPictureFit(picture, pictureAspect, maxWidth, maxHeight) }
             }
-            // The bottom row: the buttons at its start, on the rows' text edge, the hints at its end in what they leave
-            // (one that no longer fits is left out, as the bar does); touch only, the buttons alone. Inside the screen's
-            // frame ([ScreenEdges], drawn over every page), so a button and its pad ring never run under it.
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = SETUP_BUTTON_TAP).padding(bottom = setupBottom()),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (shown > 0) Box(Modifier.padding(start = plateStart + ringStep)) {
-                    SetupButtons(rows.takeLast(shown).map { it.label }, list.size, selected, word, onSelect, onRow)
-                }
-                CompositionLocalProvider(LocalNxHintBarStart provides if (shown > 0) SETUP_BAR_GAP else settingsSectionStart()) {
-                    NxHintBar(hints, Modifier.weight(1f), onHint = onHint)
-                }
-            }
+            SetupBottomRow(rows.takeLast(shown).map { it.label }, list.size, selected, word, onSelect, onRow, hints, onHint, start = plateStart + ringStep)
         }
+    }
+}
+
+/**
+ * A setup page's bottom row: its buttons ([labels], rows [first] on; [SetupButtons]) at its start, [start] in, and the
+ * [hints] at its end in what they leave (one that no longer fits is left out, as the bar does, the page's end margin
+ * kept); touch only, the buttons alone. Inside the screen's frame ([ScreenEdges], drawn over every page), so a button
+ * and its pad ring never run under it. The folder picker's actions sit in it too.
+ */
+@Composable
+internal fun SetupBottomRow(
+    labels: List<String>, first: Int, selected: Int, size: TextUnit, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
+    hints: List<Hint>, onHint: (NxButton) -> Unit, start: Dp,
+) {
+    val end = LocalNxHintBarEnd.current ?: LocalNxHintBarStart.current ?: nxPageInset().end
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = SETUP_BUTTON_TAP).padding(bottom = setupBottom()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (labels.isNotEmpty()) Box(Modifier.padding(start = start)) { SetupButtons(labels, first, selected, size, onSelect, onOpen) }
+        CompositionLocalProvider(
+            LocalNxHintBarStart provides if (labels.isNotEmpty()) SETUP_BAR_GAP else LocalNxHintBarStart.current, LocalNxHintBarEnd provides end,
+        ) { NxHintBar(hints, Modifier.weight(1f), onHint = onHint) }
     }
 }
 
