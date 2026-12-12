@@ -189,8 +189,8 @@ internal const val STACK_INFO_SHARE = 0.8f
 internal val STACK_CAPTION_GAP = 3.dp
 
 /**
- * A vertical stack's caption info rows: what Layouts → Game info picks first (the trophy count with the next goal on a
- * row, or each detail on a row of its own), then the play time, last, on its own. The column beside the stack is
+ * A vertical stack's caption info rows: first the trophy count with the next goal on a
+ * row, or each detail on a row of its own, then the play time, last, on its own. The column beside the stack is
  * narrow, so the time and the count together would cut the count short. A game list's horizontal Carousel uses them
  * too ([carouselCaptionRows]).
  */
@@ -241,7 +241,7 @@ internal fun StackCaption(
     )
     val infoStyle = TextStyle(fontFamily = font, fontSize = (nameSp * STACK_INFO_SHARE).sp, textAlign = align, shadow = textShadow)
     val width = (bodyW - g.captionRight - g.captionX).coerceAtLeast(0f)
-    val synopsis = if (upright) LocalGameCaption.current?.synopsis?.invoke() else null
+    val synopsis = if (upright) LocalGameCaption.current?.takeIf { it.synopsisShown }?.synopsis?.invoke() else null
     // A row each, never the horizontal caption's one row ([captionOneRow]): the column has the height. The details
     // under the name; the trophies and play time last, under the synopsis.
     val (details, played) = stackCaptionParts(info)
@@ -259,10 +259,11 @@ internal fun StackCaption(
         horizontalAlignment = if (end) Alignment.End else Alignment.Start,
     ) {
         val widthPx = with(LocalDensity.current) { width.dp.roundToPx() }
+        val lines = captionLines(LocalGameCaption.current, title)   // a hidden console line or name leaves no row
         val badged = rememberBadgedTitle(title, badge, colors.accent, nameStyle, 3, widthPx)!!   // [title] is not null here
-        LocalGameCaption.current?.over?.invoke()?.let { CaptionOverLine(it, infoStyle) }
+        if (lines.over) CaptionOverLine(LocalGameCaption.current?.over?.invoke().orEmpty(), infoStyle)
         // the selected game's name in the accent
-        Text(badged.text, color = colors.accent, maxLines = 3, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
+        if (lines.name) Text(badged.text, color = colors.accent, maxLines = 3, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
         // The centred block may grow: "Next: <name>" may take its two lines whatever the body's room.
         if (details.isNotEmpty()) CaptionInfoRows(details, infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp)
     }

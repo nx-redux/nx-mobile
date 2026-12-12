@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.TitleElement
+import com.nxredux.mobile.settings.TitlePage
+import com.nxredux.mobile.settings.InfoElement
 import com.nxredux.mobile.ui.nx.HomeShelf
 import com.nxredux.mobile.ui.nx.NxButton
 
@@ -20,7 +23,7 @@ internal fun appearanceResetScope(padShown: Boolean): String =
 /** Reset to defaults' line on each page that has one, and the fuller text behind its info icon. */
 private fun resetText(section: SettingsSection?, scope: String?): SettingText = when (section) {
     SettingsSection.APPEARANCE -> SettingText("Resets every setting on this page", "Put ${scope ?: appearanceResetScope(true)} back")
-    SettingsSection.MAIN_MENU -> SettingText("Resets every setting on this page", "Put every Layouts group and Extra info back to their defaults")
+    SettingsSection.MAIN_MENU -> SettingText("Resets every setting on this page", "Put every Layouts page, its Info groups included, back to its defaults")
     SettingsSection.CONTROLS -> SettingText("Resets every setting on this page", "Put Pad vibration and Game rumble back to their defaults")
     SettingsSection.SHORTCUTS -> SettingText("Sets every shortcut to None", "Unbind every action and take both touch buttons off the pad")
     SettingsSection.SYSTEM_BUTTONS -> SettingText("Back to this controller's own buttons", "SELECT, START and MENU go back to the buttons that send them; other controllers keep theirs")
@@ -140,22 +143,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.RESET_DEFAULTS -> resetText(section, row.note)
     // Layouts' group rows: no text on the row (their pages' rows say what each group holds).
     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
-    SettingsKind.LAYOUT_GAME_LISTS, SettingsKind.LAYOUT_TITLE_HINTS, SettingsKind.LAYOUT_SWITCHER -> SettingText("")
-    SettingsKind.GAME_INFO -> SettingText(
-        "A game's details or its achievements",
-        "What a game's caption shows beside its play time. Details: its genre, year and publisher. Achievements: its " +
-            "RetroAchievements progress and next goal, before the play time, when you are signed in and the game has a " +
-            "set, else its details. In the Grid, List and Minimal game lists, the line under the title shows a played " +
-            "game's play time, else what this picks, or the other when that has nothing. The details come from " +
-            "ScreenScraper (Artwork → Fetch while browsing).",
-    )
-    SettingsKind.EXTRA_INFO -> SettingText(
-        "Additional game info",
-        "The info under a game: its play time, its genre, year and publisher, and its achievements (Game info picks " +
-            "which). Hide removes it from the main menu, the game lists and the Game Switcher, for a cleaner look; its " +
-            "room stays empty, so nothing moves. It works in every mode. A console's or collection's game count stays, and the in-game menu, the Game Tracker " +
-            "and RetroAchievements keep all their info.",
-    )
+    SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER -> SettingText("")
     SettingsKind.TAB_SHOWN -> quiet(
         "The ${row.category?.label ?: "tab"} tab in the tab row",
         "Hide takes the tab out of the tab row. A hidden tab is still one press away: MENU on any main menu item offers " +
@@ -166,12 +154,13 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         HomeShelf.NEW -> SettingText("Games found in the last 30 days", "Home's shelf of games found in the last 30 days")
         HomeShelf.NOT_STARTED -> SettingText("Games you have never played")   // the line says it all: no info icon
         HomeShelf.MOST_PLAYED -> SettingText("Games you have played the longest")
+        HomeShelf.PICK_UP -> SettingText("Games you last played over two weeks ago")
         else -> SettingText("")
     }
     SettingsKind.HOME_STATS -> SettingText(
         "This month and Most played",
         "Hide removes the This month and Most played cards from Home's grid and carousel, and their chips from the dock " +
-            "on a tablet; the games move up into their places. Game cards keep their play time and achievements: Extra info hides those.",
+            "on a tablet; the games move up into their places. Game cards keep their play time and achievements: the Info rows above hide those.",
     )
     SettingsKind.MENU_ORIENTATION -> quiet("A Carousel scrolls across, or up and down")
     SettingsKind.CONTROLLER_ART -> quiet(
@@ -181,7 +170,6 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     )
     SettingsKind.GAME_LIST_STYLE -> quiet("How a game list shows its games")
     SettingsKind.GAME_LIST_ORIENTATION -> quiet("A Carousel scrolls across, or up and down")
-    SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT -> quiet("The side a vertical game list stands on")
     SettingsKind.LIST_ART -> quiet(
         "The picture a List game list shows",
         "Screenshot fills the background with the game's screenshot; Mix, 3D box art, 2D box art or Wheel show that " +
@@ -225,11 +213,56 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         "Show puts the info icon and X hint on game lists. Hide removes them; X still opens the panel and the game's " +
             "MENU menu gains a Details item. Two screens: the trophy and Achievements, for a set.",
     )
+    SettingsKind.RECENT_ICON -> SettingText("The Recent icon in the top row", "Hide removes the Recent icon from the top row. SELECT still opens Recent.")
+    SettingsKind.SEARCH_ICON -> SettingText("The Search icon in the top row", "Hide removes the Search icon from the top row. START still opens Search.")
+    SettingsKind.TITLE_SHOWN -> {
+        val kept = " The rest of its line closes up."
+        when (row.title?.element) {
+            TitleElement.NAME -> SettingText("The name over the page", when (row.title.page) {
+                TitlePage.HOME -> "The selected row's name: over Grid Home and under a Carousel's card. Why it is on Home stays."
+                TitlePage.GAMES -> "The selected game's name, over the Grid and under a Carousel's card, on the Games tab and every console's and collection's game list."
+                TitlePage.CONSOLES -> "The selected console's name on the tab."
+                TitlePage.COLLECTIONS -> "The selected collection's name on the tab."
+                TitlePage.TOOLS -> "The selected tool's name on the tab."
+            } + kept)
+            TitleElement.COUNT -> SettingText("Where you are in the list", when (row.title.page) {
+                TitlePage.HOME -> ""
+                TitlePage.GAMES -> "Your place and the total, such as 3 / 15, on the Games tab and every game list."
+                TitlePage.CONSOLES -> "A console's game count on the tab."
+                TitlePage.COLLECTIONS -> "A collection's game count on the tab."
+                TitlePage.TOOLS -> "Your place and the total, such as 3 / 15."
+            } + kept)
+            TitleElement.CONSOLE -> SettingText("The console over the game", when (row.title.page) {
+                TitlePage.HOME -> "The selected game's console on Home, over its name under a Carousel's card and before why it is on Home over the Grid."
+                else -> "The selected game's console on the Games tab, over its name under a Carousel's card and before its facts over the Grid."
+            } + kept)
+            null -> SettingText("")
+        }
+    }
+    SettingsKind.INFO_SHOWN -> {
+        val all = " On a tablet and on two screens everything shows."
+        when (row.info?.element) {
+            InfoElement.DETAILS -> SettingText("A game's genre, year and publisher", "A game's genre, year and publisher, from ScreenScraper." + all)
+            InfoElement.DESCRIPTION -> SettingText("A game's description", "The first paragraph of the selected game's description." + all)
+            InfoElement.ACHIEVEMENTS -> SettingText("RetroAchievements progress and the next goal", "A game's RetroAchievements progress and its next goal, when you are signed in and the game has a set." + all)
+            InfoElement.PLAY_TIME -> SettingText("Total play time and when you last played", "Total play time and when you last played. Hidden, Home's reasons leave out the time too." + all)
+            null -> SettingText("")
+        }
+    }
+    SettingsKind.TAB_WORDS -> SettingText(
+        "The tab names in the top row",
+        "Hide leaves the top row and its icons where they are and shows only the current tab's name (Tab name can " +
+            "hide that too). L1 and R1 still switch tabs, and so does a sideways swipe.",
+    )
+    SettingsKind.TAB_NAME -> SettingText(
+        "The page's name in the top row",
+        "The current tab's name while the tabs are hidden, and a console's or collection's name over its game list. " +
+            "Hide leaves the top row with its icons alone.",
+    )
     SettingsKind.PAGE_TITLE -> SettingText(
-        "What the title row shows",
-        "Hide removes what the title row shows: a game list's title and the game info under it, Home's stats, and the " +
-            "selected console's or collection's name and count above a Grid. Their room stays empty, so nothing moves. " +
-            "The main menu's tabs always show, and L1 / R1 switch tabs.",
+        "A console's or collection's game list title",
+        "Hide removes a console's or collection's game list title and its place in the list from the top row. Its " +
+            "room stays empty, so nothing moves.",
     )
     SettingsKind.BUTTON_HINTS -> quiet(
         "Hints beside the main menu's tabs and along game lists",

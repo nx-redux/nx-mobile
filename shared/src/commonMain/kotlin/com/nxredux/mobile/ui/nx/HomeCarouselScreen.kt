@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.settings.VerticalListAlignment
-import com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM
 import androidx.compose.runtime.CompositionLocalProvider
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.BackdropGame
@@ -88,13 +87,16 @@ internal fun HomeCarouselScreen(
         }
         // Why the row is on Home first, then the game's facts where the caption has the rows (a reason that already
         // says the time or when it was last played leaves out the play time row).
-        val info = remember(items, stats, reason, facts) {
+        // Home's Info group picks the facts drawn and placed by ([GameCaption.layoutInfo]).
+        val shown = LocalLauncherChrome.current.toggles.home
+        val allInfo = remember(items, stats, reason, facts) {
             {
                 val r = items.getOrNull(focus())
                 val more = r?.let(facts).orEmpty().filterNot { it.kind == InfoKind.TIME && homeReasonHasTime(r) }
                 reason() + more
             }
         }
+        val info = remember(allInfo, shown) { { com.nxredux.mobile.ui.shownInfo(allInfo(), shown) } }
         // Home's own cards in the row, drawn as on Grid Home in the carousel's place for them.
         val override: (Int) -> (@Composable () -> Unit)? = remember(items, view, stats, monthCells, mostPictures, mosaic, mode) {
             { i ->
@@ -115,7 +117,14 @@ internal fun HomeCarouselScreen(
                 }
             }
         }
-        val caption = remember(console, synopsis, tv) { GameCaption(console, oneRow = false, synopsis = { items.getOrNull(focus())?.let(synopsis) }, hidden = tv) }
+        // Home's Page title: the row's name and its game's console, each left out with no room kept; the reason stays.
+        val homeTitle = LocalLauncherChrome.current.toggles.title(com.nxredux.mobile.settings.TitlePage.HOME)
+        val caption = remember(console, synopsis, tv, shown, info, homeTitle) {
+            GameCaption(
+                console.takeIf { homeTitle.console }, oneRow = false, synopsis = { items.getOrNull(focus())?.let(synopsis) }, hidden = tv,
+                synopsisShown = shown.description, layoutInfo = info, nameShown = homeTitle.name,
+            )
+        }
         val box = if (tv) tvCarouselBox(u) else carouselBox(u, strip.isNotEmpty())
         val rowFocused = { selection() < end }
         // No ring on the cards: the centre one is the selection; each keeps its grey hairline ([LocalHomeRing]).
@@ -174,7 +183,7 @@ internal fun homeCarouselMenu(row: MainRow?, tabMenu: Boolean = false): Boolean 
 
 /** A Carousel's box on Home's frame: from just under the tab words ([homeUntitledTop]) to the bottom row's top ([homeViewBottom]). */
 internal fun carouselBox(u: HomeUnits, hasTools: Boolean): Modifier =
-    Modifier.fillMaxSize().liftedBy(MENU_TOP_ROW_ROOM).padding(top = homeUntitledTop(u).dp, bottom = (u.h - homeViewBottom(u, hasTools)).dp)
+    Modifier.fillMaxSize().liftedBy(homeTopRowRoom(u).dp).padding(top = homeUntitledTop(u).dp, bottom = (u.h - homeViewBottom(u, hasTools)).dp)
 
 /**
  * A Carousel's grounds on Home's frame: the bottom row's, and stood on end ([vertical]), where items run on under the
@@ -183,7 +192,7 @@ internal fun carouselBox(u: HomeUnits, hasTools: Boolean): Modifier =
 @Composable
 internal fun CarouselGrounds(u: HomeUnits, hasTools: Boolean, vertical: Boolean, index: () -> Int, count: Int) {
     val i = index()
-    if (vertical && i > 0) HomeTopFade(homeDetailsTop(u), top = homeDetailsTop(u))
+    if (vertical && i > 0) HomeTopFade(homeDetailsTop(u), top = homeTopFadeTop(u))
     HomeBottomBand(u, hasTools, fade = vertical && i < count - 1)
 }
 

@@ -58,7 +58,7 @@ import com.nxredux.mobile.ui.genreParts
  * list, every row one line at the same pitch. Every name starts [nxListInset] inside the selected pill's edge, the
  * pill's edge on the gutter. Unselected names are the ink at 70% ([NxColors.inkName]); the selected row is the only accent thing: the accent pill,
  * black text. A row's tag sits after its name (a Home game's reason, [homeListRows]: Continue, New or Not started; a
- * console's tag where two share a name). On Home the selected game's facts (Extra info) are a line under the stats
+ * console's tag where two share a name). On Home the selected game's facts (its Info group) are a line under the stats
  * ([HomeFactsLine]). A list shorter than its band sits on the band's bottom; a longer one fills it, the selection moving freely until it reaches the second
  * row from an edge ([homeListScrollUniform]), the edges fading where more is that way ([nxScrollFade]).
  */

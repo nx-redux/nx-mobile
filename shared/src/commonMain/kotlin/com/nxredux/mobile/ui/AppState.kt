@@ -763,7 +763,7 @@ class AppState(
     /** The launcher screens' chrome in effect: the settings under [footerMode], the rule App draws by. */
     internal fun launcherChrome(): LauncherChrome =
         deps.settings.let { s ->
-            launcherChromeFor(s.menuPageTitle, s.menuButtonHints, footerMode, s.menuExtraInfo, s.showNetplayHint, homeStats = s.menuHomeStats)
+            launcherChromeFor(s.menuButtonHints, footerMode, s.showNetplayHint, homeStats = s.menuHomeStats)
         }
 
     private val _nav = MutableStateFlow(NavStep())
@@ -898,6 +898,7 @@ class AppState(
             override fun gameListLayout(): Pair<MenuStyle, MenuOrientation> = this@AppState.gameListLayout()
             override fun gameListTurns(style: MenuStyle): Boolean = this@AppState.gameListTurns(style)
             override fun netplayAvailable(): Boolean = netplay != null
+            override fun settingsTablet(): Boolean = settingsTablet
             override fun showNotice(text: String) = this@AppState.showNotice(text)
             override fun refreshSettings() = settingsUi.refreshSettings()
             override fun refreshSettingsOn(vararg sections: SettingsSection) = this@AppState.refreshSettingsOn(*sections)
@@ -977,6 +978,9 @@ class AppState(
     )
     /** Whether the main menu's pad skin shows now ([OnboardingScreensController.menuPadShown]). */
     fun menuPadShown(): Boolean = onboardingUi.menuPadShown()
+    /** A layout page's d-pad steps through the picture under its rows ([OnboardingScreensController.pictureScroll]). */
+    val onboardingPictureScroll: SharedFlow<Int> get() = onboardingUi.pictureScroll
+    fun onOnboardingPictureView(view: PictureView) = onboardingUi.onPictureView(view)
     /** A folder step's page title and whether B goes back from it. */
     fun setupChrome(): Pair<String, Boolean> = onboardingUi.setupChrome()
     /** The device as App sees it: portrait or not, a controller or not. */
@@ -3655,7 +3659,7 @@ class AppState(
                     SettingsKind.EXTRA -> settingsUi.refreshSettings(confirm = row.extra)
                     SettingsKind.RESCAN -> rescanFromSettings(byUser = true)
                     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
-                    SettingsKind.LAYOUT_GAME_LISTS, SettingsKind.LAYOUT_TITLE_HINTS, SettingsKind.LAYOUT_SWITCHER ->
+                    SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER ->
                         SettingsSection.entries.firstOrNull { it.opener == row.kind }?.let { settingsUi.openSubPage(s, it) }
                     SettingsKind.DEFAULTS -> settingsUi.openSubPage(s, SettingsSection.DEFAULT_EMULATORS)
                     SettingsKind.SAVES -> settingsUi.openSubPage(s, SettingsSection.SAVES)
@@ -4450,6 +4454,15 @@ class AppState(
     /** A page's body as laid out (Home's, a game list's Grid or Carousel): whether it is a tablet's ([homeTablet]). */
     fun onPageFrame(frame: HomeFrame) {
         _pageTablet.value = homeUnits(frame).face == HomeFace.TV
+    }
+
+    /** Settings' window is a tablet's ([settingsTablet]); reported while Settings shows, where no menu page lays out. */
+    private var settingsTablet = false
+
+    fun onSettingsTablet(tablet: Boolean) {
+        if (settingsTablet == tablet) return
+        settingsTablet = tablet
+        refreshSettingsOn(SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB, SettingsSection.LAYOUT_SWITCHER)   // their Info rows come or go
     }
 
     /** The orientation the screen showing now is drawn in ([orientationOf]). */

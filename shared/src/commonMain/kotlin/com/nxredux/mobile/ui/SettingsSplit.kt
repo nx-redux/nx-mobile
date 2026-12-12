@@ -3,7 +3,10 @@ package com.nxredux.mobile.ui
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.nxredux.mobile.ui.nx.HomeFace
+import com.nxredux.mobile.ui.nx.HomeFrame
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.homeUnits
 
 /** Which pane of the two-pane Settings a screen is: the categories (left) or a category's pages (right). */
 enum class SettingsPane { LEFT, RIGHT }
@@ -23,6 +26,13 @@ private val SPLIT_MIN_WIDTH = 600.dp
  */
 fun settingsSplit(window: DpSize): Boolean =
     window.width >= SPLIT_MIN_WIDTH && window.width.value >= window.height.value * SPLIT_MIN_ASPECT
+
+/**
+ * Whether Settings runs in a tablet's window, by the rule Home's face uses ([homeUnits]) on the whole window (Settings
+ * lays out no Home body to measure). A tablet shows every game info element, so the Info groups leave.
+ */
+fun settingsTablet(window: DpSize): Boolean =
+    homeUnits(HomeFrame(window.width.value, window.height.value, window.height > window.width)).face == HomeFace.TV
 
 /**
  * The Settings categories: the sections the Settings root lists (sub-pages open from them). Second screen only while one

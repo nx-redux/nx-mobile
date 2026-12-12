@@ -20,6 +20,7 @@ data class HomeUnits(
     val landscape: Boolean = false,   // Home Grid's games two squares wide ([homeItemUnits])
     val twoLineName: Boolean = false,   // the name over its reason, a taller name line ([homeDetailsHeight])
     val nameLine: Boolean = true,   // a grid's name line at all: none on two screens ([homeDetailsHeight] 0)
+    val topRow: Boolean = true,   // the top row at all: dropped, the content starts near the screen's top ([homeUntitledTop])
 )
 
 internal const val HOME_GAP = 12f
@@ -44,8 +45,11 @@ internal const val HOME_TOP_ROW = 35f
 /** The room between the name's line and the grid: the selection ring's reach and more. */
 private const val HOME_NAME_GAP = 10f
 
-/** The name's line's top in a tabbed page's body (which starts [MENU_TOP_ROW_ROOM] down): right under the top row. */
-internal fun homeDetailsTop(u: HomeUnits): Float = u.edge + HOME_TOP_ROW - MENU_TOP_ROW_ROOM.value
+/** How far a tabbed page's body starts down the page: the top row's room ([MENU_TOP_ROW_ROOM]), none with the row dropped. */
+internal fun homeTopRowRoom(u: HomeUnits): Float = if (u.topRow) MENU_TOP_ROW_ROOM.value else 0f
+
+/** The name's line's top in a tabbed page's body (which starts [homeTopRowRoom] down): right under the top row. */
+internal fun homeDetailsTop(u: HomeUnits): Float = homeUntitledTop(u) - homeTopRowRoom(u)
 
 /** The name line's height; with [HomeUnits.twoLineName] its reason's line under the name too. */
 internal fun homeDetailsHeight(u: HomeUnits): Float = when {
@@ -65,11 +69,20 @@ private fun homeNameFoot(u: HomeUnits): Float = homeDetailsTop(u) + homeDetailsH
 /** The first grid row's top: [HOME_NAME_GAP] under the name's line, room for the selection ring. */
 internal fun homeGridTop(u: HomeUnits): Float = homeNameFoot(u) + HOME_NAME_GAP
 
-/** Where a grid's clip starts in a tabbed page's body: the screen's top, so rows run on under the top row as under the bottom row. */
-internal fun homeGridClipTop(): Float = -MENU_TOP_ROW_ROOM.value
+/**
+ * Where a tabbed page's top fade's ground starts in its body ([HomeTopFade]'s top): on the top row's foot, or with the
+ * row dropped at the body's top, so nothing shows unfaded between the screen's edge and the fade.
+ */
+internal fun homeTopFadeTop(u: HomeUnits): Float = if (u.topRow) homeDetailsTop(u) else 0f
 
-/** List and Minimal Home's first row's top from the page's top: right under the top row, with no name line. */
-internal fun homeUntitledTop(u: HomeUnits): Float = u.edge + HOME_TOP_ROW
+/** Where a grid's clip starts in a tabbed page's body: the screen's top, so rows run on under the top row as under the bottom row. */
+internal fun homeGridClipTop(u: HomeUnits): Float = if (u.topRow) -MENU_TOP_ROW_ROOM.value else 0f
+
+/**
+ * List and Minimal Home's first row's top from the page's top: right under the top row, with no name line; with the
+ * row dropped, [HOME_EMPTY_ROW_EDGE] under the screen's edge, as the content ends over a dropped bottom row.
+ */
+internal fun homeUntitledTop(u: HomeUnits): Float = if (u.topRow) u.edge + HOME_TOP_ROW else HOME_EMPTY_ROW_EDGE
 
 /** Solid black between the bottom fade and the tools strip. */
 internal const val HOME_STRIP_MARGIN = 8f
@@ -106,7 +119,7 @@ internal fun homeUnits(f: HomeFrame): HomeUnits {
         while (homeFirstScreen(unitFor(w, n)) > f.h && unitFor(w, n + 2) >= HOME_SHORT_MIN_UNIT) n += 2
         n
     }
-    val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints, twoLineName = f.twoLineName && !tv, nameLine = f.nameLine)
+    val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints, twoLineName = f.twoLineName && !tv, nameLine = f.nameLine, topRow = f.topRow)
     // Landscape games: the game lists' landscape grid on Home's width, so whole two-square tiles fill each row.
     // A tablet keeps its twelve columns: a landscape game takes four of them ([homeItemUnits]).
     return when {

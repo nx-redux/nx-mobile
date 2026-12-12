@@ -56,10 +56,14 @@ open class FakeAppSettings(
     override var gameListGridArt = GridArt.DEFAULT
     override var gameListBackdrop = true
     override var backdropArt = BackdropArt.DEFAULT
-    override var menuPageTitle = MenuStyles.DEFAULT_PAGE_TITLE
     override var menuButtonHints = MenuStyles.DEFAULT_BUTTON_HINTS
-    override var menuExtraInfo = MenuStyles.DEFAULT_EXTRA_INFO
     override var menuHomeStats = true
+    override var infoHidden: Set<InfoKey> = emptySet()
+    override var menuTabWords = MenuStyles.DEFAULT_TAB_WORDS
+    override var menuTabName = true
+    override var titleHidden: Set<TitleKey> = emptySet()
+    override var menuRecentIcon = true
+    override var menuSearchIcon = true
     override var gameListLayoutOptions = true
     override var gameListAchievementsPanel = true
     override var padVibration = PadVibration.DEFAULT

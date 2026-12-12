@@ -24,15 +24,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.ConsoleArt
+import com.nxredux.mobile.settings.GameListArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.SwitcherLayout
 import com.nxredux.mobile.shared.res.Res
-import com.nxredux.mobile.shared.res.onboarding_chrome_hints
-import com.nxredux.mobile.shared.res.onboarding_chrome_none
-import com.nxredux.mobile.shared.res.onboarding_chrome_title
-import com.nxredux.mobile.shared.res.onboarding_chrome_title_hints
+import com.nxredux.mobile.shared.res.allDrawableResources
 import com.nxredux.mobile.shared.res.onboarding_switcher_full
 import com.nxredux.mobile.shared.res.onboarding_switcher_list
 import com.nxredux.mobile.shared.res.onboarding_tab_collections_carousel
@@ -189,16 +189,67 @@ internal fun gamesPicture(style: MenuStyle, vertical: Boolean = false, right: Bo
     }
 }
 
+/** A reference screen's width over height: the Nova's whole 4:3 screen. */
+private const val REFERENCE_PICTURE_AR = 4f / 3f
+
 /**
- * The page title and button hints page's picture: a game list on a handheld's screen with its title ([title]) and the
- * hint bar ([hints]) shown or hidden (624 × 472).
+ * [shot]'s reference screen (reference-screens/nx_nova, bundled as layout_ref_<name>): each tab in each layout (Home's
+ * Carousel stood on end on either side, Consoles' on end; Collections' and Tools' never turn), a game list by layout,
+ * orientation and art type; null where there is none (the Game Switcher).
  */
-internal fun chromePicture(title: Boolean, hints: Boolean): DrawableResource = when {
-    title && hints -> Res.drawable.onboarding_chrome_title_hints
-    title -> Res.drawable.onboarding_chrome_title
-    hints -> Res.drawable.onboarding_chrome_hints
-    else -> Res.drawable.onboarding_chrome_none
+internal fun referencePictureName(shot: LayoutShot): String? = when (shot) {
+    is LayoutShot.Tab -> {
+        val tab = when (shot.category) {
+            MenuCategory.HOME -> "home"
+            MenuCategory.CONSOLES, MenuCategory.GAMES -> "consoles"
+            MenuCategory.COLLECTIONS -> "collections"
+            MenuCategory.TOOLS, MenuCategory.APPS -> "tools"
+        }
+        tab + "_" + when (shot.style) {
+            MenuStyle.LIST -> "list"
+            MenuStyle.GRID -> "grid"
+            MenuStyle.MINIMAL -> "minimal"
+            MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> when {
+                tab != "home" && tab != "consoles" -> "carousel"
+                !shot.vertical -> "carousel_horizontal"
+                tab == "home" -> if (shot.right) "carousel_vertical_right" else "carousel_vertical_left"
+                else -> "carousel_vertical"
+            }
+        }
+    }
+    is LayoutShot.Games -> when (shot.style) {
+        MenuStyle.MINIMAL -> "game_list_minimal"
+        MenuStyle.GRID -> "game_list_grid_" + if (shot.gridArt == GridArt.LANDSCAPE) "landscape" else "square"
+        MenuStyle.LIST -> "game_list_list_" + referenceArt(shot.listArt)
+        MenuStyle.CAROUSEL, MenuStyle.BACKDROP ->
+            "game_list_carousel_" + (if (!shot.vertical) "" else if (shot.right) "vertical_right_" else "vertical_left_") + referenceArt(shot.carouselArt)
+    }
+    else -> null
 }
+
+private fun referenceArt(art: CarouselArt): String = when (art) {
+    CarouselArt.BOX3D -> "3d_box"
+    CarouselArt.BOX2D -> "2d_box"
+    CarouselArt.WHEEL -> "wheel"
+    CarouselArt.MIX -> "mix"
+    CarouselArt.SQUARE -> "square"
+    CarouselArt.LANDSCAPE -> "landscape"
+    CarouselArt.PORTRAIT -> "portrait"
+}
+
+private fun referenceArt(art: GameListArt): String = when (art) {
+    GameListArt.SCREENSHOT -> "screenshot"
+    GameListArt.MIX -> "mix"
+    GameListArt.BOX3D -> "3d_box"
+    GameListArt.BOX2D -> "2d_box"
+    GameListArt.WHEEL -> "wheel"
+    GameListArt.NONE -> "none"
+}
+
+/** Onboarding's picture of [shot] and its width over height: the reference screen where there is one, else its capture. */
+internal fun onboardingPicture(shot: LayoutShot): Pair<DrawableResource, Float> =
+    referencePictureName(shot)?.let { Res.allDrawableResources["layout_ref_$it"] }?.let { it to REFERENCE_PICTURE_AR }
+        ?: (layoutShotPicture(shot) to LAYOUT_PICTURE_AR)
 
 
 /**
@@ -363,20 +414,25 @@ sealed interface LayoutShot {
     data class Tab(
         val category: MenuCategory, val style: MenuStyle, val stats: Boolean = true, val vertical: Boolean = false,
         val art: ConsoleArt = ConsoleArt.CONTROLLER,
+        val right: Boolean = false,   // Home's Carousel stood on end on the right ([com.nxredux.mobile.settings.AppSettings.homeCarouselAlignment])
     ) : LayoutShot
-    /** [vertical]: a Carousel or Backdrop stood on end; [right]: then on the right (Layouts → Game lists alignment). */
-    data class Games(val style: MenuStyle, val vertical: Boolean = false, val right: Boolean = false) : LayoutShot
-    data class Chrome(val title: Boolean, val hints: Boolean) : LayoutShot
+    /**
+     * [vertical]: a Carousel or Backdrop stood on end; [right]: then on the right (Layouts → Games → Orientation). The
+     * art types pick onboarding's reference screen ([referencePictureName]); Settings' capture has one per layout.
+     */
+    data class Games(
+        val style: MenuStyle, val vertical: Boolean = false, val right: Boolean = false,
+        val carouselArt: CarouselArt = CarouselArt.DEFAULT, val gridArt: GridArt = GridArt.DEFAULT, val listArt: GameListArt = GameListArt.DEFAULT,
+    ) : LayoutShot
     data class Switcher(val layout: SwitcherLayout) : LayoutShot
 }
 
 /**
- * [shot]'s picture: the tab, game list or Game Switcher capture of its layout, or the title and hints one.
+ * [shot]'s picture: the tab, game list or Game Switcher capture of its layout.
  */
 internal fun layoutShotPicture(shot: LayoutShot): DrawableResource = when (shot) {
     is LayoutShot.Tab -> tabPicture(shot.category, shot.style, shot.stats, shot.vertical, shot.art)
     is LayoutShot.Games -> gamesPicture(shot.style, shot.vertical, shot.right)
-    is LayoutShot.Chrome -> chromePicture(shot.title, shot.hints)
     is LayoutShot.Switcher -> when (shot.layout) {
         SwitcherLayout.FULL -> Res.drawable.onboarding_switcher_full
         SwitcherLayout.LIST -> Res.drawable.onboarding_switcher_list

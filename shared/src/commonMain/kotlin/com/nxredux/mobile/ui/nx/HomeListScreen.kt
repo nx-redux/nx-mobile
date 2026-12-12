@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
-import com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -123,14 +122,14 @@ internal fun FramedListBody(
     onMore: (Pair<Boolean, Boolean>) -> Unit,
 ) = MainListBody(
     names, selection, homeUntitledTop(u).dp, onSelect, onOpen, onLongPress,
-    Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u, hasTools)).dp).liftedBy(MENU_TOP_ROW_ROOM),
+    Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u, hasTools)).dp).liftedBy(homeTopRowRoom(u).dp),
     lit = lit, contentArea = true, onMore = { a, b -> onMore(a to b) }, endRoom = endRoom, onPageRows = onPageRows,
 )
 
 /** A framed List's two overlay fades ([FramedListBody]), each only with rows beyond it ([more]: above, below), and the bottom row's ground. */
 @Composable
 internal fun FramedListFades(u: HomeUnits, more: Pair<Boolean, Boolean>, hasTools: Boolean) {
-    if (more.first) HomeTopFade(homeDetailsTop(u), top = homeDetailsTop(u))
+    if (more.first) HomeTopFade(homeDetailsTop(u), top = homeTopFadeTop(u))
     HomeBottomBand(u, hasTools = hasTools, fade = more.second)
 }
 

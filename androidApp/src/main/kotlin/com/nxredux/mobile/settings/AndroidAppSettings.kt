@@ -25,7 +25,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     init {
         prefs.edit { remove("tgdb_api_key") }   // the TheGamesDB key of an earlier version, no longer used
-        if (!AppProcess.isGame()) moveGameListStyleToCarouselArt(prefs)   // the game process only reads: its cached copy may lag and re-run the move over newer picks
+        if (!AppProcess.isGame()) { moveGameListStyleToCarouselArt(prefs); moveExtraInfoToInfoToggles(prefs) }   // the game process only reads: its cached copy may lag and re-run the move over newer picks
     }
 
     private fun bool(key: String, default: Boolean): ReadWriteProperty<Any?, Boolean> = object : ReadWriteProperty<Any?, Boolean> {
@@ -217,12 +217,20 @@ class AndroidAppSettings(context: Context) : AppSettings {
         get() = OptionTextSize.fromStored(prefs.getString(KEY_OPTION_TEXT_SIZE, null))
         set(value) = prefs.edit { putString(KEY_OPTION_TEXT_SIZE, value.name) }
 
-    override var menuPageTitle: Boolean by bool(KEY_MENU_PAGE_TITLE, MenuStyles.DEFAULT_PAGE_TITLE)
 
     override var menuButtonHints: Boolean by bool(KEY_MENU_BUTTON_HINTS, MenuStyles.DEFAULT_BUTTON_HINTS)
 
-    override var menuExtraInfo: Boolean by bool(KEY_MENU_EXTRA_INFO, MenuStyles.DEFAULT_EXTRA_INFO)
     override var menuHomeStats: Boolean by bool(KEY_MENU_HOME_STATS, MenuStyles.DEFAULT_HOME_STATS)
+    override var infoHidden: Set<InfoKey>
+        get() = prefs.getStringSet(KEY_INFO_HIDDEN, null)?.mapNotNullTo(LinkedHashSet(), InfoKey::fromStored) ?: emptySet()
+        set(value) = prefs.edit { putStringSet(KEY_INFO_HIDDEN, value.mapTo(HashSet()) { it.stored }) }
+    override var menuTabWords: Boolean by bool(KEY_MENU_TAB_WORDS, MenuStyles.DEFAULT_TAB_WORDS)
+    override var menuTabName: Boolean by bool(KEY_MENU_TAB_NAME, true)
+    override var titleHidden: Set<TitleKey>
+        get() = prefs.getStringSet(KEY_TITLE_HIDDEN, null)?.mapNotNullTo(LinkedHashSet(), TitleKey::fromStored) ?: emptySet()
+        set(value) = prefs.edit { putStringSet(KEY_TITLE_HIDDEN, value.mapTo(HashSet()) { it.stored }) }
+    override var menuRecentIcon: Boolean by bool(KEY_MENU_RECENT_ICON, true)
+    override var menuSearchIcon: Boolean by bool(KEY_MENU_SEARCH_ICON, true)
     override var gameListLayoutOptions: Boolean by bool(KEY_GAME_LIST_LAYOUT_OPTIONS, true)
     override var gameListAchievementsPanel: Boolean by bool(KEY_GAME_LIST_ACHIEVEMENTS_PANEL, true)
 
@@ -261,7 +269,6 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     override var pauseWhenUnfocused: Boolean by bool(KEY_PAUSE_UNFOCUSED, true)
 
-    override var menuInfoAchievements: Boolean by bool(KEY_MENU_INFO_ACHIEVEMENTS, MenuStyles.DEFAULT_INFO_ACHIEVEMENTS)
 
     override var screenCare: Boolean by bool(KEY_SCREEN_CARE, true)
 
@@ -380,6 +387,27 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     companion object {
         /**
+         * Once each, while not stored yet: the old Extra info and Game info become every page's Info toggles, the old Page title every
+         * page's Page title toggles ([InfoToggles]). The old keys stay.
+         */
+        internal fun moveExtraInfoToInfoToggles(prefs: SharedPreferences) {
+            if (!prefs.contains(KEY_INFO_HIDDEN)) {
+                val hidden = InfoToggles.hiddenAfterExtraInfo(
+                    prefs.getBoolean(KEY_MENU_EXTRA_INFO, MenuStyles.DEFAULT_EXTRA_INFO), prefs.getBoolean(KEY_MENU_INFO_ACHIEVEMENTS, true),
+                )
+                prefs.edit { putStringSet(KEY_INFO_HIDDEN, hidden.mapTo(HashSet()) { it.stored }) }
+            }
+            if (!prefs.contains(KEY_TITLE_HIDDEN)) {
+                val pageTitle = prefs.getBoolean(KEY_MENU_PAGE_TITLE, MenuStyles.DEFAULT_PAGE_TITLE)
+                val hidden = InfoToggles.titleHiddenAfterPageTitle(pageTitle)
+                prefs.edit {
+                    putStringSet(KEY_TITLE_HIDDEN, hidden.mapTo(HashSet()) { it.stored })
+                    if (!pageTitle) putBoolean(KEY_MENU_TAB_NAME, false)   // a list's title follows Tab name
+                }
+            }
+        }
+
+        /**
          * Once, while Art type is unset: the stored game list style and Backdrop art become Carousel's Art type and
          * Backdrop switch ([GameListCarouselMigration]). The old Backdrop art key stays, never written again.
          */
@@ -468,8 +496,15 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_OPTION_TEXT_SIZE = "option_text_size"
         private const val KEY_MENU_PAGE_TITLE = "menu_page_title"
         private const val KEY_MENU_BUTTON_HINTS = "menu_button_hints"
+        private const val KEY_MENU_INFO_ACHIEVEMENTS = "menu_info_achievements"
         private const val KEY_MENU_EXTRA_INFO = "menu_extra_info"
         private const val KEY_MENU_HOME_STATS = "menu_home_stats"
+        private const val KEY_INFO_HIDDEN = "info_hidden"
+        private const val KEY_MENU_TAB_WORDS = "menu_tab_words"
+        private const val KEY_MENU_TAB_NAME = "menu_tab_name"
+        private const val KEY_TITLE_HIDDEN = "title_hidden"
+        private const val KEY_MENU_RECENT_ICON = "menu_recent_icon"
+        private const val KEY_MENU_SEARCH_ICON = "menu_search_icon"
         private const val KEY_GAME_LIST_LAYOUT_OPTIONS = "game_list_layout_options"
         private const val KEY_GAME_LIST_ACHIEVEMENTS_PANEL = "game_list_achievements_panel"
         private const val KEY_MAIN_MENU_TIP_HIDDEN = "main_menu_tip_hidden"
@@ -500,7 +535,6 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_SCREEN_CARE = "screen_care"
         private const val KEY_SAVE_ON_QUIT = "save_on_quit"
         private const val KEY_A_RESUMES = "a_resumes"
-        private const val KEY_MENU_INFO_ACHIEVEMENTS = "menu_info_achievements"
         private const val KEY_SAVE_FORMAT = "save_format"
         private const val KEY_STATE_FORMAT = "state_format"
         private const val KEY_USE_EXTRACTED_FILE_NAME = "use_extracted_file_name"

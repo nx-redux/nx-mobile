@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui
 
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import com.nxredux.mobile.kids.KidsController
 import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.scraper.KeyResult
@@ -40,10 +43,10 @@ internal val ONBOARDING_TAB_STEPS = mapOf(
 )
 /** The artwork step's rows: the sources' accounts, then its two buttons. */
 private const val ART_SCREENSCRAPER = "ScreenScraper"
-private const val ART_SS_SIGNUP = "Create an account"
+private const val ART_SS_SIGNUP = "Create a ScreenScraper account"
 private const val ART_SGDB_KEY = "SteamGridDB key"
-private const val ART_SGDB_GET = "Get a key"
-private const val ART_SGDB_RECOMMENDED = "Recommended: square art for Grid and Carousel. Free key at steamgriddb.com."
+private const val ART_SGDB_GET = "Get a SteamGridDB key"
+private const val ART_SGDB_RECOMMENDED = "A free SteamGridDB key adds square art for Grid and Carousel."
 private const val ART_FETCH_NOW = "Fetch now"
 private const val ART_SKIP = "Skip"
 
@@ -52,7 +55,6 @@ private val ONBOARDING_VALUE_KINDS = mapOf(
     OnboardingStep.TEXT_SIZE to listOf(SettingsKind.TEXT_SIZE),
     OnboardingStep.SAVE_FORMATS to listOf(SettingsKind.SAVE_FORMAT, SettingsKind.STATE_FORMAT, SettingsKind.EXTRACTED_NAME),
     OnboardingStep.PAD to listOf(SettingsKind.PAD_SKIN, SettingsKind.PAD_THEME),
-    OnboardingStep.TITLE to listOf(SettingsKind.PAGE_TITLE, SettingsKind.BUTTON_HINTS),
     OnboardingStep.ACCENT to listOf(SettingsKind.ACCENT, SettingsKind.SECONDARY_ACCENT),
 )
 
@@ -130,7 +132,7 @@ internal class OnboardingScreensController(
         if (firstSetup) return false   // the folder steps' scans: their own page follows, onboarding starts after them
         onboarding.context = onboarding.context.copy(signedIn = deps.settings.raToken != null, kidsOffered = kids != null && deps.launcher != null)
         refreshPadContext()   // the customise pages a resume can land on depend on it
-        onboarding.startMain(resume = deps.settings.onboardingStep?.let { n -> OnboardingStep.entries.firstOrNull { it.name == n } })
+        onboarding.startMain(resume = storedOnboardingStep(deps.settings.onboardingStep))
         deps.settings.onboardingStep = onboarding.step?.name
         return true
     }
@@ -157,19 +159,19 @@ internal class OnboardingScreensController(
     }
 
     /**
-     * Whether the main menu's pad skin shows now: Appearance → Pad skin, except during first setup and onboarding, which show it
-     * on the PAD page only (its value applies at once there) and give every other page, the folder steps and their
-     * pickers too, the full height. The menu after setup follows the choice.
+     * Whether the main menu's pad skin shows now: Appearance → Pad skin. First setup and onboarding keep it hidden up to
+     * setup's PAD page (the folder steps and their pickers too), then follow the choice made there (live on the page);
+     * skipping the customise pages never reaches it, so it stays hidden until the menu.
      */
     fun menuPadShown(): Boolean {
+        if (!deps.settings.padSkin) return false
         when (screen.value) {
             is Screen.PermissionsStep, Screen.PickFolder, Screen.AddFirstExtra, is Screen.AndroidGamesStep, is Screen.FolderSummary, is Screen.StorageUpgrade -> return false
             else -> Unit
         }
         // First setup between the welcome and HANDHELD (the folder steps and their pickers): not asked yet.
-        val step = onboarding.step ?: return deps.settings.padSkin && deps.settings.onboardingDone != false
-        // Setup shows it on its own page only (the choice, live); every other page keeps the full height.
-        return step == OnboardingStep.PAD && deps.settings.padSkin
+        val step = onboarding.step ?: return deps.settings.onboardingDone != false
+        return step == OnboardingStep.PAD || step > OnboardingStep.PAD && onboarding.context.customise == true
     }
 
     /**
@@ -212,9 +214,10 @@ internal class OnboardingScreensController(
         val art = host.artwork() ?: return emptyList()
         return listOfNotNull(
             NxRow(ART_SCREENSCRAPER, secondary = art.ssUser ?: "Sign in").takeIf { art.ssOffered },
-            NxRow(ART_SS_SIGNUP).takeIf { art.ssOffered && art.ssUser == null },
-            NxRow(ART_SGDB_KEY, secondary = if (art.sgdbKeySet) "Set" else ART_SGDB_RECOMMENDED).takeIf { art.sgdbOffered },
-            NxRow(ART_SGDB_GET).takeIf { art.sgdbOffered && !art.sgdbKeySet },
+            // The links name the site they open, which also sets them apart from Fetch now and Skip, the page's buttons.
+            NxRow(ART_SS_SIGNUP, secondary = "screenscraper.fr").takeIf { art.ssOffered && art.ssUser == null },
+            NxRow(ART_SGDB_KEY, secondary = if (art.sgdbKeySet) "Set" else "Add").takeIf { art.sgdbOffered },
+            NxRow(ART_SGDB_GET, secondary = "steamgriddb.com").takeIf { art.sgdbOffered && !art.sgdbKeySet },
         )
     }
 
@@ -251,17 +254,13 @@ internal class OnboardingScreensController(
         val kinds = onboardingValueKinds(step)
         return rows.mapIndexed { i, row ->
             val kind = kinds.getOrNull(i)?.takeIf { row.cycleable }
-            val value = kind?.let { settingsContent.settingValue(SettingsRow(it, "", category = onboardingKindCategory(step, it))) }
+            val value = kind?.let { settingsContent.settingValue(SettingsRow(it, "", category = ONBOARDING_TAB_STEPS[step])) }
             val labels = value?.labels
             if (kind == null || labels == null) NxSettingRow(row.label, value = row.secondary, enabled = row.enabled)   // a status (System buttons' Found) on the right
-            else settingsTouchRow(SettingsRow(kind, row.label, row.secondary, category = onboardingKindCategory(step, kind)), SettingChoices(labels, value.index))
+            else settingsTouchRow(SettingsRow(kind, row.label, row.secondary, category = ONBOARDING_TAB_STEPS[step]), SettingChoices(labels, value.index))
                 .copy(detail = "")
         }
     }
-
-    /** The tab a value row of [step] belongs to: the step's own, or the Games tab for the Game lists step's Games tab row. */
-    private fun onboardingKindCategory(step: OnboardingStep?, kind: SettingsKind): MenuCategory? =
-        if (kind == SettingsKind.TAB_SHOWN) MenuCategory.GAMES else ONBOARDING_TAB_STEPS[step]
 
     /** The Settings value each of [step]'s rows steps, top to bottom: a value page's, or a layout page's ([onboardingLayoutKinds]). */
     private fun onboardingValueKinds(step: OnboardingStep): List<SettingsKind> =
@@ -279,7 +278,7 @@ internal class OnboardingScreensController(
             is NxSettingEvent.Info -> return
         }
         val kind = onboardingValueKinds(s.step).getOrNull(row)?.takeIf { s.rows.getOrNull(row)?.cycleable == true } ?: return
-        val value = settingsContent.settingValue(SettingsRow(kind, "", category = onboardingKindCategory(s.step, kind))) ?: return
+        val value = settingsContent.settingValue(SettingsRow(kind, "", category = ONBOARDING_TAB_STEPS[s.step])) ?: return
         val choose = { i: Int ->
             when {
                 kind == SettingsKind.MENU_STYLE || kind == SettingsKind.GAME_LIST_STYLE -> if (i != value.index) stepOnboardingLayout(i - value.index) else host.select(row)
@@ -320,12 +319,21 @@ internal class OnboardingScreensController(
     /**
      * Which customise pages apply here: the pad is a choice on a phone without a controller (built in, connected or
      * clip-on: the menu shows no skin with any, [com.nxredux.mobile.ui.nx.menuSkinShown]), in either orientation, as it
-     * shows when the phone is held upright; title and hints hide only where buttons exist.
+     * shows when the phone is held upright.
      */
     fun refreshPadContext() {
-        val padPage = !padController
-        onboarding.context = onboarding.context.copy(padPage = padPage, buttons = padController || (padPage && deps.settings.padSkin))
+        onboarding.context = onboarding.context.copy(padPage = !padController)
     }
+
+    /** D-pad steps for a layout page's rows and picture (-1 up, +1 down), as [SetupBlockPage] scrolls them. */
+    private val pictureSteps = MutableSharedFlow<Int>(extraBufferCapacity = 8)
+    val pictureScroll: SharedFlow<Int> = pictureSteps.asSharedFlow()
+
+    /** How the layout page's list shows its picture now, as the page reports it ([onPictureView]). */
+    private var pictureView = PictureView()
+
+    /** Records the layout page's [PictureView]. */
+    fun onPictureView(view: PictureView) { pictureView = view }
 
     /** A step's title, details and rows. */
     private fun onboardingPage(step: OnboardingStep, error: String?): Triple<String, List<String>, List<NxRow>> = when (step) {
@@ -376,6 +384,7 @@ internal class OnboardingScreensController(
                 // Not signed in, ScreenScraper's anonymous quota still fetches, more slowly: signing in is optional.
                 "Signing in is optional: without an account art still downloads, just more slowly. You can sign in or add a key later in Tools → Artwork."
                     .takeIf { host.artwork()?.let { it.ssOffered && it.ssUser == null } == true },
+                ART_SGDB_RECOMMENDED.takeIf { host.artwork()?.let { it.sgdbOffered && !it.sgdbKeySet } == true },
             ),
             onboardingArtRows() + listOfNotNull(NxRow(ART_FETCH_NOW).takeIf { host.artwork()?.available == true }, NxRow(ART_SKIP)),
         )
@@ -415,17 +424,8 @@ internal class OnboardingScreensController(
                 NxRow("Continue"),
             ),
         )
-        // The page title and the button hints: value rows that flip in place (the picture above shows the pair), then Continue.
-        OnboardingStep.TITLE -> Triple(
-            "Page title and button hints", listOf("What the title row shows (a game list's title, Home's stats), and the hints along the bottom. The menu's tabs always show; L1 / R1 switch tabs."),
-            listOf(
-                NxRow("Page title", secondary = showHide(deps.settings.menuPageTitle), cycleable = true),
-                NxRow("Button hints", secondary = showHide(deps.settings.menuButtonHints), cycleable = true),
-                NxRow("Continue"),
-            ),
-        )
-        // The layout and the options its picture shows as value rows (they step in place, applied at once, the picture
-        // under them following), then Continue.
+        // The layout, with its orientation and art type where it has them, as value rows (they step in place, applied at
+        // once, the picture under them following), then Continue; the rest stays in Settings.
         OnboardingStep.TAB_HOME, OnboardingStep.TAB_CONSOLES, OnboardingStep.TAB_COLLECTIONS, OnboardingStep.TAB_TOOLS -> Triple(
             "${ONBOARDING_TAB_STEPS.getValue(step).label} layout",
             listOf(
@@ -436,7 +436,7 @@ internal class OnboardingScreensController(
         )
         OnboardingStep.GAME_LISTS -> Triple(
             "Game lists layout",
-            listOf("How a console's or a collection's games lay out.", "A tab that lists every game from every console."),
+            listOf("How a console's or a collection's games lay out."),
             onboardingLayoutRows(step),
         )
         // The accent and the secondary accent: value rows that step in place (the page recolours), then Continue.
@@ -483,7 +483,7 @@ internal class OnboardingScreensController(
             }
             OnboardingStep.CUSTOMISE -> { onboarding.context = onboarding.context.copy(customise = index == 0); onboardingNext() }
             OnboardingStep.KIDS -> if (index == 1) kidsUi.kidsStartInOnboarding() else onboardingNext()
-            OnboardingStep.PAD, OnboardingStep.TITLE, OnboardingStep.ACCENT -> if (index < s.rows.lastIndex) stepOnboardingValue(onboarding.step, index, 1) else onboardingNext()
+            OnboardingStep.PAD, OnboardingStep.ACCENT -> if (index < s.rows.lastIndex) stepOnboardingValue(onboarding.step, index, 1) else onboardingNext()
             OnboardingStep.TAB_HOME, OnboardingStep.TAB_CONSOLES, OnboardingStep.TAB_COLLECTIONS, OnboardingStep.TAB_TOOLS,
             OnboardingStep.GAME_LISTS -> if (index < s.rows.lastIndex) stepOnboardingLayoutRow(index, 1) else onboardingNext()
             OnboardingStep.ARTWORK -> when (s.rows.getOrNull(index)?.label) {
@@ -520,14 +520,10 @@ internal class OnboardingScreensController(
         val category = ONBOARDING_TAB_STEPS[step]
         return listOfNotNull(
             if (category == null) SettingsKind.GAME_LIST_STYLE else SettingsKind.MENU_STYLE,
-            SettingsKind.HOME_STATS.takeIf { category == MenuCategory.HOME },
             SettingsKind.MENU_ORIENTATION.takeIf { category != null && MenuStyles.tabTurns(category) && MenuStyles.styleOf(s.menuStyles, category) == MenuStyle.CAROUSEL },
             SettingsKind.GAME_LIST_ORIENTATION.takeIf { category == null && host.gameListTurns(host.gameListLayout().first) },
-            SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT.takeIf { category == null && settingsContent.gameListsShot().vertical },
             SettingsKind.CAROUSEL_ART.takeIf { category == null && gameListCarousel() },
             SettingsKind.GRID_ART.takeIf { category == null && host.gameListLayout().first == MenuStyle.GRID },
-            SettingsKind.GAME_LIST_BACKDROP.takeIf { category == null && gameListCarousel() },
-            SettingsKind.TAB_SHOWN.takeIf { category == null },   // the Games tab, on the Game lists step
         )
     }
 
@@ -540,14 +536,12 @@ internal class OnboardingScreensController(
         val category = ONBOARDING_TAB_STEPS[step]
         return onboardingLayoutKinds(step).map { kind ->
             when (kind) {
-                SettingsKind.HOME_STATS -> NxRow("Stats", secondary = showHide(s.menuHomeStats), cycleable = true)
-                SettingsKind.MENU_ORIENTATION -> NxRow("Orientation", secondary = orientationLabel(MenuStyles.orientationOf(s.menuOrientations, category!!)), cycleable = true)
-                SettingsKind.GAME_LIST_ORIENTATION -> NxRow("Orientation", secondary = orientationLabel(s.gameListOrientation), cycleable = true)
-                SettingsKind.GAME_LIST_VERTICAL_ALIGNMENT -> NxRow("Alignment", secondary = verticalAlignmentLabel(s.gameListVerticalAlignment), cycleable = true)
+                SettingsKind.MENU_ORIENTATION -> NxRow("Orientation", secondary = MenuStyles.orientationOf(s.menuOrientations, category!!).let { o ->
+                    if (category == MenuCategory.HOME) sidedOrientationLabel(o, s.homeCarouselAlignment) else orientationLabel(o)   // Home's stands on end on either side
+                }, cycleable = true)
+                SettingsKind.GAME_LIST_ORIENTATION -> NxRow("Orientation", secondary = sidedOrientationLabel(s.gameListOrientation, s.gameListVerticalAlignment), cycleable = true)
                 SettingsKind.CAROUSEL_ART -> NxRow("Art type", secondary = s.carouselArt.label, cycleable = true)
                 SettingsKind.GRID_ART -> NxRow("Art type", secondary = s.gameListGridArt.label, cycleable = true)
-                SettingsKind.GAME_LIST_BACKDROP -> NxRow("Backdrop", secondary = onOff(s.gameListBackdrop), cycleable = true)
-                SettingsKind.TAB_SHOWN -> NxRow("Games tab", secondary = showHide(s.showGamesTab), cycleable = true)
                 else -> NxRow("Layout", secondary = menuStyleLabel(onboardingLayout(step)), cycleable = true)
             }
         } + NxRow("Continue")
@@ -570,7 +564,7 @@ internal class OnboardingScreensController(
         when (val kind = onboardingLayoutKinds(step).getOrNull(row) ?: return) {
             // The layout is onboarding's own: it resets the orientation (and alignment) with it, from its own list.
             SettingsKind.MENU_STYLE, SettingsKind.GAME_LIST_STYLE -> return stepOnboardingLayout(by)
-            else -> settingsContent.settingValue(SettingsRow(kind, "", category = onboardingKindCategory(step, kind)))?.step(by)
+            else -> settingsContent.settingValue(SettingsRow(kind, "", category = ONBOARDING_TAB_STEPS[step]))?.step(by)
         }
         showOnboarding(row)
     }
@@ -586,7 +580,7 @@ internal class OnboardingScreensController(
         } else {
             deps.settings.menuStyles = deps.settings.menuStyles + (category to MenuStyles.cycleMainMenu(MenuStyles.styleOf(deps.settings.menuStyles, category), by))
             deps.settings.menuOrientations = deps.settings.menuOrientations - category
-            if (category == MenuCategory.HOME) host.rebuildHomeTab()
+            if (category == MenuCategory.HOME) { deps.settings.homeCarouselAlignment = VerticalListAlignment.DEFAULT; host.rebuildHomeTab() }
         }
         showOnboarding(0)
     }
@@ -767,12 +761,15 @@ internal class OnboardingScreensController(
         if (s.step == OnboardingStep.DONE && button == NxButton.START) return onboardingRow(0)
         // A value row changes as Settings' do: A first, then LEFT / RIGHT, until A or B ([SettingsController.onRowEditButton]).
         val heard = settingsUi.onRowEditButton(s, button) ?: return
+        // On a layout page's last row the picture under the rows scrolls a step at a time first ([pictureScroll]):
+        // down while more of it is below, back up while the row is scrolled out of view.
+        val onLastRow = s.step in ONBOARDING_LAYOUT_STEPS && s.shot != null && selection.value.index == s.rows.lastIndex - 1
         when (heard) {
-            NxButton.UP -> selection.value = selection.value.up(wrap = true)
-            NxButton.DOWN -> selection.value = selection.value.down(wrap = true)
+            NxButton.UP -> if (onLastRow && pictureView.past) pictureSteps.tryEmit(-1) else selection.value = selection.value.up(wrap = true)
+            NxButton.DOWN -> if (onLastRow && pictureView.more) pictureSteps.tryEmit(1) else selection.value = selection.value.down(wrap = true)
             NxButton.LEFT, NxButton.RIGHT -> when (s.step) {
                 OnboardingStep.SAVE_FORMATS -> stepOnboardingValue(OnboardingStep.SAVE_FORMATS, selection.value.index, if (heard == NxButton.LEFT) -1 else 1)
-                OnboardingStep.PAD, OnboardingStep.TITLE, OnboardingStep.ACCENT, OnboardingStep.TEXT_SIZE -> if (selection.value.index < s.rows.lastIndex) stepOnboardingValue(onboarding.step, selection.value.index, if (heard == NxButton.LEFT) -1 else 1)
+                OnboardingStep.PAD, OnboardingStep.ACCENT, OnboardingStep.TEXT_SIZE -> if (selection.value.index < s.rows.lastIndex) stepOnboardingValue(onboarding.step, selection.value.index, if (heard == NxButton.LEFT) -1 else 1)
                 in ONBOARDING_LAYOUT_STEPS -> if (selection.value.index < s.rows.lastIndex) stepOnboardingLayoutRow(selection.value.index, if (heard == NxButton.LEFT) -1 else 1)
                 else -> Unit
             }

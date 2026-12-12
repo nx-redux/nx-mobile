@@ -151,7 +151,7 @@ internal fun gameCaptionRowCount(areaDp: Float, bodyW: Float, cardAspect: Float?
  * A game list caption's info rows, at most [max] ([gameCaptionRowCount]): its full [rows] ([stackCaptionRows]) where
  * they fit; else the release, then the genre, go first, the play time and the achievements stay, and the rows sharing a
  * kind with [line] (the page title's line, [com.nxredux.mobile.ui.gameListHeaderLine]) stay last. At one row, [line]
- * itself. Kept rows keep their order. No rows (Extra info off: [line] empty too) or no [line]: what there is.
+ * itself. Kept rows keep their order. No rows (every Info element off: [line] empty too) or no [line]: what there is.
  */
 internal fun gameCaptionRows(rows: List<List<InfoLine>>, line: List<InfoLine>, max: Int): List<List<InfoLine>> {
     if (max <= 0) return emptyList()

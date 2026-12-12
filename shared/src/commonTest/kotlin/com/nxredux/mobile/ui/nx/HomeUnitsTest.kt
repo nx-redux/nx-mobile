@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui.nx
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class HomeUnitsTest {
     private fun frame(w: Float, h: Float, inset: Float, portrait: Boolean = false, inSkin: Boolean = false) =
@@ -75,4 +76,29 @@ class PinnedSheetColsTest {
     @Test fun phoneTakesFive() = assertEquals(5, pinnedSheetCols(844f))
     @Test fun novaTakesFour() = assertEquals(4, pinnedSheetCols(640f))
     @Test fun narrowTakesOne() = assertEquals(1, pinnedSheetCols(100f))
+
+    // With nothing in the top row it is dropped, as an empty bottom row is: the page's body starts at the top and the
+    // content HOME_EMPTY_ROW_EDGE under the screen's edge, so every layout gets the row's room.
+    @Test fun a_dropped_top_row_gives_its_room_to_the_content() {
+        val shown = homeUnits(HomeFrame(400f, 800f, true, edge = 12f))
+        val dropped = homeUnits(HomeFrame(400f, 800f, true, edge = 12f, topRow = false))
+        assertEquals(12f + HOME_TOP_ROW, homeUntitledTop(shown))
+        assertEquals(HOME_EMPTY_ROW_EDGE, homeUntitledTop(dropped))
+        assertEquals(com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM.value, homeTopRowRoom(shown))
+        assertEquals(0f, homeTopRowRoom(dropped))
+        assertEquals(12f + HOME_TOP_ROW - com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM.value, homeDetailsTop(shown))
+        assertEquals(HOME_EMPTY_ROW_EDGE, homeDetailsTop(dropped))
+        assertEquals(0f, homeGridClipTop(dropped))
+        assertEquals(-com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM.value, homeGridClipTop(shown))
+        assertTrue(homeGridTop(dropped) + homeTopRowRoom(dropped) < homeGridTop(shown) + homeTopRowRoom(shown))   // the grid starts higher on the page
+    }
+
+    // The top fade's ground starts on the top row's foot; with the row dropped, at the body's top, so nothing shows
+    // unfaded between the screen's edge and the fade.
+    @Test fun a_dropped_top_row_starts_the_top_fade_at_the_top() {
+        val shown = homeUnits(HomeFrame(400f, 800f, true, edge = 12f))
+        val dropped = homeUnits(HomeFrame(400f, 800f, true, edge = 12f, topRow = false))
+        assertEquals(homeDetailsTop(shown), homeTopFadeTop(shown))
+        assertEquals(0f, homeTopFadeTop(dropped))
+    }
 }

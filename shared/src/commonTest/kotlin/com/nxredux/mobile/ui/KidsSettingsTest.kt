@@ -366,7 +366,7 @@ class KidsSettingsTest {
     /** Who's this for? only where Kids Mode can run, last before Done, whatever else was answered; never a permission step. */
     @Test fun onboardingAsksWhoOnlyWhereOffered() {
         for (handheld in listOf(null, true, false)) for (signedIn in listOf(true, false)) for (customise in listOf(null, true, false)) {
-            val ctx = OnboardingContext(signedIn = signedIn, handheld = handheld, customise = customise, padPage = true, buttons = true)
+            val ctx = OnboardingContext(signedIn = signedIn, handheld = handheld, customise = customise, padPage = true)
             assertFalse(OnboardingStep.KIDS in onboardingSteps(ctx))
             val offered = onboardingSteps(ctx.copy(kidsOffered = true))
             assertEquals(listOf(OnboardingStep.KIDS, OnboardingStep.DONE), offered.takeLast(2), offered.toString())

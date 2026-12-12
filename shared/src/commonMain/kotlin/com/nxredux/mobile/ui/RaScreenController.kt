@@ -64,7 +64,7 @@ internal interface RaScreenHost {
     suspend fun readStoredGameInfo(entry: Listed): StoredGameInfo?
     /** The menu is on the second screen: the top one shows the highlighted game's details. */
     fun dualMenu(): Boolean
-    /** The game's play time and achievement progress, unfiltered by Layouts → Extra info ([AppState.gameInfo]). */
+    /** The game's play time and achievement progress, unfiltered by the Info toggles ([AppState.gameInfo]). */
     fun gameInfo(path: String): GameInfo?
 }
 

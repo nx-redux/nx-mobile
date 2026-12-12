@@ -161,19 +161,30 @@ internal fun homeReason(row: MainRow, info: GameInfo?, stats: HomeStats, now: Lo
 private fun String.lowerFirst(): String = replaceFirstChar { it.lowercase() }
 
 /**
+ * A Home game's [info] as Home's Info group [shown] lets it: Achievements off drops its progress, Play time off its time
+ * and last play, so the reasons built from it ([homeReason]) keep their words without the time.
+ */
+internal fun homeShownGame(info: GameInfo?, shown: InfoShown): GameInfo? = info?.let {
+    it.copy(
+        ra = it.ra.takeIf { shown.achievements },
+        totalMs = it.totalMs.takeIf { shown.playTime }, lastPlayedAt = it.lastPlayedAt.takeIf { shown.playTime },
+    )
+}
+
+/**
  * Home Grid's facts for [row]: its console (none on a [small] screen) and [homeReason]; a row without a reason keeps
  * its [homeFacts] ([details]).
  */
-internal fun homeReasonFacts(row: MainRow, reason: String?, details: HomeFacts, topConsole: String?, small: Boolean): HomeFacts {
+internal fun homeReasonFacts(row: MainRow, reason: String?, details: HomeFacts, topConsole: String?, small: Boolean, console: Boolean = true): HomeFacts {
     reason ?: return details
-    val console = when (row) {
+    val name = when (row) {
         is MainRow.Continue -> row.entry.system.displayName
         is MainRow.Pin -> row.entry.system.displayName
         is MainRow.Shelf -> row.entry.system.displayName
         MainRow.MostPlayedCard -> topConsole
         else -> null
     }
-    return HomeFacts(console.takeIf { !small }, null, null, listOf(reason))
+    return HomeFacts(name.takeIf { !small && console }, null, null, listOf(reason))
 }
 
 /** When a played game ([gameTime]) was last played, at [now]; none for a game with no play time. */
@@ -243,17 +254,18 @@ private val CENTRED_LINES = TextStyle(lineHeightStyle = LineHeightStyle(LineHeig
 internal fun HomeDetailsLine(
     name: String, kind: HomeKind, facts: HomeFacts, modifier: Modifier = Modifier, toolKind: ToolKind? = null,
     badge: Boolean = true,   // false: Home Grid, whose facts say why the row is there in its place
+    shown: TitleShown = TitleShown.ALL,   // a tab's Page title: a hidden name or count left out, the rest closing up
 ) {
     val colors = LocalNxColors.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (badge) HomeKindBadge(kind, size = 16.dp, toolKind = toolKind)
         Layout(
             content = {
-                HomeNameText(name, colors.accent)
+                if (shown.name) HomeNameText(name, colors.accent) else Box(Modifier)
                 // At the name's size: one line, the name told apart by its accent, not by a smaller line beside it, and
                 // parted from it by the separator dot, as the facts' own segments are.
-                if (!facts.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                    HomeNameText(INFO_SEPARATOR, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
+                if (!facts.isEmpty() && shown.count) Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (shown.name) HomeNameText(INFO_SEPARATOR, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
                     HomeFactsRow(facts, colors.listText, size = 16f)
                 }
             },
@@ -280,10 +292,10 @@ internal fun HomeDetailsLine(
  * one line, ellipsized; the name alone without a reason.
  */
 @Composable
-internal fun HomeNameOverReason(name: String, reason: HomeFacts?, modifier: Modifier = Modifier) {
+internal fun HomeNameOverReason(name: String, reason: HomeFacts?, modifier: Modifier = Modifier, nameShown: Boolean = true) {
     val colors = LocalNxColors.current
     Column(modifier) {
-        HomeNameText(name, colors.accent)
+        if (nameShown) HomeNameText(name, colors.accent)
         if (reason != null) HomeFactsRow(reason, colors.listText)
     }
 }

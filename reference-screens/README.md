@@ -4,6 +4,10 @@ Screenshots of agreed layouts, one folder per device or emulator, to compare aga
 window is shown on the Mac at the real device's physical size; default text size; Appearance → Unselected art
 Greyscale, so the unselected items read grey. The rules the layouts follow are in [design-rules.md](design-rules.md).
 
+The `nx_nova/` shots are also onboarding's layout pictures, bundled at 640×480 as
+`shared/src/commonMain/composeResources/drawable/layout_ref_<name>.webp` (hyphens as underscores). After replacing a
+shot, convert it again: `dwebp <shot> -o t.png && cwebp -q 80 -resize 640 480 t.png -o layout_ref_<name>.webp`.
+
 | Folder | Screen |
 |---|---|
 | `nx_333/` | Small 4:3 handheld: 960×720 px at 360 dpi (427×320 dp) |
@@ -67,3 +71,18 @@ there too where the icons are not shown).
   right.
 - `grid`: Arcade selected. The name line ("Arcade · 1 game") under the top row, the logos on two-square tiles, the
   selected one ringed and in the accent.
+
+## Home (`home-<layout>.webp`, nx_nova)
+
+A first run's Home (no game played yet): the welcome card, 76 games ready, "Pick a game" and the New and Not started
+shelves. The tab words on the top row (Home lit), the page's icons at the end. `list`, `grid`, `minimal`,
+`carousel-horizontal`, and `carousel-vertical-left` / `-right` (the Carousel stood on end on either side).
+
+## Collections (`collections-<layout>.webp`, nx_nova)
+
+Nine collections (Castlevania to The Legend of Zelda), Castlevania selected; Options and Open in the bottom row.
+`list`, `grid`, `carousel` (Collections' Carousel does not turn), `minimal`.
+
+## Tools (`tools-<layout>.webp`, nx_nova)
+
+All Apps selected; Options and Open in the bottom row. `list`, `grid`, `carousel` (no turn), `minimal`.

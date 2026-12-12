@@ -413,7 +413,7 @@ internal fun cutOutWidths(g: RowGeometry, games: List<BackdropGame>, aspects: Ma
 
 /**
  * A game caption's info rows (gameInfoLines' segments), the Backdrop's and the Carousel's ([carouselCaptionRows]):
- * first what Layouts → Game info picks, the achievement count with the next goal, or the genre (any other segment
+ * first the achievement count with the next goal, or the genre (any other segment
  * joins that first row, or is it) with the release on a row of its own ([InfoLine.ownRow]); then the play time, last,
  * on its own row. A row without data is left out. Each row is joined and drawn by [infoText]; a next goal too long for
  * the caption wraps onto the room under it ([fitCaptionRows]).
@@ -629,10 +629,12 @@ fun NxBackdrop(
         // On two screens no caption ([captionHidden]): no room kept, the art takes the box.
         // A narrow box grows the pictures into the room ([narrowCarouselBox]); a regular one keeps the usual size (the
         // one-row reserve), centred, none drawn.
-        val noCaption = games != null && captionHidden()
+        // The settings leaving it nothing to draw ([captionEmpty]): as with none, at the usual size.
+        val hiddenCaption = games != null && captionHidden()
+        val noCaption = hiddenCaption || games != null && captionEmpty()
         // A tablet's (no caption at all, [GameCaption.hidden]) grows a little ([TABLET_CAROUSEL_GROW]).
-        val tablet = noCaption && LocalGameCaption.current?.hidden == true
-        val grow = noCaption && (tablet || narrowCarouselBox(maxWidth.value, maxHeight.value))
+        val tablet = hiddenCaption && LocalGameCaption.current?.hidden == true
+        val grow = hiddenCaption && (tablet || narrowCarouselBox(maxWidth.value, maxHeight.value))
         val maxGrow = if (tablet) TABLET_CAROUSEL_GROW else Float.MAX_VALUE
         val captionH = when {
             grow -> 0f

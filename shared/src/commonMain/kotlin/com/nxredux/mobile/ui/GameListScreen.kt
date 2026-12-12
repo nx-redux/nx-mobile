@@ -69,6 +69,7 @@ import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.nx.LauncherChrome
+import com.nxredux.mobile.ui.nx.LayoutToggles
 import com.nxredux.mobile.ui.nx.NxTopIcons
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.TopIconAction
@@ -83,6 +84,8 @@ import com.nxredux.mobile.shared.res.nav_icon_info
 import com.nxredux.mobile.shared.res.nav_icon_recent
 import com.nxredux.mobile.shared.res.nav_icon_search
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
+import com.nxredux.mobile.ui.nx.LocalTopRow
+import com.nxredux.mobile.settings.TitlePage
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
@@ -203,11 +206,14 @@ fun GameListScreen(
             tabRow = tabRow, topTabs = topTabs, onKidsLock = onKidsLock, titleFor = titleFor, panelDual = panelDual, headerInfo = headerInfo,
             captionLayoutInfo = captionLayoutInfo, synopsis = synopsis, tablet = tablet, onFrame = onFrame, entryAt = { entries.getOrNull(it) }, placeOf = { placeLabel(index.value(), entries.size) },
             homeGrid = {
+                val games = LocalLauncherChrome.current.toggles.title(TitlePage.GAMES)
+                val countShown = games.count
                 GamesGridScreen(
                     entries, { index.value() }, onSelect, onOpen, onLongPress, onGridLayout, headerInfo ?: info,
                     // A console or collection list has the place in its top row, after the title: not again here.
-                    { if (tabRow != null) placeLabel(index.value(), entries.size) else null },
-                    layoutKey = layoutKey, art = gridArt, console = tabRow != null, tablet = tablet, onFrame = onFrame,
+                    { if (tabRow != null && countShown) placeLabel(index.value(), entries.size) else null },
+                    layoutKey = layoutKey, art = gridArt, console = tabRow != null, nameShown = games.name, consoleShown = games.console,
+                    header = gamesHeaderShown(tabRow != null, games, LocalLauncherChrome.current.toggles.games), tablet = tablet, onFrame = onFrame,
                 )
             },
         )
@@ -292,6 +298,11 @@ internal fun GameListFrame(
     val chrome = LocalLauncherChrome.current
     val tabbed = tabRow != null
     val titleOf = remember(title, titleFor) { titleFor ?: { title } }
+    // The list's title in the top row ([LayoutToggles.listTitle]: Tab name and the Games page's Count), each part
+    // hidden keeping its room; the selected game's name follows the Games page's Name.
+    val titleShown = chrome.toggles.listTitle()
+    val gameTitle = chrome.toggles.title(TitlePage.GAMES)
+    val gameNameShown = gameTitle.name
     // Read only where drawn, and rebuilt only when the panel's icon or a hint's own icon comes or goes, not on every step.
     val touch = touchOnly()
     val touchscreen = LocalHasTouchscreen.current
@@ -301,11 +312,11 @@ internal fun GameListFrame(
     }
     val small = smallScreen()
     val portraitNow = LocalPortrait.current
-    val titleIcons = remember(iconHints, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel, panelNow, panelOpen, onKidsLock, layoutGlyph, panelDual, small, portraitNow) {
+    val titleIcons = remember(iconHints, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel, panelNow, panelOpen, onKidsLock, layoutGlyph, panelDual, small, portraitNow, chrome.toggles) {
         derivedStateOf {
             gameListTitleIcons(
                 iconHints.value, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel?.takeIf { panelNow.value }, panelOpen, onKidsLock, layoutGlyph,
-                panelDual = panelDual, layoutOnly = topIconsLayoutOnly(small, portraitNow),
+                panelDual = panelDual, layoutOnly = topIconsLayoutOnly(small, portraitNow), toggles = chrome.toggles,
             )
         }
     }
@@ -322,14 +333,23 @@ internal fun GameListFrame(
     val flown = remember { Animatable(if (flight != null) 0f else 1f) }
     LaunchedEffect(flown) { if (flown.value < 1f) flown.animateTo(1f, tween(MINIMAL_MORPH_MS, easing = MinimalMorphEasing)) }
     val titleText = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    // No title shown (Page title Off): B has none to drop back, not an older list's.
-    if (!chrome.listTitle) SideEffect { if (minimalPage?.live?.value == true) minimalPage.morph.title = null }
+    // No name shown: B has none to drop back, not an older list's.
+    if (!titleShown.name) SideEffect { if (minimalPage?.live?.value == true) minimalPage.morph.title = null }
     // The hint bar as the main menu's tab row: on the page inset both sides, the tab row's height.
     val inset = nxPageInset()
     val bottomHints = !(chrome.emptyBarRoom || chrome.noBar)
-    CompositionLocalProvider(LocalCaptionTap provides captionTap, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT, LocalBottomHints provides bottomHints, LocalNxHintBarAlignEnd provides false) {
+    // The top row, dropped with nothing in it ([LayoutToggles.topRowShown]): the tab words or name on the Games tab, a
+    // console list's title, an icon.
+    val topRow = chrome.toggles.let { t ->
+        t.topRowShown(
+            words = if (tabbed) t.tabWords || t.tabName else titleShown.name || titleShown.count,
+            touchscreen = touchscreen, small = topIconsLayoutOnly(small, portraitNow), kidsLock = onKidsLock != null,
+            details = onPanel != null,
+        )
+    }
+    CompositionLocalProvider(LocalTopRow provides topRow, LocalCaptionTap provides captionTap, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT, LocalBottomHints provides bottomHints, LocalNxHintBarAlignEnd provides false) {
         Box(modifier.fillMaxSize().onGloballyPositioned { pageBox[0] = it }) {
-            Column(Modifier.fillMaxSize().padding(top = MENU_TOP_ROW_ROOM)) {
+            Column(Modifier.fillMaxSize().padding(top = menuTopRowRoom())) {
                 when (style) {
                     MenuStyle.GRID -> if (homeGrid != null) Box(Modifier.weight(1f)) { homeGrid() }
                     // Carousel and Backdrop: the selected game's name and [info] in the caption at the centre item
@@ -338,7 +358,7 @@ internal fun GameListFrame(
                         val tiles = remember(dataKey) { gridTiles() }
                         val statsLine = headerInfo ?: info   // the Grid name line's one row ([gameListHeaderLine])
                         val captionLine = headerInfo ?: NoCaptionLine
-                        FramedRow(titleOf.takeIf { tabbed }, synopsis, tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, tiles.size) { m ->
+                        FramedRow(consoleOver(tabbed, titleOf, gameTitle.console), synopsis, chrome.toggles.games.description, captionLayoutInfo, gameNameShown, gameCaptionEmpty(tabbed, gameTitle, chrome.toggles.games), tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, tiles.size) { m ->
                             // Vertical: the tiles stacked on end, Backdrop's three-row caption beside them.
                             if (orientation == MenuOrientation.VERTICAL) NxCarouselStack(
                                 tiles, selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
@@ -356,7 +376,7 @@ internal fun GameListFrame(
                         val games = remember(dataKey) { backdropGames() }
                         val statsLine = headerInfo ?: info
                         val captionLine = headerInfo ?: NoCaptionLine
-                        FramedRow(titleOf.takeIf { tabbed }, synopsis, tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, games.size) { m ->
+                        FramedRow(consoleOver(tabbed, titleOf, gameTitle.console), synopsis, chrome.toggles.games.description, captionLayoutInfo, gameNameShown, gameCaptionEmpty(tabbed, gameTitle, chrome.toggles.games), tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, games.size) { m ->
                             // Vertical: the box art stacked on end, the caption beside it; the picture behind is the same.
                             if (orientation == MenuOrientation.VERTICAL) NxBackdropStack(
                                 games, emptyList(), selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
@@ -404,19 +424,18 @@ internal fun GameListFrame(
                 if (tabRow != null) tabRow(hints)
                 else if (bottomHints) WithHints(barHints) { shown -> NxHintBar(shown, Modifier.height(MENU_TAB_ROW_HEIGHT), onHint = onHint, scrim = Color.Transparent) }
             }
-            // A console list's title in a top row as the tabs' ([MenuTopRow]).
-            // Page title Off: the row and its ground stay, empty, so nothing moves.
-            if (!tabbed && !chrome.listTitle) MenuTopRow(emptyList(), 0, {}, null, null, titleIcons.value.size)
-            if (!tabbed && chrome.listTitle) WithTitle(titleOf) { title ->
+            // A console list's title in a top row as the tabs' ([MenuTopRow]). A hidden name or place is left out.
+            if (!tabbed) WithTitle(titleOf) { title ->
                 val titleStyle = menuTitleStyle()
                 // Where a B morph back to a Minimal tab starts (while this page shows); hidden while the name flies in.
                 val landing = Modifier.onGloballyPositioned {
                     titleText[0] = it
-                    if (minimalPage?.live?.value == true) morphPlace(it).let { (at, sc) -> minimalPage.morph.title = MorphText(title, at, it.size.width.toFloat(), sc, titleStyle) }
+                    if (minimalPage?.live?.value == true && titleShown.name) morphPlace(it).let { (at, sc) -> minimalPage.morph.title = MorphText(title, at, it.size.width.toFloat(), sc, titleStyle) }
                 }.graphicsLayer { alpha = if (flown.value < 1f) 0f else 1f }
                 MenuTopRow(
-                    emptyList(), 0, {}, title, null, titleIcons.value.size, titleModifier = landing,
-                    titlePlace = { TitlePlace(placeOf, titleStyle) { flown.value >= 1f } },
+                    // A hidden name leaves no gap: the place starts the row.
+                    emptyList(), 0, {}, if (titleShown.name) title else "", null, titleIcons.value.size, titleModifier = landing,
+                    titlePlace = { if (titleShown.count) TitlePlace(placeOf, titleStyle, lead = titleShown.name) { flown.value >= 1f } },
                 )
             }
             // The page's icons at the top right, where every main menu tab has them ([MENU_ICONS_TOP]), ending on the page inset.
@@ -430,9 +449,9 @@ internal fun GameListFrame(
                     Text(it, color = LocalNxColors.current.listText, fontFamily = LocalNxFont.current, fontSize = nxModalText())
                 }
             }
-            // The folder's name landing in the title (none with Page title Off: it fades where it was).
+            // The folder's name landing in the title (none with the name hidden: it fades where it was).
             if (flight != null && flown.value < 1f) WithTitle(titleOf) { title ->
-                MinimalFlight(flight, title, menuTitleStyle(), { titleText[0]?.takeIf { it.isAttached && chrome.listTitle }?.let(::morphPlace) }, { flown.value }, { pageBox[0] })
+                MinimalFlight(flight, title, menuTitleStyle(), { titleText[0]?.takeIf { it.isAttached && titleShown.name }?.let(::morphPlace) }, { flown.value }, { pageBox[0] })
             }
         }
     }
@@ -454,11 +473,12 @@ internal fun gameListTitleIcons(
     layoutGlyph: LayoutGlyphSpec? = null,
     panelDual: Boolean = false,   // two screens: the panel holds the achievements alone
     layoutOnly: Boolean = false,   // a small screen ([smallScreen]): no Recent or Search (the pad's SELECT and START), the title gets the width
+    toggles: LayoutToggles = LayoutToggles.ALL,   // Layouts → Top row: Recent icon and Search icon
 ): List<TopIconAction> {
     if (onHint == null) return emptyList()
     val launcher = if (touchscreen) buildList {
-        if (recentIcon && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { onHint(NxButton.SELECT) })
-        if (!layoutOnly) onSearch?.let { add(TopIconAction(Res.drawable.nav_icon_search, "Search", onClick = it)) }
+        if (recentIcon && toggles.recentIcon && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { onHint(NxButton.SELECT) })
+        if (!layoutOnly && toggles.searchIcon) onSearch?.let { add(TopIconAction(Res.drawable.nav_icon_search, "Search", onClick = it)) }
         onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
         onPanel?.let {
             val art = if (panelDual) Res.drawable.menu_icon_achievements else Res.drawable.nav_icon_info
@@ -480,6 +500,13 @@ private fun TitleIcons(titleIcons: State<List<TopIconAction>>, modifier: Modifie
 @Composable
 private fun WithHints(hints: () -> List<Hint>, content: @Composable (List<Hint>) -> Unit) = content(hints())
 
+/**
+ * The Games tab's console over a Carousel's or Backdrop's name ([GameCaption.over]): none off the tab or with the Games
+ * page's Console hidden.
+ */
+private fun consoleOver(tabbed: Boolean, titleOf: () -> String, shown: Boolean): (() -> String?)? =
+    if (!tabbed || !shown) null else titleOf
+
 /** [content] given the title as it is now ([titleOf] read here), so a title that follows the selection recomposes only this. */
 @Composable
 private fun WithTitle(titleOf: () -> String, content: @Composable (String) -> Unit) = content(titleOf())
@@ -489,10 +516,10 @@ private fun WithTitle(titleOf: () -> String, content: @Composable (String) -> Un
  * so a selection move recomposes this text alone; hidden until a Minimal morph's title has [landed].
  */
 @Composable
-private fun TitlePlace(placeOf: () -> String?, titleStyle: TextStyle, landed: () -> Boolean) {
+private fun TitlePlace(placeOf: () -> String?, titleStyle: TextStyle, lead: Boolean, landed: () -> Boolean) {
     val place = placeOf() ?: return
     Text(
-        "   $place", style = titleStyle.copy(color = LocalNxColors.current.hint), maxLines = 1, softWrap = false,
+        (if (lead) "   " else "") + place, style = titleStyle.copy(color = LocalNxColors.current.hint), maxLines = 1, softWrap = false,
         modifier = Modifier.graphicsLayer { alpha = if (landed()) 1f else 0f },
     )
 }
@@ -518,7 +545,8 @@ internal fun Modifier.bottomRowRoom(room: Dp?): Modifier = layout { m, c ->
  */
 @Composable
 private fun ColumnScope.FramedRow(
-    over: (() -> String)?, synopsis: () -> String?, tablet: TabletGameFacts?, onFrame: (HomeFrame) -> Unit, entryAt: (Int) -> Listed?,
+    over: (() -> String?)?, synopsis: () -> String?, synopsisShown: Boolean, layoutInfo: (() -> List<InfoLine>)?, nameShown: Boolean,
+    empty: Boolean, tablet: TabletGameFacts?, onFrame: (HomeFrame) -> Unit, entryAt: (Int) -> Listed?,
     vertical: Boolean, index: () -> Int, count: Int, body: @Composable (Modifier) -> Unit,
 ) {
     BoxWithConstraints(Modifier.weight(1f)) {
@@ -527,7 +555,7 @@ private fun ColumnScope.FramedRow(
         val u = remember(frame) { homeUnits(frame) }
         // A tablet: Home's details area over the row, the row in the grid's room, no caption under it.
         val tv = tablet != null && u.face == HomeFace.TV
-        CompositionLocalProvider(LocalGameCaption provides GameCaption(over, oneRow = false, synopsis = synopsis, hidden = tv)) {
+        CompositionLocalProvider(LocalGameCaption provides GameCaption(over, oneRow = false, synopsis = synopsis, hidden = tv, synopsisShown = synopsisShown, layoutInfo = layoutInfo, nameShown = nameShown, empty = empty)) {
             body(
                 if (tv) tvListCarouselBox(u) else carouselBox(u, hasTools = false),
             )
@@ -554,29 +582,43 @@ internal fun gameListBlockTop(height: Float, block: Float, centre: Float?): Floa
     if (centre != null) maxOf(0f, centre - block / 2) else (height - block) / 2
 
 /**
- * A game list header's one line under the title, of the selected game's [facts] (its stats and its details, both kinds
- * whatever Layouts → Game info says: [gameInfoApart]). A played game: its play time. Any other: the kind Game info
- * picks ([achievements]: the count with its next goal; else the genre with "<year> · <publisher>"), the details where
- * the achievements have nothing for the game (no set, signed out), else the stand-in genre tag ([NO_GENRE]), so a
- * game's line is never empty and the title keeps its place.
+ * A game list header's one line under the title, of the selected game's [facts] as its page shows them
+ * ([shownInfo]): the first element the game has, in the order Play time, Details (the genre with "<year> ·
+ * <publisher>"), Achievements (the count with its next goal); none with nothing on.
  */
-internal fun gameListHeaderLine(facts: List<InfoLine>, achievements: Boolean): List<InfoLine> {
+internal fun gameListHeaderLine(facts: List<InfoLine>): List<InfoLine> {
     val time = facts.filter { it.kind == InfoKind.TIME }
-    if (time.isNotEmpty()) return time
-    val ra = facts.filter { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.NEXT }
     val details = facts.filter { it.kind == InfoKind.GENRE || it.kind == InfoKind.RELEASE }
-    return (if (achievements) ra.ifEmpty { details } else details).ifEmpty { listOf(InfoLine(InfoKind.GENRE, NO_GENRE)) }
+    val ra = facts.filter { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.NEXT }
+    return time.ifEmpty { details }.ifEmpty { ra }
 }
 
 /**
- * A game list header's line ([gameListHeaderLine]) for [game] (none: no line), from the list's [gameInfo] and [meta];
- * [achievements]: Layouts → Game info picks achievements. Every list with that header uses it, the Game Switcher's too.
+ * A game list header's line ([gameListHeaderLine]) for [game] (none: no line), from the list's [gameInfo] and [meta]
+ * as the page's Info group [shown] lets them. Every list with that header uses it, the Game Switcher's too.
  */
-internal fun gameListHeaderFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta, achievements: Boolean): List<InfoLine> =
-    game?.let { gameListHeaderLine(gameInfoApart(gameInfo, now, it, meta), achievements) }.orEmpty()
+internal fun gameListHeaderFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta, shown: com.nxredux.mobile.ui.nx.InfoShown): List<InfoLine> =
+    game?.let { gameListHeaderLine(shownInfo(gameInfoFor(gameInfo, now, it, full = true, meta), shown)) }.orEmpty()
 
-/** A game list's chrome on two screens ([dual]): Extra info off, since the top screen shows the selected game's stats. */
-internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChrome = if (dual) chrome.copy(extraInfo = false) else chrome
+/**
+ * Whether a game list's Grid keeps its header: anything in it may show — the game's name, on the Games tab ([tab]) its
+ * place and console, or one of the facts line's Info elements. The settings decide, never the game, so the grid never
+ * jumps as the selection moves.
+ */
+internal fun gamesHeaderShown(tab: Boolean, title: com.nxredux.mobile.ui.nx.TitleShown, info: com.nxredux.mobile.ui.nx.InfoShown): Boolean =
+    title.name || tab && (title.count || title.console) || info.details || info.achievements || info.playTime
+
+/**
+ * Whether the settings leave a game list's Carousel or Backdrop caption nothing to draw: the game's name, on the Games
+ * tab ([tab]) its console, and every Info element a caption draws off. The settings decide, never the game, so the
+ * card never jumps as the selection moves; empty, the card is centred as with no caption.
+ */
+internal fun gameCaptionEmpty(tab: Boolean, title: com.nxredux.mobile.ui.nx.TitleShown, info: com.nxredux.mobile.ui.nx.InfoShown): Boolean =
+    !title.name && !(tab && title.console) && !info.details && !info.achievements && !info.playTime && !info.description
+
+/** A game list's chrome on two screens ([dual]): every Info element off, since the top screen shows the selected game's stats. */
+internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChrome =
+    if (dual) chrome.copy(toggles = chrome.toggles.copy(games = com.nxredux.mobile.ui.nx.InfoShown.NONE)) else chrome
 
 /**
  * Whether a game list shows the panel's icon: where it is [available] ([gameListPanelIconAvailable]) and, on two

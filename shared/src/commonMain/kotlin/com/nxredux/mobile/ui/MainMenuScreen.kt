@@ -20,6 +20,7 @@ import com.nxredux.mobile.ui.nx.TabListScreen
 import com.nxredux.mobile.ui.nx.TabMinimalScreen
 import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalInSkin
+import com.nxredux.mobile.ui.nx.FRAMED_SCREEN_EDGE
 import com.nxredux.mobile.ui.nx.SCREEN_EDGE
 import androidx.compose.runtime.getValue
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -63,7 +64,9 @@ import com.nxredux.mobile.ui.nx.launcherTopActions
 import com.nxredux.mobile.ui.nx.TopIconAction
 import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
 import com.nxredux.mobile.ui.nx.LauncherChrome
+import com.nxredux.mobile.ui.nx.TitleShown
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
+import com.nxredux.mobile.ui.nx.LocalTopRow
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.LocalFooterMode
 import com.nxredux.mobile.ui.nx.mainMenuBodyChrome
@@ -98,6 +101,8 @@ import com.nxredux.mobile.ui.nx.NxBackdropStack
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxScreenScaffold
+import com.nxredux.mobile.ui.nx.rememberCarouselEnds
+import com.nxredux.mobile.ui.nx.splitWindow
 import com.nxredux.mobile.ui.nx.tabSwipe
 import com.nxredux.mobile.ui.nx.pageFixed
 import androidx.compose.foundation.background
@@ -157,20 +162,31 @@ fun MainMenuScreen(
     // mode). Button hints ([LocalLauncherChrome]) shows or hides the hints in the bottom row.
     val shown = LocalLauncherChrome.current
     val chrome = remember(shown) { mainMenuBodyChrome(shown) }
+    // The top row, dropped with nothing in it ([LayoutToggles.topRowShown]): one tab's title, the tab words or name, an icon.
+    val topRow = shown.toggles.topRowShown(
+        words = mainMenuTitle(screen) != null || shown.toggles.tabWords || shown.toggles.tabName,
+        touchscreen = LocalHasTouchscreen.current, small = topIconsLayoutOnly(smallScreen(), LocalPortrait.current), kidsLock = onKidsLock != null,
+        details = home && shown.toggles.detailsIcon,   // the setting, not the selection: Home's icon comes and goes by game
+    )
     // A Minimal tab's selected name as last laid out: where B's morph lands.
     val minimalSelected = remember { MinimalSelected() }
-    CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS) {
+    CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS, LocalTopRow provides topRow) {
     // List, Minimal, Grid and a Carousel stood on end scroll vertically: a sideways swipe moves between the tabs
-    // ([tabSwipe]); a horizontal Carousel (Home's always is) keeps it for its own row.
+    // ([tabSwipe]). Home's Carousel and a horizontal one keep the swipe for their row, but one on past its end,
+    // settled there, moves to the tab that way ([rememberCarouselEnds]); Home's row ends where its tools strip starts.
     val swipeable = style == MenuStyle.LIST || style == MenuStyle.MINIMAL || style == MenuStyle.GRID ||
         (style == MenuStyle.CAROUSEL && orientation == MenuOrientation.VERTICAL && !home)
-    Box(modifier.fillMaxSize().tabSwipe(swipeable && screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null && homeSheet == null, onTabSwipe)) {
+    val tablet = settingsTablet(splitWindow())
+    val rowEnds = rememberCarouselEnds(selection) { if (home) homeGridEnd(rows, tablet) else rows.size }
+    val ends = rowEnds.takeIf { !swipeable && style == MenuStyle.CAROUSEL }
+    Box(modifier.fillMaxSize().tabSwipe((swipeable || ends != null) && screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null && homeSheet == null, onTabSwipe, ends)) {
         val layoutIcon = onLayout.takeIf { LocalHasTouchscreen.current }
         val touchscreen = LocalHasTouchscreen.current
         // Without a touchscreen only the Kids Parent icon draws: a play window has no other way to the PIN.
         val topIcons = if (touchscreen) launcherTopActions(
             onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
             layoutOnly = topIconsLayoutOnly(smallScreen(), LocalPortrait.current), onPanel = onPanel?.takeIf { home }, panelOpen = panelOpen, panelLabel = panelLabel,
+            toggles = shown.toggles,
         )
             else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
         val labels = remember(screen.tabs) { screen.tabs.map { it.category.label.uppercase() } }   // the tab words in capitals
@@ -192,7 +208,7 @@ fun MainMenuScreen(
             }
         }
         // Every page one line under the tab words ([MenuTopRow]).
-        Column(Modifier.fillMaxSize().padding(top = MENU_TOP_ROW_ROOM)) {
+        Column(Modifier.fillMaxSize().padding(top = menuTopRowRoom())) {
             // One tap opens a console, collection or Tools tab tool; a game (Continue, a pin) and a Home pinned tool
             // take two ([mainRowTakesTwoTaps]).
             val tapOpens = remember(rows) { { i: Int -> !mainRowTakesTwoTaps(rows.getOrNull(i)) } }
@@ -260,7 +276,8 @@ fun MainMenuScreen(
                         val tiles = remember(rows) { gridTiles(rows) }
                         TabGridScreen(
                             tiles, selection, onSelect, onOpen, onLongPress, onGridLayout, square = screen.category == MenuCategory.TOOLS,
-                            modifier = Modifier.weight(1f), layoutKey = layoutKey, title = gridTabTitleShown(chrome, dual),
+                            modifier = Modifier.weight(1f), layoutKey = layoutKey, title = gridTabTitleShown(dual),
+                            titleShown = screen.category?.let { com.nxredux.mobile.settings.titlePageOf(it) }?.let { chrome.toggles.title(it) } ?: TitleShown.ALL,
                         )
                     }
                     // Carousel: Backdrop's frameless row on black, with no caption block (a console's or collection's count is
@@ -335,6 +352,7 @@ internal fun MenuTopRow(
     titleModifier: Modifier = Modifier,   // on the title's text alone (a game list's: where a Minimal morph lands)
     titlePlace: (@Composable () -> Unit)? = null,   // after the title (a game list's "3 / 15")
 ) {
+    if (!LocalTopRow.current) return   // nothing in it: dropped, its room the content's
     val inset = nxPageInset()
     val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
     // The top row's ground, from the screen's top to its foot: the same on every tab, whatever passes under it. Its foot
@@ -349,7 +367,13 @@ internal fun MenuTopRow(
         modifier.pageFixed().fillMaxWidth().offset(y = -menuTopLift()).padding(top = MENU_TOP_WORDS_TOP).height(MENU_TAB_ROW_HEIGHT)
             .padding(end = menuTopWordsEnd(iconCount, inset.end) - inset.end),
     ) {
-        if (title == null) MenuTabRow(labels, selected, onTab, onLongPress = onTabMenu, underline = false, labelSize = nxHintLabelSize())
+        if (title == null) {
+            // Layouts → Top row → Tabs hidden: the current tab's name alone, lit (Tab name: or nothing); L1 / R1 and
+            // swipes still switch.
+            val toggles = LocalLauncherChrome.current.toggles
+            val (words, at) = topRowWords(labels, selected, toggles.tabWords, toggles.tabName)
+            MenuTabRow(words, at, if (words.size == labels.size) onTab else { _ -> }, onLongPress = onTabMenu, underline = false, labelSize = nxHintLabelSize())
+        }
         else MenuTitleRow(title, modifier = longPress, textStart = inset.start, textModifier = titleModifier, place = titlePlace)
     }
 }
@@ -383,11 +407,25 @@ internal fun MenuHintsRow(
     }
 }
 
+/**
+ * The top row's words: every tab's ([labels], [selected] lit), or with [tabWords] off the current one's alone, or
+ * none with [tabName] off too.
+ */
+internal fun topRowWords(labels: List<String>, selected: Int, tabWords: Boolean, tabName: Boolean): Pair<List<String>, Int> = when {
+    tabWords -> labels to selected
+    tabName -> listOfNotNull(labels.getOrNull(selected)) to 0
+    else -> emptyList<String>() to 0
+}
+
 /** The top row's ground: black, the page faintly through it. */
 internal const val MENU_TOP_ROW_ALPHA = 0.9f
 
 /** How far a tabbed page's body starts below the page's top: the tab words' line ([MenuTopRow]). */
 internal val MENU_TOP_ROW_ROOM: Dp = MENU_TAB_ROW_HEIGHT
+
+/** [MENU_TOP_ROW_ROOM] while the page has its top row ([LocalTopRow]); dropped, none: the body starts at the top. */
+@Composable
+internal fun menuTopRowRoom(): Dp = if (LocalTopRow.current) MENU_TOP_ROW_ROOM else 0.dp
 
 /** The tab words' row top: the row centred on the icons' line ([HOME_ICONS_CENTRE]). */
 internal val MENU_TOP_WORDS_TOP: Dp = HOME_ICONS_CENTRE.dp - MENU_TAB_ROW_HEIGHT / 2
@@ -405,10 +443,7 @@ internal fun menuEdge(): Dp = if (LocalControllerConnected.current || LocalInSki
  * touch-only), else, with a controller or the pad skin (no margin), a thin one ([FRAMED_SCREEN_EDGE]).
  */
 @Composable
-internal fun screenFrame(): Dp = menuEdge().takeIf { it > 0.dp } ?: FRAMED_SCREEN_EDGE
-
-/** The frame on a framed screen (a controller or the pad skin), which keeps no edge margin. */
-private val FRAMED_SCREEN_EDGE = 5.dp
+internal fun screenFrame(): Dp = menuEdge().takeIf { it > 0.dp } ?: FRAMED_SCREEN_EDGE.dp
 
 /**
  * The screen's frame over every page, all four sides ([screenFrame]), solid ground with the opening's
@@ -468,10 +503,10 @@ internal val MENU_ICONS_TOP = 10.dp
 internal val MENU_ICONS_ROW = 56.dp
 
 /**
- * Whether a main menu Grid's header shows the selected console's or collection's name and count: Page title on (it
- * hides what the title row shows) and one screen (on two the top screen shows them). The room stays either way.
+ * Whether a main menu Grid's header shows the selected console's or collection's name and count: one screen (on two
+ * the top screen shows them); its Page title leaves out each part hidden.
  */
-internal fun gridTabTitleShown(chrome: LauncherChrome, dual: Boolean): Boolean = chrome.listTitle && !dual
+internal fun gridTabTitleShown(dual: Boolean): Boolean = !dual
 
 /** What stands where the tab row is: null for the tab row (two tabs or more); a pushed tab's label; else (one tab) the app's name. */
 internal fun mainMenuTitle(screen: Screen.Systems): String? = when {

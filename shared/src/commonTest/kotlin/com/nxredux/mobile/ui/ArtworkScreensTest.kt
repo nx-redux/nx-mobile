@@ -226,7 +226,9 @@ class ArtworkScreensTest {
         val r = rig(onboardingAt = OnboardingStep.ARTWORK)
         val s = assertIs<Screen.Onboarding>(r.state.screen.value)
         // The source's account above the two buttons; the page opens on Fetch now.
-        assertEquals(listOf("ScreenScraper" to "Sign in", "Create an account" to null, "Fetch now" to null, "Skip" to null), s.rows.map { it.label to it.secondary })
+        // The sign-up link names its source and site; Fetch now and Skip are the page's two buttons, Fetch now the main one.
+        assertEquals(listOf("ScreenScraper" to "Sign in", "Create a ScreenScraper account" to "screenscraper.fr", "Fetch now" to null, "Skip" to null), s.rows.map { it.label to it.secondary })
+        assertEquals(2, setupButtons(assertNotNull(s.touchRows), button = true))
         assertEquals(2, r.state.selection.value.index)
         assertTrue(s.details.any { "4 games" in it }, "${s.details}")
         assertTrue(s.details.any { "Signing in is optional" in it }, "${s.details}")   // anonymous fetches still run
@@ -817,19 +819,19 @@ class ArtworkScreensTest {
 
     @Test fun onboarding_recommends_a_key_while_none_is_set() = runTest {
         val r = rig(sgdb = true, onboardingAt = OnboardingStep.ARTWORK)
-        val rows = assertIs<Screen.Onboarding>(r.state.screen.value).rows
-        assertEquals(
-            "Recommended: square art for Grid and Carousel. Free key at steamgriddb.com.",
-            rows.single { it.label == "SteamGridDB key" }.secondary,
-        )
-        assertTrue(rows.any { it.label == "Get a key" })
+        val page = assertIs<Screen.Onboarding>(r.state.screen.value)
+        val rows = page.rows
+        // The row's value stays short ("Add"); the recommendation is in the page's lines, where it has room.
+        assertEquals("Add", rows.single { it.label == "SteamGridDB key" }.secondary)
+        assertTrue(page.details.any { "A free SteamGridDB key adds square art for Grid and Carousel." in it }, "${page.details}")
+        assertTrue(rows.any { it.label == "Get a SteamGridDB key" })
     }
 
     @Test fun create_an_account_opens_screenscrapers_sign_up_while_signed_out() = runTest {
         val onboarding = rig(onboardingAt = OnboardingStep.ARTWORK)
         val rows = assertIs<Screen.Onboarding>(onboarding.state.screen.value).rows
-        assertEquals(rows.indexOfFirst { it.label == "ScreenScraper" } + 1, rows.indexOfFirst { it.label == "Create an account" })
-        onboarding.state.select(rows.indexOfFirst { it.label == "Create an account" }); onboarding.state.onButton(NxButton.A)
+        assertEquals(rows.indexOfFirst { it.label == "ScreenScraper" } + 1, rows.indexOfFirst { it.label == "Create a ScreenScraper account" })
+        onboarding.state.select(rows.indexOfFirst { it.label == "Create a ScreenScraper account" }); onboarding.state.onButton(NxButton.A)
         assertEquals(listOf(SS_SIGNUP_URL), onboarding.opened)
         assertEquals("https://www.screenscraper.fr/membreinscription.php", SS_SIGNUP_URL)
 
@@ -843,7 +845,7 @@ class ArtworkScreensTest {
         assertEquals(listOf(SS_SIGNUP_URL), r.opened)
 
         val signedIn = rig(onboardingAt = OnboardingStep.ARTWORK, stored = { ssUsername = "me"; ssPassword = "secret" })
-        assertTrue(assertIs<Screen.Onboarding>(signedIn.state.screen.value).rows.none { it.label == "Create an account" })
+        assertTrue(assertIs<Screen.Onboarding>(signedIn.state.screen.value).rows.none { it.label == "Create a ScreenScraper account" })
         val settingsSignedIn = rig(stored = { ssUsername = "me"; ssPassword = "secret" })
         settingsSignedIn.state.openArtSettings()
         assertTrue(assertIs<Screen.ArtworkSettings>(settingsSignedIn.state.screen.value).rows.none { it.kind == ArtworkSettingKind.SS_SIGNUP })
@@ -852,7 +854,7 @@ class ArtworkScreensTest {
     @Test fun get_a_key_opens_the_site() = runTest {
         val onboarding = rig(sgdb = true, onboardingAt = OnboardingStep.ARTWORK)
         val rows = assertIs<Screen.Onboarding>(onboarding.state.screen.value).rows
-        onboarding.state.select(rows.indexOfFirst { it.label == "Get a key" }); onboarding.state.onButton(NxButton.A)
+        onboarding.state.select(rows.indexOfFirst { it.label == "Get a SteamGridDB key" }); onboarding.state.onButton(NxButton.A)
         assertEquals(listOf(SGDB_KEY_URL), onboarding.opened)
         assertEquals("https://www.steamgriddb.com/profile/preferences/api", SGDB_KEY_URL)
 
@@ -959,7 +961,7 @@ class ArtworkScreensTest {
         val onboarding = rig(sgdb = true, onboardingAt = OnboardingStep.ARTWORK, stored = { sgdbApiKey = "KEY" })
         val rows = assertIs<Screen.Onboarding>(onboarding.state.screen.value).rows
         assertEquals("Set", rows.single { it.label == "SteamGridDB key" }.secondary)
-        assertTrue(rows.none { it.label == "Get a key" })
+        assertTrue(rows.none { it.label == "Get a SteamGridDB key" })
     }
 
     @Test fun account_rows_name_no_thegamesdb() = runTest {

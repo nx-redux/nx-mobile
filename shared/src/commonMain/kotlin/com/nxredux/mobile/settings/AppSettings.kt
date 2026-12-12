@@ -442,22 +442,37 @@ interface AppSettings {
     var optionTextSize: OptionTextSize
         get() = OptionTextSize.DEFAULT
         set(value) {}
-    /**
-     * Layouts → Page title: what the title row shows (default on): a game list's title and the game info under it, Home's
-     * stats and a main menu Grid's selected name and count; hidden, their room stays empty.
-     * The main menu's tabs always show ([com.nxredux.mobile.ui.nx.launcherChromeFor]).
-     */
-    var menuPageTitle: Boolean
     /** Layouts → Button hints: the main menu's and game lists' hints (default off); hidden only where buttons exist, their room kept. */
     var menuButtonHints: Boolean
-    /**
-     * Layouts → Extra info: the launcher menus' game stats (the play time, achievements and next goal on cards, tiles,
-     * captions and the game list header, Home's cards too); default on. It applies everywhere, touch only or not; hidden,
-     * its room stays empty. Console and collection game counts are not stats and stay. Home's strip follows [menuHomeStats].
-     */
-    var menuExtraInfo: Boolean
-    /** Layouts → Home stats: Home's stats strip (its cards' info follows [menuExtraInfo]); default on. */
+    /** Layouts → Home → Stats: Home's stats strip (its cards' info follows Home's Info group); default on. */
     var menuHomeStats: Boolean
+    /**
+     * Layouts → each page's Info group: the elements hidden there ([InfoKey]); empty, everything shows. Applies on a
+     * phone's single screen only: a tablet and two screens show everything.
+     */
+    var infoHidden: Set<InfoKey>
+        get() = emptySet()
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → each page's Page title group: the names and counts hidden there ([TitleKey]); empty, everything shows. */
+    var titleHidden: Set<TitleKey>
+        get() = emptySet()
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → Top row → Recent icon; hidden, SELECT still opens Recent. */
+    var menuRecentIcon: Boolean
+        get() = true
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → Top row → Search icon; hidden, START still opens Search. */
+    var menuSearchIcon: Boolean
+        get() = true
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → Top row → Tabs: the tab names in the top row; hidden, the row and its icons stay where they are. */
+    var menuTabWords: Boolean
+        get() = MenuStyles.DEFAULT_TAB_WORDS
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → Top row → Tab name: with the tabs hidden, the current tab's name in their place (default on); hidden, the row holds its icons alone. */
+    var menuTabName: Boolean
+        get() = true
+        set(@Suppress("UNUSED_PARAMETER") value) {}
     /**
      * Layouts → Layout options: a game list's Layout icon and its dropdown (default on). Hidden, the layout changes in
      * Layouts only.
@@ -620,14 +635,6 @@ interface AppSettings {
         get() = true
         set(@Suppress("UNUSED_PARAMETER") value) {}
 
-    /**
-     * Layouts → Game info: what a game's caption shows under its play time. Off (Details): its genre and release. On
-     * (Achievements, the default: [MenuStyles.DEFAULT_INFO_ACHIEVEMENTS]): its achievements where it has some to show,
-     * else the genre and release. Defaulted, like [debugLog].
-     */
-    var menuInfoAchievements: Boolean
-        get() = MenuStyles.DEFAULT_INFO_ACHIEVEMENTS
-        set(@Suppress("UNUSED_PARAMETER") value) {}
 
     /**
      * The in-game Mic toggle has asked for the microphone permission once (never again from the toggle); Settings →

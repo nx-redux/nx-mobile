@@ -110,4 +110,36 @@ class TabSwipeTest {
     @Test fun a_single_tab_shows_alone() {
         assertEquals(listOf(PageView.SHOWING), views(1, 0, -40f))
     }
+
+    // A horizontal Carousel keeps its swipes; one that starts settled on its last item goes on to the next tab, one
+    // settled on its first back to the previous.
+    @Test fun a_swipe_past_the_last_item_goes_to_the_next_tab() {
+        assertEquals(1, endSwipeStep(atFirst = false, atLast = true, towardNext = true))
+        assertEquals(null, endSwipeStep(atFirst = false, atLast = true, towardNext = false))   // back along the row
+    }
+
+    @Test fun a_swipe_back_from_the_first_item_goes_to_the_previous_tab() {
+        assertEquals(-1, endSwipeStep(atFirst = true, atLast = false, towardNext = false))
+        assertEquals(null, endSwipeStep(atFirst = true, atLast = false, towardNext = true))
+    }
+
+    // The swipe that brings the row to its end started off the end: it scrolls, it never switches.
+    @Test fun the_swipe_that_reaches_the_end_stays() {
+        assertEquals(null, endSwipeStep(atFirst = false, atLast = false, towardNext = true))
+        assertEquals(null, endSwipeStep(atFirst = false, atLast = false, towardNext = false))
+    }
+
+    @Test fun a_one_item_row_goes_either_way() {
+        assertEquals(1, endSwipeStep(atFirst = true, atLast = true, towardNext = true))
+        assertEquals(-1, endSwipeStep(atFirst = true, atLast = true, towardNext = false))
+    }
+
+    // A row counts as at an end only once it has rested there: a selection that just moved is still settling.
+    @Test fun the_ends_count_only_once_the_row_has_settled() {
+        assertEquals(false to true, carouselEnds(selection = 4, count = 5, msSinceMove = CAROUSEL_SETTLE_MS))
+        assertEquals(true to false, carouselEnds(selection = 0, count = 5, msSinceMove = 10_000))
+        assertEquals(false to false, carouselEnds(selection = 4, count = 5, msSinceMove = CAROUSEL_SETTLE_MS - 1))
+        assertEquals(false to false, carouselEnds(selection = 2, count = 5, msSinceMove = 10_000))
+        assertEquals(true to true, carouselEnds(selection = 0, count = 0, msSinceMove = 0))   // nothing to swipe through
+    }
 }

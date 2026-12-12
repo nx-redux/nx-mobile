@@ -9,18 +9,17 @@ package com.nxredux.mobile.ui
  */
 enum class OnboardingStep {
     WELCOME, TEXT_SIZE, BOTTOM_SCREEN, HANDHELD, SAVE_FORMATS, IMPORT_SAVES, SYNC_OFFER, ARTWORK, RA_SIGN_IN, RA_DOWNLOAD,
-    CUSTOMISE, PAD, TITLE, TAB_HOME, TAB_CONSOLES, TAB_COLLECTIONS, TAB_TOOLS, GAME_LISTS,
+    CUSTOMISE, PAD, TAB_HOME, TAB_CONSOLES, TAB_COLLECTIONS, TAB_TOOLS, GAME_LISTS,
     ACCENT, KIDS, DONE,
 }
 
 /**
  * What decides which steps show: the handheld answer ([handheld], null while unanswered), a RetroAchievements sign-in,
- * the customise answer ([customise]), and the device: [padPage] (no controller, a clip-on included: the menu pad is a choice),
- * [buttons] (a controller, or the pad shown: the page title and hints can hide).
+ * the customise answer ([customise]), and the device: [padPage] (no controller, a clip-on included: the menu pad is a choice).
  */
 data class OnboardingContext(
     val signedIn: Boolean = false, val handheld: Boolean? = null,
-    val customise: Boolean? = null, val padPage: Boolean = false, val buttons: Boolean = false,
+    val customise: Boolean? = null, val padPage: Boolean = false,
     /** Kids Mode can run here (a launcher and its controller): Who's this for? is asked; My kids runs Kids Mode's setup there. */
     val kidsOffered: Boolean = false,
 )
@@ -41,7 +40,6 @@ fun onboardingSteps(ctx: OnboardingContext): List<OnboardingStep> = buildList {
     add(OnboardingStep.CUSTOMISE)
     if (ctx.customise == true) {
         if (ctx.padPage) add(OnboardingStep.PAD)
-        if (ctx.buttons) add(OnboardingStep.TITLE)
         add(OnboardingStep.TAB_HOME); add(OnboardingStep.TAB_CONSOLES); add(OnboardingStep.TAB_COLLECTIONS); add(OnboardingStep.TAB_TOOLS)
         add(OnboardingStep.GAME_LISTS)
     }
@@ -49,6 +47,10 @@ fun onboardingSteps(ctx: OnboardingContext): List<OnboardingStep> = buildList {
     if (ctx.kidsOffered) add(OnboardingStep.KIDS)   // last but Done: My kids runs Kids Mode's setup, then Done
     add(OnboardingStep.DONE)
 }
+
+/** The step stored as [name]; an older build's page title page resumes at the page after it, Home's layout. */
+fun storedOnboardingStep(name: String?): OnboardingStep? =
+    if (name == "TITLE") OnboardingStep.TAB_HOME else OnboardingStep.entries.firstOrNull { it.name == name }
 
 /** Where onboarding is: the step shown (null when not running) and its answers. */
 class OnboardingController {

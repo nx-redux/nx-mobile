@@ -128,7 +128,7 @@ internal fun HomeGridScreen(
         val mode = LocalUnselectedArt.current
         // The grid, clipped at the strip's margin: rows scroll under the top block and into the bottom fade.
         // A handheld's rows run on to the screen's edge, under the bottom band when it shows; the scroll keeps to [viewBottom].
-        val clipTop = if (tv) 0f else homeGridClipTop()
+        val clipTop = if (tv) 0f else homeGridClipTop(u)
         // A tablet's rows run on under the bottom fade to the dock's margin, so the fade has them to fade over.
         Box(Modifier.fillMaxWidth().height((if (tv) homeDockTop(u) - HOME_STRIP_MARGIN else u.h).dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
             Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-scroll.value - clipTop).dp.toPx() }) {
@@ -158,7 +158,7 @@ internal fun HomeGridScreen(
         // The grid's two fades, each only with more of it beyond: rows above (scrolled) and rows below (short of the end).
         val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
         val more by remember(scroll, maxScroll) { derivedStateOf { scroll.value < maxScroll - 0.5f } }
-        if (scrolled) HomeTopFade(g.viewTop, top = if (tv) 0f else homeDetailsTop(u))
+        if (scrolled) HomeTopFade(g.viewTop, top = if (tv) 0f else homeTopFadeTop(u))
         if (tv) {
             HomeBottomFade(homeDockTop(u) - HOME_STRIP_MARGIN, fade = more)
             HomeDock(rows, end, view, stats, monthCells, mostPictures.urls.firstOrNull(), selection, u, onSelect, onOpen, onLongPress)
@@ -271,15 +271,17 @@ internal fun HomeTopDetails(
     val topConsole = view.top?.system?.displayName
     val details = homeFacts(row, info, stats, signedIn, view.libraryGames, view.libraryConsoles, topConsole, now())
     val small = smallScreen()
-    val facts = homeReasonFacts(row, homeReason(row, info, stats, now()), details, topConsole, small)
+    // Home's Page title: the row's name and its game's console; the reason stays.
+    val title = LocalLauncherChrome.current.toggles.title(com.nxredux.mobile.settings.TitlePage.HOME)
+    val facts = homeReasonFacts(row, homeReason(row, info, stats, now()), details, topConsole, small, console = title.console)
     val tool = (row as? MainRow.PinnedTool)?.row?.kind
     Box(
         Modifier.homeNameLine(u, u.insetStart.dp, u.insetEnd.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         // A small screen: the name over its reason (no console); a row with only details keeps the name alone there.
-        if (u.twoLineName) HomeNameOverReason(homeTopName(row, stats), facts.takeIf { it !== details })
-        else HomeDetailsLine(homeTopName(row, stats), kind, facts, toolKind = tool, badge = false)
+        if (u.twoLineName) HomeNameOverReason(homeTopName(row, stats), facts.takeIf { it !== details }, nameShown = title.name)
+        else HomeDetailsLine(homeTopName(row, stats), kind, facts, toolKind = tool, badge = false, shown = TitleShown(name = title.name, count = true))
     }
 }
 

@@ -6,6 +6,12 @@ import com.nxredux.mobile.options.PadOptions
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.HomeShelf
 import com.nxredux.mobile.settings.MenuCategory
+import com.nxredux.mobile.settings.InfoElement
+import com.nxredux.mobile.settings.InfoKey
+import com.nxredux.mobile.settings.InfoPage
+import com.nxredux.mobile.settings.TitleElement
+import com.nxredux.mobile.settings.TitleKey
+import com.nxredux.mobile.settings.TitlePage
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxSettingControl
 import com.nxredux.mobile.ui.nx.NxSettingRow
@@ -92,6 +98,42 @@ class SettingsTouchRowsTest {
         assertTrue(add.adds)
         assertEquals("Scan another folder for games too, such as one on an SD card", add.info)
         assertFalse(settingsTouchRow(SettingsRow(SettingsKind.SAVES, "Saves"), null).adds)
+    }
+
+    @Test fun pickUpAgainAndTheTopRowIconsDescribeThemselves() {
+        assertEquals("Games you last played over two weeks ago", settingsTouchRow(SettingsRow(SettingsKind.SHELF_SHOWN, "Pick up again", "Show", shelf = HomeShelf.PICK_UP), null).info)
+        assertTrue("SELECT" in settingsTouchRow(SettingsRow(SettingsKind.RECENT_ICON, "Recent icon", "Show"), null).fullInfo)
+        assertTrue("START" in settingsTouchRow(SettingsRow(SettingsKind.SEARCH_ICON, "Search icon", "Show"), null).fullInfo)
+        val count = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, "Count", "Show", title = TitleKey(TitlePage.CONSOLES, TitleElement.COUNT)), null)
+        assertTrue("game count" in count.fullInfo, count.fullInfo)
+        // The Games page's Name is the selected game's, on every game list.
+        val games = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, "Name", "Show", title = TitleKey(TitlePage.GAMES, TitleElement.NAME)), null)
+        assertTrue("selected game's name" in games.fullInfo, games.fullInfo)
+        val console = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, "Console", "Show", title = TitleKey(TitlePage.GAMES, TitleElement.CONSOLE)), null)
+        assertEquals("The console over the game", console.info)
+    }
+
+    // No help, reset or onboarding text names the Extra info row: each page's Info group took its place.
+    @Test fun noTextNamesTheRemovedExtraInfoRow() {
+        val reset = settingsTouchRow(SettingsRow(SettingsKind.RESET_DEFAULTS, "Reset to defaults"), null, SettingsSection.MAIN_MENU)
+        val stats = settingsTouchRow(SettingsRow(SettingsKind.HOME_STATS, "Stats", "Show"), null, SettingsSection.LAYOUT_HOME)
+        val ask = settingsResetAsk(Screen.Settings(SettingsSection.MAIN_MENU, listOf(SettingsRow(SettingsKind.RESET_DEFAULTS, "Reset to defaults"))), 0)!!
+        for (text in listOf(reset.fullInfo, stats.fullInfo, ask.text)) assertTrue("Extra info" !in text, text)
+        assertTrue("Info groups" in ask.text, ask.text)
+    }
+
+    // An Info row says what it hides, and that a tablet and two screens show everything; the Tabs row has its own line.
+    @Test fun infoAndTabsRowsDescribeThemselves() {
+        for (page in InfoPage.entries) for (e in page.elements) {
+            val row = settingsTouchRow(SettingsRow(SettingsKind.INFO_SHOWN, e.label, "Show", info = InfoKey(page, e)), null, SettingsSection.LAYOUT_HOME)
+            assertTrue(row.info.isNotEmpty(), "$page $e")
+            assertTrue(row.fullInfo.endsWith("On a tablet and on two screens everything shows."), "$page $e")
+        }
+        val time = settingsTouchRow(SettingsRow(SettingsKind.INFO_SHOWN, "Play time", "Show", info = InfoKey(InfoPage.HOME, InfoElement.PLAY_TIME)), null)
+        assertTrue("Home's reasons leave out the time too" in time.fullInfo)
+        assertEquals("The tab names in the top row", settingsTouchRow(SettingsRow(SettingsKind.TAB_WORDS, "Tabs", "Show"), null).info)
+        assertEquals("The page's name in the top row", settingsTouchRow(SettingsRow(SettingsKind.TAB_NAME, "Tab name", "Show"), null).info)
+        assertTrue("collection's name over its game list" in settingsTouchRow(SettingsRow(SettingsKind.TAB_NAME, "Tab name", "Show"), null).fullInfo)
     }
 
     // Layouts' group rows say nothing on the row (no line, no info icon, no X Info); each group's page says it under its title.

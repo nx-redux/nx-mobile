@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -82,7 +81,7 @@ internal fun FramedMinimal(
     onPageRows: ((Int) -> Unit)? = null, onMore: (Pair<Boolean, Boolean>) -> Unit,
 ) = MinimalScreen(
     names, selection, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
-    Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u, hasTools)).dp).liftedBy(MENU_TOP_ROW_ROOM).zIndex(-1f), top = homeUntitledTop(u),
+    Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u, hasTools)).dp).liftedBy(homeTopRowRoom(u).dp).zIndex(-1f), top = homeUntitledTop(u),
     // No hint bar of its own (the bottom row holds the hints): a game list's 44 dp bar would draw its dark ground over
     // the last names.
     toBoxBottom = true, hideHints = true, barRoom = 0.dp, layoutKey = layoutKey, leaving = leaving, onSwipeSelect = onSwipeSelect, lit = lit,

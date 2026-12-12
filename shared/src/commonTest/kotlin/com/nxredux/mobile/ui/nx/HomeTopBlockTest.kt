@@ -93,4 +93,40 @@ class HomeTopBlockTest {
         assertEquals(listOf("PLAYED" to "—", "ACHIEVEMENTS" to "—", "LAST PLAYED" to "Never"), homeTvStats(null, signedIn = true, now = 11 * day))
         assertEquals(listOf("PLAYED" to "14h 32m", "LAST PLAYED" to "Yesterday"), homeTvStats(played, signedIn = false, now = 11 * day))
     }
+
+    // Home's Play time off strips the time out of a reason, never the reason itself.
+    @Test fun play_time_off_keeps_the_reason_without_its_time() {
+        val now = 22 * 86_400_000L
+        val played = GameInfo(lastPlayedAt = now - 21 * 86_400_000L, totalMs = 212 * min, ra = RaProgress(21, 60, null))
+        val most = MainRow.Shelf(aw, HomeShelf.MOST_PLAYED)
+        val pickUp = MainRow.Shelf(aw, HomeShelf.PICK_UP)
+        val off = homeShownGame(played, InfoShown.ALL.copy(playTime = false))
+        assertEquals("Most played", homeReason(most, off, stats, now))
+        assertEquals("Pick up again", homeReason(pickUp, off, stats, now))
+        val on = homeShownGame(played, InfoShown.ALL)
+        assertEquals("Most played · 3h 32m", homeReason(most, on, stats, now))
+        assertEquals("Last played 3 weeks ago", homeReason(pickUp, on, stats, now))
+    }
+
+    // A reason that is no game info shows with every toggle off.
+    @Test fun a_continue_reason_shows_whatever_the_toggles() {
+        val none = homeShownGame(info, InfoShown.NONE)
+        assertEquals("Continue playing", homeReason(MainRow.Continue(aw, ResumeInfo(1, null)), none, stats, 0L))
+        assertEquals("Pinned", homeReason(MainRow.Pin(aw), none, stats, 0L))
+    }
+
+    // Each toggle takes its own part out of a Home game's info: Achievements its progress, Play time its time and day.
+    @Test fun home_game_info_follows_its_toggles() {
+        assertEquals(info, homeShownGame(info, InfoShown.ALL))
+        assertEquals(info.copy(ra = null), homeShownGame(info, InfoShown.ALL.copy(achievements = false)))
+        assertEquals(info.copy(totalMs = null, lastPlayedAt = null), homeShownGame(info, InfoShown.ALL.copy(playTime = false)))
+        assertEquals(null, homeShownGame(null, InfoShown.ALL))
+    }
+
+    // Home's Page title → Console takes the console out of Home Grid's line; the reason stays.
+    @Test fun home_console_hidden_leaves_the_reason() {
+        val row = MainRow.Pin(aw)
+        assertEquals(HomeFacts("Game Boy Advance", null, null, listOf("Pinned")), homeReasonFacts(row, "Pinned", HomeFacts(null, null, null), null, small = false))
+        assertEquals(HomeFacts(null, null, null, listOf("Pinned")), homeReasonFacts(row, "Pinned", HomeFacts(null, null, null), null, small = false, console = false))
+    }
 }

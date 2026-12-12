@@ -1,5 +1,23 @@
 # TODO list
 
+## Layouts settings reorganised (feat/layouts-settings): checks owed
+
+Wired: each page's Info group (phone single screen only), Page title groups, Top row Tabs / Recent / Search, the Carousel end swipe; Extra info, Game info and Page title retired from the menus (kept only for the one-time migration). Setup simplified on the same branch: no page title / hints page, layout pages with only Layout, Orientation and Art type and the nx_nova reference screens as pictures, buttons in the bottom row, the menu pad hidden until its page, the d-pad stepping through a layout picture.
+
+- [ ] Docs (nx-redux-docs): Layouts section rewritten (Tabs / Every page, Top row, Button hints, Info and Page title groups, Games takes Game lists, Orientation's three values, the Carousel end swipe).
+- [ ] Settings' tablet check uses the whole window (Home's face rule): check it agrees with Home on the Fold unfolded and a tablet near the 600 dp line.
+- [ ] sameSettingsRow could compare SettingsRow.info / title if rows ever follow an Info or Page title group.
+- [ ] Device look on the Nova, the Fold folded and unfolded (Info rows leave on the tablet), nx_333: Info toggles in captions and name lines, Home's reasons without time, title parts hidden in place, the lone tab word, hidden Recent / Search icons, the Carousel end swipe (Home, a tab, the Games tab).
+- [ ] Carousel end swipe "settled" is the selection resting 350 ms (CAROUSEL_SETTLE_MS): tune on the device if a long glide lets a swipe through.
+- [ ] A game with an RA set and no stored genre, Details on and Achievements off: no "Game" stand-in, so its caption and header line are empty (gameInfoLines decides the stand-in before the Info filter).
+- [ ] Home's Carousel end count uses the whole-window tablet check (MainMenuScreen) while Home's face uses the body frame: near the 600 dp line the end swipe may fire a card early or late.
+- [ ] Docs (nx-redux-docs): First setup rewritten: no Page title and button hints page, the layout pages' rows (Layout, Orientation, Art type) and pictures, the Fetch artwork page (named links, Fetch now / Skip), the menu pad from its own page on, the buttons in the bottom row.
+- [ ] Setup on the AYANEO and a tablet: the bottom row's buttons and hints, a layout page's side picture (600 dp or wider) or the picture under the rows, the d-pad stepping through it.
+- [ ] Reference screens: Home's shots are a first run (no play history on nx_nova); recapture with a played library if onboarding should show one. Settings → Layouts still shows the old onboarding_* captures.
+- [ ] A DS game on a phone without the mic button: MENU alone, no well (the skin row fix); check a 3DS and a Dreamcast pad (pairs losing a button) on the Fold.
+- [ ] Setup resumed on Accent, Kids or Done after a kill (customise answered Yes) keeps the menu pad hidden until the menu: startMain marks customise only for steps before Accent.
+- [ ] Quick d-pad presses through a layout picture each cancel the step before (a third of the room per press, less when pressed fast); accumulate a target if it feels short.
+
 ## Extra folder games' art in the home console folder (feat/extra-art-home-media): checks and follow-ups owed
 
 - [ ] Device check by hand: an extra offline (SD card ejected) keeps its art in `.sources` through a rescan or a bulk

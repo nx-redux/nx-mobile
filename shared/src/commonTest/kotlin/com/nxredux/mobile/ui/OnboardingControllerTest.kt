@@ -14,7 +14,6 @@ import com.nxredux.mobile.ui.OnboardingStep.TEXT_SIZE
 import com.nxredux.mobile.ui.OnboardingStep.TAB_CONSOLES
 import com.nxredux.mobile.ui.OnboardingStep.TAB_HOME
 import com.nxredux.mobile.ui.OnboardingStep.TAB_TOOLS
-import com.nxredux.mobile.ui.OnboardingStep.TITLE
 import com.nxredux.mobile.ui.OnboardingStep.RA_DOWNLOAD
 import com.nxredux.mobile.ui.OnboardingStep.RA_SIGN_IN
 import com.nxredux.mobile.ui.OnboardingStep.SAVE_FORMATS
@@ -88,29 +87,26 @@ class OnboardingControllerTest {
         assertEquals(TEXT_SIZE, c.step)
         assertEquals(Pair(0, 0), c.position())
         assertEquals(WELCOME, c.back())
-        assertTrue(TEXT_SIZE !in onboardingSteps(OnboardingContext(customise = true, padPage = true, buttons = true)))
+        assertTrue(TEXT_SIZE !in onboardingSteps(OnboardingContext(customise = true, padPage = true)))
     }
 
     @Test fun customisingAddsItsPagesByThePadContext() {
-        fun steps(padPage: Boolean, buttons: Boolean) = onboardingSteps(OnboardingContext(handheld = false, customise = true, padPage = padPage, buttons = buttons))
+        fun steps(padPage: Boolean) = onboardingSteps(OnboardingContext(handheld = false, customise = true, padPage = padPage))
         val tabs = listOf(TAB_HOME, TAB_CONSOLES, TAB_COLLECTIONS, TAB_TOOLS, GAME_LISTS)
-        assertEquals(listOf(HANDHELD, IMPORT_SAVES, ARTWORK, RA_SIGN_IN, CUSTOMISE, PAD, TITLE) + tabs + listOf(ACCENT, DONE), steps(padPage = true, buttons = true))
-        assertEquals(listOf(HANDHELD, IMPORT_SAVES, ARTWORK, RA_SIGN_IN, CUSTOMISE, PAD) + tabs + listOf(ACCENT, DONE), steps(padPage = true, buttons = false))   // pad off, no controller
-        assertEquals(listOf(HANDHELD, IMPORT_SAVES, ARTWORK, RA_SIGN_IN, CUSTOMISE, TITLE) + tabs + listOf(ACCENT, DONE), steps(padPage = false, buttons = true))   // a controller
+        assertEquals(listOf(HANDHELD, IMPORT_SAVES, ARTWORK, RA_SIGN_IN, CUSTOMISE, PAD) + tabs + listOf(ACCENT, DONE), steps(padPage = true))
+        assertEquals(listOf(HANDHELD, IMPORT_SAVES, ARTWORK, RA_SIGN_IN, CUSTOMISE) + tabs + listOf(ACCENT, DONE), steps(padPage = false))   // a controller
         assertEquals(listOf(HANDHELD, IMPORT_SAVES, ARTWORK, RA_SIGN_IN, CUSTOMISE, ACCENT, DONE), onboardingSteps(OnboardingContext(handheld = false, customise = false)))
     }
 
     // the step list follows a changed context; next() and back() go on from where it is, even off the list.
     @Test fun nextFollowsAContextChangedMidWay() {
         val c = OnboardingController()
-        c.context = OnboardingContext(handheld = false, customise = true, padPage = true, buttons = true)
+        c.context = OnboardingContext(handheld = false, customise = true, padPage = true)
         c.startMain(resume = PAD)
-        c.context = c.context.copy(buttons = false)   // the pad turned off on PAD
+        c.context = c.context.copy(padPage = false)   // a controller now: PAD is off the list
         assertEquals(TAB_HOME, c.next())
-        c.context = c.context.copy(padPage = false, buttons = true)   // a controller now: PAD is off the list
-        c.startMain(resume = TITLE)
-        c.context = c.context.copy(buttons = false)   // and gone again: TITLE is off the list
-        assertEquals(TAB_HOME, c.next())
+        assertEquals(TAB_HOME, storedOnboardingStep("TITLE"))   // a title page stored by an older build resumes at the next page
+        assertEquals(PAD, storedOnboardingStep("PAD")); assertEquals(null, storedOnboardingStep(null))
         c.startMain(resume = TAB_HOME)
         assertEquals(CUSTOMISE, c.back())
     }
@@ -118,11 +114,11 @@ class OnboardingControllerTest {
     // a page the context took off the list still counts where it stands, never "Step 0".
     @Test fun positionCountsAStepOffTheList() {
         val c = OnboardingController()
-        c.context = OnboardingContext(handheld = false, customise = true, padPage = false, buttons = true)
-        c.startMain(resume = TITLE)
+        c.context = OnboardingContext(handheld = false, customise = true, padPage = true)
+        c.startMain(resume = PAD)
         val (n, m) = c.position()
-        c.context = c.context.copy(buttons = false)   // rotated: TITLE no longer applies
-        assertEquals(Pair(n, m), c.position())        // TITLE kept in place and in the total
+        c.context = c.context.copy(padPage = false)   // a controller now: PAD no longer applies
+        assertEquals(Pair(n, m), c.position())        // PAD kept in place and in the total
     }
 
     // The bottom screen question sits right after the text size (before the folder steps), unnumbered; it is not in the
@@ -132,7 +128,7 @@ class OnboardingControllerTest {
             listOf(HANDHELD, IMPORT_SAVES, ARTWORK, RA_SIGN_IN, CUSTOMISE, ACCENT, DONE),
             onboardingSteps(OnboardingContext(handheld = false)),
         )
-        assertTrue(BOTTOM_SCREEN !in onboardingSteps(OnboardingContext(customise = true, padPage = true, buttons = true)))
+        assertTrue(BOTTOM_SCREEN !in onboardingSteps(OnboardingContext(customise = true, padPage = true)))
         val c = OnboardingController()
         c.startTextSize()
         c.startBottomScreen()

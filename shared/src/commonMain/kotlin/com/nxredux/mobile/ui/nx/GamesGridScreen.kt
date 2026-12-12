@@ -118,12 +118,15 @@ internal fun GamesGridScreen(
     onColumns: (Int) -> Unit, line: () -> List<InfoLine>, place: () -> String?,
     modifier: Modifier = Modifier, layoutKey: Any? = null, art: GridArt = GridArt.SQUARE,
     console: Boolean = false,   // the Games tab's: the console in the name line's second line
+    nameShown: Boolean = true,   // the selected game's name drawn (Page title → Name; hidden, left out)
+    consoleShown: Boolean = true,   // the Games tab's console before the facts drawn (Page title → Console; hidden, left out)
+    header: Boolean = true,   // the name line at all: with everything in it hidden it goes and the grid takes its room
     tablet: TabletGameFacts? = null,   // a tablet: Home's details area over the grid ([TabletGameDetails]), no name line
     onFrame: (HomeFrame) -> Unit = {},  // the body's frame as laid out: whether this page is a tablet's
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         // The name line two lines: the name whole on the first, the stats under it ([GamesTopBlock]).
-        val frame = homeFrameHere(squareIsPortrait = true)?.copy(twoLineName = true) ?: return@BoxWithConstraints
+        val frame = homeFrameHere(squareIsPortrait = true)?.let { it.copy(twoLineName = true, nameLine = it.nameLine && header) } ?: return@BoxWithConstraints
         LaunchedEffect(frame, onFrame) { onFrame(frame) }
         val home = remember(frame) { homeUnits(frame) }
         val u = remember(home, art) { gamesGridUnits(home, art) }
@@ -148,7 +151,7 @@ internal fun GamesGridScreen(
             else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = TILE_RADIUS, modifier = at)
         }
         if (tv) entries.getOrNull(selection())?.let { TabletGameDetails(it, tablet!!, u) }
-        else GamesTopBlock(entries, selection, line, place, u, console)
+        else GamesTopBlock(entries, selection, line, place, u, console, nameShown, consoleShown)
     }
 }
 
@@ -187,9 +190,12 @@ internal fun TabletGameDetails(entry: Listed, facts: TabletGameFacts, u: HomeUni
 internal fun TabGridScreen(
     tiles: List<GridTile>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     onColumns: (Int) -> Unit, square: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null, title: Boolean = true,
+    titleShown: TitleShown = TitleShown.ALL,   // the tab's Page title: its name and count
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+        // The name line goes with its Name and Count both hidden, the grid taking its room.
+        val frame = homeFrameHere(squareIsPortrait = true)?.let { it.copy(nameLine = it.nameLine && tabGridNameLineShown(titleShown)) }
+            ?: return@BoxWithConstraints
         // Tools: the drawer's smaller fixed tiles, the block centred ([toolsGridUnits]); the rest Home's landscape units.
         val small = smallScreen()
         val u = remember(frame, square, tiles.size, small) { homeUnits(frame).let { if (square) toolsGridUnits(it, tiles.size, small) else gamesGridUnits(it, GridArt.LANDSCAPE) } }
@@ -202,7 +208,7 @@ internal fun TabGridScreen(
         UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, lit, focused, at ->
             MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at, focused)
         }
-        if (title && u.nameLine) TabGridNameLine(tiles, selection, u)
+        if (title && u.nameLine) TabGridNameLine(tiles, selection, u, titleShown)
     }
 }
 
@@ -237,9 +243,12 @@ internal fun toolsCentred(g: HomeGridGeometry, u: HomeUnits, count: Int, across:
     return if (blockH >= room) g else g.copy(top = g.top + (room - blockH) / 2)
 }
 
+/** Whether a Consoles, Collections or Tools Grid keeps its name line: its Name or its Count shows. */
+internal fun tabGridNameLineShown(shown: TitleShown): Boolean = shown.name || shown.count
+
 /** [TabGridScreen]'s name line: the selected tile's name, then its games or a tool's place, as Home Grid's line. */
 @Composable
-private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: HomeUnits) {
+private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: HomeUnits, shown: TitleShown) {
     val at = selection()
     val t = gridTitle(tiles.getOrNull(at), placeLabel(at, tiles.size)) ?: return
     val after = t.label ?: t.count?.let { gamesLabel(it) }
@@ -249,7 +258,7 @@ private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: Home
         Modifier.homeNameLine(u, inset.start, inset.end),
         contentAlignment = Alignment.CenterStart,
     ) {
-        HomeDetailsLine(t.name, HomeKind.ALL_GAMES, HomeFacts(null, null, null, listOfNotNull(after)), badge = false)
+        HomeDetailsLine(t.name, HomeKind.ALL_GAMES, HomeFacts(null, null, null, listOfNotNull(after)), badge = false, shown = shown)
     }
 }
 
@@ -302,7 +311,7 @@ internal fun UnitTileGrid(
     // The window of rows moves a row at a time, not every frame.
     val shown by remember(scroll, gridRows, g, tileH, pitch) { derivedStateOf { gamesGridRowsShown(scroll.value, gridRows, g, tileH, pitch) } }
 
-    val clipTop = homeGridClipTop()
+    val clipTop = homeGridClipTop(u)
     Box(Modifier.fillMaxWidth().height(g.viewBottom.dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-scroll.value - clipTop).dp.toPx() }) {
             for (r in shown) for (k in 0 until across) {
@@ -320,7 +329,7 @@ internal fun UnitTileGrid(
     // The two fades, each only with more of the grid beyond it.
     val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
     val more by remember(scroll, maxScroll) { derivedStateOf { scroll.value < maxScroll - 0.5f } }
-    if (scrolled) HomeTopFade(g.viewTop, top = homeDetailsTop(u))
+    if (scrolled) HomeTopFade(g.viewTop, top = homeTopFadeTop(u))
     HomeBottomFade(g.viewBottom, fade = more)
 }
 
@@ -355,7 +364,9 @@ private val TILE_RADIUS = 8.dp
  * title) and its stats line ([line]: achievements, details, play time), so the name keeps the first line whole.
  */
 @Composable
-private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, console: Boolean) {
+private fun GamesTopBlock(
+    entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, console: Boolean, nameShown: Boolean, consoleShown: Boolean,
+) {
     if (!u.nameLine) return
     val entry = entries.getOrNull(selection()) ?: return
     val colors = LocalNxColors.current
@@ -364,18 +375,21 @@ private fun GamesTopBlock(entries: List<Listed>, selection: () -> Int, line: () 
         Modifier.homeNameLine(u, u.insetStart.dp, u.insetEnd.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
+        // A row goes only with all of it hidden; a hidden part of a row that stays leaves no gap.
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HomeNameText(entry.shown, colors.accent, Modifier.weight(1f, fill = false))
+            val placed = place()
+            if (nameShown || placed != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                if (nameShown) HomeNameText(entry.shown, colors.accent, Modifier.weight(1f, fill = false))
                 // At the name's size, so the line sits level, after the separator dot.
-                place()?.let {
-                    HomeNameText(INFO_SEPARATOR + it, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
+                placed?.let {
+                    HomeNameText((if (nameShown) INFO_SEPARATOR else "") + it, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val facts = line()
+            val facts = line()
+            val consoleDrawn = console && consoleShown
+            if (consoleDrawn || facts.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                 // The console, then the stats after the separator dot, as the stats' own segments are parted.
-                if (console) Text(
+                if (consoleDrawn) Text(
                     entry.system.displayName + if (facts.isNotEmpty()) INFO_SEPARATOR else "", color = colors.hint, fontFamily = font,
                     fontWeight = FontWeight.SemiBold, fontSize = homeSp(12f), lineHeight = homeSp(16f), maxLines = 1, softWrap = false,
                 )

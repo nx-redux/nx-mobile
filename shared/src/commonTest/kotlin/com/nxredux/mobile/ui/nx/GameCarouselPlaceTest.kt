@@ -146,34 +146,33 @@ class GameCarouselPlaceTest {
     private val genre = InfoLine(InfoKind.GENRE, "Platform")
     private val release = InfoLine(InfoKind.RELEASE, "2003 · Konami")
 
-    private fun shown(info: List<InfoLine>, facts: List<InfoLine>, achievements: Boolean, max: Int) =
-        gameCaptionRows(stackCaptionRows(info), gameListHeaderLine(facts, achievements), max)
+    private fun shown(info: List<InfoLine>, facts: List<InfoLine>, max: Int) =
+        gameCaptionRows(stackCaptionRows(info), gameListHeaderLine(facts), max)
 
-    // At one row the caption is the page title's line: played, the play time; else Game info's choice, the
-    // achievements, or the details where the achievements have none; nothing known, the "Game" tag.
+    // At one row the caption is the page title's line: played, the play time; else the details, else the
+    // achievements; nothing on, the name alone.
     @Test fun one_row_is_the_page_titles_line() {
-        val facts = listOf(ach, next, genre, release)
-        assertEquals(listOf(listOf(time)), shown(listOf(ach, next, time), facts + time, achievements = true, max = 1))
-        assertEquals(listOf(listOf(ach, next)), shown(listOf(ach, next), facts, achievements = true, max = 1))
-        assertEquals(listOf(listOf(genre, release)), shown(listOf(genre, release), facts, achievements = false, max = 1))
-        assertEquals(listOf(listOf(genre, release)), shown(emptyList(), listOf(genre, release), achievements = true, max = 1))
-        assertEquals(listOf(listOf(InfoLine(InfoKind.GENRE, "Game"))), shown(emptyList(), emptyList(), achievements = false, max = 1))
+        val facts = listOf(genre, release, ach, next)
+        assertEquals(listOf(listOf(time)), shown(listOf(genre, release, ach, next, time), facts + time, max = 1))
+        assertEquals(listOf(listOf(genre, release)), shown(listOf(genre, release, ach, next), facts, max = 1))
+        assertEquals(listOf(listOf(ach, next)), shown(listOf(ach, next), listOf(ach, next), max = 1))
+        assertEquals(emptyList(), shown(emptyList(), emptyList(), max = 1))
     }
 
     // Short of room the release goes first, then the genre; the play time and the achievements stay; all fit, all show.
     @Test fun the_details_go_before_the_stats() {
         val details = listOf(genre, release, time)
         val facts = listOf(genre, release, time)
-        assertEquals(listOf(listOf(genre), listOf(release), listOf(time)), shown(details, facts, achievements = false, max = 3))
-        assertEquals(listOf(listOf(genre), listOf(time)), shown(details, facts, achievements = false, max = 2))
+        assertEquals(listOf(listOf(genre), listOf(release), listOf(time)), shown(details, facts, max = 3))
+        assertEquals(listOf(listOf(genre), listOf(time)), shown(details, facts, max = 2))
         // Unplayed: the details are the title's line, both kept.
-        assertEquals(listOf(listOf(genre), listOf(release)), shown(listOf(genre, release), listOf(genre, release), achievements = false, max = 2))
+        assertEquals(listOf(listOf(genre), listOf(release)), shown(listOf(genre, release), listOf(genre, release), max = 2))
         // Achievements and the play time: two rows, both kept at two.
-        assertEquals(listOf(listOf(ach, next), listOf(time)), shown(listOf(ach, next, time), listOf(ach, next, time), achievements = true, max = 2))
+        assertEquals(listOf(listOf(ach, next), listOf(time)), shown(listOf(ach, next, time), listOf(ach, next, time), max = 2))
     }
 
-    // Extra info off: no info and no line, so the caption is the name alone at any row count.
-    @Test fun extra_info_off_draws_the_name_alone() {
+    // Every Info toggle off: no info and no line, so the caption is the name alone at any row count.
+    @Test fun every_toggle_off_draws_the_name_alone() {
         for (max in 1..3) assertEquals(emptyList(), gameCaptionRows(emptyList(), emptyList(), max))
     }
 
@@ -226,5 +225,31 @@ class GameCarouselPlaceTest {
             assertTrue(none.g.itemH <= maxOf(area - 2 * CAROUSEL_BLOCK_MARGIN, with.itemH) + 0.01f, "$area $w $aspect")
             assertEquals((area - none.g.itemH) / 2, none.selTop, 0.01f)
         }
+    }
+
+    // The Games tab's console line over a caption's name keeps its room while its Name is hidden (drawn empty), so the
+    // name and the card never move; off the tab, or with no name, there is none.
+    @Test fun a_row_without_a_console_line_keeps_no_room() {
+        assertEquals(false, captionOverReserved(GameCaption(over = { null }, oneRow = false), title = "Sonic"))   // Home's All games card
+        assertEquals(true, captionOverReserved(GameCaption(over = { "Mega Drive" }, oneRow = false), title = "Sonic"))
+        assertEquals(false, captionOverReserved(GameCaption(over = null, oneRow = false), title = "Sonic"))
+        assertEquals(false, captionOverReserved(null, title = "Sonic"))
+        assertEquals(false, captionOverReserved(GameCaption(over = { "Mega Drive" }, oneRow = false), title = null))
+    }
+
+    // The head a caption is placed by: only the console line and name it draws, a gap between; none, minus the gap
+    // the first info row would put after it, so the rows start at the caption's top.
+    @Test fun a_caption_head_counts_only_its_shown_lines() {
+        assertEquals(20f + 6f + 30f, captionHeadH(listOf(20f, 30f), gap = 6f))
+        assertEquals(30f, captionHeadH(listOf(30f), gap = 6f))
+        assertEquals(-6f, captionHeadH(emptyList(), gap = 6f))
+        assertEquals(18f, captionDrawnHeight(captionHeadH(emptyList(), gap = 6f), listOf(18f), gap = 6f))
+    }
+
+    // A hidden console line or game name is not drawn: the caption's lines close up under the card.
+    @Test fun hidden_caption_lines_close_up() {
+        assertEquals(CaptionLines(over = false, name = false), captionLines(GameCaption(over = { null }, oneRow = false, nameShown = false), title = "Sonic"))
+        assertEquals(CaptionLines(over = true, name = true), captionLines(GameCaption(over = { "Mega Drive" }, oneRow = false), title = "Sonic"))
+        assertEquals(CaptionLines(over = false, name = true), captionLines(null, title = "Sonic"))
     }
 }

@@ -19,14 +19,17 @@ import androidx.compose.ui.unit.dp
  */
 internal const val SCREEN_EDGE = 12f
 
+/** The thin black frame a framed screen (a controller or the pad skin) draws round every page, dp, in place of [SCREEN_EDGE]. */
+internal const val FRAMED_SCREEN_EDGE = 5f
+
 /**
  * With a controller or inside a pad skin's frame, on any screen: the frame and its bezel being a margin already, only
- * a highlight's room ([nxListInset]) and a hair.
+ * [FRAMED_SCREEN_EDGE], a highlight's room ([nxListInset]) and a hair, so the pill clears the frame.
  */
-internal const val PAGE_INSET_FRAMED = 15f
+internal const val PAGE_INSET_FRAMED = 20f
 
-/** A touch-only device's side inset, dp, on any screen: the framed one and [SCREEN_EDGE], the margin on every side. */
-internal const val PAGE_INSET_TOUCH = PAGE_INSET_FRAMED + SCREEN_EDGE
+/** A touch-only device's side inset, dp, on any screen: [SCREEN_EDGE], a highlight's room ([nxListInset]) and a hair. */
+internal const val PAGE_INSET_TOUCH = 27f
 
 /** One side's inset from the screen's edge, dp: the page [inset], or the camera [cutout] on that side when deeper. */
 internal fun pageInsetSide(inset: Float, cutout: Float): Float = maxOf(inset, cutout)
