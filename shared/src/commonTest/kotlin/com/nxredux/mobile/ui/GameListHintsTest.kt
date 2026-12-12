@@ -76,7 +76,8 @@ class GameListHintsTest {
     @Test fun theMenuRowsHintsFollowButtonHintsNotPageTitle() {
         val home = Screen.Systems(listOf(MenuTab(MenuCategory.HOME, emptyList()), MenuTab(MenuCategory.TOOLS, emptyList())))
         for (title in listOf(false, true)) for (hints in listOf(false, true)) for (mode in com.nxredux.mobile.ui.nx.FooterMode.entries) {
-            val c = com.nxredux.mobile.ui.nx.launcherChromeFor(title, hints, mode)
+            val toggles = com.nxredux.mobile.ui.nx.LayoutToggles(titles = if (title) emptyMap() else com.nxredux.mobile.settings.TitlePage.entries.associateWith { com.nxredux.mobile.ui.nx.TitleShown(name = false, count = false) })
+            val c = com.nxredux.mobile.ui.nx.launcherChromeFor(hints, mode, toggles = toggles)
             val buttons = mode == com.nxredux.mobile.ui.nx.FooterMode.HINTS
             assertEquals(hints && buttons, menuRowHintsShown(c.buttonHints, c.noBar, home), "title=$title hints=$hints $mode")
             assertFalse(menuRowHintsShown(c.buttonHints, c.noBar, home.copy(search = "")), "title=$title hints=$hints $mode typing")

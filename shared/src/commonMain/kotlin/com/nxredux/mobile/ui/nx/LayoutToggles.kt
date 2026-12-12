@@ -1,0 +1,47 @@
+package com.nxredux.mobile.ui.nx
+
+import com.nxredux.mobile.settings.InfoElement
+import com.nxredux.mobile.settings.InfoKey
+import com.nxredux.mobile.settings.InfoPage
+import com.nxredux.mobile.settings.TitleElement
+import com.nxredux.mobile.settings.TitleKey
+import com.nxredux.mobile.settings.TitlePage
+
+/** One page's Info group: which parts of a game's info its layouts draw. */
+data class InfoShown(val details: Boolean, val description: Boolean, val achievements: Boolean, val playTime: Boolean) {
+    companion object {
+        val ALL = InfoShown(details = true, description = true, achievements = true, playTime = true)
+        val NONE = InfoShown(details = false, description = false, achievements = false, playTime = false)
+    }
+}
+
+/** One page's Page title group: whether its name and its count draw (hidden, their room stays). */
+data class TitleShown(val name: Boolean, val count: Boolean) {
+    companion object { val ALL = TitleShown(name = true, count = true) }
+}
+
+/**
+ * The Layouts switches the menus draw by, decoded once from the settings ([layoutToggles]) so moving through a menu
+ * reads none of them.
+ */
+data class LayoutToggles(
+    val home: InfoShown = InfoShown.ALL, val games: InfoShown = InfoShown.ALL, val switcher: InfoShown = InfoShown.ALL,
+    val titles: Map<TitlePage, TitleShown> = emptyMap(),
+    val tabWords: Boolean = true, val recentIcon: Boolean = true, val searchIcon: Boolean = true,
+) {
+    fun title(page: TitlePage): TitleShown = titles[page] ?: TitleShown.ALL
+
+    /** The Info groups apply on a phone's [single] screen only: on a tablet or two screens everything shows. */
+    fun phone(single: Boolean): LayoutToggles = if (single) this else copy(home = InfoShown.ALL, games = InfoShown.ALL, switcher = InfoShown.ALL)
+
+    companion object { val ALL = LayoutToggles() }
+}
+
+fun layoutToggles(infoHidden: Set<InfoKey>, titleHidden: Set<TitleKey>, tabWords: Boolean, recentIcon: Boolean, searchIcon: Boolean): LayoutToggles {
+    fun info(page: InfoPage): InfoShown {
+        fun on(e: InfoElement) = InfoKey(page, e) !in infoHidden
+        return InfoShown(on(InfoElement.DETAILS), on(InfoElement.DESCRIPTION), on(InfoElement.ACHIEVEMENTS), on(InfoElement.PLAY_TIME))
+    }
+    val titles = TitlePage.entries.associateWith { p -> TitleShown(TitleKey(p, TitleElement.NAME) !in titleHidden, TitleKey(p, TitleElement.COUNT) !in titleHidden) }
+    return LayoutToggles(info(InfoPage.HOME), info(InfoPage.GAMES), info(InfoPage.SWITCHER), titles, tabWords, recentIcon, searchIcon)
+}

@@ -763,7 +763,7 @@ class AppState(
     /** The launcher screens' chrome in effect: the settings under [footerMode], the rule App draws by. */
     internal fun launcherChrome(): LauncherChrome =
         deps.settings.let { s ->
-            launcherChromeFor(s.menuPageTitle, s.menuButtonHints, footerMode, s.menuExtraInfo, s.showNetplayHint, homeStats = s.menuHomeStats)
+            launcherChromeFor(s.menuButtonHints, footerMode, s.showNetplayHint, homeStats = s.menuHomeStats)
         }
 
     private val _nav = MutableStateFlow(NavStep())

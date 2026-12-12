@@ -10,8 +10,8 @@ import kotlin.test.assertTrue
 class GameListTopStatsTest {
     // Two screens: the top screen shows the game's stats, so the list's title keeps its name alone, as Extra info off.
     @Test fun the_dual_game_list_drops_the_games_stats_only() {
-        val chrome = LauncherChrome(listTitle = true, extraInfo = true, buttonHints = false)
-        assertEquals(chrome.copy(extraInfo = false), gameListChrome(chrome, dual = true))
+        val chrome = LauncherChrome(buttonHints = false)
+        assertEquals(chrome.copy(toggles = chrome.toggles.copy(games = com.nxredux.mobile.ui.nx.InfoShown.NONE)), gameListChrome(chrome, dual = true))
         assertEquals(chrome, gameListChrome(chrome, dual = false))
     }
 

@@ -576,7 +576,8 @@ internal fun gameListHeaderFor(gameInfo: Map<String, GameInfo>, now: Long, game:
     game?.let { gameListHeaderLine(gameInfoApart(gameInfo, now, it, meta), achievements) }.orEmpty()
 
 /** A game list's chrome on two screens ([dual]): Extra info off, since the top screen shows the selected game's stats. */
-internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChrome = if (dual) chrome.copy(extraInfo = false) else chrome
+internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChrome =
+    if (dual) chrome.copy(toggles = chrome.toggles.copy(games = com.nxredux.mobile.ui.nx.InfoShown.NONE)) else chrome
 
 /**
  * Whether a game list shows the panel's icon: where it is [available] ([gameListPanelIconAvailable]) and, on two

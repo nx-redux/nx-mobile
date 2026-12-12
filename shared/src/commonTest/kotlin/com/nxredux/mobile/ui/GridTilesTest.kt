@@ -443,7 +443,7 @@ class GridTilesTest {
         val signedIn = mapOf(game.game.path to unplayed.copy(ra = RaProgress(0, 47, next = "Mechanical Missiles")))
         // What a game list draws under a chrome ([GamesPage]: [gameListChrome], [launcherGameInfo], [launcherGameMeta]).
         fun drawn(info: Map<String, GameInfo>, always: Boolean, extraInfo: Boolean, dual: Boolean): List<InfoLine> {
-            val chrome = gameListChrome(com.nxredux.mobile.ui.nx.LauncherChrome(extraInfo = extraInfo), dual)
+            val chrome = gameListChrome(com.nxredux.mobile.ui.nx.LauncherChrome(toggles = com.nxredux.mobile.ui.nx.LayoutToggles(games = if (extraInfo) com.nxredux.mobile.ui.nx.InfoShown.ALL else com.nxredux.mobile.ui.nx.InfoShown.NONE)), dual)
             return gameInfoFor(launcherGameInfo(info, chrome.extraInfo), now, game.game, full = true, launcherGameMeta(stored, always, chrome.extraInfo))
         }
         for (info in listOf(signedOut, signedIn)) for (always in listOf(false, true)) {

@@ -139,6 +139,8 @@ import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalFooterMode
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.launcherChromeFor
+import com.nxredux.mobile.ui.nx.LayoutToggles
+import com.nxredux.mobile.ui.nx.layoutToggles
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.nxScreenInsets
 import com.nxredux.mobile.ui.nx.LocalAppIcons
@@ -362,13 +364,13 @@ private fun ReleaseUndrawnPictures(state: AppState) {
 
 /**
  * The settings the launcher screens' look reads: Appearance → Accent and Secondary accent ([colors]; Auto follows the
- * accent), Layouts → Page title, Button hints, Extra info, Home stats and the Netplay hint (the chrome,
+ * accent), Layouts → Button hints, Home stats, the Netplay hint and the other Layouts switches ([toggles]) (the chrome,
  * [launcherChromeFor]), and Appearance → Text size ([optionText]).
  */
 internal data class MenuLook(
-    val colors: NxColors, val pageTitle: Boolean, val buttonHints: Boolean, val extraInfo: Boolean, val homeStats: Boolean,
+    val colors: NxColors, val buttonHints: Boolean, val homeStats: Boolean,
     val netplayHint: Boolean, val optionText: Float, val unselectedArt: UnselectedArt = UnselectedArt.DEFAULT,
-    val appIconStyle: AppIconStyle = AppIconStyle.DEFAULT,
+    val appIconStyle: AppIconStyle = AppIconStyle.DEFAULT, val toggles: LayoutToggles = LayoutToggles.ALL,
 )
 
 /** [MenuLook] from the settings. They are plain properties: every change republishes the screen, so it is re-read on each [screen]. */
@@ -379,8 +381,9 @@ internal fun rememberMenuLook(state: AppState, screen: Screen): MenuLook {
     return remember(screen, colors) {
         val st = state.settings
         MenuLook(
-            colors, st.menuPageTitle, st.menuButtonHints, st.menuExtraInfo, st.menuHomeStats,
+            colors, st.menuButtonHints, st.menuHomeStats,
             st.showNetplayHint, st.optionTextSize.ofListLabel, st.unselectedArt, st.appIconStyle,
+            layoutToggles(st.infoHidden, st.titleHidden, st.menuTabWords, st.menuRecentIcon, st.menuSearchIcon),
         )
     }
 }
@@ -392,7 +395,11 @@ internal fun rememberMenuLook(state: AppState, screen: Screen): MenuLook {
  */
 @Composable
 internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, touchscreen: Boolean, controller: Boolean, content: @Composable () -> Unit) {
-    val chrome = launcherChromeFor(look.pageTitle, look.buttonHints, footer, look.extraInfo, look.netplayHint, look.homeStats)
+    // The Info groups hold on a phone's single screen only: on two screens or a tablet everything shows.
+    val single = !state.dualMenu.collectAsState().value && !settingsTablet(splitWindow())
+    val chrome = remember(look, footer, single) {
+        launcherChromeFor(look.buttonHints, footer, look.netplayHint, look.homeStats, look.toggles.phone(single))
+    }
     val entry by state.textEntry.collectAsState()
     val nx = state.nxKeyboard
     val keyboard = remember(entry, nx) { PromptKeyboard(entry, state::keyboardTapField, state::promptAnswer, state::keyboardToggleReveal, state.textEntryConfirmLabel, nx) }

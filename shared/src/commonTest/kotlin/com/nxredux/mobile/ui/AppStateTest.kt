@@ -5386,19 +5386,19 @@ class AppStateTest {
         assertEquals(0, state.selection.value.index); assertEquals(MenuCategory.HOME, state.category())
     }
 
-    // Page title off follows the footer mode: touch only, no bar and the icons at the top; a controller, its hints.
+    // The chrome follows the footer mode: touch only, no bar and the icons at the top; a controller, its hints.
     // UP on a Carousel's row stays either way.
-    @Test fun page_title_off_touch_only_then_with_a_controller() = runTest {
+    @Test fun the_chrome_follows_touch_only_then_a_controller() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply {
-            menuPageTitle = false; menuButtonHints = true; menuStyles = LIST_TABS + mapOf(MenuCategory.CONSOLES to MenuStyle.CAROUSEL)
+            menuButtonHints = true; menuStyles = LIST_TABS + mapOf(MenuCategory.CONSOLES to MenuStyle.CAROUSEL)
         }
         val state = stateWithTools(FakeCheatDbPlatform(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), settings = settings)
         state.onFooterMode(FooterMode.BUTTONS)                           // no controller, no pad: touch only
-        assertEquals(LauncherChrome(listTitle = false, buttonHints = true, noBar = true, netplayHint = false), state.launcherChrome())
+        assertEquals(LauncherChrome(buttonHints = true, noBar = true, netplayHint = false), state.launcherChrome())
         state.onConsoles()
         state.onButton(NxButton.UP); assertEquals(0, state.selection.value.index)   // a row's UP: stays
         state.onFooterMode(FooterMode.HINTS)                             // a controller connects: the tabs stay, the hints beside them
-        assertEquals(LauncherChrome(listTitle = false, buttonHints = true), state.launcherChrome())
+        assertEquals(LauncherChrome(buttonHints = true), state.launcherChrome())
         state.onButton(NxButton.UP); assertEquals(0, state.selection.value.index)
     }
 
