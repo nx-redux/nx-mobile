@@ -1,5 +1,6 @@
 package com.nxredux.mobile.runner
 
+import com.nxredux.mobile.options.AudioOptions
 import android.os.SystemClock
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +43,10 @@ internal interface ShortcutsMicHost : GameScreenHost {
     fun quitGame(chosen: Boolean, autoState: Boolean)
     fun saveToSlot(slot: Int)
     fun loadFromSlot(slot: Int)
+    /** The game's frontend values: its Game Settings → Audio → Mic button ([AudioOptions.MIC_BUTTON]) among them. */
+    val frontendValues: Map<String, String>
+    fun applyFrontend(values: Map<String, String>)
+    fun persistGameKey(key: String, value: String, failure: String)
 }
 
 /**
@@ -129,7 +134,7 @@ internal class ShortcutsMicController(
     fun onShortcut(action: ShortcutAction, down: Boolean) {
         // Hidden, nothing on the pad would show the mic is on: the binding says where to show it instead.
         if (action == ShortcutAction.TOGGLE_MIC) {
-            if (down && mic != null) { if (host.settings.micButtonShown) toggleMic() else host.toast("Show the mic button from the Mic tile first") }
+            if (down && mic != null) { if (buttonShown()) toggleMic() else host.toast("Show the mic button in Game Settings → Audio or from the Mic tile first") }
             return
         }
         when (host.speed.onAction(action, down)) {
@@ -232,21 +237,31 @@ internal class ShortcutsMicController(
 
     /**
      * The pad's fixed mic button ([PadMic]): the session's Mic toggle on DS / 3DS while the Mic tile shows it
-     * ([com.nxredux.mobile.settings.AppSettings.micButtonShown]), hidden in netplay; null otherwise.
+     * (the game's Mic button row, [AudioOptions.MIC_BUTTON]), hidden in netplay; null otherwise.
      */
     fun padMic(): PadMic? = padMicState.value
 
     /** The panels' Mic tile: the mic button shown; null (no tile) off DS / 3DS and in netplay ([MicControl.shown]). */
-    fun micTile(): Boolean? = mic?.takeIf { it.shown }?.let { host.settings.micButtonShown }
+    fun micTile(): Boolean? = mic?.takeIf { it.shown }?.let { buttonShown() }
 
-    /**
-     * The Mic tile: the pad's mic button [shown] or hidden, kept for every game. Hidden turns the mic off (the Toggle mic
-     * binding waits for the button too) and the skin closes its row up without the button ([PadLayoutController] re-places it).
-     */
+    /** The game's Mic button row: the pad's mic button shown. */
+    private fun buttonShown(): Boolean = AudioOptions.micButtonShown(host.frontendValues)
+
+    /** The Mic tile: the game's Mic button row set to [shown] and saved to the game, as the row itself would be. */
     fun setMicButton(shown: Boolean) {
         if (mic == null) return
-        host.settings.micButtonShown = shown
-        if (!shown) setMic(false) else applyMic()
+        val value = AudioOptions.micButtonToggled(shown)
+        host.applyFrontend(host.frontendValues + (AudioOptions.MIC_BUTTON to value))
+        host.persistGameKey(AudioOptions.MIC_BUTTON, value, "Could not save the mic button")
+    }
+
+    /**
+     * The game's Mic button changed (the row or the tile): hidden turns the mic off (the Toggle mic binding waits for the
+     * button too) and the skin closes its row up without the button ([PadLayoutController] re-places it).
+     */
+    fun onMicButtonChanged() {
+        if (mic == null) return
+        if (!buttonShown()) setMic(false) else applyMic()
         host.activity.findViewById<View?>(R.id.root)?.post { renderer.relayoutFrontend() }
     }
 
@@ -281,7 +296,7 @@ internal class ShortcutsMicController(
     fun applyMic() {
         val m = mic ?: return
         pushMicSource()
-        padMicState.value = if (m.shown && host.settings.micButtonShown) PadMic(m.on, ::toggleMic) else null
+        padMicState.value = if (m.shown && buttonShown()) PadMic(m.on, ::toggleMic) else null
         menu.menuModel?.let(menu::publishSpeed)
         dual.refreshDualPanel()
     }

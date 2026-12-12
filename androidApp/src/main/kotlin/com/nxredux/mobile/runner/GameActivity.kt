@@ -1818,6 +1818,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override fun applyFrontend(values: Map<String, String>) {
         val oldSegaSetting = frontendValues[PadOptions.SEGA_PAD] ?: SegaPadType.AUTO
         val oldBottomScreen = frontendValues[BottomScreenOptions.KEY]
+        val oldMicButton = AudioOptions.micButtonShown(frontendValues)
         val oldLocalWireless = localWirelessKey?.let { frontendValues[it] }
         val res3dKeys = res3d.console?.keys.orEmpty()
         val old3d = res3dKeys.map { frontendValues[it] }
@@ -1826,6 +1827,8 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         if (res3d.applies() && res3dKeys.map { values[it] } != old3d) res3d.offer(sizeChange = false)
         // Display → Bottom screen (the menu, live): the picture may move. Posted, as for the Sega pad.
         if (values[BottomScreenOptions.KEY] != oldBottomScreen) findViewById<View?>(R.id.root)?.post { dual.recheckPictureOn() }
+        // Audio → Mic button (the menu or the Mic tile, live): the pad's row and the mic follow.
+        if (AudioOptions.micButtonShown(values) != oldMicButton) shortcuts.onMicButtonChanged()
         // Multiplayer → Local Wireless (the menu, live).
         if (localWirelessKey?.let { values[it] } != oldLocalWireless) switchLocalWireless(values)
         val segaSetting = values[PadOptions.SEGA_PAD] ?: SegaPadType.AUTO
