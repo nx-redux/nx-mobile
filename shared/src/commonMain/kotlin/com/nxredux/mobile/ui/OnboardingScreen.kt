@@ -1,8 +1,5 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.LocalFooterMode
-import com.nxredux.mobile.ui.nx.LocalNxHintBarHidden
-import com.nxredux.mobile.ui.nx.hintBarDrawn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -171,11 +168,10 @@ internal fun SetupBlockPage(
                 ) { FramedPictureFit(picture, pictureAspect, maxWidth, maxHeight) }
             }
             // The bottom row: the buttons at its start, on the rows' text edge, the hints at its end in what they leave
-            // (one that no longer fits is left out, as the bar does). Touch only there are no hints: the buttons alone,
-            // kept off the screen's bottom edge.
-            val bar = hintBarDrawn(LocalFooterMode.current, LocalNxHintBarHidden.current, always = false)
+            // (one that no longer fits is left out, as the bar does); touch only, the buttons alone. Inside the screen's
+            // frame ([ScreenEdges], drawn over every page), so a button and its pad ring never run under it.
             Row(
-                Modifier.fillMaxWidth().heightIn(min = SETUP_BUTTON_TAP).padding(bottom = if (bar) 0.dp else SETUP_TOUCH_BOTTOM),
+                Modifier.fillMaxWidth().heightIn(min = SETUP_BUTTON_TAP).padding(bottom = setupBottom()),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (shown > 0) Box(Modifier.padding(start = plateStart + ringStep)) {
@@ -283,8 +279,9 @@ internal fun setupButtons(rows: List<NxSettingRow>, button: Boolean): Int {
 /** Between the step group (or a side picture) and the bottom row. */
 private val SETUP_BLOCK_GAP = 12.dp
 
-/** Touch only (no hints in the bottom row): its buttons' room off the screen's bottom edge. */
-internal val SETUP_TOUCH_BOTTOM = 16.dp
+/** A setup page's bottom row off the screen's bottom edge: the screen's frame ([screenFrame]) and a little more. */
+@Composable
+internal fun setupBottom(): Dp = screenFrame() + 4.dp
 
 /** Between the buttons and the first hint the bottom row has room for. */
 private val SETUP_BAR_GAP = 16.dp

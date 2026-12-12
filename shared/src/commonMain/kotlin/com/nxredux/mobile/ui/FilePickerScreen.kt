@@ -82,7 +82,7 @@ fun FilePickerScreen(
             quietRows = true,   // unlit folders in inkName
             fromLine = 0.5f,   // from half the body down, as setup's pages; its actions stay at the bottom
             // Touch only there is no hint bar under the actions: the setup pages' touch inset keeps them off the edge.
-            modifier = Modifier.padding(start = inset.pillStart, end = inset.pillEnd, bottom = if (touchOnly()) SETUP_TOUCH_BOTTOM else 0.dp),
+            modifier = Modifier.padding(start = inset.pillStart, end = inset.pillEnd, bottom = if (touchOnly()) setupBottom() else 0.dp),
         ) }
         screen.prompt?.let { NxTextPrompt("New folder", it, onDraft, onConfirm = { onHint(NxButton.A) }, onCancel = { onHint(NxButton.B) }) }
         screen.replace?.let { target ->
