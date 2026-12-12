@@ -142,9 +142,9 @@ private fun GameListCarousel(
         val oneRow = captionOneRow()
         val rows = remember(area, bodyW, cardAspect, nameH, rowH, oneRow) { if (oneRow) 1 else gameCaptionRowCount(area, bodyW, cardAspect, nameH, rowH) }
         val captionH = gameCaptionH(nameH, rowH, rows)
-        // A game list's synopsis where the box keeps room for it, from the box alone so no game moves the card.
+        // A game list's synopsis where the box keeps room for it (Description on), from the box alone so no game moves the card.
         val synopsisLineH = rememberCaptionLineHeights(nameStyle, infoStyle.copy(lineHeight = infoStyle.fontSize * CAPTION_SYNOPSIS_LINE)).second
-        val hasSynopsis = LocalGameCaption.current?.synopsis != null
+        val hasSynopsis = LocalGameCaption.current.let { it?.synopsis != null && it.synopsisShown }
         val synopsisLines = remember(area, bodyW, cardAspect, captionH, nameH, rowH, synopsisLineH, hasSynopsis) {
             if (hasSynopsis) gameSynopsisLines(area, bodyW, cardAspect, captionH, gameCaptionH(nameH, rowH, 1), synopsisLineH) else 0
         }
@@ -159,7 +159,9 @@ private fun GameListCarousel(
                 val top = (area - p.g.itemH) / 2
                 p.copy(selTop = top, captionTop = top + p.g.itemH + CAPTION_GAP, captionH = 0f, perGame = false)
             }
+            // A hidden name leaves the reserve taller than any caption drawn: the block centres on the one drawn.
             else -> gameCarouselPlace(area, bodyW, cardAspect, captionH + gameSynopsisH(synopsisLines, synopsisLineH), oneRowH)
+                .let { if (LocalGameCaption.current?.nameShown == false) it.copy(perGame = true) else it }
         }
         val g = place.g
         if (g.itemW <= 1f || g.itemH <= 1f || tiles.isEmpty()) return@BoxWithConstraints
@@ -406,11 +408,10 @@ class GameCaption(
     // The selected game's synopsis: a vertical stack's caption shows it upright ([StackCaption]), a horizontal one where
     // its box keeps room ([gameSynopsisLines]); null, none (Home's).
     val synopsis: (() -> String?)? = null,
-    // The page's Description on: the synopsis drawn. Off, a horizontal caption still counts its room, so the row
-    // never moves.
+    // The page's Description on: the synopsis drawn. Off, no room kept for it.
     val synopsisShown: Boolean = true,
-    // The lines the row's card is placed by: every element on ([com.nxredux.mobile.ui.captionLayoutInfo]), so an Info
-    // toggle changes what the caption draws, never where the card sits; null, those drawn.
+    // The lines the row's card is placed by: the elements the settings show, whether this game has them or not
+    // ([com.nxredux.mobile.ui.captionLayoutInfo]); null, those drawn.
     val layoutInfo: (() -> List<InfoLine>)? = null,
     val hidden: Boolean = false,   // no caption at all: the tablet's Home, whose top area has the details ([captionHidden])
     // The selected game's name under its card drawn (the Games page's Page title → Name); hidden, its row left out.
@@ -442,8 +443,8 @@ internal fun captionEmpty(): Boolean = LocalGameCaption.current?.empty == true
 internal fun captionOneRow(): Boolean = LocalGameCaption.current?.oneRow == true
 
 /**
- * Whether a caption keeps the Games tab's console line over its name ([GameCaption.over]): while the caption has a
- * name, whatever the line says now: the card is placed with it, hidden or not ([captionLines] draws it or not).
+ * Whether a caption keeps the console line over its name ([GameCaption.over], null where the settings hide it): while
+ * the caption has a name, whatever the line says for this game, so a row without one doesn't move the card.
  */
 internal fun captionOverReserved(caption: GameCaption?, title: String?): Boolean = caption?.over != null && title != null
 
@@ -451,8 +452,8 @@ internal fun captionOverReserved(caption: GameCaption?, title: String?): Boolean
 data class CaptionLines(val over: Boolean, val name: Boolean)
 
 /**
- * The rows [caption] draws: a hidden console line or name (the Games page's Console, Name) is left out and the rows
- * under it close up; the card is still placed as if it showed ([captionOverReserved]), so it never moves.
+ * The rows [caption] draws: a hidden console line or name (Page title's Console, Name) is left out, the rows under it
+ * close up, and the block centres on what is left ([captionHeadH]).
  */
 internal fun captionLines(caption: GameCaption?, title: String?): CaptionLines =
     CaptionLines(over = title != null && caption?.over?.invoke() != null, name = caption?.nameShown != false)

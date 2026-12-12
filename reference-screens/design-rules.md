@@ -82,8 +82,9 @@ The rules are in three layers, each adding to the one above:
   tabs.
 - Each page's Info group (Home, Games and every game list, the Game Switcher) hides game info element by element on a
   phone's single screen only; on a tablet and on two screens everything shows. A hidden title part (Page title group) is
-  left out: the rest of its row closes up, and a row goes only with all of it hidden; a card is still placed as if it
-  showed, so it never moves.
+  left out: the rest of its row closes up, and a row goes only with all of it hidden. A Carousel keeps room only for
+  what the settings show (title lines, info elements, Description), so the card and its caption centre on that; moving
+  between games never moves the card for a fact one game lacks.
 - Home on a game (Continue, a pin, a shelf game) with something to show adds the info icon at the end, on a small screen
   too, and an X Details hint: the game lists' Details panel on that game. A tool or a card selected: no icon, no hint.
 - The Layout panel opens right under the icons, wherever the top row puts them. Its option rows sit 6 under the layout

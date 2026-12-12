@@ -168,22 +168,22 @@ internal fun RowCaption(
     val infoRows = if (title != null) rowsOf(captionInfo()) else emptyList()
     val allFitted = rememberFittedCaptionRows(infoRows, infoStyle, 12.dp, avail, spare.dp)
     val (nameOnlyH, rowHs) = rememberCaptionHeights(title, nameStyle, nameLines, allFitted, infoStyle, availPx, badged)
-    // The Games tab's console over the name ([LocalGameCaption]), counted with it.
+    // The console line over the name ([LocalGameCaption]) and the name, counted only where the settings show them.
     val caption = LocalGameCaption.current
     val overShown = captionOverReserved(caption, title)
-    val overH = if (overShown) rememberCaptionLineHeights(nameStyle, infoStyle).second + rowGap.value else 0f
-    val nameH = nameOnlyH + overH
+    val overLineH = rememberCaptionLineHeights(nameStyle, infoStyle).second
+    val nameH = captionHeadH(listOfNotNull(overLineH.takeIf { overShown }, nameOnlyH.takeIf { caption?.nameShown != false }), rowGap.value)
     // The height the row is placed by: the caption's own, or as drawn with [layoutInfo]'s lines, measured the same way.
     val placedBy = layoutInfo ?: caption?.layoutInfo
     val laidRows = if (title != null && placedBy != null) rowsOf(placedBy()) else infoRows
     val laidFitted = rememberFittedCaptionRows(laidRows, infoStyle, 12.dp, avail, spare.dp)
     val laidHs = rememberCaptionHeights(title, nameStyle, nameLines, laidFitted, infoStyle, availPx, badged).second
-    val laid = if (title == null) 0f else captionDrawnHeight(nameH, laidHs, rowGap.value)
+    val laid = if (title == null) 0f else captionDrawnHeight(nameH, laidHs, rowGap.value).coerceAtLeast(0f)
     val keep = captionRowsWithin(nameH, rowHs, rowGap.value, captionDrawLimit(laid, roomUnder(laid)))
     val fitted = if (keep < allFitted.size) allFitted.take(keep) else allFitted
     // The synopsis where the box keeps room: under the details, the trophies and play time after it, its lines as the
     // text runs (up to the room) and counted in the height the row centres on.
-    val synopsis = LocalGameCaption.current?.synopsis?.takeIf { synopsisLines > 0 && title != null }?.invoke()
+    val synopsis = caption?.synopsis?.takeIf { synopsisLines > 0 && title != null && caption?.synopsisShown == true }?.invoke()
     val synopsisStyle = infoStyle.copy(color = LocalNxColors.current.hint, lineHeight = infoStyle.fontSize * CAPTION_SYNOPSIS_LINE)
     // The trophies and the play time go under the synopsis; the rest (Home's reason, the details) stay over it.
     val (played, details) = fitted.partition { row -> row.lines.any { it.isStat || it.kind == InfoKind.TIME } }
@@ -215,8 +215,7 @@ internal fun RowCaption(
             val lines = captionLines(caption, title)
             if (lines.over) CaptionOverLine(caption?.over?.invoke().orEmpty(), infoStyle)
             if (lines.name) Text(badged.text, color = textColor, maxLines = nameLines, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
-            // Description off: its room still counts in the height the row is placed by; the rows close up under the name.
-            if (synopsisRoom > 0f && caption?.synopsisShown != false) {
+            if (synopsisRoom > 0f) {
                 CaptionFittedRows(details, infoStyle, 12.dp)
                 val pad = (CAPTION_SYNOPSIS_GAP - rowGap.value).dp
                 Text(
@@ -251,6 +250,12 @@ internal fun captionRowsWithin(nameH: Float, rowHs: List<Float>, gap: Float, max
  * rounding.
  */
 internal fun captionDrawLimit(laid: Float, room: Float): Float = max(laid + 0.5f, room)
+
+/**
+ * The height of a caption's head, dp: its console line and name as drawn ([parts]), [gap] between; with neither, minus
+ * the [gap] the first info row puts after it ([captionDrawnHeight]), so the rows start at the caption's top.
+ */
+internal fun captionHeadH(parts: List<Float>, gap: Float): Float = if (parts.isEmpty()) -gap else parts.sum() + gap * (parts.size - 1)
 
 /** A caption's drawn height, dp: its name ([nameH]), then each of [rowHs] with [gap] before it. */
 internal fun captionDrawnHeight(nameH: Float, rowHs: List<Float>, gap: Float): Float = nameH + rowHs.sumOf { (gap + it).toDouble() }.toFloat()

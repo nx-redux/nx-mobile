@@ -504,7 +504,7 @@ private fun WithHints(hints: () -> List<Hint>, content: @Composable (List<Hint>)
  * page's Console hidden it draws nothing ([captionLines]) while the card is placed as if it showed.
  */
 private fun consoleOver(tabbed: Boolean, titleOf: () -> String, shown: Boolean): (() -> String?)? =
-    if (!tabbed) null else if (shown) titleOf else { { null } }
+    if (!tabbed || !shown) null else titleOf
 
 /** [content] given the title as it is now ([titleOf] read here), so a title that follows the selection recomposes only this. */
 @Composable

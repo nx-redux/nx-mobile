@@ -87,7 +87,7 @@ internal fun HomeCarouselScreen(
         }
         // Why the row is on Home first, then the game's facts where the caption has the rows (a reason that already
         // says the time or when it was last played leaves out the play time row).
-        // Home's Info group picks the facts drawn; the card is placed by every one ([GameCaption.layoutInfo]).
+        // Home's Info group picks the facts drawn and placed by ([GameCaption.layoutInfo]).
         val shown = LocalLauncherChrome.current.toggles.home
         val allInfo = remember(items, stats, reason, facts) {
             {
@@ -117,12 +117,12 @@ internal fun HomeCarouselScreen(
                 }
             }
         }
-        // Home's Page title: the row's name and its game's console, each row left out hidden; the reason stays.
+        // Home's Page title: the row's name and its game's console, each left out with no room kept; the reason stays.
         val homeTitle = LocalLauncherChrome.current.toggles.title(com.nxredux.mobile.settings.TitlePage.HOME)
-        val caption = remember(console, synopsis, tv, shown, allInfo, homeTitle) {
+        val caption = remember(console, synopsis, tv, shown, info, homeTitle) {
             GameCaption(
-                if (homeTitle.console) console else { { null } }, oneRow = false, synopsis = { items.getOrNull(focus())?.let(synopsis) }, hidden = tv,
-                synopsisShown = shown.description, layoutInfo = allInfo, nameShown = homeTitle.name,
+                console.takeIf { homeTitle.console }, oneRow = false, synopsis = { items.getOrNull(focus())?.let(synopsis) }, hidden = tv,
+                synopsisShown = shown.description, layoutInfo = info, nameShown = homeTitle.name,
             )
         }
         val box = if (tv) tvCarouselBox(u) else carouselBox(u, strip.isNotEmpty())

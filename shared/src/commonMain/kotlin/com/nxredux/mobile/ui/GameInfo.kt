@@ -159,8 +159,8 @@ internal fun shownInfo(lines: List<InfoLine>, shown: com.nxredux.mobile.ui.nx.In
 /**
  * The lines a game list row places its selected card by ([com.nxredux.mobile.ui.nx.RowCaption]'s layoutInfo): [game]'s
  * caption with every element on and one screen, from the unfiltered [gameInfo] (achievements as signed in or out
- * now) and the [stored] facts; none for no game. The Info toggles and two screens change what the caption draws,
- * never where the card sits.
+ * now) and the [stored] facts, for the caller to keep to the Info toggles ([shownInfo]); none for no game. Two
+ * screens change what the caption draws, never where the card sits.
  */
 internal fun captionLayoutInfo(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, stored: Map<String, StoredGameInfo>): List<InfoLine> =
     gameInfoFor(gameInfo, now, game, full = true, GameMeta(stored, shown = true))

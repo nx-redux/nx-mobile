@@ -945,8 +945,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             info = { shownInfo(gameInfoFor(gameInfo, now, current()?.game, full = true, meta()), shown) },
             // The header's one line: the first element on that the game has ([gameListHeaderLine]).
             headerInfo = { gameListHeaderFor(gameInfo, now, current()?.game, meta(), shown) },
-            // A row's card keeps the place every element on and one screen give it, whatever the toggles are now.
-            captionLayoutInfo = { captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value) },
+            // A row's card keeps the place the elements on give it, whether the selected game has them or not.
+            captionLayoutInfo = { shownInfo(captionLayoutInfo(allInfo, now, current()?.game, storedMeta.value), shown) },
             // Description on: the selected game's synopsis, its first paragraph (some run long), which a vertical stack's
             // caption shows where it has room.
             synopsis = { current()?.game?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },

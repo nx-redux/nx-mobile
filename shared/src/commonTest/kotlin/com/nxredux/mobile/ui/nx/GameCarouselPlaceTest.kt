@@ -237,12 +237,19 @@ class GameCarouselPlaceTest {
         assertEquals(false, captionOverReserved(GameCaption(over = { "Mega Drive" }, oneRow = false), title = null))
     }
 
-    // A hidden console line or game name is not drawn: the caption's lines close up under the card, which is still
-    // placed as if they showed ([captionOverReserved]), so the card never moves.
+    // The head a caption is placed by: only the console line and name it draws, a gap between; none, minus the gap
+    // the first info row would put after it, so the rows start at the caption's top.
+    @Test fun a_caption_head_counts_only_its_shown_lines() {
+        assertEquals(20f + 6f + 30f, captionHeadH(listOf(20f, 30f), gap = 6f))
+        assertEquals(30f, captionHeadH(listOf(30f), gap = 6f))
+        assertEquals(-6f, captionHeadH(emptyList(), gap = 6f))
+        assertEquals(18f, captionDrawnHeight(captionHeadH(emptyList(), gap = 6f), listOf(18f), gap = 6f))
+    }
+
+    // A hidden console line or game name is not drawn: the caption's lines close up under the card.
     @Test fun hidden_caption_lines_close_up() {
         assertEquals(CaptionLines(over = false, name = false), captionLines(GameCaption(over = { null }, oneRow = false, nameShown = false), title = "Sonic"))
         assertEquals(CaptionLines(over = true, name = true), captionLines(GameCaption(over = { "Mega Drive" }, oneRow = false), title = "Sonic"))
         assertEquals(CaptionLines(over = false, name = true), captionLines(null, title = "Sonic"))
-        assertEquals(true, captionOverReserved(GameCaption(over = { null }, oneRow = false), title = "Sonic"))   // placed by it all the same
     }
 }
