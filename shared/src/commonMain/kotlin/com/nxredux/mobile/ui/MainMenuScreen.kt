@@ -173,6 +173,7 @@ fun MainMenuScreen(
         val topIcons = if (touchscreen) launcherTopActions(
             onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
             layoutOnly = topIconsLayoutOnly(smallScreen(), LocalPortrait.current), onPanel = onPanel?.takeIf { home }, panelOpen = panelOpen, panelLabel = panelLabel,
+            toggles = shown.toggles,
         )
             else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
         val labels = remember(screen.tabs) { screen.tabs.map { it.category.label.uppercase() } }   // the tab words in capitals
@@ -352,7 +353,11 @@ internal fun MenuTopRow(
         modifier.pageFixed().fillMaxWidth().offset(y = -menuTopLift()).padding(top = MENU_TOP_WORDS_TOP).height(MENU_TAB_ROW_HEIGHT)
             .padding(end = menuTopWordsEnd(iconCount, inset.end) - inset.end),
     ) {
-        if (title == null) MenuTabRow(labels, selected, onTab, onLongPress = onTabMenu, underline = false, labelSize = nxHintLabelSize())
+        if (title == null) {
+            // Layouts → Top row → Tabs hidden: the current tab's name alone, lit; L1 / R1 and swipes still switch.
+            val (words, at) = topRowWords(labels, selected, LocalLauncherChrome.current.toggles.tabWords)
+            MenuTabRow(words, at, if (words.size == labels.size) onTab else { _ -> }, onLongPress = onTabMenu, underline = false, labelSize = nxHintLabelSize())
+        }
         else MenuTitleRow(title, modifier = longPress, textStart = inset.start, textModifier = titleModifier, place = titlePlace)
     }
 }
@@ -385,6 +390,10 @@ internal fun MenuHintsRow(
         }
     }
 }
+
+/** The top row's words: every tab's ([labels], [selected] lit), or with [tabWords] off the current one's alone. */
+internal fun topRowWords(labels: List<String>, selected: Int, tabWords: Boolean): Pair<List<String>, Int> =
+    if (tabWords) labels to selected else listOfNotNull(labels.getOrNull(selected)) to 0
 
 /** The top row's ground: black, the page faintly through it. */
 internal const val MENU_TOP_ROW_ALPHA = 0.9f

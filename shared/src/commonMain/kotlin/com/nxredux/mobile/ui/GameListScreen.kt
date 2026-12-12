@@ -69,6 +69,7 @@ import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.nx.LauncherChrome
+import com.nxredux.mobile.ui.nx.LayoutToggles
 import com.nxredux.mobile.ui.nx.NxTopIcons
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.TopIconAction
@@ -304,11 +305,11 @@ internal fun GameListFrame(
     }
     val small = smallScreen()
     val portraitNow = LocalPortrait.current
-    val titleIcons = remember(iconHints, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel, panelNow, panelOpen, onKidsLock, layoutGlyph, panelDual, small, portraitNow) {
+    val titleIcons = remember(iconHints, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel, panelNow, panelOpen, onKidsLock, layoutGlyph, panelDual, small, portraitNow, chrome.toggles) {
         derivedStateOf {
             gameListTitleIcons(
                 iconHints.value, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel?.takeIf { panelNow.value }, panelOpen, onKidsLock, layoutGlyph,
-                panelDual = panelDual, layoutOnly = topIconsLayoutOnly(small, portraitNow),
+                panelDual = panelDual, layoutOnly = topIconsLayoutOnly(small, portraitNow), toggles = chrome.toggles,
             )
         }
     }
@@ -456,11 +457,12 @@ internal fun gameListTitleIcons(
     layoutGlyph: LayoutGlyphSpec? = null,
     panelDual: Boolean = false,   // two screens: the panel holds the achievements alone
     layoutOnly: Boolean = false,   // a small screen ([smallScreen]): no Recent or Search (the pad's SELECT and START), the title gets the width
+    toggles: LayoutToggles = LayoutToggles.ALL,   // Layouts → Top row: Recent icon and Search icon
 ): List<TopIconAction> {
     if (onHint == null) return emptyList()
     val launcher = if (touchscreen) buildList {
-        if (recentIcon && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { onHint(NxButton.SELECT) })
-        if (!layoutOnly) onSearch?.let { add(TopIconAction(Res.drawable.nav_icon_search, "Search", onClick = it)) }
+        if (recentIcon && toggles.recentIcon && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { onHint(NxButton.SELECT) })
+        if (!layoutOnly && toggles.searchIcon) onSearch?.let { add(TopIconAction(Res.drawable.nav_icon_search, "Search", onClick = it)) }
         onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
         onPanel?.let {
             val art = if (panelDual) Res.drawable.menu_icon_achievements else Res.drawable.nav_icon_info

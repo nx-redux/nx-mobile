@@ -136,11 +136,12 @@ fun launcherTopActions(
     onPanel: (() -> Unit)? = null,   // Home on a game: its Details panel (X), on a small screen too
     panelOpen: Boolean = false,
     panelLabel: String = "Details",
+    toggles: LayoutToggles = LayoutToggles.ALL,   // Layouts → Top row: Recent icon and Search icon
 ): List<TopIconAction> {
     val hint = onHint ?: return emptyList()
     return buildList {
-        if (recent && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { hint(NxButton.SELECT) })
-        if (canSearch && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_search, "Search") { hint(NxButton.START) })
+        if (recent && toggles.recentIcon && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { hint(NxButton.SELECT) })
+        if (canSearch && toggles.searchIcon && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_search, "Search") { hint(NxButton.START) })
         onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
         onPanel?.let { add(TopIconAction(Res.drawable.nav_icon_info, panelLabel, lit = panelOpen, onClick = it)) }
         onKidsLock?.let { add(TopIconAction(Res.drawable.menu_icon_lock, "Parent", onClick = it)) }
