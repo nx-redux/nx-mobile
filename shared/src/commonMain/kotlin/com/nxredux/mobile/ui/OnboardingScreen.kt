@@ -139,13 +139,16 @@ internal fun SetupBlockPage(
     val scrollActions = !pinButtons && LocalPadBelow.current && shown > 0 && list.isNotEmpty()
     // Bled out past the list's start by its side pad and the pad ring's room twice (the pill sits a ring's room left of its
     // box, the ring round it another), so the list, which clips its footer to its own width, keeps the whole pill.
+    val plateStart = settingsPlateStart()
+    // On a narrow page edge (a pad skin's glass) the pill and its pad ring would reach past the page and be cut: the
+    // words step in by what is missing, as the pinned buttons below do.
+    val ringStep = (NxPadRingRoom * 2 - plateStart).coerceAtLeast(0.dp)
     val actionsFooter = NxListFooter(bleedStart = NxOptionsSidePad + NxPadRingRoom * 2, height = { SETUP_SCROLLED_BUTTON_GAP + SETUP_BUTTON_TAP }) {
         // The word on the rows' text edge: the list's side pad back out ([nxListInset] is it plus the rows' own inset).
-        Box(Modifier.padding(top = SETUP_SCROLLED_BUTTON_GAP, start = NxPadRingRoom * 2)) {
+        Box(Modifier.padding(top = SETUP_SCROLLED_BUTTON_GAP, start = NxPadRingRoom * 2 + ringStep)) {
             SetupButtons(rows.takeLast(shown).map { it.label }, list.size, selected, word, onSelect, onRow)
         }
     }
-    val plateStart = settingsPlateStart()
     val gutter = settingsPlateEnd()   // the right side's plate edge
     // The rows block's list (its fades, its row pitch) and the hints on the rows' text edge, as Settings' ([settingsSectionStart]).
     CompositionLocalProvider(LocalSettingsBlock provides SettingsBlockMode(crumb = counter), LocalNxHintBarStart provides settingsSectionStart()) {
@@ -186,7 +189,7 @@ internal fun SetupBlockPage(
                             // The words on the rows' text edge ([nxListInset] in): their pill boxes start at the block's edge, an inset before them.
                             // On a narrow page edge (the Fold's panel between the pad's clusters) the pill and its pad ring would
                             // reach past the page and be cut: the words step in by what is missing.
-                            Box(Modifier.offset(y = extra).padding(start = (NxPadRingRoom * 2 - plateStart).coerceAtLeast(0.dp))) {
+                            Box(Modifier.offset(y = extra).padding(start = ringStep)) {
                                 SetupButtons(rows.takeLast(shown).map { it.label }, list.size, selected, word, onSelect, onRow)
                             }
                         }
