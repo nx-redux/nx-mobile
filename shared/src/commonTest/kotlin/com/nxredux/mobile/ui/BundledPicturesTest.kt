@@ -1,6 +1,9 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.ConsoleArt
+import com.nxredux.mobile.settings.GameListArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.shared.res.Res
@@ -43,8 +46,34 @@ class BundledPicturesTest {
                     listOf(true, false).flatMap { flag -> listOf(tabPicture(c, s, stats = flag, art = a), tabPicture(c, s, vertical = flag, art = a)) }
                 }
             }
-        } + MenuStyle.entries.flatMap { s -> listOf(gamesPicture(s), gamesPicture(s, vertical = true), gamesPicture(s, vertical = true, right = true)) } +
-            listOf(true, false).flatMap { t -> listOf(chromePicture(t, true), chromePicture(t, false)) }
+        } + MenuStyle.entries.flatMap { s -> listOf(gamesPicture(s), gamesPicture(s, vertical = true), gamesPicture(s, vertical = true, right = true)) }
         for (p in pictures) assertNotNull(bundledPictureKey(p), p.toString())
+    }
+
+    // Onboarding shows the agreed reference screens: Consoles and every game list layout, by orientation and art.
+    @Test
+    fun onboardingNamesTheReferenceScreens() {
+        assertEquals("consoles_list", referencePictureName(LayoutShot.Tab(MenuCategory.CONSOLES, MenuStyle.LIST)))
+        assertEquals("consoles_carousel_vertical", referencePictureName(LayoutShot.Tab(MenuCategory.CONSOLES, MenuStyle.CAROUSEL, vertical = true)))
+        assertEquals("consoles_carousel_horizontal", referencePictureName(LayoutShot.Tab(MenuCategory.CONSOLES, MenuStyle.CAROUSEL)))
+        assertEquals(null, referencePictureName(LayoutShot.Tab(MenuCategory.HOME, MenuStyle.GRID)))   // no reference: the old picture
+        assertEquals("game_list_carousel_3d_box", referencePictureName(LayoutShot.Games(MenuStyle.BACKDROP, carouselArt = CarouselArt.BOX3D)))
+        assertEquals("game_list_carousel_vertical_right_portrait", referencePictureName(LayoutShot.Games(MenuStyle.CAROUSEL, vertical = true, right = true, carouselArt = CarouselArt.PORTRAIT)))
+        assertEquals("game_list_carousel_vertical_left_wheel", referencePictureName(LayoutShot.Games(MenuStyle.BACKDROP, vertical = true, carouselArt = CarouselArt.WHEEL)))
+        assertEquals("game_list_grid_landscape", referencePictureName(LayoutShot.Games(MenuStyle.GRID, gridArt = GridArt.LANDSCAPE)))
+        assertEquals("game_list_list_2d_box", referencePictureName(LayoutShot.Games(MenuStyle.LIST, listArt = GameListArt.BOX2D)))
+        assertEquals("game_list_minimal", referencePictureName(LayoutShot.Games(MenuStyle.MINIMAL)))
+    }
+
+    @Test
+    fun everyOnboardingReferenceScreenIsBundled() {
+        val shots = MenuStyle.entries.flatMap { s ->
+            listOf(LayoutShot.Tab(MenuCategory.CONSOLES, s), LayoutShot.Tab(MenuCategory.CONSOLES, s, vertical = true)) +
+                CarouselArt.entries.flatMap { a -> listOf(false, true).flatMap { v -> listOf(false, true).map { r -> LayoutShot.Games(s, v, r && v, carouselArt = a) } } } +
+                GridArt.entries.map { LayoutShot.Games(s, gridArt = it) } + GameListArt.entries.map { LayoutShot.Games(s, listArt = it) }
+        }
+        for (shot in shots) referencePictureName(shot)?.let { assertNotNull(Res.allDrawableResources["layout_ref_$it"], it) }
+        assertEquals(4f / 3f, onboardingPicture(LayoutShot.Games(MenuStyle.MINIMAL)).second)
+        assertEquals(LAYOUT_PICTURE_AR, onboardingPicture(LayoutShot.Tab(MenuCategory.TOOLS, MenuStyle.LIST)).second)
     }
 }

@@ -86,14 +86,10 @@ fun OnboardingScreen(
         return
     }
     screen.touchRows?.mapIndexed { i, r -> if (i == editing) r.copy(editing = true) else r }?.let { rows ->
-        val picture = when {
-            screen.step == OnboardingStep.TITLE ->
-                chromePicture(title = screen.rows.getOrNull(0)?.secondary != "Hide", hints = screen.rows.getOrNull(1)?.secondary != "Hide")
-            else -> screen.shot?.let(::layoutShotPicture)
-        }
+        val picture = screen.shot?.let(::onboardingPicture)
         SetupBlockPage(
             screen.title, screen.details.firstOrNull().orEmpty(), screen.details.drop(1), rows, setupButtons(rows, button = true),
-            selected, hints, onSelect, onRow, onHint, modifier, onSetting, picture,
+            selected, hints, onSelect, onRow, onHint, modifier, onSetting, picture?.first, pictureAspect = picture?.second ?: LAYOUT_PICTURE_AR,
         )
     }
     if (screen.artSignIn) NxSignInPrompt(
@@ -125,7 +121,7 @@ internal fun SetupBlockPage(
     counter: String, headline: String, lines: List<String>, rows: List<NxSettingRow>, buttons: Int,
     selected: Int, hints: List<Hint>, onSelect: (Int) -> Unit, onRow: (Int) -> Unit, onHint: (NxButton) -> Unit,
     modifier: Modifier = Modifier, onSetting: (NxSettingEvent) -> Unit = {}, picture: DrawableResource? = null, lineBreaks: Boolean = false,
-    onMore: (() -> Unit)? = null, pinButtons: Boolean = false,
+    onMore: (() -> Unit)? = null, pinButtons: Boolean = false, pictureAspect: Float = LAYOUT_PICTURE_AR,
 ) {
     val shown = buttons.coerceIn(0, rows.size)
     val list = rows.dropLast(shown)
@@ -177,7 +173,7 @@ internal fun SetupBlockPage(
                                     Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                                         NxSettingsList(
                                             list, if (scrollActions) selected.coerceAtMost(list.size) else listSelected, onSelect, onRow, onSetting,
-                                            footer = if (scrollActions) actionsFooter else picture?.takeIf { !side }?.let { layoutPictureFooter(it, LAYOUT_PICTURE_AR) },
+                                            footer = if (scrollActions) actionsFooter else picture?.takeIf { !side }?.let { layoutPictureFooter(it, pictureAspect) },
                                         )
                                     }
                                 }
@@ -199,7 +195,7 @@ internal fun SetupBlockPage(
                 if (side) BoxWithConstraints(
                     Modifier.weight(1f).fillMaxHeight().padding(top = SETTINGS_ROWS_TOP, bottom = setupBlockBottom(), end = gutter),
                     contentAlignment = Alignment.Center,
-                ) { FramedPictureFit(picture, LAYOUT_PICTURE_AR, maxWidth, maxHeight) }
+                ) { FramedPictureFit(picture, pictureAspect, maxWidth, maxHeight) }
             }
             NxHintBar(hints, onHint = onHint)
         }

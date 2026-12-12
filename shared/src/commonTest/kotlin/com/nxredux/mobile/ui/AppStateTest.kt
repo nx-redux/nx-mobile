@@ -904,9 +904,6 @@ class AppStateTest {
         assertEquals(OnboardingStep.PAD, step(state))
         state.select(1); repeat(2) { state.padStep(NxButton.RIGHT) }   // the theme row: NX Carbon → NX Onyx → NX Obsidian
         state.select(2); state.onButton(NxButton.A)                         // Continue (the pad Show, as it is)
-        assertEquals(OnboardingStep.TITLE, step(state))
-        state.select(0); state.onButton(NxButton.A)                         // the page title: Hide (flips in place)
-        state.select(2); state.onButton(NxButton.A)                         // Continue (the hints Hide, as they are)
         val tabs = listOf(OnboardingStep.TAB_HOME to MenuCategory.HOME, OnboardingStep.TAB_CONSOLES to MenuCategory.CONSOLES,
             OnboardingStep.TAB_COLLECTIONS to MenuCategory.COLLECTIONS, OnboardingStep.TAB_TOOLS to MenuCategory.TOOLS)
         for ((st, c) in tabs) {
@@ -921,14 +918,13 @@ class AppStateTest {
         state.select(state.selection.value.count - 1); state.onButton(NxButton.A)   // Continue
         assertEquals(OnboardingStep.ACCENT, step(state))
         assertEquals(true, settings.padSkin); assertEquals(PadTheme.NX_OBSIDIAN, settings.padTheme)
-        assertEquals(7, settings.titleHidden.size); assertFalse(settings.menuTabName); assertEquals(true, settings.menuButtonHints)
+        assertEquals(emptySet(), settings.titleHidden); assertTrue(settings.menuTabName)   // no title page: left as they were
         for ((_, c) in tabs) assertEquals(MenuStyle.LIST, MenuStyles.styleOf(settings.menuStyles, c))
         assertEquals(MenuStyle.BACKDROP, MenuStyles.drawnGameListStyle(settings.gameListStyle, settings.carouselArt))
     }
 
-    // the pad off (no controller) leaves no buttons: theme, title and hints are skipped.
-    // The pad row flips in place (A or a tap) so the pad can be compared; only Continue goes on.
-    @Test fun the_pad_page_flips_in_place_and_off_skips_theme_title_and_hints() = runTest {
+    // The pad row flips in place (A or a tap) so the pad can be compared; off, its theme row goes. Only Continue goes on.
+    @Test fun the_pad_page_flips_in_place_and_off_drops_the_theme() = runTest {
         val (state, settings) = atCustomise()
         assertEquals(listOf("Pad skin" to "On", "Pad theme" to "NX Carbon", "Continue" to null), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label to it.secondary })
         assertEquals(true, state.menuPadShown())
@@ -936,7 +932,7 @@ class AppStateTest {
         state.select(0); state.onButton(NxButton.A)                         // Off: the skin goes at once, the page stays
         assertEquals(OnboardingStep.PAD, step(state))
         assertEquals(false, settings.padSkin); assertEquals(false, state.menuPadShown())
-        assertNotEquals(total, assertIs<Screen.Onboarding>(state.screen.value).title)   // the count follows at once
+        assertEquals(total, assertIs<Screen.Onboarding>(state.screen.value).title)   // no page comes or goes with it
         state.padStep(NxButton.RIGHT)                                      // and back
         assertEquals(true, settings.padSkin)
         state.padStep(NxButton.LEFT)
@@ -980,43 +976,13 @@ class AppStateTest {
         assertTrue(line !in assertIs<Screen.Onboarding>(state.screen.value).details)
     }
 
-    // The page title and the button hints are value rows on one page (one picture above shows the pair): each flips in place.
-    @Test fun the_page_title_and_hints_rows_flip_in_place() = runTest {
-        val (state, settings) = atCustomise(controller = true)
-        assertEquals(OnboardingStep.TITLE, step(state))
-        assertEquals(listOf("Game list title" to "Show", "Button hints" to "Show", "Continue" to null), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label to it.secondary })
-        state.select(0); state.onButton(NxButton.A)
-        assertEquals(com.nxredux.mobile.settings.InfoToggles.titleHiddenAfterPageTitle(false), settings.titleHidden)
-        state.select(1); state.padStep(NxButton.RIGHT)
-        assertEquals(false, settings.menuButtonHints)
-        assertEquals(OnboardingStep.TITLE, step(state))
-        assertEquals(1, state.selection.value.index)                       // the row stays selected
-        state.select(2); state.onButton(NxButton.A)
-        assertEquals(OnboardingStep.TAB_HOME, step(state))
-    }
-
-    // Setup's Game list title row hides, or shows, a game list's title (Tab name) and its place, with the tabs' names and
-    // counts, as the old Page title did; never a game's name.
-    @Test fun onboarding_game_list_title_hides_every_name_and_count() = runTest {
-        val (state, settings) = atCustomise(controller = true)
-        assertEquals(OnboardingStep.TITLE, step(state))
-        state.select(0); state.onButton(NxButton.A)
-        assertEquals(com.nxredux.mobile.settings.InfoToggles.titleHiddenAfterPageTitle(false), settings.titleHidden)
-        assertFalse(settings.menuTabName)
-        assertEquals("Hide", assertIs<Screen.Onboarding>(state.screen.value).rows[0].secondary)
-        state.select(0); state.onButton(NxButton.A)
-        assertEquals(emptySet(), settings.titleHidden)
-        assertTrue(settings.menuTabName)
-        assertEquals("Show", assertIs<Screen.Onboarding>(state.screen.value).rows[0].secondary)
-    }
-
     // Setup shows the menu pad on its own page only: every other page has the full height; the menu then follows the choice.
     @Test fun the_menu_pad_shows_only_on_the_pad_page_during_setup() = runTest {
         val (state, settings) = atCustomise()
         assertEquals(true, settings.padSkin)
         assertEquals(true, state.menuPadShown())                           // PAD
         state.select(2); state.onButton(NxButton.A)                         // Continue
-        assertEquals(OnboardingStep.TITLE, step(state))
+        assertEquals(OnboardingStep.TAB_HOME, step(state))
         assertEquals(false, state.menuPadShown())
         while (step(state) != OnboardingStep.DONE) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
         assertEquals(false, state.menuPadShown())                          // DONE too
@@ -1029,10 +995,9 @@ class AppStateTest {
     // the picture following); only Continue goes on.
     @Test fun a_layout_page_steps_its_layout_in_place_and_continue_goes_on() = runTest {
         val (state, settings) = atCustomise(controller = true)
-        state.select(2); state.onButton(NxButton.A)                         // past the page title page
         assertEquals(OnboardingStep.TAB_HOME, step(state))
         val page = assertIs<Screen.Onboarding>(state.screen.value)
-        assertEquals(listOf("Layout" to "Grid", "Stats" to "Show", "Continue" to null), page.rows.map { it.label to it.secondary })   // named without the tab: the title says it
+        assertEquals(listOf("Layout" to "Grid", "Continue" to null), page.rows.map { it.label to it.secondary })   // the layout alone, named without the tab
         assertEquals(LayoutShot.Tab(MenuCategory.HOME, MenuStyle.GRID), page.shot)
         state.padStep(NxButton.RIGHT)                                      // Grid -> Carousel
         assertEquals(MenuStyle.CAROUSEL, settings.menuStyles[MenuCategory.HOME])
@@ -1042,9 +1007,7 @@ class AppStateTest {
         assertEquals(OnboardingStep.TAB_HOME, step(state))
         state.padStep(NxButton.LEFT)                                       // back to Carousel
         assertEquals(MenuStyle.CAROUSEL, settings.menuStyles[MenuCategory.HOME])
-        state.onButton(NxButton.DOWN); state.onButton(NxButton.A)           // Home stats: Hide, the picture without the strip
-        assertEquals(false, settings.menuHomeStats)
-        assertEquals(LayoutShot.Tab(MenuCategory.HOME, MenuStyle.CAROUSEL, stats = false), assertIs<Screen.Onboarding>(state.screen.value).shot)
+        assertEquals(listOf("Layout", "Orientation", "Continue"), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label })
         state.onButton(NxButton.DOWN); state.onButton(NxButton.DOWN); state.onButton(NxButton.A)   // past Orientation (Home's Carousel turns): Continue
         assertEquals(OnboardingStep.TAB_CONSOLES, step(state))
     }
@@ -1053,7 +1016,6 @@ class AppStateTest {
     // puts the side back with the orientation.
     @Test fun onboarding_home_orientation_names_its_side() = runTest {
         val (state, settings) = atCustomise(controller = true)
-        state.select(2); state.onButton(NxButton.A)                         // past the page title page
         assertEquals(OnboardingStep.TAB_HOME, step(state))
         state.padStep(NxButton.RIGHT)                                      // Grid -> Carousel
         fun orientation() = assertIs<Screen.Onboarding>(state.screen.value).rows.first { it.label == "Orientation" }
@@ -1088,9 +1050,9 @@ class AppStateTest {
         while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
         state.select(0)
         repeat(10) { if (settings.gameListStyle != MenuStyle.CAROUSEL) state.padStep(NxButton.RIGHT) }   // the default 3D box art draws it as the Backdrop row
-        assertEquals(listOf("Layout", "Orientation", "Art type", "Backdrop", "Games tab", "Continue"), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label })
+        assertEquals(listOf("Layout", "Orientation", "Art type", "Continue"), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label })
         state.select(1); state.padStep(NxButton.RIGHT)                    // Vertical left: no row of its own for the side
-        assertEquals(listOf("Layout", "Orientation", "Art type", "Backdrop", "Games tab", "Continue"), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label })
+        assertEquals(listOf("Layout", "Orientation", "Art type", "Continue"), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label })
         assertEquals("Vertical left", assertIs<Screen.Onboarding>(state.screen.value).rows[1].secondary)
         state.padStep(NxButton.RIGHT)                                       // Vertical right
         assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
@@ -1103,7 +1065,7 @@ class AppStateTest {
         settings.gameListStyle = MenuStyle.GRID
         while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
         val rows = { assertIs<Screen.Onboarding>(state.screen.value).rows }
-        assertEquals(listOf("Layout" to "Grid", "Art type" to "Square art", "Games tab" to "Show", "Continue" to null), rows().map { it.label to it.secondary })
+        assertEquals(listOf("Layout" to "Grid", "Art type" to "Square art", "Continue" to null), rows().map { it.label to it.secondary })
         state.select(1); state.padStep(NxButton.RIGHT)
         assertEquals(GridArt.LANDSCAPE, settings.gameListGridArt)
         assertEquals("Landscape art", rows()[1].secondary)
@@ -1120,7 +1082,7 @@ class AppStateTest {
         }
     }
 
-    @Test fun the_game_lists_page_steps_its_art_type_and_backdrop_rows() = runTest {
+    @Test fun the_game_lists_page_steps_its_art_type_row() = runTest {
         val (state, settings) = atCustomise(controller = true)
         settings.gameListStyle = MenuStyle.CAROUSEL
         while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
@@ -1131,13 +1093,7 @@ class AppStateTest {
         state.padStep(NxButton.LEFT); state.padStep(NxButton.LEFT)
         assertEquals(CarouselArt.PORTRAIT, settings.carouselArt)   // wraps
         assertEquals("Portrait art", assertIs<Screen.Onboarding>(state.screen.value).rows[rowOf("Art type")].secondary)
-        assertTrue(settings.gameListBackdrop)
-        state.select(rowOf("Backdrop")); state.padStep(NxButton.RIGHT)
-        assertFalse(settings.gameListBackdrop)
-        state.padStep(NxButton.LEFT)
-        assertTrue(settings.gameListBackdrop)
-        state.onButton(NxButton.A)
-        assertFalse(settings.gameListBackdrop)
+        assertEquals(LayoutShot.Games(MenuStyle.CAROUSEL, carouselArt = CarouselArt.PORTRAIT), assertIs<Screen.Onboarding>(state.screen.value).shot)
     }
 
     @Test fun the_game_lists_page_steps_through_four_layouts() = runTest {
@@ -1152,24 +1108,14 @@ class AppStateTest {
         assertEquals(LayoutShot.Games(settings.gameListStyle), assertIs<Screen.Onboarding>(state.screen.value).shot)
     }
 
-    @Test fun the_game_lists_onboarding_page_asks_about_the_games_tab() = runTest {
-        val (state, settings) = atCustomise(controller = true)
+    // Only the layout's own rows: the Games tab and the Backdrop stay in Settings.
+    @Test fun the_game_lists_onboarding_page_has_only_the_layout_rows() = runTest {
+        val (state, _) = atCustomise(controller = true)
         while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
         val page = assertIs<Screen.Onboarding>(state.screen.value)
-        assertTrue("A tab that lists every game from every console." in page.details)
-        assertEquals("Layout", page.rows[0].label)   // the existing rows keep their place
-        val i = page.rows.lastIndex - 1
-        assertEquals("Games tab" to "Show", page.rows[i].let { it.label to it.secondary })
-        assertEquals("Continue", page.rows.last().label)
-        assertEquals("Games tab", page.touchRows!![i].label)
-        assertEquals("Continue", page.touchRows.last().label)
-        state.select(i); state.padStep(NxButton.RIGHT)
-        assertFalse(settings.showGamesTab)
-        assertEquals("Hide", assertIs<Screen.Onboarding>(state.screen.value).rows[i].secondary)
-        state.onButton(NxButton.A)                          // A steps it back
-        assertTrue(settings.showGamesTab)
-        state.select(state.selection.value.count - 1); state.onButton(NxButton.A)
-        assertTrue(step(state) != OnboardingStep.GAME_LISTS)
+        assertEquals("How a console's or a collection's games lay out.", page.details.last())
+        assertTrue("A tab that lists every game from every console." !in page.details)
+        assertTrue(page.rows.none { it.label == "Games tab" || it.label == "Backdrop" })
     }
 
     @Test fun skipping_customise_leaves_the_games_tab_shown() = runTest {
@@ -1179,10 +1125,10 @@ class AppStateTest {
         assertTrue(settings.showGamesTab)
     }
 
-    // With a controller there is no pad page, but title and hints are offered.
+    // With a controller there is no pad page: the layouts come straight after the question.
     @Test fun a_controller_skips_the_pad_pages() = runTest {
         val (state, _) = atCustomise(portrait = true, controller = true)
-        assertEquals(OnboardingStep.TITLE, step(state))
+        assertEquals(OnboardingStep.TAB_HOME, step(state))
     }
 
     // B from the first customise page goes back to the question.
@@ -1202,8 +1148,6 @@ class AppStateTest {
         assertEquals("Off", assertIs<Screen.Onboarding>(state.screen.value).rows[0].secondary)   // PAD shows the value in use
         state.select(0); state.onButton(NxButton.A)                         // On
         assertEquals("NX Ember", assertIs<Screen.Onboarding>(state.screen.value).rows[1].secondary)
-        state.select(2); state.onButton(NxButton.A)                         // Continue
-        assertEquals("Hide", assertIs<Screen.Onboarding>(state.screen.value).rows[0].secondary)   // TITLE shows the value in use
         state.select(2); state.onButton(NxButton.A)                         // Continue
         assertEquals("List", assertIs<Screen.Onboarding>(state.screen.value).rows[0].secondary)   // HOME on List
         repeat(4) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }   // each tab's Continue

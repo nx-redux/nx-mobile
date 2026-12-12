@@ -723,7 +723,8 @@ internal class SettingsRows(
     fun gameListsShot(): LayoutShot.Games {
         val (style, orientation) = host.gameListLayout()
         val vertical = MenuStyles.effectiveOrientation(style, orientation) == MenuOrientation.VERTICAL && MenuStyles.hasOrientation(style)
-        return LayoutShot.Games(style, vertical, right = vertical && deps.settings.gameListVerticalAlignment == VerticalListAlignment.RIGHT)
+        val s = deps.settings
+        return LayoutShot.Games(style, vertical, right = vertical && s.gameListVerticalAlignment == VerticalListAlignment.RIGHT, s.carouselArt, s.gameListGridArt, s.gameListArt)
     }
 
     /** A tab picture's Consoles background: the setting's on Consoles, the default on the other tabs (they have none). */
