@@ -425,6 +425,7 @@ internal class SettingsRows(
             SettingsKind.PAGE_TITLE -> flip(s.titleHidden.isEmpty(), show = true) { s.titleHidden = InfoToggles.titleHiddenAfterPageTitle(it) }
             SettingsKind.BUTTON_HINTS -> flip(s.menuButtonHints, show = true) { s.menuButtonHints = it }
             SettingsKind.TAB_WORDS -> flip(s.menuTabWords, show = true) { s.menuTabWords = it }
+            SettingsKind.TAB_NAME -> flip(s.menuTabName, show = true) { s.menuTabName = it }
             SettingsKind.INFO_SHOWN -> row.info?.let { key -> flip(s.infoShown(key), show = true) { s.setInfoShown(key, it) } }
             SettingsKind.TITLE_SHOWN -> row.title?.let { key -> flip(s.titleShown(key), show = true) { s.setTitleShown(key, it) } }
             SettingsKind.RECENT_ICON -> flip(s.menuRecentIcon, show = true) { s.menuRecentIcon = it }
@@ -601,7 +602,7 @@ internal class SettingsRows(
             SettingsRow(group.opener!!, group.label, if (!tabSetting(c)) "Hidden"
                 else menuStyleLabel(if (c == MenuCategory.GAMES) host.gameListLayout().first else MenuStyles.styleOf(s.menuStyles, c)))   // Games follows the game lists
         }
-        val topRow = listOf(s.menuTabWords, s.menuRecentIcon, s.menuSearchIcon, s.gameListLayoutOptions, s.gameListAchievementsPanel)
+        val topRow = listOf(s.menuTabWords, s.menuTabWords || s.menuTabName, s.menuRecentIcon, s.menuSearchIcon, s.gameListLayoutOptions, s.gameListAchievementsPanel)
         val topSummary = when {
             topRow.all { it } -> "Show"
             topRow.none { it } -> "Hide"
@@ -703,11 +704,12 @@ internal class SettingsRows(
     })
 
 
-    /** The top row's group: the tab names, then its icons in their order there. */
+    /** The top row's group: the tab names (with them hidden, the current one's), then its icons in their order there. */
     private fun layoutTopRowRows(): List<SettingsRow> {
         val s = deps.settings
-        return listOf(
+        return listOfNotNull(
             SettingsRow(SettingsKind.TAB_WORDS, "Tabs", showHide(s.menuTabWords)),
+            SettingsRow(SettingsKind.TAB_NAME, "Tab name", showHide(s.menuTabName)).takeIf { !s.menuTabWords },
             SettingsRow(SettingsKind.RECENT_ICON, "Recent icon", showHide(s.menuRecentIcon)),
             SettingsRow(SettingsKind.SEARCH_ICON, "Search icon", showHide(s.menuSearchIcon)),
             // Hidden: the layout changes in Layouts only.

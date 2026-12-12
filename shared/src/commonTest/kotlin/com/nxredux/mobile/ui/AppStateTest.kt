@@ -6588,7 +6588,7 @@ class AppStateTest {
         assertEquals("Hidden", after[5].secondary)
         assertEquals("Custom", after[7].secondary)                           // some top row items hidden
         assertEquals("Hide", after[8].secondary)
-        settings.menuTabWords = false; settings.menuSearchIcon = false; settings.gameListLayoutOptions = false; settings.gameListAchievementsPanel = false
+        settings.menuTabWords = false; settings.menuTabName = false; settings.menuSearchIcon = false; settings.gameListLayoutOptions = false; settings.gameListAchievementsPanel = false
         state.openSettings(SettingsSection.MAIN_MENU)
         assertEquals("Hide", assertIs<Screen.Settings>(state.screen.value).rows[7].secondary)
     }
@@ -6670,6 +6670,23 @@ class AppStateTest {
         assertEquals(2, state.selection.value.index)
     }
 
+    // Layouts → Top row → Tab name: offered only while Tabs is Hide (the tabs name the page otherwise), under it.
+    @Test fun top_row_tab_name_shows_only_while_tabs_hide() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = state(settings)
+        state.load()
+        assertTrue(state.openLayoutsPage(SettingsSection.LAYOUT_TOP_ROW).none { it.kind == SettingsKind.TAB_NAME })
+        settings.menuTabWords = false
+        val rows = state.openLayoutsPage(SettingsSection.LAYOUT_TOP_ROW)
+        assertEquals(listOf(SettingsKind.TAB_WORDS, SettingsKind.TAB_NAME, SettingsKind.RECENT_ICON), rows.take(3).map { it.kind })
+        assertEquals(SettingsRow(SettingsKind.TAB_NAME, "Tab name", "Show"), rows[1])
+        assertTrue(settingsNxRow(rows[1]).cycleable)
+        state.select(1); state.onButton(NxButton.A)
+        assertFalse(settings.menuTabName)
+        assertEquals("Hide", assertIs<Screen.Settings>(state.screen.value).rows[1].secondary)
+        assertEquals(1, state.selection.value.index)
+    }
+
     @Test fun layouts_top_row_rows_flip_and_persist() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { menuButtonHints = true }
         val state = state(settings)
@@ -6684,12 +6701,12 @@ class AppStateTest {
         assertFalse(settings.menuTabWords)
         state.openSettings(SettingsSection.LAYOUT_TOP_ROW)                   // reopened: still hidden
         assertEquals("Hide", assertIs<Screen.Settings>(state.screen.value).rows[0].secondary)
-        state.select(1); state.onButton(NxButton.A)
+        state.select(2); state.onButton(NxButton.A)                          // Tab name now under Tabs
         assertFalse(settings.menuRecentIcon)
-        state.select(2); state.onButton(NxButton.A)
+        state.select(3); state.onButton(NxButton.A)
         assertFalse(settings.menuSearchIcon)
         state.padStep(NxButton.LEFT); assertTrue(settings.menuSearchIcon)
-        assertEquals(2, state.selection.value.index)
+        assertEquals(3, state.selection.value.index)
         state.openSettings(SettingsSection.LAYOUT_BUTTON_HINTS)
         state.select(0); state.padStep(NxButton.RIGHT)
         assertFalse(settings.menuButtonHints)
@@ -11982,7 +11999,7 @@ class AppStateTest {
         consoleArt = ConsoleArt.NONE; gameListArt = GameListArt.WHEEL; carouselArt = CarouselArt.BOX2D; gameListBackdrop = false
         showHomeTab = false; showConsolesTab = false; showCollectionsTab = false; showToolsTab = false
         titleHidden = com.nxredux.mobile.settings.InfoToggles.titleHiddenAfterPageTitle(false); menuButtonHints = true; menuHomeStats = false
-        menuTabWords = false; infoHidden = setOf(InfoKey(InfoPage.HOME, InfoElement.DESCRIPTION))
+        menuTabWords = false; menuTabName = false; infoHidden = setOf(InfoKey(InfoPage.HOME, InfoElement.DESCRIPTION))
     }
 
     private fun assertAppearanceAtDefaults(settings: AppSettings) {
@@ -12013,6 +12030,7 @@ class AppStateTest {
         assertEquals(emptySet(), settings.infoHidden)
         assertEquals(true, settings.menuHomeStats)
         assertEquals(true, settings.menuTabWords)
+        assertEquals(true, settings.menuTabName)
         assertEquals(emptySet(), settings.infoHidden)
     }
 

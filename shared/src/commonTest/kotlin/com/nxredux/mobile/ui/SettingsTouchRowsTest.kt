@@ -127,6 +127,7 @@ class SettingsTouchRowsTest {
         val time = settingsTouchRow(SettingsRow(SettingsKind.INFO_SHOWN, "Play time", "Show", info = InfoKey(InfoPage.HOME, InfoElement.PLAY_TIME)), null)
         assertTrue("Home's reasons leave out the time too" in time.fullInfo)
         assertEquals("The tab names in the top row", settingsTouchRow(SettingsRow(SettingsKind.TAB_WORDS, "Tabs", "Show"), null).info)
+        assertEquals("The current tab's name, with the tabs hidden", settingsTouchRow(SettingsRow(SettingsKind.TAB_NAME, "Tab name", "Show"), null).info)
     }
 
     // Layouts' group rows say nothing on the row (no line, no info icon, no X Info); each group's page says it under its title.

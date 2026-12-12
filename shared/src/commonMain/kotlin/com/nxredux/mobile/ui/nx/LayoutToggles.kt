@@ -28,6 +28,7 @@ data class LayoutToggles(
     val home: InfoShown = InfoShown.ALL, val games: InfoShown = InfoShown.ALL, val switcher: InfoShown = InfoShown.ALL,
     val titles: Map<TitlePage, TitleShown> = emptyMap(),
     val tabWords: Boolean = true, val recentIcon: Boolean = true, val searchIcon: Boolean = true,
+    val tabName: Boolean = true,
 ) {
     fun title(page: TitlePage): TitleShown = titles[page] ?: TitleShown.ALL
 
@@ -37,11 +38,13 @@ data class LayoutToggles(
     companion object { val ALL = LayoutToggles() }
 }
 
-fun layoutToggles(infoHidden: Set<InfoKey>, titleHidden: Set<TitleKey>, tabWords: Boolean, recentIcon: Boolean, searchIcon: Boolean): LayoutToggles {
+fun layoutToggles(
+    infoHidden: Set<InfoKey>, titleHidden: Set<TitleKey>, tabWords: Boolean, recentIcon: Boolean, searchIcon: Boolean, tabName: Boolean = true,
+): LayoutToggles {
     fun info(page: InfoPage): InfoShown {
         fun on(e: InfoElement) = InfoKey(page, e) !in infoHidden
         return InfoShown(on(InfoElement.DETAILS), on(InfoElement.DESCRIPTION), on(InfoElement.ACHIEVEMENTS), on(InfoElement.PLAY_TIME))
     }
     val titles = TitlePage.entries.associateWith { p -> TitleShown(TitleKey(p, TitleElement.NAME) !in titleHidden, TitleKey(p, TitleElement.COUNT) !in titleHidden) }
-    return LayoutToggles(info(InfoPage.HOME), info(InfoPage.GAMES), info(InfoPage.SWITCHER), titles, tabWords, recentIcon, searchIcon)
+    return LayoutToggles(info(InfoPage.HOME), info(InfoPage.GAMES), info(InfoPage.SWITCHER), titles, tabWords, recentIcon, searchIcon, tabName)
 }

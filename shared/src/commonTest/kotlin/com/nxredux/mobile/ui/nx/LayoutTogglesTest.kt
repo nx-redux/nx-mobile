@@ -24,8 +24,9 @@ class LayoutTogglesTest {
     }
 
     @Test fun the_top_row_switches_ride_along() {
-        val t = layoutToggles(emptySet(), emptySet(), tabWords = false, recentIcon = false, searchIcon = true)
+        val t = layoutToggles(emptySet(), emptySet(), tabWords = false, recentIcon = false, searchIcon = true, tabName = false)
         assertEquals(Triple(false, false, true), Triple(t.tabWords, t.recentIcon, t.searchIcon))
+        assertEquals(false, t.tabName)
     }
 
     @Test fun toggles_show_everything_off_a_single_phone_screen() {

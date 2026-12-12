@@ -231,8 +231,12 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     }
     SettingsKind.TAB_WORDS -> SettingText(
         "The tab names in the top row",
-        "Hide leaves the top row and its icons where they are and shows only the current tab's name. L1 and R1 still " +
-            "switch tabs, and so does a sideways swipe.",
+        "Hide leaves the top row and its icons where they are and shows only the current tab's name (Tab name can " +
+            "hide that too). L1 and R1 still switch tabs, and so does a sideways swipe.",
+    )
+    SettingsKind.TAB_NAME -> SettingText(
+        "The current tab's name, with the tabs hidden",
+        "Hide leaves the top row with its icons alone. L1 and R1 still switch tabs, and so does a sideways swipe.",
     )
     SettingsKind.PAGE_TITLE -> SettingText(
         "A console's or collection's game list title",

@@ -385,7 +385,7 @@ internal fun rememberMenuLook(state: AppState, screen: Screen): MenuLook {
         MenuLook(
             colors, st.menuButtonHints, st.menuHomeStats,
             st.showNetplayHint, st.optionTextSize.ofListLabel, st.unselectedArt, st.appIconStyle,
-            layoutToggles(st.infoHidden, st.titleHidden, st.menuTabWords, st.menuRecentIcon, st.menuSearchIcon),
+            layoutToggles(st.infoHidden, st.titleHidden, st.menuTabWords, st.menuRecentIcon, st.menuSearchIcon, st.menuTabName),
         )
     }
 }

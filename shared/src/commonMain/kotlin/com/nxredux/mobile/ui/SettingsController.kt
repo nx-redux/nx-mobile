@@ -393,6 +393,7 @@ internal class SettingsController(
             host.syncArtLayout()
             s.menuButtonHints = MenuStyles.DEFAULT_BUTTON_HINTS
             s.menuTabWords = MenuStyles.DEFAULT_TAB_WORDS
+            s.menuTabName = true
             s.infoHidden = emptySet()
             s.titleHidden = emptySet()
             s.menuRecentIcon = true; s.menuSearchIcon = true

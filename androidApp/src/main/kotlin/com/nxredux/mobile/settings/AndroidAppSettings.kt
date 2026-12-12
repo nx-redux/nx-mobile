@@ -227,6 +227,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         get() = prefs.getStringSet(KEY_INFO_HIDDEN, null)?.mapNotNullTo(LinkedHashSet(), InfoKey::fromStored) ?: emptySet()
         set(value) = prefs.edit { putStringSet(KEY_INFO_HIDDEN, value.mapTo(HashSet()) { it.stored }) }
     override var menuTabWords: Boolean by bool(KEY_MENU_TAB_WORDS, MenuStyles.DEFAULT_TAB_WORDS)
+    override var menuTabName: Boolean by bool(KEY_MENU_TAB_NAME, true)
     override var titleHidden: Set<TitleKey>
         get() = prefs.getStringSet(KEY_TITLE_HIDDEN, null)?.mapNotNullTo(LinkedHashSet(), TitleKey::fromStored) ?: emptySet()
         set(value) = prefs.edit { putStringSet(KEY_TITLE_HIDDEN, value.mapTo(HashSet()) { it.stored }) }
@@ -496,6 +497,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_MENU_HOME_STATS = "menu_home_stats"
         private const val KEY_INFO_HIDDEN = "info_hidden"
         private const val KEY_MENU_TAB_WORDS = "menu_tab_words"
+        private const val KEY_MENU_TAB_NAME = "menu_tab_name"
         private const val KEY_TITLE_HIDDEN = "title_hidden"
         private const val KEY_MENU_RECENT_ICON = "menu_recent_icon"
         private const val KEY_MENU_SEARCH_ICON = "menu_search_icon"

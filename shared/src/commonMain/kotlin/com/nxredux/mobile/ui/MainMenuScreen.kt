@@ -360,8 +360,10 @@ internal fun MenuTopRow(
             .padding(end = menuTopWordsEnd(iconCount, inset.end) - inset.end),
     ) {
         if (title == null) {
-            // Layouts → Top row → Tabs hidden: the current tab's name alone, lit; L1 / R1 and swipes still switch.
-            val (words, at) = topRowWords(labels, selected, LocalLauncherChrome.current.toggles.tabWords)
+            // Layouts → Top row → Tabs hidden: the current tab's name alone, lit (Tab name: or nothing); L1 / R1 and
+            // swipes still switch.
+            val toggles = LocalLauncherChrome.current.toggles
+            val (words, at) = topRowWords(labels, selected, toggles.tabWords, toggles.tabName)
             MenuTabRow(words, at, if (words.size == labels.size) onTab else { _ -> }, onLongPress = onTabMenu, underline = false, labelSize = nxHintLabelSize())
         }
         else MenuTitleRow(title, modifier = longPress, textStart = inset.start, textModifier = titleModifier, place = titlePlace)
@@ -397,9 +399,15 @@ internal fun MenuHintsRow(
     }
 }
 
-/** The top row's words: every tab's ([labels], [selected] lit), or with [tabWords] off the current one's alone. */
-internal fun topRowWords(labels: List<String>, selected: Int, tabWords: Boolean): Pair<List<String>, Int> =
-    if (tabWords) labels to selected else listOfNotNull(labels.getOrNull(selected)) to 0
+/**
+ * The top row's words: every tab's ([labels], [selected] lit), or with [tabWords] off the current one's alone, or
+ * none with [tabName] off too.
+ */
+internal fun topRowWords(labels: List<String>, selected: Int, tabWords: Boolean, tabName: Boolean): Pair<List<String>, Int> = when {
+    tabWords -> labels to selected
+    tabName -> listOfNotNull(labels.getOrNull(selected)) to 0
+    else -> emptyList<String>() to 0
+}
 
 /** The top row's ground: black, the page faintly through it. */
 internal const val MENU_TOP_ROW_ALPHA = 0.9f

@@ -26,7 +26,7 @@ enum class SettingsKind { PLAYER_NAME, HOME, ADD_EXTRA, EXTRA, RESCAN, HIDDEN, U
     GPU_DRIVER_ITEM, GPU_DRIVER_ADD,
     LAYOUT_HOME, LAYOUT_GAMES_TAB, LAYOUT_CONSOLES, LAYOUT_COLLECTIONS, LAYOUT_TOOLS, LAYOUT_TOP_ROW, LAYOUT_BUTTON_HINTS, LAYOUT_SWITCHER, TEXT_SIZE,
     // Layouts → Top row → Tabs; an Info group's Show / Hide of one element ([SettingsRow.info]).
-    TAB_WORDS, INFO_SHOWN,
+    TAB_WORDS, TAB_NAME, INFO_SHOWN,
     // Layouts → Top row's Recent and Search icons; a Page title group's Show / Hide of one part ([SettingsRow.title]).
     RECENT_ICON, SEARCH_ICON, TITLE_SHOWN,
     // A group's label and the space before it (System's General, Launcher, Developer, About, Licenses): never selected.

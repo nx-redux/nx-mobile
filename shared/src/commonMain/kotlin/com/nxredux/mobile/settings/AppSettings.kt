@@ -473,6 +473,10 @@ interface AppSettings {
     var menuTabWords: Boolean
         get() = MenuStyles.DEFAULT_TAB_WORDS
         set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → Top row → Tab name: with the tabs hidden, the current tab's name in their place (default on); hidden, the row holds its icons alone. */
+    var menuTabName: Boolean
+        get() = true
+        set(@Suppress("UNUSED_PARAMETER") value) {}
     /**
      * Layouts → Layout options: a game list's Layout icon and its dropdown (default on). Hidden, the layout changes in
      * Layouts only.
