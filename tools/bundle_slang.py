@@ -5,9 +5,10 @@
 
 Each preset in PRESETS is copied to androidApp/src/main/assets/shaders/slang/ with every file it needs (its passes,
 their #includes, its lookup textures, the presets it #references), unmodified and in the upstream layout; the folder
-is rebuilt whole, but for the files another section of LICENSES.md lists under `slang/` (added by hand). A preset made for the console's own picture (all but FULL) is saved as <name>-native.slangp: the app
-feeds it the native picture by that word. The "libretro slang-shaders" section of the shaders' LICENSES.md is rewritten to list the files and
-the checkout's commit. BundledSlangTest then checks every preset is complete.
+is rebuilt whole, but for the files another section of LICENSES.md lists under `slang/` (added by hand). A preset
+made for the console's own picture (all but FULL) is saved as <name>-native.slangp: the app feeds it the native
+picture by that word. The "libretro slang-shaders" section of the shaders' LICENSES.md is rewritten to list the
+files and the checkout's commit. BundledSlangTest then checks every preset is complete.
 """
 
 import os
