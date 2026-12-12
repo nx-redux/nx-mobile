@@ -132,9 +132,11 @@ internal fun SetupBlockPage(
     val gutter = settingsPlateEnd()   // the right side's plate edge
     // The rows block's list (its fades, its row pitch) and the hints on the rows' text edge, as Settings' ([settingsSectionStart]).
     CompositionLocalProvider(LocalSettingsBlock provides SettingsBlockMode(crumb = counter), LocalNxHintBarStart provides settingsSectionStart()) {
-        Column(modifier.fillMaxSize()) {
-            // Sideways a picture takes a column of its own at the right, fitted to its height; upright it scrolls under the rows.
-            val side = picture != null && !LocalPortrait.current
+        BoxWithConstraints(modifier.fillMaxSize()) { val pageWidth = maxWidth; Column(Modifier.fillMaxSize()) {
+            // Sideways on a page wide enough for two columns a picture takes one of its own at the right, fitted to its
+            // height; otherwise (upright, a skin's small glass, a small screen) it scrolls under the rows, which keep
+            // the width their segments need.
+            val side = picture != null && !LocalPortrait.current && pageWidth >= SETUP_SIDE_PICTURE_MIN_WIDTH
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                     // The line, from the body's top; the group's room starts [SETTINGS_ROWS_TOP] down it.
@@ -170,7 +172,7 @@ internal fun SetupBlockPage(
                 ) { FramedPictureFit(picture, pictureAspect, maxWidth, maxHeight) }
             }
             SetupBottomRow(rows.takeLast(shown).map { it.label }, list.size, selected, word, onSelect, onRow, hints, onHint, start = plateStart + ringStep)
-        }
+        } }
     }
 }
 
@@ -287,6 +289,9 @@ internal fun setupButtons(rows: List<NxSettingRow>, button: Boolean): Int {
     val plain = rows.takeLastWhile { it.choices.isEmpty() && it.value == null && it.enabled }.size   // an action: no value, not a dimmed line
     return if (plain == 2 && (rows.size == 2 || rows[rows.size - 3].value != null)) 2 else 1
 }
+
+/** The narrowest setup page that puts a layout picture in a column of its own: each half keeps a row's segments whole. */
+private val SETUP_SIDE_PICTURE_MIN_WIDTH = 600.dp
 
 /** Between the step group (or a side picture) and the bottom row. */
 private val SETUP_BLOCK_GAP = 12.dp
