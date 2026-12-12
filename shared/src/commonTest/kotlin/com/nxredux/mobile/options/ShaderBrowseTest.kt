@@ -129,6 +129,13 @@ class ShaderBrowseTest {
         )
     }
 
+    @Test fun the_shader_row_tells_apart_a_players_two_shaders_shown_alike() {
+        val presets = listOf("User/crt.slangp", "User/crt-native.slangp", "User/sub/crt.slangp")
+        assertEquals("crt-native.slangp", ShaderBrowse.label("User/crt-native.slangp", presets))
+        assertEquals("crt.slangp", ShaderBrowse.label("User/crt.slangp", presets))
+        assertEquals("crt", ShaderBrowse.label("User/sub/crt.slangp", presets))   // alone in its folder
+    }
+
     @Test fun tagged_single_files_keep_their_group_and_formats_still_pair() {
         val tagged = listOf("glsl/crt-mini-native.glsl", "nx/line-native.glslp", "glsl/lcd-mini-native.glsl", "glsl/fast-sharpen.glsl",
             "handheld/lcd3x-native.glslp", "slang/handheld/lcd3x-native.slangp")

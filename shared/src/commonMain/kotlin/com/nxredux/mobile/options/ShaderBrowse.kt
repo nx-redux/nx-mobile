@@ -60,11 +60,7 @@ object ShaderBrowse {
                 val below = user.filter { it.startsWith(inside) }.map { it.removePrefix(inside) }
                 val folders = below.filter { '/' in it }.map { it.substringBefore('/') }.distinct().sortedBy { it.lowercase() }
                 val files = below.filter { '/' !in it }.sortedBy { it.lowercase() }
-                // Two files shown under one name (x.glslp beside x.slangp, x.slangp beside x-native.slangp) keep their whole
-                // file names to tell them apart.
-                val shown = files.groupingBy { shown(it).lowercase() }.eachCount()
-                folders.map { Folder(it, "$USER/$inside$it") } +
-                    files.map { Preset(if (shown[shown(it).lowercase()] == 1) shown(it) else it, ShaderOptions.USER_PREFIX + inside + it) }
+                folders.map { Folder(it, "$USER/$inside$it") } + files.map { Preset(userName(it, files), ShaderOptions.USER_PREFIX + inside + it) }
             }
             else -> emptyList()
         }
@@ -81,12 +77,25 @@ object ShaderBrowse {
     /** The line over a level's list: what a bundled group's shaders do; none for the top level and the user's folders. */
     fun intro(path: String): String = if (path.startsWith(GROUP)) GROUPS[path.removePrefix(GROUP)].orEmpty() else ""
 
-    /** What the Shader row shows for the stored [value]: a bundled preset by its name, a user's by its file name. */
-    fun label(value: String): String = when {
+    /**
+     * What the Shader row shows for the stored [value]: a bundled preset by its name, a user's by its file name as its
+     * folder lists it among [presets].
+     */
+    fun label(value: String, presets: List<String> = emptyList()): String = when {
         value.isEmpty() || value == ShaderOptions.NONE -> ShaderOptions.NONE
-        ShaderOptions.userPath(value) != null -> shown(value.substringAfterLast('/'))
+        ShaderOptions.userPath(value) != null -> {
+            val folder = value.substringBeforeLast('/')
+            userName(value.substringAfterLast('/'), presets.filter { ShaderOptions.userPath(it) != null && it.substringBeforeLast('/') == folder }.map { it.substringAfterLast('/') })
+        }
         else -> name(value)
     }
+
+    /**
+     * A user's [file] as listed beside [files] (its folder's): two shown under one name (x.glslp beside x.slangp,
+     * x.slangp beside x-native.slangp) keep their whole file names to tell them apart.
+     */
+    private fun userName(file: String, files: List<String>): String =
+        if (files.count { shown(it).equals(shown(file), ignoreCase = true) } > 1) file else shown(file)
 
     /** Whether the stored [current] value is [preset]'s shader: itself, or the other format of the same bundled one. */
     fun isCurrent(preset: Preset, current: String): Boolean {

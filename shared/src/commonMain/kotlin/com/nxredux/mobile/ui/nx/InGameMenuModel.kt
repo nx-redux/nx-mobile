@@ -1962,13 +1962,13 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     /** The Shaders page's Shader row: the preset in use by its name ([ShaderBrowse.label]); A opens the picker. */
     private fun presetRow(): MenuRow.Option {
         val value = shaders[ShaderOptions.PRESET] ?: ShaderOptions.NONE
-        return MenuRow.Option(ShaderOptions.PRESET_LABEL, ShaderOptions.PRESET, ShaderBrowse.label(value), detail = ShaderOptions.PRESET_INFO, opensList = true)
+        return MenuRow.Option(ShaderOptions.PRESET_LABEL, ShaderOptions.PRESET, ShaderBrowse.label(value, presets), detail = ShaderOptions.PRESET_INFO, opensList = true)
     }
 
     /** The row of a preset's live preview strip: its name between the arrows. */
     private fun presetStripRow(): MenuRow.Option {
         val value = shaders[ShaderOptions.PRESET] ?: ShaderOptions.NONE
-        return MenuRow.Option(ShaderOptions.PRESET_LABEL, ShaderOptions.PRESET, ShaderBrowse.label(value), visual = true)
+        return MenuRow.Option(ShaderOptions.PRESET_LABEL, ShaderOptions.PRESET, ShaderBrowse.label(value, presets), visual = true)
     }
 
     /**
