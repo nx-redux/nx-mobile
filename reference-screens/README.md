@@ -71,3 +71,18 @@ there too where the icons are not shown).
   right.
 - `grid`: Arcade selected. The name line ("Arcade · 1 game") under the top row, the logos on two-square tiles, the
   selected one ringed and in the accent.
+
+## Home (`home-<layout>.webp`, nx_nova)
+
+A first run's Home (no game played yet): the welcome card, 76 games ready, "Pick a game" and the New and Not started
+shelves. The tab words on the top row (Home lit), the page's icons at the end. `list`, `grid`, `minimal`,
+`carousel-horizontal`, and `carousel-vertical-left` / `-right` (the Carousel stood on end on either side).
+
+## Collections (`collections-<layout>.webp`, nx_nova)
+
+Nine collections (Castlevania to The Legend of Zelda), Castlevania selected; Options and Open in the bottom row.
+`list`, `grid`, `carousel` (Collections' Carousel does not turn), `minimal`.
+
+## Tools (`tools-<layout>.webp`, nx_nova)
+
+All Apps selected; Options and Open in the bottom row. `list`, `grid`, `carousel` (no turn), `minimal`.

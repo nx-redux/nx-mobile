@@ -193,15 +193,29 @@ internal fun gamesPicture(style: MenuStyle, vertical: Boolean = false, right: Bo
 internal const val REFERENCE_PICTURE_AR = 4f / 3f
 
 /**
- * [shot]'s reference screen (reference-screens/nx_nova, bundled as layout_ref_<name>): Consoles in each layout, a game
- * list by layout, orientation and art type; null where there is none (Home, Collections, Tools).
+ * [shot]'s reference screen (reference-screens/nx_nova, bundled as layout_ref_<name>): each tab in each layout (Home's
+ * Carousel stood on end on either side, Consoles' on end; Collections' and Tools' never turn), a game list by layout,
+ * orientation and art type; null where there is none (the Game Switcher).
  */
 internal fun referencePictureName(shot: LayoutShot): String? = when (shot) {
-    is LayoutShot.Tab -> if (shot.category != MenuCategory.CONSOLES) null else when (shot.style) {
-        MenuStyle.LIST -> "consoles_list"
-        MenuStyle.GRID -> "consoles_grid"
-        MenuStyle.MINIMAL -> "consoles_minimal"
-        MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> if (shot.vertical) "consoles_carousel_vertical" else "consoles_carousel_horizontal"
+    is LayoutShot.Tab -> {
+        val tab = when (shot.category) {
+            MenuCategory.HOME -> "home"
+            MenuCategory.CONSOLES, MenuCategory.GAMES -> "consoles"
+            MenuCategory.COLLECTIONS -> "collections"
+            MenuCategory.TOOLS, MenuCategory.APPS -> "tools"
+        }
+        tab + "_" + when (shot.style) {
+            MenuStyle.LIST -> "list"
+            MenuStyle.GRID -> "grid"
+            MenuStyle.MINIMAL -> "minimal"
+            MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> when {
+                tab != "home" && tab != "consoles" -> "carousel"
+                !shot.vertical -> "carousel_horizontal"
+                tab == "home" -> if (shot.right) "carousel_vertical_right" else "carousel_vertical_left"
+                else -> "carousel_vertical"
+            }
+        }
     }
     is LayoutShot.Games -> when (shot.style) {
         MenuStyle.MINIMAL -> "game_list_minimal"
@@ -400,6 +414,7 @@ sealed interface LayoutShot {
     data class Tab(
         val category: MenuCategory, val style: MenuStyle, val stats: Boolean = true, val vertical: Boolean = false,
         val art: ConsoleArt = ConsoleArt.CONTROLLER,
+        val right: Boolean = false,   // Home's Carousel stood on end on the right ([com.nxredux.mobile.settings.AppSettings.homeCarouselAlignment])
     ) : LayoutShot
     /**
      * [vertical]: a Carousel or Backdrop stood on end; [right]: then on the right (Layouts → Games → Orientation). The

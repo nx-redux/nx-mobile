@@ -1061,6 +1061,7 @@ class AppStateTest {
         state.padStep(NxButton.RIGHT); assertEquals("Vertical left", orientation().secondary)
         state.padStep(NxButton.RIGHT); assertEquals("Vertical right", orientation().secondary)
         assertEquals(VerticalListAlignment.RIGHT, settings.homeCarouselAlignment)
+        assertEquals(LayoutShot.Tab(MenuCategory.HOME, MenuStyle.CAROUSEL, vertical = true, right = true), assertIs<Screen.Onboarding>(state.screen.value).shot)   // its own picture
         state.select(0); state.padStep(NxButton.RIGHT); state.padStep(NxButton.LEFT)   // the layout stepped away and back
         assertEquals(VerticalListAlignment.DEFAULT, settings.homeCarouselAlignment)
         assertEquals("Horizontal", orientation().secondary)

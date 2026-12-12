@@ -735,7 +735,10 @@ internal class SettingsRows(
         val s = deps.settings
         val style = MenuStyles.styleOf(s.menuStyles, c)
         val vertical = style == MenuStyle.CAROUSEL && MenuStyles.orientationOf(s.menuOrientations, c) == MenuOrientation.VERTICAL
-        return LayoutShot.Tab(c, style, stats = c != MenuCategory.HOME || s.menuHomeStats, vertical = vertical, art = consoleShotArt(c))
+        return LayoutShot.Tab(
+            c, style, stats = c != MenuCategory.HOME || s.menuHomeStats, vertical = vertical, art = consoleShotArt(c),
+            right = vertical && c == MenuCategory.HOME && s.homeCarouselAlignment == VerticalListAlignment.RIGHT,
+        )
     }
 
     /** Layouts → [c] tab as stored: Show (true) or Hide. */
