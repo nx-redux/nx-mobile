@@ -40,9 +40,9 @@ internal val ONBOARDING_TAB_STEPS = mapOf(
 )
 /** The artwork step's rows: the sources' accounts, then its two buttons. */
 private const val ART_SCREENSCRAPER = "ScreenScraper"
-private const val ART_SS_SIGNUP = "Create an account"
+private const val ART_SS_SIGNUP = "Create a ScreenScraper account"
 private const val ART_SGDB_KEY = "SteamGridDB key"
-private const val ART_SGDB_GET = "Get a key"
+private const val ART_SGDB_GET = "Get a SteamGridDB key"
 private const val ART_SGDB_RECOMMENDED = "Recommended: square art for Grid and Carousel. Free key at steamgriddb.com."
 private const val ART_FETCH_NOW = "Fetch now"
 private const val ART_SKIP = "Skip"
@@ -211,9 +211,10 @@ internal class OnboardingScreensController(
         val art = host.artwork() ?: return emptyList()
         return listOfNotNull(
             NxRow(ART_SCREENSCRAPER, secondary = art.ssUser ?: "Sign in").takeIf { art.ssOffered },
-            NxRow(ART_SS_SIGNUP).takeIf { art.ssOffered && art.ssUser == null },
+            // The links name the site they open, which also sets them apart from Fetch now and Skip, the page's buttons.
+            NxRow(ART_SS_SIGNUP, secondary = "screenscraper.fr").takeIf { art.ssOffered && art.ssUser == null },
             NxRow(ART_SGDB_KEY, secondary = if (art.sgdbKeySet) "Set" else ART_SGDB_RECOMMENDED).takeIf { art.sgdbOffered },
-            NxRow(ART_SGDB_GET).takeIf { art.sgdbOffered && !art.sgdbKeySet },
+            NxRow(ART_SGDB_GET, secondary = "steamgriddb.com").takeIf { art.sgdbOffered && !art.sgdbKeySet },
         )
     }
 
