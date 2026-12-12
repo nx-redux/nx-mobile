@@ -167,13 +167,13 @@ class InGameMenuSplitTest {
         val m = model()
         m.onRow("Options"); m.press(NxButton.A)
         m.onRow("Display"); m.press(NxButton.A)
-        val shaders = m.state.stack[1].rows.indexOfFirst { it.label == "Shaders" }
-        m.tapParent(PageKind.Options, shaders)
-        assertEquals(listOf(PageKind.Root, PageKind.Options, PageKind.Shaders), m.state.stack.map { it.kind })
-        assertEquals(shaders, m.state.stack[1].selected)
+        val shortcuts = m.state.stack[1].rows.indexOfFirst { it.label == "Shortcuts" }
+        m.tapParent(PageKind.Options, shortcuts)
+        assertEquals(listOf(PageKind.Root, PageKind.Options, PageKind.Shortcuts), m.state.stack.map { it.kind })
+        assertEquals(shortcuts, m.state.stack[1].selected)
         // nxTap's second call (and a tap on the row already open) finds it open: nothing changes.
-        m.tapParent(PageKind.Options, shaders)
-        assertEquals(listOf(PageKind.Root, PageKind.Options, PageKind.Shaders), m.state.stack.map { it.kind })
+        m.tapParent(PageKind.Options, shortcuts)
+        assertEquals(listOf(PageKind.Root, PageKind.Options, PageKind.Shortcuts), m.state.stack.map { it.kind })
     }
 
     @Test fun aTapOnAParentRowThatOpensNothingFocusesThatLevel() {

@@ -383,7 +383,7 @@ fun resolutionRows(console: Res3dConsole, displayMax: Int?, cap: Int = console.d
             else "How sharply 3D models are drawn. 2D art, text and the screen's size don't change.") +
                 (if (console.autoNative) "\nAuto draws at Native (1x). Quality and Performance can draw above it, which breaks some games' graphics (black areas, missing effects)." +
                     " A change applies the next time the game starts."
-                else "\nWith a shader on, Auto draws at 1x: the shader works from the console's own resolution."),
+                else "\nWith a shader that takes the console's own picture (Shader Input), Auto draws at 1x."),
             visual = false, valueLabels = Nds3dMode.entries.map { it.label },
         ),
         // Auto at native size: no cap to pick.

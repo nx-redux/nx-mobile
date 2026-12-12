@@ -53,9 +53,9 @@ class InGameMenuModelTest {
     private fun model() = plain(InGameMenuModel("Tetris", slotCount = 8, initialSlot = 2))
 
     /** The Options page of [plain]'s console: its Gameplay and Audio rows locked, so only Display and Controls (Pad Opacity). */
-    private val PLAIN_OPTIONS = listOf("Display", "Controls", "Shortcuts", "Shaders", "Emulator", "Save Changes")
+    private val PLAIN_OPTIONS = listOf("Display", "Controls", "Shortcuts", "Emulator", "Save Changes")
     /** The Options page with every group. */
-    private val FULL_OPTIONS = listOf("Display", "Controls", "Gameplay", "Audio", "Shortcuts", "Shaders", "Emulator", "Save Changes")
+    private val FULL_OPTIONS = listOf("Display", "Controls", "Gameplay", "Audio", "Shortcuts", "Emulator", "Save Changes")
     private val DISPLAY = PageKind.Settings(OptionGroup.DISPLAY)
 
     private val palette = CoreOption("pal", "a", label = "Palette", info = "Colors.", category = "video",
@@ -508,11 +508,13 @@ class InGameMenuModelTest {
         val m = model().openFrontend()
         assertEquals("Display", m.state.page.title)
         assertEquals(
-            listOf("Screen Scaling", "Screen Sharpness", "Overlay", "Offset screen X", "Offset screen Y", "Debug HUD"),
+            listOf("Screen Scaling", "Screen Sharpness", "Overlay", "Offset screen X", "Offset screen Y", "Shaders", "Debug HUD"),
             m.state.page.rows.map { it.label },
         )
-        assertEquals(listOf("Auto", "NEAREST", "None", "0", "0", "Off"), m.state.page.rows.map { (it as MenuRow.Option).valueLabel })
-        assertEquals(listOf(true, true, true, true, true, false), m.state.page.rows.map { (it as MenuRow.Option).visual })
+        val options = m.state.page.rows.filterIsInstance<MenuRow.Option>()
+        assertEquals(listOf("Auto", "NEAREST", "None", "0", "0", "Off"), options.map { it.valueLabel })
+        assertEquals(listOf(true, true, true, true, true, false), options.map { it.visual })
+        assertEquals(PageKind.Shaders, (m.state.page.rows[5] as MenuRow.Submenu).target)
     }
 
     // Controls: the console's pad rows, then the landscape pad opacity every console has, then Button Mapping.
@@ -541,10 +543,10 @@ class InGameMenuModelTest {
         assertEquals("Native", m.optionRow(0).valueLabel)
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.SCALING, "Auto"), m.press(NxButton.LEFT))
         m.press(NxButton.B)
-        m.select(5)
+        m.select(6)
         assertNull(m.press(NxButton.RIGHT))                                // a setting: RIGHT changes nothing
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.DEBUG_HUD, "On"), m.press(NxButton.A))   // A flips the switch
-        assertEquals("On", m.optionRow(5).valueLabel)                      // not a visual row: in place
+        assertEquals("On", m.optionRow(6).valueLabel)                      // not a visual row: in place
         assertNull(m.press(NxButton.LEFT))                                 // LEFT goes back to Options
         assertEquals(PageKind.Options, m.state.page.kind)
     }
@@ -596,8 +598,8 @@ class InGameMenuModelTest {
 
     @Test fun a_on_debug_hud_flips_its_switch() {
         val m = model().openFrontend()
-        m.select(5)
-        assertEquals(NxSettingControl.SWITCH, m.optionRow(5).control)
+        m.select(6)
+        assertEquals(NxSettingControl.SWITCH, m.optionRow(6).control)
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.DEBUG_HUD, "On"), m.press(NxButton.A))
         assertEquals(DISPLAY, m.state.page.kind)
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.DEBUG_HUD, "Off"), m.press(NxButton.A))
@@ -654,10 +656,15 @@ class InGameMenuModelTest {
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.SCALING, "Auto"), m.press(NxButton.RIGHT))
     }
 
+    @Test fun shaders_ends_display_where_debug_hud_is_locked() {
+        val m = model().openFrontend(locked = setOf(FrontendOptions.DEBUG_HUD))
+        assertEquals(PageKind.Shaders, (m.state.page.rows.last() as MenuRow.Submenu).target)
+    }
+
     @Test fun locked_frontend_keys_are_hidden_and_skipped_in_adjust() {
         val m = model().openFrontend(locked = setOf(FrontendOptions.SHARPNESS))
         assertEquals(
-            listOf("Screen Scaling", "Overlay", "Offset screen X", "Offset screen Y", "Debug HUD"),
+            listOf("Screen Scaling", "Overlay", "Offset screen X", "Offset screen Y", "Shaders", "Debug HUD"),
             m.state.page.rows.map { it.label },
         )
         m.press(NxButton.A)                                  // adjust Screen Scaling
@@ -678,10 +685,15 @@ class InGameMenuModelTest {
     private val mask = com.nxredux.mobile.shaders.ShaderParam("MASK", "Mask", 1f, 0f, 2f, 1f)
     private val presets = listOf("crt/crt-pie.glslp", "nx/line.glslp")
 
-    private fun shadersModel(values: Map<String, String> = mapOf("nx_shader" to "crt/crt-pie.glslp"), params: List<com.nxredux.mobile.shaders.ShaderParam> = listOf(scan, mask)): InGameMenuModel {
-        val m = plain(InGameMenuModel("Game", 9))
+    private fun shadersModel(
+        values: Map<String, String> = mapOf("nx_shader" to "crt/crt-pie.glslp"), params: List<com.nxredux.mobile.shaders.ShaderParam> = listOf(scan, mask),
+        tag: String = plainTag,
+    ): InGameMenuModel {
+        val m = InGameMenuModel("Game", 9).apply { setFrontend(FrontendOptions.defaults(tag), emptyList(), plainLocked, tag) }
         m.setShaders(values, presets, params)
         repeat(4) { m.press(NxButton.DOWN) }   // Options
+        m.press(NxButton.A)
+        m.select(m.optionsRow("Display"))
         m.press(NxButton.A)
         m.select(m.optionsRow("Shaders"))
         m.press(NxButton.A)
@@ -757,6 +769,47 @@ class InGameMenuModelTest {
         assertEquals(PageKind.ShaderParams, m.state.page.kind)
         assertEquals(0, m.state.page.rows.size)
         assertEquals("No settings for this shader.", m.state.page.footer)
+    }
+
+    @Test fun shader_input_row_follows_the_preset_on_upscaling_consoles() {
+        val m = shadersModel(tag = "NDS")
+        val rows = m.state.page.rows
+        assertEquals(listOf("Shader", "Shader Input", "Shader Screens", "Shader Parameters", "Reset Parameters"), rows.map { it.label })
+        assertEquals("Auto", (rows[1] as MenuRow.Option).valueLabel)
+        m.setShaders(mapOf("nx_shader" to "None"), presets, emptyList())
+        assertEquals(listOf("Shader"), m.state.page.rows.map { it.label })
+    }
+
+    @Test fun shader_screens_is_on_the_shaders_page_and_changes_live() {
+        val m = shadersModel(tag = "NDS")
+        m.select(m.optionsRow("Shader Screens"))
+        assertNull(m.press(NxButton.A))   // a visual row: its live preview
+        assertEquals(MenuEffect.SetFrontend(NdsOptions.SHADER_SCREENS, NdsOptions.SHADER_BOTH), m.press(NxButton.RIGHT))
+        m.press(NxButton.B)
+        assertEquals(PageKind.Shaders, m.state.page.kind)
+        assertEquals("Both screens", (m.state.page.rows[m.optionsRow("Shader Screens")] as MenuRow.Option).valueLabel)
+    }
+
+    @Test fun display_lists_shaders_above_debug_hud_and_no_longer_lists_shader_screens() {
+        val m = shadersModel(tag = "NDS")
+        m.press(NxButton.B)
+        assertEquals(DISPLAY, m.state.page.kind)
+        assertEquals(listOf("Shaders", "Debug HUD"), m.state.page.rows.takeLast(2).map { it.label })
+        assertEquals("Shaders", m.state.page.rows[m.state.page.selected].label)
+        assertTrue(m.state.page.rows.none { it.label == "Shader Screens" })
+    }
+
+    @Test fun no_shader_input_row_where_the_picture_is_native_anyway() {
+        assertEquals(listOf("Shader", "Shader Parameters", "Reset Parameters"), shadersModel(tag = "GBA").state.page.rows.map { it.label })
+    }
+
+    @Test fun shader_input_cycles_auto_native_full() {
+        val m = shadersModel(tag = "PSP")
+        m.press(NxButton.DOWN)
+        assertNull(m.press(NxButton.A))   // A starts changing it, as on any settings row
+        assertEquals(MenuEffect.SetShader("nx_shader_input", "Native"), m.press(NxButton.RIGHT))
+        assertEquals(MenuEffect.SetShader("nx_shader_input", "Full"), m.press(NxButton.RIGHT))
+        assertEquals(MenuEffect.SetShader("nx_shader_input", "Auto"), m.press(NxButton.RIGHT))
     }
 
     @Test fun set_shaders_rebuilds_the_open_params_page() {
@@ -904,15 +957,17 @@ class InGameMenuModelTest {
         assertEquals(PageKind.ShaderBrowse("User/shaders_slang"), m.state.page.kind)
     }
 
-    @Test fun the_panels_shader_row_opens_the_picker_over_options_and_shaders() {
+    @Test fun the_panels_shader_row_opens_the_picker_over_options_display_and_shaders() {
         val m = plain(InGameMenuModel("Game", 9))
         m.setShaders(mapOf("nx_shader" to "None"), library, emptyList())
         m.openShaderPicker()
-        assertEquals(listOf(PageKind.Root, PageKind.Options, PageKind.Shaders, PageKind.ShaderBrowse("")), m.state.stack.map { it.kind })
+        assertEquals(listOf(PageKind.Root, PageKind.Options, DISPLAY, PageKind.Shaders, PageKind.ShaderBrowse("")), m.state.stack.map { it.kind })
         m.press(NxButton.B)
         assertEquals(PageKind.Shaders, m.state.page.kind)
         m.press(NxButton.B)
         assertEquals("Shaders", m.state.page.rows[m.state.page.selected].label)
+        m.press(NxButton.B)
+        assertEquals("Display", m.state.page.rows[m.state.page.selected].label)
     }
 
     @Test fun the_other_format_of_the_bundled_preset_in_use_is_marked() {
@@ -1436,12 +1491,12 @@ class InGameMenuModelTest {
         assertNull(m.tapPreview(1))                          // Continue: no preview, nothing opens
         assertEquals(1, m.state.stack.size)
         m.select(m.labels().indexOf("Options"))
-        val shaders = m.state.preview!!.rows.indexOfFirst { it.label == "Shaders" }
-        assertNull(m.tapPreview(shaders))
+        val shortcuts = m.state.preview!!.rows.indexOfFirst { it.label == "Shortcuts" }
+        assertNull(m.tapPreview(shortcuts))
         assertEquals(listOf(PageKind.Root, PageKind.Options), m.state.stack.map { it.kind })
-        assertEquals(shaders, m.state.page.selected)
+        assertEquals(shortcuts, m.state.page.selected)
         // nxTap's second call finds the page open: nothing changes.
-        assertNull(m.tapPreview(shaders))
+        assertNull(m.tapPreview(shortcuts))
         assertEquals(PageKind.Options, m.state.page.kind)
     }
 
@@ -1566,7 +1621,7 @@ class InGameMenuModelTest {
         val m = model().openFrontend(values = FrontendOptions.defaults("NDS"), tag = "NDS")
         val labels = m.state.page.rows.map { it.label }
         assertEquals("Layout (portrait)", labels.first())
-        assertEquals(listOf("Screen Scaling", "Screen Sharpness", "Overlay", "Offset screen X", "Offset screen Y", "Debug HUD"), labels.takeLast(6))
+        assertEquals(listOf("Screen Scaling", "Screen Sharpness", "Overlay", "Offset screen X", "Offset screen Y", "Shaders", "Debug HUD"), labels.takeLast(7))
     }
 
     /** The DS's [group] page (Display: the screens first). */
@@ -1603,7 +1658,7 @@ class InGameMenuModelTest {
         }
     }
 
-    private val PICTURE_ROWS = listOf("Screen Scaling", "Screen Sharpness", "Overlay", "Offset screen X", "Offset screen Y", "Debug HUD")
+    private val PICTURE_ROWS = listOf("Screen Scaling", "Screen Sharpness", "Overlay", "Offset screen X", "Offset screen Y", "Shaders", "Debug HUD")
     private val SPEED_ROWS = listOf("Max FF Speed", "Fast Forward Audio", "Rewind", "Rewind Audio")
 
     @Test fun a_plain_console_groups_its_rows_by_what_they_are_for() {
@@ -1676,19 +1731,16 @@ class InGameMenuModelTest {
         assertEquals(PICTURE_ROWS, m.state.page.rows.map { it.label })
     }
 
-    // Every picture row locked: Display is offered only for Bottom screen, while a second display is attached.
+    // Every picture row locked: Display still holds Shaders, and Bottom screen while a second display is attached.
     private val pictureLocked = plainLocked + FrontendOptions.table.filter { OptionGroup.of(it.key) == OptionGroup.DISPLAY }.map { it.key }
-    private val NO_DISPLAY_OPTIONS = PLAIN_OPTIONS - "Display"
 
-    @Test fun a_second_display_offers_display_where_every_other_row_is_locked() {
+    @Test fun display_is_offered_for_shaders_where_every_picture_row_is_locked() {
         val m = model()
         m.setFrontend(FrontendOptions.defaults(plainTag), emptyList(), pictureLocked, plainTag)
         m.select(4); m.activate(4)                                         // Options
-        assertEquals(NO_DISPLAY_OPTIONS, m.state.page.rows.map { it.label })
-        m.setSecondScreen(connected = true)
         assertEquals(PLAIN_OPTIONS, m.state.page.rows.map { it.label })
-        m.setSecondScreen(connected = false)
-        assertEquals(NO_DISPLAY_OPTIONS, m.state.page.rows.map { it.label })
+        assertNull(m.activate(m.optionsRow("Display")))
+        assertEquals(listOf("Shaders"), m.state.page.rows.map { it.label })
     }
 
     // A new lock set while Options is open (Save Changes → Restore defaults, the Wii's sensors once known) brings a
@@ -1706,29 +1758,31 @@ class InGameMenuModelTest {
         assertEquals(footer, m.state.page.footer)
     }
 
-    @Test fun display_open_on_only_bottom_screen_closes_when_the_display_goes() {
+    @Test fun display_open_on_bottom_screen_and_shaders_keeps_shaders_when_the_display_goes() {
         val m = model()
         m.setFrontend(FrontendOptions.defaults(plainTag), emptyList(), pictureLocked, plainTag)
         m.setSecondScreen(connected = true)
         m.select(4); m.activate(4)                                         // Options
         assertNull(m.activate(m.optionsRow("Display")))
-        assertEquals(listOf("Bottom screen"), m.state.page.rows.map { it.label })
+        assertEquals(listOf("Bottom screen", "Shaders"), m.state.page.rows.map { it.label })
         m.setSecondScreen(connected = false)
-        assertEquals(PageKind.Options, m.state.page.kind)                  // back to Options, never an empty page
-        assertEquals(NO_DISPLAY_OPTIONS, m.state.page.rows.map { it.label })
+        assertEquals(DISPLAY, m.state.page.kind)
+        assertEquals(listOf("Shaders"), m.state.page.rows.map { it.label })
     }
 
     @Test fun console_settings_lists_the_ds_rows_and_edits_them_like_frontend_rows() {
         val m = model().openConsoleSettings()
         assertEquals("Display", m.state.page.title)
         assertEquals(
-            ConsoleSettings.tableFor("NDS").filter { it != BottomScreenOptions.row && !it.atLaunch && it.key != NdsOptions.SCALE_3D && OptionGroup.of(it.key) == OptionGroup.DISPLAY }.map { it.label },
-            m.state.page.rows.map { it.label }.dropLast(3),   // then the picture rows the DS screens take
+            ConsoleSettings.tableFor("NDS").filter {
+                it != BottomScreenOptions.row && !it.atLaunch && it.key != NdsOptions.SCALE_3D && it.key != NdsOptions.SHADER_SCREENS && OptionGroup.of(it.key) == OptionGroup.DISPLAY
+            }.map { it.label },
+            m.state.page.rows.map { it.label }.dropLast(4),   // then the picture rows the DS screens take, and Shaders
         )
         assertEquals(
             listOf(
                 "Layout (portrait)", "Layout (portrait, controller)", "Layout (landscape)", "3D Resolution", "Max Scale", "Big Screen", "Inset Corner", "Inset Size",
-                "Inset Opacity", "Shader Screens", "Screen Scaling", "Screen Sharpness", "Debug HUD",
+                "Inset Opacity", "Screen Scaling", "Screen Sharpness", "Shaders", "Debug HUD",
             ),
             m.state.page.rows.map { it.label },
         )
@@ -2112,13 +2166,13 @@ class InGameMenuModelTest {
 
     @Test fun one_page_left_right_leave_a_switch_alone_and_a_toggles_it() {
         val m = model().openFrontend()   // not split: one page
-        m.select(5)                                                            // Debug HUD, a switch
+        m.select(6)                                                            // Debug HUD, a switch
         val kind = m.state.page.kind
         assertNull(m.press(NxButton.RIGHT)); assertNull(m.press(NxButton.LEFT))   // no change, no page left
-        assertEquals(kind, m.state.page.kind); assertEquals(0, m.optionRow(5).index)
+        assertEquals(kind, m.state.page.kind); assertEquals(0, m.optionRow(6).index)
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.DEBUG_HUD, "On"), m.press(NxButton.A))
         assertFalse(m.state.editing)
-        assertEquals(listOf(Hint(NxButton.A, "Toggle"), Hint(NxButton.B, "Back")), hintsFor(m.state.page, m.state.page.rows[5]))
+        assertEquals(listOf(Hint(NxButton.A, "Toggle"), Hint(NxButton.B, "Back")), hintsFor(m.state.page, m.state.page.rows[6]))
     }
 
     @Test fun one_page_a_starts_changing_segments_and_b_stops() {

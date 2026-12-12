@@ -3,7 +3,9 @@ package com.nxredux.mobile.options
 import com.nxredux.mobile.shaders.ShaderParam
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ShaderOptionsTest {
     private val scan = ShaderParam("SCAN", "Scanline weight", 0.5f, 0f, 1f, 0.3f)
@@ -75,8 +77,8 @@ class ShaderOptionsTest {
     }
 
     @Test fun effect_line_migrates_to_the_line_preset() {
-        assertEquals("nx/line.glslp", ShaderOptions.fromConfig(mapOf("nx_screen_effect" to "Line"))[ShaderOptions.PRESET])
-        assertEquals("nx/grid.glslp", ShaderOptions.fromConfig(mapOf("nx_screen_effect" to "Grid"))[ShaderOptions.PRESET])
+        assertEquals("nx/line-native.glslp", ShaderOptions.fromConfig(mapOf("nx_screen_effect" to "Line"))[ShaderOptions.PRESET])
+        assertEquals("nx/grid-native.glslp", ShaderOptions.fromConfig(mapOf("nx_screen_effect" to "Grid"))[ShaderOptions.PRESET])
         assertEquals("None", ShaderOptions.fromConfig(mapOf("nx_screen_effect" to "None"))[ShaderOptions.PRESET])
         assertEquals("None", ShaderOptions.fromConfig(mapOf("nx_screen_effect" to "Line", "nx_shader" to "None"))[ShaderOptions.PRESET])
         assertEquals(setOf("nx_screen_effect"), ShaderOptions.MIGRATED_KEYS)
@@ -90,7 +92,7 @@ class ShaderOptionsTest {
 
     @Test fun active_entries_write_only_the_active_params_and_reset_writes_defaults() {
         val values = mapOf("nx_shader" to "p.glslp", "nx_shader_param_SCAN" to "0.30", "nx_shader_param_OLD" to "1.00")
-        assertEquals(listOf("nx_shader" to "p.glslp", "nx_shader_param_SCAN" to "0.30", "nx_shader_param_MASK" to "1.00"), ShaderOptions.activeParamEntries(values, listOf(scan, mask)))
+        assertEquals(listOf("nx_shader" to "p.glslp", "nx_shader_input" to "Auto", "nx_shader_param_SCAN" to "0.30", "nx_shader_param_MASK" to "1.00"), ShaderOptions.activeParamEntries(values, listOf(scan, mask)))
         assertEquals(listOf("nx_shader_param_SCAN" to "0.50", "nx_shader_param_MASK" to "1.00"), ShaderOptions.resetEntries(listOf(scan, mask)))
     }
 
@@ -102,10 +104,44 @@ class ShaderOptionsTest {
     }
 
     @Test fun a_replaced_bundled_preset_reads_as_its_slang_version() {
-        assertEquals("slang/crt/crt-geom.slangp", ShaderOptions.fromConfig(mapOf("nx_shader" to "crt/crt-geom.glslp"))["nx_shader"])
-        assertEquals("slang/handheld/lcd3x-classic.slangp", ShaderOptions.preset(mapOf("nx_shader" to "glsl/lcd3x.glsl")))
+        assertEquals("slang/crt/crt-geom-native.slangp", ShaderOptions.fromConfig(mapOf("nx_shader" to "crt/crt-geom.glslp"))["nx_shader"])
+        assertEquals("slang/handheld/lcd3x-classic-native.slangp", ShaderOptions.preset(mapOf("nx_shader" to "glsl/lcd3x.glsl")))
         assertEquals("User/crt/crt-geom.glslp", ShaderOptions.preset(mapOf("nx_shader" to "User/crt/crt-geom.glslp")))
-        assertEquals("nx/line.glslp", ShaderOptions.current("nx/line.glslp"))
+        assertEquals("nx/line-native.glslp", ShaderOptions.current("nx/line-native.glslp"))
         assertEquals(null, ShaderOptions.preset(mapOf("nx_shader" to "None")))
+    }
+
+    @Test fun the_word_native_tags_a_shader_by_its_file_name() {
+        listOf("a/shader-native.slangp", "shader_native.glslp", "User/shader native.slangp", "User/crt/CRT (Native).slangp",
+            "native-crt.glsl", "User/NATIVE.slangp").forEach { assertTrue(ShaderOptions.isNativeTagged(it), it) }
+        listOf("alternative-crt.slangp", "nativeish.glsl", "User/native/crt.slangp", "crt-geom.slangp")
+            .forEach { assertFalse(ShaderOptions.isNativeTagged(it), it) }
+    }
+
+    @Test fun the_tag_leaves_the_displayed_name() {
+        assertEquals("crt-geom", ShaderOptions.withoutTag("crt-geom-native"))
+        assertEquals("CRT", ShaderOptions.withoutTag("CRT (Native)"))
+        assertEquals("crt", ShaderOptions.withoutTag("native_crt"))
+        assertEquals("crt mini", ShaderOptions.withoutTag("crt native mini"))
+        assertEquals("crt", ShaderOptions.withoutTag("crt(native)"))
+        assertEquals("alternative", ShaderOptions.withoutTag("alternative"))
+    }
+
+    @Test fun auto_follows_the_tag_and_the_row_overrides_it() {
+        val tagged = mapOf(ShaderOptions.PRESET to "slang/crt/crt-geom-native.slangp")
+        val plain = mapOf(ShaderOptions.PRESET to "glsl/fast-sharpen.glsl")
+        assertTrue(ShaderOptions.usesNative(tagged))
+        assertFalse(ShaderOptions.usesNative(plain))
+        assertFalse(ShaderOptions.usesNative(tagged + (ShaderOptions.INPUT to "Full")))
+        assertTrue(ShaderOptions.usesNative(plain + (ShaderOptions.INPUT to "Native")))
+        assertFalse(ShaderOptions.usesNative(mapOf(ShaderOptions.PRESET to ShaderOptions.NONE, ShaderOptions.INPUT to "Native")))
+    }
+
+    @Test fun the_input_is_a_shader_key_kept_and_saved() {
+        assertTrue(ShaderOptions.isShaderKey(ShaderOptions.INPUT))
+        assertEquals("Native", ShaderOptions.fromConfig(mapOf(ShaderOptions.INPUT to "Native"))[ShaderOptions.INPUT])
+        assertEquals(listOf("Auto", "Native", "Full"), ShaderOptions.choices(ShaderOptions.INPUT, emptyList(), emptyList()))
+        assertTrue(ShaderOptions.INPUT to "Auto" in ShaderOptions.activeParamEntries(mapOf(ShaderOptions.PRESET to "x.glsl"), emptyList()))
+        assertTrue(ShaderOptions.INPUT to "Full" in ShaderOptions.activeParamEntries(mapOf(ShaderOptions.INPUT to "Full"), emptyList()))
     }
 }

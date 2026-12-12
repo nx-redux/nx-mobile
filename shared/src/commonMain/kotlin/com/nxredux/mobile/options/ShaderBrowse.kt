@@ -60,10 +60,11 @@ object ShaderBrowse {
                 val below = user.filter { it.startsWith(inside) }.map { it.removePrefix(inside) }
                 val folders = below.filter { '/' in it }.map { it.substringBefore('/') }.distinct().sortedBy { it.lowercase() }
                 val files = below.filter { '/' !in it }.sortedBy { it.lowercase() }
-                // Two files of one name in a folder (x.glslp beside x.slangp) keep their extensions to tell them apart.
-                val stems = files.groupingBy { stem(it).lowercase() }.eachCount()
+                // Two files shown under one name (x.glslp beside x.slangp, x.slangp beside x-native.slangp) keep their whole
+                // file names to tell them apart.
+                val shown = files.groupingBy { shown(it).lowercase() }.eachCount()
                 folders.map { Folder(it, "$USER/$inside$it") } +
-                    files.map { Preset(if (stems[stem(it).lowercase()] == 1) stem(it) else it, ShaderOptions.USER_PREFIX + inside + it) }
+                    files.map { Preset(if (shown[shown(it).lowercase()] == 1) shown(it) else it, ShaderOptions.USER_PREFIX + inside + it) }
             }
             else -> emptyList()
         }
@@ -83,7 +84,7 @@ object ShaderBrowse {
     /** What the Shader row shows for the stored [value]: a bundled preset by its name, a user's by its file name. */
     fun label(value: String): String = when {
         value.isEmpty() || value == ShaderOptions.NONE -> ShaderOptions.NONE
-        ShaderOptions.userPath(value) != null -> stem(value.substringAfterLast('/'))
+        ShaderOptions.userPath(value) != null -> shown(value.substringAfterLast('/'))
         else -> name(value)
     }
 
@@ -109,15 +110,18 @@ object ShaderBrowse {
         "handheld" -> "Handheld"
         "interpolation", "xbrz", "edge-smoothing", "anti-aliasing", "pixel-art-scaling", "dithering" -> "Smoothing"
         "ntsc", "vhs" -> "NTSC"
-        else -> stem(path.substringAfterLast('/')).lowercase().let { file -> SINGLE.entries.firstOrNull { file in it.value }?.key } ?: "Effects"
+        else -> shown(path.substringAfterLast('/')).lowercase().let { file -> SINGLE.entries.firstOrNull { file in it.value }?.key } ?: "Effects"
     }
 
     /** A bundled preset's name from its file name: "crt-guest-advanced-hd" is "CRT Guest Advanced HD". */
     private fun name(path: String): String =
-        stem(path.substringAfterLast('/')).split('-', '_', ' ').filter { it.isNotEmpty() }.joinToString(" ") { word ->
+        shown(path.substringAfterLast('/')).split('-', '_', ' ').filter { it.isNotEmpty() }.joinToString(" ") { word ->
             val lower = word.lowercase()
             SPELLED[lower] ?: if (lower in UPPER) lower.uppercase() else word.replaceFirstChar { it.uppercase() }
         }
 
     private fun stem(file: String): String = file.substringBeforeLast('.', file)
+
+    /** A [file]'s name as shown: its stem without the native tag ([ShaderOptions.withoutTag]). */
+    private fun shown(file: String): String = ShaderOptions.withoutTag(stem(file))
 }

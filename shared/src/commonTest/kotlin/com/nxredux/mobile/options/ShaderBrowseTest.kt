@@ -115,4 +115,26 @@ class ShaderBrowseTest {
         assertEquals(listOf("slang/crt/crt-geom.slangp", "slang/crt/crt-guest-advanced-hd.slangp", "nx/line.glslp", "crt/zfast-crt.glslp"), ShaderBrowse.values(presets, "@CRT"))
         assertEquals(listOf("None"), ShaderBrowse.values(presets, ""))
     }
+
+    @Test fun names_drop_the_native_tag() {
+        assertEquals("CRT Geom", ShaderBrowse.label("slang/crt/crt-geom-native.slangp"))
+        assertEquals("CRT Mini", ShaderBrowse.label("glsl/crt-mini-native.glsl"))
+        assertEquals("my crt", ShaderBrowse.label("User/crt/my crt (native).slangp"))
+        assertEquals(
+            listOf<ShaderBrowse.Entry>(
+                Preset("crt-native.slangp", "User/crt-native.slangp"), Preset("crt.slangp", "User/crt.slangp"), Preset("lcd", "User/lcd_native.glslp"),
+                Preset("x.glslp", "User/x.glslp"), Preset("x.slangp", "User/x.slangp"),
+            ),
+            ShaderBrowse.entries(listOf("User/crt.slangp", "User/crt-native.slangp", "User/lcd_native.glslp", "User/x.glslp", "User/x.slangp"), "User"),
+        )
+    }
+
+    @Test fun tagged_single_files_keep_their_group_and_formats_still_pair() {
+        val tagged = listOf("glsl/crt-mini-native.glsl", "nx/line-native.glslp", "glsl/lcd-mini-native.glsl", "glsl/fast-sharpen.glsl",
+            "handheld/lcd3x-native.glslp", "slang/handheld/lcd3x-native.slangp")
+        assertEquals(listOf("glsl/crt-mini-native.glsl", "nx/line-native.glslp"), ShaderBrowse.values(tagged, "@CRT"))
+        assertEquals(listOf("glsl/lcd-mini-native.glsl", "slang/handheld/lcd3x-native.slangp"), ShaderBrowse.values(tagged, "@Handheld"))
+        assertEquals(listOf("glsl/fast-sharpen.glsl"), ShaderBrowse.values(tagged, "@Smoothing"))
+        assertTrue(ShaderBrowse.isCurrent(Preset("LCD3x", "slang/handheld/lcd3x-native.slangp"), "handheld/lcd3x-native.glslp"))
+    }
 }

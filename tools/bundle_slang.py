@@ -5,7 +5,8 @@
 
 Each preset in PRESETS is copied to androidApp/src/main/assets/shaders/slang/ with every file it needs (its passes,
 their #includes, its lookup textures, the presets it #references), unmodified and in the upstream layout; the folder
-is rebuilt whole. The "libretro slang-shaders" section of the shaders' LICENSES.md is rewritten to list the files and
+is rebuilt whole. A preset made for the console's own picture (all but FULL) is saved as <name>-native.slangp: the app
+feeds it the native picture by that word. The "libretro slang-shaders" section of the shaders' LICENSES.md is rewritten to list the files and
 the checkout's commit. BundledSlangTest then checks every preset is complete.
 """
 
@@ -35,6 +36,9 @@ PRESETS = [
     # Effects
     "motionblur/response-time", "motionblur/mix_frames", "misc/image-adjustment", "misc/night-mode",
 ]
+
+# Presets that take the full picture (upscaled 3D included): saved under their upstream names.
+FULL = {"anti-aliasing/aa-shader-4.0", "motionblur/response-time", "motionblur/mix_frames", "misc/image-adjustment", "misc/night-mode"}
 
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SHADERS = os.path.join(REPO, "androidApp", "src", "main", "assets", "shaders")
@@ -76,20 +80,23 @@ def main():
     seen = set()
     for preset in PRESETS:
         closure(library, preset + ".slangp", seen)
+    native = {p + ".slangp": p + "-native.slangp" for p in PRESETS if p not in FULL}
     out = os.path.join(SHADERS, "slang")
     if os.path.isdir(out):
         shutil.rmtree(out)
     for path in sorted(seen):
-        os.makedirs(os.path.dirname(os.path.join(out, path)), exist_ok=True)
-        shutil.copyfile(os.path.join(library, path), os.path.join(out, path))
+        dest = os.path.join(out, native.get(path, path))
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.copyfile(os.path.join(library, path), dest)
+    shipped = sorted(native.get(p, p) for p in seen)
 
     licenses = os.path.join(SHADERS, "LICENSES.md")
     text = open(licenses).read()
     head = text[:text.index(SECTION)] if SECTION in text else text.rstrip("\n") + "\n\n"
     section = "%s\n\nFrom https://github.com/libretro/slang-shaders (master, commit %s),\ncopied under `slang/` with " \
-              "the upstream relative layout:\n\n%s" % (SECTION, commit, "".join("- `slang/%s`\n" % p for p in sorted(seen)))
+              "the upstream relative layout:\n\n%s" % (SECTION, commit, "".join("- `slang/%s`\n" % p for p in shipped))
     open(licenses, "w").write(head + section)
-    size = sum(os.path.getsize(os.path.join(out, p)) for p in seen)
+    size = sum(os.path.getsize(os.path.join(out, p)) for p in shipped)
     print("%d presets, %d files, %d KB, slang-shaders %s" % (len(PRESETS), len(seen), size // 1024, commit[:8]))
 
 

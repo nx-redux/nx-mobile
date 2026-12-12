@@ -17,8 +17,8 @@ internal interface Res3dHost : GameScreenHost {
     val ndsFellBack: Boolean
     /** The second display's size (px, width to height) while the whole picture goes there; null otherwise. */
     val secondPictureDisplay: Pair<Int, Int>?
-    /** A shader preset is on: Auto then draws at 1x ([Nds3dResolution.value]). */
-    val shaderOn: Boolean
+    /** The shader takes the console's native picture: Auto then draws at 1x ([Nds3dResolution.value]). */
+    val shaderNative: Boolean
     fun applyOptions(vars: List<Variable>)
     fun withMenu(block: (InGameMenuModel) -> Unit)
     fun withMenuIf(pred: (InGameMenuModel) -> Boolean, block: (InGameMenuModel) -> Unit)
@@ -74,7 +74,7 @@ internal class Res3dController(private val host: Res3dHost, private val renderer
         if (!canSend()) return
         val max = displayMax ?: return
         // A launch-only console keeps the scale it launched with (Nds3dResolution.liveValue).
-        val value = Nds3dResolution.liveValue(this.value, host.frontendValues, current, max, console, shaded = host.shaderOn)
+        val value = Nds3dResolution.liveValue(this.value, host.frontendValues, current, max, console, shaded = host.shaderNative)
         sender.offer(value, sizeChange, SystemClock.uptimeMillis())?.let(::send)
         scheduleTick()
     }
@@ -131,7 +131,7 @@ internal class Res3dController(private val host: Res3dHost, private val renderer
             }
             return emptyMap()
         }
-        val value = Nds3dResolution.valueFor(host.frontendValues, null, max, console, shaded = host.shaderOn)
+        val value = Nds3dResolution.valueFor(host.frontendValues, null, max, console, shaded = host.shaderNative)
         sender.offer(value, sizeChange = false, SystemClock.uptimeMillis())
         this.value = value
         if (console == Res3dConsole.N3DS) renderer.startN3dsFactor(value)
