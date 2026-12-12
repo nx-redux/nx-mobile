@@ -291,9 +291,9 @@ sealed interface MenuEffect {
 }
 
 /**
- * The in-game pause menu as a page stack: root (Continue/Save/Load/Options/Quit) → Options → Display, Controls, Gameplay,
- * Audio (each only with rows to show; → Adjust), Shaders (→ Shader Parameters, → Adjust), Core Options →
- * category, and Save Changes (the cheats are the game panel's Cheats tab). Slots are 0-based internally and 1-based
+ * The in-game pause menu as a page stack: root (Continue/Save/Load/Options/Quit) → Options → Display (→ Shaders →
+ * Shader Parameters, → Adjust), Controls, Gameplay, Audio (each but Display and Controls only with rows to show; → Adjust),
+ * Core Options → category, and Save Changes (the cheats are the game panel's Cheats tab). Slots are 0-based internally and 1-based
  * in effects.
  *
  * Beside the root list (but for Save / Load, which show their slot, and Options, which previews its page:
@@ -1123,10 +1123,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         secondConnected = connected
         screenTaken = taken
         refreshRoot()
-        if (!changed) return
-        // Display may come or go with its Bottom screen row (a console whose other rows are all locked).
-        rebuildOptions()
-        refreshFrontendPages()
+        if (changed) refreshFrontendPages()
     }
 
     /** The session's mic is on ([on]) or off; null where this isn't a mic console (DS/3DS): no Mic tile. */
@@ -1153,14 +1150,16 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     }
 
     /**
-     * The second-screen panel's Shader row: the menu on the shader picker, over Options and Shaders, so B walks back
-     * through them. Nothing in netplay, as [openOptions].
+     * The second-screen panel's Shader row: the menu on the shader picker, over Options, Display and Shaders, so B walks
+     * back through them. Nothing in netplay, as [openOptions].
      */
     fun openShaderPicker() {
         if (sessionLocked || kidsLocked) return
         popTo(PageKind.Root)
         val options = optionsPage()
-        push(options.copy(selected = options.rows.indexOfFirst { (it as? MenuRow.Submenu)?.target == PageKind.Shaders }.coerceAtLeast(0)))
+        push(options.copy(selected = options.rows.indexOfFirst { (it as? MenuRow.Submenu)?.target == PageKind.Settings(OptionGroup.DISPLAY) }.coerceAtLeast(0)))
+        val display = groupPage(OptionGroup.DISPLAY)
+        push(display.copy(selected = display.rows.indexOfFirst { (it as? MenuRow.Submenu)?.target == PageKind.Shaders }.coerceAtLeast(0)))
         push(shadersPage())
         push(browsePage(""))
     }
@@ -1749,8 +1748,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     /**
      * Rebuilds open group (Display, Controls…)/Shaders/ShaderParams/Adjust pages from the current values. A group page
-     * left with no rows (its Bottom screen row went with the second display, the others locked) closes, with any page
-     * above it: back to Options, which no longer offers it.
+     * left with no rows (a new lock set took its last one) closes, with any page above it: back to Options, which no
+     * longer offers it.
      */
     private fun refreshFrontendPages() {
         val stack = mutableListOf<MenuPage>()
@@ -1876,7 +1875,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             // The app's settings by what they are for (Display, Controls, Gameplay, Audio), each only with rows to show.
             shownGroups().forEach { add(MenuRow.Submenu(it.label, PageKind.Settings(it))) }
             add(MenuRow.Submenu(SHORTCUTS_LABEL, PageKind.Shortcuts))
-            add(MenuRow.Submenu("Shaders", PageKind.Shaders))
             add(MenuRow.Submenu(EMULATOR_LABEL, PageKind.CoreOptions))   // the core's own options
             add(MenuRow.Submenu("Save Changes", PageKind.SaveChanges))
         },
@@ -1886,10 +1884,12 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     /**
      * Group [group]'s page ([OptionGroup]): its rows of this console's ([consoleRows]: the DS screens, the 3DS and Wii
      * controls, the graphics API, the pad, speed, audio) then of the frontend's ([frontendRows]), locked ones hidden.
+     * Display ends with Shaders, which holds Shader Screens.
      */
     private fun groupPage(group: OptionGroup) = MenuPage(
         PageKind.Settings(group), group.label,
-        settingRows().filter { OptionGroup.of(it.key) == group }.map(::frontendRow) +
+        settingRows().filter { OptionGroup.of(it.key) == group && it.key != NdsOptions.SHADER_SCREENS }.map(::frontendRow) +
+            (if (group == OptionGroup.DISPLAY) listOf(MenuRow.Submenu("Shaders", PageKind.Shaders)) else emptyList()) +
             (if (group == OptionGroup.CONTROLS) listOf(MenuRow.Submenu(BUTTON_MAPPING_LABEL, PageKind.ButtonMapping)) else emptyList()) +
             // Controls ends with Adjust buttons, only while the pad skin's buttons are drawn (a controller draws none)
             (if (group == OptionGroup.CONTROLS && adjustable()) listOf(MenuRow.Action(ADJUST_BUTTONS_LABEL, MenuAction.ADJUST_BUTTONS)) else emptyList()),
@@ -1901,10 +1901,9 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     /** Every app setting the running game shows: this console's rows, then the frontend's. */
     private fun settingRows(): List<FrontendOption> = consoleRows() + frontendRows()
 
-    /** The groups with rows to show, in order; Controls always (Button Mapping), in its place among them. */
-    private fun shownGroups(): List<OptionGroup> = OptionGroup.grouped(settingRows()) { it.key }.map { it.first }.let { groups ->
-        if (OptionGroup.CONTROLS in groups) groups else (groups + OptionGroup.CONTROLS).sortedBy { it.ordinal }
-    }
+    /** The groups with rows to show, in order; Display (Shaders) and Controls (Button Mapping) always. */
+    private fun shownGroups(): List<OptionGroup> =
+        (OptionGroup.grouped(settingRows()) { it.key }.map { it.first } + OptionGroup.DISPLAY + OptionGroup.CONTROLS).distinct().sortedBy { it.ordinal }
 
     /**
      * This console's own rows, locked ones left out, and Bottom screen while no second display is [secondConnected]. The
@@ -1943,6 +1942,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
                         choices = ShaderOptions.INPUT_VALUES, index = ShaderOptions.INPUT_VALUES.indexOf(input), detail = ShaderOptions.INPUT_INFO,
                     ))
                 }
+                settingRows().firstOrNull { it.key == NdsOptions.SHADER_SCREENS }?.let { add(frontendRow(it)) }
                 add(MenuRow.Submenu(ShaderOptions.PARAMS_LABEL, PageKind.ShaderParams))
                 add(MenuRow.Action(ShaderOptions.RESET_LABEL, MenuAction.RESET_SHADER_PARAMS))
             }

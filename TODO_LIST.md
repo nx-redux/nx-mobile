@@ -8,6 +8,8 @@
 - [ ] Switching CRT Geom ↔ Fast Sharpen mid-game re-picks the resolution without leaving the game.
 - [ ] A game saved with a shader before the rename (e.g. CRT Geom) still loads it, and Save writes the `-native` path.
 - [ ] A player's own shader: untagged gets the full picture, `name (native).slangp` the native one, listed as "name".
+- [ ] Options → Display → Shaders on a phone and on the dual-screen panel's Shader tap (B walks back through Display);
+      DS/3DS Shader Screens on the Shaders page changes live.
 
 ## Mic button per game (feat/mic-button-setting): checks and follow-ups owed
 
