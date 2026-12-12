@@ -196,6 +196,8 @@ internal interface LaunchHost : GameScreenHost {
     var configSource: ConfigSource
     var lockedOptions: Set<String>
     var storedValues: Map<String, String>
+    /** The core options this launch started the core with, forced ones included. */
+    var launchCoreValues: Map<String, String>
     var restartOnlyOptions: Set<String>
     var forcedOptions: Set<String>
     var hiddenValues: Map<String, Set<String>>
@@ -1240,6 +1242,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                             (if (cfg.dsMenu) DsMenu.FORCED_OPTIONS else emptyMap()) +
                             (if (cfg.n3dsDownloadPlay) N3dsDownloadPlay.FORCED_OPTIONS else emptyMap())
                         variables = withForced(cfg.options, forced).toTypedArray()
+                        host.launchCoreValues = variables.mapNotNull { v -> v.key?.let { it to v.value.orEmpty() } }.toMap()
                         rumbleEventsEnabled = gameRumble != GameRumble.OFF   // Game rumble Off: the runner does not even read the core's state
                         // DS / 3DS: the frontend feeds the core's mic ([ShortcutsMicController.applyMic] picks silence, the phone mic or noise).
                         enableMicrophone = shortcuts.canMic

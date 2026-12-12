@@ -15,6 +15,9 @@ page lists Shader Input and Shader Screens; SwanStation on Native at 2x feeds th
       Shader Screens on the Shaders page changes live.
 - [ ] Stepping presets in the preview strip on dual screen (the game keeps running there): no hitch on each native /
       full flip.
+- [ ] Minor, left open: PlayStation (SwanStation), PS2 and Saturn on Native: a 3D Resolution change in the menu shrinks
+      the held frame by the new scale until the menu closes (the frame-height form would follow it, but halves an
+      interlaced frame).
 
 ## Mic button per game (feat/mic-button-setting): checks and follow-ups owed
 

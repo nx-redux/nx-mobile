@@ -107,7 +107,7 @@ internal interface FrontendHost : LifecycleOwner {
     fun publishMenuShaders()
     /** Whether the shader takes the native picture changed ([ShaderOptions.usesNative]): the 3D Resolution's Auto follows it. */
     fun onShaderInputChanged()
-    /** The scale PlayStation on SwanStation, the PS2 and the Saturn draw at now ([Res3dController.value]); null elsewhere. */
+    /** The scale of the picture the PS1 (SwanStation), PS2 and Saturn hand over now ([Res3dConsole.handedScale]); null elsewhere. */
     val wholePictureScale: Int?
     fun publishMenuFrontend()
     fun toast(msg: String): android.widget.Toast
@@ -658,8 +658,7 @@ internal class FrontendRenderer(
             isDc -> GLRetroView.ShaderSourceScale(1, DcResolution.NATIVE_H)
             // Both N64 renderers hand over 240 lines a scale.
             isN64 -> GLRetroView.ShaderSourceScale(1, N64Resolution.NATIVE_H)
-            // These draw every frame at the scale sent, an interlaced one too, so no frame height: a 480-line frame at 1x
-            // is the game's own. PCSX-ReARMed's 2x leaves its 640-wide and 480-line modes alone, so it is left unshrunk.
+            // PCSX-ReARMed's 2x leaves its 640-wide and 480-line modes alone, so it is left unshrunk.
             else -> GLRetroView.ShaderSourceScale(host.wholePictureScale ?: 1)
         }
         // 3DS on one display (and the Panel Up frame) from the map: the app rebuilds Azahar's own layout from it, and
