@@ -61,12 +61,28 @@ class SkinWithoutTest {
         )
         val out = col.withoutControl("MIC")
         assertEquals(listOf(72f to 150f), out.controls.map { it.x to it.y })
-        assertEquals(listOf(70 to 80, 150 to 80), out.pieces.map { it.y to it.h })   // the well's two ends, 140 px shorter
-        assertEquals(listOf(0, 220), out.pieces.map { it.sy })
+        assertEquals(emptyList(), out.pieces)   // a lone button keeps no well
     }
 
-    @Test fun a_slice_cut_away_whole_is_dropped() {
-        // a 2 px slice stretched over exactly the strip that goes: drawn at 0 it would fall back to its own width
+    // A phone's DS row: SWAP goes to the strip and the mic is hidden, so MENU is left alone: no well round it, its cap
+    // kept in the row's middle.
+    @Test fun a_group_left_with_one_button_drops_its_well() {
+        val g = "MENU+MIC+SWAP"
+        val trio = BoxSize(
+            w = 410, h = 152,
+            pieces = listOf(
+                capPiece(65, g), PieceSpec(sx = 1533, sy = 701, w = 410, h = 144, x = 0, y = 0, anchor = PieceAnchor.CENTRE, group = g),
+                capPiece(345, g), capPiece(205, g),
+            ),
+            controls = listOf(cap("MIC", 65f), cap("SWAP", 205f), cap("MENU", 345f)),
+        )
+        val out = trio.withoutControl("SWAP").withoutControl("MIC")
+        assertEquals(listOf("MENU" to 205f), out.controls.map { it.id to it.x })
+        assertEquals(listOf(205), out.pieces.map { it.x + 40 })   // MENU's cap alone
+    }
+
+    @Test fun a_pair_down_to_one_drops_its_stretched_well_too() {
+        // ends and a 2 px slice stretched between them: none of it stays round the button left
         val g = "MENU+MIC"
         val pair = BoxSize(
             w = 432, h = 144,
@@ -78,8 +94,7 @@ class SkinWithoutTest {
             controls = listOf(cap("MENU", 146f), cap("MIC", 286f)),
         )
         val out = pair.withoutControl("MIC")
-        assertTrue(out.pieces.none { it.scaleX > 0f || it.acrossScale <= 0f }, "${out.pieces}")
-        assertEquals(2, out.pieces.size)
+        assertEquals(emptyList(), out.pieces)
     }
 
     @Test fun a_layout_without_boxes_loses_the_cap_too() {
