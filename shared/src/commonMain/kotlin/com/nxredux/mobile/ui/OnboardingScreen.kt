@@ -1,10 +1,11 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.lazy.LazyListState
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.lazy.rememberLazyListState
 import kotlinx.coroutines.flow.Flow
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import com.nxredux.mobile.ui.nx.LocalPortrait
-import com.nxredux.mobile.ui.nx.NxListFooter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import com.nxredux.mobile.ui.nx.LocalNxColors
@@ -115,7 +114,7 @@ fun OnboardingScreen(
 /**
  * A setup page (onboarding's steps, first setup's folder steps): the step group (the [counter], [headline], [lines] and
  * touch [rows], [picture] (a layout's) under the rows) and the last [buttons] rows (Continue, Skip, Pick folder; two for
- * a real choice: Add folder / Skip) as words in the bottom row ([SetupButtons]), at its start where the hints leave it
+ * a real choice: Add folder / Skip) as words in the bottom row ([SetupBottomRow]), at its start where the hints leave it
  * empty, so they stay put on every step and apart from the rows, which scroll. The group's top sits on a fixed line
  * ([SETUP_LINE] of the body) and grows down, so the counter, title and rows are level from step to step; a group too
  * tall moves up instead, and past the top its rows scroll under the rows block's fades.
@@ -165,7 +164,9 @@ internal fun SetupBlockPage(
                                 if (list.isNotEmpty() || picture != null) {
                                     Spacer(Modifier.height(if (lines.isNotEmpty()) SETUP_ROWS_GAP - 16.dp else SETUP_ROWS_GAP - 12.dp))
                                     Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
-                                        val listState = rememberLazyListState()
+                                        // One per page ([counter] is the step's): setup swaps its steps in place, so a page
+                                        // never opens scrolled where the one before it was.
+                                        val listState = remember(counter) { LazyListState() }
                                         // The pad's steps through the picture under the rows: a third of the room a step. Each
                                         // its own job: a scroll the list starts (keeping a newly selected row in view) cancels
                                         // a step under way, and that must not end the collecting.
@@ -191,7 +192,7 @@ internal fun SetupBlockPage(
                 }
                 if (side) BoxWithConstraints(
                     Modifier.weight(1f).fillMaxHeight().padding(top = SETTINGS_ROWS_TOP, bottom = SETUP_BLOCK_GAP, end = gutter),
-                    contentAlignment = Alignment.BottomCenter,   // on the bottom row, as the buttons under the rows
+                    contentAlignment = Alignment.BottomCenter,   // down to the bottom row, level with the buttons
                 ) { FramedPictureFit(picture, pictureAspect, maxWidth, maxHeight) }
             }
             SetupBottomRow(rows.takeLast(shown).map { it.label }, list.size, selected, word, onSelect, onRow, hints, onHint, start = plateStart + ringStep)
@@ -277,7 +278,6 @@ internal fun SetupButtons(
     }
 }
 
-/** Above buttons scrolled under the rows: with the tap target's own room round the pill and the list's under its last row, ~24 dp as seen. */
 /** A setup button's tap target's height. */
 private val SETUP_BUTTON_TAP = 48.dp
 /** Between two setup buttons' words. */
@@ -324,7 +324,7 @@ private val SETUP_BLOCK_GAP = 4.dp
 
 /** A setup page's bottom row off the screen's bottom edge: the screen's frame ([screenFrame]) and a little more. */
 @Composable
-internal fun setupBottom(): Dp = screenFrame() + 4.dp
+private fun setupBottom(): Dp = screenFrame() + 4.dp
 
 /** Between the buttons and the first hint the bottom row has room for. */
 private val SETUP_BAR_GAP = 16.dp

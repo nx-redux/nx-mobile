@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import com.nxredux.mobile.kids.KidsController
@@ -326,12 +327,12 @@ internal class OnboardingScreensController(
 
     /** D-pad steps for a layout page's rows and picture (-1 up, +1 down), as [SetupBlockPage] scrolls them. */
     private val pictureSteps = MutableSharedFlow<Int>(extraBufferCapacity = 8)
-    val pictureScroll: SharedFlow<Int> = pictureSteps
+    val pictureScroll: SharedFlow<Int> = pictureSteps.asSharedFlow()
 
     /** How the layout page's list shows its picture now, as the page reports it ([onPictureView]). */
     private var pictureView = PictureView()
 
-    /** The layout page's list as laid out: [PictureView.more] below, [PictureView.past] its last row scrolled out of view. */
+    /** Records the layout page's [PictureView]. */
     fun onPictureView(view: PictureView) { pictureView = view }
 
     /** A step's title, details and rows. */

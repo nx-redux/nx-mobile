@@ -50,7 +50,7 @@ class BundledPicturesTest {
         for (p in pictures) assertNotNull(bundledPictureKey(p), p.toString())
     }
 
-    // Onboarding shows the agreed reference screens: Consoles and every game list layout, by orientation and art.
+    // Onboarding shows the agreed reference screens: every tab and game list layout, by orientation and art.
     @Test
     fun onboardingNamesTheReferenceScreens() {
         assertEquals("consoles_list", referencePictureName(LayoutShot.Tab(MenuCategory.CONSOLES, MenuStyle.LIST)))

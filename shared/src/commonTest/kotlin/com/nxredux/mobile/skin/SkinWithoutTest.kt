@@ -81,6 +81,23 @@ class SkinWithoutTest {
         assertEquals(listOf(205), out.pieces.map { it.x + 40 })   // MENU's cap alone
     }
 
+    // A 3DS pair whose other button is listed twice on one spot (STICK_SWAP for the alt stick and the alt d-pad): still
+    // one button left, so its cap stays and the well goes.
+    @Test fun a_button_drawn_twice_counts_once() {
+        val g = "MIC+STICK_SWAP"
+        val pair = BoxSize(
+            w = 300, h = 152,
+            pieces = listOf(
+                PieceSpec(sx = 1533, sy = 701, w = 300, h = 144, x = 0, y = 0, anchor = PieceAnchor.CENTRE, group = g),
+                capPiece(80, g), capPiece(220, g),
+            ),
+            controls = listOf(cap("MIC", 80f), cap("STICK_SWAP", 220f), cap("STICK_SWAP", 220f)),
+        )
+        val out = pair.withoutControl("MIC")
+        assertEquals(listOf(150f, 150f), out.controls.map { it.x })
+        assertEquals(listOf(150), out.pieces.map { it.x + 40 })   // its cap, no well
+    }
+
     @Test fun a_pair_down_to_one_drops_its_stretched_well_too() {
         // ends and a 2 px slice stretched between them: none of it stays round the button left
         val g = "MENU+MIC"

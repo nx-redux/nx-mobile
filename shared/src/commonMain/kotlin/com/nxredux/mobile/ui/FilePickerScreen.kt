@@ -19,7 +19,6 @@ import com.nxredux.mobile.ui.nx.NxDetailListBody
 import com.nxredux.mobile.ui.nx.NxDialog
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxTextPrompt
-import androidx.compose.ui.unit.dp
 
 /** The list-style picker's hints for the [selected] row: New folder only inside a folder and never when picking a zip. */
 internal fun filePickerHints(s: Screen.FilePicker, selected: Int = -1): List<Hint> = buildList {

@@ -4,7 +4,8 @@ package com.nxredux.mobile.ui
  * The onboarding steps AppState draws as [Screen.Onboarding]. WELCOME opens a first launch, then TEXT_SIZE (asked first:
  * every page after it reads at the size picked), then BOTTOM_SCREEN on a device with a built-in second screen; the folder
  * steps (All files access, the home folder, an extra folder, Android games) are AppState's own screens between those and
- * the first of the rest ([onboardingSteps], from HANDHELD), DONE last. A step off the list is placed by step order.
+ * the first of the rest ([onboardingSteps], from HANDHELD), DONE last. In step order: the menu pad stays hidden before PAD
+ * ([AppState.menuPadShown] compares by it), and a step off the list is placed by it.
  */
 enum class OnboardingStep {
     WELCOME, TEXT_SIZE, BOTTOM_SCREEN, HANDHELD, SAVE_FORMATS, IMPORT_SAVES, SYNC_OFFER, ARTWORK, RA_SIGN_IN, RA_DOWNLOAD,

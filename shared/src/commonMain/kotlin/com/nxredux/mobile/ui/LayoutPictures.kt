@@ -190,7 +190,7 @@ internal fun gamesPicture(style: MenuStyle, vertical: Boolean = false, right: Bo
 }
 
 /** A reference screen's width over height: the Nova's whole 4:3 screen. */
-internal const val REFERENCE_PICTURE_AR = 4f / 3f
+private const val REFERENCE_PICTURE_AR = 4f / 3f
 
 /**
  * [shot]'s reference screen (reference-screens/nx_nova, bundled as layout_ref_<name>): each tab in each layout (Home's

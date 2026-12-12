@@ -979,7 +979,7 @@ class AppState(
     /** Whether the main menu's pad skin shows now ([OnboardingScreensController.menuPadShown]). */
     fun menuPadShown(): Boolean = onboardingUi.menuPadShown()
     /** A layout page's d-pad steps through the picture under its rows ([OnboardingScreensController.pictureScroll]). */
-    val onboardingPictureScroll: kotlinx.coroutines.flow.SharedFlow<Int> get() = onboardingUi.pictureScroll
+    val onboardingPictureScroll: SharedFlow<Int> get() = onboardingUi.pictureScroll
     fun onOnboardingPictureView(view: PictureView) = onboardingUi.onPictureView(view)
     /** A folder step's page title and whether B goes back from it. */
     fun setupChrome(): Pair<String, Boolean> = onboardingUi.setupChrome()

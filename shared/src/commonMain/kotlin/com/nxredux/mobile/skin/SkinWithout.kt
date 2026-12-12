@@ -46,16 +46,16 @@ fun BoxSize.withoutControl(id: String): BoxSize {
     val group = mates + gone
     fun capOf(p: PieceSpec): ControlSpec? {
         if (p.scaleX > 0f || abs(p.w - p.h) > minOf(p.w, p.h) / 5) return null
-        return group.filter { holds(p, it) }.singleOrNull()
+        return group.filter { holds(p, it) }.distinctBy { it.id }.singleOrNull()   // a button listed twice on one spot is one
     }
     fun moved(c: ControlSpec): Float = if (along(c) < along(gone)) half else -half
 
-    if (mates.size == 1) {
-        val mate = mates.single()
-        val keep = inGroup.filter { capOf(it) === mate }.minByOrNull { it.w * it.acrossScale * it.h * it.scale }
+    val left = mates.map { it.id }.toSet()   // the buttons still drawn (the group's name keeps ones already taken out)
+    if (left.size == 1) {
+        val keep = inGroup.filter { capOf(it)?.id in left }.minByOrNull { it.w * it.acrossScale * it.h * it.scale }
         return copy(
-            pieces = pieces.flatMap { p -> if (p !in inGroup) listOf(p) else if (p === keep) listOf(p.shifted(across, moved(mate))) else emptyList() },
-            controls = controls.filter { it !== gone }.map { c -> if (c !== mate) c else if (across) c.copy(x = c.x + moved(c)) else c.copy(y = c.y + moved(c)) },
+            pieces = pieces.flatMap { p -> if (p !in inGroup) listOf(p) else if (p === keep) listOf(p.shifted(across, moved(capOf(p)!!))) else emptyList() },
+            controls = controls.filter { it !== gone }.map { c -> if (c.id !in left) c else if (across) c.copy(x = c.x + moved(c)) else c.copy(y = c.y + moved(c)) },
         )
     }
 
