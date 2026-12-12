@@ -2,16 +2,19 @@
 
 ## Shader Input (native tag, Auto / Native / Full): device checks owed
 
-- [ ] Nova, a DS and a PSP game (back up states first): CRT Geom on Auto draws 3D at 1x and the shader gets the native
-      picture; Fast Sharpen on Auto keeps Auto's upscale and the full picture (logcat `NXGL 5s:` frame size).
-- [ ] Shader Input Native on Fast Sharpen → 1x; Full on CRT Geom → the upscale.
-- [ ] Switching CRT Geom ↔ Fast Sharpen mid-game re-picks the resolution without leaving the game.
-- [ ] A game saved with a shader before the rename (e.g. CRT Geom) still loads it, and Save writes the `-native` path.
-- [ ] A player's own shader: untagged gets the full picture, `name (native).slangp` the native one, listed as "name".
-- [ ] PlayStation (SwanStation), PS2 and Saturn on Shader Input Native with 3D Resolution raised by hand: the shader gets
-      the console's own picture (shrunk by the scale), an interlaced menu too.
-- [ ] Options → Display → Shaders on a phone and on the dual-screen panel's Shader tap (B walks back through Display);
-      DS/3DS Shader Screens on the Shaders page changes live.
+Checked on the Nova (New Super Mario Bros., Patapon 2, Street Fighter EX Plus Alpha on SwanStation): CRT Geom on Auto
+draws at 1x and Fast Sharpen at Auto's upscale, Native and Full override both ways, on DS and PSP; Shader Input and the
+picker re-pick the 3D resolution mid-game; a game saved with `crt-geom.slangp` loads the `-native` preset at 1x; a
+player's `nxtest.glsl` gets the upscale and `nxtest (native).glsl` 1x; Display ends Shaders, Debug HUD and the Shaders
+page lists Shader Input and Shader Screens; SwanStation on Native at 2x feeds the shader 1x (scanline spacing as at 1x).
+
+- [ ] Save writes the `-native` path for a game saved with a shader under its old name.
+- [ ] PS2 and Saturn on Native with 3D Resolution raised by hand: the shader gets the console's own picture; a
+      PlayStation interlaced (480-line) menu too.
+- [ ] The dual-screen panel's Shader tap opens the picker over Options → Display → Shaders (B walks back); DS/3DS
+      Shader Screens on the Shaders page changes live.
+- [ ] Stepping presets in the preview strip on dual screen (the game keeps running there): no hitch on each native /
+      full flip.
 
 ## Mic button per game (feat/mic-button-setting): checks and follow-ups owed
 
