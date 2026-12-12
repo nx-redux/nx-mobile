@@ -216,7 +216,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.RECENT_ICON -> SettingText("The Recent icon in the top row", "Hide removes the Recent icon from the top row. SELECT still opens Recent.")
     SettingsKind.SEARCH_ICON -> SettingText("The Search icon in the top row", "Hide removes the Search icon from the top row. START still opens Search.")
     SettingsKind.TITLE_SHOWN -> {
-        val kept = " Its room stays empty, so nothing moves."
+        val kept = " The rest of its line closes up."
         when (row.title?.element) {
             TitleElement.NAME -> SettingText("The name over the page", when (row.title.page) {
                 TitlePage.GAMES -> "The selected game's name, over the Grid and under a Carousel's card, on the Games tab and every console's and collection's game list."

@@ -503,7 +503,7 @@ internal val MENU_ICONS_ROW = 56.dp
 
 /**
  * Whether a main menu Grid's header shows the selected console's or collection's name and count: one screen (on two
- * the top screen shows them); its Page title hides each part in place. The room stays either way.
+ * the top screen shows them); its Page title leaves out each part hidden.
  */
 internal fun gridTabTitleShown(dual: Boolean): Boolean = !dual
 

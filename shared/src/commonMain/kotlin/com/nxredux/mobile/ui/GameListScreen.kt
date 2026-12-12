@@ -422,18 +422,18 @@ internal fun GameListFrame(
                 if (tabRow != null) tabRow(hints)
                 else if (bottomHints) WithHints(barHints) { shown -> NxHintBar(shown, Modifier.height(MENU_TAB_ROW_HEIGHT), onHint = onHint, scrim = Color.Transparent) }
             }
-            // A console list's title in a top row as the tabs' ([MenuTopRow]). A hidden name or place is drawn
-            // see-through, so nothing moves.
+            // A console list's title in a top row as the tabs' ([MenuTopRow]). A hidden name or place is left out.
             if (!tabbed) WithTitle(titleOf) { title ->
                 val titleStyle = menuTitleStyle()
                 // Where a B morph back to a Minimal tab starts (while this page shows); hidden while the name flies in.
                 val landing = Modifier.onGloballyPositioned {
                     titleText[0] = it
                     if (minimalPage?.live?.value == true && titleShown.name) morphPlace(it).let { (at, sc) -> minimalPage.morph.title = MorphText(title, at, it.size.width.toFloat(), sc, titleStyle) }
-                }.graphicsLayer { alpha = if (flown.value < 1f || !titleShown.name) 0f else 1f }
+                }.graphicsLayer { alpha = if (flown.value < 1f) 0f else 1f }
                 MenuTopRow(
-                    emptyList(), 0, {}, title, null, titleIcons.value.size, titleModifier = landing,
-                    titlePlace = { TitlePlace(placeOf, titleStyle) { flown.value >= 1f && titleShown.count } },
+                    // A hidden name leaves no gap: the place starts the row.
+                    emptyList(), 0, {}, if (titleShown.name) title else "", null, titleIcons.value.size, titleModifier = landing,
+                    titlePlace = { if (titleShown.count) TitlePlace(placeOf, titleStyle, lead = titleShown.name) { flown.value >= 1f } },
                 )
             }
             // The page's icons at the top right, where every main menu tab has them ([MENU_ICONS_TOP]), ending on the page inset.
@@ -500,7 +500,7 @@ private fun WithHints(hints: () -> List<Hint>, content: @Composable (List<Hint>)
 
 /**
  * The Games tab's console over a Carousel's or Backdrop's name ([GameCaption.over]): none off the tab; with the Games
- * page's Console hidden its line keeps its room, drawn empty.
+ * page's Console hidden it draws nothing ([captionLines]) while the card is placed as if it showed.
  */
 private fun consoleOver(tabbed: Boolean, titleOf: () -> String, shown: Boolean): (() -> String?)? =
     if (!tabbed) null else if (shown) titleOf else { { null } }
@@ -514,10 +514,10 @@ private fun WithTitle(titleOf: () -> String, content: @Composable (String) -> Un
  * so a selection move recomposes this text alone; hidden until a Minimal morph's title has [landed].
  */
 @Composable
-private fun TitlePlace(placeOf: () -> String?, titleStyle: TextStyle, landed: () -> Boolean) {
+private fun TitlePlace(placeOf: () -> String?, titleStyle: TextStyle, lead: Boolean, landed: () -> Boolean) {
     val place = placeOf() ?: return
     Text(
-        "   $place", style = titleStyle.copy(color = LocalNxColors.current.hint), maxLines = 1, softWrap = false,
+        (if (lead) "   " else "") + place, style = titleStyle.copy(color = LocalNxColors.current.hint), maxLines = 1, softWrap = false,
         modifier = Modifier.graphicsLayer { alpha = if (landed()) 1f else 0f },
     )
 }
@@ -582,7 +582,7 @@ internal fun gameListBlockTop(height: Float, block: Float, centre: Float?): Floa
 /**
  * A game list header's one line under the title, of the selected game's [facts] as its page shows them
  * ([shownInfo]): the first element the game has, in the order Play time, Details (the genre with "<year> ·
- * <publisher>"), Achievements (the count with its next goal); none with nothing on, its room kept.
+ * <publisher>"), Achievements (the count with its next goal); none with nothing on.
  */
 internal fun gameListHeaderLine(facts: List<InfoLine>): List<InfoLine> {
     val time = facts.filter { it.kind == InfoKind.TIME }

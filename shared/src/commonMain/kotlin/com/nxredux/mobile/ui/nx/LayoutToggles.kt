@@ -16,7 +16,7 @@ data class InfoShown(val details: Boolean, val description: Boolean, val achieve
     }
 }
 
-/** One page's Page title group: whether its name, its count and (the Games tab's) console draw (hidden, their room stays). */
+/** One page's Page title group: whether its name, its count and (the Games tab's) console draw (hidden, left out: a row goes only with all of it hidden). */
 data class TitleShown(val name: Boolean, val count: Boolean, val console: Boolean = true) {
     companion object { val ALL = TitleShown(name = true, count = true) }
 }

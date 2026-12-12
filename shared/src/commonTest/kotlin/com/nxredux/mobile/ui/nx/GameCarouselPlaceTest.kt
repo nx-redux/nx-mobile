@@ -236,4 +236,13 @@ class GameCarouselPlaceTest {
         assertEquals(false, captionOverReserved(null, title = "Sonic"))
         assertEquals(false, captionOverReserved(GameCaption(over = { "Mega Drive" }, oneRow = false), title = null))
     }
+
+    // A hidden console line or game name is not drawn: the caption's lines close up under the card, which is still
+    // placed as if they showed ([captionOverReserved]), so the card never moves.
+    @Test fun hidden_caption_lines_close_up() {
+        assertEquals(CaptionLines(over = false, name = false), captionLines(GameCaption(over = { null }, oneRow = false, nameShown = false), title = "Sonic"))
+        assertEquals(CaptionLines(over = true, name = true), captionLines(GameCaption(over = { "Mega Drive" }, oneRow = false), title = "Sonic"))
+        assertEquals(CaptionLines(over = false, name = true), captionLines(null, title = "Sonic"))
+        assertEquals(true, captionOverReserved(GameCaption(over = { null }, oneRow = false), title = "Sonic"))   // placed by it all the same
+    }
 }

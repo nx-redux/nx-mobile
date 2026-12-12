@@ -28,7 +28,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -212,11 +211,10 @@ internal fun RowCaption(
             horizontalAlignment = if (alignStart) Alignment.Start else Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(rowGap),
         ) {
-            if (overShown) CaptionOverSlot(caption, infoStyle)
-            Text(
-                badged.text, color = textColor, maxLines = nameLines, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent,
-                modifier = Modifier.graphicsLayer { alpha = if (caption?.nameShown != false) 1f else 0f },
-            )
+            // A hidden console line or name leaves no row: the rows under it close up ([captionLines]).
+            val lines = captionLines(caption, title)
+            if (lines.over) CaptionOverLine(caption?.over?.invoke().orEmpty(), infoStyle)
+            if (lines.name) Text(badged.text, color = textColor, maxLines = nameLines, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
             // Description off: its room still counts in the height the row is placed by; the rows close up under the name.
             if (synopsisRoom > 0f && caption?.synopsisShown != false) {
                 CaptionFittedRows(details, infoStyle, 12.dp)

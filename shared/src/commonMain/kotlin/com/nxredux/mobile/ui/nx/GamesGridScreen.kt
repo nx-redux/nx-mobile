@@ -118,8 +118,8 @@ internal fun GamesGridScreen(
     onColumns: (Int) -> Unit, line: () -> List<InfoLine>, place: () -> String?,
     modifier: Modifier = Modifier, layoutKey: Any? = null, art: GridArt = GridArt.SQUARE,
     console: Boolean = false,   // the Games tab's: the console in the name line's second line
-    nameShown: Boolean = true,   // the selected game's name drawn (Page title → Name; hidden, its room kept)
-    consoleShown: Boolean = true,   // the Games tab's console before the facts drawn (Page title → Console; hidden, its room kept)
+    nameShown: Boolean = true,   // the selected game's name drawn (Page title → Name; hidden, left out)
+    consoleShown: Boolean = true,   // the Games tab's console before the facts drawn (Page title → Console; hidden, left out)
     tablet: TabletGameFacts? = null,   // a tablet: Home's details area over the grid ([TabletGameDetails]), no name line
     onFrame: (HomeFrame) -> Unit = {},  // the body's frame as laid out: whether this page is a tablet's
 ) {
@@ -369,21 +369,23 @@ private fun GamesTopBlock(
         Modifier.homeNameLine(u, u.insetStart.dp, u.insetEnd.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
+        // A row goes only with all of it hidden; a hidden part of a row that stays leaves no gap.
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HomeNameText(entry.shown, colors.accent, Modifier.weight(1f, fill = false).graphicsLayer { alpha = if (nameShown) 1f else 0f })
+            val placed = place()
+            if (nameShown || placed != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                if (nameShown) HomeNameText(entry.shown, colors.accent, Modifier.weight(1f, fill = false))
                 // At the name's size, so the line sits level, after the separator dot.
-                place()?.let {
-                    HomeNameText(INFO_SEPARATOR + it, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
+                placed?.let {
+                    HomeNameText((if (nameShown) INFO_SEPARATOR else "") + it, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val facts = line()
+            val facts = line()
+            val consoleDrawn = console && consoleShown
+            if (consoleDrawn || facts.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                 // The console, then the stats after the separator dot, as the stats' own segments are parted.
-                if (console) Text(
+                if (consoleDrawn) Text(
                     entry.system.displayName + if (facts.isNotEmpty()) INFO_SEPARATOR else "", color = colors.hint, fontFamily = font,
                     fontWeight = FontWeight.SemiBold, fontSize = homeSp(12f), lineHeight = homeSp(16f), maxLines = 1, softWrap = false,
-                    modifier = Modifier.graphicsLayer { alpha = if (consoleShown) 1f else 0f },
                 )
                 HomeFactsLine(facts, homeSp(12f), Modifier.weight(1f).height(homeSp(16f).value.dp))
             }

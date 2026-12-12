@@ -413,7 +413,7 @@ class GameCaption(
     // toggle changes what the caption draws, never where the card sits; null, those drawn.
     val layoutInfo: (() -> List<InfoLine>)? = null,
     val hidden: Boolean = false,   // no caption at all: the tablet's Home, whose top area has the details ([captionHidden])
-    // The selected game's name under its card drawn (the Games page's Page title → Name); hidden, its room kept.
+    // The selected game's name under its card drawn (the Games page's Page title → Name); hidden, its row left out.
     val nameShown: Boolean = true,
 )
 
@@ -436,16 +436,19 @@ internal fun captionOneRow(): Boolean = LocalGameCaption.current?.oneRow == true
 
 /**
  * Whether a caption keeps the Games tab's console line over its name ([GameCaption.over]): while the caption has a
- * name, whatever the line says now (Page title → Name hidden draws it empty, its room kept).
+ * name, whatever the line says now: the card is placed with it, hidden or not ([captionLines] draws it or not).
  */
 internal fun captionOverReserved(caption: GameCaption?, title: String?): Boolean = caption?.over != null && title != null
 
-/** [caption]'s console line over the name ([captionOverReserved]), see-through while its text is hidden. */
-@Composable
-internal fun CaptionOverSlot(caption: GameCaption?, style: TextStyle) {
-    val text = caption?.over?.invoke()
-    CaptionOverLine(text ?: " ", style, Modifier.graphicsLayer { alpha = if (text == null) 0f else 1f })
-}
+/** Which of a caption's own rows draw: the Games tab's console line over the name, and the game's name. */
+data class CaptionLines(val over: Boolean, val name: Boolean)
+
+/**
+ * The rows [caption] draws: a hidden console line or name (the Games page's Console, Name) is left out and the rows
+ * under it close up; the card is still placed as if it showed ([captionOverReserved]), so it never moves.
+ */
+internal fun captionLines(caption: GameCaption?, title: String?): CaptionLines =
+    CaptionLines(over = title != null && caption?.over?.invoke() != null, name = caption?.nameShown != false)
 
 /** [GameCaption.over]'s line, as a caption draws it over the name. */
 @Composable
