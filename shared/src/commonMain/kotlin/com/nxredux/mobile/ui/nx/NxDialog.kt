@@ -1,7 +1,22 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -14,12 +29,12 @@ import kotlinx.coroutines.flow.Flow
  * A confirm (with [onCancel]: B cancels, A confirms) or an info dialog (A or a scrim tap dismisses), in the shared modal
  * frame. [scrimDismisses] false: a scrim tap does nothing (an answer the user must choose). [scrollSteps]: the host's
  * d-pad up / down for a text taller than the room ([NxModal]). [buttonFocus]: the button the caller's pad focus is on, lit; null: the host's ([DialogFocus]: LEFT and RIGHT move it,
- * A on Cancel cancels), else the first (the confirm, A's).
+ * A on Cancel cancels), else the first (the confirm, A's). [check]: a checkbox under the text, which the host toggles on X.
  */
 @Composable
 fun NxDialog(
     title: String, text: String, onConfirm: () -> Unit, confirmLabel: String = "OK", onCancel: (() -> Unit)? = null, cancelLabel: String = "Cancel",
-    scrimDismisses: Boolean = true, scrollSteps: Flow<Int>? = null, buttonFocus: Int? = null,
+    scrimDismisses: Boolean = true, scrollSteps: Flow<Int>? = null, buttonFocus: Int? = null, check: DialogCheck? = null,
 ) {
     val colors = LocalNxColors.current
     // The dialog registers with the host's pad focus ([LocalDialogFocus]) while it shows, unless the caller lights its own.
@@ -33,6 +48,36 @@ fun NxDialog(
         onButton = { if (it == NxButton.B) onCancel?.invoke() else onConfirm() },
     ) {
         Text(text, color = colors.listText, fontFamily = LocalNxFont.current, fontSize = nxDialogBody())
+        check?.let { DialogCheckRow(it) }
+    }
+}
+
+/** A dialog's checkbox: [label], ticked when [checked]; a tap (or X, routed by the host) calls [onToggle]. */
+data class DialogCheck(val label: String, val checked: Boolean, val onToggle: () -> Unit)
+
+@Composable
+private fun DialogCheckRow(check: DialogCheck) {
+    val colors = LocalNxColors.current
+    Row(
+        Modifier.padding(top = 14.dp).clip(RoundedCornerShape(6.dp)).clickable(onClick = check.onToggle).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(
+            Modifier.size(20.dp).clip(RoundedCornerShape(4.dp))
+                .then(if (check.checked) Modifier.background(colors.accent) else Modifier.border(2.dp, colors.listText, RoundedCornerShape(4.dp))),
+        ) {
+            if (check.checked) {
+                val w = size.width
+                val tick = Path().apply { moveTo(w * 0.24f, w * 0.52f); lineTo(w * 0.42f, w * 0.70f); lineTo(w * 0.77f, w * 0.32f) }
+                drawPath(tick, colors.onAccent, style = Stroke(width = w * 0.13f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(check.label, color = colors.listText, fontFamily = LocalNxFont.current, fontSize = nxDialogBody())
+        if (LocalFooterMode.current == FooterMode.HINTS) {
+            Spacer(Modifier.width(8.dp))
+            NxButtonGlyph(NxButton.X, 20.dp)
+        }
     }
 }
 

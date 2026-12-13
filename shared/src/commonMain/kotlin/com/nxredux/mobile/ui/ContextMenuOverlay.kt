@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nxredux.mobile.ui.nx.DialogCheck
 import com.nxredux.mobile.ui.nx.ModalKind
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxDialog
@@ -49,7 +50,14 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
             )
             return
         }
-        is MenuPrompt.HideApp -> return
+        is MenuPrompt.HideApp -> {
+            NxDialog(
+                "Hide ${p.label}?", hideAppText(p.inTools, p.pinned),
+                onConfirm = { onButton(NxButton.A) }, confirmLabel = "Hide", onCancel = { onButton(NxButton.B) },
+                check = DialogCheck("Don't show this again", p.dontAsk) { onButton(NxButton.X) },
+            )
+            return
+        }
         is MenuPrompt.NewCollection -> { NxTextPrompt("New collection name", p.draft, onDraft, onConfirm = { onButton(NxButton.A) }, onCancel = { onButton(NxButton.B) }, buttonFocus = menu.promptFocus); return }
         null -> Unit
     }
