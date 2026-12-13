@@ -1792,25 +1792,30 @@ internal class LaunchPipeline(private val host: LaunchHost) {
      * its mtime is its last use). The stamp, `<file name>.nxstamp` beside it, is the source's size
      * and last-modified ([realPathCopyStamp]): a same-size patched ROM is copied again. The copy goes to `<file name>.part`
      * and is renamed into place, the old stamp dropped first, so a kill mid-copy leaves no torn copy that passes for whole.
+     * A [fileName] with a folder part (a sheet's `.disk/<disc>`) is copied into that folder, which is the entry the sweep
+     * sees: it is locked and held whole.
      */
     private fun copyToCache(ref: ContentRef, fileName: String): File {
         val refs = host.refs
         val root = RomCache.root(host.activity).apply { mkdirs() }
         val target = File(root, fileName)
-        val stampFile = File(root, cacheSiblingName(fileName, REAL_PATH_STAMP))
-        val part = File(root, cacheSiblingName(fileName, ".part"))
-        RomCache.withEntryLock(root, target.name) {
-            RomCache.hold(host.activity, target.name); keepCacheHold(target.name)
-            RomCache.hold(host.activity, stampFile.name); keepCacheHold(stampFile.name)   // a swept stamp would only cost a recopy, but keep it
+        val dir = target.parentFile!!.apply { mkdirs() }
+        val stampFile = File(dir, cacheSiblingName(target.name, REAL_PATH_STAMP))
+        val part = File(dir, cacheSiblingName(target.name, ".part"))
+        val entry = fileName.substringBefore('/')
+        if (RomCache.isOwn(entry)) throw IOException("$fileName is in the cache's own folder")
+        RomCache.withEntryLock(root, entry) {
+            RomCache.hold(host.activity, entry); keepCacheHold(entry)
+            if (dir == root) { RomCache.hold(host.activity, stampFile.name); keepCacheHold(stampFile.name) }   // a swept stamp would only cost a recopy, but keep it
             val size = refs.size(ref) ?: -1L
             val stamp = realPathCopyStamp(size, refs.lastModified(ref))
             val stored = runCatching { stampFile.takeIf { it.isFile }?.readText() }.getOrNull()
             if (reuseRealPathCopy(target.isFile, target.length(), size, stored, stamp)) {
                 RomCache.touch(stampFile)
-                return target.also { RomCache.touch(it) }
+                return target.also { RomCache.touch(File(root, entry), it) }
             }
             // The .part is its own top-level name to the sweep: held while it grows, so a big ISO's is never trimmed mid-copy.
-            RomCache.hold(host.activity, part.name)
+            if (dir == root) RomCache.hold(host.activity, part.name)
             try {
                 val input = refs.openInput(ref) ?: throw IOException("Cannot open input stream")
                 input.use { source -> part.outputStream().use { source.copyTo(it, 1 shl 20) } }
@@ -1821,7 +1826,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     .onFailure { NxLog.w(TAG_LOG, "could not stamp the cache copy of $fileName", it) }
             } finally {
                 part.delete()
-                RomCache.release(host.activity, part.name)
+                if (dir == root) RomCache.release(host.activity, part.name)
             }
             return target
         }

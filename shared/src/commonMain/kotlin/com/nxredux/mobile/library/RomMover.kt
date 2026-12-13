@@ -43,7 +43,8 @@ class RomMover(private val source: RomsSource, private val home: ContentRef) {
             val console = CoreRegistry.consoleOf(tag) ?: continue
             val target = folders[CoreRegistry.consoleTag(tag)] ?: Names.systemFolderName(console, console.defaultTag)
             if (f.lookupFolder != f.folder) {
-                val all = source.listChildren(f.folder).filter { !it.isDirectory }.map { it.name }
+                val top = source.listChildren(f.folder).filter { !it.isDirectory }.map { it.name }
+                val all = top + DiscSheet.subfolderNames(source, f.folder, top)
                 items += MoveItem(f.folder, all, target, subdir = f.relativeDir.substringAfterLast('/'), fromParent = f.lookupFolder, relativeDir = f.relativeDir)
             } else {
                 items += MoveItem(f.folder, (listOf(f.entry.name) + DiscSheet.loadedNames(source, f.folder, f.entry.name) + MsuSets.loadedNames(source, f.folder, f.entry.name, f.badge) +
@@ -111,24 +112,62 @@ class RomMover(private val source: RomsSource, private val home: ContentRef) {
 
     private enum class Outcome { MOVED, CLASHED, FAILED }
 
-    /** All of [item]'s files into [target], or none: a name taken there refuses it, and a file that fails puts back what moved. */
+    /**
+     * All of [item]'s files into [target], or none: a name taken there refuses it, and a file that fails puts back what
+     * moved. A file in a subfolder (a sheet's `.disk/<disc>`) goes into the same subfolder of [target]; a subfolder the
+     * move empties goes.
+     */
     private suspend fun moveWhole(item: MoveItem, target: ContentRef): Outcome {
         val taken = try { source.listChildren(target).map { it.name.lowercase() }.toSet() } catch (e: Exception) { return Outcome.FAILED }
         if (item.files.any { it.lowercase() in taken }) return Outcome.CLASHED
+        if (item.files.any { '/' in it && fileAt(target, it) != null }) return Outcome.CLASHED
         val done = ArrayList<String>()
         for (name in item.files) {
             if (moveOne(item.fromDir, name, target)) { done += name; continue }
             for (back in done.asReversed()) moveOne(target, back, item.fromDir)
+            pruneSubfolders(target, item.files)
             return Outcome.FAILED
         }
+        pruneSubfolders(item.fromDir, item.files)
         return Outcome.MOVED
     }
 
-    /** [name] from [from] into [to]; any error is a failure (false), never a throw. */
+    /** [name] from [from] into [to] (its subfolders made there); any error is a failure (false), never a throw. */
     private suspend fun moveOne(from: ContentRef, name: String, to: ContentRef): Boolean = try {
-        moveOrCopy(from, name, to)
+        val dirs = name.split('/').dropLast(1)
+        if (dirs.isEmpty()) moveOrCopy(from, name, to) else {
+            val src = source.findDir(from, dirs)
+            val dst = src?.let { source.ensureDirs(to, dirs) }
+            src != null && dst != null && moveOrCopy(src, name.substringAfterLast('/'), dst)
+        }
     } catch (e: Exception) {
         false
+    }
+
+    /** What is at [path] below [dir], each part matched in any case as the top-level clash check is. */
+    private suspend fun fileAt(dir: ContentRef, path: String): Entry? {
+        var at = dir
+        val parts = path.split('/')
+        for ((i, part) in parts.withIndex()) {
+            val e = source.child(at, part)
+                ?: (try { source.listChildren(at) } catch (e: ListingUnavailable) { emptyList() }).firstOrNull { it.name.equals(part, ignoreCase = true) }
+                ?: return null
+            if (i == parts.lastIndex) return e
+            at = e.takeIf { it.isDirectory }?.ref ?: return null
+        }
+        return null
+    }
+
+    /** The subfolders of [dir] that [names] are in, deepest first, each removed when surely empty. */
+    private suspend fun pruneSubfolders(dir: ContentRef, names: List<String>) {
+        val folders = names.filter { '/' in it }.flatMap { n ->
+            val parts = n.split('/').dropLast(1)
+            parts.indices.map { i -> parts.take(i + 1) }
+        }.distinct().sortedByDescending { it.size }
+        for (path in folders) {
+            val parent = source.findDir(dir, path.dropLast(1)) ?: continue
+            runCatching { source.deleteIfSurelyEmpty(parent, path.last()) }
+        }
     }
 
     private suspend fun moveOrCopy(from: ContentRef, name: String, to: ContentRef): Boolean {

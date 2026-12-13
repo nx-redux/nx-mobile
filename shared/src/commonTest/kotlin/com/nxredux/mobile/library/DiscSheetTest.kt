@@ -29,8 +29,52 @@ class DiscSheetTest {
         assertEquals("FILE \"a.bin\" BINARY\n", DiscSheet.readSheet(src, ContentRef("d/x.cue")))
     }
     @Test fun references_outside_the_folder_are_ignored() {
-        assertEquals(emptyList(), DiscSheet.references("x.cue", "FILE \"../x.bin\" BINARY\nFILE \"sub/x.bin\" BINARY\nFILE \"disc\\x.bin\" BINARY\n"))
-        assertEquals(listOf("ok.chd"), DiscSheet.references("x.m3u", "../other/d1.chd\nok.chd\n"))
+        val cue = "FILE \"../x.bin\" BINARY\nFILE \"/sd/x.bin\" BINARY\nFILE \"sub/../../x.bin\" BINARY\nFILE \"C:\\x.bin\" BINARY\n"
+        assertEquals(emptyList(), DiscSheet.references("x.cue", cue))
+        assertEquals(listOf("ok.chd"), DiscSheet.references("x.m3u", "../other/d1.chd\n/storage/sd/d2.chd\nok.chd\n"))
+    }
+    @Test fun references_into_a_subfolder_keep_their_path() {
+        assertEquals(listOf(".disk/FF7 (Disc 1).bin", "sub/x.bin"), DiscSheet.references("FF7.m3u", ".disk/FF7 (Disc 1).bin\n./sub\\.\\x.bin\n"))
+        assertEquals(listOf("tracks/a.bin"), DiscSheet.references("x.cue", "FILE \"tracks//a.bin\" BINARY\n"))
+        assertEquals(listOf("Game: Sub (Track 1).bin"), DiscSheet.references("x.cue", "FILE \"Game: Sub (Track 1).bin\" BINARY\n"))
+    }
+    @Test fun a_cue_in_a_subfolder_names_files_beside_itself() = runTest {
+        val texts = mapOf(
+            "FF7.m3u" to ".disk/FF7 (Disc 1).cue\n.disk/FF7 (Disc 2).chd\n.disk/FF7 (Disc 3).ccd\n",
+            ".disk/FF7 (Disc 1).cue" to "FILE \"FF7 (Disc 1).bin\" BINARY\n",
+        )
+        assertEquals(
+            listOf(
+                SheetRef(".disk/FF7 (Disc 1).cue", "FF7.m3u"), SheetRef(".disk/FF7 (Disc 1).bin", ".disk/FF7 (Disc 1).cue"),
+                SheetRef(".disk/FF7 (Disc 2).chd", "FF7.m3u"),
+                SheetRef(".disk/FF7 (Disc 3).ccd", "FF7.m3u"), SheetRef(".disk/FF7 (Disc 3).img", ".disk/FF7 (Disc 3).ccd"),
+                SheetRef(".disk/FF7 (Disc 3).bin", ".disk/FF7 (Disc 3).ccd"), SheetRef(".disk/FF7 (Disc 3).sub", ".disk/FF7 (Disc 3).ccd"),
+            ),
+            DiscSheet.expand("FF7.m3u") { texts[it] },
+        )
+    }
+    @Test fun companions_in_a_subfolder_are_found_under_the_names_the_sheet_spells() = runTest {
+        val src = FakeRomsSource(
+            dirs = mapOf("H/PS" to listOf("FF7.m3u", ".Disk"), "H/PS/.Disk" to listOf("ff7 (disc 1).cue", "FF7 (Disc 1).bin", "FF7 (Disc 2).chd")),
+            texts = mapOf(
+                "H/PS/FF7.m3u" to ".disk/FF7 (Disc 1).cue\n.disk/FF7 (Disc 2).chd\n",
+                "H/PS/.Disk/ff7 (disc 1).cue" to "FILE \"FF7 (Disc 1).bin\" BINARY\n",
+            ),
+        )
+        assertEquals(
+            CompanionLookup.Found(listOf(
+                Companion(".disk/FF7 (Disc 1).cue", ContentRef("H/PS/.Disk/ff7 (disc 1).cue")),
+                Companion(".disk/FF7 (Disc 1).bin", ContentRef("H/PS/.Disk/FF7 (Disc 1).bin")),
+                Companion(".disk/FF7 (Disc 2).chd", ContentRef("H/PS/.Disk/FF7 (Disc 2).chd")),
+            )),
+            DiscSheet.companions(src, ContentRef("H/PS"), "FF7.m3u"),
+        )
+        assertEquals(
+            listOf(".Disk/ff7 (disc 1).cue", ".Disk/FF7 (Disc 1).bin", ".Disk/FF7 (Disc 2).chd"),   // as on disk: what a move takes
+            DiscSheet.loadedNames(src, ContentRef("H/PS"), "FF7.m3u"),
+        )
+        val gone = FakeRomsSource(dirs = mapOf("H/PS" to listOf("FF7.m3u")), texts = mapOf("H/PS/FF7.m3u" to ".disk/FF7 (Disc 1).chd\n"))
+        assertEquals(CompanionLookup.Missing(".disk/FF7 (Disc 1).chd", "FF7.m3u"), DiscSheet.companions(gone, ContentRef("H/PS"), "FF7.m3u"))
     }
     @Test fun ccd_and_toc_imply_their_same_stem_image() {
         assertEquals(listOf("Game.img", "Game.bin", "Game.sub"), DiscSheet.references("Game.ccd", "[CloneCD]"))
@@ -118,7 +162,7 @@ class DiscSheetTest {
     }
     @Test fun a_gdi_track_outside_the_folder_or_on_a_short_line_is_ignored() {
         val text = "4\n1 0 4 2352 sub/track01.bin 0\n2 756 0 2352 \"..\\x\\track02.raw\" 0\n3 45000 4 2352\n4 45100 4 2352 ./track04.bin 0\n"
-        assertEquals(listOf("track04.bin"), DiscSheet.references("Game.gdi", text))
+        assertEquals(listOf("sub/track01.bin", "track04.bin"), DiscSheet.references("Game.gdi", text))
         assertEquals(emptyList(), DiscSheet.references("Game.gdi", ""))
     }
     @Test fun a_gdi_hides_its_tracks_and_stays_listed() = runTest {

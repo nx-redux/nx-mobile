@@ -61,10 +61,16 @@ data class IndexedProbe(
 
 /**
  * A head read's answer for [ref] at that [size] and [modified] time ([HeadReads]): the names a disc sheet's head lists
- * ([DiscSheet.references]), or a zip's first entry name (none when its head names no file).
+ * ([DiscSheet.references]), or a zip's first entry name (none when its head names no file). An answer of another
+ * [version] is read again.
  */
 @Serializable
-data class IndexedHead(val ref: String, val size: Long?, val modified: Long, val names: List<String>)
+data class IndexedHead(val ref: String, val size: Long?, val modified: Long, val names: List<String>, val version: Int = 0) {
+    companion object {
+        /** 1: a sheet's names include paths into its subfolders (`.disk/<disc>`), which version 0 dropped. */
+        const val VERSION = 1
+    }
+}
 
 @Serializable
 data class IndexedSystem(

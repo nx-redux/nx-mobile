@@ -32,17 +32,38 @@ internal suspend fun RomsSource.findDir(home: ContentRef, segments: List<String>
 }
 
 /**
- * Files in [dir] by name: a direct lookup first (one query, and it still answers when the provider hides the listing),
- * then [dir]'s listing, read once on the first miss, by name in any case ([DiscSheet.Listing]).
+ * Files in [dir] by path (`sub/name` looks in subfolder `sub`): a direct lookup first (one query, and it still answers
+ * when the provider hides the listing), then the folder's listing, read once on the first miss, by name in any case
+ * ([DiscSheet.Listing]).
  */
 internal class FileLookup(private val source: RomsSource, private val dir: ContentRef) {
+    private var children: List<Entry>? = null
     private var listing: DiscSheet.Listing? = null
 
-    suspend fun find(name: String): Entry? {
-        source.child(dir, name)?.takeIf { !it.isDirectory }?.let { return it }
-        val all = listing ?: DiscSheet.Listing(
-            try { source.listChildren(dir).filter { !it.isDirectory } } catch (e: ListingUnavailable) { emptyList() },
-        ).also { listing = it }
-        return all.find(name)
+    suspend fun find(name: String): Entry? = locate(name)?.second
+
+    /** [find]'s entry with its path below [dir] as spelled there (the folders' and file's names as listed). */
+    suspend fun locate(name: String): Pair<String, Entry>? {
+        val slash = name.indexOf('/')
+        if (slash >= 0) {
+            val (folder, lookup) = subfolder(name.substring(0, slash)) ?: return null
+            return lookup.locate(name.substring(slash + 1))?.let { (path, e) -> "$folder/$path" to e }
+        }
+        source.child(dir, name)?.takeIf { !it.isDirectory }?.let { return it.name to it }
+        val all = listing ?: DiscSheet.Listing(children().filter { !it.isDirectory }).also { listing = it }
+        return all.find(name)?.let { it.name to it }
     }
+
+    private val subfolders = HashMap<String, Pair<String, FileLookup>?>()   // by lowercased name
+
+    private suspend fun subfolder(name: String): Pair<String, FileLookup>? {
+        val key = name.lowercase()
+        if (key in subfolders) return subfolders[key]
+        val found = source.child(dir, name)?.takeIf { it.isDirectory }
+            ?: children().firstOrNull { it.isDirectory && it.name.lowercase() == key }
+        return found?.let { it.name to FileLookup(source, it.ref) }.also { subfolders[key] = it }
+    }
+
+    private suspend fun children(): List<Entry> = children
+        ?: (try { source.listChildren(dir) } catch (e: ListingUnavailable) { emptyList() }).also { children = it }
 }

@@ -22,6 +22,23 @@ class DiscProbeTest {
         assertEquals("ps", probe.probe(dir.first { it.name == "G.cue" }, dir).console)
     }
 
+    // An m3u whose discs sit in .disk: found through the folder listing (a scan) and by path (a launch's companions).
+    @Test fun an_m3u_s_disc_in_a_subfolder_is_read() = runTest {
+        val src = FakeRomsSource(
+            mapOf("d" to listOf("G.m3u", ".disk"), "d/.disk" to listOf("G (Disc 1).cue", "G (Disc 1).bin")),
+            texts = mapOf("d/G.m3u" to ".disk\\G (Disc 1).cue\n", "d/.disk/G (Disc 1).cue" to "FILE \"G (Disc 1).bin\" BINARY\n TRACK 01 MODE2/2352\n  INDEX 01 00:00:00\n"),
+            bytes = mapOf("d/.disk/G (Disc 1).bin" to ps1BinBytes()),
+        )
+        val dir = src.listChildren(ContentRef("d"))
+        val probe = DiscProbe(src)
+        val m3u = dir.first { it.name == "G.m3u" }
+        assertEquals("ps", probe.probe(m3u, dir).console)
+        val disk = src.listChildren(dir.first { it.name == ".disk" }.ref)
+        val companions = disk.map { it.copy(name = ".disk/${it.name}") }
+        assertEquals("ps", probe.probe(m3u, listOf(m3u) + companions).console)
+        assertEquals(2048, probe.firstDataSector(m3u, listOf(m3u) + companions)?.size)
+    }
+
     @Test fun saturn_disc_is_placed() = runTest {
         val sat = ByteArray(2048 * 17).also { "SEGA SEGASATURN ".encodeToByteArray().copyInto(it, 0) }
         val src = FakeRomsSource(mapOf("d" to listOf("S.iso", "M.cue")), texts = mapOf("d/M.cue" to "FILE \"gone.bin\" BINARY\n TRACK 01 MODE1/2352\n"), bytes = mapOf("d/S.iso" to sat))

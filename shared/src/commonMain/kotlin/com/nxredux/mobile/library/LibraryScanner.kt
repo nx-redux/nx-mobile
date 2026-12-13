@@ -330,12 +330,14 @@ class LibraryScanner(
             val files = children.filter { !it.isDirectory && !Names.isHidden(it.name) }
             val loaded = DiscSheet.hiddenNamed(files, heads::sheetNames) + MsuSets.hiddenSheets(files)
             val hidden = loaded + DiscSets.hidden(files.map { it.name }.filter { it.lowercase() !in loaded }, own)
+            val sheetFolders = DiscSheet.foldersNamed(files, heads::sheetNames)
             val discs = CoreRegistry.forTag(own)?.extensions?.let { "m3u" in it || "cue" in it || "gdi" in it } == true
             val msu = console?.id in MsuSets.CONSOLES
             val sets = if (msu) MsuSets.Folder(files.map { it.name }) else null
             for (c in children) {
                 if (Names.isHidden(c.name)) continue
                 if (c.isDirectory) {
+                    if (c.name.lowercase() in sheetFolders) continue
                     if (discs || msu) gameFolder(reads, c, entry.ref, relativeDir, own, console, discs, msu)?.let { (t, f) -> byTag.getOrPut(t) { ArrayList() } += f }
                     continue
                 }

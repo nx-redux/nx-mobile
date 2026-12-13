@@ -1,11 +1,11 @@
 # license: modifies YabaSanshiro (https://github.com/libretro/yabause), GPL-2.0 (LICENSE); this patch is distributed under the same license.
 # Multi-disc games had no way to change disc: no disk control interface and no .m3u. The core now loads an .m3u (one
-# disc per line, relative to the playlist) and offers disk control (the ext interface when the frontend has it, with
-# image paths, labels and the initial disc): ejecting opens the CD block's tray, closing it puts the selected disc in, as
-# when swapping on a console. Closing on the empty tray, or on a disc the CD block cannot open, fails and the tray
-# stays open.
+# disc per line, relative to the playlist, a backslash read as a folder separator) and offers disk control (the ext
+# interface when the frontend has it, with image paths, labels and the initial disc): ejecting opens the CD block's
+# tray, closing it puts the selected disc in, as when swapping on a console. Closing on the empty tray, or on a disc the
+# CD block cannot open, fails and the tray stays open.
 diff --git a/yabause/src/libretro/libretro.c b/yabause/src/libretro/libretro.c
-index 4c5acbd..079f3e1 100644
+index 4c5acbd6..cd81cc7a 100644
 --- a/yabause/src/libretro/libretro.c
 +++ b/yabause/src/libretro/libretro.c
 @@ -11,6 +11,9 @@
@@ -27,7 +27,7 @@ index 4c5acbd..079f3e1 100644
  }
  
  void check_variables(void)
-@@ -940,6 +943,209 @@ static void extract_basename(char *buf, const char *path, size_t size)
+@@ -940,6 +943,214 @@ static void extract_basename(char *buf, const char *path, size_t size)
        *ext = '\0';
  }
  
@@ -201,6 +201,7 @@ index 4c5acbd..079f3e1 100644
 +      while (disk_count < MAX_DISKS && fgets(line, sizeof(line), list))
 +      {
 +         char *entry = line;
++         char *c;
 +         size_t n;
 +         if ((unsigned char)entry[0] == 0xEF && (unsigned char)entry[1] == 0xBB && (unsigned char)entry[2] == 0xBF)
 +            entry += 3;
@@ -211,6 +212,10 @@ index 4c5acbd..079f3e1 100644
 +            entry[--n] = '\0';
 +         if (n == 0 || entry[0] == '#')
 +            continue;
++         /* A playlist written on Windows separates folders with a backslash (.disk\disc.cue). */
++         for (c = entry; *c; c++)
++            if (*c == '\\')
++               *c = '/';
 +         if (path_is_absolute(entry))
 +            snprintf(disk_paths[disk_count], PATH_MAX, "%s", entry);
 +         else
@@ -237,7 +242,7 @@ index 4c5acbd..079f3e1 100644
  void retro_init(void)
  {
     struct retro_log_callback log;
-@@ -977,6 +1183,13 @@ void retro_init(void)
+@@ -977,6 +1188,13 @@ void retro_init(void)
     environ_cb(RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL, &level);
  
     environ_cb(RETRO_ENVIRONMENT_SET_SERIALIZATION_QUIRKS, &serialization_quirks);
@@ -251,7 +256,7 @@ index 4c5acbd..079f3e1 100644
  }
  
  bool retro_load_game_common()
-@@ -1051,7 +1264,12 @@ bool retro_load_game(const struct retro_game_info *info)
+@@ -1051,7 +1269,12 @@ bool retro_load_game(const struct retro_game_info *info)
           break;
     }
  
@@ -265,7 +270,7 @@ index 4c5acbd..079f3e1 100644
     snprintf(bios_path, sizeof(bios_path), "%s%csaturn_bios.bin", g_system_dir, slash);
     if (does_file_exist(bios_path) != 1)
     {
-@@ -1333,6 +1551,9 @@ void retro_unload_game(void)
+@@ -1333,6 +1556,9 @@ void retro_unload_game(void)
     if (!renderer_running)
        VIDCore->Init();
     YabauseDeInit();

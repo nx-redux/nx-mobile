@@ -369,6 +369,12 @@ VFSFile* VFS::findVirtualFile(const char *path) {
             return &virtualFile;
         }
     }
+    std::string wanted = Utils::cleanPath(path);
+    for (auto& virtualFile : virtualFiles) {
+        if (wanted == Utils::cleanPath(virtualFile.getFileName())) {
+            return &virtualFile;
+        }
+    }
     return nullptr;
 }
 
