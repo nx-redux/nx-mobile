@@ -1,5 +1,14 @@
 # TODO list
 
+## Notifications on the panel colour (feat/notification-panel): checks owed
+
+Checked on the Nova: the layout tip on the panel ground with the larger padding, Close in the teal accent.
+
+- [ ] Fold (cover and inner) and nx_333: the toasts and the pill top-centre over the pad, and in the corners with a
+      controller; a long toast wraps inside the width cap with the new padding.
+- [ ] The menu pages' notice line (e.g. "Library rescanned") on the panel ground.
+- [ ] Docs screenshots showing an in-game toast or the layout tip, if any: retake on the Fold.
+
 ## Arcade logo (feat/arcade-logo): checks and matching changes owed
 
 Checked on the Nova: Consoles Carousel, Arcade focused (accent colour) and as a neighbour. Docs menu demo
