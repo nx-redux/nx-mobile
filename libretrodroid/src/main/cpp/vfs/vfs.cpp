@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <cstdlib>
+#include <string>
 
 #include "vfs/vfs_implementation.h"
 #include "../log.h"
@@ -363,9 +364,35 @@ std::optional<int64_t> VFS::virtualOffset(struct retro_vfs_file_handle* stream) 
     return it->second;
 }
 
+// A core joins a disc sheet's line to its folder as written: a Windows `\` separator, `./` and doubled slashes stay in.
+// The frontend registers each file by its clean path, so both sides are compared in this form.
+static std::string cleanPath(const std::string& path) {
+    std::string out;
+    out.reserve(path.size());
+    size_t at = 0;
+    while (at <= path.size()) {
+        size_t end = path.find_first_of("/\\", at);
+        if (end == std::string::npos) end = path.size();
+        std::string part = path.substr(at, end - at);
+        if (!part.empty() && part != ".") {
+            out += '/';
+            out += part;
+        }
+        at = end + 1;
+    }
+    bool rooted = !path.empty() && (path[0] == '/' || path[0] == '\\');
+    return rooted || out.empty() ? out : out.substr(1);
+}
+
 VFSFile* VFS::findVirtualFile(const char *path) {
     for (auto& virtualFile : virtualFiles) {
         if (strcmp(path, virtualFile.getFileName().data()) == 0) {
+            return &virtualFile;
+        }
+    }
+    std::string wanted = cleanPath(path);
+    for (auto& virtualFile : virtualFiles) {
+        if (wanted == cleanPath(virtualFile.getFileName())) {
             return &virtualFile;
         }
     }
