@@ -1680,7 +1680,7 @@ class ArtworkScreensTest {
         r.state.openSystem(console())
         r.state.onButton(NxButton.MENU)
         val kinds = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
-        assertEquals(listOf(ContextKind.PIN, ContextKind.FETCH_ART), kinds)
+        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME, ContextKind.FETCH_ART), kinds)
         repeat(kinds.indexOf(ContextKind.FETCH_ART)) { r.state.onButton(NxButton.DOWN) }
         r.state.onButton(NxButton.A)
         advanceUntilIdle()

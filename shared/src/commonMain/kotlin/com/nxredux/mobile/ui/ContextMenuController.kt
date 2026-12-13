@@ -12,6 +12,7 @@ import com.nxredux.mobile.library.path
 import com.nxredux.mobile.library.Sidecars
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.CoreRegistry
+import com.nxredux.mobile.settings.AndroidNames
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.storage.Recents
@@ -78,6 +79,12 @@ internal interface ContextMenuHost {
 
     /** A full scan (a stale list after a rename). */
     fun rescan()
+
+    /** The launcher label of the Android app [id]; null when it is not installed. */
+    fun androidLabel(id: String): String? = null
+
+    /** Rebuilds the Android games console (and the rows showing it) after its apps' names changed. */
+    suspend fun rebuildAndroidConsole() {}
 
     /** Adds the app [id] to the Tools tab (last) or removes it ([on] false); the drawer's marks and the tabs follow. */
     suspend fun setInTools(id: String, on: Boolean) {}
@@ -558,6 +565,7 @@ internal class ContextMenuController(
 
     /** Rename: a blank, invalid or unchanged name closes the menu with no write. */
     private fun confirmRename(m: ContextMenu, draft: String) {
+        if (m.game.system.android) { confirmRenameApp(m, draft); return }
         val g = m.game.game
         val name = Names.validAlias(draft)
         if (name == null || name == g.shownName) { closeContextMenu(); return }
@@ -610,6 +618,24 @@ internal class ContextMenuController(
             ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION, ContextKind.NETPLAY, ContextKind.PLAY_FROM_START, ContextKind.RESUME,
             ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_COLLECTIONS, ContextKind.OPEN_TOOLS, ContextKind.ACHIEVEMENTS,
             ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP -> closeContextMenu()
+        }
+    }
+
+    /**
+     * Renames an Android game: the name is kept in the settings by app id (no sidecar, no index). Blank, or the app's own
+     * label, removes it; a name that changes nothing closes the menu with no write.
+     */
+    private fun confirmRenameApp(m: ContextMenu, draft: String) {
+        val id = m.game.game.fileName
+        val name = AndroidNames.clean(draft)
+        if (name == m.game.game.shownName && name.isNotEmpty()) { closeContextMenu(); return }
+        menuAction(m.copy(prompt = null)) {
+            val names = settings.androidNames
+            val next = if (name.isEmpty() || name == host.androidLabel(id)) names - id else names + (id to name)
+            if (next == names) { closeContextMenu(); return@menuAction }
+            settings.androidNames = next
+            host.rebuildAndroidConsole()
+            done("Renamed", select = m.game.game.path)
         }
     }
 

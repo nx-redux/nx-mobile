@@ -4298,6 +4298,8 @@ class AppState(
             override suspend fun refreshOpenList(select: String?) = this@AppState.refreshOpenList(select)
             override suspend fun setInTools(id: String, on: Boolean) = androidApps.setInTools(id, on)
             override fun rescan() = this@AppState.rescan()
+            override suspend fun rebuildAndroidConsole() = this@AppState.applyAndroidConsole()
+            override fun androidLabel(id: String): String? = installedCache?.firstOrNull { it.id == id }?.label
             override suspend fun applyHidden(entry: Listed, hidden: Boolean, closeMenu: Boolean) = this@AppState.applyHidden(entry, hidden, closeMenu)
             override suspend fun renameInIndex(game: GameEntry, name: String): Boolean = this@AppState.renameInIndex(game, name)
             override fun finishSwitch(game: GameEntry, from: SystemFolder, tag: String) = this@AppState.finishSwitch(game, from, tag)
@@ -5065,7 +5067,7 @@ class AppState(
     /** The Android games console as [installedCache] and the settings make it now ([androidConsoleOf]); null with no game or before the first load. */
     private fun buildAndroidConsole(): SystemFolder? {
         val installed = installedCache ?: return null
-        return androidConsoleOf(androidGames(installed), deps.androidArtStore)
+        return androidConsoleOf(androidGames(installed), deps.androidArtStore, deps.settings.androidNames)
     }
 
     /**

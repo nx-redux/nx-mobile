@@ -93,6 +93,9 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var toolApps: List<String> by lines(KEY_TOOL_APPS)
 
     override var androidConsoleApps: List<String> by lines(KEY_ANDROID_CONSOLE_APPS)
+    override var androidNames: Map<String, String>
+        get() = AndroidNames.decode(prefs.getString(KEY_ANDROID_NAMES, "")!!)
+        set(value) = prefs.edit { putString(KEY_ANDROID_NAMES, AndroidNames.encode(value)) }
 
     override var mainMenuTipHidden: Boolean by bool(KEY_MAIN_MENU_TIP_HIDDEN, false)
 
@@ -441,6 +444,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_GAME_LIST_VERTICAL_ALIGNMENT = "game_list_vertical_alignment"
         private const val KEY_TOOL_APPS = "tool_apps"
         private const val KEY_ANDROID_CONSOLE_APPS = "android_console_apps"
+        private const val KEY_ANDROID_NAMES = "android_names"
         private const val KEY_ANDROID_GAMES_ASKED = "android_games_asked"
         private const val KEY_ALL_FILES_ASKED = "all_files_asked"
         private const val KEY_MIC_ASKED = "mic_asked"
