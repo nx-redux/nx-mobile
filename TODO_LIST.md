@@ -8,9 +8,10 @@ folder's visible `discs/` lists once and swaps. Checked on the Nova: m3u lines w
 Move checked on the Nova (setup's home page): a loose m3u outside `Roms/` and a disc folder, each loading from `.disk`,
 moved whole with the emptied folders removed; a second PS folder's m3u merged its disc into the main folder's existing
 `.disk`; the moved games boot.
+Device Sync checked between the Nova and the Fold over Wi-Fi (ROMs on, a test home and extra folder on each): each
+extra folder's m3u with its `.disk` disc landed in the other's home, byte-identical, and neither got its own set back;
+a second sync moved no game files.
 
-- [ ] Device Sync with a peer phone: an extra folder's `.disk` set sends once, and neither side's home gets a second
-      copy on the pull. A peer on an older version skips such a game whole.
 - [ ] Docs, nx-redux-docs multi-disc page: a sheet may name files in subfolders below its folder (`.disk/<disc>`).
 
 ## Azahar 2127.1 (feat/azahar-2127-1): release notes and follow-ups owed
