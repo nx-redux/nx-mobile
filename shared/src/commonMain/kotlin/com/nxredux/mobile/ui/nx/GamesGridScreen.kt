@@ -216,7 +216,7 @@ internal fun TabGridScreen(
  * The Tools grid's units on [home]: square [TOOL_APPS_MIN_TILE] tiles on every screen, not stretched to the width (a
  * narrow screen's few columns would grow them, the Fold cover's upright to about 99), [TOOL_APPS_GAP] apart, as many
  * columns as fit ([gridFixedTools]); [count] tools in the fewest columns that fill the rows in Home's content area
- * ([toolsColumns]), the block centred between the page insets; a tile two units wide. A [small] screen takes
+ * ([toolsColumns]) clear of the bottom fade, the block centred between the page insets; a tile two units wide. A [small] screen takes
  * [TOOL_APPS_SMALL_MIN_TILE] columns stretched to its width: the drawer's size looks oversized there.
  */
 internal fun toolsGridUnits(home: HomeUnits, count: Int, small: Boolean = false): HomeUnits {
@@ -224,12 +224,16 @@ internal fun toolsGridUnits(home: HomeUnits, count: Int, small: Boolean = false)
     val g = gridFixedTools(home.w, home.h, home.insetStart, home.insetEnd, if (small) TOOL_APPS_SMALL_MIN_TILE else TOOL_APPS_MIN_TILE)
     val tile = if (small) g.tileW else TOOL_APPS_MIN_TILE
     val geometry = homeHandheldGeometry(home, homeViewBottom(home, hasTools = false))
-    val rowsFit = max(1, floor((geometry.viewBottom - geometry.top + TOOL_APPS_GAP) / (tile + TOOL_APPS_GAP)).toInt())
+    val rowsFit = toolsRowsFit(geometry.viewBottom - geometry.top, tile)
     val columns = toolsColumns(count, g.columns, rowsFit)
     val blockW = columns * tile + (columns - 1) * TOOL_APPS_GAP
     val start = home.insetStart + (room - blockW) / 2
     return home.copy(cols = columns * 2, unit = (tile - TOOL_APPS_GAP) / 2, gap = TOOL_APPS_GAP, insetStart = start, insetEnd = home.w - start - blockW)
 }
+
+/** Rows of [tile] tools a [room] dp tall holds clear of its bottom scroll fade: a row under it reads as cut off. */
+internal fun toolsRowsFit(room: Float, tile: Float): Int =
+    max(1, floor((room - NX_SCROLL_FADE.value + TOOL_APPS_GAP) / (tile + TOOL_APPS_GAP)).toInt())
 
 /**
  * The Tools grid at [g] moved down so a block of [count] tools, [across] a row, that fits its room sits centred from top
