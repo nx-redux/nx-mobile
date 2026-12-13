@@ -23,14 +23,11 @@ internal fun homeInsetEnd(f: HomeFrame): Float = f.insetEnd ?: PAGE_INSET_TOUCH
  * Home's body as last laid out: [w] × [h] dp between the bars, the [portrait] type, and the menu area's [menuRatio].
  * A hidden hint bar keeps its room, so it is never in [h].
  * [textScale]: the system font scale the text is drawn at; the strip's line boxes grow with it ([homeStripLineH]).
- * [stripScale]: Appearance → Text size's scale of the strip's text ([nxTextScale]): its ink (and so its centring)
- * follows it; its line boxes, and so the top section, do not.
  * [insetStart] / [insetEnd]: the page's side insets, dp ([nxPageInset], the camera cutout counted); null: [pageInset].
  * [inSkin]: the menu is drawn on a pad skin's glass ([LocalInSkin]): never the TV face ([homeUnits]).
  */
 data class HomeFrame(
     val w: Float, val h: Float, val portrait: Boolean, val menuRatio: Float? = null, val textScale: Float = 1f,
-    val stripScale: Float = 1f,
     val insetStart: Float? = null, val insetEnd: Float? = null, val inSkin: Boolean = false, val edge: Float = 0f,
     val hints: Boolean = true,
     val landscape: Boolean = false,   // Home Grid's Art type Landscape: its games two squares wide ([homeUnits])
@@ -79,7 +76,7 @@ internal const val HOME_FONT_DESC = 0.24f
 private const val HOME_STRIP_ROUND_TO_BETWEEN = 2f
 
 /** The strip's visible text height on [f], cap-top to descent ([HOME_FONT_CAP] + [HOME_FONT_DESC]), dp. */
-private fun homeStripInkH(f: HomeFrame): Float = (HOME_FONT_CAP + HOME_FONT_DESC) * HOME_STRIP_TYPE.sp * f.textScale * f.stripScale
+private fun homeStripInkH(f: HomeFrame): Float = (HOME_FONT_CAP + HOME_FONT_DESC) * HOME_STRIP_TYPE.sp * f.textScale
 
 /**
  * From one strip line box's top to the next's, dp: the ink plus the room between the lines. The free room round two

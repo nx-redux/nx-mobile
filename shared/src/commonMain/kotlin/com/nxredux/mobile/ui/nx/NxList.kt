@@ -91,7 +91,7 @@ fun nxRowCountFor(listHeight: Dp, pitch: Dp = NxListPitch): Int = maxOf(1, (list
 fun nxListInset(): Dp = 14.dp
 
 /**
- * The row-label size of a list aiming at [pitch] ([NxListPitch], or it under Appearance → Text size): 62% of that
+ * The row-label size of a list aiming at [pitch] ([NxListPitch]): 62% of that
  * target, not of the rows the list's height fits, so the text is the same on every screen and orientation. Tool-page
  * details size from it too.
  */
@@ -304,14 +304,14 @@ internal const val NX_ROW_HEADER_TEXT = 0.65f
 /** A [NxRow.header]'s line as a share of the row height. */
 internal const val NX_ROW_HEADER_LINE = 0.72f
 
-/** The space above a [NxRow.header] that is not the list's first, at Appearance → Text size Large: it sets the group off from the row above. */
+/** The space above a [NxRow.header] that is not the list's first: it sets the group off from the row above. */
 internal val NX_ROW_HEADER_GAP = 8.dp
 
 /** [rows]' [NxHeadedLayout] at [rowHeight], or null when no row carries a [NxRow.header] (an evenly spaced list). */
 @Composable
 internal fun rememberNxHeadedLayout(rows: List<NxRow>, rowHeight: Dp): NxHeadedLayout? {
     val density = LocalDensity.current
-    val gap = NX_ROW_HEADER_GAP * nxTextScale()
+    val gap = NX_ROW_HEADER_GAP
     return remember(rows, rowHeight, density, gap) {
         if (rows.none { it.header != null }) null
         else with(density) { nxHeadedLayout(rows.map { it.header != null }, rowHeight.roundToPx(), (rowHeight * NX_ROW_HEADER_LINE).roundToPx(), gap.roundToPx()) }

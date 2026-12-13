@@ -24,7 +24,7 @@ internal fun NxTitleActions(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalNxColors.current
-    val label = NxTextSizes.listLabel(NxListPitch) * nxTextScale()   // Appearance → Text size
+    val label = NxTextSizes.listLabel(NxListPitch)
     Row(verticalAlignment = Alignment.CenterVertically) {
         labels.forEachIndexed { i, text ->
             val index = first + i

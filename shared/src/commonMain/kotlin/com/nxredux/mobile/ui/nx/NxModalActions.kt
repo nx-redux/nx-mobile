@@ -60,7 +60,7 @@ internal fun NxModalAction(label: String, weight: ModalActionWeight, ring: Boole
     }
     val ink = if (weight == ModalActionWeight.MAIN) colors.onAccent else colors.listText
     Box(
-        modifier.nxPadRing(ring).heightIn(min = NxModalControlHeight * nxTextScale()).clip(shape).then(ground).clickable(onClick = onClick).padding(horizontal = 12.dp),
+        modifier.nxPadRing(ring).heightIn(min = NxModalControlHeight).clip(shape).then(ground).clickable(onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = ink, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalButton(), maxLines = 1, overflow = TextOverflow.Ellipsis)

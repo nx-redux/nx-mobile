@@ -175,7 +175,7 @@ internal fun SettingsDetailLines(lines: List<String>, separator: String = " ", o
     }.orEmpty()
     Text(
         text, inlineContent = icon, color = LocalNxColors.current.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,   // Regular, as a row's description
-        // The body size: an options row's label (16 sp at Large, under Appearance → Text size), the help note's line height.
+        // The body size: an options row's label (16 sp), the help note's line height.
         fontSize = body, lineHeight = body * 1.45f,
         modifier = Modifier.fillMaxWidth().padding(horizontal = nxListInset(), vertical = 4.dp),
     )

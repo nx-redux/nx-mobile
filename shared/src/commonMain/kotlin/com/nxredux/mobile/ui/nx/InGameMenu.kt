@@ -256,7 +256,7 @@ private fun InGameMenuContent(
     // Without the panel beside the root (netplay) the header stays; the root's right side is left empty.
     val beside = panel?.takeIf { panelBeside }
     // The save-slot card's text: the list label size.
-    val slotTextSize = nxListLabel()   // Appearance → Text size
+    val slotTextSize = nxListLabel()
     val selectedRow = page.rows.getOrNull(page.selected)
     // Not over the Options page drawn whole (no panes): it is a page deeper, as any other.
     val tabsAbove = beside != null && menuTabsShown(state) && (state.stack.size == 1 || split != null)
@@ -597,9 +597,9 @@ private fun MenuWordList(
     )
 }
 
-/** A word list's row pitch from the page's [pageRowHeight]: as the option pages' under Appearance → Text size, with [menuWordPitch]'s air. */
+/** A word list's row pitch from the page's [pageRowHeight]: as the option pages', with [menuWordPitch]'s air. */
 @Composable
-private fun menuWordRowHeight(pageRowHeight: Dp): Dp = menuWordPitch(nxOptionsRowHeight(pageRowHeight, LocalNxOptionText.current))
+private fun menuWordRowHeight(pageRowHeight: Dp): Dp = menuWordPitch(pageRowHeight)
 
 /**
  * The in-game menu's word lists' selected word: the accent while the list has the focus, else a grey ([NxColors.inkOpen])
@@ -633,11 +633,11 @@ internal fun wordListHeight(rowHeight: Dp, rows: Int, density: Density): Dp =
 private const val MENU_WORD_PITCH = 1.4f
 
 /**
- * The in-game menu's words, the root list's and the Options page's alike (under Appearance → Text size only): a step
+ * The in-game menu's words, the root list's and the Options page's alike: a step
  * under Settings' section words ([SETTINGS_SECTION_SIZE]); the root read too big over the game at their size.
  */
 @Composable
-internal fun menuWordSize(): TextUnit = MENU_WORD_SIZE.pinned() * nxTextScale()
+internal fun menuWordSize(): TextUnit = MENU_WORD_SIZE.pinned()
 
 private val MENU_WORD_SIZE = 22.sp
 

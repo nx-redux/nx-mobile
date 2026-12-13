@@ -287,7 +287,7 @@ fun NxSettingsList(
     footer: NxListFooter? = null,
     listState: LazyListState = rememberLazyListState(),
 ) {
-    val itemHeight = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)   // Appearance → Text size
+    val itemHeight = NxListPitch
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = NxOptionsSidePad).padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
         val sizes = nxTouchRowSizes(itemHeight, maxWidth, SETTING_DESC_OF_LABEL)
         // A forced segmented row too wide for even its own line here: a picker instead.
@@ -383,7 +383,7 @@ fun NxSettingsSingleRow(
     onSelect: () -> Unit, onOpen: () -> Unit, onEvent: (NxSettingEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val itemHeight = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)   // Appearance → Text size
+    val itemHeight = NxListPitch
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = NxOptionsSidePad).padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
         val sizes = nxTouchRowSizes(itemHeight, maxWidth, SETTING_DESC_OF_LABEL)
         val fitted = remember(row, sizes.segmentsFitLine) { row.fittedTo(sizes.segmentsFitLine) }

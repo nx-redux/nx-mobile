@@ -66,12 +66,12 @@ import com.nxredux.mobile.ui.genreParts
 /** The facts line's crossfade ([HomeFactsLine]). */
 private const val HOME_LIST_CAPTION_MS = 120
 
-/** List Home's row pitch at Large text (Appearance → Text size scales it). */
+/** List Home's row pitch. */
 private val HOME_LIST_PITCH = 36.dp
 
 /** List Home's row pitch at the text size in use. */
 @Composable
-internal fun homeListPitch(): Dp = nxOptionsRowHeight(HOME_LIST_PITCH, LocalNxOptionText.current)
+internal fun homeListPitch(): Dp = HOME_LIST_PITCH
 
 /** The tag's gap after its name. */
 private val HOME_LIST_TAG_GAP = 12.dp

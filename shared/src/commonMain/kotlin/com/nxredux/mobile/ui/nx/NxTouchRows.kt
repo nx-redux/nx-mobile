@@ -440,8 +440,7 @@ private const val PICKER_ROWS = 7
 @Composable
 fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     val colors = LocalNxColors.current
-    val k = nxTextScale()   // Appearance → Text size
-    val rowH = PickerRow * k
+    val rowH = PickerRow
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (cursor - 2).coerceAtLeast(0))
     NxKeepSelectedInView(list, cursor, choices.size, margin = 1)
     Box(
