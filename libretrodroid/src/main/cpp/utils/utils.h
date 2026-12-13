@@ -33,6 +33,10 @@ public:
     static ReadResult readFileAsBytes(const int fileDescriptor);
 
     static size_t getFileSize(FILE* file);
+
+    // [path] with `\` read as a separator and `.` and empty parts dropped. A core joins a disc sheet's line to its folder
+    // as written (a Windows `.disk\x.cue`, `./x`), while the frontend names each file by its clean path.
+    static std::string cleanPath(const std::string& path);
 };
 
 }

@@ -89,4 +89,22 @@ size_t Utils::getFileSize(FILE* file) {
     return size;
 }
 
+std::string Utils::cleanPath(const std::string& path) {
+    std::string out;
+    out.reserve(path.size());
+    size_t at = 0;
+    while (at <= path.size()) {
+        size_t end = path.find_first_of("/\\", at);
+        if (end == std::string::npos) end = path.size();
+        std::string part = path.substr(at, end - at);
+        if (!part.empty() && part != ".") {
+            out += '/';
+            out += part;
+        }
+        at = end + 1;
+    }
+    bool rooted = !path.empty() && (path[0] == '/' || path[0] == '\\');
+    return rooted || out.empty() ? out : out.substr(1);
+}
+
 } //namespace libretrodroid
