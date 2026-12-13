@@ -5,7 +5,7 @@
 Checked on the Nova (Vulkan): an auto state saved by the old pin loads and plays on, a v2.0 state saves and resumes,
 60 fps, two cheats kept at once (0011), a 3x to 1x Rendering Resolution change redraws at once (0013). Nova + Fold
 (`psp_cable.py`, Tekken 6): the battle lobby meets over the Wi-Fi and over the cable, and after a pull both log in
-again and meet over the Wi-Fi; replug and idle pass. Still failing as on the old pin: `late` (above, under PSP ad hoc
+again and meet over the Wi-Fi; replug and idle pass. Still failing as on the old pin: `late` (see PSP ad hoc
 over the USB cable).
 
 - [ ] Brick: the same pin in nx-redux's tg5040 cores Makefile, as its own nx-redux PR. Its patch 0005 goes (v2.0's
