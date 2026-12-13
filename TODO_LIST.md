@@ -1,5 +1,14 @@
 # TODO list
 
+## App drawer: hide apps, Show hidden, icon style (feat/drawer-hide-apps): checks owed
+
+- [ ] Nova (pad): MENU → Hide app on an app in Tools and on Home; X ticks Don't show this again, A hides; the next
+      hide skips the confirm; X shows hidden apps faded, Unhide app; Y flips Minimal / Original, Tools tab follows.
+- [ ] Fold (touch): the eye and palette icons at the title's right; tap the checkbox; hide every app → "Every app is
+      hidden" with a Show hidden button.
+- [ ] The confirm dialog's checkbox row on nx_333 (small screen) and with a large text size.
+- [ ] nx-redux-docs: app drawer page (Hide app, X / Y, the icons) + a screenshot.
+
 ## Notifications on the panel colour (feat/notification-panel): checks owed
 
 Checked on the Nova: the layout tip on the panel ground with the larger padding, Close in the teal accent.
