@@ -10,6 +10,19 @@ Split and in every layout with the second screen off).
       versions no longer load (in-game saves are fine). The release notes carry it; no message in the app.
 - [ ] Later, own branch: ROM bundles (.bcci / .bcxi / .bcia: a game with its update and DLC in one file).
 
+## Download Play console prompt (feat/download-play-console-prompt): checks and follow-ups owed
+
+Checked on the Nova (SD ROM folder taken out to empty both consoles): the question on an empty DS and 3DS console, B
+asking again, Hide (console gone, notice), Keep, the Settings → Emulation switches, and the rows' own pictures in every
+Carousel, Grid and List Art type.
+
+- [ ] AYANEO and Fold: the same pass; the Fold's cover screen with the question's wrapped text.
+- [ ] Kids Mode on: an empty DS / 3DS console opens without the question.
+- [ ] Docs, nx-redux-docs Download Play page: the question on an empty console, and the DS / 3DS Download Play
+      switches in Settings → Emulation.
+- [ ] Known: right after Hide, the empty list stays open until the main menu rebuild ends; on a slow device A there
+      can still start Download Play.
+
 ## Shader Input (native tag, Auto / Native / Full): device checks owed
 
 Checked on the Nova (New Super Mario Bros., Patapon 2, Street Fighter EX Plus Alpha on SwanStation): CRT Geom on Auto
