@@ -1156,6 +1156,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     fun openShaderPicker() {
         if (sessionLocked || kidsLocked) return
         popTo(PageKind.Root)
+        val root = state.page
+        replaceTop(root.copy(selected = root.rows.indexOfFirst { (it as? MenuRow.Submenu)?.target == PageKind.Options }.takeIf { it >= 0 } ?: root.selected))
         val options = optionsPage()
         push(options.copy(selected = options.rows.indexOfFirst { (it as? MenuRow.Submenu)?.target == PageKind.Settings(OptionGroup.DISPLAY) }.coerceAtLeast(0)))
         val display = groupPage(OptionGroup.DISPLAY)

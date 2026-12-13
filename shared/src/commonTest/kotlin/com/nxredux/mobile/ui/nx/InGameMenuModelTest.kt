@@ -968,6 +968,9 @@ class InGameMenuModelTest {
         assertEquals("Shaders", m.state.page.rows[m.state.page.selected].label)
         m.press(NxButton.B)
         assertEquals("Display", m.state.page.rows[m.state.page.selected].label)
+        m.press(NxButton.B)
+        assertEquals(PageKind.Root, m.state.page.kind)
+        assertEquals(PageKind.Options, (m.state.page.rows[m.state.page.selected] as MenuRow.Submenu).target)
     }
 
     @Test fun the_other_format_of_the_bundled_preset_in_use_is_marked() {
