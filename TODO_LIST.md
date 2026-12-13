@@ -9,6 +9,21 @@ Checked on the Nova: the layout tip on the panel ground with the larger padding,
 - [ ] The menu pages' notice line (e.g. "Library rescanned") on the panel ground.
 - [ ] Docs screenshots showing an in-game toast or the layout tip, if any: retake on the Fold.
 
+## PPSSPP 2.0 (chore/ppsspp-2.0): matching changes owed
+
+Checked on the Nova (Vulkan): an auto state saved by the old pin loads and plays on, a v2.0 state saves and resumes,
+60 fps, two cheats kept at once (0011), a 3x to 1x Rendering Resolution change redraws at once (0013). Nova + Fold
+(`psp_cable.py`, Tekken 6): the battle lobby meets over the Wi-Fi and over the cable, and after a pull both log in
+again and meet over the Wi-Fi; replug and idle pass. Still failing as on the old pin: `late` (see PSP ad hoc
+over the USB cable).
+
+- [ ] Brick: the same pin in nx-redux's tg5040 cores Makefile, as its own nx-redux PR. Its patch 0005 goes (v2.0's
+      retro_run resumes a paused emu thread itself); the other nine apply. Needs a GCC 8.3 build in its toolchain.
+- [ ] Source mirror: `cores/scripts/mirror-sources.py --only ppsspp --push` once merged.
+- [ ] `psp_cable.py`: with only the switch phone's USB data off, the host still sees the cable (it is a USB device on
+      the other phone's power), so `nocable` holds for it on the host and `pull` sees no `cable none` there (it moves
+      to the Wi-Fi about 30 s later, when the link times out). A Fold tap is missed now and then: hold the press.
+
 ## Arcade logo (feat/arcade-logo): checks and matching changes owed
 
 Checked on the Nova: Consoles Carousel, Arcade focused (accent colour) and as a neighbour. Docs menu demo
