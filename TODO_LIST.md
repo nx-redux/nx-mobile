@@ -5,8 +5,10 @@
 Checked on the AYANEO: Final Fantasy VII from `.disk/` boots, swaps to disc 2 and lists once; a set in an SD extra
 folder's visible `discs/` lists once and swaps. Checked on the Nova: m3u lines written with a backslash
 (`.disk\<disc>`) boot on pcsx_rearmed (virtual files, RetroAchievements hash computed) and on yabasanshiro (in place).
+Move checked on the Nova (setup's home page): a loose m3u outside `Roms/` and a disc folder, each loading from `.disk`,
+moved whole with the emptied folders removed; a second PS folder's m3u merged its disc into the main folder's existing
+`.disk`; the moved games boot.
 
-- [ ] Move: a home game outside `Roms/` whose m3u loads from `.disk` (and a disc folder holding one) moves whole.
 - [ ] Device Sync with a peer phone: an extra folder's `.disk` set sends once, and neither side's home gets a second
       copy on the pull. A peer on an older version skips such a game whole.
 - [ ] Docs, nx-redux-docs multi-disc page: a sheet may name files in subfolders below its folder (`.disk/<disc>`).
