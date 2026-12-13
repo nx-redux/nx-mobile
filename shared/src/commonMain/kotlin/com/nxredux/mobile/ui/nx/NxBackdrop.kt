@@ -592,7 +592,7 @@ fun NxBackdrop(
             }
             return@BoxWithConstraints
         }
-        if (games != null && carouselLeftAnchored(maxHeight.value)) {
+        if (games != null && carouselLeftAnchored(maxHeight.value, LocalCarouselBoxSlack.current)) {
             LeftCutOutRow(
                 games, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge,
                 layoutKey, maxHeight.value, maxWidth.value, constraints.maxWidth, itemOverride, grey,
@@ -609,7 +609,7 @@ fun NxBackdrop(
         val nameStyle = TextStyle(
             fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center, shadow = shadow,
         )
-        val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * nxCaptionInfoShare(), textAlign = TextAlign.Center, shadow = shadow)
+        val infoStyle = TextStyle(fontFamily = font, fontSize = nxCaptionInfoSize(), textAlign = TextAlign.Center, shadow = shadow)
         // A games caption keeps the info rows the game list Carousel keeps on this screen ([gameCaptionRowCount], its
         // Portrait cards'), so both horizontal drawings read the same; the gap before each row is the Carousel's too.
         val (nameOnlyH, infoRowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
@@ -828,9 +828,9 @@ private fun BoxScope.LeftCutOutRow(
     val font = LocalNxFont.current
     val shadow = Shadow(colors.background, blurRadius = 6f)
     val nameStyle = TextStyle(
-        fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxCardTitleSize() * LEFT_NAME_SHARE, textAlign = TextAlign.Start, shadow = shadow,
+        fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxLeftNameSize(), textAlign = TextAlign.Start, shadow = shadow,
     )
-    val infoStyle = TextStyle(fontFamily = font, fontSize = nxCardTitleSize() * STACK_INFO_SHARE, textAlign = TextAlign.Start, shadow = shadow)
+    val infoStyle = TextStyle(fontFamily = font, fontSize = nxStackInfoSize(), textAlign = TextAlign.Start, shadow = shadow)
     val (nameH, rowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
     val inset = nxPageInset()
     val art = games.firstOrNull()?.art ?: CarouselArt.BOX3D

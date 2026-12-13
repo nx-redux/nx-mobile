@@ -104,9 +104,8 @@ private fun GameListCarousel(
         val font = LocalNxFont.current
         // The selected title follows Appearance → Text size, its rows at the vertical stack's share of it ([StackCaption]).
         val nameSize = nxCaptionNameSize()
-        val infoShare = nxCaptionInfoShare()
         val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center)
-        val infoStyle = TextStyle(fontFamily = font, fontSize = nameSize * infoShare, textAlign = TextAlign.Center)
+        val infoStyle = TextStyle(fontFamily = font, fontSize = nxCaptionInfoSize(), textAlign = TextAlign.Center)
         val (nameOnlyH, rowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
         val nameH = nameOnlyH + captionOverRoom(rowH)   // the room kept for the caption holds the line over the name
         val area = maxHeight.value
@@ -127,10 +126,10 @@ private fun GameListCarousel(
             }
             return@BoxWithConstraints
         }
-        if (carouselLeftAnchored(area)) {
+        if (carouselLeftAnchored(area, LocalCarouselBoxSlack.current)) {
             // A small screen's name at the page title's size: the caption sits beside the title, not under a card.
-            val leftNameSize = nxCardTitleSize() * LEFT_NAME_SHARE
-            val leftInfoSize = nxCardTitleSize() * STACK_INFO_SHARE
+            val leftNameSize = nxLeftNameSize()
+            val leftInfoSize = nxStackInfoSize()
             val (leftNameH, leftRowH) = rememberCaptionLineHeights(nameStyle.copy(fontSize = leftNameSize), infoStyle.copy(fontSize = leftInfoSize))
             LeftGameListCarousel(
                 tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge,

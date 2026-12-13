@@ -4,12 +4,10 @@ import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.GameInfo
 import com.nxredux.mobile.ui.INFO_SEPARATOR
 import kotlin.math.max
-import com.nxredux.mobile.ui.TOOL_APPS_MIN_TILE
-import com.nxredux.mobile.ui.TOOL_APPS_SMALL_MIN_TILE
+import com.nxredux.mobile.ui.TOOLS_TAB_TILE
 import com.nxredux.mobile.ui.TOOL_APPS_GAP
 import com.nxredux.mobile.ui.gamesLabel
 import com.nxredux.mobile.ui.placeLabel
-import com.nxredux.mobile.ui.smallScreen
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
@@ -181,7 +179,7 @@ internal fun TabletGameDetails(entry: Listed, facts: TabletGameFacts, u: HomeUni
 /**
  * A main menu tab's Grid (Consoles, Collections, Tools) on Home's frame: its tiles as a game list's Landscape Grid lays
  * its games (the same units, [gamesGridUnits]); Consoles' logos and Collections' names take the landscape tiles; [square]
- * tiles (Tools' icons) the drawer's smaller fixed ones, the fewest columns that fill the rows in view, the block centred
+ * tiles (Tools' icons) one fixed size on every screen, the fewest columns that fill the rows in view, the block centred
  * ([toolsGridUnits]) and, when it fits, from top to bottom too ([toolsCentred]). The mark is lit on the selection ([MenuMarkCell]). Over the
  * grid, in Home's name line, the selected one's name and its count, or a tool's place ([gridTitle]); hidden with [title]
  * off, its room kept. The grid runs to the content area's end over the bottom row. Reports its tiles across through [onColumns].
@@ -196,9 +194,8 @@ internal fun TabGridScreen(
         // The name line goes with its Name and Count both hidden, the grid taking its room.
         val frame = homeFrameHere(squareIsPortrait = true)?.let { it.copy(nameLine = it.nameLine && tabGridNameLineShown(titleShown)) }
             ?: return@BoxWithConstraints
-        // Tools: the drawer's smaller fixed tiles, the block centred ([toolsGridUnits]); the rest Home's landscape units.
-        val small = smallScreen()
-        val u = remember(frame, square, tiles.size, small) { homeUnits(frame).let { if (square) toolsGridUnits(it, tiles.size, small) else gamesGridUnits(it, GridArt.LANDSCAPE) } }
+        // Tools: one fixed tile size, the block centred ([toolsGridUnits]); the rest Home's landscape units.
+        val u = remember(frame, square, tiles.size) { homeUnits(frame).let { if (square) toolsGridUnits(it, tiles.size) else gamesGridUnits(it, GridArt.LANDSCAPE) } }
         val units = gamesGridTileUnits(if (square) GridArt.SQUARE else GridArt.LANDSCAPE)
         val across = (u.cols / units).coerceAtLeast(1)
         LaunchedEffect(across, layoutKey, onColumns) { onColumns(across) }
@@ -213,23 +210,29 @@ internal fun TabGridScreen(
 }
 
 /**
- * The Tools grid's units on [home]: square [TOOL_APPS_MIN_TILE] tiles on every screen, not stretched to the width (a
- * narrow screen's few columns would grow them, the Fold cover's upright to about 99), [TOOL_APPS_GAP] apart, as many
- * columns as fit ([gridFixedTools]); [count] tools in the fewest columns that fill the rows in Home's content area
- * ([toolsColumns]), the block centred between the page insets; a tile two units wide. A [small] screen takes
- * [TOOL_APPS_SMALL_MIN_TILE] columns stretched to its width: the drawer's size looks oversized there.
+ * The Tools grid's units on [home]: square [TOOLS_TAB_TILE] tiles on every screen, not stretched to the width (a
+ * narrow screen's few columns would grow them), [TOOL_APPS_GAP] apart, as many columns as fit ([gridFixedTools]);
+ * [count] tools in the fewest columns that fill the rows in Home's content area ([toolsColumns]) clear of the bottom
+ * fade, the block centred between the page insets; a tile two units wide.
  */
-internal fun toolsGridUnits(home: HomeUnits, count: Int, small: Boolean = false): HomeUnits {
+internal fun toolsGridUnits(home: HomeUnits, count: Int): HomeUnits {
     val room = home.w - home.insetStart - home.insetEnd
-    val g = gridFixedTools(home.w, home.h, home.insetStart, home.insetEnd, if (small) TOOL_APPS_SMALL_MIN_TILE else TOOL_APPS_MIN_TILE)
-    val tile = if (small) g.tileW else TOOL_APPS_MIN_TILE
+    val g = gridFixedTools(home.w, home.h, home.insetStart, home.insetEnd, TOOLS_TAB_TILE)
+    val tile = TOOLS_TAB_TILE
     val geometry = homeHandheldGeometry(home, homeViewBottom(home, hasTools = false))
-    val rowsFit = max(1, floor((geometry.viewBottom - geometry.top + TOOL_APPS_GAP) / (tile + TOOL_APPS_GAP)).toInt())
+    val rowsFit = toolsRowsFit(geometry.viewBottom - geometry.top, tile)
     val columns = toolsColumns(count, g.columns, rowsFit)
     val blockW = columns * tile + (columns - 1) * TOOL_APPS_GAP
     val start = home.insetStart + (room - blockW) / 2
     return home.copy(cols = columns * 2, unit = (tile - TOOL_APPS_GAP) / 2, gap = TOOL_APPS_GAP, insetStart = start, insetEnd = home.w - start - blockW)
 }
+
+/** Rows of [tile] tools a [room] dp tall holds clear of its bottom fade ([TOOLS_FADE_ROOM]): a row under it reads as cut off. */
+internal fun toolsRowsFit(room: Float, tile: Float): Int =
+    max(1, floor((room - TOOLS_FADE_ROOM + TOOL_APPS_GAP) / (tile + TOOL_APPS_GAP)).toInt())
+
+/** The bottom fade and the selection ring's reach under it ([homeGridScrollEnd]): a grid ending above it doesn't scroll. */
+private const val TOOLS_FADE_ROOM = HOME_FADE + HOME_RING_OUT
 
 /**
  * The Tools grid at [g] moved down so a block of [count] tools, [across] a row, that fits its room sits centred from top
@@ -240,7 +243,10 @@ internal fun toolsCentred(g: HomeGridGeometry, u: HomeUnits, count: Int, across:
     if (rows <= 0) return g
     val blockH = rows * u.span(2) + (rows - 1) * u.gap
     val room = g.viewBottom - g.top
-    return if (blockH >= room) g else g.copy(top = g.top + (room - blockH) / 2)
+    if (blockH >= room) return g
+    // Centred, but never so low that the last row reaches the bottom fade.
+    val top = minOf(g.top + (room - blockH) / 2, g.viewBottom - TOOLS_FADE_ROOM - blockH)
+    return g.copy(top = maxOf(g.top, top))
 }
 
 /** Whether a Consoles, Collections or Tools Grid keeps its name line: its Name or its Count shows. */

@@ -66,7 +66,8 @@ fun NxCarouselStack(
         val itemRow = g.asItemRow()
         val logoInset = remember(itemRow) { rowLogoInset(itemRow) }
         val toolSize = carouselToolSize(itemRow)
-        val nameSp = 18f * nxTextScale()   // the horizontal Carousel's, both orientations: Appearance → Text size
+        val nameSp = nxCaptionName(CARD_NAME_LARGE).value   // the horizontal Carousel's, both orientations: Appearance → Text size
+        val infoSp = nxStackInfoSize().value
         NxStack(
             tiles.size, selectedIndex, g, RowStyle.CAROUSEL,
             onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
@@ -91,7 +92,7 @@ fun NxCarouselStack(
             },
             overlay = {
                 StackCaption(
-                    captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = false, nameSp = nameSp,
+                    captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = false, nameSp = nameSp, infoSp = infoSp,
                     alignment = alignment,
                     badge = captionBadge(),
                     upright = stackPortraitFamily(screenW, screenH, portrait),

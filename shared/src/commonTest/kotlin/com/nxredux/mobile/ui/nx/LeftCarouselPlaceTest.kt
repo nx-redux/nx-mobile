@@ -31,6 +31,29 @@ class LeftCarouselPlaceTest {
         for (h in listOf(box(411f), 287f, 312f, box(480f), box(800f))) assertFalse(carouselLeftAnchored(h), "box $h")
     }
 
+    // Every chrome a screen can have reads as a controller's (no edge, hints and top row in): a controller, the pad
+    // or a Layouts toggle coming or going never switches the layout. The small screen stays left-anchored, a phone
+    // sideways centred.
+    @Test fun the_chrome_never_switches_the_layout() {
+        for ((w, h, left) in listOf(Triple(smallW, 320f, true), Triple(860f, 411f, false), Triple(840f, 360f, false))) {
+            val chromes = listOf(
+                HomeFrame(w, h, false),                                   // a controller
+                HomeFrame(w, h, false, edge = SCREEN_EDGE, hints = false), // touch only
+                HomeFrame(w, h, false, hints = false),                    // Button hints off
+                HomeFrame(w, h, false, hints = false, topRow = false),    // the tab words off too
+            )
+            for (f in chromes) {
+                val u = homeUnits(f)
+                val area = homeViewBottom(u, hasTools = false) - homeUntitledTop(u)
+                assertEquals(box(h), area - homeCarouselBoxSlack(u, hasTools = false), 1e-3f, "$f")
+                assertEquals(left, carouselLeftAnchored(area, homeCarouselBoxSlack(u, hasTools = false)), "$f")
+            }
+        }
+        val touch = homeUnits(HomeFrame(smallW, 320f, false, edge = SCREEN_EDGE, hints = false))
+        assertEquals(0f, homeCarouselBoxSlack(homeUnits(HomeFrame(smallW, 320f, false)), hasTools = false), 1e-3f)
+        assertTrue(homeCarouselBoxSlack(touch, hasTools = true) < homeCarouselBoxSlack(touch, hasTools = false))   // tools keep the row
+    }
+
     // The selected card fills the box less its margins (held to half the width, then centred), at the
     // page inset; the caption starts beside it, under its top; the side cards all one size, their bottoms on its bottom.
     @Test fun the_small_screens_places() {
