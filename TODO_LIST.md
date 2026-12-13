@@ -1,5 +1,16 @@
 # TODO list
 
+## Disc sheets naming files in subfolders (fix/m3u-subfolder-paths, #290): checks and follow-ups owed
+
+Checked on the AYANEO: Final Fantasy VII from `.disk/` boots, swaps to disc 2 and lists once; a set in an SD extra
+folder's visible `discs/` lists once and swaps. Checked on the Nova: m3u lines written with a backslash
+(`.disk\<disc>`) boot on pcsx_rearmed (virtual files, RetroAchievements hash computed) and on yabasanshiro (in place).
+
+- [ ] Move: a home game outside `Roms/` whose m3u loads from `.disk` (and a disc folder holding one) moves whole.
+- [ ] Device Sync with a peer phone: an extra folder's `.disk` set sends once, and neither side's home gets a second
+      copy on the pull. A peer on an older version skips such a game whole.
+- [ ] Docs, nx-redux-docs multi-disc page: a sheet may name files in subfolders below its folder (`.disk/<disc>`).
+
 ## Azahar 2127.1 (feat/azahar-2127-1): release notes and follow-ups owed
 
 Checked on the AYANEO (old Mario Kart 7 state refused cleanly, malisx2 Vulkan and OpenGL run), on the Nova and the
