@@ -8,6 +8,10 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import com.nxredux.mobile.ui.nx.nxModalCaptionLine
+import com.nxredux.mobile.ui.nx.nxMenuModalOverhead
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -404,37 +408,49 @@ private fun GamePickSheet(p: ArtPanel, g: GamePick, onTap: (Int) -> Unit, onHint
     val rows = g.choices.map { c -> NxRow(c.name, secondary = c.year, tag = "MATCHED".takeIf { c.id == g.current }, tagAfter = true) } + NxRow("Search another name…")
     val rowHeight = PICK_ROW * nxTextScale()
     val content = rowHeight * rows.size
-    val hints = buildList {
-        if (content > PICK_LIST_MAX) add(Hint(NxButton.DOWN, "Scroll"))
-        if (!g.loading) add(Hint(NxButton.A, "This one"))
-        add(Hint(NxButton.Y, "Search"))
-        add(Hint(NxButton.B, "Back"))
-    }
-    NxModal(
-        caption = "Which game is this?", kind = ModalKind.MENU, onButton = onHint,
-        below = {
-            CompositionLocalProvider(LocalNxHintBarStart provides 8.dp, LocalNxHintBarEnd provides 8.dp) {
-                NxHintBar(hints, onHint = onHint, scrim = Color.Transparent)
-            }
-        },
-    ) {
-        Text(gameLine(p), color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(8.dp))
-        SourceRow(g, onHint)
-        val status = when {
-            g.loading -> "Looking…"
-            g.offline -> "No connection"
-            g.choices.isEmpty() -> "None found"
-            else -> null
+    // The list gets what the screen leaves once the card's frame, caption, header lines and hints are counted, so the
+    // card never scrolls as a whole: only the list does, and it keeps the selection clear of its fade.
+    var header by remember { mutableIntStateOf(0) }
+    var below by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val overhead = nxMenuModalOverhead(nxModalCaptionLine())
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val room = if (constraints.hasBoundedHeight) with(density) { maxHeight - overhead - (header + below).toDp() } else PICK_LIST_MAX
+        val cap = minOf(PICK_LIST_MAX, room).coerceAtLeast(rowHeight * 2)
+        val hints = buildList {
+            if (content > cap) add(Hint(NxButton.DOWN, "Scroll"))
+            if (!g.loading) add(Hint(NxButton.A, "This one"))
+            add(Hint(NxButton.Y, "Search"))
+            add(Hint(NxButton.B, "Back"))
         }
-        status?.let { Text(it, Modifier.padding(vertical = 6.dp), color = colors.hint, fontFamily = font, fontSize = nxModalSmall()) }
-        Spacer(Modifier.height(6.dp))
-        NxList(
-            rows, g.focus.coerceIn(0, rows.size - 1), onSelect = onTap, onOpen = onTap, listState = rememberLazyListState(),
-            modifier = Modifier.fillMaxWidth().height(minOf(content, PICK_LIST_MAX)),
-            rowHeightOverride = rowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText(),
-            scrollFade = content > PICK_LIST_MAX,
-        )
+        NxModal(
+            caption = "Which game is this?", kind = ModalKind.MENU, onButton = onHint,
+            below = {
+                CompositionLocalProvider(LocalNxHintBarStart provides 8.dp, LocalNxHintBarEnd provides 8.dp) {
+                    Box(Modifier.onSizeChanged { below = it.height }) { NxHintBar(hints, onHint = onHint, scrim = Color.Transparent) }
+                }
+            },
+        ) {
+            Column(Modifier.onSizeChanged { header = it.height }) {
+                Text(gameLine(p), color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(8.dp))
+                SourceRow(g, onHint)
+                val status = when {
+                    g.loading -> "Looking…"
+                    g.offline -> "No connection"
+                    g.choices.isEmpty() -> "None found"
+                    else -> null
+                }
+                status?.let { Text(it, Modifier.padding(vertical = 6.dp), color = colors.hint, fontFamily = font, fontSize = nxModalSmall()) }
+                Spacer(Modifier.height(6.dp))
+            }
+            NxList(
+                rows, g.focus.coerceIn(0, rows.size - 1), onSelect = onTap, onOpen = onTap, listState = rememberLazyListState(),
+                modifier = Modifier.fillMaxWidth().height(minOf(content, cap)),
+                rowHeightOverride = rowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText(),
+                scrollFade = content > cap,
+            )
+        }
     }
 }
 

@@ -120,6 +120,7 @@ class ArtworkScreensTest {
         fitter: com.nxredux.mobile.scraper.ImageFitter = FakeFitter(),
         zeldaShot: Boolean = true,   // Zelda's hand-placed screenshot
         unmounted: Boolean = false,   // the extra folder's volume is out
+        ownKeyboard: Boolean = false,   // the NX keyboard types prompts, as on a handheld
     ): Rig {
         val fake = FakeRomsSource(
             dirs = mapOf(
@@ -173,6 +174,7 @@ class ArtworkScreensTest {
                 settings, source, NoopRunner, NoopFolderPicker, artwork = factory, privateFiles = files, indexStore = store,
                 launcher = apps?.let(::Launcher), androidArtStore = artStore, compute = UnconfinedTestDispatcher(testScheduler),
                 arcadeSets = { arcade ?: com.nxredux.mobile.library.ArcadeSets.EMPTY }, openUrl = { opened += it },
+                ownKeyboard = ownKeyboard,
             ),
             scope,
         )
@@ -1218,6 +1220,36 @@ class ArtworkScreensTest {
         advanceUntilIdle()
         assertEquals("A kart race.", r.state.topDetails.value?.scraped?.synopsis)
         assertEquals("A kart race.", r.state.gameMeta.value.values.single().synopsis)
+    }
+
+    @Test fun search_another_name_types_on_the_nx_keyboard() = runTest {
+        val r = rig(info = true, ownKeyboard = true)
+        r.http.on("jeuRecherche", com.nxredux.mobile.scraper.Scrape.json(
+            """{"response":{"jeux":[{"id":"9","noms":[{"region":"us","text":"Mario Kart"}],"medias":[]}]}}""",
+        ))
+        r.state.openConsole("GBA")
+        advanceUntilIdle()
+        r.state.onButton(NxButton.MENU)
+        val kinds = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
+        repeat(kinds.indexOfFirst { it == ContextKind.FETCH_ART || it == ContextKind.CHANGE_ART }) { r.state.onButton(NxButton.DOWN) }
+        r.state.onButton(NxButton.A)
+        advanceUntilIdle()
+        r.state.onButton(NxButton.Y)
+        advanceUntilIdle()
+        assertEquals(1, assertNotNull(r.state.artPanel.value?.gamePick).choices.size)
+        r.state.onButton(NxButton.Y)                                               // Search another name…
+        val entry = assertNotNull(r.state.textEntry.value)
+        assertEquals("Search another name", entry.fields.single().label)
+        val searches = r.http.count("jeuRecherche")
+        r.state.keyboardType(" 2")
+        r.state.onButton(NxButton.START)                                           // the keyboard's Done
+        advanceUntilIdle()
+        assertNull(r.state.artNameDraft.value)
+        assertNull(r.state.textEntry.value)
+        assertEquals(searches + 1, r.http.count("jeuRecherche"))
+        r.state.onButton(NxButton.UP)                                              // the d-pad moves in the list again
+        r.state.onButton(NxButton.DOWN)
+        assertEquals(1, assertNotNull(r.state.artPanel.value?.gamePick).focus)
     }
 
     // One screen, no top details: the highlighted game of a game list is still looked up once the highlight rests, and

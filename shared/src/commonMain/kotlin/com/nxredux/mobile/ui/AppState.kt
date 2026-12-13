@@ -4189,7 +4189,7 @@ class AppState(
     private val artPanels: ArtPanelController? = artworkController?.let { c ->
         ArtPanelController(
             scope, c, deps.settings, onPicked = { scope.launch { libraryIndex.flushArt() } },
-            onAskName = { _artNameDraft.value = it }, resolve = ::resolveOne,
+            onAskName = { setArtNameDraft(it) }, resolve = ::resolveOne,
             onGamePicked = { path -> scope.launch { topScreen.refreshGameMeta(path) } },
         )
     }
@@ -4228,14 +4228,21 @@ class AppState(
     /** A tap on the art panel's tab [index]. Not under the name prompt. */
     fun artPanelTab(index: Int) { if (_artNameDraft.value == null) artPanels?.selectTab(index) }
     /** Closes the art panel (a tap beside it). */
-    fun closeArtPanel() { _artNameDraft.value = null; artPanels?.close() }
+    fun closeArtPanel() { setArtNameDraft(null); artPanels?.close() }
     /** The art panel's name prompt's live text. */
-    fun artNameDraft(text: String) { if (_artNameDraft.value != null) _artNameDraft.value = text }
+    fun artNameDraft(text: String) { if (_artNameDraft.value != null) setArtNameDraft(text) }
     /** The name prompt's A searches the game list for the name; B (or START) leaves it. */
+    /** Opens, changes or closes the "Search another name…" prompt; the NX keyboard follows a change. */
+    private fun setArtNameDraft(text: String?) {
+        if (_artNameDraft.value == text) return
+        _artNameDraft.value = text
+        keyboard.sync()
+    }
+
     private fun onArtNameButton(draft: String, button: NxButton) {
         when (button) {
-            NxButton.A -> if (draft.isNotBlank()) { _artNameDraft.value = null; artPanels?.searchName(draft) }
-            NxButton.B, NxButton.START -> _artNameDraft.value = null
+            NxButton.A -> if (draft.isNotBlank()) { setArtNameDraft(null); artPanels?.searchName(draft) }
+            NxButton.B, NxButton.START -> setArtNameDraft(null)
             else -> Unit
         }
     }
@@ -4845,6 +4852,7 @@ class AppState(
         fun signIn(id: Any, user: String, password: String, setUser: (String) -> Unit, setPassword: (String) -> Unit) =
             PromptSpec(id, listOf(EntryField("Username", user), EntryField("Password", password, password = true)), listOf(setUser, setPassword), "Sign in")
         fun one(id: Any, label: String, value: String, set: (String) -> Unit, confirm: String = "OK") = PromptSpec(id, listOf(EntryField(label, value)), listOf(set), confirm)
+        _artNameDraft.value?.takeIf { artPanel.value != null }?.let { return one("art-name", "Search another name", it, ::artNameDraft, "Search") }
         return when (val s = _screen.value) {
             is Screen.RaSettings -> if (s.signingIn) signIn("ra", s.draftUser, s.draftPassword, ::raDraftUser, ::raDraftPassword) else null
             is Screen.Onboarding -> when {
@@ -4919,7 +4927,7 @@ class AppState(
                 if (s.menu != null) { closeContextMenu(); return true }
                 if (s.search != null) { _screen.value = s.copy(search = null); return true }
                 if (s.layoutMenu != null) { _screen.value = s.copy(layoutMenu = null); return true }
-                if (_artNameDraft.value != null) { _artNameDraft.value = null; return true }
+                if (_artNameDraft.value != null) { setArtNameDraft(null); return true }
                 if (artPanel.value != null) { artPanels?.onButton(NxButton.B); return true }   // closes its sheet, else it
                 if (ra.backRaPanel()) return true
                 // The Games tab is the main menu: its B is the menu's (nothing to pop), a pushed one's goes back under it.
