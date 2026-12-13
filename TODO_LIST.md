@@ -2,9 +2,13 @@
 
 ## Arcade logo (feat/arcade-logo): checks and matching changes owed
 
-- [ ] Look at the ARCADE wordmark on the Nova (installed): Home tiles, game panel, top picture, menu backdrop.
-- [ ] Docs site: swap any Final Burn Neo logo for the ARCADE one.
-- [ ] Handheld (nx-redux): same logo change, if it shows the Final Burn Neo logo.
+Checked on the Nova: Consoles Carousel, Arcade focused (accent colour) and as a neighbour. Docs menu demo
+(nx-redux-docs #116) and handheld logo (nx-handheld #362) changed in their own PRs.
+
+- [ ] Nova, still to look at: Consoles Grid / List / Backdrop layouts, the game panel and the top picture (dual-screen
+      attachment was off).
+- [ ] Docs screenshots still showing the Final Burn Neo logo, retake on the Fold after this merges:
+      `consoles-carousel-vertical.webp`, `consoles-carousel.webp`, `consoles-grid.webp` (and the main-menu.md caption).
 
 ## Azahar 2127.1 (feat/azahar-2127-1): release notes and follow-ups owed
 
