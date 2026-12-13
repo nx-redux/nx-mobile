@@ -777,7 +777,6 @@ class ArtworkController(
         )
     }
 
-    // ScreenScraper's Android lookup goes by the app's label, never a saved id: a game picked there would not apply.
     override suspend fun gameSources(gamePath: String): List<String> = withContext(work) {
         val ref = game(gamePath)
         val ss = engine.ss?.takeIf { ref != null && it.enabled && it.knows(ref) }

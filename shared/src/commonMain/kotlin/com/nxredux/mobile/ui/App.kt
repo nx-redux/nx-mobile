@@ -642,8 +642,10 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
     val frozen = remember(under) { under?.let { mutableStateOf(it.second) } }
     val selection: State<ListSelection> = frozen ?: pageSelection
     // One rule for every pane of a Settings or Tools page: Button hints hidden, no bar and no room kept for one.
-    // Its hint bars step out from under a typed prompt's keyboard, read from the page's own screen ([textEntryOpen]).
-    CompositionLocalProvider(LocalNxHintBarHidden provides pageHintBarHidden(page, LocalLauncherChrome.current.buttonHints), LocalNxPageTyping provides textEntryOpen(page)) {
+    // Its hint bars step out from under a typed prompt's keyboard, read from the page's own screen ([textEntryOpen]),
+    // and from a game list's art panel name prompt, which the screen does not hold.
+    val artNaming = state.artNameDraft.collectAsState().value != null && state.artPanel.collectAsState().value != null && page is Screen.Games
+    CompositionLocalProvider(LocalNxHintBarHidden provides pageHintBarHidden(page, LocalLauncherChrome.current.buttonHints), LocalNxPageTyping provides (textEntryOpen(page) || artNaming)) {
         Box(Modifier.fillMaxSize()) {
             state.dualMenu.collectAsState().value   // read so the page redraws in a game list's dual screen layout ([AppState.styleOf])
             state.layoutPicks.collectAsState().value   // and in a layout just picked

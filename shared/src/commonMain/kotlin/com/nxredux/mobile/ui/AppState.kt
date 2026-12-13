@@ -4231,7 +4231,6 @@ class AppState(
     fun closeArtPanel() { setArtNameDraft(null); artPanels?.close() }
     /** The art panel's name prompt's live text. */
     fun artNameDraft(text: String) { if (_artNameDraft.value != null) setArtNameDraft(text) }
-    /** The name prompt's A searches the game list for the name; B (or START) leaves it. */
     /** Opens, changes or closes the "Search another name…" prompt; the NX keyboard follows a change. */
     private fun setArtNameDraft(text: String?) {
         if (_artNameDraft.value == text) return
@@ -4239,6 +4238,7 @@ class AppState(
         keyboard.sync()
     }
 
+    /** The name prompt's A searches the game list for the name; B (or START) leaves it. */
     private fun onArtNameButton(draft: String, button: NxButton) {
         when (button) {
             NxButton.A -> if (draft.isNotBlank()) { setArtNameDraft(null); artPanels?.searchName(draft) }
@@ -4799,10 +4799,10 @@ class AppState(
 
     /**
      * A text field is up (Rename, New collection, a collection's Rename, the RetroAchievements or Artwork sign-in, an art
-     * key prompt, a search prompt, the picker's New folder): the platform lets the field see the d-pad first (LEFT/RIGHT
+     * key prompt, a search prompt, the picker's New folder, the art panel's Search another name): the platform lets the field see the d-pad first (LEFT/RIGHT
      * move its cursor) instead of routing it straight to [onButton].
      */
-    val textEntryOpen: Boolean get() = textEntryOpen(_screen.value)
+    val textEntryOpen: Boolean get() = textEntryOpen(_screen.value) || (_artNameDraft.value != null && artPanel.value != null)
 
     /** The NX keyboard types the open prompt: the platform draws it, and Android's isn't chosen or can't open there. */
     val nxKeyboard: Boolean get() = deps.ownKeyboard && (!deps.settings.androidKeyboard || deps.promptOnSecondDisplay())

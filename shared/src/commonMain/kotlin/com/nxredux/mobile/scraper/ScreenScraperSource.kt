@@ -182,7 +182,8 @@ class ScreenScraperSource(
      * `jeuRecherche` on Android, then on every system; a search keeps only games with a name equal to [label] once
      * normalised ([normaliseTitle]), never the first hit as such. A match without an `ss` screenshot moves on to the
      * next step (the first match's media are kept: [AndroidHit.NoScreenshot]). No match is [AndroidHit.None] only when
-     * every answer was read ([AndroidHit.Unread] otherwise). Every call is paced; no hashing.
+     * every answer was read ([AndroidHit.Unread] otherwise). Every call is paced; no hashing. A game the user picked
+     * ([match]) is looked up by its id alone ([androidPicked]).
      */
     internal suspend fun androidScreenshot(label: String, match: GameMatch = GameMatch()): AndroidHit {
         countLookup()

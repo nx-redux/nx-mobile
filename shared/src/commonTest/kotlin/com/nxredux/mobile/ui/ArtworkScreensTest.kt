@@ -1240,12 +1240,14 @@ class ArtworkScreensTest {
         r.state.onButton(NxButton.Y)                                               // Search another name…
         val entry = assertNotNull(r.state.textEntry.value)
         assertEquals("Search another name", entry.fields.single().label)
+        assertTrue(r.state.textEntryOpen)                                          // the hint bars step aside, the second screen's keyboard can open
         val searches = r.http.count("jeuRecherche")
         r.state.keyboardType(" 2")
         r.state.onButton(NxButton.START)                                           // the keyboard's Done
         advanceUntilIdle()
         assertNull(r.state.artNameDraft.value)
         assertNull(r.state.textEntry.value)
+        assertFalse(r.state.textEntryOpen)
         assertNotNull(assertNotNull(r.state.artPanel.value?.gamePick).consoles)    // Which console?, on the pad
         r.state.onButton(NxButton.DOWN)
         r.state.onButton(NxButton.UP)
