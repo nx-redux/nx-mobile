@@ -6747,7 +6747,7 @@ class AppStateTest {
         assertEquals(listOf("Visible" to "Show", "Layout" to "Grid", "Grid" to null, "Art type" to "Square art", "Shelves" to null, "New" to "Show", "Not started" to "Show", "Most played" to "Show", "Pick up again" to "Show", "Page title" to null, "Console" to "Show", "Name" to "Show", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show", "Stats" to "Show"), group(SettingsSection.LAYOUT_HOME))
         assertEquals(listOf("Visible" to "Show", "Layout" to "List", "List" to null, "Background" to settings.consoleArt.label, "Page title" to null, "Name" to "Show", "Count" to "Show"), group(SettingsSection.LAYOUT_CONSOLES))
         assertEquals(listOf("Visible" to "Show", "Layout" to "List", "Page title" to null, "Name" to "Show", "Count" to "Show"), group(SettingsSection.LAYOUT_COLLECTIONS))
-        assertEquals(listOf("Visible" to "Show", "Layout" to "List", "Page title" to null, "Name" to "Show", "Count" to "Show", "App icons" to "Minimal"), group(SettingsSection.LAYOUT_TOOLS))
+        assertEquals(listOf("Visible" to "Show", "Layout" to "List", "Page title" to null, "Name" to "Show", "Count" to "Show", "App icons" to "Original"), group(SettingsSection.LAYOUT_TOOLS))
         assertEquals(listOf("Visible" to "Show", "Layout" to "List", "List" to null, "List art" to "Screenshot", "Page title" to null, "Console" to "Show", "Name" to "Show", "Count" to "Show", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"), group(SettingsSection.LAYOUT_GAMES_TAB))
         assertEquals(
             listOf("Tabs" to "Show", "Tab name" to "Show", "Recent icon" to "Show", "Search icon" to "Show", "Layout icon" to "Show", "Details icon" to "Show"),
@@ -11821,7 +11821,7 @@ class AppStateTest {
         assertEquals(
             listOf("Show", "Minimal", null, "Show", "Show", "Show", "Show", null, "Show", "Show", null, "Show", "Show", "Show", "Show", "Show") +   // Home
                 listOf("Show", "List", null, "Screenshot", null, "Show", "Show", "Show", null, "Show", "Show", "Show", "Show") +   // Games
-                listOf("Show", "Grid", null, "Show", "Show", "Show", "Minimal", null, "Show", "Show", "Show", "Grid", null, "Show", "Show", "Minimal") +   // Consoles, Collections, Tools
+                listOf("Show", "Grid", null, "Show", "Show", "Show", "Minimal", null, "Show", "Show", "Show", "Grid", null, "Show", "Show", "Original") +   // Consoles, Collections, Tools
                 listOf("Show", "Show", "Show", "Show", "Show", "Show", "Show", "Full screen", null, "Show", "Show", "Show"),   // Top row, hints, Game Switcher
             rows.map { it.secondary },
         )
@@ -12169,7 +12169,7 @@ class AppStateTest {
             listOf("Visible" to "Show", "Layout" to "Minimal", "Page title" to null, "Name" to "Show", "Count" to "Show"),
             page(SettingsSection.LAYOUT_COLLECTIONS),
         )
-        assertEquals(listOf("Visible" to "Show", "Layout" to "Grid", "Page title" to null, "Name" to "Show", "Count" to "Show", "App icons" to "Minimal"), page(SettingsSection.LAYOUT_TOOLS))
+        assertEquals(listOf("Visible" to "Show", "Layout" to "Grid", "Page title" to null, "Name" to "Show", "Count" to "Show", "App icons" to "Original"), page(SettingsSection.LAYOUT_TOOLS))
         assertEquals(
             listOf("Visible" to "Show", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On", "Page title" to null, "Console" to "Show", "Name" to "Show", "Count" to "Show", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"),
             page(SettingsSection.LAYOUT_GAMES_TAB),
@@ -12890,8 +12890,8 @@ class AppStateTest {
         assertEquals(com.nxredux.mobile.settings.UnselectedArt.ROW_FOCUS, settings.unselectedArt)
     }
 
-    // Layouts → Tools → App icons: Minimal (the default) or Original, shown with the tab hidden too; Layouts' Reset to
-    // defaults brings Minimal back, Appearance's leaves it.
+    // Layouts → Tools → App icons: Original (the default) or Minimal, shown with the tab hidden too; Layouts' Reset to
+    // defaults brings Original back, Appearance's leaves it.
     @Test fun layouts_tools_app_icons_cycles_and_resets() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)
@@ -12901,15 +12901,15 @@ class AppStateTest {
         val i = assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.kind == SettingsKind.APP_ICONS }
         assertTrue(i >= 0)
         state.select(i); state.padStep(NxButton.RIGHT)
-        assertEquals(com.nxredux.mobile.settings.AppIconStyle.ORIGINAL, settings.appIconStyle)
-        assertEquals("Original", assertIs<Screen.Settings>(state.screen.value).rows[i].secondary)
+        assertEquals(com.nxredux.mobile.settings.AppIconStyle.MINIMAL, settings.appIconStyle)
+        assertEquals("Minimal", assertIs<Screen.Settings>(state.screen.value).rows[i].secondary)
         state.openSettings(SettingsSection.APPEARANCE)
         assertTrue(assertIs<Screen.Settings>(state.screen.value).rows.none { it.kind == SettingsKind.APP_ICONS })
         state.select(assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS }); state.onButton(NxButton.A); state.onButton(NxButton.A)
-        assertEquals(com.nxredux.mobile.settings.AppIconStyle.ORIGINAL, settings.appIconStyle)
+        assertEquals(com.nxredux.mobile.settings.AppIconStyle.MINIMAL, settings.appIconStyle)
         state.openSettings(SettingsSection.MAIN_MENU)
         state.select(assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS }); state.onButton(NxButton.A); state.onButton(NxButton.A)
-        assertEquals(com.nxredux.mobile.settings.AppIconStyle.MINIMAL, settings.appIconStyle)
+        assertEquals(com.nxredux.mobile.settings.AppIconStyle.ORIGINAL, settings.appIconStyle)
     }
 
     // Touch only: a value row of three or more opens a chooser (every value, the current one marked); a pick applies it.

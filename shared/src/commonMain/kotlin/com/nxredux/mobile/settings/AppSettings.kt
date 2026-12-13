@@ -135,7 +135,7 @@ enum class AppIconStyle(val label: String) {
     MINIMAL("Minimal"), ORIGINAL("Original");
 
     companion object {
-        val DEFAULT = MINIMAL
+        val DEFAULT = ORIGINAL
 
         /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
         fun fromStored(name: String?): AppIconStyle = entries.firstOrNull { it.name == name } ?: DEFAULT
@@ -411,7 +411,7 @@ interface AppSettings {
     var consoleArt: ConsoleArt
     /** Appearance → Unselected art ([UnselectedArt.DEFAULT] Row focus). */
     var unselectedArt: UnselectedArt
-    /** Layouts → Tools → App icons ([AppIconStyle.DEFAULT] Minimal). */
+    /** Layouts → Tools → App icons ([AppIconStyle.DEFAULT] Original). */
     var appIconStyle: AppIconStyle
     /** Layouts → List art ([GameListArt.DEFAULT] Screenshot). */
     var gameListArt: GameListArt
