@@ -46,7 +46,6 @@ class AppStateHomeTest {
         override var onboardingDone: Boolean? = true   // done: only the tests that clear it meet onboarding
         override var onboardingStep: String? = null
         override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
-        override var optionTextSize = com.nxredux.mobile.settings.OptionTextSize.DEFAULT
     }
     private class Picker : FolderPicker {
         var picks = 0

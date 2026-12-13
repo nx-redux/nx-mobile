@@ -74,7 +74,7 @@ class SettingsTouchRowsTest {
         assertTrue(padLayout.opens); assertEquals("Default", padLayout.value)
         val reset = settingsTouchRow(SettingsRow(SettingsKind.RESET_DEFAULTS, RESET_DEFAULTS_LABEL), null, SettingsSection.APPEARANCE)
         assertFalse(reset.opens); assertEquals(null, reset.value)
-        assertEquals("Resets every setting on this page", reset.info); assertTrue("Text size" in reset.detail)
+        assertEquals("Resets every setting on this page", reset.info); assertTrue("Unselected art" in reset.detail)
     }
 
     // Controls' Reset to defaults puts back its two settings only (Button layout lives under Appearance).

@@ -45,7 +45,6 @@ class StorageUpgradeTest {
         override var onboardingDone: Boolean? = true   // an install from before the upgrade
         override var onboardingStep: String? = null
         override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
-        override var optionTextSize = com.nxredux.mobile.settings.OptionTextSize.DEFAULT
     }
     private class Picker : FolderPicker {
         var homePicks = 0

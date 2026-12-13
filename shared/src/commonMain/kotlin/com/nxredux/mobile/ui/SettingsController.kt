@@ -10,7 +10,6 @@ import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GameRumble
 import com.nxredux.mobile.settings.MenuStyles
-import com.nxredux.mobile.settings.OptionTextSize
 import com.nxredux.mobile.settings.PadTheme
 import com.nxredux.mobile.settings.PadVibration
 import com.nxredux.mobile.settings.SecondaryAccent
@@ -376,7 +375,6 @@ internal class SettingsController(
             }
             s.accent = AccentPreset.DEFAULT
             s.secondaryAccent = SecondaryAccent.DEFAULT
-            s.optionTextSize = OptionTextSize.DEFAULT
             s.unselectedArt = UnselectedArt.DEFAULT
         } else if (section == SettingsSection.MAIN_MENU) {
             s.appIconStyle = AppIconStyle.DEFAULT

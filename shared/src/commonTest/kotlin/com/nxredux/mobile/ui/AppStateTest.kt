@@ -209,7 +209,6 @@ class AppStateTest {
         override var onboardingStep: String? = null
         override var showGamesTab = true
         override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
-        override var optionTextSize = com.nxredux.mobile.settings.OptionTextSize.DEFAULT
         override var gpuDriver = GpuDriverChoice.SYSTEM
         override var gpuDriverCrashes: String? = null
     }
@@ -6126,7 +6125,6 @@ class AppStateTest {
                 SettingsRow(SettingsKind.PAD_THEME, "Pad theme", "NX Carbon"),
                 SettingsRow(SettingsKind.ACCENT, "Accent", "White"),
                 SettingsRow(SettingsKind.SECONDARY_ACCENT, "Secondary accent", "Auto"),
-                SettingsRow(SettingsKind.TEXT_SIZE, "Text size", "Large"),
                 SettingsRow(SettingsKind.BUTTON_LAYOUT, "Button layout", "Default"),
                 SettingsRow(SettingsKind.UNSELECTED_ART, "Unselected art", "Row focus"),
                 SettingsRow(SettingsKind.RESET_DEFAULTS, "Reset to defaults", note = appearanceResetScope(padShown = true)),
@@ -6148,12 +6146,12 @@ class AppStateTest {
             state.padStep(NxButton.RIGHT)
             assertEquals(theme, settings.padTheme)
             assertEquals(label, assertIs<Screen.Settings>(state.screen.value).rows[1].secondary)
-            assertEquals(ListSelection(1, 8), state.selection.value)
+            assertEquals(ListSelection(1, 7), state.selection.value)
         }
         state.padStep(NxButton.RIGHT)                                       // past the last: back to the first
         assertEquals(PadTheme.NX_CARBON, settings.padTheme)
         assertEquals("NX Carbon", assertIs<Screen.Settings>(state.screen.value).rows[1].secondary)
-        assertEquals(ListSelection(1, 8), state.selection.value)
+        assertEquals(ListSelection(1, 7), state.selection.value)
     }
 
     @Test fun appearance_value_rows_step_on_left_and_right() = runTest {
@@ -6164,7 +6162,7 @@ class AppStateTest {
         state.select(1)
         state.padStep(NxButton.LEFT); assertEquals(PadTheme.NX_TIDE, settings.padTheme)
         state.padStep(NxButton.RIGHT); assertEquals(PadTheme.NX_CARBON, settings.padTheme)
-        assertEquals(ListSelection(1, 8), state.selection.value)   // the row stays highlighted
+        assertEquals(ListSelection(1, 7), state.selection.value)   // the row stays highlighted
     }
 
     // Pad skin On / Off: Off is the full-screen overlay pad, no skin, so Pad theme goes while it is Off; Reset turns it On.
@@ -6194,14 +6192,14 @@ class AppStateTest {
         state.openSettings(SettingsSection.APPEARANCE)
         settings.padSkin = false
         settings.skinTweaks = "kept"
-        settings.optionTextSize = com.nxredux.mobile.settings.OptionTextSize.entries.first { it != com.nxredux.mobile.settings.OptionTextSize.DEFAULT }
+        settings.unselectedArt = com.nxredux.mobile.settings.UnselectedArt.entries.first { it != com.nxredux.mobile.settings.UnselectedArt.DEFAULT }
         fun page() = assertIs<Screen.Settings>(state.screen.value)
         val reset = page().rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS }
-        assertEquals("Accent, Secondary accent, Text size and Unselected art go back to their defaults.", settingsResetAsk(page(), reset)?.text)
+        assertEquals("Accent, Secondary accent and Unselected art go back to their defaults.", settingsResetAsk(page(), reset)?.text)
         state.select(reset); state.onButton(NxButton.A); state.onButton(NxButton.A)   /* asks, then Reset */
         assertEquals(false, settings.padSkin)
         assertEquals("kept", settings.skinTweaks)
-        assertEquals(com.nxredux.mobile.settings.OptionTextSize.DEFAULT, settings.optionTextSize)
+        assertEquals(com.nxredux.mobile.settings.UnselectedArt.DEFAULT, settings.unselectedArt)
     }
 
     @Test fun layouts_rows_follow_the_handheld_order() = runTest {
@@ -6739,10 +6737,9 @@ class AppStateTest {
         state.openSettingsMenu()
         tap(state, 2)                                                   // Appearance, opened at once
         assertEquals(SettingsSection.APPEARANCE, assertIs<Screen.Settings>(state.screen.value).section)
-        val size = settings.optionTextSize
-        tap(state, 4)                                                   // Text size: highlighted and stepped, as A does
-        assertEquals(4, state.selection.value.index)
-        assertNotEquals(size, settings.optionTextSize)
+        tap(state, 3)                                                   // Secondary accent: highlighted and stepped, as A does
+        assertEquals(3, state.selection.value.index)
+        assertNotEquals(com.nxredux.mobile.settings.SecondaryAccent.DEFAULT, settings.secondaryAccent)
     }
 
     @Test fun one_tap_opens_a_retroachievements_row() = runTest {
@@ -12233,9 +12230,9 @@ class AppStateTest {
         state.load()
         state.openSettings(SettingsSection.APPEARANCE)
         val rows = assertIs<Screen.Settings>(state.screen.value).rows
-        assertEquals(SettingsRow(SettingsKind.BUTTON_LAYOUT, "Button layout", "Default"), rows[5])
+        assertEquals(SettingsRow(SettingsKind.BUTTON_LAYOUT, "Button layout", "Default"), rows[4])
         assertEquals(SettingsKind.RESET_DEFAULTS, rows.last().kind)
-        state.select(5)
+        state.select(4)
         state.onButton(NxButton.A)
         assertEquals(SettingsSection.BUTTON_LAYOUT, assertIs<Screen.Settings>(state.screen.value).section)
         state.buttonLayoutOn("Game Boy Advance")
@@ -12373,7 +12370,7 @@ class AppStateTest {
         state.openSettings(SettingsSection.APPEARANCE)
         settings.skinTweaks = SkinTweaks.encode(mapOf("gba" to mapOf("grip" to mapOf("face" to SkinTweak(dx = 4f)))))   // the activity writes it
         state.onSkinLayoutEdited()
-        assertEquals("Custom", assertIs<Screen.Settings>(state.screen.value).rows[5].secondary)
+        assertEquals("Custom", assertIs<Screen.Settings>(state.screen.value).rows[4].secondary)
     }
 
     @Test fun reset_console_clears_only_that_consoles_tweaks() = runTest {
@@ -12400,11 +12397,11 @@ class AppStateTest {
         val state = state(settings)
         state.load()
         state.openSettings(SettingsSection.APPEARANCE)
-        assertEquals("Custom", assertIs<Screen.Settings>(state.screen.value).rows[5].secondary)
+        assertEquals("Custom", assertIs<Screen.Settings>(state.screen.value).rows[4].secondary)
         state.select(assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS })
         state.onButton(NxButton.A); state.onButton(NxButton.A)   // asks, then Reset
         assertEquals("", settings.skinTweaks)
-        assertEquals("Default", assertIs<Screen.Settings>(state.screen.value).rows[5].secondary)
+        assertEquals("Default", assertIs<Screen.Settings>(state.screen.value).rows[4].secondary)
     }
 
     @Test fun overlay_tweaks_alone_read_custom_and_appearance_reset_clears_them() = runTest {
@@ -12412,11 +12409,11 @@ class AppStateTest {
         val state = state(settings)
         state.load()
         state.openSettings(SettingsSection.APPEARANCE)
-        assertEquals("Custom", assertIs<Screen.Settings>(state.screen.value).rows[5].secondary)
+        assertEquals("Custom", assertIs<Screen.Settings>(state.screen.value).rows[4].secondary)
         state.select(assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS })
         state.onButton(NxButton.A); state.onButton(NxButton.A)
         assertEquals("", settings.overlayTweaks)
-        assertEquals("Default", assertIs<Screen.Settings>(state.screen.value).rows[5].secondary)
+        assertEquals("Default", assertIs<Screen.Settings>(state.screen.value).rows[4].secondary)
     }
 
     @Test fun game_rumble_row_cycles_on_left_right_and_a_and_previews_each_level() = runTest {
@@ -12459,7 +12456,7 @@ class AppStateTest {
         assertEquals(true, settings.padSkin)
         state.padStep(NxButton.LEFT)
         assertEquals(false, settings.padSkin)
-        assertEquals(ListSelection(0, 7), state.selection.value)   // Pad theme gone with the skin
+        assertEquals(ListSelection(0, 6), state.selection.value)   // Pad theme gone with the skin
     }
 
     // Settings → System → Debug log (its Developer group), Off by default; two values, so A, left and right each flip it.
@@ -12806,25 +12803,6 @@ class AppStateTest {
         assertNull(SaveTransferRules.launchRefusal(importing = false))
     }
 
-    // Appearance → Text size: Large (the default) or Small, flipping on A or LEFT / RIGHT; Reset to defaults brings Large back.
-    @Test fun appearance_text_size_flips_and_resets() = runTest {
-        val settings = MemorySettings(ContentRef("Home"))
-        val state = state(settings)
-        state.load()
-        state.openSettings(SettingsSection.APPEARANCE)
-        val rows = assertIs<Screen.Settings>(state.screen.value).rows
-        val i = rows.indexOfFirst { it.kind == SettingsKind.TEXT_SIZE }
-        assertEquals(SettingsRow(SettingsKind.TEXT_SIZE, "Text size", "Large"), rows[i])
-        state.select(i); state.padStep(NxButton.RIGHT)
-        assertEquals(com.nxredux.mobile.settings.OptionTextSize.SMALL, settings.optionTextSize)
-        assertEquals("Small", assertIs<Screen.Settings>(state.screen.value).rows[i].secondary)
-        state.padStep(NxButton.RIGHT)
-        assertEquals(com.nxredux.mobile.settings.OptionTextSize.LARGE, settings.optionTextSize)
-        state.padStep(NxButton.LEFT)
-        state.select(assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS }); state.onButton(NxButton.A); state.onButton(NxButton.A)   /* asks, then Reset */
-        assertEquals(com.nxredux.mobile.settings.OptionTextSize.LARGE, settings.optionTextSize)
-    }
-
     // Appearance → Unselected art: Row focus (the default), Full colour, Greyscale; Reset to defaults brings Row focus back.
     @Test fun appearance_unselected_art_cycles_and_resets() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
@@ -12952,7 +12930,6 @@ class AppStateTest {
         }
         assertEquals(SettingChoices(listOf("NX Carbon", "NX Onyx", "NX Obsidian", "NX Plasma", "NX Ember", "NX Volt", "NX Tide"), 0), choices(SettingsSection.APPEARANCE, SettingsKind.PAD_THEME))
         assertEquals(SettingChoices(AccentPreset.entries.map { it.label }, 0), choices(SettingsSection.APPEARANCE, SettingsKind.ACCENT))
-        assertEquals(SettingChoices(listOf("Large", "Small"), 0), choices(SettingsSection.APPEARANCE, SettingsKind.TEXT_SIZE))
         assertNull(choices(SettingsSection.APPEARANCE, SettingsKind.RESET_DEFAULTS))
         assertEquals(SettingChoices(listOf("Off", "On"), 0), choices(SettingsSection.SAVES, SettingsKind.EXTRACTED_NAME))
         assertEquals(SettingChoices(listOf("Off", "On"), 1), choices(SettingsSection.SYSTEM, SettingsKind.PAUSE_UNFOCUSED))

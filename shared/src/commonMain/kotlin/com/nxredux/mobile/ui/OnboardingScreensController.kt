@@ -174,8 +174,8 @@ internal class OnboardingScreensController(
     }
 
     /**
-     * The page title onboarding's current step shows: its place in first setup's one count ([setupCounter]): Text size,
-     * System buttons with a controller, Bottom screen where asked, the folder steps, then the rest. "Welcome" on the welcome (before setup).
+     * The page title onboarding's current step shows: its place in first setup's one count ([setupCounter]): Bottom
+     * screen where asked, the folder steps, then the rest. "Welcome" on the welcome (before setup).
      */
     fun onboardingPageTitle(): String {
         val pre = setupPreSteps()

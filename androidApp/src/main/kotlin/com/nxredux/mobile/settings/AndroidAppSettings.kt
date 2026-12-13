@@ -24,7 +24,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
     private val prefs = Prefs.open(context, PREFS_NAME)
 
     init {
-        prefs.edit { remove("tgdb_api_key") }   // the TheGamesDB key of an earlier version, no longer used
+        prefs.edit { remove("tgdb_api_key"); remove("option_text_size") }   // settings of earlier versions, no longer used
         if (!AppProcess.isGame()) { moveGameListStyleToCarouselArt(prefs); moveExtraInfoToInfoToggles(prefs) }   // the game process only reads: its cached copy may lag and re-run the move over newer picks
     }
 
@@ -220,9 +220,6 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var switcherLayout: SwitcherLayout
         get() = SwitcherLayout.fromStored(prefs.getString(KEY_SWITCHER_LAYOUT, null))
         set(value) = prefs.edit { putString(KEY_SWITCHER_LAYOUT, value.name) }
-    override var optionTextSize: OptionTextSize
-        get() = OptionTextSize.fromStored(prefs.getString(KEY_OPTION_TEXT_SIZE, null))
-        set(value) = prefs.edit { putString(KEY_OPTION_TEXT_SIZE, value.name) }
 
 
     override var menuButtonHints: Boolean by bool(KEY_MENU_BUTTON_HINTS, MenuStyles.DEFAULT_BUTTON_HINTS)
@@ -509,7 +506,6 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_GAME_LIST_GRID_ART = "game_list_grid_art"
         private const val KEY_GAME_LIST_BACKDROP = "game_list_backdrop"
         private const val KEY_SWITCHER_LAYOUT = "switcher_layout"
-        private const val KEY_OPTION_TEXT_SIZE = "option_text_size"
         private const val KEY_MENU_PAGE_TITLE = "menu_page_title"
         private const val KEY_MENU_BUTTON_HINTS = "menu_button_hints"
         private const val KEY_MENU_INFO_ACHIEVEMENTS = "menu_info_achievements"
