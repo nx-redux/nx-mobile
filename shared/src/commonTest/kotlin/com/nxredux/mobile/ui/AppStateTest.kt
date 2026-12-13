@@ -8880,13 +8880,36 @@ class AppStateTest {
         assertEquals(com.nxredux.mobile.runner.DsMenu.TITLE, assertIs<Screen.Games>(state.screen.value).entries[0].game.shownName)
     }
 
+    // A console with games keeps its list object when its row comes or goes, so its cached rows must not outlive the switch.
+    @Test fun the_switch_drops_the_row_from_a_ds_console_with_games_seen_before() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = state(settings, ndsDownloadPlay = true)
+        state.load()
+        fun openDs() = state.openList(ListSource.Console(
+            assertIs<Screen.Systems>(state.screen.value).tabs.flatMap { it.rows }.filterIsInstance<MainRow.System>().first { it.system.tag == "NDS" }.systems,
+        ))
+        openDs()
+        assertEquals(com.nxredux.mobile.runner.DsMenu.TITLE, assertIs<Screen.Games>(state.screen.value).entries[0].game.shownName)
+        state.onButton(NxButton.B)
+        state.openSettingsMenu()
+        repeat(1 - state.selection.value.index) { state.onButton(NxButton.DOWN) }
+        state.onButton(NxButton.A)
+        assertEquals(SettingsSection.EMULATORS, assertIs<Screen.Settings>(state.screen.value).section)
+        repeat(assertIs<Screen.Settings>(state.screen.value).rows.size - 1 - state.selection.value.index) { state.onButton(NxButton.DOWN) }
+        state.onButton(NxButton.A); runCurrent()                         // DS: off
+        assertEquals(setOf("NDS"), settings.downloadPlayOff)
+        state.onButton(NxButton.B); state.onButton(NxButton.B); runCurrent()
+        openDs()
+        assertTrue(assertIs<Screen.Games>(state.screen.value).entries.none { it.game.shownName == com.nxredux.mobile.runner.DsMenu.TITLE })
+    }
+
     @Test fun only_an_empty_console_with_download_play_on_and_unanswered_is_asked_about() {
         assertNull(DownloadPlayAsk.askFor(listOf(SystemFolder("Nintendo 3DS", "3DS", null, emptyList())), { true }, setOf("3DS")))
         assertEquals(DownloadPlayAsk("3DS"), DownloadPlayAsk.askFor(listOf(SystemFolder("Nintendo 3DS", "3DS", null, emptyList())), { true }, emptySet()))
         assertNull(DownloadPlayAsk.askFor(listOf(SystemFolder("Nintendo 3DS", "3DS", null, emptyList())), { false }, emptySet()))
     }
 
-    // Emulators' switch: off drops the row and the empty console, on brings them back; either way it is never asked.
+    // The Download Play switch: off drops the row and the empty console, on brings them back; either way it is never asked.
     @Test fun the_emulators_switch_turns_3ds_download_play_off_and_on() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings, n3dsDownloadPlay = true, ndsDownloadPlay = true)

@@ -1698,6 +1698,7 @@ class AppState(
     private suspend fun downloadPlayChanged() {
         systemsLock.withLock {
             systemsCache = withDownloadPlay(scannedSystems)
+            consoleEntriesOf = null   // a console with games keeps its list object, so the cache can't tell its row changed
             topScreen.followTopStats()
         }
         refreshMainRows()
@@ -2809,8 +2810,8 @@ class AppState(
 
     /**
      * Keep: never asked again. Hide: that console's Download Play goes off (Settings → Emulation turns it back on), its
-     * empty console leaves the menu (its open list goes back), and a notice says so. Ignored in the
-     * dialog's first [ANDROID_ASK_GUARD_MILLIS], so the A that opened the console doesn't answer it.
+     * empty console leaves the menu (its open list goes back), and a notice says so. Ignored in the dialog's first
+     * [ANDROID_ASK_GUARD_MILLIS], so the A that opened the console doesn't answer it.
      */
     fun answerDownloadPlay(keep: Boolean) {
         if (downloadPlayGuard?.isActive == true) return
