@@ -73,9 +73,9 @@
     },
     {
      "key": "ppsspp_force_lag_sync",
-     "label": "Force Real Clock Sync",
+     "label": "Low-Latency CPU Timing",
      "labelCategorized": "",
-     "info": "Slower, less lag.",
+     "info": "Runs emulation in step with real time instead of a frame at a time, for less audio, input and network delay. Uses a little more CPU, and goes back to normal timing when the device is too busy. Previously called \"Force Real Clock Sync\".",
      "values": [
       "disabled",
       "enabled"
@@ -596,9 +596,9 @@
     },
     {
      "key": "ppsspp_vr_mode",
-     "label": "VR Mode (OpenGL/GLES)",
+     "label": "VR Mode (Vulkan)",
      "labelCategorized": "",
-     "info": "Stereoscopic presents a 3D screen. Immersive uses headset tracking and per-eye fields of view. Requires a frontend supporting stereo views and OpenGL 3 or OpenGL ES 3. Game compatibility varies.",
+     "info": "Stereoscopic presents a 3D screen. Immersive uses headset tracking and per-eye fields of view. Requires a frontend supporting stereo views, and Vulkan with multiview. Game compatibility varies.",
      "values": [
       "Off",
       "Stereoscopic",
@@ -2079,6 +2079,6 @@
    ]
   }
  ],
- "soSha256": "e918e81f46bb0338faf441cb193bb301f456907c27a786f8a94b05bf7d267e71",
- "probedAt": "2026-11-07"
+ "soSha256": "18284fc5186d4dd9b01b784b39d20a2539d48a4a2d074944f9893d1e791d6dca",
+ "probedAt": "2026-12-10"
 }
