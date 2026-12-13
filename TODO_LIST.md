@@ -1,19 +1,5 @@
 # TODO list
 
-## Disc sheets naming files in subfolders (fix/m3u-subfolder-paths, #290): checks and follow-ups owed
-
-Checked on the AYANEO: Final Fantasy VII from `.disk/` boots, swaps to disc 2 and lists once; a set in an SD extra
-folder's visible `discs/` lists once and swaps. Checked on the Nova: m3u lines written with a backslash
-(`.disk\<disc>`) boot on pcsx_rearmed (virtual files, RetroAchievements hash computed) and on yabasanshiro (in place).
-Move checked on the Nova (setup's home page): a loose m3u outside `Roms/` and a disc folder, each loading from `.disk`,
-moved whole with the emptied folders removed; a second PS folder's m3u merged its disc into the main folder's existing
-`.disk`; the moved games boot.
-Device Sync checked between the Nova and the Fold over Wi-Fi (ROMs on, a test home and extra folder on each): each
-extra folder's m3u with its `.disk` disc landed in the other's home, byte-identical, and neither got its own set back;
-a second sync moved no game files.
-
-- [ ] Docs, nx-redux-docs multi-disc page: a sheet may name files in subfolders below its folder (`.disk/<disc>`).
-
 ## Arcade logo (feat/arcade-logo): checks and matching changes owed
 
 Checked on the Nova: Consoles Carousel, Arcade focused (accent colour) and as a neighbour. Docs menu demo
