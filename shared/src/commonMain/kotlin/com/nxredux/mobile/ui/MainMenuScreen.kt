@@ -372,7 +372,7 @@ internal fun MenuTopRow(
             // swipes still switch.
             val toggles = LocalLauncherChrome.current.toggles
             val (words, at) = topRowWords(labels, selected, toggles.tabWords, toggles.tabName)
-            MenuTabRow(words, at, if (words.size == labels.size) onTab else { _ -> }, onLongPress = onTabMenu, underline = false, labelSize = nxHintLabelSize())
+            MenuTabRow(words, at, if (words.size == labels.size) onTab else { _ -> }, onLongPress = onTabMenu, labelSize = nxHintLabelSize())
         }
         else MenuTitleRow(title, modifier = longPress, textStart = inset.start, textModifier = titleModifier, place = titlePlace)
     }

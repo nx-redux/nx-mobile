@@ -80,14 +80,14 @@ internal const val NX_MENU_GLIDE_MS = 240
 
 
 /**
- * The main menu's category tabs: plain words in the ink, the current one full and the rest in [NxColors.inkDim], with a 3 dp pill under it that glides to the next
- * tab (L1/R1 and LEFT/RIGHT switch tabs; no shoulder glyphs are drawn). Left-aligned on the gutter in either
+ * The main menu's category tabs: plain words, the current one in the accent and the rest in [NxColors.inkDim]
+ * (L1/R1 and LEFT/RIGHT switch tabs; no shoulder glyphs are drawn). Left-aligned on the gutter in either
  * orientation. Words that do not fit the row scroll, keeping the current tab in view. [overArt] (a Backdrop game tab,
  * over its picture): the inactive words are the ink at 62% instead, and every word gets a dark shadow
  * ([overArtShadow]). [focused] (the d-pad is on the tab row): the current word sits on the accent pill ([TAB_PLATE_X] ×
  * [TAB_PLATE_Y] round it) in place of the underline. [onLongPress]: a long press anywhere on the row opens the
- * hidden-tab menu. [underline] false: no pill under the current word (the main menu's bottom tabs; the lit word alone
- * marks it). [trailing]: drawn at the row's right end (the touch-only Recent and Search icons,
+ * hidden-tab menu. [underline]: the current word in the ink with a 3 dp pill under it that glides to the next tab,
+ * in place of the accent word. [trailing]: drawn at the row's right end (the touch-only Recent and Search icons,
  * [launcherTopActions]); the words keep the rest of the row. [notes]: a word's count after it ("0 of 72"), in the hint
  * grey while its tab is current, else dim with its word.
  */
@@ -95,7 +95,7 @@ internal const val NX_MENU_GLIDE_MS = 240
 @Composable
 fun MenuTabRow(
     labels: List<String>, selected: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier, overArt: Boolean = false, focused: Boolean = false,
-    onLongPress: (() -> Unit)? = null, underline: Boolean = true, trailing: (@Composable () -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null, underline: Boolean = false, trailing: (@Composable () -> Unit)? = null,
     labelSize: TextUnit = NxTextSizes.pageTitle.pinned() * nxTextScale(),   // the words' size: the page title's, or (the bottom tabs) a hint's
     hints: (@Composable (room: Dp) -> Unit)? = null,   // at the row's right end, given the room the words leave ([TAB_HINTS_GAP] clear of them)
     gutter: Dp? = null,   // the first word's inset and the row's end, in place of the page's (a panel's own gutter)
