@@ -614,7 +614,7 @@ internal fun BoxScope.PageOverlays(state: AppState, chooser: ValueChooser?, erro
     notice?.let {
         Text(
             it, color = LocalNxColors.current.main, fontSize = 12.sp,
-            modifier = Modifier.align(Alignment.TopCenter).background(LocalNxColors.current.scrimNotice, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.align(Alignment.TopCenter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
         )
     }
 }

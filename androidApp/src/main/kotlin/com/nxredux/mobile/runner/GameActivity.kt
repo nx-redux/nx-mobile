@@ -2333,7 +2333,8 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
             isFocusable = false
             setContent {
                 val config = LocalConfiguration.current
-                NxTheme {
+                // the Accent setting, as the in-game menu has it: a toast's primary button is drawn in it
+                NxTheme(remember { nxColorsFor(settings.accent, settings.secondaryAccent) }) {
                     val (toasts, pill) = notificationState.value
                     // The overlay starts at the screen top (under a portrait cutout). In portrait with the pad band shown
                     // it ends above the band, not at the bottom edge, so the bottom is not inset; otherwise (landscape, or

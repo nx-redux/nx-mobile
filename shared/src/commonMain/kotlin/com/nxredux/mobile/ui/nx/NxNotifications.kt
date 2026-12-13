@@ -25,11 +25,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-private val NotificationShape = RoundedCornerShape(10.dp)
+private val NotificationShape = RoundedCornerShape(12.dp)
 
 /**
  * Where the in-game notifications sit ([pill] / [toasts] are their anchors). [CORNERS]: the progress pill top-left, the
@@ -79,12 +80,12 @@ fun NxNotifications(
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val text = NxTextSizes.notice
-    val padding = Modifier.padding(horizontal = 10.dp, vertical = 6.25.dp)
+    val padding = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
     val gap = 5.dp
     val pillContent: @Composable () -> Unit = {
         if (pill != null) {
             Row(
-                Modifier.background(colors.scrimNotice, NotificationShape).then(padding),
+                Modifier.background(colors.modalPanel, NotificationShape).then(padding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (pill.badgePath != null) {
@@ -101,16 +102,16 @@ fun NxNotifications(
         toasts.forEach { toast ->
             if (toast.action != null) {
                 // a toast with buttons (the layout tip): its words wrapping, Close and its button on a row under them
-                Column(Modifier.background(colors.scrimNotice, NotificationShape).then(padding)) {
+                Column(Modifier.background(colors.modalPanel, NotificationShape).then(padding)) {
                     Text(toast.text, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = text)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NoticeButton(NOTICE_CLOSE, text) { onDismiss(toast.id) }
+                        NoticeButton(NOTICE_CLOSE, text, primary = true) { onDismiss(toast.id) }
                         NoticeButton(toast.action, text) { onAction(toast.id) }
                     }
                 }
             } else Row(
-                Modifier.background(colors.scrimNotice, NotificationShape).then(padding),
+                Modifier.background(colors.modalPanel, NotificationShape).then(padding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (toast.badgePath != null) {   // session notices carry no badge: the text starts flush
@@ -143,14 +144,19 @@ fun NxNotifications(
     }
 }
 
-/** A toast's button ([NxNotifications]): an outlined pill, its [word] at the notices' [size]; a tap calls [onTap]. */
+/**
+ * A toast's button ([NxNotifications]): a pill, its [word] at the notices' [size]; the [primary] one (the left, Close)
+ * filled with the accent, the other outlined. A tap calls [onTap].
+ */
 @Composable
-private fun NoticeButton(word: String, size: androidx.compose.ui.unit.TextUnit, onTap: () -> Unit) {
+private fun NoticeButton(word: String, size: androidx.compose.ui.unit.TextUnit, primary: Boolean = false, onTap: () -> Unit) {
     val colors = LocalNxColors.current
+    val ground = if (primary) Modifier.background(colors.accent, NotificationShape)
+    else Modifier.border(1.dp, colors.listText.copy(alpha = 0.5f), NotificationShape)   // role: the button's edge
     Text(
-        word, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, maxLines = 1,
-        modifier = Modifier.border(1.dp, colors.listText.copy(alpha = 0.5f), NotificationShape)   // role: the button's edge
-            .clickable(onClick = onTap).padding(horizontal = 12.dp, vertical = 5.dp),
+        word, color = if (primary) colors.onAccent else colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
+        fontSize = size, maxLines = 1,
+        modifier = ground.clip(NotificationShape).clickable(onClick = onTap).padding(horizontal = 12.dp, vertical = 5.dp),
     )
 }
 
