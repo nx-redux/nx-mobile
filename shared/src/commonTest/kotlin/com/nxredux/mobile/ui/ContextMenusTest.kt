@@ -430,7 +430,7 @@ class ContextMenusTest {
     }
 
     @Test fun hide_app_text_names_only_where_it_is() {
-        val x = "\n\nPress X in the drawer to see hidden apps."
+        val x = "\nPress X in the drawer to see hidden apps."
         assertEquals("It also leaves the Tools tab and Home.$x", hideAppText(inTools = true, pinned = true))
         assertEquals("It also leaves the Tools tab.$x", hideAppText(inTools = true, pinned = false))
         assertEquals("It also leaves Home.$x", hideAppText(inTools = false, pinned = true))

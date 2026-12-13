@@ -65,7 +65,7 @@ fun hideAppText(inTools: Boolean, pinned: Boolean): String {
         inTools -> "the Tools tab"
         else -> "Home"
     }
-    return "It also leaves $where.\n\nPress X in the drawer to see hidden apps."
+    return "It also leaves $where.\nPress X in the drawer to see hidden apps."
 }
 
 /** The notice after a hide: what else the app left. */

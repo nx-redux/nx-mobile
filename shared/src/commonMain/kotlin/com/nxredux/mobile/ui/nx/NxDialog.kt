@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.SetupButtons
 import kotlinx.coroutines.flow.Flow
@@ -48,7 +49,7 @@ fun NxDialog(
         scrollSteps = scrollSteps, buttonFocus = buttonFocus ?: host?.index ?: 0,
         onButton = { if (it == NxButton.B) onCancel?.invoke() else onConfirm() },
     ) {
-        Text(text, color = colors.listText, fontFamily = LocalNxFont.current, fontSize = nxDialogBody())
+        Text(text, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxDialogBody())   // Regular, as a Settings row's description
         check?.let { DialogCheckRow(it) }
     }
 }
@@ -96,6 +97,6 @@ fun NxChoiceDialog(title: String, text: String, choices: List<String>, selected:
         onButton = { if (it == NxButton.B) onCancel() else if (it == NxButton.A && selected in choices.indices) onChoose(selected) },
         below = { NxModalActionRow(choices, selected, onPress = onChoose) },
     ) {
-        if (text.isNotBlank()) Text(text, color = colors.listText, fontFamily = LocalNxFont.current, fontSize = nxDialogBody())
+        if (text.isNotBlank()) Text(text, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxDialogBody())
     }
 }
