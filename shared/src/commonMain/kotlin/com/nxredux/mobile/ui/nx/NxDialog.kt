@@ -47,7 +47,7 @@ fun NxDialog(
     NxModal(
         caption = title, kind = if (onCancel != null) ModalKind.CONFIRM else ModalKind.INFO, confirmLabel = confirmLabel, cancelLabel = cancelLabel, scrimDismisses = scrimDismisses,
         scrollSteps = scrollSteps, buttonFocus = buttonFocus ?: host?.index ?: 0,
-        onButton = { if (it == NxButton.B) onCancel?.invoke() else onConfirm() },
+        onButton = { if (it == NxButton.B) onCancel?.invoke() else { host?.lightConfirm(); onConfirm() } },
     ) {
         Text(text, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxDialogBody())   // Regular, as a Settings row's description
         check?.let { DialogCheckRow(it) }

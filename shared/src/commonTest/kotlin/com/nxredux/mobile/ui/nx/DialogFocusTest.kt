@@ -46,4 +46,23 @@ class DialogFocusTest {
         assertEquals(0 to null, dialogFocusPress(0, NxButton.X))
         assertEquals(0 to null, dialogFocusPress(0, NxButton.Y, check = true))
     }
+
+    // A dialog over the checkbox one and gone again: X ticks the box once more.
+    @Test fun aDialogClosingOverACheckboxGivesXBack() {
+        val f = DialogFocus()
+        f.opened(check = true)
+        f.opened()
+        assertEquals(null, f.press(NxButton.X))
+        f.closed()
+        assertEquals(NxButton.X, f.press(NxButton.X))
+    }
+
+    // A tap on the confirm confirms, wherever the pad left the light.
+    @Test fun aTappedConfirmIsAEvenWithCancelLit() {
+        val f = DialogFocus()
+        f.opened()
+        f.press(NxButton.RIGHT)
+        f.lightConfirm()
+        assertEquals(NxButton.A, f.press(NxButton.A))
+    }
 }

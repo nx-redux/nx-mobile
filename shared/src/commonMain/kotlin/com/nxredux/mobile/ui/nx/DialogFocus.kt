@@ -2,7 +2,7 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 
@@ -16,19 +16,23 @@ class DialogFocus {
     /** A dialog is open: the screen under it hears only what [press] passes on. */
     val isOpen: Boolean get() = open > 0
     private var scrolling by mutableIntStateOf(0)   // open dialogs whose text scrolls by UP and DOWN
-    private var buttons by mutableIntStateOf(2)     // the newest open dialog's buttons
-    private var check by mutableStateOf(false)      // the newest open dialog has a checkbox, ticked by X
+    // Each open dialog's buttons and checkbox, newest last: one closing over another hands its X back.
+    private val shown = mutableStateListOf<Pair<Int, Boolean>>()
     /** The lit button: 0 the confirm, 1 the cancel. */
     var index by mutableIntStateOf(0)
         private set
 
     /** A dialog with [count] buttons shows; [scrolls]: its host scrolls its text by UP and DOWN, so they pass; [check]: X passes, for its checkbox. */
-    fun opened(scrolls: Boolean = false, count: Int = 2, check: Boolean = false) { open++; if (scrolls) scrolling++; buttons = count; this.check = check; index = 0 }
-    fun closed(scrolls: Boolean = false) { open = (open - 1).coerceAtLeast(0); if (scrolls) scrolling = (scrolling - 1).coerceAtLeast(0); check = false; index = 0 }
+    fun opened(scrolls: Boolean = false, count: Int = 2, check: Boolean = false) { open++; if (scrolls) scrolling++; shown += count to check; index = 0 }
+    fun closed(scrolls: Boolean = false) { open = (open - 1).coerceAtLeast(0); if (scrolls) scrolling = (scrolling - 1).coerceAtLeast(0); shown.removeLastOrNull(); index = 0 }
+
+    /** A tap on the confirm: it lights, so the A it sends confirms even where the pad had lit the cancel. */
+    fun lightConfirm() { index = 0 }
 
     /** [button] as the screen under an open dialog should hear it (null: the dialog took it, [dialogFocusPress]); unchanged with none open. */
     fun press(button: NxButton): NxButton? {
         if (open == 0) return button
+        val (buttons, check) = shown.lastOrNull() ?: (2 to false)
         val (next, out) = dialogFocusPress(index, button, scrolling > 0, buttons, check)
         index = next
         return out
