@@ -1,44 +1,11 @@
-# licence: modifies Azahar (https://github.com/azahar-emu/azahar), GPL-2.0 or later (its source files; license.txt is
-# the GPLv2 text; see LICENSES/azahar.txt); this patch is distributed under the same licence.
+# licence: modifies Azahar (https://github.com/azahar-emu/azahar), GPL-3.0 or later since 2127.0 (see
+# LICENSES/azahar.txt); this patch is distributed under the same licence.
 Save states compressed as they are serialized and decompressed as they are read: the whole state never sits in memory
 uncompressed (nor copied), which a 2 GB device cannot spare beside the running game. The save serializes twice, first
 to count the bytes, so the ZSTD frame records its size and the file is the same as before.
 
-diff --git a/src/common/zstd_compression.h b/src/common/zstd_compression.h
---- a/src/common/zstd_compression.h
-+++ b/src/common/zstd_compression.h
-@@ -8,6 +8,8 @@
- 
- #pragma once
- 
-+#include <functional>
-+#include <iosfwd>
- #include <span>
- #include <unordered_map>
- #include <vector>
-@@ -57,6 +59,21 @@
-  */
- [[nodiscard]] std::vector<u8> DecompressDataZSTD(std::span<const u8> compressed);
- 
-+/**
-+ * A ZSTD frame of what [write] puts on its stream, compressed as it comes: the uncompressed data never sits in memory
-+ * whole. [write] runs twice, first only to count the bytes, so the frame records its size as CompressDataZSTD's does.
-+ * Empty on a failure.
-+ */
-+[[nodiscard]] std::vector<u8> CompressStreamZSTD(const std::function<void(std::ostream&)>& write,
-+                                                 s32 compression_level);
-+
-+/** CompressStreamZSTD at ZSTD's default level, as CompressDataZSTDDefault. */
-+[[nodiscard]] std::vector<u8> CompressStreamZSTDDefault(const std::function<void(std::ostream&)>& write);
-+
-+/** Hands [read] a stream of [compressed]'s data, decompressed as it is read; false when the frame is broken. */
-+bool DecompressStreamZSTD(std::span<const u8> compressed,
-+                          const std::function<void(std::istream&)>& read);
-+
- } // namespace Common::Compression
- 
- namespace FileUtil {
 diff --git a/src/common/zstd_compression.cpp b/src/common/zstd_compression.cpp
+index 24ff0aedf..42254939c 100644
 --- a/src/common/zstd_compression.cpp
 +++ b/src/common/zstd_compression.cpp
 @@ -24,6 +24,154 @@
@@ -196,10 +163,46 @@ diff --git a/src/common/zstd_compression.cpp b/src/common/zstd_compression.cpp
  std::vector<u8> CompressDataZSTD(std::span<const u8> source, s32 compression_level) {
      compression_level = std::clamp(compression_level, ZSTD_minCLevel(), ZSTD_maxCLevel());
      const std::size_t max_compressed_size = ZSTD_compressBound(source.size());
+diff --git a/src/common/zstd_compression.h b/src/common/zstd_compression.h
+index 606bb5ff2..e5274a63e 100644
+--- a/src/common/zstd_compression.h
++++ b/src/common/zstd_compression.h
+@@ -8,6 +8,8 @@
+ 
+ #pragma once
+ 
++#include <functional>
++#include <iosfwd>
+ #include <span>
+ #include <unordered_map>
+ #include <vector>
+@@ -57,6 +59,21 @@ namespace Common::Compression {
+  */
+ [[nodiscard]] std::vector<u8> DecompressDataZSTD(std::span<const u8> compressed);
+ 
++/**
++ * A ZSTD frame of what [write] puts on its stream, compressed as it comes: the uncompressed data never sits in memory
++ * whole. [write] runs twice, first only to count the bytes, so the frame records its size as CompressDataZSTD's does.
++ * Empty on a failure.
++ */
++[[nodiscard]] std::vector<u8> CompressStreamZSTD(const std::function<void(std::ostream&)>& write,
++                                                 s32 compression_level);
++
++/** CompressStreamZSTD at ZSTD's default level, as CompressDataZSTDDefault. */
++[[nodiscard]] std::vector<u8> CompressStreamZSTDDefault(const std::function<void(std::ostream&)>& write);
++
++/** Hands [read] a stream of [compressed]'s data, decompressed as it is read; false when the frame is broken. */
++bool DecompressStreamZSTD(std::span<const u8> compressed,
++                          const std::function<void(std::istream&)>& read);
++
+ } // namespace Common::Compression
+ 
+ namespace FileUtil {
 diff --git a/src/core/savestate.cpp b/src/core/savestate.cpp
+index 2337bcc89..1bee2b4c8 100644
 --- a/src/core/savestate.cpp
 +++ b/src/core/savestate.cpp
-@@ -243,14 +243,15 @@
+@@ -245,14 +245,15 @@ void System::LoadState(u32 slot) {
  }
  
  std::vector<u8> System::SaveStateBuffer() const {
@@ -223,8 +226,8 @@ diff --git a/src/core/savestate.cpp b/src/core/savestate.cpp
  
      CSTHeader header{};
      header.filetype = header_magic_bytes;
-@@ -305,19 +306,12 @@
-                     Common::g_scm_rev, revision);
+@@ -307,19 +308,12 @@ bool System::LoadStateBuffer(std::vector<u8> buffer) {
+         return false;
      }
  
 -    std::vector<u8> state(buffer.begin() + sizeof(CSTHeader), buffer.end());
