@@ -82,7 +82,7 @@ import org.jetbrains.compose.resources.painterResource
 
 /**
  * The game panel, in the in-game menu's look: the header (art or console logo, title, play time, achievement count,
- * clock and battery; on a short panel one line, [GamePanelCompactHeader]), the tab words with the underline ([MenuTabRow]), then the current tab: Shortcuts as hollow pill
+ * clock and battery; on a short panel one line, [GamePanelCompactHeader]), the tab words, the current one in the accent ([MenuTabRow]), then the current tab: Shortcuts as hollow pill
  * buttons in a grid (4 columns, 2 or 1 where a label would not fit, [gamePanelColumns]), Achievements as badge rows, Cheats as
  * rows with a switch, Players as the Players page's rows. The controller's [GamePanelState.focus] sits on the accent pill (the tab row's capsule on
  * Tabs). The Game pill (DS/3DS panel-up) sits bottom-right. The dual-screen panel and the in-game menu share it; the
