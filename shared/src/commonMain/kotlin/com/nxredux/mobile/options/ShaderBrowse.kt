@@ -106,6 +106,14 @@ object ShaderBrowse {
         return group(now) == group(preset.value) && name(now) == name(preset.value)
     }
 
+    /** The row of the folder at [path] that holds the stored [current] value, at any depth; -1 when none does. */
+    fun holding(presets: List<String>, path: String, current: String): Int =
+        entries(presets, path).indexOfFirst { it is Folder && holds(presets, it.path, current) }
+
+    private fun holds(presets: List<String>, path: String, current: String): Boolean = entries(presets, path).any {
+        (it is Preset && isCurrent(it, current)) || (it is Folder && holds(presets, it.path, current))
+    }
+
     /** The values of the presets at [path], in the level's order: what LEFT / RIGHT step through in a preset's preview. */
     fun values(presets: List<String>, path: String): List<String> = entries(presets, path).filterIsInstance<Preset>().map { it.value }
 

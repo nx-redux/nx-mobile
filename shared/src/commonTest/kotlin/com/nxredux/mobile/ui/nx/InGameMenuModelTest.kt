@@ -962,6 +962,7 @@ class InGameMenuModelTest {
         m.setShaders(mapOf("nx_shader" to "None"), library, emptyList())
         m.openShaderPicker()
         assertEquals(listOf(PageKind.Root, PageKind.Options, DISPLAY, PageKind.Shaders, PageKind.ShaderBrowse("")), m.state.stack.map { it.kind })
+        assertEquals("None", m.state.page.rows[m.state.page.selected].label.substringBefore("  "))
         m.press(NxButton.B)
         assertEquals(PageKind.Shaders, m.state.page.kind)
         m.press(NxButton.B)
@@ -971,6 +972,17 @@ class InGameMenuModelTest {
         m.press(NxButton.B)
         assertEquals(PageKind.Root, m.state.page.kind)
         assertEquals(PageKind.Options, (m.state.page.rows[m.state.page.selected] as MenuRow.Submenu).target)
+    }
+
+    @Test fun the_picker_opens_on_the_folder_holding_the_shader_in_use() {
+        val m = plain(InGameMenuModel("Game", 9))
+        m.setShaders(mapOf("nx_shader" to "User/shaders_slang/crt/b.slangp"), library, emptyList())
+        m.openShaderPicker()
+        assertEquals("Personal", m.state.page.rows[m.state.page.selected].label)
+        m.press(NxButton.A)
+        assertEquals("shaders_slang", m.state.page.rows[m.state.page.selected].label)
+        m.press(NxButton.A); m.press(NxButton.A)
+        assertEquals("b  $IN_USE_MARK", m.state.page.rows[m.state.page.selected].label)
     }
 
     @Test fun the_other_format_of_the_bundled_preset_in_use_is_marked() {
