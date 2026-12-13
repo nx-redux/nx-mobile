@@ -162,7 +162,12 @@ sealed interface Screen {
      * Android games, detected games first, then every other app; [ToolAppRow.shown] is "in the Android games console",
      * and A puts one in or takes it out.
      */
-    data class ToolApps(val apps: List<ToolAppRow>, val pick: AppPick = AppPick.TOOLS, val menu: ContextMenu? = null) : Screen
+    data class ToolApps(
+        val apps: List<ToolAppRow>, val pick: AppPick = AppPick.TOOLS, val menu: ContextMenu? = null,
+        val showHidden: Boolean = false,
+        // The drawer's own copy of Layouts → Tools → App icons, so Y repaints it at once (an equal screen is not republished).
+        val iconStyle: com.nxredux.mobile.settings.AppIconStyle = com.nxredux.mobile.settings.AppIconStyle.DEFAULT,
+    ) : Screen
     /** [confirmRemove]: the "remove Cheats & Patches?" dialog is open. */
     data class CheatDb(val confirmRemove: Boolean = false) : Screen
     /** Tools → Device Sync: no list selection here; its page (and the link choice) live in [AppDeps.deviceSync]. */

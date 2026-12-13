@@ -291,6 +291,10 @@ interface AppSettings {
     var gameListVerticalAlignment: VerticalListAlignment
     /** Android apps shown in the Tools tab ([com.nxredux.mobile.launcher.InstalledApp.id]), in the order added. */
     var toolApps: List<String>
+    /** Apps hidden from the app drawer ([com.nxredux.mobile.launcher.InstalledApp.id]); X in the drawer shows them. */
+    var hiddenApps: List<String>
+    /** The drawer's Hide confirm's Don't show this again. */
+    var hideAppConfirmOff: Boolean
     /**
      * The Android console's members ([com.nxredux.mobile.launcher.InstalledApp.id]), in the order added: by the onboarding
      * question or Settings → Library → Android games. One no longer installed is skipped but kept.

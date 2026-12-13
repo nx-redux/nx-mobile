@@ -92,6 +92,10 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     override var toolApps: List<String> by lines(KEY_TOOL_APPS)
 
+    override var hiddenApps: List<String> by lines(KEY_HIDDEN_APPS)
+
+    override var hideAppConfirmOff: Boolean by bool(KEY_HIDE_APP_CONFIRM_OFF, false)
+
     override var androidConsoleApps: List<String> by lines(KEY_ANDROID_CONSOLE_APPS)
 
     override var mainMenuTipHidden: Boolean by bool(KEY_MAIN_MENU_TIP_HIDDEN, false)
@@ -440,6 +444,8 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_GAME_LIST_ORIENTATION = "game_list_orientation"
         private const val KEY_GAME_LIST_VERTICAL_ALIGNMENT = "game_list_vertical_alignment"
         private const val KEY_TOOL_APPS = "tool_apps"
+        private const val KEY_HIDDEN_APPS = "hidden_apps"
+        private const val KEY_HIDE_APP_CONFIRM_OFF = "hide_app_confirm_off"
         private const val KEY_ANDROID_CONSOLE_APPS = "android_console_apps"
         private const val KEY_ANDROID_GAMES_ASKED = "android_games_asked"
         private const val KEY_ALL_FILES_ASKED = "all_files_asked"

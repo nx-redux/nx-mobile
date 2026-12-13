@@ -10,6 +10,7 @@ import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.storage.GamePath
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -418,5 +419,27 @@ class ContextMenusTest {
         }
         assertTrue(ContextKind.EMULATOR !in kinds(ListSource.Recent, gba))
         assertTrue(ContextKind.EMULATOR !in kinds(ListSource.Hidden, gba))
+    }
+
+    @Test fun drawer_menu_hides_and_unhides() {
+        assertEquals(listOf("Add to Tools", "Pin to Home", "Hide app"), ContextMenus.drawerItems(inTools = false, pinned = false).map { it.label })
+        assertEquals(listOf("Unhide app"), ContextMenus.drawerItems(inTools = false, pinned = false, hidden = true).map { it.label })
+        assertEquals(listOf(ContextKind.HIDE_APP, ContextKind.UNHIDE_APP).map { ContextGroup.ORGANISE }, listOf(ContextKind.HIDE_APP, ContextKind.UNHIDE_APP).map { it.group })
+        assertFalse(ContextMenus.kidsMayPick(ContextKind.HIDE_APP))
+        assertFalse(ContextMenus.kidsMayPick(ContextKind.UNHIDE_APP))
+    }
+
+    @Test fun hide_app_text_names_only_where_it_is() {
+        val x = "\n\nPress X in the drawer to see hidden apps."
+        assertEquals("It also leaves the Tools tab and Home.$x", hideAppText(inTools = true, pinned = true))
+        assertEquals("It also leaves the Tools tab.$x", hideAppText(inTools = true, pinned = false))
+        assertEquals("It also leaves Home.$x", hideAppText(inTools = false, pinned = true))
+    }
+
+    @Test fun hidden_notice_says_what_left() {
+        assertEquals("Hidden", hiddenNotice(inTools = false, pinned = false))
+        assertEquals("Hidden, and taken out of Tools", hiddenNotice(inTools = true, pinned = false))
+        assertEquals("Hidden, and taken out of Home", hiddenNotice(inTools = false, pinned = true))
+        assertEquals("Hidden, and taken out of Tools and Home", hiddenNotice(inTools = true, pinned = true))
     }
 }

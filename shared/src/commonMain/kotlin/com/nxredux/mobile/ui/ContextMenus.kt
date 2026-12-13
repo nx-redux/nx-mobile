@@ -21,7 +21,7 @@ val ContextGroup.label: String
         ContextGroup.SOURCE -> "This list"
     }
 
-enum class ContextKind { PIN, UNPIN, HIDE, RENAME, ADD_TO_COLLECTION, GAME_SETTINGS, REMOVE_FROM_COLLECTION, REMOVE_RECENT, EMULATOR, CONSOLE, FETCH_ART, CHANGE_ART, PIN_TOOL, UNPIN_TOOL, ADD_TO_TOOLS, REMOVE_FROM_TOOLS, RENAME_COLLECTION, DELETE_COLLECTION, NETPLAY, PLAY_FROM_START, RESUME, OPEN_GAMES, OPEN_CONSOLES, OPEN_COLLECTIONS, OPEN_TOOLS, ACHIEVEMENTS, SWAP_SCREENS, MOVE_TOP_APP_DOWN, MOVE_BOTTOM_APP_UP, CLOSE_TOP_APP }
+enum class ContextKind { PIN, UNPIN, HIDE, RENAME, ADD_TO_COLLECTION, GAME_SETTINGS, REMOVE_FROM_COLLECTION, REMOVE_RECENT, EMULATOR, CONSOLE, FETCH_ART, CHANGE_ART, PIN_TOOL, UNPIN_TOOL, ADD_TO_TOOLS, REMOVE_FROM_TOOLS, HIDE_APP, UNHIDE_APP, RENAME_COLLECTION, DELETE_COLLECTION, NETPLAY, PLAY_FROM_START, RESUME, OPEN_GAMES, OPEN_CONSOLES, OPEN_COLLECTIONS, OPEN_TOOLS, ACHIEVEMENTS, SWAP_SCREENS, MOVE_TOP_APP_DOWN, MOVE_BOTTOM_APP_UP, CLOSE_TOP_APP }
 
 /** The group [this] row belongs to. */
 val ContextKind.group: ContextGroup
@@ -29,7 +29,7 @@ val ContextKind.group: ContextGroup
         ContextKind.PLAY_FROM_START, ContextKind.RESUME, ContextKind.NETPLAY -> ContextGroup.PLAY
         ContextKind.PIN, ContextKind.UNPIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME,
         ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS,
-        ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION -> ContextGroup.ORGANISE
+        ContextKind.HIDE_APP, ContextKind.UNHIDE_APP, ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION -> ContextGroup.ORGANISE
         ContextKind.REMOVE_RECENT, ContextKind.REMOVE_FROM_COLLECTION -> ContextGroup.SOURCE
         else -> ContextGroup.SET_UP
     }
@@ -54,6 +54,26 @@ sealed interface MenuPrompt {
     data class RenameCollection(val initial: String, val draft: String = initial) : MenuPrompt
     /** Delete on a Collections-tab row: the confirm for [name]. */
     data class DeleteCollection(val name: String) : MenuPrompt
+    /** Hide on a drawer app that is in Tools ([inTools]) or on Home ([pinned]); [dontAsk]: its Don't show this again, ticked. */
+    data class HideApp(val id: String, val label: String, val inTools: Boolean, val pinned: Boolean, val dontAsk: Boolean = false) : MenuPrompt
+}
+
+/** The Hide confirm's text: where else the app leaves, and how to see it again. */
+fun hideAppText(inTools: Boolean, pinned: Boolean): String {
+    val where = when {
+        inTools && pinned -> "the Tools tab and Home"
+        inTools -> "the Tools tab"
+        else -> "Home"
+    }
+    return "It also leaves $where.\n\nPress X in the drawer to see hidden apps."
+}
+
+/** The notice after a hide: what else the app left. */
+fun hiddenNotice(inTools: Boolean, pinned: Boolean): String = when {
+    inTools && pinned -> "Hidden, and taken out of Tools and Home"
+    inTools -> "Hidden, and taken out of Tools"
+    pinned -> "Hidden, and taken out of Home"
+    else -> "Hidden"
 }
 
 /**
@@ -267,11 +287,17 @@ object ContextMenus {
         listOfNotNull((if (pinned) ContextItem(ContextKind.UNPIN_TOOL, "Unpin from Home") else ContextItem(ContextKind.PIN_TOOL, "Pin to Home")).takeIf { pin }) +
             listOfNotNull(ContextItem(ContextKind.REMOVE_FROM_TOOLS, "Remove from Tools").takeIf { app })
 
-    /** MENU on an app in the drawer: in or out of Tools ([inTools]), then on or off Home ([pinned]; not while Kids Mode is on or the Home tab is hidden, [pin] false). */
-    fun drawerItems(inTools: Boolean, pinned: Boolean, pin: Boolean = true): List<ContextItem> = listOfNotNull(
-        if (inTools) ContextItem(ContextKind.REMOVE_FROM_TOOLS, "Remove from Tools") else ContextItem(ContextKind.ADD_TO_TOOLS, "Add to Tools"),
-        (if (pinned) ContextItem(ContextKind.UNPIN_TOOL, "Unpin from Home") else ContextItem(ContextKind.PIN_TOOL, "Pin to Home")).takeIf { pin },
-    )
+    /**
+     * MENU on an app in the drawer: in or out of Tools ([inTools]), then on or off Home ([pinned]; not while Kids Mode is
+     * on or the Home tab is hidden, [pin] false), then Hide app. A [hidden] app offers Unhide app alone: it is in neither.
+     */
+    fun drawerItems(inTools: Boolean, pinned: Boolean, pin: Boolean = true, hidden: Boolean = false): List<ContextItem> =
+        if (hidden) listOf(ContextItem(ContextKind.UNHIDE_APP, "Unhide app"))
+        else listOfNotNull(
+            if (inTools) ContextItem(ContextKind.REMOVE_FROM_TOOLS, "Remove from Tools") else ContextItem(ContextKind.ADD_TO_TOOLS, "Add to Tools"),
+            (if (pinned) ContextItem(ContextKind.UNPIN_TOOL, "Unpin from Home") else ContextItem(ContextKind.PIN_TOOL, "Pin to Home")).takeIf { pin },
+            ContextItem(ContextKind.HIDE_APP, "Hide app"),
+        )
 
     /** MENU on a Collections-tab row: Rename (the name prompt) and Delete (a confirm; the games are never touched). */
     fun collectionItems(): List<ContextItem> =

@@ -21,6 +21,8 @@ open class FakeAppSettings(
     override var gameListOrientation: MenuOrientation = MenuStyles.DEFAULT_ORIENTATION
     override var gameListVerticalAlignment: VerticalListAlignment = VerticalListAlignment.DEFAULT
     override var toolApps: List<String> = emptyList()
+    override var hiddenApps: List<String> = emptyList()
+    override var hideAppConfirmOff = false
     override var androidConsoleApps: List<String> = emptyList()
     override var androidPins: List<String> = emptyList()
     override var raEnabled = false
