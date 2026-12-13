@@ -1,5 +1,11 @@
 # TODO list
 
+## App drawer: hide apps, Show hidden, icon style (feat/drawer-hide-apps): checks owed
+
+- [ ] Regular weight on the Nova: Settings section words, in-game menu option words, the keyboard, the game info
+      panel's description, dialog descriptions.
+- [ ] nx-redux-docs: app drawer page (Hide app, X / Y, the icons) + a screenshot.
+
 ## Notifications on the panel colour (feat/notification-panel): checks owed
 
 Checked on the Nova: the layout tip on the panel ground with the larger padding, Close in the teal accent.

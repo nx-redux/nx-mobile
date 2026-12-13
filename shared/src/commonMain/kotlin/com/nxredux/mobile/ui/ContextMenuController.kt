@@ -89,6 +89,9 @@ internal interface ContextMenuHost {
     /** Adds the app [id] to the Tools tab (last) or removes it ([on] false); the drawer's marks and the tabs follow. */
     suspend fun setInTools(id: String, on: Boolean) {}
 
+    /** Hides the app [id] from the drawer (and takes it out of Tools) or unhides it; an open drawer is listed again. */
+    fun setAppHidden(id: String, hidden: Boolean) {}
+
     /** Hides or unhides [entry]'s game (shared with the hidden list's direct unhide). */
     suspend fun applyHidden(entry: Listed, hidden: Boolean, closeMenu: Boolean)
 
@@ -253,7 +256,7 @@ internal class ContextMenuController(
                 val app = s.apps.getOrNull(i) ?: return
                 if (index != null) host.select(i)
                 val tool = ToolRow(ToolKind.APP, app.label, null, appId = app.id)
-                _screen.value = s.copy(menu = ContextMenu(null, ContextMenus.drawerItems(inTools = app.shown, pinned = tool.pinKey in host.toolPins, pin = !host.kidsOn && host.homeShown), tool = tool))
+                _screen.value = s.copy(menu = ContextMenu(null, ContextMenus.drawerItems(inTools = app.shown, pinned = tool.pinKey in host.toolPins, pin = !host.kidsOn && host.homeShown, hidden = app.hidden), tool = tool))
             }
             else -> Unit
         }
@@ -410,12 +413,14 @@ internal class ContextMenuController(
             promptFocusStep(m.promptFocus, button)?.let { setMenu(m.copy(promptFocus = it)); return }
             if (button == NxButton.A && m.promptFocus == 1) { closeContextMenu(); return }
         }
+        if (p is MenuPrompt.HideApp && button == NxButton.X) { setMenu(m.copy(prompt = p.copy(dontAsk = !p.dontAsk))); return }
         when (button) {
             NxButton.A -> when (p) {
                 is MenuPrompt.Rename -> confirmRename(m, p.draft)
                 is MenuPrompt.NewCollection -> confirmNewCollection(m, p.draft)
                 is MenuPrompt.RenameCollection -> confirmRenameCollection(m, p)
                 is MenuPrompt.DeleteCollection -> deleteCollection(m, p.name)
+                is MenuPrompt.HideApp -> hideApp(m.copy(prompt = null), p.id, p.inTools, p.pinned, dontAskAgain = p.dontAsk)
             }
             NxButton.B, NxButton.MENU -> closeContextMenu()
             else -> Unit
@@ -430,6 +435,8 @@ internal class ContextMenuController(
             ContextKind.PIN_TOOL -> { m.tool?.let { setToolPinned(m, it.pinKey, true) } ?: closeContextMenu(); return }
             ContextKind.UNPIN_TOOL -> { m.tool?.let { setToolPinned(m, it.pinKey, false) } ?: closeContextMenu(); return }
             ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS -> { m.tool?.appId?.let { setInTools(m, it, kind == ContextKind.ADD_TO_TOOLS) } ?: closeContextMenu(); return }
+            ContextKind.HIDE_APP -> { m.tool?.let { askHideApp(m, it) } ?: closeContextMenu(); return }
+            ContextKind.UNHIDE_APP -> { m.tool?.appId?.let { id -> menuAction(m) { host.setAppHidden(id, false); done("Unhidden") } } ?: closeContextMenu(); return }
             ContextKind.RENAME_COLLECTION -> { m.collection?.let { setMenu(m.copy(prompt = MenuPrompt.RenameCollection(it), promptFocus = -1)) } ?: closeContextMenu(); return }
             // A confirm has no field: its focus starts on Delete.
             ContextKind.DELETE_COLLECTION -> { m.collection?.let { setMenu(m.copy(prompt = MenuPrompt.DeleteCollection(it), promptFocus = -1)) } ?: closeContextMenu(); return }
@@ -452,7 +459,7 @@ internal class ContextMenuController(
             else -> if (m.entry == null) { closeContextMenu(); return }
         }
         when (kind) {
-            ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS,
+            ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS, ContextKind.HIDE_APP, ContextKind.UNHIDE_APP,
             ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION, ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_COLLECTIONS, ContextKind.OPEN_TOOLS, ContextKind.ACHIEVEMENTS,
             ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP -> Unit   // handled above
             ContextKind.EMULATOR -> ContextMenus.emulatorMenu(m.game.system)?.let { setMenu(m.copy(sub = it)) } ?: closeContextMenu()
@@ -549,6 +556,25 @@ internal class ContextMenuController(
         host.showNotice(if (on) "Added to Tools" else "Removed from Tools")
     }
 
+    /**
+     * Hide app on [tool]: an app in Tools or on Home asks first (unless its Don't show this again was ticked), since
+     * hiding takes it out of both; an app in neither hides at once.
+     */
+    private fun askHideApp(m: ContextMenu, tool: ToolRow) {
+        val id = tool.appId ?: return closeContextMenu()
+        val inTools = id in settings.toolApps
+        val pinned = tool.pinKey in host.toolPins
+        if ((inTools || pinned) && !settings.hideAppConfirmOff) setMenu(m.copy(prompt = MenuPrompt.HideApp(id, tool.label, inTools, pinned), promptFocus = -1))
+        else hideApp(m, id, inTools, pinned)
+    }
+
+    private fun hideApp(m: ContextMenu, id: String, inTools: Boolean, pinned: Boolean, dontAskAgain: Boolean = false) = menuAction(m) {
+        if (pinned && !host.writeToolPins(ToolPins.remove(host.toolPins, ToolRow(ToolKind.APP, "", null, appId = id).pinKey))) { fail("Could not save the pin"); return@menuAction }
+        if (dontAskAgain) settings.hideAppConfirmOff = true
+        host.setAppHidden(id, true)
+        done(hiddenNotice(inTools, pinned))
+    }
+
     /** Hides [m]'s game: hidden.txt, then the playable cache, the main menu and the open list are rebuilt. */
     private fun hide(m: ContextMenu) = menuAction(m) { host.applyHidden(m.game, true, closeMenu = true) }
 
@@ -614,7 +640,7 @@ internal class ContextMenuController(
             ContextKind.ADD_TO_COLLECTION -> if (value.isEmpty()) setMenu(m.copy(sub = null, prompt = MenuPrompt.NewCollection(), promptFocus = -1)) else addToCollection(m, value)
             ContextKind.PIN, ContextKind.UNPIN, ContextKind.HIDE, ContextKind.RENAME,
             ContextKind.REMOVE_FROM_COLLECTION, ContextKind.REMOVE_RECENT, ContextKind.GAME_SETTINGS, ContextKind.FETCH_ART, ContextKind.CHANGE_ART,
-            ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS,
+            ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS, ContextKind.HIDE_APP, ContextKind.UNHIDE_APP,
             ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION, ContextKind.NETPLAY, ContextKind.PLAY_FROM_START, ContextKind.RESUME,
             ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_COLLECTIONS, ContextKind.OPEN_TOOLS, ContextKind.ACHIEVEMENTS,
             ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP -> closeContextMenu()

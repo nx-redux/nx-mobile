@@ -62,7 +62,13 @@ import com.nxredux.mobile.ui.nx.NxScreenScaffold
 import com.nxredux.mobile.ui.nx.nxHighlight
 import com.nxredux.mobile.ui.nx.ToolIcon
 import com.nxredux.mobile.ui.nx.ToolIconOriginal
-import com.nxredux.mobile.ui.nx.LocalAppIconStyle
+import com.nxredux.mobile.ui.nx.LocalHasTouchscreen
+import com.nxredux.mobile.ui.nx.NxTopIcons
+import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
+import com.nxredux.mobile.ui.nx.TopIconAction
+import com.nxredux.mobile.shared.res.Res
+import com.nxredux.mobile.shared.res.nav_icon_app_style
+import com.nxredux.mobile.shared.res.nav_icon_hidden
 import com.nxredux.mobile.ui.nx.homeFrame
 import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.ui.nx.nxRowCountFor
@@ -83,7 +89,34 @@ internal const val TOOL_APPS_MIN_TILE = 80f      // a tile's narrowest width, dp
 internal const val TOOL_APPS_SMALL_MIN_TILE = 64f   // the Tools tab grid's on a small screen ([com.nxredux.mobile.ui.nx.toolsGridUnits])
 internal const val TOOL_APPS_ICON_SHARE = 0.6f   // an app icon's side, of its tile's width
 internal const val TOOL_APPS_ICON_MAX = 64f      // dp
-private const val TOOL_APPS_HIDDEN_ALPHA = 0.5f // a hidden app's icon and name: dimmed
+private const val TOOL_APPS_UNPICKED_ALPHA = 0.5f // a picker app not yet in the console
+internal const val TOOL_APPS_HIDDEN_ALPHA = 0.25f // a hidden app in the drawer: fainter, so it reads as gone
+
+/** The grid's hints: the drawer leads with Y (icon style) and X (hidden apps, [showHidden] in view). */
+internal fun toolAppsHints(drawer: Boolean, showHidden: Boolean): List<Hint> =
+    if (drawer) listOf(
+        Hint(NxButton.Y, "Icons"), Hint(NxButton.X, if (showHidden) "Hide hidden" else "Show hidden"),
+        Hint(NxButton.MENU, "Options"), Hint(NxButton.B, "Back"), Hint(NxButton.A, "Open"),
+    ) else listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Select"))
+
+/** An empty grid's note: a drawer whose apps are all hidden ([hasHidden]) offers X to show them. */
+internal data class ToolAppsEmpty(val title: String, val text: String, val hints: List<Hint>)
+
+internal fun toolAppsEmpty(drawer: Boolean, hasHidden: Boolean): ToolAppsEmpty =
+    if (drawer && hasHidden) ToolAppsEmpty("Every app is hidden", "Show hidden brings them back into view.", listOf(Hint(NxButton.X, "Show hidden"), Hint(NxButton.B, "Back")))
+    else ToolAppsEmpty("No apps to show", "No other launchable app is installed.", listOf(Hint(NxButton.B, "Back")))
+
+/** The games picker badges the apps in the console; the drawer marks nothing. */
+internal fun toolAppBadged(drawer: Boolean, app: ToolAppRow): Boolean = !drawer && app.shown
+
+/** Faded: a hidden app in the drawer, an app outside the console in the games picker. */
+internal fun toolAppDimmed(drawer: Boolean, app: ToolAppRow): Boolean = if (drawer) app.hidden else !app.shown
+
+internal fun toolAppAlpha(drawer: Boolean, app: ToolAppRow): Float = when {
+    !toolAppDimmed(drawer, app) -> 1f
+    drawer -> TOOL_APPS_HIDDEN_ALPHA
+    else -> TOOL_APPS_UNPICKED_ALPHA
+}
 
 /** How many picker tiles of at least [TOOL_APPS_MIN_TILE] fit a body [widthDp] wide less its side insets ([sides], both together); one at least. */
 internal fun toolAppsColumns(widthDp: Float, sides: Float): Int =
@@ -108,10 +141,10 @@ internal fun toolAppsTileWidth(widthDp: Float, columns: Int, sides: Float): Floa
     (widthDp - sides - (columns - 1) * TOOL_APPS_GAP) / columns
 
 /**
- * Every launchable app as a tile, its own icon over its name. The app drawer (Tools → Apps): an app in Tools carries a
- * check badge; A or a tap on the selected tile opens it, MENU or a long press ([onLongPress]) its menu. The Android games
- * picker: an app in the console carries the badge, the rest are dimmed, and A shows or hides one. The picker's icons are
- * in their own colours, the drawer's as Layouts → Tools → App icons says ([LocalAppIconStyle]); in colour, the selected tile
+ * Every launchable app as a tile, its own icon over its name. The app drawer (Tools → Apps): A or a tap on the selected
+ * tile opens it, MENU or a long press ([onLongPress]) its menu; hidden apps, when in view, are dimmed. The Android games
+ * picker: an app in the console carries a check badge, the rest are dimmed, and A shows or hides one. The picker's icons are
+ * in their own colours, the drawer's as its [Screen.ToolApps.iconStyle] says; in colour, the selected tile
  * is ringed in the accent as Home's instead of filled. The d-pad moves by
  * tiles (AppState learns the columns through [onColumns]), B goes back. [titled]: the games picker in the two-pane
  * Settings' right pane, which names the page as the Settings pages do; the drawer is always titled.
@@ -126,21 +159,26 @@ fun ToolAppsScreen(
     hints: Boolean = true,   // false: the second display's unfocused preview, with no hint bar
 ) {
     val drawer = screen.pick == AppPick.TOOLS
-    val original = !drawer || LocalAppIconStyle.current == AppIconStyle.ORIGINAL
-    // No other launchable app: a short note in place of the grid, B still going back.
+    val original = !drawer || screen.iconStyle == AppIconStyle.ORIGINAL
+    // No app to show: a short note in place of the grid, B still going back.
     if (screen.apps.isEmpty()) {
-        NxEmptyState("No apps to show", "No other launchable app is installed.", listOf(Hint(NxButton.B, "Back")), onHint ?: {}, modifier)
+        val empty = toolAppsEmpty(drawer, screen.hasHidden)
+        NxEmptyState(empty.title, empty.text, empty.hints, onHint ?: {}, modifier)
         return
     }
     NxScreenScaffold(
         rows = emptyList(), selectedIndex = selectedIndex, showArt = false,
-        hints = if (!hints) emptyList() else if (drawer) listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.B, "Back"), Hint(NxButton.A, "Open"))
-            else listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Select")),
+        hints = if (hints) toolAppsHints(drawer, screen.showHidden) else emptyList(),
         onSelect = onSelect, onOpen = onOpen, onHint = onHint, modifier = modifier,
         grid = { m ->
+            // The drawer's title icons: touch's way to X (hidden apps) and Y (icon style).
+            val icons = if (drawer && hints && LocalHasTouchscreen.current && onHint != null) listOf(
+                TopIconAction(Res.drawable.nav_icon_app_style, "App icons") { onHint(NxButton.Y) },
+                TopIconAction(Res.drawable.nav_icon_hidden, "Hidden apps", lit = screen.showHidden) { onHint(NxButton.X) },
+            ) else emptyList()
             ToolAppsGrid(
                 screen.apps, selectedIndex, onSelect, onOpen, onColumns, onLongPress.takeIf { drawer },
-                if (titled || drawer) toolAppsTitle(screen.pick) else null, dimHidden = !drawer, original, m,
+                if (titled || drawer) toolAppsTitle(screen.pick) else null, drawer, original, icons, m,
             )
         },
     )
@@ -150,7 +188,7 @@ fun ToolAppsScreen(
 @Composable
 private fun ToolAppsGrid(
     apps: List<ToolAppRow>, selectedIndex: Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onColumns: (Int) -> Unit,
-    onLongPress: ((Int) -> Unit)?, title: String?, dimHidden: Boolean, original: Boolean, modifier: Modifier,
+    onLongPress: ((Int) -> Unit)?, title: String?, drawer: Boolean, original: Boolean, icons: List<TopIconAction>, modifier: Modifier,
 ) {
     val tapOpens = LocalNxTapOpens.current
     val inset = nxPageInset()   // the title and the first column on it, the last column's end too
@@ -175,7 +213,10 @@ private fun ToolAppsGrid(
         }
         Column(Modifier.fillMaxSize()) {
             if (title != null) {
-                Box(Modifier.fillMaxWidth().heightIn(min = band), contentAlignment = Alignment.CenterStart) { NxPageTitle(title, textStart = inset.start) }   // on the tiles' inset
+                Box(Modifier.fillMaxWidth().heightIn(min = band), contentAlignment = Alignment.CenterStart) {
+                    NxPageTitle(title, textStart = inset.start)   // on the tiles' inset
+                    NxTopIcons(icons, Modifier.align(Alignment.CenterEnd).padding(end = (inset.end - TOP_ICON_INSET).coerceAtLeast(0.dp)))
+                }
             }
             LazyVerticalGrid(
                 GridCells.Fixed(columns), Modifier.weight(1f).fillMaxWidth(), state = grid,
@@ -184,7 +225,7 @@ private fun ToolAppsGrid(
             ) {
                 itemsIndexed(apps, key = { _, app -> app.id }) { i, app ->
                     // A tap selects a tile; a tap on the selected one acts as A does; a long press opens the drawer's menu.
-                    ToolAppTile(app, lit = i == selectedIndex, tileW, dim = dimHidden && !app.shown, original, onLongPress = onLongPress?.let { f -> { f(i) } }) {
+                    ToolAppTile(app, lit = i == selectedIndex, tileW, dim = toolAppAlpha(drawer, app), badge = toolAppBadged(drawer, app), original, onLongPress = onLongPress?.let { f -> { f(i) } }) {
                         nxTap(i, i == selectedIndex, tapOpens(i), onSelect, onOpen)
                     }
                 }
@@ -199,7 +240,7 @@ private fun ToolAppsGrid(
  * so the lit tile keeps its plate, ringed in the accent, its name in the accent.
  */
 @Composable
-private fun ToolAppTile(app: ToolAppRow, lit: Boolean, tileW: Float, dim: Boolean, original: Boolean, onLongPress: (() -> Unit)?, onTap: () -> Unit) {
+private fun ToolAppTile(app: ToolAppRow, lit: Boolean, tileW: Float, dim: Float, badge: Boolean, original: Boolean, onLongPress: (() -> Unit)?, onTap: () -> Unit) {
     val colors = LocalNxColors.current
     val filled = lit && !original
     val content = when { filled -> colors.onAccent; lit -> colors.accent; else -> colors.listText }
@@ -211,7 +252,7 @@ private fun ToolAppTile(app: ToolAppRow, lit: Boolean, tileW: Float, dim: Boolea
             .combinedClickable(remember { MutableInteractionSource() }, indication = null, onLongClick = onLongPress, onClick = onTap),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = TOOL_TILE_PAD_V.dp).alpha(if (dim) TOOL_APPS_HIDDEN_ALPHA else 1f),   // role: a hidden app, dimmed
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = TOOL_TILE_PAD_V.dp).alpha(dim),   // role: a hidden or unpicked app, dimmed
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (original) ToolIconOriginal(toolIcon(ToolKind.APP), app.id, content, Modifier.size(iconDp.dp))
@@ -222,7 +263,7 @@ private fun ToolAppTile(app: ToolAppRow, lit: Boolean, tileW: Float, dim: Boolea
                 style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = TOOL_TILE_NAME_SP.sp, lineHeight = (TOOL_TILE_NAME_SP * TOOL_TILE_LINE).sp, textAlign = TextAlign.Center),
             )
         }
-        if (app.shown) toolAppBadgeColors(colors, filled).let { (disc, tick) -> CheckBadge(disc, tick, Modifier.align(Alignment.TopEnd).padding(5.dp)) }
+        if (badge) toolAppBadgeColors(colors, filled).let { (disc, tick) -> CheckBadge(disc, tick, Modifier.align(Alignment.TopEnd).padding(5.dp)) }
     }
 }
 

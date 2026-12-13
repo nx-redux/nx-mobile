@@ -184,7 +184,7 @@ private fun SheetTabs(caption: String, labels: List<String>, picked: Int, ring: 
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    label, color = if (on) colors.listText else colors.hint, fontFamily = font,
+                    label, color = if (on) colors.listText else colors.hint, fontFamily = LocalNxFontWeights.current,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = nxModalButton(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }

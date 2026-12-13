@@ -256,6 +256,14 @@ class AppStateKidsTest {
         assertEquals(listOf("c"), launcher.launched)
     }
 
+    /** An app hidden from the drawer leaves the Apps tab too, allowed or not. */
+    @Test fun hiddenAppsLeaveTheAppsTab() = runTest {
+        val settings = MemorySettings().apply { kidsAllowedApps = setOf("a", "c"); hiddenApps = listOf("c") }
+        val st = state(settings, KidsController(settings, Platform(SAT, 10 * 60)), Launcher(kidApps))
+        st.load(); st.onForeground()
+        assertEquals(listOf("a"), appsTab(st))
+    }
+
     @Test fun noAppsTabWhenOffOrLocked() = runTest {
         val off = MemorySettings().apply { kidsEnabled = false; kidsAllowedApps = setOf("a") }
         val st = state(off, KidsController(off, Platform(SAT, 10 * 60)), Launcher(kidApps))
@@ -316,7 +324,7 @@ class AppStateKidsTest {
     @Test fun noPinItemsWhileKidsOn() {
         assertEquals(listOf(ContextKind.REMOVE_FROM_TOOLS), ContextMenus.toolItems(pinned = false, app = true, pin = false).map { it.kind })
         assertTrue(ContextMenus.toolItems(pinned = true, pin = false).isEmpty())
-        assertEquals(listOf(ContextKind.ADD_TO_TOOLS), ContextMenus.drawerItems(inTools = false, pinned = false, pin = false).map { it.kind })
+        assertEquals(listOf(ContextKind.ADD_TO_TOOLS, ContextKind.HIDE_APP), ContextMenus.drawerItems(inTools = false, pinned = false, pin = false).map { it.kind })
     }
 
     @Test fun settingsUnreachableWhileOpen() = runTest {

@@ -135,7 +135,7 @@ enum class AppIconStyle(val label: String) {
     MINIMAL("Minimal"), ORIGINAL("Original");
 
     companion object {
-        val DEFAULT = MINIMAL
+        val DEFAULT = ORIGINAL
 
         /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
         fun fromStored(name: String?): AppIconStyle = entries.firstOrNull { it.name == name } ?: DEFAULT
@@ -291,6 +291,10 @@ interface AppSettings {
     var gameListVerticalAlignment: VerticalListAlignment
     /** Android apps shown in the Tools tab ([com.nxredux.mobile.launcher.InstalledApp.id]), in the order added. */
     var toolApps: List<String>
+    /** Apps hidden from the app drawer ([com.nxredux.mobile.launcher.InstalledApp.id]); X in the drawer shows them. */
+    var hiddenApps: List<String>
+    /** The drawer's Hide confirm's Don't show this again. */
+    var hideAppConfirmOff: Boolean
     /**
      * The Android console's members ([com.nxredux.mobile.launcher.InstalledApp.id]), in the order added: by the onboarding
      * question or Settings → Library → Android games. One no longer installed is skipped but kept.
@@ -409,7 +413,7 @@ interface AppSettings {
     var consoleArt: ConsoleArt
     /** Appearance → Unselected art ([UnselectedArt.DEFAULT] Row focus). */
     var unselectedArt: UnselectedArt
-    /** Layouts → Tools → App icons ([AppIconStyle.DEFAULT] Minimal). */
+    /** Layouts → Tools → App icons ([AppIconStyle.DEFAULT] Original). */
     var appIconStyle: AppIconStyle
     /** Layouts → List art ([GameListArt.DEFAULT] Screenshot). */
     var gameListArt: GameListArt

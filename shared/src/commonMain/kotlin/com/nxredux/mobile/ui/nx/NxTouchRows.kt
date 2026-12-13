@@ -496,7 +496,7 @@ private fun PickerRowView(label: String, cursor: Boolean, current: Boolean, heig
 @Composable
 internal fun NxAddGlyph(label: TextUnit) {
     Text(
-        "+", color = LocalNxColors.current.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Normal,
+        "+", color = LocalNxColors.current.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,
         fontSize = label * 1.4f, lineHeight = label * 1.4f, maxLines = 1,
     )
 }

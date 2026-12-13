@@ -47,6 +47,7 @@ import com.nxredux.mobile.ui.nx.HINT_GLYPH_SIZE
 import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
+import com.nxredux.mobile.ui.nx.LocalNxFontWeights
 import com.nxredux.mobile.ui.nx.LocalPadBelow
 import com.nxredux.mobile.ui.nx.MenuTabRow
 import com.nxredux.mobile.ui.nx.NxButton
@@ -216,7 +217,7 @@ private fun DetailsTab(d: PanelDetails, art: DetailsArt?, scroll: Flow<PanelScro
     val synopsis: (@Composable (Modifier) -> Unit)? = d.synopsis?.let {
         { modifier ->
             Text(
-                it, color = colors.listText, fontFamily = font, fontSize = SYNOPSIS_SIZE * scale, fontWeight = FontWeight.Normal,
+                it, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontSize = SYNOPSIS_SIZE * scale, fontWeight = FontWeight.Normal,
                 lineHeight = SYNOPSIS_LINE_HEIGHT * scale, modifier = modifier,
             )
         }

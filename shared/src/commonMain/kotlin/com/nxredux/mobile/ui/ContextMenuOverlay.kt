@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nxredux.mobile.ui.nx.DialogCheck
 import com.nxredux.mobile.ui.nx.ModalKind
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxDialog
@@ -46,6 +47,14 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
             NxDialog(
                 "Delete collection", "Delete '${p.name}'? The games stay in your library.",
                 onConfirm = { onButton(NxButton.A) }, confirmLabel = "Delete", onCancel = { onButton(NxButton.B) },
+            )
+            return
+        }
+        is MenuPrompt.HideApp -> {
+            NxDialog(
+                "Hide ${p.label}?", hideAppText(p.inTools, p.pinned),
+                onConfirm = { onButton(NxButton.A) }, confirmLabel = "Hide", onCancel = { onButton(NxButton.B) },
+                check = DialogCheck("Don't show this again", p.dontAsk) { onButton(NxButton.X) },
             )
             return
         }

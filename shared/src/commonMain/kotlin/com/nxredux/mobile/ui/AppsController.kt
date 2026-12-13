@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.launcher.AppIcons
 import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.launcher.InstalledApp
+import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
@@ -33,8 +34,10 @@ internal interface AppsHost {
     fun openSelected()
     /** MENU on the drawer: the selected app's menu. */
     fun openContextMenu()
-    /** The drawer's rows for [apps] (A–Z, each marked when it is in Tools). */
-    fun drawerRows(apps: List<InstalledApp>): List<ToolAppRow>
+    /** The drawer's rows for [apps] (A–Z, each marked when it is in Tools); hidden apps only with [showHidden], marked. */
+    fun drawerRows(apps: List<InstalledApp>, showHidden: Boolean): List<ToolAppRow>
+    /** The installed apps as last listed; null before the first listing. */
+    val installed: List<InstalledApp>?
     suspend fun rebuildMainRows()
     fun swapMainRows()
     /** Apps [ids] joined the Android games console: their Tools pins on Home become Android pins. */
@@ -103,11 +106,11 @@ internal class AppsController(
             appIcons?.retain(apps.map { it.id })
             val console = settings.androidConsoleApps.toSet()
             val rows = when (pick) {
-                AppPick.TOOLS -> host.drawerRows(apps)
+                AppPick.TOOLS -> host.drawerRows(apps, showHidden = false)
                 AppPick.GAMES -> androidGamesPickOrder(apps).map { ToolAppRow(it.id, it.label, it.id in console) }
             }
             toolAppsColumns = 0   // a new picker: it reports its own columns on its first layout
-            screen.value = Screen.ToolApps(rows, pick)
+            screen.value = Screen.ToolApps(rows, pick, hasHidden = pick == AppPick.TOOLS && anyHidden(apps), iconStyle = settings.appIconStyle)
             selection.value = ListSelection(rows.indexOfFirst { it.id == selectId }.coerceAtLeast(0), rows.size)
         }
     }
@@ -129,8 +132,51 @@ internal class AppsController(
             NxButton.A -> host.openSelected()
             NxButton.B -> host.back()
             NxButton.MENU -> host.openContextMenu()
+            NxButton.X -> toggleShowHidden()
+            NxButton.Y -> toggleIconStyle()
             else -> Unit
         }
+    }
+
+    /** The drawer's X: hidden apps in view (faded) or out of it, the selection kept on its app when it stays. */
+    fun toggleShowHidden() {
+        val s = drawerScreen() ?: return
+        relist(s.copy(showHidden = !s.showHidden))
+    }
+
+    /** The drawer's Y: Layouts → Tools → App icons flipped between Minimal and Original. */
+    fun toggleIconStyle() {
+        val s = drawerScreen() ?: return
+        val next = if (settings.appIconStyle == AppIconStyle.ORIGINAL) AppIconStyle.MINIMAL else AppIconStyle.ORIGINAL
+        settings.appIconStyle = next
+        screen.value = s.copy(iconStyle = next)
+        host.showNotice("App icons: ${next.label}")
+    }
+
+    /** Hides the app [id] (it leaves Tools too) or unhides it, then an open drawer is listed again. */
+    fun setHidden(id: String, hidden: Boolean) {
+        settings.hiddenApps -= id
+        if (hidden) {
+            settings.hiddenApps += id
+            settings.toolApps -= id
+        }
+        drawerScreen()?.let(::relist)
+    }
+
+    private fun anyHidden(apps: List<InstalledApp>): Boolean = host.drawerRows(apps, showHidden = true).any { it.hidden }
+
+    private fun drawerScreen(): Screen.ToolApps? = (screen.value as? Screen.ToolApps)?.takeIf { it.pick == AppPick.TOOLS }
+
+    /** [s] with its rows listed again; the selection follows its app, else stays at its place. */
+    private fun relist(s: Screen.ToolApps) {
+        val apps = host.installed ?: return
+        val selectedId = s.apps.getOrNull(selection.value.index)?.id
+        val hasHidden = anyHidden(apps)
+        val showHidden = s.showHidden && (hasHidden || !s.hasHidden)   // the last hidden app back: X's hint and the eye go back to Show hidden
+        val rows = host.drawerRows(apps, showHidden)
+        screen.value = s.copy(apps = rows, showHidden = showHidden, hasHidden = hasHidden)
+        val at = rows.indexOfFirst { it.id == selectedId }
+        selection.value = if (at >= 0) ListSelection(at, rows.size) else selection.value.clampedTo(rows.size)
     }
 
     /** The drawer's A: opens the selected app; one gone since the drawer opened says so and leaves the grid. */

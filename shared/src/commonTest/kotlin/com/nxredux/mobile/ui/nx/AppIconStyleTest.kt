@@ -14,11 +14,11 @@ class AppIconStyleTest {
         assertFalse(appIconOriginal(AppIconStyle.MINIMAL, "com.example.app"))
     }
 
-    // Minimal is the default; an unknown or missing stored value reads as it.
-    @Test fun minimal_is_the_default() {
-        assertEquals(AppIconStyle.MINIMAL, AppIconStyle.DEFAULT)
-        assertEquals(AppIconStyle.MINIMAL, AppIconStyle.fromStored(null))
-        assertEquals(AppIconStyle.MINIMAL, AppIconStyle.fromStored("PINK"))
-        assertEquals(AppIconStyle.ORIGINAL, AppIconStyle.fromStored("ORIGINAL"))
+    // Original is the default; an unknown or missing stored value reads as it.
+    @Test fun original_is_the_default() {
+        assertEquals(AppIconStyle.ORIGINAL, AppIconStyle.DEFAULT)
+        assertEquals(AppIconStyle.ORIGINAL, AppIconStyle.fromStored(null))
+        assertEquals(AppIconStyle.ORIGINAL, AppIconStyle.fromStored("PINK"))
+        assertEquals(AppIconStyle.MINIMAL, AppIconStyle.fromStored("MINIMAL"))
     }
 }
