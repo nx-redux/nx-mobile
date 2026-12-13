@@ -651,6 +651,8 @@ internal class FrontendRenderer(
         val packed = geometry ?: view.getGameGeometry()
         view.mainCovered = host.mainShowsNoPicture()
         screenMap = screenMapFor(view, packed)
+        // The launch's first frame comes with no geometry change: it is drawn at the scale the launch sent.
+        if (handedScale == null) handedScale = host.wholePictureScale
         // The PSP and Dolphin report exactly the frame they send, so the scale can follow a new frame size before the next
         // layout.
         val frameHeight = packed[1].roundToInt()
@@ -666,7 +668,7 @@ internal class FrontendRenderer(
             // Both N64 renderers hand over 240 lines a scale.
             isN64 -> GLRetroView.ShaderSourceScale(1, N64Resolution.NATIVE_H)
             // PCSX-ReARMed's 2x leaves its 640-wide and 480-line modes alone, so it is left unshrunk.
-            else -> GLRetroView.ShaderSourceScale(handedScale ?: host.wholePictureScale ?: 1)
+            else -> GLRetroView.ShaderSourceScale(handedScale ?: 1)
         }
         // 3DS on one display (and the Panel Up frame) from the map: the app rebuilds Azahar's own layout from it, and
         // that composed frame is the frame every later step lays out.
