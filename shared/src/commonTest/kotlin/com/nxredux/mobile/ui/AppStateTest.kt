@@ -14718,9 +14718,11 @@ class AppStateTest {
         assertEquals(listOf("b/B"), settings.toolApps)
         assertEquals(emptyList(), settings.hiddenApps)
         choose(state, ContextKind.HIDE_APP)
+        state.dialogFocus.opened(check = true)                           // the confirm shows, as NxDialog registers it
         state.onButton(NxButton.X)                                        // ticks Don't show this again
         assertEquals(true, (drawer(state).menu?.prompt as MenuPrompt.HideApp).dontAsk)
         state.onButton(NxButton.A)
+        state.dialogFocus.closed()
         assertEquals("Hidden, and taken out of Tools and Home", state.notice.value)
         advanceUntilIdle()
         assertEquals(emptyList(), settings.toolApps)
@@ -14791,8 +14793,13 @@ class AppStateTest {
         val state = state(settings, launcher = FakeLauncher(listOf(alpha)))
         state.load()
         openToolApps(state)
+        assertFalse(drawer(state).hasHidden)
         choose(state, ContextKind.HIDE_APP); advanceUntilIdle()
         assertEquals(emptyList(), drawer(state).apps)
+        assertTrue(drawer(state).hasHidden)                               // the empty drawer offers X, not "nothing installed"
+        state.onButton(NxButton.X)
+        assertEquals(listOf("a/A"), drawer(state).apps.map { it.id })
+        state.onButton(NxButton.X)
         state.onButton(NxButton.B)
         assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(state.screen.value).category)
     }

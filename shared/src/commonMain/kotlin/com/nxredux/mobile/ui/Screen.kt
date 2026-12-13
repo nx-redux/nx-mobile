@@ -165,6 +165,8 @@ sealed interface Screen {
     data class ToolApps(
         val apps: List<ToolAppRow>, val pick: AppPick = AppPick.TOOLS, val menu: ContextMenu? = null,
         val showHidden: Boolean = false,
+        /** Some installed app is hidden: an empty drawer offers X rather than saying nothing is installed. */
+        val hasHidden: Boolean = false,
         // The drawer's own copy of Layouts → Tools → App icons, so Y repaints it at once (an equal screen is not republished).
         val iconStyle: com.nxredux.mobile.settings.AppIconStyle = com.nxredux.mobile.settings.AppIconStyle.DEFAULT,
     ) : Screen

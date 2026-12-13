@@ -413,10 +413,7 @@ internal class ContextMenuController(
                 is MenuPrompt.NewCollection -> confirmNewCollection(m, p.draft)
                 is MenuPrompt.RenameCollection -> confirmRenameCollection(m, p)
                 is MenuPrompt.DeleteCollection -> deleteCollection(m, p.name)
-                is MenuPrompt.HideApp -> {
-                    if (p.dontAsk) settings.hideAppConfirmOff = true
-                    hideApp(m.copy(prompt = null), p.id, p.inTools, p.pinned)
-                }
+                is MenuPrompt.HideApp -> hideApp(m.copy(prompt = null), p.id, p.inTools, p.pinned, dontAskAgain = p.dontAsk)
             }
             NxButton.B, NxButton.MENU -> closeContextMenu()
             else -> Unit
@@ -564,8 +561,9 @@ internal class ContextMenuController(
         else hideApp(m, id, inTools, pinned)
     }
 
-    private fun hideApp(m: ContextMenu, id: String, inTools: Boolean, pinned: Boolean) = menuAction(m) {
+    private fun hideApp(m: ContextMenu, id: String, inTools: Boolean, pinned: Boolean, dontAskAgain: Boolean = false) = menuAction(m) {
         if (pinned && !host.writeToolPins(ToolPins.remove(host.toolPins, ToolRow(ToolKind.APP, "", null, appId = id).pinKey))) { fail("Could not save the pin"); return@menuAction }
+        if (dontAskAgain) settings.hideAppConfirmOff = true
         host.setAppHidden(id, true)
         done(hiddenNotice(inTools, pinned))
     }

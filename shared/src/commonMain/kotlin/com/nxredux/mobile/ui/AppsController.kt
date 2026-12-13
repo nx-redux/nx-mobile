@@ -110,7 +110,7 @@ internal class AppsController(
                 AppPick.GAMES -> androidGamesPickOrder(apps).map { ToolAppRow(it.id, it.label, it.id in console) }
             }
             toolAppsColumns = 0   // a new picker: it reports its own columns on its first layout
-            screen.value = Screen.ToolApps(rows, pick, iconStyle = settings.appIconStyle)
+            screen.value = Screen.ToolApps(rows, pick, hasHidden = pick == AppPick.TOOLS && anyHidden(apps), iconStyle = settings.appIconStyle)
             selection.value = ListSelection(rows.indexOfFirst { it.id == selectId }.coerceAtLeast(0), rows.size)
         }
     }
@@ -160,6 +160,8 @@ internal class AppsController(
         drawerScreen()?.let(::relist)
     }
 
+    private fun anyHidden(apps: List<InstalledApp>): Boolean = host.drawerRows(apps, showHidden = true).any { it.hidden }
+
     private fun drawerScreen(): Screen.ToolApps? = (screen.value as? Screen.ToolApps)?.takeIf { it.pick == AppPick.TOOLS }
 
     /** [s] with its rows listed again; the selection follows its app, else stays at its place. */
@@ -167,7 +169,7 @@ internal class AppsController(
         val apps = host.installed ?: return
         val selectedId = s.apps.getOrNull(selection.value.index)?.id
         val rows = host.drawerRows(apps, s.showHidden)
-        screen.value = s.copy(apps = rows)
+        screen.value = s.copy(apps = rows, hasHidden = anyHidden(apps))
         val at = rows.indexOfFirst { it.id == selectedId }
         selection.value = if (at >= 0) ListSelection(at, rows.size) else ListSelection(selection.value.index, rows.size).clampedTo(rows.size)
     }

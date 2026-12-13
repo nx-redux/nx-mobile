@@ -98,6 +98,13 @@ internal fun toolAppsHints(drawer: Boolean, showHidden: Boolean): List<Hint> =
         Hint(NxButton.MENU, "Options"), Hint(NxButton.B, "Back"), Hint(NxButton.A, "Open"),
     ) else listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Select"))
 
+/** An empty grid's note: a drawer whose apps are all hidden ([hasHidden]) offers X to show them. */
+internal data class ToolAppsEmpty(val title: String, val text: String, val hints: List<Hint>)
+
+internal fun toolAppsEmpty(drawer: Boolean, hasHidden: Boolean): ToolAppsEmpty =
+    if (drawer && hasHidden) ToolAppsEmpty("Every app is hidden", "Show hidden brings them back into view.", listOf(Hint(NxButton.X, "Show hidden"), Hint(NxButton.B, "Back")))
+    else ToolAppsEmpty("No apps to show", "No other launchable app is installed.", listOf(Hint(NxButton.B, "Back")))
+
 /** The games picker badges the apps in the console; the drawer marks nothing. */
 internal fun toolAppBadged(drawer: Boolean, app: ToolAppRow): Boolean = !drawer && app.shown
 
@@ -146,9 +153,10 @@ fun ToolAppsScreen(
 ) {
     val drawer = screen.pick == AppPick.TOOLS
     val original = !drawer || screen.iconStyle == AppIconStyle.ORIGINAL
-    // No other launchable app: a short note in place of the grid, B still going back.
+    // No app to show: a short note in place of the grid, B still going back.
     if (screen.apps.isEmpty()) {
-        NxEmptyState("No apps to show", "No other launchable app is installed.", listOf(Hint(NxButton.B, "Back")), onHint ?: {}, modifier)
+        val empty = toolAppsEmpty(drawer, screen.hasHidden)
+        NxEmptyState(empty.title, empty.text, empty.hints, onHint ?: {}, modifier)
         return
     }
     NxScreenScaffold(

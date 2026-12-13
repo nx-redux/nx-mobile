@@ -39,4 +39,11 @@ class DialogFocusTest {
         f.closed(); f.opened()
         assertEquals(0, f.index)
     }
+
+    // A dialog with a checkbox lets X through to its host, which ticks the box; any other dialog takes X.
+    @Test fun xPassesOnlyForADialogWithACheckbox() {
+        assertEquals(0 to NxButton.X, dialogFocusPress(0, NxButton.X, check = true))
+        assertEquals(0 to null, dialogFocusPress(0, NxButton.X))
+        assertEquals(0 to null, dialogFocusPress(0, NxButton.Y, check = true))
+    }
 }

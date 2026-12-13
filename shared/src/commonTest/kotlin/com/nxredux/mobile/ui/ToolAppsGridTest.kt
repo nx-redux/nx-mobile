@@ -48,4 +48,12 @@ class ToolAppsGridTest {
         assertTrue(toolAppDimmed(drawer = true, hidden))
         assertTrue(toolAppDimmed(drawer = false, hidden))
     }
+
+    // An empty drawer whose apps are all hidden says so and offers X; otherwise nothing else is installed.
+    @Test fun anEmptyDrawerOffersHiddenApps() {
+        assertEquals("Every app is hidden", toolAppsEmpty(drawer = true, hasHidden = true).title)
+        assertEquals(listOf(NxButton.X, NxButton.B), toolAppsEmpty(drawer = true, hasHidden = true).hints.map { it.button })
+        assertEquals("No apps to show", toolAppsEmpty(drawer = true, hasHidden = false).title)
+        assertEquals(listOf(NxButton.B), toolAppsEmpty(drawer = false, hasHidden = true).hints.map { it.button })
+    }
 }
