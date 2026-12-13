@@ -82,11 +82,11 @@ internal const val SMALL_CAPTION_INFO_SHARE = 0.75f
 /** A game card's stats and info lines: 80% of its name ([nxCardTitleSize]). */
 internal fun nxCardStatsSize(): TextUnit = nxCardTitleSize() * 0.8f
 
-/** An options row's label of its list's label [listText]. */
-const val OPTIONS_LABEL_OF_LIST = 0.8f
+/** An options row's label as a share of its list's label. */
+const val NX_OPTIONS_LABEL_OF_LIST = 0.8f
 
-/** An options row's label from its list's label [listText] ([OPTIONS_LABEL_OF_LIST]). */
-fun nxOptionsLabelSize(listText: TextUnit): TextUnit = listText * OPTIONS_LABEL_OF_LIST
+/** An options row's label from its list's label [listText] ([NX_OPTIONS_LABEL_OF_LIST]). */
+fun nxOptionsLabelSize(listText: TextUnit): TextUnit = listText * NX_OPTIONS_LABEL_OF_LIST
 
 /** An options row's value from its list's label [listText]: [NX_OPTIONS_VALUE_OF_LABEL] of the row's label. */
 fun nxOptionsValueSize(listText: TextUnit): TextUnit = nxOptionsLabelSize(listText) * NX_OPTIONS_VALUE_OF_LABEL

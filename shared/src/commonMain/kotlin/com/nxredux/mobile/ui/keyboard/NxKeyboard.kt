@@ -93,7 +93,7 @@ fun NxKeyboard(entry: TextEntry, onKey: (KeyPos) -> Unit, onHint: (NxButton) -> 
     val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     // With no pad there is no hint row under the keys: they keep the same room below as above.
     val under = if (touchOnly()) KEYBOARD_TOP else KEYBOARD_HINTS_ROOM
-    val keyHeight = (KEY_HEIGHT).let { full ->
+    val keyHeight = KEY_HEIGHT.let { full ->
         if (window <= 0.dp) full
         else ((window * KEYBOARD_MAX_SHARE - under - KEYBOARD_TOP - gap * (rows.size - 1)) / rows.size).coerceIn(KEY_MIN_HEIGHT, full)
     }

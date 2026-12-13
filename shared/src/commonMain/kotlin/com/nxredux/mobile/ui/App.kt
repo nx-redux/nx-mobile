@@ -402,7 +402,7 @@ internal fun rememberMenuLook(state: AppState, screen: Screen): MenuLook {
 /**
  * The CompositionLocals every launcher screen reads, for the main window's [App] and the second display's
  * [MenuTopScreen] alike: the [footer] mode, the launcher chrome ([launcherChromeFor] from [look] and [footer]), the
- * [touchscreen], whether a physical [controller] is connected, the app icons and the option text size.
+ * [touchscreen], whether a physical [controller] is connected and the app icons.
  */
 @Composable
 internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, touchscreen: Boolean, controller: Boolean, content: @Composable () -> Unit) {

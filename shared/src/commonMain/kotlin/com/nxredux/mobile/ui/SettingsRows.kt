@@ -187,7 +187,6 @@ internal class SettingsRows(
             if (!controllerConnected && deps.settings.padSkin) SettingsRow(SettingsKind.PAD_THEME, "Pad theme", padThemeLabel(deps.settings.padTheme)) else null,
             SettingsRow(SettingsKind.ACCENT, "Accent", deps.settings.accent.label),
             SettingsRow(SettingsKind.SECONDARY_ACCENT, "Secondary accent", deps.settings.secondaryAccent.label),
-            // The options lists' text (Settings, Game Settings, the in-game menu): Large or Small.
             // the skin's buttons moved and resized per console (the bare overlay's too), its own page
             if (!controllerConnected) SettingsRow(SettingsKind.BUTTON_LAYOUT, "Button layout", if (buttonLayoutCustom()) "Custom" else "Default") else null,
             SettingsRow(SettingsKind.UNSELECTED_ART, "Unselected art", deps.settings.unselectedArt.label),

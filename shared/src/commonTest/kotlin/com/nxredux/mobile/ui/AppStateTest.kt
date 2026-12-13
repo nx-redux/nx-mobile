@@ -364,6 +364,7 @@ class AppStateTest {
             state.load(); state.getStarted()
             val s = assertIs<Screen.Onboarding>(state.screen.value)
             assertEquals(OnboardingStep.BOTTOM_SCREEN, s.step)
+            assertTrue(s.title.startsWith("Setup · Step 1/"), s.title)
             assertTrue(s.canGoBack)
             assertEquals(listOf("This is the bottom screen", "Skip"), s.rows.map { it.label })
             state.onButton(NxButton.B)                                         // back to the welcome, and on again
@@ -376,6 +377,7 @@ class AppStateTest {
             }
             assertEquals(if (pick == "skip") "auto" else pick, settings.bottomScreen.value, pick)
             assertIs<Screen.PickFolder>(state.screen.value)
+            assertTrue(state.setupChrome().first.startsWith("Setup · Step 2/"), pick)   // the folder steps count after it
             state.onButton(NxButton.B)                                         // the first folder step goes back to it
             assertEquals(OnboardingStep.BOTTOM_SCREEN, assertIs<Screen.Onboarding>(state.screen.value).step, pick)
             state.select(1); state.onButton(NxButton.A)
