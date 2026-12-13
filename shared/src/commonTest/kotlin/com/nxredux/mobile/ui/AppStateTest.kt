@@ -8850,6 +8850,7 @@ class AppStateTest {
         state.onButton(NxButton.RIGHT)
         assertEquals(1, state.downloadPlayAsk.value?.focus)
         state.onButton(NxButton.A)                                       // Hide
+        assertIs<Screen.Systems>(state.screen.value)                      // the empty list closes at once, before the refresh
         runCurrent()
         assertNull(state.downloadPlayAsk.value)
         assertEquals(setOf("3DS"), settings.downloadPlayOff)
