@@ -71,18 +71,52 @@ fun nxTextScale(): Float = nxTextScale(LocalNxOptionText.current)
 
 /** A game card's name (the game list Carousel's selected one, Home's cards): 18 sp at Large, under Text size. */
 @Composable
-internal fun nxCardTitleSize(): TextUnit = 18.sp * nxTextScale()
+internal fun nxCardTitleSize(): TextUnit = CARD_NAME_LARGE.sp * nxTextScale()
+
+/** The least a game caption's name goes under Text size Small, sp: Android's smallest body text plus a step for a title. */
+internal const val CAPTION_NAME_FLOOR = 14f
+/** The least a game caption's details go under Text size Small, sp: Android's smallest readable text. */
+internal const val CAPTION_INFO_FLOOR = 12f
 
 /**
- * A centred caption's name under a horizontal Carousel: [nxCardTitleSize], on a small screen ([smallScreen]) the
- * left-anchored row's 16 of 18 ([LEFT_NAME_SHARE]), so the caption doesn't crowd the card.
+ * Text [largeSp] at Large under Text size [scale]: Small shrinks it, but never under [floorSp], and a size already
+ * under the floor at Large stays as it is.
+ */
+internal fun flooredTextSp(largeSp: Float, scale: Float, floorSp: Float): Float = maxOf(largeSp * scale, minOf(largeSp, floorSp))
+
+/** A game caption's name of [largeSp] at Large, under Text size ([flooredTextSp], [CAPTION_NAME_FLOOR]). */
+@Composable
+internal fun nxCaptionName(largeSp: Float): TextUnit = flooredTextSp(largeSp, nxTextScale(), CAPTION_NAME_FLOOR).sp
+
+/** A game caption's details of [largeSp] at Large, under Text size ([flooredTextSp], [CAPTION_INFO_FLOOR]). */
+@Composable
+internal fun nxCaptionInfo(largeSp: Float): TextUnit = flooredTextSp(largeSp, nxTextScale(), CAPTION_INFO_FLOOR).sp
+
+/**
+ * A centred caption's name under a horizontal Carousel: a card's name (18 sp at Large), on a small screen ([smallScreen])
+ * the left-anchored row's 16 of 18 ([LEFT_NAME_SHARE]), so the caption doesn't crowd the card.
  */
 @Composable
-internal fun nxCaptionNameSize(): TextUnit = if (smallScreen()) nxCardTitleSize() * LEFT_NAME_SHARE else nxCardTitleSize()
+internal fun nxCaptionNameSize(): TextUnit = nxCaptionName(centredNameLarge(smallScreen()))
 
-/** A centred caption's info rows against its name: [STACK_INFO_SHARE], on a small screen [SMALL_CAPTION_INFO_SHARE]. */
+/** A centred caption's info rows: [STACK_INFO_SHARE] of its name at Large, on a small screen [SMALL_CAPTION_INFO_SHARE]. */
 @Composable
-internal fun nxCaptionInfoShare(): Float = if (smallScreen()) SMALL_CAPTION_INFO_SHARE else STACK_INFO_SHARE
+internal fun nxCaptionInfoSize(): TextUnit = smallScreen().let { small ->
+    nxCaptionInfo(centredNameLarge(small) * if (small) SMALL_CAPTION_INFO_SHARE else STACK_INFO_SHARE)
+}
+
+private fun centredNameLarge(small: Boolean): Float = CARD_NAME_LARGE * if (small) LEFT_NAME_SHARE else 1f
+
+/** A left-anchored caption's name: [LEFT_NAME_SHARE] of a card's name. */
+@Composable
+internal fun nxLeftNameSize(): TextUnit = nxCaptionName(CARD_NAME_LARGE * LEFT_NAME_SHARE)
+
+/** A left-anchored caption's info rows, and a vertical stack's: [STACK_INFO_SHARE] of a card's name. */
+@Composable
+internal fun nxStackInfoSize(): TextUnit = nxCaptionInfo(CARD_NAME_LARGE * STACK_INFO_SHARE)
+
+/** A card's name at Large, sp ([nxCardTitleSize]). */
+internal const val CARD_NAME_LARGE = 18f
 
 /** The info rows' share of the name on a small screen: a step further under the name, still readable at about 12 sp. */
 internal const val SMALL_CAPTION_INFO_SHARE = 0.75f

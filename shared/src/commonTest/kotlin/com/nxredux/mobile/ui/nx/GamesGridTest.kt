@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
 import com.nxredux.mobile.settings.GridArt
+import com.nxredux.mobile.ui.TOOLS_TAB_TILE
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -89,5 +90,13 @@ class GamesGridTest {
         assertEquals(0, gamesGridCell(across, g.cols, GridArt.LANDSCAPE).col)   // the next game starts the next row
         assertEquals(1, gamesGridCell(across, g.cols, GridArt.LANDSCAPE).row)
         assertEquals(u, gamesGridUnits(u, GridArt.SQUARE))
+    }
+
+    // nx_333 without hints: about 223 dp from the grid's top to the content's end. Three rows would fit
+    // only with the last under the bottom fade, so two do, and eight tools take four columns.
+    @Test fun a_row_under_the_bottom_fade_is_not_counted() {
+        assertEquals(2, toolsRowsFit(223f, TOOLS_TAB_TILE))
+        assertEquals(4, toolsColumns(8, maxColumns = 5, rowsFit = toolsRowsFit(223f, TOOLS_TAB_TILE)))
+        assertEquals(3, toolsRowsFit(223f + HOME_FADE + HOME_RING_OUT, TOOLS_TAB_TILE))
     }
 }
