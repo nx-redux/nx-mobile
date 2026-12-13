@@ -53,10 +53,13 @@ class DsMenuTest {
         assertEquals("file:///data/app/files/nds-dlp/wheel.png", g.wheelRef?.value)
     }
 
-    @Test fun the_row_has_no_screenshot_so_its_generated_picture_shows() {
+    @Test fun the_row_has_its_own_tile_pictures_in_place_of_the_generated_one() {
         DsMenu.dir = "/data/app/files/nds-dlp"
-        assertEquals(null, DsMenu.withEntry(listOf(system("NDS")), emptyList()).single().game.screenshotRef)
-        assertFalse("screenshot.png" in DsMenu.ART_FILES)
+        val g = DsMenu.withEntry(listOf(system("NDS")), emptyList()).single().game
+        for ((file, ref) in listOf("screenshot.png" to g.screenshotRef, "square.png" to g.squareRef, "landscape.png" to g.landscapeRef, "portrait.png" to g.portraitRef)) {
+            assertEquals("file:///data/app/files/nds-dlp/$file", ref?.value)
+            assertTrue(file in DsMenu.ART_FILES)
+        }
     }
 
     @Test fun other_consoles_get_no_menu_row() {
