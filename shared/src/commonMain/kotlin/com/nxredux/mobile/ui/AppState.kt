@@ -2820,10 +2820,11 @@ class AppState(
         deps.settings.downloadPlayAsked = deps.settings.downloadPlayAsked + ask.tag
         if (keep) return
         deps.settings.downloadPlayOff = deps.settings.downloadPlayOff + ask.tag
+        // Leave the list before the refresh, which can wait on a scan: until it lands, A there would still start the row.
         val list = _screen.value as? Screen.Games
+        if (list != null && (list.source as? ListSource.Console)?.systems?.singleOrNull()?.tag == ask.tag) back()
         scope.launch {
             downloadPlayChanged()
-            if (_screen.value === list && (list.source as? ListSource.Console)?.systems?.singleOrNull()?.tag == ask.tag) back()
             showNotice(ask.hidden)
         }
     }
