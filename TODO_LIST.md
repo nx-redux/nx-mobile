@@ -8,13 +8,14 @@ picker re-pick the 3D resolution mid-game; a game saved with `crt-geom.slangp` l
 player's `nxtest.glsl` gets the upscale and `nxtest (native).glsl` 1x; Display ends Shaders, Debug HUD and the Shaders
 page lists Shader Input and Shader Screens; SwanStation on Native at 2x feeds the shader 1x (scanline spacing as at 1x).
 
-- [ ] Save writes the `-native` path for a game saved with a shader under its old name.
-- [ ] PS2 and Saturn on Native with 3D Resolution raised by hand: the shader gets the console's own picture; a
-      PlayStation interlaced (480-line) menu too.
-- [ ] The dual-screen panel's Shader tap opens the picker over Options → Display → Shaders (B walks back); DS/3DS
-      Shader Screens on the Shaders page changes live.
-- [ ] Stepping presets in the preview strip on dual screen (the game keeps running there): no hitch on each native /
-      full flip.
+Also checked on the Nova with the dual-screen attachment: Save writes the `-native` path for a game saved under the
+old name; PS2 (Ace Combat 5) and Saturn (Mega Man X4) on Native at 2x / 4x feed the shader 1x; SwanStation on Native
+feeds 1x on the hardware and Software renderers and with Box downsampling; a 3D Resolution change in the menu leaves
+the held picture as it was; the panel's Shader tap opens the picker (B walks back to Options) and DS Shader Screens
+changes live; the preview strip re-picks the 3D resolution once per native / full flip (the core is held there, on
+dual screen too).
+
+- [ ] A PlayStation game with an interlaced (480-line) menu on SwanStation, Native at 2x+: the shader gets 1x.
 
 ## Mic button per game (feat/mic-button-setting): checks and follow-ups owed
 
