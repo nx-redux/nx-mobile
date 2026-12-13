@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.AppState
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
+import com.nxredux.mobile.ui.nx.LocalNxFontWeights
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.nxredux.mobile.ui.nx.NxButton
@@ -121,7 +121,7 @@ fun NxKeyboard(entry: TextEntry, onKey: (KeyPos) -> Unit, onHint: (NxButton) -> 
                         ) {
                             Text(
                                 label(key, entry, confirmLabel), color = if (on) colors.listTextSelected else if (action) colors.onAccent else colors.listText,
-                                fontFamily = LocalNxFont.current, fontWeight = if (on || action) FontWeight.SemiBold else FontWeight.Normal,
+                                fontFamily = LocalNxFontWeights.current, fontWeight = if (on || action) FontWeight.SemiBold else FontWeight.Normal,
                                 fontSize = 16.sp * nxTextScale(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }

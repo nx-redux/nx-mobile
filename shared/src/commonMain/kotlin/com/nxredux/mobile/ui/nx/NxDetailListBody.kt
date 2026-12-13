@@ -195,7 +195,7 @@ fun NxDetailListBody(
                 // Only when the lines in one column would leave the rows too little room (measured below).
                 val columnable = landscapeColumns?.takeIf { landscape && it.first > 0 && it.last < details.size && it.count() > 1 }
                 val dimLine: @Composable (String, Modifier) -> Unit = { line, m ->
-                    Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.Normal,
+                    Text(line, color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,
                         fontSize = if (headline) dimSize else NxTextSizes.caption(detailLabel), modifier = m)
                 }
                 val left: @Composable (IntRange?) -> Unit = { columned ->
@@ -220,7 +220,7 @@ fun NxDetailListBody(
                                 Text(line, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = headlineSize)
                             } else {
                                 if (i > 0) Spacer(Modifier.height(2.dp))
-                                Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.Normal, fontSize = if (headline) dimSize else NxTextSizes.caption(detailLabel))
+                                Text(line, color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = if (headline) dimSize else NxTextSizes.caption(detailLabel))
                             }
                         }
                     }

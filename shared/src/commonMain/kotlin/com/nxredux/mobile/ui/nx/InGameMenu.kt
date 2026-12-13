@@ -443,7 +443,7 @@ private fun rememberWordListWidth(page: MenuPage, size: TextUnit, opened: Boolea
                 append(label)
                 value?.let { append("  "); withStyle(SpanStyle(fontSize = NxTextSizes.secondary(size))) { append(it) } }
             }
-            measurer.measure(text, TextStyle(fontFamily = font, fontSize = size, fontWeight = FontWeight.Normal), maxLines = 1).size.width
+            measurer.measure(text, TextStyle(fontFamily = font, fontSize = size, fontWeight = FontWeight.SemiBold), maxLines = 1).size.width
         } ?: 0
         // [NxList] keeps [NX_LIST_END_SHARE] of its width clear at the end; a hair over, so rounding never cuts the last letter.
         (with(density) { px.toDp() } + MenuPillPadding * 2 + 2.dp) / (1f - NX_LIST_END_SHARE)

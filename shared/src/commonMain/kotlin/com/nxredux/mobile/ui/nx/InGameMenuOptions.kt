@@ -155,7 +155,7 @@ private fun ActionWordRow(label: String, selected: Boolean, onTap: () -> Unit) {
     ) {
         Box(Modifier.then(if (selected) Modifier.background(nxHighlight(), RoundedCornerShape(50)) else Modifier).padding(horizontal = NxOptionsInnerPad, vertical = 4.dp)) {
             Text(
-                label, color = if (selected) colors.onAccent else colors.inkDim, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Normal,
+                label, color = if (selected) colors.onAccent else colors.inkDim, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,
                 letterSpacing = (-0.01).em,   // as the Options page's words beside it
                 fontSize = size, lineHeight = size * 1.25f, maxLines = 1,
             )

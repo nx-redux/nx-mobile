@@ -357,7 +357,7 @@ private fun NxListRowLabel(row: NxRow, selected: Boolean, lit: Boolean, style: N
         },
         // A word list as Settings' section words: regular weight, a touch tight, on a 1.2 line box with the word centred
         // in it (a box only as tall as the font cuts its descenders).
-        fontFamily = style.font, fontWeight = if (style.word != null) FontWeight.Normal else FontWeight.SemiBold, fontSize = listFont,
+        fontFamily = if (style.word != null) LocalNxFontWeights.current else style.font, fontWeight = if (style.word != null) FontWeight.Normal else FontWeight.SemiBold, fontSize = listFont,
         lineHeight = if (style.word != null) listFont * NX_WORD_LINE else listFont,
         style = if (style.word != null) TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)) else TextStyle.Default,
         letterSpacing = if (style.word != null) (-0.01).em else TextUnit.Unspecified,
