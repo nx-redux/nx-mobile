@@ -252,7 +252,7 @@ private fun ToolAppTile(app: ToolAppRow, lit: Boolean, tileW: Float, dim: Float,
             .combinedClickable(remember { MutableInteractionSource() }, indication = null, onLongClick = onLongPress, onClick = onTap),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = TOOL_TILE_PAD_V.dp).alpha(dim),
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = TOOL_TILE_PAD_V.dp).alpha(dim),   // role: a hidden or unpicked app, dimmed
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (original) ToolIconOriginal(toolIcon(ToolKind.APP), app.id, content, Modifier.size(iconDp.dp))

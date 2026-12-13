@@ -14770,6 +14770,7 @@ class AppStateTest {
         assertEquals("Unhidden", state.notice.value)
         assertEquals(emptyList(), settings.hiddenApps)
         assertEquals(listOf(ToolAppRow("a/A", "Alpha", false), ToolAppRow("b/B", "Beta", false)), drawer(state).apps)
+        assertFalse(drawer(state).showHidden)                             // the last hidden app is back: nothing left to show
         settings.hiddenApps = listOf("a/A")
         state.onButton(NxButton.B)                                        // leave and reopen: Show hidden is off again
         openToolApps(state)

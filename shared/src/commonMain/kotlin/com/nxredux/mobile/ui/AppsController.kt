@@ -155,8 +155,11 @@ internal class AppsController(
 
     /** Hides the app [id] (it leaves Tools too) or unhides it, then an open drawer is listed again. */
     fun setHidden(id: String, hidden: Boolean) {
-        settings.hiddenApps = settings.hiddenApps - id + listOfNotNull(id.takeIf { hidden })
-        if (hidden) settings.toolApps -= id
+        settings.hiddenApps -= id
+        if (hidden) {
+            settings.hiddenApps += id
+            settings.toolApps -= id
+        }
         drawerScreen()?.let(::relist)
     }
 
@@ -168,10 +171,12 @@ internal class AppsController(
     private fun relist(s: Screen.ToolApps) {
         val apps = host.installed ?: return
         val selectedId = s.apps.getOrNull(selection.value.index)?.id
-        val rows = host.drawerRows(apps, s.showHidden)
-        screen.value = s.copy(apps = rows, hasHidden = anyHidden(apps))
+        val hasHidden = anyHidden(apps)
+        val showHidden = s.showHidden && (hasHidden || !s.hasHidden)   // the last hidden app back: X's hint and the eye go back to Show hidden
+        val rows = host.drawerRows(apps, showHidden)
+        screen.value = s.copy(apps = rows, showHidden = showHidden, hasHidden = hasHidden)
         val at = rows.indexOfFirst { it.id == selectedId }
-        selection.value = if (at >= 0) ListSelection(at, rows.size) else ListSelection(selection.value.index, rows.size).clampedTo(rows.size)
+        selection.value = if (at >= 0) ListSelection(at, rows.size) else selection.value.clampedTo(rows.size)
     }
 
     /** The drawer's A: opens the selected app; one gone since the drawer opened says so and leaves the grid. */
