@@ -104,9 +104,12 @@ internal class KidsScreensController(
     /** [withKidsApps]' rows, as last built from the same installed list and allowed set. */
     private var kidsAppRowsMemo: Triple<List<InstalledApp>?, Set<String>, List<MainRow>>? = null
 
+    /** The allowed apps the kids see: an app hidden from the drawer is hidden here too. */
+    private fun kidsShownApps(): Set<String> = settings.kidsAllowedApps - settings.hiddenApps.toSet()
+
     private fun kidsAppRows(): List<MainRow> {
         val installed = host.installedApps
-        val allowed = settings.kidsAllowedApps
+        val allowed = kidsShownApps()
         kidsAppRowsMemo?.let { (i, a, rows) -> if (i === installed && a == allowed) return rows }
         val rows = kidsTilesOf(installed.orEmpty(), allowed).map { MainRow.Tool(ToolRow(ToolKind.APP, it.label, null, appId = it.id)) }
         kidsAppRowsMemo = Triple(installed, allowed, rows)
@@ -142,7 +145,7 @@ internal class KidsScreensController(
         kidsTilesJob?.cancel()
         kidsTilesJob = scope.launch {
             val apps = tryOr({ return@launch }) { l.installedApps() }
-            val tiles = kidsTilesOf(apps, settings.kidsAllowedApps)
+            val tiles = kidsTilesOf(apps, kidsShownApps())
             _kidsTiles.value = tiles
             if (screen.value == Screen.KidsHome) selection.value = ListSelection(selection.value.index.coerceIn(0, tiles.size), tiles.size + 1)
         }

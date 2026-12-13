@@ -256,6 +256,14 @@ class AppStateKidsTest {
         assertEquals(listOf("c"), launcher.launched)
     }
 
+    /** An app hidden from the drawer leaves the Apps tab too, allowed or not. */
+    @Test fun hiddenAppsLeaveTheAppsTab() = runTest {
+        val settings = MemorySettings().apply { kidsAllowedApps = setOf("a", "c"); hiddenApps = listOf("c") }
+        val st = state(settings, KidsController(settings, Platform(SAT, 10 * 60)), Launcher(kidApps))
+        st.load(); st.onForeground()
+        assertEquals(listOf("a"), appsTab(st))
+    }
+
     @Test fun noAppsTabWhenOffOrLocked() = runTest {
         val off = MemorySettings().apply { kidsEnabled = false; kidsAllowedApps = setOf("a") }
         val st = state(off, KidsController(off, Platform(SAT, 10 * 60)), Launcher(kidApps))
