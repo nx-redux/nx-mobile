@@ -2,14 +2,20 @@
 
 ## Shader Input (native tag, Auto / Native / Full): device checks owed
 
-- [ ] Nova, a DS and a PSP game (back up states first): CRT Geom on Auto draws 3D at 1x and the shader gets the native
-      picture; Fast Sharpen on Auto keeps Auto's upscale and the full picture (logcat `NXGL 5s:` frame size).
-- [ ] Shader Input Native on Fast Sharpen → 1x; Full on CRT Geom → the upscale.
-- [ ] Switching CRT Geom ↔ Fast Sharpen mid-game re-picks the resolution without leaving the game.
-- [ ] A game saved with a shader before the rename (e.g. CRT Geom) still loads it, and Save writes the `-native` path.
-- [ ] A player's own shader: untagged gets the full picture, `name (native).slangp` the native one, listed as "name".
-- [ ] Options → Display → Shaders on a phone and on the dual-screen panel's Shader tap (B walks back through Display);
-      DS/3DS Shader Screens on the Shaders page changes live.
+Checked on the Nova (New Super Mario Bros., Patapon 2, Street Fighter EX Plus Alpha on SwanStation): CRT Geom on Auto
+draws at 1x and Fast Sharpen at Auto's upscale, Native and Full override both ways, on DS and PSP; Shader Input and the
+picker re-pick the 3D resolution mid-game; a game saved with `crt-geom.slangp` loads the `-native` preset at 1x; a
+player's `nxtest.glsl` gets the upscale and `nxtest (native).glsl` 1x; Display ends Shaders, Debug HUD and the Shaders
+page lists Shader Input and Shader Screens; SwanStation on Native at 2x feeds the shader 1x (scanline spacing as at 1x).
+
+Also checked on the Nova with the dual-screen attachment: Save writes the `-native` path for a game saved under the
+old name; PS2 (Ace Combat 5) and Saturn (Mega Man X4) on Native at 2x / 4x feed the shader 1x; SwanStation on Native
+feeds 1x on the hardware and Software renderers and with Box downsampling; a 3D Resolution change in the menu leaves
+the held picture as it was; the panel's Shader tap opens the picker (B walks back to Options) and DS Shader Screens
+changes live; the preview strip re-picks the 3D resolution once per native / full flip (the core is held there, on
+dual screen too).
+
+- [ ] A PlayStation game with an interlaced (480-line) menu on SwanStation, Native at 2x+: the shader gets 1x.
 
 ## Mic button per game (feat/mic-button-setting): checks and follow-ups owed
 
@@ -156,9 +162,9 @@ console's list in every layout, the Tools grid and drawer, This month, SELECT + 
 Checked: the #276 reporter's Retroid Pocket 5 (Adreno 650) draws New Super Mario Bros.' sprites clean in OpenGL with
 this fix; the AYANEO (Mali) and the Nova (Adreno 740) unchanged, 60 fps at 3x.
 
-- [ ] A DS game in OpenGL with mosaic sprites and rotated / scaled sprites (e.g. a boss intro or Mario Kart DS's
-      menus), on the Nova and the AYANEO: drawn as before.
-- [ ] Offer the sprite-shader change to upstream melonDS (desktop build checked first).
+- [x] Mosaic and rotated / scaled sprites in OpenGL on the Nova: a test ROM with every sprite kind draws the same as
+      desktop melonDS's OpenGL renderer.
+- [ ] The same on the AYANEO (Mali): drawn as before.
 
 ## 3DS Disable Right Eye Render, Accurate Multiplication off: device checks owed
 
@@ -170,6 +176,13 @@ Checked on the Nova: the option reads back from the probe; Mario Kart 7 holds 60
 - [ ] A game with Accurate Multiplication off: no new lighting or shadow glitches (saved per-game configs keep it on).
 - [ ] Graphics API Auto on an Adreno phone (system driver, then a custom one): the 3DS starts on Vulkan; a game that
       fails there falls back to OpenGL ES.
+
+## DS / 3DS suggestions from #276: later
+
+- [ ] Custom screen sizes: a bigger main screen and a smaller second one than the layouts offer now, without switching
+      layouts (asked for small phones).
+- [ ] PNG overlays (CRT frames and the like) on DS and 3DS: hidden today because the app places the two screens itself.
+      Unlike a shader they stack with 3D Resolution.
 
 ## Shrunk release build: device checks owed
 

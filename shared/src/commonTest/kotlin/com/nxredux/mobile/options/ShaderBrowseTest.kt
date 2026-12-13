@@ -26,6 +26,18 @@ class ShaderBrowseTest {
         assertEquals(listOf<ShaderBrowse.Entry>(Preset("None", "None")), ShaderBrowse.entries(emptyList(), ""))
     }
 
+    @Test fun a_level_points_at_the_folder_holding_the_shader_in_use() {
+        val top = ShaderBrowse.entries(presets, "")
+        assertEquals(top.indexOfFirst { it.label == "CRT" }, ShaderBrowse.holding(presets, "", "crt/crt-geom.glslp"))
+        assertEquals(top.indexOfFirst { it.label == "Smoothing" }, ShaderBrowse.holding(presets, "", "slang/edge-smoothing/scalefx/scalefx.slangp"))
+        assertEquals(top.indexOfFirst { it.label == "Personal" }, ShaderBrowse.holding(presets, "", "User/shaders_slang/crt/shaders/x/deep.slangp"))
+        val user = ShaderBrowse.entries(presets, "User")
+        assertEquals(user.indexOfFirst { it.label == "shaders_slang" }, ShaderBrowse.holding(presets, "User", "User/shaders_slang/crt/shaders/x/deep.slangp"))
+        assertEquals(-1, ShaderBrowse.holding(presets, "", "None"))
+        assertEquals(-1, ShaderBrowse.holding(presets, "", "User/gone.glslp"))
+        assertEquals(-1, ShaderBrowse.holding(presets, "@CRT", "crt/crt-geom.glslp"))
+    }
+
     @Test fun a_group_lists_each_shader_once_by_name_slang_first() {
         assertEquals(
             listOf(Preset("CRT Geom", "slang/crt/crt-geom.slangp"), Preset("CRT Guest Advanced HD", "slang/crt/crt-guest-advanced-hd.slangp"),
@@ -127,6 +139,13 @@ class ShaderBrowseTest {
             ),
             ShaderBrowse.entries(listOf("User/crt.slangp", "User/crt-native.slangp", "User/lcd_native.glslp", "User/x.glslp", "User/x.slangp"), "User"),
         )
+    }
+
+    @Test fun the_shader_row_tells_apart_a_players_two_shaders_shown_alike() {
+        val presets = listOf("User/crt.slangp", "User/crt-native.slangp", "User/sub/crt.slangp")
+        assertEquals("crt-native.slangp", ShaderBrowse.label("User/crt-native.slangp", presets))
+        assertEquals("crt.slangp", ShaderBrowse.label("User/crt.slangp", presets))
+        assertEquals("crt", ShaderBrowse.label("User/sub/crt.slangp", presets))   // alone in its folder
     }
 
     @Test fun tagged_single_files_keep_their_group_and_formats_still_pair() {

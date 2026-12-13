@@ -952,7 +952,7 @@ internal class DualScreenController(
             add(GamePanelModel.quickChoice(key, o.label, o.values, owner.frontendValues[key] ?: o.default, labels, enabled = key !in locked))
         }
         // Chosen in the in-game menu's picker: far too many presets to step through on a row.
-        add(QuickSetting.Shader(ShaderOptions.PRESET_LABEL, ShaderBrowse.label(ShaderOptions.preset(renderer.shaderValues) ?: ShaderOptions.NONE)))
+        add(QuickSetting.Shader(ShaderOptions.PRESET_LABEL, ShaderBrowse.label(ShaderOptions.preset(renderer.shaderValues) ?: ShaderOptions.NONE, renderer.presetNames)))
     }
 
     /** The in-game menu flipped the panel up ([menuOpening]): closing it flips the panel back ([menuClosed]). */

@@ -351,4 +351,16 @@ class Nds3dResolutionTest {
             assertEquals(Nds3dResolution.DEFAULT_PERFORMANCE_SCALE, c.defaultScale, c.name)
         }
     }
+
+    @Test
+    fun a_native_shader_shrinks_the_picture_by_the_scale_the_core_hands_over() {
+        assertEquals(3, Res3dConsole.PS1.handedScale(3, renderer = "Auto", downsample = "Disabled"))
+        assertEquals(3, Res3dConsole.PS1.handedScale(3, renderer = null, downsample = "Adaptive"))
+        assertEquals(1, Res3dConsole.PS1.handedScale(3, renderer = "Software", downsample = null))
+        assertEquals(1, Res3dConsole.PS1.handedScale(3, renderer = "OpenGL", downsample = "Box"))
+        assertEquals(2, Res3dConsole.PS2.handedScale(2, renderer = null, downsample = null))
+        assertEquals(4, Res3dConsole.SATURN.handedScale(4, renderer = null, downsample = null))
+        assertNull(Res3dConsole.PSP.handedScale(3, renderer = null, downsample = null))
+        assertNull(Res3dConsole.PCSX.handedScale(2, renderer = null, downsample = null))
+    }
 }

@@ -1156,6 +1156,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     fun openShaderPicker() {
         if (sessionLocked || kidsLocked) return
         popTo(PageKind.Root)
+        val root = state.page
+        replaceTop(root.copy(selected = root.rows.indexOfFirst { (it as? MenuRow.Submenu)?.target == PageKind.Options }.takeIf { it >= 0 } ?: root.selected))
         val options = optionsPage()
         push(options.copy(selected = options.rows.indexOfFirst { (it as? MenuRow.Submenu)?.target == PageKind.Settings(OptionGroup.DISPLAY) }.coerceAtLeast(0)))
         val display = groupPage(OptionGroup.DISPLAY)
@@ -1962,13 +1964,13 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     /** The Shaders page's Shader row: the preset in use by its name ([ShaderBrowse.label]); A opens the picker. */
     private fun presetRow(): MenuRow.Option {
         val value = shaders[ShaderOptions.PRESET] ?: ShaderOptions.NONE
-        return MenuRow.Option(ShaderOptions.PRESET_LABEL, ShaderOptions.PRESET, ShaderBrowse.label(value), detail = ShaderOptions.PRESET_INFO, opensList = true)
+        return MenuRow.Option(ShaderOptions.PRESET_LABEL, ShaderOptions.PRESET, ShaderBrowse.label(value, presets), detail = ShaderOptions.PRESET_INFO, opensList = true)
     }
 
     /** The row of a preset's live preview strip: its name between the arrows. */
     private fun presetStripRow(): MenuRow.Option {
         val value = shaders[ShaderOptions.PRESET] ?: ShaderOptions.NONE
-        return MenuRow.Option(ShaderOptions.PRESET_LABEL, ShaderOptions.PRESET, ShaderBrowse.label(value), visual = true)
+        return MenuRow.Option(ShaderOptions.PRESET_LABEL, ShaderOptions.PRESET, ShaderBrowse.label(value, presets), visual = true)
     }
 
     /**
@@ -1985,7 +1987,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
                     MenuRow.Submenu(if (ShaderBrowse.isCurrent(entry, current)) "${entry.label}  $IN_USE_MARK" else entry.label, PageKind.ShaderPick(entry.value))
             }
         }
-        return MenuPage(PageKind.ShaderBrowse(path), ShaderBrowse.title(path), rows, selected = inUseOn(path).coerceAtLeast(0), intro = ShaderBrowse.intro(path))
+        val selected = inUseOn(path).takeIf { it >= 0 } ?: ShaderBrowse.holding(presets, path, current).coerceAtLeast(0)
+        return MenuPage(PageKind.ShaderBrowse(path), ShaderBrowse.title(path), rows, selected = selected, intro = ShaderBrowse.intro(path))
     }
 
     /** The row of the preset in use on the picker's level at [path], or -1 when it is not there. */

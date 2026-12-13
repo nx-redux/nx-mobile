@@ -482,6 +482,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override var descriptorDefaults: Map<String, String> = emptyMap()
         private set
     override var storedValues: Map<String, String> = emptyMap()   // the config's resolved values (launch, or the last restore)
+    var launchCoreValues: Map<String, String> = emptyMap()
+        set(value) { field = value; appliedCoreValues = emptyMap() }
+    private var appliedCoreValues: Map<String, String> = emptyMap()   // set mid-game ([applyOptions]), over the launch's
     override var cheatsSupported = true   // false for a core that ignores cheats (the panels hide their Cheats tab); set at launch
         private set
     @Volatile override var gameReady = false   // set on the first rendered frame; SRAM is only valid after load
@@ -1977,6 +1980,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         if (netplayLocks) return   // netplay: no core option changes mid-session (the other device would not follow)
         val view = retroView ?: return
         if (vars.isEmpty()) return
+        appliedCoreValues = appliedCoreValues + vars.mapNotNull { v -> v.key?.let { it to v.value.orEmpty() } }
         vars.firstOrNull { it.key == N3dsOptions.STACKED_SMALL_PROPORTION }?.value?.let { renderer.n3dsProportion = it }
         view.queueEvent { runCatching { view.updateVariables(*vars.toTypedArray()) }.onFailure { NxLog.w(TAG_LOG, "setting options failed", it) } }
     }
@@ -2616,6 +2620,13 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         if (res3d.applies()) res3d.offer(sizeChange = false)
     }
 
+    // SwanStation switches renderer only on a restart, so the launch's renderer is the one drawing.
+    override val wholePictureScale: Int?
+        get() = res3d.value?.let { n ->
+            res3d.console?.handedScale(n, launchCoreValues[Res3dConsole.SWANSTATION_RENDERER],
+                appliedCoreValues[Res3dConsole.SWANSTATION_DOWNSAMPLE] ?: launchCoreValues[Res3dConsole.SWANSTATION_DOWNSAMPLE])
+        }
+
     override fun publishMenuFrontend() {
         withMenu {
             it.setFrontend(frontendValues, renderer.overlayNames(), menuLocked(), gameTag, overlayAvailable = !renderer.ndsSplit)
@@ -2729,6 +2740,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         override var configSource by game::configSource
         override var lockedOptions by game::lockedOptions
         override var storedValues by game::storedValues
+        override var launchCoreValues by game::launchCoreValues
         override var restartOnlyOptions by game::restartOnlyOptions
         override var forcedOptions by game::forcedOptions
         override var hiddenValues by game::hiddenValues
